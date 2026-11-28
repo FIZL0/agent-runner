@@ -1250,10 +1250,17 @@ def launcher_text(row: dict, said: str = '', paint: PickerPaint | None = None) -
     return '\n'.join(out) + '\n'
 
 
-def read_key() -> str:
-    """One key, read raw: a digit or letter as itself, 'up', 'down', 'enter', 'esc'; '' for anything else."""
+def read_key(timeout: float | None = None) -> str:
+    """One key, read raw: a digit or letter as itself, 'up', 'down', 'enter', 'esc'; '' for anything else,
+    and B890: '' when no key came within `timeout` seconds."""
     if plat.WINDOWS:
         import msvcrt
+        if timeout is not None:
+            end = time.monotonic() + timeout
+            while not msvcrt.kbhit():
+                if time.monotonic() >= end:
+                    return ''
+                time.sleep(0.05)
         ch = msvcrt.getwch()
         if ch in ('\x00', '\xe0'):
             return {'H': 'up', 'P': 'down'}.get(msvcrt.getwch(), '')
@@ -1265,6 +1272,8 @@ def read_key() -> str:
         old = termios.tcgetattr(fd)
         try:
             tty.setcbreak(fd)
+            if timeout is not None and not select.select([fd], [], [], timeout)[0]:
+                return ''
             ch = os.read(fd, 1).decode('utf-8', 'replace')
             if ch == '\x1b':
                 seq = ''
@@ -1282,7 +1291,16 @@ def read_key() -> str:
     return ch
 
 
-def pick_run(rows: list[dict], key=read_key, show=None, paint: PickerPaint | None = None, hint: str = '') -> int | None:
+REDRAW_SECONDS = 2.0
+
+
+def ticking_key() -> str:
+    """B890: a key, or '' after REDRAW_SECONDS, so the picker and launcher redraw what is true now."""
+    return read_key(REDRAW_SECONDS)
+
+
+def pick_run(rows: list[dict], key=ticking_key, show=None, paint: PickerPaint | None = None, hint: str = '',
+             refresh=None) -> int | None:
     """Screen 1: the index of the run picked (a digit, or Enter on the selection), None when q or Esc quit.
     Starts on row 1 (the current folder's project when there is one)."""
     show = show or (lambda s: (sys.stdout.write(CLEAR + s), sys.stdout.flush()))
@@ -1292,6 +1310,12 @@ def pick_run(rows: list[dict], key=read_key, show=None, paint: PickerPaint | Non
         k = key()
         if k in ('q', 'esc'):
             return None
+        if k == '' and refresh is not None:  # B890: no key: read the rows again, keeping the selection
+            was = rows[sel]['root'] if rows else None
+            rows[:] = refresh()
+            at = [i for i, r in enumerate(rows) if r['root'] == was]
+            sel = at[0] if at else max(0, min(sel, len(rows) - 1))
+            continue
         if not rows:
             continue
         if k in ('j', 'down'):
@@ -1397,7 +1421,7 @@ def started_row(row: dict, since: str) -> None:
 LAUNCHER_ACTIONS = {'w': open_link, 'c': copy_link, 's': start_row, 'page': lambda root: page_only.open_page(root, open_link)}
 
 
-def launch(row: dict, key=read_key, show=None, actions=None, paint: PickerPaint | None = None) -> str:
+def launch(row: dict, key=ticking_key, show=None, actions=None, paint: PickerPaint | None = None, refresh=None) -> str:
     """Screen 2 for the picked project: c acts and stays, Enter opens the run page; F402a: s starts its run while
     it is not up, and no other key does. 'back' for q or Esc, and B153
     for 0 (the project name's key). B153: drawn to the terminal, the project's name is
@@ -1417,6 +1441,9 @@ def launch(row: dict, key=read_key, show=None, actions=None, paint: PickerPaint 
             k = key()
             if k in ('q', 'esc', '0'):
                 return 'back'
+            if k == '' and refresh is not None:  # B890: no key: the row as it is now
+                refresh(row)
+                continue
             if k == 'enter':
                 k = 'w'
             elif k == 'w':
@@ -1439,7 +1466,14 @@ def launch(row: dict, key=read_key, show=None, actions=None, paint: PickerPaint 
             sys.stdout.flush()
 
 
-def cmd_pick(here: Path | None, key=read_key, show=None, actions=None, sessions=None, paint=None, hint: str = '') -> int:
+def refresh_row(row: dict) -> None:
+    """B890: `row` read again: its run and the facts shown for it."""
+    root = Path(row['root'])
+    run = run_info(root)
+    row.update({'run': run, **run_facts(root, run)})
+
+
+def cmd_pick(here: Path | None, key=ticking_key, show=None, actions=None, sessions=None, paint=None, hint: str = '') -> int:
     """F91: bare `agent-runner` at a terminal. Screen 1 picks a run (the current folder's project first,
     also when its run is not up); screen 2, the launcher, opens its run page (Enter) or copies the link,
     and F402a starts a run that is not up only on its s. q on screen 2 goes back to screen 1. F109: drawn to the terminal (no `show`), both screens take the
@@ -1450,10 +1484,11 @@ def cmd_pick(here: Path | None, key=read_key, show=None, actions=None, sessions=
     if paint is None and show is None:
         paint = picker_paint(here)
     while True:
-        i = pick_run(rows, key, show, paint, hint)
+        live = sessions is None
+        i = pick_run(rows, key, show, paint, hint, refresh=(lambda: picker_rows(device_sessions(), here)) if live else None)
         if i is None:
             return 0
         if sessions is None:  # F402a: s is offered by what the run is now, not when the picker opened
             run = run_info(Path(rows[i]['root']))
             rows[i].update({'run': run, **run_facts(Path(rows[i]['root']), run)})
-        launch(rows[i], key, show, actions, paint)
+        launch(rows[i], key, show, actions, paint, refresh=refresh_row if live else None)
