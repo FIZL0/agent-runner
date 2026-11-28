@@ -15,7 +15,7 @@ const LAZY_ROW_KEYS=[['J K','move the Plans row down or up'],['e','edit the row'
 const LAZY_KEYS=[['1-7','go to a panel'],['j k','move, or scroll the main pane'],['Enter l','open in the main pane'],['h l','previous or next tab; h on the first goes back'],
   ['i','type in the box (insert mode)'],['Esc','back to normal mode'],['a d p','approve, drop or park the row'],['c','new chat'],['?','this list of keys']];
 const LAZY_INSERT_KEYS=[['Esc','normal mode'],['Enter','send'],['↑ ↓','earlier messages'],['Ctrl+C','interrupt the chat']];
-const UI_THEMES=[['','Standard (follows this device)'],['ryha','ryha'],['light','light'],['terminal','terminal'],['omarchy','omarchy']];
+const UI_THEMES=[['','Standard'],['ryha','ryha'],['light','light'],['terminal','terminal'],['omarchy','omarchy']];
 function uiLook(){
   const d={theme:'',layout:'standard',keybar:true};
   try{return Object.assign(d,JSON.parse(store.get(UI_KEY)||'{}'))}catch(e){return d}
