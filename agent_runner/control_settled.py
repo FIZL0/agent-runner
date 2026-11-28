@@ -251,7 +251,7 @@ def about(n: int, sid: str, f: dict) -> set[str]:
     """The items control session `n` is about: what its title starts with, what it was opened from, and
     the concepts and DECIDEs it filed itself (`filed`)."""
     from agent_runner import control as K, state
-    from agent_runner.control_names import person_name
+    from agent_runner.control_misc import person_name
     title = person_name(n, f.get('title', '')) or (f.get('title', '') if K.control_renamed({'title': f.get('title', '')}, n)
                                                    else K.control_given(n))
     return {x for x in (title_id(title, state.ROOT.name), f.get('opened', ''),
@@ -428,7 +428,7 @@ def keep_why(n: int, sid: str, fx: dict, ev: dict) -> str | None:
 def close_chat(n: int, sid: str, tid: str, ev: dict, mark) -> bool:
     """F209b: end chat `n`: its process ends, its transcript stays (Resume brings it back, it is listed as closed).
     `mark` is run first, so a restarted run closes nothing twice. False when its process is not known: not closed."""
-    from agent_runner import control_closed, control_harness, plat, state
+    from agent_runner import control_misc, control_harness, plat, state
     pidf = state.C.notes(f'control{n}.pid')
     try:
         pid = int(pidf.read_text(encoding='utf-8').split()[0])
@@ -437,7 +437,7 @@ def close_chat(n: int, sid: str, tid: str, ev: dict, mark) -> bool:
     mark()
     plat.terminate(pid)
     pidf.unlink(missing_ok=True)
-    control_closed.idle_closed(n, sid, time.time())
+    control_misc.idle_closed(n, sid, time.time())
     state.log(f'control {n}: closed, {tid} {ev["what"]} by the person (transcript kept: '
               f'{control_harness.resume_hint(sid)})')
     return True

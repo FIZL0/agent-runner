@@ -16,7 +16,7 @@ import uuid
 from contextlib import ExitStack
 from pathlib import Path
 
-from agent_runner import control_harness, control_other, control_settled, no_push, plan as P, plansync, plat, session_theme
+from agent_runner import control_harness, control_settled, no_push, plan as P, plansync, plat, session_theme
 from agent_runner.plan import decide_question  # F135: a control session's last line `DECIDE: …`
 from agent_runner.control_settled import LEAD  # F160: how the runner's own typed line starts
 from agent_runner.config import RUNNER, runner_cmd
@@ -376,8 +376,8 @@ def control_argv(n: int, sid: str, resume: bool, ask: str = '', images: list[str
     PATH`, alias `--image`, repeatable) adds a line per attached file to it (`control_ask`). B147: on Remote
     Control a positional first message runs before the bridge connects, so the claude.ai/code thread would start
     at the reply; there (`typed`, by default `first_typed`) it is left off the command line and kept in
-    CONTROL_FIRST for `type_first` to type in once Remote Control is up (control_first.py)."""
-    from agent_runner.control_first import CONTROL_FIRST, first_typed
+    CONTROL_FIRST for `type_first` to type in once Remote Control is up (control_misc.py)."""
+    from agent_runner.control_misc import CONTROL_FIRST, first_typed
     CONTROL_FIRST[0] = ''
     ask_text, ask = ask, control_ask(ask, images)
     if control_harness.harness_control():  # F406f
@@ -886,7 +886,7 @@ def control_renamed(st: dict, n: int = 0) -> bool:
     `control_given`, its ask's or `control --title`'s), not any "<repo> · N ·" name; with `n` 0 any custom
     title counts."""
     t = st.get('title') or ''
-    from agent_runner.control_names import person_name
+    from agent_runner.control_misc import person_name
     if n and person_name(n, t):  # F129: renamed on the run page or in the TUI
         return True
     return bool(t) and not (n and t in (control_name(n), control_base_name(n), control_given(n)))
@@ -988,11 +988,12 @@ def file_control_ask(n: int, sid: str, q: str, link: str, branch: str = '') -> s
         if not C.plan_external and (git('status', '--porcelain', '--', rel).stdout.strip() or branch and
                                     git('branch', '--show-current').stdout.strip() != branch):
             return ''  # somebody mid-edit, or the main checkout on another branch: the next look files it
+        from agent_runner.control_misc import ROUTE
         where = link or f'resume it with `{control_harness.resume_hint(sid)}`'
         new = []
         for a, x in asks:
             tid = P.add(CONTROL_ASK_KIND, f'Control session {n} asked the person: "{x}" Carry on from their '
-                        f'answer (the session, closed while it waited: {where}). {control_other.ROUTE}', todo=ROOT / rel, pri='normal')
+                        f'answer (the session, closed while it waited: {where}). {ROUTE}', todo=ROOT / rel, pri='normal')
             P.block(tid, f'DECIDE: {x} {link}'.strip(), todo=ROOT / rel, after=[])
             new.append((tid, a, x))
         ids = [t for t, _, _ in new]
@@ -1009,7 +1010,7 @@ def file_control_ask(n: int, sid: str, q: str, link: str, branch: str = '') -> s
 
 def close_controls(branch: str = '', force: bool = False, now: float | None = None) -> list[tuple[int, str, str]]:
     """B26: close the idle ones (see above) every CONTROL_CLOSE_EVERY s: [(n, 'closed' | 'asked', why or task id)]."""
-    from agent_runner import control_closed, control_ask, control_held
+    from agent_runner import control_misc, control_ask, control_held
     control_ask.fill()  # B809b
     cf = control_cfg()
     if not (cf['idle'] or cf['ask_idle']) or (not force and time.time() - CONTROL_CLOSE_AT[0] < CONTROL_CLOSE_EVERY):
@@ -1039,7 +1040,7 @@ def close_controls(branch: str = '', force: bool = False, now: float | None = No
             why = tid
         plat.terminate(pid)
         pidf.unlink(missing_ok=True)
-        control_closed.idle_closed(n, sid, st['at'] or now)  # B859: listed in Quiet until chat_quiet passes
+        control_misc.idle_closed(n, sid, st['at'] or now)  # B859: listed in Quiet until chat_quiet passes
         log(f'control {n}: closed, ' + (f'its question filed as {why}' if verdict == 'ask' else why) + f' (transcript kept: {control_harness.resume_hint(sid)})')
         out.append((n, 'asked' if verdict == 'ask' else 'closed', why))
     return out

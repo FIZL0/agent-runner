@@ -116,7 +116,7 @@ def filed(tid: str, sid: str, q: str, rows: list, n: int) -> None:
     """The run filed question `q` of control session `n` as `tid`. Never stops the filing."""
     try:
         from agent_runner import control as K
-        from agent_runner.control_names import person_name
+        from agent_runner.control_misc import person_name
         title = K.control_state(rows)['title']
         keep(tid, sid, q, rows, n, person_name(n, title) or title or K.control_given(n))
     except Exception as e:  # noqa: BLE001

@@ -445,7 +445,7 @@ def test_first_message_typed_after_remote_control():
           'run before the bridge connects); it is typed in through the FIFO once the claude.ai/code link shows')
     import threading
     import time
-    from agent_runner import control_first as KF, runner as R
+    from agent_runner import control_misc as KF, runner as R
     d = Path(tempfile.mkdtemp(prefix='agent-runner-first-'))
     git(d, 'init', '-q')
     (d / '.gitignore').write_text('.runner/\n')
@@ -544,7 +544,7 @@ def test_takes_input_b158():
     import json
     import os
     import time
-    from agent_runner import control_first as KF, runner as R
+    from agent_runner import control_misc as KF, runner as R
     d = Path(tempfile.mkdtemp(prefix='agent-runner-control-'))
     git(d, 'init', '-q')
     (d / '.gitignore').write_text('.runner/\n')
@@ -603,7 +603,7 @@ def test_rename_f129():
     """F129: control --rename N NAME types /rename, and the session then counts as renamed by the person: kept when idle,
     and control --title leaves it alone."""
     from agent_runner import cmds as M, runner as R
-    from agent_runner.control_names import person_name
+    from agent_runner.control_misc import person_name
     d = Path(tempfile.mkdtemp(prefix='agent-runner-rename-'))
     git(d, 'init', '-q')
     (d / '.gitignore').write_text('.runner/\n')
