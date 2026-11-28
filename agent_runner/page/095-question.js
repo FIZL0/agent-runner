@@ -62,7 +62,7 @@ function questionMove(n,still){
 function questionDraw(){const moved=questionMove(S.thread,false);render(true);moved()}
 function questionPick(n,id,i){
   const ask=questionAsk(n,id), o=ask&&ask.options[i], was=QN.held.get(n);
-  if(was&&was.of&&was.id!==id&&o&&Date.now()-was.at>=QUESTION_AGAIN){clearTimeout(was.timer);questionSend(n,was)}  // F534: answering another card sends the held answer now
+  if(was&&was.of&&was.id!==id&&o&&Date.now()-was.at>=QUESTION_AGAIN&&questionState(ask,null,QN.sent.get(n))==='ask'&&Date.now()-QN.back>=QUESTION_AGAIN){clearTimeout(was.timer);questionSend(n,was)}  // F534: answering another card sends the held answer now
   if(!o||questionState(ask,QN.held.get(n),QN.sent.get(n))!=='ask'||Date.now()-QN.back<QUESTION_AGAIN)return;
   const h={id,name:o.name,at:Date.now(),...(ask.need?{need:ask.need}:{}),...(questionAll(n).length>1?{of:ask}:{}),...(questionTasks(ask,o)?{tasks:questionTasks(ask,o),question:ask.question}:{})};  // F192b2: one of several; F192d2: its stored tasks
   h.timer=setTimeout(()=>questionSend(n,h),QUESTION_HOLD);QN.held.set(n,h);
