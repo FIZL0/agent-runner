@@ -37,8 +37,9 @@ function questionCard(n){
   if(sent&&sent.back)QN.done.delete(questionKey(n,sent.id));  // F192b2: discarded, it is in the row again
   const mark=QN.mark.get(n);if(mark&&!QN.held.has(n))return questionMarkHTML(n,mark);
   const ask=questionAsk(n);
-  const many=QN.held.has(n)?[]:questionAsks(n).filter(a=>questionShown(n,a)&&questionState(a,null,sent)==='ask');
-  if(many.length>1&&!QN.min.has(questionKey(n,ask.id))&&!QN.auto.has(questionKey(n,ask.id))){questionRowKeepSoon(n);return questionRowHTML(n,many)}
+  const held=QN.held.get(n);
+  const many=held&&!held.of?[]:questionRowAsks(questionAsks(n),held,a=>questionShown(n,a)&&questionState(a,null,sent)==='ask');  // F534: an answer held to one of several stays in its own card
+  if(many.length>1&&!QN.min.has(questionKey(n,ask.id))&&!QN.auto.has(questionKey(n,ask.id))){questionRowKeepSoon(n);return questionRowHTML(n,many,held)}
   return questionHTML(n,questionShown(n,ask),QN.held.get(n),sent,!!ask&&(QN.min.has(questionKey(n,ask.id))||QN.auto.has(questionKey(n,ask.id))),many);  // F192c1: the line counts them
 }
 /* an answer that settles an item is out of the outbox: done or discarded, /live says whether the question is still asked */
@@ -60,7 +61,8 @@ function questionMove(n,still){
 }
 function questionDraw(){const moved=questionMove(S.thread,false);render(true);moved()}
 function questionPick(n,id,i){
-  const ask=questionAsk(n,id), o=ask&&ask.options[i];
+  const ask=questionAsk(n,id), o=ask&&ask.options[i], was=QN.held.get(n);
+  if(was&&was.of&&was.id!==id&&o&&Date.now()-was.at>=QUESTION_AGAIN){clearTimeout(was.timer);questionSend(n,was)}  // F534: answering another card sends the held answer now
   if(!o||questionState(ask,QN.held.get(n),QN.sent.get(n))!=='ask'||Date.now()-QN.back<QUESTION_AGAIN)return;
   const h={id,name:o.name,at:Date.now(),...(ask.need?{need:ask.need}:{}),...(questionAll(n).length>1?{of:ask}:{}),...(questionTasks(ask,o)?{tasks:questionTasks(ask,o),question:ask.question}:{})};  // F192b2: one of several; F192d2: its stored tasks
   h.timer=setTimeout(()=>questionSend(n,h),QUESTION_HOLD);QN.held.set(n,h);
