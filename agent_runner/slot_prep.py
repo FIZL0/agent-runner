@@ -96,3 +96,29 @@ def _prepare_one(n: int, branch: str, worktree) -> None:
         worktree(n, branch)
     except Exception as e:  # the slot's own start builds it again and reports
         S.log(f'slot {n}: preparing its worktree failed: {e}')
+
+
+def sparse_dirs(files, always=()) -> list[str]:
+    """F548: the folders a sparse slot checks out: each `files:` path's folder (a pattern's part before its
+    first wildcard), plus `always`. A file at the top gives no folder: cone mode keeps the top's files."""
+    out = set()
+    for p in [*files, *(f'{a.rstrip("/")}/' for a in always)]:
+        p = p.split('*', 1)[0].replace('\\', '/')
+        folder = p[:p.rfind('/')] if '/' in p else ''
+        if folder.strip('/'):
+            out.add(folder.strip('/'))
+    return sorted(out)
+
+
+def sparse(d: Path, files) -> bool:
+    """F548: with `[run] sparse`, slot worktree `d` checks out only the task's folders (`sparse_dirs`);
+    without it, a worktree left sparse by an earlier run is made whole again. True when it changed anything."""
+    run = S.C.run
+    on = S.git('config', '--get', 'core.sparseCheckout', cwd=d).stdout.strip() == 'true'
+    if not run.get('sparse'):
+        return on and S.git('sparse-checkout', 'disable', cwd=d).returncode == 0
+    dirs = sparse_dirs(files, run.get('sparse_always') or ())
+    r = S.git('sparse-checkout', 'set', '--cone', *dirs, cwd=d)
+    if r.returncode:
+        S.log(f'worktree {d.name}: sparse checkout failed: {r.stderr.strip()[:200]}')
+    return r.returncode == 0

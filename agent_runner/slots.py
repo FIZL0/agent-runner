@@ -850,6 +850,7 @@ def start(n: int, task, branch: str, model: str, idle: int, slots: int, held: fr
     if co.returncode:  # e.g. another worktree still holds task/<ID>: never start an agent on the wrong branch
         log(f'slot {n}: checkout task/{tid} failed: {co.stderr.strip()[:200]}')
         return None
+    slot_prep.sparse(d, task[2] if len(task) > 2 else ())  # F548: a huge repo's slot checks out its folders
     if ask:
         if ask.get('dirty'):
             git('reset', '-q', 'HEAD~1', cwd=d)  # its edits are uncommitted again, as the session left them
