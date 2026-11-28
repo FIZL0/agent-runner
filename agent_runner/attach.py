@@ -322,7 +322,7 @@ class Viewers:
 
     def close(self) -> None:
         with self.lock:
-            self.ended = True
+            self.stop()
             for c in self.clients:
                 if c in self.queue:
                     try:  # its last words
@@ -332,6 +332,11 @@ class Viewers:
                         pass
                 c.close()
             self.clients, self.sizes, self.waits, self.queue, self.took, self.behind = {}, {}, {}, {}, {}, set()
+
+    def stop(self) -> None:
+        """F146: take no one new, no input and no size; who is here still gets what the session prints last."""
+        with self.lock:
+            self.ended = True
             if self.listener:
                 self.listener.close()
                 self.listener = None
