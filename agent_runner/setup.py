@@ -570,7 +570,7 @@ def main(argv: list[str], cwd: Path | None = None) -> int:
             code = launch(root, text)
             ended = f'setup session ended (exit {code})'
         said.append(no_claude(root) if code is None else ended)
-        if todo.is_file():
+        if todo.is_file() and not ended.startswith('setup session opened'):  # a chat still runs: no count yet
             said.append(f'{todo.relative_to(root) if todo.is_relative_to(root) else todo}: '
                         f'{count_tasks(todo)} open tasks')
     print('\nagent-runner setup:\n' + ''.join(f'  - {s}\n' for s in said) + '\nThe rest (audits, models, limits) is in Settings on the run page.\nStart the run: agent-runner')
