@@ -2,6 +2,7 @@
 
 ### Next
 
+- [ ] **D11** Cut docs/REFERENCE.md to what users rely on; move edge-case internals to code comments. Do this last, after the scale-up tasks land. | files: docs/REFERENCE.md
 - [ ] **C69** Merge the small control_*, ui_model_* and web_* modules into a few per layer. No behaviour change. Check: full suite passes. | files: agent_runner/control.py, agent_runner/ui_model.py, agent_runner/web.py | after: C65b
 - [ ] **C68** Move voice/speech, devices/iPhone tools and the Windows ConPTY code into optional extras (pyproject extras, imported only when enabled). Check: the core installs and the full suite passes without the extras. | files: pyproject.toml, agent_runner/speech.py, agent_runner/voice.py, agent_runner/devices.py, agent_runner/conpty.py | after: C65b
 - [ ] **K29** Concept: a merge queue for huge repos (GitHub merge queue vs our own batching) building on the per-project PR hand-off. Options page with a recommendation. | files: agent_runner/merge.py, agent_runner/pr.py
