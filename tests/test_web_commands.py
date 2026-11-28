@@ -48,6 +48,15 @@ def test_menus(tmp: Path):
     check('- /model: ' in b and 'runner.local.toml' in b, 'and /model', b)
     check(f'- /tidy: read `{r / ".claude" / "skills" / "tidy" / "SKILL.md"}`' in b, 'and the skill, by its file', b)
     check('not available on this provider' in b, 'and to say plainly a Claude Code one is not here', b)
+    import re
+    import subprocess
+    from agent_runner.config import runner_cmd
+    since = re.search(r'- /since: .*?`agent-runner (since --all)', b)
+    p = subprocess.run([*runner_cmd(), *since[1].split()], cwd=str(r), capture_output=True, text=True, timeout=60)
+    check(p.returncode == 0, '/since: the command it is told to run works there', p.stdout + p.stderr)
+    (r / 'runner.local.toml').write_text('[models]\ncontrol = "codex:gpt-6-sol"\n', encoding='utf-8')
+    eq(Config(r).models['control'], 'codex:gpt-6-sol', '/model: the edit it is told to make sets [models] control')
+    (r / 'runner.local.toml').unlink()
     repo(tmp, 'opus')
     names = [c['name'] for c in W.slash_commands('')]
     check('clear' in names and 'follow' in names and 'model' in names, 'on Claude Code: its own too', names)

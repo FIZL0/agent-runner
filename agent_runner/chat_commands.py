@@ -91,6 +91,7 @@ def brief(cmd: str, root: Path) -> str:
         lines.append(f'- /{name}: read `{f}` and follow it')
     for name, why in CLAUDE_ONLY.items():
         lines.append(f'- /{name}: not available on this provider: {why}. Say so in one line.')
-    lines.append('- Any other `/name` (Claude Code\'s own: /clear, /compact, /context, /cost …): say plainly, in one '
-                 'line, that /name is a Claude Code command and is not available on this provider; do nothing else.')
+    lines.append('- Any other `/name`: when it is one of Claude Code\'s own (/clear, /compact, /context, /cost …), say '
+                 'plainly, in one line, that /name is a Claude Code command and is not available on this provider; '
+                 'else say there is no /name here. Do nothing else.')
     return '\n'.join(lines) + '\n'
