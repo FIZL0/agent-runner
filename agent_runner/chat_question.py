@@ -218,22 +218,25 @@ def open_asks(rows, bare: bool = False) -> list[dict]:
     other message does. [] for none."""
     from agent_runner.control import message_text, person_turn
     from agent_runner.feed import queued_message
-    named: list[str] = []
+    named: list[tuple[int, str]] = []  # (where in `kept`, the question named)
     kept: list = []
     for d in rows:
         if isinstance(d, dict) and not d.get('isSidechain'):
             q = queued_message(d) or d
             if q.get('type') == 'user' and person_turn(q) and (n := answer_to(message_text(q))) is not None:
-                named.append(n)
+                named.append((len(kept), n))
                 d = {**q, 'message': {**(q.get('message') or {}), 'content': f'{ABOUT}{n}{NOT}'}}  # `ask` reads it as no answer
         kept.append(d)
     first = ask(kept, bare)
     if not first:
         return []
-    said = next((d for d in reversed(kept) if isinstance(d, dict) and d.get('type') == 'assistant' and d.get('uuid') == first['id']), None)
+    at = next((i for i in range(len(kept) - 1, -1, -1) if isinstance(kept[i], dict) and kept[i].get('type') == 'assistant'
+               and kept[i].get('uuid') == first['id']), None)
+    said = kept[at] if at is not None else None
     every = asks_of(message_text(said), first['id'], bare) if said else []
     every = every if any(a['id'] == first['id'] for a in every) else [first]
-    named = [re.sub(r'\s*\[[^\]]*\]$', '', n).strip() for n in named]  # its options' bracket too
+    # B891: only answers named since the message that asks: one to an earlier question closes none of these
+    named = [re.sub(r'\s*\[[^\]]*\]$', '', n).strip() for i, n in named if at is None or i > at]  # its options' bracket too
     if any(n not in {a['question'].strip() for a in every} for n in named):
         return []
     return [a for a in every if a['question'].strip() not in named]

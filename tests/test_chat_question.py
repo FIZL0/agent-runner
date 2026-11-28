@@ -190,6 +190,20 @@ def test_about_words(tmp: Path) -> None:
     check(f"QUESTION_ABOUT='{Q.ABOUT}', QUESTION_NOT='{Q.NOT}'" in js, 'the page words it as /live reads it')
 
 
+SETUP_Q = ("Should agent-runner's setup agent chat (finding the test command and preparing task worktrees) also open as a chat on "
+           'the run page, not only in the terminal that ran setup?')
+SETUP = f'The setup chat still runs only in the terminal.\n\nSay "do F532 here" to start it now.\n\nDECIDE: {SETUP_Q} [Yes, on the run page too / No, terminal only]'
+
+
+def test_after_named_b891(tmp: Path) -> None:
+    fake_run(tmp)
+    rows = [say('DECIDE: Should first run ask for the test command? [Yes / No]', 'u1'),
+            you(Q.answered_with('Should first run ask for the test command?', 'Yes')), say(SETUP, 'u2')]
+    eq([(a['id'], a['question'], [o['name'] for o in a['options']]) for a in Q.open_asks(rows)],
+       [('u2', SETUP_Q, ['Yes, on the run page too', 'No, terminal only'])], 'an earlier named answer closes no later question')
+    eq(Q.open_asks([*rows, you(Q.answered_with(SETUP_Q, 'Yes'))]), [], 'its own named answer closes it')
+
+
 if __name__ == '__main__':
     raise SystemExit(report([in_tmp(test_options), in_tmp(test_whole_b840), in_tmp(test_none), in_tmp(test_subagent), in_tmp(test_live),
-                             in_tmp(test_about), in_tmp(test_about_live), in_tmp(test_about_words)]))
+                             in_tmp(test_about), in_tmp(test_about_live), in_tmp(test_about_words), in_tmp(test_after_named_b891)]))
