@@ -184,7 +184,17 @@ agents off the same file.
 4. The repo context agents need: a short `## Agent notes` section in CLAUDE.md, or AGENTS.md if the repo has one \
 (build and test commands, where things live, what not to touch). Keep it short: every session loads it. Make \
 sure `.runner/` is in .gitignore.
-5. Commit runner.toml, plan/, the notes and .gitignore in one commit on the current branch.
+5. Task worktrees: each task runs in a fresh git worktree, which has none of the git-ignored files. Make a fresh \
+worktree able to build and test, in runner.toml's `[run]`:
+   - `links` (symlinked into each worktree) and `copies` (copied in once) for the git-ignored files a task needs, \
+e.g. `.env`, local config, data, a model or a big download;
+   - `before_start` for an install step a session needs first (e.g. `npm ci`, `uv sync`), only when needed;
+   - `build` for a quick build, not the gate, when the project has one;
+   - `slot_env` when tests clash between slots running at once (ports, database names, temp dirs).
+   Check it: make a fresh worktree (`git worktree add <tmp dir> HEAD`), set it up as the run would (links, copies, \
+before_start), run the gate there, then remove it (`git worktree remove`). Fix what fails. Ask the person only \
+what you cannot find yourself (a secret, where a data file comes from).
+6. Commit runner.toml, plan/, the notes and .gitignore in one commit on the current branch.
 
 End with a few lines: the gate, the goal, how many tasks, and what a person should check.
 """
