@@ -235,6 +235,18 @@ def pipe_access(name: str) -> str:
     return text.value or ''
 
 
+def file_access(path: Path) -> str:
+    """The access list of the file `path`, as SDDL text (Windows); not Get-Acl, which a pwsh 7 PSModulePath breaks."""
+    import ctypes
+    from ctypes import wintypes as w
+    a = ctypes.WinDLL('advapi32')
+    a.GetNamedSecurityInfoW.argtypes = [w.LPCWSTR, ctypes.c_int, w.DWORD, *[ctypes.c_void_p] * 5]
+    sd, text = ctypes.c_void_p(), w.LPWSTR()
+    a.GetNamedSecurityInfoW(str(path), 1, 4, None, None, None, None, ctypes.byref(sd))  # SE_FILE_OBJECT, its DACL
+    a.ConvertSecurityDescriptorToStringSecurityDescriptorW(sd, 1, 4, ctypes.byref(text), None)
+    return text.value or ''
+
+
 def test_conpty(tmp: Path):
     print('windows: run_conpty: a session in a pseudo-console, its output in the log, typed into by slotN.in (F145)')
     check(plat.has_conpty() or os.name != 'nt', 'Windows 10 1809 and later have it')
@@ -312,8 +324,7 @@ def test_conpty_attach(tmp: Path):
     t.start()
     check(until(lambda: 'READY' in plain(log)), 'the session is up', plain(log))
     sock = marker.with_suffix('.sock')
-    sddl = subprocess.run(['powershell', '-NoProfile', '-Command', f"(Get-Acl -LiteralPath '{sock}').Sddl"],
-                          capture_output=True, text=True).stdout.strip()
+    sddl = file_access(sock)
     sid = re.search(r'S-1-[\d-]+', subprocess.run(['whoami', '/user', '/fo', 'csv', '/nh'], capture_output=True,
                                                   text=True).stdout)[0]
     has(sddl, r'D:PA?I?\(A;;FA;;;(LA|' + sid + r')\)$', 'the file with its port and token is this user\'s alone')
