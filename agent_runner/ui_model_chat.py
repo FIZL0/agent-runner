@@ -367,6 +367,7 @@ def chat_to(text: str, to: str = '', force: bool = False, unsent: bool = False, 
         return held
     if held := _starting(to, wait):
         return held
+    words = text
     if to:  # F535: answers a tap queued tasks for go along before the words
         from agent_runner import option_tasks
         text = option_tasks.with_notes(to, text)
@@ -376,6 +377,9 @@ def chat_to(text: str, to: str = '', force: bool = False, unsent: bool = False, 
         r = {**force_send(to, text, send, unsent, force), 'at': at}
     else:
         r = {**send(to, text), 'at': at}
+    if to and not r.get('ok') and text != words:
+        for line in text[:-len(words) - 1].split('\n'):  # F535: not sent, so the answers wait for the next one
+            option_tasks.note_answer(to, line[1:-1])
     n = re.search(r'\bcontrol (\d+) ', r.get('out') or '') if not to and r['ok'] else None
     return {**r, 'name': f'c{n.group(1)}'} if n else r
 

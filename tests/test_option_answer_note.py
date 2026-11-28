@@ -47,9 +47,11 @@ def test_tap_queues_and_notes_f535(tmp: Path) -> None:
     eq((code, one['ok'], one['queued']), (200, True, 2), 'the tap queues both tasks')
     eq([a[2] for a in added], ['keep the login page', 'test the login page'], 'by plan add')
     with mock.patch.object(UC, '_wake_closed', lambda *a: None), mock.patch.object(UC, '_starting', lambda *a: None), \
-            mock.patch.object(UC, 'send', lambda n, t: sent.append((n, t)) or {'ok': True, 'code': 0, 'out': ''}):
+            mock.patch.object(UC, 'send', lambda n, t: sent.append((n, t)) or {'ok': len(sent) > 1, 'code': 0, 'out': ''}):
+        UC.chat_to('lost', to='c3')
         UC.chat_to('go on', to='c3')
         UC.chat_to('and more', to='c3')
+    sent = sent[1:]
     eq(sent[0], ('c3', f'(Answered "{q}": Yes, queued F901, F902)\ngo on'), 'the next message carries the answer')
     eq(sent[1], ('c3', 'and more'), 'once only')
 
