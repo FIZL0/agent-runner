@@ -1410,6 +1410,18 @@ confirm = "Reset the app on the phone?"  # optional: a question asked first, 300
   not given. GET /tools gives `page`, `start` and `run` (its state). On the Tools page such a tool's card shows its address and state and has Start, Use and Stop as a device's does (### Devices), Use alone with no start command; a Needs you item whose task names it in `needs:` has Use LABEL, or Open LABEL in Tools while it is not running. Without `page` the card is unchanged.
 - **Buttons.** A tool's buttons are read fresh from the main checkout's runner.toml only, and each runs there, one at a time per tool, with a 30 s limit (then its process group is ended, and also when it prints over 16 MB). A press is POST /tools `{"op":"press","name","button":label,"source"(optional, as start/stop),"confirm","holder"}`, under the https, token and same-origin rule of the Tools page. It answers `{ok,out,exit,lines}` (exit null when stopped; `lines` is the last 20 output lines, stored secrets hidden, none shown if a secret cannot be read). `{ok:false,ask:question}` when the button has a `confirm` and the request's `confirm` is not that exact text; `{ok:false,busy:{holder,key}}` when someone has the tool (its check, run then, says busy, or a running task needs it). Sending `holder` = `key` runs it anyway, only for that same holder; a new holder asks again, so a check's first line should stay the same for one holder. A missing or unknown tool is not busy. GET /tools gives `buttons` (`[{label,cmd,confirm}]`) when there are some. The Tools page shows them on the tool's card, in a row of their own, and over plain http they are disabled: a button is busy while its command runs (the tool's others wait), a question is asked in its place, then Yes or No, and the result or failure with its last output lines stays at the foot of the card until that tool's next press (F428d).
 
+### Sign-in mode
+
+F525a: who can open the run page, kept in `.runner/access.json` (`agent_runner/access.py`, checked on every
+request): `everyone` (anyone on the network with the page's key, or keyless on `[ui] trusted_networks`), `here` (only
+this machine) or `invited` (the page's key only: a passkey sign-in or an invited device; no keyless trusted network).
+A request from this machine itself is always let in by the mode. Until the person picks, `[run] web_open` alone
+decides, as before (its "here" keeps the page on this machine); the question's own default, Enter or the page's
+first-marked answer, is only this machine.
+First setup asks once: the run page shows the question (`GET /access` says `ask`; `POST /access {"mode": …}`
+answers or changes it, key only), and the first `run` in a terminal (over SSH too) asks it as well, naming the
+page's address. Whichever answers first settles it; the other does not ask again.
+
 ### Devices and logins
 
 A device is a machine or test rig agents reach over SSH or another way: a phone's address, a board on the LAN, a

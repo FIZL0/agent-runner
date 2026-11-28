@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: sign-in mode: first setup asks once, on the run page or at the first `run` in a terminal, who can open the run page (anyone on the network, only this machine, or invited devices only; Enter picks only this machine) (F525a).
 - Added: a test that on Windows the run page's terminal tab uses ttyd (a winget one off PATH too) and otherwise says how to install it; checked on a Windows laptop with winget's ttyd (F146a).
 - Docs: on Windows 10 1809 and later, `attach sN` and `attach cN` show a slot's or chat's ConPTY session over a 127.0.0.1 port with a token readable by this user only; Windows sessions are no longer feed only (F146b).
 ## 0.89.0 (2026-11-28)
