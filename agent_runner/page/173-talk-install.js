@@ -6,7 +6,7 @@ function instPoll(eng){
     INST[eng]=j;
     if(j.running)setTimeout(()=>instPoll(eng),2000);
     else if(j.done){
-      if(eng==='kokoro'){loadVoices();toast("The computer's voice is installed: replies use it from the next one")}
+      if(eng==='kokoro'){loadVoices();talkSet('voice','');toast("The computer's voice is installed: replies use it from the next one")}
       else{REC.engine=null;REC.asked=false;talkSet('way','recorded');toast('Recorded mode is installed and on')}
     }
     render(true);

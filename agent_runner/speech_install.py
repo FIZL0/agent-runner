@@ -27,6 +27,8 @@ class Installs:
         self.threads: dict[str, threading.Thread] = {}
 
     def get(self, engine: str) -> dict:
+        if engine not in ENGINES:
+            return {'ok': False, 'out': f'no such engine: {engine} ({", ".join(ENGINES)})'}
         with self.lock:
             s = self.state.get(engine) or {'running': False, 'done': False, 'error': '', 'lines': []}
             return {'ok': True, 'engine': engine, **s, 'lines': list(s['lines'])}
