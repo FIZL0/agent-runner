@@ -216,7 +216,10 @@ The short way is `agent-runner setup` in the repo's folder (a folder with no git
 7. It starts one full Claude session in the repo (your normal tools, settings and CLAUDE.md, not a slot's
    lean brief) that reads the repo, checks the gate, writes the goal and a first task list with
    `agent-runner plan goal` and `plan add`, adds a short `## Agent notes` section to CLAUDE.md or AGENTS.md,
-   and commits it all. With no Claude Code here, setup does not fail. If no role or kind needs Claude
+   prepares task worktrees (`[run] links` and `copies` for the git-ignored files a task needs, such as `.env`
+   or data; `before_start` for an install step; a quick `build`; `slot_env` when tests clash between slots,
+   such as ports or database names), checks them by running the gate in a fresh worktree, asks you only what
+   it cannot find, and commits it all. With no Claude Code here, setup does not fail. If no role or kind needs Claude
    Code, the session runs on the harness loop instead, in chat mode on `[models] control` (Ctrl-D ends it). That
    needs Node.js and the provider's login; if either is missing, setup says so in one line and starts no session.
    If a role still needs Claude Code, setup says in one line what cannot run yet (the setup session, chats, spec
