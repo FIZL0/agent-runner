@@ -64,7 +64,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from agent_runner import devices, home_screen, trust
+from agent_runner import devices, home_screen, passkeys, trust
 from agent_runner.session_frame import send_app, tunnel
 from agent_runner.whole_write import one_change, write_whole
 
@@ -454,6 +454,7 @@ class HomeHandler(BaseHTTPRequestHandler):
     server: 'HomeServer'
     protocol_version = 'HTTP/1.1'
     keyless = False  # F136: this request came in by its network
+    signed_in = None  # F525b: the device a passkey session cookie signed in
 
     def log_message(self, *a) -> None:
         pass
@@ -464,7 +465,83 @@ class HomeHandler(BaseHTTPRequestHandler):
         key = bool(got) and hmac.compare_digest(got.encode(), self.server.token.encode())
         self.keyless = not key and trust.lets_in(load_registry()['trusted_networks'], self.command,
                                                  self.client_address[0], self.headers)
-        return key or self.keyless
+        self.signed_in = None  # F525b: a device signed in by its passkey, when no key or trusted network let it in
+        if not (key or self.keyless):
+            self.signed_in = self.server.passkeys.device(passkeys.cookie_of(self.headers.get('Cookie')))
+        return key or self.keyless or bool(self.signed_in)
+
+    def passkey_route(self, method: str, path: str) -> bool:
+        """F525b: the invite and sign-in pages and their calls, open with no key; Settings' calls (make an invite,
+        list devices, remove one) need the key. True when answered."""
+        store = self.server.passkeys
+        if method == 'GET' and (m := re.fullmatch(r'/invite/([A-Za-z0-9_-]{8,})', path)):
+            self.send(200, passkeys.page(m[1]), 'text/html; charset=utf-8')
+            return True
+        if method == 'GET' and path == '/sign-in':
+            self.send(200, passkeys.page(), 'text/html; charset=utf-8')
+            return True
+        if not path.startswith('/passkey'):
+            return False
+        if method != 'POST':
+            self.send(404, {'ok': False, 'out': f'no such page: {path}'})
+            return True
+        try:
+            req = json.loads(self.body() or b'{}')
+            if not isinstance(req, dict):
+                raise ValueError('the body must be an object')
+        except ValueError as e:
+            self.send(400, {'ok': False, 'out': f'bad request: {e}'})
+            return True
+        host = self.headers.get('Host', '')
+        rp_id = urlsplit('//' + host).hostname or ''
+        origin = self.headers.get('Origin', '')
+        try:
+            if path in ('/passkeys', '/passkeys/invite', '/passkeys/remove'):
+                if not self.allowed() or self.keyless or self.signed_in:
+                    self.send(403, {'ok': False, 'out': 'Devices are managed with Runner Home\'s key'})
+                    return True
+                if path == '/passkeys':
+                    self.send(200, {'ok': True, 'devices': store.devices()})
+                elif path == '/passkeys/remove':
+                    ok = store.remove(str(req.get('id') or ''))
+                    self.send(200, {'ok': ok, 'out': 'removed' if ok else 'no such device'})
+                else:
+                    ks = [str(k) for k in req.get('projects') or [] if self.server.project(str(k))]
+                    token = store.invite(str(req.get('name') or ''), ks)
+                    self.send(200, {'ok': True, 'path': f'/invite/{token}', 'minutes': passkeys.INVITE_TTL // 60})
+                return True
+            if urlsplit(origin).netloc != host:
+                raise passkeys.Refused('The passkey request came from another address')
+            if path == '/passkey/options':
+                opts = (store.invite_options(str(req['invite']), rp_id) if req.get('invite')
+                        else store.sign_in_options(rp_id))
+                self.send(200, {'ok': True, 'options': opts})
+                return True
+            un = passkeys.unb64u
+            if path == '/passkey/register':
+                _, cookie = store.register(str(req.get('invite') or ''), un(req.get('client', '')),
+                                           un(req.get('attestation', '')), origin, rp_id)
+            elif path == '/passkey/sign-in':
+                _, cookie = store.sign_in(str(req.get('id') or ''), un(req.get('client', '')),
+                                          un(req.get('auth', '')), un(req.get('sig', '')), origin, rp_id)
+            else:
+                self.send(404, {'ok': False, 'out': f'no such page: {path}'})
+                return True
+        except passkeys.Refused as e:
+            self.send(403, {'ok': False, 'out': str(e)})
+            return True
+        except (ValueError, TypeError):
+            self.send(400, {'ok': False, 'out': 'bad request'})
+            return True
+        data = b'{"ok": true}'
+        self.send_response(200)
+        self.send_header('Set-Cookie', passkeys.set_cookie(cookie, origin.startswith('https:')))
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Content-Length', str(len(data)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        self.wfile.write(data)
+        return True
 
     def end_headers(self) -> None:
         if self.keyless:  # F136: with no key, only its own pages may frame it
@@ -503,9 +580,20 @@ class HomeHandler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if method == 'GET' and (m := re.fullmatch(r'/p/([^/]+)/pick', path)):
             return self.pick(m[1])
+        if self.passkey_route(method, path):  # F525b
+            return
         if not self.allowed():
             return self.send(403, {'ok': False, 'out': 'Runner Home needs its token: open the link '
                                    '`agent-runner home status` prints (…/?t=TOKEN)'})
+        if self.signed_in:  # F525b: a device sees only the projects it was given
+            parts = path.split('/')
+            if not passkeys.device_may(method, path) or (
+                    parts[1] == 'p' and len(parts) > 2 and parts[2] and not passkeys.sees(self.signed_in, parts[2])) \
+                    or re.search(r'/(terminal|logins)(/|$)|/t/[^/]*/login', path):
+                return self.send(403, {'ok': False, 'out': 'This device was not given this page'})
+            if path == '/projects':
+                rows = [r for r in self.server.rows() if passkeys.sees(self.signed_in, r.get('key', ''))]
+                return self.send(200, {'ok': True, 'machine': socket.gethostname(), 'projects': rows})
         if method == 'GET' and path.endswith('/' + home_screen.MANIFEST):  # B179
             return self.manifest(path)
         if login := re.fullmatch(r'(?:/p/([^/]+))?/+(?:(?:terminal/+|t/[^/]*/+)(login(?:-[^/]*)?)(/.*)?|logins)',
@@ -790,6 +878,7 @@ class HomeServer(ThreadingHTTPServer):
         self._terms = None  # F126b
         self._project_terms: dict[Path, object] = {}  # F406a
         self.vitals = vitals or home_vitals(self)
+        self.passkeys = passkeys.Store(config_dir() / passkeys.FILE)  # F525b
         if self.vitals.act is None:
             self.vitals.act = self.act_key  # the vitals page's + slot runs this Home's buttons
         super().__init__((bind, port), HomeHandler)
