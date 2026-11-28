@@ -250,14 +250,21 @@ def post(endpoint: str, headers: dict, body: bytes) -> int:
 
 # --- what is pushed ----------------------------------------------------------------------------------------------
 def items(snap: dict) -> dict[str, str]:
-    """What a push is for, now: {page hash: its plain line}: each Needs you item, and each task that landed."""
+    """What a push is for, now: {page hash: its plain line}: each Needs you item (a stuck task says so), each task that
+    landed, and each release out (F529)."""
     got: dict[str, str] = {}
     for n in snap.get('needs') or []:
         if n.get('id'):
-            got[f'need-{n["id"]}'] = str(n.get('ask') or n.get('label') or n['id'])
+            line = str(n.get('ask') or n.get('label') or n['id'])
+            got[f'need-{n["id"]}'] = f'Stuck: {n["id"]} {n.get("title") or ""}'.strip() + f': {line}' \
+                if n.get('label') in ('BLOCKED', 'STUCK') else line
+    out = {r.get('id') for r in snap.get('past_releases') or []}
     for x in snap.get('lately') or []:
-        if x.get('id') and x.get('kind') == 'landed':
+        if x.get('id') and x.get('kind') == 'landed' and x['id'] not in out:
             got[f'task-{x["id"]}'] = f'Finished: {x["id"]} {x.get("title") or ""}'.strip()
+    for r in (snap.get('past_releases') or [])[:3]:
+        if r.get('id'):
+            got[f'release-{r["id"]}'] = f'{r.get("title") or "A release"} is out'
     return got
 
 
