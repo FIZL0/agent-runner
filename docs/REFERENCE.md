@@ -315,6 +315,14 @@ since iOS may keep the old scope. The manifest and icon hold the token the link 
 already. A run's own address (no Home, or its own `web_port`) is an app of its own; its project name leads to Home's
 address, another origin, which iOS opens outside the app.
 
+Notifications (F524, `web_push.py`): Settings > Notifications > Turn on notifications subscribes this device to Web Push for
+its project (on an iPhone, iOS 16.4+, only in the app added to the Home Screen, after that tap). A push comes when an
+item lands under Needs you (a task that blocks is one) or a task finishes, with its plain line; a tap opens that item.
+None comes while the app is in view: the page says so every 30 s (`POST push/seen`). The VAPID key pair is made once
+and kept with the subscriptions in `<notes>/web-push.json`; the page gets the public key only (`GET push/key`), and a
+subscription the push service says is gone (404, 410) is dropped. The service worker is `sw.js`, under the project's
+own path. Standard library only: the encryption (RFC 8291) and the VAPID signature (RFC 8292) are written out there.
+
 Runner Home restarts itself when agent-runner's package files change on disk (an upgrade or a clone's pull, same
 version or not), once the change holds over two 5 s looks. It re-execs in place, never while a request or terminal
 tunnel is open; runs' event streams end when only those are left, and pages reconnect by themselves. On Windows, which

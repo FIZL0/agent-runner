@@ -45,6 +45,7 @@ Home, that port taken, it is on the next free one for every interface.
     GET  /diff/NAME?t=TOKEN      F75: slot NAME's diff so far (`slot_diff`), for its diff tab
     POST /upload?t=TOKEN&name=N  F79: an attachment (the body, as is) kept under <notes>/uploads; its path on this
                                  machine comes back, for the message that hands it to a session
+    GET  /sw.js, /push/key; POST /push/subscribe, /push/seen   F524: Web Push for Needs you (web_push.py)
 
 Every request carries the token (`?t=`, or an `X-Token` header): the page can type into sessions, so one without
 it is refused. The token is made once per project (<notes>/web.token) and printed by `status` and in the run
@@ -74,6 +75,7 @@ from agent_runner import devices, home_screen, login_hold, need_detail, page_htt
 from agent_runner import state as S
 from agent_runner import ui_model as U
 from agent_runner import web_actions  # noqa: F401  F460a: its actions join U.ACTIONS
+from agent_runner import web_push  # F524
 from agent_runner import web_review  # noqa: F401  F444c: pitch_ask and pitch_better join U.ACTIONS
 
 # C45: the code is in files by area, each run in this module's own namespace in this order (the names are one
@@ -170,6 +172,10 @@ class Handler(BaseHTTPRequestHandler):
                              home_screen.MANIFEST_TYPE)
         if png := home_screen.icon_at(path):
             return self.send(200, png, 'image/png')
+        if path == '/sw.js':  # F524
+            return self.send(200, web_push.SW_JS, 'text/javascript; charset=utf-8')
+        if path == '/push/key':  # F524: the public half only
+            return self.send(200, json.dumps({'ok': True, 'key': self.server.pusher().public()}))
         if path == '/snapshot':
             return self.send(200, self.server.snaps.get())
         if path == '/events':
@@ -238,6 +244,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.tools()
         if urlsplit(self.path).path == '/give':
             return self.give()
+        if urlsplit(self.path).path in ('/push/subscribe', '/push/seen'):  # F524
+            return self.push(urlsplit(self.path).path)
         if urlsplit(self.path).path == '/queue':
             return self.queue()
         if urlsplit(self.path).path != '/act':
@@ -266,6 +274,20 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(503, json.dumps({'ok': False, 'out': 'that action is still running'}))
         self.server.snaps.fresh()  # B850b: the next snapshot shows what the action changed, sent at once
         self.send(200, json.dumps(r, ensure_ascii=False))
+
+    def push(self, path: str) -> None:
+        """F524: a device's push subscription kept, or the page's word that it is in view."""
+        try:
+            body = json.loads(self.rfile.read(min(int(self.headers.get('Content-Length') or 0), 65536)) or b'{}')
+            if not isinstance(body, dict):
+                raise ValueError
+        except ValueError:
+            return self.send(400, json.dumps({'ok': False, 'out': 'bad request'}))
+        p = self.server.pusher()
+        if path == '/push/seen':
+            p.seen(bool(body.get('visible')))
+            return self.send(200, json.dumps({'ok': True}))
+        self.send(200, json.dumps(p.subscribe(body.get('subscription') or {})))
 
     def session(self, path: str) -> None:
         """F114: /t/TOKEN/NAME/REST, session NAME's own terminal (ttyd's page and calls under its path, its WebSocket).
@@ -512,6 +534,18 @@ class WebServer(ThreadingHTTPServer):
         self.terms = Terminals(token, self.server_address[1], bind)
         self.moving = threading.Lock()
         self.https = False  # F96: page_https made a Tailscale Serve rule for it
+        self._pusher = None  # F524: made on first use
+
+    def pusher(self) -> 'web_push.Pusher':
+        """F524: this run's Web Push keys and subscriptions (<notes>/web-push.json)."""
+        if self._pusher is None:
+            try:
+                title = S.project() or 'agent-runner'
+            except Exception:  # noqa: BLE001 - no project initialised
+                title = 'agent-runner'
+            path = S.C.notes(web_push.FILE) if S.C else Path(tempfile.gettempdir()) / f'agent-runner-{web_push.FILE}'
+            self._pusher = web_push.Pusher(path, title=title)
+        return self._pusher
 
     def private(self) -> bool:
         return self.server_address[0] == LOCAL
@@ -555,6 +589,9 @@ class WebServer(ThreadingHTTPServer):
 def serve(token: str, port: int, bind: str = '0.0.0.0', snap=run_snapshot) -> WebServer:
     """Start a run page server in a daemon thread and return it (port 0: any free port)."""
     srv = WebServer(token, port, bind, snap)
+    if S.C:  # F524: pushes for Needs you and finished tasks, while a device has subscribed
+        threading.Thread(target=web_push.watch, args=(srv.pusher(), srv.snaps.get, srv.stopped),
+                         name='web-push', daemon=True).start()
     threading.Thread(target=srv.serve_forever, name='run-page', daemon=True).start()
     return srv
 
