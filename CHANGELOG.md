@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Docs: on Windows 10 1809 and later, `attach sN` and `attach cN` show a slot's or chat's ConPTY session over a 127.0.0.1 port with a token readable by this user only; Windows sessions are no longer feed only (F146b).
 - Added: home screen app notifications also come for a stuck task and a release out, and the Notifications switch says so (F529).
 - Added: Talk settings install the computer's voice (Kokoro) when the run's machine has none, and Recorded mode (Whisper) when it has no engine, with progress and errors shown; Recorded mode turns on once installed (F521).
 - Changed: the terminal UI is gone: `agent-runner ui` and `attach feed|board` no longer exist; the run page, `status` and the launcher stay (C65b).
