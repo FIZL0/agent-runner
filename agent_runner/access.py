@@ -93,5 +93,7 @@ def offer_cli(root: Path, url: str = '', ask=input, say=print) -> str | None:
     except (EOFError, KeyboardInterrupt):
         say('')
         return None
+    if chosen(root):  # the run page answered while the terminal waited: it settles it
+        return None
     choose(root, m)
     return f'the run page{" " + url if url else ""} opens for {WORDS[m]} (Settings can change it)'

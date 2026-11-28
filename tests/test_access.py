@@ -49,4 +49,27 @@ with tempfile.TemporaryDirectory() as d:
     check('Ctrl-D leaves it unchosen', access.offer_cli(Path(d) / 'x', ask=lambda q: (_ for _ in ()).throw(EOFError),
                                                          say=lambda s: None) is None)
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import json  # noqa: E402
+from _web import fake_repo, get, post  # noqa: E402
+from agent_runner import web as W  # noqa: E402
+
+with tempfile.TemporaryDirectory() as d:
+    repo = fake_repo(Path(d))
+    token = W.web_token()
+    srv = W.serve(token, 0, '127.0.0.1', snap=lambda: {})
+    base = f'http://127.0.0.1:{srv.server_address[1]}'
+    try:
+        got = json.loads(get(f'{base}/access?t={token}')[1])
+        check('the page asks at first', got['ask'] is True and got['mode'] == 'here')
+        check('not without the key', get(f'{base}/access')[0] == 403 and post(f'{base}/access', {'mode': 'everyone'})[0] == 403)
+        code, out = post(f'{base}/access?t={token}', {'mode': 'invited'})
+        check('the page answers', code == 200 and access.mode(repo) == 'invited')
+        check('the page asks only once', json.loads(get(f'{base}/access?t={token}')[1])['ask'] is False)
+        check('then the CLI does not ask', access.offer_cli(repo, ask=lambda q: 1 / 0) is None)
+        check('localhost still in once invited', get(f'{base}/snapshot?t={token}')[0] == 200)
+        check('a bad mode is refused', post(f'{base}/access?t={token}', {'mode': 'x'})[0] == 400)
+    finally:
+        srv.stop()
+
 sys.exit(1 if fails else 0)
