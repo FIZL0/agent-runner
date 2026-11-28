@@ -65,7 +65,7 @@ function keyBarDraw(){
   const el=$('keybar'), shown=document.documentElement.classList.contains('lazybar');
   el.hidden=!shown;if(!shown)return;
   /* F484b: every key of the mode, from the same lists as the keys sheet */
-  const ks=LZ.page?(LZ.typing?LAZY_TYPING_KEYS:LAZY_PAGE_KEYS):lazyInsert()?LAZY_INSERT_KEYS:LAZY_KEYS.concat(lazyRunKeys(),LAZY_ROW_KEYS);
+  const ks=atAll()&&!lazyInsert()&&!LZ.page?LAZY_ALL_KEYS:LZ.page?(LZ.typing?LAZY_TYPING_KEYS:LAZY_PAGE_KEYS):lazyInsert()?LAZY_INSERT_KEYS:LAZY_KEYS.concat(lazyRunKeys(),LAZY_ROW_KEYS);
   if(LZ.page&&!LZ.typing){const h='<b class="mode">PAGE</b> '+ks.map(([k,w])=>`<span><b>${esc(k)}</b> ${esc(w)}</span>`).join('');
     if(el._h!==h){el._h=h;el.innerHTML=h}document.documentElement.style.setProperty('--kbh',el.offsetHeight+'px');return}
   const h=(lazyInsert()?'<b class="mode ins">INSERT</b> ':'<b class="mode">NORMAL</b> ')+ks.map(([k,w])=>`<span><b>${esc(k)}</b> ${esc(w)}</span>`).join('');
@@ -80,10 +80,22 @@ SHEETS.ui=()=>{const u=uiLook();
     <div class="small">Kept in this browser.</div><div class="btns"><button class="btn" data-sheet="lazykeys">Keys…</button><button class="btn" data-closesheet>Done</button></div>`};
 /* F484a: the keys sheet: the run keys come from the same run controls list as the terminal UI's */
 const lazyRunKeys=()=>LAZY_RUN_KEYS.map(k=>controlsOf('run').find(c=>c.tui===k)).filter(Boolean).map(c=>[c.tui,c.label]);
-SHEETS.lazykeys=()=>`<h2>Keys</h2>${LAZY_KEYS.concat(lazyRunKeys(),LAZY_ROW_KEYS).map(([k,w])=>`<div class="it setrow"><span class="grow">${esc(w)}</span><span class="k">${esc(k)}</span></div>`).join('')}<div class="btns"><button class="btn" data-closesheet>Done</button></div>`;
+SHEETS.lazykeys=()=>`<h2>Keys</h2>${(atAll()?LAZY_ALL_KEYS:LAZY_KEYS).concat(lazyRunKeys(),LAZY_ROW_KEYS).map(([k,w])=>`<div class="it setrow"><span class="grow">${esc(w)}</span><span class="k">${esc(k)}</span></div>`).join('')}<div class="btns"><button class="btn" data-closesheet>Done</button></div>`;
 document.addEventListener('change',e=>{const t=e.target, k=t.dataset&&t.dataset.uiset;if(k)uiSet(k,t.type==='checkbox'?t.checked:t.value)});
 /* what j and k move between: the panels' rows in the sidebar */
-const lazyRows=()=>[...$('sidein').querySelectorAll('button[data-view],[data-thread],[data-new]')].filter(b=>b.offsetParent);
+const lazyRows=()=>(atAll()?lazyAllRows():[...$('sidein').querySelectorAll('button[data-view],[data-thread],[data-new]')]).filter(b=>b.offsetParent);
+/* FIX4: on All projects (Overview and Devices) j/k walk the sidebar's Overview, projects and Devices rows, then the
+   Overview's project cards; Enter or l opens the focused project, h goes back to the project */
+const lazyAllRows=()=>[...$('sidein').querySelectorAll('[data-alltab],a.prow[data-pkey]'),...$('body').querySelectorAll('.pname[data-pkey]')];
+const LAZY_ALL_KEYS=[['j k','next or previous project'],['Enter l','open the project'],['h','back to the project'],['?','this list of keys']];
+function lazyAllKey(k){
+  const at=document.activeElement, rs=lazyRows(), on=rs.includes(at);
+  if(k==='j'||k==='k'){if(!on){const f=rs.find(r=>r.classList.contains('on'))||rs[0];if(f){f.focus();f.scrollIntoView({block:'nearest'})}return true}
+    lazyMove(k==='j'?1:-1);return true}
+  if(k==='Enter'||k==='l'){if(on)at.click();return true}
+  if(k==='h'){goDown(false,true);return true}
+  return false;
+}
 function lazyPanel(k){
   const p=LAZY_PANELS.find(x=>x[0]===k);if(!p)return;
   if(p[1]==='needs'){const h=$('sidein').querySelector('[data-view="home"]');if(h)h.click();  // Home holds the Needs you rows
@@ -153,6 +165,7 @@ document.addEventListener('keydown',e=>{
   if(lazyInsert())return;
   if(S.sheet&&e.key!=='?')return;  // a sheet has its own keys (Esc closes it)
   const k=e.key, inSide=$('side').contains(document.activeElement);
+  if(atAll()&&lazyAllKey(k)){e.preventDefault();return}
   /* FIX3: Enter on the Tools or Settings panel goes into its page */
   const pv=inSide&&document.activeElement.dataset.view;
   if(k==='Enter'&&LAZY_PAGES.includes(pv)){e.preventDefault();if(S.view!==pv||S.thread)document.activeElement.click();lazyPageEnter(pv);return}

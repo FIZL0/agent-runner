@@ -118,8 +118,20 @@ def test_page_mode():
           'FIX3: parses')
 
 
+def test_all_projects():
+    rows = JS.split('const lazyAllRows=')[1].split(';')[0]
+    for sel in ('[data-alltab]', 'a.prow[data-pkey]', '.pname[data-pkey]'):
+        check(sel in rows, f'FIX4: j/k on All projects reach {sel}')
+    has(JS, r"lazyRows=\(\)=>\(atAll\(\)\?lazyAllRows\(\)", 'FIX4: j/k walk the projects on All projects')
+    keys = JS.split('function lazyAllKey(')[1].split('\n}')[0]
+    for k in ("k==='Enter'||k==='l'", "k==='h'", "k==='j'||k==='k'"):
+        check(k in keys, f'FIX4: All projects key {k}')
+    has(JS, r"if\(atAll\(\)&&lazyAllKey\(k\)\)", 'FIX4: the keys work on the Overview and Devices')
+    has(JS, r"atAll\(\)&&!lazyInsert\(\)&&!LZ\.page\?LAZY_ALL_KEYS", 'FIX4: the key bar shows the All projects keys')
+
+
 def main() -> int:
-    return report([test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
+    return report([test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
 
 
 if __name__ == '__main__':
