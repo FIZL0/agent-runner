@@ -181,7 +181,7 @@ The short way is `agent-runner setup` in the repo's folder (a folder with no git
    on its own, or wait for your approval first (`[run] approve`, in `runner.toml`; default push); how many
    tasks run at once (`slots`, default 2) and past what % of the weekly and the 5-hour session usage new tasks
    wait (`weekly_max`, `session_max`, default 90), all three in `runner.local.toml`. A key already set is not
-   asked again; with no terminal nothing is asked and the defaults are written. It also says that the run
+   asked again, and a `runner.toml` setup did not just write is not changed; with no terminal nothing is asked and the defaults are written. It also says that the run
    installs the agent-runner skill and the rules pointer line (`install_skill`, `rules_pointer`). The gate is
    not asked: the setup session works it out.
 3. When ttyd is not found, it asks in one line to install it, naming this machine's command, before the

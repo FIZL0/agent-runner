@@ -335,15 +335,18 @@ def _answer(key: str, raw: str, default):
     return n if 1 <= n <= 100 else None
 
 
-def offer_setup_questions(root: Path, tty: bool | None = None, read=input) -> list[str]:
+def offer_setup_questions(root: Path, tty: bool | None = None, read=input, fresh: bool = True) -> list[str]:
     """F532: the easy first-run questions, before the setup session: push or approve first ([run] approve in
     runner.toml), slots and the usage caps (runner.local.toml). Enter takes each default; with no terminal nothing
-    is asked and the defaults are written. A key already set in its file is left alone. Says before the skill and
-    rules pointer are installed. The lines to say about it; never fails setup."""
+    is asked and the defaults are written. A key already set in its file is left alone, and a runner.toml setup did
+    not just write (`fresh` false) is never changed. Says before the skill and rules pointer are installed. The
+    lines to say about it; never fails setup."""
     from agent_runner import config as CF
     tty = at_terminal() if tty is None else tty
     said: list[str] = []
     for key, table, where, q, default in SETUP_QUESTIONS:
+        if where == 'project' and not fresh:
+            continue
         f = root / 'runner.toml' if where == 'project' else (CF.local_file(root) or CF.ensure_local(root))
         try:
             if not f.exists():
@@ -504,7 +507,7 @@ def main(argv: list[str], cwd: Path | None = None) -> int:
     if tools := ensure_tools(root):
         said.append(f'added an empty `{TOOLS_HEADING}` section to {tools}: list what agents can reach there')
         print(f'agent-runner setup: {said[-1]}')
-    for line in offer_setup_questions(root):  # F532
+    for line in offer_setup_questions(root, fresh=written):  # F532
         said.append(line)
         print(f'agent-runner setup: {line}')
     if ttyd := offer_ttyd():
