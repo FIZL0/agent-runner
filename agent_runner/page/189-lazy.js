@@ -36,7 +36,7 @@ const LAZY_PAGES=['tools','settings'], LZ={page:'',typing:false};
 const LAZY_PAGE_KEYS=[['j k Tab','next or previous control'],['h l','previous or next tab'],['Enter Space','press the control'],
   ['i Enter','type in the field'],['Esc','leave the page']];
 const LAZY_TYPING_KEYS=[['Esc','stop typing']];
-const lazyInsert=()=>typingIn(document.activeElement)&&(!LZ.page||LZ.typing);
+const lazyInsert=()=>typingIn(document.activeElement)&&(!LZ.page||LZ.typing||!!S.sheet);
 const lazyCtls=()=>[...$('body').querySelectorAll('button,input,select,textarea,a[href],[contenteditable],[tabindex]:not([tabindex="-1"])')]
   .filter(b=>b.offsetParent&&!b.disabled);
 function lazyCtlMove(d){
@@ -53,7 +53,6 @@ function lazyPageLeave(){
 function lazyPageKey(e){
   const k=e.key, at=document.activeElement, field=typingIn(at);
   if(LZ.typing){if(k!=='Escape')return false;LZ.typing=false;keyBarDraw();return true}
-  if(S.view!==LZ.page||S.thread){LZ.page='';return false}  // the page was left another way
   const go={j:()=>lazyCtlMove(1),k:()=>lazyCtlMove(-1),Tab:()=>lazyCtlMove(e.shiftKey?-1:1),
     h:()=>lazyTab(-1),l:()=>lazyTab(1),Escape:lazyPageLeave,
     i:()=>{if(field){LZ.typing=true;keyBarDraw()}},
@@ -149,6 +148,7 @@ function lazyAnswer(){
 }
 document.addEventListener('keydown',e=>{
   if(!lazyOn()||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
+  if(LZ.page&&(S.view!==LZ.page||S.thread)){LZ.page='';LZ.typing=false;keyBarDraw()}  // the page was left another way
   if(LZ.page&&!S.sheet){if(lazyPageKey(e)){e.preventDefault();e.stopPropagation()}return}
   if(lazyInsert())return;
   if(S.sheet&&e.key!=='?')return;  // a sheet has its own keys (Esc closes it)
