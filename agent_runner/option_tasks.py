@@ -70,9 +70,58 @@ def counts(question: str, root=None) -> dict[str, int]:
     return {o: len(t) for o, t in stored(question, root).items() if t}
 
 
-def _plan_add(args: list[str]) -> int:
+def _plan_add(args: list[str]) -> str:
+    """`plan add args`; the id it added ('' when refused). F535: its words are caught, so the id can be named."""
+    import contextlib
+    import io
     from agent_runner import plan
-    return plan.main(['add', *args])
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        plan.main(['add', *args])
+    m = re.search(r'\badded ([A-Z]+\d+\w*)', out.getvalue())
+    return m.group(1) if m else ''
+
+
+# --- F535: the answer a tap queued, told to the session on its next turn, with no turn of its own ------------------
+
+def answered_note(question: str, option: str, ids: list[str]) -> str:
+    q = re.sub(r'\s*\[[^\]]*\]\s*$', '', str(question or '').strip())
+    return f'Answered "{q}": {option}' + (f', queued {", ".join(i for i in ids if i)}' if any(ids) else '')
+
+
+def _notes_file(chat: str, root=None) -> Path:
+    return _dir(root) / f'{chat}.answered'
+
+
+def note_answer(chat: str, line: str, root=None) -> None:
+    """Keep `line` for chat `chat` until its next message (`take_notes`)."""
+    p = _notes_file(chat, root)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        rows = json.loads(p.read_text())
+    except (OSError, ValueError):
+        rows = []
+    p.write_text(json.dumps([*(rows if isinstance(rows, list) else []), line], ensure_ascii=False))
+
+
+def take_notes(chat: str, root=None) -> list[str]:
+    """The kept lines of chat `chat`, once: they are gone after."""
+    p = _notes_file(chat, root)
+    try:
+        rows = json.loads(p.read_text())
+    except (OSError, ValueError):
+        return []
+    p.unlink(missing_ok=True)
+    return [str(r) for r in rows] if isinstance(rows, list) else []
+
+
+def with_notes(chat: str, text: str, root=None) -> str:
+    """`text` with chat `chat`'s kept answers before it, one line each."""
+    try:
+        notes = take_notes(chat, root) if chat else []
+    except Exception:  # noqa: BLE001 - no notes dir: the text as it is
+        notes = []
+    return '\n'.join(['(' + n + ')' for n in notes] + [text]) if notes else text
 
 
 def queue(question: str, option: str, root=None, add=_plan_add) -> list[list[str]]:

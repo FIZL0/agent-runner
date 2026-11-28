@@ -367,6 +367,9 @@ def chat_to(text: str, to: str = '', force: bool = False, unsent: bool = False, 
         return held
     if held := _starting(to, wait):
         return held
+    if to:  # F535: answers a tap queued tasks for go along before the words
+        from agent_runner import option_tasks
+        text = option_tasks.with_notes(to, text)
     at = time.time()
     if to and (force or unsent):
         from agent_runner.session_now import force_send
@@ -507,7 +510,13 @@ def option_queue(chat: str, question: str, option: str) -> dict:
     from agent_runner import option_tasks
     if not re.fullmatch(r'c\d+', chat or '') or not question or not option:
         return {'ok': False, 'code': 2, 'out': f'option_queue: a chat, a question and an option; not {chat!r}', 'argv': []}
-    tasks = option_tasks.queue(question, option)
+    ids: list[str] = []
+    tasks = option_tasks.queue(question, option, add=lambda t: ids.append(option_tasks._plan_add(t) or ''))
+    if tasks:  # F535: the session hears the answer on its next turn, with no turn spent now
+        try:
+            option_tasks.note_answer(chat, option_tasks.answered_note(question, option, ids))
+        except OSError:
+            pass
     if not tasks:
         return {'ok': False, 'code': 1, 'out': 'Nothing to queue (queued already?)', 'argv': []}
     words = '; '.join(next((a for a in t if not a.startswith('-') and len(a) > 2), t[0]) for t in tasks)
