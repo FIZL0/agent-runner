@@ -79,8 +79,10 @@ def test_chat(page: Page) -> None:
     eq((d['ok'], d['harness'], d['mode'], d['queued'], d['tasks']), (True, True, '', 0, []), 'its live state')
     row = next(x for x in U.control_rows(U.control_titles()) if x['name'] == chat)
     eq((row['model'], row['link'], row['last']), (WORDS, '', 'claude'), 'its row: provider and model, no link')
-    eq(page.get(f'commands?s={chat}'), [], 'no slash commands')
-    eq(page.get('commands'), [], 'nor for a new chat')
+    names = [c['name'] for c in page.get(f'commands?s={chat}')]
+    check(names[:2] == ['run', 'since'] and 'model' in names and 'clear' not in names,
+          'F539: the runner\'s own slash commands, not Claude Code\'s', names)
+    eq([c['name'] for c in page.get('commands')], names, 'for a new chat too')
     r = page.act('stop_session', session=chat)
     check(not r['ok'] and K.control_live(int(chat[1:])), 'Stop on an idle one does nothing', r)
     check(page.act('chat_to', text='and again', to=chat)['ok'], 'a reply')
