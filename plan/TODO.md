@@ -2,6 +2,7 @@
 
 ### Next
 
+- [ ] **F548** Sparse worktrees for huge repos: a setting makes slot worktrees sparse-checkout the task's named files' folders plus configured always-paths. Check: a test slot for a task naming a/x.py has a/ and not b/. | files: agent_runner/slot_prep.py, agent_runner/gitops.py, tests/test_slots.py
 - [ ] **F547** Per-project hand-off: a project setting chooses merge (as now) or open a PR with a named reviewer when a task is done. Check: a test with the PR setting opens a PR (gh faked) and does not land. | files: agent_runner/pr.py, agent_runner/config.py, tests/test_pr.py
 - [ ] **K28** Concept: more task sources for the source interface: Jira, Linear, TODO comments in code. Options page with a recommendation. | files: agent_runner/issues.py
 - [ ] **C67** Task-source interface: move the GitHub issues code (issues.py) behind a small source interface (list new items, file each once, trust level) so other sources plug in. No behaviour change. Check: tests for issues_watch pass unchanged. | files: agent_runner/issues.py, tests/test_issues.py
