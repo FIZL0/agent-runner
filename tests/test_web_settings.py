@@ -976,7 +976,7 @@ def test_access_row_f542(tmp: Path) -> None:
     check("typeof accessHTML==='function'?accessHTML()" in page and 'data-accessmode' in page, 'the row is in Settings')
     check("fetch(tq('access'),{method:'POST'" in page, 'a change goes to POST /access')
     for m in access.MODES:
-        check(f'{m}:' in page.split('const ACCESS_WORDS=', 1)[1].split('};', 1)[0], f'mode {m} has words')
+        check(f'{m}:' in page.split('const SET_ACCESS_WORDS=', 1)[1].split('};', 1)[0], f'mode {m} has words')
 
 
 if __name__ == '__main__':

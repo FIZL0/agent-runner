@@ -285,22 +285,22 @@ function stepSetting(id,by){
   draftSet(id,side,{text:S.f[f]});render(true);
 }
 /* F542: who can open the run page (the sign-in mode), read from GET /access, changed with POST /access */
-const ACCESS_WORDS={everyone:'Anyone on the network',here:'Only this machine',invited:'Invited devices only'};
+const SET_ACCESS_WORDS={everyone:'Anyone on the network',here:'Only this machine',invited:'Invited devices only'};
 function accessLoad(){
-  if(S.access)return;S.access={mode:'',going:true};
-  fetch(tq('access')).then(r=>r.json()).then(j=>{S.access={mode:j.mode||'',going:false}}).catch(()=>{S.access={mode:'',going:false,err:'The run did not answer.'}}).then(()=>render(true));
+  if(S.access||typeof fetch!=='function'||typeof tq!=='function')return;S.access={mode:'',going:true};
+  try{fetch(tq('access')).then(r=>r.json()).then(j=>{S.access={mode:j.mode||'',going:false}}).catch(()=>{S.access={mode:'',going:false,err:'The run did not answer.'}}).then(()=>render(true));}catch(e){S.access={mode:'',going:false}}
 }
 function accessHTML(){
   if(HOME_PAGE)return '';
   accessLoad();
-  const a=S.access||{},opts=Object.keys(ACCESS_WORDS).map(m=>`<option value="${m}"${a.mode===m?' selected':''}>${ACCESS_WORDS[m]}</option>`).join('');
+  const a=S.access||{},opts=Object.keys(SET_ACCESS_WORDS).map(m=>`<option value="${m}"${a.mode===m?' selected':''}>${SET_ACCESS_WORDS[m]}</option>`).join('');
   return card(`<div class="row"><span class="grow small">${esc(a.err||'Who can open the run page')}</span><select data-accessmode${a.going?' disabled':''}>${a.mode?'':'<option value="">…</option>'}${opts}</select></div>`,'','data-k="sett:access"');
 }
 async function accessSet(mode){
-  if(!ACCESS_WORDS[mode])return;
+  if(!SET_ACCESS_WORDS[mode])return;
   S.access={...(S.access||{}),going:true};render(true);
   try{const j=await(await fetch(tq('access'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode})})).json();
-    if(!j.ok)throw new Error(j.out||'The run did not keep it.');S.access={mode:j.mode,going:false};toast('Sign-in: '+ACCESS_WORDS[j.mode]);
+    if(!j.ok)throw new Error(j.out||'The run did not keep it.');S.access={mode:j.mode,going:false};toast('Sign-in: '+SET_ACCESS_WORDS[j.mode]);
   }catch(e){S.access={...S.access,going:false,err:String(e.message||e)}}
   render(true);
 }
