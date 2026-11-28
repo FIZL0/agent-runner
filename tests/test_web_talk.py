@@ -134,7 +134,10 @@ eval(logic.replace('const TALK_SET', 'var TALK_SET') + grab('function unlockSpee
   TK.state = 'speaking'; rec = null; spoke = 0;
   listen();
   const stopped = {state: TK.state, before: rec.started, cancelled: spoke};
-  console.log(JSON.stringify({before, line: said, cleared, sent, stopped}));`);
+  TK.state = 'speaking'; TK.ear = null; MIC.rec = null; rec = null; spoke = 0; speechSynthesis.speaking = true;
+  listen(); const voice = {early: !!rec, cancelled: spoke}; speechSynthesis.speaking = false;
+  setTimeout(() => { voice.started = rec && rec.started;
+  console.log(JSON.stringify({before, line: said, cleared, sent, stopped, voice})) }, 700);`);
 """
 
 
@@ -154,6 +157,8 @@ def test_listen_heard_nothing_b132(tmp: Path) -> None:
     eq(got.get('sent'), ['hello'], 'words heard are still sent')
     eq(got.get('stopped'), {'state': 'listening', 'before': 0, 'cancelled': 1},
        'B174: a tap during a reply listens, and cuts the voice only after rec.start()')
+    eq(got.get('voice'), {'early': False, 'cancelled': 1, 'started': 1},
+       'B162b1a: a tap while the browser\'s voice speaks cancels it first, and the mic starts once it ended')
 
 
 TALK_HEAR_DRIVER = r"""
