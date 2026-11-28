@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the Tools page's terminal runs under ttyd and shows a full xterm (colours, vim, htop, Tab completion), with the key row typing into it; without ttyd the command box stays, with the ttyd install line (F538).
 - Fixed: a chat's live screen measures its glyphs again and refits whenever any late font loads, so Copilot's answer wraps at the columns the box shows, with no stray indent on the spilled line (B887b).
 ## 0.87.0 (2026-11-28)
 
