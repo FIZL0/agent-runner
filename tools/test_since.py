@@ -17,7 +17,7 @@ CORE = {'agent_runner/config.py', 'agent_runner/config_settings.py', 'agent_runn
         'agent_runner/__main__.py', 'agent_runner/cli.py', 'run', 'runner.toml', 'tools/test_since.py'}
 CORE_PREFIXES = ('tests/_',)
 # Files no suite runs: a change here needs no suite of its own.
-NO_SUITE_PREFIXES = ('plan/', 'CHANGELOG.md', 'GLOSSARY.md', 'README.md', '.runner/')
+NO_SUITE_PREFIXES = ('plan/', 'CHANGELOG.md', '.runner/')
 
 
 def changed(base, root):
