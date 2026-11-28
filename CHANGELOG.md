@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a test that on Windows the run page's terminal tab uses ttyd (a winget one off PATH too) and otherwise says how to install it; checked on a Windows laptop with winget's ttyd (F146a).
+
 - Added: home screen app notifications also come for a stuck task and a release out, and the Notifications switch says so (F529).
 - Added: Talk settings install the computer's voice (Kokoro) when the run's machine has none, and Recorded mode (Whisper) when it has no engine, with progress and errors shown; Recorded mode turns on once installed (F521).
 - Changed: the terminal UI is gone: `agent-runner ui` and `attach feed|board` no longer exist; the run page, `status` and the launcher stay (C65b).

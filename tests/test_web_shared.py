@@ -804,5 +804,18 @@ def test_page_parts_c41a(tmp: Path) -> None:
     check('"page/*.css"' in toml and '"page/*.js"' in toml, 'the wheel holds every part')
 
 
+def test_windows_terminal_f146a(tmp: Path) -> None:
+    """F146a: on Windows the terminal tab is ttyd's (a ConPTY session), a winget ttyd off PATH too; else how to install it."""
+    from agent_runner import plat
+    pkg = tmp / 'Microsoft' / 'WinGet' / 'Packages' / 'tsl0922.ttyd_Microsoft.Winget.Source_x'
+    with mock.patch.object(plat, 'WINDOWS', True), mock.patch('shutil.which', return_value=None), \
+            mock.patch.dict(os.environ, LOCALAPPDATA=str(tmp)):
+        eq(U.terminal_mode(), 'install', 'Windows, no ttyd anywhere: how to install it')
+        pkg.mkdir(parents=True)
+        (pkg / 'ttyd.exe').write_text('', encoding='utf-8')
+        eq(U.terminal_mode(), 'ttyd', 'Windows, ttyd from winget (not on PATH): the real terminal, not the feed')
+        eq(U.find_ttyd(), str(pkg / 'ttyd.exe'), 'the ttyd run is the winget one')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_server), in_tmp(test_small_fixes_f426f), in_tmp(test_page), in_tmp(test_logic), in_tmp(test_under_way_b824a), in_tmp(test_extras), in_tmp(test_views), in_tmp(test_page_copy_options), in_tmp(test_page_copy_publish), in_tmp(test_motion_f147), in_tmp(test_jumps_f189a), in_tmp(test_folds_f189b), in_tmp(test_style_f83), in_tmp(test_kinds_f195b), in_tmp(test_icon_hints_f195b), in_tmp(test_hold_selects_b814), in_tmp(test_page_parts_c41a)]))
+    raise SystemExit(report([in_tmp(test_windows_terminal_f146a), in_tmp(test_server), in_tmp(test_small_fixes_f426f), in_tmp(test_page), in_tmp(test_logic), in_tmp(test_under_way_b824a), in_tmp(test_extras), in_tmp(test_views), in_tmp(test_page_copy_options), in_tmp(test_page_copy_publish), in_tmp(test_motion_f147), in_tmp(test_jumps_f189a), in_tmp(test_folds_f189b), in_tmp(test_style_f83), in_tmp(test_kinds_f195b), in_tmp(test_icon_hints_f195b), in_tmp(test_hold_selects_b814), in_tmp(test_page_parts_c41a)]))
