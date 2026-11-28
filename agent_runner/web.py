@@ -79,6 +79,7 @@ from agent_runner import web_actions  # noqa: F401  F460a: its actions join U.AC
 from agent_runner import web_push  # F524
 from agent_runner import speech_install  # F521
 from agent_runner import passkey  # F528
+from agent_runner import access  # F525a
 from agent_runner import web_review  # noqa: F401  F444c: pitch_ask and pitch_better join U.ACTIONS
 
 # C45: the code is in files by area, each run in this module's own namespace in this order (the names are one
@@ -133,6 +134,10 @@ class Handler(BaseHTTPRequestHandler):
         """The run page's key, or, F136, a client on one of `[ui] trusted_networks`."""
         key = bool(got) and hmac.compare_digest(got.encode(), self.server.token.encode())
         self.keyless = not key and trust.lets_in(run_trusted(), self.command, self.client_address[0], self.headers)
+        if not access.lets_in(access.mode(S.C.root if S.C else None),  # F525a: the sign-in mode
+                              trust.client(self.client_address[0], self.headers), key, self.keyless):
+            self.keyless = False
+            return False
         return key or self.keyless
 
     def end_headers(self) -> None:
@@ -171,6 +176,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/passkey/register':  # F528
             return self.refuse() if self.keyless else self.send(200, json.dumps(
                 self.server.passkeys().register_options(self.rp_id(), self.run_name())))
+        if path == '/access':  # F525a: the sign-in mode, and whether to ask it
+            root = S.C.root if S.C else None
+            return self.send(200, json.dumps({'ok': True, 'mode': access.mode(root), 'modes': list(access.MODES),
+                                              'ask': bool(root) and not access.chosen(root)}))
         if path in ('/', '/index.html'):
             return session_frame.send_app(self, page_html())  # B769a
         if path == '/' + home_screen.MANIFEST:  # B179
@@ -278,6 +287,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed():
             self.unread()
             return self.refuse()
+        if urlsplit(self.path).path == '/access':  # F525a: set the sign-in mode; with the key only
+            return self.access_set()
         if urlsplit(self.path).path == '/upload':
             return self.upload()
         if urlsplit(self.path).path == '/speech/install':  # F521
@@ -320,6 +331,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(503, json.dumps({'ok': False, 'out': 'that action is still running'}))
         self.server.snaps.fresh()  # B850b: the next snapshot shows what the action changed, sent at once
         self.send(200, json.dumps(r, ensure_ascii=False))
+
+    def access_set(self) -> None:
+        """F525a: POST /access {"mode": everyone|here|invited}: the first-setup answer, or a change from Settings."""
+        try:
+            body = json.loads(self.rfile.read(int(self.headers.get('Content-Length') or 0)) or b'{}')
+            if self.keyless or not S.C:
+                return self.refuse()
+            access.choose(S.C.root, str(body.get('mode', '')))
+        except (ValueError, AttributeError, OSError) as e:
+            return self.send(400, json.dumps({'ok': False, 'out': str(e)}))
+        return self.send(200, json.dumps({'ok': True, 'mode': access.mode(S.C.root)}))
 
     def push(self, path: str) -> None:
         """F524: a device's push subscription kept, or the page's word that it is in view."""

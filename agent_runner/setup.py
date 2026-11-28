@@ -312,6 +312,18 @@ def offer_models(root: Path) -> list[str]:
     return offer(root, at_terminal())
 
 
+def offer_access(root: Path) -> str | None:
+    """F525a: the sign-in mode question at the first `run` in a terminal, unless the run page answered it first."""
+    import socket
+    from agent_runner import access
+    try:
+        from agent_runner import config as CF
+        port = CF.cfg(root).run.get('web_port') or 8770
+    except (Exception, SystemExit):  # noqa: BLE001 - the address is only said
+        port = 8770
+    return access.offer_cli(root, f'http://{socket.gethostname()}:{port}/')
+
+
 def offer_web_open(root: Path) -> str | None:
     """F454b: ask at a terminal, once for this machine, who can reach the run page ([run] web_open: everywhere, the
     default, or here). The answer goes to runner.local.toml, so it is not asked again; Enter takes the default;
@@ -558,6 +570,9 @@ def main(argv: list[str], cwd: Path | None = None) -> int:
     if not home_installed() and (opens := offer_web_open(root)):  # F454b's question counts only with no Home
         said.append(opens)
         print(f'agent-runner setup: {opens}')
+    if at_terminal() and (signin := offer_access(root)):  # F525a
+        said.append(signin)
+        print(f'agent-runner setup: {signin}')
     todo = todo_path(root)
     existing = todo.is_file()
     text = prompt(root, gate, existing)

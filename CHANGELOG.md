@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: sign-in mode: first setup asks once, on the run page or at the first `run` in a terminal, who can open the run page (anyone on the network, only this machine, or invited devices only); only this machine until answered (F525a).
 - Added: home screen app notifications also come for a stuck task and a release out, and the Notifications switch says so (F529).
 - Added: Talk settings install the computer's voice (Kokoro) when the run's machine has none, and Recorded mode (Whisper) when it has no engine, with progress and errors shown; Recorded mode turns on once installed (F521).
 - Changed: the terminal UI is gone: `agent-runner ui` and `attach feed|board` no longer exist; the run page, `status` and the launcher stay (C65b).
