@@ -505,6 +505,9 @@ A chat or slot shows the real Claude Code session through ttyd, in place of a th
 - The terminal theme is monospace with square corners.
 - The key bar lists every key of the mode it is in (normal or insert), from the same lists as the keys sheet; it wraps
   to more lines rather than cut one off. Moving the highlight onto a chat row shows that chat in the main pane.
+- Selecting the Tools or Settings panel only shows it; Enter goes into its page (PAGE mode): j/k/Tab move between its
+  controls, h/l switch tabs, Enter/Space press, i/Enter type in a field, Esc stops typing and a second Esc goes back
+  to the panel list. The key bar shows those keys there.
 
 ## Sound
 

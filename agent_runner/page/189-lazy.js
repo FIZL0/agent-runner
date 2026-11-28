@@ -30,12 +30,44 @@ function uiApply(){
   keyBarDraw();
 }
 const lazyOn=()=>document.documentElement.classList.contains('lazy')&&$('app').clientWidth>=760;
-const lazyInsert=()=>typingIn(document.activeElement);
+/* FIX3: page mode: Enter on the Tools or Settings panel goes into its page; there the keys move between its controls.
+   A text field or select the highlight lands on is typed in only after i or Enter (LZ.typing) */
+const LAZY_PAGES=['tools','settings'], LZ={page:'',typing:false};
+const LAZY_PAGE_KEYS=[['j k Tab','next or previous control'],['h l','previous or next tab'],['Enter Space','press the control'],
+  ['i Enter','type in the field'],['Esc','leave the page']];
+const LAZY_TYPING_KEYS=[['Esc','stop typing']];
+const lazyInsert=()=>typingIn(document.activeElement)&&(!LZ.page||LZ.typing||!!S.sheet);
+const lazyCtls=()=>[...$('body').querySelectorAll('button,input,select,textarea,a[href],[contenteditable],[tabindex]:not([tabindex="-1"])')]
+  .filter(b=>b.offsetParent&&!b.disabled);
+function lazyCtlMove(d){
+  const cs=lazyCtls();if(!cs.length)return;
+  const i=cs.indexOf(document.activeElement), n=cs[i<0?(d>0?0:cs.length-1):(i+d+cs.length)%cs.length];
+  n.focus();n.scrollIntoView({block:'nearest'});keyBarDraw();
+}
+function lazyPageEnter(v){LZ.page=v;LZ.typing=false;requestAnimationFrame(()=>lazyCtlMove(1));keyBarDraw()}
+function lazyPageLeave(){
+  const v=LZ.page;LZ.page='';LZ.typing=false;
+  const r=$('sidein').querySelector(`[data-view="${v}"]`);if(r)r.focus();keyBarDraw();
+}
+/* the keys inside a page; true when the key was one of them */
+function lazyPageKey(e){
+  const k=e.key, at=document.activeElement, field=typingIn(at);
+  if(LZ.typing){if(k!=='Escape')return false;LZ.typing=false;keyBarDraw();return true}
+  const go={j:()=>lazyCtlMove(1),k:()=>lazyCtlMove(-1),Tab:()=>lazyCtlMove(e.shiftKey?-1:1),
+    h:()=>lazyTab(-1),l:()=>lazyTab(1),Escape:lazyPageLeave,
+    i:()=>{if(field){LZ.typing=true;keyBarDraw()}},
+    Enter:()=>{if(field){LZ.typing=true;keyBarDraw()}else if(at&&at!==document.body)at.click()},
+    ' ':()=>{if(at&&at!==document.body&&!field)at.click()}}[k];
+  if(!go)return field;  // other keys never type in a field that is only highlighted
+  go();return true;
+}
 function keyBarDraw(){
   const el=$('keybar'), shown=document.documentElement.classList.contains('lazybar');
   el.hidden=!shown;if(!shown)return;
   /* F484b: every key of the mode, from the same lists as the keys sheet */
-  const ks=lazyInsert()?LAZY_INSERT_KEYS:LAZY_KEYS.concat(lazyRunKeys(),LAZY_ROW_KEYS);
+  const ks=LZ.page?(LZ.typing?LAZY_TYPING_KEYS:LAZY_PAGE_KEYS):lazyInsert()?LAZY_INSERT_KEYS:LAZY_KEYS.concat(lazyRunKeys(),LAZY_ROW_KEYS);
+  if(LZ.page&&!LZ.typing){const h='<b class="mode">PAGE</b> '+ks.map(([k,w])=>`<span><b>${esc(k)}</b> ${esc(w)}</span>`).join('');
+    if(el._h!==h){el._h=h;el.innerHTML=h}document.documentElement.style.setProperty('--kbh',el.offsetHeight+'px');return}
   const h=(lazyInsert()?'<b class="mode ins">INSERT</b> ':'<b class="mode">NORMAL</b> ')+ks.map(([k,w])=>`<span><b>${esc(k)}</b> ${esc(w)}</span>`).join('');
   if(el._h!==h){el._h=h;el.innerHTML=h}
   document.documentElement.style.setProperty('--kbh',el.offsetHeight+'px');
@@ -115,9 +147,15 @@ function lazyAnswer(){
   const b=[...row.querySelectorAll('[data-ctl]')].find(x=>isAnswer(x.dataset.ctl))||row.querySelector('.tap,[tabindex]');if(b)b.click();
 }
 document.addEventListener('keydown',e=>{
-  if(!lazyOn()||e.ctrlKey||e.metaKey||e.altKey||e.isComposing||lazyInsert())return;
+  if(!lazyOn()||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
+  if(LZ.page&&(S.view!==LZ.page||S.thread)){LZ.page='';LZ.typing=false;keyBarDraw()}  // the page was left another way
+  if(LZ.page&&!S.sheet){if(lazyPageKey(e)){e.preventDefault();e.stopPropagation()}return}
+  if(lazyInsert())return;
   if(S.sheet&&e.key!=='?')return;  // a sheet has its own keys (Esc closes it)
   const k=e.key, inSide=$('side').contains(document.activeElement);
+  /* FIX3: Enter on the Tools or Settings panel goes into its page */
+  const pv=inSide&&document.activeElement.dataset.view;
+  if(k==='Enter'&&LAZY_PAGES.includes(pv)){e.preventDefault();if(S.view!==pv||S.thread)document.activeElement.click();lazyPageEnter(pv);return}
   const go={j:()=>lazyMove(1),k:()=>lazyMove(-1),i:()=>{const b=document.querySelector('[data-in]');if(b){b.focus();keyBarDraw()}},
     l:()=>{if(inSide)document.activeElement.click();else lazyTab(1)},h:()=>{if(!lazyTab(-1)){const r=lazyRows().find(b=>b.classList.contains('on'));if(r)r.focus()}},
     c:()=>{const b=document.querySelector('[data-new]');if(b)b.click()},'?':()=>S.sheet==='lazykeys'?closeSheet():openSheet('lazykeys'),
@@ -129,5 +167,6 @@ document.addEventListener('keydown',e=>{
   if(!go)return;
   e.preventDefault();go();
 });
+document.addEventListener('focusin',()=>{if(LZ.typing&&!typingIn(document.activeElement))LZ.typing=false});
 for(const t of ['focusin','focusout'])document.addEventListener(t,()=>setTimeout(keyBarDraw));
 uiApply();
