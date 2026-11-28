@@ -65,7 +65,14 @@ function lazyMove(d){
   const n=rs[Math.max(0,Math.min(rs.length-1,i+d))];if(!n)return;n.focus();n.scrollIntoView({block:'nearest'});
   /* F484b: a chat row the highlight lands on shows that chat on the right; the highlight stays in the sidebar */
   const t=n.dataset.thread;if(!t||S.thread===t)return;
-  n.click();requestAnimationFrame(()=>{const r=$('sidein').querySelector(`[data-thread="${CSS.escape(t)}"]`);if(r){r.focus();r.scrollIntoView({block:'nearest'})}});
+  n.click();lazyKeepRow(t);
+}
+/* FIX2: open() hands the focus to the chat's box 50ms later (182-send.js); a preview takes it back to the row, so
+   j/k go on to the next chat; only Enter or l enter the chat */
+function lazyKeepRow(t){
+  const back=()=>{if(S.thread!==t)return;const r=$('sidein').querySelector(`[data-thread="${CSS.escape(t)}"]`);
+    if(r&&document.activeElement!==r){r.focus({preventScroll:true});r.scrollIntoView({block:'nearest'})}};
+  requestAnimationFrame(back);setTimeout(back,120);
 }
 /* a tab: a pressed button among its group's in the main pane (Settings' tabs, a view's filters) */
 function lazyTab(d){

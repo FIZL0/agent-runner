@@ -88,8 +88,20 @@ def test_js_parses():
     check(r.returncode == 0, 'F473: 189-lazy.js parses', r.stderr)
 
 
+def test_jk_previews_chat():
+    move = JS.split('function lazyMove(')[1].split('\n}')[0]
+    check('lazyKeepRow(t)' in move, 'FIX2: j/k on a chat row previews it and keeps the focus on the row')
+    keep = JS.split('function lazyKeepRow(')[1].split('\n}')[0]
+    m = re.search(r'setTimeout\(back,(\d+)\)', keep)
+    send = (PAGE / '182-send.js').read_text(encoding='utf-8')
+    o = re.search(r"\[data-in\]'\)\?\.focus\(\{preventScroll:true\}\),(\d+)\)", send)
+    check(bool(m and o) and int(m.group(1)) > int(o.group(1)),
+          'FIX2: the row takes the focus back after open() hands it to the chat box')
+    has(JS, r"l:\(\)=>\{if\(inSide\)document\.activeElement\.click\(\)", 'FIX2: l (and Enter) enter the chat')
+
+
 def main() -> int:
-    return report([test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
+    return report([test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
 
 
 if __name__ == '__main__':
