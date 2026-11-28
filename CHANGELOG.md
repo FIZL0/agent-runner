@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: a tap on a DECIDE option with stored tasks queues them with no model turn; the chat hears 'Answered "<question>": <option>, queued F…' on its next message, and the control guide says to always store tasks for options that queue work (F535).
 - Added: `agent-runner setup` opens its setup session as a control session (a run page chat, in the Claude apps with remote on), so a phone can answer it; the terminal still shows how to attach (F536).
 - Added: ready tasks that name the same code file (same kind group, none critical, sizes added within `[run] task_size`) start as one session that does each in turn, each done under its own id, sharing one start-up and one merge; `[run] combine_tasks` (default true) turns it off (F531).
 ## 0.88.0 (2026-11-29)
