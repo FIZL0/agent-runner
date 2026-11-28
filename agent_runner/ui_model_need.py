@@ -142,6 +142,13 @@ def question_answer(chat: str, id: str, text: str) -> dict:
 
 ACTIONS['question_answer'] = question_answer
 ACTIONS['until_check'] = until_check  # F427d: ui_model_snapshot.py
+def chat_need_drop(chat: str = '', id: str = '') -> dict:  # noqa: A002 - the page's argument name
+    """FEATURE1: a chat question card's ✕ on Home: `chat_question.drop_need`."""
+    from agent_runner import chat_question
+    return chat_question.drop_need(chat, id)
+
+
+ACTIONS['chat_need_drop'] = chat_need_drop
 
 
 def item_state(tid: str) -> str:
