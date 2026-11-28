@@ -1192,10 +1192,10 @@ def end_control(n: int, why: str) -> bool:
     return True
 
 
-def close_from_tui(n: int) -> dict:
-    """F116: d on control session cN in agent-runner ui's Sessions: close it through `end_control` (its process,
-    controlN.pid and controlN.title go; the transcript stays) and log 'control N: closed from the TUI'. An action result: {'ok', 'code', 'out', 'argv'}."""
-    if not end_control(n, 'as agent-runner ui asked'):
+def close_control(n: int) -> dict:
+    """F116: close control session cN through `end_control` (its process,
+    controlN.pid and controlN.title go; the transcript stays) and log 'control N: closed from the run page'. An action result: {'ok', 'code', 'out', 'argv'}."""
+    if not end_control(n, 'as the run page asked'):
         return {'ok': False, 'code': 1, 'out': f'c{n} was already closed', 'argv': []}
     log(f'control {n}: closed from the TUI')
     return {'ok': True, 'code': 0, 'out': f'c{n} closed (its transcript is kept)', 'argv': []}

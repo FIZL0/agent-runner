@@ -275,7 +275,7 @@ def test_wrong_agent_b764b(tmp: Path) -> None:
     """B764b: a wrong [run] agent in a settings file loads, and the problem is said with its fix."""
     import os
     import subprocess as sp
-    from agent_runner import cmds, tui
+    from agent_runner import cmds
     repo = project(tmp)
     wrapper = repo / 'my-claude'
     wrapper.write_text('#!/bin/sh\n', encoding='utf-8')
@@ -310,7 +310,6 @@ def test_wrong_agent_b764b(tmp: Path) -> None:
     local.write_text("[run]\nagent = 'my-claude'\n", encoding='utf-8')
     eq(U.agent_problem(), '', 'fixed in the file: gone, in a process that has not loaded it too')
     local.write_text("[run]\nagent = 'nosuchagent'\n", encoding='utf-8')
-    eq(tui.RunPage.row(None, 1, snap['agent_problem'])[0][1], 'yellow', 'the TUI as a warning')
     eq((U.agent_problem(st={'agent_problem': 'x'}), U.agent_problem(st={'agent_problem': ''})), ('x', ''), "an up run's own word wins")
     row = cmds.picker_rows([], repo, info=lambda r: {'up': False})[0]
     check(snap['agent_problem'] in cmds.picker_text([row], 0) and snap['agent_problem'] in cmds.launcher_text(row), 'the picker says it')

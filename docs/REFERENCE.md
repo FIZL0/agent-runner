@@ -64,7 +64,7 @@ plan/TODO.md ──pick──▶ slot N: git worktree ~/runs/<repo>/sN on task/<
 Every session the run starts (each slot, each control session) runs hidden: a terminal with no
 window, the same way on every OS (0.60.0 removed tmux and `[run] mux`; a leftover `mux` key is ignored with one
 warning). You watch and steer it through `agent-runner attach` (the run view), `attach sN` (the session's own terminal),
-`agent-runner ui` and the run page, Remote Control (claude.ai/code and the Claude apps, with `[run] remote_slots`),
+the run page, Remote Control (claude.ai/code and the Claude apps, with `[run] remote_slots`),
 `agent-runner status`, the slot's log `.runner/slotN.log` and control sessions; `plan tell <ID> "…"` types into it. On
 Linux and macOS it is a pseudo-terminal from Python's standard library (`pty`), 200 columns by 50 rows, and its output
 goes to the slot log. On Windows 10 1809 and later it is a ConPTY pseudo-console (stdlib `ctypes`), also 200 by 50, and
@@ -87,7 +87,7 @@ over 24,000 characters (a Windows command line holds 32,767) is handed over as a
 
 ### In the background
 
-At a terminal, bare `agent-runner` opens the run picker: one row per run on this device, the current folder's project first. Picking a row opens its launcher, the second screen, and never starts a run by itself; a run that is not up shows `not running · N tasks left`, and `s` there starts it as the background run below, from that project's checkout (logged as started by picker). The launcher then shows the run up with its link, or the error. No pick, and none of `w`, `t`, `c` or Enter, starts a run. For a run not up, `w` opens its run page through the page-only process (see The run app): it starts that process if none serves, and starts no run. `c` copies the page's link while one serves (Runner Home's /p/KEY/ when Home routes the project, else its own address), else it says `no run page yet`. Where there is no TUI (Windows; also no tmux, `tui.refusal`) the launcher has no `t`, shows the reason in a dim line and the link, and Enter opens the run page as `w` does (its key line says `⏎ open the run page`); elsewhere Enter is the terminal UI.
+At a terminal, bare `agent-runner` opens the run picker: one row per run on this device, the current folder's project first. Picking a row opens its launcher, the second screen, and never starts a run by itself; a run that is not up shows `not running · N tasks left`, and `s` there starts it as the background run below, from that project's checkout (logged as started by picker). The launcher then shows the run up with its link, or the error. No pick, and neither `c` nor Enter, starts a run. For a run not up, Enter opens its run page through the page-only process (see The run app): it starts that process if none serves, and starts no run. `c` copies the page's link while one serves (Runner Home's /p/KEY/ when Home routes the project, else its own address), else it says `no run page yet`. Enter opens the run page (its key line says `⏎ open the run page`); the launcher has no terminal UI.
 
 Without a terminal (and in a slot), bare `agent-runner` starts the run where no terminal shows it and returns within seconds: a detached process
 (`plat.spawn_detached`: `agent-runner run`, its output in `.runner/background.out`), its slots hidden (see above). The
@@ -496,17 +496,8 @@ words never show. `/terminal/NAME` says
 
 How the app looks, moves and speaks is in [STYLE.md](STYLE.md); a change to it follows those rules.
 
-The app does not open slots in the Claude apps; `agent-runner ui` still does (see `[run] remote_slots` above).
+The app does not open slots in the Claude apps; `[run] remote_slots` still names them (see above).
 
-`agent-runner ui` (the terminal UI) has no chat of its own: nothing is typed into a session from it, and Ctrl+C
-always quits. Selecting a session row (cN or sN) shows the real Claude Code session. A pane split
-off beside the UI runs `agent-runner attach cN` (respawned when another session row is selected, killed when
-another row or the UI quits); l, Enter or Ctrl-l moves focus into it, and Ctrl-h comes back. A session with no
-terminal socket says so with its link (o open, y copy; Enter opens the link). One whose session pane closed itself
-(Ctrl-b d there) says so, and Enter (⏎ show it beside) shows it again. `agent-runner ui` always runs inside tmux: started
-outside it, it re-execs itself in the project's tmux session (named for the folder, or a new window in it); without
-tmux, or on Windows, it refuses with exit 2 (the install line, or the run page's link). Ctrl-f makes the session
-full-screen between the UI's top and bottom bars, and again for side by side. In Sessions, n starts a new control session without waiting for its link; `c` (anywhere) starts a new chat, and `d` closes any control session. In the example project the walkthrough shows here too: the same seven steps as the page, worded for keys, with `<` back, `>` next and `/` to skip it and show it again; where you are is kept in the project's `.runner/walk.json`, and a step focuses and marks its panel.
 - **Tools.** The devices and shared tools: add, edit or remove a device, Used here per project, Test connection, and
   its secrets (### Devices). The shared tools of runner.toml show here too, and are edited there; one with a `page` has its web page's card (### Shared tools).
 

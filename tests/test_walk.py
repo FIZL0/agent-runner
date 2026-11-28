@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """F194c: the walkthrough in the terminal UI (agent_runner/walk.py): the page's list of steps, worded for keys; where
-the person is, and that they skipped it, are kept. Drawing and keys in the TUI are in test_tui.py.
+the person is, and that they skipped it, are kept.
 
     python3 tests/test_walk.py
 """

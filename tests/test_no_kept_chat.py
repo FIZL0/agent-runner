@@ -116,7 +116,7 @@ def test_prompts_and_replies() -> None:
     with mock.patch.object(K, 'control_live', lambda n: 4242), mock.patch.object(K.plat, 'terminate', lambda p: None):
         R.C.notes('control1.pid').write_text('4242 sid', encoding='utf-8')
         eq(K.control_live_numbers(), [1], "an older runner's live c1 is listed with the rest")
-        eq(K.close_from_tui(1)['ok'], True, 'and can be closed')
+        eq(K.close_control(1)['ok'], True, 'and can be closed')
     check('opens with the summary' not in K.control_brief(), 'the brief names no chat that opens with the summary')
 
 

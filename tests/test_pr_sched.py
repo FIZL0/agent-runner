@@ -16,7 +16,7 @@ from unittest import mock
 
 from _check import check, eq, git, has, report, run
 
-from agent_runner import config as CF, pr, pr_rows as R, sched, state as S, status, tui as T, ui_model as U  # noqa: E402
+from agent_runner import config as CF, pr, pr_rows as R, sched, state as S, status, ui_model as U  # noqa: E402
 from _web import logic_js  # noqa: E402
 from test_pr import make, using, work  # noqa: E402
 
@@ -156,8 +156,6 @@ def test_shown(tmp: Path) -> None:
     eq((need['detail']['said'], need['detail']['summary'], need['age']), ('Review this', 'Pull request #3: CI red', 'now'), 'its card')
     eq((U.need_label('pr-3'), U.need_label('pr-9')), ('PR', ''), 'its label while it is open')
     has(run(S.ROOT, 'plan', 'waiting').stdout, f'PR  pr-3 .*{url}3', 'plan waiting')
-    line = T.RunPage.row_lines(mock.Mock(run_failed='', row=lambda n, it: [('● ', 'dim'), (it, 'fg')]), 1, f'#3 F1: CI red · {url}3', 30, True)
-    check(len(line) > 1 and url + '3' in ''.join(t for l in line for t, _ in l), 'a selected line shows its whole link', line)
     if shutil.which('node'):
         eq(logic_js([['idleWhy', {'queue': [{'id': 'F2', 'state': 'tool', 'pr_wait': True}, {'id': 'F3', 'state': 'tool'}]}, []]]),
            ['Of 2 queued tasks, 1 waits for a pull request, 1 waits for a tool or a check.'], 'an idle slot says it')
