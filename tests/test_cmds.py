@@ -490,6 +490,27 @@ def test_redraw_b890():
     eq('7 tasks left' not in seen[0] and '7 tasks left' in seen[1], True, 'the launcher redraws the row as it is now')
 
 
+def test_ctrl_c_b889():
+    print('B889: Ctrl-C on the picker or the launcher quits with 130, no traceback, the window title given back')
+
+    def key_then_ctrl_c(*ks):
+        it = iter(ks)
+
+        def key():
+            k = next(it, None)
+            if k is None:
+                raise KeyboardInterrupt
+            return k
+        return key
+    eq(M.cmd_pick(None, key_then_ctrl_c(), [].append, {}, sessions=lambda: RUNS), 130, 'Ctrl-C on the picker')
+    out = io.StringIO()
+    with mock.patch.object(M.sys, 'stdout', out):
+        code = M.cmd_pick(None, key_then_ctrl_c('2'), None, {}, sessions=lambda: RUNS)
+    eq(code, 130, 'Ctrl-C on the launcher')
+    text = out.getvalue()
+    check(M.TITLE_BACK in text and text.endswith('\n') and 'Traceback' not in text, 'the title is written back', text[-200:])
+
+
 if __name__ == '__main__':
     raise SystemExit(report([test_attach_routes, test_run_view_posts_keys, test_list_two_projects,
                              test_attach_number, test_windows_hidden_consoles, test_picker_rows, test_picker_keys,
@@ -497,4 +518,4 @@ if __name__ == '__main__':
                              test_launcher_no_tui_f402a, test_picker_colours, test_copy_link_fallbacks,
                              test_copy_link_daemon_b153, test_launcher_back_b153,
                              test_run_facts_https_link, test_bare_not_a_tty, test_started_by_logged,
-                             test_started_by_tty_b760, test_redraw_b890]))
+                             test_started_by_tty_b760, test_redraw_b890, test_ctrl_c_b889]))
