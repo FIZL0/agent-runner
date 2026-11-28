@@ -454,6 +454,22 @@ one over:
    start the new one. A session that started under the old runner would call `done` from its worktree,
    and its branch might still have the old code: that is the one mix that breaks.
 
+## Device passkeys: invite a phone
+
+Runner Home can let a phone or laptop in without its key: an invite link makes a passkey on that device
+(Face ID, Touch ID, Android's screen lock), and the device then stays signed in by a session cookie.
+
+- **Passkeys need https or localhost.** A browser makes no passkey on a plain-http address such as
+  `http://192.168.1.5:8765`. Open Home over https (`home install` sets up Tailscale Serve, so
+  `https://<machine>.<tailnet>.ts.net/` works) or on the machine itself (`http://localhost:…`).
+  The passkey belongs to that address: open the invite on the same address the device will use.
+- **An invite** is made with Home's key and names the projects the device may see:
+  `POST /passkeys/invite?t=TOKEN` with `{"name": "Ana's iPhone", "projects": ["KEY", …]}` answers
+  `/invite/…`. The link works once, for about fifteen minutes.
+- **Devices** are listed by `POST /passkeys?t=TOKEN` and one is removed by
+  `POST /passkeys/remove?t=TOKEN` with `{"id": …}`; its sessions end at once. A device signs in
+  again at `/sign-in`. They are kept in Home's config folder, `passkeys.json`.
+
 ## Worktrees: why a global install
 
 Every slot is a git worktree, and the runner in the main checkout and the sessions in the worktrees call
