@@ -1311,8 +1311,10 @@ def pick_run(rows: list[dict], key=ticking_key, show=None, paint: PickerPaint | 
         if k in ('q', 'esc'):
             return None
         if k == '' and refresh is not None:  # B890: no key: read the rows again, keeping the selection
+            was = rows[sel]['root'] if rows else None
             rows[:] = refresh()
-            sel = max(0, min(sel, len(rows) - 1))
+            at = [i for i, r in enumerate(rows) if r['root'] == was]
+            sel = at[0] if at else max(0, min(sel, len(rows) - 1))
             continue
         if not rows:
             continue

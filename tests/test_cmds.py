@@ -482,6 +482,9 @@ def test_redraw_b890():
     eq(M.pick_run(first, keys('j', '', 'q'), shown.append, refresh=lambda: later), None, 'no key redraws, q quits')
     eq('4 tasks left' in shown[0] or '2 tasks left' in shown[0], True, 'the first draw shows the old state')
     eq('9 tasks left' in shown[2] and '> 2' in shown[2], True, 'the redraw shows the new state, row 2 still selected')
+    shown = []
+    M.pick_run(rows(None), keys('j', '', 'q'), shown.append, refresh=lambda: list(reversed(later)))
+    eq('> 1  gamma' in shown[2], True, 'the same run stays selected when the order changes')
     row, seen = rows(None)[0], []
     eq(M.launch(row, keys('', 'q'), seen.append, refresh=lambda r: r.update({'left': 7})), 'back', 'q goes back')
     eq('7 tasks left' not in seen[0] and '7 tasks left' in seen[1], True, 'the launcher redraws the row as it is now')
