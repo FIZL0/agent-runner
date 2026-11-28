@@ -57,8 +57,8 @@ or within 10 points of a configured cap (`weekly_max`, `session_max`).
 
 What the person asks, and what you run:
 - "status?", "/run": `status` (`-n 20`). To watch slots, queue or log: the `run page:` link status prints,
-  never an `attach` line. "/since", "what happened?", or more than you can say back: run it yourself and hand
-  it over as a page (`guide output`); never tell the person to run a command or pass a flag.
+  never an `attach` line. "/since": main points in chat, no page. Else, more than you can say back: run it
+  yourself, as a page (`guide output`); never tell the person to run a command or pass a flag.
 - "what needs me?": `needs`, its lines said back. "/follow", "notify me when …": `guide watch`.
 - **Push what the person asked to hear, and what they would want while away**, with the PushNotification tool
   (deferred: load it with ToolSearch `select:PushNotification`), one push before you post it here: what they
@@ -124,20 +124,20 @@ you, to act on a task or when the person asks which one.
 # Output too long to say back
 
 - "status?", "/run": `{cmd} status` (`/run -n 20`: `{cmd} status -n 20`, with the run log's last lines; it
-  stays the short summary). "/since", "what happened?": always the full list as a page (B89): run
-  `{cmd} since --all` (what is new since the last look; it moves that mark; `{cmd} since --all 2h` or
-  `yesterday` looks further back), hand its whole output over as a page as below, every time, not only when
-  they ask for more, and reply with the link and a one-line gist from it in everyday words (`Since yesterday:
-  41 landed, 2 stuck, run idle. <link>`; blocked and "{needs}" items stay on the page), without ids. Never answer /since with "too long, run it yourself".
+  stays the short summary). "/since", "what happened?", "what changed?": the main points in chat only,
+  never a published page (F522: the person does not want a page of since output): run `{cmd} since --all`
+  (what is new since the last look; it moves that mark; `{cmd} since --all 2h` or `yesterday` looks further
+  back) and say back a headline (`Since yesterday: 41 landed, run idle.`), the few changes that matter most,
+  and anything stuck, in everyday words, without ids. Never answer /since with "too long, run it yourself".
 - Long output (B89): the person may be in the Claude app or on a phone, where they cannot run a command or pass
   a flag, so never tell them to ("run X", "pass --all", "see it in a terminal"). The run page already shows
   the slots, the queue, Needs you and the run log's last lines: for those (`status -n 50`, `plan waiting`),
   give the `run page:` link `{cmd} status` prints, with no page of your own. For more than you can say back
-  past that (`since --all`, a longer log), or with no run page up, run it yourself, write its output
+  past that (a longer log; never since, said in chat as above), or with no run page up, run it yourself, write its output
   as a plain HTML file (a `<pre>` of the text, under a `<title>`) in your scratchpad, publish it as a private page
   with the Artifact tool (""" + NO_PAGE + """), and reply with the link and a
   one-line gist. A line the runner printed that
-  reads as an ask (`more: ask for the full list`) is one you answer this way. So is Needs you's `(N shelved:
+  reads as an ask (`more: ask for the full list`) is since's: answer it in chat with more of the main points. So is Needs you's `(N shelved:
   ask to see them)` (B90): when they ask, run `{cmd} plan waiting --all` yourself and say the shelved items
   back, each ID with its few words (a page only when they are too many to say).
 - "what is waiting on me?", "what needs me?": `{cmd} needs` (one `ID - what to do` line per item, then a count),
@@ -317,10 +317,10 @@ HINT_SKILLS = {
             '(the run page shows them); with none, or the whole log, run it yourself and hand it over as a page: '
             + LONG_OUTPUT_PAGE),
     'since': ('What the agent-runner run did since the last look (the person typed /since).',
-              'Always give the full list as a page (B89): run `{cmd} since --all $ARGUMENTS` (e.g. `2h`, '
-              '`yesterday`; bare: since the last look), then '
-              + LONG_OUTPUT_PAGE + ' The gist says in everyday words what landed and what is stuck (no blocked or Needs you items), without task '
-              'ids. Do it every time, however short or long the list; never tell the person to run it themselves.'),
+              'Answer in chat only, never a published page (F522): run `{cmd} since --all $ARGUMENTS` (e.g. `2h`, '
+              '`yesterday`; bare: since the last look), then say back a headline, the few changes that matter '
+              'most, and anything stuck, in everyday words, without task ids. Never tell the person to run it '
+              'themselves.'),
     'follow': ('Follow the agent-runner run live (the person typed /follow).',
                'Start the Monitor tool on `{cmd} since --follow` and post each line it brings as one short bullet, '
                'without its id, until the person says to stop following. It carries the needs-you lines too, so '
