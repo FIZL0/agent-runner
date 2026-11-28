@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: notifications on the Home Screen app: Settings > Notifications subscribes a device to Web Push, and a push comes when something lands under Needs you or a task finishes, opening that item on a tap; none while the app is in view (F524).
 - Added: a chat on another provider (copilot, codex, gemini, ollama: the harness loop) takes slash commands: the runner's own (/run, /since, /new, /pause, /stop, /slots, /model NAME setting `[models] control`) and the skills under `.claude`, listed in the run app's composer menu; a Claude Code one (/clear, /compact, /follow …) is answered plainly as not available there (F539).
 - Added: `agent-runner setup` asks first-run questions at the terminal (push or approve first, slots, weekly and session usage caps; Enter keeps defaults, no terminal writes them) and says before installing the skill and rules pointer (F532).
 - Changed: the Tools page's terminal runs under ttyd and shows a full xterm (colours, vim, htop, Tab completion), with the key row typing into it; without ttyd the command box stays, with the ttyd install line (F538).

@@ -1082,3 +1082,10 @@ _Said_: a new review category
 _On screen_: Showcase video is ready: watch it
 _In code_: ready.py, done --ready, ready-ID
 _Avoid_: deliverable review
+
+**Notification**:
+A message on the person's phone, from the app added to the Home Screen, when something needs them or a task finishes
+_Said_: push
+_On screen_: Notifications, Turn on notifications
+_In code_: web_push.Pusher, pushHTML
+_Avoid_: alert, ping
