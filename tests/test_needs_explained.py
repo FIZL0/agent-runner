@@ -17,7 +17,6 @@ from _check import check, eq, report
 from _web import fake_repo, in_tmp, logic_js
 from agent_runner import need_detail as N
 from agent_runner import web as W
-from test_tui import SNAP, page as tui_page
 from test_web_home import NEED_DRIVER
 from test_web_sheet import DOM
 
@@ -208,10 +207,6 @@ def test_video_popup(tmp: Path) -> None:
           '</video><p class="small">The &quot;band&quot;</p>' in both, 'it plays in place, its caption under it', both)
     check('data-shot="1"' in both and 'data-shot="0"' not in both, 'a picture opens as its own place in the list', both)
     check('Pictures' not in only, 'no pictures, no heading', only)
-    lines = [''.join(t for t, _ in x).strip() for x in tui_page(SNAP).need_lines(row('', shots=[VIDEO, pic]), 80)]
-    at = lines.index('Videos')
-    eq(lines[at + 1:at + 3], [VIDEO['path'], VIDEO['caption']], 'the terminal UI: where it is and its caption')
-    check(lines.index('Pictures') > at and lines.count('/x') == 1, 'apart from the pictures', lines)
 
 
 REDRAW_DRIVER = DOM + r"""

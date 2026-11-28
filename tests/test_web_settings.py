@@ -40,8 +40,6 @@ def test_no_settings_f178(tmp: Path) -> None:
     snap = U.snapshot(up=False, links={}, windows={})
     eq((snap['no_settings'], snap['status'][1]), (said, said), 'no runner.toml: said, right under the run state')
     check(not any('WARNING no test gate' in l for l in snap['status']), 'once, not beside the no-gate warning', snap['status'])
-    from agent_runner import tui
-    eq(tui.RunPage.row(None, 1, said)[0][1], 'yellow', 'the TUI marks it')
     check('S.snap.no_settings' in W.PAGE.read_text(encoding='utf-8') and 'p.no_settings' in W.PAGE.read_text(encoding='utf-8'),
           'the Run card and All projects show it')
     from agent_runner import cmds, home

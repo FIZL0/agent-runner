@@ -28,7 +28,6 @@ def attach(which: str, sock: Path | None = None) -> tuple[int, list]:
     ran: list = []
     with mock.patch.object(M, 'init'), mock.patch.object(M, 'ROOT', ROOT), mock.patch.object(M.plat, 'WINDOWS', False), \
             mock.patch.object(RV, 'run_view', lambda: ran.append('run view') or 0), \
-            mock.patch('agent_runner.tui.main', lambda argv: ran.append('tui') or 0), \
             mock.patch.object(M, 'session_socket', lambda name: sock), \
             mock.patch.object(M, 'attach_session', lambda s, name: ran.append(('attach', name, s)) or 0), \
             mock.patch.object(M, 'hidden_attach', lambda _: ''):
@@ -39,8 +38,6 @@ def test_attach_routes():
     print('C26: attach, attach run, attach feed|board, attach cN')
     eq(attach(''), (0, ['run view']), 'attach with no name is the run view')
     eq(attach('run'), (0, ['run view']), 'attach run is the run view too')
-    eq(attach('feed'), (0, ['tui']), 'attach feed opens the TUI')
-    eq(attach('board'), (0, ['tui']), 'attach board opens the TUI')
     sock = Path('/tmp/c26/proj/.runner/control4.sock')
     eq(attach('c4', sock), (0, [('attach', 'c4', sock)]), 'attach c4 goes through its shim\'s socket')
     eq(attach('s9'), (1, []), 'a session that is not up: exit 1, nothing run')
@@ -196,7 +193,7 @@ def test_launcher_actions():
 
 def test_launcher_not_up_f402a():
     print('F402a: a row whose run is not up opens the launcher; only its s starts the run')
-    from agent_runner import tui, theme as TH
+    from agent_runner import theme as TH
     infos, facts, started, called, links = [{'up': False}], [FACTS[B]], [], [], ['http://home/p/beta/?t=h']
     up_at = {'up': True, 'slots': 3, 'at': '2999-01-01T00:00:00'}
 
@@ -258,7 +255,7 @@ def test_launcher_no_tui_f402a():
         text = M.re.sub(r'\x1b\[[0-9;]*[mK]', '', shown[0])
         check('terminal UI' not in text and 'TUI' not in text and '⏎ open the run page' in text
               and 'w  open' not in text and 'w open' not in text, 'the launcher text', text)
-    check('agent_runner.tui import' not in open(M.__file__).read().replace('from agent_runner.tui import main as tui_main', ''), 'cmds.py imports no tui helper')
+    check('import tui' not in open(M.__file__).read(), 'cmds.py imports no tui helper')
 
 
 def test_picker_colours():
@@ -288,8 +285,7 @@ def test_picker_colours():
     plain = M.re.sub(r'\x1b\[[0-9;]*[mK]', '', lines[2])
     eq(len(plain), 119, 'the bar runs across the width')
     seen = []
-    with mock.patch.object(M, 'run_facts', lambda r, run: FACTS.get(r, {})), \
-            mock.patch('agent_runner.tui.refusal', lambda: ''):
+    with mock.patch.object(M, 'run_facts', lambda r, run: FACTS.get(r, {})):
         eq(M.cmd_pick(None, keys('1', 'c', 'q', 'q'), seen.append, {'c': lambda u: 'link copied'},
                       sessions=lambda: RUNS, paint=p), 0, 'pick, copy, back, quit')
     launcher = seen[1]

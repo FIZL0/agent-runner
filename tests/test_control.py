@@ -1776,7 +1776,7 @@ def test_idle_close_stays_quiet_b859():
             eq([(r['name'], r['state'], r['closed'], r['title']) for r in rows],
                [('c5', 'closed', True, 'Pairing broken'), ('c6', 'closed', True, 'Pairing broken')],
                'listed, closed, with their titles')
-            eq(K.close_from_tui(6)['ok'], True, 'the TUI closes c6')
+            eq(K.close_control(6)['ok'], True, 'the TUI closes c6')
             eq([r['name'] for r in U.closed_rows()], ['c5'], 'c6 is gone at once, c5 stays')
         with mock.patch.object(U, 'chat_quiet', lambda: 21600.0), \
                 mock.patch.object(K.time, 'time', lambda: T0 + 30000):

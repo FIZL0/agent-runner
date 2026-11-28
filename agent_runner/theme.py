@@ -1,4 +1,4 @@
-"""F69: the Run page's themes, one table for the terminal page (tui.py) and the web page (web.py).
+"""F69: the Run page's themes, one table for the web page (web.py).
 
 `[ui] theme` picks one:
     ryha      black ground, red #ef4444 accent, the ryha-omarchy palette (the default)

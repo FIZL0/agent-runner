@@ -76,7 +76,6 @@ SPLIT_DONE = """# DONE
 def test_split_b811b(tmp: Path) -> None:
     """B811b: a split task's row says how many of its parts landed, on the run page and in the terminal UI, and Drop on
     it, parked too, first says which parts stay open."""
-    from agent_runner import tui
     repo = fake_repo(tmp)
     (repo / 'plan' / 'DONE.md').write_text(SPLIT_DONE, encoding='utf-8')
     rows = lambda todo, st=None: {r['id']: r for r in U.queue_rows(todo.splitlines(), st)}  # noqa: E731
@@ -100,16 +99,9 @@ def test_split_b811b(tmp: Path) -> None:
        'a running one says its slot is stopped; a part split itself is named without its list')
     off = U.wait_for_run([dict(b)])[0]
     eq((off['state'], 'waits_run' in off), ('split', False), 'with no run up too')
-    page = next(c for c in vars(tui).values() if hasattr(c, 'queue_tag'))
-    eq(page.queue_tag(None, b), (words, 'dim'), 'the terminal UI')
     (repo / 'plan' / 'TODO.md').write_text(SPLIT_TODO, encoding='utf-8')
     ran = []
     with mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]):
-        p = tui.RunPage(dict(U.snapshot(up=False)))
-        p.run_control('queue_drop', tid='B763')
-        eq((p.confirm, p.confirm_ask, ran), ('queue_drop', 'Drop B763? B763c, B763d stay open.', []), 'its Drop asks first, on one line')
-        p.run_control('queue_drop', tid='B763', confirm=True)
-        eq(ran.pop()[-4:-1], ['plan', 'drop', 'B763'], 'D again drops it')
         r = U.run_control('queue_drop', tid='B763')
         eq((r['ok'], r['confirm'], ran), (False, ask, []), "and the page's")
         U.run_control('queue_drop', tid='B763', confirm=True)

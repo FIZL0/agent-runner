@@ -11,7 +11,7 @@ from pathlib import Path
 
 from _check import eq, git, has, report
 
-from agent_runner import plan as P, release_moves as M, runner as R, sched as S, tui as T, ui_model as U  # noqa: E402
+from agent_runner import plan as P, release_moves as M, runner as R, sched as S, ui_model as U  # noqa: E402
 from _web import logic_js  # noqa: E402
 
 
@@ -73,9 +73,6 @@ def test_shown() -> None:
     waits = {**row, 'state': 'after', 'after_title': 'N1 normal'}
     eq(logic_js([['planWords', row, []], ['planWords', waits, []]]),
        ['High priority: goes ahead of normal tasks, as soon as a slot is free', 'Waits for N1 normal'], 'the page')
-    page = T.RunPage({'queue': [row]}, get_snap=lambda: {'queue': [row]}, attrs={})
-    eq((page.queue_tag(row), page.queue_tag(waits)[1]), (('high', 'yellow'), 'dim'), 'the terminal UI')
-    eq(page.form(row)['pri'], 'high', 'its direct edit starts at high')
     eq([P.next_pri(p) for p in ('normal', 'high', 'critical', 'low')], ['critical', 'normal', 'high', 'critical'], 'the steps')
 
 
