@@ -79,6 +79,7 @@ def test_themes_css():
     check('id="keybar"' in page, 'F473: the page has the key bar')
     for name, _ in re.findall(r"\['(\w*)','([^']*)'\]", JS.split('const UI_THEMES=')[1].split(';')[0]):
         check(name == '' or name in theme.NAMES, f'F473: the picker\'s theme {name!r} is theme.py\'s')
+    check("['','Standard']" in JS, 'FIX1: the picker labels the Standard theme plainly Standard')
 
 
 def test_js_parses():
