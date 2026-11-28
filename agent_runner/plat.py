@@ -375,7 +375,9 @@ def bash_exe() -> str:
     sysdir = os.path.normcase(os.path.join(os.environ.get('SystemRoot', r'C:\Windows'), 'System32'))
     for d in os.environ.get('PATH', '').split(os.pathsep):
         found = shutil.which('bash', path=d) if d else None
-        if found and os.path.normcase(os.path.dirname(os.path.abspath(found))) != sysdir:
+        where = os.path.normcase(os.path.dirname(os.path.abspath(found))) if found else ''
+        # WSL's launcher also sits in WindowsApps (B892): skip it like System32's.
+        if found and where != sysdir and 'windowsapps' not in where.lower():
             return found
     git = shutil.which('git')
     if git:
