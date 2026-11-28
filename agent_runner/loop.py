@@ -1104,8 +1104,13 @@ class Run:
             if held and not self.cap_fell and (not own or task[0] in own):
                 log(f'{w}: {"tasks on a claude model" if own else "new tasks"} start on the first free provider in [models] fallback until the reset')
                 self.cap_fell = True
-            if p := start(n, task, self.branch, self.model, self.idle, slots, held=held):
+            from agent_runner import combine  # F531
+            mates = [] if self.once else combine.partners(task, running, self.tried | passed | no_api | skip, self.branch)
+            if p := start(n, task, self.branch, self.model, self.idle, slots, held=held, **({'mates': mates} if mates else {})):
                 procs[n], running[n] = p, task
+                if mates:  # F531
+                    log(f'slot {n}: {task[0]} combined with {", ".join(t[0] for t in mates)}: they edit the same '
+                        f'files, so one session does them in turn, each done under its own id')
                 cap_hold.FORCE_IDS.discard(task[0])  # F468: forced once, for this start
                 if self.once:  # one task: nothing new starts, and the run exits once it has merged
                     ask_stop('once')
@@ -1115,6 +1120,8 @@ class Run:
             else:
                 self.failed_starts[task[0]] = self.failed_starts.get(task[0], 0) + 1
                 plansync.release(C, task[0])  # this start failed; another attempt can claim it
+                for t in mates:  # F531
+                    plansync.release(C, t[0])
                 if self.failed_starts[task[0]] >= START_TRIES:
                     self.tried.add(task[0])
                 else:  # a terminal that was slow to open, or an agent that failed once: again later

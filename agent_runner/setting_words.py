@@ -97,6 +97,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'run.task_usd': ('work', 'Dollar cap per task', 'A task that costs more than this at list price stops and is parked. 0: no cap.'),
     'run.context_warn': ('work', 'Warn about a full session', 'A session larger than this many thousand tokens is named in the log and told once to finish. Nothing stops. 0: never.'),
     'run.task_size': ('work', 'Split tasks bigger than', 'Counts code files, numbered outcomes and text. A bigger task is split into parts. 0: never.'),
+    'run.combine_tasks': ('work', 'Combine tasks on one file', 'Small ready tasks that edit the same file run in one session, one after another. Off: each waits for its own.'),
     'run.lean': ('work', 'Lean sessions', 'Tasks get only the tools they need, without your plugins and settings. Off: they load everything and use more.'),
     'run.include_task_id_in_commit': ('work', 'Task id in commits', "Each commit's title starts with its task's id. Off: it does not."),
     'run.rules_pointer': ('work', 'Guide line in the rules file', 'A run adds one line to the rules file that points at its guide. Off: the file is left alone.'),

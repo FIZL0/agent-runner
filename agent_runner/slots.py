@@ -26,7 +26,7 @@ from agent_runner.gitops import push
 from agent_runner.state import C, clean, git, hook, log, note, ROOT, SLOTS_DIR
 from agent_runner.state import EV_STARTED
 from agent_runner.state import EV_DRIFT
-from agent_runner.brief import concept_at, prompt_for, review_on, subagents
+from agent_runner.brief import combined_brief, concept_at, prompt_for, review_on, subagents
 from agent_runner.brief_arrives import MARKER, with_brief
 from agent_runner.sched import ahead, blocked_tasks, open_tasks, tasks
 from agent_runner.stream import run_stream, stream_message, StreamInput  # noqa: F401 (StreamInput: runner.X)
@@ -824,8 +824,8 @@ def task_model(tid: str, model: str, branch: str, ls: list[str] | None = None, k
     return not own and audit.model(tid, ls or []) or C.task_model(tid, own, task_size.size_of(C, tid, ls or [])) or model  # F470
 
 
-def start(n: int, task, branch: str, model: str, idle: int, slots: int, held: frozenset = frozenset()):
-    """Start `task` in slot n. `held` (F142): the providers past a usage cap, not to start it on."""
+def start(n: int, task, branch: str, model: str, idle: int, slots: int, held: frozenset = frozenset(), mates=()):
+    """Start `task` in slot n. `held` (F142): the providers past a usage cap, not to start it on; `mates` (F531)."""
     from agent_runner.fallback import note_model, session_env, start_model
     tid = task[0]
     model = start_model(task_model(tid, model, branch), held)  # F106g: a capped provider's task starts on the chain
@@ -868,6 +868,7 @@ def start(n: int, task, branch: str, model: str, idle: int, slots: int, held: fr
     P._clear_ask(tid, C.todo)  # F156: open again, so an ask file still there is an old ask's
     sid = str(uuid.uuid4())
     prompt = prompt_for(tid, n, slots, d, branch, model) + stack.told(tid, branch)  # F132: the harness loop's brief has no subagents
+    prompt += combined_brief(tid, list(mates), d)  # F531: '' with no tasks combined
     logfile, since = slot_header(n, f'{tid} session {sid}')
     note_model(sid, model)
     if not (pid := MUX.open(n, d, prompt, sid, model, idle, [*slot_env(n), *session_env(tid, sid, model, held)], logfile)):
