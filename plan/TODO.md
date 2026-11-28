@@ -2,6 +2,7 @@
 
 ### Next
 
+- [ ] **K28** Concept: more task sources for the source interface: Jira, Linear, TODO comments in code. Options page with a recommendation. | files: agent_runner/issues.py
 - [ ] **C67** Task-source interface: move the GitHub issues code (issues.py) behind a small source interface (list new items, file each once, trust level) so other sources plug in. No behaviour change. Check: tests for issues_watch pass unchanged. | files: agent_runner/issues.py, tests/test_issues.py
 - [ ] **F546** Hub page listing every agent-runner run on this machine (each project: running tasks, needs-you count, link to its run page). Check: two runs show on one page. | files: agent_runner/web_home.py, agent_runner/home.py
 - [ ] **F545** Several runners on one repo, one per project: a [run] project name goes into home (~/runs/{repo}/{project}), the notes folder (.runner/{project}) and the run page/control names; each project has its own [git] master_branch and [plan] repo, and lands into its own worktree on its master_branch instead of the shared main checkout. One clone. Check: a test runs two projects on one repo with different master branches; worktrees, notes and landings never cross. | files: agent_runner/config.py, agent_runner/merge.py, agent_runner/land.py, tests/test_config.py
