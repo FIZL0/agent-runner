@@ -352,7 +352,8 @@ def offer_setup_questions(root: Path, tty: bool | None = None, read=input) -> li
             got = got.get('agent-runner', got) if isinstance(got.get('agent-runner'), dict) else got
             if key in got.get(table, {}):
                 continue
-        except (OSError, tomllib.TOMLDecodeError):
+        except (OSError, tomllib.TOMLDecodeError) as e:
+            said.append(f'[{table}] {key} not asked: {f.name} does not read ({e}); Settings can set it')
             continue
         value = default
         if tty:

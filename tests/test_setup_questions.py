@@ -54,7 +54,8 @@ eq(load(r / 'runner.local.toml'), {'slots': 2, 'weekly_max': 90, 'session_max': 
 r = repo()
 _, asked = run(r, None, tty=False)
 eq(asked, [], 'no terminal asks nothing')
-eq(load(r / 'runner.local.toml')['slots'], 2, 'no terminal writes the defaults')
+eq(load(r / 'runner.local.toml'), {'slots': 2, 'weekly_max': 90, 'session_max': 90}, 'no terminal writes the defaults')
+eq(load(r / 'runner.toml'), {'approve': False}, 'no terminal: approve default in runner.toml')
 
 # a key already set is not asked again
 _, asked = run(r, None)
