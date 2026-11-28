@@ -40,6 +40,10 @@ function questionHTML(n,ask,held,sent,min,many){
   if(min)return `<div class="card qcard qmin" role="group" aria-label="Question, minimized" data-k="question:${esc(n)}" data-v="min:${esc(ask.id)}"><div class="row qrow" data-qrowshow="${esc(ask.id)}"><span class="grow ell">${esc(ask.question)}</span>${count}<button type="button" class="icon" data-qshow="${esc(ask.id)}" aria-label="Show question" title="Show question">${questionIcon('M6 15l6-6 6 6')}</button></div></div>`;
   return `<div class="card qcard" role="group" aria-label="Question" data-k="question:${esc(n)}" data-v="${esc(ask.id)}"><div class="row qtop qrow" data-qrowmin="${esc(ask.id)}"><span class="grow q">${esc(ask.question)}</span><button type="button" class="icon" data-qmin="${esc(ask.id)}" aria-label="Minimize question" title="Minimize question">${questionIcon('M5 12h14')}</button></div>${ask.options.map((o,i)=>`<button type="button" class="btn${o.rec?' pri':''}" data-qpick="${i}" data-q="${esc(ask.id)}">${esc(questionLabel(o,ask))}</button>`).join('')}${questionChatHTML(ask)}</div>`;
 }
+/* F534: of several questions, the one with a held answer keeps its own card, 'Answered: <option>' with Undo; the others stay open */
+const questionAnsweredHTML=(n,a,held)=>`<div class="card qcard qone qheld" role="status" data-k="question:${esc(n)}" data-v="held:${esc(a.id)}"><div class="row qtop"><span class="grow q">${esc(a.question)}</span></div><div class="row"><span class="grow">${held.tasks?`Queueing ${questionTasksSay(held.tasks)} for “${esc(held.name)}”`:`Answered: ${esc(held.name)}`}</span><button type="button" class="btn" data-qundo="${esc(n)}">Undo</button></div></div>`;
+/* F534: which questions the row shows while an answer to one of them is held: the open ones, with the held one in its place */
+const questionRowAsks=(all,held,open)=>all.filter(a=>held&&held.of&&a.id===held.id||open(a));
 /* --- F192b2: several questions, the row: one card each in a sideways swipe row, with a count ----------------------- */
 // chat_question.py's answer_to reads a message that begins so as the answer to that one question alone (F192b1c)
 const QUESTION_ANSWER='My answer to your question “', QUESTION_ANSWER_END='”: ';
@@ -47,7 +51,7 @@ const questionAnswered=(ask,text)=>QUESTION_ANSWER+ask.question+QUESTION_ANSWER_
 const questionIsAnswer=text=>String(text||'').startsWith(QUESTION_ANSWER)&&text.includes(QUESTION_ANSWER_END);
 const questionCount=(i,all)=>`${i+1} of ${all}`;
 /* the row of the questions l of chat n, each a whole card with a ✕ (Dismiss question), and the count */
-function questionRowHTML(n,l){
-  const one=a=>`<div class="card qcard qone" role="group" aria-label="Question" data-k="question:${esc(n)}" data-v="${esc(a.id)}"><div class="row qtop"><span class="grow q">${esc(a.question)}</span><button type="button" class="icon" data-qgone="${esc(a.id)}" aria-label="Dismiss question" title="Dismiss question">✕</button></div>${a.options.map((o,i)=>`<button type="button" class="btn${o.rec?' pri':''}" data-qpick="${i}" data-q="${esc(a.id)}">${esc(questionLabel(o,a))}</button>`).join('')}${questionChatHTML(a)}</div>`;
+function questionRowHTML(n,l,held){
+  const one=a=>held&&held.id===a.id?questionAnsweredHTML(n,a,held):`<div class="card qcard qone" role="group" aria-label="Question" data-k="question:${esc(n)}" data-v="${esc(a.id)}"><div class="row qtop"><span class="grow q">${esc(a.question)}</span><button type="button" class="icon" data-qgone="${esc(a.id)}" aria-label="Dismiss question" title="Dismiss question">✕</button></div>${a.options.map((o,i)=>`<button type="button" class="btn${o.rec?' pri':''}" data-qpick="${i}" data-q="${esc(a.id)}">${esc(questionLabel(o,a))}</button>`).join('')}${questionChatHTML(a)}</div>`;
   return `<div class="qmany" data-k="questions:${esc(n)}" data-v="${esc(l.map(a=>a.id).join(' '))}"><div class="qswipe" role="region" aria-label="Questions">${l.map(one).join('')}</div><div class="qcount small" aria-live="polite">${questionCount(0,l.length)}</div></div>`;
 }
