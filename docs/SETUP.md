@@ -222,6 +222,10 @@ The short way is `agent-runner setup` in the repo's folder (a folder with no git
    it cannot find, and commits it all. With no Claude Code here, setup does not fail. If no role or kind needs Claude
    Code, the session runs on the harness loop instead, in chat mode on `[models] control` (Ctrl-D ends it). That
    needs Node.js and the provider's login; if either is missing, setup says so in one line and starts no session.
+   With Claude Code, the session opens as a control session: a chat on the run page and, with `[run] remote` on,
+   in the Claude apps, so you can answer its questions from a phone or another machine. The terminal prints
+   where it is and `agent-runner attach cN` to show it there. When the control session cannot start, setup
+   falls back to the terminal session.
    If a role still needs Claude Code, setup says in one line what cannot run yet (the setup session, chats, spec
    reviews, tasks on a claude model) and starts no session.
 8. It prints what it set up; `agent-runner` then opens the run picker, where `s` starts the run.

@@ -235,6 +235,32 @@ def launch(root: Path, text: str) -> int | None:
         return 127
 
 
+def control_chat_argv(text: str) -> list[str]:
+    """F536: the command that files the setup session as a control session (`control --new`), `text` its first
+    message: a chat on the run page and, with remote on, in the Claude apps."""
+    from agent_runner.config import runner_cmd
+    return [*runner_cmd(), 'control', '--new', '--ask', text]
+
+
+def open_chat(root: Path, text: str) -> int | None:
+    """F536: start the setup session as a control session, so a person on a phone or another machine can answer
+    its questions; the terminal shows where it is and how to attach. None: it could not start (the caller falls
+    back to a terminal session)."""
+    from agent_runner.setup_models import claude_program
+    if not claude_program(root):
+        return None
+    try:
+        code = subprocess.run(control_chat_argv(text), cwd=str(root)).returncode
+    except OSError as e:
+        print(f'agent-runner setup: cannot open the setup chat: {e}', file=sys.stderr)
+        return None
+    if code != 0:
+        return None
+    print('agent-runner setup: the setup session is a chat on the run page (start the run: agent-runner, '
+          'then open its run page); `agent-runner attach cN` (the number above) shows it in this terminal')
+    return 0
+
+
 def ask(question: str) -> bool:
     try:
         return input(f'{question} [y/N] ').strip().lower() in ('y', 'yes')
@@ -538,8 +564,12 @@ def main(argv: list[str], cwd: Path | None = None) -> int:
     if existing and not a.yes and not no_claude(root) and not ask(f'{todo} exists: start a session that reads it and adds to it?'):
         said.append('plan left alone (re-run with --yes to let the session add to it)')
     else:
-        code = launch(root, text)
-        said.append(no_claude(root) if code is None else f'setup session ended (exit {code})')
+        if open_chat(root, text) == 0:  # F536
+            code, ended = 0, 'setup session opened as a chat on the run page'
+        else:
+            code = launch(root, text)
+            ended = f'setup session ended (exit {code})'
+        said.append(no_claude(root) if code is None else ended)
         if todo.is_file():
             said.append(f'{todo.relative_to(root) if todo.is_relative_to(root) else todo}: '
                         f'{count_tasks(todo)} open tasks')
