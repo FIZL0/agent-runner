@@ -115,7 +115,7 @@ DEFAULTS: dict = {
                                 # hidden pty; stream = headless `claude -p` with stream-json in and out
         'include_task_id_in_commit': True,  # agents start each commit subject with the task id
         'lean': True,           # agents get Bash/Read/Edit/Write/Artifact only, no MCP, no user settings
-        'remote': 'auto',       # control sessions on Remote Control, and a control server there to start more:
+        'remote': False,       # control sessions on Remote Control, and a control server there to start more:
                                 # the run, watched and steered from claude.ai/code and the Claude apps; auto = on
                                 # when it can work (Claude Code on a claude.ai login), true/false force it
         'remote_slots': 'open', # the slots in the Claude apps. open = a slot is listed only once opened from the run
