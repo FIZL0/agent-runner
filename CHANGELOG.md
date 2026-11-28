@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a chat on another provider (copilot, codex, gemini, ollama: the harness loop) takes slash commands: the runner's own (/run, /since, /new, /pause, /stop, /slots, /model NAME setting `[models] control`) and the skills under `.claude`, listed in the run app's composer menu; a Claude Code one (/clear, /compact, /follow …) is answered plainly as not available there (F539).
 - Fixed: Talk on iPhone: a mic press while the browser's own voice reads a reply cancels the voice first and starts the mic only once it ended (300 ms later), so the mic hears again after an interrupted reply (B162b1a).
 - Added: `run login code NAME "why"` asks for a Login's 2FA code under Needs you (a 6-digit field, kept 5 minutes, used once, never logged) and waits for it; a Login that does not exist gives a block line whose link opens the Login form with its name and purpose filled in (F466c).
 - Added: under Needs you, a DECIDE option with stored tasks says how many it queues, and its button queues them once and settles the item; stored tasks of a question no longer asked are dropped when an item is answered or asked again (F192d3).
