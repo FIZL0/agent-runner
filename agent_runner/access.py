@@ -5,7 +5,7 @@
     here       only this machine (localhost)
     invited    invited devices only: the page's key (a passkey sign-in or a paired device gets it), never keyless
 
-Until it is chosen the mode is `here`. A request from this machine itself is always let in by the mode (the key
+Until it is chosen, [run] web_open alone decides as before, and `mode` reports `here`, the question's default. A request from this machine itself is always let in by the mode (the key
 check still applies). `lets_in` is checked on every request."""
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ def _read(root: Path) -> dict:
     try:
         got = json.loads(path(root).read_text())
         return got if isinstance(got, dict) else {}
-    except (OSError, ValueError):
+    except (OSError, ValueError, TypeError):  # TypeError: no real root (a test's stand-in config)
         return {}
 
 
