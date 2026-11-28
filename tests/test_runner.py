@@ -1117,7 +1117,7 @@ def test_remote_auto(tmp: Path):
         else:
             check(ok, f'[run] remote = {v} is accepted ({got!r})')
     (repo / 'runner.toml').write_text('[run]\n', encoding='utf-8')
-    eq(config.Config(repo).run['remote'], 'auto', "remote defaults to 'auto'")
+    eq(config.Config(repo).run['remote'], False, 'remote defaults to false')
 
     rc = tmp / 'remote-auto-claude'
     rc.mkdir()

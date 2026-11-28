@@ -243,7 +243,7 @@ task to fix X" (it files it with `plan add`), "do X now" (it uses `take`, never 
   `.runner/run-page-copy.url`; never through a control session. After 3 failed publishes in a row
   the copy stops for that run. The copy is read-only, with each chat as a session link.
   `"always"` lists every slot as its own entry, "<task title> · <repo> s2 · B646", and keeps no copy. An old `remote_slots = true` with `sessions = "each"` reads as `"always"`, any other old `true` as `"open"`.
-- **`remote = "auto"`, the default**, is on when Remote Control can work: Claude Code on a claude.ai login.
+- **`remote = "auto"`** is on when Remote Control can work: Claude Code on a claude.ai login.
   It is off, with one `run.log` line saying why (`remote control off: …`), when
   `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` is set, `CLAUDE_CODE_USE_BEDROCK`, `_VERTEX` or
   `_FOUNDRY` is set, `ANTHROPIC_BASE_URL` names a host other than api.anthropic.com, or Claude Code's
@@ -2093,7 +2093,7 @@ include_task_id_in_commit = true
 agent = "claude"          # the Claude Code executable a session runs: claude, or a wrapper around it
 engine = "terminal"       # terminal = an interactive session in a hidden terminal (the default for now); stream = headless claude -p, stream-json in and out
 lean = true               # sessions get Bash/Read/Edit/Write/Artifact only, no MCP servers or user settings
-remote = "auto"           # control sessions on Remote Control, and a control server to start more from claude.ai/code or the Claude apps; Enter in the run view opens it. auto: on where it can work (see Control sessions); true/false force it
+remote = false            # control sessions on Remote Control, and a control server to start more from claude.ai/code or the Claude apps; Enter in the run view opens it. false (default): off; auto: on where it can work (see Control sessions); true/false force it
 remote_slots = "open"     # the slots in the Claude apps. open: listed once opened from `agent-runner ui` (Sessions, session tab),
                           # the run keeps a claude.ai copy of the run page. always: every slot its own
                           # entry ("<task title> · <repo> s2 · B646"), no copy
