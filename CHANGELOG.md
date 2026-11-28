@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a chat's live screen measures its glyphs again and refits whenever any late font loads, so Copilot's answer wraps at the columns the box shows, with no stray indent on the spilled line (B887b).
 ## 0.87.0 (2026-11-28)
 
 - Fixed: Talk on iPhone: a mic press while the browser's own voice reads a reply cancels the voice first and starts the mic only once it ended (300 ms later), so the mic hears again after an interrupted reply (B162b1a).
