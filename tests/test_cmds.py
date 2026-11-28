@@ -475,6 +475,18 @@ def test_started_by_tty_b760():
     eq(tty((), ttyname=unnamed_stdin), 'no tty', 'Unix, not interactive')
 
 
+def test_redraw_b890():
+    print('B890: with no key the picker and the launcher read their rows again and redraw, keeping the selection')
+    first, later = rows(None), [{**r, 'left': 9} for r in rows(None)]
+    shown = []
+    eq(M.pick_run(first, keys('j', '', 'q'), shown.append, refresh=lambda: later), None, 'no key redraws, q quits')
+    eq('4 tasks left' in shown[0] or '2 tasks left' in shown[0], True, 'the first draw shows the old state')
+    eq('9 tasks left' in shown[2] and '> 2' in shown[2], True, 'the redraw shows the new state, row 2 still selected')
+    row, seen = rows(None)[0], []
+    eq(M.launch(row, keys('', 'q'), seen.append, refresh=lambda r: r.update({'left': 7})), 'back', 'q goes back')
+    eq('7 tasks left' not in seen[0] and '7 tasks left' in seen[1], True, 'the launcher redraws the row as it is now')
+
+
 if __name__ == '__main__':
     raise SystemExit(report([test_attach_routes, test_run_view_posts_keys, test_list_two_projects,
                              test_attach_number, test_windows_hidden_consoles, test_picker_rows, test_picker_keys,
@@ -482,4 +494,4 @@ if __name__ == '__main__':
                              test_launcher_no_tui_f402a, test_picker_colours, test_copy_link_fallbacks,
                              test_copy_link_daemon_b153, test_launcher_back_b153,
                              test_run_facts_https_link, test_bare_not_a_tty, test_started_by_logged,
-                             test_started_by_tty_b760]))
+                             test_started_by_tty_b760, test_redraw_b890]))
