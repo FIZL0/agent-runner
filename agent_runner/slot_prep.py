@@ -122,3 +122,9 @@ def sparse(d: Path, files) -> bool:
     if r.returncode:
         S.log(f'worktree {d.name}: sparse checkout failed: {r.stderr.strip()[:200]}')
     return r.returncode == 0
+
+
+def ready(d: Path, task, what: str, step: str, t0: float) -> None:
+    """A slot's worktree for `task` made sparse when the setting says so (F548), and the time it took logged."""
+    sparse(d, task[2] if len(task) > 2 else ())
+    timed(what, step, t0)

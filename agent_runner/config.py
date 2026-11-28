@@ -240,8 +240,8 @@ DEFAULTS: dict = {
                                 # the main checkout's folder name; AGENT_RUNNER_HOME overrides it on one machine
         'slot_max_gb': 50,      # a worktree (slot or merge) bigger than this loses its stalest build output
                                 # before its next task (runner.trim); 0 = never
-        'sparse': False,        # F548: huge repos: a slot checks out only its task's `files:` folders (cone mode)
-        'sparse_always': [],    # F548: with `sparse`, folders every slot checks out too (e.g. ['tests', 'docs'])
+        'sparse': False,        # huge repos: a slot checks out only its task's `files:` folders (cone mode)
+        'sparse_always': [],    # with `sparse`, folders every slot checks out too (e.g. ['tests', 'docs'])
         'min_free_gb': 10,      # less free disk than this: free worktrees are cleaned, and no new task starts
                                 # until there is room again; 0 = never
         'proc_max_gb': 'auto',  # a process of the run's (a session's tool, a gate's test) resident past this
