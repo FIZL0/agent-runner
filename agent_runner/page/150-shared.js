@@ -136,3 +136,22 @@ function pageColor(chat){
 function conceptHistoryHTML(cs){  // cs: [concept, its index in S.snap.concepts]
   return cs.length?`<details class="chist" data-k="chist"><summary class="sec">History (${cs.length})<span class="ln"></span></summary>${cs.map(([c,i])=>conceptCard({...c,acts:[]},i).replace('class="card ','class="card past ')).join('')}</details>`:'';
 }
+/* F551: the chat's terminal takes no keyboard input from the person: a key typed there goes to the Reply box. A click
+   and drag still select in it, and Ctrl/Cmd+C (or any Ctrl/Cmd/Alt key) is left to it, so copying works */
+function termKeysToBox(){
+  let w=null;try{w=FD.frame&&FD.frame.contentWindow;if(!w||w._keysToBox||!w.document)return}catch(e){return}
+  w._keysToBox=true;
+  const toBox=()=>{const ta=document.querySelector('[data-in]');if(ta){ta.focus({preventScroll:true});return ta}return null};
+  w.addEventListener('keydown',e=>{
+    if(e.ctrlKey||e.metaKey||e.altKey||['Shift','Control','Meta','Alt','CapsLock'].includes(e.key))return;
+    e.preventDefault();e.stopImmediatePropagation();
+    const ta=toBox();if(!ta)return;
+    if(e.key.length===1){const a=ta.selectionStart,b=ta.selectionEnd;ta.setRangeText(e.key,a,b,'end');ta.dispatchEvent(new Event('input',{bubbles:true}))}
+  },true);
+  for(const t of ['compositionstart','paste','drop'])w.addEventListener(t,e=>{
+    const d=e.clipboardData||e.dataTransfer, x=d?d.getData('text/plain'):'';
+    e.preventDefault();e.stopImmediatePropagation();const ta=toBox();
+    if(ta&&x){ta.setRangeText(x,ta.selectionStart,ta.selectionEnd,'end');ta.dispatchEvent(new Event('input',{bubbles:true}))}
+  },true);
+}
+setInterval(termKeysToBox,500);
