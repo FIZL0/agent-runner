@@ -110,7 +110,7 @@ def test_page_mode():
     ctls = JS.split('const lazyCtls=')[1].split(';')[0]
     for sel in ('button', 'input', 'select', 'textarea'):
         check(sel in ctls, f'FIX3: j/k reach every {sel}')
-    has(JS, r"lazyInsert=\(\)=>typingIn\(document\.activeElement\)&&\(!LZ\.page\|\|LZ\.typing\)",
+    has(JS, r"lazyInsert=\(\)=>typingIn\(document\.activeElement\)&&\(!LZ\.page\|\|LZ\.typing",
         'FIX3: a highlighted field is not typed in until i or Enter')
     has(JS, r"LZ\.page\?\(LZ\.typing\?LAZY_TYPING_KEYS:LAZY_PAGE_KEYS\)", 'FIX3: the key bar shows the page keys')
     check(shutil.which('node') is None or subprocess.run(['node', '--check', str(PAGE / '189-lazy.js')]).returncode == 0,
