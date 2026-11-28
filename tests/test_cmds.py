@@ -174,17 +174,15 @@ def test_picker_keys():
 
 
 def test_launcher_actions():
-    print('F91: in the launcher, w, t and c call their action; q goes back to the picker; F117: Enter is t')
+    print('F91: in the launcher, c calls its action; q goes back to the picker; Enter opens the run page; no w or t key')
     called = []
     acts = {'w': lambda u: called.append(('w', u)) or 'opened', 'c': lambda u: called.append(('c', u)) or 'copied',
             't': lambda root: called.append(('t', root)) or ''}
     shown = []
     row = rows(None)[0]
-    with mock.patch('agent_runner.tui.refusal', lambda: ''):
-        eq(M.launch(row, keys('w', 't', 'c', 'enter', 'q'), shown.append, acts), 'back', 'Enter stays, q goes back')
-    eq(called, [('w', FACTS[A]['link']), ('t', A), ('c', FACTS[A]['link']), ('t', A)],
-       'w opens, t the ui, c copies, Enter the ui as t')
-    eq('⏎ terminal UI' in shown[0] and 'done' not in shown[0], True, 'the hint line says Enter opens the ui')
+    eq(M.launch(row, keys('w', 't', 'c', 'enter', 'q'), shown.append, acts), 'back', 'Enter stays, q goes back')
+    eq(called, [('c', FACTS[A]['link']), ('w', FACTS[A]['link'])], 'w and t do nothing, c copies, Enter opens the page')
+    eq('⏎ open the run page' in shown[0] and 'terminal UI' not in shown[0], True, 'the hint line says Enter opens the page')
     eq('● run up · 2 slots · 4 tasks left' in shown[0] and FACTS[A]['link'] in shown[0], True,
        'the launcher shows the status and the link')
     eq('copied' in shown[3] and 'control: agent-runner --help' in shown[3], True, 'what c said, and the footer')
@@ -210,7 +208,7 @@ def test_launcher_not_up_f402a():
     acts['page'] = lambda r: called.append(('page', r)) or ('opened', '')  # F402b1: w while no run is up
     with tempfile.TemporaryDirectory() as d, mock.patch.object(M, 'run_info', lambda r: infos[-1]), \
             mock.patch.object(M, 'run_facts', lambda r, run: dict(facts[-1])), \
-            mock.patch.object(tui, 'refusal', lambda: ''), mock.patch.object(M, 'home_link', lambda r: links[-1]), \
+            mock.patch.object(M, 'home_link', lambda r: links[-1]), \
             mock.patch.object(M, 'cmd_background', background):
         here = Path(d).resolve()
         for paint in (None, M.PickerPaint(TH.get('terminal'), 256, 120)):
@@ -219,14 +217,14 @@ def test_launcher_not_up_f402a():
             eq(M.cmd_pick(here, keys('enter', 'w', 't', 'c', 'enter', 'q', 'q'), shown.append, acts,
                           sessions=lambda: RUNS, paint=paint), 0, 'picked, each key, back, quit')
             eq(started, [], 'nothing started')
-            eq(called, [('page', here), ('t', here), ('c', links[0]), ('t', here)], 'w opens its page with no run, c takes Home\'s link')
+            eq(called, [('c', links[0]), ('page', here)], 'Enter opens its page with no run, c takes Home\'s link')
             text = M.re.sub(r'\x1b\[[0-9;]*[mK]', '', shown[1])
             check('not running · 2 tasks left' in text and 'start the run' in text and 'run up' not in text
                   and links[0] in text, 'the launcher says so and offers s', text)
         links.append('')
         shown = []
         called.clear()
-        M.cmd_pick(here, keys('enter', 'c', 'w', 'q', 'q'), shown.append, {**acts, 'page': lambda r: ('opened', 'http://own/')},
+        M.cmd_pick(here, keys('enter', 'c', 'enter', 'q', 'q'), shown.append, {**acts, 'page': lambda r: ('opened', 'http://own/')},
                    sessions=lambda: RUNS)
         check(not called and shown[2].count('no run page yet') == 2, 'Home does not route it: no page yet', shown[2])
         check('opening the run page' in shown[3] and 'opened' in shown[4] and 'http://own/' in shown[4],
@@ -252,17 +250,15 @@ def test_launcher_not_up_f402a():
 
 
 def test_launcher_no_tui_f402a():
-    print('F402a: with no TUI the launcher has no t, and Enter opens the run page as w')
-    from agent_runner import tui, theme as TH
+    print('C65a: the launcher has no terminal UI option and no w key; cmds.py does not import tui')
+    from agent_runner import theme as TH
     for paint in (None, M.PickerPaint(TH.get('terminal'), 256, 120)):
-        called, shown = [], []
-        with mock.patch.object(tui, 'refusal', lambda: tui.NO_WINDOWS):
-            M.launch(rows(None)[0], keys('t', 'enter', 'q'), shown.append,
-                     {k: (lambda a, k=k: called.append((k, a)) or '') for k in 'wt'}, paint)
-        eq(called, [('w', FACTS[A]['link'])], 't does nothing, Enter is w')
+        shown = []
+        M.launch(rows(None)[0], keys('q'), shown.append, {}, paint)
         text = M.re.sub(r'\x1b\[[0-9;]*[mK]', '', shown[0])
-        check('⏎ open the run page' in text and 'terminal UI' not in text.replace(tui.NO_WINDOWS, '')
-              and FACTS[A]['link'] in text, 'the link and the key line say so', text)
+        check('terminal UI' not in text and 'TUI' not in text and '⏎ open the run page' in text
+              and 'w  open' not in text and 'w open' not in text, 'the launcher text', text)
+    check('agent_runner.tui import' not in open(M.__file__).read().replace('from agent_runner.tui import main as tui_main', ''), 'cmds.py imports no tui helper')
 
 
 def test_picker_colours():
@@ -299,9 +295,9 @@ def test_picker_colours():
     launcher = seen[1]
     eq(launcher.startswith('\x1b[1;31malpha'), True, 'the launcher\'s name in the accent')
     eq('\x1b[4;94m' + FACTS[A]['link'] in launcher, True, 'the link underlined in blue')
-    eq('\x1b[90m[\x1b[0m\x1b[1;33mw\x1b[0m open the run page' in launcher, True, 'keys as the run page\'s buttons')
+    eq('\x1b[90m[\x1b[0m\x1b[1;33mc\x1b[0m copy the link' in launcher, True, 'keys as the run page\'s buttons')
     eq('link copied' in seen[2] and '\x1b[1;94mq\x1b[0m\x1b[90m back' in seen[2], True, 'what c said; q back in blue')
-    eq('\x1b[1;33m⏎\x1b[0m terminal UI' in launcher and 'done' not in launcher, True, 'F117: ⏎ terminal UI')
+    eq('\x1b[1;33m⏎\x1b[0m open the run page' in launcher and 'done' not in launcher, True, '⏎ open the run page')
     with mock.patch.object(M.sys.stdout, 'isatty', lambda: True, create=True):
         eq(M.picker_paint(None, {'NO_COLOR': '1', 'TERM': 'xterm-256color'}), None, 'NO_COLOR: bold and dim only')
         got = M.picker_paint(None, {'TERM': 'xterm-256color'})
@@ -400,22 +396,6 @@ def test_launcher_back_b153():
     eq(M.launch(row, keys('0'), shown.append, {}), 'back', '0 goes back')
     check(shown[0].splitlines()[0].startswith(f'\x1b[1m{row["name"]}\x1b[0m [0 all runs]'),
           'the name first, with its key', shown[0])
-    with mock.patch('agent_runner.tui.refusal', lambda: ''):
-        eq(M.launch(row, keys('t'), shown.append, {'t': lambda root: M.PICK}), 'back', '0 in the TUI goes back')
-    calls = []
-    from agent_runner import tui
-    with mock.patch.object(tui, 'refusal', lambda: ''), \
-            mock.patch.object(M.sp, 'call', lambda argv, **k: calls.append(k['env']) or 3):
-        eq(M.open_ui(A), M.PICK, 'the TUI exits with PICK_RC: PICK')
-    eq(calls[0].get(tui.PICKER_ENV), '1', 'the TUI is told the launcher started it')
-    with mock.patch.object(tui, 'refusal', lambda: ''), mock.patch.object(M.sp, 'call', lambda argv, **k: 0):
-        eq(M.open_ui(A), '', 'q in the TUI: back in the launcher')
-    with mock.patch.object(M.plat, 'WINDOWS', True), \
-            mock.patch.object(M, 'run_facts', lambda root, run: {'link': 'http://x/?t=1'}):
-        check(M.open_ui(A).endswith('use the run page http://x/?t=1'), 'F141: Windows: the run page link')
-    with mock.patch.object(tui, 'refusal', lambda: 'no tmux'), mock.patch.object(M.plat, 'WINDOWS', False), \
-            mock.patch.object(M.sp, 'call', lambda argv, **k: check(False, 'the TUI was started')):
-        eq(M.open_ui(A), 'no tmux', 'F141: no TUI on this machine: the launcher says why')
 
 
 def test_bare_not_a_tty():
