@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: ready tasks that name the same code file (same kind group, none critical, sizes added within `[run] task_size`) start as one session that does each in turn, each done under its own id, sharing one start-up and one merge; `[run] combine_tasks` (default true) turns it off (F531).
 ## 0.88.0 (2026-11-29)
 
 - Added: the run page is installable: its service worker is registered on load and passes every request through, so Android Chrome offers Install and the Home Screen app opens full screen (F527).

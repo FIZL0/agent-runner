@@ -159,6 +159,8 @@ DEFAULTS: dict = {
                                 # file the rest as a part (soft only: nothing is stopped); 0 = off
         'task_size': 10,        # a task bigger than this is split: its code files, plus 2 per numbered outcome, plus 1 per
                                 # 400 characters of text; `plan` says so and its session splits it first; 0 = off
+        'combine_tasks': True,  # ready tasks naming the same code file (same kind group, none critical, sizes
+                                # added within task_size) start as one session, each done under its own id; false: off
         'split_files': True,    # free slots that start nothing while 3 or more ready tasks wait for one file: the run queues
                                 # one critical (alone) task that splits it; false: off
         'task_tokens': 0,       # tokens (input, cache writes, output; not cache reads) one task's session may use; past
