@@ -20,6 +20,7 @@ from pathlib import Path
 
 from agent_runner import audit, inbox_lock, slot_prep, join, no_push, plan as P, plat, pr, pr_feedback, sched, session_theme, shared_tools, stack, task_size
 from agent_runner.attach import Viewers, pty_resize, pty_write
+pipe_send = lambda *a: __import__('agent_runner.conpty', fromlist=['x']).pipe_send(*a)  # C68: ConPTY loads on Windows only
 from agent_runner.config import finished_mark, pinned_login, runner_cmd, shown_cmd
 from agent_runner.gitops import push
 from agent_runner.state import C, clean, git, hook, log, note, ROOT, SLOTS_DIR
@@ -1124,7 +1125,7 @@ def send_fifo(inbox: Path, text: str) -> bool:
     """F40: type `text` into a hidden session through the FIFO its shim reads (`run_pty`): a bracketed paste
     (so a newline in it does not send early), then Enter. False when no shim reads it (the session ended)."""
     if plat.WINDOWS:
-        return __import__('agent_runner.conpty', fromlist=['x']).pipe_send(inbox, [PASTE % text.encode('utf-8'), b'\r'], 0.3)
+        return pipe_send(inbox, [PASTE % text.encode('utf-8'), b'\r'], 0.3)
     try:
         fd = os.open(inbox, os.O_WRONLY | os.O_NONBLOCK)  # ENXIO with no reader, rather than hang
     except OSError:
@@ -1152,7 +1153,7 @@ def send_fifo_raw(inbox: Path, data: bytes) -> bool:
     """F89: `data` written to a hidden session's FIFO as is, with no bracketed paste and no Enter: a key such
     as Escape (b'\\x1b') reaches the agent the way a key press would. False when no shim reads it."""
     if plat.WINDOWS:
-        return __import__('agent_runner.conpty', fromlist=['x']).pipe_send(inbox, [data])
+        return pipe_send(inbox, [data])
     try:
         fd = os.open(inbox, os.O_WRONLY | os.O_NONBLOCK)  # ENXIO with no reader, rather than hang
     except OSError:
