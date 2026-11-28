@@ -650,10 +650,11 @@ def chat_page_rows(files: list, shown: set[str], now: float | None = None,
                    filed: set[str] | None = None) -> list[dict]:
     """B875: a Concepts row for each page a chat published (<notes>/concepts/chat<id>.html): it has no task in the
     plan, so the task check above left it out. Pages from the last CHAT_PAGE_DAYS days only; its title is the page's
-    <title>. B881: only pages a chat filed as a concept (`filed`, the plan names them); its reports stay off."""
+    <title>. B881: a page a chat filed as a concept (`filed`, the plan names them) is a concept row; B886: any other
+    (a report) is listed under History (`history`), so the person still finds it."""
     out, now = [], now or time.time()
     for f in files:
-        if not re.fullmatch(r'chat[0-9a-f]+', f.stem) or f.stem in shown or f.stem not in (filed or set()):
+        if not re.fullmatch(r'chat[0-9a-f]+', f.stem) or f.stem in shown:
             continue
         try:
             if now - f.stat().st_mtime > CHAT_PAGE_DAYS * 86400:
@@ -662,8 +663,11 @@ def chat_page_rows(files: list, shown: set[str], now: float | None = None,
         except OSError:
             continue
         title = (m.group(1).strip() if m else '') or 'A page from a chat'
-        out.append({'id': f.stem, 'concept': f.stem, 'title': title[:200], 'url': '', 'copy': str(f),
-                    'page': True, 'waits': False})
+        row = {'id': f.stem, 'concept': f.stem, 'title': title[:200], 'url': '', 'copy': str(f),
+               'page': True, 'waits': False}
+        if f.stem not in (filed or set()):
+            row['history'] = True
+        out.append(row)
     return out
 
 

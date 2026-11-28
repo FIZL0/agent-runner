@@ -54,7 +54,7 @@ def test_approved_concept_stays():
 
 
 def test_chat_pages_only_when_filed():
-    """B881: a chat's report page stays off Concepts; a page the chat filed as a concept shows."""
+    """B881: a chat's report page shows under History (B886); a page the chat filed as a concept shows."""
     Q = U
     with tempfile.TemporaryDirectory() as t:
         d = Path(t)
@@ -62,8 +62,10 @@ def test_chat_pages_only_when_filed():
             (d / f'{cid}.html').write_text(f'<title>{cid}</title>', encoding='utf-8')
         files = sorted(d.glob('*.html'))
         filed = Q.filed_chat_pages(['- [x] **K9** Themes', '  - page: /concept/chat2b'])
-        eq([r['id'] for r in Q.chat_page_rows(files, set(), filed=filed)], ['chat2b'], 'only the filed concept')
-        eq(Q.chat_page_rows(files, set()), [], 'no filed concept: no chat pages')
+        rows = Q.chat_page_rows(files, set(), filed=filed)
+        eq([(r['id'], bool(r.get('history'))) for r in rows], [('chat1a', True), ('chat2b', False)],
+           'B886: the filed concept is a concept row, the report is under History')
+        eq([bool(r.get('history')) for r in Q.chat_page_rows(files, set())], [True, True], 'no filed: all History')
 
 
 def test_history_rows():
