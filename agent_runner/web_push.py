@@ -374,6 +374,8 @@ self.addEventListener('notificationclick',e=>{
     return clients.openWindow(url);
   }));
 });
+/* F527: a fetch handler, so the app is installable; it leaves every request to the network */
+self.addEventListener('fetch',()=>{});
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(clients.claim()));
 """
