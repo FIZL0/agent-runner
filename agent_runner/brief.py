@@ -538,3 +538,9 @@ def concept_at(cwd: Path | None) -> bool:
     except Exception:
         return False
     return head.startswith('task/') and P.concept(head[5:])
+
+
+def combined_brief(tid: str, mates: list[tuple], cwd: Path) -> str:
+    """F531: what a combined session is told after lead `tid`'s brief: each partner's brief, and how each is done."""
+    from agent_runner.combine import brief_text
+    return brief_text(tid, mates, {t[0]: brief_for(t[0], cwd) for t in mates}, C.command) if mates else ''
