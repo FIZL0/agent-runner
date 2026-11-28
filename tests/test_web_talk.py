@@ -835,5 +835,50 @@ def test_mic_aborted_b162(tmp: Path) -> None:
     eq(got.get('sheet'), ['out', 'Mic report', True], 'no clipboard: shown to copy by hand')
 
 
+def test_install_f521(_tmp=None):
+    """F521: Talk's install button: one install of an engine at a time, voices / the engine listed after."""
+    from agent_runner import recorded, speech, speech_install
+    go, ran, done = threading.Event(), [], {}
+
+    def runner(eng, out):
+        ran.append(eng)
+        out(f'getting {eng}')
+        go.wait(10)
+        done[eng] = True
+
+    voices = lambda d=None: {'ok': True, 'voices': [{'id': 'kokoro:af_heart', 'name': 'af_heart'}] if done.get('kokoro') else [], 'default': ''}
+    engine = lambda: {'ok': True, 'engine': bool(done.get('whisper')), 'why': '' if done.get('whisper') else 'none'}
+    with tempfile.TemporaryDirectory() as d, mock.patch.object(S, 'C', mock.Mock(notes=lambda *p: Path(d, *p))), \
+            mock.patch.object(speech, 'voices', voices), mock.patch.object(recorded, 'engine', engine):
+        srv = W.WebServer('tok', 0, '127.0.0.1', snap=lambda: {})
+        srv.installs = speech_install.Installs(runner)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        u = f'http://127.0.0.1:{srv.server_address[1]}'
+        try:
+            for eng, look in (('kokoro', '/speech'), ('whisper', '/recorded')):
+                a, b = post(f'{u}/speech/install?t=tok', {'engine': eng}), post(f'{u}/speech/install?t=tok', {'engine': eng})
+                eq((a[1].get('started'), b[1].get('started'), ran.count(eng)), (True, False, 1), f'{eng}: one install at a time')
+                st = json.loads(get(f'{u}/speech/install?t=tok&engine={eng}')[1])
+                eq((st['running'], st['lines']), (True, [f'getting {eng}']), f'{eng}: its progress is shown')
+                go.set()
+                srv.installs.threads[eng].join(5)
+                go.clear()
+                st = json.loads(get(f'{u}/speech/install?t=tok&engine={eng}')[1])
+                eq((st['running'], st['done'], st['error']), (False, True, ''), f'{eng}: done')
+                got = json.loads(get(f'{u}{look}?t=tok')[1])
+                check(bool(got.get('voices') if eng == 'kokoro' else got.get('engine')), f'{eng}: listed after', got)
+            eq(post(f'{u}/speech/install?t=tok', {'engine': 'nope'})[0], 400, 'no such engine')
+            bad = speech_install.Installs(lambda e, o: (_ for _ in ()).throw(OSError('disk full')))
+            bad.start('kokoro')
+            bad.threads['kokoro'].join(5)
+            eq(bad.get('kokoro')['error'], 'disk full', 'an error is shown')
+        finally:
+            srv.shutdown()
+            srv.server_close()
+    page = ''.join(p.read_text() for p in sorted(Path(W.__file__).parent.joinpath('page').glob('*.js')))
+    check("AU.got&&!runVoices().length&&!HOME_PAGE?" in page and "instRow('kokoro'" in page, 'the voice button only when none is installed')
+    check("can?instRow('whisper'" in page, 'the Whisper button only with no engine')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_talk_f93), in_tmp(test_listen_heard_nothing_b132), in_tmp(test_talk_new_chat_f157), in_tmp(test_talk_reply_heard_b133), in_tmp(test_chat_box_f115), in_tmp(test_mic_aborted_b162)]))
+    raise SystemExit(report([in_tmp(test_talk_f93), in_tmp(test_listen_heard_nothing_b132), in_tmp(test_talk_new_chat_f157), in_tmp(test_talk_reply_heard_b133), in_tmp(test_chat_box_f115), in_tmp(test_mic_aborted_b162), in_tmp(test_install_f521)]))

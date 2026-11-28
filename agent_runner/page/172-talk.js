@@ -254,9 +254,10 @@ function recPick(){REC.no='';REC.shut=REC.denied=false;REC.ends=0;if(TS.way==='r
 function recRow(){
   if(!REC.asked)recLoad();
   const on=TS.way==='recorded', why=recWhy(), wait=why&&!REC.engine&&!REC.no&&recCan()&&window.isSecureContext!==false;
-  const inst=REC.engine&&!REC.engine.engine&&!HOME_PAGE&&why===REC.engine.why?' Ask a chat to install one.':'';
+  const inst='', can=REC.engine&&!REC.engine.engine&&!HOME_PAGE;  // F521: the install button below
   return `<label class="it setrow"><span class="grow">Speech to words</span><select class="fld" data-ts="way"><option value="browser" ${on?'':'selected'}>The browser's recognition</option><option value="recorded" ${on?'selected':''}>Recorded</option></select></label>
       ${why&&(on||!wait)?`<div class="small">${esc(on?`Recorded is not used now: ${why}.${inst}${SR?" The browser's recognition is used.":''}`:`Recorded cannot be used: ${why}.${inst}`)}</div>`:on?'<div class="small">The page records what you say, and the run\'s machine makes the words. The mic is open while Talk shows, with a dot on it, but it listens only after a press: what it hears with no listen on is dropped at once.</div>':''}
+      ${can?instRow('whisper','Install Recorded mode (Whisper)'):''}
       ${on&&isSafari(navigator.userAgent)?'<div class="small">If Safari asks for the mic again after a reload: in the address bar\'s page menu, Website Settings, Microphone, Allow.</div>':''}`;
 }
 if(TS.way==='recorded'){recLoad();REC.timer=setTimeout(recLook,0)}

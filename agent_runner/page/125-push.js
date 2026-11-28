@@ -6,8 +6,8 @@ function pushHTML(){
   if(HOME_PAGE)return '';
   const st=S.push||(pushCan()&&Notification.permission==='granted'?'on':''), going=st==='going';
   const why=!pushCan()?'This browser cannot get notifications here. On an iPhone, add the app to the Home Screen and open it from there.'
-    :st==='on'?'On: a notification comes when something needs you or a task finishes, while the app is not open.'
-    :st&&!going?st:'A notification when something needs you or a task finishes.';
+    :st==='on'?'On: a notification comes when something needs you, a task is stuck or finishes, or a release is out, while the app is not open.'
+    :st&&!going?st:'A notification when something needs you, a task is stuck or finishes, or a release is out.';
   const btn=pushCan()?`<button class="btn" data-pushon${going?' disabled':''}>${going?'Turning on…':st==='on'?'Turn on again':'Turn on notifications'}</button>`:'';
   return `<div class="sec">Notifications<span class="ln"></span></div>${card(`<div class="row"><span class="grow small">${esc(why)}</span>${btn}</div>`,'','data-k="sett:push"')}`;
 }

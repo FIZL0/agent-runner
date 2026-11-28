@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: home screen app notifications also come for a stuck task and a release out, and the Notifications switch says so (F529).
+- Added: Talk settings install the computer's voice (Kokoro) when the run's machine has none, and Recorded mode (Whisper) when it has no engine, with progress and errors shown; Recorded mode turns on once installed (F521).
 - Changed: the terminal UI is gone: `agent-runner ui` and `attach feed|board` no longer exist; the run page, `status` and the launcher stay (C65b).
 - Added: sign in with a passkey (Face ID or fingerprint): Settings > Sign-in adds one on a device signed in over https (the Tailscale address), and the run page's address with no token shows a sign-in page that uses it, checked on the server; the token link keeps working (F528).
 - Changed: a tap on a DECIDE option with stored tasks queues them with no model turn; the chat hears 'Answered "<question>": <option>, queued F…' on its next message, and the control guide says to always store tasks for options that queue work (F535).

@@ -45,6 +45,7 @@ Home, that port taken, it is on the next free one for every interface.
     GET  /diff/NAME?t=TOKEN      F75: slot NAME's diff so far (`slot_diff`), for its diff tab
     POST /upload?t=TOKEN&name=N  F79: an attachment (the body, as is) kept under <notes>/uploads; its path on this
                                  machine comes back, for the message that hands it to a session
+    GET  /speech/install?engine=E; POST /speech/install {"engine"}   F521: Kokoro or Whisper installed from Talk (speech_install.py)
     GET  /sw.js, /push/key; POST /push/subscribe, /push/seen   F524: Web Push for Needs you (web_push.py)
 
 Every request carries the token (`?t=`, or an `X-Token` header): the page can type into sessions, so one without
@@ -76,6 +77,7 @@ from agent_runner import state as S
 from agent_runner import ui_model as U
 from agent_runner import web_actions  # noqa: F401  F460a: its actions join U.ACTIONS
 from agent_runner import web_push  # F524
+from agent_runner import speech_install  # F521
 from agent_runner import passkey  # F528
 from agent_runner import web_review  # noqa: F401  F444c: pitch_ask and pitch_better join U.ACTIONS
 
@@ -219,6 +221,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, json.dumps(speech.voices()))
         if path == '/recorded':  # F161a
             return self.send(200, json.dumps(recorded.engine()))
+        if path == '/speech/install':  # F521: ?engine=kokoro|whisper
+            eng = (parse_qs(urlsplit(self.path).query).get('engine') or ['kokoro'])[0]
+            return self.send(200, json.dumps(self.server.installs.get(eng)))
         if path.startswith('/task/'):  # F85
             got = U.task_text(path.split('/')[2])
             if got.get('ok'):  # F509: what its agent said it did when it finished, '' for none
@@ -275,6 +280,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.refuse()
         if urlsplit(self.path).path == '/upload':
             return self.upload()
+        if urlsplit(self.path).path == '/speech/install':  # F521
+            return self.speech_install()
         if urlsplit(self.path).path == '/speech':
             return self.speech()
         if urlsplit(self.path).path == '/recorded':
@@ -452,6 +459,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(503, json.dumps({'ok': False, 'out': str(e)}))
         self.send(200, data, 'audio/wav')
 
+    def speech_install(self) -> None:
+        """F521: {"engine": "kokoro"|"whisper"}: its install started on this machine, once at a time."""
+        try:
+            size = int(self.headers.get('Content-Length') or 0)
+            body = json.loads(self.rfile.read(size)) if 0 < size <= 4096 else {}
+            eng = str(body.get('engine') or 'kokoro')
+        except (ValueError, TypeError, AttributeError) as e:
+            return self.send(400, json.dumps({'ok': False, 'out': f'bad request: {e}'}))
+        got = self.server.installs.start(eng)
+        self.send(200 if got.get('ok') else 400, json.dumps(got))
+
     def recorded(self) -> None:
         """F161a: a recorded clip as words, for the page that sent it alone. 413 or 400: the clip is refused; 503: no words, and why."""
         try:
@@ -569,6 +587,7 @@ class WebServer(ThreadingHTTPServer):
         self.once = ActsOnce(S.C.notes('acts-once.jsonl') if S.C else None)  # F137
         self.speaker = speech.Speaker()  # F158
         self.listener = recorded.Listener()  # F161a
+        self.installs = speech_install.Installs()  # F521
         super().__init__((bind, port), Handler)
         self.terms = Terminals(token, self.server_address[1], bind)
         self.moving = threading.Lock()
