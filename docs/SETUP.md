@@ -177,6 +177,13 @@ The short way is `agent-runner setup` in the repo's folder (a folder with no git
    index and its branch are not changed: the files stay uncommitted where they are.
 2. It writes `runner.toml` when there is none, with the gate guessed from `package.json`, `Cargo.toml`,
    `go.mod`, a Makefile `test`/`check` target or a `tests/` folder. An existing one is left as it is, except for step 5's answer.
+   Then it asks the easy first-run questions, Enter taking each default: push each merge that passes the gate
+   on its own, or wait for your approval first (`[run] approve`, in `runner.toml`; default push); how many
+   tasks run at once (`slots`, default 2) and past what % of the weekly and the 5-hour session usage new tasks
+   wait (`weekly_max`, `session_max`, default 90), all three in `runner.local.toml`. A key already set is not
+   asked again, and a `runner.toml` setup did not just write is not changed; with no terminal nothing is asked and the defaults are written. It also says that the run
+   installs the agent-runner skill and the rules pointer line (`install_skill`, `rules_pointer`). The gate is
+   not asked: the setup session works it out.
 3. When ttyd is not found, it asks in one line to install it, naming this machine's command, before the
    Claude session. The run page needs ttyd to show sessions. Yes runs the command in
    this terminal. On no, with no terminal or no package manager, or when the install fails, it says the command
