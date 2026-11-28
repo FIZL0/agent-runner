@@ -1415,10 +1415,12 @@ confirm = "Reset the app on the phone?"  # optional: a question asked first, 300
 F525a: who can open the run page, kept in `.runner/access.json` (`agent_runner/access.py`, checked on every
 request): `everyone` (anyone on the network with the page's key, or keyless on `[ui] trusted_networks`), `here` (only
 this machine) or `invited` (the page's key only: a passkey sign-in or an invited device; no keyless trusted network).
-A request from this machine itself is always let in by the mode. Until the person picks, the mode is `here`.
+A request from this machine itself is always let in by the mode. Until the person picks, it is `here` the way
+`[run] web_open = "here"` is: what reaches the page's port directly from another device is kept out, while a proxy on
+this machine (Runner Home, `tailscale serve`) still reaches it.
 First setup asks once: the run page shows the question (`GET /access` says `ask`; `POST /access {"mode": …}`
-answers or changes it, key only), and `run setup` at a terminal asks it too, naming the page's address. Whichever
-answers first settles it; the other does not ask again.
+answers or changes it, key only), and the first `run` in a terminal (over SSH too) asks it as well, naming the
+page's address. Whichever answers first settles it; the other does not ask again.
 
 ### Devices and logins
 

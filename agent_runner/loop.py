@@ -760,6 +760,10 @@ def run(argv: list[str], prog: str) -> int:
     start_control_server()
     from agent_runner.web import start_web
     PAGE.extend(filter(None, [start_web()]))  # F66: the run page ([run] web); F402b3a: the stop hands it over
+    if PAGE and sys.stdin.isatty():  # F525a: the first run in a terminal asks the sign-in mode (once, unless the page did)
+        from agent_runner import access, web_urls
+        url = web_urls.page_url(PAGE[0].server_address[1], web_urls.web_token())
+        threading.Thread(target=lambda: (said := access.offer_cli(C.root, url)) and log(said), daemon=True).start()
 
     code_start(bool(r['auto_upgrade']))  # F149
     threading.Thread(target=update_watch, daemon=True).start()

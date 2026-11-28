@@ -134,8 +134,11 @@ class Handler(BaseHTTPRequestHandler):
         """The run page's key, or, F136, a client on one of `[ui] trusted_networks`."""
         key = bool(got) and hmac.compare_digest(got.encode(), self.server.token.encode())
         self.keyless = not key and trust.lets_in(run_trusted(), self.command, self.client_address[0], self.headers)
-        if not access.lets_in(access.mode(S.C.root if S.C else None),  # F525a: the sign-in mode
-                              trust.client(self.client_address[0], self.headers), key, self.keyless):
+        peer, root = self.client_address[0], (S.C.root if S.C else None)
+        # F525a: the sign-in mode, for the client behind this machine's proxy; until it is chosen, like
+        # [run] web_open = "here": only what reaches this machine's own port directly is kept out
+        who = trust.client(peer, self.headers) if self.headers.get('X-Forwarded-For') and root and access.chosen(root) else peer
+        if not access.lets_in(access.mode(root), who, key, self.keyless):
             self.keyless = False
             return False
         return key or self.keyless
