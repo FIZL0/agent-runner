@@ -107,6 +107,83 @@ def test_rules() -> None:
         op('term_close_all')
 
 
+def ws_frame(data: bytes, op_: int = 2) -> bytes:
+    """One masked client frame (a short one)."""
+    mask = b'\x01\x02\x03\x04'
+    head = bytes([0x80 | op_, 0x80 | len(data)]) if len(data) < 126 else \
+        bytes([0x80 | op_, 0x80 | 126]) + len(data).to_bytes(2, 'big')
+    return head + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(data))
+
+
+def test_frames() -> None:
+    print('F538: only ttyd input counts as typing, not a resize or a pong')
+    f = TT._Frames()
+    eq(f.feed(ws_frame(b'1{"columns":80}')), False, 'a resize')
+    eq(f.feed(ws_frame(b'', 10)), False, 'a pong')
+    whole = ws_frame(b'0ls\r') + ws_frame(b'x' * 300)
+    eq((f.feed(whole[:3]), f.feed(whole[3:])), (False, True), 'input, split anywhere')
+    eq(f.feed(ws_frame(b'1' + b'y' * 200)), False, 'a long frame after it is read whole')
+    eq(f.buf, bytearray(), 'nothing left over')
+
+
+def test_ttyd() -> None:
+    print('F538: with ttyd, the sheet frames its page, and the shell is a full terminal')
+    if not TT.ttyd():
+        print('  skipped: no ttyd here')
+        return
+    import base64
+    import socket
+    srv = W.serve('tok', 0, '127.0.0.1')
+    port = srv.server_address[1]
+    try:
+        j = op('term_open', where='project')
+        check(j.get('ok') and j.get('frame') == f"tool-{j.get('id')}", 'it opens a frame', j)
+        base = f"/t/tok/{j['frame']}/"
+
+        def get(path: str, **h) -> tuple[int, bytes]:
+            c = http.client.HTTPConnection('127.0.0.1', port, timeout=30)
+            c.request('GET', path, headers={k.replace('_', '-'): v for k, v in h.items()})
+            r = c.getresponse()
+            return r.status, r.read()
+        code, page = get(base)
+        check(code == 200 and b'<html' in page.lower() and b'no-referrer' in page, "ttyd's page, through the run app",
+              (code, page[:200]))
+        eq(get(f"/t/bad/{j['frame']}/")[0], 403, 'refused with a wrong key')
+        eq(get(base, X_Forwarded_For='8.8.8.8')[0], 403, 'refused over plain http from another host')
+        eq(get('/t/tok/tool-nope/')[0], 404, 'an unknown terminal is not there')
+        s = socket.create_connection(('127.0.0.1', port), timeout=20)
+        key = base64.b64encode(os.urandom(16)).decode()
+        s.sendall((f'GET {base}ws HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
+                   f'Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: tty\r\n'
+                   f'Origin: http://127.0.0.1:{port}\r\n\r\n').encode())
+        t = TT._terms[j['id']]
+        typed = t.typed
+        s.sendall(ws_frame(json.dumps({'AuthToken': '', 'columns': 100, 'rows': 30}).encode()))
+        s.sendall(ws_frame(b'0echo $TERM $((6*7))\r'))
+        got, end = b'', time.monotonic() + 20
+        while b'xterm-256color 42' not in got and time.monotonic() < end:
+            try:
+                d = s.recv(65536)
+            except socket.timeout:
+                break
+            if not d:
+                break
+            got += d
+        check(b'101' in got[:20] and b'xterm-256color 42' in got, 'a shell with colours runs what is typed',
+              got[-300:])
+        check(t.typed > typed and t.conns == 1, 'typing counted, the page seen')
+        eq(TT.sweep(time.monotonic() + TT.GONE + 5), [], 'kept while its page is open')
+        s.close()
+        eq(op('term_close_all')['out'], '1 terminal ended', 'End every terminal ends it')
+        end = time.monotonic() + 10
+        while t.proc.poll() is None and time.monotonic() < end:
+            time.sleep(0.1)
+        check(t.proc.poll() is not None, 'its ttyd is gone')
+    finally:
+        srv.stop()
+        op('term_close_all')
+
+
 def main() -> int:
     if os.name != 'posix':
         print('skipped: the terminal is POSIX only')
@@ -125,7 +202,17 @@ def main() -> int:
         git(repo, 'commit', '-qm', 'start')
         R.init(repo)
         try:
-            return report([lambda: test_runs(tmp), test_idle, test_rules])
+            has = TT.ttyd
+
+            def boxed() -> None:
+                TT.ttyd = lambda: ''  # the box, as without ttyd
+                try:
+                    test_runs(tmp)
+                    test_idle()
+                    test_rules()
+                finally:
+                    TT.ttyd = has
+            return report([boxed, test_frames, test_ttyd])
         finally:
             TT.op_close_all({}, None)
 

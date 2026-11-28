@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the Tools page's terminal runs under ttyd and shows a full xterm (colours, vim, htop, Tab completion), with the key row typing into it; without ttyd the command box stays, with the ttyd install line (F538).
+
 ## 0.87.0 (2026-11-28)
 
 - Fixed: Talk on iPhone: a mic press while the browser's own voice reads a reply cancels the voice first and starts the mic only once it ended (300 ms later), so the mic hears again after an interrupted reply (B162b1a).

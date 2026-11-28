@@ -278,6 +278,9 @@ class Handler(BaseHTTPRequestHandler):
             # F126b: with the key only, also on a trusted network; its query goes nowhere
             return self.refuse() if self.keyless else session_frame.login_frame(self, self.server.terms, bits[4], name)
         path = f'/t/{self.server.token}/{name}/{bits[4]}'  # the ttyd's own path, whatever key this one had (F136)
+        if name.startswith('tool-'):  # F538: the Tools page's terminal, with the key only
+            from agent_runner import tools_terminal
+            return self.refuse() if self.keyless else tools_terminal.serve(self, bits[4], name)
         if not re.fullmatch(r'[cs]\d+', name):
             return self.send(404, json.dumps({'ok': False, 'out': f'no such session: {name}'}))
         got = self.server.terms.ttyd(name)
