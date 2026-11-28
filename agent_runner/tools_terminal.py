@@ -77,8 +77,8 @@ class Term:
 class TtydTerm:
     """F538: a shell under its own ttyd; `conns` WebSockets open to it now."""
 
-    def __init__(self, proc, port: int, where: str):
-        self.proc, self.port, self.where = proc, port, where
+    def __init__(self, proc, port: int, where: str, auth: str = ''):
+        self.proc, self.port, self.where, self.auth = proc, port, where, auth
         self.typed = self.seen = time.monotonic()
         self.conns = 0
 
@@ -167,35 +167,42 @@ def _shell_argv(cwd: Path) -> list[str]:
 
 
 def _spawn_ttyd(exe: str, cwd: Path, tid: str):
+    """ttyd on a free loopback port, with a login of its own only the run app sends (another process on this
+    machine, an agent's too, cannot reach the shell by its port): (proc, port, its Basic login)."""
+    import base64
     import socket
     import subprocess as sp
     from agent_runner import plat, session_frame
+    cred = f'ar:{secrets.token_urlsafe(24)}'
     with socket.create_server(('127.0.0.1', 0)) as s:
         port = s.getsockname()[1]
     env = {k: v for k, v in os.environ.items() if not k.startswith(('AGENT_RUNNER', 'CLAUDE'))}
     env.update(PWD=str(cwd), HISTFILE=os.devnull)  # what is typed is kept nowhere
     argv = [exe, '-W', '-p', str(port), '-i', '127.0.0.1', '-b', f'/tool-{tid}', '-w', str(cwd),
-            *session_frame.ttyd_options(session_frame.session_look()), *_shell_argv(cwd)]
+            '-c', cred, *session_frame.ttyd_options(session_frame.session_look()), *_shell_argv(cwd)]
     kw = {'creationflags': plat.CREATE_NO_WINDOW} if plat.WINDOWS else {'start_new_session': True}
     proc = sp.Popen(argv, cwd=cwd, stdin=sp.DEVNULL, stdout=sp.DEVNULL, stderr=sp.DEVNULL, env=env, **kw)
     end = time.monotonic() + 5
-    while time.monotonic() < end:
+    while True:
         if proc.poll() is not None:
             raise Refused('ttyd ended at once: the terminal could not open')
         try:
             socket.create_connection(('127.0.0.1', port), timeout=0.5).close()
             break
         except OSError:
+            if time.monotonic() > end:
+                proc.kill()
+                raise Refused('ttyd did not answer: the terminal could not open') from None
             time.sleep(0.05)
-    return proc, port
+    return proc, port, base64.b64encode(cred.encode()).decode()
 
 
-def _page(handler, port: int, target: str) -> None:
+def _page(handler, t: 'TtydTerm', target: str) -> None:
     """ttyd's page or a call of it, as ttyd answers, with no referrer sent on."""
     import http.client
-    conn = http.client.HTTPConnection('127.0.0.1', port, timeout=10)
+    conn = http.client.HTTPConnection('127.0.0.1', t.port, timeout=10)
     try:
-        conn.request('GET', target)
+        conn.request('GET', target, headers={'Authorization': f'Basic {t.auth}'})
         r = conn.getresponse()
         code, data, ctype = r.status, r.read(), r.getheader('Content-Type') or 'text/plain'
     except (OSError, http.client.HTTPException) as e:
@@ -223,10 +230,12 @@ def serve(handler, rest: str, name: str) -> None:
     query = urlsplit(handler.path).query
     target = f'/{name}/{rest}' + (f'?{query}' if query else '')
     if not ws:
-        return _page(handler, t.port, target)
+        return _page(handler, t, target)
     t.conns += 1
     real = handler.rfile
     handler.rfile = _Counted(real, t)
+    del handler.headers['Authorization']
+    handler.headers['Authorization'] = f'Basic {t.auth}'
     try:
         session_frame.tunnel(handler, t.port, target, 'the Tools page')
     finally:
@@ -306,10 +315,10 @@ def op_open(a: dict, c) -> dict:
     tid = secrets.token_urlsafe(12)
     if exe:
         try:
-            proc, port = _spawn_ttyd(exe, cwd, tid)
+            proc, port, auth = _spawn_ttyd(exe, cwd, tid)
         except OSError as e:
             raise Refused(f'ttyd did not start: {e}') from None
-        t = TtydTerm(proc, port, where)
+        t = TtydTerm(proc, port, where, auth)
     else:
         pid, fd = _spawn(cwd)
         t = Term(pid, fd, where)

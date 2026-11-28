@@ -53,6 +53,14 @@ def test_runs(tmp: Path) -> None:
     check(MARK in got, 'what is typed runs')
     h = op('term_open', where='home')
     eq(Path(h['cwd']), Path.home(), 'or in $HOME')
+    was = TT._install
+    TT._install = lambda: 'sudo apt install ttyd'
+    try:
+        g = op('term_open', where='home')
+        eq((g.get('install'), g.get('frame')), ('sudo apt install ttyd', None), 'without ttyd: the box, and its install line')
+        op('term_close', id=g['id'])
+    finally:
+        TT._install = was
     eq(D.page(S.C)['terminals'], 2, 'the page counts the open terminals')
     eq(op('term_close_all')['out'], '2 terminals ended', 'one button ends them all')
     eq(TT.count(), 0, 'none left')
@@ -151,14 +159,19 @@ def test_ttyd() -> None:
         eq(get(f"/t/bad/{j['frame']}/")[0], 403, 'refused with a wrong key')
         eq(get(base, X_Forwarded_For='8.8.8.8')[0], 403, 'refused over plain http from another host')
         eq(get('/t/tok/tool-nope/')[0], 404, 'an unknown terminal is not there')
+        t = TT._terms[j['id']]
+        c = http.client.HTTPConnection('127.0.0.1', t.port, timeout=10)
+        c.request('GET', f"/{j['frame']}/")
+        eq(c.getresponse().status, 401, 'its own port asks for a login only the run app has')
+        c.close()
+        token = json.loads(get(base + 'token')[1])['token']
         s = socket.create_connection(('127.0.0.1', port), timeout=20)
         key = base64.b64encode(os.urandom(16)).decode()
         s.sendall((f'GET {base}ws HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
                    f'Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: tty\r\n'
                    f'Origin: http://127.0.0.1:{port}\r\n\r\n').encode())
-        t = TT._terms[j['id']]
         typed = t.typed
-        s.sendall(ws_frame(json.dumps({'AuthToken': '', 'columns': 100, 'rows': 30}).encode()))
+        s.sendall(ws_frame(json.dumps({'AuthToken': token, 'columns': 100, 'rows': 30}).encode()))
         s.sendall(ws_frame(b'0echo $TERM $((6*7))\r'))
         got, end = b'', time.monotonic() + 20
         while b'xterm-256color 42' not in got and time.monotonic() < end:
@@ -174,11 +187,16 @@ def test_ttyd() -> None:
         check(t.typed > typed and t.conns == 1, 'typing counted, the page seen')
         eq(TT.sweep(time.monotonic() + TT.GONE + 5), [], 'kept while its page is open')
         s.close()
-        eq(op('term_close_all')['out'], '1 terminal ended', 'End every terminal ends it')
+        end = time.monotonic() + 10
+        while t.conns and time.monotonic() < end:
+            time.sleep(0.05)
+        eq(TT.sweep(time.monotonic() + TT.IDLE + 5), [j['id']], '15 min with nothing typed: it ends')
         end = time.monotonic() + 10
         while t.proc.poll() is None and time.monotonic() < end:
             time.sleep(0.1)
         check(t.proc.poll() is not None, 'its ttyd is gone')
+        op('term_open', where='home')
+        eq(op('term_close_all')['out'], '1 terminal ended', 'End every terminal ends one too')
     finally:
         srv.stop()
         op('term_close_all')
@@ -186,8 +204,8 @@ def test_ttyd() -> None:
 
 def main() -> int:
     if os.name != 'posix':
-        print('skipped: the terminal is POSIX only')
-        return 0
+        print('the box and the shell checks are POSIX only (a Windows shell speaks cmd)')
+        return report([test_frames])
     with tempfile.TemporaryDirectory() as tmp_:
         tmp = Path(tmp_).resolve()
         os.environ['AGENT_RUNNER_DEVICES'] = str(tmp / 'state')
