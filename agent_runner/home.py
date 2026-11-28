@@ -530,7 +530,7 @@ class HomeHandler(BaseHTTPRequestHandler):
         except passkeys.Refused as e:
             self.send(403, {'ok': False, 'out': str(e)})
             return True
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, IndexError, KeyError):
             self.send(400, {'ok': False, 'out': 'bad request'})
             return True
         data = b'{"ok": true}'
