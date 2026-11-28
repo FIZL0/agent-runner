@@ -1288,6 +1288,8 @@ def run_conpty(argv: list[str], cwd: str, env: dict, marker: Path, logfile: Path
     finally:
         if typed:
             typed.close()
+        if viewers:
+            viewers.stop()  # F146: no input or resize reaches the console as it closes
         if pty:
             pty.close()  # before the viewers: the console's last words go to them too
         if viewers:
