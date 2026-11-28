@@ -224,7 +224,7 @@ async function addProject(){
    message; Chat opens the chat. CN.held: chat -> {id, name, timer}; CN.sent: question key -> {cid, out (when it left the
    outbox)}: kept off while its message is in the outbox and QUESTION_LAND after, by when the snapshot knows; one that failed
    there is back at once */
-const CN={held:new Map(),sent:new Map(),drop:new Set()};  // FEATURE1: drop, the keys dropped with the card's ✕
+const CN={held:new Map(),sent:new Map(),drop:new Map()};  // FEATURE1: drop: key -> cid of the drop sent with the card's ✕ (one that failed in the outbox brings it back)
 const chatNeedKey=c=>c.chat+' '+c.id;
 function chatNeedOff(s){
   const it=(S.ob||[]).find(x=>x.cid===s.cid);if(it)return it.state!=='failed';
@@ -233,7 +233,7 @@ function chatNeedOff(s){
 function chatNeedsShown(){
   const all=(S.snap&&S.snap.chat_needs)||[], keys=new Set(all.map(chatNeedKey));
   for(const k of CN.sent.keys())if(!keys.has(k))CN.sent.delete(k);
-  return all.filter(c=>{if(CN.drop.has(chatNeedKey(c)))return false;const s=CN.sent.get(chatNeedKey(c));return !(s&&chatNeedOff(s))});
+  return all.filter(c=>{if(CN.drop.has(chatNeedKey(c))){const cid=CN.drop.get(chatNeedKey(c)), it=(S.ob||[]).find(x=>x.cid===cid);if(!(it&&it.state==='failed'))return false;CN.drop.delete(chatNeedKey(c))}const s=CN.sent.get(chatNeedKey(c));return !(s&&chatNeedOff(s))});
 }
 function chatNeedCard(c){
   const k=chatNeedKey(c), h=CN.held.get(c.chat), held=h&&h.id===c.id, f='cnsay:'+c.chat;
@@ -252,7 +252,7 @@ function chatNeedPick(n,id,i){
   CN.held.set(n,h);render(true);
 }
 /* FEATURE1: the card's ✕ drops the question: gone at once here, and kept as dropped by the run (`chat_question.drop_need`) */
-function chatNeedDrop(n,id){CN.drop.add(n+' '+id);outbox('chat_need_drop',{chat:n,id},{say:'Question dismissed'});render(true)}
+function chatNeedDrop(n,id){const it=outbox('chat_need_drop',{chat:n,id},{say:'Question dismissed'});CN.drop.set(n+' '+id,it&&it.cid);render(true)}
 function chatNeedUndo(n){const h=CN.held.get(n);if(!h)return;clearTimeout(h.timer);CN.held.delete(n);render(true)}
 const chatNeedOn=(k,f)=>document.addEventListener(k,f);  // before 183-click.js's, so it can stop them
 chatNeedOn('click',e=>{const x=e.target.closest('[data-cnpick],[data-cnundo],[data-cndrop]');if(!x)return;e.stopImmediatePropagation();

@@ -135,7 +135,7 @@ def chat_needs(sessions: list[dict]) -> list[dict]:
     out, gone = [], set(dropped_needs())
     for r in sessions:
         q, sid = r.get('question'), r.get('sid') or ''
-        if not (q and str(r.get('name', '')).startswith('c')) or q['id'] in gone:  # FEATURE1: dropped with its ✕
+        if not (q and str(r.get('name', '')).startswith('c')) or f"{r['name']} {q['id']}" in gone:  # FEATURE1: dropped with its ✕
             continue
         if q['id'] in needs(sid):  # filed: its item asks it (or asked it, and it was answered there)
             continue
@@ -248,7 +248,7 @@ DROPPED_KEEP = 500
 
 
 def dropped_needs() -> list[str]:
-    """FEATURE1: the question ids dropped with a chat question card's ✕ (latest last); [] when none or unreadable."""
+    """FEATURE1: the 'chat id' keys of the questions dropped with a chat question card's ✕ (latest last); [] when none or unreadable."""
     from agent_runner import state
     try:
         got = json.loads(state.C.notes(DROPPED).read_text(encoding='utf-8'))
@@ -262,6 +262,7 @@ def drop_need(chat: str = '', id: str = '') -> dict:  # noqa: A002 - the page's 
     from agent_runner import state
     if not id:
         return {'ok': False, 'code': 2, 'out': 'chat_need_drop: no question id', 'argv': []}
-    ids = [x for x in dropped_needs() if x != id] + [id]
+    key = f'{chat} {id}'  # by chat too: two chats can ask the same words (a hashed id)
+    ids = [x for x in dropped_needs() if x != key] + [key]
     state.C.notes(DROPPED).write_text(json.dumps(ids[-DROPPED_KEEP:]), encoding='utf-8')
     return {'ok': True, 'code': 0, 'out': f'dropped {chat} question', 'argv': []}

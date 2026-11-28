@@ -273,6 +273,7 @@ S.snap.chat_needs = []; chatNeedsShown(); S.snap.chat_needs = [{chat: 'c9', id: 
 S.f['cnsay:c9'] = ' because '; on.submit.forEach(f => f(ev('submit', {cnform: 'c9'}))); say(sent[1], chatNeedsShown().length);
 S.ob = []; S.snap.chat_needs = [{chat: 'c9', id: 'u3', title: 'x', question: 'Who?', at: 0, options: []}]; say(draw().includes('data-cndrop="c9"'));
 on.click.forEach(f => f(ev('click', {cndrop: 'c9', cnid: 'u3'}))); say(sent[sent.length - 1], chatNeedsShown().length, draw());
+S.ob[S.ob.length - 1].state = 'failed'; say(chatNeedsShown().length);
 console.log(JSON.stringify(out));
 """
     f = tmp / 'chatneed.js'
@@ -293,6 +294,7 @@ console.log(JSON.stringify(out));
     eq(out[5], [['chat_to', {'text': 'because', 'to': 'c9'}], 0], 'typed words go to the chat as a message')
     eq(out[6], [True], 'FEATURE1: the card has its ✕')
     eq(out[7], [['chat_need_drop', {'chat': 'c9', 'id': 'u3'}], 0, ''], 'FEATURE1: the ✕ hides the card and drops the question')
+    eq(out[8], [1], 'FEATURE1: a drop that failed in the outbox brings the card back')
 
 
 def test_drop_feature1(w: World) -> None:
