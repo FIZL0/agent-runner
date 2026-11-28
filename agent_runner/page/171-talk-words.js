@@ -18,7 +18,14 @@ function listen(){
 }
 /* B162: one recognizer for the listen t. Aborted before any words, it is tried once more by itself */
 function hear(t){
+  const VOICE_WAIT=1500, VOICE_LOOK=100, VOICE_SETTLE=300;
   if(TK.ear!==t)return;  // ended while it waited
+  /* B162b1a: a Mic report showed a mic started while the browser's voice was still cut off hears nothing on iOS:
+     the voice is cancelled first, and the start waits for it to end (at most VOICE_WAIT ms), then VOICE_SETTLE more */
+  if(t.cut&&window.speechSynthesis&&(speechSynthesis.speaking||speechSynthesis.pending||speechSynthesis.paused)){const ss=speechSynthesis;t.cut=false;try{ss.cancel()}catch(e){}t.voiceAt=Date.now();micLog('the browser\'s voice cancelled: the mic waits for it to end',false,t.trail);
+    const look=()=>{if(TK.ear!==t)return;const gone=!(ss.speaking||ss.pending)||Date.now()-t.voiceAt>=VOICE_WAIT;
+      if(!gone)return setTimeout(look,VOICE_LOOK);micLog(`the voice ended after ${Date.now()-t.voiceAt} ms`,false,t.trail);setTimeout(()=>{if(TK.ear===t)hear(t)},VOICE_SETTLE)};
+    return look()}
   const cut=()=>{if(t.cut&&window.speechSynthesis)speechSynthesis.cancel();t.cut=false};  // B174
   let rec;try{rec=micRec(t)}catch(e){cut();t.failed=true;micLog(`no recognizer: ${e.message||e}`,false,t.trail);TK.report=t.trail;TK.ear=null;TK.state='';toast(`The mic could not start: ${e.message||e}`,true);render(true);if(t.words)micSent(t,'no recognizer');return talkNext()}
   if(!rec.recorded)recFree();  // F161b: one use of the mic at a time
