@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import uuid
 from pathlib import Path
 
@@ -311,6 +312,73 @@ def offer_web_open(root: Path) -> str | None:
         f' ([run] web_open = "{value}" in {f.name}; Settings can change it)'
 
 
+SETUP_QUESTIONS = (  # F532: (key, table, file, question, default); file 'project' = runner.toml, 'local' = runner.local.toml
+    ('approve', 'run', 'project', 'Push each merge that passes the gate on its own, or wait for your approval first? [Push/approve]', False),
+    ('slots', 'run', 'local', 'How many tasks run at once on this machine?', 2),
+    ('weekly_max', 'run', 'local', 'Past what % of your weekly usage should new tasks wait?', 90),
+    ('session_max', 'run', 'local', 'Past what % of your 5-hour session usage should new tasks wait?', 90),
+)
+
+
+def _answer(key: str, raw: str, default):
+    """The value an answer means; None when it means nothing (ask again)."""
+    raw = raw.strip().lower()
+    if not raw:
+        return default
+    if key == 'approve':
+        return {'p': False, 'push': False, 'a': True, 'approve': True}.get(raw)
+    if not raw.isdigit():
+        return None
+    n = int(raw)
+    if key == 'slots':
+        return n if 1 <= n <= 32 else None
+    return n if 1 <= n <= 100 else None
+
+
+def offer_setup_questions(root: Path, tty: bool | None = None, read=input) -> list[str]:
+    """F532: the easy first-run questions, before the setup session: push or approve first ([run] approve in
+    runner.toml), slots and the usage caps (runner.local.toml). Enter takes each default; with no terminal nothing
+    is asked and the defaults are written. A key already set in its file is left alone. Says before the skill and
+    rules pointer are installed. The lines to say about it; never fails setup."""
+    from agent_runner import config as CF
+    tty = at_terminal() if tty is None else tty
+    said: list[str] = []
+    for key, table, where, q, default in SETUP_QUESTIONS:
+        f = root / 'runner.toml' if where == 'project' else (CF.local_file(root) or CF.ensure_local(root))
+        try:
+            if not f.exists():
+                f.write_text('', encoding='utf-8')
+            got = tomllib.loads(f.read_text(encoding='utf-8'))
+            got = got.get('agent-runner', got) if isinstance(got.get('agent-runner'), dict) else got
+            if key in got.get(table, {}):
+                continue
+        except (OSError, tomllib.TOMLDecodeError):
+            continue
+        value = default
+        if tty:
+            shown = ('push' if not default else 'approve') if key == 'approve' else default
+            try:
+                while (value := _answer(key, read(f'{q} (Enter: {shown}) '), default)) is None:
+                    print('That is not an answer it takes; Enter keeps the default.')
+            except (EOFError, KeyboardInterrupt):
+                print()
+                value, tty = default, False
+        try:
+            out = CF.setting_edit(f.read_bytes(), table, key, value, name=f.name)
+            CF.write_whole(f, out, f.stat().st_mode & 0o777)
+        except (OSError, ValueError) as e:
+            said.append(f'[{table}] {key} is not written to {f.name}: {e}')
+            continue
+        said.append(f'[{table}] {key} = {str(value).lower() if isinstance(value, bool) else value} in {f.name}')
+    try:
+        CF._cfg.cache_clear()
+    except AttributeError:
+        pass
+    said.append('the run installs the agent-runner skill in ~/.claude/skills and adds one line pointing at it to '
+                'the rules file ([run] install_skill / rules_pointer = false turn them off)')
+    return said
+
+
 def offer_home(root: Path, home=None) -> list[str]:
     """F456: offer Runner Home, one address for every project on this device, when it is not installed: at a terminal
     ask [Y/n], and a yes runs `home install` (which prints its links) and lists this project in Home if no scanned
@@ -435,6 +503,9 @@ def main(argv: list[str], cwd: Path | None = None) -> int:
     if tools := ensure_tools(root):
         said.append(f'added an empty `{TOOLS_HEADING}` section to {tools}: list what agents can reach there')
         print(f'agent-runner setup: {said[-1]}')
+    for line in offer_setup_questions(root):  # F532
+        said.append(line)
+        print(f'agent-runner setup: {line}')
     if ttyd := offer_ttyd():
         said.append(ttyd)
         print(f'agent-runner setup: {said[-1]}')
