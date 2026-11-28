@@ -9,7 +9,7 @@ USAGE = """agent-runner: AI agents work through plan/TODO.md, one task each, in 
 What you type
     agent-runner setup                make this repo ready: back up uncommitted work, runner.toml, a first plan
     agent-runner demo [DIR]           make the example project to try it on; starts no agent (--remove: take it away)
-    agent-runner                      pick a run on this device, then open its run page, its ui, copy the link, or s:
+    agent-runner                      pick a run on this device, then open its run page, copy the link, or s:
                                       start it in the background (no terminal: starts this repo's at once)
     agent-runner --attach             start the run in the background, then the run view here (Ctrl-C leaves it; the run keeps going)
     agent-runner attach [s2]          the run view (its log, live, and its keys), or slot 2's terminal (c3:
@@ -21,7 +21,6 @@ What you type
     agent-runner status               is a run up, each slot's task, merges lately, usage (-n 20: log too)
     agent-runner since [2h|yesterday] what landed, started or got stuck since you last looked (--follow: live)
     agent-runner needs                only what waits on you, one 'ID - what to do' line each
-    agent-runner ui                   the Run page in this terminal: sessions, queue, needs you; keys act on it
     agent-runner pause                start no new tasks, stay up (--off: go on)
     agent-runner stop                 let running tasks finish, start no new ones (--force: now)
     agent-runner slots +1             one slot more (-1 fewer, 4: exactly four)
@@ -212,7 +211,6 @@ COMMANDS = {
     'glossary': ('glossary', 'main'),  # F22
     'voice': ('voice', 'main'),  # F21
     'speech': ('speech', 'main'),  # F158: the voices Talk reads with
-    'ui': ('tui', 'main'),  # F67: the Run page in the terminal
     'finish': ('tools', 'cmd_finish'),  # F102: a slot's agent ends its session now
     'ask': ('tools', 'cmd_ask'),  # F102: a slot's agent asks the person; the answer resumes it
     'wait-for': ('shared_tools', 'cmd_wait_for'),  # F168: a slot's agent gives up its slot for a shared tool

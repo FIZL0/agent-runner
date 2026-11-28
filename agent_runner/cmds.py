@@ -710,9 +710,6 @@ def cmd_attach(argv: list[str], prog: str = f'{RUNNER} attach') -> int:
     if which == 'runner':
         from agent_runner.run_view import run_view
         return run_view()
-    if which in ('feed', 'board'):  # B195: no run has one any more; the TUI shows what lands
-        from agent_runner.tui import main as tui_main
-        return tui_main([])
     if said := hidden_attach(which):
         print(said)
         return 0

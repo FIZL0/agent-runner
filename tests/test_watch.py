@@ -70,7 +70,7 @@ def test_breaking() -> None:
 
 def test_claude_login() -> None:
     """F126: an ending, ended or missing Claude login, from a fake credentials file."""
-    from agent_runner import status as R, tui as T, ui_model as U
+    from agent_runner import status as R, ui_model as U
     now, day = 1_800_000_000.0, 86400
     off = ('ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDE_CODE_OAUTH_TOKEN',
            'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY')
@@ -121,7 +121,6 @@ def test_claude_login() -> None:
             with mock.patch.object(U, 'no_settings', lambda **kw: ''), \
                     mock.patch.object(U, 'unpushed_line', lambda: ''):
                 check(line in U.status_rows(False, {}, ''), 'the TUI status pane has it')
-                eq(T.RunPage.row(None, 1, line)[0][1], 'yellow', 'as a warning')
                 given(7 * day)
                 check(not any('login' in x for x in U.status_rows(False, {}, '')), 'far away: no line')
             eq(W.claude_login_line(), '', 'far away: nothing for status')

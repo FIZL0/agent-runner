@@ -132,7 +132,7 @@ def test_row_actions(tmp: Path) -> None:
         eq(ran, [['plan', 'drop', 'K5', 'dropped from agent-runner ui']], 'plan drop')
         for key, tid in (('need_later', 'ZZ9'), ('need_drop', '--x'), ('concept_drop', 'D3'), ('session_close', 'x')):
             eq(U.run_control(key, tid=tid, confirm=True)['code'], 1, f'{key} on {tid} is refused')
-        with mock.patch('agent_runner.control.close_from_tui', lambda n: {'ok': True, 'out': f'c{n} closed'}):
+        with mock.patch('agent_runner.control.close_control', lambda n: {'ok': True, 'out': f'c{n} closed'}):
             eq(U.run_control('session_close', tid='c6')['out'], 'c6 closed', 'a control session closes')
 
 

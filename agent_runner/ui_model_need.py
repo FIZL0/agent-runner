@@ -183,9 +183,9 @@ ACTIONS['response_chat'] = response_chat
 
 
 def close_session(tid: str, wait: bool = True) -> dict:
-    """C35: close control session `tid` (c6): its process goes, its transcript stays (`control.close_from_tui`)."""
+    """C35: close control session `tid` (c6): its process goes, its transcript stays (`control.close_control`)."""
     from agent_runner import control as K
-    return K.close_from_tui(int(tid[1:]))
+    return K.close_control(int(tid[1:]))
 
 
 # what a run control with an 'fn' runs, given the row's id and `wait` (C35)

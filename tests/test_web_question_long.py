@@ -134,17 +134,11 @@ def test_page(tmp: Path) -> None:
     eq((o['shelved'], o['home']), ([2, True, True], [3, True, True]), "Plan's shelved ask is 2 lines, All projects' row 3")
 
 
-def test_tui() -> None:
+def test_short_ask() -> None:
     import datetime as dt
-    import test_tui as T
     n = U.needs_rows([('DECIDE', 'F9', '', 'Should I ' + 'word ' * 380 + 'END?', '', 'T', False, '')], dt.datetime(2026, 11, 25))[0][0]
     check(len(n['ask_short']) <= U.ASK_SHORT, 'the short ask', n['ask_short'])
-    p = T.page(dict(T.SNAP, needs=[n]))
-    eq(len(p.row_lines(4, n, 34, True)), 1, "the terminal UI's row is one line, also selected")
-    left = [l[:36] for l in T.drawn(p).lines()]
-    at = [i for i, l in enumerate(left) if 'F9 ' in l and 'Should I' in l]
-    check(len(at) == 1 and 'word' not in left[at[0] + 1], 'drawn cut at the panel', left)
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_page), test_tui]))
+    raise SystemExit(report([in_tmp(test_page), test_short_ask]))

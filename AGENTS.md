@@ -11,7 +11,7 @@ Python 3, standard library only (no dependencies). Run it as `./run`.
   - `done.py`, `merge.py`, `land.py`, `join.py`, `gitops.py`: finishing a task, merging, publishing
   - `plan*.py`, `brief*.py`, `plansync.py`: the task list and the brief a session gets
   - `control*.py`: control sessions; `asks.py`, `need_detail.py`, `sheet.py`: Needs you
-  - `ui_model*.py`: the one snapshot every view draws; `tui.py` terminal UI
+  - `ui_model*.py`: the one snapshot every view draws
   - `web*.py`, `home*.py`: the run app and Runner Home (server side)
   - `page/`: the run app's page parts, CSS and JS named `NNN-<area>.<ext>`, joined by number order
   - `web_page.html`: the page's shell

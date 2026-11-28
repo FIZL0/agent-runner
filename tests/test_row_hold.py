@@ -16,7 +16,7 @@ from unittest import mock
 
 from _check import RUN, check, eq, git, has, report
 
-from agent_runner import autorelease as A, plan as P, row_hold as H, runner as R, sched, tui, ui_model as U, web as W  # noqa: E402
+from agent_runner import autorelease as A, plan as P, row_hold as H, runner as R, sched, ui_model as U, web as W  # noqa: E402
 from _web import logic_js  # noqa: E402
 
 TODO = """# TODO
@@ -177,8 +177,6 @@ def test_shown():
     eq([(rows[t]['state'].split()[0], rows[t].get('held', False)) for t in ('T1', 'T2', 'V1', 'T4')],
        [('held', True), ('running', True), ('held', True), ('ready', False)], 'the rows')
     eq(U.release_rows(ls, {})[0]['words'], 'held', 'a release')
-    page = next(c for c in vars(tui).values() if hasattr(c, 'queue_tag'))
-    eq(page.queue_tag(None, rows['T1']), ('held', 'dim'), 'the terminal UI')
     eq([w for w in P.waiting(R.C.todo) if w[1] == 'T1'], [], 'off Needs you')
 
 
