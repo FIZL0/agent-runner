@@ -100,8 +100,25 @@ def test_jk_previews_chat():
     has(JS, r"l:\(\)=>\{if\(inSide\)document\.activeElement\.click\(\)", 'FIX2: l (and Enter) enter the chat')
 
 
+def test_page_mode():
+    has(JS, r"LAZY_PAGES=\['tools','settings'\]", 'FIX3: Tools and Settings have a page mode')
+    has(JS, r"k==='Enter'&&LAZY_PAGES\.includes\(pv\)", 'FIX3: Enter on the panel goes into its page')
+    keys = JS.split('function lazyPageKey(')[1].split('\n}')[0]
+    for k in ('j:', 'k:', 'Tab:', 'h:', 'l:', 'Escape:', 'i:', 'Enter:', "' ':"):
+        check(k in keys, f'FIX3: page key {k} handled')
+    check("if(k!=='Escape')return false;LZ.typing=false" in keys, 'FIX3: Esc stops typing, a second Esc leaves')
+    ctls = JS.split('const lazyCtls=')[1].split(';')[0]
+    for sel in ('button', 'input', 'select', 'textarea'):
+        check(sel in ctls, f'FIX3: j/k reach every {sel}')
+    has(JS, r"lazyInsert=\(\)=>typingIn\(document\.activeElement\)&&\(!LZ\.page\|\|LZ\.typing\)",
+        'FIX3: a highlighted field is not typed in until i or Enter')
+    has(JS, r"LZ\.page\?\(LZ\.typing\?LAZY_TYPING_KEYS:LAZY_PAGE_KEYS\)", 'FIX3: the key bar shows the page keys')
+    check(shutil.which('node') is None or subprocess.run(['node', '--check', str(PAGE / '189-lazy.js')]).returncode == 0,
+          'FIX3: parses')
+
+
 def main() -> int:
-    return report([test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
+    return report([test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
 
 
 if __name__ == '__main__':
