@@ -96,7 +96,11 @@ def auth_data(raw: bytes, rp_id: str) -> dict:
         raise Bad('no user presence')
     out = {'flags': flags, 'count': int.from_bytes(raw[33:37], 'big')}
     if flags & 0x40:  # attested credential data
+        if len(raw) < 55:
+            raise Bad('short authenticator data')
         n = int.from_bytes(raw[53:55], 'big')
+        if not n or len(raw) < 55 + n:
+            raise Bad('short authenticator data')
         out['id'] = raw[55:55 + n]
         out['key'], _ = cbor(raw, 55 + n)
     return out
@@ -140,6 +144,8 @@ class Passkeys:
         now = time.time()
         with self.lock:
             self.open = {k: v for k, v in self.open.items() if v[1] > now}
+            if len(self.open) >= 256:  # a flood of sign-in asks: the oldest goes
+                self.open.pop(min(self.open, key=lambda k: self.open[k][1]))
             self.open[c] = (kind, now + TTL)
         return c
 
