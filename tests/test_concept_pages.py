@@ -77,5 +77,17 @@ def test_chat_pages_are_listed():
         check(all(r['page'] and r['copy'].endswith('.html') for r in cs), 'they are page rows', cs)
 
 
+def test_local_page_link():
+    """B886: publish-page prints a link that opens the local copy: the device site's /p/KEY/ address first, with the
+    token, else the run's own link; never a bare /concept/<ID>."""
+    from agent_runner import page_copy as PC
+    site = ['https://h.ts.net:8771/p/agent-runner/?t=TOK']
+    eq(PC.local_page_link('chat1ab', site=site, own='http://127.0.0.1:5/?t=X'),
+       'https://h.ts.net:8771/p/agent-runner/concept/chat1ab?t=TOK', 'the device site link, with /p/KEY/')
+    eq(PC.local_page_link('K3', site=[], own='http://127.0.0.1:5/?t=X'), 'http://127.0.0.1:5/concept/K3?t=X',
+       "no device site: the run's own link")
+    eq(PC.local_page_link('K3', site=[], own=''), '', 'no link at all: empty')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_pages_are_listed, test_chat_pages_are_listed]))
+    raise SystemExit(report([test_pages_are_listed, test_chat_pages_are_listed, test_local_page_link]))
