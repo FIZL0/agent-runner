@@ -76,6 +76,7 @@ from agent_runner import state as S
 from agent_runner import ui_model as U
 from agent_runner import web_actions  # noqa: F401  F460a: its actions join U.ACTIONS
 from agent_runner import web_push  # F524
+from agent_runner import passkey  # F528
 from agent_runner import web_review  # noqa: F401  F444c: pitch_ask and pitch_better join U.ACTIONS
 
 # C45: the code is in files by area, each run in this module's own namespace in this order (the names are one
@@ -159,8 +160,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(code, pick_page(code, said), 'text/html; charset=utf-8')
         if path.startswith('/t/'):
             return self.session(path)
+        if path == '/passkey/signin':  # F528: before the token check, as it is how one gets the token
+            return self.send(200, json.dumps(self.server.passkeys().signin_options(self.rp_id())))
         if not self.allowed():
+            if path in ('/', '/index.html'):  # F528: the sign-in page
+                return self.send(403, passkey.SIGNIN_HTML, 'text/html; charset=utf-8')
             return self.refuse()
+        if path == '/passkey/register':  # F528
+            return self.refuse() if self.keyless else self.send(200, json.dumps(
+                self.server.passkeys().register_options(self.rp_id(), self.run_name())))
         if path in ('/', '/index.html'):
             return session_frame.send_app(self, page_html())  # B769a
         if path == '/' + home_screen.MANIFEST:  # B179
@@ -230,7 +238,38 @@ class Handler(BaseHTTPRequestHandler):
             return self.concept(path.split('/')[2])
         self.send(404, json.dumps({'ok': False, 'out': f'no such page: {path}'}))
 
+    def rp_id(self) -> str:
+        """F528: the address the page was opened at, without its port: a passkey's site."""
+        host = (self.headers.get('X-Forwarded-Host') or self.headers.get('Host') or '').split(',')[0].strip().lower()
+        return host.rsplit(':', 1)[0] if host.count(':') == 1 else host
+
+    def run_name(self) -> str:
+        try:
+            return S.project() or 'agent-runner'
+        except Exception:  # noqa: BLE001 - no project initialised
+            return 'agent-runner'
+
+    def passkey(self, path: str) -> None:
+        """F528: a passkey kept (signed in), or a sign-in with one answered with the page's address."""
+        try:
+            body = json.loads(self.rfile.read(min(int(self.headers.get('Content-Length') or 0), 65536)) or b'{}')
+            if not isinstance(body, dict):
+                raise ValueError
+        except ValueError:
+            return self.send(400, json.dumps({'ok': False, 'out': 'bad request'}))
+        keys = self.server.passkeys()
+        if path == '/passkey/signin':
+            if keys.signin(self.rp_id(), body):
+                return self.send(200, json.dumps({'ok': True, 'url': f'/?t={self.server.token}'}))
+            return self.send(403, json.dumps({'ok': False, 'out': 'That passkey was not accepted: sign in with '
+                                              'the address `status` prints, then add a passkey in Settings.'}))
+        if not self.allowed() or self.keyless:
+            return self.refuse()
+        self.send(200, json.dumps(keys.register(self.rp_id(), body, str(body.get('label') or ''))))
+
     def do_POST(self) -> None:
+        if urlsplit(self.path).path in ('/passkey/signin', '/passkey/register'):  # F528
+            return self.passkey(urlsplit(self.path).path)
         if not self.allowed():
             self.unread()
             return self.refuse()
@@ -546,6 +585,13 @@ class WebServer(ThreadingHTTPServer):
             path = S.C.notes(web_push.FILE) if S.C else Path(tempfile.gettempdir()) / f'agent-runner-{web_push.FILE}'
             self._pusher = web_push.Pusher(path, title=title)
         return self._pusher
+
+    def passkeys(self) -> 'passkey.Passkeys':
+        """F528: this run's passkeys (<notes>/passkeys.json)."""
+        if getattr(self, '_passkeys', None) is None:
+            path = S.C.notes(passkey.FILE) if S.C else Path(tempfile.gettempdir()) / f'agent-runner-{passkey.FILE}'
+            self._passkeys = passkey.Passkeys(path)
+        return self._passkeys
 
     def private(self) -> bool:
         return self.server_address[0] == LOCAL

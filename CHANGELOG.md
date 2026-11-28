@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: sign in with a passkey (Face ID or fingerprint): Settings > Sign-in adds one on a device signed in over https (the Tailscale address), and the run page's address with no token shows a sign-in page that uses it, checked on the server; the token link keeps working (F528).
+
 - Added: notifications on the Home Screen app: Settings > Notifications subscribes a device to Web Push, and a push comes when something lands under Needs you or a task finishes, opening that item on a tap; none while the app is in view (F524).
 - Added: a chat on another provider (copilot, codex, gemini, ollama: the harness loop) takes slash commands: the runner's own (/run, /since, /new, /pause, /stop, /slots, /model NAME setting `[models] control`) and the skills under `.claude`, listed in the run app's composer menu; a Claude Code one (/clear, /compact, /follow …) is answered plainly as not available there (F539).
 - Added: `agent-runner setup` asks first-run questions at the terminal (push or approve first, slots, weekly and session usage caps; Enter keeps defaults, no terminal writes them) and says before installing the skill and rules pointer (F532).
