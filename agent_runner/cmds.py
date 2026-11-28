@@ -30,7 +30,7 @@ from agent_runner.land import wip_main_info
 from agent_runner.control import (control_argv, control_brief, control_env, control_give, control_hook_input,
     control_link, control_live, control_mark_ask, CONTROL_N_ENV, control_name, control_open, control_session_start,
     control_set_title, control_sid, FIRST_CONTROL, free_control_number, RUNNER_STARTED_ENV)
-from agent_runner.control_first import CONTROL_FIRST, type_first_later  # B147
+from agent_runner.control_misc import CONTROL_FIRST, type_first_later  # B147
 from agent_runner.status import (follow, move_since_mark, progress_line, release_line, since_mark_file, since_start,
     since_text, status_text, waiting_ok, as_event, events_file, read_events)
 from agent_runner.feed import board_held, control_new, read_ask_file
@@ -942,7 +942,7 @@ def cmd_control(argv: list[str], prog: str = f'{RUNNER} control') -> int:
     a = ap.parse_args(argv)
     init()
     if a.rename:  # F129
-        from agent_runner.control_names import control_rename
+        from agent_runner.control_misc import control_rename
         return control_rename(*a.rename)
     if a.brief:
         if a.hand and os.environ.get(RUNNER_STARTED_ENV):

@@ -20,7 +20,7 @@ from unittest import mock
 
 from _check import check, eq, git, has, report
 
-from agent_runner import control as K, control_harness as CH, control_names, control_reopen as CR, guide as G, \
+from agent_runner import control as K, control_harness as CH, control_misc, control_reopen as CR, guide as G, \
     plat, runner as R, slots, state as S, tools
 from agent_runner.config import Config, runner_cmd
 
@@ -213,7 +213,7 @@ def test_title(env: Env, sid: str):
             contextlib.redirect_stdout(io.StringIO()):
         eq(K.control_set_title(2, 'R43 site deploy'), 0, 'control --title')
         eq(K.control_given(2), f'{env.repo.name} · R43 · site deploy', 'names it in state')
-        eq(control_names.control_rename('2', 'mine'), 0, 'control --rename')
+        eq(control_misc.control_rename('2', 'mine'), 0, 'control --rename')
     check(K.control_renamed(state(sid), 2), 'a person\'s name is kept')
     K.C.notes('control2.name').unlink()
 

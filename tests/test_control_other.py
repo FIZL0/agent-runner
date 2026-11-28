@@ -10,7 +10,7 @@ from pathlib import Path
 
 from _check import check, eq, report
 
-from agent_runner import control as K, control_other as O, plan as P, runner as R
+from agent_runner import control as K, control_misc as O, plan as P, runner as R
 
 Q = 'Queue this setup as a high-priority task in iFizBox? [Yes, all (recommended) / Only one / No]'
 REPO = Path(__file__).resolve().parent.parent

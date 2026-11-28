@@ -2863,7 +2863,7 @@ def other_project(c, prog: str = '', cmd: str = '') -> str:
     if mine == here:
         return ''
     if cmd == 'add':  # B785: the person's answer to a control session's question allows it
-        from agent_runner.control_other import may_add
+        from agent_runner.control_misc import may_add
         if may_add(wt, mine, here):
             return ''
     return (f'{prog or PROG}: nothing written: the current directory is in {here.name} ({c.root}), but this slot '
