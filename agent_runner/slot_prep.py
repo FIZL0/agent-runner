@@ -115,7 +115,7 @@ def sparse(d: Path, files) -> bool:
     without it, a worktree left sparse by an earlier run is made whole again. True when it changed anything."""
     run = S.C.run
     on = S.git('config', '--get', 'core.sparseCheckout', cwd=d).stdout.strip() == 'true'
-    if not run.get('sparse'):
+    if not run.get('sparse') or not files:  # a task naming no files gets the whole tree
         return on and S.git('sparse-checkout', 'disable', cwd=d).returncode == 0
     dirs = sparse_dirs(files, run.get('sparse_always') or ())
     r = S.git('sparse-checkout', 'set', '--cone', *dirs, cwd=d)

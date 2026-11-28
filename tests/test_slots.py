@@ -125,8 +125,8 @@ def test_sparse_f548(tmp: Path) -> None:
           'a/, the always-path and the top files are there')
     check(not (d / 'b').exists(), 'b/ is not')
     check((repo / 'b' / 'y.py').is_file(), 'the main checkout keeps b/')
-    with mock.patch.dict(S.C.run, {'sparse': False}):
-        check(slot_prep.sparse(d, {'a/x.py'}), 'made whole again')
+    with mock.patch.dict(S.C.run, {'sparse': True, 'sparse_always': []}):
+        check(slot_prep.sparse(d, set()), 'a task naming no files gets the whole tree')
     check((d / 'b' / 'y.py').is_file(), 'b/ is back with the setting off')
 
 
