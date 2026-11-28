@@ -23,3 +23,14 @@ Only partly. The page cannot tell an intended highlight row from a stale one by 
 ## Next step (queued)
 Capture raw output with `script`/ttyd's websocket for a one-line prompt and look for `ESC[48;...m` followed by
 `ESC[K` or runs of spaces on rows after the prompt line; compare the tty size with xterm's rows.
+
+## R23 capture (Copilot v1.0.117, `script`, 100x30 pty)
+Ran interactive `copilot` under `script` (trust prompt answered, then `say hi`). Not confirmed:
+- The one-line prompt (`❯ say hi`, then cursor-moves and `ESC[K`) uses no background colour: zero `ESC[48;…m` sequences. Only
+  the trust menu used `ESC[97;44m` (highlight) and a `[Current]` tag; the prompt box is drawn with box-drawing lines, not a fill.
+- Repaint is by cursor-up (`ESC[nA`), `ESC[K` and absolute `ESC[r;cH` moves, not runs of highlighted spaces.
+- The turn itself was refused by an org policy ("managed setting"), so a reply redraw was not captured; no blank
+  highlighted rows appeared in this pty at a matched size.
+Conclusion: the "EL/spaces in highlight colour" cause is not seen here. Remaining likely cause is a size mismatch
+(B883 path) or a terminal-side reverse/background state from the screenshot's theme. Capturing needs ttyd's websocket at the
+page's size with a turn that is allowed; not possible unattended here. No code change queued.
