@@ -1483,12 +1483,18 @@ def cmd_pick(here: Path | None, key=ticking_key, show=None, actions=None, sessio
         hint = ''
     if paint is None and show is None:
         paint = picker_paint(here)
-    while True:
-        live = sessions is None
-        i = pick_run(rows, key, show, paint, hint, refresh=(lambda: picker_rows(device_sessions(), here)) if live else None)
-        if i is None:
-            return 0
-        if sessions is None:  # F402a: s is offered by what the run is now, not when the picker opened
-            run = run_info(Path(rows[i]['root']))
-            rows[i].update({'run': run, **run_facts(Path(rows[i]['root']), run)})
-        launch(rows[i], key, show, actions, paint, refresh=refresh_row if live else None)
+    try:
+        while True:
+            live = sessions is None
+            i = pick_run(rows, key, show, paint, hint, refresh=(lambda: picker_rows(device_sessions(), here)) if live else None)
+            if i is None:
+                return 0
+            if sessions is None:  # F402a: s is offered by what the run is now, not when the picker opened
+                run = run_info(Path(rows[i]['root']))
+                rows[i].update({'run': run, **run_facts(Path(rows[i]['root']), run)})
+            launch(rows[i], key, show, actions, paint, refresh=refresh_row if live else None)
+    except KeyboardInterrupt:
+        # B889: Ctrl-C quits cleanly; read_key gave the terminal mode back and launch the window title
+        sys.stdout.write('\n')
+        sys.stdout.flush()
+        return 130
