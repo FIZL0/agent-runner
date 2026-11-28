@@ -13,6 +13,8 @@ test = "for t in tests/test_*.py; do echo \"== $t\"; python3 \"$t\" || exit 1; d
 # Every task appends to the changelog: the merge joins those appends itself (joinable), so no fix session is
 # needed; shared_files only keeps an overlap from holding a task back. A plain line union would put an entry
 # written before a release under the released version, so tools/changelog_join.py (below) joins it.
+# A merge's gate runs only the suites that cover what changed; the whole `test` still runs daily and at releases.
+test_since = "python3 tools/test_since.py {base}"
 joinable = ["CHANGELOG.md", "plan/LESSONS.md"]
 shared_files = ["CHANGELOG.md", "docs/STYLE.md"]
 prompt_extra = """
