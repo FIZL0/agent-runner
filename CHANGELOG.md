@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.87.0 (2026-11-28)
+
 - Fixed: Talk on iPhone: a mic press while the browser's own voice reads a reply cancels the voice first and starts the mic only once it ended (300 ms later), so the mic hears again after an interrupted reply (B162b1a).
 - Added: `run login code NAME "why"` asks for a Login's 2FA code under Needs you (a 6-digit field, kept 5 minutes, used once, never logged) and waits for it; a Login that does not exist gives a block line whose link opens the Login form with its name and purpose filled in (F466c).
 - Added: under Needs you, a DECIDE option with stored tasks says how many it queues, and its button queues them once and settles the item; stored tasks of a question no longer asked are dropped when an item is answered or asked again (F192d3).
@@ -12,6 +14,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: in the run app, Chat on a Needs you item or concept that already has an open chat opens that chat instead of a new one (F209c1).
 - Added: a task that makes something for a person to look at or use (a video, pictures, a post) finishes with `done ID MSG --ready "Showcase video is ready: watch it"`: it ticks as any other, and once it lands Needs you lists the item until they answer Looks good (closes), Change it (files a follow-up with their words) or Not now (shelves) (F445b).
 - Added: a chat's question in /live carries each option's count of stored tasks, and POST /queue queues the chosen option's tasks once, with one chat line and no message to Claude (F192d1).
+
 ## 0.86.0 (2026-11-28)
 
 - Added: the Tools page's Add… offers SSH machine, Login (write-only, saved only over https or on the machine) and Custom tool, whose description queues a task that turns it into a tool entry for you to approve (F466b).
