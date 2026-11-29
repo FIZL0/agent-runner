@@ -245,7 +245,9 @@ HARNESS_FIT = (
   asked to be told, and, unasked when they have not written for a few minutes, a take, subagent or background
   command of yours that finished or got stuck (no Monitor sees those), or what of yours needs them. Never
   promise a push you cannot send: when `notify` says no device has notifications on, say so: you cannot notify.""",
-     '- You cannot send a push or write unasked: never promise to. What waits on the person shows under "Needs you".'),
+     '- You cannot write unasked or watch in the background. When the person asks for a push now, send it with '
+     '`{cmd} notify "<line>"`; when it says no device has notifications on, say so: you cannot notify. What waits on '
+     'the person shows under "Needs you".'),
     ('answer with just the link it prints, on its own line.', 'say in one line what it printed.'),
     ('never set up a background watcher, Monitor or loop to upgrade agent-runner.',
      'never set up a background watcher or loop to upgrade agent-runner.'),
