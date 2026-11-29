@@ -83,7 +83,7 @@ def test_motion() -> None:
     page = Path(__file__).resolve().parent.parent / 'agent_runner' / 'page'
     js = (page / '095-question.js').read_text()
     check("transform:'translateY(12px)'" in js and "ease:'--ease',dur:'--dur'" in js, 'the card slides and fades on one token, about 180ms', js)
-    check('const a=c&&moAnim(c,QUESTION_MOVE,o);if(!a)return set();' in js, 'it keeps its room until it has faded, so nothing jumps')
+    check('const a=c&&moAnim(c,QUESTION_MOVE,o);if(!a)return questionKeepPlace(set);' in js, 'it keeps its room until it has faded, so nothing jumps')
     check('if(!el.animate||calm())return null' in (page / '010-shared.js').read_text(), 'moAnim does nothing when calm')
     check('prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}' in (page / '150-shared.css').read_text(), 'no motion under reduced motion')
 

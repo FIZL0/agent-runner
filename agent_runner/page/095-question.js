@@ -9,7 +9,7 @@
    F437b: keys: the question the key row was opened under, with the keyboard button
    F437c: away: the chat whose reader is scrolled up, its card hidden where it stands; awayT: it is about to be back; cls: .main's classes */
 const QMARK_KEY='ar-qmark:'+(HKEY||document.title);
-const QN={held:new Map(),sent:new Map(),back:0,mark:new Map(questionMarks(tabStore.get(QMARK_KEY))),marked:0,gone:new Set(),min:new Set(),keys:'',away:'',awayT:0,auto:new Set(),growT:0,done:new Set(),rowX:new Map(),cls:'false false'};
+const QN={held:new Map(),sent:new Map(),back:0,mark:new Map(questionMarks(tabStore.get(QMARK_KEY))),marked:0,gone:new Set(),min:new Set(),keys:'',away:'',awayT:0,auto:new Set(),growT:0,done:new Set(),rowX:new Map(),cls:'false false',pin:''};
 /* F192b2: /live's questions of chat n (`asks`, else `ask`); of several, the ones not dismissed or answered here */
 const questionAll=n=>{const v=FD.n===n&&FD.live;return!v?[]:Array.isArray(v.asks)&&v.asks.length?v.asks:v.ask?[v.ask]:[]};
 const questionAsks=n=>{const l=questionAll(n);return l.length>1?l.filter(a=>!QN.gone.has(questionKey(n,a.id))&&!QN.done.has(questionKey(n,a.id))):l};
@@ -154,7 +154,8 @@ function questionPillNow(){
 }
 /* each scroll, and each draw of the session: hidden at once, back once it stayed at the bottom */
 function questionScroll(){
-  const on=questionFarNow();
+  if(QN.pin&&QN.pin!==FD.n)QN.pin='';
+  const on=!QN.pin&&questionFarNow();  // B893: a card opened from its pill stays open while the reader scrolls
   if(on||!FD.shown||QN.away!==FD.n){clearTimeout(QN.awayT);QN.awayT=0;questionAwaySet(on?FD.n:'')}
   else if(!QN.awayT)QN.awayT=setTimeout(()=>{QN.awayT=0;if(!questionFarNow())questionAwaySet('')},QUESTION_BACK);
 }
@@ -179,9 +180,16 @@ const QUESTION_MOVE=[{opacity:1,transform:'none'},{opacity:0,transform:'translat
 function questionAwayMove(on,set){
   if(QN.mv){QN.mv.cancel();QN.mv=null}
   const c=document.querySelector('#dock .qcard:not(.qheld,.qabout,.qmin)'), o={ease:'--ease',dur:'--dur',fill:'both'};
-  if(!on){set();const a=c&&moAnim(c,[...QUESTION_MOVE].reverse(),o);if(a){QN.mv=a;a.onfinish=()=>{a.cancel();if(QN.mv===a)QN.mv=null}}return}
-  const a=c&&moAnim(c,QUESTION_MOVE,o);if(!a)return set();
-  QN.mv=a;a.onfinish=()=>{if(QN.mv!==a)return;QN.mv=null;set();a.cancel()};
+  if(!on){questionKeepPlace(set);const a=c&&moAnim(c,[...QUESTION_MOVE].reverse(),o);if(a){QN.mv=a;a.onfinish=()=>{a.cancel();if(QN.mv===a)QN.mv=null}}return}
+  const a=c&&moAnim(c,QUESTION_MOVE,o);if(!a)return questionKeepPlace(set);
+  QN.mv=a;a.onfinish=()=>{if(QN.mv!==a)return;QN.mv=null;questionKeepPlace(set);a.cancel()};
+}
+/* B893: the room changes under the history; the message in view stays where the reader sees it */
+function questionKeepPlace(set){
+  const el=pastUp()&&$('feedpast');if(!el||!el.getBoundingClientRect)return set();
+  const top=el.getBoundingClientRect().top, m=[...el.querySelectorAll('.msg,[data-k]')].find(x=>x.getBoundingClientRect().bottom>top), y=m&&m.getBoundingClientRect().top;
+  set();
+  if(m&&m.isConnected){const d=m.getBoundingClientRect().top-y;if(d)el.scrollTop+=d}
 }
 /* the room of a hidden card, over what stands under it: the jump button floats there */
 function questionRoom(){
@@ -201,7 +209,9 @@ for(const t of['touchstart','pointerdown','wheel'])document.addEventListener(t,(
 document.addEventListener('click',e=>{  // before 096-dismiss.js shows it: a tap on the pill grows it now
   const el=e.target.closest('[data-qshow],[data-qrowshow]');if(!el)return;
   clearTimeout(QN.growT);QN.growT=0;QN.auto.clear();
+  QN.pin=FD.n||'';clearTimeout(QN.awayT);QN.awayT=0;questionAwaySet('');  // B893: the pill opens the card, and it stays open
 });
+document.addEventListener('click',e=>{if(e.target.closest('[data-qmin],[data-qrowmin]'))QN.pin=''});
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-qchat],[data-qunchat]');if(!el)return;
   if(el.dataset.qchat)return questionChat(S.thread,el.dataset.qchat);
