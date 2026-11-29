@@ -110,8 +110,11 @@ def need_chat_text(row: dict) -> str:
         out.append('Possible answers:\n' + '\n'.join(f'- {o}' for o in opts))
     if row.get('url'):
         out.append(f'Its page: {row["url"]}')
+    tid = row.get('id', '')
     out.append('Say the question and its possible answers in a few plain words, then wait for my reply. Settle it as '
-               'guide needs says once I answer; do nothing before that.')
+               f'guide needs says once I answer; do nothing before that. BUG5: once my reply settles it, run `plan '
+               f'confirm|change|shelve {tid}` (read `guide needs` first) so {tid} leaves Needs you: a decision said in '
+               'this chat alone leaves the item waiting there.')
     return '\n\n'.join(x for x in out if x)
 
 
