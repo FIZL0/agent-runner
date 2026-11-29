@@ -119,3 +119,67 @@ def setup(c, target: str | None = None) -> list[str]:
     out.append(f'the plan is cloned in {n.plan_dir}')
     out.append(join_line(repo))
     return out
+
+
+def code_remote(root: Path) -> str:
+    """The code repo's remote URL (origin first), '' when it has none."""
+    names = git('remote', cwd=root).stdout.split()
+    if not names:
+        return ''
+    name = 'origin' if 'origin' in names else names[0]
+    return git('remote', 'get-url', name, cwd=root).stdout.strip()
+
+
+def sibling(remote: str) -> str:
+    """The plan repo's place beside the code remote: `x.git` -> `x-plan.git`."""
+    base = remote.rstrip('/')
+    base = base[:-4] if base.endswith('.git') else base
+    return base + '-plan.git'
+
+
+def _reachable(url: str, root: Path) -> bool:
+    return git('ls-remote', '--heads', url, cwd=root).returncode == 0
+
+
+def _seed(url: str, root: Path) -> None:
+    """An empty plan repo gets a first commit with an empty task list, so it can be joined."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as t:
+        w = Path(t)
+        git('init', '-q', '-b', 'main', cwd=w)
+        (w / 'TODO.md').write_text('# TODO\n\n### Tasks\n\n', encoding='utf-8')
+        git('add', '-A', cwd=w)
+        git('-c', 'user.name=agent-runner', '-c', 'user.email=agent-runner@localhost',
+            'commit', '-qm', 'plan: start', cwd=w)
+        if (r := git('push', '-q', url, 'HEAD:refs/heads/main', cwd=w)).returncode:
+            raise SystemExit(f'agent-runner: cannot push to the plan repo {url}: {r.stderr.strip()}')
+
+
+def by_default(root: Path) -> list[str]:
+    """F544: a code repo with a remote keeps its plan in a plan repo beside that remote, so runners share one
+    queue (code merges carry no plan). No remote: the plan stays in-repo (claims stay as refs on the code remote).
+    The lines to print; [] for nothing done. A local-path remote gets its sibling made; a URL one is used only
+    when it is there already (nothing is made on a hosting service without the person)."""
+    c = CF.Config(root)
+    remote = code_remote(root)
+    if not remote or c.plan_repo or c.plan_external:
+        return []
+    target = sibling(remote)
+    made = not c.plan_dir.exists()
+    try:
+        if is_url(target):
+            if not _reachable(target, root):
+                return [f'plan kept in-repo: no plan repo at {target} '
+                        f'(make it, then: agent-runner plan repo-setup {target})']
+        else:
+            p = Path(target)
+            target = _local_target(c, str(p if p.is_absolute() else (root / p).resolve()))
+        tracked = git('ls-files', '--', c.plan_dir.relative_to(root).as_posix(), cwd=root).stdout.strip()
+        if not tracked and not _heads(target, root):
+            _seed(target, root)
+        c.plan_dir.mkdir(parents=True, exist_ok=True)
+        return setup(c, target)
+    except SystemExit as e:
+        if made and c.plan_dir.is_dir() and not any(c.plan_dir.iterdir()):
+            c.plan_dir.rmdir()
+        return [f'plan kept in-repo: {e}']

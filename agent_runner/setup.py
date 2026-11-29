@@ -540,6 +540,10 @@ def main(argv: list[str], cwd: Path | None = None) -> int:
     said.append('runner.toml written' + (f', gate `{gate}`' if gate else ', no gate found yet') if written
                 else 'runner.toml kept as it was')
     print(f'agent-runner setup: {said[-1]}')
+    from agent_runner import plan_repo_setup  # F544: a repo with a remote shares its plan through a plan repo
+    for line in plan_repo_setup.by_default(root):
+        said.append(line)
+        print(f'agent-runner setup: {line}')
     if tools := ensure_tools(root):
         said.append(f'added an empty `{TOOLS_HEADING}` section to {tools}: list what agents can reach there')
         print(f'agent-runner setup: {said[-1]}')

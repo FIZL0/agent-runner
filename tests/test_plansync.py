@@ -374,7 +374,38 @@ def test_fetch_taken(tmp: Path) -> None:
 def main() -> int:
     with tempfile.TemporaryDirectory() as t:
         return report([lambda: test_all(Path(t)), lambda: test_in_repo(Path(t) / 'in-repo'),
-                       lambda: test_repo_setup(Path(t) / 'setup'), lambda: test_fetch_taken(Path(t) / 'took')])
+                       lambda: test_repo_setup(Path(t) / 'setup'), lambda: test_fetch_taken(Path(t) / 'took'),
+                       lambda: test_by_default(Path(t) / 'default')])
+
+
+
+def test_by_default(tmp: Path) -> None:
+    """F544: a repo with a remote gets [plan] repo set at setup; one without keeps plan/ in-repo."""
+    from agent_runner import plan_repo_setup as PRS
+    tmp.mkdir(parents=True)
+    git(tmp, 'init', '-q', '--bare', '-b', 'main', 'code.git')
+    for name in ('with', 'without'):
+        d = tmp / name
+        d.mkdir()
+        git(d, 'init', '-q', '-b', 'main')
+        (d / 'a.py').write_text('# a\n')
+        (d / '.gitignore').write_text('.runner/\n')
+        git(d, 'add', '-A')
+        git(d, 'commit', '-qm', 'start')
+    git(tmp / 'with', 'remote', 'add', 'origin', (tmp / 'code.git').as_posix())
+    print('by default: a repo with a remote')
+    out = PRS.by_default(tmp / 'with')
+    pr = (tmp / 'code-plan.git').as_posix()
+    has('\n'.join(out), r'runner.toml', 'sets [plan] repo')
+    has((tmp / 'with' / 'runner.toml').read_text(), r'repo = "' + re.escape(pr), 'beside the code remote')
+    has(git(tmp / 'code-plan.git', 'show', 'main:TODO.md'), r'# TODO', 'the plan repo holds a task list')
+    r = run(tmp / 'with', 'plan', 'add', 'F', 'shared task', '--files', 'a.py')
+    check(r.returncode == 0, 'add a task', r.stdout + r.stderr)
+    has(git(tmp / 'code-plan.git', 'show', 'main:TODO.md'), r'shared task', 'and the plan lands there')
+    eq(PRS.by_default(tmp / 'with'), [], 'a second time changes nothing')
+    print('by default: a repo without a remote')
+    eq(PRS.by_default(tmp / 'without'), [], 'nothing done')
+    check(not (tmp / 'without' / 'runner.toml').exists(), 'plan stays in-repo')
 
 
 if __name__ == '__main__':
