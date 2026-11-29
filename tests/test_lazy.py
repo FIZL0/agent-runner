@@ -147,10 +147,24 @@ def test_key_bar_one_line():
     has(JS, r"function lazyBarContext\(\)", 'FIX5: the bar picks the keys of where the focus is')
     rule = CSS.split('.keybar{')[1].split('}')[0]
     check('white-space:nowrap' in rule and 'overflow:hidden' in rule, 'FIX5: the bar never wraps, it clips')
+    check('text-overflow:ellipsis' in rule, 'F550: what does not fit ends in an ellipsis')
+    # F550: the long words stay in the ? keys sheet, not in the bar
+    for full in ('move, or scroll the main pane', 'previous or next tab; h on the first goes back', 'type in the box (insert mode)'):
+        check(full in JS.split('const LAZY_KEYS=')[1].split('];\n')[0], f'F550: the keys sheet keeps "{full}"')
+        check(full not in bar, f'F550: the bar has not "{full}"')
+
+
+def test_switch_keeps_normal():
+    # B894: open() focuses the chat box on a chat switch; in lazyrunner only i, a click or Tab may keep it there
+    blk = JS.split('B894:')[1]
+    check("t.matches('[data-in]')" in blk and 't.blur()' in blk, 'B894: an unasked focus of the chat box is handed back')
+    check("addEventListener('pointerdown'" in blk and "e.key==='i'" in blk and "e.key==='Tab'" in blk,
+          'B894: i, a click or Tab are asking to type')
+    check('lazyOn()' in blk, 'B894: only in the lazyrunner layout')
 
 
 def main() -> int:
-    return report([test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
+    return report([test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
 
 
 if __name__ == '__main__':
