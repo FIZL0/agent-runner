@@ -88,7 +88,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'git.no_push': ('merge', 'Never push', 'Nothing is pushed, and sessions are refused git push everywhere. Applies from the next run.'),
     'git.pr': ('merge', 'Pull requests', 'Each finished task is a pull request you merge on GitHub; the run merges nothing. Applies from the next run.'),
     'git.pr_reviewer': ('merge', 'Reviewer', 'The GitHub login asked to review each pull request. Empty: nobody.'),
-    'git.pr_queue': ('merge', 'Merge queue', 'An approved pull request with green checks goes in GitHub\'s merge queue, which merges it.'),
+    'git.pr_queue': ('merge', 'Merge queue', 'An approved pull request with green checks goes in GitHub\'s merge queue. Off: a person merges it.'),
     'git.pr_max': ('merge', 'Open pull requests', 'No new task starts while this many pull requests are open. 0: no limit.'),
     'git.push_merge': ('merge', 'Push each merge', 'The shared branch is pushed after each merge that passed. Off: you push.'),
     'run.review_min_lines': ('work', 'Smallest change to review', 'A change with fewer lines than this skips the review. Lower reviews more.'),
