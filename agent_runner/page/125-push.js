@@ -3,7 +3,6 @@
 Object.assign(S,{push:''});  // '', 'going', 'on', or why it could not
 const pushCan=()=>'serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
 function pushHTML(){
-  if(HOME_PAGE)return '';
   const st=S.push||(pushCan()&&Notification.permission==='granted'?'on':''), going=st==='going';
   const why=!pushCan()?'This browser cannot get notifications here. On an iPhone, add the app to the Home Screen and open it from there.'
     :st==='on'?'On: a notification comes when something needs you, a task is stuck or finishes, or a release is out, while the app is not open.'
@@ -28,7 +27,7 @@ async function pushOn(){
 }
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-pushon]'))pushOn()});
 /* the page in view: no push for what it shows anyway */
-function pushSeen(){if(HOME_PAGE)return;try{fetch(tq('push/seen'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({visible:document.visibilityState==='visible'}),keepalive:true}).catch(()=>{})}catch(e){}}
+function pushSeen(){try{fetch(tq('push/seen'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({visible:document.visibilityState==='visible'}),keepalive:true}).catch(()=>{})}catch(e){}}
 document.addEventListener('visibilitychange',pushSeen);
 setInterval(()=>{if(document.visibilityState==='visible')pushSeen()},30000);
 pushSeen();

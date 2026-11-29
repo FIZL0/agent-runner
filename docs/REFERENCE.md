@@ -322,6 +322,9 @@ None comes while the app is in view: the page says so every 30 s (`POST push/see
 and kept with the subscriptions in `<notes>/web-push.json`; the page gets the public key only (`GET push/key`), and a
 subscription the push service says is gone (404, 410) is dropped. The service worker is `sw.js`, under the project's
 own path. Standard library only: the encryption (RFC 8291) and the VAPID signature (RFC 8292) are written out there.
+Runner Home's Settings have Notifications too: Home serves its own `sw.js`, `push/key`, `push/subscribe` and
+`push/seen`, keeps its keys and subscriptions in `<config>/home-web-push.json`, and every 15 s looks at the snapshot of
+each project whose run is up; a push names the project and opens its item in that project's app (`p/KEY/#item`).
 
 Runner Home restarts itself when agent-runner's package files change on disk (an upgrade or a clone's pull, same
 version or not), once the change holds over two 5 s looks. It re-execs in place, never while a request or terminal
