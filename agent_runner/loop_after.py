@@ -28,6 +28,8 @@ def after(run) -> None:
     watch_issues(branch)
     from agent_runner.sources_todo import watch_todos
     watch_todos(branch)  # F553
+    from agent_runner.sources_linear import watch_linear
+    watch_linear(branch)  # F566
     if not stopping():
         auto_release(branch)  # F63: { every = N }
         audit.tick(run)  # F417

@@ -219,6 +219,9 @@ DEFAULTS: dict = {
                                 # or "approve" (no agent sees an issue's text until you approve it under Needs you)
         'todo_watch': False,    # true: file one task per new `TODO(agent):` comment in the shared branch; a
                                 # string sets the tag ("FIXME(bot)"); false: off
+        'linear_watch': False,  # a Linear team key ("ENG"): file one task per new open issue of that team and
+                                # answer it when its task lands; a table { team = "ENG", label = "agent",
+                                # trust = "skeptical" | "trust", login = "linear" }; false: off
         'releases': True,       # manage releases; false: no release rows, lines or New release, and none queued by
                                 # itself (auto_release keeps its value); a typed `plan add V` still works
         'auto_release': False,  # queue a release (`plan add V`) by itself: { every = 10 } once that many tasks

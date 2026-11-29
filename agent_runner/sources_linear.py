@@ -4,8 +4,8 @@
 API, files each as a task like a GitHub issue (trusted or skeptical; its text fenced in the long form), and
 answers it when its task lands: a comment, then a move to the team's Done state (its first `completed` state).
 The API key is a Login (`run login set linear`), read with `api_key`; it goes in the Authorization header only,
-never on argv. The transport is one function (`post`), so tests need no network. Wiring it to a setting is left
-to the run loop, as `watch_issues` does for GitHub.
+never on argv. The transport is one function (`post`), so tests need no network. `[run] linear_watch` wires it
+to the run (`watch_linear`, F566), as `issues_watch` does for GitHub.
 """
 from __future__ import annotations
 
@@ -130,3 +130,117 @@ class LinearIssues(TaskSource):
             return True
         got = self.call(UPDATE_M, {'id': item['id'], 'state': state})
         return bool(((got or {}).get('issueUpdate') or {}).get('success'))
+
+
+# F566: `[run] linear_watch` wires LinearIssues to the run, as `issues_watch` does GitHub issues.
+
+def setting_of(value) -> dict | None:
+    """`[run] linear_watch` as {"team", "label", "trust", "login"}; None is off. A string is the team key
+    ("ENG"); a table may add `label` (only issues with it), `trust` ("skeptical" or "trust") and `login`."""
+    if isinstance(value, str) and value.strip():
+        value = {'team': value}
+    if not isinstance(value, dict) or not str(value.get('team') or '').strip():
+        return None
+    trust = 'trust' if value.get('trust') == 'trust' else 'skeptical'
+    return {'team': str(value['team']).strip(), 'label': str(value.get('label') or ''), 'trust': trust,
+            'login': str(value.get('login') or 'linear')}
+
+
+def read_book(path) -> dict:
+    """{"seen": [issue ids], "filed": {task id: {"id", "identifier", "trust"}}}."""
+    try:
+        got = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        got = {}
+    if not isinstance(got, dict):
+        got = {}
+    return {'seen': list(got.get('seen') or []), 'filed': dict(got.get('filed') or {})}
+
+
+def write_book(path, book: dict) -> None:
+    path.write_text(json.dumps(book, indent=1, sort_keys=True) + '\n', encoding='utf-8')
+
+
+def answer_text(tid: str, commit: str) -> str:
+    return f'Task {tid} landed in {commit}.' if commit else f'Task {tid} closed with no code change.'
+
+
+def answer_landed(src: LinearIssues, book: dict, plan_lines: list[str], commit_of) -> list[str]:
+    """Answer each filed issue whose task has closed; the ids answered (dropped from the book)."""
+    from agent_runner.issues import closed_line
+    done = []
+    for tid, f in sorted(book['filed'].items()):
+        if closed_line(tid, plan_lines) and src.answer(f, answer_text(tid, commit_of(tid)), f.get('trust', 'skeptical')):
+            book['filed'].pop(tid)
+            done.append(tid)
+    return done
+
+
+def pending(src: LinearIssues, book: dict) -> list[dict] | None:
+    got = src.new_items()
+    if got is None:
+        return None
+    return [i for i in got if i.get('id') and i['id'] not in book['seen']]
+
+
+LINEAR_AT = [0.0]  # when `watch_linear` last looked
+LINEAR_UNSEEN: list[str] = []
+
+
+def watch_linear(branch: str, force: bool = False, post=None) -> list[str]:
+    """`[run] linear_watch`: answer the issues whose task landed, then file one task per new Linear issue; on
+    the `ci_watch` cadence with MERGE free, committed in the main checkout as `watch_todos` does. The ids filed."""
+    import time
+    from agent_runner import ci, plan as P
+    from agent_runner.state import C, commit_plan, git, log, MERGE, note, plan_rel, ROOT
+    want = setting_of(C.run.get('linear_watch', False))
+    if want is None or C.plan_external or (not force and time.time() - LINEAR_AT[0] < ci.CI_POLL):
+        return []
+    if not MERGE.acquire(blocking=False):
+        return []
+    filed: list[str] = []
+    try:
+        LINEAR_AT[0] = time.time()
+        key = api_key(want['login'])
+        if not key:
+            if not LINEAR_UNSEEN:
+                LINEAR_UNSEEN.append('no key')
+                log(f'! linear_watch: no Linear API key (`run login set {want["login"]}`); issues are not read')
+            return []
+        LINEAR_UNSEEN.clear()
+        rel = plan_rel('TODO.md')
+        if git('branch', '--show-current').stdout.strip() != branch or \
+                git('status', '--porcelain', '--', plan_rel('')).stdout.strip():
+            return []
+        src = LinearIssues(key, want['team'], want['label'], post=post)
+        book_f = C.notes('linear.json')
+        book = read_book(book_f)
+        plan_lines = [*P.lines(ROOT / rel), *P.lines(ROOT / plan_rel('DONE.md'))]
+
+        def commit_of(tid: str) -> str:
+            return git('log', '-1', '--format=%h', '-F', f"--grep=Merge branch 'task/{tid}'", branch).stdout.strip()
+        for tid in answer_landed(src, book, plan_lines, commit_of):
+            write_book(book_f, book)
+            log(f'{tid}: answered its Linear issue')
+        for item in (pending(src, book) or [])[:LIMIT]:
+            trust = src.trust(item, want['trust'])
+            text, long = src.file(item, trust)
+            tid = P.add(kind_of(item), text, todo=ROOT / rel, pri='normal')
+            own = plan_rel(f'{P.TASKS}/{tid}.md')
+            (ROOT / own).parent.mkdir(parents=True, exist_ok=True)
+            (ROOT / own).write_text('\n'.join([f'# {tid} — {marker(item)}', '', *long, '']), encoding='utf-8')
+            git('add', '--', own)
+            if not commit_plan(f'Plan: {tid}, {marker(item)}', rel, own):
+                git('reset', '-q', '--', own)
+                git('checkout', '-q', '--', rel)
+                (ROOT / own).unlink(missing_ok=True)
+                break  # not filed: the next look tries it again
+            book['seen'].append(item['id'])
+            book['filed'][tid] = {'id': item['id'], 'identifier': item.get('identifier', ''), 'trust': trust}
+            write_book(book_f, book)
+            filed.append(tid)
+            note(f'{tid}: filed, {marker(item)}')
+            log(f'{tid}: filed, {marker(item)}')
+    finally:
+        MERGE.release()
+    return filed
