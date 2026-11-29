@@ -166,7 +166,7 @@ def test_switch_keeps_normal():
 def test_run_keys_work_only():
     # FIX6: the run keys and R fire only on the Work page (view 'plan'); elsewhere a toast says where they work
     has(JS, r"const lazyOnWork=\(\)=>'plan'===S\.view&&!S\.thread;", 'FIX6: the Work page is view plan with no chat shown')
-    run = JS.split('function lazyRunKey(k){')[1].split('}')[0]
+    run = JS.split('function lazyRunKey(k){')[1]
     check(run.strip().startswith("if(!lazyOnWork())return toast(`${k}: on the Work page`)"),
           'FIX6: a run key off the Work page only shows a toast')
     has(JS, r"R:\(\)=>!lazyOnWork\(\)\?toast\('R: on the Work page'\)", 'FIX6: R off the Work page only shows a toast')
