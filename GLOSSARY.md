@@ -1089,3 +1089,10 @@ _Said_: push
 _On screen_: Notifications, Turn on notifications
 _In code_: web_push.Pusher, pushHTML
 _Avoid_: alert, ping
+
+**Sign-in device**:
+a phone or browser that signs in to Runner Home with its own passkey and sees only the projects it was invited to
+_Said_: device invite
+_On screen_: Sign-in devices
+_In code_: signInHTML, PK, passkeys.devices
+_Avoid_: passkey device, user
