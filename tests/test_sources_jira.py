@@ -80,6 +80,27 @@ def main():
         L.get, L.password = old
     check('from_login: email and token', s.headers['Authorization'] == 'Basic YUBiLmM6dG9r')
 
+    # F565: the run loop's look
+    a = {'key': 'APP-1'}
+    b = {'key': 'APP-2'}
+    check('pending: unseen and not named', S.pending([a, b], {'APP-1'}, '') == [b]
+          and S.pending([a, b], set(), '- [ ] **F9** Jira issue APP-2: "x"') == [a])
+    check('landed text', S.landed_text('F9', 'abc1', '') == 'Task F9 landed in abc1.'
+          and 'no code change. Its line: why' in S.landed_text('F9', '', '- [x] **F9** why'))
+    f = Fake({('POST', '/rest/api/3/issue/APP-7/comment'): (201, {})})
+    src = S.JiraIssues(CFG, 'a@b.c', 'tok', f)
+    book = {'seen': ['APP-7', 'APP-8'], 'filed': {'F9': {'key': 'APP-7', 'trust': 'skeptical'},
+                                                   'F10': {'key': 'APP-8', 'trust': 'skeptical'}}}
+    got = S.answer_landed(src, book, ['- [x] **F9** done', '- [ ] **F10** open'], lambda t: 'abc1')
+    check('answer_landed: closed task only', got == ['F9'] and list(book['filed']) == ['F10']
+          and f.calls[0][2]['body']['content'][0]['content'][0]['text'] == 'Task F9 landed in abc1.')
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / 'jira.book'
+        check('book: empty when missing', S.read_book(p) == {'seen': [], 'filed': {}})
+        S.write_book(p, book)
+        check('book: round trip', S.read_book(p) == book)
+
     if fails:
         print(f'{len(fails)} failed')
         sys.exit(1)

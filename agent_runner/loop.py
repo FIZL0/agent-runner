@@ -1135,6 +1135,8 @@ class Run:
     def after(self) -> None:
         """The end of a tick: reopened tasks, finished merges, upgrades, CI, control sessions, claims."""
         loop_after.after(self)  # C51: the body is in loop_after.py
+        from agent_runner.sources_jira import watch_jira
+        watch_jira(self.branch)  # F565
 
     def end(self) -> int | None:
         """Stop the run once a stop has drained it; end `once`, say idle, or power off when nothing may start."""

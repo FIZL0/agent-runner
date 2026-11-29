@@ -7,7 +7,7 @@ finds (oldest first); each is filed once. When its task lands, the issue is answ
 trusted issue, moved by the transition named `done`.
 
 This module is the adapter alone (reading, filing text, answering); `http` is injectable so tests need no
-network. Wiring it into the run loop's look, as `watch_issues` does for GitHub, is separate work.
+network. `watch_jira` (F565) is the run loop's look, on the `ci_watch` cadence as `watch_issues` is for GitHub.
 """
 from __future__ import annotations
 
@@ -168,3 +168,122 @@ def from_login(cfg: dict, project: str, http=urllib_http) -> JiraIssues:
     from agent_runner import secret_logins as L
     lg = L.get(cfg['login'])
     return JiraIssues(cfg, str(lg.get('user') or ''), L.password(cfg['login'], lg, project), http)
+
+
+# F565: the run loop's look ---------------------------------------------------------------------------------
+
+def read_book(path) -> dict:
+    """{"seen": [issue keys], "filed": {task id: {"key", "trust"}}}: what was filed and is not answered yet."""
+    try:
+        got = json.loads(path.read_text())
+    except (OSError, ValueError):
+        got = {}
+    got = got if isinstance(got, dict) else {}
+    return {'seen': list(got.get('seen') or []), 'filed': dict(got.get('filed') or {})}
+
+
+def write_book(path, book: dict) -> None:
+    path.write_text(json.dumps(book, indent=1, sort_keys=True) + '\n')
+
+
+def pending(items: list[dict], seen, open_text: str) -> list[dict]:
+    """The issues to file now: not seen, and not already named by an open task."""
+    return [i for i in items if i['key'] not in seen and marker(i['key']) + ':' not in open_text]
+
+
+def landed_text(tid: str, commit: str, line: str) -> str:
+    """The comment that answers an issue whose task `tid` closed (landed in `commit`, or with no code change)."""
+    import re
+    if commit:
+        return f'Task {tid} landed in {commit}.'
+    why = re.sub(r'^- \[x\] \*\*[^*]+\*\*\s*', '', line).strip()
+    return f'Task {tid} closed with no code change.' + (f' Its line: {why[:1500]}' if why else '')
+
+
+def answer_landed(src: JiraIssues, book: dict, plan_lines: list[str], commit_of) -> list[str]:
+    """Answer each filed issue whose task has closed; drops it from the book. The task ids answered."""
+    from agent_runner.issues import closed_line
+    done = []
+    for tid, f in sorted(book['filed'].items()):
+        line = closed_line(tid, plan_lines)
+        if not line:
+            continue
+        if src.answer({'key': f.get('key', '')}, f.get('trust', 'skeptical'), landed_text(tid, commit_of(tid), line)):
+            book['filed'].pop(tid, None)
+            done.append(tid)
+    return done
+
+
+JIRA_AT = [0.0]  # when `watch_jira` last looked
+JIRA_UNSEEN: list[str] = []  # said once while the site cannot be read
+
+
+def watch_jira(branch: str, force: bool = False, source=None) -> list[str]:
+    """`[run] jira_watch`: file one task per new issue the JQL finds and answer the issues whose task closed,
+    on the `ci_watch` cadence with MERGE free, committed in the main checkout as `watch_issues` commits its
+    tasks. The ids filed."""
+    import time
+    from agent_runner import ci, plan as P
+    from agent_runner.state import C, commit_plan, git, log, MERGE, note, plan_rel, ROOT
+    cfg = setting_of(C.run.get('jira_watch'))
+    if cfg is None or C.plan_external or (not force and time.time() - JIRA_AT[0] < ci.CI_POLL):
+        return []
+    if not MERGE.acquire(blocking=False):
+        return []
+    filed: list[str] = []
+    try:
+        JIRA_AT[0] = time.time()
+        rel = plan_rel('TODO.md')
+        if git('branch', '--show-current').stdout.strip() != branch or \
+                git('status', '--porcelain', '--', plan_rel('')).stdout.strip():
+            return []
+        try:
+            from agent_runner import secret_logins as L
+            src = source or from_login(cfg, L.project_here())
+        except Exception as e:  # noqa: BLE001 the Login is missing or not for this project
+            if not JIRA_UNSEEN:
+                JIRA_UNSEEN.append(str(e))
+                log(f'! jira_watch: no Login to read Jira with ({e}); `run login set {cfg["login"]}`')
+            return []
+        book_f = C.notes('jira.book')
+        book = read_book(book_f)
+        plan_lines = [*P.lines(ROOT / rel), *P.lines(ROOT / plan_rel('DONE.md'))]
+
+        def commit_of(tid: str) -> str:
+            return git('log', '-1', '--format=%h', '-F', f"--grep=Merge branch 'task/{tid}'", branch).stdout.strip()
+        for tid in answer_landed(src, book, plan_lines, commit_of):
+            write_book(book_f, book)
+            log(f'{tid}: answered its Jira issue')
+        items = src.new_items()
+        if items is None:
+            if not JIRA_UNSEEN:
+                JIRA_UNSEEN.append('read')
+                log(f'! jira_watch: {cfg["url"]} could not be read; its issues wait for the next look')
+            return []
+        JIRA_UNSEEN.clear()
+        seen = set(book['seen'])
+        ls = P.lines(ROOT / rel)
+        open_text = '\n'.join(l for l in ls if (m := P.ITEM.match(l)) and m.group(2) != 'x')
+        for item in pending(items, seen, open_text):
+            trust = src.trust(item)
+            text, long = src.file(item, trust)
+            tid = P.add('F', text, todo=ROOT / rel, pri='normal')
+            own = plan_rel(f'{P.TASKS}/{tid}.md')
+            (ROOT / own).parent.mkdir(parents=True, exist_ok=True)
+            (ROOT / own).write_text('\n'.join([f'# {tid} — {marker(item["key"])}', '', *long, '']), encoding='utf-8')
+            git('add', '--', own)
+            if not commit_plan(f'Plan: {tid}, {marker(item["key"])}', rel, own):
+                git('reset', '-q', '--', own)
+                git('checkout', '-q', '--', rel)
+                (ROOT / own).unlink(missing_ok=True)
+                break  # not filed: the next look tries it again
+            seen.add(item['key'])
+            book['seen'] = sorted(seen)
+            book['filed'][tid] = {'key': item['key'], 'trust': trust}
+            write_book(book_f, book)
+            filed.append(tid)
+            note(f'{tid}: filed ({trust}), {marker(item["key"])}')
+            log(f'{tid}: filed ({trust}), {marker(item["key"])}: {text[:200]}')
+    finally:
+        MERGE.release()
+    return filed
