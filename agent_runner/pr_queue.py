@@ -16,7 +16,7 @@ READY = ('APPROVED', '')  # '': the repo asks no review
 
 def due(rec: dict, got: dict) -> bool:
     """Is `rec`'s open pull request (`got`: what `gh pr view` says) one to put in the merge queue now?"""
-    if got.get('state') != 'OPEN' or rec.get('queued') == got.get('headRefOid', '') != '':
+    if got.get('state') != 'OPEN' or rec.get('queued') == (got.get('headRefOid') or '-'):
         return False
     if str(got.get('reviewDecision') or '') not in READY or got.get('mergeable') == 'CONFLICTING':
         return False
@@ -33,4 +33,4 @@ def enqueue(rec: dict, got: dict, repo: str, gh: ci.Gh) -> str | None:
         S.log(f'{rec["key"]}: pull request #{rec["number"]} could not go in the merge queue: {why}')
         return None
     S.log(f'{rec["key"]}: pull request #{rec["number"]} is in the merge queue')
-    return got.get('headRefOid', '') or '-'
+    return got.get('headRefOid') or '-'
