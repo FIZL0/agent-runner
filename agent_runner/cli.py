@@ -208,7 +208,7 @@ COMMANDS = {
     'status': ('runner', 'cmd_status'),
     'since': ('runner', 'cmd_since'),
     'needs': ('runner', 'cmd_needs'),  # F44
-    'notify': ('runner', 'cmd_notify'),  # F540
+    'notify': ('web_push', 'cmd_notify'),  # F540
     'upgrade': ('runner', 'cmd_upgrade'),  # B49
     'glossary': ('glossary', 'main'),  # F22
     'voice': ('voice', 'main'),  # F21

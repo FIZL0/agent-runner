@@ -430,3 +430,22 @@ def notify(line: str, paths: list[Path], sender: Callable[[str, dict, bytes], in
         return 0, 'Cannot notify: no device has notifications on (Settings > Notifications on the run page).'
     sent = sum(x.send({'title': title, 'body': line, 'hash': ''}) for x in pushers)
     return sent, f'Sent to {sent} device{"" if sent == 1 else "s"}.' if sent else 'Cannot notify: no device took the push.'
+
+
+def cmd_notify(argv: list[str], sender: Callable[[str, dict, bytes], int] | None = None) -> int:
+    """F540 `agent-runner notify "<line>"`: a web push of one line to the person's home screen app, from any agent;
+    exit 1 with a plain line when no device has notifications on."""
+    import argparse
+    from agent_runner import state as S
+    from agent_runner.home import config_dir
+    a = argparse.ArgumentParser(prog='agent-runner notify', description='Push one line to the home screen app.')
+    a.add_argument('line')
+    line = a.parse_args(argv).line
+    S.init()
+    try:
+        title = S.project() or 'agent-runner'
+    except Exception:  # noqa: BLE001 - no project name
+        title = 'agent-runner'
+    sent, said = notify(line, [S.C.notes(FILE), config_dir() / f'home-{FILE}'], sender or post, title)
+    print(said)
+    return 0 if sent else 1

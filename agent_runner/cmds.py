@@ -391,26 +391,6 @@ def cmd_needs(argv: list[str], prog: str = f'{RUNNER} needs') -> int:
     return 0
 
 
-def cmd_notify(argv: list[str], prog: str = f'{RUNNER} notify', sender=None) -> int:
-    """F540 `agent-runner notify "<line>"`: a web push of one line to the person's home screen app, from any agent;
-    exit 1 with a plain line when no device has notifications on."""
-    from agent_runner import web_push
-    from agent_runner.home import config_dir
-    a = argparse.ArgumentParser(prog=prog, description='Push one line to the home screen app.')
-    a.add_argument('line')
-    line = a.parse_args(argv).line
-    init()
-    from agent_runner import state as S
-    try:
-        title = S.project() or 'agent-runner'
-    except Exception:  # noqa: BLE001 - no project name
-        title = 'agent-runner'
-    paths = [S.C.notes(web_push.FILE), config_dir() / f'home-{web_push.FILE}']
-    sent, said = web_push.notify(line, paths, sender or web_push.post, title)
-    print(said)
-    return 0 if sent else 1
-
-
 def cmd_sheet(argv: list[str], prog: str = f'{RUNNER} sheet') -> int:
     """`agent-runner sheet ID`: render a DECIDE's pick sheet, or answer the item with the picks sent from it."""
     from agent_runner import sheet
