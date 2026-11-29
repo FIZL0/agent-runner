@@ -6,7 +6,7 @@
 QN.typing='';QN.typeOpen='';
 const questionBox=t=>!!(t&&t.matches&&t.matches('[data-in]'));
 function questionTyping(){
-  const k=questionUp(S.thread);if(!k||QN.typeOpen===k)return;
+  const k=questionUp(S.thread);if(!k||QN.typeOpen===k||QN.held.has(S.thread))return;  // B896: a held answer has no card to shrink, and a draw on each key put the box back to its stored draft
   QN.auto.add(k);QN.typing=k;clearTimeout(QN.growT);QN.growT=0;questionDraw();
 }
 function questionTypingEnd(t){
