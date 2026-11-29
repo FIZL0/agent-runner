@@ -74,7 +74,8 @@ class LinearIssues(TaskSource):
         return self.post(self.key, query, variables)
 
     def new_items(self) -> list[dict] | None:
-        data = self.call(ISSUES_Q, {'team': self.team, 'types': OPEN_TYPES, 'n': LIMIT})
+        # with a label, read more so a team with many open issues still shows its labelled ones
+        data = self.call(ISSUES_Q, {'team': self.team, 'types': OPEN_TYPES, 'n': LIMIT * 5 if self.label else LIMIT})
         if data is None:
             return None
         nodes = ((data.get('issues') or {}).get('nodes')) or []
@@ -82,7 +83,7 @@ class LinearIssues(TaskSource):
             want = self.label.lower()
             nodes = [n for n in nodes
                      if any((lb.get('name') or '').lower() == want for lb in (n.get('labels') or {}).get('nodes') or [])]
-        return nodes
+        return nodes[:LIMIT]
 
     def file(self, item: dict, trust: str) -> tuple[str, list[str]]:
         how = TRUSTED if trust == 'trust' else SKEPTICAL
@@ -114,15 +115,18 @@ class LinearIssues(TaskSource):
             return None
         return min(nodes, key=lambda n: n.get('position') or 0).get('id')
 
-    def answer(self, item: dict, text: str, close: bool = True) -> bool:
-        """Comment `text` on the issue and, with `close`, move it to Done. True when all of it worked."""
+    def answer(self, item: dict, text: str, trust: str = 'skeptical') -> bool:
+        """Comment `text` on the issue and, for a trusted one, move it to Done (as `file` told the task).
+        The Done state is found before commenting, so a team with none gets no comment to post twice on a
+        retry. True when all of it worked."""
+        close = trust == 'trust'
+        state = self.done_state() if close else None
+        if close and not state:
+            return False
         got = self.call(COMMENT_M, {'id': item['id'], 'body': text})
         if not ((got or {}).get('commentCreate') or {}).get('success'):
             return False
         if not close:
             return True
-        state = self.done_state()
-        if not state:
-            return False
         got = self.call(UPDATE_M, {'id': item['id'], 'state': state})
         return bool(((got or {}).get('issueUpdate') or {}).get('success'))
