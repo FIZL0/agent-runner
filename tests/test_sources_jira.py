@@ -70,6 +70,16 @@ def main():
           and f.calls[-1] == ('POST', 'https://acme.atlassian.net' + tr, {'transition': {'id': '31'}}))
     check('transition: none matches', src.transition('APP-7', 'Nope') is False)
 
+    from agent_runner import secret_logins as L
+    old = L.get, L.password
+    L.get = lambda n: {'user': 'a@b.c'}
+    L.password = lambda n, lg, p: 'tok'
+    try:
+        s = S.from_login(CFG, 'proj', Fake({}))
+    finally:
+        L.get, L.password = old
+    check('from_login: email and token', s.headers['Authorization'] == 'Basic YUBiLmM6dG9r')
+
     if fails:
         print(f'{len(fails)} failed')
         sys.exit(1)
