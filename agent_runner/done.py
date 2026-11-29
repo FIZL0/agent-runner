@@ -184,8 +184,8 @@ def main(argv: list[str] | None = None) -> int:
             key = 'done_test' if own else 'docs_check' if docs else 'affected_tests' if affected else 'test'
             if key == 'affected_tests':  # F549: only the tests the changed files touch; the merge runs them all
                 files = changed(cwd)
-                rc, tail = gate(cwd, key, env={**os.environ, 'AGENT_RUNNER_CHANGED': '\n'.join(files)},
-                                cmd=affected_cmd(affected, files))
+                rc, tail = (gate(cwd, key, env={**os.environ, 'AGENT_RUNNER_CHANGED': '\n'.join(files)},
+                                 cmd=affected_cmd(affected, files)) if files else (0, ''))  # none: nothing to test
             else:
                 rc, tail = gate(cwd, key)
             if own and docs and not rc and c.run['docs_check']:
