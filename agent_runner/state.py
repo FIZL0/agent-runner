@@ -156,6 +156,16 @@ def project() -> str:
     return ROOT.name
 
 
+def run_label() -> str:
+    """F555: this runner's name for people: the repo's, then its [run] project when several run on one repo
+    ("agent-runner · web"), so two projects' run pages and control sessions tell apart."""
+    try:
+        project = C.project if C else ''
+    except Exception:  # noqa: BLE001 - no config loaded yet
+        project = ''
+    return f'{ROOT.name} · {project}' if project else ROOT.name
+
+
 def alarm(title: str, detail: str) -> None:
     """A stoppage only a person can clear (their uncommitted edits hold a tested merge, a usage cap): a red banner in the
     run's terminal, the bell and a desktop notification, so it is seen from across the room,

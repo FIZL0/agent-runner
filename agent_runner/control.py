@@ -20,7 +20,7 @@ from agent_runner import control_harness, control_settled, no_push, plan as P, p
 from agent_runner.plan import decide_question  # F135: a control session's last line `DECIDE: …`
 from agent_runner.control_settled import LEAD  # F160: how the runner's own typed line starts
 from agent_runner.config import RUNNER, runner_cmd
-from agent_runner.state import C, commit_plan, git, init, log, MERGE, note, plan_rel, ROOT
+from agent_runner.state import C, commit_plan, git, init, log, MERGE, note, plan_rel, ROOT, run_label
 from agent_runner.slots import (backend, entries, marker_pid, PRESENCE_ENV, quiet_file, remote_on,
     REMOTE_URL, silent, transcript)
 from agent_runner.merge import gate_alive
@@ -182,17 +182,6 @@ def control_title(ask: str = '', images: list[str] | tuple = ()) -> str:
     if all(Path(i).suffix.lower() in IMAGE_EXTS for i in images):
         return 'screenshot'
     return attached_name(images[0])[:40]
-
-
-def run_label() -> str:
-    """F555: this runner's name for people: the repo's, then its [run] project when several run on one repo
-    ("agent-runner · web"), so two projects' run pages and control sessions tell apart."""
-    from agent_runner import state
-    try:
-        project = state.C.project if state.C else ''
-    except Exception:  # noqa: BLE001 - no config loaded yet
-        project = ''
-    return f'{ROOT.name} · {project}' if project else ROOT.name
 
 
 def control_name(n: int, ask: str = '', images: list[str] | tuple = ()) -> str:

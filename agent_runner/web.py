@@ -93,9 +93,8 @@ LATE_PARTS = ('web_home',)
 
 
 def _run_label() -> str:
-    """F555: the repo's name, with its [run] project when several runners share the repo (`control.run_label`)."""
-    from agent_runner.control import run_label
-    return run_label()
+    """F555: the repo's name, with its [run] project when several runners share the repo."""
+    return S.run_label()
 
 
 def _load_parts(parts) -> None:
