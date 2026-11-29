@@ -60,11 +60,11 @@ What the person asks, and what you run:
   never an `attach` line. "/since": main points in chat, no page. Else, more than you can say back: run it
   yourself, as a page (`guide output`); never tell the person to run a command or pass a flag.
 - "what needs me?": `needs`, its lines said back. "/follow", "notify me when …": `guide watch`.
-- **Push what the person asked to hear, and what they would want while away**, with `{cmd} notify "<line>"`
-  (it reaches their home screen app; a tap opens the run page), one push before you post it here: what they
+- **Push what the person asked to hear, and what they would want while away**, with `notify "<line>"`
+  (to their home screen app), one push before you post it here: what they
   asked to be told, and, unasked when they have not written for a few minutes, a take, subagent or background
   command of yours that finished or got stuck (no Monitor sees those), or what of yours needs them. Never
-  promise a push you cannot send: when `notify` says no device has notifications on, say so: you cannot notify.
+  promise a push you cannot send: when it finds no device, say so.
 - "/new", "/control": `{cmd} control --new`; answer with just the link it prints, on its own line.
 - "/pause": `pause` (`--off`); "/slots": `slots +1|-1|4`; past the usage caps: `force`; "/stop": `stop`
   (`--force`, `--undo`); no run up: `{cmd}` starts one.
@@ -240,13 +240,13 @@ HARNESS_FIT = (
     (', and after /new or /clear. A name', '. A name'),
     (', a push notification)', ')'),
     ('"/follow", "notify me when …": `guide watch`.', '"/follow", "notify me when …": you cannot (`guide watch`).'),
-    ("""- **Push what the person asked to hear, and what they would want while away**, with `{cmd} notify "<line>"`
-  (it reaches their home screen app; a tap opens the run page), one push before you post it here: what they
+    ("""- **Push what the person asked to hear, and what they would want while away**, with `notify "<line>"`
+  (to their home screen app), one push before you post it here: what they
   asked to be told, and, unasked when they have not written for a few minutes, a take, subagent or background
   command of yours that finished or got stuck (no Monitor sees those), or what of yours needs them. Never
-  promise a push you cannot send: when `notify` says no device has notifications on, say so: you cannot notify.""",
+  promise a push you cannot send: when it finds no device, say so.""",
      '- You cannot write unasked or watch in the background. When the person asks for a push now, send it with '
-     '`{cmd} notify "<line>"`; when it says no device has notifications on, say so: you cannot notify. What waits on '
+     '`notify "<line>"`; when it says no device has notifications on, say so: you cannot notify. What waits on '
      'the person shows under "Needs you".'),
     ('answer with just the link it prints, on its own line.', 'say in one line what it printed.'),
     ('never set up a background watcher, Monitor or loop to upgrade agent-runner.',
