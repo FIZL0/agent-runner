@@ -46,6 +46,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'git.land_edited': ('landing', 'My unsaved edits are in the way', 'Wait: finished work waits for you. Set aside: your edits move to a branch so it can land.'),
     'run.ci_watch': ('landing', 'Fix failed GitHub checks', 'A check that fails on GitHub is filed as an urgent bug. Off: nobody looks.'),
     'run.issues_watch': ('landing', 'Take GitHub issues', 'Each new open issue becomes a task. Off: issues stay on GitHub.'),
+    'run.todo_watch': ('landing', 'Take TODO comments', 'Each new TODO(agent): comment in the code becomes a task. Off: comments stay in the code.'),
     'run.issues_trust': ('landing', 'Trust what an issue says', 'Check first: the agent confirms it in the code. Do as written: it is done as asked and the issue closed.'),
     'models.provider': ('models', 'Provider', "Where your models run. Opus, sonnet and haiku become its matching models. A model set as provider:model keeps its own."),
     'models.control': ('models', 'Chats', 'The model your chats run on. A stronger one answers better and uses more of your limit.'),

@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: `[run] todo_watch`: `TODO(agent):` comments in the shared branch become tasks, one per comment, once each, filed as trusted (a TaskSource of their own, `sources_todo.py`); Linear and Jira follow as their own tasks (F553)
+
 - Changed: a run control from the run page (pause, go on, slots, force, stop) reaches the run at once, not on its key watcher's next look (F558)
 
 - Fixed: a terminal chat at its Claude usage limit shows when it resumes in place of the reply box, and the box comes back once the limit clears (B900)
