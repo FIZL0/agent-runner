@@ -38,11 +38,12 @@ def marker(item: dict) -> str:
 
 
 def parse(out: str, tag: str) -> list[dict]:
-    """`git grep -n` output as items: {file, line, text}; a tag with no text after it is skipped."""
+    """`git grep -n` output as items: {file, line, text}; a tag with no text after it is skipped. Rows split by
+    NUL (`git grep -z`) keep a file name with a colon whole."""
     got, keys = [], set()
     pat = re.compile(re.escape(tag) + r'\s*:?\s*(.*)')
     for row in out.splitlines():
-        parts = row.split(':', 2)
+        parts = row.split('\0', 2) if '\0' in row else row.split(':', 2)
         if len(parts) < 3 or not parts[1].isdigit():
             continue
         f, n, rest = parts
@@ -56,7 +57,7 @@ def parse(out: str, tag: str) -> list[dict]:
         if key(item) not in keys:
             keys.add(key(item))
             got.append(item)
-    return got[:LIMIT]
+    return got
 
 
 def read_seen(path: Path) -> set[str]:
@@ -77,7 +78,7 @@ class TodoComments(TaskSource):
         self.root, self.branch, self.tag = root, branch, tag
 
     def new_items(self) -> list[dict] | None:
-        r = subprocess.run(['git', 'grep', '-n', '-I', '-F', self.tag, self.branch, '--'], cwd=self.root,
+        r = subprocess.run(['git', 'grep', '-n', '-z', '-I', '-F', '-e', self.tag, self.branch, '--'], cwd=self.root,
                            capture_output=True, text=True)
         if r.returncode not in (0, 1):
             return None
@@ -98,9 +99,12 @@ class TodoComments(TaskSource):
 
 
 def pending(src: TodoComments, seen: set[str], open_text: str) -> list[dict]:
-    """The comments to file now: not seen, and not already named by an open task."""
+    """The comments to file now (at most LIMIT a look): not seen, and not already named by an open task
+    (its text and marker together, so a short comment does not match an unrelated task)."""
     got = src.new_items() or []
-    return [i for i in got if key(i) not in seen and safe_title(i['text']) not in open_text]
+    new = [i for i in got if key(i) not in seen
+           and f'{safe_title(i["text"])} ({marker(i)}' not in open_text]
+    return new[:LIMIT]
 
 
 TODOS_AT = [0.0]  # when `watch_todos` last looked

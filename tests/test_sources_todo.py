@@ -51,7 +51,11 @@ def main():
         check('long form names the place', long[0].startswith('src/app.py:2:'))
         seen = {S.key(items[0])}
         check('pending: seen is skipped', S.pending(src, seen, '') == [])
-        check('pending: named by an open task', S.pending(src, set(), '- [ ] **F1** retry the upload on 503') == [])
+        check('pending: named by an open task',
+              S.pending(src, set(), '- [ ] **F1** retry the upload on 503 (TODO comment in src/app.py, line 2)') == [])
+        check('pending: same words elsewhere still filed', len(S.pending(src, set(), '- [ ] **F1** retry the upload on 503')) == 1)
+        check('parse: NUL rows keep a colon in the name',
+              S.parse('a:b.py\x004\x00# TODO(agent): x', 'TODO(agent)') == [{'file': 'a:b.py', 'line': 4, 'text': 'x'}])
         check('pending: new', len(S.pending(src, set(), '')) == 1)
         f = root / 'seen'
         S.write_seen(f, seen)
