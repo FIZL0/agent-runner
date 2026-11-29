@@ -140,7 +140,7 @@ def test_page(tmp: Path) -> None:
                  "newChat('new_control'", "act('interrupt'",  # F137: through the outbox
                  '.a{display:grid;gap:8px;font:400 16.5px/1.6 var(--serif)', '.u{justify-self:end',  # Talk's words
                  'id="feed"', 'feedHTML(n)', "tq('feed/'",
-                 'Goes straight to this agent', "tq('upload?name='", 'type="file" multiple',  # the box
+                 "tq('upload?name='", 'type="file" multiple',  # the box
                  "boxEnter(e,TOUCH())==='send'", 'DRAFT_KEY', 'store.set(DRAFT_KEY(boxKey())',
                  'data-pick=', 'data-about="concept:', 'View ${I.ext}', "tq('concept/'",  # the Concepts view
                  '@media (prefers-color-scheme:dark){:root:not([data-theme="light"])', ':root[data-theme="dark"]',
@@ -817,5 +817,13 @@ def test_windows_terminal_f146a(tmp: Path) -> None:
         eq(U.find_ttyd(), str(pkg / 'ttyd.exe'), 'the ttyd run is the winget one')
 
 
+def test_chat_terminal_b895(tmp: Path) -> None:
+    print('B895: the chat terminal takes its look at once, and no hint line stands under its box')
+    js = (W.PAGE_DIR / '150-shared.js').read_text(encoding='utf-8')
+    check('between its steps' not in W.PAGE_TEXT, 'no hint line under the chat box')
+    check('function termLook()' in js and 'setInterval(termLook' in js, 'the look is put on the terminal once it is made')
+    check("addEventListener('resize'" in js, 'and again on each resize')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_windows_terminal_f146a), in_tmp(test_server), in_tmp(test_small_fixes_f426f), in_tmp(test_page), in_tmp(test_logic), in_tmp(test_under_way_b824a), in_tmp(test_extras), in_tmp(test_views), in_tmp(test_page_copy_options), in_tmp(test_page_copy_publish), in_tmp(test_motion_f147), in_tmp(test_jumps_f189a), in_tmp(test_folds_f189b), in_tmp(test_style_f83), in_tmp(test_kinds_f195b), in_tmp(test_icon_hints_f195b), in_tmp(test_hold_selects_b814), in_tmp(test_page_parts_c41a)]))
+    raise SystemExit(report([in_tmp(test_windows_terminal_f146a), in_tmp(test_server), in_tmp(test_small_fixes_f426f), in_tmp(test_page), in_tmp(test_logic), in_tmp(test_under_way_b824a), in_tmp(test_extras), in_tmp(test_views), in_tmp(test_page_copy_options), in_tmp(test_page_copy_publish), in_tmp(test_motion_f147), in_tmp(test_jumps_f189a), in_tmp(test_folds_f189b), in_tmp(test_style_f83), in_tmp(test_kinds_f195b), in_tmp(test_icon_hints_f195b), in_tmp(test_hold_selects_b814), in_tmp(test_page_parts_c41a), in_tmp(test_chat_terminal_b895)]))
