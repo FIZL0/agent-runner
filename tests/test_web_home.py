@@ -1260,5 +1260,36 @@ def test_slot_badge_bug4(tmp: Path) -> None:
     check('display:grid' not in rule, '.who is no grid over its bare text')
 
 
+
+def test_sign_in_devices_f543(tmp: Path) -> None:
+    """F543: Runner Home's Devices page lists the sign-in devices, removes one after a confirm, and makes an invite
+    whose link shows with its QR code; the QR code is a real one (zbarimg reads it when the machine has it)."""
+    page = W.PAGE.read_text(encoding='utf-8')
+    check("signInHTML()" in page and "if(!HOME_PAGE)return '';" in page, 'Devices adds Sign-in devices on Home only')
+    for route in ("pkPost('passkeys')", "pkPost('passkeys/invite'", "pkPost('passkeys/remove'"):
+        check(route in page, f'the page calls {route}')
+    check('data-pkremoveyes' in page and 'btn bad' in page, 'Remove asks first, its Yes is .bad')
+    if not shutil.which('node'):
+        print('  (no node here: the QR code test is skipped)')
+        return
+    link = 'https://box.tail1234.ts.net/invite/AbCdEfGhIjKlMnOpQrStUvWxYz012345'
+    small, big, svg, none = logic_js([['qrMatrix', 'hi'], ['qrMatrix', link + 'x' * 150], ['qrSVG', link, 'a<b'],
+                                      ['qrMatrix', 'x' * 3000]])
+    eq(len(small), 21, 'a short text is a version 1 code, 21 modules a side')
+    check(len(big) >= 45, 'a long text takes a bigger version (with version bits)', len(big))
+    eq(none, None, 'a text too long for any version gives no code')
+    check(svg.startswith('<svg class="qr"') and 'a&#60;b' in svg, 'the SVG is labelled, its label escaped')
+    if shutil.which('zbarimg'):
+        for name, text in (('small', 'hi'), ('link', link), ('big', link + 'x' * 150)):
+            m = logic_js([['qrMatrix', text]])[0]
+            n, sc = len(m), 4
+            rows = [' '.join('1' if 0 <= x // sc - 4 < n and 0 <= y // sc - 4 < n and m[y // sc - 4][x // sc - 4] else '0'
+                             for x in range((n + 8) * sc)) for y in range((n + 8) * sc)]
+            f = tmp / f'{name}.pbm'
+            f.write_text(f'P1\n{(n + 8) * sc} {(n + 8) * sc}\n' + '\n'.join(rows) + '\n', encoding='ascii')
+            r = subprocess.run(['zbarimg', '-q', '--raw', str(f)], capture_output=True, text=True, timeout=60)
+            eq(r.stdout.strip(), text, f'zbarimg reads the {name} QR code')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1)]))
+    raise SystemExit(report([in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543)]))

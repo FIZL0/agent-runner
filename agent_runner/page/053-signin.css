@@ -1,0 +1,3 @@
+/* F543: Sign-in devices: the invite's QR code stays white with a quiet edge in dark mode too, so a camera reads it */
+.pkqr{display:flex;justify-content:center} .pkqr .qr{width:min(240px,100%);height:auto;border-radius:var(--r-s,8px)}
+.pklink{overflow-wrap:anywhere;user-select:all}
