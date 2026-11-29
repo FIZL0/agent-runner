@@ -2154,6 +2154,9 @@ usage_limits = true       # false: never read the account's usage; no hold or fa
 weekly_max = 90           # % of 7-day usage past which new tasks wait, or start on [models] fallback
 session_max = 90          # % of 5-hour session usage past which new tasks wait, or start on [models] fallback
 notes = ".runner"         # logs + ledger (git-ignore it)
+project = ""              # one of several runners on this repo (AGENT_RUNNER_PROJECT reads runner.<project>.toml):
+                          # home ~/runs/{repo}/{project}, notes .runner/{project}, and it lands in a worktree
+                          # of its own on its [git] master_branch, not in the main checkout
 links = []                # git-ignored paths symlinked into every worktree (data, big files)
 copies = []               # git-ignored files copied into a new worktree once (a local config file)
 slot_env = []             # extra environment per slot, e.g. ["EMU_SLOT={n}"] ({n}: the slot, {slots}: how many),

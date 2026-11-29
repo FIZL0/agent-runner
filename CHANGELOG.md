@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: several runners on one repo, one per project: `[run] project` (or AGENT_RUNNER_PROJECT, which reads `runner.<project>.toml`) gives each its own home (`~/runs/{repo}/{project}`), notes (`.runner/{project}`) and `[git] master_branch`, and a tested merge lands in a worktree on that branch instead of the main checkout (F545).
 - Added: `run notify "<line>"` pushes a line to the home screen app from any agent; the control brief and `guide watch` use it in place of PushNotification (F540).
 - Changed: docs/REFERENCE.md trims the test-entries section to what a user needs (D11).
 - Added: `[run] affected_tests`, a command `done` runs in place of the test gate, given the changed files; the merge still runs the whole gate (F549).

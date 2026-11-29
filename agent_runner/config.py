@@ -33,6 +33,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -172,6 +173,9 @@ DEFAULTS: dict = {
         'weekly_max': 90,       # % of the account's 7-day usage past which new tasks wait, or start on [models] fallback
         'session_max': 90,      # % of the account's 5-hour session usage past which new tasks wait, or start on [models] fallback
         'notes': '.runner',     # logs and the ledger; keep it git-ignored
+        'project': '',          # one of several runners on this repo (AGENT_RUNNER_PROJECT picks its
+                                # runner.<project>.toml): home ~/runs/{repo}/{project}, notes .runner/{project},
+                                # and it lands in its own worktree on its [git] master_branch
         'links': [],            # git-ignored paths symlinked into every worktree (data, big files)
         'copies': [],           # git-ignored files copied into a new worktree once (a local config)
         'slot_env': [],         # extra environment per slot, beside AGENT_SLOT=<n> every slot gets; {n} is the
@@ -602,6 +606,29 @@ def main_checkout(cwd: Path | str | None = None) -> Path:
     return main
 
 
+def land_dir(c: 'Config') -> Path:
+    """F545: the checkout a tested merge lands in. The main checkout, unless this is one of several projects
+    on the repo: then the worktree that has its `[git] master_branch` out, made at `home`/land if none has."""
+    main = main_checkout(c.root)
+    branch = c.master_branch
+    if not c.project or not branch:
+        return main
+    r = subprocess.run(['git', 'worktree', 'list', '--porcelain'], cwd=str(main), capture_output=True, text=True)
+    at = None
+    for line in r.stdout.splitlines():
+        if line.startswith('worktree '):
+            at = Path(line[9:])
+        elif line == f'branch refs/heads/{branch}' and at and at.exists():
+            return at
+    d = c.home / 'land'
+    d.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(['git', 'worktree', 'prune'], cwd=str(main), capture_output=True)  # a deleted one holds no branch
+    r = subprocess.run(['git', 'worktree', 'add', '-q', str(d), branch], cwd=str(main), capture_output=True, text=True)
+    if r.returncode:
+        raise SystemExit(f'agent-runner: cannot make the landing worktree {d} on {branch}: {r.stderr.strip()}')
+    return d
+
+
 def config_file(root: Path) -> Path | None:
     """The file the settings come from (see the module docstring), or None for the defaults."""
     if env := os.environ.get('AGENT_RUNNER_CONFIG'):
@@ -610,6 +637,10 @@ def config_file(root: Path) -> Path | None:
         if not f.exists():
             raise SystemExit(f'agent-runner: AGENT_RUNNER_CONFIG names {f}, which does not exist')
         return f.resolve()
+    if p := os.environ.get('AGENT_RUNNER_PROJECT', '').strip():  # F545: this project's own file
+        for f in (root / f'runner.{p}.toml', main_checkout(root) / f'runner.{p}.toml'):
+            if f.exists():
+                return f
     for f in (root / 'runner.toml', main_checkout(root) / 'runner.toml'):
         if f.exists():  # a git-ignored runner.toml is only in the main checkout, not the worktrees
             return f
@@ -825,6 +856,15 @@ class Config:
         raw = {**raw, 'run': supplied}
         given_models = dict(raw['models']) if isinstance(raw.get('models'), dict) else {}
         self.raw = {k: {**v, **raw.get(k, {})} for k, v in DEFAULTS.items()}
+        if not self.raw['run'].get('project'):
+            self.raw['run']['project'] = os.environ.get('AGENT_RUNNER_PROJECT', '').strip()
+        if p := self.raw['run']['project']:  # F545: a project's own home and notes, unless set by hand
+            if not isinstance(p, str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*', p):
+                raise SystemExit(f'agent-runner: [run] project must be a plain name (letters, digits, - _ .), not {p!r}')
+            if 'home' not in supplied:
+                self.raw['run']['home'] = '~/runs/{repo}/{project}'
+            if 'notes' not in supplied:
+                self.raw['run']['notes'] = f'.runner/{p}'
         if self.raw['plan']['repo'] and 'dir' not in raw.get('plan', {}):
             self.raw['plan']['dir'] = str(self.home / 'plan')
         self.run = self.raw['run']
@@ -975,7 +1015,15 @@ class Config:
         """`[run] home` (or AGENT_RUNNER_HOME): where this project's worktrees and plan clone live."""
         main = main_checkout(self.root)
         t = os.environ.get('AGENT_RUNNER_HOME') or self.raw['run']['home']
+        if self.project and os.environ.get('AGENT_RUNNER_HOME') and '{project}' not in t:
+            t = str(Path(t) / '{project}')  # F545: each project its own folder under the one override
+        t = t.replace('{project}', self.project or '')
         return main / Path(t.replace('{repo}', main.name)).expanduser()
+
+    @property
+    def project(self) -> str:
+        """F545: `[run] project`, this runner's name among several on one repo; '' for the only one."""
+        return str(self.raw['run'].get('project') or '')
 
     @property
     def slots_dir(self) -> Path:
