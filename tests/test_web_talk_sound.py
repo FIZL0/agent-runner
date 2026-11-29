@@ -154,7 +154,7 @@ const el = () => ({classList: {toggle() {}}, setAttribute(k, v) { this[k] = v },
 const $ = k => els[k] = els[k] || el(), I = {stop: 'STOP', talk: 'MIC', speak: 'SPEAKER', mute: 'MUTE', keys: ''};
 const S = {view: 'talk', thread: null, sheet: '', feeds: {}}, feedOf = n => (S.feeds[n] || {}).entries || [], kept = {};
 const TK = {state: '', playing: '', note: '', held: '', later: [], wait: null, watch: null, heard: '', hold: false, ear: null, unlocked: true, trail: null, report: ''};
-let TS; const micWhy = () => '', TM_KEY = 'tm', store = {get: k => kept[k] || ''}, tabStore = store, talkWaitName = () => 'c5', talkSet = (k, v) => { TS = {...TS, [k]: v} };
+let TS; const micWhy = () => '', TM_KEY = 'tm', store = {get: k => kept[k] || ''}, tabStore = store, talkWaitName = () => 'c5', talkSet = (k, v) => { TS = {...TS, [k]: v} }, talkName = () => 'c5', talkWas = () => '';
 const RUN_VERSION = '', DK = {};
 // a send waits for its reply, as talkSend does
 const talkSend = async t => { sent.push(t); if (TK.state !== 'speaking') TK.state = 'thinking'; awaitReply() };
@@ -163,7 +163,7 @@ const lands = t => { if (!TK.wait) awaitReply(); S.feeds.c5.entries = [{kind: 'y
 const press = k => { const b = {}, e = {target: {closest: s => s === k ? b : null}, button: 0, pointerId: 1, pointerType: 'touch', detail: 1}; return e };
 eval(logic + `TS = talkSetParse('');` + page.slice(page.indexOf('/* F158: run speech:'), page.indexOf('const talkTyping='))
  + line('const chatShown=') + grab('function talkAway(') + line('const talkTyping=') + line('function setHTML(') + line('const MIC=')
- + ['micWhenFree', 'micFree', 'talkDraw', 'talkHear', 'speak', 'listen', 'hear', 'micSent', 'keptSend', 'earEnd', 'micStop'].map(f => grab('function ' + f + '(')).join('') + line('function hush(')
+ + ['micWhenFree', 'micFree', 'talkDraw', 'talkHear', 'unlockSpeech', 'talkLastReply', 'speakerTap', 'speak', 'listen', 'hear', 'micSent', 'keptSend', 'earEnd', 'micStop'].map(f => grab('function ' + f + '(')).join('') + line('function hush(')
  + page.slice(page.indexOf("document.addEventListener('visibilitychange',()=>{if(TK.ear)"), page.indexOf('/* F124: a swipe right anywhere'))
  + `const click = k => { const e = press(k), q = s => e.target.closest(s); ` + ['data-mic', 'data-spk'].map(k => line("  if(q('[" + k + "]'))").trim()).map(x => '(() => {' + x.replace(/\/\/ F93.*/, '') + '})();').join('') + ` };
 const shows = () => { talkDraw(); return [els.mic.innerHTML, els.mic['aria-label'], els.spk.innerHTML, els.spk['aria-label'], els.talkline.textContent, els.spkbox.hidden] };
