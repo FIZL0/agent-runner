@@ -219,7 +219,7 @@ function needReply(id){
 const taskIsOpen=(list,id)=>S.taskOpen[list]===id;
 function taskRow(q,title,more='',list='queue',lead=''){
   const open=taskIsOpen(list,q.id), t=S.tasks[q.id], k=list.startsWith('wait:')?list+':'+q.id:q.id;
-  const text=()=>t&&t.text?`<pre class="tasktext" data-k="text:${esc(k)}">${esc(t.text)}</pre>`:t&&t.err?(t.old?oldRunHTML(t.err):`<div class="small v-bad">${esc(t.err)}</div>`):'<div class="small">Loading…</div>';
+  const text=()=>t&&t.text?taskNote(t.text,k):t&&t.err?(t.old?oldRunHTML(t.err):`<div class="small v-bad">${esc(t.err)}</div>`):'<div class="small">Loading…</div>';
   const words=q.release?(open?relWaits:relWords)(q.release):planWords(q,S.snap.sessions);
   // B846: the words that name the chat that took it open that chat: a button of their own, under the head
   const way=q.way&&q.way.chat&&words===q.way.words?`<button class="waychat small" data-way="1" data-thread="${esc(q.way.chat)}" data-k="state:${esc(k)}"><span class="ell">${esc(words)}</span>${I.chev}</button>`:'';
@@ -301,3 +301,6 @@ function box(ph,foot){
 }
 /* B177: a chat with a transcript that the run no longer lists (one just started is not listed yet: its message waits) */
 const ended=n=>!!(S.snap.at&&S.feeds[n]&&S.feeds[n].ok&&!sessionOf(n)&&!(S.sent[n]&&(S.sent[n].pending||[]).length));
+/* F552: a task's or landing's text as formatted words, its tags as chips and its files a line of their own (taskTextParts) */
+function taskNote(text,k){const p=taskTextParts(text);
+  return `<div class="tasknote" data-k="text:${esc(k)}">${md(p.body)}${p.tags.length?`<div class="notetags">${p.tags.map(s=>`<span class="notetag">${esc(s)}</span>`).join('')}</div>`:''}${p.files.length?`<div class="small notefiles">Files: ${p.files.map(f=>`<code>${esc(f)}</code>`).join(' ')}</div>`:''}</div>`}

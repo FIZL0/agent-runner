@@ -30,7 +30,7 @@ const prRow=r=>`<a class="srow prlink" data-k="pr:${r.number}" href="${esc(r.url
 const readBtn=(list,id)=>`<button class="btn" data-readtask="${esc(list+':'+id)}" aria-expanded="${S.readTask===list+':'+id}">Read task</button>`;
 function readText(list,id){
   const t=S.tasks[id], k='read:'+list+':'+id;
-  return S.readTask!==list+':'+id?'':foldIn(k,t&&t.text?`<pre class="tasktext" data-k="text:${esc(k)}">${esc(t.text)}</pre>`:t&&t.err?(t.old?oldRunHTML(t.err):`<div class="small v-bad">${esc(t.err)}</div>`):'<div class="small">Loading…</div>');
+  return S.readTask!==list+':'+id?'':foldIn(k,t&&t.text?taskNote(t.text,k):t&&t.err?(t.old?oldRunHTML(t.err):`<div class="small v-bad">${esc(t.err)}</div>`):'<div class="small">Loading…</div>');
 }
 function statusHTML(){
   const use=S.snap.usage||[], ms=mergeRows(S.snap), ws=slots().filter(s=>s.state!=='merging'), sec=(name,h)=>`<div class="sec">${name}<span class="ln"></span></div>${h}`;

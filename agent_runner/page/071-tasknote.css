@@ -1,0 +1,7 @@
+/* F552: a task's or landing's text, formatted (taskNote) */
+.tasknote{overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--line);border-radius:var(--r-m);padding:4px 12px}
+.tasknote h3{font-size:inherit;margin:10px 0 4px} .tasknote ul,.tasknote ol{margin:4px 0;padding-left:20px} .tasknote p{margin:6px 0}
+.notetags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.notetag{border:1px solid var(--line);border-radius:999px;padding:1px 9px;font-size:12px;color:var(--muted)}
+.notefiles{margin:6px 0 8px} .notefiles code{display:inline-block;margin:2px 4px 2px 0}
+.tasknote{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}

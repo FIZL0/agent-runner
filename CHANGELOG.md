@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: an open task's and a landed task's text show as formatted words, without the `- [ ] **ID**` prefix; its kind, priority and held words are tags and its files a line of their own (F552).
 - Fixed: a chat's Decide card no longer makes the history jump as it hides or comes back on scroll, and a tap on the Decide pill opens the card and keeps it open (B893).
 - Changed: the Windows ConPTY code loads only when a Windows session starts; pyproject names `windows`, `voice` and `devices` extras (C68).
 - Added: on Home's Needs you, a chat's question card has a ✕ that dismisses the question; it is kept dropped and does not come back (FEATURE1).
