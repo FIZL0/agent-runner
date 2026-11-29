@@ -92,3 +92,127 @@ def limits_on(run) -> bool:
     """F488: `[run] usage_limits`, the master switch above session_max / weekly_max: off, the runner never reads
     the account's usage, never holds or falls back a task on the % caps and never asks about them."""
     return bool((run or {}).get('usage_limits', True))
+
+
+# ---- B904: a slot whose agent hit the provider's usage limit is suspended until the reset
+
+SUSPEND_FALLBACK = 3600  # s to wait when the limit's text names no reset
+
+
+def suspended_mark(tid: str):
+    from agent_runner import state
+    return state.C.notes(f'{tid}.suspended')
+
+
+def reset_of(sid: str, text: str, now: float) -> float:
+    """When the usage limit session `sid` met (`text`) resets: the error's own reset, else what its words name,
+    else SUSPEND_FALLBACK s from now."""
+    from agent_runner import fallback as FB
+    from agent_runner.slots import entries
+    at = None
+    for d in entries(sid, skip_bad=True):
+        if (lim := FB.limit_of(d)) and lim[1]:
+            at = lim[1]
+    at = at or FB.reset_at(text, now)
+    return at if at and at > now else now + SUSPEND_FALLBACK
+
+
+def release_devices(tid: str) -> list[str]:
+    """The one-task devices task `tid` took in this project, made free for other tasks: their names."""
+    from agent_runner import devices, state
+    out = []
+    try:
+        held = devices.state_dir() / 'held'
+        own = devices.project(state.C)
+        for f in sorted(held.glob('*')) if held.is_dir() else []:
+            h = devices._lease(f.name)
+            if h and h.get('tid') == tid and h.get('root') == own:
+                f.unlink(missing_ok=True)
+                out.append(f.name)
+    except (OSError, AttributeError, TypeError):
+        pass
+    return out
+
+
+def suspend(n: int, tid: str, sid: str, pid: int, text: str, now: float | None = None) -> float:
+    """Suspend slot n: its session met the usage limit (`text`). The mark says until when; the session and what it
+    started (browser, simulator, dev servers: the reap's `end_orphans`) are ended, its devices freed; the reap
+    queues its resume, which waits for the reset. Returns the reset epoch."""
+    import json
+    import time
+    from agent_runner import plat, state
+    now = time.time() if now is None else now
+    until = reset_of(sid, text, now)
+    suspended_mark(tid).write_text(json.dumps({'slot': n, 'sid': sid, 'until': until, 'why': text[:200]}),
+                                   encoding='utf-8')
+    freed = release_devices(tid)
+    plat.terminate(pid)
+    state.log(f'slot {n}: {tid} hit the usage limit ({text[:120]}): suspended until '
+              f'{until_words(until, now)}; its session and tools are ended'
+              + (f', {", ".join(freed)} freed' if freed else '') + '; it resumes after the reset', None, tid)
+    return until
+
+
+def suspend_capped(procs: dict, running: dict, now: float | None = None) -> list[str]:
+    """Each live slot whose agent sits at the usage limit, with no fallback that took it over: suspended. The ids."""
+    import time
+    from agent_runner import fallback as FB, plat
+    from agent_runner.config import finished_mark
+    now = time.time() if now is None else now
+    out = []
+    for n, (pid, sid, _) in list(procs.items()):
+        if n not in running or sid in FB.CAP_TOLD or not plat.alive(pid):
+            continue
+        tid = running[n][0]
+        if suspended_mark(tid).exists() or ((m := finished_mark(n)) and m.exists()):
+            continue
+        if not (text := FB.cap_text(sid)):
+            continue
+        suspend(n, tid, sid, pid, text, now)
+        out.append(tid)
+    return out
+
+
+def suspended_until(tid: str, now: float | None = None) -> float | None:
+    """The reset task `tid` is suspended until; None when it is not (a past mark is dropped)."""
+    import json
+    import time
+    now = time.time() if now is None else now
+    try:
+        d = json.loads(suspended_mark(tid).read_text(encoding='utf-8'))
+        until = float(d['until'])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if until <= now:
+        suspended_mark(tid).unlink(missing_ok=True)
+        return None
+    return until
+
+
+def until_words(until: float, now: float) -> str:
+    """'04:00' today, else 'Fri 04:00'."""
+    t = dt.datetime.fromtimestamp(until)
+    return t.strftime('%H:%M' if t.date() == dt.datetime.fromtimestamp(now).date() else '%a %H:%M')
+
+
+def suspended_slots(now: float | None = None) -> dict[str, tuple[str, str]]:
+    """{slot number: (task, 'Suspended until 04:00')} of the slots suspended until a usage reset."""
+    import json
+    import time
+    from agent_runner import state
+    now = time.time() if now is None else now
+    out = {}
+    try:
+        marks = sorted(state.C.notes().glob('*.suspended'))
+    except (OSError, AttributeError, TypeError):
+        return out
+    for f in marks:
+        tid = f.name[:-len('.suspended')]
+        if (until := suspended_until(tid, now)) is None:
+            continue
+        try:
+            n = str(json.loads(f.read_text(encoding='utf-8'))['slot'])
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        out[n] = (tid, 'Suspended until ' + until_words(until, now))
+    return out

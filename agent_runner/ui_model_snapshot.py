@@ -207,8 +207,14 @@ def session_rows(st: dict, ls: list[str], titles: dict[str, str], now: float, li
         running.setdefault(str(n), '')
     from agent_runner.merge_rows import gate_phase, live_gates
     gates = live_gates() if any(running.values()) else []
+    from agent_runner.cap_hold import suspended_slots
+    suspended = suspended_slots(now)
     for n, tid in sorted(running.items(), key=lambda kv: (not kv[0].isdigit(), kv[0].zfill(4))):
         name = f's{n}' if n.isdigit() else n
+        if not tid and (sus := suspended.get(n)):  # B904: asleep until the usage limit resets
+            out.append({**idle_row(name), 'task': sus[0], 'title': titles.get(sus[0], ''), 'state': 'suspended',
+                        'suspended': sus[1]})
+            continue
         if not tid:
             out.append(idle_row(name))
             continue
