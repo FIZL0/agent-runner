@@ -193,7 +193,7 @@ const line = a => page.slice(page.indexOf(a), page.indexOf('\n', page.indexOf(a)
 const grab = a => page.slice(page.indexOf(a), page.indexOf('\n}\n', page.indexOf(a)) + 3);
 const S = {f: {}, ob: [], taskOpen: {}, tasks: {}, sure: null, snap: JSON.parse(process.argv[3])}, I = {chev: '', x: 'x', dots: '', pause: 'PAUSE', play: 'PLAY', top: 'TOP', trash: 'TRASH'}, MO = {}, FOLD_MO = {}, T = 't', HKEY = '';
 let now = 1e6; const Date = {now: () => now}, later = []; const setTimeout = f => { later.push(f) };
-const obCards = f => S.ob.filter(f).map(x => `[${x.state} ${x.say}]`).join(''), oldRunHTML = x => x, emptyCard = t => t, taskInView = () => {}, working_ = () => [], render = () => { root.innerHTML = planHTML() };
+const obCards = f => S.ob.filter(f).map(x => `[${x.state} ${x.say}]`).join(''), oldRunHTML = x => x, taskNote = x => x, emptyCard = t => t, taskInView = () => {}, working_ = () => [], render = () => { root.innerHTML = planHTML() };
 const calm = () => true, moAnim = () => null, sent = []; root.querySelector = s => { const m = /^([.]\w+)?\s*(.*)$/.exec(s); return null };
 const $ = () => root, document = {body: root, activeElement: null, querySelector: () => null};
 const outbox = (name, args, more) => { const it = {cid: 'c' + sent.length, name, args, state: 'sending', ...more}; sent.push(args); S.ob.push(it); render(); return it };
