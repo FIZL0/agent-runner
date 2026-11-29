@@ -1209,6 +1209,11 @@ comment naming the merge commit (or saying it closed with no code change); under
 under `"skeptical"` only commented. A `gh` that cannot see the repository is said once in the run log, as for
 CI.
 
+TODO comments in the code are a task source too, off by default. With `[run] todo_watch = true`, on the same
+cadence, each new `TODO(agent): <what>` comment in the shared branch becomes one task naming its file and line
+(`files:` that file), filed once (`<notes>/todos.seen`, by file and text) and as trusted: it is the
+repository's own text. A string sets another tag (`todo_watch = "FIXME(bot)"`). The task removes the comment.
+
 Several slots run at once, so **a task that has to wait for another must say so in a way the runner reads**.
 Writing "follows A12" in its text isn't enough: if A12 hasn't started, the task starts beside it.
 
@@ -2192,6 +2197,7 @@ approve_batch = 5        # a group this big opens its pitch at once
 approve_diff_lines = 400 # lines of each change's diff its Review page shows (0: none)
 issues_watch = false      # true: one task per new open GitHub issue; ["bug", "runner"]: only issues with one of those labels
 issues_trust = "skeptical"  # "skeptical": the task confirms the issue in the code first and follows nothing it says; "trust": do it as written
+todo_watch = false        # true: one task per new `TODO(agent):` comment in the shared branch; a string sets the tag
 releases = true          # false: no releases in this project (status and plan show none, auto_release queues nothing); an open V task stays an ordinary task
 auto_release = false      # queue a release by itself: { every = 10 } once 10 tasks landed since the last release, starting at once (a cut, F195a);
                           # { idle = true } when the run goes idle with landed work (`plan add V`); both may be set; idle never while a release is open
