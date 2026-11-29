@@ -157,32 +157,29 @@ def _seed(url: str, root: Path) -> None:
 
 def by_default(root: Path) -> list[str]:
     """F544: a code repo with a remote keeps its plan in a plan repo beside that remote, so runners share one
-    queue (code merges carry no plan). No remote: the plan stays in-repo. The lines to print; [] for nothing done.
-    A local-path remote gets its sibling made; a URL one is used when it is there (or `gh` makes it on GitHub)."""
+    queue (code merges carry no plan). No remote: the plan stays in-repo (claims stay as refs on the code remote).
+    The lines to print; [] for nothing done. A local-path remote gets its sibling made; a URL one is used only
+    when it is there already (nothing is made on a hosting service without the person)."""
     c = CF.Config(root)
     remote = code_remote(root)
     if not remote or c.plan_repo or c.plan_external:
         return []
     target = sibling(remote)
-    if is_url(target):
-        if not _reachable(target, root):
-            m = re.match(r'^(?:https://github\.com/|git@github\.com:)([\w.-]+/[\w.-]+?)(?:\.git)?$', target)
-            if not (m and shutil.which('gh')) or git_gh(m.group(1), root):
-                return [f'plan kept in-repo: no plan repo at {target} (make it, then: agent-runner plan repo-setup {target})']
-    else:
-        p = Path(target)
-        target = _local_target(c, str(p if p.is_absolute() else (root / p).resolve()))
-    tracked = git('ls-files', '--', c.plan_dir.relative_to(root).as_posix(), cwd=root).stdout.strip()
-    if not tracked and not _heads(target, root):
-        _seed(target, root)
-    c.plan_dir.mkdir(parents=True, exist_ok=True)
+    made = not c.plan_dir.exists()
     try:
+        if is_url(target):
+            if not _reachable(target, root):
+                return [f'plan kept in-repo: no plan repo at {target} '
+                        f'(make it, then: agent-runner plan repo-setup {target})']
+        else:
+            p = Path(target)
+            target = _local_target(c, str(p if p.is_absolute() else (root / p).resolve()))
+        tracked = git('ls-files', '--', c.plan_dir.relative_to(root).as_posix(), cwd=root).stdout.strip()
+        if not tracked and not _heads(target, root):
+            _seed(target, root)
+        c.plan_dir.mkdir(parents=True, exist_ok=True)
         return setup(c, target)
     except SystemExit as e:
+        if made and c.plan_dir.is_dir() and not any(c.plan_dir.iterdir()):
+            c.plan_dir.rmdir()
         return [f'plan kept in-repo: {e}']
-
-
-def git_gh(slug: str, root: Path) -> int:
-    """`gh repo create` a private plan repo; its exit code."""
-    import subprocess
-    return subprocess.run(['gh', 'repo', 'create', slug, '--private'], cwd=root, capture_output=True).returncode
