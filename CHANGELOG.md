@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a chat's Decide card no longer makes the history jump as it hides or comes back on scroll, and a tap on the Decide pill opens the card and keeps it open (B893).
 - Added: device invites and passkeys on Runner Home: with Home's key, `POST /passkeys/invite` makes a one-time invite link (about fifteen minutes) for named projects; opening it on a phone or laptop makes a passkey there (Face ID, Touch ID, Android) and signs the device in by a session cookie. A device sees only the projects it was given; `/passkeys` lists devices and `/passkeys/remove` removes one; `/sign-in` signs a device in again (F525b).
 - Added: sign-in mode: first setup asks once, on the run page or at the first `run` in a terminal, who can open the run page (anyone on the network, only this machine, or invited devices only; Enter picks only this machine) (F525a).
 - Added: a test that on Windows the run page's terminal tab uses ttyd (a winget one off PATH too) and otherwise says how to install it; checked on a Windows laptop with winget's ttyd (F146a).
