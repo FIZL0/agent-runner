@@ -530,7 +530,7 @@ def snapshot(up: bool | None = None, now: float | None = None, log_n: int = LOG_
     fix = fixups(st, ls)
     rel_ask = release_ask(releases)  # F186
     return {**controls_shown(bool(up), run, fix), 'run': run, 'fixups': fix,
-            'project': S.project(), 'at': dt.datetime.fromtimestamp(now).isoformat(timespec='seconds'),
+            'project': __import__('agent_runner.control', fromlist=['run_label']).run_label(), 'at': dt.datetime.fromtimestamp(now).isoformat(timespec='seconds'),
             'up': up, 'status': status_rows(up, st, '\n'.join(x for x in (progress, release, tools_line(tools)) if x), login),
             'tools': tools, 'tool_names': project_tools(), 'untils': until_rows(ls, titles),  # F427d
             'slots': slots, 'sessions': sessions, 'sessions_note': '',

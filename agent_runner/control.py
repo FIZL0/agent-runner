@@ -184,11 +184,22 @@ def control_title(ask: str = '', images: list[str] | tuple = ()) -> str:
     return attached_name(images[0])[:40]
 
 
+def run_label() -> str:
+    """F555: this runner's name for people: the repo's, then its [run] project when several run on one repo
+    ("agent-runner · web"), so two projects' run pages and control sessions tell apart."""
+    from agent_runner import state
+    try:
+        project = state.C.project if state.C else ''
+    except Exception:  # noqa: BLE001 - no config loaded yet
+        project = ''
+    return f'{ROOT.name} · {project}' if project else ROOT.name
+
+
 def control_name(n: int, ask: str = '', images: list[str] | tuple = ()) -> str:
     """Control session `n`'s name in the Claude apps (B25): "<repo> · N · <title>" when opened with an ask
     (`control_title`; N kept so higher is newer and `attach cN` still matches), else "<repo> · control N"."""
     title = control_title(ask, images)
-    return f'{ROOT.name} · {n} · {title}' if title else f'{ROOT.name} · control {n}'
+    return f'{run_label()} · {n} · {title}' if title else f'{run_label()} · control {n}'
 
 
 CONTROL_N_ENV = 'AGENT_RUNNER_CONTROL'  # F29: a control session's number, in its tools' environment
@@ -205,14 +216,14 @@ def control_summary_name(n: int, summary: str) -> str:
     words = ' '.join(str(summary or '').replace('"', ' ').replace('`', ' ').split()).split(' ')
     if (m := SUMMARY_TASK_RE.match(words[0])):
         rest = control_title(' '.join(words[1:]))
-        return ' · '.join(x for x in (ROOT.name, m[1], rest) if x)
+        return ' · '.join(x for x in (run_label(), m[1], rest) if x)
     title = control_title(' '.join(words))
-    return f'{ROOT.name} · {n} · {title}' if title else ''
+    return f'{run_label()} · {n} · {title}' if title else ''
 
 
 def control_base_name(n: int) -> str:
     """F32: control session `n`'s name with no ask of its own yet: "<repo> · N" (after /new or /clear)."""
-    return f'{ROOT.name} · {n}'
+    return f'{run_label()} · {n}'
 
 
 def control_given(n: int) -> str:
@@ -1208,7 +1219,7 @@ def control_server_argv() -> list[str]:
     pre-creates no session (NO_PRECREATE): Claude Code keeps that one when the server stops, and every later
     server in the same folder adopts it, so one old chat would come back in every run."""
     exe = plat.exe(C.run['agent'])
-    return [exe, 'remote-control', '--spawn', 'same-dir', '--name', f'{ROOT.name} · control',
+    return [exe, 'remote-control', '--spawn', 'same-dir', '--name', f'{run_label()} · control',
             '--permission-mode', 'bypassPermissions',
             *([NO_PRECREATE] if server_can(exe, '[no-]create-session-in-dir', NO_PRECREATE) else []),
             *(['--settings', str(control_settings())] if server_takes_settings(exe) else [])]
@@ -1304,10 +1315,10 @@ def keep_control_server(off: threading.Event | None = None, before: threading.Th
                     return
             pid = proc.pid
             pidf.write_text(str(pid), encoding='utf-8')
-            rc_record('server', f'{ROOT.name} · control', pid, os.getpid())  # B12
-            log(f'control: control server up as "{ROOT.name} · control" at {REMOTE_URL} (pid {pid})')
+            rc_record('server', f'{run_label()} · control', pid, os.getpid())  # B12
+            log(f'control: control server up as "{run_label()} · control" at {REMOTE_URL} (pid {pid})')
         else:  # adopted from an earlier run: this run's now (B12: the start's sweep leaves it to us)
-            rc_record('server', f'{ROOT.name} · control', pid, os.getpid())
+            rc_record('server', f'{run_label()} · control', pid, os.getpid())
         began = time.monotonic()
         while (proc.poll() is None) if proc else plat.alive(pid):
             if off and off.is_set():
@@ -1345,7 +1356,7 @@ def server_stale(args: list[str] | None) -> bool:
 
 def end_server(pid: int, proc: sp.Popen | None = None) -> None:
     """F202a: the settings turned the control server off: end it and wait for its teardown, which archives its entry."""
-    name = f'"{ROOT.name} · control"'
+    name = f'"{run_label()} · control"'
     plat.terminate(pid)
     end = time.monotonic() + RC_TEARDOWN
     while (up := (proc.poll() is None) if proc else plat.alive(pid)) and time.monotonic() < end:

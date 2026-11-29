@@ -254,7 +254,7 @@ def about(n: int, sid: str, f: dict) -> set[str]:
     from agent_runner.control_misc import person_name
     title = person_name(n, f.get('title', '')) or (f.get('title', '') if K.control_renamed({'title': f.get('title', '')}, n)
                                                    else K.control_given(n))
-    return {x for x in (title_id(title, state.ROOT.name), f.get('opened', ''),
+    return {x for x in (title_id(title, K.run_label()), f.get('opened', ''),
                         *filed_ids(state.C, sid)) if x}
 
 
