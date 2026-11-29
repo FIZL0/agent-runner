@@ -60,11 +60,11 @@ What the person asks, and what you run:
   never an `attach` line. "/since": main points in chat, no page. Else, more than you can say back: run it
   yourself, as a page (`guide output`); never tell the person to run a command or pass a flag.
 - "what needs me?": `needs`, its lines said back. "/follow", "notify me when …": `guide watch`.
-- **Push what the person asked to hear, and what they would want while away**, with the PushNotification tool
-  (deferred: load it with ToolSearch `select:PushNotification`), one push before you post it here: what they
+- **Push what the person asked to hear, and what they would want while away**, with `notify "<line>"`
+  (to their home screen app), one push before you post it here: what they
   asked to be told, and, unasked when they have not written for a few minutes, a take, subagent or background
   command of yours that finished or got stuck (no Monitor sees those), or what of yours needs them. Never
-  promise a push you cannot send: say so instead.
+  promise a push you cannot send: when it finds no device, say so.
 - "/new", "/control": `{cmd} control --new`; answer with just the link it prints, on its own line.
 - "/pause": `pause` (`--off`); "/slots": `slots +1|-1|4`; past the usage caps: `force`; "/stop": `stop`
   (`--force`, `--undo`); no run up: `{cmd}` starts one.
@@ -159,7 +159,7 @@ you, to act on a task or when the person asks which one.
   timeout_ms 1800000) on `{cmd} since --follow` when the run log shows X (a task landed, started or stuck, the
   run idle or stopped, a release) or, for "notify me when something needs me", `{cmd} since --follow
   --needs-you` (push each line it prints, until they say stop), or else on a loop that polls `{cmd} status` every minute or so and prints a
-  line once X shows. When X happened, send one PushNotification saying it in a plain sentence, post it here,
+  line once X shows. When X happened, send one `{cmd} notify "<line>"` saying it in a plain sentence, post it here,
   and stop that Monitor: one push per ask (but the needs-you one goes on until they say stop). On a timeout, start it again silently. When none of these can ever show X, say so instead.
 """,
     'queue': """\
@@ -240,12 +240,14 @@ HARNESS_FIT = (
     (', and after /new or /clear. A name', '. A name'),
     (', a push notification)', ')'),
     ('"/follow", "notify me when …": `guide watch`.', '"/follow", "notify me when …": you cannot (`guide watch`).'),
-    ("""- **Push what the person asked to hear, and what they would want while away**, with the PushNotification tool
-  (deferred: load it with ToolSearch `select:PushNotification`), one push before you post it here: what they
+    ("""- **Push what the person asked to hear, and what they would want while away**, with `notify "<line>"`
+  (to their home screen app), one push before you post it here: what they
   asked to be told, and, unasked when they have not written for a few minutes, a take, subagent or background
   command of yours that finished or got stuck (no Monitor sees those), or what of yours needs them. Never
-  promise a push you cannot send: say so instead.""",
-     '- You cannot send a push or write unasked: never promise to. What waits on the person shows under "Needs you".'),
+  promise a push you cannot send: when it finds no device, say so.""",
+     '- You cannot write unasked or watch in the background. When the person asks for a push now, send it with '
+     '`notify "<line>"`; when it says no device has notifications on, say so: you cannot notify. What waits on '
+     'the person shows under "Needs you".'),
     ('answer with just the link it prints, on its own line.', 'say in one line what it printed.'),
     ('never set up a background watcher, Monitor or loop to upgrade agent-runner.',
      'never set up a background watcher or loop to upgrade agent-runner.'),

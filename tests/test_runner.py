@@ -6748,8 +6748,8 @@ def test_control_push_when_asked():
     from agent_runner.guide import CONTROL
     text = ' '.join(control_text().split())
     part = text.split('Push what the person asked to hear', 1)[-1].split(' - ', 1)[0]
-    check('Push what the person asked to hear' in text and 'PushNotification' in part
-          and 'ToolSearch `select:PushNotification`' in part, 'the brief says to push, loading the tool via ToolSearch', part)
+    check('Push what the person asked to hear' in text and 'notify "<line>"' in part
+          and 'PushNotification' not in part, 'F540: the brief says to push with run notify', part)
     check('subagent' in part and 'take' in part and 'no Monitor sees those' in part,  # B98: worded shorter
           'a "notify me" ask on its own background work (subagent, take) is pushed when it reports', part)
     check('finished or got stuck' in part and 'needs them' in part and 'not written for a few minutes' in part,
@@ -6929,7 +6929,7 @@ def test_release_push(repo: Path):
         git(repo, 'reset', '-q', '--hard', base)
     text = ' '.join(control_text().split())
     part = text.split('"notify me when X"', 1)[-1].split(' - ', 1)[0]
-    check('"notify me when X"' in text and 'since --follow' in part and 'PushNotification' in part
+    check('"notify me when X"' in text and 'since --follow' in part and 'notify "<line>"' in part
           and 'stop that Monitor' in part and 'say back in one line what you will watch for' in part,
           'the control brief covers "notify me when": watch, push once, stop, and say what it watches for', text)
 

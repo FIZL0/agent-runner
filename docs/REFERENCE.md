@@ -326,6 +326,11 @@ Runner Home's Settings have Notifications too: Home serves its own `sw.js`, `pus
 `push/seen`, keeps its keys and subscriptions in `<config>/home-web-push.json`, and every 15 s looks at the snapshot of
 each project whose run is up; a push names the project and opens its item in that project's app (`p/KEY/#item`).
 
+`run notify "<line>"` (F540) pushes one line, from any agent or provider, to every device subscribed on the run's page
+or Runner Home; a tap opens the run page. With no device subscribed it prints `Cannot notify: no device has
+notifications on …` and exits 1. Control sessions use it for "notify me when …" (`guide watch`) and what the person
+asked to hear.
+
 Runner Home restarts itself when agent-runner's package files change on disk (an upgrade or a clone's pull, same
 version or not), once the change holds over two 5 s looks. It re-execs in place, never while a request or terminal
 tunnel is open; runs' event streams end when only those are left, and pages reconnect by themselves. On Windows, which
