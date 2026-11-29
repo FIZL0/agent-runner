@@ -188,5 +188,15 @@ def test_stopping_card_f472(tmp: Path) -> None:
     check(on['stop_now']['confirm'], 'Stop now asks first')
 
 
+def test_start_forced_b897(tmp: Path) -> None:
+    from agent_runner import cmds, loop
+    eq(U.run_control_of('start')['argv'], (), 'Start the run runs bare agent-runner')
+    argv = cmds.background_argv()
+    eq(argv[-2:], ['run', '--force'], 'bare agent-runner starts the run past the usage caps')
+    check('--force' in Path(loop.__file__).read_text(encoding='utf-8'), 'run takes --force')
+    with mock.patch.object(loop, 'FORCED', [False]):
+        check(loop.capped(True) is None, 'forced, no cap holds a slot back')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_run_controls), in_tmp(test_row_actions), in_tmp(test_no_run_f402c1), in_tmp(test_taken_row_f455b), in_tmp(test_stopping_card_f472)]))
+    raise SystemExit(report([in_tmp(test_start_forced_b897), in_tmp(test_run_controls), in_tmp(test_row_actions), in_tmp(test_no_run_f402c1), in_tmp(test_taken_row_f455b), in_tmp(test_stopping_card_f472)]))

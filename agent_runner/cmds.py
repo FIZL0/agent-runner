@@ -473,8 +473,10 @@ def cmd_stop(argv: list[str], prog: str = f'{RUNNER} stop') -> int:
 
 
 def background_argv() -> list[str]:
-    """What bare `agent-runner` starts as a detached process: the run, its slots hidden (as every run's are)."""
-    return [*runner_cmd(), 'run']
+    """What bare `agent-runner` starts as a detached process: the run, its slots hidden (as every run's are).
+    B897: only a person starts it (bare, the run page's Start, Home's start, the picker), and that means go: the
+    run starts tasks past the usage caps (`run --force`) rather than come up idle on a cap."""
+    return [*runner_cmd(), 'run', '--force']
 
 
 def remote_ready(tty: bool | None = None, ask=input) -> bool:

@@ -1054,7 +1054,7 @@ def test_utf8_streams():
 def test_background(repo: Path):
     print('bare agent-runner: the run as a detached process, its slots hidden, on every OS')
     R.init(repo)
-    eq(R.background_argv()[-1], 'run', 'C26: the run, its slots hidden, as every run is')
+    eq(R.background_argv()[-2:], ['run', '--force'], 'C26: the run, its slots hidden; B897: past the caps')
     with mock.patch.dict(os.environ, {'CLAUDE_CODE_CHILD_SESSION': '1', 'CLAUDE_CODE_SESSION_ID': 's1',
                                       'CLAUDE_CODE_MESSAGING_TOKEN': 't', 'CLAUDE_CONFIG_DIR': '/c'}):
         R.drop_session_env()

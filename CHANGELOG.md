@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: starting the run by hand (bare `agent-runner`, the run page's Start the run, Home's start) starts tasks past the usage caps for that run, instead of coming up idle on a reached cap (B897).
+
 ## 0.92.0 (2026-12-02)
 
 - Added: Runner Home's Devices page invites a phone or browser to sign in with a passkey (name, projects, link and QR code), and lists and removes sign-in devices (F543).
