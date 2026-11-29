@@ -1250,5 +1250,15 @@ def test_chat_opens_open_chat_f209c1(tmp: Path) -> None:
     eq(o['posted'], [], 'nothing is posted')
 
 
+def test_slot_badge_bug4(tmp: Path) -> None:
+    """BUG4: a Now row's slot badge (.who) carries the slot's name, drawn in the page's text colour."""
+    page = W.PAGE.read_text(encoding='utf-8')
+    check('<span class="who">${esc(s.name)}</span>' in page, 'the badge holds the slot name')
+    rule = page.split('\n.who{', 1)[1].split('}', 1)[0]
+    for part in ('color:var(--fg)', '-webkit-text-fill-color:currentColor', 'white-space:nowrap'):
+        check(part in rule, f'.who has {part}')
+    check('display:grid' not in rule, '.who is no grid over its bare text')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1)]))
+    raise SystemExit(report([in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1)]))

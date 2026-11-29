@@ -31,7 +31,7 @@
 .row{display:flex;align-items:center;gap:12px;min-width:0}
 .grow{flex:1;min-width:0}
 .ell{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.who{width:34px;height:34px;border-radius:var(--r-m);background:var(--bubble);display:grid;place-items:center;font:600 12px var(--sans);color:var(--muted);flex:none}
+.who{width:34px;height:34px;border-radius:var(--r-m);background:var(--bubble);display:inline-flex;align-items:center;justify-content:center;font:600 12px/1 var(--sans);color:var(--fg);-webkit-text-fill-color:currentColor;white-space:nowrap;overflow:visible;flex:none}  /* BUG4: the slot's name (s1) shows in its square: the text drawn in the page's own colour, not a button's fill */
 .status{font-size:var(--fs-s);color:var(--accent);display:inline-flex;align-items:center;gap:6px}
 .quote{font:400 15px/1.45 var(--serif);color:var(--fg);border-left:2px solid var(--line2);padding-left:10px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
