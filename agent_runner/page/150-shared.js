@@ -143,6 +143,7 @@ function termKeysToBox(){
   w._keysToBox=true;
   const toBox=()=>{const ta=document.querySelector('[data-in]');if(ta){ta.focus({preventScroll:true});return ta}return null};
   w.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();try{w.document.activeElement.blur()}catch(_){}window.focus();return}  // Esc never reaches the agent: it only leaves for normal mode
     if(e.ctrlKey||e.metaKey||e.altKey||['Shift','Control','Meta','Alt','CapsLock'].includes(e.key))return;
     e.preventDefault();e.stopImmediatePropagation();
     const ta=toBox();if(!ta)return;
