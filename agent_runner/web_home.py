@@ -150,6 +150,13 @@ def start_web(only: bool = False) -> WebServer | None:
     if not r.get('web', True) or os.environ.get('AGENT_RUNNER_NO_WEB'):
         page_https.left_over()
         return None
+    if not only:  # F546: Home's page lists every run on this device
+        from agent_runner.config import main_checkout
+        from agent_runner.home import note_run
+        try:
+            note_run(main_checkout(Path(S.C.root)))
+        except (OSError, SystemExit):
+            pass
     from agent_runner.ui_model import SETTINGS_AT, settings_start
     if not only and not SETTINGS_AT[0]:  # F202a: a run took it as it read its settings
         settings_start()  # F166
