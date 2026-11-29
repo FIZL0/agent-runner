@@ -411,7 +411,7 @@ def test_two_projects_f545(tmp: Path) -> None:
     repo = project(tmp)
     for p, b in (('a', 'alpha'), ('b', 'beta')):
         git(repo, 'branch', b)
-        (repo / f'runner.{p}.toml').write_text(f'[run]\nproject = "{p}"\n[git]\nmaster_branch = "{b}"\n')
+        (repo / f'runner.{p}.toml').write_text(f'[run]\nproject = "{p}"\n[git]\nmaster_branch = "{b}"\n[plan]\nrepo = "../plan-{p}.git"\n')
     cs = {}
     for p in ('a', 'b'):
         with mock.patch.dict(os.environ, {'AGENT_RUNNER_PROJECT': p, 'AGENT_RUNNER_HOME': str(tmp / 'runs')}):
@@ -419,6 +419,8 @@ def test_two_projects_f545(tmp: Path) -> None:
             eq(c.project, p, f'{p}: its project name')
             eq(c.home.name, p, f'{p}: its own home')
             eq(c.notes('x.log'), repo / '.runner' / p / 'x.log', f'{p}: its own notes')
+    check(cs['a'].plan_repo.endswith('plan-a.git') and cs['b'].plan_repo.endswith('plan-b.git'), 'each its own plan repo')
+    check(cs['a'].slots_dir != cs['b'].slots_dir, 'slot worktrees apart')
     eq(cs['a'].master_branch, 'alpha', 'a: its branch')
     eq(cs['b'].master_branch, 'beta', 'b: its branch')
     da, db = CF.land_dir(cs['a']), CF.land_dir(cs['b'])

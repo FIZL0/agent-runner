@@ -243,7 +243,7 @@ def land(tid: str, branch: str, merged: str) -> str | None:
     ref = renumber_doubles(merged, 'HEAD', tid, at)
     while git('merge', '-q', *msg, ref, **task_env(tid)).returncode and \
             git('rev-parse', '--verify', '-q', 'MERGE_HEAD').returncode:
-        if C.land_edited == 'wip' and at == ROOT and time.time() - t0 > LAND_WAIT_WIP and move_edits_aside(tid):
+        if C.land_edited == 'wip' and not C.project and time.time() - t0 > LAND_WAIT_WIP and move_edits_aside(tid):
             continue
         if time.time() - t0 > LAND_WAIT:
             return f'{EDITED} to files the merge changes'

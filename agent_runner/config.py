@@ -622,6 +622,7 @@ def land_dir(c: 'Config') -> Path:
             return at
     d = c.home / 'land'
     d.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(['git', 'worktree', 'prune'], cwd=str(main), capture_output=True)  # a deleted one holds no branch
     r = subprocess.run(['git', 'worktree', 'add', '-q', str(d), branch], cwd=str(main), capture_output=True, text=True)
     if r.returncode:
         raise SystemExit(f'agent-runner: cannot make the landing worktree {d} on {branch}: {r.stderr.strip()}')
