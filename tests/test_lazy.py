@@ -163,8 +163,18 @@ def test_switch_keeps_normal():
     check('lazyOn()' in blk, 'B894: only in the lazyrunner layout')
 
 
+def test_run_keys_work_only():
+    # FIX6: the run keys and R fire only on the Work page (view 'plan'); elsewhere a toast says where they work
+    has(JS, r"const lazyOnWork=\(\)=>'plan'===S\.view&&!S\.thread;", 'FIX6: the Work page is view plan with no chat shown')
+    run = JS.split('function lazyRunKey(k){')[1].split('}')[0]
+    check(run.strip().startswith("if(!lazyOnWork())return toast(`${k}: on the Work page`)"),
+          'FIX6: a run key off the Work page only shows a toast')
+    has(JS, r"R:\(\)=>!lazyOnWork\(\)\?toast\('R: on the Work page'\)", 'FIX6: R off the Work page only shows a toast')
+    has(JS, r"lazyOnWork\(\)\?lazyRunKeys\(\):\[\]", 'FIX6: the ? sheet lists the run keys only on the Work page')
+
+
 def main() -> int:
-    return report([test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
+    return report([test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
 
 
 if __name__ == '__main__':

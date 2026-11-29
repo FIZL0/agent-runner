@@ -59,7 +59,7 @@ function lazyPageKey(e){
   go();return true;
 }
 const lazyRunKeys=()=>LAZY_RUN_KEYS.map(k=>controlsOf('run').find(c=>c.tui===k)).filter(Boolean).map(c=>[c.tui,c.label]);
-SHEETS.lazykeys=()=>`<h2>Keys</h2>${(atAll()?LAZY_ALL_KEYS:LAZY_KEYS).concat(lazyRunKeys(),LAZY_ROW_KEYS).map(([k,w])=>`<div class="it setrow"><span class="grow">${esc(w)}</span><span class="k">${esc(k)}</span></div>`).join('')}<div class="btns"><button class="btn" data-closesheet>Done</button></div>`;
+SHEETS.lazykeys=()=>`<h2>Keys</h2>${(atAll()?LAZY_ALL_KEYS:LAZY_KEYS).concat(lazyOnWork()?lazyRunKeys():[],LAZY_ROW_KEYS.filter(([k])=>k!=='R'||lazyOnWork())).map(([k,w])=>`<div class="it setrow"><span class="grow">${esc(w)}</span><span class="k">${esc(k)}</span></div>`).join('')}<div class="btns"><button class="btn" data-closesheet>Done</button></div>`;
 document.addEventListener('change',e=>{const t=e.target, k=t.dataset&&t.dataset.uiset;if(k)uiSet(k,t.type==='checkbox'?t.checked:t.value)});
 /* what j and k move between: the panels' rows in the sidebar */
 const lazyRows=()=>(atAll()?lazyAllRows():[...$('sidein').querySelectorAll('button[data-view],[data-thread],[data-new]')]).filter(b=>b.offsetParent);
@@ -148,7 +148,7 @@ document.addEventListener('keydown',e=>{
     a:lazyAnswer,d:()=>lazyRowAct('drop'),p:()=>lazyRowAct('park'),
     J:()=>lazyGrip(1),K:()=>lazyGrip(-1),e:()=>lazyRowAct('edit'),n:()=>lazyPress('[data-about="new"]','3'),
     g:()=>lazyRowAct('changes')||lazyRowAct('diff'),r:lazyRename,o:()=>{const a=document.activeElement;if(a&&a!==document.body)a.click()},
-    R:()=>((S.snap&&S.snap.release_acts)||[]).includes('release_wait')?lazyCtl('release_wait'):toast('R: no release to start now',true)}[k]
+    R:()=>!lazyOnWork()?toast('R: on the Work page'):((S.snap&&S.snap.release_acts)||[]).includes('release_wait')?lazyCtl('release_wait'):toast('R: no release to start now',true)}[k]
     ||(/^[1-7]$/.test(k)?()=>lazyPanel(k):LAZY_RUN_KEYS.includes(k)?()=>lazyRunKey(k):null);
   if(!go)return;
   e.preventDefault();go();
