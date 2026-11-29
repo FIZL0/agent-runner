@@ -190,7 +190,7 @@ class Claude:
                                           # inputNeededNotifEnabled is not here, as Claude Code only sends it to
                                           # the server from /config, so --settings never reaches the push)
                                           **({'agentPushNotifEnabled': False}
-                                             if remote_slots_on() and silent() is not False else {})})]
+                                             if remote_slots_on() else {})})]  # F564: slots always silent
 
     def cmd(self, prompt: str, pf: Path, sid: str, flags: list[str]) -> str:
         """sh reads the prompt file into the one argument (a long command line is refused). Past
@@ -591,8 +591,8 @@ def slot_env(n: int | None) -> list[str]:
     env += [f'{k}={os.environ[k]}' for k in C.run['pass_env'] if k in os.environ]
     env += shared_env() if n is None else [e.format(n=n, slots=SLOTS) for e in C.run['slot_env']]
     env += [f'{k}={v}' for k, v in no_push.env({**os.environ, **env_vars(env)}).items()] if C.no_push else []  # F400
-    return env + ([f'{PRESENCE_ENV}={quiet_file("slots")}'] if n is not None and remote_slots_on() and silent() is not False
-                  else [])
+    return env + ([f'{PRESENCE_ENV}={quiet_file("slots")}'] if n is not None and remote_slots_on()
+                  else [])  # F564: a slot never pushes; [run] silent is for control sessions
 
 
 # While the file it names exists, Claude Code pulses "client present" just before each push-triggering state

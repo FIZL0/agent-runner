@@ -67,16 +67,16 @@ n = len(sent)
 eq(p.notice({**snap2, 'lately': [{'id': 'F3', 'kind': 'landed', 'title': 'Done thing'}]}), 0, 'none while the page is visible')
 eq(len(sent), n, 'nothing sent')
 p.seen(False)
-eq(p.notice({**snap2, 'lately': [{'id': 'F3', 'kind': 'landed', 'title': 'x'}, {'id': 'F4', 'kind': 'landed', 'title': 'Y'}]}), 1,
-   'a finished task pushes once the page is away')
+eq(p.notice({**snap2, 'lately': [{'id': 'F3', 'kind': 'landed', 'title': 'x'}, {'id': 'F4', 'kind': 'landed', 'title': 'Y'}]}), 0,
+   'F564: a finished task sends no push')
 
-# F529: a stuck task and a release out push too, the release once (not also as a finished task)
+# F529: a stuck task pushes; F564: a release out does not
 snap3 = {**snap2, 'lately': snap2.get('lately', []), 'needs': snap2['needs'] + [{'id': 'F5', 'label': 'BLOCKED', 'title': 'Login', 'ask': 'Log in again'}]}
 eq(p.notice(snap3), 1, 'a stuck task pushes')
 check('Stuck: F5 Login' in json.dumps(W.items(snap3)), 'it says it is stuck', W.items(snap3))
 snap4 = {**snap3, 'lately': [{'id': 'V1', 'kind': 'landed', 'title': 'Release'}], 'past_releases': [{'id': 'V1', 'title': 'Release 1.2.0'}]}
-eq(p.notice(snap4), 1, 'a release out pushes once')
-eq(W.items(snap4).get('release-V1'), 'Release 1.2.0 is out', 'it names the version')
+eq(p.notice(snap4), 0, 'a release out sends no push')
+eq(list(W.items(snap4)), ['need-F1', 'need-B2', 'need-F5'], 'only Needs you items')
 
 codes['https://push.example/one'] = 410
 p.notice({**snap2, 'needs': snap2['needs'] + [{'id': 'F9', 'ask': 'new'}]})

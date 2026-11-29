@@ -1178,8 +1178,8 @@ def test_remote_auto(tmp: Path):
         check(R.PRESENCE_ENV not in R.env_vars(R.slot_env(2)), 'a local slot has none')
         check('agentPushNotifEnabled' not in R.agent_flags('sid-q', 'opus', 30)[-1], 'nor the settings')
     with mock.patch.dict(R.C.run, {'remote_slots': 'always', 'silent': False}):
-        check(R.PRESENCE_ENV not in R.env_vars(R.slot_env(2)), 'silent = false: a remote slot has no presence file')
-        check('agentPushNotifEnabled' not in R.agent_flags('sid-q', 'opus', 30)[-1], 'nor the push settings')
+        check(R.PRESENCE_ENV in R.env_vars(R.slot_env(2)), 'F564: silent = false still leaves a remote slot quiet')
+        check('agentPushNotifEnabled' in R.agent_flags('sid-q', 'opus', 30)[-1], 'and its push tool off')
     # C20: [run] silent is true or false, default false; the quiet launch's 'launch' reads as false, said once
     for v, want in (('true', True), ('false', False)):
         (repo / 'runner.toml').write_text(f'[run]\nsilent = {v}\n', encoding='utf-8')
