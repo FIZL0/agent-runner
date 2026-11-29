@@ -38,9 +38,6 @@ def two_runs_on_one_page():
     eq(rows['alpha']['needs'], 2, "alpha's needs-you count")
     check(rows['beta']['page'].startswith('p/'), "a link to beta's run page", rows['beta']['page'])
     H.remove_project(str(b))
-    reg = H.load_registry()
-    reg['hidden'].append(str(b.resolve()))
-    H.save_registry(reg)
     check(not H.note_run(b), 'a project the person removed from Home is not listed again')
 
 
