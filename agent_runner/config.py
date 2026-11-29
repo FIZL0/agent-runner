@@ -108,6 +108,8 @@ DEFAULTS: dict = {
                                 # '' = the whole `test` every time
         'done_test': '',        # what `done` runs before its commit in place of `test`, on a docs-only diff
                                 # too (a build, an audit); a merge still runs `test` / `test_since`. '' = `test`
+        'affected_tests': '',   # what `done` runs in place of `test`, given the changed files ({files}, else
+                                # appended; also $AGENT_RUNNER_CHANGED); a merge still runs the full `test`. '' = off
         'full_every_hours': 24, # with test_since: the whole `test` again once none has passed for this long; 0 = never
         'slots': 3,             # tasks (agent sessions) at once; `agent-runner slots N` changes a running run
         'agent': 'claude',      # the Claude Code executable that runs a session (or a wrapper around it)
@@ -273,6 +275,7 @@ DEFAULTS: dict = {
         'pr': False,            # PR mode: each finished task is a pull request on GitHub that a person merges; the runner
                                 # never merges and never pushes the shared branch. Needs [plan] repo and branch
                                 # protection there that its token cannot bypass; refused with [run] approve. Next run
+        'pr_reviewer': '',      # PR mode: the GitHub login asked to review each pull request; empty: nobody (F547)
         'pr_max': 5,            # PR mode: no new task starts while this many pull requests are open; 0: no limit
         'land_edited': 'wait',  # a tested merge blocked by uncommitted edits in the main checkout: "wait" for them,
                                 # or "wip": after LAND_WAIT_WIP move them to a wip/main-checkout-<time> branch and land
@@ -1038,6 +1041,11 @@ class Config:
     def pr(self) -> bool:
         """F419: PR mode, `[git] pr`: a finished task is a pull request, and nothing merges or pushes the shared branch."""
         return bool(self.raw['git']['pr'])
+
+    @property
+    def pr_reviewer(self) -> str:
+        """F547: the GitHub login a PR-mode pull request asks to review it; '' asks nobody."""
+        return str(self.raw['git'].get('pr_reviewer') or '').strip().lstrip('@')
 
     @property
     def pr_max(self) -> int:

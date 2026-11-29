@@ -540,8 +540,9 @@ def _open(rec: dict, ls: list[str], branch: str, gh: ci.Gh) -> str:
             return _why(r)
         rec['pushed'] = rec['head']
         return ''
+    who = ('--reviewer', S.C.pr_reviewer) if S.C.pr_reviewer else ()  # F547
     r = gh('pr', 'create', '--repo', repo, '--base', branch, '--head', rec['branch'], '--title', title(rec, ls),
-           '--body-file', str(f))
+           '--body-file', str(f), *who)
     if r.returncode or not (m := re.search(r'https://\S+/pull/(\d+)', r.stdout)):
         return _why(r)
     rec.update(number=int(m[1]), url=m[0], pushed=rec['head'], state='OPEN', at=time.time())

@@ -801,6 +801,8 @@ Limits and display:
   requests is on): while that many pull requests are open on GitHub, no new task starts. Closed, merged and
   not-yet-opened (collecting) ones do not count. Tasks already running finish and open theirs, so there can be more
   than `pr_max`.
+- `[git] pr_reviewer` (default empty: nobody; applies live): the GitHub login asked to review each new pull request
+  (`gh pr create --reviewer`); a leading `@` is dropped.
 - Sessions that go on are not new tasks: feedback on an open pull request, an answered ask, a wait for a shared tool
   that ended.
 - A task `after` one with an open pull request waits until that is merged; it never starts on its branch (parts of one
@@ -1769,7 +1771,8 @@ A merge skips the gate only when `task/<ID>` is the very tree `done`'s gate pass
 `refs/agent-runner/tested/<ID>`) and the merge differs from it only in `[run] untested` files. After `done
 --no-test`, commits made after `done`, or a session that never ran it, the merge is tested. With `[run]
 done_test` set, the commit `done` made is also marked `refs/agent-runner/done-test/<ID>`, which a merge does
-not count as a gate pass: the merge runs `test` (or `test_since`) even on that exact tree.
+not count as a gate pass: the merge runs `test` (or `test_since`) even on that exact tree. `[run] affected_tests`
+(F549) is the same: `done` runs it with the changed files in place of `test`, and the merge runs the whole gate.
 
 Docs-only changes skip the gate, decided by the diff and not the task's letter (a D task that touches code is
 tested; a B fix that only edits the README is not). When every file a merge changes on the shared branch (all
@@ -2065,6 +2068,7 @@ push_merge = true         # push the shared branch after each tested merge
 land_edited = "wait"      # a tested merge held by uncommitted edits in the main checkout: "wait" for them, or
                           # "wip": move them to a wip/main-checkout-<time> branch and land (see Stopping a run)
 pr = false                # true: a finished task is a pull request on GitHub that a person merges (### PR mode)
+pr_reviewer = ""          # PR mode: the GitHub login asked to review each pull request; empty: nobody
 pr_max = 5                # PR mode: no new task starts while this many pull requests are open; 0: no limit
 no_push = false           # true: the runner pushes nothing and git refuses a push in every session (### No-push policy)
 
@@ -2097,6 +2101,7 @@ tiers = {}                # [models.tiers.<provider>]: what opus, sonnet and hai
 [run]
 test = ""                 # the gate, run by `done` and on every merge, e.g. "make test"
 test_since = ""           # a merge's gate on what changed since {base}, e.g. "make test-since REV={base}"
+affected_tests = ""       # what `done` runs in place of `test`, given the changed files: {files} in it is replaced by them (shell-quoted), else they are appended; also in $AGENT_RUNNER_CHANGED, one per line; not run with no changed files; done_test wins when both are set; a merge still runs the full `test`; "" = off
 done_test = ""            # what `done` runs before its commit in place of `test`, on a docs-only diff too, e.g. "make build && make audit"; a merge still runs `test`; "" = `test`
 full_every_hours = 24     # with test_since: the whole `test` once none has passed for this long; 0 = never
 slots = 3

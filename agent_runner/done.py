@@ -17,6 +17,9 @@ fails too, it refuses until the task is blocked.
 `[run] done_test` (F178) is what `done` runs in place of the test gate, on a docs-only diff too; the merge still
 runs the gate, so a pass of it alone never lets a merge skip it.
 
+`[run] affected_tests` (F549) is what `done` runs in place of the test gate, given the files the work changed
+(`{files}` in it, else appended; also `$AGENT_RUNNER_CHANGED`); like done_test, the merge still runs the whole gate.
+
 A diff that is docs only (every file the worktree changes since the shared branch matches `[run] docs_files`)
 skips the gate: `done` says 'docs only, gate skipped' and runs `[run] docs_check` instead, if one is set.
 
@@ -71,9 +74,10 @@ MAX_FAILS = 3  # failed gates a task gets in one worktree; a fourth runs only on
 __all__ = ['gate', 'main', 'PROG']
 
 
-def gate(cwd: Path, key: str = 'test', full: bool = False, env: dict | None = None) -> tuple[int, str]:
-    """Run `[run] <key>` in `cwd`; (exit code, last lines of its output, or all of it). (0, '') when not set."""
-    cmd = cfg(cwd).run[key]
+def gate(cwd: Path, key: str = 'test', full: bool = False, env: dict | None = None,
+         cmd: str | None = None) -> tuple[int, str]:
+    """Run `[run] <key>` (or `cmd`) in `cwd`; (exit code, last lines of its output, or all of it). (0, '') when not set."""
+    cmd = cmd if cmd is not None else cfg(cwd).run[key]
     if not cmd:
         return 0, ''
     rc, out = shell(cmd, cwd, env, cfg(cwd).run['command_timeout'])
@@ -81,6 +85,13 @@ def gate(cwd: Path, key: str = 'test', full: bool = False, env: dict | None = No
         return 124, f'`{cmd}` ran past [run] command_timeout ({cfg(cwd).run["command_timeout"]}s): counted as failing'
     out = out.strip()
     return rc, out if full else '\n'.join(out.splitlines()[-15:])
+
+
+def affected_cmd(template: str, files: list[str]) -> str:
+    """F549: `[run] affected_tests` with the changed files: in place of `{files}`, else appended (shell-quoted)."""
+    import shlex
+    quoted = ' '.join(shlex.quote(f) for f in files)
+    return template.replace('{files}', quoted) if '{files}' in template else f'{template} {quoted}'.rstrip()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -158,6 +169,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     a.docs = docs = bool(not a.no_test and c.run['test'] and docs_only(changed(cwd), c.run['docs_files']))
     own = c.run['done_test']  # F178: in place of `test`, whatever the diff is
+    affected = '' if own else c.run.get('affected_tests', '')  # F549
     if docs and not own:  # no tested ref either: the merge decides by its own diff
         print(DOCS_SKIP + (f' (docs check: {c.run["docs_check"]})' if c.run['docs_check'] else ''))
     capped = bool(a.blocked) and last_fail(fails_file(cwd, a.id))[0] >= MAX_FAILS  # B879
@@ -169,8 +181,13 @@ def main(argv: list[str] | None = None) -> int:
         merge_rows.mark_slot_gate(c, a.id, cwd, 'testing')
         try:
             content = '' if a.blocked else content_hash(cwd)  # before the gate: what it ran on, not what it wrote
-            key = 'done_test' if own else 'docs_check' if docs else 'test'
-            rc, tail = gate(cwd, key)
+            key = 'done_test' if own else 'docs_check' if docs else 'affected_tests' if affected else 'test'
+            if key == 'affected_tests':  # F549: only the tests the changed files touch; the merge runs them all
+                files = changed(cwd)
+                rc, tail = (gate(cwd, key, env={**os.environ, 'AGENT_RUNNER_CHANGED': '\n'.join(files)},
+                                 cmd=affected_cmd(affected, files)) if files else (0, ''))  # none: nothing to test
+            else:
+                rc, tail = gate(cwd, key)
             if own and docs and not rc and c.run['docs_check']:
                 key = 'docs_check'
                 rc, tail = gate(cwd, key)
@@ -195,12 +212,15 @@ def main(argv: list[str] | None = None) -> int:
                 last = f'Failed gate {n} of {MAX_FAILS}. Fix it, or commit what is solid and'
             block_why = '<why + what unblocks it>' if a.blocked or n < MAX_FAILS else BLOCK_WHY
             what = {'docs_check': f'The docs check (`{c.run["docs_check"]}`)',
-                    'done_test': f'[run] done_test (`{own}`)'}.get(key, 'The test gate')
+                    'done_test': f'[run] done_test (`{own}`)',
+                    'affected_tests': f'[run] affected_tests (`{affected}`)'}.get(key, 'The test gate')
             print(f'\n{what} failed: nothing ticked, nothing committed. {last}\n'
                   f'    {PROG} {a.id} "<msg>" --blocked "{block_why}"', file=sys.stderr)
             return 1
         if own:
             print(f'done_test passed: {own}')
+        elif affected and not docs:
+            print(f'affected tests passed: {affected} (the merge runs the whole gate)')
         elif c.run['test'] and not docs:
             print(f'gate passed: {c.run["test"]}')
     if not a.no_test and unblock_on_pass(a, capped, key, docs):
@@ -329,7 +349,8 @@ def own_output(cwd: Path) -> list[str]:
 def mark_tested(tid: str, c) -> None:
     """`done` passed on HEAD. With `[run] done_test` that was not the gate, so PARTIAL says so first and the merge
     runs it (`gate_passed_on`)."""
-    git('update-ref', *([PARTIAL + tid, 'HEAD'] if c.run['done_test'] else ['-d', PARTIAL + tid]), cwd=c.root)
+    partial = c.run['done_test'] or c.run.get('affected_tests')  # F549: affected tests are not the whole gate
+    git('update-ref', *([PARTIAL + tid, 'HEAD'] if partial else ['-d', PARTIAL + tid]), cwd=c.root)
     git('update-ref', TESTED + tid, 'HEAD', cwd=c.root)
 
 
