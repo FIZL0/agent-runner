@@ -13,10 +13,11 @@ import sys
 import time
 
 from agent_runner import ci, freeze, gitops, plan as P, plansync
-from agent_runner.config import RUNNER
+from agent_runner.config import land_dir, RUNNER
 from agent_runner.gitops import drop_if_merged, push
 from agent_runner.state import (alarm, C, commit_plan, edited, git, init, log, newest, note, plan_rel, plan_text,
     ROOT, SLOTS_DIR)
+from agent_runner.state import git as state_git
 from agent_runner.state import EV_LANDED, EV_PART, EV_RELEASED
 from agent_runner.watch import HOGS
 from agent_runner.join import (EDITED, ELSEWHERE, joined, LAND_WAIT, LAND_WAIT_WIP, LANDED, renumber_doubles,
@@ -222,6 +223,8 @@ def land(tid: str, branch: str, merged: str) -> str | None:
     """
     t0 = time.time()
     said = False
+    at = land_dir(C)  # F545: a project's own landing worktree, else the main checkout
+    git = lambda *a, **kw: state_git(*a, cwd=at, **kw)  # noqa: E731
 
     while git('diff', '--name-only', '--diff-filter=U').stdout.strip() or \
             git('rev-parse', '--verify', '-q', 'MERGE_HEAD').returncode == 0:
@@ -237,10 +240,10 @@ def land(tid: str, branch: str, merged: str) -> str | None:
     if cur != branch:
         return f'{ELSEWHERE} ({cur or "a detached HEAD"}, not {branch})'
     msg = ['-m', f'{tid}: the tested merge, onto commits {branch} got during the tests']
-    ref = renumber_doubles(merged, 'HEAD', tid, ROOT)
+    ref = renumber_doubles(merged, 'HEAD', tid, at)
     while git('merge', '-q', *msg, ref, **task_env(tid)).returncode and \
             git('rev-parse', '--verify', '-q', 'MERGE_HEAD').returncode:
-        if C.land_edited == 'wip' and time.time() - t0 > LAND_WAIT_WIP and move_edits_aside(tid):
+        if C.land_edited == 'wip' and not C.project and time.time() - t0 > LAND_WAIT_WIP and move_edits_aside(tid):
             continue
         if time.time() - t0 > LAND_WAIT:
             return f'{EDITED} to files the merge changes'
@@ -256,7 +259,7 @@ def land(tid: str, branch: str, merged: str) -> str | None:
         freeze.pause(10)
     if git('rev-parse', '--verify', '-q', 'MERGE_HEAD').returncode == 0:
         files = git('diff', '--name-only', '--diff-filter=U').stdout.split()
-        if not joined(files, tid, ROOT):
+        if not joined(files, tid, at):
             git('merge', '--abort')
             return 'conflict'
     if git('merge-base', '--is-ancestor', merged, 'HEAD').returncode:
