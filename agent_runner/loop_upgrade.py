@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from agent_runner import exit_hook, plan as P, stack
 import json
 
+from agent_runner import exit_hook, plan as P, stack
 from agent_runner.sched import agent_held, ahead
 from agent_runner.state import C, git, log, stopping
 from agent_runner.watch import auto_upgrade, CODE, restart_if_upgraded, watch_code
