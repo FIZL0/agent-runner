@@ -1096,3 +1096,10 @@ _Said_: device invite
 _On screen_: Sign-in devices
 _In code_: signInHTML, PK, passkeys.devices
 _Avoid_: passkey device, user
+
+**Merge queue**:
+GitHub's line of approved pull requests that GitHub tests together and merges in turn
+_Said_: merge queue
+_On screen_: Merge queue
+_In code_: pr_queue, pr_queue.enqueue
+_Avoid_: auto-merge list
