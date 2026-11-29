@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: in the run page's lazyrunner layout, switching chats no longer puts the focus in the chat box, so the key bar stays NORMAL; i, a click or Tab still enter the box (B894)
+
 - Changed: the run page's lazyrunner key bar ends in an ellipsis when it does not fit, and stays one line of short labels; the ? keys sheet keeps the full wording (F550)
 
 - Fixed: a slot whose agent hits the provider's usage limit with no fallback to take it is suspended: its session and the tools it started are ended, its one-task devices freed, its card says "Suspended until 04:00" instead of "Working N min", and it resumes after the reset (B904)
