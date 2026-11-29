@@ -17,7 +17,9 @@ def test_delivered() -> None:
     seen = [{'kind': 'you', 'text': 'start the run', 'at': 5}]
     r = logic_js([['obDelivered', [nc, to, other], seen],
                   ['obDelivered', [nc, to, other], [{'kind': 'you', 'text': 'something else', 'at': 5}]],
-                  ['obDelivered', [{**nc, 'ask': 'start the run'}], seen]])
+                  ['obDelivered', [{**nc, 'ask': 'start the run'}], seen],
+                  ['obDelivered', [nc, to], seen, '@zz']])
+    eq(r[3]['ph'], '', 'only the awaited new chat is matched')
     eq(r[0], {'box': [other], 'ph': '@a1'}, 'a delivered new-chat send and its waiting message leave the outbox')
     eq(r[1]['ph'], '', 'other words in the transcript leave it as it is')
     eq(r[2], {'box': [], 'ph': '@a1'}, "the new chat's own first message (ask) counts too")
@@ -25,7 +27,7 @@ def test_delivered() -> None:
 
 def test_wired() -> None:
     page = W.page_html().decode()
-    check('if(obSeen(n,f.entries))return;' in page, "loadFeed looks for a waiting new chat's words")
+    check('obSeen(n,f.entries);' in page, "loadFeed looks for a waiting new chat's words")
     check('loadFeed(nm)}  // B898' in page, 'takeSnap loads the fresh chats while the new chat waits')
 
 

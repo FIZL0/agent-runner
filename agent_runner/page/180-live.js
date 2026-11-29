@@ -56,7 +56,7 @@ function takeSnap(s){
   S.snap.needs=needsShown(S.snap.needs,S.gone,Date.now());  // B138: a snapshot taken before an answer keeps it off
   if(booted){S.oldRun=false;obBoot(s.boot);if(S.view==='settings'&&(S.setErr||S.set))loadSettings()}  // B164
   // F137: a chat the outbox still starts is named by new_control's answer (obSettle), not by this guess
-  if(S.waitNew&&S.waitNew.ph&&S.ob.some(y=>'@'+y.cid===S.waitNew.ph)){for(const nm of chats().map(c=>c.name).filter(x=>!S.waitNew.known.includes(x)))loadFeed(nm)}  // B898: its answer may be lost: the fresh chat's transcript tells (obSeen)
+  if(S.waitNew&&S.waitNew.ph&&S.ob.some(y=>'@'+y.cid===S.waitNew.ph)){for(const nm of chats().map(c=>c.name).filter(x=>!S.waitNew.known.includes(x)&&Date.now()-((S.feeds[x]||{}).at||0)>4000))loadFeed(nm)}  // B898: its answer may be lost: the fresh chat's transcript tells (obSeen)
   else if(S.waitNew){const fresh=chats().map(c=>c.name).filter(x=>!S.waitNew.known.includes(x));
     if(fresh.length){const nm=fresh.sort((a,b)=>b.slice(1)-a.slice(1))[0], ph=S.waitNew.ph, ws=S.waitNew.sent;S.waitNew=null;if(ws)carrySent(nm,ws.j,ws.ask);  // F137: its waiting messages go there
       if(ph){obChange(b=>obName(b,ph,nm));boxMove(ph,nm);drain()}if(!ph||S.thread===ph)open(nm,!!ph);else render();return}
@@ -99,7 +99,7 @@ async function loadFeed(n){
     const sent=S.sent[n], had=JSON.stringify((sent&&sent.pending)||[]), se=sessionOf(n);
     if(sent){sent.pending=sentStep(sent.pending,f.entries,Date.now(),!!se&&se.state!=='off',!!f.more);keepSent()}  // B154
     const moved=had!==JSON.stringify((sent&&sent.pending)||[]);
-    if(obSeen(n,f.entries))return;
+    obSeen(n,f.entries);
     talkHear(n);  // F93
     if(S.kept&&keptCheck())render(true);  // B177
     if(moved||!old||JSON.stringify(old.entries)!==JSON.stringify(f.entries)||old.out!==f.out)render()}
@@ -110,8 +110,8 @@ setInterval(()=>{if(S.thread&&!document.hidden)loadFeed(S.thread)},2000);
    entry and the messages waiting on it leave, and its stand-in becomes it */
 function obSeen(n,entries){
   const w=S.waitNew;if(!w||!w.ph||w.known.includes(n)||!S.ob.some(x=>'@'+x.cid===w.ph))return false;
-  const r=obDelivered(S.ob,entries);if(!r.ph||r.ph!==w.ph)return false;
-  obChange(b=>obDelivered(b,entries).box);boxMove(r.ph,n);S.waitNew=null;
+  const r=obDelivered(S.ob,entries,w.ph);if(!r.ph)return false;
+  obChange(b=>obDelivered(b,entries,w.ph).box);boxMove(r.ph,n);S.waitNew=null;
   if(S.thread===r.ph)open(n,true);else render(true);return true;
 }
 setInterval(()=>{for(const n of Object.keys(S.sent))if(n!==S.thread&&S.sent[n].pending.length&&!document.hidden)loadFeed(n)},4000);  // B154
