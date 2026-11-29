@@ -164,11 +164,11 @@ function termLook(){
 }
 setInterval(termLook,100);
 /* B900: the chat terminal's last lines, read every second: a usage limit coming or going redraws the dock */
-const LIM={screen:'',on:false};
+const LIM={screen:'',on:''};
 function termLimit(){
   let s='';try{const w=FD.frame&&FD.frame.contentWindow, b=w&&w.term&&w.term.buffer&&w.term.buffer.active;
     if(b){const end=b.baseY+b.cursorY+1, out=[];for(let i=Math.max(0,end-12);i<end;i++){const l=b.getLine(i);if(l)out.push(l.translateToString(true))}s=out.join('\n')}}catch(e){}
-  const on=!!chatLimit(s);LIM.screen=s;
+  const l=chatLimit(s), on=l?l.line:'';LIM.screen=s;  // a new resume time redraws too
   if(on!==LIM.on){LIM.on=on;render(true)}
 }
 setInterval(termLimit,1000);

@@ -23,7 +23,9 @@ def test_limit_hides_box():
                   ['chatLimitDock', NORMAL, '<form class="box"></form>'],
                   ['chatLimitDock', '', '<form class="box"></form>'],
                   ['chatLimit', 'Usage limit reached'],
-                  ['chatLimit', "You've hit your session limit reached · resets 3pm (Europe/Paris)"]])
+                  ['chatLimit', "You've hit your session limit reached · resets 3pm (Europe/Paris)"],
+                  ['chatLimitDock', LIMIT + '> go on\n\n● Going on with the fix.\n\n> \n', '<form class="box"></form>']])
+    eq(r[5], '<form class="box"></form>', 'the limit cleared (the agent wrote after it): the box is back')
     check('class="box"' not in r[0] and 'resumes at 4am' in r[0], 'a usage-limit screen: no box, the line says 4am', r[0])
     eq(r[1], '<form class="box"></form>', 'a normal screen keeps the box')
     eq(r[2], '<form class="box"></form>', 'no screen read yet keeps the box')

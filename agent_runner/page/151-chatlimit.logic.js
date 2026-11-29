@@ -4,6 +4,7 @@ function chatLimit(screen){
   const lines=String(screen||'').split('\n').map(l=>l.trim()).filter(Boolean).slice(-12);
   for(let i=lines.length-1;i>=0;i--){
     const l=lines[i];
+    if(/^●/.test(l))return null;  // the agent wrote after it: an old limit, it has resumed
     if(!/usage limit reached|(5-hour|session|weekly|opus) limit reached|limit reached.*resets/i.test(l))continue;
     const m=l.match(/(?:continuing automatically at|resets(?: at)?|resumes(?: at)?)\s+([^·|()]+?)\s*(?:[·|(]|$)/i);
     return {line:m?`Usage limit reached: it resumes at ${m[1]}`:'Usage limit reached: it resumes by itself later'};
