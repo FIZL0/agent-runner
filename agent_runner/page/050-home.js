@@ -224,7 +224,7 @@ async function addProject(){
    message; Chat opens the chat. CN.held: chat -> {id, name, timer}; CN.sent: question key -> {cid, out (when it left the
    outbox)}: kept off while its message is in the outbox and QUESTION_LAND after, by when the snapshot knows; one that failed
    there is back at once */
-const CN={held:new Map(),sent:new Map()};
+const CN={held:new Map(),sent:new Map(),drop:new Map()};  // FEATURE1: drop: key -> cid of the drop sent with the card's ✕ (one that failed in the outbox brings it back)
 const chatNeedKey=c=>c.chat+' '+c.id;
 function chatNeedOff(s){
   const it=(S.ob||[]).find(x=>x.cid===s.cid);if(it)return it.state!=='failed';
@@ -233,11 +233,11 @@ function chatNeedOff(s){
 function chatNeedsShown(){
   const all=(S.snap&&S.snap.chat_needs)||[], keys=new Set(all.map(chatNeedKey));
   for(const k of CN.sent.keys())if(!keys.has(k))CN.sent.delete(k);
-  return all.filter(c=>{const s=CN.sent.get(chatNeedKey(c));return !(s&&chatNeedOff(s))});
+  return all.filter(c=>{if(CN.drop.has(chatNeedKey(c))){const cid=CN.drop.get(chatNeedKey(c)), it=(S.ob||[]).find(x=>x.cid===cid);if(!(it&&it.state==='failed'))return false;CN.drop.delete(chatNeedKey(c))}const s=CN.sent.get(chatNeedKey(c));return !(s&&chatNeedOff(s))});
 }
 function chatNeedCard(c){
   const k=chatNeedKey(c), h=CN.held.get(c.chat), held=h&&h.id===c.id, f='cnsay:'+c.chat;
-  const top=`<div class="row"><div class="grow"><b class="ell2">${esc(c.question)}</b><div class="small">${esc(c.title)}${c.at?` · ${esc(agoWords(c.at*1000,' ago'))}`:''}</div></div><button class="btn" data-thread="${esc(c.chat)}">Chat</button></div>`;
+  const top=`<div class="row"><div class="grow"><b class="ell2">${esc(c.question)}</b><div class="small">${esc(c.title)}${c.at?` · ${esc(agoWords(c.at*1000,' ago'))}`:''}</div></div><button class="btn" data-thread="${esc(c.chat)}">Chat</button><button type="button" class="icon" data-cndrop="${esc(c.chat)}" data-cnid="${esc(c.id)}" aria-label="Dismiss question" title="Dismiss question">✕</button></div>`;
   const body=held?`<div class="row" role="status"><span class="grow">Sending “${esc(h.name)}”</span><button type="button" class="btn" data-cnundo="${esc(c.chat)}">Undo</button></div>`
     :`${c.options.length?`<div class="btns">${c.options.map((o,i)=>`<button type="button" class="btn${o.rec?' pri':''}" data-cnpick="${i}" data-cnchat="${esc(c.chat)}" data-cnid="${esc(c.id)}">${esc(questionLabel(o))}</button>`).join('')}</div>`:''}<form class="row" data-cnform="${esc(c.chat)}"><input class="fld grow" data-f="${esc(f)}" value="${esc(S.f[f]||'')}" placeholder="Answer in your words" aria-label="Answer in your words" enterkeyhint="send"><button class="btn">Send</button></form>`;
   return card(top+body,'need',`data-k="chatneed:${esc(k)}" data-v="${held?'held':''}"`);
@@ -251,10 +251,12 @@ function chatNeedPick(n,id,i){
   const h={id,name:o.name};h.timer=setTimeout(()=>{if(CN.held.get(n)!==h)return;CN.held.delete(n);chatNeedSend(n,h.name,chatNeedKey(c));render(true)},QUESTION_HOLD);
   CN.held.set(n,h);render(true);
 }
+/* FEATURE1: the card's ✕ drops the question: gone at once here, and kept as dropped by the run (`chat_question.drop_need`) */
+function chatNeedDrop(n,id){const it=outbox('chat_need_drop',{chat:n,id},{say:'Question dismissed'});CN.drop.set(n+' '+id,it&&it.cid);render(true)}
 function chatNeedUndo(n){const h=CN.held.get(n);if(!h)return;clearTimeout(h.timer);CN.held.delete(n);render(true)}
 const chatNeedOn=(k,f)=>document.addEventListener(k,f);  // before 183-click.js's, so it can stop them
-chatNeedOn('click',e=>{const x=e.target.closest('[data-cnpick],[data-cnundo]');if(!x)return;e.stopImmediatePropagation();
-  if(x.dataset.cnundo)chatNeedUndo(x.dataset.cnundo);else chatNeedPick(x.dataset.cnchat,x.dataset.cnid,+x.dataset.cnpick)});
+chatNeedOn('click',e=>{const x=e.target.closest('[data-cnpick],[data-cnundo],[data-cndrop]');if(!x)return;e.stopImmediatePropagation();
+  if(x.dataset.cndrop)chatNeedDrop(x.dataset.cndrop,x.dataset.cnid);else if(x.dataset.cnundo)chatNeedUndo(x.dataset.cnundo);else chatNeedPick(x.dataset.cnchat,x.dataset.cnid,+x.dataset.cnpick)});
 chatNeedOn('submit',e=>{const n=e.target.dataset&&e.target.dataset.cnform;if(!n)return;e.preventDefault();e.stopImmediatePropagation();
   const f='cnsay:'+n, text=String(S.f[f]||'').trim(), c=chatNeedsShown().find(x=>x.chat===n);if(!text||!c)return;
   delete S.f[f];chatNeedSend(n,text,chatNeedKey(c));render(true)});

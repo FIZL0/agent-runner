@@ -271,6 +271,9 @@ on.click.forEach(f => f(ev('click', {cnpick: '0', cnchat: 'c9', cnid: 'u1'}))); 
 S.ob[0].state = 'failed'; say(chatNeedsShown().length); S.ob = [];
 S.snap.chat_needs = []; chatNeedsShown(); S.snap.chat_needs = [{chat: 'c9', id: 'u2', title: 'x', question: 'Why?', at: 0, options: []}];
 S.f['cnsay:c9'] = ' because '; on.submit.forEach(f => f(ev('submit', {cnform: 'c9'}))); say(sent[1], chatNeedsShown().length);
+S.ob = []; S.snap.chat_needs = [{chat: 'c9', id: 'u3', title: 'x', question: 'Who?', at: 0, options: []}]; say(draw().includes('data-cndrop="c9"'));
+on.click.forEach(f => f(ev('click', {cndrop: 'c9', cnid: 'u3'}))); say(sent[sent.length - 1], chatNeedsShown().length, draw());
+S.ob[S.ob.length - 1].state = 'failed'; say(chatNeedsShown().length);
 console.log(JSON.stringify(out));
 """
     f = tmp / 'chatneed.js'
@@ -289,6 +292,17 @@ console.log(JSON.stringify(out));
     eq(out[3], [[['chat_to', {'text': 'Yes', 'to': 'c9'}]], 0], 'after the hold it goes to the chat, and the row goes')
     eq(out[4], [1], 'one that failed in the outbox brings the row back')
     eq(out[5], [['chat_to', {'text': 'because', 'to': 'c9'}], 0], 'typed words go to the chat as a message')
+    eq(out[6], [True], 'FEATURE1: the card has its ✕')
+    eq(out[7], [['chat_need_drop', {'chat': 'c9', 'id': 'u3'}], 0, ''], 'FEATURE1: the ✕ hides the card and drops the question')
+    eq(out[8], [1], 'FEATURE1: a drop that failed in the outbox brings the card back')
+
+
+def test_drop_feature1(w: World) -> None:
+    eq(len(home(w)), 1, 'before the drop, the chat row')
+    r = U.ACTIONS['chat_need_drop'](chat='c6', id=home(w)[0]['id'])
+    check(r['ok'], 'the drop is taken', r)
+    eq(home(w), [], 'dropped, the question leaves Needs you')
+    eq(home(w), [], 'and stays dropped on the next read')
 
 
 
@@ -310,4 +324,4 @@ def test_cli_f486(w: World) -> None:
 
 if __name__ == '__main__':
     raise SystemExit(report([*(world(f) for f in (test_card_settles, test_needs_you_closes, test_closed_chat, test_dropped_and_shelved, test_only_its_own,
-                                                  test_filed_once, test_long_b840, test_marks_b840, test_filed_cut_b840, test_home_b832, test_home_filed_once_b832, test_cli_f486)), in_tmp(test_page_sends), in_tmp(test_page_needs_you), in_tmp(test_page_b832)]))
+                                                  test_filed_once, test_long_b840, test_marks_b840, test_filed_cut_b840, test_home_b832, test_home_filed_once_b832, test_cli_f486, test_drop_feature1)), in_tmp(test_page_sends), in_tmp(test_page_needs_you), in_tmp(test_page_b832)]))

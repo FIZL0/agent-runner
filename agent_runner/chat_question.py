@@ -7,6 +7,7 @@ Read from the session's transcript, as the run reads it to file the question und
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 
 from agent_runner import need_detail
@@ -131,10 +132,10 @@ def chat_needs(sessions: list[dict]) -> list[dict]:
     ends on a DECIDE line, at once, before the run files it: {'chat' (cN), 'id' (the question's), 'title' (the chat's
     name), 'question', 'options' (maybe []), 'at' (epoch s)}. Each row's 'question' is `ask(rows, bare=True)` of its
     cached transcript read (`ui_model.chat_state`); one the run filed shows only as its item, so is left out here."""
-    out = []
+    out, gone = [], set(dropped_needs())
     for r in sessions:
         q, sid = r.get('question'), r.get('sid') or ''
-        if not (q and str(r.get('name', '')).startswith('c')):
+        if not (q and str(r.get('name', '')).startswith('c')) or f"{r['name']} {q['id']}" in gone:  # FEATURE1: dropped with its ✕
             continue
         if q['id'] in needs(sid):  # filed: its item asks it (or asked it, and it was answered there)
             continue
@@ -240,3 +241,28 @@ def open_asks(rows, bare: bool = False) -> list[dict]:
     if any(n not in {a['question'].strip() for a in every} for n in named):
         return []
     return [a for a in every if a['question'].strip() not in named]
+
+
+DROPPED = 'chat-needs-dropped.json'  # FEATURE1: the ids of chat questions dropped from Home's Needs you
+DROPPED_KEEP = 500
+
+
+def dropped_needs() -> list[str]:
+    """FEATURE1: the 'chat id' keys of the questions dropped with a chat question card's ✕ (latest last); [] when none or unreadable."""
+    from agent_runner import state
+    try:
+        got = json.loads(state.C.notes(DROPPED).read_text(encoding='utf-8'))
+    except (OSError, ValueError, AttributeError):
+        return []
+    return [str(x) for x in got] if isinstance(got, list) else []
+
+
+def drop_need(chat: str = '', id: str = '') -> dict:  # noqa: A002 - the page's argument name
+    """FEATURE1: drop chat `chat`'s question `id` from Home's Needs you, kept so it does not come back."""
+    from agent_runner import state
+    if not id:
+        return {'ok': False, 'code': 2, 'out': 'chat_need_drop: no question id', 'argv': []}
+    key = f'{chat} {id}'  # by chat too: two chats can ask the same words (a hashed id)
+    ids = [x for x in dropped_needs() if x != key] + [key]
+    state.C.notes(DROPPED).write_text(json.dumps(ids[-DROPPED_KEEP:]), encoding='utf-8')
+    return {'ok': True, 'code': 0, 'out': f'dropped {chat} question', 'argv': []}
