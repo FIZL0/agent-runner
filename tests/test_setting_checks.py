@@ -62,7 +62,7 @@ git(planrepo, 'init', '-q')
 git(planrepo, 'add', '-A')
 git(planrepo, 'commit', '-qm', 'plan')
 VALUES: dict = {
-    'run.test': 'true', 'run.done_test': 'for t in a b; do echo "$t"; done', 'run.test_since': 'echo {base}', 'run.retest': 'echo {names}',
+    'run.test': 'true', 'run.done_test': 'for t in a b; do echo "$t"; done', 'run.affected_tests': 'echo {files}', 'run.test_since': 'echo {base}', 'run.retest': 'echo {names}',
     'run.build': 'true && true', 'run.docs_check': 'X=1 true', 'run.before_start': 'true', 'run.on_exit': 'true', 'run.slot_clean': 'true',
     'run.command': 'sh', 'run.tools': {'phone': {'check': 'true', 'label': 'a'}}, 'run.checks': {'vm': {'cmd': 'true'}},
     'run.join': {'*.log': 'cat {ours} {theirs}'}, 'plan.brief_extra': 'echo {id}', 'plan.outline': 'echo {file}',
