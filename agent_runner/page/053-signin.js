@@ -22,15 +22,15 @@ async function pkInvite(){
 async function pkRemove(id){
   PK.sure='';PK.busy=true;render(true);
   const d=await pkPost('passkeys/remove',{id});PK.busy=false;
-  if(d.ok)toast('Device removed');else PK.err=d.out||'The device could not be removed.';
-  pkLoad();
+  if(!d.ok){PK.err=d.out||'The device could not be removed.';render(true);return}
+  toast('Device removed');pkLoad();
 }
-const pkName=k=>{const p=(H.projects||[]).find(x=>x.key===k);return p&&p.name||k};
+const pkName=k=>{const p=projectsNow().find(x=>x.key===k);return p&&p.name||k};
 function pkDeviceRow(d){
   const sees=(d.projects||[]).length?d.projects.map(pkName).join(', '):'no project';
   const sure=PK.sure===d.id;
   return `<div class="srow" data-k="pkdev:${esc(d.id)}"><div class="row"><span class="grow"><b>${esc(d.name)}</b><div class="small">Sees ${esc(sees)}</div></span>${sure?'':`<button class="btn" data-pkremove="${esc(d.id)}"${PK.busy?' disabled':''}>Remove</button>`}</div>
-    ${sure?`<div class="row"><span class="grow small">Remove ${esc(d.name)}? It is signed out and its passkey stops working.</span><div class="btns"><button class="btn bad" data-pkremoveyes="${esc(d.id)}">Remove</button><button class="btn" data-pkremoveno>Cancel</button></div></div>`:''}</div>`;
+    ${sure?`<div class="row"><span class="grow small">Remove ${esc(d.name)}? It is signed out and its passkey stops working.</span><div class="btns"><button class="btn bad" data-pkremoveyes="${esc(d.id)}"${PK.busy?' disabled':''}>Remove</button><button class="btn" data-pkremoveno>Cancel</button></div></div>`:''}</div>`;
 }
 function pkInviteHTML(){
   if(PK.link)return card(`<div class="small">Open this link on ${esc(PK.linkName)} within ${PK.minutes||10} minutes, or point its camera at the code. It works once.</div>
@@ -59,5 +59,5 @@ document.addEventListener('click',e=>{
   else if(x=q('[data-pkremoveyes]'))pkRemove(x.dataset.pkremoveyes);
   else if(q('[data-pkremoveno]')){PK.sure='';render(true)}
   else if(q('[data-pkdone]')){PK.link='';pkLoad()}
-  else if(q('[data-pkcopy]'))navigator.clipboard.writeText(PK.link).then(()=>toast('Link copied'),()=>toast('Could not copy: select the link instead'));
+  else if(q('[data-pkcopy]'))(navigator.clipboard?navigator.clipboard.writeText(PK.link):Promise.reject()).then(()=>toast('Link copied'),()=>toast('Could not copy: select the link instead'));
 });
