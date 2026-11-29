@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a terminal chat at its Claude usage limit shows when it resumes in place of the reply box, and the box comes back once the limit clears (B900)
 - Fixed: starting the run by hand (bare `agent-runner`, the run page's Start the run, Home's start) starts tasks past the usage caps for that run, instead of coming up idle on a reached cap (B897).
 
 ## 0.92.0 (2026-12-02)

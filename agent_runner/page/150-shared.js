@@ -72,6 +72,7 @@ function render(force){
   feedDraw(n);  // F114
   if(n){const agent=isAgent(n);h=$('body').hidden?'':feedHTML(n);
     dock=(isNew(n)?'':feedEnd(n)+sessRow(n)+keysRow())+box(agent?`Message ${threadTitle(n)}`:isNew(n)?newPh(S.ctx):`Reply to ${threadTitle(n)}`,'')}  // B895: no hint line under a chat's box
+  if(n&&typeof LIM!=='undefined'&&LIM&&typeof FD!=='undefined'&&FD.n===n)dock=chatLimitDock(LIM.screen,dock);  // B900
   else if(S.view==='talk')h=talkHTML();
   else h={home:homeHTML,status:statusHTML,plan:planHTML,history:historyHTML,concepts:conceptsHTML,tools:toolsHTML,settings:settingsHTML,projects:projectsHTML}[S.view]();
   const ta=document.querySelector('[data-in]'), focused=ta&&document.activeElement===ta, sel=ta?[ta.selectionStart,ta.selectionEnd]:null;
@@ -163,3 +164,12 @@ function termLook(){
   try{w.arLook();w.addEventListener('resize',()=>{try{w.arLook()}catch(_){}})}catch(e){}
 }
 setInterval(termLook,100);
+/* B900: the chat terminal's last lines, read every second: a usage limit coming or going redraws the dock */
+var LIM={screen:'',on:''};  // var: a render before this line sees it undefined, not a TDZ error
+function termLimit(){
+  let s='';try{const w=FD.frame&&FD.frame.contentWindow, b=w&&w.term&&w.term.buffer&&w.term.buffer.active;
+    if(b){const end=b.baseY+b.cursorY+1, out=[];for(let i=Math.max(0,end-12);i<end;i++){const l=b.getLine(i);if(l)out.push(l.translateToString(true))}s=out.join('\n')}}catch(e){}
+  const l=chatLimit(s), on=l?l.line:'';LIM.screen=s;  // a new resume time redraws too
+  if(on!==LIM.on){LIM.on=on;render(true)}
+}
+setInterval(termLimit,1000);
