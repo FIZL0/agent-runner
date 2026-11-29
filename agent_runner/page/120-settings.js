@@ -230,7 +230,7 @@ function settingsHTML(){
     body=(groups(ks,{reset:S.setChanged,kinds:kh})||emptyCard(q?'No setting matches.':tab==='device'?'This device has no values of its own.':'Nothing is changed from its default.'))
       +(un.length?`<div class="sec">Ignored or moved<span class="ln"></span></div>${card(un.map(u=>`<div class="srow" data-k="unk:${esc(u.side+u.table+u.key)}"><div class="row"><span class="grow setkey">${u.table?`[${esc(u.table)}] `:''}${u.key?`${esc(u.key)} = `:''}${esc(u.value)}</span><span class="tag warn">ignored or moved</span></div><div class="small">${esc(u.file)}: ${esc(u.why)}</div></div>`).join(''))}`:'');
   }else body=d.groups.filter(g=>g[2]==='page').map(g=>setGroup(d,g,shown.filter(k=>k.group===g[0]),{kinds:g[0]==='models'?kr:''})).join('')
-    +(typeof planShareHTML==='function'?planShareHTML():'')+(typeof pushHTML==='function'?pushHTML():'')+(typeof passkeyHTML==='function'?passkeyHTML():'')+`<div class="sec">More<span class="ln"></span></div>${setFold('advanced','Advanced','disk, memory, merge tuning',()=>groups(shown,{},'advanced'))}${tab==='project'?setFold('file','Project file','test command, paths, rules',()=>groups(shown,{},'file')):''}`;
+    +(typeof planShareHTML==='function'?planShareHTML():'')+(typeof pushHTML==='function'?pushHTML():'')+(typeof passkeyHTML==='function'?passkeyHTML():'')+(typeof accessHTML==='function'?accessHTML():'')+`<div class="sec">More<span class="ln"></span></div>${setFold('advanced','Advanced','disk, memory, merge tuning',()=>groups(shown,{},'advanced'))}${tab==='project'?setFold('file','Project file','test command, paths, rules',()=>groups(shown,{},'file')):''}`;
   const n=overCount(all), tabs=`<div class="row settabs" role="group" aria-label="Which file to change">${SET_TABS.map(([t,l])=>`<button class="btn${t===tab?' pri':''}" data-settab="${t}" aria-pressed="${t===tab}"${t==='device'&&n?` aria-label="This device, ${n} of its own"`:''}>${l}${t==='device'&&n?` · ${n}`:''}</button>`).join('')}</div>`;
   return `<div class="col"><div class="btns"><button class="btn" data-about="settings">Ask about my settings</button><button class="btn" data-sheet="ui">Look and layout</button></div>${tabs}<div class="row"><span class="setq grow"><input class="fld" type="search" data-f="setq" placeholder="Find a setting" aria-label="Find a setting"><button type="button" class="x" data-setqclear aria-label="Clear search"${S.f.setq?'':' hidden'}>${I.x}</button></span>${changed.length+unknown.length||S.setChanged?`<button class="btn${S.setChanged?' pri':''}" data-setchanged aria-pressed="${!!S.setChanged}">Changed ${changed.length}</button>`:''}</div>
     ${setErrHTML()}${obCards(x=>x.ctl==='restart:')}${q||S.setChanged?'':askHTML(all)}${body}
@@ -284,3 +284,24 @@ function stepSetting(id,by){
   S.f[f]=String(Math.max(1,Number(settingNow(k,side,true))+by));
   draftSet(id,side,{text:S.f[f]});render(true);
 }
+/* F542: who can open the run page (the sign-in mode), read from GET /access, changed with POST /access */
+const SET_ACCESS_WORDS={everyone:'Anyone on the network',here:'Only this machine',invited:'Invited devices only'};
+function accessLoad(){
+  if(S.access||typeof fetch!=='function'||typeof tq!=='function')return;S.access={mode:'',going:true};
+  try{fetch(tq('access')).then(r=>r.json()).then(j=>{S.access={mode:j.mode||'',going:false}}).catch(()=>{S.access={mode:'',going:false,err:'The run did not answer.'}}).then(()=>render(true));}catch(e){S.access={mode:'',going:false}}
+}
+function accessHTML(){
+  if(HOME_PAGE)return '';
+  accessLoad();
+  const a=S.access||{},opts=Object.keys(SET_ACCESS_WORDS).map(m=>`<option value="${m}"${a.mode===m?' selected':''}>${SET_ACCESS_WORDS[m]}</option>`).join('');
+  return card(`<div class="row"><span class="grow small">${esc(a.err||'Who can open the run page')}</span><select data-accessmode${a.going?' disabled':''}>${a.mode?'':'<option value="">…</option>'}${opts}</select></div>`,'','data-k="sett:access"');
+}
+async function accessSet(mode){
+  if(!SET_ACCESS_WORDS[mode])return;
+  S.access={...(S.access||{}),going:true};render(true);
+  try{const j=await(await fetch(tq('access'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode})})).json();
+    if(!j.ok)throw new Error(j.out||'The run did not keep it.');S.access={mode:j.mode,going:false};toast('Sign-in: '+SET_ACCESS_WORDS[j.mode]);
+  }catch(e){S.access={...S.access,going:false,err:String(e.message||e)}}
+  render(true);
+}
+document.addEventListener('change',e=>{const s=e.target.closest&&e.target.closest('[data-accessmode]');if(s)accessSet(s.value)});

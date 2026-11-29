@@ -969,6 +969,15 @@ def test_ask_settings_f449(tmp: Path) -> None:
                     ['ctxKey', {'kind': 'settings'}]])
     eq(got, ['What settings fit?', '+settings'], 'sent as written, one new chat key')
 
+def test_access_row_f542(tmp: Path) -> None:
+    """F542: Settings shows the sign-in mode from GET /access and changes it with POST /access."""
+    from agent_runner import access
+    page = W.PAGE.read_text(encoding='utf-8')
+    check("typeof accessHTML==='function'?accessHTML()" in page and 'data-accessmode' in page, 'the row is in Settings')
+    check("fetch(tq('access'),{method:'POST'" in page, 'a change goes to POST /access')
+    for m in access.MODES:
+        check(f'{m}:' in page.split('const SET_ACCESS_WORDS=', 1)[1].split('};', 1)[0], f'mode {m} has words')
+
 
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_ask_settings_f449), in_tmp(test_no_settings_f178), in_tmp(test_trusted_networks_f136), in_tmp(test_https_link_b130), in_tmp(test_tailnet_https_f96), in_tmp(test_manage_releases_f193), in_tmp(test_search_clear_f204a), in_tmp(test_settings_f97), in_tmp(test_agent_picker_f405), in_tmp(test_provider_login_f406c), in_tmp(test_plan_share_f460a), in_tmp(test_working_branch_f447a), in_tmp(test_project_file_f448b)]))
+    raise SystemExit(report([in_tmp(test_ask_settings_f449), in_tmp(test_no_settings_f178), in_tmp(test_trusted_networks_f136), in_tmp(test_https_link_b130), in_tmp(test_tailnet_https_f96), in_tmp(test_manage_releases_f193), in_tmp(test_search_clear_f204a), in_tmp(test_settings_f97), in_tmp(test_agent_picker_f405), in_tmp(test_provider_login_f406c), in_tmp(test_plan_share_f460a), in_tmp(test_working_branch_f447a), in_tmp(test_project_file_f448b), in_tmp(test_access_row_f542)]))
