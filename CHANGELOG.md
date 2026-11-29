@@ -4,10 +4,13 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.91.0 (2026-12-01)
+
 - Added: `run notify "<line>"` pushes a line to the home screen app from any agent; the control brief and `guide watch` use it in place of PushNotification (F540).
 - Changed: docs/REFERENCE.md trims the test-entries section to what a user needs (D11).
 - Added: `[run] affected_tests`, a command `done` runs in place of the test gate, given the changed files; the merge still runs the whole gate (F549).
 - Added: `[git] pr_reviewer` names the GitHub login PR mode asks to review each pull request it opens (F547).
+
 ## 0.90.0 (2026-11-30)
 
 - Fixed: a chat's Decide card no longer makes the history jump as it hides or comes back on scroll, and a tap on the Decide pill opens the card and keeps it open (B893).
