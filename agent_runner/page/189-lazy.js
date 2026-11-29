@@ -154,5 +154,15 @@ document.addEventListener('keydown',e=>{
   e.preventDefault();go();
 });
 document.addEventListener('focusin',()=>{if(LZ.typing&&!typingIn(document.activeElement))LZ.typing=false});
+/* B894: in lazyrunner the chat box takes the focus only when the person asks (i, a click or tap, Tab): open() focuses it
+   on every chat switch (182-send.js), which flashed INSERT on the key bar; that focus is handed back */
+LZ.want=false;
+document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('[data-in]'))LZ.want=true},true);
+document.addEventListener('keydown',e=>{if(e.key==='Tab'||(e.key==='i'&&!lazyInsert()))LZ.want=true},true);
+document.addEventListener('focusin',e=>{const t=e.target;
+  if(!lazyOn()||!t.matches||!t.matches('[data-in]')){LZ.want=false;return}
+  if(LZ.want){LZ.want=false;return}
+  t.blur();keyBarDraw();
+},true);
 for(const t of ['focusin','focusout'])document.addEventListener(t,()=>setTimeout(keyBarDraw));
 uiApply();
