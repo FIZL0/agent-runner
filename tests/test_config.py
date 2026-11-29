@@ -404,6 +404,43 @@ def test_sizes_f470(tmp: Path) -> None:
     eq(task_size.reopen_blocked(c2, 'D3', todo), False, 'and opened once')
 
 
+def test_two_projects_f545(tmp: Path) -> None:
+    """F545: two runners on one clone, each with its own branch: homes, notes and landings never cross."""
+    import os
+    from agent_runner import land as L
+    repo = project(tmp)
+    for p, b in (('a', 'alpha'), ('b', 'beta')):
+        git(repo, 'branch', b)
+        (repo / f'runner.{p}.toml').write_text(f'[run]\nproject = "{p}"\n[git]\nmaster_branch = "{b}"\n')
+    cs = {}
+    for p in ('a', 'b'):
+        with mock.patch.dict(os.environ, {'AGENT_RUNNER_PROJECT': p, 'AGENT_RUNNER_HOME': str(tmp / 'runs')}):
+            c = cs[p] = CF.Config(repo)
+            eq(c.project, p, f'{p}: its project name')
+            eq(c.home.name, p, f'{p}: its own home')
+            eq(c.notes('x.log'), repo / '.runner' / p / 'x.log', f'{p}: its own notes')
+    eq(cs['a'].master_branch, 'alpha', 'a: its branch')
+    eq(cs['b'].master_branch, 'beta', 'b: its branch')
+    da, db = CF.land_dir(cs['a']), CF.land_dir(cs['b'])
+    check(da != db and da != repo and db != repo, 'each lands in a worktree of its own', f'{da} {db}')
+    eq(out(da, 'branch', '--show-current'), 'alpha', 'a lands on alpha')
+    eq(out(db, 'branch', '--show-current'), 'beta', 'b lands on beta')
+    eq(CF.land_dir(cs['a']), da, 'the same worktree next time')
+    for p, b, f in (('a', 'alpha', 'fa.txt'), ('b', 'beta', 'fb.txt')):
+        git(repo, 'checkout', '-q', '-b', f'task/{p}1', b)
+        (repo / f).write_text(p)
+        git(repo, 'add', f)
+        git(repo, 'commit', '-qm', f'{p}1')
+        merged = out(repo, 'rev-parse', 'HEAD')
+        git(repo, 'checkout', '-q', 'main')
+        with mock.patch.object(L, 'C', cs[p]):
+            eq(L.land(f'{p.upper()}1', b, merged), None, f'{p} landed')
+    check((da / 'fa.txt').exists() and not (da / 'fb.txt').exists(), 'a got only its own landing')
+    check((db / 'fb.txt').exists() and not (db / 'fa.txt').exists(), 'b got only its own landing')
+    check(not (repo / 'fa.txt').exists() and not (repo / 'fb.txt').exists(), 'the main checkout is untouched')
+    eq(out(repo, 'branch', '--show-current'), 'main', 'the main checkout keeps its branch')
+
+
 def in_tmp(f):
     def go():
         print(f.__name__)
@@ -415,4 +452,5 @@ def in_tmp(f):
 if __name__ == '__main__':
     raise SystemExit(report([in_tmp(f) for f in (test_one_key, test_line_ends, test_waits_for_a_merge, test_refused, test_push_fails,
                                                  test_device_over_it, test_other_files, test_external_plan, test_trusted_networks,
-                                                 test_releases_f193, test_wrong_agent_b764b, test_global_provider_f443, test_sizes_f470)]))
+                                                 test_releases_f193, test_wrong_agent_b764b, test_global_provider_f443, test_sizes_f470,
+                                                 test_two_projects_f545)]))
