@@ -26,6 +26,8 @@ def after(run) -> None:
     upgrade_tick(run)  # C53: loop_upgrade.py
     watch_ci(branch)
     watch_issues(branch)
+    from agent_runner.sources_todo import watch_todos
+    watch_todos(branch)  # F553
     if not stopping():
         auto_release(branch)  # F63: { every = N }
         audit.tick(run)  # F417
