@@ -64,6 +64,8 @@ WORDS: dict[str, tuple[str, str, str]] = {
     # advanced
     'run.slot_max_gb': ('machine', 'Biggest worktree', 'A worktree larger than this loses its oldest build output before its next task. 0: never.'),
     'run.min_free_gb': ('machine', 'Minimum free disk', 'Below this, free worktrees are cleaned and new tasks wait. 0: never.'),
+    'run.sparse': ('machine', 'Sparse worktrees', "For huge repos: each task's worktree holds only the folders of the files it names."),
+    'run.sparse_always': ('machine', 'Folders every worktree holds', 'With sparse worktrees on: these folders are in every worktree too.'),
     'run.proc_max_gb': ('machine', 'Biggest process', 'A process of the run using more memory than this is ended. Auto: a quarter of the memory. 0: never.'),
     'run.min_free_mem_gb': ('machine', 'Minimum free memory', "Below this, the run's biggest process is ended. 0: never."),
     'run.web': ('look', 'Run page', 'The run serves this page on your network. Off: no page, only the terminal.'),

@@ -2189,6 +2189,8 @@ home = "~/runs/{repo}"    # the worktrees (s1…, merge) and a [plan] repo clone
                           # it on one machine
                           # Scripts ask `agent-runner home [slots|plan]` rather than rebuild the path
 slot_max_gb = 50          # a worktree over this loses its stalest build output before its next task; 0 = never
+sparse = false            # huge repos: a slot checks out only its task's `files:` folders (git sparse-checkout, cone mode)
+sparse_always = []        # with sparse, folders every slot checks out too, e.g. ["tests", "docs"]
 min_free_gb = 10          # under this much free disk: free worktrees cleaned, no new task starts; 0 = never
 proc_max_gb = "auto"      # a process of the run's resident past this is killed; "auto": a quarter of RAM; 0 = never
 min_free_mem_gb = 4       # under this much memory available: the run's biggest process is killed, no new session starts; 0 = never

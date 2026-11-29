@@ -839,7 +839,7 @@ def start(n: int, task, branch: str, model: str, idle: int, slots: int, held: fr
         return None
     if trim(d, f'slot {n}'):
         worktree(n, branch)  # the `links` the clean took
-    slot_prep.timed(f'slot {n}', f'getting its worktree ready for {tid}', t0)  # F500
+    slot_prep.ready(d, task, f'slot {n}', f'getting its worktree ready for {tid}', t0)  # F500; F548 sparse
     end_mark(n, C).unlink(missing_ok=True)  # F102: the last session's finish or ask, read when it ended
     ask = asked(tid)  # F102: it asked the person, and the answer is in: its own session goes on
     wait = {} if ask else shared_tools.waited(tid)  # F168: it gave up its slot for a shared tool, free now

@@ -105,7 +105,34 @@ def test_one_sender_b161(tmp: Path) -> None:
         os.close(fd)
 
 
+def test_sparse_f548(tmp: Path) -> None:
+    from agent_runner import slot_prep
+    repo = tmp / 'r'
+    subprocess.run(['git', 'init', '-q', str(repo)], check=True)
+    for p in ['a/x.py', 'b/y.py', 'tests/t.py', 'top.md', 'plan/TODO.md']:
+        (repo / p).parent.mkdir(parents=True, exist_ok=True)
+        (repo / p).write_text('x\n', encoding='utf-8')
+    subprocess.run(['git', '-C', str(repo), 'add', '-A'], check=True)
+    subprocess.run(['git', '-C', str(repo), '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'c'],
+                   check=True)
+    S.init(repo)
+    d = tmp / 's1'
+    subprocess.run(['git', '-C', str(repo), 'worktree', 'add', '-q', '--detach', str(d)], check=True)
+    eq(slot_prep.sparse_dirs(['a/x.py', 'c/**', 'top.md'], ['tests/']), ['a', 'c', 'tests'], 'the folders')
+    with mock.patch.dict(S.C.run, {'sparse': True, 'sparse_always': ['tests']}):
+        check(slot_prep.sparse(d, {'a/x.py'}), 'made sparse')
+    check((d / 'a' / 'x.py').is_file() and (d / 'tests' / 't.py').is_file() and (d / 'top.md').is_file(),
+          'a/, the always-path and the top files are there')
+    check(not (d / 'b').exists(), 'b/ is not')
+    check((repo / 'b' / 'y.py').is_file(), 'the main checkout keeps b/')
+    with mock.patch.dict(S.C.run, {'sparse': True, 'sparse_always': []}):
+        check(slot_prep.sparse(d, set()), 'a task naming no files gets the whole tree')
+    check((d / 'b' / 'y.py').is_file(), 'b/ is back with the setting off')
+
+
 def run() -> None:
+    with tempfile.TemporaryDirectory() as d:
+        test_sparse_f548(Path(d))
     with tempfile.TemporaryDirectory() as d:
         test_theme(Path(d))
         test_artifact_c48(Path(d))
