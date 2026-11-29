@@ -184,6 +184,22 @@ def add_project(path: str) -> tuple[bool, str]:
 
 
 @one_change(_registry_lock)
+def note_run(root) -> bool:
+    """F546: a run starting in project `root` lists it on Runner Home, so Home's one page shows every run on this
+    device; not one the person removed from Home (hidden), nor one already listed. True when it was added."""
+    try:
+        p = Path(root).expanduser().resolve()
+        reg = load_registry()
+        if p in projects(reg) or str(p) in {str(Path(h).expanduser().resolve()) for h in reg['hidden']}:
+            return False
+        reg['projects'].append(str(p))
+        save_registry(reg)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+@one_change(_registry_lock)
 def remove_project(path: str) -> tuple[bool, str]:
     """Unlist a project: one added by hand is dropped, a scanned one is hidden."""
     p = Path(path).expanduser().resolve()
