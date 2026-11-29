@@ -1197,7 +1197,7 @@ def test_remote_auto(tmp: Path):
     except SystemExit as e:
         check('silent' in str(e), 'silent = "yes" is refused', str(e))
     with mock.patch.dict(R.C.run, {'remote_slots': 'always', 'silent': False}):
-        check(R.PRESENCE_ENV not in R.env_vars(R.slot_env(2)), 'silent = false (the default): no presence file')
+        check(R.PRESENCE_ENV in R.env_vars(R.slot_env(2)), 'F564: a slot is quiet whatever [run] silent says')
 
 
 def test_control_server_old_agent(repo: Path, tmp: Path):
