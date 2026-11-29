@@ -42,13 +42,20 @@ async function pushCard(){
     if(reg&&await reg.pushManager.getSubscription())return;
     if(document.querySelector('[data-pushcard]'))return;
     const d=document.createElement('div');d.className='notice';d.setAttribute('data-pushcard','');
-    d.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:50';
-    d.innerHTML='<div class="row"><span class="grow small">Turn on notifications? One comes when something needs you, a task is stuck or finishes, or a release is out.</span><button class="btn" data-pushcard-on>Turn on</button><button class="btn" data-pushcard-no>Not now</button></div>';
+    // a real card: solid surface, border, padding, above the safe-area inset; the body keeps room for it so nothing is covered
+    d.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:50;'
+      +'background:var(--surface,#fff);color:var(--fg,inherit);border:1px solid var(--line2,#ccc);border-radius:var(--r-l,16px);'
+      +'padding:14px 16px;box-shadow:0 6px 24px var(--shadow,rgba(0,0,0,.15));max-width:560px;margin:0 auto';
+    d.innerHTML='<div style="margin-bottom:10px"><b>Turn on notifications?</b><div class="small">One comes when something needs you, a task is stuck or finishes, or a release is out.</div></div>'
+      +'<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-pushcard-no>Not now</button><button class="btn pri" data-pushcard-on>Turn on</button></div>';
+    const pad=document.body.style.paddingBottom;
+    const close=()=>{d.remove();document.body.style.paddingBottom=pad;localStorage.setItem(PUSH_ASKED,'1')};
     d.addEventListener('click',e=>{
-      if(e.target.closest('[data-pushcard-on]')){d.remove();localStorage.setItem(PUSH_ASKED,'1');pushOn()}
-      else if(e.target.closest('[data-pushcard-no]')){d.remove();localStorage.setItem(PUSH_ASKED,'1')}
+      if(e.target.closest('[data-pushcard-on]')){close();pushOn()}
+      else if(e.target.closest('[data-pushcard-no]'))close();
     });
     document.body.appendChild(d);
+    document.body.style.paddingBottom=`calc(${d.offsetHeight+24}px + env(safe-area-inset-bottom))`;
   }catch(e){}
 }
 setTimeout(pushCard,1500);
