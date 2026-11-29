@@ -71,8 +71,7 @@ function render(force){
   let h='',dock='';
   feedDraw(n);  // F114
   if(n){const agent=isAgent(n);h=$('body').hidden?'':feedHTML(n);
-    dock=(isNew(n)?'':feedEnd(n)+sessRow(n)+keysRow())+box(agent?`Message ${threadTitle(n)}`:isNew(n)?newPh(S.ctx):`Reply to ${threadTitle(n)}`,
-      (agent?'Goes straight to this agent, between its steps. ':'')+keysLine(!!modelOf(n)))}  // B120: the keys, from BOX_KEYS
+    dock=(isNew(n)?'':feedEnd(n)+sessRow(n)+keysRow())+box(agent?`Message ${threadTitle(n)}`:isNew(n)?newPh(S.ctx):`Reply to ${threadTitle(n)}`,'')}  // B895: no hint line under a chat's box
   else if(S.view==='talk')h=talkHTML();
   else h={home:homeHTML,status:statusHTML,plan:planHTML,history:historyHTML,concepts:conceptsHTML,tools:toolsHTML,settings:settingsHTML,projects:projectsHTML}[S.view]();
   const ta=document.querySelector('[data-in]'), focused=ta&&document.activeElement===ta, sel=ta?[ta.selectionStart,ta.selectionEnd]:null;
@@ -156,3 +155,11 @@ function termKeysToBox(){
   },true);
 }
 setInterval(termKeysToBox,500);
+/* B895: the frame's look is set before its terminal is made, so xterm keeps ttyd's grey until a redraw (a scroll): once
+   the terminal is there, its look is put on it again, and each time the frame is resized */
+function termLook(){
+  let w=null;try{w=FD.frame&&FD.frame.contentWindow;if(!w||!w.term||!w.arLook)return}catch(e){return}
+  if(w.term._arLooked)return;w.term._arLooked=true;
+  try{w.arLook();w.addEventListener('resize',()=>{try{w.arLook()}catch(_){}})}catch(e){}
+}
+setInterval(termLook,100);
