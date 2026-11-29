@@ -299,6 +299,12 @@ def _get(a: dict) -> Term:
     return t
 
 
+def live_frame(name: str) -> bool:
+    """B903: is `name` (tool-ID) a Tools page terminal whose ttyd still runs, so its page can be shown?"""
+    t = _terms.get(name.removeprefix('tool-')) if name.startswith('tool-') else None
+    return isinstance(t, TtydTerm) and not t.ended
+
+
 def op_open(a: dict, c) -> dict:
     global _sweeper
     exe = ttyd()

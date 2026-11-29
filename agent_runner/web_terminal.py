@@ -95,6 +95,11 @@ class Terminals:
         if name == session_frame.LOGIN or provider_login.is_login(name):  # F126b
             got = self.ttyd(name)
             return got if not got['ok'] else {'ok': True, 'port': self.port, 'path': f'/t/{self.token}/{name}/'}
+        if name.startswith('tool-'):  # B903: the Tools page's terminal, served by tools_terminal under the same path
+            from agent_runner import tools_terminal
+            if tools_terminal.live_frame(name):
+                return {'ok': True, 'port': self.port, 'path': f'/t/{self.token}/{name}/', 'look': session_frame.session_look()}
+            return {**no_session(name), 'out': 'That terminal has ended: open a new one on the Tools page.'}
         sock = socket_of(name)
         if U.terminal_mode() == 'install':  # an ended one says that it ended: ttyd would not bring it back
             return terminal_fallback(name) if sock or session_live(name) else no_session(name)
