@@ -5,7 +5,7 @@ function taskTextParts(text){
   const m=/^\s*- \[[ xX]\] \*\*[^*]+\*\*\s*(.*)$/.exec(ls[0]||'');
   if(m){let line=m[1];const p=/^\(([^)]*)\)\s*/.exec(line);
     if(p){p[1].split(',').map(s=>s.trim()).filter(Boolean).forEach(s=>tags.push(s));line=line.slice(p[0].length)}
-    const segs=line.split(/\s+\|\s+(?=[\w -]+:)/);line=segs.shift();
+    const segs=line.split(/\s+\|\s+(?=[a-z][a-z -]{0,20}: )/);line=segs.shift();
     for(const s of segs){const kv=/^([\w -]+):\s*(.*)$/.exec(s);if(!kv)continue;
       if(kv[1].trim()==='files')files=kv[2].split(',').map(f=>f.trim()).filter(Boolean);else tags.push(`${kv[1].trim()}: ${kv[2].trim()}`)}
     ls[0]=line}

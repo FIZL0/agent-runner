@@ -1,4 +1,4 @@
-"""F552: a task's text drops its plan-line prefix; tags and files come apart (agent_runner/page/010-plan.logic.js).
+"""F552: a task's text drops its plan-line prefix; tags and files come apart (agent_runner/page/099-tasknote.logic.js; 010-plan.logic.js's exports are overwritten by 090's).
 
     python3 tests/test_tasknote.py        (needs node)
 """
