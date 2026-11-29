@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: `run notify "<line>"` pushes a line to the home screen app from any agent; the control brief and `guide watch` use it in place of PushNotification (F540).
 - Changed: docs/REFERENCE.md trims the test-entries section to what a user needs (D11).
 - Added: `[run] affected_tests`, a command `done` runs in place of the test gate, given the changed files; the merge still runs the whole gate (F549).
 - Added: `[git] pr_reviewer` names the GitHub login PR mode asks to review each pull request it opens (F547).

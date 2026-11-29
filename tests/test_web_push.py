@@ -111,4 +111,18 @@ try:
 finally:
     srv.stop()
 
+# F540: run notify pushes one line; with no subscription it says so
+nt = tmp / 'notify'
+codes.clear()
+sent.clear()
+got, said = W.notify('B56 landed', [nt / 'none.json'], sender)
+check(got == 0 and 'no device has notifications on' in said, 'no subscription: said plainly', said)
+p = W.Pusher(nt / 'run.json', sender)
+p.subscribe(sub)
+got, said = W.notify('B56 landed', [nt / 'run.json', nt / 'none.json'], sender, 'demo')
+check(got == 1 and len(sent) == 1 and said == 'Sent to 1 device.', 'one push sent', said)
+from agent_runner.guide_control import CONTROL_TOPICS  # noqa: E402
+w = CONTROL_TOPICS['watch']
+check('notify "<line>"' in w and 'PushNotification' not in w, 'guide watch names run notify', w)
+
 raise SystemExit(report([]))

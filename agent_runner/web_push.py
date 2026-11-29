@@ -417,3 +417,16 @@ self.addEventListener('fetch',()=>{});
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(clients.claim()));
 """
+
+
+def notify(line: str, paths: list[Path], sender: Callable[[str, dict, bytes], int] = post,
+           title: str = 'agent-runner') -> tuple[int, str]:
+    """F540 `run notify "<line>"`: push one line to every home screen app subscribed in `paths` (the run's, Runner
+    Home's); a tap opens the run page. (how many took it, the plain answer)."""
+    subs = [p for p in paths if p.exists()]
+    pushers = [Pusher(p, sender, title) for p in subs]
+    pushers = [x for x in pushers if x.data['subs']]
+    if not pushers:
+        return 0, 'Cannot notify: no device has notifications on (Settings > Notifications on the run page).'
+    sent = sum(x.send({'title': title, 'body': line, 'hash': ''}) for x in pushers)
+    return sent, f'Sent to {sent} device{"" if sent == 1 else "s"}.' if sent else 'Cannot notify: no device took the push.'
