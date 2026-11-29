@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.92.0 (2026-12-02)
+
 - Added: Runner Home's Devices page invites a phone or browser to sign in with a passkey (name, projects, link and QR code), and lists and removes sign-in devices (F543).
 - Fixed: in Talk, turning the speaker on reads the last reply in that tap, its on state shows in colour, the browser's voice counts as unlocked only once it started (and only in a tap), and a reading that never starts says to tap play and check the silent switch and volume (B166a).
 - Changed: an open task's and a landed task's text show as formatted words, without the `- [ ] **ID**` prefix; its kind, priority and held words are tags and its files a line of their own (F552).
