@@ -623,6 +623,8 @@ class HomeHandler(BaseHTTPRequestHandler):
                 return self.login(method, path, login[3] or '', login[2], terms)
         if path == '/p' or path.startswith('/p/'):
             return self.proxy(method)
+        if self.server.push_route(self, method, path):  # F524
+            return
         if method == 'GET' and (png := home_screen.icon_at(path)):
             return self.send(200, png, 'image/png')
         if method == 'GET' and path in ('/', '/index.html'):
@@ -973,6 +975,58 @@ class HomeServer(ThreadingHTTPServer):
 
     def project(self, key: str) -> Path | None:
         return keys(self._roots()).get(key)
+
+    def pusher(self):
+        """F524: Runner Home's own Web Push keys and subscriptions (<config>/home-web-push.json), made on first use,
+        with its watcher over every project's run."""
+        from agent_runner import web_push
+        with self.acts_lock:
+            if getattr(self, '_pusher', None) is None:
+                self._pusher = web_push.Pusher(config_dir() / f'home-{web_push.FILE}', title='Runner Home')
+                threading.Thread(target=web_push.watch_home, args=(self._pusher, self.push_looks, threading.Event()),
+                                 name='home-web-push', daemon=True).start()
+            return self._pusher
+
+    def push_looks(self) -> dict:
+        """F524: {project key: its run's snapshot}, for each project whose run (or page-only process) answers."""
+        got = {}
+        for key, root in keys(self._roots()).items():
+            if not (lk := self.link(root)):
+                continue
+            try:
+                c = http.client.HTTPConnection('127.0.0.1', lk[0], timeout=10)
+                c.request('GET', f'/snapshot?{urlencode({"t": lk[1]})}')
+                r = c.getresponse()
+                if r.status == 200:
+                    got[key] = json.loads(r.read())
+                c.close()
+            except (OSError, ValueError, http.client.HTTPException):
+                pass
+        return got
+
+    def push_route(self, h, method: str, path: str) -> bool:
+        """F524: /sw.js, /push/key, /push/subscribe and /push/seen on Home's root; True when it answered."""
+        from agent_runner import web_push
+        if method == 'GET' and path == '/sw.js':
+            h.send(200, web_push.SW_JS, 'text/javascript; charset=utf-8')
+        elif method == 'GET' and path == '/push/key':
+            h.send(200, {'ok': True, 'key': self.pusher().public()})
+        elif method == 'POST' and path in ('/push/subscribe', '/push/seen'):
+            try:
+                body = json.loads(h.body() or b'{}')
+                if not isinstance(body, dict):
+                    raise ValueError
+            except ValueError:
+                h.send(400, {'ok': False, 'out': 'bad request'})
+                return True
+            if path == '/push/seen':
+                self.pusher().seen(bool(body.get('visible')))
+                h.send(200, {'ok': True})
+            else:
+                h.send(200, self.pusher().subscribe(body.get('subscription') or {}))
+        else:
+            return False
+        return True
 
     def act(self, root: Path, name: str, arg: str) -> dict:
         return self._act(root, name, arg)

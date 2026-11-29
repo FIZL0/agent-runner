@@ -356,6 +356,36 @@ class Pusher:
         return sum(1 for h in now if h not in was and self.send({'title': self.title, 'body': now[h], 'hash': h}))
 
 
+def notice_projects(pusher: Pusher, snaps: dict[str, dict]) -> int:
+    """Runner Home's look at every project: {project key: its run's snapshot}. A push for each thing new in a project
+    since its last look (none on a project's first look, none while Home's page is visible), opening the item in that
+    project's run app (p/KEY/). How many pushes went."""
+    known = pusher.__dict__.setdefault('known_by', {})
+    quiet = not pusher.data['subs'] or pusher.visible()
+    sent = 0
+    for key, snap in snaps.items():
+        now, was = items(snap), known.get(key)
+        known[key] = set(now)
+        if was is None or quiet:
+            continue
+        name = str(snap.get('project') or key)
+        sent += sum(1 for h in now if h not in was and pusher.send(
+            {'title': name, 'body': now[h], 'hash': h, 'url': f'p/{key}/'}))
+    return sent
+
+
+def watch_home(pusher: Pusher, looks: Callable[[], dict], stopped: threading.Event, every: float = 15.0) -> None:
+    """The loop beside Runner Home: look at every project whose run is up while there is a subscription."""
+    while not stopped.wait(every):
+        if not pusher.data['subs']:
+            pusher.__dict__['known_by'] = {}
+            continue
+        try:
+            notice_projects(pusher, looks())
+        except Exception:  # noqa: BLE001 - a bad look or send tries again next time
+            pass
+
+
 def watch(pusher: Pusher, snap: Callable[[], str], stopped: threading.Event, every: float = 5.0) -> None:
     """The loop beside a run's page: look at the snapshot while there is a subscription."""
     while not stopped.wait(every):
@@ -371,11 +401,12 @@ def watch(pusher: Pusher, snap: Callable[[], str], stopped: threading.Event, eve
 SW_JS = r"""/* F524: the run app's service worker: a push shows its line; a tap opens its item */
 self.addEventListener('push',e=>{
   let d={};try{d=e.data.json()}catch(x){d={body:e.data?e.data.text():''}}
-  e.waitUntil(self.registration.showNotification(d.title||'agent-runner',{body:d.body||'',tag:d.hash||'',data:{hash:d.hash||''}}));
+  e.waitUntil(self.registration.showNotification(d.title||'agent-runner',{body:d.body||'',tag:d.hash||'',data:{hash:d.hash||'',url:d.url||''}}));
 });
 self.addEventListener('notificationclick',e=>{
   e.notification.close();
-  const url=self.registration.scope+self.location.search+(e.notification.data&&e.notification.data.hash?'#'+e.notification.data.hash:'');
+  const nd=e.notification.data||{};  /* url: Runner Home's push names the project's app (p/KEY/) */
+  const url=self.registration.scope+(nd.url||'')+self.location.search+(nd.hash?'#'+nd.hash:'');
   e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{
     for(const c of cs)if(c.url.startsWith(self.registration.scope)&&'navigate'in c)return c.navigate(url).then(w=>(w||c).focus());
     return clients.openWindow(url);
