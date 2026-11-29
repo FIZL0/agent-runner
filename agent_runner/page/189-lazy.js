@@ -165,7 +165,7 @@ document.addEventListener('focusin',e=>{const t=e.target;
   t.blur();keyBarDraw();
 },true);
 for(const t of ['focusin','focusout'])document.addEventListener(t,()=>setTimeout(keyBarDraw));
-uiApply();
+/* BUG6: the first uiApply() is at the end of 189-lazyrun.js: here LAZY_BAR (189-lazybar.js, after this file) is not set yet */
 /* FIX7: a UI theme reaches every session terminal (a chat's, a slot's, Tools'): its xterm colours come from the page's
    CSS variables, set again live on each theme change and after each arLook (which would put the frame's own look back).
    Standard (no data-ui) leaves the frame's own look */

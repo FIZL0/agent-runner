@@ -9,3 +9,5 @@ function lazyRunKey(k){
   if(!c||!((S.snap&&S.snap.shown)||[]).includes(c.key))return toast(`${k}: not now`,true);
   lazyCtl(c.key);
 }
+/* BUG6: the first look and key bar, once 189-lazybar.js's LAZY_BAR is set (this file comes after it) */
+uiApply();
