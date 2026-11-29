@@ -20,7 +20,7 @@ from agent_runner import theme  # noqa: E402
 from agent_runner import web as W  # noqa: E402
 
 PAGE = Path(W.__file__).with_name('page')
-JS = (PAGE / '189-lazy.js').read_text(encoding='utf-8')
+JS = ''.join((PAGE / n).read_text(encoding='utf-8') for n in ('189-lazy.js', '189-lazybar.js', '189-lazyrun.js'))
 CSS = (PAGE / '189-lazy.css').read_text(encoding='utf-8')
 
 

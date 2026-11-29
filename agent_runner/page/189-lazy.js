@@ -7,9 +7,6 @@ const UI_KEY='ui:look';
    Needs you rows), its name. F484a (concept K24 option B): Needs you and Concepts are [6] and [7] */
 const LAZY_PANELS=[['1','home','Home'],['2','sessions','Sessions'],['3','plan','Plans'],['4','tools','Tools'],['5','settings','Settings'],
   ['6','needs','Needs you'],['7','concepts','Concepts']];
-/* F484a: the terminal UI's main run keys, from the run controls list (ui_model.RUN_CONTROLS' `tui`): each presses its
-   control's button, as the Run card does; R the release row's "Release when the running tasks land" */
-const LAZY_RUN_KEYS=['+','-','P','G','S'];
 const LAZY_ROW_KEYS=[['J K','move the Plans row down or up'],['e','edit the row'],['n','add a task'],['g','the row\'s changes'],
   ['r','rename the chat'],['o','open the row'],['a','approve, or answer the Needs you row'],['R','release when the running tasks land']];
 const LAZY_KEYS=[['1-7','go to a panel'],['j k','move, or scroll the main pane'],['Enter l','open in the main pane'],['h l','previous or next tab; h on the first goes back'],
@@ -61,38 +58,6 @@ function lazyPageKey(e){
   if(!go)return field;  // other keys never type in a field that is only highlighted
   go();return true;
 }
-/* FIX5: the key bar's keys per context: 1-2 word labels, ending with ? all keys */
-const LAZY_BAR={
-  all:[['j/k','move'],['enter','open'],['h','back'],['?','all keys']],
-  page:[['j/k','move'],['h/l','tab'],['enter','press'],['i','type'],['esc','leave'],['?','all keys']],
-  typing:[['esc','stop typing']],
-  insert:[['esc','normal'],['enter','send'],['↑/↓','history'],['ctrl+c','interrupt']],
-  list:[['j/k','move'],['J/K','reorder'],['enter','open'],['1-7','panel'],['?','all keys']],
-  chat:[['i','type'],['h','back'],['j/k','scroll'],['?','all keys']],
-  main:[['j/k','scroll'],['h/l','tab'],['i','type'],['1-7','panel'],['?','all keys']]};
-function lazyBarContext(){
-  if(LZ.page)return LZ.typing?'typing':'page';
-  if(lazyInsert())return 'insert';
-  if(atAll())return 'all';
-  if($('side').contains(document.activeElement))return 'list';
-  return S.thread?'chat':'main';
-}
-function keyBarDraw(){
-  const el=$('keybar'), shown=document.documentElement.classList.contains('lazybar');
-  el.hidden=!shown;if(!shown)return;
-  /* FIX5: one line, like a TUI key bar: only the keys of where the focus is now, short labels; the ? sheet has them all */
-  const c=lazyBarContext(), ks=LAZY_BAR[c];
-  const h=`<b class="mode${c==='insert'||c==='typing'?' ins':''}">${c==='insert'||c==='typing'?'INSERT':c==='page'?'PAGE':'NORMAL'}</b> `+ks.map(([k,w])=>`<span><b>${esc(k)}</b> ${esc(w)}</span>`).join('');
-  if(el._h!==h){el._h=h;el.innerHTML=h}
-  document.documentElement.style.setProperty('--kbh',el.offsetHeight+'px');
-}
-SHEETS.ui=()=>{const u=uiLook();
-  return `<h2>Look and layout</h2>
-    <label class="it setrow"><span class="grow">Theme</span><select class="fld" data-uiset="theme">${UI_THEMES.map(([n,l])=>`<option value="${n}" ${u.theme===n?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
-    <label class="it setrow"><span class="grow">Layout<span class="small" style="display:block">Lazyrunner: the panels on the left, keys to move. A phone keeps Standard.</span></span><select class="fld" data-uiset="layout"><option value="standard" ${u.layout!=='lazy'?'selected':''}>Standard</option><option value="lazy" ${u.layout==='lazy'?'selected':''}>Lazyrunner</option></select></label>
-    <label class="it setrow"><span class="grow">Show the key bar</span><input type="checkbox" role="switch" class="sw" data-uiset="keybar" ${u.keybar?'checked':''}></label>
-    <div class="small">Kept in this browser.</div><div class="btns"><button class="btn" data-sheet="lazykeys">Keys…</button><button class="btn" data-closesheet>Done</button></div>`};
-/* F484a: the keys sheet: the run keys come from the same run controls list as the terminal UI's */
 const lazyRunKeys=()=>LAZY_RUN_KEYS.map(k=>controlsOf('run').find(c=>c.tui===k)).filter(Boolean).map(c=>[c.tui,c.label]);
 SHEETS.lazykeys=()=>`<h2>Keys</h2>${(atAll()?LAZY_ALL_KEYS:LAZY_KEYS).concat(lazyRunKeys(),LAZY_ROW_KEYS).map(([k,w])=>`<div class="it setrow"><span class="grow">${esc(w)}</span><span class="k">${esc(k)}</span></div>`).join('')}<div class="btns"><button class="btn" data-closesheet>Done</button></div>`;
 document.addEventListener('change',e=>{const t=e.target, k=t.dataset&&t.dataset.uiset;if(k)uiSet(k,t.type==='checkbox'?t.checked:t.value)});
@@ -150,12 +115,6 @@ function lazyPress(sel,panel){
   const on=()=>[...document.querySelectorAll(sel)].find(b=>b.offsetParent&&!b.disabled);
   let b=on();if(b){b.click();return}
   if(!panel)return;lazyPanel(panel);requestAnimationFrame(()=>{b=on();if(b)b.click()});
-}
-const lazyCtl=k=>lazyPress(`[data-ctl="${k}"]:not([data-tid]),[data-ctl="${k}"][data-tid=""]`,k.startsWith('release')?'3':'1');
-function lazyRunKey(k){
-  const c=controlsOf('run').find(x=>x.tui===k);
-  if(!c||!((S.snap&&S.snap.shown)||[]).includes(c.key))return toast(`${k}: not now`,true);
-  lazyCtl(c.key);
 }
 /* J/K: the focused Plans row's grip moves it, as its arrow keys do */
 function lazyGrip(d){
