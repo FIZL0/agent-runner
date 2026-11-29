@@ -20,7 +20,7 @@ from pathlib import Path
 
 from agent_runner import audit, inbox_lock, slot_prep, join, no_push, plan as P, plat, pr, pr_feedback, sched, session_theme, shared_tools, stack, task_size
 from agent_runner.attach import Viewers, pty_resize, pty_write
-from agent_runner.conpty import ConPty, InPipe, pipe_send
+pipe_send = lambda *a: __import__('agent_runner.conpty', fromlist=['x']).pipe_send(*a)  # C68: ConPTY loads on Windows only
 from agent_runner.config import finished_mark, pinned_login, runner_cmd, shown_cmd
 from agent_runner.gitops import push
 from agent_runner.state import C, clean, git, hook, log, note, ROOT, SLOTS_DIR
@@ -1274,7 +1274,7 @@ def run_conpty(argv: list[str], cwd: str, env: dict, marker: Path, logfile: Path
         if viewers:
             viewers.out(data)
     try:
-        pty = ConPty([exe, *argv[1:]], cwd, {**os.environ, **env, 'AGENT_RUNNER_MARKER': str(marker)}, PTY_SIZE,
+        from agent_runner.conpty import ConPty, InPipe; pty = ConPty([exe, *argv[1:]], cwd, {**os.environ, **env, 'AGENT_RUNNER_MARKER': str(marker)}, PTY_SIZE,
                      printed)
         viewers = Viewers(marker.with_suffix('.sock'), pty.write, pty.resize, PTY_SIZE)
         threading.Thread(target=viewers.serve, daemon=True).start()
