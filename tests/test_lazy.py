@@ -176,6 +176,9 @@ def test_terminal_follows_theme():
     # FIX7: a UI theme reaches every session terminal: its xterm theme comes from the page's CSS variables, live
     blk = JS.split('FIX7:')[1]
     check("attributeFilter:['data-ui']" in blk, 'FIX7: a theme change paints the terminals again, no reload')
+    own = (PAGE / '189-lazy.js').read_text(encoding='utf-8')
+    used = set(re.findall(r"v\('(\w+)'\)", own))
+    check(used and used <= set(theme.PAGE_VARS), f'FIX7: every colour the terminal takes is set by each theme: {used - set(theme.PAGE_VARS)}')
     if not shutil.which('node'):
         return
     own = (PAGE / '189-lazy.js').read_text(encoding='utf-8')
