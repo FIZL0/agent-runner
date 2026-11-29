@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Runner Home's Devices page invites a phone or browser to sign in with a passkey (name, projects, link and QR code), and lists and removes sign-in devices (F543).
+
 ## 0.90.0 (2026-11-30)
 
 - Fixed: a chat's Decide card no longer makes the history jump as it hides or comes back on scroll, and a tap on the Decide pill opens the card and keeps it open (B893).
