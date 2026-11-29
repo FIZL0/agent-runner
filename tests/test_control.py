@@ -1783,6 +1783,23 @@ def test_idle_close_stays_quiet_b859():
             eq(U.closed_rows(), [], 'once chat_quiet passed, c5 goes too')
 
 
+def test_failed_naming_b899():
+    """B899: a chat whose naming fails (a usage limit's error, no words) gets "Chat N", not another chat's name."""
+    from agent_runner import runner as R, ui_model as U
+    given_title = U.given_title
+    d = Path(tempfile.mkdtemp(prefix='agent-runner-b899-'))
+    git(d, 'init', '-q')
+    R.init(d)
+    K.control_give(5, f'{K.run_label()} · 5 · Reviews keyed by bundle ID')  # an earlier chat 5's name
+    with mock.patch.object(K, 'control_type', lambda n, text: True), contextlib.redirect_stderr(io.StringIO()):
+        for said in ("You've hit your usage limit · resets 3pm", 'API Error: 529 overloaded', '  '):
+            K.control_give(5, f'{K.run_label()} · 5 · Reviews keyed by bundle ID')
+            eq(K.control_set_title(5, said), 2, f'refused: {said!r}')
+            eq(given_title(K.control_given(5), 5), 'Chat 5', f'named Chat 5 after {said!r}')
+        eq(K.control_set_title(5, 'site deploy'), 0, 'a real summary names it')
+        eq(given_title(K.control_given(5), 5), 'site deploy', 'its own name')
+
+
 if __name__ == '__main__':
     raise SystemExit(report([test_handed_ask_starts_fresh, test_brief_fits_session_start,
                              test_take_back_from_a_slot_just_started, test_sessions_one_and_each,
@@ -1791,4 +1808,4 @@ if __name__ == '__main__':
                              test_held_still_limited, test_held_stuck_and_cut, test_held_resent_and_runner, test_held_reopened, test_held_cut_off,
                              test_held_app_session, test_held_app_ended, test_settled_told_once, test_settled_repeats_b812,
                              test_settled_verbs_and_openers, test_settled_concept_chat, test_settled_about_chat, test_settled_filed, test_settled_closes_f209b, test_settled_waits_and_skips, test_settled_landing,
-                             test_settled_rule_in_guide, test_decide_options_f181d, test_wrong_agent_b764c, test_settings_two_writers_b806, test_idle_close_stays_quiet_b859, test_shell_rule_b880]))
+                             test_settled_rule_in_guide, test_decide_options_f181d, test_wrong_agent_b764c, test_settings_two_writers_b806, test_idle_close_stays_quiet_b859, test_shell_rule_b880, test_failed_naming_b899]))
