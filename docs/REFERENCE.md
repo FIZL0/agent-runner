@@ -801,6 +801,8 @@ Limits and display:
   requests is on): while that many pull requests are open on GitHub, no new task starts. Closed, merged and
   not-yet-opened (collecting) ones do not count. Tasks already running finish and open theirs, so there can be more
   than `pr_max`.
+- `[git] pr_reviewer` (default empty: nobody; applies live): the GitHub login asked to review each new pull request
+  (`gh pr create --reviewer`); a leading `@` is dropped.
 - Sessions that go on are not new tasks: feedback on an open pull request, an answered ask, a wait for a shared tool
   that ended.
 - A task `after` one with an open pull request waits until that is merged; it never starts on its branch (parts of one
@@ -2065,6 +2067,7 @@ push_merge = true         # push the shared branch after each tested merge
 land_edited = "wait"      # a tested merge held by uncommitted edits in the main checkout: "wait" for them, or
                           # "wip": move them to a wip/main-checkout-<time> branch and land (see Stopping a run)
 pr = false                # true: a finished task is a pull request on GitHub that a person merges (### PR mode)
+pr_reviewer = ""          # PR mode: the GitHub login asked to review each pull request; empty: nobody
 pr_max = 5                # PR mode: no new task starts while this many pull requests are open; 0: no limit
 no_push = false           # true: the runner pushes nothing and git refuses a push in every session (### No-push policy)
 

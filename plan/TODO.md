@@ -2,11 +2,9 @@
 
 ### Next
 
-- [ ] **C68** Move voice/speech, devices/iPhone tools and the Windows ConPTY code into optional extras (pyproject extras, imported only when enabled). Check: the core installs and the full suite passes without the extras. | files: pyproject.toml, agent_runner/speech.py, agent_runner/voice.py, agent_runner/devices.py, agent_runner/conpty.py | after: C65b
 - [ ] **K29** Concept: a merge queue for huge repos (GitHub merge queue vs our own batching) building on the per-project PR hand-off. Options page with a recommendation. | files: agent_runner/merge.py, agent_runner/pr.py
 - [ ] **F549** Affected tests: a [run] affected_tests command (given the changed files) is the gate in done; the full gate runs only at merge. Check: a test where done runs the affected command and merge runs the full gate. | files: agent_runner/done.py, agent_runner/merge.py, agent_runner/config.py, tests/test_done.py
 - [ ] **F548** Sparse worktrees for huge repos: a setting makes slot worktrees sparse-checkout the task's named files' folders plus configured always-paths. Check: a test slot for a task naming a/x.py has a/ and not b/. | files: agent_runner/slot_prep.py, agent_runner/gitops.py, tests/test_slots.py
-- [ ] **F547** Per-project hand-off: a project setting chooses merge (as now) or open a PR with a named reviewer when a task is done. Check: a test with the PR setting opens a PR (gh faked) and does not land. | files: agent_runner/pr.py, agent_runner/config.py, tests/test_pr.py
 - [ ] **K28** Concept: more task sources for the source interface: Jira, Linear, TODO comments in code. Options page with a recommendation. | files: agent_runner/issues.py
 - [ ] **C67** Task-source interface: move the GitHub issues code (issues.py) behind a small source interface (list new items, file each once, trust level) so other sources plug in. No behaviour change. Check: tests for issues_watch pass unchanged. | files: agent_runner/issues.py, tests/test_issues.py
 - [ ] **F546** Hub page listing every agent-runner run on this machine (each project: running tasks, needs-you count, link to its run page). Check: two runs show on one page. | files: agent_runner/web_home.py, agent_runner/home.py
