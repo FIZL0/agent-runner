@@ -1274,8 +1274,7 @@ def run_conpty(argv: list[str], cwd: str, env: dict, marker: Path, logfile: Path
         if viewers:
             viewers.out(data)
     try:
-        from agent_runner.conpty import ConPty, InPipe; pty = ConPty(  # C68: Windows only
-        [exe, *argv[1:]], cwd, {**os.environ, **env, 'AGENT_RUNNER_MARKER': str(marker)}, PTY_SIZE,
+        from agent_runner.conpty import ConPty, InPipe; pty = ConPty([exe, *argv[1:]], cwd, {**os.environ, **env, 'AGENT_RUNNER_MARKER': str(marker)}, PTY_SIZE,
                      printed)
         viewers = Viewers(marker.with_suffix('.sock'), pty.write, pty.resize, PTY_SIZE)
         threading.Thread(target=viewers.serve, daemon=True).start()
