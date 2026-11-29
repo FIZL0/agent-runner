@@ -280,6 +280,7 @@ DEFAULTS: dict = {
                                 # never merges and never pushes the shared branch. Needs [plan] repo and branch
                                 # protection there that its token cannot bypass; refused with [run] approve. Next run
         'pr_reviewer': '',      # PR mode: the GitHub login asked to review each pull request; empty: nobody (F547)
+        'pr_queue': False,      # PR mode: an approved, green pull request goes in GitHub's merge queue (gh pr merge --auto) (F554)
         'pr_max': 5,            # PR mode: no new task starts while this many pull requests are open; 0: no limit
         'land_edited': 'wait',  # a tested merge blocked by uncommitted edits in the main checkout: "wait" for them,
                                 # or "wip": after LAND_WAIT_WIP move them to a wip/main-checkout-<time> branch and land
@@ -1094,6 +1095,11 @@ class Config:
     def pr_reviewer(self) -> str:
         """F547: the GitHub login a PR-mode pull request asks to review it; '' asks nobody."""
         return str(self.raw['git'].get('pr_reviewer') or '').strip().lstrip('@')
+
+    @property
+    def pr_queue(self) -> bool:
+        """F554: PR mode hands an approved, green pull request to GitHub's merge queue (`gh pr merge --auto`)."""
+        return bool(self.raw['git'].get('pr_queue'))
 
     @property
     def pr_max(self) -> int:

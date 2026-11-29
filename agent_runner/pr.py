@@ -633,6 +633,12 @@ def _look_at(rec: dict, branch: str, gh: ci.Gh, busy: set[str] = frozenset()) ->
         for x in d:
             if x['branch'] == rec['branch']:
                 x.update(state=got['state'], **pr_rows.seen(got))  # F420
+    from agent_runner import pr_queue
+    if (head := pr_queue.enqueue(rec, got, repo, gh)) is not None:  # F554: GitHub's merge queue
+        with edit() as d:
+            for x in d:
+                if x['branch'] == rec['branch']:
+                    x['queued'] = head
     if got['state'] != 'MERGED':
         return pr_feedback.look(rec['branch'], got, branch, gh, busy)  # F423
     if pr_feedback.merged_waits(rec, busy):
