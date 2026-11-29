@@ -1,7 +1,7 @@
 function unlockSpeech(){  /* Safari speaks later only after a first utterance inside a tap. Call it only in a real tap, after rec.start() (B132);
      B166a: the voice counts as unlocked only once that utterance started */
   soundAs('playback');unlockAudio();  // F158
-  try{if(window.speechSynthesis&&!TK.unlocked){const u=new SpeechSynthesisUtterance('');u.volume=0;u.onstart=()=>{TK.unlocked=true};speechSynthesis.speak(u)}}catch(e){}
+  try{if(window.speechSynthesis&&!TK.unlocked){const u=new SpeechSynthesisUtterance('');u.onstart=()=>{TK.unlocked=true};speechSynthesis.speak(u)}}catch(e){}
 }
 /* B166a: the last Talk reply, '' when there is none */
 function talkLastReply(){const ms=talkMsgs(feedOf(talkName()||talkWas())).filter(m=>m.w==='a');return ms.length?plain(ms[ms.length-1].text):''}

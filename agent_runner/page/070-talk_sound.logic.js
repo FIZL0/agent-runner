@@ -33,7 +33,7 @@ function soundCheck(w,more){
     if(TK.trail)micLog(`sound: the browser's own voice ${w.begun?'ended, with no event':'never started'}`);
     const ok=quiet&&w.begun&&!w.hid&&!ss.paused;  // read to its end: auto listen may follow, so no speechSynthesis call (B132)
     if(!ok)ss.cancel();
-    if(!w.begun)TK.note=SPEECH_NONE;  // B166a: the voice never started: said in words, with what to do
+    if(!w.begun&&!w.hid)TK.note=SPEECH_NONE;  // B166a: the voice never started: said in words, with what to do
     w.end(ok?null:{type:'error'});
   }else if(a){
     if(a.ended){if(a.onended)a.onended()}
