@@ -19,16 +19,16 @@ def test_limit_hides_box():
     if not shutil.which('node'):
         print('  (node missing: skipped)')
         return
-    r = logic_js([['chatLimitDock', LIMIT, '<form class="box"></form>'],
-                  ['chatLimitDock', NORMAL, '<form class="box"></form>'],
-                  ['chatLimitDock', '', '<form class="box"></form>'],
+    r = logic_js([['chatLimitDock', LIMIT, '<div class="row"></div><form class="box">\n<textarea></textarea></form>'],
+                  ['chatLimitDock', NORMAL, '<div class="row"></div><form class="box">\n<textarea></textarea></form>'],
+                  ['chatLimitDock', '', '<div class="row"></div><form class="box">\n<textarea></textarea></form>'],
                   ['chatLimit', 'Usage limit reached'],
                   ['chatLimit', "You've hit your session limit reached · resets 3pm (Europe/Paris)"],
-                  ['chatLimitDock', LIMIT + '> go on\n\n● Going on with the fix.\n\n> \n', '<form class="box"></form>']])
-    eq(r[5], '<form class="box"></form>', 'the limit cleared (the agent wrote after it): the box is back')
+                  ['chatLimitDock', LIMIT + '> go on\n\n● Going on with the fix.\n\n> \n', '<div class="row"></div><form class="box">\n<textarea></textarea></form>']])
+    eq(r[5], '<div class="row"></div><form class="box">\n<textarea></textarea></form>', 'the limit cleared (the agent wrote after it): the box is back')
     check('class="box"' not in r[0] and 'resumes at 4am' in r[0], 'a usage-limit screen: no box, the line says 4am', r[0])
-    eq(r[1], '<form class="box"></form>', 'a normal screen keeps the box')
-    eq(r[2], '<form class="box"></form>', 'no screen read yet keeps the box')
+    eq(r[1], '<div class="row"></div><form class="box">\n<textarea></textarea></form>', 'a normal screen keeps the box')
+    eq(r[2], '<div class="row"></div><form class="box">\n<textarea></textarea></form>', 'no screen read yet keeps the box')
     eq(r[3], {'line': 'Usage limit reached: it resumes by itself later'}, 'no time given: a line all the same')
     check(r[4] and '3pm' in r[4]['line'], 'a reset time is read too', r[4])
 

@@ -1,4 +1,4 @@
-/* B900: a terminal chat whose Claude session hit its usage limit ('Usage limit reached · Continuing automatically at 4am')
+/* B900: a terminal chat whose agent session hit its usage limit ('Usage limit reached · Continuing automatically at 4am')
    takes no reply until it resumes: its screen's last lines tell, and the reply box gives way to a line saying when */
 function chatLimit(screen){
   const lines=String(screen||'').split('\n').map(l=>l.trim()).filter(Boolean).slice(-12);
@@ -11,9 +11,9 @@ function chatLimit(screen){
   }
   return null;
 }
-/* the dock's box, or the limit's line in its place */
-function chatLimitDock(screen,boxHTML){
+/* the dock with its reply box, or with the limit's line in the box's place */
+function chatLimitDock(screen,dock){
   const l=chatLimit(screen);
-  return l?`<div class="limitline" role="status">${l.line.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c])}</div>`:boxHTML;
+  return l?String(dock).replace(/<form class="box"[\s\S]*<\/form>/,`<div class="limitline" role="status">${l.line.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c])}</div>`):dock;
 }
 if(typeof module!=='undefined')module.exports=Object.assign(module.exports||{},{chatLimit,chatLimitDock});
