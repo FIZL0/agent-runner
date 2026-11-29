@@ -369,6 +369,9 @@ def run_control(key: str, n='', tid: str = '', why: str = '', confirm: bool = Fa
     """F479: _run_control, its whole time (checks, plan lock, subprocess) logged when slow."""
     t0 = time.monotonic()
     r = _run_control(key, n, tid, why, confirm, wait, text, note)
+    if r.get('ok'):
+        from agent_runner import control_speed
+        control_speed.nudge(key)  # F558: the run takes it now, not on its watcher's next look
     slow_log('control', [key, tid], time.monotonic() - t0)
     return r
 
