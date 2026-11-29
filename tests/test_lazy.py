@@ -113,7 +113,7 @@ def test_page_mode():
         check(sel in ctls, f'FIX3: j/k reach every {sel}')
     has(JS, r"lazyInsert=\(\)=>typingIn\(document\.activeElement\)&&\(!LZ\.page\|\|LZ\.typing",
         'FIX3: a highlighted field is not typed in until i or Enter')
-    has(JS, r"LZ\.page\?\(LZ\.typing\?LAZY_TYPING_KEYS:LAZY_PAGE_KEYS\)", 'FIX3: the key bar shows the page keys')
+    has(JS, r"if\(LZ\.page\)return LZ\.typing\?'typing':'page'", 'FIX3: the key bar shows the page keys')
     check(shutil.which('node') is None or subprocess.run(['node', '--check', str(PAGE / '189-lazy.js')]).returncode == 0,
           'FIX3: parses')
 
@@ -127,11 +127,30 @@ def test_all_projects():
     for k in ("k==='Enter'||k==='l'", "k==='h'", "k==='j'||k==='k'"):
         check(k in keys, f'FIX4: All projects key {k}')
     has(JS, r"if\(atAll\(\)&&lazyAllKey\(k\)\)", 'FIX4: the keys work on the Overview and Devices')
-    has(JS, r"atAll\(\)&&!lazyInsert\(\)&&!LZ\.page\?LAZY_ALL_KEYS", 'FIX4: the key bar shows the All projects keys')
+    has(JS, r"if\(atAll\(\)\)return 'all'", 'FIX4: the key bar shows the All projects keys')
+
+
+def test_key_bar_one_line():
+    bar = JS.split('const LAZY_BAR={')[1].split('};')[0]
+    ctxs = dict(re.findall(r"(\w+):\[(.*?)\]\](?:,|$)", bar, re.S))
+    eq(sorted(ctxs), sorted(['all', 'page', 'typing', 'insert', 'list', 'chat', 'main']), 'FIX5: a bar per context')
+    for c, body in ctxs.items():
+        pairs = re.findall(r"\['([^']*)','([^']*)'\]", body + ']')
+        # at 1280px the monospace bar (~7.2px a character) holds ~170 characters; keep well inside one line
+        width = 8 + sum(len(k) + len(w) + 3 for k, w in pairs)
+        check(width <= 120, f'FIX5: the {c} bar fits one line at 1280px', width)
+        for k, w in pairs:
+            check(len(w.split()) <= 2, f'FIX5: {c} label "{w}" is 1-2 words')
+        if c not in ('typing', 'insert'):
+            check(pairs[-1] == ('?', 'all keys'), f'FIX5: the {c} bar ends with ? all keys')
+    check("['j/k'," in bar and "['J/K'," in bar, 'FIX5: j/k and J/K paired')
+    has(JS, r"function lazyBarContext\(\)", 'FIX5: the bar picks the keys of where the focus is')
+    rule = CSS.split('.keybar{')[1].split('}')[0]
+    check('white-space:nowrap' in rule and 'overflow:hidden' in rule, 'FIX5: the bar never wraps, it clips')
 
 
 def main() -> int:
-    return report([test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
+    return report([test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
 
 
 if __name__ == '__main__':

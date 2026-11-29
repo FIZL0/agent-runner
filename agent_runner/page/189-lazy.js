@@ -61,14 +61,28 @@ function lazyPageKey(e){
   if(!go)return field;  // other keys never type in a field that is only highlighted
   go();return true;
 }
+/* FIX5: the key bar's keys per context: 1-2 word labels, ending with ? all keys */
+const LAZY_BAR={
+  all:[['j/k','move'],['enter','open'],['h','back'],['?','all keys']],
+  page:[['j/k','move'],['h/l','tab'],['enter','press'],['i','type'],['esc','leave'],['?','all keys']],
+  typing:[['esc','stop typing']],
+  insert:[['esc','normal'],['enter','send'],['↑/↓','history'],['ctrl+c','interrupt']],
+  list:[['j/k','move'],['J/K','reorder'],['enter','open'],['1-7','panel'],['?','all keys']],
+  chat:[['i','type'],['h','back'],['j/k','scroll'],['?','all keys']],
+  main:[['j/k','scroll'],['h/l','tab'],['i','type'],['1-7','panel'],['?','all keys']]};
+function lazyBarContext(){
+  if(LZ.page)return LZ.typing?'typing':'page';
+  if(lazyInsert())return 'insert';
+  if(atAll())return 'all';
+  if($('side').contains(document.activeElement))return 'list';
+  return S.thread?'chat':'main';
+}
 function keyBarDraw(){
   const el=$('keybar'), shown=document.documentElement.classList.contains('lazybar');
   el.hidden=!shown;if(!shown)return;
-  /* F484b: every key of the mode, from the same lists as the keys sheet */
-  const ks=atAll()&&!lazyInsert()&&!LZ.page?LAZY_ALL_KEYS:LZ.page?(LZ.typing?LAZY_TYPING_KEYS:LAZY_PAGE_KEYS):lazyInsert()?LAZY_INSERT_KEYS:LAZY_KEYS.concat(lazyRunKeys(),LAZY_ROW_KEYS);
-  if(LZ.page&&!LZ.typing){const h='<b class="mode">PAGE</b> '+ks.map(([k,w])=>`<span><b>${esc(k)}</b> ${esc(w)}</span>`).join('');
-    if(el._h!==h){el._h=h;el.innerHTML=h}document.documentElement.style.setProperty('--kbh',el.offsetHeight+'px');return}
-  const h=(lazyInsert()?'<b class="mode ins">INSERT</b> ':'<b class="mode">NORMAL</b> ')+ks.map(([k,w])=>`<span><b>${esc(k)}</b> ${esc(w)}</span>`).join('');
+  /* FIX5: one line, lazygit-style: only the keys of where the focus is now, short labels; the ? sheet has them all */
+  const c=lazyBarContext(), ks=LAZY_BAR[c];
+  const h=`<b class="mode${c==='insert'||c==='typing'?' ins':''}">${c==='insert'||c==='typing'?'INSERT':c==='page'?'PAGE':'NORMAL'}</b> `+ks.map(([k,w])=>`<span><b>${esc(k)}</b> ${esc(w)}</span>`).join('');
   if(el._h!==h){el._h=h;el.innerHTML=h}
   document.documentElement.style.setProperty('--kbh',el.offsetHeight+'px');
 }

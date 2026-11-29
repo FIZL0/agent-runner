@@ -504,8 +504,9 @@ A chat or slot shows the real Claude Code session through ttyd, in place of a th
   and the keys sheet lists them from that list; a key whose button is not in view opens the panel that draws it
   (Home's Run card, Plans) and presses it there (`lazyPress`).
 - The terminal theme is monospace with square corners.
-- The key bar lists every key of the mode it is in (normal or insert), from the same lists as the keys sheet; it wraps
-  to more lines rather than cut one off. Moving the highlight onto a chat row shows that chat in the main pane.
+- The key bar is one line, lazygit-style: only the keys of where the focus is now (list, chat, main pane, page,
+  insert, All projects), 1-2 word labels ('j/k move', 'enter open'), paired keys written 'j/k', ending with
+  '? all keys'. It never wraps: what does not fit is clipped. The ? sheet keeps the full list. Moving the highlight onto a chat row shows that chat in the main pane.
 - Selecting the Tools or Settings panel only shows it; Enter goes into its page (PAGE mode): j/k/Tab move between its
   controls, h/l switch tabs, Enter/Space press, i/Enter type in a field, Esc stops typing and a second Esc goes back
   to the panel list. The key bar shows those keys there.
