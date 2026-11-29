@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.90.0 (2026-11-30)
+
 - Fixed: a chat's Decide card no longer makes the history jump as it hides or comes back on scroll, and a tap on the Decide pill opens the card and keeps it open (B893).
 - Changed: the Windows ConPTY code loads only when a Windows session starts; pyproject names `windows`, `voice` and `devices` extras (C68).
 - Added: on Home's Needs you, a chat's question card has a ✕ that dismisses the question; it is kept dropped and does not come back (FEATURE1).
