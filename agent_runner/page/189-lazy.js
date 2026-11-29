@@ -80,7 +80,7 @@ function lazyBarContext(){
 function keyBarDraw(){
   const el=$('keybar'), shown=document.documentElement.classList.contains('lazybar');
   el.hidden=!shown;if(!shown)return;
-  /* FIX5: one line, lazygit-style: only the keys of where the focus is now, short labels; the ? sheet has them all */
+  /* FIX5: one line, like a TUI key bar: only the keys of where the focus is now, short labels; the ? sheet has them all */
   const c=lazyBarContext(), ks=LAZY_BAR[c];
   const h=`<b class="mode${c==='insert'||c==='typing'?' ins':''}">${c==='insert'||c==='typing'?'INSERT':c==='page'?'PAGE':'NORMAL'}</b> `+ks.map(([k,w])=>`<span><b>${esc(k)}</b> ${esc(w)}</span>`).join('');
   if(el._h!==h){el._h=h;el.innerHTML=h}
