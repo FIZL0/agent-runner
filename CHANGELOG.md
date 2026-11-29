@@ -5,6 +5,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Added: `[run] todo_watch`: `TODO(agent):` comments in the shared branch become tasks, one per comment, once each, filed as trusted (a TaskSource of their own, `sources_todo.py`); Linear and Jira follow as their own tasks (F553)
+- Added: Jira as a task source: `sources_jira.py`, a TaskSource over Jira REST v3 (a JQL query, the API token from a Login), answered by a comment and, for a trusted issue, a transition to `done`; not yet wired into the run loop's look (F563)
 ## 0.92.1 (2026-11-29)
 
 - Changed: a run control from the run page (pause, go on, slots, force, stop) reaches the run at once, not on its key watcher's next look (F558)
