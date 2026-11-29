@@ -325,6 +325,9 @@ own path. Standard library only: the encryption (RFC 8291) and the VAPID signatu
 Runner Home's Settings have Notifications too: Home serves its own `sw.js`, `push/key`, `push/subscribe` and
 `push/seen`, keeps its keys and subscriptions in `<config>/home-web-push.json`, and every 15 s looks at the snapshot of
 each project whose run is up; a push names the project and opens its item in that project's app (`p/KEY/#item`).
+The first time the run app or Runner Home opens installed (display-mode standalone) with no push subscription, a
+one-time card asks "Turn on notifications?" (F524a, `pushCard()`): Turn on asks the permission after that tap, Not now
+is kept in localStorage (`pushCardNotNow`) and the card never shows again.
 
 `run notify "<line>"` (F540) pushes one line, from any agent or provider, to every device subscribed on the run's page
 or Runner Home; a tap opens the run page. With no device subscribed it prints `Cannot notify: no device has
