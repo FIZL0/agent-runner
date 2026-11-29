@@ -31,3 +31,24 @@ function pushSeen(){try{fetch(tq('push/seen'),{method:'POST',headers:{'Content-T
 document.addEventListener('visibilitychange',pushSeen);
 setInterval(()=>{if(document.visibilityState==='visible')pushSeen()},30000);
 pushSeen();
+/* --- F524a: the one-time 'Turn on notifications?' card, opened installed (display-mode standalone) with no push
+   subscription yet. Turn on asks permission only after the tap (iOS needs it); Not now is kept in localStorage --------- */
+const PUSH_ASKED='pushCardNotNow';
+const pushStandalone=()=>(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+async function pushCard(){
+  try{
+    if(!pushCan()||!pushStandalone()||localStorage.getItem(PUSH_ASKED)||Notification.permission==='denied')return;
+    const reg=await navigator.serviceWorker.getRegistration();
+    if(reg&&await reg.pushManager.getSubscription())return;
+    if(document.querySelector('[data-pushcard]'))return;
+    const d=document.createElement('div');d.className='notice';d.setAttribute('data-pushcard','');
+    d.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:50';
+    d.innerHTML='<div class="row"><span class="grow small">Turn on notifications? One comes when something needs you, a task is stuck or finishes, or a release is out.</span><button class="btn" data-pushcard-on>Turn on</button><button class="btn" data-pushcard-no>Not now</button></div>';
+    d.addEventListener('click',e=>{
+      if(e.target.closest('[data-pushcard-on]')){d.remove();localStorage.setItem(PUSH_ASKED,'1');pushOn()}
+      else if(e.target.closest('[data-pushcard-no]')){d.remove();localStorage.setItem(PUSH_ASKED,'1')}
+    });
+    document.body.appendChild(d);
+  }catch(e){}
+}
+setTimeout(pushCard,1500);
