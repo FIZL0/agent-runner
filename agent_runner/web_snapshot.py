@@ -30,14 +30,27 @@ class Snapshots:
             return self.gen
 
     def get(self) -> str:
+        # B901: build under its own lock; while one stream builds, others get the last snapshot at once
+        building = self.__dict__.setdefault('building', threading.Lock())
         with self.lock:
-            if time.monotonic() - self.at >= TICK or not self.last:
-                try:
-                    self.last = json.dumps(with_chat_order(self.make()), ensure_ascii=False)
-                except Exception as e:  # noqa: BLE001 - a bad read shows on the page, it does not end the stream
-                    self.last = json.dumps({'error': f'{type(e).__name__}: {e}'})
-                self.at = time.monotonic()
+            if not (time.monotonic() - self.at >= TICK or not self.last):
+                return self.last
+            have = bool(self.last)
+        if not building.acquire(blocking=not have):
             return self.last
+        try:
+            with self.lock:
+                if self.last and time.monotonic() - self.at < TICK:
+                    return self.last
+            try:
+                last = json.dumps(with_chat_order(self.make()), ensure_ascii=False)
+            except Exception as e:  # noqa: BLE001 - a bad read shows on the page, it does not end the stream
+                last = json.dumps({'error': f'{type(e).__name__}: {e}'})
+            with self.lock:
+                self.last, self.at = last, time.monotonic()
+            return last
+        finally:
+            building.release()
 
 
 def page_html(home: bool = False) -> bytes:
