@@ -67,6 +67,24 @@ def main():
           and len(f.calls) == 1)
     check('answer: comment fails', not S.LinearIssues('k', 'ENG', post=Fake({'comment'})).answer(ISSUES[0], 'x'))
     check('api key: none', S.api_key('no-such-login-f562', project='x') is None)
+    # F566: the [run] linear_watch setting
+    check('setting: off', S.setting_of(False) is None and S.setting_of('') is None and S.setting_of({}) is None)
+    check('setting: team', S.setting_of('ENG') == {'team': 'ENG', 'label': '', 'trust': 'skeptical', 'login': 'linear'})
+    check('setting: table', S.setting_of({'team': 'ENG', 'label': 'agent', 'trust': 'trust'})['trust'] == 'trust')
+    book = {'seen': ['u2'], 'filed': {}}
+    check('pending: unseen only', [i['id'] for i in S.pending(src, book)] == ['u1'])
+    check('pending: failure', S.pending(S.LinearIssues('k', 'ENG', post=Fake({'issues'})), book) is None)
+    book = {'seen': [], 'filed': {'F1': {'id': 'u1', 'trust': 'trust'}, 'F2': {'id': 'u2', 'trust': 'skeptical'}}}
+    f = Fake()
+    done = S.answer_landed(S.LinearIssues('k', 'ENG', post=f), book, ['- [x] **F1** did it'], lambda t: 'abc')
+    check('answer landed: closed only', done == ['F1'] and list(book['filed']) == ['F2'])
+    check('answer landed: text', any(c[2].get('body') == 'Task F1 landed in abc.' for c in f.calls))
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / 'linear.json'
+        check('book: missing', S.read_book(p) == {'seen': [], 'filed': {}})
+        S.write_book(p, {'seen': ['u1'], 'filed': {'F1': {'id': 'u1'}}})
+        check('book: round trip', S.read_book(p)['filed']['F1']['id'] == 'u1')
     if fails:
         sys.exit(1)
 

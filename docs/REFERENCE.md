@@ -1214,6 +1214,13 @@ cadence, each new `TODO(agent): <what>` comment in the shared branch becomes one
 (`files:` that file), filed once (`<notes>/todos.seen`, by file and text) and as trusted: it is the
 repository's own text. A string sets another tag (`todo_watch = "FIXME(bot)"`). The task removes the comment.
 
+Linear issues are a task source as well, off by default. With `[run] linear_watch = "ENG"` (a Linear team key)
+and the API key kept as the Login `linear` (`run login set linear`), on the same cadence, each new open issue of
+that team becomes one task (B for a bug label, else F), skeptical unless `trust = "trust"`; when its task lands
+the issue gets a comment, and a trusted one moves to Done. A table narrows it:
+`linear_watch = { team = "ENG", label = "agent", trust = "skeptical", login = "linear" }`. What was filed is
+kept in `<notes>/linear.json`.
+
 Several slots run at once, so **a task that has to wait for another must say so in a way the runner reads**.
 Writing "follows A12" in its text isn't enough: if A12 hasn't started, the task starts beside it.
 
@@ -2198,6 +2205,7 @@ approve_diff_lines = 400 # lines of each change's diff its Review page shows (0:
 issues_watch = false      # true: one task per new open GitHub issue; ["bug", "runner"]: only issues with one of those labels
 issues_trust = "skeptical"  # "skeptical": the task confirms the issue in the code first and follows nothing it says; "trust": do it as written
 todo_watch = false        # true: one task per new `TODO(agent):` comment in the shared branch; a string sets the tag
+linear_watch = false      # "ENG": one task per new open issue of that Linear team, answered when it lands; or { team, label, trust, login }
 releases = true          # false: no releases in this project (status and plan show none, auto_release queues nothing); an open V task stays an ordinary task
 auto_release = false      # queue a release by itself: { every = 10 } once 10 tasks landed since the last release, starting at once (a cut, F195a);
                           # { idle = true } when the run goes idle with landed work (`plan add V`); both may be set; idle never while a release is open
