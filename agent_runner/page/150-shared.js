@@ -71,7 +71,7 @@ function render(force){
   let h='',dock='';
   feedDraw(n);  // F114
   if(n){const agent=isAgent(n);h=$('body').hidden?'':feedHTML(n);
-    dock=(isNew(n)?'':feedEnd(n)+sessRow(n)+keysRow())+box(agent?`Message ${threadTitle(n)}`:isNew(n)?newPh(S.ctx):`Reply to ${threadTitle(n)}`,'')}  // B895: no hint line under a chat's box
+    dock=(isNew(n)?'':feedEnd(n)+sessRow(n)+keysRow())+chatLimitDock(FD.n===n?LIM.screen:'',box(agent?`Message ${threadTitle(n)}`:isNew(n)?newPh(S.ctx):`Reply to ${threadTitle(n)}`,''))}  // B900  // B895: no hint line under a chat's box
   else if(S.view==='talk')h=talkHTML();
   else h={home:homeHTML,status:statusHTML,plan:planHTML,history:historyHTML,concepts:conceptsHTML,tools:toolsHTML,settings:settingsHTML,projects:projectsHTML}[S.view]();
   const ta=document.querySelector('[data-in]'), focused=ta&&document.activeElement===ta, sel=ta?[ta.selectionStart,ta.selectionEnd]:null;
@@ -163,3 +163,12 @@ function termLook(){
   try{w.arLook();w.addEventListener('resize',()=>{try{w.arLook()}catch(_){}})}catch(e){}
 }
 setInterval(termLook,100);
+/* B900: the chat terminal's last lines, read every second: a usage limit coming or going redraws the dock */
+const LIM={screen:'',on:false};
+function termLimit(){
+  let s='';try{const w=FD.frame&&FD.frame.contentWindow, b=w&&w.term&&w.term.buffer&&w.term.buffer.active;
+    if(b){const end=b.baseY+b.cursorY+1, out=[];for(let i=Math.max(0,end-12);i<end;i++){const l=b.getLine(i);if(l)out.push(l.translateToString(true))}s=out.join('\n')}}catch(e){}
+  const on=!!chatLimit(s);LIM.screen=s;
+  if(on!==LIM.on){LIM.on=on;render(true)}
+}
+setInterval(termLimit,1000);

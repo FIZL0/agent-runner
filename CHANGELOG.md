@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a terminal chat at its Claude usage limit shows when it resumes in place of the reply box, and the box comes back once the limit clears (B900)
+
 ## 0.92.0 (2026-12-02)
 
 - Added: Runner Home's Devices page invites a phone or browser to sign in with a passkey (name, projects, link and QR code), and lists and removes sign-in devices (F543).
