@@ -48,6 +48,32 @@ def idle_closed_chats(quiet: float, now: float | None = None) -> dict[int, tuple
     return out
 
 
+# ---- B899: a chat the model could not name (usage limit, an error, no reply) is "Chat N"
+
+NAMING_FAILED_RE = re.compile(r"usage limit|limit reached|hit your limit|rate limit|api error|^error\b|"
+                              r"overloaded|^\W*$", re.I)
+
+
+def naming_failed(summary: str) -> bool:
+    """B899: whether `summary`, what a chat gave `control --title`, is no name: empty, or the model's error text
+    (a usage limit, an API error) instead of words saying what the chat is for."""
+    return bool(NAMING_FAILED_RE.search(' '.join(str(summary or '').split())))
+
+
+def numbered_name(n: int) -> str:
+    """B899: the plain name of chat `n` when naming it failed: "<repo> · Chat N" (the run page shows "Chat N"),
+    never a name another chat had."""
+    return f'{K.run_label()} · Chat {n}'
+
+
+def name_unnamed(n: int) -> str:
+    """B899: give chat `n` its plain numbered name (`numbered_name`) in state, so no earlier chat's name stays on
+    it. The name given."""
+    name = numbered_name(n)
+    K.control_give(n, name)
+    return name
+
+
 # ---- F129: the person's own name for a control session (control --rename)
 
 

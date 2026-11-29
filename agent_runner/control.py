@@ -317,8 +317,9 @@ def control_set_title(n: int, summary: str) -> int:
         print(f'no control session number: run it from a control session, or give N ({RUNNER} control N --title …)',
               file=sys.stderr)
         return 2
-    if not (name := control_summary_name(n, summary)):
-        print('--title needs a few words saying what the session is for', file=sys.stderr)
+    from agent_runner.control_misc import naming_failed, name_unnamed  # B899
+    if naming_failed(summary) or not (name := control_summary_name(n, summary)):
+        print(f'--title needs a few words on what the session is for; named "{name_unnamed(n)}"', file=sys.stderr)
         return 2
     try:
         sid = C.notes(f'control{n}.pid').read_text(encoding='utf-8').strip().partition(' ')[2]
