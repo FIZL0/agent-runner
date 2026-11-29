@@ -166,3 +166,30 @@ document.addEventListener('focusin',e=>{const t=e.target;
 },true);
 for(const t of ['focusin','focusout'])document.addEventListener(t,()=>setTimeout(keyBarDraw));
 uiApply();
+/* FIX7: a UI theme reaches every session terminal (a chat's, a slot's, Tools'): its xterm colours come from the page's
+   CSS variables, set again live on each theme change and after each arLook (which would put the frame's own look back).
+   Standard (no data-ui) leaves the frame's own look */
+function uiTermTheme(){
+  const r=document.documentElement;if(!r.dataset.ui)return null;
+  const cs=getComputedStyle(r), v=k=>cs.getPropertyValue('--'+k).trim();if(!v('bg'))return null;
+  const t={background:v('bg'),foreground:v('fg'),cursor:v('fg'),cursorAccent:v('bg'),selectionBackground:v('bubble'),
+    black:v('bubble'),red:v('bad'),green:v('ok'),yellow:v('warn'),blue:v('kblue'),magenta:v('kpurple'),cyan:v('kteal'),white:v('fg'),
+    brightBlack:v('muted'),brightRed:v('accent2'),brightGreen:v('ok'),brightYellow:v('warn'),brightBlue:v('kindigo'),
+    brightMagenta:v('kpurple'),brightCyan:v('kteal'),brightWhite:v('fg')};
+  for(const k in t)if(!t[k])delete t[k];
+  return t;
+}
+function uiTermPaint(w){
+  try{
+    if(!w||!w.arLook)return;
+    if(!w._arThemed){const own=w.arLook;w._arThemed=true;w.arLook=function(to){own.call(w,to);uiTermPaint(w)};return}
+    const t=uiTermTheme();if(!t||!w.term)return;
+    w.document.documentElement.style.setProperty('--ar-bg',t.background);w.term.options.theme=t;
+  }catch(e){}
+}
+function uiTermsAgain(){
+  for(const f of document.querySelectorAll('iframe'))try{const w=f.contentWindow;if(!w||!w.arLook)continue;
+    if(!w._arThemed)uiTermPaint(w);w.arLook()}catch(e){}
+}
+setInterval(()=>{for(const f of document.querySelectorAll('iframe'))try{const w=f.contentWindow;if(w&&w.arLook&&!w._arThemed){uiTermPaint(w);w.arLook()}}catch(e){}},300);
+if(window.MutationObserver)new MutationObserver(uiTermsAgain).observe(document.documentElement,{attributes:true,attributeFilter:['data-ui']});

@@ -172,9 +172,40 @@ def test_run_keys_work_only():
     has(JS, r"R:\(\)=>!lazyOnWork\(\)\?toast\('R: on the Work page'\)", 'FIX6: R off the Work page only shows a toast')
     has(JS, r"lazyOnWork\(\)\?lazyRunKeys\(\):\[\]", 'FIX6: the ? sheet lists the run keys only on the Work page')
 
+def test_terminal_follows_theme():
+    # FIX7: a UI theme reaches every session terminal: its xterm theme comes from the page's CSS variables, live
+    blk = JS.split('FIX7:')[1]
+    check("attributeFilter:['data-ui']" in blk, 'FIX7: a theme change paints the terminals again, no reload')
+    if not shutil.which('node'):
+        return
+    own = (PAGE / '189-lazy.js').read_text(encoding='utf-8')
+    src = own[own.index('function uiTermTheme'):]
+    js = '''
+const vars={bg:'#000001',fg:'#eeeeee',bubble:'#222222',bad:'#ff0000',ok:'#00ff00',warn:'#ffff00',kblue:'#0000ff',
+  kpurple:'#ff00ff',kteal:'#00ffff',muted:'#777777',accent2:'#ee0000',kindigo:'#5555ff'};
+const root={dataset:{ui:'ryha'}};
+const frameRoot={style:{p:{},setProperty(k,v){this.p[k]=v}}};
+const w={term:{options:{theme:{background:'#111111'}}},document:{documentElement:frameRoot},
+  arLook(){this.term.options.theme={background:'#111111'};frameRoot.style.p['--ar-bg']='#111111'}};
+const frames=[{contentWindow:w}];
+var document={documentElement:root,querySelectorAll:()=>frames};
+function getComputedStyle(){return {getPropertyValue:k=>vars[k.slice(2)]||''}}
+function setInterval(){}
+var window={};
+''' + src + '''
+uiTermsAgain();
+const t=w.term.options.theme, out=[t.background,t.foreground,t.red,frameRoot.style.p['--ar-bg']];
+w.arLook();out.push(w.term.options.theme.background);
+delete root.dataset.ui;uiTermsAgain();out.push(w.term.options.theme.background);
+console.log(JSON.stringify(out));
+'''
+    r = subprocess.run(['node', '-e', js], capture_output=True, text=True)
+    eq(r.stdout.strip(), json.dumps(['#000001', '#eeeeee', '#ff0000', '#000001', '#000001', '#111111']).replace(' ', ''),
+       'FIX7: themed, the terminal takes the page colours, keeps them after arLook, and Standard gives its own back ' + r.stderr)
+
 
 def main() -> int:
-    return report([test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
+    return report([test_terminal_follows_theme, test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
 
 
 if __name__ == '__main__':
