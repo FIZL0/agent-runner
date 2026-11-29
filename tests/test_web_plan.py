@@ -894,6 +894,24 @@ def test_release_height_b825(tmp: Path) -> None:
     eq({k: (v[0], v[1]) for k, v in got.items()}, {k: (got['cV10'][0], 1) for k in got}, "each as high as the row that says 'next'")
 
 
+def test_concept_full_page_f557(tmp: Path) -> None:
+    """F557: a framed concept has Full page beside Expand; it fills the screen with only an X, which closes it."""
+    text = W.PAGE.read_text(encoding='utf-8')
+    fn = 'function conceptFrame(' + text.split('function conceptFrame(', 1)[1].split('\n/*', 1)[0]
+    js = ("const S={frameFull:{}},I={ext:'',x:'X'},esc=s=>String(s),tq=p=>p+'?t=k';" + fn +
+          ";const n={id:'F1',title:'M',frame:'concept/K1',url:'https://claude.ai/x'};const a=conceptFrame(n);"
+          "S.framePage='F1';const b=conceptFrame(n);S.framePage=null;console.log(JSON.stringify([a,b,conceptFrame(n)]))")
+    r = subprocess.run(['node', '-e', js], capture_output=True, text=True, timeout=60)
+    check(r.returncode == 0, 'node runs conceptFrame', r.stderr[-500:])
+    card, open_, shut = json.loads(r.stdout)
+    check('data-framepage="F1">Full page<' in card and '>Expand<' in card and 'Open in claude.ai' in card, 'Full page beside Expand and claude.ai', card)
+    check('cfpage' not in card, 'closed at first', card)
+    check('class="cfpage"' in open_ and 'data-framepageclose' in open_ and open_.count('<iframe') == 2, 'full page with its X', open_)
+    eq(shut, card, 'X back to the card')
+    check('[data-framepageclose]' in text and 'S.framePage=null' in text, 'the click closes it')
+    check('.cfpage{position:fixed;inset:0' in text, 'it fills the screen')
+
+
 def test_concept_as_need_f197b(tmp: Path) -> None:
     """F197b: a concept with a Needs you item draws as that item's Home card (needTap, needBtns: the same buttons and
     posted actions, no data-pick), with its New/Updated badge; one with no item keeps its old row."""
@@ -923,4 +941,4 @@ def test_concept_as_need_f197b(tmp: Path) -> None:
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_real_action), in_tmp(test_no_run_f402c1), in_tmp(test_split_b811b), in_tmp(test_run_controls), in_tmp(test_row_actions), in_tmp(test_start), in_tmp(test_diff), in_tmp(test_parked), in_tmp(test_shelved_f184), in_tmp(test_concepts_view), in_tmp(test_release_row_f131), in_tmp(test_new_drop_release_f186), in_tmp(test_manage_releases_f193), in_tmp(test_task_text_f85), in_tmp(test_need_heading_b793a), in_tmp(test_run_card_b763a), in_tmp(test_search_f212), in_tmp(test_plan_lists_f426b), in_tmp(test_release_waits_b825), in_tmp(test_release_height_b825), in_tmp(test_concept_as_need_f197b)]))
+    raise SystemExit(report([in_tmp(test_real_action), in_tmp(test_no_run_f402c1), in_tmp(test_split_b811b), in_tmp(test_run_controls), in_tmp(test_row_actions), in_tmp(test_start), in_tmp(test_diff), in_tmp(test_parked), in_tmp(test_shelved_f184), in_tmp(test_concepts_view), in_tmp(test_release_row_f131), in_tmp(test_new_drop_release_f186), in_tmp(test_manage_releases_f193), in_tmp(test_task_text_f85), in_tmp(test_need_heading_b793a), in_tmp(test_run_card_b763a), in_tmp(test_search_f212), in_tmp(test_plan_lists_f426b), in_tmp(test_release_waits_b825), in_tmp(test_release_height_b825), in_tmp(test_concept_as_need_f197b), in_tmp(test_concept_full_page_f557)]))
