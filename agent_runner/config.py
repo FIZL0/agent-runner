@@ -173,7 +173,7 @@ DEFAULTS: dict = {
         'weekly_max': 90,       # % of the account's 7-day usage past which new tasks wait, or start on [models] fallback
         'session_max': 90,      # % of the account's 5-hour session usage past which new tasks wait, or start on [models] fallback
         'notes': '.runner',     # logs and the ledger; keep it git-ignored
-        'project': '',          # F545: one of several runners on this repo (AGENT_RUNNER_PROJECT picks its
+        'project': '',          # one of several runners on this repo (AGENT_RUNNER_PROJECT picks its
                                 # runner.<project>.toml): home ~/runs/{repo}/{project}, notes .runner/{project},
                                 # and it lands in its own worktree on its [git] master_branch
         'links': [],            # git-ignored paths symlinked into every worktree (data, big files)
