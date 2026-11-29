@@ -371,5 +371,12 @@ def test_option_tasks_f192d3(tmp: Path) -> None:
     eq((p.exists(), option_tasks.counts('Which layout?')), (False, {'A': 1}), 'one still asked stays')
 
 
+def test_chat_settles_item_bug5(tmp: Path) -> None:
+    """BUG5: a chat opened from an item is told to settle that item by id, so it leaves Needs you."""
+    with mock.patch.object(U, 'agent_last_words', return_value=''):
+        txt = U.need_chat_text({'id': 'R43', 'title': 'Tags', 'ask': 'DECIDE: Tags? [Yes / No]'})
+    check('plan confirm|change|shelve R43' in txt, 'the chat is told to settle R43 by id')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_option_tasks_f192d3), in_tmp(test_open_chat_f209c), in_tmp(test_concept_item_f197b1), in_tmp(test_frame_kept_b860), in_tmp(test_decide_options_f181c), in_tmp(test_decide_question_b223a), in_tmp(test_part_of_part_b199), in_tmp(test_whole_b793b), in_tmp(test_old_script_c37a), in_tmp(test_need_detail_f162), in_tmp(test_need_answers_c33)]))
+    raise SystemExit(report([in_tmp(test_chat_settles_item_bug5), in_tmp(test_option_tasks_f192d3), in_tmp(test_open_chat_f209c), in_tmp(test_concept_item_f197b1), in_tmp(test_frame_kept_b860), in_tmp(test_decide_options_f181c), in_tmp(test_decide_question_b223a), in_tmp(test_part_of_part_b199), in_tmp(test_whole_b793b), in_tmp(test_old_script_c37a), in_tmp(test_need_detail_f162), in_tmp(test_need_answers_c33)]))
