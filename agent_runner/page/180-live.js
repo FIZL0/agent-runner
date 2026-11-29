@@ -99,7 +99,7 @@ async function loadFeed(n){
     const sent=S.sent[n], had=JSON.stringify((sent&&sent.pending)||[]), se=sessionOf(n);
     if(sent){sent.pending=sentStep(sent.pending,f.entries,Date.now(),!!se&&se.state!=='off',!!f.more);keepSent()}  // B154
     const moved=had!==JSON.stringify((sent&&sent.pending)||[]);
-    obSeen(n,f.entries);
+    if(typeof obSeen==='function')obSeen(n,f.entries);  // B898
     talkHear(n);  // F93
     if(S.kept&&keptCheck())render(true);  // B177
     if(moved||!old||JSON.stringify(old.entries)!==JSON.stringify(f.entries)||old.out!==f.out)render()}
