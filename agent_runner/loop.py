@@ -918,6 +918,7 @@ class Run:
         budgets(procs, running, type_into)  # F103: [run] task_tokens / task_usd stop a task at a clean point
         brief_arrives.check(procs, running)  # B775: a session whose brief did not arrive is ended
         FB.caps(procs, running, type_into)  # F106g: a Claude Code task at a usage cap goes on down the chain
+        cap_hold.suspend_capped(procs, running)  # B904: no chain took it: the slot is suspended until the reset
         halts(procs, running, self.free_at, self.tried, self.branch, self.model, self.idle,
               self.slots)  # B19: plan drop / change of a running task
         self.waiting = {n: q for n, q in queued().items() if n in self.free_at and n <= self.slots}
@@ -1037,6 +1038,8 @@ class Run:
     def resume_queued(self, n: int) -> None:
         """Resume the session queued for this slot (cut off, or ended on a usage limit) once the API answers."""
         if agent_held() or api_down(self.stall_said) or claude_use.resume_held(self, n):  # B799
+            return
+        if cap_hold.suspended_until(self.waiting[n][0]) is not None:  # B904: suspended until the usage reset
             return
         tid, sid, why = self.waiting.pop(n)
         fb = FB.queued_model(tid)  # F106g: a new session on the chain's next model, not this one resumed

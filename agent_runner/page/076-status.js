@@ -12,6 +12,7 @@ function slotRow(s){
 /* B852: what a working slot does: its task's gate runs (Testing), waits its turn (Waiting to test), else Working */
 function slotWord(s){
   const min=s.minutes!=null?` · ${s.minutes} min`:'';
+  if(s.suspended)return s.suspended; /* B904: the agent met the usage limit; it resumes after the reset */
   return s.gate==='waiting'?'Waiting to test':s.gate==='testing'?'Testing'+min:'Working'+min;
 }
 /* an idle slot: why, and Remove a slot (the run takes the last one) */
