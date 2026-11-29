@@ -30,6 +30,13 @@ def test_pill_opens(tmp: Path) -> None:
 def test_keeps_place(tmp: Path) -> None:
     js = (W.PAGE_DIR / '095-question.js').read_text(encoding='utf-8')
     check('function questionKeepPlace(set)' in js and 'el.scrollTop+=d' in js, 'the message in view stays in place as the room changes')
+    out = Q.run(tmp, """
+      let y = 100; const msg = {isConnected: true, getBoundingClientRect: () => ({top: y, bottom: y + 50})};
+      const past = {scrollTop: 500, getBoundingClientRect: () => ({top: 80}), querySelectorAll: () => [msg]};
+      up = 400; globalThis.$ = k => past;
+      questionKeepPlace(() => { y = 70 }); say(past.scrollTop);
+      questionKeepPlace(() => { y = 130 }); say(past.scrollTop);""")
+    eq(out, [[470], [530]], 'the room going or coming back moves the history so the message in view stays put')
     check('QN.mv=null;questionKeepPlace(set);a.cancel()' in js, 'the room goes after the slide and fade, anchored')
     check('if(!on){questionKeepPlace(set);' in js, 'and comes back anchored')
 
