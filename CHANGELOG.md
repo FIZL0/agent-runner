@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: `[run] affected_tests`, a command `done` runs in place of the test gate, given the changed files; the merge still runs the whole gate (F549).
 - Added: `[git] pr_reviewer` names the GitHub login PR mode asks to review each pull request it opens (F547).
 - Added: sign-in mode: first setup asks once, on the run page or at the first `run` in a terminal, who can open the run page (anyone on the network, only this machine, or invited devices only; Enter picks only this machine) (F525a).
 - Added: a test that on Windows the run page's terminal tab uses ttyd (a winget one off PATH too) and otherwise says how to install it; checked on a Windows laptop with winget's ttyd (F146a).

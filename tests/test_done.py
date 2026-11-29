@@ -33,5 +33,54 @@ def test_cut_offs_then_pass_ends_done():
         check(not unblock_on_pass(u, False, 'test', False), 'an uncapped block stays')
 
 
+def test_affected_tests_f549():
+    print('F549: done runs [run] affected_tests on the changed files; the merge runs the whole gate')
+    import os
+    from unittest import mock
+    from agent_runner.done import affected_cmd
+    eq(affected_cmd('pt {files} -q', ['a.py', 'b c.py']), "pt a.py 'b c.py' -q", '{files} is replaced, quoted')
+    eq(affected_cmd('pt', ['a.py']), 'pt a.py', 'else they are appended')
+    with tempfile.TemporaryDirectory() as t:
+        tmp = Path(t)
+        with mock.patch.dict(os.environ, {'AGENT_RUNNER_HOME': str(tmp / 'home')}):
+            affected_run(tmp)
+
+
+def affected_run(tmp: Path):
+    import test_runner as TR
+    from _check import git, has, run
+    R = TR.R
+    repo = TR.make_repo(tmp)
+    ran = tmp / 'ran'
+    (repo / 'affected.py').write_text(
+        f'import os, sys; open({str(ran)!r}, "a").write(" ".join(sys.argv[1:]) + "|" '
+        f'+ os.environ.get("AGENT_RUNNER_CHANGED", "").replace("\\n", ",") + "\\n")\n', encoding='utf-8')
+    toml = (repo / 'runner.toml').read_text(encoding='utf-8')
+    (repo / 'runner.toml').write_text(toml.replace('test = "python3 check.py"\n',
+                                                   'test = "python3 check.py"\naffected_tests = "python3 affected.py"\n'),
+                                      encoding='utf-8')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '-qm', 'affected_tests')
+    git(repo, 'push', '-q', 'origin', 'main')
+    R.init(repo)
+    todo = repo / 'plan/TODO.md'
+    todo.write_text(todo.read_text().replace('### Stretch', '- [ ] **G2** code | files: g2.py\n\n### Stretch'))
+    git(repo, 'commit', '-qam', 'plan: G2')
+    d = TR.task_branch(repo, 1, 'G2')
+    (d / 'g2.py').write_text('# g2\n', encoding='utf-8')
+    (d / 'BROKEN').write_text('', encoding='utf-8')  # the whole gate fails while it is there
+    r = run(d, 'done', 'G2', 'G2: code')
+    check(r.returncode == 0, 'done runs the affected tests, not the whole gate', r.stdout + r.stderr)
+    has(r.stdout, r'affected tests passed', 'saying what ran')
+    got = ran.read_text() if ran.exists() else ''
+    check('g2.py' in got.split('|')[0] and 'BROKEN' in got, 'given the changed files', got)
+    check('g2.py' in got.split('|')[-1], 'in $AGENT_RUNNER_CHANGED too', got)
+    check(not R.gated('G2'), 'the whole gate did not pass on it')
+    git(d, 'checkout', '-q', '--detach')
+    R.C.run['repair_merges'] = False
+    has(R.merge('G2', 'main') or '', r'tests fail after the merge', 'so the merge runs the whole gate, which fails')
+    R.C.run['repair_merges'] = True
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_cut_offs_then_pass_ends_done]))
+    raise SystemExit(report([test_cut_offs_then_pass_ends_done, test_affected_tests_f549]))

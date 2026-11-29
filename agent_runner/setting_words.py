@@ -116,6 +116,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'models.tiers': ('roles', 'Opus, sonnet and haiku elsewhere', "The model each name means on another provider, like { copilot = { opus = \"claude-opus-5.5\" } }. Empty: the built-in ones."),
     # the project file, read only here
     'run.test': ('commands', 'Test command', 'Every task and merge must pass it. Empty: nothing is tested.'),
+    'run.affected_tests': ('commands', 'Affected tests', 'What a task must pass before its commit, given the files it changed. A merge still runs the test command. Empty: off.'),
     'run.done_test': ('commands', 'Test before a commit', 'What a task must pass before its commit, in place of the test command. A merge still runs that. Empty: the test command.'),
     'run.test_since': ('commands', 'Quick test', 'Tests only what changed, at a merge. Empty: the whole test every time.'),
     'run.retest': ('commands', 'Test again', 'Runs only the tests that failed, to tell a real failure from load. Empty: a failure is taken as real.'),

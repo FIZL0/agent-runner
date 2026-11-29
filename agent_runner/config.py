@@ -108,6 +108,8 @@ DEFAULTS: dict = {
                                 # '' = the whole `test` every time
         'done_test': '',        # what `done` runs before its commit in place of `test`, on a docs-only diff
                                 # too (a build, an audit); a merge still runs `test` / `test_since`. '' = `test`
+        'affected_tests': '',   # what `done` runs in place of `test`, given the changed files ({files}, else
+                                # appended; also $AGENT_RUNNER_CHANGED); a merge still runs the full `test`. '' = off
         'full_every_hours': 24, # with test_since: the whole `test` again once none has passed for this long; 0 = never
         'slots': 3,             # tasks (agent sessions) at once; `agent-runner slots N` changes a running run
         'agent': 'claude',      # the Claude Code executable that runs a session (or a wrapper around it)
