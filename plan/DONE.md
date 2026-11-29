@@ -1150,6 +1150,7 @@
 - [x] **R23** (follow-up, low) R22 follow-up: capture raw ttyd output of a one-line Copilot prompt (needs a signed-in Copilot) and confirm the blank highlighted rows come from EL/spaces in the highlight colour or a size mismatch | files: docs/research/R22-copilot-prompt-highlight.md
 - [x] **B892** (follow-up, normal) Windows: plat.bash_exe finds WSL's bash.EXE in WindowsApps before Git's bash (work-laptop), so test_windows' CI-gate checks fail there (got (1, [])). Prefer Git's bash; check: tests/test_windows.py test_ci_workflow on work-laptop. | files: agent_runner/plat.py
 - [x] **F542** (follow-up, normal) Settings row for the sign-in mode (F525a): show and change who can open the run page (anyone, this machine, invited) in Settings, via POST /access | files: agent_runner/page/120-settings.js, tests/test_web_settings.py | after: F525a
+- [x] **F555** (follow-up, normal) Several runners on one repo: show the [run] project name on the run page and in control session names, so two projects' pages and controls tell apart (follow-up of F545) | files: agent_runner/web.py, agent_runner/control.py
 
 ### Parked
 - [x] **F85** (follow-up, later) Run app (simple web page) queue: task titles are cut off and the full task can't be read. Let a row expand on tap or click to show the full text (plan ID), or open it in a side panel, keeping rows one line when collapsed. Check: test_web asserts a queue row can show its full task text. | files: agent_runner/web_page.html, agent_runner/web.py, tests/test_web.py — dropped: built in F83

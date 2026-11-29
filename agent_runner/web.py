@@ -92,6 +92,11 @@ PARTS = ('web_urls', 'web_pick', 'web_session', 'web_acts', 'web_terminal', 'web
 LATE_PARTS = ('web_home',)
 
 
+def _run_label() -> str:
+    """F555: the repo's name, with its [run] project when several runners share the repo."""
+    return S.run_label()
+
+
 def _load_parts(parts) -> None:
     for part in parts:
         path = Path(__file__).with_name(part + '.py')
@@ -188,7 +193,7 @@ class Handler(BaseHTTPRequestHandler):
             return session_frame.send_app(self, page_html())  # B769a
         if path == '/' + home_screen.MANIFEST:  # B179
             try:
-                name = S.project()
+                name = S.project() and _run_label()
             except Exception:  # noqa: BLE001 - no project initialised: the default name
                 name = ''
             return self.send(200, home_screen.manifest(name or 'agent-runner', self.server.token),
@@ -263,7 +268,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def run_name(self) -> str:
         try:
-            return S.project() or 'agent-runner'
+            return S.project() and _run_label() or 'agent-runner'
         except Exception:  # noqa: BLE001 - no project initialised
             return 'agent-runner'
 
