@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the Windows ConPTY code loads only when a Windows session starts; pyproject names `windows`, `voice` and `devices` extras (C68).
 - Added: on Home's Needs you, a chat's question card has a ✕ that dismisses the question; it is kept dropped and does not come back (FEATURE1).
 - Added: Settings > Sign-in has a row to see and change who can open the run page: anyone on the network, only this machine, or invited devices only (F542).
 - Added: device invites and passkeys on Runner Home: with Home's key, `POST /passkeys/invite` makes a one-time invite link (about fifteen minutes) for named projects; opening it on a phone or laptop makes a passkey there (Face ID, Touch ID, Android) and signs the device in by a session cookie. A device sees only the projects it was given; `/passkeys` lists devices and `/passkeys/remove` removes one; `/sign-in` signs a device in again (F525b).

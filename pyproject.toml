@@ -17,6 +17,12 @@ classifiers = [
     "Topic :: Software Development :: Build Tools",
 ]
 
+[project.optional-dependencies]
+# C68: optional areas, imported only when used; all stdlib today, so the extras name what they turn on
+windows = []   # agent_runner/conpty.py: ConPTY sessions
+voice = []     # agent_runner/speech.py, voice.py: Talk and Recorded mode
+devices = []   # agent_runner/devices.py: Tools page, iPhone and SSH tools
+
 [project.urls]
 Homepage = "https://github.com/FIZL0/agent-runner"
 
