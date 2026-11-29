@@ -871,6 +871,12 @@ class Run:
             t.join(1800)  # built at once, and whole before anything reads them
         left = left_merging()
         finished = unmerged(branch, [n for n in free_at if n not in procs and n not in queued() and n not in foreign])
+        busy = {t[0] for t in running.values()}
+        for tid, n, sid in loop_upgrade.take_held(branch):  # B905: held for this restart, ticked or not
+            if tid not in finished and tid not in busy:
+                log(f'{tid}: its merge waited for this restart; merging it now')
+                self.tried.add(tid)
+                self.merge_in(tid, n, sid)
         # the riders of a merge an earlier run gated wait from the start, so its turn finds them and reuses it
         WAITING.update(set(finished) & {t for g in gate_runs() for t in g.get('tids', [])})
         for tid in sorted(finished, key=lambda t: (bool(stack.stacked(t, branch)), t not in left)):  # the merge an earlier run left going first: it adopts that

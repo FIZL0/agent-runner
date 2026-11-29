@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from agent_runner import exit_hook, plan as P, stack
-from agent_runner.sched import agent_held
+import json
+
+from agent_runner.sched import agent_held, ahead
 from agent_runner.state import C, git, log, stopping
 from agent_runner.watch import auto_upgrade, CODE, restart_if_upgraded, watch_code
 
@@ -36,6 +38,7 @@ def hold_merge(run, tid: str, n: int, sid: str) -> bool:
     if not run.restart_due or P.release(tid) or not git('rev-list', '-n1', f'{stack.fork(tid, run.branch)}..task/{tid}').stdout.strip():
         return False
     run.held_merges.append((tid, n, sid))
+    keep_held(run.held_merges)
     log(f'{tid}: finished; its merge waits for the restart on the changed code')
     return True
 
@@ -44,6 +47,7 @@ def start_held(run, only=None) -> None:
     """Start the held merges (those of the tasks in `only`): no restart is due any more."""
     go = [m for m in run.held_merges if only is None or m[0] in only]
     run.held_merges = [m for m in run.held_merges if m not in go]
+    keep_held(run.held_merges)
     due, run.restart_due = run.restart_due, False
     for m in go:
         run.merge_in(*m)
@@ -55,3 +59,36 @@ def start_asked(run) -> None:
     from agent_runner.loop_requests import halt_requests  # it reads loop, which reads this module
     if run.held_merges:
         start_held(run, {*halt_requests(), *P.requests(C, 'restyle')})
+
+
+HELD_FILE = 'held-merges.json'  # B905: the merges a due restart holds, for the restarted run
+
+
+def keep_held(held) -> None:
+    """B905: note the held merges where the restarted process finds them (`take_held`); none: no note."""
+    f = C.notes(HELD_FILE)
+    try:
+        if held:
+            f.write_text(json.dumps([list(m) for m in held]), encoding='utf-8')
+        else:
+            f.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def take_held(branch: str) -> list[tuple[str, int, str]]:
+    """B905: the merges the run before the restart held, whose task/<ID> still has commits `branch` lacks. Each is
+    merged by the restarted run whatever its plan line says (a finished task's `done` may have ticked it), so its
+    files are freed. The note is read once."""
+    f = C.notes(HELD_FILE)
+    try:
+        got = json.loads(f.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return []
+    f.unlink(missing_ok=True)
+    left = set(ahead(branch))
+    out = []
+    for m in got if isinstance(got, list) else []:
+        if isinstance(m, list) and len(m) == 3 and m[0] in left and m[0] not in {o[0] for o in out}:
+            out.append((str(m[0]), int(m[1] or 0), str(m[2] or '(unknown)')))
+    return out
