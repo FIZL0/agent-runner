@@ -112,7 +112,7 @@ const grab = a => page.slice(page.indexOf(a), page.indexOf('\n}\n', page.indexOf
 const S = {ob: [], taskOpen: {}, tasks: {}, sure: null, snap: JSON.parse(fs.readFileSync(process.argv[3], 'utf8'))};
 const asked = [], clicks = [];
 const env = {S, MO: {}, I: new Proxy({}, {get: () => ''}), lastWords: n => n === 's1' ? 'Reading the plan' : '', taskChip: id => `<kind ${id}>`, obCards: () => '', ttydLine: () => '',
-  meterHTML: m => `[${m.name} ${m.said}]`, emptyCard: t => `[${t}]`, controlsCard: () => '[run card]', foldIn: (k, h) => `<fold>${h}</fold>`, oldRunHTML: t => t, taskInView: () => {}, render: () => {},
+  meterHTML: m => `[${m.name} ${m.said}]`, emptyCard: t => `[${t}]`, controlsCard: () => '[run card]', foldIn: (k, h) => `<fold>${h}</fold>`, oldRunHTML: t => t, taskNote: t => t, taskInView: () => {}, render: () => {},
   plainOut: (j, t) => t, oldRun: () => false, tq: p => p, fetch: async u => { asked.push(u); return {json: async () => ({ok: true, text: 'the whole text'})} }, document: {addEventListener: (k, f) => clicks.push(f)}};
 const src = ['const esc=', 'const card=', 'const controlsOf=', 'const controlOf=', 'const ctlBusy=', 'const sureHTML=', 'const ctlSure=', 'const slots=', 'const working_=', 'const sessionOf=',
   'const taskControlsOn=', 'const taskIsOpen=', 'const chatBtn='].map(line).join('') + grab('function cutsOff(') + grab('async function openTask(')

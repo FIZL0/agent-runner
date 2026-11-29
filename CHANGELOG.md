@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: an open task's and a landed task's text show as formatted words, without the `- [ ] **ID**` prefix; its kind, priority and held words are tags and its files a line of their own (F552).
 - Added: several runners on one repo, one per project: `[run] project` (or AGENT_RUNNER_PROJECT, which reads `runner.<project>.toml`) gives each its own home (`~/runs/{repo}/{project}`), notes (`.runner/{project}`) and `[git] master_branch`, and a tested merge lands in a worktree on that branch instead of the main checkout (F545).
 ## 0.91.0 (2026-12-01)
 
