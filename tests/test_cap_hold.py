@@ -111,9 +111,19 @@ def test_suspend_at_limit():
         state.C = old
 
 
+def test_suspended_is_queued_to_resume():
+    """B904: the ended session's last turn is the limit's API error, so the reap takes it as cut off and queues its
+    resume in the slot (the slot's agent is gone; `resume_queued` waits on the mark)."""
+    from agent_runner import watch
+    limit = {'type': 'assistant', 'isApiErrorMessage': True, 'error': 'rate_limit',
+             'message': {'content': [{'type': 'text', 'text': "You've hit your 5-hour limit · resets 4am"}]}}
+    with mock.patch.object(watch, 'entries', lambda sid, skip_bad=True: [limit]):
+        check(watch.cut_off('sid-1'), 'the reap queues its resume')
+
+
 if __name__ == '__main__':
     try:
         sys.exit(report([test_switch, test_loop_no_hold, test_status_hidden, test_fallback_no_login_hold,
-                         test_suspend_at_limit]))
+                         test_suspend_at_limit, test_suspended_is_queued_to_resume]))
     finally:
         shutil.rmtree(TMP, True)
