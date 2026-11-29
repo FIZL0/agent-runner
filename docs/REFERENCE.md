@@ -2618,15 +2618,10 @@ this machine to run its Windows tests: <the script's line>"`.
 
 ### Test entries in ~/.claude.json
 
-The suites keep Claude Code's config in a temp `CLAUDE_CONFIG_DIR` (`tests/_check.py`), so the folder-trust entries
-`Claude.trust` writes for test worktrees never reach the real `~/.claude.json`; every suite fails if one does (each
-suite's temp folders sit under one root of its own, so other sessions' entries are never blamed). Suites from
-before 0.41.0 (2026-11-18) other than `test_runner.py` had no such isolation and left entries like
-`…/Temp/tmpXXXX/proj-slots/s1` and `…/agent-runner-test-runs-XXXX/proj/s1` behind, on Linux and Windows alike.
-`python3 tests/_check.py` lists them (bare trust entries under the system temp folder, never a folder a Claude
-session itself ran in); `python3 tests/_check.py --clean` removes them, best with no Claude Code session open.
-The `policy-fixture` entries seen only on Windows did not reproduce on Linux (every trust call there goes to the
-temp config); if a suite still leaks on Windows, its check names the entries it added.
+The suites keep Claude Code's config in a temp `CLAUDE_CONFIG_DIR`, so test worktrees never add folder-trust entries
+to the real `~/.claude.json`; a suite fails if one does. `python3 tests/_check.py` lists old leaked entries and
+`python3 tests/_check.py --clean` removes them (best with no Claude Code session open). Why and how: the header of
+`tests/_check.py`.
 
 ### Windows code from a Linux slot
 
