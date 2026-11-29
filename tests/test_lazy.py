@@ -147,6 +147,11 @@ def test_key_bar_one_line():
     has(JS, r"function lazyBarContext\(\)", 'FIX5: the bar picks the keys of where the focus is')
     rule = CSS.split('.keybar{')[1].split('}')[0]
     check('white-space:nowrap' in rule and 'overflow:hidden' in rule, 'FIX5: the bar never wraps, it clips')
+    check('text-overflow:ellipsis' in rule, 'F550: what does not fit ends in an ellipsis')
+    # F550: the long words stay in the ? keys sheet, not in the bar
+    for full in ('move, or scroll the main pane', 'previous or next tab; h on the first goes back', 'type in the box (insert mode)'):
+        check(full in JS.split('const LAZY_KEYS=')[1].split('];\n')[0], f'F550: the keys sheet keeps "{full}"')
+        check(full not in bar, f'F550: the bar has not "{full}"')
 
 
 def main() -> int:

@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the run page's lazyrunner key bar ends in an ellipsis when it does not fit, and stays one line of short labels; the ? keys sheet keeps the full wording (F550)
+
 - Fixed: a slot whose agent hits the provider's usage limit with no fallback to take it is suspended: its session and the tools it started are ended, its one-task devices freed, its card says "Suspended until 04:00" instead of "Working N min", and it resumes after the reset (B904)
 - Added: `[run] jira_watch` is read by the run loop: each new Jira issue its JQL finds is filed once as a task, on the `ci_watch` cadence, and answered (a comment; moved to Done when trusted) once its task lands (F565)
 - Added: Linear issues as a task source (`sources_linear.py`): one team's open issues (optionally one label) read over Linear's GraphQL API with the API key from a Login, filed trusted or skeptical, answered by a comment and a move to Done; not yet wired to a setting (F562)

@@ -1,7 +1,7 @@
 /* F473: lazyrunner (189-lazy.js): the sidebar stays on the left as five numbered panels, the view is the main pane on
    the right, a key bar below. Only a layout of the page's own parts: it hides none of the sidebar's rows. A phone keeps
    Standard (the container query). */
-.keybar{position:fixed;left:0;right:0;bottom:0;z-index:4;min-height:24px;padding:3px var(--s3) 0;border-top:1px solid var(--line);background:var(--side);color:var(--muted);font:var(--fs-s)/1.5 var(--mono);white-space:nowrap;overflow:hidden;text-overflow:clip}
+.keybar{position:fixed;left:0;right:0;bottom:0;z-index:4;min-height:24px;padding:3px var(--s3) 0;border-top:1px solid var(--line);background:var(--side);color:var(--muted);font:var(--fs-s)/1.5 var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* FIX5: the bar is one line; what does not fit is clipped (the ? sheet lists every key); the page keeps room (--kbh) */
 .keybar span{white-space:nowrap;margin-right:var(--s2)}
 .keybar b{color:var(--fg);font-weight:600} .keybar .mode{background:var(--accent);color:var(--onaccent);padding:0 var(--s1);border-radius:var(--r-xs)} .keybar .mode.ins{background:var(--ok)}
