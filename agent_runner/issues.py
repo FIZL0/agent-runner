@@ -275,3 +275,34 @@ def settle_gates(gates: dict[str, int], todo, done) -> list[tuple[str, int, str]
         plan_drop.drop(tid, f'the person answered {v} on {marker(n)}', todo=todo, done=done)
         out.append((tid, n, v))
     return out
+
+
+class TaskSource:
+    """What a task source offers the run: new items, filing each once, a trust level.
+    Other sources subclass this; GithubIssues is the one source today."""
+
+    def new_items(self) -> list[dict] | None:
+        raise NotImplementedError
+
+    def file(self, item: dict, trust: str) -> tuple[str, list[str]]:
+        raise NotImplementedError
+
+    def trust(self, item: dict, mode, me: str = '') -> str:
+        raise NotImplementedError
+
+
+class GithubIssues(TaskSource):
+    """GitHub issues as a task source, over the functions above."""
+
+    def __init__(self, gh: Gh, labels: list[str]):
+        self.gh = gh
+        self.labels = labels
+
+    def new_items(self) -> list[dict] | None:
+        return open_issues(self.gh, self.labels)
+
+    def file(self, item: dict, trust: str) -> tuple[str, list[str]]:
+        return task(item, trust)
+
+    def trust(self, item: dict, mode, me: str = '') -> str:
+        return issue_trust(item, mode, me)
