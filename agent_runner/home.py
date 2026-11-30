@@ -1346,7 +1346,7 @@ def installed(kind: str | None = None, call=sh) -> bool:
     """Is the service set up, as the service manager itself says (not only its file being there)?"""
     kind = kind or os_kind()
     if kind == 'windows':
-        return call(['schtasks', '/Query', '/TN', SERVICE])[0] == 0
+        return call(['schtasks', '/Query', '/TN', SERVICE])[0] == 0 or startup_launcher().exists()
     u = unit_path(kind)
     if not (u and u.exists()):
         return False
@@ -1381,6 +1381,25 @@ def task_command(text: str) -> str:
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(f'@echo off\r\n{text}\r\n', encoding='utf-8')
     return f'"{f}"'
+
+
+def startup_launcher() -> Path:
+    """B931: the launcher in the user's Startup folder that runs Home at logon when Task Scheduler refuses."""
+    base = Path(os.environ.get('APPDATA') or Path.home() / 'AppData' / 'Roaming')
+    return base / 'Microsoft' / 'Windows' / 'Start Menu' / 'Programs' / 'Startup' / 'agent-runner-home.vbs'
+
+
+def write_startup_launcher(cmdline: str) -> Path:
+    """A .vbs that runs `cmdline` hidden and returns at once (no console window at logon)."""
+    f = startup_launcher()
+    f.parent.mkdir(parents=True, exist_ok=True)
+    q = cmdline.replace('"', '""')
+    f.write_text(f'CreateObject("WScript.Shell").Run "{q}", 0, False\r\n', encoding='utf-8')
+    return f
+
+
+def startup_run(f: Path) -> list[str]:
+    return ['wscript', '//B', '//Nologo', str(f)]
 
 
 def wait_serving(port: int, timeout: float = 8.0) -> bool:
@@ -1443,8 +1462,24 @@ def install(kind: str | None = None, call=sh, out=print, check=wait_serving, htt
         unit.write_text(text, encoding='utf-8')
     else:
         text = task_command(text)
+    where = {'linux': f'systemd user service {SERVICE} ({unit})', 'macos': f'launchd agent {LABEL} ({unit})',
+             'windows': f'scheduled task {SERVICE} (at logon)'}[kind]
+    if kind == 'windows':
+        startup_launcher().unlink(missing_ok=True)  # a scheduled task now replaces an earlier Startup launcher
     for cmd in install_commands(kind, unit, text):
         code, said = call(cmd)
+        if code and kind == 'windows' and cmd[1] == '/Create':
+            # B931: no right to make a scheduled task (corporate PCs: 'Access is denied', in the PC's own
+            # language, so any refusal): a launcher in the Startup folder instead
+            sl = write_startup_launcher(unit_text(kind, argv, log))
+            denied = said
+            code, said = call(startup_run(sl))
+            if code:
+                sl.unlink(missing_ok=True)
+                out(f'agent-runner home install: starting {sl} failed: {said}')
+                return 1
+            where = f'Startup folder launcher ({sl}; Task Scheduler refused: {denied})'
+            break
         if code and tuple(cmd[:2]) not in ALLOWED_TO_FAIL:
             if cmd[0] == 'loginctl':  # without linger it starts at login, not at boot: say so, keep going
                 out(f'note: {" ".join(cmd)} failed ({said}): Home starts when you log in, not at boot')
@@ -1452,8 +1487,6 @@ def install(kind: str | None = None, call=sh, out=print, check=wait_serving, htt
             out(f'agent-runner home install: {" ".join(cmd)} failed: {said}')
             return 1
     urls = home_urls(reg['port'], https)
-    where = {'linux': f'systemd user service {SERVICE} ({unit})', 'macos': f'launchd agent {LABEL} ({unit})',
-             'windows': f'scheduled task {SERVICE} (at logon)'}[kind]
     out(f'Runner Home is installed: {where}, on port {reg["port"]}.')
     if not check(reg['port']):
         out(f'It does not answer on port {reg["port"]} yet: a run may hold that port (one on an older '
@@ -1475,9 +1508,13 @@ def uninstall(kind: str | None = None, call=sh, out=print) -> int:
         out('Runner Home is not installed')
         return 0
     bad = []
+    sl = startup_launcher() if kind == 'windows' else None
+    had_launcher = bool(sl and sl.exists())
+    if had_launcher:
+        sl.unlink(missing_ok=True)
     for cmd in uninstall_commands(kind, unit):
         code, said = call(cmd)
-        if code and tuple(cmd[:2]) not in ALLOWED_TO_FAIL:
+        if code and tuple(cmd[:2]) not in ALLOWED_TO_FAIL and not had_launcher:  # B931: no task to delete then
             bad.append(f'{" ".join(cmd)}: {said}')
     if unit:
         unit.unlink(missing_ok=True)
@@ -1485,6 +1522,8 @@ def uninstall(kind: str | None = None, call=sh, out=print) -> int:
             call(['systemctl', '--user', 'daemon-reload'])
     (config_dir() / 'home-serve.cmd').unlink(missing_ok=True)
     mark_installed(False)
+    if had_launcher:
+        out('The Home running now (started by the Startup folder launcher) stops when you log off.')
     out('Runner Home is uninstalled' + (f' (but: {"; ".join(bad)})' if bad else '') +
         f'. Its projects and token stay in {config_dir()}; a run serves its own page again from its next start.')
     return 1 if bad and kind == 'windows' else 0
@@ -1578,6 +1617,9 @@ def restart_task(pid: int, port: int, call=sh, gone=None, check=wait_serving, tr
             kill(pid, 15)  # SIGTERM; TerminateProcess on Windows
         except OSError:
             pass
+    if (sl := startup_launcher()).exists():  # B931: no scheduled task, the Startup launcher runs Home
+        call(startup_run(sl))
+        return 0 if check(port, 30.0) else 1
     for _ in range(tries):
         call(['schtasks', '/End', '/TN', SERVICE])  # may fail: it has ended by itself
         if call(['schtasks', '/Run', '/TN', SERVICE])[0]:

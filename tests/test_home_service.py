@@ -1414,6 +1414,39 @@ def test_install_held_registry(tmp: Path):
     has('\n'.join(said), 'port 8411', 'install printed the open runs')
 
 
+def test_startup_launcher(tmp: Path) -> None:
+    print('B931: Windows, schtasks /Create denied: a Startup folder launcher instead, started now')
+    with mock.patch.dict(os.environ, {'APPDATA': str(tmp / 'appdata')}), \
+            mock.patch.object(W, 'tailscale_https_urls', lambda port, token: []), \
+            mock.patch.object(H, 'offer_https', lambda port, urls, **kw: urls):
+        calls, said = [], []
+
+        def call(c):
+            calls.append(c)
+            if c[:2] == ['schtasks', '/Create']:
+                return 1, 'ERROR: Access is denied.'
+            return (1, 'ERROR: The system cannot find the file specified.') if c[0] == 'schtasks' else (0, '')
+        eq(H.install('windows', call=call, out=said.append, check=lambda p: True), 0, 'install succeeds')
+        sl = H.startup_launcher()
+        check(sl.exists() and 'Startup' in str(sl), 'the launcher is in the Startup folder', sl)
+        has(sl.read_text(encoding='utf-8'), r'home serve", 0, False', 'it runs home serve hidden')
+        eq(calls[-1][:1] + calls[-1][-1:], ['wscript', str(sl)], 'and is started now')
+        check(not any(c[:2] == ['schtasks', '/Run'] for c in calls), 'no /Run of a task that is not there')
+        has('\n'.join(said), 'Startup folder launcher', 'install says how Home runs')
+        check(H.installed('windows', call=call), 'status: installed (the launcher)')
+        calls = []
+        eq(H.restart_task(1, 8770, call=call, gone=lambda p: True, check=lambda p, t: True), 0, 'restart: the launcher')
+        eq(calls[0][0], 'wscript', 'restart runs the launcher, not the task')
+        said = []
+        eq(H.uninstall('windows', call=call, out=said.append), 0, 'uninstall: no task to delete is fine')
+        check(not sl.exists(), 'the launcher is removed')
+        check(not H.installed('windows', call=call), 'status: not installed')
+        check(not H.home_on(), 'Home is off')
+        said = []
+        eq(H.install('windows', call=lambda c: (1, 'Access is denied.') if c[0] != 'schtasks' or c[1] == '/Create'
+                     else (0, ''), out=said.append, check=lambda p: True), 1, 'the launcher fails to start: install fails')
+        check(not sl.exists(), 'and leaves no launcher behind')
+
 if __name__ == '__main__':
     raise SystemExit(report([in_tmp(test_registry), in_tmp(test_rows), in_tmp(test_actions), in_tmp(test_routing),
                            in_tmp(test_opens_off), in_tmp(test_off_page_for_real),
@@ -1421,4 +1454,5 @@ if __name__ == '__main__':
                            in_tmp(test_restart_on_windows),
                            in_tmp(test_run_link), in_tmp(test_units), in_tmp(test_https_links), in_tmp(test_qr),
                            in_tmp(test_run_moves_off_the_port), in_tmp(test_device_site_link),
-                           in_tmp(test_one_address), in_tmp(test_trusted_networks), in_tmp(test_rule_handed_over), in_tmp(test_install_held_registry)]))
+                           in_tmp(test_one_address), in_tmp(test_trusted_networks), in_tmp(test_rule_handed_over), in_tmp(test_install_held_registry),
+                           in_tmp(test_startup_launcher)]))
