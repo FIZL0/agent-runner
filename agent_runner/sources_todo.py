@@ -165,8 +165,11 @@ def watch_todos(branch: str, force: bool = False) -> list[str]:
             return True
         if mode == APPROVE:  # F592: only its file and line, held until the person answers
             from agent_runner.issues import gates_here
-            got = src.new_items() or []
-            new = [i for i in got if key(i) not in seen][:LIMIT]
+            got = src.new_items()
+            if got is None:
+                return filed  # not read: an approved comment is not taken for gone
+            new = [i for i in got if key(i) not in seen
+                   and f'{safe_title(i["text"])} ({marker(i)}' not in open_text][:LIMIT]
             for item in gates_here('todos.gates').look(got, new, key, gate_mark, lambda i: '',
                                                        lambda i: file_one(i, 'skeptical')):
                 seen.add(key(item))
