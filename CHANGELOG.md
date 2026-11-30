@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the task list's three-way merge moved from plan.py to plan_merge.py, behaviour kept (C71).
+
 ## 0.95.0 (2026-12-06)
 
 - Added: on the run page, a chat about a task, or one that queued tasks, shows a task card over its question: a tap opens the task in the Plan queue with its actions, and − makes the card one line (F450).
