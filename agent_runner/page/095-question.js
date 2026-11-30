@@ -52,12 +52,7 @@ function questionNeedSent(n,sent){
    glides with the dock. still: the chat was just opened, so nothing moves */
 function questionMove(n,still){
   questionSee(n);
-  const at=()=>{const c=document.querySelector('#dock .qcard');return c?c.dataset.k+c.dataset.v:''}, was=feedTop(), had=at();
-  return()=>{
-    const now=at();if(still||now===had)return;
-    if(now)moAnim(document.querySelector('#dock .qcard'),[{transform:'translateY(14px)',opacity:0},{transform:'none',opacity:1}],{ease:'--ease',dur:'--dur'});
-    feedGlide(was);
-  };
+  return dockMove(still);  // F593: the dock popups' one motion
 }
 function questionDraw(){const moved=questionMove(S.thread,false);render(true);moved()}
 function questionPick(n,id,i){
@@ -256,3 +251,24 @@ document.addEventListener('click',e=>{
   questionDismiss(S.thread,el.dataset.qgone);
   if(!e.detail){const b=document.querySelector('#dock [data-qgone],#dock [data-qpick]');if(b)b.focus({preventScroll:true})}
 });
+/* F593: the dock popups' one motion (the question card, the task card and any later popup card in #dock). Call before a draw
+   that may bring, minimize, grow back or hide a card; what it returns is called after: a card that is new or changed
+   (its data-k and data-v) fades and rises in, a card that only moved (a card above it changed height) glides from where
+   it was, and the frame glides with the dock (feedGlide). still: the chat was just opened, so nothing moves */
+const DOCK_CARDS='#dock .qcard,#dock .tcard';
+function dockMove(still){
+  const all=()=>document.querySelectorAll?[...document.querySelectorAll(DOCK_CARDS)].filter(c=>c.getBoundingClientRect):[], was=feedTop(), had=new Map();
+  for(const c of all())had.set(c.dataset.k,{v:c.dataset.v,top:c.getBoundingClientRect().top});
+  return()=>{
+    if(still)return;
+    for(const c of all()){
+      const h=had.get(c.dataset.k);
+      if(!h||h.v!==c.dataset.v){moAnim(c,[{transform:'translateY(14px)',opacity:0},{transform:'none',opacity:1}],{ease:'--ease',dur:'--dur'});continue}
+      const d=h.top-c.getBoundingClientRect().top;
+      if(Math.abs(d)>=1)moAnim(c,[{translate:`0 ${d}px`},{translate:'0 0'}],{ease:'--ease',dur:'--dur-slow'});
+    }
+    feedGlide(was);
+  };
+}
+/* F593: a draw of the dock's popups (a task card minimized by hand or by itself, grown back or closed) with their motion */
+function dockDraw(){const moved=dockMove(false);render();moved()}
