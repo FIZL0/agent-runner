@@ -701,9 +701,14 @@ def waiting_ok() -> list[tuple]:
             return []
         stamps = P.asked_at(C.todo)
         return [(*a, stamps.get(a[1], '')) for a in P.asks(C.todo, all=True)] + pitch.rows(C) + \
-            pr_rows.asks(C) + shared_tools.asks(C) + until_watch.asks(C) + ready.asks(C, all=True)  # F427c, F445b
+            pr_rows.asks(C) + shared_tools.asks(C) + until_watch.asks(C) + ready.asks(C, all=True) + _outcome_asks()  # F427c, F445b, F570
     except (OSError, SystemExit):
         return []
+
+
+def _outcome_asks() -> list:
+    from agent_runner import outcome  # F570
+    return outcome.asks(C, all=True)
 
 
 def waiting_text(waiting, width: int = 60, now: dt.datetime | None = None, wips=None) -> list[str]:

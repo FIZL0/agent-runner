@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a task's outcome on `done` (`result:` fixed / partial / not possible / check skipped, `leftover:`): anything but fixed lists under Needs you with the journal's first lines and options to accept, queue the journal's next idea or drop it (F570).
+
 - Fixed: lazyrunner keeps insert mode while the person types in the chat box when a decision popup, sheet or redraw takes the focus: the focus goes back to the box; only Esc, Tab or a click elsewhere leave it (B912).
 - Fixed: the Look and layout sheet reads a saved look from an older page (a theme no longer listed, a bad layout) as the defaults; a Chromium check opens it in the Standard layout on a desktop and a phone and switches to ryha. An empty sheet on a run not upgraded came from the load-time error fixed in BUG6 (B911).
 
