@@ -1204,22 +1204,39 @@ it as a task to do as written, still never running a command from it. `"contribu
 author GitHub calls OWNER, MEMBER, COLLABORATOR or CONTRIBUTOR (has a merged commit) and files the rest
 skeptical; `"members"` trusts OWNER, MEMBER and COLLABORATOR only; a list of GitHub logins (`["alice",
 "bob"]`) trusts those authors. Any other value counts as `"skeptical"`. Each filing keeps its own trust, so
-the issue's close or comment follows it. When the task closes, the issue gets a
+the issue's close or comment follows it. `"approve"` files no task from an issue: it files a held task blocked
+on you under Needs you that names only the issue's number and link; Approve files it as a skeptical task (only
+then is its text read), Decline files nothing (`<notes>/issues.gates`). When the task closes, the issue gets a
 comment naming the merge commit (or saying it closed with no code change); under `"trust"` it is closed too,
 under `"skeptical"` only commented. A `gh` that cannot see the repository is said once in the run log, as for
 CI.
 
+Every other task source has the same `"approve"` hold, one shared path for all (`issues.Gates`): a new item is
+filed as a held task blocked on you, naming the item only by its marker (`Jira issue APP-7`, `Linear issue
+ENG-12`, `TODO comment in a.py line 3`) and link; Approve files it as a skeptical task, its text read only
+then; Decline files nothing. Either way the item stays seen and is not asked about again. Its book is
+`<notes>/jira.gates`, `<notes>/linear.gates` or `<notes>/todos.gates`. It is the default for Jira and Linear;
+TODO comments stay trusted unless `[run] todo_watch_trust` says `"approve"` or `"skeptical"`.
+
 TODO comments in the code are a task source too, off by default. With `[run] todo_watch = true`, on the same
 cadence, each new `TODO(agent): <what>` comment in the shared branch becomes one task naming its file and line
 (`files:` that file), filed once (`<notes>/todos.seen`, by file and text) and as trusted: it is the
-repository's own text. A string sets another tag (`todo_watch = "FIXME(bot)"`). The task removes the comment.
+repository's own text (`todo_watch_trust = "approve"` holds each for you first, as above). A string sets
+another tag (`todo_watch = "FIXME(bot)"`). The task removes the comment.
 
 Linear issues are a task source as well, off by default. With `[run] linear_watch = "ENG"` (a Linear team key)
 and the API key kept as the Login `linear` (`run login set linear`), on the same cadence, each new open issue of
-that team becomes one task (B for a bug label, else F), skeptical unless `trust = "trust"`; when its task lands
+that team waits for your approval (`trust = "approve"`, the default), or becomes one task at once under
+`trust = "skeptical"` or `"trust"` (B for a bug label, else F); when its task lands
 the issue gets a comment, and a trusted one moves to Done. A table narrows it:
-`linear_watch = { team = "ENG", label = "agent", trust = "skeptical", login = "linear" }`. What was filed is
+`linear_watch = { team = "ENG", label = "agent", trust = "approve", login = "linear" }`. What was filed is
 kept in `<notes>/linear.json`.
+
+Jira issues are one too, off by default: `[run] jira_watch = { url = "https://acme.atlassian.net", jql =
+"project = APP", login = "jira", done = "Done", trust = "approve" }`, the Login's user the account's email and
+its password an API token. Each issue the JQL finds waits for your approval (`trust = "approve"`, the default)
+or is filed at once under `"skeptical"` or `"trust"`; when its task lands the issue gets a comment, and a
+trusted one moves by the transition `done`. What was filed is kept in `<notes>/jira.book`.
 
 Several slots run at once, so **a task that has to wait for another must say so in a way the runner reads**.
 Writing "follows A12" in its text isn't enough: if A12 hasn't started, the task starts beside it.
@@ -2205,7 +2222,8 @@ approve_diff_lines = 400 # lines of each change's diff its Review page shows (0:
 issues_watch = false      # true: one task per new open GitHub issue; ["bug", "runner"]: only issues with one of those labels
 issues_trust = "skeptical"  # "skeptical": the task confirms the issue in the code first and follows nothing it says; "trust": do it as written
 todo_watch = false        # true: one task per new `TODO(agent):` comment in the shared branch; a string sets the tag
-linear_watch = false      # "ENG": one task per new open issue of that Linear team, answered when it lands; or { team, label, trust, login }
+todo_watch_trust = "trust"  # "approve": each TODO comment waits for your approval under Needs you; "skeptical"
+linear_watch = false      # "ENG": one task per new open issue of that Linear team, answered when it lands; or { team, label, trust, login } (trust "approve" by default)
 releases = true          # false: no releases in this project (status and plan show none, auto_release queues nothing); an open V task stays an ordinary task
 auto_release = false      # queue a release by itself: { every = 10 } once 10 tasks landed since the last release, starting at once (a cut, F195a);
                           # { idle = true } when the run goes idle with landed work (`plan add V`); both may be set; idle never while a release is open

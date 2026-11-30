@@ -69,7 +69,7 @@ def main():
     check('api key: none', S.api_key('no-such-login-f562', project='x') is None)
     # F566: the [run] linear_watch setting
     check('setting: off', S.setting_of(False) is None and S.setting_of('') is None and S.setting_of({}) is None)
-    check('setting: team', S.setting_of('ENG') == {'team': 'ENG', 'label': '', 'trust': 'skeptical', 'login': 'linear'})
+    check('setting: team', S.setting_of('ENG') == {'team': 'ENG', 'label': '', 'trust': 'approve', 'login': 'linear'})
     check('setting: table', S.setting_of({'team': 'ENG', 'label': 'agent', 'trust': 'trust'})['trust'] == 'trust')
     book = {'seen': ['u2'], 'filed': {}}
     check('pending: unseen only', [i['id'] for i in S.pending(src, book)] == ['u1'])

@@ -1,7 +1,8 @@
 """Jira issues as a task source (K28 option A): an adapter over Jira Cloud REST v3.
 
 Setting (off by default): `[run] jira_watch = {url = "https://acme.atlassian.net", jql = "project = APP AND
-labels = agent", login = "jira", done = "Done", trust = "skeptical"}`. `login` names a Login (`run login set`)
+labels = agent", login = "jira", done = "Done", trust = "approve"}` (or "skeptical", "trust"; F592: approve holds
+each issue for the person first, `issues.Gates`). `login` names a Login (`run login set`)
 whose username is the account's email and whose password is its API token. Each look reads the issues the JQL
 finds (oldest first); each is filed once. When its task lands, the issue is answered with a comment and, for a
 trusted issue, moved by the transition named `done`.
@@ -17,7 +18,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from agent_runner.issues import BODY_MAX, TaskSource, safe_title
+from agent_runner.issues import APPROVE, BODY_MAX, TaskSource, gate_mode, safe_title
 
 LIMIT = 50  # issues read per look
 FIELDS = ['summary', 'description', 'reporter', 'created', 'labels']
@@ -32,9 +33,9 @@ def setting_of(setting) -> dict | None:
     login = str(setting.get('login') or '').strip()
     if not url.startswith('https://') or not jql or not login:
         return None
-    trust = str(setting.get('trust') or 'skeptical').strip().lower()
+    trust = gate_mode(setting.get('trust'), APPROVE)  # F592: approve unless set
     return {'url': url, 'jql': jql, 'login': login, 'done': str(setting.get('done') or 'Done').strip(),
-            'trust': trust if trust in ('skeptical', 'trust') else 'skeptical'}
+            'trust': trust}
 
 
 def marker(key: str) -> str:
@@ -135,7 +136,7 @@ class JiraIssues(TaskSource):
         return text, long
 
     def trust(self, item: dict, mode=None, me: str = '') -> str:
-        return mode if mode in ('trust', 'skeptical') else self.cfg['trust']
+        return mode if mode in ('trust', 'skeptical') else 'trust' if self.cfg['trust'] == 'trust' else 'skeptical'
 
     def comment(self, key: str, text: str) -> bool:
         st, _ = self.call('POST', f'/rest/api/3/issue/{urllib.parse.quote(key)}/comment', {'body': adf_doc(text)})
@@ -193,11 +194,8 @@ def pending(items: list[dict], seen, open_text: str) -> list[dict]:
 
 def landed_text(tid: str, commit: str, line: str) -> str:
     """The comment that answers an issue whose task `tid` closed (landed in `commit`, or with no code change)."""
-    import re
-    if commit:
-        return f'Task {tid} landed in {commit}.'
-    why = re.sub(r'^- \[x\] \*\*[^*]+\*\*\s*', '', line).strip()
-    return f'Task {tid} closed with no code change.' + (f' Its line: {why[:1500]}' if why else '')
+    from agent_runner.issues import closed_text
+    return closed_text(tid, commit, line)
 
 
 def answer_landed(src: JiraIssues, book: dict, plan_lines: list[str], commit_of) -> list[str]:
@@ -264,8 +262,8 @@ def watch_jira(branch: str, force: bool = False, source=None) -> list[str]:
         seen = set(book['seen'])
         ls = P.lines(ROOT / rel)
         open_text = '\n'.join(l for l in ls if (m := P.ITEM.match(l)) and m.group(2) != 'x')
-        for item in pending(items, seen, open_text):
-            trust = src.trust(item)
+
+        def file_one(item: dict, trust: str) -> bool:
             text, long = src.file(item, trust)
             tid = P.add('F', text, todo=ROOT / rel, pri='normal')
             own = plan_rel(f'{P.TASKS}/{tid}.md')
@@ -276,7 +274,7 @@ def watch_jira(branch: str, force: bool = False, source=None) -> list[str]:
                 git('reset', '-q', '--', own)
                 git('checkout', '-q', '--', rel)
                 (ROOT / own).unlink(missing_ok=True)
-                break  # not filed: the next look tries it again
+                return False  # not filed: the next look tries it again
             seen.add(item['key'])
             book['seen'] = sorted(seen)
             book['filed'][tid] = {'key': item['key'], 'trust': trust}
@@ -284,6 +282,20 @@ def watch_jira(branch: str, force: bool = False, source=None) -> list[str]:
             filed.append(tid)
             note(f'{tid}: filed ({trust}), {marker(item["key"])}')
             log(f'{tid}: filed ({trust}), {marker(item["key"])}: {text[:200]}')
+            return True
+        new = pending(items, seen, open_text)
+        if cfg['trust'] == APPROVE:  # F592: only its key and link, held until the person answers
+            from agent_runner.issues import gates_here
+            for item in gates_here('jira.gates').look(items, new, lambda i: i['key'], lambda i: marker(i['key']),
+                                                      lambda i: i.get('url', ''),
+                                                      lambda i: file_one(i, 'skeptical')):
+                seen.add(item['key'])
+                book['seen'] = sorted(seen)
+                write_book(book_f, book)
+            return filed
+        for item in new:
+            if not file_one(item, src.trust(item)):
+                break
     finally:
         MERGE.release()
     return filed

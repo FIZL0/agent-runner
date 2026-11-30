@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import urllib.request
 
-from agent_runner.issues import BODY_MAX, SKEPTICAL, TRUSTED, TaskSource, safe_title
+from agent_runner.issues import APPROVE, BODY_MAX, SKEPTICAL, TRUSTED, TaskSource, gate_mode, safe_title
 
 URL = 'https://api.linear.app/graphql'
 LIMIT = 50  # issues read per look
@@ -141,7 +141,7 @@ def setting_of(value) -> dict | None:
         value = {'team': value}
     if not isinstance(value, dict) or not str(value.get('team') or '').strip():
         return None
-    trust = 'trust' if value.get('trust') == 'trust' else 'skeptical'
+    trust = gate_mode(value.get('trust'), APPROVE)  # F592: approve unless set
     return {'team': str(value['team']).strip(), 'label': str(value.get('label') or ''), 'trust': trust,
             'login': str(value.get('login') or 'linear')}
 
@@ -222,8 +222,7 @@ def watch_linear(branch: str, force: bool = False, post=None) -> list[str]:
         for tid in answer_landed(src, book, plan_lines, commit_of):
             write_book(book_f, book)
             log(f'{tid}: answered its Linear issue')
-        for item in (pending(src, book) or [])[:LIMIT]:
-            trust = src.trust(item, want['trust'])
+        def file_one(item: dict, trust: str) -> bool:
             text, long = src.file(item, trust)
             tid = P.add(kind_of(item), text, todo=ROOT / rel, pri='normal')
             own = plan_rel(f'{P.TASKS}/{tid}.md')
@@ -234,13 +233,30 @@ def watch_linear(branch: str, force: bool = False, post=None) -> list[str]:
                 git('reset', '-q', '--', own)
                 git('checkout', '-q', '--', rel)
                 (ROOT / own).unlink(missing_ok=True)
-                break  # not filed: the next look tries it again
-            book['seen'].append(item['id'])
+                return False  # not filed: the next look tries it again
+            if item['id'] not in book['seen']:
+                book['seen'].append(item['id'])
             book['filed'][tid] = {'id': item['id'], 'identifier': item.get('identifier', ''), 'trust': trust}
             write_book(book_f, book)
             filed.append(tid)
             note(f'{tid}: filed, {marker(item)}')
             log(f'{tid}: filed, {marker(item)}')
+            return True
+        if want['trust'] == APPROVE:  # F592: only its identifier and link, held until the person answers
+            from agent_runner.issues import gates_here
+            got = src.new_items()
+            if got is None:
+                return filed
+            new = [i for i in got if i.get('id') and i['id'] not in book['seen']][:LIMIT]
+            for item in gates_here('linear.gates').look(got, new, lambda i: i.get('id', ''), marker,
+                                                        lambda i: i.get('url', ''),
+                                                        lambda i: file_one(i, 'skeptical')):
+                book['seen'].append(item['id'])
+                write_book(book_f, book)
+            return filed
+        for item in (pending(src, book) or [])[:LIMIT]:
+            if not file_one(item, src.trust(item, want['trust'])):
+                break
     finally:
         MERGE.release()
     return filed
