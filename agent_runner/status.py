@@ -518,7 +518,8 @@ def since_digest(log_lines: list[str], start: dt.datetime, titles: dict[str, str
         if not ids:
             continue
         out.append(f'{name}:')
-        out += [f'  {tasks[t][2]}' + (f': {outcomes[t]}' if name == 'Not fixed' else '') for t in shown[name]]
+        out += [f'  {t} {titles.get(t) or ""}'.rstrip() + f': {outcomes[t]}' if name == 'Not fixed'
+                else f'  {tasks[t][2]}' for t in shown[name]]
         rest = ids[len(shown[name]):]
         if rest:
             cut = True
@@ -933,7 +934,7 @@ def outcome_gist(o: dict) -> str:
     """A task outcome (F570) in a few words: 'not possible, kept Choose'; '' for a plain fixed one."""
     res = str(o.get('result') or 'fixed')
     checks = [c for c in o.get('checks') or [] if c]
-    if res.lower() == 'fixed' and not checks and not o.get('leftover'):
+    if res.lower() == 'fixed':  # a fixed task shows as plain done, leftover or not (Needs you has that)
         return ''
     parts = [] if res in ('fixed', 'check skipped') else [res]
     parts += [f'check skipped: {c}' for c in checks] or (['check skipped'] if res == 'check skipped' else [])
@@ -962,7 +963,8 @@ def landed_outcomes(c=None) -> dict[str, str]:
 
 
 def outcome_lines(outcomes: dict[str, str], titles: dict[str, str], ids=None) -> list[str]:
-    """F571: 'Not fixed:' and one line per task, 'B523 Opening an .ipa from Files: not possible, kept Choose'."""
+    """F571 (status lists every kept one: an outcome's file goes once the person answers it under Needs you):
+    'Not fixed:' and one line per task, 'B523 Opening an .ipa from Files: not possible, kept Choose'."""
     ids = [t for t in (outcomes if ids is None else ids) if t in outcomes]
     if not ids:
         return []

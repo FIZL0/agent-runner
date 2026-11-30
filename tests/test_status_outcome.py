@@ -37,6 +37,7 @@ def test_gist_and_files():
        'not possible, kept Choose', 'not possible with its leftover')
     eq(St.outcome_gist({'result': 'check skipped', 'checks': ['screenshot']}), 'check skipped: screenshot', 'check')
     eq(St.outcome_gist({'result': 'fixed', 'checks': []}), '', 'fixed has no gist')
+    eq(St.outcome_gist({'result': 'fixed', 'leftover': 'a build'}), '', 'fixed with a leftover is plain done')
     with tempfile.TemporaryDirectory() as t:
         c = Conf(Path(t))
         c.notes('outcome', 'B523.json').write_text(json.dumps({'result': 'not possible', 'leftover': 'kept Choose'}))
@@ -51,7 +52,7 @@ def test_since_and_status():
     lines = [ev('2026-11-30T11:00:00', 'B523'), ev('2026-11-30T11:10:00', 'B9')]
     text, _ = St.since_digest(lines, start, TITLES, now, outcomes=out)
     has(text, 'Not fixed:', 'digest has its own group')
-    has(text, r'Opening an \.ipa from Files \[B523\]: not possible, kept Choose', 'digest line with gist')
+    has(text, r'  B523 Opening an \.ipa from Files: not possible, kept Choose', 'digest line with gist')
     landed = text.split('Landed:')[1].split('Not fixed:')[0]
     check('B9' in landed and 'B523' not in landed, f'fixed one plain under Landed: {text!r}')
     full, _ = St._since_events(lines, start, TITLES, now, False, outcomes=out)
@@ -67,6 +68,7 @@ def test_since_and_status():
         git(d, 'init', '-q', '-b', 'main')
         S.init(d)
         s = St.status_text(False, {}, [], TITLES, 0, outcomes=out)
+        check('B9' not in s, 'a fixed task is not under Not fixed in status')
         has(s, r'B523 Opening an \.ipa from Files: not possible, kept Choose', 'status shows the line')
         check('Not fixed' not in St.status_text(False, {}, [], TITLES, 0, outcomes={}), 'no outcome, no group')
 
