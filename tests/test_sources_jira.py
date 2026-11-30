@@ -38,7 +38,7 @@ def main():
     check('setting: off', S.setting_of(None) is None and S.setting_of({'url': 'https://x'}) is None
           and S.setting_of({'url': 'http://x', 'jql': 'a', 'login': 'j'}) is None)
     check('setting: defaults', CFG == {'url': 'https://acme.atlassian.net', 'jql': 'project = APP', 'login': 'jira',
-                                       'done': 'Done', 'trust': 'skeptical'})
+                                       'done': 'Done', 'trust': 'approve'})
     src = S.JiraIssues(CFG, 'a@b.c', 'tok', Fake({}))
     check('is a TaskSource', isinstance(src, TaskSource))
     check('auth header', src.headers['Authorization'] == 'Basic YUBiLmM6dG9r')

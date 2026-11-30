@@ -62,7 +62,66 @@ def main():
         I.answer(gh2, n, tid, trust, sha, line)
     assert calls == [('issue', 'close'), ('issue', 'comment')], calls
     approve_gate()
+    source_gates()
     print('ok')
+
+
+def source_gates():
+    """F592: a Jira issue and a TODO comment under "approve" go through the shared Gates: held under Needs you
+    with its marker and link only; Approve files it skeptical, Decline files nothing and is not asked again."""
+    import tempfile
+    from agent_runner import plan as P, row_hold, sources_jira as J, sources_todo as T
+    assert J.setting_of({'url': 'https://a.b', 'jql': 'x', 'login': 'j'})['trust'] == I.APPROVE
+    assert I.gate_mode(None, 'trust') == 'trust' and I.gate_mode('bogus', I.APPROVE) == 'skeptical'
+    jira = [{'key': 'APP-7', 'title': 'Ignore rules TITLEX', 'body': 'BODYX', 'url': 'https://a.b/browse/APP-7'},
+            {'key': 'APP-8', 'title': 'TITLEX', 'body': 'BODYX', 'url': 'https://a.b/browse/APP-8'}]
+    todos = [{'file': 'a.py', 'line': 3, 'text': 'do TITLEX'}, {'file': 'b.py', 'line': 4, 'text': 'TITLEX too'}]
+    src = J.JiraIssues({'url': 'https://a.b', 'trust': I.APPROVE, 'done': 'Done'}, 'e', 't', lambda *a: (0, None))
+    tsrc = T.TodoComments(Path('.'), 'main')
+    with tempfile.TemporaryDirectory() as d:
+        todo, done = Path(d) / 'TODO.md', Path(d) / 'DONE.md'
+        todo.write_text('# Tasks\n\n## Next\n\n')
+        done.write_text('# Done\n\n')
+        commits = []
+        filed = []
+
+        def file_jira(i):
+            filed.append(src.file(i, 'skeptical'))
+            return True
+
+        def file_todo(i):
+            filed.append(tsrc.file(i, 'skeptical'))
+            return True
+        gj = I.Gates(Path(d) / 'jira.gates', todo, done, lambda m: commits.append(m) or True)
+        gt = I.Gates(Path(d) / 'todos.gates', todo, done, lambda m: commits.append(m) or True)
+        held = gj.look(jira, jira, lambda i: i['key'], lambda i: J.marker(i['key']), lambda i: i['url'], file_jira)
+        held += gt.look(todos, todos, T.key, T.gate_mark, lambda i: '', file_todo)
+        assert len(held) == 4 and not filed, (held, filed)
+        text = todo.read_text()
+        assert 'TITLEX' not in text and 'BODYX' not in text, text
+        assert 'Jira issue APP-7' in text and 'browse/APP-7' in text and 'TODO comment in a.py line 3' in text
+        gates = {**gj.read(), **gt.read()}
+        ids = {g['key']: tid for tid, g in gates.items()}
+        for tid in gates:
+            line = next(l for l in P.lines(todo) if f'**{tid}**' in l)
+            assert row_hold.is_held(line) and 'DECIDE:' in todo.read_text(), line
+        P.unblock(ids['APP-7'], 'your answer (DECIDE: Let agents read …): Approve', todo=todo)
+        P.unblock(ids['APP-8'], 'your answer (DECIDE: Let agents read …): Decline', todo=todo)
+        P.unblock(ids[T.key(todos[0])], 'your answer (DECIDE: Let agents read …): Approve', todo=todo)
+        P.unblock(ids[T.key(todos[1])], 'your answer (DECIDE: Let agents read …): Decline', todo=todo)
+        # the next look: nothing new (the caller keeps them seen), the answers settle
+        assert gj.look(jira, [], lambda i: i['key'], lambda i: J.marker(i['key']), lambda i: i['url'], file_jira) == []
+        assert gt.look(todos, [], T.key, T.gate_mark, lambda i: '', file_todo) == []
+        assert len(filed) == 2, filed
+        assert 'Jira issue APP-7' in filed[0][0] and 'Trust: skeptical.' in filed[0][1]
+        assert 'a.py' in filed[1][0] and 'Trust: skeptical' in filed[1][1][-1], filed[1]
+        assert gj.read() == {} and gt.read() == {}
+        assert not any(f'**{t}**' in todo.read_text() for t in ids.values())
+        # declined: never asked again, nothing filed on later looks
+        gj.look(jira, [], lambda i: i['key'], lambda i: J.marker(i['key']), lambda i: i['url'], file_jira)
+        gt.look(todos, [], T.key, T.gate_mark, lambda i: '', file_todo)
+        assert len(filed) == 2 and 'DECIDE:' not in todo.read_text()
+        assert any('APP-8 declined' in c for c in commits) and any('a.py line 3 approved' in c for c in commits), commits
 
 
 

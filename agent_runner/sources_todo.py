@@ -13,7 +13,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from agent_runner.issues import TaskSource, safe_title
+from agent_runner.issues import APPROVE, SKEPTICAL, TaskSource, gate_mode, safe_title
 
 TAG = 'TODO(agent)'
 LIMIT = 50  # comments read per look
@@ -35,6 +35,11 @@ def key(item: dict) -> str:
 
 def marker(item: dict) -> str:
     return f'TODO comment in {item["file"]}'
+
+
+def gate_mark(item: dict) -> str:
+    """F592: how a held comment is named under "approve": its file and line, none of its words."""
+    return f'{marker(item)} line {item["line"]}'
 
 
 def parse(out: str, tag: str) -> list[dict]:
@@ -88,6 +93,11 @@ class TodoComments(TaskSource):
 
     def file(self, item: dict, trust: str) -> tuple[str, list[str]]:
         where = f'{item["file"]}:{item["line"]}'
+        if trust != 'trust':  # F592: approved under "approve", or set "skeptical"
+            text = (f'{safe_title(item["text"])} ({marker(item)}, line {item["line"]}). {SKEPTICAL} Remove the '
+                    f'{safe_title(self.tag)} comment when done. | files: {item["file"]}')
+            long = [f'{where}: {self.tag}: {item["text"]}', '', f'Trust: skeptical. {SKEPTICAL}']
+            return text, long
         text = (f'{safe_title(item["text"])} ({marker(item)}, line {item["line"]}). Do it, then remove the '
                 f'{safe_title(self.tag)} comment. | files: {item["file"]}')
         long = [f'{where}: {self.tag}: {item["text"]}', '',
@@ -95,7 +105,7 @@ class TodoComments(TaskSource):
         return text, long
 
     def trust(self, item: dict, mode=None, me: str = '') -> str:
-        return 'trust'  # the repository's own text
+        return 'skeptical' if mode == 'skeptical' else 'trust'  # the repository's own text, unless set
 
 
 def pending(src: TodoComments, seen: set[str], open_text: str) -> list[dict]:
@@ -133,8 +143,10 @@ def watch_todos(branch: str, force: bool = False) -> list[str]:
         src = TodoComments(ROOT, branch, tag)
         ls = P.lines(ROOT / rel)
         open_text = '\n'.join(l for l in ls if (m := P.ITEM.match(l)) and m.group(2) != 'x')
-        for item in pending(src, seen, open_text):
-            text, long = src.file(item, src.trust(item))
+        mode = gate_mode(C.run.get('todo_watch_trust'), 'trust')
+
+        def file_one(item: dict, trust: str) -> bool:
+            text, long = src.file(item, trust)
             tid = P.add('F', text, todo=ROOT / rel, pri='normal')
             own = plan_rel(f'{P.TASKS}/{tid}.md')
             (ROOT / own).parent.mkdir(parents=True, exist_ok=True)
@@ -144,12 +156,25 @@ def watch_todos(branch: str, force: bool = False) -> list[str]:
                 git('reset', '-q', '--', own)
                 git('checkout', '-q', '--', rel)
                 (ROOT / own).unlink(missing_ok=True)
-                break  # not filed: the next look tries it again
+                return False  # not filed: the next look tries it again
             seen.add(key(item))
             write_seen(seen_f, seen)
             filed.append(tid)
             note(f'{tid}: filed, {marker(item)}')
             log(f'{tid}: filed, {marker(item)}: {text[:200]}')
+            return True
+        if mode == APPROVE:  # F592: only its file and line, held until the person answers
+            from agent_runner.issues import gates_here
+            got = src.new_items() or []
+            new = [i for i in got if key(i) not in seen][:LIMIT]
+            for item in gates_here('todos.gates').look(got, new, key, gate_mark, lambda i: '',
+                                                       lambda i: file_one(i, 'skeptical')):
+                seen.add(key(item))
+                write_seen(seen_f, seen)
+            return filed
+        for item in pending(src, seen, open_text):
+            if not file_one(item, src.trust(item, mode)):
+                break
     finally:
         MERGE.release()
     return filed

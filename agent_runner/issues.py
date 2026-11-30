@@ -232,10 +232,16 @@ APPROVED = 'approved:'  # a gates key for an approved issue whose task is not fi
 def gate(number: int, url: str) -> tuple[str, str]:
     """(task line, DECIDE question) of the held task that asks the person about issue `number`: its number and
     link only, none of the issue's own words."""
-    text = (f'{marker(number)} waits for your approval: no agent reads it until then. Approve files it as a '
-            f'skeptical task; Decline files nothing. {url}')
-    q = (f'DECIDE: Let agents read {marker(number)} and work on it as a task? Its text is outside text anyone '
-         f'can write. [{" / ".join(OPTIONS)}] {url}')
+    return gate_of(marker(number), url)
+
+
+def gate_of(mark: str, url: str) -> tuple[str, str]:
+    """F592: (task line, DECIDE question) of the held task that asks the person about the outside item named
+    `mark` (e.g. "Jira issue APP-7"), with its link: none of the item's own words."""
+    text = (f'{mark} waits for your approval: no agent reads it until then. Approve files it as a '
+            f'skeptical task; Decline files nothing.' + (f' {url}' if url else ''))
+    q = (f'DECIDE: Let agents read {mark} and work on it as a task? Its text is outside text anyone '
+         f'can write. [{" / ".join(OPTIONS)}]' + (f' {url}' if url else ''))
     return text, q
 
 
@@ -253,8 +259,14 @@ def read_gates(path: Path) -> dict[str, int]:
 
 def file_gate(number: int, url: str, todo) -> str:
     """File the held task that asks the person about issue `number` (Needs you) and block it on them. Its id."""
+    return file_gate_of(marker(number), url, todo)
+
+
+def file_gate_of(mark: str, url: str, todo) -> str:
+    """F592: file the held task that asks the person about the outside item `mark` (Needs you) and block it on
+    them. Its id."""
     from agent_runner import plan as P, row_hold
-    text, q = gate(number, url)
+    text, q = gate_of(mark, url)
     tid = P.add('F', text, todo=todo, pri='normal')
     row_hold.hold_task(tid, todo)  # held: no run starts it, even once the answer unblocks it
     P.block(tid, q, todo=todo, after=[])
@@ -264,6 +276,12 @@ def file_gate(number: int, url: str, todo) -> str:
 def settle_gates(gates: dict[str, int], todo, done) -> list[tuple[str, int, str]]:
     """(gate id, issue number, "approve" or "decline") for each gate the person has answered (no longer
     blocked), dropped from the plan here; a gate no longer open (dropped by hand) counts as declined."""
+    return settle_gates_of(gates, todo, done, marker)
+
+
+def settle_gates_of(gates: dict, todo, done, mark_of) -> list[tuple[str, object, str]]:
+    """F592: settle_gates for any source: (gate id, the gate's value, verdict); `mark_of(value)` names the item
+    in the line the dropped gate leaves in DONE.md."""
     from agent_runner import plan as P, plan_drop
     out = []
     for tid, n in sorted(gates.items()):
@@ -277,9 +295,86 @@ def settle_gates(gates: dict[str, int], todo, done) -> list[tuple[str, int, str]
             out.append((tid, n, 'decline'))
             continue
         v = verdict(P.last_answer(tid, todo))
-        plan_drop.drop(tid, f'the person answered {v} on {marker(n)}', todo=todo, done=done)
+        plan_drop.drop(tid, f'the person answered {v} on {mark_of(n)}', todo=todo, done=done)
         out.append((tid, n, v))
     return out
+
+
+class Gates:
+    """F592: the "approve" hold shared by every task source (Jira, Linear, TODO comments; GitHub issues keep
+    their own book in `issues.gates`). A new item is filed as a held task blocked on the person that names it
+    by its marker and link only; Approve files it as a skeptical task (its text read only then), Decline files
+    nothing, and either way the item stays seen, so it is not asked again.
+
+    The book (`path`, JSON) is {gate id: {"key", "mark"}}, plus {"approved:<key>": {...}} for an approved item
+    not filed yet (tried again each look). `commit(msg)` commits TODO.md and DONE.md and says whether it took;
+    `revert()` puts them back after one that did not."""
+
+    def __init__(self, path: Path, todo: Path, done: Path, commit: Callable[[str], bool],
+                 revert: Callable[[], None] = lambda: None, say: Callable[[str], None] = lambda s: None):
+        self.path, self.todo, self.done = path, todo, done
+        self.commit, self.revert, self.say = commit, revert, say
+
+    def read(self) -> dict[str, dict]:
+        return {k: v for k, v in read_filed(self.path).items() if isinstance(v, dict) and 'key' in v}
+
+    def look(self, got: list[dict], new: list[dict], key_of: Callable[[dict], str],
+             mark_of: Callable[[dict], str], url_of: Callable[[dict], str],
+             file_one: Callable[[dict], bool]) -> list[dict]:
+        """Settle the gates the person answered, file the approved items found in `got` (`file_one(item)`
+        files it skeptical, True once filed), and hold each item of `new`. The items held now (the caller
+        marks them seen)."""
+        gates = self.read()
+        for gid, g, v in settle_gates_of(gates, self.todo, self.done, lambda g: g['mark']):
+            if not self.commit(f'Plan: {gid}, {g["mark"]} {v}d'):
+                self.revert()
+                continue
+            gates.pop(gid, None)
+            if v == APPROVE:
+                gates[f'{APPROVED}{g["key"]}'] = g
+            write_filed(self.path, gates)
+            self.say(f'{gid}: {g["mark"]} {v}d by the person')
+        for k, g in sorted(gates.items()):
+            if not k.startswith(APPROVED):
+                continue
+            if item := next((i for i in got if key_of(i) == g['key']), None):
+                if not file_one(item):
+                    continue  # not filed: the next look tries it again
+            else:
+                self.say(f'{g["mark"]} was approved but is no longer open: nothing filed')
+            gates.pop(k, None)
+            write_filed(self.path, gates)
+        held = []
+        for item in new:
+            mark = mark_of(item)
+            gid = file_gate_of(mark, url_of(item), self.todo)
+            if not self.commit(f'Plan: {gid}, {mark} waits for approval'):
+                self.revert()
+                continue
+            gates[gid] = {'key': key_of(item), 'mark': mark}
+            write_filed(self.path, gates)
+            held.append(item)
+            self.say(f'{gid}: {mark} waits for your approval under Needs you')
+        return held
+
+
+def gate_mode(value, default: str) -> str:
+    """F592: a source's trust setting as "approve", "trust" or "skeptical"; unset is `default`, anything else
+    is "skeptical"."""
+    v = str(value or default).strip().lower()
+    return v if v in (APPROVE, 'trust', 'skeptical') else 'skeptical'
+
+
+def gates_here(name: str) -> Gates:
+    """F592: the Gates of one source in this run (`<notes>/<name>`), committing in the main checkout."""
+    from agent_runner.state import C, commit_plan, git, log, note, plan_rel, ROOT
+    rel, done_rel = plan_rel('TODO.md'), plan_rel('DONE.md')
+
+    def say(s: str) -> None:
+        note(s)
+        log(s)
+    return Gates(C.notes(name), ROOT / rel, ROOT / done_rel, lambda m: commit_plan(m, rel, done_rel),
+                 lambda: git('checkout', '-q', '--', rel, done_rel), say)
 
 
 class TaskSource:
