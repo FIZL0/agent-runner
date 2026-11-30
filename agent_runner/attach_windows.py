@@ -7,7 +7,7 @@ import codecs
 import os
 import threading
 
-from agent_runner.attach import TERM_RESET, Typed, attach_input_frames, attach_size_frame
+from agent_runner.attach import TERM_RESET, Typed, attach_frame, attach_input_frames, attach_size_frame
 
 POLL = 0.2  # s between two looks at the console's size
 IN_RAW = 0x0200  # ENABLE_VIRTUAL_TERMINAL_INPUT alone: no line input, no echo, Ctrl-C is a byte
@@ -63,9 +63,9 @@ def attach_console(s, name: str) -> int:
         try:
             while data := read_keys():
                 go, detach = typed.feed(data)
-                if typed.active and (sz := size()):  # B943
+                if typed.active:  # B943
                     typed.active = False
-                    put(attach_size_frame(*sz))
+                    put(attach_frame(b'a', b''))
                 if go:
                     put(attach_input_frames(go))
                 if detach:

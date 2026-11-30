@@ -40,7 +40,7 @@ from agent_runner import box_font, plat, session_theme
 # B887b: any font that comes late (not only the box font) has its glyphs measured again and the terminal fitted again
 # (remeasure), so the columns the session wraps its answer at are those the box shows: no line spills on with a stray indent.
 # B943: activity in the frame (a key, a pointer move or touch, focus, the tab shown again) types attach.ACTIVE, at most every
-# 1.5 s, so its attach sends its size again and the session takes the size of the device last in use.
+# 1.5 s, so its attach says it is in use and the session takes the size of the device last in use (a refit alone does not).
 HEAD = '''<meta name="referrer" content="no-referrer"><style>
 __FONT__:root{--ar-bg:__BG__} html,body{overscroll-behavior:none;touch-action:none;background:var(--ar-bg)!important}
 #terminal-container{margin:0!important} #terminal-container .terminal{padding:__PAD__!important;height:100%!important;box-sizing:border-box}
