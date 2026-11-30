@@ -30,13 +30,13 @@ def ask_of(text: str, uuid: str = '', bare: bool = False) -> dict | None:
     if links:  # F582: the options page the question is about (a concept's page), linked on its card
         out['page'] = links[0].rstrip('.,;)')
         try:  # the run's own copy of that page (publish-page's), framed on the card as in Needs you
-            from agent_runner.ui_model_concept import decide_frame
+            from agent_runner.ui_model import decide_frame
             if frame := decide_frame({'label': 'DECIDE', 'url': out['page']}):
                 out['frame'] = frame
         except ImportError:  # no run state: the link alone
             pass
     else:  # F582: no link, but it names a concept (K task) whose page the run has: that page, framed
-        from agent_runner.ui_model_chat import concept_copy
+        from agent_runner.ui_model import concept_copy
         if k := next((k for k in re.findall(r'\bK\d+[a-z0-9]*\b', q or '') if concept_copy(k)), ''):
             out['frame'] = f'concept/{k}'
     return out
