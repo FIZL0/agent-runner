@@ -72,7 +72,7 @@ def test_queued(tmp: Path) -> None:
 
 def test_page() -> None:
     page = (Path(__file__).resolve().parents[1] / 'agent_runner' / 'page' / '090-chats.js').read_text(encoding='utf-8')
-    check('chatTaskCard(n)+questionCard(n)' in page, 'the card stands over the question card in the dock')
+    check("chatTaskCard(n):'')+questionCard(n)" in page, 'the card stands over the question card in the dock')
 
 
 if __name__ == '__main__':

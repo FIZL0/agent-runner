@@ -497,7 +497,7 @@ const modelOf=n=>/^c\d+$/.test(n||'')?(sessionOf(n)||{}).model||(FD.n===n&&FD.li
 const sessUp=n=>{const st=feedNow(n);return st==='session'||st==='loading'&&sessionOf(n)};
 function sessRow(n){
   if(!sessUp(n))return QN.mark.has(n)?questionCard(n):'';  // F192a2: what is sent is still about it; F206a: there from the first frame, so what stands over it does not move
-  const model=modelOf(n), ask=chatTaskCard(n)+questionCard(n);  // F450: the task card stands over the question
+  const model=modelOf(n), ask=(typeof chatTaskCard==='function'?chatTaskCard(n):'')+questionCard(n);  // F450: the task card stands over the question; a test's slice may leave it out
   if(!model&&FD.foot===null&&FD.whole)return ask+(TOUCH()&&!keysShown()&&!keysCard()?keyButtons():'');
   const w=sessWorks(n), icon={work:'<span class="livedot"></span>',update:'<span class="bdot"></span>'};
   setTimeout(slimDraw,0);
