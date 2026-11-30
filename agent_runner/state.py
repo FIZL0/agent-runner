@@ -59,6 +59,15 @@ def init(root=None) -> Config:
     return C
 
 
+def try_init() -> bool:
+    """B923: init() when the current directory is in a repository; False (nothing set) when it is not."""
+    try:
+        init()
+        return True
+    except (Exception, SystemExit):
+        return False
+
+
 # --- small helpers -------------------------------------------------------------
 
 # The run's terminal in colour (run.log stays plain): a terminal, not NO_COLOR, and on Windows only Windows Terminal
