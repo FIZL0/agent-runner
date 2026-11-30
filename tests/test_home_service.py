@@ -1407,8 +1407,11 @@ def test_install_held_registry(tmp: Path):
 
     def eof(_):
         raise EOFError
-    with mock.patch.object(H, 'mark_installed', mock.Mock(side_effect=PermissionError(13, 'denied'))):
-        eq(H.install('linux', call=lambda c: (0, ''), out=lambda *_: None, enter=eof), 1, 'gives up without raising')
+    said = []
+    with mock.patch.object(H, 'mark_installed', mock.Mock(side_effect=PermissionError(13, 'denied'))), \
+            mock.patch('agent_runner.cmds.run_info', lambda r: {'up': True, 'port': 8411}):
+        eq(H.install('linux', call=lambda c: (0, ''), out=said.append, enter=eof), 1, 'gives up without raising')
+    has('\n'.join(said), 'port 8411', 'install printed the open runs')
 
 
 if __name__ == '__main__':

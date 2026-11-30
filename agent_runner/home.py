@@ -1413,7 +1413,8 @@ def mark_installed_asking(out=print, enter=input, info=None) -> bool:
             return True
         except PermissionError as e:
             runs = open_runs(load_registry(), info=info)
-            out(f'agent-runner home install: cannot write {registry_file()}: another process holds it open ({e.strerror or e}).')
+            out(f'agent-runner home install: cannot write {registry_file()} ({e.strerror or e}): '
+                + ('another process may hold it open.' if runs else 'check that folder can be written.'))
             if runs:
                 out('These runs are up; close them (or their terminals):\n  ' + '\n  '.join(runs))
             try:
