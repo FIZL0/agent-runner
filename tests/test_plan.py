@@ -292,7 +292,7 @@ def test_kinds():
         has(r.stderr, r'B  bug', 'and list the letters')
         r = run(root, 'plan', 'add', 'feature', 'a new thing', env=env)
         has(r.stdout, r'added F1', "a kind's full word is its letter")
-        has(r.stderr, r'FEATURE|feature is F', 'and it says which letter it used')
+        has(r.stderr, r'kind feature is F', 'and it says which letter it used')
         r = run(root, 'plan', 'add', 'B', 'mislabelled work', env=env)
         has(r.stdout, 'added B1', 'a bug')
         r = run(root, 'plan', 'add', 'D', 'waits on it', '--after', 'B1', env=env)
@@ -305,6 +305,9 @@ def test_kinds():
         eq('**B1**' in todo, False, 'the old id is gone')
         r = run(root, 'plan', 'edit', 'F2', '--kind', 'Z', env=env)
         eq(r.returncode, 2, 'edit --kind refuses an unknown kind')
+        run(root, 'plan', 'tick', 'D1', env=env)
+        r = run(root, 'plan', 'edit', 'D1', '--kind', 'B', env=env)
+        eq(r.returncode, 2, 'edit --kind refuses a task that is not queued')
         (root / 'runner.toml').write_text('[plan.kinds]\nU = "the UI"\nN = "netplay"\n', encoding='utf-8')
         r = run(root, 'plan', 'add', 'B', 'a bug', env=env)
         eq(r.returncode, 2, 'a letter the repo does not name is refused')
@@ -1421,7 +1424,7 @@ def test_refusals():
         (['edit', 'R1', '@'], (2, './run plan: edit takes no @ (`./run plan move ID WHERE` moves a task)\n')),
         (['edit', 'R1', '--files'], (2, './run plan: not edited: --files needs a value\n' + quote)),
         (['edit', 'R1', ''], (2, './run plan edit <ID> "new text" [--files A,B] [--after X,Y] [--test T] [--journal D] '
-                                 '[--model M] [--needs TOOL] [--pri LEVEL] [--alone | --no-alone]\n')),
+                                 '[--model M] [--needs TOOL] [--pri LEVEL] [--alone | --no-alone] [--kind LETTER]\n')),
         (['goal'], (1, './run plan: no `Goal:` paragraph above the first heading in TODO.md; '
                        '`./run plan goal "TEXT"` writes one\n')),
         (['unclaim', 'Z9'], (1, './run plan: no claim on Z9\n')),

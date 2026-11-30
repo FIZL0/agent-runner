@@ -3305,39 +3305,41 @@ def _p_edit(a, x):
         print(f'{PROG}: edit takes no {refused[0]} (`{PROG} move ID WHERE` moves a task)', file=sys.stderr)
         return 2
     rest, solo = alone_flag(a.rest)  # F130: --alone sets the `(alone)` tag, --no-alone clears it
+    kind = None
     if '--kind' in rest:  # B935: a wrong kind is fixed in place, under a fresh id
         k = rest.index('--kind')
         kind = kind_letter(rest[k + 1]) if k + 1 < len(rest) else ''
         rest = rest[:k] + rest[k + 2:]
-        if not kind or (why := check_kind(kind)):
-            print(why if kind else f'{PROG}: --kind takes a kind letter', file=sys.stderr)
-            return 2
         if not re.fullmatch(r'[A-Za-z]+', kind):
-            print(f'{PROG}: --kind takes a kind letter, not a task id', file=sys.stderr)
+            print(f'{PROG}: --kind takes a kind letter (or word), not {kind!r}', file=sys.stderr)
             return 2
-        try:
-            new = relabel(a.id, kind)
-        except SystemExit as e:
-            print(e, file=sys.stderr)
+        if why := check_kind(kind):
+            print(why, file=sys.stderr)
             return 2
-        a.id_was = a.id
-        a.id = new
-        if not rest:
-            return x.say(f'{a.id_was} is now {new}')
-        print(f'{a.id_was} is now {new}')
     try:
         text, _, keyed, pri, _ = add_args(rest)
     except SystemExit as e:
         print(str(e).replace('not added', 'not edited'), file=sys.stderr)
         return 2
-    if not (text.strip() or keyed or pri or solo is not None):
+    if kind is None and not (text.strip() or keyed or pri or solo is not None):
         print(f'{PROG} edit <ID> "new text" [--files A,B] [--after X,Y] [--test T] [--journal D] [--model M] '
-              '[--needs TOOL] [--pri LEVEL] [--alone | --no-alone]',
+              '[--needs TOOL] [--pri LEVEL] [--alone | --no-alone] [--kind LETTER]',
               file=sys.stderr)
         return 2
     if why := _needs_wrong(text + keyed):  # F168
         print(f'{PROG}: not edited: {why}', file=sys.stderr)
         return 2
+    said = ''
+    if kind:
+        try:
+            new = relabel(a.id, kind)
+        except SystemExit as e:
+            print(e, file=sys.stderr)
+            return 2
+        said, a.id = f'{a.id} is now {new}', new
+        if not (text.strip() or keyed or pri or solo is not None):
+            return x.say(said)
+        print(said)
     edit(a.id, text, keyed, pri or None, alone_=solo)
     if not too_big(a.id, x.c, x.todo):  # B196
         end_split_hold(a.id)
