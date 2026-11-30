@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.93.1 (2026-12-04)
+
 - Fixed: a session still stalled two stall periods after the run said so is ended and its task blocked under Needs you, each step logged, so an in-order lane and the tasks waiting on it are not held silently (B907)
 - Fixed: on the run page, a look and feel theme (ryha, light, terminal, omarchy) now colours every session terminal too (background, text, cursor, selection, ANSI colours), live when the theme changes; Standard keeps the terminal's own look (FIX7)
 - Fixed: in the run page's lazyrunner layout, switching chats no longer puts the focus in the chat box, so the key bar stays NORMAL; i, a click or Tab still enter the box (B894)
