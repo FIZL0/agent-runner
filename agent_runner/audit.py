@@ -28,6 +28,21 @@ AUDITED = re.compile(r'^Audited: \S*\.\.([0-9a-f]{7,40})\s*$', re.M)
 TEXT = (f'{TAG} Audit what changed since the last audit: stale and duplicate tasks, old asks, dead docs, lessons, unused '
         'code and tests, waste in run cost. Check: the findings file is written, and what needs an answer is on one pick sheet.')
 
+# F576: `[run] audit_lenses`, what an audit also looks for; none: the audit as it was
+LENSES = {
+    'assumptions': 'Assumptions: what each decision in the changed code and tasks assumed, and whether it still holds.',
+    'bad calls': 'Bad calls: careless or lazy choices left in place (a guess not checked, a shortcut, a swallowed error).',
+    'clashes': 'Clashes: features that fight each other (two settings or paths that undo or contradict one another).',
+    'slop': 'Slop: dead, duplicated or over-built code to cut.',
+}
+
+
+def lenses_text(chosen) -> str:
+    """The prompt's lines for the chosen lenses, in LENSES' order; '' for none."""
+    chosen = [k for k in LENSES if k in (chosen or [])]
+    return ''.join(f'- {LENSES[k]}\n' for k in chosen)
+
+
 PROMPT = """\
 {tid} is an audit: find what is stale, dead or wasted. Write what you find to `{file}`. By yourself you fix only dead \
 references in docs, the glossary and lessons; you file, edit and drop no task and change no code or setting. The rest is \
@@ -49,7 +64,7 @@ turns memories off for slot, fix and repair sessions.
 - Code and tests nothing uses any more: search for every name before you say so.
 - Waste in run cost (`{runner} cost --days {days}`, `{runner} cost --files --days {days}`): the same file or command read \
 over and over, sessions past the context warning, work done twice.
-An open task, question or ask counts whatever its age.
+{lenses}An open task, question or ask counts whatever its age.
 
 The file starts with the line `Audited: {range}`. Then a heading for each area with a list: the finding, the evidence \
 (path:line, id or command), and what you recommend. Last, `## Not reached`: what you had no room for, or `none`.
@@ -293,4 +308,4 @@ def prompt(tid: str, branch: str, cwd: Path) -> str:
     left = (f'What the newest file in {folder()}/ lists under `## Not asked` or `## Not reached` is in scope too. ') if since else ''
     said = f'Tasks landed since ({len(ids)}{", the newest" if len(ids) > NAMED else ""}): {", ".join(ids[-NAMED:])}.\n' if ids else ''
     return PROMPT.format(tid=tid, file=findings_file(tid), scope=scope, range=span, diff=diff, log=log, left=left, ask=ask, landed=said, runner=S.C.command,
-                         notes=S.C.notes(), days=days, cap=CAP.format(cap=int(cap)) if cap else '')
+                         notes=S.C.notes(), days=days, lenses=lenses_text(S.C.run.get('audit_lenses')), cap=CAP.format(cap=int(cap)) if cap else '')

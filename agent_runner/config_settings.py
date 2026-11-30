@@ -90,6 +90,8 @@ def setting_problem(table: str, key: str, v) -> str:
         from agent_runner.trust import network_problem
         if problem := next((p for x in v if (p := network_problem(x))), ''):
             return f'{where}: {problem}'
+    if (table, key) == ('run', 'audit_lenses') and (bad := [x for x in v if x not in _lenses()]):  # F576
+        return f'{where}: no lens {bad[0]!r}; the lenses are {", ".join(_lenses())}'
     if (table, key) == ('run', 'agent') and (problem := agent_value_problem(v)):  # B764a
         return problem
     if num and v < 0:
@@ -103,6 +105,11 @@ def setting_problem(table: str, key: str, v) -> str:
         if not re.fullmatch(r'\s*\d+(?:\.\d+)?\s*[smhd]?\s*', v):
             return f'{where} must be a time like "6h" or "30m", or false, not {v!r}'
     return ''
+
+
+def _lenses() -> tuple:
+    from agent_runner.audit import LENSES
+    return tuple(LENSES)
 
 
 def agent_value_problem(v: str) -> str:
