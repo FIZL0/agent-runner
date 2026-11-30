@@ -8,7 +8,7 @@ async function send(by){
   const ta=document.querySelector('[data-in]');const text=(ta?.value||'').trim();
   const key=boxKey(), atts=S.atts[key]||[];  // B182: this box's own
   if(sendWaits(atts))return toast('Wait for the attachments to finish uploading');
-  const paths=atts.filter(a=>a.path).map(a=>a.path);
+  const paths=attPaths(atts);  // F587: a ref'd picture's path with its ref
   if(by&&ta&&by.classList.contains('force')&&sendNow(ta)==='force')return forceQueued(key,S.thread);
   if(!text&&!paths.length)return;
   sentMark(text);
@@ -51,8 +51,10 @@ function about(a){
   if(a==='settings'&&ta&&!ta.value.trim()){ta.value=SETTINGS_ASK;store.set(DRAFT_KEY(boxKey()),ta.value);if(typeof grow==='function')grow(ta)}
   if(ta)kbFocus(ta);  // in the tap itself, so a phone's keyboard comes
 }
-async function upload(file){
-  const it={name:file.name||'file'};(S.atts[boxKey()]=S.atts[boxKey()]||[]).push(it);
+async function upload(file,ta){
+  const l=S.atts[boxKey()]=S.atts[boxKey()]||[], pic=(file.type||'').startsWith('image/'), ref=pic&&!!(ta&&ta.setRangeText);  // F587: a pasted picture: a ref in the words
+  const it={name:ref?attRefName(file.name||'image.png',l.map(a=>a.name)):file.name||'file',...(ref?{ref:true}:{})};l.push(it);
+  if(ref){const s=`[${it.name}]`, a=ta.selectionStart||0, pad=a&&!/\s/.test(ta.value[a-1])?' ':'';ta.setRangeText(pad+s,a,ta.selectionEnd||a,'end');store.set(DRAFT_KEY(boxKey()),ta.value);if(typeof grow==='function')grow(ta)}
   if((file.type||'').startsWith('image/')){const r=new FileReader();r.onload=()=>{it.thumb=r.result;render(true)};r.readAsDataURL(file)}
   render(true);
   try{const r=await fetch(tq('upload?name='+encodeURIComponent(it.name)),{method:'POST',headers:{'Content-Type':file.type||'application/octet-stream'},body:file});
@@ -86,3 +88,6 @@ function attView(src){
   addEventListener('popstate',pop);addEventListener('keydown',key,true);v.addEventListener('click',()=>shut());
 }
 addEventListener('click',e=>{const i=e.target.closest&&e.target.closest('.atts .att img');if(!i)return;e.preventDefault();e.stopPropagation();attView(i.src)},true);
+/* F587: a ref deleted from the message box's words drops its attachment */
+addEventListener('input',e=>{const ta=e.target;if(!ta.matches||!ta.matches('[data-in]'))return;const k=boxKey(), l=S.atts[k];if(!l)return;
+  const kept=attRefsKept(ta.value,l);if(kept.length===l.length)return;if(kept.length)S.atts[k]=kept;else delete S.atts[k];render(true)});

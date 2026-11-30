@@ -64,7 +64,7 @@ document.addEventListener('beforeinput',e=>{
 });
 document.addEventListener('input',e=>{if(e.target.matches('[data-f]')&&e.target.type!=='checkbox'){S.f[e.target.dataset.f]=e.target.value;if(e.target.dataset.now!==undefined)draftType(e.target);if(['setq','planq'].includes(e.target.dataset.f))render(true);if(e.target.dataset.f.startsWith('give')&&String(S.sure||'').startsWith('give:')){S.sure=null;render(true)}}if(e.target.matches('[data-in]')){grow(e.target);store.set(DRAFT_KEY(boxKey()),e.target.value);HI.i=null;slashShow(e.target)}});
 document.addEventListener('paste',e=>{if(!e.target.matches||!e.target.matches('[data-in]'))return;
-  const fs=[...(e.clipboardData?.files||[])];if(fs.length){e.preventDefault();fs.forEach(upload)}});
+  const fs=[...(e.clipboardData?.files||[])];if(fs.length){e.preventDefault();fs.forEach(f=>upload(f,e.target))}});  // F587: a picture goes in as a ref where the cursor is
 $('file').addEventListener('cancel',holdPlus);
 $('file').addEventListener('change',e=>{holdPlus();[...e.target.files].forEach(upload);e.target.value=''});
 document.addEventListener('dragover',e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files'))e.preventDefault()});

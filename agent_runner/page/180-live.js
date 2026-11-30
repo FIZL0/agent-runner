@@ -25,7 +25,7 @@ const devTyped=()=>Object.keys(S.f).some(k=>k.startsWith('dev:'));
 /* the words no store has yet, for the page that comes next; false when this browser keeps nothing */
 function keepTyped(){
   const f=Object.fromEntries(Object.entries(S.f).filter(([k])=>!k.startsWith('dev:')&&!k.startsWith('givesec:')));
-  const atts=Object.fromEntries(Object.entries(S.atts).map(([k,l])=>[k,l.filter(a=>a.path).map(a=>({name:a.name,path:a.path}))]).filter(([,l])=>l.length));
+  const atts=Object.fromEntries(Object.entries(S.atts).map(([k,l])=>[k,l.filter(a=>a.path).map(a=>({name:a.name,path:a.path,...(a.ref?{ref:true}:{})}))]).filter(([,l])=>l.length));
   const some=Object.keys(f).length||Object.keys(atts).length||S.ren, text=some?JSON.stringify({f,atts,ren:S.ren,setOpen:S.setOpen,setAway:S.setAway||Date.now()}):'';
   tabStore.set(TYPED_KEY,text);
   const ta=document.querySelector('[data-in]');
