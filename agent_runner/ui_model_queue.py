@@ -547,6 +547,9 @@ def needs_rows(waiting, now: dt.datetime) -> tuple[list[dict], list[dict]]:
     for label, tid, k, what, url, title, shelved, *_ in waiting:
         if shelved:
             continue
+        from agent_runner.settled_elsewhere import settled as settled_elsewhere
+        if label == 'DECIDE' and settled_elsewhere(what):  # BUG9: about another project's item, settled there
+            continue
         opts, what = need_detail.decide_options(tid, what, texts.get(tid, '')) if label == 'DECIDE' else ([], what)  # F181c
         if label == 'CONCEPT':
             url = '' if url.startswith('/concept/') else url  # F406e: no claude.ai page: `copy` is the page
