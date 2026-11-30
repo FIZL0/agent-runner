@@ -506,7 +506,7 @@ def snapshot(up: bool | None = None, now: float | None = None, log_n: int = LOG_
     releases = release_rows(ls, st, now=now)  # F185
     release, manage = release_line(ls, st, releases), releases_on()  # F193: off, `release` has the 'last:' lines alone
     try:
-        progress = progress_line(now=dt.datetime.fromtimestamp(now))
+        progress = progress_line(now=dt.datetime.fromtimestamp(now), dry=False)
     except Exception:  # noqa: BLE001 - a git hiccup costs the progress line, not the snapshot
         progress = ''
     waiting = waiting_ok()
