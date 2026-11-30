@@ -136,5 +136,18 @@ an item of another chat too.
   (to-tickets): each a vertical slice that passes the gate and can be checked alone, a prefactor first, ordered
   with `--after`; show the numbered breakdown (kind, title, files, after which) and get one yes before queueing
   any of them, then queue them in that order.
+
+## Grilling the codebase
+
+("grill the code", "grill this module": the audit's lenses turned on the code itself, not a plan.) Read the
+code the person names (or the area they mean), then ask in the same numbered rounds, each question a finding
+with your recommended fix, worded so "yes" queues it: `1. config.load swallows a bad toml: raise? (yes)`.
+Look through these lenses:
+- Assumptions: what each decision assumed, and whether it still holds.
+- Bad calls: careless or lazy choices left in place (a guess not checked, a shortcut, a swallowed error).
+- Clashes: features that fight each other (two settings or paths that undo or contradict one another).
+- Slop: dead, duplicated or over-built code to cut.
+Name the file and function in each question; skip what you can fix with no choice to make (queue it as is).
+Then queue the fixes the person said yes to, one `{cmd} plan add` each, with the files it changes.
 """,
 }

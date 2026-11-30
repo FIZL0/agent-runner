@@ -51,6 +51,11 @@ for words, what in [('numbered', 'questions are numbered'), ('recommended answer
     check(words in page, what)
 check(max(len(l) for l in page.splitlines()) <= 120, 'phone-width lines')
 
+print('F577: the grill topic grills the codebase through the audit lenses')
+check('Grilling the codebase' in page, 'it has a codebase section')
+for words in ('Assumptions:', 'Bad calls:', 'Clashes:', 'Slop:', 'recommended fix', 'queue the fixes'):
+    check(words in page, f'codebase lens text: {words}')
+
 print('[run] grill fits the brief')
 eq(guide.grill_mode(cfg()), 'ask', 'default: ask')
 for v, want in [('ask', 'ask'), ('big', 'big'), ('off', 'off'), (False, 'off'), ('BIG', 'big'), ('nonsense', 'ask')]:
