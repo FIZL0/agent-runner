@@ -132,9 +132,10 @@ def merges_since(start: dt.datetime) -> int:
     return len({m[1] for s in r.stdout.splitlines() if (m := MERGED_SUBJECT.match(s))})
 
 
-def progress_line(window: str = '24h', now: dt.datetime | None = None) -> str:
+def progress_line(window: str = '24h', now: dt.datetime | None = None, dry: bool = True) -> str:
     """'merged 11 in the last 24h · 23 tasks left (2 blocked)': the line `status` and the control sessions'
-    opening headline give for how the run is getting on."""
+    opening headline give for how the run is getting on. `dry` (B908): ask the scheduler which tasks really can
+    start now, at the cost of its git reads (the snapshot, which must stay cheap, turns it off)."""
     now = now or dt.datetime.now()
     start = since_start(window, None, now)
     if start.tzinfo is None:
@@ -143,7 +144,7 @@ def progress_line(window: str = '24h', now: dt.datetime | None = None) -> str:
     span = f'in the last {w}' if re.fullmatch(r'\d+(?:\.\d+)?\s*[a-zA-Z]+', w) else \
         'today' if w.lower() == 'today' else f'since {w}'
     return f'merged {merges_since(start)} {span} · ' + groups_text(task_groups(P.lines(C.todo), _running_ids(),
-                                                                                 _start_why()))
+                                                                                 _start_why() if dry else None))
 
 
 def _start_why() -> dict | None:
