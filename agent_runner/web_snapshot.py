@@ -96,7 +96,18 @@ def with_extras(snap: dict) -> dict:
         c['options'] = [] if c.get('page') else concept_options(c.get('copy', ''))  # F457: a page is no concept
     snap['example'] = example_project()  # F194b: its page shows the walkthrough
     snap['home'] = home_address()  # B153: the project name top-left links to Runner Home
+    snap['scheduled'] = scheduled_rows()  # F586: the tasks that wait for a date, soonest first
     return snap
+
+
+def scheduled_rows() -> list[dict]:
+    """F586: the Scheduled list (`until_watch.scheduled`) of the main checkout's TODO.md; [] when it cannot be read."""
+    from agent_runner import plan as P, until_watch
+    from agent_runner import state as S
+    try:
+        return until_watch.scheduled(P.lines(S.C.todo))
+    except Exception:  # noqa: BLE001 - costs the list, not the snapshot
+        return []
 
 
 def example_project() -> bool:

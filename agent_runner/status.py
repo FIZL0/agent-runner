@@ -783,7 +783,10 @@ def tool_lines(st: dict) -> list[str]:
 def until_lines() -> list[str]:
     """F427b: a line per task blocked on until checks, run up or not: '  F1 waits for version 0.66.0'."""
     try:
-        return [f'  {t} {said}' for t, said in P.until_waits(P.lines(C.todo), C).items()]
+        from agent_runner import until_watch
+        ls = P.lines(C.todo)
+        sched = until_watch.status_line(ls)  # F586
+        return [f'  {t} {said}' for t, said in P.until_waits(ls, C).items()] + ([f'  {sched}'] if sched else [])
     except (OSError, AttributeError):  # no plan, or no init
         return []
 

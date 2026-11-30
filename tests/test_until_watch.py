@@ -151,12 +151,39 @@ def test_none(repo: Path):
     eq(W.read(), {}, 'nothing noted')
 
 
+def test_scheduled(repo: Path) -> None:
+    print('F586: a date wait is in the Scheduled list, never stale, and due only once its day has gone by')
+    import datetime as dt
+    ls = ['# TODO', '', '- [~] **R20** Measure the context savings BLOCKED: (until date:2026-12-03) later',
+          '- [~] **R21** Other BLOCKED: (until date:2026-12-08) later', '- [~] **R22** Gone BLOCKED: (until date:2026-11-01) x']
+    rows = W.scheduled(ls, dt.date(2026, 11, 30))
+    eq([r['id'] for r in rows], ['R20', 'R21'], 'ahead, soonest first')
+    eq(rows[0]['title'], 'Measure the context savings', 'its title')
+    eq(rows[0]['when'], 'Thu Dec 3 · in 3 days', 'a plain date')
+    eq(W.status_line(ls[:3], dt.date(2026, 11, 30)), 'scheduled: R20 Measure the context savings, Thu Dec 3', 'status')
+    todo = repo / 'plan/TODO.md'
+    todo.write_text('\n'.join(ls[:3]) + '\n', encoding='utf-8')
+    W._write({'date:2026-12-03': {'at': 1.0, 'waiting': 1.0, 'state': U.NOT_YET, 'said': 'x', 'cannot': 0,
+                                  'tasks': ['R20']}})
+    old = U.today
+    try:
+        U.today = lambda: dt.date(2026, 12, 3)
+        eq(W.asks(now=1.0 + 30 * 86400), [], 'never stale while the day is ahead or today')
+        U.today = lambda: dt.date(2026, 12, 5)
+        got = W.asks(now=1.0 + 30 * 86400)
+        eq([a[1] for a in got], ['until-due-2026-12-03'], 'due once gone by')
+        has(got[0][3], 'R20 Measure the context savings was due Dec 3 but has not started', 'plain words')
+    finally:
+        U.today = old
+        W._write({})
+
+
 def main() -> int:
     tmp = Path(tempfile.mkdtemp())
     repo = make_repo(tmp)
     R.init(repo)
     return report([lambda: test_round(repo), lambda: test_reopen(repo), lambda: test_asks(repo),
-                   lambda: test_tick(repo), lambda: test_none(repo)])
+                   lambda: test_tick(repo), lambda: test_none(repo), lambda: test_scheduled(repo)])
 
 
 if __name__ == '__main__':
