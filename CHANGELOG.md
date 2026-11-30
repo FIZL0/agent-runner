@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a release task no longer leaves a "check skipped" card under Needs you; after it lands the runner checks the release itself and queues a fix task, with the workflow's failure log, only when the release fails or never appears (B942).
 - Changed: Send pressed while an attachment uploads is no longer refused: it says it sends once the upload finishes and then sends the message with it; a failed upload says so and keeps the draft (F589).
 - Added: a picture pasted in the message box goes into the words at the cursor as a ref like [image.png] (a name of its own each), the sent message names each ref with its path, and deleting a ref drops its picture (F587).
 - Added: a picture's preview above the message box opens full size on a tap; a tap, Esc or Back closes it and the draft stays as it was (F588).
