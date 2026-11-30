@@ -98,7 +98,7 @@ async function questionSend(n,h){
   }
   QN.sent.set(n,{...it,over:true});  // answered, before outbox() draws
   sendHold(n,SEND_HOLD);
-  if(FD.shown&&FD.n===n)feedRest();
+  // B937: an answer never moves the chat; the reader scrolled up stays where they read (only their own typed message re-pins)
   const text=h.of?questionAnswered(h.of,h.name):h.name;  // F192b2: of several, it names its question, so the others stay open
   it.cid=outbox('chat_to',{text,to:n,...(FD.n===n&&FD.foot&&FD.foot.text?{unsent:true}:{})},{text,key:n,say:`To ${threadTitle(n)}: ${h.name}`}).cid;
   QN.sent.set(n,it);
