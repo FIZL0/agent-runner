@@ -2,6 +2,7 @@
 
 ### Next
 
+- [ ] **B926** (follow-up, high) after: all did not hold R25: it started at 11:57 while F576 ran and F577 waited, did a partial audit and merged. A task tagged after: all must wait for every open task above it. Check: a test where an after-all R task added below a running and a waiting task is not started | files: agent_runner/plan.py, tests/test_plan.py
 - [ ] **R25** Full audit with every lens (assumptions, bad calls, clashing features, slop) over the whole repo, once all other tasks have landed; write the findings file and put what needs an answer on one pick sheet. Check: findings file written with a section per lens | files: docs/audits/** | after: all
 - [ ] **R26** Review how the audit works (audit.py, its prompt, lenses, budget, fix limit) using R25's findings: what it caught, missed, cost; propose changes as tasks. Check: a short report with each proposed change queued or argued against | files: agent_runner/audit.py | after: R25
 - [ ] **F578** Landed review page: a review-page-style page for a landed task, opened from its Landed row in the History view. Plain-words why and what changed first, then the diff per file (review.diff_html), with Ask about it and Report a problem. Check: open a landed task from History, the page shows its why, summary and diff; tests in tests/test_review.py. | files: agent_runner/review.py, agent_runner/web_review.py, agent_runner/page/092-history.js, agent_runner/page/092-history.css, tests/test_review.py
