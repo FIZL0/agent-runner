@@ -47,6 +47,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'run.ci_watch': ('landing', 'Fix failed GitHub checks', 'A check that fails on GitHub is filed as an urgent bug. Off: nobody looks.'),
     'run.issues_watch': ('landing', 'Take GitHub issues', 'Each new open issue becomes a task. Off: issues stay on GitHub.'),
     'run.todo_watch': ('work', 'Take TODO comments', 'Each new TODO(agent): comment in the code becomes a task. Off: comments stay in the code.'),
+    'run.todo_watch_trust': ('work', 'Trust TODO comments', 'How a TODO comment is taken: trust does it as written, skeptical checks it first, approve waits for your approval first.'),
     'run.linear_watch': ('work', 'Take Linear issues', 'Each new open issue of this Linear team becomes a task, answered when it lands. Off: issues stay in Linear.'),
     'run.issues_trust': ('landing', 'Trust what an issue says', 'Check first: the agent confirms it in the code. Do as written: it is done as asked and the issue closed.'),
     'models.provider': ('models', 'Provider', "Where your models run. Opus, sonnet and haiku become its matching models. A model set as provider:model keeps its own."),
