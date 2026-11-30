@@ -271,6 +271,11 @@ def renumber_plan(c, d: Path, up: str) -> list:
     return held
 
 
+# B932: the run's notes kept per task id (`<notes>/<id>.<kind>`), moved with a task renumbered under way
+_TASK_NOTES = ('resume', 'budget', 'mem', 'login', 'fallback', 'stacked', 'stacked-before', 'wait', 'suspended',
+               'restyle', 'size-retry', 'brief', 'model', 'now', 'full')
+
+
 def _move_running(at, cwd: Path, k: str, v: str, onto: str, log_) -> None:
     """B921: task `k`, under way here, was renumbered `v` because `onto` gave `k` to another task: its branches
     follow (a worktree that has one checked out keeps it, under the new name) and its agent is told the new id."""
@@ -283,8 +288,9 @@ def _move_running(at, cwd: Path, k: str, v: str, onto: str, log_) -> None:
     try:  # B922: the run's slot state follows (`renamed_to`); a queued resume moves with it
         c = at or C
         c.notes(f'{k}.renamed').write_text(v, encoding='utf-8')
-        if (q := c.notes(f'{k}.resume')).exists():
-            q.replace(c.notes(f'{v}.resume'))
+        for s in _TASK_NOTES:  # B932: the run's own notes on the task follow too
+            if (q := c.notes(f'{k}.{s}')).exists() and not c.notes(f'{v}.{s}').exists():
+                q.replace(c.notes(f'{v}.{s}'))
     except OSError as e:
         log_(f'{k}: could not note the new id {v} for the run ({e})')
     try:
