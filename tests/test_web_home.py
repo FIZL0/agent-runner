@@ -1291,5 +1291,47 @@ def test_sign_in_devices_f543(tmp: Path) -> None:
             eq(r.stdout.strip(), text, f'zbarimg reads the {name} QR code')
 
 
+DECIDE_FRAME_DRIVER = r"""
+const page = require('fs').readFileSync(process.argv[2], 'utf8').replace(/\r\n/g, '\n');
+const slice = (a, b) => page.slice(page.indexOf(a), page.indexOf(b, page.indexOf(a)) + b.length);
+const S = {}, I = {ext: '', x: ''}, T = 'tok', esc = s => String(s), tq = p => p + '?t=' + T;
+eval(slice('function conceptFrame(', '</div>`}'));
+const rows = JSON.parse(process.argv[3]);
+console.log(JSON.stringify(rows.map(conceptFrame)));
+"""
+
+
+def test_decide_frame_f569(tmp: Path) -> None:
+    """F569: a DECIDE item whose url is a page publish-page put up (its local copy kept in the run notes) gets
+    'frame' and its card renders the iframe, keeping its options; a DECIDE with no page copy keeps the link only."""
+    notes = tmp / 'concepts'
+    notes.mkdir()
+    url = 'https://claude.ai/public/artifacts/abc'
+    (notes / 'F7.html').write_text('<h1>Mode</h1><h2>A</h2><h2>B</h2>', encoding='utf-8')
+    (notes / 'F7.url').write_text(url + '\n', encoding='utf-8')
+    fake = mock.Mock()
+    fake.notes = lambda *p: notes.joinpath(*p[1:]) if p and p[0] == 'concepts' else tmp.joinpath(*p)
+    waiting = [('DECIDE', 'F8', '', f'Tournament mode? [A / B / C] {url}', url, 'Mode', False),
+               ('DECIDE', 'F9', '', 'Other? [Yes / No] https://claude.ai/x', 'https://claude.ai/x', 'Other', False)]
+    with mock.patch.object(S, 'C', fake), mock.patch.object(U.need_detail, 'task_lines', lambda: {}):
+        rows, _ = U.needs_rows(waiting, dt.datetime.now())
+    eq(rows[0].get('frame'), 'concept/F7', 'the page copy whose .url matches is framed')
+    eq([o['name'] for o in rows[0].get('options') or []], ['A', 'B', 'C'], 'its A/B/C buttons stay')
+    eq(rows[1].get('frame'), None, 'no page copy: no frame, the link stays')
+    eq(rows[1].get('url'), 'https://claude.ai/x', 'and keeps its url')
+    if not shutil.which('node'):
+        print('  (no node here: the frame render test is skipped)')
+        return
+    (tmp / 'driver.js').write_text(DECIDE_FRAME_DRIVER, encoding='utf-8')
+    args = json.dumps([{k: r.get(k) for k in ('id', 'title', 'url', 'frame')} for r in rows])
+    r = subprocess.run(['node', str(tmp / 'driver.js'), str(W.PAGE), args], capture_output=True, text=True, timeout=60)
+    check(r.returncode == 0, 'node draws the frame', r.stderr[-1500:])
+    if r.returncode:
+        return
+    framed, bare = json.loads(r.stdout)
+    check('<iframe src="concept/F7?t=tok"' in framed, 'the DECIDE card renders the iframe', framed[:300])
+    eq(bare, '', 'a DECIDE with no copy draws no frame')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543)]))
+    raise SystemExit(report([in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569)]))
