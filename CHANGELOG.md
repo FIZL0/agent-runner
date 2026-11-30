@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: Send pressed while an attachment uploads is no longer refused: it says it sends once the upload finishes and then sends the message with it; a failed upload says so and keeps the draft (F589).
 - Added: a picture pasted in the message box goes into the words at the cursor as a ref like [image.png] (a name of its own each), the sent message names each ref with its path, and deleting a ref drops its picture (F587).
 - Added: a picture's preview above the message box opens full size on a tap; a tap, Esc or Back closes it and the draft stays as it was (F588).
 - Added: a chat's question card about a page of options shows that page framed, with Full page, as Needs you does; a plain link when the run has no copy; an option tapped there approves it on the concept's item; the Concepts view shows a page framed in a concept's card no more as a card of its own, nor a title the question already says (F582).
