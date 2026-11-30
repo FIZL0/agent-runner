@@ -22,7 +22,7 @@ def watch(run, n: int, why: str, now: float | None = None) -> bool:
         return False
     tid = run.running[n][0]
     since.pop(sid, None)
-    log(f'slot {n}: {tid} stalled for {int((now - first) // 60)} min more ({why}); ending its session '
+    log(f'slot {n}: {tid} stalled for {int((now - first) // 60)} min since it was said ({why}); ending its session '
         f'and blocking it so the tasks after it go on')
     plat.terminate(pid)
     run.__dict__.setdefault('stall_block', set()).add(tid)
@@ -31,7 +31,8 @@ def watch(run, n: int, why: str, now: float | None = None) -> bool:
 
 def clear(run, sid: str) -> None:
     """The session moved again: its stall clock starts over."""
-    run.__dict__.get('stall_since', {}).pop(sid, None)
+    if run.__dict__.get('stall_since', {}).pop(sid, None) is not None:
+        log(f'session {sid[:8]} moves again; its stall clock starts over')
 
 
 def block_pending(run) -> None:
@@ -43,9 +44,12 @@ def block_pending(run) -> None:
         if block_stalled(tid, run.branch):
             left.discard(tid)
             log(f'{tid} blocked: its session stalled and was ended')
+        elif tid not in (said := run.__dict__.setdefault('stall_block_said', set())):
+            said.add(tid)
+            log(f'{tid}: its block waits for the plan to be free (a merge, or edits in TODO.md); tried each tick')
 
 
-WHY = 'CONFIRM: Look at why its session stalled at a prompt, then unblock it to run again.'
+WHY = 'CONFIRM: Look at why its session stalled (no activity), then unblock it to run again.'
 
 
 def block_stalled(tid: str, branch: str) -> bool:

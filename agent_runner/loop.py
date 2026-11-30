@@ -1011,6 +1011,7 @@ class Run:
         if n in procs and procs[n][1] not in self.stall_said and \
                 (why := stalled(procs[n][0], procs[n][1], self.stall)):
             self.stall_said.add(procs[n][1])
+            stall_act.watch(self, n, why)  # B907: its stall clock starts now
             if (m := finished_mark(n)) and m.exists():
                 # its `done` succeeded, so the Stop hook's waiter should have ended it; that waiter can
                 # be lost (two tasks once sat finished for hours), so the run ends it: next tick reaps it
