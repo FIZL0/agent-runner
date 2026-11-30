@@ -4,7 +4,8 @@ The shim (`slots.run_pty`, `slots.run_conpty`) listens on <notes>/slotN.sock (co
 session ends: a Unix socket, mode 0600; on Windows a small file that holds a port on 127.0.0.1 and a token, which a
 client sends first (a frame of kind b'k'), or is dropped after TOKEN_WAIT s. It sends what the session prints to every
 attached client as is; a client sends frames: one kind byte, a 2-byte big-endian length, the payload. Kind b'd' is input for the session, b'w' that
-client's terminal size (2-byte rows, 2-byte columns): the session gets the smallest of its clients' (`Viewers`, F114).
+client's terminal size (2-byte rows, 2-byte columns), b'a' (empty) that client is in use: the session gets the size of
+the client last active (B943: the last to come, type or say it is in use; `Viewers`, F114).
 `attach_session` is the client `attach sN|cN` runs: Ctrl-b d detaches.
 """
 from __future__ import annotations
@@ -25,6 +26,7 @@ from agent_runner import plat, state  # state.C read when called: init sets it a
 DETACH_KEY = 'Ctrl-b d'  # as tmux had it
 DETACH_PREFIX = 0x02     # Ctrl-b; then 'd' detaches, Ctrl-b again sends one Ctrl-b
 TERM_RESET = b'\x1b[0m\x1b[?25h\x1b[?2004l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?1049l'
+ACTIVE = b'\x1b]7717;active\x07'  # B943: typed by the run page's frame when its viewer is in use (session_frame)
 
 
 def attach_frame(kind: bytes, payload: bytes) -> bytes:
@@ -145,8 +147,9 @@ class Viewers:
     """F206: a slow client never stalls the session, nor is it dropped: what it has not taken waits (`queue`, QUEUE
     bytes at most); with more than that, the rest is left out and the session draws its screen again once it caught up.
     F114: the terminals attached to one session: what it prints goes to all of them (`out`), what they type to it
-    (`write`), and it gets the smallest of their sizes (`resize`), so none of them gets lines wider than it is or
-    rows it has no place for; with the last one gone, `size` again. A terminal that just came, when its own size
+    (`write`), and it gets the size of the one last active (B943: the last to come, to type or to say it is in use
+    (b'a'); a refit of an idle one changes its size kept, not who has it; was: the smallest), so the screen is drawn
+    for the device in use; with the last one gone, `size` again. A terminal that just came, when its own size
     changes nothing, has the session a row short for a moment, which draws the whole screen again. `lock` is for the
     Windows shim, whose output comes on a thread of its own."""
 
@@ -264,19 +267,23 @@ class Viewers:
             self.asked.add(c)
             self.waits.pop(c, None)
             return True
-        if kind == b'd':
-            self.write(payload)
+        if kind in (b'd', b'a'):
+            if c in self.sizes and next(reversed(self.sizes)) is not c:  # B943: who is active has the size
+                self.sizes[c] = self.sizes.pop(c)
+                self.fit()
+            if kind == b'd':
+                self.write(payload)
         elif kind == b'w' and len(payload) == 4:
             size = int.from_bytes(payload[:2], 'big'), int.from_bytes(payload[2:], 'big')
             if size[0] >= SIZE_MIN[0] and size[1] >= SIZE_MIN[1]:
                 new = c not in self.sizes
-                self.sizes[c] = size
+                self.sizes[c] = size  # B943: one that just came is the latest; a size again (a refit) keeps its place
                 self.fit(redraw=new)
         return True
 
     def fit(self, redraw: bool = False) -> None:
-        want = (min(r for r, _ in self.sizes.values()), min(c for _, c in self.sizes.values())) \
-            if self.sizes else self.default
+        """B943: the session has the size of the viewer last active (the last in `sizes`), else its own."""
+        want = self.sizes[next(reversed(self.sizes))] if self.sizes else self.default
         if want != self.now:
             self.now, self.due = want, 0.0
             self._set(want)
@@ -432,12 +439,15 @@ def session_socket(name: str) -> Path | None:
 
 
 class Typed:
-    """What an attached terminal types: the bytes to send on, and whether Ctrl-b d was pressed."""
+    """What an attached terminal types: the bytes to send on, and whether Ctrl-b d was pressed. B943: ACTIVE (the run
+    page's frame says its viewer is in use) is taken out, and sets `active`: the client sends b'a', so it has the size."""
 
     def __init__(self):
-        self.prefix, self.keys = False, not os.environ.get('AGENT_RUNNER_WEB')
+        self.prefix, self.keys, self.active = False, not os.environ.get('AGENT_RUNNER_WEB'), False
 
     def feed(self, data: bytes) -> tuple[bytes, bool]:
+        if ACTIVE in data:
+            data, self.active = data.replace(ACTIVE, b''), True
         if not self.keys:
             return data, False
         send = bytearray()
@@ -520,6 +530,9 @@ def attach_session(sock: Path, name: str, stdin: int = 0, stdout: int = 1) -> in
                     why = f'input ended: detached from {name} ({name} keeps running)'
                     break
                 send, detach = typed.feed(data)
+                if typed.active:
+                    typed.active = False
+                    s.sendall(attach_frame(b'a', b''))
                 if send:
                     s.sendall(attach_input_frames(send))
                 if detach:

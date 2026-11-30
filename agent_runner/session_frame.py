@@ -39,6 +39,8 @@ from agent_runner import box_font, plat, session_theme
 # painted in the current background) ahead of each tab.
 # B887b: any font that comes late (not only the box font) has its glyphs measured again and the terminal fitted again
 # (remeasure), so the columns the session wraps its answer at are those the box shows: no line spills on with a stray indent.
+# B943: activity in the frame (a key, a pointer move or touch, focus, the tab shown again) types attach.ACTIVE, at most every
+# 1.5 s, so its attach says it is in use and the session takes the size of the device last in use (a refit alone does not).
 HEAD = '''<meta name="referrer" content="no-referrer"><style>
 __FONT__:root{--ar-bg:__BG__} html,body{overscroll-behavior:none;touch-action:none;background:var(--ar-bg)!important}
 #terminal-container{margin:0!important} #terminal-container .terminal{padding:__PAD__!important;height:100%!important;box-sizing:border-box}
@@ -106,6 +108,10 @@ if(!own&&!e.ctrlKey&&e.isTrusted&&parent.feedTake&&parent.feedTake(px)){e.preven
 function ours(e,paste){try{if(parent.feedTyped&&parent.feedTyped(e,paste)){e.preventDefault();e.stopImmediatePropagation()}}catch(x){}}
 addEventListener('keydown',function(e){ours(e)},true);
 addEventListener('paste',function(e){var s=e.clipboardData&&e.clipboardData.getData('text/plain');if(s)ours(e,s)},true);
+var acted=0;function active(){if(own||!sock||sock.readyState!==W.OPEN||Date.now()-acted<1500)return;acted=Date.now();
+sock.send(new TextEncoder().encode('0\\x1b]7717;active\\x07'))}
+['keydown','pointerdown','pointermove','touchstart','focus'].forEach(function(t){addEventListener(t,active,true)});
+addEventListener('visibilitychange',function(){if(!document.hidden)active()},true);
 var mac=/^Mac/.test(navigator.platform), mouse=false, press=null, copied=false;
 function onScreen(e){var t=window.term;return !own&&mouse&&e.isTrusted&&t&&t.element&&t.element.contains(e.target)&&t.modes.mouseTrackingMode!=='none'}
 function picked(){var t=window.term;return !own&&t&&t.hasSelection()?t.getSelection():''}
