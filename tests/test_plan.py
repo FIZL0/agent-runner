@@ -955,6 +955,18 @@ def test_after_all():
         has(plan.section(todo, 'T1')[0], r'^- \[ \] ', 'open again')
 
 
+def test_after_all_added_last():
+    print('plan: an `after: all` task added with no place goes below the running and waiting tasks (B926)')
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Path(tmp) / 'plan'
+        todo, done = plan.ensure(d / 'TODO.md', d / 'DONE.md')
+        kw = dict(todo=todo, done=done)
+        plan.add('F', 'running one | files: a.py', **kw)
+        plan.add('F', 'waiting one | files: b.py | after: F1', 'bottom', **kw)
+        r = plan.add('R', 'full audit | files: docs/x.md | after: all', **kw)
+        eq(plan.last_waits(todo), [(r, ['F1', 'F2'])], 'it waits for both, so it is not started')
+
+
 def test_after_all_skips_stuck():
     print('plan: `after: all` and `all above` skip a task that waits on one blocked for the person or shelved (B207)')
     ask = '- [~] **B415** check it | files: a.py BLOCKED: DECIDE: which one?'
@@ -1594,7 +1606,7 @@ def test_multi_line_text():
 
 
 if __name__ == '__main__':
-    sys.exit(report([test_wrapped_decide, test_multi_line_text, test_refusals, test_iter_tasks_and_titles, test_hook, test_done_gate, test_channel,test_edit, test_unlabelled_block, test_plan_last, test_after_all, test_after_all_skips_stuck, test_after_all_skips_never_started, test_release_kind, test_alone_tag, test_release_beside,test_goal,test_plan_roundtrip, test_plan_reopen, test_plan_index_and_sections, 
+    sys.exit(report([test_wrapped_decide, test_multi_line_text, test_refusals, test_iter_tasks_and_titles, test_hook, test_done_gate, test_channel,test_edit, test_unlabelled_block, test_plan_last, test_after_all, test_after_all_added_last, test_after_all_skips_stuck, test_after_all_skips_never_started, test_release_kind, test_alone_tag, test_release_beside,test_goal,test_plan_roundtrip, test_plan_reopen, test_plan_index_and_sections, 
                      test_split_parents, test_add_bottom, test_add_pri, test_add_subtask, test_kinds, test_need_files, test_add_stray_args, test_hand_edits_commit, test_hand_edits_push, test_similar, test_add_refuses_a_duplicate, test_add_refuses_the_same_text, test_concurrent_same_add, test_carry_notes,
                      test_merge3, test_concurrent_add, test_merge_driver, test_needs_you,
                      test_needs_own_project, test_needs_config, test_slot_writes_own_plan]))
