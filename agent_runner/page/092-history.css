@@ -18,3 +18,7 @@
 .pastjump.on{opacity:1;visibility:visible} .main.slim .pastjump{translate:0 0} .main.still .pastjump{transition:none}
 .pastjump button{pointer-events:auto;position:relative;width:var(--tap);height:var(--tap);border-radius:50%;border:1px solid var(--line2);background:var(--surface);color:var(--fg);display:grid;place-items:center;cursor:pointer}
 .pastjump svg{width:18px;height:18px} .pastjump .bdot{display:none} .pastjump.fresh .bdot{display:block;position:absolute;top:2px;right:2px}
+/* F578: a landed task's Review page, over the History view */
+.landedrev{position:fixed;inset:0;z-index:50;overflow:auto;background:var(--bg);padding:12px}
+.landedrev .landedbar{display:flex;justify-content:flex-end}
+.landedrev details.diff{margin:6px 0}

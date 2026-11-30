@@ -368,3 +368,18 @@ jump.addEventListener('click',()=>pastJumpGo());
 jump.addEventListener('touchstart',e=>{const t=e.touches[0];pastStop();J=e.touches.length===1?{x:t.clientX,y:t.clientY}:null},{passive:true});
 jump.addEventListener('touchend',e=>{const j=J, t=e.changedTouches[0];J=null;if(!j||!e.cancelable||Math.abs(t.clientX-j.x)>9||Math.abs(t.clientY-j.y)>9)return;e.preventDefault();pastJumpGo()},{passive:false});
 jump.addEventListener('touchcancel',()=>{J=null},{passive:true})}
+
+/* F578: a landed task's Review page, opened from its Landed row in the History view: why and what changed, the diff per
+   file, then Ask about it (a chat about the task) and Report a problem */
+async function landedOpen(id){
+  const j=await act('landed_review',{tid:id});if(!j.ok)return;
+  let d=document.querySelector('.landedrev');if(!d){d=document.createElement('div');d.className='landedrev';document.body.appendChild(d)}
+  d.innerHTML=`<div class="landedbar"><button class="btn" data-landedx>Close</button></div>${String(j.html||'').replace(/<title>[^<]*<\/title>/,'')}<div class="btns"><button class="btn pri" data-landedgo="chat" data-id="${esc(id)}">Ask about it</button><button class="btn" data-landedgo="report" data-id="${esc(id)}">Report a problem</button></div>`;
+}
+document.addEventListener('click',e=>{
+  let x=e.target.closest('[data-hist="review"]');
+  if(x){e.stopImmediatePropagation();landedOpen(x.dataset.id);return}
+  const d=document.querySelector('.landedrev');
+  if(e.target.closest('[data-landedx]')){d&&d.remove();return}
+  if(x=e.target.closest('[data-landedgo]')){const a=x.dataset.landedgo,id=x.dataset.id;d&&d.remove();histAct(a,id)}
+},true);
