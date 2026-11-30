@@ -383,6 +383,23 @@ class Unlogged:
         return bytes(kept)
 
 
+class UnloggedFile:
+    """B916: a session's log file that leaves its redraws out (`Unlogged`)."""
+
+    def __init__(self, f):
+        self.f, self.u = f, Unlogged()
+
+    def write(self, data: bytes) -> None:
+        self.f.write(self.u.feed(data))
+
+    def flush(self) -> None:
+        self.f.flush()
+
+    def close(self) -> None:
+        self.f.write(self.u.end())
+        self.f.close()
+
+
 def pty_resize(fd: int):
     """F114: what sets the size of the pty `fd` (`Viewers`' resize)."""
     def resize(rows: int, cols: int) -> None:

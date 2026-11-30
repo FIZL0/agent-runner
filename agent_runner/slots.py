@@ -19,7 +19,7 @@ import uuid
 from pathlib import Path
 
 from agent_runner import audit, inbox_lock, slot_prep, join, no_push, plan as P, plat, pr, pr_feedback, sched, session_theme, shared_tools, stack, task_size
-from agent_runner.attach import Unlogged, Viewers, pty_resize, pty_write
+from agent_runner.attach import UnloggedFile, Viewers, pty_resize, pty_write
 pipe_send = lambda *a: __import__('agent_runner.conpty', fromlist=['x']).pipe_send(*a)  # C68: ConPTY loads on Windows only
 from agent_runner.config import finished_mark, pinned_login, runner_cmd, shown_cmd
 from agent_runner.gitops import push
@@ -1211,8 +1211,7 @@ def run_pty(argv: list[str], cwd: str, env: dict, marker: Path, logfile: Path | 
         inq = os.open(inbox, os.O_RDWR | os.O_NONBLOCK)  # read-write: no EOF when a writer closes it
     except OSError:
         inq = -1
-    out = open(logfile, 'ab') if logfile else None
-    logged = Unlogged()  # B916
+    out = UnloggedFile(open(logfile, 'ab')) if logfile else None  # B916
     viewers = Viewers(marker.with_suffix('.sock'), pty_write(fd), pty_resize(fd), PTY_SIZE)  # F88: attached
     code = None
     try:
@@ -1228,7 +1227,7 @@ def run_pty(argv: list[str], cwd: str, env: dict, marker: Path, logfile: Path | 
                 if not data:
                     break
                 if out:
-                    out.write(logged.feed(data))
+                    out.write(data)
                     out.flush()
                 viewers.out(data)
             viewers.take(r)
@@ -1246,7 +1245,6 @@ def run_pty(argv: list[str], cwd: str, env: dict, marker: Path, logfile: Path | 
         if code is None:
             code = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
         if out:
-            out.write(logged.end())
             out.close()
         viewers.close()
         os.close(fd)
@@ -1265,15 +1263,14 @@ def run_conpty(argv: list[str], cwd: str, env: dict, marker: Path, logfile: Path
     exe = shutil.which(argv[0], path=env.get('PATH') or os.environ.get('PATH'))
     if not exe:
         raise FileNotFoundError(f'{argv[0]} is not on PATH')
-    out = open(logfile, 'ab', buffering=0) if logfile else None
+    out = UnloggedFile(open(logfile, 'ab', buffering=0)) if logfile else None  # B916
     inbox = marker.with_suffix('.in')
     inbox.unlink(missing_ok=True)
     pty = typed = viewers = code = None
-    logged = Unlogged()  # B916
 
     def printed(data: bytes) -> None:
         if out:
-            out.write(logged.feed(data))
+            out.write(data)
         if viewers:
             viewers.out(data)
     try:
@@ -1296,7 +1293,6 @@ def run_conpty(argv: list[str], cwd: str, env: dict, marker: Path, logfile: Path
             pty.close()  # before the viewers: the console's last words go to them too
         viewers and viewers.close()
         if out:
-            out.write(logged.end())
             out.close()
         marker.unlink(missing_ok=True)
     return code, pty.pid
