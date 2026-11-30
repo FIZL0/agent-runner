@@ -309,3 +309,46 @@ def cmd_where(tid: str, base: str, page: bool, q: str | None, cwd: Path) -> int:
         f.write_text(where_page_html(x, state.project()), encoding='utf-8')
         print(f)
     return 0
+
+
+# --- F578: the Review page of a landed task, opened from its Landed row in the History view ---------------------------
+#
+# A landed task's change is its newest "Merge branch 'task/<ID>'" commit here: diffed against that merge's first
+# parent. The page says why and what changed first (what its agent wrote, and its write-up), then the diff per file.
+
+def landed_change(tid: str) -> tuple[dict | None, str]:
+    """(landed task `tid`'s change, why there is none)."""
+    r = state.git('log', '-1', '--merges', '--format=%H %P', f"--grep=^Merge branch 'task/{tid}'$", 'HEAD')
+    parts = r.stdout.split() if not r.returncode else []
+    if len(parts) < 3:
+        return None, f'{tid} has not landed here'
+    x = _change(tid, parts[1], parts[0], 'landed')
+    x['subject'] = state.git('log', '-1', '--format=%s', parts[2]).stdout.strip()  # its own last commit, not the merge
+    try:
+        from agent_runner.done_writeup import writeup
+        x['writeup'] = writeup(state.C, tid) or ''
+    except Exception:  # noqa: BLE001 - no write-up kept
+        x['writeup'] = ''
+    return x, ''
+
+
+def files_diff_html(x: dict) -> str:
+    """Change `x`'s diff, one fold per file (each as diff_html shows it)."""
+    out = []
+    for f in x.get('files') or []:
+        y = dict(x, files=[f])
+        d = diff_html(y)
+        if d:
+            out.append(d.replace('<summary>The diff (', f'<summary>{_esc(f)} (', 1))
+    return '<section><h3>The diff</h3>' + ''.join(out) + '</section>' if out else ''
+
+
+def landed_page_html(x: dict, project: str = '') -> str:
+    """The Review page of landed change `x`: why and what changed in plain words, then the diff per file."""
+    why = why_text(x)
+    body = f'<section><h3>Why</h3><p>{_esc(why).replace(chr(10), "<br>")}</p></section>' if why else ''
+    if x.get('writeup'):
+        body += f'<section><h3>What changed</h3><p>{_esc(x["writeup"]).replace(chr(10), "<br>")}</p></section>'
+    return (f'<title>{_esc(project)} {_esc(x["id"])}</title>\n{REVIEW_STYLE}<div class="wrap"><article>'
+            f'<h1>{_esc(x["title"])}</h1><p class="m">{_esc(x["id"])} · landed</p>{body}'
+            + files_diff_html(x) + '</article></div>\n')

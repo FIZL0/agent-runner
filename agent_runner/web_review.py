@@ -52,7 +52,7 @@ def _call(argv: list[str]) -> dict:
     return U.call(argv)
 
 
-WEB_ACTIONS = {'pitch_ask': pitch_ask, 'pitch_better': pitch_better}
+WEB_ACTIONS = {'pitch_ask': pitch_ask, 'pitch_better': pitch_better, 'landed_review': lambda **k: landed_review(**k)}
 
 
 def _join() -> None:
@@ -61,3 +61,15 @@ def _join() -> None:
 
 
 _join()
+
+
+def landed_review(tid: str = '') -> dict:
+    """F578: the Review page of landed task `tid`, as HTML for the History view to show."""
+    from agent_runner import review, state
+    if not TASK.fullmatch(str(tid or '')):
+        return _bad('landed_review', f'no task {tid!r}')
+    x, why = review.landed_change(tid)
+    if not x:
+        return _bad('landed_review', why)
+    return {'ok': True, 'code': 0, 'out': '', 'argv': [], 'id': tid, 'html': review.landed_page_html(x, state.project())}
+

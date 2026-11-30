@@ -207,6 +207,37 @@ def test_review_page():
         check('The diff' not in pitch.page_html('pitch1', {'changes': [x], 'pitches': []}), '0: no diff')
 
 
+def test_landed_page():
+    """F578: a landed task's Review page: its why, its write-up, then the diff per file; the web action returns it."""
+    from agent_runner import review as RV, web_review as W
+    with tempfile.TemporaryDirectory() as t:
+        root, _ = make(Path(t))
+        R.init(root)
+        git(root, 'checkout', '-qb', 'task/F1')
+        (root / 'a.py').write_text('one <b>\n', encoding='utf-8')
+        (root / 'b.py').write_text('two\n', encoding='utf-8')
+        git(root, 'add', '-A')
+        git(root, 'commit', '-qm', 'F1 a thing')
+        git(root, 'checkout', '-q', 'main')
+        git(root, 'merge', '-q', '--no-ff', '-m', "Merge branch 'task/F1'", 'task/F1')
+        x, why = RV.landed_change('F1')
+        check(x is not None, 'the landed change is found', why)
+        eq(sorted(x['files']), ['a.py', 'b.py'], 'its files')
+        has(RV.landed_page_html(x), 'F1 a thing', 'with no why kept, its own commit says why')
+        x['say'] = {'why': 'you asked'}
+        x['writeup'] = 'added a and b'
+        page = RV.landed_page_html(x)
+        has(page, 'you asked', 'its why')
+        has(page, 'added a and b', 'what changed')
+        has(page, r'<summary>a\.py \(', 'a fold for a.py')
+        has(page, r'<summary>b\.py \(', 'and for b.py')
+        has(page, r'\+one &lt;b&gt;', 'the diff, escaped')
+        eq(RV.landed_change('F2')[0], None, 'a task that did not land has none')
+        r = W.landed_review('F1')
+        check(r['ok'] and 'a.py' in r['html'], 'the web action returns the page', r)
+        check(not W.landed_review('F2')['ok'], 'and refuses one that did not land')
+
+
 if __name__ == '__main__':
     tests = [test_prompt_provider] + ([] if os.name == 'nt' else [test_one_shot])  # its fake programs are POSIX
-    raise SystemExit(report(tests + [test_prompt_on, test_prompt_off, test_review_page]))
+    raise SystemExit(report(tests + [test_prompt_on, test_prompt_off, test_review_page, test_landed_page]))
