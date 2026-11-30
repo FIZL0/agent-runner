@@ -1,6 +1,6 @@
 /* FIX5: the key bar's keys per context: 1-2 word labels, ending with ? all keys */
 const LAZY_BAR={
-  all:[['j/k','move'],['enter','open'],['h','back'],['?','all keys']],
+  all:[['j/k','move'],['enter','open'],['h','back'],['1-7','panel'],['?','all keys']],
   page:[['j/k','move'],['h/l','tab'],['enter','press'],['i','type'],['esc','leave'],['?','all keys']],
   typing:[['esc','stop typing']],
   insert:[['esc','normal'],['enter','send'],['↑/↓','history'],['ctrl+c','interrupt']],
