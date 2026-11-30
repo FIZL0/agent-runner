@@ -24,8 +24,24 @@ def ask_of(text: str, uuid: str = '', bare: bool = False) -> dict | None:
     options, question = need_detail.decide_options('', q, f'DECIDE: {q}') if q else ([], '')
     if not options and not (bare and q):
         return None
+    links = re.findall(r'https?://\S+', (q or '')[q.rfind(']') + 1:] if q and ']' in q else '')
     question = re.sub(r'(?:\s+https?://\S+)+\s*$', '', question)  # the links after the bracket
-    return {'id': uuid or hashlib.sha256(cut_question(q).encode('utf-8')).hexdigest()[:16], 'question': question, 'options': options}
+    out = {'id': uuid or hashlib.sha256(cut_question(q).encode('utf-8')).hexdigest()[:16], 'question': question, 'options': options}
+    if links:  # F582: the options page the question is about (a concept's page), linked on its card
+        out['page'] = links[0].rstrip('.,;)')
+        try:  # the run's own copy of that page (publish-page's), framed on the card as in Needs you
+            from agent_runner.ui_model import decide_frame
+            if frame := decide_frame({'label': 'DECIDE', 'url': out['page']}):
+                out['frame'] = frame
+        except ImportError:  # no run state: the link alone
+            pass
+    else:  # F582: no link, but it names a concept (K task) whose page the run has: that page, framed
+        from agent_runner.ui_model import concept_copy
+        if k := next((k for k in re.findall(r'\bK\d+[a-z0-9]*\b', q or '') if concept_copy(k)), ''):
+            out['frame'] = f'concept/{k}'
+    if (k := out.get('frame', '')[len('concept/'):]) and re.fullmatch(r'K\d+\w*', k):
+        out['concept'] = k  # F582: a tap on an option approves that concept's item too (`ui_model_need.concept_pick`)
+    return out
 
 
 def needs(sid: str) -> dict[str, str]:

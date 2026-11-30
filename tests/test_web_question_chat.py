@@ -129,5 +129,61 @@ def test_called(tmp: Path) -> None:
     check('questionMark(t,x.about)' in back[:back.index('\n}\n')], 'a message taken back into the box is still about its question')
 
 
+def test_options_page(tmp: Path) -> None:
+    """F582: a DECIDE with a concept's page link after its bracket shows 'Open the options page' on its card."""
+    from agent_runner.chat_question import ask_of
+    a = ask_of('DECIDE: Which README layout? [A (recommended) / B / C] https://claude.ai/public/artifacts/k1')
+    eq(a and a.get('page'), 'https://claude.ai/public/artifacts/k1', 'the link is the ask\'s page')
+    check('page' not in (ask_of('DECIDE: Which? [A / B]') or {}), 'no link, no page')
+    plan = (W.PAGE_DIR / '140-plan.js').read_text(encoding='utf-8')
+    shared = plan[plan.index('function conceptQuestionHTML('):]
+    shared = shared[:shared.index('\n}\n') + 3]
+    stub = 'globalThis.conceptFrame = n => n.frame ? `<div class="cframe">${n.frame}|${n.url}|Full page</div>` : "";\n' + \
+        shared.replace('function conceptQuestionHTML(', 'globalThis.conceptQuestionHTML = function(', 1)
+    out = run(tmp, stub + """live({...ASK, page: 'https://claude.ai/public/artifacts/k1'}); say(dock); live(ASK); say(dock);
+      live({...ASK, page: 'https://claude.ai/public/artifacts/k1', frame: 'concept/K9'}); say(dock);
+      say(conceptQuestionHTML({id: 'K9', frame: 'concept/K9', url: 'https://claude.ai/public/artifacts/k1'}, 'BTNS'));""")
+    if out is None:
+        return
+    check('href="https://claude.ai/public/artifacts/k1"' in out[0][0] and 'Open the options page' in out[0][0] and 'target=' not in out[0][0],
+          'with no local copy the card links the options page, in the same window', out[0][0])
+    check('Open the options page' not in out[1][0], 'a question with no page has no link', out[1][0])
+    frame = 'class="cframe">concept/K9|https://claude.ai/public/artifacts/k1|Full page'
+    check(frame in out[2][0] and 'Open the options page' not in out[2][0], 'a page with a local copy is framed on the card', out[2][0])
+    check(out[2][0].index(frame) < out[2][0].index('data-qpick'), 'the frame stands above the options, as in Needs you', out[2][0])
+    eq(out[3][0], f'<div {frame}</div>BTNS', 'Needs you and the Concepts view draw the same frame and buttons through the one builder')
+
+
+def test_one_builder(tmp: Path) -> None:
+    """F582: Needs you, the Concepts view and a chat's question card all draw a concept question with conceptQuestionHTML."""
+    src = {f: (W.PAGE_DIR / f).read_text(encoding='utf-8') for f in ('070-plan.js', '023-question.logic.js', '024-questionchat.logic.js')}
+    plan = src['070-plan.js']
+    need = plan[plan.index('const needCard='):]
+    check('conceptQuestionHTML(n,needBtns(n,i))' in need[:need.index('\n')], 'Needs you uses the builder')
+    con = plan[plan.index('function conceptNeedCard('):]
+    check('conceptQuestionHTML(ns[j],needBtns(ns[j],j))' in con[:con.index('\n}\n')], 'the Concepts view uses the builder')
+    check('conceptFrame(' not in plan, 'no view frames the page on its own')
+    check(src['023-question.logic.js'].count('questionOptionsHTML(') == 2 and 'conceptQuestionHTML(' in src['024-questionchat.logic.js'],
+          'both chat question cards go through the builder')
+
+def test_concept_pick(tmp: Path) -> None:
+    """F582: an option tapped on a chat question about a concept approves that option on the concept's item too."""
+    out = run(tmp, """live({...ASK, frame: 'concept/K31', concept: 'K31'}); pick(1); await pass(6000);
+      say(sent.map(x => [x.name, x.args])); sent.length = 0; S.ob = []; live({...ASK, id: 'u2'}); pick(0, 'u2'); await pass(6000); say(sent.map(x => x.name));""")
+    if out is None:
+        return
+    eq(out[0][0], [['chat_to', {'text': 'Small & flat', 'to': 'c1'}], ['concept_pick', {'concept': 'K31', 'text': 'Small & flat'}]],
+       'the chat gets the answer, and the concept item is approved with it')
+    eq(out[1][0], ['chat_to'], 'a question about no concept approves nothing')
+    from agent_runner import ui_model as U
+    got = []
+    with mock.patch.dict(U.__dict__, {'need_label': lambda t: 'CONCEPT' if t == 'K31' else '',
+                                      'answer': lambda t, x, button=False: got.append((t, x, button)) or {'ok': True}}):
+        U.concept_pick('K31', 'Small')
+        r = U.concept_pick('K32', 'Small')
+    eq(got, [('K31', 'Small', True)], 'concept_pick answers the item as its own button does (plan confirm on it)')
+    check(r['ok'] and not got[1:], 'a concept no longer waiting is left alone')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(f) for f in (test_mark, test_send, test_other_question, test_typed, test_command, test_reload, test_talked_about, test_called)]))
+    raise SystemExit(report([in_tmp(f) for f in (test_mark, test_send, test_other_question, test_typed, test_command, test_reload, test_talked_about, test_called, test_options_page, test_one_builder, test_concept_pick)]))

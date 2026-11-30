@@ -55,6 +55,13 @@ function conceptsHTML(){
   return `<div class="col"><div class="sec">Concepts<span class="ln"></span></div>
     ${obCards(x=>x.concept)}${cs.length?cs.map(conceptCard).join(''):emptyCard(`${NO_CONCEPT}`)}${typeof conceptHistoryHTML==='function'?conceptHistoryHTML(past):''}</div>`;
 }
+/* F582: the one way a concept question shows everywhere (Needs you, the Concepts view, a chat's question card): its options
+   page framed (conceptFrame: Expand, Full page), then the option buttons `btns` of that view; a page with no local copy
+   but a link (n.url) is a link in the same window */
+function conceptQuestionHTML(n,btns){
+  const f=conceptFrame(n), l=!f&&n.link&&/^https?:\/\//.test(n.url||'')?`<a class="btn qpage" href="${esc(n.url)}" rel="noopener">Open the options page</a>`:'';
+  return f+l+btns;
+}
 /* F83: where each view was scrolled to (S.at), whether Talk follows its newest words (S.pin) */
 /* F463: a concept item's options page, framed in its Needs you card (the run page's own copy, sandboxed, lazy):
    about 60vh, Expand to its full height; Open in claude.ai beside it when it has a page there */

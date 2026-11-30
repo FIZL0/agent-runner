@@ -144,6 +144,20 @@ def question_answer(chat: str, id: str, text: str) -> dict:
 
 
 ACTIONS['question_answer'] = question_answer
+
+
+def concept_pick(concept: str = '', text: str = '') -> dict:
+    """F582: an option tapped on a chat's question about concept `concept` (its options page): approves that option on
+    the concept's Needs you item as its own button does, so the item settles and its build starts. Nothing to do
+    (ok) when the concept waits under Needs you no more."""
+    if not re.fullmatch(r'K\d+\w*', concept or '') or not isinstance(text, str) or not text.strip():
+        return {'ok': False, 'code': 2, 'out': f'concept_pick: a concept and an option; not {concept!r} {text!r}', 'argv': []}
+    if not need_label(concept):
+        return {'ok': True, 'code': 0, 'out': f'{concept} no longer needs you', 'argv': []}
+    return answer(concept, text.strip(), button=True)
+
+
+ACTIONS['concept_pick'] = concept_pick
 ACTIONS['until_check'] = until_check  # F427d: ui_model_snapshot.py
 
 
