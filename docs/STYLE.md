@@ -302,6 +302,11 @@ Motion shows where a thing came from, where it went, or that it changed. Nothing
 - **What never animates:** the thing the person is reading: a refresh keeps the first keyed thing on screen where it was
   (see Scroll; `keepScroll()` measures without transforms under way). Also anything inside the terminal, a scroll no
   press caused, anything on first load, and a redraw of the same thing.
+- **Dock popups share one motion:** every popup card over a chat's box (the question card, the task card, any later
+  one) is a `.card` with `popupBar()` and is drawn through `dockMove()` (`questionDraw()`, `dockDraw()`): a new or
+  changed card (its `data-k`/`data-v`) fades and rises in, a card that only moved because one above it changed height
+  glides from where it was, and the frame glides with them (`feedGlide()`). A new dock popup adds its class to
+  `DOCK_CARDS`; never its own `el.animate` or a CSS height transition.
 - **New means new:** give a thing that can come and go `data-k="its key"` (and `data-v="its state"` if it has one).
   `enter()` animates only the keys that were not there before, and nothing before the first snapshot. Your own message
   has `data-t` too, so it comes in once, not again when it is sent and when it lands. Never animate from a class in

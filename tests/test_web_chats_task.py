@@ -104,5 +104,21 @@ def test_page() -> None:
     check("chatTaskCard(n):'')+questionCard(n)" in page, 'the card stands over the question card in the dock')
 
 
+
+
+def test_one_motion_f593() -> None:
+    d = Path(__file__).resolve().parents[1] / 'agent_runner' / 'page'
+    chats, q, shared, css = ((d / f).read_text(encoding='utf-8') for f in
+                             ('090-chats.js', '095-question.js', '095-question.js', '050-chats.css'))
+    card = chats[chats.index('const TSEEN=new Map()') - 2000:chats.index('const taskWhen')]
+    check(card.count('dockDraw()') == 3 and 'render();' not in card, 'task card: auto-minimize, minimize, grow and hide draw through dockDraw')
+    check('.animate(' not in card and '.animate(' not in q, 'no popup animates on its own')
+    check('return dockMove(still)' in q, 'the question card moves through the same dockMove')
+    m = shared[shared.index('function dockMove'):]
+    check('.qcard' in shared and '.tcard' in shared and 'moAnim(' in m and 'feedGlide(was)' in m, 'dockMove fades a new card, glides moved ones and the frame')
+    check("translate:`0 ${d}px`" in m, 'a card under one that changed height glides from where it was')
+    check(not any('transition' in r and 'height' in r for r in css.splitlines() if '.tcard' in r or '.qcard' in r), 'no CSS height transition of its own')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_rows, test_held_stays_b927, test_html, test_auto_min, test_toggle, test_queued, test_page]))
+    raise SystemExit(report([test_rows, test_held_stays_b927, test_html, test_auto_min, test_toggle, test_queued, test_page, test_one_motion_f593]))
