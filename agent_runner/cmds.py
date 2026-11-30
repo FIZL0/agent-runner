@@ -16,7 +16,7 @@ import time
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from agent_runner import chat_question, control_harness, control_held, no_push, page_only, plan as P, plansync, plat, push_left, shared_tools, stack, stop_now, taken_by
+from agent_runner import chat_question, control_harness, control_held, no_push, page_only, picker_known as PK, plan as P, plansync, plat, push_left, shared_tools, stack, stop_now, taken_by
 from agent_runner.config import RUNNER, runner_cmd, shown_cmd
 from agent_runner.state import (ask_stop, C, clear_stop, default_branch, edited, git, init, queued, ROOT, run_up,
     SLOTS_DIR, EV_RUN_UP, try_init)
@@ -1053,16 +1053,16 @@ def warnings_of(row: dict) -> list[str]:
     return [row[k] for k in ('no_settings', 'agent_problem') if row.get(k)]
 
 
-def picker_rows(projects: list[dict], here: Path | None, info=None, facts=None) -> list[dict]:
-    """The run picker's rows: one per run on this device (`device_sessions`, runs only: a project whose run is
-    up), by name; the project around the current folder (`here`) first, marked here, even when its run is not
-    up. Each: {'root', 'name', 'run', 'here', 'left', 'stopping', 'link'}."""
+def picker_rows(projects: list[dict], here: Path | None, info=None, facts=None, known=()) -> list[dict]:
+    """The run picker's rows: each run up on this device and F579 each `known` project, up ones first; the project
+    around the current folder (`here`) first, marked here. Each: {'root', 'name', 'run', 'here', 'left', 'stopping', 'link'}."""
     info, facts = info or run_info, facts or run_facts
     rows = [{'root': p['root'], 'name': p['name'], 'run': p['run'], 'here': False}
             for p in projects if (p.get('run') or {}).get('up')]
+    rows = PK.with_known(rows, known, here, info)  # F579
     if here is not None:
-        mine = [r for r in rows if Path(r['root']) == here]
-        rows = [r for r in rows if Path(r['root']) != here]
+        mine = [r for r in rows if Path(r['root']).resolve() == Path(here).resolve()]
+        rows = [r for r in rows if Path(r['root']).resolve() != Path(here).resolve()]
         row = mine[0] if mine else {'root': here, 'name': here.name, 'run': info(here) or {}}
         rows.insert(0, {**row, 'here': True})
     return [{**r, **facts(Path(r['root']), r['run'])} for r in rows]
@@ -1150,10 +1150,10 @@ def picker_text_painted(rows: list[dict], sel: int, p: PickerPaint, hint: str = 
     """Screen 1 in colour (F109, concept K2 option A)."""
     out = [p.c('accent', 'agent-runner', True) + f'{BOLD} · pick a run{RESET}', '']
     if not rows:
-        out.append(p.c('dim', '  no run is up on this device; start one from inside a project: agent-runner, then Enter and s'))
+        out.append(p.c('dim', '  no project uses agent-runner on this device yet; start one from inside a project: agent-runner, then Enter and s'))
     for i, r in enumerate(rows):
         up = (r['run'] or {}).get('up')
-        slots, left = slots_words(r['run']) if up else '(not running)', left_words(r)
+        slots, left = ' · '.join(x for x in (PK.state_words(r['run']), slots_words(r['run']) if up else '') if x), left_words(r)
         what = ' · '.join(x for x in (slots, left) if x)
         gap = ' ' * max(1, 29 - len(what))
         name = f'{r["name"]:<16} '
@@ -1201,10 +1201,10 @@ def picker_text(rows: list[dict], sel: int, paint: PickerPaint | None = None, hi
         return picker_text_painted(rows, sel, paint, hint)
     out = [f'{BOLD}agent-runner · pick a run{RESET}', '']
     if not rows:
-        out.append('  no run is up on this device; start one from inside a project: agent-runner, then Enter and s')
+        out.append('  no project uses agent-runner on this device yet; start one from inside a project: agent-runner, then Enter and s')
     for i, r in enumerate(rows):
         up = (r['run'] or {}).get('up')
-        what = ' · '.join(x for x in (slots_words(r['run']) if up else '(not running)', left_words(r)) if x)
+        what = ' · '.join(x for x in (PK.state_words(r['run']), slots_words(r['run']) if up else '', left_words(r)) if x)
         mark = '>' if i == sel else ' '
         line = f'{mark} {i + 1}  {r["name"]:<16} {what:<28} {r["root"]}' + ('  here' if r['here'] else '')
         out += [f'{BOLD}{line}{RESET}' if i == sel else line, *(f'     {w}' for w in warnings_of(r))]
@@ -1477,15 +1477,15 @@ def cmd_pick(here: Path | None, key=ticking_key, show=None, actions=None, sessio
     also when its run is not up); screen 2, the launcher, opens its run page (Enter) or copies the link,
     and F402a starts a run that is not up only on its s. q on screen 2 goes back to screen 1. F109: drawn to the terminal (no `show`), both screens take the
     run page's colours (`picker_paint`)."""
-    rows = picker_rows((sessions or device_sessions)(), here)
-    if here is None and rows:  # F194c: a run is up on this device: no first time
+    rows = picker_rows((sessions or device_sessions)(), here, None, None, known := PK.known_projects() if sessions is None else ())
+    if here is None and any((r['run'] or {}).get('up') for r in rows):  # F194c: a run is up on this device: no first time
         hint = ''
     if paint is None and show is None:
         paint = picker_paint(here)
     try:
         while True:
             live = sessions is None
-            i = pick_run(rows, key, show, paint, hint, refresh=(lambda: picker_rows(device_sessions(), here)) if live else None)
+            i = pick_run(rows, key, show, paint, hint, refresh=(lambda: picker_rows(device_sessions(), here, known=known)) if live else None)
             if i is None:
                 return 0
             if sessions is None:  # F402a: s is offered by what the run is now, not when the picker opened

@@ -279,7 +279,7 @@ def test_picker_colours():
        'the focused row on the bar, erased to the end of the line')
     eq('\x1b[33m' in lines[2] and 'stopping' in lines[2], True, 'stopping in yellow on the bar')
     eq('\x1b[1;33m2\x1b[0m' in lines[3], True, 'the other rows\' numbers are keys: yellow')
-    eq('\x1b[32m2 slots' in lines[3] and '\x1b[90m' + str(A) in lines[3], True, 'slots green, the path dim')
+    eq('\x1b[32midle · 2 slots' in lines[3] and '\x1b[90m' + str(A) in lines[3], True, 'slots green, the path dim')
     eq('\x1b[1;33mj/k\x1b[0m move' in lines[-1] and '\x1b[1;94mq' in lines[-1], True,
        'the hint line: keys yellow, q bright blue')
     plain = M.re.sub(r'\x1b\[[0-9;]*[mK]', '', lines[2])
