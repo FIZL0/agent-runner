@@ -41,5 +41,20 @@ def test_snapshot_spawns(tmp: Path) -> None:
     check(len(calls) == 2, 'after clear_git_cache it asks git again')
 
 
+def test_snapshot_reuses_why(tmp: Path) -> None:
+    """F568: the snapshot's progress line counts with the scheduler's reasons, asked once and reused."""
+    from agent_runner import status as S
+    fake_run(tmp)
+    S._WHY_CACHE.clear()
+    asked = []
+    with mock.patch.object(S, '_start_why', lambda: asked.append(1) or {}):
+        U.snapshot(up=False, now=time.time(), links={})
+        U.snapshot(up=False, now=time.time(), links={})
+    check(len(asked) == 1, f'the dry run is asked once for two snapshots: {len(asked)}')
+    with mock.patch.object(S, '_start_why', lambda: {'X1': ('lane held', '')}):
+        S._WHY_CACHE.clear()
+        check(S._cached_why() == {'X1': ('lane held', '')}, 'the cache hands back the dry run')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_snapshot_spawns)]))
+    raise SystemExit(report([in_tmp(test_snapshot_spawns), in_tmp(test_snapshot_reuses_why)]))
