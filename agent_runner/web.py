@@ -28,7 +28,7 @@ Home, that port taken, it is on the next free one for every interface.
     GET  /history/NAME?t=TOKEN   F191a: a page of session NAME's whole history, the newest, or &before=MARK, or
                                  &since=MARK (session_history)
     GET  /settings?t=TOKEN       F97: every setting, its value, source and default (`ui_model.settings`)
-    GET  /device-settings        F575: this device's settings file, its values and their source; POST sets one
+    GET  /device-settings?t=TOKEN F575: this device's settings file, its values and their source; POST sets one
     GET  /tools?t=TOKEN          F169: every tool and device of the Tools page, with no secret (`devices.page`)
     POST /tools?t=TOKEN          F169: {"op": …}: a device added, edited, tested, its secrets set (`devices.post`); only
                                  over https or loopback, and from this page
