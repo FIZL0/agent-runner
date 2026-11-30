@@ -164,7 +164,7 @@ def queued(c, ids, who: dict | None = None) -> None:
             d = read_json(f, {})
             save(f, {**d, 'n': who['n'], 'sid': sid,
                      'queued': list(dict.fromkeys([*d.get('queued', []), *(x for x in ids if x)]))})
-    except (OSError, AttributeError, TypeError):
+    except (OSError, AttributeError, TypeError, KeyError):
         pass
 
 
