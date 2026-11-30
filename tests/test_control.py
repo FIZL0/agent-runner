@@ -1783,6 +1783,36 @@ def test_idle_close_stays_quiet_b859():
             eq(U.closed_rows(), [], 'once chat_quiet passed, c5 goes too')
 
 
+def test_closed_stays_closed_b915():
+    print('B915: a chat closed for being idle is not started again by a page poll, nor given to a new chat')
+    from agent_runner import ui_model as U, control_reopen as CR
+    with held_world() as w:
+        now = T0 + 2000
+        w.rows['idle5'] = [said('hi', T0), answer('hello', T0 + 1)]
+        w.up(5, 'idle5', 45)
+        w.tick(T0 + 5)
+        with mock.patch.object(K, 'control_live_numbers', lambda: [5]), \
+                mock.patch.object(K.plat, 'terminate', lambda p: None), \
+                mock.patch.object(K, 'control_cfg', lambda: {'idle': 600, 'ask_idle': 0, 'talked': 0, 'quick': 0,
+                                                             'open': []}):
+            eq([x[0] for x in K.close_controls(force=True, now=now)], [5], 'c5 closed as idle')
+        w.live.clear()
+        started = []
+        with mock.patch.object(K, 'hidden_control', lambda *a, **k: started.append(a) or (1, '')), \
+                mock.patch.object(K.plat, 'spawn_detached', lambda *a, **k: started.append(a)), \
+                mock.patch.object(K, 'control_live', lambda n: 0), \
+                mock.patch.object(U, 'chat_quiet', lambda: 21600.0), mock.patch.object(K.time, 'time', lambda: now):
+            for _ in range(3):  # the run page polls
+                U.session_rows({}, [], {}, now)
+                U.closed_rows()
+            eq(CR.controls_to_reopen(booted=now), [], 'no run start reopens it')
+            eq(started, [], 'nothing starts it again')
+            check(K.control_number() != 5, 'a new chat does not take its number', K.control_number())
+            check(K.claim_control_number() != 5, 'nor does a claimed one')
+        K.control_open(5, reopen=True)
+        check(not K.C.notes('control5.closed').exists(), 'opened again by the person, it is no closed chat now')
+
+
 def test_failed_naming_b899():
     """B899: a chat whose naming fails (a usage limit's error, no words) gets "Chat N", not another chat's name."""
     from agent_runner import runner as R, ui_model as U
@@ -1808,4 +1838,4 @@ if __name__ == '__main__':
                              test_held_still_limited, test_held_stuck_and_cut, test_held_resent_and_runner, test_held_reopened, test_held_cut_off,
                              test_held_app_session, test_held_app_ended, test_settled_told_once, test_settled_repeats_b812,
                              test_settled_verbs_and_openers, test_settled_concept_chat, test_settled_about_chat, test_settled_filed, test_settled_closes_f209b, test_settled_waits_and_skips, test_settled_landing,
-                             test_settled_rule_in_guide, test_decide_options_f181d, test_wrong_agent_b764c, test_settings_two_writers_b806, test_idle_close_stays_quiet_b859, test_shell_rule_b880, test_failed_naming_b899]))
+                             test_settled_rule_in_guide, test_decide_options_f181d, test_wrong_agent_b764c, test_settings_two_writers_b806, test_idle_close_stays_quiet_b859, test_closed_stays_closed_b915, test_shell_rule_b880, test_failed_naming_b899]))

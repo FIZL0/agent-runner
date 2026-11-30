@@ -418,7 +418,7 @@ FIRST_CONTROL = 2  # F176: numbers start here; 1 was the kept session's, and wha
 def control_number() -> int:
     """The first control number, from FIRST_CONTROL, with no live session."""
     n = FIRST_CONTROL
-    while control_live(n):
+    while control_live(n) or C.notes(f'control{n}.closed').exists():  # B915: a closed chat's number is no new chat's
         n += 1
     return n
 
@@ -472,12 +472,12 @@ def control_kept_sid(n: int) -> str:
         return ''
 
 
-def control_open(n: int, ask: str = '', images: list[str] | tuple = (),
-                 reopen: bool = False) -> tuple[str, bool, list[str]]:
+def control_open(n: int, ask: str = '', images: list[str] | tuple = (), reopen: bool = False) -> tuple[str, bool, list[str]]:
     """(session id, resume?, argv) control session `n` starts with (`control N`). A fresh session gets the name the runner gives it
     (F32: never an earlier session N's or a task's) and, opened for an ask, the one-ask mark (F56). B121:
     `reopen` resumes session N's kept conversation under the name it had (`reopen_name`)."""
     sid, resume = control_sid(n, reopen=reopen and not (ask or images))
+    C.notes(f'control{n}.closed').unlink(missing_ok=True)  # B915: open again, it is no closed chat now
     argv = control_argv(n, sid, resume, ask=ask, images=images)
     if resume and '--remote-control' in argv:
         from agent_runner.control_reopen import reopen_name
@@ -1156,7 +1156,7 @@ def claim_control_number() -> int:
     session's marker is up, so one that started and let go of its claim meanwhile shows as taken."""
     n = free_control_number()
     while True:
-        if not control_taken(n) and control_claim(n):
+        if not control_taken(n) and not C.notes(f'control{n}.closed').exists() and control_claim(n):
             if not control_taken(n):
                 return n
             control_unclaim(n)
