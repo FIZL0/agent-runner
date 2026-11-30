@@ -33,8 +33,12 @@ def ask_of(text: str, uuid: str = '', bare: bool = False) -> dict | None:
             from agent_runner.ui_model_concept import decide_frame
             if frame := decide_frame({'label': 'DECIDE', 'url': out['page']}):
                 out['frame'] = frame
-        except Exception:  # noqa: BLE001 - no run state: the link alone
+        except ImportError:  # no run state: the link alone
             pass
+    else:  # F582: no link, but it names a concept (K task) whose page the run has: that page, framed
+        from agent_runner.ui_model_chat import concept_copy
+        if k := next((k for k in re.findall(r'\bK\d+[a-z0-9]*\b', q or '') if concept_copy(k)), ''):
+            out['frame'] = f'concept/{k}'
     return out
 
 

@@ -14,7 +14,7 @@ function questionMarks(text){
 }
 /* F582: a question's option buttons `btns`, drawn as every concept question is (conceptQuestionHTML, 140-plan.js): its
    options page framed above them, or linked */
-const questionOptionsHTML=(ask,btns)=>ask.page&&typeof conceptQuestionHTML==='function'?conceptQuestionHTML({id:'q-'+ask.id,frame:ask.frame||'',url:ask.page,link:1,title:ask.question},btns):btns;
+const questionOptionsHTML=(ask,btns)=>(ask.page||ask.frame)&&typeof conceptQuestionHTML==='function'?conceptQuestionHTML({id:'q-'+ask.id,frame:ask.frame||'',url:ask.page,link:1,title:ask.question},btns):btns;
 const questionChatHTML=ask=>`<button type="button" class="btn qchat" data-qchat="${esc(ask.id)}">Chat about this</button>`;
 /* the question, marked above the box: B854a: as the minimized line, so the chat above it shows */
 const questionMarkHTML=(n,ask)=>`<div class="card qcard qmin qabout" role="group" aria-label="Chat about this question, not your answer" data-k="question:${esc(n)}" data-v="about:${esc(ask.id)}"><div class="row"><span class="grow ell" title="Chat about this, not your answer">${esc(ask.question)}</span><button type="button" class="icon" data-qunchat="${esc(n)}" aria-label="Back to the question" title="Back to the question">✕</button></div></div>`;
