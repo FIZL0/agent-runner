@@ -52,7 +52,7 @@ def _call(argv: list[str]) -> dict:
     return U.call(argv)
 
 
-WEB_ACTIONS = {'pitch_ask': pitch_ask, 'pitch_better': pitch_better}
+WEB_ACTIONS = {'pitch_ask': pitch_ask, 'pitch_better': pitch_better, 'landed_review': lambda **k: landed_review(**k)}
 
 
 def _join() -> None:
@@ -73,6 +73,3 @@ def landed_review(tid: str = '') -> dict:
         return _bad('landed_review', why)
     return {'ok': True, 'code': 0, 'out': '', 'argv': [], 'id': tid, 'html': review.landed_page_html(x, state.project())}
 
-
-WEB_ACTIONS['landed_review'] = landed_review
-_join()

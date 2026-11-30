@@ -381,5 +381,5 @@ document.addEventListener('click',e=>{
   if(x){e.stopImmediatePropagation();landedOpen(x.dataset.id);return}
   const d=document.querySelector('.landedrev');
   if(e.target.closest('[data-landedx]')){d&&d.remove();return}
-  if(x=e.target.closest('[data-landedgo]')){const a=x.dataset.landedgo,id=x.dataset.id;d&&d.remove();histAct(a,id)}
+  if(x=e.target.closest('[data-landedgo]')){const a=x.dataset.landedgo,id=x.dataset.id;e.stopImmediatePropagation();d&&d.remove();histAct(a,id)}
 },true);

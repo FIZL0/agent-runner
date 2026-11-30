@@ -318,12 +318,12 @@ def cmd_where(tid: str, base: str, page: bool, q: str | None, cwd: Path) -> int:
 
 def landed_change(tid: str) -> tuple[dict | None, str]:
     """(landed task `tid`'s change, why there is none)."""
-    r = state.git('log', '-1', '--merges', '--format=%H %P', '--fixed-strings',
-                  f"--grep=Merge branch 'task/{tid}'", 'HEAD')
+    r = state.git('log', '-1', '--merges', '--format=%H %P', f"--grep=^Merge branch 'task/{tid}'$", 'HEAD')
     parts = r.stdout.split() if not r.returncode else []
     if len(parts) < 3:
         return None, f'{tid} has not landed here'
     x = _change(tid, parts[1], parts[0], 'landed')
+    x['subject'] = state.git('log', '-1', '--format=%s', parts[2]).stdout.strip()  # its own last commit, not the merge
     try:
         from agent_runner.done_writeup import writeup
         x['writeup'] = writeup(state.C, tid) or ''
@@ -351,4 +351,4 @@ def landed_page_html(x: dict, project: str = '') -> str:
         body += f'<section><h3>What changed</h3><p>{_esc(x["writeup"]).replace(chr(10), "<br>")}</p></section>'
     return (f'<title>{_esc(project)} {_esc(x["id"])}</title>\n{REVIEW_STYLE}<div class="wrap"><article>'
             f'<h1>{_esc(x["title"])}</h1><p class="m">{_esc(x["id"])} · landed</p>{body}'
-            + files_diff_html(x) + asked_html(x['key']) + '</article></div>\n')
+            + files_diff_html(x) + '</article></div>\n')

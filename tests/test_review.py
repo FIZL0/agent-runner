@@ -223,6 +223,7 @@ def test_landed_page():
         x, why = RV.landed_change('F1')
         check(x is not None, 'the landed change is found', why)
         eq(sorted(x['files']), ['a.py', 'b.py'], 'its files')
+        has(RV.landed_page_html(x), 'F1 a thing', 'with no why kept, its own commit says why')
         x['say'] = {'why': 'you asked'}
         x['writeup'] = 'added a and b'
         page = RV.landed_page_html(x)
