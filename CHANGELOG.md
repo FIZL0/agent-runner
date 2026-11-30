@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.94.0 (2026-12-05)
+
 - Added: a task's outcome on `done` (`result:` fixed / partial / not possible / check skipped, `leftover:`): anything but fixed lists under Needs you with the journal's first lines and options to accept, queue the journal's next idea or drop it (F570).
 
 - Fixed: lazyrunner keeps insert mode while the person types in the chat box when a decision popup, sheet or redraw takes the focus: the focus goes back to the box; only Esc, Tab or a click elsewhere leave it (B912).
