@@ -135,16 +135,36 @@ def test_options_page(tmp: Path) -> None:
     a = ask_of('DECIDE: Which README layout? [A (recommended) / B / C] https://claude.ai/public/artifacts/k1')
     eq(a and a.get('page'), 'https://claude.ai/public/artifacts/k1', 'the link is the ask\'s page')
     check('page' not in (ask_of('DECIDE: Which? [A / B]') or {}), 'no link, no page')
-    out = run(tmp, """live({...ASK, page: 'https://claude.ai/public/artifacts/k1'}); say(dock); live(ASK); say(dock);
-      globalThis.conceptFrame = n => `<div class="cframe">${n.frame}|${n.url}|Full page</div>`;
-      live({...ASK, page: 'https://claude.ai/public/artifacts/k1', frame: 'concept/K9'}); say(dock);""")
+    plan = (W.PAGE_DIR / '140-plan.js').read_text(encoding='utf-8')
+    shared = plan[plan.index('function conceptQuestionHTML('):]
+    shared = shared[:shared.index('\n}\n') + 3]
+    stub = 'globalThis.conceptFrame = n => n.frame ? `<div class="cframe">${n.frame}|${n.url}|Full page</div>` : "";\n' + \
+        shared.replace('function conceptQuestionHTML(', 'globalThis.conceptQuestionHTML = function(', 1)
+    out = run(tmp, stub + """live({...ASK, page: 'https://claude.ai/public/artifacts/k1'}); say(dock); live(ASK); say(dock);
+      live({...ASK, page: 'https://claude.ai/public/artifacts/k1', frame: 'concept/K9'}); say(dock);
+      say(conceptQuestionHTML({id: 'K9', frame: 'concept/K9', url: 'https://claude.ai/public/artifacts/k1'}, 'BTNS'));""")
     if out is None:
         return
-    check('href="https://claude.ai/public/artifacts/k1"' in out[0][0] and 'Open the options page' in out[0][0], 'the card links the options page', out[0][0])
+    check('href="https://claude.ai/public/artifacts/k1"' in out[0][0] and 'Open the options page' in out[0][0] and 'target=' not in out[0][0],
+          'with no local copy the card links the options page, in the same window', out[0][0])
     check('Open the options page' not in out[1][0], 'a question with no page has no link', out[1][0])
-    check('class="cframe">concept/K9|https://claude.ai/public/artifacts/k1|Full page' in out[2][0] and 'Open the options page' not in out[2][0],
-          'a page with a local copy is framed on the card, as in Needs you', out[2][0])
+    frame = 'class="cframe">concept/K9|https://claude.ai/public/artifacts/k1|Full page'
+    check(frame in out[2][0] and 'Open the options page' not in out[2][0], 'a page with a local copy is framed on the card', out[2][0])
+    check(out[2][0].index(frame) < out[2][0].index('data-qpick'), 'the frame stands above the options, as in Needs you', out[2][0])
+    eq(out[3][0], f'<div {frame}</div>BTNS', 'Needs you and the Concepts view draw the same frame and buttons through the one builder')
 
+
+def test_one_builder(tmp: Path) -> None:
+    """F582: Needs you, the Concepts view and a chat's question card all draw a concept question with conceptQuestionHTML."""
+    src = {f: (W.PAGE_DIR / f).read_text(encoding='utf-8') for f in ('070-plan.js', '023-question.logic.js', '024-questionchat.logic.js')}
+    plan = src['070-plan.js']
+    need = plan[plan.index('const needCard='):]
+    check('conceptQuestionHTML(n,needBtns(n,i))' in need[:need.index('\n')], 'Needs you uses the builder')
+    con = plan[plan.index('function conceptNeedCard('):]
+    check('conceptQuestionHTML(ns[j],needBtns(ns[j],j))' in con[:con.index('\n}\n')], 'the Concepts view uses the builder')
+    check('conceptFrame(' not in plan, 'no view frames the page on its own')
+    check(src['023-question.logic.js'].count('questionOptionsHTML(') == 2 and 'conceptQuestionHTML(' in src['024-questionchat.logic.js'],
+          'both chat question cards go through the builder')
 
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(f) for f in (test_mark, test_send, test_other_question, test_typed, test_command, test_reload, test_talked_about, test_called, test_options_page)]))
+    raise SystemExit(report([in_tmp(f) for f in (test_mark, test_send, test_other_question, test_typed, test_command, test_reload, test_talked_about, test_called, test_options_page, test_one_builder)]))

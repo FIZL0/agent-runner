@@ -41,8 +41,8 @@ def test_options(tmp: Path) -> None:
        'the question, and its options with the recommended one first and marked')
     eq([o['name'] for o in Q.ask([say('**DECIDE: Go on? [Yes / No]**')])['options']], ['Yes', 'No'], 'none recommended: as written')
     eq(Q.ask([say('DECIDE: Which? [A / B] https://claude.ai/x')]),
-       {'id': 'u1', 'question': 'Which?', 'options': [{'name': 'A', 'rec': False}, {'name': 'B', 'rec': False}]},
-       'a link after the bracket is not in the question')
+       {'id': 'u1', 'question': 'Which?', 'options': [{'name': 'A', 'rec': False}, {'name': 'B', 'rec': False}], 'page': 'https://claude.ai/x'},
+       'a link after the bracket is not in the question: it is the page (F582)')
     think = {'type': 'assistant', 'uuid': 'u4', 'message': {'content': [{'type': 'thinking', 'thinking': 'hm'}]}}
     watch = {'type': 'assistant', 'uuid': 'u5', 'message': {'content': [
         {'type': 'tool_use', 'id': 't2', 'name': 'Monitor', 'input': {'command': './run since --follow --needs-you'}}]}}
@@ -54,7 +54,7 @@ def test_options(tmp: Path) -> None:
 def test_whole_b840(tmp: Path) -> None:
     fake_run(tmp)
     eq(Q.ask_of(LONG, 'u1'), {'id': 'u1', 'question': LONG_Q, 'options': [
-        {'name': 'Attach both videos', 'rec': True}, {'name': 'Leave the item as it is', 'rec': False}]}, 'the whole question')
+        {'name': 'Attach both videos', 'rec': True}, {'name': 'Leave the item as it is', 'rec': False}], 'page': LINK}, 'the whole question')
     plain = ('word ' * 100).strip() + '?'
     eq(Q.decide_question(f'DECIDE: {plain}'), plain, 'over 240, with no bracket')
     old = Q.cut_question(Q.decide_question(LONG))
