@@ -360,7 +360,7 @@ document.activeElement = box;
 window.scrollY = 90; vv(420, 260); out.open = [app(), left(), window.scrollY];
 vv(420, 0, 'scroll'); out.panned = [app(), left()];
 vv(380, 10); out.taller = [app(), left()];
-vv(800, 24); out.closed = [app(), left()];
+window.scrollY = 120; vv(800, 24); out.closed = [app(), left(), window.scrollY];
 S.pin = false; b.scrollTop = 300; vv(420, 260); out.up = b.scrollTop; vv(800, 0);
 VVS.scale = 2; vv(400, 50); out.zoom = app(); VVS.scale = 1; vv(800, 0);
 document.activeElement = null; vv(420, 0); out.noField = app(); vv(800, 0);
@@ -444,7 +444,7 @@ def test_keyboard_b160(tmp: Path) -> None:
     eq(got.get('open'), [['420px', '260px', True], 0, 0], 'open: .app has the height and place, the chat stays at its end, the document is scrolled back')
     eq(got.get('panned'), [['420px', '0px', True], 0], 'a pan moves .app with it')
     eq(got.get('taller'), [['380px', '10px', True], 0], 'a taller keyboard too')
-    eq(got.get('closed'), [off, 0], 'closed: back to normal, still at the end, whatever offsetTop Safari left')
+    eq(got.get('closed'), [off, 0, 0], 'closed: back to normal, still at the end, whatever offsetTop or scroll Safari left (B160a: taps land where things are drawn)')
     eq(got.get('up'), 300, 'a chat scrolled up stays where it was')
     eq((got.get('zoom'), got.get('noField')), (off, off), 'neither a pinch zoom nor a short window with no field in focus is a keyboard')
     eq(got.get('field'), [['420px', '260px', True], 228], 'a field in a view is scrolled above the keyboard')

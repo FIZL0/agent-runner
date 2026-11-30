@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: on an iPhone, after a reply is sent and the keyboard closes, taps land where things are drawn again: the page's leftover scroll is put back (B160a)
+
 ## 0.98.0 (2026-11-30)
 
 - Added: the run page's Scheduled list on Home and Plan: the tasks that wait for a date, soonest first, with Start now, Change date and Drop on each row (F595).

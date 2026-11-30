@@ -28,7 +28,7 @@ function kbFit(){
   const top=h||moving?Math.max(0,Math.round(VV.offsetTop)):0;
   app.classList.toggle('kb',!!h);
   app.style.height=h?h+'px':'';app.style.top=h||top?top+'px':'';
-  if((h||moving)&&window.scrollY)window.scrollTo(0,0);  // Safari scrolls even a locked document to show the box
+  if(window.scrollY)window.scrollTo(0,0);  // Safari scrolls even a locked document to show the box; B160a: and leaves it scrolled when the keyboard closes after a send, so taps land below what is drawn
   if(!changed)return;
   if(h&&!kbAsk)kbAsk=setInterval(kbFit,KB_ASK);
   if(!h){clearInterval(kbAsk);kbAsk=0}
