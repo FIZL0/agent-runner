@@ -68,5 +68,22 @@ def test_items():
             ot._dir = old
 
 
+def test_keep_without_state():
+    """B920: `done` runs with state.C unset; storing the options must not crash."""
+    from agent_runner import state
+    with tempfile.TemporaryDirectory() as t:
+        c = Conf(Path(t))
+        old, state.C = state.C, None
+        try:
+            outcome.on_done(c, 'B523', 'B523 no way\nresult: not possible')
+            r = json.loads(c.notes('outcome', 'B523.json').read_text())
+            root = c.notes('option-tasks', 'x').parent
+            eq(len(option_tasks.stored(r['question'], root=root)), 3, 'options stored under c notes')
+            outcome.close('outcome-B523', c)
+            eq(option_tasks.stored(r['question'], root=root), {}, 'close drops them')
+        finally:
+            state.C = old
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_parse, test_items]))
+    sys.exit(report([test_parse, test_items, test_keep_without_state]))
