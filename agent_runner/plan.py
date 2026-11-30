@@ -3058,7 +3058,7 @@ def _p_confirm(a, x):
     from agent_runner import ready
     from agent_runner import outcome
     if outcome.task_of(a.id):  # F570: Accept as is
-        return x.say(outcome.close(a.id, x.c))
+        return x.say(outcome.close(a.id, x.c, _text(a)))
     if ready.task_of(a.id):  # F445b: Looks good
         return x.say(ready.good(a.id, x.c))
     t = _ask_or_parked(a.id, x.todo)[1]  # a concept's build: approving it says when it is too big (F177)

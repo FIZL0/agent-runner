@@ -19,6 +19,7 @@ from agent_runner import plan as P
 from agent_runner import state as S
 
 SAID = {'CONFIRM': 'Check this', 'DECIDE': 'Choose', 'CONCEPT': 'Choose', 'PITCH': 'Choose', 'BLOCKED': 'Do this',
+        'OUTCOME': 'Choose',
         'TOOL': 'Do this', 'PR': 'Review this', P.STUCK: 'Stuck'}  # what is wanted, in everyday words
 FILE_MAX = 64 * 1024        # an asks file larger than this is not read
 LINK_MAX, CMD_MAX, MATCH_MAX, INPUTS_MAX = 1000, 2000, 200, 12  # F175
@@ -633,6 +634,13 @@ def detail(label: str, tid: str, ask: str, title: str, text: str) -> dict:
         why, lead, steps, expect, notes = w['why'], w['lead'], w['steps'], d.get('expect') or w['expect'], w['notes']
         summary = d.get('summary') or (steps or why or expect or [ask])[0]
     shots = d.get('shots') or []
+    if label == 'OUTCOME' and S.C:  # B941: the agent's line, its answers as choices
+        from agent_runner import outcome
+        card = outcome.card(S.C, outcome.task_of(tid)) if outcome.task_of(tid) else {}
+        if card:
+            summary, steps, expect, notes = card['summary'] or ask, [], [], []
+            lead = [x for x in (card['said'] and f'The agent said: {card["said"]}',
+                                card['idea'] and f'Next idea: {card["idea"]}') if x]
     shots = shots + [s for s in named_shots(text) if s['path'] not in {x['path'] for x in shots}]
     return {'said': SAID.get(label, label), 'title': P.short_title(title, sys.maxsize) if title else tid,
             'where': d.get('where') or place(ask), 'summary': summary, 'question': question,
