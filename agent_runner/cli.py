@@ -306,7 +306,9 @@ def main(argv: list[str] | None = None) -> int:
         print(settings_reference(), end='')
         try:
             print(settings_in_force(toplevel()), end='')  # F574: each set value and its source
-        except (SystemExit, Exception):  # noqa: BLE001 - outside a repo the reference is all
+        except SystemExit as e:  # a settings file that does not read: say so
+            print(f'# Set here: unreadable: {e}')
+        except Exception:  # noqa: BLE001 - outside a repo the reference is all
             pass
         return 0
     if cmd == 'help' and rest[:1] == ['order']:

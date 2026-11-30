@@ -688,6 +688,8 @@ def setting_sources(root: Path) -> dict[tuple[str, str], str]:
         for t, keys in data.items():
             if isinstance(keys, dict):
                 out.update({(t, k): side for k in keys})
+    if os.environ.get('AGENT_RUNNER_HOME'):
+        out['run', 'home'] = 'env'
     return out
 
 
@@ -698,9 +700,10 @@ def settings_in_force(root: Path) -> str:
         return ''
     c = Config(root)
     lines = ['# Set here (source: repo = runner.toml, device = ~/.config/agent-runner/runner.toml, '
-             'local = runner.local.toml):']
+             'local = runner.local.toml, env = AGENT_RUNNER_HOME):']
     for (t, k), side in sorted(src.items()):
-        v = c.raw.get(t, {}).get(k) if isinstance(c.raw.get(t), dict) else None
+        v = os.environ['AGENT_RUNNER_HOME'] if side == 'env' else \
+            c.raw.get(t, {}).get(k) if isinstance(c.raw.get(t), dict) else None
         lines.append(f'[{t}] {k} = {_toml_value(v)}  # {side}')
     return '\n'.join(lines) + '\n'
 
