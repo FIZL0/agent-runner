@@ -233,6 +233,7 @@ DEFAULTS: dict = {
                                 # audit and the run is idle; true: every 50; false: off
         'audit_tokens': 1_000_000,  # tokens (as task_tokens counts them) an audit's session may use; past it, it lands
                                 # what it found; 0 = no cap
+        'audit_lenses': [],     # F576: what an audit also looks for: "assumptions", "bad calls", "clashes", "slop"; [] = today's audit
         'batch_max': 16,        # finished branches waiting for the merge go in together under one gate run, at
                                 # most this many (the rest take the next one); 0 = no cap, 1 = no batching
         'max_unmerged': 32,     # past this many finished tasks waiting for the merge, each half batch more holds one
@@ -936,7 +937,7 @@ class Config:
         if problem := setting_problem('git', 'pr', self.raw['git']['pr']) or both_problem(self.raw) or \
                 setting_problem('git', 'pr_max', self.raw['git']['pr_max']):  # F419, F420
             raise SystemExit(f'agent-runner: {problem}')
-        for k in ('approve', 'approve_wait', 'approve_batch', 'approve_diff_lines', 'releases', 'split_files', 'auto_audit', 'audit_tokens'):  # F98, F193, F200b, F417
+        for k in ('approve', 'approve_wait', 'approve_batch', 'approve_diff_lines', 'releases', 'split_files', 'auto_audit', 'audit_tokens', 'audit_lenses'):  # F98, F193, F200b, F417
             if problem := setting_problem('run', k, self.run[k]):
                 raise SystemExit(f'agent-runner: {problem}')
         if not (isinstance(self.run['remote'], bool) or self.run['remote'] == 'auto'):

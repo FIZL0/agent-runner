@@ -290,6 +290,28 @@ def test_cap(tmp: Path):
     eq((ended, look('R7', 1200), look('R7', 1300)), ([], ([], []), ([], [99999999])), 'ended when it goes on')
 
 
+def test_lenses(tmp: Path):
+    print('audit_lenses: the prompt names only the chosen lenses; an unknown one is refused')
+    repo = project(tmp, lines=['R7** (audit) look | files: plan/audits/**'])
+    eq(CF.DEFAULTS['run']['audit_lenses'], [], 'none by default')
+    said = brief.prompt_for('R7', 1, 1, repo, 'main')
+    for k in A.LENSES:
+        check(A.LENSES[k] not in said, f'{k}: not by default')
+    for k in A.LENSES:
+        with mock.patch.dict(R.C.run, {'audit_lenses': [k]}):
+            said = brief.prompt_for('R7', 1, 1, repo, 'main')
+        check(A.LENSES[k] in said, f'{k} in the prompt')
+        check(all(A.LENSES[o] not in said for o in A.LENSES if o != k), f'{k} alone')
+    eq(CF.setting_problem('run', 'audit_lenses', ['slop', 'clashes']), '', 'known lenses')
+    has(CF.setting_problem('run', 'audit_lenses', ['vibes']), r'no lens', 'unknown refused')
+    (repo / 'runner.toml').write_text('[run]\naudit_lenses = ["nope"]\n', encoding='utf-8')
+    try:
+        CF.Config(repo)
+        check(False, 'unknown lens refused by the config')
+    except SystemExit as e:
+        has(str(e), r'audit_lenses', 'by the config')
+
+
 def in_tmp(f):
     def go():
         with tempfile.TemporaryDirectory() as d:
@@ -300,4 +322,4 @@ def in_tmp(f):
 
 if __name__ == '__main__':
     raise SystemExit(report([in_tmp(f) for f in (test_trigger, test_dropped, test_busy, test_off, test_scope, test_brief,
-                                                 test_model, test_cap)]))
+                                                 test_model, test_cap, test_lenses)]))
