@@ -472,8 +472,7 @@ def control_kept_sid(n: int) -> str:
         return ''
 
 
-def control_open(n: int, ask: str = '', images: list[str] | tuple = (),
-                 reopen: bool = False) -> tuple[str, bool, list[str]]:
+def control_open(n: int, ask: str = '', images: list[str] | tuple = (), reopen: bool = False) -> tuple[str, bool, list[str]]:
     """(session id, resume?, argv) control session `n` starts with (`control N`). A fresh session gets the name the runner gives it
     (F32: never an earlier session N's or a task's) and, opened for an ask, the one-ask mark (F56). B121:
     `reopen` resumes session N's kept conversation under the name it had (`reopen_name`)."""
