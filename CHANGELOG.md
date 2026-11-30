@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: the run page's Scheduled list on Home and Plan: the tasks that wait for a date, soonest first, with Start now, Change date and Drop on each row (F595).
+
 - Changed: a task that waits for a date is no longer a false "has not passed in 3 days" item under Needs you; it is in a Scheduled list (the snapshot's `scheduled`, and a `scheduled:` line in `status`), and only a date gone by with the task still waiting is under Needs you, as "was due Dec 3 but has not started" (F586).
 
 - Changed: Settings has two tabs, This machine (every project on this machine, on normal setting rows) and This project with a Shared or Local switch; each row's marker shows which file wins (F591).

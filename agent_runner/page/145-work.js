@@ -10,7 +10,7 @@ function workNowIds(){
 /* the Queue's rows a Now row already shows are left out of Up next */
 const workUpNext=(qs,now)=>qs.filter(q=>q.release||q.placeholder||!now.has(q.id));
 /* F487 (concept K26, option A): every section folds; these start open, Parked closed */
-const WORK_OPEN={now:1,prs:1,upnext:1,landed:1};
+const WORK_OPEN={now:1,prs:1,upnext:1,scheduled:1,landed:1};
 const workIsOpen=k=>{const o=(S.workOpen||{})[k];return o===undefined?!!WORK_OPEN[k]:!!o};
 /* a folded section: its head is a fold, as a row's (S.workOpen[k]) */
 function workFold(k,name,n,h){
@@ -28,6 +28,7 @@ function workHTML(qs,pk,sh,shOb){
   const secs=[['now','Now',0,nowRows?card(nowRows,'','data-k="working"'):emptyCard('No agent is working.')],
     prs.length&&['prs','Pull requests',prs.length,card(prs.map(prRow).join(''),'','data-k="prs"')],
     ['upnext','Up next',up.length,up.length?up.map(queueCard).join(''):emptyCard('The queue is empty.'),newReleaseCard(),obCards(x=>obActs(x,'queue')||(x.grip||x.waitset)&&x.state==='failed')],
+    typeof scheduledCard==='function'&&(S.snap.scheduled||[]).length&&['scheduled','Scheduled',scheduledRows().length,scheduledCard()||emptyCard('Nothing is scheduled.')],  // F595
     ['landed','Landed',land.length,land.length?card(land.map(x=>histRow(x,'landed')).join(''),'','data-k="landed"'):emptyCard('Nothing has landed yet.')],
     parked&&['parked','Parked',pk.length+sh.length,parked]].filter(Boolean);
   const jump=`<div class="workjump" role="navigation" aria-label="Sections">${secs.map(([k,name])=>`<button class="chip${S.workJump===k?' on':''}" data-workjump="${k}"${S.workJump===k?' aria-current="true"':''}>${esc(name)}</button>`).join('')}</div>`;

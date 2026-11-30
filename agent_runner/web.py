@@ -78,6 +78,7 @@ from agent_runner import state as S
 from agent_runner import ui_model as U
 from agent_runner import web_actions  # noqa: F401  F460a: its actions join U.ACTIONS
 from agent_runner import web_push  # F524
+from agent_runner import web_scheduled  # noqa: F401  F595: its actions join U.ACTIONS
 from agent_runner import speech_install  # F521
 from agent_runner import passkey  # F528
 from agent_runner import access  # F525a
