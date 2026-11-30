@@ -275,12 +275,13 @@ def record_landed(tid: str, branch: str, base: str, merged: str, M) -> None:
     git('update-ref', '-d', M.PARTIAL + tid)
     for h in git('for-each-ref', '--format=%(refname)', f'{M.HELD}{tid}/', f'{M.FIXED}{tid}/').stdout.split():
         git('update-ref', '-d', h)
+    title = P.titles(C.done, C.todo, width=200).get(tid, '')  # B918: the event keeps it once the plan line is gone
     land_tick(tid, merged)
     line = next((l for l in plan_text(branch) if f'**{tid}**' in l), '')
     state = 'blocked' if line.startswith('- [~]') else 'part' if line else 'ticked'
     msg = f'{tid}: merged, {state}' + (f'; SUSPECT, recheck: {sus}' if (sus := M.suspect(base, merged)) else '')
     note(msg)
-    log(msg, EV_PART if state == 'blocked' else EV_LANDED, tid)
+    log(msg, EV_PART if state == 'blocked' else EV_LANDED, tid, **({'title': title} if title else {}))
     reopen_landed(branch, tid)  # before the push, so the reopen goes out with the merge
     keep_landed()
 
