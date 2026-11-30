@@ -1246,6 +1246,7 @@ def run_pty(argv: list[str], cwd: str, env: dict, marker: Path, logfile: Path | 
         if code is None:
             code = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
         if out:
+            out.write(logged.end())
             out.close()
         viewers.close()
         os.close(fd)
@@ -1295,6 +1296,7 @@ def run_conpty(argv: list[str], cwd: str, env: dict, marker: Path, logfile: Path
             pty.close()  # before the viewers: the console's last words go to them too
         viewers and viewers.close()
         if out:
+            out.write(logged.end())
             out.close()
         marker.unlink(missing_ok=True)
     return code, pty.pid

@@ -191,7 +191,10 @@ def test_unlogged() -> None:
         log = b''.join(u.feed(stream[i:i + step]) for i in range(0, len(stream), step))
         eq(log, start + b'> hi\r\n', f'read {step} bytes at a time')
         check(log.count(b'started session') == 1, 'the start line once')
-    eq(A.Unlogged().feed(b'a\x1b]7x'), b'a\x1b]7x', 'a like start held then kept')  # held until more comes
+    u = A.Unlogged()
+    eq([u.feed(b'a\x1b]77'), u.end()], [b'a', b'\x1b]77'], 'a like start is held, and kept as the session ends')
+    u = A.Unlogged()
+    eq(u.feed(A.REDRAW_START + b'x' * A.REDRAW_MOST + b'tail'), b'tail', 'a redraw whose end never comes: logged again')
 
 
 def main() -> int:
