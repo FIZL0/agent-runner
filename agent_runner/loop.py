@@ -980,7 +980,7 @@ class Run:
                 log(f'slot {n}: {task[0]} stopped because {fb[1]}; it goes on in this slot with {fb[0]}, '
                     f'the next in [models] fallback')
                 return True
-            if (why := cut_off(sid)) and n <= self.slots:
+            if (why := cut_off(sid) or cap_hold.suspended_why(task[0])) and n <= self.slots:
                 if resumes(n, sid) < RESUMES_MAX:
                     # its worktree stays as the session left it, on task/<ID>: the resume goes on there
                     queue_resume(task[0], n, sid, why)

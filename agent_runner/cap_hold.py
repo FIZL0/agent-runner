@@ -166,7 +166,7 @@ def suspend_capped(procs: dict, running: dict, now: float | None = None) -> list
         tid = running[n][0]
         if suspended_mark(tid).exists() or ((m := finished_mark(n)) and m.exists()):
             continue
-        if not (text := FB.cap_text(sid)):
+        if not (text := FB.cap_text(sid) or FB.pane_cap(n)):  # B906: or the limit menu sits in its pane
             continue
         suspend(n, tid, sid, pid, text, now)
         out.append(tid)
@@ -187,6 +187,12 @@ def suspended_until(tid: str, now: float | None = None) -> float | None:
         suspended_mark(tid).unlink(missing_ok=True)
         return None
     return until
+
+
+def suspended_why(tid: str) -> str:
+    """B906: why the reap resumes task `tid` though its transcript shows no cut-off: it was suspended at the usage
+    limit (its pane's limit menu, say); '' when it was not."""
+    return 'suspended at the usage limit' if suspended_until(tid) is not None else ''
 
 
 def until_words(until: float, now: float) -> str:

@@ -274,6 +274,33 @@ def cap_text(sid: str) -> str:
     return text[:200] or 'usage limit'
 
 
+# B906: Claude Code's usage-limit menu, as the pane shows it ("You've hit your limit · resets 4am" over "1. Stop
+# and wait for limit to reset / 2. Upgrade your plan"): it can sit there with no API error in the transcript
+PANE_CAP = re.compile(r"(?:you'?ve hit your (?:\S+ )?limit|usage limit reached|limit reached)[^\n]*"
+                      r"|stop and wait for (?:the )?limit to reset", re.I)
+ANSI = re.compile(r'\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][0-9A-Za-z]|\x1b[=>]')
+PANE_TAIL = 16384  # bytes of the slot log read for the menu
+
+
+def pane_cap(n: int) -> str:
+    """The usage-limit menu slot n's pane shows now: its limit line ('usage limit' when only the menu's choice
+    shows); '' otherwise. Only the current session's part of the log counts (after its last `===` header line)."""
+    try:
+        with open(state.C.notes(f'slot{n}.log'), 'rb') as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - PANE_TAIL))
+            raw = f.read().decode('utf-8', 'replace')
+    except (OSError, AttributeError, TypeError):
+        return ''
+    raw = raw[raw.rfind('\n=== ') + 1:] if '\n=== ' in raw else raw
+    text = ANSI.sub(' ', raw).replace('\r', '\n')
+    hits = [m[0] for m in PANE_CAP.finditer(text)]
+    if not hits:
+        return ''
+    line = next((h for h in reversed(hits) if 'wait for' not in h.lower()), '')
+    return ' '.join(line.split())[:200] or 'usage limit'
+
+
 def limit_of(d: dict) -> tuple[str, float | None] | None:
     """B170: (text, reset epoch or None) when transcript entry `d` is a usage-limit error, read from the error's own
     fields (its words only from a Claude Code that wrote none); None otherwise. The reset: the error's `resetsAt`,

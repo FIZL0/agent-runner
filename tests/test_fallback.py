@@ -185,7 +185,45 @@ def test_pinned_login():
            'then the next free one')
 
 
+def test_pane_limit_menu():
+    """B906: a slot whose pane shows Claude Code's usage-limit menu, with no API error in its transcript, is
+    suspended until the reset (then resumed), not left stalled; an earlier session's menu does not count."""
+    import datetime as dt
+    from agent_runner import cap_hold
+    notes = TMP / 'pane'
+    notes.mkdir(exist_ok=True)
+    log = notes / 'slot1.log'
+    log.write_text('\n=== 2026 B1 session s0\n\x1b[1mYou\'ve hit your limit · resets 2am\x1b[0m\n'
+                   '\n=== 2026 B1 resume s1\nworking...\n')
+    now = dt.datetime.now().replace(hour=1, minute=0, second=0, microsecond=0).timestamp()
+    ended, old = [], state.C
+    try:
+        state.C = SimpleNamespace(notes=lambda n='': notes / n, root='/proj', run={})
+        eq(FB.pane_cap(1), '', "an earlier session's menu does not count")
+        with open(log, 'a') as f:
+            f.write("\x1b[2K\x1b[31mYou've hit your limit · resets 4am\x1b[0m\r\n What do you want to do?\r\n"
+                    " \x1b[36m❯ 1. Stop and wait for limit to reset\x1b[0m\r\n   2. Upgrade your plan\r\n")
+        eq(FB.pane_cap(1), "You've hit your limit · resets 4am", 'the menu is read from the pane')
+        eq(FB.pane_cap(2), '', 'a slot with no log shows none')
+        with mock.patch.object(FB, 'cap_text', lambda sid: ''), \
+                mock.patch('agent_runner.slots.entries', lambda sid, skip_bad=True: []), \
+                mock.patch('agent_runner.plat.alive', lambda pid: True), \
+                mock.patch('agent_runner.plat.terminate', ended.append), \
+                mock.patch('agent_runner.config.finished_mark', lambda n: None), \
+                mock.patch.object(cap_hold, 'release_devices', lambda tid: []), \
+                mock.patch.object(state, 'log', lambda *a, **k: None):
+            eq(cap_hold.suspend_capped({1: (77, 's1', 0)}, {1: ('B1', '', set(), set())}, now), ['B1'],
+               'the slot at the limit menu is suspended, not left stalled')
+            eq(ended, [77], 'its session is ended')
+            until = cap_hold.suspended_until('B1', now)
+            eq(dt.datetime.fromtimestamp(until).strftime('%H:%M'), '04:00', 'until the reset the menu names')
+            with mock.patch.object(cap_hold, 'suspended_until', lambda tid, now=None: until):
+                check(cap_hold.suspended_why('B1'), 'the reap resumes it though its transcript shows no cut-off')
+    finally:
+        state.C = old
+
+
 if __name__ == '__main__':
     sys.exit(report([test_keys, test_same_provider_first, test_then_chain_local_last, test_new_task_free_login,
                      test_all_capped_waits, test_one_login_unchanged, test_other_login_usage, test_login_usage_kept,
-                     test_pinned_login]))
+                     test_pinned_login, test_pane_limit_menu]))
