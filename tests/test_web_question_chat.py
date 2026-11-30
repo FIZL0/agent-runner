@@ -166,5 +166,24 @@ def test_one_builder(tmp: Path) -> None:
     check(src['023-question.logic.js'].count('questionOptionsHTML(') == 2 and 'conceptQuestionHTML(' in src['024-questionchat.logic.js'],
           'both chat question cards go through the builder')
 
+def test_concept_pick(tmp: Path) -> None:
+    """F582: an option tapped on a chat question about a concept approves that option on the concept's item too."""
+    out = run(tmp, """live({...ASK, frame: 'concept/K31', concept: 'K31'}); pick(1); await pass(6000);
+      say(sent.map(x => [x.name, x.args])); sent.length = 0; S.ob = []; live({...ASK, id: 'u2'}); pick(0, 'u2'); await pass(6000); say(sent.map(x => x.name));""")
+    if out is None:
+        return
+    eq(out[0][0], [['chat_to', {'text': 'Small & flat', 'to': 'c1'}], ['concept_pick', {'concept': 'K31', 'text': 'Small & flat'}]],
+       'the chat gets the answer, and the concept item is approved with it')
+    eq(out[1][0], ['chat_to'], 'a question about no concept approves nothing')
+    from agent_runner import ui_model as U
+    got = []
+    with mock.patch.dict(U.__dict__, {'need_label': lambda t: 'CONCEPT' if t == 'K31' else '',
+                                      'answer': lambda t, x, button=False: got.append((t, x, button)) or {'ok': True}}):
+        U.concept_pick('K31', 'Small')
+        r = U.concept_pick('K32', 'Small')
+    eq(got, [('K31', 'Small', True)], 'concept_pick answers the item as its own button does (plan confirm on it)')
+    check(r['ok'] and not got[1:], 'a concept no longer waiting is left alone')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(f) for f in (test_mark, test_send, test_other_question, test_typed, test_command, test_reload, test_talked_about, test_called, test_options_page, test_one_builder)]))
+    raise SystemExit(report([in_tmp(f) for f in (test_mark, test_send, test_other_question, test_typed, test_command, test_reload, test_talked_about, test_called, test_options_page, test_one_builder, test_concept_pick)]))

@@ -102,6 +102,8 @@ async function questionSend(n,h){
   const text=h.of?questionAnswered(h.of,h.name):h.name;  // F192b2: of several, it names its question, so the others stay open
   it.cid=outbox('chat_to',{text,to:n,...(FD.n===n&&FD.foot&&FD.foot.text?{unsent:true}:{})},{text,key:n,say:`To ${threadTitle(n)}: ${h.name}`}).cid;
   QN.sent.set(n,it);
+  const con=(ask||h.of||{}).concept;  // F582: a question about a concept: the pick approves that option on its item too
+  if(con)outbox('concept_pick',{concept:con,text:h.name},{say:`${con} · approved “${h.name}”`,done:`${con} approved: ${h.name}`});
   moved();
 }
 /* F192d2: an option with stored tasks queues them at once (POST /queue, F192d1), with no message sent to the chat; the chat

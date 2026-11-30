@@ -11,7 +11,7 @@ const needLab=n=>{const d=needD(n);return d.said+(d.where?` · ${d.where}`:'')};
 /* B793a: the heading is what is asked (a DECIDE's question, the rest's summary), whole, with the task's title small under it ('' when it adds nothing) */
 const needAsk=n=>{const d=needD(n);return d.question||d.summary||d.title};
 const needSame=s=>String(s||'').replace(/[`.]+(?=\s|$)|`/g,'').trim().toLowerCase();  // a title has no quote marks or full stop
-const needTitle=n=>{const d=needD(n);if(needText(n)&&needWho(n))return needWho(n);return d.title!==n.id&&needSame(d.title)!==needSame(needAsk(n))?d.title:''};
+const needTitle=n=>{const d=needD(n);if(needText(n)&&needWho(n))return needWho(n);return d.title!==n.id&&!needSame(needAsk(n)).includes(needSame(d.title))?d.title:''};  // F582: no title the question already says
 /* B809c: a control session's question has the message that explains it (detail.text): card and popup say it, and the
    session's name and project stand where the title does. An item without one has none of this */
 const needText=n=>needD(n).text||'';

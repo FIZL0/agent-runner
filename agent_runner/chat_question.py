@@ -39,6 +39,8 @@ def ask_of(text: str, uuid: str = '', bare: bool = False) -> dict | None:
         from agent_runner.ui_model import concept_copy
         if k := next((k for k in re.findall(r'\bK\d+[a-z0-9]*\b', q or '') if concept_copy(k)), ''):
             out['frame'] = f'concept/{k}'
+    if (k := out.get('frame', '')[len('concept/'):]) and re.fullmatch(r'K\d+\w*', k):
+        out['concept'] = k  # F582: a tap on an option approves that concept's item too (`ui_model_need.concept_pick`)
     return out
 
 
