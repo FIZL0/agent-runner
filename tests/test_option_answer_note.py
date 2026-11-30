@@ -51,10 +51,11 @@ def test_tap_queues_and_notes_f535(tmp: Path) -> None:
         UC.chat_to('lost', to='c3')
         UC.chat_to('go on', to='c3')
         UC.chat_to('and more', to='c3')
-    sent = sent[1:]
-    eq(sent[0], ('c3', f'(Answered "{q}": Yes, queued F901, F902)\ngo on'), 'the next message carries the answer')
-    eq(sent[1], ('c3', 'and more'), 'once only')
-
+    sent = sent[2:]  # the first send of the answer failed, so it was kept for the next message
+    eq(sent[0], ('c3', f'(Answered "{q}": Yes, queued F901, F902)'), 'bug1: the answer goes as its own turn')
+    eq(sent[1], ('c3', 'go on'), 'bug1: the typed words go as they are, not glued onto the answer')
+    eq(sent[2], ('c3', 'and more'), 'once only')
+    eq(len(sent), 3, 'no other turn')
 
 if __name__ == '__main__':
     raise SystemExit(report([in_tmp(test_tap_queues_and_notes_f535)]))
