@@ -81,8 +81,8 @@ function attView(src){
   const v=document.createElement('div');v.className='attview';v.setAttribute('role','dialog');v.setAttribute('aria-label','Picture');
   v.innerHTML=`<img src="${esc(src)}" alt="">`;document.body.append(v);
   history.pushState({attview:1},'');
-  const shut=back=>{if(!v.isConnected)return;v.remove();removeEventListener('popstate',pop);document.removeEventListener('keydown',key,true);if(!back&&history.state&&history.state.attview)history.back()};
+  const shut=back=>{if(!v.isConnected)return;v.remove();removeEventListener('popstate',pop);removeEventListener('keydown',key,true);if(!back&&history.state&&history.state.attview)history.back()};
   const pop=()=>shut(true), key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();shut()}};
-  addEventListener('popstate',pop);document.addEventListener('keydown',key,true);v.addEventListener('click',()=>shut());
+  addEventListener('popstate',pop);addEventListener('keydown',key,true);v.addEventListener('click',()=>shut());
 }
-document.addEventListener('click',e=>{const i=e.target.closest&&e.target.closest('.atts .att img');if(!i)return;e.preventDefault();e.stopPropagation();attView(i.src)},true);
+addEventListener('click',e=>{const i=e.target.closest&&e.target.closest('.atts .att img');if(!i)return;e.preventDefault();e.stopPropagation();attView(i.src)},true);
