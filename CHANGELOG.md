@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the Work page no longer pans sideways on an iPhone: a wide card no longer stretches the page's column past the screen (B944)
 - Fixed: on an iPhone, after a reply is sent and the keyboard closes, taps land where things are drawn again: the page's leftover scroll is put back (B160a)
 
 ## 0.98.0 (2026-11-30)

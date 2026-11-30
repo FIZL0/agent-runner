@@ -5,7 +5,7 @@
 .icon:hover{background:var(--bubble)}
 .top .title{flex:1;min-width:0;text-align:center;font-weight:500;font-size:var(--fs-b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .body{position:relative;flex:1;overflow:auto;min-height:0;overflow-anchor:none;overscroll-behavior:contain}
-.col{max-width:720px;margin:0 auto;padding:6px 16px 24px;display:grid;gap:12px}
+.col{max-width:720px;margin:0 auto;padding:6px 16px 24px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}  /* B944: the one column never grows past the screen for a wide child */
 .greet{font:400 30px/1.2 var(--serif);text-align:center;margin:18px 0 6px;display:flex;align-items:center;justify-content:center;gap:10px}
 .greet .logo{width:30px;height:30px;font-size:var(--fs-b)}
 .sec{font-size:var(--fs-m);color:var(--muted);margin-top:10px;display:flex;align-items:center;gap:8px}
