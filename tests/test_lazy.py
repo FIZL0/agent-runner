@@ -295,7 +295,8 @@ def test_sheets_above_key_bar():
 
 UI_DRIVER = r"""<script>(async()=>{const out={},wait=ms=>new Promise(r=>setTimeout(r,ms||50));try{
 takeSnap(JSON.parse(JSON.stringify(FAKE)));render(true);await wait();store.set('ui:look','{"theme":"gone-theme","layout":7,"keybar":"x"}');out.stale=uiLook();
-const b=document.createElement('button');b.className='btn';b.dataset.sheet='ui';b.textContent='Look and layout';$('body').appendChild(b);b.click();
+const sv=$('sidein').querySelector('[data-view="settings"]');if(sv)sv.click();else{S.view='settings';render(true)}await wait(200);let b=document.querySelector('[data-sheet="ui"]');out.real=!!b;  // Settings draws its button once its settings load; this stub has none
+if(!b){b=document.createElement('button');b.className='btn';b.dataset.sheet='ui';$('body').appendChild(b)}b.click();
 await wait(900);const s=$('sheet');s.getAnimations().forEach(a=>a.finish());const r=s.getBoundingClientRect();
 const sel=s.querySelector('select[data-uiset="theme"]');out.open=s.classList.contains('open');out.h=r.height;out.top=r.top;out.vh=innerHeight;
 out.head=(s.querySelector('h2')||{}).textContent;out.themes=sel?[...sel.options].map(o=>o.value):null;
