@@ -3479,6 +3479,8 @@ def _p_add(a, x):
         print(f'{PROG}: warning: {why}', file=sys.stderr)
 
     tid = add(kind, text, w[0], (w[1:] or [None])[0], pri=pri, alone_=bool(solo), split_c=x.c)
+    from agent_runner import control_settled  # F450: the chat that queued it shows it on its task card
+    control_settled.queued(x.c, [tid])
     msg = f'added {tid}' + (f' ({pri})' if pri else '') + (' (alone: nothing starts beside it)' if solo else '')
     if fam and family_end(kind):  # B196: the parent is split now
         end_split_hold(kind)
