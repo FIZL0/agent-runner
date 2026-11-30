@@ -432,7 +432,8 @@ def since_text(log_lines: list[str], start: dt.datetime, titles: dict[str, str],
 
 
 def _since_events(log_lines: list[str], start: dt.datetime, titles: dict[str, str], now: dt.datetime,
-                  since_mark: bool) -> tuple[str, str | None]:
+                  since_mark: bool, outcomes=None) -> tuple[str, str | None]:
+    outcomes = _landed_outcomes() if outcomes is None else outcomes
     out, last = [], None
     for l in log_lines:
         if not (stamp := event_stamp(l)):
@@ -444,7 +445,8 @@ def _since_events(log_lines: list[str], start: dt.datetime, titles: dict[str, st
             continue
         last = stamp
         if e := since_event(l, titles):
-            out.append(f'  {when(e[0], now)}  {e[2]}')
+            gist = outcomes.get(e[1]) if e[1] and as_event(l)['kind'] == EV_LANDED else ''
+            out.append(f'  {when(e[0], now)}  {e[2]}' + (f': {gist}' if gist else ''))  # F571
     head = f'since {when(start.isoformat(timespec="seconds"), now)}' + (' (your last look)' if since_mark else '')
     return (f'{head}:\n' + '\n'.join(out) if out else f'nothing new {head}'), last
 
@@ -461,12 +463,13 @@ DIGEST_MORE = 'more: ask for the full list'
 
 
 def since_digest(log_lines: list[str], start: dt.datetime, titles: dict[str, str], now: dt.datetime,
-                 since_mark: bool = False, cap: int = DIGEST_CAP) -> tuple[str, str | None]:
+                 since_mark: bool = False, cap: int = DIGEST_CAP, outcomes=None) -> tuple[str, str | None]:
     """B88 `since`'s default: the events after `start` folded into a digest short enough to say back on a
     phone: a headline count, then one line per task with its last state under the summary's headings (Started
     and Landed newest first, Stuck), then the run's own lines (releases, a hold, its last state); run idle / stopped
     repeats and restarts fold away. At most `cap` titled lines: past that, Landed names the rest by id only (each
     landed task named once) and other groups count them, then DIGEST_MORE (B89: an ask, never a command)."""
+    outcomes = _landed_outcomes() if outcomes is None else outcomes  # F571
     tasks: dict[str, tuple[str, str, str]] = {}  # id -> (stamp, kind, phrase without its state word)
     run_lines: list[str] = []
     run_state, last = '', None
@@ -501,12 +504,13 @@ def since_digest(log_lines: list[str], start: dt.datetime, titles: dict[str, str
     if not tasks and not run_lines and not run_state:
         return f'nothing new {head}', last
     groups = [('Started', [t for t, v in reversed(tasks.items()) if v[1] == EV_STARTED]),
-              ('Landed', [t for t, v in reversed(tasks.items()) if v[1] == EV_LANDED]),
+              ('Landed', [t for t, v in reversed(tasks.items()) if v[1] == EV_LANDED and t not in outcomes]),
+              ('Not fixed', [t for t, v in reversed(tasks.items()) if v[1] == EV_LANDED and t in outcomes]),
               ('Stuck', [t for t, v in tasks.items() if v[1] in DIGEST_STUCK])]
     counts = [f'{len(ids)} {name.lower()}' for name, ids in groups if ids]
     out = [f'{head}: ' + (', '.join(counts) if counts else 'no task news')]
     room, shown = cap, {}
-    for name, ids in sorted(groups, key=lambda g: ('Stuck', 'Started', 'Landed').index(g[0])):  # the cap spares Stuck first
+    for name, ids in sorted(groups, key=lambda g: ('Stuck', 'Not fixed', 'Started', 'Landed').index(g[0])):  # the cap spares Stuck first
         shown[name] = ids[:max(room, 0)]
         room -= len(shown[name])
     cut = False
@@ -514,7 +518,8 @@ def since_digest(log_lines: list[str], start: dt.datetime, titles: dict[str, str
         if not ids:
             continue
         out.append(f'{name}:')
-        out += [f'  {tasks[t][2]}' for t in shown[name]]
+        out += [f'  {t} {titles.get(t) or ""}'.rstrip() + f': {outcomes[t]}' if name == 'Not fixed'
+                else f'  {tasks[t][2]}' for t in shown[name]]
         rest = ids[len(shown[name]):]
         if rest:
             cut = True
@@ -875,7 +880,7 @@ def slot_login(n: str) -> str:
 
 
 def status_text(up: bool, st: dict, log_lines: list[str], titles: dict[str, str], now: float, width: int = 60,
-                waiting=None, progress: str = '', wips=None, login: str = '', agent: str = '') -> str:
+                waiting=None, progress: str = '', wips=None, login: str = '', agent: str = '', outcomes=None) -> str:
     """`agent-runner status`, short enough for a phone: concepts waiting for the person's OK first, then the
     run's state, `progress` (`progress_line`, `release_line`), each slot's task, title and minutes, what is
     merging, the last few merged / blocked / parked, and usage."""
@@ -915,8 +920,62 @@ def status_text(up: bool, st: dict, log_lines: list[str], titles: dict[str, str]
     if events:
         out.append('lately:')
         out += [f'  {m[0][11:16]} {event_words(m[1], m[2], kinds)}' for m in events[-5:]]
+    out += outcome_lines(_landed_outcomes() if outcomes is None else outcomes, titles)  # F571
     use = st.get('usage') or {}
     if any(v is not None for v in use.values()):
         out.append('usage: ' + ', '.join(f'{w} {use[k]:.0f}%' for k, w in (('five_hour', 'session'), ('seven_day', 'week'))
                                          if use.get(k) is not None))
     return '\n'.join(out)
+
+
+# --- F571: tasks that landed with an outcome other than fixed ----------------------------------------------
+
+def outcome_gist(o: dict) -> str:
+    """A task outcome (F570) in a few words: 'not possible, kept Choose'; '' for a plain fixed one."""
+    res = str(o.get('result') or 'fixed')
+    checks = [c for c in o.get('checks') or [] if c]
+    if res.lower() == 'fixed':  # a fixed task shows as plain done, leftover or not (Needs you has that)
+        return ''
+    parts = [] if res in ('fixed', 'check skipped') else [res]
+    parts += [f'check skipped: {c}' for c in checks] or (['check skipped'] if res == 'check skipped' else [])
+    if o.get('leftover'):
+        parts.append(str(o['leftover']))
+    return ', '.join(parts)
+
+
+def landed_outcomes(c=None) -> dict[str, str]:
+    """F571: {task id: its outcome's gist} for each task whose kept outcome (F570) is not plain fixed."""
+    c = c or C
+    try:
+        d = c.notes('outcome', 'x').parent
+        files = sorted(d.glob('*.json'))
+    except (OSError, AttributeError):
+        return {}
+    out = {}
+    for f in files:
+        try:
+            r = json.loads(f.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            continue
+        if isinstance(r, dict) and (g := outcome_gist(r)):
+            out[f.stem] = g
+    return out
+
+
+def outcome_lines(outcomes: dict[str, str], titles: dict[str, str], ids=None) -> list[str]:
+    """F571 (status lists every kept one: an outcome's file goes once the person answers it under Needs you):
+    'Not fixed:' and one line per task, 'B523 Opening an .ipa from Files: not possible, kept Choose'."""
+    ids = [t for t in (outcomes if ids is None else ids) if t in outcomes]
+    if not ids:
+        return []
+    return ['Not fixed:'] + [f'  {t} {titles.get(t) or ""}'.rstrip() + f': {outcomes[t]}' for t in ids]
+
+
+def _landed_outcomes() -> dict[str, str]:
+    """`landed_outcomes` of the tasks ticked done (an outcome kept for a task not landed yet waits)."""
+    try:
+        from agent_runner.ready import _ticked
+        done = _ticked(C)
+    except (OSError, SystemExit, AttributeError):
+        return {}
+    return {t: g for t, g in landed_outcomes().items() if t in done}
