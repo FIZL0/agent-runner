@@ -224,16 +224,22 @@ def test_web_open():
                     raise a
                 return a
             CF._cfg.cache_clear()
+            dev = Path(t) / 'xdg'
+            (Path(t) / 'two').mkdir()
             with mock.patch.object(S, 'at_terminal', lambda: True), mock.patch.object(builtins, 'input', answer), \
-                    contextlib.redirect_stdout(io.StringIO()):
+                    mock.patch.dict('os.environ', {'XDG_CONFIG_HOME': str(dev)}), contextlib.redirect_stdout(io.StringIO()):
                 line = S.offer_web_open(root)
+                CF._cfg.cache_clear()
                 again = S.offer_web_open(root) if want else None
+                CF._cfg.cache_clear()
+                other = S.offer_web_open(repo(str(Path(t) / 'two'))) if want else None  # F590: once per machine
             CF._cfg.cache_clear()
-            f = root / CF.LOCAL
+            f = dev / 'agent-runner' / 'runner.toml'
             if want:
                 has(line, said, f'{answers}: said')
-                has(f.read_text(encoding='utf-8'), f'web_open = "{want}"', f'{answers}: written')
+                has(f.read_text(encoding='utf-8'), f'web_open = "{want}"', f'{answers}: written to the device file')
                 eq(again, None, f'{answers}: not asked once set')
+                eq(other, None, f'{answers}: a second project on this machine is not asked')
             else:
                 eq((line, f.exists()), (None, False), f'{answers}: left open')
     with tempfile.TemporaryDirectory() as t:

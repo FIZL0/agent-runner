@@ -5,6 +5,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from agent_runner import access  # noqa: E402
+import os  # noqa: E402
+
+
+def fresh_device():
+    """A device file of its own (F590 keeps the answer per machine)."""
+    os.environ['XDG_CONFIG_HOME'] = tempfile.mkdtemp(prefix='access-test-config-')
+
+
+fresh_device()
 
 fails = 0
 
@@ -42,10 +51,33 @@ with tempfile.TemporaryDirectory() as d:
     except ValueError:
         check('bad mode refused', True)
 
+fresh_device()
+with tempfile.TemporaryDirectory() as d:
+    one, two = Path(d) / 'one', Path(d) / 'two'
+    access.offer_cli(one, ask=lambda q: 'invited', say=lambda s: None)
+    check('a second project on this machine is not asked', access.offer_cli(two, ask=lambda q: 1 / 0) is None)
+    check('and has the same answer', access.mode(two) == 'invited' and not access.path(one).exists())
+    q = access.question('http://box:8770/')
+    check('the prompt is one short line', '\n' not in q and len(q) <= 80)
+    import re
+    js = (Path(access.__file__).parent / 'page' / '191-access.js').read_text()
+    line = re.search(r'<span>(.*?)</span>', js).group(1)
+    check('the popup: its question and one short line', '<b>Who can open the run page?</b>' in js and len(line) <= 60)
+
+fresh_device()
+with tempfile.TemporaryDirectory() as d:
+    old, new = Path(d) / 'old', Path(d) / 'new'
+    access.path(old).parent.mkdir(parents=True)
+    access.path(old).write_text('{"mode": "everyone"}\n')
+    check('an old access.json moves over', access.mode(old) == 'everyone' and not access.path(old).exists())
+    check('and answers for every project', access.chosen(new) and access.mode(new) == 'everyone')
+
+fresh_device()
 with tempfile.TemporaryDirectory() as d:
     root = Path(d)
     access.choose(root, 'here')  # the page answered first
     check('page answer stops the CLI question', access.offer_cli(root, ask=lambda q: 1 / 0) is None)
+    fresh_device()
     check('Ctrl-D leaves it unchosen', access.offer_cli(Path(d) / 'x', ask=lambda q: (_ for _ in ()).throw(EOFError),
                                                          say=lambda s: None) is None)
 
@@ -54,6 +86,7 @@ import json  # noqa: E402
 from _web import fake_repo, get, post  # noqa: E402
 from agent_runner import web as W  # noqa: E402
 
+fresh_device()
 with tempfile.TemporaryDirectory() as d:
     repo = fake_repo(Path(d))
     token = W.web_token()

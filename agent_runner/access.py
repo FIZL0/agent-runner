@@ -1,5 +1,6 @@
 """F525a: the sign-in mode, who may open the run page, asked once at first setup (on the run page or at the first
-`run` in a terminal, whichever answers first) and kept in .runner/access.json:
+`run` in a terminal, whichever answers first) and kept for the whole machine in the device file as [access] mode (F590;
+a project's runner.local.toml [access] mode or .runner/access.json still wins there):
 
     everyone   anyone on the network (the page's key, or a trusted network, as before)
     here       only this machine (localhost)
@@ -24,12 +25,59 @@ def path(root: Path) -> Path:
     return Path(root) / '.runner' / FILE
 
 
-def _read(root: Path) -> dict:
+def _project(root: Path) -> dict:
     try:
         got = json.loads(path(root).read_text())
         return got if isinstance(got, dict) else {}
     except (OSError, ValueError, TypeError):  # TypeError: no real root (a test's stand-in config)
         return {}
+
+
+def _device() -> str | None:
+    """F590: the answer kept for this whole machine, [access] mode in the device file."""
+    import tomllib
+    from agent_runner.device_settings import device_path
+    try:
+        got = tomllib.loads(device_path().read_text(encoding='utf-8')).get('access')
+    except (OSError, ValueError):
+        return None
+    m = got.get('mode') if isinstance(got, dict) else None
+    return m if m in MODES else None
+
+
+def _local(root: Path) -> str | None:
+    """A project's own answer in runner.local.toml ([access] mode), over the device's."""
+    import tomllib
+    try:
+        got = tomllib.loads((Path(root) / 'runner.local.toml').read_text(encoding='utf-8')).get('access')
+    except (OSError, ValueError, TypeError):
+        return None
+    m = got.get('mode') if isinstance(got, dict) else None
+    return m if m in MODES else None
+
+
+def _read(root: Path) -> dict:
+    """The mode in force: the project's runner.local.toml or .runner/access.json when set there, else the device's.
+    A project's access.json with no device answer yet moves over to the device file (F590), so it is asked once per machine."""
+    if root and (m := _local(root)):
+        return {'mode': m}
+    proj = _project(root) if root else {}
+    dev = _device()
+    if proj.get('mode') in MODES and dev is None:
+        try:
+            _write_device(proj['mode'])
+            path(root).unlink()
+        except OSError:
+            pass
+        return proj
+    if proj.get('mode') in MODES:
+        return proj
+    return {'mode': dev} if dev else {}
+
+
+def _write_device(m: str) -> None:
+    from agent_runner.device_settings import set_device
+    set_device('access.mode', m)
 
 
 def chosen(root: Path) -> bool:
@@ -46,6 +94,9 @@ def choose(root: Path, m: str) -> None:
     if m not in MODES:
         raise ValueError(f'sign-in mode must be one of {", ".join(MODES)}, not {m!r}')
     f = path(root)
+    if not f.is_file():  # F590: kept for this machine; a project's own access.json stays its own
+        _write_device(m)
+        return
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_suffix('.tmp')
     tmp.write_text(json.dumps({'mode': m}) + '\n')
@@ -73,8 +124,7 @@ def lets_in(m: str, client, key: bool, keyless: bool) -> bool:
 
 
 def question(url: str = '') -> str:
-    return 'Who can open the run page' + (f' ({url})' if url else '') + \
-        ': anyone on the network, only this machine, or invited devices only? [anyone/Here/invited] '
+    return 'Run page' + (f' {url}' if url else '') + ' open to: anyone, here (default) or invited? '
 
 
 def answer(a: str) -> str | None:
