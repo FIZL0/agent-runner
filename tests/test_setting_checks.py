@@ -249,4 +249,44 @@ for key in ('tools', 'join'):
 wrapped = TEXT.replace('[run', '[agent-runner.run').replace('[[run', '[[agent-runner.run').replace('[git]', '[agent-runner.git]')
 eq(tomllib.loads(CF.toml_edit(wrapped, 'run', 'join', {'z': 'q'}))['agent-runner']['run']['join'], {'z': 'q'}, 'under [agent-runner] too')
 
+# F575: `settings --device` sets and lists the device file; the run page's /device-settings saves and shows the source
+import contextlib, io, json, threading, urllib.request  # noqa: E401,E402
+from agent_runner import device_settings as DS, web as WEB  # noqa: E402
+cfg = top / 'xdg'
+with mock.patch.dict(os.environ, {'XDG_CONFIG_HOME': str(cfg)}), mock.patch.object(Path, 'cwd', lambda: repo):
+    devf = cfg / 'agent-runner' / 'runner.toml'
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        eq(DS.cmd_device(['set', 'run.home', str(top / 'devhome')], repo), 0, 'device set answers 0')
+        eq(DS.cmd_device(['set', 'run.slots', '3'], repo), 0, 'a second key in the same table')
+        eq(DS.cmd_device(['set', 'run.home', str(top / 'devhome2')], repo), 0, 'a key set again')
+    eq(tomllib.loads(devf.read_text(encoding='utf-8')), {'run': {'home': str(top / 'devhome2'), 'slots': 3}}, 'the CLI set round-trips')
+    eq(CF.device_file(), devf, 'config reads the file set')
+    was_local = mine.read_text(encoding='utf-8') if mine.exists() else None
+    mine.write_text('[run]\nslots = 2\n', encoding='utf-8')
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        eq(DS.cmd_device([], repo), 0, 'device list answers 0')
+    has(out.getvalue(), 'run.slots = 3', 'the list shows a value')
+    has(out.getvalue(), 'in force here: local', 'a value runner.local.toml also sets shows where the one in force comes from')
+    eq(DS.cmd_device(['set', 'nodot', 'x'], repo), 2, 'a name with no table is refused')
+    srv = WEB.WebServer('tok', 0, '127.0.0.1', snap=lambda: {})
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{srv.server_address[1]}/device-settings?t=tok'
+    req = urllib.request.Request(base, data=json.dumps({'name': 'git.push', 'value': 'far'}).encode(),
+                                 headers={'Content-Type': 'application/json'}, method='POST')
+    with urllib.request.urlopen(req, timeout=10) as r:
+        got = json.loads(r.read())
+    check(got['ok'] and {'table': 'git', 'key': 'push', 'value': 'far', 'source': 'device'} in got['values'], 'the web form saves', got)
+    with urllib.request.urlopen(base, timeout=10) as r:
+        got = json.loads(r.read())
+    eq(got['file'], str(devf), 'the page shows the device file')
+    src = {(v['table'], v['key']): v['source'] for v in got['values']}
+    eq((src[('run', 'home')], src[('run', 'slots')]), ('device', 'local'), 'and each value\'s source')
+    srv.shutdown()
+    if was_local is None:
+        mine.unlink()
+    else:
+        mine.write_text(was_local, encoding='utf-8')
+
 raise SystemExit(1 if FAILED else print('\nall checks passed'))
