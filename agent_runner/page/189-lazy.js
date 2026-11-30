@@ -162,8 +162,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Tab'||(e.key==='i'&&!lazyIns
 document.addEventListener('focusin',e=>{const t=e.target;
   if(!lazyOn()||!t.matches||!t.matches('[data-in]')){LZ.want=false;return}
   if(LZ.want){LZ.want=false;return}
-  if(Date.now()<LZ.wantUntil)return;
   if(LZ.inBox)return;
+  if(Date.now()<LZ.wantUntil)return;
   t.blur();keyBarDraw();
 },true);
 /* B910: while the person types in the chat box, a redraw (a decision's buttons drawn in the chat) keeps insert mode:

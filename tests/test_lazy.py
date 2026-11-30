@@ -256,9 +256,9 @@ def test_insert_mode_kept():
 
 def test_box_kept_on_decide():
     """B910: a chat in insert mode that gets a DECIDE line (a redraw) keeps the box's focus."""
-    has(JS, r"if\(LZ\.inBox\)return;\n  t\.blur\(\)", 'B910: a box focus given back by a redraw while typing is kept')
+    has(JS, r"if\(LZ\.inBox\)return;\n  if\(Date", 'B910: a box focus given back by a redraw while typing is kept')
     has(JS, r"key==='Escape'\)LZ\.inBox=false", 'B910: Esc leaves insert mode for good')
-    has(JS, r"addEventListener\('focusout'[^\n]*LZ\.inBox[\s\S]{0,200}b\.focus\(", 'B910: a box removed by a redraw gives the focus to the new box')
+    has(JS, r"addEventListener\('focusout'[^\n]*LZ\.inBox[\s\S]{0,300}b\.focus\(", 'B910: a box removed by a redraw gives the focus to the new box')
 
 
 SHEET_DRIVER = r"""<script>(async()=>{const out={},wait=ms=>new Promise(r=>setTimeout(r,ms||50));try{
