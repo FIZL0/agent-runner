@@ -144,11 +144,30 @@ def push(cwd: Path, branch: str, shared: bool = False) -> str:
     if g('merge', '--no-edit', f'{remote}/{branch}').returncode:
         g('merge', '--abort')
         g('reset', '-q', '--keep', was)  # a renumbering goes with the merge it was for
+        if branch.startswith('task/') and (out := _replace_stale(cwd, remote, branch)):
+            return out
         return (f'! {branch} did not push: {remote}/{branch} has moved and merging it conflicts. '
                 f'Nothing is lost — resolve it by hand, then push.')
     if net('push', '-q', remote, branch).returncode:
         return f'! {branch} did not push (it is committed locally; push it by hand)'
     return f'pushed {branch} -> {remote}, after merging {remote}/{branch} into it'
+
+
+def _replace_stale(cwd: Path, remote: str, branch: str) -> str:
+    """B936: origin's task/<ID> is an earlier attempt that conflicts with this one (which carried its work
+    over from wip/<ID>). Keep the old copy on the remote as `<branch>-prev-<sha7>`, then replace the branch
+    with --force-with-lease against the commit seen, so a push made meanwhile is never overwritten.
+    '' when either step fails (the caller says the merge conflicts)."""
+    g, net = _git(cwd), _net(cwd)
+    old = g('rev-parse', f'refs/remotes/{remote}/{branch}').stdout.strip()
+    if not old:
+        return ''
+    keep = f'{branch}-prev-{old[:7]}'
+    if net('push', '-q', remote, f'{old}:refs/heads/{keep}').returncode:
+        return ''
+    if net('push', '-q', f'--force-with-lease=refs/heads/{branch}:{old}', remote, branch).returncode:
+        return ''
+    return f'pushed {branch} -> {remote}, replacing an earlier attempt (kept as {keep})'
 
 
 def _renumber(cwd: Path, up: str, branch: str) -> None:

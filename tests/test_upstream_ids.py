@@ -198,7 +198,7 @@ def test_push(tmp: Path):
     (repo / 'b1.py').write_text('# ours\n', encoding='utf-8')
     add(repo, '- [ ] **B6** a local one that clashes | files: r.py')
     head = git(repo, 'rev-parse', 'HEAD')
-    has(gitops.push(repo, 'task/B1'), 'conflicts', 'a conflict is said')
+    has(gitops.push(repo, 'task/B1'), 'replacing an earlier attempt', 'B936: a conflict replaces the remote copy, kept aside')
     eq(git(repo, 'rev-parse', 'HEAD'), head, 'and the branch is as it was')
     eq(git(repo, 'status', '--porcelain'), '', 'with nothing left half merged')
 
