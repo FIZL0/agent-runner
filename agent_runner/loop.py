@@ -767,6 +767,8 @@ def run(argv: list[str], prog: str) -> int:
         threading.Thread(target=lambda: (said := access.offer_cli(C.root, url)) and log(said), daemon=True).start()
 
     code_start(bool(r['auto_upgrade']))  # F149
+    from agent_runner.watch import upgrade_at_start
+    upgrade_at_start(bool(r['auto_upgrade']))  # F594: a due release first, then the first tick on it
     threading.Thread(target=update_watch, daemon=True).start()
     for w in C.warnings:
         log(w)

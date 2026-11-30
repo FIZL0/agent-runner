@@ -950,6 +950,36 @@ def auto_upgrade(merging: bool) -> threading.Thread | None:
     return t
 
 
+def latest_release(timeout: float = 3) -> str | None:
+    """The version on main (LATEST), or None when it cannot tell (offline, GitHub down)."""
+    import urllib.request
+    try:
+        return VERSION.search(urllib.request.urlopen(LATEST, timeout=timeout).read().decode())[1]
+    except Exception:
+        return None
+
+
+def upgrade_at_start(auto: bool) -> bool:
+    """F594: as the run starts, before its first tick: with [run] auto_upgrade on and a newer release due
+    (`auto_upgrade_due`), upgrade and restart on it, so no task or merge starts on stale code. False (go on
+    at once) when off, offline, nothing due or the upgrade failed; it returns only when no restart happened."""
+    if not auto:
+        return False
+    from agent_runner import __version__
+    latest = latest_release()
+    if not latest or not auto_upgrade_due(latest, __version__, installed_version(), False, AUTO_TRIED[0],
+                                          plat.WINDOWS):
+        return False
+    AUTO_TRIED[0] = latest
+    LATEST_SAID[0] = latest
+    log(f'agent-runner {latest} is out (this run is {__version__}): upgrading before the run starts')
+    if not upgrade() or not UPGRADED[0]:
+        return False
+    log(f'restarting on {installed_version()} before the first task')
+    restart_run()
+    return True
+
+
 _upgrade_seen: str | None = None
 UPGRADED = [False]  # F149: this run installed the version on disk itself (`u`, auto_upgrade): it restarts on it
 RESTART_NEEDED = ['']  # F149: which newer code only a person restarts the run on ('': none); the page says so

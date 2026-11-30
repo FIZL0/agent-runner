@@ -129,5 +129,33 @@ def test_claude_login() -> None:
             eq(R.status_text(False, {}, [], {}, 0.0, login=line), f'no run is up\n{line}', 'status has it')
 
 
+def test_upgrade_at_start() -> None:
+    """F594: the run upgrades and restarts before its first tick when a newer release is due, and starts
+    at once when the check fails (offline) or the release is not due."""
+    from agent_runner import __version__
+    newer = '.'.join(map(str, W.vtuple(__version__)[:-1] + (W.vtuple(__version__)[-1] + 1,)))
+    did = []
+
+    def up():
+        did.append('upgrade')
+        W.UPGRADED[0] = True
+        return True
+    with mock.patch.object(W, 'upgrade', up), mock.patch.object(W, 'restart_run', lambda: did.append('restart')), \
+            mock.patch.object(W, 'installed_version', lambda: __version__), mock.patch.object(W, 'log', lambda *a: None), \
+            mock.patch.object(W.plat, 'WINDOWS', False), mock.patch.object(W, 'AUTO_TRIED', ['']), \
+            mock.patch.object(W, 'UPGRADED', [False]):
+        with mock.patch.object(W, 'latest_release', lambda: None):
+            eq(W.upgrade_at_start(True), False, 'offline: start at once')
+        with mock.patch.object(W, 'latest_release', lambda: __version__):
+            eq(W.upgrade_at_start(True), False, 'the latest already: start at once')
+        with mock.patch.object(W, 'latest_release', lambda: newer):
+            eq(W.upgrade_at_start(False), False, 'auto_upgrade off: start at once')
+            eq(did, [], 'nothing upgraded yet')
+            eq(W.upgrade_at_start(True), True, 'a newer release: upgraded first')
+            eq(did, ['upgrade', 'restart'], 'upgrade, then restart, before the first tick')
+    with mock.patch('urllib.request.urlopen', side_effect=OSError('offline')):
+        eq(W.latest_release(), None, 'the check fails: no version')
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_by_file, test_breaking, test_claude_login]))
+    sys.exit(report([test_by_file, test_breaking, test_claude_login, test_upgrade_at_start]))
