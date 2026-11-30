@@ -31,7 +31,7 @@ def test_registry_running_and_stopped():
                 idle.resolve(): {'up': True, 'running': {}}}
         info = lambda r: runs[Path(r).resolve()]  # noqa: E731
         with mock.patch.dict(os.environ, {'AGENT_RUNNER_HOME_CONFIG': str(cfg)}):
-            known = M.known_projects()
+            known = M.PK.known_projects()
         eq(sorted(p.name for p in known), ['idleproj', 'offproj', 'upproj'], 'Home\'s projects')
         sessions = [{'root': up, 'name': 'upproj', 'run': runs[up.resolve()]}]
         rows = M.picker_rows(sessions, None, info=info, facts=lambda r, run: {}, known=known)
