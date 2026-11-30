@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: on the run page, a scroll up in a chat while Claude Code's own jump pill shows takes the session to its end and opens the page's history from there, so scrolling up reaches the whole history after a new message (F573).
 ## 0.94.0 (2026-12-05)
 
 - Added: a task's outcome on `done` (`result:` fixed / partial / not possible / check skipped, `leftover:`): anything but fixed lists under Needs you with the journal's first lines and options to accept, queue the journal's next idea or drop it (F570).

@@ -224,7 +224,7 @@ function feedClick(x,y){const f=feedScreen();if(!f)return;[x,y]=feedAt(x,y);
    drawer's swipe has the touch first: once it is on, this leaves it alone */
 {let G=null, glide=0;
 const layer=$('feedtouch'), at=t=>{const r=layer.getBoundingClientRect();return[t.clientX-r.left,t.clientY-r.top]};
-const step=by=>{const f=feedScreen(), px=feedScroll(by);if(!f||!px)return;const [n,left]=feedSteps(G.rest+px,f.cell*FEED_LINES);G.rest=left;feedWheel(n,G.x,G.y)};
+const step=by=>{if(by<0&&typeof pastPill==='function'&&pastPill(by))return;const f=feedScreen(), px=feedScroll(by);if(!f||!px)return;const [n,left]=feedSteps(G.rest+px,f.cell*FEED_LINES);G.rest=left;feedWheel(n,G.x,G.y)};
 layer.addEventListener('touchstart',e=>{cancelAnimationFrame(glide);if(G)clearTimeout(G.hold);
   if(e.touches.length!==1){G=null;return}
   const t=e.touches[0], [x,y]=at(t);G={x,y,y0:t.clientY,x0:t.clientX,ly:t.clientY,lt:e.timeStamp,v:0,rest:0,on:false};

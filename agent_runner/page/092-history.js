@@ -235,7 +235,7 @@ function pastScrolled(){
 function pastSee(){
   if(HX.n!==FD.n||HX.none){pastLoad();if(HX.n!==FD.n||HX.none){questionOn.scroll();return}}  // a new chat's transcript comes a little later
   questionOn.scroll();
-  if(!HX.st){pastClass();if(!$('feedpast').hidden){pastWarm();pastNewSoon()}return}
+  if(!HX.st){pastClass();if(!$('feedpast').hidden){pastWarm();pastNewSoon()}pastPillGo();return}
   if(pastLook())pastInked();
   if(HX.st==='armed'&&!HX.touch&&!pastMay()){pastDown();return}  // a menu shows over words picked at its end
   if(FD.whole||!FD.foot){if(pastUp()&&!HX.news){HX.news=true;pastJumpDraw()}return}
@@ -306,9 +306,26 @@ function pastDown(press){
 function pastWheel(px){
   const el=$('feedpast');
   if(HX.st){el.scrollTop+=px;pastScrolled();return true}
-  if(!pastMay()||HX.n!==FD.n)return false;
+  if(!pastMay()||HX.n!==FD.n)return pastPill(px);
   if(px<0&&pastArm()){el.scrollTop+=px;if(el.scrollTop>=pastEnd()-1){HX.st='';pastClass()}else pastScrolled()}
   return true;
+}
+/* F573: the agent CLI's own jump pill shows (a message came while it was scrolled up, and it scrolls itself, with what it
+   keeps above): an upward step takes the session to its end (Ctrl+End, the key the pill names) and, once it is there,
+   the history stands in from its end, scrolled up by the steps, so the whole history is above. pastSee goes on */
+const PAST_PILL=1500;
+function pastPill(px){
+  if(!(px<0)||HX.st||!FD.foot||!FD.foot.jump||HX.n!==FD.n||HX.none)return false;
+  const f=feedScreen(), now=Date.now();if(!f)return false;
+  if(!HX.pill||now-HX.pillAt>PAST_PILL){HX.pill=0;f.t.input(FEED_TO_END,true)}
+  HX.pill+=px;HX.pillAt=now;return true;
+}
+/* the session is at its end after a pastPill: the steps waiting go to the history */
+function pastPillGo(){
+  if(!HX.pill)return;
+  if(Date.now()-HX.pillAt>PAST_PILL){HX.pill=0;return}
+  if(HX.st||!pastMay())return;
+  const px=HX.pill;HX.pill=0;pastWheel(px);
 }
 /* the keys that scroll, pressed in the session: the history's, so the session itself never scrolls */
 function pastPress(e){
