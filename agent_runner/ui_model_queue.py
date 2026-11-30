@@ -93,6 +93,7 @@ def queue_rows(ls: list[str], st: dict | None = None, now: float | None = None) 
     tool_waits, tool_names = split_wait_words(ls, st, now) | tool_wait_words(ls, st, now), project_tools()
     untils = until_wait_words(ls)
     busy = under_way_rows(st or {})  # F429b
+    held = row_hold.held_ids(ls)  # B927: 'Waits for R25 (held)'
     done = done_lines() if any(P.SPLIT.search(ls[t[-1]]) for t in tasks) else []
     for section, box, tid, rest, i in tasks:
         if box not in ' ~' or P._shelved(ls, i):  # B115: a shelved task is set aside, not queued
@@ -109,7 +110,7 @@ def queue_rows(ls: list[str], st: dict | None = None, now: float | None = None) 
         out.append({'id': tid, 'kind': task_kind(tid, names), 'title': titles[tid],
                     'files': f.get('files', []), 'after': after, 'pri': pri,
                     'section': section, 'blocked': box == '~',
-                    'after_title': after_words(after, names_of, live, everything, landed),
+                    'after_title': after_words(after, names_of, live, everything, landed, held),
                     'state': queue_state(tid, pri, after, live, where, box == '~' and not on_tasks, tid in tool_waits)})
         if tool_names:  # F168
             out[-1].update(needs=f.get('needs', []), tool_wait=tool_waits.get(tid, ''))
@@ -210,15 +211,17 @@ def after_name(rest: str, width: int = 40) -> str:
 
 
 def after_words(after: list[str], titles: dict[str, str], live: set[str], everything: bool = False,
-                landed: set[str] | None = None) -> str:
+                landed: set[str] | None = None, held: set[str] | None = None) -> str:
     """F74: what a queued task waits on, as the queue row says it: 'all: everything above it' for `after: all`;
     else each id with its name while it is open ('F66 Run page', `after_name`), '(landed)' once it is done ('B109
     (landed)'), '(not in the plan)' for an id neither open nor in `landed` (None: every id not open is landed);
-    joined by ', '; '' for nothing."""
+    joined by ', '; '' for nothing. B927: an open one in `held` is 'R25 (held)'."""
     if everything:
         return 'all: everything above it'
 
     def one(t: str) -> str:
+        if t in live and t in (held or ()):
+            return f'{t} (held)'
         if t in live:
             return f'{t} {titles.get(t, "")}'.rstrip()
         return f'{t} (landed)' if landed is None or t in landed else f'{t} (not in the plan)'

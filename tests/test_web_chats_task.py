@@ -31,8 +31,20 @@ def test_rows() -> None:
                     ['chatTaskRows', ['F4', 'F3', 'B2', 'F1'], ROWS], ['chatTaskRows', None, None]])
     eq([q['id'] for q in out[0]], ['B2', 'F1'], 'the open tasks it names, in its order, each once; a gone one drops out')
     eq(out[1], [], 'none for a chat about nothing')
-    eq(len(out[2]), 3, 'three at most')
+    eq(len(out[2]), 4, 'every open one it names')
     eq(out[3], [], 'nothing read, nothing drawn')
+
+
+def test_held_stays_b927() -> None:
+    rows = [{'id': 'F576', 'title': 'a', 'state': 'running s1'}, {'id': 'F577', 'title': 'b', 'state': 'after'},
+            {'id': 'R25', 'title': 'Audit', 'state': 'held', 'held': True},
+            {'id': 'R26', 'title': 'Review', 'state': 'after', 'after': ['R25'], 'after_title': 'R25 (held)'}]
+    out, = logic_js([['chatTaskRows', ['F576', 'F577', 'R25', 'R26', 'B926'], rows]])
+    eq([q['id'] for q in out], ['F576', 'F577', 'R25', 'R26'], 'a held task and the one after it stay on the card')
+    html, = logic_js([['chatTaskHTML', 'c3', out, False, [], []]])
+    check("Held: a run won" in html and 'Waits for R25 (held)' in html, 'they say Held and Waits for R25 (held)', html)
+    from agent_runner import ui_model as U
+    eq(U.after_words(['R25'], {'R25': 'Audit'}, {'R25'}, held={'R25'}), 'R25 (held)', 'a held task it waits on says so')
 
 
 def test_html() -> None:
@@ -76,4 +88,4 @@ def test_page() -> None:
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([test_rows, test_html, test_queued, test_page]))
+    raise SystemExit(report([test_rows, test_held_stays_b927, test_html, test_queued, test_page]))
