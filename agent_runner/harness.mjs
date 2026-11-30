@@ -1130,7 +1130,7 @@ async function main() {
       await stoppable(s.ctl?.signal, new Promise((r) => setTimeout(r, 5000 * 2 ** failures)));
       continue;
     }
-    if (m.stopReason === 'error' && capError(m.errorMessage || '') && a.fallback.length) {
+    if (m.stopReason === 'error' && capError(m.errorMessage || '')) {
       // F106g: the provider hit its cap: the same session goes on with the chain's next model
       const was = a.model;
       let next = null;
@@ -1144,8 +1144,11 @@ async function main() {
         }
       }
       if (!next) {
+        // B928: no model to go on with: the provider is still noted capped, so the runner holds it, not retries it
+        markCapped(a.notes, was.split(':')[0]);
         t.assistant(m);
-        console.log(`harness: the model call failed: ${m.errorMessage}; no model in --fallback could be loaded`);
+        t.note(`${was} hit its cap (${m.errorMessage}); no fallback model to go on with`);
+        console.log(`harness: ${was} hit its cap: ${m.errorMessage}; no model in --fallback to go on with`);
         if (!a.chat) return 1;
         over = true;
         continue;
