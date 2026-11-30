@@ -25,7 +25,7 @@ def test_preview_opens():
 def test_send_waits_for_uploads():
     page = W.PAGE.read_text(encoding='utf-8')
     for pat, what in [("toast('Sending once the upload finishes…');sendAfterUploads(key,atts)", 'a send while an upload runs is queued and says so'),
-                      ('await Promise.all(atts.map(a=>UPS.get(a))', 'it waits for every upload'),
+                      ('await Promise.all(atts.map(a=>a.up)', 'it waits for every upload'),
                       ("if(l.some(a=>a.err))return toast(", 'a failed upload says so and sends nothing (the draft stays)'),
                       ('render(true);up();', 'an upload says it ended once its path or error is set')]:
         check(pat in page, what)
