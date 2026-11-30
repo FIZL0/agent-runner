@@ -208,7 +208,17 @@ function feedWheel(n,x,y){
   [x,y]=feedAt(x,y);
   for(let i=Math.min(Math.abs(n),20);i>0;i--)f.el.dispatchEvent(new f.win.WheelEvent('wheel',{deltaY:Math.sign(n)*f.cell,deltaMode:0,clientX:x,clientY:y,bubbles:true,cancelable:true}));
 }
+/* B917: the agent CLI's own pill ("1 new message (ctrl+End) ↓") is drawn text, which takes no click: a tap on its row
+   presses Ctrl+End, the key it names, so the session goes to its end */
+const FEED_TO_END='\x1b[1;5F';
+function feedPillTap(f,y){
+  if(!FD.foot||!FD.foot.jump)return false;
+  const r=f.el.getBoundingClientRect(), row=Math.floor((y-r.top)/f.cell);
+  const l=f.t.buffer.active.getLine(f.t.buffer.active.viewportY+row), s=l?l.translateToString(true):'';
+  return !!s&&feedJump(s,f.t.cols);
+}
 function feedClick(x,y){const f=feedScreen();if(!f)return;[x,y]=feedAt(x,y);
+  if(feedPillTap(f,y)){f.t.input(FEED_TO_END,true);return}
   for(const type of ['mousemove','mousedown','mouseup','click'])f.el.dispatchEvent(new f.win.MouseEvent(type,{clientX:x,clientY:y,button:0,buttons:type==='mousedown'?1:0,detail:1,bubbles:true,cancelable:true,view:f.win}))}
 /* the touch layer over the frame: a drag scrolls (and glides on), a tap clicks, a long press does nothing. The
    drawer's swipe has the touch first: once it is on, this leaves it alone */
