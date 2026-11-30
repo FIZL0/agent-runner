@@ -265,7 +265,7 @@ def on_done(c, tid: str, message: str, result: str | None = None, leftover: str 
 
 # --- B942: a release (V) task's post-merge check is the runner's, not a skipped check ---
 RELEASE_WAIT = 2 * 3600  # how long after the release task lands the release may take to show up
-_RELEASE_CHECK = re.compile(r'release|gh release|tag', re.I)
+_RELEASE_CHECK = re.compile(r'release (workflow|view)|gh release|release tag|the release$', re.I)
 
 
 def is_release(tid: str) -> bool:
@@ -320,7 +320,8 @@ def gh_release(since: float, cwd=None) -> tuple[str, str]:
     except ValueError:
         runs = []
     for r in runs:
-        if _ts(r.get('createdAt', '')) >= since - 300 and r.get('conclusion') in ('failure', 'startup_failure'):
+        if _ts(r.get('createdAt', '')) >= since - 300 and r.get('conclusion') in ('failure', 'startup_failure') \
+                and re.search(r'release|publish', r.get('name') or '', re.I):
             log = _gh(['run', 'view', str(r.get('databaseId')), '--log-failed'], cwd)
             return 'failed', f'{r.get("name", "workflow")} failed:\n' + log[-4000:]
     return 'pending', ''
