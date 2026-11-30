@@ -541,11 +541,14 @@ def concept_row_news(k: str, copy: str) -> dict:
 
 def needs_rows(waiting, now: dt.datetime) -> tuple[list[dict], list[dict]]:
     """(needs-you items, concepts) from `status.waiting_ok()`'s list; shelved items are left out of both."""
+    from agent_runner.settled_elsewhere import settled as settled_elsewhere  # BUG9
     needs, concepts = [], []
     stamps = {w[1]: w[7] for w in waiting if len(w) > 7 and w[7]}
     texts = need_detail.task_lines() if waiting else {}
     for label, tid, k, what, url, title, shelved, *_ in waiting:
         if shelved:
+            continue
+        if label == 'DECIDE' and settled_elsewhere(what):  # BUG9: about another project's item, settled there
             continue
         opts, what = need_detail.decide_options(tid, what, texts.get(tid, '')) if label == 'DECIDE' else ([], what)  # F181c
         if label == 'CONCEPT':

@@ -11,6 +11,7 @@ import json
 import re
 
 from agent_runner import need_detail
+from agent_runner.settled_elsewhere import settled as settled_elsewhere
 from agent_runner.plan import cut_question, decide_question
 
 
@@ -138,6 +139,8 @@ def chat_needs(sessions: list[dict]) -> list[dict]:
         if not (q and str(r.get('name', '')).startswith('c')) or f"{r['name']} {q['id']}" in gone:  # FEATURE1: dropped with its ✕
             continue
         if q['id'] in needs(sid):  # filed: its item asks it (or asked it, and it was answered there)
+            continue
+        if settled_elsewhere(q['question']):  # BUG9: about another project's item, settled there
             continue
         out.append({'chat': r['name'], 'id': q['id'], 'title': r.get('title') or r['name'], 'question': q['question'],
                     'options': q['options'], 'at': int(r.get('at') or 0)})
