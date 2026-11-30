@@ -325,10 +325,10 @@ _In code_: chat_quiet, chatGroups, holdUp
 _Avoid_: archived chat, old chat, stale chat
 
 **Device override**:
-A setting this machine's runner.local.toml sets over the project's runner.toml
-_Said_: This device
-_On screen_: This device (the Settings tab), This device: 5 (its marker on Project), Reset
-_In code_: save_local_setting, setting_device, setting_reset, overSays, overNote
+A setting a file above the project's runner.toml sets: Local (runner.local.toml) wins over This machine (the machine file), which wins over Shared (runner.toml)
+_Said_: Local, This machine
+_On screen_: Local wins: 5, This machine wins: 5 (the marker on a row a file above sets), Reset
+_In code_: save_local_setting, setting_device, setting_reset, overSide, overSays, overNote, SIDE_ORDER
 _Avoid_: local config, user setting
 
 **Run app**:
@@ -1025,11 +1025,18 @@ _In code_: split.list, partRows, partsBar, partCard, 079-plan-parts
 _Avoid_: subtasks dropdown
 
 **Settings tab**:
-One of the two views of Settings, Project (runner.toml, for everyone) or This device (runner.local.toml); every row edits the file of the tab in view
-_Said_: Project and This device tabs
-_On screen_: Project, This device
-_In code_: setTab, settingsTab, SET_TABS, .settabs
-_Avoid_: scope switch, home picker
+One of the two views of Settings: This machine (the machine file, ~/.config/agent-runner/runner.toml, for every project on this machine) or This project, whose Save scope picks its file; every row edits the file in view
+_Said_: This machine and This project tabs
+_On screen_: This machine, This project
+_In code_: setTab, settingsTab, SET_TABS, .settabs, _machine_layer, _machine_done
+_Avoid_: home picker, This device tab
+
+**Save scope**:
+The two-way switch at the top of This project in Settings: Shared saves to runner.toml (committed, for everyone), Local saves to runner.local.toml (this project on this machine only, not committed)
+_Said_: Shared or Local
+_On screen_: Shared, Local
+_In code_: SET_SCOPES, S.setScope, side 'project' (Shared) and 'device' (Local)
+_Avoid_: scope switch, level
 
 **Working branch**:
 The branch finished work is applied to and tasks start from; found by itself when not set.

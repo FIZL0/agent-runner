@@ -69,7 +69,7 @@ function branchSays(k,v,saved){
   return{text:`Save: finished work is applied to ${b}, and tasks start from it, once the run restarts.`,bad:false};
 }
 const AGENT_OTHER='other path', hasPicks=k=>Array.isArray(k.picks)&&!isBranch(k);
-const agentSaved=(k,v)=>['value','device','project'].some(x=>k[x]!==undefined&&settingText(k[x])===v);
+const agentSaved=(k,v)=>['value','device','machine','project'].some(x=>k[x]!==undefined&&settingText(k[x])===v);
 const agentWords=p=>`${p.value}${p.version?` ${p.version}`:''}${p.found?p.path&&p.path!==p.value?` · ${p.path}`:'':' (not found)'}`;
 const agentPick=(k,v)=>k.picks.find(p=>p.value===v)||{value:v,path:'',version:'',found:!agentSaved(k,v),bad:agentSaved(k,v)?'It is not the name of a program.':''};
 function agentOptions(k,now){
@@ -120,11 +120,20 @@ function settingSays(k,t){
 /* where a row's control saves: this device when it has its own value (it wins), else the setting's home */
 const settingSide=k=>k.has_device||k.home==='device'?'device':'project';
 const settingChanged=k=>k.source!=='default'&&JSON.stringify(k.value)!==JSON.stringify(k.default);
-/* F462: Settings' two tabs, Project (runner.toml, everyone) and This device (runner.local.toml): a row edits the file of the
-   tab in view. Changed per tab: what that file sets apart from the default; on This device, every value of its own */
-const SET_TABS=[['project','Project'],['device','This device']];
-const tabChanged=(k,tab)=>tab==='device'?!!k.has_device:k.source==='project'?settingChanged(k):!!k.has_project&&JSON.stringify(k.project)!==JSON.stringify(k.default);
-const overCount=all=>all.filter(k=>k.has_device).length;
+/* F591: Settings' two tabs, This machine (the machine file, ~/.config/agent-runner/runner.toml, every project here) and This
+   project, whose Save scope is Shared (runner.toml, committed) or Local (runner.local.toml). A row edits the file of the tab
+   and scope in view, its side: 'machine', 'project' (Shared) or 'device' (Local). Changed per side: what that file sets
+   apart from the default; on This machine and Local, every value of its own */
+const SET_TABS=[['machine','This machine'],['project','This project']];
+const SET_SCOPES=[['shared','Shared'],['local','Local']];
+const SIDE_WHERE={machine:'on this machine',project:'for everyone',device:'locally'};
+const SIDE_NAME={machine:'This machine',project:'Shared',device:'Local'};
+/* who wins, first to last */
+const SIDE_ORDER=['device','machine','project'];
+const tabChanged=(k,tab)=>tab==='device'||tab==='machine'?!!k['has_'+tab]:k.source==='project'?settingChanged(k):!!k.has_project&&JSON.stringify(k.project)!==JSON.stringify(k.default);
+const overCount=all=>all.filter(k=>k.has_machine).length;
+/* the side whose value is in force over `side`'s, '' when none is */
+const overSide=(k,side)=>SIDE_ORDER.slice(0,SIDE_ORDER.indexOf(side)).find(s=>k['has_'+s])||'';
 const settingHit=(k,q)=>!q||`${k.name} ${k.desc} ${k.table}.${k.key} [${k.table}] ${k.key}`.toLowerCase().includes(q);
 /* shown only while its parent is on */
 function settingShows(k,all){

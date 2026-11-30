@@ -6,6 +6,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Added: Jira and Linear issues wait for your approval under Needs you by default (`trust = "approve"`), and TODO comments can (`[run] todo_watch_trust`), through one shared hold for every task source (F592).
 - Changed: GitHub and Jira issues share one 'closed with no code change' answer (`issues.closed_text`) (C72).
+- Changed: Settings has two tabs, This machine (every project on this machine, on normal setting rows) and This project with a Shared or Local switch; each row's marker shows which file wins (F591).
 ## 0.96.0 (2026-12-07)
 
 - Added: every popup card in a chat (question cards and the task card) has the same top bar, with its minimise and a new ✕ that hides the card until something new comes for it (F585).

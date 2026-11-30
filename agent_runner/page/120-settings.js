@@ -14,11 +14,14 @@ async function loadSettings(){
 const settingId=k=>`${k.table}.${k.key}`;
 const settingOf=id=>{const x=S.set&&S.set.tables&&S.set.tables.find(t=>t.table===id.split('.')[0]);return x&&x.keys.map(k=>({...k,table:x.table})).find(k=>settingId(k)===id)};
 const settingsAll=d=>d.tables.flatMap(t=>t.keys.map(k=>({...k,table:t.table}))).sort((a,b)=>a.order-b.order);
-const PLACE={device:'this device',project:'everyone',everyone:'everyone'};
-/* F462: the tab in view, which is the file a row's control edits */
-const setTab=()=>S.setTab==='device'?'device':'project';
+const PLACE={device:'local',machine:'this machine',project:'shared',everyone:'everyone'};
+/* F462, F591: the side in view, which is the file a row's control edits: This machine, or This project's Save scope */
+const setTab=()=>S.setTab==='machine'?'machine':S.setTab==='device'||S.setScope==='local'?'device':'project';
+/* `tab`: 'machine' or 'project', or a side ('device' is This project, Local) */
 function settingsTab(tab,id){
-  S.setTab=tab==='device'?'device':'project';render(true);
+  if(tab==='device'){S.setTab='project';S.setScope='local'}
+  else{S.setTab=tab==='machine'?'machine':'project';if(tab==='shared'||tab==='local')S.setScope=tab}
+  render(true);
   const el=id&&document.querySelector(`[data-k="set:${id}"]`);if(el&&el.scrollIntoView)el.scrollIntoView({block:'nearest'});
 }
 /* a change of `id` on `side` that is on its way to the run */
@@ -29,7 +32,7 @@ function settingNow(k,side,field){
   if(setUnset(f))return settingText(resetValue(k,side));
   if(f in S.f)return S.f[f];
   const c=setGoing(settingId(k),side);if(c)return settingText(c.unset?resetValue(k,side):c.value);
-  return k['has_'+side]?settingText(k[side]):field?settingText(side==='project'&&k.has_device?resetValue(k,side):k.value):'';  // F462: Project shows its own, not this device's
+  return k['has_'+side]?settingText(k[side]):field?settingText(resetValue(k,side)):'';  // F462, F591: a side shows what is under it, not what wins over it
 }
 /* F406c: the providers' logins as they are now; refused without the key, then Settings shows the commands */
 async function loadLogins(){
@@ -47,7 +50,7 @@ function loginNote(at,key,names){
 }
 function settingLogins(k,side){
   if(k.table!=='models')return '';
-  const names=(S.set.providers||[]).map(p=>p.name), vals=[draftValue(k,{text:settingNow(k,side,true)}),...['device','project'].filter(s=>s!==side).map(s=>(S.draft||{})[setField(settingId(k),s)]).filter(Boolean).map(d=>draftValue(k,d))];
+  const names=(S.set.providers||[]).map(p=>p.name), vals=[draftValue(k,{text:settingNow(k,side,true)}),...['device','machine','project'].filter(s=>s!==side).map(s=>(S.draft||{})[setField(settingId(k),s)]).filter(Boolean).map(d=>draftValue(k,d))];
   return loginNote(settingId(k),k.key,vals.filter(r=>!r.err).flatMap(r=>modelProviders(k.key,k.key==='kinds'?{...k.default,...r.v}:r.v,names,baseProvider())));
 }
 /* F443: the [models] provider a bare model name runs on, its change not saved yet included */
@@ -128,12 +131,14 @@ function settingControl(k,side){
   return `<span class="setval">${esc(settingSays(k,settingNow(k,side,true)))}</span>`;
 }
 /* F462: on Project, the marker of a row this device overrides, with its value here (a tap shows it on This device); '' for none */
-const overSays=k=>k.has_device?`This device: ${settingSays(k,settingText(k.device))}`:'';
+/* F591: the marker of a row a side above this one sets (Local > This machine > Shared), with the value that wins; a tap shows it there */
+const overSays=(k,side='project')=>{const s=overSide(k,side);return s?`${SIDE_NAME[s]} wins: ${settingSays(k,settingText(k[s]))}`:''};
 function overNote(k,side,o){
-  const e=esc(settingId(k));
-  if(side==='project')return overSays(k)?`<button class="setover" data-settab="device" data-id="${e}" aria-label="${esc(k.name)}: ${esc(overSays(k))}. Show it on This device">${esc(overSays(k))}</button>`:k.home==='device'?'<div class="small">Most set this on This device</div>':'';
-  if(k.has_device)return `<div class="row setown"><span class="grow small">Only on this device; the project has ${esc(settingSays(k,settingText(resetValue(k,'device'))))}</span>${o.reset?'':`<button class="btn" data-setreset="device" data-id="${e}">Reset</button>`}</div>`;
-  return (S.draft||{})[setField(settingId(k),'device')]?'':'<div class="small setsame">Same as the project\'s. A change here is for this device only.</div>';
+  const e=esc(settingId(k)), s=overSide(k,side);
+  if(s)return `<button class="setover" data-settab="${s}" data-id="${e}" aria-label="${esc(k.name)}: ${esc(overSays(k,side))}. Show it on ${SIDE_NAME[s]}">${esc(overSays(k,side))}</button>`;
+  if(side==='project')return k.home==='device'?'<div class="small">Most set this in Local</div>':'';
+  if(k['has_'+side])return `<div class="row setown"><span class="grow small">In force; without it: ${esc(settingSays(k,settingText(resetValue(k,side))))}</span>${o.reset?'':`<button class="btn" data-setreset="${side}" data-id="${e}">Reset</button>`}</div>`;
+  return (S.draft||{})[setField(settingId(k),side)]?'':`<div class="small setsame">Same as the project's. A change here is ${side==='device'?'for this project on this machine only':'for every project on this machine'}.</div>`;
 }
 /* F448b: why the row cannot change here now (F448a's locked), or what a change of it risks, once it is changed or open */
 function settingWarn(k,side,open){
@@ -143,7 +148,7 @@ function settingWarn(k,side,open){
 }
 function settingRow(k,o={}){
   const id=settingId(k), open=!!S.setOpen[id], side=setTab(), busy=settingBusy(id), e=esc(id);
-  const where=k.source==='default'?'the default':k.source==='device'?'this device':'everyone';
+  const where=k.source==='default'?'the default':k.source==='device'?'Local':k.source==='machine'?'This machine':'Shared';
   return `<div class="srow" data-k="set:${e}"><div class="row setline"><button class="fold setname" data-setopen="${e}" aria-expanded="${open}"><span class="grow"><b>${esc(k.name)}</b><span class="small">${esc(k.desc)}</span></span></button>${settingControl(k,side)}</div>
     ${k.locked?'':hasParts(k)?partsField(k,side,true):hasPicks(k)?agentField(k,side,true):''}
     ${busy}${notSaved(k,side)}${settingWarn(k,side,open)}${isBranch(k)&&!k.locked?branchHTML(k,side):''}${settingLogins(k,side)}
@@ -162,20 +167,20 @@ function branchHTML(k,side){
   return s.text?`<div class="small setnew${s.bad?' v-bad':''}">${esc(s.text)}</div>`:'';
 }
 function notSaved(k,side){
-  return ['device','project'].map(s=>{
-    const d=(S.draft||{})[setField(settingId(k),s)], where=s==='device'?'on this device':'for everyone';if(!d)return '';
+  return ['device','machine','project'].map(s=>{
+    const d=(S.draft||{})[setField(settingId(k),s)], where=SIDE_WHERE[s];if(!d)return '';
     return `<div class="small setnew${d.err?' v-bad':''}">Not saved yet${d.unset?`: reset ${where}`:s===side?'':`: ${esc(settingSays(k,d.text))} ${where}`}${d.err?`. ${esc(d.err)}`:''}</div>`}).join('');
 }
 /* the settings with the changes of the draft and those on their way, to say which rows show */
 const draftedAll=all=>all.map(k=>{const s=settingSide(k), d=(S.draft||{})[setField(settingId(k),s)], c=!d&&setGoing(settingId(k),s), r=d?draftValue(k,d):c&&{v:c.unset?resetValue(k,s):c.value};return r&&!r.err?{...k,value:r.v}:k});
-const resetBtn=k=>(k.has_device?`<button class="btn" data-setreset="device" data-id="${esc(settingId(k))}">Reset on this device</button>`:'')+(k.has_project?`<button class="btn" data-setreset="project" data-id="${esc(settingId(k))}">Reset for everyone</button>`:'');
+const resetBtn=k=>(k.has_device?`<button class="btn" data-setreset="device" data-id="${esc(settingId(k))}">Reset locally</button>`:'')+(k.has_machine?`<button class="btn" data-setreset="machine" data-id="${esc(settingId(k))}">Reset on this machine</button>`:'')+(k.has_project?`<button class="btn" data-setreset="project" data-id="${esc(settingId(k))}">Reset for everyone</button>`:'');
 /* the two rows that pick the models of a few kinds at once: [models.kinds] */
 function kindsValue(k){
   const side=setTab(), f=setField(settingId(k),side);
   if(setUnset(f))return resetValue(k,side);
   if(f in S.f){const r=settingValue(k,S.f[f]);if(r.v)return r.v}
   const c=setGoing('models.kinds',side);if(c)return c.unset?resetValue(k,side):c.value;
-  return k['has_'+side]?k[side]:side==='device'&&k.has_project?k.project:{};
+  return k['has_'+side]?k[side]:side==='project'?{}:resetValue(k,side);
 }
 function kindsRow(g,k){
   const open=!!S.setOpen['kinds:'+g.id], now=kindsModel(g.kinds,{...k.default,...kindsValue(k)}), ms=[...new Set(['opus','sonnet','haiku',...(now?[now]:[])])];
@@ -186,8 +191,8 @@ function kindsRow(g,k){
     ${open?foldIn('kinds:'+g.id,`<div class="small"><span class="setkey">[models] kinds</span> · ${g.kinds.join(', ')}. A change applies now.</div><div class="btns"><button class="btn" data-setmore="models.kinds">More…</button><button class="btn" data-about="setting:models.kinds">Ask a chat to change it</button></div>`):''}</div>`;
 }
 function kindsNote(g,k){
-  const ds=['device','project'].map(s=>(S.draft||{})[setField('models.kinds',s)]).filter(Boolean);
-  return ds.filter(d=>d.unset||d.err||d.set||kindsDrafted(k,d).some(x=>x.id===g.id)).map(d=>`<div class="small setnew${d.err?' v-bad':''}">Not saved yet${d.side===setTab()&&!d.unset?'':`: ${d.unset?'reset ':''}${d.side==='device'?'on this device':'for everyone'}`}${d.err?`. ${esc(d.err)}`:''}</div>`).join('');
+  const ds=['device','machine','project'].map(s=>(S.draft||{})[setField('models.kinds',s)]).filter(Boolean);
+  return ds.filter(d=>d.unset||d.err||d.set||kindsDrafted(k,d).some(x=>x.id===g.id)).map(d=>`<div class="small setnew${d.err?' v-bad':''}">Not saved yet${d.side===setTab()&&!d.unset?'':`: ${d.unset?'reset ':''}${SIDE_WHERE[d.side]}`}${d.err?`. ${esc(d.err)}`:''}</div>`).join('');
 }
 function saveKinds(gid,model){
   const k=settingOf('models.kinds'), g=KINDS_ROWS.find(x=>x.id===gid);if(!k||!g||!model)return;
@@ -207,7 +212,7 @@ function setFold(id,name,about,body){
 }
 /* C55b: the unset settings that are asked: a question card, On or Off; either answer is saved at once and the question goes */
 function askHTML(all){
-  const ks=settingAsks(all,k=>['device','project'].some(s=>(S.draft||{})[setField(settingId(k),s)]||setGoing(settingId(k),s)));
+  const ks=settingAsks(all,k=>['device','machine','project'].some(s=>(S.draft||{})[setField(settingId(k),s)]||setGoing(settingId(k),s)));
   return ks.map(k=>`<div class="card setask" data-k="setask:${esc(settingId(k))}"><div class="grow"><b>${esc(k.name)}</b><div class="small">${esc(k.desc)}</div></div>
     <div class="btns">${askAnswers(k).map(([a,l])=>`<button class="btn" data-setask="${a}" data-id="${esc(settingId(k))}" aria-label="${esc(k.name)}: ${l}">${l}</button>`).join('')}</div></div>`).join('');
 }
@@ -227,11 +232,13 @@ function settingsHTML(){
   if(q||S.setChanged){
     const ks=(S.setChanged?changed:all).filter(k=>settingHit(k,q)), un=S.setChanged?unknown.filter(u=>!q||`${u.table} ${u.key} ${u.value}`.toLowerCase().includes(q)):[];
     const kh=S.setChanged||!kinds?'':rows.filter(g=>settingHit({...kinds,name:g.name,desc:g.desc},q)).map(g=>kindsRow(g,kinds)).join('');
-    body=(groups(ks,{reset:S.setChanged,kinds:kh})||emptyCard(q?'No setting matches.':tab==='device'?'This device has no values of its own.':'Nothing is changed from its default.'))
+    body=(groups(ks,{reset:S.setChanged,kinds:kh})||emptyCard(q?'No setting matches.':tab==='device'?'Local has no values of its own.':tab==='machine'?'This machine has no values of its own.':'Nothing is changed from its default.'))
       +(un.length?`<div class="sec">Ignored or moved<span class="ln"></span></div>${card(un.map(u=>`<div class="srow" data-k="unk:${esc(u.side+u.table+u.key)}"><div class="row"><span class="grow setkey">${u.table?`[${esc(u.table)}] `:''}${u.key?`${esc(u.key)} = `:''}${esc(u.value)}</span><span class="tag warn">ignored or moved</span></div><div class="small">${esc(u.file)}: ${esc(u.why)}</div></div>`).join(''))}`:'');
   }else body=d.groups.filter(g=>g[2]==='page').map(g=>setGroup(d,g,shown.filter(k=>k.group===g[0]),{kinds:g[0]==='models'?kr:''})).join('')
-    +(typeof planShareHTML==='function'?planShareHTML():'')+(typeof pushHTML==='function'?pushHTML():'')+(typeof passkeyHTML==='function'?passkeyHTML():'')+(typeof accessHTML==='function'?accessHTML():'')+(typeof deviceFileHTML==='function'?deviceFileHTML():'')+`<div class="sec">More<span class="ln"></span></div>${setFold('advanced','Advanced','disk, memory, merge tuning',()=>groups(shown,{},'advanced'))}${tab==='project'?setFold('file','Project file','test command, paths, rules',()=>groups(shown,{},'file')):''}`;
-  const n=overCount(all), tabs=`<div class="row settabs" role="group" aria-label="Which file to change">${SET_TABS.map(([t,l])=>`<button class="btn${t===tab?' pri':''}" data-settab="${t}" aria-pressed="${t===tab}"${t==='device'&&n?` aria-label="This device, ${n} of its own"`:''}>${l}${t==='device'&&n?` · ${n}`:''}</button>`).join('')}</div>`;
+    +(typeof planShareHTML==='function'?planShareHTML():'')+(typeof pushHTML==='function'?pushHTML():'')+(typeof passkeyHTML==='function'?passkeyHTML():'')+(typeof accessHTML==='function'?accessHTML():'')+`<div class="sec">More<span class="ln"></span></div>${setFold('advanced','Advanced','disk, memory, merge tuning',()=>groups(shown,{},'advanced'))}${tab==='project'?setFold('file','Project file','test command, paths, rules',()=>groups(shown,{},'file')):''}`;
+  const n=overCount(all), tn=tab==='machine'?'machine':'project', tabs=`<div class="row settabs" role="group" aria-label="Which settings to change">${SET_TABS.map(([t,l])=>`<button class="btn${t===tn?' pri':''}" data-settab="${t}" aria-pressed="${t===tn}"${t==='machine'&&n?` aria-label="This machine, ${n} of its own"`:''}>${l}${t==='machine'&&n?` · ${n}`:''}</button>`).join('')}</div>`
+    +(tn==='project'?`<div class="row settabs setscope" role="group" aria-label="Save scope">${SET_SCOPES.map(([s,l])=>{const on=(s==='local')===(tab==='device');return `<button class="btn${on?' pri':''}" data-settab="${s}" aria-pressed="${on}">${l}</button>`}).join('')}</div>`:'')
+    +`<div class="small setwhere">${esc(tab==='machine'?`Saves in ${d.machine||'~/.config/agent-runner/runner.toml'}, for every project on this machine.`:tab==='device'?`Saves in ${d.device}, for this project on this machine only; not committed.`:`Saves in ${d.project}, committed for everyone.`)}</div>`;
   return `<div class="col"><div class="btns"><button class="btn" data-about="settings">Ask about my settings</button><button class="btn" data-sheet="ui">Look and layout</button></div>${tabs}<div class="row"><span class="setq grow"><input class="fld" type="search" data-f="setq" placeholder="Find a setting" aria-label="Find a setting"><button type="button" class="x" data-setqclear aria-label="Clear search"${S.f.setq?'':' hidden'}>${I.x}</button></span>${changed.length+unknown.length||S.setChanged?`<button class="btn${S.setChanged?' pri':''}" data-setchanged aria-pressed="${!!S.setChanged}">Changed ${changed.length}</button>`:''}</div>
     ${setErrHTML()}${obCards(x=>x.ctl==='restart:')}${q||S.setChanged?'':askHTML(all)}${body}
     ${waits&&S.snap.up!==false&&rc?card(`<div class="row"><span class="grow">${waits===1?'1 change waits':`${waits} changes wait`} for a restart</span>${S.sure==='restart'?'':'<button class="btn acc" data-ctl="restart">Restart the run</button>'}</div>${S.sure==='restart'?ctlSure(rc):''}`,'','data-k="setwait"'):''}${typeof runnerVer==='function'?runnerVer('setver small'):''}</div>`;
@@ -253,10 +260,10 @@ function settingSheet(){
   const k=settingOf(S.sheetArg||'');if(!k)return '<div class="small">That setting is gone.</div>';
   const id=settingId(k), other=setTab();
   return `<h2>${esc(k.name)}</h2><div class="small">${esc(k.desc)}</div>
-    <div class="sec">${other==='device'?'Only on this device':'For everyone'}<span class="ln"></span></div>
-    <div class="small">${other==='device'?`Goes in ${esc(S.set.device)} when you save, and wins over everyone's.`:`Goes in ${esc(S.set.project)} when you save, and is committed.${k.has_device?' This device keeps its own.':''}`}</div>
-    ${settingField(k,other)}<div class="btns"><button class="btn pri" data-setsave="${other}" data-id="${esc(id)}">${other==='device'?'Change on this device':'Change for everyone'}</button></div>
-    ${k.has_device||k.has_project?`<div class="sec">Reset<span class="ln"></span></div><div class="btns">${k.has_device?`<button class="btn" data-setreset="device" data-id="${esc(id)}">Reset on this device</button>`:''}${k.has_project?`<button class="btn" data-setreset="project" data-id="${esc(id)}">Reset for everyone</button>`:''}</div>`:''}
+    <div class="sec">${SIDE_NAME[other]}<span class="ln"></span></div>
+    <div class="small">${other==='device'?`Goes in ${esc(S.set.device)} when you save, for this project on this machine only, and wins over the others.`:other==='machine'?`Goes in ${esc(S.set.machine||'the machine file')} when you save, for every project on this machine.${k.has_device?' Local keeps its own.':''}`:`Goes in ${esc(S.set.project)} when you save, and is committed.${k.has_device||k.has_machine?' This machine keeps its own.':''}`}</div>
+    ${settingField(k,other)}<div class="btns"><button class="btn pri" data-setsave="${other}" data-id="${esc(id)}">Change ${SIDE_WHERE[other]}</button></div>
+    ${k.has_device||k.has_machine||k.has_project?`<div class="sec">Reset<span class="ln"></span></div><div class="btns">${resetBtn(k)}</div>`:''}
     <div class="btns"><button class="btn" data-closesheet>Close</button></div>`;
 }
 SHEETS.setting=settingSheet;
