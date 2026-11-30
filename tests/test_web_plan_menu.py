@@ -44,7 +44,7 @@ TODO = """# TODO
 
 - [ ] **F8** Later | files: g.py
 """
-HOLD, TOP, REMOVE = 'menu_hold', 'menu_top', 'menu_remove'
+HOLD, TOP, REMOVE, BOTTOM = 'menu_hold', 'menu_top', 'menu_remove', 'menu_bottom'
 
 
 def repo(tmp: Path) -> Path:
@@ -88,18 +88,18 @@ def place(tid: str) -> str:
 def test_rows(tmp: Path) -> None:
     """Which row has which acts: none that is under way or parked; the existing row acts are as they were."""
     repo(tmp)
-    eq(menus(), {'F1': [HOLD, TOP, REMOVE], 'B2': [HOLD, TOP, REMOVE], 'F3': [HOLD, TOP, REMOVE], 'D4': [TOP, REMOVE], 'F5': [HOLD, TOP, REMOVE],
-                 'V6': [HOLD, TOP, REMOVE], 'F7': [HOLD, TOP, REMOVE], 'F8': []},
+    eq(menus(), {'F1': [HOLD, TOP, BOTTOM, REMOVE], 'B2': [HOLD, TOP, BOTTOM, REMOVE], 'F3': [HOLD, TOP, BOTTOM, REMOVE], 'D4': [TOP, BOTTOM, REMOVE], 'F5': [HOLD, TOP, BOTTOM, REMOVE],
+                 'V6': [HOLD, TOP, BOTTOM, REMOVE], 'F7': [HOLD, TOP, BOTTOM, REMOVE], 'F8': []},
        'a task, a blocked one and a release; on the person: no hold, as plan hold refuses it')
     got = menus({'running': {'1': 'F1', '2': 'V6'}, 'merging': ['B2']})
-    eq([got[t] for t in ('F1', 'V6', 'B2', 'F3')], [[], [], [], [HOLD, TOP, REMOVE]], 'running, releasing, merging: none')
+    eq([got[t] for t in ('F1', 'V6', 'B2', 'F3')], [[], [], [], [HOLD, TOP, BOTTOM, REMOVE]], 'running, releasing, merging: none')
     with mock.patch('agent_runner.sched.taken', lambda: {'F3': tmp}), mock.patch.object(S, 'queued', lambda: {1: ('B2', 's', 'w')}):
         eq([menus()[t] for t in ('F3', 'B2')], [[], []], 'taken by hand, waiting to resume: none')
     H.hold_task('F1', S.C.todo)
-    eq(menus()['F1'], ['menu_unhold', TOP, REMOVE], 'held: the hold ends')
+    eq(menus()['F1'], ['menu_unhold', TOP, BOTTOM, REMOVE], 'held: the hold ends')
     q = next(q for q in U.queue_rows(P.lines(S.C.todo)) if q['id'] == 'F1')
     eq((q['state'], U.row_acts('queue', q)), ('held', ['queue_priority', 'queue_take', 'queue_drop']), 'it says held; its row acts stay')
-    eq([(c['tui'], c['confirm']) for c in U.controls() if c['where'] == 'queuemenu'], [('', '')] * 5, 'no TUI key, no question')
+    eq([(c['tui'], c['confirm']) for c in U.controls() if c['where'] == 'queuemenu'], [('', '')] * 6, 'no TUI key, no question')
 
 
 def test_commands(tmp: Path) -> None:
@@ -178,7 +178,7 @@ def test_next_release(tmp: Path) -> None:
         U.pin_releases(U.queue_rows(ls), rows)
         return next(r for r in rows if r['state'] == 'auto')
     with mock.patch.object(U, 'RUN', [real]):
-        eq((ph()['menu'], ph()['words']), ([HOLD, TOP, REMOVE], 'auto at 3 landed: 1/3'), 'its menu')
+        eq((ph()['menu'], ph()['words']), ([HOLD, TOP, BOTTOM, REMOVE], 'auto at 3 landed: 1/3'), 'its menu')
         go = lambda key, text='': U.act('run_control', key=key, tid=M.NEXT, text=text)  # noqa: E731
         eq((go(HOLD)['out'], ph()['menu'][0], ph()['words']), ('Next release is held', 'menu_unhold', 'held · auto at 3 landed: 1/3'), 'held, and says so')
         eq((go(HOLD)['ok'], go('menu_unhold')['ok'], ph().get('held')), (False, True, None), 'no more')
@@ -286,5 +286,16 @@ def test_page(tmp: Path) -> None:
     eq(o['nextBack'], [{'key': 'menu_restore', 'tid': 'next-release', 'text': ''}, True], 'and back')
 
 
+def test_bottom(tmp: Path) -> None:
+    """B939: Move to bottom puts the row last in its section of TODO.md, past the release too, and it stays there."""
+    repo(tmp)
+    with mock.patch.object(U, 'RUN', [real]):
+        r = U.act('run_control', key=BOTTOM, tid='B2')
+        check(r['ok'] and r['out'] == 'B2 is at the bottom', 'in plain words', r)
+        eq(order(), ['F1', 'F3', 'D4', 'F5', 'V6', 'B2', 'F7', 'F8'], 'last of Next')
+        eq(U.act('run_control', key=BOTTOM, tid='B2')['ok'] and order()[5], 'B2', 'again: it stays')
+    eq([q['id'] for q in U.queue_rows(P.lines(S.C.todo)) if q['section'] == 'Next'][-1], 'B2', 'the next snapshot has it last')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_rows), in_tmp(test_commands), in_tmp(test_undo), in_tmp(test_next_release), in_tmp(test_page)]))
+    raise SystemExit(report([in_tmp(test_rows), in_tmp(test_commands), in_tmp(test_bottom), in_tmp(test_undo), in_tmp(test_next_release), in_tmp(test_page)]))
