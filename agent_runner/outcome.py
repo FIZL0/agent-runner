@@ -94,7 +94,7 @@ def summary(o: dict) -> str:
 
 
 def keep(c, tid: str, o: dict, title: str = '', journal: str = '', link: str = '', files=(),
-         store_options=None) -> Path | None:
+         store_options=None, said: str = '') -> Path | None:
     """`done`: keep task `tid`'s outcome item when it needs a person, with its option-tasks; None when it does not."""
     if not needs_person(o):
         return None
@@ -114,7 +114,7 @@ def keep(c, tid: str, o: dict, title: str = '', journal: str = '', link: str = '
         from agent_runner import option_tasks
         option_tasks.store(q, opts, f'outcome-{tid}', root=c.notes(option_tasks.DIR, 'x').parent)
     f = _file(c, tid)
-    f.write_text(json.dumps({**o, 'asked': title, 'journal': excerpt, 'link': link, 'idea': idea, 'question': q,
+    f.write_text(json.dumps({**o, 'asked': title, 'journal': excerpt, 'link': link, 'idea': idea, 'question': q, 'said': said,
                              'at': time.time(), 'shelved': False}), encoding='utf-8')
     return f
 
@@ -175,17 +175,46 @@ def _own(oid: str, c) -> str:
     return tid
 
 
-def close(oid: str, c=None) -> str:
-    """Accept as is (or Drop the bug): the item closes, its option-tasks with it."""
+def said(c, tid: str, r: dict | None = None) -> str:
+    """B941: what the agent said it did: its finished write-up (`run finish`'s line), else its done commit's subject."""
+    try:
+        from agent_runner.done_writeup import logged_writeup, writeup_file
+        f = writeup_file(c, tid)
+        text = (f.read_text(encoding='utf-8') if f.exists() else '').strip() or logged_writeup(c, tid)
+    except (OSError, AttributeError):
+        text = ''
+    r = _read(c, tid) if r is None else r
+    return ' '.join((text or r.get('said') or '').split())
+
+
+def card(c, tid: str) -> dict:
+    """B941: what the run page's outcome card shows: the headline, the agent's line, the journal's next idea and the
+    answers ({} when no outcome waits)."""
+    r = _read(c, tid)
+    if not r:
+        return {}
+    return {'summary': summary(r), 'said': said(c, tid, r), 'idea': r.get('idea') or '', 'options': list(ANSWERS)}
+
+
+def close(oid: str, c=None, answer: str = '') -> str:
+    """Accept as is (or Drop the bug): the item closes, its option-tasks with it. B941: `answer` the journal's next
+    idea queues its stored task first."""
     c = c or S.C
     tid = _own(oid, c)
     r = _read(c, tid)
+    queued = []
+    if answer.strip().casefold() == ANSWERS[1].casefold():
+        from agent_runner import option_tasks
+        root = c.notes(option_tasks.DIR, 'x').parent
+        queued = option_tasks.queue(r.get('question', ''), ANSWERS[1], root=root)
     try:
         from agent_runner import option_tasks
         option_tasks.drop(r.get('question', ''), root=c.notes(option_tasks.DIR, 'x').parent)
     except Exception:  # noqa: BLE001 - the item closes whatever the stored options do
         pass
     _file(c, tid).unlink(missing_ok=True)
+    if queued:
+        return f'{oid}: closed; the next try is queued'
     return f'{oid}: closed (accepted as is, or dropped)'
 
 
@@ -218,5 +247,7 @@ def on_done(c, tid: str, message: str, result: str | None = None, leftover: str 
             link = str(c.journal)
     except (OSError, AttributeError):
         pass
-    keep(c, tid, o, title, journal, link, files)
+    subject = (message or '').strip().partition('\n')[0]
+    subject = re.sub(rf'^\s*{re.escape(tid)}\b[:\s]*', '', subject).strip()
+    keep(c, tid, o, title, journal, link, files, said=subject)
     return f'{item_id(tid)} lists under Needs you once {tid} lands: {summary(o)}'

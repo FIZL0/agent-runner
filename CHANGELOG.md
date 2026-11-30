@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a task that ended partial (or not possible) shows under Needs you with what the agent said it did, its next idea and three answers: Accept as is, Queue the journal's next idea, Drop the bug (B941).
 - Changed: Settings has two tabs, This machine (every project on this machine, on normal setting rows) and This project with a Shared or Local switch; each row's marker shows which file wins (F591).
 - Fixed: on the run page, dragging an Up next item lands where it is dropped, the last place included, also when a running task (shown under Now) sits between the items; an Up next item's menu has Move to bottom beside To the top (B939).
 - Changed: a tap on a task in a chat's task card opens its details inside the card, the same details Work's queue shows; a second tap folds it (F584b).

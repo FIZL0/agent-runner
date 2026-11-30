@@ -85,5 +85,35 @@ def test_keep_without_state():
             state.C = old
 
 
+def test_card():
+    """B941: an ended-partial outcome's card shows the agent's line and the three answers, and an answer settles it."""
+    with tempfile.TemporaryDirectory() as t:
+        c = Conf(Path(t))
+        from agent_runner import option_tasks as ot
+        old = ot._dir
+        ot._dir = lambda root=None: c.notes('option-tasks', 'x').parent
+        try:
+            outcome.on_done(c, 'B523', 'B523 added a test, missing row not reproduced\nresult: partial')
+            k = outcome.card(c, 'B523')
+            eq(k['summary'], 'Ended partial', 'the headline')
+            eq(k['said'], 'added a test, missing row not reproduced', 'the commit subject when no write-up is kept')
+            eq(k['options'], list(outcome.ANSWERS), 'the answers')
+            c.notes('writeups', 'B523.md').write_text('added a test that passes on current code\n', encoding='utf-8')
+            eq(outcome.said(c, 'B523'), 'added a test that passes on current code', "finish's line wins")
+            added = []
+            r = json.loads(c.notes('outcome', 'B523.json').read_text())
+            old_add = ot._plan_add
+            ot._plan_add = lambda a: added.append(a) or 'B1'
+            try:
+                got = ot.queue(r['question'], outcome.ANSWERS[1], add=ot._plan_add)
+            finally:
+                ot._plan_add = old_add
+            has(got[0][1], 'share sheet', 'the next idea queues')
+            has(outcome.close('outcome-B523', c, outcome.ANSWERS[1]), 'closed', 'and the item closes')
+            eq(outcome.card(c, 'B523'), {}, 'no card once closed')
+        finally:
+            ot._dir = old
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_parse, test_items, test_keep_without_state]))
+    sys.exit(report([test_parse, test_items, test_keep_without_state, test_card]))

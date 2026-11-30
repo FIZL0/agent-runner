@@ -115,6 +115,9 @@ def need_label(tid: str) -> str:
     from agent_runner import ready
     if ready.task_of(tid):  # F445b
         return ready.LABEL if any(r[1] == tid for r in ready.asks(all=True)) else ''
+    from agent_runner import outcome
+    if outcome.task_of(tid):  # B941
+        return outcome.LABEL if any(r[1] == tid for r in outcome.asks(all=True)) else ''
     try:
         return P._ask(tid, S.C.todo)[0]
     except (SystemExit, OSError, AttributeError):
@@ -148,6 +151,11 @@ def answer_argv(tid: str, text: str, button: bool = False, note: str = '') -> tu
             return ['plan', 'shelve', tid], f'{tid} shelved'
         if said.lower() == 'change it' and note:
             return ['plan', 'change', tid, note], f'{tid}: a follow-up is filed with your words'
+        return [], ''
+    if label == 'OUTCOME' and button:  # B941: Accept as is, Queue the journal's next idea, Drop the bug
+        from agent_runner import outcome
+        if said.casefold() in {x.casefold() for x in outcome.ANSWERS}:
+            return ['plan', 'confirm', tid, said], f'{tid} closed: {said}'
         return [], ''
     if label == 'DECIDE':
         from agent_runner.brief import has_sheet
