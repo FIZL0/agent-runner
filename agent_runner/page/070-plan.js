@@ -62,7 +62,7 @@ function needBtns(n,i,more=''){
 }
 /* F411: an item's page: its link, or the run page's own copy of a pick sheet with no claude.ai page */
 const needPage=n=>n.url||(n.page?tq(n.page):'');
-const needCard=(n,i)=>card(needTap(n,S.snap.kinds)+conceptFrame(n)+needBtns(n,i),'need',`data-k="need:${esc(n.id)}"`);
+const needCard=(n,i)=>card(needTap(n,S.snap.kinds)+conceptQuestionHTML(n,needBtns(n,i)),'need',`data-k="need:${esc(n.id)}"`);
 /* F162: the popup of one Needs you item: everything about it, its answers always on screen at the foot */
 const needOf=id=>((S.snap&&S.snap.needs)||[]).find(n=>n.id===id);
 const shotUrl=s=>tq('shot/'+s.src.split('/').map(encodeURIComponent).join('/'));
@@ -283,7 +283,7 @@ function shelvedCard(q,list='parked'){  // F184: a shelved task: what it waits o
 function conceptNeedCard(c){
   const ns=S.snap.needs||[], j=ns.findIndex(n=>n.id===c.id);if(j<0)return '';
   const b=c.news_words?`<span class="small cnews" data-k="cnews:${esc(c.id)}">${esc(c.news_words)}</span>`:'';
-  return card(b+needTap(ns[j],S.snap.kinds)+conceptFrame(ns[j])+needBtns(ns[j],j),'need',`data-k="concept:${esc(c.id)}"`);
+  return card(b+needTap(ns[j],S.snap.kinds)+conceptQuestionHTML(ns[j],needBtns(ns[j],j)),'need',`data-k="concept:${esc(c.id)}"`);
 }
 function conceptCard(c,i){  // B219a: its one Chat is the new chat view; concept_chat, which starts a session at once, is the TUI's
   const nc=conceptNeedCard(c);if(nc)return nc;

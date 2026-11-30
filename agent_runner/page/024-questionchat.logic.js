@@ -12,6 +12,9 @@ function questionMarks(text){
   let l;try{l=JSON.parse(text||'[]')}catch(e){return[]}
   return Array.isArray(l)?l.filter(x=>Array.isArray(x)&&/^c\d+$/.test(x[0])&&x[1]&&typeof x[1].id==='string'&&typeof x[1].question==='string'&&Array.isArray(x[1].options)):[];
 }
+/* F582: a question's option buttons `btns`, drawn as every concept question is (conceptQuestionHTML, 140-plan.js): its
+   options page framed above them, or linked */
+const questionOptionsHTML=(ask,btns)=>(ask.page||ask.frame)&&typeof conceptQuestionHTML==='function'?conceptQuestionHTML({id:'q-'+ask.id,frame:ask.frame||'',url:ask.page,link:1,title:ask.question},btns):btns;
 const questionChatHTML=ask=>`<button type="button" class="btn qchat" data-qchat="${esc(ask.id)}">Chat about this</button>`;
 /* the question, marked above the box: B854a: as the minimized line, so the chat above it shows */
 const questionMarkHTML=(n,ask)=>`<div class="card qcard qmin qabout" role="group" aria-label="Chat about this question, not your answer" data-k="question:${esc(n)}" data-v="about:${esc(ask.id)}"><div class="row"><span class="grow ell" title="Chat about this, not your answer">${esc(ask.question)}</span><button type="button" class="icon" data-qunchat="${esc(n)}" aria-label="Back to the question" title="Back to the question">✕</button></div></div>`;
