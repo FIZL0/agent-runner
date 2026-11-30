@@ -6846,6 +6846,20 @@ def test_upgrade_cmd(repo: Path):
         finally:
             os.chdir(cwd)
     eq((rc, calls), (0, [1]), 'B923: upgrade outside a git repo runs and exits 0')
+    # B924: login and home install, outside a git repo, exit 0; login lists the default providers
+    from agent_runner import home as _home
+    with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {'GIT_CEILING_DIRECTORIES': d}), \
+            mock.patch.object(cli, 'skill', lambda: None), mock.patch.object(_home, 'install', lambda: 0):
+        cwd = os.getcwd()
+        os.chdir(d)
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                eq(cli.main(['login']), 0, 'B924: login outside a git repo exits 0')
+                eq(cli.main(['home', 'install']), 0, 'B924: home install outside a git repo exits 0')
+        finally:
+            os.chdir(cwd)
+    has(out.getvalue(), r'copilot .*\n.*codex', 'B924: and lists the default providers')
     text = control_text()
     check('Update agent-runner: `./run upgrade`' in text, 'the rendered control brief names `upgrade`', text)
     check('agent-runner upgrade' in cli.USAGE, 'the command list names `upgrade`', cli.USAGE)

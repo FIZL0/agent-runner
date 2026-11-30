@@ -338,7 +338,14 @@ def harness_names(provider: str, providers: dict, creds: dict | None = None) -> 
     return [k.partition('@')[2] for k in creds if k.startswith(pid + '@') and k.partition('@')[2]]
 
 
+class NoProject:
+    """B924: outside a repo, logins are machine-wide: claude and the built-in Pi providers, no custom ones."""
+    models = {f'p{i}': (p if p == 'claude' else f'{p}:x') for i, p in enumerate(['claude', *PI_IDS])}
+    providers: dict = {}
+
+
 def list_lines(c) -> list[str]:
+    c = c or NoProject
     names = named(c)
     if not names:
         return ['[models] names no provider.']
@@ -392,9 +399,7 @@ def main(argv: list[str]) -> int:
     try:
         toplevel()
     except SystemExit:
-        if not result:
-            raise
-        c = None  # F406a: Runner Home's own terminal has no project: the built-in providers
+        c = None  # F406a, B924: no project (Home's terminal, or outside a repo): the built-in providers
     else:
         c = cfg()
     if not a.provider:
