@@ -59,6 +59,10 @@ with tempfile.TemporaryDirectory() as d:
     check('and has the same answer', access.mode(two) == 'invited' and not access.path(one).exists())
     q = access.question('http://box:8770/')
     check('the prompt is one short line', '\n' not in q and len(q) <= 80)
+    import re
+    js = (Path(access.__file__).parent / 'page' / '191-access.js').read_text()
+    line = re.search(r'<span>(.*?)</span>', js).group(1)
+    check('the popup: its question and one short line', '<b>Who can open the run page?</b>' in js and len(line) <= 60)
 
 fresh_device()
 with tempfile.TemporaryDirectory() as d:
