@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the task list's three-way merge moved from plan.py to plan_merge.py, behaviour kept (C71).
 - Added: `run settings --device` lists this device's settings file and `--device set run.home <path>` writes one; Settings gets a 'This device' section that edits the same file and shows each value's source (F575)
 
 ## 0.95.0 (2026-12-06)
