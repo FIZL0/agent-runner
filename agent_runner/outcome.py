@@ -181,7 +181,7 @@ def close(oid: str, c=None) -> str:
     except Exception:  # noqa: BLE001 - the item closes whatever the stored options do
         pass
     _file(c, tid).unlink(missing_ok=True)
-    return f'{oid}: accepted as is, closed'
+    return f'{oid}: closed (accepted as is, or dropped)'
 
 
 def shelve(oid: str, on: bool = True, c=None) -> str:
