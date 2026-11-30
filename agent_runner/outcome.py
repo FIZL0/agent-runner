@@ -204,9 +204,12 @@ def close(oid: str, c=None, answer: str = '') -> str:
     r = _read(c, tid)
     queued = []
     if answer.strip().casefold() == ANSWERS[1].casefold():
-        from agent_runner import option_tasks
-        root = c.notes(option_tasks.DIR, 'x').parent
-        queued = option_tasks.queue(r.get('question', ''), ANSWERS[1], root=root)
+        try:
+            from agent_runner import option_tasks
+            root = c.notes(option_tasks.DIR, 'x').parent
+            queued = option_tasks.queue(r.get('question', ''), ANSWERS[1], root=root)
+        except Exception:  # noqa: BLE001 - the item closes whatever the stored options do
+            queued = []
     try:
         from agent_runner import option_tasks
         option_tasks.drop(r.get('question', ''), root=c.notes(option_tasks.DIR, 'x').parent)

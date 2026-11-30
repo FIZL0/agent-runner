@@ -634,9 +634,9 @@ def detail(label: str, tid: str, ask: str, title: str, text: str) -> dict:
         why, lead, steps, expect, notes = w['why'], w['lead'], w['steps'], d.get('expect') or w['expect'], w['notes']
         summary = d.get('summary') or (steps or why or expect or [ask])[0]
     shots = d.get('shots') or []
-    if label == 'OUTCOME' and (tid_ := tid[len('outcome-'):]) and S.C:  # B941: the agent's line, its answers as choices
+    if label == 'OUTCOME' and S.C:  # B941: the agent's line, its answers as choices
         from agent_runner import outcome
-        card = outcome.card(S.C, tid_)
+        card = outcome.card(S.C, outcome.task_of(tid)) if outcome.task_of(tid) else {}
         if card:
             summary, steps, expect, notes = card['summary'] or ask, [], [], []
             lead = [x for x in (card['said'] and f'The agent said: {card["said"]}',

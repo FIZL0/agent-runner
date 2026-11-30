@@ -100,6 +100,14 @@ def test_card():
             eq(k['options'], list(outcome.ANSWERS), 'the answers')
             c.notes('writeups', 'B523.md').write_text('added a test that passes on current code\n', encoding='utf-8')
             eq(outcome.said(c, 'B523'), 'added a test that passes on current code', "finish's line wins")
+            from agent_runner import need_detail, state
+            was, state.C = state.C, c
+            try:
+                d = need_detail.detail('OUTCOME', 'outcome-B523', 'Ended partial', 'Choose button', '')
+            finally:
+                state.C = was
+            eq((d['said'], d['summary'], d['steps']), ('Choose', 'Ended partial', []), 'the card: a choice, no bare step')
+            has(' '.join(d['lead']), 'passes on current code', "the card shows the agent's line")
             added = []
             r = json.loads(c.notes('outcome', 'B523.json').read_text())
             old_add = ot._plan_add
