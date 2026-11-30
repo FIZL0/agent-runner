@@ -246,8 +246,16 @@ def test_mode_keys_on_chat():
           'BUG6: the Chat page\'s bar has the mode and its keys with labels', o)
 
 
+def test_insert_mode_kept():
+    """B909: the + chat button opens the new chat in insert mode; an image pasted in the box keeps insert mode."""
+    has(JS, r"if\(Date\.now\(\)<LZ\.wantUntil\)return;\n  t\.blur\(\)", 'B909: a wanted box focus is not handed back')
+    has(JS, r"closest\('\[data-new\]'\)\)lazyWantBox\(\)", 'B909: the + chat button wants the box (new chat starts in insert mode)')
+    has(JS, r"e\.key==='c'[^\n]*lazyWantBox\(\)", 'B909: c (new chat) wants the box too')
+    has(JS, r"addEventListener\('paste'[^\n]*\n[^\n]*files[^\n]*\n  lazyWantBox\(\);[\s\S]{0,200}b\.focus\(", 'B909: an image paste keeps insert mode')
+
+
 def main() -> int:
-    return report([test_mode_keys_on_chat, test_terminal_follows_theme, test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
+    return report([test_insert_mode_kept, test_mode_keys_on_chat, test_terminal_follows_theme, test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
 
 
 if __name__ == '__main__':
