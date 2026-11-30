@@ -1211,9 +1211,60 @@ def check_kind(prefix: str) -> str | None:
     k, own = kinds()
     if prefix in k:
         return None
+    if not own and prefix in _used_prefixes():  # a project's own letters from before B935 stay fine
+        return None
     listing = '\n  '.join(f'{p}  {m}' for p, m in k.items())
     return (f'{PROG}: {prefix!r} is not a kind of task here; pick the letter for the kind of work '
-            f'(or a task id, for a subtask):\n  {listing}') if own else None
+            f'(or a task id, for a subtask):\n  {listing}')
+
+
+def _used_prefixes() -> set[str]:
+    """The short letter prefixes (one or two letters) of the plan's task ids: with the default kinds, a project's
+    own letters stay fine; a long word (FEATURE2) is never grandfathered."""
+    out = set()
+    for p in ensure():
+        for l in lines(p):
+            if m := re.match(r'\s*- \[.\] \*\*([A-Z]{1,2})\d', l):
+                out.add(m.group(1))
+    return out
+
+
+KIND_WORDS = {'BUG': 'B', 'FEATURE': 'F', 'TEST': 'T', 'TESTS': 'T', 'TOOLING': 'T', 'DOC': 'D', 'DOCS': 'D',
+              'RESEARCH': 'R', 'CLEANUP': 'C', 'CONCEPT': 'K', 'RELEASE': 'V'}
+
+
+def kind_letter(word: str) -> str:
+    """B935: a kind's full word (FEATURE, bug, Docs…) as its letter; any other word as it is. With own kinds,
+    the first word of each kind's meaning names it too."""
+    if not word or re.search(r'\d', word):
+        return word
+    k, own = kinds()
+    if word in k:
+        return word
+    words = {re.split(r'[^A-Za-z]', m, 1)[0].upper(): p for p, m in k.items()} if own else {}
+    if not own:
+        words.update(KIND_WORDS)
+    return words.get(word.upper(), word)
+
+
+def relabel(tid: str, kind: str, todo=None, done=None) -> str:
+    """B935: give a queued task a fresh id of another kind, in place: its block stays as it is, and the
+    `after:` of tasks waiting on it names the new id. Returns the new id."""
+    todo, done = ensure(todo, done)
+    ls = list(lines(todo))
+    i = _find(ls, tid)
+    if not re.match(r'^- \[ \]', ls[i]):
+        raise SystemExit(f'{PROG}: {tid} is not a queued task; only a queued task takes a new kind')
+    new = next_id(kind, [todo, done, *_other_checkouts(todo, done)], reserved(todo))
+    reserve(todo, new)
+    ls[i] = ls[i].replace(f'**{tid}**', f'**{new}**', 1)
+    pat = re.compile(rf'(?<![\w.]){re.escape(tid)}(?![\w])')
+    for n, l in enumerate(ls):
+        if n != i and (m := re.search(r' \| after: ([^|—]*)', l)):
+            vals = pat.sub(new, m.group(1))
+            ls[n] = l[:m.start(1)] + vals + l[m.end(1):]
+    _write(todo, ls)
+    return new
 
 
 def add_default() -> str | None:
@@ -3167,7 +3218,9 @@ def _split_waits(c, todo) -> dict[str, str]:
 
 
 def _p_add(a, x):
-    kind = a.kind
+    kind = kind_letter(a.kind)
+    if kind != a.kind:
+        print(f'{PROG}: kind {a.kind} is {kind}', file=sys.stderr)
     rel = kind == RELEASE  # F38: a release (module doc)
     now = rel and '--now' in a.rest
     rest, solo = alone_flag(a.rest)  # F130: --alone tags it `(alone)`
@@ -3252,19 +3305,41 @@ def _p_edit(a, x):
         print(f'{PROG}: edit takes no {refused[0]} (`{PROG} move ID WHERE` moves a task)', file=sys.stderr)
         return 2
     rest, solo = alone_flag(a.rest)  # F130: --alone sets the `(alone)` tag, --no-alone clears it
+    kind = None
+    if '--kind' in rest:  # B935: a wrong kind is fixed in place, under a fresh id
+        k = rest.index('--kind')
+        kind = kind_letter(rest[k + 1]) if k + 1 < len(rest) else ''
+        rest = rest[:k] + rest[k + 2:]
+        if not re.fullmatch(r'[A-Za-z]+', kind):
+            print(f'{PROG}: --kind takes a kind letter (or word), not {kind!r}', file=sys.stderr)
+            return 2
+        if why := check_kind(kind):
+            print(why, file=sys.stderr)
+            return 2
     try:
         text, _, keyed, pri, _ = add_args(rest)
     except SystemExit as e:
         print(str(e).replace('not added', 'not edited'), file=sys.stderr)
         return 2
-    if not (text.strip() or keyed or pri or solo is not None):
+    if kind is None and not (text.strip() or keyed or pri or solo is not None):
         print(f'{PROG} edit <ID> "new text" [--files A,B] [--after X,Y] [--test T] [--journal D] [--model M] '
-              '[--needs TOOL] [--pri LEVEL] [--alone | --no-alone]',
+              '[--needs TOOL] [--pri LEVEL] [--alone | --no-alone] [--kind LETTER]',
               file=sys.stderr)
         return 2
     if why := _needs_wrong(text + keyed):  # F168
         print(f'{PROG}: not edited: {why}', file=sys.stderr)
         return 2
+    said = ''
+    if kind:
+        try:
+            new = relabel(a.id, kind)
+        except SystemExit as e:
+            print(e, file=sys.stderr)
+            return 2
+        said, a.id = f'{a.id} is now {new}', new
+        if not (text.strip() or keyed or pri or solo is not None):
+            return x.say(said)
+        print(said)
     edit(a.id, text, keyed, pri or None, alone_=solo)
     if not too_big(a.id, x.c, x.todo):  # B196
         end_split_hold(a.id)

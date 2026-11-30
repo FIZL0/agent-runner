@@ -288,7 +288,26 @@ def test_kinds():
         has(r.stdout, r'B  bug', 'with none set, the defaults are shown')
         has(r.stdout, r'set \[plan\] kinds', 'and how to set them')
         r = run(root, 'plan', 'add', 'Q', 'anything', env=env)
-        eq(r.returncode, 0, 'the defaults do not refuse a letter')
+        eq(r.returncode, 2, 'the defaults refuse an unknown letter too (B935)')
+        has(r.stderr, r'B  bug', 'and list the letters')
+        r = run(root, 'plan', 'add', 'feature', 'a new thing', env=env)
+        has(r.stdout, r'added F1', "a kind's full word is its letter")
+        has(r.stderr, r'kind feature is F', 'and it says which letter it used')
+        r = run(root, 'plan', 'add', 'B', 'mislabelled work', env=env)
+        has(r.stdout, 'added B1', 'a bug')
+        r = run(root, 'plan', 'add', 'D', 'waits on it', '--after', 'B1', env=env)
+        r = run(root, 'plan', 'edit', 'B1', '--kind', 'FEATURE', env=env)
+        eq(r.returncode, 0, 'edit --kind re-letters a queued task: ' + r.stderr)
+        has(r.stdout, 'B1 is now F2', 'under a fresh id')
+        todo = (root / 'plan' / 'TODO.md').read_text(encoding='utf-8')
+        has(todo, r'\*\*F2\*\*.*mislabelled work', 'in place')
+        has(todo, r'\*\*D1\*\*.*after: F2', 'and a task waiting on it follows')
+        eq('**B1**' in todo, False, 'the old id is gone')
+        r = run(root, 'plan', 'edit', 'F2', '--kind', 'Z', env=env)
+        eq(r.returncode, 2, 'edit --kind refuses an unknown kind')
+        run(root, 'plan', 'tick', 'D1', env=env)
+        r = run(root, 'plan', 'edit', 'D1', '--kind', 'B', env=env)
+        eq(r.returncode, 2, 'edit --kind refuses a task that is not queued')
         (root / 'runner.toml').write_text('[plan.kinds]\nU = "the UI"\nN = "netplay"\n', encoding='utf-8')
         r = run(root, 'plan', 'add', 'B', 'a bug', env=env)
         eq(r.returncode, 2, 'a letter the repo does not name is refused')
@@ -312,18 +331,18 @@ def test_need_files():
         git(root, 'add', '-A'); git(root, 'commit', '-qm', 'start')
         env = {**os.environ, 'AGENT_RUNNER_REPO': str(root)}
         env.pop('AGENT_RUNNER', None)
-        r = run(root, 'plan', 'add', 'S', 'the gates', env=env)
+        r = run(root, 'plan', 'add', 'T', 'the gates', env=env)
         eq(r.returncode, 0, 'off by default, a bare line is added')
         has(r.stderr, r'warning: the line has no `files:`', 'with a warning')
-        r = run(root, 'plan', 'add', 'S', 'the race walk', '--files', 'src/race.rs,src/menu.rs', '--after', 'S1',
+        r = run(root, 'plan', 'add', 'T', 'the race walk', '--files', 'src/race.rs,src/menu.rs', '--after', 'T1',
                 '--test', 'walk', env=env)
         check(r.returncode == 0 and 'warning' not in r.stderr, 'flags name the fields', r.stderr)
         has((root / 'plan' / 'TODO.md').read_text(encoding='utf-8'),
-            r'the race walk \| files: src/race\.rs, src/menu\.rs \| after: S1 \| test: walk$', 'in KEYS order')
+            r'the race walk \| files: src/race\.rs, src/menu\.rs \| after: T1 \| test: walk$', 'in KEYS order')
         (root / 'runner.toml').write_text('[plan]\nneed_files = true\n', encoding='utf-8')
-        r = run(root, 'plan', 'add', 'S', 'port the gate walk of race.rs', env=env)
+        r = run(root, 'plan', 'add', 'T', 'port the gate walk of race.rs', env=env)
         eq(r.returncode, 2, 'with need_files a line naming no files: and no test: is refused, prose or not')
-        r = run(root, 'plan', 'add', 'S', 'prove the finish', '--test', 'finish_width', env=env)
+        r = run(root, 'plan', 'add', 'T', 'prove the finish', '--test', 'finish_width', env=env)
         check(r.returncode == 0, 'a test: is enough', r.stderr)
 
 
@@ -1405,7 +1424,7 @@ def test_refusals():
         (['edit', 'R1', '@'], (2, './run plan: edit takes no @ (`./run plan move ID WHERE` moves a task)\n')),
         (['edit', 'R1', '--files'], (2, './run plan: not edited: --files needs a value\n' + quote)),
         (['edit', 'R1', ''], (2, './run plan edit <ID> "new text" [--files A,B] [--after X,Y] [--test T] [--journal D] '
-                                 '[--model M] [--needs TOOL] [--pri LEVEL] [--alone | --no-alone]\n')),
+                                 '[--model M] [--needs TOOL] [--pri LEVEL] [--alone | --no-alone] [--kind LETTER]\n')),
         (['goal'], (1, './run plan: no `Goal:` paragraph above the first heading in TODO.md; '
                        '`./run plan goal "TEXT"` writes one\n')),
         (['unclaim', 'Z9'], (1, './run plan: no claim on Z9\n')),
