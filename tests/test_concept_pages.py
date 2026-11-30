@@ -89,5 +89,17 @@ def test_local_page_link():
     eq(PC.local_page_link('K3', site=[], own=''), '', 'no link at all: empty')
 
 
+def test_concepts_use_the_real_thing():
+    """F583: guide concepts and a K brief both say: start from real screenshots, in the app's style, before and after."""
+    from agent_runner import brief as B
+    from agent_runner.guide_topics import TOPICS
+    for name, text in (('guide concepts', TOPICS['concepts']), ('K brief', B.CONCEPT_PROMPT)):
+        flat = ' '.join(text.split())
+        for part in ('real screenshots', 'dark mode', 'docs/STYLE.md', 'before and after',
+                     'hand mock-up only for what does not exist yet'):
+            check(part in flat, f'{name} says {part!r}')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_pages_are_listed, test_chat_pages_are_listed, test_local_page_link]))
+    raise SystemExit(report([test_pages_are_listed, test_chat_pages_are_listed, test_local_page_link,
+                             test_concepts_use_the_real_thing]))
