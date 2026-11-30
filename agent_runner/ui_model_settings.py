@@ -7,7 +7,7 @@ def settings() -> dict:
     """F97: every setting, its value, source and default (`config.settings_snapshot`), read from the files now."""
     from agent_runner import agents_here
     from agent_runner import config as CF
-    snap, was = CF.settings_snapshot(S.ROOT), SETTINGS_AT[0]
+    snap, was = _machine_layer(CF.settings_snapshot(S.ROOT)), SETTINGS_AT[0]
     now = _setting_values(snap)
     snap['waits'] = [f'{t}.{k}' for (t, k), v in now.items() if was and (t, k) in CF.SETTING_NEXT and was.get((t, k)) != v]
     row = lambda t, key: next(k for x in snap['tables'] if x['table'] == t for k in x['keys'] if k['key'] == key)  # noqa: E731
@@ -39,10 +39,48 @@ def _setting_values(snap: dict) -> dict:
     return {(t['table'], k['key']): k['value'] for t in snap['tables'] for k in t['keys']}
 
 
+def _machine_layer(snap: dict) -> dict:
+    """F591: the machine file (~/.config/agent-runner/runner.toml) in `snap`: each row's `has_machine` and `machine`, and
+    the value in force with it: Local > This machine > Shared. `snap['machine']`: the file's path."""
+    from agent_runner import device_settings as DS
+    try:
+        have = {(v['table'], v['key']): v['value'] for v in DS.device_values()}
+    except (OSError, ValueError) as e:  # a file that does not read: the rest still shows
+        have = {}
+        snap['out'] = '; '.join(filter(None, (snap.get('out'), f'{DS.device_path()}: {e}')))
+    snap['machine'] = str(DS.device_path())
+    for t in snap['tables']:
+        for k in t['keys']:
+            k['has_machine'] = (t['table'], k['key']) in have
+            if not k['has_machine']:
+                continue
+            v = k['machine'] = have[t['table'], k['key']]
+            if not k.get('has_device'):
+                k['value'] = {**k['default'], **v} if (t['table'], k['key']) == ('models', 'kinds') and isinstance(v, dict) else v
+                k['source'] = 'machine'
+    return snap
+
+
+def _machine_done(table: str, key: str, value=None, unset: bool = False) -> dict:
+    """F591: save a This machine value: one key of the machine file, in place, at once."""
+    from agent_runner import device_settings as DS
+    try:
+        with _SETTING_LOCK:
+            f = DS.unset_device(f'{table}.{key}') if unset else DS.set_device(f'{table}.{key}', _toml_text(value))
+    except (ValueError, OSError) as e:
+        return {'ok': False, 'code': 2, 'out': str(e), 'argv': []}
+    return {'ok': True, 'code': 0, 'out': f'{_setting_said(table, key, value, unset)} in {f}', 'argv': []}
+
+
+def _toml_text(value) -> str:
+    from agent_runner import config as CF
+    return CF.toml_value(value)
+
+
 def settings_start() -> None:
     """F166: the run's web server starts: keep what its settings are now (`settings`' `waits`)."""
     from agent_runner import config as CF
-    SETTINGS_AT[0] = _setting_values(CF.settings_snapshot(S.ROOT))
+    SETTINGS_AT[0] = _setting_values(_machine_layer(CF.settings_snapshot(S.ROOT)))
 
 
 _SETTING_LOCK = threading.Lock()  # two pages saving at once: one read and write of the file at a time
@@ -159,7 +197,7 @@ def _change_problem(c: dict, rows: dict) -> dict:
     """Why a change of `settings_save` is not taken ({'why', 'changed'}), {} when it is."""
     table, key, side = str(c.get('table')), str(c.get('key')), c.get('side')
     row = rows.get((table, key))
-    if row is None or side not in ('device', 'project'):
+    if row is None or side not in ('device', 'machine', 'project'):
         return {'why': f'[{table}] {key} is not a setting' if row is None else f'{side!r} is not a place of a setting'}
     want = c.get('expect')
     if isinstance(want, dict) and _setting_has(row, side) != {'has': want.get('has'), 'value': want.get('value')}:
@@ -171,8 +209,10 @@ def _change_problem(c: dict, rows: dict) -> dict:
 def _value_problem(side: str, table: str, key: str, value, unset: bool) -> str:
     """Why this value, or the reset (`unset`), is not saved in `side`'s file; '' when it is."""
     from agent_runner import config as CF, setting_checks
+    if unset and side == 'machine':
+        return ''
     return setting_checks.reset_problem(S.ROOT, side, table, key) if unset else \
-        CF.setting_check(S.ROOT, table, key, value, **({'device': True} if side == 'device' else {}))
+        CF.setting_check(S.ROOT, table, key, value, **({'device': True} if side in ('device', 'machine') else {}))
 
 
 def _plan_moved(table: str, key: str) -> None:
@@ -185,7 +225,7 @@ def _plan_moved(table: str, key: str) -> None:
 
 def _setting_rows() -> dict:
     from agent_runner import config as CF
-    return {(t['table'], k['key']): k for t in CF.settings_snapshot(S.ROOT)['tables'] for k in t['keys']}
+    return {(t['table'], k['key']): k for t in _machine_layer(CF.settings_snapshot(S.ROOT))['tables'] for k in t['keys']}
 
 
 def _save_round(changes: list[dict]) -> tuple[list, list, list]:
@@ -203,8 +243,8 @@ def _save_round(changes: list[dict]) -> tuple[list, list, list]:
     mine = [{'table': c['table'], 'key': c['key'], 'value': c.get('value'), 'unset': bool(c.get('unset'))} for c in project]
     got = list(zip(project, _project_saves(mine))) if mine else []
     for c in take:
-        if c['side'] == 'device':
-            r = _setting_done(c['table'], c['key'], c.get('value'), bool(c.get('unset')))
+        if c['side'] in ('device', 'machine'):
+            r = (_machine_done if c['side'] == 'machine' else _setting_done)(c['table'], c['key'], c.get('value'), bool(c.get('unset')))
             got.append((c, {'got': r, 'note': r.get('note', '')}))
     after, saved, failed = _setting_rows(), [], []
     for c, x in got:

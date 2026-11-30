@@ -65,6 +65,25 @@ def set_device(name: str, text: str) -> Path:
     return f
 
 
+def unset_device(name: str) -> Path:
+    """F591: take `table.key` out of the device file; other lines kept as they are."""
+    table, _, key = name.partition('.')
+    f = device_path()
+    lines = f.read_text(encoding='utf-8').splitlines() if f.is_file() else []
+    at = False
+    for i, ln in enumerate(lines):
+        head = re.match(r'\s*\[([^\[\]]+)\]\s*(#.*)?$', ln)
+        if head:
+            at = head.group(1).strip() == table
+        elif at and re.match(rf'\s*{re.escape(key)}\s*=', ln):
+            del lines[i]
+            out = '\n'.join(lines) + '\n'
+            tomllib.loads(out)
+            f.write_text(out, encoding='utf-8')
+            break
+    return f
+
+
 def device_report(root: Path | None) -> dict:
     """The device file's values, each with where the value in force at `root` comes from (config.setting_sources)."""
     src: dict = {}
