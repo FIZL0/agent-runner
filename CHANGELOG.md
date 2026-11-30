@@ -4,6 +4,9 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: lazyrunner keeps insert mode while the person types in the chat box when a decision popup, sheet or redraw takes the focus: the focus goes back to the box; only Esc, Tab or a click elsewhere leave it (B912).
+- Fixed: the Look and layout sheet reads a saved look from an older page (a theme no longer listed, a bad layout) as the defaults; a Chromium check opens it in the Standard layout on a desktop and a phone and switches to ryha. An empty sheet on a run not upgraded came from the load-time error fixed in BUG6 (B911).
+
 ## 0.93.1 (2026-12-04)
 
 - Fixed: a session still stalled two stall periods after the run said so is ended and its task blocked under Needs you, each step logged, so an in-order lane and the tasks waiting on it are not held silently (B907)
