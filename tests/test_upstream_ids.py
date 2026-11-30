@@ -157,14 +157,19 @@ def test_own(tmp: Path):
 
 
 def test_begun(tmp: Path):
-    print('a clashing task with a branch of its own keeps its id')
+    print('B921: a clashing task under way here is renumbered, and its branch follows')
     repo, _, other = make(tmp / 'begun')
     task(repo)
     add(repo, MINE)
     git(repo, 'branch', 'task/B3')
     pushed(other, PUSHED)
-    eq(ids(build(repo)), ['B1', 'B2', 'B3', 'B3'], 'it is not renumbered under its session')
-    has(run_log(repo), r'B1: .*origin/main uses B3 for another task, but it is under way', 'and the log says so')
+    t = build(repo)
+    eq(ids(t), ['B1', 'B2', 'B3', 'B4'], 'each task has an id of its own')
+    has(t, r'\*\*B3\*\* the Tailscale', 'the pushed one keeps its id')
+    has(t, r'\*\*B4\*\* a question card', 'the running one gets a fresh id')
+    check(not git(repo, 'branch', '--list', 'task/B4') == '', 'its branch follows the new id')
+    eq(git(repo, 'branch', '--list', 'task/B3'), '', 'and the old one is gone')
+    has(run_log(repo), r'B3: renumbered B4: \S*origin/main gave B3 to another task', 'and the log says so')
 
 
 def test_push(tmp: Path):

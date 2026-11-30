@@ -159,6 +159,7 @@ def renumber_doubles(ref: str, onto: str, tid: str, cwd: Path, remote: bool = Fa
     except Exception as e:  # a fold is a nicety: odd plan text must not stop the merge
         log(f'{tid}: could not hold its follow-ups against {onto} ({e}); a follow-up may land twice')
         folds, blocks = {}, {}
+    running: list = []  # B921: tasks under way here, with a branch, that the remote's id clash renumbers
     doubled = [k for k in theirs if k not in old and k in ours and k != tid and theirs[k] != ours[k]
                and k not in folds]
     if remote:
@@ -168,11 +169,13 @@ def renumber_doubles(ref: str, onto: str, tid: str, cwd: Path, remote: bool = Fa
         if tid in theirs and tid not in old and tid in ours and theirs[tid] != ours[tid]:
             doubled.append(tid)  # the task of this merge: logged below
         doubled = [k for k in doubled if said(theirs[k]) != said(ours[k])]
-        if begun := [k for k in doubled if k == tid or any(not git('rev-parse', '-q', '--verify', f'refs/heads/{b}/{k}',
-                                                       cwd=at.root if at else cwd).returncode for b in ('task', 'wip'))]:
+        if begun := [k for k in doubled if k == tid]:  # its merge runs now: no rename under it
             log_(f'{tid}: {onto} uses {", ".join(begun)} for another task, but it is under way here, so it is not '
                 'renumbered: two tasks now have that id')
             doubled = [k for k in doubled if k not in begun]
+        root = at.root if at else cwd
+        running = [k for k in doubled if any(not git('rev-parse', '-q', '--verify', f'refs/heads/{b}/{k}',
+                                                     cwd=root).returncode for b in ('task', 'wip'))]
     if not doubled and not folds:
         return ref
     taken, new = set(old) | set(theirs) | set(ours) | P.reserved(cwd), {}
@@ -232,6 +235,11 @@ def renumber_doubles(ref: str, onto: str, tid: str, cwd: Path, remote: bool = Fa
         else:
             log_(text)
             note(f'{tid}: renumbered {pairs} before the merge')
+    for k in running:
+        if held is not None:
+            held.append(lambda k=k: _move_running(at, cwd, k, new[k], onto, log_))
+        else:
+            _move_running(at, cwd, k, new[k], onto, log_)
     if folds:
         log(f'{tid}: folded {into}: {onto} has the same follow-up, filed by another slot meanwhile; '
             'noted there instead of adding it again')
@@ -261,6 +269,22 @@ def renumber_plan(c, d: Path, up: str) -> list:
         _plan_log(c, f'plan: the renumbering does not apply in {d}; two tasks may have one id: {r.stderr.strip()[:200]}')
         return []
     return held
+
+
+def _move_running(at, cwd: Path, k: str, v: str, onto: str, log_) -> None:
+    """B921: task `k`, under way here, was renumbered `v` because `onto` gave `k` to another task: its branches
+    follow (a worktree that has one checked out keeps it, under the new name) and its agent is told the new id."""
+    root = at.root if at else cwd
+    for b in ('task', 'wip'):
+        if not git('rev-parse', '-q', '--verify', f'refs/heads/{b}/{k}', cwd=root).returncode:
+            if (r := git('branch', '-m', f'{b}/{k}', f'{b}/{v}', cwd=root)).returncode:
+                log_(f'{k}: could not rename {b}/{k} to {b}/{v}: {r.stderr.strip()[:200]}')
+    log_(f'{k}: renumbered {v}: {onto} gave {k} to another task while it was under way here')
+    try:
+        P.tell(at or C, k, f'its id is now {v}, not {k}: {onto} gave {k} to another task. Your branch is task/{v}; '
+               f'use {v} wherever the brief says {k} (run done {v}, run plan {v}).', how='change', wait=5)
+    except Exception as e:  # telling is a nicety: the rename holds without it
+        log_(f'{k}: could not tell its agent of the new id {v} ({e})')
 
 
 def _plan_log(c, msg: str) -> None:

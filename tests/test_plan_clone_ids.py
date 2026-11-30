@@ -129,8 +129,9 @@ def test_pull_undone(tmp: Path):
     add(c.plan_dir, 'TODO.md', MINE)
     pushed(other, 'TODO.md', PUSHED)
     check(plansync.pull(c, force=True), 'the pull merges')
-    eq(ids(c.todo.read_text(encoding='utf-8')), ['B1', 'B2', 'B3', 'B3'], 'not renumbered under its session')
-    has(c.notes('run.log').read_text(encoding='utf-8'), r'uses B3 for another task, but it is under way', 'the log says so')
+    eq(ids(c.todo.read_text(encoding='utf-8')), ['B1', 'B2', 'B3', 'B4'], 'B921: the running one gets a fresh id')
+    check(git(c.root, 'branch', '--list', 'task/B4') != '', 'and its branch follows')
+    has(c.notes('run.log').read_text(encoding='utf-8'), r'B3: renumbered B4: .* while it was under way', 'the log says so')
 
 
 def test_push(tmp: Path):
