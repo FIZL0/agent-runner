@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a release task no longer leaves a "check skipped" card under Needs you; after it lands the runner checks the release itself and queues a fix task, with the workflow's failure log, only when the release fails or never appears (B942).
+
 - Fixed: a task that ended partial (or not possible) shows under Needs you with what the agent said it did, its next idea and three answers: Accept as is, Queue the journal's next idea, Drop the bug (B941).
 - Changed: a task that waits for a date is no longer a false "has not passed in 3 days" item under Needs you; it is in a Scheduled list (the snapshot's `scheduled`, and a `scheduled:` line in `status`), and only a date gone by with the task still waiting is under Needs you, as "was due Dec 3 but has not started" (F586).
 

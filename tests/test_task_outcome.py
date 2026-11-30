@@ -123,5 +123,31 @@ def test_card():
             ot._dir = old
 
 
+def test_release():
+    with tempfile.TemporaryDirectory() as d:
+        c = Conf(Path(d))
+        c.done.write_text(c.done.read_text() + '- [x] **V7** Release 1.2.0\n- [x] **V8** Release 1.3.0\n', encoding='utf-8')
+        msg = 'V7 release\nresult: check skipped: release workflow and gh release view'
+        eq(outcome.on_done(c, 'V7', msg), '', 'a release task files no card for the post-merge check')
+        eq(outcome.card(c, 'V7'), {}, 'no outcome card for V7')
+        outcome.on_done(c, 'V8', 'V8 release\nresult: fixed')
+        added = []
+        res = {'V7': ('ok', ''), 'V8': ('failed', 'Release failed:\nError: tag exists')}
+        orig = outcome.gh_release
+        state = iter(['V7', 'V8'])
+        got = outcome.check_releases(c, released=lambda since: res[next(state)],
+                                     add=lambda a: added.append(a) or 'B99')
+        eq(got, ['B99'], 'only the failed release queues a fix task')
+        eq(len(added), 1, 'one task queued')
+        has(added[0][1], 'Error: tag exists', 'the fix task names the failure')
+        has(added[0][1], 'V8', 'and the release task')
+        check(not list(c.notes('outcome-release', 'x').parent.glob('*.json')), 'both pending checks cleared')
+        check(outcome.gh_release is orig, 'gh untouched')
+        outcome.pend_release(c, 'V7')
+        eq(outcome.check_releases(c, now=1e12 - 10, released=lambda s: ('pending', '')), [], 'pending waits')
+        eq(outcome.check_releases(c, now=1e12 + outcome.RELEASE_WAIT, released=lambda s: ('pending', ''),
+                                  add=lambda a: 'B100'), ['B100'], 'no release after the wait queues a fix task')
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_parse, test_items, test_keep_without_state, test_card]))
+    sys.exit(report([test_parse, test_items, test_keep_without_state, test_card, test_release]))
