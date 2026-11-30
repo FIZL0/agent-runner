@@ -280,11 +280,29 @@ def _move_running(at, cwd: Path, k: str, v: str, onto: str, log_) -> None:
             if (r := git('branch', '-m', f'{b}/{k}', f'{b}/{v}', cwd=root)).returncode:
                 log_(f'{k}: could not rename {b}/{k} to {b}/{v}: {r.stderr.strip()[:200]}')
     log_(f'{k}: renumbered {v}: {onto} gave {k} to another task while it was under way here')
+    try:  # B922: the run's slot state follows (`renamed_to`); a queued resume moves with it
+        c = at or C
+        c.notes(f'{k}.renamed').write_text(v, encoding='utf-8')
+        if (q := c.notes(f'{k}.resume')).exists():
+            q.replace(c.notes(f'{v}.resume'))
+    except OSError as e:
+        log_(f'{k}: could not note the new id {v} for the run ({e})')
     try:
         P.tell(at or C, k, f'its id is now {v}, not {k}: {onto} gave {k} to another task. Your branch is task/{v}; '
                f'use {v} wherever the brief says {k} (run done {v}, run plan {v}).', how='change', wait=5)
     except Exception as e:  # telling is a nicety: the rename holds without it
         log_(f'{k}: could not tell its agent of the new id {v} ({e})')
+
+
+def renamed_to(tid: str) -> str | None:
+    """B922: the id task `tid` was renumbered to while under way (`_move_running`), once; else None."""
+    f = C.notes(f'{tid}.renamed')
+    try:
+        v = f.read_text(encoding='utf-8').strip()
+        f.unlink()
+    except OSError:
+        return None
+    return v or None
 
 
 def _plan_log(c, msg: str) -> None:
