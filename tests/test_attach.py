@@ -100,7 +100,7 @@ def test_token(tmp: Path) -> None:
 
 
 def test_sizes(tmp: Path) -> None:
-    print("several viewers: the session has the smallest of their sizes, and its own when they have gone")
+    print("several viewers (B943): the session has the size of the one last active, and its own when they have gone")
     with mock.patch.object(plat, 'WINDOWS', True):
         path = tmp / 'slot8.sock'
         s = Session(path)
@@ -108,17 +108,24 @@ def test_sizes(tmp: Path) -> None:
         big.sendall(A.attach_size_frame(40, 150))
         check(until(lambda: s.sizes[-1:] == [(40, 150)]), 'one viewer: its size', s.sizes)
         small.sendall(A.attach_size_frame(45, 50))
-        check(until(lambda: s.sizes[-1:] == [(40, 50)]), 'a phone beside it: the fewest rows and columns', s.sizes)
-        small.sendall(A.attach_size_frame(1, 2))
-        third = A.connect(path)
+        check(until(lambda: s.sizes[-1:] == [(45, 50)]), 'a phone opens it: the phone size', s.sizes)
+        big.sendall(A.attach_input_frames(b'x'))
+        check(until(lambda: s.sizes[-1:] == [(40, 150)] and s.typed[-1:] == [b'x']), 'the laptop types: its size back', s.sizes)
+        small.sendall(A.attach_size_frame(45, 50))
+        check(until(lambda: s.sizes[-1:] == [(45, 50)]), 'the phone is active again (its size sent again): the phone size', s.sizes)
         n = len(s.sizes)
+        small.sendall(A.attach_size_frame(1, 2))
+        small.sendall(A.attach_input_frames(b'y'))
+        check(until(lambda: s.typed[-1:] == [b'y']) and s.sizes[n:] == [], 'typing on the active one, and a folded frame, move nothing',
+              s.sizes[n:])
+        third = A.connect(path)
         third.sendall(A.attach_size_frame(60, 180))
-        check(until(lambda: s.sizes[n:] == [(39, 50), (40, 50)]), 'a larger one moves nothing: the screen is drawn again for it, '
-              'and a frame folded away sets no size', s.sizes[n:])
-        small.close()
-        check(until(lambda: s.sizes[-1:] == [(40, 150)]), 'the phone goes: the others have their width back', s.sizes)
-        big.close()
+        check(until(lambda: s.sizes[-1:] == [(60, 180)]), 'a third one opens it: its size', s.sizes)
         third.close()
+        check(until(lambda: s.sizes[-1:] == [(45, 50)]), 'it goes: the one active before it has its size back', s.sizes)
+        small.close()
+        check(until(lambda: s.sizes[-1:] == [(40, 150)]), 'the phone goes: the laptop size', s.sizes)
+        big.close()
         check(until(lambda: s.sizes[-1:] == [(50, 200)]), 'the last one goes: its own size', s.sizes)
         s.v.close()
 

@@ -63,6 +63,9 @@ def attach_console(s, name: str) -> int:
         try:
             while data := read_keys():
                 go, detach = typed.feed(data)
+                if typed.active and (sz := size()):  # B943
+                    typed.active = False
+                    put(attach_size_frame(*sz))
                 if go:
                     put(attach_input_frames(go))
                 if detach:
