@@ -36,6 +36,7 @@ from agent_runner.slots import (adopt, backend, DISK_AT, DISK_SAID, du, free_bra
     free_gb, GB, hidden_line, HiddenMux, MUX, remote_any, remote_line, REMOTE_URL, resume, save_leftovers,
     single_run, slot_env, slot_shim, SLOTS, start, transcript, trim, unmerged, budget_mark, budgets, SPENT)
 from agent_runner import slot_prep  # noqa: E402  (F500)
+from agent_runner import stall_act  # noqa: E402  (B907)
 from agent_runner.slots import worktree  # noqa: E402  (F500)
 from agent_runner.teardown import close_page, end_own, PAGE, RUN_LOCK, wait_last_run
 from agent_runner.watch import (_account, known_usage, api_down, auto_upgrade, code_start, context_over, cut_off, drop_session_tmp,
@@ -1001,6 +1002,12 @@ class Run:
     def watch_stall(self, n: int) -> None:
         """Say once that the slot's session looks stalled; end it if its `done` already succeeded."""
         procs, running = self.procs, self.running
+        if n in procs and procs[n][1] in self.stall_said and not ((m := finished_mark(n)) and m.exists()):
+            if why := stalled(procs[n][0], procs[n][1], self.stall):  # B907: stalled on, past a limit: acted on
+                stall_act.watch(self, n, why)
+            else:
+                stall_act.clear(self, procs[n][1])
+            return
         if n in procs and procs[n][1] not in self.stall_said and \
                 (why := stalled(procs[n][0], procs[n][1], self.stall)):
             self.stall_said.add(procs[n][1])
@@ -1144,6 +1151,7 @@ class Run:
     def after(self) -> None:
         """The end of a tick: reopened tasks, finished merges, upgrades, CI, control sessions, claims."""
         loop_after.after(self)  # C51: the body is in loop_after.py
+        stall_act.block_pending(self)  # B907
         from agent_runner.sources_jira import watch_jira
         watch_jira(self.branch)  # F565
 
