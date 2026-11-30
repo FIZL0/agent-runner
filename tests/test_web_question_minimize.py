@@ -29,11 +29,11 @@ def test_minimize(tmp: Path) -> None:
       live(null); say(dock);""")
     if out is None:
         return
-    check('data-qmin="u1" aria-label="Minimize question"' in out[0][0] and 'ismiss' not in out[0][0], 'the card has its −, in place of Dismiss', out[0][0])
+    check('data-qmin="u1" aria-expanded="true" aria-label="Minimize question"' in out[0][0] and 'ismiss' not in out[0][0], 'the card has its −, in place of Dismiss', out[0][0])
     eq(out[1], ['card'], 'a tap meant for another question minimizes nothing')
     line = out[2][0]
-    check('Which &lt;look>?' in line and 'class="grow ell"' in line and 'data-qshow="u1" aria-label="Show question"' in line, 'a tap makes it one line: the question, escaped, and the ^', line)
-    eq([line.count('<button'), 'data-qpick' in line], [1, False], 'with no options')
+    check('Which &lt;look>?' in line and 'class="grow ell"' in line and 'data-qshow="u1" aria-expanded="false" aria-label="Show question"' in line, 'a tap makes it one line: the question, escaped, and the ^', line)
+    eq([line.count('<button'), 'data-qpick' in line], [2, False], 'with no options; the ^ and the ✕ (F585)')
     eq(out[2][1:], [0, 0, {'ar-qmin:t': '["c1 u1"]'}], 'kept in the browser; nothing is sent')
     eq(out[3], ['min', 0, 0], 'it stays so over a redraw, and once it is filed under Needs you')
     eq(out[4], ['min'], 'a tap meant for another question opens nothing')

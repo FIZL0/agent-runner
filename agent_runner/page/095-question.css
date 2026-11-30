@@ -27,3 +27,6 @@
 .qcount{text-align:center;color:var(--muted);padding-top:var(--s1)}
 .main.sess.qaway .qmany{display:none}
 .qmin .qcount{padding-top:0;flex:none}  /* F192c1: the count on the minimized line */
+/* F585: the popup bar (popupBar): title, minimise and ✕ on every popup card; on the task card it sits flush */
+.pbar{flex-wrap:nowrap} .pbar .icon{flex:none} .pbar .pclose svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
+.tcard .pbar{align-items:center;min-height:var(--tap)} .tcard .pbar .icon{margin:0} .tcard .pbar .small{color:var(--muted);flex:none}

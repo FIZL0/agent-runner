@@ -52,9 +52,9 @@ def test_html() -> None:
                                   ['chatTaskHTML', 'c3', ROWS[:2], True, [], []],
                                   ['chatTaskHTML', 'c3', [], False, [], []]])
     check('data-taskgo="F1"' in whole and 'data-taskgo="B2"' in whole, 'each row opens its task in the Plan queue', whole)
-    eq(whole.count('data-tmin="c3"'), 1, 'one − on the card, in its header')
-    check(whole.index('class="thead"') < whole.index('data-taskgo'), 'the header comes before the first task row', whole)
-    check('<b>Tasks</b><span class="small">2</span>' in whole, "the header says 'Tasks' and the count", whole)
+    eq(whole.count('data-tmin="c3"'), 2, 'one − on the card, in its header (the bar and its button)')
+    check(whole.index('class="row pbar') < whole.index('data-taskgo'), 'the header comes before the first task row', whole)
+    check('<b>Tasks</b></span><span class="small">2</span>' in whole, "the header says 'Tasks' and the count", whole)
     check('aria-expanded="true"' in whole and 'aria-label="Minimize tasks"' in whole and 'Fix &lt;the&gt; merge' in whole,
           'named, and the title escaped', whole)
     check('Waits for you' in whole, "a row says the task's Plan words", whole)

@@ -121,13 +121,13 @@ def test_page(tmp: Path) -> None:
         return
     for k, v in ((k, o[k]) for k in ('real', 'realKb', 'long', 'longKb')):
         c, kb = v['card'], k.endswith('Kb')
-        eq(c['n'], ['Minimize question', 'Attach both videos (recommended)', 'Leave the item as it is', 'Chat about this'], f'{k}: the card')
-        eq((c['reach'], c['side'], c['whole'], c['words'], c['scrolls'], c['inView']), ([True] * 4, [True] * 3, True, True, True, True),
+        eq(c['n'], ['Minimize question', 'Close question', 'Attach both videos (recommended)', 'Leave the item as it is', 'Chat about this'], f'{k}: the card')
+        eq((c['reach'], c['side'], c['whole'], c['words'], c['scrolls'], c['inView']), ([True] * 5, [True] * 3, True, True, True, True),
            f'{k}: every button can be reached, all the words are drawn by scrolling, nothing sideways, between the top bar and the box')
         check(c['high'] <= c['app'] * (.4 if kb else .45) + 1, f'{k}: the card is bounded', c['high'])
         eq(v['kept'], [True, 40], f'{k}: a redraw keeps its scroll place')
         m, a = v['min'], v['mark']
-        eq((m['n'], m['reach'], m['side'], m['inView'], m['high'] < 60), (['Show question'], [True], [True] * 3, True, True), f'{k}: minimized, one line')
+        eq((m['n'], m['reach'], m['side'], m['inView'], m['high'] < 60), (['Show question', 'Close question'], [True] * 2, [True] * 3, True, True), f'{k}: minimized, one line')
         eq((a['n'], a['reach'], a['side'], a['inView'], a['high'] < 60), (['Back to the question'], [True], [True] * 3, True, True), f'{k}: marked, one line (B854a)')
         check(a['high'] <= min(140, a['app'] * .25) + 1, f'{k}: the mark is bounded', (a['high'], a['app']))
         check(v['back'], f'{k}: and back to the card')
