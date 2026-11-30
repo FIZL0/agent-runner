@@ -47,6 +47,18 @@ class Settled(unittest.TestCase):
             ids.clear()
             self.assertEqual(chat_question.chat_needs(rows), [])
 
+    def test_real_plan(self):
+        import subprocess
+        self.root.mkdir(parents=True)
+        subprocess.run(['git', 'init', '-q', str(self.root)], check=True)
+        todo = self.root / 'plan' / 'TODO.md'
+        todo.parent.mkdir()
+        todo.write_text('# Next\n\n- [ ] **F20** let Player 1 rearrange local players\n', encoding='utf-8')
+        self.assertFalse(SE.settled(Q, self.projects))
+        todo.write_text('# Next\n\n- [x] **F20** let Player 1 rearrange local players\n', encoding='utf-8')
+        SE._OPEN.clear()
+        self.assertTrue(SE.settled(Q, self.projects))
+
 
 if __name__ == '__main__':
     unittest.main()
