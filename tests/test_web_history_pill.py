@@ -40,7 +40,7 @@ def test_pill():
     eq(json.loads(r.stdout), {'down': False, 'up': True, 'sent': 1, 'early': 0, 'wheeled': [-50], 'left': 0, 'nopill': False}, 'one Ctrl+End, the steps after')
     check('return pastPill(px)' in HIST, 'pastWheel hands its step to pastPill')
     check('pastPillGo();return}' in HIST, 'pastSee goes on')
-    check('if(by<0&&pastPill(by))return;' in CHATS, 'a drag on the touch layer too')
+    check("typeof pastPill==='function'&&pastPill(by))return;" in CHATS, 'a drag on the touch layer too')
 
 
 if __name__ == '__main__':

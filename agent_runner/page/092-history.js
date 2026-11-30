@@ -310,7 +310,7 @@ function pastWheel(px){
   if(px<0&&pastArm()){el.scrollTop+=px;if(el.scrollTop>=pastEnd()-1){HX.st='';pastClass()}else pastScrolled()}
   return true;
 }
-/* F573: Claude Code's own jump pill shows (a message came while it was scrolled up, and it scrolls itself, with what it
+/* F573: the agent CLI's own jump pill shows (a message came while it was scrolled up, and it scrolls itself, with what it
    keeps above): an upward step takes the session to its end (Ctrl+End, the key the pill names) and, once it is there,
    the history stands in from its end, scrolled up by the steps, so the whole history is above. pastSee goes on */
 const PAST_PILL=1500;
