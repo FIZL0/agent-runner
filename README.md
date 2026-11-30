@@ -9,6 +9,9 @@
 
 <p align="center"><b>Write a task list. Go to bed. Wake up to tested, merged commits.</b></p>
 
+<p align="center"><img src="docs/img/hero.png" width="100%" alt="The run app mid-run: on a phone, Home asks which language to add next, with one button per answer; on a desktop, Work shows three agents each working on a task"></p>
+<p align="center"><sub>Your phone asks what the agents need from you. Your desktop shows three of them at work.</sub></p>
+
 agent-runner runs several coding agents at once on one git repo and a markdown task list. Each agent takes a
 task in its own worktree; the runner tests its branch, merges it and starts the next. You follow it all from a
 web page on your phone or computer.
@@ -52,39 +55,31 @@ Each project has a run app: one page, laid out for a phone and for a desktop.
 
 ### Home
 
-<img src="docs/img/crop-home.png" width="36%" align="right" alt="Needs you on Home: a question with its answer buttons, and how many tasks are working and left">
-
 What the agents wait on, with answer buttons. One tap answers.
 
-<br clear="right">
+<img src="docs/img/crop-home.png" width="720" alt="Needs you on Home: a question with its answer buttons, and how many tasks are working and left">
 
 ### Chats
 
-<img src="docs/img/crop-chat.png" width="36%" align="right" alt="A chat asked what is running and what is next, and its answer">
-
 Ask about the run, queue a task or have one done now.
 
-<br clear="right">
+<img src="docs/img/crop-chat.png" width="720" alt="A chat asked what is running and what is next, and its answer">
 
 ### Work
 
-<img src="docs/img/crop-work.png" width="36%" align="right" alt="Now on Work: two agents working on their tasks and one task merging">
-
 What each agent works on and what merges. Up next below it is the queue: drag to reorder.
 
-<br clear="right">
+<img src="docs/img/crop-work.png" width="720" alt="Now on Work: two agents working on their tasks and one task merging">
 
 Talk, Concepts, Tools and Settings are in the same sidebar.
 
 ## Every device, every project
 
-<img src="docs/img/crop-runner-home.png" width="36%" align="right" alt="A project on Runner Home: its slots, its queue and what landed today">
-
 **Runner Home** (`agent-runner home install`): one page per machine for every project's run, from any device
 on your network or [Tailscale](https://tailscale.com). Never expose it to the internet. More in
 [the reference](docs/REFERENCE.md).
 
-<br clear="right">
+<img src="docs/img/crop-runner-home.png" width="720" alt="A project on Runner Home: its slots, its queue and what landed today">
 
 ## How it works
 
