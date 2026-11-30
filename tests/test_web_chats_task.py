@@ -108,14 +108,19 @@ def test_page() -> None:
 
 def test_one_motion_f593() -> None:
     d = Path(__file__).resolve().parents[1] / 'agent_runner' / 'page'
-    chats, q, shared, css = ((d / f).read_text(encoding='utf-8') for f in
-                             ('090-chats.js', '095-question.js', '095-question.js', '050-chats.css'))
-    card = chats[chats.index('const TSEEN=new Map()') - 2000:chats.index('const taskWhen')]
+    chats, q, dismiss, css = ((d / f).read_text(encoding='utf-8') for f in
+                              ('090-chats.js', '095-question.js', '096-dismiss.js', '050-chats.css'))
+    card = chats[chats.index('function chatTaskCard'):chats.index('const taskWhen')]
     check(card.count('dockDraw()') == 3 and 'render();' not in card, 'task card: auto-minimize, minimize, grow and hide draw through dockDraw')
     check('.animate(' not in card and '.animate(' not in q, 'no popup animates on its own')
     check('return dockMove(still)' in q, 'the question card moves through the same dockMove')
-    m = shared[shared.index('function dockMove'):]
-    check('.qcard' in shared and '.tcard' in shared and 'moAnim(' in m and 'feedGlide(was)' in m, 'dockMove fades a new card, glides moved ones and the frame')
+    for f in ('function questionDismiss', 'function questionGrowSoon'):
+        body = q[q.index(f):q.index('\n}\n', q.index(f))]
+        check('questionDraw()' in body, f'{f} draws through questionDraw (dockMove)')
+    mini = dismiss[dismiss.index('function questionMinimize'):dismiss.index('\n}\n', dismiss.index('function questionMinimize'))]
+    check('questionDraw()' in mini, 'question minimize and grow draw through questionDraw (dockMove)')
+    m = q[q.index('function dockMove'):]
+    check('.qcard' in q and '.tcard' in q and 'moAnim(' in m and 'feedGlide(was)' in m, 'dockMove fades a new card, glides moved ones and the frame')
     check("translate:`0 ${d}px`" in m, 'a card under one that changed height glides from where it was')
     check(not any('transition' in r and 'height' in r for r in css.splitlines() if '.tcard' in r or '.qcard' in r), 'no CSS height transition of its own')
 
