@@ -443,6 +443,29 @@ def test_two_projects_f545(tmp: Path) -> None:
     eq(out(repo, 'branch', '--show-current'), 'main', 'the main checkout keeps its branch')
 
 
+def test_device_file_f574(tmp: Path) -> None:
+    """F574: the device file's [run] home is read for every repo; runner.local.toml and AGENT_RUNNER_HOME still win."""
+    import os
+    repo = project(tmp)
+    dev = tmp / 'xdg' / 'agent-runner'
+    dev.mkdir(parents=True)
+    (dev / 'runner.toml').write_text(f'[run]\nhome = "{tmp}/devruns"\nslots = 7\n', encoding='utf-8')
+    env = {k: v for k, v in os.environ.items() if k != 'AGENT_RUNNER_HOME'}
+    with mock.patch.dict(os.environ, {**env, 'XDG_CONFIG_HOME': str(tmp / 'xdg')}, clear=True):
+        eq(CF.device_file(), dev / 'runner.toml', 'found under XDG_CONFIG_HOME')
+        c = CF.Config(repo)
+        eq(c.home, tmp / 'devruns', 'the device home')
+        eq(c.run['slots'], 7, 'the device over runner.toml')
+        (repo / 'runner.local.toml').write_text(f'[run]\nhome = "{tmp}/localruns"\n', encoding='utf-8')
+        eq(CF.Config(repo).home, tmp / 'localruns', 'runner.local.toml wins')
+        src = CF.setting_sources(repo)
+        eq((src[('run', 'test')], src[('run', 'slots')], src[('run', 'home')]), ('repo', 'device', 'local'), 'sources')
+        shown = CF.settings_in_force(repo)
+        check('slots = 7  # device' in shown and 'test = "true"  # repo' in shown and '# local' in shown, 'run settings marks them', shown)
+        with mock.patch.dict(os.environ, {'AGENT_RUNNER_HOME': str(tmp / 'envruns')}):
+            eq(CF.Config(repo).home, tmp / 'envruns', 'the env wins over all')
+
+
 def in_tmp(f):
     def go():
         print(f.__name__)
@@ -455,4 +478,4 @@ if __name__ == '__main__':
     raise SystemExit(report([in_tmp(f) for f in (test_one_key, test_line_ends, test_waits_for_a_merge, test_refused, test_push_fails,
                                                  test_device_over_it, test_other_files, test_external_plan, test_trusted_networks,
                                                  test_releases_f193, test_wrong_agent_b764b, test_global_provider_f443, test_sizes_f470,
-                                                 test_two_projects_f545)]))
+                                                 test_two_projects_f545, test_device_file_f574)]))

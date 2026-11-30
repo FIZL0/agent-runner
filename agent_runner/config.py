@@ -662,6 +662,49 @@ def local_file(root: Path) -> Path | None:
     return next((f for f in (root / LOCAL, main_checkout(root) / LOCAL) if f.is_file()), None)
 
 
+def device_file() -> Path | None:
+    """F574: this device's settings for every project on it, `~/.config/agent-runner/runner.toml` (XDG_CONFIG_HOME
+    honoured), or None. Laid over a repo's runner.toml, under its runner.local.toml."""
+    f = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'agent-runner' / 'runner.toml'
+    return f if f.is_file() else None
+
+
+def _lay_over(raw: dict, mine: dict) -> dict:
+    """`mine` laid over `raw` key by key within each table."""
+    return {**raw, **{k: ({**raw.get(k, {}), **v} if isinstance(v, dict) and isinstance(raw.get(k), dict)
+                          else v) for k, v in mine.items()}}
+
+
+def setting_sources(root: Path) -> dict[tuple[str, str], str]:
+    """F574: which file sets each key in force at `root`: 'repo' (runner.toml), 'device' (the device file) or
+    'local' (runner.local.toml); a key none sets is left out (its default)."""
+    out: dict = {}
+    for side, f in (('repo', config_file(root)), ('device', device_file()), ('local', local_file(root))):
+        try:
+            data = _load(f) if f else {}
+        except (OSError, tomllib.TOMLDecodeError):
+            continue
+        move_keys(data)
+        for t, keys in data.items():
+            if isinstance(keys, dict):
+                out.update({(t, k): side for k in keys})
+    return out
+
+
+def settings_in_force(root: Path) -> str:
+    """F574: the keys the settings files set at `root`, each with the file it comes from, for `run settings`."""
+    src = setting_sources(root)
+    if not src:
+        return ''
+    c = Config(root)
+    lines = ['# Set here (source: repo = runner.toml, device = ~/.config/agent-runner/runner.toml, '
+             'local = runner.local.toml):']
+    for (t, k), side in sorted(src.items()):
+        v = c.raw.get(t, {}).get(k) if isinstance(c.raw.get(t), dict) else None
+        lines.append(f'[{t}] {k} = {_toml_value(v)}  # {side}')
+    return '\n'.join(lines) + '\n'
+
+
 def keep_local_ignored(root: Path) -> None:
     """Add `runner.local.toml` to the clone's `.git/info/exclude` unless git ignores it already: it is one
     person's settings, and a `git add` of the folder must not share it."""
@@ -845,6 +888,11 @@ class Config:
         self.file = config_file(root)
         if self.file:
             raw = read(self.file, _load(self.file))
+        if dev := device_file():  # F574: this device's settings for every project
+            try:
+                raw = _lay_over(raw, read(dev, _load(dev)))
+            except tomllib.TOMLDecodeError as e:
+                raise SystemExit(f'agent-runner: {dev}: {e}')
         self.local = local_file(root)
         if self.local:
             try:
@@ -1167,7 +1215,7 @@ def settings_print(root: Path) -> tuple:
     """What the settings files of main checkout `root` hold now (their bytes; None: no file), to see a change by."""
     env = os.environ.get('AGENT_RUNNER_CONFIG')
     out = []
-    for f in (root / (env or 'runner.toml'), root / LOCAL):
+    for f in (root / (env or 'runner.toml'), device_file() or Path('/nonexistent'), root / LOCAL):
         try:
             out.append(f.read_bytes())
         except OSError:
