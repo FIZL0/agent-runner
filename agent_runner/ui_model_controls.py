@@ -115,6 +115,8 @@ RUN_CONTROLS = (
      'said': '{id} is no longer held', 'fits': lambda r: menu_on(r) and bool(r.get('held'))},
     {'key': 'menu_top', 'label': 'To the top', 'argv': ('plan', 'move', '{id}', 'top'), 'tui': '', 'where': 'queuemenu',
      'said': '{id} is at the top', 'fits': lambda r: menu_on(r)},
+    {'key': 'menu_bottom', 'label': 'Move to bottom', 'argv': ('plan', 'move', '{id}', 'bottom'), 'tui': '',
+     'where': 'queuemenu', 'said': '{id} is at the bottom', 'fits': lambda r: menu_on(r)},  # B939
     {'key': 'menu_remove', 'label': 'Remove', 'argv': ('plan', 'drop', '{id}', '{why}'), 'tui': '', 'where': 'queuemenu',
      'why': 'removed from the Plan queue', 'said': '{id} is removed',
      'fits': lambda r: menu_on(r)},

@@ -30,6 +30,8 @@ def test_moves(tmp: Path) -> None:
         check('after: all' in next(l for l in P.lines(S.C.todo) if '**V6**' in l), 'it waits for the tasks above it')
         check(go('F7', 'after', 'B2')['ok'] and order()[4] == 'F7', 'from another section', order())
         check(not go('F1', 'after', 'ZZ9')['ok'], 'next to no row: refused')
+        last = [t for t in order() if t not in ('F1', 'F8')][-1]
+        check(go('F1', 'after', last)['ok'] and order()[-2:] == ['F1', 'F8'], 'B939: to the last place, before Parked alone', order())
         P.drop('V6', 'no', S.C.todo, S.C.done)
         check(go('next-release', 'after', 'F3')['ok'] and P.release(order()[1]), 'the Next release row is a release there', order())
 
@@ -131,6 +133,7 @@ const drop = async (id, by) => { const n = sent.length; noClick = false; const y
   { const y = start('B2'); move(y - 5); move(y - 60); fire('pointerup', {clientY: y - 60}); out.shownUp = [rows(), S.ob.map(x => x.state)]; land() }
   { const n = sent.length, y = start('F7'); move(y + 5); move(y + 300); fire('pointerup', {clientY: y + 300}); out.across = [rows(), sent.slice(n)]; land() }
   out.dragDown = await drop('F1', 130); land();
+  out.dragEnd = await drop('F1', 400); land();
   out.dragUp = await drop('V6', -190); land();
   out.dragNext = await drop('next-release', -190); land();
   out.kids = await drop('B2', 130); out.kidPut = gripPut([{id: 'P1'}, {id: 'P1a'}, {id: 'F2'}, {id: 'P10'}], 'P1', 1).map(x => x.id); land();
@@ -193,6 +196,7 @@ def test_page(tmp: Path) -> None:
     eq(o['shownUp'], [['B2', 'F1', *start[2:]], ['sending']], 'B877: a drag up shows at once too')
     eq(o['across'], [['F1', 'B2', 'F3', 'V6', 'rel:next', 'F7', 'F8'], []], 'B877: dragged past the Queue into Parked: it stays in the Queue, nothing sent')
     eq(o['dragDown'], [['B2', 'F3', 'F1', *start[3:]], [mv('F1', 'after', 'F3')], [], True, None], 'a drag down; its click opens nothing')
+    eq(o['dragEnd'][:2], [['B2', 'F3', 'V6', 'rel:next', 'F7', 'F1', 'F8'], [mv('F1', 'after', 'F7')]], 'B939: dragged to the last place: after the last row')
     eq(o['dragUp'], [['V6', 'F1', 'B2', 'F3', *start[4:]], [mv('V6', 'before', 'F1')], [], True, None], 'a release dragged to the top')
     eq(o['dragNext'][:2], [['F1', 'rel:next', 'B2', 'F3', 'V6', 'F7', 'F8'], [mv('next-release', 'after', 'F1')]], 'the Next release row dragged')
     eq(o['kids'][1], [mv('B2', 'after', 'V6')], 'among the releases')

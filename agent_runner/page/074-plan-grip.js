@@ -34,13 +34,14 @@ function gripWaits(q,above){
   return {...q,release:{...r,waits,everything:true,note:off.length?`; not waiting on: ${off.join(', ')}`:'',
     ...(waits.length?{state:'waits'}:r.state==='next'?{}:{state:'next',words:'next'})}};
 }
+const gripMenuMove=k=>k==='menu_top'||k==='menu_bottom';  // B939: the row menu's moves
 function gripRows(rows){
   GR.did=GR.did.filter(menuLive);
   let out=typeof partRows==='function'?partRows(rows):rows;const moved=[];  // F453: a split task's parts under it
   for(const d of GR.did){
-    if(PM.did.some(x=>x.id===d.id&&x.k==='menu_top'&&!d.seen.includes(x)))continue;  // pressed since
+    if(PM.did.some(x=>x.id===d.id&&gripMenuMove(x.k)&&!d.seen.includes(x)))continue;  // pressed since
     const block=gripBlock(out,d.id), rest=out.filter(q=>!block.includes(q));if(!block.length)continue;
-    const down=d.down.filter(t=>!PM.did.some(x=>x.id===t&&x.k==='menu_top'&&!d.seen.includes(x)));
+    const down=d.down.filter(t=>!PM.did.some(x=>x.id===t&&gripMenuMove(x.k)&&!d.seen.includes(x)));
     const g=down.map(t=>rest.findIndex(q=>menuId(q)===t)).find(n=>n>=0);
     out=gripPut(out,d.id,g===undefined?rest.length:g);moved.push(d.id);
   }
@@ -54,7 +55,7 @@ function gripMove(id,g){
   const block=gripBlock(rows,id), rest=rows.filter(x=>!block.includes(x));
   const above=rest.slice(0,g).reverse().find(gripReal), below=rest.slice(g).find(gripReal), by=above||below;
   if(!by)return false;
-  PM.did=PM.did.filter(x=>x.id!==id||x.k!=='menu_top');
+  PM.did=PM.did.filter(x=>x.id!==id||!gripMenuMove(x.k));
   const d={id,cid:'',at:Date.now(),ms:PM_MS,down:rest.slice(g).map(menuId),seen:PM.did.slice()};
   GR.did=GR.did.filter(x=>x.id!==id).concat([d]);
   d.cid=outbox('move',{tid:id,where:above?'after':'before',other:by.id},{grip:id,say:`Move ${menuName(id)} ${above?'after':'before'} ${by.id}`}).cid;
@@ -92,7 +93,9 @@ function gripDraw(){
   const here=at(card), top=Math.max(at(cs[0]),Math.min(d.y-d.grab-c0,end-card.offsetHeight)), low=top+card.offsetHeight, block=gripBlock(GR.rows,d.id);
   const rest=GR.rows.filter(q=>!block.includes(q)).map(q=>gripCard(menuId(q)));
   const past=rest.map(c=>{if(!c)return false;const m=at(c)+c.offsetHeight/2;return at(c)<here?top>=m:low>m});
-  d.g=past.filter(Boolean).length;
+  /* B939: the place is just after the last row it went past; a row drawn in no card here (a running task, shown under Now)
+     counts for nothing, so the last place is after the last row seen, not among the hidden ones */
+  d.g=past.reduce((g,p,i)=>p?i+1:g,0);
   rest.forEach((c,i)=>{if(c){const y=at(c)<here&&!past[i]?H:at(c)>here&&past[i]?-H:0;c.style.transform=y?`translateY(${y}px)`:''}});
   b.classList.add('gripping');card.classList.add('gripped');card.style.transform=`translateY(${top-here}px)`;
 }

@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: on the run page, dragging an Up next item lands where it is dropped, the last place included, also when a running task (shown under Now) sits between the items; an Up next item's menu has Move to bottom beside To the top (B939).
+
 ## 0.96.0 (2026-12-07)
 
 - Added: every popup card in a chat (question cards and the task card) has the same top bar, with its minimise and a new ✕ that hides the card until something new comes for it (F585).

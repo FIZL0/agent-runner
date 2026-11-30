@@ -3,7 +3,7 @@
    elsewhere and Esc close it. S.planMenu: the open one's id. PM.did: what was pressed, drawn at once and until the snapshot
    has it ({id,k,cid,at,ms}); a removed row's has its row, its place and, after Undo, `back`. PM.rows: the rows last drawn */
 const PM={did:[],rows:[],at:0,gone:0}, PM_MS=8000, PM_UNDO=20000, PM_AGAIN=500;
-const MENU_ICON={menu_hold:'pause',menu_unhold:'play',menu_top:'top',menu_remove:'trash'}, NEXT_ROW='next-release';
+const MENU_ICON={menu_hold:'pause',menu_unhold:'play',menu_top:'top',menu_bottom:'bottom',menu_remove:'trash'}, NEXT_ROW='next-release';
 const menuId=q=>q.id||NEXT_ROW, menuName=id=>id===NEXT_ROW?'Next release':id;
 function menuLive(d){
   const now=Date.now(), x=S.ob.find(y=>y.cid===d.cid);
@@ -25,6 +25,7 @@ function menuRows(rows){
       put({...d.q,removed:true},d);
     }else if(!q)continue;
     else if(d.k==='menu_top'){out.splice(i,1);out.unshift(q)}
+    else if(d.k==='menu_bottom'){out.splice(i,1);out.push(q)}  // B939
     else if(d.k==='menu_unhold'){if(q.held)out[i]={...q,held:false,  // what it waits for now is the next snapshot's to say
       ...(q.placeholder?{words:q.words.replace(/^held · /,'')}:q.state==='held'?{state:'tool',tool_wait:'no longer held'}:{}),...(q.release?{release:{...q.release,words:'no longer held'}}:{})}}
     else if(!q.held)out[i]={...q,held:true,state:q.placeholder?q.state:'held',...(q.placeholder?{words:`held · ${q.words}`}:{}),...(q.release?{release:{...q.release,words:'held',waits:[],note:''}}:{})};
@@ -59,9 +60,10 @@ function menuAct(k,id){
   const i=PM.rows.findIndex(x=>menuId(x)===id), q=PM.rows[i];
   if(!q||!controlOf(k)||k==='menu_remove'&&Date.now()-PM.at<PM_AGAIN)return;  // a double tap on the dots removes nothing
   if(k!=='menu_remove'){
-    if(k==='menu_top')S.planMenu='';
+    const mv=k==='menu_top'||k==='menu_bottom';
+    if(mv)S.planMenu='';
     menuDo(k,id);render(true);
-    return menuFocus(k==='menu_top'?`[data-planmenu="${id}"]`:`[data-menuact][data-tid="${id}"]`);
+    return menuFocus(mv?`[data-planmenu="${id}"]`:`[data-menuact][data-tid="${id}"]`);
   }
   S.planMenu='';PM.gone=Date.now();
   for(const l of Object.keys(S.taskOpen))if(taskIsOpen(l,id))delete S.taskOpen[l];
@@ -104,4 +106,5 @@ function rowMenuOut(b,was){
   moAnim(b,[{opacity:0},{opacity:1}],{ease:'--ease',dur:'--dur'});
 }
 I.top=ic('<path d="M5 4h14M12 20V9M6 14l6-6 6 6"/>');
+I.bottom=ic('<path d="M5 20h14M12 4v11M6 10l6 6 6-6"/>');
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.planMenu&&!S.sheet&&$('body').querySelector('.qacts')){e.preventDefault();e.stopImmediatePropagation();rowMenuShut()}},true);
