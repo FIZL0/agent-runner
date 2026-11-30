@@ -900,11 +900,27 @@ class Run:
         if forced():  # B827: with no session left too: merges are ended as well
             return stop_now.stop(self)
         self.tagged = None
+        self.follow_renames()
         for n in list(self.free_at):
             self.slot(n)
         write_state(self.running, [m[0] for m in self.held_merges])  # F497: a slot's start shows at once
         self.after()
         return self.end()
+
+    def follow_renames(self) -> None:
+        """B922: a task under way that a pulled main renumbered (B921) goes on under its new id: the slot's
+        running task and queued resume take it, so the merge after its session looks for task/<new id>."""
+        from agent_runner.join import renamed_to
+        for n, t in list(self.running.items()):
+            if v := renamed_to(t[0]):
+                self.running[n] = (v, *t[1:])
+                self.tried.discard(t[0])
+                self.tried.add(v)
+                log(f'slot {n}: {t[0]} goes on as {v}')
+        for n, w in list(self.waiting.items()):
+            if v := renamed_to(w[0]):
+                self.waiting[n] = (v, *w[1:])
+                log(f'slot {n}: {w[0]} resumes as {v}')
 
     def top(self) -> None:
         """The start of a tick: keys typed, the slot count, tells and halts, the stop note."""
