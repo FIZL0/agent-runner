@@ -1392,12 +1392,46 @@ def wait_serving(port: int, timeout: float = 8.0) -> bool:
     return False
 
 
-def install(kind: str | None = None, call=sh, out=print, check=wait_serving, https=None, ask=None) -> int:
+def open_runs(reg: dict, info=None) -> list[str]:
+    """B930: 'folder (port N)' of each project whose run is up: their processes may hold home.json open."""
+    from agent_runner import cmds
+    said = []
+    for root in projects(reg):
+        run = (info or cmds.run_info)(root) or {}
+        if run.get('up'):
+            port = run.get('port')
+            said.append(f'{root}' + (f' (port {port})' if isinstance(port, int) else ''))
+    return said
+
+
+def mark_installed_asking(out=print, enter=input, info=None) -> bool:
+    """mark_installed(True); when another process keeps home.json held past the retries (Windows), name the runs
+    that are up and let the person close them and press Enter to try again. False: they gave up."""
+    while True:
+        try:
+            mark_installed(True)
+            return True
+        except PermissionError as e:
+            runs = open_runs(load_registry(), info=info)
+            out(f'agent-runner home install: cannot write {registry_file()} ({e.strerror or e}): '
+                + ('another process may hold it open.' if runs else 'check that folder can be written.'))
+            if runs:
+                out('These runs are up; close them (or their terminals):\n  ' + '\n  '.join(runs))
+            try:
+                enter('Then press Enter to try again (Ctrl+C to stop): ')
+            except (EOFError, KeyboardInterrupt):
+                out('')
+                return False
+
+
+def install(kind: str | None = None, call=sh, out=print, check=wait_serving, https=None, ask=None,
+            enter=input) -> int:
     """Set the service up for `kind` (default this OS): its file, the service manager's commands, then wait
     for the page to answer and print the link and a QR code. The service gets the PATH and runs-folder
     settings of this shell (a scheduled task runs with the user's own logon environment)."""
     kind = kind or os_kind()
-    mark_installed(True)  # Home is on from now on: a run that is up leaves Home's port within seconds
+    if not mark_installed_asking(out=out, enter=enter):  # Home is on from now on: a run that is up leaves Home's port within seconds
+        return 1
     reg = load_registry()
     home_token()  # made now, so the link below holds it
     log = config_dir() / 'home.log'

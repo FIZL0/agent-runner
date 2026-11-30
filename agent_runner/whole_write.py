@@ -20,13 +20,34 @@ def write_whole(path: Path, data: bytes, mode: int | None = None) -> None:
         tmp.write_bytes(data)
         if mode is not None:
             os.chmod(tmp, mode)
-        os.replace(tmp, path)
+        replace_retrying(tmp, path)
     except BaseException:
         try:
             tmp.unlink(missing_ok=True)
         except OSError:
             pass  # what failed first is the error to show
         raise
+
+
+REPLACE_WAIT = 2.0  # s a replace keeps trying while another process holds the file open (B930)
+
+
+def replace_retrying(tmp: Path, path: Path, retry: bool | None = None, replace=None, wait=REPLACE_WAIT) -> None:
+    """os.replace; on Windows (or `retry`) a PermissionError is tried again for `wait` seconds, as a process that
+    reads the file holds it open without FILE_SHARE_DELETE for a moment. The last error is raised."""
+    replace = replace or os.replace
+    retry = plat.WINDOWS if retry is None else retry
+    end = time.monotonic() + wait
+    pause = 0.01
+    while True:
+        try:
+            replace(tmp, path)
+            return
+        except PermissionError:
+            if not retry or time.monotonic() >= end:
+                raise
+            time.sleep(pause)
+            pause = min(pause * 2, 0.2)
 
 
 def _hold(lock: Path):
