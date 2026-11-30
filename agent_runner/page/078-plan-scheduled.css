@@ -1,0 +1,8 @@
+/* F595: the Scheduled list: a row per task that waits for a date, its buttons under it */
+.card.sched{display:flex;flex-direction:column;gap:var(--s3)}
+.schedrow+.schedrow{border-top:1px solid var(--line);padding-top:var(--s3)}
+.schedrow .btns{margin-top:var(--s2)}
+.schedrow .btn{min-height:var(--tap)}
+.schedpick{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-top:var(--s2)}
+.schedpick input[type=date]{min-height:var(--tap);font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line2);border-radius:var(--r-s);padding:0 var(--s3)}
+.schedpick .btns{margin-top:0}
