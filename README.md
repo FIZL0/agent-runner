@@ -70,7 +70,7 @@ Ask about the run, queue a task or have one done now.
 
 <img src="docs/img/crop-work.png" width="36%" align="right" alt="Now on Work: two agents working on their tasks and one task merging">
 
-What each agent works on, the queue to reorder, and what landed.
+What each agent works on and what merges. Up next below it is the queue: drag to reorder.
 
 <br clear="right">
 
@@ -80,15 +80,11 @@ Talk, Concepts, Tools and Settings are in the same sidebar.
 
 <img src="docs/img/crop-runner-home.png" width="36%" align="right" alt="A project on Runner Home: its slots, its queue and what landed today">
 
-**Runner Home** (`agent-runner home install`): one page per machine for every project's run.
+**Runner Home** (`agent-runner home install`): one page per machine for every project's run, from any device
+on your network or [Tailscale](https://tailscale.com). Never expose it to the internet. More in
+[the reference](docs/REFERENCE.md).
 
 <br clear="right">
-
-- **From any device.** Open its link on your network or [Tailscale](https://tailscale.com); never expose it to
-  the internet.
-- **Every machine.** Install Home on each one; **Devices** shows them all.
-- **One repo, several machines.** Each run claims a task on the git remote first, so no two do the same work.
-- **Per-device settings.** `runner.local.toml` overrides the project's settings on one machine.
 
 ## How it works
 
