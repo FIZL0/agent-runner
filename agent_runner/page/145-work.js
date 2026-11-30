@@ -28,7 +28,7 @@ function workHTML(qs,pk,sh,shOb){
   const secs=[['now','Now',0,nowRows?card(nowRows,'','data-k="working"'):emptyCard('No agent is working.')],
     prs.length&&['prs','Pull requests',prs.length,card(prs.map(prRow).join(''),'','data-k="prs"')],
     ['upnext','Up next',up.length,up.length?up.map(queueCard).join(''):emptyCard('The queue is empty.'),newReleaseCard(),obCards(x=>obActs(x,'queue')||(x.grip||x.waitset)&&x.state==='failed')],
-    typeof scheduledCard==='function'&&(S.snap.scheduled||[]).length&&['scheduled','Scheduled',scheduledRows().length,scheduledCard()||emptyCard('Nothing is scheduled.')],  // F595
+    typeof scheduledCard==='function'&&(S.snap.scheduled||[]).length&&(sr=>['scheduled','Scheduled',sr.length,scheduledCard(sr)||emptyCard('Nothing is scheduled.')])(scheduledRows()),  // F595
     ['landed','Landed',land.length,land.length?card(land.map(x=>histRow(x,'landed')).join(''),'','data-k="landed"'):emptyCard('Nothing has landed yet.')],
     parked&&['parked','Parked',pk.length+sh.length,parked]].filter(Boolean);
   const jump=`<div class="workjump" role="navigation" aria-label="Sections">${secs.map(([k,name])=>`<button class="chip${S.workJump===k?' on':''}" data-workjump="${k}"${S.workJump===k?' aria-current="true"':''}>${esc(name)}</button>`).join('')}</div>`;

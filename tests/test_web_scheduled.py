@@ -20,8 +20,8 @@ from _web import in_tmp  # noqa: E402
 
 
 def snapshot() -> dict:
-    sch = [{'id': 'R20', 'title': 'Measure the context savings', 'date': '2099-12-03', 'when': 'Thu Dec 3 · in 3 days'},
-           {'id': 'F7', 'title': 'Later one', 'date': '2099-12-09', 'when': 'Wed Dec 9 · in 9 days'}]
+    sch = [{'id': 'F7', 'title': 'Later one', 'date': '2099-12-09', 'when': 'Wed Dec 9 · in 9 days'},
+           {'id': 'R20', 'title': 'Measure the context savings', 'date': '2099-12-03', 'when': 'Thu Dec 3 · in 3 days'}]  # not in order: the page sorts
     return {'up': True, 'project': 'p', 'boot': 'b', 'status': [], 'needs': [], 'concepts': [], 'log': [], 'sessions': [], 'release_acts': [],
             'controls': U.controls(), 'releases': [], 'queue': [], 'shelved': [], 'scheduled': sch}
 
@@ -49,9 +49,9 @@ DRIVER = r"""<script>
     goView('plan'); await wait(); out.plan = [rows(), !!document.getElementById('work-scheduled')];
     btn('R20', 'open').click(); await wait(); const i = one('[data-scheddate="R20"]'); out.picker = [!!i, i && i.value];
     i.value = '2099-12-20'; btn('R20', 'save').click(); await wait(100); out.dated = [posts.pop(), rows()];
-    FAKE.scheduled[0].date = '2099-12-20'; fresh(); await wait(); out.back = rows();
+    FAKE.scheduled[1].date = '2099-12-20'; fresh(); await wait(); out.back = rows();
     btn('F7', 'start').click(); await wait(100); out.start = [posts.pop(), rows()];
-    FAKE.scheduled.pop(); fresh(); await wait();
+    FAKE.scheduled.shift(); fresh(); await wait();
     btn('R20', 'ask').click(); await wait(); out.sure = !!one('[data-k="sched:R20"] [data-sure]');
     one('[data-k="sched:R20"] [data-unsure]').click(); await wait(); out.unsure = [posts.length, !!one('[data-k="sched:R20"] [data-sure]')];
     refuse = 'no'; btn('R20', 'ask').click(); await wait(); one('[data-k="sched:R20"] [data-sure]').click(); await wait(100); out.refused = [posts.pop()[0], rows()];
@@ -107,7 +107,7 @@ def test_page(tmp: Path) -> None:
     eq(o['plan'], [['R20', 'F7'], True], 'Plan has its own Scheduled section')
     eq(o['picker'], [True, '2099-12-03'], 'Change date opens a date picker on its date')
     eq(o['dated'], [['scheduled_date', {'tid': 'R20', 'date': '2099-12-20'}], ['F7']], 'Save sends the date; the row waits for the snapshot')
-    eq(o['back'], ['R20', 'F7'], 'the snapshot with the new date draws it again')
+    eq(o["back"], ["F7", "R20"], 'the snapshot with the new date draws it again')
     eq(o['start'], [['scheduled_start', {'tid': 'F7'}], ['R20']], 'Start now sends and the row goes')
     eq(o['sure'], True, 'Drop asks first')
     eq(o['unsure'], [0, False], 'No sends nothing')

@@ -8,19 +8,22 @@ const SC_MS=20000;
 function scheduledRows(){
   const now=Date.now();
   for(const id of Object.keys(SC.gone))if(now-SC.gone[id].at>=SC_MS)delete SC.gone[id];
-  return (S.snap.scheduled||[]).filter(r=>{const g=SC.gone[r.id];if(!g)return true;if(g.date&&g.date===r.date){delete SC.gone[r.id];return true}return false});
+  return (S.snap.scheduled||[]).filter(r=>{const g=SC.gone[r.id];if(!g)return true;if(g.date&&g.date===r.date){delete SC.gone[r.id];return true}return false})
+    .sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.id).localeCompare(String(b.id)));  // soonest first, as until_watch.scheduled()
 }
+/* today on this device's clock, YYYY-MM-DD */
+const schedToday=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 function scheduledRow(r){
   const id=esc(r.id), busy=SC.busy===r.id?' busy':'';
-  const date=SC.open===r.id?`<div class="schedpick"><label class="small" for="sched-${id}">New date</label><input type="date" id="sched-${id}" data-scheddate="${id}" value="${esc(r.date)}" min="${new Date().toISOString().slice(0,10)}"><div class="btns"><button class="btn acc${busy}" data-sched="${id}" data-how="save">Save</button><button class="btn" data-sched="${id}" data-how="close">Cancel</button></div></div>`:'';
+  const date=SC.open===r.id?`<div class="schedpick"><label class="small" for="sched-${id}">New date</label><input type="date" id="sched-${id}" data-scheddate="${id}" value="${esc(r.date)}" min="${schedToday()}"><div class="btns"><button class="btn acc${busy}" data-sched="${id}" data-how="save">Save</button><button class="btn" data-sched="${id}" data-how="close">Cancel</button></div></div>`:'';
   const sure=SC.sure===r.id?sureHTML(`Drop ${r.id}? It will not run.`,'drop it',`data-sched="${id}" data-how="drop"`):'';
   const btns=SC.open===r.id||SC.sure===r.id?'':`<div class="btns"><button class="btn${busy}" data-sched="${id}" data-how="start">${I.play}Start now</button><button class="btn" data-sched="${id}" data-how="open" aria-expanded="false">Change date</button><button class="btn" data-sched="${id}" data-how="ask">Drop</button></div>`;
   return `<div class="schedrow" data-k="sched:${id}" data-v="${esc(r.date)}"><div class="row">${taskChip(r.id)}<span class="grow"><b class="ell">${esc(r.title||r.id)}</b><span class="small" data-k="schedwhen:${id}">${esc(r.when||r.date)}</span></span></div>${btns}${date}${sure}</div>`;
 }
 /* the list's card; '' with nothing scheduled */
-function scheduledCard(){const rows=scheduledRows();return rows.length?card(rows.map(scheduledRow).join(''),'sched','data-k="scheduled"'):''}
+function scheduledCard(rows=scheduledRows()){return rows.length?card(rows.map(scheduledRow).join(''),'sched','data-k="scheduled"'):''}
 /* Home's section: a head and the card; '' with nothing scheduled */
-function scheduledHTML(){const c=scheduledCard();return c?`<div class="sec">Scheduled · ${scheduledRows().length}<span class="ln"></span></div>${c}`:''}
+function scheduledHTML(){const rows=scheduledRows();return rows.length?`<div class="sec">Scheduled · ${rows.length}<span class="ln"></span></div>${scheduledCard(rows)}`:''}
 async function scheduledAct(id,name,args,gone){
   SC.busy=id;render(true);
   const j=await act(name,args);
