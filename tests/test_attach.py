@@ -181,9 +181,26 @@ def test_typed() -> None:
         eq(A.Typed().feed(b'\x02d'), (b'\x02d', False), 'the run page')
 
 
+def test_unlogged() -> None:
+    print('B916: a redraw for an attaching viewer stays out of the log, however many times one attaches')
+    start = b'harness: started session s1\r\n'
+    redraw = A.REDRAW_START + b'\x1b[H\x1b[2J\x1b[3J' + start + b'> ' + A.REDRAW_END
+    stream = start + b'> ' + redraw * 5 + b'hi\r\n'
+    for step in (len(stream), 1, 3, 7):
+        u = A.Unlogged()
+        log = b''.join(u.feed(stream[i:i + step]) for i in range(0, len(stream), step))
+        eq(log, start + b'> hi\r\n', f'read {step} bytes at a time')
+        check(log.count(b'started session') == 1, 'the start line once')
+    u = A.Unlogged()
+    eq([u.feed(b'a\x1b]77'), u.end()], [b'a', b'\x1b]77'], 'a like start is held, and kept as the session ends')
+    u = A.Unlogged()
+    eq(u.feed(A.REDRAW_START + b'x' * A.REDRAW_MOST + b'tail'), b'tail', 'a redraw whose end never comes: logged again')
+
+
 def main() -> int:
     tmp = Path(tempfile.mkdtemp(prefix='agent-runner-attach-'))
-    return report([lambda: test_windows_port(tmp), lambda: test_token(tmp), lambda: test_sizes(tmp), test_slow_viewer, test_typed])
+    return report([lambda: test_windows_port(tmp), lambda: test_token(tmp), lambda: test_sizes(tmp), test_slow_viewer, test_typed,
+                   test_unlogged])
 
 
 if __name__ == '__main__':

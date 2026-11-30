@@ -19,7 +19,7 @@ import uuid
 from pathlib import Path
 
 from agent_runner import audit, inbox_lock, slot_prep, join, no_push, plan as P, plat, pr, pr_feedback, sched, session_theme, shared_tools, stack, task_size
-from agent_runner.attach import Viewers, pty_resize, pty_write
+from agent_runner.attach import UnloggedFile, Viewers, pty_resize, pty_write
 pipe_send = lambda *a: __import__('agent_runner.conpty', fromlist=['x']).pipe_send(*a)  # C68: ConPTY loads on Windows only
 from agent_runner.config import finished_mark, pinned_login, runner_cmd, shown_cmd
 from agent_runner.gitops import push
@@ -1211,7 +1211,7 @@ def run_pty(argv: list[str], cwd: str, env: dict, marker: Path, logfile: Path | 
         inq = os.open(inbox, os.O_RDWR | os.O_NONBLOCK)  # read-write: no EOF when a writer closes it
     except OSError:
         inq = -1
-    out = open(logfile, 'ab') if logfile else None
+    out = UnloggedFile(open(logfile, 'ab')) if logfile else None  # B916
     viewers = Viewers(marker.with_suffix('.sock'), pty_write(fd), pty_resize(fd), PTY_SIZE)  # F88: attached
     code = None
     try:
@@ -1263,7 +1263,7 @@ def run_conpty(argv: list[str], cwd: str, env: dict, marker: Path, logfile: Path
     exe = shutil.which(argv[0], path=env.get('PATH') or os.environ.get('PATH'))
     if not exe:
         raise FileNotFoundError(f'{argv[0]} is not on PATH')
-    out = open(logfile, 'ab', buffering=0) if logfile else None
+    out = UnloggedFile(open(logfile, 'ab', buffering=0)) if logfile else None  # B916
     inbox = marker.with_suffix('.in')
     inbox.unlink(missing_ok=True)
     pty = typed = viewers = code = None

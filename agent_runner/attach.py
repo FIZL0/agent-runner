@@ -343,6 +343,63 @@ class Viewers:
                 self.path.unlink(missing_ok=True)
 
 
+REDRAW_START = b'\x1b]7716;redraw\x07'  # B916: a session's redraw of its screen, for viewers only
+REDRAW_END = b'\x1b]7716;\x07'
+REDRAW_MOST = 256 * 1024  # a redraw is harness.mjs SCREEN characters at most: past this, its end never came
+
+
+class Unlogged:
+    """B916: what of a session's output goes to its log: a redraw between REDRAW_START and REDRAW_END (harness.mjs
+    draws its whole screen again whenever a viewer attaches) is left out; the markers may come split over reads."""
+
+    def __init__(self):
+        self.inside, self.rest, self.left = False, b'', 0
+
+    def end(self) -> bytes:
+        """What is held as maybe a marker's start, as the session ends."""
+        rest, self.rest = (b'' if self.inside else self.rest), b''
+        return rest
+
+    def feed(self, data: bytes) -> bytes:
+        buf, self.rest, kept = self.rest + data, b'', bytearray()
+        while buf:
+            mark = REDRAW_END if self.inside else REDRAW_START
+            i = buf.find(mark)
+            if i < 0 and self.inside and self.left - len(buf) < 0:  # no end came: a broken redraw, log again
+                self.inside, buf = False, buf[max(self.left, 0):]
+                continue
+            if i < 0:
+                hold = next((n for n in range(min(len(mark) - 1, len(buf)), 0, -1) if mark.startswith(buf[-n:])), 0)
+                if not self.inside:
+                    kept += buf[:len(buf) - hold]
+                else:
+                    self.left -= len(buf) - hold
+                self.rest = buf[len(buf) - hold:]
+                break
+            if not self.inside:
+                kept += buf[:i]
+                self.left = REDRAW_MOST
+            self.inside, buf = not self.inside, buf[i + len(mark):]
+        return bytes(kept)
+
+
+class UnloggedFile:
+    """B916: a session's log file that leaves its redraws out (`Unlogged`)."""
+
+    def __init__(self, f):
+        self.f, self.u = f, Unlogged()
+
+    def write(self, data: bytes) -> None:
+        self.f.write(self.u.feed(data))
+
+    def flush(self) -> None:
+        self.f.flush()
+
+    def close(self) -> None:
+        self.f.write(self.u.end())
+        self.f.close()
+
+
 def pty_resize(fd: int):
     """F114: what sets the size of the pty `fd` (`Viewers`' resize)."""
     def resize(rows: int, cols: int) -> None:

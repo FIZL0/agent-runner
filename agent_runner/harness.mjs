@@ -470,7 +470,8 @@ function redrawn(out) {
     clearTimeout(due);
     due = setTimeout(() => {
       const cut = kept.length === SCREEN ? kept.slice(kept.indexOf('\n') + 1) : kept; // from a whole line on
-      write(`\x1b[H\x1b[2J\x1b[3J${cut}`);
+      // B916: marked, so the shim leaves it out of the log (attach.Unlogged); viewers ignore the OSC
+      write(`\x1b]7716;redraw\x07\x1b[H\x1b[2J\x1b[3J${cut}\x1b]7716;\x07`);
     }, 120);
   });
 }
