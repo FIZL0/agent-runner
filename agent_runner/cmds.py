@@ -1067,8 +1067,8 @@ def picker_rows(projects: list[dict], here: Path | None, info=None, facts=None, 
             rows.append({'root': Path(root), 'name': Path(root).name, 'run': info(Path(root)) or {}, 'here': False})
     rows.sort(key=lambda r: (not (r['run'] or {}).get('up'), r['name'].lower(), str(r['root'])))
     if here is not None:
-        mine = [r for r in rows if Path(r['root']) == here]
-        rows = [r for r in rows if Path(r['root']) != here]
+        mine = [r for r in rows if Path(r['root']).resolve() == Path(here).resolve()]
+        rows = [r for r in rows if Path(r['root']).resolve() != Path(here).resolve()]
         row = mine[0] if mine else {'root': here, 'name': here.name, 'run': info(here) or {}}
         rows.insert(0, {**row, 'here': True})
     return [{**r, **facts(Path(r['root']), r['run'])} for r in rows]
