@@ -163,8 +163,18 @@ document.addEventListener('focusin',e=>{const t=e.target;
   if(!lazyOn()||!t.matches||!t.matches('[data-in]')){LZ.want=false;return}
   if(LZ.want){LZ.want=false;return}
   if(Date.now()<LZ.wantUntil)return;
+  if(LZ.inBox)return;
   t.blur();keyBarDraw();
 },true);
+/* B910: while the person types in the chat box, a redraw (a decision's buttons drawn in the chat) keeps insert mode:
+   the box drawn again takes the focus back, and a focus lost to nothing (the old box removed) returns to the box */
+LZ.inBox=false;
+document.addEventListener('focusin',e=>{const t=e.target;LZ.inBox=!!(lazyOn()&&t.matches&&t.matches('[data-in]')&&(LZ.inBox||document.activeElement===t))});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')LZ.inBox=false},true);
+document.addEventListener('pointerdown',e=>{if(!(e.target.closest&&e.target.closest('[data-in]')))LZ.inBox=false},true);
+document.addEventListener('focusout',e=>{if(!LZ.inBox||e.relatedTarget||!e.target.matches||!e.target.matches('[data-in]'))return;
+  setTimeout(()=>{if(!LZ.inBox)return;const a=document.activeElement;if(a&&a!==document.body)return;
+    const b=document.querySelector('[data-in]');if(b){b.focus({preventScroll:true});keyBarDraw()}},0)});
 /* B909: the + chat button (or c) opens the new chat in insert mode, and an image pasted in the chat box keeps insert
    mode: for a moment the box may take the focus open() or the redraw gives it, and a pasted image gives it back */
 LZ.wantUntil=0;

@@ -254,6 +254,13 @@ def test_insert_mode_kept():
     has(JS, r"addEventListener\('paste'[^\n]*\n[^\n]*files[^\n]*\n  lazyWantBox\(\);[\s\S]{0,200}b\.focus\(", 'B909: an image paste keeps insert mode')
 
 
+def test_box_kept_on_decide():
+    """B910: a chat in insert mode that gets a DECIDE line (a redraw) keeps the box's focus."""
+    has(JS, r"if\(LZ\.inBox\)return;\n  t\.blur\(\)", 'B910: a box focus given back by a redraw while typing is kept')
+    has(JS, r"key==='Escape'\)LZ\.inBox=false", 'B910: Esc leaves insert mode for good')
+    has(JS, r"addEventListener\('focusout'[^\n]*LZ\.inBox[\s\S]{0,200}b\.focus\(", 'B910: a box removed by a redraw gives the focus to the new box')
+
+
 SHEET_DRIVER = r"""<script>(async()=>{const out={},wait=ms=>new Promise(r=>setTimeout(r,ms||50));try{
 uiSet('layout','lazy');uiSet('keybar',true);takeSnap(JSON.parse(JSON.stringify(FAKE)));render(true);await wait();
 keyBarDraw();const kb=$('keybar').getBoundingClientRect();out.kbtop=kb.top;out.vh=innerHeight;
@@ -301,7 +308,7 @@ def sheets_in_window(chrome: str, html: str, size: str, tall: int):
 
 
 def main() -> int:
-    return report([test_insert_mode_kept, test_sheets_above_key_bar, test_mode_keys_on_chat, test_terminal_follows_theme, test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
+    return report([test_box_kept_on_decide, test_insert_mode_kept, test_sheets_above_key_bar, test_mode_keys_on_chat, test_terminal_follows_theme, test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
 
 
 if __name__ == '__main__':
