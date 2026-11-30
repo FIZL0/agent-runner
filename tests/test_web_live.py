@@ -1458,7 +1458,7 @@ let clock = 1e12, lives = 0, liveLoad = () => { lives++ };
 Date.now = () => clock;
 eval(logic + slice('let boxWas=', '\n}\n') + slice('function sendDraw(', '\n}\n') + slice('const sendHeld=', '\n') + slice('function sendNow(', '\n}\n')
      + slice('function sendRedraw(', '\n') + slice('function sendHold(', '\n').replace('setTimeout(', 'later(') + slice('async function forceQueued(', '\n}\n')
-     + slice('async function send(by){', '\n}\n') + slice('async function upload(', '\n}\n') + `
+     + slice('async function send(by){', '\n}\n') + slice('async function upload(', '\n}\n') + slice('async function sendAfterUploads(', '\n}\n') + slice('sendAfterUploads.on=', '\n') + `
 const later = (f, ms) => timers.push([clock + ms, f]);
 const pass = ms => { clock += ms; for (const t of timers.splice(0)) if (t[0] <= clock) t[1](); else timers.push(t) };
 (async () => {
@@ -1466,7 +1466,7 @@ const pass = ms => { clock += ms; for (const t of timers.splice(0)) if (t[0] <= 
   const start = (v, w) => { S.atts = {}; asks.length = said.length = 0; ta.value = v; works = !!w; upload({name: 'a'}) };
   start(''); out.alone = look(); asks[0].ok({ok: true, path: '/a'}); await tick(); out.aloneUp = look();
   start('hi'); out.words = look(); await send(); out.said = said.slice(); out.kept = [ta.value, S.atts.c1.length];
-  asks[0].ok({ok: true, path: '/a'}); await tick(); out.wordsUp = look();
+  asks[0].ok({ok: true, path: '/a'}); await tick(); await tick(); out.wordsUp = look(); out.wordsSent = sent.splice(0).map(x => [x[0], x[1].text]);
   start(''); asks[0].no('net'); await tick(); out.failed = look();
   start('hi'); asks[0].ok({ok: false, out: 'no'}); await tick(); out.failedWords = look();
   start('hi'); S.atts.c1.splice(0, 1); render(); out.removed = look();
@@ -1516,7 +1516,8 @@ def test_send_waits_f205(tmp: Path) -> None:
                     ('failed', ready(False)), ('failedWords', ready(True)), ('removed', ready(True)), ('works', wait(True)),
                     ('worksUp', ready(True)), ('one', wait(True)), ('both', ready(True)), ('other', ready(True))):
         eq(o.get(k), want, f'F205: {k}')
-    eq((o.get('said'), o.get('kept')), (['Wait for the attachments to finish uploading'], ['hi', 1]), 'a tap or Enter says why, and nothing is lost')
+    eq((o.get('said'), o.get('kept')), (['Sending once the upload finishes…'], ['hi', 1]), 'F589: a tap or Enter while it uploads says the message waits, and nothing is lost')
+    eq(o.get('wordsSent'), [['chat_to', 'hi\n\nAttached: /a']], 'F589: once the upload ends the message goes with it')
     for k, args in (('words', ['text', 'to']), ('att', ['text', 'to']), ('idle', ['text', 'to']), ('unsent', ['text', 'to', 'unsent'])):
         eq(o.get(f'sent_{k}'), [ready(True), [['chat_to', args, True]]], f'F190a: {k}: the plain Send, sent once with no force')
     held, force = ['Send', 'Send', 'true', False, False], ['Force send', 'Force send', '', True, False]
