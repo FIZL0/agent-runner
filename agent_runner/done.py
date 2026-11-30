@@ -115,6 +115,10 @@ def main(argv: list[str] | None = None) -> int:
                     help='F445b: what the task made for a person to look at or use outside the code, as Needs you '
                          'says it once the task lands ("Showcase video is ready: watch it")')
     ap.add_argument('--ready-link', metavar='URL', default='', help='with --ready: where it is')
+    ap.add_argument('--result', metavar='RESULT', default=None,
+                    help='F570: fixed / partial / not possible / check skipped: <check> (else the message\'s result: line)')
+    ap.add_argument('--leftover', metavar='STATE', default=None,
+                    help='F570: state left behind, e.g. "phone keeps the experiment build" (else a leftover: line)')
     ap.add_argument('--named', metavar='ANSWERS',
                     help='answers the removal check\'s list of what still names what this diff removes, e.g. '
                          '"1 filed B12; 2-3 kept because <why>"')
@@ -283,6 +287,10 @@ def record(a, c) -> int:
         from agent_runner import ready
         ready.keep(c, a.id, a.ready, getattr(a, 'ready_link', ''))
         print(f'{ready.item_id(a.id)} lists under Needs you once {a.id} lands: {a.ready}')
+    if not a.blocked:  # F570: partial, not possible, a skipped check or leftover state asks the person
+        from agent_runner import outcome
+        if said := outcome.on_done(c, a.id, a.message, getattr(a, 'result', None), getattr(a, 'leftover', None)):
+            print(said)
 
     g = partial(git, cwd=cwd)
 

@@ -1,0 +1,217 @@
+"""F570: a task's outcome on `done`, so a task that ends partial, not possible or with a skipped check does not close
+silently as done.
+
+The agent says it with a `result:` line (fixed / partial / not possible / check skipped: <check>) and, for state it
+left behind (a device keeps an experiment build), a `leftover:` line, in the done commit message or as
+`done --result ... --leftover ...`. Any result other than fixed, each unmet check and any leftover keep
+<notes>/outcome/ID.json; once the task lands Needs you lists the item `outcome-ID` (label OUTCOME): what the task
+asked, the journal's first lines and where the journal is, and three answers stored as option-tasks (`option_tasks`):
+Accept as is / Queue the journal's next idea / Drop the bug. `plan confirm outcome-ID` closes it; `plan shelve` hides it.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import re
+import time
+from pathlib import Path
+
+from agent_runner import plan as P
+from agent_runner import state as S
+
+LABEL = 'OUTCOME'
+PREFIX = 'outcome-'
+RESULTS = ('fixed', 'partial', 'not possible', 'check skipped')
+ANSWERS = ('Accept as is', "Queue the journal's next idea", 'Drop the bug')
+EXCERPT = 6
+
+
+def item_id(tid: str) -> str:
+    return PREFIX + tid
+
+
+def task_of(oid: str) -> str:
+    tid = oid[len(PREFIX):] if (oid or '').startswith(PREFIX) else ''
+    return tid if re.fullmatch(r'\w[\w.-]*', tid) else ''
+
+
+def _lines(message: str, key: str) -> list[str]:
+    return [m.group(1).strip() for l in (message or '').splitlines()
+            if (m := re.match(rf'\s*{key}\s*:\s*(.+)$', l, re.I)) and m.group(1).strip()]
+
+
+def parse(message: str = '', result: str | None = None, leftover: str | None = None) -> dict:
+    """{'result', 'checks' (unmet checks), 'leftover'} from the commit message's lines, `result`/`leftover` first.
+    No result line at all reads as fixed."""
+    results = [result] if result else _lines(message, 'result')
+    left = [leftover] if leftover else _lines(message, 'leftover')
+    out, checks = 'fixed', []
+    for r in results:
+        r = ' '.join(r.split())
+        low = r.lower()
+        if low.startswith('check skipped'):
+            checks.append(r.split(':', 1)[1].strip() if ':' in r else '')
+            out = out if out != 'fixed' else 'check skipped'
+        elif low != 'fixed':
+            out = r if out in ('fixed', 'check skipped') else out
+    return {'result': out, 'checks': [c for c in checks if c] or ([''] if out == 'check skipped' else []),
+            'leftover': '; '.join(' '.join(l.split()) for l in left)}
+
+
+def needs_person(o: dict) -> bool:
+    return bool(o.get('result', 'fixed').lower() != 'fixed' or o.get('checks') or o.get('leftover'))
+
+
+def next_idea(journal: str) -> str:
+    """The journal's next idea: a 'Next: ...' line, else the first item under a heading that says next."""
+    lines = (journal or '').splitlines()
+    for i, l in enumerate(lines):
+        if m := re.match(r'\s*[-*]?\s*\**next(?: idea| step| try)?\**\s*:\s*\**\s*(.+)$', l, re.I):
+            return m.group(1).strip()
+        if re.match(r'\s*(#+|\*\*)\s*next\b', l, re.I):
+            for n in lines[i + 1:]:
+                if n.strip():
+                    return re.sub(r'^\s*[-*\d.]+\s*', '', n).strip()
+    return ''
+
+
+def _file(c, tid: str) -> Path:
+    return c.notes('outcome', f'{tid}.json')
+
+
+def question(tid: str, title: str, o: dict) -> str:
+    what = o['result'] if o['result'] != 'check skipped' else 'with a check skipped'
+    return f'{title} ({tid}) ended {what}: what next?'
+
+
+def summary(o: dict) -> str:
+    parts = [] if o['result'] in ('fixed', 'check skipped') else [f'Ended {o["result"]}']
+    parts += [f'check skipped: {c}' if c else 'a check skipped' for c in o.get('checks') or []]
+    if o.get('leftover'):
+        parts.append(f'left behind: {o["leftover"]}')
+    s = '; '.join(parts)
+    return s[:1].upper() + s[1:]
+
+
+def keep(c, tid: str, o: dict, title: str = '', journal: str = '', link: str = '', files=(),
+         store_options=None) -> Path | None:
+    """`done`: keep task `tid`'s outcome item when it needs a person, with its option-tasks; None when it does not."""
+    if not needs_person(o):
+        return None
+    title = title or tid
+    excerpt = [l for l in (journal or '').splitlines() if l.strip()][:EXCERPT]
+    idea = next_idea(journal)
+    kind = re.match(r'[A-Z]+', tid)
+    kind = kind.group(0) if kind and kind.group(0) in ('B', 'F', 'C', 'T', 'D') else 'B'
+    text = f'Next try at {title} ({tid}): ' + (idea or f'another way, after it ended {o["result"]}')
+    if files:
+        text += f' | files: {", ".join(files)}'
+    q = question(tid, title, o)
+    (store_options or _store)(q, {ANSWERS[0]: [], ANSWERS[1]: [[kind, text]], ANSWERS[2]: []}, f'outcome-{tid}')
+    f = _file(c, tid)
+    f.write_text(json.dumps({**o, 'asked': title, 'journal': excerpt, 'link': link, 'idea': idea, 'question': q,
+                             'at': time.time(), 'shelved': False}), encoding='utf-8')
+    return f
+
+
+def _store(q, options, name):
+    from agent_runner import option_tasks
+    return option_tasks.store(q, options, name)
+
+
+def _read(c, tid: str) -> dict:
+    try:
+        d = json.loads(_file(c, tid).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
+def detail(c, tid: str) -> str:
+    """What the item says in full: what the task asked, its outcome, the journal's first lines and link."""
+    r = _read(c, tid)
+    if not r:
+        return ''
+    out = [f'Asked: {r.get("asked") or tid}', summary(r)]
+    if r.get('journal'):
+        out += ['Journal:'] + [f'  {l}' for l in r['journal']]
+    if r.get('link'):
+        out.append(f'Journal: {r["link"]}')
+    out.append(f'{r.get("question", "")} [{" / ".join(ANSWERS)}]')
+    return '\n'.join(out)
+
+
+def asks(c=None, all: bool = False) -> list[tuple]:
+    """The landed outcome items as Needs you items, in `ready.asks`'s shape."""
+    c = c or S.C
+    try:
+        files = sorted(c.notes('outcome', 'x').parent.glob('*.json'))
+        if not files:
+            return []
+        from agent_runner.ready import _ticked
+        done, titles = _ticked(c), P.titles(c.done, c.todo, width=200)
+    except (OSError, SystemExit, AttributeError):
+        return []
+    out = []
+    for f in files:
+        tid, r = f.stem, _read(c, f.stem)
+        if not r or tid not in done or (r.get('shelved') and not all):
+            continue
+        at = r.get('at') or 0
+        out.append((LABEL, item_id(tid), '', summary(r), r.get('link') or '', titles.get(tid, r.get('asked') or tid),
+                    bool(r.get('shelved')), dt.datetime.fromtimestamp(at).strftime('%Y-%m-%d %H:%M') if at else ''))
+    return out
+
+
+def _own(oid: str, c) -> str:
+    tid = task_of(oid)
+    if not tid or not _read(c, tid):
+        raise SystemExit(f'{P.PROG}: no task outcome waits here about {oid!r}')
+    return tid
+
+
+def close(oid: str, c=None) -> str:
+    """Accept as is (or Drop the bug): the item closes, its option-tasks with it."""
+    c = c or S.C
+    tid = _own(oid, c)
+    r = _read(c, tid)
+    try:
+        from agent_runner import option_tasks
+        option_tasks.drop(r.get('question', ''))
+    except Exception:  # noqa: BLE001 - the item closes whatever the stored options do
+        pass
+    _file(c, tid).unlink(missing_ok=True)
+    return f'{oid}: closed (accepted as is, or dropped)'
+
+
+def shelve(oid: str, on: bool = True, c=None) -> str:
+    c = c or S.C
+    tid = _own(oid, c)
+    r = _read(c, tid)
+    r['shelved'] = on
+    _file(c, tid).write_text(json.dumps(r), encoding='utf-8')
+    return oid
+
+
+def on_done(c, tid: str, message: str, result: str | None = None, leftover: str | None = None) -> str:
+    """`done`'s hook: read the outcome, keep its item when it needs a person; the line to print, '' for fixed."""
+    o = parse(message, result, leftover)
+    if not needs_person(o):
+        return ''
+    title, files, link, journal = tid, [], '', ''
+    try:
+        title = P.titles(c.done, c.todo, width=200).get(tid, tid)
+        line = next((l for p in (c.done, c.todo) for l in Path(p).read_text(encoding='utf-8').splitlines()
+                     if (m := P.ITEM.match(l)) and m.group(3).rstrip('.') == tid), '')
+        files = P.files_on_line(line)
+    except (OSError, SystemExit, AttributeError):
+        pass
+    try:
+        from agent_runner.done_writeup import journal_entry
+        journal = journal_entry(c, tid)
+        if journal and c.journal:
+            link = str(c.journal)
+    except (OSError, AttributeError):
+        pass
+    keep(c, tid, o, title, journal, link, files)
+    return f'{item_id(tid)} lists under Needs you once {tid} lands: {summary(o)}'

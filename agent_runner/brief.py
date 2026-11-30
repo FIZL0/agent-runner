@@ -48,6 +48,12 @@ When the task's deliverable is itself for a person's eyes outside the code (a vi
 to `done`: the task still ticks, and once it lands the person answers it under Needs you; its pictures or video go in \
 the ask file named `ready-<ID>.json`. Not for a check's screenshots, nor beside a concept page or a `CONFIRM:`.
 
+Say honestly how the task ended: the `done` commit message has a line `result: fixed`, `result: partial`, \
+`result: not possible` or `result: check skipped: <the check>` (one per check you could not run; or `--result`). \
+Put a device or other state back as it was before `done`; what you leave behind goes on a `leftover:` line \
+(e.g. `leftover: phone keeps the experiment build`). Anything but fixed, and any leftover, asks the person under \
+Needs you with your journal's first lines, so write the journal's next idea as a `Next:` line.
+
 Once `done` has run (or `done --blocked`), run `{runner} finish "<one line: what you did>"` and stop: it \
 records the summary and ends this session at once. If you hit a question only a person can answer and the work \
 should go on afterwards with what you know now, run `{runner} ask "<the question, with what you recommend, one short sentence>"` \
