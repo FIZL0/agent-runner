@@ -1468,14 +1468,17 @@ def install(kind: str | None = None, call=sh, out=print, check=wait_serving, htt
         startup_launcher().unlink(missing_ok=True)  # a scheduled task now replaces an earlier Startup launcher
     for cmd in install_commands(kind, unit, text):
         code, said = call(cmd)
-        if code and kind == 'windows' and cmd[1] == '/Create' and 'denied' in said.lower():
-            # B931: no right to make a scheduled task (corporate PCs): a launcher in the Startup folder instead
+        if code and kind == 'windows' and cmd[1] == '/Create':
+            # B931: no right to make a scheduled task (corporate PCs: 'Access is denied', in the PC's own
+            # language, so any refusal): a launcher in the Startup folder instead
             sl = write_startup_launcher(unit_text(kind, argv, log))
+            denied = said
             code, said = call(startup_run(sl))
             if code:
+                sl.unlink(missing_ok=True)
                 out(f'agent-runner home install: starting {sl} failed: {said}')
                 return 1
-            where = f'Startup folder launcher ({sl}; no scheduled task: {said})'
+            where = f'Startup folder launcher ({sl}; Task Scheduler refused: {denied})'
             break
         if code and tuple(cmd[:2]) not in ALLOWED_TO_FAIL:
             if cmd[0] == 'loginctl':  # without linger it starts at login, not at boot: say so, keep going

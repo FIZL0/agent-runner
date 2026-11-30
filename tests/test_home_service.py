@@ -1445,6 +1445,7 @@ def test_startup_launcher(tmp: Path) -> None:
         said = []
         eq(H.install('windows', call=lambda c: (1, 'Access is denied.') if c[0] != 'schtasks' or c[1] == '/Create'
                      else (0, ''), out=said.append, check=lambda p: True), 1, 'the launcher fails to start: install fails')
+        check(not sl.exists(), 'and leaves no launcher behind')
 
 if __name__ == '__main__':
     raise SystemExit(report([in_tmp(test_registry), in_tmp(test_rows), in_tmp(test_actions), in_tmp(test_routing),
