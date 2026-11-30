@@ -3,15 +3,15 @@
 An audit of agent-runner against the checklist in mattpocock/skills'
 [software-factory](https://github.com/mattpocock/skills/tree/main/skills/in-progress/software-factory) skill
 (read 2026-11-20, agent-runner 0.50.x, task R5). The skill asks five questions of every task a factory runs,
-one of every ticket source, and whether the three brakes (automated checks, automated review, human review)
+one of every task source, and whether the three brakes (automated checks, automated review, human review)
 hold. Each gap found has a B task; the ids are in [Gaps](#gaps).
 
 ## The slots, in the skill's words
 
 | service | in agent-runner |
 |---|---|
-| ticket tracker | `plan/TODO.md` (+ `plan/tasks/<ID>.md`, `DONE.md`), edited only through `agent-runner plan`; optionally a plan repo of its own with claims (`[plan] repo`) |
-| ticket sources | a person (`plan add`, `take`), control sessions, agents' follow-ups, CI watch, the flaky/broken/runaway-test filer, `done --artifact` (concept builds) |
+| task tracker | `plan/TODO.md` (+ `plan/tasks/<ID>.md`, `DONE.md`), edited only through `agent-runner plan`; optionally a plan repo of its own with claims (`[plan] repo`) |
+| task sources | a person (`plan add`, `take`), control sessions, agents' follow-ups, CI watch, the flaky/broken/runaway-test filer, `done --artifact` (concept builds) |
 | git host | the repo's remote: `task/<ID>` branches, `wip/<ID>` parked attempts, the shared branch |
 | orchestrator | the run loop (`runner.run`): pick, start, finish, merge, land, reopen; state in `.runner/` (`STATE`, `run.log`, `ledger.md`, `gates/`, `master.json`) |
 | runner | a slot: worktree `sN` under `[run] home` and one agent session. Not disposable: builds stay warm between tasks, and a run's memory of earlier ones is the plan, git (`wip/`, `refs/agent-runner/*`), the journal and `.runner/` |
@@ -46,7 +46,7 @@ landing); a person re-enters through Needs you, the ledger and `wip/` branches i
 | **plan reopen** | every landed merge (`reopen_landed`) | rewrites `[~] … BLOCKED: (after X)` to `[ ]` once every X is done; commits the plan | a slot pick | `plan unblock` by hand | it runs under the merge lock; a task blocked twice keeps only its last list |
 | **hidden slots** (F40; replaced the sequential run; C26: every run, on every OS) | every slot | a slot's worktree; the agent in a pty (Windows: a ConPTY pseudo-console, or a hidden console before 1809) through `run --slot-shim` | the same `done`, merge gate and landing as any slot | `.runner/slotN.live` / `.exit`; `plan tell` through `slotN.in` (POSIX: a FIFO; Windows: a named pipe's name) | detached, so a restarted run adopts it. B37 (the sequential run's ungated push) went with the sequential run |
 
-## Ticket sources: what stops a duplicate
+## Task sources: what stops a duplicate
 
 | source | what stops it filing the same task twice |
 |---|---|
