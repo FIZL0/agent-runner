@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: a tap on a task in a chat's task card opens its details inside the card, the same details Work's queue shows; a second tap folds it (F584b).
 ## 0.97.0 (2026-11-30)
 
 - Changed: a chat's task card and question cards appear, minimize, grow back and close with one shared motion; cards under one that changes height glide instead of jumping (F593).

@@ -1,5 +1,5 @@
-"""F450: a chat's task card: the tasks a chat is about or queued (/live's `about`), each a row that opens it in the
-Plan queue, with a − that makes the card one line.
+"""F450: a chat's task card: the tasks a chat is about or queued (/live's `about`), each a row that opens its
+details in place (F584b), with a − that makes the card one line.
 
     python3 tests/test_web_chats_task.py
 """
@@ -51,15 +51,16 @@ def test_html() -> None:
     whole, line, none = logic_js([['chatTaskHTML', 'c3', ROWS[:2], False, [], []],
                                   ['chatTaskHTML', 'c3', ROWS[:2], True, [], []],
                                   ['chatTaskHTML', 'c3', [], False, [], []]])
-    check('data-taskgo="F1"' in whole and 'data-taskgo="B2"' in whole, 'each row opens its task in the Plan queue', whole)
+    check('data-task="F1" data-list="chat"' in whole and 'data-task="B2" data-list="chat"' in whole and 'data-taskgo' not in whole,
+          'each row opens its task in place (F584b), not in the Plan queue', whole)
     eq(whole.count('data-tmin="c3"'), 2, 'one − on the card, in its header (the bar and its button)')
-    check(whole.index('class="row pbar') < whole.index('data-taskgo'), 'the header comes before the first task row', whole)
+    check(whole.index('class="row pbar') < whole.index('data-task='), 'the header comes before the first task row', whole)
     check('<b>Tasks</b></span><span class="small">2</span>' in whole, "the header says 'Tasks' and the count", whole)
     check('aria-expanded="true"' in whole and 'aria-label="Minimize tasks"' in whole and 'Fix &lt;the&gt; merge' in whole,
           'named, and the title escaped', whole)
     check('Waits for you' in whole, "a row says the task's Plan words", whole)
     check('tcard tmin' in line and 'data-tshow="c3"' in line and 'aria-expanded="false"' in line, 'minimized: the header', line)
-    check('data-taskgo' not in line and '>2<' in line, 'the whole card minimizes to its header with the count', line)
+    check('data-task=' not in line and '>2<' in line, 'the whole card minimizes to its header with the count', line)
     eq(none, '', 'no tasks, no card')
 
 
@@ -99,6 +100,33 @@ def test_queued(tmp: Path) -> None:
         eq(CS.chat_tasks(S.C, 3, 'sid-3'), [], 'what cannot be read gives no card, never an error')
 
 
+def test_open_in_place_f584b() -> None:
+    import json
+    import tempfile
+    from _web import W
+    page = W.PAGE.read_text(encoding='utf-8')
+    js = page.split('<script id="logic">', 1)[1].split('</script>', 1)[0]
+    stub = "globalThis.planCard=(q,l)=>`<WORK ${q.id} ${l}>`;\n"
+    run = ("const m=module.exports;process.stdout.write(JSON.stringify(["
+           f"m.chatTaskHTML('c3',{json.dumps(ROWS[:2])},false,[],[],'B2'),"
+           f"m.chatTaskHTML('c3',{json.dumps(ROWS[:2])},false,[],[],'')]))")
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / 'x.js'
+        f.write_text(stub + js + '\n' + run, encoding='utf-8')
+        r = subprocess.run(['node', str(f)], capture_output=True, text=True, timeout=60)
+    check(r.returncode == 0, 'node runs', r.stderr[-800:])
+    opened, shut = json.loads(r.stdout or '["",""]')
+    check('<WORK B2 chat>' in opened and 'data-task="F1"' in opened and 'data-task="B2"' not in opened,
+          "the open row is Work's details card (planCard, list 'chat'), the others stay rows", opened)
+    check('<WORK' not in shut, 'none open: rows only', shut)
+    d = Path(__file__).resolve().parents[1] / 'agent_runner' / 'page'
+    click = (d / '183-click.js').read_text(encoding='utf-8')
+    line = next(x for x in click.splitlines() if "q('[data-task]')" in x)
+    check('openTask(' in line and 'taskGo' not in line, 'a row tap opens the task in place: no navigation to Work')
+    chats = (d / '090-chats.js').read_text(encoding='utf-8')
+    check('S.taskOpen.chat)' in chats, 'the card draws the task open on the chat list')
+
+
 def test_page() -> None:
     page = (Path(__file__).resolve().parents[1] / 'agent_runner' / 'page' / '090-chats.js').read_text(encoding='utf-8')
     check("chatTaskCard(n):'')+questionCard(n)" in page, 'the card stands over the question card in the dock')
@@ -126,4 +154,4 @@ def test_one_motion_f593() -> None:
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([test_rows, test_held_stays_b927, test_html, test_auto_min, test_toggle, test_queued, test_page, test_one_motion_f593]))
+    raise SystemExit(report([test_rows, test_held_stays_b927, test_html, test_auto_min, test_toggle, test_queued, test_open_in_place_f584b, test_page, test_one_motion_f593]))

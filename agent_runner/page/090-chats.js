@@ -514,7 +514,7 @@ function chatTaskCard(n){
   if(chatTaskGone(chatTaskGoneOf()[n],rows))return '';  // F585: closed with ✕, until its tasks change
   // F584a: first shown now: a render after TASK_CARD_AUTO minimizes it, unless the person opened it
   if(!TSEEN.has(n)){TSEEN.set(n,Date.now());setTimeout(()=>{if(FD.n===n)dockDraw()},TASK_CARD_AUTO+50)}
-  return chatTaskHTML(n,rows,chatTaskMinNow(chatTaskMin().includes(n),TOPEN.has(n),TSEEN.get(n),Date.now()),S.snap.kinds,S.snap.sessions);
+  return chatTaskHTML(n,rows,chatTaskMinNow(chatTaskMin().includes(n),TOPEN.has(n),TSEEN.get(n),Date.now()),S.snap.kinds,S.snap.sessions,S.taskOpen.chat);
 }
 const TSEEN=new Map(), TOPEN=new Set();
 /* F585: the closed task cards, per chat the tasks they showed (chatTaskSig), in the browser */
