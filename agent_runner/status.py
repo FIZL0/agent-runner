@@ -144,7 +144,36 @@ def progress_line(window: str = '24h', now: dt.datetime | None = None, dry: bool
     span = f'in the last {w}' if re.fullmatch(r'\d+(?:\.\d+)?\s*[a-zA-Z]+', w) else \
         'today' if w.lower() == 'today' else f'since {w}'
     return f'merged {merges_since(start)} {span} · ' + groups_text(task_groups(P.lines(C.todo), _running_ids(),
-                                                                                 _start_why() if dry else None))
+                                                                                 _dry_why(dry)))
+
+
+def _dry_why(dry) -> dict | None:
+    """`dry`: True asks the scheduler now, 'cached' (F568, the snapshot) reuses an answer while the plan and STATE
+    are unchanged and it is under WHY_TTL seconds old, False skips it."""
+    return _start_why() if dry is True else _cached_why() if dry == 'cached' else None
+
+
+WHY_TTL = 60.0
+_WHY_CACHE: dict = {}
+
+
+def _mtime(p) -> float:
+    try:
+        return p.stat().st_mtime
+    except OSError:
+        return 0.0
+
+
+def _cached_why() -> dict | None:
+    """F568: `_start_why` memoized on the plan's and STATE's mtimes, so a run page snapshot pays its git reads
+    at most once a minute (or when either changes), not on every refresh."""
+    key = (str(C.todo), _mtime(C.todo), _mtime(C.notes('STATE')))
+    hit = _WHY_CACHE.get('v')
+    if hit and hit[0] == key and time.monotonic() - hit[1] < WHY_TTL:
+        return hit[2]
+    why = _start_why()
+    _WHY_CACHE['v'] = (key, time.monotonic(), why)
+    return why
 
 
 def _start_why() -> dict | None:
