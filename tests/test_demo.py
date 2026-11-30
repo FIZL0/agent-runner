@@ -57,7 +57,11 @@ def test_make() -> None:
     root = TMP / 'made by demo'
     rc, text = said(str(root))
     eq(rc, 0, 'it is made')
-    check('Nothing has started' in text and f'cd {plat.quote(str(root))}' in text, 'it prints the next step', text)
+    check('nothing has started' in text and str(root) in text, 'it says where it is, in one line', text)
+    eq(len(text.strip().splitlines()), 1, 'one line off a terminal')
+    check('cd ' not in text and ' plan' not in text and '--dry-run' not in text, 'no cd or plan commands', text)
+    from agent_runner import home as H
+    check(str(root) in H.load_registry()['projects'], 'Runner Home lists it (F580)')
     check(D.is_demo(root), 'it is known as the example project')
     eq(git(root, 'status', '--porcelain'), '', 'everything is committed')
     origin = Path(git(root, 'remote', 'get-url', 'origin'))

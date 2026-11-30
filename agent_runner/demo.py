@@ -223,16 +223,30 @@ def main(argv: list[str]) -> int:
     except DemoError as e:
         print(f'agent-runner demo: {e}', file=sys.stderr)
         return 1
-    cmd = shown_cmd()
-    here = plat.quote(str(root))
-    print(f'''The example project is at {root}. Nothing has started, and nothing here goes online.
-
-Next:
-    cd {here}
-    {cmd} plan                 its tasks
-    {cmd} run --dry-run 3      what three agents would start; starts none
-    {cmd}                      then Enter and s: start the run: agents work, on your own Claude usage
-
-Take it away:
-    {cmd} demo --remove{'' if a.dir == DEFAULT else ' ' + here}''')
+    added = _list_on_home(root)
+    from agent_runner import cmds
+    if cmds.picker_wanted():  # F580: at a terminal, the run picker with the example project selected
+        return cmds.cmd_pick(root)
+    link = _home_link()
+    print(f'The example project is at {root}{" and on Runner Home" if added else ""}; nothing has started.'
+          + (f' Open it: {link}' if link else ''))
     return 0
+
+
+def _list_on_home(root: Path) -> bool:
+    """F580: Runner Home lists the example project, so its page always shows it. True when it does."""
+    from agent_runner import home
+    try:
+        return home.add_project(str(root))[0]
+    except (OSError, ValueError):
+        return False
+
+
+def _home_link() -> str:
+    """Runner Home's link as printed, '' when there is none to give."""
+    try:
+        from agent_runner import home
+        urls = home.shown(home.home_urls(https=lambda *_: []))
+        return urls[0] if urls else ''
+    except Exception:  # noqa: BLE001 - no link is only a shorter line
+        return ''
