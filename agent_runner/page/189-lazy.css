@@ -19,7 +19,8 @@
   :root.lazy .sidein>*{order:8} :root.lazy .sidein>:first-child{order:0} :root.lazy .sidein .ni{order:6} :root.lazy .sidein>.me{order:9}
   :root.lazy .sidein .ni[data-view="home"]{order:1} :root.lazy .sidein .ni[data-view="plan"]{order:2}
   :root.lazy .sidein .ni[data-view="tools"]{order:3} :root.lazy .sidein .ni[data-view="settings"]{order:4} :root.lazy .sidein .ni[data-view="concepts"]{order:5}
-  :root.lazy .sidein .ni[data-view="concepts"]::before{content:'[7]';color:var(--muted);margin-right:var(--s1)}
+  :root.lazy .sidein .ni[data-view="concepts"]::before{content:'[6]';color:var(--muted);margin-right:var(--s1)}
+  :root.lazy .sidein .ni.allp[data-up]::after{content:'[7]';color:var(--muted);margin-left:var(--s1)}
   :root.lazy .sidein .ni:focus::before,:root.lazy .sidein .ni.on::before{color:inherit}
   :root.lazy .sidein .ni[data-view="home"]::before{content:'[1]';color:var(--muted);margin-right:var(--s1)}
   :root.lazy .sidein .shead.row>span:first-child::before{content:'[2] Sessions · ';color:var(--muted)}

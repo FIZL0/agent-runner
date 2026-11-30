@@ -38,8 +38,15 @@ def lazy_panels() -> list[tuple[str, str]]:
 def test_panel_sets_match():
     nav, panels = nav_views(), lazy_panels()
     eq([k for k, _ in panels], ['1', '2', '3', '4', '5', '6', '7'], 'F484a: seven panels, keys 1 to 7')
+    eq(dict(panels).get('6'), 'concepts', 'B913: 6 lands on Concepts')
+    eq(dict(panels).get('7'), 'projects', 'B913: 7 lands on All projects')
+    check('needs' not in dict(panels).values(), 'B913: Needs you has no number key, it is on Home [1]')
+    has(JS, r"if\(p\[1\]==='projects'\)\{if\(atAll\(\)\)focusSide\('\[data-alltab\]'\);else goUp\(false,true\)",
+        'B913: 7 goes up to All projects, the Overview and Devices')
+    has(CSS, r"\.ni\[data-view=\"concepts\"\]::before\{content:'\[6\]'", 'B913: Concepts shows [6]')
+    has(CSS, r"\.ni\.allp\[data-up\]::after\{content:'\[7\]'", 'B913: All projects shows [7]')
     for _, v in panels:
-        check(v in ('sessions', 'needs') or v in nav, f'F473: panel {v} is a view the Standard sidebar has', f'NAV: {nav}')
+        check(v in ('sessions', 'projects') or v in nav, f'F473: panel {v} is a view the Standard sidebar has', f'NAV: {nav}')
     # the layout only places the sidebar's rows: it hides none of them, so both layouts have the same panels
     for rule in re.findall(r'([^{}]+)\{([^{}]*)\}', CSS):
         sel, body = rule
@@ -47,7 +54,7 @@ def test_panel_sets_match():
             check('sidein' not in sel and '.ni' not in sel and 'data-view' not in sel and 'thread' not in sel,
                   f'F473: lazyrunner hides no panel ({sel.strip()})', body)
     for _, v in panels:
-        if v not in ('sessions', 'needs'):
+        if v not in ('sessions', 'projects'):
             has(CSS, rf'\.ni\[data-view="{v}"\]', f'F473: the layout numbers panel {v}')
     # the other way: every view of the Standard sidebar stays in Lazyrunner's (the CSS above hides none) and the key
     # layer opens views only by pressing the sidebar's own [data-view] buttons
