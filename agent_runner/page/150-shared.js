@@ -134,7 +134,7 @@ function pageColor(chat){
 /* F516: Concepts' History: past concepts whose page is still there, newest first, in a fold closed at first; each row
    grayed (.past), with View and Chat only (no Drop: a history row has no actions) */
 function conceptHistoryHTML(cs){  // cs: [concept, its index in S.snap.concepts]
-  return cs.length?`<details class="chist" data-k="chist"><summary class="sec">History (${cs.length})<span class="ln"></span></summary>${cs.map(([c,i])=>conceptCard({...c,acts:[]},i).replace('class="card ','class="card past ')).join('')}</details>`:'';
+  return conceptHistFold(cs);  // B919: the shared > / v fold (200-history-view.js)
 }
 /* F551: the chat's terminal takes no keyboard input from the person: a key typed there goes to the Reply box. A click
    and drag still select in it, and Ctrl/Cmd+C (or any Ctrl/Cmd/Alt key) is left to it, so copying works */

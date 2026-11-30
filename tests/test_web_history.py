@@ -297,5 +297,28 @@ def test_page(tmp: Path) -> None:
     check('(pastUp()||FD.jump&&FD.far>8)' in page, 'the bars go away over the history')
 
 
+def test_concept_history(tmp: Path) -> None:
+    """B919: Concepts' History opens and closes with the shared > / v fold, not a <details>."""
+    src = (Path(W.__file__).parent / 'page' / '200-history-view.js').read_text(encoding='utf-8')
+    fn = src[src.index('function conceptHistFold('):]
+    fn = fn[:fn.index('\n}\n') + 3]
+    check('return conceptHistFold(cs)' in W.PAGE.read_text(encoding='utf-8'), 'Concepts view draws its History with the shared fold')
+    if not NODE:
+        print('  (no node here: skipped)')
+        return
+    js = ("const S={},I={chev:'<svg/>'},foldIn=(k,h)=>`<div class=\"foldin\">${h}</div>`,conceptCard=(c,i)=>`<div class=\"card x\">${c.id}</div>`;\n"
+          + fn + "\nconst cs=[[{id:'K1'},0],[{id:'K2'},1]];const a=conceptHistFold(cs);S.chistOpen=true;"
+          "console.log(JSON.stringify([a,conceptHistFold(cs),conceptHistFold([])]))")
+    (tmp / 'c.js').write_text(js, encoding='utf-8')
+    r = subprocess.run(['node', str(tmp / 'c.js')], capture_output=True, text=True, timeout=60)
+    check(r.returncode == 0, 'node runs it', r.stderr[-800:])
+    shut, opened, none = json.loads(r.stdout)
+    for h in (shut, opened):
+        check('class="fold secfold" data-chistfold' in h and '<span class="chev"><svg/></span>' in h and '<details' not in h, 'the shared fold button with its chevron', h)
+    check('aria-expanded="false"' in shut and 'K1' not in shut, 'closed at first: no rows', shut)
+    check('aria-expanded="true"' in opened and 'card past' in opened and 'K2' in opened, 'open: the grayed rows in a fold', opened)
+    eq(none, '', 'no history, nothing drawn')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(t) for t in (test_lines, test_join, test_own_folder, test_swap, test_page)]))
+    raise SystemExit(report([in_tmp(t) for t in (test_lines, test_join, test_own_folder, test_swap, test_page, test_concept_history)]))
