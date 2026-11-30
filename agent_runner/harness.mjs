@@ -384,11 +384,26 @@ const SCREEN = 32000;
 // B861: the person's message as Claude Code draws it: '❯ ' and every line, wrapped, on the
 // colour-237 band the run page shows as the highlighted (.hy) band
 export function saidLines(text, cols = (process.stdout.columns || 100)) {
-  const w = Math.max(20, cols - 2), rows = [];
-  for (const line of String(text).replace(/\r/g, '').split('\n')) {
-    const cps = [...line];
-    if (!cps.length) rows.push('');
-    for (let i = 0; i < cps.length; i += w) rows.push(cps.slice(i, i + w).join(''));
+  // BUG7: each typed line is word-wrapped once at the width after the 2-column mark, words split only when longer
+  // than a row; the person's line breaks stay single breaks; continuation rows hang 2 columns in like every row.
+  // Rows stop one column short of the edge: a row filling the last column leaves the terminal a pending wrap,
+  // which the page drew as a blank band line between rows.
+  const w = Math.max(20, cols - 3), rows = [];
+  for (const line of String(text).replace(/\r\n?/g, '\n').replace(/\s+$/, '').split('\n')) {
+    const lead = (line.match(/^[ \t]*/)[0]).replace(/\t/g, '  ').slice(0, Math.floor(w / 2));
+    const words = line.trim().split(/[ \t]+/).filter(Boolean);
+    if (!words.length) { rows.push(''); continue; }
+    let row = lead;
+    for (let word of words) {
+      if (row.trim() && [...row].length + 1 + [...word].length > w) { rows.push(row); row = ''; }
+      while ([...row].length + (row.trim() ? 1 : 0) + [...word].length > w) {
+        const room = w - [...row].length - (row.trim() ? 1 : 0);
+        rows.push(row + (row.trim() ? ' ' : '') + [...word].slice(0, room).join(''));
+        word = [...word].slice(room).join(''); row = '';
+      }
+      row += (row.trim() ? ' ' : '') + word;
+    }
+    rows.push(row);
   }
   return '\n' + rows.map((r, i) => `\x1b[48;5;237m${i ? '  ' : '❯ '}${r}${' '.repeat(Math.max(0, w - [...r].length))}\x1b[0m`).join('\n');
 }

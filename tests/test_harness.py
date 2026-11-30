@@ -598,6 +598,18 @@ def test_said_lines(env: Env):
     check(all(r.startswith('\x1b[48;5;237m') and r.endswith('\x1b[0m') for r in rows), 'each row is on the highlight band', rows)
     check(rows[0].startswith('\x1b[48;5;237m❯ first line ') and rows[1].startswith('\x1b[48;5;237m  y'), 'the first row has the ❯ mark', rows)
     eq(len(rows[0]), len(rows[2]), 'rows are padded to one width')
+    check(all(len(r) - len('\x1b[48;5;237m\x1b[0m') < 42 for r in rows), 'no row fills the last column', rows)
+    # BUG7: a typed numbered list wider than the window wraps at words, one break per line, even indents
+    js = body + ("console.log(JSON.stringify(saidLines('1. the first item could be longer than the window and wraps here\\n"
+                 "2. and the second item is also quite long so that it wraps\\n3. third', 40)));")
+    out = json.loads(subprocess.run(['node', '-e', js], capture_output=True, text=True, timeout=30).stdout)
+    rows = [r[len('\x1b[48;5;237m'):-len('\x1b[0m')].rstrip() for r in out.split('\n')[1:]]
+    check(all(r for r in rows), 'no blank line between the typed lines', rows)
+    words = ' '.join(r[2:] for r in rows).split()
+    check({'could', 'and', 'the'} <= set(words) and 'th' not in words, 'no word split at the edge', rows)
+    eq([r[:2] for r in rows], ['❯ '] + ['  '] * (len(rows) - 1), 'every row after the first hangs 2 columns in')
+    check(all(r[2] != ' ' for r in rows), 'continuation rows are not indented further', rows)
+    eq(sum(r[2:3].isdigit() for r in rows), 3, 'each item starts its own row')
 
 
 def test_reply_lines(env: Env):
