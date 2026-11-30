@@ -234,6 +234,8 @@ def test_fallback(env: Env):
         p, sid, calls = env.session([{'cap': 'codex', 'text': 'never'}])
         eq((p.returncode, [c['provider'] for c in calls]), (1, ['codex']),
            'with no chain a cap ends the session as before')
+        check('codex' in FB.capped_now(), 'and still notes codex capped, so it is held, not retried (B928)')
+        has(json.dumps(env.entries(sid)), r'no fallback model', 'the transcript says the cap ended it')
     finally:
         R.C.notes('capped.json').unlink(missing_ok=True)
         env.configure('')
