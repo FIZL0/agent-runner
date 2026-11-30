@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.96.0 (2026-12-07)
+
 - Added: every popup card in a chat (question cards and the task card) has the same top bar, with its minimise and a new ✕ that hides the card until something new comes for it (F585).
 - Fixed: a task branch whose remote copy is an earlier attempt that conflicts is now pushed by the runner: the old copy is kept as task/ID-prev-SHA and the branch replaced with --force-with-lease (B936).
 - Fixed: a task added with `after: all` and no place goes at the end of Next, so it waits for the tasks queued before it instead of starting at once (B926).
