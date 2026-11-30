@@ -320,5 +320,34 @@ def test_concept_history(tmp: Path) -> None:
     eq(none, '', 'no history, nothing drawn')
 
 
+def test_landed_concept(tmp: Path) -> None:
+    """B918: a landed concept (K) task, landed twice, shows under History's Landed, with no search and found by its id."""
+    from agent_runner import ui_model as US  # its parts (ui_model_snapshot's landed_row) live in it
+    from agent_runner.status import SAID
+    from agent_runner.state import EV_LANDED
+    k = [US.landed_row('2026-11-30T08:19:00', 'K14', f'{SAID[EV_LANDED]}: tvOS badge look [K14]'),
+         US.landed_row('2026-11-30T00:36:00', 'K14', f'{SAID[EV_LANDED]}: tvOS badge look [K14]')]
+    eq([(r['id'], r['kind'], r['title']) for r in k], [('K14', 'landed', 'tvOS badge look')] * 2, 'the snapshot reads both landings')
+    if not NODE:
+        print('  (no node here: skipped)')
+        return
+    src = (Path(W.__file__).parent / 'page' / '200-history-view.js').read_text(encoding='utf-8')
+    snap = {'lately': [{'at': '2026-11-30T09:00:00', 'id': 'B1', 'kind': 'landed', 'title': 'A bug', 'text': ''}, *k,
+                       {'at': '2026-11-29T09:00:00', 'id': 'V3', 'kind': 'landed', 'title': 'Release', 'text': ''}],
+            'past_releases': [{'id': 'V3', 'title': 'Release 1.0.0', 'at': '2026-11-29T09:00:00'}], 'log': [], 'kinds': {}}
+    js = ("const document={addEventListener(){}},I={x:'',chev:'',clock:''},LOGLINE_ICON={},esc=s=>String(s),card=h=>h,emptyCard=t=>t,"
+          "foldIn=(k,h)=>h,agoWords=()=>'',taskChip=id=>id,releasesOn=()=>true,taskIsOpen=()=>false,logKind=()=>'',tq=x=>x,render=()=>{},setTimeout=()=>0;\n"
+          f"const S={{snap:{json.dumps(snap)},f:{{histq:''}},tasks:{{}}}};\n" + src +
+          "\nconst a=historyHTML();S.f.histq='K14';const h=histState();h.got={q:'K14',done:[],more:0};const b=historyHTML();"
+          "console.log(JSON.stringify([histLanded(S.snap).map(l=>l.id),a,b]))")
+    (tmp / 'h.js').write_text(js, encoding='utf-8')
+    r = subprocess.run(['node', str(tmp / 'h.js')], capture_output=True, text=True, timeout=60)
+    check(r.returncode == 0, 'node runs it', r.stderr[-800:])
+    ids, empty, found = json.loads(r.stdout)
+    eq(ids, ['B1', 'K14'], 'Landed has the K task once, the release in its own list')
+    check('data-k="landed:K14"' in empty and 'tvOS badge look' in empty, 'with no search the K task stands under Landed', empty)
+    check('data-k="landed:K14"' in found and 'landed:B1' not in found, 'found by its id', found)
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(t) for t in (test_lines, test_join, test_own_folder, test_swap, test_page, test_concept_history)]))
+    raise SystemExit(report([in_tmp(t) for t in (test_lines, test_join, test_own_folder, test_swap, test_page, test_concept_history, test_landed_concept)]))
