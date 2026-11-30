@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.98.0 (2026-11-30)
+
 - Added: the run page's Scheduled list on Home and Plan: the tasks that wait for a date, soonest first, with Start now, Change date and Drop on each row (F595).
 - Fixed: a release task no longer leaves a "check skipped" card under Needs you; after it lands the runner checks the release itself and queues a fix task, with the workflow's failure log, only when the release fails or never appears (B942).
 - Changed: Send pressed while an attachment uploads is no longer refused: it says it sends once the upload finishes and then sends the message with it; a failed upload says so and keeps the draft (F589).
@@ -11,10 +13,10 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: a picture's preview above the message box opens full size on a tap; a tap, Esc or Back closes it and the draft stays as it was (F588).
 - Fixed: a task that ended partial (or not possible) shows under Needs you with what the agent said it did, its next idea and three answers: Accept as is, Queue the journal's next idea, Drop the bug (B941).
 - Changed: a task that waits for a date is no longer a false "has not passed in 3 days" item under Needs you; it is in a Scheduled list (the snapshot's `scheduled`, and a `scheduled:` line in `status`), and only a date gone by with the task still waiting is under Needs you, as "was due Dec 3 but has not started" (F586).
-
 - Changed: Settings has two tabs, This machine (every project on this machine, on normal setting rows) and This project with a Shared or Local switch; each row's marker shows which file wins (F591).
 - Fixed: on the run page, dragging an Up next item lands where it is dropped, the last place included, also when a running task (shown under Now) sits between the items; an Up next item's menu has Move to bottom beside To the top (B939).
 - Changed: a tap on a task in a chat's task card opens its details inside the card, the same details Work's queue shows; a second tap folds it (F584b).
+
 ## 0.97.0 (2026-11-30)
 
 - Changed: a chat's task card and question cards appear, minimize, grow back and close with one shared motion; cards under one that changes height glide instead of jumping (F593).

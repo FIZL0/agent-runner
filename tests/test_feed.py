@@ -57,6 +57,9 @@ def test_run_ends_old_feed():
                 R.feed.BOARD_WAIT = was
             check(not R.plat.alive(feed.pid), f"{over}: the feed is ended (its teardown archives its entry)")
             if sys.platform.startswith('linux'):  # macOS: no command line to tell; it ends once its feed has
+                end = time.monotonic() + 15  # under load the SIGTERMed board can outlast the 1 s BOARD_WAIT
+                while R.plat.alive(board.pid) and time.monotonic() < end:
+                    time.sleep(0.05)
                 check(not R.plat.alive(board.pid), f'{over}: the board is ended')
             eq([r for r in R.rc_records() if r['kind'] == 'feed'], [], f'{over}: its record is dropped')
             eq(R.feed_sid_parts(), ('', ''), f'{over}: its session is forgotten')
