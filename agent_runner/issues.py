@@ -193,14 +193,19 @@ def closed_line(tid: str, plan_lines: list[str]) -> str:
     return ''
 
 
+def closed_text(tid: str, commit: str, line: str) -> str:
+    """The comment that answers an outside item whose task `tid` closed: landed in `commit`, or closed with no
+    code change (then its ticked `line` says why). Shared by every task source."""
+    if commit:
+        return f'Task {tid} landed in {commit}.'
+    why = re.sub(r'^- \[x\] \*\*[^*]+\*\*\s*', '', line).strip()
+    return f'Task {tid} closed with no code change.' + (f' Its line: {why[:1500]}' if why else '')
+
+
 def answer(gh: Gh, number: int, tid: str, trust: str, commit: str, line: str) -> bool:
     """Comment on issue `number` that task `tid` landed (in `commit`, or with no code change), and close it
     under "trust". True once GitHub took the comment."""
-    if commit:
-        msg = f'Task {tid} landed in {commit}.'
-    else:
-        why = re.sub(r'^- \[x\] \*\*[^*]+\*\*\s*', '', line).strip()
-        msg = f'Task {tid} closed with no code change.' + (f' Its line: {why[:1500]}' if why else '')
+    msg = closed_text(tid, commit, line)
     if trust == 'trust':
         r = gh('issue', 'close', str(number), '--comment', msg)
     else:

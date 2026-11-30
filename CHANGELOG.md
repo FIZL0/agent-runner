@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: GitHub and Jira issues share one 'closed with no code change' answer (`issues.closed_text`) (C72).
 - Added: a chat's question card about a page of options shows that page framed, with Full page, as Needs you does; a plain link when the run has no copy; an option tapped there approves it on the concept's item; the Concepts view shows a page framed in a concept's card no more as a card of its own, nor a title the question already says (F582).
 - Changed: the README shows one dark, tight screenshot per section (Home, Chats, Work, Runner Home) from the demo project, beside a line or two of copy (F581).
 - Changed: bare agent-runner's run picker lists every project Runner Home knows, each marked running, idle or not running (F579).

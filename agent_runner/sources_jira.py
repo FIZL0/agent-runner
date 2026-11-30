@@ -193,11 +193,8 @@ def pending(items: list[dict], seen, open_text: str) -> list[dict]:
 
 def landed_text(tid: str, commit: str, line: str) -> str:
     """The comment that answers an issue whose task `tid` closed (landed in `commit`, or with no code change)."""
-    import re
-    if commit:
-        return f'Task {tid} landed in {commit}.'
-    why = re.sub(r'^- \[x\] \*\*[^*]+\*\*\s*', '', line).strip()
-    return f'Task {tid} closed with no code change.' + (f' Its line: {why[:1500]}' if why else '')
+    from agent_runner.issues import closed_text
+    return closed_text(tid, commit, line)
 
 
 def answer_landed(src: JiraIssues, book: dict, plan_lines: list[str], commit_of) -> list[str]:
