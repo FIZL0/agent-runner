@@ -37,8 +37,7 @@ what it asks you, reorder the queue, and watch the agents work.
 ```sh
 uv tool install git+https://github.com/FIZL0/agent-runner    # or: pipx install git+https://…
 agent-runner home install          # Runner Home: one always-on page for this machine; prints a link and a QR code
-agent-runner demo                  # an example project to try it on (~/agent-runner-demo); starts no agent
-agent-runner home add ~/agent-runner-demo
+agent-runner demo                  # an example project to try it on (~/agent-runner-demo); starts no agent; Home lists it
 ```
 
 Open the link (scan the QR code on your phone), open the example project, and follow its walkthrough: it shows
