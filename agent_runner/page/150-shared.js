@@ -91,7 +91,7 @@ function render(force){
   if(moved)seeBar();
   if(!force&&!drew&&!drewDock){lastPlace=place;return}
   const nta=document.querySelector('[data-in]');
-  if(nta){const v=HI.i!==null&&HI.key===boxKey()?histGet(HI.key)[HI.i]||'':store.get(DRAFT_KEY(boxKey()));if(nta.value!==v)nta.value=v;grow(nta,true);if(focused&&nta!==ta){nta.focus({preventScroll:true});if(sel)nta.setSelectionRange(sel[0],sel[1])}if(focused)slashShow(nta)}  // B119: the menu stays open; B120: so does a recalled message
+  if(nta){const v=HI.i!==null&&HI.key===boxKey()?histGet(HI.key)[HI.i]||'':store.get(DRAFT_KEY(boxKey()));if(nta.value!==v&&!(focused&&nta===ta))nta.value=v;grow(nta,true);if(focused){if(sel&&(nta.selectionStart!==sel[0]||nta.selectionEnd!==sel[1]))try{nta.setSelectionRange(sel[0],sel[1])}catch(x){}if(nta!==ta)nta.focus({preventScroll:true})}if(focused)slashShow(nta)}  // B119: the menu stays open; B120: so does a recalled message
   if(drew)keep();
   if(moved){
     const follow=lastPlace&&(lastPlace.startsWith('t:@')&&n||lastPlace.startsWith('t:+')&&n&&n[0]==='@');  // a starting chat got its name, a new one started: the same chat
