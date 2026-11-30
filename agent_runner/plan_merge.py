@@ -13,6 +13,7 @@ from functools import partial
 from pathlib import Path
 
 from agent_runner.gitops import git
+from agent_runner.plan import ITEM, _item_block, _level, prose
 
 # --- merging --------------------------------------------------------------------
 #
