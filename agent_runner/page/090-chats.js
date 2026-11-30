@@ -510,12 +510,16 @@ const TMIN_KEY='ar-tmin'+(HKEY?':'+HKEY:'');
 const chatTaskMin=()=>{try{const l=JSON.parse(store.get(TMIN_KEY)||'[]');return Array.isArray(l)?l.filter(x=>typeof x==='string'):[]}catch(e){return[]}};
 function chatTaskCard(n){
   const l=FD.n===n&&FD.live;if(!l||!(l.about||[]).length)return '';
-  return chatTaskHTML(n,chatTaskRows(l.about,(S.snap.queue||[]).concat(S.snap.shelved||[])),chatTaskMin().includes(n),S.snap.kinds,S.snap.sessions);
+  const rows=chatTaskRows(l.about,(S.snap.queue||[]).concat(S.snap.shelved||[]));if(!rows.length)return '';
+  // F584a: first shown now: a render after TASK_CARD_AUTO minimizes it, unless the person opened it
+  if(!TSEEN.has(n)){TSEEN.set(n,Date.now());setTimeout(()=>{if(FD.n===n)render()},TASK_CARD_AUTO+50)}
+  return chatTaskHTML(n,rows,chatTaskMinNow(chatTaskMin().includes(n),TOPEN.has(n),TSEEN.get(n),Date.now()),S.snap.kinds,S.snap.sessions);
 }
+const TSEEN=new Map(), TOPEN=new Set();
 document.addEventListener('click',e=>{
   const el=e.target.closest&&e.target.closest('[data-tmin],[data-tshow]');if(!el)return;
   const n=el.dataset.tmin||el.dataset.tshow, l=chatTaskMin().filter(x=>x!==n);
-  if(el.dataset.tmin)l.push(n);
+  if(el.dataset.tmin)l.push(n);else TOPEN.add(n);
   store.set(TMIN_KEY,JSON.stringify(l.slice(-100)));render();
 });
 const taskWhen=t=>t.running?`running${t.at?' '+forWords(Date.now()/1000-t.at).replace(/ \d+s$/,''):''}`:'done';
