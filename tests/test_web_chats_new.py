@@ -308,7 +308,7 @@ def test_plus_chat_b762(tmp: Path) -> None:
     for t in ('+new', '+plan:F1', '@k1'):
         eq(o[t], '', f'{t}: none in a new or starting chat')
     words = {v: re.sub('<[^>]*>', '', h) for v, h in o['views'].items()}
-    eq(words, {'home': 'Task', 'plan': 'Task', 'concepts': 'Concept', 'status': '', 'tools': 'Device',
+    eq(words, {'home': 'Task', 'plan': 'Task', 'concepts': 'Concept', 'status': '', 'tools': 'Tool',
                'talk': 'New talk', 'settings': '', 'projects': 'Project'}, 'the other views keep their own +')
     check(not any('data-new ' in h for h in o['views'].values()), 'and none of them starts a chat')
     eq([re.sub('<[^>]*>', '', o['homeAll']), o['homeOne']], ['Project', ''], "Runner Home's own page is unchanged")
@@ -403,8 +403,8 @@ def test_chat_order_f133(tmp: Path) -> None:
     button, only a pinned one drags, by pointer events, and chatMove places it among the pins."""
     fake_repo(tmp)
     page = W.page_html().decode()
-    check('data-pin=' in page and "act('chat_order'" in page and "'pointerdown'" in page and "closest('.crow.pinned[data-crow]')" in page,
-          'the page: a pin button per chat, only pinned rows dragged by pointer events, the chat_order action')
+    check('data-pin=' in page and "act('chat_order'" in page and "'pointerdown'" in page and "closest('.crow[data-crow]')" in page,
+          'the page: a pin button per chat, chat rows dragged by pointer events, the chat_order action')
     sessions = [{'name': n} for n in ('c1', 'c3', 'c4', 's1')]
     token = W.web_token()
 
@@ -494,7 +494,7 @@ def test_chats_newest_f201(tmp: Path) -> None:
     eq(o['next'], ['c4', 'c1', 'c3', 'c10', 'c5', 'c6', 'c2'], 'the order next, previous and a range follow')
     eq(o['starting'], 'c4 c1 @b @a c3 c10 c5 c6 q c2 q', 'starting chats first under the pins, the last started on top')
     eq(o['startNext'], o['next'], 'a starting chat is no chat to pick yet')
-    eq(o['named'], 'c4 c1 c11 @a c3 c10 c5 c6 q c2 q', 'one with its name, not in the snapshot yet, keeps its place')
+    eq(o['named'], 'c4 c1 @b @a c3 c10 c5 c6 q c2 q', 'one with its name, not in the snapshot yet, keeps its place (F196d: and its key)')
     eq(o['namedEdit'], o['named'], 'and during a name edit')
     eq(o['up'], 'c4 c1 c11 c3 c10 c5 c6 q c2 q', 'a chat with no activity time keeps that place')
     eq(o['active'], o['up'], 'and so once it is active')
@@ -509,5 +509,78 @@ def test_chats_newest_f201(tmp: Path) -> None:
     eq([o['drag'], o['after']], ['kept', o['long']], 'a drag holds the list too')
 
 
+NAME_DRIVER = r"""
+const page = require('fs').readFileSync(0, 'utf8');
+const line = a => { const i = page.indexOf(a); return page.slice(i, page.indexOf('\n', i)) };
+const S = {ob: [], came: []}, sess = {};
+const isNew = n => n === '+', isAgent = n => false, sessionOf = n => sess[n], chatTitle = s => s.title;
+eval(line('const threadTitle=') + page.slice(page.indexOf('function bornSay('), page.indexOf('\n}\n', page.indexOf('function bornSay(')) + 3) + `
+const seen = [];
+S.ob = [{newchat: true, cid: 'k1', say: 'fix the login page', state: 'sending'}];
+seen.push(threadTitle('@k1'));
+S.ob = []; S.came = [{name: 'c7', was: '@k1', say: 'fix the login page', state: 'sending'}];
+seen.push(threadTitle('@k1'), threadTitle('c7'));
+sess.c7 = {name: 'c7', title: 'fix the login page'}; S.came = [];
+seen.push(threadTitle('c7'));
+sess.c7 = {name: 'c7', title: 'Login page fix'};
+seen.push(threadTitle('c7'));
+console.log(JSON.stringify(seen));`);
+"""
+
+
+def test_born_name_f196e(tmp: Path) -> None:
+    """F196e: a new chat's shown name goes from its first message's words straight to its own title, never the bare cN
+    or 'New chat' between; the server names a new chat that has no name yet with those words."""
+    fake_repo(tmp)
+    if shutil.which('node'):
+        r = subprocess.run(['node', '-e', NAME_DRIVER], input=W.page_html().decode(), capture_output=True, text=True, timeout=60)
+        check(r.returncode == 0, 'node runs threadTitle()', r.stderr[-900:])
+        eq(json.loads(r.stdout or '[]'), ['fix the login page'] * 4 + ['Login page fix'],
+           'the words while it starts, under both its names and in its first snapshot row (name_new), then its title')
+    else:
+        print('  (no node here: the shown name test is skipped)')
+    from agent_runner import control as K
+    K.control_give(7, K.control_base_name(7))
+    U.name_new({'ok': True, 'out': 'control 7 is up'}, 'fix the login page')
+    eq(U.given_title(K.control_given(7), 7), 'fix the login page', 'a new chat with no name gets its first words')
+    K.control_give(7, K.control_summary_name(7, 'Login page fix'))
+    U.name_new({'ok': True, 'out': 'control 7 is up'}, 'fix the login page')
+    eq(U.given_title(K.control_given(7), 7), 'Login page fix', 'never over a name it has')
+
+
+
+NEED_CONCEPT_DRIVER = r"""
+const page = require('fs').readFileSync(process.argv[2], 'utf8').replace(/\r\n/g, '\n');
+const line = s => { const i = page.indexOf(s); if (i < 0) throw new Error('missing ' + s); return page.slice(i, page.indexOf('\n', i)) + '\n' };
+let did = [];
+const S = {sheet: null, snap: {concepts: [{concept: 'K9', title: 'Other'}, {concept: 'K14', title: 'Lazy layout'}], needs: [{id: 'K14'}, {id: 'B5'}]}};
+const about = a => did.push(['about', a]), closeSheet = () => { did.push(['close']); S.sheet = null },
+  newChat = (n, a) => did.push(['newChat', n, a.tid]), needChatAsk = () => 'ask', outbox = () => did.push(['act']);
+eval(line('function needConcept(') + 'var CLICK=(c,tid)=>{const rq={name:"need_chat",args:{tid}};' + line('    if(c.chat&&c.where===') + line("    if(c.chat){const n=") + line('      newChat(rq.name') + '}');
+const need = {chat: true, where: 'need'}, o = {};
+did = []; CLICK(need, 'K14'); o.card = did;
+did = []; S.sheet = 'need'; CLICK(need, 'K14'); o.popup = did;
+did = []; CLICK(need, 'B5'); o.other = did;
+console.log(JSON.stringify(o));
+"""
+
+
+def test_need_concept_chat_b219b(tmp: Path) -> None:
+    """B219b: Chat on a Needs you concept (card or popup) opens the concept's new chat view and sends nothing; other
+    Needs you items keep their Chat."""
+    if not shutil.which('node'):
+        print('  (no node here: the Needs you concept Chat test is skipped)')
+        return
+    (tmp / 'driver.js').write_text(NEED_CONCEPT_DRIVER, encoding='utf-8')
+    r = subprocess.run(['node', str(tmp / 'driver.js'), str(W.PAGE)], capture_output=True, text=True, timeout=60)
+    check(r.returncode == 0, 'node presses Chat', r.stderr[-1500:])
+    if r.returncode:
+        return
+    o = json.loads(r.stdout)
+    eq(o['card'], [['about', 'concept:1']], 'the card opens the concept view, nothing posted')
+    eq(o['popup'], [['close'], ['about', 'concept:1']], 'the popup closes and opens it, nothing posted')
+    eq(o['other'], [['newChat', 'need_chat', 'B5']], 'a non-concept item keeps its Chat')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_new_chat), in_tmp(test_new_chat_view_f172), in_tmp(test_plus_hold_b213), in_tmp(test_plus_chat_b762), in_tmp(test_first_lines_b766), in_tmp(test_rest_b786), in_tmp(test_chat_order_f133), in_tmp(test_chats_newest_f201)]))
+    raise SystemExit(report([in_tmp(test_born_name_f196e), in_tmp(test_new_chat), in_tmp(test_new_chat_view_f172), in_tmp(test_plus_hold_b213), in_tmp(test_plus_chat_b762), in_tmp(test_first_lines_b766), in_tmp(test_rest_b786), in_tmp(test_chat_order_f133), in_tmp(test_chats_newest_f201), in_tmp(test_need_concept_chat_b219b)]))

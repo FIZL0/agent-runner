@@ -235,6 +235,18 @@ def pipe_access(name: str) -> str:
     return text.value or ''
 
 
+def file_access(path: Path) -> str:
+    """The access list of the file `path`, as SDDL text (Windows); not Get-Acl, which a pwsh 7 PSModulePath breaks."""
+    import ctypes
+    from ctypes import wintypes as w
+    a = ctypes.WinDLL('advapi32')
+    a.GetNamedSecurityInfoW.argtypes = [w.LPCWSTR, ctypes.c_int, w.DWORD, *[ctypes.c_void_p] * 5]
+    sd, text = ctypes.c_void_p(), w.LPWSTR()
+    a.GetNamedSecurityInfoW(str(path), 1, 4, None, None, None, None, ctypes.byref(sd))  # SE_FILE_OBJECT, its DACL
+    a.ConvertSecurityDescriptorToStringSecurityDescriptorW(sd, 1, 4, ctypes.byref(text), None)
+    return text.value or ''
+
+
 def test_conpty(tmp: Path):
     print('windows: run_conpty: a session in a pseudo-console, its output in the log, typed into by slotN.in (F145)')
     check(plat.has_conpty() or os.name != 'nt', 'Windows 10 1809 and later have it')
@@ -312,8 +324,7 @@ def test_conpty_attach(tmp: Path):
     t.start()
     check(until(lambda: 'READY' in plain(log)), 'the session is up', plain(log))
     sock = marker.with_suffix('.sock')
-    sddl = subprocess.run(['powershell', '-NoProfile', '-Command', f"(Get-Acl -LiteralPath '{sock}').Sddl"],
-                          capture_output=True, text=True).stdout.strip()
+    sddl = file_access(sock)
     sid = re.search(r'S-1-[\d-]+', subprocess.run(['whoami', '/user', '/fo', 'csv', '/nh'], capture_output=True,
                                                   text=True).stdout)[0]
     has(sddl, r'D:PA?I?\(A;;FA;;;(LA|' + sid + r')\)$', 'the file with its port and token is this user\'s alone')
@@ -492,12 +503,34 @@ def test_no_conpty(repo: Path, tmp: Path):
     check(os.name == 'nt' or not conpty.pipe_send(tmp / 'none.in', [b'x']), 'nothing to send to')
 
 
+def test_link_junction(tmp: Path):
+    """F498 (issue #6): on Windows a linked directory is a junction, even where a symlink would do."""
+    src = tmp / 'link-src'
+    src.mkdir()
+    made = []
+    with mock.patch.object(plat, 'WINDOWS', True), \
+            mock.patch.object(plat, 'junction', lambda s, d: made.append((s, d)) or d.mkdir() or True):
+        check(plat.link(src, tmp / 'link-dst'), 'linked')
+        eq(made, [(src, tmp / 'link-dst')], 'a junction, no symlink first')
+        old = tmp / 'link-old'
+        try:
+            old.symlink_to(src, target_is_directory=True)
+        except OSError:  # Windows with no symlink privilege: nothing old to turn over
+            return
+        check(plat.relink_dir(src, old), 'an old directory symlink becomes a junction')
+        check(not old.is_symlink() and old.is_dir() and src.is_dir(), 'link replaced, target kept')
+    if os.name != 'nt':
+        other = tmp / 'link-other'
+        other.symlink_to(src, target_is_directory=True)
+        check(not plat.relink_dir(src, other) and other.is_symlink(), 'off Windows a symlink stays')
+
+
 def main() -> int:
     tmp = Path(tempfile.mkdtemp(prefix='agent-runner-windows-'))
     repo = make_repo(tmp)
     return report([lambda: test_shim_once(repo, tmp), lambda: test_utf8_merge(tmp), lambda: test_run_log_utf8(repo),
                    lambda: test_ci_workflow(tmp), lambda: test_bash_beside_git(tmp),
-                   lambda: test_attach_logged(repo),
+                   lambda: test_attach_logged(repo), lambda: test_link_junction(tmp),
                    lambda: test_no_conpty(repo, tmp), lambda: test_conpty(tmp), lambda: test_conpty_attach(tmp),
                    lambda: test_attach_console(tmp), lambda: test_conpty_slot(repo, tmp)])
 

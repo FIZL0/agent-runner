@@ -445,7 +445,7 @@ def test_first_message_typed_after_remote_control():
           'run before the bridge connects); it is typed in through the FIFO once the claude.ai/code link shows')
     import threading
     import time
-    from agent_runner import control_first as KF, runner as R
+    from agent_runner import control_misc as KF, runner as R
     d = Path(tempfile.mkdtemp(prefix='agent-runner-first-'))
     git(d, 'init', '-q')
     (d / '.gitignore').write_text('.runner/\n')
@@ -544,7 +544,7 @@ def test_takes_input_b158():
     import json
     import os
     import time
-    from agent_runner import control_first as KF, runner as R
+    from agent_runner import control_misc as KF, runner as R
     d = Path(tempfile.mkdtemp(prefix='agent-runner-control-'))
     git(d, 'init', '-q')
     (d / '.gitignore').write_text('.runner/\n')
@@ -603,7 +603,7 @@ def test_rename_f129():
     """F129: control --rename N NAME types /rename, and the session then counts as renamed by the person: kept when idle,
     and control --title leaves it alone."""
     from agent_runner import cmds as M, runner as R
-    from agent_runner.control_names import person_name
+    from agent_runner.control_misc import person_name
     d = Path(tempfile.mkdtemp(prefix='agent-runner-rename-'))
     git(d, 'init', '-q')
     (d / '.gitignore').write_text('.runner/\n')
@@ -1308,6 +1308,112 @@ def test_settled_verbs_and_openers():
           'the run app\'s command is the person\'s, not the session\'s that started the run')
 
 
+def test_settled_closes_f209b():
+    print('F209b: what the person settles for good outside a chat closes the chats about it, unless one keeps it')
+    from agent_runner import control_held as H, control_settled as Z, sched, taken_by, ui_model as U
+
+    def by_person(w, *argv):
+        with mock.patch.dict(os.environ, {'AGENT_RUNNER_BY': Z.PERSON_BY, 'AGENT_RUNNER_CONTROL': '', 'AGENT_RUNNER_SLOT': ''}):
+            from agent_runner import plan as P
+            with mock.patch.object(P, 'cfg', lambda *a: w.R.C), mock.patch.object(P, 'other_project', lambda *a: ''), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                return P.main(list(argv))
+
+    @contextlib.contextmanager
+    def world():
+        with settled_world() as w:
+            w.ended = []
+            with mock.patch('agent_runner.plat.terminate', lambda p: w.ended.append(p)):
+                yield w
+
+    with world() as w:
+        eq(by_person(w, 'drop', 'R81', 'not needed'), 0, 'dropped on the run page')
+        w.look()
+        eq((sorted(w.ended), w.typed), ([44, 45], []), 'both chats on R81 close, nothing typed; c6 only mentions it')
+        check(not w.notes('control4.pid').exists() and w.notes('control4.closed').exists(), 'listed as closed, resumable')
+        check(any('control 4: closed, R81 was dropped by the person' in x for x in w.logs), 'run.log names the item', w.logs)
+        w.Z._SEEN.clear()
+        w.look(w.base + 400)
+        eq(len(w.ended), 2, 'a restarted run closes nothing twice')
+    with world() as w:
+        eq(by_person(w, 'confirm', 'R81', 'done'), 0, 'its Yes button')
+        w.look()
+        eq((sorted(w.ended), w.typed), ([44, 45], []), 'an answer button closes them too')
+    with world() as w:
+        eq(by_person(w, 'shelve', 'R81'), 0, 'shelved')
+        w.look()
+        eq((w.ended, [n for n, _ in w.typed]), ([], [4, 5]), 'shelve types the line as now')
+    for verb, ended in (('revise', []), ('approve', [46])):
+        with world() as w:
+            K.control_give(6, f'{w.R.ROOT.name} · 6')
+            w.plan('concept', 'the menu', '--page', 'https://claude.ai/code/artifact/aaa', by=6)
+            w.look()
+            eq(by_person(w, verb, 'K1', 'rounder'), 0, verb)
+            w.look()
+            eq((w.ended, [n for n, _ in w.typed]), (ended, [] if ended else [6]), f'{verb} of a concept its chat filed')
+    with world() as w:
+        w.plan('change', 'R81', 'No: the check failed')
+        w.look()
+        eq(w.ended, [], 'by no person: nothing closes')
+    with world() as w:
+        eq(w.plan('drop', 'R81', 'gone', by=6), 0, 'a chat drops it')
+        w.look()
+        eq((w.ended, [n for n, _ in w.typed]), ([], [4, 5]), 'a chat\'s decision types the line')
+    keeps = {
+        'person': lambda w: w.rows['s4'].append(said('wait', w.base - 800)),
+        'decide': lambda w: w.rows['s4'].append(answer('DECIDE: which login next? [a / b]', w.base - 800)),
+        'running': lambda w: w.rows['s4'].append({**answer('started', w.base - 800), 'bg': True}),
+        'renamed': lambda w: w.rows['s4'].append({'type': 'custom-title', 'customTitle': 'my login chat'}),
+        'other': lambda w: (w.plan('block', 'R82', 'CONFIRM: look'),
+                            w.rows['s4'].__setitem__(0, said("This chat is about R82 'probe', which needs me.", w.base - 900)),
+                            w.Z.filed(w.R.C, ['R81'], {'n': 4, 'sid': 's4'})),
+    }
+
+    def bg_state(r, f=K.control_state):  # a background task, as control_state reads one, in the chat marked so
+        rows = list(r)
+        return {**f(rows), 'running': {'b1'} if any(x.get('bg') for x in rows) else set()}
+    for name, make in keeps.items():
+        with world() as w:
+            make(w)
+            with mock.patch.object(K, 'control_state', bg_state):
+                by_person(w, 'drop', 'R81', 'x')
+                w.look()
+            eq((w.ended, sorted(n for n, _ in w.typed)), ([45], [4]), f'{name}: c4 kept and told, c5 closed')
+            check(any('control 4: kept open' in x for x in w.logs), f'{name}: logged', w.logs)
+    for name in ('held', 'dialog', 'take'):
+        with world() as w:
+            pats = [mock.patch.object(H, 'holds', lambda s: s == 's4' and name == 'held'),
+                    mock.patch.object(sched, 'taken', lambda: {'R81': Path('/x')} if name == 'take' else {}),
+                    mock.patch.object(taken_by, 'chat', lambda c, d, live: 4 if live == [4] else 0)]
+            if name == 'dialog':
+                w.rows['s4'].append({'type': 'assistant', 'timestamp': stamp(w.base - 800), 'message': {
+                    'content': [{'type': 'tool_use', 'id': 't1', 'name': 'AskUserQuestion', 'input': {}}]}})
+            with contextlib.ExitStack() as st:
+                for p in pats:
+                    st.enter_context(p)
+                by_person(w, 'drop', 'R81', 'x')
+                w.look()
+            eq(w.ended, [45], f'{name}: c4 kept')
+            check(name == 'dialog' or any('control 4: kept open' in x for x in w.logs), f'{name}: logged', w.logs)
+    with world() as w:
+        w.rows['s4'].append({'type': 'assistant', 'timestamp': stamp(w.base - 800), 'message': {
+            'content': [{'type': 'tool_use', 'id': 't2', 'name': 'Bash', 'input': {'command': 'ls'}}]}})
+        by_person(w, 'drop', 'R81', 'x')
+        w.look()
+        eq(w.ended, [45], 'a turn under way: not yet')
+        w.rows['s4'] += [{'type': 'user', 'timestamp': stamp(w.base - 700), 'message': {
+            'content': [{'type': 'tool_result', 'tool_use_id': 't2', 'content': 'ok'}]}}, answer('Done.', w.base - 690)]
+        w.Z._SEEN.clear()
+        w.look(w.base + 60)
+        eq((sorted(w.ended), w.typed), ([44, 45], []), 'looked at again once it ended: closed')
+    with world() as w:  # the pick link runs `sheet` through the run app's command, which marks it the person's
+        got = []
+        with mock.patch.object(U.sp, 'run', lambda a, **k: got.append(k['env']) or types.SimpleNamespace(
+                returncode=0, stdout='', stderr='')):
+            U._run(['sheet', 'R81', '--go'])
+        eq(got[0]['AGENT_RUNNER_BY'], Z.PERSON_BY, 'a pick link\'s sheet is the person\'s')
+
+
 def test_settled_concept_chat():
     print('B219a1: a chat whose first message the run page made for a concept is told of its pick and its drop')
     from agent_runner import plan as P, ui_model as U
@@ -1504,6 +1610,16 @@ def test_settled_rule_in_guide():
     check('Re-read an item right before' in ' '.join(G.CONTROL.split()), 'the brief says it')
 
 
+def test_shell_rule_b880():
+    print('B880: the control brief and the concepts guide say one plain command per bash call, files by the edit tools')
+    from agent_runner import guide as G
+    for name, text in (('brief', G.CONTROL), ('concepts', G.topic('concepts', 'run'))):
+        page = ' '.join(text.split())
+        for words in ('edit/write tools', 'never a python or sed heredoc', 'one plain command per bash call',
+                      'absolute paths', 'no shell variables', 'no `&&` chains', '`| tail`'):
+            check(words in page, f'{name}: {words}')
+
+
 def test_decide_options_f181d():
     print('F181d: a control session ends its DECIDE with the options, and filing keeps the bracket for the buttons')
     from agent_runner import guide as G, need_detail as N, plan as P, runner as R
@@ -1519,6 +1635,7 @@ def test_decide_options_f181d():
     git(d, 'add', '-A')
     git(d, 'commit', '-qm', 'start')
     R.init(d)
+    eq(K.ROOT, d.resolve(), 'B874: control files in the temp repo, never the checkout')
     todo, link, names = d / 'plan' / 'TODO.md', 'https://claude.ai/code/session_01AbC', ['Full', 'Small', 'No change']
     more = ' https://example.com/a'
     for n, (words, after) in enumerate((('Which look?', ''), ('Which look? ' + 'It is a long story. ' * 20, ''),
@@ -1637,6 +1754,82 @@ def test_settings_two_writers_b806():
     eq(left(), [], 'and its temp file is removed')
 
 
+def test_idle_close_stays_quiet_b859():
+    print('B859: a chat closed for being idle stays in the chat list, in Quiet; one closed from the TUI goes')
+    from agent_runner import ui_model as U
+    with held_world() as w:
+        now = T0 + 2000
+        for n, sid in ((5, 'idle5'), (6, 'idle6')):
+            w.rows[sid] = [said('hi', T0), answer('hello', T0 + 1)]
+            w.up(n, sid, 40 + n)
+            w.tick(T0 + 5)
+            K.C.notes(f'control{n}.title').write_text(f'{K.ROOT.name} · {n} · Pairing broken\n', encoding='utf-8')
+        with mock.patch.object(K, 'control_live_numbers', lambda: [5, 6]), \
+                mock.patch.object(K.plat, 'terminate', lambda p: None), \
+                mock.patch.object(K, 'control_cfg', lambda: {'idle': 600, 'ask_idle': 0, 'talked': 0, 'quick': 0,
+                                                             'open': []}):
+            eq(sorted(x[0] for x in K.close_controls(force=True, now=now)), [5, 6], 'both closed as idle')
+        w.live.clear()
+        with mock.patch.object(U, 'chat_quiet', lambda: 21600.0), \
+                mock.patch.object(K.time, 'time', lambda: now):
+            rows = [r for r in U.session_rows({}, [], {}, now) if r['name'].startswith('c')]
+            eq([(r['name'], r['state'], r['closed'], r['title']) for r in rows],
+               [('c5', 'closed', True, 'Pairing broken'), ('c6', 'closed', True, 'Pairing broken')],
+               'listed, closed, with their titles')
+            eq(K.close_control(6)['ok'], True, 'the TUI closes c6')
+            eq([r['name'] for r in U.closed_rows()], ['c5'], 'c6 is gone at once, c5 stays')
+        with mock.patch.object(U, 'chat_quiet', lambda: 21600.0), \
+                mock.patch.object(K.time, 'time', lambda: T0 + 30000):
+            eq(U.closed_rows(), [], 'once chat_quiet passed, c5 goes too')
+
+
+def test_closed_stays_closed_b915():
+    print('B915: a chat closed for being idle is not started again by a page poll, nor given to a new chat')
+    from agent_runner import ui_model as U, control_reopen as CR
+    with held_world() as w:
+        now = T0 + 2000
+        w.rows['idle5'] = [said('hi', T0), answer('hello', T0 + 1)]
+        w.up(5, 'idle5', 45)
+        w.tick(T0 + 5)
+        with mock.patch.object(K, 'control_live_numbers', lambda: [5]), \
+                mock.patch.object(K.plat, 'terminate', lambda p: None), \
+                mock.patch.object(K, 'control_cfg', lambda: {'idle': 600, 'ask_idle': 0, 'talked': 0, 'quick': 0,
+                                                             'open': []}):
+            eq([x[0] for x in K.close_controls(force=True, now=now)], [5], 'c5 closed as idle')
+        w.live.clear()
+        started = []
+        with mock.patch.object(K, 'hidden_control', lambda *a, **k: started.append(a) or (1, '')), \
+                mock.patch.object(K.plat, 'spawn_detached', lambda *a, **k: started.append(a)), \
+                mock.patch.object(K, 'control_live', lambda n: 0), \
+                mock.patch.object(U, 'chat_quiet', lambda: 21600.0), mock.patch.object(K.time, 'time', lambda: now):
+            for _ in range(3):  # the run page polls
+                U.session_rows({}, [], {}, now)
+                U.closed_rows()
+            eq(CR.controls_to_reopen(booted=now), [], 'no run start reopens it')
+            eq(started, [], 'nothing starts it again')
+            check(K.control_number() != 5, 'a new chat does not take its number', K.control_number())
+            check(K.claim_control_number() != 5, 'nor does a claimed one')
+        K.control_open(5, reopen=True)
+        check(not K.C.notes('control5.closed').exists(), 'opened again by the person, it is no closed chat now')
+
+
+def test_failed_naming_b899():
+    """B899: a chat whose naming fails (a usage limit's error, no words) gets "Chat N", not another chat's name."""
+    from agent_runner import runner as R, ui_model as U
+    given_title = U.given_title
+    d = Path(tempfile.mkdtemp(prefix='agent-runner-b899-'))
+    git(d, 'init', '-q')
+    R.init(d)
+    K.control_give(5, f'{K.run_label()} · 5 · Reviews keyed by bundle ID')  # an earlier chat 5's name
+    with mock.patch.object(K, 'control_type', lambda n, text: True), contextlib.redirect_stderr(io.StringIO()):
+        for said in ("You've hit your usage limit · resets 3pm", 'API Error: 529 overloaded', '  '):
+            K.control_give(5, f'{K.run_label()} · 5 · Reviews keyed by bundle ID')
+            eq(K.control_set_title(5, said), 2, f'refused: {said!r}')
+            eq(given_title(K.control_given(5), 5), 'Chat 5', f'named Chat 5 after {said!r}')
+        eq(K.control_set_title(5, 'site deploy'), 0, 'a real summary names it')
+        eq(given_title(K.control_given(5), 5), 'site deploy', 'its own name')
+
+
 if __name__ == '__main__':
     raise SystemExit(report([test_handed_ask_starts_fresh, test_brief_fits_session_start,
                              test_take_back_from_a_slot_just_started, test_sessions_one_and_each,
@@ -1644,5 +1837,5 @@ if __name__ == '__main__':
                              test_first_message_typed_after_remote_control, test_takes_input_b158, test_rename_f129, test_held_delivered_once,
                              test_held_still_limited, test_held_stuck_and_cut, test_held_resent_and_runner, test_held_reopened, test_held_cut_off,
                              test_held_app_session, test_held_app_ended, test_settled_told_once, test_settled_repeats_b812,
-                             test_settled_verbs_and_openers, test_settled_concept_chat, test_settled_about_chat, test_settled_filed, test_settled_waits_and_skips, test_settled_landing,
-                             test_settled_rule_in_guide, test_decide_options_f181d, test_wrong_agent_b764c, test_settings_two_writers_b806]))
+                             test_settled_verbs_and_openers, test_settled_concept_chat, test_settled_about_chat, test_settled_filed, test_settled_closes_f209b, test_settled_waits_and_skips, test_settled_landing,
+                             test_settled_rule_in_guide, test_decide_options_f181d, test_wrong_agent_b764c, test_settings_two_writers_b806, test_idle_close_stays_quiet_b859, test_closed_stays_closed_b915, test_shell_rule_b880, test_failed_naming_b899]))

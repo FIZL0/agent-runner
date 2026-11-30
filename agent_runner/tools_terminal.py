@@ -1,0 +1,405 @@
+"""F466d: the Tools page's terminal, so a person on a phone can run a command on this machine without a terminal here.
+
+It rides POST /tools (`devices.post`), so it opens only over https or loopback with the page token (`devices.channel`,
+checked by web.py before any op runs); over plain http from another host it is refused like a secret.
+A shell runs as the runner's OS user, in the project's main checkout or $HOME, as the person picks.
+
+Agents cannot reach it: there is no CLI to attach, and no transcript: what is typed and shown lives only in this
+process's memory (the last OUT_MAX bytes of output) and is never logged, so it never reaches run.log, a chat or a push.
+A terminal closes when its page stops asking for output (the tab closed: GONE seconds), after IDLE seconds with
+nothing typed, or with 'End every terminal'.
+
+F538: with ttyd here, the shell runs under a ttyd of its own (127.0.0.1, a free port, base path /tool-ID) and the sheet
+shows ttyd's xterm.js page, served by web.py under /t/KEY/tool-ID/ (`serve`, held to the same https-or-loopback rule).
+ttyd keeps no output either. Its WebSocket is counted (`_Frames`): a frame of ttyd input is typing, an open one keeps
+the terminal seen. Without ttyd, the pty and the polled box above (POSIX only).
+"""
+from __future__ import annotations
+
+import os
+import secrets
+import signal
+import threading
+import time
+from pathlib import Path
+
+from agent_runner.devices import Refused
+
+IDLE = 15 * 60  # s with nothing typed
+GONE = 45  # s with no page asking for its output: the tab is closed
+OUT_MAX = 256 * 1024  # bytes of output kept, for the page to draw
+IN_MAX = 4096  # bytes typed at once
+MAX_OPEN = 4
+
+_lock = threading.Lock()
+_terms: dict[str, 'Term'] = {}
+_sweeper: threading.Thread | None = None
+
+
+class Term:
+    def __init__(self, pid: int, fd: int, where: str):
+        self.pid, self.fd, self.where = pid, fd, where
+        self.out = bytearray()
+        self.base = 0  # the offset of out[0] in everything the shell wrote
+        self.typed = self.seen = time.monotonic()
+        self.ended = False
+        threading.Thread(target=self._pump, daemon=True).start()
+
+    def _pump(self) -> None:
+        while True:
+            try:
+                b = os.read(self.fd, 4096)
+            except OSError:
+                b = b''
+            with _lock:
+                if not b:
+                    self.ended = True
+                    return
+                self.out += b
+                if len(self.out) > OUT_MAX:
+                    cut = len(self.out) - OUT_MAX
+                    del self.out[:cut]
+                    self.base += cut
+
+    def close(self) -> None:
+        for sig in (signal.SIGHUP, signal.SIGKILL):
+            try:
+                os.killpg(self.pid, sig)
+            except OSError:
+                pass
+        try:
+            os.close(self.fd)
+        except OSError:
+            pass
+        threading.Thread(target=_reap, args=(self.pid,), daemon=True).start()
+
+
+class TtydTerm:
+    """F538: a shell under its own ttyd; `conns` WebSockets open to it now."""
+
+    def __init__(self, proc, port: int, where: str, auth: str = ''):
+        self.proc, self.port, self.where, self.auth = proc, port, where, auth
+        self.typed = self.seen = time.monotonic()
+        self.conns = 0
+
+    @property
+    def ended(self) -> bool:
+        return self.proc.poll() is not None
+
+    def close(self) -> None:
+        p = self.proc
+
+        def end() -> None:
+            if p.poll() is None:
+                p.terminate()  # ttyd hangs up its shells
+                try:
+                    p.wait(3)
+                except Exception:  # noqa: BLE001 - it would not go
+                    p.kill()
+                    p.wait()
+        threading.Thread(target=end, daemon=True).start()
+
+
+class _Frames:
+    """F538: reads the browser's WebSocket frames as they pass: `feed` says whether one was ttyd input (its first
+    payload byte '0'), so a resize or a pong is not typing."""
+
+    def __init__(self):
+        self.buf, self.skip = bytearray(), 0
+
+    def feed(self, data: bytes) -> bool:
+        self.buf += data
+        typed = False
+        while self.buf:
+            if self.skip:
+                n = min(self.skip, len(self.buf))
+                del self.buf[:n]
+                self.skip -= n
+                continue
+            b = self.buf
+            if len(b) < 2:
+                break
+            op, ln, i = b[0] & 15, b[1] & 127, 2
+            if ln == 126:
+                if len(b) < 4:
+                    break
+                ln, i = int.from_bytes(b[2:4], 'big'), 4
+            elif ln == 127:
+                if len(b) < 10:
+                    break
+                ln, i = int.from_bytes(b[2:10], 'big'), 10
+            mask = b[i:i + 4] if b[1] & 128 else b'\0\0\0\0'
+            i += 4 if b[1] & 128 else 0
+            if len(b) < i + (1 if ln else 0):
+                break
+            if op in (1, 2) and ln and b[i] ^ mask[0] == 0x30:
+                typed = True
+            del b[:i]
+            self.skip = ln
+        return typed
+
+
+class _Counted:
+    """The browser side of the tunnel: what it sends is read through `_Frames`."""
+
+    def __init__(self, f, t: TtydTerm):
+        self.f, self.t, self.frames = f, t, _Frames()
+
+    def read1(self, n: int) -> bytes:
+        d = self.f.read1(n)
+        now = time.monotonic()
+        self.t.seen = now
+        if d and self.frames.feed(d):
+            self.t.typed = now
+        return d
+
+
+def ttyd() -> str:
+    """The ttyd to run ('' when there is none); a test sets it."""
+    from agent_runner import ui_model as U
+    return U.find_ttyd()
+
+
+def _shell_argv(cwd: Path) -> list[str]:
+    if os.name == 'nt':
+        return [os.environ.get('COMSPEC') or 'cmd.exe']
+    return [os.environ.get('SHELL') or '/bin/sh', '-i']
+
+
+def _spawn_ttyd(exe: str, cwd: Path, tid: str):
+    """ttyd on a free loopback port, with a login of its own only the run app sends (another process on this
+    machine, an agent's too, cannot reach the shell by its port): (proc, port, its Basic login)."""
+    import base64
+    import socket
+    import subprocess as sp
+    from agent_runner import plat, session_frame
+    cred = f'ar:{secrets.token_urlsafe(24)}'
+    with socket.create_server(('127.0.0.1', 0)) as s:
+        port = s.getsockname()[1]
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('AGENT_RUNNER', 'CLAUDE'))}
+    env.update(PWD=str(cwd), HISTFILE=os.devnull)  # what is typed is kept nowhere
+    argv = [exe, '-W', '-p', str(port), '-i', '127.0.0.1', '-b', f'/tool-{tid}', '-w', str(cwd),
+            '-c', cred, *session_frame.ttyd_options(session_frame.session_look()), *_shell_argv(cwd)]
+    kw = {'creationflags': plat.CREATE_NO_WINDOW} if plat.WINDOWS else {'start_new_session': True}
+    proc = sp.Popen(argv, cwd=cwd, stdin=sp.DEVNULL, stdout=sp.DEVNULL, stderr=sp.DEVNULL, env=env, **kw)
+    end = time.monotonic() + 5
+    while True:
+        if proc.poll() is not None:
+            raise Refused('ttyd ended at once: the terminal could not open')
+        try:
+            socket.create_connection(('127.0.0.1', port), timeout=0.5).close()
+            break
+        except OSError:
+            if time.monotonic() > end:
+                proc.kill()
+                raise Refused('ttyd did not answer: the terminal could not open') from None
+            time.sleep(0.05)
+    return proc, port, base64.b64encode(cred.encode()).decode()
+
+
+def _page(handler, t: 'TtydTerm', target: str) -> None:
+    """ttyd's page or a call of it, as ttyd answers, with no referrer sent on."""
+    import http.client
+    conn = http.client.HTTPConnection('127.0.0.1', t.port, timeout=10)
+    try:
+        conn.request('GET', target, headers={'Authorization': f'Basic {t.auth}'})
+        r = conn.getresponse()
+        code, data, ctype = r.status, r.read(), r.getheader('Content-Type') or 'text/plain'
+    except (OSError, http.client.HTTPException) as e:
+        return handler.send(502, f'<pre>The terminal did not answer: {e}</pre>', 'text/html; charset=utf-8')
+    finally:
+        conn.close()
+    if ctype.startswith('text/html'):
+        data = data.replace(b'<head>', b'<head><meta name="referrer" content="no-referrer">', 1)
+    handler.send(code, data, ctype)
+
+
+def serve(handler, rest: str, name: str) -> None:
+    """F538: answer web.py's /t/KEY/tool-ID/REST (its key checked): ttyd's page and calls, or its WebSocket. Over
+    plain http from another host, or a WebSocket from another page, it is refused as the Tools page's POST is."""
+    import json
+    from agent_runner import devices, session_frame
+    ws = 'websocket' in (handler.headers.get('Upgrade') or '').lower()
+    if devices.channel(handler.client_address[0], handler.headers, write=ws, behind=True):
+        return handler.send(403, json.dumps({'ok': False, 'out': 'the terminal opens only over https or here'}))
+    with _lock:
+        t = _terms.get(name[5:])
+    if not isinstance(t, TtydTerm) or t.ended:
+        return handler.send(404, '<pre>That terminal has ended.</pre>', 'text/html; charset=utf-8')
+    from urllib.parse import urlsplit
+    query = urlsplit(handler.path).query
+    target = f'/{name}/{rest}' + (f'?{query}' if query else '')
+    if not ws:
+        return _page(handler, t, target)
+    t.conns += 1
+    real = handler.rfile
+    handler.rfile = _Counted(real, t)
+    del handler.headers['Authorization']
+    handler.headers['Authorization'] = f'Basic {t.auth}'
+    try:
+        session_frame.tunnel(handler, t.port, target, 'the Tools page')
+    finally:
+        handler.rfile = real
+        t.conns -= 1
+        t.seen = time.monotonic()
+
+
+def _reap(pid: int) -> None:
+    """Wait for the killed shell, so it leaves no zombie."""
+    try:
+        os.waitpid(pid, 0)
+    except OSError:
+        pass
+
+
+def _folder(where: str, c) -> Path:
+    if where == 'project':
+        from agent_runner import config
+        return config.main_checkout(c.root)
+    return Path.home()
+
+
+def _spawn(cwd: Path) -> tuple[int, int]:
+    import pty
+    shell = os.environ.get('SHELL') or '/bin/sh'
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('AGENT_RUNNER', 'CLAUDE'))}
+    env.update(TERM='dumb', PWD=str(cwd), HISTFILE='/dev/null')  # what is typed is kept nowhere
+    pid, fd = pty.fork()
+    if pid == 0:  # pragma: no cover - the child
+        try:
+            os.chdir(cwd)
+            os.execve(shell, [shell, '-i'], env)
+        finally:
+            os._exit(127)
+    return pid, fd
+
+
+def sweep(now: float | None = None) -> list[str]:
+    """Close the terminals idle too long, whose page is gone, or whose shell ended; their ids."""
+    now = time.monotonic() if now is None else now
+    with _lock:
+        out = [i for i, t in _terms.items() if now - t.typed > IDLE or
+               (now - t.seen > GONE and not getattr(t, 'conns', 0)) or (t.ended and now - t.seen > 5)]
+        gone = [_terms.pop(i) for i in out]
+    for t in gone:
+        t.close()
+    return out
+
+
+def _sweeping() -> None:
+    while True:
+        time.sleep(10)
+        sweep()
+
+
+def _get(a: dict) -> Term:
+    t = _terms.get(a.get('id') if isinstance(a.get('id'), str) else '')
+    if not t:
+        raise Refused('that terminal has ended')
+    return t
+
+
+def live_frame(name: str) -> bool:
+    """B903: is `name` (tool-ID) a Tools page terminal whose ttyd still runs, so its page can be shown?"""
+    t = _terms.get(name.removeprefix('tool-')) if name.startswith('tool-') else None
+    return isinstance(t, TtydTerm) and not t.ended
+
+
+def op_open(a: dict, c) -> dict:
+    global _sweeper
+    exe = ttyd()
+    if os.name != 'posix' and not exe:
+        raise Refused('the terminal needs ttyd here: ' + (_install() or 'install ttyd'))
+    sweep()
+    where = 'project' if a.get('where') == 'project' else 'home'
+    cwd = _folder(where, c)
+    if not cwd.is_dir():
+        raise Refused(f'{cwd} is not a folder here')
+    with _lock:
+        if len(_terms) >= MAX_OPEN:
+            raise Refused(f'{MAX_OPEN} terminals are open already: end one first')
+    tid = secrets.token_urlsafe(12)
+    if exe:
+        try:
+            proc, port, auth = _spawn_ttyd(exe, cwd, tid)
+        except OSError as e:
+            raise Refused(f'ttyd did not start: {e}') from None
+        t = TtydTerm(proc, port, where, auth)
+    else:
+        pid, fd = _spawn(cwd)
+        t = Term(pid, fd, where)
+    with _lock:
+        _terms[tid] = t
+        if _sweeper is None:
+            _sweeper = threading.Thread(target=_sweeping, daemon=True)
+            _sweeper.start()
+    got = {'out': f'a terminal is open in {cwd}', 'id': tid, 'cwd': str(cwd)}
+    if exe:
+        got['frame'] = f'tool-{tid}'  # the page shows t/KEY/tool-ID/
+    elif cmd := _install():
+        got['install'] = cmd
+    return got
+
+
+def _install() -> str:
+    """The command that installs ttyd here, for a full terminal ('' when no package manager is found)."""
+    from agent_runner import web  # its parts (web_snapshot) live in its namespace
+    return web.ttyd_install_cmd()
+
+
+def op_send(a: dict, c) -> dict:
+    data = a.get('data') if isinstance(a.get('data'), str) else ''
+    b = data.encode('utf-8')
+    if len(b) > IN_MAX:
+        raise Refused('that is too long to type at once')
+    t = _get(a)
+    if isinstance(t, TtydTerm):
+        raise Refused('type in the terminal itself')
+    t.typed = t.seen = time.monotonic()
+    try:
+        os.write(t.fd, b)
+    except OSError:
+        raise Refused('that terminal has ended') from None
+    return {'out': ''}
+
+
+def op_read(a: dict, c) -> dict:
+    """The output since `at`; `at` comes back as where the next read starts."""
+    sweep()
+    t = _get(a)
+    if isinstance(t, TtydTerm):  # it draws itself
+        return {'out': '', 'data': '', 'at': 0, 'ended': t.ended, 'idle': int(IDLE - (time.monotonic() - t.typed))}
+    at = a.get('at') if isinstance(a.get('at'), int) and a.get('at') >= 0 else 0
+    with _lock:
+        t.seen = time.monotonic()
+        start = max(at, t.base)
+        data = bytes(t.out[start - t.base:])
+        end = t.base + len(t.out)
+    return {'out': '', 'data': data.decode('utf-8', 'replace'), 'at': end, 'ended': t.ended,
+            'idle': int(IDLE - (time.monotonic() - t.typed))}
+
+
+def op_close(a: dict, c) -> dict:
+    with _lock:
+        t = _terms.pop(a.get('id') if isinstance(a.get('id'), str) else '', None)
+    if t:
+        t.close()
+    return {'out': 'the terminal has ended'}
+
+
+def op_close_all(a: dict, c) -> dict:
+    with _lock:
+        ts = list(_terms.values())
+        _terms.clear()
+    for t in ts:
+        t.close()
+    return {'out': f'{len(ts)} terminal{"" if len(ts) == 1 else "s"} ended'}
+
+
+def count() -> int:
+    with _lock:
+        return len(_terms)
+
+
+OPS = {'term_open': op_open, 'term_send': op_send, 'term_read': op_read, 'term_close': op_close,
+       'term_close_all': op_close_all}

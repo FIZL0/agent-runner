@@ -64,7 +64,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from agent_runner import devices, home_screen, trust
+from agent_runner import devices, home_screen, passkeys, trust
 from agent_runner.session_frame import send_app, tunnel
 from agent_runner.whole_write import one_change, write_whole
 
@@ -184,13 +184,29 @@ def add_project(path: str) -> tuple[bool, str]:
 
 
 @one_change(_registry_lock)
+def note_run(root) -> bool:
+    """F546: a run starting in project `root` lists it on Runner Home, so Home's one page shows every run on this
+    device; not one the person removed from Home (hidden), nor one already listed. True when it was added."""
+    try:
+        p = Path(root).expanduser().resolve()
+        reg = load_registry()
+        if p in projects(reg) or str(p) in {str(Path(h).expanduser().resolve()) for h in reg['hidden']}:
+            return False
+        reg['projects'].append(str(p))
+        save_registry(reg)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+@one_change(_registry_lock)
 def remove_project(path: str) -> tuple[bool, str]:
     """Unlist a project: one added by hand is dropped, a scanned one is hidden."""
     p = Path(path).expanduser().resolve()
     reg = load_registry()
     was = p in projects(reg)
     reg['projects'] = [x for x in reg['projects'] if Path(x).expanduser().resolve() != p]
-    if p in [s.resolve() for s in scanned(reg)] and str(p) not in reg['hidden']:
+    if was and str(p) not in reg['hidden']:  # F546: hidden, so its next run does not list it again (note_run)
         reg['hidden'].append(str(p))
     save_registry(reg)
     return (True, f'Home no longer lists {p.name}') if was else (False, f'Home did not list {p}')
@@ -454,6 +470,7 @@ class HomeHandler(BaseHTTPRequestHandler):
     server: 'HomeServer'
     protocol_version = 'HTTP/1.1'
     keyless = False  # F136: this request came in by its network
+    signed_in = None  # F525b: the device a passkey session cookie signed in
 
     def log_message(self, *a) -> None:
         pass
@@ -464,7 +481,83 @@ class HomeHandler(BaseHTTPRequestHandler):
         key = bool(got) and hmac.compare_digest(got.encode(), self.server.token.encode())
         self.keyless = not key and trust.lets_in(load_registry()['trusted_networks'], self.command,
                                                  self.client_address[0], self.headers)
-        return key or self.keyless
+        self.signed_in = None  # F525b: a device signed in by its passkey, when no key or trusted network let it in
+        if not (key or self.keyless):
+            self.signed_in = self.server.passkeys.device(passkeys.cookie_of(self.headers.get('Cookie')))
+        return key or self.keyless or bool(self.signed_in)
+
+    def passkey_route(self, method: str, path: str) -> bool:
+        """F525b: the invite and sign-in pages and their calls, open with no key; Settings' calls (make an invite,
+        list devices, remove one) need the key. True when answered."""
+        store = self.server.passkeys
+        if method == 'GET' and (m := re.fullmatch(r'/invite/([A-Za-z0-9_-]{8,})', path)):
+            self.send(200, passkeys.page(m[1]), 'text/html; charset=utf-8')
+            return True
+        if method == 'GET' and path == '/sign-in':
+            self.send(200, passkeys.page(), 'text/html; charset=utf-8')
+            return True
+        if not path.startswith('/passkey'):
+            return False
+        if method != 'POST':
+            self.send(404, {'ok': False, 'out': f'no such page: {path}'})
+            return True
+        try:
+            req = json.loads(self.body() or b'{}')
+            if not isinstance(req, dict):
+                raise ValueError('the body must be an object')
+        except ValueError as e:
+            self.send(400, {'ok': False, 'out': f'bad request: {e}'})
+            return True
+        host = self.headers.get('Host', '')
+        rp_id = urlsplit('//' + host).hostname or ''
+        origin = self.headers.get('Origin', '')
+        try:
+            if path in ('/passkeys', '/passkeys/invite', '/passkeys/remove'):
+                if not self.allowed() or self.keyless or self.signed_in:
+                    self.send(403, {'ok': False, 'out': 'Devices are managed with Runner Home\'s key'})
+                    return True
+                if path == '/passkeys':
+                    self.send(200, {'ok': True, 'devices': store.devices()})
+                elif path == '/passkeys/remove':
+                    ok = store.remove(str(req.get('id') or ''))
+                    self.send(200, {'ok': ok, 'out': 'removed' if ok else 'no such device'})
+                else:
+                    ks = [str(k) for k in req.get('projects') or [] if self.server.project(str(k))]
+                    token = store.invite(str(req.get('name') or ''), ks)
+                    self.send(200, {'ok': True, 'path': f'/invite/{token}', 'minutes': passkeys.INVITE_TTL // 60})
+                return True
+            if urlsplit(origin).netloc != host:
+                raise passkeys.Refused('The passkey request came from another address')
+            if path == '/passkey/options':
+                opts = (store.invite_options(str(req['invite']), rp_id) if req.get('invite')
+                        else store.sign_in_options(rp_id))
+                self.send(200, {'ok': True, 'options': opts})
+                return True
+            un = passkeys.unb64u
+            if path == '/passkey/register':
+                _, cookie = store.register(str(req.get('invite') or ''), un(req.get('client', '')),
+                                           un(req.get('attestation', '')), origin, rp_id)
+            elif path == '/passkey/sign-in':
+                _, cookie = store.sign_in(str(req.get('id') or ''), un(req.get('client', '')),
+                                          un(req.get('auth', '')), un(req.get('sig', '')), origin, rp_id)
+            else:
+                self.send(404, {'ok': False, 'out': f'no such page: {path}'})
+                return True
+        except passkeys.Refused as e:
+            self.send(403, {'ok': False, 'out': str(e)})
+            return True
+        except (ValueError, TypeError, IndexError, KeyError):
+            self.send(400, {'ok': False, 'out': 'bad request'})
+            return True
+        data = b'{"ok": true}'
+        self.send_response(200)
+        self.send_header('Set-Cookie', passkeys.set_cookie(cookie, origin.startswith('https:')))
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Content-Length', str(len(data)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        self.wfile.write(data)
+        return True
 
     def end_headers(self) -> None:
         if self.keyless:  # F136: with no key, only its own pages may frame it
@@ -503,9 +596,20 @@ class HomeHandler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if method == 'GET' and (m := re.fullmatch(r'/p/([^/]+)/pick', path)):
             return self.pick(m[1])
+        if self.passkey_route(method, path):  # F525b
+            return
         if not self.allowed():
             return self.send(403, {'ok': False, 'out': 'Runner Home needs its token: open the link '
                                    '`agent-runner home status` prints (…/?t=TOKEN)'})
+        if self.signed_in:  # F525b: a device sees only the projects it was given
+            parts = path.split('/')
+            if not passkeys.device_may(method, path) or (
+                    parts[1] == 'p' and len(parts) > 2 and parts[2] and not passkeys.sees(self.signed_in, parts[2])) \
+                    or re.search(r'/(terminal|logins)(/|$)|/t/[^/]*/login', path):
+                return self.send(403, {'ok': False, 'out': 'This device was not given this page'})
+            if path == '/projects':
+                rows = [r for r in self.server.rows() if passkeys.sees(self.signed_in, r.get('key', ''))]
+                return self.send(200, {'ok': True, 'machine': socket.gethostname(), 'projects': rows})
         if method == 'GET' and path.endswith('/' + home_screen.MANIFEST):  # B179
             return self.manifest(path)
         if login := re.fullmatch(r'(?:/p/([^/]+))?/+(?:(?:terminal/+|t/[^/]*/+)(login(?:-[^/]*)?)(/.*)?|logins)',
@@ -519,6 +623,8 @@ class HomeHandler(BaseHTTPRequestHandler):
                 return self.login(method, path, login[3] or '', login[2], terms)
         if path == '/p' or path.startswith('/p/'):
             return self.proxy(method)
+        if self.server.push_route(self, method, path):  # F524
+            return
         if method == 'GET' and (png := home_screen.icon_at(path)):
             return self.send(200, png, 'image/png')
         if method == 'GET' and path in ('/', '/index.html'):
@@ -790,6 +896,7 @@ class HomeServer(ThreadingHTTPServer):
         self._terms = None  # F126b
         self._project_terms: dict[Path, object] = {}  # F406a
         self.vitals = vitals or home_vitals(self)
+        self.passkeys = passkeys.Store(config_dir() / passkeys.FILE)  # F525b
         if self.vitals.act is None:
             self.vitals.act = self.act_key  # the vitals page's + slot runs this Home's buttons
         super().__init__((bind, port), HomeHandler)
@@ -868,6 +975,58 @@ class HomeServer(ThreadingHTTPServer):
 
     def project(self, key: str) -> Path | None:
         return keys(self._roots()).get(key)
+
+    def pusher(self):
+        """F524: Runner Home's own Web Push keys and subscriptions (<config>/home-web-push.json), made on first use,
+        with its watcher over every project's run."""
+        from agent_runner import web_push
+        with self.acts_lock:
+            if getattr(self, '_pusher', None) is None:
+                self._pusher = web_push.Pusher(config_dir() / f'home-{web_push.FILE}', title='Runner Home')
+                threading.Thread(target=web_push.watch_home, args=(self._pusher, self.push_looks, threading.Event()),
+                                 name='home-web-push', daemon=True).start()
+            return self._pusher
+
+    def push_looks(self) -> dict:
+        """F524: {project key: its run's snapshot}, for each project whose run (or page-only process) answers."""
+        got = {}
+        for key, root in keys(self._roots()).items():
+            if not (lk := self.link(root)):
+                continue
+            try:
+                c = http.client.HTTPConnection('127.0.0.1', lk[0], timeout=10)
+                c.request('GET', f'/snapshot?{urlencode({"t": lk[1]})}')
+                r = c.getresponse()
+                if r.status == 200:
+                    got[key] = json.loads(r.read())
+                c.close()
+            except (OSError, ValueError, http.client.HTTPException):
+                pass
+        return got
+
+    def push_route(self, h, method: str, path: str) -> bool:
+        """F524: /sw.js, /push/key, /push/subscribe and /push/seen on Home's root; True when it answered."""
+        from agent_runner import web_push
+        if method == 'GET' and path == '/sw.js':
+            h.send(200, web_push.SW_JS, 'text/javascript; charset=utf-8')
+        elif method == 'GET' and path == '/push/key':
+            h.send(200, {'ok': True, 'key': self.pusher().public()})
+        elif method == 'POST' and path in ('/push/subscribe', '/push/seen'):
+            try:
+                body = json.loads(h.body() or b'{}')
+                if not isinstance(body, dict):
+                    raise ValueError
+            except ValueError:
+                h.send(400, {'ok': False, 'out': 'bad request'})
+                return True
+            if path == '/push/seen':
+                self.pusher().seen(bool(body.get('visible')))
+                h.send(200, {'ok': True})
+            else:
+                h.send(200, self.pusher().subscribe(body.get('subscription') or {}))
+        else:
+            return False
+        return True
 
     def act(self, root: Path, name: str, arg: str) -> dict:
         return self._act(root, name, arg)
@@ -998,39 +1157,65 @@ def serve_https_argv(port: int) -> list[str]:
     return ['tailscale', 'serve', '--bg', f'--https={port + 1}', f'http://127.0.0.1:{port}']
 
 
-def offer_https(port: int, urls: list[str], call=None, out=print, ask=None, which=None) -> list[str]:
-    """F134: with no https link for Home (`urls` all http), offer to set up Tailscale Serve for it: `ask(question)`
-    (default: a y/n prompt when stdin is a terminal) says yes, the command runs and the links are read again;
-    otherwise say the command. Without tailscale, one line on what https needs. Returns the links to print."""
+def offer_https(port: int, urls: list[str], call=None, out=print, ask=None, which=None, status=None) -> list[str]:
+    """F134, F461: with no https link for Home (`urls` all http), set up Tailscale Serve for it without asking, as
+    runs do, when Tailscale is connected and Serve's port (port+1) is free; otherwise say why it stays http only.
+    `status()` gives `tailscale serve status --json` as a dict. `ask` is left for old callers. Returns the links."""
     if any(u.startswith('https://') for u in urls):
         return urls
     cmd = serve_https_argv(port)
     line = ' '.join(cmd)
     if not (which or shutil.which)('tailscale'):
-        out(f"No https link: Talk's mic needs one. With Tailscale installed, `{line}` gives Home one.")
+        out(f"http only (Tailscale is not here; Talk's mic needs https). With Tailscale installed, `{line}` gives Home one.")
         return urls
     from agent_runner import page_https
     if page_https.not_connected():  # B815a: a saved rule is left as it is
-        out("No https link while Tailscale is not connected: Talk's mic needs one.")
+        out("http only (Tailscale is not connected; Talk's mic needs https).")
         return urls
-    if ask is None and sys.stdin.isatty():
+    if status is None:
+        def status() -> dict:
+            ok, said = page_https.tailscale('serve', 'status', '--json')
+            return page_https.as_json(said) if ok else {}
+    if page_https.used(status(), port + 1):
+        out(f'http only (Tailscale Serve already uses port {port + 1} for something else; '
+            f'free it, then run: {line}).')
+        return urls
+    code, said = (call or sh)(cmd)
+    if code:
+        out(f'http only ({line} failed: {said}).')
+        return urls
+    got = home_urls(port)
+    if not any(u.startswith('https://') for u in got):
+        out(f'{line} ran, but tailscale serve status shows no https address for port {port} yet: '
+            f'`agent-runner home status` lists it once it does')
+    return got
+
+
+TAILNET_QUESTION = ('Let devices on your tailnet open Runner Home and run pages without the key? Anyone on the '
+                    'tailnet can then do everything the page does.')
+
+
+def ask_tailnet(out=print, ask=None, tty=None) -> bool:
+    """F461: ask once, in a terminal only, whether to trust the tailnet (`home trust add tailnet`); default No.
+    Skipped when it is trusted already or stdin is no terminal. True when it was added."""
+    if trust.TAILNET in load_registry()['trusted_networks'] or (asked := config_dir() / 'tailnet-asked').exists():
+        return False
+    if ask is None:
+        if not (sys.stdin.isatty() if tty is None else tty):
+            return False
+
         def ask(q: str) -> bool:
             try:
-                return input(q + ' [Y/n] ').strip().lower() in ('', 'y', 'yes')
+                return input(q + ' [y/N] ').strip().lower() in ('y', 'yes')
             except EOFError:
                 return False
-    if ask and ask(f"Home has no https link (Talk's mic needs one). Run `{line}`?"):
-        code, said = (call or sh)(cmd)
-        if code == 0:
-            got = home_urls(port)
-            if not any(u.startswith('https://') for u in got):
-                out(f'{line} ran, but tailscale serve status shows no https address for port {port} yet: '
-                    f'`agent-runner home status` lists it once it does')
-            return got
-        out(f'{line} failed: {said}')
-        return urls
-    out(f"For an https link (Talk's mic needs one), run: {line}")
-    return urls
+    asked.parent.mkdir(parents=True, exist_ok=True)
+    asked.write_text('asked\n', encoding='utf-8')  # once: a No is not asked again on the next install
+    if not ask(TAILNET_QUESTION):
+        return False
+    ok, said = trust_change('add', trust.TAILNET)
+    out(said)
+    return ok
 
 
 # --- the service ------------------------------------------------------------------------------------------------
@@ -1239,7 +1424,9 @@ def install(kind: str | None = None, call=sh, out=print, check=wait_serving, htt
     if not check(reg['port']):
         out(f'It does not answer on port {reg["port"]} yet: a run may hold that port (one on an older '
             f'version gives it up when it next starts; Home keeps trying meanwhile), or see {log}.')
-    urls = shown(offer_https(reg['port'], urls, call=call, out=out, ask=ask))
+    urls = offer_https(reg['port'], urls, call=call, out=out)
+    ask_tailnet(out=out, ask=ask)
+    urls = shown(urls)
     out('Open it on your phone (same network or Tailscale):\n  ' + '\n  '.join(urls))
     # F134: the QR code holds the https link when there is one (the mic needs it), else the LAN address
     if q := qr_text(urls[0] if urls[0].startswith('https://') else urls[-1]):

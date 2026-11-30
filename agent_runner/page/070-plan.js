@@ -29,18 +29,20 @@ const actSure=(acts,tid)=>(acts||[]).map(controlOf).filter(c=>c&&S.sure===c.key+
 /* F168: the shared tools in words, the same as status says */
 const toolsWords=ts=>'Tools: '+ts.map(t=>`${t.label}: ${t.words}`).join(' · ');
 /* Run controls: the Run card; B763a: each with its icon; F426e: the slots' rows are in Working (076-status.js) (docs/STYLE.md, Run card) */
-const CTL_ICON={start:'play',go_on:'play',pause:'pause',stop:'stop',stop_undo:'undo',slot_add:'plus',slot_remove:'minus'};
+const CTL_ICON={start:'play',go_on:'play',pause:'pause',stop:'stop',stop_now:'stop',stop_undo:'undo',slot_add:'plus',slot_remove:'minus'};
 function controlsCard(){
   const run=S.snap.run||{}, up=S.snap.up!==false;
   const said=!up?'No run is up.':[run.paused?'Paused: no new tasks start':'',run.stopping?'Stopping: the running tasks finish, nothing new starts':'',run.forced?'Usage caps off':'',run.power?`${run.power==='suspend'?'Suspends':'Shuts down'} once it stops`:''].filter(Boolean).join(' · ')||'Running';
-  const b=cardControls(S.snap).map(k=>{const c=controlOf(k);return c?`<button class="btn ${k==='start'||k==='go_on'||k==='stop_undo'?'acc':''}${ctlBusy(k)?' busy':''}" data-ctl="${esc(k)}">${I[CTL_ICON[k]]||''}${esc(k==='stop'?'Stop':c.label)}</button>`:''}).join('');
-  return card(`<div class="row"><div class="grow"><b>Run</b><div class="small" data-k="runsaid" data-roll data-v="${esc(said)}">${esc(said)}</div></div>${up?(w=>`<span class="small" data-k="slotsof" data-roll data-v="${w}">${w}</span>`)(`${working_().length} of ${S.snap.slots||0} slot${S.snap.slots===1?'':'s'}`):''}</div>
+  const mark=up&&run.mark?`<span class="small" data-k="heldmark"> · ${esc(run.mark)}</span>`:'', herr=S.heldErr?`<div class="small v-bad" data-k="heldErr">${esc(S.heldErr)}</div>`:'';  // B851a
+  const b=cardControls(S.snap).map(k=>{const c=controlOf(k);return c?`<button class="btn ${k==='start'||k==='go_on'||k==='stop_undo'?'acc':''}${ctlBusy(k)?' busy':''}" data-ctl="${esc(k)}">${I[CTL_ICON[k]]||''}${esc(k==='stop'?'Stop':c.card_label||c.label)}</button>`:''}).join('');
+  return card(`<div class="row"><div class="grow"><b>Run</b><div class="small" data-k="runsaid" data-roll data-v="${esc(said)}">${esc(said)}${mark}</div></div>${up?(w=>`<span class="small" data-k="slotsof" data-roll data-v="${w}">${w}</span>`)(`${working_().length} of ${S.snap.slots||0} slot${S.snap.slots===1?'':'s'}`):''}</div>
     ${S.snap.no_settings?`<div class="small" data-k="nosettings"><span class="v-warn">${esc(S.snap.no_settings)}</span></div>`:''}
+    ${S.snap.usage_held?`<div class="small" data-k="usageheld"><span class="v-warn">${esc(S.snap.usage_held)}</span></div>`:''}
     ${S.snap.agent_problem?`<div class="small" data-k="agentproblem"><span class="v-warn">${esc(S.snap.agent_problem)}</span></div>`:''}
     ${S.snap.unpushed?`<div class="small" data-k="unpushed" data-v="${esc(S.snap.unpushed)}">${esc(S.snap.unpushed)}</div>`:''}
     ${S.snap.pr_limit?`<div class="small" data-k="prlimit" data-v="${esc(S.snap.pr_limit)}">${esc(S.snap.pr_limit)}</div>`:''}
     ${(S.snap.tools||[]).length?`<div class="small" data-k="tools" data-v="${esc(toolsWords(S.snap.tools))}">${esc(toolsWords(S.snap.tools))}</div>`:''}
-    ${obCards(obRun)}${controlsOf('run').length?`<div class="btns tight" role="group" aria-label="Run controls">${b}<button class="btn" data-sheet="run">${I.dots}More…</button></div>`:''}`,'','data-k="run"');
+    ${herr}${obCards(obRun)}${controlsOf('run').length?`<div class="btns tight" role="group" aria-label="Run controls">${b}<button class="btn" data-sheet="run">${I.dots}More…</button></div>`:''}`,'','data-k="run"');
 }
 /* F98: a pitch's Not this, folded open in place: all of it or one change, its task reopened or dropped */
 function pitchNo(n,i){
@@ -52,15 +54,15 @@ function pitchNo(n,i){
 /* F162: an item's buttons, the same on its card and in its popup: its answers, Later, Chat, Drop and Open */
 function needBtns(n,i,more=''){
   const open=a=>a?`<a class="btn" href="${esc(a)}" target="_blank" rel="noopener">Open ${I.ext}</a>`:'';
-  if(n.label==='PITCH'){const on=!!(S.pitchOpen||{})[n.id];
-    return `<div class="btns">${ansBtns(n)}<button class="btn" data-pitchopen="${i}" aria-expanded="${on}">Not this…</button>${more}${restBtns(n)}${open(n.url||(n.copy?tq('concept/'+encodeURIComponent(n.id)):''))}</div>${on?foldIn('pitch:'+n.id,pitchNo(n,i)):''}`}
+  if(n.label==='PITCH'){const on=!!(S.pitchOpen||{})[n.id], ask=!!(S.reviewOpen||{})[n.id];  // F444c: Ask…
+    return `<div class="btns">${ansBtns(n)}<button class="btn" data-pitchopen="${i}" aria-expanded="${on}">Not this…</button><button class="btn" data-reviewopen="${i}" aria-expanded="${ask}">Ask…</button>${more}${restBtns(n)}${open(n.url||(n.copy?tq('concept/'+encodeURIComponent(n.id)):''))}</div>${on?foldIn('pitch:'+n.id,pitchNo(n,i)):''}${ask?foldIn('review:'+n.id,reviewAskHTML(n,i,S.reviewAns,S.sure)):''}`}
   if(n.label==='PR')return `<div class="btns">${open(n.url)}</div>`;  // F420: a person merges it on GitHub, and then it clears
   if(n.label==='TOOL')return '';  // F168: nothing to answer, it clears once the tool is back
   return `<div class="btns">${needInputs(n).length?'':ansBtns(n)}${more}${restBtns(n)}${open(needPage(n))}${n.devices?needDevices(n):''}</div>${actSure(n.acts,n.id)}`;
 }
 /* F411: an item's page: its link, or the run page's own copy of a pick sheet with no claude.ai page */
 const needPage=n=>n.url||(n.page?tq(n.page):'');
-const needCard=(n,i)=>card(needTap(n,S.snap.kinds)+needBtns(n,i),'need',`data-k="need:${esc(n.id)}"`);
+const needCard=(n,i)=>card(needTap(n,S.snap.kinds)+conceptFrame(n)+needBtns(n,i),'need',`data-k="need:${esc(n.id)}"`);
 /* F162: the popup of one Needs you item: everything about it, its answers always on screen at the foot */
 const needOf=id=>((S.snap&&S.snap.needs)||[]).find(n=>n.id===id);
 const shotUrl=s=>tq('shot/'+s.src.split('/').map(encodeURIComponent).join('/'));
@@ -206,7 +208,7 @@ async function askLoad(id){
     S[key]={...(S[key]||{}),[id]:got};if(S.sheet==='need'&&S.sheetArg===id&&S.askFold[key==='askWhy'?'why':'task'])MO.folded=Date.now();render(true)};
   await Promise.all([one('why/','askWhy'),one('task/','askText')]);
 }
-function needOpen(id){if(!needOf(id))return;shotEnd();S.askShot=-1;S.askFold={};S.giveSaid={};openSheet('need',id);askLoad(id)}
+function needOpen(id){if(!needOf(id))return;shotEnd();S.askShot=-1;S.askFold={};S.giveSaid={};openSheet('need',id);askLoad(id);conceptOpened(id)}
 function needReply(id){
   const n=needOf(id), text=String(S.f[askField(id)]||'').trim();if(!n)return;
   if(!text)return toast('Write your reply first',true);
@@ -214,10 +216,13 @@ function needReply(id){
 }
 /* F85: a task's row: one line; a tap folds its whole text (plan ID) open in place, or `lead` in the text's place. F426b: one
    row of a `list` is open (S.taskOpen[list], its id); a row inside another ('wait:V1') has keys of its own */
+/* F552: a task's or landing's text as formatted words, its tags as chips and its files a line of their own (taskTextParts) */
+function taskNote(text,k){const p=taskTextParts(text);
+  return `<div class="tasknote" data-k="text:${esc(k)}">${md(p.body)}${p.tags.length?`<div class="notetags">${p.tags.map(s=>`<span class="notetag">${esc(s)}</span>`).join('')}</div>`:''}${p.files.length?`<div class="small notefiles">Files: ${p.files.map(f=>`<code>${esc(f)}</code>`).join(' ')}</div>`:''}</div>`}
 const taskIsOpen=(list,id)=>S.taskOpen[list]===id;
 function taskRow(q,title,more='',list='queue',lead=''){
   const open=taskIsOpen(list,q.id), t=S.tasks[q.id], k=list.startsWith('wait:')?list+':'+q.id:q.id;
-  const text=()=>t&&t.text?`<pre class="tasktext" data-k="text:${esc(k)}">${esc(t.text)}</pre>`:t&&t.err?(t.old?oldRunHTML(t.err):`<div class="small v-bad">${esc(t.err)}</div>`):'<div class="small">Loading…</div>';
+  const text=()=>t&&t.text?taskNote(t.text,k):t&&t.err?(t.old?oldRunHTML(t.err):`<div class="small v-bad">${esc(t.err)}</div>`):'<div class="small">Loading…</div>';
   const words=q.release?(open?relWaits:relWords)(q.release):planWords(q,S.snap.sessions);
   // B846: the words that name the chat that took it open that chat: a button of their own, under the head
   const way=q.way&&q.way.chat&&words===q.way.words?`<button class="waychat small" data-way="1" data-thread="${esc(q.way.chat)}" data-k="state:${esc(k)}"><span class="ell">${esc(words)}</span>${I.chev}</button>`:'';
@@ -233,7 +238,7 @@ async function openTask(id,list='queue'){
   if(!on)return;
   taskInView(id,list);
   if(/^s\d+$/.test(id))return;  // F426e: an idle slot's row, which is no task
-  try{const j=await (await fetch(tq('task/'+encodeURIComponent(id)))).json();S.tasks[id]=j.ok?{text:j.text}:{err:plainOut(j,'It could not be read'),old:oldRun(j)}}
+  try{const j=await (await fetch(tq('task/'+encodeURIComponent(id)))).json();S.tasks[id]=j.ok?{text:j.text,writeup:j.writeup||''}:{err:plainOut(j,'It could not be read'),old:oldRun(j)}}
   catch(e){if(!S.tasks[id])S.tasks[id]={err:'Could not reach the run page: fold it and open it again'}}
   if(taskIsOpen(list,id))MO.folded=Date.now();  // what the press opened goes on to its words
   render(true);
@@ -266,7 +271,7 @@ const releaseCard=(q,list)=>card(releaseRow(q,list)+rowMenu(q,list)+rowGrip(q,li
 /* F131: the auto release's count, which is no open task, dimmed; F195c: in the Queue */
 const nextReleaseRow=r=>`<div class="row"><div class="grow"><b class="ell">${esc(r.title||'Next release')}</b><span class="small">${esc((r.id?r.id+' · ':'')+(r.words||''))}</span></div></div>`;
 const nextReleaseCard=r=>card(nextReleaseRow(r)+rowMenu(r)+rowGrip(r),'relph','data-k="rel:next"');
-const queueCard=q=>q.removed?removedCard(q):q.placeholder?nextReleaseCard(q):q.release?releaseCard(q):planCard(q);
+const queueCard=q=>q.removed?removedCard(q):typeof partCard==='function'&&(q.partOf||partsOf(q).length)?partCard(q):q.placeholder?nextReleaseCard(q):q.release?releaseCard(q):planCard(q);
 function parkedCard(q,list='parked'){  // B118: a parked task: Unpark (plan edit ID --pri normal) and the usual chat about it
   return card(taskRow(q,q.title||q.id,'',list)+taskBtns(q),'',`data-k="task:${esc(q.id)}"`);
 }
@@ -274,12 +279,19 @@ function shelvedCard(q,list='parked'){  // F184: a shelved task: what it waits o
   return card(`${taskRow(q,q.title||q.id,'',list)}${q.ask?`<span class="askdo" data-k="askdo:${esc(q.id)}">${esc(q.ask)}</span>`:''}
     ${taskBtns(q)}`,'',`data-k="task:${esc(q.id)}"`);
 }
+/* F197b: a concept with a Needs you item draws as that item's Home card (same buttons, same posted actions), with its New/Updated badge */
+function conceptNeedCard(c){
+  const ns=S.snap.needs||[], j=ns.findIndex(n=>n.id===c.id);if(j<0)return '';
+  const b=c.news_words?`<span class="small cnews" data-k="cnews:${esc(c.id)}">${esc(c.news_words)}</span>`:'';
+  return card(b+needTap(ns[j],S.snap.kinds)+conceptFrame(ns[j])+needBtns(ns[j],j),'need',`data-k="concept:${esc(c.id)}"`);
+}
 function conceptCard(c,i){  // B219a: its one Chat is the new chat view; concept_chat, which starts a session at once, is the TUI's
+  const nc=conceptNeedCard(c);if(nc)return nc;
   const os=c.options||[], acts=(c.acts||[]).filter(k=>k!=='concept_chat'), view=c.copy?tq('concept/'+encodeURIComponent(c.concept||c.id)):c.url;
   const b=x=>x.pick!=null?`<button class="btn ${x.rec?'pri':''}" data-pick="${i}" data-o="${x.pick}">${esc(x.label)}</button>`
     :x.about?`<button class="btn" data-about="concept:${i}">Chat</button>`
     :`<a class="btn" href="${esc(view)}" target="_blank" rel="noopener">View ${I.ext}</a>`;
-  return card(`<div class="q">${esc(c.title||c.concept)}</div><span class="small">${taskChip(c.concept||c.id)}${os.length?` · ${os.length} options${os.some(o=>o.rec)?` · recommends ${esc(optionName(os.find(o=>o.rec)))}`:''}`:''}</span>
+  return card(`<div class="q">${esc(c.title||c.concept)}</div><span class="small">${taskChip(c.concept||c.id)}${os.length?` · ${os.length} options${os.some(o=>o.rec)?` · recommends ${esc(optionName(os.find(o=>o.rec)))}`:''}`:''}${c.page&&c.waits?' · also waits in Needs you':''}</span>
     <div class="btns">${conceptButtons(c).map(b).join('')}${actBtns(acts,c.id)}</div>${actSure(acts,c.id)}`,'',`data-k="concept:${esc(c.id)}"`);
 }
 function box(ph,foot){

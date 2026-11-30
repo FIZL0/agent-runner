@@ -157,7 +157,9 @@ def argv(n: int, sid: str, resume: bool, ask: str = '') -> list[str]:
     C, H, model = state.C, slots.HARNESS, K.control_model()
     from agent_runner.fallback import note_model
     note_model(sid, model)
-    C.notes(f'{sid}.brief').write_text(K.control_brief(harness=True), encoding='utf-8')  # every start: --system-file
+    from agent_runner.chat_commands import brief as commands_brief  # F539: the slash commands it takes
+    C.notes(f'{sid}.brief').write_text(K.control_brief(harness=True) + commands_brief(K.control_cmd(), state.ROOT),
+                                       encoding='utf-8')  # every start: --system-file
     pf = C.notes(f'control{n}.prompt')
     pf.write_text(ask, encoding='utf-8')
     if not resume:  # there from the start, empty, so what reads a control session's transcript finds it

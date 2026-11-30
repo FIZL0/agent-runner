@@ -117,6 +117,32 @@ def test_all(tmp: Path):
           (cb.plan_dir / 'claims' / 'T3').read_text().startswith(plansync.owner(ca)),
           "and its own claim commit is gone")
 
+    print('claims: a gone run\'s claim is taken over after TAKEOVER (B857)')
+
+    def age(tid, secs):  # A's claim on tid, as if last refreshed `secs` ago
+        plansync.pull(ca, force=True)
+        f = ca.plan_dir / 'claims' / tid
+        ls = f.read_text().splitlines()
+        ls[1] = time.strftime(plansync._STAMP, time.localtime(time.time() - secs))
+        f.write_text('\n'.join(ls) + '\n')
+        eq(plansync.publish(ca, f'age {tid}'), '', 'the aged claim pushes')
+    check(plansync.claim(ca, 'T4'), 'A claims T4')
+    age('T4', 3600)
+    plansync.pull(cb, force=True)
+    eq(plansync.taken(cb) & {'T4'}, {'T4'}, 'a 1h-old claim still holds T4, seen from B')
+    check(not plansync.claim(cb, 'T4'), 'and B cannot take it over')
+    age('T4', 2 * 3600 + 120)
+    plansync.pull(cb, force=True)
+    eq(plansync.taken(cb) & {'T4'}, set(), 'a 2h-old claim no longer holds T4')
+    check(plansync.claim(cb, 'T4'), 'B takes T4 over')
+    has(plansync.TOOK.pop('T4', ''), r'took over T4 from .* \(claim not refreshed since ', 'and says so')
+    eq(plansync.claims(cb)['T4'].owner, plansync.owner(cb), 'the claim is now B\'s')
+    plansync.pull(ca, force=True)
+    eq(set(plansync.lost(ca, {'T4'})), {'T4'}, 'A, back, sees T4 is no longer its own')
+    plansync.refresh(ca, {'T4'})
+    plansync.pull(cb, force=True)
+    eq(plansync.claims(cb)['T4'].owner, plansync.owner(cb), "and A's refresh leaves B's claim alone")
+
     print('done')
     (a / 'a.py').write_text('# a2\n')
     r = run(a, 'done', 'T3', 'T3: the work', '--no-test')
@@ -255,9 +281,131 @@ def test_in_repo(tmp: Path):
     check(not plansync.enabled(config.Config(a)), 'no remote: no claims (a local-only run is the only one)')
 
 
+def test_repo_setup(tmp: Path):
+    """F460: `plan repo-setup` moves an in-repo plan to its own repo, and a second checkout joins it."""
+    seed = tmp / 'seed'
+    (seed / 'plan' / 'tasks').mkdir(parents=True)
+    git(seed, 'init', '-q', '-b', 'main')
+    (seed / 'plan' / 'TODO.md').write_text(TODO, encoding='utf-8')
+    (seed / 'plan' / 'tasks' / 'T1.md').write_text('# T1\nlong form\n', encoding='utf-8')
+    (seed / 'a.py').write_text('# a\n')
+    git(seed, 'add', '-A')
+    git(seed, 'commit', '-qm', 'start')
+    (seed / 'plan' / 'TODO.md').write_text(TODO + '- [ ] **T4** fourth | files: d.py\n', encoding='utf-8')
+    git(seed, 'commit', '-qam', 'plan: add T4')
+    git(tmp, 'clone', '-q', '--bare', str(seed), 'code.git')
+    a, b = tmp / 'A', tmp / 'B'
+    for d in (a, b):
+        git(tmp, 'clone', '-q', str(tmp / 'code.git'), d.name)
+        (d / '.git' / 'info' / 'exclude').write_text('.runner/\n')
+    print('repo-setup: from a plain repo')
+    (a / 'plan' / 'TODO.md').write_text(TODO + '- [ ] **T4** fourth | files: d.py\n- [ ] **T5** uncommitted\n',
+                                       encoding='utf-8')
+    pr = (tmp / 'plan.git').as_posix()
+    r = run(a, 'plan', 'repo-setup', pr)
+    check(r.returncode == 0, 'repo-setup succeeds', r.stdout + r.stderr)
+    has(r.stdout, r'On the other machine.*plan repo-setup ' + re.escape(pr), 'and prints the line for the other machine')
+    has(git(tmp / 'plan.git', 'show', 'main:TODO.md'), r'T5\*\* uncommitted', 'the plan, edits too, is in the plan repo')
+    has(git(tmp / 'plan.git', 'show', 'main:tasks/T1.md'), 'long form', 'with its long forms')
+    has(git(tmp / 'plan.git', 'log', '--format=%s', 'main'), r'plan: add T4', 'and its history')
+    has((a / 'runner.toml').read_text(), r'repo = "' + re.escape(pr), 'runner.toml names the plan repo')
+    eq(git(a, 'ls-files', 'plan'), '', 'the plan is gone from the code repo')
+    eq(git(a, 'status', '--porcelain', '--untracked-files=no'), '', 'all of it in a commit')
+    has(run(a, 'plan').stdout, r'T5', '`plan` reads the plan repo')
+    print('repo-setup: a second checkout joins')
+    git(a, 'push', '-q', 'origin', 'HEAD:main')
+    git(b, 'pull', '-q')
+    r = run(b, 'plan', 'repo-setup', pr)
+    check(r.returncode == 0, 'repo-setup on the second checkout', r.stdout + r.stderr)
+    has(r.stdout, r'plan repo mode is on', 'says it is on')
+    has(run(b, 'plan').stdout, r'T5', 'and B reads the shared plan')
+    print('repo-setup: joining before the code merge')
+    c2 = tmp / 'C'
+    git(tmp, 'clone', '-q', '-b', 'main', str(seed), c2.name)  # still has its own plan
+    (c2 / '.git' / 'info' / 'exclude').write_text('.runner/\n')
+    r = run(c2, 'plan', 'repo-setup', pr)
+    check(r.returncode == 0, 'joins a plan repo that holds a plan', r.stdout + r.stderr)
+    has(r.stdout, r'joined', 'says it joined')
+    has(config.Config(c2).todo.read_text(), r'T5', 'and reads the shared plan')
+
+    print('hint: claims from another host')
+    from agent_runner import plansync as PS
+    ca = config.Config(a)
+    eq(PS.share_hint(ca), '', 'no hint in plan repo mode')
+    cs = config.Config(seed)
+    real_store, real_claims = PS.store, PS.claims
+    PS.store = lambda c: object()
+    PS.claims = lambda c: {'T1': PS.Claim('x', 0.0, 'pat@other-box')}
+    try:
+        has(PS.share_hint(cs), r'other-box.*plan repo-setup', 'claims from another host give the hint')
+        eq(PS.share_hint(cs), '', 'once')
+    finally:
+        PS.store, PS.claims = real_store, real_claims
+
+
+def test_fetch_taken(tmp: Path) -> None:
+    print('takeover: the task starts from the task/<ID> branch the gone run pushed (F467)')
+    tmp.mkdir()
+    git(tmp, 'init', '-q', '--bare', 'origin.git')
+    repo = tmp / 'repo'
+    repo.mkdir()
+    git(repo, 'init', '-q')
+    (repo / 'a.py').write_text('# a\n')
+    (repo / '.gitignore').write_text('.runner/\n')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '-qm', 'start')
+    git(repo, 'remote', 'add', 'origin', str(tmp / 'origin.git'))
+    git(repo, 'checkout', '-qb', 'task/T9')
+    (repo / 'a.py').write_text('# gone run\n')
+    git(repo, 'commit', '-qam', 'T9 wip')
+    pushed = git(repo, 'rev-parse', 'HEAD')
+    git(repo, 'push', '-q', 'origin', 'task/T9')
+    git(repo, 'checkout', '-q', '-')
+    git(repo, 'branch', '-D', 'task/T9')
+    from agent_runner import runner as R, sched
+    R.init(repo)
+    check(sched.fetch_taken('T9'), 'the pushed branch is fetched')
+    eq(git(repo, 'rev-parse', 'took/T9'), pushed, 'into took/T9')
+    eq(sched.took_base('T9'), pushed, 'which slots.start checks out')
+    eq(sched.took_base('T9'), '', 'once: the took/T9 branch is dropped')
+    check(not sched.fetch_taken('T8'), 'a task with no pushed branch starts fresh')
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as t:
-        return report([lambda: test_all(Path(t)), lambda: test_in_repo(Path(t) / 'in-repo')])
+        return report([lambda: test_all(Path(t)), lambda: test_in_repo(Path(t) / 'in-repo'),
+                       lambda: test_repo_setup(Path(t) / 'setup'), lambda: test_fetch_taken(Path(t) / 'took'),
+                       lambda: test_by_default(Path(t) / 'default')])
+
+
+
+def test_by_default(tmp: Path) -> None:
+    """F544: a repo with a remote gets [plan] repo set at setup; one without keeps plan/ in-repo."""
+    from agent_runner import plan_repo_setup as PRS
+    tmp.mkdir(parents=True)
+    git(tmp, 'init', '-q', '--bare', '-b', 'main', 'code.git')
+    for name in ('with', 'without'):
+        d = tmp / name
+        d.mkdir()
+        git(d, 'init', '-q', '-b', 'main')
+        (d / 'a.py').write_text('# a\n')
+        (d / '.gitignore').write_text('.runner/\n')
+        git(d, 'add', '-A')
+        git(d, 'commit', '-qm', 'start')
+    git(tmp / 'with', 'remote', 'add', 'origin', (tmp / 'code.git').as_posix())
+    print('by default: a repo with a remote')
+    out = PRS.by_default(tmp / 'with')
+    pr = (tmp / 'code-plan.git').as_posix()
+    has('\n'.join(out), r'runner.toml', 'sets [plan] repo')
+    has((tmp / 'with' / 'runner.toml').read_text(), r'repo = "' + re.escape(pr), 'beside the code remote')
+    has(git(tmp / 'code-plan.git', 'show', 'main:TODO.md'), r'# TODO', 'the plan repo holds a task list')
+    r = run(tmp / 'with', 'plan', 'add', 'F', 'shared task', '--files', 'a.py')
+    check(r.returncode == 0, 'add a task', r.stdout + r.stderr)
+    has(git(tmp / 'code-plan.git', 'show', 'main:TODO.md'), r'shared task', 'and the plan lands there')
+    eq(PRS.by_default(tmp / 'with'), [], 'a second time changes nothing')
+    print('by default: a repo without a remote')
+    eq(PRS.by_default(tmp / 'without'), [], 'nothing done')
+    check(not (tmp / 'without' / 'runner.toml').exists(), 'plan stays in-repo')
 
 
 if __name__ == '__main__':

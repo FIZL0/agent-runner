@@ -16,7 +16,7 @@ import time
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from agent_runner import control_harness, control_held, no_push, page_only, plan as P, plansync, plat, shared_tools, stack, stop_now, taken_by
+from agent_runner import chat_question, control_harness, control_held, no_push, page_only, plan as P, plansync, plat, push_left, shared_tools, stack, stop_now, taken_by
 from agent_runner.config import RUNNER, runner_cmd, shown_cmd
 from agent_runner.state import (ask_stop, C, clear_stop, default_branch, edited, git, init, queued, ROOT, run_up,
     SLOTS_DIR, EV_RUN_UP)
@@ -30,7 +30,7 @@ from agent_runner.land import wip_main_info
 from agent_runner.control import (control_argv, control_brief, control_env, control_give, control_hook_input,
     control_link, control_live, control_mark_ask, CONTROL_N_ENV, control_name, control_open, control_session_start,
     control_set_title, control_sid, FIRST_CONTROL, free_control_number, RUNNER_STARTED_ENV)
-from agent_runner.control_first import CONTROL_FIRST, type_first_later  # B147
+from agent_runner.control_misc import CONTROL_FIRST, type_first_later  # B147
 from agent_runner.status import (follow, move_since_mark, progress_line, release_line, since_mark_file, since_start,
     since_text, status_text, waiting_ok, as_event, events_file, read_events)
 from agent_runner.feed import board_held, control_new, read_ask_file
@@ -286,7 +286,7 @@ def cmd_key(argv: list[str], prog: str = f'{RUNNER} key') -> int:
     keys = {'slots': lambda: [f'slots {a.count}'], 'key': lambda: a.keys}.get(
         cmd, lambda: [f'{cmd[0]} {"off" if a.off else "on"}'])()
     send_key(*keys)
-    print(f'sent to the run: {", ".join(keys)} (it acts within 10 s; `{C.command} status` shows it)')
+    print(f'sent to the run: {", ".join(keys)} (it acts within a second; `{C.command} status` shows it)')
     return 0
 
 
@@ -334,7 +334,7 @@ def cmd_status(argv: list[str], prog: str = f'{RUNNER} status') -> int:
                       login=claude_login_line(), agent=agent_problem(st=st),
                       progress='\n'.join(x for x in (progress_line(a.window), release_line(P.lines(C.todo))) if x)))
     from agent_runner.web import page_line
-    if said := page_line():  # F66: the run page's address, with its token
+    for said in filter(None, (page_line(), plansync.share_hint(C), push_left.unpushed_line(ROOT, default_branch()))):  # F66, F460, B841
         print(said)
     if lines and a.n:
         print('\nrun.log:\n' + '\n'.join(f'  {l}' for l in lines[-a.n:]))
@@ -385,7 +385,7 @@ def cmd_needs(argv: list[str], prog: str = f'{RUNNER} needs') -> int:
     init()
     w = waiting_ok()
     stamps = {a[1]: a[7] for a in w if len(a) > 7 and a[7]}
-    print('\n'.join(P.needs_lines(P.in_order(w, stamps, P.needs_cfg()['order']), has_sheet)))
+    print('\n'.join(chat_question.with_chats(P.needs_lines(P.in_order(w, stamps, P.needs_cfg()['order']), has_sheet))))  # F486
     if run_up():  # F168: they wait for a shared tool, not for the person
         print(*(f'{t} {said}\n' for t, said in shared_tools.wait_words().items()), sep='', end='')
     return 0
@@ -442,31 +442,6 @@ NO_PICK_HTTPS = ('no https address for the run page ({why}): '
                  'put no option buttons on the page and keep today\'s flow (the person replies, or Sends)')
 
 
-def cmd_pick_links(argv: list[str], prog: str = f'{RUNNER} pick-links') -> int:
-    """F138: `agent-runner pick-links ID A,B,C`: one link per option, for the option buttons on a concept page;
-    each answers the run with no AI session (web /pick). Exit 1, saying so, when the run page has no https."""
-    import re
-    from agent_runner import web
-    ap = argparse.ArgumentParser(prog=prog, description="Print each option's button link for item ID: tapping "
-                                 'it answers the run with that option (a one-use code, not the page token).')
-    ap.add_argument('id', help='the item id: the concept (or the task whose question it is)')
-    ap.add_argument('options', help='the options, comma-separated: A,B,C')
-    a = ap.parse_args(argv)
-    if not re.fullmatch(r'[A-Za-z]+\d+[a-z0-9]*', a.id):
-        ap.error(f'{a.id!r} is not a task id')
-    opts = [o.strip() for o in a.options.split(',') if o.strip()]
-    if not opts or not all(web.PICK_OPTION.fullmatch(o) for o in opts):
-        ap.error('options are letters or digits, comma-separated: A,B,C')
-    init()
-    links = web.pick_links(a.id, opts)
-    if not links:
-        print(f'{prog}: ' + NO_PICK_HTTPS.format(why=web.no_https_why()), file=sys.stderr)
-        return 1
-    for o, link in zip(opts, links):
-        print(f'{o} {link}')
-    return 0
-
-
 def cmd_stop(argv: list[str], prog: str = f'{RUNNER} stop') -> int:
     """`./run stop`: the running sessions finish and merge, nothing new starts, and the run exits."""
     ap = argparse.ArgumentParser(prog=prog, description='Finish the running tasks, start nothing new, then the run stops. Its run page stays up (`agent-runner page-only stop` ends it), except after --suspend or --shutdown.')
@@ -498,8 +473,10 @@ def cmd_stop(argv: list[str], prog: str = f'{RUNNER} stop') -> int:
 
 
 def background_argv() -> list[str]:
-    """What bare `agent-runner` starts as a detached process: the run, its slots hidden (as every run's are)."""
-    return [*runner_cmd(), 'run']
+    """What bare `agent-runner` starts as a detached process: the run, its slots hidden (as every run's are).
+    B897: only a person starts it (bare, the run page's Start, Home's start, the picker), and that means go: the
+    run starts tasks past the usage caps (`run --force`) rather than come up idle on a cap."""
+    return [*runner_cmd(), 'run', '--force']
 
 
 def remote_ready(tty: bool | None = None, ask=input) -> bool:
@@ -735,9 +712,6 @@ def cmd_attach(argv: list[str], prog: str = f'{RUNNER} attach') -> int:
     if which == 'runner':
         from agent_runner.run_view import run_view
         return run_view()
-    if which in ('feed', 'board'):  # B195: no run has one any more; the TUI shows what lands
-        from agent_runner.tui import main as tui_main
-        return tui_main([])
     if said := hidden_attach(which):
         print(said)
         return 0
@@ -970,7 +944,7 @@ def cmd_control(argv: list[str], prog: str = f'{RUNNER} control') -> int:
     a = ap.parse_args(argv)
     init()
     if a.rename:  # F129
-        from agent_runner.control_names import control_rename
+        from agent_runner.control_misc import control_rename
         return control_rename(*a.rename)
     if a.brief:
         if a.hand and os.environ.get(RUNNER_STARTED_ENV):
@@ -1201,7 +1175,7 @@ def picker_text_painted(rows: list[dict], sel: int, p: PickerPaint, hint: str = 
     return '\n'.join(out) + '\n'
 
 
-def launcher_text_painted(row: dict, said: str, p: PickerPaint, no_tui: str = '') -> str:
+def launcher_text_painted(row: dict, said: str, p: PickerPaint) -> str:
     """Screen 2 in colour (F109): the run page's keys as buttons, the link in blue."""
     left, up = left_words(row), (row['run'] or {}).get('up')
     slots = slots_words(row['run']) if up else ''
@@ -1213,11 +1187,10 @@ def launcher_text_painted(row: dict, said: str, p: PickerPaint, no_tui: str = ''
     button = lambda k, label: p.c('dim', '[') + p.key(k) + f' {label}' + p.c('dim', ']')  # noqa: E731
     out = [p.c('accent', row['name'], True) + ' ' + button('0', 'all runs') + '  ' + p.c('dim', str(row['root'])),
            status, *(p.c('yellow', w) for w in warnings_of(row)), link, '',
-           '  '.join(button(k, label) for k, label in launcher_keys(row, no_tui)),
-           '', *([p.c('dim', no_tui), ''] if no_tui else [])]
+           '  '.join(button(k, label) for k, label in launcher_keys(row)), '']
     if said:
         out += [said, '']
-    out += [p.hints([('⏎', enter_words(no_tui))], ('q', 'back')), p.c('dim', 'status · attach · stop · control: agent-runner --help')]
+    out += [p.hints([('⏎', 'open the run page')], ('q', 'back')), p.c('dim', 'status · attach · stop · control: agent-runner --help')]
     return '\n'.join(out) + '\n'
 
 
@@ -1244,38 +1217,49 @@ def no_link_words(row: dict) -> str:
     return 'no run page link (`status` says why)' if (row['run'] or {}).get('up') else 'no run page yet'
 
 
-def launcher_keys(row: dict, no_tui: str = '') -> list[tuple[str, str]]:
-    """The launcher's keys and labels: F402a s while the run is not up, t only where there is a TUI."""
-    return ([] if (row['run'] or {}).get('up') else [('s', 'start the run')]) + [('w', 'open the run page')] \
-        + ([] if no_tui else [('t', 'terminal UI')]) + [('c', 'copy the link')]
+def launcher_keys(row: dict) -> list[tuple[str, str]]:
+    """The launcher's keys and labels: F402a s while the run is not up; Enter opens the run page."""
+    return ([] if (row['run'] or {}).get('up') else [('s', 'start the run')]) + [('c', 'copy the link')]
 
 
-def enter_words(no_tui: str) -> str:
-    return 'open the run page' if no_tui else 'terminal UI'
+TITLE_BACK = '\x1b[23;0t'  # B153: the terminal's window title as it was (the title stack's top, popped)
 
 
-def launcher_text(row: dict, said: str = '', paint: PickerPaint | None = None, no_tui: str = '') -> str:
+def window_title(name: str) -> str:
+    """B153: the escapes that keep the terminal's window title (pushed on its title stack, `TITLE_BACK` gives
+    it back) and show `name` in its place (OSC 0 and 2: the window and the tab)."""
+    clean = re.sub(r'[\x00-\x1f\x7f]', '', name)
+    return f'\x1b[22;0t\x1b]0;{clean}\x07\x1b]2;{clean}\x07'
+
+
+def launcher_text(row: dict, said: str = '', paint: PickerPaint | None = None) -> str:
     """Screen 2, the launcher for the picked project: its run's status (F402a: not running while it is not up), its
-    run page link, the keys, the dim footer. `no_tui`: why there is no TUI here (`tui.refusal`), '' when there is."""
+    run page link, the keys, the dim footer."""
     if paint is not None:
-        return launcher_text_painted(row, said, paint, no_tui)
+        return launcher_text_painted(row, said, paint)
     up = (row['run'] or {}).get('up')
     status = ' · '.join(x for x in ('● run up' if up else 'not running', slots_words(row['run']) if up else '',
                                     left_words(row)) if x)
-    more = {'w': ' in the browser', 't': ' (agent-runner ui)'}
     out = [f'{BOLD}{row["name"]}{RESET} [0 all runs]  {row["root"]}', status, *warnings_of(row),
            row['link'] or f'{DIM}{no_link_words(row)}{RESET}', '',
-           *(f'  {k}  {"open the " if k == "t" else ""}{label}{more.get(k, "")}' for k, label in launcher_keys(row, no_tui)),
-           f'  q  back · ⏎ {enter_words(no_tui)}', '', *([f'{DIM}{no_tui}{RESET}', ''] if no_tui else [])]
+           *(f'  {k}  {label}' for k, label in launcher_keys(row)),
+           '  q  back · ⏎ open the run page', '']
     out += [said, ''] if said else []
     out.append(f'{DIM}status · attach · stop · control: agent-runner --help{RESET}')
     return '\n'.join(out) + '\n'
 
 
-def read_key() -> str:
-    """One key, read raw: a digit or letter as itself, 'up', 'down', 'enter', 'esc'; '' for anything else."""
+def read_key(timeout: float | None = None) -> str:
+    """One key, read raw: a digit or letter as itself, 'up', 'down', 'enter', 'esc'; '' for anything else,
+    and B890: '' when no key came within `timeout` seconds."""
     if plat.WINDOWS:
         import msvcrt
+        if timeout is not None:
+            end = time.monotonic() + timeout
+            while not msvcrt.kbhit():
+                if time.monotonic() >= end:
+                    return ''
+                time.sleep(0.05)
         ch = msvcrt.getwch()
         if ch in ('\x00', '\xe0'):
             return {'H': 'up', 'P': 'down'}.get(msvcrt.getwch(), '')
@@ -1287,6 +1271,8 @@ def read_key() -> str:
         old = termios.tcgetattr(fd)
         try:
             tty.setcbreak(fd)
+            if timeout is not None and not select.select([fd], [], [], timeout)[0]:
+                return ''
             ch = os.read(fd, 1).decode('utf-8', 'replace')
             if ch == '\x1b':
                 seq = ''
@@ -1304,7 +1290,16 @@ def read_key() -> str:
     return ch
 
 
-def pick_run(rows: list[dict], key=read_key, show=None, paint: PickerPaint | None = None, hint: str = '') -> int | None:
+REDRAW_SECONDS = 2.0
+
+
+def ticking_key() -> str:
+    """B890: a key, or '' after REDRAW_SECONDS, so the picker and launcher redraw what is true now."""
+    return read_key(REDRAW_SECONDS)
+
+
+def pick_run(rows: list[dict], key=ticking_key, show=None, paint: PickerPaint | None = None, hint: str = '',
+             refresh=None) -> int | None:
     """Screen 1: the index of the run picked (a digit, or Enter on the selection), None when q or Esc quit.
     Starts on row 1 (the current folder's project when there is one)."""
     show = show or (lambda s: (sys.stdout.write(CLEAR + s), sys.stdout.flush()))
@@ -1314,6 +1309,12 @@ def pick_run(rows: list[dict], key=read_key, show=None, paint: PickerPaint | Non
         k = key()
         if k in ('q', 'esc'):
             return None
+        if k == '' and refresh is not None:  # B890: no key: read the rows again, keeping the selection
+            was = rows[sel]['root'] if rows else None
+            rows[:] = refresh()
+            at = [i for i, r in enumerate(rows) if r['root'] == was]
+            sel = at[0] if at else max(0, min(sel, len(rows) - 1))
+            continue
         if not rows:
             continue
         if k in ('j', 'down'):
@@ -1380,19 +1381,6 @@ def copy_link(url: str, out=None) -> str:
     return f'no clipboard tool here (wl-copy, xclip, pbcopy, clip): {url}'
 
 
-PICK = 'pick a run'  # B153: what the launcher's t says when 0 in the TUI went back to the pick-a-run screen
-
-
-def open_ui(root: Path) -> str:
-    """The launcher's t: the TUI, or F141 why this machine has none (the launcher would clear what `ui` prints)."""
-    from agent_runner.tui import PICK_RC, PICKER_ENV, refusal
-    if why := refusal():
-        f = run_facts(root, {'up': True}) if plat.WINDOWS else {}
-        return f'{why} {f.get("local") or f.get("link", "")}'.rstrip()
-    rc = sp.call([*runner_cmd(), 'ui'], cwd=str(root), env=dict(os.environ, **{PICKER_ENV: '1'}))
-    return PICK if rc == PICK_RC else ''
-
-
 def home_link(root: Path) -> str:
     """F402a: Runner Home's /p/KEY/ for the project at `root` while no run serves its page; '' when Home does not
     route it: then the page-only process's (F402b1), while one serves."""
@@ -1429,60 +1417,64 @@ def started_row(row: dict, since: str) -> None:
     row.update({'run': run, **run_facts(root, run)})
 
 
-LAUNCHER_ACTIONS = {'w': open_link, 'c': copy_link, 't': open_ui, 's': start_row, 'page': lambda root: page_only.open_page(root, open_link)}
+LAUNCHER_ACTIONS = {'w': open_link, 'c': copy_link, 's': start_row, 'page': lambda root: page_only.open_page(root, open_link)}
 
 
-def launch(row: dict, key=read_key, show=None, actions=None, paint: PickerPaint | None = None) -> str:
-    """Screen 2 for the picked project: w, t and c act and stay, Enter as t (F117); F402a: s starts its run while
-    it is not up, and no other key does; with no TUI here no t, and Enter as w. 'back' for q or Esc, and B153
-    for 0 (the project name's key) or 0 in the TUI t opened. B153: drawn to the terminal, the project's name is
+def launch(row: dict, key=ticking_key, show=None, actions=None, paint: PickerPaint | None = None, refresh=None) -> str:
+    """Screen 2 for the picked project: c acts and stays, Enter opens the run page; F402a: s starts its run while
+    it is not up, and no other key does. 'back' for q or Esc, and B153
+    for 0 (the project name's key). B153: drawn to the terminal, the project's name is
     the window title until it goes back."""
     title = show is None
     show = show or (lambda s: (sys.stdout.write(CLEAR + s), sys.stdout.flush()))
     acts = {**LAUNCHER_ACTIONS, **(actions or {})}
     said = ''
-    from agent_runner.tui import refusal
-    no_tui = refusal()
     if title:
-        from agent_runner.tui import window_title
         sys.stdout.write(window_title(f'{row["name"]} · runner'))
     try:
         while True:
             up = (row['run'] or {}).get('up')
             if not up and not row.get('link'):
                 row['link'] = home_link(Path(row['root']))
-            show(launcher_text(row, said, paint, no_tui))
+            show(launcher_text(row, said, paint))
             k = key()
             if k in ('q', 'esc', '0'):
                 return 'back'
+            if k == '' and refresh is not None:  # B890: no key: the row as it is now
+                refresh(row)
+                continue
             if k == 'enter':
-                k = 'w' if no_tui else 't'
+                k = 'w'
+            elif k == 'w':
+                continue  # no w key: Enter opens the run page
             if k == 's' and not up:
-                show(launcher_text(row, 'starting the run…', paint, no_tui))
+                show(launcher_text(row, 'starting the run…', paint))
                 since = dt.datetime.now().isoformat(timespec='seconds')
                 said = acts['s'](Path(row['root'])) or ''
                 started_row(row, since)
                 if not said and not row['run'].get('up'):
                     said = 'the run started and ended again; its run log says why'
-            elif k == 't' and not no_tui:
-                said = acts['t'](Path(row['root'])) or ''
-                if said == PICK:
-                    return 'back'
             elif k == 'w' and not up:
-                show(launcher_text(row, 'opening the run page…', paint, no_tui))
+                show(launcher_text(row, 'opening the run page…', paint))
                 said, row['link'] = (got := acts['page'](Path(row['root'])))[0], got[1] or row['link']
             elif k in ('w', 'c'):
                 said = (page_only.open_here(acts[k], row['link'], row.get('local', '')) if k == 'w' else acts[k](row['link'])) if row['link'] else 'no run page link to use' if up else no_link_words(row)
     finally:
         if title:
-            from agent_runner.tui import TITLE_BACK
             sys.stdout.write(TITLE_BACK)
             sys.stdout.flush()
 
 
-def cmd_pick(here: Path | None, key=read_key, show=None, actions=None, sessions=None, paint=None, hint: str = '') -> int:
+def refresh_row(row: dict) -> None:
+    """B890: `row` read again: its run and the facts shown for it."""
+    root = Path(row['root'])
+    run = run_info(root)
+    row.update({'run': run, **run_facts(root, run)})
+
+
+def cmd_pick(here: Path | None, key=ticking_key, show=None, actions=None, sessions=None, paint=None, hint: str = '') -> int:
     """F91: bare `agent-runner` at a terminal. Screen 1 picks a run (the current folder's project first,
-    also when its run is not up); screen 2, the launcher, opens its run page, its terminal UI or copies the link,
+    also when its run is not up); screen 2, the launcher, opens its run page (Enter) or copies the link,
     and F402a starts a run that is not up only on its s. q on screen 2 goes back to screen 1. F109: drawn to the terminal (no `show`), both screens take the
     run page's colours (`picker_paint`)."""
     rows = picker_rows((sessions or device_sessions)(), here)
@@ -1490,11 +1482,18 @@ def cmd_pick(here: Path | None, key=read_key, show=None, actions=None, sessions=
         hint = ''
     if paint is None and show is None:
         paint = picker_paint(here)
-    while True:
-        i = pick_run(rows, key, show, paint, hint)
-        if i is None:
-            return 0
-        if sessions is None:  # F402a: s is offered by what the run is now, not when the picker opened
-            run = run_info(Path(rows[i]['root']))
-            rows[i].update({'run': run, **run_facts(Path(rows[i]['root']), run)})
-        launch(rows[i], key, show, actions, paint)
+    try:
+        while True:
+            live = sessions is None
+            i = pick_run(rows, key, show, paint, hint, refresh=(lambda: picker_rows(device_sessions(), here)) if live else None)
+            if i is None:
+                return 0
+            if sessions is None:  # F402a: s is offered by what the run is now, not when the picker opened
+                run = run_info(Path(rows[i]['root']))
+                rows[i].update({'run': run, **run_facts(Path(rows[i]['root']), run)})
+            launch(rows[i], key, show, actions, paint, refresh=refresh_row if live else None)
+    except KeyboardInterrupt:
+        # B889: Ctrl-C quits cleanly; read_key gave the terminal mode back and launch the window title
+        sys.stdout.write('\n')
+        sys.stdout.flush()
+        return 130

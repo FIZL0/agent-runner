@@ -8,7 +8,7 @@ import os
 import re
 import time
 
-from agent_runner import pitch, plan as P, pr_rows, shared_tools, theme
+from agent_runner import pitch, plan as P, pr_rows, ready, shared_tools, theme, until_watch
 from agent_runner.config import shown_cmd
 from agent_runner.state import C, default_branch, git, project
 from agent_runner.state import (EV_DEFERRED, EV_DROPPED, EV_HELD, EV_IDLE, EV_LANDED, EV_LEFT, EV_NO_COMMITS,
@@ -27,18 +27,85 @@ def tasks_left(ls: list[str]) -> tuple[int, int]:
     """(tasks left, how many of those are blocked) in TODO.md's lines `ls`: the open and blocked top-level tasks,
     not those under a section a run never starts (Parked, where `--pri later` files, and Stretch), nor shelved
     ones (`plan shelve`: blocked, off Needs you until a person brings them back)."""
-    left = blocked = 0
-    for section, box, _, _, i in P.iter_tasks(ls):
-        if box not in ' ~' or section.startswith(P.SKIPPED):
-            continue
-        if box == '~':
-            tail = ' '.join(P._item_block(ls, i))
-            at = P._block_at(tail)
-            if at >= 0 and tail[at:].lstrip().startswith('BLOCKED: ' + P.SHELVED):
-                continue
-            blocked += 1
-        left += 1
-    return left, blocked
+    rows = _counted(ls)
+    return len(rows), sum(box == '~' for box, _, _ in rows)
+
+
+GROUP_WORDS = (('start', 'can start now'), ('running', 'running now'), ('wait', 'wait on another task'),
+               ('check', 'wait on a check'), ('needs', 'need you'), ('held', 'held for another reason'))
+
+
+def _counted(ls: list[str]) -> list[tuple[str, str, int]]:
+    """(box, id, index) of each task the tasks left count counts: open or blocked top-level tasks, not in Parked
+    or Stretch, not shelved, and not a split task's own line while any of its parts is still open (B816)."""
+    rows = [(box, tid, i) for section, box, tid, _, i in P.iter_tasks(ls)
+            if box in ' ~' and not section.startswith(P.SKIPPED) and not P._shelved(ls, i)]
+    ids = {tid for _, tid, _ in rows}
+    return [(box, tid, i) for box, tid, i in rows
+            if not (P.SPLIT.search(ls[i]) and P.subtasks(tid, ls[i], ids))]
+
+
+TASK_ID = re.compile(r'\b[A-Z]+\d+[a-z0-9]*\b')
+
+
+def kept_group(kind: str, detail: str) -> str:
+    """B908: the group of a task the scheduler would not start now (`sched.explain`'s (kind, detail)):
+    'on:<ID>' for one held by another task (its files, its sibling, its section, a task that runs alone),
+    else 'kept:<kind>'."""
+    tail = detail.rsplit(' held by ', 1)[-1] if ' held by ' in detail else detail
+    m = TASK_ID.match(tail.strip())
+    return f'on:{m[0]}' if m else f'kept:{kind}'
+
+
+def task_groups(ls: list[str], running=(), why: dict | None = None) -> dict[str, int]:
+    """F440: how the tasks left divide, each task counted once: `start` (open, nothing it waits on still open),
+    `running` (a slot or a taken session has it: ids in `running`), `wait` (an `after:` or `(after …)` task
+    still open), `check` (blocked on an --until check), `needs` (blocked on a person, as Needs you has it) and
+    `held` (blocked for any other reason). Zero groups are left out."""
+    open_ = P.open_ids(ls)
+    out: dict[str, int] = {}
+    for box, tid, i in _counted(ls):
+        if tid in running:
+            g = 'running'
+        elif box == '~' and P._on_person(ls, i):
+            g = 'needs'
+        elif box == '~' and P.until_of(ls, i):
+            g = 'check'
+        else:
+            tail = ls[i + len(P._item_block(ls, i)) - 1]
+            after = [t.strip() for w in P.WAITS.findall(tail)[-1:] for t in w.split(',')] if box == '~' else []
+            waits = [t for t in dict.fromkeys(P.waits_on(ls, i) + P.resolve_after(ls, i, after))
+                     if t in open_ and t != tid]
+            g = 'wait' if waits else 'start' if box == ' ' else 'held'
+            if g == 'start' and why is not None and tid in why and why[tid][0] != 'free':
+                g = kept_group(*why[tid])  # B908: the scheduler would not start it now
+        out[g] = out.get(g, 0) + 1
+    return out
+
+
+def groups_text(groups: dict[str, int]) -> str:
+    """'23 tasks left: 6 can start now, 12 wait on another task, 5 need you' ('0 tasks left' for none)."""
+    left = sum(groups.values())
+    parts = [f'{groups[g]} {w}' for g, w in GROUP_WORDS if groups.get(g)]
+    kept = sorted((g for g in groups if g.startswith(('on:', 'kept:'))), key=lambda g: -groups[g])
+    parts[1 if groups.get('start') else 0:0] = [  # B908: right after what can start
+        f'{groups[g]} wait on {g[3:]}' if g.startswith('on:') else f'{groups[g]} wait: {g[5:]}' for g in kept]
+    return f'{left} task{"" if left == 1 else "s"} left' + (': ' + ', '.join(parts) if parts else '')
+
+
+def _running_ids() -> set[str]:
+    """The ids a slot runs (STATE) or a person's session has taken."""
+    from agent_runner.sched import taken  # here, not at the top: as merge and land do
+    ids: set[str] = set()
+    try:
+        ids |= {str(v) for v in (json.loads(C.notes('STATE').read_text(encoding='utf-8')).get('running') or {}).values() if v}
+    except (OSError, ValueError, AttributeError):
+        pass
+    try:
+        ids |= set(taken())
+    except (OSError, SystemExit):
+        pass
+    return ids
 
 
 MERGED_SUBJECT = re.compile(r"^(?:Merge branch '?task/)?([A-Z]+\d+[a-z0-9]*)\b")  # a commit subject's task id
@@ -65,9 +132,10 @@ def merges_since(start: dt.datetime) -> int:
     return len({m[1] for s in r.stdout.splitlines() if (m := MERGED_SUBJECT.match(s))})
 
 
-def progress_line(window: str = '24h', now: dt.datetime | None = None) -> str:
+def progress_line(window: str = '24h', now: dt.datetime | None = None, dry: bool = True) -> str:
     """'merged 11 in the last 24h · 23 tasks left (2 blocked)': the line `status` and the control sessions'
-    opening headline give for how the run is getting on."""
+    opening headline give for how the run is getting on. `dry` (B908): ask the scheduler which tasks really can
+    start now, at the cost of its git reads (the snapshot, which must stay cheap, turns it off)."""
     now = now or dt.datetime.now()
     start = since_start(window, None, now)
     if start.tzinfo is None:
@@ -75,9 +143,53 @@ def progress_line(window: str = '24h', now: dt.datetime | None = None) -> str:
     w = window.strip()
     span = f'in the last {w}' if re.fullmatch(r'\d+(?:\.\d+)?\s*[a-zA-Z]+', w) else \
         'today' if w.lower() == 'today' else f'since {w}'
-    left, blocked = tasks_left(P.lines(C.todo))
-    return (f'merged {merges_since(start)} {span} · {left} task{"" if left == 1 else "s"} left'
-            + (f' ({blocked} blocked)' if blocked else ''))
+    return f'merged {merges_since(start)} {span} · ' + groups_text(task_groups(P.lines(C.todo), _running_ids(),
+                                                                                 _dry_why(dry)))
+
+
+def _dry_why(dry) -> dict | None:
+    """`dry`: True asks the scheduler now, 'cached' (F568, the snapshot) reuses an answer while the plan and STATE
+    are unchanged and it is under WHY_TTL seconds old, False skips it."""
+    return _start_why() if dry is True else _cached_why() if dry == 'cached' else None
+
+
+WHY_TTL = 60.0
+_WHY_CACHE: dict = {}
+
+
+def _mtime(p) -> float:
+    try:
+        return p.stat().st_mtime
+    except OSError:
+        return 0.0
+
+
+def _cached_why() -> dict | None:
+    """F568: `_start_why` memoized on the plan's and STATE's mtimes, so a run page snapshot pays its git reads
+    at most once a minute (or when either changes), not on every refresh."""
+    key = (str(C.todo), _mtime(C.todo), _mtime(C.notes('STATE')))
+    hit = _WHY_CACHE.get('v')
+    if hit and hit[0] == key and time.monotonic() - hit[1] < WHY_TTL:
+        return hit[2]
+    why = _start_why()
+    _WHY_CACHE['v'] = (key, time.monotonic(), why)
+    return why
+
+
+def _start_why() -> dict | None:
+    """B908: the scheduler's dry run with the slots as STATE has them ({tid: (kind, detail)}), so 'can start now'
+    counts only what a free slot would really take; None when it cannot be read."""
+    from agent_runner import sched  # here, not at the top: as _running_ids
+    try:
+        branch = default_branch()
+        st = (json.loads(C.notes('STATE').read_text(encoding='utf-8')).get('running') or {}) \
+            if C.notes('STATE').exists() else {}
+        lines = {t[0]: t for t in sched.tasks(branch)}
+        running = {int(n) if str(n).isdigit() else n: lines.get(str(v), (str(v), '', set(), set()))
+                   for n, v in st.items() if v}
+        return sched.explain(running, set(), branch)
+    except (OSError, ValueError, AttributeError, SystemExit, KeyError, TypeError):
+        return None
 
 
 RELEASE_TASK = re.compile(r'\W*(?:\(alone\)\s*)?(?:release\b|cut (?:a|the next) (?:release|version)\b)',
@@ -589,7 +701,7 @@ def waiting_ok() -> list[tuple]:
             return []
         stamps = P.asked_at(C.todo)
         return [(*a, stamps.get(a[1], '')) for a in P.asks(C.todo, all=True)] + pitch.rows(C) + \
-            pr_rows.asks(C) + shared_tools.asks(C)
+            pr_rows.asks(C) + shared_tools.asks(C) + until_watch.asks(C) + ready.asks(C, all=True)  # F427c, F445b
     except (OSError, SystemExit):
         return []
 
@@ -724,12 +836,49 @@ def event_words(tid: str, said: str, kinds: dict) -> str:
     return f'{state}: {task_words(tid, what.removeprefix(tid).strip() if re.match(re.escape(tid) + r"( |$)", what) else what, kinds)}'
 
 
+def cap_held_line(st: dict, now: float) -> str:
+    """F468: the usage caps holding new tasks, with the settings' caps; '' when they do not."""
+    from agent_runner.cap_hold import held_line, limits_on
+    from agent_runner.state import C
+    caps = C.run if C else {'session_max': 90, 'weekly_max': 90}
+    if not limits_on(caps):
+        return ''
+    return held_line(st, caps, now)
+
+
+def chat_need_lines() -> list[str]:
+    """F486: Needs you's lines of the live chats' DECIDE questions the run has not filed yet (`chat_question.live_needs`)."""
+    from agent_runner import chat_question
+    return chat_question.need_lines(chat_question.live_needs(), '  ')
+
+
+def slot_login(n: str) -> str:
+    """F505: the Claude login slot `n`'s session runs on ('default' for the first), only when claude has more than
+    one login; '' otherwise, or when it cannot be read."""
+    try:
+        from agent_runner import fallback
+        if not fallback.multi():
+            return ''
+        from agent_runner.slots import MUX
+        pane = MUX.panes().get(f's{n}')
+        sid = pane and MUX.session_id(pane[1])
+        if not sid:
+            return ''
+        return 'login ' + (fallback.session_login(sid) or fallback.login_names('claude')[0] or 'default')
+    except Exception:  # noqa: BLE001 - status never fails on a login it cannot read
+        return ''
+
+
 def status_text(up: bool, st: dict, log_lines: list[str], titles: dict[str, str], now: float, width: int = 60,
                 waiting=None, progress: str = '', wips=None, login: str = '', agent: str = '') -> str:
     """`agent-runner status`, short enough for a phone: concepts waiting for the person's OK first, then the
     run's state, `progress` (`progress_line`, `release_line`), each slot's task, title and minutes, what is
     merging, the last few merged / blocked / parked, and usage."""
     out = waiting_text(waiting, now=dt.datetime.fromtimestamp(now) if now else None, wips=wips)
+    if chats := chat_need_lines():  # F486: a live chat's DECIDE, before the run files it
+        out = (out or [needs_heading(P.needs_cfg()['heading'])]) + chats
+    if up and (held := cap_held_line(st, now)):  # F468: first, plainly
+        out.insert(0, held)
     out.append(f'run up: {st.get("state", "starting")}' if up else 'no run is up')
     if nogate := no_gate_line():  # up or not: the next run merges untested too
         out.append(nogate)
@@ -749,7 +898,7 @@ def status_text(up: bool, st: dict, log_lines: list[str], titles: dict[str, str]
         title = title if len(title) <= width else title[:width - 1].rstrip() + '…'
         mins = f'{int((now - st["since"][n]) // 60)} min' if n in st.get('since', {}) else ''
         out.append('  ' + '  '.join(x for x in (f's{n}' if n.isdigit() else n, task_words(tid, title, kinds),
-                                                 mins, spend_shown(st, n)) if x))
+                                                 mins, spend_shown(st, n), slot_login(n)) if x))
     if up and not st.get('running'):
         out.append('  no task running')
     if up:

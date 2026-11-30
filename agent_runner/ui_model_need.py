@@ -28,101 +28,6 @@ def pitch_no(pid: str, how: str = 'reopen', tid: str = '', confirm: bool = False
     return r
 
 
-class _Copy(HTMLParser):
-    """A K copy's page as blocks: (level, text), level 1-4 for a heading (an element of class t, ttl or title
-    counts as a level 3 one), 0 for a paragraph; scripts and styles left out."""
-    HEADS = {'h1': 1, 'h2': 2, 'h3': 3, 'h4': 4}
-    BLOCKS = {'p', 'li', 'div', 'section', 'pre', 'td', 'th', 'blockquote', 'tr', 'br', 'ul', 'ol', 'table',
-              'article', 'header', 'footer', 'main'}
-
-    def __init__(self):
-        super().__init__(convert_charrefs=True)
-        self.blocks: list[tuple[int, str]] = []
-        self.buf: list[str] = []
-        self.stack: list[tuple[str, int]] = []  # open elements that make a heading
-        self.skip = 0
-
-    def flush(self):
-        text = ' '.join(''.join(self.buf).split())
-        self.buf = []
-        if text:
-            self.blocks.append((self.stack[-1][1] if self.stack else 0, text))
-
-    def handle_starttag(self, tag, attrs):
-        if tag in ('script', 'style', 'title', 'head'):
-            self.skip += 1
-            return
-        cls = set((dict(attrs).get('class') or '').split())
-        level = self.HEADS.get(tag) or (3 if cls & {'t', 'ttl', 'title'} else 0)
-        if level or tag in self.BLOCKS:
-            self.flush()
-        if level:
-            self.stack.append((tag, level))
-
-    def handle_endtag(self, tag):
-        if tag in ('script', 'style', 'title', 'head'):
-            self.skip = max(0, self.skip - 1)
-            return
-        if tag in self.HEADS or tag in self.BLOCKS:
-            self.flush()
-        if self.stack and self.stack[-1][0] == tag:
-            self.stack.pop()
-
-    def handle_data(self, data):
-        if not self.skip:
-            self.buf.append(data)
-
-
-def concept_page(html: str) -> dict:
-    """F76 (C33: here, the one place the terminal UI and the run page both read): a concept's K copy as {'title',
-    'intro': [paragraphs], 'options': [{'name', 'body': [...], 'rec'}]}: the options are its headings one level
-    below the title's (the first heading), each with what follows it; 'rec' marks the one whose heading says it
-    is recommended."""
-    p = _Copy()
-    try:
-        p.feed(html or '')
-        p.close()
-    except Exception:  # noqa: BLE001 - a broken page shows what parsed
-        pass
-    p.flush()
-    blocks = p.blocks
-    heads = [i for i, (lv, _) in enumerate(blocks) if lv]
-    title, start = '', 0
-    if heads and blocks[heads[0]][0] == min(blocks[i][0] for i in heads):
-        title, start = blocks[heads[0]][1], heads[0] + 1
-    rest = blocks[start:]
-    levels = sorted({lv for lv, _ in rest if lv})
-    opt_level = levels[0] if levels else 0
-    intro, options = [], []
-    for lv, text in rest:
-        if opt_level and lv == opt_level:
-            options.append({'name': text, 'body': [], 'rec': 'recommend' in text.lower()})
-        elif options:
-            options[-1]['body'].append(text)
-        else:
-            intro.append(text)
-    return {'title': title, 'intro': intro, 'options': options}
-
-
-_OPTIONS: dict[str, tuple[float, list]] = {}  # a concept copy's path: (its mtime, its options)
-
-
-def concept_options(path: str) -> list[dict]:
-    """F79: a concept's options, from its local page copy (`concept_page`): [{'name', 'rec'}]; [] for no copy."""
-    if not path:
-        return []
-    try:
-        mt = os.path.getmtime(path)
-        if (hit := _OPTIONS.get(path)) and hit[0] == mt:
-            return hit[1]
-        opts = [{'name': o['name'], 'rec': o['rec']}
-                for o in concept_page(Path(path).read_text(encoding='utf-8', errors='replace'))['options']]
-    except OSError:
-        return []
-    _OPTIONS[path] = (mt, opts)
-    return opts
-
-
 def need_answers(row: dict) -> list[dict]:
     """C33: the answers that fit a Needs you row, the one rule for the run page, the terminal UI and the chat
     text: [{'label', 'value'}], the first one the main button. Yes / No for a CONFIRM or a yes-or-no ask, a
@@ -141,51 +46,11 @@ def need_answers(row: dict) -> list[dict]:
             or ['A', 'B', 'C']
     elif label == 'BLOCKED':
         names = ['Done']
+    elif label == 'READY':  # F445b
+        names = ['Looks good', 'Change it', 'Not now']
     else:
         names = []
     return [{'label': n[:1].upper() + n[1:], 'value': n[:1].upper() + n[1:]} for n in names]
-
-
-def sheet_copy(tid: str) -> dict:
-    """F411: {copy, page} of `tid`'s pick sheet that has no claude.ai page: the run page's own copy, as a file and where
-    the run page shows it; {} for none."""
-    from agent_runner import sheet
-    from agent_runner.brief import has_sheet
-    copy = concept_copy(sheet.local_id(tid)) if has_sheet(tid) else ''
-    return {'copy': copy, 'page': sheet.local_page(tid)[1:]} if copy else {}
-
-
-SHEET_GO_LABEL = 'Go with the recommended picks'
-
-
-def sheet_options(tid: str, text: str = '') -> list[dict]:
-    """F181b: the easy answers of `tid`'s pick sheet as a DECIDE's options, each {name, rec, send}, `send` the reply
-    that settles the item (`answer_argv`): the recommended picks, and with one question each of its answers. [] with no
-    sheet, one that does not read, one that `text` (the task's) says was answered already, or an item with inputs."""
-    from agent_runner import sheet
-    from agent_runner.brief import has_sheet
-    if not has_sheet(tid) or need_detail.asks_file(tid).get('inputs'):
-        return []
-    try:
-        spec = sheet.load(S.C.notes('sheets', f'{tid}.json'))
-        qs = sheet.questions(spec)
-        # the sheet file outlives its answer, and an old sheet must not answer a new ask
-        if 'picks on the sheet:' in text:
-            seen = ' '.join(text.split())
-            heads = [x.split('): ', 1)[0] for x in (sheet.picks_note({'groups': [{'questions': [q]}]}, {}).split(': ', 1)[1] for q in qs)]
-            if all(' '.join(f'{h}): '.split()) in seen for h in heads):
-                return []
-        out = [{'name': SHEET_GO_LABEL, 'rec': False, 'send': SHEET_GO[0]}]
-        if len(qs) == 1:
-            q = qs[0]
-            names = [' '.join(str(a).replace('`', '').split()) for a in q['answers']]
-            if all(0 < len(n) <= need_detail.OPTION_LEN and n.isprintable() for n in names) and \
-                    len({n.casefold() for n in [SHEET_GO_LABEL, *names]}) == len(names) + 1:
-                out += sorted(({'name': n, 'rec': j == sheet.rec(q), 'send': f'{tid} picks: {q["id"]}={chr(97 + j)}'}
-                               for j, n in enumerate(names)), key=lambda o: not o['rec'])
-        return out
-    except Exception:  # noqa: BLE001 - a sheet that does not read: its page and the reply are still there
-        return []
 
 
 def need_options(row: dict) -> list[str]:
@@ -245,8 +110,11 @@ def need_chat_text(row: dict) -> str:
         out.append('Possible answers:\n' + '\n'.join(f'- {o}' for o in opts))
     if row.get('url'):
         out.append(f'Its page: {row["url"]}')
+    tid = row.get('id', '')
     out.append('Say the question and its possible answers in a few plain words, then wait for my reply. Settle it as '
-               'guide needs says once I answer; do nothing before that.')
+               f'guide needs says once I answer; do nothing before that. BUG5: once my reply settles it, run `plan '
+               f'confirm|change|shelve {tid}` (read `guide needs` first) so {tid} leaves Needs you: a decision said in '
+               'this chat alone leaves the item waiting there.')
     return '\n\n'.join(x for x in out if x)
 
 
@@ -276,6 +144,16 @@ def question_answer(chat: str, id: str, text: str) -> dict:
 
 
 ACTIONS['question_answer'] = question_answer
+ACTIONS['until_check'] = until_check  # F427d: ui_model_snapshot.py
+
+
+def chat_need_drop(chat: str = '', id: str = '') -> dict:  # noqa: A002 - the page's argument name
+    """FEATURE1: a chat question card's ✕ on Home: `chat_question.drop_need`."""
+    from agent_runner import chat_question
+    return chat_question.drop_need(chat, id)
+
+
+ACTIONS['chat_need_drop'] = chat_need_drop
 
 
 def item_state(tid: str) -> str:
@@ -317,9 +195,9 @@ ACTIONS['response_chat'] = response_chat
 
 
 def close_session(tid: str, wait: bool = True) -> dict:
-    """C35: close control session `tid` (c6): its process goes, its transcript stays (`control.close_from_tui`)."""
+    """C35: close control session `tid` (c6): its process goes, its transcript stays (`control.close_control`)."""
     from agent_runner import control as K
-    return K.close_from_tui(int(tid[1:]))
+    return K.close_control(int(tid[1:]))
 
 
 # what a run control with an 'fn' runs, given the row's id and `wait` (C35)
@@ -350,3 +228,106 @@ def need_why(tid: str) -> dict:
     if not TASK_ID.fullmatch(tid or ''):
         return {'ok': False, 'id': tid, 'out': f'a task id (F83), not {tid!r}'}
     return {'ok': True, 'id': tid, 'text': agent_said(tid)}
+
+
+ITEM_KEYS = ('label', 'what', 'age', 'answers', 'acts')
+
+
+def concept_item(row: dict, need: dict | None = None) -> dict:
+    """F197b1: the Needs you item a Concepts row carries, the same shape whether a Needs you entry waits for it
+    (`need`) or not (a past or kept page): {label, what, age, answers, acts, news, news_words}."""
+    if need:
+        item = {k: need.get(k, '') for k in ITEM_KEYS}
+    else:
+        item = {'label': 'CONCEPT', 'what': row.get('title', ''), 'age': '',
+                'answers': [] if row.get('history') or row.get('page') else need_answers(
+                    {'label': 'CONCEPT', 'concept': row.get('concept', ''), 'copy': row.get('copy', '')}),
+                'acts': []}
+    item['acts'] = row_acts('need', need) if need else row_acts('concept', row)
+    item.update(news=row.get('news', ''), news_words=row.get('news_words', ''))
+    return item
+
+
+def open_chats(ids: set[str]) -> dict[str, tuple[float, int]]:
+    """F209c: {an item of `ids`: the number of the open chat about it} (`control_settled.live`: its title, what it
+    was opened from, what it filed), as (begun, number); the latest begun when several. Nothing is started."""
+    if not ids:
+        return {}
+    from agent_runner import control_settled
+    try:
+        live = control_settled.live()
+    except Exception:  # noqa: BLE001 - no sessions readable: no chat named
+        return {}
+    out: dict[str, tuple[float, int]] = {}
+    for n, _sid, f, about in live:
+        for x in about & ids:
+            if x not in out or (f.get('begun') or 0.0, n) > out[x]:
+                out[x] = (f.get('begun') or 0.0, n)
+    return {x: b_n for x, b_n in out.items()}
+
+
+def name_chats(needs: list[dict], concepts: list[dict]) -> None:
+    """F209c: each Needs you and Concepts row (and a row's item) gets 'chat', the open chat about it (`open_chats`)."""
+    got = open_chats({r['id'] for r in needs + concepts if r.get('id')} | {r['concept'] for r in needs + concepts
+                                                                          if r.get('concept')})
+    for r in needs + concepts:
+        if hits := [got[x] for x in (r.get('id', ''), r.get('concept') or '') if x in got]:
+            r['chat'] = n = max(hits)[1]
+            if isinstance(r.get('item'), dict):
+                r['item']['chat'] = n
+
+
+# --- F192d3: one tap queues the tasks stored for a DECIDE's option (option_tasks) -------------------------------
+
+def option_counts(row: dict) -> dict[str, int]:
+    """F192d3: {option: how many tasks it queues} stored for a DECIDE row's question (`option_tasks.counts`)."""
+    if row.get('label') != 'DECIDE' or not row.get('what'):
+        return {}
+    try:
+        from agent_runner import option_tasks
+        return option_tasks.counts(row['what'])
+    except Exception:  # noqa: BLE001 - no notes readable: plain answers
+        return {}
+
+
+def _tasks_words(n: int) -> str:
+    return f'{n} task{"" if n == 1 else "s"}'
+
+
+_need_answers_plain = need_answers
+
+
+def need_answers(row: dict) -> list[dict]:  # noqa: F811 - F192d3: the plain answers, each with its stored task count
+    out = _need_answers_plain(row)
+    if out and (got := option_counts(row)):
+        for a in out:
+            if n := got.get(a['value']):
+                a.update(tasks=n, label=f'{a["label"]} · queues {_tasks_words(n)}')
+    return out
+
+
+_answer_sends = answer
+
+
+def answer(tid: str, text: str, button: bool = False, note: str = '') -> dict:  # noqa: F811
+    """F192d3: a button's answer to a DECIDE whose option has stored tasks queues them (`option_tasks.queue`, once
+    however often it is pressed) and settles the item with that said, instead of leaving the work to a session; every
+    other answer as `_answer_sends`."""
+    row = need_row(tid) if button and TASK_ID.fullmatch(tid or '') and need_label(tid) == 'DECIDE' else None
+    q = (row or {}).get('what') or ''
+    if not q or not option_counts(row).get(text):
+        return _answer_sends(tid, text, button, note)
+    from agent_runner import option_tasks
+    queued = option_tasks.queue(q, text)
+    if not queued:  # queued already by another press: the item settles as it would anyway
+        return _answer_sends(tid, text, button, note)
+    words = f'its {_tasks_words(len(queued))} are queued already; do not file them again'
+    r = _answer_sends(tid, text, button, f'{note.strip()} ({words})' if note.strip() else words)
+    option_tasks.drop(q)
+    r['queued'] = len(queued)
+    if r.get('ok'):
+        r['said'] = f'{text}: {_tasks_words(len(queued))} queued'
+    return r
+
+
+ACTIONS['answer'] = answer

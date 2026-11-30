@@ -31,7 +31,7 @@ def chat_state(n: int, sid: str) -> dict:
     try:
         from agent_runner import control as K
         from agent_runner.control_harness import chat_model
-        from agent_runner.control_names import person_name
+        from agent_runner.control_misc import person_name
         if model := chat_model(sid):
             out['model'] = model
         from agent_runner.slots import entries, transcript
@@ -41,8 +41,12 @@ def chat_state(n: int, sid: str) -> dict:
             f = Path(path).stat()
             mark = (f.st_size, f.st_mtime_ns)
             if _CHAT_STATE.get(path, (None,))[0] != mark:
-                _CHAT_STATE[path] = (mark, K.control_state(entries(sid, skip_bad=True)))
+                from agent_runner import chat_question
+                rows = list(entries(sid, skip_bad=True))
+                _CHAT_STATE[path] = (mark, K.control_state(rows), chat_question.ask(rows, bare=True))  # B832: one read
             st = _CHAT_STATE[path][1]
+            if q := _CHAT_STATE[path][2]:  # B832: the DECIDE it ends on, for Home's Needs you (`chat_question.chat_needs`)
+                out.update(question=q, sid=sid)
         name, renamed = person_name(n, st.get('title') or ''), K.control_renamed(st, n)
         out.update(link=K.control_link(st.get('bridge') or ''), last=st.get('last') or '', at=int(st.get('at') or 0),
                    renamed=renamed, title=name or (st.get('title') or '' if renamed else ''))
@@ -165,6 +169,28 @@ def control_rows(windows: dict[int, str], links=None) -> list[dict]:
     return out
 
 
+def closed_rows(listed: set[str] = frozenset()) -> list[dict]:
+    """B859: each control session closed for being idle (`control_misc.idle_closed_chats`) as a cN row with state
+    'closed' and 'closed': True, so the page lists it in Quiet until chat_quiet passes; not those in `listed`."""
+    try:
+        from agent_runner.control import control_given
+        from agent_runner.control_misc import idle_closed_chats
+        gone = idle_closed_chats(chat_quiet())
+    except Exception:  # noqa: BLE001 - no notes dir yet
+        return []
+    out = []
+    for n in sorted(gone):
+        if f'c{n}' in listed:
+            continue
+        at, sid = gone[n]
+        row = {'name': f'c{n}', 'task': '', 'title': given_title(control_given(n), n), 'minutes': None,
+               'state': 'closed', 'files': [], 'terminal': '', **chat_row(n, sid), 'closed': True}
+        row['at'] = row.get('at') or int(at)
+        row['needs_reply'] = False
+        out.append(row)
+    return out
+
+
 def session_rows(st: dict, ls: list[str], titles: dict[str, str], now: float, links=None,
                  terminal_base: str = '', slots: int = 0, windows: dict[int, str] | None = None) -> list[dict]:
     """The control sessions (B113: `control_rows`; `windows` as `control_titles`, None: read from
@@ -173,19 +199,30 @@ def session_rows(st: dict, ls: list[str], titles: dict[str, str], now: float, li
     `terminal_base` is where the run page serves terminals ('' none yet: each row's `terminal` stays '')."""
     files = {tid: P.fields(ls[i]).get('files', []) for _, _, tid, _, i in P.iter_tasks(ls)}
     out = control_rows(control_titles() if windows is None else windows, links)
+    if windows is None:
+        out += closed_rows({r['name'] for r in out})
     merging = set(st.get('merging') or [])
     running = dict(st.get('running') or {})
     for n in range(1, slots + 1):
         running.setdefault(str(n), '')
+    from agent_runner.merge_rows import gate_phase, live_gates
+    gates = live_gates() if any(running.values()) else []
+    from agent_runner.cap_hold import suspended_slots
+    suspended = suspended_slots(now)
     for n, tid in sorted(running.items(), key=lambda kv: (not kv[0].isdigit(), kv[0].zfill(4))):
         name = f's{n}' if n.isdigit() else n
+        if not tid and (sus := suspended.get(n)):  # B904: asleep until the usage limit resets
+            out.append({**idle_row(name), 'task': sus[0], 'title': titles.get(sus[0], ''), 'state': 'suspended',
+                        'suspended': sus[1]})
+            continue
         if not tid:
             out.append(idle_row(name))
             continue
         since = (st.get('since') or {}).get(n)
         out.append({'name': name, 'task': tid, 'title': titles.get(tid, ''),
                     'minutes': int((now - since) // 60) if since else None,
-                    'state': 'merging' if tid in merging else 'running', 'files': files.get(tid, []),
+                    'state': 'merging' if tid in merging else 'running',
+                    'gate': gate_phase(tid, n, gates), 'files': files.get(tid, []),
                     'link': links.get(name, '') if links is not None else slot_link(name),
                     'terminal': f'{terminal_base.rstrip("/")}/terminal/{name}' if terminal_base else ''})
     return out
@@ -469,7 +506,7 @@ def snapshot(up: bool | None = None, now: float | None = None, log_n: int = LOG_
     releases = release_rows(ls, st, now=now)  # F185
     release, manage = release_line(ls, st, releases), releases_on()  # F193: off, `release` has the 'last:' lines alone
     try:
-        progress = progress_line(now=dt.datetime.fromtimestamp(now))
+        progress = progress_line(now=dt.datetime.fromtimestamp(now), dry='cached')  # F568
     except Exception:  # noqa: BLE001 - a git hiccup costs the progress line, not the snapshot
         progress = ''
     waiting = waiting_ok()
@@ -499,13 +536,14 @@ def snapshot(up: bool | None = None, now: float | None = None, log_n: int = LOG_
     fix = fixups(st, ls)
     rel_ask = release_ask(releases)  # F186
     return {**controls_shown(bool(up), run, fix), 'run': run, 'fixups': fix,
-            'project': S.project(), 'at': dt.datetime.fromtimestamp(now).isoformat(timespec='seconds'),
+            'project': S.run_label(), 'at': dt.datetime.fromtimestamp(now).isoformat(timespec='seconds'),
             'up': up, 'status': status_rows(up, st, '\n'.join(x for x in (progress, release, tools_line(tools)) if x), login),
-            'tools': tools, 'tool_names': project_tools(),
+            'tools': tools, 'tool_names': project_tools(), 'untils': until_rows(ls, titles),  # F427d
             'slots': slots, 'sessions': sessions, 'sessions_note': '',
             'queue': queue, 'manage_releases': manage, 'releases': releases,
             'release_acts': [c['key'] for c in RUN_CONTROLS if c['where'] == 'release' and manage],
-            'shelved': shelved, 'needs': needs, 'concepts': concepts, 'log': log_tail(log_n), 'release': release if manage else '',
+            'shelved': shelved, 'needs': needs, 'chat_needs': chat_needs(sessions),  # B832
+            'concepts': concepts, 'log': log_tail(log_n), 'release': release if manage else '',
             'release_said': rel_ask['said'] if rel_ask else '',
             'quick_asks': quick_asks(), 'terminal_mode': terminal_mode(), 'controls': controls(rel_ask),
             'no_settings': no_settings(st=st if up else None),  # F178
@@ -517,8 +555,16 @@ def snapshot(up: bool | None = None, now: float | None = None, log_n: int = LOG_
             'kinds': theme.kind_table(_kind_names()),  # F195b
             'merging': merge_rows.rows(st, titles, _bridge_link, links) if up else [],  # F426e
             'usage_max': {'session': S.C.run.get('session_max'), 'week': S.C.run.get('weekly_max')},  # F426e
+            'usage_held': _usage_held(st) if up else '',  # F468
             'usage': usage_rows(st), 'lately': lately(titles), 'past_releases': past_releases(titles), 'chat_quiet': chat_quiet(), 'chat_model': new_chat_model(),
             'version': str(st.get('version') or '')}  # F90: the run's version ('' from an older run)
+
+
+def _usage_held(st: dict) -> str:
+    """F468: the line saying the usage caps hold new tasks, '' when they do not."""
+    import time
+    from agent_runner.cap_hold import held_line
+    return held_line(st, S.C.run, time.time())
 
 
 def kept_responses() -> list[dict]:
@@ -551,6 +597,46 @@ def need_tools(needs: list[dict]) -> None:
         return
 
 
+def until_rows(ls: list[str], titles: dict[str, str], c=None) -> list[dict]:
+    """F427d: each check some blocked task in TODO.md's lines `ls` waits on, for the Tools page: {check, label, state,
+    said, at (the last check's time, '' before the first), tasks: [{id, title}]}. [] when none waits."""
+    from agent_runner import until, until_watch
+    try:
+        waits = until_watch.waiters(ls)
+        seen = until_watch.read(c)
+        out = []
+        for check in sorted({x for cs in waits.values() for x in cs}):
+            r = seen.get(check) or {}
+            at = r.get('at')
+            out.append({'check': check, 'label': until.label(check, c), 'state': str(r.get('state') or ''),
+                        'said': str(r.get('said') or ''),
+                        'at': dt.datetime.fromtimestamp(at).isoformat(timespec='seconds') if at else '',
+                        'tasks': [{'id': t, 'title': titles.get(t, '')} for t in sorted(waits) if check in waits[t]]})
+        return out
+    except Exception:  # noqa: BLE001 - costs the list, not the snapshot
+        return []
+
+
+def until_check(check: str = '') -> dict:
+    """F427d: Check now: one round of the until checks at once (each check a task waits on, `until_watch.round_`), which
+    reopens the tasks whose checks all pass. `check` is the one pressed, named in the answer."""
+    from agent_runner import until, until_watch
+    if not until_watch._BUSY.acquire(blocking=False):
+        return {'ok': False, 'code': 1, 'out': 'The checks are running already; they show the result in a moment.', 'argv': []}
+    try:
+        reopened = until_watch.round_(S.default_branch())
+    except Exception as e:  # noqa: BLE001 - an answer, not a raise
+        return {'ok': False, 'code': 1, 'out': f'Could not run the checks: {e}', 'argv': []}
+    finally:
+        until_watch._BUSY.release()
+    r = until_watch.read().get(check) or {}
+    name = until.label(check) if check else 'The checks'
+    said = f'{name}: {r.get("state") or "checked"}' + (f', {r["said"]}' if r.get('said') else '')
+    if reopened:
+        said += f'. Reopened {", ".join(reopened)}.'
+    return {'ok': True, 'code': 0, 'out': said, 'argv': []}
+
+
 def tools_line(tools: list[dict]) -> str:
     from agent_runner import shared_tools
     return shared_tools.line(tools)
@@ -558,3 +644,12 @@ def tools_line(tools: list[dict]) -> str:
 
 def snapshot_json(**kw) -> str:
     return json.dumps(snapshot(**kw), ensure_ascii=False)
+
+
+def chat_needs(sessions: list[dict]) -> list[dict]:
+    """B832: `chat_question.chat_needs`; [] when it cannot be read (a nicety of Home, not the snapshot's)."""
+    try:
+        from agent_runner import chat_question
+        return chat_question.chat_needs(sessions)
+    except Exception:  # noqa: BLE001
+        return []

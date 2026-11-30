@@ -20,6 +20,11 @@ function chatPlaces(g,stand,pins,was,held){
   const fresh=all.filter(s=>![s.name,s.was].some(n=>n&&was.top.concat(was.quiet).includes(n))), low=was.quiet.includes(held);
   return{top:keep(was.top).concat(low?[]:fresh),quiet:keep(was.quiet).concat(low?fresh:[])};
 }
+/* F196d: a chat row's key (data-k): a chat this page started keeps the key of its stand-in row ('@cid') from the send
+   on, so the row does not redraw or jump when it gets its name or its first reply. keys: {name: '@cid'};
+   chatKeysAdd: keys with the chats still starting (came: [{name, was}]) put in */
+const chatKey=(n,keys)=>'chat:'+((keys&&keys[n])||n);
+function chatKeysAdd(keys,came){const k={...(keys||{})};for(const x of came||[])if(x&&x.name&&x.was)k[x.name]=x.was;return k}
 /* F206: the kept screens, the last KEPT_MAX chats' (a Map, the newest last) */
 const KEPT_MAX=12;
 function keptPut(kept,n,x){kept.delete(n);kept.set(n,x);while(kept.size>KEPT_MAX)kept.delete(kept.keys().next().value);return[...kept.keys()]}
@@ -54,7 +59,7 @@ const slashPick=c=>`/${c.name} `;
 const slashMove=(i,n,key)=>n?(key==='ArrowUp'?(i-1+n)%n:(i+1)%n):0;
 /* B120: the message box's keys, as in the agent CLI's own input, listed here once (the box's foot shows them) */
 const BOX_KEYS=[['Enter','sends'],['Shift+Enter','new line'],['↑ ↓','earlier messages'],['/','commands'],
-  ['Esc','closes the menu, then interrupts'],['Ctrl+C','interrupts'],['Paste','attaches pictures or files']];
+  ['Esc','closes the menu'],['Ctrl+C','interrupts'],['Paste','attaches pictures or files']];
 /* B181: what a key does in a message box: 'send', 'line' (Enter left to the box: a new line) or '' (not Enter, or an
    input method still composing, which Safari ends with keyCode 229). On touch only Ctrl/Cmd+Enter sends */
 const composing=e=>!!e.isComposing||e.keyCode===229;
@@ -71,8 +76,8 @@ function sendIs(words,atts,works,queued,held){
   if(!works||String(words||'').trim()||(atts||[]).length)return'send';
   return held?'held':queued>0?'force':'send';
 }
-/* F406g: noSlash: a chat that takes no commands */
-const keysLine=noSlash=>'<span class="keysl">'+BOX_KEYS.filter(([k])=>!noSlash||k!=='/').map(([k,d])=>`${k} ${d}`).join(' · ')+'</span>';
+/* F406g: noSlash: a chat that takes no commands. F484c: the box shows no keys line any more (BOX_KEYS stays the list) */
+const keysLine=noSlash=>'';
 /* B120: the chat's message history (kept per chat): HIST_MAX the most it keeps; histPush the list once `text` is
    sent (not twice in a row); histEdge whether ArrowUp / ArrowDown leaves the box's text for history (the caret on
    its first / last line, nothing selected); histStep the place after the key, n meaning the unsent draft */
@@ -96,3 +101,11 @@ function histStep(n,i,key){
    the page), and what it stands in for: newchat, need (a Needs you id), concept (a concept's id), text and key (a
    message's words and box)}. A message to a chat still starting has args.to '@' + that new chat's cid. */
 const OB_STATES=['sending','failed'];
+/* F465: the chats a Needs you answer started (marks: {name: 1 once opened, else 0}) rest in Quiet, as they need no
+   reply from the person, until they ask the person something (needs: its needs_reply; a reply not read yet shows as 'new' instead), or are pinned */
+function answerQuiet(g,marks,needs,pins){
+  const m=marks||{}, lift=s=>!(s.name in m)||needs(s)||(pins||[]).includes(s.name);
+  return{top:g.top.filter(lift),quiet:g.top.filter(s=>!lift(s)).concat(g.quiet)};
+}
+/* F465: a chat's row with its 'new' label, until it is opened once */
+const answerNewRow=(h,x,marks)=>x&&(marks||{})[x.name]===0?h.replace('</button>','<span class="newlabel">new</span></button>'):h;

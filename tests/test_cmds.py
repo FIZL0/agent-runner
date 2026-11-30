@@ -28,7 +28,6 @@ def attach(which: str, sock: Path | None = None) -> tuple[int, list]:
     ran: list = []
     with mock.patch.object(M, 'init'), mock.patch.object(M, 'ROOT', ROOT), mock.patch.object(M.plat, 'WINDOWS', False), \
             mock.patch.object(RV, 'run_view', lambda: ran.append('run view') or 0), \
-            mock.patch('agent_runner.tui.main', lambda argv: ran.append('tui') or 0), \
             mock.patch.object(M, 'session_socket', lambda name: sock), \
             mock.patch.object(M, 'attach_session', lambda s, name: ran.append(('attach', name, s)) or 0), \
             mock.patch.object(M, 'hidden_attach', lambda _: ''):
@@ -39,8 +38,6 @@ def test_attach_routes():
     print('C26: attach, attach run, attach feed|board, attach cN')
     eq(attach(''), (0, ['run view']), 'attach with no name is the run view')
     eq(attach('run'), (0, ['run view']), 'attach run is the run view too')
-    eq(attach('feed'), (0, ['tui']), 'attach feed opens the TUI')
-    eq(attach('board'), (0, ['tui']), 'attach board opens the TUI')
     sock = Path('/tmp/c26/proj/.runner/control4.sock')
     eq(attach('c4', sock), (0, [('attach', 'c4', sock)]), 'attach c4 goes through its shim\'s socket')
     eq(attach('s9'), (1, []), 'a session that is not up: exit 1, nothing run')
@@ -174,17 +171,15 @@ def test_picker_keys():
 
 
 def test_launcher_actions():
-    print('F91: in the launcher, w, t and c call their action; q goes back to the picker; F117: Enter is t')
+    print('F91: in the launcher, c calls its action; q goes back to the picker; Enter opens the run page; no w or t key')
     called = []
     acts = {'w': lambda u: called.append(('w', u)) or 'opened', 'c': lambda u: called.append(('c', u)) or 'copied',
             't': lambda root: called.append(('t', root)) or ''}
     shown = []
     row = rows(None)[0]
-    with mock.patch('agent_runner.tui.refusal', lambda: ''):
-        eq(M.launch(row, keys('w', 't', 'c', 'enter', 'q'), shown.append, acts), 'back', 'Enter stays, q goes back')
-    eq(called, [('w', FACTS[A]['link']), ('t', A), ('c', FACTS[A]['link']), ('t', A)],
-       'w opens, t the ui, c copies, Enter the ui as t')
-    eq('⏎ terminal UI' in shown[0] and 'done' not in shown[0], True, 'the hint line says Enter opens the ui')
+    eq(M.launch(row, keys('w', 't', 'c', 'enter', 'q'), shown.append, acts), 'back', 'Enter stays, q goes back')
+    eq(called, [('c', FACTS[A]['link']), ('w', FACTS[A]['link'])], 'w and t do nothing, c copies, Enter opens the page')
+    eq('⏎ open the run page' in shown[0] and 'terminal UI' not in shown[0], True, 'the hint line says Enter opens the page')
     eq('● run up · 2 slots · 4 tasks left' in shown[0] and FACTS[A]['link'] in shown[0], True,
        'the launcher shows the status and the link')
     eq('copied' in shown[3] and 'control: agent-runner --help' in shown[3], True, 'what c said, and the footer')
@@ -198,7 +193,7 @@ def test_launcher_actions():
 
 def test_launcher_not_up_f402a():
     print('F402a: a row whose run is not up opens the launcher; only its s starts the run')
-    from agent_runner import tui, theme as TH
+    from agent_runner import theme as TH
     infos, facts, started, called, links = [{'up': False}], [FACTS[B]], [], [], ['http://home/p/beta/?t=h']
     up_at = {'up': True, 'slots': 3, 'at': '2999-01-01T00:00:00'}
 
@@ -210,7 +205,7 @@ def test_launcher_not_up_f402a():
     acts['page'] = lambda r: called.append(('page', r)) or ('opened', '')  # F402b1: w while no run is up
     with tempfile.TemporaryDirectory() as d, mock.patch.object(M, 'run_info', lambda r: infos[-1]), \
             mock.patch.object(M, 'run_facts', lambda r, run: dict(facts[-1])), \
-            mock.patch.object(tui, 'refusal', lambda: ''), mock.patch.object(M, 'home_link', lambda r: links[-1]), \
+            mock.patch.object(M, 'home_link', lambda r: links[-1]), \
             mock.patch.object(M, 'cmd_background', background):
         here = Path(d).resolve()
         for paint in (None, M.PickerPaint(TH.get('terminal'), 256, 120)):
@@ -219,14 +214,14 @@ def test_launcher_not_up_f402a():
             eq(M.cmd_pick(here, keys('enter', 'w', 't', 'c', 'enter', 'q', 'q'), shown.append, acts,
                           sessions=lambda: RUNS, paint=paint), 0, 'picked, each key, back, quit')
             eq(started, [], 'nothing started')
-            eq(called, [('page', here), ('t', here), ('c', links[0]), ('t', here)], 'w opens its page with no run, c takes Home\'s link')
+            eq(called, [('c', links[0]), ('page', here)], 'Enter opens its page with no run, c takes Home\'s link')
             text = M.re.sub(r'\x1b\[[0-9;]*[mK]', '', shown[1])
             check('not running · 2 tasks left' in text and 'start the run' in text and 'run up' not in text
                   and links[0] in text, 'the launcher says so and offers s', text)
         links.append('')
         shown = []
         called.clear()
-        M.cmd_pick(here, keys('enter', 'c', 'w', 'q', 'q'), shown.append, {**acts, 'page': lambda r: ('opened', 'http://own/')},
+        M.cmd_pick(here, keys('enter', 'c', 'enter', 'q', 'q'), shown.append, {**acts, 'page': lambda r: ('opened', 'http://own/')},
                    sessions=lambda: RUNS)
         check(not called and shown[2].count('no run page yet') == 2, 'Home does not route it: no page yet', shown[2])
         check('opening the run page' in shown[3] and 'opened' in shown[4] and 'http://own/' in shown[4],
@@ -252,17 +247,15 @@ def test_launcher_not_up_f402a():
 
 
 def test_launcher_no_tui_f402a():
-    print('F402a: with no TUI the launcher has no t, and Enter opens the run page as w')
-    from agent_runner import tui, theme as TH
+    print('C65a: the launcher has no terminal UI option and no w key; cmds.py does not import tui')
+    from agent_runner import theme as TH
     for paint in (None, M.PickerPaint(TH.get('terminal'), 256, 120)):
-        called, shown = [], []
-        with mock.patch.object(tui, 'refusal', lambda: tui.NO_WINDOWS):
-            M.launch(rows(None)[0], keys('t', 'enter', 'q'), shown.append,
-                     {k: (lambda a, k=k: called.append((k, a)) or '') for k in 'wt'}, paint)
-        eq(called, [('w', FACTS[A]['link'])], 't does nothing, Enter is w')
+        shown = []
+        M.launch(rows(None)[0], keys('q'), shown.append, {}, paint)
         text = M.re.sub(r'\x1b\[[0-9;]*[mK]', '', shown[0])
-        check('⏎ open the run page' in text and 'terminal UI' not in text.replace(tui.NO_WINDOWS, '')
-              and FACTS[A]['link'] in text, 'the link and the key line say so', text)
+        check('terminal UI' not in text and 'TUI' not in text and '⏎ open the run page' in text
+              and 'w  open' not in text and 'w open' not in text, 'the launcher text', text)
+    check('import tui' not in open(M.__file__).read(), 'cmds.py imports no tui helper')
 
 
 def test_picker_colours():
@@ -292,16 +285,15 @@ def test_picker_colours():
     plain = M.re.sub(r'\x1b\[[0-9;]*[mK]', '', lines[2])
     eq(len(plain), 119, 'the bar runs across the width')
     seen = []
-    with mock.patch.object(M, 'run_facts', lambda r, run: FACTS.get(r, {})), \
-            mock.patch('agent_runner.tui.refusal', lambda: ''):
+    with mock.patch.object(M, 'run_facts', lambda r, run: FACTS.get(r, {})):
         eq(M.cmd_pick(None, keys('1', 'c', 'q', 'q'), seen.append, {'c': lambda u: 'link copied'},
                       sessions=lambda: RUNS, paint=p), 0, 'pick, copy, back, quit')
     launcher = seen[1]
     eq(launcher.startswith('\x1b[1;31malpha'), True, 'the launcher\'s name in the accent')
     eq('\x1b[4;94m' + FACTS[A]['link'] in launcher, True, 'the link underlined in blue')
-    eq('\x1b[90m[\x1b[0m\x1b[1;33mw\x1b[0m open the run page' in launcher, True, 'keys as the run page\'s buttons')
+    eq('\x1b[90m[\x1b[0m\x1b[1;33mc\x1b[0m copy the link' in launcher, True, 'keys as the run page\'s buttons')
     eq('link copied' in seen[2] and '\x1b[1;94mq\x1b[0m\x1b[90m back' in seen[2], True, 'what c said; q back in blue')
-    eq('\x1b[1;33m⏎\x1b[0m terminal UI' in launcher and 'done' not in launcher, True, 'F117: ⏎ terminal UI')
+    eq('\x1b[1;33m⏎\x1b[0m open the run page' in launcher and 'done' not in launcher, True, '⏎ open the run page')
     with mock.patch.object(M.sys.stdout, 'isatty', lambda: True, create=True):
         eq(M.picker_paint(None, {'NO_COLOR': '1', 'TERM': 'xterm-256color'}), None, 'NO_COLOR: bold and dim only')
         got = M.picker_paint(None, {'TERM': 'xterm-256color'})
@@ -400,22 +392,6 @@ def test_launcher_back_b153():
     eq(M.launch(row, keys('0'), shown.append, {}), 'back', '0 goes back')
     check(shown[0].splitlines()[0].startswith(f'\x1b[1m{row["name"]}\x1b[0m [0 all runs]'),
           'the name first, with its key', shown[0])
-    with mock.patch('agent_runner.tui.refusal', lambda: ''):
-        eq(M.launch(row, keys('t'), shown.append, {'t': lambda root: M.PICK}), 'back', '0 in the TUI goes back')
-    calls = []
-    from agent_runner import tui
-    with mock.patch.object(tui, 'refusal', lambda: ''), \
-            mock.patch.object(M.sp, 'call', lambda argv, **k: calls.append(k['env']) or 3):
-        eq(M.open_ui(A), M.PICK, 'the TUI exits with PICK_RC: PICK')
-    eq(calls[0].get(tui.PICKER_ENV), '1', 'the TUI is told the launcher started it')
-    with mock.patch.object(tui, 'refusal', lambda: ''), mock.patch.object(M.sp, 'call', lambda argv, **k: 0):
-        eq(M.open_ui(A), '', 'q in the TUI: back in the launcher')
-    with mock.patch.object(M.plat, 'WINDOWS', True), \
-            mock.patch.object(M, 'run_facts', lambda root, run: {'link': 'http://x/?t=1'}):
-        check(M.open_ui(A).endswith('use the run page http://x/?t=1'), 'F141: Windows: the run page link')
-    with mock.patch.object(tui, 'refusal', lambda: 'no tmux'), mock.patch.object(M.plat, 'WINDOWS', False), \
-            mock.patch.object(M.sp, 'call', lambda argv, **k: check(False, 'the TUI was started')):
-        eq(M.open_ui(A), 'no tmux', 'F141: no TUI on this machine: the launcher says why')
 
 
 def test_bare_not_a_tty():
@@ -495,6 +471,42 @@ def test_started_by_tty_b760():
     eq(tty((), ttyname=unnamed_stdin), 'no tty', 'Unix, not interactive')
 
 
+def test_redraw_b890():
+    print('B890: with no key the picker and the launcher read their rows again and redraw, keeping the selection')
+    first, later = rows(None), [{**r, 'left': 9} for r in rows(None)]
+    shown = []
+    eq(M.pick_run(first, keys('j', '', 'q'), shown.append, refresh=lambda: later), None, 'no key redraws, q quits')
+    eq('4 tasks left' in shown[0] or '2 tasks left' in shown[0], True, 'the first draw shows the old state')
+    eq('9 tasks left' in shown[2] and '> 2' in shown[2], True, 'the redraw shows the new state, row 2 still selected')
+    shown = []
+    M.pick_run(rows(None), keys('j', '', 'q'), shown.append, refresh=lambda: list(reversed(later)))
+    eq('> 1  gamma' in shown[2], True, 'the same run stays selected when the order changes')
+    row, seen = rows(None)[0], []
+    eq(M.launch(row, keys('', 'q'), seen.append, refresh=lambda r: r.update({'left': 7})), 'back', 'q goes back')
+    eq('7 tasks left' not in seen[0] and '7 tasks left' in seen[1], True, 'the launcher redraws the row as it is now')
+
+
+def test_ctrl_c_b889():
+    print('B889: Ctrl-C on the picker or the launcher quits with 130, no traceback, the window title given back')
+
+    def key_then_ctrl_c(*ks):
+        it = iter(ks)
+
+        def key():
+            k = next(it, None)
+            if k is None:
+                raise KeyboardInterrupt
+            return k
+        return key
+    eq(M.cmd_pick(None, key_then_ctrl_c(), [].append, {}, sessions=lambda: RUNS), 130, 'Ctrl-C on the picker')
+    out = io.StringIO()
+    with mock.patch.object(M.sys, 'stdout', out):
+        code = M.cmd_pick(None, key_then_ctrl_c('2'), None, {}, sessions=lambda: RUNS)
+    eq(code, 130, 'Ctrl-C on the launcher')
+    text = out.getvalue()
+    check(M.TITLE_BACK in text and text.endswith('\n') and 'Traceback' not in text, 'the title is written back', text[-200:])
+
+
 if __name__ == '__main__':
     raise SystemExit(report([test_attach_routes, test_run_view_posts_keys, test_list_two_projects,
                              test_attach_number, test_windows_hidden_consoles, test_picker_rows, test_picker_keys,
@@ -502,4 +514,4 @@ if __name__ == '__main__':
                              test_launcher_no_tui_f402a, test_picker_colours, test_copy_link_fallbacks,
                              test_copy_link_daemon_b153, test_launcher_back_b153,
                              test_run_facts_https_link, test_bare_not_a_tty, test_started_by_logged,
-                             test_started_by_tty_b760]))
+                             test_started_by_tty_b760, test_redraw_b890, test_ctrl_c_b889]))

@@ -60,9 +60,9 @@ function conceptButtons(c){
 const NO_CONCEPT='No concept waits for a pick.';
 /* F93: Talk. The sidebar's views, Talk first; its control session: the one this browser remembers while it is
    live, else a live chat titled Talk, else '' (the next send opens one) */
-const NAV=[['talk','Talk'],['home','Home'],['status','Status'],['plan','Plan'],['history','History'],['concepts','Concepts'],['tools','Tools'],['settings','Settings']];
+const NAV=[['talk','Talk'],['home','Home'],['plan','Work'],['concepts','Concepts'],['tools','Tools'],['settings','Settings']];
 /* F124: Agents and Activity are one view now, Status */
-const viewOf=v=>v==='agents'||v==='activity'?'status':v;
+const viewOf=v=>['agents','activity','status','history'].includes(v)?'plan':v;  // F476: Status and History are the Work page
 /* B177: what a reload opens: {v: the view, t: the chat ('' for none), link: the link named it}. hash: the link's #,
    a view (#plan) or a chat or slot (#c3, #s1), which wins over text, the place this tab kept; projects: there is an
    All projects view; starting: the stand-ins ('@cid') of chats still starting. Anything else is Home */
@@ -71,6 +71,7 @@ function placeOf(text,hash,projects,starting){
   if(known(hv))return{v:hv,t:'',link:true};
   const nd=h.match(/^need-([A-Za-z0-9][\w.-]*)$/);if(nd)return{v:'home',t:'',link:true,need:nd[1]};  // F150: an item of Needs you
   if(/^[cs]\d+$/.test(h))return{v:'home',t:h,link:true};
+  const tk=h.match(/^task-([A-Z]\d+[a-z0-9]*)$/);if(tk)return{v:'plan',t:'',link:true,task:tk[1]};  // F482: a task, its sheet open in Work
   let o;try{o=JSON.parse(text||'{}')}catch(e){}
   if(!o||typeof o!=='object')o={};
   const v=viewOf(o.v), t=typeof o.t==='string'?o.t:'';
@@ -87,16 +88,22 @@ function runPill(snap){
 function cardControls(snap){return(snap&&snap.card)||[]}  // C33: ui_model.controls_shown decides
 /* F124: the More… sheet: [{group, items: [{c, label, choices}]}] from the snapshot's controls, in the list's order of
    groups; a Fix up control only while there is something to fix, with a count */
+/* B763b: the group of the everyday controls that have none, and each run control's icon (a name in I) */
+const SHEET_GROUP={stop:'Stop',stop_undo:'Stop',start:'Run',pause:'Run',go_on:'Run',slot_add:'Run',slot_remove:'Run'};
+const SHEET_ICON={stop:'stop',stop_now:'x',stop_undo:'undo',suspend:'clock',shutdown:'alert',start:'play',pause:'pause',go_on:'play',
+  slot_add:'plus',slot_remove:'minus',slots_set:'edit',force:'up',caps_on:'check',upgrade:'down',restart:'history',resume:'play',
+  unclaim:'x',wip_show:'file',wip_restore:'undo',wip_drop:'trash'};
 function controlGroups(snap){
-  const run=(snap&&snap.run)||{}, up=!(snap&&snap.up===false), out=[], shown=(snap&&snap.shown)||[];
+  const run=(snap&&snap.run)||{}, out=[], shown=(snap&&snap.shown)||[];
+  // B763b: of the pairs, the one that fits the run's state, as on the Run card
+  const off=new Set([run.paused?'pause':'go_on',run.stopping?'stop':'stop_undo']);
   for(const g of ['Stop','Run','Fix up']){
     const items=[];
     for(const c of (snap&&snap.controls)||[]){
-      if(c.where!=='run'||c.group!==g||!shown.includes(c.key))continue;
+      if(c.where!=='run'||(c.group||SHEET_GROUP[c.key])!==g||!shown.includes(c.key)||off.has(c.key))continue;
       const choices=c.fix?((snap.fixups||{})[c.fix]||[]):[];
-      items.push({c,label:c.fix?`${c.label} (${choices.length})`:c.key==='suspend'&&run.power==='suspend'?'Take the suspend back':c.key==='shutdown'&&run.power==='shutdown'?'Take the shutdown back':c.label,choices});
+      items.push({c,icon:SHEET_ICON[c.key]||'dot',label:c.fix?`${c.label} (${choices.length})`:c.key==='suspend'&&run.power==='suspend'?'Take the suspend back':c.key==='shutdown'&&run.power==='shutdown'?'Take the shutdown back':c.label,choices});
     }
-    if(g==='Stop'&&up&&!run.stopping){const c=((snap&&snap.controls)||[]).find(x=>x.key==='stop');if(c)items.unshift({c,label:c.label,choices:[]})}
     if(items.length)out.push({group:g,items});
   }
   return out;
@@ -109,8 +116,8 @@ const needsReply=(s,seen)=>!!s.needs_reply||(s.last==='claude'&&(s.at||0)>(seen|
 function chatGroups(rows,o){
   const top=[],quiet=[];
   for(const s of rows||[]){
-    const q=o.quiet>0&&!(o.pins||[]).includes(s.name)&&!s.renamed&&s.name!==o.up&&s.at>0
-      &&o.now-s.at>o.quiet&&!needsReply(s,(o.seen||{})[s.name]);
+    const q=s.closed||o.quiet>0&&!(o.pins||[]).includes(s.name)&&!s.renamed&&s.name!==o.up&&s.at>0
+      &&o.now-s.at>o.quiet&&!needsReply(s,(o.seen||{})[s.name]);  // B859: one closed for being idle rests in Quiet
     (q?quiet:top).push(s);
   }
   return{top,quiet};

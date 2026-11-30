@@ -32,6 +32,13 @@ from agent_runner import box_font, plat, session_theme
 # menu; while words are selected a bare move is not sent (it would drop them), and Ctrl+C or Cmd+C copies them (a held key
 # once) and is no interrupt. Not the login's.
 # The box font is loaded before xterm.js measures its glyphs (and, when it was late, they are measured again).
+# B883: and the terminal is fitted again then, and whenever its box changes size (a frame shown after it was hidden), so
+# the session (Copilot CLI's prompt) draws for the columns the box shows, not those of a first, wrong measure.
+# B887a: a tab in the session's output (a pasted prompt Copilot CLI echoes highlighted) moves the cursor without painting,
+# so its cells kept the page's background, dark boxes in the highlight: tabFill puts an erase of 8 cells (ESC [ 8 X,
+# painted in the current background) ahead of each tab.
+# B887b: any font that comes late (not only the box font) has its glyphs measured again and the terminal fitted again
+# (remeasure), so the columns the session wraps its answer at are those the box shows: no line spills on with a stray indent.
 HEAD = '''<meta name="referrer" content="no-referrer"><style>
 __FONT__:root{--ar-bg:__BG__} html,body{overscroll-behavior:none;touch-action:none;background:var(--ar-bg)!important}
 #terminal-container{margin:0!important} #terminal-container .terminal{padding:__PAD__!important;height:100%!important;box-sizing:border-box}
@@ -72,9 +79,12 @@ s.onmessage=function(e){if(me!==turn)return;heard=Date.now();
 var what=new Uint8Array(e.data)[0];
 if(what===48){if(!out){out=Date.now();if(drew)window.term.write('\\x1bc');drew=true}
 clearTimeout(quiet);if(!done)quiet=setTimeout(look4,out&&Date.now()-out>700?0:Math.max(150,250-(Date.now()-at)))}
+if(what===48)e={data:tabFill(e.data)};
 else if(set)return;
 else if(what===50){set=true;setTimeout(window.arLook,0)}
 line.dispatchEvent(new MessageEvent('message',{data:e.data}))};
+function tabFill(d){var b=new Uint8Array(d), n=0, i, j;for(i=1;i<b.length;i++)if(b[i]===9)n++;if(!n)return d;
+var o=new Uint8Array(b.length+n*4);for(i=0,j=0;i<b.length;i++){if(i&&b[i]===9){o.set([27,91,56,88],j);j+=4}o[j++]=b[i]}return o.buffer}
 function look4(){var t=window.term;if(me!==turn||!t)return;
 t.write('',function(){if(me!==turn||done)return;var b=t.buffer.active, y=t.rows, low=Date.now()-out>1500?0:y-8, text=false;
 while(y--){var l=b.getLine(b.baseY+y);if(l&&l.translateToString(true).trim()){text=true;if(y<low)break;done=true;requestAnimationFrame(function(){if(me===turn)tell({state:'drawn'})});return}}
@@ -85,7 +95,12 @@ keep:function(){var t=window.term, rows=t&&t.element&&t.element.querySelector('.
 var k=document.createElement('div'), s=document.createElement('div');k.id='ar-kept';k.setAttribute('aria-hidden','true');k.className=t.element.className;
 s.className='xterm-screen';s.style.cssText=rows.parentNode.style.cssText;s.appendChild(rows.cloneNode(true));k.appendChild(s);return k},
 show:function(k){var o=document.getElementById('ar-kept'), c=document.getElementById('terminal-container');if(o===k)return;if(o)o.remove();if(k&&c)c.appendChild(k)}};
-document.fonts.load('13px ar-box','\\u2500').then(function(){var t=window.term;if(t)t.options.fontFamily+=',monospace'});
+function refit(){var t=window.term;if(t&&t.fit&&t.element&&t.element.offsetWidth)t.fit()}
+document.fonts.load('13px ar-box','\\u2500').then(function(){var t=window.term;if(t){t.options.fontFamily+=',monospace';requestAnimationFrame(refit)}});
+function remeasure(){var t=window.term;if(!t)return;var f=t.options.fontFamily;t.options.fontFamily=f+',serif';t.options.fontFamily=f;requestAnimationFrame(refit)}
+if(document.fonts.addEventListener)document.fonts.addEventListener('loadingdone',remeasure);
+var fitting=0;addEventListener('load',function(){document.fonts.ready.then(remeasure);var c=document.getElementById('terminal-container');
+if(c&&window.ResizeObserver)new ResizeObserver(function(){clearTimeout(fitting);fitting=setTimeout(refit,60)}).observe(c)});
 addEventListener('wheel',function(e){var px=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1);
 if(!own&&!e.ctrlKey&&e.isTrusted&&parent.feedTake&&parent.feedTake(px)){e.preventDefault();e.stopImmediatePropagation()}},{capture:true,passive:false});
 function ours(e,paste){try{if(parent.feedTyped&&parent.feedTyped(e,paste)){e.preventDefault();e.stopImmediatePropagation()}}catch(x){}}

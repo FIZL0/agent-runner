@@ -1,6 +1,6 @@
 function chatRow(s,quiet){
   const n=s.name,u=S.undo,gone=!!(u&&u.names.includes(n)),cls=[S.thread===n&&!gone?'on':'',S.sel.includes(n)?'sel':'',gone?'gone':''].join(' ');
-  if(S.ren&&S.ren===n)return `<form class="renform" data-renform data-k="chat:${esc(n)}"><input data-f="ren" aria-label="The chat's name" maxlength="80" autocomplete="off"><button class="icon" type="button" data-rencancel aria-label="Cancel rename" title="Cancel rename">${I.x}</button></form>`;  // F129, F446
+  if(S.ren&&S.ren===n)return `<form class="renform" data-renform data-k="${esc(chatKey(n,S.rowKeys))}"><input data-f="ren" aria-label="The chat's name" maxlength="80" autocomplete="off"><button class="icon" type="button" data-rencancel aria-label="Cancel rename" title="Cancel rename">${I.x}</button></form>`;  // F129, F446
   const due=!gone&&replyDue(s);  // F128
   const row=`<button class="thread ${cls}" ${gone?'':`data-thread="${esc(n)}" title="Double-click to rename"`}>${s.state==='live'?'':'<span class="off" title="not running"></span>'}<span class="t"><span class="tt">${esc(chatTitle(s))}</span></span>${due?'<span class="bdot" role="img" aria-label="needs your reply" title="needs your reply"></span>':''}</button>`;
   const btn=gone?(u.bar?'':`<button class="del undo" data-undo>Undo</button>`):
@@ -8,7 +8,7 @@ function chatRow(s,quiet){
   const pinned=chatPins().includes(n), pin=gone?'':`<button class="pin${pinned?' on':''}" data-pin="${esc(n)}" aria-pressed="${pinned}" aria-label="${pinned?'Unpin':'Pin'} this chat" title="${pinned?'Unpin':'Pin'} this chat">${I.pin}</button>`;
   const on=!gone&&S.rowOpen===n, menu=gone?'':on?`<span class="rowacts" role="group" aria-label="This chat"><button data-ren="${esc(n)}" aria-label="Rename this chat">${I.edit}</button><button class="${pinned?'on':''}" data-pin="${esc(n)}" aria-pressed="${pinned}" aria-label="${pinned?'Unpin':'Pin'} this chat">${I.pin}</button><button data-del="${esc(n)}" aria-label="Delete this chat">${I.trash}</button></span>`:
     `<button class="rowmenu" data-rowmenu="${esc(n)}" aria-expanded="false" aria-label="More for this chat">${I.dots}</button>`;  // F187
-  return `<div class="crow${quiet?' quiet':''}${pinned?' pinned':''}${on?' open':''}" data-k="chat:${esc(n)}" ${gone?'':`data-crow="${esc(n)}"`}>${row}${pin}${btn}${menu}</div>`;
+  return `<div class="crow${quiet?' quiet':''}${pinned?' pinned':''}${on?' open':''}" data-k="${esc(chatKey(n,S.rowKeys))}" ${gone?'':`data-crow="${esc(n)}"`}>${row}${pin}${btn}${menu}</div>`;
 }
 /* F187: on touch, the chat row opened by its three dots: one at a time, its buttons in the row, Delete in the dots' place.
    A tap anywhere else only closes it, and so do Esc, one of its buttons and the drawer closing */
@@ -43,10 +43,18 @@ function chatBar(){
 /* F118: a delete is final once the person clicks anything but Undo (or leaves the page): only then is it sent */
 function finalDelete(){
   const u=S.undo;if(!u)return;S.undo=null;
+  const was=S.snap.sessions.slice(), open=[S.thread,S.ctx];
   if(u.names.includes(S.thread)){S.thread=null;S.ctx=null}
   S.snap.sessions=S.snap.sessions.filter(s=>!u.names.includes(s.name));
+  S.delGone=[...new Set([...(S.delGone||[]),...u.names])];  // B876: a snapshot taken before the delete keeps them off
+  const back=()=>{S.delGone=(S.delGone||[]).filter(n=>!u.names.includes(n));  // in their places, the open chat open again
+    const have=new Set(S.snap.sessions.map(s=>s.name)), put=was.filter(s=>u.names.includes(s.name)&&!have.has(s.name));
+    S.snap.sessions=[...S.snap.sessions,...put].sort((a,b)=>{const i=was.findIndex(s=>s.name===a.name),j=was.findIndex(s=>s.name===b.name);return (i<0?1e9:i)-(j<0?1e9:j)});
+    if(!S.thread&&u.names.includes(open[0])){S.thread=open[0];S.ctx=open[1]}
+    render(true)};
+  const fine=()=>setTimeout(()=>{S.delGone=(S.delGone||[]).filter(n=>!u.names.includes(n))},10000);  // stale snapshots are long past by then
   fetch(tq('act'),{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'delete_chats',args:{names:u.names}})})
-    .then(r=>r.json()).then(j=>{if(!j.ok)actFailed(j,'The delete did not work')}).catch(e=>toast(`Could not reach the run page: ${plainErr(e)}`,true));
+    .then(r=>r.json()).then(j=>{if(j.ok)fine();else{back();actFailed(j,'The delete did not work')}}).catch(e=>{back();toast(`Could not reach the run page: ${plainErr(e)}`,true)});
   render(true);
 }
 /* B213, B768: the file picker just closed: the top bar's + Task and + Chat take no press for a second, so a double press in the picker cannot land on one */

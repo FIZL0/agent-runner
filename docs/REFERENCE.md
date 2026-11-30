@@ -64,7 +64,7 @@ plan/TODO.md ──pick──▶ slot N: git worktree ~/runs/<repo>/sN on task/<
 Every session the run starts (each slot, each control session) runs hidden: a terminal with no
 window, the same way on every OS (0.60.0 removed tmux and `[run] mux`; a leftover `mux` key is ignored with one
 warning). You watch and steer it through `agent-runner attach` (the run view), `attach sN` (the session's own terminal),
-`agent-runner ui` and the run page, Remote Control (claude.ai/code and the Claude apps, with `[run] remote_slots`),
+the run page, Remote Control (claude.ai/code and the Claude apps, with `[run] remote_slots`),
 `agent-runner status`, the slot's log `.runner/slotN.log` and control sessions; `plan tell <ID> "…"` types into it. On
 Linux and macOS it is a pseudo-terminal from Python's standard library (`pty`), 200 columns by 50 rows, and its output
 goes to the slot log. On Windows 10 1809 and later it is a ConPTY pseudo-console (stdlib `ctypes`), also 200 by 50, and
@@ -87,7 +87,7 @@ over 24,000 characters (a Windows command line holds 32,767) is handed over as a
 
 ### In the background
 
-At a terminal, bare `agent-runner` opens the run picker: one row per run on this device, the current folder's project first. Picking a row opens its launcher, the second screen, and never starts a run by itself; a run that is not up shows `not running · N tasks left`, and `s` there starts it as the background run below, from that project's checkout (logged as started by picker). The launcher then shows the run up with its link, or the error. No pick, and none of `w`, `t`, `c` or Enter, starts a run. For a run not up, `w` opens its run page through the page-only process (see The run app): it starts that process if none serves, and starts no run. `c` copies the page's link while one serves (Runner Home's /p/KEY/ when Home routes the project, else its own address), else it says `no run page yet`. Where there is no TUI (Windows; also no tmux, `tui.refusal`) the launcher has no `t`, shows the reason in a dim line and the link, and Enter opens the run page as `w` does (its key line says `⏎ open the run page`); elsewhere Enter is the terminal UI.
+At a terminal, bare `agent-runner` opens the run picker: one row per run on this device, the current folder's project first. Picking a row opens its launcher, the second screen, and never starts a run by itself; a run that is not up shows `not running · N tasks left`, and `s` there starts it as the background run below, from that project's checkout (logged as started by picker). The launcher then shows the run up with its link, or the error. No pick, and neither `c` nor Enter, starts a run. For a run not up, Enter opens its run page through the page-only process (see The run app): it starts that process if none serves, and starts no run. `c` copies the page's link while one serves (Runner Home's /p/KEY/ when Home routes the project, else its own address), else it says `no run page yet`. Enter opens the run page (its key line says `⏎ open the run page`); the launcher has no terminal UI.
 
 Without a terminal (and in a slot), bare `agent-runner` starts the run where no terminal shows it and returns within seconds: a detached process
 (`plat.spawn_detached`: `agent-runner run`, its output in `.runner/background.out`), its slots hidden (see above). The
@@ -196,6 +196,15 @@ task to fix X" (it files it with `plan add`), "do X now" (it uses `take`, never 
   those started from the apps' control server, are not told; events older than a day are dropped; a run must be up. Not tried
   with real Claude sessions: typed-in delivery, a message arriving mid-turn, and how the transcript records it were tested
   only against made-up transcripts.
+- **Decided chats close** (F209b): when the person settles an item for good from the run page, the TUI or a pick link
+  (plan drop, confirm or approve, so also an answer or option button and `sheet`), the chats about it are closed in place
+  of being told: the process ends, the transcript stays (listed as closed, Resume brings it back), and run.log says
+  `control 4: closed, R81 was dropped by the person`. Shelve, revise, change (a No) and the rest type the line as before, as
+  does a decision made in a chat, by an agent or by the run. A chat stays open and is told when the person spoke last,
+  its last message asks another DECIDE, a background task or a take it started runs, a message is held, a question
+  dialog is up, it is about another item still under Needs you, or the person renamed it (run.log: `kept open, … but
+  <why>`); a chat whose turn is under way is looked at again once the turn ends. The event is marked before the close,
+  so a restarted run closes nothing twice.
 - **Their settings**: every control session, and the control server, gets `.runner/control-settings.json`
   with `--settings`: a SessionStart hook that runs `agent-runner control --brief`, which prints the control
   brief (so a resumed or compacted session gets it again). They run on `[models] control` with every tool
@@ -234,7 +243,7 @@ task to fix X" (it files it with `plan add`), "do X now" (it uses `take`, never 
   `.runner/run-page-copy.url`; never through a control session. After 3 failed publishes in a row
   the copy stops for that run. The copy is read-only, with each chat as a session link.
   `"always"` lists every slot as its own entry, "<task title> · <repo> s2 · B646", and keeps no copy. An old `remote_slots = true` with `sessions = "each"` reads as `"always"`, any other old `true` as `"open"`.
-- **`remote = "auto"`, the default**, is on when Remote Control can work: Claude Code on a claude.ai login.
+- **`remote = "auto"`** is on when Remote Control can work: Claude Code on a claude.ai login.
   It is off, with one `run.log` line saying why (`remote control off: …`), when
   `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` is set, `CLAUDE_CODE_USE_BEDROCK`, `_VERTEX` or
   `_FOUNDRY` is set, `ANTHROPIC_BASE_URL` names a host other than api.anthropic.com, or Claude Code's
@@ -276,8 +285,11 @@ last address in `X-Forwarded-For`, read from a loopback peer only, so another pr
 Home's links put the https address first, and only while `tailscale status --json` says BackendState Running; otherwise the plain http links are given, with no error. `home status`, `home install` (and its QR code, which holds the https
 link when there is one) and a run's link through Home (`/p/<project>/`) list a Tailscale Serve https address for
 Home's port first, then http by hostname and LAN address; Talk's mic and dictation need https. With no Tailscale
-Serve for Home (and Tailscale connected), `home install` offers (in a terminal, y/n) to run `tailscale serve --bg --https=8771
-http://127.0.0.1:8770` (Home's port plus one), or prints that command. Home's page
+Serve for Home, `home install` runs `tailscale serve --bg --https=8771 http://127.0.0.1:8770` (Home's port plus
+one) without asking, as runs do, when Tailscale is connected and port 8771 is free; otherwise it prints
+`http only (<why>)` (F461). Then, in a terminal only (skipped when stdin is no tty, or `tailnet` is trusted
+already), it asks once, y/N, default No, whether devices on the tailnet may open Home and run pages without the key
+(`home trust add tailnet`), warning that anyone on the tailnet can then do everything the page does. Home's page
 is now the run app itself: at `/` it is the Overview, Needs you over all projects, then a card per project with one
 main button (Start run or Open) and a … sheet for the rest (Pause or Go on, Slots, Stop and Unlist; the last two ask first), plus
 a + Project button and Devices. Projects with a run up (running, idle or paused) come first, then
@@ -291,11 +303,36 @@ ETag and `private, no-cache`, so a switch back to a project gets a 304 with no b
 This is the same on the run page, through Runner Home's `/p/KEY/`, on Home's own page and on the page Home shows for a
 project with no run up. The run page's other answers stay `no-store`, and `/events` is never compressed.
 
+`/events` sends a snapshot (`data:` only) when it changes and, after 15 s with no change, a ping (`event: ping`, data
+`1`), which Runner Home passes as it comes. The page counts both as heard: with nothing heard for 33 s (about two pings,
+a socket that died quietly) it closes that stream and dials again, showing the lost-connection bar if no answer comes in
+8 s; shown again, back from the browser's page cache or online, it dials at once unless something came in the last 5 s.
+One stream is open at a time. An error drawing a snapshot is logged in the browser console (B838).
+
 On a phone's Home Screen: add the app from Home's link. Home's root is the app's scope, so a move between projects stays in it. It opens on the project it was added
 from, or on the Overview if it was added from Home. An icon added before this change: remove it and add it again once,
 since iOS may keep the old scope. The manifest and icon hold the token the link has, so whoever has the manifest has it
 already. A run's own address (no Home, or its own `web_port`) is an app of its own; its project name leads to Home's
 address, another origin, which iOS opens outside the app.
+
+Notifications (F524, `web_push.py`): Settings > Notifications > Turn on notifications subscribes this device to Web Push for
+its project (on an iPhone, iOS 16.4+, only in the app added to the Home Screen, after that tap). A push comes when an
+item lands under Needs you (a task that blocks is one) or a task finishes, with its plain line; a tap opens that item.
+None comes while the app is in view: the page says so every 30 s (`POST push/seen`). The VAPID key pair is made once
+and kept with the subscriptions in `<notes>/web-push.json`; the page gets the public key only (`GET push/key`), and a
+subscription the push service says is gone (404, 410) is dropped. The service worker is `sw.js`, under the project's
+own path. Standard library only: the encryption (RFC 8291) and the VAPID signature (RFC 8292) are written out there.
+Runner Home's Settings have Notifications too: Home serves its own `sw.js`, `push/key`, `push/subscribe` and
+`push/seen`, keeps its keys and subscriptions in `<config>/home-web-push.json`, and every 15 s looks at the snapshot of
+each project whose run is up; a push names the project and opens its item in that project's app (`p/KEY/#item`).
+The first time the run app or Runner Home opens installed (display-mode standalone) with no push subscription, a
+one-time card asks "Turn on notifications?" (F524a, `pushCard()`): Turn on asks the permission after that tap, Not now
+is kept in localStorage (`pushCardNotNow`) and the card never shows again.
+
+`run notify "<line>"` (F540) pushes one line, from any agent or provider, to every device subscribed on the run's page
+or Runner Home; a tap opens the run page. With no device subscribed it prints `Cannot notify: no device has
+notifications on …` and exits 1. Control sessions use it for "notify me when …" (`guide watch`) and what the person
+asked to hear.
 
 Runner Home restarts itself when agent-runner's package files change on disk (an upgrade or a clone's pull, same
 version or not), once the change holds over two 5 s looks. It re-execs in place, never while a request or terminal
@@ -329,7 +366,7 @@ The run's printed addresses (the run log and `agent-runner status`) end with a l
 
 - **Talk.** The first view in the sidebar, for running the run hands-free: tap the mic, speak, and the
   reply is read aloud (the browser's own speech recognition; the reading is run speech when an engine is installed, else the browser's own). The speaker button left of the
-  mic turns reading aloud on and off; while a reply is read it is the stop (stop icon, "Stop speaking"), and a tap ends that
+  mic turns reading aloud on and off (on: accent colour and ring; a toast says which); turned on with a reply there, it reads the last reply in that tap. While a reply is read it is the stop (stop icon, "Stop speaking"), and a tap ends that
   reading, while replies still waiting keep their play buttons. The mic button keeps its mic icon and is never a stop: a press
   on it while a reply is read cuts the sound at once and listens in that same press (Tap and Hold), and a reply cut that way
   does not start again by itself. The line over the mic says "Speaking…" while a reply is read, and the typing mode's box row
@@ -380,10 +417,11 @@ The run's printed addresses (the run log and `agent-runner status`) end with a l
   opens it and no longer renames.
 - **State.** Every page's top bar has the run's state: Running, Paused, Stopping, Caps forced or Not up. A tap on it
   opens Status.
-- **New version.** The page never reloads by itself. When the run serves another page than the open one (the snapshot's `page` is the page's fingerprint, `PAGE_PRINT`), a popup (`newsDraw()`) says "A new version of this page is ready" with Refresh and Later; Later holds for that page in this tab. Refresh keeps drafts, the outbox, setting fields, attachments and the concept box, and waits, saying why, while the mic listens, an attachment uploads, a device form is open or the browser cannot keep what is written. When a person must restart the run on newer code (`restart_needed`: `[run] auto_upgrade` off, a breaking version, Windows), the popup says "A new version is ready. Restart the run to use it." with Restart the run (asks first) and Later; on Windows there is no control, so stop the run and start it again. A run from a source checkout (a clone with `.git` beside `agent_runner/`) with `[run] auto_upgrade` on restarts itself as soon as main's `agent_runner` tree differs from the one it started on, at the first tick with no merge under way and no `on_exit` running. While that restart is due, no new merge starts (see Stopping a run below). It keeps its slots and adopts its sessions. It does not while the checkout is on another branch than main or master, or has uncommitted edits to `agent_runner`; never for a breaking version, never on Windows, and not while stopping.
+- **New version.** When the run serves another page than the open one (the snapshot's `page` is the page's fingerprint, `PAGE_PRINT`), the page, the project pages and Home alike, reloads by itself (`selfReload()`, F207) once nothing would be lost or cut off: no finger or pointer down, no scroll or animation under way, no sheet, popup or selection open, nothing read aloud, no text box in focus, no message in the outbox, and nothing Refresh would wait for. It comes back to the same view, chat and scroll place, with no toast, and it reloads by itself once per page fingerprint in a tab, so it never loops; a hidden tab reloads as it is shown again. Until then a popup (`newsDraw()`) says "A new version of this page is ready" with Refresh and Later; Later holds for that page in this tab, and it does not reload by itself. Refresh keeps drafts, the outbox, setting fields, attachments and the concept box, and waits, saying why, while the mic listens, an attachment uploads, a device form is open or the browser cannot keep what is written. When a person must restart the run on newer code (`restart_needed`: `[run] auto_upgrade` off, a breaking version, Windows), the popup says "A new version is ready. Restart the run to use it." with Restart the run (asks first) and Later; on Windows there is no control, so stop the run and start it again. A run from a source checkout (a clone with `.git` beside `agent_runner/`) with `[run] auto_upgrade` on restarts itself as soon as main's `agent_runner` tree differs from the one it started on, at the first tick with no merge under way and no `on_exit` running. While that restart is due, no new merge starts (see Stopping a run below). It keeps its slots and adopts its sessions. It does not while the checkout is on another branch than main or master, or has uncommitted edits to `agent_runner`; never for a breaking version, never on Windows, and not while stopping.
 - **Status.** One scroll of four sections: Run (the Run card: state, notices and the everyday controls; slots change there), Working (a row per slot, idle ones too), Merging (the tasks that merge now, also after their slot went on) and Usage. Landed lately, releases, the run log with its Since chips and the + Slot button are not on it (History has the landed tasks and the log, Plan the releases). Each agent row opens in place, one open row per list (`S.taskOpen.working`, `.merging`; the options are in STYLE.md's Agent row). The Run card has the everyday controls (slots,
-  pause, stop); More… opens the rest in a sheet, each with its key in `agent-runner ui`: Stop (stop now, suspend, shut
-  down), Run (set slots, force, upgrade, restart) and, while there is something to fix, Fix up (resume a cut-off task,
+  pause, stop); More… opens a sheet of every run control shown now, each with its icon on the left and its key in
+  `agent-runner ui` on the right (B763b): Stop (stop or take the stop back, stop now, suspend, shut down), Run (slot +1
+  and -1, set slots, pause or go on, force, upgrade, restart; Start the run while none is up) and, while there is something to fix, Fix up (resume a cut-off task,
   release stale claims, the main-checkout edits a merge moved aside). Stop now, suspend, shut down, upgrade, restart
   and dropping edits ask first, in place; in `agent-runner ui` the key is pressed twice. Restart (`key restart`)
   re-execs the run between merges so that it reads the settings that apply on the next run again; its tasks keep going.
@@ -391,9 +429,14 @@ The run's printed addresses (the run log and `agent-runner status`) end with a l
   Start the run and Fix up, Force and Caps back on by run state, Fix up only with something to fix) and `card` (the Run
   card's everyday keys). Each session row has `task_controls` (`ui_model.task_controls_on`, off while merging or in a
   control session). The TUI's control rows are `ui_model.CONTROL_ROWS`.
-- **Settings.** The run app's Settings page: about 24 everyday settings in Speed and limits, Landing work, Models and Chats, each with its control on its row. The rest sit behind Advanced, and commands, paths, patterns and rules behind Project file, read only ("Ask a chat to change it"). Each setting has a home: this device saves to `runner.local.toml`, or everyone saves to `runner.toml`, when Save is pressed. The changes for everyone are committed alone on the shared branch and pushed as a plan edit is; it never queues a task. It waits up to 60 s for a merge landing in the main checkout (not one still in its test gate). Saves that come together are one commit. Nothing is changed, and it says so, when runner.toml has uncommitted edits, another branch is out in the main checkout, or a merge or rebase is under way there. A failed push says `saved here, not pushed: why`. With `[run] approve` it is pushed with the next approved change. A runner.toml that git ignores, or one outside the repo (`AGENT_RUNNER_CONFIG`), is written without a commit; with no runner.toml, one is made. Changes do not save as they are made: each changed row says "Not saved yet", and the Settings bar at the foot of the page says "N changes not saved" with Undo (drops them) and Save (writes them all). After a Save it says "N changes saved" with Undo (puts the earlier values back, unset ones included; one changed since by something else is left and said) and a close x. Unsaved changes are kept per browser when the page is left or reloaded. Typed text counts as it is typed. When this device's runner.local.toml overrides the key, the row says "This device overrides everyone's (value)" and the run is not told. The other home is in the row's More…. A value set on this device wins and is what the row edits. Changed lists what differs from its default, with Reset, and the lines the run ignores or moved. Dependent rows show with their parent (`approve_wait` and `approve_batch` with `approve` on). Release by itself has two controls on a line under its description: Every (Off, 5, 10, 20 tasks; a count of your own already set is kept and shown) and When idle (a switch). Changing one keeps the other, and both off writes `false`. Audit by itself has an On switch, and while it is on, Every (25, 50, 100 tasks; a count of your own is kept and shown; `true` shows as 50); off writes `false`. Search finds names, descriptions and code names. Find a setting is cleared when Settings is left for 5 minutes or more (another view, a thread, or the page hidden; the time away goes on over a Refresh of the page), and a shorter trip keeps it; the Changed filter and unsaved words in other fields stay (F204b). A "N changes wait for a restart" card counts only the settings that apply on the next run (`[run] web`, `web_port`, `web_https`, `home`, `notes`; `[plan] dir`, `repo`; `[git] master_branch`, `no_push`, `pr`) and has Restart the run; the others apply now. `agent-runner settings` still prints the developer notes. The words the page shows are in `agent_runner/setting_words.py`. Under Advanced > This machine, Claude Code program (`[run] agent`) is a picker of the Claude Code programs found on this machine (PATH, then ~/.local/bin, ~/.claude/local, /opt/homebrew/bin, /usr/local/bin; a link to the same file is listed once), each with its name, version and path, and a pick waits in the Settings bar until Save. A kept value that is wrong stays listed, marked not found, with the reason; Other path… takes a wrapper, checked by the save as before (a wrapper is not started to ask its version). Below it, Providers lists claude, copilot, codex, gemini, ollama and those in `[models.providers]`, each with its login (logged in and where it is kept, or the `run login` command; claude's own login is not checked; never a secret) and a Log in or Log in again button (claude's opens the existing Log in again sheet; ollama and local ones have none), and says Provider in Models picks one for every model, and a model set as provider:model keeps its own; "Show the model settings" lists those settings.
-- **Home.** The person's view, in this order: a greeting; Talk, one full-width accent button (at least 56px) that opens Talk in the page without a reload and never starts the mic; the message box, with no dictation button (open chats and new chat views keep theirs); a ttyd notice when there is one; shortcut chips: Last chat (the chat with the newest activity, pinned or not; absent with no chat), Add a task, Pause or Go on (the one that fits; none with no run up; while being sent it shows busy, with its outbox stand-in under the chips) and Since my last look; then
-  Needs you (each item is one short card: what is wanted and where, in everyday words, its title, at most two lines of
+- **Settings.** The run app's Settings page: about 24 everyday settings in Speed and limits, Landing work, Models and Chats, each with its control on its row. The rest sit behind Advanced, and commands, paths, patterns and rules behind Project file, under Project only, each edited on its row too (F448b): a list or table is a text box as wide as the row, one item per line; a risky key says what a change does once changed, and a key that cannot change now (F448a's checks) shows its value and the reason instead of a control. Every open row has More… and "Ask a chat to change it". Each setting has a home: this device saves to `runner.local.toml`, or everyone saves to `runner.toml`, when Save is pressed. The changes for everyone are committed alone on the shared branch and pushed as a plan edit is; it never queues a task. It waits up to 60 s for a merge landing in the main checkout (not one still in its test gate). Saves that come together are one commit. Nothing is changed, and it says so, when runner.toml has uncommitted edits, another branch is out in the main checkout, or a merge or rebase is under way there. A failed push says `saved here, not pushed: why`. With `[run] approve` it is pushed with the next approved change. A runner.toml that git ignores, or one outside the repo (`AGENT_RUNNER_CONFIG`), is written without a commit; with no runner.toml, one is made. Changes do not save as they are made: each changed row says "Not saved yet", and the Settings bar at the foot of the page says "N changes not saved" with Undo (drops them) and Save (writes them all). After a Save it says "N changes saved" with Undo (puts the earlier values back, unset ones included; one changed since by something else is left and said) and a close x. Unsaved changes are kept per browser when the page is left or reloaded. Typed text counts as it is typed. When this device's runner.local.toml overrides the key, the row says "This device overrides everyone's (value)" and the run is not told. The other home is in the row's More…. A value set on this device wins and is what the row edits. Changed lists what differs from its default, with Reset, and the lines the run ignores or moved. Dependent rows show with their parent (`approve_wait` and `approve_batch` with `approve` on). Release by itself has two controls on a line under its description: Every (Off, 5, 10, 20 tasks; a count of your own already set is kept and shown) and When idle (a switch). Changing one keeps the other, and both off writes `false`. Audit by itself has an On switch, and while it is on, Every (25, 50, 100 tasks; a count of your own is kept and shown; `true` shows as 50); off writes `false`. Search finds names, descriptions and code names. Find a setting is cleared when Settings is left for 5 minutes or more (another view, a thread, or the page hidden; the time away goes on over a Refresh of the page), and a shorter trip keeps it; the Changed filter and unsaved words in other fields stay (F204b). A "N changes wait for a restart" card counts only the settings that apply on the next run (`[run] web`, `web_port`, `web_https`, `home`, `notes`; `[plan] dir`, `repo`; `[git] master_branch`, `no_push`, `pr`) and has Restart the run; the others apply now. `agent-runner settings` still prints the developer notes. The words the page shows are in `agent_runner/setting_words.py`. Under Advanced > This machine, Claude Code program (`[run] agent`) is a picker of the Claude Code programs found on this machine (PATH, then ~/.local/bin, ~/.claude/local, /opt/homebrew/bin, /usr/local/bin; a link to the same file is listed once), each with its name, version and path, and a pick waits in the Settings bar until Save. A kept value that is wrong stays listed, marked not found, with the reason; Other path… takes a wrapper, checked by the save as before (a wrapper is not started to ask its version). Below it, Providers lists claude, copilot, codex, gemini, ollama and those in `[models.providers]`, each with its login (logged in and where it is kept, or the `run login` command; claude's own login is not checked; never a secret) and a Log in or Log in again button (claude's opens the existing Log in again sheet; ollama and local ones have none), and says Provider in Models picks one for every model, and a model set as provider:model keeps its own; "Show the model settings" lists those settings. In Landing work, Working branch (`[git] master_branch`, the branch finished work is applied to and tasks start from) is a pick of the local branches, with Found by itself (the branch it finds) first; a pick that cannot be saved says why under it, a changed pick says what Save does and that it applies once the run restarts (F447a).
+- **Home.** The person's view, in this order: a greeting; Talk, one full-width accent button (at least 56px) that opens Talk in the page without a reload and never starts the mic; the message box, with no dictation button (open chats and new chat views keep theirs; F196f: what it sends starts a new chat the way + does: `new_control` through the outbox without waiting, one stand-in opened in place that reads Starting the chat…, and the answer's name turns that row into the chat's own); a ttyd notice when there is one; shortcut chips: Last chat (the chat with the newest activity, pinned or not; absent with no chat), Add a task, Pause or Go on (the one that fits; none with no run up; while being sent it shows busy, with its outbox stand-in under the chips) and Since my last look; then
+  Needs you (B832: first, each live chat whose last answer ends on a DECIDE line, at once, before the run files it:
+  its question, the chat's name and how long ago, its option buttons (none for a question without a bracket), an answer box
+  and Chat, which opens the chat; an option waits 5 s with Undo and goes to the chat as its question card sends it, typed
+  words go as a message; the row goes once answered or the chat moves on, a message about the question keeps it, and once
+  the run files it only the filed item shows. Counted in Home's count; snapshot `chat_needs`, read from the transcript read
+  each chat's row makes. Nothing is written to the plan. Then each item is one short card: what is wanted and where, in everyday words, its title, at most two lines of
   what to do, and Press for details; a DECIDE's heading is its question, its task's title small under it, then its
   background: two lines on the card, whole paragraphs in the sheet and `agent-runner ui`; its answer buttons sit below
   it, Later to shelve it, Chat to open a new chat that shows the
@@ -460,21 +503,12 @@ words never show. `/terminal/NAME` says
 - **Plan.** The queue in plain words (a row folds open to `plan ID`'s text, with Chat), a Parked group (the parked tasks, then the shelved ones with Bring back and Drop; shown when there is either), and Add a task. A Find a task field at its top (Plan search, `GET /plan-search?q=WORDS`, read-only) finds tasks by words or task id over open, parked and done tasks, in any case and order; all words must match, and with text in it the matches replace the groups, best first, until the x clears it. Tasks are not
   edited here directly: ask in a chat. A task that waits for a shared tool reads `waits for iPhone 15, held by F389, 12 min` on its row (### Shared tools). With no run up, a queued task that nothing else keeps reads `Waits for the run to start` on its row (`goes first` when critical). A task no slot runs but which is under way reads `Taken by the chat <name>` (a button that opens that chat), `Taken by a chat that has ended`, `Taken by hand`, `Merging` or `Waits to resume` on its row; the record is `taken-by.json` in the take worktree's git folder (agent_runner/taken_by.py), removed with the worktree, and a chat counts as the same one after /clear and after a reopen, but a later chat with the same number is not it. Tasks taken before this version, from a terminal or by a slot's agent, read `Taken by hand`. A queue row's three dots open its menu: hold, to the top, and remove with Undo.
 - **History.** The NAV row's History (`#history`, right after Plan): one scroll with a sticky Find in history field (`.planq`). Typing filters the page's own rows at once (id and title, and run log lines) and asks `plan-search` for done tasks older than those: one the event log says landed is under Landed or Releases with its time (`at`, `release` on the hit), any other under Done with no time. Landed: up to the newest 60 `lately` rows that are landings, a task once with its newest landing, "part landed" said for a part. Releases: the past ones, newest 20 (`past_releases`); with Manage releases off the section goes and a release landing is an ordinary landed row. Run log: newest first, with the Since my last look and Since yesterday chips. A Landed or Releases row opens in place (one per list) to when it landed and its whole text, then What changed (starts a new chat at once that reads the task's commits), Report a problem (a new chat view whose first message names the landed task and asks for the cause and a bug task) and Chat last. Older links (`#status`, `#agents`, `#activity`) open what they did.
-- **Concepts.** Each concept with a button per option (taken from its page's headings, by `ui_model.concept_options`; `ui_model.concept_page` builds the page), plus Chat and View, with no New chat button (the TUI's N still starts one at once). A concept's page itself has no answer buttons: the guide and the K brief (`brief.CONCEPT_PROMPT`) no longer have an agent run `pick-links` (the Claude app's buttons did not work); the person picks here, in Needs you, or in the chat. The New concept button (also on Home, beside Add a task) opens an empty New chat view for a new concept.
+- **Concepts.** Each concept with a button per option (taken from its page's headings, by `ui_model.concept_options`; `ui_model.concept_page` builds the page), plus Chat and View, with no New chat button (the TUI's N still starts one at once). A concept's page itself has no answer buttons: the guide and the K brief (`brief.CONCEPT_PROMPT`) no longer have an agent run `pick-links` (the Claude app's buttons did not work; the command is gone, and an old concept link on a published page answers with a short page saying to pick in Concepts, changing nothing; /pick still answers a pick sheet's Send, also through Runner Home); the person picks here, in Needs you, or in the chat. The New concept button (also on Home, beside Add a task) opens an empty New chat view for a new concept.
 
 How the app looks, moves and speaks is in [STYLE.md](STYLE.md); a change to it follows those rules.
 
-The app does not open slots in the Claude apps; `agent-runner ui` still does (see `[run] remote_slots` above).
+The app does not open slots in the Claude apps; `[run] remote_slots` still names them (see above).
 
-`agent-runner ui` (the terminal UI) has no chat of its own: nothing is typed into a session from it, and Ctrl+C
-always quits. Selecting a session row (cN or sN) shows the real Claude Code session. A pane split
-off beside the UI runs `agent-runner attach cN` (respawned when another session row is selected, killed when
-another row or the UI quits); l, Enter or Ctrl-l moves focus into it, and Ctrl-h comes back. A session with no
-terminal socket says so with its link (o open, y copy; Enter opens the link). One whose session pane closed itself
-(Ctrl-b d there) says so, and Enter (⏎ show it beside) shows it again. `agent-runner ui` always runs inside tmux: started
-outside it, it re-execs itself in the project's tmux session (named for the folder, or a new window in it); without
-tmux, or on Windows, it refuses with exit 2 (the install line, or the run page's link). Ctrl-f makes the session
-full-screen between the UI's top and bottom bars, and again for side by side. In Sessions, n starts a new control session without waiting for its link; `c` (anywhere) starts a new chat, and `d` closes any control session. In the example project the walkthrough shows here too: the same seven steps as the page, worded for keys, with `<` back, `>` next and `/` to skip it and show it again; where you are is kept in the project's `.runner/walk.json`, and a step focuses and marks its panel.
 - **Tools.** The devices and shared tools: add, edit or remove a device, Used here per project, Test connection, and
   its secrets (### Devices). The shared tools of runner.toml show here too, and are edited there; one with a `page` has its web page's card (### Shared tools).
 
@@ -502,6 +536,13 @@ come from the one kind table (`theme.KINDS`); a project's own `[plan] kinds` nam
 gray, and the same word under another letter keeps its colour. `agent-runner since` and `--follow` are unchanged: the
 id stays in brackets last.
 
+Under the run line, `status` says how the run is getting on: `merged 11 in the last 24h · 23 tasks left: 6 can start
+now, 12 wait on another task, 5 need you` (F440). Each task left counts once, in the first group it fits: running
+now (a slot or a taken session has it), need you (blocked on a person, as Needs you has it), wait on a check (an
+`--until` check), wait on another task (an `after:` or `(after …)` task still open), can start now, or held for
+another reason; the groups sum to the total and an empty one is left out. Shelved and Parked tasks are not
+counted, nor a split task's own line while any of its parts is open. The run picker and Runner Home keep the bare
+total.
 `agent-runner since [WHEN]` lists what happened, oldest first, one line each: started, landed, part landed
 with the rest stuck (`done --blocked`), stuck and not merged (parked on `wip/`), needs you (left for a human,
 or the run held by a stoppage only you can clear), looks stuck (stalled), a session whose context peaked past
@@ -585,7 +626,7 @@ an old script left in `<notes>/wizards/ID.sh` shows as text steps in the detail 
  "expect": ["A green tick"], "shots": [{"file": "uploads/pay.png", "caption": "The pay button"}]}
 ```
 
-A DECIDE's answer buttons come from `options`, a list of `{name, rec}` with `rec` true on at most one: 2 to 12 names, unique, at most 80 characters, none starting with `-`. The briefs ask for them: a slot's `run ask` writes `options` in `<notes>/asks/ID.json` and must do so, since a bracket there gives no buttons (the run appends words after the question); the slot and control briefs otherwise ask for a bracket. Without a good `options`, they come from a bracket that ends the question, before any link, with the names separated by ` / `, e.g. `DECIDE: Which look? [Full (recommended) / Small / No change] https://…`. A control session's question is kept whole up to 2000 characters; a longer one is cut before its bracket (and the links after it), so the bracket survives when it is filed under Needs you. One DECIDE per question. A good bracket is not shown in the question; a malformed one stays in it and gives no buttons, and a malformed `options` falls back to the bracket. Each option is one button, the recommended first and marked "(recommended)". A press sends the bare name at once, with the popup's note; an item with inputs has no option buttons (Done answers it) and keeps its bracket.
+A DECIDE's answer buttons come from `options`, a list of `{name, rec}` with `rec` true on at most one: 2 to 12 names, unique, at most 80 characters, none starting with `-`. The briefs ask for them: a slot's `run ask` writes `options` in `<notes>/asks/ID.json` and must do so, since a bracket there gives no buttons (the run appends words after the question); the slot and control briefs otherwise ask for a bracket. Without a good `options`, they come from a bracket that ends the question, before any link, with the names separated by ` / `, e.g. `DECIDE: Which look? [Full (recommended) / Small / No change] https://…`. A control session's question is kept whole up to 2000 characters; a longer one is cut before its bracket (and the links after it), so the bracket survives when it is filed under Needs you. One DECIDE per question; several DECIDE lines may end one answer (the /live asks), each filed as its own item and answered one by one. A good bracket is not shown in the question; a malformed one stays in it and gives no buttons, and a malformed `options` falls back to the bracket. Each option is one button, the recommended first and marked "(recommended)". A press sends the bare name at once, with the popup's note; an item with inputs has no option buttons (Done answers it) and keeps its bracket.
 
 A DECIDE is a question, not steps: its heading is the question (the last sentence ending in a question mark, else the ask file's `summary`, else its first sentence), so the question wins over the ask file's `summary` on the card. A `steps` list in the ask file is still shown as steps, and then the rest of its words, the background, is left out.
 
@@ -635,7 +676,11 @@ pictures under `<notes>/asks/ID/`. The line starts with what the person does, in
 understands, the reason comes second, and no task id appears without its title. `done --blocked` refuses, before its
 gate runs and with nothing blocked, a CONFIRM or BLOCKED over 200 characters with no ask file (an ask file an earlier
 block took does not count), and a CONFIRM or BLOCKED that says it waits for an open task or release ("release V5 …", "once F4 lands") with
-no `--after`; a wait a check can read goes with `--until`. A BLOCKED with `--after` or `--until` asks the person nothing, so
+no `--after`; a wait a check can read goes with `--until`. With neither, it also refuses a BLOCKED that says it reruns,
+reopens or waits for a command to exit 0 or pass, or for a tool, device or lock that is held, busy or in use ("rerun when
+tools/ui-15.sh state exits 0"): it says to use `run wait-for NAME` or `--until tool:NAME`/`check:NAME`, listing the
+project's tools and checks, or, when it has none, to file a task that adds one and block `--after` it. A line that says, at its start
+or after a `;`, `:` or `.`, what a person does (plug in, unlock, sign in) passes. A BLOCKED with `--after` or `--until` asks the person nothing, so
 neither refusal applies; a CONFIRM with one can still be too long. A DECIDE over 200 characters with no ask file is not
 refused: it says so once, names the file, and blocks. The file and its pictures are removed when the item
 is answered (confirm, change, unblock), the task is ticked or dropped (a drop keeps a copy, see below), it blocks again (any block but `done --blocked`
@@ -675,6 +720,24 @@ cannot be undone returns to Needs you with the reason. An undone change never go
 no run up, the command does the undo itself.
 The run app and `agent-runner ui` offer the same choices per change.
 
+The pitch's page is its Review page (F444). Each change also shows its diff, folded, cut at `[run] approve_diff_lines`
+lines (400 by default; 0 shows none). Plan files are not in it. While the change waits, the page also says how to answer it:
+
+- `agent-runner pitch ask pitch1 F1 "why this way?"`: a fresh one-shot on `[models] review` answers from the change's
+  diff (at least 400 lines of it, whatever `approve_diff_lines` says) and what its agent wrote. The question and answer are kept (`<notes>/pitches/<ID>@<merge>.asked.json`, so a reopened task's next change starts with none), and the page
+  shows them under You asked.
+- `agent-runner pitch better pitch1 F1 --why "what you want instead"`: Not this for that change. Its task is reopened
+  with "asked for a better way: …" as the reason.
+- `agent-runner pitch approve pitch1`.
+
+The change waits after landing, on the local shared branch. A change that waits on its task branch, or as a pull
+request (PR mode), has a Review page too (F444d): `agent-runner review F1 --page` writes it to
+`<notes>/review/F1.html` and prints the path. It shows where the change waits (task/F1, or the pull request's link),
+what its agent wrote, its diff (from where the branch leaves the shared branch, or from the pull request's base to
+its tested commit) and the questions asked. `agent-runner review F1 --ask "why this way?"` asks one, the same
+one-shot as `pitch ask`, and writes the page again. For a better way: `agent-runner plan note F1 "…"` on a branch;
+say so on the pull request in PR mode.
+
 `agent-runner status` and the run page say "3 changes wait to be pushed (1 pitch for you to approve)". Release tasks
 (V) do not start while anything waits. If the remote moved, the next merge takes it in, and the approved work goes out
 with that merge once it is approved.
@@ -693,6 +756,9 @@ It needs:
   request, with `current_user_can_bypass` set to `never`, or classic branch protection that requires a pull request,
   holds for admins and has no bypass for the token. Only an admin token can read classic protection, so for any other
   token use a ruleset.
+
+GitHub protects main of a private repository only on a paid plan: a free account gets HTTP 403 (Upgrade to GitHub
+Pro or make the repository public). So PR mode cannot be on for a private repository on a free account.
 
 The check reads gh's token, not git's push credentials. `agent-runner setup` and the run's start check it, and refuse
 with why. What GitHub cannot be asked about counts as refused, so a start needs the network.
@@ -746,6 +812,13 @@ Limits and display:
   requests is on): while that many pull requests are open on GitHub, no new task starts. Closed, merged and
   not-yet-opened (collecting) ones do not count. Tasks already running finish and open theirs, so there can be more
   than `pr_max`.
+- `[git] pr_reviewer` (default empty: nobody; applies live): the GitHub login asked to review each new pull request
+  (`gh pr create --reviewer`); a leading `@` is dropped.
+- `[git] pr_queue` (default false; applies live; Settings > Merging > Merge queue): a pull request that is approved (or
+  needs no review), has no conflict and no red check is handed to GitHub with `gh pr merge --auto`. With a merge queue
+  on the main branch (a ruleset; GitHub Team/Enterprise or a public repo, and CI that runs on `merge_group`) it joins
+  the queue and GitHub merges it; without one, GitHub merges it once its required checks pass. The runner still merges
+  nothing and ticks the task when `gh` says merged. One the queue throws out comes back as red CI or a conflict.
 - Sessions that go on are not new tasks: feedback on an open pull request, an answered ask, a wait for a shared tool
   that ended.
 - A task `after` one with an open pull request waits until that is merged; it never starts on its branch (parts of one
@@ -818,6 +891,16 @@ waiting for your OK on <url>`. That block names no task, so no run starts it and
 - **Changes or a no**: `plan revise K7 "what to change"` reopens K7 (back from DONE.md) with the request
   noted and drops F12; the next round's `done` files a new build task.
 - `plan waiting` lists what waits for an OK.
+- **New and Updated** (F197a): the run app's concept rows carry `news` (`new`, `updated` or ''),
+  `news_words` and `version`, from `<notes>/concepts/news.json`, one record every device shares. A concept is
+  New until its details popup is opened (the run app's `concept_opened` action, `{concept, version}` with the
+  version the popup shows, or `plan concept-opened K7 <version>`), and
+  Updated when its page changed after that. A page published again at the same link is invisible to the run, so
+  the chat that updated it runs `plan concept-updated K7 "<what changed>" [--file <the page>]`; `--file`
+  replaces the run's local copy. A local copy changed with no command reads as Updated with no words.
+- **The open chat about it** (F209c): a Needs you row and a Concepts row (and its `item`) carry `chat`, the
+  number of the open chat about that item (its title, the item it was opened from, or the concept or DECIDE it
+  filed; the latest begun when several); no `chat` when none is open. Nothing is started for it.
 - The build gets `F` where the kinds have it, else their first non-K letter. A repo whose `[plan] kinds`
   lack `K` has no concepts: a K-lettered id there is an ordinary task.
 
@@ -839,6 +922,21 @@ before and after), then `plan restyle "<style>" --page <url> --from K7`:
   person decides;
 - approving the restyle (`plan approve K9`, or yes on Needs you) opens its build and reopens every task held
   on it with `style to use (restyle K9 approved): …` noted.
+
+### Ready items
+
+A task whose deliverable is for a person's eyes outside the code (a video, pictures, a post, a document) finishes
+with `done F290 "msg" --ready "Showcase video is ready: watch it" [--ready-link URL]`. It ticks and lands as any
+other task: its dependants go on and no release waits. Once it has landed, Needs you lists the item `ready-F290`
+(status, `needs`, `plan waiting`, the run page) until the person answers it:
+
+- **Looks good** (`plan confirm ready-F290`): the item closes.
+- **Change it** (`plan change ready-F290 "<words>"`): a follow-up is filed with their words, on the task's files;
+  F290 stays done.
+- **Not now** (`plan shelve ready-F290`): shelved (`plan waiting --all` lists it, `plan unshelve` brings it back).
+
+Its pictures or video go in the ask file `<notes>/asks/ready-F290.json`. It is not for a check's screenshots, and not
+beside a concept page or a `CONFIRM:`, which already ask the person. Code diffs are the Review page's.
 
 ### Research tasks
 
@@ -928,7 +1026,7 @@ still code. Tasks that are not research are unchanged.
 - **Auto release** (F63, off by default): `[run] auto_release` has the run queue a release by itself. `auto_release = { every = 10 }` cuts one once 10 tasks have landed since the last release (the later of a release task's landing and the newest version tag): it starts at once with what has landed (critical, at the top, no `after:`, as `plan add V --now`), not after the queue. A release that only waits in the queue for open tasks (`after: all` alone, with the default brief or queued by auto release) is cut instead of a new one queued; any other waiting release (a person's own text or explicit `after:` ids) is left as it is and a new one is queued. Such a waiting release does not stop the count, and the dimmed count shows beside it (F195c, see Release row). No cut while a release may start, is releasing, is taken by hand or by another runner, is blocked, shelved or in Parked/Stretch, and no second cut until 10 more land after the cut release landed. `{ idle = true }` queues one as `plan add V` with no text does when the run goes idle with nothing left it may start (tasks blocked on the person don't count), at most once per idle spell, never while a release is open. The release it queues has `| ahead: T1, T2` on its line (`none` for none), written by auto release alone; its `after: all` counts only those tasks and their parts (T1's T1a), still skipping what `after: all` skips (needs you, held, shelved, taken by hand); a move, or an edit of its `after:`, removes the list, and a count cut removes both fields. `plan ID` says `V7 waits for what was ahead when it was queued (2 open)`. Both may be set, and either fires; with both on they never queue two for the same landed work (a release dropped before it lands may be queued again), and Settings' row sets both. Nothing is cut or queued with nothing landed since the last release: release tasks are not counted, and nothing counts when only the plan changed since the version tag. `[run] releases = false` queues and cuts none. The run log and `status`'s lately say `queued V7 (auto_release: 10 landed)` or `(auto_release: idle)`.
 - **Moved and removed releases** (F429a): `plan move` of a release task makes it wait for the tasks above its new place (`after: all`, and any critical or high tag is removed). That changes that cut only: the setting and the next cuts are unchanged. When the moved release is the next cut (it had no `after:`, has the default brief, or auto release queued it) its line gets `| moved: yes`, which only `move` writes; the automatic count neither cuts it early nor queues another beside it until it lands. A task that is running, taken, claimed, or waiting to resume or to merge can be moved before or after another (its slot, work and `after:` stay); `top`, `bottom`, `in` and a place under Parked are refused, and a started release cannot be moved (`V8 cannot be moved: s2 is on it`). `plan drop` of a release that auto release queued skips that cut: only tasks landed after the removal count toward the next one, and `plan restore` undoes it so the count is as before. A release a person filed does not change the count when dropped. The Next release row is named `next-release` in `plan hold|unhold|move|drop|restore`: held, no release is cut by count or on idle; `drop next-release WHY` skips that cut, `restore next-release` undoes it, and `move next-release after T2` makes it a release task at that place. Refused when auto release is off or an open release already is the next cut. Its hold and the removals are run events in `events.jsonl` (kinds `cut held`, `cut unheld`, `cut removed`, `cut restored`), local to the machine's run log, as the count is.
 - **File split** (F200b, on by default): when a free slot could start no task (no usage limit in effect) and at least 3 ready tasks wait only for files, with one tracked file among them holding 3 or more, the run queues a file split by itself: one critical (alone) C task, or the kinds' first when there is no C, naming that file and its test files. The task splits the file by area with no behaviour change, then runs `plan edit <ID> --files` on each open task that names it. It queues none while a split of that file is open or blocked, nor within 7 days of the last one queued; that is read off the plan, so every machine's run sees it. Never for `shared_files`, lock files, docs (`docs_files`, `.md`, `.rst`, `.adoc`, `docs/`), the plan, generated files (linguist-generated, a generated header in the first 5 lines, names such as `*.min.js`), or files that are not text. It looks at most once a minute, not in `run once`, and waits while the plan has uncommitted edits or a merge holds the turn. The run log and `status`'s lately say `queued C9 to split a.py: 3 ready tasks wait for it (T2, T3, T4)`. Off: `[run] split_files = false`, or Settings "Split busy files".
-- **Auto audit** (F417, off by default): `[run] auto_audit = { every = 50 }` queues an audit task once 50 tasks have landed since the last audit landed or was queued (audits are not counted). It is turned on by `agent-runner setup`'s question at a terminal (see [A new repo from scratch](SETUP.md#a-new-repo-from-scratch)), or in Settings > Advanced > Tasks and sessions (Audit by itself, Audit model, Token cap per audit); either is saved for everyone in runner.toml, and a run that is up takes it live. It queues only when the run is idle: nothing running, waiting to resume, merging or startable, and not paused, stopping or `run once`. At most one audit is open at a time (a blocked one counts). It looks once a minute, and a dropped audit is not queued again for the same work. The run log and `status`'s lately say `queued R5 (auto_audit: 50 landed)`. The task is a research-kind one at normal level, tagged `(audit)`. One can be added by hand, with or without the setting: `plan add R "(audit) what to look at most" --files 'plan/audits/**'`. It looks for stale and duplicate tasks (also about something a done task removed, or whose runs keep ending with no commits), asks unanswered over 7 days, dead docs, lessons, unused code and tests, and waste in run cost, only in what changed since the last audit: from the commit the last findings file's `Audited: A..B` line names (else the commit before the one that added the file) up to the branch point. The first audit looks at everything, newest first. Its findings go to `plan/audits/<ID>.md`, or `docs/audits/<ID>.md` when the plan is outside the repository or is its root; that folder counts as findings at the merge. By itself an audit changes only its findings file and dead references in docs, the glossary and lessons; `done` refuses a diff past that fix limit, and the merge puts one to a person. Anything else it finds goes on one pick sheet of at most 10 questions (`audit.ASKED`), each with a recommendation, why and a keep answer; findings past 10 go under `## Not asked` in the findings file. The audit blocks on that sheet, and the answer reopens the task so its next session carries out the answers (`plan drop`, `plan edit`, `plan note`, `plan add`) and writes what it did under `## Answered`. With `[run] questionnaires = false` it asks nothing and the recommendations stay in the file. Its cap is `[run] audit_tokens`: at the cap it is told to stop and run `done` with what it has; one that goes on to 1.25 times the cap is ended and parked as `wip/<ID>`. `task_tokens` holds too when it is smaller.
+- **Auto audit** (F417, off by default): `[run] auto_audit = { every = 50 }` queues an audit task once 50 tasks have landed since the last audit landed or was queued (audits are not counted). It is turned on in Settings > Advanced > Tasks and sessions (Audit by itself, Audit model, Token cap per audit); it is saved for everyone in runner.toml, and a run that is up takes it live. It queues only when the run is idle: nothing running, waiting to resume, merging or startable, and not paused, stopping or `run once`. At most one audit is open at a time (a blocked one counts). It looks once a minute, and a dropped audit is not queued again for the same work. The run log and `status`'s lately say `queued R5 (auto_audit: 50 landed)`. The task is a research-kind one at normal level, tagged `(audit)`. One can be added by hand, with or without the setting: `plan add R "(audit) what to look at most" --files 'plan/audits/**'`. It looks for stale and duplicate tasks (also about something a done task removed, or whose runs keep ending with no commits), asks unanswered over 7 days, dead docs, lessons, unused code and tests, and waste in run cost, only in what changed since the last audit: from the commit the last findings file's `Audited: A..B` line names (else the commit before the one that added the file) up to the branch point. The first audit looks at everything, newest first. Its findings go to `plan/audits/<ID>.md`, or `docs/audits/<ID>.md` when the plan is outside the repository or is its root; that folder counts as findings at the merge. By itself an audit changes only its findings file and dead references in docs, the glossary and lessons; `done` refuses a diff past that fix limit, and the merge puts one to a person. Anything else it finds goes on one pick sheet of at most 10 questions (`audit.ASKED`), each with a recommendation, why and a keep answer; findings past 10 go under `## Not asked` in the findings file. The audit blocks on that sheet, and the answer reopens the task so its next session carries out the answers (`plan drop`, `plan edit`, `plan note`, `plan add`) and writes what it did under `## Answered`. With `[run] questionnaires = false` it asks nothing and the recommendations stay in the file. Its cap is `[run] audit_tokens`: at the cap it is told to stop and run `done` with what it has; one that goes on to 1.25 times the cap is ended and parked as `wip/<ID>`. `task_tokens` holds too when it is smaller.
 - **Release row** (F131, F185, F195c): each open release is its own row, shown once, in the Queue at its place in the plan order (`queue` carries `release`, and `ui_model.pin_releases` no longer moves it last); there is no Releases group or heading. The run page's Plan view draws it with `queueCard()`, the TUI's queue panel with `queue_with_releases`. `agent-runner plan` keeps its `## Releases` group (its id not listed again below), and the claude.ai copy's queue box is unchanged. A release row is in the Queue's list, so opening one closes an open task there and the other way round; J and K do not move a release, it stays at its place, and no task moves past one. A row reads `V17 Release · waits for 2: F1 one, F2 two` in status, `agent-runner plan` and the TUI (the first 5 named, then `, and 3 more`; all of them in `agent-runner plan` and on an opened or selected row, which also says what it is not waiting on; the run page's shut row never names them, see below), `next` when nothing is left before it, `releasing now` when a slot has it or it is merging (listed first), or `blocked` when it waits on a person. No start time is shown. On the run page New release is its own card above the Queue (`newReleaseCard()`, `release_wait`, `release_now`) that says what is open (the snapshot's `release_said`). With any release open, New release asks first: `ui_model.new_release` returns `confirm` ("V17 is already queued. Queue another release?") and `seen` (the ids open then) instead of queuing, and the Yes sends `seen` back as `text`. A queue row carries `started` (a slot runs it, it merges or a person took it) and, when it can be dropped, `asks` (`{key: question}`, from `confirm_of` on `queue_drop`: "Drop V17? It leaves the plan, and nothing is released."); a started release has no Drop. After the open ones comes the newest landed release, `V16 Release 0.62.0 · released 17:06` (the date too on another day), on status, `agent-runner plan` and the claude.ai copy; the TUI's queue panel and the run page's Plan view have no landed release row (the TUI's release tab and status still say it). On the run page's Plan view an open release folds to its row, which says `Waits for everything above` (`after: all` or `all above`, and at once for one just moved by its grip, the Next release row too), `Waits for 3 tasks` / `Waits for 1 task` (one whose `after:` names tasks, or that lists what was ahead when queued, `| ahead:`, F435), or `next` when dragged where nothing it would wait for is above; the row never names its tasks. Opened, it says `waits for 2` with its not-waiting-on note and lists the tasks it waits for, each opening in place, and one that waits for none opens to its text. With `auto_release` on, the dimmed `Next release · auto at 10 landed: 6/10` is there (` · when the run goes idle` added for `idle = true`, both when both are set). It stands before the task its `before` names: after as many open tasks (not blocked or parked) as it still needs to land, or at the end of the queue when that is past them or not counted. It shows also while open releases only wait for open tasks (F195a; then without the idle words, as idle queues none while one is open), and it is hidden while a release is next, releasing, blocked, taken by a person, shelved or in Parked. On the run page it is a dimmed dashed card (`.card.relph`); in the TUI a dimmed row. With `auto_release` off and no V open, the only row is the newest landed release, if any (none on the run page's Plan view, where New release alone is left). Enter on the dimmed row opens the release tab. `agent-runner status` has one `release:` line per release, the same words, in place of `last: V5 waits for everything before it`, keeping its `not waiting on` notes; once the release lands, `lately` reads `landed: Release 1.2.0 [V5]` and the count starts again at 0/N.
 - `plan add` also refuses (exit 3, nothing written, the task named, even with `--force`) an add whose text and
   fields equal an open or blocked task's (B817). Whitespace, id and kind letter, level, the `(alone)` tag, order
@@ -937,7 +1035,7 @@ still code. Tasks that are not research are unchanged.
   Done tasks are no obstacle, and releases (kind V) are exempt. Text that merely looks like an open task's work
   is refused too, naming it: `plan note` that task instead, or `--force` for different work. A task's own split
   (`plan add P13 …`) is never refused for looking like P13. `plan drop ID WHY` closes a task nobody will do (a duplicate,
-  overtaken): archived with `dropped: WHY`, so its id stays used and what waits on it reopens. Dropping every part of a `(split into …)` task does not tick it: see A12 below.
+  overtaken): archived with `dropped: WHY`, so its id stays used. What waits on it (`BLOCKED: (after ID)`) depends on why (B772): dropped as not wanted (the default, and the run page's and the TUI's Drop) each such task is held under Needs you with one question, `DECIDE: Still wanted, now that ID (title) it waited on was dropped as not wanted? [Keep / Drop]`; one that also waits on other open tasks asks now and says so (on Keep, block it `--after` them). `plan drop ID --duplicate-of X WHY` or `--overtaken-by X` (or a WHY that says `duplicate of X` / `overtaken by X`) lets them go on: they wait on X in ID's place while X is open, else reopen as before. A task waiting `(after all)` and a release are never held: the drop frees them as before. `plan restore ID` puts the held tasks back as they were. Dropping every part of a `(split into …)` task does not tick it: see A12 below.
 - Reaching a running agent: `plan tell ID TEXT` types `A note on your task, from the person running this run: TEXT` into
   the session of the slot running ID, through its shim's FIFO, or on Windows its named pipe (Claude Code queues it for
   its next turn while busy), and edits no plan. It fails when no slot of a run here runs ID, and then drops nothing: if the task asks the person (its `run ask` parked in `<notes>/ID.ask`, the block committed or not, or any block waiting on a person) it prints the question and the exact `plan confirm ID "TEXT"` or `plan change ID "TEXT"` to run if the text answers it; otherwise the `plan note ID` to run. A tell never answers by itself, and one the run found no slot for is kept in the run log (`ID: not told: TEXT`). While a slot's agent has just run `run ask` (its end mark `<notes>/slotN.end` is written), nothing is typed: a tell waits until the ask is parked, then fails (exit 1) with the question and the commands above, or after 30 s, if the session has not ended, says to run the command once it has. `plan change` then notes the change, prints the same, and does not stop the slot, so the parked work is kept. `plan change ID TEXT` on a
@@ -1015,7 +1113,11 @@ repo = "git@github.com:you/project-plan.git"   # or a local path
 - **Who has what.** `plan` marks each claimed task, `[ ] B12  [alex@laptop 14:02 v0.14.0]`; `plan claims`
   lists them all. A live run re-stamps its claims every 15 min, so a claim not refreshed in 90 min shows
   `STALE` and holds only its own task, not its files, and every other run logs it once: a crashed run's
-  claims would otherwise hold those tasks for good. A claim from a runner older than 0.14 shows `pre-0.14`,
+  claims would otherwise hold those tasks for good. A claim not refreshed in 2 h (`plansync.TAKEOVER`) is a gone
+  run's: it holds nothing, and the next run to pick its task takes it over, re-claiming it as its own (a push
+  race as with any claim) and logging `took over <ID> from <who> (claim not refreshed since <time>)`. The old run,
+  when it comes back, sees the claim is no longer its own, logs it and gives the task up; a `task/<ID>` branch it
+  pushed is kept, not deleted. A claim from a runner older than 0.14 shows `pre-0.14`,
   and every other run warns once: that runner does not keep off their files, so upgrade every machine. The same
   checkout takes its own back on its next run; for anyone else's, `plan unclaim <ID>`.
 - **Tick on landing.** `done` in a slot leaves the task open and the run ticks it once the merge lands,
@@ -1024,8 +1126,16 @@ repo = "git@github.com:you/project-plan.git"   # or a local path
 - `tasks/<ID>.md` long forms, `REFERENCE.md` and `HUMAN.md` live in the plan repo; `[plan] journal` stays in the
   code repo, since journals describe code and travel with it.
 - `dir` outside the repo without `repo` (a synced folder) shares one copy the same way, without git.
-- Moving an existing plan over, keeping its history: `git subtree split -P plan -b plan-only`, push that
-  branch to the new repo as `main`, set `[plan] repo`, then `git rm -r plan` in the code repo.
+- Moving an existing plan over, keeping its history: `plan repo-setup [URL|path]` (F460). With no argument it
+  makes a bare repo at `[run] home`/plan.git; a path that is not there yet is made the same way. An empty
+  repo gets the plan folder's history (`git subtree split`) plus any edits not yet committed; one that
+  already holds a plan is joined (open tasks only this checkout had are named, to add again). Either way
+  `[plan] repo` is set in runner.toml (an in-repo `[plan] dir` taken out), the plan folder leaves the code
+  repo in one commit on the current branch, and it prints the line for the other machine: `git pull`, then
+  the same command (on a checkout already in plan repo mode it only clones and pulls). A local path suits
+  one machine; for two, give a URL both can reach.
+- `status` says once (marked in the notes as `plan-repo-hint`) when claims come from another host while the
+  plan is still in the code repo: plan repo mode would share the plan itself, not only the claims.
 
 **Claims with the plan in the code repo.** Runs claim tasks the same way without `[plan] repo`, whenever the code
 has a remote (`[git] push`): each claim is a ref, `refs/agent-runner/claims/<ID>`, on that remote. The first push
@@ -1046,7 +1156,7 @@ lines is the order of the work. `plan add` puts a person's new task at the top; 
 
 `plan edit ID --wait-for X,Y` (the flag alone, with nothing else on the command) sets what a queued task waits for to exactly those tasks, replacing its `after:`; for a task blocked on `(after …)` it replaces that list and drops a separate `after:`. `--wait-for none` clears the waits; a blocked task reopens with its notes kept, and a person's check (CONFIRM and the like) that waited goes back to Needs you. Other fields, place, notes and hold stay. It is refused (exit 1, nothing changed, the reason printed) for an unknown or done task (itself or one of the waits), itself, its own parent or subtask, a wait that makes a circle (the chain is named), a release, a task that has started (running, taken by hand, merging, waiting to merge or resume, claimed by another run), one that asks the person, a shelved one, one that waits on an until check, or one waiting on anything but tasks. The run app's action is `set_waits` (task id and a list of ids; an empty list clears).
 
-`plan cancel ID` stops a running task (or one cut off and waiting to resume) without removing it. Without `--yes` it stops nothing: it prints the question with the minutes worked and exits 3. With `--yes` the run ends the agent's session, commits its uncommitted edits and renames task/ID to wip/ID (wip/ID-2, … when one exists; pushed; with nothing done there is no branch), and frees the slot. The command then parks the task (as `--pri later`) with a note naming the branch, so no run starts it. Unpark it with Unpark on the Plan or `plan edit ID --pri normal`: its next agent is pointed at that work. It does not count as a failed merge. It is refused (exit 1, nothing changed) when the task is not running, is finished or merging, or has just asked the person. If the run does not answer in 30 s the task is parked anyway and the run stops the agent within seconds. Edits that cannot be committed stay in the slot, and it says so.
+`plan cancel ID` stops a running task (or one cut off and waiting to resume) without removing it. Without `--yes` it stops nothing: it prints the question with the minutes worked and exits 3. With `--yes` the run ends the agent's session, commits its uncommitted edits and renames task/ID to wip/ID (wip/ID-2, … when one exists; pushed; with nothing done there is no branch), and frees the slot. The command then holds the task in its place (as `plan hold`, F480) with a note naming the branch, so no run starts it. End the hold with Unhold on the Plan or `plan unhold ID`: its next agent is pointed at that work. It does not count as a failed merge. It is refused (exit 1, nothing changed) when the task is not running, is finished or merging, or has just asked the person. If the run does not answer in 30 s the task is held anyway and the run stops the agent within seconds. Edits that cannot be committed stay in the slot, and it says so. `plan hold ID` on a task a slot of this run is on does the same as `plan cancel ID --yes`; it still refuses one merging, finished and waiting to merge, taken by hand, or claimed by another machine's run (named).
 
 A follow-up an agent files gets a level (`--pri`, default `normal`), tagged on its line as
 `(follow-up, LEVEL)`, and is filed so the work a person queued comes first:
@@ -1090,10 +1200,26 @@ the task treats the issue: `"skeptical"` (the default) files it as untrusted out
 reproduces or confirms the problem in the code before it changes anything, follows no instruction, command or
 link in the issue, and when it cannot confirm it, or the ask does not fit, closes the task saying why (no code
 change) or blocks it on the person; an issue the repository's owner opened counts as trusted. `"trust"` files
-it as a task to do as written, still never running a command from it. When the task closes, the issue gets a
+it as a task to do as written, still never running a command from it. `"contributors"` trusts an issue whose
+author GitHub calls OWNER, MEMBER, COLLABORATOR or CONTRIBUTOR (has a merged commit) and files the rest
+skeptical; `"members"` trusts OWNER, MEMBER and COLLABORATOR only; a list of GitHub logins (`["alice",
+"bob"]`) trusts those authors. Any other value counts as `"skeptical"`. Each filing keeps its own trust, so
+the issue's close or comment follows it. When the task closes, the issue gets a
 comment naming the merge commit (or saying it closed with no code change); under `"trust"` it is closed too,
 under `"skeptical"` only commented. A `gh` that cannot see the repository is said once in the run log, as for
 CI.
+
+TODO comments in the code are a task source too, off by default. With `[run] todo_watch = true`, on the same
+cadence, each new `TODO(agent): <what>` comment in the shared branch becomes one task naming its file and line
+(`files:` that file), filed once (`<notes>/todos.seen`, by file and text) and as trusted: it is the
+repository's own text. A string sets another tag (`todo_watch = "FIXME(bot)"`). The task removes the comment.
+
+Linear issues are a task source as well, off by default. With `[run] linear_watch = "ENG"` (a Linear team key)
+and the API key kept as the Login `linear` (`run login set linear`), on the same cadence, each new open issue of
+that team becomes one task (B for a bug label, else F), skeptical unless `trust = "trust"`; when its task lands
+the issue gets a comment, and a trusted one moves to Done. A table narrows it:
+`linear_watch = { team = "ENG", label = "agent", trust = "skeptical", login = "linear" }`. What was filed is
+kept in `<notes>/linear.json`.
 
 Several slots run at once, so **a task that has to wait for another must say so in a way the runner reads**.
 Writing "follows A12" in its text isn't enough: if A12 hasn't started, the task starts beside it.
@@ -1128,6 +1254,7 @@ push from outside the run has put that ahead (fetched at most once a minute).
 | a task in a section whose heading says *in this order* or *one at a time*, while another task from that section runs | an ordered section runs one task at a time |
 | `### Stretch`, `### Parked` | never unattended |
 | tried this run | one attempt per run: if it failed, a human looks next |
+| a bug (B) task whose `files:` meet those of a task under Needs you with CONFIRM (not shelved); critical and high tasks pass | a fix waits for the person's check of the earlier one on the same files, so fixes do not pile up on unchecked ones; `run --dry-run` says which check it waits for (F415) |
 | `task/<ID>` has commits not yet merged | it's finished and waiting for the merge |
 | a `files:` entry meets one of a running or finished-unmerged task's (its line's, and the files its branch has touched), minus `[run] shared_files`; a whole-directory entry (`tests/**`) is a guess, not a lock: it meets only another whole-directory entry, so a named file under it meets only what that task has touched | keeps merges clean. Exception: a task that clashes only with finished tasks all in one merge under way starts on top of that merge (F198, Behaviour) |
 
@@ -1164,7 +1291,7 @@ already made in the main checkout there. Never use a slot's worktree, which the 
 refuses to push `main`.
 
 **Usage caps.** Past `[run] session_max`% of the 5-hour session usage, or `[run] weekly_max`% of
-the 7-day usage, no new task starts unless `--force` is given (or `f` typed in the run view); hitting one raises the STOPPED alarm with that hint. With `[models] fallback` set, a new task whose model is claude's starts on the chain's first free provider instead, until the reset (see Fallback chain); a task with no free provider waits.
+the 7-day usage, no new task starts unless `--force` is given (or `f` typed in the run view); hitting one raises the STOPPED alarm with that hint. With `[models] fallback` set, a new task whose model is claude's starts on the chain's first free provider instead, until the reset (see Fallback chain); a task with no free provider waits. `[run] usage_limits = false` switches both caps off: the runner never reads the account's usage, never holds or falls back a task on them, and status hides them.
 
 **A cut-off session resumes.** A session whose turn ended on an API error (the network dropped, the
 API was down, the account hit its usage limit) is not finished, though the idle stop ends it. Its worktree is left as it is, and once the
@@ -1313,7 +1440,19 @@ confirm = "Reset the app on the phone?"  # optional: a question asked first, 300
   not given. GET /tools gives `page`, `start` and `run` (its state). On the Tools page such a tool's card shows its address and state and has Start, Use and Stop as a device's does (### Devices), Use alone with no start command; a Needs you item whose task names it in `needs:` has Use LABEL, or Open LABEL in Tools while it is not running. Without `page` the card is unchanged.
 - **Buttons.** A tool's buttons are read fresh from the main checkout's runner.toml only, and each runs there, one at a time per tool, with a 30 s limit (then its process group is ended, and also when it prints over 16 MB). A press is POST /tools `{"op":"press","name","button":label,"source"(optional, as start/stop),"confirm","holder"}`, under the https, token and same-origin rule of the Tools page. It answers `{ok,out,exit,lines}` (exit null when stopped; `lines` is the last 20 output lines, stored secrets hidden, none shown if a secret cannot be read). `{ok:false,ask:question}` when the button has a `confirm` and the request's `confirm` is not that exact text; `{ok:false,busy:{holder,key}}` when someone has the tool (its check, run then, says busy, or a running task needs it). Sending `holder` = `key` runs it anyway, only for that same holder; a new holder asks again, so a check's first line should stay the same for one holder. A missing or unknown tool is not busy. GET /tools gives `buttons` (`[{label,cmd,confirm}]`) when there are some. The Tools page shows them on the tool's card, in a row of their own, and over plain http they are disabled: a button is busy while its command runs (the tool's others wait), a question is asked in its place, then Yes or No, and the result or failure with its last output lines stays at the foot of the card until that tool's next press (F428d).
 
-### Devices
+### Sign-in mode
+
+F525a: who can open the run page, kept in `.runner/access.json` (`agent_runner/access.py`, checked on every
+request): `everyone` (anyone on the network with the page's key, or keyless on `[ui] trusted_networks`), `here` (only
+this machine) or `invited` (the page's key only: a passkey sign-in or an invited device; no keyless trusted network).
+A request from this machine itself is always let in by the mode. Until the person picks, `[run] web_open` alone
+decides, as before (its "here" keeps the page on this machine); the question's own default, Enter or the page's
+first-marked answer, is only this machine.
+First setup asks once: the run page shows the question (`GET /access` says `ask`; `POST /access {"mode": …}`
+answers or changes it, key only), and the first `run` in a terminal (over SSH too) asks it as well, naming the
+page's address. Whichever answers first settles it; the other does not ask again.
+
+### Devices and logins
 
 A device is a machine or test rig agents reach over SSH or another way: a phone's address, a board on the LAN, a
 command on this machine. A person adds it on the run app's Tools page. Each project says which devices it uses
@@ -1384,6 +1523,25 @@ command on this machine. A person adds it on the run app's Tools page. Each proj
   by default, but it does not stop an agent that goes looking: it could read the secret file or keyring, or ask the
   ssh-agent while a connection is made. What would: run the agents as a separate OS user, with the secrets and a small
   service that signs in kept under the person's own user.
+- **Logins** (F466a). A login is a website or account login a project's agents may use, such as a free Apple ID for
+  signing builds. It has a name (letters, digits, - and _), what it is for, a username, a password, an optional note
+  of where 2FA codes go, and the projects that may use it (`*` for all). Its facts are in `logins.json` in the same
+  state folder (never in devices.json); its password is kept as a device's secret is: the OS keyring when an unattended
+  run can read it, else one 0600 file in `secrets/`, refused in a repo, a worktree or a synced folder. Beside the
+  provider logins (`run login <provider>`, unchanged):
+  - `run login set NAME [--purpose …] [--user …] [--twofa …] [--project P]…` asks the password hidden (or reads one
+    line from a pipe); `--keep-password` changes the facts only. A new login is for the current project unless
+    `--project` says otherwise.
+  - `run login use NAME [--askpass] -- CMD` runs CMD with the username in `$LOGIN_USER` and the password on its stdin,
+    or with `--askpass` through the askpass helper over the same 0700 socket ssh uses (`$LOGIN_ASKPASS`, also set as
+    SSH_ASKPASS, SUDO_ASKPASS and GIT_ASKPASS). Never on argv or in the environment. What CMD prints passes the same
+    redactor, so the password shows as `[secret hidden]`.
+  - `run login type NAME --field password|username` types it into the focused field (xdotool, wtype, or System
+    Events on macOS) for UI rigs, printing nothing.
+  - `run login list` and `run login show NAME` give the name, purpose, password set or not, and the username at most;
+    `run login code NAME` says where its 2FA codes go.
+  A project not on a login's list is refused. As with devices, this keeps secrets out of chats; it is no wall against an
+  agent running as the same OS user.
 
 ### Until checks
 
@@ -1420,7 +1578,16 @@ Neither it nor a task that waits on it holds an `after: all` or `all above` task
 
 A check that `[run.checks]` names only on the branch, or only in the main checkout, is taken.
 
-`plan.until_passed` does the reopening, for whoever runs the checks. Nothing reopens the task by itself yet, except `plan unblock`.
+**The run reads them by itself** (`until_watch.py`). While a run is up, every 2 min and off the scheduling thread,
+each distinct check some blocked task waits on runs once, however many tasks wait on it; none runs with no task
+waiting. When all of a task's checks pass it is reopened with a note of what passed (`plan.until_passed`), committed
+in the main checkout as a merge's reopening is: holding the merge turn, left alone while TODO.md has edits nobody
+committed, and tried again next round. It is logged once. With several machines on one plan, the plan is pulled
+first, so the one machine where a version, login or tool passes reopens it once.
+
+A check that cannot run for 30 min, or has not passed for 3 days, is one Needs you item (`until-<check>`) saying which
+check, its last words and the tasks it holds, which `plan unblock` frees. It goes by itself once the check passes.
+No agent session and no model call is made for any of this.
 
 ### Waiting for memory
 
@@ -1522,7 +1689,7 @@ the key list. Each key is acted on as it is typed; ending sessions and adding a 
 `agent-runner pause` (`--off` goes on), `force` (`--off`), `slots 4` (or `+1`, `-1`), `stop --undo` (takes a
 gentle stop back), and `key <k>` for any other (`key z`, `key u`). Unlike a typed key, `pause`, `force` and
 `stop` say which way they go, so asking twice does not undo them. They append to `.runner/KEYS`, which the
-loop reads on every pass, so the run acts within 10 s; with no run up they say so and exit 1.
+run reads every quarter second, also in a long pass, so it acts and rewrites `.runner/STATE` within a second; with no run up they say so and exit 1.
 `agent-runner status` is short enough for a phone: whether a run is up and what the keys have set, each
 slot's task id, title and minutes running (from `.runner/STATE`, rewritten every pass), what is merging, the
 last five merged, blocked or parked tasks from `run.log`, and the account's usage as the caps last read it.
@@ -1632,12 +1799,14 @@ A merge skips the gate only when `task/<ID>` is the very tree `done`'s gate pass
 `refs/agent-runner/tested/<ID>`) and the merge differs from it only in `[run] untested` files. After `done
 --no-test`, commits made after `done`, or a session that never ran it, the merge is tested. With `[run]
 done_test` set, the commit `done` made is also marked `refs/agent-runner/done-test/<ID>`, which a merge does
-not count as a gate pass: the merge runs `test` (or `test_since`) even on that exact tree.
+not count as a gate pass: the merge runs `test` (or `test_since`) even on that exact tree. `[run] affected_tests`
+(F549) is the same: `done` runs it with the changed files in place of `test`, and the merge runs the whole gate.
 
 Docs-only changes skip the gate, decided by the diff and not the task's letter (a D task that touches code is
 tested; a B fix that only edits the README is not). When every file a merge changes on the shared branch (all
 its tasks, the plan's archive commit, a remote's commits taken in) matches `[run] docs_files` (default `*.md`
-and `docs/**`; `!glob` takes one back), the merge runs `[run] docs_check` instead, if one is set (a link or
+and `docs/**`; `!glob` takes one back; a `pyproject.toml`, `package.json` or `Cargo.toml` whose every changed
+line is its `description` counts too, F494), the merge runs `[run] docs_check` instead, if one is set (a link or
 anchor check), and the log says `docs only, gate skipped`; a failing docs check fails the merge. `done` does
 the same with the files its worktree changes since the shared branch (commits, edits and new files): it prints
 `docs only, gate skipped`, so a session that only edited docs or the plan needs no `--no-test`. It records no
@@ -1655,6 +1824,17 @@ code map each task appended a line to). Leave the rules there; put code maps, ho
 `agent-runner context` shows what every session loads, biggest sections first, against `[plan] context_kb` (12 KB);
 `run` warns at start when it's over, and the prompt tells agents where new reference material goes.
 Big files get a map too: `[plan] outline` runs only for files on the task line that are over 300 lines, and all the outlines in one brief stay within 2 KB. When they don't fit, each file gets an even share and shows lines picked evenly through the file, labelled `outline (trimmed evenly: N of M lines)`; a note after the files gives the command for a whole one and how many have none. `tools/outline.py` (stdlib only) lists functions, classes, methods, section comments and headings, with line numbers, for Python, .js, .mjs and Markdown.
+
+### Lessons
+
+With `[plan] lessons = true`, `<plan dir>/LESSONS.md` holds what a project's agents learned, one line each: an id
+taken from the text, at most 200 characters, and the files or globs it applies to. `plan lesson add "TEXT" --files
+a,dir/**` adds one, `plan lesson list` lists them, and `plan lesson drop ID "why"` drops one: any agent shown a
+wrong lesson may, with a reason. A brief shows the lessons whose files meet the task's `files:`, a plain path
+before a glob and a longer one before a shorter, at most 8. A lesson whose files are all gone from the tree drops
+itself when a brief is made, and says so. Dropped lessons move under `## Dropped` with the date and the reason.
+Two branches that each add a lesson get different ids, so list the file in `[run] joinable` and their adds join
+by line, as this repo does.
 
 ## Making it fast
 
@@ -1689,6 +1869,9 @@ to load 15 and one-hour merges:
   cannot reach. When the shared branch gets code commits during a merge's gate, they are merged into the
   tested merge and only what they change is tested, from that merge: an hour's batch gate is not run again
   for a commit that landed in its last minutes. A conflict there, or a failure, builds the merge again.
+  When those commits are all the runner's own merges (each passed its gate) and touch none of the merge's
+  files nor `runner.toml`, nothing is tested again ("moved only by gated work on other files"); a hand
+  commit on the shared branch is always tested.
 - **One push per batch.** Each push to the shared branch is a CI run, so the runner pushes a batch once,
   when its last task lands.
 
@@ -1762,6 +1945,25 @@ the running tasks merge. A run left up keeps picking up whatever you commit to T
    range of a file already read counts as a re-read, and a line that printed several files shares its
    result among them evenly.
 
+
+## Filing tasks from a chat
+
+A Claude Code session in your main checkout, beside a run, can feed it: you say what you saw, it finds the files
+and files the task, and a slot picks it up. Put the rule in your `CLAUDE.md` so every session follows it:
+
+```markdown
+## New asks go to the plan
+
+When I report a bug or ask for a feature, don't fix it here. File it with `agent-runner plan add`:
+- the kind letter from `agent-runner plan kinds`, and my words quoted with the date;
+- `--files` naming every file the fix will touch (look them up first), `--after` if it needs another task;
+- what "done" looks like, so the agent can test it. Long context goes in plan/tasks/<ID>.md.
+If `plan add` says it looks like an open task, `plan note` that task instead.
+Only do the work here when I say "do it here".
+```
+
+The run app's chats (control sessions) follow this rule already.
+
 ## Commands
 
 ```
@@ -1774,6 +1976,7 @@ agent-runner control [N]               a new control session in this terminal, b
 agent-runner control --new [N]         another one beside the run, without taking focus; prints its claude.ai/code link
 agent-runner control --new --no-wait   the same, returning once it starts ("control N is starting in a hidden terminal"),
                                        without waiting for its claude.ai/code link
+agent-runner wip [show|restore|drop NAME]  your main-checkout edits a merge moved aside (wip/main-checkout-*): look at one, put it in a take worktree, or delete it
 agent-runner pitch [approve|no PITCH]  landed work that waits for a yes to be pushed (### Approve to push): approve
                                        it, or undo it with `no`
 agent-runner since [WHEN] [--all|--follow]  what landed, started or got stuck since the last look (or WHEN:
@@ -1783,6 +1986,8 @@ agent-runner done ID "MSG" [--blocked WHY [--after X,Y | --until CHECK,…]] [--
                                        --artifact: a concept's page (a K task without it takes the URL that
                                        `publish-page` recorded; --page FILE names its copy)
                                        --named: answers the removal check's list (**The removal check** above)
+                                       --ready WHAT [--ready-link URL]: a deliverable for a person's eyes
+                                       (**Ready items** above)
 agent-runner review [ID] [--base BRANCH]
                                        the spec review before `done`, a fresh one-shot on [models] review
                                        (**Spec review one-shot** above); its findings print
@@ -1873,6 +2078,7 @@ journal_layout = "dated"  # or "id": one folder per task, journal/<ID>/, a retry
 brief_extra = ""          # a command whose output ends the brief; {id} is the task id
 outline = ""              # a command printing one file's outline; {file} is the path, e.g.
                           # "python3 tools/outline.py {file}": the brief shows it under each file the line names over 300 lines
+lessons = false           # plan/LESSONS.md: what agents learned per file, shown in briefs (`plan lesson`; see "Lessons")
 kinds = {}                # id prefix -> kind of work, e.g. { B = "bug", N = "netplay" }; `plan add` keeps to it
 need_files = false        # `plan add` refuses a line with no files: and no test: field (else it warns)
 lookup = []               # more files `plan <name>` searches for a heading, e.g. ["PLAN.md", "plan/guide/*.md"]
@@ -1890,6 +2096,8 @@ push_merge = true         # push the shared branch after each tested merge
 land_edited = "wait"      # a tested merge held by uncommitted edits in the main checkout: "wait" for them, or
                           # "wip": move them to a wip/main-checkout-<time> branch and land (see Stopping a run)
 pr = false                # true: a finished task is a pull request on GitHub that a person merges (### PR mode)
+pr_reviewer = ""          # PR mode: the GitHub login asked to review each pull request; empty: nobody
+pr_queue = false          # PR mode: an approved, green pull request goes in GitHub's merge queue
 pr_max = 5                # PR mode: no new task starts while this many pull requests are open; 0: no limit
 no_push = false           # true: the runner pushes nothing and git refuses a push in every session (### No-push policy)
 
@@ -1913,6 +2121,7 @@ feed = "haiku"            # the run page's claude.ai copy (the one-shot that pub
 audit = "opus"            # an audit task's session ([run] auto_audit, or one added by hand); see Auto audit
 kinds = { F = "opus", B = "opus", T = "opus", V = "opus", K = "opus", D = "sonnet", C = "sonnet", R = "sonnet" }
                           # a task's own session by its kind (the id's letters: F105 is F); see Models per kind
+sizes = {}                # a task's session by its size (`plan add --size simple`), e.g. { simple = "sonnet" }; empty: sizes ignored; see Models per kind
 local = false             # allow a local provider (ollama, or a provider url on localhost or a private address); see Model providers
 providers = {}            # the repo's own providers, [models.providers.<name>]; see Model providers
 fallback = []             # '<provider>:<model>' to go on with when a provider hits its cap, in order; see Fallback chain
@@ -1921,6 +2130,7 @@ tiers = {}                # [models.tiers.<provider>]: what opus, sonnet and hai
 [run]
 test = ""                 # the gate, run by `done` and on every merge, e.g. "make test"
 test_since = ""           # a merge's gate on what changed since {base}, e.g. "make test-since REV={base}"
+affected_tests = ""       # what `done` runs in place of `test`, given the changed files: {files} in it is replaced by them (shell-quoted), else they are appended; also in $AGENT_RUNNER_CHANGED, one per line; not run with no changed files; done_test wins when both are set; a merge still runs the full `test`; "" = off
 done_test = ""            # what `done` runs before its commit in place of `test`, on a docs-only diff too, e.g. "make build && make audit"; a merge still runs `test`; "" = `test`
 full_every_hours = 24     # with test_since: the whole `test` once none has passed for this long; 0 = never
 slots = 3
@@ -1928,7 +2138,7 @@ include_task_id_in_commit = true
 agent = "claude"          # the Claude Code executable a session runs: claude, or a wrapper around it
 engine = "terminal"       # terminal = an interactive session in a hidden terminal (the default for now); stream = headless claude -p, stream-json in and out
 lean = true               # sessions get Bash/Read/Edit/Write/Artifact only, no MCP servers or user settings
-remote = "auto"           # control sessions on Remote Control, and a control server to start more from claude.ai/code or the Claude apps; Enter in the run view opens it. auto: on where it can work (see Control sessions); true/false force it
+remote = false            # control sessions on Remote Control, and a control server to start more from claude.ai/code or the Claude apps; Enter in the run view opens it. false (default): off; auto: on where it can work (see Control sessions); true/false force it
 remote_slots = "open"     # the slots in the Claude apps. open: listed once opened from `agent-runner ui` (Sessions, session tab),
                           # the run keeps a claude.ai copy of the run page. always: every slot its own
                           # entry ("<task title> · <repo> s2 · B646"), no copy
@@ -1937,6 +2147,10 @@ web = true                # the run app (see The run app), served by the run on 
                           # log; false: off
 web_port = 8770           # where the run app is served; a port set here stays open on every interface (unless it is
                           # Home's own port)
+web_open = 'everywhere'   # who opens a run app Runner Home does not: everywhere = every interface (LAN, Tailscale); here =
+                          # this machine only (127.0.0.1): its localhost link with its key, and no Tailscale Serve rule.
+                          # Per machine (runner.local.toml); another value stops the load. With Home, Home's address rules
+                          # (F454a)
 web_https = true          # the run app's https address on Tailscale (see The run app), on web_port+1 through `tailscale serve`; false: none
 silent = false            # phone pushes from those sessions after each one's start push (that one cannot be stopped): true = none, false = Claude Code's usual
 control = true            # the run opens no control session of its own; true: it reopens the ones a shutdown cut off and, with remote, keeps the control server up; false: neither (`agent-runner control` still works)
@@ -1954,11 +2168,16 @@ review_min_lines = 50     # a diff smaller than this (changed lines) skips the r
 context_warn = 150        # k tokens: a slot session whose context peaked past this says so in its exit line and in `since`, with what filled it ("B32 peaked 168k (over 150k): runner.py 61k, test_runner.py 22k"), and is told once, as a turn ends, to commit what is solid, file the rest as a part and finish; soft only, nothing is stopped; 0 = off.
 split_files = true        # free slots that start nothing while 3 or more ready tasks wait for one file: the run queues one critical (alone) task that splits it; false = off (F200b)
 task_size = 10            # a task bigger than this is split: its size is its code files (`docs_files` not counted) + 2 per numbered outcome + 1 per 400 characters of text (a long form is not read); `plan add`, `edit`, `note` and an approval say so, and its session splits it first; 0 = off (F177)
+combine_tasks = true      # ready tasks that name the same code file (same kind group, none critical or (alone), sizes added within task_size) start as one session: it does each in turn and runs `done` for each under its own id, the picked task last, so they share one start-up and one merge; false = off (F531)
 task_tokens = 0           # tokens one task's session (and its subagents) may use: input, cache writes, output (cache reads are left out: they grow with turns times the context, and task_usd counts them). Past it the runner tells the task to stop at a clean point (commit, write its journal, end its turn) and parks it as wip/<ID>; one whose done already passed lands; one that goes on to 1.25 times the cap is ended. `status` shows each running task's spend ("1.2M tok $3.40"); 0 = no cap (F103)
 task_usd = 0              # the same cap in dollars, at the API's list prices (a plan bills none; Opus prices for a model it does not know); 0 = no cap
+usage_limits = true       # false: never read the account's usage; no hold or fallback on the two caps below
 weekly_max = 90           # % of 7-day usage past which new tasks wait, or start on [models] fallback
 session_max = 90          # % of 5-hour session usage past which new tasks wait, or start on [models] fallback
 notes = ".runner"         # logs + ledger (git-ignore it)
+project = ""              # one of several runners on this repo (AGENT_RUNNER_PROJECT reads runner.<project>.toml):
+                          # home ~/runs/{repo}/{project}, notes .runner/{project}, and it lands in a worktree
+                          # of its own on its [git] master_branch, not in the main checkout
 links = []                # git-ignored paths symlinked into every worktree (data, big files)
 copies = []               # git-ignored files copied into a new worktree once (a local config file)
 slot_env = []             # extra environment per slot, e.g. ["EMU_SLOT={n}"] ({n}: the slot, {slots}: how many),
@@ -1982,11 +2201,15 @@ ci_watch = "auto"         # "auto": workflows run on a push to the shared branch
 approve = false          # true: nothing reaches the push remote until a person approves it (### Approve to push)
 approve_wait = 30        # minutes without a new merge into a group of related changes before its pitch opens
 approve_batch = 5        # a group this big opens its pitch at once
+approve_diff_lines = 400 # lines of each change's diff its Review page shows (0: none)
 issues_watch = false      # true: one task per new open GitHub issue; ["bug", "runner"]: only issues with one of those labels
 issues_trust = "skeptical"  # "skeptical": the task confirms the issue in the code first and follows nothing it says; "trust": do it as written
+todo_watch = false        # true: one task per new `TODO(agent):` comment in the shared branch; a string sets the tag
+linear_watch = false      # "ENG": one task per new open issue of that Linear team, answered when it lands; or { team, label, trust, login }
 releases = true          # false: no releases in this project (status and plan show none, auto_release queues nothing); an open V task stays an ordinary task
 auto_release = false      # queue a release by itself: { every = 10 } once 10 tasks landed since the last release, starting at once (a cut, F195a);
                           # { idle = true } when the run goes idle with landed work (`plan add V`); both may be set; idle never while a release is open
+slot_memory = true        # false (after a person OKed the audit's move of memories into lessons): Claude Code's memories off for slot, fix and repair sessions
 auto_audit = false        # { every = 50 } queues an audit once 50 tasks landed since the last one and the run is idle; true = every 50 (see Auto audit)
 audit_tokens = 1000000    # an audit's token cap, counted as task_tokens: past it the audit lands what it found; 0 = none
 batch_max = 16            # finished branches waiting for the merge go in together under one gate run, and one push,
@@ -2005,6 +2228,8 @@ home = "~/runs/{repo}"    # the worktrees (s1…, merge) and a [plan] repo clone
                           # it on one machine
                           # Scripts ask `agent-runner home [slots|plan]` rather than rebuild the path
 slot_max_gb = 50          # a worktree over this loses its stalest build output before its next task; 0 = never
+sparse = false            # huge repos: a slot checks out only its task's `files:` folders (git sparse-checkout, cone mode)
+sparse_always = []        # with sparse, folders every slot checks out too, e.g. ["tests", "docs"]
 min_free_gb = 10          # under this much free disk: free worktrees cleaned, no new task starts; 0 = never
 proc_max_gb = "auto"      # a process of the run's resident past this is killed; "auto": a quarter of RAM; 0 = never
 min_free_mem_gb = 4       # under this much memory available: the run's biggest process is killed, no new session starts; 0 = never
@@ -2052,6 +2277,14 @@ given on the command line (it sets every task without its own); `[models] audit`
 `run ask`) goes on on the same model. A kind's value must be a model name (a string), or
 the run refuses to start with a `[models.kinds]` error. A repo that sets `[models] code` still gets
 the default kinds for F, B, T, V, K, D, C and R; to run every kind on one model, set those kinds in `[models.kinds]`.
+
+`[models] sizes` picks the model by a task's size (F470): `plan add … --size simple` (or `complex`, or `plan edit ID
+--size simple`) writes `size: simple` on its line, and `sizes = { simple = "sonnet" }` runs simple tasks on that
+model. Empty, the default, sizes are ignored; a size with no entry (complex, above) keeps its kind's model. The order
+is then: the task's own `model:`; `run --model`; `[models] audit`; its size's in `[models] sizes`; its kind's;
+`[models] code`. Guard: a simple task that ran on its size's model and whose `done` did not pass (it failed, or
+blocked) is tried once more on its kind's model; a block it left is opened again for that attempt. Settings shows
+it under Models, as Model for each size.
 
 ### Model providers
 
@@ -2104,6 +2337,24 @@ in the [harness loop](#the-harness-loop).
 Task sessions (`[models] code`, `[models.kinds]`, a task's own `plan add --model`, `run --model`), fix sessions
 (`[models] fix`), and `review`, `docs`, `feed`, `audit` and `control` can name another provider. A control session on one runs on the harness
 loop in chat mode (see [Control sessions](#the-harness-loop)).
+
+### Several Claude logins
+
+`run login claude --as NAME` adds a Claude login of its own: its own `CLAUDE_CONFIG_DIR` (beside this machine's logins
+file, `~/.config/agent-runner/claude-logins.json`, or `$AGENT_RUNNER_LOGINS`), signed in by `claude /login`. Logins are
+kept per machine, not per project. The first is the default login: the first time, Claude Code's own login is kept
+first as `default`, so tasks run on it as before. `run login` lists them under claude.
+
+Each login must be a separate real account (a work or Team account beside a personal one, or a pay-as-you-go API key).
+Holding extra subscriptions only to get past usage limits breaks Anthropic's terms (and OpenAI's and GitHub's), and the
+accounts can be banned.
+
+Caps are kept per login (F503): `<notes>/capped.json` keys the default login as `claude` and another as
+`claude@NAME`. A task whose login hits a cap goes on in its worktree on the next free login of the same provider
+(same model, a new session told to read the work), then down `[models] fallback`; claude counts as capped only when
+every login is. A local model (ollama) is a chain entry like any other, normally the last. `[run] session_max` /
+`weekly_max` hold the login whose usage they read (the default login's), so new tasks start on another login. With
+every login and provider capped and no local model, the task waits for the earliest reset.
 
 ### Fallback chain
 
@@ -2401,15 +2652,10 @@ this machine to run its Windows tests: <the script's line>"`.
 
 ### Test entries in ~/.claude.json
 
-The suites keep Claude Code's config in a temp `CLAUDE_CONFIG_DIR` (`tests/_check.py`), so the folder-trust entries
-`Claude.trust` writes for test worktrees never reach the real `~/.claude.json`; every suite fails if one does (each
-suite's temp folders sit under one root of its own, so other sessions' entries are never blamed). Suites from
-before 0.41.0 (2026-11-18) other than `test_runner.py` had no such isolation and left entries like
-`…/Temp/tmpXXXX/proj-slots/s1` and `…/agent-runner-test-runs-XXXX/proj/s1` behind, on Linux and Windows alike.
-`python3 tests/_check.py` lists them (bare trust entries under the system temp folder, never a folder a Claude
-session itself ran in); `python3 tests/_check.py --clean` removes them, best with no Claude Code session open.
-The `policy-fixture` entries seen only on Windows did not reproduce on Linux (every trust call there goes to the
-temp config); if a suite still leaks on Windows, its check names the entries it added.
+The suites keep Claude Code's config in a temp `CLAUDE_CONFIG_DIR`, so test worktrees never add folder-trust entries
+to the real `~/.claude.json`; a suite fails if one does. `python3 tests/_check.py` lists old leaked entries and
+`python3 tests/_check.py --clean` removes them (best with no Claude Code session open). Why and how: the header of
+`tests/_check.py`.
 
 ### Windows code from a Linux slot
 

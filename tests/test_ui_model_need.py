@@ -114,66 +114,6 @@ def test_decide_options_f181c(tmp: Path) -> None:
     check('- [ ] **D3**' in (t := todo.read_text(encoding='utf-8')) and '): Full: dark too' in t, 'D3 is open with the answer', t)
 
 
-def test_sheet_buttons_f181b(tmp: Path) -> None:
-    """F181b: a pick sheet's easy answers are its item's buttons: the recommended picks (sheet ID --go), and with one
-    question each of its answers (sheet ID --picks), with the note and no session. Never from a sheet that does not
-    read, or for an ask that is not the sheet's."""
-    repo = fake_run(tmp)
-    todo, f = repo / 'plan' / 'TODO.md', S.C.notes('sheets', 'D3.json')
-    f.parent.mkdir(parents=True, exist_ok=True)
-    plain = todo.read_text(encoding='utf-8')
-    lay = {'id': 'lay', 'q': 'Which layout?', 'answers': ['Keep `tabs`', 'Drawer'], 'recommended': 1}
-    size = {'id': 'size', 'q': 'Which size?', 'answers': ['Small', 'Big']}
-    go = ('Go with the recommended picks', 'Go with the recommended picks')
-
-    def said(*qs: dict) -> list:
-        f.write_text(json.dumps({'summary': 'Pick a layout', 'groups': [{'questions': list(qs)}]}), encoding='utf-8')
-        return [(a['label'], a['value']) for a in U.row_of('need', 'D3')['answers']]
-    eq(said(lay, size), [go], 'more questions: the recommended picks alone')
-    eq(said(lay), [go, ('Drawer (recommended)', 'Drawer'), ('Keep tabs', 'Keep tabs')], 'one question: each answer too, plain')
-    check(U.need_options(U.row_of('need', 'D3')) == ['Which layout?: Keep `tabs` / Drawer (recommended)'], "the chat's text has its question")
-    ran = []
-    with ran_by(ran, 'D3 is open again'), mock.patch.object(U, 'SEND', [lambda t: check(False, 'no session starts', t)]):
-        r = U.act('run_control', key='need_answer1', tid='D3', text=go[0])
-        eq((r['ok'], r['gone'], r['said']), (True, 'D3', 'D3 answered with the recommended picks'), 'go')
-        U.act('run_control', key='need_answer2', tid='D3', text='Drawer', note='dark  too')
-        U.act('run_control', key='need_answer3', tid='D3', text='Keep tabs')
-        n = len(ran)
-        eq(U.act('run_control', key='need_answer3', tid='D3', text='Tabs')['ok'], False, 'its answers changed: refused')
-        eq(len(ran), n, 'and nothing ran')
-    eq(ran, [['sheet', 'D3', '--go'], ['sheet', 'D3', '--picks', 'D3 picks: lay=b', '--note=dark too'],
-             ['sheet', 'D3', '--picks', 'D3 picks: lay=a']], 'what each press runs')
-    for bad in (['Drawer', 'drawer'], ['A', 'b' * 81], ['A', go[0]]):
-        eq(said(dict(lay, answers=bad)), [go], f'{bad[1][:30]}: answers that make no buttons of their own')
-    for bad in ('x', '{}', '{"summary": "s", "groups": [{"questions": [{"id": "a"}]}]}'):
-        f.write_text(bad, encoding='utf-8')
-        eq(U.row_of('need', 'D3')['answers'], [], f'{bad}: no buttons')
-    said(lay)
-    asks = S.C.notes('uploads', 'x').parent.parent / 'asks' / 'D3.json'
-    asks.parent.mkdir(parents=True, exist_ok=True)
-    asks.write_text(json.dumps({'inputs': [{'key': 'a', 'label': 'A'}]}), encoding='utf-8')
-    if U.need_detail.asks_file('D3')['inputs']:
-        eq(said(lay), [], 'an item with inputs: Done answers it')
-    else:
-        check(False, 'the fixture has an input', asks.read_text())
-    asks.unlink()
-    with mock.patch('agent_runner.brief.questionnaires_on', lambda: False):
-        eq(said(lay), [], 'questionnaires off')
-    todo.write_text(plain.replace('which layout https://claude.ai/artifact/abc', 'which layout [A / B] https://claude.ai/artifact/abc'),
-                    encoding='utf-8')
-    eq([v for _, v in said(lay)], ['A', 'B'], "the ask's own options come first")
-    todo.write_text(plain.replace('which layout https://claude.ai/artifact/abc', 'which colour'), encoding='utf-8')
-    eq(said(lay), [], "a later ask with no page is not the sheet's")
-    todo.write_text(plain, encoding='utf-8')
-    with mock.patch.object(U, 'SEND', [lambda t: check(False, 'no session starts', t)]):
-        r = U.act('run_control', key='need_answer2', tid='D3', text='Drawer')  # the real sheet --picks
-    t = todo.read_text(encoding='utf-8')
-    check(r['ok'] and '- [ ] **D3**' in t and 'picks on the sheet: lay (Which layout?): Drawer (recommended)' in t, 'D3 is open with the pick', (r, t))
-    U.P.block('D3', 'DECIDE: which font https://claude.ai/artifact/def', todo=S.C.todo)
-    eq(said(lay), [], 'a sheet answered once makes no buttons for the next ask')
-    eq(said(size), [go, ('Small (recommended)', 'Small'), ('Big', 'Big')], 'a new sheet does')
-
-
 def test_need_detail_f162(tmp: Path) -> None:
     """F162: real asks split into what to do and what to see, nothing lost; <notes>/asks/ID.json stands in for them, a
     broken, odd or oversized one is the fallback; the pictures a task names and the file's are found."""
@@ -357,6 +297,86 @@ def test_part_of_part_b199(tmp: Path) -> None:
     eq((r['ok'], r.get('gone')), (True, 'F162a2'), 'its inputs are sent')
     check('- [ ] **F162a2**' in todo.read_text(encoding='utf-8'), 'and it reopens', todo.read_text(encoding='utf-8'))
 
+def test_frame_kept_b860(tmp: Path) -> None:
+    """B860: a concept card's framed options page is kept over a redraw: the box is changed in place, not written over"""
+    page = Path(__file__).resolve().parent.parent / 'agent_runner' / 'page'
+    plan = (page / '140-plan.js').read_text(encoding='utf-8')
+    shared = (page / '010-shared.js').read_text(encoding='utf-8')
+    check('data-keep="cframe:${id}"' in plan, 'the frame is marked to keep')
+    check("querySelector('iframe[data-keep]')" in shared and 'morphKids(el,t.content)' in shared, 'setHTML morphs a box holding one')
+    check("o.dataset.keep===n.dataset.keep&&o.getAttribute('src')===n.getAttribute('src')" in shared, 'the same frame is left alone')
+
+def test_concept_item_f197b1(tmp: Path) -> None:
+    """F197b1: one concept gives one item shape in needs and in concepts, waiting or a kept page; news on both"""
+    kept = {'id': 'K7', 'concept': 'K7', 'title': 'an old page', 'url': '', 'copy': '', 'page': True, 'waits': False,
+            'history': True}
+    news = {'version': '2', 'news': 'updated', 'news_words': 'Updated today'}
+    with mock.patch.object(U, 'page_rows', lambda *a: [dict(kept)]), \
+            mock.patch.object(U, 'concept_row_news', lambda *a: dict(news)), \
+            mock.patch.object(U, 'concept_copy', lambda k: ''):
+        needs, concepts = U.needs_rows([('CONCEPT', 'F9', 'K2', 'waiting for your OK', '', 'a title', False, '')], NOW)
+    keys = set(U.ITEM_KEYS) | {'news', 'news_words'}
+    eq([sorted(c['item']) for c in concepts], [sorted(keys)] * 2, 'every Concepts row carries the same item shape')
+    item = concepts[0]['item']
+    eq({k: item[k] for k in U.ITEM_KEYS}, {k: needs[0].get(k, item['acts'] if k == 'acts' else None) for k in U.ITEM_KEYS},
+       'a waiting concept: the item is its Needs you entry')
+    eq((needs[0]['news'], needs[0]['news_words']), ('updated', 'Updated today'), 'the Needs you item shows Updated too')
+    eq((concepts[1]['item']['label'], concepts[1]['item']['what'], concepts[1]['item']['answers']),
+       ('CONCEPT', 'an old page', []), 'a kept page with no Needs you entry still gets one')
+
+def test_open_chat_f209c(tmp: Path) -> None:
+    """F209c: a Needs you row and a Concepts row name the open chat about them (the latest begun); none: no 'chat'"""
+    from agent_runner import control_settled as Z
+    live = [(3, 's3', {'begun': 10.0}, {'F9'}), (5, 's5', {'begun': 20.0}, {'F9', 'K2'}), (7, 's7', {'begun': 5.0}, {'B1'})]
+    with mock.patch.object(Z, 'live', lambda: live), mock.patch.object(U, 'page_rows', lambda *a: []), \
+            mock.patch.object(U, 'concept_copy', lambda k: ''):
+        needs, concepts = U.needs_rows([('CONCEPT', 'F9', 'K2', 'waiting for your OK', '', 'a title', False, ''),
+                                        ('DECIDE', 'B4', '', 'which?', '', 'other', False, '')], NOW)
+    eq((needs[0].get('chat'), concepts[0].get('chat'), concepts[0]['item'].get('chat')), (5, 5, 5), 'the latest open chat')
+    check('chat' not in needs[1], 'no open chat: no chat named')
+    with mock.patch.object(Z, 'live', lambda: []):
+        eq(U.open_chats({'F9'}), {}, 'nothing open: nothing named')
+
+
+def test_option_tasks_f192d3(tmp: Path) -> None:
+    """F192d3: a DECIDE option with stored tasks shows how many, a press queues them (once) instead of leaving them to
+    a session, and an answered question's stored tasks go."""
+    import os
+    from agent_runner import asks, option_tasks
+    repo = fake_run(tmp)
+    todo = repo / 'plan' / 'TODO.md'
+    todo.write_text(todo.read_text(encoding='utf-8').replace('DECIDE: which layout https://claude.ai/artifact/abc',
+                                                             'DECIDE: Which layout? [Full / Small]'), encoding='utf-8')
+    option_tasks.store('Which layout?', {'Full': [['F', 'a'], ['F', 'b']], 'Small': []}, 'q1')
+    row = U.row_of('need', 'D3')
+    eq([(a['value'], a.get('tasks')) for a in row['answers']], [('Full', 2), ('Small', None)], 'the count, options with tasks')
+    check('queues 2 tasks' in row['answers'][0]['label'], 'the label says it', row['answers'])
+    added: list = []
+    from agent_runner import plan
+    real = plan.main
+    with mock.patch.object(plan, 'main', lambda a: added.append(a[1:]) or 0 if a[:1] == ['add'] else real(a)), \
+            mock.patch.object(U, 'SEND', [lambda t: check(False, 'no session starts', t)]):
+        r = U.act('run_control', key='need_answer1', tid='D3', text='Full')
+    eq((r['ok'], r.get('queued'), added), (True, 2, [['F', 'a'], ['F', 'b']]), 'a press queues the tasks')
+    check('queued already' in todo.read_text(encoding='utf-8'), 'the answer says they are queued')
+    eq(option_tasks.stored('Which layout?'), {}, 'and they are dropped')
+    p = option_tasks.store('Old question?', {'A': [['F', 'x']]}, 'q2')
+    option_tasks.store('Which layout?', {'A': [['F', 'y']]}, 'q3')
+    asks.drop_option_tasks(S.C)
+    check(p.exists(), 'a just stored question is kept')
+    for f in p.parent.glob('*.json'):
+        os.utime(f, (1, 1))
+    todo.write_text(todo.read_text(encoding='utf-8') + '- [~] **D4** x BLOCKED: DECIDE: Which layout? [A / B]\n', encoding='utf-8')
+    eq(asks.drop_option_tasks(S.C), 1, 'an old question no DECIDE asks any more is dropped')
+    eq((p.exists(), option_tasks.counts('Which layout?')), (False, {'A': 1}), 'one still asked stays')
+
+
+def test_chat_settles_item_bug5(tmp: Path) -> None:
+    """BUG5: a chat opened from an item is told to settle that item by id, so it leaves Needs you."""
+    with mock.patch.object(U, 'agent_last_words', return_value=''):
+        txt = U.need_chat_text({'id': 'R43', 'title': 'Tags', 'ask': 'DECIDE: Tags? [Yes / No]'})
+    check('plan confirm|change|shelve R43' in txt, 'the chat is told to settle R43 by id')
+
 
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_sheet_buttons_f181b), in_tmp(test_decide_options_f181c), in_tmp(test_decide_question_b223a), in_tmp(test_part_of_part_b199), in_tmp(test_whole_b793b), in_tmp(test_old_script_c37a), in_tmp(test_need_detail_f162), in_tmp(test_need_answers_c33)]))
+    raise SystemExit(report([in_tmp(test_chat_settles_item_bug5), in_tmp(test_option_tasks_f192d3), in_tmp(test_open_chat_f209c), in_tmp(test_concept_item_f197b1), in_tmp(test_frame_kept_b860), in_tmp(test_decide_options_f181c), in_tmp(test_decide_question_b223a), in_tmp(test_part_of_part_b199), in_tmp(test_whole_b793b), in_tmp(test_old_script_c37a), in_tmp(test_need_detail_f162), in_tmp(test_need_answers_c33)]))

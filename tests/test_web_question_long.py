@@ -128,23 +128,17 @@ def test_page(tmp: Path) -> None:
         eq(v['kept'], [True, 40], f'{k}: a redraw keeps its scroll place')
         m, a = v['min'], v['mark']
         eq((m['n'], m['reach'], m['side'], m['inView'], m['high'] < 60), (['Show question'], [True], [True] * 3, True, True), f'{k}: minimized, one line')
-        eq((a['n'], a['reach'], a['side'], a['whole'], a['inView']), (['Back to the question'], [True], [True] * 3, True, True), f'{k}: marked')
+        eq((a['n'], a['reach'], a['side'], a['inView'], a['high'] < 60), (['Back to the question'], [True], [True] * 3, True, True), f'{k}: marked, one line (B854a)')
         check(a['high'] <= min(140, a['app'] * .25) + 1, f'{k}: the mark is bounded', (a['high'], a['app']))
         check(v['back'], f'{k}: and back to the card')
     eq((o['shelved'], o['home']), ([2, True, True], [3, True, True]), "Plan's shelved ask is 2 lines, All projects' row 3")
 
 
-def test_tui() -> None:
+def test_short_ask() -> None:
     import datetime as dt
-    import test_tui as T
     n = U.needs_rows([('DECIDE', 'F9', '', 'Should I ' + 'word ' * 380 + 'END?', '', 'T', False, '')], dt.datetime(2026, 11, 25))[0][0]
     check(len(n['ask_short']) <= U.ASK_SHORT, 'the short ask', n['ask_short'])
-    p = T.page(dict(T.SNAP, needs=[n]))
-    eq(len(p.row_lines(4, n, 34, True)), 1, "the terminal UI's row is one line, also selected")
-    left = [l[:36] for l in T.drawn(p).lines()]
-    at = [i for i, l in enumerate(left) if 'F9 ' in l and 'Should I' in l]
-    check(len(at) == 1 and 'word' not in left[at[0] + 1], 'drawn cut at the panel', left)
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_page), test_tui]))
+    raise SystemExit(report([in_tmp(test_page), test_short_ask]))

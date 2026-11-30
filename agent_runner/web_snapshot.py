@@ -10,16 +10,47 @@ class Snapshots:
 
     def __init__(self, make):
         self.make, self.lock, self.at, self.last = make, threading.Lock(), 0.0, ''
+        self.gen, self.state_at = 0, None  # B850b: bumped when the cache is dropped; STATE's last stamp
+
+    def fresh(self) -> None:
+        """B850b: drop the cached snapshot (an action answered, STATE changed): every stream sends anew at once."""
+        with self.lock:
+            self.at, self.gen = 0.0, self.gen + 1
+
+    def changed(self) -> int:
+        """B850b: the cache's generation, after dropping it when the run's STATE file changed since the last look."""
+        try:
+            st = S.C.notes('STATE').stat()
+            stamp = (st.st_mtime_ns, st.st_size)
+        except (OSError, AttributeError):  # no project or no STATE yet
+            stamp = None
+        with self.lock:  # one stream drops the cache once per change, however many streams look
+            if stamp != self.state_at:
+                self.state_at, self.at, self.gen = stamp, 0.0, self.gen + 1
+            return self.gen
 
     def get(self) -> str:
+        # B901: build under its own lock; while one stream builds, others get the last snapshot at once
+        building = self.__dict__.setdefault('building', threading.Lock())
         with self.lock:
-            if time.monotonic() - self.at >= TICK or not self.last:
-                try:
-                    self.last = json.dumps(with_chat_order(self.make()), ensure_ascii=False)
-                except Exception as e:  # noqa: BLE001 - a bad read shows on the page, it does not end the stream
-                    self.last = json.dumps({'error': f'{type(e).__name__}: {e}'})
-                self.at = time.monotonic()
+            if not (time.monotonic() - self.at >= TICK or not self.last):
+                return self.last
+            have = bool(self.last)
+        if not building.acquire(blocking=not have):
             return self.last
+        try:
+            with self.lock:
+                if self.last and time.monotonic() - self.at < TICK:
+                    return self.last
+            try:
+                last = json.dumps(with_chat_order(self.make()), ensure_ascii=False)
+            except Exception as e:  # noqa: BLE001 - a bad read shows on the page, it does not end the stream
+                last = json.dumps({'error': f'{type(e).__name__}: {e}'})
+            with self.lock:
+                self.last, self.at = last, time.monotonic()
+            return last
+        finally:
+            building.release()
 
 
 def page_html(home: bool = False) -> bytes:
@@ -27,6 +58,7 @@ def page_html(home: bool = False) -> bytes:
     UI's). F134: `home`
     is Runner Home's own page (HOME_PAGE): the All projects view and the project switcher, no run behind it."""
     page = PAGE_TEXT.replace('/*PAGE_PRINT*/', PAGE_PRINT, 1)
+    page = page.replace('/*UI_THEMES*/', ui_themes_css(), 1)  # F473
     if home:
         page = page.replace('/*HOME_PAGE*/false', 'true', 1).replace(
             '<title>agent-runner</title>', '<title>Runner Home</title>', 1)
@@ -61,7 +93,7 @@ def with_extras(snap: dict) -> dict:
     if snap.get('terminal_mode') == 'install':
         snap['ttyd_install'] = ttyd_install_cmd()  # B120: the page's one line on how to get it
     for c in snap.get('concepts') or []:
-        c['options'] = concept_options(c.get('copy', ''))
+        c['options'] = [] if c.get('page') else concept_options(c.get('copy', ''))  # F457: a page is no concept
     snap['example'] = example_project()  # F194b: its page shows the walkthrough
     snap['home'] = home_address()  # B153: the project name top-left links to Runner Home
     return snap
@@ -118,13 +150,16 @@ def load_chat_order() -> dict:
     return d if isinstance(d, dict) else {}
 
 
-def save_chat_order(order=None, pins=None) -> dict:
+def save_chat_order(order=None, pins=None, quiet=None, up=None) -> dict:
     """F133: the `chat_order` action: keep the sidebar's pinned chats, in their order (`pins`, cN names), for every
     page. F201: the rest sort by last activity, so `order` (a page from before) only orders the pins."""
     def names(v):
         return list(dict.fromkeys(n for n in v if isinstance(n, str) and re.fullmatch(r'c\d+', n))) \
             if isinstance(v, list) else None
-    if (order is None and pins is None) or (order is not None and names(order) is None):
+    sections = {k: names(v) for k, v in (('quiet', quiet), ('up', up)) if v is not None}  # F507: dragged in or out of Quiet
+    if None in sections.values():
+        return {'ok': False, 'code': 2, 'out': 'chat_order: quiet and up are lists of chat names', 'argv': []}
+    if (order is None and pins is None and not sections) or (order is not None and names(order) is None):
         return {'ok': False, 'code': 2, 'out': 'chat_order: order and pins are lists of chat names', 'argv': []}
     saved = load_chat_order()
     old = [n for n in saved.get('pins') or [] if isinstance(n, str)]
@@ -137,7 +172,12 @@ def save_chat_order(order=None, pins=None) -> dict:
     if not p:
         return {'ok': False, 'code': 2, 'out': 'chat_order: no project here to keep it in', 'argv': []}
     from agent_runner.whole_write import write_whole
-    write_whole(p, json.dumps({'pins': pins}).encode('utf-8'))  # a snapshot never reads half a file
+    kept = {'pins': pins}
+    for k in ('quiet', 'up'):  # F507: kept as they were unless sent
+        v = sections[k] if k in sections else [n for n in saved.get(k) or [] if isinstance(n, str)]
+        if v:
+            kept[k] = v
+    write_whole(p, json.dumps(kept).encode('utf-8'))  # a snapshot never reads half a file
     return {'ok': True, 'code': 0, 'out': 'chat order kept', 'argv': []}
 
 
@@ -147,7 +187,10 @@ def with_chat_order(snap):
         return snap
     names = [s.get('name') for s in snap.get('sessions') or [] if isinstance(s, dict)
              and re.fullmatch(r'c\d+', str(s.get('name')))]
-    snap['chat_pins'] = pin_list(names, load_chat_order())
+    saved = load_chat_order()
+    snap['chat_pins'] = pin_list(names, saved)
+    for k in ('quiet', 'up'):  # F507: the chats the person dragged into Quiet, and out of it
+        snap[f'chat_put_{k}'] = [n for n in saved.get(k) or [] if n in names]
     return snap
 
 

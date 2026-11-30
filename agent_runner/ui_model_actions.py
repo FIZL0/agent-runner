@@ -19,9 +19,20 @@ def _run(argv: list[str]) -> tuple[int, str]:
 RUN = [_run]  # what every action runs; a test or a wrapping UI swaps it
 
 
+SLOW_S = 1.0  # F479: an action slower than this is logged with its time
+
+
+def slow_log(what: str, argv, secs: float) -> None:
+    """F479: write to the run log how long a run page `what` (its `argv`) took, when over SLOW_S."""
+    if secs > SLOW_S:
+        S.log(f'slow run page {what}: {" ".join(map(str, argv))} took {secs:.1f} s')
+
+
 def call(argv: list[str]) -> dict:
     """One action's result: {'ok', 'code', 'out', 'argv'}."""
+    t0 = time.monotonic()
     code, out = RUN[0](argv)
+    slow_log('action', argv, time.monotonic() - t0)
     return {'ok': code == 0, 'code': code, 'out': out, 'argv': argv}
 
 
@@ -74,7 +85,7 @@ def drop(tid: str, why: str) -> dict:
 def to_new(text: str) -> dict:
     """F176: a prompt opens a chat of its own: a new control session with `text` as its first message, started
     without waiting for its link (`control --new --no-wait --ask`)."""
-    return call(['control', '--new', '--no-wait', '--ask', text, '--no-feed'])
+    return name_new(call(['control', '--new', '--no-wait', '--ask', text, '--no-feed']), text)  # F196e
 
 
 SEND = [to_new]  # how chat and answers start a chat; a test swaps it
@@ -101,6 +112,9 @@ def need_label(tid: str) -> str:
     if (tid or '').startswith('pr-'):  # F420
         from agent_runner import pr_rows
         return pr_rows.LABEL if any(r[1] == tid for r in pr_rows.asks()) else ''
+    from agent_runner import ready
+    if ready.task_of(tid):  # F445b
+        return ready.LABEL if any(r[1] == tid for r in ready.asks(all=True)) else ''
     try:
         return P._ask(tid, S.C.todo)[0]
     except (SystemExit, OSError, AttributeError):
@@ -126,6 +140,14 @@ def answer_argv(tid: str, text: str, button: bool = False, note: str = '') -> tu
             one, how = m[1], m[2].lower()
             argv = ([] if how == 'reopen' else ['--drop', 'all']) if one.lower() == 'this' else [f'--{how}', one]
             return ['pitch', 'no', tid, *argv, *why], f'{tid}: the run undoes it'
+        return [], ''
+    if label == 'READY' and button:  # F445b
+        if said.lower() == 'looks good':
+            return ['plan', 'confirm', tid], f'{tid} closed: it looks good'
+        if said.lower() == 'not now':
+            return ['plan', 'shelve', tid], f'{tid} shelved'
+        if said.lower() == 'change it' and note:
+            return ['plan', 'change', tid, note], f'{tid}: a follow-up is filed with your words'
         return [], ''
     if label == 'DECIDE':
         from agent_runner.brief import has_sheet
@@ -182,7 +204,13 @@ CLOSED = re.compile(r'^confirmed and ticked ', re.M)  # F452: what `plan.confirm
 NOTE_CHAT_WAIT = 3.0  # s the answer's result waits to hear whether the chat about its note started
 
 
-def note_chat(tid: str, row: dict, said: str, note: str) -> str:
+def answer_chat(sent: dict) -> str:
+    """F465: the name (cN) of the chat an answer's words started (`sent`: what SEND gave), '' when it cannot tell."""
+    m = re.search(r'\bcontrol (\d+)\b', (sent or {}).get('out') or '') if (sent or {}).get('ok') else None
+    return f'c{m[1]}' if m else ''
+
+
+def note_chat(tid: str, row: dict, said: str, note: str, named: list | None = None) -> str:
     """F452: a new chat with the `note` of the answer `said`, which closed `tid` (`row`: `need_row`, read before), and
     what to say of it. Never fails the answer, nor holds it longer than NOTE_CHAT_WAIT: it starts in a thread. The
     sent response is kept first and goes once the chat starts, so a run that ends meanwhile loses no note."""
@@ -194,6 +222,8 @@ def note_chat(tid: str, row: dict, said: str, note: str) -> str:
             from agent_runner import sent_responses
             sent = send(sent_responses.note_message(*response_of(tid, row), said, note))
             why = '' if sent['ok'] else ((sent.get('out') or '').splitlines() or [why])[0]
+            if named is not None and (c := answer_chat(sent)):  # F465
+                named.append(c)
         except (Exception, SystemExit) as e:  # noqa: BLE001
             why = str(e) or type(e).__name__
         try:
@@ -247,6 +277,8 @@ def answer(tid: str, text: str, button: bool = False, note: str = '') -> dict:
                 if words and argv[1] == 'approve':  # F162a: its tasks are done, so the words go where a reply does
                     sent = SEND[0](f'{tid}: approved. {words}')
                     to_chat = sent['ok']
+                    if c := answer_chat(sent):  # F465
+                        r['chat'] = c
                     if not sent['ok']:
                         why = (sent['out'].splitlines() or [''])[0]
                         S.log(f'{tid}: approved; the words with it went to no chat ({why}): {words}')
@@ -254,13 +286,19 @@ def answer(tid: str, text: str, button: bool = False, note: str = '') -> dict:
             r.update(said=done, gone=tid)
             words = ' '.join((note or '').split())
             if words and argv[:2] == ['plan', 'confirm'] and CLOSED.search(r['out'] or ''):  # F452: no agent gets it
-                r['said'], to_chat = f'{done}. {note_chat(tid, row, (text or "").strip(), note.strip())}', True
+                named: list = []
+                r['said'], to_chat = f'{done}. {note_chat(tid, row, (text or "").strip(), note.strip(), named)}', True
+                if named:  # F465
+                    r['chat'] = named[0]
             if not to_chat and not (argv[0] == 'pitch' and pitch_waits(tid)):  # a part of a pitch settles nothing yet
                 said = (text or '').strip()
                 keep_response(tid, row, sheet_said(tid, said) if argv[0] == 'sheet' else said, note)
         return r
     title = P.titles(S.C.todo).get(tid, '')
-    return SEND[0](f'{tid}{f" ({title})" if title else ""}: {text}')
+    sent = SEND[0](f'{tid}{f" ({title})" if title else ""}: {text}')
+    if c := answer_chat(sent):  # F465: the page lists it under Quiet, new
+        sent = {**sent, 'chat': c}
+    return sent
 
 
 def as_data(value: str) -> str:

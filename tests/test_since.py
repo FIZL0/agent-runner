@@ -72,21 +72,20 @@ def test_cap() -> None:
 
 
 def test_full_list_as_page() -> None:
-    """B89: the brief and /since run `since --all` themselves and hand it over as a page, never as a command."""
+    """F522 (was B89): /since is the main points in chat, never a page; other long output stays a page."""
     from agent_runner import guide as G
     brief = G.CONTROL.format(repo='r', cmd='RUN', log='l', watch='w', needs='n', answer='a')
     check('/since' in brief and 'guide output' in brief, 'B98: the brief points /since at `guide output`')
+    check('main points in chat, no page' in brief, 'F522: the brief says /since in chat')
     brief = G.control_topic('output', 'RUN', 'n')  # B98: which holds the rules
     skill = G.control_skills('RUN')['since']
-    for name, text in (('brief', brief), ('/since', skill)):
-        check(all(w in text for w in ('since --all', 'Artifact', 'SendUserFile', 'link')),
-              f'{name}: since --all handed over as a page', text[-600:])
-    check(all(w in brief for w in ('status -n', 'plan waiting --all', S.DIGEST_MORE)),
-          'brief: the same for other long output, and the digest\'s ask word for word')
-    check('run `RUN since --all $ARGUMENTS`' in skill and 'every time' in skill and 'short digest' not in skill,
-          '/since: always the full list as a page, not a digest first', skill)
-    check('"/since", "what happened?": always the full list as a page' in brief and 'every time' in brief,
-          'brief: /since always the full list as a page')
+    check('since --all' in skill and 'chat only, never a published page' in skill
+          and 'Artifact' not in skill and 'SendUserFile' not in skill, 'F522: /since in chat, no page', skill)
+    check('"/since", "what happened?", "what changed?": the main points in chat only' in brief
+          and 'never a published page' in brief and 'full list as a page' not in brief,
+          'F522: guide output says /since in chat')
+    check(all(w in brief for w in ('Artifact', 'status -n', 'plan waiting --all', S.DIGEST_MORE)),
+          'brief: pages kept for other long output, and the digest\'s ask word for word')
     check('Artifact' in G.control_skills('RUN')['run'], '/run: long status output as a page too')
     eq(S.since_start('2026-11-20T21:02', None, NOW), dt.datetime(2026, 11, 20, 21, 2),
        'since --all takes the date-time the brief tells the session to pass')

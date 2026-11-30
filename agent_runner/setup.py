@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import uuid
 from pathlib import Path
 
@@ -183,7 +184,17 @@ agents off the same file.
 4. The repo context agents need: a short `## Agent notes` section in CLAUDE.md, or AGENTS.md if the repo has one \
 (build and test commands, where things live, what not to touch). Keep it short: every session loads it. Make \
 sure `.runner/` is in .gitignore.
-5. Commit runner.toml, plan/, the notes and .gitignore in one commit on the current branch.
+5. Task worktrees: each task runs in a fresh git worktree, which has none of the git-ignored files. Make a fresh \
+worktree able to build and test, in runner.toml's `[run]`:
+   - `links` (symlinked into each worktree) and `copies` (copied in once) for the git-ignored files a task needs, \
+e.g. `.env`, local config, data, a model or a big download;
+   - `before_start` for an install step a session needs first (e.g. `npm ci`, `uv sync`), only when needed;
+   - `build` for a quick build, not the gate, when the project has one;
+   - `slot_env` when tests clash between slots running at once (ports, database names, temp dirs).
+   Check it: make a fresh worktree (`git worktree add <tmp dir> HEAD`), set it up as the run would (links, copies, \
+before_start), run the gate there, then remove it (`git worktree remove`). Fix what fails. Ask the person only \
+what you cannot find yourself (a secret, where a data file comes from).
+6. Commit runner.toml, plan/, the notes and .gitignore in one commit on the current branch.
 
 End with a few lines: the gate, the goal, how many tasks, and what a person should check.
 """
@@ -222,6 +233,32 @@ def launch(root: Path, text: str) -> int | None:
     except OSError as e:
         print(f'agent-runner setup: cannot start {agent}: {e}', file=sys.stderr)
         return 127
+
+
+def control_chat_argv(text: str) -> list[str]:
+    """F536: the command that files the setup session as a control session (`control --new`), `text` its first
+    message: a chat on the run page and, with remote on, in the Claude apps."""
+    from agent_runner.config import runner_cmd
+    return [*runner_cmd(), 'control', '--new', '--ask', text]
+
+
+def open_chat(root: Path, text: str) -> int | None:
+    """F536: start the setup session as a control session, so a person on a phone or another machine can answer
+    its questions; the terminal shows where it is and how to attach. None: it could not start (the caller falls
+    back to a terminal session)."""
+    from agent_runner.setup_models import claude_program
+    if not claude_program(root):
+        return None
+    try:
+        code = subprocess.run(control_chat_argv(text), cwd=str(root)).returncode
+    except OSError as e:
+        print(f'agent-runner setup: cannot open the setup chat: {e}', file=sys.stderr)
+        return None
+    if code != 0:
+        return None
+    print('agent-runner setup: the setup session is a chat on the run page (start the run: agent-runner, '
+          'then open its run page); `agent-runner attach cN` (the number above) shows it in this terminal')
+    return 0
 
 
 def ask(question: str) -> bool:
@@ -275,37 +312,178 @@ def offer_models(root: Path) -> list[str]:
     return offer(root, at_terminal())
 
 
-def offer_audit(root: Path) -> str | None:
-    """F422: ask at a terminal, once for a project, whether the run audits by itself ([run] auto_audit, default no). The
-    answer, a no too, goes to the project's settings file, so it is not asked again; Ctrl-C or Ctrl-D leaves it open.
-    The line to say about it; None when nothing was asked. Never fails setup."""
-    from agent_runner import audit
+def offer_web_open(root: Path) -> str | None:
+    """F454b: ask at a terminal, once for this machine, who can reach the run page ([run] web_open: everywhere, the
+    default, or here). The answer goes to runner.local.toml, so it is not asked again; Enter takes the default;
+    Ctrl-C or Ctrl-D leaves it open. The line to say about it; None when nothing was asked. Never fails setup."""
     from agent_runner import config as CF
     if not at_terminal():
         return None
     try:
         snap = CF.settings_snapshot(root)
-        row = next(k for t in snap['tables'] if t['table'] == 'run' for k in t['keys'] if k['key'] == 'auto_audit')
-        f = CF.config_file(root)
+        row = next(k for t in snap['tables'] if t['table'] == 'run' for k in t['keys'] if k['key'] == 'web_open')
     except (Exception, SystemExit):  # a config that does not load is the session's to mend
         return None
-    if not snap['ok'] or not f or row['has_project'] or row['has_device']:
+    if not snap['ok'] or row['has_project'] or row['has_device']:
         return None
     try:
-        yes = input(f'Audit by itself: when the run is idle and {audit.EVERY} tasks have landed, one looks for what is stale, '
-                    'unused or wasted? [y/N] ').strip().lower() in ('y', 'yes')
+        while True:
+            a = input('Who can reach the run page: other devices too (default) or only this machine? '
+                      '[Everywhere/here] ').strip().lower()
+            if a in ('', 'e', 'everywhere', 'h', 'here'):
+                break
+            print('Answer everywhere or here (Enter: everywhere).')
     except (EOFError, KeyboardInterrupt):
         print()
         return None
+    value = 'here' if a in ('h', 'here') else 'everywhere'
     try:
-        f = f.resolve()
-        out = CF.setting_edit(f.read_bytes(), 'run', 'auto_audit', {'every': audit.EVERY} if yes else False, name=f.name)
+        f = CF.local_file(root) or CF.ensure_local(root)
+        out = CF.setting_edit(f.read_bytes(), 'run', 'web_open', value, name=f.name)
         CF.write_whole(f, out, f.stat().st_mode & 0o777)
     except (OSError, ValueError) as e:
-        return f'[run] auto_audit is not written to {f.name}: {e}'
+        return f'[run] web_open is not written to {CF.LOCAL}: {e}'
     CF._cfg.cache_clear()
-    return f'the run audits by itself every {audit.EVERY} tasks ([run] auto_audit in {f.name}: commit it)' if yes else \
-        f'no audit by itself ([run] auto_audit = false in {f.name}: commit it; once committed, Settings on the run page can turn it on)'
+    return ('the run page opens on this machine only' if value == 'here' else 'the run page opens on your other devices too') + \
+        f' ([run] web_open = "{value}" in {f.name}; Settings can change it)'
+
+
+SETUP_QUESTIONS = (  # F532: (key, table, file, question, default); file 'project' = runner.toml, 'local' = runner.local.toml
+    ('approve', 'run', 'project', 'Push each merge that passes the gate on its own, or wait for your approval first? [Push/approve]', False),
+    ('slots', 'run', 'local', 'How many tasks run at once on this machine?', 2),
+    ('weekly_max', 'run', 'local', 'Past what % of your weekly usage should new tasks wait?', 90),
+    ('session_max', 'run', 'local', 'Past what % of your 5-hour session usage should new tasks wait?', 90),
+)
+
+
+def _answer(key: str, raw: str, default):
+    """The value an answer means; None when it means nothing (ask again)."""
+    raw = raw.strip().lower()
+    if not raw:
+        return default
+    if key == 'approve':
+        return {'p': False, 'push': False, 'a': True, 'approve': True}.get(raw)
+    if not raw.isdigit():
+        return None
+    n = int(raw)
+    if key == 'slots':
+        return n if 1 <= n <= 32 else None
+    return n if 1 <= n <= 100 else None
+
+
+def offer_setup_questions(root: Path, tty: bool | None = None, read=input, fresh: bool = True) -> list[str]:
+    """F532: the easy first-run questions, before the setup session: push or approve first ([run] approve in
+    runner.toml), slots and the usage caps (runner.local.toml). Enter takes each default; with no terminal nothing
+    is asked and the defaults are written. A key already set in its file is left alone, and a runner.toml setup did
+    not just write (`fresh` false) is never changed. Says before the skill and rules pointer are installed. The
+    lines to say about it; never fails setup."""
+    from agent_runner import config as CF
+    tty = at_terminal() if tty is None else tty
+    said: list[str] = []
+    for key, table, where, q, default in SETUP_QUESTIONS:
+        if where == 'project' and not fresh:
+            continue
+        f = root / 'runner.toml' if where == 'project' else (CF.local_file(root) or CF.ensure_local(root))
+        try:
+            if not f.exists():
+                f.write_text('', encoding='utf-8')
+            got = tomllib.loads(f.read_text(encoding='utf-8'))
+            got = got.get('agent-runner', got) if isinstance(got.get('agent-runner'), dict) else got
+            if key in got.get(table, {}):
+                continue
+        except (OSError, tomllib.TOMLDecodeError) as e:
+            said.append(f'[{table}] {key} not asked: {f.name} does not read ({e}); Settings can set it')
+            continue
+        value = default
+        if tty:
+            shown = ('push' if not default else 'approve') if key == 'approve' else default
+            try:
+                while (value := _answer(key, read(f'{q} (Enter: {shown}) '), default)) is None:
+                    print('That is not an answer it takes; Enter keeps the default.')
+            except (EOFError, KeyboardInterrupt):
+                print()
+                value, tty = default, False
+        try:
+            out = CF.setting_edit(f.read_bytes(), table, key, value, name=f.name)
+            CF.write_whole(f, out, f.stat().st_mode & 0o777)
+        except (OSError, ValueError) as e:
+            said.append(f'[{table}] {key} is not written to {f.name}: {e}')
+            continue
+        said.append(f'[{table}] {key} = {str(value).lower() if isinstance(value, bool) else value} in {f.name}')
+    try:
+        CF._cfg.cache_clear()
+    except AttributeError:
+        pass
+    said.append('the run installs the agent-runner skill in ~/.claude/skills and adds one line pointing at it to '
+                'the rules file ([run] install_skill / rules_pointer = false turn them off)')
+    return said
+
+
+def offer_home(root: Path, home=None) -> list[str]:
+    """F456: offer Runner Home, one address for every project on this device, when it is not installed: at a terminal
+    ask [Y/n], and a yes runs `home install` (which prints its links) and lists this project in Home if no scanned
+    folder holds it. With Home installed, only offer to add the project. A no or Ctrl-C changes nothing (asked again
+    next setup); a failed install is said, never fails setup. The lines to say about it."""
+    if home is None:
+        from agent_runner import home
+    try:
+        on = home.home_on()
+    except Exception:
+        return []
+    def listed() -> bool:
+        try:
+            return root.resolve() in [p.resolve() for p in home.projects()]
+        except Exception:
+            return True  # a registry that does not load: leave it alone
+    def add() -> str:
+        try:
+            ok, said = home.add_project(str(root))
+        except Exception as e:
+            ok, said = False, str(e)
+        return said if ok else f'{root.name} is not added to Runner Home: {said} (`{RUNNER} home add {root}`)'
+    if not at_terminal():
+        if on:
+            return [] if listed() else [f'Runner Home does not list {root.name}: add it with `{RUNNER} home add {root}`']
+        return [f'Runner Home is not installed: `{RUNNER} home install` gives one address for every project on this device']
+    try:
+        if on:
+            if listed():
+                return []
+            a = input(f'Runner Home does not list {root.name}: add it? [Y/n] ').strip().lower()
+            return [add()] if a in ('', 'y', 'yes') else [f'{root.name} is not in Runner Home (`{RUNNER} home add {root}`)']
+        a = input('Install Runner Home, one address for every project on this device? [Y/n] ').strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return [] if on else [f'Runner Home is not installed (`{RUNNER} home install`)']
+    if a not in ('', 'y', 'yes'):
+        return [f'Runner Home is not installed (`{RUNNER} home install`; setup asks again next time)']
+    try:
+        code = home.install()
+    except KeyboardInterrupt:
+        code = 'interrupted'
+    except Exception as e:
+        code = str(e)
+    except SystemExit as e:
+        code = f'exit {e.code}'
+    if code != 0:
+        try:
+            home.mark_installed(False)  # install turns Home on first: a failed one leaves it off, asked again
+        except Exception:
+            pass
+        return [f'Runner Home was not installed ({code if isinstance(code, str) else f"exit {code}"}): '
+                f'try `{RUNNER} home install` again']
+    out = ['Runner Home is installed']
+    if not listed():
+        out.append(add())
+    return out
+
+
+def home_installed() -> bool:
+    try:
+        from agent_runner import home
+        return home.home_on()
+    except Exception:
+        return False
 
 
 def no_claude(root: Path) -> str:
@@ -362,28 +540,42 @@ def main(argv: list[str], cwd: Path | None = None) -> int:
     said.append('runner.toml written' + (f', gate `{gate}`' if gate else ', no gate found yet') if written
                 else 'runner.toml kept as it was')
     print(f'agent-runner setup: {said[-1]}')
+    from agent_runner import plan_repo_setup  # F544: a repo with a remote shares its plan through a plan repo
+    for line in plan_repo_setup.by_default(root):
+        said.append(line)
+        print(f'agent-runner setup: {line}')
     if tools := ensure_tools(root):
         said.append(f'added an empty `{TOOLS_HEADING}` section to {tools}: list what agents can reach there')
         print(f'agent-runner setup: {said[-1]}')
+    for line in offer_setup_questions(root, fresh=written):  # F532
+        said.append(line)
+        print(f'agent-runner setup: {line}')
     if ttyd := offer_ttyd():
         said.append(ttyd)
         print(f'agent-runner setup: {said[-1]}')
     for line in offer_models(root):
         said.append(line)
         print(f'agent-runner setup: {line}')
-    if audits := offer_audit(root):
-        said.append(audits)
-        print(f'agent-runner setup: {audits}')
+    for line in offer_home(root):  # F456
+        said.append(line)
+        print(f'agent-runner setup: {line}')
+    if not home_installed() and (opens := offer_web_open(root)):  # F454b's question counts only with no Home
+        said.append(opens)
+        print(f'agent-runner setup: {opens}')
     todo = todo_path(root)
     existing = todo.is_file()
     text = prompt(root, gate, existing)
     if existing and not a.yes and not no_claude(root) and not ask(f'{todo} exists: start a session that reads it and adds to it?'):
         said.append('plan left alone (re-run with --yes to let the session add to it)')
     else:
-        code = launch(root, text)
-        said.append(no_claude(root) if code is None else f'setup session ended (exit {code})')
-        if todo.is_file():
+        if open_chat(root, text) == 0:  # F536
+            code, ended = 0, 'setup session opened as a chat on the run page'
+        else:
+            code = launch(root, text)
+            ended = f'setup session ended (exit {code})'
+        said.append(no_claude(root) if code is None else ended)
+        if todo.is_file() and not ended.startswith('setup session opened'):  # a chat still runs: no count yet
             said.append(f'{todo.relative_to(root) if todo.is_relative_to(root) else todo}: '
                         f'{count_tasks(todo)} open tasks')
-    print('\nagent-runner setup:\n' + ''.join(f'  - {s}\n' for s in said) + '\nStart the run: agent-runner')
+    print('\nagent-runner setup:\n' + ''.join(f'  - {s}\n' for s in said) + '\nThe rest (audits, models, limits) is in Settings on the run page.\nStart the run: agent-runner')
     return 0

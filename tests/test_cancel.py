@@ -25,6 +25,9 @@ from agent_runner import plan as P
 from agent_runner import runner as R
 
 
+HELD = r'- \[ \] \*\*H1\*\* one thing[^\n]*held: yes'  # F480: a cancel holds the task in its place
+
+
 class Proj:
     """A repo with a remote, whose run this test stands in for (it holds run.lock while in use)."""
 
@@ -136,15 +139,16 @@ def test_kept_parked_unparked(p: Proj):
     eq(git(p.origin, 'for-each-ref', '--format=%(refname:short)').split(), ['main', 'wip/H1'], 'pushed too')
     eq(git(d, 'status', '--porcelain'), '', 'the slot is clean')
     todo = p.todo()
-    has(todo, r'### Parked\n+- \[ \] \*\*H1\*\* \(follow-up, later\) one thing.*cancelled after 14 min: its work is on '
-        r'wip/H1', 'the task is parked, with a note')
-    eq([t[0] for t in sched.tasks('main')], ['H2'], 'so no run takes it')
+    has(todo, HELD + r'.*cancelled after 14 min: its work is on wip/H1', 'the task is held in its place, with a note')
+    check('### Parked\n- [ ] **H1**' not in todo, 'not parked (F480)')
+    h = sched.held({}, 'main')
+    eq(sched.holds(next(t for t in sched.tasks('main') if t[0] == 'H1'), set(), h), ('held', None), 'so no run takes it')
     eq(sched.parked_attempts(), {}, 'it counts as no failed merge')
     p.tick()
     eq(list(loop_requests.cancelled_marks().iterdir()), [], 'no mark is left')
-    check('H1' not in p.tried, 'parked, it is no longer a tried task')
-    rc, out, err = p.cmd('edit', 'H1', '--pri', 'normal')
-    eq(rc, 0, f'it is unparked ({err})')
+    check('H1' not in p.tried, 'held, it is no longer a tried task')
+    rc, out, err = p.cmd('unhold', 'H1')
+    eq(rc, 0, f'it is unheld ({err})')
     eq({t[0] for t in sched.tasks('main')}, {'H1', 'H2'}, 'a run takes it again')
     h = sched.held({}, 'main')
     eq(sched.holds(next(t for t in sched.tasks('main') if t[0] == 'H1'), p.tried, h), None, 'in this run too')
@@ -157,7 +161,7 @@ def test_again(p: Proj):
     """cancelled twice: the second attempt's work has a branch of its own, and the note names it"""
     p.start(edits=False)
     p.cmd('cancel', 'H1', '--yes')
-    p.cmd('edit', 'H1', '--pri', 'normal')
+    p.cmd('unhold', 'H1')
     p.start(commits=2, edits=False)
     rc, out, err = p.cmd('cancel', 'H1', '--yes')
     eq((rc, p.branches()), (0, ['wip/H1', 'wip/H1-2']), 'both are kept')
@@ -170,7 +174,7 @@ def test_nothing_done(p: Proj):
     p.start(commits=0, edits=False)
     rc, out, err = p.cmd('cancel', 'H1', '--yes')
     eq((rc, p.branches()), (0, []), 'no branch')
-    has(p.todo(), r'### Parked\n+- \[ \] \*\*H1\*\*.*nothing had been done yet', 'parked')
+    has(p.todo(), HELD + r'.*nothing had been done yet', 'held')
 
 
 def test_uncommittable(p: Proj):
@@ -215,7 +219,7 @@ def test_queued_resume(p: Proj):
     R.queue_resume('H1', 1, 'sid', 'cut off')
     rc, out, err = p.cmd('cancel', 'H1', '--yes')
     eq((rc, state.queued(), p.branches()), (0, {}, ['wip/H1']), f'kept, and no resume ({err})')
-    has(p.todo(), r'### Parked\n+- \[ \] \*\*H1\*\*', 'parked')
+    has(p.todo(), HELD, 'held')
 
 
 def test_refused(p: Proj):
@@ -262,12 +266,70 @@ def test_unanswered(p: Proj):
                        capture_output=True, text=True, encoding='utf-8', timeout=60)
     eq(r.returncode, 0, r.stderr)
     has(r.stdout, r'asked the run to stop s1', 'said')
-    has(p.todo(), r'### Parked\n+- \[ \] \*\*H1\*\*', 'parked')
+    has(p.todo(), HELD, 'held')
     p.tick()
     eq((p.running, p.branches()), ({}, ['wip/H1']), 'then stopped, its work kept')
     eq(P.requests(R.C, cancel.KIND), {}, 'and the request is gone')
 
 
+def taken(p: Proj) -> Path:
+    """H1 taken by hand: a commit, an edit to a tracked file and an untracked file."""
+    d = R.worktree('take-H1', 'main')
+    git(d, 'checkout', '-q', '-B', 'task/H1', 'main')
+    (d / 'a.py').write_text('done\n')
+    git(d, 'add', '-A')
+    git(d, 'commit', '-qm', 'H1 part')
+    (d / 'a.py').write_text('edited\n')
+    (d / 'new.py').write_text('new\n')
+    return d
+
+
+def test_taken(p: Proj):
+    """F455a: a task taken by hand, no run up: all its work on wip/H1, the take worktree gone, the task parked"""
+    p.lock.close()
+    d = taken(p)
+    eq(p.cmd('cancel', 'H1')[0], 3, 'without --yes it asks')
+    check(d.is_dir(), 'and changes nothing')
+    rc, out, err = p.cmd('cancel', 'H1', '--yes')
+    eq(rc, 0, f'it goes through ({err})')
+    has(out, r'its work is on wip/H1', 'said')
+    check(not d.exists(), 'the worktree is gone')
+    eq(p.branches(), ['wip/H1'], 'no task/H1 is left')
+    eq(git(p.repo, 'show', 'wip/H1:a.py').strip(), 'edited', 'the edit is kept')
+    eq(git(p.repo, 'show', 'wip/H1:new.py').strip(), 'new', 'the untracked file is kept')
+    has(git(p.repo, 'log', '--format=%s', 'wip/H1'), 'H1 part', 'the commit is kept')
+    has(p.todo(), HELD + r'.*taken by hand: its work is on wip/H1', 'held, with a note')
+    p.lock = R.plat.lock(R.C.notes('run.lock'))
+
+
+def test_taken_fails(p: Proj):
+    """F455a: work that cannot be kept: nothing changes, and it says why; one landing is refused"""
+    d = taken(p)
+    real = state.git
+    fails = lambda *a, **k: subprocess.CompletedProcess(a, 1, '', 'no') if a[0] == 'commit' else real(*a, **k)  # noqa: E731
+    with mock.patch.object(state, 'git', fails):
+        rc, said, note = cancel.stop(R.C, 'H1', ['--yes'])
+    eq(rc, 1, 'refused')
+    has(said, 'could not be committed', 'said why')
+    check(d.is_dir() and (d / 'new.py').exists(), 'the worktree and its files are there')
+    eq(git(d, 'status', '--porcelain').split(), ['M', 'a.py', '??', 'new.py'], 'as they were')
+    git(p.repo, 'update-ref', loop_requests.TESTED + 'H1', 'task/H1')
+    rc, said, note = cancel.stop(R.C, 'H1', ['--yes'])
+    eq(rc, 1, 'finished: refused')
+    has(said, 'about to land', 'said')
+    check(d.is_dir(), 'still there')
+    git(p.repo, 'update-ref', '-d', loop_requests.TESTED + 'H1')
+    typed = []
+    from agent_runner import control
+    with mock.patch.object(cancel, 'chat_of', lambda c, d: 2), \
+            mock.patch.object(control, 'control_type', lambda n, t: typed.append((n, t)) or True):
+        rc, said, note = cancel.stop(R.C, 'H1', ['--yes'])  # a run is up: this test holds run.lock
+    eq((rc, d.exists(), p.branches()), (0, False, ['wip/H1']), f'with a run up, it goes through ({said})')
+    has(said, 'told chat 2 to stop', 'said')
+    eq([n for n, _ in typed], [2], 'the chat that took it is told to stop')
+
+
 if __name__ == '__main__':
     sys.exit(report([in_proj(t) for t in (test_asks, test_kept_parked_unparked, test_again, test_nothing_done,
-                                          test_uncommittable, test_not_parked, test_no_rename, test_queued_resume, test_refused, test_unanswered)]))
+                                          test_uncommittable, test_not_parked, test_no_rename, test_queued_resume, test_refused, test_unanswered,
+                                          test_taken, test_taken_fails)]))

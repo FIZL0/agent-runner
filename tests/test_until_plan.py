@@ -13,7 +13,7 @@ from pathlib import Path
 
 from _check import RUN, check, eq, git, has, report
 
-from agent_runner import plan as P, runner as R, sched, status, tui, ui_model as U  # noqa: E402
+from agent_runner import plan as P, runner as R, sched, status, ui_model as U  # noqa: E402
 
 TODO = """# TODO
 
@@ -168,8 +168,6 @@ def test_words():
     eq([(rows[t]['state'], rows[t].get('tool_wait')) for t in ('T1', 'T2', 'T3')],
        [('tool', 'waits for version 0.66.0'), ('tool', 'waits for the test VM, iPhone 15'), ('blocked', '')], 'the queue rows')
     check(rows['T1']['blocked'], 'still a blocked task')
-    page = next(c for c in vars(tui).values() if hasattr(c, 'queue_tag'))
-    eq(page.queue_tag(None, rows['T1']), ('⧗ waits for version 0.66.0', 'dim'), 'the terminal UI')
     has('\n'.join(status.until_lines()), r'T1 waits for version 0\.66\.0\n  T2 waits for the test VM, iPhone 15', 'status')
     git(R.C.root, 'commit', '-qam', 'waits')
     out = cmd(R.C.root, 'status')

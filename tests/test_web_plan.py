@@ -76,7 +76,6 @@ SPLIT_DONE = """# DONE
 def test_split_b811b(tmp: Path) -> None:
     """B811b: a split task's row says how many of its parts landed, on the run page and in the terminal UI, and Drop on
     it, parked too, first says which parts stay open."""
-    from agent_runner import tui
     repo = fake_repo(tmp)
     (repo / 'plan' / 'DONE.md').write_text(SPLIT_DONE, encoding='utf-8')
     rows = lambda todo, st=None: {r['id']: r for r in U.queue_rows(todo.splitlines(), st)}  # noqa: E731
@@ -100,16 +99,9 @@ def test_split_b811b(tmp: Path) -> None:
        'a running one says its slot is stopped; a part split itself is named without its list')
     off = U.wait_for_run([dict(b)])[0]
     eq((off['state'], 'waits_run' in off), ('split', False), 'with no run up too')
-    page = next(c for c in vars(tui).values() if hasattr(c, 'queue_tag'))
-    eq(page.queue_tag(None, b), (words, 'dim'), 'the terminal UI')
     (repo / 'plan' / 'TODO.md').write_text(SPLIT_TODO, encoding='utf-8')
     ran = []
     with mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]):
-        p = tui.RunPage(dict(U.snapshot(up=False)))
-        p.run_control('queue_drop', tid='B763')
-        eq((p.confirm, p.confirm_ask, ran), ('queue_drop', 'Drop B763? B763c, B763d stay open.', []), 'its Drop asks first, on one line')
-        p.run_control('queue_drop', tid='B763', confirm=True)
-        eq(ran.pop()[-4:-1], ['plan', 'drop', 'B763'], 'D again drops it')
         r = U.run_control('queue_drop', tid='B763')
         eq((r['ok'], r['confirm'], ran), (False, ask, []), "and the page's")
         U.run_control('queue_drop', tid='B763', confirm=True)
@@ -202,7 +194,7 @@ def test_row_actions(tmp: Path) -> None:
     cs = [c for c in U.controls() if c['where'] in ('queue', 'shelved', 'release', 'need', 'concept')]
     opts = [f'Option {j}' for j in range(1, U.ANSWER_MAX + 1)]
     text = lambda c: c['label'].replace('Answer', 'Option') if c['answer'] else ''  # noqa: E731
-    eq(len(cs), 15 + U.ANSWER_MAX, 'the row actions the page draws (C35: Needs you and Concepts too)')
+    eq(len(cs), 16 + U.ANSWER_MAX, 'the row actions the page draws (C35: Needs you and Concepts too)')
     if shutil.which('node'):
         reqs = logic_js([['controlReq', c, {'tid': 'F83', 'sure': True, 'text': text(c), 'note': ' '}] for c in cs])
     else:
@@ -224,7 +216,7 @@ def test_row_actions(tmp: Path) -> None:
                 ran.clear()
                 code, out = post(url, rq)
                 # the stand-in row is parked: priority does not fit; its answers are options: not Yes and No
-                fits = c['key'] not in ('queue_priority', 'need_yes', 'need_no')
+                fits = c['key'] not in ('queue_priority', 'need_yes', 'need_no', 'queue_cancel')  # F455b: not taken by hand
                 eq((code, out.get('ok')), (200, fits), f'{c["label"]} sent from the page: {"runs" if fits else "refused"}')
                 eq(bool(ran), fits, f'{c["label"]}: its command ran or not, as the row allows')
     finally:
@@ -362,7 +354,7 @@ def test_concepts_view(tmp: Path) -> None:
     opens a new chat (F183); the Plan view no longer lists concepts."""
     fake_repo(tmp)
     app = W.page_html().decode()
-    for part in ("['plan','Plan'],['history','History'],['concepts','Concepts']", 'count={home:needs,concepts:cn}',
+    for part in ("['plan','Work'],['concepts','Concepts']", 'count={home:needs,concepts:cn}',
                  'concepts:conceptsHTML', "concepts:'Concepts'", 'cs.map(conceptCard)'):
         check(part in app, f'the run app has {part}')
     for gone in ('data-kadd', 'kform', '[data-kin]', 'newConceptReq', 'growKin', 'S.kOpen', 'S.kText', 'S.kSaid', 'x.kq'):
@@ -612,7 +604,7 @@ def test_run_card_b763a(tmp: Path) -> None:
                        capture_output=True, text=True, encoding='utf-8', timeout=60)
     check(r.returncode == 0, 'node runs the page script', r.stderr[-800:])
     cards, icons = json.loads(r.stdout)
-    icon = {'start': 'play', 'go_on': 'play', 'pause': 'pause', 'stop': 'stop', 'stop_undo': 'undo',
+    icon = {'start': 'play', 'go_on': 'play', 'pause': 'pause', 'stop': 'stop', 'stop_now': 'stop', 'stop_undo': 'undo',
             'slot_add': 'plus', 'slot_remove': 'minus'}
     for (s, _), html in zip(cases, cards):
         row = html.split('aria-label="Run controls">', 1)[1].split('</div>', 1)[0]
@@ -638,7 +630,7 @@ const logic = page.split('<script id="logic">')[1].split('</script>')[0].replace
 const line = a => page.slice(page.indexOf(a), page.indexOf('\n', page.indexOf(a)) + 1), slice = (a, b) => page.slice(page.indexOf(a), page.indexOf(b, page.indexOf(a)));
 const grab = a => page.slice(page.indexOf(a), page.indexOf('\n}\n', page.indexOf(a)) + 3);
 const S = {f: {}, ob: [], taskOpen: {}, tasks: {}, sure: null, view: 'plan', snap: JSON.parse(process.argv[3])}, I = {chev: '', x: 'x'}, SHEETS = {};
-const card = (h, cls = '', attr = '') => `<div class="card" ${attr}>${h}</div>`, emptyCard = t => card(t), obCards = f => S.ob.filter(f).map(x => card('sent ' + x.say)).join(''), oldRunHTML = esc0 => esc0, releaseCard = () => '', newReleaseCard = () => '', taskInView = () => {};
+const card = (h, cls = '', attr = '') => `<div class="card" ${attr}>${h}</div>`, emptyCard = t => card(t), obCards = f => S.ob.filter(f).map(x => card('sent ' + x.say)).join(''), oldRunHTML = esc0 => esc0, taskNote = t => String(t).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'})[c]), releaseCard = () => '', newReleaseCard = () => '', taskInView = () => {};
 const controlOf = k => S.snap.controls.find(c => c.key === k), ctlBusy = () => false, ctlSure = () => '', actSure = () => '', MO = {}, HKEY = 'k', T = 't';
 const field = () => root.querySelectorAll('[data-f]').find(x => x.dataset.f === 'planq'), x = () => root.querySelectorAll('[data-planqclear]')[0];
 const ears = {}, n = null, body = root, document = {get activeElement() { return doc.activeElement }, querySelector: field, createElement: () => ({content: new Node(11, '#fragment'), set innerHTML(h) { this.content.innerHTML = h }}),
@@ -730,7 +722,7 @@ const logic = page.split('<script id="logic">')[1].split('</script>')[0].replace
 const line = a => page.slice(page.indexOf(a), page.indexOf('\n', page.indexOf(a)) + 1), slice = (a, b) => page.slice(page.indexOf(a), page.indexOf(b, page.indexOf(a)));
 const grab = a => page.slice(page.indexOf(a), page.indexOf('\n}\n', page.indexOf(a)) + 3);
 const S = {f: {}, ob: [], taskOpen: {}, tasks: {}, sure: null, snap: JSON.parse(process.argv[3])}, I = {chev: '', x: 'x'}, MO = {}, T = 't', HKEY = '';
-const obCards = () => '', oldRunHTML = x => x, emptyCard = t => t, taskInView = () => {}, working_ = () => [], render = () => { root.innerHTML = planHTML() };
+const obCards = () => '', oldRunHTML = x => x, taskNote = x => x, emptyCard = t => t, taskInView = () => {}, working_ = () => [], render = () => { root.innerHTML = planHTML() };
 const fetch = async () => ({json: async () => ({ok: true, text: 'whole text'})});
 eval(logic + ['const esc=', 'const taskChip=', 'const tq=', 'const card=', 'const controlsOf=', 'const controlOf=', 'const ctlBusy=', 'const sureHTML=', 'const ctlSure=', 'const obActs=', 'const actBtns=', 'const actSure=', 'const taskIsOpen=', 'const chatBtn=', 'const planCard=', 'const nextReleaseRow=', 'const nextReleaseCard=', 'const queueCard='].map(line).join('')
   + slice('/* F429b: the menu on a Plan', 'function rowMenuOpen(') + slice('const WT=', 'const waitSame=') + slice('/* F429c: the grip of a Plan queue row (a', '/* the drag: the row goes') + slice('const taskBtns=', '/* F186: a release') + line('const relDrop=') + slice('/* F426b: an open release', '/* F131: the auto') + ['function taskRow(', 'async function openTask(', 'function parkedCard(', 'function shelvedCard(', 'function newReleaseCard('].map(grab).join('')
@@ -902,5 +894,51 @@ def test_release_height_b825(tmp: Path) -> None:
     eq({k: (v[0], v[1]) for k, v in got.items()}, {k: (got['cV10'][0], 1) for k in got}, "each as high as the row that says 'next'")
 
 
+def test_concept_full_page_f557(tmp: Path) -> None:
+    """F557: a framed concept has Full page beside Expand; it fills the screen with only an X, which closes it."""
+    text = W.PAGE.read_text(encoding='utf-8')
+    fn = 'function conceptFrame(' + text.split('function conceptFrame(', 1)[1].split('\n/*', 1)[0]
+    js = ("const S={frameFull:{}},I={ext:'',x:'X'},esc=s=>String(s),tq=p=>p+'?t=k';" + fn +
+          ";const n={id:'F1',title:'M',frame:'concept/K1',url:'https://claude.ai/x'};const a=conceptFrame(n);"
+          "S.framePage='F1';const b=conceptFrame(n);S.framePage=null;console.log(JSON.stringify([a,b,conceptFrame(n)]))")
+    r = subprocess.run(['node', '-e', js], capture_output=True, text=True, timeout=60)
+    check(r.returncode == 0, 'node runs conceptFrame', r.stderr[-500:])
+    card, open_, shut = json.loads(r.stdout)
+    check('data-framepage="F1">Full page<' in card and '>Expand<' in card and 'Open in claude.ai' in card, 'Full page beside Expand and claude.ai', card)
+    check('cfpage' not in card, 'closed at first', card)
+    check('class="cfpage"' in open_ and 'data-framepageclose' in open_ and open_.count('<iframe') == 2, 'full page with its X', open_)
+    eq(shut, card, 'X back to the card')
+    check('[data-framepageclose]' in text and 'S.framePage=null' in text, 'the click closes it')
+    check('.cfpage{position:fixed;inset:0' in text, 'it fills the screen')
+
+
+def test_concept_as_need_f197b(tmp: Path) -> None:
+    """F197b: a concept with a Needs you item draws as that item's Home card (needTap, needBtns: the same buttons and
+    posted actions, no data-pick), with its New/Updated badge; one with no item keeps its old row."""
+    page = W.PAGE.read_text(encoding='utf-8')
+    src = page.split('function conceptNeedCard(c){', 1)[1].split('\n}', 1)[0]
+    check('needTap(' in src and 'needBtns(' in src and 'data-pick' not in src, 'a concept card is drawn by the Needs you code')
+    if not shutil.which('node'):
+        print('  (no node here: skipped)')
+        return
+    js = ('const S={snap:{kinds:{},needs:[{id:"K9",label:"CONCEPT"}]}};const esc=s=>String(s);'
+          'const needTap=n=>"tap:"+n.id;const conceptFrame=n=>"";const needBtns=(n,i)=>`<button data-act="concept_pick" data-id="${n.id}">A</button>${i}`;'
+          'const card=(h,c,a)=>`<div class="card ${c}" ${a}>${h}</div>`;'
+          'const needCard=(n,i)=>card(needTap(n,S.snap.kinds)+conceptFrame(n)+needBtns(n,i),"need","");'
+          'function conceptNeedCard(c){' + src + '\n}'
+          'console.log(JSON.stringify([conceptNeedCard({id:"K9",news_words:"New"}),needCard(S.snap.needs[0],0),conceptNeedCard({id:"K1"})]))')
+    f = tmp / 'c.js'
+    f.write_text(js, encoding='utf-8')
+    r = subprocess.run(['node', str(f)], capture_output=True, text=True, timeout=60)
+    got = json.loads(r.stdout or 'null')
+    check(got, 'node draws it', r.stderr[-800:])
+    if not got:
+        return
+    inner = lambda h: h.split('>', 1)[1]
+    check('tap:K9' in got[0] and 'data-act="concept_pick"' in got[0], 'the Concepts card has the Home card buttons', got[0])
+    eq(inner(got[0]).replace('<span class="small cnews" data-k="cnews:K9">New</span>', ''), inner(got[1]), 'same as the Home card but the badge')
+    eq(got[2], '', 'a concept with no Needs you item keeps its old row')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_real_action), in_tmp(test_no_run_f402c1), in_tmp(test_split_b811b), in_tmp(test_run_controls), in_tmp(test_row_actions), in_tmp(test_start), in_tmp(test_diff), in_tmp(test_parked), in_tmp(test_shelved_f184), in_tmp(test_concepts_view), in_tmp(test_release_row_f131), in_tmp(test_new_drop_release_f186), in_tmp(test_manage_releases_f193), in_tmp(test_task_text_f85), in_tmp(test_need_heading_b793a), in_tmp(test_run_card_b763a), in_tmp(test_search_f212), in_tmp(test_plan_lists_f426b), in_tmp(test_release_waits_b825), in_tmp(test_release_height_b825)]))
+    raise SystemExit(report([in_tmp(test_real_action), in_tmp(test_no_run_f402c1), in_tmp(test_split_b811b), in_tmp(test_run_controls), in_tmp(test_row_actions), in_tmp(test_start), in_tmp(test_diff), in_tmp(test_parked), in_tmp(test_shelved_f184), in_tmp(test_concepts_view), in_tmp(test_release_row_f131), in_tmp(test_new_drop_release_f186), in_tmp(test_manage_releases_f193), in_tmp(test_task_text_f85), in_tmp(test_need_heading_b793a), in_tmp(test_run_card_b763a), in_tmp(test_search_f212), in_tmp(test_plan_lists_f426b), in_tmp(test_release_waits_b825), in_tmp(test_release_height_b825), in_tmp(test_concept_as_need_f197b), in_tmp(test_concept_full_page_f557)]))

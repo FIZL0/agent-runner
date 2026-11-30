@@ -195,6 +195,7 @@ def feed(name: str, limit: int = FEED_MAX) -> dict:
     kept = rows[-limit:] if limit else rows
     if not any(e['kind'] == 'you' for e in kept):
         kept = ([e for e in rows if e['kind'] == 'you'][-1:] or (prompt_before(path, start) if cut else [])) + kept
+    kept = kept + (queued_lines(name) if name[:1] == 'c' and S.C else [])  # F192d1: what a tap queued
     return {'ok': bool(path), 'name': name, 'entries': kept,
             'more': cut or len(rows) > limit > 0, 'link': _bridge_link(sid) if sid else '',
             **({} if path else {'out': f'{name} has no transcript to read yet.'})}
@@ -325,6 +326,31 @@ def _starting(name: str, wait: bool) -> dict | None:
     return None
 
 
+def _wake_closed(name: str, wait: bool) -> dict | None:
+    """B859: a message to chat `name` that was closed for being idle (`control_misc.idle_closed_chats`) reopens it
+    first (`control_reopen.reopen_control`), waiting up to START_WAIT s for it to come up. None to go on; else
+    the answer (not sent). `wait` is not looked at: it always waits."""
+    m = re.fullmatch(r'c(\d+)', name or '')
+    if not m or hidden_inbox(name):
+        return None
+    from agent_runner import control as K
+    from agent_runner.control_reopen import reopen_control
+    from agent_runner.control_misc import idle_closed_chats
+    n = int(m[1])
+    if not (gone := idle_closed_chats(chat_quiet()).get(n)):
+        return None
+    if not reopen_control(n, gone[1]):
+        return {'ok': False, 'code': 1, 'out': f'{name} could not be reopened', 'argv': []}
+    K.log(f'control {n}: reopened, the person wrote to it after it was closed for being idle')
+    end = time.monotonic() + START_WAIT  # waits even for the page: a second try would reopen it twice
+    while not hidden_inbox(name):
+        if time.monotonic() >= end:
+            return {'ok': False, 'code': 1, 'out': f'{name} is still starting, so it could not take the message',
+                    'argv': []}
+        time.sleep(0.2)
+    return None
+
+
 def chat_to(text: str, to: str = '', force: bool = False, unsent: bool = False, wait: bool = True) -> dict:
     """F74: the chat box of any control session: `to` (c6) gets `text`, with no `to` a new one (F176). B154: 'at' is when it was typed, and
     'name' the new control session. F170: `force` interrupts it first while it works
@@ -337,14 +363,23 @@ def chat_to(text: str, to: str = '', force: bool = False, unsent: bool = False, 
             return {'ok': False, 'code': 2, 'out': 'chat_to: force with no text needs a session', 'argv': []}
         from agent_runner.session_now import force_queued
         return {**force_queued(to, unsent), 'at': time.time()}
+    if held := _wake_closed(to, wait):
+        return held
     if held := _starting(to, wait):
         return held
+    words = text
+    if to:  # F535: answers a tap queued tasks for go along before the words
+        from agent_runner import option_tasks
+        text = option_tasks.with_notes(to, text)
     at = time.time()
     if to and (force or unsent):
         from agent_runner.session_now import force_send
         r = {**force_send(to, text, send, unsent, force), 'at': at}
     else:
         r = {**send(to, text), 'at': at}
+    if to and not r.get('ok') and text != words:
+        for line in text[:-len(words) - 1].split('\n'):  # F535: not sent, so the answers wait for the next one
+            option_tasks.note_answer(to, line[1:-1])
     n = re.search(r'\bcontrol (\d+) ', r.get('out') or '') if not to and r['ok'] else None
     return {**r, 'name': f'c{n.group(1)}'} if n else r
 
@@ -355,7 +390,7 @@ def new_control(ask: str = '', wait: bool = True) -> dict:
     (`--no-wait`) returns once it starts, before its link is known. B154: 'ask' and 'at' (when it was called) let the
     page keep the ask shown until the feed has it."""
     at = time.time()
-    r = call(['control', '--new', *([] if wait else ['--no-wait']), *(['--ask', ask, '--no-feed'] if ask else [])])
+    r = name_new(call(['control', '--new', *([] if wait else ['--no-wait']), *(['--ask', ask, '--no-feed'] if ask else [])]), ask)
     m = LINK.search(r['out'] or '')
     n = re.search(r'\bcontrol (\d+) ', r['out'] or '')
     return {**r, 'link': m.group(0).rstrip('.,)') if m else '', 'name': f'c{n.group(1)}' if n else '',
@@ -422,3 +457,78 @@ def delete_chats(names: list | None = None) -> dict:
 
 
 ACTIONS['delete_chats'] = delete_chats
+
+
+def name_new(r: dict, ask: str) -> dict:
+    """F196e: a new chat (`r`, the answer of `control --new`, which names it 'control N') that has no name of its own yet
+    gets its first message's words (`control_name`), so its row reads them while it starts, never the bare cN; its own
+    title (`control --title`) replaces them later. `r` as it was."""
+    n = re.search(r'\bcontrol (\d+) ', r.get('out') or '') if r.get('ok') and ask else None
+    if not n:
+        return r
+    try:
+        from agent_runner import control as K
+        if given_title(K.control_given(int(n.group(1))), int(n.group(1))) == 'control session':
+            K.control_give(int(n.group(1)), K.control_name(int(n.group(1)), ask))
+    except Exception:  # noqa: BLE001 - no notes dir: the name stays as control gave it
+        pass
+    return r
+
+
+# --- F192d1: one tap queues an option's stored tasks ------------------------------------------------------------
+
+def with_task_counts(live: dict) -> dict:
+    """F192d1: `live` (`session_now.live`) with each question ('ask', 'asks') carrying 'tasks': {option: how many
+    stored tasks it queues} (`option_tasks.counts`); options without stored tasks are left out."""
+    from agent_runner import option_tasks
+
+    def one(a):
+        if not isinstance(a, dict) or not a.get('question'):
+            return a
+        try:
+            n = option_tasks.counts(a['question'])
+        except Exception:  # noqa: BLE001 - no notes dir: no counts
+            n = {}
+        return {**a, 'tasks': n}
+    return {**live, **({'ask': one(live['ask'])} if live.get('ask') else {}),
+            **({'asks': [one(a) for a in live['asks']]} if live.get('asks') else {})}
+
+
+def queued_lines_file(name: str) -> Path:
+    """F192d1: the run's own chat lines of chat `name` (what a tap queued), never sent to Claude."""
+    return S.C.notes(f'{name}.queued-lines.json')
+
+
+def queued_lines(name: str) -> list[dict]:
+    try:
+        rows = json.loads(queued_lines_file(name).read_text())
+    except (OSError, ValueError):
+        return []
+    return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+
+
+def option_queue(chat: str, question: str, option: str) -> dict:
+    """F192d1: queue `option`'s stored tasks of `question` in chat `chat` at once (`option_tasks.queue`, once only)
+    and add one chat line saying what was queued; nothing is sent to Claude. Not ok when none were stored or they were
+    queued already (a second tap adds nothing)."""
+    from agent_runner import option_tasks
+    if not re.fullmatch(r'c\d+', chat or '') or not question or not option:
+        return {'ok': False, 'code': 2, 'out': f'option_queue: a chat, a question and an option; not {chat!r}', 'argv': []}
+    ids: list[str] = []
+    tasks = option_tasks.queue(question, option, add=lambda t: ids.append(option_tasks._plan_add(t) or ''))
+    if tasks:  # F535: the session hears the answer on its next turn, with no turn spent now
+        try:
+            option_tasks.note_answer(chat, option_tasks.answered_note(question, option, ids))
+        except OSError:
+            pass
+    if not tasks:
+        return {'ok': False, 'code': 1, 'out': 'Nothing to queue (queued already?)', 'argv': []}
+    words = '; '.join(next((a for a in t if not a.startswith('-') and len(a) > 2), t[0]) for t in tasks)
+    line = f'“{option}”: queued {len(tasks)} task{"s" if len(tasks) != 1 else ""}: {words}'
+    rows = queued_lines(chat)
+    rows.append({'kind': 'out', 'text': line, 'id': f'queued:{len(rows)}', 'at': time.time()})
+    try:
+        queued_lines_file(chat).write_text(json.dumps(rows, ensure_ascii=False))
+    except OSError:
+        pass
+    return {'ok': True, 'code': 0, 'out': line, 'queued': len(tasks), 'argv': []}

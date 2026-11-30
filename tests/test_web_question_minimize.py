@@ -78,5 +78,30 @@ def test_presses(tmp: Path) -> None:
     eq(out[4], ['held'], 'shown again, an option is picked as before')
 
 
+def test_motion() -> None:
+    """B854c: hiding and coming back slide and fade, off under reduced motion."""
+    page = Path(__file__).resolve().parent.parent / 'agent_runner' / 'page'
+    js = (page / '095-question.js').read_text()
+    check("transform:'translateY(12px)'" in js and "ease:'--ease',dur:'--dur'" in js, 'the card slides and fades on one token, about 180ms', js)
+    check('const a=c&&moAnim(c,QUESTION_MOVE,o);if(!a)return questionKeepPlace(set);' in js, 'it keeps its room until it has faded, so nothing jumps')
+    check('if(!el.animate||calm())return null' in (page / '010-shared.js').read_text(), 'moAnim does nothing when calm')
+    check('prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}' in (page / '150-shared.css').read_text(), 'no motion under reduced motion')
+
+
+def test_row(tmp: Path) -> None:
+    """F496: a tap on the question text (its top row) minimizes the card, and on the minimized line shows it again."""
+    out = run(tmp, """
+      live(ASK); say(dock.includes('data-qrowmin="u1"')); tap({qrowmin: 'u1'}); say(look(), dock.includes('data-qrowshow="u1"'));
+      now += 600; tap({qrowshow: 'other'}); say(look()); tap({qrowshow: 'u1'}); say(look()); now += 600; pick(0); say(look());""")
+    if out is None:
+        return
+    eq(out[0], [True], "the open card's top row carries the toggle")
+    eq(out[1], ['min', True], 'a tap on the question text minimizes it; the line toggles back')
+    eq(out[2], ['min'], 'a tap meant for another question opens nothing')
+    eq(out[3], ['card'], 'a tap on the minimized line shows it again')
+    eq(out[4], ['held'], 'an option still picks, and does not toggle')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(f) for f in (test_minimize, test_kept, test_held, test_presses)]))
+    test_motion()
+    raise SystemExit(report([in_tmp(f) for f in (test_minimize, test_kept, test_held, test_presses, test_row)]))

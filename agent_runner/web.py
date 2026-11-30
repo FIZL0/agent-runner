@@ -45,6 +45,8 @@ Home, that port taken, it is on the next free one for every interface.
     GET  /diff/NAME?t=TOKEN      F75: slot NAME's diff so far (`slot_diff`), for its diff tab
     POST /upload?t=TOKEN&name=N  F79: an attachment (the body, as is) kept under <notes>/uploads; its path on this
                                  machine comes back, for the message that hands it to a session
+    GET  /speech/install?engine=E; POST /speech/install {"engine"}   F521: Kokoro or Whisper installed from Talk (speech_install.py)
+    GET  /sw.js, /push/key; POST /push/subscribe, /push/seen   F524: Web Push for Needs you (web_push.py)
 
 Every request carries the token (`?t=`, or an `X-Token` header): the page can type into sessions, so one without
 it is refused. The token is made once per project (<notes>/web.token) and printed by `status` and in the run
@@ -73,6 +75,12 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from agent_runner import devices, home_screen, login_hold, need_detail, page_https, plan_search, plat, provider_login, recorded, session_frame, session_history, session_now, session_theme, speech, trust, watch
 from agent_runner import state as S
 from agent_runner import ui_model as U
+from agent_runner import web_actions  # noqa: F401  F460a: its actions join U.ACTIONS
+from agent_runner import web_push  # F524
+from agent_runner import speech_install  # F521
+from agent_runner import passkey  # F528
+from agent_runner import access  # F525a
+from agent_runner import web_review  # noqa: F401  F444c: pitch_ask and pitch_better join U.ACTIONS
 
 # C45: the code is in files by area, each run in this module's own namespace in this order (the names are one
 # module's, as before the split: a test's `W.X = v` reaches all of it). Put new code in the file of its area, not in this
@@ -84,6 +92,11 @@ PARTS = ('web_urls', 'web_pick', 'web_session', 'web_acts', 'web_terminal', 'web
 LATE_PARTS = ('web_home',)
 
 
+def _run_label() -> str:
+    """F555: the repo's name, with its [run] project when several runners share the repo."""
+    return S.run_label()
+
+
 def _load_parts(parts) -> None:
     for part in parts:
         path = Path(__file__).with_name(part + '.py')
@@ -92,6 +105,9 @@ def _load_parts(parts) -> None:
 
 _load_parts(PARTS)
 
+# B838: the keep-alive is a named event, so the page can tell a quiet stream from a dead one; its data is no snapshot
+# and an older page's onmessage never hears it (only unnamed events reach onmessage)
+STREAM_PING = b'event: ping\ndata: 1\n\n'
 
 def byte_range(asked: str, size: int) -> tuple[int, int] | None:
     """F445a: the [start, end) of a file of `size` bytes a Range header asks for, (0, 0) when the file has none of
@@ -123,6 +139,14 @@ class Handler(BaseHTTPRequestHandler):
         """The run page's key, or, F136, a client on one of `[ui] trusted_networks`."""
         key = bool(got) and hmac.compare_digest(got.encode(), self.server.token.encode())
         self.keyless = not key and trust.lets_in(run_trusted(), self.command, self.client_address[0], self.headers)
+        peer, root = self.client_address[0], getattr(S.C, 'root', None)
+        if not root or not access.chosen(root):  # F525a: until it is chosen, [run] web_open's bind is the only bar
+            return key or self.keyless
+        # F525a: the sign-in mode, for the client behind this machine's proxy
+        who = trust.client(peer, self.headers) if self.headers.get('X-Forwarded-For') else peer
+        if not access.lets_in(access.mode(root), who, key, self.keyless):
+            self.keyless = False
+            return False
         return key or self.keyless
 
     def end_headers(self) -> None:
@@ -152,19 +176,34 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(code, pick_page(code, said), 'text/html; charset=utf-8')
         if path.startswith('/t/'):
             return self.session(path)
+        if path == '/passkey/signin':  # F528: before the token check, as it is how one gets the token
+            return self.send(200, json.dumps(self.server.passkeys().signin_options(self.rp_id())))
         if not self.allowed():
+            if path in ('/', '/index.html'):  # F528: the sign-in page
+                return self.send(403, passkey.SIGNIN_HTML, 'text/html; charset=utf-8')
             return self.refuse()
+        if path == '/passkey/register':  # F528
+            return self.refuse() if self.keyless else self.send(200, json.dumps(
+                self.server.passkeys().register_options(self.rp_id(), self.run_name())))
+        if path == '/access':  # F525a: the sign-in mode, and whether to ask it
+            root = S.C.root if S.C else None
+            return self.send(200, json.dumps({'ok': True, 'mode': access.mode(root), 'modes': list(access.MODES),
+                                              'ask': bool(root) and not access.chosen(root)}))
         if path in ('/', '/index.html'):
             return session_frame.send_app(self, page_html())  # B769a
         if path == '/' + home_screen.MANIFEST:  # B179
             try:
-                name = S.project()
+                name = S.project() and _run_label()
             except Exception:  # noqa: BLE001 - no project initialised: the default name
                 name = ''
             return self.send(200, home_screen.manifest(name or 'agent-runner', self.server.token),
                              home_screen.MANIFEST_TYPE)
         if png := home_screen.icon_at(path):
             return self.send(200, png, 'image/png')
+        if path == '/sw.js':  # F524
+            return self.send(200, web_push.SW_JS, 'text/javascript; charset=utf-8')
+        if path == '/push/key':  # F524: the public half only
+            return self.send(200, json.dumps({'ok': True, 'key': self.server.pusher().public()}))
         if path == '/snapshot':
             return self.send(200, self.server.snaps.get())
         if path == '/events':
@@ -173,7 +212,7 @@ class Handler(BaseHTTPRequestHandler):
             of = (parse_qs(urlsplit(self.path).query).get('s') or [''])[0]
             return self.send(200, json.dumps(slash_commands(of), ensure_ascii=False))
         if path.startswith('/live/'):  # F170
-            return self.send(200, json.dumps(session_now.live(path.split('/')[2]), ensure_ascii=False))
+            return self.send(200, json.dumps(U.with_task_counts(session_now.live(path.split('/')[2])), ensure_ascii=False))  # F192d1: counts
         if path.startswith('/terminal/'):
             name = path.split('/')[2]
             login = provider_login.is_login(name)  # F406a: its whole rest is the name, so a domain's path is refused
@@ -200,8 +239,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, json.dumps(speech.voices()))
         if path == '/recorded':  # F161a
             return self.send(200, json.dumps(recorded.engine()))
+        if path == '/speech/install':  # F521: ?engine=kokoro|whisper
+            eng = (parse_qs(urlsplit(self.path).query).get('engine') or ['kokoro'])[0]
+            return self.send(200, json.dumps(self.server.installs.get(eng)))
         if path.startswith('/task/'):  # F85
-            return self.send(200, json.dumps(U.task_text(path.split('/')[2]), ensure_ascii=False))
+            got = U.task_text(path.split('/')[2])
+            if got.get('ok'):  # F509: what its agent said it did when it finished, '' for none
+                from agent_runner import done as D
+                got['writeup'] = D.writeup(S.C, got['id'])
+            return self.send(200, json.dumps(got, ensure_ascii=False))
         if path == '/plan-search':  # F212
             words = (parse_qs(urlsplit(self.path).query).get('q') or [''])[0]
             return self.send(200, json.dumps(plan_search.search(words), ensure_ascii=False))
@@ -215,12 +261,47 @@ class Handler(BaseHTTPRequestHandler):
             return self.concept(path.split('/')[2])
         self.send(404, json.dumps({'ok': False, 'out': f'no such page: {path}'}))
 
+    def rp_id(self) -> str:
+        """F528: the address the page was opened at, without its port: a passkey's site."""
+        host = (self.headers.get('X-Forwarded-Host') or self.headers.get('Host') or '').split(',')[0].strip().lower()
+        return host.rsplit(':', 1)[0] if host.count(':') == 1 else host
+
+    def run_name(self) -> str:
+        try:
+            return S.project() and _run_label() or 'agent-runner'
+        except Exception:  # noqa: BLE001 - no project initialised
+            return 'agent-runner'
+
+    def passkey(self, path: str) -> None:
+        """F528: a passkey kept (signed in), or a sign-in with one answered with the page's address."""
+        try:
+            body = json.loads(self.rfile.read(min(int(self.headers.get('Content-Length') or 0), 65536)) or b'{}')
+            if not isinstance(body, dict):
+                raise ValueError
+        except ValueError:
+            return self.send(400, json.dumps({'ok': False, 'out': 'bad request'}))
+        keys = self.server.passkeys()
+        if path == '/passkey/signin':
+            if keys.signin(self.rp_id(), body):
+                return self.send(200, json.dumps({'ok': True, 'url': f'/?t={self.server.token}'}))
+            return self.send(403, json.dumps({'ok': False, 'out': 'That passkey was not accepted: sign in with '
+                                              'the address `status` prints, then add a passkey in Settings.'}))
+        if not self.allowed() or self.keyless:
+            return self.refuse()
+        self.send(200, json.dumps(keys.register(self.rp_id(), body, str(body.get('label') or ''))))
+
     def do_POST(self) -> None:
+        if urlsplit(self.path).path in ('/passkey/signin', '/passkey/register'):  # F528
+            return self.passkey(urlsplit(self.path).path)
         if not self.allowed():
             self.unread()
             return self.refuse()
+        if urlsplit(self.path).path == '/access':  # F525a: set the sign-in mode; with the key only
+            return self.access_set()
         if urlsplit(self.path).path == '/upload':
             return self.upload()
+        if urlsplit(self.path).path == '/speech/install':  # F521
+            return self.speech_install()
         if urlsplit(self.path).path == '/speech':
             return self.speech()
         if urlsplit(self.path).path == '/recorded':
@@ -229,8 +310,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.tools()
         if urlsplit(self.path).path == '/give':
             return self.give()
+        if urlsplit(self.path).path in ('/push/subscribe', '/push/seen'):  # F524
+            return self.push(urlsplit(self.path).path)
+        if urlsplit(self.path).path == '/queue':
+            return self.queue()
         if urlsplit(self.path).path != '/act':
-            return self.send(404, json.dumps({'ok': False, 'out': 'POST goes to /act, /give, /upload, /speech, /recorded or /tools'}))
+            return self.send(404, json.dumps({'ok': False, 'out': 'POST goes to /act, /give, /queue, /upload, /speech, /recorded or /tools'}))
         try:
             body = json.loads(self.rfile.read(int(self.headers.get('Content-Length') or 0)) or b'{}')
             name, args = str(body.get('name', '')), body.get('args') or {}
@@ -253,8 +338,33 @@ class Handler(BaseHTTPRequestHandler):
         r = self.server.once.run(cid, run)
         if r is None:  # F137: a copy of an action still running: the outbox sends it again later
             return self.send(503, json.dumps({'ok': False, 'out': 'that action is still running'}))
-        self.server.snaps.at = 0.0  # the next snapshot shows what the action changed
+        self.server.snaps.fresh()  # B850b: the next snapshot shows what the action changed, sent at once
         self.send(200, json.dumps(r, ensure_ascii=False))
+
+    def access_set(self) -> None:
+        """F525a: POST /access {"mode": everyone|here|invited}: the first-setup answer, or a change from Settings."""
+        try:
+            body = json.loads(self.rfile.read(int(self.headers.get('Content-Length') or 0)) or b'{}')
+            if self.keyless or not S.C:
+                return self.refuse()
+            access.choose(S.C.root, str(body.get('mode', '')))
+        except (ValueError, AttributeError, OSError) as e:
+            return self.send(400, json.dumps({'ok': False, 'out': str(e)}))
+        return self.send(200, json.dumps({'ok': True, 'mode': access.mode(S.C.root)}))
+
+    def push(self, path: str) -> None:
+        """F524: a device's push subscription kept, or the page's word that it is in view."""
+        try:
+            body = json.loads(self.rfile.read(min(int(self.headers.get('Content-Length') or 0), 65536)) or b'{}')
+            if not isinstance(body, dict):
+                raise ValueError
+        except ValueError:
+            return self.send(400, json.dumps({'ok': False, 'out': 'bad request'}))
+        p = self.server.pusher()
+        if path == '/push/seen':
+            p.seen(bool(body.get('visible')))
+            return self.send(200, json.dumps({'ok': True}))
+        self.send(200, json.dumps(p.subscribe(body.get('subscription') or {})))
 
     def session(self, path: str) -> None:
         """F114: /t/TOKEN/NAME/REST, session NAME's own terminal (ttyd's page and calls under its path, its WebSocket).
@@ -267,6 +377,9 @@ class Handler(BaseHTTPRequestHandler):
             # F126b: with the key only, also on a trusted network; its query goes nowhere
             return self.refuse() if self.keyless else session_frame.login_frame(self, self.server.terms, bits[4], name)
         path = f'/t/{self.server.token}/{name}/{bits[4]}'  # the ttyd's own path, whatever key this one had (F136)
+        if name.startswith('tool-'):  # F538: the Tools page's terminal, with the key only
+            from agent_runner import tools_terminal
+            return self.refuse() if self.keyless else tools_terminal.serve(self, bits[4], name)
         if not re.fullmatch(r'[cs]\d+', name):
             return self.send(404, json.dumps({'ok': False, 'out': f'no such session: {name}'}))
         got = self.server.terms.ttyd(name)
@@ -319,6 +432,21 @@ class Handler(BaseHTTPRequestHandler):
         self.server.snaps.at = 0.0
         self.send(code, json.dumps(got, ensure_ascii=False))
 
+    def queue(self) -> None:
+        """F192d1: a tap on an option with stored tasks: {chat, question, option} queues them once
+        (`ui_model.option_queue`), with one chat line and no message to Claude."""
+        try:
+            body = json.loads(self.rfile.read(int(self.headers.get('Content-Length') or 0)) or b'{}')
+            args = {k: str(body.get(k) or '') for k in ('chat', 'question', 'option')}
+        except (ValueError, AttributeError) as e:
+            return self.send(400, json.dumps({'ok': False, 'out': f'bad request: {e}'}))
+        try:
+            r = U.option_queue(**args)
+        except Exception as e:  # noqa: BLE001 - an answer, so the page shows it failed
+            r = {'ok': False, 'code': 1, 'out': f'queueing failed: {e}', 'argv': []}
+        self.server.snaps.fresh()
+        self.send(200, json.dumps(r, ensure_ascii=False))
+
     def give(self) -> None:
         """F175a: Done on a Needs you item with inputs. `secure` is the connection's (`devices.channel`), never the
         page's own word; text and links go over plain http too. No answer, and no error, holds what was sent."""
@@ -361,6 +489,17 @@ class Handler(BaseHTTPRequestHandler):
         except speech.SpeechError as e:
             return self.send(503, json.dumps({'ok': False, 'out': str(e)}))
         self.send(200, data, 'audio/wav')
+
+    def speech_install(self) -> None:
+        """F521: {"engine": "kokoro"|"whisper"}: its install started on this machine, once at a time."""
+        try:
+            size = int(self.headers.get('Content-Length') or 0)
+            body = json.loads(self.rfile.read(size)) if 0 < size <= 4096 else {}
+            eng = str(body.get('engine') or 'kokoro')
+        except (ValueError, TypeError, AttributeError) as e:
+            return self.send(400, json.dumps({'ok': False, 'out': f'bad request: {e}'}))
+        got = self.server.installs.start(eng)
+        self.send(200 if got.get('ok') else 400, json.dumps(got))
 
     def recorded(self) -> None:
         """F161a: a recorded clip as words, for the page that sent it alone. 413 or 400: the clip is refused; 503: no words, and why."""
@@ -441,20 +580,33 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Connection', 'close')
         self.end_headers()
         self.close_connection = True
-        last, quiet = '', time.monotonic()
+        last, quiet, gen, looked = '', time.monotonic(), -1, 0.0
         try:
             while not self.server.stopped.is_set():
+                now_gen = self.server.snaps.changed()
+                if now_gen == gen and time.monotonic() - looked < TICK / 2:
+                    self.server.stopped.wait(NOW)  # B850b: a done action or a new STATE is seen within NOW
+                    continue
+                gen, looked = now_gen, time.monotonic()
                 snap = self.server.snaps.get()
                 if snap != last:
                     self.wfile.write(f'data: {snap}\n\n'.encode('utf-8'))
                     last, quiet = snap, time.monotonic()
                 elif time.monotonic() - quiet >= PING:
-                    self.wfile.write(b': ping\n\n')
+                    self.wfile.write(STREAM_PING)  # B838: an event the page hears, not a comment
                     quiet = time.monotonic()
                 self.wfile.flush()
-                self.server.stopped.wait(TICK / 2)
         except OSError:  # the page went away
             pass
+
+
+def ui_themes_css() -> str:
+    """F473: the themes the page's UI settings offer, as CSS (theme.py's table; omarchy read now, from this machine)."""
+    from agent_runner import theme
+    try:
+        return theme.page_css()
+    except Exception:  # noqa: BLE001 - an unreadable colors.toml: the page keeps its own look
+        return ''
 
 
 class WebServer(ThreadingHTTPServer):
@@ -466,10 +618,30 @@ class WebServer(ThreadingHTTPServer):
         self.once = ActsOnce(S.C.notes('acts-once.jsonl') if S.C else None)  # F137
         self.speaker = speech.Speaker()  # F158
         self.listener = recorded.Listener()  # F161a
+        self.installs = speech_install.Installs()  # F521
         super().__init__((bind, port), Handler)
         self.terms = Terminals(token, self.server_address[1], bind)
         self.moving = threading.Lock()
         self.https = False  # F96: page_https made a Tailscale Serve rule for it
+        self._pusher = None  # F524: made on first use
+
+    def pusher(self) -> 'web_push.Pusher':
+        """F524: this run's Web Push keys and subscriptions (<notes>/web-push.json)."""
+        if self._pusher is None:
+            try:
+                title = S.project() or 'agent-runner'
+            except Exception:  # noqa: BLE001 - no project initialised
+                title = 'agent-runner'
+            path = S.C.notes(web_push.FILE) if S.C else Path(tempfile.gettempdir()) / f'agent-runner-{web_push.FILE}'
+            self._pusher = web_push.Pusher(path, title=title)
+        return self._pusher
+
+    def passkeys(self) -> 'passkey.Passkeys':
+        """F528: this run's passkeys (<notes>/passkeys.json)."""
+        if getattr(self, '_passkeys', None) is None:
+            path = S.C.notes(passkey.FILE) if S.C else Path(tempfile.gettempdir()) / f'agent-runner-{passkey.FILE}'
+            self._passkeys = passkey.Passkeys(path)
+        return self._passkeys
 
     def private(self) -> bool:
         return self.server_address[0] == LOCAL
@@ -482,7 +654,9 @@ class WebServer(ThreadingHTTPServer):
                 return False
             # the new one first: with no port to be had, the page stays where it is
             new = socket.create_server((LOCAL, 0))
-            self.https_off()  # F96: before Home can take the port, and the same https port with it
+            if self.https:  # B847: its Serve rule proxies the port Home takes: Home keeps the https address
+                self.https = False
+                page_https.hand_over()
             self.shutdown()
             self.server_close()
             self.terms.close()
@@ -511,6 +685,9 @@ class WebServer(ThreadingHTTPServer):
 def serve(token: str, port: int, bind: str = '0.0.0.0', snap=run_snapshot) -> WebServer:
     """Start a run page server in a daemon thread and return it (port 0: any free port)."""
     srv = WebServer(token, port, bind, snap)
+    if S.C:  # F524: pushes for Needs you and finished tasks, while a device has subscribed
+        threading.Thread(target=web_push.watch, args=(srv.pusher(), srv.snaps.get, srv.stopped),
+                         name='web-push', daemon=True).start()
     threading.Thread(target=srv.serve_forever, name='run-page', daemon=True).start()
     return srv
 

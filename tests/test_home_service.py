@@ -919,28 +919,18 @@ def test_https_links(tmp: Path) -> None:
             check(text.index('https://box.tail1.ts.net:8771/') < text.index('http://192.168.1.5:8770/'),
                   'install prints the https link first', text)
             has(text, rf'QR\[https://box\.tail1\.ts\.net:8771/\?t={token}\]', 'and the QR code is of it')
-            said, asked = [], []
-            with mock.patch.object(H.shutil, 'which', lambda t: '/usr/bin/' + t):
-                H.install('linux', call=lambda c: (0, ''), out=said.append, check=lambda p: True,
-                          https=fake_tailscale({}), ask=lambda q: asked.append(q) or False)
-            check(asked and 'tailscale serve --bg --https=8771' in asked[0], 'no serve: install offers to set one up', asked)
-            has('\n'.join(said), r'run: tailscale serve --bg --https=8771 http://127\.0\.0\.1:8770',
-                'a no: install says the command')
+            said, ran = [], []
+            from agent_runner import page_https as PH
+            with mock.patch.object(H.shutil, 'which', lambda t: '/usr/bin/' + t), \
+                    mock.patch.object(PH, 'not_connected', lambda: False), \
+                    mock.patch.object(PH, 'tailscale', lambda *a, **k: (True, '{}')):
+                H.install('linux', call=lambda c: ran.append(c) or (0, ''), out=said.append, check=lambda p: True,
+                          https=fake_tailscale({}), ask=lambda q: False)
+            check(['tailscale', 'serve', '--bg', '--https=8771', 'http://127.0.0.1:8770'] in ran,
+                  'F461: no serve: install sets one up without asking', ran)
 
-    print('install with no serve: offers to set one up, or says the command')
+    print('install with no serve: offer_https (F461: no prompt; test_home has the rest)')
     plain = ['http://box:8770/?t=x']
-    ran, said = [], []
-    with mock.patch.object(H, 'home_urls', lambda port, https=None: ['https://box.ts.net:8771/?t=x'] + plain):
-        got = H.offer_https(8770, plain, call=lambda c: ran.append(c) or (0, ''), out=said.append,
-                            ask=lambda q: True, which=lambda t: '/usr/bin/tailscale')
-    eq(ran, [['tailscale', 'serve', '--bg', '--https=8771', 'http://127.0.0.1:8770']], 'a yes runs tailscale serve')
-    eq(got[0], 'https://box.ts.net:8771/?t=x', 'and the links are read again, https first')
-    ran, said = [], []
-    got = H.offer_https(8770, plain, call=lambda c: ran.append(c) or (0, ''), out=said.append,
-                        ask=lambda q: False, which=lambda t: '/usr/bin/tailscale')
-    eq((ran, got), ([], plain), 'a no runs nothing')
-    has(said[-1], r'run: tailscale serve --bg --https=8771 http://127\.0\.0\.1:8770', 'and says the command')
-    said = []
     H.offer_https(8770, plain, out=said.append, ask=lambda q: True, which=lambda t: None)
     has(said[-1], 'With Tailscale installed', 'no tailscale: says what https needs')
     said = []
@@ -1031,8 +1021,8 @@ def pick_links_through_home(root: Path, hp: int, mine: int, ts) -> None:
     from agent_runner import cmds as M
     nots = lambda p, t: []  # noqa: E731
     eq(W.https_base(ts), 'https://box.tail.ts.net/p/proj', "F167: the base is Home's https address at /p/KEY")
-    link = W.pick_links('B1', ['A'], ts)[0]
     code = W.pick_code('B1')
+    link = W.pick_base('B1', ts) + '&o=A'
     eq(link, f'https://box.tail.ts.net/p/proj/pick?id=B1&k={code}&o=A', 'an option link through Home')
     check(H.home_token() not in link and W.web_token() not in link, "with neither Home's token nor the run's", link)
     eq(W.pick_base('B1', ts), f'https://box.tail.ts.net/p/proj/pick?id=B1&k={code}', "a pick sheet's Send too")
@@ -1040,16 +1030,7 @@ def pick_links_through_home(root: Path, hp: int, mine: int, ts) -> None:
     check(str(mine) not in W.no_https_why(), "the reason never names the run's port", W.no_https_why())
     with mock.patch.object(W, 'run_port', lambda: 9999):
         has(W.no_https_why(), f'port {hp}; ', "Home's is said first, as its links are, when the run has a port too")
-    eq(W.pick_links('B1', ['A'], nots), [], 'and no links')
-    # the case a person hit: Serve's https on a port of its own (8771) to Home's, where another entry proxies to 8771
-    serve = lambda p, t: {hp: [f'https://box.tail.ts.net:8771/?t={t}'],  # noqa: E731
-                          8771: [f'https://other.ts.net/?t={t}']}.get(p, [])
-    with mock.patch.object(W, 'tailscale_https_urls', serve), redirect_stdout(io.StringIO()) as out, \
-            mock.patch.object(M, 'init'):
-        rc = M.cmd_pick_links(['B1', 'A,B'])
-    eq(rc, 0, 'pick-links prints links with Serve on port 8771 to Home')
-    eq([x.split('&k=')[0] for x in out.getvalue().splitlines()],
-       [f'{o} https://box.tail.ts.net:8771/p/proj/pick?id=B1' for o in 'AB'], "on Home's https address")
+    eq(W.pick_base('B1', nots), '', 'and no link')
     own = W.url_file().read_text(encoding='utf-8')
     with mock.patch.object(W, 'home_port', lambda: hp), mock.patch.object(W, 'site_urls', lambda **kw: []):
         W.url_file().write_text(f'http://h:{hp}/?t=x\n', encoding='utf-8')
@@ -1070,9 +1051,8 @@ def pick_links_through_home(root: Path, hp: int, mine: int, ts) -> None:
             eq(get(f'{here}/p/proj/pick/../snapshot')[0], 403, 'nothing else goes past the token')
             eq(get(f'{here}/p/proj/pick', b'{}')[0], 403, 'a POST neither')
             code_, body, _ = get(here + path)
-            eq((code_, ran), (200, [['plan', 'confirm', 'B1', 'go with A']]), "the link answers the run, no token")
-            has(body.decode(), 'Answered B1 with A', 'and says so')
-            eq(get(here + path)[0], 409, 'once')
+            eq((code_, ran), (410, []), "an old concept link changes nothing, through Home")
+            has(body.decode(), 'pick in Concepts', 'and says where to pick')
             home._link = lambda r: None
             off = get(f'{here}/p/proj/pick?x="><script>')
             eq((off[0], off[1]), get(f'{here}/p/nope/pick')[:2], 'no run up: the same answer as an unknown project')
@@ -1345,6 +1325,69 @@ def test_trusted_networks(tmp: Path) -> None:
            "B815b: the http one by localhost after them; status names a run by Home's trusted networks when Home routes it")
 
 
+def test_rule_handed_over(tmp: Path) -> None:
+    print("B847: a run's page leaving its port for Home hands its Serve rule over; a person's own rule is left")
+    from agent_runner import page_https as P
+    calls = []
+
+    def ts(status):
+        def run(*args, limit=0):
+            calls.append(args)
+            return (True, json.dumps(status)) if args[:2] == ('serve', 'status') else (True, '')
+        return run
+    rule = {'host': 'box.tail1.ts.net', 'https': 8771, 'port': 8770, 'run': '/x/proj/.runner/notes'}
+    with mock.patch.object(P, 'owner', lambda: rule['run']), mock.patch.object(W, 'home_port', lambda: 8770):
+        P.keep_rule(rule)
+        with mock.patch.object(P, 'tailscale', ts(SERVE_STATUS)):
+            check(P.hand_over(), 'the rule handed over')
+        check(not any('off' in c for c in calls), 'and not turned off', calls)
+        eq(P.made_rule(), None, 'no longer recorded as the run\'s, so its stop leaves it')
+        calls.clear()
+        with mock.patch.object(P, 'tailscale', ts(SERVE_STATUS)):
+            check(not P.hand_over(), 'no rule before: nothing handed over')
+            P.https_off()
+        eq([c for c in calls if 'off' in c], [], "a person's own rule (never recorded) is never touched")
+        P.keep_rule(rule)
+        mine = {'Web': {'box.tail1.ts.net:8771': {'Handlers': {'/': {'Path': '/srv'}}}}}
+        calls.clear()
+        with mock.patch.object(P, 'tailscale', ts(mine)):
+            check(not P.hand_over(), 'a rule changed by a person is not handed over')
+        eq([c for c in calls if 'off' in c], [], 'nor turned off')
+    with mock.patch.object(P, 'owner', lambda: rule['run']), mock.patch.object(W, 'home_port', lambda: 8790):
+        P.keep_rule(rule)
+        calls.clear()
+        with mock.patch.object(P, 'tailscale', ts(SERVE_STATUS)):
+            check(not P.hand_over(), 'a page on another port than Home: not handed over')
+        check(('serve', '--https=8771', 'off') in calls, 'its rule is turned off', calls)
+    print('Serve refused: the rule is left and stays recorded, for the next start to hand over')
+    with mock.patch.object(P, 'owner', lambda: rule['run']), mock.patch.object(W, 'home_port', lambda: 8770):
+        P.keep_rule(rule)
+        with mock.patch.object(P, 'tailscale', lambda *a, limit=0: (False, 'refused')):
+            check(not P.hand_over(), 'not handed over')
+        eq(P.made_rule(), rule, 'still recorded')
+        with mock.patch.object(P, 'tailscale', ts(SERVE_STATUS)):
+            P.left_over()
+        eq(P.made_rule(), None, 'the next start gives it to Home')
+        print("go_private hands the rule over; a person's own rule on Home's port is left")
+        root = project(tmp / 'proj')
+        old = Path.cwd()
+        os.chdir(root)
+        S.init(root)
+        srv = W.serve('T', 0, '127.0.0.1')
+        try:
+            for made in (True, False):
+                if made:
+                    P.keep_rule(rule)
+                srv.https, calls[:] = made, []
+                with mock.patch.object(P, 'tailscale', ts(SERVE_STATUS)):
+                    check(srv.go_private(), 'the page moves')
+                eq([c for c in calls if 'off' in c], [], 'no rule turned off' + (' (the run made it)' if made else ''))
+                eq(P.made_rule(), None, 'none recorded after')
+        finally:
+            srv.stop()
+            os.chdir(old)
+
+
 if __name__ == '__main__':
     raise SystemExit(report([in_tmp(test_registry), in_tmp(test_rows), in_tmp(test_actions), in_tmp(test_routing),
                            in_tmp(test_opens_off), in_tmp(test_off_page_for_real),
@@ -1352,4 +1395,4 @@ if __name__ == '__main__':
                            in_tmp(test_restart_on_windows),
                            in_tmp(test_run_link), in_tmp(test_units), in_tmp(test_https_links), in_tmp(test_qr),
                            in_tmp(test_run_moves_off_the_port), in_tmp(test_device_site_link),
-                           in_tmp(test_one_address), in_tmp(test_trusted_networks)]))
+                           in_tmp(test_one_address), in_tmp(test_trusted_networks), in_tmp(test_rule_handed_over)]))

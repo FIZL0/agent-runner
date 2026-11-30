@@ -191,5 +191,75 @@ def test_lately() -> None:
         eq(said, ['landed: Release: bump the version [V5]', 'landed: one [F1]'], "not another landing's release")
 
 
+def test_usage_held_f468() -> None:
+    from agent_runner import cap_hold as H, sched
+    with tempfile.TemporaryDirectory() as t:
+        repo(Path(t))
+        S.C.run['weekly_max'], S.C.run['session_max'] = 80, 90
+        st = {'state': 'running', 'usage': {'five_hour': 20.0, 'seven_day': 85.0},
+              'resets': {'seven_day': '2030-01-04T09:00:00+00:00'}}
+        out = R.status_text(True, st, [], {}, now=dt.datetime(2030, 1, 1).timestamp())
+        first = out.splitlines()[0]
+        check(first.startswith('HELD by usage caps: weekly usage 85% (cap 80%), lifts '), 'the held headline first', out)
+        check('5-hour' not in first, 'only the cap reached', first)
+        eq(R.cap_held_line({**st, 'forced': True}, 0), '', 'forced: no headline')
+        eq(R.cap_held_line({**st, 'usage': {'seven_day': 50.0}}, 0), '', 'under the caps: none')
+        check('HELD' not in R.status_text(False, st, [], {}, now=0), 'no run up: no headline', '')
+        # `force F2`: while the caps hold, the pick takes F2 and only F2
+        H.FORCE_IDS.clear()
+        eq(H.force_key('on'), '', 'on is the whole-run force, not a task')
+        check(H.force_key('F2'), 'force ID is taken', '')
+        skip = H.only_forced(sched.open_tasks('main'), H.FORCE_IDS)
+        eq(skip, {'F1'}, 'every other open task is passed over')
+        got = sched.pick({}, skip, 'main')
+        eq(got and got[0], 'F2', 'force F2 starts F2, not F1 ahead of it')
+        eq(sched.pick({}, skip | {'F2'}, 'main'), None, 'and nothing else')
+        H.FORCE_IDS.clear()
+
+
+def test_login_f505() -> None:
+    from agent_runner import fallback, slots
+    with tempfile.TemporaryDirectory() as t:
+        repo(Path(t))
+        st = {'state': 'running', 'running': {'1': 'F1'}}
+        with mock.patch.object(slots.MUX, 'panes', lambda: {'s1': ('m', 42)}), \
+                mock.patch.object(slots.MUX, 'session_id', lambda pid: 'sid1'), \
+                mock.patch.object(fallback, 'session_login', lambda sid: 'work'):
+            with mock.patch('agent_runner.claude_use.logins', lambda: [{'name': 'me'}]):
+                out = R.status_text(True, st, [], {'F1': 'one'}, now=0)
+                check('login' not in out, 'one login: not shown', out)
+            with mock.patch('agent_runner.claude_use.logins', lambda: [{'name': 'me'}, {'name': 'work'}]):
+                out = R.status_text(True, st, [], {'F1': 'one'}, now=0)
+                check('login work' in out, 'two logins: the slot names its login', out)
+
+
+def test_groups_f440() -> None:
+    print('F440: the tasks left divide into groups that sum to the total')
+    ls = ['# TODO', '', '### Next', '',
+          '- [ ] **F1** can start | files: a.py',
+          '- [ ] **F2** waits on F1 | after: F1',
+          '- [~] **B3** waits BLOCKED: (after F1) for it',
+          '- [~] **B4** asks BLOCKED: DECIDE: which one? [A / B]',
+          '- [~] **B5** a check BLOCKED: (until version:9.9.9) a new tool',
+          '- [ ] **F6** running now',
+          '- [~] **B7** shelved BLOCKED: shelved: DECIDE: later?',
+          '- [~] **F8** (split into F8a, F8b) BLOCKED: split',
+          '- [ ] **F8a** part one',
+          '- [x] **F8b** part two',
+          '- [x] **F9** done',
+          '', '### Parked', '', '- [ ] **F10** later work']
+    g = R.task_groups(ls, {'F6'})
+    eq(g, {'start': 2, 'wait': 2, 'needs': 1, 'check': 1, 'running': 1}, 'one group each; shelved, Parked, split line out')
+    eq(sum(g.values()), R.tasks_left(ls)[0], 'the groups sum to the total')
+    eq(R.groups_text(g), '7 tasks left: 2 can start now, 1 running now, 2 wait on another task, 1 wait on a check, '
+       '1 need you', 'the line, zero groups left out')
+    eq(R.groups_text({}), '0 tasks left', 'none left')
+    eq(R.task_groups(ls[:4] + ['- [~] **F8** (split into F8b) BLOCKED: split', '- [x] **F8b** done']),
+       {'held': 1}, 'a split task whose parts are all done still counts')
+    eq(R.groups_text(R.task_groups(ls[:4] + ['- [~] **B11** stuck BLOCKED: tests failed'])),
+       '1 task left: 1 held for another reason', 'a task blocked for another reason gets a group of its own')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_placeholder, test_releases, test_count_beside_f195c, test_released, test_plan_index, test_lately]))
+    raise SystemExit(report([test_placeholder, test_releases, test_count_beside_f195c, test_released, test_plan_index, test_lately,
+                             test_usage_held_f468, test_login_f505, test_groups_f440]))

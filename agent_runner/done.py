@@ -17,6 +17,9 @@ fails too, it refuses until the task is blocked.
 `[run] done_test` (F178) is what `done` runs in place of the test gate, on a docs-only diff too; the merge still
 runs the gate, so a pass of it alone never lets a merge skip it.
 
+`[run] affected_tests` (F549) is what `done` runs in place of the test gate, given the files the work changed
+(`{files}` in it, else appended; also `$AGENT_RUNNER_CHANGED`); like done_test, the merge still runs the whole gate.
+
 A diff that is docs only (every file the worktree changes since the shared branch matches `[run] docs_files`)
 skips the gate: `done` says 'docs only, gate skipped' and runs `[run] docs_check` instead, if one is set.
 
@@ -25,7 +28,7 @@ landing, `--after ID[,ID]` (or just naming the open ids in WHY) lets a run reope
 BLOCKED that waits for an open task or release with no `--after`, or over 200 characters with no ask file, is refused.
 
 `--until CHECK[,CHECK]`, with `--blocked`, is for a wait this machine can check by itself (`version:X.Y.Z`,
-`login:PROVIDER`, `tool:NAME`, `check:NAME`; all must pass), in place of `--after`. A bad check is refused before the
+`login:PROVIDER`, `tool:NAME`, `check:NAME`, `date:YYYY-MM-DD`; all must pass), in place of `--after`. A bad check is refused before the
 gate runs.
 
 F416: before the gate, a diff that deletes or renames a file, test, setting or command is checked for what still names
@@ -38,13 +41,14 @@ approves an option (`plan approve`). F74: it also keeps a local copy of the page
 for the run page to show inline: `--page FILE` (the HTML it was published from), else the newest .html file
 the worktree changed.
 
+F445b: `--ready WHAT [--ready-link URL]` (not with `--blocked`) is for a deliverable a person looks at or uses outside
+the code: the task ticks as any other, and once it lands Needs you lists WHAT until they answer (`ready.py`).
+
     ./run done K7 "K7: three layouts for the settings page" --artifact https://claude.ai/code/artifact/…
 """
 from __future__ import annotations
 
 import argparse
-import datetime as dt
-import fnmatch
 import os
 import re
 import shutil
@@ -54,8 +58,12 @@ import tempfile
 from functools import partial
 from pathlib import Path
 
-from agent_runner import asks, audit_fix, plan, plansync, shared_tools, stale
+from agent_runner import asks, audit_fix, lessons_ask, plan, plansync, shared_tools, stale
 from agent_runner.config import cfg, finished_mark
+from agent_runner.done_docs import DOCS_SKIP, changed, docs_only  # noqa: F401  (moved; kept importable here)
+from agent_runner.done_refusals import artifact_refusal, concept_link_refusal, until_refusal  # noqa: F401
+from agent_runner.done_writeup import (journal_entry, journal_link, keep_page, keep_writeup,  # noqa: F401
+                                       logged_writeup, writeup, writeup_file)
 from agent_runner.gitops import git, missing_remote, push, shared_branch, shared_name, shell
 
 
@@ -66,9 +74,10 @@ MAX_FAILS = 3  # failed gates a task gets in one worktree; a fourth runs only on
 __all__ = ['gate', 'main', 'PROG']
 
 
-def gate(cwd: Path, key: str = 'test', full: bool = False, env: dict | None = None) -> tuple[int, str]:
-    """Run `[run] <key>` in `cwd`; (exit code, last lines of its output, or all of it). (0, '') when not set."""
-    cmd = cfg(cwd).run[key]
+def gate(cwd: Path, key: str = 'test', full: bool = False, env: dict | None = None,
+         cmd: str | None = None) -> tuple[int, str]:
+    """Run `[run] <key>` (or `cmd`) in `cwd`; (exit code, last lines of its output, or all of it). (0, '') when not set."""
+    cmd = cmd if cmd is not None else cfg(cwd).run[key]
     if not cmd:
         return 0, ''
     rc, out = shell(cmd, cwd, env, cfg(cwd).run['command_timeout'])
@@ -78,29 +87,11 @@ def gate(cwd: Path, key: str = 'test', full: bool = False, env: dict | None = No
     return rc, out if full else '\n'.join(out.splitlines()[-15:])
 
 
-DOCS_SKIP = 'docs only, gate skipped'  # what `done` and the merge say when a diff is all `[run] docs_files`
-
-
-def docs_only(files: list[str], globs: list[str]) -> bool:
-    """Every one of `files` (at least one) matches `[run] docs_files` (the last glob that matches decides,
-    `!glob` takes a file back): a diff the test gate need not run on."""
-    def doc(f: str) -> bool:
-        hit = False
-        for g in globs:
-            if fnmatch.fnmatch(f, g.lstrip('!')):
-                hit = not g.startswith('!')
-        return hit
-    return bool(files) and all(map(doc, files))
-
-
-def changed(cwd: Path) -> list[str]:
-    """The files this worktree's work changes: commits since the shared branch, staged, unstaged and untracked
-    (renames as both names, so a code file moved into docs/ still counts as code)."""
-    shared = shared_name(cwd, cfg(cwd).push_remote or 'origin', default=None)
-    base = shared and git('merge-base', 'HEAD', shared, cwd=cwd).stdout.strip() or 'HEAD'
-    files = git('diff', '--name-only', '--no-renames', base, cwd=cwd).stdout.splitlines()
-    files += git('ls-files', '--others', '--exclude-standard', cwd=cwd).stdout.splitlines()
-    return sorted({f for f in files if f})
+def affected_cmd(template: str, files: list[str]) -> str:
+    """F549: `[run] affected_tests` with the changed files: in place of `{files}`, else appended (shell-quoted)."""
+    import shlex
+    quoted = ' '.join(shlex.quote(f) for f in files)
+    return template.replace('{files}', quoted) if '{files}' in template else f'{template} {quoted}'.rstrip()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -113,13 +104,17 @@ def main(argv: list[str] | None = None) -> int:
                     help='with --blocked: the tasks it waits on, comma-separated (default: read off WHY)')
     ap.add_argument('--until', metavar='CHECKS', default=None,
                     help='with --blocked: what it waits on that this machine checks by itself, comma-separated '
-                         '(version:X.Y.Z, login:PROVIDER, tool:NAME, check:NAME); all must pass')
+                         '(version:X.Y.Z, login:PROVIDER, tool:NAME, check:NAME, date:YYYY-MM-DD); all must pass')
     ap.add_argument('--artifact', metavar='URL',
                     help="the page a concept task (K) published; required for one: its build waits for a person's OK")
     ap.add_argument('--page', metavar='FILE',
                     help='with --artifact: the local HTML file the page was published from; a copy is kept '
                          '(<notes>/concepts/<ID>.html) for the run page to show inline')
     ap.add_argument('--no-test', action='store_true', help='skip the gate (say why in the message)')
+    ap.add_argument('--ready', metavar='WHAT',
+                    help='F445b: what the task made for a person to look at or use outside the code, as Needs you '
+                         'says it once the task lands ("Showcase video is ready: watch it")')
+    ap.add_argument('--ready-link', metavar='URL', default='', help='with --ready: where it is')
     ap.add_argument('--named', metavar='ANSWERS',
                     help='answers the removal check\'s list of what still names what this diff removes, e.g. '
                          '"1 filed B12; 2-3 kept because <why>"')
@@ -129,7 +124,14 @@ def main(argv: list[str] | None = None) -> int:
     if why := until_refusal(a, c):  # F427b
         print(why, file=sys.stderr)
         return 2
+    if a.ready and (a.blocked or a.artifact or plan.concept(a.id)):  # F445b: never twice with a concept or an ask
+        print(f'{PROG}: --ready goes with a task that ticks, not with --blocked or a concept page, which ask the '
+              f'person already. Nothing ticked.', file=sys.stderr)
+        return 2
     if why := asks.line_refusal(a.id, a.blocked, a.after, a.until, c, PROG):  # B795
+        print(why, file=sys.stderr)
+        return 2
+    if why := concept_link_refusal(a.id, a.blocked, c):  # B839
         print(why, file=sys.stderr)
         return 2
     if not a.blocked and tested_tick(a.id, c) and not git('status', '--porcelain', cwd=cwd).stdout.strip():
@@ -167,21 +169,39 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     a.docs = docs = bool(not a.no_test and c.run['test'] and docs_only(changed(cwd), c.run['docs_files']))
     own = c.run['done_test']  # F178: in place of `test`, whatever the diff is
+    affected = '' if own else c.run.get('affected_tests', '')  # F549
     if docs and not own:  # no tested ref either: the merge decides by its own diff
         print(DOCS_SKIP + (f' (docs check: {c.run["docs_check"]})' if c.run['docs_check'] else ''))
+    capped = bool(a.blocked) and last_fail(fails_file(cwd, a.id))[0] >= MAX_FAILS  # B879
     if not a.no_test:
+        from agent_runner import merge_rows  # B852: the run page says Waiting to test, then Testing
         if own or not docs:
+            merge_rows.mark_slot_gate(c, a.id, cwd, 'waiting')
             shared_tools.gate_wait(c)  # B184
-        content = '' if a.blocked else content_hash(cwd)  # before the gate: what it ran on, not what it wrote
-        key = 'done_test' if own else 'docs_check' if docs else 'test'
-        rc, tail = gate(cwd, key)
-        if own and docs and not rc and c.run['docs_check']:
-            key = 'docs_check'
-            rc, tail = gate(cwd, key)
+        merge_rows.mark_slot_gate(c, a.id, cwd, 'testing')
+        try:
+            content = '' if a.blocked else content_hash(cwd)  # before the gate: what it ran on, not what it wrote
+            key = 'done_test' if own else 'docs_check' if docs else 'affected_tests' if affected else 'test'
+            if key == 'affected_tests':  # F549: only the tests the changed files touch; the merge runs them all
+                files = changed(cwd)
+                rc, tail = (gate(cwd, key, env={**os.environ, 'AGENT_RUNNER_CHANGED': '\n'.join(files)},
+                                 cmd=affected_cmd(affected, files)) if files else (0, ''))  # none: nothing to test
+            else:
+                rc, tail = gate(cwd, key)
+            if own and docs and not rc and c.run['docs_check']:
+                key = 'docs_check'
+                rc, tail = gate(cwd, key)
+        finally:
+            merge_rows.clear_slot_gate(c, a.id)
         if rc:
             print(tail)
+            lessons_ask.mark_failed_gate(cwd, a.id)  # F414
+            n = 0
             if a.blocked:
                 last = 'Commit only what is solid, and'
+            elif cut_off(rc):  # B879: a killed or timed-out gate says nothing about the code
+                n = last_fail(fails_file(cwd, a.id))[0]
+                last = f'The gate was cut off (exit {rc}): not counted as a failed gate. Run it again, or'
             elif (n := fails(cwd, a.id, add=True, content=content)) > MAX_FAILS:
                 last = (f'That is {n} failed gates on {a.id}: {PROG} refuses any more until it is blocked. Commit what '
                         f'is solid and')
@@ -192,22 +212,40 @@ def main(argv: list[str] | None = None) -> int:
                 last = f'Failed gate {n} of {MAX_FAILS}. Fix it, or commit what is solid and'
             block_why = '<why + what unblocks it>' if a.blocked or n < MAX_FAILS else BLOCK_WHY
             what = {'docs_check': f'The docs check (`{c.run["docs_check"]}`)',
-                    'done_test': f'[run] done_test (`{own}`)'}.get(key, 'The test gate')
+                    'done_test': f'[run] done_test (`{own}`)',
+                    'affected_tests': f'[run] affected_tests (`{affected}`)'}.get(key, 'The test gate')
             print(f'\n{what} failed: nothing ticked, nothing committed. {last}\n'
                   f'    {PROG} {a.id} "<msg>" --blocked "{block_why}"', file=sys.stderr)
             return 1
         if own:
             print(f'done_test passed: {own}')
+        elif affected and not docs:
+            print(f'affected tests passed: {affected} (the merge runs the whole gate)')
         elif c.run['test'] and not docs:
             print(f'gate passed: {c.run["test"]}')
+    if not a.no_test and unblock_on_pass(a, capped, key, docs):
+        print(f'gate passed on {a.id} after its failed gates: marked done, not blocked')
     if a.blocked or not a.no_test:  # a pass, or a block: the next session on it starts its count afresh
         fails(cwd, a.id, reset=True)
 
+    if not a.blocked:
+        lesson_ask(a.id, c)
     if not c.plan_external:
         return record(a, c)
     with plansync.locked(c):  # after the gate: a gate can take an hour, and the lock holds every plan edit
         plansync.pull(c, force=True)
         return record(a, c)
+
+
+def lesson_ask(tid: str, c) -> None:
+    """F414: print the lesson question when something went wrong in `tid`; never stops `done`."""
+    try:
+        ls = plan.lines(c.todo)
+        item = '\n'.join(plan._item_block(ls, plan._find(ls, tid)))
+    except (OSError, SystemExit, ValueError, IndexError):
+        item = ''
+    if q := lessons_ask.ask(c.root, tid, item, c):
+        print(q, file=sys.stderr)
 
 
 def record(a, c) -> int:
@@ -241,6 +279,10 @@ def record(a, c) -> int:
     else:
         plan.tick(a.id)
         print(f'ticked {a.id}')
+    if not a.blocked and getattr(a, 'ready', None):  # F445b: listed under Needs you once it lands
+        from agent_runner import ready
+        ready.keep(c, a.id, a.ready, getattr(a, 'ready_link', ''))
+        print(f'{ready.item_id(a.id)} lists under Needs you once {a.id} lands: {a.ready}')
 
     g = partial(git, cwd=cwd)
 
@@ -307,7 +349,8 @@ def own_output(cwd: Path) -> list[str]:
 def mark_tested(tid: str, c) -> None:
     """`done` passed on HEAD. With `[run] done_test` that was not the gate, so PARTIAL says so first and the merge
     runs it (`gate_passed_on`)."""
-    git('update-ref', *([PARTIAL + tid, 'HEAD'] if c.run['done_test'] else ['-d', PARTIAL + tid]), cwd=c.root)
+    partial = c.run['done_test'] or c.run.get('affected_tests')  # F549: affected tests are not the whole gate
+    git('update-ref', *([PARTIAL + tid, 'HEAD'] if partial else ['-d', PARTIAL + tid]), cwd=c.root)
     git('update-ref', TESTED + tid, 'HEAD', cwd=c.root)
 
 
@@ -351,6 +394,22 @@ def tested_tick(tid: str, c=None) -> bool:
     c = c or cfg()
     ref = git('rev-parse', '--verify', '-q', TESTED + tid, cwd=c.root).stdout.strip()
     return bool(ref) and ref == git('rev-parse', 'HEAD', cwd=c.root).stdout.strip() and ticked(tid, c)
+
+
+def cut_off(rc: int | None) -> bool:
+    """B879: a gate exit that means it was killed or ran out of time, not that a test failed."""
+    return rc is None or rc < 0 or rc in (124, 137, 143)
+
+
+def unblock_on_pass(a, capped: bool, key: str, docs: bool) -> bool:
+    """B879: a --blocked `done` that the failed-gate cap forced, whose full gate then passed, marks the task done
+    instead: drop the block. True when it did. A block that asks a person (CONFIRM, DECIDE, BLOCKED) or waits on
+    a task or a check stays."""
+    if (not (a.blocked and capped and key == 'test' and not docs) or a.after or a.until
+            or re.match(r'\s*(CONFIRM|DECIDE|BLOCKED):', a.blocked)):
+        return False
+    a.blocked = a.after = a.until = None
+    return True
 
 
 def fails_file(cwd: Path, tid: str) -> Path | None:
@@ -433,75 +492,6 @@ def gate_limit(a, cwd: Path) -> str | None:
             f'    {PROG} {a.id} "<msg>" --blocked "{BLOCK_WHY}"\nNothing ticked.')
 
 
-def until_refusal(a, c) -> str | None:
-    """F427b: why `done` refuses its `--until`, or None."""
-    if a.until is None:
-        return None
-    if not a.blocked:
-        return f'{PROG}: --until goes with --blocked WHY. Nothing ticked.'
-    if a.after:
-        return plan.UNTIL_AFTER.format(prog=PROG)
-    try:
-        plan.until_list(a.until, c)
-    except SystemExit as e:
-        return str(e).replace(plan.PROG, PROG, 1)
-    return None
-
-
-def artifact_refusal(a) -> str | None:
-    """Why `done` refuses these arguments, or None: a concept task finishes only with the page it published."""
-    if a.artifact and not re.match(r'https?://\S+$', a.artifact) and a.artifact != f'/concept/{a.id}':  # F406e: local page
-        return f'{PROG}: --artifact takes the page\'s URL (https://…), not {a.artifact!r}'
-    if plan.concept(a.id) and not a.artifact and not a.blocked:
-        return (f'{PROG}: {a.id} is a concept task: it builds nothing, it publishes a page of options. Publish it '
-                f'(the Artifact tool), then\n    {PROG} {a.id} "<msg>" --artifact <its url>\nNothing ticked.')
-    return None
-
-
-def journal_link(c, tid: str, url: str) -> Path | None:
-    """Write the page's link into the task's journal, when the repo keeps one (`[plan] journal`): the newest
-    folder named for the task, else a new one in the repo's layout. The file it wrote to, or None."""
-    if not (j := c.journal):
-        return None
-    try:
-        dirs = sorted(d for d in j.iterdir() if d.is_dir() and
-                      (d.name == tid or re.search(rf'-{re.escape(tid.lower())}(-|$)', d.name.lower())))
-    except OSError:
-        dirs = []
-    d = dirs[-1] if dirs else j / (tid if c.raw['plan']['journal_layout'] == 'id'
-                                   else f'{dt.date.today().isoformat()}-{tid.lower()}-concept')
-    f = d / 'notes.md'
-    try:
-        d.mkdir(parents=True, exist_ok=True)
-        with f.open('a', encoding='utf-8') as fh:
-            fh.write(f'\n**Page:** {url}\n')
-    except OSError:
-        return None
-    return f
-
-
-def keep_page(c, tid: str, page: str | None = None) -> Path | None:
-    """F74: keep a local copy of the page a concept task published, at <notes>/concepts/<ID>.html, so the run
-    page shows it inline: `page` (`--page FILE`), else the newest .html file this worktree changed. The copy,
-    or None when there is no such file."""
-    src = Path(page) if page else None
-    if src is None:
-        found = [p for p in (c.root / f for f in changed(c.root) if f.lower().endswith(('.html', '.htm')))
-                 if p.is_file()]
-        src = max(found, key=lambda p: p.stat().st_mtime) if found else None
-    if src is None or not src.is_file():
-        if page:
-            print(f'{PROG}: --page {page} is not a file: no local copy kept', file=sys.stderr)
-        return None
-    try:
-        dest = c.notes('concepts', f'{tid}.html')
-        dest.write_bytes(src.read_bytes())
-    except OSError as e:
-        print(f'{PROG}: could not keep a copy of the page ({e})', file=sys.stderr)
-        return None
-    return dest
-
-
 def finished(c=None, a=None) -> int:
     """Publish a plan kept outside the repo; tell the slot's stop waiter this task is done, so a leftover
     background command can't hold the slot."""
@@ -513,3 +503,5 @@ def finished(c=None, a=None) -> int:
     if m := finished_mark():
         m.touch()
     return 0
+
+

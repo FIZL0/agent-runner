@@ -304,6 +304,24 @@ def local_page(tid: str) -> str:
     return f'/concept/{tid}'
 
 
+def local_page_link(tid: str, site: list[str] | None = None, own: str | None = None) -> str:
+    """B886: a link that opens task `tid`'s local page copy: on the device site (Runner Home's /p/KEY/, `site`,
+    default web.site_urls) or else the run's own page link (`own`, default <notes>/web.url), with its token.
+    A bare /concept/<ID> on the device site answers 'no such page'. '' when the run page has no link yet."""
+    if site is None:
+        from agent_runner import web
+        site = web.site_urls(C.root)
+    if own is None:
+        try:
+            own = C.notes('web.url').read_text(encoding='utf-8').split()[0]
+        except (OSError, IndexError):
+            own = ''
+    for u in [*site, own]:
+        if u and '/?t=' in u:
+            return u.replace('/?t=', f'/concept/{tid}?t=', 1)
+    return ''
+
+
 def publish_page(tid: str, src: Path, publish=None) -> tuple[Path, str]:
     """F106f: copy the page `src` to <notes>/concepts/<tid>.html (the run page shows it at /concept/<tid>), then
     publish that copy to claude.ai with the one-shot (`publish`, default `page_copy_publish`): to the URL recorded
@@ -351,7 +369,7 @@ def cmd_publish_page(argv: list[str]) -> int:
     C = init()  # this module is not one `state.share` sets
     from agent_runner import plan as P
     dest, url = publish_page(tid, src.resolve())
-    print(f'the run page shows it at /concept/{tid} (copy: {dest})')
+    print(f'the run page shows it at {local_page_link(tid) or local_page(tid)} (copy: {dest})')
     if not url and tid.startswith('chat1'):  # F406f: a chat's page: no task to finish with it
         print('run publish-page: the one-shot could not publish it to claude.ai (the run log says why): the copy on the '
               'run page is the page.', file=sys.stderr)

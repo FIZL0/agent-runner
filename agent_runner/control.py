@@ -16,11 +16,11 @@ import uuid
 from contextlib import ExitStack
 from pathlib import Path
 
-from agent_runner import control_harness, control_other, control_settled, no_push, plan as P, plansync, plat, session_theme
+from agent_runner import control_harness, control_settled, no_push, plan as P, plansync, plat, session_theme
 from agent_runner.plan import decide_question  # F135: a control session's last line `DECIDE: …`
 from agent_runner.control_settled import LEAD  # F160: how the runner's own typed line starts
 from agent_runner.config import RUNNER, runner_cmd
-from agent_runner.state import C, commit_plan, git, init, log, MERGE, note, plan_rel, ROOT
+from agent_runner.state import C, commit_plan, git, init, log, MERGE, note, plan_rel, ROOT, run_label
 from agent_runner.slots import (backend, entries, marker_pid, PRESENCE_ENV, quiet_file, remote_on,
     REMOTE_URL, silent, transcript)
 from agent_runner.merge import gate_alive
@@ -144,7 +144,10 @@ TALK_BRIEF = (
     "Never say task IDs, branch names, file paths, commands, links or session numbers, and use no markdown, "
     "lists, tables, code or emoji. Say what a task is in words (\"the merge retry fix\", not its ID), round "
     "numbers (\"about twenty minutes\"), and name only what matters most; offer more if there is more. When "
-    "something needs a page or a link, say you will put it in the chat instead of reading it out. Do everything "
+    "something needs a page or a link, say you will put it in the chat instead of reading it out. "
+    "Before a check that may take more than a few seconds, first say in one short spoken sentence what you are "
+    "checking. Keep each command under about twenty seconds, with a timeout on it; run anything longer in the "
+    "background and say the answer comes later. Do everything "
     "else your brief says, but this session is already named Talk: do not run control --title. Each later "
     "message starts with a short reminder of this.")
 TALK_SAID = 'They said: '
@@ -185,7 +188,7 @@ def control_name(n: int, ask: str = '', images: list[str] | tuple = ()) -> str:
     """Control session `n`'s name in the Claude apps (B25): "<repo> · N · <title>" when opened with an ask
     (`control_title`; N kept so higher is newer and `attach cN` still matches), else "<repo> · control N"."""
     title = control_title(ask, images)
-    return f'{ROOT.name} · {n} · {title}' if title else f'{ROOT.name} · control {n}'
+    return f'{run_label()} · {n} · {title}' if title else f'{run_label()} · control {n}'
 
 
 CONTROL_N_ENV = 'AGENT_RUNNER_CONTROL'  # F29: a control session's number, in its tools' environment
@@ -202,14 +205,14 @@ def control_summary_name(n: int, summary: str) -> str:
     words = ' '.join(str(summary or '').replace('"', ' ').replace('`', ' ').split()).split(' ')
     if (m := SUMMARY_TASK_RE.match(words[0])):
         rest = control_title(' '.join(words[1:]))
-        return ' · '.join(x for x in (ROOT.name, m[1], rest) if x)
+        return ' · '.join(x for x in (run_label(), m[1], rest) if x)
     title = control_title(' '.join(words))
-    return f'{ROOT.name} · {n} · {title}' if title else ''
+    return f'{run_label()} · {n} · {title}' if title else ''
 
 
 def control_base_name(n: int) -> str:
     """F32: control session `n`'s name with no ask of its own yet: "<repo> · N" (after /new or /clear)."""
-    return f'{ROOT.name} · {n}'
+    return f'{run_label()} · {n}'
 
 
 def control_given(n: int) -> str:
@@ -314,8 +317,9 @@ def control_set_title(n: int, summary: str) -> int:
         print(f'no control session number: run it from a control session, or give N ({RUNNER} control N --title …)',
               file=sys.stderr)
         return 2
-    if not (name := control_summary_name(n, summary)):
-        print('--title needs a few words saying what the session is for', file=sys.stderr)
+    from agent_runner.control_misc import naming_failed, name_unnamed  # B899
+    if naming_failed(summary) or not (name := control_summary_name(n, summary)):
+        print(f'--title needs a few words on what the session is for; named "{name_unnamed(n)}"', file=sys.stderr)
         return 2
     try:
         sid = C.notes(f'control{n}.pid').read_text(encoding='utf-8').strip().partition(' ')[2]
@@ -373,8 +377,8 @@ def control_argv(n: int, sid: str, resume: bool, ask: str = '', images: list[str
     PATH`, alias `--image`, repeatable) adds a line per attached file to it (`control_ask`). B147: on Remote
     Control a positional first message runs before the bridge connects, so the claude.ai/code thread would start
     at the reply; there (`typed`, by default `first_typed`) it is left off the command line and kept in
-    CONTROL_FIRST for `type_first` to type in once Remote Control is up (control_first.py)."""
-    from agent_runner.control_first import CONTROL_FIRST, first_typed
+    CONTROL_FIRST for `type_first` to type in once Remote Control is up (control_misc.py)."""
+    from agent_runner.control_misc import CONTROL_FIRST, first_typed
     CONTROL_FIRST[0] = ''
     ask_text, ask = ask, control_ask(ask, images)
     if control_harness.harness_control():  # F406f
@@ -414,7 +418,7 @@ FIRST_CONTROL = 2  # F176: numbers start here; 1 was the kept session's, and wha
 def control_number() -> int:
     """The first control number, from FIRST_CONTROL, with no live session."""
     n = FIRST_CONTROL
-    while control_live(n):
+    while control_live(n) or C.notes(f'control{n}.closed').exists():  # B915: a closed chat's number is no new chat's
         n += 1
     return n
 
@@ -468,12 +472,12 @@ def control_kept_sid(n: int) -> str:
         return ''
 
 
-def control_open(n: int, ask: str = '', images: list[str] | tuple = (),
-                 reopen: bool = False) -> tuple[str, bool, list[str]]:
+def control_open(n: int, ask: str = '', images: list[str] | tuple = (), reopen: bool = False) -> tuple[str, bool, list[str]]:
     """(session id, resume?, argv) control session `n` starts with (`control N`). A fresh session gets the name the runner gives it
     (F32: never an earlier session N's or a task's) and, opened for an ask, the one-ask mark (F56). B121:
     `reopen` resumes session N's kept conversation under the name it had (`reopen_name`)."""
     sid, resume = control_sid(n, reopen=reopen and not (ask or images))
+    C.notes(f'control{n}.closed').unlink(missing_ok=True)  # B915: open again, it is no closed chat now
     argv = control_argv(n, sid, resume, ask=ask, images=images)
     if resume and '--remote-control' in argv:
         from agent_runner.control_reopen import reopen_name
@@ -883,7 +887,7 @@ def control_renamed(st: dict, n: int = 0) -> bool:
     `control_given`, its ask's or `control --title`'s), not any "<repo> · N ·" name; with `n` 0 any custom
     title counts."""
     t = st.get('title') or ''
-    from agent_runner.control_names import person_name
+    from agent_runner.control_misc import person_name
     if n and person_name(n, t):  # F129: renamed on the run page or in the TUI
         return True
     return bool(t) and not (n and t in (control_name(n), control_base_name(n), control_given(n)))
@@ -928,6 +932,31 @@ def control_link(bridge: str) -> str:
     return f'{REMOTE_URL}/session_{bridge[4:]}' if bridge.startswith('cse_') else ''
 
 
+NOT_CLAUDE = ('copilot', 'gh', 'codex', 'gemini', 'opencode', 'aider', 'pi')  # B874: [run] agent stems that are no Claude Code
+
+
+def claude_chat(sid: str = '') -> bool:
+    """B874: control session `sid` runs on Claude Code (its claude.ai/code link reaches it): not the harness loop,
+    and `[run] agent` names no other agent's program."""
+    return Path((str(C.run.get('agent') or 'claude').split() or ['claude'])[0]).stem.lower() not in NOT_CLAUDE and \
+        not control_harness.harness_session(sid)
+
+
+def chat_page_link(n: int) -> str:
+    """B874: the run page's link to control session `n` (its #c<n>), '' while no run serves the page."""
+    from agent_runner import web
+    m = re.match(r'run page: (\S+://\S+)', web.page_line())
+    return f'{m[1].split("#")[0]}#c{n}' if m else ''
+
+
+def ask_link(n: int, sid: str, link: str) -> str:
+    """B874: the link a filed question of control session `n` gives: its claude.ai/code `link` on Claude Code, else
+    the run page's link to that chat (never a claude.ai/code address for a chat that is not there)."""
+    if claude_chat(sid):
+        return link
+    return chat_page_link(n)
+
+
 def control_live_numbers() -> list[int]:
     """The numbers of the control sessions with a pid file and a live process (F176: none is special, so one an
     older runner started as c1 counts too)."""
@@ -943,12 +972,12 @@ def file_control_ask(n: int, sid: str, q: str, link: str, branch: str = '') -> s
     after the bracket of options `q` may end with, so its options are buttons: F181d), committed
     as `watch_ci` commits its tasks (MERGE free, TODO.md clean). Its id, or '' when it could not be filed now.
     F192a3: the chat's question card knows its item (`control_settled.filed_question`); a question that still waits
-    there (the chat was resumed and left) is not filed again."""
-    from agent_runner import chat_question, control_ask
+    there (the chat was resumed and left) is not filed again. F192b1b: several questions, an item each, ids joined by ', '."""
     rows = list(entries(sid, skip_bad=True))
-    ask = chat_question.ask(rows)
-    if ask and (tid := chat_question.needs(sid).get(ask['id'])):
-        return tid
+    have, asks = control_settled.to_file(rows, sid, q)
+    if not asks:
+        return ', '.join(have)
+    link = ask_link(n, sid, link)  # B874
     if not MERGE.acquire(blocking=False):
         return ''
     hold = ExitStack()
@@ -960,19 +989,21 @@ def file_control_ask(n: int, sid: str, q: str, link: str, branch: str = '') -> s
         if not C.plan_external and (git('status', '--porcelain', '--', rel).stdout.strip() or branch and
                                     git('branch', '--show-current').stdout.strip() != branch):
             return ''  # somebody mid-edit, or the main checkout on another branch: the next look files it
+        from agent_runner.control_misc import ROUTE
         where = link or f'resume it with `{control_harness.resume_hint(sid)}`'
-        tid = P.add(CONTROL_ASK_KIND, f'Control session {n} asked the person: "{q}" Carry on from their '
-                    f'answer (the session, closed while it waited: {where}). {control_other.ROUTE}', todo=ROOT / rel, pri='normal')
-        P.block(tid, f'DECIDE: {q} {link}'.strip(), todo=ROOT / rel, after=[])
-        if not commit_plan(f'Plan: {tid}, control {n} asked the person', rel):
+        new = []
+        for a, x in asks:
+            tid = P.add(CONTROL_ASK_KIND, f'Control session {n} asked the person: "{x}" Carry on from their '
+                        f'answer (the session, closed while it waited: {where}). {ROUTE}', todo=ROOT / rel, pri='normal')
+            P.block(tid, f'DECIDE: {x} {link}'.strip(), todo=ROOT / rel, after=[])
+            new.append((tid, a, x))
+        ids = [t for t, _, _ in new]
+        if not commit_plan(f'Plan: {", ".join(ids)}, control {n} asked the person', rel):
             if not C.plan_external:
                 git('checkout', '-q', '--', rel)
             return ''
-        control_ask.filed(tid, sid, q, rows, n)  # B809b: after the commit, as a block takes the ask file away
-        control_settled.filed(C, [tid], {'n': n, 'sid': sid})  # F209a: reopened, it is about its question
-        if what := ask and next((a[3] for a in P.asks(ROOT / rel, all=True) if a[1] == tid), ''):
-            control_settled.filed_question(C, sid, tid, ask['id'], what)
-        return tid
+        control_settled.questions_filed(C, ROOT / rel, new, sid, n, rows)
+        return ', '.join([*have, *ids])
     finally:
         hold.close()
         MERGE.release()
@@ -980,7 +1011,7 @@ def file_control_ask(n: int, sid: str, q: str, link: str, branch: str = '') -> s
 
 def close_controls(branch: str = '', force: bool = False, now: float | None = None) -> list[tuple[int, str, str]]:
     """B26: close the idle ones (see above) every CONTROL_CLOSE_EVERY s: [(n, 'closed' | 'asked', why or task id)]."""
-    from agent_runner import control_ask, control_held
+    from agent_runner import control_misc, control_ask, control_held
     control_ask.fill()  # B809b
     cf = control_cfg()
     if not (cf['idle'] or cf['ask_idle']) or (not force and time.time() - CONTROL_CLOSE_AT[0] < CONTROL_CLOSE_EVERY):
@@ -1010,6 +1041,7 @@ def close_controls(branch: str = '', force: bool = False, now: float | None = No
             why = tid
         plat.terminate(pid)
         pidf.unlink(missing_ok=True)
+        control_misc.idle_closed(n, sid, st['at'] or now)  # B859: listed in Quiet until chat_quiet passes
         log(f'control {n}: closed, ' + (f'its question filed as {why}' if verdict == 'ask' else why) + f' (transcript kept: {control_harness.resume_hint(sid)})')
         out.append((n, 'asked' if verdict == 'ask' else 'closed', why))
     return out
@@ -1124,7 +1156,7 @@ def claim_control_number() -> int:
     session's marker is up, so one that started and let go of its claim meanwhile shows as taken."""
     n = free_control_number()
     while True:
-        if not control_taken(n) and control_claim(n):
+        if not control_taken(n) and not C.notes(f'control{n}.closed').exists() and control_claim(n):
             if not control_taken(n):
                 return n
             control_unclaim(n)
@@ -1139,7 +1171,14 @@ def end_control(n: int, why: str) -> bool:
     try:
         pid_s, _, sid = pidf.read_text(encoding='utf-8').strip().partition(' ')
     except OSError:
-        return False
+        closed = C.notes(f'control{n}.closed')  # B859: one closed for being idle goes from the list at once
+        if not closed.exists():
+            return False
+        closed.unlink(missing_ok=True)
+        C.notes(f'control{n}.title').unlink(missing_ok=True)
+        C.notes(f'control{n}.name').unlink(missing_ok=True)
+        log(f'control {n}: removed from the chat list, {why}')
+        return True
     if control_live(n):
         try:
             plat.terminate(int(pid_s))  # its hidden shim ends with it
@@ -1150,14 +1189,15 @@ def end_control(n: int, why: str) -> bool:
     pidf.unlink(missing_ok=True)
     C.notes(f'control{n}.title').unlink(missing_ok=True)
     C.notes(f'control{n}.name').unlink(missing_ok=True)  # F129
+    C.notes(f'control{n}.closed').unlink(missing_ok=True)  # B859
     log(f'control {n}: ended, {why}' + (f' (transcript kept: {control_harness.resume_hint(sid)})' if sid else ''))
     return True
 
 
-def close_from_tui(n: int) -> dict:
-    """F116: d on control session cN in agent-runner ui's Sessions: close it through `end_control` (its process,
-    controlN.pid and controlN.title go; the transcript stays) and log 'control N: closed from the TUI'. An action result: {'ok', 'code', 'out', 'argv'}."""
-    if not end_control(n, 'as agent-runner ui asked'):
+def close_control(n: int) -> dict:
+    """F116: close control session cN through `end_control` (its process,
+    controlN.pid and controlN.title go; the transcript stays) and log 'control N: closed from the run page'. An action result: {'ok', 'code', 'out', 'argv'}."""
+    if not end_control(n, 'as the run page asked'):
         return {'ok': False, 'code': 1, 'out': f'c{n} was already closed', 'argv': []}
     log(f'control {n}: closed from the TUI')
     return {'ok': True, 'code': 0, 'out': f'c{n} closed (its transcript is kept)', 'argv': []}
@@ -1169,7 +1209,7 @@ def control_server_argv() -> list[str]:
     pre-creates no session (NO_PRECREATE): Claude Code keeps that one when the server stops, and every later
     server in the same folder adopts it, so one old chat would come back in every run."""
     exe = plat.exe(C.run['agent'])
-    return [exe, 'remote-control', '--spawn', 'same-dir', '--name', f'{ROOT.name} · control',
+    return [exe, 'remote-control', '--spawn', 'same-dir', '--name', f'{run_label()} · control',
             '--permission-mode', 'bypassPermissions',
             *([NO_PRECREATE] if server_can(exe, '[no-]create-session-in-dir', NO_PRECREATE) else []),
             *(['--settings', str(control_settings())] if server_takes_settings(exe) else [])]
@@ -1265,10 +1305,10 @@ def keep_control_server(off: threading.Event | None = None, before: threading.Th
                     return
             pid = proc.pid
             pidf.write_text(str(pid), encoding='utf-8')
-            rc_record('server', f'{ROOT.name} · control', pid, os.getpid())  # B12
-            log(f'control: control server up as "{ROOT.name} · control" at {REMOTE_URL} (pid {pid})')
+            rc_record('server', f'{run_label()} · control', pid, os.getpid())  # B12
+            log(f'control: control server up as "{run_label()} · control" at {REMOTE_URL} (pid {pid})')
         else:  # adopted from an earlier run: this run's now (B12: the start's sweep leaves it to us)
-            rc_record('server', f'{ROOT.name} · control', pid, os.getpid())
+            rc_record('server', f'{run_label()} · control', pid, os.getpid())
         began = time.monotonic()
         while (proc.poll() is None) if proc else plat.alive(pid):
             if off and off.is_set():
@@ -1306,7 +1346,7 @@ def server_stale(args: list[str] | None) -> bool:
 
 def end_server(pid: int, proc: sp.Popen | None = None) -> None:
     """F202a: the settings turned the control server off: end it and wait for its teardown, which archives its entry."""
-    name = f'"{ROOT.name} · control"'
+    name = f'"{run_label()} · control"'
     plat.terminate(pid)
     end = time.monotonic() + RC_TEARDOWN
     while (up := (proc.poll() is None) if proc else plat.alive(pid)) and time.monotonic() < end:

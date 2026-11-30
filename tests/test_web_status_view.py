@@ -112,7 +112,7 @@ const grab = a => page.slice(page.indexOf(a), page.indexOf('\n}\n', page.indexOf
 const S = {ob: [], taskOpen: {}, tasks: {}, sure: null, snap: JSON.parse(fs.readFileSync(process.argv[3], 'utf8'))};
 const asked = [], clicks = [];
 const env = {S, MO: {}, I: new Proxy({}, {get: () => ''}), lastWords: n => n === 's1' ? 'Reading the plan' : '', taskChip: id => `<kind ${id}>`, obCards: () => '', ttydLine: () => '',
-  meterHTML: m => `[${m.name} ${m.said}]`, emptyCard: t => `[${t}]`, controlsCard: () => '[run card]', foldIn: (k, h) => `<fold>${h}</fold>`, oldRunHTML: t => t, taskInView: () => {}, render: () => {},
+  meterHTML: m => `[${m.name} ${m.said}]`, emptyCard: t => `[${t}]`, controlsCard: () => '[run card]', foldIn: (k, h) => `<fold>${h}</fold>`, oldRunHTML: t => t, taskNote: t => t, taskInView: () => {}, render: () => {},
   plainOut: (j, t) => t, oldRun: () => false, tq: p => p, fetch: async u => { asked.push(u); return {json: async () => ({ok: true, text: 'the whole text'})} }, document: {addEventListener: (k, f) => clicks.push(f)}};
 const src = ['const esc=', 'const card=', 'const controlsOf=', 'const controlOf=', 'const ctlBusy=', 'const sureHTML=', 'const ctlSure=', 'const slots=', 'const working_=', 'const sessionOf=',
   'const taskControlsOn=', 'const taskIsOpen=', 'const chatBtn='].map(line).join('') + grab('function cutsOff(') + grab('async function openTask(')
@@ -144,7 +144,7 @@ def test_view(tmp: Path) -> None:
     slot = lambda n, tid='', **m: {'name': n, 'task': tid, 'title': f'Title {tid}', 'state': 'running', 'minutes': 5, 'task_controls': bool(tid), **m}  # noqa: E731
     snap = {'up': True, 'run': {}, 'slots': 4, 'controls': U.controls(), 'queue': [{'id': 'B5', 'state': 'blocked', 'files': []}],
             'usage': [{'name': 'session', 'pct': 40}],
-            'sessions': [slot('s1', 'F1'), slot('s2', 'F8', state='merging', task_controls=False), slot('s3'), slot('s4', 'F2'),
+            'sessions': [slot('s1', 'F1', gate='testing'), slot('s2', 'F8', state='merging', task_controls=False), slot('s3'), slot('s4', 'F2', gate='waiting'),
                          {'name': 'c1', 'task': '', 'title': 'a chat', 'state': 'live'}],
             'merging': [{'id': 'F9', 'title': 'Nine', 'step': 'Conflicts in a.py', 'link': 'https://x/9'}]}
     logic = (W.PAGE_DIR / '032-status.logic.js').read_text(encoding='utf-8')
@@ -162,6 +162,8 @@ def test_view(tmp: Path) -> None:
     order(shut, '>Run<', '[run card]', '>Working<', 'data-task="F1"', '>Idle<', 'data-task="F2"', '>Merging<', 'data-task="F9"', 'data-task="F8"', '>Usage<', '[session 40%]')
     for gone in ('Landed', 'Release', 'Run log', 'data-quick', 'Needs you', '<fold>', 'data-task="c1"', 'class="btns"', 'aria-expanded="true"'):
         check(gone not in shut, f'shut: no {gone}', shut)
+    order(shut, 'data-task="F1"', 'Testing · 5 min', 'data-task="F2"', 'Waiting to test')  # B852
+    check('Working ·' not in shut, 'a slot in its gate says so, not Working', shut)
     eq(shut.count('data-task="F8"'), 1, 'a slot that merges is in Merging alone')
     check(shut.count('data-list="working"') == 3 and shut.count('data-list="merging"') == 2, 'two lists', shut)
     run = o['run']
@@ -183,5 +185,19 @@ def test_view(tmp: Path) -> None:
     eq(o['asked'], ['task/F1', 'task/F9', 'task/F8'], 'the text of a task, not of an idle slot')
 
 
+def test_held_lane() -> None:
+    """B908: tasks kept back by a held lane name their blocker, not 'can start now'."""
+    from agent_runner import status as R
+    ls = ['## Open', '', '- [ ] **B514b** stalled', '- [ ] **B517** waits | after: B514b',
+          '- [ ] **F1** one', '- [ ] **F2** two', '- [ ] **F3** three']
+    why = {'B514b': ('running', ''), 'F1': ('waiting for files', 'a.py held by B514b'),
+           'F2': ('waiting for files', 'a.py, b.py held by B514b'), 'F3': ('free', '')}
+    line = R.groups_text(R.task_groups(ls, {'B514b'}, why))
+    eq(line, '5 tasks left: 1 can start now, 2 wait on B514b, 1 running now, 1 wait on another task', 'the blocker named')
+    line = R.groups_text(R.task_groups(ls[:6], {'B514b'}, why))
+    check('can start now' not in line and '2 wait on B514b' in line, 'nothing can start', line)
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_merge_rows), in_tmp(test_stage), test_logic, in_tmp(test_view)]))
+    raise SystemExit(report([in_tmp(test_merge_rows), in_tmp(test_stage), test_logic, in_tmp(test_view),
+                             test_held_lane]))

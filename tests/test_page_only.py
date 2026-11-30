@@ -94,7 +94,7 @@ def test_serves(tmp: Path) -> None:
            'none yet, and looking makes no file')
         # the launcher's w, through its own action
         row = {'root': root, 'name': 'proj', 'run': {'up': False}, 'link': ''}
-        it = iter(('w', 'w', 'q'))
+        it = iter(('enter', 'enter', 'q'))
         acts = {'page': lambda r: P.open_page(r, lambda u: opened.append(u) or 'opened')}
         shown: list[str] = []
         try:

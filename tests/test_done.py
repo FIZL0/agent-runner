@@ -1,98 +1,86 @@
 #!/usr/bin/env python3
-"""F37: `done` skips the slow test gate on a docs-only diff.
-
-    python3 tests/test_done.py        (no network; a few seconds, mostly git)
-
-The gate decides by the diff, not the task's letter: when every file the work changes (commits since the
-shared branch, staged, unstaged, untracked) matches `[run] docs_files` (default `*.md`, `docs/**`), `done`
-prints 'docs only, gate skipped' and runs `[run] docs_check` instead (if set); a mixed diff runs the gate.
-"""
+"""B879: cut-off gates don't count toward done's failed-gate cap, and a capped --blocked done whose gate passes ends done."""
 from __future__ import annotations
 
-import os
+import subprocess
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
-from _check import check, eq, git, has, report, run
-
-
-def make(tmp: Path) -> tuple[Path, dict, Path, Path]:
-    root = tmp / 'proj'
-    root.mkdir()
-    ran, docs_ran = tmp / 'gate-ran.log', tmp / 'docs-ran.log'
-    git(root, 'init', '-q', '-b', 'main')
-    (root / 'gate.py').write_text(f'open({str(ran)!r}, "a").write("ran\\n")\n', encoding='utf-8')
-    (root / 'check_docs.py').write_text(
-        f'import os, sys\nopen({str(docs_ran)!r}, "a").write("ran\\n")\n'
-        'sys.exit(3 if os.path.exists("docs/BAD.md") else 0)\n', encoding='utf-8')
-    (root / 'a.py').write_text('# a\n', encoding='utf-8')
-    (root / 'runner.toml').write_text('[run]\nremote = false\nreview = false\ntest = "python3 gate.py"\n'
-                                      'docs_check = "python3 check_docs.py"\n', encoding='utf-8')
-    (root / '.gitignore').write_text('.runner/\n', encoding='utf-8')
-    git(root, 'add', '-A')
-    git(root, 'commit', '-qm', 'start')
-    env = {**os.environ, 'AGENT_RUNNER_REPO': str(root)}
-    env.pop('AGENT_RUNNER', None)
-    for text in ('fix the readme | files: README.md', 'docs and code | files: a.py', 'bad anchor | files: docs/**'):
-        check(run(root, 'plan', 'add', 'B', text, env=env).returncode == 0, f'added {text}')
-    git(root, 'add', '-A')
-    if git(root, 'status', '--porcelain'):  # `plan add` may have committed it already
-        git(root, 'commit', '-qm', 'plan')
-    check(git(root, 'status', '--porcelain') == '', 'main is clean before the tasks start')
-    return root, env, ran, docs_ran
+from _check import eq, check, report
 
 
-def count(f: Path) -> int:
-    return f.read_text().count('ran') if f.exists() else 0
-
-
-def test_docs_only_skips_gate():
-    print('done: a docs-only diff skips the gate (docs check only); a mixed one runs it')
+def test_cut_offs_then_pass_ends_done():
+    print('B879: 2 cut-off + 2 failed gates, then a pass on a --blocked done, ends done')
+    from agent_runner.done import MAX_FAILS, cut_off, fails, fails_file, last_fail, unblock_on_pass
     with tempfile.TemporaryDirectory() as t:
-        root, env, ran, docs_ran = make(Path(t))
-        git(root, 'checkout', '-q', '-b', 'task/B1')
-        (root / 'README.md').write_text('# readme\n', encoding='utf-8')
-        git(root, 'add', 'README.md')
-        git(root, 'commit', '-qm', 'B1: readme')
-        (root / 'docs').mkdir()
-        (root / 'docs/guide.txt').write_text('untracked, still docs\n', encoding='utf-8')
-        r = run(root, 'done', 'B1', 'B1: the readme', env=env)
-        check(r.returncode == 0, 'a B fix that only edits docs finishes', r.stdout + r.stderr)
-        has(r.stdout, r'docs only, gate skipped', 'and says the gate was skipped')
-        eq(count(ran), 0, 'the gate did not run')
-        eq(count(docs_ran), 1, '[run] docs_check ran instead')
-        check('gate passed' not in r.stdout, 'no "gate passed" line', r.stdout)
-        check(git(root, 'for-each-ref', 'refs/agent-runner/tested/B1') == '',
-              'no tested ref: the merge decides by its own diff')
-        has((root / 'plan/DONE.md').read_text() + (root / 'plan/TODO.md').read_text(), r'\[x\] \*\*B1\*\*', 'ticked')
-
-        git(root, 'checkout', '-q', '-b', 'task/B2', 'main')
-        (root / 'notes.md').write_text('a note\n', encoding='utf-8')
-        (root / 'a.py').write_text('# a, changed\n', encoding='utf-8')
-        r = run(root, 'done', 'B2', 'B2: docs and code', env=env)
-        check(r.returncode == 0, 'a mixed diff finishes', r.stdout + r.stderr)
-        check('docs only' not in r.stdout, 'and is not docs only', r.stdout)
-        eq(count(ran), 1, 'the gate ran on it')
-        has(r.stdout, r'gate passed: python3 gate\.py', 'and passed')
-
-        git(root, 'checkout', '-q', '-b', 'task/B3', 'main')
-        (root / 'docs').mkdir(exist_ok=True)
-        (root / 'docs/BAD.md').write_text('[x](#gone)\n', encoding='utf-8')
-        r = run(root, 'done', 'B3', 'B3: anchors', env=env)
-        check(r.returncode == 1, 'a docs-only diff whose docs check fails does not finish', r.stdout + r.stderr)
-        has(r.stderr, r'The docs check \(`python3 check_docs.py`\) failed: nothing ticked', 'and ticks nothing')
-        eq(count(ran), 1, 'still without the gate')
-        check('- [ ] **B3**' in (root / 'plan/TODO.md').read_text(), 'B3 stays open')
+        cwd = Path(t)
+        subprocess.run(['git', 'init', '-q'], cwd=cwd, check=True)
+        for rc in (124, -9, 1, 1):
+            if not cut_off(rc):
+                fails(cwd, 'X1', add=True, content='h')
+        eq(last_fail(fails_file(cwd, 'X1'))[0], 2, 'only the two real failures count')
+        check(not cut_off(1) and cut_off(None) and cut_off(137), 'cut-off exits told apart')
+        fails(cwd, 'X1', add=True, content='h')
+        capped = last_fail(fails_file(cwd, 'X1'))[0] >= MAX_FAILS
+        check(capped, 'three real failures reach the cap')
+        a = SimpleNamespace(blocked='gate failed 3 times', after=None, until=None)
+        check(unblock_on_pass(a, capped, 'test', False), 'a passing gate drops the block')
+        eq(a.blocked, None, 'marked done, not blocked')
+        d = SimpleNamespace(blocked='DECIDE: which? [A / B]', after=None, until=None)
+        check(not unblock_on_pass(d, capped, 'test', False), 'a DECIDE block stays')
+        u = SimpleNamespace(blocked='waits', after=None, until=None)
+        check(not unblock_on_pass(u, False, 'test', False), 'an uncapped block stays')
 
 
-def test_concept_brief_page():
-    print('F77: the concept brief tells a K task to pass --page <its HTML> to done --artifact')
-    from agent_runner import brief as B
-    text = B.CONCEPT_PROMPT.format(runner='./run', tid='K7')
-    has(text, r'done K7 "<msg>" --artifact <the page\'s URL> --page <the HTML file you published>',
-        'done is given the page\'s URL and the file it was published from')
-    has(text, r'\.runner/concepts/K7\.html', 'and says where the copy goes')
+def test_affected_tests_f549():
+    print('F549: done runs [run] affected_tests on the changed files; the merge runs the whole gate')
+    import os
+    from unittest import mock
+    from agent_runner.done import affected_cmd
+    eq(affected_cmd('pt {files} -q', ['a.py', 'b c.py']), "pt a.py 'b c.py' -q", '{files} is replaced, quoted')
+    eq(affected_cmd('pt', ['a.py']), 'pt a.py', 'else they are appended')
+    with tempfile.TemporaryDirectory() as t:
+        tmp = Path(t)
+        with mock.patch.dict(os.environ, {'AGENT_RUNNER_HOME': str(tmp / 'home')}):
+            affected_run(tmp)
+
+
+def affected_run(tmp: Path):
+    import test_runner as TR
+    from _check import git, has, run
+    R = TR.R
+    repo = TR.make_repo(tmp)
+    ran = tmp / 'ran'
+    (repo / 'affected.py').write_text(
+        f'import os, sys; open({str(ran)!r}, "a").write(" ".join(sys.argv[1:]) + "|" '
+        f'+ os.environ.get("AGENT_RUNNER_CHANGED", "").replace("\\n", ",") + "\\n")\n', encoding='utf-8')
+    toml = (repo / 'runner.toml').read_text(encoding='utf-8')
+    (repo / 'runner.toml').write_text(toml.replace('test = "python3 check.py"\n',
+                                                   'test = "python3 check.py"\naffected_tests = "python3 affected.py"\n'),
+                                      encoding='utf-8')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '-qm', 'affected_tests')
+    git(repo, 'push', '-q', 'origin', 'main')
+    R.init(repo)
+    todo = repo / 'plan/TODO.md'
+    todo.write_text(todo.read_text().replace('### Stretch', '- [ ] **G2** code | files: g2.py\n\n### Stretch'))
+    git(repo, 'commit', '-qam', 'plan: G2')
+    d = TR.task_branch(repo, 1, 'G2')
+    (d / 'g2.py').write_text('# g2\n', encoding='utf-8')
+    (d / 'BROKEN').write_text('', encoding='utf-8')  # the whole gate fails while it is there
+    r = run(d, 'done', 'G2', 'G2: code')
+    check(r.returncode == 0, 'done runs the affected tests, not the whole gate', r.stdout + r.stderr)
+    has(r.stdout, r'affected tests passed', 'saying what ran')
+    got = ran.read_text() if ran.exists() else ''
+    check('g2.py' in got.split('|')[0] and 'BROKEN' in got, 'given the changed files', got)
+    check('g2.py' in got.split('|')[-1], 'in $AGENT_RUNNER_CHANGED too', got)
+    check(not R.gated('G2'), 'the whole gate did not pass on it')
+    git(d, 'checkout', '-q', '--detach')
+    R.C.run['repair_merges'] = False
+    has(R.merge('G2', 'main') or '', r'tests fail after the merge', 'so the merge runs the whole gate, which fails')
+    R.C.run['repair_merges'] = True
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([test_docs_only_skips_gate, test_concept_brief_page]))
+    raise SystemExit(report([test_cut_offs_then_pass_ends_done, test_affected_tests_f549]))

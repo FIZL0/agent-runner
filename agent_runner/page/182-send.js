@@ -2,7 +2,7 @@
 /* B212: on touch a script's focus brings no keyboard, so open() gives none (about() does, in the tap) and drops one left from
    the box before; not when a starting chat gets its name (named): its box may be in use */
 function open(n,named){if(S.ren&&!named)renameLeave(n);const resp=/^\+response:/.test(n);if(resp)responseOpen(n);if(TOUCH()&&(!isNew(n)||resp)&&!named&&typingIn(document.activeElement))document.activeElement.blur();const quiet=!!S.quiet&&S.quiet===S.thread;S.quiet='';S.thread=n;if(!isNew(n))S.ctx=null;S.drawer=false;S.sheet='';S.sure=null;loadFeed(n);render(true);if(!quiet&&!TOUCH())setTimeout(()=>document.querySelector('[data-in]')?.focus({preventScroll:true}),50)}  // B177: not for a stand-in a reload opened
-function goView(v){S.view=viewOf(v);S.thread=null;S.ctx=null;S.drawer=false;S.sheet='';S.sure=null;render(true);if(S.view==='settings')loadSettings();if(S.view==='tools')loadTools()}
+function goView(v){if(S.view==='home'&&!S.thread&&viewOf(v)==='talk'&&S.atts&&S.atts.home)S.atts=attsMove(S.atts,'home','talk');S.view=viewOf(v);S.thread=null;S.ctx=null;S.drawer=false;S.sheet='';S.sure=null;render(true);if(S.view==='settings')loadSettings();if(S.view==='tools')loadTools()}  // B856: Home's attachments go along to Talk
 /* by: the button that was pressed; none for a key, so an empty Enter never forces (F190c) */
 async function send(by){
   const ta=document.querySelector('[data-in]');const text=(ta?.value||'').trim();
@@ -34,16 +34,22 @@ async function send(by){
    waiting, and its messages go once it has a name. B139: ask, its first message, shows in the stand-in. */
 function newChat(name,args,say,ask){const known=chats().map(c=>c.name), it=outbox(name,{...args,wait:false},{newchat:true,say,...(ask?{ask}:{})});
   S.waitNew={known,at:Date.now(),ph:'@'+it.cid};open('@'+it.cid)}
+/* F209c1: a Needs you or Concepts row's Chat opens the open chat about it (its 'chat'), when the chat list still has it */
+function chatOpenOf(r){const v=r&&r.chat!=null?String(r.chat):'', n=v&&(/^c/.test(v)?v:'c'+v);if(!n||!chats().some(c=>c.name===n))return false;if(S.sheet)closeSheet();open(n);return true}
+function chatRowOf(id){return (S.snap.needs||[]).find(x=>x.id===id)||(S.snap.concepts||[]).find(x=>(x.concept||x.id)===id)}
 /* F172: a card's Chat opens its new chat view; the session starts with the first message (send) */
 function about(a){
   const [k,v]=[a.split(':')[0],a.slice(a.indexOf(':')+1)];
   if(a==='new')S.ctx={kind:'new',label:'Add a task'};
   else if(a==='newconcept')S.ctx={kind:'newconcept',label:'New concept'};
-  else if(k==='concept'){const c=S.snap.concepts[+v];if(!c)return;S.ctx={kind:'concept',id:c.concept||c.id,title:c.title,label:c.title||c.concept,lead:c.lead}}
+  else if(k==='concept'){const c=S.snap.concepts[+v];if(!c||chatOpenOf(c))return;S.ctx={kind:'concept',id:c.concept||c.id,title:c.title,label:c.title||c.concept,lead:c.lead}}
   else if(k==='setting'){const x=settingOf(v);if(!x)return;S.ctx={kind:'setting',id:`[${x.table}] ${x.key}`,title:x.name,label:x.name}}
   else if(k==='plan'){const q=S.snap.queue.concat(S.snap.shelved||[]).concat(mergeRows(S.snap),working_().map(s=>({id:s.task,title:s.title}))).find(x=>x.id===v);if(!q)return;S.ctx={kind:'plan',id:q.id,title:q.title,label:`${q.id} ${q.title}`}}
+  else if(a==='settings')S.ctx={kind:'settings',label:'Ask about my settings'};  // F449: a first message ready to edit, sent only on Send
   else return;
-  open(ctxKey(S.ctx));const ta=document.querySelector('[data-in]');if(ta)kbFocus(ta);  // in the tap itself, so a phone's keyboard comes
+  open(ctxKey(S.ctx));const ta=document.querySelector('[data-in]');
+  if(a==='settings'&&ta&&!ta.value.trim()){ta.value=SETTINGS_ASK;store.set(DRAFT_KEY(boxKey()),ta.value);if(typeof grow==='function')grow(ta)}
+  if(ta)kbFocus(ta);  // in the tap itself, so a phone's keyboard comes
 }
 async function upload(file){
   const it={name:file.name||'file'};(S.atts[boxKey()]=S.atts[boxKey()]||[]).push(it);

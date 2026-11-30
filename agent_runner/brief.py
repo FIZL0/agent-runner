@@ -43,6 +43,11 @@ and try it: `gh auth status`, `wrangler whoami`, the service's own CLI login, `s
 ~/.claude/ACCESS.md if it exists; the `BLOCKED:` line then names, after what the person does, the exact command that failed and its error \
 (e.g. `BLOCKED: Log in to Cloudflare again; wrangler OAuth login cannot change Workers Builds settings: Authentication error`).
 
+When the task's deliverable is itself for a person's eyes outside the code (a video, pictures, a post, a document), add \
+`--ready "<what is ready: what to do>"` (e.g. "Showcase video is ready: watch it"; `--ready-link <URL>` for where it is) \
+to `done`: the task still ticks, and once it lands the person answers it under Needs you; its pictures or video go in \
+the ask file named `ready-<ID>.json`. Not for a check's screenshots, nor beside a concept page or a `CONFIRM:`.
+
 Once `done` has run (or `done --blocked`), run `{runner} finish "<one line: what you did>"` and stop: it \
 records the summary and ends this session at once. If you hit a question only a person can answer and the work \
 should go on afterwards with what you know now, run `{runner} ask "<the question, with what you recommend, one short sentence>"` \
@@ -145,6 +150,13 @@ def brief_for(tid: str, cwd: Path) -> str:
     try:
         return '\n'.join(P.brief(tid, root=cwd, plan_dir=plan_at(cwd)))
     except SystemExit as e:
+        # B869: a worktree started on a base older than the task (a merge ahead, a task filed on main since) has no
+        # line for it in its own plan; the main checkout's plan has, so the session still gets its brief.
+        if not C.plan_external and Path(cwd).resolve() != Path(C.root).resolve():
+            try:
+                return '\n'.join(P.brief(tid, root=cwd, plan_dir=C.plan_dir))
+            except SystemExit:
+                pass
         return f'({C.command} plan brief {tid} produced nothing: {e})'
 
 
@@ -231,7 +243,7 @@ def prompt_for(tid: str, n: int, slots: int, cwd: Path, branch: str, model: str 
         prompt = f'{prompt.rstrip()}\n\n' + RESEARCH_PROMPT.format(runner=C.command, tid=tid,
                                                                    findings=findings_where())
     prompt = f'{prompt.rstrip()}\n\n' + ASKS_PROMPT.format(path=C.notes('asks', f'{tid}.json'), shots=C.notes('asks', tid),
-                                                        env=C.notes('asks', f'{tid}.env'))  # F156, F175
+                                                        env=C.notes('asks', f'{tid}.env'), cmd=C.command)  # F156, F175, F466c
     if questionnaires_on() and not P.concept(tid):  # F18
         prompt = f'{prompt.rstrip()}\n\n' + SHEET_PROMPT.format(
             runner=C.command, tid=tid, path=C.notes('sheets', f'{tid}.json'))
@@ -334,11 +346,15 @@ What you ask of a person (a CONFIRM, DECIDE or BLOCKED, or `ask`) is read in Nee
 one short sentence, at most about 100 characters. It starts with what the person does, in words a person who never saw \
 the task understands, and the reason comes second; it names no task id without that task's title. \
 A wait on a task or a release is `--after <ID>`, and a wait a check can read is `--until <CHECK>` (`version:X.Y.Z`, \
-`login:PROVIDER`, `tool:NAME`, `check:NAME`): never `BLOCKED:`, as no person is needed. `done --blocked` refuses a \
+`login:PROVIDER`, `tool:NAME`, `check:NAME`, or `date:YYYY-MM-DD` when all it waits for is a day, and it reopens by \
+itself then): never `BLOCKED:`, as no person is needed. `done --blocked` refuses a \
 CONFIRM or BLOCKED line over 200 characters with no ask file, or one that waits on an open task or release with no \
 `--after`. When there is more to say, write it first to the ask file {path}, as \
 JSON: {{"summary": <what is wanted, one sentence>, "where": <the device or place>, "steps": [<what to do>, …], \
-"expect": [<what they should see>, …], "shots": [{{"file": <a picture's path>, "caption": <what it shows>}}]}}; leave out \
+"expect": [<what they should see>, …], "shots": [{{"file": <a picture's or video's path>, "caption": <what it shows>}}]}}; shots takes pictures and .mp4 \
+or .webm videos, under {shots}/, 50 MB each, and anything to watch or look at is attached there or given as a link, \
+never as an address to type or a hand-written /concept/ page (`done --blocked` refuses a /concept/<ID> of a task with \
+no concept filed); leave out \
 what you do not need. One action per step, in words the person sees on screen, no file names or code (a failed command and its error, \
 when too long for the line, go in the commit message). For a check or choice about looks, take small screenshots, put under {shots}/, with no secrets or \
 tokens in them. The file is optional; write a new one for each ask.
@@ -350,7 +366,10 @@ a secret, a click in a third-party dashboard), write the steps, links, commands 
 file: a step is words or {{"text", "link", "cmd", "on"}}, and "inputs" lists what they give back (a secret is only \
 named there; the person's answer carries its value). Here a step may hold a link or a command. Write only steps you cannot do yourself, checked \
 and not guessed, and put no secret in the file. Never tell the person to run a script. When they answer, the \
-reopening note gives you their values, and a secret is in {env} as NAME='value'."""
+reopening note gives you their values, and a secret is in {env} as NAME='value'. A Login's 2FA code is no such \
+block: `{cmd} login code NAME "why"` asks for it under Needs you and waits, then prints it once. A Login you need that \
+does not exist: the same command prints the block line, whose link opens the Login form with its name and purpose \
+filled in; never send the person to the Tools page for a secret it has no field for."""
 
 
 REVIEW_PROMPT = """\
@@ -519,3 +538,9 @@ def concept_at(cwd: Path | None) -> bool:
     except Exception:
         return False
     return head.startswith('task/') and P.concept(head[5:])
+
+
+def combined_brief(tid: str, mates: list[tuple], cwd: Path) -> str:
+    """F531: what a combined session is told after lead `tid`'s brief: each partner's brief, and how each is done."""
+    from agent_runner.combine import brief_text
+    return brief_text(tid, mates, {t[0]: brief_for(t[0], cwd) for t in mates}, C.command) if mates else ''

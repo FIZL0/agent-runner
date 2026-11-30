@@ -85,7 +85,7 @@ document.addEventListener('click',async e=>{
   if(x=q('[data-mictest]'))return micTest(x.dataset.mictest);  // B162b1
   if(q('[data-mictestcopy]'))return micCopyText('Mic test',micTestText());
   if(q('[data-mic]')){micLog(`click, detail ${e.detail}`);if(TS.mic==='hold'&&(e.detail>0||Date.now()-TK.upAt<1000))return;return listen()}  // F93; F124: held (pointerdown), a key still toggles
-  if(q('[data-spk]')){if(talkReads())return hush();if(TK.held&&!TK.ear&&TK.state!=='thinking')return speak(TK.held);unlockAudio();talkSet('read',!TS.read);return}
+  if(q('[data-spk]'))return speakerTap();
   if(x=q('[data-talkmode]'))return talkMode(x.dataset.talkmode);
   if(x=q('[data-speak]'))return playReply(x.dataset.speak);
   if(q('[data-menu]')){if(!S.drawer)drawerBlur();S.drawer=true;render();return}
@@ -103,10 +103,16 @@ document.addEventListener('click',async e=>{
     if(rq.ask){S.sure=c.key+(tid?':'+tid:'');render(true);return}  // F82: asked in the page, no browser dialog
     if(c.needs==='n'&&!/^\d+$/.test(n))return toast('Type how many slots first',true);
     S.sure=null;S.f.slotsn='';
+    if(c.chat&&/^(need|concept)$/.test(c.where)&&chatOpenOf(chatRowOf(tid)))return;  // F209c1: its open chat, nothing sent
+    if(c.chat&&c.where==='need'){const k=needConcept(tid,S.snap.concepts);if(k>=0){if(S.sheet)closeSheet();about('concept:'+k);return}}  // B219b: nothing sent until the first message
     if(c.chat){const n=c.where==='need'&&(S.snap.needs||[]).find(x=>x.id===tid);  // B139, C35: it asks a new chat
       newChat(rq.name,rq.args,`${c.label} ${tid}`,n?needChatAsk(n):`do ${tid} here`);return}
     if(S.sheet)closeSheet();
+    if(!tid&&ctlTwice(c.key,S.held))return;  // B851b: the same press, still pending, is not sent again
     outbox(rq.name,rq.args,{ctl:c.key+':'+tid,say:need?`${tid} · answered “${text}”`:c.label+(tid?` ${tid}`:''),...(c.where==='need'?{need:tid}:c.where==='concept'?{concept:tid}:c.where==='shelved'?{shelved:tid}:{})});return}  // F124: through the outbox
+  if(x=q('[data-framepage]')){S.framePage=x.dataset.framepage;render(true);return}  // F557
+  if(x=q('[data-framepageclose]')){S.framePage=null;render(true);return}  // F557
+  if(x=q('[data-framefull]')){const k=x.dataset.framefull;S.frameFull={...(S.frameFull||{}),[k]:!(S.frameFull||{})[k]};render(true);return}  // F463
   if(x=q('[data-pitchopen]')){const n=S.snap.needs[+x.dataset.pitchopen];if(!n)return;  // F98
     S.pitchOpen={...(S.pitchOpen||{}),[n.id]:!(S.pitchOpen||{})[n.id]};S.sure=null;render(true);return}
   if(x=q('[data-pitchno]')){const n=S.snap.needs[+x.dataset.pitchno];if(!n)return;
@@ -114,9 +120,20 @@ document.addEventListener('click',async e=>{
     if(!x.hasAttribute('data-sure')){S.sure=`pitch:${n.id}:${how}:${tid}`;render(true);return}
     const why=x.closest('#sheet')?String(S.f[askField(n.id)]||'').trim():'';
     S.sure=null;outbox('pitch_no',{pid:n.id,how,tid,confirm:true,...(why?{why}:{})},{need:n.id,say:`${n.id} · Not this${tid?': '+tid:''}`});return}
+  if(x=q('[data-reviewopen]')){const n=S.snap.needs[+x.dataset.reviewopen];if(!n)return;  // F444c
+    S.reviewOpen={...(S.reviewOpen||{}),[n.id]:!(S.reviewOpen||{})[n.id]};S.sure=null;render(true);return}
+  if(x=q('[data-review]')){const n=S.snap.needs[+x.dataset.review];if(!n)return;
+    const tid=x.dataset.tid, k=`${n.id}:${tid}`, f=reviewField(n.id,tid), said=String(S.f[f]||'').trim();
+    if(!said)return toast(x.dataset.how==='ask'?'Type your question first':'Say what you want instead first',true);
+    if(x.dataset.how==='ask'){S.reviewAns={...(S.reviewAns||{}),[k]:{wait:said}};delete S.f[f];
+      outbox('pitch_ask',{pid:n.id,tid,q:said},{review:k,say:`${tid} · Ask about it`});return}
+    if(!x.hasAttribute('data-sure')){S.sure=`better:${k}`;render(true);return}
+    S.sure=null;delete S.f[f];outbox('pitch_better',{pid:n.id,tid,why:said,confirm:true},{need:n.id,say:`${tid} · Ask for a better way`});return}
+  if(x=q('[data-taskgo]')){e.preventDefault();taskGo(x.dataset.taskgo);return}  // F482: a task named in a chat
   if(x=q('[data-task]')){openTask(x.dataset.task,x.dataset.list);return}  // F85
   if(x=q('[data-setopen]')){const id=x.dataset.setopen;S.setOpen[id]=!S.setOpen[id];render(true);return}  // F97
   if(q('[data-setload]')){loadSettings();return}
+  if(x=q('[data-setask]')){answerAsk(x.dataset.id,x.dataset.setask);return}  // C55b
   if(x=q('[data-setsave]')){saveSetting(x.dataset.id,x.dataset.setsave);return}
   if(x=q('[data-setreset]')){resetSetting(x.dataset.id,x.dataset.setreset);return}
   if(x=q('[data-setstep]')){stepSetting(x.dataset.id,+x.dataset.setstep);return}
@@ -125,6 +142,7 @@ document.addEventListener('click',async e=>{
   if(q('[data-planqclear]')){setqClear('planq');return}  // F212
   if(q('[data-planqload]')){PQ.err='';planLoad();render(true);return}
   if(q('[data-setqclear]')){setqClear();return}
+  if(x=q('[data-settab]')){settingsTab(x.dataset.settab,x.dataset.id);return}  // F462
   if(q('[data-setchanged]')){S.setChanged=!S.setChanged;render(true);return}
   if(x=q('[data-thread]')){const n=x.dataset.thread;return viewGo(()=>{S.ctx=null;open(n)},n===S.thread?null:n)}
   if(q('[data-newtalk]')){newTalk();if(S.live)viewIn($('body'));return}  // F157

@@ -10,7 +10,7 @@ const KEPT=new Map(), FEED_SAY=5000, FEED_DIAL=10000, FEED_KEEP=2000, LIVE_GIVE=
 const FEED_LINES=1;  // lines of a drag to one wheel step
 const TOUCH=()=>!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
 const enterHint=()=>TOUCH()?' enterkeyhint="enter"':'';  // B181
-const feedNow=n=>feedState({stand:String(n||'')[0]==='@',starting:starting(n),info:FD.n===n?FD.info:null,chat:!isAgent(n)});
+const feedNow=n=>feedState({stand:String(n||'')[0]==='@',starting:starting(n),born:bornNow(n),info:FD.n===n?FD.info:null,chat:!isAgent(n)});
 const feedSize=()=>TOUCH()?12:13;  // the terminal's text size, px: the stand-in's too (standHTML)
 const feedSrc=n=>`t/${encodeURIComponent(T)}/${encodeURIComponent(n)}/?fontSize=${feedSize()}`;
 /* the chat the frame is to be connected to, '' for none (session_frame.HEAD asks once its page is up) */
@@ -182,6 +182,8 @@ function feedHTML(n,bare){
   return bare?c:`<div class="col feeds">${c}</div>`;
 }
 /* ttyd's terminal (xterm.js), once its page has made it; null before */
+/* B863: the page's own Jump to bottom pressed: the terminal goes to its newest output */
+function feedOwnEnd(){const t=feedTerm();if(t)t.scrollToBottom();FD.own=false;if(typeof pastJumpDraw==='function')pastJumpDraw()}
 function feedTerm(){try{return FD.up&&FD.frame&&FD.frame.contentWindow.term||null}catch(e){return null}}
 function feedKey(k){const t=feedTerm();if(!t)return toast('The session is not connected yet',true);
   t.input(feedBytes(k,!!(t.modes&&t.modes.applicationCursorKeysMode)),true)}
@@ -258,7 +260,7 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener('change',lookAgain);
 if(window.MutationObserver)new MutationObserver(lookAgain).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 /* does the session of a chat or slot work? The agent CLI's own status; until it is read, or with none, the feed's */
 const sessWorks=n=>{const l=FD.n===n&&FD.live;return l&&l.status?l.status==='busy':FD.n===n&&FD.foot?FD.foot.work:busy(n)};
-function feedGone(){pastReset();clearTimeout(FD.wait);feedStill();Object.assign(FD,{foot:undefined,whole:false,wait:0,off:0,far:0,t:0,held:'',last:0,run:0,rest:0,slim:false,jump:false,top:false,still:'',live:null,liveAt:0});feedClass()}
+function feedGone(){FD.own=false;pastReset();clearTimeout(FD.wait);feedStill();Object.assign(FD,{foot:undefined,whole:false,wait:0,off:0,far:0,t:0,held:'',last:0,run:0,rest:0,slim:false,jump:false,top:false,still:'',live:null,liveAt:0});feedClass()}
 function feedClass(){const m=document.querySelector('.main'), row=$('slimbox');if(!m||!row)return;
   m.classList.toggle('still',calm());m.classList.toggle('sess',FD.shown);m.classList.toggle('slim',FD.shown&&FD.slim);m.classList.toggle('pulled',FD.shown&&FD.off>0);row.hidden=!FD.shown;
   const d=$('dock');if(d)d.inert=FD.shown&&FD.slim;row.inert=!FD.slim;
@@ -267,8 +269,29 @@ function feedShown(on){if(FD.shown!==on){FD.shown=on;if(!on){FD.slim=false;FD.of
 /* its socket is open: its screen is read at each draw, in the very frame it shows: one frame later, a row more or less is a jump (F206a) */
 function feedUp(){
   let t;try{t=FD.frame.contentWindow.term}catch(e){}
-  if(t&&!t.arSeen){t.arSeen=true;t.onRender(feedSee)}
+  if(t&&!t.arSeen){t.arSeen=true;t.onRender(feedSee);feedRedrawPin(t)}
   lookAgain();liveLoad();
+}
+/* B867: a harness chat draws its screen again for each viewer that comes (and at each resize) with a clear of the
+   scrollback (CSI 3J) and its last output; xterm's view then stays at the top of it. A view that was at its end stays
+   there: for a moment after the clear, each write parsed takes it to its end again, unless the reader scrolled up.
+   B884: a view scrolled up keeps its distance from the end across the clear, so it shows the same lines, never the top */
+const REDRAW_PIN_MS=800;
+function feedRedrawPin(t){
+  if(!t.parser||!t.parser.registerCsiHandler)return;
+  let until=0,back=0,want=-1;
+  t.parser.registerCsiHandler({final:'J'},p=>{
+    const b=t.buffer.active;
+    if(p[0]===3){back=Math.max(0,b.baseY-b.viewportY);want=-1;until=Date.now()+REDRAW_PIN_MS}
+    return false});
+  const pin=()=>{
+    if(Date.now()>=until){until=0;return}
+    const b=t.buffer.active;
+    if(!back){t.scrollToBottom();return}
+    want=Math.max(0,b.baseY-back);if(b.viewportY!==want)t.scrollToLine(want)};
+  if(t.onWriteParsed)t.onWriteParsed(pin);else t.onLineFeed(pin);
+  t.onScroll(()=>{const b=t.buffer.active;if(!until||b.viewportY<=0)return;
+    if(back?(want>=0&&b.viewportY!==want):b.viewportY<b.baseY)until=0});
 }
 function feedLines(t){const b=t.buffer.active,l=[];for(let y=b.baseY;y<b.baseY+t.rows;y++){const x=b.getLine(y);l.push(x?x.translateToString(true):'')}return l}
 function feedSee(){
@@ -292,6 +315,7 @@ function feedSee(){
   const jump=b.viewportY<b.baseY||!!(foot&&foot.jump);
   const ended=FD.jump&&!jump, left=!FD.jump&&jump;
   FD.jump=jump;
+  const own=feedOwnJump(b.viewportY<b.baseY,foot);if(own!==!!FD.own){FD.own=own;if(typeof pastJumpDraw==='function')pastJumpDraw()}
   if(ended)FD.off=0;  // at its end the last lines stand on the box
   FD.top=FD.off>0&&FD.top||feedOldest(t)&&(!jump&&!!foot&&(!!FD.short||feedGap(lines,foot.top))||!FD.slim&&!!FD.still&&feedRows(lines)===FD.still);  // once pulled, it stays till it is back
   if(ended&&FD.slim)feedSlim(false);
@@ -533,7 +557,7 @@ function homeChips(){
   const last=chatSort(chats(),[]).find(s=>s.at>0), c=controlOf(cardControls(S.snap).find(k=>k==='pause'||k==='go_on'));
   return `<div class="chips homechips">${last?`<button class="chip" data-thread="${esc(last.name)}" title="${esc(chatTitle(last))}">${I.back}Last chat</button>`:''}<button class="chip" data-about="new">${I.plus}Add a task</button>${c?`<button class="chip${ctlBusy(c.key)?' busy':''}" data-ctl="${esc(c.key)}">${I[CTL_ICON[c.key]]}${esc(c.label)}</button>`:''}<button class="chip" data-quick="since">${I.clock}Since my last look</button></div>${obCards(x=>/^(pause|go_on):/.test(x.ctl||''))}`;
 }
-const homeSums=()=>card([['status','Status',homeStatus(S.snap,working_())],['plan','Plan',homePlan(S.snap)]].map(([v,l,w])=>`<button class="fold sumrow" data-view="${v}" data-k="sum:${v}" data-v="${esc(w)}"><span class="grow ell">${esc(w)}</span><span class="small">${l}</span><span class="chev">${I.chev}</span></button>`).join(''),'sums','data-k="sums"');
+const homeSums=()=>card([['status','Now',homeStatus(S.snap,working_())],['plan','Queue',homePlan(S.snap)]].map(([v,l,w])=>`<button class="fold sumrow" data-view="${v}" data-k="sum:${v}" data-v="${esc(w)}"><span class="grow ell">${esc(w)}</span><span class="small">${l}</span><span class="chev">${I.chev}</span></button>`).join(''),'sums','data-k="sums"');
 function homeStatus(snap,ws){
   if(snap.up===false)return 'No run is up';
   const m=mergeRows(snap).length, n=ws.filter(s=>s.state!=='merging').length, st=runPill(snap).text;
@@ -546,7 +570,8 @@ function homePlan(snap){
 }
 /* B120: without ttyd, one line says a chat needs it to show its session, with this machine's install command */
 const ttydLine=()=>S.snap.terminal_mode==='install'?`<div class="small ttyd" data-ttyd>A chat shows the real session with ttyd, which this machine lacks: ${S.snap.ttyd_install?`install it with <code>${esc(S.snap.ttyd_install)}</code>`:'install your platform\'s ttyd package'}.</div>`:'';
-const needsSec=()=>`<div class="sec">Needs you<span class="ln"></span></div>${obCards(x=>x.need)}${S.snap.needs.length?S.snap.needs.map(needCard).join(''):emptyCard('Nothing needs you.')}`;
+const needsSec=()=>{const cs=chatNeedsShown();  // B832: a chat's question first
+  return `<div class="sec">Needs you<span class="ln"></span></div>${obCards(x=>x.need)}${cs.map(chatNeedCard).join('')}${S.snap.needs.length?S.snap.needs.map(needCard).join(''):cs.length?'':emptyCard('Nothing needs you.')}`};
 /* F193: with releases off, only a New release sent before that, until it is settled */
 /* F186: New release: says which release is open already, and then asks before it queues another */
 function newReleaseCard(){

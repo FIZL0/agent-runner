@@ -177,11 +177,18 @@ The short way is `agent-runner setup` in the repo's folder (a folder with no git
    index and its branch are not changed: the files stay uncommitted where they are.
 2. It writes `runner.toml` when there is none, with the gate guessed from `package.json`, `Cargo.toml`,
    `go.mod`, a Makefile `test`/`check` target or a `tests/` folder. An existing one is left as it is, except for step 5's answer.
+   Then it asks the easy first-run questions, Enter taking each default: push each merge that passes the gate
+   on its own, or wait for your approval first (`[run] approve`, in `runner.toml`; default push); how many
+   tasks run at once (`slots`, default 2) and past what % of the weekly and the 5-hour session usage new tasks
+   wait (`weekly_max`, `session_max`, default 90), all three in `runner.local.toml`. A key already set is not
+   asked again, and a `runner.toml` setup did not just write is not changed; with no terminal nothing is asked and the defaults are written. It also says that the run
+   installs the agent-runner skill and the rules pointer line (`install_skill`, `rules_pointer`). The gate is
+   not asked: the setup session works it out.
 3. When ttyd is not found, it asks in one line to install it, naming this machine's command, before the
    Claude session. The run page needs ttyd to show sessions. Yes runs the command in
    this terminal. On no, with no terminal or no package manager, or when the install fails, it says the command
    or what failed and goes on. It asks also on a repo already set up, and `--yes` does not answer it.
-4. At a terminal it asks which providers to use. It lists Claude Code, GitHub Copilot, Codex, Gemini and
+4. At a terminal, when the provider `[models] code` names is not ready (found and logged in), it asks which providers to use. It lists Claude Code, GitHub Copilot, Codex, Gemini and
    Ollama, each with whether it is found (Claude Code, Ollama) and whether it is logged in. Pick by number or name, several at
    once if you like; Enter changes nothing. Each pick that is not logged in is logged in there:
    `claude auth login` for Claude Code, `agent-runner login PROVIDER` for the others. Copilot first asks for
@@ -192,19 +199,36 @@ The short way is `agent-runner setup` in the repo's folder (a folder with no git
    one, and Ollama also sets `local = true`. A kind in `[models.kinds]` on another provider moves to the
    pick too, because a kind wins over `code`. A failed login is said, and the models are still written: the pick's tasks wait for the login. With no terminal it
    asks nothing and prints the login commands. `--yes` does not answer it.
-5. At a terminal it asks once whether the run audits by itself, `Audit by itself … [y/N]`, default no. Yes writes
-   `auto_audit = { every = 50 }` to the project's settings file (runner.toml), no writes `auto_audit = false`, so it
-   is not asked again. It is not asked when `auto_audit` is already set in runner.toml or runner.local.toml. Ctrl-C
-   or Ctrl-D writes nothing and goes on. With no terminal it is not asked, and `--yes` does not answer it.
-6. It starts one full Claude session in the repo (your normal tools, settings and CLAUDE.md, not a slot's
+   Then, when Runner Home is not installed on this device, it asks `Install Runner Home, one address for every
+   project on this device? [Y/n]`. Yes or Enter runs the same install as `agent-runner home install` and prints its
+   links, and a project outside Home's scanned folders is added to it (`home add`). No, Ctrl-C or Ctrl-D changes
+   nothing, and the next setup asks again; a failed install is said and setup goes on. With Home installed it asks
+   only to add the project when Home does not list it. With no terminal it asks nothing and names the command.
+5. At a terminal, when Runner Home is not installed (with Home its page is reached through Home), it asks once who can reach the run page: `Who can reach the run page: other devices too (default) or only
+   this machine? [Everywhere/here]`. Enter takes the default, everywhere; `here` keeps the page on this machine; any
+   other answer asks again.
+   The answer goes to `[run] web_open` in runner.local.toml (this machine only), so it is not asked again, nor
+   when `web_open` is set already. Ctrl-C or Ctrl-D writes nothing and goes on; with no terminal it is not asked.
+   Settings > Run page opens on changes it later, from the next run.
+6. Setup asks no more than that: audits, models and limits are in Settings on the run page, and its last lines say so.
+   The provider question (see Other providers) is asked only when no provider is ready; with the provider [models]
+   `code` names logged in, it says one line, which is used and that Settings changes it.
+7. It starts one full Claude session in the repo (your normal tools, settings and CLAUDE.md, not a slot's
    lean brief) that reads the repo, checks the gate, writes the goal and a first task list with
    `agent-runner plan goal` and `plan add`, adds a short `## Agent notes` section to CLAUDE.md or AGENTS.md,
-   and commits it all. With no Claude Code here, setup does not fail. If no role or kind needs Claude
+   prepares task worktrees (`[run] links` and `copies` for the git-ignored files a task needs, such as `.env`
+   or data; `before_start` for an install step; a quick `build`; `slot_env` when tests clash between slots,
+   such as ports or database names), checks them by running the gate in a fresh worktree, asks you only what
+   it cannot find, and commits it all. With no Claude Code here, setup does not fail. If no role or kind needs Claude
    Code, the session runs on the harness loop instead, in chat mode on `[models] control` (Ctrl-D ends it). That
    needs Node.js and the provider's login; if either is missing, setup says so in one line and starts no session.
+   With Claude Code, the session opens as a control session: a chat on the run page and, with `[run] remote` on,
+   in the Claude apps, so you can answer its questions from a phone or another machine. The terminal prints
+   where it is and `agent-runner attach cN` to show it there. When the control session cannot start, setup
+   falls back to the terminal session.
    If a role still needs Claude Code, setup says in one line what cannot run yet (the setup session, chats, spec
    reviews, tasks on a claude model) and starts no session.
-7. It prints what it set up; `agent-runner` then opens the run picker, where `s` starts the run.
+8. It prints what it set up; `agent-runner` then opens the run picker, where `s` starts the run.
 
 Run again on a repo that has a plan, it asks before the session touches it (`--yes`: go on without asking).
 
@@ -429,6 +453,22 @@ one over:
    runner (`./kit stop` or `s` + Enter) and wait until it exits. Then commit the switch on main and
    start the new one. A session that started under the old runner would call `done` from its worktree,
    and its branch might still have the old code: that is the one mix that breaks.
+
+## Device passkeys: invite a phone
+
+Runner Home can let a phone or laptop in without its key: an invite link makes a passkey on that device
+(Face ID, Touch ID, Android's screen lock), and the device then stays signed in by a session cookie.
+
+- **Passkeys need https or localhost.** A browser makes no passkey on a plain-http address such as
+  `http://192.168.1.5:8765`. Open Home over https (`home install` sets up Tailscale Serve, so
+  `https://<machine>.<tailnet>.ts.net/` works) or on the machine itself (`http://localhost:…`).
+  The passkey belongs to that address: open the invite on the same address the device will use.
+- **An invite** is made with Home's key and names the projects the device may see:
+  `POST /passkeys/invite?t=TOKEN` with `{"name": "Ana's iPhone", "projects": ["KEY", …]}` answers
+  `/invite/…`. The link works once, for about fifteen minutes.
+- **Devices** are listed by `POST /passkeys?t=TOKEN` and one is removed by
+  `POST /passkeys/remove?t=TOKEN` with `{"id": …}`; its sessions end at once. A device signs in
+  again at `/sign-in`. They are kept in Home's config folder, `passkeys.json`.
 
 ## Worktrees: why a global install
 

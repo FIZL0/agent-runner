@@ -54,7 +54,10 @@ def setup(root: Path, answers=(), claude: str = '', terminal: bool = True, creds
 
     out = io.StringIO()
     CF._cfg.cache_clear()
-    with mock.patch.object(S, 'offer_ttyd', lambda: None), mock.patch.object(S, 'offer_audit', lambda root: None), mock.patch.object(S, 'at_terminal', lambda: terminal), \
+    with mock.patch.object(S, 'offer_ttyd', lambda: None), mock.patch.object(S, 'at_terminal', lambda: terminal), \
+            mock.patch.object(S, 'offer_web_open', lambda root: None), mock.patch.object(S, 'offer_home', lambda root: []), \
+            mock.patch.object(S, 'offer_setup_questions', lambda root, **k: []), \
+            mock.patch.object(S, 'open_chat', lambda r, text: None), \
             mock.patch.object(M, 'claude_program', lambda r: claude), mock.patch.object(builtins, 'input', answer), \
             mock.patch.object(login, 'stored', lambda: creds or {}), mock.patch.object(subprocess, 'run', run), \
             mock.patch.dict('os.environ', {'GEMINI_API_KEY': ''}), contextlib.redirect_stdout(out):
@@ -90,19 +93,24 @@ def test_claude_only():
         check(CF.LOCAL not in git(root, 'diff', '--cached', '--name-only'), 'git ignores it')
     with tempfile.TemporaryDirectory() as t:
         root = repo(t, local='[models]\ncode = "copilot:m"\nfix = "sonnet"\nkinds = { F = "copilot:m", D = "haiku" }\n')
-        out, _, runs = setup(root, ['claude'], claude=CLAUDE, logged=True)
-        has(out, 'Claude Code: already logged in', 'no second login')
-        eq(len(runs), 1, 'only the session')
+        out, _, runs = setup(root, ['claude'], claude=CLAUDE)  # code is on Copilot, not logged in: asked
+        eq(len(runs), 2, 'its login and the session')
         c = CF.Config(root)
         eq((c.models['code'], c.models['fix']), ('opus', 'sonnet'), 'back on Claude; its own model is kept')
         eq((c.models['kinds']['F'], c.models['kinds']['D']), ('opus', 'haiku'), 'the kinds too')
     with tempfile.TemporaryDirectory() as t:
+        root = repo(t)
+        out, asked, runs = setup(root, [], claude=CLAUDE, logged=True)
+        has(out, 'Claude Code is used and ready: Settings on the run page changes the provider', 'one line, no question')
+        eq((asked, len(runs), (root / CF.LOCAL).exists()), ([], 1, False), 'nothing asked, only the session')
+        has(out, 'in Settings on the run page', 'the last lines point to Settings')
+    with tempfile.TemporaryDirectory() as t:
         root = repo(t, local='[models.kinds]\nF = "copilot:m"\n')
-        setup(root, ['claude'], claude=CLAUDE, logged=True)
+        setup(root, ['claude'], claude=CLAUDE)
         eq(CF.Config(root).models['kinds']['F'], 'opus', 'F448a: kinds in a section of their own too')
     with tempfile.TemporaryDirectory() as t:
         root = repo(t, local='[models]\nkinds.F = "copilot:m"\n')
-        out, _, _ = setup(root, ['claude'], claude=CLAUDE, logged=True)
+        out, _, _ = setup(root, ['claude'], claude=CLAUDE)
         has(out, 'not written.*kinds.*by hand', 'kinds as dotted keys are left to the person, and said')
         check('code' not in (root / CF.LOCAL).read_text(encoding='utf-8'), 'and nothing is half done')
 
@@ -125,12 +133,14 @@ def test_ghe_no_claude():
         c = CF.Config(root)
         eq((c.models['code'], c.models['fix']), ('copilot:gpt-x',) * 2, 'models')
         eq({c.task_model(k + '1') for k in 'FBTVKDCR'}, {'copilot:gpt-x'}, 'every kind of task runs on it')
+        (root / CF.LOCAL).unlink()
         (root / 'plan').mkdir()
         (root / 'plan' / 'TODO.md').write_text('# TODO\n', encoding='utf-8')
-        out, asked, runs = setup(root, ['2', '', '', ''], creds={'github-copilot': {'type': 'oauth', 'enterpriseUrl': 'corp.ghe.com'}})
+        out, asked, runs = setup(root, ['2', '', 'gpt-x', ''], creds={'github-copilot': {'type': 'oauth', 'enterpriseUrl': 'corp.ghe.com'}})
         eq(runs, [], 'logged in already: no login')
         has(out, r'logged in: .*GitHub Enterprise corp.ghe.com', 'the list names the domain')
-        eq(CF.Config(root).models['code'], 'copilot:gpt-x', 'Enter keeps the model')
+        eq(CF.Config(root).models['code'], 'copilot:gpt-x', 'the model is asked')
+        (root / CF.LOCAL).unlink()
         _, _, again = setup(root, ['2', 'y', '', 'gpt-y'], creds={'github-copilot': {'type': 'oauth'}}, code=1)
         eq(words(again), [['login', 'copilot', '--enterprise=']], 'a login on another domain, when asked for')
         eq(CF.Config(root).models['code'], 'copilot:gpt-y', 'a failed login keeps the pick: its tasks wait for the login')
@@ -199,5 +209,54 @@ def test_program():
             eq(M.claude_state(CLAUDE), want, out)
 
 
+def test_web_open():
+    print('F454b: who can reach the run page: asked once at a terminal, written to runner.local.toml')
+    for answers, want, said in ((['here'], 'here', 'this machine only'), ([''], 'everywhere', 'other devices too'),
+                                (['hre', 'h'], 'here', 'this machine only'),
+                                ([KeyboardInterrupt()], None, None), ([EOFError()], None, None)):
+        with tempfile.TemporaryDirectory() as t:
+            root = repo(t)
+            left = list(answers)
+
+            def answer(q=''):
+                a = left.pop(0)
+                if isinstance(a, BaseException):
+                    raise a
+                return a
+            CF._cfg.cache_clear()
+            with mock.patch.object(S, 'at_terminal', lambda: True), mock.patch.object(builtins, 'input', answer), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                line = S.offer_web_open(root)
+                again = S.offer_web_open(root) if want else None
+            CF._cfg.cache_clear()
+            f = root / CF.LOCAL
+            if want:
+                has(line, said, f'{answers}: said')
+                has(f.read_text(encoding='utf-8'), f'web_open = "{want}"', f'{answers}: written')
+                eq(again, None, f'{answers}: not asked once set')
+            else:
+                eq((line, f.exists()), (None, False), f'{answers}: left open')
+    with tempfile.TemporaryDirectory() as t:
+        root = repo(t, '[run]\nweb_open = "here"\n')
+        CF._cfg.cache_clear()
+        with mock.patch.object(S, 'at_terminal', lambda: True), mock.patch.object(builtins, 'input', lambda q='': 1 / 0):
+            eq(S.offer_web_open(root), None, 'set in runner.toml: not asked')
+        CF._cfg.cache_clear()
+    with tempfile.TemporaryDirectory() as t:
+        root = repo(t, local='[run]\nweb_open = "everywhere"\n')
+        CF._cfg.cache_clear()
+        with mock.patch.object(S, 'at_terminal', lambda: True), mock.patch.object(builtins, 'input', lambda q='': 1 / 0):
+            eq(S.offer_web_open(root), None, 'set in runner.local.toml: not asked')
+        CF._cfg.cache_clear()
+    with tempfile.TemporaryDirectory() as t:
+        root = repo(t)
+        with mock.patch.object(S, 'at_terminal', lambda: False), mock.patch.object(builtins, 'input', lambda q='': 1 / 0):
+            eq(S.offer_web_open(root), None, 'no terminal, nothing set: not asked')
+        eq((root / CF.LOCAL).exists(), False, 'nothing written')
+    from agent_runner import setting_words as SW
+    has(SW.WORDS['run.web_open'][2], 'next run', 'the row says it starts with the next run')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_claude_only, test_ghe_no_claude, test_several, test_none, test_no_terminal, test_program]))
+    raise SystemExit(report([test_claude_only, test_ghe_no_claude, test_several, test_none, test_no_terminal, test_program,
+                             test_web_open]))

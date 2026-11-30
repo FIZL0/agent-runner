@@ -215,6 +215,35 @@ def clear_ask(tid: str, todo: str | Path | None = None) -> None:
     for c in _plans(todo):
         _clear_file(c, tid)
         _clear_sheet(c, tid)
+        drop_option_tasks(c)
+
+
+OPTION_TASKS_GRACE = 600  # seconds: tasks stored this recently may be for a question not filed yet
+
+
+def drop_option_tasks(c, now: float | None = None) -> int:
+    """F192d3: an item was answered, dropped or asked again: drop the tasks stored for each question
+    (`option_tasks`) that no open DECIDE in `c`'s plan asks any more, except those stored in the last
+    OPTION_TASKS_GRACE seconds, whose question may not be filed yet. How many questions' tasks went."""
+    from agent_runner import option_tasks
+    import time
+    try:
+        d = c.notes(option_tasks.DIR, 'x').parent
+        plan = [' '.join(x.split()).casefold() for x in
+                re.findall(r'DECIDE:([^\n]*)', Path(c.todo).read_text(encoding='utf-8'))]
+    except (OSError, ValueError, AttributeError):
+        return 0
+    now, n = now or time.time(), 0
+    for p in sorted(d.glob('*.json')) if d.is_dir() else []:
+        try:
+            q = json.loads(p.read_text(encoding='utf-8')).get('question', '')
+            young = now - p.stat().st_mtime < OPTION_TASKS_GRACE
+        except (OSError, ValueError, AttributeError):
+            continue
+        k = option_tasks._key(q)
+        if not young and not any(re.match(re.escape(k) + r'(\s*[\[(]|\s*https?:|\s*$)', x) for x in plan if k):
+            n += option_tasks.drop(q, d)
+    return n
 
 
 def reopened(tid: str, todo: str | Path | None = None) -> None:
@@ -429,9 +458,42 @@ def line_refusal(tid: str, why: str, after: str | None, until: str | None, c, pr
         return (f'{prog}: the {m.group(1)} line waits for {", ".join(ids)}, still open, and no person is needed for that: '
                 f'write {label}, and the run goes on once it lands. If it does not wait for it, start with what the '
                 f'person does and name the task by its title, not its id. Nothing blocked.')
+    if not waits and (w := wait_refusal(tid, why, after, until, c, prog)):  # B810
+        return w
     if len(why) > LINE_MAX and not _has_ask_file(tid, c):
         return (f'{prog}: the {m.group(1)} line is {len(why)} characters, over {LINE_MAX}, and it has no ask file. '
                 f'Write one short sentence that starts with what the person does, the reason second, and the rest first '
                 f'to {ask_file(tid, c)} as {{"summary", "where", "steps": [...], "expect": [...], "shots": [{{"file", '
                 f'"caption"}}]}}. Nothing blocked.')
     return None
+
+
+# B810: a BLOCKED whose wait a machine can read: a rerun on a command's exit, or a held tool
+_PERSON_ACTS = re.compile(r'(?:^|[;:]\s|\.\s)\s*(?i:plug|unplug|unlock|sign|log|connect|press|install|charge|insert|'
+                          r'approve|accept|grant|enter|pair|tap|click|renew|pay)\b')  # person-only verbs
+_MACHINE_WAIT = re.compile(
+    r'(?i:\b(?:re-?runs?|reopens?|retr(?:y|ies)|try again|resumes?|goes on)\b[^.;]{0,80}?\b(?:when|once|after|until|if)\b'
+    r'|\b(?:exits?|returns?) (?:with )?(?:code |status )?0\b|\b(?:command|check|script|state)\b[^.;]{0,40}?\b(?:passes|succeeds)\b'
+    r'|\b(?:lock|tool|device|phone|iphone|slot|simulator|emulator)\b[^.;]{0,40}?\b(?:held|busy|in use|taken|locked)\b)')
+
+
+def machine_wait(why: str) -> bool:
+    """B810: whether a BLOCKED line waits for what a check can read (a command exiting 0, a held tool), not a person."""
+    body = re.sub(r'^\s*BLOCKED:', '', P.URL.sub('', why or ''))
+    return not _PERSON_ACTS.search(body) and bool(_MACHINE_WAIT.search(body))
+
+
+def wait_refusal(tid: str, why: str, after: str | None, until: str | None, c, prog: str) -> str | None:
+    """B810: why `done --blocked` refuses a BLOCKED line a machine can wait on, with no --after or --until; or None."""
+    if not re.match(r'\s*BLOCKED:', why or '') or until or (after or '').replace(',', ' ').split() or not machine_wait(why):
+        return None
+    tools, checks = sorted((c.run.get('tools') or {})), sorted((c.run.get('checks') or {}))
+    if tools or checks:
+        have = ', '.join([f'tool:{t}' for t in tools] + [f'check:{k}' for k in checks])
+        how = (f'run `run wait-for NAME` and stop, or block with --until tool:NAME or check:NAME instead '
+               f'(this project has {have})')
+    else:
+        how = ('this project has no [run.tools] or [run.checks]: file a task that adds one (`run plan add T ...`) '
+               'and block --after it')
+    return (f'{prog}: the BLOCKED line waits for a command, tool or lock the run can watch, and no person is needed for '
+            f'that: {how}. If a person must act, start with what they do (plug in, unlock, sign in). Nothing blocked.')

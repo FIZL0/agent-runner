@@ -245,6 +245,14 @@ def test_trusted_networks(tmp: Path) -> None:
         check('[ui] trusted_networks' in got and repr(bad) in got, f'{bad} is an error that names it', got)
     for bad in ('"tailnet"', 'true', '[1]'):
         check('[ui] trusted_networks must be' in said(bad), f'{bad} is no list of networks', said(bad))
+    from _trust import name_checks  # F481
+    name_checks()
+    import time
+    from agent_runner import trust
+    trust._names['omarchy-desktop.beetal-ling.ts.net'] = (time.monotonic(), ['100.101.1.2'])
+    eq(CF.setting_problem('ui', 'trusted_networks', ['omarchy-desktop.beetal-ling.ts.net', 'all']), '',
+       'the Settings page saves a host name and all')
+    trust._names.clear()
 
 
 def test_releases_f193(tmp: Path) -> None:
@@ -267,7 +275,7 @@ def test_wrong_agent_b764b(tmp: Path) -> None:
     """B764b: a wrong [run] agent in a settings file loads, and the problem is said with its fix."""
     import os
     import subprocess as sp
-    from agent_runner import cmds, tui
+    from agent_runner import cmds
     repo = project(tmp)
     wrapper = repo / 'my-claude'
     wrapper.write_text('#!/bin/sh\n', encoding='utf-8')
@@ -302,7 +310,6 @@ def test_wrong_agent_b764b(tmp: Path) -> None:
     local.write_text("[run]\nagent = 'my-claude'\n", encoding='utf-8')
     eq(U.agent_problem(), '', 'fixed in the file: gone, in a process that has not loaded it too')
     local.write_text("[run]\nagent = 'nosuchagent'\n", encoding='utf-8')
-    eq(tui.RunPage.row(None, 1, snap['agent_problem'])[0][1], 'yellow', 'the TUI as a warning')
     eq((U.agent_problem(st={'agent_problem': 'x'}), U.agent_problem(st={'agent_problem': ''})), ('x', ''), "an up run's own word wins")
     row = cmds.picker_rows([], repo, info=lambda r: {'up': False})[0]
     check(snap['agent_problem'] in cmds.picker_text([row], 0) and snap['agent_problem'] in cmds.launcher_text(row), 'the picker says it')
@@ -332,6 +339,13 @@ def test_global_provider_f443(tmp: Path) -> None:
     eq((c.models['docs'], c.fallback), ('copilot:mai-code-2-flash', ['copilot:mai-code-2-flash']), '[models.tiers] over the built-in')
     eq((c.task_model('F9', 'sonnet'), c.task_model('F9', 'claude:haiku'), c.task_model('X9')),
        ('copilot:claude-sonnet-5.5', 'haiku', 'opus'), "a task's own model: bare is the provider's")
+    eq(c.task_model('D7'), 'copilot:claude-sonnet-5.5', "B864: a kind's default tier runs on [models] provider")
+    (repo / 'runner.local.toml').write_text('', encoding='utf-8')
+    live = CF.Config(repo)
+    (repo / 'runner.local.toml').write_text('[models]\nprovider = "copilot"\n', encoding='utf-8')
+    CF.reload(live, *[x for i, x in enumerate(CF.read_again(live)) if i != 1])
+    eq(live.task_model('D7'), 'copilot:claude-sonnet-5.5', 'B864: also once the provider applies to a run that is up')
+    (repo / 'runner.local.toml').write_text('', encoding='utf-8')
     eq(CF.settled(c)['models', 'provider'], 'copilot', 'a run that is up sees it change')
     for bad, said in (('provider = "acme"', '[models] provider must be one of'), ('provider = "ollama"', 'local provider'),
                       ('[models.tiers.copilot]\nbig = "x"', 'maps opus, sonnet or haiku'), ('[models.tiers.claude]\nopus = "x"', 'not a provider')):
@@ -347,6 +361,88 @@ def test_global_provider_f443(tmp: Path) -> None:
     eq(CF.setting_type('models', 'provider'), 'text', 'a pick of named providers, a custom one typed in the file')
 
 
+def test_sizes_f470(tmp: Path) -> None:
+    """F470: [models] sizes picks a task's model by its size: off by default, own model > size > kind > code, and a
+    simple task that did not pass on its size's model retries once on its kind's."""
+    from agent_runner import task_size
+    repo = project(tmp)
+    c = CF.Config(repo)
+    eq((c.sizes, c.task_model('F9', '', 'simple')), ({}, 'opus'), 'off by default: the size is ignored')
+    (repo / 'runner.local.toml').write_text('[models]\ncode = "haiku"\nsizes = { simple = "sonnet" }\n[models.kinds]\nX = "opus"\n',
+                                            encoding='utf-8')
+    c = CF.Config(repo)
+    eq((c.task_model('F9', 'haiku', 'simple'), c.task_model('F9', '', 'simple'), c.task_model('F9', '', 'complex'),
+        c.task_model('Q9', '', 'complex'), c.task_model('F9')),
+       ('haiku', 'sonnet', 'opus', 'haiku', 'opus'), 'own model > size > kind > code; complex keeps its kind')
+    eq(CF.setting_check(repo, 'models', 'sizes', {'simple': 'haiku'}), '', 'the Settings page saves it')
+    (repo / 'runner.local.toml').write_text('[models]\nsizes = { tiny = "sonnet" }\n', encoding='utf-8')
+    try:
+        CF.Config(repo)
+        check(False, 'a size other than simple or complex is refused')
+    except SystemExit as e:
+        check('[models] sizes' in str(e), 'a size other than simple or complex is refused', e)
+    (repo / 'runner.local.toml').write_text('[models]\nsizes = { simple = "sonnet" }\n', encoding='utf-8')
+    c = CF.Config(repo)
+    c.notes = lambda *p: tmp.joinpath('notes', *p)  # noqa: E731
+    (tmp / 'notes').mkdir()
+    todo = tmp / 'TODO.md'
+    todo.write_text('# TODO\n\n### Next\n- [~] **D3** Reword | files: r.md | size: simple BLOCKED: x\n'
+                    '- [ ] **D4** Other | files: s.md | size: simple | model: haiku\n', encoding='utf-8')
+    ls = P.lines(todo)
+    eq(task_size.retry_due(c, 'D3', ls, passed=True), False, 'passed: no retry')
+    eq(task_size.retry_due(c, 'D4', ls, passed=False), False, 'its own model: no retry')
+    eq(task_size.size_for(c, 'D3', 'simple'), 'simple', 'before a retry, the size picks the model')
+    eq(task_size.retry_due(c, 'D3', ls, passed=False), False, 'its size model is its kind’s (D is sonnet): no retry')
+    (repo / 'runner.local.toml').write_text('[models]\nsizes = { simple = "haiku" }\n', encoding='utf-8')
+    c2 = CF.Config(repo)
+    c2.notes = c.notes
+    eq(task_size.retry_due(c2, 'D3', ls, passed=False), True, 'failed or blocked on its size’s model: retries')
+    eq(task_size.size_for(c2, 'D3', 'simple'), '', 'the retry goes by its kind')
+    eq(task_size.reopen_blocked(c2, 'D3', todo), True, 'its block is opened for the retry')
+    check('- [ ] **D3**' in todo.read_text(), 'D3 open again', todo.read_text())
+    eq(task_size.retry_due(c2, 'D3', P.lines(todo), passed=False), False, 'only once')
+    eq(task_size.reopen_blocked(c2, 'D3', todo), False, 'and opened once')
+
+
+def test_two_projects_f545(tmp: Path) -> None:
+    """F545: two runners on one clone, each with its own branch: homes, notes and landings never cross."""
+    import os
+    from agent_runner import land as L
+    repo = project(tmp)
+    for p, b in (('a', 'alpha'), ('b', 'beta')):
+        git(repo, 'branch', b)
+        (repo / f'runner.{p}.toml').write_text(f'[run]\nproject = "{p}"\n[git]\nmaster_branch = "{b}"\n[plan]\nrepo = "../plan-{p}.git"\n')
+    cs = {}
+    for p in ('a', 'b'):
+        with mock.patch.dict(os.environ, {'AGENT_RUNNER_PROJECT': p, 'AGENT_RUNNER_HOME': str(tmp / 'runs')}):
+            c = cs[p] = CF.Config(repo)
+            eq(c.project, p, f'{p}: its project name')
+            eq(c.home.name, p, f'{p}: its own home')
+            eq(c.notes('x.log'), repo / '.runner' / p / 'x.log', f'{p}: its own notes')
+    check(cs['a'].plan_repo.endswith('plan-a.git') and cs['b'].plan_repo.endswith('plan-b.git'), 'each its own plan repo')
+    check(cs['a'].slots_dir != cs['b'].slots_dir, 'slot worktrees apart')
+    eq(cs['a'].master_branch, 'alpha', 'a: its branch')
+    eq(cs['b'].master_branch, 'beta', 'b: its branch')
+    da, db = CF.land_dir(cs['a']), CF.land_dir(cs['b'])
+    check(da != db and da != repo and db != repo, 'each lands in a worktree of its own', f'{da} {db}')
+    eq(out(da, 'branch', '--show-current'), 'alpha', 'a lands on alpha')
+    eq(out(db, 'branch', '--show-current'), 'beta', 'b lands on beta')
+    eq(CF.land_dir(cs['a']), da, 'the same worktree next time')
+    for p, b, f in (('a', 'alpha', 'fa.txt'), ('b', 'beta', 'fb.txt')):
+        git(repo, 'checkout', '-q', '-b', f'task/{p}1', b)
+        (repo / f).write_text(p)
+        git(repo, 'add', f)
+        git(repo, 'commit', '-qm', f'{p}1')
+        merged = out(repo, 'rev-parse', 'HEAD')
+        git(repo, 'checkout', '-q', 'main')
+        with mock.patch.object(L, 'C', cs[p]):
+            eq(L.land(f'{p.upper()}1', b, merged), None, f'{p} landed')
+    check((da / 'fa.txt').exists() and not (da / 'fb.txt').exists(), 'a got only its own landing')
+    check((db / 'fb.txt').exists() and not (db / 'fa.txt').exists(), 'b got only its own landing')
+    check(not (repo / 'fa.txt').exists() and not (repo / 'fb.txt').exists(), 'the main checkout is untouched')
+    eq(out(repo, 'branch', '--show-current'), 'main', 'the main checkout keeps its branch')
+
+
 def in_tmp(f):
     def go():
         print(f.__name__)
@@ -358,4 +454,5 @@ def in_tmp(f):
 if __name__ == '__main__':
     raise SystemExit(report([in_tmp(f) for f in (test_one_key, test_line_ends, test_waits_for_a_merge, test_refused, test_push_fails,
                                                  test_device_over_it, test_other_files, test_external_plan, test_trusted_networks,
-                                                 test_releases_f193, test_wrong_agent_b764b, test_global_provider_f443)]))
+                                                 test_releases_f193, test_wrong_agent_b764b, test_global_provider_f443, test_sizes_f470,
+                                                 test_two_projects_f545)]))

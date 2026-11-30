@@ -13,10 +13,11 @@ import sys
 import time
 
 from agent_runner import ci, freeze, gitops, plan as P, plansync
-from agent_runner.config import RUNNER
+from agent_runner.config import land_dir, RUNNER
 from agent_runner.gitops import drop_if_merged, push
 from agent_runner.state import (alarm, C, commit_plan, edited, git, init, log, newest, note, plan_rel, plan_text,
     ROOT, SLOTS_DIR)
+from agent_runner.state import git as state_git
 from agent_runner.state import EV_LANDED, EV_PART, EV_RELEASED
 from agent_runner.watch import HOGS
 from agent_runner.join import (EDITED, ELSEWHERE, joined, LAND_WAIT, LAND_WAIT_WIP, LANDED, renumber_doubles,
@@ -222,6 +223,8 @@ def land(tid: str, branch: str, merged: str) -> str | None:
     """
     t0 = time.time()
     said = False
+    at = land_dir(C)  # F545: a project's own landing worktree, else the main checkout
+    git = lambda *a, **kw: state_git(*a, cwd=at, **kw)  # noqa: E731
 
     while git('diff', '--name-only', '--diff-filter=U').stdout.strip() or \
             git('rev-parse', '--verify', '-q', 'MERGE_HEAD').returncode == 0:
@@ -237,10 +240,10 @@ def land(tid: str, branch: str, merged: str) -> str | None:
     if cur != branch:
         return f'{ELSEWHERE} ({cur or "a detached HEAD"}, not {branch})'
     msg = ['-m', f'{tid}: the tested merge, onto commits {branch} got during the tests']
-    ref = renumber_doubles(merged, 'HEAD', tid, ROOT)
+    ref = renumber_doubles(merged, 'HEAD', tid, at)
     while git('merge', '-q', *msg, ref, **task_env(tid)).returncode and \
             git('rev-parse', '--verify', '-q', 'MERGE_HEAD').returncode:
-        if C.land_edited == 'wip' and time.time() - t0 > LAND_WAIT_WIP and move_edits_aside(tid):
+        if C.land_edited == 'wip' and not C.project and time.time() - t0 > LAND_WAIT_WIP and move_edits_aside(tid):
             continue
         if time.time() - t0 > LAND_WAIT:
             return f'{EDITED} to files the merge changes'
@@ -256,7 +259,7 @@ def land(tid: str, branch: str, merged: str) -> str | None:
         freeze.pause(10)
     if git('rev-parse', '--verify', '-q', 'MERGE_HEAD').returncode == 0:
         files = git('diff', '--name-only', '--diff-filter=U').stdout.split()
-        if not joined(files, tid, ROOT):
+        if not joined(files, tid, at):
             git('merge', '--abort')
             return 'conflict'
     if git('merge-base', '--is-ancestor', merged, 'HEAD').returncode:
@@ -523,6 +526,50 @@ def _reopen_landed(branch: str, why: str) -> None:
         said = f'{t}: back under Needs you' if t in back else f'{t}: reopened'
         note(f'{said}, {", ".join(ids)} landed')
         log(f'{said}, {", ".join(ids)} landed')
+def reopen_until(branch: str, ids: list[str]) -> list[str]:
+    """F427c: reopen the tasks `ids` whose until checks all passed, committed in the main checkout as
+    `_reopen_landed` commits: holding MERGE, left alone when TODO.md has edits nobody committed (the next round tries
+    again). With a shared plan it is pulled first, so a task another machine reopened is not reopened twice. The ids
+    reopened."""
+    from agent_runner.state import MERGE
+    if not ids or not MERGE.acquire(blocking=False):
+        return []
+    try:
+        if not C.plan_external:
+            return _reopen_until(branch, ids)
+        with plansync.locked(C):
+            plansync.pull(C, force=True)
+            return _reopen_until(branch, ids)
+    finally:
+        MERGE.release()
+
+
+def _reopen_until(branch: str, ids: list[str]) -> list[str]:
+    rel = plan_rel('TODO.md')
+    if git('branch', '--show-current').stdout.strip() != branch or git('status', '--porcelain', '--', rel).stdout.strip():
+        return []
+    todo = ROOT / rel
+    ls = P.lines(todo)
+    said = {}
+    for _, box, tid, _, i in P.iter_tasks(ls):
+        if tid in ids and box == '~' and (got := P.until_of(ls, i)):
+            said[tid] = P.until_label(got, C)
+    back = {a[1] for a in P.asks(todo)}
+    done = [t for t in said if P.until_passed(t, todo)]
+    if not done:
+        return []
+    if not commit_plan(f'Plan: reopen {", ".join(done)} (until checks passed)', rel):
+        git('checkout', '-q', '--', rel)
+        return []
+    REOPENED.update(done)
+    back = {a[1] for a in P.asks(todo)} - back
+    for t in done:
+        msg = f'{t}: {"back under Needs you" if t in back else "reopened"}, {said[t]} passed'
+        note(msg)
+        log(msg)
+    return done
+
+
 # F42: a task the stopping run no longer waits for (B19's `halts` logs 'dropped <ID>; …')
 
 

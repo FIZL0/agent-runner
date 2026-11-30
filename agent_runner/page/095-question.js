@@ -9,8 +9,12 @@
    F437b: keys: the question the key row was opened under, with the keyboard button
    F437c: away: the chat whose reader is scrolled up, its card hidden where it stands; awayT: it is about to be back; cls: .main's classes */
 const QMARK_KEY='ar-qmark:'+(HKEY||document.title);
-const QN={held:new Map(),sent:new Map(),back:0,mark:new Map(questionMarks(tabStore.get(QMARK_KEY))),marked:0,gone:new Set(),min:new Set(),keys:'',away:'',awayT:0,cls:'false false'};
-const questionAsk=n=>FD.n===n&&FD.live&&FD.live.ask||null;
+const QN={held:new Map(),sent:new Map(),back:0,mark:new Map(questionMarks(tabStore.get(QMARK_KEY))),marked:0,gone:new Set(),min:new Set(),keys:'',away:'',awayT:0,auto:new Set(),growT:0,done:new Set(),rowX:new Map(),cls:'false false',pin:''};
+/* F192b2: /live's questions of chat n (`asks`, else `ask`); of several, the ones not dismissed or answered here */
+const questionAll=n=>{const v=FD.n===n&&FD.live;return!v?[]:Array.isArray(v.asks)&&v.asks.length?v.asks:v.ask?[v.ask]:[]};
+const questionAsks=n=>{const l=questionAll(n);return l.length>1?l.filter(a=>!QN.gone.has(questionKey(n,a.id))&&!QN.done.has(questionKey(n,a.id))):l};
+/* the question chat n asks first, or the one of id */
+const questionAsk=(n,id)=>{const l=questionAsks(n);return(id?l.find(a=>a.id===id):l[0])||null};
 const questionSpoken=n=>questionSpoke(n,S.ob,(S.sent[n]&&S.sent[n].pending)||[],Date.now()-((S.sent[n]||{}).at||0));
 /* an answer to it, here or under Needs you, is on its way */
 const questionSettling=ask=>!!(ask&&ask.need)&&S.ob.some(x=>x.need===ask.need&&x.state!=='failed'&&(x.name==='question_answer'||x.name==='answer'||/^need_(yes|no|answer\d+|drop)$/.test((x.args||{}).key||'')));  // not Later
@@ -21,7 +25,7 @@ function questionUp(n){
   if(!/^c\d+$/.test(n||''))return '';
   const held=QN.held.get(n);if(held)return questionKey(n,held.id);
   const ask=QN.mark.has(n)?null:questionShown(n,questionAsk(n)), k=ask?questionKey(n,ask.id):'';
-  return questionState(ask,null,QN.sent.get(n))==='ask'&&!QN.min.has(k)?k:'';
+  return questionState(ask,null,QN.sent.get(n))==='ask'&&!QN.min.has(k)&&!QN.auto.has(k)?k:'';
 }
 /* the card of chat n, drawn over its chips (sessRow) */
 function questionCard(n){
@@ -30,9 +34,13 @@ function questionCard(n){
   let sent=QN.sent.get(n);
   if(sent&&sent.need)questionNeedSent(n,sent);
   else if(sent=questionSent(sent,S.ob,(S.sent[n]||{}).at))QN.sent.set(n,sent);
+  if(sent&&sent.back)QN.done.delete(questionKey(n,sent.id));  // F192b2: discarded, it is in the row again
   const mark=QN.mark.get(n);if(mark&&!QN.held.has(n))return questionMarkHTML(n,mark);
   const ask=questionAsk(n);
-  return questionHTML(n,questionShown(n,ask),QN.held.get(n),sent,!!ask&&QN.min.has(questionKey(n,ask.id)));
+  const held=QN.held.get(n);
+  const many=held&&!held.of?[]:questionRowAsks(questionAsks(n),held,a=>questionShown(n,a)&&questionState(a,null,sent)==='ask');  // F534: an answer held to one of several stays in its own card
+  if(many.length>1&&!QN.min.has(questionKey(n,ask.id))&&!QN.auto.has(questionKey(n,ask.id))){questionRowKeepSoon(n);return questionRowHTML(n,many,held)}
+  return questionHTML(n,questionShown(n,ask),QN.held.get(n),sent,!!ask&&(QN.min.has(questionKey(n,ask.id))||QN.auto.has(questionKey(n,ask.id))),many);  // F192c1: the line counts them
 }
 /* an answer that settles an item is out of the outbox: done or discarded, /live says whether the question is still asked */
 function questionNeedSent(n,sent){
@@ -53,9 +61,10 @@ function questionMove(n,still){
 }
 function questionDraw(){const moved=questionMove(S.thread,false);render(true);moved()}
 function questionPick(n,id,i){
-  const ask=questionAsk(n), o=ask&&ask.id===id&&ask.options[i];
+  const ask=questionAsk(n,id), o=ask&&ask.options[i], was=QN.held.get(n);
+  if(was&&was.of&&was.id!==id&&o&&Date.now()-was.at>=QUESTION_AGAIN&&questionState(ask,null,QN.sent.get(n))==='ask'&&Date.now()-QN.back>=QUESTION_AGAIN){clearTimeout(was.timer);questionSend(n,was)}  // F534: answering another card sends the held answer now
   if(!o||questionState(ask,QN.held.get(n),QN.sent.get(n))!=='ask'||Date.now()-QN.back<QUESTION_AGAIN)return;
-  const h={id,name:o.name,at:Date.now(),...(ask.need?{need:ask.need}:{})};
+  const h={id,name:o.name,at:Date.now(),...(ask.need?{need:ask.need}:{}),...(questionAll(n).length>1?{of:ask}:{}),...(questionTasks(ask,o)?{tasks:questionTasks(ask,o),question:ask.question}:{})};  // F192b2: one of several; F192d2: its stored tasks
   h.timer=setTimeout(()=>questionSend(n,h),QUESTION_HOLD);QN.held.set(n,h);
   questionDraw();
 }
@@ -79,7 +88,9 @@ async function questionSend(n,h){
   questionSee(n);
   if(QN.held.get(n)!==h)return;  // Undo, or no longer asked
   QN.held.delete(n);
-  const moved=questionMove(n,false), it={id:h.id,name:h.name,cid:'',at:Date.now()}, ask=FD.n===n&&questionAsk(n), need=ask&&ask.id===h.id?ask.need:h.need;  // filed in the hold
+  const moved=questionMove(n,false), it={id:h.id,name:h.name,cid:'',at:Date.now()}, ask=FD.n===n&&questionAsk(n,h.id), need=ask?ask.need:h.need;  // filed in the hold
+  if(h.of)QN.done.add(questionKey(n,h.id));  // F192b2: the row moves to the next
+  if(h.tasks)return questionQueue(n,h,it,moved);
   if(need){
     it.need=need;QN.sent.set(n,it);
     it.cid=outbox('question_answer',{chat:n,id:h.id,text:h.name},{need,say:`${need} · answered “${h.name}”`,done:`${need} answered: ${h.name}`}).cid;
@@ -88,9 +99,20 @@ async function questionSend(n,h){
   QN.sent.set(n,{...it,over:true});  // answered, before outbox() draws
   sendHold(n,SEND_HOLD);
   if(FD.shown&&FD.n===n)feedRest();
-  it.cid=outbox('chat_to',{text:h.name,to:n,...(FD.n===n&&FD.foot&&FD.foot.text?{unsent:true}:{})},{text:h.name,key:n,say:`To ${threadTitle(n)}: ${h.name}`}).cid;
+  const text=h.of?questionAnswered(h.of,h.name):h.name;  // F192b2: of several, it names its question, so the others stay open
+  it.cid=outbox('chat_to',{text,to:n,...(FD.n===n&&FD.foot&&FD.foot.text?{unsent:true}:{})},{text,key:n,say:`To ${threadTitle(n)}: ${h.name}`}).cid;
   QN.sent.set(n,it);
   moved();
+}
+/* F192d2: an option with stored tasks queues them at once (POST /queue, F192d1), with no message sent to the chat; the chat
+   gets the one line of what was queued from the server, and the toast says it now. A failure brings the card back */
+async function questionQueue(n,h,it,moved){
+  QN.sent.set(n,{...it,over:true});render(true);moved();
+  let j=null;try{const r=await fetch(tq('queue'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat:n,question:h.question,option:h.name})});j=await r.json()}catch(e){j=null}
+  if(j&&j.ok){toast(j.out);if(FD.n===n)await liveLoad();return}
+  QN.sent.set(n,{...it,over:true,back:true});QN.done.delete(questionKey(n,h.id));
+  toast(`“${h.name}” queued nothing: ${(j&&j.out)||'the run app did not answer'}`,true);
+  if(S.thread===n)questionDraw();
 }
 /* F192a2: Chat about this: the question marked above the box, and the box in focus, in the tap itself */
 function questionMark(n,ask){
@@ -98,7 +120,7 @@ function questionMark(n,ask){
   tabStore.set(QMARK_KEY,QN.mark.size?JSON.stringify([...QN.mark]):'');
 }
 function questionChat(n,id){
-  const ask=questionAsk(n);if(!ask||ask.id!==id||questionState(ask,QN.held.get(n),QN.sent.get(n))!=='ask'||Date.now()-QN.back<QUESTION_AGAIN)return;
+  const ask=questionAsk(n,id);if(!ask||questionState(ask,QN.held.get(n),QN.sent.get(n))!=='ask'||Date.now()-QN.back<QUESTION_AGAIN)return;
   questionMark(n,ask);QN.marked=Date.now();questionDraw();
   const ta=document.querySelector('[data-in]');if(ta)kbFocus(ta);
 }
@@ -118,7 +140,7 @@ function questionGo(n,text,go){
 }
 questionOn.send=questionGo;
 /* F437c: the card and its minimized line hide while the reader is scrolled up, in the history or where the terminal scrolls
-   itself. Their room stays (.qaway), so no text moves; a held answer and the mark stay */
+   itself (.qaway); B854b: they keep no room, so the text shows down to the box; a held answer and the mark stay */
 const questionAway=n=>!!n&&QN.away===n&&FD.n===n&&FD.shown&&!QN.held.has(n)&&!QN.mark.has(n);
 function questionFarNow(){
   if(!FD.shown||!FD.n)return false;
@@ -132,13 +154,17 @@ function questionPillNow(){
 }
 /* each scroll, and each draw of the session: hidden at once, back once it stayed at the bottom */
 function questionScroll(){
-  const on=questionFarNow();
+  if(QN.pin&&QN.pin!==FD.n)QN.pin='';
+  const on=!QN.pin&&questionFarNow();  // B893: a card opened from its pill stays open while the reader scrolls
   if(on||!FD.shown||QN.away!==FD.n){clearTimeout(QN.awayT);QN.awayT=0;questionAwaySet(on?FD.n:'')}
   else if(!QN.awayT)QN.awayT=setTimeout(()=>{QN.awayT=0;if(!questionFarNow())questionAwaySet('')},QUESTION_BACK);
 }
 function questionAwaySet(n){
   if(QN.away===n)return;
-  QN.away=n;questionAwayClass();
+  QN.away=n;
+  if(n){const k=questionUp(n);if(k){QN.auto.add(k);clearTimeout(QN.growT);QN.growT=0;render(true)}}  // F511: a scroll shrinks the card to its pill
+  else questionGrowSoon();
+  questionAwayClass();
   if((S.keys||TOUCH()&&FD.whole)&&questionUp(FD.n))render(true);  // the key row comes or goes with it (F437b)
   if($('pastjump'))pastJumpDraw();
 }
@@ -146,7 +172,24 @@ function questionAwaySet(n){
 function questionAwayClass(){
   const on=questionAway(FD.n), k=on?questionUp(FD.n):'', keys=!!k&&QN.keys!==k, is=`${on} ${keys}`;if(QN.cls===is)return;
   QN.cls=is;const m=document.querySelector('.main').classList;
-  m.toggle('qaway',on);m.toggle('qkeys',keys);
+  questionAwayMove(on,()=>{m.toggle('qaway',on);m.toggle('qkeys',keys)});
+}
+/* B854c: hiding and coming back slide and fade (~180ms); the room goes only once it has faded, so nothing jumps
+   while it shows; calm() (reduced motion) skips it; a new turn stops the old motion where it is */
+const QUESTION_MOVE=[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(12px)'}];
+function questionAwayMove(on,set){
+  if(QN.mv){QN.mv.cancel();QN.mv=null}
+  const c=document.querySelector('#dock .qcard:not(.qheld,.qabout,.qmin)'), o={ease:'--ease',dur:'--dur',fill:'both'};
+  if(!on){questionKeepPlace(set);const a=c&&moAnim(c,[...QUESTION_MOVE].reverse(),o);if(a){QN.mv=a;a.onfinish=()=>{a.cancel();if(QN.mv===a)QN.mv=null}}return}
+  const a=c&&moAnim(c,QUESTION_MOVE,o);if(!a)return questionKeepPlace(set);
+  QN.mv=a;a.onfinish=()=>{if(QN.mv!==a)return;QN.mv=null;questionKeepPlace(set);a.cancel()};
+}
+/* B893: the room changes under the history; the message in view stays where the reader sees it */
+function questionKeepPlace(set){
+  const el=pastUp()&&$('feedpast');if(!el||!el.getBoundingClientRect)return set();
+  const top=el.getBoundingClientRect().top, m=[...el.querySelectorAll('.msg,[data-k]')].find(x=>x.getBoundingClientRect().bottom>top), y=m&&m.getBoundingClientRect().top;
+  set();
+  if(m&&m.isConnected){const d=m.getBoundingClientRect().top-y;if(d)el.scrollTop+=d}
 }
 /* the room of a hidden card, over what stands under it: the jump button floats there */
 function questionRoom(){
@@ -154,6 +197,21 @@ function questionRoom(){
   return next?Math.max(0,next.offsetTop-c.offsetTop):0;
 }
 questionOn.scroll=questionScroll;questionOn.room=questionRoom;
+/* F511 (K27, option B): QN.auto: the questions a scroll shrank to the Decide pill. Back at the bottom the pill stays, and
+   grows into the card on a tap or after QUESTION_GROW ms still with no touch; it grows upward from where the pill
+   stands, so what is under the finger does not move */
+function questionGrowSoon(){
+  clearTimeout(QN.growT);QN.growT=0;
+  if(!QN.auto.size||QN.away)return;
+  QN.growT=setTimeout(()=>{QN.growT=0;if(QN.away||questionFarNow())return;QN.auto.clear();questionDraw()},QUESTION_GROW);
+}
+for(const t of['touchstart','pointerdown','wheel'])document.addEventListener(t,()=>{if(QN.growT)questionGrowSoon()},{passive:true,capture:true});
+document.addEventListener('click',e=>{  // before 096-dismiss.js shows it: a tap on the pill grows it now
+  const el=e.target.closest('[data-qshow],[data-qrowshow]');if(!el)return;
+  clearTimeout(QN.growT);QN.growT=0;QN.auto.clear();
+  QN.pin=FD.n||'';clearTimeout(QN.awayT);QN.awayT=0;questionAwaySet('');  // B893: the pill opens the card, and it stays open
+});
+document.addEventListener('click',e=>{if(e.target.closest('[data-qmin],[data-qrowmin]'))QN.pin=''});
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-qchat],[data-qunchat]');if(!el)return;
   if(el.dataset.qchat)return questionChat(S.thread,el.dataset.qchat);
@@ -165,4 +223,33 @@ document.addEventListener('click',e=>{
   const key=!e.detail, n=el.dataset.qundo||S.thread;
   if(el.dataset.qundo)questionUndo(n);else questionPick(n,el.dataset.q,+el.dataset.qpick);
   if(key){const b=document.querySelector('#dock [data-qundo],#dock [data-qpick]');if(b)b.focus({preventScroll:true})}  // pressed with a key: the focus stays with the card
+});
+/* F192b2: the row of several questions. ✕ dismisses one (per question id, kept as F192b's were: QN.gone); the row
+   keeps its sideways place over a redraw (QN.rowX, per chat), and the count follows the card in view */
+function questionDismiss(n,id){
+  const ask=questionAsk(n,id);if(!ask||questionAll(n).length<2||Date.now()-QN.back<QUESTION_AGAIN)return;
+  QN.gone.add(questionKey(n,id));QN.back=Date.now();
+  try{store.set(QGONE_KEY,JSON.stringify([...QN.gone].slice(-100)))}catch(e){}  // 096-dismiss.js keeps them
+  questionDraw();
+}
+function questionRowAt(r){
+  const l=[...r.children], x=r.scrollLeft, o=l.length?l[0].offsetLeft:0;
+  let i=0;l.forEach((c,j)=>{if(Math.abs(c.offsetLeft-o-x)<Math.abs(l[i].offsetLeft-o-x))i=j});
+  const t=r.parentNode&&r.parentNode.querySelector('.qcount'), s=questionCount(i,l.length);if(t&&t.textContent!==s)t.textContent=s;
+}
+function questionRowKeepSoon(n){
+  Promise.resolve().then(()=>{
+    const r=document.querySelector('#dock .qswipe');if(!r||!r.children)return;
+    const x=QN.rowX.get(n)||0;if(Math.abs(r.scrollLeft-x)>1)r.scrollLeft=x;
+    questionRowAt(r);
+  });
+}
+document.addEventListener('scroll',e=>{
+  const r=e.target;if(!r||!r.classList||!r.classList.contains('qswipe'))return;
+  QN.rowX.set(S.thread,r.scrollLeft);questionRowAt(r);
+},{capture:true,passive:true});
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-qgone]');if(!el)return;
+  questionDismiss(S.thread,el.dataset.qgone);
+  if(!e.detail){const b=document.querySelector('#dock [data-qgone],#dock [data-qpick]');if(b)b.focus({preventScroll:true})}
 });

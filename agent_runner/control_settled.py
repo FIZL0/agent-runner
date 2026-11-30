@@ -18,7 +18,8 @@ control server) are not told; the needs guide has every session re-read an item 
 Repeats (B812): an event like the last one of its item (same `what`, author and reason) is not told again to a session
 told in the last AGAIN s, and takes the place of one still waiting for it: one line. Another event of the item between
 them, also the session's own, ends that. After a told edit, one that says something else is still told. An edit of only
-`--files` or `--pri` records nothing. Known, not handled: a slot's edit in its unmerged worktree is told at once, so
+`--files` or `--pri` records nothing. F209b: a drop, confirm or approve the person sent from the run page, the TUI or a
+pick link (`by_person`) closes the chats about it in place of the line, unless `keep_why` keeps one open. Known, not handled: a slot's edit in its unmerged worktree is told at once, so
 the plan on main may not show it yet when the session re-reads the item.
 
 The control modules are imported in the functions: `plan` uses the first half from sessions with no run."""
@@ -55,6 +56,8 @@ VERBS = {'drop': 'was dropped', 'change': 'was changed', 'edit': 'was changed', 
          'unshelve': 'was put back under Needs you', 'restore': 'was restored', 'unblock': 'was reopened',
          'tick': 'was ticked'}
 NO_REASON = ('tick', 'restore', 'edit')  # what follows the id there is no reason
+CLOSES = ('drop', 'confirm', 'approve')  # F209b: settled for good: the person's closes the chats about it
+PERSON_BY = 'the person in the run app'  # BY_ENV of the run page, the TUI and a pick link (ui_model._run)
 _SEEN: dict[str, tuple] = {}
 
 
@@ -79,6 +82,12 @@ def author(c) -> dict:
     return {'by': os.environ.get(BY_ENV, ''), 'n': 0, 'sid': ''}
 
 
+def by_person(c) -> bool:
+    """F209b: this command is the person's, sent from the run page, the TUI or a pick link: no chat's, agent's or run's."""
+    who = author(c)
+    return not who['n'] and who['by'] == PERSON_BY
+
+
 def save(f: Path, d) -> None:
     tmp = f.with_suffix('.tmp')
     tmp.write_text(json.dumps(d), encoding='utf-8')
@@ -86,9 +95,10 @@ def save(f: Path, d) -> None:
 
 
 def record(c, ids, what: str, reason: str = '', who: dict | None = None, at: float = 0.0,
-           said: str = '') -> None:
+           said: str = '', closes: bool = False) -> None:
     """Leave one event for the run: item `ids[0]` (the others name the same item) `what` ('was dropped'). Nothing
-    without a control session to tell. `said`: the command's words, whole, to know a repeat by.
+    without a control session to tell. `said`: the command's words, whole, to know a repeat by. `closes` (F209b):
+    the person settled it for good outside a chat, so the chats about it close in place of being told.
     Never stops the command that settled it."""
     try:
         if not any(c.notes().glob('control*.pid')):
@@ -99,7 +109,7 @@ def record(c, ids, what: str, reason: str = '', who: dict | None = None, at: flo
         save(folder(c) / f'{time.time_ns()}-{os.getpid()}.json',
              {'ids': list(dict.fromkeys(x for x in ids if x)), 'what': what, 'reason': reason,
               'said': hashlib.sha256(said.encode()).hexdigest()[:16] if said else '',
-              'at': at or time.time(), **(author(c) if who is None else who)})
+              'at': at or time.time(), **(author(c) if who is None else who), **({'closes': True} if closes else {})})
     except (OSError, AttributeError):
         pass
 
@@ -173,7 +183,7 @@ def noting(c, a, todo, run):
     rc = run()
     if not rc and (needed or a.cmd != 'tick'):  # an ordinary tick says nothing
         record(c, ids, VERBS[a.cmd], '' if a.cmd in NO_REASON else ' '.join(getattr(a, 'rest', None) or []),
-               said='\n'.join(said))
+               said='\n'.join(said), closes=a.cmd in CLOSES and by_person(c))
     return rc
 
 
@@ -241,10 +251,10 @@ def about(n: int, sid: str, f: dict) -> set[str]:
     """The items control session `n` is about: what its title starts with, what it was opened from, and
     the concepts and DECIDEs it filed itself (`filed`)."""
     from agent_runner import control as K, state
-    from agent_runner.control_names import person_name
+    from agent_runner.control_misc import person_name
     title = person_name(n, f.get('title', '')) or (f.get('title', '') if K.control_renamed({'title': f.get('title', '')}, n)
                                                    else K.control_given(n))
-    return {x for x in (title_id(title, state.ROOT.name), f.get('opened', ''),
+    return {x for x in (title_id(title, K.run_label()), f.get('opened', ''),
                         *filed_ids(state.C, sid)) if x}
 
 
@@ -359,6 +369,16 @@ def step(f: Path, now: float) -> None:
             not_told(f, ev, sid)
             continue
         began = state.C.notes(f'control{n}.pid').stat().st_mtime
+        if ev.get('closes') and 'keep' not in to:  # F209b
+            why = keep_why(n, sid, fx, ev)
+            if why is None:  # a turn under way: looked at again when it ends
+                continue
+            if not why and close_chat(n, sid, to['id'], ev, lambda: (ev['to'].pop(sid), save(f, ev))):
+                continue
+            why = why or 'it could not be closed'
+            ev['to'][sid] = to = {**to, 'keep': why}
+            save(f, ev)
+            state.log(f'control {n}: kept open, {to["id"]} {ev["what"]} but {why}')
         if fx.get('dialog') or H.holds(sid) or now - began < H.HELD_SETTLE[0 if K.remote_on() else 1]:
             continue
         del ev['to'][sid]
@@ -374,6 +394,53 @@ def step(f: Path, now: float) -> None:
         save(f, ev)
     else:
         f.unlink(missing_ok=True)
+
+
+def keep_why(n: int, sid: str, fx: dict, ev: dict) -> str | None:
+    """F209b: why chat `n` (session `sid`, its `facts` `fx`) stays open though the person settled event `ev`'s item
+    for good: '' when nothing keeps it, None while a turn is under way (looked at again when it ends). The keep
+    reasons are `control_verdict`'s, and a take it runs or another item it is about still under Needs you."""
+    from agent_runner import control as K, control_held as H, pitch, plan as P, sched, state, taken_by
+    st = K.control_state(K.entries(sid, skip_bad=True))
+    if K.control_renamed(st, n):
+        return 'renamed by the person'
+    if st['last'] == 'tool':
+        return None
+    if st['last'] != 'claude':
+        return 'the person spoke last' if st['last'] == 'person' else 'no turn yet'
+    if st['running']:
+        return f'{len(st["running"])} background task(s) still running'
+    if K.decide_question(st['text']):
+        return 'its last message asks another DECIDE'
+    if fx.get('dialog'):
+        return 'a question dialog is up'
+    if H.holds(sid):
+        return 'a message is held'
+    if any(taken_by.chat(state.C, d, [n]) == n for d in sched.taken().values()):
+        return 'a take of it runs'
+    if others := about(n, sid, fx) - set(ev['ids']):
+        asks = [*P.asks(state.C.todo), *pitch.rows(state.C)]
+        if waiting := sorted(others & {i for a in asks for i in (a[1], a[2]) if i}):
+            return f'it is about {", ".join(waiting)} too, still waiting'
+    return ''
+
+
+def close_chat(n: int, sid: str, tid: str, ev: dict, mark) -> bool:
+    """F209b: end chat `n`: its process ends, its transcript stays (Resume brings it back, it is listed as closed).
+    `mark` is run first, so a restarted run closes nothing twice. False when its process is not known: not closed."""
+    from agent_runner import control_misc, control_harness, plat, state
+    pidf = state.C.notes(f'control{n}.pid')
+    try:
+        pid = int(pidf.read_text(encoding='utf-8').split()[0])
+    except (OSError, ValueError, IndexError):
+        return False
+    mark()
+    plat.terminate(pid)
+    pidf.unlink(missing_ok=True)
+    control_misc.idle_closed(n, sid, time.time())
+    state.log(f'control {n}: closed, {tid} {ev["what"]} by the person (transcript kept: '
+              f'{control_harness.resume_hint(sid)})')
+    return True
 
 
 # --- what left Needs you with no event ---------------------------------------------------------------------------
@@ -446,3 +513,39 @@ def outcome(tid: str) -> tuple[str, str]:
             return ('was shelved', '') if any(tid in (a[1], a[2]) for a in P.asks(state.C.todo, all=True)) else \
                 ('no longer waits on the person', '')
     return 'no longer waits on the person', ''
+
+
+def several_questions(rows: list, ask: dict | None) -> list[tuple[dict, str]]:
+    """F192b1b: (its `chat_question.asks_of` entry, its DECIDE question as written) of each question the answer that
+    holds open question `ask` ends on, when it ends on more than one; [] otherwise."""
+    from agent_runner import chat_question
+    from agent_runner.control import message_text
+    said = ask and next((d for d in reversed(rows) if isinstance(d, dict) and d.get('type') == 'assistant'
+                         and d.get('uuid') == ask['id']), None)
+    if not said:
+        return []
+    text = message_text(said)
+    qs, asks = chat_question.decide_questions(text), chat_question.asks_of(text, ask['id'], bare=True)
+    return list(zip(asks, qs)) if len(qs) > 1 and len(asks) == len(qs) else []
+
+
+def to_file(rows: list, sid: str, q: str) -> tuple[list[str], list[tuple[dict | None, str]]]:
+    """F192b1b: (the items that still ask them, the (ask, question) left to file) of the questions open in transcript
+    entries `rows` of session `sid`; `q` the question as `control_verdict` read it, for an answer with one."""
+    from agent_runner import chat_question
+    ask = chat_question.ask(rows)
+    asks = several_questions(rows, ask or chat_question.ask(rows, bare=True)) or [(ask, q)]
+    waits = chat_question.needs(sid) if any(a for a, _ in asks) else {}
+    have = [t for a, _ in asks if a and (t := waits.get(a['id']))]
+    return have, [(a, x) for a, x in asks if not (a and waits.get(a['id']))]
+
+
+def questions_filed(c, todo, new: list, sid: str, n: int, rows: list) -> None:
+    """F192b1b: the items `new` [(id, ask, question)] were committed: each knows its question (`filed_question`)."""
+    from agent_runner import control_ask, plan as P
+    waiting = {a[1]: a[3] for a in P.asks(todo, all=True)}
+    for tid, a, x in new:
+        control_ask.filed(tid, sid, x, rows, n)  # B809b: after the commit, as a block takes the ask file away
+        filed(c, [tid], {'n': n, 'sid': sid})  # F209a: reopened, it is about its question
+        if a and (what := waiting.get(tid, '')):
+            filed_question(c, sid, tid, a['id'], what)

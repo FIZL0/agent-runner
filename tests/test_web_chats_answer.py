@@ -81,8 +81,7 @@ def test_answer_button_b138(tmp: Path) -> None:
 def test_pick_f138(tmp: Path) -> None:
     """F138: an option button's /pick link answers the item with no AI session and no page token: a good code
     confirms it (`plan confirm ID "go with B: <its name>"`) and is burnt; a reused, wrong or missing code is
-    refused, and so is an item settled already. pick-links prints one link per option, with no token in them;
-    with no https address it says so and prints none."""
+    refused. C40b: a concept's link changes nothing and says to pick in Concepts."""
     import io
     from contextlib import redirect_stderr, redirect_stdout
     from agent_runner import cmds, plan as P
@@ -96,26 +95,8 @@ def test_pick_f138(tmp: Path) -> None:
     copy = S.C.notes('concepts', f'{cid}.html')
     copy.parent.mkdir(parents=True, exist_ok=True)
     copy.write_text('<h1>Menu</h1><h2>A: tabs</h2><p>x</p><h2>B: drawer (recommended)</h2><p>y</p>', encoding='utf-8')
-    out, err = io.StringIO(), io.StringIO()
-    with mock.patch.object(W, 'tailscale_https_urls', https), mock.patch.object(cmds, 'init', lambda: None), \
-            redirect_stdout(out):
-        rc = cmds.cmd_pick_links([cid, 'A,B,C'])
-    eq(rc, 0, 'pick-links prints the links')
-    lines = out.getvalue().split()
-    eq(len(lines), 6, 'one link per option')
-    eq([lines[0], lines[2], lines[4]], ['A', 'B', 'C'], 'each line names its option')
-    link = lines[3]
-    check(link.startswith(f'https://box.tail.ts.net:8771/pick?id={cid}&k=') and link.endswith('&o=B'),
-          'a link is the run page https base /pick?id&k&o', link)
-    check(token not in out.getvalue() and 't=' not in out.getvalue(), 'no page token in the links', out.getvalue())
-    code = re.search(r'&k=([^&]+)', link)[1]
-    eq(json.loads(W.pick_file(cid).read_text())['code'], code, 'the code is kept in .runner/pick-codes')
-    check(code != token, 'the code is not the page token')
-    with mock.patch.object(W, 'tailscale_https_urls', lambda port, t: []), mock.patch.object(cmds, 'init', lambda: None), \
-            redirect_stdout(out), redirect_stderr(err):
-        rc = cmds.cmd_pick_links([cid, 'A,B'])
-    eq(rc, 1, 'no https address: no links')
-    check('no https address' in err.getvalue(), 'and it says so', err.getvalue())
+    code = W.pick_code(cid)
+    link = f'/pick?id={cid}&k={code}&o=B'
     ran = []
     srv = W.serve(token, 0, '127.0.0.1', snap=lambda: {})
     base = f'http://127.0.0.1:{srv.server_address[1]}'
@@ -133,26 +114,56 @@ def test_pick_f138(tmp: Path) -> None:
         srv.stop()
     eq((c1, c2), (403, 403), 'a wrong code, or the page token, is refused')
     check(b'unknown' in wrong, 'and says the link is unknown', wrong)
-    eq(c3, 200, 'the good code answers')
-    eq(ran, [['plan', 'confirm', cid, 'go with B: drawer']], 'it runs plan confirm with the option name')
-    check(b'Approved B (drawer)' in ok and f'the run starts {build}'.encode() in ok, 'and says what it did', ok)
-    eq(c4, 409, 'the code is burnt: a second tap is refused')
-    check(b'used already' in again, 'and says it was used', again)
-    check(json.loads(W.pick_file(cid).read_text()).get('used'), 'the code file is marked used')
-    # an item settled already
-    P.block('F1', 'DECIDE: which colour', todo=S.C.todo)
-    code1 = W.pick_code('F1')
-    with mock.patch.object(U, 'need_label', lambda tid: ''):
-        eq(W.pick('F1', 'A', code1)[0], 409, 'an item settled already is refused')
-    eq(W.pick_code('F1'), code1, 'an unused code is kept for the next links')
-    with mock.patch.object(U, 'RUN', [fake_run]):
-        eq(W.pick('F1', 'A', code1)[0], 200, 'a DECIDE answers too')
-    eq(ran[-1], ['plan', 'confirm', 'F1', 'go with A'], 'with its option')
-    check(W.pick_code('F1') != code1, 'once used, new links get a new code')
-    eq(W.pick('../x', 'A', code1)[0], 403, 'a bad id is unknown')
+    eq(c3, 410, 'C40b: an old concept link answers with a short page')
+    check(b'pick in Concepts' in ok, 'saying to pick in Concepts', ok)
+    eq(ran, [], 'and changes nothing')
+    eq(c4, 410, 'again')
+    check(not json.loads(W.pick_file(cid).read_text()).get('used'), 'the code is not burnt')
+    eq(W.pick('../x', 'A', code)[0], 403, 'a bad id is unknown')
     eq(W.pick('F1', '', '')[0], 403, 'no code: unknown')
     off.stop()
 
 
+def test_option_queue_f192d1(tmp: Path) -> None:
+    """F192d1: /live gives each option's count of stored tasks; POST /queue adds the chosen option's tasks once, a
+    double tap adds nothing, one chat line says what was queued, and nothing goes to Claude."""
+    from agent_runner import option_tasks, session_now
+    from agent_runner import plan as P
+    fake_repo(tmp)
+    q = 'Which board layout should the run app use?'
+    option_tasks.store(q, {'Wide': [['F', 'wide board', '--files', 'a.py'], ['T', 'wide board tests']], 'Narrow': []}, 'q1')
+    ask = {'id': 'x1', 'question': q, 'options': [{'name': 'Wide', 'rec': True}, {'name': 'Narrow', 'rec': False}]}
+    added = []
+
+    def no_send(text):
+        raise AssertionError(f'a tap reached Claude: {text!r}')
+    token = W.web_token()
+    srv = W.serve(token, 0, '127.0.0.1', snap=lambda: {})
+    base = f'http://127.0.0.1:{srv.server_address[1]}'
+    try:
+        with mock.patch.object(session_now, 'live', lambda n: {'ok': True, 'ask': ask, 'asks': [ask]}), \
+                mock.patch.object(P, 'main', lambda a: added.append(a) or 0), \
+                mock.patch.object(U, 'SEND', [no_send]):
+            code, live = get(f'{base}/live/c3?t={token}')
+            live = json.loads(live)
+            body = {'chat': 'c3', 'question': q, 'option': 'Wide'}
+            c1, one = post(f'{base}/queue?t={token}', body)
+            c2, two = post(f'{base}/queue?t={token}', body)
+            c3, bad = post(f'{base}/queue?t={token}', {'chat': 'nope', 'question': q, 'option': 'Wide'})
+    finally:
+        srv.stop()
+    eq(code, 200, '/live answers')
+    eq(live['ask']['tasks'], {'Wide': 2}, 'the counts: an option without tasks is left out')
+    eq(live['asks'][0]['tasks'], {'Wide': 2}, 'each of asks too')
+    eq((c1, one['ok'], one['queued']), (200, True, 2), 'a tap queues the tasks')
+    eq(len(added), 2, 'both added')
+    eq((c2, two['ok']), (200, False), 'a double tap adds nothing')
+    eq(len(added), 2, 'still two')
+    eq(bad['ok'], False, 'not a chat: refused')
+    lines = U.queued_lines('c3')
+    eq(len(lines), 1, 'one chat line')
+    check('queued 2 tasks' in lines[0]['text'] and 'wide board' in lines[0]['text'], 'it says what was queued', lines)
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_answer_button_b138), in_tmp(test_pick_f138)]))
+    raise SystemExit(report([in_tmp(test_answer_button_b138), in_tmp(test_pick_f138), in_tmp(test_option_queue_f192d1)]))

@@ -82,7 +82,8 @@ def no_session(name: str) -> dict:
     """F114: why session `name` has no terminal to show (`mode` 'none'): `live` (it runs), its claude.ai/code `link`
     whether it can be resumed, and `why` not (F406g)."""
     if not re.fullmatch(r'[cs]\d+', name):
-        return {'ok': False, 'mode': 'none', 'live': False, 'out': f'{name} is not a session.', 'link': '', 'resume': False}
+        return {'ok': False, 'mode': 'none', 'live': False, 'out': f'{name} is not a session.', 'link': '', 'resume': False,
+                'look': session_frame.session_look()}  # B903: drawn on the terminal's ground, not the page's white
     live, sid = session_live(name), resumable(name)
     if live and name[0] == 's' and headless(name):
         out = f'{name} runs headless ([run] engine = "stream"), so it has no terminal to show. Messages still reach it.'
@@ -94,7 +95,8 @@ def no_session(name: str) -> dict:
         out = f'{name} is not up, so there is no session to show.'
     why = why_not_resumed(sid)
     link = U._bridge_link(sid or U.session_sid(name))
-    return {'ok': False, 'mode': 'none', 'live': live, 'out': out, 'link': link, 'resume': bool(sid) and not live and not why, 'why': why}
+    return {'ok': False, 'mode': 'none', 'live': live, 'out': out, 'link': link, 'resume': bool(sid) and not live and not why, 'why': why,
+            'look': session_frame.session_look()}
 
 
 def resume_chat(chat: str) -> dict:

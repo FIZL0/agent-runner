@@ -22,7 +22,7 @@ QUEUE_TODO = """# TODO
 ## Now
 
 ### Next
-- [ ] **F1** Board page for the run | files: a.py
+- [ ] **F1** Board page for the run | files: a.py | size: simple
 - [ ] **F66** Run page: lazygit layout on web | files: w.py
 - [ ] **B2** Fix the merge retry | files: b.py | after: B109
 - [ ] **F67** Terminal pane per slot | files: t.py | after: F66
@@ -76,11 +76,15 @@ def test_snapshot(tmp: Path) -> None:
     eq(sorted(needs), ['D3', 'F4'], 'Needs you: the decide and the concept')
     eq((needs['D3']['label'], needs['D3']['url']), ('DECIDE', 'https://claude.ai/artifact/abc'), 'decide with link')
     check(needs['D3']['ask'], 'an ask in plain words', needs['D3'])
+    item = snap['concepts'][0].pop('item', {})
+    eq((item.get('label'), item.get('news'), needs['F4'].get('news')), ('CONCEPT', 'new', 'new'),
+       'F197b1: the concept carries its Needs you item, New on both')
     eq(snap['concepts'], [{'id': 'F4', 'concept': 'K5', 'title': 'lazy layout',
                            'url': 'https://claude.ai/artifact/k5', 'copy': '',
                            'lead': U.concept_chat_text({'concept': 'K5', 'title': 'lazy layout',
                                                         'url': 'https://claude.ai/artifact/k5'}),
-                           'acts': ['concept_chat', 'concept_drop']}], 'concept with its page link')
+                           'acts': ['concept_chat', 'concept_drop'], 'version': '0-', 'news': 'new',
+                           'news_words': ''}], 'concept with its page link, New: never opened (F197a)')
     eq(snap['log'], [f'=== 2026-11-21T10:{i:02d}:00 line {i}' for i in range(25, 30)], 'run log tail')
     rel, = snap['releases']
     eq(snap['release'], 'release: ' + rel['text'] + rel['note'], 'release line: the one row (F185)')
@@ -195,6 +199,7 @@ def test_queue_rows(tmp: Path) -> None:
         'D5': 'blocked', 'V6': 'after', 'V5': 'ready', 'F8': 'after', 'F83': 'parked'},
        'state: running sN Nm, ready, after (an open task ahead), critical, blocked ([~]), parked (B118)')
     eq(q['F83']['pri'], 'later', 'B118: a task under Parked is level later')
+    eq((q['F1'].get('size'), q['F66'].get('size')), ('simple', None), 'F485: a sized task carries its size; others none')
     check(all(q[t]['state'].split()[0] in U.QUEUE_STATES for t in q), 'every state is one of QUEUE_STATES')
 
 

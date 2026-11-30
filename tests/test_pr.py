@@ -456,7 +456,20 @@ def test_parts_apart(tmp: Path):
         eq([x['head'] for x in gh.prs], ['pr/P5'], 'it opens once no part is missing')
 
 
-TESTS = [test_refusals, test_approve, test_opens, test_no_main, test_styles, test_left_over, test_second_group, test_main_held, test_not_ready,
+def test_reviewer(tmp: Path):
+    print('F547: [git] pr_reviewer names who reviews the pull request; nothing lands')
+    repo, origin, gh = make(tmp, 'rev', extra='pr_reviewer = "@alice"\n')
+    start = git(origin, 'rev-parse', 'main')
+    with using(gh):
+        eq(work(repo, 'F1', 'a.py'), False, 'it waits for a person')
+        eq(len(gh.prs), 1, 'one pull request')
+        a = gh.prs[0]['argv']
+        check('--reviewer' in a and a[a.index('--reviewer') + 1] == 'alice', 'alice is asked to review', a)
+        eq(git(origin, 'rev-parse', 'main'), start, 'main did not move')
+    check(not any(c[:2] == ('pr', 'merge') for c in gh.calls), 'the runner never merges')
+
+
+TESTS = [test_reviewer, test_refusals, test_approve, test_opens, test_no_main, test_styles, test_left_over, test_second_group, test_main_held, test_not_ready,
          test_main_moved, test_parts, test_parts_apart]
 
 if __name__ == '__main__':

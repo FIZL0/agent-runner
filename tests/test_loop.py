@@ -265,10 +265,40 @@ def test_stop_ends_own_b144():
     held.close()
 
 
+def test_stall_acted_b907():
+    print('B907: a lane head stalled past the limit is ended, logged, and blocked once reaped')
+    said: list = []
+    run = new_run()
+    run.procs[1], run.running[1] = (111, 'sid1', 0), ('B514b', '', set(), set())
+    ended: list = []
+    clock = [1000.0]
+    with ExitStack() as st:
+        stubs(st, said, stalled='no transcript activity for 10 min at a prompt', finished_mark=None)
+        st.enter_context(mock.patch.object(loop.stall_act.plat, 'terminate', ended.append))
+        st.enter_context(mock.patch.object(loop.stall_act.time, 'time', lambda: clock[0]))
+        st.enter_context(mock.patch.object(loop.stall_act, 'log', lambda msg, *a, **k: said.append(msg)))
+        run.watch_stall(1)
+        check(any('looks stalled' in s for s in said), 'stall said once')
+        run.watch_stall(1)
+        eq(ended, [], 'not acted on before the limit')
+        clock[0] += 2 * run.stall
+        run.watch_stall(1)
+        eq(ended, [111], 'ended at the limit')
+        check(any('B514b stalled' in s and 'blocking' in s for s in said), 'the act is logged')
+        blocked: list = []
+        st.enter_context(mock.patch.object(loop.stall_act, 'block_stalled', lambda tid, b: blocked.append(tid) or True))
+        loop.stall_act.block_pending(run)
+        eq(blocked, [], 'not blocked while its session is not reaped')
+        run.running.pop(1)
+        loop.stall_act.block_pending(run)
+        eq(blocked, ['B514b'], 'blocked once reaped')
+        check(any('B514b blocked' in s for s in said), 'the block is logged')
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as t:
         R.init(make(Path(t)))
-        return report([test_state, test_reap, test_answered_ask_and_tell, test_reap_finish_and_ask, test_fill, test_end, test_stop_now_tick, test_stop_ends_own_b144])
+        return report([test_state, test_reap, test_answered_ask_and_tell, test_reap_finish_and_ask, test_fill, test_end, test_stop_now_tick, test_stop_ends_own_b144, test_stall_acted_b907])
 
 
 if __name__ == '__main__':

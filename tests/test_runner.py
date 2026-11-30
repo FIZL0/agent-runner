@@ -147,8 +147,10 @@ def test_picking(repo: Path):
     try:
         eq(R.pick({}, set(), 'main')[0], 'T5',
            "another runner's live claim on T1 holds its files, section and dependants here too")
-        R.plansync.claims = lambda c: {'T1': Claim('elsewhere:/x', time.time() - 4 * 3600, 'ian@desk')}
+        R.plansync.claims = lambda c: {'T1': Claim('elsewhere:/x', time.time() - 100 * 60, 'ian@desk')}
         eq(R.pick({}, set(), 'main')[0], 'T2', "a stale claim (a crashed run's) holds only its own task")
+        R.plansync.claims = lambda c: {'T1': Claim('elsewhere:/x', time.time() - 4 * 3600, 'ian@desk')}
+        eq(R.pick({}, set(), 'main')[0], 'T1', 'a claim past TAKEOVER holds nothing: its task is picked (B857)')
         R.plansync.claims = lambda c: {'S9': Claim('elsewhere:/x', time.time(), 'ian@desk', '0.14.0', 1.0,
                                                    frozenset({'a.py'}))}
         check(R.pick({}, set(), 'main')[0] not in ('T1', 'T3'),
@@ -633,7 +635,8 @@ def gate_limit_b186(tmp: Path):
     d = at_limit('T3')
     (d / 'BROKEN').unlink()
     r = run(d, 'done', 'T3', 'T3: work', '--blocked', 'test_x fails: needs a fixture')
-    check(r.returncode == 0 and 'blocked T3' in r.stdout, 'any other why still blocks at the limit', r.stdout + r.stderr)
+    check(r.returncode == 0 and 'marked done, not blocked' in r.stdout,
+          'B879: any other why whose gate then passes ends done, not blocked', r.stdout + r.stderr)
     R.init(repo)
     has(R.prompt_for('T2', 1, 1, d, 'main'), r'never to have a finished task marked done',
         'the brief says what CONFIRM is not for')
@@ -1051,7 +1054,7 @@ def test_utf8_streams():
 def test_background(repo: Path):
     print('bare agent-runner: the run as a detached process, its slots hidden, on every OS')
     R.init(repo)
-    eq(R.background_argv()[-1], 'run', 'C26: the run, its slots hidden, as every run is')
+    eq(R.background_argv()[-2:], ['run', '--force'], 'C26: the run, its slots hidden; B897: past the caps')
     with mock.patch.dict(os.environ, {'CLAUDE_CODE_CHILD_SESSION': '1', 'CLAUDE_CODE_SESSION_ID': 's1',
                                       'CLAUDE_CODE_MESSAGING_TOKEN': 't', 'CLAUDE_CONFIG_DIR': '/c'}):
         R.drop_session_env()
@@ -1114,7 +1117,7 @@ def test_remote_auto(tmp: Path):
         else:
             check(ok, f'[run] remote = {v} is accepted ({got!r})')
     (repo / 'runner.toml').write_text('[run]\n', encoding='utf-8')
-    eq(config.Config(repo).run['remote'], 'auto', "remote defaults to 'auto'")
+    eq(config.Config(repo).run['remote'], False, 'remote defaults to false')
 
     rc = tmp / 'remote-auto-claude'
     rc.mkdir()
@@ -1175,8 +1178,8 @@ def test_remote_auto(tmp: Path):
         check(R.PRESENCE_ENV not in R.env_vars(R.slot_env(2)), 'a local slot has none')
         check('agentPushNotifEnabled' not in R.agent_flags('sid-q', 'opus', 30)[-1], 'nor the settings')
     with mock.patch.dict(R.C.run, {'remote_slots': 'always', 'silent': False}):
-        check(R.PRESENCE_ENV not in R.env_vars(R.slot_env(2)), 'silent = false: a remote slot has no presence file')
-        check('agentPushNotifEnabled' not in R.agent_flags('sid-q', 'opus', 30)[-1], 'nor the push settings')
+        check(R.PRESENCE_ENV in R.env_vars(R.slot_env(2)), 'F564: silent = false still leaves a remote slot quiet')
+        check('agentPushNotifEnabled' in R.agent_flags('sid-q', 'opus', 30)[-1], 'and its push tool off')
     # C20: [run] silent is true or false, default false; the quiet launch's 'launch' reads as false, said once
     for v, want in (('true', True), ('false', False)):
         (repo / 'runner.toml').write_text(f'[run]\nsilent = {v}\n', encoding='utf-8')
@@ -1194,7 +1197,7 @@ def test_remote_auto(tmp: Path):
     except SystemExit as e:
         check('silent' in str(e), 'silent = "yes" is refused', str(e))
     with mock.patch.dict(R.C.run, {'remote_slots': 'always', 'silent': False}):
-        check(R.PRESENCE_ENV not in R.env_vars(R.slot_env(2)), 'silent = false (the default): no presence file')
+        check(R.PRESENCE_ENV in R.env_vars(R.slot_env(2)), 'F564: a slot is quiet whatever [run] silent says')
 
 
 def test_control_server_old_agent(repo: Path, tmp: Path):
@@ -1999,7 +2002,7 @@ def test_tell_running(repo: Path):
     R.init(repo)
     git(repo, 'checkout', '-q', 'main')
     todo = repo / 'plan/TODO.md'
-    todo.write_text(todo.read_text().replace('### Stretch', '- [ ] **G1** the told | files: tl1.py\n\n### Stretch'))
+    todo.write_text(todo.read_text().replace('### Stretch', '- [ ] **G1** the told | files: tl1.py\n- [ ] **G2** the quiet | files: tl2.py\n\n### Stretch'))
     git(repo, 'commit', '-qam', 'plan: G1')
     git(repo, 'push', '-q', 'origin', 'main')
     lock = R.plat.lock(R.C.notes('run.lock'))  # this test stands in for the run that is up
@@ -2060,6 +2063,23 @@ def test_tell_running(repo: Path):
         eq(out.strip(), 'told s1 (G1)', 'it prints told')
         has(calls[0][1] if calls else '', r'look at the gate log first$', 'the agent reads the note')
         eq(todo.read_text(encoding='utf-8'), before, 'the plan is not edited')
+
+        # --- F512: note on a running task also tells its slot ---
+        calls.clear()
+        p = plan_cmd('note', 'G1', 'the logs are in /tmp')
+        check(asked(tells, 'G1'), 'plan note leaves a tell request')
+        R.tells(procs, running)
+        out, err = p.communicate(timeout=60)
+        check(p.returncode == 0, 'plan note goes through', err)
+        eq(out.strip(), 'noted G1; told s1 (G1)', 'it prints noted and told')
+        has(calls[0][1] if calls else '', r'the logs are in /tmp$', 'the agent reads the note')
+        has(todo.read_text(encoding='utf-8'), r'— the logs are in /tmp', 'the note is in the plan')
+
+        # --- F512: note on a task no slot runs: no request ---
+        r = run(repo, 'plan', 'note', 'G2', 'hello')
+        check(r.returncode == 0, 'note on a task not running goes through', r.stderr)
+        eq(r.stdout.strip(), 'noted G2', 'it prints only noted')
+        eq(R.tell_requests(), {}, 'no request left for the run')
 
         # --- tell on a task no slot runs: an error, no request ---
         r = run(repo, 'plan', 'tell', 'G9', 'hello')
@@ -2724,6 +2744,15 @@ def test_prompt_and_hooks(repo: Path):
     check(f'`{R.C.command} done <ID> "<commit message>"`' in head, 'it says <ID> where the id goes')
     check(p2.rstrip().endswith(R.brief_for('T2', repo).rstrip()), 'the task\'s brief comes last')
     check(p2.index('Project policies:') < p2.index('The task\'s brief'), 'after its policies')
+    # B869: a worktree on a base older than the task (its plan has no line for it) still gets the full brief
+    old = repo.parent / f'{repo.name}-b869'
+    if not old.exists():
+        subprocess.run(['git', '-C', str(repo), 'worktree', 'add', '-q', '--detach', str(old)], check=True)
+    (old / 'plan').mkdir(parents=True, exist_ok=True)
+    (old / 'plan' / 'TODO.md').write_text('# TODO\n', encoding='utf-8')
+    b = R.brief_for('T2', old)
+    check('produced nothing' not in b and b.strip() == R.brief_for('T2', repo).strip(),
+          'a session in a worktree whose plan lacks its task gets the main plan\'s brief', b[:300])
     cmd = R.agent_cmd('hi', 'sid', 'opus', 90, 'slot1')
     has(cmd, r'--stop-hook --idle 90', 'the agent command carries the idle Stop hook')
     big = 'x' * 40000  # a long brief
@@ -6586,7 +6615,7 @@ def test_progress_and_release(repo: Path):
     check(line.startswith(f'merged {want} in the last 2h · '), 'the line carries merges_since over the window '
           '(test_merged_count_b78 checks the count itself)', line)
     left, blocked = R.tasks_left(P.lines(R.C.todo))
-    check(f'· {left} task' in line and (f'({blocked} blocked)' in line) == bool(blocked), 'and the TODO\'s counts', line)
+    check(f'· {left} task' in line and 'blocked)' not in line, 'and the TODO\'s counts, split into groups (F440)', line)
     eq(R.progress_line('yesterday', now).split(' · ')[0].split(' ', 2)[2], 'since yesterday', 'yesterday counts from its midnight')
     text = R.status_text(False, {}, [], {}, 0.0, progress=line + '\nrelease: waits on 2 of 4 tasks (T5)')
     eq(text.splitlines(), ['no run is up', line, 'release: waits on 2 of 4 tasks (T5)'], 'status: right under the run line')
@@ -6719,8 +6748,8 @@ def test_control_push_when_asked():
     from agent_runner.guide import CONTROL
     text = ' '.join(control_text().split())
     part = text.split('Push what the person asked to hear', 1)[-1].split(' - ', 1)[0]
-    check('Push what the person asked to hear' in text and 'PushNotification' in part
-          and 'ToolSearch `select:PushNotification`' in part, 'the brief says to push, loading the tool via ToolSearch', part)
+    check('Push what the person asked to hear' in text and 'notify "<line>"' in part
+          and 'PushNotification' not in part, 'F540: the brief says to push with run notify', part)
     check('subagent' in part and 'take' in part and 'no Monitor sees those' in part,  # B98: worded shorter
           'a "notify me" ask on its own background work (subagent, take) is pushed when it reports', part)
     check('finished or got stuck' in part and 'needs them' in part and 'not written for a few minutes' in part,
@@ -6900,7 +6929,7 @@ def test_release_push(repo: Path):
         git(repo, 'reset', '-q', '--hard', base)
     text = ' '.join(control_text().split())
     part = text.split('"notify me when X"', 1)[-1].split(' - ', 1)[0]
-    check('"notify me when X"' in text and 'since --follow' in part and 'PushNotification' in part
+    check('"notify me when X"' in text and 'since --follow' in part and 'notify "<line>"' in part
           and 'stop that Monitor' in part and 'say back in one line what you will watch for' in part,
           'the control brief covers "notify me when": watch, push once, stop, and say what it watches for', text)
 
@@ -6941,6 +6970,7 @@ def test_setup(tmp: Path):
 
     with mock.patch.object(S, 'launch', lambda r, text: launched.append((r, text)) or 0), \
             mock.patch.object(S, 'no_claude', lambda r: ''), \
+            mock.patch.object(S, 'open_chat', lambda r, text: None), \
             mock.patch.object(S, 'ask', lambda q: launched.append(('asked', q)) or False):
         eq(setup([]), 0, 'setup on a dirty repo')
         name = f'runner-setup-backup-{datetime.date.today().isoformat()}'

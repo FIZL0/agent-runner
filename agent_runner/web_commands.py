@@ -91,11 +91,17 @@ def slash_commands(session: str = '') -> list[dict]:
     session's own skills first (/run /since /follow /control /pause /stop /slots, as guide.control_skills writes
     them), then the agent CLI's built-ins (/clear /compact …), then the project's and the person's own skills and
     commands (`.claude/skills`, `.claude/commands`), each name once. F170: then the skills `session`'s own transcript lists,
-    plugin and bundled ones too. F406g: none on the harness loop, which takes no slash commands."""
+    plugin and bundled ones too. F539: on the harness loop, the ones its brief teaches it (chat_commands.menu)."""
     try:
         from agent_runner import control_harness
+        from agent_runner.control import CONTROL_SKILL, control_cmd
         if control_harness.harness_session(U.session_sid(session)) if session else control_harness.new_chat_model():
-            return []
+            from agent_runner import chat_commands
+            try:
+                cmd = control_cmd()
+            except Exception:  # noqa: BLE001 - as below
+                cmd = 'agent-runner'
+            return chat_commands.menu(cmd, Path(S.ROOT))
     except Exception:  # noqa: BLE001 - settings that cannot be read are said elsewhere
         pass
     from agent_runner.control import CONTROL_SKILL, control_cmd

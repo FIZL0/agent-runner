@@ -9,7 +9,7 @@ USAGE = """agent-runner: AI agents work through plan/TODO.md, one task each, in 
 What you type
     agent-runner setup                make this repo ready: back up uncommitted work, runner.toml, a first plan
     agent-runner demo [DIR]           make the example project to try it on; starts no agent (--remove: take it away)
-    agent-runner                      pick a run on this device, then open its run page, its ui, copy the link, or s:
+    agent-runner                      pick a run on this device, then open its run page, copy the link, or s:
                                       start it in the background (no terminal: starts this repo's at once)
     agent-runner --attach             start the run in the background, then the run view here (Ctrl-C leaves it; the run keeps going)
     agent-runner attach [s2]          the run view (its log, live, and its keys), or slot 2's terminal (c3:
@@ -21,7 +21,7 @@ What you type
     agent-runner status               is a run up, each slot's task, merges lately, usage (-n 20: log too)
     agent-runner since [2h|yesterday] what landed, started or got stuck since you last looked (--follow: live)
     agent-runner needs                only what waits on you, one 'ID - what to do' line each
-    agent-runner ui                   the Run page in this terminal: sessions, queue, needs you; keys act on it
+    agent-runner notify "<line>"      push one line to your home screen app
     agent-runner pause                start no new tasks, stay up (--off: go on)
     agent-runner stop                 let running tasks finish, start no new ones (--force: now)
     agent-runner slots +1             one slot more (-1 fewer, 4: exactly four)
@@ -47,7 +47,6 @@ Mostly for agents (you can run these too)
     agent-runner ask "question"       in a slot: park the task under Needs you; the answer resumes the session
     agent-runner review B646          in a slot: a fresh one-shot's spec review of its diff against its brief
     agent-runner publish-page p.html  in a slot: the run page shows it at /concept/<ID>, claude.ai gets a copy
-    agent-runner pick-links K7 A,B,C  each option's button link: tapping it answers the run, no AI session
     agent-runner plan block B12 --after B646 "why"
     agent-runner plan move B12 top    B12 to the top: the next free agent takes it
     agent-runner plan next            the task that starts next
@@ -60,7 +59,7 @@ Mostly for agents (you can run these too)
     agent-runner cost                 where the workers' tokens go, by kind of tool call (last 7 days)
     agent-runner run once             one task in this terminal, then stop (run 3: three agents)
     agent-runner run --dry-run 3      what 3 agents would start now; starts nothing
-    agent-runner force                start tasks past the usage caps (--off: caps hold)
+    agent-runner force                start tasks past the usage caps (--off: caps hold; force ID: just that task)
     agent-runner help order           what runs when, and how to make one task wait for another
     agent-runner run --help           every runner option
     agent-runner --version
@@ -202,7 +201,6 @@ COMMANDS = {
     'cost': ('cost', 'main'),
     'resume': ('runner', 'cmd_resume'),
     'sheet': ('runner', 'cmd_sheet'),  # F18
-    'pick-links': ('cmds', 'cmd_pick_links'),  # F138
     'pitch': ('pitch', 'cmd_pitch'),  # F98
     'take': ('runner', 'cmd_take'),
     'wip': ('runner', 'cmd_wip'),  # F23
@@ -210,11 +208,11 @@ COMMANDS = {
     'status': ('runner', 'cmd_status'),
     'since': ('runner', 'cmd_since'),
     'needs': ('runner', 'cmd_needs'),  # F44
+    'notify': ('web_push', 'cmd_notify'),  # F540
     'upgrade': ('runner', 'cmd_upgrade'),  # B49
     'glossary': ('glossary', 'main'),  # F22
     'voice': ('voice', 'main'),  # F21
     'speech': ('speech', 'main'),  # F158: the voices Talk reads with
-    'ui': ('tui', 'main'),  # F67: the Run page in the terminal
     'finish': ('tools', 'cmd_finish'),  # F102: a slot's agent ends its session now
     'ask': ('tools', 'cmd_ask'),  # F102: a slot's agent asks the person; the answer resumes it
     'wait-for': ('shared_tools', 'cmd_wait_for'),  # F168: a slot's agent gives up its slot for a shared tool
@@ -294,6 +292,9 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         print(what)
         return 0
+    if cmd == 'force' and rest and not rest[0].startswith('-'):  # F468: `force ID`, just that task
+        from agent_runner import cap_hold
+        return cap_hold.cmd_force_id(rest[0])
     if cmd in ('pause', 'force', 'slots', 'key'):
         from agent_runner import runner
         return runner.cmd_key(rest, f'{runner.RUNNER} {cmd}')

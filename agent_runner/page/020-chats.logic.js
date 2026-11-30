@@ -3,7 +3,7 @@ function feedState(o){
   const i=o.info;
   if(i&&i.ok)return'session';
   if(i&&i.mode==='install')return'install';
-  if(o.starting)return'starting';
+  if(o.starting||o.born)return'starting';  // F196: born, a chat this page started, no reply yet: never Loading or ended
   if(!i)return'loading';
   return i.live?'none':o.chat?'ended':'idle';
 }
@@ -32,6 +32,9 @@ const FEED_JUMP=/(Jump to bottom|\d+ new messages?|Waiting for your answer)( \(.
 // B194: it is drawn over the middle of that line, whose words may go on after it: known by its place, the middle of cols,
 // and its own ground (lit(x): has that cell one?), which words in an answer do not have
 const feedJump=(l,cols,lit)=>FEED_JUMP.test(l)||[...l.matchAll(FEED_PILL)].some(m=>Math.abs(feedCells(l.slice(0,m.index))-(cols-feedCells(m[0].trim())-2)/2)<1&&(!lit||lit(feedCells(l.slice(0,m.index))+2)));
+/* B863: the page's own Jump to bottom: the terminal is scrolled up from its newest output (scrolled) and its screen draws
+   no jump pill of its own (Copilot's never does; an agent CLI's own pill stays its own) */
+const feedOwnJump=(scrolled,foot)=>!!scrolled&&!(foot&&foot.jump);
 function feedFoot(lines,dim,lit){
   let end=-1,at=-1;
   for(let y=lines.length-1;y>1&&end<0;y--){
@@ -151,6 +154,8 @@ function planWords(q,sessions){
   if(q.pri==='high')return 'High priority: goes ahead of normal tasks, as soon as a slot is free';  // F438
   return 'Ready to start when a slot is free';
 }
+/* F449: Settings' Ask about my settings: the first message, put in the box to edit (the settings kind sends the words as they are) */
+const SETTINGS_ASK='What settings fit how I use this project?\n\nRead `agent-runner guide settings` and `agent-runner settings`, look at the project (its tests, size, recent run log, usage, this machine), and ask me about my use case what you cannot see. Then recommend each change in one line: `[table] key = value`, why, and who it is saved for (this machine or everyone). Make only the changes I say yes to.';
 /* what the message box sends: the About line, your words, then the attachments' paths on this machine */
 function compose(ctx,text,paths){
   text=String(text||'').trim();
@@ -169,7 +174,10 @@ function compose(ctx,text,paths){
 /* B139: where the message box sends msg: with a card's context (Add a task, a card's Chat) a new control
    session that gets it as its first message; F176: with no chat open (Home) too; else chat_to the open chat */
 function sendReq(ctx,to,msg){if(ctx&&ctx.kind==='response')return{name:'response_chat',args:{rid:ctx.id,text:msg}};return ctx||!to?{name:'new_control',args:{ask:msg}}:{name:'chat_to',args:{text:msg,to}}}
+/* B219b: a Needs you item that is a concept waiting for a pick: its place in concepts, else -1 (its Chat then opens the
+   concept's new chat view, as the Concepts card's Chat does) */
+function needConcept(tid,concepts){return tid?(concepts||[]).findIndex(c=>(c.concept||c.id)===tid):-1}
 /* F172: the new chat view of a card's Chat, before its first message: its name in S.thread ('+plan:F1'; no session has it) */
-const ctxKey=ctx=>'+'+(ctx.kind==='new'||ctx.kind==='newconcept'?ctx.kind:ctx.kind+':'+ctx.id);
+const ctxKey=ctx=>'+'+(ctx.kind==='new'||ctx.kind==='newconcept'||ctx.kind==='settings'?ctx.kind:ctx.kind+':'+ctx.id);
 /* its message box's placeholder */
 const newPh=ctx=>({new:'Describe the task in your own words',newconcept:'What should the concept show?',report:'What is the problem?'})[ctx&&ctx.kind]||'Write your first message';

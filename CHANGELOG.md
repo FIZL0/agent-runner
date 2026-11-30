@@ -4,6 +4,196 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: lazyrunner keeps insert mode while the person types in the chat box when a decision popup, sheet or redraw takes the focus: the focus goes back to the box; only Esc, Tab or a click elsewhere leave it (B912).
+- Fixed: the Look and layout sheet reads a saved look from an older page (a theme no longer listed, a bad layout) as the defaults; a Chromium check opens it in the Standard layout on a desktop and a phone and switches to ryha. An empty sheet on a run not upgraded came from the load-time error fixed in BUG6 (B911).
+
+## 0.93.1 (2026-12-04)
+
+- Fixed: a session still stalled two stall periods after the run said so is ended and its task blocked under Needs you, each step logged, so an in-order lane and the tasks waiting on it are not held silently (B907)
+- Fixed: on the run page, a look and feel theme (ryha, light, terminal, omarchy) now colours every session terminal too (background, text, cursor, selection, ANSI colours), live when the theme changes; Standard keeps the terminal's own look (FIX7)
+- Fixed: in the run page's lazyrunner layout, switching chats no longer puts the focus in the chat box, so the key bar stays NORMAL; i, a click or Tab still enter the box (B894)
+- Changed: the run page's lazyrunner key bar ends in an ellipsis when it does not fit, and stays one line of short labels; the ? keys sheet keeps the full wording (F550)
+## 0.93.0 (2026-12-03)
+
+- Fixed: a slot whose agent hits the provider's usage limit with no fallback to take it is suspended: its session and the tools it started are ended, its one-task devices freed, its card says "Suspended until 04:00" instead of "Working N min", and it resumes after the reset (B904)
+- Added: `[run] jira_watch` is read by the run loop: each new Jira issue its JQL finds is filed once as a task, on the `ci_watch` cadence, and answered (a comment; moved to Done when trusted) once its task lands (F565)
+- Added: Linear issues as a task source (`sources_linear.py`): one team's open issues (optionally one label) read over Linear's GraphQL API with the API key from a Login, filed trusted or skeptical, answered by a comment and a move to Done; not yet wired to a setting (F562)
+- Added: `[run] todo_watch`: `TODO(agent):` comments in the shared branch become tasks, one per comment, once each, filed as trusted (a TaskSource of their own, `sources_todo.py`); Linear and Jira follow as their own tasks (F553)
+- Added: Jira as a task source: `sources_jira.py`, a TaskSource over Jira REST v3 (a JQL query, the API token from a Login), answered by a comment and, for a trusted issue, a transition to `done`; not yet wired into the run loop's look (F563)
+
+## 0.92.1 (2026-11-29)
+
+- Changed: a run control from the run page (pause, go on, slots, force, stop) reaches the run at once, not on its key watcher's next look (F558)
+- Fixed: a terminal chat at its Claude usage limit shows when it resumes in place of the reply box, and the box comes back once the limit clears (B900)
+- Fixed: starting the run by hand (bare `agent-runner`, the run page's Start the run, Home's start) starts tasks past the usage caps for that run, instead of coming up idle on a reached cap (B897).
+
+## 0.92.0 (2026-12-02)
+
+- Added: Runner Home's Devices page invites a phone or browser to sign in with a passkey (name, projects, link and QR code), and lists and removes sign-in devices (F543).
+- Fixed: in Talk, turning the speaker on reads the last reply in that tap, its on state shows in colour, the browser's voice counts as unlocked only once it started (and only in a tap), and a reading that never starts says to tap play and check the silent switch and volume (B166a).
+- Changed: an open task's and a landed task's text show as formatted words, without the `- [ ] **ID**` prefix; its kind, priority and held words are tags and its files a line of their own (F552).
+- Added: several runners on one repo, one per project: `[run] project` (or AGENT_RUNNER_PROJECT, which reads `runner.<project>.toml`) gives each its own home (`~/runs/{repo}/{project}`), notes (`.runner/{project}`) and `[git] master_branch`, and a tested merge lands in a worktree on that branch instead of the main checkout (F545).
+- Added: with a `[run] project`, the run page's name and control session names carry it ("repo · project"), so two projects on one repo tell apart (F555).
+## 0.91.0 (2026-12-01)
+
+- Added: `run notify "<line>"` pushes a line to the home screen app from any agent; the control brief and `guide watch` use it in place of PushNotification (F540).
+- Changed: docs/REFERENCE.md trims the test-entries section to what a user needs (D11).
+- Added: `[run] affected_tests`, a command `done` runs in place of the test gate, given the changed files; the merge still runs the whole gate (F549).
+- Added: `[git] pr_queue` hands an approved pull request with green checks to GitHub's merge queue (`gh pr merge --auto`), which merges it (F554).
+- Added: `[git] pr_reviewer` names the GitHub login PR mode asks to review each pull request it opens (F547).
+
+## 0.90.0 (2026-11-30)
+
+- Fixed: a chat's Decide card no longer makes the history jump as it hides or comes back on scroll, and a tap on the Decide pill opens the card and keeps it open (B893).
+- Changed: the Windows ConPTY code loads only when a Windows session starts; pyproject names `windows`, `voice` and `devices` extras (C68).
+- Added: on Home's Needs you, a chat's question card has a ✕ that dismisses the question; it is kept dropped and does not come back (FEATURE1).
+- Added: Settings > Sign-in has a row to see and change who can open the run page: anyone on the network, only this machine, or invited devices only (F542).
+- Added: device invites and passkeys on Runner Home: with Home's key, `POST /passkeys/invite` makes a one-time invite link (about fifteen minutes) for named projects; opening it on a phone or laptop makes a passkey there (Face ID, Touch ID, Android) and signs the device in by a session cookie. A device sees only the projects it was given; `/passkeys` lists devices and `/passkeys/remove` removes one; `/sign-in` signs a device in again (F525b).
+- Added: sign-in mode: first setup asks once, on the run page or at the first `run` in a terminal, who can open the run page (anyone on the network, only this machine, or invited devices only; Enter picks only this machine) (F525a).
+- Added: a test that on Windows the run page's terminal tab uses ttyd (a winget one off PATH too) and otherwise says how to install it; checked on a Windows laptop with winget's ttyd (F146a).
+- Docs: on Windows 10 1809 and later, `attach sN` and `attach cN` show a slot's or chat's ConPTY session over a 127.0.0.1 port with a token readable by this user only; Windows sessions are no longer feed only (F146b).
+## 0.89.0 (2026-11-28)
+
+- Added: home screen app notifications also come for a stuck task and a release out, and the Notifications switch says so (F529).
+- Added: Talk settings install the computer's voice (Kokoro) when the run's machine has none, and Recorded mode (Whisper) when it has no engine, with progress and errors shown; Recorded mode turns on once installed (F521).
+- Changed: the terminal UI is gone: `agent-runner ui` and `attach feed|board` no longer exist; the run page, `status` and the launcher stay (C65b).
+- Added: sign in with a passkey (Face ID or fingerprint): Settings > Sign-in adds one on a device signed in over https (the Tailscale address), and the run page's address with no token shows a sign-in page that uses it, checked on the server; the token link keeps working (F528).
+- Changed: a tap on a DECIDE option with stored tasks queues them with no model turn; the chat hears 'Answered "<question>": <option>, queued F…' on its next message, and the control guide says to always store tasks for options that queue work (F535).
+- Added: `agent-runner setup` opens its setup session as a control session (a run page chat, in the Claude apps with remote on), so a phone can answer it; the terminal still shows how to attach (F536).
+- Added: ready tasks that name the same code file (same kind group, none critical, sizes added within `[run] task_size`) start as one session that does each in turn, each done under its own id, sharing one start-up and one merge; `[run] combine_tasks` (default true) turns it off (F531).
+## 0.88.0 (2026-11-29)
+
+- Added: the run page is installable: its service worker is registered on load and passes every request through, so Android Chrome offers Install and the Home Screen app opens full screen (F527).
+- Added: notifications on the Home Screen app: Settings > Notifications subscribes a device to Web Push, and a push comes when something lands under Needs you or a task finishes, opening that item on a tap; none while the app is in view (F524).
+- Added: a chat on another provider (copilot, codex, gemini, ollama: the harness loop) takes slash commands: the runner's own (/run, /since, /new, /pause, /stop, /slots, /model NAME setting `[models] control`) and the skills under `.claude`, listed in the run app's composer menu; a Claude Code one (/clear, /compact, /follow …) is answered plainly as not available there (F539).
+- Added: `agent-runner setup` asks first-run questions at the terminal (push or approve first, slots, weekly and session usage caps; Enter keeps defaults, no terminal writes them) and says before installing the skill and rules pointer (F532).
+- Changed: the Tools page's terminal runs under ttyd and shows a full xterm (colours, vim, htop, Tab completion), with the key row typing into it; without ttyd the command box stays, with the ttyd install line (F538).
+- Fixed: a chat's live screen measures its glyphs again and refits whenever any late font loads, so Copilot's answer wraps at the columns the box shows, with no stray indent on the spilled line (B887b).
+
+## 0.87.0 (2026-11-28)
+
+- Fixed: Talk on iPhone: a mic press while the browser's own voice reads a reply cancels the voice first and starts the mic only once it ended (300 ms later), so the mic hears again after an interrupted reply (B162b1a).
+- Added: `run login code NAME "why"` asks for a Login's 2FA code under Needs you (a 6-digit field, kept 5 minutes, used once, never logged) and waits for it; a Login that does not exist gives a block line whose link opens the Login form with its name and purpose filled in (F466c).
+- Added: under Needs you, a DECIDE option with stored tasks says how many it queues, and its button queues them once and settles the item; stored tasks of a question no longer asked are dropped when an item is answered or asked again (F192d3).
+- Added: a Terminal on the Tools page, so a phone can run a command on this machine (in the project or home), only over https or on the machine; agents cannot open or read it, nothing typed is kept, and it ends on tab close, after 15 min idle or with End every terminal (F466d).
+- Changed: in the TUI, N on a Needs you item or concept with an open chat about it selects that chat instead of starting a new one (F209c2).
+- Changed: in the run app, Chat on a Needs you item or concept that already has an open chat opens that chat instead of a new one (F209c1).
+- Added: a task that makes something for a person to look at or use (a video, pictures, a post) finishes with `done ID MSG --ready "Showcase video is ready: watch it"`: it ticks as any other, and once it lands Needs you lists the item until they answer Looks good (closes), Change it (files a follow-up with their words) or Not now (shelves) (F445b).
+- Added: a chat's question in /live carries each option's count of stored tasks, and POST /queue queues the chosen option's tasks once, with one chat line and no message to Claude (F192d1).
+
+## 0.86.0 (2026-11-28)
+
+- Added: the Tools page's Add… offers SSH machine, Login (write-only, saved only over https or on the machine) and Custom tool, whose description queues a task that turns it into a tool entry for you to approve (F466b).
+- Added: the option-tasks store: a control session stores the tasks each DECIDE option queues, for one-tap queueing later (F192d).
+- Added: with several questions, the question's minimized line (shrunk while typing or by scrolling) shows the count, e.g. 1 of 3 (F192c1).
+- Added: `run login set|use|type|list|show|code` keeps website and account logins (an Apple ID) for agents, the password in the keyring or a 0600 file, never on argv or in chats (F466a).
+- Added: opening a concept's details popup, from Home's Needs you card or its Concepts row, clears its New or Updated badge on every device; View clears nothing (F197b3).
+- Fixed: a chat's live screen fits its terminal again when the box font loads late or its box changes size, so Copilot CLI's prompt wraps at the box's edge (B883).
+- Added: the Tools page lists each check a blocked task waits on, with its last result and when, the tasks that wait, and Check now; nothing when none waits (F427d).
+
+## 0.85.0 (2026-11-28)
+
+- Added: deciding an item for good on the run page, in the TUI or by a pick link (an answer or option button, approve, confirm or drop) closes the chats about it instead of typing a line into them; the transcript stays and Resume brings one back. Shelve, revise and a No still type the line, and a chat the person spoke in last, that asks another DECIDE, runs work, holds a message, has a question up, is about another waiting item or was renamed stays open (F209b).
+- Changed: the Concepts view draws a concept waiting in Needs you as its Home Needs you card, same buttons and actions, with its New or Updated badge (F197b).
+- Added: while a run is up, it reads the until checks blocked tasks wait on every 2 min, each check once a round, and reopens a task once all of its checks pass, committed as a merge's reopening; a check that cannot run for 30 min, or has not passed for 3 days, is one Needs you item that says which check, its last words and how to free the task (F427c).
+- Added: a chat that asks several questions shows one question card each in a sideways swipe row above the message box, with a count (1 of 3); answering or dismissing one moves to the next, and an answer names its question so the others stay open (F192b2).
+- Added: the run knows a concept's New and Updated: never opened is New, changed after its details popup was opened is Updated with a few words on what changed; one record every device shares. `plan concept-updated K "<what changed>" [--file PAGE]` tells the run a page republished at the same link changed, and the run app's `concept_opened` action (or `plan concept-opened K VERSION`), sent when a concept's details popup opens, clears both; the guide's concepts topic tells chats to run the first (F197a).
+- Changed: on the run page, the Run card's More… sheet lists every run control shown now (slot +1 and -1, pause or go on, stop or take the stop back, Start the run while no run is up joined it), each row with its icon on the left and its key in `agent-runner ui` on the right (B763b).
+- Removed: the pick-links command and the concept branch of /pick; an old concept link answers with a short page saying to pick in Concepts and changes nothing; a pick sheet's Send still answers (C40b).
+- Added: a chat whose answer ends on several questions has each filed under Needs you as an item of its own, a question with no options too, in one commit; a retry files none twice, and the chat closes only once all are filed (F192b1b).
+
+## 0.84.0 (2026-11-28)
+
+- Changed: a new chat started from Home's message box goes the way one from + does, one row reading Starting the chat… until its name comes, now checked by a test (F196f).
+- Changed: on the run page, a new chat's row in the sidebar stays one row from the send to the first reply: the same place and key, so the list does not redraw or jump while the chat starts (F196d).
+- Changed: of several questions a chat ends on, an answer that names its question ("My answer to your question “…”: …") closes only that one, and an item answered under Needs you only its own; any other message closes all (F192b1c).
+
+## 0.83.0 (2026-11-28)
+
+- Changed: a new chat shows its first message's words in its row and header from the tap until it has its own title, never its bare number or New chat between (F196e).
+- Changed: an open run page or Runner Home moves to a new version by itself once nothing would be lost or interrupted, back to the same view, chat and scroll place; otherwise the Refresh popup stays until then (F207).
+- Added: a waiting change's Review page is written when it starts waiting, and linked from its pull request body and its done write-up (F515).
+- Added: a change that waits on its task branch, or as a pull request in PR mode, has a Review page: `run review ID --page` writes it (diff, why, questions, how to answer) and `run review ID --ask "…"` asks about the change (F444d).
+- Added: `[run] usage_limits = false` switches the usage caps off: the runner never reads account usage, never holds or falls back a task on `session_max` / `weekly_max`, and status hides them (F488).
+- Changed: a diff whose only change to `pyproject.toml`, `package.json` or `Cargo.toml` is its description line counts as docs only, so `done` and the merge skip the gate for it (F494).
+- Added: a model name can pin a Claude login, `claude@work:opus`, anywhere a model is named ([models] roles, kinds, sizes, fallback, `--model`); a session on it starts on that login, and when that login is capped it goes on with claude's next free login (F504).
+
+## 0.82.0 (2026-11-28)
+
+- Changed: `done.py` is split by area (`done_docs.py`, `done_refusals.py`, `done_writeup.py`), and its test is `tests/test_done_docs.py`; no behaviour change (C62).
+
+- Added: session_max / weekly_max read each Claude login's own usage (from its own config folder's login), so a new task passes over every login past its caps, not only the default one (F514).
+- Added: `status` names the Claude login each slot's session runs on, only when there is more than one login (F505).
+- Added: on the run page, drag a chat's row into Quiet and back out, or a bulk select of chats all at once; the run keeps where they are, and a finger drags after a short hold (F507).
+- Added: usage caps are kept per Claude login: a capped login goes on with the next free login, then `[models] fallback` (a local model normally last); session_max / weekly_max hold only the login they read; all capped and no local model waits for the earliest reset (F503).
+- Added: `run login codex|copilot|gemini --as NAME` adds another login, kept in Pi's auth.json as `<id>@NAME` beside the default; `run login` lists them, and a harness session runs on that login when its model is `<provider>@NAME:<model>` or it is given `AGENT_RUNNER_LOGIN_AS=NAME` (F506).
+- Fixed: on the run page, a chat message shows sent (no longer faded) as soon as the run takes it, not only once the chat's transcript has it (B878).
+
+## 0.81.0 (2026-11-28)
+
+- Changed: the settings area (types, checks, toml edits) moved from config.py to config_settings.py, no behaviour change (C61).
+- Changed: a merge is not tested again when the shared branch moved during its gate only by the runner's own gated merges on other files; a hand commit, a shared file or a `runner.toml` change still tests it again (F493).
+- Added: `run login claude --as NAME` adds another Claude login in its own CLAUDE_CONFIG_DIR, kept per machine; the first (Claude Code's own) stays the default login, and `run login` lists them. Each must be a separate real account (F502).
+- Changed: lazyrunner's key bar lists every key of the mode; Concepts' panel is framed like Work, Tools and Settings; moving the highlight onto a chat shows that chat on the right (F484b)
+- Changed: on the run page, a chat's question card shows whole when the question comes; a scroll up shrinks it to its small Decide pill, which stays at the bottom and grows back into the card on a tap or after 2 s still with no touch (F511).
+
+## 0.80.0 (2026-11-28)
+
+- Changed: the run page shows a person's own act (drop, cancel, rename…) at once, before the run answers, through one shared change in the page's act path; a refused act goes back; with no events stream the act's snapshot is fetched at once (F508)
+- Added: `[run] issues_trust` takes `"contributors"` (trust OWNER, MEMBER, COLLABORATOR and CONTRIBUTOR authors), `"members"` (OWNER, MEMBER, COLLABORATOR) or a list of GitHub logins; the rest are filed skeptical, and each issue's close or comment follows its own trust (F510).
+- Fixed: a page a chat published (publish-page from a chat) shows in the run page's Concepts for a week; it has no task, so it was left out (B875).
+- Added: `[run] slot_memory` (default true) turns Claude Code memories off for slot sessions; the audit offers moving them into lessons (C49)
+- Fixed: on the run page's Plan, a row dragged (mouse or finger) shows in its new place at once and glides only the last bit from where it was let go; before, the drag's shifts stayed on through the redraw and the rows jumped (B877).
+- Added: a chat's history on the run page (Copilot and Claude Code alike) shows a thin grey scrollbar you can drag (F474).
+- Added: a queue row in the snapshot carries the task's size (`size: simple`) beside its other fields (F485).
+- Added: slot worktrees are built faster: the missing ones are prepared at once when a run starts, a slot past the count is kept as a spare worktree (with room on the disk) and reused by the next new slot instead of being built again, and each slow step of building one is logged with its time (F500).
+## 0.79.0 (2026-11-27)
+
+- Fixed: a release card in the Plan queue has Wait for… too: tick the tasks it waits for, in the place of the tasks above it (B870).
+- Fixed: Home's Needs you lists a chat's DECIDE question at once, with its option buttons, an answer box and Chat, and counts it; before, it showed only once the run filed it, hours later, and never for a renamed chat (B832).
+- Changed: a Plan row's hold, to the top, remove and Undo show as saving while sent, with no toast on success; a refusal puts the row back with a toast (F478).
+- Added: a task's size, `plan add/edit --size simple|complex` (`size: simple` on its line); `[models] sizes` (empty, off, by default; e.g. `{ simple = "sonnet" }`) runs a size on its own model, over its kind's and under its own `--model`; a simple task that fails or blocks on it retries once on its kind's model; on the Settings page as Model for each size (F470).
+- Added: with lessons on, `run done` asks for a lesson (or none) only after a failed gate in the task or a person's change to it in the plan, once per trigger, checks first; a merge repair's session may file one. It never holds up done (F414).
+- Fixed: a release no longer waits on a task that waits for that release (directly or down its chain), so neither is stuck; the task runs after the release lands (B868).
+## 0.78.0 (2026-11-26)
+
+- Added: a pitch's Ask… on Needs you, beside Approve and Not this…: per change Ask about it (its answer shows under it, and on the Review page) and Ask for a better way (undone and its task reopened with what you want instead) (F444c).
+- Fixed: a release ready to start but for the merge under way now starts before the merges waiting behind it; they go on as before when the release is held for anything else or cannot start (run paused, usage caps, no free slot) (B849b).
+- Added: lessons, what a project's agents learned, one line per lesson in plan/LESSONS.md with the files it applies to; a brief shows those whose files meet the task's (most specific first, at most 8); `plan lesson add/list/drop`; a lesson whose files are all gone drops itself. `[plan] lessons`, off by default, on in this repo (F413).
+- Changed: the run page's Status, Plan and History are one page, Work: the run bar and usage on top, then Now (what the agents work on and what merges), Up next (the queue, without what Now shows), Landed and Releases, with Parked and the Run log folded at the bottom; one search; old Status and History links open Work (F476).
+- Added: the run page's UI settings (Settings → Look and layout): a theme (ryha, light, terminal, omarchy, from theme.py) or Standard, the Lazyrunner layout (from 760px: the sidebar as numbered panels Status, Sessions, Plans, Tools, Settings on the left, the view on the right, keys 1-5, j/k, Enter/l, h, i, Esc, a/d/p, c, ?) and a key bar; only a layout and keys over the page's own panels (F473).
+- Changed: Hold on a running task (`plan hold`) stops its slot as Cancel does and holds it in its place; Cancel (the page's and `plan cancel`) now holds the task too instead of parking it, so no run restarts it until Unhold. Still refused while it merges, waits to merge, is taken by hand, or is claimed by another machine's run, which it names (F480).
+## 0.77.0 (2026-11-26)
+
+- Changed: `agent_runner/guide.py` is split by area into `guide_text.py`, `guide_topics.py` and `guide_control.py` (still imported through `guide`), and its control test is `tests/test_guide_control.py`; no behaviour change (C59).
+
+- Added: when the usage caps hold new tasks, `status` says so first (which cap, its %, when it lifts) and the run page's Run card shows the same line; `force ID` lets just that task start past the caps (F468)
+- Changed: a task whose gone run's claim is taken over starts from the task/<ID> branch that run pushed, not from a fresh fork (F467).
+- Added: Settings has an "Ask about my settings" button at the top: it opens a new chat with a first message ready to edit (what settings fit how I use this project?); nothing is sent before Send, and the chat recommends each change in one line and makes only those you say yes to (F449).
+- Changed: dropping a task as not wanted no longer starts the tasks that waited on it as if it had landed: each is held under Needs you with one question, still wanted? (Keep / Drop); `plan drop ID --duplicate-of X` or `--overtaken-by X` (or a reason that says so) has them wait on X instead while it is open, else go on. Tasks waiting on all before them and releases go on as before (B772).
+- Added: Settings asks `[run] auto_audit` as a question (On / Off) while neither the project nor the device sets it; either answer is saved by the usual Save and the question goes (C55b).
+- Changed: Settings, the Project file group (commands, files and folders, patterns, rules) is edited on the page like the rest, saved through the Settings bar; a list or table is a text box as wide as the row; a risky key says what a change does, and one that cannot change now shows why. Every open row keeps "Ask a chat to change it" beside More… (F448b).
+- Fixed: auto release by count (`[run] auto_release` every) is queued at the landing that reaches the count, so merges back to back no longer hold it off (B849a).
+## 0.76.0 (2026-11-26)
+
+- Fixed: a concept card's framed options page no longer reloads, or loses its scroll place, when the Home view redraws (B860).
+- Changed: Settings has two tabs, Project (runner.toml) and This device (runner.local.toml); every row edits the file of the tab in view, a row this device overrides shows its value on Project, Changed counts per tab, and the Settings bar names both files (F462)
+- Changed: `home install` sets up Runner Home's Tailscale Serve https address without asking (or says why it stays http only), then asks once in a terminal whether devices on the tailnet may open Home without the key, default No (F461).
+- Fixed: a chat closed for being idle stays in Chats, grayed under Quiet, until chat_quiet passes, and a message to it reopens it; before, it vanished from the list. A chat closed from the TUI or the run page still goes at once (B859).
+- Added: a task taken by hand has Cancel on its queue row in the run page and the terminal UI (it keeps the work and parks the task), and no Priority or Do it here while taken (F455b).
+- Fixed: `home install` on a machine whose run page had a Tailscale Serve https address keeps it: the page leaving its port hands its Serve rule over to Runner Home instead of turning it off, so the printed https link works and `home status` lists it; a rule a person made is never touched (B847).
+- Changed: on the run page, a chat that a Needs you answer started goes straight to Quiet in Chats with a 'new' label until opened once; it moves to the top only when it asks you something (F465).
+- Changed: in Settings, Main branch is now Working branch, in Landing work instead of the read-only Project file: a pick of the local branches that says, before Save, what Save does and that it applies once the run restarts, and why a pick cannot be saved (F447a).
+
+## 0.75.0 (2026-11-26)
+
+
+## 0.74.0 (2026-11-26)
+
+
+- Added: with `[run] approve`, a pitch's page is now its Review page. Each change shows its diff (`[run] approve_diff_lines`) and the questions you asked with their answers. `agent-runner pitch ask pitch1 F1 "…"` asks about a change, and `pitch better pitch1 F1 --why "…"` asks for a better way: the change is undone and its task reopened (F444).
+- Added: a bug task whose files meet those of a task waiting for the person's check (CONFIRM under Needs you, not shelved) waits until that check is done; critical and high tasks pass, and the dry run says which check it waits for (F415).
+- Fixed: on the run page, a new chat you start reads Starting the chat… until its first reply (at most 2 minutes), not Loading… or ended while its session comes up (F196).
 - Fixed: on a computer the words of a chat's live screen can be copied: a drag selects them and copies them at once, as Shift+drag did, Ctrl+C or Cmd+C copies a selection without interrupting, and a right click opens the browser's menu with Copy; before, Claude Code's full screen took the mouse, so a drag selected nothing and Ctrl+C interrupted (B845).
 - Changed: on the run page, a Plan queue row of a task no slot runs but which is under way no longer says only 'Being worked on'; it says 'Taken by the chat <its name>' (pressing the words opens that chat), 'Taken by a chat that has ended', 'Taken by hand' (taken from a terminal or unknown), 'Merging' or 'Waits to resume'; `take` now records the control session that ran it, in the git folder of its take worktree (B846).
 - Fixed: a run whose `web_port` is taken without Runner Home serves its page on every interface on the next free port (every second one, 8772, 8774, …, skipping Tailscale Serve's and recorded rules' ports), its run log saying which port it is on, instead of 127.0.0.1 only; the page-only process and a run that takes that page over keep the port (`web.fell`) (B844).

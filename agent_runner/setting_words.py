@@ -9,7 +9,7 @@ from __future__ import annotations
 DEVICE, EVERYONE = 'device', 'everyone'  # a home: saved in runner.local.toml at once, or in runner.toml, committed at once
 
 # (group, heading, where it is drawn, what the heading says of its home): 'page' on the page itself, 'advanced' behind
-# Advanced, 'file' behind Project file (read only)
+# Advanced, 'file' behind Project file (F448b: edited there too)
 GROUPS: tuple[tuple[str, str, str, str], ...] = (
     ('speed', 'Speed and limits', 'page', DEVICE),
     ('landing', 'Landing work', 'page', EVERYONE),
@@ -32,17 +32,22 @@ _HOME = {g: home for g, _, _, home in GROUPS}
 WORDS: dict[str, tuple[str, str, str]] = {
     # on the page
     'run.slots': ('speed', 'Tasks at once', 'How many tasks are worked on together. More finishes sooner and uses your limit faster.'),
+    'run.usage_limits': ('speed', 'Usage limits', 'Hold new tasks at the 5-hour and weekly limits below. Off: usage is never read or shown.'),
     'run.weekly_max': ('speed', 'Weekly limit', 'New tasks wait once your 7-day Claude usage passes this. Running tasks finish.'),
     'run.session_max': ('speed', '5-hour limit', 'New tasks wait once your 5-hour Claude usage passes this. Running tasks finish.'),
+    'git.master_branch': ('landing', 'Working branch', 'The branch finished work is applied to; tasks start from it. Empty: found by itself.'),
     'run.approve': ('landing', 'Ask me before publishing', 'Finished work waits in Needs you until you approve it. Off: it is pushed once its tests pass.'),
     'run.approve_wait': ('landing', 'Wait before asking', 'Minutes with no new related change before you are asked. Longer groups more work into one question.'),
     'run.approve_batch': ('landing', 'Ask at once at', 'This many related changes are put to you at once, without the wait. Lower asks sooner.'),
+    'run.approve_diff_lines': ('merge', 'Diff lines shown', 'How many lines of each change\'s diff its Review page shows before it is cut. 0: no diff.'),
     'run.review': ('landing', 'Review each task', 'A second agent checks the work against what you asked. Off: faster, but nothing catches what was missed.'),
     'run.releases': ('landing', 'Manage releases', 'Releases are shown, and you can queue one. Off: nothing about releases shows, and none is queued by itself.'),
     'run.auto_release': ('landing', 'Release by itself', 'A release is queued every so many tasks, when the run goes idle, or both. Both off: you ask for each one.'),
     'git.land_edited': ('landing', 'My unsaved edits are in the way', 'Wait: finished work waits for you. Set aside: your edits move to a branch so it can land.'),
     'run.ci_watch': ('landing', 'Fix failed GitHub checks', 'A check that fails on GitHub is filed as an urgent bug. Off: nobody looks.'),
     'run.issues_watch': ('landing', 'Take GitHub issues', 'Each new open issue becomes a task. Off: issues stay on GitHub.'),
+    'run.todo_watch': ('work', 'Take TODO comments', 'Each new TODO(agent): comment in the code becomes a task. Off: comments stay in the code.'),
+    'run.linear_watch': ('work', 'Take Linear issues', 'Each new open issue of this Linear team becomes a task, answered when it lands. Off: issues stay in Linear.'),
     'run.issues_trust': ('landing', 'Trust what an issue says', 'Check first: the agent confirms it in the code. Do as written: it is done as asked and the issue closed.'),
     'models.provider': ('models', 'Provider', "Where your models run. Opus, sonnet and haiku become its matching models. A model set as provider:model keeps its own."),
     'models.control': ('models', 'Chats', 'The model your chats run on. A stronger one answers better and uses more of your limit.'),
@@ -61,12 +66,15 @@ WORDS: dict[str, tuple[str, str, str]] = {
     # advanced
     'run.slot_max_gb': ('machine', 'Biggest worktree', 'A worktree larger than this loses its oldest build output before its next task. 0: never.'),
     'run.min_free_gb': ('machine', 'Minimum free disk', 'Below this, free worktrees are cleaned and new tasks wait. 0: never.'),
+    'run.sparse': ('machine', 'Sparse worktrees', "For huge repos: each task's worktree holds only the folders of the files it names."),
+    'run.sparse_always': ('machine', 'Folders every worktree holds', 'With sparse worktrees on: these folders are in every worktree too.'),
     'run.proc_max_gb': ('machine', 'Biggest process', 'A process of the run using more memory than this is ended. Auto: a quarter of the memory. 0: never.'),
     'run.min_free_mem_gb': ('machine', 'Minimum free memory', "Below this, the run's biggest process is ended. 0: never."),
     'run.web': ('look', 'Run page', 'The run serves this page on your network. Off: no page, only the terminal.'),
     'run.web_port': ('look', 'Run page port', 'The port this page is on. With Runner Home, setting one keeps it open beside Home.'),
+    'run.web_open': ('look', 'Run page opens on', 'Everywhere: your other devices open this page too. Here: only this computer, by its localhost link. Applies from the next run.'),
     'run.web_https': ('look', 'Run page over https', 'An https address for this page on your tailnet, by Tailscale Serve on the next port. Talk needs https for the mic.'),
-    'ui.trusted_networks': ('look', 'Networks with no key', 'A device on one of these networks opens this page without its key. Empty: the key is always needed.'),
+    'ui.trusted_networks': ('look', 'Networks with no key', 'Open this page without its key from: a CIDR, tailnet, a host name, or all (careful: no key anywhere). Empty: the key is needed.'),
     'ui.theme': ('look', 'Terminal colors', 'The colors of the terminal page and of a session on this page. Light suits a bright terminal.'),
     'run.auto_upgrade': ('look', 'Update by itself', 'A newer agent-runner is installed, and the run restarts on new code, between merges. Off: only when you press upgrade or restart.'),
     'run.install_skill': ('look', 'Guide for your own sessions', 'Keeps the agent-runner guide where sessions you start find it. Off: they do not know the run.'),
@@ -81,6 +89,8 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'run.command_timeout': ('merge', 'Longest command', 'Seconds a test or command may take before it counts as failed. Too low fails slow tests.'),
     'git.no_push': ('merge', 'Never push', 'Nothing is pushed, and sessions are refused git push everywhere. Applies from the next run.'),
     'git.pr': ('merge', 'Pull requests', 'Each finished task is a pull request you merge on GitHub; the run merges nothing. Applies from the next run.'),
+    'git.pr_reviewer': ('merge', 'Reviewer', 'The GitHub login asked to review each pull request. Empty: nobody.'),
+    'git.pr_queue': ('merge', 'Merge queue', 'An approved pull request with green checks goes in GitHub\'s merge queue. Off: a person merges it.'),
     'git.pr_max': ('merge', 'Open pull requests', 'No new task starts while this many pull requests are open. 0: no limit.'),
     'git.push_merge': ('merge', 'Push each merge', 'The shared branch is pushed after each merge that passed. Off: you push.'),
     'run.review_min_lines': ('work', 'Smallest change to review', 'A change with fewer lines than this skips the review. Lower reviews more.'),
@@ -88,16 +98,20 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'run.auto_audit': ('work', 'Audit by itself', 'When the run is idle and so many tasks have landed, one looks for what is stale, unused or wasted. Off: none.'),
     'models.audit': ('work', 'Audit model', 'The model that audits what changed, also in an audit you add. A cheaper one finds less.'),
     'run.audit_tokens': ('work', 'Token cap per audit', 'An audit that uses more tokens than this stops and keeps what it found. 0: no cap.'),
+    'run.slot_memory': ('work', 'Slots keep memories', 'Slot sessions keep Claude Code\'s memories. Off: they start with none (after memories moved into lessons).'),
     'run.task_tokens': ('work', 'Token cap per task', 'A task that uses more tokens than this stops and is parked. 0: no cap.'),
     'run.task_usd': ('work', 'Dollar cap per task', 'A task that costs more than this at list price stops and is parked. 0: no cap.'),
     'run.context_warn': ('work', 'Warn about a full session', 'A session larger than this many thousand tokens is named in the log and told once to finish. Nothing stops. 0: never.'),
     'run.task_size': ('work', 'Split tasks bigger than', 'Counts code files, numbered outcomes and text. A bigger task is split into parts. 0: never.'),
+    'run.combine_tasks': ('work', 'Combine tasks on one file', 'Small ready tasks that edit the same file run in one session, one after another. Off: each waits for its own.'),
     'run.lean': ('work', 'Lean sessions', 'Tasks get only the tools they need, without your plugins and settings. Off: they load everything and use more.'),
     'run.include_task_id_in_commit': ('work', 'Task id in commits', "Each commit's title starts with its task's id. Off: it does not."),
     'run.rules_pointer': ('work', 'Guide line in the rules file', 'A run adds one line to the rules file that points at its guide. Off: the file is left alone.'),
     'plan.need_files': ('work', 'Tasks must name files', 'A new task without files or a test is refused. Off: it is taken, but may clash with others.'),
     'plan.context_kb': ('work', 'Warn about long rules', 'Kilobytes of rules every session loads before the run warns you. 0: never.'),
+    'plan.lessons': ('work', 'Lessons', "What agents learned about some files, shown to the next task on them. Off: none kept or shown."),
     'models.kinds': ('roles', 'Model for each kind', 'The model a task runs on, by the letter of its id. It wins over Other tasks.'),
+    'models.sizes': ('roles', 'Model for each size', 'The model for a task marked simple or complex, like { simple = "sonnet" }. It wins over its kind. Empty: sizes are ignored.'),
     'models.code': ('roles', 'Other tasks', 'The model for a task whose kind has none. Every kind has one, so this rarely changes anything.'),
     'models.fix': ('roles', 'Conflict fixes', 'The model that resolves conflicts and repairs merges. A cheaper one fails more often.'),
     'models.docs': ('roles', 'Docs helper', 'The model that writes docs and changelog lines for a task. Off: the task writes them itself.'),
@@ -107,6 +121,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'models.tiers': ('roles', 'Opus, sonnet and haiku elsewhere', "The model each name means on another provider, like { copilot = { opus = \"claude-opus-5.5\" } }. Empty: the built-in ones."),
     # the project file, read only here
     'run.test': ('commands', 'Test command', 'Every task and merge must pass it. Empty: nothing is tested.'),
+    'run.affected_tests': ('commands', 'Affected tests', 'What a task must pass before its commit, given the files it changed. A merge still runs the test command. Empty: off.'),
     'run.done_test': ('commands', 'Test before a commit', 'What a task must pass before its commit, in place of the test command. A merge still runs that. Empty: the test command.'),
     'run.test_since': ('commands', 'Quick test', 'Tests only what changed, at a merge. Empty: the whole test every time.'),
     'run.retest': ('commands', 'Test again', 'Runs only the tests that failed, to tell a real failure from load. Empty: a failure is taken as real.'),
@@ -123,13 +138,13 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'plan.outline': ('commands', 'File outline', "A command that lists a file's parts, shown in the brief. Empty: none is shown."),
     'run.home': ('files', "Runner's folder", "Where this project's worktrees and plan copy are kept. Moving it starts new worktrees there."),
     'run.notes': ('files', 'Log folder', "Where the run's logs are kept. Git ignores it."),
+    'run.project': ('files', 'Project name', 'One of several runners on this repo: its own folders, working branch and landing worktree. Empty: the only runner.'),
     'run.links': ('files', 'Linked files', 'Ignored files every worktree shares, such as big data. A worktree without its link misses those files.'),
     'run.copies': ('files', 'Copied files', 'Ignored files each new worktree gets its own copy of. A change in one worktree stays there.'),
     'run.slot_env': ('files', 'Slot variables', 'Extra environment variables each slot gets. Empty: only the slot number.'),
     'run.pass_env': ('files', 'Passed variables', "Names of the runner's own variables that slots also get. One not named here does not reach a slot."),
     'run.shared_files': ('files', 'Shared files', 'Files nearly every task changes. Two tasks may name one and still run together.'),
     'run.joinable': ('files', 'Files joined by line', 'Files with one record a line, where a conflict keeps both sides. Other files need a fix session.'),
-    'git.master_branch': ('files', 'Main branch', 'The branch tasks start from and land on. Empty: found by itself.'),
     'git.push': ('files', 'Push to', 'Where finished work is pushed. Off: nothing is pushed.'),
     'plan.dir': ('files', 'Plan folder', 'Where the task list is kept. Outside the project, every checkout shares it.'),
     'plan.repo': ('files', 'Plan repository', 'A git repository of its own for the task list. Empty: it is in this one.'),
@@ -153,18 +168,18 @@ WORDS: dict[str, tuple[str, str, str]] = {
 }
 
 # not its group's home
-_HOMES: dict[str, str] = {'git.land_edited': DEVICE, 'run.questionnaires': EVERYONE, 'run.grill': EVERYONE}
+_HOMES: dict[str, str] = {'git.land_edited': DEVICE, 'run.questionnaires': EVERYONE, 'run.grill': EVERYONE, 'run.web_open': DEVICE}
 # shown only while its parent is on
 _PARENTS: dict[str, str] = {
-    'run.approve_wait': 'run.approve', 'run.approve_batch': 'run.approve', 'run.issues_trust': 'run.issues_watch',
-    'git.pr_max': 'git.pr',
-    'run.review_min_lines': 'run.review', 'run.web_port': 'run.web', 'run.web_https': 'run.web',
+    'run.approve_wait': 'run.approve', 'run.approve_batch': 'run.approve', 'run.approve_diff_lines': 'run.approve', 'run.issues_trust': 'run.issues_watch',
+    'git.pr_max': 'git.pr', 'git.pr_reviewer': 'git.pr', 'git.pr_queue': 'git.pr',
+    'run.review_min_lines': 'run.review', 'run.web_port': 'run.web', 'run.web_https': 'run.web', 'run.web_open': 'run.web',
     'run.fix_ahead_max': 'run.fix_merges', 'models.review': 'run.review', 'run.auto_release': 'run.releases',
 }
 # a choice in words: value -> what its control says
 _CHOICES: dict[str, dict[str, str]] = {
     'git.land_edited': {'wait': 'Wait', 'wip': 'Set aside'},
-    'run.issues_trust': {'skeptical': 'Check first', 'trust': 'Do as written'},
+    'run.issues_trust': {'skeptical': 'Check first', 'trust': 'Do as written', 'contributors': 'Trust contributors', 'members': 'Trust members'},
     'run.remote': {'auto': 'Auto', 'true': 'On', 'false': 'Off'},
     'run.remote_slots': {'open': 'When I open one', 'always': 'Always'},
     'run.grill': {'ask': 'When I ask', 'big': 'Also big asks', 'off': 'Off'},
@@ -173,8 +188,6 @@ _CHOICES: dict[str, dict[str, str]] = {
     'run.engine': {'terminal': 'Terminal', 'stream': 'Stream'},
     'run.ci_watch': {'auto': 'On', 'false': 'Off'},
     'run.issues_watch': {'true': 'On', 'false': 'Off'},
-    'run.weekly_max': {'50': '50%', '60': '60%', '70': '70%', '80': '80%', '90': '90%', '95': '95%', '100': '100%'},
-    'run.session_max': {'50': '50%', '60': '60%', '70': '70%', '80': '80%', '90': '90%', '95': '95%', '100': '100%'},
     'run.control_idle': {'1h': '1 hour', '3h': '3 hours', '6h': '6 hours', '12h': '12 hours', 'false': 'Never'},
     'run.control_ask': {'1h': '1 hour', '2h': '2 hours', '6h': '6 hours', '12h': '12 hours', 'false': 'Off'},
     'ui.chat_quiet': {'1h': '1 hour', '3h': '3 hours', '6h': '6 hours', '12h': '12 hours', '1d': '1 day', 'false': 'Off'},
@@ -219,7 +232,6 @@ _WARNS: dict[str, str] = {
     'run.pass_env': 'A variable that tests need and that goes away here fails them in every slot.',
     'run.shared_files': 'Tasks that change a file named here run together, and their merges may conflict.',
     'run.joinable': 'Both sides of a conflict are kept and nobody looks, which breaks code and prose.',
-    'git.master_branch': 'Tasks start from it and land on it after the next start of the run.',
     'git.push': 'Off, finished work stays on this machine.',
     'plan.dir': 'Chats use the task list there at once, and the run from its next start.',
     'plan.repo': 'Chats use the task list there at once, and the run from its next start.',

@@ -12,7 +12,6 @@ from pathlib import Path
 from _check import check, eq, report
 from agent_runner import need_detail as N
 from agent_runner import plan as P
-from agent_runner import tui
 from _ui_model import fake_run, in_tmp
 from _web import logic_js
 
@@ -134,9 +133,6 @@ def test_shown(tmp: Path) -> None:
         check('What you should see' not in html, 'nothing to see', html)
         check('Why' not in one, 'the heading says it', one)
         check('What to do' in was, "an older run's row has no why", was)
-    lines = [''.join(t for t, _ in x) for x in tui.RunPage.need_lines(type('T', (), {
-        'kind_colour': lambda *a: 'red', 'step_lines': lambda *a: None, 'give_fields': lambda *a: None, 'give_inputs': lambda *a: []})(), row, 90)]
-    check(lines.index(f'Why: {why}') < lines.index('What to do'), 'the terminal', lines)
 
 
 if __name__ == '__main__':

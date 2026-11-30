@@ -46,24 +46,28 @@ def split_queued(ls: list[str], tid: str, i: int, tasks: list[tuple]) -> bool:
 
 def split_parts(ls: list[str], tid: str, i: int, tasks: list[tuple], done: list[str]) -> dict | None:
     """B811b: of the split task at ls[i], `parts` (how many), `landed` (how many of them), `open` ([{id, title}] of the
-    rest) and `words`; None for a task that was not split, or has no part yet. A dropped part is none, and one that was
+    rest), `list` (F453: every part {id, title, landed}: the landed first, then the open in plan order) and `words`; None for a task that was not split, or has no part yet. A dropped part is none, and one that was
     split itself counts once, not its parts too. `done`: DONE.md's lines."""
     if not P.SPLIT.search(ls[i]):
         return None
     known: dict[str, str | None] = {}  # its title while open, None once landed
+    names: dict[str, str] = {}  # F453: every part's title, a landed one's too
     for x, rows in ((done, P.iter_tasks(done)), (ls, tasks)):
         for _, box, t, rest, j in rows:
             if box in ' ~':
-                known[t] = after_name(P.SPLIT.sub('', rest))
+                known[t] = names[t] = after_name(P.SPLIT.sub('', rest))
             elif not P._dropped(x, j):
-                known[t] = None
+                known[t], names[t] = None, after_name(P.SPLIT.sub('', rest))
     kids = P.subtasks(tid, ls[i], known)
     own = [t for t in known if t in kids and not any(
         P.child(p, t) and (known[p] is not None or known[t] is None) for p in kids)]
     if not own:
         return None
     landed = sum(known[t] is None for t in own)
+    order = {t: n for n, (_, _, t, _, _) in enumerate(tasks)}  # F453: plan order, from the plan itself
+    every = [t for t in own if known[t] is None] + sorted((t for t in own if known[t] is not None), key=lambda t: order.get(t, len(order)))
     return {'parts': len(own), 'landed': landed, 'open': [{'id': t, 'title': known[t]} for t in own if known[t] is not None],
+            'list': [{'id': t, 'title': names[t], 'landed': known[t] is None} for t in every],
             'words': f'Split: {landed} of {len(own)} part{"s" * (len(own) != 1)} landed'}
 
 
@@ -113,6 +117,8 @@ def queue_rows(ls: list[str], st: dict | None = None, now: float | None = None) 
             out[-1]['tool_wait'] = tool_waits[tid]
         if tid in untils and tid not in where:  # F427b: neither the person nor a slot: it says what it waits for
             out[-1].update(state='tool', tool_wait=untils[tid])
+        if size := ' '.join(f.get('size') or []).strip():  # F485: size: simple|complex, beside its other fields
+            out[-1]['size'] = size
         if tid in busy:
             out[-1].update(under_way=True, way=busy[tid])
         if row_hold._not_queued(ls, i):  # F429b: `plan hold` refuses it
@@ -525,6 +531,14 @@ def _need_devices(text: str) -> list[dict]:
         return []
 
 
+def concept_row_news(k: str, copy: str) -> dict:
+    """F197a: a concept row's 'version', 'news' ('new', 'updated' or '') and 'news_words' (`concept_news`)."""
+    if not S.C or not k:
+        return {'version': '', 'news': '', 'news_words': ''}
+    from agent_runner import concept_news
+    return concept_news.news(S.C, k, copy)
+
+
 def needs_rows(waiting, now: dt.datetime) -> tuple[list[dict], list[dict]]:
     """(needs-you items, concepts) from `status.waiting_ok()`'s list; shelved items are left out of both."""
     needs, concepts = [], []
@@ -538,6 +552,7 @@ def needs_rows(waiting, now: dt.datetime) -> tuple[list[dict], list[dict]]:
             url = '' if url.startswith('/concept/') else url  # F406e: no claude.ai page: `copy` is the page
             concepts.append({'id': tid, 'concept': k, 'title': title, 'url': url, 'copy': concept_copy(k)})
             concepts[-1]['lead'] = concept_chat_text(concepts[-1])  # B219a: the run page's first message opens with it
+            concepts[-1].update(concept_row_news(k, concepts[-1]['copy']))  # F197a: New / Updated
         needs.append({'label': label, 'id': tid, 'concept': k, 'title': title, 'what': what, 'url': url,
                       'ask': (ask := P.plain_ask(label, what, title)), 'ask_short': ask_short(ask),
                       'age': P.age(stamps.get(tid, ''), now),
@@ -557,7 +572,126 @@ def needs_rows(waiting, now: dt.datetime) -> tuple[list[dict], list[dict]]:
                 f'Not {w}: {how}' for w in ['this'] + ([x['id'] for x in xs] if len(xs) > 1 else [])
                 for how in ('reopen', 'drop')])
         needs[-1]['answers'] = need_answers(needs[-1])  # C33: both pages draw these
+        if frame := concept_frame(needs[-1]):
+            needs[-1]['frame'] = frame  # F463: its card shows the options page framed
+    concepts += page_rows({c['concept'] or c['id'] for c in concepts} | {c['id'] for c in concepts},
+                          {n['id'] for n in needs})
+    by_id = {n['id']: n for n in needs}
+    for c in concepts:  # F197b1: one item shape in needs and concepts; the news on the Needs you item too
+        need = by_id.get(c['id']) or (by_id.get(c.get('build', '')) if c.get('waits') else None)
+        if need and 'news' in c:
+            need.update(news=c['news'], news_words=c['news_words'])
+        c['item'] = concept_item(c, need)
+    name_chats(needs, concepts)  # F209c: Chat opens the open chat about it
     return needs, concepts
+
+
+def page_rows(shown: set[str], waits: set[str]) -> list[dict]:
+    """F457: a Concepts row for each page served at /concept/<ID> (<notes>/concepts/<ID>.html) whose task is still in
+    the plan and not done or dropped, beside the concepts `shown` already: a report or videos a task put up with
+    publish-page. `page`: it is no concept (no Pick/OK); `waits`: its task also has a Needs you item."""
+    try:
+        files = sorted(S.C.notes('concepts').glob('*.html'))
+        ls = P.lines(S.C.todo)
+        tasks = {tid: (box, rest) for _, box, tid, rest, i in P.iter_tasks(ls)
+                 if not P._shelved(ls, i)}  # F184: shelved tasks stay out of Concepts
+    except Exception:  # noqa: BLE001 - no notes dir or plan: no pages
+        return []
+    out = []
+    for f in files:
+        tid = f.stem
+        if tid in shown or tid not in tasks or tasks[tid][0] in 'x-':
+            continue
+        out.append({'id': tid, 'concept': tid, 'title': P.short_title(tasks[tid][1], 200), 'url': '',
+                    'copy': str(f), 'page': True, 'waits': tid in waits})
+    out += chat_page_rows(files, shown, filed=filed_chat_pages(ls))
+    pages = {f.stem: f for f in files}
+    for row in approved_rows(ls, shown | {r['id'] for r in out}):
+        if f := pages.get(row['id']):
+            out.append({**row, 'copy': str(f), 'waits': row['build'] in waits})  # a parked build's Needs you item
+    out += history_rows(files, ls, done_lines(), shown | {r['id'] for r in out})
+    return out
+
+
+def history_rows(files: list, ls: list[str], done: list[str], shown: set[str]) -> list[dict]:
+    """F516: a Concepts row for each past concept whose page file is still in <notes>/concepts: its task is ticked
+    or dropped (in TODO.md's lines `ls` or DONE.md's `done`), so approved and built, dropped or done. Newest page
+    first. `history`: the page lists it grayed under History, with View and Chat only."""
+    past = {}
+    for _, box, tid, rest, _i in P.iter_tasks(done):
+        past[tid] = rest
+    for _, box, tid, rest, _i in P.iter_tasks(ls):
+        if box in 'x-':
+            past[tid] = rest
+        else:
+            past.pop(tid, None)  # open again in TODO.md
+    rows = []
+    for f in files:
+        if f.stem in shown or f.stem not in past or not f.stem.startswith('K'):  # concepts only, not a task's report
+            continue
+        try:
+            at = f.stat().st_mtime
+        except OSError:
+            continue
+        rows.append((at, {'id': f.stem, 'concept': f.stem, 'title': P.short_title(past[f.stem], 200), 'url': '',
+                          'copy': str(f), 'page': True, 'waits': False, 'history': True}))
+    return [r for _, r in sorted(rows, key=lambda x: -x[0])]
+
+
+CHAT_PAGE_DAYS = 7
+
+
+def filed_chat_pages(ls: list[str]) -> set[str]:
+    """B881: the chat<id> pages the plan names (/concept/chat<id>): a chat filed them as a concept."""
+    return set(re.findall(r'/concept/(chat[0-9a-f]+)\b', '\n'.join(ls)))
+
+
+def chat_page_rows(files: list, shown: set[str], now: float | None = None,
+                   filed: set[str] | None = None) -> list[dict]:
+    """B875: a Concepts row for each page a chat published (<notes>/concepts/chat<id>.html): it has no task in the
+    plan, so the task check above left it out. Pages from the last CHAT_PAGE_DAYS days only; its title is the page's
+    <title>. B881: a page a chat filed as a concept (`filed`, the plan names them) is a concept row; B886: any other
+    (a report) is listed under History (`history`), so the person still finds it."""
+    out, now = [], now or time.time()
+    for f in files:
+        if not re.fullmatch(r'chat[0-9a-f]+', f.stem) or f.stem in shown:
+            continue
+        try:
+            if now - f.stat().st_mtime > CHAT_PAGE_DAYS * 86400:
+                continue
+            m = re.search(r'<title>([^<]*)', f.read_text(encoding='utf-8', errors='replace')[:4000], re.I)
+        except OSError:
+            continue
+        title = (m.group(1).strip() if m else '') or 'A page from a chat'
+        row = {'id': f.stem, 'concept': f.stem, 'title': title[:200], 'url': '', 'copy': str(f),
+               'page': True, 'waits': False}
+        if f.stem not in (filed or set()):
+            row['history'] = True
+        out.append(row)
+    return out
+
+
+BUILD_OF = re.compile(r'^\s*(?:\([^)]*\)\s*)?Build the option a person approves on concept ([A-Z]+\d+[a-z0-9]*)\'s page: ')
+
+
+def approved_rows(ls: list[str], shown: set[str]) -> list[dict]:
+    """B866: a Concepts row for each approved concept (ticked, so in DONE.md) whose build task in TODO.md's lines
+    `ls` is still open and not waiting for the OK: it stays listed with its page until the build lands. `build`: the
+    build task's id; `building`: 'parked' when the build is blocked or shelved, else 'building'."""
+    out = []
+    for _, box, bid, rest, i in P.iter_tasks(ls):
+        m = BUILD_OF.match(rest.lstrip('* '))
+        if not m or box in 'x-' or (k := m.group(1)) in shown:
+            continue
+        if box == '~' and P.WAIT_OK in ''.join(P._item_block(ls, i)):
+            continue  # not approved yet: the concept row shows it
+        parked = box == '~' or P._shelved(ls, i)
+        title = P.short_title(rest.lstrip('* ')[m.end():], 200)
+        mark = f"approved: {'parked' if parked else 'building'} {bid}"
+        out.append({'id': k, 'concept': k, 'title': f'{title} ({mark})', 'url': '', 'page': True, 'waits': False,
+                    'build': bid, 'building': 'parked' if parked else 'building', 'approved': mark})
+        shown = shown | {k}
+    return out
 
 
 def shelved_rows(ls: list[str], waiting) -> list[dict]:

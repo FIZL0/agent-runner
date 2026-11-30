@@ -327,8 +327,8 @@ _Avoid_: archived chat, old chat, stale chat
 **Device override**:
 A setting this machine's runner.local.toml sets over the project's runner.toml
 _Said_: This device
-_On screen_: Saved on this device only, Reset on this device, This device overrides everyone's
-_In code_: save_local_setting, setting_device, setting_reset
+_On screen_: This device (the Settings tab), This device: 5 (its marker on Project), Reset
+_In code_: save_local_setting, setting_device, setting_reset, overSays, overNote
 _Avoid_: local config, user setting
 
 **Run app**:
@@ -535,10 +535,10 @@ _In code_: chat_order, pin_list, chatSort, chatMove, chat_order.json
 _Avoid_: chat sort, favourites
 
 **Pick link**:
-A plain link on a concept page's option or a pick sheet that answers the run with that option when tapped, through a one-use code made for that item
+A plain link behind a pick sheet's Send that answers the run with that option when tapped, through a one-use code made for that item
 _Said_: option button
 _On screen_: Go with B / Answer the run with these picks
-_In code_: web.pick, web.pick_links, pick-links, /pick
+_In code_: web.pick, web.pick_base, /pick
 _Avoid_: approve URL, magic link
 
 **Outbox**:
@@ -1016,3 +1016,90 @@ _Said_: wait for, what it waits for
 _On screen_: Wait for…; ⋯ on a Plan queue row: Wait for…; What should B456 wait for?; Done, Cancel
 _In code_: plan edit --wait-for, plan_wait.py, set_waits, waitHTML, waitRows, data-waitset
 _Avoid_: block on, depend on
+
+**Parts list**:
+Under a split task's card in the Plan queue, every part of it in the order it runs: the landed ones ticked, then the rest, each with its own state
+_Said_: subtasks in a dropdown
+_On screen_: Parts, in the order they run
+_In code_: split.list, partRows, partsBar, partCard, 079-plan-parts
+_Avoid_: subtasks dropdown
+
+**Settings tab**:
+One of the two views of Settings, Project (runner.toml, for everyone) or This device (runner.local.toml); every row edits the file of the tab in view
+_Said_: Project and This device tabs
+_On screen_: Project, This device
+_In code_: setTab, settingsTab, SET_TABS, .settabs
+_Avoid_: scope switch, home picker
+
+**Working branch**:
+The branch finished work is applied to and tasks start from; found by itself when not set.
+_Said_: working branch
+_On screen_: Working branch
+_In code_: [git] master_branch, isBranch, branchSays, branchHTML
+_Avoid_: main branch, master branch
+
+**Review page**:
+A pitch's page, where a person reads each waiting change's diff and why, asks about it, asks for a better way, and approves it
+_Said_: review page
+_On screen_: The diff / You asked / Answer it
+_In code_: pitch.page_html, review.diff_html, pitch ask, pitch better
+_Avoid_: code review, PR page
+
+**Lazyrunner**:
+The run page's keyboard-first layout: the sidebar as numbered panels on the left, the view on the right, keys to move; the same panels as the Standard layout
+_Said_: lazyrunner, keyboard mode
+_On screen_: Layout: Lazyrunner
+_In code_: 189-lazy.js, 189-lazy.css, LAZY_PANELS, :root.lazy
+_Avoid_: TUI mode, lazy view
+
+**Lesson**:
+Something a project's agents learned about some files, shown to the next task that works on them
+_Said_: lesson
+_On screen_: Lessons on these files
+_In code_: lessons.py, plan lesson
+_Avoid_: tip, hint
+
+**Default login**:
+The first login of a provider, used when a model name pins none
+
+**Spare worktree**:
+A slot's worktree kept, unused, after the slot count went down, so the next new slot reuses it instead of building one
+_Said_: keep the worktrees of removed slots
+_On screen_: kept as a spare
+_In code_: slot_prep.spares, .spare-sN
+_Avoid_: cached slot
+
+**Question row**:
+Several questions a chat asks at once, one question card each, side by side to swipe through, with a count
+_Said_: horizontal scrolling if there's multiple questions
+_On screen_: 1 of 3
+_In code_: questionRowHTML, .qmany, .qswipe
+_Avoid_: carousel, slider
+
+**Ready item**:
+A Needs you item for something a landed task made for a person to look at or use outside the code
+_Said_: a new review category
+_On screen_: Showcase video is ready: watch it
+_In code_: ready.py, done --ready, ready-ID
+_Avoid_: deliverable review
+
+**Notification**:
+A message on the person's phone, from the app added to the Home Screen, when something needs them or a task finishes
+_Said_: push
+_On screen_: Notifications, Turn on notifications
+_In code_: web_push.Pusher, pushHTML
+_Avoid_: alert, ping
+
+**Sign-in device**:
+a phone or browser that signs in to Runner Home with its own passkey and sees only the projects it was invited to
+_Said_: device invite
+_On screen_: Sign-in devices
+_In code_: signInHTML, PK, passkeys.devices
+_Avoid_: passkey device, user
+
+**Merge queue**:
+GitHub's line of approved pull requests that GitHub tests together and merges in turn
+_Said_: merge queue
+_On screen_: Merge queue
+_In code_: pr_queue, pr_queue.enqueue
+_Avoid_: auto-merge list

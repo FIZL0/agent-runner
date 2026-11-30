@@ -920,18 +920,18 @@ def test_status_view_f124(tmp: Path) -> None:
                     ['swipeOpens', -60, 0, 280, True], ['atEnd', {'scrollHeight': 500, 'scrollTop': 400, 'clientHeight': 100}],
                     ['atEnd', {'scrollHeight': 500, 'scrollTop': 300, 'clientHeight': 100}],
                     ['controlGroups', winup]])
-    eq(got[:3], ['status', 'status', 'plan'], 'the old views land on Status')
+    eq(got[:3], ['plan', 'plan', 'plan'], 'the old views land on Work (F476)')
     eq(got[3:5], [{'text': 'Caps forced', 'cls': 'warn'}, {'text': 'Not up', 'cls': ''}], "the pill's words")
     eq(got[5], ['slot_remove', 'slot_add', 'pause', 'stop'], "the card's everyday buttons")
-    eq(got[6], ['slot_remove', 'slot_add', 'go_on', 'stop_undo'], 'paused and stopping: what undoes it')
+    eq(got[6], ['slot_remove', 'slot_add', 'go_on', 'stop_now', 'stop_undo'], 'paused and stopping: what undoes it')
     eq(got[7], ['start'], 'no run: Start the run')
     for groups, more, on in ((got[8], ['restart'], ''), (got[23], [], ' (Windows)')):
         keys = [(g['group'], [i['c']['key'] for i in g['items']]) for g in groups]
-        eq(keys, [('Stop', ['stop', 'stop_now', 'suspend', 'shutdown']), ('Run', ['slots_set', 'force', 'upgrade', *more]),
+        eq(keys, [('Stop', ['stop', 'stop_now', 'suspend', 'shutdown']), ('Run', ['slot_add', 'slot_remove', 'slots_set', 'pause', 'force', 'upgrade', *more]),  # B763b
                   ('Fix up', ['unclaim'])], f'the sheet: Stop, Run and Fix up, what there is to fix only{on}')
     eq(got[8][2]['items'][0]['label'], 'Release stale claims (2)', 'with its count')
     eq([g['group'] for g in got[9]], ['Stop', 'Run'], 'nothing to fix: no Fix up')
-    eq([i['c']['key'] for i in got[10][0]['items']], ['stop_now', 'suspend', 'shutdown'], 'stopping already: no Stop')
+    eq([i['c']['key'] for i in got[10][0]['items']], ['stop_now', 'stop_undo', 'suspend', 'shutdown'], 'stopping already: no Stop, Take the stop back')  # B763b
     check('caps_on' in [i['c']['key'] for i in got[10][1]['items']], 'caps forced: Caps back on')
     eq(got[11:16], ['wait', 'drag', '', 'drag', ''], 'right opens, left closes, a mostly vertical move does neither')
     eq(got[16:21], [False, True, True, False, True], 'it settles by how far and how fast')
@@ -1095,5 +1095,243 @@ def test_page_gzip_b769a(tmp: Path) -> None:
         srv.stop()
 
 
+HOME_NEW_DRIVER = r"""
+const page = require('fs').readFileSync(0, 'utf8').replace(/\r\n/g, '\n');
+const grab = s => { const i = page.indexOf(s); if (i < 0) throw new Error('missing ' + s); return page.slice(i, page.indexOf('\n}\n', i) + 2) + '\n' };
+const line = s => { const i = page.indexOf(s); if (i < 0) throw new Error('missing ' + s); return page.slice(i, page.indexOf('\n', i)) + '\n' };
+const logic = page.split('<script id="logic">')[1].split('</script>')[0].replace(/if\(typeof module[^\n]*/, '');
+const acts = [], ta = {value: '', classList: {contains: () => false}};
+const env = {S: {snap: {at: 'now', sessions: [], needs: [], queue: [], concepts: []}, view: 'home', thread: null, ctx: null,
+    atts: {}, ob: [], feeds: {}, sent: {}, came: []},
+  HI: {i: null}, FD: {}, HOME_PAGE: false, HB: '', TOUCH: () => false, store: {get: () => '', set: () => {}},
+  document: {querySelector: () => ta}, setTimeout: () => 0, Date, Math, JSON,
+  outbox: (name, args, o) => { const it = {cid: 'k' + (acts.length + 1), name, args, state: 'sending', at: Date.now(), ...o}; acts.push([name, args, !!o.newchat]); env.S.ob.push(it); return it },
+  chats: () => [], loadFeed: () => {}, render: () => {}};
+const known = new Proxy(env, {has: () => true, get: (t, k) => k === Symbol.unscopables ? undefined : k in t ? t[k] : k in globalThis ? globalThis[k] : () => ''});
+env.env = env;
+const won = line('  if(it.newchat&&j.name)');
+new Function('known', 'env', 'with (known) {' + logic + line('const DRAFT_KEY=') + line('const boxKey=') + line('const feedOf=')
+  + line('const bornNow=') + line('const starting=') + line('const BORN_MS=') + line('const standRows=')
+  + line('const sessionOf=') + grab('function addSent(') + line('function carrySent(')
+  + line('function open(') + grab('async function send(') + line('function newChat(') + line("  S.waitNew={known,at:Date.now(),ph:'@'+it.cid};open(")
+  + 'function answered(it,j){const now=Date.now();' + won + '}'
+  + 'env.send=send;env.answered=answered;env.standRows=standRows;env.state=n=>feedState({stand:String(n||"")[0]==="@",starting:starting(n),born:bornNow(n),info:null,chat:true});}')(known, env);
+const S = env.S, out = {};
+(async () => {
+  ta.value = 'what is up'; await env.send();
+  const it = S.ob[0];
+  out.sent = [acts, S.view, S.thread, env.state(S.thread), env.standRows().map(r => r.name)];
+  S.ob = [];  // settled: the outbox drops it
+  env.answered(it, {ok: true, name: 'c7', ask: 'what is up', at: Date.now() / 1000});
+  out.named = [S.thread, env.state(S.thread), env.standRows().map(r => [r.name, r.say])];
+  console.log(JSON.stringify(out));
+})().catch(e => { console.error(e.stack); process.exit(1) });
+"""
+
+
+def test_home_new_chat_f196f(tmp: Path) -> None:
+    """F196f: a new chat started from Home's message box goes as one from +: new_control through the outbox without
+    waiting, one stand-in opened in place that reads Starting the chat, and the server's answer (its name) turns that one
+    row into the chat, still starting, never Loading or ended."""
+    if not shutil.which('node'):
+        print('  (no node here: the Home new chat test is skipped)')
+        return
+    (tmp / 'driver.js').write_text(HOME_NEW_DRIVER, encoding='utf-8')
+    r = subprocess.run(['node', str(tmp / 'driver.js')], input=W.PAGE.read_text(encoding='utf-8'),
+                       capture_output=True, text=True, encoding='utf-8', timeout=60)
+    eq(r.returncode, 0, 'node runs the Home new chat')
+    if r.returncode:
+        print(r.stderr)
+        return
+    o = json.loads(r.stdout)
+    acts, view, thread, state, rows = o['sent']
+    eq([(a[0], a[1].get('wait'), a[2]) for a in acts], [('new_control', False, True)], 'one new_control, not waited for, a new chat')
+    eq((view, thread, state, rows), ('home', '@k1', 'starting', ['@k1']), 'opened in place as one stand-in, Starting the chat')
+    eq(o['named'], ['c7', 'starting', [['c7', 'what is up']]], 'its name keeps one row, still starting, with the same words')
+    # the server: Home's chip (quick_ask) and its box (new_control with ask) are answered as + is: a name, the ask, at
+    said = {'ok': True, 'code': 0, 'out': 'control 7 started', 'argv': []}
+    fake_repo(tmp)
+    srv = W.serve('RT', 0, '127.0.0.1', snap=lambda: {})
+    try:
+        with mock.patch.object(U, 'call', lambda argv, *a, **k: dict(said, argv=argv)), mock.patch.object(U, 'name_new', lambda r, ask: r):
+            url = f'http://127.0.0.1:{srv.server_address[1]}/act?t=RT'
+            asks = {'plus': ('new_control', {}), 'box': ('new_control', {'ask': 'what is up'}), 'chip': ('quick_ask', {'key': 'since'})}
+            got = {k: post(url, {'name': n, 'args': {**a, 'wait': False}, 'cid': k})[1] for k, (n, a) in asks.items()}
+    finally:
+        srv.stop()
+    eq({k: (v['ok'], v['name'], '--no-wait' in v['argv'], bool(v['at'])) for k, v in got.items()},
+       {k: (True, 'c7', True, True) for k in got}, "Home's new chats get the name and time + gets, started without waiting")
+
+
+CONCEPT_DRIVER = r"""
+const page = require('fs').readFileSync(process.argv[2], 'utf8').replace(/\r\n/g, '\n');
+const slice = (a, b) => page.slice(page.indexOf(a), page.indexOf(b, page.indexOf(a)));
+const logic = page.split('<script id="logic">')[1].split('</script>')[0].replace(/if\(typeof module[^\n]*/, '');
+const posted = [], opened = [];
+const S = {snap: {needs: [{id: 'K14', label: 'CONCEPT'}, {id: 'B1', label: 'CONFIRM'}],
+  concepts: [{id: 'K14', concept: 'K14', news: 'updated', news_words: 'new option', version: '2-ab'}]}};
+const env = {S, tq: p => p, fetch: (p, o) => { posted.push([p, JSON.parse(o.body)]); return Promise.resolve({}) },
+  shotEnd: () => {}, askLoad: () => {}, openSheet: (k, id) => opened.push(id)};
+const known = new Proxy(env, {has: () => true, get: (t, k) => k === Symbol.unscopables ? undefined : k in t ? t[k] : k in globalThis ? globalThis[k] : () => ''});
+const out = new Function('known', 'with (known) {' + logic + slice('const needOf=', '\n') + '\n' + slice('function needOpen(', '\n') + '\n'
+  + slice('function conceptOpened(', '\n/*') + '\nreturn {needOpen, conceptSeen}}')(known);
+const r = {seenOther: out.conceptSeen('B1', S.snap.concepts), seenNone: out.conceptSeen('K14', [{id: 'K14', news: '', version: '1-x'}])};
+out.needOpen('B1'); r.afterOther = posted.length;
+out.needOpen('K14'); r.posted = posted.slice(); r.badge = [S.snap.concepts[0].news, S.snap.concepts[0].news_words];
+out.needOpen('K14'); r.again = posted.length; r.opened = opened;
+console.log(JSON.stringify(r));
+"""
+
+
+def test_concept_popup_f197b3(tmp: Path) -> None:
+    """F197b3: opening a concept's details popup (Home's card or its Concepts row, both `data-needopen`) posts
+    concept_opened with its row's version and clears New/Updated at once; another item and a seen concept post
+    nothing; View is a plain link that opens the page and clears nothing."""
+    page = W.PAGE.read_text(encoding='utf-8')
+    view = re.search(r'<a class="btn" href="\$\{esc\(view\)\}"[^`]*`', page)
+    check(bool(view) and 'needopen' not in view.group(0) and 'conceptOpened' not in view.group(0), 'View opens the page only')
+    if not shutil.which('node'):
+        print('  (no node here: the concept popup script test is skipped)')
+        return
+    (tmp / 'driver.js').write_text(CONCEPT_DRIVER, encoding='utf-8')
+    r = subprocess.run(['node', str(tmp / 'driver.js'), str(W.PAGE)], capture_output=True, text=True, timeout=60)
+    check(r.returncode == 0, 'node opens the concept popup', r.stderr[-1500:])
+    if r.returncode:
+        return
+    o = json.loads(r.stdout)
+    eq((o['seenOther'], o['seenNone'], o['afterOther']), (None, None, 0), 'only a New or Updated concept is told')
+    eq(o['posted'], [['act', {'name': 'concept_opened', 'args': {'concept': 'K14', 'version': '2-ab'}}]], 'the popup posts concept_opened')
+    eq(o['badge'], ['', ''], 'New/Updated clear at once')
+    eq((o['again'], o['opened']), (1, ['B1', 'K14', 'K14']), 'a second open posts nothing more; the popup opens each time')
+
+
+CHAT_OPEN_DRIVER = r"""
+const page = require('fs').readFileSync(process.argv[2], 'utf8').replace(/\r\n/g, '\n');
+const slice = (a, b) => page.slice(page.indexOf(a), page.indexOf(b, page.indexOf(a)));
+const opened = [], posted = [];
+let live = ['c7'];
+const S = {sheet: 'need', snap: {needs: [{id: 'B1', label: 'CONFIRM', chat: 7}, {id: 'B2', label: 'CONFIRM'}],
+  concepts: [{id: 'K14', concept: 'K14', title: 'Lazy', chat: 7}, {id: 'K15', concept: 'K15', title: 'Wide'}]}};
+const env = {S, chats: () => live.map(name => ({name})), open: n => opened.push(n), closeSheet: () => { S.sheet = '' },
+  ctxKey: c => '+' + c.kind + ':' + c.id, document: {querySelector: () => null}, kbFocus: () => {},
+  outbox: (n, a) => posted.push(n), fetch: () => posted.push('fetch')};
+const known = new Proxy(env, {has: () => true, get: (t, k) => k === Symbol.unscopables ? undefined : k in t ? t[k] : k in globalThis ? globalThis[k] : () => ''});
+const out = new Function('known', 'with (known) {' + slice('function chatOpenOf(', '\n') + '\n' + slice('function chatRowOf(', '\n') + '\n'
+  + slice('function about(', '\n}\n') + '\n}\nreturn {about, chatOpenOf, chatRowOf}}')(known);
+const r = {};
+out.about('concept:0'); r.concept = [opened.slice(), S.ctx || null, S.sheet];
+r.need = [out.chatOpenOf(out.chatRowOf('B1')), out.chatOpenOf(out.chatRowOf('B2')), opened.slice()];
+out.about('concept:1'); r.none = [opened.slice(), S.ctx && S.ctx.id];
+live = []; S.ctx = null; opened.length = 0;
+r.ended = out.chatOpenOf(out.chatRowOf('B1')); out.about('concept:0'); r.endedConcept = [opened.slice(), S.ctx && S.ctx.id];
+r.posted = posted;
+console.log(JSON.stringify(r));
+"""
+
+
+def test_chat_opens_open_chat_f209c1(tmp: Path) -> None:
+    """F209c1: Chat on a Needs you or Concepts row whose snapshot names 'chat' opens that chat and posts nothing; with
+    none, or once that chat has left the chat list, it is the new chat view as before."""
+    page = W.PAGE.read_text(encoding='utf-8')
+    check("chatOpenOf(chatRowOf(tid)))return;" in page, 'a Needs you card\'s Chat tries the open chat first')
+    if not shutil.which('node'):
+        print('  (no node here: the open chat script test is skipped)')
+        return
+    (tmp / 'driver.js').write_text(CHAT_OPEN_DRIVER, encoding='utf-8')
+    r = subprocess.run(['node', str(tmp / 'driver.js'), str(W.PAGE)], capture_output=True, text=True, timeout=60)
+    check(r.returncode == 0, 'node runs Chat', r.stderr[-1500:])
+    if r.returncode:
+        return
+    o = json.loads(r.stdout)
+    eq(o['concept'], [['c7'], None, ''], "a concept's Chat opens c7, no new chat view, the sheet closes")
+    eq(o['need'], [True, False, ['c7', 'c7']], "a Needs you row's Chat opens c7; a row with no chat does not")
+    eq(o['none'], [['c7', 'c7', '+concept:K15'], 'K15'], 'a concept with no open chat gets the new chat view')
+    eq((o['ended'], o['endedConcept']), (False, [['+concept:K14'], 'K14']), 'an ended chat falls back to the new chat view')
+    eq(o['posted'], [], 'nothing is posted')
+
+
+def test_slot_badge_bug4(tmp: Path) -> None:
+    """BUG4: a Now row's slot badge (.who) carries the slot's name, drawn in the page's text colour."""
+    page = W.PAGE.read_text(encoding='utf-8')
+    check('<span class="who">${esc(s.name)}</span>' in page, 'the badge holds the slot name')
+    rule = page.split('\n.who{', 1)[1].split('}', 1)[0]
+    for part in ('color:var(--fg)', '-webkit-text-fill-color:currentColor', 'white-space:nowrap'):
+        check(part in rule, f'.who has {part}')
+    check('display:grid' not in rule, '.who is no grid over its bare text')
+
+
+
+def test_sign_in_devices_f543(tmp: Path) -> None:
+    """F543: Runner Home's Devices page lists the sign-in devices, removes one after a confirm, and makes an invite
+    whose link shows with its QR code; the QR code is a real one (zbarimg reads it when the machine has it)."""
+    page = W.PAGE.read_text(encoding='utf-8')
+    check("signInHTML()" in page and "if(!HOME_PAGE)return '';" in page, 'Devices adds Sign-in devices on Home only')
+    for route in ("pkPost('passkeys')", "pkPost('passkeys/invite'", "pkPost('passkeys/remove'"):
+        check(route in page, f'the page calls {route}')
+    check('data-pkremoveyes' in page and 'btn bad' in page, 'Remove asks first, its Yes is .bad')
+    if not shutil.which('node'):
+        print('  (no node here: the QR code test is skipped)')
+        return
+    link = 'https://box.tail1234.ts.net/invite/AbCdEfGhIjKlMnOpQrStUvWxYz012345'
+    small, big, svg, none = logic_js([['qrMatrix', 'hi'], ['qrMatrix', link + 'x' * 150], ['qrSVG', link, 'a<b'],
+                                      ['qrMatrix', 'x' * 3000]])
+    eq(len(small), 21, 'a short text is a version 1 code, 21 modules a side')
+    check(len(big) >= 45, 'a long text takes a bigger version (with version bits)', len(big))
+    eq(none, None, 'a text too long for any version gives no code')
+    check(svg.startswith('<svg class="qr"') and 'a&#60;b' in svg, 'the SVG is labelled, its label escaped')
+    if shutil.which('zbarimg'):
+        for name, text in (('small', 'hi'), ('link', link), ('big', link + 'x' * 150)):
+            m = logic_js([['qrMatrix', text]])[0]
+            n, sc = len(m), 4
+            rows = [' '.join('1' if 0 <= x // sc - 4 < n and 0 <= y // sc - 4 < n and m[y // sc - 4][x // sc - 4] else '0'
+                             for x in range((n + 8) * sc)) for y in range((n + 8) * sc)]
+            f = tmp / f'{name}.pbm'
+            f.write_text(f'P1\n{(n + 8) * sc} {(n + 8) * sc}\n' + '\n'.join(rows) + '\n', encoding='ascii')
+            r = subprocess.run(['zbarimg', '-q', '--raw', str(f)], capture_output=True, text=True, timeout=60)
+            eq(r.stdout.strip(), text, f'zbarimg reads the {name} QR code')
+
+
+DECIDE_FRAME_DRIVER = r"""
+const page = require('fs').readFileSync(process.argv[2], 'utf8').replace(/\r\n/g, '\n');
+const slice = (a, b) => page.slice(page.indexOf(a), page.indexOf(b, page.indexOf(a)) + b.length);
+const S = {}, I = {ext: '', x: ''}, T = 'tok', esc = s => String(s), tq = p => p + '?t=' + T;
+eval(slice('function conceptFrame(', '</div>`}'));
+const rows = JSON.parse(process.argv[3]);
+console.log(JSON.stringify(rows.map(conceptFrame)));
+"""
+
+
+def test_decide_frame_f569(tmp: Path) -> None:
+    """F569: a DECIDE item whose url is a page publish-page put up (its local copy kept in the run notes) gets
+    'frame' and its card renders the iframe, keeping its options; a DECIDE with no page copy keeps the link only."""
+    notes = tmp / 'concepts'
+    notes.mkdir()
+    url = 'https://claude.ai/public/artifacts/abc'
+    (notes / 'F7.html').write_text('<h1>Mode</h1><h2>A</h2><h2>B</h2>', encoding='utf-8')
+    (notes / 'F7.url').write_text(url + '\n', encoding='utf-8')
+    fake = mock.Mock()
+    fake.notes = lambda *p: notes.joinpath(*p[1:]) if p and p[0] == 'concepts' else tmp.joinpath(*p)
+    waiting = [('DECIDE', 'F8', '', f'Tournament mode? [A / B / C] {url}', url, 'Mode', False),
+               ('DECIDE', 'F9', '', 'Other? [Yes / No] https://claude.ai/x', 'https://claude.ai/x', 'Other', False)]
+    with mock.patch.object(S, 'C', fake), mock.patch.object(U.need_detail, 'task_lines', lambda: {}):
+        rows, _ = U.needs_rows(waiting, dt.datetime.now())
+    eq(rows[0].get('frame'), 'concept/F7', 'the page copy whose .url matches is framed')
+    eq([o['name'] for o in rows[0].get('options') or []], ['A', 'B', 'C'], 'its A/B/C buttons stay')
+    eq(rows[1].get('frame'), None, 'no page copy: no frame, the link stays')
+    eq(rows[1].get('url'), 'https://claude.ai/x', 'and keeps its url')
+    if not shutil.which('node'):
+        print('  (no node here: the frame render test is skipped)')
+        return
+    (tmp / 'driver.js').write_text(DECIDE_FRAME_DRIVER, encoding='utf-8')
+    args = json.dumps([{k: r.get(k) for k in ('id', 'title', 'url', 'frame')} for r in rows])
+    r = subprocess.run(['node', str(tmp / 'driver.js'), str(W.PAGE), args], capture_output=True, text=True, timeout=60)
+    check(r.returncode == 0, 'node draws the frame', r.stderr[-1500:])
+    if r.returncode:
+        return
+    framed, bare = json.loads(r.stdout)
+    check('<iframe src="concept/F7?t=tok"' in framed, 'the DECIDE card renders the iframe', framed[:300])
+    eq(bare, '', 'a DECIDE with no copy draws no frame')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a)]))
+    raise SystemExit(report([in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569)]))

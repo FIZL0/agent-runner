@@ -45,13 +45,24 @@ function planHTML(){
   const pk=queueGroups(S.snap.queue)[1], sh=S.snap.shelved||[], shOb=obCards(x=>x.shelved), qs=gripRows(menuRows(waitRows(planRows(S.snap))));
   if(S.planWait)return waitHTML(qs);  // F442
   if(planWant())return `${planField()}<div class="col">${planFound(planWant())}</div>`;
+  if(typeof workHTML==='function')return `${planField()}<div class="col">${workHTML(qs,pk,sh,shOb)}</div>`;  // F476: the Work page (a test's page without it draws the Queue alone)
   return `${planField()}<div class="col">${newReleaseCard()}<div class="sec">Queue<span class="ln"></span></div>${qs.length?qs.map(queueCard).join(''):emptyCard('The queue is empty.')}
     ${obCards(x=>obActs(x,'queue')||(x.grip||x.waitset)&&x.state==='failed')}${pk.length||sh.length||shOb?`<div class="sec">Parked<span class="ln"></span></div>${pk.map(q=>parkedCard(q)).join('')}${shOb}${sh.map(q=>shelvedCard(q)).join('')}`:''}</div>`;
 }
 /* F87: the Concepts view: every concept waiting for a pick, as agent-runner ui's Concepts panel lists them */
 function conceptsHTML(){
-  const cs=S.snap.concepts||[];
+  const all=S.snap.concepts||[], cs=all.filter(c=>!c.history), past=all.map((c,i)=>[c,i]).filter(([c])=>c.history);  // F516: History rows come last, so the open ones keep their index
   return `<div class="col"><div class="sec">Concepts<span class="ln"></span></div>
-    ${obCards(x=>x.concept)}${cs.length?cs.map(conceptCard).join(''):emptyCard(`${NO_CONCEPT}`)}</div>`;
+    ${obCards(x=>x.concept)}${cs.length?cs.map(conceptCard).join(''):emptyCard(`${NO_CONCEPT}`)}${typeof conceptHistoryHTML==='function'?conceptHistoryHTML(past):''}</div>`;
 }
 /* F83: where each view was scrolled to (S.at), whether Talk follows its newest words (S.pin) */
+/* F463: a concept item's options page, framed in its Needs you card (the run page's own copy, sandboxed, lazy):
+   about 60vh, Expand to its full height; Open in claude.ai beside it when it has a page there */
+function conceptFrame(n){
+  if(!n.frame)return '';
+  const full=!!(S.frameFull||{})[n.id], id=esc(n.id);
+  const cl=n.url&&/^https?:/.test(n.url)?`<a class="btn" href="${esc(n.url)}" target="_blank" rel="noopener">Open in claude.ai ${I.ext}</a>`:'';
+  /* F557: Full page shows the same copy over the whole screen, only an X to close back to the card */
+  const fp=S.framePage===n.id?`<div class="cfpage" role="dialog" aria-modal="true" aria-label="${esc(n.title||n.id)}: its options"><iframe src="${esc(tq(n.frame))}" sandbox="allow-scripts" referrerpolicy="no-referrer" title="${esc(n.title||n.id)}: its options, full page"></iframe><button class="icon cfclose" data-framepageclose aria-label="Close full page" title="Close">${I.x}</button></div>`:'';
+  return `<div class="cframe${full?' full':''}" data-k="cframe:${id}"><iframe src="${esc(tq(n.frame))}" data-keep="cframe:${id}" sandbox="allow-scripts" loading="lazy" referrerpolicy="no-referrer" title="${esc(n.title||n.id)}: its options"></iframe>
+    <div class="btns tight"><button class="btn" data-framefull="${id}" aria-expanded="${full}">${full?'Shrink':'Expand'}</button><button class="btn" data-framepage="${id}">Full page</button>${cl}</div>${fp}</div>`}

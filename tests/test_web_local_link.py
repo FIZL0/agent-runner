@@ -134,16 +134,13 @@ def test_picker(tmp: Path) -> None:
         acted, shown = [], []
         acts = {'w': lambda u: acted.append(('w', u)) or 'opened', 'c': lambda u: acted.append(('c', u)) or 'copied'}
         row = {'root': root, 'name': 'proj', 'run': {'up': True}, **facts}
-        it = iter(('w', 'c', 'q'))
+        it = iter(('enter', 'c', 'q'))
         M.launch(row, lambda: next(it), shown.append, acts)
         eq(acted, [('w', here), ('c', link)] if link else [], f'{why}: w opens localhost, c copies the link for other devices')
     row = {'root': root, 'name': 'proj', 'run': {'up': True}, **facts_of(root, OWN, [], NONE)}
-    it, shown = iter(('w', 'q')), []
+    it, shown = iter(('enter', 'q')), []
     M.launch(row, lambda: next(it), shown.append, {'w': lambda u: f'no browser here: {u}'})
     check(f'no browser here: {OWN[0]}\n' in shown[-1], 'no browser here (ssh): the link another device opens is named', shown[-1])
-    with mock.patch('agent_runner.tui.refusal', lambda: 'no terminal UI here:'), mock.patch.object(M.plat, 'WINDOWS', True), \
-            mock.patch.object(M, 'run_facts', lambda r, run: {'link': HTTPS, 'local': HERE}):
-        eq(M.open_ui(root), f'no terminal UI here: {HERE}', "Windows' t names the localhost link")
 
 
 def test_page_only(tmp: Path) -> None:

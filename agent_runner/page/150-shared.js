@@ -2,7 +2,15 @@ let lastPlace=null;
 S.at={};S.pin=true;S.last={};S.keys=false;
 const chatShown=()=>!S.thread&&S.view==='talk';
 /* F189a: press: a press asked for it, so it glides; anything else is at once, but leaves a glide under way to reach the end */
-function toEnd(press){const b=$('body');seeRoom();if(press)scrollGlide(b,endOf);else if(!MO.scroll.has(b))b.scrollTop=b.scrollHeight;S.pin=true;seeBar()}
+function toEnd(press){const b=$('body');seeRoom();if(press)scrollGlide(b,endOf);else if(!MO.scroll.has(b)&&!(typeof handOn==='function'&&handOn()))b.scrollTop=b.scrollHeight;S.pin=true;seeBar()}
+/* B873: the person's own hand on the chat (a finger down, or a wheel in the last 250 ms): nothing else moves its scroll then */
+const HAND={down:false,wheel:0};
+const handOn=()=>HAND.down||Date.now()-HAND.wheel<250;
+document.addEventListener('touchstart',()=>{HAND.down=true},{capture:true,passive:true});
+for(const t of ['touchend','touchcancel'])document.addEventListener(t,e=>{if(!e.touches.length)HAND.down=false},{capture:true,passive:true});
+document.addEventListener('wheel',()=>{HAND.wheel=Date.now()},{capture:true,passive:true});
+/* B873: a glide under way on b that goes to its end (toEnd's), not to a place above it */
+const glidesEnd=b=>{const g=MO.scroll.get(b);return !!g&&g.to===endOf};
 /* F171: the room Talk's top bar (with a notice's row) and dock take from the chat behind them; and the top bar away or not */
 let SEE={top:0,size:'',run:0,away:false};
 function seeRoom(){
@@ -21,7 +29,7 @@ function plusBtn(){
   if(S.thread)return b('data-new','Chat','New chat',!!PLUS_HOLD);  // B762: a chat or a slot's session; not one still empty or starting
   return{projects:()=>b('data-addproject','Project','Add a project'),home:()=>b('data-about="new"','Task','Add a task',!!PLUS_HOLD),plan:()=>b('data-about="new"','Task','Add a task',!!PLUS_HOLD),
     concepts:()=>b('data-about="newconcept"','Concept','New concept'),
-    tools:()=>S.tools&&S.tools.secure?b('data-tool="add"','Device','Add a device'):'',talk:()=>b('data-newtalk','New talk','New Talk chat')}[S.view]?.()||'';
+    tools:()=>S.tools&&S.tools.secure?b('data-tool="add"','Tool','Add an SSH machine, login or custom tool'):'',talk:()=>b('data-newtalk','New talk','New Talk chat')}[S.view]?.()||'';
 }
 /* the top bar: the menu (with its dot, F128), back, the title, Talk's settings, the state pill, the session, and the view's + (F150) */
 function topHTML(){
@@ -63,8 +71,8 @@ function render(force){
   let h='',dock='';
   feedDraw(n);  // F114
   if(n){const agent=isAgent(n);h=$('body').hidden?'':feedHTML(n);
-    dock=(isNew(n)?'':feedEnd(n)+sessRow(n)+keysRow())+box(agent?`Message ${threadTitle(n)}`:isNew(n)?newPh(S.ctx):`Reply to ${threadTitle(n)}`,
-      (agent?'Goes straight to this agent, between its steps. ':'')+keysLine(!!modelOf(n)))}  // B120: the keys, from BOX_KEYS
+    dock=(isNew(n)?'':feedEnd(n)+sessRow(n)+keysRow())+box(agent?`Message ${threadTitle(n)}`:isNew(n)?newPh(S.ctx):`Reply to ${threadTitle(n)}`,'')}  // B895: no hint line under a chat's box
+  if(n&&typeof LIM!=='undefined'&&LIM&&typeof FD!=='undefined'&&FD.n===n)dock=chatLimitDock(LIM.screen,dock);  // B900
   else if(S.view==='talk')h=talkHTML();
   else h={home:homeHTML,status:statusHTML,plan:planHTML,history:historyHTML,concepts:conceptsHTML,tools:toolsHTML,settings:settingsHTML,projects:projectsHTML}[S.view]();
   const ta=document.querySelector('[data-in]'), focused=ta&&document.activeElement===ta, sel=ta?[ta.selectionStart,ta.selectionEnd]:null;
@@ -101,7 +109,7 @@ function render(force){
   lastPlace=place;
 }
 /* F83: Talk follows its newest words until the person scrolls up; it follows a box that grows or a keyboard too */
-$('body').addEventListener('scroll',()=>{if(chatShown()){S.pin=MO.scroll.has($('body'))||atEnd($('body'));seeBar()}},{passive:true});
+$('body').addEventListener('scroll',()=>{if(chatShown()){S.pin=typeof glidesEnd==='function'?glidesEnd($('body'))||!MO.scroll.has($('body'))&&atEnd($('body')):MO.scroll.has($('body'))||atEnd($('body'));seeBar()}},{passive:true});
 if(window.ResizeObserver)new ResizeObserver(()=>{if(chatShown()&&S.pin)toEnd()}).observe($('body'));
 /* B160, F126a: a notice's row comes or goes: the text stays where it was (a pinned chat by the line above) */
 let noticeH=0, noticeAt=null;
@@ -123,3 +131,45 @@ function pageColor(chat){
 /* B160: a phone's keyboard shrinks only the visual viewport (iOS does not shrink dvh) and pans the page, so while it is
    open .app takes the visual viewport's height and place. Not while pinch-zoomed: then the person pans. iOS sends its
    events in any order and late, so for KB_MS after a field is entered or left kbFit() also runs on every frame. */
+/* F516: Concepts' History: past concepts whose page is still there, newest first, in a fold closed at first; each row
+   grayed (.past), with View and Chat only (no Drop: a history row has no actions) */
+function conceptHistoryHTML(cs){  // cs: [concept, its index in S.snap.concepts]
+  return cs.length?`<details class="chist" data-k="chist"><summary class="sec">History (${cs.length})<span class="ln"></span></summary>${cs.map(([c,i])=>conceptCard({...c,acts:[]},i).replace('class="card ','class="card past ')).join('')}</details>`:'';
+}
+/* F551: the chat's terminal takes no keyboard input from the person: a key typed there goes to the Reply box. A click
+   and drag still select in it, and Ctrl/Cmd+C (or any Ctrl/Cmd/Alt key) is left to it, so copying works */
+function termKeysToBox(){
+  let w=null;try{w=FD.frame&&FD.frame.contentWindow;if(!w||w._keysToBox||!w.document)return}catch(e){return}
+  w._keysToBox=true;
+  const toBox=()=>{const ta=document.querySelector('[data-in]');if(ta){ta.focus({preventScroll:true});return ta}return null};
+  w.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();try{w.document.activeElement.blur()}catch(_){}window.focus();return}  // Esc never reaches the agent: it only leaves for normal mode
+    if(e.ctrlKey||e.metaKey||e.altKey||['Shift','Control','Meta','Alt','CapsLock'].includes(e.key))return;
+    e.preventDefault();e.stopImmediatePropagation();
+    const ta=toBox();if(!ta)return;
+    if(e.key.length===1){const a=ta.selectionStart,b=ta.selectionEnd;ta.setRangeText(e.key,a,b,'end');ta.dispatchEvent(new Event('input',{bubbles:true}))}
+  },true);
+  for(const t of ['compositionstart','paste','drop'])w.addEventListener(t,e=>{
+    const d=e.clipboardData||e.dataTransfer, x=d?d.getData('text/plain'):'';
+    e.preventDefault();e.stopImmediatePropagation();const ta=toBox();
+    if(ta&&x){ta.setRangeText(x,ta.selectionStart,ta.selectionEnd,'end');ta.dispatchEvent(new Event('input',{bubbles:true}))}
+  },true);
+}
+setInterval(termKeysToBox,500);
+/* B895: the frame's look is set before its terminal is made, so xterm keeps ttyd's grey until a redraw (a scroll): once
+   the terminal is there, its look is put on it again, and each time the frame is resized */
+function termLook(){
+  let w=null;try{w=FD.frame&&FD.frame.contentWindow;if(!w||!w.term||!w.arLook)return}catch(e){return}
+  if(w.term._arLooked)return;w.term._arLooked=true;
+  try{w.arLook();w.addEventListener('resize',()=>{try{w.arLook()}catch(_){}})}catch(e){}
+}
+setInterval(termLook,100);
+/* B900: the chat terminal's last lines, read every second: a usage limit coming or going redraws the dock */
+var LIM={screen:'',on:''};  // var: a render before this line sees it undefined, not a TDZ error
+function termLimit(){
+  let s='';try{const w=FD.frame&&FD.frame.contentWindow, b=w&&w.term&&w.term.buffer&&w.term.buffer.active;
+    if(b){const end=b.baseY+b.cursorY+1, out=[];for(let i=Math.max(0,end-12);i<end;i++){const l=b.getLine(i);if(l)out.push(l.translateToString(true))}s=out.join('\n')}}catch(e){}
+  const l=chatLimit(s), on=l?l.line:'';LIM.screen=s;  // a new resume time redraws too
+  if(on!==LIM.on){LIM.on=on;render(true)}
+}
+setInterval(termLimit,1000);
