@@ -129,5 +129,22 @@ def test_called(tmp: Path) -> None:
     check('questionMark(t,x.about)' in back[:back.index('\n}\n')], 'a message taken back into the box is still about its question')
 
 
+def test_options_page(tmp: Path) -> None:
+    """F582: a DECIDE with a concept's page link after its bracket shows 'Open the options page' on its card."""
+    from agent_runner.chat_question import ask_of
+    a = ask_of('DECIDE: Which README layout? [A (recommended) / B / C] https://claude.ai/public/artifacts/k1')
+    eq(a and a.get('page'), 'https://claude.ai/public/artifacts/k1', 'the link is the ask\'s page')
+    check('page' not in (ask_of('DECIDE: Which? [A / B]') or {}), 'no link, no page')
+    out = run(tmp, """live({...ASK, page: 'https://claude.ai/public/artifacts/k1'}); say(dock); live(ASK); say(dock);
+      globalThis.conceptFrame = n => `<div class="cframe">${n.frame}|${n.url}|Full page</div>`;
+      live({...ASK, page: 'https://claude.ai/public/artifacts/k1', frame: 'concept/K9'}); say(dock);""")
+    if out is None:
+        return
+    check('href="https://claude.ai/public/artifacts/k1"' in out[0][0] and 'Open the options page' in out[0][0], 'the card links the options page', out[0][0])
+    check('Open the options page' not in out[1][0], 'a question with no page has no link', out[1][0])
+    check('class="cframe">concept/K9|https://claude.ai/public/artifacts/k1|Full page' in out[2][0] and 'Open the options page' not in out[2][0],
+          'a page with a local copy is framed on the card, as in Needs you', out[2][0])
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(f) for f in (test_mark, test_send, test_other_question, test_typed, test_command, test_reload, test_talked_about, test_called)]))
+    raise SystemExit(report([in_tmp(f) for f in (test_mark, test_send, test_other_question, test_typed, test_command, test_reload, test_talked_about, test_called, test_options_page)]))

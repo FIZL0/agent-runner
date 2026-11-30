@@ -24,8 +24,18 @@ def ask_of(text: str, uuid: str = '', bare: bool = False) -> dict | None:
     options, question = need_detail.decide_options('', q, f'DECIDE: {q}') if q else ([], '')
     if not options and not (bare and q):
         return None
+    links = re.findall(r'https?://\S+', (q or '')[q.rfind(']') + 1:] if q and ']' in q else '')
     question = re.sub(r'(?:\s+https?://\S+)+\s*$', '', question)  # the links after the bracket
-    return {'id': uuid or hashlib.sha256(cut_question(q).encode('utf-8')).hexdigest()[:16], 'question': question, 'options': options}
+    out = {'id': uuid or hashlib.sha256(cut_question(q).encode('utf-8')).hexdigest()[:16], 'question': question, 'options': options}
+    if links:  # F582: the options page the question is about (a concept's page), linked on its card
+        out['page'] = links[0].rstrip('.,;)')
+        try:  # the run's own copy of that page (publish-page's), framed on the card as in Needs you
+            from agent_runner.ui_model_concept import decide_frame
+            if frame := decide_frame({'label': 'DECIDE', 'url': out['page']}):
+                out['frame'] = frame
+        except Exception:  # noqa: BLE001 - no run state: the link alone
+            pass
+    return out
 
 
 def needs(sid: str) -> dict[str, str]:

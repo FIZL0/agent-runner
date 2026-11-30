@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a chat's question card about a page of options shows that page framed, with Full page, as Needs you does; a plain link when the run has no copy (F582).
 - Added: `[run] audit_lenses` picks what an audit also looks for: assumptions, bad calls, clashes, slop (F576).
 - Changed: the task list's three-way merge moved from plan.py to plan_merge.py, behaviour kept (C71).
 - Added: `run settings --device` lists this device's settings file and `--device set run.home <path>` writes one; Settings gets a 'This device' section that edits the same file and shows each value's source (F575)

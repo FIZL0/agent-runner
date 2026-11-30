@@ -12,6 +12,10 @@ function questionMarks(text){
   let l;try{l=JSON.parse(text||'[]')}catch(e){return[]}
   return Array.isArray(l)?l.filter(x=>Array.isArray(x)&&/^c\d+$/.test(x[0])&&x[1]&&typeof x[1].id==='string'&&typeof x[1].question==='string'&&Array.isArray(x[1].options)):[];
 }
-const questionChatHTML=ask=>`<button type="button" class="btn qchat" data-qchat="${esc(ask.id)}">Chat about this</button>`;
+/* F582: a question about a page of options (a concept's) shows it framed as its Needs you item does (conceptFrame,
+   140-plan.js, with Full page); a page with no local copy is a plain link */
+const questionPageHTML=ask=>ask&&ask.frame&&typeof conceptFrame==='function'?conceptFrame({id:'q-'+ask.id,frame:ask.frame,url:ask.page,title:ask.question})
+  :/^https?:\/\//.test((ask&&ask.page)||'')?`<a class="btn qpage" href="${esc(ask.page)}" rel="noopener">Open the options page</a>`:'';
+const questionChatHTML=ask=>questionPageHTML(ask)+`<button type="button" class="btn qchat" data-qchat="${esc(ask.id)}">Chat about this</button>`;
 /* the question, marked above the box: B854a: as the minimized line, so the chat above it shows */
 const questionMarkHTML=(n,ask)=>`<div class="card qcard qmin qabout" role="group" aria-label="Chat about this question, not your answer" data-k="question:${esc(n)}" data-v="about:${esc(ask.id)}"><div class="row"><span class="grow ell" title="Chat about this, not your answer">${esc(ask.question)}</span><button type="button" class="icon" data-qunchat="${esc(n)}" aria-label="Back to the question" title="Back to the question">✕</button></div></div>`;
