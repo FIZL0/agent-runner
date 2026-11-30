@@ -418,15 +418,9 @@ FIRST_CONTROL = 2  # F176: numbers start here; 1 was the kept session's, and wha
 def control_number() -> int:
     """The first control number, from FIRST_CONTROL, with no live session."""
     n = FIRST_CONTROL
-    while control_live(n) or control_closed_mark(n):
+    while control_live(n) or C.notes(f'control{n}.closed').exists():  # B915: a closed chat's number is no new chat's
         n += 1
     return n
-
-
-def control_closed_mark(n: int) -> bool:
-    """B915: chat `n` was closed for being idle (`<notes>/control<n>.closed`) and not removed from the chat list: its
-    number is not given to a new chat, which would look like the closed chat coming back on its own."""
-    return C.notes(f'control{n}.closed').exists()
 
 
 def control_sid(n: int, reopen: bool = False) -> tuple[str, bool]:
@@ -1163,7 +1157,7 @@ def claim_control_number() -> int:
     session's marker is up, so one that started and let go of its claim meanwhile shows as taken."""
     n = free_control_number()
     while True:
-        if not control_taken(n) and not control_closed_mark(n) and control_claim(n):
+        if not control_taken(n) and not C.notes(f'control{n}.closed').exists() and control_claim(n):
             if not control_taken(n):
                 return n
             control_unclaim(n)
