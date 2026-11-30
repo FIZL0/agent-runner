@@ -1,0 +1,79 @@
+"""F450: a chat's task card: the tasks a chat is about or queued (/live's `about`), each a row that opens it in the
+Plan queue, with a − that makes the card one line.
+
+    python3 tests/test_web_chats_task.py
+"""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from _check import check, eq, report
+from _web import fake_repo, in_tmp, logic_js
+
+from agent_runner import control_settled as CS  # noqa: E402
+from agent_runner import session_now as N  # noqa: E402
+from agent_runner import state as S  # noqa: E402
+
+RUN = Path(__file__).resolve().parents[1] / 'run'
+ROWS = [{'id': 'F1', 'title': 'Board page for the run', 'state': 'open'},
+        {'id': 'B2', 'title': 'Fix <the> merge', 'state': 'blocked'},
+        {'id': 'F3', 'title': 'Third', 'state': 'open'}, {'id': 'F4', 'title': 'Fourth', 'state': 'open'}]
+
+
+def test_rows() -> None:
+    out = logic_js([['chatTaskRows', ['B2', 'X9', 'F1', 'B2'], ROWS], ['chatTaskRows', [], ROWS],
+                    ['chatTaskRows', ['F4', 'F3', 'B2', 'F1'], ROWS], ['chatTaskRows', None, None]])
+    eq([q['id'] for q in out[0]], ['B2', 'F1'], 'the open tasks it names, in its order, each once; a gone one drops out')
+    eq(out[1], [], 'none for a chat about nothing')
+    eq(len(out[2]), 3, 'three at most')
+    eq(out[3], [], 'nothing read, nothing drawn')
+
+
+def test_html() -> None:
+    whole, line, none = logic_js([['chatTaskHTML', 'c3', ROWS[:2], False, [], []],
+                                  ['chatTaskHTML', 'c3', ROWS[:2], True, [], []],
+                                  ['chatTaskHTML', 'c3', [], False, [], []]])
+    check('data-taskgo="F1"' in whole and 'data-taskgo="B2"' in whole, 'each row opens its task in the Plan queue', whole)
+    eq(whole.count('data-tmin="c3"'), 1, 'one − on the card')
+    check('aria-label="Minimize task"' in whole and 'Fix &lt;the&gt; merge' in whole, 'named, and the title escaped', whole)
+    check('Waits for you' in whole, "a row says the task's Plan words", whole)
+    check('tcard tmin' in line and 'data-tshow="c3"' in line and 'aria-label="Show task"' in line, 'minimized: one line with its ^', line)
+    check('data-taskgo="F1"' in line and '+1' in line and 'B2' not in line, 'the line names the first and counts the rest', line)
+    eq(none, '', 'no tasks, no card')
+
+
+@in_tmp
+def test_queued(tmp: Path) -> None:
+    repo = fake_repo(tmp)
+    S.C.notes('control3.pid').write_text('123 sid-3', encoding='utf-8')
+    env = {**os.environ, 'AGENT_RUNNER_REPO': str(repo), 'AGENT_RUNNER_CONTROL': '3', 'AGENT_RUNNER_SLOT': '',
+           'AGENT_RUNNER_BY': ''}
+    r = subprocess.run([sys.executable, str(RUN), 'plan', 'add', 'F', 'A new page for tasks', '--files', 'x.py'],
+                       cwd=repo, env=env, capture_output=True, text=True)
+    eq(r.returncode, 0, 'plan add in a chat: ' + r.stderr[-400:])
+    tid = r.stdout.split('added ', 1)[1].split()[0] if 'added ' in r.stdout else ''
+    with mock.patch.object(CS, 'facts', lambda sid: {'title': '', 'opened': 'B2'}), \
+            mock.patch.object(CS, '_title', lambda n, f: 'F1 · board'), mock.patch.object(CS, '_label', lambda: ''):
+        eq(CS.chat_tasks(S.C, 3, 'sid-3'), ['F1', 'B2', tid], 'its title, what it was opened from, then what it queued')
+        eq(CS.chat_tasks(S.C, 4, 'sid-4'), ['F1', 'B2'], "another chat's queued tasks are not its")
+        with mock.patch.object(N.U.S, 'C', S.C):
+            eq(N.chat_about('c3', 'sid-3'), ['F1', 'B2', tid], "/live's about")
+            eq(N.chat_about('s2', 'sid-3'), [], 'a slot has no task card')
+    eq(CS.filed_ids(S.C, 'sid-3'), [], 'queuing a task does not make the chat told about it')
+    with mock.patch.object(CS, 'facts', lambda sid: 1 / 0):
+        eq(CS.chat_tasks(S.C, 3, 'sid-3'), [], 'what cannot be read gives no card, never an error')
+
+
+def test_page() -> None:
+    page = (Path(__file__).resolve().parents[1] / 'agent_runner' / 'page' / '090-chats.js').read_text(encoding='utf-8')
+    check("chatTaskCard(n):'')+questionCard(n)" in page, 'the card stands over the question card in the dock')
+
+
+if __name__ == '__main__':
+    raise SystemExit(report([test_rows, test_html, test_queued, test_page]))

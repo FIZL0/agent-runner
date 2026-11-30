@@ -154,6 +154,44 @@ def filed_ids(c, sid: str) -> list[str]:
     return read_json(filed_file(c, sid), {}).get('ids', []) if sid else []
 
 
+def queued(c, ids, who: dict | None = None) -> None:
+    """F450: the control session `who` (this command's own: `author`) queued the tasks `ids` (`plan add`): its chat's
+    task card names them. Not `filed`: a chat is not told when a task it queued is settled. Never stops the command."""
+    try:
+        who = author(c) if who is None else who
+        if sid := who['sid']:
+            f = filed_file(c, sid)
+            d = read_json(f, {})
+            save(f, {**d, 'n': who['n'], 'sid': sid,
+                     'queued': list(dict.fromkeys([*d.get('queued', []), *(x for x in ids if x)]))})
+    except (OSError, AttributeError, TypeError, KeyError):
+        pass
+
+
+def chat_tasks(c, n: int, sid: str) -> list[str]:
+    """F450: the items chat `n` (session `sid`) is about (`about`: its title, what it was opened from, what it filed)
+    and then the tasks it queued (`queued`), in that order, each once. [] for none or what cannot be read."""
+    try:
+        f = facts(sid) if sid else {}
+        lead = [x for x in (title_id(_title(n, f), _label()), f.get('opened', '')) if x]
+        d = read_json(filed_file(c, sid), {}) if sid else {}
+        return list(dict.fromkeys([*lead, *d.get('ids', []), *d.get('queued', [])]))
+    except Exception:  # noqa: BLE001  the card is a help: a chat's /live never fails for it
+        return []
+
+
+def _title(n: int, f: dict) -> str:
+    from agent_runner import control as K
+    from agent_runner.control_misc import person_name
+    return person_name(n, f.get('title', '')) or (f.get('title', '') if K.control_renamed({'title': f.get('title', '')}, n)
+                                                  else K.control_given(n))
+
+
+def _label() -> str:
+    from agent_runner import control as K
+    return K.run_label()
+
+
 def substance(rest: list[str]) -> list[str]:
     """`edit`'s arguments without `--files X` and `--pri X`: [] when it settles nothing (only its files or place)."""
     out, i = [], 0

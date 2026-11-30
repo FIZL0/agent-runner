@@ -1103,3 +1103,10 @@ _Said_: merge queue
 _On screen_: Merge queue
 _In code_: pr_queue, pr_queue.enqueue
 _Avoid_: auto-merge list
+
+**Task card**:
+The card in a chat that names the tasks the chat is about or queued; a tap opens the task in the Plan queue with its actions
+_Said_: a button in a chat for its task
+_On screen_: Task card; Minimize task, Show task
+_In code_: chatTaskCard, chatTaskHTML, .tcard, control_settled.chat_tasks
+_Avoid_: task button, task pill

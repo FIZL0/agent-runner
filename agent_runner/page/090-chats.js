@@ -497,13 +497,27 @@ const modelOf=n=>/^c\d+$/.test(n||'')?(sessionOf(n)||{}).model||(FD.n===n&&FD.li
 const sessUp=n=>{const st=feedNow(n);return st==='session'||st==='loading'&&sessionOf(n)};
 function sessRow(n){
   if(!sessUp(n))return QN.mark.has(n)?questionCard(n):'';  // F192a2: what is sent is still about it; F206a: there from the first frame, so what stands over it does not move
-  const model=modelOf(n), ask=questionCard(n);
+  const model=modelOf(n), ask=(typeof chatTaskCard==='function'?chatTaskCard(n):'')+questionCard(n);  // F450: the task card stands over the question; a test's slice may leave it out
   if(!model&&FD.foot===null&&FD.whole)return ask+(TOUCH()&&!keysShown()&&!keysCard()?keyButtons():'');
   const w=sessWorks(n), icon={work:'<span class="livedot"></span>',update:'<span class="bdot"></span>'};
   setTimeout(slimDraw,0);
   return ask+`<div class="schips" role="group" aria-label="The session">${sessionChips({foot:FD.foot,live:FD.live,working:w,model}).map(c=>`<button type="button" class="chip${c.key==='update'?' up':''}" data-sheet="${c.key==='mode'?'sessmode':'sess'+c.key}">${icon[c.key]||''}${c.key==='work'?'<span data-workfor>Working</span>':esc(c.label)}</button>`).join('')}</div>`;
 }
 const sessTasks=kind=>((FD.live||{}).tasks||[]).filter(t=>t.kind===kind);
+/* F450: the task card of chat n (096-chattask.logic.js): the tasks it is about or queued, from /live; minimized per chat in
+   the browser (the latest 100), as the question card is */
+const TMIN_KEY='ar-tmin'+(HKEY?':'+HKEY:'');
+const chatTaskMin=()=>{try{const l=JSON.parse(store.get(TMIN_KEY)||'[]');return Array.isArray(l)?l.filter(x=>typeof x==='string'):[]}catch(e){return[]}};
+function chatTaskCard(n){
+  const l=FD.n===n&&FD.live;if(!l||!(l.about||[]).length)return '';
+  return chatTaskHTML(n,chatTaskRows(l.about,(S.snap.queue||[]).concat(S.snap.shelved||[])),chatTaskMin().includes(n),S.snap.kinds,S.snap.sessions);
+}
+document.addEventListener('click',e=>{
+  const el=e.target.closest&&e.target.closest('[data-tmin],[data-tshow]');if(!el)return;
+  const n=el.dataset.tmin||el.dataset.tshow, l=chatTaskMin().filter(x=>x!==n);
+  if(el.dataset.tmin)l.push(n);
+  store.set(TMIN_KEY,JSON.stringify(l.slice(-100)));render();
+});
 const taskWhen=t=>t.running?`running${t.at?' '+forWords(Date.now()/1000-t.at).replace(/ \d+s$/,''):''}`:'done';
 const sessIdle=()=>!!(FD.live&&FD.live.status==='idle');
 /* typing into the session, one step at a time: each waits for what the screen then says */

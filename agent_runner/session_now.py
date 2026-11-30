@@ -186,11 +186,19 @@ def joined_asks(asks: list[dict], sid: str) -> list[dict]:
     return out
 
 
+def chat_about(name: str, sid: str) -> list[str]:
+    """F450: the items chat `name` is about or queued (`control_settled.chat_tasks`), for its task card; [] for a slot."""
+    if not re.fullmatch(r'c\d+', name or '') or not sid or not U.S.C:
+        return []
+    from agent_runner import control_settled
+    return control_settled.chat_tasks(U.S.C, int(name[1:]), sid)
+
+
 def live(name: str) -> dict:
     """The page's word on session `name`: {'ok', 'status', 'since' (when it began, epoch s), 'mode' (its permission mode
     as the transcript has it), 'queued' (F190b: how many sent messages are queued in it), 'ask' (F192a: the question a chat's last answer ends on,
     `chat_question.ask`; None for none; F192a3: with 'need' and 'answered', `chat_question.joined`), 'asks' (F192b1a: each question that answer ends on still open, in order, as 'ask'; 'ask' is the first), 'tasks' (`tasks`, the running ones and the last few ended; a shell's output tail in
-    'tail'), 'harness' (F406g: on the harness loop)}."""
+    'tail'), 'harness' (F406g: on the harness loop), 'about' (F450: `chat_about`)}."""
     rec = record(name)
     if not rec:
         return {'ok': False, 'status': '', 'since': 0, 'mode': '', 'queued': 0, 'ask': None, 'asks': [], 'tasks': []}
@@ -229,7 +237,7 @@ def live(name: str) -> dict:
     asks = joined_asks(several, sid) if len(several) > 1 else ([said['ask']] if said['ask'] else [])
     if len(several) > 1:
         said['ask'] = asks[0] if asks else None  # F192b1a: the first one still open
-    return {'ok': True, **({'harness': True} if rec.get('harness') else {}), 'status': str(rec.get('status') or ''), 'since': (rec.get('statusUpdatedAt') or 0) / 1000,
+    return {'ok': True, 'about': chat_about(name, sid), **({'harness': True} if rec.get('harness') else {}), 'status': str(rec.get('status') or ''), 'since': (rec.get('statusUpdatedAt') or 0) / 1000,
             'mode': mode, **said, 'asks': asks, 'queued': waits, 'tasks': [{**{k: v for k, v in t.items() if k != 'out'},
                                      **({'tail': output_tail(t['out'])} if t.get('out') else {})} for t in run + done]}
 

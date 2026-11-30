@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: on the run page, a chat about a task, or one that queued tasks, shows a task card over its question: a tap opens the task in the Plan queue with its actions, and − makes the card one line (F450).
+
 - Changed: on the run page, a scroll up in a chat while Claude Code's own jump pill shows takes the session to its end and opens the page's history from there, so scrolling up reaches the whole history after a new message (F573).
 - Fixed: when a pulled main uses the id of a task under way here, the local task gets a fresh id, its task/wip branches follow, and its agent is told the new id, instead of two tasks keeping one id (B921).
 ## 0.94.0 (2026-12-05)
