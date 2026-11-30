@@ -1604,6 +1604,12 @@ first, so the one machine where a version, login or tool passes reopens it once.
 
 A check that cannot run for 30 min, or has not passed for 3 days, is one Needs you item (`until-<check>`) saying which
 check, its last words and the tasks it holds, which `plan unblock` frees. It goes by itself once the check passes.
+
+**Scheduled tasks** (F586). A `date:YYYY-MM-DD` wait is set on purpose, so it is never that 3-day item. Each task
+that waits for a day still ahead (or today) is in the Scheduled list instead, soonest first (`until_watch.scheduled`;
+the snapshot's `scheduled`: `{id, title, date, when}`, `when` as `Wed Dec 3 · in 3 days`), and `status` says
+`scheduled: R20 Measure the context savings, Wed Dec 3`. Only when the day has gone by (a day of grace) and the task
+still waits is it under Needs you (`until-due-<date>`): `R20 Measure the context savings was due Dec 3 but has not started`.
 No agent session and no model call is made for any of this.
 
 ### Waiting for memory

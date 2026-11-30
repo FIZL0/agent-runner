@@ -123,11 +123,80 @@ def asks(c=None, now: float | None = None) -> list[tuple]:
             if not r.get('tasks') or r.get('state') == until.PASSED:
                 continue
             cannot = r.get('cannot') or 0
+            dated = _day_of(check) is not None  # F586: a date wait is never stale; _due_asks says when it is late
             since = cannot if cannot and now - cannot >= CANNOT_ASK else \
-                r.get('waiting') if r.get('waiting') and now - r['waiting'] >= STALE_ASK else 0
+                r.get('waiting') if not dated and r.get('waiting') and now - r['waiting'] >= STALE_ASK else 0
             if since:
                 out.append((LABEL, PREFIX + check, '', ask_text(check, r, c, since == cannot), '', until.label(check, c), False,
                             dt.datetime.fromtimestamp(since).strftime('%Y-%m-%d %H:%M')))
+        out += _due_asks(c, now, until.today())
     except (OSError, ValueError, TypeError, AttributeError, SystemExit):
         return []
+    return out
+
+
+# --- F586: a date wait is a schedule, not a fault: the Scheduled list, and Needs you only once the date has passed ----
+
+DUE_PREFIX = 'until-due-'   # a Needs you item's id for a date that passed with its task still not started
+
+
+def _day_of(check: str):
+    if not check.startswith('date:'):
+        return None
+    try:
+        return dt.date.fromisoformat(check[5:])
+    except ValueError:
+        return None
+
+
+def plain_day(d, today) -> str:
+    """'Thu Dec 3 · in 3 days' (or today, tomorrow, N days ago)."""
+    n = (d - today).days
+    when = 'today' if n == 0 else 'tomorrow' if n == 1 else f'in {n} days' if n > 1 else f'{-n} days ago'
+    return f'{d.strftime("%a %b")} {d.day} · {when}'
+
+
+def scheduled(ls: list[str], today=None) -> list[dict]:
+    """The tasks of TODO.md's lines `ls` that wait for a date still ahead (or today), soonest first:
+    [{id, title, date (YYYY-MM-DD), when ('Wed Dec 3 · in 3 days')}]."""
+    from agent_runner.plan_concepts import short_title, title_of
+    today = today or until.today()
+    out = []
+    for _, box, tid, _, i in P.iter_tasks(ls):
+        if box != '~':
+            continue
+        days = [d for c in P.until_of(ls, i) if (d := _day_of(c))]
+        if days and (d := max(days)) >= today:
+            out.append({'id': tid, 'title': short_title(title_of(ls[i])), 'date': d.isoformat(), 'when': plain_day(d, today)})
+    return sorted(out, key=lambda r: (r['date'], r['id']))
+
+
+def status_line(ls: list[str], today=None) -> str:
+    """'scheduled: R20 Measure the context savings, Wed Dec 3; …' or '' with nothing scheduled."""
+    rows = scheduled(ls, today)
+    return 'scheduled: ' + '; '.join(f'{r["id"]} {r["title"]}, {r["when"].split(" · ")[0]}' for r in rows) if rows else ''
+
+
+def _due_asks(c, now: float, today) -> list[tuple]:
+    """A date check whose day has gone by (a day of grace) and still has tasks waiting: one Needs you item each."""
+    from agent_runner.plan_concepts import short_title, title_of
+    out = []
+    try:
+        ls = (c or S.C).todo.read_text(encoding='utf-8').splitlines()
+    except (OSError, AttributeError):
+        ls = []
+    lines = {tid: ls[i] for _, box, tid, _, i in P.iter_tasks(ls) if box == '~'}
+    last = {tid: max(ds) for _, box, tid, _, i in P.iter_tasks(ls) if box == '~'
+            if (ds := [d for x in P.until_of(ls, i) if (d := _day_of(x))])}  # a task's latest date wait
+    for check, r in sorted(read(c).items()):
+        d = _day_of(check)
+        if d is None or not r.get('tasks') or (today - d).days < 1:
+            continue
+        late = [t for t in r['tasks'] if t in lines and last.get(t) == d]  # still blocked, no later date ahead
+        if not late:
+            continue
+        names = ', '.join(f'{t} {short_title(title_of(lines[t]))}' for t in late)
+        out.append((LABEL, DUE_PREFIX + check[5:], '',
+                    f'{names} was due {d.strftime("%b")} {d.day} but has not started', '', f'due {d.isoformat()}', False,
+                    dt.datetime.combine(d, dt.time()).strftime('%Y-%m-%d %H:%M')))
     return out
