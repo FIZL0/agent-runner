@@ -162,8 +162,25 @@ def test_begun(tmp: Path):
     task(repo)
     add(repo, MINE)
     git(repo, 'branch', 'task/B3')
+    from agent_runner.state import C
+    notes = C.notes('x').parent
+    notes.mkdir(parents=True, exist_ok=True)
+    for s in ('resume', 'budget'):
+        (notes / f'B3.{s}').write_text(s, encoding='utf-8')
     pushed(other, PUSHED)
     t = build(repo)
+    from agent_runner import loop as L
+    from agent_runner.join import renamed_to
+    eq([(notes / f'B4.{s}').exists() for s in ('resume', 'budget')], [True, True], "B932: the run's notes follow")
+    eq((notes / 'B3.budget').exists(), False, 'and leave the old id')
+    run = L.Run.__new__(L.Run)
+    run.running, run.waiting, run.tried = {1: ('B3', 'x')}, {}, {'B3'}
+    run.follow_renames()
+    eq(run.running, {1: ('B4', 'x')}, 'B932: the slot goes on under the new id')
+    eq(run.tried, {'B4'}, 'its tried set too')
+    L.write_state(run.running)
+    has((notes / 'STATE').read_text(encoding='utf-8'), r'"1": "B4"', 'and the run state shows it')
+    eq(renamed_to('B3'), None, 'the rename is followed once')
     eq(ids(t), ['B1', 'B2', 'B3', 'B4'], 'each task has an id of its own')
     has(t, r'\*\*B3\*\* the Tailscale', 'the pushed one keeps its id')
     has(t, r'\*\*B4\*\* a question card', 'the running one gets a fresh id')
