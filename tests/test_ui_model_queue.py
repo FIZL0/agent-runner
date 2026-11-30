@@ -86,5 +86,24 @@ def test_history_rows():
         eq([r['id'] for r in U.history_rows(files, ls, done, {'K5'})], ['K2', 'K1'], 'one shown already is left out')
 
 
+def test_chat_page_concept_one_row():
+    """B934: a done concept whose page is /concept/chat<id>, with its build open, is one Concepts row, not two."""
+    with tempfile.TemporaryDirectory() as t:
+        d = Path(t)
+        (d / 'TODO.md').write_text("# TODO\n- [ ] **F586** Build the option a person approves on concept K32's page: "
+                                   "Scheduled tasks\n", encoding='utf-8')
+        (d / 'DONE.md').write_text('# Done\n- [x] **K32** Scheduled tasks\n  - page: /concept/chat15bc0c9d7\n',
+                                   encoding='utf-8')
+        (d / 'notes' / 'concepts').mkdir(parents=True)
+        (d / 'notes' / 'concepts' / 'chat15bc0c9d7.html').write_text('<title>Sched</title>', encoding='utf-8')
+        fake = Fake(d)
+        fake.done = d / 'DONE.md'
+        with mock.patch.object(U.S, 'C', fake), mock.patch.object(U.need_detail, 'task_lines', lambda: {}):
+            _, cs = U.needs_rows([], dt.datetime.now())
+        eq([(c['id'], c.get('build')) for c in cs], [('K32', 'F586')], 'one row: the concept, with its build')
+        check(cs[0]['copy'].endswith('chat15bc0c9d7.html'), 'the row views the chat page', cs)
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_approved_concept_stays, test_chat_pages_only_when_filed, test_history_rows]))
+    raise SystemExit(report([test_approved_concept_stays, test_chat_pages_only_when_filed, test_history_rows,
+                             test_chat_page_concept_one_row]))

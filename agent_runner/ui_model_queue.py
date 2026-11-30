@@ -612,12 +612,18 @@ def page_rows(shown: set[str], waits: set[str]) -> list[dict]:
             continue
         out.append({'id': tid, 'concept': tid, 'title': P.short_title(tasks[tid][1], 200), 'url': '',
                     'copy': str(f), 'page': True, 'waits': tid in waits})
-    out += chat_page_rows(files, shown, filed=filed_chat_pages(ls))
+    done = done_lines()
+    owner = concept_chat_pages(ls + [''] + done)  # B934: chat<id> -> the concept whose page it is
     pages = {f.stem: f for f in files}
-    for row in approved_rows(ls, shown | {r['id'] for r in out}):
-        if f := pages.get(row['id']):
+    approved = [r for r in approved_rows(ls, shown | {r['id'] for r in out})
+                if pages.get(r['id']) or pages.get(next((c for c, k in owner.items() if k == r['id']), ''))]
+    concepts = shown | {r['id'] for r in out} | {r['id'] for r in approved}
+    out += chat_page_rows(files, shown | {c for c, k in owner.items() if k in concepts},
+                          filed=filed_chat_pages(ls))
+    for row in approved:
+        if f := pages.get(row['id']) or pages.get(next((c for c, k in owner.items() if k == row['id']), '')):
             out.append({**row, 'copy': str(f), 'waits': row['build'] in waits})  # a parked build's Needs you item
-    out += history_rows(files, ls, done_lines(), shown | {r['id'] for r in out})
+    out += history_rows(files, ls, done, shown | {r['id'] for r in out})
     return out
 
 
@@ -652,6 +658,17 @@ CHAT_PAGE_DAYS = 7
 def filed_chat_pages(ls: list[str]) -> set[str]:
     """B881: the chat<id> pages the plan names (/concept/chat<id>): a chat filed them as a concept."""
     return set(re.findall(r'/concept/(chat[0-9a-f]+)\b', '\n'.join(ls)))
+
+
+def concept_chat_pages(ls: list[str]) -> dict[str, str]:
+    """B934: each chat<id> page a concept (a K task, open, approved or done, in the plan lines `ls`) names as its
+    page (/concept/chat<id>), mapped to that concept's id: the concept's row is the page's one card."""
+    out = {}
+    for _, _box, tid, _rest, i in P.iter_tasks(ls):
+        if tid.startswith('K'):
+            for cid in re.findall(r'/concept/(chat[0-9a-f]+)\b', '\n'.join(P._item_block(ls, i))):
+                out.setdefault(cid, tid)
+    return out
 
 
 def chat_page_rows(files: list, shown: set[str], now: float | None = None,
