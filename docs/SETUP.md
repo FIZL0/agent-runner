@@ -24,8 +24,7 @@ pipx install git+https://github.com/FIZL0/agent-runner
 agent-runner --version          # agent-runner 0.6.18
 ```
 
-That puts `agent-runner` on your PATH. It is the same CLI as `./run` in a clone: `agent-runner plan`,
-`agent-runner done`, `agent-runner run`, `agent-runner stop`. `python3 -m agent_runner` works too.
+That puts `agent-runner` on your PATH. Day to day you use the web page it opens; the CLI subcommands are in [REFERENCE.md](REFERENCE.md). `python3 -m agent_runner` works too.
 
 **Windows:** Python 3.11+ from python.org (not the Store's `python3` alias), Git for Windows (Claude Code runs hooks and
 Bash calls in its Git Bash). Each slot runs hidden: in a ConPTY pseudo-console with no window (Windows 10 1809 and
@@ -215,7 +214,7 @@ The short way is `agent-runner setup` in the repo's folder (a folder with no git
    `code` names logged in, it says one line, which is used and that Settings changes it.
 7. It starts one full Claude session in the repo (your normal tools, settings and CLAUDE.md, not a slot's
    lean brief) that reads the repo, checks the gate, writes the goal and a first task list with
-   `agent-runner plan goal` and `plan add`, adds a short `## Agent notes` section to CLAUDE.md or AGENTS.md,
+   the goal and the tasks, adds a short `## Agent notes` section to CLAUDE.md or AGENTS.md,
    prepares task worktrees (`[run] links` and `copies` for the git-ignored files a task needs, such as `.env`
    or data; `before_start` for an install step; a quick `build`; `slot_env` when tests clash between slots,
    such as ports or database names), checks them by running the gate in a fresh worktree, asks you only what
@@ -274,10 +273,8 @@ Git-ignore the notes folder, commit the rest, then try one task before a full ru
 
 ```sh
 echo .runner/ >> .gitignore
-git add plan runner.toml AGENTS.md .gitignore && git commit -m "agent-runner plan"
-agent-runner plan                 # what it sees
-agent-runner plan brief A1        # what the session will be handed
-agent-runner run --dry-run 3      # what three slots would start
+git add plan runner.toml AGENTS.md .gitignore && git commit -m "add agent-runner"
+# open the run page: the Plan tab shows what it sees and a task page shows its brief
 agent-runner run once             # one task, one session; watch it
 agent-runner run 3                # three slots, in this terminal (bare agent-runner: the picker, then s, in the background)
 ```
@@ -416,7 +413,7 @@ suspect = 'BLOCKED:.*(pcsx2|pine|capture|record|screenshot|save state|unattended
 
 What it gets that it didn't have: a fix session per conflict instead of one master that knows every
 merge, `--after` reopening blocked tasks once their blocker lands, `wip/<ID>` parking pushed off the
-disk, `run once` / `--dry-run`, and the tests.
+disk, `run once`, and the tests.
 
 ## Migrating a repo that carries its own copy
 
@@ -431,21 +428,7 @@ one over:
    join becomes a `[run.join]` command; a transcript check becomes `suspect`.
 4. **Remove the wrapper commands** (`kit plan`, `kit done`, `kit run`, `kit stop`) and any `AGENT_RUNNER_CONFIG`
    set-up. The kit keeps its tools; sessions and people run agent-runner directly.
-5. **Check parity on a scratch copy of the plan,** never on the live one. `old/` is the pre-switch copy of the kit:
-
-   ```sh
-   git worktree add --detach /tmp/parity HEAD
-   cp kit.toml /tmp/parity/            # git-ignored config doesn't travel
-   cd /tmp/parity
-   old/kit plan > /tmp/old.txt;  agent-runner plan > /tmp/new.txt;  diff /tmp/old.txt /tmp/new.txt
-   for id in A1 A2 A3; do diff <(old/kit plan brief $id) <(agent-runner plan brief $id); done   # a few open ids
-   agent-runner run --dry-run 3        # the same picks as the old runner's --dry-run
-   agent-runner done SOME_ID "parity" --no-test    # ticks and commits on the scratch branch only
-   git log -1 --stat; cd -; git worktree remove --force /tmp/parity
-   ```
-
-   The plan listing, the briefs and the dry-run picks should match. A brief may differ in the
-   runner's wording only.
+5. **Check parity on a scratch copy of the plan,** never on the live one: open the run page on a scratch worktree and compare its Plan tab and task pages with what the old kit showed. The command-line comparison steps are in [REFERENCE.md](REFERENCE.md).
 6. **Delete** the old runner modules (`run.py`, `plan.py`, `done.py`) and their tests. Keep the kit's
    own tools, `runner.toml`, `plan/`, the journal and the notes folder: the
    ledger, the logs and the `wip/<ID>` branches carry over as they are.

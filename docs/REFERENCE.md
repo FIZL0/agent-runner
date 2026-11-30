@@ -2692,3 +2692,10 @@ it up). The output and exit code come back, and two callers wait on a lock. With
 says so in one line and exits 2 without creating a VM; then the task is blocked as in
 [Windows CI for a task branch](#windows-ci-for-a-task-branch). That run is the proof before the merge. The settings by
 environment are in the script's header.
+
+## Checking parity after a migration
+
+On a scratch worktree (`git worktree add --detach /tmp/parity HEAD`, copy `kit.toml` in), compare
+`old/kit plan` with `agent-runner plan`, each `plan brief <ID>`, and `agent-runner run --dry-run 3`
+with the old runner's picks; then `agent-runner done SOME_ID "parity" --no-test` and remove the worktree.
+The listing, briefs and picks should match; a brief may differ in the runner's wording only.
