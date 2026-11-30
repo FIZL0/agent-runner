@@ -49,7 +49,7 @@ function answerChatsPut(n,v){
 const answerChatCame=j=>{if(j&&j.ok&&/^c\d+$/.test(j.chat||''))answerChatsPut(j.chat,0)};
 const answerChatOpened=n=>{if(n&&S.answerChats[n]===0)answerChatsPut(n,1)};
 addEventListener('storage',e=>{if(e.key===ANSWER_CHATS_KEY){S.answerChats=answerChatsGet();render()}});
-const replyDue=s=>needsReply(s,(S.seen||{})[s.name])&&!(S.thread===s.name&&!s.needs_reply);
+const replyDue=s=>needsReply(s)&&!(S.thread===s.name&&!s.needs_reply);
 const groupChats=rows=>chatGroups(rows,{pins:chatPins(),quiet:+S.snap.chat_quiet||0,now:Date.now()/1000,seen:S.seen||{},up:S.thread&&S.up});
 const shownChats=()=>{const g=answerQuiet(groupChats(chats()),S.answerChats,s=>!!s.needs_reply,chatPins());return{top:g.top,quiet:quietRows(g.quiet,responseRows(S.snap.responses,S.ob,S.responseGone))}};  // F425b: the sent responses rest in Quiet
 /* F425b: the sent responses with no chat yet; S.responseGone: those whose chat started, which an older snapshot may still list.

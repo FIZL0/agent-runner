@@ -108,16 +108,16 @@ function controlGroups(snap){
   }
   return out;
 }
-/* F128: does a chat wait for the person's reply: an open question, or the session spoke after they last opened it
-   (seen: epoch s) */
-const needsReply=(s,seen)=>!!s.needs_reply||(s.last==='claude'&&(s.at||0)>(seen||0));
+/* F128: does a chat wait for the person's reply: only an open question (B933: an unread reply is not one; a chat
+   answered in a terminal or on another device would keep the badge and never rest in Quiet) */
+const needsReply=s=>!!s.needs_reply;
 /* F128: the Chats list in two: the chats, then the quiet ones (no reply needed, nothing said for `quiet` s). A
    pinned chat and one the person named stay up, and so does `up`, the open chat that was not quiet (B193). */
 function chatGroups(rows,o){
   const top=[],quiet=[];
   for(const s of rows||[]){
     const q=s.closed||o.quiet>0&&!(o.pins||[]).includes(s.name)&&!s.renamed&&s.name!==o.up&&s.at>0
-      &&o.now-s.at>o.quiet&&!needsReply(s,(o.seen||{})[s.name]);  // B859: one closed for being idle rests in Quiet
+      &&o.now-s.at>o.quiet&&!needsReply(s);  // B859: one closed for being idle rests in Quiet
     (q?quiet:top).push(s);
   }
   return{top,quiet};

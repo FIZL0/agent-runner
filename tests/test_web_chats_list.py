@@ -280,11 +280,11 @@ def test_chats_f128(tmp: Path) -> None:
                     ['needsReply', row('c2', needs_reply=True), now],
                     ['chatName', {'name': 'c1', 'title': 'Base', 'renamed': True}], ['chatName', {'name': 'c1', 'title': 'Base'}]])
     names = lambda g: ([x['name'] for x in g['top']], [x['name'] for x in g['quiet']])  # noqa: E731
-    eq(names(got[0]), (['c3', 'c4', 'c5', 'c6', 'c8', 'c9'], ['c1', 'c2', 'c7']),
-       'quiet last: not one that needs a reply (c3, c9 unread), a renamed, a fresh, a pinned or a new one')
+    eq(names(got[0]), (['c3', 'c4', 'c5', 'c6', 'c8'], ['c1', 'c2', 'c7', 'c9']),
+       'quiet last: not one with an open question (c3), a renamed, a fresh, a pinned or a new one; B933: unread c9 rests')
     eq(names(got[1])[1], [], 'chat_quiet off: none')
     check('c2' in names(got[2])[0] and 'c1' in names(got[2])[1], 'the open chat that was up stays up, no other')
-    eq(got[3:7], [False, True, False, True], 'a badge: unread since it spoke, or an open question; not while it works')
+    eq(got[3:7], [False, False, False, True], 'B933: a badge only for an open question, not for an unread reply')
     eq(got[7:], ['Base', 'Base'], 'c1 shows its title as any other')
 
 
@@ -339,13 +339,13 @@ def test_quiet_stays_b193(tmp: Path) -> None:
     check(r.returncode == 0, 'node runs the Chats code', r.stderr[-1500:])
     if r.returncode:
         return
-    o, still = json.loads(r.stdout), ['c4 c3', 'c2 c1']
-    eq(o['before'], still, 'c1 and c2 are quiet; c3 is old but unread')
+    o, still = json.loads(r.stdout), ['c4', 'c3 c2 c1']
+    eq(o['before'], still, 'B933: c1, c2 and c3 are quiet; c3 is old and unread but asks nothing')
     eq(o['quiet'], [still, still], 'a quiet chat opened stays in Quiet')
     eq(o['reload'], [['', ''], still, still], 'and over a reload')
-    eq(o['said'], ['c2 c4 c3', 'c1'], 'something new said in it brings it up')
-    eq(o['held'], ['c4 c3 c2', 'c1'], 'and it stays up while it is open')
-    eq(o['unread'], [still, still], 'an old unread chat marked seen as it opens stays up')
+    eq(o['said'], ['c2 c4', 'c3 c1'], 'something new said in it brings it up')
+    eq(o['held'], ['c4 c2', 'c3 c1'], 'and it stays up while it is open')
+    eq(o['unread'], [still, still], 'an old unread chat opened stays in Quiet')
     eq(o['unreadReload'], [still, still], 'and over a reload')
     eq(o['closed'], ['c4', 'c3 c2 c1'], 'it goes Quiet once closed')
     eq(o['pinned'], ['c1 c4', 'c3 c2'], 'an open quiet chat comes up when pinned')
