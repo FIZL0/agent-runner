@@ -43,7 +43,7 @@ Home, the queue, a question waiting for you, and how to start the run. Then, in 
 ```sh
 cd your-repo
 agent-runner setup                 # backs up uncommitted work, writes runner.toml, and a session writes the test gate and a first plan
-agent-runner run --dry-run 3       # what three agents would start right now, and why the rest wait
+agent-runner                       # opens Runner Home: tap your repo, then Start the run
 ```
 
 and press **Start the run** on its page. `agent-runner demo --remove` takes the example away again.
@@ -130,7 +130,7 @@ Work view reorders them. Underneath it looks like this:
 
 `[ ]` open, `[x]` done (moved to `DONE.md`), `[~]` blocked. `files:` decides what may run side by side,
 `after:` what waits for what; a long description goes in `plan/tasks/<ID>.md`. Change it with
-`agent-runner plan add|edit|move|note|drop …`, never by hand. The rules for order are in
+the Plan tab of the run page (or the plan commands in docs/REFERENCE.md), never by hand. The rules for order are in
 `agent-runner help order`.
 
 ## Configuration
