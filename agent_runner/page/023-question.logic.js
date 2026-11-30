@@ -32,13 +32,24 @@ const questionLabel=(o,ask)=>o.name+(o.rec?' (recommended)':'')+(questionTasks(a
 /* F192d2: how many stored tasks a tap on option o queues at once (/live's ask.tasks, F192d1); 0: it sends the answer */
 const questionTasks=(ask,o)=>+(((ask||{}).tasks||{})[(o||{}).name])||0;
 const questionTasksSay=k=>`${k} task${k===1?'':'s'}`;
+/* F585: the popup bar, one for every popup card above a chat's box (question cards, the task card): its title, minimise (or,
+   minimised, show) and ✕, which hides the card until something new comes for it. o: {id, title (HTML), count (HTML), min,
+   what (the words after Minimize/Show/Close), hide/show/close (the data attributes of its buttons), row: [hide, show] (the
+   bar's own tap, F496), minId: the id minimise names when not `id` (a row of questions minimises as one)}. Its tap toggles; a tap on ✕ (.pclose) only closes */
+function popupBar(o){
+  const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const min=!!o.min, id=e(o.id), say=(min?'Show ':'Minimize ')+o.what, svg=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  const mid=o.minId===undefined?id:e(o.minId), row=o.row?` ${min?o.row[1]:o.row[0]}="${mid}"`:'';
+  const tog=`<button type="button" class="icon" ${min?o.show:o.hide}="${mid}" aria-expanded="${min?'false':'true'}" aria-label="${say}" title="${say}">${svg(min?'M6 15l6-6 6 6':'M5 12h14')}</button>`;
+  return `<div class="row pbar${min?'':' qtop'}${row?' qrow':''}"${row}><span class="grow ${min?'ell':'q'}">${o.title}</span>${o.count||''}${tog}<button type="button" class="icon pclose" ${o.close}="${id}" aria-label="Close ${o.what}" title="Close ${o.what}">${svg('M6 6l12 12M18 6L6 18')}</button></div>`;
+}
 /* many: the questions shown (F192b2); the minimized line counts them when there are several (F192c1) */
 function questionHTML(n,ask,held,sent,min,many){
   const st=questionState(ask,held,sent);if(!st)return '';
   const i=min&&many&&many.length>1?many.findIndex(a=>a.id===ask.id):-1, count=i<0?'':`<span class="qcount small">${questionCount(i,many.length)}</span>`;
   if(st==='held')return `<div class="card qcard qheld" role="status" data-k="question:${esc(n)}" data-v="held"><div class="row"><span class="grow">${held.tasks?`Queueing ${questionTasksSay(held.tasks)} for “${esc(held.name)}”`:`Sending “${esc(held.name)}”`}</span><button type="button" class="btn" data-qundo="${esc(n)}">Undo</button></div></div>`;
-  if(min)return `<div class="card qcard qmin" role="group" aria-label="Question, minimized" data-k="question:${esc(n)}" data-v="min:${esc(ask.id)}"><div class="row qrow" data-qrowshow="${esc(ask.id)}"><span class="grow ell">${esc(ask.question)}</span>${count}<button type="button" class="icon" data-qshow="${esc(ask.id)}" aria-label="Show question" title="Show question">${questionIcon('M6 15l6-6 6 6')}</button></div></div>`;
-  return `<div class="card qcard" role="group" aria-label="Question" data-k="question:${esc(n)}" data-v="${esc(ask.id)}"><div class="row qtop qrow" data-qrowmin="${esc(ask.id)}"><span class="grow q">${esc(ask.question)}</span><button type="button" class="icon" data-qmin="${esc(ask.id)}" aria-label="Minimize question" title="Minimize question">${questionIcon('M5 12h14')}</button></div>${questionOptionsHTML(ask,ask.options.map((o,i)=>`<button type="button" class="btn${o.rec?' pri':''}" data-qpick="${i}" data-q="${esc(ask.id)}">${esc(questionLabel(o,ask))}</button>`).join(''))}${questionChatHTML(ask)}</div>`;
+  if(min)return `<div class="card qcard qmin" role="group" aria-label="Question, minimized" data-k="question:${esc(n)}" data-v="min:${esc(ask.id)}">${popupBar({id:ask.id,title:esc(ask.question),count:count,min:true,what:'question',hide:'data-qmin',show:'data-qshow',close:'data-qgone',row:['data-qrowmin','data-qrowshow']})}</div>`;
+  return `<div class="card qcard" role="group" aria-label="Question" data-k="question:${esc(n)}" data-v="${esc(ask.id)}">${popupBar({id:ask.id,title:esc(ask.question),count:'',min:false,what:'question',hide:'data-qmin',show:'data-qshow',close:'data-qgone',row:['data-qrowmin','data-qrowshow']})}${questionOptionsHTML(ask,ask.options.map((o,i)=>`<button type="button" class="btn${o.rec?' pri':''}" data-qpick="${i}" data-q="${esc(ask.id)}">${esc(questionLabel(o,ask))}</button>`).join(''))}${questionChatHTML(ask)}</div>`;
 }
 /* F534: of several questions, the one with a held answer keeps its own card, 'Answered: <option>' with Undo; the others stay open */
 const questionAnsweredHTML=(n,a,held)=>`<div class="card qcard qone qheld" role="status" data-k="question:${esc(n)}" data-v="held:${esc(a.id)}"><div class="row qtop"><span class="grow q">${esc(a.question)}</span></div><div class="row"><span class="grow">${held.tasks?`Queueing ${questionTasksSay(held.tasks)} for “${esc(held.name)}”`:`Answered: ${esc(held.name)}`}</span><button type="button" class="btn" data-qundo="${esc(n)}">Undo</button></div></div>`;
@@ -52,6 +63,6 @@ const questionIsAnswer=text=>String(text||'').startsWith(QUESTION_ANSWER)&&text.
 const questionCount=(i,all)=>`${i+1} of ${all}`;
 /* the row of the questions l of chat n, each a whole card with a ✕ (Dismiss question), and the count */
 function questionRowHTML(n,l,held){
-  const one=a=>held&&held.id===a.id?questionAnsweredHTML(n,a,held):`<div class="card qcard qone" role="group" aria-label="Question" data-k="question:${esc(n)}" data-v="${esc(a.id)}"><div class="row qtop"><span class="grow q">${esc(a.question)}</span><button type="button" class="icon" data-qgone="${esc(a.id)}" aria-label="Dismiss question" title="Dismiss question">✕</button></div>${questionOptionsHTML(a,a.options.map((o,i)=>`<button type="button" class="btn${o.rec?' pri':''}" data-qpick="${i}" data-q="${esc(a.id)}">${esc(questionLabel(o,a))}</button>`).join(''))}${questionChatHTML(a)}</div>`;
+  const one=a=>held&&held.id===a.id?questionAnsweredHTML(n,a,held):`<div class="card qcard qone" role="group" aria-label="Question" data-k="question:${esc(n)}" data-v="${esc(a.id)}">${popupBar({id:a.id,title:esc(a.question),what:'question',hide:'data-qmin',show:'data-qshow',close:'data-qgone',row:['data-qrowmin','data-qrowshow']}).replace(/(data-q(?:row)?min=")[^"]*/g,'$1'+esc(l[0].id))}${questionOptionsHTML(a,a.options.map((o,i)=>`<button type="button" class="btn${o.rec?' pri':''}" data-qpick="${i}" data-q="${esc(a.id)}">${esc(questionLabel(o,a))}</button>`).join(''))}${questionChatHTML(a)}</div>`;
   return `<div class="qmany" data-k="questions:${esc(n)}" data-v="${esc(l.map(a=>a.id).join(' '))}"><div class="qswipe" role="region" aria-label="Questions">${l.map(one).join('')}</div><div class="qcount small" aria-live="polite">${questionCount(0,l.length)}</div></div>`;
 }

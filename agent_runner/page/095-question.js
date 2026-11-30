@@ -228,8 +228,9 @@ document.addEventListener('click',e=>{
 });
 /* F192b2: the row of several questions. ✕ dismisses one (per question id, kept as F192b's were: QN.gone); the row
    keeps its sideways place over a redraw (QN.rowX, per chat), and the count follows the card in view */
+/* F585: the popup bar's ✕ closes a lone question too; a new question (a new id) comes open */
 function questionDismiss(n,id){
-  const ask=questionAsk(n,id);if(!ask||questionAll(n).length<2||Date.now()-QN.back<QUESTION_AGAIN)return;
+  const ask=questionAsk(n,id);if(!ask||Date.now()-QN.back<QUESTION_AGAIN)return;
   QN.gone.add(questionKey(n,id));QN.back=Date.now();
   try{store.set(QGONE_KEY,JSON.stringify([...QN.gone].slice(-100)))}catch(e){}  // 096-dismiss.js keeps them
   questionDraw();

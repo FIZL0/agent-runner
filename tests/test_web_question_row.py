@@ -35,8 +35,8 @@ def test_row(tmp: Path) -> None:
     row = out[0][0]
     check('class="qswipe"' in row and 'Which look?' in row and 'Which size?' in row and 'Which tone?' in row, 'the row holds a card each', row)
     eq(out[0][1:], [3, '1 of 3'], 'three cards, and the count')
-    check('data-qgone="u7#2" aria-label="Dismiss question"' in row, 'each card has its ✕', row)
-    eq(out[1], [0, 'card', False, False], 'one question: the card as before')
+    check('class="icon pclose" data-qgone="u7#2" aria-label="Close question"' in row, 'each card has its ✕', row)
+    eq(out[1], [0, 'card', True, False], 'one question: the card as before, with its ✕ (F585)')
 
 
 def test_answer(tmp: Path) -> None:

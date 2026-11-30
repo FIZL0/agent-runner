@@ -185,5 +185,40 @@ def test_concept_pick(tmp: Path) -> None:
     check(r['ok'] and not got[1:], 'a concept no longer waiting is left alone')
 
 
+def bar(html: str) -> str:
+    """the popup bar of a card, its words and ids taken out: what every popup's bar shares"""
+    import re
+    b = html[html.index('<div class="row pbar'):]
+    b = b[:b.index('</button></div>') + len('</button></div>')]
+    b = re.sub(r'<span class="grow (q|ell)">.*?</span>(<span class="(qcount )?small">[^<]*</span>)?', '<T>', b)
+    b = re.sub(r'="[^"]*"', '=""', b)
+    return re.sub(r' data-(qrowmin|qrowshow|qmin|qshow|qgone|tmin|tshow|tgone)', ' data-x', b)
+
+
+def test_popup_bar(tmp: Path) -> None:
+    """F585: one popup bar on every popup card; minimise folds it, ✕ hides it until something new comes"""
+    import test_web_question_dismiss as D
+    out = D.run(tmp, """
+      live(ASK); say(dock); tap({qmin: 'u1'}); say(dock); await pass(600); tap({qshow: 'u1'}); await pass(600);
+      tap({qgone: 'u1'}); say(dock); live(ASK); say(dock); live({...ASK, id: 'u2'}); say(dock);
+      FD.live = {ok: true, asks: [ASK, {...ASK, id: 'u3', question: 'And?'}]}; QN.gone.clear(); render(); say(dock);""")
+    if out is None:
+        return
+    from _web import logic_js
+    rows = [{'id': 'F1', 'title': 'a', 'state': 'after'}]
+    whole, line = logic_js([['chatTaskHTML', 'c3', rows, False, [], []], ['chatTaskHTML', 'c3', rows, True, [], []]])
+    card, mini, closed, still, new, many = (x[0] for x in out)
+    eq(bar(card), bar(whole), 'the question card and the task card have the same bar')
+    eq(bar(mini), bar(line), 'and the same bar when minimised')
+    eq(bar(many), bar(card), 'a card of several questions has it too')
+    check('qmin' in mini and 'data-qpick' not in mini and 'data-qshow="u1"' in mini, 'minimise folds the card to its bar', mini)
+    check('data-taskgo' not in line, 'minimise folds the task card to its bar', line)
+    check('class="icon pclose" data-qgone="u1"' in card and 'data-tgone="c3"' in whole, 'each bar has its ✕', card)
+    eq((closed, still), ('', ''), '✕ hides the card, and the same question does not bring it back')
+    check('data-qpick' in new and 'data-qgone="u2"' in new, 'a new question comes open', new)
+    gone = logic_js([['chatTaskGone', 'F1', rows], ['chatTaskGone', 'F1', rows + [{'id': 'B2'}]], ['chatTaskGone', '', rows]])
+    eq(gone, [True, False, False], 'a closed task card stays closed until its tasks change')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(f) for f in (test_mark, test_send, test_other_question, test_typed, test_command, test_reload, test_talked_about, test_called, test_options_page, test_one_builder, test_concept_pick)]))
+    raise SystemExit(report([in_tmp(f) for f in (test_mark, test_send, test_other_question, test_typed, test_command, test_reload, test_talked_about, test_called, test_options_page, test_one_builder, test_concept_pick, test_popup_bar)]))
