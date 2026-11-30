@@ -511,13 +511,23 @@ const chatTaskMin=()=>{try{const l=JSON.parse(store.get(TMIN_KEY)||'[]');return 
 function chatTaskCard(n){
   const l=FD.n===n&&FD.live;if(!l||!(l.about||[]).length)return '';
   const rows=chatTaskRows(l.about,(S.snap.queue||[]).concat(S.snap.shelved||[]));if(!rows.length)return '';
+  if(chatTaskGone(chatTaskGoneOf()[n],rows))return '';  // F585: closed with ✕, until its tasks change
   // F584a: first shown now: a render after TASK_CARD_AUTO minimizes it, unless the person opened it
   if(!TSEEN.has(n)){TSEEN.set(n,Date.now());setTimeout(()=>{if(FD.n===n)render()},TASK_CARD_AUTO+50)}
   return chatTaskHTML(n,rows,chatTaskMinNow(chatTaskMin().includes(n),TOPEN.has(n),TSEEN.get(n),Date.now()),S.snap.kinds,S.snap.sessions);
 }
 const TSEEN=new Map(), TOPEN=new Set();
+/* F585: the closed task cards, per chat the tasks they showed (chatTaskSig), in the browser */
+const TGONE_KEY='ar-tgone'+(HKEY?':'+HKEY:'');
+const chatTaskGoneOf=()=>{try{const o=JSON.parse(store.get(TGONE_KEY)||'{}');return o&&typeof o==='object'&&!Array.isArray(o)?o:{}}catch(e){return{}}};
 document.addEventListener('click',e=>{
-  const el=e.target.closest&&e.target.closest('[data-tmin],[data-tshow]');if(!el)return;
+  const el=e.target.closest&&e.target.closest('[data-tgone]');if(!el)return;
+  const n=el.dataset.tgone, l=FD.n===n&&FD.live;if(!l)return;
+  const o=chatTaskGoneOf();delete o[n];o[n]=chatTaskSig(chatTaskRows(l.about,(S.snap.queue||[]).concat(S.snap.shelved||[])));
+  store.set(TGONE_KEY,JSON.stringify(Object.fromEntries(Object.entries(o).slice(-100))));render();
+});
+document.addEventListener('click',e=>{
+  const el=e.target.closest&&!e.target.closest('.pclose')&&e.target.closest('[data-tmin],[data-tshow]');if(!el)return;
   const n=el.dataset.tmin||el.dataset.tshow, l=chatTaskMin().filter(x=>x!==n);
   if(el.dataset.tmin)l.push(n);else TOPEN.add(n);
   store.set(TMIN_KEY,JSON.stringify(l.slice(-100)));render();

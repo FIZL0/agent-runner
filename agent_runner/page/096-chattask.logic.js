@@ -13,7 +13,7 @@ function chatTaskMinNow(stored,opened,seen,now){
   if(opened||!seen)return false;
   return now-seen>=TASK_CARD_AUTO;
 }
-/* the card: a header ('Tasks' and the count, like the question card's) whose tap minimizes it (data-tmin) or, minimized,
+/* the card: the popup bar (F585: popupBar, 'Tasks' and the count; its ✕ is data-tgone) whose tap minimizes it (data-tmin) or, minimized,
    shows it again (data-tshow); under it each task a row (its kind chip, title and Plan words) whose tap opens it in the
    Plan queue (data-taskgo). `kinds`, `sessions`: the snapshot's */
 function chatTaskHTML(n,rows,min,kinds,sessions){
@@ -21,8 +21,11 @@ function chatTaskHTML(n,rows,min,kinds,sessions){
   const svg=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   if(!rows||!rows.length)return '';
   const chip=id=>typeof kindChip==='function'?kindChip(id,kinds):`<span class="kchip">${e(id)}</span>`;
-  const head=`<button type="button" class="thead" ${min?'data-tshow':'data-tmin'}="${e(n)}" aria-expanded="${min?'false':'true'}" aria-label="${min?'Show tasks':'Minimize tasks'}" title="${min?'Show tasks':'Minimize tasks'}"><b>Tasks</b><span class="small">${rows.length}</span><span class="grow"></span><span class="icon">${svg(min?'M6 15l6-6 6 6':'M5 12h14')}</span></button>`;
+  const head=popupBar({id:n,title:'<b>Tasks</b>',count:`<span class="small">${rows.length}</span>`,min,what:'tasks',hide:'data-tmin',show:'data-tshow',close:'data-tgone',row:['data-tmin','data-tshow']});
   if(min)return `<div class="card tcard tmin" role="group" aria-label="Tasks, minimized" data-k="chattask:${e(n)}" data-v="min">${head}</div>`;
   return `<div class="card tcard" role="group" aria-label="Tasks" data-k="chattask:${e(n)}" data-v="${e(rows.map(q=>q.id).join(' '))}">${head}${rows.map(q=>`<div class="row"><button type="button" class="tgo" data-taskgo="${e(q.id)}" aria-label="Open ${e(q.id)} in the Plan queue">${chip(q.id)}<span class="grow"><b class="ell">${e(q.title||q.id)}</b><span class="small ell">${e(typeof planWords==='function'?planWords(q,sessions):'')}</span></span>${svg('M9 6l6 6-6 6')}</button></div>`).join('')}</div>`;
 }
-if(typeof module!=='undefined')module.exports=Object.assign(module.exports||{},{chatTaskRows,chatTaskHTML,chatTaskMinNow,TASK_CARD_MAX,TASK_CARD_AUTO});
+/* F585: a card closed with ✕ (`gone`: the tasks it showed then, chatTaskSig's) stays closed until its tasks change */
+const chatTaskSig=rows=>(rows||[]).map(q=>q.id).join(' ');
+const chatTaskGone=(gone,rows)=>!!gone&&gone===chatTaskSig(rows);
+if(typeof module!=='undefined')module.exports=Object.assign(module.exports||{},{chatTaskRows,chatTaskHTML,chatTaskMinNow,chatTaskSig,chatTaskGone,TASK_CARD_MAX,TASK_CARD_AUTO});

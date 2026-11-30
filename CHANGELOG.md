@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: every popup card in a chat (question cards and the task card) has the same top bar, with its minimise and a new ✕ that hides the card until something new comes for it (F585).
 - Fixed: a task branch whose remote copy is an earlier attempt that conflicts is now pushed by the runner: the old copy is kept as task/ID-prev-SHA and the branch replaced with --force-with-lease (B936).
 - Fixed: a task added with `after: all` and no place goes at the end of Next, so it waits for the tasks queued before it instead of starting at once (B926).
 - Added: a chat's question card about a page of options shows that page framed, with Full page, as Needs you does; a plain link when the run has no copy; an option tapped there approves it on the concept's item; the Concepts view shows a page framed in a concept's card no more as a card of its own, nor a title the question already says (F582).
