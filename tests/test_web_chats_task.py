@@ -40,12 +40,29 @@ def test_html() -> None:
                                   ['chatTaskHTML', 'c3', ROWS[:2], True, [], []],
                                   ['chatTaskHTML', 'c3', [], False, [], []]])
     check('data-taskgo="F1"' in whole and 'data-taskgo="B2"' in whole, 'each row opens its task in the Plan queue', whole)
-    eq(whole.count('data-tmin="c3"'), 1, 'one − on the card')
-    check('aria-label="Minimize task"' in whole and 'Fix &lt;the&gt; merge' in whole, 'named, and the title escaped', whole)
+    eq(whole.count('data-tmin="c3"'), 1, 'one − on the card, in its header')
+    check(whole.index('class="thead"') < whole.index('data-taskgo'), 'the header comes before the first task row', whole)
+    check('<b>Tasks</b><span class="small">2</span>' in whole, "the header says 'Tasks' and the count", whole)
+    check('aria-expanded="true"' in whole and 'aria-label="Minimize tasks"' in whole and 'Fix &lt;the&gt; merge' in whole,
+          'named, and the title escaped', whole)
     check('Waits for you' in whole, "a row says the task's Plan words", whole)
-    check('tcard tmin' in line and 'data-tshow="c3"' in line and 'aria-label="Show task"' in line, 'minimized: one line with its ^', line)
-    check('data-taskgo="F1"' in line and '+1' in line and 'B2' not in line, 'the line names the first and counts the rest', line)
+    check('tcard tmin' in line and 'data-tshow="c3"' in line and 'aria-expanded="false"' in line, 'minimized: the header', line)
+    check('data-taskgo' not in line and '>2<' in line, 'the whole card minimizes to its header with the count', line)
     eq(none, '', 'no tasks, no card')
+
+
+def test_auto_min() -> None:
+    out = logic_js([['chatTaskMinNow', False, False, 1000, 1500], ['chatTaskMinNow', False, False, 1000, 6000],
+                    ['chatTaskMinNow', False, True, 1000, 6000], ['chatTaskMinNow', True, True, 1000, 1001],
+                    ['chatTaskMinNow', False, False, 0, 6000]])
+    eq(out, [False, True, False, True, False],
+       'open at first, minimized by itself a few seconds on, kept open once opened, minimized by hand stays so')
+
+
+def test_toggle() -> None:
+    page = (Path(__file__).resolve().parents[1] / 'agent_runner' / 'page' / '090-chats.js').read_text(encoding='utf-8')
+    check("closest('[data-tmin],[data-tshow]')" in page and 'else TOPEN.add(n)' in page,
+          'a tap on the header minimizes or shows the card, and showing it keeps it open')
 
 
 @in_tmp
@@ -76,4 +93,4 @@ def test_page() -> None:
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([test_rows, test_html, test_queued, test_page]))
+    raise SystemExit(report([test_rows, test_html, test_auto_min, test_toggle, test_queued, test_page]))

@@ -92,4 +92,5 @@
 .tcard .tgo{flex:1;min-width:0;min-height:var(--tap);display:flex;align-items:center;gap:var(--s2);border:0;background:none;padding:0;color:var(--fg);text-align:left;font:inherit;cursor:pointer}
 .tcard .tgo>.grow{display:grid;min-width:0} .tcard .tgo svg{width:18px;height:18px;flex:none;fill:none;stroke:var(--muted);stroke-width:2}
 .tcard .icon{width:var(--tap);height:var(--tap)} .tcard .icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
-.tcard.tmin .ell{font-size:var(--fs-m);color:var(--muted)}
+.tcard .thead{display:flex;align-items:center;gap:var(--s2);width:100%;min-height:var(--tap);border:0;background:none;padding:0;color:var(--fg);text-align:left;font:inherit;cursor:pointer}
+.tcard .thead .small{color:var(--muted)} .tcard .thead .icon{display:inline-flex;align-items:center;justify-content:center;flex:none}
