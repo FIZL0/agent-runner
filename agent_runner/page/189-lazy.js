@@ -15,7 +15,14 @@ const LAZY_INSERT_KEYS=[['Esc','normal mode'],['Enter','send'],['↑ ↓','earli
 const UI_THEMES=[['','Standard'],['ryha','ryha'],['light','light'],['terminal','terminal'],['omarchy','omarchy']];
 function uiLook(){
   const d={theme:'',layout:'standard',keybar:true};
-  try{return Object.assign(d,JSON.parse(store.get(UI_KEY)||'{}'))}catch(e){return d}
+  /* B911: a saved look from an older page or another browser (a theme no longer in UI_THEMES, a non-object, a bad
+     layout) falls back to the defaults, so the Look and layout sheet always draws */
+  let u;try{u=JSON.parse(store.get(UI_KEY)||'{}')}catch(e){u=null}
+  if(!u||typeof u!=='object'||Array.isArray(u))return d;
+  if(UI_THEMES.some(([n])=>n===u.theme))d.theme=u.theme;
+  if(u.layout==='lazy')d.layout='lazy';
+  if(typeof u.keybar==='boolean')d.keybar=u.keybar;
+  return d;
 }
 function uiSet(k,v){const u=uiLook();u[k]=v;store.set(UI_KEY,JSON.stringify(u));uiApply();render(true)}
 /* the look on the page's root: data-ui picks theme.py's colours (web.ui_themes_css), data-theme their light or dark */
@@ -169,8 +176,13 @@ document.addEventListener('focusin',e=>{const t=e.target;
 /* B910: while the person types in the chat box, a redraw (a decision's buttons drawn in the chat) keeps insert mode:
    the box drawn again takes the focus back, and a focus lost to nothing (the old box removed) returns to the box */
 LZ.inBox=false;
-document.addEventListener('focusin',e=>{const t=e.target;LZ.inBox=!!(lazyOn()&&t.matches&&t.matches('[data-in]')&&(LZ.inBox||document.activeElement===t))});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')LZ.inBox=false},true);
+/* B912: a script's focus elsewhere (a decision popup, a sheet or card that focuses its button, a redraw) while the person
+   types is given back to the box: only the person leaves insert mode (Esc, Tab, a click or tap elsewhere) */
+document.addEventListener('focusin',e=>{const t=e.target, box=!!(t.matches&&t.matches('[data-in]'));
+  if(LZ.inBox&&!box&&lazyOn()&&document.querySelector('[data-in]')){
+    setTimeout(()=>{const b=LZ.inBox&&document.querySelector('[data-in]');if(b&&document.activeElement!==b){b.focus({preventScroll:true});keyBarDraw()}},0);return}
+  LZ.inBox=!!(lazyOn()&&box&&(LZ.inBox||document.activeElement===t))});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='Tab')LZ.inBox=false},true);
 document.addEventListener('pointerdown',e=>{if(!(e.target.closest&&e.target.closest('[data-in]')))LZ.inBox=false},true);
 document.addEventListener('focusout',e=>{if(!LZ.inBox||e.relatedTarget||!e.target.matches||!e.target.matches('[data-in]'))return;
   setTimeout(()=>{if(!LZ.inBox)return;const a=document.activeElement;if(a&&a!==document.body)return;

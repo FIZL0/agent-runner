@@ -257,8 +257,14 @@ def test_insert_mode_kept():
 def test_box_kept_on_decide():
     """B910: a chat in insert mode that gets a DECIDE line (a redraw) keeps the box's focus."""
     has(JS, r"if\(LZ\.inBox\)return;\n  if\(Date", 'B910: a box focus given back by a redraw while typing is kept')
-    has(JS, r"key==='Escape'\)LZ\.inBox=false", 'B910: Esc leaves insert mode for good')
+    has(JS, r"key==='Escape'\|\|e\.key==='Tab'\)LZ\.inBox=false", 'B910: Esc leaves insert mode for good')
     has(JS, r"addEventListener\('focusout'[^\n]*LZ\.inBox[\s\S]{0,300}b\.focus\(", 'B910: a box removed by a redraw gives the focus to the new box')
+
+
+def test_box_kept_on_popup():
+    """B912: a script's focus on a popup or sheet while the person types goes back to the box; only the person leaves."""
+    has(JS, r"if\(LZ\.inBox&&!box&&lazyOn\(\)[\s\S]{0,200}b\.focus\(\{preventScroll:true\}\);keyBarDraw\(\)", 'B912: a focus taken by a popup returns to the box')
+    has(JS, r"pointerdown',e=>\{if\(!\(e\.target\.closest&&e\.target\.closest\('\[data-in\]'\)\)\)LZ\.inBox=false", 'B912: a click elsewhere still leaves insert mode')
 
 
 SHEET_DRIVER = r"""<script>(async()=>{const out={},wait=ms=>new Promise(r=>setTimeout(r,ms||50));try{
@@ -287,6 +293,46 @@ def test_sheets_above_key_bar():
         sheets_in_window(chrome, html, size, tall)
 
 
+UI_DRIVER = r"""<script>(async()=>{const out={},wait=ms=>new Promise(r=>setTimeout(r,ms||50));try{
+takeSnap(JSON.parse(JSON.stringify(FAKE)));render(true);await wait();store.set('ui:look','{"theme":"gone-theme","layout":7,"keybar":"x"}');out.stale=uiLook();
+const b=document.createElement('button');b.className='btn';b.dataset.sheet='ui';b.textContent='Look and layout';$('body').appendChild(b);b.click();
+await wait(900);const s=$('sheet');s.getAnimations().forEach(a=>a.finish());const r=s.getBoundingClientRect();
+const sel=s.querySelector('select[data-uiset="theme"]');out.open=s.classList.contains('open');out.h=r.height;out.top=r.top;out.vh=innerHeight;
+out.head=(s.querySelector('h2')||{}).textContent;out.themes=sel?[...sel.options].map(o=>o.value):null;
+if(sel){sel.value='ryha';sel.dispatchEvent(new Event('change',{bubbles:true}));await wait();out.ui=document.documentElement.dataset.ui||''}
+}catch(e){out.error=String(e.stack||e)}const p=document.createElement('pre');p.id='out';p.textContent=JSON.stringify(out);document.body.appendChild(p)})()</script>"""
+
+
+def test_ui_sheet_opens():
+    """B911: Look and layout, pressed in the Standard layout (desktop and phone), draws its Theme select with all five themes."""
+    chrome = next(filter(None, map(shutil.which, ('chromium', 'chromium-browser', 'google-chrome'))), None)
+    if not chrome:
+        print('  (no Chromium here: the page check is skipped)')
+        return
+    import tempfile
+    import test_web_question_long as L
+    html = re.sub(r'<link rel="stylesheet" href="https[^>]*>', '', W.page_html().decode())
+    snap = json.dumps(L.snapshot()).replace('&', '&amp;').replace('"', '&quot;')
+    html = html.replace('<head>', '<head>' + L.STUB.replace('<script>', f'<script data-snap="{snap}">', 1), 1).replace('</body>', UI_DRIVER + '</body>', 1)
+    for size in ('1400,800', '390,800'):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / 'ui.html'
+            f.write_text(html, encoding='utf-8')
+            r = subprocess.run([chrome, '--headless', '--no-sandbox', '--disable-gpu', f'--window-size={size}', f'--user-data-dir={tmp}/chrome',
+                                '--virtual-time-budget=10000', '--dump-dom', f.as_uri()], capture_output=True, text=True, encoding='utf-8', timeout=120)
+        m = re.search(r'<pre id="out">(.*?)</pre>', r.stdout, re.S)
+        check(m, f'B911: Chromium runs the page ({size})', r.stderr[-800:])
+        if not m:
+            continue
+        o = json.loads(m.group(1).replace('&quot;', '"').replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&'))
+        check('error' not in o, f'B911: the page runs to its end ({size})', o.get('error'))
+        eq(o.get('stale'), {'theme': '', 'layout': 'standard', 'keybar': True}, f'B911: a saved look from an older page falls back to the defaults ({size})')
+        eq(o.get('head'), 'Look and layout', f'B911: the ui sheet draws its heading ({size})')
+        eq(o.get('themes'), ['', 'ryha', 'light', 'terminal', 'omarchy'], f'B911: the Theme select lists all five themes ({size})')
+        check(o.get('open') and o.get('h', 0) > 120 and o.get('top', -1) < o.get('vh', 0), f'B911: the ui sheet shows in the window ({size})', o)
+        eq(o.get('ui'), 'ryha', f'B911: picking ryha restyles the page ({size})')
+
+
 def sheets_in_window(chrome: str, html: str, size: str, tall: int):
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
@@ -308,7 +354,7 @@ def sheets_in_window(chrome: str, html: str, size: str, tall: int):
 
 
 def main() -> int:
-    return report([test_box_kept_on_decide, test_insert_mode_kept, test_sheets_above_key_bar, test_mode_keys_on_chat, test_terminal_follows_theme, test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
+    return report([test_box_kept_on_popup, test_ui_sheet_opens, test_box_kept_on_decide, test_insert_mode_kept, test_sheets_above_key_bar, test_mode_keys_on_chat, test_terminal_follows_theme, test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
 
 
 if __name__ == '__main__':
