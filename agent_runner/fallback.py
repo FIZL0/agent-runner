@@ -276,7 +276,7 @@ def cap_text(sid: str) -> str:
 
 # B906: Claude Code's usage-limit menu, as the pane shows it ("You've hit your limit · resets 4am" over "1. Stop
 # and wait for limit to reset / 2. Upgrade your plan"): it can sit there with no API error in the transcript
-PANE_CAP = re.compile(r"(?:you'?ve hit your (?:\S+ )?limit|usage limit reached|limit reached)[^\n]*"
+PANE_CAP = re.compile(r"(?:you'?ve hit your (?:\S+ )?limit|usage limit reached)[^\n]*"
                       r"|stop and wait for (?:the )?limit to reset", re.I)
 ANSI = re.compile(r'\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][0-9A-Za-z]|\x1b[=>]')
 PANE_TAIL = 16384  # bytes of the slot log read for the menu
