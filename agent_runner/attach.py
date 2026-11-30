@@ -343,6 +343,34 @@ class Viewers:
                 self.path.unlink(missing_ok=True)
 
 
+REDRAW_START = b'\x1b]7716;redraw\x07'  # B916: a session's redraw of its screen, for viewers only
+REDRAW_END = b'\x1b]7716;\x07'
+
+
+class Unlogged:
+    """B916: what of a session's output goes to its log: a redraw between REDRAW_START and REDRAW_END (harness.mjs
+    draws its whole screen again whenever a viewer attaches) is left out; the markers may come split over reads."""
+
+    def __init__(self):
+        self.inside, self.rest = False, b''
+
+    def feed(self, data: bytes) -> bytes:
+        buf, self.rest, kept = self.rest + data, b'', bytearray()
+        while buf:
+            mark = REDRAW_END if self.inside else REDRAW_START
+            i = buf.find(mark)
+            if i < 0:
+                hold = next((n for n in range(min(len(mark) - 1, len(buf)), 0, -1) if mark.startswith(buf[-n:])), 0)
+                if not self.inside:
+                    kept += buf[:len(buf) - hold]
+                self.rest = buf[len(buf) - hold:]
+                break
+            if not self.inside:
+                kept += buf[:i]
+            self.inside, buf = not self.inside, buf[i + len(mark):]
+        return bytes(kept)
+
+
 def pty_resize(fd: int):
     """F114: what sets the size of the pty `fd` (`Viewers`' resize)."""
     def resize(rows: int, cols: int) -> None:
