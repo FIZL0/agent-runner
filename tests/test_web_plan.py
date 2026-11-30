@@ -922,9 +922,9 @@ def test_concept_as_need_f197b(tmp: Path) -> None:
         print('  (no node here: skipped)')
         return
     js = ('const S={snap:{kinds:{},needs:[{id:"K9",label:"CONCEPT"}]}};const esc=s=>String(s);'
-          'const needTap=n=>"tap:"+n.id;const conceptFrame=n=>"";const needBtns=(n,i)=>`<button data-act="concept_pick" data-id="${n.id}">A</button>${i}`;'
+          'const needTap=n=>"tap:"+n.id;const conceptFrame=n=>"";const conceptQuestionHTML=(n,b)=>conceptFrame(n)+b;const needBtns=(n,i)=>`<button data-act="concept_pick" data-id="${n.id}">A</button>${i}`;'
           'const card=(h,c,a)=>`<div class="card ${c}" ${a}>${h}</div>`;'
-          'const needCard=(n,i)=>card(needTap(n,S.snap.kinds)+conceptFrame(n)+needBtns(n,i),"need","");'
+          'const needCard=(n,i)=>card(needTap(n,S.snap.kinds)+conceptQuestionHTML(n,needBtns(n,i)),"need","");'
           'function conceptNeedCard(c){' + src + '\n}'
           'console.log(JSON.stringify([conceptNeedCard({id:"K9",news_words:"New"}),needCard(S.snap.needs[0],0),conceptNeedCard({id:"K1"})]))')
     f = tmp / 'c.js'
