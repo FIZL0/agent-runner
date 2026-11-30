@@ -9,15 +9,9 @@
 
 <p align="center"><b>Write a task list. Go to bed. Wake up to tested, merged commits.</b></p>
 
-agent-runner runs several coding agents at once against a git repository and a plain markdown task list.
-Each agent gets one task in its own git worktree. When it finishes, the runner tests its branch, merges it
-and starts the next task. You run it all from a web app, on your phone or your computer: chat with it, answer
-what it asks you, reorder the queue, and watch the agents work.
-
-<p align="center">
-  <img src="docs/img/home-d.png" width="68%" alt="The run app's Home on a computer: Talk, the message box, and a question under Needs you with its answer buttons">
-  <img src="docs/img/home-p.png" width="22%" alt="The same Home on a phone">
-</p>
+agent-runner runs several coding agents at once on one git repo and a markdown task list. Each agent takes a
+task in its own worktree; the runner tests its branch, merges it and starts the next. You follow it all from a
+web page on your phone or computer.
 
 - **Parallel without chaos.** Tasks that touch different files run side by side; tasks that share files,
   or wait on each other, never do.
@@ -54,53 +48,43 @@ Installing into an existing repo, Windows, and wrapping it from your own CLI are
 
 ## The run app
 
-Every project has a run app, served by the run itself (and by a small page-only process while no run is up,
-so **Start the run** is always one tap away). It is laid out for a phone (the sidebar is a drawer) and for a
-desktop.
+Each project has a run app: one page, laid out for a phone and for a desktop.
 
-- **Home.** A message box that starts a chat, a Talk button, shortcuts (Add a task, Since my last look), and
-  **Needs you**: every question, approval or hand step the agents are waiting on, each with its answer
-  buttons. A tap answers it; no terminal needed.
-- **Chats.** Each chat is a real Claude Code session in the project's main checkout, shown live in the page.
-  Ask it "status?", to pause, to add a slot, to queue a task, or to do one right now. A chat that ends on a
-  question puts it under Needs you.
-- **Talk.** Hands-free: tap the mic, speak, and the reply is read aloud.
-- **Work.** The run's controls on top, then **Now** (what each agent works on and what merges), **Up next** (the
-  queue, drag to reorder, a row folds open to its task), **Landed** and **Releases**, with one search over it all.
-- **Concepts.** Pages of options an agent or chat drew up for you to choose between.
-- **Tools.** Machines and test rigs the agents may use (a phone, a console, a server), with their keys kept
-  out of every chat.
-- **Settings.** The everyday settings, each with its control on its row, for the project or for this device
-  only; Ask about my settings opens a chat that recommends changes.
+### Home
 
-<p align="center">
-  <img src="docs/img/work-d.png" width="68%" alt="Work on a computer: the Run card, Now, a release card and the queue under Up next">
-  <img src="docs/img/work-p.png" width="22%" alt="Work on a phone">
-</p>
+<img src="docs/img/crop-home.png" width="36%" align="right" alt="Needs you on Home: a question with its answer buttons, and how many tasks are working and left">
+
+What the agents wait on, with answer buttons. One tap answers.
+
+<br clear="right">
+
+### Chats
+
+<img src="docs/img/crop-chat.png" width="36%" align="right" alt="A chat asked what is running and what is next, and its answer">
+
+Ask about the run, queue a task or have one done now.
+
+<br clear="right">
+
+### Work
+
+<img src="docs/img/crop-work.png" width="36%" align="right" alt="Now on Work: two agents working on their tasks and one task merging">
+
+What each agent works on and what merges. Up next below it is the queue: drag to reorder.
+
+<br clear="right">
+
+Talk, Concepts, Tools and Settings are in the same sidebar.
 
 ## Every device, every project
 
-**Runner Home** (`agent-runner home install`) is one always-on page per machine. It lists every project in
-`~/repos` with a `runner.toml` (`home add PATH` lists others), each running, idle or off, with what needs you
-across all of them, and Start, Pause, Slots and Stop on each. Open takes you into that project's run app on the
-same address, so one bookmark reaches them all. It starts at boot (systemd on Linux, launchd on macOS, a
-scheduled task on Windows).
+<img src="docs/img/crop-runner-home.png" width="36%" align="right" alt="A project on Runner Home: its slots, its queue and what landed today">
 
-- **From your phone or another computer.** Home listens on port 8770 for devices on your network or
-  [Tailscale](https://tailscale.com), behind a key in its link. With Tailscale it also sets up an https address,
-  which Talk's mic needs. `agent-runner home trust add tailnet` lets your tailnet's devices in without the key.
-  Never expose it to the internet: whoever opens it can do everything you can. On a phone, add it to the Home
-  Screen and it opens like an app.
-- **Every machine in one place.** Install Home on each machine you run agents on. Homes on one tailnet can
-  find each other (or `agent-runner home peer add LINK` links one by hand), and Home's **Devices** shows every
-  machine: its runs, CPU, memory, disk and temperatures, and what is using its room, with + slot and Clean.
-  A full disk or a hot CPU shows under Needs you.
-- **On several machines at once.** Run agent-runner on a desktop, a laptop and a server against the same repo:
-  each run *claims* a task on the git remote before it starts it, so no two machines do the same work, and
-  `agent-runner plan claims` shows who has what. Put the plan in [its own git repo](docs/REFERENCE.md#the-plan-in-its-own-repo)
-  and every machine shares the plan itself too.
-- **Per-device settings.** `runner.local.toml` (Settings → This device) overrides the project's settings on one
-  machine: fewer agents on a laptop, a lower usage cap.
+**Runner Home** (`agent-runner home install`): one page per machine for every project's run, from any device
+on your network or [Tailscale](https://tailscale.com). Never expose it to the internet. More in
+[the reference](docs/REFERENCE.md).
+
+<br clear="right">
 
 ## How it works
 
