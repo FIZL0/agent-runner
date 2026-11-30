@@ -100,11 +100,30 @@ def concept_options(path: str) -> list[dict]:
 def concept_frame(row: dict) -> str:
     """F463: the run page's own copy of a concept item's options page ('concept/<K id>', served by web.py), for
     its Needs you card to show framed; '' for no concept, or a concept with no local copy."""
+    if row.get('label') == 'DECIDE':
+        return decide_frame(row)
     if row.get('label') != 'CONCEPT':
         return ''
     k = row.get('concept') or row.get('id') or ''
     return f'concept/{k}' if k and (row.get('copy') or concept_copy(k)) else ''
 
+
+def decide_frame(row: dict) -> str:
+    """F569: a DECIDE item whose url is a page publish-page put up: 'concept/<ID>' of its local copy
+    (<notes>/concepts/<ID>.html, its own id's, or the one whose <ID>.url holds the same URL); '' for none."""
+    url = (row.get('url') or '').strip()
+    if not url.startswith('http'):
+        return ''
+    tid = row.get('id') or ''
+    try:
+        d = S.C.notes('concepts', 'x').parent
+        for u in ([d / f'{tid}.url'] if tid else []) + sorted(d.glob('*.url')):
+            if (u.is_file() and u.read_text(encoding='utf-8').strip() == url and CONCEPT_ID.fullmatch(u.stem)
+                    and (d / f'{u.stem}.html').is_file()):
+                return f'concept/{u.stem}'
+    except Exception:  # noqa: BLE001 - no notes dir: no frame
+        return ''
+    return ''
 
 
 def concept_opened(concept: str = '', version: str = '') -> dict:
