@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a task added with `after: all` and no place goes at the end of Next, so it waits for the tasks queued before it instead of starting at once (B926).
 - Changed: bare agent-runner's run picker lists every project Runner Home knows, each marked running, idle or not running (F579).
 - Added: `[run] audit_lenses` picks what an audit also looks for: assumptions, bad calls, clashes, slop (F576).
 - Changed: the task list's three-way merge moved from plan.py to plan_merge.py, behaviour kept (C71).

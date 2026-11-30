@@ -1319,6 +1319,8 @@ def add(prefix: str, text: str, where: str | None = None, ref: str | None = None
         text = f'{ALONE} {text}'
     if pri and not PRI_TAG.search(text):
         text = f'(follow-up, {pri}) {text}'
+    if not where and not pri and ALL in fields(text).get('after', []):
+        where = 'bottom'  # B926: `after: all` waits for what is above it; at the top it would wait for nothing
     j = _place_pri(ls, pri) if pri and not where else _place(ls, where or 'top', ref)
     from agent_runner import release_ahead, release_moves, row_hold  # here: they import this module
     line = release_ahead.cleared(release_moves.cleared(row_hold.cleared(_unheld(f'- [ ] **{tid}** {text}'))))  # only this sets a split hold, `hold` a held task
