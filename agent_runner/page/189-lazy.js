@@ -162,7 +162,20 @@ document.addEventListener('keydown',e=>{if(e.key==='Tab'||(e.key==='i'&&!lazyIns
 document.addEventListener('focusin',e=>{const t=e.target;
   if(!lazyOn()||!t.matches||!t.matches('[data-in]')){LZ.want=false;return}
   if(LZ.want){LZ.want=false;return}
+  if(Date.now()<LZ.wantUntil)return;
   t.blur();keyBarDraw();
+},true);
+/* B909: the + chat button (or c) opens the new chat in insert mode, and an image pasted in the chat box keeps insert
+   mode: for a moment the box may take the focus open() or the redraw gives it, and a pasted image gives it back */
+LZ.wantUntil=0;
+const lazyWantBox=()=>{LZ.wantUntil=Date.now()+1500};
+document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('[data-new]'))lazyWantBox()},true);
+document.addEventListener('keydown',e=>{if(e.key==='c'&&lazyOn()&&!lazyInsert()&&!S.sheet&&!LZ.page)lazyWantBox()},true);
+document.addEventListener('paste',e=>{
+  if(!lazyOn()||!e.target.matches||!e.target.matches('[data-in]')||!(e.clipboardData?.files||[]).length)return;
+  lazyWantBox();
+  const back=()=>{const b=document.querySelector('[data-in]');if(b&&document.activeElement!==b){b.focus({preventScroll:true});keyBarDraw()}};
+  for(const ms of [0,100,400])setTimeout(back,ms);
 },true);
 for(const t of ['focusin','focusout'])document.addEventListener(t,()=>setTimeout(keyBarDraw));
 /* BUG6: the first uiApply() is at the end of 189-lazyrun.js: here LAZY_BAR (189-lazybar.js, after this file) is not set yet */
