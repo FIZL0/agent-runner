@@ -32,9 +32,10 @@ def write_whole(path: Path, data: bytes, mode: int | None = None) -> None:
 REPLACE_WAIT = 2.0  # s a replace keeps trying while another process holds the file open (B930)
 
 
-def replace_retrying(tmp: Path, path: Path, retry: bool | None = None, replace=os.replace, wait=REPLACE_WAIT) -> None:
+def replace_retrying(tmp: Path, path: Path, retry: bool | None = None, replace=None, wait=REPLACE_WAIT) -> None:
     """os.replace; on Windows (or `retry`) a PermissionError is tried again for `wait` seconds, as a process that
     reads the file holds it open without FILE_SHARE_DELETE for a moment. The last error is raised."""
+    replace = replace or os.replace
     retry = plat.WINDOWS if retry is None else retry
     end = time.monotonic() + wait
     pause = 0.01
