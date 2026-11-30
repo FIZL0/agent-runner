@@ -107,7 +107,12 @@ def keep(c, tid: str, o: dict, title: str = '', journal: str = '', link: str = '
     if files:
         text += f' | files: {", ".join(files)}'
     q = question(tid, title, o)
-    (store_options or _store)(q, {ANSWERS[0]: [], ANSWERS[1]: [[kind, text]], ANSWERS[2]: []}, f'outcome-{tid}')
+    opts = {ANSWERS[0]: [], ANSWERS[1]: [[kind, text]], ANSWERS[2]: []}
+    if store_options:
+        store_options(q, opts, f'outcome-{tid}')
+    else:  # B920: `done` has no state.C; store under c's notes, where the server's option_tasks looks
+        from agent_runner import option_tasks
+        option_tasks.store(q, opts, f'outcome-{tid}', root=c.notes(option_tasks.DIR, 'x').parent)
     f = _file(c, tid)
     f.write_text(json.dumps({**o, 'asked': title, 'journal': excerpt, 'link': link, 'idea': idea, 'question': q,
                              'at': time.time(), 'shelved': False}), encoding='utf-8')
@@ -177,7 +182,7 @@ def close(oid: str, c=None) -> str:
     r = _read(c, tid)
     try:
         from agent_runner import option_tasks
-        option_tasks.drop(r.get('question', ''))
+        option_tasks.drop(r.get('question', ''), root=c.notes(option_tasks.DIR, 'x').parent)
     except Exception:  # noqa: BLE001 - the item closes whatever the stored options do
         pass
     _file(c, tid).unlink(missing_ok=True)
