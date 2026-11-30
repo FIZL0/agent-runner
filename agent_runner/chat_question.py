@@ -140,11 +140,22 @@ def chat_needs(sessions: list[dict]) -> list[dict]:
             continue
         if q['id'] in needs(sid):  # filed: its item asks it (or asked it, and it was answered there)
             continue
+        if tapped(q['question']):  # B925: an option's tasks were queued with a tap: answered
+            continue
         if settled_elsewhere(q['question']):  # BUG9: about another project's item, settled there
             continue
         out.append({'chat': r['name'], 'id': q['id'], 'title': r.get('title') or r['name'], 'question': q['question'],
                     'options': q['options'], 'at': int(r.get('at') or 0)})
     return out
+
+
+def tapped(question: str) -> bool:
+    """B925: `question` was answered by a tap that queued an option's stored tasks (`option_tasks.queued_already`)."""
+    try:
+        from agent_runner import option_tasks
+        return option_tasks.queued_already(question)
+    except Exception:  # noqa: BLE001 - no notes dir: not tapped
+        return False
 
 
 def live_needs() -> list[dict]:

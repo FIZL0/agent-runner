@@ -146,6 +146,16 @@ def queue(question: str, option: str, root=None, add=_plan_add) -> list[list[str
     return tasks
 
 
+def queued_already(question: str, root=None) -> bool:
+    """B925: True when an option's tasks of `question` were queued with a tap (its newest file claimed): that
+    question is answered, though the chat's transcript still ends on it."""
+    try:
+        files = sorted(_files(question, root), key=lambda f: f[0].stat().st_mtime)
+    except OSError:
+        return False
+    return any(data.get('queued') or _claim(p).exists() for p, data in files[-1:])
+
+
 def _claim(p: Path) -> Path:
     return p.with_suffix('.queued')
 
