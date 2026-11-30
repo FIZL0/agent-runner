@@ -29,4 +29,15 @@
   :root.lazy .sidein .ni[data-view="settings"]::before{content:'[5]';color:var(--muted);margin-right:var(--s1)}
   :root.lazy .sidein .ni[data-view="home"],:root.lazy .sidein .ni[data-view="plan"],:root.lazy .sidein .ni[data-view="tools"],:root.lazy .sidein .ni[data-view="settings"],:root.lazy .sidein .ni[data-view="concepts"]{border:1px solid var(--line)}
   :root.lazy .sidein .ni.on{border-color:var(--accent)}
+  /* B938: each button a lazy key presses shows that key before its label, like the sidebar's [1]: the run keys and R
+     only on the Work page (lazyOnWork), c on New chat, n on the Work page's Add a task, h/l on a pressed tab group */
+  :root.lazy .main:has(.worksecs) .card:has([data-k="runsaid"]) [data-ctl="slot_remove"]::before{content:'[-]';color:var(--muted);margin-right:var(--s1)}
+  :root.lazy .main:has(.worksecs) .card:has([data-k="runsaid"]) [data-ctl="slot_add"]::before{content:'[+]';color:var(--muted);margin-right:var(--s1)}
+  :root.lazy .main:has(.worksecs) .card:has([data-k="runsaid"]) [data-ctl="pause"]::before{content:'[P]';color:var(--muted);margin-right:var(--s1)}
+  :root.lazy .main:has(.worksecs) .card:has([data-k="runsaid"]) [data-ctl="go_on"]::before{content:'[G]';color:var(--muted);margin-right:var(--s1)}
+  :root.lazy .main:has(.worksecs) .card:has([data-k="runsaid"]) [data-ctl="stop"]::before{content:'[S]';color:var(--muted);margin-right:var(--s1)}
+  :root.lazy .main:has(.worksecs) [data-ctl="release_wait"]:not([data-tid])::before{content:'[R]';color:var(--muted);margin-right:var(--s1)}
+  :root.lazy .main:has(.worksecs) .top [data-about="new"]::before{content:'[n]';color:var(--muted);margin-right:var(--s1)}
+  :root.lazy [data-new]::before{content:'[c]';color:var(--muted);margin-right:var(--s1)}
+  :root.lazy .main [role="group"]:has([aria-pressed="true"])::before{content:'[h/l]';color:var(--muted);margin-right:var(--s1);align-self:center}
 }
