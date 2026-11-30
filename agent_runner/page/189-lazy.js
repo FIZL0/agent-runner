@@ -7,10 +7,10 @@ const UI_KEY='ui:look';
    projects, the Overview and Devices), its name. B913: Concepts is [6], All projects [7]; Needs you is on Home [1] */
 const LAZY_PANELS=[['1','home','Home'],['2','sessions','Sessions'],['3','plan','Plans'],['4','tools','Tools'],['5','settings','Settings'],
   ['6','concepts','Concepts'],['7','projects','All projects']];
-const LAZY_ROW_KEYS=[['J K','move the Plans row down or up'],['e','edit the row'],['n','add a task'],['g','the row\'s changes'],
+const LAZY_ROW_KEYS=[['J K','move the Plans row down or up'],['e','edit the row'],['n','add a task (on Plans), else new chat'],['g','the row\'s changes'],
   ['r','rename the chat'],['o','open the row'],['a','approve, or answer the Needs you row'],['R','release when the running tasks land']];
 const LAZY_KEYS=[['1-7','go to a panel: 1 Home (with Needs you), 6 Concepts, 7 All projects'],['j k','move, or scroll the main pane'],['Enter l','open in the main pane'],['h l','previous or next tab; h on the first goes back'],
-  ['i','type in the box (insert mode)'],['Esc','back to normal mode'],['a d p','approve, drop or park the row'],['c','new chat'],['?','this list of keys']];
+  ['i','type in the box (insert mode)'],['Esc','back to normal mode'],['a d p','approve, drop or park the row'],['c n N','new chat (n on Plans adds a task)'],['?','this list of keys']];
 const LAZY_INSERT_KEYS=[['Esc','normal mode'],['Enter','send'],['↑ ↓','earlier messages'],['Ctrl+C','interrupt the chat']];
 const UI_THEMES=[['','Standard'],['ryha','ryha'],['light','light'],['terminal','terminal'],['omarchy','omarchy']];
 function uiLook(){
@@ -118,6 +118,9 @@ function lazyRowAct(word){
 }
 /* F484a: press the page's own button for `sel`, one in view; none drawn here: open panel `panel` (Home holds the Run
    card, Plans the Add a task button) and press it there */
+/* B914: n and N open a new chat like c; n on the Plans panel keeps 'add a task' */
+const lazyOnPlans=()=>'plan'===S.view&&!S.thread;
+function lazyNewChat(){const b=document.querySelector('[data-new]');if(b)b.click()}
 function lazyPress(sel,panel){
   const on=()=>[...document.querySelectorAll(sel)].find(b=>b.offsetParent&&!b.disabled);
   let b=on();if(b){b.click();return}
@@ -151,9 +154,9 @@ document.addEventListener('keydown',e=>{
   if(k==='Enter'&&LAZY_PAGES.includes(pv)){e.preventDefault();if(S.view!==pv||S.thread)document.activeElement.click();lazyPageEnter(pv);return}
   const go={j:()=>lazyMove(1),k:()=>lazyMove(-1),i:()=>{const b=document.querySelector('[data-in]');if(b){b.focus();keyBarDraw()}},
     l:()=>{if(inSide)document.activeElement.click();else lazyTab(1)},h:()=>{if(!lazyTab(-1)){const r=lazyRows().find(b=>b.classList.contains('on'));if(r)r.focus()}},
-    c:()=>{const b=document.querySelector('[data-new]');if(b)b.click()},'?':()=>S.sheet==='lazykeys'?closeSheet():openSheet('lazykeys'),
+    c:lazyNewChat,N:lazyNewChat,'?':()=>S.sheet==='lazykeys'?closeSheet():openSheet('lazykeys'),
     a:lazyAnswer,d:()=>lazyRowAct('drop'),p:()=>lazyRowAct('park'),
-    J:()=>lazyGrip(1),K:()=>lazyGrip(-1),e:()=>lazyRowAct('edit'),n:()=>lazyPress('[data-about="new"]','3'),
+    J:()=>lazyGrip(1),K:()=>lazyGrip(-1),e:()=>lazyRowAct('edit'),n:()=>lazyOnPlans()?lazyPress('[data-about="new"]','3'):lazyNewChat(),
     g:()=>lazyRowAct('changes')||lazyRowAct('diff'),r:lazyRename,o:()=>{const a=document.activeElement;if(a&&a!==document.body)a.click()},
     R:()=>!lazyOnWork()?toast('R: on the Work page'):((S.snap&&S.snap.release_acts)||[]).includes('release_wait')?lazyCtl('release_wait'):toast('R: no release to start now',true)}[k]
     ||(/^[1-7]$/.test(k)?()=>lazyPanel(k):LAZY_RUN_KEYS.includes(k)?()=>lazyRunKey(k):null);
@@ -192,7 +195,7 @@ document.addEventListener('focusout',e=>{if(!LZ.inBox||e.relatedTarget||!e.targe
 LZ.wantUntil=0;
 const lazyWantBox=()=>{LZ.wantUntil=Date.now()+1500};
 document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('[data-new]'))lazyWantBox()},true);
-document.addEventListener('keydown',e=>{if(e.key==='c'&&lazyOn()&&!lazyInsert()&&!S.sheet&&!LZ.page)lazyWantBox()},true);
+document.addEventListener('keydown',e=>{if((e.key==='c'||e.key==='N'||(e.key==='n'&&!lazyOnPlans()))&&lazyOn()&&!lazyInsert()&&!S.sheet&&!LZ.page)lazyWantBox()},true);
 document.addEventListener('paste',e=>{
   if(!lazyOn()||!e.target.matches||!e.target.matches('[data-in]')||!(e.clipboardData?.files||[]).length)return;
   lazyWantBox();

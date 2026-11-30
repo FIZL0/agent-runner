@@ -361,8 +361,17 @@ def sheets_in_window(chrome: str, html: str, size: str, tall: int):
               f'BUG8: the {n} sheet shows whole, above the key bar, and scrolls ({size})', o)
 
 
+def test_n_new_chat():
+    """B914: N opens a new chat on every panel, n everywhere but Plans (where it adds a task); both in insert mode."""
+    has(JS, r"c:lazyNewChat,N:lazyNewChat", 'B914: c and N open a new chat')
+    has(JS, r"n:\(\)=>lazyOnPlans\(\)\?lazyPress\('\[data-about=\"new\"\]','3'\):lazyNewChat\(\)", 'B914: n adds a task on Plans, else opens a new chat')
+    has(JS, r"lazyOnPlans=\(\)=>'plan'===S\.view&&!S\.thread", 'B914: Plans is the plan view')
+    has(JS, r"e\.key==='N'\|\|\(e\.key==='n'&&!lazyOnPlans\(\)\)\)[^\n]*lazyWantBox\(\)", 'B914: n and N want the box (insert mode)')
+    has(JS, r"\['c n N','new chat", 'B914: the keys list names n and N')
+
+
 def main() -> int:
-    return report([test_box_kept_on_popup, test_ui_sheet_opens, test_box_kept_on_decide, test_insert_mode_kept, test_sheets_above_key_bar, test_mode_keys_on_chat, test_terminal_follows_theme, test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
+    return report([test_n_new_chat, test_box_kept_on_popup, test_ui_sheet_opens, test_box_kept_on_decide, test_insert_mode_kept, test_sheets_above_key_bar, test_mode_keys_on_chat, test_terminal_follows_theme, test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
 
 
 if __name__ == '__main__':
