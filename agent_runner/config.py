@@ -233,7 +233,7 @@ DEFAULTS: dict = {
                                 # audit and the run is idle; true: every 50; false: off
         'audit_tokens': 1_000_000,  # tokens (as task_tokens counts them) an audit's session may use; past it, it lands
                                 # what it found; 0 = no cap
-        'audit_lenses': [],     # F576: what an audit also looks for: "assumptions", "bad calls", "clashes", "slop"; [] = today's audit
+        'audit_lenses': [],     # what an audit also looks for: "assumptions", "bad calls", "clashes", "slop"; [] = today's audit
         'batch_max': 16,        # finished branches waiting for the merge go in together under one gate run, at
                                 # most this many (the rest take the next one); 0 = no cap, 1 = no batching
         'max_unmerged': 32,     # past this many finished tasks waiting for the merge, each half batch more holds one
