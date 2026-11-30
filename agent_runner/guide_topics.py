@@ -40,7 +40,10 @@ build would change>`. That lands it as a concept already done, its build waiting
 leaves it), so "{needs}", `plan waiting` and the run page's Concepts list it until the person picks; it prints the
 concept's id. File each page once: publishing it again to the same file keeps its link. Put no answer buttons
 on the page (they do not work in the Claude app): the person picks in Concepts or Needs you on the run page, or
-in the chat. While the concept is
+in the chat. Use the real thing: when what the concept changes exists (a page, a view, a README), start from
+real screenshots of it, taken headless from the demo project or the live run page, in dark mode and cropped to the
+part that changes, and draw the options in the app's own style (docs/STYLE.md), a before and after for each
+option; a hand mock-up only for what does not exist yet. While the concept is
 shown here, a question or a change in their reply, even after "yes", "good" or "very good" ("yes its good, does it
 still handle X? Y should have Z too"), is not a pick: answer it, update the same page (publish it again to the
 same file, then `open`), and build nothing. Once a filed concept's page is published again, run `{cmd} plan
