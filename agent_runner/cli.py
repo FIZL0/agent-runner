@@ -28,6 +28,7 @@ What you type
     agent-runner guide                how an agent you start in this repo should work with the runner (take|concepts|needs: one case)
     agent-runner login [copilot]      each provider [models] names and its login; with one: add its login
     agent-runner settings             every runner.toml key, its default and what it does; how to change one
+    agent-runner settings --device    this device's settings file (every project); `--device set run.home <path>` writes one
     agent-runner sheet ID --go        answer a pick sheet with its recommended picks (--picks "<Send's line>")
     agent-runner plan                 every task id, one line each
     agent-runner plan add B "Fix the menu flicker"
@@ -301,6 +302,14 @@ def main(argv: list[str] | None = None) -> int:
     if cmd == 'guide':
         from agent_runner.guide import cmd_guide  # C2: `guide <topic>` prints one branch's page
         return cmd_guide(rest)
+    if cmd == 'settings' and rest[:1] == ['--device']:  # F575: this device's settings file
+        from agent_runner.device_settings import cmd_device
+        try:
+            from agent_runner.config import toplevel
+            here = toplevel()
+        except (SystemExit, Exception):  # noqa: BLE001 - outside a repo: no source to compare
+            here = None
+        return cmd_device(rest[1:], here)
     if cmd == 'settings':  # B28
         from agent_runner.config import settings_reference, settings_in_force, toplevel
         print(settings_reference(), end='')

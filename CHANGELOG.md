@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: `run settings --device` lists this device's settings file and `--device set run.home <path>` writes one; Settings gets a 'This device' section that edits the same file and shows each value's source (F575)
+
 ## 0.95.0 (2026-12-06)
 
 - Added: on the run page, a chat about a task, or one that queued tasks, shows a task card over its question: a tap opens the task in the Plan queue with its actions, and − makes the card one line (F450).

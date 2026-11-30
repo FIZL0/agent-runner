@@ -28,6 +28,7 @@ Home, that port taken, it is on the next free one for every interface.
     GET  /history/NAME?t=TOKEN   F191a: a page of session NAME's whole history, the newest, or &before=MARK, or
                                  &since=MARK (session_history)
     GET  /settings?t=TOKEN       F97: every setting, its value, source and default (`ui_model.settings`)
+    GET  /device-settings        F575: this device's settings file, its values and their source; POST sets one
     GET  /tools?t=TOKEN          F169: every tool and device of the Tools page, with no secret (`devices.page`)
     POST /tools?t=TOKEN          F169: {"op": …}: a device added, edited, tested, its secrets set (`devices.post`); only
                                  over https or loopback, and from this page
@@ -227,6 +228,12 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith('/history/'):  # F191a
             q = parse_qs(urlsplit(self.path).query)
             return self.send(200, json.dumps(session_history.asked(path.split('/')[2], q), ensure_ascii=False))
+        if path == '/device-settings':  # F575: this device's settings file and each value's source
+            from agent_runner import device_settings as DS
+            try:
+                return self.send(200, json.dumps({'ok': True, **DS.device_report(S.ROOT)}, ensure_ascii=False, default=str))
+            except Exception as e:  # noqa: BLE001 - a file that does not read: say so
+                return self.send(200, json.dumps({'ok': False, 'out': f'The device file does not read: {e}'}))
         if path == '/settings':  # F97
             return self.send(200, json.dumps(U.settings(), ensure_ascii=False, default=str))
         if path == '/tools':  # F169
@@ -314,6 +321,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.push(urlsplit(self.path).path)
         if urlsplit(self.path).path == '/queue':
             return self.queue()
+        if urlsplit(self.path).path == '/device-settings':  # F575
+            return self.device_set()
         if urlsplit(self.path).path != '/act':
             return self.send(404, json.dumps({'ok': False, 'out': 'POST goes to /act, /give, /queue, /upload, /speech, /recorded or /tools'}))
         try:
@@ -431,6 +440,16 @@ class Handler(BaseHTTPRequestHandler):
         code, got = devices.post(self.rfile.read(size), S.C)
         self.server.snaps.at = 0.0
         self.send(code, json.dumps(got, ensure_ascii=False))
+
+    def device_set(self) -> None:
+        """F575: POST /device-settings {"name": "table.key", "value": text}: set it in this device's settings file."""
+        from agent_runner import device_settings as DS
+        try:
+            body = json.loads(self.rfile.read(int(self.headers.get('Content-Length') or 0)) or b'{}')
+            DS.set_device(str(body.get('name', '')), str(body.get('value', '')))
+        except Exception as e:  # noqa: BLE001 - a bad name or value is the answer, nothing written
+            return self.send(400, json.dumps({'ok': False, 'out': f'Not saved: {e}'}))
+        self.send(200, json.dumps({'ok': True, **DS.device_report(S.ROOT)}, ensure_ascii=False, default=str))
 
     def queue(self) -> None:
         """F192d1: a tap on an option with stored tasks: {chat, question, option} queues them once
