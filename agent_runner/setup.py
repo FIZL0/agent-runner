@@ -314,7 +314,7 @@ def offer_models(root: Path) -> list[str]:
 
 def offer_web_open(root: Path) -> str | None:
     """F454b: ask at a terminal, once for this machine, who can reach the run page ([run] web_open: everywhere, the
-    default, or here). The answer goes to runner.local.toml, so it is not asked again; Enter takes the default;
+    default, or here). The answer goes to the device file (F590), so no project on this machine asks again; Enter takes the default;
     Ctrl-C or Ctrl-D leaves it open. The line to say about it; None when nothing was asked. Never fails setup."""
     from agent_runner import config as CF
     if not at_terminal():
@@ -326,10 +326,15 @@ def offer_web_open(root: Path) -> str | None:
         return None
     if not snap['ok'] or row['has_project'] or row['has_device']:
         return None
+    from agent_runner.device_settings import device_values
+    try:
+        if any((v['table'], v['key']) == ('run', 'web_open') for v in device_values()):
+            return None  # F590: answered for this whole machine already
+    except ValueError:
+        return None
     try:
         while True:
-            a = input('Who can reach the run page: other devices too (default) or only this machine? '
-                      '[Everywhere/here] ').strip().lower()
+            a = input('Run page reachable from: everywhere (default) or here? ').strip().lower()
             if a in ('', 'e', 'everywhere', 'h', 'here'):
                 break
             print('Answer everywhere or here (Enter: everywhere).')
@@ -337,12 +342,11 @@ def offer_web_open(root: Path) -> str | None:
         print()
         return None
     value = 'here' if a in ('h', 'here') else 'everywhere'
-    try:
-        f = CF.local_file(root) or CF.ensure_local(root)
-        out = CF.setting_edit(f.read_bytes(), 'run', 'web_open', value, name=f.name)
-        CF.write_whole(f, out, f.stat().st_mode & 0o777)
+    try:  # F590: per machine, so the device file: a second project on this machine does not ask again
+        from agent_runner.device_settings import set_device
+        f = set_device('run.web_open', value)
     except (OSError, ValueError) as e:
-        return f'[run] web_open is not written to {CF.LOCAL}: {e}'
+        return f'[run] web_open is not written to the device file: {e}'
     CF._cfg.cache_clear()
     return ('the run page opens on this machine only' if value == 'here' else 'the run page opens on your other devices too') + \
         f' ([run] web_open = "{value}" in {f.name}; Settings can change it)'
