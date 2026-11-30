@@ -328,6 +328,10 @@ def test_landed_concept(tmp: Path) -> None:
     k = [US.landed_row('2026-11-30T08:19:00', 'K14', f'{SAID[EV_LANDED]}: tvOS badge look [K14]'),
          US.landed_row('2026-11-30T00:36:00', 'K14', f'{SAID[EV_LANDED]}: tvOS badge look [K14]')]
     eq([(r['id'], r['kind'], r['title']) for r in k], [('K14', 'landed', 'tvOS badge look')] * 2, 'the snapshot reads both landings')
+    from agent_runner.status import lately_events
+    evs = [{'time': '2026-11-30T08:19:00', 'kind': EV_LANDED, 'id': 'K14', 'text': 'K14: merged, ticked', 'title': 'tvOS badge look'}]
+    rows = [US.landed_row(*m) for m in lately_events(evs, US.event_titles(evs))]
+    eq([r['title'] for r in rows], ['tvOS badge look'], 'a landed task gone from the plan keeps the title its landing event holds')
     if not NODE:
         print('  (no node here: skipped)')
         return

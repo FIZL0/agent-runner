@@ -341,6 +341,12 @@ def landed_row(at: str, tid: str, text: str) -> dict:
     return row
 
 
+def event_titles(evs: list) -> dict[str, str]:
+    """B918: {id: title} the landing events kept, for a task whose plan line is gone (a landed concept, an archived task),
+    so History shows it by its title and a search for the title finds it."""
+    return {e['id']: str(e['title']) for e in evs if isinstance(e, dict) and e.get('id') and e.get('title')}
+
+
 def _landings(titles: dict[str, str]) -> tuple[list[dict], list[dict]]:
     """(`lately`'s rows, `past_releases`'), read again only when the event log changed."""
     from agent_runner.status import events_file, lately_events, read_events, release_version
@@ -352,7 +358,7 @@ def _landings(titles: dict[str, str]) -> tuple[list[dict], list[dict]]:
     if mark is None or _LATELY[0] != mark:
         try:
             evs = read_events()
-            rows = [landed_row(*m) for m in lately_events(evs[-2000:], titles)][::-1]
+            rows = [landed_row(*m) for m in lately_events(evs[-2000:], {**event_titles(evs), **titles})][::-1]
             rows = [r for i, r in enumerate(rows) if i < LATELY_ALL or r['kind']][:LATELY_MAX]
             past: list[dict] = []
             for j in range(len(evs) - 1, -1, -1):
