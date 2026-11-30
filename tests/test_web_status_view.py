@@ -185,5 +185,19 @@ def test_view(tmp: Path) -> None:
     eq(o['asked'], ['task/F1', 'task/F9', 'task/F8'], 'the text of a task, not of an idle slot')
 
 
+def test_held_lane() -> None:
+    """B908: tasks kept back by a held lane name their blocker, not 'can start now'."""
+    from agent_runner import status as R
+    ls = ['## Open', '', '- [ ] **B514b** stalled', '- [ ] **B517** waits | after: B514b',
+          '- [ ] **F1** one', '- [ ] **F2** two', '- [ ] **F3** three']
+    why = {'B514b': ('running', ''), 'F1': ('waiting for files', 'a.py held by B514b'),
+           'F2': ('waiting for files', 'a.py, b.py held by B514b'), 'F3': ('free', '')}
+    line = R.groups_text(R.task_groups(ls, {'B514b'}, why))
+    eq(line, '5 tasks left: 1 can start now, 2 wait on B514b, 1 running now, 1 wait on another task', 'the blocker named')
+    line = R.groups_text(R.task_groups(ls[:6], {'B514b'}, why))
+    check('can start now' not in line and '2 wait on B514b' in line, 'nothing can start', line)
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_merge_rows), in_tmp(test_stage), test_logic, in_tmp(test_view)]))
+    raise SystemExit(report([in_tmp(test_merge_rows), in_tmp(test_stage), test_logic, in_tmp(test_view),
+                             test_held_lane]))
