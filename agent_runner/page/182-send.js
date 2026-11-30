@@ -75,3 +75,14 @@ function keysToggle(){
   }
   if(was!=null){feedPlace();feedGrow(was-feedTop())}
 }
+/* F588: a picture's preview above the message box opens full size over the page; a tap, Esc or Back closes it, the draft as it was */
+function attView(src){
+  if(document.querySelector('.attview'))return;
+  const v=document.createElement('div');v.className='attview';v.setAttribute('role','dialog');v.setAttribute('aria-label','Picture');
+  v.innerHTML=`<img src="${esc(src)}" alt="">`;document.body.append(v);
+  history.pushState({attview:1},'');
+  const shut=back=>{if(!v.isConnected)return;v.remove();removeEventListener('popstate',pop);document.removeEventListener('keydown',key,true);if(!back&&history.state&&history.state.attview)history.back()};
+  const pop=()=>shut(true), key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();shut()}};
+  addEventListener('popstate',pop);document.addEventListener('keydown',key,true);v.addEventListener('click',()=>shut());
+}
+document.addEventListener('click',e=>{const i=e.target.closest&&e.target.closest('.atts .att img');if(!i)return;e.preventDefault();e.stopPropagation();attView(i.src)},true);

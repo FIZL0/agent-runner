@@ -1,0 +1,4 @@
+/* F588: a message box attachment's picture, full size over the page; a tap closes it */
+.atts .att img{cursor:zoom-in}
+.attview{position:fixed;inset:0;z-index:30;background:var(--scrim);display:grid;place-items:center;padding:16px;cursor:zoom-out}
+.attview img{max-width:100%;max-height:100%;object-fit:contain;border-radius:var(--r-m);box-shadow:0 6px 24px var(--shadow)}
