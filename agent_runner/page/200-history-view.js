@@ -87,3 +87,10 @@ document.addEventListener('click',e=>{
   if(q('[data-histload]')){histState().err='';histLoad();render(true)}
 });
 document.addEventListener('input',e=>{if(e.target.matches('[data-f="histq"]'))render(true)});
+/* B919: Concepts' History opens and closes with the shared > / v fold of a section (as Work's), closed at first */
+function conceptHistFold(cs){
+  if(!cs.length)return '';
+  const open=!!S.chistOpen, rows=cs.map(([c,i])=>conceptCard({...c,acts:[]},i).replace('class="card ','class="card past ')).join('');
+  return `<div class="sec chist" data-k="chist"><button class="fold secfold" data-chistfold aria-expanded="${open}">History · ${cs.length}<span class="chev">${I.chev}</span></button><span class="ln"></span></div>${open?foldIn('chist',rows):''}`;
+}
+document.addEventListener('click',e=>{if(e.target.closest('[data-chistfold]')){S.chistOpen=!S.chistOpen;render(true)}});
