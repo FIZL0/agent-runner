@@ -111,7 +111,7 @@ addEventListener('paste',function(e){var s=e.clipboardData&&e.clipboardData.getD
 var acted=0;function active(){if(own||!sock||sock.readyState!==W.OPEN||Date.now()-acted<1500)return;acted=Date.now();
 sock.send(new TextEncoder().encode('0\\x1b]7717;active\\x07'))}
 ['keydown','pointerdown','pointermove','touchstart','focus'].forEach(function(t){addEventListener(t,active,true)});
-document.addEventListener('visibilitychange',function(){if(!document.hidden)active()});
+addEventListener('visibilitychange',function(){if(!document.hidden)active()},true);
 var mac=/^Mac/.test(navigator.platform), mouse=false, press=null, copied=false;
 function onScreen(e){var t=window.term;return !own&&mouse&&e.isTrusted&&t&&t.element&&t.element.contains(e.target)&&t.modes.mouseTrackingMode!=='none'}
 function picked(){var t=window.term;return !own&&t&&t.hasSelection()?t.getSelection():''}
