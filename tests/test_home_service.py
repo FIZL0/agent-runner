@@ -1388,6 +1388,29 @@ def test_rule_handed_over(tmp: Path) -> None:
             os.chdir(old)
 
 
+def test_install_held_registry(tmp: Path):
+    """B930: home.json held by open runs: install names them and waits for Enter, no traceback."""
+    p = project(tmp / 'proj')
+    H.add_project(str(p))
+    said, tries = [], []
+
+    def held(on):
+        tries.append(on)
+        if len(tries) < 3:
+            raise PermissionError(13, 'Access is denied')
+    with mock.patch.object(H, 'mark_installed', held):
+        ok = H.mark_installed_asking(out=said.append, enter=lambda _: '', info=lambda r: {'up': True, 'port': 8411})
+    check(ok, 'it goes on once the file is free')
+    eq(len(tries), 3, 'tried again after each Enter')
+    has('\n'.join(said), 'port 8411', 'the open run is named with its port')
+    has('\n'.join(said), str(p), 'and its folder')
+
+    def eof(_):
+        raise EOFError
+    with mock.patch.object(H, 'mark_installed', mock.Mock(side_effect=PermissionError(13, 'denied'))):
+        eq(H.install('linux', call=lambda c: (0, ''), out=lambda *_: None, enter=eof), 1, 'gives up without raising')
+
+
 if __name__ == '__main__':
     raise SystemExit(report([in_tmp(test_registry), in_tmp(test_rows), in_tmp(test_actions), in_tmp(test_routing),
                            in_tmp(test_opens_off), in_tmp(test_off_page_for_real),
@@ -1395,4 +1418,4 @@ if __name__ == '__main__':
                            in_tmp(test_restart_on_windows),
                            in_tmp(test_run_link), in_tmp(test_units), in_tmp(test_https_links), in_tmp(test_qr),
                            in_tmp(test_run_moves_off_the_port), in_tmp(test_device_site_link),
-                           in_tmp(test_one_address), in_tmp(test_trusted_networks), in_tmp(test_rule_handed_over)]))
+                           in_tmp(test_one_address), in_tmp(test_trusted_networks), in_tmp(test_rule_handed_over), in_tmp(test_install_held_registry)]))
