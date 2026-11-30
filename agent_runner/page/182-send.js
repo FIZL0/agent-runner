@@ -7,8 +7,8 @@ function goView(v){if(S.view==='home'&&!S.thread&&viewOf(v)==='talk'&&S.atts&&S.
 async function send(by){
   const ta=document.querySelector('[data-in]');const text=(ta?.value||'').trim();
   const key=boxKey(), atts=S.atts[key]||[];  // B182: this box's own
-  if(sendWaits(atts))return toast('Wait for the attachments to finish uploading');
-  const paths=atts.filter(a=>a.path).map(a=>a.path);
+  if(sendWaits(atts)){if(!sendAfterUploads.on[key]){sendAfterUploads.on[key]=1;toast('Sending once the upload finishes…');sendAfterUploads(key,atts)}return}  // F589
+  const paths=attPaths(atts);  // F587: a ref'd picture's path with its ref
   if(by&&ta&&by.classList.contains('force')&&sendNow(ta)==='force')return forceQueued(key,S.thread);
   if(!text&&!paths.length)return;
   sentMark(text);
@@ -51,15 +51,26 @@ function about(a){
   if(a==='settings'&&ta&&!ta.value.trim()){ta.value=SETTINGS_ASK;store.set(DRAFT_KEY(boxKey()),ta.value);if(typeof grow==='function')grow(ta)}
   if(ta)kbFocus(ta);  // in the tap itself, so a phone's keyboard comes
 }
-async function upload(file){
-  const it={name:file.name||'file'};(S.atts[boxKey()]=S.atts[boxKey()]||[]).push(it);
+async function upload(file,ta){
+  const l=S.atts[boxKey()]=S.atts[boxKey()]||[], pic=(file.type||'').startsWith('image/'), ref=pic&&!!(ta&&ta.setRangeText);  // F587: a pasted picture: a ref in the words
+  const it={name:ref?attRefName(file.name||'image.png',l.map(a=>a.name)):file.name||'file',...(ref?{ref:true}:{})};l.push(it);let up;Object.defineProperty(it,'up',{value:new Promise(r=>up=r)});  // F589: not kept, not copied
+  if(ref){const s=`[${it.name}]`, a=ta.selectionStart||0, pad=a&&!/\s/.test(ta.value[a-1])?' ':'';ta.setRangeText(pad+s,a,ta.selectionEnd||a,'end');store.set(DRAFT_KEY(boxKey()),ta.value);if(typeof grow==='function')grow(ta)}
   if((file.type||'').startsWith('image/')){const r=new FileReader();r.onload=()=>{it.thumb=r.result;render(true)};r.readAsDataURL(file)}
   render(true);
   try{const r=await fetch(tq('upload?name='+encodeURIComponent(it.name)),{method:'POST',headers:{'Content-Type':file.type||'application/octet-stream'},body:file});
     const j=await r.json();if(j.ok)it.path=j.path;else{it.err=j.out||'upload failed';toast(it.err,true)}}
   catch(e){it.err=plainErr(e);toast(`Upload failed: ${it.err}`,true)}
-  render(true);
+  render(true);up();
 }
+/* F589: a send pressed while an upload runs waits for it: then it sends what the box holds, or says an upload failed and keeps the draft */
+async function sendAfterUploads(key,atts){
+  await Promise.all(atts.map(a=>a.up).filter(Boolean));delete sendAfterUploads.on[key];
+  const l=S.atts[key]||[];
+  if(l.some(a=>a.err))return toast('An attachment did not upload, so the message was not sent: it stays in the box',true);
+  if(boxKey()!==key)return toast('Not sent: another chat was opened while the attachments uploaded; the message waits in its box',true);
+  send();
+}
+sendAfterUploads.on={};  // the boxes whose send waits
 
 /* F189b: the key row opens or closes over the message box: what stands above it goes to its new place, the session's frame with it */
 function keysToggle(){
@@ -75,3 +86,17 @@ function keysToggle(){
   }
   if(was!=null){feedPlace();feedGrow(was-feedTop())}
 }
+/* F588: a picture's preview above the message box opens full size over the page; a tap, Esc or Back closes it, the draft as it was */
+function attView(src){
+  if(document.querySelector('.attview'))return;
+  const v=document.createElement('div');v.className='attview';v.setAttribute('role','dialog');v.setAttribute('aria-label','Picture');
+  v.innerHTML=`<img src="${esc(src)}" alt="">`;document.body.append(v);
+  history.pushState({attview:1},'');
+  const shut=back=>{if(!v.isConnected)return;v.remove();removeEventListener('popstate',pop);removeEventListener('keydown',key,true);if(!back&&history.state&&history.state.attview)history.back()};
+  const pop=()=>shut(true), key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();shut()}};
+  addEventListener('popstate',pop);addEventListener('keydown',key,true);v.addEventListener('click',()=>shut());
+}
+addEventListener('click',e=>{const i=e.target.closest&&e.target.closest('.atts .att img');if(!i)return;e.preventDefault();e.stopPropagation();attView(i.src)},true);
+/* F587: a ref deleted from the message box's words drops its attachment */
+addEventListener('input',e=>{const ta=e.target;if(!ta.matches||!ta.matches('[data-in]'))return;const k=boxKey(), l=S.atts[k];if(!l)return;
+  const kept=attRefsKept(ta.value,l);if(kept.length===l.length)return;if(kept.length)S.atts[k]=kept;else delete S.atts[k];render(true)});

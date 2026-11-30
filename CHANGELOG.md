@@ -4,6 +4,9 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: Send pressed while an attachment uploads is no longer refused: it says it sends once the upload finishes and then sends the message with it; a failed upload says so and keeps the draft (F589).
+- Added: a picture pasted in the message box goes into the words at the cursor as a ref like [image.png] (a name of its own each), the sent message names each ref with its path, and deleting a ref drops its picture (F587).
+- Added: a picture's preview above the message box opens full size on a tap; a tap, Esc or Back closes it and the draft stays as it was (F588).
 - Fixed: a task that ended partial (or not possible) shows under Needs you with what the agent said it did, its next idea and three answers: Accept as is, Queue the journal's next idea, Drop the bug (B941).
 - Changed: a task that waits for a date is no longer a false "has not passed in 3 days" item under Needs you; it is in a Scheduled list (the snapshot's `scheduled`, and a `scheduled:` line in `status`), and only a date gone by with the task still waiting is under Needs you, as "was due Dec 3 but has not started" (F586).
 
