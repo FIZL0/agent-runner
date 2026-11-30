@@ -150,7 +150,7 @@ def _day_of(check: str):
 
 
 def plain_day(d, today) -> str:
-    """'Wed Dec 3 · in 3 days' (today, tomorrow; 'was due' words are the caller's)."""
+    """'Thu Dec 3 · in 3 days' (or today, tomorrow, N days ago)."""
     n = (d - today).days
     when = 'today' if n == 0 else 'tomorrow' if n == 1 else f'in {n} days' if n > 1 else f'{-n} days ago'
     return f'{d.strftime("%a %b")} {d.day} · {when}'
@@ -185,12 +185,17 @@ def _due_asks(c, now: float, today) -> list[tuple]:
         ls = (c or S.C).todo.read_text(encoding='utf-8').splitlines()
     except (OSError, AttributeError):
         ls = []
-    lines = {tid: ls[i] for _, _, tid, _, i in P.iter_tasks(ls)}
+    lines = {tid: ls[i] for _, box, tid, _, i in P.iter_tasks(ls) if box == '~'}
+    last = {tid: max(ds) for _, box, tid, _, i in P.iter_tasks(ls) if box == '~'
+            if (ds := [d for x in P.until_of(ls, i) if (d := _day_of(x))])}  # a task's latest date wait
     for check, r in sorted(read(c).items()):
         d = _day_of(check)
         if d is None or not r.get('tasks') or (today - d).days < 1:
             continue
-        names = ', '.join(f'{t} {short_title(title_of(lines[t]))}' if t in lines else t for t in r['tasks'])
+        late = [t for t in r['tasks'] if t in lines and last.get(t) == d]  # still blocked, no later date ahead
+        if not late:
+            continue
+        names = ', '.join(f'{t} {short_title(title_of(lines[t]))}' for t in late)
         out.append((LABEL, DUE_PREFIX + check[5:], '',
                     f'{names} was due {d.strftime("%b")} {d.day} but has not started', '', f'due {d.isoformat()}', False,
                     dt.datetime.combine(d, dt.time()).strftime('%Y-%m-%d %H:%M')))
