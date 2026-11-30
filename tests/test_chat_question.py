@@ -204,6 +204,27 @@ def test_after_named_b891(tmp: Path) -> None:
     eq(Q.open_asks([*rows, you(Q.answered_with(SETUP_Q, 'Yes'))]), [], 'its own named answer closes it')
 
 
+def test_option_tap_b925(tmp: Path) -> None:
+    """A tap that queues an option's stored tasks answers the chat's question: it leaves /live and Needs you."""
+    from agent_runner import option_tasks as O, ui_model as UC
+    fake_run(tmp)
+    f = tmp / 't.jsonl'
+    f.write_text(json.dumps(say(ASK)) + '\n', encoding='utf-8')
+    O.store('Which look?', {'Full': [['F', 'draw it full', '--files', 'a.py']]}, 'c2-look')
+    added: list = []
+    with mock.patch.object(N, 'record', lambda n: {'status': 'idle'}), \
+            mock.patch.object(N, 'transcript', lambda n, r: str(f)):
+        eq(N.live('c2')['ask']['options'], SHOWN, 'open before the tap')
+        rows = [{'name': 'c2', 'sid': '', 'title': 'c2', 'question': N.live('c2')['ask'], 'at': 0}]
+        with mock.patch.object(O, '_plan_add', lambda t: added.append(t) or 'F1'):
+            eq(UC.option_queue('c2', 'Which look?', 'Full')['ok'], True, 'queued')
+            eq(UC.option_queue('c2', 'Which look?', 'Full')['ok'], False, 'a second tap adds nothing')
+        eq(len(added), 1, 'queued once')
+        eq((N.live('c2')['ask'], N.live('c2')['asks']), (None, []), 'answered in /live')
+        eq(Q.chat_needs(rows), [], 'not under Needs you')
+    eq(len(O.take_notes('c2')), 1, 'the answer note waits for the next turn')
+
+
 if __name__ == '__main__':
     raise SystemExit(report([in_tmp(test_options), in_tmp(test_whole_b840), in_tmp(test_none), in_tmp(test_subagent), in_tmp(test_live),
-                             in_tmp(test_about), in_tmp(test_about_live), in_tmp(test_about_words), in_tmp(test_after_named_b891)]))
+                             in_tmp(test_about), in_tmp(test_about_live), in_tmp(test_about_words), in_tmp(test_after_named_b891), in_tmp(test_option_tap_b925)]))

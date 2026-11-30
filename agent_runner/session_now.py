@@ -231,9 +231,11 @@ def live(name: str) -> dict:
     waits = queued(rec, rows[0]['ops'] if rows else ())
     spoken = not rows or queue_answers(rec, rows[0]['ops'])  # queued words: the person has spoken since
     ask = None if spoken else rows[0]['ask']
+    several = [] if spoken else [a for a in rows[0].get('asks') or [] if not chat_question.tapped(a['question'])]
+    if ask and chat_question.tapped(ask['question']):  # B925: answered by a tap that queued its tasks
+        ask = several[0] if several else None
     sid = U.session_sid(name) if name[0] == 'c' and U.S.C else ''
     said = chat_question.joined(ask, sid)
-    several = [] if spoken else rows[0].get('asks') or []
     asks = joined_asks(several, sid) if len(several) > 1 else ([said['ask']] if said['ask'] else [])
     if len(several) > 1:
         said['ask'] = asks[0] if asks else None  # F192b1a: the first one still open
