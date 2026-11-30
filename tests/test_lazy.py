@@ -246,8 +246,54 @@ def test_mode_keys_on_chat():
           'BUG6: the Chat page\'s bar has the mode and its keys with labels', o)
 
 
+SHEET_DRIVER = r"""<script>(async()=>{const out={},wait=ms=>new Promise(r=>setTimeout(r,ms||50));try{
+uiSet('layout','lazy');uiSet('keybar',true);takeSnap(JSON.parse(JSON.stringify(FAKE)));render(true);await wait();
+keyBarDraw();const kb=$('keybar').getBoundingClientRect();out.kbtop=kb.top;out.vh=innerHeight;
+for(const n of ['ui','lazykeys']){const s=$('sheet');s.innerHTML='<h2>Pick an option for tournament mode</h2>';s._h='stale';
+openSheet(n);await wait(900);s.getAnimations().forEach(a=>a.finish());const r=s.getBoundingClientRect();
+out[n]={top:r.top,bottom:r.bottom,h:r.height,text:s.querySelector('h2').textContent,scroll:getComputedStyle(s).overflowY};closeSheet();await wait(100)}
+}catch(e){out.error=String(e.stack||e)}const p=document.createElement('pre');p.id='out';p.textContent=JSON.stringify(out);document.body.appendChild(p)})()</script>"""
+
+
+def test_sheets_above_key_bar():
+    # BUG8: in the lazy layout on a desktop, Look and layout opened as a sliver cut off by the key bar: an empty open
+    # sheet, as the BUG6 load-time throw stopped the script before SHEETS.ui was set. Headless virtual time runs no
+    # transitions, so the driver finishes the sheet's slide before measuring it.
+    chrome = next(filter(None, map(shutil.which, ('chromium', 'chromium-browser', 'google-chrome'))), None)
+    if not chrome:
+        print('  (no Chromium here: the page check is skipped)')
+        return
+    import tempfile
+    import test_web_question_long as L
+    html = re.sub(r'<link rel="stylesheet" href="https[^>]*>', '', W.page_html().decode())
+    snap = json.dumps(L.snapshot()).replace('&', '&amp;').replace('"', '&quot;')
+    html = html.replace('<head>', '<head>' + L.STUB.replace('<script>', f'<script data-snap="{snap}">', 1), 1).replace('</body>', SHEET_DRIVER + '</body>', 1)
+    for size, tall in (('1400,800', 120), ('1400,360', 60)):
+        sheets_in_window(chrome, html, size, tall)
+
+
+def sheets_in_window(chrome: str, html: str, size: str, tall: int):
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        f = Path(tmp) / 'sheet.html'
+        f.write_text(html, encoding='utf-8')
+        r = subprocess.run([chrome, '--headless', '--no-sandbox', '--disable-gpu', f'--window-size={size}', f'--user-data-dir={tmp}/chrome',
+                            '--virtual-time-budget=10000', '--dump-dom', f.as_uri()], capture_output=True, text=True, encoding='utf-8', timeout=120)
+    m = re.search(r'<pre id="out">(.*?)</pre>', r.stdout, re.S)
+    check(m, 'BUG8: Chromium runs the page', r.stderr[-800:])
+    if not m:
+        return
+    o = json.loads(m.group(1).replace('&quot;', '"').replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&'))
+    check('error' not in o, 'BUG8: the page runs to its end', o.get('error'))
+    for n, head in (('ui', 'Look and layout'), ('lazykeys', 'Keys')):
+        s = o.get(n) or {}
+        eq(s.get('text'), head, f'BUG8: the {n} sheet shows its own words, not the sheet open before it ({size})')
+        check(s.get('h', 0) > tall and s.get('top', -1) >= 0 and s.get('bottom', 1e9) <= o.get('kbtop', 0) + 1 and s.get('scroll') == 'auto',
+              f'BUG8: the {n} sheet shows whole, above the key bar, and scrolls ({size})', o)
+
+
 def main() -> int:
-    return report([test_mode_keys_on_chat, test_terminal_follows_theme, test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
+    return report([test_sheets_above_key_bar, test_mode_keys_on_chat, test_terminal_follows_theme, test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
 
 
 if __name__ == '__main__':
