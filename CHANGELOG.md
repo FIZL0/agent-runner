@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a task branch whose remote copy is an earlier attempt that conflicts is now pushed by the runner: the old copy is kept as task/ID-prev-SHA and the branch replaced with --force-with-lease (B936).
 - Changed: the README shows one dark, tight screenshot per section (Home, Chats, Work, Runner Home) from the demo project, beside a line or two of copy (F581).
 - Changed: bare agent-runner's run picker lists every project Runner Home knows, each marked running, idle or not running (F579).
 - Added: `[run] audit_lenses` picks what an audit also looks for: assumptions, bad calls, clashes, slop (F576).
