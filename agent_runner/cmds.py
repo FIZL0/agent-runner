@@ -19,7 +19,7 @@ from pathlib import Path
 from agent_runner import chat_question, control_harness, control_held, no_push, page_only, plan as P, plansync, plat, push_left, shared_tools, stack, stop_now, taken_by
 from agent_runner.config import RUNNER, runner_cmd, shown_cmd
 from agent_runner.state import (ask_stop, C, clear_stop, default_branch, edited, git, init, queued, ROOT, run_up,
-    SLOTS_DIR, EV_RUN_UP)
+    SLOTS_DIR, EV_RUN_UP, try_init)
 from agent_runner.brief import has_sheet, prompt_for
 from agent_runner.sched import agent_held, ahead, open_tasks
 from agent_runner.slots import (backend, claude_json, entries, logged, marker_pid, MUX, PRESENCE_ENV, quiet_file,
@@ -297,13 +297,13 @@ def cmd_upgrade(argv: list[str], prog: str = f'{RUNNER} upgrade') -> int:
     ap = argparse.ArgumentParser(prog=prog, description='Upgrade agent-runner (pipx, uv tool, or a git pull in '
                                  'its clone); a run that is up restarts on the new version by itself.')
     ap.parse_args(argv)
-    init()
+    in_repo = try_init()  # B923: upgrading the install needs no repo; only the restart step below does
     if not upgrade():
         print(f'the upgrade failed: run `{" ".join(upgrade_argv())}` by hand to see why', file=sys.stderr)
         return 1
     from agent_runner import __version__
     new = installed_version()
-    if new and new != __version__ and run_up():
+    if in_repo and new and new != __version__ and run_up():
         if not C.run['auto_upgrade'] and not plat.WINDOWS and not breaking(__version__, new):
             send_key('restart')  # F149: off, so it restarts on nothing by itself
         print('the run that is up restarts on it by itself' if not plat.WINDOWS and not breaking(__version__, new)

@@ -6831,6 +6831,21 @@ def test_upgrade_cmd(repo: Path):
             contextlib.redirect_stderr(io.StringIO()):
         eq(cli.main(['upgrade']), 1, 'a failed upgrade exits 1')
     eq(R.ROOT, Path(repo).resolve(), 'T32: and the suite is still on the test repo')
+    # B923: from a directory that is no git repo, the upgrade still runs and exits 0
+    import tempfile
+    from agent_runner import cmds as _cmds
+    calls.clear()
+    with tempfile.TemporaryDirectory() as d, mock.patch.object(R, 'init', side_effect=SystemExit('not a git repository')), \
+            mock.patch.object(_cmds, 'init', side_effect=SystemExit('not a git repository')), \
+            mock.patch.object(R, 'upgrade', lambda: calls.append(1) or True), \
+            mock.patch.object(R, 'installed_version', lambda: '999.0.0'), mock.patch.object(R, 'run_up', lambda: True):
+        cwd = os.getcwd()
+        os.chdir(d)
+        try:
+            rc = _cmds.cmd_upgrade([])
+        finally:
+            os.chdir(cwd)
+    eq((rc, calls), (0, [1]), 'B923: upgrade outside a git repo runs and exits 0')
     text = control_text()
     check('Update agent-runner: `./run upgrade`' in text, 'the rendered control brief names `upgrade`', text)
     check('agent-runner upgrade' in cli.USAGE, 'the command list names `upgrade`', cli.USAGE)
