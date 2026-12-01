@@ -237,6 +237,7 @@ def concept_asks(chat: str, asks: list, todo=None, done=None, add_note=None, roo
                 note(r['build'], line)
             went.append(r['build'])
         else:
+            went.append(r['concept'])  # answered: settled by that answer, nothing to file
             try:
                 told = _dir(root) / f'{chat}.concepts'
                 seen = told.read_text().splitlines() if told.exists() else []

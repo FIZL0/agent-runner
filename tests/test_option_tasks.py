@@ -47,7 +47,7 @@ qs = [('a', 'Which free Apple ID walkthrough should iFizBox show?'), ('b', 'K7: 
       ('c', 'Ship the release today?')]
 keep, went = O.concept_asks('c3', qs, todo, done, lambda t, x: notes.append((t, x)), root)
 check(keep == [qs[2]], 'only the question about no concept is filed')
-check(went == ['F5'] and notes and notes[0][0] == 'F5', "the waiting concept's item gets the question")
+check(went == ['F5', 'K7'] and len(notes) == 1 and notes[0][0] == 'F5', "the waiting concept's item gets the question")
 told = O.take_notes('c3', root)
 check(len(told) == 1 and 'Option B' in told[0], "the answered concept files nothing; the chat hears its answer")
 O.concept_asks('c3', qs, todo, done, lambda t, x: notes.append((t, x)), root)
