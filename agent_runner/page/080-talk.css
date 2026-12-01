@@ -19,3 +19,8 @@
 .talkline{font-size:var(--fs-m);line-height:1.45;color:var(--muted);text-align:center;min-height:1.45em;max-width:34em;overflow-wrap:anywhere}
 .speakb{justify-self:start;display:inline-grid;place-items:center;width:32px;height:32px;border:0;background:none;border-radius:var(--r-s);color:var(--muted);cursor:pointer;margin-left:-6px}
 .speakb:hover{background:var(--bubble);color:var(--fg)} .speakb.on{color:var(--accent)}
+/* F523: the mic alert: large, in the middle of the screen, taps go through it */
+.micalert{position:fixed;inset:0;margin:auto;width:min(22em,calc(100% - 32px));height:fit-content;z-index:40;pointer-events:none;text-align:center;padding:20px 22px;border-radius:var(--r-xl);background:var(--surface);color:var(--fg);border:1px solid var(--warn);box-shadow:0 8px 32px var(--shadow)}
+.micalert[hidden]{display:none}
+.micalert .mah{font-size:var(--fs-xl);line-height:1.2;font-weight:600;margin-bottom:10px}
+.micalert .mat{font-size:var(--fs-l);line-height:1.45;color:var(--fg);overflow-wrap:anywhere}

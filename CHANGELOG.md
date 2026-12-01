@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Talk shows a large message in the middle of the screen while the mic cannot listen yet (not allowed, waiting on Allow, starting) or is not working (no sound, no speech, an error), saying what to do; it goes once listening works (F523)
 - Fixed: Talk on iPhone: a press that cuts off a spoken reply now stops and empties the page's playback and waits for it to end before the mic starts, so Hold hears words instead of "No speech detected" (B162b1a1)
 - Added: a chat's row of question cards steps card to card: a swipe (or a mouse drag) moves to the next card with snap, and once an answer goes the answered card slides down into the Tasks card and the next one slides into its place; no motion with reduced motion (F601)
 - Added: a blocked task can wait on a reply on a GitHub issue or pull request in any repo, `plan block ID --until reply:owner/repo#4`: the run reads it with `gh`, and a comment or review by someone other than us, or the pull request's merge, after the wait began reopens the task with the reply as a note and a push to the home screen app; an older comment or our own does not (F597)
