@@ -104,7 +104,7 @@ def test_only_its_own(w: World) -> None:
     w.add(you('tell me more'), say(LATER, 'u2'))
     check('need' not in w.ask(), 'a question asked after it is not filed yet')
     eq(U.question_answer('c6', 'u2', 'Big')['ok'], False, 'so its options settle nothing')
-    second = w.file(LATER)
+    second = w.file(LATER).split(', ')[-1]  # B965: the first, passed by, still waits and is named too
     eq((w.ask()['need'], len({first, second})), (second, 2), 'filed: an item of its own')
     eq(U.question_answer('c6', 'u2', 'Big')['ok'], True, 'its option settles it')
     check({first, 'D3'} <= w.waits() and second not in w.waits(), 'the chat\'s other item, and another\'s, still wait', w.waits())
