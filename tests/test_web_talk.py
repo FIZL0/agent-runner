@@ -304,8 +304,8 @@ def test_talk_new_chat_f157(tmp: Path) -> None:
     'to', and the new session is the one Talk keeps, also over a reload, while an old chat titled Talk is live."""
     page = W.page_html().decode()
     top = page.split('function topHTML(){', 1)[1].split('\n}', 1)[0]
-    check('${plusBtn()}' in top and "talk:()=>b('data-newtalk','New talk','New Talk chat')" in page
-          and "if(q('[data-newtalk]')){newTalk();if(S.live)viewIn(" in page, "in Talk the top bar's button is New Talk chat")
+    check('${plusBtn()}' in top and "talk:()=>b('data-newtalk','New talk','New Talk chat',!!PLUS_HOLD)" in page
+          and "if(x=q('[data-newtalk]')){if(plusHeld(x))return;newTalk();if(S.live)viewIn(" in page, "in Talk the top bar's button is New Talk chat")
     if not shutil.which('node'):
         print('  (no node here: the New Talk chat script test is skipped)')
         return
@@ -911,5 +911,41 @@ def test_mic_afresh_b888(_tmp=None):
     check("navigator.mediaDevices.getUserMedia({audio:true}).then(st=>" in page, 'B962: the mic is asked for once and kept')
 
 
+TALK_HOLD_DRIVER = r"""
+const page = require('fs').readFileSync(0, 'utf8').replace(/\r\n/g, '\n');
+const grab = s => { const i = page.indexOf(s); return page.slice(i, page.indexOf('\n}\n', i) + 2) + '\n' };
+const line = s => { const i = page.indexOf(s); return page.slice(i, page.indexOf('\n', i)) + '\n' };
+let timers = [];
+global.setTimeout = f => { timers.push(f); return timers.length }; global.clearTimeout = () => {};
+global.S = {thread: null, view: 'talk', snap: {up: true}}; global.I = {plus: ''}; global.HOME_PAGE = false;
+global.atAll = () => false; global.controlOf = () => true; global.render = () => {};
+global.document = {querySelector: () => null};
+eval(line('const PLUS_HELD=').replace('const', 'var') + line('const isNew=').replace('const', 'var') + line('let PLUS_HOLD=').replace('let', 'var')
+  + grab('function holdPlus(') + line('function plusHeld(') + grab('function plusBtn('));
+const off = () => /disabled/.test(plusBtn());
+const btn = {matches: s => s.split(',').includes('.plus[data-newtalk]')};
+const o = {before: [off(), plusHeld(btn)]};
+holdPlus(); o.held = [off(), plusHeld(btn)];
+timers.forEach(f => f()); o.after = [off(), plusHeld(btn)];
+console.log(JSON.stringify(o));
+"""
+
+
+def test_talk_new_hold_f608(tmp: Path) -> None:
+    """F608: after the file picker closes, Talk's New talk button is disabled and opens nothing, then works again."""
+    if not shutil.which('node'):
+        print('  (no node here: the New talk hold test is skipped)')
+        return
+    (tmp / 'driver.js').write_text(TALK_HOLD_DRIVER, encoding='utf-8')
+    r = subprocess.run(['node', str(tmp / 'driver.js')], input=W.PAGE.read_text(encoding='utf-8'),
+                       capture_output=True, text=True, encoding='utf-8', timeout=60)
+    check(r.returncode == 0, 'node holds New talk', r.stderr[-1500:])
+    if r.returncode:
+        return
+    o = json.loads(r.stdout)
+    eq(o, {'before': [False, False], 'held': [True, True], 'after': [False, False]},
+       'New talk is held after an attach, then let go after the delay')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_talk_f93), in_tmp(test_listen_heard_nothing_b132), in_tmp(test_talk_new_chat_f157), in_tmp(test_talk_reply_heard_b133), in_tmp(test_chat_box_f115), in_tmp(test_mic_aborted_b162), in_tmp(test_install_f521), in_tmp(test_mic_afresh_b888)]))
+    raise SystemExit(report([in_tmp(test_talk_f93), in_tmp(test_listen_heard_nothing_b132), in_tmp(test_talk_new_chat_f157), in_tmp(test_talk_reply_heard_b133), in_tmp(test_chat_box_f115), in_tmp(test_mic_aborted_b162), in_tmp(test_install_f521), in_tmp(test_mic_afresh_b888), in_tmp(test_talk_new_hold_f608)]))

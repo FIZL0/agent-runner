@@ -145,7 +145,7 @@ document.addEventListener('click',async e=>{
   if(x=q('[data-settab]')){settingsTab(x.dataset.settab,x.dataset.id);return}  // F462
   if(q('[data-setchanged]')){S.setChanged=!S.setChanged;render(true);return}
   if(x=q('[data-thread]')){const n=x.dataset.thread;return viewGo(()=>{S.ctx=null;open(n)},n===S.thread?null:n)}
-  if(q('[data-newtalk]')){newTalk();if(S.live)viewIn($('body'));return}  // F157
+  if(x=q('[data-newtalk]')){if(plusHeld(x))return;newTalk();if(S.live)viewIn($('body'));return}  // F157
   if(x=q('[data-draft]')){const d=(S.drafts||[]).find(y=>chatDraftKey(y)===x.dataset.draft);if(d){S.drawer=false;S.ctx=chatDraftCtx(d);open(chatDraftKey(d))}return}  // F607
   if(x=q('[data-new]')){if(plusHeld(x))return;S.drawer=false;const a=chatDraftAdd(S.drafts,Date.now(),S.snap.chat_model);chatDraftsSet(a.drafts);S.ctx=chatDraftCtx(a.draft);open(ctxKey(S.ctx));const ta=document.querySelector('[data-in]');if(ta)kbFocus(ta);return}  // F602: an empty new chat view (F172); the session starts on the first send
   if(x=q('[data-needopen]')){needOpen(x.dataset.needopen);return}  // F162
