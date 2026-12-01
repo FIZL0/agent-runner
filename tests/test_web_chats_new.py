@@ -38,8 +38,10 @@ def test_new_chat(tmp: Path) -> None:
     check('<div class="shead row"><span>Chats</span><button class="shadd" data-new title="New chat">${I.plus}Chat</button>' in page,
           'the + Chat sits at the end of the Chats heading row')
     eq(len(re.findall(r'<button[^>]* data-new[ >]', page)), 1, 'F150: and nowhere else but the top bar (plusBtn, B762)')
-    check("newChat('new_control',{},'New chat')" in page and "outbox(name,{...args,wait:false}" in page,
-          'data-new sends new_control through the outbox, without waiting (F137)')
+    check("newChat('new_control',{},'New chat')" not in page and "outbox(name,{...args,wait:false}" in page,
+          'F602: data-new sends nothing at once')
+    check("S.ctx={kind:'chat',id:'new',label:'New chat'};open(ctxKey(S.ctx))" in page,
+          "F602: + Chat opens an empty new chat view (F172); the first send starts the session")
     token = W.web_token()
     srv = W.serve(token, 0, '127.0.0.1', snap=lambda: {})
     calls = []
@@ -221,7 +223,7 @@ const setTimeout = (f, ms) => { timers.push({f, at: now + ms, id: timers.length 
 const clearTimeout = id => { timers.forEach(t => { if (t.id === id) t.at = Infinity }) };
 const go = ms => { now += ms; timers.forEach(t => { if (t.at <= now) { t.at = Infinity; t.f() } }) };
 const S = {view: 'home', thread: null, snap: {}}, I = {plus: ''}, HOME_PAGE = false;
-const $ = () => ({addEventListener: (t, f) => { on[t] = f }}), upload = () => { uploads++ }, about = a => { opened.push(a) }, newChat = n => { opened.push(n) };
+const $ = () => ({addEventListener: (t, f) => { on[t] = f }}), upload = () => { uploads++ }, about = a => { opened.push(a) }, newChat = n => { opened.push(n) }, open = n => { opened.push(n) }, ctxKey = c => '+' + c.kind + ':' + c.id, kbFocus = () => {};
 const document = {querySelector: s => s.split(',').includes(S.thread ? '.plus[data-new]' : '.plus[data-about="new"]') ? btn : null};
 const render = () => { if (!busy) { btn.disabled = plusBtn().includes(' disabled') } };
 const press = (what, plus) => { const el = {sel: '[data-about]', dataset: {about: what}, matches: s => plus && s.split(',').includes(`.plus[data-about="${what}"]`)}; opened = []; CLICK(el); return opened };
