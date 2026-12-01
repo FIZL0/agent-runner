@@ -34,7 +34,7 @@ function questionCard(n){
   let sent=QN.sent.get(n);
   if(sent&&sent.need)questionNeedSent(n,sent);
   else if(sent=questionSent(sent,S.ob,(S.sent[n]||{}).at))QN.sent.set(n,sent);
-  if(sent&&sent.back)QN.done.delete(questionKey(n,sent.id));  // F192b2: discarded, it is in the row again
+  if(sent&&sent.back){QN.done.delete(questionKey(n,sent.id));questionGoneSet(n,sent.id,false)}  // F192b2: discarded, it is in the row again
   const mark=QN.mark.get(n);if(mark&&!QN.held.has(n))return questionMarkHTML(n,mark);
   const ask=questionAsk(n);
   const held=QN.held.get(n);
@@ -83,8 +83,9 @@ async function questionSend(n,h){
   questionSee(n);
   if(QN.held.get(n)!==h)return;  // Undo, or no longer asked
   QN.held.delete(n);
-  const moved=questionMove(n,false), it={id:h.id,name:h.name,cid:'',at:Date.now()}, ask=FD.n===n&&questionAsk(n,h.id), need=ask?ask.need:h.need;  // filed in the hold
+  const slide=h.of?questionRowLeave(n,h.id):null, moved0=questionMove(n,false), moved=()=>{moved0();if(slide)slide()}, it={id:h.id,name:h.name,cid:'',at:Date.now()}, ask=FD.n===n&&questionAsk(n,h.id), need=ask?ask.need:h.need;  // filed in the hold
   if(h.of)QN.done.add(questionKey(n,h.id));  // F192b2: the row moves to the next
+  questionGoneSet(n,h.id,true);  // F601: and it stays gone over a reload
   if(h.tasks)return questionQueue(n,h,it,moved);
   if(need){
     it.need=need;QN.sent.set(n,it);
@@ -107,7 +108,7 @@ async function questionQueue(n,h,it,moved){
   QN.sent.set(n,{...it,over:true});render(true);moved();
   let j=null;try{const r=await fetch(tq('queue'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat:n,question:h.question,option:h.name})});j=await r.json()}catch(e){j=null}
   if(j&&j.ok){toast(j.out);if(FD.n===n)await liveLoad();return}
-  QN.sent.set(n,{...it,over:true,back:true});QN.done.delete(questionKey(n,h.id));
+  QN.sent.set(n,{...it,over:true,back:true});QN.done.delete(questionKey(n,h.id));questionGoneSet(n,h.id,false);
   toast(`“${h.name}” queued nothing: ${(j&&j.out)||'the run app did not answer'}`,true);
   if(S.thread===n)questionDraw();
 }
@@ -118,12 +119,12 @@ function questionMark(n,ask){
 }
 function questionChat(n,id){
   const ask=questionAsk(n,id);if(!ask||questionState(ask,QN.held.get(n),QN.sent.get(n))!=='ask'||Date.now()-QN.back<QUESTION_AGAIN)return;
-  questionMark(n,ask);QN.marked=Date.now();questionDraw();
+  questionMark(n,ask);questionGoneSet(n,ask.id,true);QN.marked=Date.now();questionDraw();  // F601: taken to the chat, the card does not come back
   const ta=document.querySelector('[data-in]');if(ta)kbFocus(ta);
 }
 function questionUnchat(n){
   if(!QN.mark.has(n)||Date.now()-QN.marked<QUESTION_AGAIN)return;
-  questionMark(n,null);QN.back=Date.now();questionDraw();
+  questionGoneSet(n,QN.mark.get(n).id,false);questionMark(n,null);QN.back=Date.now();questionDraw();  // F601: the mark taken back brings the card
 }
 /* a message from chat n's box goes (send()): with the question marked, it is about it, and the card comes back; else it
    answers the question, as any typed message does. go(words, more) puts it in the outbox */
@@ -262,6 +263,7 @@ function dockMove(still){
   return()=>{
     if(still)return;
     for(const c of all()){
+      if(QN.slide&&c.closest&&c.closest('.qswipe'))continue;  // F601: the row's own slide moves its cards
       const h=had.get(c.dataset.k);
       if(!h||h.v!==c.dataset.v){moAnim(c,[{transform:'translateY(14px)',opacity:0},{transform:'none',opacity:1}],{ease:'--ease',dur:'--dur'});continue}
       const d=h.top-c.getBoundingClientRect().top;
@@ -272,3 +274,57 @@ function dockMove(still){
 }
 /* F593: a draw of the dock's popups (a task card minimized by hand or by itself, grown back or closed) with their motion */
 function dockDraw(){const moved=dockMove(false);render();moved()}
+/* F601: the row steps card to card. A swipe or a mouse drag the row did not scroll itself steps to the next card, with snap */
+function questionRowGo(r,i,quick){
+  const l=r&&r.children;if(!l||!l[i])return;
+  const x=l[i].offsetLeft-l[0].offsetLeft;
+  if(r.scrollTo)r.scrollTo({left:x,behavior:quick||calm()?'instant':'smooth'});else r.scrollLeft=x;
+  QN.rowX.set(S.thread,x);questionRowAt(r);
+}
+const questionRowIndex=r=>{const t=r.parentNode&&r.parentNode.querySelector('.qcount'), m=t&&/^(\d+) of/.exec(t.textContent);return m?m[1]-1:0};
+let QSWIPE=null;
+function questionSwipeStart(e,x,y){
+  const r=e.target&&e.target.closest&&e.target.closest('#dock .qswipe');
+  QSWIPE=r?{r,x,y,left:r.scrollLeft,i:questionRowIndex(r)}:null;
+}
+function questionSwipeEnd(x,y){
+  const s=QSWIPE;QSWIPE=null;if(!s||!s.r.isConnected||Math.abs(s.r.scrollLeft-s.left)>8)return;  // the row scrolled itself: its snap holds
+  const i=questionRowStep(s.i,s.r.children.length,x-s.x,y-s.y);if(i!==s.i)questionRowGo(s.r,i);
+}
+document.addEventListener('touchstart',e=>{const l=e.touches||[], t=l[0];if(l.length===1)questionSwipeStart(e,t.clientX,t.clientY);else QSWIPE=null},{passive:true,capture:true});
+document.addEventListener('touchend',e=>{const t=(e.changedTouches||[])[0];if(t)questionSwipeEnd(t.clientX,t.clientY)},{passive:true,capture:true});
+document.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&!e.target.closest('button'))questionSwipeStart(e,e.clientX,e.clientY)},{passive:true,capture:true});
+document.addEventListener('pointerup',e=>{if(e.pointerType==='mouse')questionSwipeEnd(e.clientX,e.clientY)},{passive:true,capture:true});
+/* F601: an answer to one card of the row went: the card slides down into the Tasks card (where it is queued) and fades,
+   and the next card slides into its place. Call before the draw; what it returns is called after it */
+function questionRowLeave(n,id){
+  const r=document.querySelector('#dock .qswipe');if(!r||!r.children)return null;
+  const l=[...r.children], ids=l.map(c=>(c.dataset.v||'').replace(/^held:/,'')), c=l[ids.indexOf(id)];
+  const ghost=c&&c.getBoundingClientRect&&!calm()?questionGhost(c):null;
+  QN.slide=true;
+  return()=>{
+    QN.slide=false;
+    const r2=document.querySelector('#dock .qswipe');
+    if(r2&&r2.children.length){const k=questionRowNext(ids,id,r2.children.length);questionRowGo(r2,k,true);
+      moAnim(r2.children[k],[{transform:'translateX(40%)',opacity:0},{transform:'none',opacity:1}],{ease:'--ease',dur:'--dur-slow'})}
+    if(ghost)questionGhostGo(ghost);
+  };
+}
+function questionGhost(c){
+  const b=c.getBoundingClientRect(), g=c.cloneNode(true);
+  Object.assign(g.style,{position:'fixed',left:b.left+'px',top:b.top+'px',width:b.width+'px',height:b.height+'px',margin:0,zIndex:30,pointerEvents:'none'});
+  g.setAttribute('aria-hidden','true');g.removeAttribute('role');document.body.appendChild(g);
+  return{g,b};
+}
+function questionGhostGo({g,b}){
+  const t=document.querySelector('#dock .tcard'), to=t&&t.getBoundingClientRect();
+  const dy=to?to.top+to.height/2-(b.top+b.height/2):b.height/2;
+  const a=moAnim(g,[{transform:'none',opacity:1},{transform:`translateY(${dy}px) scale(.4)`,opacity:0}],{ease:'--ease',dur:'--dur-slow',fill:'forwards'});
+  if(!a)return g.remove();a.onfinish=a.oncancel=()=>g.remove();
+}
+/* F601: a question answered here (a choice that went) or taken to the chat (Chat about this) leaves the chat for good, kept
+   over a reload as a dismissed one is; a discarded answer or a mark taken back brings it again */
+function questionGoneSet(n,id,on){
+  const k=questionKey(n,id);if(on)QN.gone.add(k);else if(!QN.gone.delete(k))return;
+  try{store.set(QGONE_KEY,JSON.stringify([...QN.gone].slice(-100)))}catch(e){}
+}

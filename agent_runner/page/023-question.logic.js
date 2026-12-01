@@ -66,3 +66,9 @@ function questionRowHTML(n,l,held){
   const one=a=>held&&held.id===a.id?questionAnsweredHTML(n,a,held):`<div class="card qcard qone" role="group" aria-label="Question" data-k="question:${esc(n)}" data-v="${esc(a.id)}">${popupBar({id:a.id,title:esc(a.question),what:'question',hide:'data-qmin',show:'data-qshow',close:'data-qgone',row:['data-qrowmin','data-qrowshow'],minId:l[0].id})}${questionOptionsHTML(a,a.options.map((o,i)=>`<button type="button" class="btn${o.rec?' pri':''}" data-qpick="${i}" data-q="${esc(a.id)}">${esc(questionLabel(o,a))}</button>`).join(''))}${questionChatHTML(a)}</div>`;
   return `<div class="qmany" data-k="questions:${esc(n)}" data-v="${esc(l.map(a=>a.id).join(' '))}"><div class="qswipe" role="region" aria-label="Questions">${l.map(one).join('')}</div><div class="qcount small" aria-live="polite">${questionCount(0,l.length)}</div></div>`;
 }
+/* F601: stepping through the row. A swipe of dx, dy px from card i of all: the next or the one before, when it went far
+   enough and more sideways than up or down */
+const QUESTION_SWIPE=40;
+const questionRowStep=(i,all,dx,dy)=>Math.abs(dx)<QUESTION_SWIPE||Math.abs(dx)<=Math.abs(dy)?i:Math.max(0,Math.min(all-1,i+(dx<0?1:-1)));
+/* the card to show once the answer to id (of the row ids) went and left cards stay: the next one takes its place, else the last */
+const questionRowNext=(ids,id,left)=>Math.max(0,Math.min(left-1,Math.max(0,ids.indexOf(id))));

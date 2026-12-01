@@ -30,3 +30,5 @@
 /* F585: the popup bar (popupBar): title, minimise and ✕ on every popup card; on the task card it sits flush */
 .pbar{flex-wrap:nowrap} .pbar .icon{flex:none} .pbar .pclose svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
 .tcard .pbar{align-items:center;min-height:var(--tap)} .tcard .pbar .icon{margin:0} .tcard .pbar .small{color:var(--muted);flex:none}
+/* F601: the row steps one card at a time, sideways on a phone too */
+.qswipe{touch-action:pan-x pan-y pinch-zoom} .qswipe>.qcard{scroll-snap-stop:always}
