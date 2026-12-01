@@ -5,8 +5,9 @@
    (QN.min) is never touched. The draw keeps the box and its focus, so the keyboard stays where it is. */
 QN.typing='';QN.typeOpen='';
 const questionBox=t=>!!(t&&t.matches&&t.matches('[data-in]'));
-function questionTyping(){
+function questionTyping(t){
   const k=questionUp(S.thread);if(!k||QN.typeOpen===k||QN.held.has(S.thread))return;  // B896: a held answer has no card to shrink, and a draw on each key put the box back to its stored draft
+  if(t&&typeof t.value==='string'&&typeof boxKey==='function')store.set(DRAFT_KEY(boxKey()),t.value);  // B947: this runs before the box's own input listener stores the draft, and the draw puts the stored draft back: the first letter was lost
   QN.auto.add(k);QN.typing=k;clearTimeout(QN.growT);QN.growT=0;questionDraw();
 }
 function questionTypingEnd(t){
