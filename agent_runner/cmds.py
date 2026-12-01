@@ -16,7 +16,7 @@ import time
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from agent_runner import chat_question, control_harness, control_held, no_push, page_only, picker_known as PK, plan as P, plansync, plat, push_left, shared_tools, stack, stop_now, taken_by
+from agent_runner import chat_question, control_harness, control_held, no_push, page_only, picker_known as PK, plan as P, plansync, plat, push_left, shared_tools, stop_where as SW, stack, stop_now, taken_by
 from agent_runner.config import RUNNER, runner_cmd, shown_cmd
 from agent_runner.state import (ask_stop, C, clear_stop, default_branch, edited, git, init, queued, ROOT, run_up,
     SLOTS_DIR, EV_RUN_UP, try_init)
@@ -451,8 +451,10 @@ def cmd_stop(argv: list[str], prog: str = f'{RUNNER} stop') -> int:
     power.add_argument('--suspend', action='store_true', help='then suspend the computer')
     power.add_argument('--shutdown', action='store_true', help='then shut the computer down')
     power.add_argument('--undo', action='store_true', help='take a gentle stop back: start tasks again')
+    ap.add_argument('project', nargs='?', default='', help='outside a repository: the project whose run to stop')
     a = ap.parse_args(argv)
-    init()
+    if not SW.enter(a.project, device_sessions):
+        return 1
     if a.undo:
         if a.force:
             ap.error('--undo takes back a gentle stop; a stop now (--force) is under way already')
@@ -461,8 +463,7 @@ def cmd_stop(argv: list[str], prog: str = f'{RUNNER} stop') -> int:
         return 0
     if a.force:
         return stop_now.command('suspend' if a.suspend else 'shutdown' if a.shutdown else '')
-    if a.suspend or a.shutdown:
-        P.post(C, 'POWER', 'suspend' if a.suspend else 'shutdown')  # the run's P.take keeps the last one
+    if a.suspend or a.shutdown: P.post(C, 'POWER', 'suspend' if a.suspend else 'shutdown')  # the run's P.take keeps the last one
     ask_stop(f'{C.command} stop')
     print(f'asked the run to stop ({C.notes("STOP")}); it exits once the running tasks are merged'
           + (f', then {"suspends" if a.suspend else "shuts down"} the computer' if a.suspend or a.shutdown else '; its page stays up' if page_only.kept() else ''))
