@@ -57,6 +57,6 @@ function soundAs(type){
   try{const a=navigator.audioSession;
     /* B888: after a fresh Allow or a listen with no words, the mic's session is set up again: auto, then play-and-record */
     if(a&&type==='play-and-record'&&TK.afresh){TK.afresh=false;if(a.type===type)a.type='auto';a.type=type;micLog(`audio session set up again: ${type}, ${a.state||''}`);return}
-    if(!a||a.type===type||(type==='playback'&&(MIC.rec||MIC.next||TK.ear||(REC.open&&!REC.open.rest))))return;
+    if(!a||a.type===type||(type==='playback'&&(MIC.rec||MIC.next||TK.ear||(REC.open&&!REC.open.rest)||(typeof TALKMIC!=='undefined'&&TALKMIC.stream))))return;  // B962: Talk's kept mic
     a.type=type;micLog(`audio session ${type}, ${a.state||''}`)}catch(e){}
 }
