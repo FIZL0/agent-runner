@@ -119,7 +119,7 @@ def ask(rows, bare: bool = False) -> dict | None:
             continue
         d = queued_message(d) or d  # typed during a turn
         if d.get('type') == 'user' and person_turn(d):
-            if _about(d) or crossed(parts[-1], d):
+            if _about(d) or any(crossed(p, d) for p in parts[::-1]):  # a second quick message crosses it too
                 parts.append([])
             elif not (len(parts) > 1 and message_text(d).startswith('[Request interrupted')):  # a reply cut short answers nothing
                 parts = [[]]

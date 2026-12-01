@@ -29,6 +29,8 @@ def test_crossed(tmp: Path) -> None:
     eq(Q.ask(rows)['question'], 'Should those stop showing?', 'asked')
     rows.append(you('also these seem odd', '21.576'))  # 2 s later: written before the question came
     check(Q.ask(rows) is not None, 'a message 2 s after the question leaves it open')
+    rows.append(you('and one more thing', '23.000'))
+    check(Q.ask(rows) is not None, 'a second quick message leaves it open too')
     rows.append(say('Looking at those.', '30.000', 'u2'))  # each refresh reads the transcript as it grows
     eq((Q.ask(rows) or {}).get('id'), 'u1', 'still open after the reply to the other message')
     eq([a['id'] for a in Q.open_asks(rows)], ['u1'], '/live still has it for the card')
