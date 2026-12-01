@@ -645,15 +645,16 @@ def test_redraw_rewraps(env: Env):
     js = src[start:end].replace('export ', '') + (
         f"const p = {json.dumps(chr(10).join([line] * 4))};"
         "const parts = ['top\\n', {kind: 'you', text: p}, {kind: 'say', text: 'the answer'}];"
-        "console.log(JSON.stringify([screenOf(parts, 60), screenOf(parts, 160)]));")
+        "console.log(JSON.stringify([screenOf(parts, 60), screenOf(parts, 160), screenOf(parts, 90)]));")
     run = subprocess.run(['node', '-e', js], capture_output=True, text=True, timeout=30)
-    narrow, wide = json.loads(run.stdout)
+    narrow, wide, near = json.loads(run.stdout)
     band = lambda s: [r[len('\x1b[48;5;237m'):-len('\x1b[0m')].strip() for r in s.split('\n') if r.startswith('\x1b[48;5;237m')]
     check(len(band(narrow)) > 4, 'at 60 columns the lines wrap', band(narrow))
     rows = band(wide)
     eq(len(rows), 4, 'at 160 columns each pasted line is one row')
     check(all(len(r.split()) > 1 for r in rows), 'no one-word rows', rows)
     check(wide.startswith('top\n') and '● the answer' in wide, 'plain output and the answer stay', wide)
+    eq(band(near), rows, 'at 90 columns, just wider than the pasted lines, no line spills a word')
 
 
 def main() -> int:
