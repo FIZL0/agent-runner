@@ -459,17 +459,39 @@ export function doneLine(ms, at = new Date()) {
   return `\x1b[2m✻ Worked for ${took} · done ${hm}\x1b[22m`;
 }
 
+// B946: a message (the person's, or the reply) printed through shown() is kept as its words, not as the rows it was
+// wrapped to, so a redraw at a new size wraps it again at the new columns: a message sent while the terminal was narrow
+// no longer stays a narrow band, every line spilling a word, once it is wider.
+let keptBlock = null;
+export function shown(kind, text) {
+  if (keptBlock) return keptBlock(kind, text);
+  console.log(kind === 'you' ? saidLines(text) : replyLines(text));
+}
+export function screenOf(parts, cols) {
+  const s = parts.map((p) => typeof p === 'string' ? p
+    : (p.kind === 'you' ? saidLines(p.text, cols) : replyLines(p.text, cols)) + '\n').join('');
+  return s.length > SCREEN ? s.slice(-SCREEN).slice(s.slice(-SCREEN).indexOf('\n') + 1) : s; // from a whole line on
+}
 function redrawn(out) {
-  let kept = '', due = null;
+  let parts = [], size = 0, due = null, quiet = false;
   const write = out.write.bind(out);
+  const keep = (p, n) => {
+    parts.push(p); size += n;
+    while (size > 2 * SCREEN && parts.length > 1) { const o = parts.shift(); size -= typeof o === 'string' ? o.length : o.text.length * 2; }
+  };
   out.write = (s, ...more) => {
-    kept = (kept + String(s)).slice(-SCREEN);
+    if (!quiet) keep(String(s), String(s).length);
     return write(s, ...more);
+  };
+  keptBlock = (kind, text) => {
+    keep({ kind, text }, String(text).length * 2);
+    quiet = true;
+    try { console.log(kind === 'you' ? saidLines(text) : replyLines(text)); } finally { quiet = false; }
   };
   out.on('resize', () => {
     clearTimeout(due);
     due = setTimeout(() => {
-      const cut = kept.length === SCREEN ? kept.slice(kept.indexOf('\n') + 1) : kept; // from a whole line on
+      const cut = screenOf(parts, out.columns || 100);
       // B916: marked, so the shim leaves it out of the log (attach.Unlogged); viewers ignore the OSC
       write(`\x1b]7716;redraw\x07\x1b[H\x1b[2J\x1b[3J${cut}\x1b]7716;\x07`);
     }, 120);
@@ -481,7 +503,7 @@ function recap(messages) {
   for (const m of messages.slice(-60)) {
     const said = m.role === 'toolResult' ? '' : textOf(m.content).trim();
     if (said.startsWith('[Request interrupted')) console.log('harness: interrupted');
-    else if (said) console.log(m.role === 'user' ? saidLines(said) : replyLines(said));
+    else if (said) shown(m.role === 'user' ? 'you' : 'say', said);
   }
 }
 
@@ -1097,11 +1119,11 @@ async function main() {
     is('busy');
     for (const text of pending.splice(0)) {
       messages.push(t.user(text));
-      console.log(saidLines(text));
+      shown('you', text);
     }
     for (const text of tells.take()) { // B865: the raw echo was erased at Enter; the tell shows as saidLines
       messages.push(t.user(text));
-      console.log(saidLines(text));
+      shown('you', text);
     }
     const why = overBudget(a, tokens, usd);
     if (why) {
@@ -1174,7 +1196,7 @@ async function main() {
     }
     messages.push(m);
     const said = textOf(m.content.filter((b) => b.type === 'text'));
-    if (said) console.log(a.chat ? replyLines(said) : said);
+    if (said) { if (a.chat) shown('say', said); else console.log(said); }
     const calls = m.content.filter((b) => b.type === 'toolCall');
     for (const c of calls) {
       const kept = tally.add(c.name, c.arguments);
