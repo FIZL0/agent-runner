@@ -51,7 +51,8 @@ concept = brief.CONCEPT_PROMPT.format(runner='agent-runner', tid='K7')
 has(concept, r'pick-links K7 A,B,C', 'the K brief names pick-links')
 has(concept, r'target="_blank"[\s\S]*copyable', 'a plain new-tab link, also shown as copyable text')
 import inspect  # noqa: E402
-check('pick-links' in inspect.getsource(guide), 'the guide names pick-links')
+from agent_runner import guide_topics  # noqa: E402
+check('pick-links' in inspect.getsource(guide_topics), 'the guide names pick-links')
 
 print('F200a: the brief and the queue guide say own modules, and parts in different files')
 import tempfile  # noqa: E402
