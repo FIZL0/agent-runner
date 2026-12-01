@@ -1,0 +1,5 @@
+/* F606b: Home's Goals: each open goal, its tasks under it; the Goal button's text box */
+.goalrow{display:flex;flex-direction:column;gap:var(--s2)}
+.goalrow+.goalrow{border-top:1px solid var(--line);padding-top:var(--s3);margin-top:var(--s3)}
+[data-goaltext]{width:100%;box-sizing:border-box;font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line2);border-radius:var(--r-s);padding:var(--s2) var(--s3);margin:var(--s2) 0}
+[data-goal]{min-height:var(--tap)}

@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a Goals section on the run app's Home: the Goal button starts a goal from its text, and each open goal is listed with its tasks (`web_goal.py`: goal_new, goal_list) (F606b)
 - Added: Goal mode's core (`agent_runner/goal.py`): goals kept in .runner/goals.json, a goal's review setting (its own, read from wording such as 'show me before merging', else the project's), a parity goal's first tasks (original as reference, behaviour and device mapping into spec files, side-by-side tests, cost estimate), `/goal <text>` parsing and the Make it a goal / Just queue tasks suggestion; the loop, Goal button and chat wiring follow as F606a-c (F606)
 - Changed: a concept's card in Needs you, Concepts and the details sheet is calmer: the options page is a small strip with a maximize icon, options are lettered rows (★ on the recommended, at most 4 then Show N more) with one Go with button, Later, Chat and ⋯ as icons; page headings such as Today or Side by side are no longer options (F605)
 - Added: a landed task's row under History says how it ended when that outcome was kept in its history (partial with a follow-up filed, a by-hand check skipped) (F604)
