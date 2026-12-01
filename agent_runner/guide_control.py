@@ -353,3 +353,10 @@ def control_skills(cmd: str, control: str = 'control') -> dict[str, str]:
     for name, (desc, body) in HINT_SKILLS.items():
         out[name] = HINT_SKILL_TEXT.format(name=name, description=desc, body=body.format(cmd=cmd))
     return out
+
+
+def goal_offer(ask: str) -> str:
+    """F606c: on a goal-shaped ask (goal.goal_shaped) the line the control session puts to the person before it
+    queues tasks: goal.suggest_decide's DECIDE; '' on any other ask."""
+    from agent_runner import goal
+    return goal.suggest_decide(ask) if goal.goal_shaped(ask) else ''
