@@ -34,7 +34,10 @@ def goal_view(g: dict, titles: dict) -> dict:
 def goal_new(text: str = '') -> dict:
     if not isinstance(text, str) or not text.strip():
         return {'ok': False, 'code': 2, 'out': 'Say what the goal is', 'argv': []}
-    g = goal.new_goal(_dir(), text)
+    try:
+        g = goal.new_goal(_dir(), text)
+    except (OSError, ValueError) as e:
+        return {'ok': False, 'code': 1, 'out': f'Goal not started: {e}', 'argv': []}
     return {'ok': True, 'code': 0, 'out': f'Goal {g["id"]} started', 'argv': [], 'goal': goal_view(g, {})}
 
 
