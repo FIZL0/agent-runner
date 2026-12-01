@@ -42,6 +42,8 @@ def t_missing_line_merged():
     check(G.ensure_line('B3', wt / 'TODO.md', lambda: False, main / 'TODO.md'),
           'a line not yet committed in the main checkout is copied into the worktree')
     eq(G.box_of(wt / 'TODO.md', 'B3'), ' ', 'the copied line is open')
+    check(G.ensure_line('B8', wt / 'TODO.md', lambda: False, main / 'TODO.md'),
+          'a task in neither plan is not held back: no fresh base would bring it')
 
 
 if __name__ == '__main__':

@@ -33,6 +33,8 @@ def ensure_line(tid: str, wt_todo: Path, merge, main_todo: Path | None = None) -
     committed yet). `merge` returns True when it merged cleanly."""
     if box_of(wt_todo, tid) is not None:
         return True
+    if main_todo is not None and box_of(main_todo, tid) is None:
+        return True  # not in the main checkout's plan either: a fresh base would not bring it, nothing to wait for
     if merge() and box_of(wt_todo, tid) is not None:
         return True
     if main_todo is None or wt_todo.resolve() == main_todo.resolve():
@@ -48,3 +50,30 @@ def ensure_line(tid: str, wt_todo: Path, merge, main_todo: Path | None = None) -
     except OSError:
         return False
     return box_of(wt_todo, tid) is not None
+
+
+def ticked_start(n: int, tid: str) -> bool:
+    """`slots.start`'s check: True (and logged) when `tid` is finished in the main checkout's plan."""
+    from agent_runner.state import C, log
+    if ticked(tid, C.todo, C.plan_dir / 'DONE.md'):
+        log(f'slot {n}: {tid} is ticked in the plan: not started')
+        return True
+    return False
+
+
+def line_in_slot(n: int, tid: str, d: Path, branch: str) -> bool:
+    """`slots.start`'s check that slot worktree `d` has `tid`'s plan line (merging `branch`, else copying it);
+    False (and logged) when it still has not, so the slot is not started and the next pick retries."""
+    import os
+    from agent_runner.state import C, git, log
+    wt_todo = C.todo if C.plan_external else d / os.path.relpath(C.todo, C.root)
+
+    def merge() -> bool:
+        if git('merge', '-q', '--no-edit', branch, cwd=d).returncode == 0:
+            return True
+        git('merge', '--abort', cwd=d)
+        return False
+    if ensure_line(tid, wt_todo, merge, C.todo):
+        return True
+    log(f'slot {n}: {tid}\'s line is not in its worktree\'s plan, even after merging {branch}: not started')
+    return False

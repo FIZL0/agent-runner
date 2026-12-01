@@ -18,7 +18,7 @@ import urllib.parse
 import uuid
 from pathlib import Path
 
-from agent_runner import audit, inbox_lock, slot_prep, join, no_push, plan as P, plat, pr, pr_feedback, sched, session_theme, shared_tools, stack, task_size
+from agent_runner import audit, inbox_lock, slot_prep, join, no_push, plan as P, plan_guard, plat, pr, pr_feedback, sched, session_theme, shared_tools, stack, task_size
 from agent_runner.attach import UnloggedFile, Viewers, pty_resize, pty_write
 pipe_send = lambda *a: __import__('agent_runner.conpty', fromlist=['x']).pipe_send(*a)  # C68: ConPTY loads on Windows only
 from agent_runner.config import finished_mark, pinned_login, runner_cmd, shown_cmd
@@ -828,10 +828,6 @@ def start(n: int, task, branch: str, model: str, idle: int, slots: int, held: fr
     """Start `task` in slot n. `held` (F142): the providers past a usage cap, not to start it on; `mates` (F531)."""
     from agent_runner.fallback import note_model, session_env, start_model
     tid = task[0]
-    from agent_runner import plan_guard  # B952
-    if plan_guard.ticked(tid, C.todo, C.plan_dir / 'DONE.md'):
-        log(f'slot {n}: {tid} is ticked in the plan: not started')
-        return None
     model = start_model(task_model(tid, model, branch), held)  # F106g: a capped provider's task starts on the chain
     finished_mark(n, C).unlink(missing_ok=True)  # the last task's `done`, not this one's
     C.notes(f'{tid}.budget').unlink(missing_ok=True)  # F103: an earlier attempt's budget stop, not this one's
@@ -839,7 +835,7 @@ def start(n: int, task, branch: str, model: str, idle: int, slots: int, held: fr
     t0 = time.monotonic()
     d = worktree(n, branch)
     head = git('symbolic-ref', '-q', '--short', 'HEAD', cwd=d).stdout.strip()
-    if not vacate(n, d, head, branch, f'for {tid}'):
+    if plan_guard.ticked_start(n, tid) or not vacate(n, d, head, branch, f'for {tid}'):  # B952: never a ticked task
         return None
     if trim(d, f'slot {n}'):
         worktree(n, branch)  # the `links` the clean took
@@ -851,18 +847,8 @@ def start(n: int, task, branch: str, model: str, idle: int, slots: int, held: fr
     if not wait:
         shared_tools.forget(tid)
     co = git('checkout', '-q', '-B', f'task/{tid}', base, cwd=d)
-    if co.returncode:  # e.g. another worktree still holds task/<ID>: never start an agent on the wrong branch
-        log(f'slot {n}: checkout task/{tid} failed: {co.stderr.strip()[:200]}')
-        return None
-    wt_todo = C.todo if C.plan_external else d / os.path.relpath(C.todo, C.root)
-
-    def merge_run_branch() -> bool:
-        if git('merge', '-q', '--no-edit', branch, cwd=d).returncode == 0:
-            return True
-        git('merge', '--abort', cwd=d)
-        return False
-    if not ask and not wait and not plan_guard.ensure_line(tid, wt_todo, merge_run_branch, C.todo):  # B952: retried next pick
-        log(f'slot {n}: {tid}\'s line is not in its worktree\'s plan, even after merging {branch}: not started')
+    if co.returncode or not (ask or wait or plan_guard.line_in_slot(n, tid, d, branch)):  # B952: retried next pick
+        co.returncode and log(f'slot {n}: checkout task/{tid} failed: {co.stderr.strip()[:200]}')
         return None
     if ask:
         if ask.get('dirty'):
