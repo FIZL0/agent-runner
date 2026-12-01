@@ -15,19 +15,15 @@ SUGGEST_OPTIONS = ['Make it a goal', 'Just queue tasks']
 
 _SHOW_FIRST = re.compile(r"\b(show me (it |them |that )?(first|before)|before merg|let me (see|check|review)|"
                          r"(i|i'll|i will) review|ask (me )?before merg|don'?t merge)", re.I)
-_NO_REVIEW = re.compile(r"\b(merge (it )?(right away|directly|without (asking|review))|no review)\b", re.I)
-_PARITY = re.compile(r"\b(like|same as|parity with|clone of|copy of|match(es|ing)?)\s+(?P<ref>[\w./:-][\w ./:-]{0,60})"
-                     r"|\breverse[- ]engineer(ing)?\s+(?P<ref2>[\w./:-][\w ./:-]{0,60})", re.I)
+# a whole app or product to match, not 'make the button look like the other one'
+_PARITY = re.compile(r"\b(?:(?:this|it|ours|the app) (?:to )?be like|work(?:s)? (?:just )?like|same as|parity with|"
+                     r"clone of)\s+(?P<ref>[\w./:-][\w ./:-]{0,60})"
+                     r"|\breverse[- ]engineer(?:ing)?\s+(?P<ref2>[\w./:-][\w ./:-]{0,60})", re.I)
 
 
 def review_from_wording(text: str) -> str | None:
-    """'show' when the wording asks to see the work before it merges, 'merge' when it asks for no review,
-    None to follow the project's merge settings."""
-    if _SHOW_FIRST.search(text or ''):
-        return 'show'
-    if _NO_REVIEW.search(text or ''):
-        return 'merge'
-    return None
+    """'show' when the wording asks to see the work before it merges, else None: the project's merge settings."""
+    return 'show' if _SHOW_FIRST.search(text or '') else None
 
 
 def parity_reference(text: str) -> str | None:
@@ -36,15 +32,14 @@ def parity_reference(text: str) -> str | None:
     if not m:
         return None
     ref = (m.group('ref') or m.group('ref2') or '').strip(' .,')
-    ref = re.split(r'\s+(?:but|and then|so that|with|before|,)\s', ref, maxsplit=1)[0].strip(' .,')
+    ref = re.split(r'\s*,|\s+(?:but|and then|so that|with|before)\s', ref, maxsplit=1)[0].strip(' .,')
     return ref or None
 
 
 def goal_shaped(text: str) -> bool:
     """True when an ask reads as a goal, so the control session offers one DECIDE: Make it a goal / Just queue tasks."""
     t = (text or '').lower()
-    return bool(parity_reference(t) and re.search(r'\b(want|make|build|be|reverse)', t)) \
-        or bool(re.search(r'\b(until|keep going till|goal is|end result)\b', t))
+    return bool(parity_reference(t)) or bool(re.search(r'\b(keep going (till|until)|the goal is)\b', t))
 
 
 def suggest_decide(text: str) -> str:
@@ -130,7 +125,7 @@ def mark(runner_dir: Path, gid: str, **changes) -> dict | None:
         if g.get('id') == gid:
             task = changes.pop('task', None)
             g.update(changes)
-            if task and task not in g['tasks']:
+            if task and task not in g.setdefault('tasks', []):
                 g['tasks'].append(task)
             save(runner_dir, goals)
             return g

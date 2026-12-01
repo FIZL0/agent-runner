@@ -15,6 +15,8 @@ eq(goal.parity_reference('I want this to be like Things 3'), 'Things 3', 'like X
 eq(goal.parity_reference('reverse engineer the Fitbit app'), 'the Fitbit app', 'reverse engineer X')
 check(goal.goal_shaped('I want this to be like Things 3'), 'goal-shaped')
 check(not goal.goal_shaped('fix the typo in README'), 'not goal-shaped')
+check(not goal.goal_shaped('make the button look like the other one'), 'small like is not a goal')
+eq(goal.parity_reference('I want it to be like Things 3,and fast'), 'Things 3', 'comma without space')
 check('[Make it a goal (recommended) / Just queue tasks]' in goal.suggest_decide('be like X'), 'decide buttons')
 eq(goal.chat_command('/goal be like X'), 'be like X', '/goal')
 eq(goal.chat_command('/goal'), None, '/goal empty')
