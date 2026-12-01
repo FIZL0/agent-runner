@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a new chat with no message yet shows in the Chats list as a Draft row with its model, and + Chat always makes another new chat (F607)
 - Fixed: a control session's DECIDE under Needs you leaves it once the item it names (by id or concept page link) is approved, answered, changed, shelved or dropped, and `plan confirm/shelve cN` settles the chat questions `needs` lists for cN, a confirm's words sent to the chat as its answer (B958)
 - Added: Goal mode in the loop: once a tick, a goal agent per open goal queues its steps as tasks, adopts tasks filed as "Goal G<n>: …", queues a device check once every task is done and marks the goal met when it passes; a goal whose review setting is 'show' holds its tasks' merges until a person OKs them (F606a)
 - Fixed: Talk on iPhone Safari: when the mic asks for access again right after a spoken reply and then hears nothing, the listen starts once more with the audio session set up afresh (B961)

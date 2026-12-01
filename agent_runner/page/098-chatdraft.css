@@ -1,0 +1,2 @@
+/* F607: a Draft row's second line (Draft · its model) */
+.crow.draft .t{display:flex;flex-direction:column;min-width:0} .crow.draft .dsub{font-size:var(--fs-s);color:var(--muted)}
