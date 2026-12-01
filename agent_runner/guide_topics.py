@@ -63,6 +63,8 @@ it bears on what the person is discussing or they ask.
 "go with option B", "B but keep the old menu": `{cmd} plan approve K7 "option B: <what they said>"`;
 "approve", "looks good": `{cmd} plan approve K7` (the page's recommendation). Changes or a no: `{cmd} plan
 revise K7 "<what to change>"` (the concept runs again). `{cmd} plan waiting` lists them.
+A DECIDE of yours about a filed concept names its id (K7): the run puts it on that concept's item, never a card
+of its own. Once that concept is answered (`{cmd} plan K7`), ask nothing: go on from its answer.
 
 A style for the future too: they approve a concept's style and say it holds from now on ("the future too",
 "make everything look like this", "use this style everywhere"). Approve the concept as above (or queue its build),

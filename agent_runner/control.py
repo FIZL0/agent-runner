@@ -16,7 +16,7 @@ import uuid
 from contextlib import ExitStack
 from pathlib import Path
 
-from agent_runner import control_harness, control_settled, no_push, plan as P, plansync, plat, session_theme
+from agent_runner import control_harness, control_settled, no_push, option_tasks, plan as P, plansync, plat, session_theme
 from agent_runner.plan import decide_question  # F135: a control session's last line `DECIDE: …`
 from agent_runner.control_settled import LEAD  # F160: how the runner's own typed line starts
 from agent_runner.config import RUNNER, runner_cmd
@@ -974,7 +974,7 @@ def file_control_ask(n: int, sid: str, q: str, link: str, branch: str = '') -> s
     F192a3: the chat's question card knows its item (`control_settled.filed_question`); a question that still waits
     there (the chat was resumed and left) is not filed again. F192b1b: several questions, an item each, ids joined by ', '."""
     rows = list(entries(sid, skip_bad=True))
-    have, asks = control_settled.to_file(rows, sid, q)
+    have, asks = option_tasks.concept_filing(n, *control_settled.to_file(rows, sid, q))  # F613
     if not asks:
         return ', '.join(have)
     link = ask_link(n, sid, link)  # B874

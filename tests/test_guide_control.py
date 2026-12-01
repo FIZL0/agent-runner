@@ -89,4 +89,9 @@ print('F192d: the brief names the option-tasks store')
 has(text, r'`\.runner/option-tasks/`', 'names where option tasks go')
 has(text, r'\{"question": <the question>, "options"', 'its shape, braces kept by format')
 
+print("F613: a question about a filed concept goes on that concept's item")
+topic = guide.topic('concepts')
+has(topic, r'about a filed concept names its id \(K7\)', 'names the concept id')
+has(topic, r'Once that concept is answered .*ask nothing', 'an answered concept is not asked again')
+
 raise SystemExit(1 if FAILED else print('\nall checks passed'))

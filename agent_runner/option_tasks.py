@@ -168,3 +168,103 @@ def drop(question: str, root=None) -> int:
         _claim(p).unlink(missing_ok=True)
         n += 1
     return n
+
+
+# --- F613: a chat's DECIDE about a concept already filed goes on that concept's item, not a card of its own --------
+
+_BUILD = re.compile(r'\bconcept (K\d+[a-z0-9]*)\b')
+_APPROVED = re.compile(r'approved \(\S*\): (.+?)(?:\s*$|\s+—)|approved as recommended')
+
+
+def _concepts(todo, done) -> list[dict]:
+    """The concepts that have a build task: {'concept', 'build', 'title', 'waits', 'answer'}; open ones first."""
+    from agent_runner import plan as P
+    out = []
+    for path, open_ in ((todo, True), (done, False)):
+        try:
+            ls = P.lines(path)
+        except (OSError, SystemExit):
+            continue
+        for i, l in enumerate(ls):
+            m = P.ITEM.match(l)
+            if not (m and l.find('Build the option a person approves on concept') >= 0 and (k := _BUILD.search(l))):
+                continue
+            blk = ' '.join(x.strip() for x in P._item_block(ls, i))
+            title = re.sub(r'^.*?Build the option a person approves on concept \S+ page:\s*', '', l)
+            title = re.split(r'\s+\|\s+|\s+—\s+', title)[0].strip(' .*')
+            a = _APPROVED.search(blk)
+            waits = open_ and m.group(2) == '~' and P.WAIT_OK in blk and not a
+            out.append({'concept': k.group(1), 'build': m.group(3).rstrip('.'), 'title': title, 'waits': waits, 'text': blk,
+                        'answer': (a.group(1) or '').strip() if a and a.group(1) else ('recommended' if a else '')})
+    return out
+
+
+def concept_about(question: str, todo=None, done=None) -> dict | None:
+    """F613: the filed concept `question` is about, by its id (K12) or its whole title in the question's words;
+    {'concept', 'build', 'title', 'waits' (its item still asks under Needs you), 'answer' (once answered)}, else None."""
+    from agent_runner import plan as P
+    try:
+        todo, done = P.ensure(todo, done)
+    except (SystemExit, OSError):
+        return None
+    q = _key(question)
+    ids = set(re.findall(r'\bk\d+[a-z0-9]*\b', q))
+    rows = _concepts(todo, done)
+    for r in rows:
+        if r['concept'].casefold() in ids:
+            return r
+    for r in rows:
+        t = ' '.join(r['title'].split()).casefold()
+        if len(t.split()) >= 3 and t in q:
+            return r
+    return None
+
+
+def concept_asks(chat: str, asks: list, todo=None, done=None, add_note=None, root=None) -> tuple[list, list[str]]:
+    """F613: of a chat's questions to file, `asks` [(ask, question)], those about no filed concept, and the ids of the
+    concept items the rest went to. One whose concept waits is noted on its build item (its Needs you item) instead
+    of filed apart; one whose concept was answered files nothing, and the chat hears that answer on its next turn."""
+    from agent_runner import plan as P
+    note = add_note or (lambda tid, text: P.note(tid, text, todo=todo))
+    keep, went = [], []
+    for a, x in asks:
+        r = concept_about(x, todo, done)
+        if not r:
+            keep.append((a, x))
+        elif r['waits']:
+            line = f'a chat asked about this concept: "{x}"'
+            if P.one_line(line) not in r['text']:  # asked once is noted once, however often the run looks
+                note(r['build'], line)
+            went.append(r['build'])
+        else:
+            went.append(r['concept'])  # answered: settled by that answer, nothing to file
+            try:
+                told = _dir(root) / f'{chat}.concepts'
+                seen = told.read_text().splitlines() if told.exists() else []
+                if _key(x) in seen:
+                    continue  # told once already
+                told.parent.mkdir(parents=True, exist_ok=True)
+                told.write_text('\n'.join([*seen, _key(x)]))
+                note_answer(chat, answered_note(x, r['answer'] or 'answered', []) + f' (concept {r["concept"]})', root)
+            except OSError:
+                pass
+    return keep, went
+
+
+def concept_filing(n: int, have: list, asks: list) -> tuple[list, list]:
+    """F613: `control.file_control_ask`'s (have, asks) of control session `n`, those asks about a filed concept
+    (`concept_asks`) moved to `have` as their concept items. Its notes on TODO.md are committed under the merge lock;
+    with the lock busy, nothing is filed this look (no asks), so the next look tries again."""
+    from agent_runner import state
+    if not any(concept_about(x) for _a, x in asks):
+        return have, asks
+    if not state.MERGE.acquire(blocking=False):
+        return [], []
+    try:
+        rel = state.plan_rel('TODO.md')
+        keep, went = concept_asks(f'c{n}', asks, todo=state.ROOT / rel)
+        if went and (state.C.plan_external or state.git('status', '--porcelain', '--', rel).stdout.strip()):
+            state.commit_plan(f'Plan: {", ".join(went)}, control {n} asked about its concept', rel)
+        return [*have, *went], keep
+    finally:
+        state.MERGE.release()
