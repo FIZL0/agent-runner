@@ -41,6 +41,8 @@ from agent_runner import box_font, plat, session_theme
 # (remeasure), so the columns the session wraps its answer at are those the box shows: no line spills on with a stray indent.
 # B943: activity in the frame (a key, a pointer move or touch, focus, the tab shown again) types attach.ACTIVE, at most every
 # 1.5 s, so its attach says it is in use and the session takes the size of the device last in use (a refit alone does not).
+# B950: its box resized while the run page has the focus (a desktop window made narrower or wider) is in use too: the
+# session takes the new size and draws its screen for it, and every row is drawn again (resized).
 HEAD = '''<meta name="referrer" content="no-referrer"><style>
 __FONT__:root{--ar-bg:__BG__} html,body{overscroll-behavior:none;touch-action:none;background:var(--ar-bg)!important}
 #terminal-container{margin:0!important} #terminal-container .terminal{padding:__PAD__!important;height:100%!important;box-sizing:border-box}
@@ -102,7 +104,8 @@ document.fonts.load('13px ar-box','\\u2500').then(function(){var t=window.term;i
 function remeasure(){var t=window.term;if(!t)return;var f=t.options.fontFamily;t.options.fontFamily=f+',serif';t.options.fontFamily=f;requestAnimationFrame(refit)}
 if(document.fonts.addEventListener)document.fonts.addEventListener('loadingdone',remeasure);
 var fitting=0;addEventListener('load',function(){document.fonts.ready.then(remeasure);var c=document.getElementById('terminal-container');
-if(c&&window.ResizeObserver)new ResizeObserver(function(){clearTimeout(fitting);fitting=setTimeout(refit,60)}).observe(c)});
+if(c&&window.ResizeObserver)new ResizeObserver(function(){clearTimeout(fitting);fitting=setTimeout(resized,60)}).observe(c)});
+function resized(){refit();var t=window.term;if(t&&t.rows)t.refresh(0,t.rows-1);var mine=false;try{mine=parent.document.hasFocus()}catch(e){}if(mine){acted=0;active()}}
 addEventListener('wheel',function(e){var px=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1);
 if(!own&&!e.ctrlKey&&e.isTrusted&&parent.feedTake&&parent.feedTake(px)){e.preventDefault();e.stopImmediatePropagation()}},{capture:true,passive:false});
 function ours(e,paste){try{if(parent.feedTyped&&parent.feedTyped(e,paste)){e.preventDefault();e.stopImmediatePropagation()}}catch(x){}}
