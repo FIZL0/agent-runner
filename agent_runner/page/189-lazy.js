@@ -8,7 +8,7 @@ const UI_KEY='ui:look';
 const LAZY_PANELS=[['1','home','Home'],['2','sessions','Sessions'],['3','plan','Plans'],['4','tools','Tools'],['5','settings','Settings'],
   ['6','concepts','Concepts'],['7','projects','All projects']];
 const LAZY_ROW_KEYS=[['J K','move the Plans row down or up'],['e','edit the row'],['n','add a task (on Plans), else new chat'],['g','the row\'s changes'],
-  ['r','rename the chat'],['o','open the row'],['a','approve, or answer the Needs you row'],['R','release when the running tasks land']];
+  ['D','delete the chat or row (with Undo)'],['r','rename the chat'],['o','open the row'],['a','approve, or answer the Needs you row'],['R','release when the running tasks land']];
 const LAZY_KEYS=[['1-7','go to a panel: 1 Home (with Needs you), 6 Concepts, 7 All projects'],['j k','move, or scroll the main pane'],['Enter l','open in the main pane'],['h l','previous or next tab; h on the first goes back'],
   ['i','type in the box (insert mode)'],['Esc','back to normal mode'],['a d p','approve, drop or park the row'],['c n N','new chat (n on Plans adds a task)'],['?','this list of keys']];
 const LAZY_INSERT_KEYS=[['Esc','normal mode'],['Enter','send'],['↑ ↓','earlier messages'],['Ctrl+C','interrupt the chat']];
@@ -132,6 +132,17 @@ function lazyGrip(d){
   if(g)gripStep(g.dataset.grip,d);
 }
 /* r: rename the focused chat (the sidebar row) or the shown one */
+/* F599: D deletes the focused row the way its own Delete does (a chat: the same Undo the row's Delete gives; a Plans row:
+   its menu's Remove, with Undo); a row with no delete says so */
+function lazyDelete(){
+  const at=document.activeElement, row=at&&at.closest&&at.closest('.card,.crow,.it');
+  const t=at&&at.dataset&&at.dataset.thread;
+  const b=t?document.querySelector(`[data-del="${CSS.escape(t)}"]`):row&&row.querySelector('[data-del],[data-menuact="menu_remove"]');
+  if(b){b.click();return true}
+  const m=row&&row.querySelector('[data-planmenu]'), id=m&&m.dataset.planmenu, q=id&&(PM.rows||[]).find(x=>menuId(x)===id);
+  if(q&&(q.menu||[]).includes('menu_remove')){menuAct('menu_remove',id);return true}
+  toast('D: nothing to delete here');return false;
+}
 function lazyRename(){
   const at=document.activeElement, t=at&&at.dataset&&at.dataset.thread||S.thread;
   if(t&&sessionOf(t))startRename(t);
@@ -155,7 +166,7 @@ document.addEventListener('keydown',e=>{
   const go={j:()=>lazyMove(1),k:()=>lazyMove(-1),i:()=>{const b=document.querySelector('[data-in]');if(b){b.focus();keyBarDraw()}},
     l:()=>{if(inSide)document.activeElement.click();else lazyTab(1)},h:()=>{if(!lazyTab(-1)){const r=lazyRows().find(b=>b.classList.contains('on'));if(r)r.focus()}},
     c:lazyNewChat,N:lazyNewChat,'?':()=>S.sheet==='lazykeys'?closeSheet():openSheet('lazykeys'),
-    a:lazyAnswer,d:()=>lazyRowAct('drop'),p:()=>lazyRowAct('park'),
+    a:lazyAnswer,d:()=>lazyRowAct('drop'),p:()=>lazyRowAct('park'),D:lazyDelete,
     J:()=>lazyGrip(1),K:()=>lazyGrip(-1),e:()=>lazyRowAct('edit'),n:()=>lazyOnPlans()?lazyPress('[data-about="new"]','3'):lazyNewChat(),
     g:()=>lazyRowAct('changes')||lazyRowAct('diff'),r:lazyRename,o:()=>{const a=document.activeElement;if(a&&a!==document.body)a.click()},
     R:()=>!lazyOnWork()?toast('R: on the Work page'):((S.snap&&S.snap.release_acts)||[]).includes('release_wait')?lazyCtl('release_wait'):toast('R: no release to start now',true)}[k]
