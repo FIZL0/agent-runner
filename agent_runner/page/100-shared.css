@@ -16,7 +16,7 @@
   .rowacts button{width:var(--tap);height:var(--tap);border:0;border-radius:var(--r-s);background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer}
   .rowacts button:active{background:var(--line2)} .rowacts [data-pin].on{color:var(--accent)} .rowacts [data-del]{color:var(--bad)} .rowacts svg{width:18px;height:18px}
   .app:has(.crow.open) .main,.app:has(.crow.open) .main *{pointer-events:none!important}  /* a tap there only closes the row: no keyboard, no mic */
-  .crow .del:not(.undo),.crow .pin:not(.on){display:none}
+  .crow .del:not(.undo),.crow .pin:not(.on),.crow .ren{display:none}
   .crow .rowmenu{position:absolute;right:0;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;border-radius:var(--r-s);background:none;color:var(--muted);display:grid;place-items:center}
   .crow .pin.on{right:38px} .crow[data-crow] .thread{padding-right:44px} .crow.pinned .thread{padding-right:74px!important}
   .crow.open .pin.on{display:none} .crow.open .thread{padding-right:calc(3*var(--tap) + 4px)!important}

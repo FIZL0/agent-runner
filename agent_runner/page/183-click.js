@@ -1,4 +1,3 @@
-let tapped={n:'',at:0};
 document.addEventListener('click',async e=>{
   const q=s=>e.target.closest(s);let x;
   if(q('[aria-expanded],#sheet button'))MO.folded=Date.now();  // F189b
@@ -77,8 +76,6 @@ document.addEventListener('click',async e=>{
     const how=e.shiftKey?'range':e.ctrlKey||e.metaKey?'toggle':'';
     const p=chatPick(chatNames(),S.sel,S.selLast,x.dataset.thread,how);S.sel=p.sel;S.selLast=p.last;
     if(how){e.preventDefault();render(true);return}
-    const now=Date.now(), twice=tapped.n===x.dataset.thread&&now-tapped.at<400;tapped={n:x.dataset.thread,at:now};  // F129: a double-click renames
-    if(twice&&!S.drawer){startRename(x.dataset.thread);return}
   }
   if(q('[data-micreport]'))return micCopy();
   if(q('[data-keptsend]'))return keptSend();  // B216a1

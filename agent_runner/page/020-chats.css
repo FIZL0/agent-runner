@@ -40,6 +40,11 @@
 .crow:hover .pin,.crow:focus-within .pin,.crow .pin.on{opacity:1} .crow .pin.on{color:var(--accent)} .crow .pin:hover{background:var(--line2);color:var(--fg)}
 .crow .pin svg{width:15px;height:15px}
 @media (hover:none){.crow .pin{opacity:1}}
+/* F596: the rename button beside pin, shown like it */
+.crow[data-crow] .thread{padding-right:96px}
+.crow .ren{position:absolute;right:62px;top:50%;transform:translateY(-50%);height:28px;width:28px;border:0;border-radius:var(--r-s);background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer;opacity:0}
+.crow:hover .ren,.crow:focus-within .ren{opacity:1} .crow .ren:hover{background:var(--line2);color:var(--fg)} .crow .ren svg{width:15px;height:15px}
+@media (hover:none){.crow .ren{opacity:1}}
 .crow[data-crow]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .crow.lift,.crow.drag{background:var(--line2);border-radius:var(--r-m)} .crow.drag{position:relative;z-index:5;box-shadow:0 4px 14px var(--shadow);opacity:.95}
 .thread.sel{background:color-mix(in srgb,var(--accent) 18%,transparent)}
