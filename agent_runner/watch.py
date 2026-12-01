@@ -893,17 +893,68 @@ def installed_version() -> str | None:
         return None
 
 
+def _on_windows() -> bool:
+    return os.name == 'nt'
+
+
+def running_exe() -> Path | None:
+    """B960: on Windows, the agent-runner.exe on PATH (~/.local/bin), which Windows locks while it runs."""
+    if not _on_windows():
+        return None
+    found = shutil.which('agent-runner')
+    return Path(found) if found and found.lower().endswith('.exe') else None
+
+
+def clear_old_exe() -> None:
+    """B960: delete an agent-runner.exe.old a past upgrade left beside the exe (it may still be locked: skipped)."""
+    exe = running_exe()
+    if exe:
+        try:
+            exe.with_name(exe.name + '.old').unlink()
+        except OSError:
+            pass
+
+
+def _move_exe_aside() -> tuple[Path, Path] | None:
+    """B960: rename the running exe to .old (Windows allows that, not overwriting it), so the upgrade can write it."""
+    exe = running_exe()
+    if not exe or not exe.exists():
+        return None
+    old = exe.with_name(exe.name + '.old')
+    try:
+        if old.exists():
+            old.unlink()
+        exe.rename(old)
+    except OSError as e:
+        log(f'could not move {exe} aside: {e}')
+        return None
+    return exe, old
+
+
+def _restore_exe(moved: tuple[Path, Path] | None) -> None:
+    """B960: the upgrade failed: put the renamed exe back, unless the upgrade already wrote a new one."""
+    if moved and not moved[0].exists():
+        try:
+            moved[1].rename(moved[0])
+        except OSError as e:
+            log(f'could not restore {moved[0]}: {e}')
+
+
 def upgrade() -> bool:
-    """`u` in the run view, `agent-runner upgrade` or [run] auto_upgrade: run `upgrade_argv`, logged. True when it worked."""
+    """`u` in the run view, `agent-runner upgrade` or [run] auto_upgrade: run `upgrade_argv`, logged. True when it worked.
+    B960: on Windows the running exe is renamed first (it is locked: os error 32) and restored on failure."""
     argv = upgrade_argv()
     log(f'upgrading: {" ".join(argv)}')
+    moved = _move_exe_aside() if argv[0] != 'git' else None
     try:
         p = sp.run(argv, capture_output=True, text=True, timeout=300)
     except (OSError, sp.TimeoutExpired) as e:
         log(f'the upgrade failed: {e}')
+        _restore_exe(moved)
         return False
     if p.returncode:
         log(f'the upgrade failed (exit {p.returncode}): {(p.stderr or p.stdout).strip()[-300:]}')
+        _restore_exe(moved)
         return False
     from agent_runner import __version__
     new = installed_version()
@@ -963,6 +1014,7 @@ def upgrade_at_start(auto: bool) -> bool:
     """F594: as the run starts, before its first tick: with [run] auto_upgrade on and a newer release due
     (`auto_upgrade_due`), upgrade and restart on it, so no task or merge starts on stale code. False (go on
     at once) when off, offline, nothing due or the upgrade failed; it returns only when no restart happened."""
+    clear_old_exe()
     if not auto:
         return False
     from agent_runner import __version__
