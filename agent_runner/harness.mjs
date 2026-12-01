@@ -468,8 +468,10 @@ export function shown(kind, text) {
   console.log(kind === 'you' ? saidLines(text) : replyLines(text));
 }
 export function screenOf(parts, cols) {
-  const s = parts.map((p) => typeof p === 'string' ? p
-    : (p.kind === 'you' ? saidLines(p.text, cols) : replyLines(p.text, cols)) + '\n').join('');
+  // B959: a block's line ending a tally was written while quiet, so it is not in parts: a block starts on a line of its own
+  const s = parts.map((p, i) => typeof p === 'string' ? p
+    : (i && typeof parts[i - 1] === 'string' && !parts[i - 1].endsWith('\n') ? '\n' : '')
+      + (p.kind === 'you' ? saidLines(p.text, cols) : replyLines(p.text, cols)) + '\n').join('');
   return s.length > SCREEN ? s.slice(-SCREEN).slice(s.slice(-SCREEN).indexOf('\n') + 1) : s; // from a whole line on
 }
 function redrawn(out) {

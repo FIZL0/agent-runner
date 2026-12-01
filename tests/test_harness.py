@@ -657,6 +657,17 @@ def test_redraw_rewraps(env: Env):
     eq(band(near), rows, 'at 90 columns, just wider than the pasted lines, no line spills a word')
 
 
+def test_redraw_tally(env: Env):
+    """B959: a tally line then a kept reply redraw on separate lines, the reply's bullet not on the tally."""
+    src = (Path(R.__file__).parent / 'harness.mjs').read_text(encoding='utf-8')
+    js = src[src.index('const SCREEN = '):src.index('function redrawn')].replace('export ', '') + (
+        "const parts = ['\\r\\x1b[2K\\x1b[2mRan 10 shell commands\\x1b[0m', {kind: 'say', text: 'No.'}];"
+        "console.log(JSON.stringify(screenOf(parts, 100)));")
+    run = subprocess.run(['node', '-e', js], capture_output=True, text=True, timeout=30)
+    out = json.loads(run.stdout)
+    check('\x1b[0m\n' in out and '● No.' in out.split('\n', 1)[1], 'the reply starts its own line', out)
+
+
 def main() -> int:
     node = shutil.which('node')
     if not node:
@@ -669,7 +680,7 @@ def main() -> int:
             return report([lambda: test_routing(env), lambda: test_finish(env),
                            lambda: test_finish_refused(env), lambda: test_ask(env),
                            lambda: test_fence(env), lambda: test_fallback(env), lambda: test_budget(env), lambda: test_context_warn(env), lambda: test_resume(env),
-                           lambda: test_tell(env), lambda: test_chat_echo(env), lambda: test_tool_tally(env), lambda: test_tally_calls(env), lambda: test_said_lines(env), lambda: test_reply_lines(env), lambda: test_redraw_rewraps(env), lambda: test_enterprise(Path(tmp)), lambda: test_brief(env), lambda: test_no_pi(env)])
+                           lambda: test_tell(env), lambda: test_chat_echo(env), lambda: test_tool_tally(env), lambda: test_tally_calls(env), lambda: test_said_lines(env), lambda: test_reply_lines(env), lambda: test_redraw_rewraps(env), lambda: test_redraw_tally(env), lambda: test_enterprise(Path(tmp)), lambda: test_brief(env), lambda: test_no_pi(env)])
         finally:
             git(env.repo, 'worktree', 'remove', '--force', str(env.wt))
 
