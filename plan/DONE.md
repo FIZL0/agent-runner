@@ -7,3 +7,4 @@
 
 ### Follow-ups
 - [x] **F604** (follow-up, normal) Show a task's outcome history (notes/outcome-history/<ID>.json: partial with a filed follow-up, skipped by-hand check) in the task's history on the run page | files: agent_runner/ui_model_queue.py, tests/test_ui_model_queue.py
+- [x] **F602** Build the option a person approves on concept K33's page: + Chat (and its [c] key) starts a chat session at once (new_control with no message, F137), which leaves chats that never get a message; concept: open an empty chat box and start the session on the first send. No page reload path re-opens a new chat (F598 looked). | files: agent_runner/page/183-click.js, tests/test_web_chats_new.py — approved (/concept/K33): A. Reuse the new chat view (F172)
