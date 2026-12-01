@@ -14,7 +14,7 @@ from _web import logic_js  # noqa: E402
 
 def test_mic_alert_f523(_tmp=None):
     page = W.PAGE.read_text(encoding='utf-8')
-    check("micAlertDraw(why);" in page and "el.id='micalert'" in page, 'F523: Talk draws the mic alert')
+    check("micAlertDraw(why)" in page and "el.id='micalert'" in page, 'F523: Talk draws the mic alert')
     check('.micalert{position:fixed;inset:0;margin:auto' in page, 'F523: the mic alert sits in the middle of the screen')
     if not shutil.which('node'):
         print('  (no node here: the mic alert states are skipped)')
