@@ -908,6 +908,9 @@ def test_concept_full_page_f557(tmp: Path) -> None:
     check('cfpage' not in card, 'closed at first', card)
     check('class="cfpage"' in open_ and 'data-framepageclose' in open_ and open_.count('<iframe') == 2, 'full page with its X', open_)
     eq(shut, card, 'X back to the card')
+    # B948: the full page frame is kept over a redraw (so its pictures and videos load) and lets a video go fullscreen
+    check('data-keep="cfpage:F1"' in open_, 'full page frame kept over a redraw', open_)
+    check(open_.count('allowfullscreen') == 2, 'videos may go fullscreen in both frames', open_)
     check('[data-framepageclose]' in text and 'S.framePage=null' in text, 'the click closes it')
     check('.cfpage{position:fixed;inset:0' in text, 'it fills the screen')
 
