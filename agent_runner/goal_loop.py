@@ -132,3 +132,30 @@ def approved_merges(runner_dir: Path) -> list[tuple[str, int, str]]:
 def held_ids(runner_dir: Path) -> list[str]:
     return [h[0] for g in G.open_goals(runner_dir) for h in g.get('held', [])]
 
+
+
+MERGE, NOT_YET = 'Merge', 'Not yet'  # F609: the answers of a held goal task's card under Needs you
+
+
+def held_rows(runner_dir: Path) -> list[dict]:
+    """F609: the goal tasks held for a person's OK, for the run page: task, goal id and goal text each."""
+    return [{'task': h[0], 'goal': g['id'], 'text': g.get('text', '')}
+            for g in G.open_goals(runner_dir) for h in g.get('held', []) if h[0] not in g.get('approved', [])]
+
+
+def held_cards(runner_dir: Path) -> list[dict]:
+    """F609: a Needs you card per held goal task: a question a person answers with Merge or Not yet."""
+    return [{'id': r['task'], 'label': 'DECIDE', 'goal': r['goal'],
+             'what': f'Merge {r["task"]}, done toward goal {r["goal"]} "{r["text"]}", now that you have seen it?',
+             'answers': [MERGE, NOT_YET]} for r in held_rows(runner_dir)]
+
+
+def answer_held(runner_dir: Path, tid: str, text: str) -> str:
+    """F609: a person's answer to a held goal task's card: Merge OKs it (`approve`; it merges on the loop's next
+    tick), anything else keeps it held. What happened, in words for the person."""
+    if tid not in held_ids(runner_dir):
+        return f'{tid} is not held for a goal'
+    if text.strip().casefold() == MERGE.casefold():
+        approve(runner_dir, tid)
+        return f'{tid} merges on the run\'s next tick'
+    return f'{tid} stays held until you say Merge'

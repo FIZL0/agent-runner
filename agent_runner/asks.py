@@ -497,3 +497,18 @@ def wait_refusal(tid: str, why: str, after: str | None, until: str | None, c, pr
                'and block --after it')
     return (f'{prog}: the BLOCKED line waits for a command, tool or lock the run can watch, and no person is needed for '
             f'that: {how}. If a person must act, start with what they do (plug in, unlock, sign in). Nothing blocked.')
+
+
+def goal_held_cards() -> list[dict]:
+    """F609: Needs you cards for goal tasks held for a person's OK (review 'show'): Merge or Not yet each."""
+    from agent_runner import goal_loop
+    try:
+        return goal_loop.held_cards(C.notes())
+    except (OSError, ValueError, AttributeError):
+        return []
+
+
+def answer_goal_held(tid: str, text: str) -> str:
+    """F609: a person's answer to a held goal task's card (`goal_loop.answer_held`)."""
+    from agent_runner import goal_loop
+    return goal_loop.answer_held(C.notes(), tid, text)
