@@ -207,6 +207,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, web_push.SW_JS, 'text/javascript; charset=utf-8')
         if path == '/push/key':  # F524: the public half only
             return self.send(200, json.dumps({'ok': True, 'key': self.server.pusher().public()}))
+        if path == '/goals':  # F606b: Home's Goals list, read without an action
+            return self.send(200, json.dumps(web_goal.goal_list(), ensure_ascii=False))
         if path == '/snapshot':
             return self.send(200, self.server.snaps.get())
         if path == '/events':

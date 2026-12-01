@@ -39,6 +39,6 @@ with tempfile.TemporaryDirectory() as d:
 page = Path(__file__).resolve().parent.parent / 'agent_runner' / 'page'
 js = (page / '079-home-goal.js').read_text()
 check('goalHTML' in (page / '090-chats.js').read_text(), 'Home draws Goals')
-check("'goal_new'" in js and "'goal_list'" in js, 'page uses the actions')
+check("'goal_new'" in js and "tq('goals')" in js, 'page uses goal_new and GET /goals')
 check('Goals' in (Path(__file__).resolve().parent.parent / 'docs' / 'STYLE.md').read_text(), 'STYLE rule')
 sys.exit(1 if FAILED else 0)

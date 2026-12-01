@@ -5,7 +5,7 @@ const GL={list:null,at:0,open:false,busy:false,text:''};
 const GL_MS=30000;
 async function goalLoad(){
   GL.at=Date.now();
-  try{const r=await fetch(tq('act'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'goal_list',args:{}})});
+  try{const r=await fetch(tq('goals'));
     const j=await r.json();if(j&&j.ok){GL.list=j.goals||[];render(true)}}catch(e){}
 }
 function goalRow(g){
