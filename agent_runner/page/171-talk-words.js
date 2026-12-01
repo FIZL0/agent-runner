@@ -50,7 +50,9 @@ function hear(t){
   const goesOn=()=>{if(TK.ear===t){t.until=t.gapAt=0;t.kept=t.spoke=t.waited=false;clearTimeout(t.timer)}};
   const wait=()=>{t.until=Date.now()+MIC_PAUSE;clearTimeout(t.timer);
     t.timer=setTimeout(()=>{if(TK.ear===t&&t.until&&!t.stopped&&!TK.hold)micStop('a pause')},MIC_PAUSE)};
-  for(const k of ['start','audiostart','soundstart','speechstart','speechend','soundend','audioend','nomatch'])rec['on'+k]=()=>{log(k);if(k==='start'&&rec.recorded){if(opened)t.late=true;opened=true;t.on=false;talkDraw()}if(/^(audio|sound|speech)start$/.test(k))live();if(k==='speechstart'){hears();if(TK.ear===t)t.idle()}if(k==='speechstart'&&(t.gapAt||t.waited))t.spoke=true;if(k==='speechstart'&&TK.ear===t&&t.until&&!t.longer){t.longer=true;wait()}};
+  let startAt=0;  // B961
+  for(const k of ['start','audiostart','soundstart','speechstart','speechend','soundend','audioend','nomatch'])rec['on'+k]=()=>{log(k);
+    if(k==='start')startAt=Date.now();if(k==='audiostart'&&!rec.recorded&&!t.asked&&micAskedAgain(startAt,Date.now())){t.asked=1;log('audiostart late: the browser asked for the mic again')}if(k==='start'&&rec.recorded){if(opened)t.late=true;opened=true;t.on=false;talkDraw()}if(/^(audio|sound|speech)start$/.test(k))live();if(k==='speechstart'){hears();if(TK.ear===t)t.idle()}if(k==='speechstart'&&(t.gapAt||t.waited))t.spoke=true;if(k==='speechstart'&&TK.ear===t&&t.until&&!t.longer){t.longer=true;wait()}};
   /* B216: all the results, each time: a piece not yet final counts as heard, and an empty final or an empty list does not unsay it */
   rec.onresult=e=>{live();const was=parts, had=got;parts=[];let fin=0;got='';
     for(let i=0;i<e.results.length;i++){const x=e.results[i], w=x[0].transcript, p=parts[i]=x.isFinal&&!w.trim()?was[i]||'':w;
@@ -84,6 +86,9 @@ function hear(t){
     if(more){t.more=t.stopped=false;t.tries=t.fails=0}
     if(on&&TK.hold&&!rec.recorded&&(again||retry||more||fall)){t.again=t.again||again||more||(retry&&t.was);t.on=t.deaf=false;talkDraw()}  // B216a1: the mic is off until the next one's audiostart
     micFree(rec);
+    /* B961: the browser asked for the mic again and then heard nothing: once more, with the sound set up afresh */
+    if(t.asked===1&&go&&!said&&!t.words.trim()&&!(again||waits||retry||more||fall)){t.asked=2;TK.afresh=true;log('heard nothing after the mic prompt: starts once more');return micWhenFree(()=>hear(t))}
+    if(t.asked===1&&!said)TK.afresh=true;
     if(again)log('still held: starts again');
     if(fall)micWhenFree(()=>hear(t));
     else if(more||((again||waits)&&(said||t.ms>=1000)))micWhenFree(()=>hear(t));  // B216: at once after words: what is said meanwhile is lost
