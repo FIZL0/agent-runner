@@ -95,3 +95,11 @@ def brief(cmd: str, root: Path) -> str:
                  'plainly, in one line, that /name is a Claude Code command and is not available on this provider; '
                  'else say there is no /name here. Do nothing else.')
     return '\n'.join(lines) + '\n'
+
+
+def start_goal(line: str, runner_dir: Path) -> dict | None:
+    """F606c: a chat line `/goal <text>`, in any chat, starts that goal (goal.new_goal) and returns it; None when the
+    line is no /goal command or has no text."""
+    from agent_runner import goal
+    text = goal.chat_command(line)
+    return goal.new_goal(runner_dir, text) if text else None
