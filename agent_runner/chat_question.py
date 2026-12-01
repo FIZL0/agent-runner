@@ -119,7 +119,7 @@ def ask(rows, bare: bool = False) -> dict | None:
             continue
         d = queued_message(d) or d  # typed during a turn
         if d.get('type') == 'user' and person_turn(d):
-            if _about(d):
+            if _about(d) or crossed(parts[-1], d):
                 parts.append([])
             elif not (len(parts) > 1 and message_text(d).startswith('[Request interrupted')):  # a reply cut short answers nothing
                 parts = [[]]
@@ -129,6 +129,37 @@ def ask(rows, bare: bool = False) -> dict | None:
         asks, new = _ends_on(part, bare)
         out = new if asks else out
     return out
+
+
+CROSSED = 8.0  # s: B953: a message sent this soon after a question was on its way before the person could read it
+
+
+def _when(d: dict) -> float | None:
+    """A transcript entry's time, epoch s; None when it has none."""
+    import datetime as dt
+    t = d.get('timestamp')
+    try:
+        return dt.datetime.fromisoformat(str(t).replace('Z', '+00:00')).timestamp() if t else None
+    except ValueError:
+        return None
+
+
+def crossed(rows: list[dict], d: dict) -> bool:
+    """B953: did the person's message `d` cross the question `rows` (the entries before it) end on? Sent within
+    CROSSED of it and naming none of its options, it was written before the question was read, so it answers nothing
+    and the question stays open (as for a message `is_about` it). A tap on an option, or an answer by name, does answer."""
+    from agent_runner.control import message_text
+    asks, a = _ends_on(rows, True)
+    said = next((x for x in reversed(rows) if x.get('type') == 'assistant'), None)
+    at, now = (_when(said) if said else None), _when(d)
+    if not (asks and a and at is not None and now is not None and 0 < now - at < CROSSED):  # the same instant: no times to go by
+        return False
+    said_text = message_text(d).strip()
+    text = said_text.lower()
+    if not text or answer_to(said_text) is not None:
+        return False
+    names = [str(o.get('name') or '').strip().lower() for o in a.get('options') or []]
+    return not any(n and (text.startswith(n) or n.startswith(text)) for n in names)
 
 
 def _ends_on(rows: list[dict], bare: bool = False) -> tuple[bool, dict | None]:
