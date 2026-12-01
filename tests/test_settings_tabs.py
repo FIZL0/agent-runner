@@ -80,7 +80,12 @@ def test_tabs(tmp: Path) -> None:
     slots = lambda h: re.search(r'data-k="set:run\.slots".*?<b>(\d+)</b>', h, re.S)[1]  # noqa: E731
     check('This machine · 1' in o['shared'] and 'aria-pressed="true">This project' in o['shared'], 'This project is in view; This machine counts its own')
     check('aria-pressed="true">Shared' in o['shared'] and 'aria-pressed="true">Local' in o['local'], 'the Save scope switch')
-    check('aria-label="Save scope"' not in o['machine'], 'This machine has no Save scope switch')
+    check('aria-label="Save scope"' not in o['machine'] and 'setsplit' not in o['machine'], 'This machine is a plain pill, no Save scope switch')
+    for x in ('shared', 'local'):  # F603: one row, the scope toggle inside This project's pill
+        eq(o[x].count('class="row settabs'), 1, f'{x}: no second scope row')
+        pill = re.search(r'<span class="btn pri setsplit">.*?</span></span>', o[x], re.S)
+        check(pill and 'This project' in pill[0] and 'data-settab="local"' in pill[0] and 'class="setdiv"' in pill[0], f'{x}: This project is a split pill with Shared/Local')
+    check('class="setsc on" data-settab="local"' in o['local'] and 'class="setsc on" data-settab="shared"' in o['shared'], 'the active scope is highlighted in the pill')
     check('committed for everyone' in o['shared'] and 'not committed' in o['local'] and 'every project on this machine' in o['machine'],
           'a line says where each saves')
     eq([slots(o[x]) for x in ('shared', 'local', 'machine')], ['4', '6', '5'], 'each shows its own file’s value')
