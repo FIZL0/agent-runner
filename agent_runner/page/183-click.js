@@ -107,6 +107,9 @@ document.addEventListener('click',async e=>{
     if(S.sheet)closeSheet();
     if(!tid&&ctlTwice(c.key,S.held))return;  // B851b: the same press, still pending, is not sent again
     outbox(rq.name,rq.args,{ctl:c.key+':'+tid,say:need?`${tid} · answered “${text}”`:c.label+(tid?` ${tid}`:''),...(c.where==='need'?{need:tid}:c.where==='concept'?{concept:tid}:c.where==='shelved'?{shelved:tid}:{})});return}  // F124: through the outbox
+  if(x=q('[data-optsel]')){S.optSel={...(S.optSel||{}),[x.dataset.optsel]:+x.dataset.o};render(true);return}  // F605
+  if(x=q('[data-optmore]')){S.optMore={...(S.optMore||{}),[x.dataset.optmore]:true};render(true);return}  // F605
+  if(x=q('[data-optmenu]')){const k=x.dataset.optmenu;S.optMenu={...(S.optMenu||{}),[k]:!(S.optMenu||{})[k]};render(true);return}  // F605
   if(x=q('[data-framepage]')){S.framePage=x.dataset.framepage;render(true);return}  // F557
   if(x=q('[data-framepageclose]')){S.framePage=null;render(true);return}  // F557
   if(x=q('[data-framefull]')){const k=x.dataset.framefull;S.frameFull={...(S.frameFull||{}),[k]:!(S.frameFull||{})[k]};render(true);return}  // F463

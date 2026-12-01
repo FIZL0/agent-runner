@@ -89,9 +89,16 @@ a chat's message box (inside `.main.term`). A session draws its own text with tt
   its field; then one Done (`.pri`), all in the body. A confirm question takes Done's place (Yes, send it / No). There
   are no plain answers on its card or sheet and no reply box: Later, Chat and Drop stand at the foot (`.askfoot.end`),
   not sticky, so they never cover a field.
-- **Concept frame** (`.cframe`, `conceptFrame()`): a concept item's Needs you card shows its options page under the
-  summary, framed from the run page's own copy (`/concept/<K id>`, sandboxed, lazy): the card's width, 60vh, `--r-m`,
-  a `--line` edge. Expand (Shrink once open) gives it the screen's height; Open in claude.ai stands beside it when there is a page there.
+- **Concept frame** (`.cframe.strip`, `conceptFrame()`, F605): a concept item's card shows its options page as a 64px
+  strip, framed from the run page's own copy (`/concept/<K id>`, sandboxed, lazy), `--r-m`, a `--line` edge, with one
+  maximize icon (`.cfmax`) at its top right that opens it full screen; Open in claude.ai is inside the full page.
+  The details sheet shows the same strip. No view buttons under it.
+- **Concept option rows** (`.optrow`, `conceptPickHTML()`, F605): a concept's options are rows, never a wall of
+  buttons: letter (A…Z, then AA, AB), short name on one line, one grey line under it; the recommended one has ★ and a
+  `--warn` left edge. A tap selects a row; one `.pri` button follows it ("Go with B"). At most 4 rows, the recommended
+  and the selected among them, then "Show N more" that opens the rest in place. In the details sheet names wrap in
+  full. Later and Chat are icons, then ⋯ opening Drop and Open. Page headings (Today, Side by side, Recommendation)
+  are never options.
 - **Tools terminal frame** (`.termframe`, F538): the Tools page's terminal sheet shows ttyd's own page: the sheet's
   width, 55vh (32rem at most), `--r-m`, no edge; the key row under it types into its xterm. Without ttyd, the box.
 - **Chat's question under Needs you** (`chatNeedCard()`, `data-k="chatneed:…"`, B832): a `need` card above the filed items: the question in bold (3 lines at most, `ell2`), the chat's name · age small under it, Chat (`data-thread`) at the right; the option buttons in one `.btns` row, the recommended first, `.pri` and "(recommended)"; then one line of an answer field and Send. An option turns the buttons into Sending "the option" with Undo for `QUESTION_HOLD`, as the question card. A ✕ (`data-cndrop`, `.icon`, "Dismiss question") after Chat drops the question: the card goes at once and the run keeps it dropped (`chat_question.drop_need`), so it does not come back (FEATURE1).

@@ -1333,5 +1333,65 @@ def test_decide_frame_f569(tmp: Path) -> None:
     eq(bare, '', 'a DECIDE with no copy draws no frame')
 
 
+PICK_DRIVER = r'''
+const text = require('fs').readFileSync(process.argv[2], 'utf8');
+const cut = (a, b) => text.slice(text.indexOf(a), text.indexOf(b, text.indexOf(a)));
+const S = {snap: {controls: []}, ob: [], optSel: {}, optMore: {}, optMenu: {}};
+const I = {ext: '', dots: '…', clock: 'L', ask: 'C'}, esc = s => String(s), tq = p => p;
+const keys = [...Array(30)].map((_, j) => ({key: 'need_answer' + (j + 1), label: 'A' + j, answer: true}));
+S.snap.controls = [...keys, {key: 'need_later', label: 'Later'}, {key: 'need_chat', label: 'Chat'}, {key: 'need_drop', label: 'Drop'}];
+eval((cut('const controlOf=', '\n') + cut('const ctlBusy=', '\n') + cut('const actBtns=', '\n') + cut('const isAnswer=', '\n')
+  + 'const actSure=()=>"";const needPage=n=>n.url||"";'
+  + cut('const OPT_SHOWN=', '/* F411')).replace(/^const /gm, 'var '));
+const out = {};
+for (const m of [3, 4, 5, 9, 30]) {
+  const n = {id: 'F1', label: 'CONCEPT', url: 'https://x', acts: [...keys.slice(0, m).map(k => k.key), 'need_later', 'need_chat', 'need_drop'],
+    rows: [...Array(m)].map((_, j) => ({name: 'Option ' + j + ' with a long name', line: 'line ' + j, rec: j === m - 1}))};
+  out[m] = conceptPickHTML(n, 0);
+  S.optMore.F1 = true; out[m + 'all'] = conceptPickHTML(n, 0); S.optMore = {};
+  S.optSel.F1 = 1; out[m + 'sel'] = conceptPickHTML(n, 0); S.optSel = {};
+  S.optMenu.F1 = true; out[m + 'menu'] = conceptPickHTML(n, 0); S.optMenu = {};
+}
+console.log(JSON.stringify(out));
+'''
+
+
+def test_concept_option_rows_f605(tmp: Path) -> None:
+    """F605: a concept's options as lettered rows: at most 4, the recommended among them, then Show N more; one main
+    button follows the selected row; Later, Chat and ⋯ (Drop, Open) as icons; page headings are no options."""
+    page = ('<h1>Online play</h1><p>intro</p><h2>Before (today)</h2><p>x</p><h2>The options</h2>'
+            '<h3>A · Team up</h3><p>You and a friend</p><h3>B · Race</h3><p>Same ladder</p><h3>C · Host\'s run</h3><p>Turns</p>'
+            '<h2>Side by side</h2><h2>Recommendation: B</h2><p>why</p>')
+    got = U.concept_page(page)['options']
+    eq([o['name'] for o in got], ['A · Team up', 'B · Race', "C · Host's run"], 'page headings are no options')
+    eq([o['rec'] for o in got], [False, True, False], 'Recommendation: B marks B')
+    plain = U.concept_page('<h1>T</h1><h2>Today</h2><h2>Tabs</h2><h2>Drawer</h2><h2>Side by side</h2>')['options']
+    eq([o['name'] for o in plain], ['Tabs', 'Drawer'], 'unlettered: Today and Side by side are no options')
+    if not shutil.which('node'):
+        print('  (no node here: the option rows test is skipped)')
+        return
+    (tmp / 'driver.js').write_text(PICK_DRIVER, encoding='utf-8')
+    r = subprocess.run(['node', str(tmp / 'driver.js'), str(W.PAGE)], capture_output=True, text=True, timeout=60)
+    check(r.returncode == 0, 'node draws the option rows', r.stderr[-1500:])
+    if r.returncode:
+        return
+    o = json.loads(r.stdout)
+    rows = lambda h: h.count('data-optsel=')  # noqa: E731
+    eq([rows(o[str(m)]) for m in (3, 4, 5, 9)], [3, 4, 4, 4], 'at most 4 rows')
+    check('Show' not in o['3'] and 'Show' not in o['4'], '3 and 4: no Show more', o['4'])
+    check('Show 1 more' in o['5'] and 'Show 5 more' in o['9'], '5 and 9: Show N more', o['9'])
+    for m in (3, 4, 5, 9):
+        h = o[str(m)]
+        check(f'data-o="{m - 1}"' in h and 'optrow on rec' in h and '★' in h, f'{m}: the recommended row shows, selected, starred', h)
+        check(f'Go with {"ABCDEFGHI"[m - 1]}<' in h, f'{m}: the main button follows it', h)
+        check('aria-label="Later"' in h and 'aria-label="Chat"' in h and 'data-optmenu="F1"' in h and '>Drop<' not in h,
+              f'{m}: Later, Chat and More as icons, Drop under More', h)
+        check('>Go with B<' in o[f'{m}sel'], f'{m}: a tap selects B', o[f'{m}sel'])
+        check('>Drop<' in o[f'{m}menu'] and 'Open' in o[f'{m}menu'], f'{m}: More holds Drop and Open', o[f'{m}menu'])
+    eq(rows(o['9all']), 9, 'Show more draws them all')
+    check('<b class="olt">AA</b>' in o['30all'] and '<b class="olt">AD</b>' in o['30all'], 'letters go on past Z', o['30all'])
+    check('Go with AD<' in o['30'], 'the 30th is AD', o['30'])
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569)]))
+    raise SystemExit(report([in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569), in_tmp(test_concept_option_rows_f605)]))

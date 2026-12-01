@@ -235,8 +235,9 @@ def test_extras(tmp: Path) -> None:
     snap = W.with_extras({'concepts': [{'id': 'K5', 'concept': 'K5', 'copy': str(copy)},
                                        {'id': 'K6', 'concept': 'K6', 'copy': ''}]})
     eq(snap['machine'], W.socket.gethostname(), "the machine's name")
-    eq(snap['concepts'][0]['options'], [{'name': 'A: tabs', 'rec': False}, {'name': 'B: drawer (recommended)', 'rec': True},
-                                        {'name': 'C: cards', 'rec': False}], 'a button per option, the recommended marked')
+    eq(snap['concepts'][0]['options'], [{'name': 'A: tabs', 'rec': False, 'line': 'x'},
+                                        {'name': 'B: drawer (recommended)', 'rec': True, 'line': 'y'},
+                                        {'name': 'C: cards', 'rec': False, 'line': ''}], 'a button per option, the recommended marked')
     eq(snap['concepts'][1]['options'], [], 'no copy: no option buttons (Chat and View still)')
 
 

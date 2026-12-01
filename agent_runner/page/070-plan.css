@@ -30,5 +30,16 @@
 /* F463: a concept item's options page framed in its Needs you card: the card's width, about 60vh, Expand to the screen */
 .cframe{display:grid;gap:var(--s2);min-width:0} .cframe iframe{width:100%;height:60vh;border:1px solid var(--line);border-radius:var(--r-m);background:var(--bg)}
 .cframe.full iframe{height:calc(100dvh - 120px)}
+/* F605: the page as a small strip, its maximize icon at the top right; options as lettered rows */
+.cframe.strip{position:relative;display:block} .cframe.strip>iframe{height:64px;pointer-events:none}
+.cframe.strip .cfmax{position:absolute;top:var(--s1,4px);right:var(--s1,4px);background:var(--bg);border:1px solid var(--line)}
+.cfpage .cfext{position:absolute;bottom:calc(env(safe-area-inset-bottom) + var(--s2));right:var(--s2);background:var(--bg)}
+.optrows{display:grid;gap:var(--s1,4px);margin-top:var(--s2)}
+.optrow{display:flex;align-items:center;gap:var(--s2);min-height:var(--tap);padding:var(--s1,4px) var(--s2);border:1px solid var(--line);border-left-width:3px;border-radius:var(--r-m);background:none;color:var(--fg);text-align:left;cursor:pointer;min-width:0;font:inherit}
+.optrow .grow{display:grid;min-width:0} .optrow .olt{flex:none;width:2.2em}
+.optrow.rec{border-left-color:var(--warn)} .optrow.on{background:var(--bubble);border-color:var(--fg)} .optrow.rec.on{border-left-color:var(--warn)}
+.optrow .ostar{color:var(--warn);flex:none} .optrow.optmore{justify-content:center;color:var(--muted)}
+#sheet .optrow .ell{white-space:normal;overflow:visible}
+.optgo{align-items:center}
 /* F516: Concepts' History fold, its rows grayed */
 .chist>summary{cursor:pointer;list-style:none} .chist>summary::-webkit-details-marker{display:none} .card.past{opacity:.6}

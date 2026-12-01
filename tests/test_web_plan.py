@@ -906,9 +906,10 @@ def test_concept_full_page_f557(tmp: Path) -> None:
     r = subprocess.run(['node', '-e', js], capture_output=True, text=True, timeout=60)
     check(r.returncode == 0, 'node runs conceptFrame', r.stderr[-500:])
     card, open_, shut = json.loads(r.stdout)
-    check('data-framepage="F1">Full page<' in card and '>Expand<' in card and 'Open in claude.ai' in card, 'Full page beside Expand and claude.ai', card)
+    check('data-framepage="F1"' in card and 'Expand' not in card and 'claude.ai' not in card, 'a maximize icon, no Expand (F605)', card)
     check('cfpage' not in card, 'closed at first', card)
     check('class="cfpage"' in open_ and 'data-framepageclose' in open_ and open_.count('<iframe') == 2, 'full page with its X', open_)
+    check('Open in claude.ai' in open_, 'claude.ai inside the full page (F605)', open_)
     eq(shut, card, 'X back to the card')
     # B948: the full page frame is kept over a redraw (so its pictures and videos load) and lets a video go fullscreen
     check('data-keep="cfpage:F1"' in open_, 'full page frame kept over a redraw', open_)

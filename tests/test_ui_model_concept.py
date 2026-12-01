@@ -35,11 +35,11 @@ def test_concept_frame_f463(tmp: Path) -> None:
     r = subprocess.run(['node', '-e', js], capture_output=True, text=True, timeout=60)
     check(r.returncode == 0, 'node runs conceptFrame', r.stderr[-500:])
     card, none, full = json.loads(r.stdout)
-    for want in ('<iframe src="concept/K20?t=tok"', 'sandbox="allow-scripts"', 'loading="lazy"', 'data-framefull="F462"',
-                 '>Expand<', 'Open in claude.ai', 'href="https://claude.ai/x"'):
-        check(want in card, f'the card frames it: {want}', card)
+    for want in ('<iframe src="concept/K20?t=tok"', 'sandbox="allow-scripts"', 'loading="lazy"', 'data-framepage="F462"',
+                 'cframe strip', 'aria-label="Open the options page full screen"'):
+        check(want in card, f'the card frames it as a strip: {want}', card)
+    check('claude.ai' not in card and 'Expand' not in card, 'no view buttons on the strip (F605)', card)
     eq(none, '', 'no page: no frame')
-    check('cframe full' in full and '>Shrink<' in full and 'claude.ai' not in full, 'expanded, no claude.ai page', full)
 
 
 def test_concept_opened_f197a(tmp: Path) -> None:

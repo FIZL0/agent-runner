@@ -58,7 +58,34 @@ function needBtns(n,i,more=''){
     return `<div class="btns">${ansBtns(n)}<button class="btn" data-pitchopen="${i}" aria-expanded="${on}">Not this…</button><button class="btn" data-reviewopen="${i}" aria-expanded="${ask}">Ask…</button>${more}${restBtns(n)}${open(n.url||(n.copy?tq('concept/'+encodeURIComponent(n.id)):''))}</div>${on?foldIn('pitch:'+n.id,pitchNo(n,i)):''}${ask?foldIn('review:'+n.id,reviewAskHTML(n,i,S.reviewAns,S.sure)):''}`}
   if(n.label==='PR')return `<div class="btns">${open(n.url)}</div>`;  // F420: a person merges it on GitHub, and then it clears
   if(n.label==='TOOL')return '';  // F168: nothing to answer, it clears once the tool is back
+  if(n.label==='CONCEPT'&&!needInputs(n).length&&(n.acts||[]).filter(isAnswer).length)return conceptPickHTML(n,i,more);  // F605
   return `<div class="btns">${needInputs(n).length?'':ansBtns(n)}${more}${restBtns(n)}${open(needPage(n))}${n.devices?needDevices(n):''}</div>${actSure(n.acts,n.id)}`;
+}
+/* F605: a concept's options as lettered rows (letter, short name, one grey line; ★ on the recommended one): a tap
+   selects a row and the one main button follows ("Go with B"); at most OPT_SHOWN rows, the recommended and the
+   selected among them, then "Show N more"; Later, Chat and ⋯ (Drop, Open) as icon buttons */
+const OPT_SHOWN=4;
+const optLetter=j=>(j>=26?optLetter(Math.floor(j/26)-1):'')+String.fromCharCode(65+j%26);
+const optShort=s=>String(s||'').replace(/^\s*(?:option\s+)?[A-Z]{1,2}\s*[·:.)\-–—]\s*/i,'').replace(/\s*[(\[—–-]*\s*recommended\s*[)\]]?\s*$/i,'').replace(/\s*★\s*/g,' ').trim()||String(s||'');
+function optRows(n){
+  const ks=(n.acts||[]).filter(isAnswer), as=n.answers||[];
+  return ks.map((k,j)=>{const r=(n.rows||[])[j]||{}, a=as[j]||{};
+    return {key:k,name:optShort(r.name||a.label||(n.labels||{})[k]||''),line:r.line||'',rec:r.rec!=null?!!r.rec:/recommended/i.test(a.label||'')}});
+}
+function conceptPickHTML(n,i,more=''){
+  const rs=optRows(n), id=esc(n.id), rec=rs.findIndex(r=>r.rec), got=(S.optSel||{})[n.id], sel=got!=null&&got<rs.length?got:rec>=0?rec:0;
+  const all=!!(S.optMore||{})[n.id]||rs.length<=OPT_SHOWN, must=[...new Set([rec,sel].filter(w=>w>=0))];
+  let shown=rs.map((r,j)=>j);
+  if(!all){shown=shown.slice(0,OPT_SHOWN);for(const w of must)if(!shown.includes(w)){const at=shown.map((x,p)=>p).reverse().find(p=>!must.includes(shown[p]));shown[at]=w}shown.sort((a,b)=>a-b)}
+  const row=j=>{const r=rs[j];return `<button class="optrow${j===sel?' on':''}${r.rec?' rec':''}" data-optsel="${id}" data-o="${j}" aria-pressed="${j===sel}"><b class="olt">${optLetter(j)}</b><span class="grow"><span class="ell oname">${esc(r.name)}</span>${r.line?`<span class="small ell">${esc(r.line)}</span>`:''}</span>${r.rec?'<span class="ostar" aria-label="recommended">★</span>':''}</button>`};
+  const left=rs.length-shown.length, s=rs[sel]||{};
+  const rest=(n.acts||[]).filter(k=>!isAnswer(k)), ic={need_later:['clock','Later'],need_chat:['ask','Chat']};
+  const icons=rest.filter(k=>ic[k]&&controlOf(k)).map(k=>`<button class="icon${ctlBusy(k,n.id)?' busy':''}" data-ctl="${esc(k)}" data-tid="${id}" aria-label="${esc(ic[k][1])}" title="${esc(ic[k][1])}">${I[ic[k][0]]||''}</button>`).join('');
+  const page=needPage(n), menuOn=!!(S.optMenu||{})[n.id], other=rest.filter(k=>!ic[k]);
+  const menu=other.length||page?`<button class="icon" data-optmenu="${id}" aria-expanded="${menuOn}" aria-label="More" title="More">${I.dots}</button>`:'';
+  const fold=menuOn?`<div class="btns tight" data-k="optmenu:${id}">${actBtns(other,n.id,n.labels)}${page?`<a class="btn" href="${esc(page)}" target="_blank" rel="noopener">Open ${I.ext}</a>`:''}</div>`:'';
+  return `<div class="optrows" role="group" aria-label="Its options">${shown.map(row).join('')}${left>0?`<button class="optrow optmore" data-optmore="${id}">Show ${left} more</button>`:''}</div>
+    <div class="btns optgo"><button class="btn pri${ctlBusy(s.key,n.id)?' busy':''}" data-ctl="${esc(s.key||'')}" data-tid="${id}">Go with ${optLetter(sel)}</button>${more}<span class="grow"></span>${icons}${menu}</div>${fold}${actSure(n.acts,n.id)}`;
 }
 /* F411: an item's page: its link, or the run page's own copy of a pick sheet with no claude.ai page */
 const needPage=n=>n.url||(n.page?tq(n.page):'');
@@ -160,7 +187,7 @@ function needSheet(){
   const n=needOf(S.sheetArg);if(!n)return '';
   const i=S.snap.needs.indexOf(n), d=needD(n), big=d.shots[S.askShot], rep=needReplies(n), f=askField(n.id), said=S.giveSaid&&S.giveSaid.id===n.id?S.giveSaid:{}, secure=window.isSecureContext!==false;
   const body=big?`<button class="shotbig" data-shotclose aria-label="Back to the details"><img src="${esc(shotUrl(big))}" alt="${esc(big.caption||'Picture')}"></button>${big.caption?`<p class="small">${esc(big.caption)}</p>`:''}`
-    :`${needBody(n,shotUrl,giveHTML(n,{secure,...said,done:giveDone(n,said,secure)}),S.askFold.text,I.chev)}${needPage(n)?`<a class="asklink" href="${esc(needPage(n))}" target="_blank" rel="noopener">Its page ${I.ext}</a>`:''}${askTask(n.id)?askWhyFold(n.id)+(needText(n)?'':askFold('task','Full task',(S.askText||{})[n.id])):''}`;
+    :`${needBody(n,shotUrl,giveHTML(n,{secure,...said,done:giveDone(n,said,secure)}),S.askFold.text,I.chev)}${n.frame&&typeof conceptQuestionHTML==='function'?conceptQuestionHTML(n,''):needPage(n)?`<a class="asklink" href="${esc(needPage(n))}" target="_blank" rel="noopener">Its page ${I.ext}</a>`:''}${askTask(n.id)?askWhyFold(n.id)+(needText(n)?'':askFold('task','Full task',(S.askText||{})[n.id])):''}`;
   const foot=needInputs(n).length?`<div class="askfoot end" data-k="askfoot">${needBtns(n,i)}</div>`:n.label==='TOOL'||n.label==='PR'?'':`<div class="askfoot" data-k="askfoot"><input class="fld" data-f="${esc(f)}" aria-label="${rep?'Your reply':'A note with your answer'}" placeholder="${rep?'Your reply':'Add a note (optional)'}" autocomplete="off">${needBtns(n,i,rep?`<button class="btn ${answerOpts(n).length?'':'pri'}" data-reply="${esc(n.id)}">Reply</button>`:'')}</div>`;
   return `<div class="asktop"><div class="grow"><h2>${needHead(n)}</h2>${needTitle(n)?`<div class="small">${esc(needTitle(n))}</div>`:''}</div>${big?'<button class="btn" data-shotclose>Back</button>':'<button class="btn" data-closesheet>Close</button>'}</div>
     <div class="small">${askChip(n,S.snap.kinds)?askChip(n,S.snap.kinds)+' ':''}<span class="asklab">${esc(needLab(n))}</span>${n.age?` · ${esc(n.age)}`:''}${askChip(n)?'':` · ${esc(n.id)}`}</div><div class="askbody">${body}</div>${foot}`;
