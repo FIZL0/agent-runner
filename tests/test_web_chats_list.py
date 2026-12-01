@@ -122,7 +122,7 @@ const env = {S: {snap: {sessions: ['c1', 'c2', 'c3'].map(n => ({name: n, title: 
 const known = new Proxy(env, {has: () => true, get: (t, k) => k === Symbol.unscopables ? undefined : k in t ? t[k] : k in globalThis ? globalThis[k] : () => ''});
 env.env = env;
 new Function('known', 'env', 'with (known) {' + logic + slice('/* F118: a chat row:', 'function chatBar(') + slice('/* F118: a delete is final', 'const card=')
-  + 'let tapped={n:"",at:0};' + slice("document.addEventListener('click',async e=>{", "document.addEventListener('submit'")
+  + slice("document.addEventListener('click',async e=>{", "document.addEventListener('submit'")
   + slice("document.addEventListener('keydown',e=>{\n", "/* B188: a soft keyboard's") + slice('let noClick=false;', '/* F83: a press')
   + 'env.row=chatRow;env.settle=rowSettle;env.ren=startRename;env.save=saveRename;env.final=finalDelete}')(known, env);
 const S = env.S, out = {}, row = n => env.html.split('\n').find(h => h.includes(`data-k="chat:${n}"`));
@@ -209,7 +209,8 @@ const key = (k, sel) => on.false.keydown.forEach(f => f({key: k, preventDefault(
 start('c1'); out.open = [box(), row('c1')];
 tap(['[data-rencancel]']); out.cancel = [box(), sent.length, row('c1').includes('>c1<'), S.drawer];
 start('c1'); thread('c2'); out.other = [box(), sent.length, S.thread];
-start('c1'); S.drawer = false; thread('c2'); clock += 100; S.drawer = false; thread('c2'); out.twice = [box(), S.f.ren, sent.length]; S.drawer = true;
+start('c1'); S.drawer = false; thread('c2'); clock += 100; S.drawer = false; thread('c2'); out.twice = [box(), sent.length, S.thread]; S.drawer = true;
+start('c1'); S.ren = null; env.render(); out.pencil = [row('c2').includes('class="ren" data-ren="c2"'), row('c2').includes('Double-click'), tap(['[data-ren]'], {ren: 'c2'}), box()];
 start('c1'); tap(['.renform']); tap(['[data-f="ren"]']); env.render(); out.inside = [box(), S.f.ren];
 start('c1'); env.openReal('c3'); out.switcher = [box(), sent.length, S.thread];
 start('c1'); env.openReal('c1'); out.same = box();
@@ -238,7 +239,8 @@ def test_rename_cancel_f446(tmp: Path) -> None:
     check('type="button" data-rencancel aria-label="Cancel rename"' in o['open'][1] and '<i>x</i>' in o['open'][1], 'it has a Cancel button', o['open'][1])
     eq(o['cancel'], [gone, 0, True, True], 'Cancel closes it, keeps the old name and the drawer, sends nothing')
     eq(o['other'], [gone, 0, 'c2'], 'one press on another chat cancels and opens it')
-    eq(o['twice'], [['c2', 1], 'c2', 0], 'a double-click on another chat moves the rename to it')
+    eq(o['twice'], [gone, 0, 'c2'], 'F596: a double-click on another chat only opens it')
+    eq(o['pencil'][:2] + o['pencil'][3:], [True, False, ['c2', 1]], 'F596: the pencil button beside pin opens the rename form')
     eq(o['inside'], [kept, 'New name'], 'a press inside the row or a redraw keeps it')
     eq(o['switcher'], [gone, 0, 'c3'], 'another chat opened any other way cancels it')
     eq(o['same'], kept, 'its own chat opened does not')
