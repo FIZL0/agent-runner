@@ -208,6 +208,7 @@ def run_version() -> str:
 
 
 STATE_LOCK = threading.Lock()  # B850a: the loop and stop_now.watch's key taking both write STATE
+TRIED: list[set] = [set()]  # B968: the run's tried set, for STATE's 'tried' (status keeps them out of can start now)
 
 
 def write_state(running: dict, held=()) -> None:
@@ -233,6 +234,7 @@ def write_state(running: dict, held=()) -> None:
                                    'slots': SLOTS, 'running': work, 'since': since, 'merging': merging, 'usage': use,
                                    'resets': resets, 'force_ids': sorted(cap_hold.FORCE_IDS),  # F468
                                    'spend': {n: SPENT[n] for n in work if n in SPENT},  # F103
+                                   'tried': sorted(TRIED[0]),  # B968
                                    'idle': IDLE[0], 'paused': PAUSED[0], 'stopping': stopping(),
                                    'forced': FORCED[0], 'power': POWER, 'version': run_version(),
                                    'agent_problem': agent_problem(C), 'no_settings': bool(no_settings(C))}),  # B764b, F178
@@ -825,6 +827,7 @@ class Run:
         self.running: dict[int, tuple] = {}
         self.procs: dict[int, tuple] = {}
         self.tried: set[str] = set()
+        TRIED[0] = self.tried  # B968: the same set object, so STATE shows it as it grows
         self.closed: set[str] = set()  # see retry_reopened
         self.idle_said, self.idle_at = False, 0.0
         self.free_at = {n: dt.datetime.min for n in range(1, slots + 1)}
