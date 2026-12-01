@@ -161,7 +161,7 @@ function talkSession(sessions,remembered,old){
   if(remembered==='new')return '';
   const live=(sessions||[]).filter(s=>/^c\d+$/.test(s.name)&&s.state==='live');
   const r=live.find(s=>s.name===remembered);if(r)return r.name;
-  const t=live.find(s=>s.title==='Talk'&&!(old||[]).includes(s.name));return t?t.name:'';
+  const t=live.find(s=>/^Talk(: |$)/.test(s.title||'')&&!(old||[]).includes(s.name));return t?t.name:'';
 }
 /* C55b: settings asked about as a question while neither the project nor this device sets them (listed by key); the answer is
    saved by the usual Save. `drafted(k)`: an answer on its way (drafted or saved but not read back yet) */
