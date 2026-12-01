@@ -705,10 +705,23 @@ def waiting_ok() -> list[tuple]:
         if not C.todo.exists():
             return []
         stamps = P.asked_at(C.todo)
-        return [(*a, stamps.get(a[1], '')) for a in P.asks(C.todo, all=True)] + pitch.rows(C) + \
+        out = [(*a, stamps.get(a[1], '')) for a in P.asks(C.todo, all=True)] + pitch.rows(C) + \
             pr_rows.asks(C) + shared_tools.asks(C) + until_watch.asks(C) + ready.asks(C, all=True) + _outcome_asks()  # F427c, F445b, F570
     except (OSError, SystemExit):
         return []
+    return unsettled(out)
+
+
+def unsettled(waiting: list) -> list:
+    """B963: `waiting` without the items about a task the plan has dropped (DONE.md ticks it '— dropped'): a stale
+    blocked copy left in TODO.md, its text still saying BLOCKED:/DECIDE:, needs no one, and Drop refuses it."""
+    try:
+        text = C.done.read_text(encoding='utf-8')
+    except (OSError, AttributeError):
+        return waiting
+    dropped = {m.group(3).rstrip('.') for l in text.splitlines()
+               if ' — dropped' in l and (m := P.ITEM.match(l)) and not m.group(1) and m.group(2) == 'x'}
+    return [w for w in waiting if w[1] not in dropped]
 
 
 def _outcome_asks() -> list:
