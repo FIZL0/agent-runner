@@ -60,3 +60,34 @@ function dictate(){
 }
 /* F115: a chat's terminal colours are the run app's own tokens */
 const TERM={mode:''};
+/* B962: Talk's own mic stream (talkMicKeep): asked for once, in the press that opens Talk or presses the mic, and kept
+   until Talk is left or hidden; soundAs keeps play-and-record while it is held */
+const TALKMIC={stream:null,asking:null,timer:0};
+const talkMicShown=()=>!document.hidden&&S.view==='talk'&&!S.thread&&S.sheet!=='mictest';
+const talkMicCan=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+function talkMicOpen(soon){
+  if(!talkMicKeep(soon||talkMicShown(),TS.way,!!SR,talkMicCan())||TALKMIC.asking)return;
+  const s=TALKMIC.stream;
+  if(s&&s.getAudioTracks().some(t=>t.readyState==='live'))return;
+  if(s)talkMicFree();
+  soundAs('play-and-record');
+  const p=TALKMIC.asking=navigator.mediaDevices.getUserMedia({audio:true}).then(st=>{
+    if(TALKMIC.asking===p)TALKMIC.asking=null;
+    TALKMIC.stream=st;if(TK.trail)micLog('Talk mic kept open');
+    setTimeout(talkMicLook,soon?REC_COMES:0);
+  },e=>{if(TALKMIC.asking===p)TALKMIC.asking=null;if(TK.trail)micLog(`Talk mic not kept open: ${(e&&e.name)||e}`)});
+}
+function talkMicLook(){
+  clearTimeout(TALKMIC.timer);
+  if(!TALKMIC.stream)return;
+  if(!talkMicKeep(talkMicShown(),TS.way,!!SR,true))return talkMicFree();
+  TALKMIC.timer=setTimeout(talkMicLook,1000);
+}
+function talkMicFree(){
+  const s=TALKMIC.stream;TALKMIC.stream=null;clearTimeout(TALKMIC.timer);
+  if(s)for(const t of s.getTracks())try{t.stop()}catch(e){}
+  soundAs('playback');
+}
+document.addEventListener('pointerdown',e=>{const t=e.target&&e.target.closest;if(!t)return;
+  if(e.target.closest('[data-mic]'))talkMicOpen();else if(e.target.closest('[data-view="talk"]'))talkMicOpen(true)},true);
+document.addEventListener('visibilitychange',()=>talkMicLook());
