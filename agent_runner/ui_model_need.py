@@ -345,3 +345,62 @@ def answer(tid: str, text: str, button: bool = False, note: str = '') -> dict:  
 
 
 ACTIONS['answer'] = answer
+
+
+# --- F611: goal tasks held for a person's OK (goal_loop.held_cards / held_rows) -------------------------------
+
+_needs_rows_plain = needs_rows
+
+
+def goal_held_needs() -> list[dict]:
+    """F611: a Needs you item per goal task held for a person's OK, with its Merge and Not yet buttons."""
+    from agent_runner import asks
+    out = []
+    for c in asks.goal_held_cards():
+        row = {'label': 'DECIDE', 'id': c['id'], 'concept': '', 'title': f'goal {c["goal"]}', 'what': c['what'],
+               'url': '', 'ask': c['what'], 'ask_short': c['what'], 'age': '', 'detail': '', 'goal_held': c['goal'],
+               'options': list(c['answers'])}
+        row['answers'] = [{'label': a, 'value': a} for a in c['answers']]
+        out.append(row)
+    return out
+
+
+def needs_rows(waiting, now: dt.datetime) -> tuple[list[dict], list[dict]]:  # noqa: F811 - F611: held goal tasks too
+    needs, concepts = _needs_rows_plain(waiting, now)
+    have = {n['id'] for n in needs}
+    return needs + [r for r in goal_held_needs() if r['id'] not in have], concepts
+
+
+def goal_held_rows() -> list[dict]:
+    """F611: the goal tasks held for a person's OK, for the run page (`goal_loop.held_rows`); [] when unreadable."""
+    try:
+        from agent_runner import asks, goal_loop
+        return goal_loop.held_rows(asks.C.notes())
+    except Exception:  # noqa: BLE001 - no notes or goals: none held
+        return []
+
+
+_snapshot_plain = snapshot
+
+
+def snapshot(*a, **kw) -> dict:  # noqa: F811 - F611: the held goal tasks on the run page
+    out = _snapshot_plain(*a, **kw)
+    out['goal_held'] = goal_held_rows()
+    return out
+
+
+_answer_goal_plain = answer
+
+
+def answer(tid: str, text: str, button: bool = False, note: str = '') -> dict:  # noqa: F811
+    """F611: Merge or Not yet on a held goal task's card goes to `asks.answer_goal_held`; every other answer as
+    before."""
+    if button and tid in {r['task'] for r in goal_held_rows()}:
+        from agent_runner import asks
+        said = asks.answer_goal_held(tid, text)
+        merged = text.strip().casefold() == 'merge'
+        return {'ok': True, 'code': 0, 'out': said, 'said': said, 'argv': [], **({'gone': tid} if merged else {})}
+    return _answer_goal_plain(tid, text, button, note)
+
+
+ACTIONS['answer'] = answer
