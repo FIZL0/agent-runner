@@ -111,6 +111,11 @@ function standHTML(n){
   return `<div class="standrows" style="font-size:${size}px;--hw:${c.cw}px;--hcell:${c.cell}px;letter-spacing:${c.ls.toFixed(4)}px">${pastLines(said,c.cols).map(l=>`<div>${l.h}</div>`).join('')}</div>`;
 }
 addEventListener('resize',()=>{if(!$('feedstand').hidden)feedSkin()});
+/* B950: the chat's room changed size (a desktop window made narrower or wider): once the frame has fitted its terminal
+   and the session drew for it, its screen is read again, so the frame's place comes from the new screen, not the old */
+let feedResizeT=0;
+function feedResized(){clearTimeout(feedResizeT);feedResizeT=setTimeout(()=>{feedResizeT=0;if(FD.shown&&FD.drawn)feedSee();else if(FD.shown)feedPlace()},300)}
+if(window.ResizeObserver&&document.querySelector('.main'))new ResizeObserver(feedResized).observe(document.querySelector('.main'));
 /* each draw: the frame for the chat that is open, or its state in the body */
 function feedDraw(n){
   const moved=(n||'')!==FD.n;
