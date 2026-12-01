@@ -381,8 +381,44 @@ def test_d_deletes():
     has(JS, r"\['D','delete'\]", 'F599: the key bar names D')
 
 
+TYPE_DRIVER = r"""<script>(async()=>{const out={},wait=ms=>new Promise(r=>setTimeout(r,ms||50)),one=s=>document.querySelector(s);try{
+uiSet('layout','lazy');takeSnap(JSON.parse(JSON.stringify(FAKE)));S.thread='c1';render(true);await wait();
+FD.n='c1';FD.shown=true;FD.foot=null;FD.whole=false;FD.live={ok:true,ask:FAKE.asks.real,tasks:[]};one('.main').classList.add('sess');QN.back=0;render(true);await wait();
+out.card=!!one('#dock .qcard:not(.qmin)');
+const t=one('[data-in]');LZ.want=true;t.focus();
+t.dispatchEvent(new KeyboardEvent('keydown',{key:'h',bubbles:true,cancelable:true}));t.value+='h';t.dispatchEvent(new Event('input',{bubbles:true}));await wait(200);
+const b=one('[data-in]');out.v=b.value;out.f=document.activeElement===b;
+}catch(e){out.error=String(e.stack||e)}const p=document.createElement('pre');p.id='out';p.textContent=JSON.stringify(out);document.body.appendChild(p)})()</script>"""
+
+
+def test_first_letter_kept_on_decide():
+    """B947: in lazyrunner, the first letter typed while a DECIDE card is open lands in the box (the card's shrink drew the box again from its stored draft)."""
+    chrome = next(filter(None, map(shutil.which, ('chromium', 'chromium-browser', 'google-chrome'))), None)
+    if not chrome:
+        print('  (no Chromium here: the page check is skipped)')
+        return
+    import tempfile
+    import test_web_question_long as L
+    html = re.sub(r'<link rel="stylesheet" href="https[^>]*>', '', W.page_html().decode())
+    snap = json.dumps(L.snapshot()).replace('&', '&amp;').replace('"', '&quot;')
+    html = html.replace('<head>', '<head>' + L.STUB.replace('<script>', f'<script data-snap="{snap}">', 1), 1).replace('</body>', TYPE_DRIVER + '</body>', 1)
+    with tempfile.TemporaryDirectory() as tmp:
+        f = Path(tmp) / 'type.html'
+        f.write_text(html, encoding='utf-8')
+        r = subprocess.run([chrome, '--headless', '--no-sandbox', '--disable-gpu', '--window-size=1400,800', f'--user-data-dir={tmp}/chrome',
+                            '--virtual-time-budget=10000', '--dump-dom', f.as_uri()], capture_output=True, text=True, encoding='utf-8', timeout=120)
+    m = re.search(r'<pre id="out">(.*?)</pre>', r.stdout, re.S)
+    check(m, 'B947: Chromium runs the page', r.stderr[-800:])
+    if not m:
+        return
+    o = json.loads(m.group(1).replace('&quot;', '"').replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&'))
+    check('error' not in o, 'B947: the page runs to its end', o.get('error'))
+    check(o.get('card'), 'B947: the DECIDE card is open before typing', o)
+    eq((o.get('v'), o.get('f')), ('h', True), 'B947: the first letter typed lands in the box, which keeps the focus')
+
+
 def main() -> int:
-    return report([test_d_deletes, test_n_new_chat, test_box_kept_on_popup, test_ui_sheet_opens, test_box_kept_on_decide, test_insert_mode_kept, test_sheets_above_key_bar, test_mode_keys_on_chat, test_terminal_follows_theme, test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
+    return report([test_first_letter_kept_on_decide, test_d_deletes, test_n_new_chat, test_box_kept_on_popup, test_ui_sheet_opens, test_box_kept_on_decide, test_insert_mode_kept, test_sheets_above_key_bar, test_mode_keys_on_chat, test_terminal_follows_theme, test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
 
 
 if __name__ == '__main__':
