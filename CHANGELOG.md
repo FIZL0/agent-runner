@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a chat's DECIDE the person passed by with a new topic no longer vanishes; it is filed under Needs you with the chat's next question, and a later pick of its option still settles it (B965).
 - Added: a Goals section on the run app's Home: the Goal button starts a goal from its text, and each open goal is listed with its tasks (`web_goal.py`: goal_new, goal_list) (F606b)
 - Fixed: Talk keeps one mic stream open, and the audio session in play-and-record, from the press that opens Talk until it is left, so cutting off a spoken reply on iPhone Safari no longer asks for mic access again (B962)
 - Added: a new chat with no message yet shows in the Chats list as a Draft row with its model, and + Chat always makes another new chat (F607)

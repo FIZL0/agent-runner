@@ -225,6 +225,28 @@ def test_option_tap_b925(tmp: Path) -> None:
     eq(len(O.take_notes('c2')), 1, 'the answer note waits for the next turn')
 
 
+ASK_B = 'Here is the background.\n\nDECIDE: Which court? [Clay (recommended) / Grass]'
+
+
+def test_passed_by_b965(tmp: Path) -> None:
+    """A DECIDE the person passes by with a new topic stays open: filed with the next one; picking its option settles it."""
+    from agent_runner import control_settled as Z
+    fake_run(tmp)
+    rows = [you('hi'), say(ASK, 'u1'), you('add a 3D court background'), say(ASK_B, 'u3')]
+    eq(Q.ask(rows)['id'], 'u3', 'the last question is the open one')
+    eq([a['id'] for a in Q.passed_by(rows)], ['u1'], 'the first is passed by, still open')
+    with mock.patch.object(Q, 'needs', lambda sid: {}):
+        have, asks = Z.to_file(rows, 's1', 'Which court? [Clay (recommended) / Grass]')
+    eq(have, [], 'none filed yet')
+    eq([(a['id'], x) for a, x in asks], [('u1', 'Which look? [Full (recommended) / Small / No change]'),
+                                         ('u3', 'Which court? [Clay (recommended) / Grass]')], 'both are filed')
+    eq([a['id'] for a in Q.passed_by(rows + [you('Full, please'), say('ok')])], ['u3'],
+       'a later pick of its option settles it (the court one it passed by stays)')
+    eq(Q.passed_by([you('hi'), say(ASK), you('Small'), say(ASK_B)]), [], 'an answer is no pass-by')
+    eq(Q.passed_by([you('hi'), say(ASK), you('yes, go')]), [], 'a yes answers it')
+
+
 if __name__ == '__main__':
     raise SystemExit(report([in_tmp(test_options), in_tmp(test_whole_b840), in_tmp(test_none), in_tmp(test_subagent), in_tmp(test_live),
-                             in_tmp(test_about), in_tmp(test_about_live), in_tmp(test_about_words), in_tmp(test_after_named_b891), in_tmp(test_option_tap_b925)]))
+                             in_tmp(test_about), in_tmp(test_about_live), in_tmp(test_about_words), in_tmp(test_after_named_b891), in_tmp(test_option_tap_b925),
+                             in_tmp(test_passed_by_b965)]))

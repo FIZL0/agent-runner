@@ -330,3 +330,46 @@ def drop_need(chat: str = '', id: str = '') -> dict:  # noqa: A002 - the page's 
     ids = [x for x in dropped_needs() if x != key] + [key]
     state.C.notes(DROPPED).write_text(json.dumps(ids[-DROPPED_KEEP:]), encoding='utf-8')
     return {'ok': True, 'code': 0, 'out': f'dropped {chat} question', 'argv': []}
+
+
+YES_NO = re.compile(r"^\W*(yes|yeah|yep|no|nope|ok|okay|sure|go|do it|agreed|fine|recommended|either|neither|both)\b", re.I)
+
+
+def answers(a: dict, text: str) -> bool:
+    """B965: does a person's message `text` answer question `a` (`ask_of`)? It names one of its options, says yes or
+    no (or go, ok…) first, or names the question as the one it answers (`answer_to`)."""
+    t = (text or '').strip()
+    if (n := answer_to(t)) is not None:
+        return re.sub(r'\s*\[[^\]]*\]$', '', n).strip() == a['question'].strip()
+    low = t.lower()
+    if YES_NO.match(low):
+        return True
+    names = [str(o.get('name') or '').strip().lower() for o in a.get('options') or []]
+    return any(n and re.search(r'(?<!\w)' + re.escape(n) + r'(?!\w)', low) for n in names)
+
+
+def passed_by(rows, bare: bool = True) -> list[dict]:
+    """B965: the questions earlier answers in transcript entries `rows` ended on that the person's next message passed
+    by (a new topic: no option named, no yes or no) and no later message answered: still open, for Needs you.
+    The question `ask` leaves open is not among them."""
+    from agent_runner.control import message_text, person_turn
+    from agent_runner.feed import queued_message
+    seg: list = []
+    out: list[dict] = []
+    for d in rows:
+        if not isinstance(d, dict) or d.get('isSidechain'):
+            continue
+        d = queued_message(d) or d
+        if d.get('type') == 'user' and person_turn(d) and not _about(d):
+            text = message_text(d)
+            if text.startswith('[Request interrupted'):
+                seg.append(d)
+                continue
+            out = [a for a in out if not answers(a, text)]
+            a = _ends_on(seg, bare)[1]
+            if a and not answers(a, text) and all(a['id'] != x['id'] for x in out):
+                out.append(a)
+            seg = []
+        seg.append(d)
+    now = ask(rows, bare)
+    return [a for a in out if not (now and now['id'] == a['id'])]

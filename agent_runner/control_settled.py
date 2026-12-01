@@ -580,6 +580,11 @@ def to_file(rows: list, sid: str, q: str) -> tuple[list[str], list[tuple[dict | 
     from agent_runner import chat_question
     ask = chat_question.ask(rows)
     asks = several_questions(rows, ask or chat_question.ask(rows, bare=True)) or [(ask, q)]
+    asks = [(a, x) for a, x in asks if a or x]
+    for a in chat_question.passed_by(rows):  # B965: a question the person passed by with a new topic stays open
+        if all(not b or b['id'] != a['id'] for b, _ in asks):
+            line = chat_question.need_lines([{'chat': '', **a}])[0][len(' - '):]
+            asks.insert(0, (a, line))
     waits = chat_question.needs(sid) if any(a for a, _ in asks) else {}
     have = [t for a, _ in asks if a and (t := waits.get(a['id']))]
     return have, [(a, x) for a, x in asks if not (a and waits.get(a['id']))]
