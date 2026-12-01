@@ -360,6 +360,8 @@ def test_concepts_view(tmp: Path) -> None:
     for gone in ('data-kadd', 'kform', '[data-kin]', 'newConceptReq', 'growKin', 'S.kOpen', 'S.kText', 'S.kSaid', 'x.kq'):
         check(gone not in app, f'the inline new concept box is gone: {gone}')
     plan = app.split('function planHTML(){', 1)[1].split('\n}', 1)[0]
+    check('filter(c=>!c.history&&!c.building).length' in app,
+          'B951: an approved concept being built (and a History row) lights no Concepts badge')
     check('concept' not in plan.lower(), 'the Plan view lists no concepts', plan)
     if not shutil.which('node'):
         print('  (no node here: the Concepts view script test is skipped)')
