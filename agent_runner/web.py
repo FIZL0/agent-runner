@@ -82,6 +82,7 @@ from agent_runner import web_scheduled  # noqa: F401  F595: its actions join U.A
 from agent_runner import speech_install  # F521
 from agent_runner import passkey  # F528
 from agent_runner import access  # F525a
+from agent_runner import web_goal  # noqa: F401  F606b: goal_new and goal_list join U.ACTIONS
 from agent_runner import web_review  # noqa: F401  F444c: pitch_ask and pitch_better join U.ACTIONS
 
 # C45: the code is in files by area, each run in this module's own namespace in this order (the names are one
@@ -206,6 +207,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, web_push.SW_JS, 'text/javascript; charset=utf-8')
         if path == '/push/key':  # F524: the public half only
             return self.send(200, json.dumps({'ok': True, 'key': self.server.pusher().public()}))
+        if path == '/goals':  # F606b: Home's Goals list, read without an action
+            return self.send(200, json.dumps(web_goal.goal_list(), ensure_ascii=False))
         if path == '/snapshot':
             return self.send(200, self.server.snaps.get())
         if path == '/events':

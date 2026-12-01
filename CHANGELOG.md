@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a Goals section on the run app's Home: the Goal button starts a goal from its text, and each open goal is listed with its tasks (`web_goal.py`: goal_new, goal_list) (F606b)
 - Fixed: Talk keeps one mic stream open, and the audio session in play-and-record, from the press that opens Talk until it is left, so cutting off a spoken reply on iPhone Safari no longer asks for mic access again (B962)
 - Added: a new chat with no message yet shows in the Chats list as a Draft row with its model, and + Chat always makes another new chat (F607)
 - Fixed: a control session's DECIDE under Needs you leaves it once the item it names (by id or concept page link) is approved, answered, changed, shelved or dropped, and `plan confirm/shelve cN` settles the chat questions `needs` lists for cN, a confirm's words sent to the chat as its answer (B958)
