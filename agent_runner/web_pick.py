@@ -103,6 +103,44 @@ def pick_base(tid: str, https=None) -> str:
     return pick_link(base, tid, pick_code(tid)) if (base := https_base(https)) else ''
 
 
+def pick_links(tid: str, options: list[str], https=None) -> list[str]:
+    """F614: one link per option of concept `tid`, for its page's option buttons ([] with no https address)."""
+    if not (base := https_base(https)):
+        return []
+    code = pick_code(tid)
+    return [pick_link(base, tid, code, o) for o in options]
+
+
+def _concept_of(tid: str) -> tuple[str, str]:
+    """F614: (concept id, build id) of a waiting concept that `tid` names (either one); ('', '') for none."""
+    from agent_runner import plan as P
+    try:
+        for build, cid, _, _ in P.waiting(S.C.todo, all=True):
+            if tid in (build, cid):
+                return cid, build
+    except (SystemExit, OSError):
+        pass
+    return '', ''
+
+
+def _concept_pick(tid: str, option: str) -> tuple[list[str], str] | None:
+    """F614: the `plan approve` a concept's option link runs, and what to say; None when `tid` is no waiting
+    concept or `option` is not a letter of it."""
+    cid, build = _concept_of(tid)
+    if not build or not PICK_OPTION.fullmatch(option or ''):
+        return None
+    opts = concept_options(U.concept_copy(cid or tid))
+    named = [o for o in opts if re.match(rf'\s*(option\s+)?{re.escape(option)}\s*[:.)-]', o['name'], re.I)]
+    i = ord(option.upper()) - ord('A') if len(option) == 1 and option.isalpha() else -1
+    if opts and not named and not 0 <= i < len(opts):
+        return None
+    name = named[0]['name'] if named else opts[i]['name'] if 0 <= i < len(opts) else ''
+    name = re.sub(r'\s*\(recommended\)\s*$', '', re.sub(rf'^\s*(option\s+)?{re.escape(option)}\s*[:.)-]\s*', '', name, flags=re.I),
+                  flags=re.I).strip()  # 'B: drawer (recommended)' is named 'drawer'
+    choice = f'{option.upper()}' + (f': {name}' if name else '')
+    return ['plan', 'approve', cid or tid, choice], f'Approved {choice}: the run starts {build}.'
+
+
 def pick(tid: str, option: str, code: str) -> tuple[int, str]:
     """F138: answer item `tid` with `option` when `code` is its unused pick code: (HTTP status, what to say)."""
     from agent_runner.brief import has_sheet
@@ -114,18 +152,22 @@ def pick(tid: str, option: str, code: str) -> tuple[int, str]:
             return 409, f'This link was used already ({d.get("option", "")} on {d["used"]}): {tid} is answered.'
         if not U.need_label(tid):
             return 409, f'{tid} is settled already: nothing waits for an answer on it.'
-        sheet = has_sheet(tid)
-        if not sheet:  # C40b: a link on an old concept page changes nothing
-            return 410, 'This link no longer answers: pick in Concepts on the run page.'
-        if not option or len(option) > PICK_MAX:
+        if not (sheet := has_sheet(tid)):  # F614: a concept page's option link approves that option
+            if not _concept_of(tid)[1]:
+                return 410, f'{tid} is no concept waiting for a pick: pick in Concepts on the run page.'
+            if not (cp := _concept_pick(tid, option)):
+                return 400, f'{option!r} is not an option of {tid}: pick in Concepts on the run page.'
+            argv, said = cp
+        elif not option or len(option) > PICK_MAX:
             return 400, f'{option!r} is not an option of {tid}.'
-        argv = ['sheet', tid, '--go'] if option.lower() in ('go', 'recommended') else \
-            ['sheet', tid, '--picks', option]
-        said = f'Sent your picks for {tid}: the run starts it again.'
+        else:
+            argv = ['sheet', tid, '--go'] if option.lower() in ('go', 'recommended') else \
+                ['sheet', tid, '--picks', option]
+            said = f'Sent your picks for {tid}: the run starts it again.'
         r = U.call(argv)
         if not r['ok']:
             return 409, f'{tid} was not answered: {(r.get("out") or "").strip() or "the runner refused it"}'
-        d.update(used=time.strftime('%Y-%m-%d %H:%M'), option='picks')
+        d.update(used=time.strftime('%Y-%m-%d %H:%M'), option='picks' if sheet else option.upper())
         pick_file(tid).write_text(json.dumps(d) + '\n', encoding='utf-8')
         return 200, said
 
