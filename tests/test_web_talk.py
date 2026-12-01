@@ -947,5 +947,15 @@ def test_talk_new_hold_f608(tmp: Path) -> None:
        'New talk is held after an attach, then let go after the delay')
 
 
+def test_talk_titled_f610(tmp: Path) -> None:
+    """F610: a Talk session named "Talk: <title>" is still found as the live Talk; "Talking points" is not."""
+    if not shutil.which('node'):
+        print('  (no node here: the Talk title test is skipped)')
+        return
+    live = [{'name': 'c2', 'title': 'Talking points', 'state': 'live'},
+            {'name': 'c3', 'title': 'Talk: Fix merge retry', 'state': 'live'}]
+    eq(logic_js([['talkSession', live, ''], ['talkSession', live[:1], '']]), ['c3', ''], 'Talk: <title> is Talk')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_talk_f93), in_tmp(test_listen_heard_nothing_b132), in_tmp(test_talk_new_chat_f157), in_tmp(test_talk_reply_heard_b133), in_tmp(test_chat_box_f115), in_tmp(test_mic_aborted_b162), in_tmp(test_install_f521), in_tmp(test_mic_afresh_b888), in_tmp(test_talk_new_hold_f608)]))
+    raise SystemExit(report([in_tmp(test_talk_f93), in_tmp(test_listen_heard_nothing_b132), in_tmp(test_talk_new_chat_f157), in_tmp(test_talk_reply_heard_b133), in_tmp(test_chat_box_f115), in_tmp(test_mic_aborted_b162), in_tmp(test_install_f521), in_tmp(test_mic_afresh_b888), in_tmp(test_talk_new_hold_f608), in_tmp(test_talk_titled_f610)]))

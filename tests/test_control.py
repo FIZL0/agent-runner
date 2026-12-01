@@ -1830,6 +1830,26 @@ def test_failed_naming_b899():
         eq(given_title(K.control_given(5), 5), 'site deploy', 'its own name')
 
 
+def test_talk_title_f610():
+    """F610: a Talk session names itself with control --title and shows as "Talk: <title>"; a typed
+    "Talk mode: …" ask is no Talk session, so its --title stays plain."""
+    from agent_runner import runner as R, ui_model as U
+    d = Path(tempfile.mkdtemp(prefix='agent-runner-f610-'))
+    git(d, 'init', '-q')
+    R.init(d)
+    check('control --title' in K.TALK_BRIEF and 'do not run control --title' not in K.TALK_BRIEF, 'brief asks to name')
+    with mock.patch.object(K, 'control_type', lambda n, text: True), contextlib.redirect_stdout(io.StringIO()):
+        K.control_give(6, K.control_name(6, K.talk_ask('hello')))
+        eq(U.given_title(K.control_given(6), 6), 'Talk', 'Talk until named')
+        eq(K.control_set_title(6, 'Fix merge retry'), 0, 'named')
+        eq(U.given_title(K.control_given(6), 6), 'Talk: Fix merge retry', 'Talk: <title>')
+        eq(K.control_set_title(6, 'Second name'), 0, 'renamed again')
+        eq(U.given_title(K.control_given(6), 6), 'Talk: Second name', 'no Talk: Talk:')
+        K.control_give(7, K.control_name(7, 'Talk mode: just typed'))
+        eq(K.control_set_title(7, 'Fix merge retry'), 0, 'typed named')
+        eq(U.given_title(K.control_given(7), 7), 'Fix merge retry', 'typed Talk mode is no Talk')
+
+
 if __name__ == '__main__':
     raise SystemExit(report([test_handed_ask_starts_fresh, test_brief_fits_session_start,
                              test_take_back_from_a_slot_just_started, test_sessions_one_and_each,
@@ -1838,4 +1858,4 @@ if __name__ == '__main__':
                              test_held_still_limited, test_held_stuck_and_cut, test_held_resent_and_runner, test_held_reopened, test_held_cut_off,
                              test_held_app_session, test_held_app_ended, test_settled_told_once, test_settled_repeats_b812,
                              test_settled_verbs_and_openers, test_settled_concept_chat, test_settled_about_chat, test_settled_filed, test_settled_closes_f209b, test_settled_waits_and_skips, test_settled_landing,
-                             test_settled_rule_in_guide, test_decide_options_f181d, test_wrong_agent_b764c, test_settings_two_writers_b806, test_idle_close_stays_quiet_b859, test_closed_stays_closed_b915, test_shell_rule_b880, test_failed_naming_b899]))
+                             test_settled_rule_in_guide, test_decide_options_f181d, test_wrong_agent_b764c, test_settings_two_writers_b806, test_idle_close_stays_quiet_b859, test_closed_stays_closed_b915, test_shell_rule_b880, test_failed_naming_b899, test_talk_title_f610]))

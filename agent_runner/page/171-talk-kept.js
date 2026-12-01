@@ -20,7 +20,7 @@ function talkMode(m){tabStore.set(TM_KEY,m==='type'?'type':'');S.pin=true;if(cha
 /* F157: the Talk chats left by New Talk chat, kept over a reload */
 function talkOld(){try{const l=JSON.parse(store.get(TALK_OLD)||'[]');return Array.isArray(l)?l:[]}catch(e){return []}}
 function talkLeave(names){store.set(TALK_OLD,JSON.stringify([...new Set(talkOld().concat(names))]))}
-const talkTitled=()=>(S.snap.sessions||[]).filter(s=>s.title==='Talk').map(s=>s.name);
+const talkTitled=()=>(S.snap.sessions||[]).filter(s=>/^Talk(: |$)/.test(s.title||'')).map(s=>s.name);
 /* the sends still opening a chat, kept over a reload: gen -1 for those New Talk chat left */
 function talkStarts(l){if(l.length===TK.starting.length&&l.every((w,i)=>w===TK.starting[i]))return;TK.starting=l;talkStartsKeep()}
 const talkStartsKeep=()=>store.set(TALK_START,TK.starting.length?JSON.stringify(TK.starting.map(w=>({at:w.at,gen:w.gen===TK.gen?0:-1}))):'');

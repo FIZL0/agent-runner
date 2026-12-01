@@ -148,8 +148,8 @@ TALK_BRIEF = (
     "Before a check that may take more than a few seconds, first say in one short spoken sentence what you are "
     "checking. Keep each command under about twenty seconds, with a timeout on it; run anything longer in the "
     "background and say the answer comes later. Do everything "
-    "else your brief says, but this session is already named Talk: do not run control --title. Each later "
-    "message starts with a short reminder of this.")
+    "else your brief says, and name this session with control --title like any other (it shows as Talk: <title>). "
+    "Each later message starts with a short reminder of this.")
 TALK_SAID = 'They said: '
 TALK_TAG = '(Talk: answer as speech.) '
 
@@ -206,8 +206,8 @@ def control_summary_name(n: int, summary: str) -> str:
     if (m := SUMMARY_TASK_RE.match(words[0])):
         rest = control_title(' '.join(words[1:]))
         return ' · '.join(x for x in (run_label(), m[1], rest) if x)
-    title = control_title(' '.join(words))
-    return f'{run_label()} · {n} · {title}' if title else ''
+    title, was = control_title(' '.join(words)), control_given(n)  # F610: a Talk session's is "Talk: <title>"
+    return f'{run_label()} · {n} · {"Talk: " if re.search(r" · Talk(: .*)?$", was) else ""}{title}' if title else ''
 
 
 def control_base_name(n: int) -> str:
