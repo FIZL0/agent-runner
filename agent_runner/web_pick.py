@@ -135,7 +135,7 @@ def _concept_pick(tid: str, option: str) -> tuple[list[str], str] | None:
     if opts and not named and not 0 <= i < len(opts):
         return None
     name = named[0]['name'] if named else opts[i]['name'] if 0 <= i < len(opts) else ''
-    name = re.sub(r'\s*\(recommended\)\s*$', '', re.sub(rf'^\s*(option\s+)?{option}\s*[:.)-]\s*', '', name, flags=re.I),
+    name = re.sub(r'\s*\(recommended\)\s*$', '', re.sub(rf'^\s*(option\s+)?{re.escape(option)}\s*[:.)-]\s*', '', name, flags=re.I),
                   flags=re.I).strip()  # 'B: drawer (recommended)' is named 'drawer'
     choice = f'{option.upper()}' + (f': {name}' if name else '')
     return ['plan', 'approve', cid or tid, choice], f'Approved {choice}: the run starts {build}.'
@@ -152,7 +152,9 @@ def pick(tid: str, option: str, code: str) -> tuple[int, str]:
             return 409, f'This link was used already ({d.get("option", "")} on {d["used"]}): {tid} is answered.'
         if not U.need_label(tid):
             return 409, f'{tid} is settled already: nothing waits for an answer on it.'
-        if not has_sheet(tid):  # F614: a concept page's option link approves that option
+        if not (sheet := has_sheet(tid)):  # F614: a concept page's option link approves that option
+            if not _concept_of(tid)[1]:
+                return 410, f'{tid} is no concept waiting for a pick: pick in Concepts on the run page.'
             if not (cp := _concept_pick(tid, option)):
                 return 400, f'{option!r} is not an option of {tid}: pick in Concepts on the run page.'
             argv, said = cp
@@ -165,7 +167,7 @@ def pick(tid: str, option: str, code: str) -> tuple[int, str]:
         r = U.call(argv)
         if not r['ok']:
             return 409, f'{tid} was not answered: {(r.get("out") or "").strip() or "the runner refused it"}'
-        d.update(used=time.strftime('%Y-%m-%d %H:%M'), option='picks' if has_sheet(tid) else option.upper())
+        d.update(used=time.strftime('%Y-%m-%d %H:%M'), option='picks' if sheet else option.upper())
         pick_file(tid).write_text(json.dumps(d) + '\n', encoding='utf-8')
         return 200, said
 
