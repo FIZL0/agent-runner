@@ -19,3 +19,7 @@ Measured: 197 modules, ~64k lines; largest: plan.py 3508, home.py 1911, vitals.p
 
 ## Needs an answer
 None that block work; the follow-ups are filed as plan tasks.
+
+## C74 triage (measured)
+- TODO/FIXME: in `agent_runner/` only 4 lines match, and all 4 are mentions of the file `TODO.md`, not marks. No real TODO/FIXME debt; the earlier 37 counted those mentions.
+- `except Exception`: 178 sites; 26 swallow silently (body is only `pass` or `continue`). The rest log, record or return a value. The silent ones are best-effort cleanups and probes; narrowing or logging them is left as a per-module job when that module is next touched, not a bulk edit.
