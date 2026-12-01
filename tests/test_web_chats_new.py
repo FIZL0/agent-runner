@@ -557,12 +557,14 @@ const line = s => { const i = page.indexOf(s); if (i < 0) throw new Error('missi
 let did = [];
 const S = {sheet: null, snap: {concepts: [{concept: 'K9', title: 'Other'}, {concept: 'K14', title: 'Lazy layout'}], needs: [{id: 'K14'}, {id: 'B5'}]}};
 const about = a => did.push(['about', a]), closeSheet = () => { did.push(['close']); S.sheet = null },
-  newChat = (n, a) => did.push(['newChat', n, a.tid]), needChatAsk = () => 'ask', outbox = () => did.push(['act']);
-eval(line('function needConcept(') + 'var CLICK=(c,tid)=>{const rq={name:"need_chat",args:{tid}};' + line('    if(c.chat&&c.where===') + line("    if(c.chat){const n=") + line('      newChat(rq.name') + '}');
+  newChat = (n, a) => did.push(['newChat', n, a.tid]), needChatAsk = () => 'ask', outbox = () => did.push(['act']),
+  chatRowOf = id => ({chat: 7}), chatOpenOf = r => { did.push(['open', r.chat]); return true };
+eval(line('function needConcept(') + 'var CLICK=(c,tid)=>{const rq={name:"need_chat",args:{tid}};' + line('    if(c.chat&&/^(need|concept)$/') + line("    if(c.chat&&c.where==='need'&&chatOpenOf") + line("    if(c.chat){const n=") + line('      newChat(rq.name') + '}');
 const need = {chat: true, where: 'need'}, o = {};
 did = []; CLICK(need, 'K14'); o.card = did;
 did = []; S.sheet = 'need'; CLICK(need, 'K14'); o.popup = did;
 did = []; CLICK(need, 'B5'); o.other = did;
+did = []; CLICK({chat: true, where: 'concept'}, 'K14'); o.view = did;
 console.log(JSON.stringify(o));
 """
 
@@ -581,7 +583,8 @@ def test_need_concept_chat_b219b(tmp: Path) -> None:
     o = json.loads(r.stdout)
     eq(o['card'], [['about', 'concept:1']], 'the card opens the concept view, nothing posted')
     eq(o['popup'], [['close'], ['about', 'concept:1']], 'the popup closes and opens it, nothing posted')
-    eq(o['other'], [['newChat', 'need_chat', 'B5']], 'a non-concept item keeps its Chat')
+    eq(o['other'], [['open', 7]], 'a non-concept item with an open chat goes to it (F209c1)')
+    eq(o['view'], [['about', 'concept:1']], 'F615: the Concepts view Chat opens the new chat view, not its open chat')
 
 
 if __name__ == '__main__':
