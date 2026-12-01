@@ -5,7 +5,7 @@ function micAlert(why,perm,listening,on,note){
   const type='Or type your message instead.';
   if(why)return {head:'The mic cannot listen here',text:why};
   if(perm==='denied')return {head:'The mic is not allowed',text:`Allow the mic for this site in the browser's settings, then reload the page. ${type}`};
-  if(listening&&!on)return perm==='prompt'?{head:'Allow the mic',text:`Tap Allow when the browser asks, then speak once it says Listening. ${type}`}:{head:'Starting the mic…',text:'Wait a moment: speak once it says Listening.'};
+  if(listening&&!on)return perm==='prompt'?{head:'Allow the mic',text:`Tap Allow when the browser asks, then speak once it says Listening. ${type}`}:{head:'Starting the mic…',text:'Tap Allow if the browser asks, then speak once it says Listening.'};
   if(listening)return null;
   const n=String(note||'');
   if(/no sound reached it/.test(n))return {head:'No sound reaches the mic',text:n};
