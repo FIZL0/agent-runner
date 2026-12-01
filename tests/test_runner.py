@@ -8499,6 +8499,30 @@ def start_on_merge_f198(here: Path):
         stack.POLL, R.MUX.open, R.prompt_for, R.AHEAD_POLL = saved
 
 
+def test_part_landed_b969(tmp: Path):
+    print('B969: a task landed as part: its leftover follow-ups are filed, or it asks a person')
+    from agent_runner import part_landed
+    (tmp / 'b969').mkdir(exist_ok=True)
+    repo = make_repo(tmp / 'b969')
+    R.init(repo)
+    git(repo, 'checkout', '-q', '-b', 'leftover/L3a')
+    todo = repo / 'plan/TODO.md'
+    todo.write_text(todo.read_text(encoding='utf-8').replace(
+        '- [ ] **L3b**', '- [ ] **T7** (follow-up, normal) the rest of the half | files: g.py\n- [ ] **L3b**'), encoding='utf-8')
+    git(repo, 'commit', '-qam', 'L3a wip: uncommitted when the session ended')
+    git(repo, 'checkout', '-q', 'main')
+    got = part_landed.after_part('L3a', 'main')
+    has(got, r'^filed T7$', 'the leftover follow-up is filed through plan add')
+    has(todo.read_text(encoding='utf-8'), r'- \[ \] \*\*T7\*\* \(follow-up, normal\) the rest of the half', 'it is in the plan')
+    eq(git(repo, 'status', '--porcelain', '--', 'plan/TODO.md'), '', 'and committed')
+    eq(part_landed.after_part('L3a', 'main'), '', 'filed once only; T7 does not name L3a, but it was filed: nothing more')
+    got = part_landed.after_part('T2', 'main')
+    eq(got, 'blocked', 'an open task with no leftover and no follow-up asks a person')
+    has(todo.read_text(encoding='utf-8'), r'- \[~\] \*\*T2\*\*.*BLOCKED: DECIDE: T2 landed only part', 'blocked under Needs you')
+    eq(git(repo, 'status', '--porcelain', '--', 'plan/TODO.md'), '', 'committed too')
+    R.init(tmp / 'proj')
+
+
 def main() -> int:
     # B77: Windows refuses to delete a folder a process still has open (WinError 145 on .git/info once a test
     # crashed, its git children still running): a leftover temp dir must not hide the result of the tests
@@ -8541,7 +8565,7 @@ def main() -> int:
                        lambda: test_hidden_slots(repo, tmp), lambda: test_stream_engine_f106b(repo, tmp), lambda: test_hidden_run_lands(tmp), lambda: test_no_gate_b36(tmp), lambda: test_done_test_f178(tmp), lambda: test_gate_limit_b186(tmp), lambda: test_done_own_output_b224(tmp),
                        lambda: test_claude_drift_b45(repo, tmp), lambda: test_merged_count_b78(repo),
                        lambda: test_hidden_control_f59(repo, tmp), lambda: test_attach_f88(tmp), lambda: test_context_warn_f25(repo),
-                       lambda: test_config_trim_c14(tmp), lambda: test_models_f101(repo, tmp), lambda: test_models_kinds_f105(repo, tmp), lambda: test_task_budget_f103(repo, tmp), lambda: test_stream_spend_keeps_terminal_turns_b151(repo, tmp), test_reference_keys_d3, test_cap_stop_hint_b102, lambda: test_stop_stays_with_its_run_b137(repo), lambda: test_start_on_merge_f198(tmp)])
+                       lambda: test_config_trim_c14(tmp), lambda: test_models_f101(repo, tmp), lambda: test_models_kinds_f105(repo, tmp), lambda: test_task_budget_f103(repo, tmp), lambda: test_stream_spend_keeps_terminal_turns_b151(repo, tmp), test_reference_keys_d3, test_cap_stop_hint_b102, lambda: test_stop_stays_with_its_run_b137(repo), lambda: test_start_on_merge_f198(tmp), lambda: test_part_landed_b969(tmp)])
 
 
 if __name__ == '__main__':
