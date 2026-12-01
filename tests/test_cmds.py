@@ -507,6 +507,27 @@ def test_ctrl_c_b889():
     check(M.TITLE_BACK in text and text.endswith('\n') and 'Traceback' not in text, 'the title is written back', text[-200:])
 
 
+def test_stop_outside_repo_b966():
+    print('B966: stop outside a repository finds the run that is up')
+    from agent_runner import stop_where as SW
+    up = lambda n, u: {'root': Path(f'/tmp/b966/{n}'), 'name': n, 'run': {'up': u}, 'rows': []}
+    p, why = SW.pick_run_up([up('alpha', True), up('beta', False)])
+    eq(p['name'], 'alpha', 'one run up: that one')
+    p, why = SW.pick_run_up([up('alpha', True), up('beta', True)])
+    eq((p, 'alpha' in why and 'beta' in why and 'stop <project>' in why), (None, True), 'several: list them, ask a name')
+    eq(SW.pick_run_up([up('alpha', True), up('beta', True)], 'beta')[0]['name'], 'beta', 'a name picks one')
+    eq(SW.pick_run_up([up('beta', False)]), (None, 'no run is up on this device'), 'none: says so')
+    went, sent = [], []
+    with mock.patch.object(M, 'device_sessions', lambda: [up('alpha', True)]), \
+            mock.patch('agent_runner.state.try_init', lambda: False), \
+            mock.patch('agent_runner.state.init', lambda: None), mock.patch.object(M.os, 'chdir', went.append), \
+            mock.patch.object(M.stop_now, 'command', lambda w: sent.append(w) or 0):
+        eq(M.cmd_stop(['--force']), 0, 'stop --force from outside a repository stops the one run')
+    eq((went, sent), ([Path('/tmp/b966/alpha')], ['']), 'in its checkout, with the same flags')
+    with mock.patch.object(M, 'device_sessions', lambda: []), mock.patch('agent_runner.state.try_init', lambda: False):
+        eq(M.cmd_stop([]), 1, 'none up: fails')
+
+
 if __name__ == '__main__':
     raise SystemExit(report([test_attach_routes, test_run_view_posts_keys, test_list_two_projects,
                              test_attach_number, test_windows_hidden_consoles, test_picker_rows, test_picker_keys,
@@ -514,4 +535,5 @@ if __name__ == '__main__':
                              test_launcher_no_tui_f402a, test_picker_colours, test_copy_link_fallbacks,
                              test_copy_link_daemon_b153, test_launcher_back_b153,
                              test_run_facts_https_link, test_bare_not_a_tty, test_started_by_logged,
-                             test_started_by_tty_b760, test_redraw_b890, test_ctrl_c_b889]))
+                             test_started_by_tty_b760, test_redraw_b890, test_ctrl_c_b889,
+                             test_stop_outside_repo_b966]))
