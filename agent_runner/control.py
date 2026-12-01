@@ -991,6 +991,12 @@ def file_control_ask(n: int, sid: str, q: str, link: str, branch: str = '') -> s
             return ''  # somebody mid-edit, or the main checkout on another branch: the next look files it
         from agent_runner.control_misc import ROUTE
         where = link or f'resume it with `{control_harness.resume_hint(sid)}`'
+        from agent_runner import option_tasks  # F613: a question about a filed concept goes on its item
+        asks, went = option_tasks.concept_asks(f'c{n}', asks, todo=ROOT / rel)
+        if not asks:
+            if went and (C.plan_external or git('status', '--porcelain', '--', rel).stdout.strip()):
+                commit_plan(f'Plan: {", ".join(went)}, control {n} asked about its concept', rel)
+            return ', '.join([*have, *went])
         new = []
         for a, x in asks:
             tid = P.add(CONTROL_ASK_KIND, f'Control session {n} asked the person: "{x}" Carry on from their '
