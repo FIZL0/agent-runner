@@ -49,9 +49,23 @@ q3 = {'id': 'u3', 'question': 'Ship it now? [Yes / No]', 'options': []}
 rows3 = [{'name': 'c13', 'sid': 's', 'question': q3, 'title': 't', 'at': time.time()}]
 chat_question.live_needs = lambda: chat_question.chat_needs(rows3)
 ran = []
-rc = control_settled.noting(c, SimpleNamespace(cmd='confirm', id='c13', rest=['yes']), None, lambda: ran.append(1) or 1)
+rc = control_settled.noting(c, SimpleNamespace(cmd='confirm', id='c13', rest=[]), None, lambda: ran.append(1) or 1)
 check(rc == 0 and not ran, 'confirm c13 is handled without the task command')
 check(chat_question.chat_needs(rows3) == [], 'confirm c13 drops its DECIDE from Needs you')
+
+# its words go to the chat as the answer; shelve drops too
+rows4 = [{'chat': 'c14', 'id': 'u4', 'question': 'Ship it now?'}]
+got = []
+out = chat_settled.answer_chat('confirm', 'c14', rows4, said='yes', send=lambda t, to: got.append((t, to)) or {'ok': True})
+check(got and got[0][1] == 'c14' and got[0][0].endswith('yes') and 'Ship it now?' in got[0][0], 'confirm sends the answer')
+check('sent' in out, 'and says so')
+check('shelved' in chat_settled.answer_chat('shelve', 'c15', [{'chat': 'c15', 'id': 'u5', 'question': 'x'}]),
+      'shelve c15 settles its DECIDE')
+
+# change and shelve settle the named item too; a row with no time is never hidden
+control_settled.noting(c, SimpleNamespace(cmd='shelve', id='F50', rest=[]), None, lambda: 0)
+check(chat_settled.settled_question('Build F50 now?', time.time() - 5, c), 'shelving F50 settles a DECIDE naming it')
+check(not chat_settled.settled_question('Build F50 now?', 0, c), 'with no time, not hidden')
 check(chat_settled.answer_chat('confirm', 'c99', []) is None, 'a chat with nothing listed falls through')
 check(chat_settled.answer_chat('confirm', 'F1', []) is None, 'a task id is no chat')
 

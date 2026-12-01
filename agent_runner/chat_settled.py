@@ -4,8 +4,9 @@ the item it is about, and `plan confirm/shelve/drop cN` settles it itself.
 - When a plan command settles an item (confirm, approve, change, revise, shelve, drop), the ids it names (a concept
   and its build task alike) are kept with the time (`settle`). A chat's DECIDE that names one of them, by id or by
   its concept page link, and was asked before that, leaves Needs you (`settled_question`).
-- `plan confirm cN`, `plan shelve cN` or `plan drop cN` drops chat cN's listed DECIDE(s) from Needs you (`answer_chat`),
-  where `needs` lists them; no task item has an id like cN."""
+- `plan confirm cN [answer]` or `plan shelve cN` drops chat cN's listed DECIDE(s) from Needs you (`answer_chat`), where
+  `needs` lists them (both read `chat_question.live_needs`); no task item has an id like cN. A confirm's words go to
+  the chat as the person's answer."""
 
 from __future__ import annotations
 
@@ -55,16 +56,17 @@ def named(question: str) -> set[str]:
 
 
 def settled_question(question: str, at: float = 0.0, c=None) -> bool:
-    """`question` names an item settled since `at` (the chat's time; 0: whenever)."""
-    if not (ids := named(question)):
+    """`question` names an item settled since `at` (the chat's time; with none, it is not known: never)."""
+    if not at or not (ids := named(question)):
         return False
     done = settled_ids(c)
     return any(i in done and done[i] >= at for i in ids)
 
 
-def answer_chat(cmd: str, chat: str, rows=None) -> str | None:
+def answer_chat(cmd: str, chat: str, rows=None, said: str = '', send=None) -> str | None:
     """Drop chat `chat`'s listed DECIDE(s) from Needs you for `plan <cmd> cN`; what happened, or None when `chat` is
-    no cN or lists none (the command then goes on as for a task)."""
+    no cN or lists none (the command then goes on as for a task). A confirm's `said` is typed into the chat (`send`,
+    by default `ui_model_chat.chat_to`) as the answer to its question."""
     if not CHAT.match(chat or ''):
         return None
     from agent_runner import chat_question
@@ -72,7 +74,19 @@ def answer_chat(cmd: str, chat: str, rows=None) -> str | None:
     mine = [r for r in rows if r.get('chat') == chat]
     if not mine:
         return None
+    sent = ''
+    if cmd == 'confirm' and said.strip():
+        text = chat_question.answered_with(mine[0]['question'], said) if len(mine) == 1 else said
+        try:
+            if send is None:
+                from agent_runner.ui_model_chat import chat_to as send
+            r = send(text, chat)
+            sent = ', your answer was sent to it' if not isinstance(r, dict) or r.get('ok', True) else ''
+        except Exception:  # noqa: BLE001 - the question still leaves Needs you; the answer is said not sent
+            sent = ''
+        if not sent:
+            sent = f'; your answer did not reach it: send it in {chat}'
     for r in mine:
         chat_question.drop_need(chat, r['id'])
-    what = {'confirm': 'answered', 'shelve': 'shelved', 'drop': 'dropped'}.get(cmd, 'settled')
-    return f'{chat}: its question {what}, and it left Needs you'
+    what = {'confirm': 'answered', 'shelve': 'shelved'}.get(cmd, 'settled')
+    return f'{chat}: its question {what}{sent}, and it left Needs you'

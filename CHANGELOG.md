@@ -4,7 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
-- Fixed: a control session's DECIDE under Needs you leaves it once the item it names (by id or concept page link) is approved, answered, changed, shelved or dropped, and `plan confirm/shelve/drop cN` settles the chat questions `needs` lists for cN (B958)
+- Fixed: a control session's DECIDE under Needs you leaves it once the item it names (by id or concept page link) is approved, answered, changed, shelved or dropped, and `plan confirm/shelve cN` settles the chat questions `needs` lists for cN, a confirm's words sent to the chat as its answer (B958)
 
 - Changed: a concept's card in Needs you, Concepts and the details sheet is calmer: the options page is a small strip with a maximize icon, options are lettered rows (★ on the recommended, at most 4 then Show N more) with one Go with button, Later, Chat and ⋯ as icons; page headings such as Today or Side by side are no longer options (F605)
 - Added: a landed task's row under History says how it ended when that outcome was kept in its history (partial with a follow-up filed, a by-hand check skipped) (F604)

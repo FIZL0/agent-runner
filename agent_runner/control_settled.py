@@ -207,7 +207,8 @@ def substance(rest: list[str]) -> list[str]:
 def noting(c, a, todo, run):
     """Run plan subcommand `a` (`run`: its exit code) and record what it settled."""
     from agent_runner import chat_settled  # B958: a chat's DECIDE is settled with its item, and by `confirm cN`
-    if a.cmd in ('confirm', 'shelve', 'drop') and (said := chat_settled.answer_chat(a.cmd, getattr(a, 'id', ''))):
+    if a.cmd in ('confirm', 'shelve') and (said := chat_settled.answer_chat(
+            a.cmd, getattr(a, 'id', ''), said=' '.join(getattr(a, 'rest', None) or []))):
         print(said)
         return 0
     if a.cmd not in VERBS:
