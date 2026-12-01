@@ -162,8 +162,8 @@ const awaitReply = () => { TK.wait = {n: 'c5', since: 0, at: now, last: '', said
 const lands = t => { if (!TK.wait) awaitReply(); S.feeds.c5.entries = [{kind: 'you', text: 'x'}, {kind: 'say', text: t}]; talkHear('c5'); talkHear('c5') };
 const press = k => { const b = {}, e = {target: {closest: s => s === k ? b : null}, button: 0, pointerId: 1, pointerType: 'touch', detail: 1}; return e };
 eval(logic + `TS = talkSetParse('');` + page.slice(page.indexOf('/* F158: run speech:'), page.indexOf('const talkTyping='))
- + line('const chatShown=') + grab('function talkAway(') + line('const talkTyping=') + line('function setHTML(') + line('const MIC=')
- + ['micWhenFree', 'micFree', 'talkDraw', 'talkHear', 'unlockSpeech', 'talkLastReply', 'speakerTap', 'speak', 'listen', 'hear', 'micSent', 'keptSend', 'earEnd', 'micStop'].map(f => grab('function ' + f + '(')).join('') + line('function hush(')
+ + line('const chatShown=') + grab('function talkAway(') + line('const talkTyping=') + line('function setHTML(') + line('const MIC=') + line('const CLIP_WAIT=')
+ + ['audioRelease', 'micWhenFree', 'micFree', 'talkDraw', 'talkHear', 'unlockSpeech', 'talkLastReply', 'speakerTap', 'speak', 'listen', 'hear', 'micSent', 'keptSend', 'earEnd', 'micStop'].map(f => grab('function ' + f + '(')).join('') + line('function hush(')
  + page.slice(page.indexOf("document.addEventListener('visibilitychange',()=>{if(TK.ear)"), page.indexOf('/* F124: a swipe right anywhere'))
  + `const click = k => { const e = press(k), q = s => e.target.closest(s); ` + ['data-mic', 'data-spk'].map(k => line("  if(q('[" + k + "]'))").trim()).map(x => '(() => {' + x.replace(/\/\/ F93.*/, '') + '})();').join('') + ` };
 const shows = () => { talkDraw(); return [els.mic.innerHTML, els.mic['aria-label'], els.spk.innerHTML, els.spk['aria-label'], els.talkline.textContent, els.spkbox.hidden] };

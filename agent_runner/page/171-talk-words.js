@@ -6,10 +6,11 @@ function listen(){
      stop here, the browser's voice right after rec.start(), or here when this listen must wait for a recognizer. */
   if(TS.way==='recorded'&&!talkRec())recLoad();  // F161b: an engine installed meanwhile
   const cut=talkReads();TK.playing='';TK.turn=(TK.turn||0)+1;
+  const clip=cut&&!MIC.rec&&!!((AU.el&&!AU.el.paused)||AU.holding);  // B162b1a1: page clips were playing
   if(cut)shush(!MIC.rec);else unlockEnd();
   TK.note=TK.held='';if(!(TK.report&&TK.report.sound))TK.report='';const again=TK.again;TK.again=false;  /* auto listen: one silent turn and it stops */
   /* B162: the listen: its tries, the words so far, and whether the person ended it (stopped) or held the mic again */
-  const t=TK.ear={mode:again?'auto':TS.mic,tries:0,words:TK.kept||'',kept:!!TK.kept,gapAt:0,waited:false,failed:false,stopAt:0,spoke:false,again:false,deaf:false,idle:null,err:'',ms:null,stopped:false,more:false,on:false,was:false,fails:0,msg:'',by:'',early:false,onAt:0,until:0,timer:0,longer:false,cut:cut&&!MIC.rec};
+  const t=TK.ear={mode:again?'auto':TS.mic,tries:0,words:TK.kept||'',kept:!!TK.kept,gapAt:0,waited:false,failed:false,stopAt:0,spoke:false,again:false,deaf:false,idle:null,err:'',ms:null,stopped:false,more:false,on:false,was:false,fails:0,msg:'',by:'',early:false,onAt:0,until:0,timer:0,longer:false,cut:cut&&!MIC.rec,clip};
   if(!TK.trail||TK.trail.used)micLog('listen',true);  // a press began it already
   TK.trail.used=true;t.trail=TK.trail;micLog(`listen ${t.mode}${MIC.rec?', waits for the last one to end':''}`);
   TK.state='listening';TK.heard=t.words;render(true);
@@ -20,6 +21,8 @@ function listen(){
 function hear(t){
   const VOICE_WAIT=1500, VOICE_LOOK=100, VOICE_SETTLE=300;
   if(TK.ear!==t)return;  // ended while it waited
+  if(t.clip){t.clip=false;t.clipAt=Date.now();micLog('page playback released: the mic waits for it to end',false,t.trail);
+    return audioRelease(()=>{if(TK.ear!==t)return;micLog(`page playback ended after ${Date.now()-t.clipAt} ms`,false,t.trail);hear(t)})}
   /* B162b1a: a Mic report showed a mic started while the browser's voice was still cut off hears nothing on iOS:
      the voice is cancelled first, and the start waits for it to end (at most VOICE_WAIT ms), then VOICE_SETTLE more */
   if(t.cut&&window.speechSynthesis&&(speechSynthesis.speaking||speechSynthesis.pending||speechSynthesis.paused)){const ss=speechSynthesis;t.cut=false;try{ss.cancel()}catch(e){}t.voiceAt=Date.now();micLog('the browser\'s voice cancelled: the mic waits for it to end',false,t.trail);
