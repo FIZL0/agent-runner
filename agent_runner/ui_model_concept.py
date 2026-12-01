@@ -49,7 +49,7 @@ class _Copy(HTMLParser):
 
 OPTION_HEAD = re.compile(r'(?:option\s+)?[A-Z]{1,2}\s*[·:.)\-–—]\s*\S', re.I)  # F605: "A · Name", "Option B: Name"
 NOT_OPTION = re.compile(r'(?:today|before|after|now|side by side|comparison|compare|summary|the options|options|'
-                        r'recommend(?:ation|ed)?|why|how|what|notes?)\b', re.I)  # F605: page headings, not options
+                        r'recommend(?:ation|ed)?|why|how|what|notes?)\b\s*(?:\([^)]*\))?\s*(?::.*)?$', re.I)  # F605: page headings
 
 
 def option_letter(name: str) -> str:
