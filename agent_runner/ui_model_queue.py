@@ -736,3 +736,25 @@ def shelved_rows(ls: list[str], waiting) -> list[dict]:
         out.append({'id': tid, 'kind': task_kind(tid, names), 'title': P.short_title(w[5] if w else rest, 200),
                     'section': section, 'ask': P.plain_ask(w[0], w[3], w[5]) if w else '', 'state': 'shelved'})
     return out
+
+
+def outcome_words(tid: str) -> str:
+    """F604: a landed task's outcome kept in its history, not under Needs you (notes/outcome-history/<ID>.json), in
+    words: 'Ended partial: the rest is filed as F12.'; '' when it has none."""
+    try:
+        o = json.loads(S.C.notes('outcome-history', f'{tid}.json').read_text(encoding='utf-8'))
+        from agent_runner import outcome
+        said = outcome.summary({'result': o.get('result') or 'fixed', 'checks': o.get('checks') or [],
+                                'leftover': o.get('leftover') or ''})
+    except (OSError, ValueError, AttributeError, TypeError):
+        return ''
+    why = str(o.get('why') or '')
+    return f'{said}: {why}.' if said and why else f'{said or why[:1].upper() + why[1:]}.' if said or why else ''
+
+
+def with_outcomes(rows: list[dict]) -> list[dict]:
+    """F604: the History rows `rows`, each landed task's with its `outcome` words when it has one kept."""
+    for r in rows:
+        if r.get('id') and (w := outcome_words(r['id'])):
+            r['outcome'] = w
+    return rows
