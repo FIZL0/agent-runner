@@ -900,6 +900,9 @@ def test_mic_afresh_b888(_tmp=None):
     eq(got[5:], [True, False, False], 'B888: a listen that heard no words: the next one sets the sound up afresh')
     page = W.PAGE.read_text(encoding='utf-8')
     check("TK.afresh=false;if(a.type===type)a.type='auto';a.type=type" in page, 'B888: the audio session is set up again before the next recognizer')
+    got = logic_js([['micAskedAgain', 1000, 2300], ['micAskedAgain', 1000, 1200], ['micAskedAgain', 0, 2300]])
+    eq(got, [True, False, False], 'B961: audiostart long after start means the browser asked for the mic again')
+    check("t.asked=2;TK.afresh=true" in page, 'B961: a listen that heard nothing after the prompt starts once more, set up afresh')
 
 
 if __name__ == '__main__':
