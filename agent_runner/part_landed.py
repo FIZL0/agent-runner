@@ -81,7 +81,8 @@ def _after_part(tid: str, branch: str) -> str:
     filed, held = apply_leftover(tid, todo, done, rel)
     if filed:
         if not commit_plan(f'Plan: {", ".join(filed)}, the rest of {tid} its session filed but left uncommitted', *rels):
-            git('checkout', '-q', '--', rel)
+            if not C.plan_external:
+                git('checkout', '-q', '--', rel)
             return ''
         for t in filed:
             note(f'{t}: filed from leftover of {tid}')
