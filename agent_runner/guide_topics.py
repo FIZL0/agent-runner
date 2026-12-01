@@ -40,7 +40,7 @@ build would change>`. That lands it as a concept already done, its build waiting
 leaves it), so "{needs}", `plan waiting` and the run page's Concepts list it until the person picks; it prints the
 concept's id. File each page once: publishing it again to the same file keeps its link. Then give each option a
 pick button: `{cmd} pick-links <its id> A,B,C` prints a one-use link per option; make each a plain link with
-target="_blank", styled as docs/STYLE.md's buttons, the link also shown as copyable text (the Claude app may not
+target="_blank", styled as docs/STYLE.md's buttons, the link also shown as copyable text (a page viewer may not
 open it), and publish again to the same file; a tap approves that option. With no links printed, put no buttons:
 the person picks in Concepts or Needs you on the run page, or
 in the chat. Use the real thing: when what the concept changes exists (a page, a view, a README), start from
