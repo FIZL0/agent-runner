@@ -21,6 +21,7 @@ def check(ok, what):
 d = Path(tempfile.mkdtemp())
 c = SimpleNamespace(notes=lambda *p: d.joinpath(*p) if p else d)
 state.C = c
+(d / 'control11.pid').write_text('1 s', encoding='utf-8')  # a control session is up
 q = {'id': 'u1', 'question': 'Which option of concept K12 do we build? https://x/concept/K12', 'options': []}
 rows = [{'name': 'c11', 'sid': 's', 'question': q, 'title': 'talk', 'at': time.time() - 60}]
 chat_question.needs = lambda sid: {}

@@ -38,8 +38,11 @@ def settled_ids(c=None) -> dict[str, float]:
 
 
 def settle(c, ids, at: float = 0.0) -> None:
-    """Keep `ids` as settled at `at` (now). Never stops the command that settled them."""
+    """Keep `ids` as settled at `at` (now); nothing with no control session (no chat to ask). Never stops the
+    command that settled them."""
     try:
+        if not any(c.notes().glob('control*.pid')):
+            return
         d = settled_ids(c)
         for i in ids:
             if i:
