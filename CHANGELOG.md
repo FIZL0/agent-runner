@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a slot never starts a task that is ticked in the plan, and when a task's line is missing from the slot's worktree (added right before the start) the run's branch is merged in first; still missing, the slot is not started and the next pick retries, instead of the agent asking the person (B952)
 - Changed: a task that ends partial with a follow-up task filed, or with only a by-hand device check skipped, no longer raises an outcome item under Needs you; it is kept in the task's history, and the brief says partial means work left undone (B954)
 - Fixed: an approved concept whose build is queued ('approved: building …') no longer lights the Concepts badge (B951)
 - Changed: a first auto audit (none landed before, so it reads the whole history) is queued as one audit task per area (tasks and asks, docs, unused code, run cost), each with its own `[run] audit_tokens` cap (T38)
