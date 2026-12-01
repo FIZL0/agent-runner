@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: a task that ends partial with a follow-up task filed, or with only a by-hand device check skipped, no longer raises an outcome item under Needs you; it is kept in the task's history, and the brief says partial means work left undone (B954)
 - Fixed: an approved concept whose build is queued ('approved: building …') no longer lights the Concepts badge (B951)
 - Changed: a first auto audit (none landed before, so it reads the whole history) is queued as one audit task per area (tasks and asks, docs, unused code, run cost), each with its own `[run] audit_tokens` cap (T38)
 
