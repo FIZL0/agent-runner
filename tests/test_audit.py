@@ -98,10 +98,13 @@ def test_trigger(tmp: Path):
     eq(P.fields(l)['files'], ['plan/audits/**'], 'it names the findings')
     eq(P.too_big(tid, R.C, repo / 'plan/TODO.md'), '', 'not over [run] task_size')
     eq((git(repo, 'log', '-1', '--format=%s'), git(repo, 'status', '--porcelain')),
-       (f'Plan: {tid}, auto audit (3 landed)', ''), 'committed')
+       ('Plan: R1, R2, R3, R4, auto audit (3 landed)', ''), 'committed: a first audit, one task per area (T38)')
+    eq([A.area(t) for t in ('R1', 'R2', 'R3', 'R4')], list(A.AREAS), 'each its own area')
+    check(all(A.is_audit(t) for t in ('R2', 'R3', 'R4')), 'each an audit, so each has its own cap')
+    has(A.prompt('R2', 'main', repo), r'look only at docs, the glossary', 'its brief keeps to its area')
     ev = json.loads(R.C.notes('events.jsonl').read_text().splitlines()[-1])
     check(ev['kind'] in status.LATELY, 'status lists it')
-    eq(status.since_event(ev, {})[1:], (tid, f'queued {tid} (auto_audit: 3 landed)'), 'and says it')
+    eq(status.since_event(ev, {})[1:], ('R4', 'queued R4 (auto_audit: 3 landed)'), 'and says it')
     land('F4', 'F5', 'F6')
     eq(tick(), '', 'none while one is open')
     P.block(tid, 'DECIDE: x?', todo=repo / 'plan/TODO.md')
@@ -115,11 +118,13 @@ def test_dropped(tmp: Path):
     land('F1', 'F2', 'F3')
     tid = tick()
     with mock.patch.object(A, 'landed', lambda *a, **k: ['F1', 'F2']):
-        close(repo, tid)
+        for t in ('R1', 'R2', 'R3', 'R4'):  # T38: the first audit is one task per area
+            close(repo, t)
         eq(tick(), '', 'under N')
     f = R.C.notes('events.jsonl')  # it was queued after they landed, not before as this test's stamps have it
     evs = [json.loads(x) for x in f.read_text().splitlines()]
-    evs[-1]['time'] = (dt.datetime.now() + dt.timedelta(minutes=1, seconds=1)).isoformat(timespec='seconds')
+    for e in evs[-4:]:
+        e['time'] = (dt.datetime.now() + dt.timedelta(minutes=1, seconds=1)).isoformat(timespec='seconds')
     f.write_text(''.join(json.dumps(e) + '\n' for e in evs), encoding='utf-8')
     eq((tick(), A.landed('main')), ('', ['F1', 'F2', 'F3']), 'not queued; the next one still covers them')
     land(tid, 'F4', 'F5')
@@ -160,7 +165,7 @@ def test_busy(tmp: Path):
         check('(audit)' not in (repo / 'plan/TODO.md').read_text(), 'busy: none')
         loop_after.after(run(closed=set(), free_at={}, slots=1))
         loop_after.after(run(closed=set(), free_at={}, slots=1))
-    eq((repo / 'plan/TODO.md').read_text().count('(audit) '), 1, 'idle: one, once')
+    eq((repo / 'plan/TODO.md').read_text().count('(audit) '), len(A.AREAS), 'idle: one first audit, by area, once')
 
 
 def test_off(tmp: Path):
@@ -231,7 +236,7 @@ def test_brief(tmp: Path):
                                'R8** research an (audit) of x | files: plan/r8.md'])
     said = brief.prompt_for('R7', 1, 1, repo, 'main')
     for words in ('R7 is an audit', 'plan/audits/R7.md', 'stale, duplicate', 'a done task removed', 'no commits',
-                  'over 7 days', 'lessons', 'Code and tests nothing uses', 'cost --days', '1,000,000 tokens'):
+                  'over 7 days', 'lessons', 'Code and tests nothing uses', 'cost --days', '1,000,000 tokens', 'ends with the line `Tokens: <spent> of 1,000,000`', 'the check that confirmed it', 'drop it'):
         check(words in said, words)
     check('R7 is a research task' not in said, 'not the research paragraphs: it queues nothing')
     check('R8 is a research task' in brief.prompt_for('R8', 1, 1, repo, 'main'), 'the tag opens the text')

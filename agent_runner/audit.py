@@ -37,6 +37,32 @@ LENSES = {
 }
 
 
+# T38: a first audit (no audit landed, so no Audited: line to start from) reads the whole history; it is queued as one
+# task per area, each with its own token cap, so no single session runs out before it reaches the last area
+AREAS = {
+    'tasks': 'tasks and asks under Needs you',
+    'docs': 'docs, the glossary, lessons and Claude Code memories',
+    'code': 'code and tests nothing uses any more',
+    'cost': 'waste in run cost',
+}
+AREA_AT = re.compile(r'\(audit\) First audit, area (\w+):')
+AREA_TEXT = (TAG + ' First audit, area {key}: audit only {what}, from the start; the other areas are tasks of their own. '
+             'Check: the findings file is written, and what needs an answer is on one pick sheet.')
+
+
+def area(tid: str, ls: list[str] | None = None) -> str:
+    """The area key of `tid` when it is one part of a first audit split by area, else ''."""
+    try:
+        ls = P.lines(S.C.todo) if ls is None else ls
+    except (OSError, AttributeError):
+        return ''
+    for _, _, t, _, i in P.iter_tasks(ls):
+        if t == tid:
+            m = AREA_AT.search(ls[i])
+            return m[1] if m and m[1] in AREAS else ''
+    return ''
+
+
 def lenses_text(chosen) -> str:
     """The prompt's lines for the chosen lenses, in LENSES' order; '' for none."""
     chosen = [k for k in LENSES if k in (chosen or [])]
@@ -67,7 +93,9 @@ over and over, sessions past the context warning, work done twice.
 {lenses}An open task, question or ask counts whatever its age.
 
 The file starts with the line `Audited: {range}`. Then a heading for each area with a list: the finding, the evidence \
-(path:line, id or command), and what you recommend. Last, `## Not reached`: what you had no room for, or `none`.
+(path:line, id or command), and what you recommend. Each lens finding (the areas above, the lenses too) cites the \
+`path:line` it is about and the check that confirmed it (the command run, the search, the test); a finding without both \
+is a guess: drop it. Last, `## Not reached`: what you had no room for, or `none`.
 {cap}Write the file as you go, the surest findings first.
 
 A dead reference names something that was in this repository and is gone. Fix one in place: put the name of what \
@@ -98,12 +126,13 @@ closed since is left as it is. Under `## Answered` in that file write each quest
 (the ids filed, or why not). Ask no second sheet. Then run `done`."""
 
 CAP = ('It stops at {cap:,} tokens ([run] audit_tokens; input, cache writes and output, subagents too): before that, finish '
-       'with what you have, its sheet too.\n')
+       'with what you have, its sheet too. The file ends with the line `Tokens: <spent> of {cap:,}`: what you used, '
+       'your best count, or the count the stop message gave you.\n')
 
 # what a session past its cap is told, in place of brief.BUDGET_STOP: its findings land
 STOP = ('Stop now: {tid} has used its cap ({why}). Look at nothing more. If your `{runner} done` is already running, let it '
         'finish and do nothing else. Otherwise put what you have in the findings file, name what you did not reach under '
-        '`## Not reached`, then run `{runner} done {tid} "<message>"` (with `--blocked "DECIDE: …"` and its pick sheet when '
+        '`## Not reached`, end it with the line `Tokens: <spent> of <cap>` from the numbers above, then run `{runner} done {tid} "<message>"` (with `--blocked "DECIDE: …"` and its pick sheet when '
         'something needs an answer; answers noted on the task are carried out first) and `{runner} finish`.')
 
 
@@ -249,12 +278,14 @@ def queue(branch: str) -> str:
         if open_audit(P.lines(S.ROOT / rel)) or (n := len(landed(branch, count=True))) < every:
             return ''
         why = f'{n} landed'
-        tid = P.add(kind(), f'{TEXT} | files: {folder()}/**', todo=S.ROOT / rel, pri='normal')
-        if not S.commit_plan(f'Plan: {tid}, auto audit ({why})', rel):
+        texts = [AREA_TEXT.format(key=k, what=w) for k, w in AREAS.items()] if not last(branch) else [TEXT]
+        tids = [P.add(kind(), f'{t} | files: {folder()}/**', todo=S.ROOT / rel, pri='normal') for t in texts]
+        if not S.commit_plan(f'Plan: {", ".join(tids)}, auto audit ({why})', rel):
             S.git('checkout', '-q', '--', rel)
             return ''
-        S.log(f'queued {tid} (auto_audit: {why})', EV_AUTO_AUDIT, tid, why=why)
-        return tid
+        for tid in tids:
+            S.log(f'queued {tid} (auto_audit: {why})', EV_AUTO_AUDIT, tid, why=why)
+        return tids[0]
     finally:
         hold.close()
         MERGE.release()
@@ -306,6 +337,10 @@ def prompt(tid: str, branch: str, cwd: Path) -> str:
         'and there was none: start at what changed last and go back until the cap'
     cap = S.C.run.get('audit_tokens') or 0
     left = (f'What the newest file in {folder()}/ lists under `## Not asked` or `## Not reached` is in scope too. ') if since else ''
+    part = area(tid, S.plan_text(branch))
+    if part:
+        left += (f'This is one part of a first audit split by area: look only at {AREAS[part]}; the other areas are '
+                 'tasks of their own, each with its own cap. ')
     said = f'Tasks landed since ({len(ids)}{", the newest" if len(ids) > NAMED else ""}): {", ".join(ids[-NAMED:])}.\n' if ids else ''
     return PROMPT.format(tid=tid, file=findings_file(tid), scope=scope, range=span, diff=diff, log=log, left=left, ask=ask, landed=said, runner=S.C.command,
                          notes=S.C.notes(), days=days, lenses=lenses_text(S.C.run.get('audit_lenses')), cap=CAP.format(cap=int(cap)) if cap else '')
