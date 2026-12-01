@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the opentennis F20 card that Drop did not clear came from the opentennis run on the other machine, and none of the presses reached it; F20 is now dropped there, and docs/findings/B949.md says what to check if it happens again (B949)
 - Added: Talk shows a large message in the middle of the screen while the mic cannot listen yet (not allowed, waiting on Allow, starting) or is not working (no sound, no speech, an error), saying what to do; it goes once listening works (F523)
 - Fixed: Talk on iPhone: a press that cuts off a spoken reply now stops and empties the page's playback and waits for it to end before the mic starts, so Hold hears words instead of "No speech detected" (B162b1a1)
 - Added: a chat's row of question cards steps card to card: a swipe (or a mouse drag) moves to the next card with snap, and once an answer goes the answered card slides down into the Tasks card and the next one slides into its place; no motion with reduced motion (F601)
