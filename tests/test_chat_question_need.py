@@ -200,7 +200,7 @@ def test_page_needs_you(tmp: Path) -> None:
     eq(out[:3:2], [[''], ['card']], 'an answer under Needs you takes the card at once; one that failed does not')
     eq(out[1], ['card'], 'Later answers nothing')
     eq(out[3], [['run_control', 'run_control'], 1], 'and the held option is not sent as well')
-    eq(out[4:6], [['mark'], ['card', 'F9']], 'talked about, it is still the item\'s')
+    eq(out[4:6], [['mark'], ['', 'F9']], 'talked about, it is still the item\'s, and its card has left the chat (F601)')
     eq(out[6:], [[''], ['']], 'answered there, the card and a mark go too')
 
 
