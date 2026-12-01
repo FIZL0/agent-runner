@@ -504,7 +504,7 @@ def until_list(given: str, c=None) -> list[str]:
     out = list(dict.fromkeys(x.strip() for x in given.split(',')))
     if '' in out:  # none, or a space after a comma made the next check a word of the why
         raise SystemExit(f'{PROG}: --until takes checks, comma-separated with no space: version:X.Y.Z, login:PROVIDER, '
-                         'tool:NAME, check:NAME or date:YYYY-MM-DD. Nothing blocked.')
+                         'tool:NAME, check:NAME, date:YYYY-MM-DD or reply:OWNER/REPO#N. Nothing blocked.')
     c = c or cfg()
     for t in out:
         if (why := until.problem(t, c)) and until.problem(t, cfg(main_checkout(c.root))):
@@ -536,6 +536,10 @@ def until_passed(tid: str, todo=None) -> bool:
     if not (got := until_of(ls, _find(ls, tid))):
         return False
     said = f'{until_label(got)} passed'
+    if any(x.startswith('reply:') for x in got):  # F597: the reply's words go with the task
+        from agent_runner import until_reply
+        if reply := until_reply.said_of(got):
+            said += f' ({reply})'
     if not _reask(tid, said, todo):
         unblock(tid, f'reopened: {said}', todo=todo)
     return True
