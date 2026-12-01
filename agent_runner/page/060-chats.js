@@ -59,7 +59,7 @@ function finalDelete(){
   render(true);
 }
 /* B213, B768: the file picker just closed: the top bar's + Task and + Chat take no press for a second, so a double press in the picker cannot land on one */
-const PLUS_HELD='.plus[data-about="new"],.plus[data-new]';
+const PLUS_HELD='.plus[data-about="new"],.plus[data-new],.plus[data-newtalk]';  // F608: Talk's + New talk too
 let PLUS_HOLD=0;
 function holdPlus(){
   clearTimeout(PLUS_HOLD);PLUS_HOLD=setTimeout(()=>{
