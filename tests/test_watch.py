@@ -157,5 +157,31 @@ def test_upgrade_at_start() -> None:
         eq(W.latest_release(), None, 'the check fails: no version')
 
 
+def test_windows_exe_upgrade() -> None:
+    """B960: on Windows the running exe is renamed before the upgrade, restored when it fails, and a
+    stale .old is deleted on the next start."""
+    import subprocess
+    with tempfile.TemporaryDirectory() as d:
+        exe = Path(d) / 'agent-runner.exe'
+        old = Path(d) / 'agent-runner.exe.old'
+        exe.write_text('v1')
+        seen = []
+
+        def run(argv, **kw):
+            seen.append((exe.exists(), old.exists()))
+            return subprocess.CompletedProcess(argv, run.code, '', 'os error 32')
+        run.code = 1
+        with mock.patch.object(W, '_on_windows', lambda: True), mock.patch.object(W.shutil, 'which', lambda n: str(exe)), \
+                mock.patch.object(W, 'upgrade_argv', lambda: ['uv', 'tool', 'upgrade', 'agent-runner']), \
+                mock.patch.object(W.sp, 'run', run), mock.patch.object(W, 'log', lambda *a: None):
+            eq(W.upgrade(), False, 'the upgrade fails')
+            eq(seen, [(False, True)], 'renamed to .old before the upgrade ran')
+            check(exe.read_text() == 'v1' and not old.exists(), 'restored on failure')
+            old.write_text('stale')
+            W.clear_old_exe()
+            check(not old.exists() and exe.exists(), 'a stale .old is deleted on start')
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_by_file, test_breaking, test_claude_login, test_upgrade_at_start]))
+    sys.exit(report([test_by_file, test_breaking, test_claude_login, test_upgrade_at_start,
+                     test_windows_exe_upgrade]))
