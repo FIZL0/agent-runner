@@ -713,13 +713,15 @@ def waiting_ok() -> list[tuple]:
 
 
 def unsettled(waiting: list) -> list:
-    """B963: `waiting` without the items about a task the plan has ticked (done or dropped): a settled task whose
-    text still says BLOCKED:/DECIDE: needs no one. READY and OUTCOME items are about ticked tasks by design."""
+    """B963: `waiting` without the items about a task the plan has dropped (DONE.md ticks it '— dropped'): a stale
+    blocked copy left in TODO.md, its text still saying BLOCKED:/DECIDE:, needs no one, and Drop refuses it."""
     try:
-        done = ready._ticked(C)
+        text = C.done.read_text(encoding='utf-8')
     except (OSError, AttributeError):
         return waiting
-    return [w for w in waiting if w[0] in (ready.LABEL, 'OUTCOME') or w[1] not in done]
+    dropped = {m.group(3).rstrip('.') for l in text.splitlines()
+               if ' — dropped' in l and (m := P.ITEM.match(l)) and not m.group(1) and m.group(2) == 'x'}
+    return [w for w in waiting if w[1] not in dropped]
 
 
 def _outcome_asks() -> list:
