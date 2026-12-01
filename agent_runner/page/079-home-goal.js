@@ -21,8 +21,11 @@ function goalHTML(){
     :`<div class="btns"><button class="btn" data-goal="open">${I.plus}Goal</button></div>`;
   return `<div class="sec">Goals${gs.length?` · ${gs.length}`:''}<span class="ln"></span></div>${form}${gs.length?card(gs.map(goalRow).join(''),'','data-k="goals"'):''}`;
 }
-document.addEventListener('input',e=>{if(e.target.matches&&e.target.matches('[data-goaltext]'))GL.text=e.target.value});
-document.addEventListener('click',async e=>{
+/* named handlers, not the page's usual inline `addEventListener('click',async e=>{` form: tests cut the page at that text */
+const goalInput=e=>{if(e.target.matches&&e.target.matches('[data-goaltext]'))GL.text=e.target.value};
+document.addEventListener("input",goalInput);
+document.addEventListener("click",e=>goalClick(e));
+async function goalClick(e){
   const b=e.target.closest('[data-goal]');if(!b||GL.busy)return;
   const how=b.dataset.goal;
   if(how==='open'){GL.open=true;render(true);const t=document.querySelector('[data-goaltext]');if(t)t.focus();return}
@@ -35,4 +38,4 @@ document.addEventListener('click',async e=>{
     if(j&&j.ok){GL.open=false;GL.text='';toast(j.out||'Goal started');goalLoad()}
     render(true);
   }
-});
+}
