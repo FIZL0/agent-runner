@@ -160,6 +160,7 @@ class Viewers:
         self.clients: dict = {}  # socket -> the bytes of a frame not yet whole
         self.sizes: dict = {}  # socket -> (rows, columns)
         self.due = 0.0  # when the size comes back after a redraw
+        self.again = 0.0  # T34: when a viewer that just came, with a size of its own, gets its redraw
         self.lock, self.ended = threading.RLock(), False
         self.waits: dict = {}  # F146: socket -> when it is dropped, its token not come
         self.asked: set = set()  # sockets whose token came (no token: every one)
@@ -176,6 +177,8 @@ class Viewers:
             most = min(most, FLUSH)
         elif self.behind:
             most = min(most, REDRAWS)
+        if self.again:
+            most = min(most, max(0.0, self.again - time.monotonic()))
         return min(most, max(0.0, self.due - time.monotonic())) if self.due else most
 
     def tick(self) -> None:
@@ -188,6 +191,9 @@ class Viewers:
         if ready and time.monotonic() - self.redrew >= REDRAWS:
             self.redrew = time.monotonic()
             self.behind -= ready
+            self.redraw()
+        if self.again and time.monotonic() >= self.again and not self.due:
+            self.again = 0.0
             self.redraw()
         if self.due and time.monotonic() >= self.due:
             self.due = 0.0
@@ -287,8 +293,10 @@ class Viewers:
         if want != self.now and redraw:
             # T34: one that just came always gets a redraw: its size alone can be the size the session had a moment
             # ago (the last viewer gone, then this one), two resizes the session may read as one that changed nothing
-            self.now = want
-            self.redraw()
+            # its size is set at once; the redraw comes a moment later (`again`, in `tick`)
+            self.now, self.due = want, 0.0
+            self._set(want)
+            self.again = time.monotonic() + REDRAW
         elif want != self.now:
             self.now, self.due = want, 0.0
             self._set(want)
