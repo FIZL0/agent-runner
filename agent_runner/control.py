@@ -1026,7 +1026,7 @@ def close_controls(branch: str = '', force: bool = False, now: float | None = No
             pid = int(pid_s)
         except (OSError, ValueError):
             continue
-        if control_unused.close(n, pid, pidf, sid, now) or not sid or not transcript(sid):  # F598
+        if control_unused.close(n, pid, pidf, sid, now, out) or not sid or not transcript(sid):  # F598
             continue
         st = control_state(entries(sid, skip_bad=True))
         verdict, why = control_verdict(st, cf, now, n, control_one_ask(n, sid))

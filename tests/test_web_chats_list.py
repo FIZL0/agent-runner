@@ -302,7 +302,7 @@ function load(tab, store, thread = null, hkey = 'a') {
   return new Function('tabStore', 'store', 'now', 'thread', 'HKEY', `
 const document = {hidden: false, title: ''}, talkName = () => '', addEventListener = () => {}, render = () => {};
 const S = {snap: {sessions: [], chat_quiet: 21600}, thread, view: 'home'};
-` + logic + slice('const chatPins=', 'const chatNames=') + slice('/* B193: S.up', 'const replyDue=') + line('const groupChats=') + line('function chatUsed(') + line('const shownChats=') + `
+` + logic + slice('const chatPins=', 'const chatNames=') + slice('/* B193: S.up', 'const replyDue=') + line('const groupChats=') + line('const shownChats=') + `
 const names = g => [g.top.map(x => x.name).join(' '), g.quiet.map(x => x.name).join(' ')];
 return {S, look(n) { if (n !== undefined) S.thread = n; markSeen(); return names(shownChats()) }};`)(tab, store, now, thread, hkey);
 }
@@ -546,7 +546,7 @@ def test_unused_chat_f598(tmp: Path) -> None:
     """F598: a chat that never got a message is off the list (but the open one) and closed after 10 idle min."""
     from agent_runner import control_unused as CU
     page = W.page_html().decode()
-    check('groupChats(chats().filter(chatUsed))' in page, 'the list leaves out unused chats')
+    check("s.last===''&&!s.renamed&&s.name!==S.thread" in page, 'the list leaves out unused chats')
     notes = tmp / 'notes'
     notes.mkdir()
     fake = mock.Mock(notes=lambda name='': notes / name)

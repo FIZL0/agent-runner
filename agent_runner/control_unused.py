@@ -27,9 +27,11 @@ def unused(n: int, sid: str) -> bool:
     return not st['said'] and st['last'] in ('', 'claude') and not st['running'] and not K.control_renamed(st, n)
 
 
-def close(n: int, pid: int, pidf, sid: str, now: float | None = None) -> bool:
-    """Close control session `n` when `unused` and its pid file is UNUSED_IDLE old; True when it was closed."""
-    from agent_runner import plat
+def close(n: int, pid: int, pidf, sid: str, now: float | None = None, out: list | None = None) -> bool:
+    """Close control session `n` when `unused` and its pid file is UNUSED_IDLE old; True when it was closed, added to `out` as (n, 'closed', why)."""
+    from agent_runner import control_held, plat
+    if sid and control_held.holds(sid):  # B170: its messages wait for a usage limit
+        return False
     from agent_runner.control import log
     now = time.time() if now is None else now
     try:
@@ -39,5 +41,8 @@ def close(n: int, pid: int, pidf, sid: str, now: float | None = None) -> bool:
         return False
     plat.terminate(pid)
     pidf.unlink(missing_ok=True)
-    log(f'control {n}: closed, never got a message in {int(UNUSED_IDLE // 60)} min')
+    why = f'never got a message in {int(UNUSED_IDLE // 60)} min'
+    log(f'control {n}: closed, {why}')
+    if out is not None:
+        out.append((n, 'closed', why))
     return True
