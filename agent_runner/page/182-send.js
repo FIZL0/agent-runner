@@ -22,7 +22,7 @@ async function send(by){
   histAdd(key,text);HI.i=null;  // B120: Up brings it back
   store.set(DRAFT_KEY(key),'');if(ta)ta.value='';
   delete S.atts[key];
-  if(ctx&&ctx.kind==='chat')draftsSet(draftDrop(draftsNow(),to));  // F607: its first message: no longer a draft
+  if(ctx&&ctx.kind==='chat')chatDraftsSet(chatDraftDrop(S.drafts,to));  // F607: its first message: no longer a draft
   const rq=sendReq(ctx,to,msg);
   if(rq.name!=='chat_to'){newChat(rq.name,rq.args,ctx?ctx.label:text||`${paths.length} attachment(s)`,msg);return}  // B139, F176
   // F137: out of the box at once, a pending message until chat_to answers (obDone), red with Retry if it fails
