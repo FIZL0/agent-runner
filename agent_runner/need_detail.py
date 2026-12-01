@@ -326,6 +326,21 @@ def _options(v) -> list[dict]:
     return sorted(out, key=lambda o: not o['rec'])
 
 
+def short_option(name: str) -> str:
+    """B945: a bracket option over OPTION_LEN characters, made a button: its parenthetical off when that fits, else cut
+    at a word break (a '(recommended)' mark kept), so one long option never drops the whole bracket's buttons."""
+    said = ' '.join(name.split())
+    mark = RECOMMENDED.search(said)
+    core, tail = (said[:mark.start()], ' (recommended)') if mark else (said, '')
+    if len(core) <= OPTION_LEN:
+        return said
+    bare = ' '.join(re.sub(r'\s*\([^()]*\)', ' ', core).split())
+    if re.search(r'[^\W_]', bare) and len(bare) <= OPTION_LEN:
+        return bare + tail
+    cut = core[:OPTION_LEN - 1].rsplit(' ', 1)[0].rstrip(' ,;:(-') if ' ' in core[:OPTION_LEN - 1] else core[:OPTION_LEN - 1]
+    return cut + '…' + tail
+
+
 def decide_options(tid: str, what: str, text: str = '') -> tuple[list[dict], str]:
     """F181c: a DECIDE's options, and its question `what` (its first link already off) without them: the ask file's
     `options`, else the bracket that ends the question, 'Which look? [Full (recommended) / Small / No change]'. Never
@@ -339,7 +354,7 @@ def decide_options(tid: str, what: str, text: str = '') -> tuple[list[dict], str
     said = ' '.join(text.rsplit('DECIDE: ', 1)[-1].split())
     if m and text and 'http' in said.split(f'[{" ".join(m[2].split())}]')[0]:  # a link before it, or inside it
         m = None
-    found = _options([{'name': n} for n in re.split(r'\s+/\s+', f' {m[2]} ')]) if m else []
+    found = _options([{'name': short_option(n)} for n in re.split(r'\s+/\s+', f' {m[2]} ')]) if m else []
     return d.get('options') or found, m[1] + more[0].rstrip() if m and found else what
 
 

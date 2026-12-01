@@ -82,7 +82,7 @@ def test_decide_options_f181c(tmp: Path) -> None:
        'the recommended first, the rest as given, names as written')
     eq(said(ask('Ship it? [Yes / No (recommended)].')), [('No (recommended)', 'No'), ('Yes', 'Yes')], 'Yes and No with one recommended')
     for bad in ('[A]', '[A/B]', '[A / ]', '[ / B]', '[A / a]', '[A (recommended) / B (recommended)]', '[A / B', '[A / B] or so',
-                '[A [x] / B]', '[A / -b]', '[A / ' + 'b' * 81 + ']', '[' + ' / '.join(f'o{j}' for j in range(13)) + ']', '[(recommended) / B]'):
+                '[A [x] / B]', '[A / -b]', '[' + ' / '.join(f'o{j}' for j in range(13)) + ']', '[(recommended) / B]'):
         row = ask(f'Which one? {bad}')
         eq((said(row), row['what']), ([], f'Which one? {bad}'), f'{bad[:30]}: no buttons, and it stays in the question')
     for late in (f'Which? {link} [A / B]', f'Which? [A {link} / B]'):
