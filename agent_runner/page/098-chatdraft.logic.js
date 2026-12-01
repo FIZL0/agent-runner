@@ -1,6 +1,6 @@
 /* F607: a draft is a new chat with no message yet ({id, at, model}): the + Chat makes another each time, the Chats list
    shows each as a Draft row with its model, and the first message makes it a normal chat (draftDrop). */
-function draftAdd(drafts,now,model){const l=drafts||[];let n=l.length+1;while(l.some(d=>d.id==='d'+n))n++;
+function draftAdd(drafts,now,model){const l=drafts||[];let n=now||0;while(l.some(d=>d.id==='d'+n))n++;
   const d={id:'d'+n,at:now,model:model||''};return{drafts:l.concat([d]),draft:d}}
 const draftCtx=d=>({kind:'chat',id:d.id,label:'New chat'});
 const draftKey=d=>'+chat:'+d.id;

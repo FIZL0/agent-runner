@@ -227,7 +227,7 @@ const $ = () => ({addEventListener: (t, f) => { on[t] = f }}), upload = () => { 
 const document = {querySelector: s => s.split(',').includes(S.thread ? '.plus[data-new]' : '.plus[data-about="new"]') ? btn : null};
 const render = () => { if (!busy) { btn.disabled = plusBtn().includes(' disabled') } };
 const press = (what, plus) => { const el = {sel: '[data-about]', dataset: {about: what}, matches: s => plus && s.split(',').includes(`.plus[data-about="${what}"]`)}; opened = []; CLICK(el); return opened };
-eval(line('function draftAdd(') + line('  const d={id:') + line('const draftCtx=').replace('const', 'var') + line('const PLUS_HELD=').replace('const', 'var') + line('const isNew=').replace('const', 'var') + line('let PLUS_HOLD=').replace('let', 'var') + grab('function holdPlus(') + line('function plusHeld(') + grab('function plusBtn(')
+eval('var draftsNow=()=>S.drafts||[],draftsSet=l=>{S.drafts=l};' + line('function draftAdd(') + line('  const d={id:') + line('const draftCtx=').replace('const', 'var') + line('const PLUS_HELD=').replace('const', 'var') + line('const isNew=').replace('const', 'var') + line('let PLUS_HOLD=').replace('let', 'var') + grab('function holdPlus(') + line('function plusHeld(') + grab('function plusBtn(')
   + line("$('file').addEventListener('cancel'") + line("$('file').addEventListener('change'")
   + 'var CLICK=el=>{let x;const q=s=>el.sel===s?el:null;' + line("  if(x=q('[data-new]'))") + line("  if(x=q('[data-about]'))") + '}');
 const chat = plus => { const el = {sel: '[data-new]', matches: s => plus && s.split(',').includes('.plus[data-new]')}; opened = []; CLICK(el); return opened.length };
@@ -454,7 +454,7 @@ const p = new Function('now', `
 const shown = [], PD = {}, HOLD_MS = 15000, HOME_PAGE = false, I = {}, H = {alerts: []};
 const S = {snap: {needs: [], chat_quiet: 21600}, seen: {}, sel: [], ob: [], thread: null, ren: null};
 const Date = {now: () => now * 1000}, esc = s => String(s), atAll = () => false, working_ = () => [], allRow = () => '', walkRow = () => '', chatBar = () => '';
-const homeNeeds = () => 0, sessionOf = n => S.snap.sessions.find(s => s.name === n), chatRow = (s, q) => '[' + s.name + (q ? ' q' : '') + ']', sideShow = h => shown.push(h);
+const homeNeeds = () => 0, draftsNow = () => [], sessionOf = n => S.snap.sessions.find(s => s.name === n), chatRow = (s, q) => '[' + s.name + (q ? ' q' : '') + ']', sideShow = h => shown.push(h);
 ` + logic + line('const chatPins=') + line('const chats=') + line('const chatNames=') + line('const groupChats=') + line('const shownChats=')
   + slice('let DR=null;', 'function side(){') + slice('function side(){', '/* the sidebar drawn again')
   + slice('/* F201: the starting chats', 'function obCards(') + `

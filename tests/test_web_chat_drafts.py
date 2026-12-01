@@ -14,9 +14,10 @@ from _web import logic_js  # noqa: E402
 
 def test_chat_drafts_f607(_tmp=None):
     page = W.page_html().decode()
-    check('data-draft="${esc(x.name)}"' in page and 'draftRows(S.drafts)' in page, 'F607: the Chats list draws the Draft rows')
-    check("draftAdd(S.drafts,Date.now(),S.snap.chat_model)" in page, 'F607: + Chat makes a new draft every time')
-    check("S.drafts=draftDrop(S.drafts,to)" in page, 'F607: the first message ends the draft')
+    check('data-draft="${esc(x.name)}"' in page and 'draftRows(draftsNow())' in page, 'F607: the Chats list draws the Draft rows')
+    check("draftAdd(draftsNow(),Date.now(),S.snap.chat_model)" in page, 'F607: + Chat makes a new draft every time')
+    check("if(ctx&&ctx.kind==='chat')draftsSet(draftDrop(draftsNow(),to))" in page, 'F607: the first message ends the draft')
+    check("store.set(DRAFTS_KEY," in page and "JSON.parse(store.get(DRAFTS_KEY)" in page, 'F607: drafts are kept over a reload')
     if not shutil.which('node'):
         print('  (no node here: the draft list is skipped)')
         return
