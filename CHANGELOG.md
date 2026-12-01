@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a slot never starts a task that is ticked in the plan, and when a task's line is missing from the slot's worktree (added right before the start) the run's branch is merged in first; still missing, the slot is not started and the next pick retries, instead of the agent asking the person (B952)
+
 - Changed: a first auto audit (none landed before, so it reads the whole history) is queued as one audit task per area (tasks and asks, docs, unused code, run cost), each with its own `[run] audit_tokens` cap (T38)
 
 - Fixed: the opentennis F20 card that Drop did not clear came from the opentennis run on the other machine, and none of the presses reached it; F20 is now dropped there, and docs/findings/B949.md says what to check if it happens again (B949)
