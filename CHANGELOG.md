@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Goal mode in the loop: once a tick, a goal agent per open goal queues its steps as tasks, adopts tasks filed as "Goal G<n>: …", queues a device check once every task is done and marks the goal met when it passes; a goal whose review setting is 'show' holds its tasks' merges until a person OKs them (F606a)
 - Fixed: Talk on iPhone Safari: when the mic asks for access again right after a spoken reply and then hears nothing, the listen starts once more with the audio session set up afresh (B961)
 - Added: Goal mode's core (`agent_runner/goal.py`): goals kept in .runner/goals.json, a goal's review setting (its own, read from wording such as 'show me before merging', else the project's), a parity goal's first tasks (original as reference, behaviour and device mapping into spec files, side-by-side tests, cost estimate), `/goal <text>` parsing and the Make it a goal / Just queue tasks suggestion; the loop, Goal button and chat wiring follow as F606a-c (F606)
 - Changed: a concept's card in Needs you, Concepts and the details sheet is calmer: the options page is a small strip with a maximize icon, options are lettered rows (★ on the recommended, at most 4 then Show N more) with one Go with button, Later, Chat and ⋯ as icons; page headings such as Today or Side by side are no longer options (F605)

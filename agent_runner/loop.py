@@ -389,6 +389,19 @@ def size_retry(tid: str, branch: str) -> bool:
 ON_EDITS: set[str] = set()  # B227: tasks whose merge waits for a person's edits in the main checkout
 
 
+def goal_hold(tid: str, n: int, sid: str) -> bool:
+    """F606a: True when task `tid` is a goal's whose review setting is 'show': its merge waits for a person's OK
+    (`goal_loop.approve`); PR mode reads as review 'pr', else the project merges ('merge')."""
+    from agent_runner import goal_loop
+    try:
+        if goal_loop.holds_merge(C.notes(), tid, 'pr' if C.pr else 'merge', (tid, n, sid)):
+            log(f'{tid}: its goal says show the work first; it merges once a person OKs it')
+            return True
+    except (OSError, ValueError):
+        pass
+    return False
+
+
 def finish(tid: str, n: int, sid: str, branch: str) -> None:
     """After a slot's session: merge its branch, or park it as wip/<ID> and say why."""
     try:
@@ -838,6 +851,8 @@ class Run:
         """Merge a finished task in a thread of its own; while a restart is due, hold it for the restarted run."""
         if loop_upgrade.hold_merge(self, tid, n, sid):
             return
+        if goal_hold(tid, n, sid):  # F606a: its goal's review setting is 'show': merged once a person OKs it
+            return
         t = threading.Thread(target=finish, args=(tid, n, sid, self.branch), name=f'merge:{tid}')
         t.start()
         self.merging.append(t)
@@ -1173,6 +1188,20 @@ class Run:
         stall_act.block_pending(self)  # B907
         from agent_runner.sources_jira import watch_jira
         watch_jira(self.branch)  # F565
+        self.goals()
+
+    def goals(self) -> None:
+        """F606a: a goal agent per open goal queues its steps and checks; OKed held merges of a goal go in now."""
+        from agent_runner import goal_loop
+        try:
+            goal_loop.tick(C.notes(), log=log)
+            for tid, n, sid in goal_loop.approved_merges(C.notes()):
+                log(f'{tid}: OKed for its goal, merging')
+                t = threading.Thread(target=finish, args=(tid, n, sid, self.branch), name=f'merge:{tid}')
+                t.start()
+                self.merging.append(t)
+        except (OSError, ValueError) as e:
+            log(f'goals: {e}')
 
     def end(self) -> int | None:
         """Stop the run once a stop has drained it; end `once`, say idle, or power off when nothing may start."""
