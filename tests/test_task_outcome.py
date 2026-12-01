@@ -160,9 +160,13 @@ def test_follow_up():
         check(c.notes('outcome-history', 'F598.json').exists(), 'it is kept in the history')
         outcome.on_done(c, 'F586', 'F586 scoped\nresult: partial')
         check(outcome.card(c, 'F586'), 'a partial with nothing filed still asks')
-        eq(outcome.on_done(c, 'B9', 'B9\nresult: check skipped: tap it on the iPhone by hand')[-12:], 'er Needs you',
-           'a skipped by-hand check goes to the history')
+        has(outcome.on_done(c, 'B9', 'B9\nresult: check skipped: tap it on the iPhone by hand'), 'not under Needs you',
+            'a skipped by-hand check goes to the history')
         eq(outcome.card(c, 'B9'), {}, 'no card for a by-hand check')
+        has(outcome.on_done(c, 'B523', 'B523\nresult: partial\nmissing: the second screen'), 'not under Needs you',
+            'a partial that notes what is missing goes to the history')
+        has(outcome.on_done(c, 'B523', 'B523\nresult: check skipped: visual regression run'), 'lists under Needs you',
+            'an automated skip still asks')
 
 
 if __name__ == '__main__':

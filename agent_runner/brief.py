@@ -53,7 +53,7 @@ Say honestly how the task ended: the `done` commit message has a line `result: f
 Put a device or other state back as it was before `done`; what you leave behind goes on a `leftover:` line \
 (e.g. `leftover: phone keeps the experiment build`). Anything but fixed, and any leftover, asks the person under \
 Needs you with your journal's first lines (`partial` means work left undone, not 'not verified by hand': name \
-the follow-up you filed on a `filed:` line), so write the journal's next idea as a `Next:` line. A release (V) task \
+the follow-up you filed on a `filed:` line, or what is left on a `missing:` line), so write the journal's next idea as a `Next:` line. A release (V) task \
 does not report the release workflow or `gh release view` as a skipped check: that runs after the merge, and the \
 runner checks it by itself.
 

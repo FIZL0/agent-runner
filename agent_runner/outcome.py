@@ -272,7 +272,7 @@ def on_done(c, tid: str, message: str, result: str | None = None, leftover: str 
 
 
 # --- B954: a partial with a filed follow-up, or a skipped by-hand device check, goes to the task's history ---
-_BY_HAND = re.compile(r'by hand|manual|device|phone|iphone|ipad|android|physical|tablet|watch|on screen|visual', re.I)
+_BY_HAND = re.compile(r'by hand|on (?:a|the|my) (?:real )?(?:device|phone)|iphone|ipad|android|physical device', re.I)
 _TID = re.compile(r'\b[A-Z]{1,2}\d+[a-z]?\b')
 
 
@@ -291,7 +291,7 @@ def follow_ups(c, tid: str, message: str = '') -> list[str]:
         if re.search(r'filed|follow-?up', l, re.I):
             out += [i for i in _TID.findall(l) if i != tid and i in ids]
     for i, l in ids.items():
-        if i != tid and (re.fullmatch(re.escape(tid) + r'[a-z]', i)
+        if i != tid and (re.fullmatch(re.escape(tid) + r'[a-z]', i) and l.lstrip().startswith('- [ ]')
                          or (re.search(r'follow-?up', l, re.I) and re.search(rf'\b{re.escape(tid)}\b', l.split('**', 2)[-1]))):
             out.append(i)
     return list(dict.fromkeys(out))
@@ -310,7 +310,10 @@ def history_only(c, tid: str, o: dict, message: str = '') -> str:
         return ''
     if o.get('result') == 'partial':
         f = follow_ups(c, tid, message)
-        return f'the rest is filed as {", ".join(f)}' if f else ''
+        if f:
+            return f'the rest is filed as {", ".join(f)}'
+        miss = _lines(message, 'missing')
+        return f'missing: {miss[0]}' if miss else ''
     return ''
 
 
