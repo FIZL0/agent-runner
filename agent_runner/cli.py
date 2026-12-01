@@ -203,7 +203,7 @@ COMMANDS = {
     'cost': ('cost', 'main'),
     'resume': ('runner', 'cmd_resume'),
     'sheet': ('runner', 'cmd_sheet'),  # F18
-    'pick-links': ('cmds', 'cmd_pick_links'),  # F614
+    'pick-links': ('pick_links', 'cmd_pick_links'),  # F614
     'pitch': ('pitch', 'cmd_pitch'),  # F98
     'take': ('runner', 'cmd_take'),
     'wip': ('runner', 'cmd_wip'),  # F23
