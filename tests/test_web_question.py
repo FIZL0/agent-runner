@@ -139,6 +139,18 @@ def test_slept(tmp: Path) -> None:
     eq(out, [[0], [0]], 'a hold slept through waits for the page to be seen, then goes only if it is still asked')
 
 
+def test_row_steps(tmp: Path) -> None:
+    out = run(tmp, """
+      say(questionRowStep(0, 3, -60, 5), questionRowStep(1, 3, 60, 5), questionRowStep(2, 3, -60, 5), questionRowStep(0, 3, 60, 0));
+      say(questionRowStep(0, 3, -20, 0), questionRowStep(0, 3, -60, 80));
+      say(questionRowNext(['a', 'b', 'c'], 'a', 2), questionRowNext(['a', 'b', 'c'], 'b', 2), questionRowNext(['a', 'b', 'c'], 'c', 2), questionRowNext(['a', 'b'], 'x', 1));""")
+    if out is None:
+        return
+    eq(out[0], [1, 0, 2, 0], 'a swipe steps to the next card or the one before, and stops at the ends')
+    eq(out[1], [0, 0], 'a short or mostly up-and-down swipe stays')
+    eq(out[2], [0, 1, 1, 0], 'after an answer the next card takes its place; after the last, the one before')
+
+
 def test_called(tmp: Path) -> None:
     page = W.PAGE.read_text(encoding='utf-8')
     row = page[page.index('function sessRow('):]
@@ -149,4 +161,4 @@ def test_called(tmp: Path) -> None:
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(f) for f in (test_drawing, test_send, test_undo, test_gone_in_hold, test_typed, test_slept, test_called)]))
+    raise SystemExit(report([in_tmp(f) for f in (test_drawing, test_send, test_undo, test_gone_in_hold, test_typed, test_slept, test_row_steps, test_called)]))
