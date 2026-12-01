@@ -903,6 +903,12 @@ def test_mic_afresh_b888(_tmp=None):
     got = logic_js([['micAskedAgain', 1000, 2300], ['micAskedAgain', 1000, 1200], ['micAskedAgain', 0, 2300]])
     eq(got, [True, False, False], 'B961: audiostart long after start means the browser asked for the mic again')
     check("t.asked=2;TK.afresh=true" in page, 'B961: a listen that heard nothing after the prompt starts once more, set up afresh')
+    got = logic_js([['talkMicKeep', True, 'browser', True, True], ['talkMicKeep', False, 'browser', True, True],
+                    ['talkMicKeep', True, 'recorded', True, True], ['talkMicKeep', True, 'browser', False, True],
+                    ['talkMicKeep', True, 'browser', True, False]])
+    eq(got, [True, False, False, False, False], "B962: Talk keeps its own mic stream only while it shows, for the browser's recognition")
+    check('TALKMIC.stream))))return;' in page, 'B962: the sound stays play-and-record while Talk keeps its mic')
+    check("navigator.mediaDevices.getUserMedia({audio:true}).then(st=>" in page, 'B962: the mic is asked for once and kept')
 
 
 if __name__ == '__main__':
