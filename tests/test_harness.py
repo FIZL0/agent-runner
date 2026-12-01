@@ -635,6 +635,27 @@ def test_reply_lines(env: Env):
     eq(done, '\x1b[2m✻ Worked for 1m 5s · done 09:05\x1b[22m', 'the turn ends with a dim done line')
 
 
+def test_redraw_rewraps(env: Env):
+    """B946: a pasted prompt of 85-column lines, sent while the terminal was narrow, is wrapped again at the new
+    columns when the screen is redrawn: no row of the band holds one lone word."""
+    src = (Path(R.__file__).parent / 'harness.mjs').read_text(encoding='utf-8')
+    start = src.index('const SCREEN = ')
+    end = src.index('function redrawn')
+    line = ('Still checking: the runner has some GitHub-issue settings, and I am looking at what they ' * 2)[:85].rstrip()
+    js = src[start:end].replace('export ', '') + (
+        f"const p = {json.dumps(chr(10).join([line] * 4))};"
+        "const parts = ['top\\n', {kind: 'you', text: p}, {kind: 'say', text: 'the answer'}];"
+        "console.log(JSON.stringify([screenOf(parts, 60), screenOf(parts, 160)]));")
+    run = subprocess.run(['node', '-e', js], capture_output=True, text=True, timeout=30)
+    narrow, wide = json.loads(run.stdout)
+    band = lambda s: [r[len('\x1b[48;5;237m'):-len('\x1b[0m')].strip() for r in s.split('\n') if r.startswith('\x1b[48;5;237m')]
+    check(len(band(narrow)) > 4, 'at 60 columns the lines wrap', band(narrow))
+    rows = band(wide)
+    eq(len(rows), 4, 'at 160 columns each pasted line is one row')
+    check(all(len(r.split()) > 1 for r in rows), 'no one-word rows', rows)
+    check(wide.startswith('top\n') and '● the answer' in wide, 'plain output and the answer stay', wide)
+
+
 def main() -> int:
     node = shutil.which('node')
     if not node:
@@ -647,7 +668,7 @@ def main() -> int:
             return report([lambda: test_routing(env), lambda: test_finish(env),
                            lambda: test_finish_refused(env), lambda: test_ask(env),
                            lambda: test_fence(env), lambda: test_fallback(env), lambda: test_budget(env), lambda: test_context_warn(env), lambda: test_resume(env),
-                           lambda: test_tell(env), lambda: test_chat_echo(env), lambda: test_tool_tally(env), lambda: test_tally_calls(env), lambda: test_said_lines(env), lambda: test_reply_lines(env), lambda: test_enterprise(Path(tmp)), lambda: test_brief(env), lambda: test_no_pi(env)])
+                           lambda: test_tell(env), lambda: test_chat_echo(env), lambda: test_tool_tally(env), lambda: test_tally_calls(env), lambda: test_said_lines(env), lambda: test_reply_lines(env), lambda: test_redraw_rewraps(env), lambda: test_enterprise(Path(tmp)), lambda: test_brief(env), lambda: test_no_pi(env)])
         finally:
             git(env.repo, 'worktree', 'remove', '--force', str(env.wt))
 

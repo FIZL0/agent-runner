@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: in a Copilot (or other harness) chat, a message sent while the terminal was narrow is wrapped again at the new width when the screen is redrawn, so a long pasted prompt no longer shows as a half-width band with one word spilling onto each line (B946)
 - Fixed: the Work page no longer pans sideways on an iPhone: a wide card no longer stretches the page's column past the screen (B944)
 - Fixed: on an iPhone, after a reply is sent and the keyboard closes, taps land where things are drawn again: the page's leftover scroll is put back (B160a)
 
