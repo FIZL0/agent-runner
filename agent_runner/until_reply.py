@@ -119,14 +119,17 @@ def run(value: str, c=None, now: float | None = None) -> tuple[str, str]:
     r = d.get(check) or {}
     if r.get('reply'):
         return until.PASSED, r['reply']
-    if not r.get('since'):  # the wait begins: only what comes after it counts
-        d[check] = r = {'since': now_iso(now)}
+    if not r.get('since'):  # the wait begins: only what comes after it counts (two rounds back, for a reply that
+        from agent_runner.until_watch import EVERY  # came between the block and the first round)
+        d[check] = r = {'since': now_iso((time.time() if now is None else now) - 2 * EVERY)}
         _write(c, d)
     got, why = _events(*m.groups())
     if got is None:
         return until.CANNOT, why
     mine = me()
-    new = sorted((e for e in got if e['at'] > r['since'] and (not e['who'] or e['who'] != mine)), key=lambda e: e['at'])
+    if not mine:
+        return until.CANNOT, 'gh cannot tell which login is ours (gh auth status)'
+    new = sorted((e for e in got if e['at'] > r['since'] and e['who'] != mine), key=lambda e: e['at'])
     if not new:
         return until.NOT_YET, f'no reply since {r["since"][:16].replace("T", " ")}'
     e = new[0]
