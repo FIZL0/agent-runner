@@ -122,7 +122,7 @@ const S = {view: 'talk', thread: null}, document = {hidden: false};
 const el = {}, $ = k => el[k] = el[k] || {classList: {toggle() {}}, setAttribute() {}, removeAttribute() {}, textContent: '', className: ''};
 const setHTML = () => true, talkTyping = () => false, talkDock = () => (talkDraw(), $('talkline').textContent);
 let TS = {read: true, voice: '', mic: 'tap', auto: false};
-eval(logic.replace('const TALK_SET', 'var TALK_SET') + grab('function unlockSpeech(') + grab('function talkDraw(') + line('const MIC=') + grab('function micWhenFree(') + grab('function micFree(') + 'const AU={el:null,got:null,ok:false};' + grab('function shush(') + grab('function unlockAudio(') + grab('function listen(') + grab('function hear(') + grab('function micSent(') + grab('function earEnd(') + grab('function micStop(') + `
+eval(logic.replace('const TALK_SET', 'var TALK_SET') + grab('function unlockSpeech(') + grab('function talkDraw(') + line('const MIC=') + grab('function micWhenFree(') + grab('function micFree(') + 'const AU={el:null,got:null,ok:false};' + line('const CLIP_WAIT=') + grab('function audioRelease(') + grab('function shush(') + grab('function unlockAudio(') + grab('function listen(') + grab('function hear(') + grab('function micSent(') + grab('function earEnd(') + grab('function micStop(') + `
   Date.now = () => 1000;
   listen();
   const before = rec.started;
@@ -137,7 +137,14 @@ eval(logic.replace('const TALK_SET', 'var TALK_SET') + grab('function unlockSpee
   TK.state = 'speaking'; TK.ear = null; MIC.rec = null; rec = null; spoke = 0; speechSynthesis.speaking = true;
   listen(); const voice = {early: !!rec, cancelled: spoke}; speechSynthesis.speaking = false;
   setTimeout(() => { voice.started = rec && rec.started;
-  console.log(JSON.stringify({before, line: said, cleared, sent, stopped, voice})) }, 700);`);
+  const order = [];
+  AU.el = {paused: false, src: 'blob:x', getAttribute(k) { return this[k] || null }, pause() { this.paused = true; order.push('pause') },
+    removeAttribute(k) { delete this[k]; order.push('unset') }, load() { order.push('load'); setTimeout(() => this.onemptied && this.onemptied(), 50) }};
+  TK.playing = 'k'; TK.state = ''; TK.ear = null; MIC.rec = null; rec = null;
+  listen(); const clip = {early: !!rec};
+  setTimeout(() => { clip.mid = !!rec; clip.order = order.slice(); }, 200);
+  setTimeout(() => { clip.started = !!(rec && 'started' in rec);
+  console.log(JSON.stringify({before, line: said, cleared, sent, stopped, voice, clip})) }, 600) }, 700);`);
 """
 
 
@@ -159,6 +166,8 @@ def test_listen_heard_nothing_b132(tmp: Path) -> None:
        'B174: a tap during a reply listens, and cuts the voice only after rec.start()')
     eq(got.get('voice'), {'early': False, 'cancelled': 1, 'started': 1},
        'B162b1a: a tap while the browser\'s voice speaks cancels it first, and the mic starts once it ended')
+    eq(got.get('clip'), {'early': False, 'mid': False, 'order': ['pause', 'unset', 'load'], 'started': True},
+       'B162b1a1: a press while page clips play empties the element, and the mic starts only once it is emptied')
 
 
 TALK_HEAR_DRIVER = r"""

@@ -17,6 +17,21 @@ function micWhenFree(start,cancel){
   if(TK.trail)micLog('stop by the next start');
   try{old.stop()}catch(e){}
 }
+/* B162b1a1: a reply's clips cut off by a press: iOS keeps the page's playback session, and a mic started then hears
+   nothing. Both elements are paused and emptied, the media session let go, and then() runs once the clip element
+   says it is emptied (at most CLIP_WAIT ms), CLIP_SETTLE ms later */
+const CLIP_WAIT=600, CLIP_SETTLE=300;
+function audioRelease(then){
+  const a=AU.el;let done=false;
+  const go=()=>{if(done)return;done=true;if(a)a.onemptied=null;setTimeout(then,CLIP_SETTLE)};
+  if(AU.hold){try{AU.hold.pause()}catch(e){}}
+  try{const m=navigator.mediaSession;if(m){m.playbackState='none';m.metadata=null}}catch(e){}
+  if(!a||!a.getAttribute||!a.getAttribute('src'))return go();
+  a.onended=a.onerror=a.onpause=null;a.onemptied=go;
+  try{if(!a.paused)a.pause();a.removeAttribute('src');a.load()}catch(e){}
+  if(AU.url){try{URL.revokeObjectURL(AU.url)}catch(e){}AU.url=''}
+  setTimeout(go,CLIP_WAIT);
+}
 function micFree(rec){
   if(MIC.rec!==rec)return;
   const n=MIC.next;MIC.rec=MIC.next=null;clearTimeout(MIC.timer);if(n)n.start();else talkNext();

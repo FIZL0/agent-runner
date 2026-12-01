@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: Talk on iPhone: a press that cuts off a spoken reply now stops and empties the page's playback and waits for it to end before the mic starts, so Hold hears words instead of "No speech detected" (B162b1a1)
 - Added: a blocked task can wait on a reply on a GitHub issue or pull request in any repo, `plan block ID --until reply:owner/repo#4`: the run reads it with `gh`, and a comment or review by someone other than us, or the pull request's merge, after the wait began reopens the task with the reply as a note and a push to the home screen app; an older comment or our own does not (F597)
 - Fixed: in a Copilot (or other harness) chat, a message sent while the terminal was narrow is wrapped again at the new width when the screen is redrawn, so a long pasted prompt no longer shows as a half-width band with one word spilling onto each line (B946)
 - Fixed: the Work page no longer pans sideways on an iPhone: a wide card no longer stretches the page's column past the screen (B944)
