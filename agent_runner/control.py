@@ -1011,7 +1011,7 @@ def file_control_ask(n: int, sid: str, q: str, link: str, branch: str = '') -> s
 
 def close_controls(branch: str = '', force: bool = False, now: float | None = None) -> list[tuple[int, str, str]]:
     """B26: close the idle ones (see above) every CONTROL_CLOSE_EVERY s: [(n, 'closed' | 'asked', why or task id)]."""
-    from agent_runner import control_misc, control_ask, control_held
+    from agent_runner import control_misc, control_ask, control_held, control_unused
     control_ask.fill()  # B809b
     cf = control_cfg()
     if not (cf['idle'] or cf['ask_idle']) or (not force and time.time() - CONTROL_CLOSE_AT[0] < CONTROL_CLOSE_EVERY):
@@ -1026,7 +1026,7 @@ def close_controls(branch: str = '', force: bool = False, now: float | None = No
             pid = int(pid_s)
         except (OSError, ValueError):
             continue
-        if not sid or not transcript(sid):
+        if control_unused.close(n, pid, pidf, sid, now, out) or not sid or not transcript(sid):  # F598
             continue
         st = control_state(entries(sid, skip_bad=True))
         verdict, why = control_verdict(st, cf, now, n, control_one_ask(n, sid))

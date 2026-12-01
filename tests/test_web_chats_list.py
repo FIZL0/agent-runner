@@ -542,5 +542,31 @@ def test_one_row_f196d(tmp: Path) -> None:
     eq(names[3], ['c3', 'c1', 'c2'], 'the others stay below it')
 
 
+def test_unused_chat_f598(tmp: Path) -> None:
+    """F598: a chat that never got a message is off the list (but the open one) and closed after 10 idle min."""
+    from agent_runner import control_unused as CU
+    page = W.page_html().decode()
+    check("s.last===''&&!s.renamed&&s.name!==S.thread" in page, 'the list leaves out unused chats')
+    notes = tmp / 'notes'
+    notes.mkdir()
+    fake = mock.Mock(notes=lambda name='': notes / name)
+    pidf = notes / 'control3.pid'
+    pidf.write_text('123 sid3\n')
+    old = time.time() + 601
+    rows = {'none': [], 'said': [{'type': 'user', 'message': {'role': 'user', 'content': 'hi'}}]}
+    for what, want in (('none', True), ('said', False)):
+        with mock.patch.object(CU.state, 'C', fake), mock.patch('agent_runner.slots.transcript', return_value='x'), \
+                mock.patch('agent_runner.slots.entries', return_value=rows[what]), \
+                mock.patch('agent_runner.control.person_turn', return_value=what == 'said', create=True), \
+                mock.patch('agent_runner.plat.terminate') as term, mock.patch('agent_runner.control.log'):
+            eq(CU.close(3, 123, pidf, 'sid3', time.time()), False, f'{what}: young, kept')
+            eq(CU.close(3, 123, pidf, 'sid3', old), want, f'{what}: after 10 min closed: {want}')
+            eq(term.called, want, f'{what}: its process ended: {want}')
+        pidf.write_text('123 sid3\n')
+    (notes / 'control3.in.lock').write_text('')
+    with mock.patch.object(CU.state, 'C', fake):
+        eq(CU.unused(3, ''), False, 'a message on its way: used')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_one_row_f196d), in_tmp(test_drag_quiet_f507), in_tmp(test_delete_at_once_b876), in_tmp(test_delete_chats_f118), in_tmp(test_card_chat_b139), in_tmp(test_row_buttons_f187), in_tmp(test_rename_cancel_f446), in_tmp(test_chats_f128), in_tmp(test_quiet_stays_b193), in_tmp(test_needs_drop_chat_f110), in_tmp(test_drop_confirm_id_b191)]))
+    raise SystemExit(report([in_tmp(test_unused_chat_f598), in_tmp(test_one_row_f196d), in_tmp(test_drag_quiet_f507), in_tmp(test_delete_at_once_b876), in_tmp(test_delete_chats_f118), in_tmp(test_card_chat_b139), in_tmp(test_row_buttons_f187), in_tmp(test_rename_cancel_f446), in_tmp(test_chats_f128), in_tmp(test_quiet_stays_b193), in_tmp(test_needs_drop_chat_f110), in_tmp(test_drop_confirm_id_b191)]))
