@@ -126,12 +126,13 @@ closed since is left as it is. Under `## Answered` in that file write each quest
 (the ids filed, or why not). Ask no second sheet. Then run `done`."""
 
 CAP = ('It stops at {cap:,} tokens ([run] audit_tokens; input, cache writes and output, subagents too): before that, finish '
-       'with what you have, its sheet too.\n')
+       'with what you have, its sheet too. The file ends with the line `Tokens: <spent> of {cap:,}`: what you used, '
+       'your best count, or the count the stop message gave you.\n')
 
 # what a session past its cap is told, in place of brief.BUDGET_STOP: its findings land
 STOP = ('Stop now: {tid} has used its cap ({why}). Look at nothing more. If your `{runner} done` is already running, let it '
         'finish and do nothing else. Otherwise put what you have in the findings file, name what you did not reach under '
-        '`## Not reached`, then run `{runner} done {tid} "<message>"` (with `--blocked "DECIDE: …"` and its pick sheet when '
+        '`## Not reached`, end it with the line `Tokens: <spent> of <cap>` from the numbers above, then run `{runner} done {tid} "<message>"` (with `--blocked "DECIDE: …"` and its pick sheet when '
         'something needs an answer; answers noted on the task are carried out first) and `{runner} finish`.')
 
 

@@ -1301,6 +1301,7 @@
 - [x] **T35** (follow-up, normal) Audit prompt: each lens finding must cite path:line and the check that confirmed it; findings without one are dropped (R26) | files: agent_runner/audit.py, tests/test_audit.py
 - [x] **C73** (follow-up, low) Split plan.py (3.5k lines) by area so tasks stop queuing behind it; see docs/audits/R25-full-audit.md | files: agent_runner/plan.py
 - [x] **T38** (follow-up, normal) Audit: a first audit with no Audited: line is split by area into several tasks, each with its own token cap (R26) | files: agent_runner/audit.py, tests/test_audit.py | after: T35
+- [x] **T39** (follow-up, normal) Audit findings file ends with a line of its tokens spent against the cap (R26) | files: agent_runner/audit.py, tests/test_audit.py | after: T38
 
 ### Parked
 - [x] **F85** (follow-up, later) Run app (simple web page) queue: task titles are cut off and the full task can't be read. Let a row expand on tap or click to show the full text (plan ID), or open it in a side panel, keeping rows one line when collapsed. Check: test_web asserts a queue row can show its full task text. | files: agent_runner/web_page.html, agent_runner/web.py, tests/test_web.py — dropped: built in F83
