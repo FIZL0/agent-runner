@@ -63,13 +63,12 @@ function conceptQuestionHTML(n,btns){
   return f+l+btns;
 }
 /* F83: where each view was scrolled to (S.at), whether Talk follows its newest words (S.pin) */
-/* F463: a concept item's options page, framed in its Needs you card (the run page's own copy, sandboxed, lazy):
-   about 60vh, Expand to its full height; Open in claude.ai beside it when it has a page there */
+/* F463, F605: a concept item's options page, framed in its card (the run page's own copy, sandboxed, lazy) as a small
+   strip with a maximize icon at its top right; Open in claude.ai is inside the full page when it has a page there */
 function conceptFrame(n){
   if(!n.frame)return '';
-  const full=!!(S.frameFull||{})[n.id], id=esc(n.id);
-  const cl=n.url&&/^https?:/.test(n.url)?`<a class="btn" href="${esc(n.url)}" target="_blank" rel="noopener">Open in claude.ai ${I.ext}</a>`:'';
-  /* F557: Full page shows the same copy over the whole screen, only an X to close back to the card */
-  const fp=S.framePage===n.id?`<div class="cfpage" role="dialog" aria-modal="true" aria-label="${esc(n.title||n.id)}: its options"><iframe src="${esc(tq(n.frame))}" data-keep="cfpage:${id}" sandbox="allow-scripts" allow="fullscreen; autoplay" allowfullscreen referrerpolicy="no-referrer" title="${esc(n.title||n.id)}: its options, full page"></iframe><button class="icon cfclose" data-framepageclose aria-label="Close full page" title="Close">${I.x}</button></div>`:'';
-  return `<div class="cframe${full?' full':''}" data-k="cframe:${id}"><iframe src="${esc(tq(n.frame))}" data-keep="cframe:${id}" sandbox="allow-scripts" allow="fullscreen; autoplay" allowfullscreen loading="lazy" referrerpolicy="no-referrer" title="${esc(n.title||n.id)}: its options"></iframe>
-    <div class="btns tight"><button class="btn" data-framefull="${id}" aria-expanded="${full}">${full?'Shrink':'Expand'}</button><button class="btn" data-framepage="${id}">Full page</button>${cl}</div>${fp}</div>`}
+  const id=esc(n.id), max='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
+  const cl=n.url&&/^https?:/.test(n.url)?`<a class="btn cfext" href="${esc(n.url)}" target="_blank" rel="noopener">Open in claude.ai ${I.ext}</a>`:'';
+  /* F557: Full page shows the same copy over the whole screen, an X to close back to the card */
+  const fp=S.framePage===n.id?`<div class="cfpage" role="dialog" aria-modal="true" aria-label="${esc(n.title||n.id)}: its options"><iframe src="${esc(tq(n.frame))}" data-keep="cfpage:${id}" sandbox="allow-scripts" allow="fullscreen; autoplay" allowfullscreen referrerpolicy="no-referrer" title="${esc(n.title||n.id)}: its options, full page"></iframe>${cl}<button class="icon cfclose" data-framepageclose aria-label="Close full page" title="Close">${I.x}</button></div>`:'';
+  return `<div class="cframe strip" data-k="cframe:${id}"><iframe src="${esc(tq(n.frame))}" data-keep="cframe:${id}" sandbox="allow-scripts" allow="fullscreen; autoplay" allowfullscreen loading="lazy" referrerpolicy="no-referrer" title="${esc(n.title||n.id)}: its options"></iframe><button class="icon cfmax" data-framepage="${id}" aria-label="Open the options page full screen" title="Full screen">${max}</button>${fp}</div>`}

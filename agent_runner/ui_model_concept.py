@@ -47,6 +47,17 @@ class _Copy(HTMLParser):
             self.buf.append(data)
 
 
+OPTION_HEAD = re.compile(r'(?:option\s+)?[A-Z]{1,2}\s*[·:.)\-–—]\s*\S', re.I)  # F605: "A · Name", "Option B: Name"
+NOT_OPTION = re.compile(r'(?:today|before|after|now|side by side|comparison|compare|summary|the options|options|'
+                        r'recommend(?:ation|ed)?|why|how|what|notes?)\b', re.I)  # F605: page headings, not options
+
+
+def option_letter(name: str) -> str:
+    """F605: the letter a lettered option heading starts with ('B' for 'Option B: Race'), '' for none."""
+    m = re.match(r'(?:option\s+)?([A-Z]{1,2})\s*[·:.)\-–—]\s*\S', name or '', re.I)
+    return m.group(1).upper() if m else ''
+
+
 def concept_page(html: str) -> dict:
     """F76 (C33: here, the one place the terminal UI and the run page both read): a concept's K copy as {'title',
     'intro': [paragraphs], 'options': [{'name', 'body': [...], 'rec'}]}: the options are its headings one level
@@ -67,14 +78,32 @@ def concept_page(html: str) -> dict:
     rest = blocks[start:]
     levels = sorted({lv for lv, _ in rest if lv})
     opt_level = levels[0] if levels else 0
-    intro, options = [], []
+    # F605: lettered headings ("A · Team up", "Option B: …") are the options where the page has two or more;
+    # else the headings one level down, but never a page heading such as Today, Side by side or Recommendation
+    lettered = [lv for lv, t in rest if lv and OPTION_HEAD.match(t)]
+    if len(lettered) >= 2:
+        opt_level = min(lettered)
+    intro, options, inside = [], [], False
     for lv, text in rest:
-        if opt_level and lv == opt_level:
-            options.append({'name': text, 'body': [], 'rec': 'recommend' in text.lower()})
-        elif options:
+        if opt_level and lv and lv <= opt_level:
+            inside = (OPTION_HEAD.match(text) if len(lettered) >= 2 else not NOT_OPTION.match(text)) and lv == opt_level
+            if inside:
+                options.append({'name': text, 'body': [], 'rec': 'recommend' in text.lower()})
+            elif not options:
+                intro.append(text)
+        elif options and inside:
             options[-1]['body'].append(text)
         else:
             intro.append(text)
+    for o in options:
+        o['rec'] = o['rec'] or '★' in o['name']
+    if options and not any(o['rec'] for o in options):  # F605: "Recommendation: B" names it by its letter
+        for _, text in rest:
+            if (m := re.match(r'recommend(?:ation|ed)?\s*[:·-]?\s*(?:option\s+)?([A-Z]{1,2})\b', text, re.I)):
+                for o in options:
+                    if option_letter(o['name']) == m.group(1).upper():
+                        o['rec'] = True
+                break
     return {'title': title, 'intro': intro, 'options': options}
 
 
@@ -89,7 +118,7 @@ def concept_options(path: str) -> list[dict]:
         mt = os.path.getmtime(path)
         if (hit := _OPTIONS.get(path)) and hit[0] == mt:
             return hit[1]
-        opts = [{'name': o['name'], 'rec': o['rec']}
+        opts = [{'name': o['name'], 'rec': o['rec'], 'line': (o['body'] or [''])[0][:200]}
                 for o in concept_page(Path(path).read_text(encoding='utf-8', errors='replace'))['options']]
     except OSError:
         return []
