@@ -242,6 +242,14 @@ def on_done(c, tid: str, message: str, result: str | None = None, leftover: str 
             pass
     if not needs_person(o):
         return ''
+    why = history_only(c, tid, o, message)
+    if why:
+        try:
+            c.notes('outcome-history', f'{tid}.json').write_text(
+                json.dumps({**o, 'why': why, 'at': time.time()}), encoding='utf-8')
+        except (OSError, AttributeError):
+            pass
+        return f'{tid} {summary(o)}: {why}; kept in its history, not under Needs you'
     title, files, link, journal = tid, [], '', ''
     try:
         title = P.titles(c.done, c.todo, width=200).get(tid, tid)
@@ -261,6 +269,49 @@ def on_done(c, tid: str, message: str, result: str | None = None, leftover: str 
     subject = re.sub(rf'^\s*{re.escape(tid)}\b[:\s]*', '', subject).strip()
     keep(c, tid, o, title, journal, link, files, said=subject)
     return f'{item_id(tid)} lists under Needs you once {tid} lands: {summary(o)}'
+
+
+# --- B954: a partial with a filed follow-up, or a skipped by-hand device check, goes to the task's history ---
+_BY_HAND = re.compile(r'by hand|manual|device|phone|iphone|ipad|android|physical|tablet|watch|on screen|visual', re.I)
+_TID = re.compile(r'\b[A-Z]{1,2}\d+[a-z]?\b')
+
+
+def follow_ups(c, tid: str, message: str = '') -> list[str]:
+    """Tasks filed for what `tid` left undone: ids on the done message's 'filed'/'follow-up' lines that are in the
+    plan, and plan items split from `tid` (tid + letter) or marked follow-up naming `tid`."""
+    lines = []
+    for p in (getattr(c, 'todo', None), getattr(c, 'done', None)):
+        try:
+            lines += Path(p).read_text(encoding='utf-8').splitlines()
+        except (OSError, TypeError):
+            pass
+    ids = {m.group(3).rstrip('.'): l for l in lines if (m := P.ITEM.match(l))}
+    out = []
+    for l in (message or '').splitlines():
+        if re.search(r'filed|follow-?up', l, re.I):
+            out += [i for i in _TID.findall(l) if i != tid and i in ids]
+    for i, l in ids.items():
+        if i != tid and (re.fullmatch(re.escape(tid) + r'[a-z]', i)
+                         or (re.search(r'follow-?up', l, re.I) and re.search(rf'\b{re.escape(tid)}\b', l.split('**', 2)[-1]))):
+            out.append(i)
+    return list(dict.fromkeys(out))
+
+
+def history_only(c, tid: str, o: dict, message: str = '') -> str:
+    """Why `tid`'s outcome needs no person ('' when it does): its undone work has a follow-up task, or every skipped
+    check is a by-hand device check. A leftover always asks."""
+    if o.get('leftover'):
+        return ''
+    checks = [x for x in o.get('checks') or [] if x]
+    hand = bool(checks) and all(_BY_HAND.search(x) for x in checks) and len(checks) == len(o.get('checks') or [])
+    if o.get('result') == 'check skipped':
+        return 'the skipped check is a by-hand device check' if hand else ''
+    if checks and not hand:
+        return ''
+    if o.get('result') == 'partial':
+        f = follow_ups(c, tid, message)
+        return f'the rest is filed as {", ".join(f)}' if f else ''
+    return ''
 
 
 # --- B942: a release (V) task's post-merge check is the runner's, not a skipped check ---

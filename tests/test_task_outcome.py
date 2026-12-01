@@ -149,5 +149,21 @@ def test_release():
                                   add=lambda a: 'B100'), ['B100'], 'no release after the wait queues a fix task')
 
 
+def test_follow_up():
+    with tempfile.TemporaryDirectory() as d:
+        c = Conf(Path(d))
+        c.todo.write_text('# TODO\n- [ ] **K33** (follow-up) the rest of F598\n', encoding='utf-8')
+        c.done.write_text(c.done.read_text() + '- [x] **F598** Thing\n- [x] **F586** Other\n', encoding='utf-8')
+        said = outcome.on_done(c, 'F598', 'F598 scoped\nresult: partial')
+        has(said, 'K33', 'a partial with a filed follow-up says so')
+        eq(outcome.card(c, 'F598'), {}, 'and raises no Needs you item')
+        check(c.notes('outcome-history', 'F598.json').exists(), 'it is kept in the history')
+        outcome.on_done(c, 'F586', 'F586 scoped\nresult: partial')
+        check(outcome.card(c, 'F586'), 'a partial with nothing filed still asks')
+        eq(outcome.on_done(c, 'B9', 'B9\nresult: check skipped: tap it on the iPhone by hand')[-12:], 'er Needs you',
+           'a skipped by-hand check goes to the history')
+        eq(outcome.card(c, 'B9'), {}, 'no card for a by-hand check')
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_parse, test_items, test_keep_without_state, test_card, test_release]))
+    sys.exit(report([test_parse, test_items, test_keep_without_state, test_card, test_release, test_follow_up]))
