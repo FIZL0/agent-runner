@@ -51,7 +51,9 @@ const answerChatOpened=n=>{if(n&&S.answerChats[n]===0)answerChatsPut(n,1)};
 addEventListener('storage',e=>{if(e.key===ANSWER_CHATS_KEY){S.answerChats=answerChatsGet();render()}});
 const replyDue=s=>needsReply(s)&&!(S.thread===s.name&&!s.needs_reply);
 const groupChats=rows=>chatGroups(rows,{pins:chatPins(),quiet:+S.snap.chat_quiet||0,now:Date.now()/1000,seen:S.seen||{},up:S.thread&&S.up});
-const shownChats=()=>{const g=answerQuiet(groupChats(chats()),S.answerChats,s=>!!s.needs_reply,chatPins());return{top:g.top,quiet:quietRows(g.quiet,responseRows(S.snap.responses,S.ob,S.responseGone))}};  // F425b: the sent responses rest in Quiet
+/* F598: a live chat that never got a message (no turn in its transcript) stays off the list, except the open one: the run closes it after 10 idle minutes */
+function chatUsed(s){return !(s.state==='live'&&s.last===''&&!s.renamed&&s.name!==S.thread&&!chatPins().includes(s.name)&&!(S.ob||[]).some(x=>x.name==='chat_to'&&x.args&&(x.args.to===s.name||typeof obTo==='function'&&obTo(x)===s.name)))}
+const shownChats=()=>{const g=answerQuiet(groupChats(chats().filter(chatUsed)),S.answerChats,s=>!!s.needs_reply,chatPins());return{top:g.top,quiet:quietRows(g.quiet,responseRows(S.snap.responses,S.ob,S.responseGone))}};  // F425b: the sent responses rest in Quiet
 /* F425b: the sent responses with no chat yet; S.responseGone: those whose chat started, which an older snapshot may still list.
    S.responseSeen: those opened once (per browser and project, the latest) */
 const responses=()=>responseRows(S.snap.responses,S.ob,S.responseGone);
