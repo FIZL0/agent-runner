@@ -249,3 +249,22 @@ def concept_asks(chat: str, asks: list, todo=None, done=None, add_note=None, roo
             except OSError:
                 pass
     return keep, went
+
+
+def concept_filing(n: int, have: list, asks: list) -> tuple[list, list]:
+    """F613: `control.file_control_ask`'s (have, asks) of control session `n`, those asks about a filed concept
+    (`concept_asks`) moved to `have` as their concept items. Its notes on TODO.md are committed under the merge lock;
+    with the lock busy, nothing is filed this look (no asks), so the next look tries again."""
+    from agent_runner import state
+    if not any(concept_about(x) for _a, x in asks):
+        return have, asks
+    if not state.MERGE.acquire(blocking=False):
+        return [], []
+    try:
+        rel = state.plan_rel('TODO.md')
+        keep, went = concept_asks(f'c{n}', asks, todo=state.ROOT / rel)
+        if went and (state.C.plan_external or state.git('status', '--porcelain', '--', rel).stdout.strip()):
+            state.commit_plan(f'Plan: {", ".join(went)}, control {n} asked about its concept', rel)
+        return [*have, *went], keep
+    finally:
+        state.MERGE.release()
