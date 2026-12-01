@@ -45,13 +45,13 @@ finally:
     if old is not None:
         os.environ[control.ARTIFACT_ENV] = old
 
-print('C40a: the guide and the K brief put no answer buttons on a concept page')
+print('F614: the guide and the K brief give a concept page pick links, with a copyable fallback')
 from agent_runner import brief, guide  # noqa: E402
 concept = brief.CONCEPT_PROMPT.format(runner='agent-runner', tid='K7')
-check('pick-links' not in concept, 'the K brief names no pick-links')
-has(concept, r'no answer buttons', 'the K brief says no answer buttons')
+has(concept, r'pick-links K7 A,B,C', 'the K brief names pick-links')
+has(concept, r'target="_blank"[\s\S]*copyable', 'a plain new-tab link, also shown as copyable text')
 import inspect  # noqa: E402
-check('pick-links' not in inspect.getsource(guide), 'the guide names no pick-links')
+check('pick-links' in inspect.getsource(guide), 'the guide names pick-links')
 
 print('F200a: the brief and the queue guide say own modules, and parts in different files')
 import tempfile  # noqa: E402

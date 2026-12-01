@@ -1051,7 +1051,7 @@ def pick_links_through_home(root: Path, hp: int, mine: int, ts) -> None:
             eq(get(f'{here}/p/proj/pick/../snapshot')[0], 403, 'nothing else goes past the token')
             eq(get(f'{here}/p/proj/pick', b'{}')[0], 403, 'a POST neither')
             code_, body, _ = get(here + path)
-            eq((code_, ran), (410, []), "an old concept link changes nothing, through Home")
+            eq((code_, ran), (400, []), "F614: a link for no waiting concept changes nothing, through Home")
             has(body.decode(), 'pick in Concepts', 'and says where to pick')
             home._link = lambda r: None
             off = get(f'{here}/p/proj/pick?x="><script>')

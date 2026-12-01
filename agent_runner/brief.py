@@ -304,8 +304,11 @@ and its trade-off; then your recommendation and why. Use the real thing: when wh
 (a page, a view, a README), start from real screenshots of it, taken headless from the demo project or the live \
 run page, in dark mode and cropped to the part that changes, and draw the options in the app's own style \
 (docs/STYLE.md), a before and after for each option; a hand mock-up only for what does not exist yet. A person picks one from that page, often on a phone, so \
-make it short, concrete and readable at a glance. Put no answer buttons on the page: the person picks in \
-Concepts or Needs you on the run page, or in the chat. Change no product code; commit only notes you wrote (the \
+make it short, concrete and readable at a glance. Give each option a pick button: `{runner} pick-links {tid} A,B,C` \
+prints one one-use link per option; make each a plain `<a href="<link>" target="_blank">Pick A</a>` styled as \
+docs/STYLE.md's buttons (run page look, dark mode too), with the link also shown as copyable text below it, as \
+the Claude app may not open it; a tap approves that option once the build waits. When it prints no links, put no \
+buttons: the person picks in Concepts or Needs you on the run page. Change no product code; commit only notes you wrote (the \
 journal). Finish with `{runner} done {tid} "<msg>"`: it takes the page's URL that publish-page recorded, and its \
 copy at .runner/concepts/{tid}.html, which the run page shows inline (a page published some other way: add \
 `done {tid} "<msg>" --artifact <the page's URL> --page <the HTML file you published>`). With no Claude Code here there is no URL: \

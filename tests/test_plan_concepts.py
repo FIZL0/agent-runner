@@ -142,5 +142,40 @@ def test_concept_shown():
         has(r.stdout, r'^F2 filed: its build F2 waits', 'kinds without K: only the waiting build is filed')
         has(todo.read_text(encoding='utf-8'), r'^- \[~\] \*\*F2\*\* .*BLOCKED: waiting for your OK on ', 'blocked on the OK')
 
+def test_concept_pick_links_f614():
+    print('F614: a filed concept page gets one /pick link per option; a tap approves that option once')
+    from unittest import mock
+    from _web import fake_repo
+    from agent_runner import plan as P, state as S, ui_model as U, web as W
+    with tempfile.TemporaryDirectory() as d, \
+            mock.patch.dict(os.environ, {'AGENT_RUNNER_HOME_CONFIG': str(Path(d) / 'no-home')}):
+        fake_repo(Path(d))
+        cid, build = P.concept_shown('tabs or a drawer', 'https://claude.ai/artifact/k1', ['a.py'],
+                                     todo=S.C.todo, done=S.C.done)
+        copy = S.C.notes('concepts', f'{cid}.html')
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        copy.write_text('<h2>A: tabs</h2><p>x</p><h2>B: drawer (recommended)</h2><p>y</p>', encoding='utf-8')
+        https = lambda port, t: [f'https://box.tail.ts.net:8771/?t={t}']
+        links = W.pick_links(cid, ['A', 'B'], https=https)
+        eq(len(links), 2, 'one link per option')
+        check(links[1].startswith(f'https://box.tail.ts.net:8771/pick?id={cid}&k=') and links[1].endswith('&o=B'),
+              'a link is the https base /pick?id&k&o', links[1])
+        eq(W.pick_links(cid, ['A'], https=lambda port, t: []), [], 'no https address: no links')
+        code = re.search(r'&k=([^&]+)', links[1])[1]
+
+        def real_run(argv):
+            eq(argv[:2], ['plan', 'approve'], 'the tap runs plan approve')
+            P.approve(argv[2], argv[3], todo=S.C.todo)
+            return 0, 'approved'
+        with mock.patch.object(U, 'RUN', [real_run]):
+            eq(W.pick(cid, 'Z', code)[0], 400, 'an option the page lacks is refused')
+            st, said = W.pick(cid, 'B', code)
+            eq(st, 200, 'the tap approves')
+            check('drawer' in said and build in said, 'and says what it approved and starts', said)
+            has(S.C.todo.read_text(encoding='utf-8'), rf'\*\*{build}\*\* .*approved .*: B: drawer',
+                'the build is open with the choice noted')
+            eq(W.pick(cid, 'A', code)[0], 409, 'a second tap changes nothing')
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_concepts, test_concept_shown]))
+    sys.exit(report([test_concepts, test_concept_shown, test_concept_pick_links_f614]))

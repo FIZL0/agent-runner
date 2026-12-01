@@ -38,8 +38,11 @@ queue. Go straight to the page; don't search the plan, DONE or the guide for pre
 publish it, file it: `{cmd} plan concept "<what it shows options for>" --page <its URL> --files <the files the
 build would change>`. That lands it as a concept already done, its build waiting for the OK (as a finished K task
 leaves it), so "{needs}", `plan waiting` and the run page's Concepts list it until the person picks; it prints the
-concept's id. File each page once: publishing it again to the same file keeps its link. Put no answer buttons
-on the page (they do not work in the Claude app): the person picks in Concepts or Needs you on the run page, or
+concept's id. File each page once: publishing it again to the same file keeps its link. Then give each option a
+pick button: `{cmd} pick-links <its id> A,B,C` prints a one-use link per option; make each a plain link with
+target="_blank", styled as docs/STYLE.md's buttons, the link also shown as copyable text (the Claude app may not
+open it), and publish again to the same file; a tap approves that option. With no links printed, put no buttons:
+the person picks in Concepts or Needs you on the run page, or
 in the chat. Use the real thing: when what the concept changes exists (a page, a view, a README), start from
 real screenshots of it, taken headless from the demo project or the live run page, in dark mode and cropped to the
 part that changes, and draw the options in the app's own style (docs/STYLE.md), a before and after for each

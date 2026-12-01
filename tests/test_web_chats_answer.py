@@ -81,7 +81,7 @@ def test_answer_button_b138(tmp: Path) -> None:
 def test_pick_f138(tmp: Path) -> None:
     """F138: an option button's /pick link answers the item with no AI session and no page token: a good code
     confirms it (`plan confirm ID "go with B: <its name>"`) and is burnt; a reused, wrong or missing code is
-    refused. C40b: a concept's link changes nothing and says to pick in Concepts."""
+    refused. F614: a concept's link approves its option once."""
     import io
     from contextlib import redirect_stderr, redirect_stdout
     from agent_runner import cmds, plan as P
@@ -114,11 +114,10 @@ def test_pick_f138(tmp: Path) -> None:
         srv.stop()
     eq((c1, c2), (403, 403), 'a wrong code, or the page token, is refused')
     check(b'unknown' in wrong, 'and says the link is unknown', wrong)
-    eq(c3, 410, 'C40b: an old concept link answers with a short page')
-    check(b'pick in Concepts' in ok, 'saying to pick in Concepts', ok)
-    eq(ran, [], 'and changes nothing')
-    eq(c4, 410, 'again')
-    check(not json.loads(W.pick_file(cid).read_text()).get('used'), 'the code is not burnt')
+    eq(c3, 200, 'F614: a concept link approves its option')
+    eq(ran, [['plan', 'approve', cid, 'B: drawer']], 'through plan approve, with the option name')
+    eq(c4, 409, 'a second tap is refused')
+    check(b'used already' in again, 'and says it was used', again)
     eq(W.pick('../x', 'A', code)[0], 403, 'a bad id is unknown')
     eq(W.pick('F1', '', '')[0], 403, 'no code: unknown')
     off.stop()
