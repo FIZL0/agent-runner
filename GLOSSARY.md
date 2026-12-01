@@ -1117,3 +1117,10 @@ _Said_: a button in a chat for its task
 _On screen_: Task card; Minimize task, Show task
 _In code_: chatTaskCard, chatTaskHTML, .tcard, control_settled.chat_tasks
 _Avoid_: task button, task pill
+
+**Goal**:
+An outcome a person states once; a goal agent queues tasks toward it and checks devices until it is met.
+_Said_: goal
+_On screen_: Goal
+_In code_: goal.py, new_goal, goals.json
+_Avoid_: epic, mission, objective
