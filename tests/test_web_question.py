@@ -152,6 +152,10 @@ def test_row_steps(tmp: Path) -> None:
 
 
 def test_called(tmp: Path) -> None:
+    out = run(tmp, """
+      live(ASK); pick(0); await pass(6000); S.ob = []; S.sent = {}; QN.sent.clear(); live(ASK); say(kind());""")
+    if out is not None:
+        eq(out, [['']], 'an answered question does not come back when /live is read again (F601)')
     page = W.PAGE.read_text(encoding='utf-8')
     row = page[page.index('function sessRow('):]
     row = row[:row.index('\n}\n')]

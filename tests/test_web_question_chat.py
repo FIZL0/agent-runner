@@ -62,8 +62,8 @@ def test_send(tmp: Path) -> None:
       gone(); await clear(); live(null); say(what()); live({...ASK, id: 'u2'}); say(what());""")
     if out is None:
         return
-    eq(out[0], [{'text': ABOUT + 'why?', 'to': 'c1'}, 'u1', 'card', ''], 'the words go as a message about the question, and the card is back')
-    eq([x[0] for x in out[1:4]], ['card'] * 3, 'it stays: sent, in the chat, and while /live says it')
+    eq(out[0], [{'text': ABOUT + 'why?', 'to': 'c1'}, 'u1', '', ''], 'the words go as a message about the question, and the card leaves for good (F601)')
+    eq([x[0] for x in out[1:4]], [''] * 3, 'it stays gone: sent, in the chat, and while /live says it (F601)')
     eq(out[4], ['held'], 'an option of it can be picked then')
     eq(out[5], [[ABOUT + 'why?', 'Small & flat'], 0, ''], 'and goes as the answer')
     eq([x[0] for x in out[6:]], ['', 'card'], 'then the card is gone, until another question')
@@ -97,7 +97,7 @@ def test_command(tmp: Path) -> None:
       await pass(600); chat(); type('/etc/hosts is it?'); say(sent.at(-1).args.text); await pass(600); chat(); type('!important'); say(sent.at(-1).args.text);""")
     if out is None:
         return
-    eq(out[:3], [['/compact', 'mark'], ['mark'], ['card']], 'a command goes as it is, the mark stays, and the card still comes back after the send')
+    eq(out[:3], [['/compact', 'mark'], ['mark'], ['']], 'a command goes as it is, the mark stays, and the card leaves after the send (F601)')
     eq(out[3:], [[ABOUT + '/etc/hosts is it?'], [ABOUT + '!important']], 'words that only look like one are about the question')
 
 
@@ -118,7 +118,7 @@ def test_talked_about(tmp: Path) -> None:
     if out is None:
         return
     eq(out[:3], [[''], ['card'], [['Full']]], 'a page just loaded has the card from /live, and its option is sent')
-    eq(out[3:], [['card'], [''], ['']], 'talked about here and answered elsewhere: the card goes')
+    eq(out[3:], [[''], [''], ['']], 'talked about here and answered elsewhere: the card goes')
 
 
 def test_called(tmp: Path) -> None:

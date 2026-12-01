@@ -34,7 +34,7 @@ function questionCard(n){
   let sent=QN.sent.get(n);
   if(sent&&sent.need)questionNeedSent(n,sent);
   else if(sent=questionSent(sent,S.ob,(S.sent[n]||{}).at))QN.sent.set(n,sent);
-  if(sent&&sent.back)QN.done.delete(questionKey(n,sent.id));  // F192b2: discarded, it is in the row again
+  if(sent&&sent.back){QN.done.delete(questionKey(n,sent.id));questionGoneSet(n,sent.id,false)}  // F192b2: discarded, it is in the row again
   const mark=QN.mark.get(n);if(mark&&!QN.held.has(n))return questionMarkHTML(n,mark);
   const ask=questionAsk(n);
   const held=QN.held.get(n);
@@ -85,6 +85,7 @@ async function questionSend(n,h){
   QN.held.delete(n);
   const slide=h.of?questionRowLeave(n,h.id):null, moved0=questionMove(n,false), moved=()=>{moved0();if(slide)slide()}, it={id:h.id,name:h.name,cid:'',at:Date.now()}, ask=FD.n===n&&questionAsk(n,h.id), need=ask?ask.need:h.need;  // filed in the hold
   if(h.of)QN.done.add(questionKey(n,h.id));  // F192b2: the row moves to the next
+  questionGoneSet(n,h.id,true);  // F601: and it stays gone over a reload
   if(h.tasks)return questionQueue(n,h,it,moved);
   if(need){
     it.need=need;QN.sent.set(n,it);
@@ -107,7 +108,7 @@ async function questionQueue(n,h,it,moved){
   QN.sent.set(n,{...it,over:true});render(true);moved();
   let j=null;try{const r=await fetch(tq('queue'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat:n,question:h.question,option:h.name})});j=await r.json()}catch(e){j=null}
   if(j&&j.ok){toast(j.out);if(FD.n===n)await liveLoad();return}
-  QN.sent.set(n,{...it,over:true,back:true});QN.done.delete(questionKey(n,h.id));
+  QN.sent.set(n,{...it,over:true,back:true});QN.done.delete(questionKey(n,h.id));questionGoneSet(n,h.id,false);
   toast(`“${h.name}” queued nothing: ${(j&&j.out)||'the run app did not answer'}`,true);
   if(S.thread===n)questionDraw();
 }
@@ -118,12 +119,12 @@ function questionMark(n,ask){
 }
 function questionChat(n,id){
   const ask=questionAsk(n,id);if(!ask||questionState(ask,QN.held.get(n),QN.sent.get(n))!=='ask'||Date.now()-QN.back<QUESTION_AGAIN)return;
-  questionMark(n,ask);QN.marked=Date.now();questionDraw();
+  questionMark(n,ask);questionGoneSet(n,ask.id,true);QN.marked=Date.now();questionDraw();  // F601: taken to the chat, the card does not come back
   const ta=document.querySelector('[data-in]');if(ta)kbFocus(ta);
 }
 function questionUnchat(n){
   if(!QN.mark.has(n)||Date.now()-QN.marked<QUESTION_AGAIN)return;
-  questionMark(n,null);QN.back=Date.now();questionDraw();
+  questionGoneSet(n,QN.mark.get(n).id,false);questionMark(n,null);QN.back=Date.now();questionDraw();  // F601: the mark taken back brings the card
 }
 /* a message from chat n's box goes (send()): with the question marked, it is about it, and the card comes back; else it
    answers the question, as any typed message does. go(words, more) puts it in the outbox */
@@ -320,4 +321,10 @@ function questionGhostGo({g,b}){
   const dy=to?to.top+to.height/2-(b.top+b.height/2):b.height/2;
   const a=moAnim(g,[{transform:'none',opacity:1},{transform:`translateY(${dy}px) scale(.4)`,opacity:0}],{ease:'--ease',dur:'--dur-slow',fill:'forwards'});
   if(!a)return g.remove();a.onfinish=a.oncancel=()=>g.remove();
+}
+/* F601: a question answered here (a choice that went) or taken to the chat (Chat about this) leaves the chat for good, kept
+   over a reload as a dismissed one is; a discarded answer or a mark taken back brings it again */
+function questionGoneSet(n,id,on){
+  const k=questionKey(n,id);if(on)QN.gone.add(k);else if(!QN.gone.delete(k))return;
+  try{store.set(QGONE_KEY,JSON.stringify([...QN.gone].slice(-100)))}catch(e){}
 }
