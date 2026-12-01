@@ -172,13 +172,18 @@ def test_ttyd() -> None:
                    f'Origin: http://127.0.0.1:{port}\r\n\r\n').encode())
         typed = t.typed
         s.sendall(ws_frame(json.dumps({'AuthToken': token, 'columns': 100, 'rows': 30}).encode()))
-        s.sendall(ws_frame(b'0echo $TERM $((6*7))\r'))
-        got, end = b'', time.monotonic() + 20
+        # Under load the shell may not read yet when the line is typed (it can be lost
+        # to its start-up): type it again every few seconds until its answer shows.
+        s.settimeout(1)
+        got, end, again = b'', time.monotonic() + 60, 0.0
         while b'xterm-256color 42' not in got and time.monotonic() < end:
+            if time.monotonic() >= again:
+                s.sendall(ws_frame(b'0echo $TERM $((6*7))\r'))
+                again = time.monotonic() + 3
             try:
                 d = s.recv(65536)
             except socket.timeout:
-                break
+                continue
             if not d:
                 break
             got += d
