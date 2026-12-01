@@ -1,0 +1,95 @@
+"""B958: a control session's DECIDE under Needs you (a `chat_question.chat_needs` row, named cN) is settled with
+the item it is about, and `plan confirm/shelve/drop cN` settles it itself.
+
+- When a plan command settles an item (confirm, approve, change, revise, shelve, drop), the ids it names (a concept
+  and its build task alike) are kept with the time (`settle`). A chat's DECIDE that names one of them, by id or by
+  its concept page link, and was asked before that, leaves Needs you (`settled_question`).
+- `plan confirm cN [answer]` or `plan shelve cN` drops chat cN's listed DECIDE(s) from Needs you (`answer_chat`), where
+  `needs` lists them (both read `chat_question.live_needs`); no task item has an id like cN. A confirm's words go to
+  the chat as the person's answer."""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+
+FILE = 'chat-needs-settled.json'
+KEEP = 500
+CHAT = re.compile(r'^c\d+$')
+NAMED = re.compile(r'(?<![\w/-])([A-Z]+\d+[a-z0-9]*)(?![\w])|/concept/([A-Z]+\d+[a-z0-9]*)')
+SETTLES = ('confirm', 'approve', 'change', 'revise', 'shelve', 'drop')
+
+
+def _path(c=None):
+    if c is None:
+        from agent_runner import state
+        c = state.C
+    return c.notes(FILE)
+
+
+def settled_ids(c=None) -> dict[str, float]:
+    """{id: when it was settled}; {} when none or unreadable."""
+    try:
+        got = json.loads(_path(c).read_text(encoding='utf-8'))
+    except (OSError, ValueError, AttributeError):
+        return {}
+    return {str(k): float(v) for k, v in got.items()} if isinstance(got, dict) else {}
+
+
+def settle(c, ids, at: float = 0.0) -> None:
+    """Keep `ids` as settled at `at` (now); nothing with no control session (no chat to ask). Never stops the
+    command that settled them."""
+    try:
+        if not any(c.notes().glob('control*.pid')):
+            return
+        d = settled_ids(c)
+        for i in ids:
+            if i:
+                d.pop(i, None)
+                d[i] = at or time.time()
+        _path(c).write_text(json.dumps(dict(list(d.items())[-KEEP:])), encoding='utf-8')
+    except (OSError, AttributeError, TypeError):
+        pass
+
+
+def named(question: str) -> set[str]:
+    """The item ids `question` names, bare or in a /concept/<ID> link."""
+    return {a or b for a, b in NAMED.findall(question or '')}
+
+
+def settled_question(question: str, at: float = 0.0, c=None) -> bool:
+    """`question` names an item settled since `at` (the chat's time; with none, it is not known: never)."""
+    if not at or not (ids := named(question)):
+        return False
+    done = settled_ids(c)
+    return any(i in done and done[i] >= at for i in ids)
+
+
+def answer_chat(cmd: str, chat: str, rows=None, said: str = '', send=None) -> str | None:
+    """Drop chat `chat`'s listed DECIDE(s) from Needs you for `plan <cmd> cN`; what happened, or None when `chat` is
+    no cN or lists none (the command then goes on as for a task). A confirm's `said` is typed into the chat (`send`,
+    by default `ui_model_chat.chat_to`) as the answer to its question."""
+    if not CHAT.match(chat or ''):
+        return None
+    from agent_runner import chat_question
+    rows = chat_question.live_needs() if rows is None else rows
+    mine = [r for r in rows if r.get('chat') == chat]
+    if not mine:
+        return None
+    sent = ''
+    if cmd == 'confirm' and said.strip():
+        text = chat_question.answered_with(mine[0]['question'], said) if len(mine) == 1 else said
+        try:
+            if send is None:
+                from agent_runner.ui_model_chat import chat_to as send
+            r = send(text, chat)
+            sent = ', your answer was sent to it' if not isinstance(r, dict) or r.get('ok', True) else ''
+        except Exception:  # noqa: BLE001 - the question still leaves Needs you; the answer is said not sent
+            sent = ''
+        if not sent:
+            sent = f'; your answer did not reach it: send it in {chat}'
+    for r in mine:
+        chat_question.drop_need(chat, r['id'])
+    what = {'confirm': 'answered', 'shelve': 'shelved'}.get(cmd, 'settled')
+    return f'{chat}: its question {what}{sent}, and it left Needs you'

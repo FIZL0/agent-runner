@@ -180,6 +180,7 @@ def chat_needs(sessions: list[dict]) -> list[dict]:
     ends on a DECIDE line, at once, before the run files it: {'chat' (cN), 'id' (the question's), 'title' (the chat's
     name), 'question', 'options' (maybe []), 'at' (epoch s)}. Each row's 'question' is `ask(rows, bare=True)` of its
     cached transcript read (`ui_model.chat_state`); one the run filed shows only as its item, so is left out here."""
+    from agent_runner import chat_settled
     out, gone = [], set(dropped_needs())
     for r in sessions:
         q, sid = r.get('question'), r.get('sid') or ''
@@ -188,6 +189,8 @@ def chat_needs(sessions: list[dict]) -> list[dict]:
         if q['id'] in needs(sid):  # filed: its item asks it (or asked it, and it was answered there)
             continue
         if tapped(q['question']):  # B925: an option's tasks were queued with a tap: answered
+            continue
+        if chat_settled.settled_question(q['question'], float(r.get('at') or 0)):  # B958: its item was settled
             continue
         if settled_elsewhere(q['question']):  # BUG9: about another project's item, settled there
             continue

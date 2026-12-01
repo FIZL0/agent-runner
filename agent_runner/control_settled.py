@@ -206,6 +206,11 @@ def substance(rest: list[str]) -> list[str]:
 
 def noting(c, a, todo, run):
     """Run plan subcommand `a` (`run`: its exit code) and record what it settled."""
+    from agent_runner import chat_settled  # B958: a chat's DECIDE is settled with its item, and by `confirm cN`
+    if a.cmd in ('confirm', 'shelve') and (said := chat_settled.answer_chat(
+            a.cmd, getattr(a, 'id', ''), said=' '.join(getattr(a, 'rest', None) or []))):
+        print(said)
+        return 0
     if a.cmd not in VERBS:
         return run()
     said = list(getattr(a, 'rest', None) or [])
@@ -219,6 +224,8 @@ def noting(c, a, todo, run):
     except (SystemExit, OSError):
         pass
     rc = run()
+    if not rc and a.cmd in chat_settled.SETTLES:
+        chat_settled.settle(c, ids)
     if not rc and (needed or a.cmd != 'tick'):  # an ordinary tick says nothing
         record(c, ids, VERBS[a.cmd], '' if a.cmd in NO_REASON else ' '.join(getattr(a, 'rest', None) or []),
                said='\n'.join(said), closes=a.cmd in CLOSES and by_person(c))
