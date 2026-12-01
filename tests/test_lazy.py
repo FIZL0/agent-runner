@@ -370,8 +370,19 @@ def test_n_new_chat():
     has(JS, r"\['c n N','new chat", 'B914: the keys list names n and N')
 
 
+def test_d_deletes():
+    """F599: D deletes the focused chat (its Delete, with Undo) or Plans row (menu Remove); else a toast; d stays drop."""
+    has(JS, r"p:\(\)=>lazyRowAct\('park'\),D:lazyDelete,", 'F599: D runs the delete action')
+    has(JS, r"d:\(\)=>lazyRowAct\('drop'\)", 'F599: lowercase d still drops')
+    has(JS, r"\[data-del=\"\$\{CSS\.escape\(t\)\}\"\][^\n]*\n[^\n]*b\.click\(\)", 'F599: D on a chat row presses its own Delete (the Undo it shows)')
+    has(JS, r"menuAct\('menu_remove',id\)", 'F599: D on a Plans row uses the menu Remove')
+    has(JS, r"toast\('D: nothing to delete here'\)", 'F599: D on a row with no delete says so')
+    has(JS, r"\['D','delete", 'F599: the keys sheet names D')
+    has(JS, r"\['D','delete'\]", 'F599: the key bar names D')
+
+
 def main() -> int:
-    return report([test_n_new_chat, test_box_kept_on_popup, test_ui_sheet_opens, test_box_kept_on_decide, test_insert_mode_kept, test_sheets_above_key_bar, test_mode_keys_on_chat, test_terminal_follows_theme, test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
+    return report([test_d_deletes, test_n_new_chat, test_box_kept_on_popup, test_ui_sheet_opens, test_box_kept_on_decide, test_insert_mode_kept, test_sheets_above_key_bar, test_mode_keys_on_chat, test_terminal_follows_theme, test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
 
 
 if __name__ == '__main__':
