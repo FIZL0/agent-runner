@@ -1,0 +1,58 @@
+"""B958: a chat's DECIDE leaves Needs you when its item is settled, and `plan confirm cN` settles it."""
+
+import sys
+import tempfile
+import time
+from pathlib import Path
+from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from agent_runner import chat_question, chat_settled, control_settled, state  # noqa: E402
+
+fails = []
+
+
+def check(ok, what):
+    print(('ok   ' if ok else 'FAIL ') + what)
+    if not ok:
+        fails.append(what)
+
+
+d = Path(tempfile.mkdtemp())
+c = SimpleNamespace(notes=lambda *p: d.joinpath(*p) if p else d)
+state.C = c
+q = {'id': 'u1', 'question': 'Which option of concept K12 do we build? https://x/concept/K12', 'options': []}
+rows = [{'name': 'c11', 'sid': 's', 'question': q, 'title': 'talk', 'at': time.time() - 60}]
+chat_question.needs = lambda sid: {}
+chat_question.tapped = lambda qq: False
+chat_question.settled_elsewhere = lambda qq: False
+
+check(len(chat_question.chat_needs(rows)) == 1, 'the DECIDE is listed before anything is settled')
+
+# approving K12 (through `noting`, as `plan approve` runs) settles the build task and the concept
+a = SimpleNamespace(cmd='approve', id='F40', rest=[])
+import agent_runner.plan as P  # noqa: E402
+P._ask = lambda tid, todo: ('CONCEPT', 'F40', 'K12', '', '', '', False)
+control_settled.noting(c, a, None, lambda: 0)
+check('K12' in chat_settled.settled_ids(c) and 'F40' in chat_settled.settled_ids(c), 'approve keeps both ids settled')
+check(chat_question.chat_needs(rows) == [], 'approving K12 clears the chat DECIDE that names it')
+
+# a question asked after the settling stays
+rows2 = [{'name': 'c12', 'sid': 's', 'question': {**q, 'id': 'u2'}, 'title': 't', 'at': time.time() + 60}]
+check(len(chat_question.chat_needs(rows2)) == 1, 'a DECIDE asked after the settling stays')
+
+# a link-only mention counts
+check(chat_settled.named('see https://h/concept/K7 page') == {'K7'}, 'a concept page link names its id')
+
+# plan confirm cN settles that chat's listed DECIDE
+q3 = {'id': 'u3', 'question': 'Ship it now? [Yes / No]', 'options': []}
+rows3 = [{'name': 'c13', 'sid': 's', 'question': q3, 'title': 't', 'at': time.time()}]
+chat_question.live_needs = lambda: chat_question.chat_needs(rows3)
+ran = []
+rc = control_settled.noting(c, SimpleNamespace(cmd='confirm', id='c13', rest=['yes']), None, lambda: ran.append(1) or 1)
+check(rc == 0 and not ran, 'confirm c13 is handled without the task command')
+check(chat_question.chat_needs(rows3) == [], 'confirm c13 drops its DECIDE from Needs you')
+check(chat_settled.answer_chat('confirm', 'c99', []) is None, 'a chat with nothing listed falls through')
+check(chat_settled.answer_chat('confirm', 'F1', []) is None, 'a task id is no chat')
+
+sys.exit(1 if fails else 0)
