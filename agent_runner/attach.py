@@ -284,7 +284,12 @@ class Viewers:
     def fit(self, redraw: bool = False) -> None:
         """B943: the session has the size of the viewer last active (the last in `sizes`), else its own."""
         want = self.sizes[next(reversed(self.sizes))] if self.sizes else self.default
-        if want != self.now:
+        if want != self.now and redraw:
+            # T34: one that just came always gets a redraw: its size alone can be the size the session had a moment
+            # ago (the last viewer gone, then this one), two resizes the session may read as one that changed nothing
+            self.now = want
+            self.redraw()
+        elif want != self.now:
             self.now, self.due = want, 0.0
             self._set(want)
         elif redraw:
