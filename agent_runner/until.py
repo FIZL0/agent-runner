@@ -8,6 +8,7 @@ A check is one of four kinds, written `kind:value`; nothing else is taken, so ne
     tool:NAME        a shared tool or device is free
     check:NAME       [run.checks.NAME] in runner.toml: `cmd` exits 0 passed, 75 not yet, anything else cannot run
     date:YYYY-MM-DD  that day has come, on this machine's clock (F491: a task that only waits for a date)
+    reply:O/R#N      someone else replied on that GitHub issue or pull request, or merged it (F597, until_reply)
 
 `problem` says why a check is refused, `label` what the screens call it, and `run` answers it once: (PASSED, NOT_YET or
 CANNOT, words).
@@ -29,7 +30,7 @@ from agent_runner import state as S
 
 PASSED, NOT_YET, CANNOT = 'passed', 'not yet', 'cannot run'
 EXITS = {0: PASSED, 75: NOT_YET}  # sysexits' TEMPFAIL, as a shared tool's busy
-KINDS = ('version', 'login', 'tool', 'check', 'date')
+KINDS = ('version', 'login', 'tool', 'check', 'date', 'reply')  # F597 reply:OWNER/REPO#N (until_reply)
 DATE = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}')
 
 
@@ -60,7 +61,12 @@ def read(text: str, c=None) -> tuple[str, str]:
     kind, sep, value = text.partition(':')
     if not sep or kind not in KINDS:
         raise Refused(f'no such check: {text!r}; use version:X.Y.Z, login:PROVIDER, tool:NAME, check:NAME or '
-                      'date:YYYY-MM-DD (a command goes in [run.checks.NAME] in runner.toml)')
+                      'date:YYYY-MM-DD or reply:OWNER/REPO#N (a command goes in [run.checks.NAME] in runner.toml)')
+    if kind == 'reply':
+        from agent_runner.until_reply import REF
+        if not REF.fullmatch(value):
+            raise Refused(f'{text!r}: a reply wait names a GitHub issue or pull request, reply:owner/repo#4')
+        return kind, value
     if kind == 'date':
         if not DATE.fullmatch(value) or not _day(value):
             raise Refused(f'{text!r}: a date is a real day written date:2026-12-03')
@@ -104,7 +110,8 @@ def label(text: str, c=None) -> str:
         return shared_tools.label(value, c)
     if kind == 'check':
         return (checks(c).get(value) or {}).get('label', value)
-    return {'version': f'version {value}', 'login': f'{value} login', 'date': value}.get(kind, text)
+    return {'version': f'version {value}', 'login': f'{value} login', 'date': value,
+            'reply': f'a reply on {value}'}.get(kind, text)
 
 
 def run(text: str, c=None) -> tuple[str, str]:
@@ -114,6 +121,9 @@ def run(text: str, c=None) -> tuple[str, str]:
         kind, value = read(text, c)
     except Refused as e:
         return CANNOT, str(e)
+    if kind == 'reply':
+        from agent_runner import until_reply
+        return until_reply.run(value, c)
     return {'version': _version, 'login': _login, 'tool': _tool, 'check': _named, 'date': _date}[kind](value, c)
 
 

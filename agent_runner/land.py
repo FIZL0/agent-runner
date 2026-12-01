@@ -551,10 +551,10 @@ def _reopen_until(branch: str, ids: list[str]) -> list[str]:
         return []
     todo = ROOT / rel
     ls = P.lines(todo)
-    said = {}
+    said, waits = {}, {}
     for _, box, tid, _, i in P.iter_tasks(ls):
         if tid in ids and box == '~' and (got := P.until_of(ls, i)):
-            said[tid] = P.until_label(got, C)
+            said[tid], waits[tid] = P.until_label(got, C), got
     back = {a[1] for a in P.asks(todo)}
     done = [t for t in said if P.until_passed(t, todo)]
     if not done:
@@ -568,6 +568,10 @@ def _reopen_until(branch: str, ids: list[str]) -> list[str]:
         msg = f'{t}: {"back under Needs you" if t in back else "reopened"}, {said[t]} passed'
         note(msg)
         log(msg)
+        if (got := waits.get(t, [])) and any(x.startswith('reply:') for x in got):  # F597
+            from agent_runner import until_reply
+            until_reply.push(f'{msg}: {until_reply.said_of(got, C)}'[:300], C)
+            until_reply.forget(got, C)
     return done
 
 

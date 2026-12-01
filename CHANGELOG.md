@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a blocked task can wait on a reply on a GitHub issue or pull request in any repo, `plan block ID --until reply:owner/repo#4`: the run reads it with `gh`, and a comment or review by someone other than us, or the pull request's merge, after the wait began reopens the task with the reply as a note and a push to the home screen app; an older comment or our own does not (F597)
 - Fixed: the Work page no longer pans sideways on an iPhone: a wide card no longer stretches the page's column past the screen (B944)
 - Fixed: on an iPhone, after a reply is sent and the keyboard closes, taps land where things are drawn again: the page's leftover scroll is put back (B160a)
 
