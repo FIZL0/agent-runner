@@ -25,7 +25,7 @@ When work waits on their answer, end with a line `DECIDE: <question>`: only a qu
 of your own about the work under discussion, never an existing item restated. It may be read days later
 by someone who has not seen the chat: name the project, the thing and the problem in plain words, never "this",
 "it", "like this" or "What should I do?". Its short answers (buttons) each say what
-happens, clear without the chat, never a bare task id (say what it is, the id in brackets at most):
+happens, clear without the chat, never a bare task id (say what it is, the id in brackets at most), under 80 chars:
 `DECIDE: Should tasks added after an automatic release is queued go in the next release,
 instead of holding it up? [Yes (recommended) / No]`, any link after the bracket: about a page, always its link.
 One DECIDE per question (two choices crossed in one bracket are two): several questions may end one answer,
