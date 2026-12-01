@@ -104,6 +104,25 @@ def test_chat_page_concept_one_row():
         check(cs[0]['copy'].endswith('chat15bc0c9d7.html'), 'the row views the chat page', cs)
 
 
+def test_outcome_history():
+    """F604: a landed task's outcome kept in its history shows on its History row."""
+    import json
+    with tempfile.TemporaryDirectory() as t:
+        d = Path(t)
+        (d / 'notes' / 'outcome-history').mkdir(parents=True)
+        (d / 'notes' / 'outcome-history' / 'F1.json').write_text(json.dumps(
+            {'result': 'partial', 'checks': [], 'leftover': '', 'why': 'the rest is filed as F2'}), encoding='utf-8')
+        (d / 'notes' / 'outcome-history' / 'B3.json').write_text(json.dumps(
+            {'result': 'check skipped', 'checks': ['tap it on the iPhone'], 'leftover': '',
+             'why': 'the skipped check is a by-hand device check'}), encoding='utf-8')
+        with mock.patch.object(U.S, 'C', Fake(d)):
+            rows = U.with_outcomes([{'id': 'F1'}, {'id': 'B3'}, {'id': 'F9'}])
+        eq(rows[0].get('outcome'), 'Ended partial: the rest is filed as F2.', 'partial with its follow-up')
+        eq(rows[1].get('outcome'), 'Check skipped: tap it on the iPhone: the skipped check is a by-hand device check.',
+           'skipped by-hand check')
+        check('outcome' not in rows[2], 'no outcome kept: none shown', rows[2])
+
+
 if __name__ == '__main__':
     raise SystemExit(report([test_approved_concept_stays, test_chat_pages_only_when_filed, test_history_rows,
-                             test_chat_page_concept_one_row]))
+                             test_chat_page_concept_one_row, test_outcome_history]))
