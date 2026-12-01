@@ -63,9 +63,12 @@ def step(runner_dir: Path, g: dict, todo: str, done: str, add=P.add) -> str:
     if said or any(t not in closed for t in tasks):
         return ', '.join(said)
     chk = g.get(CHECK)
+    if chk and len(tasks) > g.get('check_at', 0):  # the check filed what is missing: check again once it is done
+        chk = None
     if not chk:
         chk = add('R', _check_text(g))
         G.mark(runner_dir, gid, **{CHECK: chk}, task=chk)
+        G.mark(runner_dir, gid, check_at=len(tasks) + 1)
         return f'queued {chk}'
     if chk in closed:
         G.mark(runner_dir, gid, state='met')

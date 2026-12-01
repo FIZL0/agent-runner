@@ -47,12 +47,17 @@ with tempfile.TemporaryDirectory() as d:
     eq(GL.tick(d, str(todo), str(done), add=add, log=lambda s: None), ['goal G1: queued R6'], 'device check')
     check('check on the devices' in todo.read_text(), 'check words')
     eq(goal.load(d)[0]['state'], 'open', 'open while checking')
+    add('F', 'Goal G1: the settings screen is missing')  # the check filed what is missing
     tick_off('R6')
+    GL.tick(d, str(todo), str(done), add=add, log=lambda s: None)
+    tick_off('F7')
+    eq(GL.tick(d, str(todo), str(done), add=add, log=lambda s: None), ['goal G1: queued R8'], 'checks again')
+    tick_off('R8')
     eq(GL.tick(d, str(todo), str(done), add=add, log=lambda s: None), ['goal G1: met'], 'met')
     eq(goal.load(d)[0]['state'], 'met', 'goal met')
     # a plain goal follows the project's merge setting and starts from a planning step
     goal.new_goal(d, 'Make the app faster')
-    eq(GL.tick(d, str(todo), str(done), add=add, log=lambda s: None), ['goal G2: queued R7'], 'planning step')
-    check(not GL.holds_merge(d, 'R7', 'merge'), 'project setting merges')
+    eq(GL.tick(d, str(todo), str(done), add=add, log=lambda s: None), ['goal G2: queued R9'], 'planning step')
+    check(not GL.holds_merge(d, 'R9', 'merge'), 'project setting merges')
 
 sys.exit(1 if FAILED else 0)
