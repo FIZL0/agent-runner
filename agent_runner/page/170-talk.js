@@ -61,3 +61,13 @@ function shush(clips){
   if(window.speechSynthesis&&!clips)speechSynthesis.cancel();
   const a=AU.el;if(a){a.onended=a.onerror=a.onpause=null;if(!a.paused)a.pause()}
 }
+/* F523: the mic alert, drawn over the middle of Talk while the mic cannot listen yet or is not working (micAlert);
+   it lets taps through, and goes once listening works */
+try{navigator.permissions.query({name:'microphone'}).then(p=>{TK.perm=p.state;p.addEventListener('change',()=>{TK.perm=p.state;if(S.sheet==='talk'||$('mic'))talkDraw()})},()=>{})}catch(e){}
+function micAlertDraw(why){
+  let el=$('micalert');
+  const a=$('mic')&&tabStore.get(TM_KEY)!=='type'?micAlert(why,TK.perm||'',TK.state==='listening',!!(TK.ear&&TK.ear.on&&!micOpening(TK.rec)),TK.note):null;
+  if(!a){if(el)el.hidden=true;return}
+  if(!el){el=document.createElement('div');el.id='micalert';el.className='micalert';el.setAttribute('role','alert');document.body.appendChild(el)}
+  el.hidden=false;setHTML(el,`<div class="mah">${esc(a.head)}</div><div class="mat">${esc(a.text)}</div>`);
+}

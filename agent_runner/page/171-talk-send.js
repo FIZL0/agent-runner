@@ -20,6 +20,7 @@ function talkDraw(){
   const reads=talkReads(), stop=$('spkbox'), open=!!REC.open&&!REC.open.rest;  // F161c
   $('dock').classList.toggle('typing',talkTyping());
   if(stop)stop.hidden=!reads;
+  micAlertDraw(why);  // F523
   if(!mic)return;
   const ear=TK.ear, again=ear&&ear.again&&TK.hold&&!ear.stopped;  // B216a1: a restart in a hold
   const now=again&&!ear.on?'The mic is off, wait until it is on again':again&&ear.deaf?`Nothing is heard. Let go and press again${ear.gapAt||ear.kept?', these words are kept':''}`:TK.ear&&TK.ear.reading?'Getting the words…':TK.ear&&(!TK.ear.on||micOpening(TK.rec))?'Starting the mic…':'Listening…';
