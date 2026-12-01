@@ -1298,6 +1298,7 @@
 - [x] **C74** (follow-up, low) Triage the 178 broad except Exception sites and the 37 TODO/FIXME marks; narrow or log silent ones | files: docs/audits/R25-full-audit.md
 - [x] **T36** (follow-up, normal) Audit: a first audit with no Audited: line is split by area into several tasks, each with its own token cap (R26) | files: agent_runner/audit.py, tests/test_audit.py | after: T — dropped: wrong --after
 - [x] **T37** (follow-up, normal) Audit findings file ends with a line of its tokens spent against the cap (R26) | files: agent_runner/audit.py, tests/test_audit.py — dropped: re-filed in order
+- [x] **T35** (follow-up, normal) Audit prompt: each lens finding must cite path:line and the check that confirmed it; findings without one are dropped (R26) | files: agent_runner/audit.py, tests/test_audit.py
 
 ### Parked
 - [x] **F85** (follow-up, later) Run app (simple web page) queue: task titles are cut off and the full task can't be read. Let a row expand on tap or click to show the full text (plan ID), or open it in a side panel, keeping rows one line when collapsed. Check: test_web asserts a queue row can show its full task text. | files: agent_runner/web_page.html, agent_runner/web.py, tests/test_web.py — dropped: built in F83

@@ -67,7 +67,9 @@ over and over, sessions past the context warning, work done twice.
 {lenses}An open task, question or ask counts whatever its age.
 
 The file starts with the line `Audited: {range}`. Then a heading for each area with a list: the finding, the evidence \
-(path:line, id or command), and what you recommend. Last, `## Not reached`: what you had no room for, or `none`.
+(path:line, id or command), and what you recommend. Each lens finding (the areas above, the lenses too) cites the \
+`path:line` it is about and the check that confirmed it (the command run, the search, the test); a finding without both \
+is a guess: drop it. Last, `## Not reached`: what you had no room for, or `none`.
 {cap}Write the file as you go, the surest findings first.
 
 A dead reference names something that was in this repository and is gone. Fix one in place: put the name of what \

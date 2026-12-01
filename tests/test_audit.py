@@ -231,7 +231,7 @@ def test_brief(tmp: Path):
                                'R8** research an (audit) of x | files: plan/r8.md'])
     said = brief.prompt_for('R7', 1, 1, repo, 'main')
     for words in ('R7 is an audit', 'plan/audits/R7.md', 'stale, duplicate', 'a done task removed', 'no commits',
-                  'over 7 days', 'lessons', 'Code and tests nothing uses', 'cost --days', '1,000,000 tokens'):
+                  'over 7 days', 'lessons', 'Code and tests nothing uses', 'cost --days', '1,000,000 tokens', 'the check that confirmed it', 'drop it'):
         check(words in said, words)
     check('R7 is a research task' not in said, 'not the research paragraphs: it queues nothing')
     check('R8 is a research task' in brief.prompt_for('R8', 1, 1, repo, 'main'), 'the tag opens the text')
