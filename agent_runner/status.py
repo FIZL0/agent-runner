@@ -705,10 +705,21 @@ def waiting_ok() -> list[tuple]:
         if not C.todo.exists():
             return []
         stamps = P.asked_at(C.todo)
-        return [(*a, stamps.get(a[1], '')) for a in P.asks(C.todo, all=True)] + pitch.rows(C) + \
+        out = [(*a, stamps.get(a[1], '')) for a in P.asks(C.todo, all=True)] + pitch.rows(C) + \
             pr_rows.asks(C) + shared_tools.asks(C) + until_watch.asks(C) + ready.asks(C, all=True) + _outcome_asks()  # F427c, F445b, F570
     except (OSError, SystemExit):
         return []
+    return unsettled(out)
+
+
+def unsettled(waiting: list) -> list:
+    """B963: `waiting` without the items about a task the plan has ticked (done or dropped): a settled task whose
+    text still says BLOCKED:/DECIDE: needs no one. READY and OUTCOME items are about ticked tasks by design."""
+    try:
+        done = ready._ticked(C)
+    except (OSError, AttributeError):
+        return waiting
+    return [w for w in waiting if w[0] in (ready.LABEL, 'OUTCOME') or w[1] not in done]
 
 
 def _outcome_asks() -> list:
