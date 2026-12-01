@@ -37,6 +37,11 @@ def t_missing_line_merged():
     check(not G.ensure_line('B2', wt / 'TODO.md', lambda: False), 'a missing line with no merge is reported')
     check(G.ensure_line('B2', wt / 'TODO.md', merge), 'a task added right before the start is found after the merge')
     check(not G.ensure_line('B9', wt / 'TODO.md', lambda: True), 'a line nowhere stays missing')
+    (main / 'TODO.md').write_text('- [ ] **B1** old\n- [ ] **B2** added just now\n- [ ] **B3** not committed\n',
+                                  encoding='utf-8')
+    check(G.ensure_line('B3', wt / 'TODO.md', lambda: False, main / 'TODO.md'),
+          'a line not yet committed in the main checkout is copied into the worktree')
+    eq(G.box_of(wt / 'TODO.md', 'B3'), ' ', 'the copied line is open')
 
 
 if __name__ == '__main__':

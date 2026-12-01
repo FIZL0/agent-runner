@@ -861,7 +861,7 @@ def start(n: int, task, branch: str, model: str, idle: int, slots: int, held: fr
             return True
         git('merge', '--abort', cwd=d)
         return False
-    if not ask and not wait and not plan_guard.ensure_line(tid, wt_todo, merge_run_branch):  # B952: retried next pick
+    if not ask and not wait and not plan_guard.ensure_line(tid, wt_todo, merge_run_branch, C.todo):  # B952: retried next pick
         log(f'slot {n}: {tid}\'s line is not in its worktree\'s plan, even after merging {branch}: not started')
         return None
     if ask:

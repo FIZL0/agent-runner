@@ -27,9 +27,24 @@ def ticked(tid: str, todo: Path, done: Path) -> bool:
     return box_of(done, tid) is not None
 
 
-def ensure_line(tid: str, wt_todo: Path, merge) -> bool:
+def ensure_line(tid: str, wt_todo: Path, merge, main_todo: Path | None = None) -> bool:
     """True when the worktree's plan `wt_todo` has `tid`'s line, after `merge()` (bring in the run's branch) when
-    it had not. `merge` returns True when it merged cleanly."""
+    it had not, and else after copying the line from the main checkout's plan `main_todo` (added there but not
+    committed yet). `merge` returns True when it merged cleanly."""
     if box_of(wt_todo, tid) is not None:
         return True
-    return bool(merge()) and box_of(wt_todo, tid) is not None
+    if merge() and box_of(wt_todo, tid) is not None:
+        return True
+    if main_todo is None or wt_todo.resolve() == main_todo.resolve():
+        return False
+    try:
+        ls = P.lines(main_todo)
+        line = next((ls[i] for _, _, t, _, i in P.iter_tasks(ls) if t == tid), None)
+        if line is None:
+            return False
+        text = wt_todo.read_text(encoding='utf-8')
+        wt_todo.write_text(text + ('' if not text or text.endswith('\n') else '\n') + line.rstrip('\n') + '\n',
+                           encoding='utf-8')
+    except OSError:
+        return False
+    return box_of(wt_todo, tid) is not None
