@@ -115,6 +115,7 @@ function keptSend(){if(TK.kept&&!TK.state){const w=TK.kept;TK.kept='';unlockAudi
 /* the listen is over: its words go out, or the talk line says why there are none */
 function earEnd(t){
   TK.ear=null;TK.heard='';if(TK.state==='listening')TK.state='';
+  if(micAfresh('','',t.words,t.tries))TK.afresh=true;  // B888: no words: the next listen sets the sound up again
   soundAs('playback');  // B178
   clearTimeout(t.timer);
   if(!t.words&&t.tries)PAST.none++;  // B162b1

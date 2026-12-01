@@ -880,5 +880,18 @@ def test_install_f521(_tmp=None):
     check("can?instRow('whisper'" in page, 'the Whisper button only with no engine')
 
 
+def test_mic_afresh_b888(_tmp=None):
+    if not shutil.which('node'):
+        print('  (no node here: the mic re-grant test is skipped)')
+        return
+    got = logic_js([['micAfresh', 'prompt', 'granted'], ['micAfresh', 'denied', 'granted'],
+                    ['micAfresh', '', 'granted'], ['micAfresh', 'granted', 'granted'], ['micAfresh', 'granted', 'prompt'],
+                    ['micAfresh', '', '', '', 2], ['micAfresh', '', '', 'hello', 1], ['micAfresh', '', '', '', 0]])
+    eq(got[:5], [True, True, False, False, False], 'B888: Allow tapped after the browser asked again: the sound is set up afresh')
+    eq(got[5:], [True, False, False], 'B888: a listen that heard no words: the next one sets the sound up afresh')
+    page = W.PAGE.read_text(encoding='utf-8')
+    check("TK.afresh=false;if(a.type===type)a.type='auto';a.type=type" in page, 'B888: the audio session is set up again before the next recognizer')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_talk_f93), in_tmp(test_listen_heard_nothing_b132), in_tmp(test_talk_new_chat_f157), in_tmp(test_talk_reply_heard_b133), in_tmp(test_chat_box_f115), in_tmp(test_mic_aborted_b162), in_tmp(test_install_f521)]))
+    raise SystemExit(report([in_tmp(test_talk_f93), in_tmp(test_listen_heard_nothing_b132), in_tmp(test_talk_new_chat_f157), in_tmp(test_talk_reply_heard_b133), in_tmp(test_chat_box_f115), in_tmp(test_mic_aborted_b162), in_tmp(test_install_f521), in_tmp(test_mic_afresh_b888)]))

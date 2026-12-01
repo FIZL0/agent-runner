@@ -19,6 +19,8 @@ const AU={el:null,got:null,ok:false,url:'',hold:null,holding:false};  /* B178: h
 const runVoices=()=>(AU.got&&AU.got.voices)||[];
 function loadVoices(){if(HOME_PAGE){AU.got={voices:[]};return}fetch(tq('speech')).then(r=>r.ok?r.json():null).then(j=>{if(j&&Array.isArray(j.voices)){AU.got=j;if(S.sheet==='talk')render(true)}}).catch(()=>{})}
 loadVoices();
+/* B888: a mic allowed afresh: the next listen sets the audio session up again (micAfresh) */
+try{navigator.permissions.query({name:'microphone'}).then(p=>{let was=p.state;p.addEventListener('change',()=>{if(micAfresh(was,p.state)){TK.afresh=true;if(TK.trail)micLog('mic allowed afresh: the next listen sets the sound up again')}was=p.state})},()=>{})}catch(e){}
 try{if(navigator.audioSession)navigator.audioSession.onstatechange=()=>{if(TK.trail)micLog(`audio session is ${navigator.audioSession.state}`)}}catch(e){}  // B178
 /* the Voice setting's first options: with run voices, the default one, theirs by engine, then this device's (a group left open) */
 function voiceOpts(){

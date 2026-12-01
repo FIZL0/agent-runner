@@ -54,6 +54,9 @@ function micLog(what,fresh,own,must){
 /* B178: what the sound is for, where the browser lets a page say (iOS): 'play-and-record' for the mic, which puts
    Bluetooth earbuds in the hands-free profile, 'playback' once no mic is on (F161c: Recorded's open one too) or about to be */
 function soundAs(type){
-  try{const a=navigator.audioSession;if(!a||a.type===type||(type==='playback'&&(MIC.rec||MIC.next||TK.ear||(REC.open&&!REC.open.rest))))return;
+  try{const a=navigator.audioSession;
+    /* B888: after a fresh Allow or a listen with no words, the mic's session is set up again: auto, then play-and-record */
+    if(a&&type==='play-and-record'&&TK.afresh){TK.afresh=false;if(a.type===type)a.type='auto';a.type=type;micLog(`audio session set up again: ${type}, ${a.state||''}`);return}
+    if(!a||a.type===type||(type==='playback'&&(MIC.rec||MIC.next||TK.ear||(REC.open&&!REC.open.rest))))return;
     a.type=type;micLog(`audio session ${type}, ${a.state||''}`)}catch(e){}
 }
