@@ -3144,8 +3144,9 @@ def test_shutdown(repo: Path):
     print('run: --shutdown powers off only after the grace period, and stays up when refused; --suspend once per idle')
     R.init(repo)
     calls: list[str] = []
-    saved = R.plat.power_off, R.plat.suspend, R.pick, R.POWER, R.SHUTDOWN_GRACE
+    saved = R.plat.power_off, R.plat.suspend, R.pick, R.POWER, R.SHUTDOWN_GRACE, R.plat.slept_since
     try:
+        R.plat.slept_since = lambda gap0: True  # B970: the suspend really slept
         R.plat.power_off = lambda: calls.append('off') or 0
         R.plat.suspend = lambda: calls.append('sleep') or 0
         R.POWER, R.SHUTDOWN_GRACE = '', 0
@@ -3165,7 +3166,7 @@ def test_shutdown(repo: Path):
               'woken in the same idle stretch, it does not suspend again')
         check(not R.shut_down(9.0) and calls == ['sleep', 'sleep'], 'after work and a new idle stretch, it does')
     finally:
-        R.plat.power_off, R.plat.suspend, R.pick, R.POWER, R.SHUTDOWN_GRACE = saved
+        R.plat.power_off, R.plat.suspend, R.pick, R.POWER, R.SHUTDOWN_GRACE, R.plat.slept_since = saved
         R.SLEPT_AT[0] = -1.0
 
 
