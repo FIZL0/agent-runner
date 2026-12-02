@@ -39,7 +39,7 @@ def test_chat_drafts_f607(_tmp=None):
 
 def test_chat_drafts_f617(_tmp=None):
     page = W.page_html().decode()
-    check('chatDraftsLeave();  // F617' in page and 'chatDraftsSet(chatDraftKeep(S.drafts,\'\'))' in page,
+    check('chatDraftsLeave();  // F617 (a test' in page and 'chatDraftsSet(chatDraftKeep(S.drafts,\'\'))' in page,
           'F617: an empty draft goes when the reader leaves it, and over a reload')
     check("chatDraftRows(S.drafts).map(draftRow)" in page and 'data-draftdel="${esc(n)}"' in page and 'data-rowmenu="${esc(n)}"' in page,
           'F617: each Draft row has the trash Delete, and the three dots on touch')
