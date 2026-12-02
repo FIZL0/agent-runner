@@ -150,7 +150,7 @@ def cmd_take(argv: list[str], prog: str = f'{RUNNER} take') -> int:
     if a.merge or a.drop:
         wt = d.is_dir()  # B967: --merge works from task/<ID> alone, its worktree gone
         if not wt and (a.drop or git('rev-list', '--count', f'{branch}..task/{tid}').stdout.strip() in ('', '0')):
-            print(f'{tid}: not taken (no {d})', file=sys.stderr)
+            print(f'{tid}: not taken (no {d}, and task/{tid} has nothing to merge)', file=sys.stderr)
             return 1
         if wt and git('status', '--porcelain', cwd=d).stdout.strip():
             print(f'{tid}: {d} has uncommitted edits: `{C.command} done {tid} "..."` there first'

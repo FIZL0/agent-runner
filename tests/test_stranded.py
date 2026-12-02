@@ -41,6 +41,20 @@ def test_stranded(tmp: Path):
     why = {}
     R.pick({}, set(), 'main', why=why)
     eq(why.get(other, ('',))[0], 'free', 'its files are free again')
+    add = run(repo, 'plan', 'add', 'T', 'stranded too: write u.py', '--files', 'u.py')
+    tid = re.search(r'\b(T\d+)\b', add.stdout + add.stderr)[1]
+    eq(run(repo, 'take', tid).returncode, 0, 'taken')
+    d = R.SLOTS_DIR / f'take-{tid}'
+    (d / 'u.py').write_text('# u\n', encoding='utf-8')
+    eq(run(d, 'done', tid, f'{tid}: u.py').returncode, 0, '`done` commits and ticks')
+    git(repo, 'worktree', 'remove', '--force', str(d))
+    todo.write_text(todo.read_text(encoding='utf-8').replace(f'- [ ] **{tid}**', f'- [x] **{tid}**'), encoding='utf-8')
+    git(repo, 'commit', '-qam', f'plan: {tid} ticked')
+    R.SWEEP_AT[0] = 0.0
+    merging: list = []
+    R.sweep_unmerged('main', merging)
+    [t.join(300) for t in merging]
+    check(not git(repo, 'branch', '--list', f'task/{tid}') and (repo / 'u.py').exists(), 'a running run merges it')
 
 
 def main() -> int:
