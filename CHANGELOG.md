@@ -4,6 +4,10 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.99.1 (2026-12-02)
+
+- Fixed: a project's `trusted_networks` list also opens that project's page through Runner Home, and its field help says so (B973)
+
 ## 0.99.0 (2026-12-02)
 
 - Fixed: a task finished by hand (`take`, then `done`) whose take worktree is gone no longer holds its files for ever: the run merges its ticked task/ID branch, `take ID --merge` works from the branch alone, and the dry run names it as finished but not merged (B967).
