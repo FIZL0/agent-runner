@@ -14,7 +14,7 @@ from _web import logic_js  # noqa: E402
 
 def test_chat_drafts_f607(_tmp=None):
     page = W.page_html().decode()
-    check('data-draft="${esc(x.name)}"' in page and 'chatDraftRows(S.drafts)' in page, 'F607: the Chats list draws the Draft rows')
+    check('data-draft="${esc(n)}"' in page and 'chatDraftRows(S.drafts)' in page, 'F607: the Chats list draws the Draft rows')
     check("chatDraftAdd(S.drafts,Date.now(),S.snap.chat_model)" in page, 'F607: + Chat makes a new draft every time')
     check("if(ctx&&ctx.kind==='chat')chatDraftsSet(chatDraftDrop(S.drafts,to))" in page, 'F607: the first message ends the draft')
     check("store.set(DRAFTS_KEY," in page and "JSON.parse(store.get(DRAFTS_KEY)" in page, 'F607: drafts are kept over a reload')
@@ -32,7 +32,22 @@ def test_chat_drafts_f607(_tmp=None):
     eq(rows[1]['name'], '+chat:' + a['draft']['id'], 'F607: a row opens its new chat view')
     eq([d['id'] for d in left], [b['draft']['id']], 'F607: sending a first message drops only that draft')
     eq(after, [], 'F607: no drafts, no rows')
+    kept, none = logic_js([['chatDraftKeep', b['drafts'], '+chat:' + a['draft']['id']], ['chatDraftKeep', b['drafts'], 'main']])
+    eq([d['id'] for d in kept], [a['draft']['id']], 'F617: leaving a draft drops it, the open one stays')
+    eq(none, [], 'F617: another chat or a reload leaves no empty draft')
+
+
+def test_chat_drafts_f617(_tmp=None):
+    page = W.page_html().decode()
+    check('chatDraftsLeave();  // F617' in page and 'chatDraftsSet(chatDraftKeep(S.drafts,\'\'))' in page,
+          'F617: an empty draft goes when the reader leaves it, and over a reload')
+    check("chatDraftRows(S.drafts).map(draftRow)" in page and 'data-draftdel="${esc(n)}"' in page and 'data-rowmenu="${esc(n)}"' in page,
+          'F617: each Draft row has the trash Delete, and the three dots on touch')
+    check("if(x=q('[data-draftdel]')){chatDraftsSet(chatDraftDrop(S.drafts,x.dataset.draftdel))" in page,
+          'F617: Delete drops only the draft, with no server call')
+    check("if(ctx&&ctx.kind==='chat')chatDraftsSet(chatDraftDrop(S.drafts,to))" in page,
+          'F617: a draft that got a message is a chat, left alone')
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([test_chat_drafts_f607]))
+    raise SystemExit(report([test_chat_drafts_f607, test_chat_drafts_f617]))

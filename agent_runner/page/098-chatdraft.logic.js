@@ -7,4 +7,6 @@ const chatDraftKey=d=>'+chat:'+d.id;
 function chatDraftDrop(drafts,key){return (drafts||[]).filter(d=>chatDraftKey(d)!==key)}
 /* the Draft rows, newest first: {name, label, sub} */
 function chatDraftRows(drafts){return (drafts||[]).slice().sort((a,b)=>(b.at||0)-(a.at||0)).map(d=>({name:chatDraftKey(d),label:'New chat',sub:'Draft'+(d.model?' · '+d.model:'')}))}
-if(typeof module!=='undefined')module.exports=Object.assign(module.exports||{},{chatDraftAdd,chatDraftCtx,chatDraftKey,chatDraftDrop,chatDraftRows});
+/* F617: a draft has no message, so once the reader leaves it (another chat, view, page or a reload) it goes: only the open one stays */
+function chatDraftKeep(drafts,thread){return (drafts||[]).filter(d=>chatDraftKey(d)===thread)}
+if(typeof module!=='undefined')module.exports=Object.assign(module.exports||{},{chatDraftAdd,chatDraftCtx,chatDraftKey,chatDraftDrop,chatDraftRows,chatDraftKeep});
