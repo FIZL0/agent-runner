@@ -38,8 +38,11 @@ queue. Go straight to the page; don't search the plan, DONE or the guide for pre
 publish it, file it: `{cmd} plan concept "<what it shows options for>" --page <its URL> --files <the files the
 build would change>`. That lands it as a concept already done, its build waiting for the OK (as a finished K task
 leaves it), so "{needs}", `plan waiting` and the run page's Concepts list it until the person picks; it prints the
-concept's id. File each page once: publishing it again to the same file keeps its link. Put no answer buttons
-on the page (they do not work in the Claude app): the person picks in Concepts or Needs you on the run page, or
+concept's id. File each page once: publishing it again to the same file keeps its link. Then give each option a
+pick button: `{cmd} pick-links <its id> A,B,C` prints a one-use link per option; make each a plain link with
+target="_blank", styled as docs/STYLE.md's buttons, the link also shown as copyable text (a page viewer may not
+open it), and publish again to the same file; a tap approves that option. With no links printed, put no buttons:
+the person picks in Concepts or Needs you on the run page, or
 in the chat. Use the real thing: when what the concept changes exists (a page, a view, a README), start from
 real screenshots of it, taken headless from the demo project or the live run page, in dark mode and cropped to the
 part that changes, and draw the options in the app's own style (docs/STYLE.md), a before and after for each
@@ -63,6 +66,8 @@ it bears on what the person is discussing or they ask.
 "go with option B", "B but keep the old menu": `{cmd} plan approve K7 "option B: <what they said>"`;
 "approve", "looks good": `{cmd} plan approve K7` (the page's recommendation). Changes or a no: `{cmd} plan
 revise K7 "<what to change>"` (the concept runs again). `{cmd} plan waiting` lists them.
+A DECIDE of yours about a filed concept names its id (K7): the run puts it on that concept's item, never a card
+of its own. Once that concept is answered (`{cmd} plan K7`), ask nothing: go on from its answer.
 
 A style for the future too: they approve a concept's style and say it holds from now on ("the future too",
 "make everything look like this", "use this style everywhere"). Approve the concept as above (or queue its build),

@@ -31,7 +31,8 @@ def tasks_left(ls: list[str]) -> tuple[int, int]:
     return len(rows), sum(box == '~' for box, _, _ in rows)
 
 
-GROUP_WORDS = (('start', 'can start now'), ('running', 'running now'), ('wait', 'wait on another task'),
+GROUP_WORDS = (('start', 'can start now'), ('running', 'running now'),
+               ('tried', 'tried this run, wait for their line to change'), ('wait', 'wait on another task'),
                ('check', 'wait on a check'), ('needs', 'need you'), ('held', 'held for another reason'))
 
 
@@ -57,11 +58,12 @@ def kept_group(kind: str, detail: str) -> str:
     return f'on:{m[0]}' if m else f'kept:{kind}'
 
 
-def task_groups(ls: list[str], running=(), why: dict | None = None) -> dict[str, int]:
+def task_groups(ls: list[str], running=(), why: dict | None = None, tried=()) -> dict[str, int]:
     """F440: how the tasks left divide, each task counted once: `start` (open, nothing it waits on still open),
     `running` (a slot or a taken session has it: ids in `running`), `wait` (an `after:` or `(after …)` task
     still open), `check` (blocked on an --until check), `needs` (blocked on a person, as Needs you has it) and
-    `held` (blocked for any other reason). Zero groups are left out."""
+    `held` (blocked for any other reason). B968: `tried` (open, but the up run already tried it: ids in `tried`;
+    it waits for its line to change). Zero groups are left out."""
     open_ = P.open_ids(ls)
     out: dict[str, int] = {}
     for box, tid, i in _counted(ls):
@@ -77,7 +79,9 @@ def task_groups(ls: list[str], running=(), why: dict | None = None) -> dict[str,
             waits = [t for t in dict.fromkeys(P.waits_on(ls, i) + P.resolve_after(ls, i, after))
                      if t in open_ and t != tid]
             g = 'wait' if waits else 'start' if box == ' ' else 'held'
-            if g == 'start' and why is not None and tid in why and why[tid][0] != 'free':
+            if g == 'start' and tid in tried:
+                g = 'tried'
+            elif g == 'start' and why is not None and tid in why and why[tid][0] != 'free':
                 g = kept_group(*why[tid])  # B908: the scheduler would not start it now
         out[g] = out.get(g, 0) + 1
     return out
@@ -144,7 +148,19 @@ def progress_line(window: str = '24h', now: dt.datetime | None = None, dry: bool
     span = f'in the last {w}' if re.fullmatch(r'\d+(?:\.\d+)?\s*[a-zA-Z]+', w) else \
         'today' if w.lower() == 'today' else f'since {w}'
     return f'merged {merges_since(start)} {span} · ' + groups_text(task_groups(P.lines(C.todo), _running_ids(),
-                                                                                 _dry_why(dry)))
+                                                                                 _dry_why(dry), _tried_ids()))
+
+
+def _tried_ids() -> set[str]:
+    """B968: the tasks the up run already tried (STATE's 'tried'); none when no run is up or STATE is unreadable."""
+    try:
+        from agent_runner import state as S
+        if not S.run_up():
+            return set()
+        st = json.loads(C.notes('STATE').read_text(encoding='utf-8'))
+        return {str(t) for t in st.get('tried') or ()}
+    except (OSError, ValueError, AttributeError, TypeError, SystemExit):
+        return set()
 
 
 def _dry_why(dry) -> dict | None:
@@ -862,6 +878,12 @@ def event_words(tid: str, said: str, kinds: dict) -> str:
     return f'{state}: {task_words(tid, what.removeprefix(tid).strip() if re.match(re.escape(tid) + r"( |$)", what) else what, kinds)}'
 
 
+def suspend_failed_line(st: dict) -> str:
+    """F616: STATE's `suspend_failed` (B970: the run's --suspend did not put the machine to sleep), or ''."""
+    why = str(st.get('suspend_failed') or '').strip()
+    return f'  check why this machine does not sleep: {why}' if why else ''
+
+
 def cap_held_line(st: dict, now: float) -> str:
     """F468: the usage caps holding new tasks, with the settings' caps; '' when they do not."""
     from agent_runner.cap_hold import held_line, limits_on
@@ -903,6 +925,8 @@ def status_text(up: bool, st: dict, log_lines: list[str], titles: dict[str, str]
     out = waiting_text(waiting, now=dt.datetime.fromtimestamp(now) if now else None, wips=wips)
     if chats := chat_need_lines():  # F486: a live chat's DECIDE, before the run files it
         out = (out or [needs_heading(P.needs_cfg()['heading'])]) + chats
+    if up and (sus := suspend_failed_line(st)):  # F616: an aborted --suspend needs the person
+        out = (out or [needs_heading(P.needs_cfg()['heading'])]) + [sus]
     if up and (held := cap_held_line(st, now)):  # F468: first, plainly
         out.insert(0, held)
     out.append(f'run up: {st.get("state", "starting")}' if up else 'no run is up')

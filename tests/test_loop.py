@@ -295,10 +295,53 @@ def test_stall_acted_b907():
         check(any('B514b blocked' in s for s in said), 'the block is logged')
 
 
+def test_suspend_retry_b970():
+    """A suspend that returns at once without sleeping is logged and retried with backoff; a real sleep is not."""
+    said = []
+    now = [1000.0]
+    with ExitStack() as st:
+        st.enter_context(mock.patch.object(loop, 'log', lambda msg, *a, **k: said.append(msg)))
+        st.enter_context(mock.patch.object(loop, 'POWER', 'suspend'))
+        st.enter_context(mock.patch.object(loop, 'stopping', lambda: False))
+        st.enter_context(mock.patch.object(loop.time, 'time', lambda: now[0]))
+        st.enter_context(mock.patch.object(loop, 'SLEPT_AT', [-1.0]))
+        st.enter_context(mock.patch.object(loop, 'SUSPEND_TRY', [-1.0, 0, 0.0]))
+        sus = mock.Mock(return_value=0)
+        st.enter_context(mock.patch.object(loop.plat, 'suspend', sus))
+        st.enter_context(mock.patch.object(loop.plat, 'sleep_gap', lambda: 0.0))
+        slept = mock.Mock(return_value=False)
+        st.enter_context(mock.patch.object(loop.plat, 'slept_since', slept))
+        idle = 500.0
+        loop.shut_down(idle)
+        eq(sus.call_count, 1, 'first try')
+        check(any('suspend failed' in s for s in said), 'the failure is logged')
+        loop.shut_down(idle)
+        eq(sus.call_count, 1, 'no retry inside the backoff')
+        for _ in range(3):
+            now[0] += 1000
+            loop.shut_down(idle)
+        eq(sus.call_count, 4, 'retried 3 times')
+        check(any('gave up' in s for s in said), 'gave up logged')
+        now[0] += 5000
+        loop.shut_down(idle)
+        eq(sus.call_count, 4, 'no more tries in this idle stretch')
+        slept.return_value = True
+        loop.shut_down(idle + 1)
+        eq(sus.call_count, 5, 'a new idle stretch tries again')
+        now[0] += 5000
+        loop.shut_down(idle + 1)
+        eq(sus.call_count, 5, 'a real sleep is not retried')
+        check(said[-1].startswith('suspend accepted'), 'the sleep is logged')
+    gap = loop.plat.sleep_gap()
+    check(not loop.plat.slept_since(gap, wait=0), 'no sleep seen right now')
+    with mock.patch.object(loop.plat, 'sleep_gap', lambda: gap + 30):
+        check(loop.plat.slept_since(gap, wait=0), 'a 30 s jump of the sleep gap is a sleep')
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as t:
         R.init(make(Path(t)))
-        return report([test_state, test_reap, test_answered_ask_and_tell, test_reap_finish_and_ask, test_fill, test_end, test_stop_now_tick, test_stop_ends_own_b144, test_stall_acted_b907])
+        return report([test_state, test_reap, test_answered_ask_and_tell, test_reap_finish_and_ask, test_fill, test_end, test_stop_now_tick, test_stop_ends_own_b144, test_stall_acted_b907, test_suspend_retry_b970])
 
 
 if __name__ == '__main__':

@@ -64,6 +64,11 @@ a chat's message box (inside `.main.term`). A session draws its own text with tt
   their own dot and words. A tool or pitch item has no task, so its plain id stays. In the terminal UI a queue row's
   id and word are in the kind's colour instead (a release filled); a panel under 36 columns wide has no word.
 - **Setting question** (`.card.setask`, `askHTML()`; C55b): an unset setting listed in `SETTING_ASKS` shows above Settings' rows as its name, its words and one button per answer (On, Off). A press saves through the usual Save and the card goes. It is not a Needs you item and holds nothing.
+- **Concept pick button** (F614): on a published concept page, each option ends in one button "Pick A" (the
+  recommended one `.pri`-styled, the rest plain), a plain `<a target="_blank">` to its one-use /pick link from
+  `pick-links`, drawn in the run page's look: the Tokens' colours with a `prefers-color-scheme: dark` set, 44px tall,
+  8px radius. Under it the same link as small selectable text, for when the Claude app will not open it. No link
+  printed: no buttons.
 - **Card** (`.card`, `card()`): one thing. `.tap` opens something; `.need` waits on the person. Title, one line of
   second text, then `.btns`.
 - **Needs you item** (`.asktap`, `needTap()`): one button, not a card of buttons. What is wanted and where in everyday

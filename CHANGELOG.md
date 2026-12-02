@@ -5,6 +5,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Fixed: a task finished by hand (`take`, then `done`) whose take worktree is gone no longer holds its files for ever: the run merges its ticked task/ID branch, `take ID --merge` works from the branch alone, and the dry run names it as finished but not merged (B967).
+- Added: concept pages get a pick button per option (`pick-links K7 A,B,C`, one-use /pick links, through Runner Home); a tap approves that option once (F614)
 - Fixed: a chat's DECIDE the person passed by with a new topic no longer vanishes; it is filed under Needs you with the chat's next question, and a later pick of its option still settles it (B965).
 - Added: a Goals section on the run app's Home: the Goal button starts a goal from its text, and each open goal is listed with its tasks (`web_goal.py`: goal_new, goal_list) (F606b)
 - Fixed: Talk keeps one mic stream open, and the audio session in play-and-record, from the press that opens Talk until it is left, so cutting off a spoken reply on iPhone Safari no longer asks for mic access again (B962)

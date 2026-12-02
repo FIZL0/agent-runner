@@ -188,6 +188,8 @@ def chat_needs(sessions: list[dict]) -> list[dict]:
             continue
         if q['id'] in needs(sid):  # filed: its item asks it (or asked it, and it was answered there)
             continue
+        if about_concept(q['question']):  # F613: its concept's item asks it, or the concept was answered
+            continue
         if tapped(q['question']):  # B925: an option's tasks were queued with a tap: answered
             continue
         if chat_settled.settled_question(q['question'], float(r.get('at') or 0)):  # B958: its item was settled
@@ -197,6 +199,15 @@ def chat_needs(sessions: list[dict]) -> list[dict]:
         out.append({'chat': r['name'], 'id': q['id'], 'title': r.get('title') or r['name'], 'question': q['question'],
                     'options': q['options'], 'at': int(r.get('at') or 0)})
     return out
+
+
+def about_concept(question: str) -> bool:
+    """F613: `question` is about a filed concept (`option_tasks.concept_about`): no card of its own."""
+    try:
+        from agent_runner import option_tasks
+        return option_tasks.concept_about(question) is not None
+    except Exception:  # noqa: BLE001 - no plan: a card as before
+        return False
 
 
 def tapped(question: str) -> bool:

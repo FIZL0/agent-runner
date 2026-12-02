@@ -258,6 +258,10 @@ def test_groups_f440() -> None:
        {'held': 1}, 'a split task whose parts are all done still counts')
     eq(R.groups_text(R.task_groups(ls[:4] + ['- [~] **B11** stuck BLOCKED: tests failed'])),
        '1 task left: 1 held for another reason', 'a task blocked for another reason gets a group of its own')
+    one = ls[:4] + ['- [ ] **F24** the only open task | files: a.py']
+    text = R.groups_text(R.task_groups(one, (), None, {'F24'}))
+    eq(text, '1 task left: 1 tried this run, wait for their line to change', 'B968: a tried task is its own group')
+    eq('can start now' in text, False, 'B968: a tried task is not counted under can start now')
 
 
 if __name__ == '__main__':

@@ -208,6 +208,7 @@ def run_version() -> str:
 
 
 STATE_LOCK = threading.Lock()  # B850a: the loop and stop_now.watch's key taking both write STATE
+TRIED: list[set] = [set()]  # B968: the run's tried set, for STATE's 'tried' (status keeps them out of can start now)
 
 
 def write_state(running: dict, held=()) -> None:
@@ -233,8 +234,9 @@ def write_state(running: dict, held=()) -> None:
                                    'slots': SLOTS, 'running': work, 'since': since, 'merging': merging, 'usage': use,
                                    'resets': resets, 'force_ids': sorted(cap_hold.FORCE_IDS),  # F468
                                    'spend': {n: SPENT[n] for n in work if n in SPENT},  # F103
+                                   'tried': sorted(TRIED[0]),  # B968
                                    'idle': IDLE[0], 'paused': PAUSED[0], 'stopping': stopping(),
-                                   'forced': FORCED[0], 'power': POWER, 'version': run_version(),
+                                   'forced': FORCED[0], 'power': POWER, 'suspend_failed': SUSPEND_FAILED[0], 'version': run_version(),
                                    'agent_problem': agent_problem(C), 'no_settings': bool(no_settings(C))}),  # B764b, F178
                        encoding='utf-8')
         from agent_runner.state_file import put_in_place
@@ -531,6 +533,9 @@ def cap_stop_detail() -> str:
             f'a control session, or run `{C.command} force`, or type f + Enter in the run view '
             f'({C.command} attach).')
 SHUTDOWN_GRACE = 120  # s the run must stay idle first; new work or a stop in that time cancels it
+SUSPEND_BACKOFF = (60, 300, 900)  # B970: s before each retry of a suspend the kernel aborted
+SUSPEND_TRY = [-1.0, 0, 0.0]  # B970: [idle stretch, failed tries in it, next try not before]
+SUSPEND_FAILED = ['']  # B970: the last suspend failure, for STATE ('' when none)
 SLEPT_AT = [-1.0]  # the idle stretch (its idle_at) the machine was suspended in: once per stretch, not on every wake
 
 
@@ -563,12 +568,31 @@ def shut_down(idle_at: float) -> bool:
     if not power_due(idle_at) or stopping():
         return False
     if POWER == 'suspend':
+        if SUSPEND_TRY[0] != idle_at:
+            SUSPEND_TRY[:] = [idle_at, 0, 0.0]
+        if time.time() < SUSPEND_TRY[2]:
+            return False  # B970: waiting out the backoff before the next try
         log('nothing left to do and nothing merging: suspending the computer (--suspend)')
-        SLEPT_AT[0] = idle_at
+        gap0 = plat.sleep_gap()
         if rc := plat.suspend():
+            SLEPT_AT[0] = idle_at
             log(f'the suspend command failed (exit {rc}); staying awake')
-        else:
+        elif plat.slept_since(gap0):
+            SLEPT_AT[0] = idle_at
+            SUSPEND_FAILED[0] = ''
             log('suspend accepted: on waking the run carries on, and suspends again only after its next work')
+        else:
+            SUSPEND_TRY[1] += 1
+            n = SUSPEND_TRY[1]
+            why = 'the command was accepted but the computer never slept (the kernel aborted it; see journalctl -u systemd-suspend)'
+            if n > len(SUSPEND_BACKOFF):
+                SLEPT_AT[0] = idle_at
+                log(f'suspend failed: {why}; gave up after {n} tries (the first and {n - 1} retries), staying awake')
+                SUSPEND_FAILED[0] = f'suspend failed {n} times; staying awake'
+            else:
+                SUSPEND_TRY[2] = time.time() + SUSPEND_BACKOFF[n - 1]
+                SUSPEND_FAILED[0] = f'suspend failed {n} time(s); retrying'
+                log(f'suspend failed: {why}; trying again in {SUSPEND_BACKOFF[n - 1] // 60} min while still idle')
         return False
     log('nothing left to do and nothing merging: shutting the computer down (--shutdown)')
     if rc := plat.power_off():
@@ -825,6 +849,7 @@ class Run:
         self.running: dict[int, tuple] = {}
         self.procs: dict[int, tuple] = {}
         self.tried: set[str] = set()
+        TRIED[0] = self.tried  # B968: the same set object, so STATE shows it as it grows
         self.closed: set[str] = set()  # see retry_reopened
         self.idle_said, self.idle_at = False, 0.0
         self.free_at = {n: dt.datetime.min for n in range(1, slots + 1)}

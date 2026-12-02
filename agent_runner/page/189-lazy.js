@@ -1,7 +1,7 @@
 /* --- F473: lazyrunner, the keyboard-first layout (concept K23), and the UI settings (theme, layout, key bar) ----------
    Hard rule: lazyrunner is only a CSS layout (189-lazy.css) and this key layer over the page's own sidebar and views.
    It draws no view or panel of its own: a key presses the button the page already has. tests/test_lazy.py checks it.
-   On a phone (narrower than 760px) the page stays in the Standard layout and these keys do nothing. */
+   In a narrow window (under 760px) the page keeps the Standard layout with its sidebar drawer, and the keys still work (B971). */
 const UI_KEY='ui:look';
 /* the panels: the key, what it opens (a sidebar view, 'sessions': the sidebar's chats and agents, or 'projects': All
    projects, the Overview and Devices), its name. B913: Concepts is [6], All projects [7]; Needs you is on Home [1] */
@@ -33,7 +33,10 @@ function uiApply(){
   r.classList.toggle('lazy',u.layout==='lazy');r.classList.toggle('lazybar',u.layout==='lazy'&&!!u.keybar);
   keyBarDraw();
 }
-const lazyOn=()=>document.documentElement.classList.contains('lazy')&&$('app').clientWidth>=760;
+/* B971: the keys work at every width; narrower than 760px the sidebar is the drawer (lazyNarrow): its rows are moved in
+   only while it is open, 2 opens it, and a panel key or Esc closes it */
+const lazyOn=()=>document.documentElement.classList.contains('lazy');
+const lazyNarrow=()=>$('app').clientWidth<760;
 /* FIX3: page mode: Enter on the Tools or Settings panel goes into its page; there the keys move between its controls.
    A text field or select the highlight lands on is typed in only after i or Enter (LZ.typing) */
 const LAZY_PAGES=['tools','settings'], LZ={page:'',typing:false};
@@ -68,8 +71,8 @@ function lazyPageKey(e){
 const lazyRunKeys=()=>LAZY_RUN_KEYS.map(k=>controlsOf('run').find(c=>c.tui===k)).filter(Boolean).map(c=>[c.tui,c.label]);
 SHEETS.lazykeys=()=>`<h2>Keys</h2>${(atAll()?LAZY_ALL_KEYS:LAZY_KEYS).concat(lazyOnWork()?lazyRunKeys():[],LAZY_ROW_KEYS.filter(([k])=>k!=='R'||lazyOnWork())).map(([k,w])=>`<div class="it setrow"><span class="grow">${esc(w)}</span><span class="k">${esc(k)}</span></div>`).join('')}<div class="btns"><button class="btn" data-closesheet>Done</button></div>`;
 document.addEventListener('change',e=>{const t=e.target, k=t.dataset&&t.dataset.uiset;if(k)uiSet(k,t.type==='checkbox'?t.checked:t.value)});
-/* what j and k move between: the panels' rows in the sidebar */
-const lazyRows=()=>(atAll()?lazyAllRows():[...$('sidein').querySelectorAll('button[data-view],[data-thread],[data-new]')]).filter(b=>b.offsetParent);
+/* what j and k move between: the panels' rows in the sidebar (B971: a closed drawer's rows are left out) */
+const lazyRows=()=>(atAll()?lazyAllRows():[...$('sidein').querySelectorAll('button[data-view],[data-thread],[data-new]')]).filter(b=>b.offsetParent&&!(lazyNarrow()&&!S.drawer&&$('side').contains(b)));
 /* FIX4: on All projects (Overview and Devices) j/k walk the sidebar's Overview, projects and Devices rows, then the
    Overview's project cards; Enter or l opens the focused project, h goes back to the project */
 const lazyAllRows=()=>[...$('sidein').querySelectorAll('[data-alltab],a.prow[data-pkey]'),...$('body').querySelectorAll('.pname[data-pkey]')];
@@ -87,7 +90,11 @@ function lazyPanel(k){
   /* B913: All projects (the Overview and Devices) goes up a level, the way the sidebar's All projects row does */
   if(p[1]==='projects'){if(atAll())focusSide('[data-alltab]');else goUp(false,true);return}
   const b=p[1]==='sessions'?$('sidein').querySelector('[data-thread]')||$('sidein').querySelector('[data-new]'):$('sidein').querySelector(`[data-view="${p[1]}"]`);
-  if(!b)return;b.focus();if(p[1]!=='sessions')b.click();
+  if(!b)return;
+  if(p[1]==='sessions'&&lazyNarrow()&&!S.drawer){S.drawer=true;render();let n=0;
+    const f=()=>{const r=$('sidein').querySelector('[data-thread]')||$('sidein').querySelector('[data-new]');if(!r||!S.drawer)return;r.focus();
+      if(document.activeElement!==r&&++n<20)setTimeout(f,30)};f();return}  // B971: the row takes the focus once the drawer shows
+  b.focus();if(p[1]!=='sessions')b.click();
 }
 function lazyMove(d){
   const rs=lazyRows(), i=rs.indexOf(document.activeElement);
