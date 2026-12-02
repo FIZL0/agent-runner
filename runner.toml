@@ -35,3 +35,6 @@ description = "iFizBox's test phone, on this desktop's USB; drive it only throug
 
 [models]
 provider = "copilot"
+
+[ui]
+trusted_networks = ["all"]
