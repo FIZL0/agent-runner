@@ -37,4 +37,4 @@ description = "iFizBox's test phone, on this desktop's USB; drive it only throug
 provider = "copilot"
 
 [ui]
-trusted_networks = ["omarchy-corsairai.beetal-ling.ts.net"]
+trusted_networks = ["all"]
