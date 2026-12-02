@@ -127,6 +127,8 @@ def log(msg: str, kind: str | None = None, tid: str = '', **fields) -> None:
     stamp = dt.datetime.now().isoformat(timespec="seconds")
     line = f'=== {stamp} {msg}'
     print(paint(stamp, msg, kind) if COLOR else line, flush=True)
+    if C is None:  # B972: no project config loaded (e.g. `upgrade` from ~): print only
+        return
     try:
         with open(C.notes('run.log'), 'a', encoding='utf-8') as f:
             f.write(line + '\n')
