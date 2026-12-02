@@ -498,8 +498,11 @@ def suspend() -> int:
 
 
 def sleep_gap() -> float:
-    """Wall clock minus monotonic clock, in s. The monotonic clock stops while the computer sleeps, so this
-    grows by the time slept: compare it before and after a suspend to see whether the computer really slept."""
+    """Boot-time clock (wall clock where there is none) minus monotonic clock, in s. The monotonic clock stops
+    while the computer sleeps, so this grows by the time slept: compare it before and after a suspend to see
+    whether the computer really slept. The boot-time clock (Linux) is not moved by a clock change."""
+    if (bt := getattr(time, 'CLOCK_BOOTTIME', None)) is not None:
+        return time.clock_gettime(bt) - time.monotonic()
     return time.time() - time.monotonic()
 
 

@@ -236,7 +236,7 @@ def write_state(running: dict, held=()) -> None:
                                    'spend': {n: SPENT[n] for n in work if n in SPENT},  # F103
                                    'tried': sorted(TRIED[0]),  # B968
                                    'idle': IDLE[0], 'paused': PAUSED[0], 'stopping': stopping(),
-                                   'forced': FORCED[0], 'power': POWER, 'version': run_version(),
+                                   'forced': FORCED[0], 'power': POWER, 'suspend_failed': SUSPEND_FAILED[0], 'version': run_version(),
                                    'agent_problem': agent_problem(C), 'no_settings': bool(no_settings(C))}),  # B764b, F178
                        encoding='utf-8')
         from agent_runner.state_file import put_in_place
@@ -535,6 +535,7 @@ def cap_stop_detail() -> str:
 SHUTDOWN_GRACE = 120  # s the run must stay idle first; new work or a stop in that time cancels it
 SUSPEND_BACKOFF = (60, 300, 900)  # B970: s before each retry of a suspend the kernel aborted
 SUSPEND_TRY = [-1.0, 0, 0.0]  # B970: [idle stretch, failed tries in it, next try not before]
+SUSPEND_FAILED = ['']  # B970: the last suspend failure, for STATE ('' when none)
 SLEPT_AT = [-1.0]  # the idle stretch (its idle_at) the machine was suspended in: once per stretch, not on every wake
 
 
@@ -578,6 +579,7 @@ def shut_down(idle_at: float) -> bool:
             log(f'the suspend command failed (exit {rc}); staying awake')
         elif plat.slept_since(gap0):
             SLEPT_AT[0] = idle_at
+            SUSPEND_FAILED[0] = ''
             log('suspend accepted: on waking the run carries on, and suspends again only after its next work')
         else:
             SUSPEND_TRY[1] += 1
@@ -585,9 +587,11 @@ def shut_down(idle_at: float) -> bool:
             why = 'the command was accepted but the computer never slept (the kernel aborted it; see journalctl -u systemd-suspend)'
             if n > len(SUSPEND_BACKOFF):
                 SLEPT_AT[0] = idle_at
-                log(f'suspend failed: {why}; gave up after {n} tries, staying awake')
+                log(f'suspend failed: {why}; gave up after {n} tries (the first and {n - 1} retries), staying awake')
+                SUSPEND_FAILED[0] = f'suspend failed {n} times; staying awake'
             else:
                 SUSPEND_TRY[2] = time.time() + SUSPEND_BACKOFF[n - 1]
+                SUSPEND_FAILED[0] = f'suspend failed {n} time(s); retrying'
                 log(f'suspend failed: {why}; trying again in {SUSPEND_BACKOFF[n - 1] // 60} min while still idle')
         return False
     log('nothing left to do and nothing merging: shutting the computer down (--shutdown)')

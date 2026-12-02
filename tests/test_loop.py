@@ -334,6 +334,8 @@ def test_suspend_retry_b970():
         check(said[-1].startswith('suspend accepted'), 'the sleep is logged')
     gap = loop.plat.sleep_gap()
     check(not loop.plat.slept_since(gap, wait=0), 'no sleep seen right now')
+    with mock.patch.object(loop.plat, 'sleep_gap', lambda: gap + 30):
+        check(loop.plat.slept_since(gap, wait=0), 'a 30 s jump of the sleep gap is a sleep')
 
 
 def main() -> int:
