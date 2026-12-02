@@ -283,6 +283,9 @@ def record_landed(tid: str, branch: str, base: str, merged: str, M) -> None:
     note(msg)
     log(msg, EV_PART if state == 'blocked' else EV_LANDED, tid, **({'title': title} if title else {}))
     reopen_landed(branch, tid)  # before the push, so the reopen goes out with the merge
+    if state == 'part':  # B969: file what its leftover holds, or ask a person, never idle on it
+        from agent_runner.part_landed import after_part
+        after_part(tid, branch)
     keep_landed()
 
 
