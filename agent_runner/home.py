@@ -479,12 +479,30 @@ class HomeHandler(BaseHTTPRequestHandler):
         q = parse_qs(urlsplit(self.path).query)
         got = (q.get('t') or [''])[0] or self.headers.get('X-Token', '') or self.path_token()
         key = bool(got) and hmac.compare_digest(got.encode(), self.server.token.encode())
-        self.keyless = not key and trust.lets_in(load_registry()['trusted_networks'], self.command,
-                                                 self.client_address[0], self.headers)
+        self.keyless = not key and trust.lets_in(load_registry()['trusted_networks'] + self.project_trusted(),
+                                                 self.command, self.client_address[0], self.headers)
         self.signed_in = None  # F525b: a device signed in by its passkey, when no key or trusted network let it in
         if not (key or self.keyless):
             self.signed_in = self.server.passkeys.device(passkeys.cookie_of(self.headers.get('Cookie')))
         return key or self.keyless or bool(self.signed_in)
+
+    def project_trusted(self) -> list:
+        """B973: under /p/KEY/, that project's own `[ui] trusted_networks` (runner.local.toml over runner.toml) too:
+        its run page, reached through Home, opens without the key where its own address would."""
+        m = re.match(r'/p/([^/?#]+)', urlsplit(self.path).path)
+        root = self.server.project(m[1]) if m else None
+        if root is None:
+            return []
+        import tomllib
+        nets = []
+        for name in ('runner.toml', 'runner.local.toml'):
+            try:
+                ui = tomllib.loads((root / name).read_text(encoding='utf-8')).get('ui') or {}
+            except (OSError, ValueError):
+                continue
+            if isinstance(ui.get('trusted_networks'), list):
+                nets = [n for n in ui['trusted_networks'] if isinstance(n, str)]
+        return nets
 
     def passkey_route(self, method: str, path: str) -> bool:
         """F525b: the invite and sign-in pages and their calls, open with no key; Settings' calls (make an invite,
