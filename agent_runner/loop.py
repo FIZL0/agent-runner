@@ -533,6 +533,8 @@ def cap_stop_detail() -> str:
             f'a control session, or run `{C.command} force`, or type f + Enter in the run view '
             f'({C.command} attach).')
 SHUTDOWN_GRACE = 120  # s the run must stay idle first; new work or a stop in that time cancels it
+SUSPEND_BACKOFF = (60, 300, 900)  # B970: s before each retry of a suspend the kernel aborted
+SUSPEND_TRY = [-1.0, 0, 0.0]  # B970: [idle stretch, failed tries in it, next try not before]
 SLEPT_AT = [-1.0]  # the idle stretch (its idle_at) the machine was suspended in: once per stretch, not on every wake
 
 
@@ -565,12 +567,28 @@ def shut_down(idle_at: float) -> bool:
     if not power_due(idle_at) or stopping():
         return False
     if POWER == 'suspend':
+        if SUSPEND_TRY[0] != idle_at:
+            SUSPEND_TRY[:] = [idle_at, 0, 0.0]
+        if time.time() < SUSPEND_TRY[2]:
+            return False  # B970: waiting out the backoff before the next try
         log('nothing left to do and nothing merging: suspending the computer (--suspend)')
-        SLEPT_AT[0] = idle_at
+        gap0 = plat.sleep_gap()
         if rc := plat.suspend():
+            SLEPT_AT[0] = idle_at
             log(f'the suspend command failed (exit {rc}); staying awake')
-        else:
+        elif plat.slept_since(gap0):
+            SLEPT_AT[0] = idle_at
             log('suspend accepted: on waking the run carries on, and suspends again only after its next work')
+        else:
+            SUSPEND_TRY[1] += 1
+            n = SUSPEND_TRY[1]
+            why = 'the command was accepted but the computer never slept (the kernel aborted it; see journalctl -u systemd-suspend)'
+            if n > len(SUSPEND_BACKOFF):
+                SLEPT_AT[0] = idle_at
+                log(f'suspend failed: {why}; gave up after {n} tries, staying awake')
+            else:
+                SUSPEND_TRY[2] = time.time() + SUSPEND_BACKOFF[n - 1]
+                log(f'suspend failed: {why}; trying again in {SUSPEND_BACKOFF[n - 1] // 60} min while still idle')
         return False
     log('nothing left to do and nothing merging: shutting the computer down (--shutdown)')
     if rc := plat.power_off():

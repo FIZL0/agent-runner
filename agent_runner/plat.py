@@ -497,6 +497,25 @@ def suspend() -> int:
         return 127
 
 
+def sleep_gap() -> float:
+    """Wall clock minus monotonic clock, in s. The monotonic clock stops while the computer sleeps, so this
+    grows by the time slept: compare it before and after a suspend to see whether the computer really slept."""
+    return time.time() - time.monotonic()
+
+
+def slept_since(gap0: float, wait: float = 60, least: float = 5) -> bool:
+    """B970: True once the computer has slept at least `least` s since sleep_gap() was `gap0`; polls up to
+    `wait` s, as the sleep follows the suspend command a little later. False: it never slept (the kernel
+    aborted the suspend)."""
+    end = time.monotonic() + wait
+    while True:
+        if sleep_gap() - gap0 >= least:
+            return True
+        if time.monotonic() >= end:
+            return False
+        time.sleep(1)
+
+
 def power_off() -> int:
     """Shut the computer down now; the command's exit code (non-zero: refused, e.g. no permission)."""
     if WINDOWS:
