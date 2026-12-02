@@ -425,9 +425,10 @@ document.body.focus();key('3');await wait(200);out.view3=S.view;
 key('2');await wait(300);out.drawer2=S.drawer;const a=document.activeElement;out.side2=$('side').contains(a);
 document.getAnimations().forEach(x=>x.finish());  // headless virtual time holds the drawer's slide at its start
 const r=a&&a.getBoundingClientRect();const hit=r&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);out.top2=!!(hit&&$('side').contains(hit));out.hit=hit&&hit.outerHTML.slice(0,80);
-key('j');await wait(300);out.j=$('side').contains(document.activeElement)||!S.drawer;
+const a0=document.activeElement;key('k');await wait(300);out.j=S.drawer&&$('side').contains(document.activeElement)&&document.activeElement!==a0;
+key('l');await wait(300);out.lclose=S.drawer;document.activeElement.blur();
 S.drawer=true;render();await wait(200);key('Escape');await wait(200);out.esc=S.drawer;
-S.drawer=true;render();await wait(200);key('1');await wait(300);out.view1=S.view;out.drawer1=S.drawer;
+S.thread=null;S.ctx=null;S.drawer=true;render();await wait(200);key('1');await wait(300);out.view1=S.view;out.drawer1=S.drawer;
 S.drawer=true;render();await wait(200);one('#scrim').click();await wait(200);out.scrim=S.drawer;
 }catch(e){out.error=String(e.stack||e)}const p=document.createElement('pre');p.id='out';p.textContent=JSON.stringify(out);document.body.appendChild(p)})()</script>"""
 
@@ -459,6 +460,7 @@ def test_narrow_window():
     eq(o.get('view3'), 'plan', 'B971: 3 opens Plans in a narrow window')
     check(o.get('drawer2') and o.get('side2') and o.get('top2'), 'B971: 2 opens the drawer on a chat row that is on top', o)
     check(o.get('j'), 'B971: j moves in the open drawer', o)
+    eq(o.get('lclose'), False, 'B971: l on a drawer row opens it and closes the drawer')
     eq(o.get('esc'), False, 'B971: Esc closes the drawer')
     eq((o.get('view1'), o.get('drawer1')), ('home', False), 'B971: 1 in the open drawer goes Home and closes it')
     eq(o.get('scrim'), False, 'B971: the scrim closes the drawer')

@@ -71,8 +71,8 @@ function lazyPageKey(e){
 const lazyRunKeys=()=>LAZY_RUN_KEYS.map(k=>controlsOf('run').find(c=>c.tui===k)).filter(Boolean).map(c=>[c.tui,c.label]);
 SHEETS.lazykeys=()=>`<h2>Keys</h2>${(atAll()?LAZY_ALL_KEYS:LAZY_KEYS).concat(lazyOnWork()?lazyRunKeys():[],LAZY_ROW_KEYS.filter(([k])=>k!=='R'||lazyOnWork())).map(([k,w])=>`<div class="it setrow"><span class="grow">${esc(w)}</span><span class="k">${esc(k)}</span></div>`).join('')}<div class="btns"><button class="btn" data-closesheet>Done</button></div>`;
 document.addEventListener('change',e=>{const t=e.target, k=t.dataset&&t.dataset.uiset;if(k)uiSet(k,t.type==='checkbox'?t.checked:t.value)});
-/* what j and k move between: the panels' rows in the sidebar */
-const lazyRows=()=>lazyNarrow()&&!S.drawer?[]:(atAll()?lazyAllRows():[...$('sidein').querySelectorAll('button[data-view],[data-thread],[data-new]')]).filter(b=>b.offsetParent);
+/* what j and k move between: the panels' rows in the sidebar (B971: a closed drawer's rows are left out) */
+const lazyRows=()=>(atAll()?lazyAllRows():[...$('sidein').querySelectorAll('button[data-view],[data-thread],[data-new]')]).filter(b=>b.offsetParent&&!(lazyNarrow()&&!S.drawer&&$('side').contains(b)));
 /* FIX4: on All projects (Overview and Devices) j/k walk the sidebar's Overview, projects and Devices rows, then the
    Overview's project cards; Enter or l opens the focused project, h goes back to the project */
 const lazyAllRows=()=>[...$('sidein').querySelectorAll('[data-alltab],a.prow[data-pkey]'),...$('body').querySelectorAll('.pname[data-pkey]')];
