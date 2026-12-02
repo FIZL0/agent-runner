@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 import re
 import sys
 import tempfile
@@ -260,10 +261,14 @@ def test_in_repo(tmp: Path):
     eq(plansync.taken(cb), {'T1'}, "B cannot release A's claim")
     plansync.refresh(ca, {'T1'}, {'T1': {'a.py', 'b.py'}})
     plansync.SYNCED.clear()
+    for _d in (ca, cb):
+        (Path(_d.root) / '.runner' / 'fetched-claims').unlink(missing_ok=True)
     eq(plansync.claims(cb)['T1'].files, frozenset({'a.py', 'b.py'}), 'a refresh re-stamps it (a fast-forward)')
     check(plansync.claim(ca, 'T2'), 'A claims T2')
     plansync.refresh(ca, {'T1'})
     plansync.SYNCED.clear()
+    for _d in (ca, cb):
+        (Path(_d.root) / '.runner' / 'fetched-claims').unlink(missing_ok=True)
     eq(set(plansync.claims(cb)), {'T1'}, 'a refresh drops the claims A no longer holds')
     plansync.release(ca, 'T1')
     check(plansync.claim(cb, 'T1'), 'once A releases it, B can')
@@ -276,6 +281,8 @@ def test_in_repo(tmp: Path):
         plansync._Refs.sync = real
     check(plansync.unclaim(cb, 'T3'), 'unclaim drops anyone\'s')
     plansync.SYNCED.clear()
+    for _d in (ca, cb):
+        (Path(_d.root) / '.runner' / 'fetched-claims').unlink(missing_ok=True)
     eq(plansync.taken(ca), {'T1'}, 'and the remote has only B\'s T1 left')
     git(a, 'remote', 'remove', 'origin')
     check(not plansync.enabled(config.Config(a)), 'no remote: no claims (a local-only run is the only one)')
@@ -410,3 +417,15 @@ def test_by_default(tmp: Path) -> None:
 
 if __name__ == '__main__':
     sys.exit(main())
+
+
+def test_stamp():
+    import tempfile
+    from agent_runner import plansync as PS
+    d = tempfile.mkdtemp()
+    assert not PS.fresh(d, 'x')
+    PS.stamp(d, 'x')
+    assert PS.fresh(d, 'x') and not PS.fresh(d, 'x', 0)
+
+
+test_stamp()
