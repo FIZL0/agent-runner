@@ -263,8 +263,9 @@ def newest(branch: str) -> str:
         return branch
     if time.time() - FETCHED[0] > 60:
         FETCHED[0] = time.time()
-        if git('remote', 'get-url', remote).returncode == 0:
+        if not plansync.fresh(ROOT, 'fetched-newest', 60) and git('remote', 'get-url', remote).returncode == 0:
             _net(ROOT)('fetch', '-q', remote, branch)
+            plansync.stamp(ROOT, 'fetched-newest')
     ref = f'refs/remotes/{remote}/{branch}'
     if git('rev-parse', '-q', '--verify', ref).returncode or git('rev-parse', ref).stdout == git('rev-parse', branch).stdout \
             or git('merge-base', '--is-ancestor', branch, ref).returncode:

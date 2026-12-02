@@ -323,13 +323,32 @@ def enabled(c) -> bool:
 SYNCED: dict = {}  # store kind -> when a read last synced (a claim, release or refresh always does)
 
 
+def fresh(root, name: str, every: float = 60) -> bool:
+    """True when the stamp file .runner/<name> under `root` is younger than `every` s (a fetch by any process)."""
+    try:
+        return time.time() - (Path(root) / '.runner' / name).stat().st_mtime < every
+    except OSError:
+        return False
+
+
+def stamp(root, name: str) -> None:
+    f = Path(root) / '.runner' / name
+    try:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.touch()
+    except OSError:
+        pass
+
+
 def claims(c) -> dict[str, Claim]:
     """Every claim: id -> Claim."""
     if not (st := store(c)):
         return {}
     if isinstance(st, _Refs) and time.time() - SYNCED.get(str(c.root), 0) > PULL_EVERY:
         SYNCED[str(c.root)] = time.time()
-        st.sync()  # a plan clone syncs on its own reads (`pull`)
+        if not fresh(c.root, 'fetched-claims', PULL_EVERY):
+            st.sync()
+            stamp(c.root, 'fetched-claims')  # a plan clone syncs on its own reads (`pull`)
     out = {}
     for tid, text in st.texts().items():
         ls = text.splitlines() + [''] * 6
