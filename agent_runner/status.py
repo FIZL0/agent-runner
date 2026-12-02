@@ -878,6 +878,12 @@ def event_words(tid: str, said: str, kinds: dict) -> str:
     return f'{state}: {task_words(tid, what.removeprefix(tid).strip() if re.match(re.escape(tid) + r"( |$)", what) else what, kinds)}'
 
 
+def suspend_failed_line(st: dict) -> str:
+    """F616: STATE's `suspend_failed` (B970: the run's --suspend did not put the machine to sleep), or ''."""
+    why = str(st.get('suspend_failed') or '').strip()
+    return f'  check why this machine does not sleep: {why}' if why else ''
+
+
 def cap_held_line(st: dict, now: float) -> str:
     """F468: the usage caps holding new tasks, with the settings' caps; '' when they do not."""
     from agent_runner.cap_hold import held_line, limits_on
@@ -919,6 +925,8 @@ def status_text(up: bool, st: dict, log_lines: list[str], titles: dict[str, str]
     out = waiting_text(waiting, now=dt.datetime.fromtimestamp(now) if now else None, wips=wips)
     if chats := chat_need_lines():  # F486: a live chat's DECIDE, before the run files it
         out = (out or [needs_heading(P.needs_cfg()['heading'])]) + chats
+    if up and (sus := suspend_failed_line(st)):  # F616: an aborted --suspend needs the person
+        out = (out or [needs_heading(P.needs_cfg()['heading'])]) + [sus]
     if up and (held := cap_held_line(st, now)):  # F468: first, plainly
         out.insert(0, held)
     out.append(f'run up: {st.get("state", "starting")}' if up else 'no run is up')
