@@ -11,9 +11,6 @@ function chatRow(s,quiet){
     `<button class="rowmenu" data-rowmenu="${esc(n)}" aria-expanded="false" aria-label="More for this chat">${I.dots}</button>`;  // F187
   return `<div class="crow${quiet?' quiet':''}${pinned?' pinned':''}${on?' open':''}" data-k="${esc(chatKey(n,S.rowKeys))}" ${gone?'':`data-crow="${esc(n)}"`}>${row}${ren}${pin}${btn}${menu}</div>`;
 }
-/* F617: a Draft row with the trash Delete of the other chat rows (on touch, behind its three dots); Delete only drops the draft */
-function draftRow(x){const n=x.name,on=S.rowOpen===n,del=`<button data-draftdel="${esc(n)}" aria-label="Delete this draft" title="Delete this draft">${I.trash}</button>`;
-  return `<div class="crow draft${on?' open':''}" data-k="draft:${esc(n)}"><button class="thread ${S.thread===n?'on':''}" data-draft="${esc(n)}"><span class="t"><span class="tt">${esc(x.label)}</span><span class="dsub">${esc(x.sub)}</span></span></button>${del.replace('<button ','<button class="del" ')}${on?`<span class="rowacts" role="group" aria-label="This draft">${del}</span>`:`<button class="rowmenu" data-rowmenu="${esc(n)}" aria-expanded="false" aria-label="More for this draft">${I.dots}</button>`}</div>`}
 /* F187: on touch, the chat row opened by its three dots: one at a time, its buttons in the row, Delete in the dots' place.
    A tap anywhere else only closes it, and so do Esc, one of its buttons and the drawer closing */
 function rowExpand(n){S.rowOpen=n;render(true);const b=document.querySelector('.rowacts button');if(b){b.focus({preventScroll:true});if(b.animate)moAnim(b.parentElement,[{transform:'translateX(24px)',opacity:0},{transform:'none',opacity:1}],FOLD_MO)}}
