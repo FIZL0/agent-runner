@@ -160,8 +160,7 @@ def cmd_take(argv: list[str], prog: str = f'{RUNNER} take') -> int:
         if a.drop and ahead_:
             print(f'{tid}: task/{tid} has commits; --merge them, or delete the branch yourself first', file=sys.stderr)
             return 1
-        if wt:
-            git('worktree', 'remove', str(d))
+        if wt: git('worktree', 'remove', str(d))  # noqa: E701
         if not ahead_:
             git('branch', '-D', f'task/{tid}')
             print(f'{tid}: given back; the run may start it' if a.drop else f'{tid}: no commits, nothing to merge')

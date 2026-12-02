@@ -13,10 +13,10 @@ def ticked(c, tid: str) -> bool:
     return (plansync.ticks(c) / tid).exists() or plan_guard.ticked(tid, c.todo, c.plan_dir / 'DONE.md')
 
 
-def stranded(c, branch: str, held: set[str], open_ids: set[str]) -> list[str]:
-    """The ids whose task/<ID> is ahead of `branch`, held by no worktree (`held`: branch names), not open, and
-    ticked: finished by hand and never merged."""
-    return [t for t in ahead(branch) if f'task/{t}' not in held and t not in open_ids and ticked(c, t)]
+def stranded(c, branch: str, held: set[str]) -> list[str]:
+    """The ids whose task/<ID> is ahead of `branch`, held by no worktree (`held`: branch names), and ticked:
+    finished by hand and never merged."""
+    return [t for t in ahead(branch) if f'task/{t}' not in held and ticked(c, t)]
 
 
 def hint(tid: str, command: str) -> str:
