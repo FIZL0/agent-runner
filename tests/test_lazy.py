@@ -417,8 +417,55 @@ def test_first_letter_kept_on_decide():
     eq((o.get('v'), o.get('f')), ('h', True), 'B947: the first letter typed lands in the box, which keeps the focus')
 
 
+NARROW_DRIVER = r"""<script>(async()=>{const out={},wait=ms=>new Promise(r=>setTimeout(r,ms||50)),one=s=>document.querySelector(s),
+key=(k,t)=>(t||document.activeElement||document.body).dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}));try{
+uiSet('layout','lazy');takeSnap(JSON.parse(JSON.stringify(FAKE)));S.view='home';S.thread=null;render(true);await wait(200);
+out.w=$('app').clientWidth;out.on=lazyOn();
+document.body.focus();key('3');await wait(200);out.view3=S.view;
+key('2');await wait(300);out.drawer2=S.drawer;const a=document.activeElement;out.side2=$('side').contains(a);
+document.getAnimations().forEach(x=>x.finish());  // headless virtual time holds the drawer's slide at its start
+const r=a&&a.getBoundingClientRect();const hit=r&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);out.top2=!!(hit&&$('side').contains(hit));out.hit=hit&&hit.outerHTML.slice(0,80);
+key('j');await wait(300);out.j=$('side').contains(document.activeElement)||!S.drawer;
+S.drawer=true;render();await wait(200);key('Escape');await wait(200);out.esc=S.drawer;
+S.drawer=true;render();await wait(200);key('1');await wait(300);out.view1=S.view;out.drawer1=S.drawer;
+S.drawer=true;render();await wait(200);one('#scrim').click();await wait(200);out.scrim=S.drawer;
+}catch(e){out.error=String(e.stack||e)}const p=document.createElement('pre');p.id='out';p.textContent=JSON.stringify(out);document.body.appendChild(p)})()</script>"""
+
+
+def test_narrow_window():
+    """B971: in a narrow window (600px) the lazyrunner keys work: panel keys go, 2 opens the sidebar drawer on its rows,
+    j moves there, Esc and a panel key close it, and the scrim closes it."""
+    chrome = next(filter(None, map(shutil.which, ('chromium', 'chromium-browser', 'google-chrome'))), None)
+    if not chrome:
+        print('  (no Chromium here: the page check is skipped)')
+        return
+    import tempfile
+    import test_web_question_long as L
+    html = re.sub(r'<link rel="stylesheet" href="https[^>]*>', '', W.page_html().decode())
+    snap = json.dumps(L.snapshot()).replace('&', '&amp;').replace('"', '&quot;')
+    html = html.replace('<head>', '<head>' + L.STUB.replace('<script>', f'<script data-snap="{snap}">', 1), 1).replace('</body>', NARROW_DRIVER + '</body>', 1)
+    with tempfile.TemporaryDirectory() as tmp:
+        f = Path(tmp) / 'narrow.html'
+        f.write_text(html, encoding='utf-8')
+        r = subprocess.run([chrome, '--headless', '--no-sandbox', '--disable-gpu', '--window-size=600,800', f'--user-data-dir={tmp}/chrome',
+                            '--virtual-time-budget=10000', '--dump-dom', f.as_uri()], capture_output=True, text=True, encoding='utf-8', timeout=120)
+    m = re.search(r'<pre id="out">(.*?)</pre>', r.stdout, re.S)
+    check(m, 'B971: Chromium runs the page', r.stderr[-800:])
+    if not m:
+        return
+    o = json.loads(m.group(1).replace('&quot;', '"').replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&'))
+    check('error' not in o, 'B971: the page runs to its end', o.get('error'))
+    check(o.get('w', 999) < 760 and o.get('on'), 'B971: the window is narrow and the keys are on', o)
+    eq(o.get('view3'), 'plan', 'B971: 3 opens Plans in a narrow window')
+    check(o.get('drawer2') and o.get('side2') and o.get('top2'), 'B971: 2 opens the drawer on a chat row that is on top', o)
+    check(o.get('j'), 'B971: j moves in the open drawer', o)
+    eq(o.get('esc'), False, 'B971: Esc closes the drawer')
+    eq((o.get('view1'), o.get('drawer1')), ('home', False), 'B971: 1 in the open drawer goes Home and closes it')
+    eq(o.get('scrim'), False, 'B971: the scrim closes the drawer')
+
+
 def main() -> int:
-    return report([test_first_letter_kept_on_decide, test_d_deletes, test_n_new_chat, test_box_kept_on_popup, test_ui_sheet_opens, test_box_kept_on_decide, test_insert_mode_kept, test_sheets_above_key_bar, test_mode_keys_on_chat, test_terminal_follows_theme, test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
+    return report([test_narrow_window, test_first_letter_kept_on_decide, test_d_deletes, test_n_new_chat, test_box_kept_on_popup, test_ui_sheet_opens, test_box_kept_on_decide, test_insert_mode_kept, test_sheets_above_key_bar, test_mode_keys_on_chat, test_terminal_follows_theme, test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
 
 
 if __name__ == '__main__':
