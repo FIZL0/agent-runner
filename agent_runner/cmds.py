@@ -148,10 +148,11 @@ def cmd_take(argv: list[str], prog: str = f'{RUNNER} take') -> int:
     init()
     tid, branch, d = a.id, default_branch(), SLOTS_DIR / f'take-{a.id}'
     if a.merge or a.drop:
-        if not d.is_dir():
+        wt = d.is_dir()  # B967: --merge works from task/<ID> alone, its worktree gone
+        if not wt and (a.drop or git('rev-list', '--count', f'{branch}..task/{tid}').stdout.strip() in ('', '0')):
             print(f'{tid}: not taken (no {d})', file=sys.stderr)
             return 1
-        if git('status', '--porcelain', cwd=d).stdout.strip():
+        if wt and git('status', '--porcelain', cwd=d).stdout.strip():
             print(f'{tid}: {d} has uncommitted edits: `{C.command} done {tid} "..."` there first'
                   + (', or commit or delete them' if a.drop else ''), file=sys.stderr)
             return 1
@@ -159,7 +160,8 @@ def cmd_take(argv: list[str], prog: str = f'{RUNNER} take') -> int:
         if a.drop and ahead_:
             print(f'{tid}: task/{tid} has commits; --merge them, or delete the branch yourself first', file=sys.stderr)
             return 1
-        git('worktree', 'remove', str(d))
+        if wt:
+            git('worktree', 'remove', str(d))
         if not ahead_:
             git('branch', '-D', f'task/{tid}')
             print(f'{tid}: given back; the run may start it' if a.drop else f'{tid}: no commits, nothing to merge')

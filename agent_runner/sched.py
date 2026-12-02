@@ -582,6 +582,10 @@ def explain(running: dict, tried: set, branch: str) -> dict[str, tuple[str, str]
             why[tid] = ('waiting for a pull request to be merged', f'{h.prs} are open, [git] pr_max is {C.pr_max}')
         elif kind == 'clash':
             why[tid] = clash_why(t, b, h.shared, h.alone)
+            if b[0] in h.mine and b[0] not in {x[0] for x in h.todo}:  # B967: ticked, never merged
+                from agent_runner import stranded
+                if stranded.ticked(C, b[0]):
+                    why[tid] = (why[tid][0], f'{why[tid][1]}; {stranded.hint(b[0], C.command)}')
         elif kind == 'tool':
             why[tid] = (f'waiting for {shared_tools.label(b[0], C)}', b[1])
         elif turn and tid not in h.critical:

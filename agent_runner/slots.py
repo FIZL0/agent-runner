@@ -107,7 +107,10 @@ def unmerged(branch: str, idle: list[int]) -> list[str]:
     # blocked too: a session that ended its task blocked (a concept round handing over) still has its journal
     # to merge, and its claim would otherwise be refreshed for as long as the branch sits
     open_ids = open_tasks(branch) | blocked_tasks(branch)
-    return [t for t in ahead(branch) if f'task/{t}' not in held and t in open_ids and not pr.holds(t)]  # F419
+    from agent_runner.stranded import stranded  # B967: ticked by hand, its take worktree gone
+    left = stranded(C, branch, held, open_ids)
+    return [t for t in ahead(branch) if f'task/{t}' not in held and (t in open_ids or t in left)
+            and not pr.holds(t)]  # F419
 
 
 def single_run() -> object:
