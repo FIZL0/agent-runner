@@ -36,11 +36,26 @@ def test_part_card(tmp: Path):
     eq(git(repo, 'status', '--porcelain', '--', 'plan/TODO.md'), '', 'committed')
 
 
+def test_spec_only(tmp: Path):
+    print('part landed: a complete SPEC.md with no open questions is the spec step done, not a Needs you card')
+    from agent_runner import part_landed
+    (tmp / 'spec').mkdir()
+    repo = make_repo(tmp / 'spec')
+    R.init(repo)
+    (repo / 'SPEC.md').write_text('# Printer\n\nPrint pages.\n\n## Open questions\n\nNone.\n', encoding='utf-8')
+    git(repo, 'add', 'SPEC.md')
+    git(repo, 'commit', '-qm', 'T2 spec the printer')
+    eq(part_landed.after_part('T2', 'main'), 'spec', 'the task continues to its build')
+    line = next(l for l in (repo / 'plan/TODO.md').read_text(encoding='utf-8').splitlines() if '**T2**' in l)
+    check(line.startswith('- [ ]') and 'DECIDE' not in line, 'still open, not blocked')
+    check(part_landed.open_questions('## Open questions\n- which paper?\n'), 'a listed question is open')
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
         tmp = Path(t)
         os.environ['CLAUDE_CONFIG_DIR'] = str(tmp)
-        return report([lambda: test_part_card(tmp)])
+        return report([lambda: test_part_card(tmp), lambda: test_spec_only(tmp)])
 
 
 if __name__ == '__main__':
