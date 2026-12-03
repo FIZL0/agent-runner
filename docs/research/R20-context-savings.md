@@ -21,7 +21,15 @@ Measured 2026-12-03 over worker transcripts with edits (`~/.claude/projects` for
 Not separable from this data: C48, D8 (short AGENTS.md) and F414 (lessons asked only when something went wrong) landed within days of each other (last on 2026-11-26), and no session ran between them in isolation. Expected by design: D8 cuts start context, C48 cuts calls before first edit, F414 cuts lesson text read in every session.
 
 ## What is left
-The wasteful part is shell reads (sed/grep/cat ~80% of billed input) rather than the `read` tool. Queued follow-up: see below.
+The wasteful part is shell reads (sed/grep/cat ~80% of billed input) rather than the `read` tool. Queued follow-up (C77): steer workers to cheaper reads.
+
+Steering rules for worker sessions:
+- Find first, read second: `grep -n` for the symbol, then read only that range (`read` with offset and limit, or `sed -n 'A,Bp'` of at most ~80 lines).
+- Use the "Where things are" map in AGENTS.md to pick the module; do not `cat` a whole module or list a directory to find it.
+- Never `cat` a file over ~200 lines; never re-read a range that has not changed.
+- Narrow grep with `-m`, a path and `-l` first; do not grep the whole repo for a common word.
+- Prefer the `read` tool (0.7% of billed input) for ranges: its output is bounded and numbered.
+- Re-measure with `run cost --days 7` after a week; target is sed+grep+cat well under 80%.
 
 ## Decision
 Whether maps and lessons go on by default in every project: asked of the person (DECIDE) in the commit's block.

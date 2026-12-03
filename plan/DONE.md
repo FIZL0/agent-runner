@@ -60,3 +60,4 @@
 - [x] **F623** (follow-up, low) Windows: add .gitattributes (plan/** eol=lf), write plan files with newline='\n' (plan_guard, plansync, plan_merge); see plan/audits/windows-paths.md | files: .gitattributes, agent_runner/plan_guard.py
 - [x] **F624** (follow-up, low) Windows: retry worktree removal and close session logs first (cancel.py, cmds.py); see plan/audits/windows-paths.md | files: agent_runner/cancel.py
 - [x] **F625** (follow-up, low) Windows: set core.longpaths on worktrees, warn on paths over 260, as_posix in links; see plan/audits/windows-paths.md | files: agent_runner/setting_checks.py
+- [x] **C77** (follow-up, low) Cut shell-read cost: sed/grep/cat are ~80% of worker billed input (run cost --days 7, 2026-12-03); steer to ranged reads and map lookups | files: docs/research/R20-context-savings.md
