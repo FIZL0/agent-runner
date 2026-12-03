@@ -47,9 +47,10 @@ function about(a){
   else if(k==='setting'){const x=settingOf(v);if(!x)return;S.ctx={kind:'setting',id:`[${x.table}] ${x.key}`,title:x.name,label:x.name}}
   else if(k==='plan'){const q=S.snap.queue.concat(S.snap.shelved||[]).concat(mergeRows(S.snap),working_().map(s=>({id:s.task,title:s.title}))).find(x=>x.id===v);if(!q)return;S.ctx={kind:'plan',id:q.id,title:q.title,label:`${q.id} ${q.title}`}}
   else if(a==='settings')S.ctx={kind:'settings',label:'Ask about my settings'};  // F449: a first message ready to edit, sent only on Send
+  else if(a==='audit')S.ctx={kind:'audit',label:'Audit'};  // F630: grill the codebase, first message ready to send
   else return;
   open(ctxKey(S.ctx));const ta=document.querySelector('[data-in]');
-  if(a==='settings'&&ta&&!ta.value.trim()){ta.value=SETTINGS_ASK;store.set(DRAFT_KEY(boxKey()),ta.value);if(typeof grow==='function')grow(ta)}
+  if((a==='settings'||a==='audit')&&ta&&!ta.value.trim()){ta.value=a==='audit'?AUDIT_ASK:SETTINGS_ASK;store.set(DRAFT_KEY(boxKey()),ta.value);if(typeof grow==='function')grow(ta)}
   if(ta)kbFocus(ta);  // in the tap itself, so a phone's keyboard comes
 }
 async function upload(file,ta){
