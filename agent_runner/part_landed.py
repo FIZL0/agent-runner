@@ -8,6 +8,7 @@ on a person (it lists under Needs you) instead of starting it again and again.
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 from agent_runner import plan as P, plansync
 from agent_runner import state as S
@@ -83,6 +84,32 @@ def part_question(tid: str, todo) -> str:
             f'What now? [{" / ".join(PART_OPTIONS)}]')
 
 
+def open_questions(text: str) -> bool:
+    """True when a spec still has open questions: an 'Open questions' heading with any item or text under it."""
+    lines = text.splitlines()
+    for i, l in enumerate(lines):
+        if re.match(r'\s*#+\s*(open\s+questions?|questions)\b', l, re.I):
+            for m in lines[i + 1:]:
+                if m.lstrip().startswith('#'):
+                    break
+                s = m.strip().strip('-*').strip()
+                if s and s.lower().rstrip('.') not in ('none', 'n/a', 'no open questions'):
+                    return True
+    return False
+
+
+def spec_step_done(tid: str) -> bool:
+    """B984: the task's landed commits changed only SPEC.md files, and each holds no open questions."""
+    files = {f for f in git('log', '--format=', '--name-only', f'--grep=^{tid}\\b', '-E', 'HEAD').stdout.split() if f}
+    if not files or any(Path(f).name != 'SPEC.md' for f in files):
+        return False
+    for f in files:
+        r = git('show', f'HEAD:{f}')
+        if r.returncode != 0 or not r.stdout.strip() or open_questions(r.stdout):
+            return False
+    return True
+
+
 def after_part(tid: str, branch: str) -> str:
     """Run after `tid` merged as part. Returns what it did: 'filed X, Y', 'blocked' or ''."""
     C = S.C
@@ -116,6 +143,10 @@ def _after_part(tid: str, branch: str) -> str:
     from agent_runner.outcome import follow_ups
     if held or follow_ups(C, tid):  # the rest is in the plan already
         return ''
+    if spec_step_done(tid):  # B984: the spec step is done; the next session builds it
+        note(f'{tid}: landed a complete SPEC.md; its build starts next')
+        log(f'{tid}: landed a complete SPEC.md with no open questions; the build session starts next')
+        return 'spec'
     P.block(tid, part_question(tid, todo), todo=todo, after=[])
     if not commit_plan(f'Plan: block {tid}, landed as part with nothing filed for the rest', rel):
         if not C.plan_external:
