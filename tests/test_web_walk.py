@@ -107,17 +107,21 @@ const i = page.indexOf("/* --- F194b: the example project's walkthrough (walkSte
 const kept = {}, store = {get: k => kept[k] || '', set: (k, v) => { if (v) kept[k] = v; else delete kept[k] }};
 const open = (o) => {
   const el = {hidden: true, h: '', querySelector: () => null}, on = {}, said = [], went = [];
-  const S = {snap: {project: o.project, example: o.example, up: true, needs: [], lately: []}, view: o.view || 'home', thread: o.thread || null};
+  const S = {snap: {project: o.project, example: o.example, up: o.up !== false, needs: [], lately: []}, view: o.view || 'home', thread: o.thread || null};
   const env = {S, store, HOME_PAGE: !!o.home, HKEY: o.home || '', HB: o.home ? '/' : '', T: 't', I: {ask: ''}, $: () => el, keysIn: () => new Map(), enter() {}, esc: s => s,
     setHTML: (e, h) => { const c = e.h !== h; e.h = h; return c }, projectOf: k => (o.rows || []).find(p => p.key === k), working_: () => [], atAll: () => !!o.all,
     render: () => env.draw(), goView: v => { S.view = v; went.push(v); env.draw() }, toast: t => said.push(t), requestAnimationFrame() {}, scrollGlide() {}, flying: () => 0,
     homePost: async () => o.answer, location: {}, projectLink: (b, k) => b + 'p/' + k, addEventListener() {}, innerWidth: 400, getComputedStyle: () => ({}),
-    document: {querySelector: () => null, querySelectorAll: () => [], addEventListener: (t, f) => { on[t] = f }}};
+    document: {querySelector: () => null, querySelectorAll: () => [], addEventListener: (t, f) => { (on[t] = on[t] || []).push(f) }},
+    setInterval: () => 1, clearInterval() {}};
   new Function('env', 'with (env) {' + logic + src + ';env.draw=walkDraw;env.row=walkRow;env.make=tryExample}')(env);
   env.draw();
   const at = () => el.hidden ? '' : (el.h.match(/data-k="walk:(\w+)"/) || [])[1];
-  const press = w => { on.click({detail: 1, target: {closest: s => s === '[data-walk]' ? {dataset: {walk: w}} : null}}); return at() };
-  return {at, press, said, went, row: () => env.row(), env};
+  const click = t => { const e = {detail: 1, target: t, stopped: false, preventDefault() {}, stopPropagation() { e.stopped = true }};
+    for (const f of on.click) { f(e); if (e.stopped) break } return e.stopped };
+  const press = w => { click({closest: s => s === '[data-walk]' ? {dataset: {walk: w}} : null}); return at() };
+  const start = () => click({closest: s => s.includes('[data-ctl="start"]') ? {dataset: {ctl: 'start'}} : null});
+  return {at, press, start, click, said, went, el, row: () => env.row(), env};
 };
 const out = {}, demo = {project: 'demo', example: true};
 let p = open(demo);
@@ -128,6 +132,14 @@ out.others = [open({project: 'mine', example: false}).at(), open({project: 'mine
 out.chats = [open({...demo, thread: 'c1'}).at(), open({...demo, view: 'talk'}).at(), open({...demo, all: true}).at()];
 out.off = open({home: 'ex', rows: [{key: 'ex', state: 'off', example: true}]}).at();
 kept['ar-walk:ex'] = JSON.stringify({at: 'land', off: true});
+const q = open({...demo, project: 'pl', up: false});
+out.play = [q.start(), q.el.h.includes('Example run'), q.at()];
+q.press('next');
+out.wait = q.el.h.includes('Wait a moment');
+q.click({closest: s => s === '[data-play]' ? {dataset: {play: 'stop'}} : null});
+out.stopped = [q.el.h.includes('Example run'), q.said];
+out.real = open({...demo, project: 'pl', up: false}).start();
+out.mine = open({project: 'mine2', example: false, up: false}).start();
 (async () => {
   const a = open({home: 'z', answer: {ok: true, key: 'ex', made: false}}); await a.env.make(); out.was = [a.env.location.href, !!kept['ar-walk:ex']];
   const b = open({home: 'z', answer: {ok: true, key: 'ex', made: true}}); await b.env.make(); out.made = [b.env.location.href, !!kept['ar-walk:ex']];
@@ -160,7 +172,51 @@ def test_page(tmp: Path) -> None:
     eq(o['off'], 'queue', 'on the example project\'s page with no run up too')
     eq((o['was'], o['made'], o['failed']), (['/p/ex/?t=t#home', True], ['/p/ex/?t=t#home', False], ''),
        'the offer opens it; a new copy starts its walkthrough again; one that failed goes nowhere')
+    eq(o['play'], [True, True, 'start'], 'F628: Start run on the example plays back instead, the card at Start run')
+    check(o['wait'], 'the next card waits for its moment in the playback')
+    eq(o['stopped'], [False, ['Start run now starts a real run']], 'Stop ends the playback and says so')
+    eq((o['real'], o['mine']), (False, False), 'once played, Start run is real; in another project it always is')
+
+
+PLAY = r"""
+const page = require('fs').readFileSync(process.argv[2], 'utf8');
+const logic = page.split('<script id="logic">')[1].split('</script>')[0].split('if(typeof module').join('if(false&&typeof module');
+const f = new Function(logic + ';return {WALK_PLAY, playAt, playSay, playHTML}')();
+const R = f.WALK_PLAY, out = {};
+const at = (t, a) => f.playAt(R, t, a);
+out.moments = [0, 5, 30, 50, 400].map(t => at(t).moments);
+out.waits = [at(400).over, at(400).needs.map(k => k.id), at(400).tasks.map(k => k.state)];
+const a = {at: 60, pick: 'No'};
+out.answered = [at(61, a).needs.length, at(61, a).tasks.find(k => k.id === 'F4').line, at(70, a).tasks.find(k => k.id === 'F4').state, at(100, a).over];
+out.side = at(15).tasks.map(k => k.state);
+out.say = [f.playSay('needs', at(5)), f.playSay('needs', at(30)), f.playSay('chat', at(30))];
+out.html = [f.playHTML(at(15)), f.playHTML(at(30)), f.playHTML(at(100, a))];
+console.log(JSON.stringify(out));
+"""
+
+
+def test_play(tmp: Path) -> None:
+    print('F628: the recorded run, replayed: its moments in order, the question waits for an answer, then all land')
+    if not shutil.which('node'):
+        print('  (no node here: skipped)')
+        return
+    (tmp / 'play.js').write_text(PLAY, encoding='utf-8')
+    r = subprocess.run(['node', str(tmp / 'play.js'), str(W.PAGE)], capture_output=True, text=True, timeout=60)
+    check(r.returncode == 0, 'node replays it', r.stderr[-1500:])
+    if r.returncode:
+        return
+    o = json.loads(r.stdout)
+    eq(o['moments'], [['start'], ['start', 'session'], ['start', 'session', 'needs'], ['start', 'session', 'needs', 'land'],
+                      ['start', 'session', 'needs', 'land']], 'start, a session, Needs you, a landing: in that order')
+    eq(o['waits'], [False, ['F4'], ['landed', 'asking']], 'unanswered, the asking task waits and the other lands')
+    eq(o['answered'], [0, 'you answered No: going on', 'working', True], 'an answer sends it on, and then it lands')
+    eq(o['side'], ['working', 'working'], 'two tasks side by side')
+    check('Wait a moment' in o['say'][0] and 'answer it below' in o['say'][1] and o['say'][2] == '', 'each card waits for its moment')
+    h15, h30, end = o['html']
+    check(h15.count('data-playat="session"') == 2 and 'no usage' in h15 and 'data-playanswer' not in h15, 'sessions, no question yet')
+    check('data-playat="needs"' in h30 and 'data-playanswer="Yes"' in h30 and h30.count('btn pri') == 1, 'the question, one main answer')
+    check('That was a recording' in end and 'data-play="close"' in end, 'the end says it was a recording')
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_make), in_tmp(test_steps), in_tmp(test_page)]))
+    raise SystemExit(report([in_tmp(test_make), in_tmp(test_steps), in_tmp(test_page), in_tmp(test_play)]))

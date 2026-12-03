@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Start run on the example project first plays back a recorded run (no agents, no usage): two tasks side by side, a question to answer in Needs you, and a merge landing; the walkthrough's cards wait for each moment and point at it (F628).
 ## 0.100.0 (2026-12-03)
 
 - Added: Windows upgrades and restarts by itself like Linux: the run starts a new run process that takes over the sessions and merges, the run page stays up, and the control server starts again on the new code (F638).

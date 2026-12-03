@@ -15,7 +15,15 @@ BACK, NEXT, SKIP = '<', '>', '/'  # the keys; SKIP shows a skipped walkthrough a
 def steps() -> list[dict]:
     """The steps in order, as the page has them."""
     text = LIST.read_text(encoding='utf-8')
-    return json.loads(text[text.index('\n[') + 1:text.rindex(']') + 1])
+    start = text.index('\n[') + 1
+    return json.loads(text[start:text.index('\n]\n', start) + 2])
+
+
+def recording() -> dict:
+    """F628: the example project's played-back run (the page's WALK_PLAY): {tasks: {id: title}, events: [...]}."""
+    text = LIST.read_text(encoding='utf-8')
+    start = text.index('const WALK_PLAY=\n') + len('const WALK_PLAY=\n')
+    return json.loads(text[start:text.index('\n;', start)])
 
 
 def words(s: dict, up: bool = False, working: int = 0, needs: int = 0, landed: int = 0) -> str:
