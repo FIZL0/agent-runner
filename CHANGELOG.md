@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a Goals tab in the run page's left rail lists each goal with its state; add, pause, resume and delete goals there, and each goal's Chat starts a chat that tells the control session which goal to reword, split or re-aim (F629).
 - Added: file misses: each landing counts the files a task touched that its files: did not name, and the listed ones it never touched; `cost` and the auto audit show the rate (F637).
 - Added: a Landed task's row in History shows its agent's summary first (what changed, why, decisions, try it, risk), with the task as planned folded under it; every run now asks the agent for that summary, with approve to push on or off, and the Review page shows its decisions (F634).
 - Added: an Add task button any site can show: the person connects their runner once and approves the site, the site adds tasks to the project by its git URL, gets a key for that task only, and frames its progress and review (Accept, Ask for changes, Drop); example in `examples/embed-dashboard.html` (F631).

@@ -45,7 +45,7 @@ def goal_new(text: str = '') -> dict:
 def goal_list() -> dict:
     titles = _titles()
     return {'ok': True, 'code': 0, 'out': '', 'argv': [],
-            'goals': [{**goal_view(g, titles), 'state': g.get('state', 'open')} for g in goal.listed_goals(_dir())]}
+            'goals': [{**goal_view(g, titles), 'state': g.get('state', 'open'), 'lead': goal_lead(g)} for g in goal.listed_goals(_dir())]}
 
 
 # --- F622: Pause, Resume and Delete on each goal ----------------------------------------------------------------
@@ -99,3 +99,35 @@ def goal_delete(id: str = '') -> dict:  # noqa: A002
 
 U.ACTIONS.update({'goal_new': goal_new, 'goal_list': goal_list,
                   'goal_pause': goal_pause, 'goal_resume': goal_resume, 'goal_delete': goal_delete})
+
+
+# --- F629: the Goals tab: each goal's chat, and rewording a goal -----------------------------------------------
+
+def goal_lead(g: dict) -> str:
+    """The first lines of a goal's chat: which goal it is about, its state and tasks, and how the control session
+    changes it (reword, split, re-aim) in the goals file."""
+    tasks = goal.task_ids(g)
+    path = goal.goals_path(_dir())
+    return (f'About goal {g.get("id", "")} ("{g.get("text", "")}"), {g.get("state", "open")}'
+            + (f', its tasks: {", ".join(tasks)}' if tasks else ', no tasks yet') + '.\n'
+            f'The goals file is {path}: to reword or re-aim this goal, change its "text" there; to split it, add a '
+            f'goal for each part (`/goal <text>` in this chat starts one) and then set this one\'s "state" to '
+            f'"dropped". Change only goal {g.get("id", "")} unless I say otherwise.')
+
+
+def goal_chat(id: str = '') -> dict:  # noqa: A002 - the page sends {id}
+    """The lead of a new chat about goal `id` (goal_lead), for the page's Chat on a goal."""
+    g = next((x for x in goal.load(_dir()) if x.get('id') == id), None)
+    if g is None:
+        return _said(False, f'No goal {id}')
+    return {**_said(True, ''), 'lead': goal_lead(g), 'goal': goal_view(g, {})}
+
+
+def goal_reword(id: str = '', text: str = '') -> dict:  # noqa: A002
+    if not isinstance(text, str) or not text.strip():
+        return _said(False, 'Say what the goal is')
+    g = goal.mark(_dir(), id, text=text.strip())
+    return _said(True, f'Goal {id} reworded') if g else _said(False, f'No goal {id}')
+
+
+U.ACTIONS.update({'goal_chat': goal_chat, 'goal_reword': goal_reword})
