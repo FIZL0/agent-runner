@@ -47,7 +47,7 @@ def test_feed_pane_concept(tmp: Path) -> None:
         S.C.notes('concepts', 'K5.html').write_text('<h1>Option A</h1>', encoding='utf-8')
         with urllib.request.urlopen(f'{base}/concept/K5?t={token}', timeout=10) as resp:
             body, csp = resp.read(), resp.headers.get('Content-Security-Policy', '')
-        eq((body, csp), (b'<h1>Option A</h1>', 'sandbox allow-scripts'), 'the copy, sandboxed')
+        eq((body.endswith(b'<h1>Option A</h1>'), csp), (True, 'sandbox allow-scripts'), 'the copy, sandboxed')
         eq(get(f'{base}/concept/K5')[0], 403, 'and only with the token')
         ran = []
 

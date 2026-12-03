@@ -1754,7 +1754,8 @@ def test_publish_page_f106f(repo: Path, tmp: Path):
         try:
             with urllib.request.urlopen(f'http://127.0.0.1:{srv.server_address[1]}/concept/K1?t={token}',
                                         timeout=10) as resp:
-                eq(resp.read().decode('utf-8'), page.read_text(encoding='utf-8'),
+                from agent_runner import concept_pick  # B981: the copy's pick links open in place
+                eq(resp.read().decode('utf-8'), concept_pick.local_copy(page.read_bytes()).decode('utf-8'),
                    'the run page shows it at /concept/K1')
         finally:
             srv.stop()
