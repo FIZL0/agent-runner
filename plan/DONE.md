@@ -60,3 +60,4 @@
 - [x] **F623** (follow-up, low) Windows: add .gitattributes (plan/** eol=lf), write plan files with newline='\n' (plan_guard, plansync, plan_merge); see plan/audits/windows-paths.md | files: .gitattributes, agent_runner/plan_guard.py
 - [x] **F624** (follow-up, low) Windows: retry worktree removal and close session logs first (cancel.py, cmds.py); see plan/audits/windows-paths.md | files: agent_runner/cancel.py
 - [x] **F625** (follow-up, low) Windows: set core.longpaths on worktrees, warn on paths over 260, as_posix in links; see plan/audits/windows-paths.md | files: agent_runner/setting_checks.py
+- [x] **C76** (follow-up, low) Windows: write plan files with newline='\n' in plansync.py (task files, :247) and plan_merge.py (:254, :275); see plan/audits/windows-paths.md | files: agent_runner/plansync.py, agent_runner/plan_merge.py

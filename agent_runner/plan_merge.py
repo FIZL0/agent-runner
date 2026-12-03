@@ -251,7 +251,7 @@ def merge_file(base: str, ours: str, theirs: str) -> int:
     if got is None:
         r = subprocess.run(['git', 'merge-file', '-L', 'ours', '-L', 'base', '-L', 'theirs', ours, base, theirs])
         return 0 if r.returncode == 0 else 1
-    Path(ours).write_text('\n'.join(got) + ('\n' if o.endswith('\n') or not o else ''), encoding='utf-8')
+    Path(ours).write_text('\n'.join(got) + ('\n' if o.endswith('\n') or not o else ''), encoding='utf-8', newline='\n')
     return 0
 
 
@@ -272,6 +272,6 @@ def install_driver(cwd, rels: list[str]) -> None:
     have = att.read_text(encoding='utf-8').splitlines() if att.exists() else []
     if missing := [w for w in (f'/{p} merge={DRIVER}' for p in rels) if w not in have]:
         att.parent.mkdir(parents=True, exist_ok=True)
-        att.write_text('\n'.join(have + missing) + '\n', encoding='utf-8')
+        att.write_text('\n'.join(have + missing) + '\n', encoding='utf-8', newline='\n')
 
 
