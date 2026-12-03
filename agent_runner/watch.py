@@ -4,6 +4,7 @@ usage caps, upgrades, and the idle Stop hook."""
 from __future__ import annotations
 
 import datetime as dt
+import glob
 import json
 import os
 import re
@@ -969,21 +970,112 @@ def _restore_exe(moved: tuple[Path, Path] | None) -> None:
             log(f'could not restore {moved[0]}: {e}')
 
 
+def uv_tool_dir(here: str | Path = __file__) -> Path | None:
+    """B982: on Windows, the uv tool folder this install runs from (the venv holding pyvenv.cfg), whose
+    python.exe and .pyd files the run's helpers keep locked."""
+    if not _on_windows():
+        return None
+    for p in Path(here).resolve().parents:
+        if (p / 'pyvenv.cfg').exists():
+            return p
+    return None
+
+
+def _uv_install_argv(old: Path) -> list[str]:
+    """B982: the fresh install after the tool folder moved aside, from the source in its uv-receipt.toml
+    (a git URL with its rev, or a local folder); PyPI's agent-runner when the receipt names neither."""
+    spec = 'agent-runner'
+    try:
+        receipt = (old / 'uv-receipt.toml').read_text(encoding='utf-8')
+    except OSError:
+        receipt = ''
+    git = re.search(r'\bgit\s*=\s*"([^"]+)"', receipt)
+    local = re.search(r'\b(?:directory|path)\s*=\s*"([^"]+)"', receipt)
+    if git:
+        url = git[1] if git[1].startswith('git+') else 'git+' + git[1]
+        rev = re.search(r'\b(?:rev|tag|branch)\s*=\s*"([^"]+)"', receipt)
+        spec = f'agent-runner @ {url}' + (f'@{rev[1]}' if rev and '@' not in url.split('://', 1)[-1] else '')
+    elif local:
+        spec = local[1].replace('\\\\', '\\')
+    return ['uv', 'tool', 'install', '--force', spec]
+
+
+def _old_tool_dirs(tool: Path) -> list[Path]:
+    return sorted(tool.parent.glob(glob.escape(tool.name) + '.old*'))
+
+
+def clear_old_tool_dir() -> None:
+    """B982: delete the tool folders past upgrades moved aside (still locked parts stay, retried next start)."""
+    tool = uv_tool_dir()
+    if tool:
+        for old in _old_tool_dirs(tool):
+            shutil.rmtree(old, ignore_errors=True)
+
+
+def _move_tool_dir_aside() -> tuple[Path, Path] | None:
+    """B982: rename the uv tool folder to .old (renaming a folder in use works where overwriting its files does
+    not); a half-cleared .old from before takes a numbered name instead."""
+    tool = uv_tool_dir()
+    if not tool or not tool.is_dir():
+        return None
+    clear_old_tool_dir()
+    old, n = tool.with_name(tool.name + '.old'), 1
+    while old.exists():
+        old, n = tool.with_name(f'{tool.name}.old{n}'), n + 1
+    try:
+        tool.rename(old)
+    except OSError as e:
+        log(f'could not move {tool} aside (held: {getattr(e, "filename", "") or "unknown"}): {e}')
+        return None
+    return tool, old
+
+
+def _restore_tool_dir(moved: tuple[Path, Path] | None) -> None:
+    """B982: the upgrade failed: drop what uv half wrote and put the old tool folder back."""
+    if not moved:
+        return
+    tool, old = moved
+    try:
+        if tool.exists():
+            shutil.rmtree(tool)
+        old.rename(tool)
+    except OSError as e:
+        log(f'could not restore {tool}: {e}')
+
+
+def _locked_file(err: str) -> str:
+    """B982: the file a Windows lock error names (os error 32 / Access is denied), for the log."""
+    m = re.search(r"""(?:failed to (?:remove|rename|copy|write)[^`'"]*)?[`'"]([A-Za-z]:\\[^`'"]+)[`'"]""", err)
+    return m[1] if m else ''
+
+
 def upgrade() -> bool:
     """`u` in the run view, `agent-runner upgrade` or [run] auto_upgrade: run `upgrade_argv`, logged. True when it worked.
     B960: on Windows the running exe is renamed first (it is locked: os error 32) and restored on failure."""
     argv = upgrade_argv()
     log(f'upgrading: {" ".join(argv)}')
     moved = _move_exe_aside() if argv[0] != 'git' else None
+    folder = _move_tool_dir_aside() if argv[:2] == ['uv', 'tool'] else None
+    if folder:
+        argv = _uv_install_argv(folder[1])
+        log(f'moved {folder[0]} aside; installing fresh: {" ".join(argv)}')
+
+    def undo() -> None:
+        _restore_tool_dir(folder)
+        _restore_exe(moved)
     try:
         p = sp.run(argv, capture_output=True, text=True, timeout=300)
     except (OSError, sp.TimeoutExpired) as e:
         log(f'the upgrade failed: {e}')
-        _restore_exe(moved)
+        undo()
         return False
     if p.returncode:
-        log(f'the upgrade failed (exit {p.returncode}): {(p.stderr or p.stdout).strip()[-300:]}')
-        _restore_exe(moved)
+        err = (p.stderr or p.stdout).strip()
+        log(f'the upgrade failed (exit {p.returncode}): {err[-300:]}')
+        held = _locked_file(err) if _on_windows() else ''
+        if held:
+            log(f'the upgrade failed on a locked file: {held}')
+        undo()
         return False
     from agent_runner import __version__
     new = installed_version()
@@ -1044,6 +1136,7 @@ def upgrade_at_start(auto: bool) -> bool:
     (`auto_upgrade_due`), upgrade and restart on it, so no task or merge starts on stale code. False (go on
     at once) when off, offline, nothing due or the upgrade failed; it returns only when no restart happened."""
     clear_old_exe()
+    clear_old_tool_dir()
     if not auto:
         return False
     from agent_runner import __version__

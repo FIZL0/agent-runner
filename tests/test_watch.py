@@ -173,6 +173,7 @@ def test_windows_exe_upgrade() -> None:
         run.code = 1
         with mock.patch.object(W, '_on_windows', lambda: True), mock.patch.object(W.shutil, 'which', lambda n: str(exe)), \
                 mock.patch.object(W, 'upgrade_argv', lambda: ['uv', 'tool', 'upgrade', 'agent-runner']), \
+                mock.patch.object(W, 'uv_tool_dir', lambda: None), \
                 mock.patch.object(W.sp, 'run', run), mock.patch.object(W, 'log', lambda *a: None):
             eq(W.upgrade(), False, 'the upgrade fails')
             eq(seen, [(False, True)], 'renamed to .old before the upgrade ran')
@@ -180,6 +181,48 @@ def test_windows_exe_upgrade() -> None:
             old.write_text('stale')
             W.clear_old_exe()
             check(not old.exists() and exe.exists(), 'a stale .old is deleted on start')
+
+
+def test_windows_tool_dir_upgrade() -> None:
+    """B982: on Windows the uv tool folder is renamed aside, uv installs fresh, the folder comes back when
+    that fails, the locked file is logged, and a stale .old folder is cleared on the next start."""
+    import subprocess
+    with tempfile.TemporaryDirectory() as d:
+        tool = Path(d) / 'agent-runner'
+        old = Path(d) / 'agent-runner.old'
+        tool.mkdir()
+        (tool / 'python.exe').write_text('v1')
+        (tool / 'uv-receipt.toml').write_text('requirements = [{ name = "agent-runner", git = "https://x/a.git" }]\n')
+        seen, logs = [], []
+
+        def run(argv, **kw):
+            seen.append((argv, tool.exists(), old.exists()))
+            if run.code == 0:
+                tool.mkdir()
+            else:
+                tool.mkdir()
+                (tool / 'half').write_text('')
+            return subprocess.CompletedProcess(argv, run.code, '', "error: failed to remove `C:\\t\\python.exe`: os error 32")
+        with mock.patch.object(W, '_on_windows', lambda: True), mock.patch.object(W, 'uv_tool_dir', lambda: tool), \
+                mock.patch.object(W, 'running_exe', lambda: None), \
+                mock.patch.object(W, 'upgrade_argv', lambda: ['uv', 'tool', 'upgrade', 'agent-runner']), \
+                mock.patch.object(W.sp, 'run', run), mock.patch.object(W, 'log', logs.append):
+            run.code = 1
+            eq(W.upgrade(), False, 'the install fails')
+            eq(seen[0], (['uv', 'tool', 'install', '--force', 'agent-runner @ git+https://x/a.git'], False, True),
+               'moved aside before a fresh install from the receipt')
+            check((tool / 'python.exe').read_text() == 'v1' and not (tool / 'half').exists() and not old.exists(),
+                  'restored on failure')
+            check(any('C:\\t\\python.exe' in m for m in logs), 'the locked file is logged')
+            with mock.patch.object(W.sp, 'run', side_effect=subprocess.TimeoutExpired('uv', 300)):
+                eq(W.upgrade(), False, 'the install times out')
+            check((tool / 'python.exe').read_text() == 'v1' and not old.exists(), 'restored after a timeout')
+            (Path(d) / 'agent-runner.old').mkdir()
+            run.code = 0
+            W.upgrade()
+            check(old.is_dir() and tool.is_dir(), 'on success the old folder stays aside')
+            W.clear_old_tool_dir()
+            check(not old.exists() and tool.exists(), 'a stale .old folder is cleared on start')
 
 
 
@@ -207,4 +250,4 @@ def test_update_notice_once() -> None:
 
 if __name__ == '__main__':
     sys.exit(report([test_by_file, test_breaking, test_claude_login, test_upgrade_at_start,
-                     test_windows_exe_upgrade, test_update_notice_once]))
+                     test_windows_exe_upgrade, test_windows_tool_dir_upgrade, test_update_notice_once]))
