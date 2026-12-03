@@ -593,12 +593,12 @@ const greeting=()=>{const h=new Date().getHours();return h<12?'Good morning':h<1
 function homeHTML(){
   const off=homeStart();
   return `<div class="col">${off}<div class="greet">${LOGO()}${greeting()}</div><button class="btn${off?'':' acc'} talkbig" data-view="talk">${I.talk}Talk</button>${box('How can I help with the run?',keysLine(!!S.snap.chat_model))}${ttydLine()}
-    ${homeChips()}${needsSec()}${typeof scheduledHTML==='function'?scheduledHTML():''}${typeof goalHTML==='function'?goalHTML():''}${homeSums()}</div>`;  // F595
+    ${homeChips()}${typeof goalFormHTML==='function'?goalFormHTML():''}${needsSec()}${typeof scheduledHTML==='function'?scheduledHTML():''}${homeSums()}${typeof goalHTML==='function'?goalHTML():''}</div>`;  // F595, F621
 }
 /* the chat that last had something said in it, pinned or not, and the one run control that fits now */
 function homeChips(){
   const last=chatSort(chats(),[]).find(s=>s.at>0), c=controlOf(cardControls(S.snap).find(k=>k==='pause'||k==='go_on'));
-  return `<div class="chips homechips">${last?`<button class="chip" data-thread="${esc(last.name)}" title="${esc(chatTitle(last))}">${I.back}Last chat</button>`:''}<button class="chip" data-about="new">${I.plus}Add a task</button>${c?`<button class="chip${ctlBusy(c.key)?' busy':''}" data-ctl="${esc(c.key)}">${I[CTL_ICON[c.key]]}${esc(c.label)}</button>`:''}<button class="chip" data-quick="since">${I.clock}Since my last look</button></div>${obCards(x=>/^(pause|go_on):/.test(x.ctl||''))}`;
+  return `<div class="chips homechips">${last?`<button class="chip" data-thread="${esc(last.name)}" title="${esc(chatTitle(last))}">${I.back}Last chat</button>`:''}<button class="chip" data-about="new">${I.plus}Add a task</button><button class="chip" data-goal="open">${I.plus}Goal</button>${c?`<button class="chip${ctlBusy(c.key)?' busy':''}" data-ctl="${esc(c.key)}">${I[CTL_ICON[c.key]]}${esc(c.label)}</button>`:''}<button class="chip" data-quick="since">${I.clock}Since my last look</button></div>${obCards(x=>/^(pause|go_on):/.test(x.ctl||''))}`;
 }
 const homeSums=()=>card([['status','Now',homeStatus(S.snap,working_())],['plan','Queue',homePlan(S.snap)]].map(([v,l,w])=>`<button class="fold sumrow" data-view="${v}" data-k="sum:${v}" data-v="${esc(w)}"><span class="grow ell">${esc(w)}</span><span class="small">${l}</span><span class="chev">${I.chev}</span></button>`).join(''),'sums','data-k="sums"');
 function homeStatus(snap,ws){

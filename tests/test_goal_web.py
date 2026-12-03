@@ -40,5 +40,23 @@ page = Path(__file__).resolve().parent.parent / 'agent_runner' / 'page'
 js = (page / '079-home-goal.js').read_text()
 check('goalHTML' in (page / '090-chats.js').read_text(), 'Home draws Goals')
 check("'goal_new'" in js and "tq('goals')" in js, 'page uses goal_new and GET /goals')
+# F621: + Goal stands where work is added, not low on Home
+chats = (page / '090-chats.js').read_text()
+chips = chats[chats.index('function homeChips'):]
+chips = chips[:chips.index('\n}')]
+check('data-about="new"' in chips and 'data-goal="open"' in chips, 'Home chips: Add a task and + Goal')
+home = chats[chats.index('${homeChips()}'):]
+home = home[:home.index('</div>`')]
+check(home.index('goalFormHTML') < home.index('needsSec'), 'goal box under the chips')
+check(home.index('needsSec') < home.index('goalHTML'), 'goals listed after Needs you')
+check('data-goal="open"' not in js[js.index('function goalHTML'):], 'no big Goal button in the list')
+work = (page / '145-work.js').read_text()
+head = work[work.index('const workAddBtns'):]
+head = head[:head.index('\n')]
+check('data-about="new"' in head and 'data-goal="open"' in head and 'data-workfold' not in head, 'Up next head: + Task, + Goal, outside the fold')
+fold = work[work.index('function workFold'):]
+fold = fold[:fold.index('\n}')]
+check(fold.index('</button>') < fold.index('workAddBtns()') and "k==='upnext'" in fold, 'buttons after the fold button, Up next only')
+check('goals:1' in work and "['goals','Goals',gs.length,card(gs.map(goalRow)" in work, 'Work: Goals section, open by default, rows by goalRow')
 check('Goals' in (Path(__file__).resolve().parent.parent / 'docs' / 'STYLE.md').read_text(), 'STYLE rule')
 sys.exit(1 if FAILED else 0)
