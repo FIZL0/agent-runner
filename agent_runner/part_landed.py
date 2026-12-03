@@ -58,6 +58,31 @@ def apply_leftover(tid: str, todo, done, rel: str) -> tuple[list[str], int]:
     return filed, held
 
 
+PART_OPTIONS = ('File the rest as a task (recommended)', 'Start it again', 'Tick it done')
+
+
+def _title(tid: str, todo) -> str:
+    """The task's text, its `| files:` tail and tags off, cut to a short title."""
+    for l in P.lines(todo):
+        m = P.ITEM.match(l)
+        if m and m.group(3) == tid:
+            text = P.one_line(l.split('**', 2)[-1]).split(' | ')[0]
+            text = re.sub(r'^\s*\([^()]*\)\s*', '', text).strip().strip('.')
+            return text if len(text) <= 70 else text[:69].rsplit(' ', 1)[0].rstrip(' ,;:') + '…'
+    return ''
+
+
+def part_question(tid: str, todo) -> str:
+    """B980: the DECIDE line for a task landed as part, in plain words, with its three fixes as buttons."""
+    title = _title(tid, todo)
+    what = f' "{title}"' if title else ''
+    got = git('log', '-1', '--format=%s', f'--grep=^{tid}\\b', '-E').stdout.strip()
+    got = re.sub(rf'^{re.escape(tid)}\W*', '', got)
+    landed = f' (what landed: {got[:80]})' if got else ''
+    return (f'DECIDE: {tid} landed only part of its work{what}{landed}, and nothing is filed for what it left undone. '
+            f'What now? [{" / ".join(PART_OPTIONS)}]')
+
+
 def after_part(tid: str, branch: str) -> str:
     """Run after `tid` merged as part. Returns what it did: 'filed X, Y', 'blocked' or ''."""
     C = S.C
@@ -91,9 +116,7 @@ def _after_part(tid: str, branch: str) -> str:
     from agent_runner.outcome import follow_ups
     if held or follow_ups(C, tid):  # the rest is in the plan already
         return ''
-    P.block(tid, f'DECIDE: {tid} landed only part of its work and filed nothing for the rest: '
-            f'file the rest as a task, change the task, or tick it; `plan unblock {tid}` starts it again',
-            todo=todo, after=[])
+    P.block(tid, part_question(tid, todo), todo=todo, after=[])
     if not commit_plan(f'Plan: block {tid}, landed as part with nothing filed for the rest', rel):
         if not C.plan_external:
             git('checkout', '-q', '--', rel)

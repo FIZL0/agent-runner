@@ -1,0 +1,47 @@
+"""B980: the Needs you card of a task landed as part says what landed and gives its three fixes as buttons."""
+
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+from _check import check, eq, git, has, report
+
+from agent_runner import runner as R  # noqa: E402
+from test_runner import make_repo  # noqa: E402
+
+
+def test_part_card(tmp: Path):
+    print('part landed: the card names the task, what was left, and offers File the rest / Start again / Tick')
+    from agent_runner import part_landed, need_detail
+    repo = make_repo(tmp)
+    R.init(repo)
+    (repo / 'b.py').write_text('# b, half printed\n', encoding='utf-8')
+    git(repo, 'commit', '-qam', 'T2 print the first page')
+    eq(part_landed.after_part('T2', 'main'), 'blocked', 'an open task with nothing filed for the rest asks a person')
+    text = (repo / 'plan/TODO.md').read_text(encoding='utf-8')
+    line = next(l for l in text.splitlines() if '**T2**' in l)
+    has(line, r'DECIDE: T2 landed only part of its work "the printer" \(what landed: print the first page\), and nothing is filed for what it left undone',
+        'plain words: the task by its title, what landed and what was left')
+    check('plan unblock' not in line and '`' not in line, 'it names no command')
+    from agent_runner import plan as P, state as S
+    row = next(a for a in P.asks(S.C.todo, all=True) if a[1] == 'T2')
+    eq(row[0], 'DECIDE', 'a choice under Needs you')
+    opts, q = need_detail.decide_options('T2', row[3], need_detail.task_lines().get('T2', ''))
+    eq([o['name'] for o in opts], ['File the rest as a task', 'Start it again', 'Tick it done'], 'its three fixes as buttons')
+    eq([o['rec'] for o in opts], [True, False, False], 'filing the rest is the recommended one')
+    check('[' not in q, 'the bracket is off the question')
+    eq(git(repo, 'status', '--porcelain', '--', 'plan/TODO.md'), '', 'committed')
+
+
+def main() -> int:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
+        tmp = Path(t)
+        os.environ['CLAUDE_CONFIG_DIR'] = str(tmp)
+        return report([lambda: test_part_card(tmp)])
+
+
+if __name__ == '__main__':
+    sys.exit(main())
