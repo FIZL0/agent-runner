@@ -382,7 +382,28 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as t:
         return report([lambda: test_all(Path(t)), lambda: test_in_repo(Path(t) / 'in-repo'),
                        lambda: test_repo_setup(Path(t) / 'setup'), lambda: test_fetch_taken(Path(t) / 'took'),
-                       lambda: test_by_default(Path(t) / 'default')])
+                       lambda: test_by_default(Path(t) / 'default'),
+                       lambda: test_untracked_commit(Path(t) / 'untracked')])
+
+
+def test_untracked_commit(tmp: Path) -> None:
+    """B985: an untracked runner.toml (setup writes it, nobody committed it) is committed whole by a settings
+    change; a tracked file with edits is still refused."""
+    tmp.mkdir(parents=True)
+    git(tmp, 'init', '-q', '-b', 'main')
+    (tmp / 'a.txt').write_text('a\n')
+    git(tmp, 'add', '-A')
+    git(tmp, 'commit', '-qm', 'start')
+    f = tmp / 'runner.toml'
+    f.write_text('[run]\ntest = "true"\n')
+    ok, note = plansync.commit_file(tmp, f, lambda b: (b + b'slots = 2\n', 'set slots'), 'main')
+    check(ok and not note, f'an untracked runner.toml is committed: {note}')
+    eq(git(tmp, 'status', '--porcelain').strip(), '', 'and nothing is left dirty')
+    has(git(tmp, 'show', 'HEAD:runner.toml'), 'test = "true"', 'the whole file is committed')
+    f.write_text(f.read_text() + '# mine\n')
+    ok, note = plansync.commit_file(tmp, f, lambda b: (b + b'x = 1\n', 'x'), 'main')
+    check(not ok and 'uncommitted edits' in note, 'a tracked file with edits is still refused')
+    has(f.read_text(), '# mine', 'and left as it was')
 
 
 

@@ -160,7 +160,7 @@ def commit_file(root: Path, f: Path, edit, branch: str) -> tuple[bool, str]:
         st = g('status', '--porcelain', '--', rel)
         if st.returncode:
             return False, f'git could not read {f.name}: {st.stderr.strip()}'
-        if st.stdout.strip():
+        if tracked and st.stdout.strip():  # B985: an untracked file (setup's runner.toml) is no edit: commit it whole
             return False, f'{f.name} has uncommitted edits in {root}: commit or undo them first. Nothing was changed'
         cur = g('branch', '--show-current').stdout.strip()
         if cur != branch:
@@ -178,7 +178,7 @@ def commit_file(root: Path, f: Path, edit, branch: str) -> tuple[bool, str]:
     if outside:
         return True, f'{f.name} is not in git here, so there is no commit'
     try:
-        why = g('add', '-N', '--', rel).stderr.strip() if new else ''
+        why = g('add', '-N', '--', rel).stderr.strip() if new or not tracked else ''
         for _ in range(20):  # another git command in this checkout holds the index for a moment
             r = g('commit', '-q', '-m', msg, '--', rel)
             if not r.returncode:
@@ -188,9 +188,9 @@ def commit_file(root: Path, f: Path, edit, branch: str) -> tuple[bool, str]:
                 break
             time.sleep(0.25)
     except BaseException:
-        _undo(path, old, new, g, rel)
+        _undo(path, old, new, g, rel, tracked)
         raise
-    _undo(path, old, new, g, rel)
+    _undo(path, old, new, g, rel, tracked)
     return False, f'{f.name} could not be committed ({why[-200:]}). Nothing was changed'
 
 
@@ -198,9 +198,12 @@ def _write(path: Path, data: bytes, new: bool = False) -> None:
     write_whole(path, data, None if new else path.stat().st_mode & 0o777)
 
 
-def _undo(path: Path, old: bytes, new: bool, g, rel: str) -> None:
+def _undo(path: Path, old: bytes, new: bool, g, rel: str, tracked: bool = True) -> None:
     if not new:
-        return _write(path, old)
+        _write(path, old)
+        if not tracked:
+            g('reset', '-q', '--', rel)
+        return
     path.unlink(missing_ok=True)
     g('reset', '-q', '--', rel)
 
