@@ -73,3 +73,15 @@ def landed_review(tid: str = '') -> dict:
         return _bad('landed_review', why)
     return {'ok': True, 'code': 0, 'out': '', 'argv': [], 'id': tid, 'html': review.landed_page_html(x, state.project())}
 
+
+
+def landed_summary(tid: str = '') -> dict:
+    """F634: landed task `tid`'s summary for its Landed card: what changed, decisions, try it, risk."""
+    from agent_runner import review
+    if not TASK.fullmatch(str(tid or '')):
+        return _bad('landed_summary', f'no task {tid!r}')
+    return {'ok': True, 'code': 0, 'out': '', 'argv': [], 'id': tid, 'summary': review.landed_summary(tid)}
+
+
+WEB_ACTIONS['landed_summary'] = landed_summary
+_join()

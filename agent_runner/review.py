@@ -323,6 +323,7 @@ def landed_change(tid: str) -> tuple[dict | None, str]:
     if len(parts) < 3:
         return None, f'{tid} has not landed here'
     x = _change(tid, parts[1], parts[0], 'landed')
+    x['say'] = x.get('say') or landed_say(tid)  # F634: once pushed for approval, its part lives in the store
     x['subject'] = state.git('log', '-1', '--format=%s', parts[2]).stdout.strip()  # its own last commit, not the merge
     try:
         from agent_runner.done_writeup import writeup
@@ -347,8 +348,36 @@ def landed_page_html(x: dict, project: str = '') -> str:
     """The Review page of landed change `x`: why and what changed in plain words, then the diff per file."""
     why = why_text(x)
     body = f'<section><h3>Why</h3><p>{_esc(why).replace(chr(10), "<br>")}</p></section>' if why else ''
+    if (dec := str((x.get('say') or {}).get('decisions') or '').strip()):  # F634
+        body += f'<section><h3>Decisions</h3><p>{_esc(dec).replace(chr(10), "<br>")}</p></section>'
     if x.get('writeup'):
         body += f'<section><h3>What changed</h3><p>{_esc(x["writeup"]).replace(chr(10), "<br>")}</p></section>'
     return (f'<title>{_esc(project)} {_esc(x["id"])}</title>\n{REVIEW_STYLE}<div class="wrap"><article>'
             f'<h1>{_esc(x["title"])}</h1><p class="m">{_esc(x["id"])} · landed</p>{body}'
             + files_diff_html(x) + '</article></div>\n')
+
+
+# --- F634: a Landed card's summary in History: what changed, the agent's decisions, how to try it, the risk ----------
+#
+# From the task's pitch file (written on every run), or, once it waited for approval to push, its change in the store.
+
+SUMMARY = (('what', 'What changed'), ('why', 'Why'), ('decisions', 'Decisions'), ('try', 'Try it'), ('risk', 'Risk'))
+
+
+def landed_say(tid: str) -> dict:
+    """What landed task `tid`'s agent wrote of its change: its pitch file, else its newest change kept for approval."""
+    from agent_runner import pitch as PI
+    say = PI.part(tid)
+    if say:
+        return say
+    try:
+        kept = [x for x in PI.read()['changes'] if x.get('id') == tid and isinstance(x.get('say'), dict)]
+    except Exception:  # noqa: BLE001 - no store
+        kept = []
+    return kept[-1]['say'] if kept else {}
+
+
+def landed_summary(tid: str) -> list[dict]:
+    """Landed task `tid`'s summary, as [{'head', 'text'}] in SUMMARY's order; [] when its agent wrote none."""
+    say = landed_say(tid)
+    return [{'head': h, 'text': str(say[k]).strip()} for k, h in SUMMARY if str(say.get(k) or '').strip()]

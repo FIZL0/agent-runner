@@ -145,6 +145,13 @@ PITCH_PROMPT = ('Before `done`, write `{path}` for the person who approves the p
                 'them; "why": why they would want it; "try": how to try it now (the page or command to open); "risk": '
                 'what it might break; and for a change to a screen "before" and "after": words, or the name of an '
                 'image you put beside that file. `done` refuses without the first four.')
+# F634: with approve to push off, the same file, for the task's Landed card in History: no push waits on it
+SUMMARY_PROMPT = ('Before `done`, write `{path}` for the person who reads what landed in History: they use the product, '
+                  'and do not review code. JSON, plain words, no code talk; `backticks` show as code. "what": what it '
+                  'changes for them; "why": why they would want it; "decisions": the choices you made that the brief '
+                  'left open, and why; "try": how to try it now (the page or command to open); "risk": what it might '
+                  'break.')
+DECISIONS = ' Add "decisions": the choices you made that the brief left open, and why.'  # F634
 NO_PUSH = ('When your session ends, the runner merges your branch and tests the merge. Pushing is off for this '
            'run: never run `git push`, here or in any other repository, and never publish anything else '
            '(releases, uploads, stores). A human reviews and pushes.')
@@ -241,9 +248,11 @@ def prompt_for(tid: str, n: int, slots: int, cwd: Path, branch: str, model: str 
     if not P.concept(tid):  # F200a: a policy, so a project's own prompt template carries it too
         policies.append(f'{OWN_FILES} {SPLIT_FILES}')
     if pitch.on(C):  # F98
-        policies.append(PITCH_PROMPT.format(path=C.notes('pitches', f'{tid}.json')))
+        policies.append(PITCH_PROMPT.format(path=C.notes('pitches', f'{tid}.json')) + DECISIONS)
+    elif not C.pr and not P.concept(tid):  # F634: the pitch file on every run, for the Landed card
+        policies.append(SUMMARY_PROMPT.format(path=C.notes('pitches', f'{tid}.json')))
     if C.pr:  # F419
-        policies.append(PR_PROMPT.format(path=C.notes('pitches', f'{tid}.json')))
+        policies.append(PR_PROMPT.format(path=C.notes('pitches', f'{tid}.json')) + DECISIONS)
     if P.concept(tid):
         prompt = f'{prompt.rstrip()}\n\n' + CONCEPT_PROMPT.format(runner=C.command, tid=tid)
     elif audit.is_audit(tid, P.lines(plan_at(cwd) / 'TODO.md')):  # F417

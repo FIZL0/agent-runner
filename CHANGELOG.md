@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a Landed task's row in History shows its agent's summary first (what changed, why, decisions, try it, risk), with the task as planned folded under it; every run now asks the agent for that summary, with approve to push on or off, and the Review page shows its decisions (F634).
 - Added: an Add task button any site can show: the person connects their runner once and approves the site, the site adds tasks to the project by its git URL, gets a key for that task only, and frames its progress and review (Accept, Ask for changes, Drop); example in `examples/embed-dashboard.html` (F631).
 
 - Fixed: `take --merge`/`--drop` and an unanswered take retry removing the worktree a few times, so a file Windows still holds open no longer leaves it behind (B977).
