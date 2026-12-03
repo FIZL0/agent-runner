@@ -68,9 +68,19 @@ def test_drawing(tmp: Path) -> None:
     none, card, bare, gone, slot, other = (x[0] for x in out)
     eq((none, bare, gone, slot, other), ('',) * 5, 'no card before /live, with no options, once `ask` goes, in a slot, in another chat')
     check('Which &lt;look>?' in card and 'role="group"' in card, 'the question, escaped', card)
-    eq([card.count('<button'), card.count('data-qpick'), card.count(' pri')], [5, 2, 1], 'one button per option, one main, Chat about this, Minimize and Close')
-    check('class="btn pri" data-qpick="0" data-q="u1">Full (recommended)<' in card, 'the recommended one is first and marked', card)
-    check('class="btn" data-qpick="1" data-q="u1">Small &amp; flat<' in card, 'the other as it is', card)
+    eq([card.count('<button'), card.count('data-qpick'), card.count(' pri'), card.count('data-qsel')], [6, 1, 1, 2], 'F633: a lettered row per option, one Go with, Chat about this, Minimize and Close')
+    check('<b class="olt">A</b><span class="grow"><span class="ell oname">Full</span></span><span class="ostar"' in card, 'the recommended one is A with its star', card)
+    check('<b class="olt">B</b><span class="grow"><span class="ell oname">Small &amp; flat</span>' in card, 'the other as it is', card)
+    check('data-qpick="0" data-q="u1"' in card and '>Go with A<' in card, 'Go with the recommended one', card)
+
+
+def test_select(tmp: Path) -> None:
+    """F633: a tap on a lettered row selects it, and Go with names it."""
+    out = run(tmp, "live(ASK); tap({qsel: 'u1', o: '1'}); say(dock);")
+    if out is None:
+        return
+    card = out[0][0]
+    check('data-qpick="1" data-q="u1"' in card and '>Go with B<' in card and 'aria-pressed="true"><b class="olt">B' in card, 'B selected, Go with B', card)
 
 
 def test_send(tmp: Path) -> None:
@@ -165,4 +175,4 @@ def test_called(tmp: Path) -> None:
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(f) for f in (test_drawing, test_send, test_undo, test_gone_in_hold, test_typed, test_slept, test_row_steps, test_called)]))
+    raise SystemExit(report([in_tmp(f) for f in (test_drawing, test_select, test_send, test_undo, test_gone_in_hold, test_typed, test_slept, test_row_steps, test_called)]))

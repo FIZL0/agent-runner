@@ -82,7 +82,7 @@ async function questionSend(n,h){
   }
   questionSee(n);
   if(QN.held.get(n)!==h)return;  // Undo, or no longer asked
-  QN.held.delete(n);
+  QN.held.delete(n);questionSel.delete(h.id);  // F633: a later question of the same id starts on its recommended row
   const slide=h.of?questionRowLeave(n,h.id):null, moved0=questionMove(n,false), moved=()=>{moved0();if(slide)slide()}, it={id:h.id,name:h.name,cid:'',at:Date.now()}, ask=FD.n===n&&questionAsk(n,h.id), need=ask?ask.need:h.need;  // filed in the hold
   if(h.of)QN.done.add(questionKey(n,h.id));  // F192b2: the row moves to the next
   questionGoneSet(n,h.id,true);  // F601: and it stays gone over a reload
@@ -215,6 +215,11 @@ document.addEventListener('click',e=>{
   if(el.dataset.qchat)return questionChat(S.thread,el.dataset.qchat);
   questionUnchat(el.dataset.qunchat);
   if(!e.detail){const b=document.querySelector('#dock [data-qchat]');if(b)b.focus({preventScroll:true})}
+});
+/* F633: a tap on a lettered option row selects it; Go with X answers */
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-qsel]');if(!el)return;
+  questionSel.set(el.dataset.qsel,+el.dataset.o);render(true);
 });
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-qpick],[data-qundo]');if(!el)return;

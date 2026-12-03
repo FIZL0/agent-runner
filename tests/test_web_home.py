@@ -1341,7 +1341,7 @@ const I = {ext: '', dots: '…', clock: 'L', ask: 'C'}, esc = s => String(s), tq
 const keys = [...Array(30)].map((_, j) => ({key: 'need_answer' + (j + 1), label: 'A' + j, answer: true}));
 S.snap.controls = [...keys, {key: 'need_later', label: 'Later'}, {key: 'need_chat', label: 'Chat'}, {key: 'need_drop', label: 'Drop'}];
 eval((cut('const controlOf=', '\n') + cut('const ctlBusy=', '\n') + cut('const actBtns=', '\n') + cut('const isAnswer=', '\n')
-  + 'const actSure=()=>"";const needPage=n=>n.url||"";'
+  + 'const actSure=()=>"";const needPage=n=>n.url||"";' + cut('const optLetterAt=', '\n') + cut('const optRowHTML=', '\n')
   + cut('const OPT_SHOWN=', '/* F411')).replace(/^const /gm, 'var '));
 const out = {};
 for (const m of [3, 4, 5, 9, 30]) {
