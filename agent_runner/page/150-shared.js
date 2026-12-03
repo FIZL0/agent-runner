@@ -76,7 +76,7 @@ function render(force){
     dock=(isNew(n)?'':feedEnd(n)+sessRow(n)+keysRow())+box(agent?`Message ${threadTitle(n)}`:isNew(n)?newPh(S.ctx):`Reply to ${threadTitle(n)}`,'')}  // B895: no hint line under a chat's box
   if(n&&typeof LIM!=='undefined'&&LIM&&typeof FD!=='undefined'&&FD.n===n)dock=chatLimitDock(LIM.screen,dock);  // B900
   else if(S.view==='talk')h=talkHTML();
-  else h={home:homeHTML,status:statusHTML,plan:planHTML,history:historyHTML,concepts:conceptsHTML,goals:goalsHTML,tools:toolsHTML,settings:settingsHTML,projects:projectsHTML}[S.view]();
+  else h={home:homeHTML,status:statusHTML,plan:planHTML,history:historyHTML,concepts:conceptsHTML,goals:()=>goalsHTML(),tools:toolsHTML,settings:settingsHTML,projects:projectsHTML}[S.view]();
   const ta=document.querySelector('[data-in]'), focused=ta&&document.activeElement===ta, sel=ta?[ta.selectionStart,ta.selectionEnd]:null;
   const main=document.querySelector('.main');  // F115: a chat looks like the terminal
   main.classList.toggle('term',chatOn);main.style.colorScheme=chatOn&&TERM.mode?TERM.mode:'';main.classList.toggle('see',chatShown());pageColor(chatOn);

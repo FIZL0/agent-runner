@@ -42,7 +42,7 @@ def test_endpoints_f629(tmp: Path) -> None:
 def test_page_f629(tmp: Path) -> None:
     page = W.PAGE.read_text(encoding='utf-8')
     check("['goals','Goals']" in page, 'Goals tab in the left rail')
-    check('goals:goalsHTML' in page and "data-goal=\"chat\"" in page, 'the tab draws goals, each with Chat')
+    check('goals:()=>goalsHTML()' in page and "data-goal=\"chat\"" in page, 'the tab draws goals, each with Chat')
     if not shutil.which('node'):
         return
     ctx = {'kind': 'goal', 'id': 'G1', 'title': 'Faster', 'lead': 'About goal G1 ("Faster")'}
