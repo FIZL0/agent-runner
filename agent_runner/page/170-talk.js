@@ -61,13 +61,18 @@ function shush(clips){
   if(window.speechSynthesis&&!clips)speechSynthesis.cancel();
   const a=AU.el;if(a){a.onended=a.onerror=a.onpause=null;if(!a.paused)a.pause()}
 }
-/* F523: the mic alert, drawn over the middle of Talk while the mic cannot listen yet or is not working (micAlert);
-   it lets taps through, and goes once listening works */
+/* F523, F636: the mic note, a short line by the mic while it cannot listen yet or is not working (micAlert): once per
+   cause, gone after MIC_NOTE_MS or a tap; a mic not allowed keeps a quiet mic-off mark on the button */
 try{navigator.permissions.query({name:'microphone'}).then(p=>{TK.perm=p.state;p.addEventListener('change',()=>{TK.perm=p.state;if(S.sheet==='talk'||$('mic'))talkDraw()})},()=>{})}catch(e){}
 function micAlertDraw(why){
-  let el=$('micalert');
-  const a=$('mic')&&tabStore.get(TM_KEY)!=='type'?micAlert(why,TK.perm||'',TK.state==='listening',!!(TK.ear&&TK.ear.on&&!micOpening(TK.rec)),TK.note):null;
-  if(!a){if(el)el.hidden=true;return}
-  if(!el){el=document.createElement('div');el.id='micalert';el.className='micalert';el.setAttribute('role','alert');document.body.appendChild(el)}
-  el.hidden=false;setHTML(el,`<div class="mah">${esc(a.head)}</div><div class="mat">${esc(a.text)}</div>`);
+  const box=$('talkmic'), mic=$('mic');let el=$('micalert');
+  if(mic)mic.classList.toggle('denied',TK.perm==='denied');
+  const a=mic&&tabStore.get(TM_KEY)!=='type'?micAlert(why,TK.perm||'',TK.state==='listening',!!(TK.ear&&TK.ear.on&&!micOpening(TK.rec)),TK.note):null;
+  TK.micSeen=TK.micSeen||[];
+  if(!micNoteShows(a,TK.micSeen)||!box){if(el)el.hidden=true;return}
+  if(!el||el.parentNode!==box){if(el)el.remove();el=document.createElement('button');el.type='button';el.id='micalert';el.className='micalert small v-bad';el.setAttribute('role','alert');el.title='Tap to dismiss';
+    el.onclick=()=>{if(el.dataset.key)TK.micSeen.push(el.dataset.key);el.hidden=true};box.insertBefore(el,box.querySelector('.talkrow'))}
+  el.dataset.key=a.key;
+  if(TK.micNoteKey!==a.key){TK.micNoteKey=a.key;clearTimeout(TK.micNoteT);const k=a.key;TK.micNoteT=setTimeout(()=>{TK.micSeen.push(k);TK.micNoteKey='';const e=$('micalert');if(e&&e.dataset.key===k)e.hidden=true},MIC_NOTE_MS)}
+  el.hidden=false;setHTML(el,`<b>${esc(a.head)}</b> ${esc(a.text)}`);
 }

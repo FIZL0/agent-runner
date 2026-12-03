@@ -20,7 +20,7 @@
 .speakb{justify-self:start;display:inline-grid;place-items:center;width:32px;height:32px;border:0;background:none;border-radius:var(--r-s);color:var(--muted);cursor:pointer;margin-left:-6px}
 .speakb:hover{background:var(--bubble);color:var(--fg)} .speakb.on{color:var(--accent)}
 /* F523: the mic alert: large, in the middle of the screen, taps go through it */
-.micalert{position:fixed;inset:0;margin:auto;width:min(22em,calc(100% - 32px));height:fit-content;z-index:40;pointer-events:none;text-align:center;padding:20px 22px;border-radius:var(--r-xl);background:var(--surface);color:var(--fg);border:1px solid var(--warn);box-shadow:0 8px 32px var(--shadow)}
+/* F636: the mic note: a small line by the mic, once per cause; a tap or MIC_NOTE_MS takes it away */
+.micalert{display:block;max-width:34em;margin:0 auto;padding:4px 10px;border:0;border-radius:var(--r-s);background:none;font:inherit;font-size:var(--fs-s);line-height:1.4;text-align:center;cursor:pointer;overflow-wrap:anywhere}
 .micalert[hidden]{display:none}
-.micalert .mah{font-size:var(--fs-xl);line-height:1.2;font-weight:600;margin-bottom:10px}
-.micalert .mat{font-size:var(--fs-l);line-height:1.45;color:var(--fg);overflow-wrap:anywhere}
+.mic.denied::before{content:"";position:absolute;left:50%;top:14px;bottom:14px;width:2px;border-radius:var(--r-full);background:currentColor;transform:rotate(45deg);opacity:.8}  /* F636: the mic is not allowed */
