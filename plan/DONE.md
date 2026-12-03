@@ -64,3 +64,4 @@
 - [x] **F625** (follow-up, low) Windows: set core.longpaths on worktrees, warn on paths over 260, as_posix in links; see plan/audits/windows-paths.md | files: agent_runner/setting_checks.py
 - [x] **C77** (follow-up, low) Cut shell-read cost: sed/grep/cat are ~80% of worker billed input (run cost --days 7, 2026-12-03); steer to ranged reads and map lookups | files: docs/research/R20-context-savings.md
 - [x] **C76** (follow-up, low) Windows: write plan files with newline='\n' in plansync.py (task files, :247) and plan_merge.py (:254, :275); see plan/audits/windows-paths.md | files: agent_runner/plansync.py, agent_runner/plan_merge.py
+- [x] **B977** (follow-up, low) Windows: close a task's session log handles (control.py) before its worktree is removed, and retry removal in cmds.py; see plan/audits/windows-paths.md | files: agent_runner/control.py, agent_runner/cmds.py

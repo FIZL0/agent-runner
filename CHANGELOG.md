@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: `take --merge`/`--drop` and an unanswered take retry removing the worktree a few times, so a file Windows still holds open no longer leaves it behind (B977).
 - Added: Pause, Resume and Delete on each goal on Home and the Work page: a paused goal files no tasks and the run starts none of its tasks; Delete asks first, then removes the goal and drops its tasks not started (F622).
 - Fixed: the goal text box on Home keeps its focus, words and caret over a redraw, checked by a page test (F621a; the fix came with F621).
 - Added: on Windows, saving the worktrees' folder on the Settings page turns git's core.longpaths on for the project, and refuses a folder so deep its worktree paths pass 260 characters when it cannot (F625).

@@ -26,7 +26,7 @@ from agent_runner.slots import (backend, claude_json, entries, logged, marker_pi
     remote_off_why, remote_on, remote_slots_on, REMOTE_URL, silent, transcript, worktree)
 from agent_runner.attach import attach_session, session_socket
 from agent_runner.watch import breaking, installed_version, last_session, queue_resume, upgrade, upgrade_argv
-from agent_runner.land import wip_main_info
+from agent_runner.land import wip_main_info; from agent_runner.wt_remove import remove_worktree  # noqa: E702
 from agent_runner.control import (control_argv, control_brief, control_env, control_give, control_hook_input,
     control_link, control_live, control_mark_ask, CONTROL_N_ENV, control_name, control_open, control_session_start,
     control_set_title, control_sid, FIRST_CONTROL, free_control_number, RUNNER_STARTED_ENV)
@@ -124,7 +124,7 @@ def take_back(tid: str, n: int, branch: str) -> str | None:
         time.sleep(0.2)  # the run answers after it deleted task/<tid>; a slow disk gets a moment
     if said is None or not git('rev-parse', '--verify', '-q', f'refs/heads/task/{tid}').returncode:
         (P.channel(C, 'halt') / f'{tid}.json').unlink(missing_ok=True)  # unanswered: the slot keeps it
-        git('worktree', 'remove', '--force', str(d))
+        remove_worktree(d, '--force')  # B977: retried, for Windows' held files
         return None
     return said.strip()
 
@@ -159,7 +159,7 @@ def cmd_take(argv: list[str], prog: str = f'{RUNNER} take') -> int:
         if a.drop and ahead_:
             print(f'{tid}: task/{tid} has commits; --merge them, or delete the branch yourself first', file=sys.stderr)
             return 1
-        if wt: git('worktree', 'remove', str(d))  # noqa: E701
+        if wt: remove_worktree(d)  # noqa: E701 (B977: retried)
         if not ahead_:
             git('branch', '-D', f'task/{tid}')
             print(f'{tid}: given back; the run may start it' if a.drop else f'{tid}: no commits, nothing to merge')
