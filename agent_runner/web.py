@@ -82,6 +82,7 @@ from agent_runner import web_scheduled  # noqa: F401  F595: its actions join U.A
 from agent_runner import speech_install  # F521
 from agent_runner import passkey  # F528
 from agent_runner import access  # F525a
+from agent_runner import embed  # F631
 from agent_runner import web_goal  # noqa: F401  F606b: goal_new and goal_list join U.ACTIONS
 from agent_runner import web_review  # noqa: F401  F444c: pitch_ask and pitch_better join U.ACTIONS
 
@@ -179,6 +180,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(code, pick_page(code, said), 'text/html; charset=utf-8')
         if path.startswith('/t/'):
             return self.session(path)
+        if embed.route(self, 'GET', path):  # F631: its own keys; connect asks the page's key itself
+            return
         if path == '/passkey/signin':  # F528: before the token check, as it is how one gets the token
             return self.send(200, json.dumps(self.server.passkeys().signin_options(self.rp_id())))
         if not self.allowed():
@@ -301,9 +304,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.refuse()
         self.send(200, json.dumps(keys.register(self.rp_id(), body, str(body.get('label') or ''))))
 
+    def do_OPTIONS(self) -> None:  # F631: a site's preflight for /embed/task
+        if not embed.route(self, 'OPTIONS', urlsplit(self.path).path):
+            self.send(405, json.dumps({'ok': False}))
+
     def do_POST(self) -> None:
         if urlsplit(self.path).path in ('/passkey/signin', '/passkey/register'):  # F528
             return self.passkey(urlsplit(self.path).path)
+        if embed.route(self, 'POST', urlsplit(self.path).path):  # F631
+            return
         if not self.allowed():
             self.unread()
             return self.refuse()

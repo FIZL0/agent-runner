@@ -614,6 +614,8 @@ class HomeHandler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if method == 'GET' and (m := re.fullmatch(r'/p/([^/]+)/pick', path)):
             return self.pick(m[1])
+        if self.embed_route(method, path):  # F631: a site's Add task button, before the token check
+            return
         if self.passkey_route(method, path):  # F525b
             return
         if not self.allowed():
@@ -715,6 +717,48 @@ class HomeHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         self.counted('POST')
+
+    def do_OPTIONS(self) -> None:  # F631: a site's preflight for /embed/task
+        self.counted('OPTIONS')
+
+    def embed_route(self, method: str, path: str) -> bool:
+        """F631: /embed/task?repo=URL and /embed/connect?repo=URL go to the project whose git remote is URL;
+        /p/KEY/embed/task/... (a task's frame, its state, its review) goes on with no token: the run checks the
+        site and the task's own key. False for any other path."""
+        from agent_runner import embed
+        u = urlsplit(self.path)
+        q = parse_qs(u.query)
+        if m := re.fullmatch(r'/p/([^/]+)(/embed/task/.+)', path):
+            root = self.server.project(m[1])
+            link = self.server.link(root) if root else None
+            if link is None:
+                self.body()
+                self.send(404, {'ok': False, 'out': 'no run is up for this task'})
+                return True
+            self.forward(method, root, link[0], m[2] + ('?' + u.query if u.query else ''))
+            return True
+        if path not in ('/embed/task', '/embed/connect'):
+            return False
+        repo = (q.get('repo') or [''])[0]
+        found = [(k, r) for k, r in keys(self.server._roots()).items() if embed.same_repo(r, repo)]
+        if not found:
+            self.body()
+            self.send(404, {'ok': False, 'out': 'this runner has no such repo'})
+            return True
+        key, root = found[0]
+        if path == '/embed/connect':  # the person approves the site on that project's own page
+            self.send_response(302)
+            self.send_header('Location', f'/p/{key}/embed/connect?{u.query}')
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+            return True
+        link = self.server.link(root)
+        if link is None:
+            self.body()
+            self.send(503, {'ok': False, 'out': f'{root.name} has no run up: start it in Runner Home'})
+            return True
+        self.forward(method, root, link[0], '/embed/task?' + urlencode([('repo', repo), ('base', f'/p/{key}/')]))
+        return True
 
     def counted(self, method: str) -> None:
         """B165: the request counts as open until it is answered (a terminal tunnel: until it ends). One that

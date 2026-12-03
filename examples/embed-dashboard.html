@@ -1,0 +1,58 @@
+<!doctype html>
+<!-- F631: an example dashboard with an Add task button for agent-runner (concept K38, option D).
+     Serve it from any web origin (e.g. `python3 -m http.server 8000` in this folder), open
+     http://localhost:8000/embed-dashboard.html, then: 1. Connect once 2. Add task 3. watch the frame, then review.
+     The site never gets the runner's key: the person approves the site on their runner's own page, and each task
+     added gets a key for that task only. -->
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Example dashboard: Add task to agent-runner</title>
+<style>
+body{font:15px/1.45 system-ui,sans-serif;margin:0;background:#f4f5f7;color:#1c1c1e}
+header{background:#24292f;color:#fff;padding:12px 18px;font-weight:600}
+main{max-width:760px;margin:0 auto;padding:16px}
+section{background:#fff;border:1px solid #d8d8dc;border-radius:10px;padding:14px;margin-bottom:14px}
+h2{font-size:1rem;margin:0 0 8px}label{display:block;margin:6px 0 2px;color:#555;font-size:.9rem}
+input,textarea{width:100%;box-sizing:border-box;font:inherit;padding:6px;border:1px solid #c8c8cc;border-radius:6px}
+button{font:inherit;padding:7px 14px;border-radius:6px;border:0;background:#2f6fde;color:#fff;cursor:pointer;margin-top:8px}
+button:disabled{opacity:.5}.said{color:#555;margin-top:6px}
+iframe{width:100%;height:260px;border:1px solid #d8d8dc;border-radius:8px}
+</style></head><body>
+<header>Acme issues: an example dashboard</header>
+<main>
+<section><h2>1. Connect your runner (once)</h2>
+<label>Your Runner Home address</label><input id="runner" placeholder="https://my-machine.example.ts.net:8771">
+<label>This project's git URL</label><input id="repo" placeholder="git@github.com:acme/app.git">
+<button id="connect">Connect</button><div class="said" id="csaid"></div></section>
+<section><h2>2. Add a task</h2>
+<label>What to do</label><textarea id="text" rows="3">Fix the login button that does nothing on Safari</textarea>
+<button id="add" disabled>Add task</button><div class="said" id="asaid"></div></section>
+<section id="frame" hidden><h2>3. The task: progress, then the review</h2><iframe id="task"></iframe></section>
+</main>
+<script>
+const $ = id => document.getElementById(id), store = localStorage;
+$('runner').value = store.embedRunner || ''; $('repo').value = store.embedRepo || '';
+const runner = () => $('runner').value.trim().replace(/\/+$/, '');
+const ready = () => { $('add').disabled = !store.embedConnected; if (store.embedConnected) $('csaid').textContent = 'Connected.'; };
+ready();
+$('connect').onclick = () => {
+  store.embedRunner = runner(); store.embedRepo = $('repo').value.trim();
+  window.open(runner() + '/embed/connect?' + new URLSearchParams({origin: location.origin, repo: store.embedRepo}),
+              'runner-connect', 'width=480,height=420');
+  $('csaid').textContent = 'Approve this site in the window your runner opened.';
+};
+addEventListener('message', e => {
+  if (e.origin !== new URL(runner() || location.href).origin) return;
+  if (e.data && e.data.runner === 'connected') { store.embedConnected = '1'; ready(); }
+  if (e.data && e.data.runner === 'task') $('asaid').textContent = e.data.id + ': ' + e.data.state;
+});
+$('add').onclick = async () => {
+  const repo = $('repo').value.trim();
+  // text/plain keeps it a simple request; the runner reads the JSON all the same
+  const r = await fetch(runner() + '/embed/task?' + new URLSearchParams({repo}), {method: 'POST',
+    headers: {'Content-Type': 'text/plain'}, body: JSON.stringify({repo, kind: 'B', text: $('text').value})});
+  const d = await r.json();
+  if (!d.ok) { $('asaid').textContent = d.out; return; }
+  $('asaid').textContent = 'Added ' + d.id + '.';
+  $('frame').hidden = false; $('task').src = runner() + d.url;
+};
+</script></body></html>
