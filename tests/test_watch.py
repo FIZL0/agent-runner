@@ -255,6 +255,12 @@ def test_windows_restart_hands_over() -> None:
     from agent_runner import __version__
     newer = '.'.join(map(str, W.vtuple(__version__)[:-1] + (W.vtuple(__version__)[-1] + 1,)))
     eq(W.auto_upgrade_due(newer, __version__, __version__, False, ''), True, 'Windows: a due upgrade runs')
+    did = []
+    with mock.patch.object(W.plat, 'WINDOWS', True), mock.patch.object(W, 'log', lambda *a: None), \
+            mock.patch.object(W, 'restart_run', lambda: did.append('restart')), mock.patch.object(W, 'RESTART', [True]), \
+            mock.patch.object(W, 'state_line', lambda: ''):
+        W.restart_if_upgraded()
+    eq(did, ['restart'], 'Windows: a restart asked of the run happens')
     started, ended, pages, left = [], [], [], []
     from agent_runner import control, teardown
     # call it straight, with a mocked Popen and exit
