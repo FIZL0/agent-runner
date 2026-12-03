@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: `agent-runner status` and the bare `agent-runner plan` ask each git read once instead of up to nine times: on Windows, where each git process takes about 80 ms to start, `status` went from about 9 s to under 3.5 s on the work laptop, and `plan` from 1.7 s to 1.2 s (F620).
+
 ## 0.99.1 (2026-12-02)
 
 - Fixed: a project's `trusted_networks` list also opens that project's page through Runner Home, and its field help says so (B973)

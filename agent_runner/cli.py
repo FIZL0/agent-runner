@@ -244,9 +244,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f'agent-runner {__version__}')
         return 0
     if cmd == 'plan':
-        from agent_runner import plan
+        from agent_runner import plan, git_memo
         if os.path.basename(sys.argv[0]) == 'agent-runner':  # installed: name it as the user types it
             plan.PROG = 'agent-runner plan'
+        if not rest:  # F620: the list only reads
+            with git_memo.reads():
+                return plan.main(rest)
         return plan.main(rest)
     if cmd == 'merge-plan' and len(rest) == 3:  # git's merge driver for the task list (plan.install_driver)
         from agent_runner import plan
@@ -260,6 +263,10 @@ def main(argv: list[str] | None = None) -> int:
     if cmd in COMMANDS:
         import importlib
         module, func = COMMANDS[cmd]
+        if cmd == 'status':  # F620: status only reads; on Windows its repeated git reads took seconds
+            from agent_runner import git_memo
+            with git_memo.reads():
+                return getattr(importlib.import_module(f'agent_runner.{module}'), func)(rest)
         return getattr(importlib.import_module(f'agent_runner.{module}'), func)(rest)
     if not argv:  # bare: the run in the background (outside a repository: the usage, as before)
         from agent_runner.config import toplevel

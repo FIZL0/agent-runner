@@ -11,7 +11,7 @@ import subprocess
 from functools import partial
 from pathlib import Path
 
-from agent_runner import freeze
+from agent_runner import freeze, git_memo
 from agent_runner.config import cfg, main_checkout
 
 
@@ -20,8 +20,10 @@ def git(*a: str, cwd, **kw) -> subprocess.CompletedProcess:
     garble names and fail on bytes it cannot map); `kw` goes to `subprocess.run` (env, input, timeout, …)."""
     kw.setdefault('encoding', 'utf-8')
     kw.setdefault('errors', 'replace')
-    with freeze.git_step(a):
-        return subprocess.run(['git', *a], cwd=str(cwd), capture_output=True, text=True, **kw)
+    def run():
+        with freeze.git_step(a):
+            return subprocess.run(['git', *a], cwd=str(cwd), capture_output=True, text=True, **kw)
+    return git_memo.call(a, cwd, kw, run)  # F620: a read-only command asks each read once
 
 
 def _git(cwd: Path):
