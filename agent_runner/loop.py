@@ -236,7 +236,7 @@ def write_state(running: dict, held=()) -> None:
                                    'spend': {n: SPENT[n] for n in work if n in SPENT},  # F103
                                    'tried': sorted(TRIED[0]),  # B968
                                    'idle': IDLE[0], 'paused': PAUSED[0], 'stopping': stopping(),
-                                   'forced': FORCED[0], 'power': POWER, 'suspend_failed': SUSPEND_FAILED[0], 'version': run_version(),
+                                   'forced': FORCED[0], 'power': POWER, 'suspend_failed': SUSPEND_FAILED[0], 'version': run_version(), 'latest': LATEST_SAID[0],  # F635
                                    'agent_problem': agent_problem(C), 'no_settings': bool(no_settings(C))}),  # B764b, F178
                        encoding='utf-8')
         from agent_runner.state_file import put_in_place

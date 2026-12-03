@@ -31,7 +31,7 @@ function saveQuiet(names,to){
   act('chat_order',put);return true;
 }
 /* F471: the agent-runner version the run is on, a muted line ('' from an older run) */
-const runnerVer=(c='runver')=>S.snap&&S.snap.version?`<div class="${c}">agent-runner ${esc(S.snap.version)}</div>`:'';
+const runnerVer=(c='runver')=>S.snap&&S.snap.version?`<div class="${c}">agent-runner ${esc(S.snap.version)}${S.snap.latest?` · ${esc(S.snap.latest)} is out`:''}</div>`:'';
 /* F425b: a sent response's row in Quiet: opening it starts no chat */
 const responseRow=x=>`<div class="crow quiet response" data-k="chat:${esc(x.name)}"><button class="thread ${S.thread===x.name?'on':''}" data-thread="${esc(x.name)}"><span class="t"><span class="tt">${esc(x.label)}</span></span>${responseNew(x)}</button></div>`;
 /* the sidebar drawn again only when it changed, its scroll and a name being typed kept */
