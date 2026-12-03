@@ -551,7 +551,8 @@ class Handler(BaseHTTPRequestHandler):
         f = U.concept_copy(cid)
         if not f:
             return self.send(404, json.dumps({'ok': False, 'out': f'no local copy of concept {cid}\'s page'}))
-        data = Path(f).read_bytes()
+        from agent_runner import concept_pick  # B981: its /pick links open in place under the sandbox
+        data = concept_pick.local_copy(Path(f).read_bytes())
         self.send_response(200)
         self.send_header('Content-Type', 'text/html; charset=utf-8')
         self.send_header('Content-Length', str(len(data)))
