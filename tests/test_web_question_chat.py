@@ -163,8 +163,19 @@ def test_one_builder(tmp: Path) -> None:
     con = plan[plan.index('function conceptNeedCard('):]
     check('conceptQuestionHTML(ns[j],needBtns(ns[j],j))' in con[:con.index('\n}\n')], 'the Concepts view uses the builder')
     check('conceptFrame(' not in plan, 'no view frames the page on its own')
-    check(src['023-question.logic.js'].count('questionOptionsHTML(') == 2 and 'conceptQuestionHTML(' in src['024-questionchat.logic.js'],
+    check(src['023-question.logic.js'].count('questionCardBody(') == 2 and 'conceptQuestionHTML(' in src['024-questionchat.logic.js'],
           'both chat question cards go through the builder')
+def test_need_card(tmp: Path) -> None:
+    """F633: a chat question that is a concept's item under Needs you shows that item's own card: page strip, A-D, Go with."""
+    stub = ('globalThis.isAnswer = k => k.startsWith("need_ans"); globalThis.conceptQuestionHTML = (n, b) => `<div class="cframe">${n.frame}</div>` + b;'
+            'globalThis.conceptPickHTML = (n, i) => `PICK:${n.id}:${i}:` + ["A","B","C","D"].join("");')
+    out = run(tmp, stub + """S.snap = {needs: [{id: 'x'}, {id: 'K9', label: 'CONCEPT', frame: 'concept/K9', acts: ['need_answer1', 'need_answer2', 'need_later']}]};
+      live({...ASK, need: 'K9'}); say(dock); live({...ASK, need: 'B1'}); say(dock);""")
+    if out is None:
+        return
+    check('<div class="cframe">concept/K9</div>PICK:K9:1:ABCD' in out[0][0] and 'data-qchat' in out[0][0], 'the item\'s card, with Chat about this', out[0][0])
+    check('PICK' not in out[1][0] and 'Go with A' in out[1][0], 'with no such item, the lettered rows of its own', out[1][0])
+
 
 def test_concept_pick(tmp: Path) -> None:
     """F582: an option tapped on a chat question about a concept approves that option on the concept's item too."""
@@ -221,4 +232,4 @@ def test_popup_bar(tmp: Path) -> None:
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(f) for f in (test_mark, test_send, test_other_question, test_typed, test_command, test_reload, test_talked_about, test_called, test_options_page, test_one_builder, test_concept_pick, test_popup_bar)]))
+    raise SystemExit(report([in_tmp(f) for f in (test_mark, test_send, test_other_question, test_typed, test_command, test_reload, test_talked_about, test_called, test_options_page, test_one_builder, test_need_card, test_concept_pick, test_popup_bar)]))

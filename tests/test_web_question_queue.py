@@ -42,8 +42,8 @@ def test_count(tmp: Path) -> None:
     if out is None:
         return
     card, held = out[0][0], out[1][0]
-    check('>Full (recommended) · queues 2 tasks<' in card, 'the option with stored tasks says how many it queues', card)
-    check('>Small<' in card, 'an option without stays as it is', card)
+    check('>queues 2 tasks<' in card and 'oname">Full<' in card, 'the option with stored tasks says how many it queues', card)
+    check('oname">Small</span></span>' in card, 'an option without stays as it is', card)
     check('Queueing 2 tasks for “Full”' in held and 'data-qundo' in held, 'the hold says it queues, with Undo', held)
 
 

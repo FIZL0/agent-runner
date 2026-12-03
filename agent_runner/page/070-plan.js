@@ -79,7 +79,7 @@ function conceptPickHTML(n,i,more=''){
   const all=!!(S.optMore||{})[n.id]||rs.length<=OPT_SHOWN, must=[...new Set([rec,sel].filter(w=>w>=0))];
   let shown=rs.map((r,j)=>j);
   if(!all){shown=shown.slice(0,OPT_SHOWN);for(const w of must)if(!shown.includes(w)){const at=shown.map((x,p)=>p).reverse().find(p=>!must.includes(shown[p]));shown[at]=w}shown.sort((a,b)=>a-b)}
-  const row=j=>{const r=rs[j];return `<button class="optrow${j===sel?' on':''}${r.rec?' rec':''}" data-optsel="${id}" data-o="${j}" aria-pressed="${j===sel}"><b class="olt">${optLetter(j)}</b><span class="grow">${r.name?`<span class="ell oname">${esc(r.name)}</span>`:''}${r.line?`<span class="small ell">${esc(r.line)}</span>`:''}</span>${r.rec?'<span class="ostar" aria-label="recommended">★</span>':''}</button>`};
+  const row=j=>optRowHTML('data-optsel',id,j,rs[j],sel);  // F633: the row a chat's question card draws too
   const left=rs.length-shown.length, s=rs[sel]||{};
   const rest=(n.acts||[]).filter(k=>!isAnswer(k)), ic={need_later:['clock','Later'],need_chat:['ask','Chat']};
   const icons=rest.filter(k=>ic[k]&&controlOf(k)).map(k=>`<button class="icon${ctlBusy(k,n.id)?' busy':''}" data-ctl="${esc(k)}" data-tid="${id}" aria-label="${esc(ic[k][1])}" title="${esc(ic[k][1])}">${I[ic[k][0]]||''}</button>`).join('');

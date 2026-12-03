@@ -104,6 +104,9 @@ a chat's message box (inside `.main.term`). A session draws its own text with tt
   and the selected among them, then "Show N more" that opens the rest in place. In the details sheet names wrap in
   full. Later and Chat are icons, then ⋯ opening Drop and Open. Page headings (Today, Side by side, Recommendation)
   are never options.
+- **One decision card everywhere** (`optRowHTML()`, `questionCardBody()`, F633): a DECIDE in a chat's question card
+  draws the same lettered rows and "Go with X" as Needs you; a question that is a concept's item draws that item's
+  own card body (page strip, rows, Later, Chat, ⋯). Plain option buttons are never a decision's look.
 - **Tools terminal frame** (`.termframe`, F538): the Tools page's terminal sheet shows ttyd's own page: the sheet's
   width, 55vh (32rem at most), `--r-m`, no edge; the key row under it types into its xterm. Without ttyd, the box.
 - **Chat's question under Needs you** (`chatNeedCard()`, `data-k="chatneed:…"`, B832): a `need` card above the filed items: the question in bold (3 lines at most, `ell2`), the chat's name · age small under it, Chat (`data-thread`) at the right; the option buttons in one `.btns` row, the recommended first, `.pri` and "(recommended)"; then one line of an answer field and Send. An option turns the buttons into Sending "the option" with Undo for `QUESTION_HOLD`, as the question card. A ✕ (`data-cndrop`, `.icon`, "Dismiss question") after Chat drops the question: the card goes at once and the run keeps it dropped (`chat_question.drop_need`), so it does not come back (FEATURE1).

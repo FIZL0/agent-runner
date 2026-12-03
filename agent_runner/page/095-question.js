@@ -216,6 +216,11 @@ document.addEventListener('click',e=>{
   questionUnchat(el.dataset.qunchat);
   if(!e.detail){const b=document.querySelector('#dock [data-qchat]');if(b)b.focus({preventScroll:true})}
 });
+/* F633: a tap on a lettered option row selects it; Go with X answers */
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-qsel]');if(!el)return;
+  questionSel.set(el.dataset.qsel,+el.dataset.o);render(true);
+});
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-qpick],[data-qundo]');if(!el)return;
   const key=!e.detail, n=el.dataset.qundo||S.thread;

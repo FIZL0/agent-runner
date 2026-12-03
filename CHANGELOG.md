@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: a question in a chat shows as the same decision card as Needs you: lettered options, ★ on the recommended one, Go with X; a concept's question shows its item's card with its page strip (F633).
 - Fixed: `take --merge`/`--drop` and an unanswered take retry removing the worktree a few times, so a file Windows still holds open no longer leaves it behind (B977).
 - Added: Pause, Resume and Delete on each goal on Home and the Work page: a paused goal files no tasks and the run starts none of its tasks; Delete asks first, then removes the goal and drops its tasks not started (F622).
 - Fixed: the goal text box on Home keeps its focus, words and caret over a redraw, checked by a page test (F621a; the fix came with F621).

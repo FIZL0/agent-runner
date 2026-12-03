@@ -121,8 +121,8 @@ def test_page(tmp: Path) -> None:
         return
     for k, v in ((k, o[k]) for k in ('real', 'realKb', 'long', 'longKb')):
         c, kb = v['card'], k.endswith('Kb')
-        eq(c['n'], ['Minimize question', 'Close question', 'Attach both videos (recommended)', 'Leave the item as it is', 'Chat about this'], f'{k}: the card')
-        eq((c['reach'], c['side'], c['whole'], c['words'], c['scrolls'], c['inView']), ([True] * 5, [True] * 3, True, True, True, True),
+        eq(c['n'], ['Minimize question', 'Close question', 'AAttach both videos★', 'BLeave the item as it is', 'Go with A: Attach both videos (recommended)', 'Chat about this'], f'{k}: the card (F633: lettered rows, Go with A)')
+        eq((c['reach'], c['side'], c['whole'], c['words'], c['scrolls'], c['inView']), ([True] * 6, [True] * 3, True, True, True, True),
            f'{k}: every button can be reached, all the words are drawn by scrolling, nothing sideways, between the top bar and the box')
         check(c['high'] <= c['app'] * (.4 if kb else .45) + 1, f'{k}: the card is bounded', c['high'])
         eq(v['kept'], [True, 40], f'{k}: a redraw keeps its scroll place')
