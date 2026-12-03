@@ -4,6 +4,7 @@ usage caps, upgrades, and the idle Stop hook."""
 from __future__ import annotations
 
 import datetime as dt
+import glob
 import json
 import os
 import re
@@ -981,37 +982,50 @@ def uv_tool_dir(here: str | Path = __file__) -> Path | None:
 
 
 def _uv_install_argv(old: Path) -> list[str]:
-    """B982: the fresh install after the tool folder moved aside, from the spec in its uv-receipt.toml."""
+    """B982: the fresh install after the tool folder moved aside, from the source in its uv-receipt.toml
+    (a git URL with its rev, or a local folder); PyPI's agent-runner when the receipt names neither."""
     spec = 'agent-runner'
     try:
         receipt = (old / 'uv-receipt.toml').read_text(encoding='utf-8')
-        m = re.search(r'git\s*=\s*"([^"]+)"', receipt)
-        if m:
-            spec = 'git+' + m[1] if not m[1].startswith('git+') else m[1]
     except OSError:
-        pass
+        receipt = ''
+    git = re.search(r'\bgit\s*=\s*"([^"]+)"', receipt)
+    local = re.search(r'\b(?:directory|path)\s*=\s*"([^"]+)"', receipt)
+    if git:
+        url = git[1] if git[1].startswith('git+') else 'git+' + git[1]
+        rev = re.search(r'\b(?:rev|tag|branch)\s*=\s*"([^"]+)"', receipt)
+        spec = f'agent-runner @ {url}' + (f'@{rev[1]}' if rev and '@' not in url.split('://', 1)[-1] else '')
+    elif local:
+        spec = local[1].replace('\\\\', '\\')
     return ['uv', 'tool', 'install', '--force', spec]
 
 
+def _old_tool_dirs(tool: Path) -> list[Path]:
+    return sorted(tool.parent.glob(glob.escape(tool.name) + '.old*'))
+
+
 def clear_old_tool_dir() -> None:
-    """B982: delete the tool folder a past upgrade moved aside (still locked parts are skipped, retried next start)."""
+    """B982: delete the tool folders past upgrades moved aside (still locked parts stay, retried next start)."""
     tool = uv_tool_dir()
     if tool:
-        shutil.rmtree(tool.with_name(tool.name + '.old'), ignore_errors=True)
+        for old in _old_tool_dirs(tool):
+            shutil.rmtree(old, ignore_errors=True)
 
 
 def _move_tool_dir_aside() -> tuple[Path, Path] | None:
-    """B982: rename the uv tool folder to .old (renaming a folder in use works where overwriting its files does not)."""
+    """B982: rename the uv tool folder to .old (renaming a folder in use works where overwriting its files does
+    not); a half-cleared .old from before takes a numbered name instead."""
     tool = uv_tool_dir()
     if not tool or not tool.is_dir():
         return None
-    old = tool.with_name(tool.name + '.old')
+    clear_old_tool_dir()
+    old, n = tool.with_name(tool.name + '.old'), 1
+    while old.exists():
+        old, n = tool.with_name(f'{tool.name}.old{n}'), n + 1
     try:
-        if old.exists():
-            shutil.rmtree(old)
         tool.rename(old)
     except OSError as e:
-        log(f'could not move {tool} aside: {e}')
+        log(f'could not move {tool} aside (held: {getattr(e, "filename", "") or "unknown"}): {e}')
         return None
     return tool, old
 

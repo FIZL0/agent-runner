@@ -209,11 +209,15 @@ def test_windows_tool_dir_upgrade() -> None:
                 mock.patch.object(W.sp, 'run', run), mock.patch.object(W, 'log', logs.append):
             run.code = 1
             eq(W.upgrade(), False, 'the install fails')
-            eq(seen[0], (['uv', 'tool', 'install', '--force', 'git+https://x/a.git'], False, True),
+            eq(seen[0], (['uv', 'tool', 'install', '--force', 'agent-runner @ git+https://x/a.git'], False, True),
                'moved aside before a fresh install from the receipt')
             check((tool / 'python.exe').read_text() == 'v1' and not (tool / 'half').exists() and not old.exists(),
                   'restored on failure')
             check(any('C:\\t\\python.exe' in m for m in logs), 'the locked file is logged')
+            with mock.patch.object(W.sp, 'run', side_effect=subprocess.TimeoutExpired('uv', 300)):
+                eq(W.upgrade(), False, 'the install times out')
+            check((tool / 'python.exe').read_text() == 'v1' and not old.exists(), 'restored after a timeout')
+            (Path(d) / 'agent-runner.old').mkdir()
             run.code = 0
             W.upgrade()
             check(old.is_dir() and tool.is_dir(), 'on success the old folder stays aside')
