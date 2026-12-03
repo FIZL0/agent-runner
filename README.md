@@ -116,8 +116,8 @@ With `[run] approve`, landed work waits under Needs you as a pitch you approve b
 
 ## The task list
 
-`plan/TODO.md` is ordinary markdown, and you rarely write it by hand: a chat files tasks for you, and the
-Work view reorders them. Underneath it looks like this:
+`plan/TODO.md` is ordinary markdown that you never edit by hand: a chat adds tasks with their files, and the
+Work view orders them. Underneath it looks like this:
 
 ```markdown
 ### Next (in this order)
@@ -129,8 +129,7 @@ Work view reorders them. Underneath it looks like this:
 ```
 
 `[ ]` open, `[x]` done (moved to `DONE.md`), `[~]` blocked. `files:` decides what may run side by side,
-`after:` what waits for what; a long description goes in `plan/tasks/<ID>.md`. Change it with
-the Plan tab of the run page (or the plan commands in docs/REFERENCE.md), never by hand. The rules for order are in
+`after:` what waits for what; a long description goes in `plan/tasks/<ID>.md`. The rules for order are in
 `agent-runner help order`.
 
 ## Configuration
