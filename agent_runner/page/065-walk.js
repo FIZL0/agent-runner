@@ -103,6 +103,7 @@ function playEnd(){
 document.addEventListener('click',e=>{
   const x=e.target.closest&&e.target.closest('[data-pact="start"],[data-ctl="start"]');
   if(x&&playTakes(x)){e.preventDefault();e.stopPropagation();playStart();return}
+  if(x&&PL.on){if(PL.timer)clearInterval(PL.timer);PL={on:false,t0:0,ans:null,timer:0};playDone()}  // a real start: the playback goes
   const a=e.target.closest&&e.target.closest('[data-playanswer]');
   if(a&&PL.on&&!PL.ans){PL.ans={at:(Date.now()-PL.t0)/1000,pick:a.dataset.playanswer};walkDraw();return}
   if(e.target.closest&&e.target.closest('[data-play]'))playEnd();
