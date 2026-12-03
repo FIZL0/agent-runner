@@ -238,6 +238,28 @@ def test_landed_page():
         check(not W.landed_review('F2')['ok'], 'and refuses one that did not land')
 
 
+def test_landed_summary():
+    """F634: the pitch file is asked for on every run; a Landed card's summary reads it, else the store's change."""
+    from agent_runner import review as RV, web_review as W
+    with tempfile.TemporaryDirectory() as t:
+        root, _ = make(Path(t))
+        R.init(root)
+        p = R.prompt_for('F1', 1, 1, root, 'main')
+        has(p, '"decisions"', 'the brief asks for the decisions with approve to push off')
+        f = R.C.notes('pitches', 'F1.json')
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps({'what': 'a new `run x`', 'decisions': 'kept it small', 'risk': 'none'}), encoding='utf-8')
+        eq([s['head'] for s in RV.landed_summary('F1')], ['What changed', 'Decisions', 'Risk'], 'in its order')
+        r = W.landed_summary('F1')
+        check(r['ok'] and r['summary'][1]['text'] == 'kept it small', 'the web action returns it', r)
+        f.unlink()
+        eq(RV.landed_summary('F1'), [], 'none written: none')
+        R.C.notes('pitches.json').write_text(json.dumps({'changes': [{'id': 'F1', 'say': {'what': 'old'}}]}),
+                                             encoding='utf-8')
+        eq(RV.landed_summary('F1'), [{'head': 'What changed', 'text': 'old'}], 'from the store once it waited to push')
+        check(not W.landed_summary('nope')['ok'], 'a bad id is refused')
+
+
 if __name__ == '__main__':
     tests = [test_prompt_provider] + ([] if os.name == 'nt' else [test_one_shot])  # its fake programs are POSIX
-    raise SystemExit(report(tests + [test_prompt_on, test_prompt_off, test_review_page, test_landed_page]))
+    raise SystemExit(report(tests + [test_prompt_on, test_prompt_off, test_review_page, test_landed_page, test_landed_summary]))

@@ -153,7 +153,7 @@ def test_view(tmp: Path) -> None:
     check('data-task="F9"' in o['found'] and 'F8' not in o['found'] and '2 more done tasks' in o['found'], 'older landed tasks, not a dropped one', o['found'])
     check('data-task="F9" data-list="landed"' in o['found'] and 'data-task="F7" data-list="donelist"' in o['found']
           and 'data-task="V1" data-list="pastrel"' in o['found'], 'one that landed, one that did not, a release', o['found'])
-    check('plan-search?q=OLD%20thing' in o['asked'][0], 'the server is asked', o['asked'])
+    check(any('plan-search?q=OLD%20thing' in a for a in o['asked']), 'the server is asked', o['asked'])
     check('10:00 started F1' in o['log'] and '10:05' not in o['log'], 'the run log is searched', o['log'])
     check('[empty Nothing matches.]' in o['none'], 'nothing found', o['none'])
     check('data-histload' in o['failed'], 'a failed search: Try again', o['failed'])

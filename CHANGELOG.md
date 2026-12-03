@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a Landed task's row in History shows its agent's summary first (what changed, why, decisions, try it, risk), with the task as planned folded under it; every run now asks the agent for that summary, with approve to push on or off, and the Review page shows its decisions (F634).
 - Fixed: `take --merge`/`--drop` and an unanswered take retry removing the worktree a few times, so a file Windows still holds open no longer leaves it behind (B977).
 - Added: Pause, Resume and Delete on each goal on Home and the Work page: a paused goal files no tasks and the run starts none of its tasks; Delete asks first, then removes the goal and drops its tasks not started (F622).
 - Fixed: the goal text box on Home keeps its focus, words and caret over a redraw, checked by a page test (F621a; the fix came with F621).

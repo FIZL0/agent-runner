@@ -32,10 +32,19 @@ function histWhen(at){
 /* a landed task's or past release's row: it opens to when it landed, its text and its options, Chat last */
 function histRow(l,list){
   const open=taskIsOpen(list,l.id), t=S.tasks[l.id], when=histWhen(l.at), rel=list==='pastrel', part=l.kind==='part';
-  const text=t&&t.text?taskBodyHTML(t,list+':'+l.id,!rel):t&&t.err?(t.old?oldRunHTML(t.err):`<div class="small v-bad">${esc(t.err)}</div>`):'<div class="small">Loading…</div>';
+  let text=t&&t.text?taskBodyHTML(t,list+':'+l.id,!rel):t&&t.err?(t.old?oldRunHTML(t.err):`<div class="small v-bad">${esc(t.err)}</div>`):'<div class="small">Loading…</div>';
   const b=(act,word)=>`<button class="btn${act==='changed'?' pri':''}" data-hist="${act}" data-id="${esc(l.id)}">${word}</button>`;
   const small=[part?'part landed':'',l.at?agoWords(l.at):''].filter(Boolean).join(' · ');
+  if(open&&list==='landed'){const sum=histSumHTML(l.id);if(sum)text=sum+`<details class="asked"><summary>The task as planned</summary>${text}</details>`}
   return `<div class="srow" data-k="${esc(list+':'+l.id)}"><button class="fold" data-task="${esc(l.id)}" data-list="${list}" aria-expanded="${open}">${taskChip(l.id)}<span class="grow"><b class="ell">${esc(l.title||l.id)}</b><span class="small">${esc(small)}</span></span><span class="chev">${I.chev}</span></button>${open?foldIn(list+':'+l.id,`${when?`<div class="small">${rel?'Released':part?'Part landed':'Landed'} at ${esc(when)}.</div>`:''}${l.outcome?`<div class="small">${esc(l.outcome)}</div>`:''}${text}<div class="btns">${b('changed','What changed')}${list==='landed'?b('review','Review'):''}${b('report','Report a problem')}${b('chat','Chat')}</div>`):''}</div>`;
+}
+/* F634: a Landed row's summary from its agent (what changed, why, decisions, try it, risk), asked once per task; the
+   task's plan text folds under it. Quiet when there is none or the run is older. */
+function histSumHTML(id){
+  const m=S.histSum=S.histSum||{}, s=m[id];
+  if(s===undefined){m[id]=null;fetch(tq('act'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'landed_summary',args:{tid:id}})})
+    .then(r=>r.json()).then(j=>{m[id]=j&&j.ok&&Array.isArray(j.summary)?j.summary:[];if(m[id].length)render(true)}).catch(()=>{m[id]=[]});return ''}
+  return (s||[]).map(p=>`<div class="histsum"><div class="small"><b>${esc(p.head)}</b></div><div>${esc(p.text).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\n/g,'<br>')}</div></div>`).join('');
 }
 function histSec(name,rows,empty,k){return rows.length||empty?`<div class="sec">${name}<span class="ln"></span></div>${rows.length?card(rows.join(''),'',`data-k="${k}"`):emptyCard(empty)}`:''}
 function histLog(lines){return lines.map(l=>{const k=logKind(l);return `<div class="ev" data-k="log:${esc(l)}"><span class="ic ${k}">${I[LOGLINE_ICON[k]]}</span><div class="txt">${esc(l)}</div></div>`}).join('')}
