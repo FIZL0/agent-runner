@@ -260,6 +260,8 @@ def _folder(where: str, c) -> Path:
 
 
 def _spawn(cwd: Path) -> tuple[int, int]:
+    if os.name != 'posix':  # B976: no pty, SHELL or /dev/null on Windows; there the terminal runs under ttyd
+        raise Refused('the plain terminal is not offered on Windows: ' + (_install() or 'install ttyd'))
     import pty
     shell = os.environ.get('SHELL') or '/bin/sh'
     env = {k: v for k, v in os.environ.items() if not k.startswith(('AGENT_RUNNER', 'CLAUDE'))}
@@ -309,7 +311,7 @@ def op_open(a: dict, c) -> dict:
     global _sweeper
     exe = ttyd()
     if os.name != 'posix' and not exe:
-        raise Refused('the terminal needs ttyd here: ' + (_install() or 'install ttyd'))
+        raise Refused('the terminal is not offered on Windows without ttyd: ' + (_install() or 'install ttyd'))
     sweep()
     where = 'project' if a.get('where') == 'project' else 'home'
     cwd = _folder(where, c)
