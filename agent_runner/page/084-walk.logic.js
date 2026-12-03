@@ -40,3 +40,65 @@ const WALK_STEPS=
   "setup": "For a project of yours, run agent-runner setup in its folder, in a terminal."}
 ]
 ;
+/* F628 (concept K36 option A): the example project's played-back run, plain JSON (walk.py reads it too). Start run on the
+   example plays it back: no agent starts and no usage is spent. t: seconds from the start; an event of a task after its
+   ask, "after": "answer", is t seconds after the person answers it. The tasks are the example project's own */
+const WALK_PLAY=
+{"tasks": {"F3": "farewell(name, lang) in a module of its own", "F4": "daypart(hour): Good morning, afternoon or evening"},
+ "events": [
+  {"t": 1, "task": "F3", "do": "work", "line": "reading words.py and the task's brief"},
+  {"t": 3, "task": "F4", "do": "work", "line": "reading greet.py and the task's brief"},
+  {"t": 10, "task": "F3", "do": "work", "line": "writing farewell.py"},
+  {"t": 13, "task": "F4", "do": "work", "line": "writing daypart.py"},
+  {"t": 20, "task": "F3", "do": "work", "line": "writing test_farewell.py"},
+  {"t": 26, "task": "F4", "do": "ask", "q": "Should daypart say \"Good night\" after 10 pm, instead of \"Good evening\"?", "answers": ["Yes", "No"]},
+  {"t": 30, "task": "F3", "do": "work", "line": "running the tests: 4 passed"},
+  {"t": 36, "task": "F3", "do": "merge", "line": "finished; merging, and running the test gate"},
+  {"t": 44, "task": "F3", "do": "land", "line": "the tests passed: landed on main"},
+  {"t": 2, "after": "answer", "task": "F4", "do": "work", "line": "writing daypart.py as you answered"},
+  {"t": 9, "after": "answer", "task": "F4", "do": "work", "line": "running the tests: 6 passed"},
+  {"t": 14, "after": "answer", "task": "F4", "do": "merge", "line": "finished; merging, and running the test gate"},
+  {"t": 21, "after": "answer", "task": "F4", "do": "land", "line": "the tests passed: landed on main"}
+ ]}
+;
+/* where the played-back run is at t seconds; ans: {at: when the person answered, pick} or null. Each task's state:
+   'queued', 'working', 'asking', 'merging' or 'landed', with its last line. moments: the walkthrough steps that have
+   happened on screen (start, session, needs, land); over: every task landed */
+function playAt(rec,t,ans){
+  const asked={};
+  for(const e of rec.events)if(e.do==='ask')asked[e.task]=e.t;
+  const when=e=>e.after==='answer'?(ans?ans.at+e.t:Infinity):e.t;
+  const tasks=Object.keys(rec.tasks).map(id=>({id,title:rec.tasks[id],state:'queued',line:'waiting for a slot',since:0}));
+  const moments=t>=0?['start']:[];
+  const seen=e=>{if(!moments.includes(e))moments.push(e)};
+  for(const e of rec.events.map(e=>({...e,at:when(e)})).filter(e=>e.at<=t).sort((a,b)=>a.at-b.at)){
+    const k=tasks.find(x=>x.id===e.task);if(!k)continue;
+    if(k.state==='queued')k.since=e.at;
+    if(e.do==='ask'){k.state='asking';k.line='asked you a question';k.q=e.q;k.answers=e.answers;seen('needs');continue}
+    k.state=e.do==='work'?'working':e.do==='merge'?'merging':e.do==='land'?'landed':k.state;k.line=e.line;delete k.q;
+    seen(e.do==='land'?'land':'session');
+  }
+  if(ans)for(const k of tasks)if(asked[k.id]!=null&&k.state==='asking'){k.state='working';k.line='you answered '+ans.pick+': going on';delete k.q}
+  const order=['start','session','needs','land'];
+  return{t,tasks,moments:order.filter(m=>moments.includes(m)),needs:tasks.filter(k=>k.state==='asking'),over:tasks.every(k=>k.state==='landed')};
+}
+/* the sentence a walkthrough step adds while the example run plays: what to look at, or what it waits for */
+function playSay(id,p){
+  if(!['start','session','needs','land'].includes(id))return '';
+  if(!p.moments.includes(id))return id==='needs'?'Wait a moment: an agent is about to ask you something below.':'Wait a moment: it happens below.';
+  const w=p.tasks.filter(k=>k.state==='working'||k.state==='asking');
+  return{start:'This is a recording of a run: no agent starts and no usage is spent.',
+    session:w.length>1?'Two tasks are worked on side by side, each by its own agent: below is what each one does now.':'Below is what its agent does now.',
+    needs:p.needs.length?'An agent asks you here; answer it below, and the rest of the run goes on meanwhile.':'You answered: that task goes on.',
+    land:'A task finished, its tests passed, and it landed on main.'}[id];
+}
+/* the played-back run, drawn under the view: a row per task, its question with answers, and what landed. Each part
+   says which step it shows (data-playat), for the card to point at */
+function playHTML(p){
+  const mm=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+  const word={queued:'queued',working:'working',asking:'needs you',merging:'merging',landed:'landed'};
+  const rows=p.tasks.map(k=>`<div class="playrow"${k.state==='landed'?' data-playat="land"':k.state==='working'?' data-playat="session"':''} data-k="play:${k.id}" data-v="${k.state}"><span class="playdot ${k.state}"></span><b>${k.id}</b> <span class="grow">${E_(k.title)}</span><span class="small">${word[k.state]}${k.state==='queued'?'':' · '+mm(Math.max(0,p.t-k.since))}</span><div class="small playline">${E_(k.line)}</div></div>`).join('');
+  const asks=p.needs.map(k=>`<div class="card need" data-playat="needs" data-k="playask:${k.id}"><div class="small">${k.id} asks you</div><div>${E_(k.q)}</div><div class="btns">${k.answers.map((a,i)=>`<button class="btn${i?'':' pri'}" data-playanswer="${E_(a)}">${E_(a)}</button>`).join('')}</div></div>`).join('');
+  const end=p.over?`<div class="small" data-k="playend">That was a recording: no agent ran. Start run now starts a real run, on your own Claude usage.</div>`:'';
+  return `<div class="card walkplay" data-k="play" data-playat="start"><div class="row"><div class="grow"><b>Example run</b> <span class="small">playback · no usage · ${mm(p.t)}</span></div><button class="btn" data-play="${p.over?'close':'stop'}">${p.over?'Close':'Stop'}</button></div>${rows}${asks}${end}</div>`;
+}

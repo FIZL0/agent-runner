@@ -175,6 +175,10 @@ a chat's message box (inside `.main.term`). A session draws its own text with tt
   (`084-walk.logic.js`) and the terminal UI share: each step has the page's words and the keys' words, and each view shows
   only its own. The TUI draws it as a 'Walkthrough' box above the bottom line, keys as buttons, with ◂ after the pointed
   panel's name; on a small screen only the focused panel shows with it.
+  The example run (F628, `playHTML()`, `.walkplay`): until it was played once, Start run on the example project with no
+  run up plays back a recorded run (`WALK_PLAY`) in a card above the walkthrough's, saying "playback · no usage": a row
+  per task with a state dot and word, its question with one `.pri` answer, and at its end that it was a recording. The
+  Start, A session, Needs you and A merge landing cards point at it, and say "Wait a moment" until their moment comes.
 - **Home** (`homeHTML()`, `homeStart()`, `.talkbig`, `homeChips()`, `.sumrow`, `homeSums()`): the run page's Home, about the person: while no run is up, a Start card at the top (`data-k="start"`: Not running, one `.acc` Start the run, Starting the run… while it starts, or Not started: why with Retry and Discard in its place; it goes once the run is up), and Talk a plain button, so Home has one accent. With a run up, Talk is one full-width `.acc` (`.talkbig`), then the message box with no dictation button, the shortcut chips (`homeChips()`), Needs you, and one card of `.sumrow` rows that open Status and Plan (`homeSums()`).
 - **Badge** (`.n`): a count of what waits on the person, never of anything else. **Dot** (`.bdot`): something
   waits, no count. **Pill** (`.pill`): a state in a word or two. Same words on every page: Running, Paused,
