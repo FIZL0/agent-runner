@@ -156,6 +156,8 @@ function planWords(q,sessions){
 }
 /* F449: Settings' Ask about my settings: the first message, put in the box to edit (the settings kind sends the words as they are) */
 const SETTINGS_ASK='What settings fit how I use this project?\n\nRead `agent-runner guide settings` and `agent-runner settings`, look at the project (its tests, size, recent run log, usage, this machine), and ask me about my use case what you cannot see. Then recommend each change in one line: `[table] key = value`, why, and who it is saved for (this machine or everyone). Make only the changes I say yes to.';
+/* F630: Home's Audit: the first message of a new chat that grills the codebase (guide grill, Grilling the codebase) */
+const AUDIT_ASK='Grill the codebase.\n\nRead `agent-runner guide grill` (its part Grilling the codebase), then read the code and ask me in rounds of numbered questions, each a finding with your recommended answer, through the audit\'s lenses: assumptions, bad calls, clashes, slop. Then queue the fixes I say yes to.';
 /* what the message box sends: the About line, your words, then the attachments' paths on this machine */
 function compose(ctx,text,paths){
   text=String(text||'').trim();
@@ -178,6 +180,6 @@ function sendReq(ctx,to,msg){if(ctx&&ctx.kind==='response')return{name:'response
    concept's new chat view, as the Concepts card's Chat does) */
 function needConcept(tid,concepts){return tid?(concepts||[]).findIndex(c=>(c.concept||c.id)===tid):-1}
 /* F172: the new chat view of a card's Chat, before its first message: its name in S.thread ('+plan:F1'; no session has it) */
-const ctxKey=ctx=>'+'+(ctx.kind==='new'||ctx.kind==='newconcept'||ctx.kind==='settings'?ctx.kind:ctx.kind+':'+ctx.id);
+const ctxKey=ctx=>'+'+(ctx.kind==='new'||ctx.kind==='newconcept'||ctx.kind==='settings'||ctx.kind==='audit'?ctx.kind:ctx.kind+':'+ctx.id);
 /* its message box's placeholder */
 const newPh=ctx=>({new:'Describe the task in your own words',newconcept:'What should the concept show?',report:'What is the problem?'})[ctx&&ctx.kind]||'Write your first message';
