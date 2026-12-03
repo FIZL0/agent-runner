@@ -113,21 +113,3 @@ def goal_lead(g: dict) -> str:
             f'The goals file is {path}: to reword or re-aim this goal, change its "text" there; to split it, add a '
             f'goal for each part (`/goal <text>` in this chat starts one) and then set this one\'s "state" to '
             f'"dropped". Change only goal {g.get("id", "")} unless I say otherwise.')
-
-
-def goal_chat(id: str = '') -> dict:  # noqa: A002 - the page sends {id}
-    """The lead of a new chat about goal `id` (goal_lead), for the page's Chat on a goal."""
-    g = next((x for x in goal.load(_dir()) if x.get('id') == id), None)
-    if g is None:
-        return _said(False, f'No goal {id}')
-    return {**_said(True, ''), 'lead': goal_lead(g), 'goal': goal_view(g, {})}
-
-
-def goal_reword(id: str = '', text: str = '') -> dict:  # noqa: A002
-    if not isinstance(text, str) or not text.strip():
-        return _said(False, 'Say what the goal is')
-    g = goal.mark(_dir(), id, text=text.strip())
-    return _said(True, f'Goal {id} reworded') if g else _said(False, f'No goal {id}')
-
-
-U.ACTIONS.update({'goal_chat': goal_chat, 'goal_reword': goal_reword})

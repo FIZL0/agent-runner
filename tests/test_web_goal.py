@@ -19,7 +19,7 @@ from agent_runner import web_goal as WG  # noqa: E402
 
 
 def test_endpoints_f629(tmp: Path) -> None:
-    for a in ('goal_new', 'goal_list', 'goal_pause', 'goal_resume', 'goal_delete', 'goal_chat', 'goal_reword'):
+    for a in ('goal_new', 'goal_list', 'goal_pause', 'goal_resume', 'goal_delete'):
         check(a in U.ACTIONS and a not in W.WEB_REFUSED, f'{a} is an action the web takes')
     old = S.C
     S.C = SimpleNamespace(notes=lambda *p: tmp.joinpath(*p), done=tmp / 'DONE.md', todo=tmp / 'TODO.md')
@@ -33,13 +33,6 @@ def test_endpoints_f629(tmp: Path) -> None:
         eq(WG.goal_list()['goals'][0]['state'], 'paused', 'paused from the tab')
         WG.goal_resume('G1')
         eq(WG.goal_list()['goals'][0]['state'], 'open', 'resumed')
-        c = WG.goal_chat('G1')
-        check(c['ok'] and 'goal G1' in c['lead'], 'goal_chat gives the lead')
-        eq(WG.goal_chat('G9')['ok'], False, 'no such goal')
-        eq(WG.goal_reword('G1', ' ')['ok'], False, 'empty reword refused')
-        check(WG.goal_reword('G1', 'Make the app start in 1 s')['ok'], 'reworded')
-        eq(WG.goal_list()['goals'][0]['text'], 'Make the app start in 1 s', 'the new words kept')
-        eq(WG.goal_reword('G9', 'x')['ok'], False, 'reword of no goal')
         check(WG.goal_delete('G1')['ok'], 'deleted')
         eq(WG.goal_list()['goals'], [], 'gone from the tab')
     finally:
