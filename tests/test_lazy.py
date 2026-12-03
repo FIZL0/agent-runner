@@ -466,8 +466,33 @@ def test_narrow_window():
     eq(o.get('scrim'), False, 'B971: the scrim closes the drawer')
 
 
+def test_concept_rows_named():
+    """B979: a concept's option rows take their names from its options page; with none, each shows its letter
+    once (never 'A A'); a key hint such as '[h/l]' never shows in a card."""
+    if not shutil.which('node'):
+        return
+    plan = (PAGE / '070-plan.js').read_text(encoding='utf-8')
+    logic = (PAGE / '010-plan.logic.js').read_text(encoding='utf-8')
+    pick = lambda name: re.search(rf'^(?:const|function) {name}\b.*?(?=^(?:const|function|/\*) )', plan, re.S | re.M).group(0)
+    hint = re.search(r'^const noKeyHint=.*$', logic, re.M).group(0)
+    js = ('const isAnswer=k=>k.startsWith("need_ans");' + pick('optLetter') + pick('optShort') + pick('optRows') + hint + '\n' +
+          'const acts=["need_ans0","need_ans1","need_ans2"];'
+          'const named=optRows({acts,answers:[{label:"A"},{label:"B"},{label:"C"}],rows:[{name:"A · Team up",line:"g",rec:true},{name:"B: Race"},{name:"Option C - Mirror"}]});'
+          'const bare=optRows({acts,answers:[{label:"A"},{label:"B (recommended)"},{label:"C"}]});'
+          'console.log(JSON.stringify({named:named.map(r=>r.name),line:named[0].line,bare:bare.map(r=>r.name),rec:bare[1].rec,hint:noKeyHint("Pick one [h/l]"),keep:noKeyHint("Which? [A/B/C]")}))')
+    r = subprocess.run(['node', '-e', js], capture_output=True, text=True)
+    check(r.returncode == 0, 'B979: the option rows run', r.stderr)
+    o = json.loads(r.stdout or '{}')
+    eq(o.get('named'), ['Team up', 'Race', 'Mirror'], 'B979: rows are named from the options page')
+    eq(o.get('line'), 'g', 'B979: a row keeps its grey line')
+    eq(o.get('bare'), ['', '', ''], 'B979: with no names, a row shows just its letter')
+    eq(o.get('rec'), True, 'B979: the recommended mark still holds with no names')
+    eq(o.get('hint'), 'Pick one', 'B979: a key hint never shows in a card')
+    eq(o.get('keep'), 'Which? [A/B/C]', 'B979: an answer bracket is not a key hint')
+
+
 def main() -> int:
-    return report([test_narrow_window, test_first_letter_kept_on_decide, test_d_deletes, test_n_new_chat, test_box_kept_on_popup, test_ui_sheet_opens, test_box_kept_on_decide, test_insert_mode_kept, test_sheets_above_key_bar, test_mode_keys_on_chat, test_terminal_follows_theme, test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
+    return report([test_concept_rows_named, test_narrow_window, test_first_letter_kept_on_decide, test_d_deletes, test_n_new_chat, test_box_kept_on_popup, test_ui_sheet_opens, test_box_kept_on_decide, test_insert_mode_kept, test_sheets_above_key_bar, test_mode_keys_on_chat, test_terminal_follows_theme, test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
 
 
 if __name__ == '__main__':
