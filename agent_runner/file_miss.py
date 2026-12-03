@@ -69,7 +69,15 @@ def load() -> list[dict]:
         text = S.C.notes(FILE).read_text(encoding='utf-8')
     except OSError:
         return []
-    return [json.loads(l) for l in text.splitlines() if l.strip()]
+    rows = []
+    for l in text.splitlines():
+        try:
+            r = json.loads(l)
+        except ValueError:
+            continue
+        if isinstance(r, dict) and isinstance(r.get('unlisted'), list) and isinstance(r.get('unused'), list):
+            rows.append(r)
+    return rows
 
 
 def rate_text(rows: list[dict] | None = None) -> str:

@@ -89,7 +89,7 @@ built). Delete or move none yourself; the answer is carried out as a task. After
 turns memories off for slot, fix and repair sessions.
 - Code and tests nothing uses any more: search for every name before you say so.
 - Waste in run cost (`{runner} cost --days {days}`, `{runner} cost --files --days {days}`): the same file or command read \
-over and over, sessions past the context warning, work done twice. {misses} Name tasks whose `files:` missed a file they \
+over and over, sessions past the context warning, work done twice. {misses} Copy that line into the file under its own heading, and name tasks whose `files:` missed a file they \
 touched (two tasks may clash there) or held files they never touched.
 {lenses}An open task, question or ask counts whatever its age.
 
