@@ -24,6 +24,17 @@ def question(tid: str, where: str = '', minutes: int | None = None) -> str:
     return f'{worked(tid, where, minutes)}{ASK} Cancel {tid}?'
 
 
+def remove_worktree(git, d, tries: int = 5, pause: float = 0.5):
+    """F624: `git worktree remove --force d`, tried again a few times: on Windows a file a dying process still holds
+    open (its session log) keeps the folder from going for a moment. The last try's result."""
+    for i in range(tries):
+        r = git('worktree', 'remove', '--force', str(d))
+        if not r.returncode or i == tries - 1:
+            return r
+        time.sleep(pause * (i + 1))
+    return r
+
+
 def _state(c) -> dict:
     try:
         st = json.loads(c.notes('STATE').read_text(encoding='utf-8'))
@@ -179,7 +190,7 @@ def keep_taken(c, tid: str, d) -> tuple[str, str]:
     wip = ''
     if own and git('branch', wip := free_branch(f'wip/{tid}'), head).returncode:
         return undo(f'{wip} could not be made')
-    if (r := git('worktree', 'remove', '--force', str(d))).returncode:
+    if (r := remove_worktree(git, d)).returncode:
         if wip:
             git('branch', '-D', wip)
         return undo(f'its worktree {d} could not be removed ({r.stderr.strip()})')

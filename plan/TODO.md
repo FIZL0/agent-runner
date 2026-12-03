@@ -38,6 +38,7 @@ What it shows: one recognizer, no retry, no cancel, no lost touch; it started at
 - [ ] **F623** (follow-up, low) Windows: add .gitattributes (plan/** eol=lf), write plan files with newline='\n' (plan_guard, plansync, plan_merge); see plan/audits/windows-paths.md | files: .gitattributes, agent_runner/plan_guard.py
 - [ ] **F624** (follow-up, low) Windows: retry worktree removal and close session logs first (cancel.py, cmds.py); see plan/audits/windows-paths.md | files: agent_runner/cancel.py
 - [ ] **F625** (follow-up, low) Windows: set core.longpaths on worktrees, warn on paths over 260, as_posix in links; see plan/audits/windows-paths.md | files: agent_runner/setting_checks.py
+- [ ] **B977** (follow-up, low) Windows: close a task's session log handles (control.py) before its worktree is removed, and retry removal in cmds.py; see plan/audits/windows-paths.md | files: agent_runner/control.py, agent_runner/cmds.py
 
 ### Parked
 - [ ] **F526** (follow-up, later) Native iPhone and Android apps that connect to runners, built with iFizbox from the person's other project for native liquid glass, notifications, voice and passkey or Face ID sign-in. Parked until the home screen app (push and passkeys) has been used a while. First step when started: read iFizbox, write a plan in docs/research (what is native, how it signs in to a runner, push, App Store review needs such as a demo runner), then split into parts. | files: docs/research/native-apps.md
