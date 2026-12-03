@@ -170,7 +170,7 @@ def test_need_card(tmp: Path) -> None:
     stub = ('globalThis.isAnswer = k => k.startsWith("need_ans"); globalThis.conceptQuestionHTML = (n, b) => `<div class="cframe">${n.frame}</div>` + b;'
             'globalThis.conceptPickHTML = (n, i) => `PICK:${n.id}:${i}:` + ["A","B","C","D"].join("");')
     out = run(tmp, stub + """S.snap = {needs: [{id: 'x'}, {id: 'K9', label: 'CONCEPT', frame: 'concept/K9', acts: ['need_answer1', 'need_answer2', 'need_later']}]};
-      live({...ASK, need: 'K9'}); say(dock); live({...ASK, need: 'B1'}); say(dock);""")
+      live({...ASK, concept: 'K9'}); say(dock); live({...ASK, need: 'c3'}); say(dock);""")
     if out is None:
         return
     check('<div class="cframe">concept/K9</div>PICK:K9:1:ABCD' in out[0][0] and 'data-qchat' in out[0][0], 'the item\'s card, with Chat about this', out[0][0])
