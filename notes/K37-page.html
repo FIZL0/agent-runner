@@ -1,0 +1,42 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>K37 Watchers: options</title>
+<style>
+:root{--bg:#fff;--surface:#f6f6f4;--fg:#1d1d1b;--muted:#6b6b66;--line:#e2e2dd;--accent:#c96442;--onaccent:#fff;--ok:#2e7d4f;--warn:#b7791f}
+@media(prefers-color-scheme:dark){:root{--bg:#1f1e1d;--surface:#2a2928;--fg:#eceae6;--muted:#a3a19c;--line:#3a3937;--accent:#d97757;--ok:#5fb37f;--warn:#e0a84a}}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif;margin:0;padding:16px;max-width:720px;margin:auto}
+h1,h2{font-family:Georgia,serif;font-weight:600}h1{font-size:24px}h2{font-size:18px;margin-top:28px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 16px;margin:12px 0}
+.small{font-size:13px;color:var(--muted)}.mock{border-radius:10px;border:1px solid var(--line);padding:10px;background:var(--bg);margin:8px 0}
+.row{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}
+.pill{font-size:12px;border-radius:999px;padding:2px 8px;border:1px solid var(--line)}.on{color:var(--ok)}.ps{color:var(--warn)}
+.btn{display:inline-block;min-height:44px;line-height:44px;padding:0 16px;border-radius:10px;background:var(--accent);color:var(--onaccent);text-decoration:none;font-weight:600}
+.sb{display:inline-block;font-size:13px;border:1px solid var(--line);border-radius:8px;padding:2px 8px;margin-right:4px}
+code{font-size:12px;word-break:break-all;user-select:all}
+</style></head><body>
+<h1>Watchers: something that checks on a schedule and acts</h1>
+<h1>Watchers: one kind, three modes</h1>
+<p class="small">K37, revised as asked: the three options are combined. Every watcher has a <b>mode</b>. It lives in the Goals tab beside goals, with the same buttons: Pause/Resume, Delete, Chat. When you tell a chat "wait for X and do Y" or "tell me when X", the chat files a watcher (<code>run watch add</code>) in any mode, instead of saying it cannot watch. The list is new, so the picture is a mock-up in the run page's style.</p>
+
+<div class="mock"><div class="small">Goals tab · Watchers · 3</div>
+<div class="row"><b style="flex:1">When CI on main goes red → queue a bug fix</b><span class="pill">check → agent</span><span class="pill on">10 min</span></div>
+<div class="small">Last check 4 min ago: green · 0 agent sessions today (cap 3)</div>
+<div style="margin:6px 0"><span class="sb">Pause</span><span class="sb">Delete</span><span class="sb">Chat</span></div>
+<div class="row"><b style="flex:1">Tell me when issue #212 gets a reply</b><span class="pill">check only</span><span class="pill on">15 min</span></div>
+<div class="row"><b style="flex:1">Read the nightly log, fix what looks wrong</b><span class="pill">agent on timer</span><span class="pill ps">Paused · cap reached</span></div>
+</div>
+
+<h2>What every watcher has</h2>
+<div class="card"><b>mode</b> · <b>check</b> (what to read: <code>check:NAME</code>, <code>reply:</code>, <code>date:</code>, new <code>url:</code>, <code>ci:</code>) · <b>every</b> (how often) · <b>then</b> (queue a task, notify under Needs you, run a step, or "decide": an agent session) · <b>stop</b> (once, or keep going) · <b>cap</b> (agent sessions per day; pauses the watcher when reached). Kept in the run's notes like goals (<code>watchers.json</code>).</div>
+
+<h2>The three modes</h2>
+<div class="card"><b>Check only</b>: the until checks' round reads the check and does <i>then</i> directly. Never calls a model; free. Good for one a chat wrote ("tell me when the reply comes").</div>
+<div class="card"><b>Check → agent</b> (the default): the free check runs every tick; only when it fires does one agent session read what changed and act. The cap counts only those sessions.</div>
+<div class="card"><b>Agent on timer</b>: an agent session runs every tick with the watcher's words, for what no check can read ("the log looks wrong"). Takes a slot each tick; the cap is required.</div>
+<p class="small">A chat picks the mode: check only when the wish is a plain check, check → agent when acting needs judgment, agent on timer only when no check can be written. You can change the mode from the watcher's Chat.</p>
+
+<h2>Files and relations</h2>
+<p class="small">New <code>watch.py</code>, <code>web_watch.py</code>, a page part after 079-home-goal.js; until.py (url:, ci: kinds); the chat brief (file watchers, don't refuse); a "watcher" session start reusing the chat/session code; usage view counts watcher sessions. issues_watch stays as it is (later a built-in check → agent watcher). Goals stay goals: a goal is work to reach, a watcher is a condition to wait on.</p>
+<p><b>Build order:</b> check only first (useful alone), then check → agent, then agent on timer with the cap. <b>Trade-off:</b> three paths to test and a mode to explain, in exchange for paying for an agent only where it is worth it.</p>
+
+<div class="card"><a class="btn" href="https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K37&k=ZAllUPplHlHD92fktFx2JS_h&o=A" target="_blank">Pick: watchers with three modes</a><br><code>https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K37&amp;k=ZAllUPplHlHD92fktFx2JS_h&amp;o=A</code></div>
+</body></html>
