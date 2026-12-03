@@ -40,6 +40,7 @@ from agent_runner import stall_act  # noqa: E402  (B907)
 from agent_runner.slots import worktree  # noqa: E402  (F500)
 from agent_runner.teardown import close_page, end_own, PAGE, RUN_LOCK, wait_last_run
 from agent_runner.watch import (_account, known_usage, api_down, auto_upgrade, code_start, context_over, cut_off, drop_session_tmp,
+    LATEST_SAID,
     end_orphans, memory_watch, queue_cut_off, queue_resume, ask_restart, restart_if_upgraded, resumes, RESUMES_MAX, stalled,
     START_TRIES, state_line, stats, stop_hook, stop_waiter, sweep_tmp, update_watch, upgrade, usage_pct, watch_code, weekly)
 from agent_runner.join import EDITED, EDITS_POLL, ELSEWHERE, REMIND_EVERY, TASK_SID, WAITING
@@ -236,7 +237,7 @@ def write_state(running: dict, held=()) -> None:
                                    'spend': {n: SPENT[n] for n in work if n in SPENT},  # F103
                                    'tried': sorted(TRIED[0]),  # B968
                                    'idle': IDLE[0], 'paused': PAUSED[0], 'stopping': stopping(),
-                                   'forced': FORCED[0], 'power': POWER, 'suspend_failed': SUSPEND_FAILED[0], 'version': run_version(),
+                                   'forced': FORCED[0], 'power': POWER, 'suspend_failed': SUSPEND_FAILED[0], 'version': run_version(), 'latest': LATEST_SAID[0],  # F635
                                    'agent_problem': agent_problem(C), 'no_settings': bool(no_settings(C))}),  # B764b, F178
                        encoding='utf-8')
         from agent_runner.state_file import put_in_place

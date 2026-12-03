@@ -182,6 +182,29 @@ def test_windows_exe_upgrade() -> None:
             check(not old.exists() and exe.exists(), 'a stale .old is deleted on start')
 
 
+
+
+def test_update_notice_once() -> None:
+    """F635: a newer LATEST sets the status line and pushes once per version, across restarts too."""
+    from agent_runner import web_push
+    with tempfile.TemporaryDirectory() as d:
+        sent = []
+        resp = mock.Mock()
+        resp.read.return_value = b"__version__ = '999.0.0'\n"
+        with mock.patch('urllib.request.urlopen', lambda *a, **k: resp), \
+                mock.patch.object(W, 'C', mock.Mock(notes=lambda name='': Path(d) / name)), \
+                mock.patch.object(W, 'banner', lambda *a, **k: None), \
+                mock.patch.object(web_push, 'notify', lambda line, paths: sent.append(line)), \
+                mock.patch.object(W, 'stopping', lambda: False), \
+                mock.patch.object(W, 'LATEST_SAID', ['']):
+            W.update_notice()
+            check('agent-runner 999.0.0 is out' in W.state_line(), 'the status line says it')
+            W.update_notice()
+            W.LATEST_SAID[0] = ''  # a restarted run
+            W.update_notice()
+            eq(len(sent), 1, 'one push per version')
+
+
 if __name__ == '__main__':
     sys.exit(report([test_by_file, test_breaking, test_claude_login, test_upgrade_at_start,
-                     test_windows_exe_upgrade]))
+                     test_windows_exe_upgrade, test_update_notice_once]))

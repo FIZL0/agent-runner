@@ -861,6 +861,28 @@ def update_notice() -> None:
         then = ('the run restarts on it by itself' if own and not plat.WINDOWS and not breaking(__version__, latest)
                 else 'then read CHANGELOG.md and restart the run')
         banner(f'agent-runner {latest} is out', f'this run is {__version__}. To upgrade: {how}; {then}.', '42')
+        update_push(latest, __version__)
+
+
+UPDATE_PUSHED = 'UPDATE_PUSHED'  # F635: the notes file naming the newer version already pushed, kept across restarts
+
+
+def update_push(latest: str, have: str) -> bool:
+    """F635: one push to the home screen app per newer version, even across the run's restarts. True when sent."""
+    f = C.notes(UPDATE_PUSHED)
+    try:
+        if f.read_text(encoding='utf-8').strip() == latest:
+            return False
+    except OSError:
+        pass
+    try:
+        f.write_text(latest, encoding='utf-8')
+        from agent_runner import web_push
+        web_push.notify(f'agent-runner {latest} is out (this run is {have}): upgrade from the run page or with `u`.',
+                        [C.notes(web_push.FILE)])
+    except Exception as e:  # noqa: BLE001 - a push never stops the run
+        log(f'could not push the update notice ({e})')
+    return True
 
 
 BREAKING_MINORS = ((0, 60),)  # C28: 0.x minors a run cannot restart across (0.60.0 dropped tmux: no adopting)
