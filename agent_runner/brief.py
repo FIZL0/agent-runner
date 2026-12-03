@@ -252,7 +252,7 @@ def prompt_for(tid: str, n: int, slots: int, cwd: Path, branch: str, model: str 
     elif not C.pr and not P.concept(tid):  # F634: the pitch file on every run, for the Landed card
         policies.append(SUMMARY_PROMPT.format(path=C.notes('pitches', f'{tid}.json')))
     if C.pr:  # F419
-        policies.append(PR_PROMPT.format(path=C.notes('pitches', f'{tid}.json')))
+        policies.append(PR_PROMPT.format(path=C.notes('pitches', f'{tid}.json')) + DECISIONS)
     if P.concept(tid):
         prompt = f'{prompt.rstrip()}\n\n' + CONCEPT_PROMPT.format(runner=C.command, tid=tid)
     elif audit.is_audit(tid, P.lines(plan_at(cwd) / 'TODO.md')):  # F417
