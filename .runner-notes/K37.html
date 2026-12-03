@@ -1,0 +1,49 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>K37 Watchers: options</title>
+<style>
+:root{--bg:#fff;--surface:#f6f6f4;--fg:#1d1d1b;--muted:#6b6b66;--line:#e2e2dd;--accent:#c96442;--onaccent:#fff;--ok:#2e7d4f;--warn:#b7791f}
+@media(prefers-color-scheme:dark){:root{--bg:#1f1e1d;--surface:#2a2928;--fg:#eceae6;--muted:#a3a19c;--line:#3a3937;--accent:#d97757;--ok:#5fb37f;--warn:#e0a84a}}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif;margin:0;padding:16px;max-width:720px;margin:auto}
+h1,h2{font-family:Georgia,serif;font-weight:600}h1{font-size:24px}h2{font-size:18px;margin-top:28px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 16px;margin:12px 0}
+.small{font-size:13px;color:var(--muted)}.mock{border-radius:10px;border:1px solid var(--line);padding:10px;background:var(--bg);margin:8px 0}
+.row{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}
+.pill{font-size:12px;border-radius:999px;padding:2px 8px;border:1px solid var(--line)}.on{color:var(--ok)}.ps{color:var(--warn)}
+.btn{display:inline-block;min-height:44px;line-height:44px;padding:0 16px;border-radius:10px;background:var(--accent);color:var(--onaccent);text-decoration:none;font-weight:600}
+.sb{display:inline-block;font-size:13px;border:1px solid var(--line);border-radius:8px;padding:2px 8px;margin-right:4px}
+code{font-size:12px;word-break:break-all;user-select:all}
+</style></head><body>
+<h1>Watchers: something that checks on a schedule and acts</h1>
+<p class="small">K37. A watcher lives in the Goals tab beside goals, with the same rows: Pause/Resume, Delete, Chat. When you tell a chat "wait for X and do Y" or "tell me when X", the chat files a watcher (<code>run watch add</code>) instead of saying it cannot watch. The watcher list is new, so the pictures below are mock-ups in the run page's style.</p>
+
+<div class="mock"><div class="small">Goals tab · Watchers · 2</div>
+<div class="row"><b style="flex:1">When CI on main goes red → queue a B task</b><span class="pill on">every 10 min</span></div>
+<div class="small">Last check 4 min ago: green · 0 actions today</div>
+<div style="margin:6px 0"><span class="sb">Pause</span><span class="sb">Delete</span><span class="sb">Chat</span></div>
+<div class="row"><b style="flex:1">Tell me when issue #212 gets a reply</b><span class="pill ps">Paused</span></div>
+</div>
+
+<p>What runs it, and how often, is the same in all three: <b>check</b> (what to read), <b>every</b> (how often), <b>then</b> (queue a task, notify under Needs you, or run a step), <b>stop</b> (once, or keep going), kept in the run's notes like goals (<code>watchers.json</code>). Where they differ: <b>who reads the check</b>.</p>
+
+<h2>A · Checks only (no agent)</h2>
+<div class="card">A watcher is an until check (<code>check:NAME</code>, <code>reply:O/R#N</code>, <code>date:</code>, plus new <code>url:</code> and <code>ci:</code>) with an action. The until checks' own round (<code>until_watch.py</code>) reads it, so it never calls a model.
+<p class="small">Files: new <code>watch.py</code>, <code>web_watch.py</code>, page part after 079-home-goal.js; until.py (2 new kinds); chat brief line.</p>
+<p><b>+</b> Free, steady, uses code that already works. <b>−</b> Only what a check can read: "the log looks wrong" or "the issue asks something I can answer" can't be read this way.</p></div>
+
+<h2>B · Agent on a timer</h2>
+<div class="card">Each tick starts a short agent session with the watcher's words ("look at the nightly log; if it failed, queue a fix"). It takes a slot. A cost cap per watcher (sessions per day) pauses it when the cap is reached.
+<p class="small">Files: new <code>watch.py</code>, <code>web_watch.py</code>, page part; slots/sched (a watcher kind of session); usage view.</p>
+<p><b>+</b> Can watch anything a person can describe. <b>−</b> Spends tokens and slots every tick even when nothing changed; slower, and its answers can vary.</p></div>
+
+<h2>C · Check first, agent only when it fires (recommended)</h2>
+<div class="card">The cheap check from A runs on the schedule. When it passes (something changed), the action runs: queue a task or notify directly, or, if the watcher says "decide", one agent session reads what changed and acts. The cost cap counts only these sessions. A watcher with no check that can read it (a vague "watch the log") gets a <code>check:</code> written for it by the chat, as tasks waiting on <code>--until</code> do today.
+<p class="small">Files: as A, plus a small "on fire" session start reusing the chat/session code; issues_watch stays as it is (later it can become a built-in watcher).</p>
+<p><b>+</b> Free while nothing happens, smart when something does; builds on until checks and goals. <b>−</b> Two paths to build and test; the chat must turn a vague wish into a check.</p></div>
+
+<h2>Recommendation: C</h2>
+<p>Most "wait for X" wishes (CI, a reply, a URL, a date) are checks the runner already reads for free; an agent is worth paying for only once something changed. Build A's part first (it's useful alone), then the "decide" step.</p>
+
+<div class="card"><a class="btn" href="https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K37&k=ZAllUPplHlHD92fktFx2JS_h&o=A" target="_blank">Pick A</a><br><code>https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K37&amp;k=ZAllUPplHlHD92fktFx2JS_h&amp;o=A</code></div>
+<div class="card"><a class="btn" href="https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K37&k=ZAllUPplHlHD92fktFx2JS_h&o=B" target="_blank">Pick B</a><br><code>https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K37&amp;k=ZAllUPplHlHD92fktFx2JS_h&amp;o=B</code></div>
+<div class="card"><a class="btn" href="https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K37&k=ZAllUPplHlHD92fktFx2JS_h&o=C" target="_blank">Pick C (recommended)</a><br><code>https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K37&amp;k=ZAllUPplHlHD92fktFx2JS_h&amp;o=C</code></div>
+</body></html>
