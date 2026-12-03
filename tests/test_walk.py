@@ -73,5 +73,22 @@ def test_where(tmp: Path) -> None:
     eq(W.of(tmp / 'other', tmp / 'other'), None, 'not in another project')
 
 
+def test_recording() -> None:
+    print('F628: the played-back run follows the example project')
+    rec = W.recording()
+    todo = (D.source() / 'plan' / 'TODO.md').read_text(encoding='utf-8')
+    for tid, title in rec['tasks'].items():
+        line = next((l for l in todo.splitlines() if f'- [ ] **{tid}**' in l), '')
+        check(line and 'after:' not in line, f'{tid}: an open task of the example, ready to start', line)
+    files = [set(next(l for l in todo.splitlines() if f'**{t}**' in l).split('files: ')[1].split(' |')[0].split(', '))
+             for t in rec['tasks']]
+    check(not files[0] & files[1], 'they share no files, so they run side by side', files)
+    for t in rec['tasks']:
+        dos = [e['do'] for e in rec['events'] if e['task'] == t]
+        eq(dos[-2:], ['merge', 'land'], f'{t}: ends merged and landed')
+    eq(sum(e['do'] == 'ask' for e in rec['events']), 1, 'one question for the person')
+    check(all(e['task'] in rec['tasks'] for e in rec['events']), 'every event is one of its tasks')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_steps, in_tmp(test_kept), in_tmp(test_where)]))
+    raise SystemExit(report([test_steps, in_tmp(test_kept), in_tmp(test_where), test_recording]))
