@@ -45,7 +45,7 @@ def goal_new(text: str = '') -> dict:
 def goal_list() -> dict:
     titles = _titles()
     return {'ok': True, 'code': 0, 'out': '', 'argv': [],
-            'goals': [{**goal_view(g, titles), 'state': g.get('state', 'open')} for g in goal.listed_goals(_dir())]}
+            'goals': [{**goal_view(g, titles), 'state': g.get('state', 'open'), 'lead': goal_lead(g)} for g in goal.listed_goals(_dir())]}
 
 
 # --- F622: Pause, Resume and Delete on each goal ----------------------------------------------------------------
@@ -99,3 +99,17 @@ def goal_delete(id: str = '') -> dict:  # noqa: A002
 
 U.ACTIONS.update({'goal_new': goal_new, 'goal_list': goal_list,
                   'goal_pause': goal_pause, 'goal_resume': goal_resume, 'goal_delete': goal_delete})
+
+
+# --- F629: the Goals tab: each goal's chat, and rewording a goal -----------------------------------------------
+
+def goal_lead(g: dict) -> str:
+    """The first lines of a goal's chat: which goal it is about, its state and tasks, and how the control session
+    changes it (reword, split, re-aim) in the goals file."""
+    tasks = goal.task_ids(g)
+    path = goal.goals_path(_dir())
+    return (f'About goal {g.get("id", "")} ("{g.get("text", "")}"), {g.get("state", "open")}'
+            + (f', its tasks: {", ".join(tasks)}' if tasks else ', no tasks yet') + '.\n'
+            f'The goals file is {path}: to reword or re-aim this goal, change its "text" there; to split it, add a '
+            f'goal for each part (`/goal <text>` in this chat starts one) and then set this one\'s "state" to '
+            f'"dropped". Change only goal {g.get("id", "")} unless I say otherwise.')
