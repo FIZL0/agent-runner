@@ -570,6 +570,19 @@ def usage_fetch_file() -> Path:
     return usage_file('x').with_name('usage-fetch.json')
 
 
+def usage_lock(path: Path, wait: float = 30.0):
+    """Wait (up to `wait` s) for the exclusive lock on `path`, on every platform (plat.lock); the open
+    file holds it, or None when it could not be had: the fetch then goes on without it."""
+    end = time.monotonic() + wait
+    while True:
+        try:
+            if (f := plat.lock(path)) or time.monotonic() >= end:
+                return f
+        except OSError:
+            return None
+        time.sleep(0.1)
+
+
 def usage_backoff(fails: int, retry_after: float | None) -> float:
     """B848b: how long to wait after the `fails`-th 429 in a row; Retry-After 0 (or none) counts as none."""
     wait = min(USAGE_EVERY * 2 ** max(fails - 1, 0), USAGE_BACKOFF_MAX)
@@ -594,17 +607,14 @@ def account_usage() -> dict | None:
     keeps the last good reading (B848a); None when there never was one: "don't cap"."""
     if time.time() - _account[0] < USAGE_EVERY:
         return _account[1]
-    import fcntl
     import urllib.error
     sf = usage_fetch_file()
     try:
         sf.parent.mkdir(parents=True, exist_ok=True)
-        lock = open(sf.with_name('usage-fetch.lock'), 'a')
     except OSError:
-        lock = None
+        pass
+    lock = usage_lock(sf.with_name('usage-fetch.lock'))
     try:
-        if lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
         try:
             st = json.loads(sf.read_text(encoding='utf-8'))
             st = st if isinstance(st, dict) else {}
@@ -684,7 +694,6 @@ def login_usage(cfg: str) -> dict | None:
     had = _login_usage.get(cfg)
     if had and time.time() - had[0] < USAGE_EVERY:
         return had[1]
-    import fcntl
     import urllib.error
     sf = usage_fetch_file().with_name(f'usage-fetch-{login}.json')
     kept = usage_file(login)
@@ -696,13 +705,11 @@ def login_usage(cfg: str) -> dict | None:
             return live_windows(had[1]) if had else None
     try:
         sf.parent.mkdir(parents=True, exist_ok=True)
-        lock = open(sf.with_name(f'usage-fetch-{login}.lock'), 'a')
     except OSError:
-        lock = None
+        pass
+    lock = usage_lock(sf.with_name(f'usage-fetch-{login}.lock'))
     got = None
     try:
-        if lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
         try:
             st = json.loads(sf.read_text(encoding='utf-8'))
             st = st if isinstance(st, dict) else {}

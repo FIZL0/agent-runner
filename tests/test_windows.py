@@ -525,12 +525,26 @@ def test_link_junction(tmp: Path):
         check(not plat.relink_dir(src, other) and other.is_symlink(), 'off Windows a symlink stays')
 
 
+def test_usage_lock(tmp: Path) -> None:
+    """B975: the usage fetch takes its lock through plat.lock, so it works where there is no fcntl."""
+    from agent_runner import watch
+    check('fcntl' not in (ROOT / 'agent_runner' / 'watch.py').read_text(encoding='utf-8'), 'watch.py uses no fcntl')
+    p = tmp / 'usage-fetch.lock'
+    held = watch.usage_lock(p)
+    check(held is not None, 'the usage lock is taken')
+    check(watch.usage_lock(p, wait=0.3) is None, 'a held usage lock is not taken twice')
+    held.close()
+    again = watch.usage_lock(p, wait=1)
+    check(again is not None, 'a freed usage lock is taken again')
+    again.close()
+
+
 def main() -> int:
     tmp = Path(tempfile.mkdtemp(prefix='agent-runner-windows-'))
     repo = make_repo(tmp)
     return report([lambda: test_shim_once(repo, tmp), lambda: test_utf8_merge(tmp), lambda: test_run_log_utf8(repo),
                    lambda: test_ci_workflow(tmp), lambda: test_bash_beside_git(tmp),
-                   lambda: test_attach_logged(repo), lambda: test_link_junction(tmp),
+                   lambda: test_attach_logged(repo), lambda: test_link_junction(tmp), lambda: test_usage_lock(tmp),
                    lambda: test_no_conpty(repo, tmp), lambda: test_conpty(tmp), lambda: test_conpty_attach(tmp),
                    lambda: test_attach_console(tmp), lambda: test_conpty_slot(repo, tmp)])
 
