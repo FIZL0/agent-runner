@@ -46,7 +46,7 @@ def ensure_line(tid: str, wt_todo: Path, merge, main_todo: Path | None = None) -
             return False
         text = wt_todo.read_text(encoding='utf-8')
         wt_todo.write_text(text + ('' if not text or text.endswith('\n') else '\n') + line.rstrip('\n') + '\n',
-                           encoding='utf-8')
+                           encoding='utf-8', newline='\n')
     except OSError:
         return False
     return box_of(wt_todo, tid) is not None
