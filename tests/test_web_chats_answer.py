@@ -164,5 +164,35 @@ def test_option_queue_f192d1(tmp: Path) -> None:
     check('queued 2 tasks' in lines[0]['text'] and 'wide board' in lines[0]['text'], 'it says what was queued', lines)
 
 
+def test_queue_answer_harness_b983(tmp: Path) -> None:
+    """B983: a DECIDE answered by a tap in a harness (non-Claude) chat: its feed holds the 'queued 1 task' line (the
+    chat's last line on the page) and the chat's badge (needs_reply) and its question are cleared."""
+    from agent_runner import control_harness, option_tasks, slots
+    from agent_runner import plan as P
+    fake_repo(tmp)
+    q = 'Should the run count file misses?'
+    option_tasks.store(q, {'Yes, queue the file-miss count': [['F', 'count file misses', '--files', 'a.py']]}, 'q1')
+    tr = tmp / 'harness.jsonl'
+    said = f'DECIDE: {q} [Yes, queue the file-miss count / No]'
+    tr.write_text(json.dumps({'type': 'user', 'message': {'role': 'user', 'content': 'go'}}) + '\n' + json.dumps(
+        {'type': 'assistant', 'message': {'role': 'assistant', 'content': [{'type': 'text', 'text': said}]}}) + '\n')
+    with mock.patch.object(slots, 'transcript', lambda sid: str(tr)), \
+            mock.patch.object(control_harness, 'chat_model', lambda sid: 'copilot:gpt-5'), \
+            mock.patch.object(U, 'session_sid', lambda n: 'h1'), \
+            mock.patch.object(P, 'main', lambda a: 0):
+        before = U.chat_state(5, 'h1')
+        r = U.option_queue('c5', q, 'Yes, queue the file-miss count')
+        os.utime(tr, (time.time() - 60, time.time() - 60))
+        after = U.chat_state(5, 'h1')
+        f = U.feed('c5')
+    eq(before.get('needs_reply'), True, 'the DECIDE needs a reply before the tap')
+    eq(r['ok'], True, f'the tap queues: {r}')
+    check(any('queued 1 task' in e['text'] for e in f['entries']), "the feed has the 'queued 1 task' line", f)
+    eq((after['needs_reply'], 'question' in after), (False, False), 'the badge and question are cleared')
+    out = logic_js([['chatLast', f['entries'], False]])
+    check('queued 1 task' in (out[0] or ''), "the chat's last line is the queued line", out)
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_answer_button_b138), in_tmp(test_pick_f138), in_tmp(test_option_queue_f192d1)]))
+    raise SystemExit(report([in_tmp(test_answer_button_b138), in_tmp(test_pick_f138), in_tmp(test_option_queue_f192d1),
+                             in_tmp(test_queue_answer_harness_b983)]))
