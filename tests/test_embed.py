@@ -148,6 +148,9 @@ def test_flow():
         eq(s, 403, 'a key opens its own task only')
         req(p, 'POST', '/embed/task/B3/review?k=' + key2, {'verdict': 'drop'})
         eq(fake.dropped, ['B3'], 'drop drops a queued task')
+        req(p, 'POST', f'/embed/approve?t={TOKEN}', {'origin': SITE, 'repo': 'git@github.com:acme/other.git'},
+            {'Content-Type': 'application/json'})
+        eq(req(p, 'POST', '/embed/task', add, {'Origin': SITE})[0], 403, 'a site approved for one repo adds to no other')
     finally:
         srv.shutdown()
         embed.RUN[0] = None

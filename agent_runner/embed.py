@@ -263,8 +263,13 @@ def route(h, method: str, path: str) -> bool:
         if not ok_origin:
             _send(h, 403, {'ok': False, 'out': 'connect this site to your runner first'}, origin)
             return True
-        if not same_repo(r.root(), str(b.get('repo') or (q.get('repo') or [''])[0])):
+        repo = str(b.get('repo') or (q.get('repo') or [''])[0])
+        if not same_repo(r.root(), repo):
             _send(h, 404, {'ok': False, 'out': 'this runner has no such repo'}, ok_origin)
+            return True
+        given = load(store)['sites'][ok_origin].get('repo') or ''
+        if given and norm_repo(given) != norm_repo(repo):  # the site was approved for another repo
+            _send(h, 403, {'ok': False, 'out': 'this site was approved for another repo'}, ok_origin)
             return True
         text = ' '.join(str(b.get('text') or '').split())[:2000]
         kind = str(b.get('kind') or 'F').upper()
@@ -296,7 +301,7 @@ def route(h, method: str, path: str) -> bool:
         _send(h, 403, {'ok': False, 'out': 'no such task, or its key is wrong'})
         return True
     if part == '' and method == 'GET':
-        _send(h, 200, task_page(tid), ctype='text/html; charset=utf-8', frame=frame)
+        _send(h, 200, task_page(tid, frame), ctype='text/html; charset=utf-8', frame=frame)
         return True
     if part == '/state' and method == 'GET':
         st = task_state(*r.lines(), tid)
@@ -366,7 +371,7 @@ if(n)n.onclick=()=>{{tell(false);window.close();}};
 </script></body></html>"""
 
 
-def task_page(tid: str) -> str:
+def task_page(tid: str, site: str) -> str:
     t = html.escape(tid)
     return f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>{t}</title><style>{CSS}</style></head><body>
@@ -380,7 +385,7 @@ def task_page(tid: str) -> str:
 <script>
 const WORDS={{queued:'Queued',running:'Running',finished:'Finished',dropped:'Dropped',gone:'Not in the plan'}};
 const k=location.search;let timer;
-function tell(m){{parent.postMessage({{runner:'task',...m}},'*');}}
+function tell(m){{parent.postMessage({{runner:'task',...m}},{json.dumps(site)});}}
 async function poll(){{try{{const r=await fetch('{t}/state'+k);const d=await r.json();
 const st=document.getElementById('st');st.textContent=WORDS[d.state]||d.state;st.className='state '+d.state;
 document.getElementById('title').textContent=d.title;
