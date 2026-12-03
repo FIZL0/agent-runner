@@ -41,6 +41,9 @@ What it shows: one recognizer, no retry, no cancel, no lost touch; it started at
 - [ ] **T41** (follow-up, normal) Goal G1: add a test that scans agent_runner for POSIX-only calls (fcntl, pty, termios, os.killpg, os.getuid, /tmp, /dev/null) outside a plat.WINDOWS guard, so new ones fail the gate | files: tests/test_windows_posix_scan.py
 - [ ] **D16** (follow-up, normal) Goal G1: write a Windows setup and known-limits section in docs/SETUP.md (Python, git, bash path, Claude CLI, ConPTY 1809, no auto-restart on upgrade) | files: docs/SETUP.md
 - [ ] **R28** (follow-up, normal) Goal G1: audit paths on Windows (long paths over 260, CRLF in plan/TODO.md and git autocrlf, backslashes in worktree links, file locks on open logs blocking worktree removal) and queue fixes | files: plan/audits/windows-paths.md
+- [ ] **F623** (follow-up, low) Windows: add .gitattributes (plan/** eol=lf), write plan files with newline='\n' (plan_guard, plansync, plan_merge); see plan/audits/windows-paths.md | files: .gitattributes, agent_runner/plan_guard.py
+- [ ] **F624** (follow-up, low) Windows: retry worktree removal and close session logs first (cancel.py, cmds.py); see plan/audits/windows-paths.md | files: agent_runner/cancel.py
+- [ ] **F625** (follow-up, low) Windows: set core.longpaths on worktrees, warn on paths over 260, as_posix in links; see plan/audits/windows-paths.md | files: agent_runner/setting_checks.py
 
 ### Parked
 - [ ] **F526** (follow-up, later) Native iPhone and Android apps that connect to runners, built with iFizbox from the person's other project for native liquid glass, notifications, voice and passkey or Face ID sign-in. Parked until the home screen app (push and passkeys) has been used a while. First step when started: read iFizbox, write a plan in docs/research (what is native, how it signs in to a runner, push, App Store review needs such as a demo runner), then split into parts. | files: docs/research/native-apps.md
