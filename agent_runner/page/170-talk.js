@@ -70,8 +70,9 @@ function micAlertDraw(why){
   const a=mic&&tabStore.get(TM_KEY)!=='type'?micAlert(why,TK.perm||'',TK.state==='listening',!!(TK.ear&&TK.ear.on&&!micOpening(TK.rec)),TK.note):null;
   TK.micSeen=TK.micSeen||[];
   if(!micNoteShows(a,TK.micSeen)||!box){if(el)el.hidden=true;return}
-  if(!el||el.parentNode!==box){if(el)el.remove();el=document.createElement('button');el.type='button';el.id='micalert';el.className='micalert small v-bad';el.setAttribute('role','alert');el.setAttribute('aria-label','Dismiss');
+  if(!el||el.parentNode!==box){if(el)el.remove();el=document.createElement('button');el.type='button';el.id='micalert';el.className='micalert small v-bad';el.setAttribute('role','alert');el.title='Tap to dismiss';
     el.onclick=()=>{if(el.dataset.key)TK.micSeen.push(el.dataset.key);el.hidden=true};box.insertBefore(el,box.querySelector('.talkrow'))}
-  if(el.dataset.key!==a.key){el.dataset.key=a.key;clearTimeout(TK.micNoteT);const k=a.key;TK.micNoteT=setTimeout(()=>{TK.micSeen.push(k);const e=$('micalert');if(e&&e.dataset.key===k)e.hidden=true},MIC_NOTE_MS)}
+  el.dataset.key=a.key;
+  if(TK.micNoteKey!==a.key){TK.micNoteKey=a.key;clearTimeout(TK.micNoteT);const k=a.key;TK.micNoteT=setTimeout(()=>{TK.micSeen.push(k);TK.micNoteKey='';const e=$('micalert');if(e&&e.dataset.key===k)e.hidden=true},MIC_NOTE_MS)}
   el.hidden=false;setHTML(el,`<b>${esc(a.head)}</b> ${esc(a.text)}`);
 }
