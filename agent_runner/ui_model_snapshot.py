@@ -52,6 +52,9 @@ def chat_state(n: int, sid: str) -> dict:
                    renamed=renamed, title=name or (st.get('title') or '' if renamed else ''))
         if st.get('last') == 'claude':
             out['needs_reply'] = bool(K.decide_question(st['text']) or K.open_question(st['text'], K.control_cfg()['open']))
+        if out['needs_reply'] and queue_answered(f'c{n}', out['at']):  # B983: a tap answered it (a queued line)
+            out['needs_reply'] = False
+            out.pop('question', None)
     except Exception:  # noqa: BLE001 - a nicety of the row: a missing transcript or backend leaves it plain
         pass
     return out

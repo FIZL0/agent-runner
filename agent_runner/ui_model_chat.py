@@ -512,6 +512,15 @@ def queued_lines(name: str) -> list[dict]:
     return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
 
 
+def queue_answered(name: str, at: float) -> bool:
+    """B983: a tap queued an option in chat `name` (`option_queue`) at or after its last activity `at` (epoch s): its
+    question is answered, so it needs no reply, though nothing was sent to the session (any agent, harness too)."""
+    try:
+        return any(float(r.get('at') or 0) >= float(at or 0) for r in queued_lines(name)) if S.C else False
+    except (TypeError, ValueError):
+        return False
+
+
 def option_queue(chat: str, question: str, option: str) -> dict:
     """F192d1: queue `option`'s stored tasks of `question` in chat `chat` at once (`option_tasks.queue`, once only)
     and add one chat line saying what was queued; nothing is sent to Claude. Not ok when none were stored or they were
