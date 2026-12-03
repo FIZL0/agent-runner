@@ -39,7 +39,6 @@ What it shows: one recognizer, no retry, no cancel, no lost touch; it started at
 - [ ] **B976** (follow-up, normal) Goal G1: the Tools page terminal (tools_terminal._spawn) imports pty and uses SHELL and /dev/null, which Windows lacks: use a ConPTY or say plainly it is not offered on Windows | files: agent_runner/tools_terminal.py, tests/test_tools_terminal.py
 - [~] **T40** (follow-up, normal) Goal G1: run the whole gate on the Windows VM (tools/windows_vm.sh --all), list each failing test file, and queue a fix task per failure | files: plan/audits/windows-gate.md BLOCKED: BLOCKED: Set up the Windows test VM (Docker windows-vm with ssh key) so the gate can run on Windows. (asked 2026-12-02 23:32)
 - [ ] **T41** (follow-up, normal) Goal G1: add a test that scans agent_runner for POSIX-only calls (fcntl, pty, termios, os.killpg, os.getuid, /tmp, /dev/null) outside a plat.WINDOWS guard, so new ones fail the gate | files: tests/test_windows_posix_scan.py
-- [ ] **D16** (follow-up, normal) Goal G1: write a Windows setup and known-limits section in docs/SETUP.md (Python, git, bash path, Claude CLI, ConPTY 1809, no auto-restart on upgrade) | files: docs/SETUP.md
 - [ ] **R28** (follow-up, normal) Goal G1: audit paths on Windows (long paths over 260, CRLF in plan/TODO.md and git autocrlf, backslashes in worktree links, file locks on open logs blocking worktree removal) and queue fixes | files: plan/audits/windows-paths.md
 
 ### Parked

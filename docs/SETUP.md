@@ -4,6 +4,7 @@ How to install agent-runner, add it to a repo, keep a project's own CLI for its 
 own copy over to it, and what a version number promises.
 
 - [Installing](#installing)
+- [Windows: setup and known limits](#windows-setup-and-known-limits)
 - [Other providers](#other-providers)
 - [Provider logins: run login](#provider-logins-run-login)
 - [A new repo from scratch](#a-new-repo-from-scratch)
@@ -61,6 +62,27 @@ version: read [CHANGELOG.md](../CHANGELOG.md) and restart it yourself, as a new 
 **From a clone,** for hacking on the runner itself: `git clone https://github.com/FIZL0/agent-runner`
 and call `~/agent-runner/run …`. A clone needs no install. `uv tool install --editable ~/agent-runner`
 makes the `agent-runner` command run the clone's code.
+
+## Windows: setup and known limits
+
+What a Windows machine needs, and what differs from Linux and macOS.
+
+- **Python 3.11+** from python.org. Not the Microsoft Store's `python3` alias, which is a stub; check `python --version`.
+- **Git for Windows.** `git` must be on PATH, and Claude Code runs its hooks and Bash calls in Git Bash, so
+  `bash.exe` must be found: normally `C:\Program Files\Git\bin\bash.exe`. If Claude Code cannot find it, set
+  `CLAUDE_CODE_GIT_BASH_PATH` to that file.
+- **Claude CLI:** install Claude Code and log in once (`claude`), as on any machine. `agent-runner` finds `claude` on PATH.
+- **ConPTY needs Windows 10 version 1809 or later.** Each slot then runs in a pseudo-console with no window, and
+  `attach s2` works. Before 1809 a slot runs in a console whose window starts hidden, nothing captures its output,
+  and `attach` cannot show it.
+- **Commands** from `[run] test`, `on_exit` and the like run in `cmd.exe`, not bash. Write them for `cmd.exe`.
+- **ttyd** (`winget install tsl0922.ttyd`) is what lets the run page show sessions.
+- **No auto-restart of a run on upgrade.** With `[run] auto_upgrade` on, Linux and macOS runs restart themselves on
+  the new version; a Windows run does not. After `uv tool upgrade agent-runner` (or pipx), restart the run yourself.
+  Runner Home does restart itself, but only when the scheduled task runs it (`pythonw.exe`), not for a `home serve`
+  typed in a terminal.
+
+More detail: [Terminals, and Windows](REFERENCE.md#terminals-and-windows).
 
 ## Other providers
 
