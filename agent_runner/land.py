@@ -270,6 +270,8 @@ def land(tid: str, branch: str, merged: str) -> str | None:
 def record_landed(tid: str, branch: str, base: str, merged: str, M) -> None:
     """Record that task/<tid> landed with the merge `merged` (`M`: merge.py): its branch and refs go, it is ticked."""
     M.forget(tid)
+    from agent_runner.file_miss import record as count_misses
+    count_misses(tid, branch, base)  # F637: before its branch and plan line go
     git('branch', '-d', f'task/{tid}')
     git('update-ref', '-d', M.TESTED + tid)
     git('update-ref', '-d', M.PARTIAL + tid)
