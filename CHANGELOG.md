@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Pause, Resume and Delete on each goal on Home and the Work page: a paused goal files no tasks and the run starts none of its tasks; Delete asks first, then removes the goal and drops its tasks not started (F622).
+- Fixed: the goal text box on Home keeps its focus, words and caret over a redraw, checked by a page test (F621a; the fix came with F621).
 - Added: on Windows, saving the worktrees' folder on the Settings page turns git's core.longpaths on for the project, and refuses a folder so deep its worktree paths pass 260 characters when it cannot (F625).
 
 - Fixed: `agent-runner status` and the bare `agent-runner plan` ask each git read once instead of up to nine times: on Windows, where each git process takes about 80 ms to start, `status` went from about 9 s to under 3.5 s on the work laptop, and `plan` from 1.7 s to 1.2 s (F620).

@@ -321,11 +321,20 @@ def held(running: dict, branch: str) -> Held:
                 critical_tasks(branch) if todo else frozenset(),
                 P.alone_ids(plan_text(branch)) if todo else frozenset(),
                 no_commits=frozenset(no_commits.stuck(branch)) if todo else frozenset(),
-                holding=frozenset(row_hold.held_ids(plan_text(branch))) if todo else frozenset(),
+                holding=frozenset(row_hold.held_ids(plan_text(branch)) | goal_paused()) if todo else frozenset(),
                 **({'prs': n, 'on': pr_rows.started()} if todo and (n := pr_rows.full()) else {}),
                 high=high_tasks(branch) if todo else frozenset(),
                 unchecked=unchecked_holds(plan_text(branch), todo, shared) if todo else {},
                 splits=split_holds(branch) if todo else {}, **tool_fields(todo, live, branch))
+
+
+def goal_paused() -> set[str]:
+    """F622: the tasks of paused goals, held until their goal is resumed."""
+    try:
+        from agent_runner import goal
+        return goal.paused_task_ids(C.notes())
+    except Exception:  # noqa: BLE001 - an unreadable goals file holds nothing
+        return set()
 
 
 def split_holds(branch: str) -> dict[str, float]:
