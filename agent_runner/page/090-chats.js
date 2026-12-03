@@ -593,7 +593,7 @@ const greeting=()=>{const h=new Date().getHours();return h<12?'Good morning':h<1
 function homeHTML(){
   const off=homeStart();
   return `<div class="col">${off}<div class="greet">${LOGO()}${greeting()}</div><button class="btn${off?'':' acc'} talkbig" data-view="talk">${I.talk}Talk</button>${box('How can I help with the run?',keysLine(!!S.snap.chat_model))}${ttydLine()}
-    ${homeChips()}${typeof goalFormHTML==='function'?goalFormHTML():''}${needsSec()}${typeof scheduledHTML==='function'?scheduledHTML():''}${homeSums()}${typeof goalHTML==='function'?goalHTML():''}</div>`;  // F595, F621
+    ${homeChips()}${typeof goalFormHTML==='function'?goalFormHTML('home'):''}${needsSec()}${typeof scheduledHTML==='function'?scheduledHTML():''}${homeSums()}${typeof goalHTML==='function'?goalHTML():''}</div>`;  // F595, F621
 }
 /* the chat that last had something said in it, pinned or not, and the one run control that fits now */
 function homeChips(){

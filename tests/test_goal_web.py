@@ -58,5 +58,49 @@ fold = work[work.index('function workFold'):]
 fold = fold[:fold.index('\n}')]
 check(fold.index('</button>') < fold.index('workAddBtns()') and "k==='upnext'" in fold, 'buttons after the fold button, Up next only')
 check('goals:1' in work and "['goals','Goals',gs.length,card(gs.map(goalRow)" in work, 'Work: Goals section, open by default, rows by goalRow')
+GOAL_DRIVER = r"""<script>(async()=>{const out={},wait=ms=>new Promise(r=>setTimeout(r,ms||50));try{
+takeSnap(JSON.parse(JSON.stringify(FAKE)));
+for(const v of ['home','plan']){S.thread=null;S.view=v;render(true);await wait(200);
+  const b=v==='home'?document.querySelector('.homechips [data-goal="open"]'):document.querySelector('.secadd [data-goal="open"]');
+  if(!b){out[v]={missing:true};continue}
+  const fold=document.querySelector('[data-workfold="upnext"]'), was=fold&&fold.getAttribute('aria-expanded');
+  b.click();await wait();let t=document.querySelector('[data-goaltext]');
+  t.value='Make it fast';t.dispatchEvent(new Event('input',{bubbles:true}));t.setSelectionRange(4,4);
+  render(true);await wait();const n=document.querySelector('[data-goaltext]'), f=document.querySelector('[data-workfold="upnext"]');
+  out[v]={same:n===document.activeElement,text:n.value,at:n.selectionStart,fold:was===(f&&f.getAttribute('aria-expanded')),boxes:document.querySelectorAll('[data-goaltext]').length};
+  document.querySelector('[data-goal="close"]').click();await wait()}
+}catch(e){out.error=String(e.stack||e)}const p=document.createElement('pre');p.id='out';p.textContent=JSON.stringify(out);document.body.appendChild(p)})()</script>"""
+
+
+def goal_page_check():
+    """a redraw while the goal box has focus keeps its focus, words and caret, on Home and on Work"""
+    import json
+    import re
+    import shutil
+    import subprocess
+    chrome = next(filter(None, map(shutil.which, ('chromium', 'chromium-browser', 'google-chrome'))), None)
+    if not chrome:
+        print('  (no Chromium here: the page check is skipped)')
+        return
+    import test_web_question_long as L
+    html = re.sub(r'<link rel="stylesheet" href="https[^>]*>', '', W.page_html().decode())
+    snap = json.dumps(L.snapshot()).replace('&', '&amp;').replace('"', '&quot;')
+    html = html.replace('<head>', '<head>' + L.STUB.replace('<script>', f'<script data-snap="{snap}">', 1), 1).replace('</body>', GOAL_DRIVER + '</body>', 1)
+    with tempfile.TemporaryDirectory() as tmp:
+        f = Path(tmp) / 'goal.html'
+        f.write_text(html, encoding='utf-8')
+        r = subprocess.run([chrome, '--headless', '--no-sandbox', '--disable-gpu', '--window-size=1280,800', f'--user-data-dir={tmp}/chrome',
+                            '--virtual-time-budget=10000', '--dump-dom', f.as_uri()], capture_output=True, text=True, encoding='utf-8', timeout=120)
+    m = re.search(r'<pre id="out">(.*?)</pre>', r.stdout, re.S)
+    check(m, 'Chromium runs the page', r.stderr[-800:])
+    if not m:
+        return
+    o = json.loads(m.group(1).replace('&quot;', '"').replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&'))
+    check('error' not in o, 'the page runs', o.get('error'))
+    for v in ('home', 'plan'):
+        eq(o.get(v), {'same': True, 'text': 'Make it fast', 'at': 4, 'fold': True, 'boxes': 1}, f'{v}: a redraw keeps the goal box focused, its words and caret; one box; no fold')
+
+
+goal_page_check()
 check('Goals' in (Path(__file__).resolve().parent.parent / 'docs' / 'STYLE.md').read_text(), 'STYLE rule')
 sys.exit(1 if FAILED else 0)
