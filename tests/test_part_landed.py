@@ -18,10 +18,12 @@ def test_part_card(tmp: Path):
     from agent_runner import part_landed, need_detail
     repo = make_repo(tmp)
     R.init(repo)
+    (repo / 'b.py').write_text('# b, half printed\n', encoding='utf-8')
+    git(repo, 'commit', '-qam', 'T2 print the first page')
     eq(part_landed.after_part('T2', 'main'), 'blocked', 'an open task with nothing filed for the rest asks a person')
     text = (repo / 'plan/TODO.md').read_text(encoding='utf-8')
     line = next(l for l in text.splitlines() if '**T2**' in l)
-    has(line, r'DECIDE: T2 landed only part of its work "the printer", and nothing is filed for what it left undone',
+    has(line, r'DECIDE: T2 landed only part of its work "the printer" \(what landed: print the first page\), and nothing is filed for what it left undone',
         'plain words: the task by its title, what landed and what was left')
     check('plan unblock' not in line and '`' not in line, 'it names no command')
     from agent_runner import plan as P, state as S
