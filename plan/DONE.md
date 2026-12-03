@@ -57,3 +57,4 @@
 - [x] **D16** (follow-up, normal) Goal G1: write a Windows setup and known-limits section in docs/SETUP.md (Python, git, bash path, Claude CLI, ConPTY 1809, no auto-restart on upgrade) | files: docs/SETUP.md
 - [x] **R28** (follow-up, normal) Goal G1: audit paths on Windows (long paths over 260, CRLF in plan/TODO.md and git autocrlf, backslashes in worktree links, file locks on open logs blocking worktree removal) and queue fixes | files: plan/audits/windows-paths.md
 - [x] **T41** (follow-up, normal) Goal G1: add a test that scans agent_runner for POSIX-only calls (fcntl, pty, termios, os.killpg, os.getuid, /tmp, /dev/null) outside a plat.WINDOWS guard, so new ones fail the gate | files: tests/test_windows_posix_scan.py
+- [x] **F624** (follow-up, low) Windows: retry worktree removal and close session logs first (cancel.py, cmds.py); see plan/audits/windows-paths.md | files: agent_runner/cancel.py
