@@ -134,6 +134,20 @@ def test_frames() -> None:
     eq(f.buf, bytearray(), 'nothing left over')
 
 
+def test_windows() -> None:
+    """B976: on Windows the plain pty terminal is refused in plain words, never a crash on pty or /dev/null."""
+    real = TT.os.name
+    TT.os.name = 'nt'
+    try:
+        try:
+            TT._spawn(Path.home())
+            check(False, 'Windows: the plain terminal is refused')
+        except D.Refused as e:
+            check('not offered on Windows' in str(e), 'Windows: the refusal says so plainly', str(e))
+    finally:
+        TT.os.name = real
+
+
 def test_ttyd() -> None:
     print('F538: with ttyd, the sheet frames its page, and the shell is a full terminal')
     if not TT.ttyd():
@@ -235,7 +249,7 @@ def main() -> int:
                     test_rules()
                 finally:
                     TT.ttyd = has
-            return report([boxed, test_frames, test_ttyd])
+            return report([boxed, test_frames, test_windows, test_ttyd])
         finally:
             TT.op_close_all({}, None)
 
