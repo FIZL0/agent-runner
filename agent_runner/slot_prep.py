@@ -51,6 +51,8 @@ def build(d: Path, branch: str) -> None:
                 break
         else:
             s = None
+            from agent_runner.config import long_paths
+            long_paths(S.ROOT)
             if S.git('worktree', 'add', '-q', '--no-checkout', '--detach', str(d), branch).returncode:
                 S.log(f'{what}: git worktree add failed')
                 return
