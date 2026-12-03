@@ -45,6 +45,13 @@ with tempfile.TemporaryDirectory() as d:  # F622: pause, resume, delete
     eq(goal.open_goals(p), [], 'a paused goal files no tasks (the loop ticks open goals)')
     eq([g['id'] for g in goal.listed_goals(p)], ['G1'], 'still listed')
     eq(goal.paused_task_ids(p), {'F1', 'F2', 'F3'}, 'its tasks held')
+    from types import SimpleNamespace
+    from agent_runner import sched
+    old_c, sched.C = sched.C, SimpleNamespace(notes=lambda: p)
+    try:
+        eq(sched.goal_paused(), {'F1', 'F2', 'F3'}, 'the run holds a paused goal\'s tasks (Held.holding)')
+    finally:
+        sched.C = old_c
     eq(goal.resume(p, 'G1')['state'], 'open', 'resumed')
     eq(goal.paused_task_ids(p), set(), 'nothing held')
     eq(goal.pause(p, 'G9'), None, 'no such goal')

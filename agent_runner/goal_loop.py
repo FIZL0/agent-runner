@@ -93,7 +93,7 @@ def tick(runner_dir: Path, todo=None, done=None, add=P.add, log=print) -> list[s
 
 def goal_of(runner_dir: Path, tid: str) -> dict | None:
     """The open goal task `tid` is part of, or None."""
-    return next((g for g in G.open_goals(runner_dir) if tid in g.get('tasks', [])), None)
+    return next((g for g in G.listed_goals(runner_dir) if tid in g.get('tasks', [])), None)  # F622: paused too
 
 
 def holds_merge(runner_dir: Path, tid: str, project_review: str, held: tuple | None = None) -> bool:
@@ -120,7 +120,7 @@ def approve(runner_dir: Path, tid: str) -> bool:
 def approved_merges(runner_dir: Path) -> list[tuple[str, int, str]]:
     """Held merges a person has OKed since, taken off their goal: (task, slot, session id) each, to merge now."""
     out = []
-    for g in G.open_goals(runner_dir):
+    for g in G.listed_goals(runner_dir):
         held = g.get('held', [])
         go = [h for h in held if h[0] in g.get('approved', [])]
         if go:
@@ -130,7 +130,7 @@ def approved_merges(runner_dir: Path) -> list[tuple[str, int, str]]:
 
 
 def held_ids(runner_dir: Path) -> list[str]:
-    return [h[0] for g in G.open_goals(runner_dir) for h in g.get('held', [])]
+    return [h[0] for g in G.listed_goals(runner_dir) for h in g.get('held', [])]
 
 
 
@@ -140,7 +140,7 @@ MERGE, NOT_YET = 'Merge', 'Not yet'  # F609: the answers of a held goal task's c
 def held_rows(runner_dir: Path) -> list[dict]:
     """F609: the goal tasks held for a person's OK, for the run page: task, goal id and goal text each."""
     return [{'task': h[0], 'goal': g['id'], 'text': g.get('text', '')}
-            for g in G.open_goals(runner_dir) for h in g.get('held', []) if h[0] not in g.get('approved', [])]
+            for g in G.listed_goals(runner_dir) for h in g.get('held', []) if h[0] not in g.get('approved', [])]
 
 
 def held_cards(runner_dir: Path) -> list[dict]:

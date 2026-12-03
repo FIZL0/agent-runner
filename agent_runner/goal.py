@@ -179,7 +179,6 @@ def delete(runner_dir: Path, gid: str, open_ids, started, drop) -> tuple[list[st
     g = next((x for x in goals if x.get('id') == gid), None)
     if g is None:
         return None
-    save(runner_dir, [x for x in goals if x is not g])
     dropped, kept = [], []
     for t in task_ids(g):
         if t in open_ids and not started(t):
@@ -187,4 +186,5 @@ def delete(runner_dir: Path, gid: str, open_ids, started, drop) -> tuple[list[st
             dropped.append(t)
         else:
             kept.append(t)
+    save(runner_dir, [x for x in load(runner_dir) if x.get('id') != gid])  # once its tasks are dropped
     return dropped, kept
