@@ -381,4 +381,6 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     paths = a.files or worker_transcripts(a.days)
     print('\n'.join(files_report(paths) if a.by_file else report(paths)))
+    from agent_runner.file_miss import rate_text
+    print(rate_text())  # F637
     return 0

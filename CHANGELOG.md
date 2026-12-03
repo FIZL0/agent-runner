@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: file misses: each landing counts the files a task touched that its files: did not name, and the listed ones it never touched; `cost` and the auto audit show the rate (F637).
 - Fixed: `take --merge`/`--drop` and an unanswered take retry removing the worktree a few times, so a file Windows still holds open no longer leaves it behind (B977).
 - Added: Pause, Resume and Delete on each goal on Home and the Work page: a paused goal files no tasks and the run starts none of its tasks; Delete asks first, then removes the goal and drops its tasks not started (F622).
 - Fixed: the goal text box on Home keeps its focus, words and caret over a redraw, checked by a page test (F621a; the fix came with F621).

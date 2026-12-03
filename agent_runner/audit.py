@@ -89,7 +89,8 @@ built). Delete or move none yourself; the answer is carried out as a task. After
 turns memories off for slot, fix and repair sessions.
 - Code and tests nothing uses any more: search for every name before you say so.
 - Waste in run cost (`{runner} cost --days {days}`, `{runner} cost --files --days {days}`): the same file or command read \
-over and over, sessions past the context warning, work done twice.
+over and over, sessions past the context warning, work done twice. {misses} Name tasks whose `files:` missed a file they \
+touched (two tasks may clash there) or held files they never touched.
 {lenses}An open task, question or ask counts whatever its age.
 
 The file starts with the line `Audited: {range}`. Then a heading for each area with a list: the finding, the evidence \
@@ -342,5 +343,6 @@ def prompt(tid: str, branch: str, cwd: Path) -> str:
         left += (f'This is one part of a first audit split by area: look only at {AREAS[part]}; the other areas are '
                  'tasks of their own, each with its own cap. ')
     said = f'Tasks landed since ({len(ids)}{", the newest" if len(ids) > NAMED else ""}): {", ".join(ids[-NAMED:])}.\n' if ids else ''
-    return PROMPT.format(tid=tid, file=findings_file(tid), scope=scope, range=span, diff=diff, log=log, left=left, ask=ask, landed=said, runner=S.C.command,
+    from agent_runner.file_miss import rate_text
+    return PROMPT.format(misses=rate_text(), tid=tid, file=findings_file(tid), scope=scope, range=span, diff=diff, log=log, left=left, ask=ask, landed=said, runner=S.C.command,
                          notes=S.C.notes(), days=days, lenses=lenses_text(S.C.run.get('audit_lenses')), cap=CAP.format(cap=int(cap)) if cap else '')

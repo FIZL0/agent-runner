@@ -269,13 +269,49 @@ def test_gated_moves(tmp: Path):
         GM.git = old
 
 
+def test_file_misses(tmp: Path):
+    print('F637: landing counts files the branch touched but its files: did not name, and listed ones never touched')
+    from agent_runner import file_miss as FM, land as L
+    repo = tmp / 'misses'
+    repo.mkdir()
+    git(repo, 'init', '-q', '-b', 'main')
+    (repo / 'plan').mkdir()
+    (repo / 'plan/TODO.md').write_text('# TODO\n\n### Next\n\n- [ ] **B3** three | files: b3.py, lib/**, gone.py\n',
+                                       encoding='utf-8')
+    (repo / 'plan/DONE.md').write_text('# DONE\n', encoding='utf-8')
+    (repo / 'runner.toml').write_text('[run]\ntest = "true"\nmin_free_gb = 0\nremote = false\n', encoding='utf-8')
+    (repo / '.gitignore').write_text('.runner/\n', encoding='utf-8')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '-qm', 'start')
+    base = git(repo, 'rev-parse', 'main')
+    git(repo, 'checkout', '-q', '-b', 'task/B3')
+    (repo / 'lib').mkdir()
+    for f in ('b3.py', 'lib/x.py', 'extra.py', 'CHANGELOG.md'):
+        (repo / f).write_text('# B3\n', encoding='utf-8')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '-qm', 'B3: three')
+    git(repo, 'checkout', '-q', 'main')
+    git(repo, 'merge', '-q', '--no-ff', '-m', 'B3 merged', 'task/B3')
+    R.init(repo)
+    restore = patched(log=lambda *a, **k: None)
+    try:
+        L.record_landed('B3', 'main', base, git(repo, 'rev-parse', 'main'), M)
+    finally:
+        restore()
+    rows = FM.load()
+    eq([(r['id'], r['unlisted'], r['unused']) for r in rows], [('B3', ['extra.py'], ['gone.py'])],
+       'the unlisted extra.py and the untouched gone.py are counted; lib/** and CHANGELOG.md are not misses')
+    text = FM.rate_text()
+    check('1 of 1' in text and 'extra.py (1)' in text, 'the rate line names the miss', text)
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         os.environ['CLAUDE_CONFIG_DIR'] = tmp
         repo = make_repo(Path(tmp))
         return report([lambda: test_build(repo), lambda: test_test(repo), lambda: test_land(repo),
                        lambda: test_release_holds(repo), lambda: test_foreign_folder(repo, Path(tmp)),
-                       lambda: test_gated_moves(Path(tmp))])
+                       lambda: test_gated_moves(Path(tmp)), lambda: test_file_misses(Path(tmp))])
 
 
 if __name__ == '__main__':
