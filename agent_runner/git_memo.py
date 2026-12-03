@@ -25,7 +25,7 @@ def keeps(a: tuple) -> bool:
     if a[0] == 'remote':
         return a[1:2] == ('get-url',)
     if a[0] == 'config':  # a get: `config KEY` or `config --get-regexp RE`, never a set
-        return len(a) == 2 or (len(a) == 3 and a[1] in ('--get', '--get-regexp'))
+        return (len(a) == 2 and not a[1].startswith('-')) or (len(a) == 3 and a[1] in ('--get', '--get-regexp'))
     if a[0] == 'branch':
         return a[1:] == ('--show-current',)
     return False

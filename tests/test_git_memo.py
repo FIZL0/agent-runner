@@ -21,6 +21,7 @@ def t_keeps():
     eq(git_memo.keeps(('rev-parse', 'main')), True, 'rev-parse is kept')
     eq(git_memo.keeps(('config', 'core.sshCommand')), True, 'a config get is kept')
     eq(git_memo.keeps(('config', 'a.b', 'c')), False, 'a config set is not')
+    eq(git_memo.keeps(('config', '--unset', 'a.b')), False, 'a config --unset is not')
     eq(git_memo.keeps(('remote', 'get-url', 'origin')), True, 'remote get-url is kept')
     eq(git_memo.keeps(('status',)), False, 'status (the worktree) is not')
     eq(git_memo.keeps(('commit', '-m', 'x')), False, 'a commit is not')
