@@ -244,7 +244,7 @@ class _Files:
 
     def put(self, tid: str, text: str, new: bool = False) -> bool:
         self.d.mkdir(exist_ok=True)
-        (self.d / tid).write_text(text)
+        (self.d / tid).write_text(text, newline='\n')
         return True
 
     def drop(self, tid: str) -> None:
