@@ -3,3 +3,9 @@
 .goalrow+.goalrow{border-top:1px solid var(--line);padding-top:var(--s3);margin-top:var(--s3)}
 [data-goaltext]{width:100%;box-sizing:border-box;font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line2);border-radius:var(--r-s);padding:var(--s2) var(--s3);margin:var(--s2) 0}
 [data-goal]{min-height:var(--tap)}
+/* B978: long task titles shrink with an ellipsis so the goal card never widens Home on a phone */
+[data-k="goals"]{min-width:0;max-width:100%;overflow:hidden}
+.goalrow,.goalrow>*{min-width:0;max-width:100%}
+.goalrow>b{overflow-wrap:anywhere}
+.goalrow .lrow{display:flex;min-width:0;overflow:hidden}
+.goalrow .lrow .ell{min-width:0;flex:1 1 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
