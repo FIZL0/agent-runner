@@ -51,7 +51,8 @@ def wait_last_run(limit: float = LAST_RUN_WAIT) -> object:
     while time.monotonic() < end:
         if got := plat.lock(f):
             return got
-        if not (stopping() or last_event_stopped()):
+        from agent_runner.watch import handing_over  # F638: a Windows restart's old process is on its way out
+        if not (stopping() or last_event_stopped() or handing_over()):
             break
         if not said:
             print('waiting for the run that is stopping to end…', file=sys.stderr, flush=True)

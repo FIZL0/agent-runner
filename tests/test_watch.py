@@ -248,6 +248,47 @@ def test_update_notice_once() -> None:
             eq(len(sent), 1, 'one push per version')
 
 
+def test_windows_restart_hands_over() -> None:
+    """F638: on Windows a due upgrade runs, and the restart starts a new run process that waits for run.lock, then
+    this one ends; the run page is handed to the page-only process (it stays up) and the control server ends."""
+    import os
+    from agent_runner import __version__
+    newer = '.'.join(map(str, W.vtuple(__version__)[:-1] + (W.vtuple(__version__)[-1] + 1,)))
+    eq(W.auto_upgrade_due(newer, __version__, __version__, False, ''), True, 'Windows: a due upgrade runs')
+    started, ended, pages, left = [], [], [], []
+    from agent_runner import control, teardown
+    # call it straight, with a mocked Popen and exit
+    with mock.patch.object(W.plat, 'WINDOWS', True), mock.patch.object(W, 'log', lambda *a: None), \
+            mock.patch.object(control, 'control_server_live', lambda: 4321), \
+            mock.patch.object(W.plat, 'terminate', ended.append), \
+            mock.patch.object(teardown, 'close_page', lambda keep, *a: pages.append(keep)), \
+            mock.patch.object(W.plat, 'alive', lambda p: p == os.getpid()), mock.patch.dict(os.environ, {}):
+        W.hand_over_run(lambda argv, env: started.append((argv, env)), left.append)
+        eq(len(started), 1, 'a new run process is started')
+        eq(started[0][0], list(sys.orig_argv), 'with the same argv')
+        eq(started[0][1].get(W.HANDOVER_ENV), str(os.getpid()), 'it knows which run hands over')
+        eq(ended, [4321], 'the control server ends, so the new run starts it on the new code')
+        eq(pages, [True], 'the run page stays up, served by the page-only process')
+        eq(left, [0], 'then this run ends, letting go of run.lock')
+        with mock.patch.dict(os.environ, {W.HANDOVER_ENV: str(os.getpid())}):
+            eq(W.handing_over(), True, 'the new process waits for run.lock while the old one is up')
+            calls = []
+            with mock.patch.object(teardown.plat, 'lock', lambda f: calls.append(1) or (object() if len(calls) > 2 else None)), \
+                    mock.patch.object(teardown.time, 'sleep', lambda s: None), \
+                    mock.patch.object(teardown.S, 'C', mock.Mock(notes=lambda n: Path(n))), \
+                    mock.patch.object(teardown, 'stopping', lambda: False), \
+                    mock.patch.object(teardown, 'last_event_stopped', lambda: False):
+                check(teardown.wait_last_run(5) is not None, 'and takes it once the old one lets go')
+        with mock.patch.dict(os.environ, {W.HANDOVER_ENV: '999999999'}):
+            eq(W.handing_over(), False, 'no wait once the old run is gone')
+
+        def fail(argv, env):
+            raise OSError('no')
+        left.clear()
+        W.hand_over_run(fail, left.append)
+        eq(left, [], 'a new run that cannot start: this one goes on')
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_by_file, test_breaking, test_claude_login, test_upgrade_at_start,
+    sys.exit(report([test_by_file, test_breaking, test_claude_login, test_upgrade_at_start, test_windows_restart_hands_over,
                      test_windows_exe_upgrade, test_windows_tool_dir_upgrade, test_update_notice_once]))

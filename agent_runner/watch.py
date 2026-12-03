@@ -856,10 +856,10 @@ def update_notice() -> None:
     if newer and latest != LATEST_SAID[0]:
         LATEST_SAID[0] = latest
         how = 'nothing, [run] auto_upgrade does it once no merge runs' if AUTO_UPGRADE[0] and \
-            not plat.WINDOWS and not breaking(__version__, latest) else 'type u + Enter in the run view' if READING[0] else \
+            not breaking(__version__, latest) else 'type u + Enter in the run view' if READING[0] else \
             f'run `{" ".join(upgrade_argv()[:3]) if upgrade_argv()[0] != "git" else "git pull"}`'
         own = AUTO_UPGRADE[0] or READING[0]  # F149: off, only an upgrade asked of the run restarts it
-        then = ('the run restarts on it by itself' if own and not plat.WINDOWS and not breaking(__version__, latest)
+        then = ('the run restarts on it by itself' if own and not breaking(__version__, latest)
                 else 'then read CHANGELOG.md and restart the run')
         banner(f'agent-runner {latest} is out', f'this run is {__version__}. To upgrade: {how}; {then}.', '42')
         update_push(latest, __version__)
@@ -1097,13 +1097,13 @@ def auto_upgrade_due(latest: str, current: str, installed: str | None, merging: 
                      windows: bool = False) -> bool:
     """[run] auto_upgrade: upgrade now? Only for a newer release the update check saw, not yet installed
     and not tried already, and only between merges (a merge in flight finishes first, then the next tick
-    upgrades). Never across a major version or on Windows, where `restart_if_upgraded` would not restart."""
+    upgrades). Never across a breaking version. `windows` is kept for callers; Windows restarts by handing over (F638)."""
     try:
         newer = bool(latest) and vtuple(latest) > vtuple(current)
         on_disk = bool(installed) and vtuple(installed) >= vtuple(latest)
     except ValueError:
         return False
-    return newer and not on_disk and not merging and latest != tried and not windows \
+    return newer and not on_disk and not merging and latest != tried \
         and not breaking(current, latest)
 
 
@@ -1113,7 +1113,7 @@ def auto_upgrade(merging: bool) -> threading.Thread | None:
     from agent_runner import __version__
     latest = LATEST_SAID[0]
     if not AUTO_UPGRADE[0] or not auto_upgrade_due(latest, __version__, installed_version(), merging,
-                                                   AUTO_TRIED[0], plat.WINDOWS):
+                                                   AUTO_TRIED[0]):
         return None
     AUTO_TRIED[0] = latest
     log(f'agent-runner {latest} is out (this run is {__version__}): upgrading by itself ([run] auto_upgrade)')
@@ -1141,8 +1141,7 @@ def upgrade_at_start(auto: bool) -> bool:
         return False
     from agent_runner import __version__
     latest = latest_release()
-    if not latest or not auto_upgrade_due(latest, __version__, installed_version(), False, AUTO_TRIED[0],
-                                          plat.WINDOWS):
+    if not latest or not auto_upgrade_due(latest, __version__, installed_version(), False, AUTO_TRIED[0]):
         return False
     AUTO_TRIED[0] = latest
     LATEST_SAID[0] = latest
@@ -1165,17 +1164,17 @@ def restart_if_upgraded() -> None:
     loop never runs older code than the `done` and Stop hook the sessions call by path. The new process
     adopts the sessions, merges and gates like any restart. Called only with no merge thread going.
 
-    Not on Windows (no real exec: the console would get a second process), and not across a breaking
+    On Windows `restart_run` hands over to a new process (F638). Not across a breaking
     version, whose CHANGELOG a human reads first. The new version must be seen on two ticks, so a restart
     never lands mid-install."""
     global _upgrade_seen
     from agent_runner import __version__
-    if RESTART[0] and not plat.WINDOWS:
+    if RESTART[0]:
         RESTART[0] = False
         log(f'restarting the run, keeping {state_line()}')
         return restart_run()
     new = installed_version()
-    if not new or new == __version__ or plat.WINDOWS:
+    if not new or new == __version__:
         return
     if breaking(__version__, new):
         if _upgrade_seen != new:
@@ -1249,22 +1248,21 @@ def watch_code(merging: bool) -> None:
     CODE['held'] = False
     if tree and code_on_main(root):  # elsewhere, or edits under way: what a person was asked still holds
         changed = tree != CODE['on']
-        what = code_restart(changed, AUTO_UPGRADE[0], merging, __version__, installed, plat.WINDOWS)
+        what = code_restart(changed, AUTO_UPGRADE[0], merging, __version__, installed)
         CODE['held'] = changed and not what
         if what == 'restart':
             log(f"agent-runner's code changed on main; restarting on it, keeping {state_line()}")
             return restart_run()
         CODE['person'] = tree if what == 'person' else ''
     newer = installed if installed and installed != __version__ and (
-        plat.WINDOWS or breaking(__version__, installed) or not AUTO_UPGRADE[0]) else ''
-    RESTART_NEEDED[0] = '' if UPGRADED[0] and not plat.WINDOWS else '-'.join(x for x in (newer, CODE['person']) if x)
+        breaking(__version__, installed) or not AUTO_UPGRADE[0]) else ''
+    RESTART_NEEDED[0] = '' if UPGRADED[0] else '-'.join(x for x in (newer, CODE['person']) if x)
 
 
 def ask_restart() -> None:
     """F97: the `restart` key: the settings that apply on the next run wait for it."""
-    RESTART[0] = not plat.WINDOWS
-    log('restarting between merges, to take the settings that wait for it; the running tasks keep going' if RESTART[0] else
-        'restart: not on Windows; stop the run and start it again')
+    RESTART[0] = True
+    log('restarting between merges, to take the settings that wait for it; the running tasks keep going')
 
 
 def restart_run() -> None:
@@ -1274,7 +1272,42 @@ def restart_run() -> None:
     # what the keys set lives in this process: the new one takes it over (see `kept_keys`)
     os.environ['AGENT_RUNNER_KEEP'] = json.dumps({'slots': SLOTS, 'paused': PAUSED[0], 'power': POWER,
                                                   'stop': stopping(), 'forced': FORCED[0], **({'kept': KEPT} if KEPT else {})})
+    if plat.WINDOWS:
+        return hand_over_run()
     os.execv(sys.executable, sys.orig_argv)  # run.lock's fd closes on exec; the new process takes it again
+
+
+HANDOVER_ENV = 'AGENT_RUNNER_HANDOVER'  # F638: the pid of the run handing over to this process on Windows
+
+
+def handing_over() -> bool:
+    """F638: this process was started by a run handing over to it (Windows), and that run is still up: wait for run.lock."""
+    try:
+        pid = int(os.environ.get(HANDOVER_ENV) or 0)
+    except ValueError:
+        return False
+    return bool(pid) and plat.alive(pid)
+
+
+def hand_over_run(popen=sp.Popen, leave=os._exit) -> None:
+    """F638: Windows has no exec: start a new run process (same argv, the keys in AGENT_RUNNER_KEEP, the same
+    console) that waits for run.lock, then end this one. The new one adopts the sessions and merges like any
+    restart; the run page stays up through the page-only process meanwhile, and the helpers (the control server,
+    the web terminals) end here so the new run starts them on the new code."""
+    from agent_runner.control import control_server_live
+    from agent_runner.teardown import close_page
+    env = {**os.environ, HANDOVER_ENV: str(os.getpid())}
+    try:
+        popen(list(sys.orig_argv), env=env)
+    except OSError as e:
+        log(f'restart: could not start the new run ({e}); this one goes on')
+        return
+    if pid := control_server_live():
+        plat.terminate(pid)
+    close_page(True)  # the page-only process serves the page until the new run takes it; the web terminals close
+    log('restart: handed over to the new run process')
+    sys.stdout.flush()
+    leave(0)  # run.lock goes with this process
 
 
 # --- the idle stop hook --------------------------------------------------------
