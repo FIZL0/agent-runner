@@ -1,7 +1,8 @@
 """F606b: the Goal button's actions on Home (goals are `goal.py`'s, kept in the run's notes folder).
 
     goal_new(text)   start a goal from its text (`goal.new_goal`); answers the goal
-    goal_list()      the open goals, each with its tasks: [{id, text, review, tasks: [{id, title}]}]
+    goal_list()      the open and paused goals, each with its state and tasks: [{id, text, review, state, tasks: [{id, title}]}]
+    goal_pause(id), goal_resume(id), goal_delete(id)   F622: stop a goal for a while, or remove it and its tasks not started
 """
 from __future__ import annotations
 
@@ -44,7 +45,57 @@ def goal_new(text: str = '') -> dict:
 def goal_list() -> dict:
     titles = _titles()
     return {'ok': True, 'code': 0, 'out': '', 'argv': [],
-            'goals': [goal_view(g, titles) for g in goal.open_goals(_dir())]}
+            'goals': [{**goal_view(g, titles), 'state': g.get('state', 'open')} for g in goal.listed_goals(_dir())]}
 
 
-U.ACTIONS.update({'goal_new': goal_new, 'goal_list': goal_list})
+# --- F622: Pause, Resume and Delete on each goal ----------------------------------------------------------------
+
+def _said(ok: bool, out: str) -> dict:
+    return {'ok': ok, 'code': 0 if ok else 1, 'out': out, 'argv': []}
+
+
+def goal_pause(id: str = '') -> dict:  # noqa: A002 - the page sends {id}
+    g = goal.pause(_dir(), id)
+    return _said(True, f'Goal {id} paused: it files no tasks and its tasks wait') if g else _said(False, f'No goal {id}')
+
+
+def goal_resume(id: str = '') -> dict:  # noqa: A002
+    g = goal.resume(_dir(), id)
+    return _said(True, f'Goal {id} resumed') if g else _said(False, f'No goal {id}')
+
+
+def _started(tid: str) -> bool:
+    """A task that has started: a session has its task/<ID> branch, or a person took it."""
+    try:
+        from agent_runner import sched
+        if tid in sched.taken():
+            return True
+        return S.git('rev-parse', '--verify', '-q', f'refs/heads/task/{tid}').returncode == 0
+    except Exception:  # noqa: BLE001 - unsure: keep the task
+        return True
+
+
+def _open_ids() -> set[str]:
+    from agent_runner import plan
+    return {t.rstrip('.') for _, box, t, _, _ in plan.iter_tasks(plan.lines(S.C.todo)) if box != 'x'}
+
+
+def _drop(tid: str) -> None:
+    from agent_runner import plan
+    plan.drop(tid, 'its goal was deleted', S.C.todo, S.C.done)
+
+
+def goal_delete(id: str = '') -> dict:  # noqa: A002
+    try:
+        r = goal.delete(_dir(), id, _open_ids(), _started, _drop)
+    except (OSError, ValueError, SystemExit) as e:
+        return _said(False, f'Goal {id} not deleted: {e}')
+    if r is None:
+        return _said(False, f'No goal {id}')
+    dropped, kept = r
+    return _said(True, f'Goal {id} deleted' + (f', dropped {", ".join(dropped)}' if dropped else '')
+                 + (f'; {", ".join(kept)} stay' if kept else ''))
+
+
+U.ACTIONS.update({'goal_new': goal_new, 'goal_list': goal_list,
+                  'goal_pause': goal_pause, 'goal_resume': goal_resume, 'goal_delete': goal_delete})

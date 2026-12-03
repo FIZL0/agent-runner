@@ -33,8 +33,25 @@ with tempfile.TemporaryDirectory() as d:
         check('Cache the list' in gs[0]['tasks'][0]['title'], 'task title')
         goal.mark(Path(d), 'G1', state='met')
         eq(WG.goal_list()['goals'], [], 'met goal not listed')
+        # F622: pause, resume, delete through the web actions
+        WG.goal_new('Second goal')
+        goal.mark(Path(d), 'G2', task='F9')
+        check(WG.goal_pause('G2')['ok'], 'paused')
+        eq(WG.goal_list()['goals'][0]['state'], 'paused', 'listed paused')
+        check(WG.goal_resume('G2')['ok'], 'resumed')
+        eq(WG.goal_pause('G7')['ok'], False, 'no such goal')
+        old_s, old_d, gone = WG._started, WG._drop, []
+        WG._started, WG._drop = (lambda t: False), gone.append
+        try:
+            r = WG.goal_delete('G2')
+        finally:
+            WG._started, WG._drop = old_s, old_d
+        check(r['ok'] and 'dropped F9' in r['out'], 'deleted, F9 dropped', r)
+        eq(gone, ['F9'], 'its task not started dropped')
+        eq(WG.goal_list()['goals'], [], 'deleted goal gone')
     finally:
         S.C = old
+check(all(a in U.ACTIONS and a not in W.WEB_REFUSED for a in ('goal_pause', 'goal_resume', 'goal_delete')), 'F622 actions')
 
 page = Path(__file__).resolve().parent.parent / 'agent_runner' / 'page'
 js = (page / '079-home-goal.js').read_text()
@@ -69,6 +86,11 @@ for(const v of ['home','plan']){S.thread=null;S.view=v;render(true);await wait(2
   render(true);await wait();const n=document.querySelector('[data-goaltext]'), f=document.querySelector('[data-workfold="upnext"]');
   out[v]={same:n===document.activeElement,text:n.value,at:n.selectionStart,fold:was===(f&&f.getAttribute('aria-expanded')),boxes:document.querySelectorAll('[data-goaltext]').length};
   document.querySelector('[data-goal="close"]').click();await wait()}
+S.thread=null;S.view='home';GL.at=Date.now();GL.list=[{id:'G1',text:'Be fast',state:'open',tasks:[]},{id:'G2',text:'Be calm',state:'paused',tasks:[]}];render(true);await wait();
+const g1=()=>document.querySelector('[data-k="goal:G1"]'),g2=document.querySelector('[data-k="goal:G2"]');
+out.btns={pause:!!g1().querySelector('[data-goal="pause"]'),resume:!!g2.querySelector('[data-goal="resume"]'),paused:g2.textContent.includes('Paused')};
+g1().querySelector('[data-goal="sure"]').click();await wait();
+out.btns.sure=!!g1().querySelector('[data-goal="delete"][data-sure]');
 }catch(e){out.error=String(e.stack||e)}const p=document.createElement('pre');p.id='out';p.textContent=JSON.stringify(out);document.body.appendChild(p)})()</script>"""
 
 
@@ -99,6 +121,7 @@ def goal_page_check():
     check('error' not in o, 'the page runs', o.get('error'))
     for v in ('home', 'plan'):
         eq(o.get(v), {'same': True, 'text': 'Make it fast', 'at': 4, 'fold': True, 'boxes': 1}, f'{v}: a redraw keeps the goal box focused, its words and caret; one box; no fold')
+    eq(o.get('btns'), {'pause': True, 'resume': True, 'paused': True, 'sure': True}, 'F622: Pause, Resume on a paused goal, Delete asks first')
 
 
 goal_page_check()
