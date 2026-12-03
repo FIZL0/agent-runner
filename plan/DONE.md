@@ -50,3 +50,4 @@
 - [x] **F609** (follow-up, normal) Goal mode: a way for a person to OK a goal task held for review 'show' (goal_loop.approve), e.g. a Needs you card with Merge, and the held list on the run page | files: agent_runner/asks.py, agent_runner/goal_loop.py, tests/test_goal_loop.py | after: F606a
 - [x] **F611** (follow-up, normal) Goal mode: show goal_loop.held_cards under Needs you (Merge / Not yet buttons calling asks.answer_goal_held) and goal_loop.held_rows on the run page | files: agent_runner/ui_model_need.py, agent_runner/page/** | after: F609
 - [x] **F616** (follow-up, low) Show STATE's suspend_failed (an aborted --suspend, B970) in agent-runner status and Needs you | files: agent_runner/status.py
+- [x] **B975** (follow-up, normal) Goal G1: usage fetch in watch.py imports fcntl (lines ~597, ~687) with no Windows branch: use plat.lock so usage numbers work on Windows, test in tests/test_windows.py | files: agent_runner/watch.py, tests/test_windows.py
