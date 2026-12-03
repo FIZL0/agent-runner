@@ -1,7 +1,7 @@
 /* F606b: Home's Goals section: the Goal button starts a goal from its text (goal_new), and each open goal is listed
    with its tasks (goal_list, asked again at most every GL_MS while Home is drawn).
    GL.list: the open goals (null until first read), GL.open: where the text box is shown ('home', 'work' or false), GL.busy: a start under way */
-const GL={list:null,at:0,open:false,busy:false,text:''};
+const GL={list:null,at:0,open:false,busy:false,text:'',acting:null};
 const GL_MS=30000;
 async function goalLoad(){
   GL.at=Date.now();
@@ -10,7 +10,11 @@ async function goalLoad(){
 }
 function goalRow(g){
   const ts=(g.tasks||[]).map(t=>`<div class="lrow">${taskChip(t.id)}<span class="grow ell">${esc(t.title||t.id)}</span></div>`).join('');
-  return `<div class="goalrow" data-k="goal:${esc(g.id)}"><b>${esc(g.text)}</b>${ts||'<div class="small">No tasks yet</div>'}</div>`;
+  const id=esc(g.id),paused=g.state==='paused',busy=GL.acting===g.id?' busy':'';
+  /* F622: Pause (Resume when paused) and Delete, asked in place first; a paused goal says so under its text */
+  const btns=S.sure==='goal:'+g.id?sureHTML(`Delete goal "${g.text}"? Its tasks not started yet are dropped; running and merged ones stay.`,'delete',`data-goal="delete" data-gid="${id}"`)
+    :`<div class="btns"><button class="btn${busy}" data-goal="${paused?'resume':'pause'}" data-gid="${id}">${paused?'Resume':'Pause'}</button><button class="btn" data-goal="sure" data-gid="${id}">Delete</button></div>`;
+  return `<div class="goalrow" data-k="goal:${id}"><b>${esc(g.text)}</b>${paused?'<div class="small">Paused: files no tasks and starts none</div>':''}${ts||'<div class="small">No tasks yet</div>'}${btns}</div>`;
 }
 /* F621: the goal text box, shown only where + Goal was tapped (GL.open: 'home' or 'work'). No typed word is in its
    markup: data-f="goaltext" lets keepFields() keep its words, focus and caret over a redraw (a goal list read, a snapshot) */
@@ -34,6 +38,14 @@ async function goalClick(e){
   const how=b.dataset.goal;
   if(how==='open'){GL.open=b.closest('.secadd')?'work':'home';S.f.goaltext=GL.text;render(true);const t=document.querySelector('[data-goaltext]');if(t)t.focus();return}
   if(how==='close'){GL.open=false;render(true);return}
+  if(how==='sure'){S.sure='goal:'+b.dataset.gid;render(true);return}
+  if(['pause','resume','delete'].includes(how)){
+    const gid=b.dataset.gid;S.sure=null;GL.acting=gid;render(true);
+    const j=await act('goal_'+how,{id:gid});
+    GL.acting=null;
+    if(j&&j.ok)toast(j.out||'Done');
+    goalLoad();render(true);return
+  }
   if(how==='start'){
     if(!GL.text.trim()){toast('Say what the goal is',true);return}
     GL.busy=true;render(true);

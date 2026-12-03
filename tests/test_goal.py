@@ -35,4 +35,24 @@ with tempfile.TemporaryDirectory() as d:
     eq([x['id'] for x in goal.open_goals(Path(d))], ['G1'], 'open goals')
     eq(goal.load(Path(d))[0]['tasks'], ['R1'], 'task kept')
 
+with tempfile.TemporaryDirectory() as d:  # F622: pause, resume, delete
+    p = Path(d)
+    goal.new_goal(p, 'Ship it')
+    goal.mark(p, 'G1', task='F1')
+    goal.mark(p, 'G1', task='F2')
+    goal.mark(p, 'G1', task='F3')
+    eq(goal.pause(p, 'G1')['state'], 'paused', 'paused')
+    eq(goal.open_goals(p), [], 'a paused goal files no tasks (the loop ticks open goals)')
+    eq([g['id'] for g in goal.listed_goals(p)], ['G1'], 'still listed')
+    eq(goal.paused_task_ids(p), {'F1', 'F2', 'F3'}, 'its tasks held')
+    eq(goal.resume(p, 'G1')['state'], 'open', 'resumed')
+    eq(goal.paused_task_ids(p), set(), 'nothing held')
+    eq(goal.pause(p, 'G9'), None, 'no such goal')
+    dropped = []
+    r = goal.delete(p, 'G1', {'F1', 'F2'}, lambda t: t == 'F2', dropped.append)
+    eq(r, (['F1'], ['F2', 'F3']), 'not started dropped; running F2 and merged F3 stay')
+    eq(dropped, ['F1'], 'drop called')
+    eq(goal.load(p), [], 'goal removed')
+    eq(goal.delete(p, 'G1', set(), bool, dropped.append), None, 'gone')
+
 sys.exit(1 if FAILED else 0)

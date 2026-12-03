@@ -134,3 +134,57 @@ def mark(runner_dir: Path, gid: str, **changes) -> dict | None:
 
 def open_goals(runner_dir: Path) -> list[dict]:
     return [g for g in load(runner_dir) if g.get('state') == 'open']
+
+
+# --- F622: pause, resume and delete a goal --------------------------------------------------------------------------
+
+PAUSED = 'paused'
+
+
+def listed_goals(runner_dir: Path) -> list[dict]:
+    """The goals a person still sees: open and paused ones."""
+    return [g for g in load(runner_dir) if g.get('state') in ('open', PAUSED)]
+
+
+def task_ids(g: dict) -> list[str]:
+    """A goal's tasks: the ones filed toward it and its steps'."""
+    return list(dict.fromkeys([*(g.get('tasks') or []), *(s['task'] for s in g.get('steps') or [] if s.get('task'))]))
+
+
+def pause(runner_dir: Path, gid: str) -> dict | None:
+    """Pauses an open goal: it files no new tasks (the loop ticks open goals only) and its tasks are held."""
+    g = next((x for x in load(runner_dir) if x.get('id') == gid), None)
+    if not g or g.get('state') not in ('open', PAUSED):
+        return None
+    return mark(runner_dir, gid, state=PAUSED)
+
+
+def resume(runner_dir: Path, gid: str) -> dict | None:
+    """Opens a paused goal again: it files tasks and its tasks start as before."""
+    g = next((x for x in load(runner_dir) if x.get('id') == gid), None)
+    if not g or g.get('state') not in ('open', PAUSED):
+        return None
+    return mark(runner_dir, gid, state='open')
+
+
+def paused_task_ids(runner_dir: Path) -> set[str]:
+    """The tasks of paused goals: the run starts none of them until the goal is resumed."""
+    return {t for g in load(runner_dir) if g.get('state') == PAUSED for t in task_ids(g)}
+
+
+def delete(runner_dir: Path, gid: str, open_ids, started, drop) -> tuple[list[str], list[str]] | None:
+    """Removes goal `gid` from the goals file and drops its open tasks that have not started (`drop(tid)`); tasks
+    running (`started(tid)`) or already merged (not in `open_ids`) stay. (dropped, kept), or None: no such goal."""
+    goals = load(runner_dir)
+    g = next((x for x in goals if x.get('id') == gid), None)
+    if g is None:
+        return None
+    save(runner_dir, [x for x in goals if x is not g])
+    dropped, kept = [], []
+    for t in task_ids(g):
+        if t in open_ids and not started(t):
+            drop(t)
+            dropped.append(t)
+        else:
+            kept.append(t)
+    return dropped, kept
