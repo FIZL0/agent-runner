@@ -11,5 +11,7 @@ function chatDraftRows(drafts){return (drafts||[]).slice().sort((a,b)=>(b.at||0)
 function draftRow(x){const n=x.name,on=S.rowOpen===n,del=`<button data-draftdel="${esc(n)}" aria-label="Delete this draft" title="Delete this draft">${I.trash}</button>`;
   return `<div class="crow draft${on?' open':''}" data-k="draft:${esc(n)}"><button class="thread ${S.thread===n?'on':''}" data-draft="${esc(n)}"><span class="t"><span class="tt">${esc(x.label)}</span><span class="dsub">${esc(x.sub)}</span></span></button>${del.replace('<button ','<button class="del" ')}${on?`<span class="rowacts" role="group" aria-label="This draft">${del}</span>`:`<button class="rowmenu" data-rowmenu="${esc(n)}" aria-expanded="false" aria-label="More for this draft">${I.dots}</button>`}</div>`}
 /* F617: a draft has no message, so once the reader leaves it (another chat, view, page or a reload) it goes: only the open one stays */
-function chatDraftKeep(drafts,thread){return (drafts||[]).filter(d=>chatDraftKey(d)===thread)}
+/* F632: unless its box holds text (textOf(key), the box's stored words): that draft stays, its text kept with it */
+function chatDraftKeep(drafts,thread,textOf){return (drafts||[]).map(d=>{const t=textOf?String(textOf(chatDraftKey(d))||''):'';return t.trim()?Object.assign({},d,{text:t}):d})
+  .filter(d=>chatDraftKey(d)===thread||String(d.text||'').trim()&&(!textOf||String(textOf(chatDraftKey(d))||'').trim()))}
 if(typeof module!=='undefined')module.exports=Object.assign(module.exports||{},{chatDraftAdd,chatDraftCtx,chatDraftKey,chatDraftDrop,chatDraftRows,chatDraftKeep});

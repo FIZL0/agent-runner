@@ -39,7 +39,7 @@ def test_chat_drafts_f607(_tmp=None):
 
 def test_chat_drafts_f617(_tmp=None):
     page = W.page_html().decode()
-    check('chatDraftsLeave();  // F617 (a test' in page and 'chatDraftsSet(chatDraftKeep(S.drafts,\'\'))' in page,
+    check('chatDraftsLeave();  // F617 (a test' in page and "chatDraftsSet(chatDraftKeep(S.drafts,'',chatDraftText))" in page,
           'F617: an empty draft goes when the reader leaves it, and over a reload')
     check("chatDraftRows(S.drafts).map(draftRow)" in page and 'data-draftdel="${esc(n)}"' in page and 'data-rowmenu="${esc(n)}"' in page,
           'F617: each Draft row has the trash Delete, and the three dots on touch')
@@ -49,5 +49,18 @@ def test_chat_drafts_f617(_tmp=None):
           'F617: a draft that got a message is a chat, left alone')
 
 
+def test_chat_drafts_f632(_tmp=None):
+    page = W.page_html().decode()
+    check("store.set(DRAFT_KEY(chatDraftKey(d)),d.text)" in page, 'F632: a kept draft puts its text back in its box after a reload')
+    if not shutil.which('node'):
+        return
+    ds = [{'id': 'd1', 'at': 1}, {'id': 'd2', 'at': 2}]
+    # textOf is not JSON: test via the stored text, the reload path (no textOf)
+    kept, = logic_js([['chatDraftKeep', [dict(ds[0], text='hello'), ds[1]], 'main']])
+    eq([(d['id'], d.get('text')) for d in kept], [('d1', 'hello')], 'F632: a draft with typed text stays when left; an empty one goes')
+    kept, = logic_js([['chatDraftKeep', [dict(ds[0], text='  '), ds[1]], '+chat:d2']])
+    eq([d['id'] for d in kept], ['d2'], 'F632: blank text is no text; the open draft stays')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_chat_drafts_f607, test_chat_drafts_f617]))
+    raise SystemExit(report([test_chat_drafts_f607, test_chat_drafts_f617, test_chat_drafts_f632]))
