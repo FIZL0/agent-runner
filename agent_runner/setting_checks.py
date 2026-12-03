@@ -316,7 +316,23 @@ def _home(main: Path, where: str, home: Path) -> str:
         r = _git(d, 'rev-parse', '--path-format=absolute', '--git-common-dir') if d.is_dir() else None
         if r is None or r.returncode or Path(r.stdout.strip()).resolve() != (main / '.git').resolve():
             return f"{where}: {d} is not one of this project's worktrees, and the run would work in it"
-    return _folder(where, home)
+    return _folder(where, home) or _long(main, where, home)
+
+
+LONG_PATH = 260  # Windows' path limit without long paths on
+LONG_ROOM = 120  # what a slot folder and the project's own deepest files add to the folder of worktrees
+
+
+def _long(main: Path, where: str, home: Path, windows: bool | None = None) -> str:
+    """On Windows: turn git's core.longpaths on for the project (its worktrees share it); why `home` is still too deep."""
+    if not (plat.WINDOWS if windows is None else windows):
+        return ''
+    if _git(main, 'config', '--bool', 'core.longpaths').stdout.strip() != 'true':
+        _git(main, 'config', 'core.longpaths', 'true')
+    if _git(main, 'config', '--bool', 'core.longpaths').stdout.strip() == 'true' or len(str(home)) + LONG_ROOM <= LONG_PATH:
+        return ''
+    return (f'{where}: {home.as_posix()} is so deep that paths in its worktrees pass {LONG_PATH} characters, and git core.longpaths '
+            'cannot be turned on: name a shorter folder')
 
 
 def _plan(main: Path, where: str, c: CF.Config, new: CF.Config) -> str:
