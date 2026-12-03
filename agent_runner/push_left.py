@@ -53,6 +53,8 @@ def _merged(root: Path, branch: str, up: str) -> tuple[str, str]:
     """(the commit of `branch` with `up` merged in and the gate passed on it, '') or ('', why not)."""
     from agent_runner.done import gate
     d = Path(tempfile.mkdtemp(prefix='push-left-'))
+    from agent_runner.config import long_paths
+    long_paths(root)
     if git('worktree', 'add', '-q', '--detach', str(d), f'refs/heads/{branch}', cwd=root).returncode:
         return '', 'could not make a worktree to test the merge in'
     try:

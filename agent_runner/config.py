@@ -601,6 +601,21 @@ def git_path(out: str) -> Path | None:
     return p if p and p.is_absolute() and p.is_dir() else None
 
 
+def long_paths(root: Path | str, windows: bool | None = None) -> bool:
+    """F626: on Windows, `core.longpaths=true` in repo `root` before a worktree is made there, so a deep
+    worktree path past 260 characters can be checked out and removed. True when it was set."""
+    if not (plat.WINDOWS if windows is None else windows):
+        return False
+    r = subprocess.run(['git', 'config', 'core.longpaths', 'true'], cwd=str(root),
+                       capture_output=True, text=True)
+    return r.returncode == 0
+
+
+def link_path(p: Path | str) -> str:
+    """F626: a path as it goes into a link or page text, with `/` even on Windows."""
+    return Path(p).as_posix()
+
+
 def main_checkout(cwd: Path | str | None = None) -> Path:
     """The main checkout of the repo around `cwd`, even when `cwd` is one of its worktrees."""
     top = toplevel(cwd)
