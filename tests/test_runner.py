@@ -5754,7 +5754,7 @@ def test_auto_upgrade():
     check(not due('0.48.0', '0.48.0', '0.48.0', False, ''), 'nothing newer')
     check(not due('', '0.48.0', '0.48.0', False, ''), 'no update check yet')
     check(not due('1.0.0', '0.48.0', '0.48.0', False, ''), 'never across a major version')
-    check(not due('0.49.0', '0.48.0', '0.48.0', False, '', windows=True), 'not on Windows')
+    check(due('0.49.0', '0.48.0', '0.48.0', False, '', windows=True), 'on Windows too: the restart hands over (F638)')
     newer = '.'.join(agent_runner.__version__.split('.')[:2]) + '.999'
     said, ran, real_log = [], [], R.log
     R.log = said.append

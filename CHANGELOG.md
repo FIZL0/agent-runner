@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Windows upgrades and restarts by itself like Linux: the run starts a new run process that takes over the sessions and merges, the run page stays up, and the control server starts again on the new code (F638).
 - Added: a Goals tab in the run page's left rail lists each goal with its state; add, pause, resume and delete goals there, and each goal's Chat starts a chat that tells the control session which goal to reword, split or re-aim (F629).
 - Added: file misses: each landing counts the files a task touched that its files: did not name, and the listed ones it never touched; `cost` and the auto audit show the rate (F637).
 - Added: a Landed task's row in History shows its agent's summary first (what changed, why, decisions, try it, risk), with the task as planned folded under it; every run now asks the agent for that summary, with approve to push on or off, and the Review page shows its decisions (F634).
