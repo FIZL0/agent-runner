@@ -1,16 +1,28 @@
 /* B995: a row's markup with its http(s) addresses as links that open in a new tab; an address over several spans is a link
    in each. The text is matched as escaped, so an address stops at an escaped < or >. full: the row fills its width, so an
-   address at its end may go on in the next row: it is left plain rather than linked to a part of it */
+   address at its end may go on in the next row. F652: prev is the row before's text when that row is full, next the row
+   after's text: an address wrapped over two rows is one link in both; a markdown [label](address) is one link */
 const PAST_URL=/https?:\/\/(?:(?!&lt;|&gt;|&quot;)[^\s<>"'`])+/g;
-function pastLinked(h,full){
-  if(!h||h.indexOf('://')<0||h.indexOf('<a ')>=0)return h;
+const PAST_MD=/\[([^\]\n]+)\]\((https?:\/\/[^\s()<>"'`]+)\)/g;
+const pastHead=s=>{const m=/^(?:(?!&lt;|&gt;|&quot;)[^\s<>"'`])+/.exec(s);return m?m[0]:''};
+const pastTrim=u=>{while(/[.,;:!?)\]}]$/.test(u)&&!/&\w+;$/.test(u))u=u.slice(0,-1);return u};
+function pastLinked(h,full,prev,next){
+  if(!h||h.indexOf('<a ')>=0)return h;
+  const tail=prev?/https?:\/\/[^\s<>"'`]+$/.exec(prev):null;
+  if(h.indexOf('://')<0&&!tail)return h;
   const parts=h.split(/(<[^>]*>)/), text=parts.filter((_,i)=>!(i%2)).join(''), found=[];
+  if(tail){const hd=pastHead(text);if(hd){const all=pastTrim(pastEsc(tail[0])+hd), n=all.length-pastEsc(tail[0]).length;if(n>0)found.push([0,n,all])}}
+  for(const m of text.matchAll(PAST_MD))found.push([m.index,m.index+m[0].length,m[2]]);
   for(const m of text.matchAll(PAST_URL)){
-    if(full&&!text.slice(m.index+m[0].length).trim())continue;
-    let u=m[0];while(/[.,;:!?)\]}]$/.test(u)&&!/&\w+;$/.test(u))u=u.slice(0,-1);
+    if(found.some(([s,e])=>m.index<e&&m.index+m[0].length>s))continue;
+    let u=m[0];
+    const nx=full&&m.index+u.length===text.length&&next?pastHead(pastEsc(next)):'';
+    if(nx){found.push([m.index,m.index+u.length,pastTrim(u+nx)]);continue}
+    u=pastTrim(u);
     if(u.length>8)found.push([m.index,m.index+u.length,u]);
   }
   if(!found.length)return h;
+  found.sort((x,y)=>x[0]-y[0]);
   let at=0;
   return parts.map((p,i)=>{
     if(i%2)return p;

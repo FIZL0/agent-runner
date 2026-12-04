@@ -82,16 +82,25 @@ def test_links(tmp: Path) -> None:
         ['pastLinked', '<span class="hc">http://e.f/</span><span>g h</span>'],
         ['pastLinked', 'no address &lt;here&gt;'],
         ['pastLinked', '&lt;https://p.q/r&gt;'],
-        ['pastLinked', 'a https://wrapped.at/the-row-end', True],
+        ['pastLinked', 'a https://wrapped.at/the-row-', True, '', 'end. more'],
     ])
-    eq(e, 'a https://wrapped.at/the-row-end', 'a full row: an address at its end may go on, left plain')
+    eq(e, 'a <a class="hl" href="https://wrapped.at/the-row-end" target="_blank" rel="noopener">https://wrapped.at/the-row-</a>',
+       'F652: a full row: an address at its end goes on in the next row')
+    f, g, h = logic_js([
+        ['pastLinked', 'end. more', False, 'a https://wrapped.at/the-row-', ''],
+        ['pastLinked', 'end. more', False, '', ''],
+        ['pastLinked', 'see [the docs](https://d.e/f) now'],
+    ])
+    eq(f, '<a class="hl" href="https://wrapped.at/the-row-end" target="_blank" rel="noopener">end</a>. more', 'F652: the wrapped part links the whole address')
+    eq(g, 'end. more', 'no row before: plain')
+    eq(h, 'see <a class="hl" href="https://d.e/f" target="_blank" rel="noopener">[the docs](https://d.e/f)</a> now', 'F652: a markdown link is one link')
     eq(a, 'see <a class="hl" href="https://x.y/a?b=1&amp;c=2" target="_blank" rel="noopener">https://x.y/a?b=1&amp;c=2</a>.', 'a plain address')
     eq(b, '<span class="hc"><a class="hl" href="http://e.f/g" target="_blank" rel="noopener">http://e.f/</a></span>'
           '<span><a class="hl" href="http://e.f/g" target="_blank" rel="noopener">g</a> h</span>', 'one address over two spans')
     eq(c, 'no address &lt;here&gt;', 'no address: the row as it was')
     eq(d, '&lt;<a class="hl" href="https://p.q/r" target="_blank" rel="noopener">https://p.q/r</a>&gt;', 'stops at an escaped >')
     page = PART.read_text(encoding='utf-8')
-    check(page.count('pastLinked(') >= 2, 'the history rows draw their links')
+    check(page.count('pastLinked(') >= 1 and page.count('pastLinkRow(') >= 2, 'the history rows draw their links')
 
 
 def test_join(tmp: Path) -> None:

@@ -96,17 +96,22 @@ function pastSet(lines,at,patch){
   if(!patch){pastClear();return}
   const from=lines.findIndex((l,i)=>!was[i]||was[i].h!==l.h), end=Math.max(was.length,lines.length);if(from<0&&was.length===lines.length)return;
   for(const [c,box] of HX.chunks){
-    if((c+1)*PAST_CHUNK<=(from<0?lines.length:from))continue;
+    if((c+1)*PAST_CHUNK<=(from<0?lines.length:from-1))continue;
     for(let i=c*PAST_CHUNK;i<Math.min(end,(c+1)*PAST_CHUNK);i++){
       const row=box.children[i-c*PAST_CHUNK], l=lines[i];
       if(!l){while(box.children.length>i-c*PAST_CHUNK)box.lastChild.remove();break}
-      if(!row)box.appendChild(pastRow1(l));else if(row._h!==l.h){row._h=l.h;row.innerHTML=pastLinked(l.h,pastLinkFull(l))}
+      if(!row)box.appendChild(pastRow1(l,i));else if(row._h!==pastLinkKey(i)){row._h=pastLinkKey(i);row.innerHTML=pastLinkRow(i)}
     }
     if(!box.children.length){box.remove();HX.chunks.delete(c)}
   }
 }
-function pastRow1(l){const d=document.createElement('div');d._h=l.h;d.innerHTML=pastLinked(l.h,pastLinkFull(l));return d}
+function pastRow1(l,i){const d=document.createElement('div');d._h=pastLinkKey(i);d.innerHTML=pastLinkRow(i);return d}
 const pastLinkFull=l=>pastWide(l.t||'')>=HX.cols-1;
+/* F652: a row's links read the rows beside it, for an address wrapped over two rows */
+const pastLinkPrev=i=>{const p=HX.L[i-1];return p&&pastLinkFull(p)?p.t||'':''};
+const pastLinkNext=i=>(HX.L[i+1]||{}).t||'';
+const pastLinkKey=i=>HX.L[i].h+'\0'+pastLinkPrev(i)+'\0'+pastLinkNext(i);
+function pastLinkRow(i){const l=HX.L[i];return pastLinked(l.h,pastLinkFull(l),pastLinkPrev(i),pastLinkNext(i))}
 function pastClear(){HX.chunks.clear();$('pastrows').textContent=''}
 /* only the lines near the view are in the page */
 function pastDraw(){
@@ -116,7 +121,7 @@ function pastDraw(){
   for(let c=a;c<=b;c++){
     if(HX.chunks.has(c))continue;
     const box=document.createElement('div');box.className='hchunk';box.style.top=c*high+'px';
-    for(const l of HX.L.slice(c*PAST_CHUNK,(c+1)*PAST_CHUNK))box.appendChild(pastRow1(l));
+    for(let i=c*PAST_CHUNK;i<Math.min(HX.L.length,(c+1)*PAST_CHUNK);i++)box.appendChild(pastRow1(HX.L[i],i));
     const next=[...HX.chunks].filter(([k])=>k>c).sort((x,y)=>x[0]-y[0])[0];  // in the order they are read and copied
     $('pastrows').insertBefore(box,next?next[1]:null);HX.chunks.set(c,box);
   }
