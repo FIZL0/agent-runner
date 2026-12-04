@@ -224,6 +224,7 @@ COMMANDS = {
     'page-only': ('page_only', 'main'),  # F402b1: the run page while no run is up; the launcher's w starts it
     'review': ('review', 'cmd_review'),  # F406e: the spec review as a one-shot, on any provider
     'login': ('login', 'main'),  # F106e: the provider logins the harness loop runs on
+    'watch': ('watcher', 'main'),  # F640: watchers, what a chat files for "wait for X and do Y"
 }
 
 
