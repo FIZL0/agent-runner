@@ -178,6 +178,8 @@ def tick(runner_dir: Path, *, now: float | None = None, until_run=None, url_read
     now = time.time() if now is None else now
     said = []
     for w in load(runner_dir):
+        if w.get('state') == PAUSED and w.get('why') == CAP_REACHED and w.get('capday') != _day(now):
+            w = mark(runner_dir, w['id'], state=OPEN, why='') or w  # a new day: the cap starts again
         if not due(w, now):
             continue
         wid = w['id']
@@ -211,7 +213,7 @@ def _act(w: dict, words: str, now: float, queue, notify, open_ids) -> dict:
         day = _day(now)
         runs = dict(w.get('runs') or {})
         if runs.get(day, 0) >= int(w.get('cap') or CAP):
-            return {'state': PAUSED, 'why': CAP_REACHED, 'did': CAP_REACHED}
+            return {'state': PAUSED, 'why': CAP_REACHED, 'capday': day, 'did': CAP_REACHED}
         tid = queue('R', agent_text(w, words))
         runs = {day: runs.get(day, 0) + 1}
         ch.update(runs=runs, task=tid, did=f'queued {tid}')

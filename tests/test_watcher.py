@@ -48,6 +48,8 @@ def test_agent_cap(tmp: Path) -> None:
     _tick(tmp, 3000, until.PASSED, q, told)
     w = WA.load(tmp)[0]
     eq((len(q), w['state'], w['why']), (1, WA.PAUSED, WA.CAP_REACHED), 'the cap pauses it')
+    _tick(tmp, 3000 + 2 * 86400, until.PASSED, q, told)
+    eq((len(q), WA.load(tmp)[0]['state']), (2, WA.OPEN), 'a new day resumes it')
 
 
 def test_timer_and_url(tmp: Path) -> None:
