@@ -141,6 +141,17 @@ def user_hook() -> None:
         pass
 
 
+def ps_launcher() -> None:
+    """F619: on Windows, keep `agent-runner.ps1` beside the installed exe, so PowerShell starts it quickly."""
+    try:
+        from agent_runner.ps_launcher import keep
+        if (f := keep()) is not None:
+            print(f'agent-runner: wrote {f}: PowerShell now starts agent-runner through its python.exe, '
+                  f'which is quicker than agent-runner.exe', file=sys.stderr)
+    except Exception:
+        pass
+
+
 def user_brief() -> int:
     """B79: the user-level hook's command. The control brief when the session's directory is a runner repo's
     main checkout, else nothing; never an error (it runs in every session on the machine)."""
@@ -242,6 +253,7 @@ def main(argv: list[str] | None = None) -> int:
     if cmd != 'merge-plan' and not os.environ.get('AGENT_RUNNER_SLOT'):  # not git's driver, not a slot's agent
         skill()
         user_hook()
+        ps_launcher()
     if cmd in ('--version', '-V', 'version'):
         from agent_runner import __version__
         print(f'agent-runner {__version__}')

@@ -727,6 +727,17 @@ def settings_in_force(root: Path) -> str:
     return '\n'.join(lines) + '\n'
 
 
+_LOCAL_KEPT: set[str] = set()
+
+
+def _keep_local_ignored_once(root: Path) -> None:
+    """F619: `keep_local_ignored` once per clone in this process. Every Config read runs it, and the run picker
+    reads each project's settings many times: two git processes each, about 1.3 s on the Windows work laptop."""
+    if str(root) not in _LOCAL_KEPT:
+        keep_local_ignored(root)
+        _LOCAL_KEPT.add(str(root))
+
+
 def keep_local_ignored(root: Path) -> None:
     """Add `runner.local.toml` to the clone's `.git/info/exclude` unless git ignores it already: it is one
     person's settings, and a `git add` of the folder must not share it."""
@@ -923,7 +934,7 @@ class Config:
                 raise SystemExit(f'agent-runner: {self.local}: {e}')
             raw = {**raw, **{k: ({**raw.get(k, {}), **v} if isinstance(v, dict) and isinstance(raw.get(k), dict)
                                  else v) for k, v in mine.items()}}
-            keep_local_ignored(self.local.parent)
+            _keep_local_ignored_once(self.local.parent)
         # the keys the config files set, before defaults fill in the rest (B36: push_merge given explicitly)
         self.given = {k: set(v) for k, v in raw.items() if isinstance(v, dict)}
         supplied = dict(raw.get('run', {}))

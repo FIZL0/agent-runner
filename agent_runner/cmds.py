@@ -1468,9 +1468,19 @@ def launch(row: dict, key=ticking_key, show=None, actions=None, paint: PickerPai
 
 def refresh_row(row: dict) -> None:
     """B890: `row` read again: its run and the facts shown for it."""
+    from agent_runner import git_memo
     root = Path(row['root'])
-    run = run_info(root)
-    row.update({'run': run, **run_facts(root, run)})
+    with git_memo.reads():  # F619: one answer per git read, as picker_rows_read
+        run = run_info(root)
+        row.update({'run': run, **run_facts(root, run)})
+
+
+def picker_rows_read(here: Path | None, known) -> list[dict]:
+    """F619: the run picker's rows for this device, each git read asked once: on Windows each git process costs
+    about 80 ms, and the projects' settings asked the same few questions many times (7 s on the work laptop)."""
+    from agent_runner import git_memo
+    with git_memo.reads():
+        return picker_rows(device_sessions(), here, known=known)
 
 
 def cmd_pick(here: Path | None, key=ticking_key, show=None, actions=None, sessions=None, paint=None, hint: str = '') -> int:
@@ -1478,7 +1488,10 @@ def cmd_pick(here: Path | None, key=ticking_key, show=None, actions=None, sessio
     also when its run is not up); screen 2, the launcher, opens its run page (Enter) or copies the link,
     and F402a starts a run that is not up only on its s. q on screen 2 goes back to screen 1. F109: drawn to the terminal (no `show`), both screens take the
     run page's colours (`picker_paint`)."""
-    rows = picker_rows((sessions or device_sessions)(), here, None, None, known := PK.known_projects() if sessions is None else ())
+    if sessions is None:
+        rows = picker_rows_read(here, known := PK.known_projects())
+    else:
+        rows = picker_rows(sessions(), here, None, None, known := ())
     if here is None and any((r['run'] or {}).get('up') for r in rows):  # F194c: a run is up on this device: no first time
         hint = ''
     if paint is None and show is None:
@@ -1486,12 +1499,11 @@ def cmd_pick(here: Path | None, key=ticking_key, show=None, actions=None, sessio
     try:
         while True:
             live = sessions is None
-            i = pick_run(rows, key, show, paint, hint, refresh=(lambda: picker_rows(device_sessions(), here, known=known)) if live else None)
+            i = pick_run(rows, key, show, paint, hint, refresh=(lambda: picker_rows_read(here, known)) if live else None)
             if i is None:
                 return 0
             if sessions is None:  # F402a: s is offered by what the run is now, not when the picker opened
-                run = run_info(Path(rows[i]['root']))
-                rows[i].update({'run': run, **run_facts(Path(rows[i]['root']), run)})
+                refresh_row(rows[i])
             launch(rows[i], key, show, actions, paint, refresh=refresh_row if live else None)
     except KeyboardInterrupt:
         # B889: Ctrl-C quits cleanly; read_key gave the terminal mode back and launch the window title
