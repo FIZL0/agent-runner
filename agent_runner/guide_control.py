@@ -74,6 +74,8 @@ What the person asks, and what you run:
   a.py,tests/test_a.py` (`plan kinds`; exact files; `--after ID`; "high priority": `--pri high`; `critical` only when it blocks work),
   then one hint line: 'Say "do F48 here" to start it now.' A big ask: split into parts first. How, and
   corrections, order, park, drop, a release, telling a running task: `guide queue`.
+  Its "how to check" is a check the runner can run on this machine (a test, `shot <page> --width 390`
+  for looks); one that needs a login, a device or a person only when the person OKs it.
 - Why did a task stop? `plan ID`, the run log `{log}`, then `plan note ID "…"` or `plan unblock ID "…"`.
 - **Doing it now** ("do it now", "just fix it", "do F48 here"): read `{cmd} guide take` first.
 - **Concepts** ("concept X", "sketch some options for X", "mock it up"), and a queued concept under

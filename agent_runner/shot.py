@@ -133,6 +133,7 @@ def cmd_shot(argv: list[str]) -> int:
         print(f'screenshot: {out} ({width}x{height}{", dark" if dark else ""})')
     else:
         print('screenshot: not taken', file=sys.stderr)
+        return 1
     try:
         got = measure(url, width, dark, exe)
     except (OSError, subprocess.SubprocessError) as e:
