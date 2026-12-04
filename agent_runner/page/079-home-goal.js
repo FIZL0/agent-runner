@@ -63,7 +63,7 @@ I.goals=ic('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circl
 function goalsHTML(){
   const gs=goalRows();
   const list=GL.list===null?'<div class="small">Loading goals…</div>':gs.length?gs.map(goalRow).join(''):'<div class="none">No goals yet. A goal is an outcome: the run queues tasks toward it until it is met.</div>';
-  return `<div class="col">${goalFormHTML('tab')}${card(list,'','data-k="goals"')}${watchersHTML()}</div>`;
+  return `<div class="col"><div class="sec">Goals${gs.length?' · '+gs.length:''}<span class="ln"></span></div><div class="btns"><button class="btn" data-goal="open">+ Goal</button></div>${goalFormHTML('tab')}${card(list,'','data-k="goals"')}${watchersHTML()}</div>`;
 }
 function goalChat(gid){
   const g=(GL.list||[]).find(x=>x.id===gid);if(!g)return;

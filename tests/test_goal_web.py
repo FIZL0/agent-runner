@@ -66,7 +66,7 @@ home = chats[chats.index('${homeChips()}'):]
 home = home[:home.index('</div>`')]
 check(home.index('goalFormHTML') < home.index('needsSec'), 'goal box under the chips')
 check(home.index('needsSec') < home.index('goalHTML'), 'goals listed after Needs you')
-check('data-goal="open"' not in js[js.index('function goalHTML'):], 'no big Goal button in the list')
+check('data-goal="open"' not in js[js.index('function goalHTML'):js.index('function goalsHTML')], 'no big Goal button in the list')
 work = (page / '145-work.js').read_text()
 head = work[work.index('const workAddBtns'):]
 head = head[:head.index('\n')]
