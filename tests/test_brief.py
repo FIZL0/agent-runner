@@ -34,8 +34,8 @@ def test_brief() -> None:
         for text in TEXTS:
             check(text in p, f'brief has {text!r}', p)
         check('{runner}' not in p, 'runner filled in', p)
-    from agent_runner.guide_control import CONTROL
-    check('a check the runner can run on this machine' in CONTROL, 'control sessions plan runnable checks')
+    from agent_runner.guide_control import control_topic
+    check('a check the runner can run on this machine' in control_topic('queue'), 'control sessions plan runnable checks')
 
 
 if __name__ == '__main__':

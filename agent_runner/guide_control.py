@@ -74,8 +74,6 @@ What the person asks, and what you run:
   a.py,tests/test_a.py` (`plan kinds`; exact files; `--after ID`; "high priority": `--pri high`; `critical` only when it blocks work),
   then one hint line: 'Say "do F48 here" to start it now.' A big ask: split into parts first. How, and
   corrections, order, park, drop, a release, telling a running task: `guide queue`.
-  Its "how to check" is a check the runner can run on this machine (a test, `shot <page> --width 390`
-  for looks); one that needs a login, a device or a person only when the person OKs it.
 - Why did a task stop? `plan ID`, the run log `{log}`, then `plan note ID "…"` or `plan unblock ID "…"`.
 - **Doing it now** ("do it now", "just fix it", "do F48 here"): read `{cmd} guide take` first.
 - **Concepts** ("concept X", "sketch some options for X", "mock it up"), and a queued concept under
@@ -174,7 +172,9 @@ you, to act on a task or when the person asks which one.
 # Shaping the queue
 
 - "add a task", "fix X", "can someone…": `{cmd} plan add <KIND> "what, why, how to check" --files a.py,dir/**`
-  (`{cmd} plan kinds` lists KIND letters; `--pri high` for "high priority", `critical` only when it blocks work). Name the exact files, the test file too (`tests/test_menu.py`,
+  (`{cmd} plan kinds` lists KIND letters; `--pri high` for "high priority", `critical` only when it blocks work). The
+  "how to check" is a check the runner can run on this machine (a test, `{cmd} shot <page> --width 390` for looks);
+  one that needs a login, a device or a person only when the person OKs it. Name the exact files, the test file too (`tests/test_menu.py`,
   not `tests/**`): tasks on the same files wait. "after T181", "once X lands": add `--after T181` (ids,
   comma-separated); for a task already queued, `{cmd} plan block ID --after T181 "waits for T181"`. The run
   starts it once those merge, so the only watch you start is to tell the person ("notify me when"). "after
