@@ -40,7 +40,7 @@ DRIVER = r"""<script>
       const dock = one('#dock'); dock.hidden = false; dock.prepend(c); await wait();
       const r = c.getBoundingClientRect(), cs = getComputedStyle(c);
       c.scrollTop = c.scrollHeight; await wait();
-      out[k] = {oy: cs.overflowY, tall: c.scrollHeight > c.clientHeight, fits: r.height <= innerHeight - 200, end: Math.abs(c.scrollTop + c.clientHeight - c.scrollHeight) < 2};
+      out[k] = {oy: cs.overflowY, tall: c.scrollHeight > c.clientHeight, fits: r.height <= innerHeight - 200, below: r.top >= one('#top').getBoundingClientRect().bottom - 1, end: Math.abs(c.scrollTop + c.clientHeight - c.scrollHeight) < 2};
       c.remove();
     }
   } catch (e) { out.error = String(e.stack || e) }
@@ -73,6 +73,7 @@ def test_page(tmp: Path) -> None:
         eq((o.get(k) or {}).get('oy'), 'auto', f'the {k} card scrolls inside itself')
         check((o.get(k) or {}).get('tall'), f'the long {k} card is taller than its box', o.get(k))
         check((o.get(k) or {}).get('fits'), f'the {k} card leaves room for the header and the message box', o.get(k))
+        check((o.get(k) or {}).get('below'), f'the {k} card\'s top is not under the header', o.get(k))
         check((o.get(k) or {}).get('end'), f'the {k} card scrolls to its end', o.get(k))
 
 
