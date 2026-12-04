@@ -35,11 +35,11 @@ def why():
 
 def test_row_carries_wait():
     ls = TODO.splitlines()
-    with mock.patch.object(status, '_start_why', why):
+    with mock.patch.object(status, '_cached_why', why):
         rows = {q['id']: q for q in U.queue_rows(ls, {})}
     eq(rows['B2'].get('sched_wait'), 'waits for files: b.py held by B1', 'the wait line on the held row')
     check('sched_wait' not in rows['B3'], 'a free row has none', rows['B3'])
-    with mock.patch.object(status, '_start_why', lambda: None):
+    with mock.patch.object(status, '_cached_why', lambda: None):
         check('sched_wait' not in {q['id']: q for q in U.queue_rows(ls, {})}['B2'], 'no dry run: no words')
     if not shutil.which('node'):
         print('  (node missing: skipped)')

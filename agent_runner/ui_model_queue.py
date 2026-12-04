@@ -151,7 +151,7 @@ def sched_wait_words() -> dict[str, str]:
     sibling, a task that runs alone. {} when the dry run cannot be read."""
     from agent_runner import status
     try:
-        why = status._start_why() or {}
+        why = status._cached_why() or {}
     except Exception:  # noqa: BLE001 - costs the words, not the snapshot
         return {}
     out = {}
