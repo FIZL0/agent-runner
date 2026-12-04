@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: checked on the live run that bug tasks no longer sit idle behind a CONFIRM's whole-directory guess: B987 and B957 started and B210a merged once B990 landed (B992).
+
 - Added: bug (B) tasks are told to reproduce the bug first (a failing test or a before capture) and show it gone after; one that ends with `reproduced: no`, or whose journal says the bug was not reproduced, lands but goes to Needs you for the person to try the fix instead of closing as done (F648).
 - Fixed: checked Home's goal card at phone width (390px) in headless Chromium with very long goal and task titles: no sideways scroll, titles end in an ellipsis (B986).
 - Added: Watchers can watch CI (`ci:BRANCH`: the latest run went red or green) and run a step (then `step:NAME`, a named check's command); the + Watcher form sets then, every, cap and keep (F641).
