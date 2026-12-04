@@ -12,7 +12,11 @@ Next: none.
   time, evaluate the overflow script, `Page.captureScreenshot`. One chromium run gives both the picture and the
   overflow (before: two runs, and the overflow ran on a copy of the page).
 - `tests/test_shot.py`: new `test_live_stream` serves such a page; passes in ~3 s (it would hang on main).
+- Review fixes: the load wait now waits for the new page (not about:blank) and survives an eval during
+  navigation, a page that does not load in 20 s is an error, the overflow parse is exact, a stale output file
+  is removed first.
+- Real run page (B987's serve_goals.py, a run page on a temp project): main's code hung 120 s
+  (`TimeoutExpired`, no file); this branch: 2.9 s, `live-390.png`, overflow none.
 
 ## Not verified
-- Not shot against a real `run` web page here; the test server mimics its open /events stream, which is the cause.
 - Chrome brands other than this machine's Chromium 158 not tried.

@@ -23,7 +23,6 @@ import time
 import urllib.request
 
 BROWSERS = ('chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable', 'chrome')
-MARK = 'data-shot-overflow'
 SETTLE = 2.5     # seconds of real time after load, for the page's first reads and fades
 LOAD_WAIT = 20   # seconds at most for the page to load
 # Evaluated in the page: "<scroll width>|<window width>|<elements past the right edge>".
@@ -62,7 +61,7 @@ def flags(width: int, height: int, dark: bool) -> list[str]:
 
 
 def parse(dom: str) -> tuple[int, int, list[str]] | None:
-    m = re.search(r'(\d+)\|(\d+)\|([^"]*)', dom)
+    m = re.fullmatch(r'(\d+)\|(\d+)\|(.*)', dom, re.S)
     if not m:
         return None
     return int(m.group(1)), int(m.group(2)), [x for x in m.group(3).split(';') if x]
@@ -193,9 +192,16 @@ def capture(url: str, out: str | None, width: int, height: int, dark: bool = Fal
             if dark:
                 tab.call('Emulation.setEmulatedMedia', features=[{'name': 'prefers-color-scheme', 'value': 'dark'}])
             tab.call('Page.navigate', url=url)
-            end = time.monotonic() + LOAD_WAIT
-            while time.monotonic() < end and tab.eval('document.readyState') != 'complete':
-                time.sleep(0.2)
+            end, loaded = time.monotonic() + LOAD_WAIT, False
+            while time.monotonic() < end and not loaded:
+                try:  # until the new page has committed (not about:blank) and loaded; navigating can fail an eval
+                    loaded = bool(tab.eval("location.href != 'about:blank' && document.readyState == 'complete'"))
+                except OSError:
+                    pass
+                if not loaded:
+                    time.sleep(0.2)
+            if not loaded:
+                raise OSError(f'the page did not load in {LOAD_WAIT} s')
             time.sleep(settle)
             got = parse(str(tab.eval(OVERFLOW_JS) or ''))
             if out:
@@ -257,6 +263,8 @@ def cmd_shot(argv: list[str]) -> int:
     url = url_of(where)
     out = out or os.path.join(tempfile.gettempdir(), f'shot-{width}{"-dark" if dark else ""}.png')
     try:
+        if os.path.exists(out):
+            os.remove(out)  # a file left by an earlier run is no screenshot of this one
         got = capture(url, out, width, height, dark, exe)
     except (OSError, ValueError, subprocess.SubprocessError) as e:
         print(f'screenshot: not taken ({e})', file=sys.stderr)
