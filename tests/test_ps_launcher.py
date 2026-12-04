@@ -46,17 +46,17 @@ try:
 finally:
     CF.keep_local_ignored = real
 
-from agent_runner import cmds, git_memo  # noqa: E402
+from agent_runner import cmds, git_memo, picker_reads  # noqa: E402
 seen = []
 orig = (cmds.device_sessions, cmds.picker_rows, cmds.run_info, cmds.run_facts)
 cmds.device_sessions = lambda: seen.append(bool(git_memo.ON)) or []
-cmds.picker_rows = lambda projects, here, known=(): seen.append(bool(git_memo.ON)) or []
+cmds.picker_rows = lambda projects, here, *a, known=(): seen.append(bool(git_memo.ON)) or []
 cmds.run_info = lambda root: seen.append(bool(git_memo.ON)) or {}
 cmds.run_facts = lambda root, run: seen.append(bool(git_memo.ON)) or {}
 try:
-    cmds.picker_rows_read(None, ())
+    picker_reads.rows(None, ())
     row = {'root': '/x'}
-    cmds.refresh_row(row)
+    picker_reads.refresh_row(row)
     check('picker reads inside one git_memo scope', seen == [True] * 4 and not git_memo.ON)
 finally:
     cmds.device_sessions, cmds.picker_rows, cmds.run_info, cmds.run_facts = orig

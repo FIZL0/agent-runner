@@ -4,7 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
-- Fixed: on Windows, `agent-runner` typed in PowerShell starts in about 0.5 s, where uv's unsigned agent-runner.exe took 1.5 to 11 s on a machine that scans unsigned programs: the runner keeps an `agent-runner.ps1` beside the exe that starts its signed python.exe, and PowerShell runs that first. The run picker also reads each project's git answers and settings checks once while it gathers its rows (about 7 s to 1.5 s on the work laptop) (F619).
+- Fixed: on Windows, `agent-runner` typed in PowerShell starts in about 0.5 s, where uv's unsigned agent-runner.exe took 1.5 to 11 s on a machine that scans unsigned programs: the runner keeps an `agent-runner.ps1` beside the exe that starts its signed python.exe, and PowerShell runs that first. The run picker also asks each project's git reads and settings checks once while it gathers its rows (on the work laptop: about 7 s to 4.4 s when it opens, 1.5 s for each refresh) (F619).
 
 ## 0.104.0 (2026-12-05)
 

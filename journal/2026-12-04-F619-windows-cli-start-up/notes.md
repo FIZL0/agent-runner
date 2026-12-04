@@ -17,9 +17,10 @@ Measured on the work laptop over SSH (Host work-laptop, PowerShell 7, uv tool in
   folder (checked there; execution policy RemoteSigned lets a local script run). Result: 0.47-0.56 s, 4 of 4.
   cmd.exe still takes the .exe (unchanged).
 - `config._keep_local_ignored_once`: Config runs the .git/info/exclude check once per clone per process.
-- `cmds.picker_rows_read` and `refresh_row`: the picker's reads in one `git_memo.reads()` scope.
-  Picker rows: ~7 s -> 1.4 s warm (3.7 s on the first, cold call). What is left is one git process per
-  project question (7 projects on that laptop, each asked once already).
+- `cmds` picker now gathers its rows and refreshes a picked row through `picker_reads.py` (one
+  `git_memo.reads()` scope each; in a module of its own as cmds.py is held under 1500 lines by test_runner).
+  Picker rows: ~7 s -> 4.4 s on opening (cold: the first `rev-parse --show-toplevel` per checkout, 47 git
+  processes, about 1.2 s of them from the slot worktrees in ~/runs), 1.4-1.5 s for each refresh after.
 - Upgrade checked there twice: `agent-runner upgrade` from the exe (0.103.0 -> 0.104.0, worked) and from the
   .ps1 (python.exe from the tool folder running: the tool folder moved aside, fresh install, worked, exit 0).
   The installed files I patched for the test were replaced by that reinstall from main.
@@ -36,4 +37,4 @@ Measured on the work laptop over SSH (Host work-laptop, PowerShell 7, uv tool in
 - `agent-runner.EXE.old` stays in ~/.local/bin while an old agent-runner.exe (pid 27596, the person's own
   run started at 11:05) still runs; it is deleted on a later start, as before (B960).
 
-Next: if the picker's first (cold) 3.7 s still feels slow, cache the projects' working-branch answers between runs.
+Next: keep each checkout's top and main checkout between runs (a small file), so the picker's first open skips its ~30 `rev-parse` processes on Windows.
