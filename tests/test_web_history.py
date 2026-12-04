@@ -86,11 +86,13 @@ def test_links(tmp: Path) -> None:
     ])
     eq(e, 'a <a class="hl" href="https://wrapped.at/the-row-end" target="_blank" rel="noopener">https://wrapped.at/the-row-</a>',
        'F652: a full row: an address at its end goes on in the next row')
-    f, g, h = logic_js([
+    f, g, h, i = logic_js([
         ['pastLinked', 'end. more', False, 'a https://wrapped.at/the-row-', ''],
         ['pastLinked', 'end. more', False, '', ''],
         ['pastLinked', 'see [the docs](https://d.e/f) now'],
+        ['pastLinked', '  end. more', False, '● a https://wrapped.at/the-row-', ''],
     ])
+    eq(i, '  <a class="hl" href="https://wrapped.at/the-row-end" target="_blank" rel="noopener">end</a>. more', 'F652: past the said row\'s indent')
     eq(f, '<a class="hl" href="https://wrapped.at/the-row-end" target="_blank" rel="noopener">end</a>. more', 'F652: the wrapped part links the whole address')
     eq(g, 'end. more', 'no row before: plain')
     eq(h, 'see <a class="hl" href="https://d.e/f" target="_blank" rel="noopener">[the docs](https://d.e/f)</a> now', 'F652: a markdown link is one link')

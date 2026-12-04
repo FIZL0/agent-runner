@@ -9,3 +9,8 @@
 Only two rows: an address over three rows links the middle row only as part of the first.
 
 **Not verified**: in a real browser (only node unit tests of pastLinked); the wiring in 092 is read, not run.
+
+Review fixes: real continuation rows start with a two-space indent, so the join reads past it (checked end to end in
+node: pastLines at 40 cols, then pastLinked per row, both rows link the whole address). Known risk: a full row ending in
+an address followed by an unrelated word on the next row joins them; rows carry no soft-wrap mark to tell.
+Next: mark soft-wrapped rows in pastLines so the join is exact.
