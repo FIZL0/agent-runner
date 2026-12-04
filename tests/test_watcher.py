@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""F640: watchers: three modes, the loop's tick, `run watch`, and their list in the Goals tab."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from _check import check, eq, report  # noqa: E402
+from _web import in_tmp  # noqa: E402
+from agent_runner import state as S  # noqa: E402
+from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import until  # noqa: E402
+from agent_runner import watcher as WA  # noqa: E402
+from agent_runner import web as W  # noqa: E402
+from agent_runner import web_goal as WG  # noqa: E402
+
+
+def _tick(d, now, result, queued, told, open_=()):
+    return WA.tick(d, now=now, until_run=lambda c: (result, 'said'), queue=lambda k, t: queued.append((k, t)) or f'F{len(queued)}',
+                   notify=told.append, open_ids=lambda: set(open_), log=lambda s: None)
+
+
+def test_check_only(tmp: Path) -> None:
+    w = WA.add(tmp, 'Tell me when the reply comes', mode='check', check='date:2020-01-01')
+    eq(w['id'], 'W1', 'first watcher')
+    q, told = [], []
+    _tick(tmp, 1000, until.NOT_YET, q, told)
+    eq((q, told), ([], []), 'not yet: nothing done')
+    _tick(tmp, 1100, until.PASSED, q, told)
+    eq(told, [], 'not due again before its minutes')
+    _tick(tmp, 1000 + 601, until.PASSED, q, told)
+    check(told and 'W1' in told[0] and not q, 'check only notifies, queues nothing')
+    eq(WA.load(tmp)[0]['state'], WA.DONE, 'done once fired')
+    eq(WA.listed(tmp), [], 'a done watcher is not listed')
+
+
+def test_agent_cap(tmp: Path) -> None:
+    WA.add(tmp, 'Fix CI', mode='agent', check='date:2020-01-01', keep=True, cap=1)
+    q, told = [], []
+    _tick(tmp, 1000, until.PASSED, q, told)
+    check(len(q) == 1 and q[0][0] == 'R' and 'W1' in q[0][1], 'an agent session is a queued task')
+    _tick(tmp, 2000, until.PASSED, q, told, open_={'F1'})
+    eq(len(q), 1, 'one session at a time')
+    _tick(tmp, 3000, until.PASSED, q, told)
+    w = WA.load(tmp)[0]
+    eq((len(q), w['state'], w['why']), (1, WA.PAUSED, WA.CAP_REACHED), 'the cap pauses it')
+    _tick(tmp, 3000 + 2 * 86400, until.PASSED, q, told)
+    eq((len(q), WA.load(tmp)[0]['state']), (2, WA.OPEN), 'a new day resumes it')
+
+
+def test_timer_and_url(tmp: Path) -> None:
+    WA.add(tmp, 'Read the log', mode='timer', cap=2)
+    q, told = [], []
+    _tick(tmp, 1000, until.NOT_YET, q, told)
+    eq(len(q), 1, 'a timer acts on every tick, no check')
+    check(WA.problem('check', '', 'notify', 10, 3) != '', 'check only needs a check')
+    check(WA.problem('timer', '', 'notify', 10, 0) != '', 'agent on timer needs a cap')
+    w = {'check': 'url:http://x'}
+    r, _, keep = WA.run_check(w, url_read=lambda u: 'a')
+    eq(r, until.NOT_YET, 'the first read is kept')
+    eq(WA.run_check({**w, **keep}, url_read=lambda u: 'b')[0], until.PASSED, 'a change fires')
+
+
+def test_web(tmp: Path) -> None:
+    for a in ('watcher_list', 'watcher_new', 'watcher_pause', 'watcher_resume', 'watcher_delete'):
+        check(a in U.ACTIONS and a not in W.WEB_REFUSED, f'{a} is an action the web takes')
+    old = S.C
+    S.C = SimpleNamespace(notes=lambda *p: tmp.joinpath(*p), done=tmp / 'DONE.md', todo=tmp / 'TODO.md')
+    try:
+        check(not WG.watcher_new('x', check='', mode='check')['ok'], 'refused with no check')
+        check(WG.watcher_new('Tell me', check='url:https://example.com', mode='check')['ok'], 'added')
+        w = WG.watcher_list()['watchers'][0]
+        check('watcher W1' in w['lead'] and 'watchers.json' in w['lead'], 'the chat lead names it and its file')
+        WG.watcher_pause('W1')
+        eq(WG.watcher_list()['watchers'][0]['state'], 'paused', 'paused')
+        WG.watcher_resume('W1')
+        check(WG.watcher_delete('W1')['ok'] and not WG.watcher_list()['watchers'], 'deleted')
+    finally:
+        S.C = old
+    page = W.PAGE.read_text(encoding='utf-8')
+    check('watchersHTML()' in page and 'data-watch="chat"' in page, 'the Goals tab lists watchers with Chat')
+
+
+if __name__ == '__main__':
+    raise SystemExit(report([in_tmp(f) for f in (test_check_only, test_agent_cap, test_timer_and_url, test_web)]))

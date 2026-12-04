@@ -1124,3 +1124,10 @@ _Said_: goal
 _On screen_: Goal
 _In code_: goal.py, new_goal, goals.json
 _Avoid_: epic, mission, objective
+
+**Watcher**:
+Something that checks one thing on a schedule and acts when it changes: notifies, queues a task, or has an agent act; check only, check then agent, or agent on timer
+_Said_: watcher
+_On screen_: Watchers, + Watcher
+_In code_: watcher.py, watchers.json, watcher_list, run watch
+_Avoid_: monitor, poller

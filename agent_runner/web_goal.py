@@ -113,3 +113,50 @@ def goal_lead(g: dict) -> str:
             f'The goals file is {path}: to reword or re-aim this goal, change its "text" there; to split it, add a '
             f'goal for each part (`/goal <text>` in this chat starts one) and then set this one\'s "state" to '
             f'"dropped". Change only goal {g.get("id", "")} unless I say otherwise.')
+
+
+# --- F640: watchers in the Goals tab: list, add, pause/resume, remove, and a chat with each --------------------------
+
+def watcher_lead(w: dict) -> str:
+    """The first lines of a watcher's chat: which watcher, its settings, and how the control session changes it."""
+    from agent_runner import watcher as WA
+    return (f'About watcher {w["id"]} ("{w.get("text", "")}"), {w.get("state", "open")}: {WA.describe(w)}.\n'
+            f'The watchers file is {WA.path(_dir())}: to change it, edit its "text", "mode" (check, agent, timer), '
+            f'"check", "every" (minutes), "then" (notify, task), "keep" or "cap" there, or `watch rm {w["id"]}` and '
+            f'`watch add` a new one. Change only watcher {w["id"]} unless I say otherwise.')
+
+
+def watcher_list() -> dict:
+    from agent_runner import watcher as WA
+    return {'ok': True, 'code': 0, 'out': '', 'argv': [],
+            'watchers': [{'id': w['id'], 'text': w.get('text', ''), 'state': w.get('state', 'open'),
+                          'why': w.get('why', ''), 'mode': w.get('mode'), 'about': WA.describe(w),
+                          'last': w.get('last'), 'lead': watcher_lead(w)} for w in WA.listed(_dir())]}
+
+
+def watcher_new(text: str = '', check: str = '', mode: str = 'agent', then: str = 'notify') -> dict:
+    from agent_runner import watcher as WA
+    try:
+        w = WA.add(_dir(), text, mode=mode, check=(check or '').strip(), then=then)
+    except (OSError, ValueError) as e:
+        return _said(False, f'No watcher: {e}')
+    return _said(True, f'Watcher {w["id"]} added')
+
+
+def watcher_pause(id: str = '') -> dict:  # noqa: A002
+    from agent_runner import watcher as WA
+    return _said(True, f'Watcher {id} paused') if WA.pause(_dir(), id) else _said(False, f'No watcher {id}')
+
+
+def watcher_resume(id: str = '') -> dict:  # noqa: A002
+    from agent_runner import watcher as WA
+    return _said(True, f'Watcher {id} resumed') if WA.resume(_dir(), id) else _said(False, f'No watcher {id}')
+
+
+def watcher_delete(id: str = '') -> dict:  # noqa: A002
+    from agent_runner import watcher as WA
+    return _said(True, f'Watcher {id} deleted') if WA.remove(_dir(), id) else _said(False, f'No watcher {id}')
+
+
+U.ACTIONS.update({'watcher_list': watcher_list, 'watcher_new': watcher_new, 'watcher_pause': watcher_pause,
+                  'watcher_resume': watcher_resume, 'watcher_delete': watcher_delete})

@@ -1228,6 +1228,11 @@ class Run:
                 self.merging.append(t)
         except (OSError, ValueError) as e:
             log(f'goals: {e}')
+        try:  # F640: watchers check on their schedule and act
+            from agent_runner import watcher
+            watcher.loop_tick(C, log)
+        except (OSError, ValueError, SystemExit) as e:
+            log(f'watchers: {e}')
 
     def end(self) -> int | None:
         """Stop the run once a stop has drained it; end `once`, say idle, or power off when nothing may start."""

@@ -59,7 +59,7 @@ What the person asks, and what you run:
 - "status?", "/run": `status` (`-n 20`). To watch slots, queue or log: the `run page:` link status prints,
   never an `attach` line. "/since": main points in chat, no page. Else, more than you can say back: run it
   yourself, as a page (`guide output`); never tell the person to run a command or pass a flag.
-- "what needs me?": `needs`, its lines said back. "/follow", "notify me when …": `guide watch`.
+- "what needs me?": `needs`, its lines said back. "/follow", "notify me when …", "wait for X": `guide watch`.
 - **Push what the person asked to hear, and what they would want while away**, with `notify "<line>"`
   (to their home screen app), one push before you post it here: what they
   asked to be told, and, unasked when they have not written for a few minutes, a take, subagent or background
@@ -161,6 +161,12 @@ you, to act on a task or when the person asks which one.
   --needs-you` (push each line it prints, until they say stop), or else on a loop that polls `{cmd} status` every minute or so and prints a
   line once X shows. When X happened, send one `{cmd} notify "<line>"` saying it in a plain sentence, post it here,
   and stop that Monitor: one push per ask (but the needs-you one goes on until they say stop). On a timeout, start it again silently. When none of these can ever show X, say so instead.
+- F640: "wait for X and do Y", or X the run log never shows (a reply on an issue, a page that changes, a day, a
+  named check), or a watch that must outlast this chat: never say you cannot watch: file a watcher, which shows in
+  the Goals tab: `{cmd} watch add "<what for>" --check KIND:VALUE --mode MODE` (`{cmd} watch --help` lists the checks).
+  Mode `check` (notify, or `--then task`: queue a task; no model, free) when a plain check is enough; `agent` (the
+  default: an agent acts once the check passes) when acting needs judgment; `timer` (an agent looks every
+  `--every` minutes, `--cap` a day) only when no check can be written. `--keep` goes on after it fired.
 """,
     'queue': """\
 # Shaping the queue
@@ -284,6 +290,8 @@ HARNESS_WATCH = """\
 
 You cannot: this session writes only when the person does, and has no push. Say so in one line and give the `run
 page:` link `{cmd} status` prints, which follows the run live. Start no loop or background command to watch it.
+For "wait for X and do Y" or "tell me when X", file a watcher instead (it shows in the Goals tab):
+`{cmd} watch add "<what for>" --check KIND:VALUE --mode check|agent|timer` (`{cmd} watch --help`).
 """
 
 
