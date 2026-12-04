@@ -477,6 +477,21 @@ def test_split_side_by_side(tmp: Path):
     eq((why['P5b'], why['P5c'], why['P5d']), (('free', ''), sib, sib), 'the same while it waits to merge')
 
 
+def test_unchecked_globs():
+    """B990: a CONFIRM's whole-directory guess holds no bug task; a named file does, until the ask is 24h old."""
+    import datetime as dt
+    now = dt.datetime.now().strftime('%Y-%m-%d %H:%M')
+    ls = ['- [~] **F543** x | files: dir/**, tests/t.py BLOCKED: CONFIRM: check it (asked ' + now + ')',
+          '- [~] **F544** y | files: old.py BLOCKED: CONFIRM: check it (asked 2020-01-01 10:00)']
+    todo = [('B987', '', {'dir/**'}, set()), ('B988', '', {'tests/t.py'}, set()), ('B989', '', {'old.py'}, set())]
+    got = S.unchecked_holds(ls, todo)
+    check('B987' not in got, 'B990 a dir glob holds nothing', got)
+    eq(got.get('B988'), 'F543', 'B990 a named file holds')
+    check('B989' not in got, 'B990 a CONFIRM over 24h old holds nothing', got)
+    why = 'waits for your check on F543'
+    check(why in S._unchecked_why('F543'), 'B990 status words', S._unchecked_why('F543'))
+
+
 def test_agent_held(tmp: Path):
     print('B764c: while [run] agent is wrong the run stays up and starts nothing; fixed, it starts with no restart')
     import argparse
@@ -601,7 +616,7 @@ def main() -> int:
                        lambda: test_alone_turn(Path(tmp)),
                        lambda: test_split_parent_first(Path(tmp)),
                        lambda: test_split_hold(Path(tmp)), lambda: test_split_side_by_side(Path(tmp)),
-                       lambda: test_agent_held(Path(tmp))])
+                       lambda: test_agent_held(Path(tmp)), test_unchecked_globs])
 
 
 if __name__ == '__main__':
