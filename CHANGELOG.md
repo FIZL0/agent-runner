@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Watchers can watch CI (`ci:BRANCH`: the latest run went red or green) and run a step (then `step:NAME`, a named check's command); the + Watcher form sets then, every, cap and keep (F641).
 - Added: Watchers: something that checks on a schedule (an issue reply, a page that changes, a day, a named check) and acts: check only (notify or queue a task, no model), check then agent (default), or agent on timer with a daily cap. Listed in the Goals tab with Pause/Resume, Delete and Chat; `run watch add` files one, and a chat asked "wait for X and do Y" files one instead of saying it cannot watch (F640).
 
 - Changed: a question in a chat shows as the same decision card as Needs you: lettered options, ★ on the recommended one, Go with X; a concept's question shows its item's card with its page strip (F633).

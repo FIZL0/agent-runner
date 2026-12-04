@@ -57,13 +57,19 @@ def problem(mode: str, check: str, then: str, every: float, cap: int) -> str:
         return f'mode is one of {", ".join(MODES)}'
     if mode != 'timer' and not check:
         return 'say what to check (--check), or use mode timer'
-    if then not in THENS:
-        return f'then is one of {", ".join(THENS)}'
+    if then.startswith('step:'):
+        why = _step_problem(then[5:])
+        if why:
+            return why
+    elif then not in THENS:
+        return f'then is one of {", ".join(THENS)}, or step:NAME'
     if every <= 0:
         return 'every is minutes, above 0'
     if mode != 'check' and cap <= 0:
         return 'an agent watcher needs a cap above 0'
-    if check and not check.startswith('url:'):
+    if check.startswith('ci:') and not check[3:].strip():
+        return 'ci: names a branch, as ci:main'
+    if check and not check.startswith(('url:', 'ci:')):
         try:
             from agent_runner import until
             why = until.problem(check)
@@ -72,6 +78,21 @@ def problem(mode: str, check: str, then: str, every: float, cap: int) -> str:
         if why:
             return why
     return ''
+
+
+def _step_problem(name: str) -> str:
+    """F641: why `then: step:NAME` names no step ([run.checks.NAME] in runner.toml), or ''."""
+    if not name:
+        return 'step: names a check, as step:NAME'
+    try:
+        from agent_runner import state as S
+        from agent_runner import until
+        if S.C is None:
+            return ''
+        names = until.checks()
+    except Exception:  # noqa: BLE001 - no config loaded: taken as written
+        return ''
+    return '' if name in names else f'no check {name!r} in [run.checks] of runner.toml'
 
 
 def add(runner_dir: Path, text: str, *, mode: str = 'agent', check: str = '', then: str = 'notify',
@@ -127,6 +148,8 @@ def describe(w: dict) -> str:
     """One line: its mode, what it checks, how often, and what it does."""
     what = w.get('check') or 'its words'
     do = {'notify': 'notify', 'task': 'queue a task'}.get(w.get('then'), '') if w.get('mode') == 'check' else 'an agent acts'
+    if w.get('mode') == 'check' and str(w.get('then') or '').startswith('step:'):
+        do = f'run step {w["then"][5:]}'
     return f'{MODE_WORDS.get(w.get("mode"), "")} · {what} · every {w.get("every")} min · {do}'
 
 
@@ -137,10 +160,36 @@ def read_url(url: str) -> str:
         return hashlib.sha256(r.read()).hexdigest()
 
 
-def run_check(w: dict, until_run=None, url_read=read_url) -> tuple[str, str, dict]:
+def read_ci(branch: str) -> str:
+    """F641: the conclusion of the latest finished CI run on `branch` (gh run list): 'success', 'failure', … or ''."""
+    import subprocess as sp
+    p = sp.run(['gh', 'run', 'list', '--branch', branch, '--status', 'completed', '--limit', '1', '--json', 'conclusion'],
+               capture_output=True, text=True, timeout=30, check=False)
+    if p.returncode != 0:
+        raise OSError((p.stderr or p.stdout).strip()[:120] or f'gh exited {p.returncode}')
+    runs = json.loads(p.stdout or '[]')
+    return (runs[0].get('conclusion') or '') if runs else ''
+
+
+def ci_words(conclusion: str) -> str:
+    return 'went green' if conclusion == 'success' else f'went red ({conclusion})'
+
+
+def run_check(w: dict, until_run=None, url_read=read_url, ci_read=read_ci) -> tuple[str, str, dict]:
     """(passed, not yet or cannot run, words, changes to keep) for `w`'s check, once, now."""
     from agent_runner import until
     check = w.get('check') or ''
+    if check.startswith('ci:'):  # F641: the latest CI run's conclusion changed since the last read
+        try:
+            got = ci_read(check[3:])
+        except Exception as e:  # noqa: BLE001 - no gh, no login: a check that cannot run, never a stop
+            return until.CANNOT, f'could not read CI on {check[3:]}: {e}', {}
+        seen = w.get('seen')
+        if not got or got == seen:
+            return until.NOT_YET, 'no new result' if seen is not None else 'no CI run yet', {}
+        if seen is None:
+            return until.NOT_YET, f'first read kept: {got}', {'seen': got}
+        return until.PASSED, f'CI on {check[3:]} {ci_words(got)}', {'seen': got}
     if check.startswith('url:'):
         try:
             got = url_read(check[4:])
@@ -171,7 +220,7 @@ def due(w: dict, now: float) -> bool:
 
 
 def tick(runner_dir: Path, *, now: float | None = None, until_run=None, url_read=read_url, queue=None, notify=None,
-         open_ids=None, log=print) -> list[str]:
+         open_ids=None, log=print, ci_read=read_ci, step_run=None) -> list[str]:
     """The loop's pass over open watchers that are due: check, then act. What it did, one line each.
     queue(kind, text) files a task and answers its id; notify(line) tells the person; open_ids() the open task ids."""
     from agent_runner import until
@@ -186,10 +235,10 @@ def tick(runner_dir: Path, *, now: float | None = None, until_run=None, url_read
         if w['mode'] == 'timer':
             r, words, keep = until.PASSED, 'its time', {}
         else:
-            r, words, keep = run_check(w, until_run, url_read)
+            r, words, keep = run_check(w, until_run, url_read, ci_read)
         changes = {'last': {'at': now, 'result': r, 'words': words}, **keep}
         if r == until.PASSED:
-            changes.update(_act(w, words, now, queue, notify, open_ids))
+            changes.update(_act(w, words, now, queue, notify, open_ids, step_run))
             said.append(f'watcher {wid}: {words}: {changes.get("did", "")}')
         mark(runner_dir, wid, **changes)
     for line in said:
@@ -197,11 +246,18 @@ def tick(runner_dir: Path, *, now: float | None = None, until_run=None, url_read
     return said
 
 
-def _act(w: dict, words: str, now: float, queue, notify, open_ids) -> dict:
+def _act(w: dict, words: str, now: float, queue, notify, open_ids, step_run=None) -> dict:
     wid, ch = w['id'], {}
     if w['mode'] == 'check':
         line = f'Watcher {wid}: {w["text"]} ({words})'
-        if w.get('then') == 'task':
+        then = str(w.get('then') or '')
+        if then.startswith('step:'):  # F641: run a step: the named check's command, its result told
+            from agent_runner import until
+            r, said = (step_run or until.run)(f'check:{then[5:]}')
+            ok = 'done' if r == until.PASSED else 'failed'
+            notify(f'{line}: step {then[5:]} {ok}' + (f' ({said})' if said else ''))
+            ch['did'] = f'ran step {then[5:]}: {ok}'
+        elif then == 'task':
             tid = queue('F', f'{line}. Do what the watcher says')
             ch['did'] = f'queued {tid}'
         else:
@@ -249,7 +305,8 @@ USAGE = """\
 run watch add "<what for>" [--check KIND:VALUE] [--mode check|agent|timer] [--then notify|task] [--every MIN]
                            [--keep] [--cap N]
 run watch list | pause W1 | resume W1 | rm W1
-Checks: version:X.Y.Z, login:P, tool:NAME, check:NAME, date:YYYY-MM-DD, reply:OWNER/REPO#N, url:URL (the page changed).
+Checks: version:X.Y.Z, login:P, tool:NAME, check:NAME, date:YYYY-MM-DD, reply:OWNER/REPO#N, url:URL (the page changed),
+ci:BRANCH (the latest CI run on BRANCH went red or green). --then step:NAME runs [run.checks.NAME]'s command.
 Modes: check (no model: notify or queue a task), agent (default: an agent acts when the check passes),
 timer (an agent looks every MIN minutes; --cap agent sessions a day)."""
 
