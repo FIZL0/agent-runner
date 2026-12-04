@@ -342,6 +342,14 @@ const go = (v, t) => { S.view = v; S.thread = t || null; ` + line('  if(!HOME_PA
     over(); lands('One here. Two.'); await begin(); order.length = 0; fire('pagehide', {}); o.page = [TK.state, kind === 'run' ? AU.el.paused !== false : order.includes('cancel')];
     // nothing is read: leaving does not touch the browser's voice (B132)
     over(); go('home'); o.none = order.length; go('talk');
+    // B210b: the page hidden (another app, the lock): a reply being read goes on; one waiting to be read is dropped;
+    // one that lands while hidden, or is first polled once shown again, is not read
+    const hide = h => { document.hidden = h; fire('visibilitychange', {}) };
+    over(); lands('One here. Two.'); await begin(); lands('Queued.'); const qn = count(); order.length = 0; hide(true);
+    o.hidReading = [TK.state, TK.later.length, kind === 'run' ? AU.el.paused === false : !order.includes('cancel')];
+    ss.speaking = false; if (kind === 'own') us[us.length - 1].onend({type: 'end'}); else hush(true); hide(false); await settle(); await look(3); o.hidQueued = [TK.later.length, count() - qn];
+    over(); awaitReply(); hide(true); lands('While hidden.'); hide(false); await settle(); await look(3); o.hidLands = [TK.state, count()];
+    over(); awaitReply(); hide(true); hide(false); lands('After.'); await settle(); await look(3); o.hidAfter = [TK.state, count()];
   }
   console.log(JSON.stringify(out));
 })();`);
@@ -368,6 +376,10 @@ def test_talk_left_b836(tmp: Path) -> None:
         eq(o.get('hand'), ['', True], f"{kind}: a play button's reading stops too")
         eq(o.get('page'), ['', True], f"{kind}: another project's page stops it too")
         eq(o.get('none'), 0, f'{kind}: with nothing read, leaving makes no speechSynthesis call')
+        eq(o.get('hidReading'), ['speaking', 0, True], f'{kind}: B210b: hidden: the reply being read goes on, the queued one is dropped')
+        eq(o.get('hidQueued'), [0, 0], f'{kind}: B210b: the dropped one is not read once shown')
+        eq(o.get('hidLands'), ['', 0], f'{kind}: B210b: a reply that lands while hidden is not read')
+        eq(o.get('hidAfter'), ['', 0], f'{kind}: B210b: nor one first polled once shown again')
 
 
 if __name__ == '__main__':

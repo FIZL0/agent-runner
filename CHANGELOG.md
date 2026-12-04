@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: Talk reads no next reply once the app is left (another app, tab or the phone locked): a reply being read goes on, the ones waiting or still being written stay silent, with their play buttons (B210b).
 - Changed: in Talk, pressing the mic (tap or hold) while a reply is speaking now only stops the reply; the next press listens. On iPhone a mic started right after a cut-off reply heard nothing (B162).
 - Fixed: on the run page's Work tab, a queued task whose files meet those of a task taken by hand (or one a slot runs) says "Waits for <id> (same files)", not "Ready to start when a slot is free" (B974).
 - Fixed: the run page's Now rows keep the slot's name (s1, s2…) in their square; a test now pins it (B902).
