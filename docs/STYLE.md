@@ -328,8 +328,9 @@ Motion shows where a thing came from, where it went, or that it changed. Nothing
   one) is a `.card` with `popupBar()` and is drawn through `dockMove()` (`questionDraw()`, `dockDraw()`): a new or
   changed card (its `data-k`/`data-v`) fades and rises in, a card that only moved because one above it changed height
   glides from where it was, and the frame glides with them (`feedGlide()`). A new dock popup adds its class to
-  `DOCK_CARDS`; never its own `el.animate` or a CSS height transition. An open dock popup is at most
-  `min(60dvh, 100dvh - 220px)` tall (40% of the app with the keyboard up) and scrolls inside itself, so a long one
+  `DOCK_CARDS`; never its own `el.animate` or a CSS height transition. An open task card is at most
+  `min(60dvh, 100dvh - 220px)` tall (40% of the app with the keyboard up) and scrolls inside itself, as the question
+  card does, so a long one
   never runs under the header or past the message box (B991, 020-chats.css).
 - **New means new:** give a thing that can come and go `data-k="its key"` (and `data-v="its state"` if it has one).
   `enter()` animates only the keys that were not there before, and nothing before the first snapshot. Your own message

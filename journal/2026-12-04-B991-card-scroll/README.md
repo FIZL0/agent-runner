@@ -15,3 +15,5 @@ Next: none.
 - On a real iPhone (the B990 card): the iPhone is a shared tool for iFizBox; checked in headless Chromium at 390px only.
 - The repro before the fix was not run as a separate before capture; the test's `overflowY == auto` check fails without the rule for the task card (it had none).
 - 100-shared.css and 060-chats.js (on the brief list) needed no change: CSS alone does it; the 220px stands for header plus box, a box grown to many lines may still overlap (the box is in the dock under the card, so it pushes the card up, not over it).
+
+Tried: the same bound on the question card too; test_web_question_long wants its own 400px cap, so the rule is for the task card only (the question card keeps 095-question.css, plus -webkit-overflow-scrolling).
