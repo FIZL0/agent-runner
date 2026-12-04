@@ -11,6 +11,15 @@ from agent_runner.gitops import missing_remote
 from agent_runner.guide import GLOSSARY, OWN_FILES, SAFE_SHELL, SPLIT_FILES, VERIFY
 from agent_runner.state import C, default_branch, git, ROOT
 
+# F643: checks get run, not skipped; and a task's Check is one this machine can run.
+RUN_CHECKS = ('Run the checks, do not skip them: before you write `check skipped`, build or use a way to run the check '
+              'here: `{runner} shot <url-or-file> --width 390 [--dark]` takes a headless chromium screenshot of a page '
+              '(the demo project, the live run page, a built file) at that width and reports sideways overflow (1280 '
+              'for a desk); or a test harness, a simulated sandbox, a local server. Skip only a check that needs what '
+              'this machine truly lacks (a login, a device, a person), and name that on the `check skipped:` line. '
+              'When you file or plan a task (`plan add`, a goal, a concept\'s build), give it a Check the runner can '
+              'run on this machine; one that needs a login, a device or a person only when the person said so.')
+
 
 PROMPT = """Unattended run: nobody is here to answer in this chat, so never ask a question here — decide, write \
 down why, and go on. Only for what you truly cannot decide or check, `{runner} ask` (below).
@@ -66,6 +75,8 @@ the person a page (a concept's options, a report), run `{runner} publish-page <t
 shows it, and it prints the page's claude.ai URL.
 
 """ + VERIFY + """ What you do hand over, write in short steps (under "What you ask of a person").
+
+""" + RUN_CHECKS + """
 
 A usage limit is not being stuck: the session waits for the reset and carries on, so do not block the task.
 
