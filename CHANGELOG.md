@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: in Talk, pressing the mic (tap or hold) while a reply is speaking now only stops the reply; the next press listens. On iPhone a mic started right after a cut-off reply heard nothing (B162).
 - Added: bug (B) tasks are told to reproduce the bug first (a failing test or a before capture) and show it gone after; one that ends with `reproduced: no`, or whose journal says the bug was not reproduced, lands but goes to Needs you for the person to try the fix instead of closing as done (F648).
 - Fixed: checked Home's goal card at phone width (390px) in headless Chromium with very long goal and task titles: no sideways scroll, titles end in an ellipsis (B986).
 - Added: Watchers can watch CI (`ci:BRANCH`: the latest run went red or green) and run a step (then `step:NAME`, a named check's command); the + Watcher form sets then, every, cap and keep (F641).
