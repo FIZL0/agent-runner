@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a test now checks that a concept page's Pick button, a plain link opening a new tab from inside a sandboxed published page (as claude.ai shows it), reaches the run and approves the option once, even on a double tap; with popups not allowed it opens nothing, so the copyable link stays (B988).
+
 - Changed: a question in a chat shows as the same decision card as Needs you: lettered options, ★ on the recommended one, Go with X; a concept's question shows its item's card with its page strip (F633).
 - Added: Start run on the example project first plays back a recorded run (no agents, no usage): two tasks side by side, a question to answer in Needs you, and a merge landing; the walkthrough's cards wait for each moment and point at it (F628).
 ## 0.100.0 (2026-12-03)
