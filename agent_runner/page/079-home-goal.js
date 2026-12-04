@@ -89,8 +89,12 @@ function watcherRow(w){
 }
 function watcherFormHTML(){
   return WA.open?card(`<label class="small" for="watchtext">What to watch for, and what to do then</label><textarea id="watchtext" rows="2" data-f="watchtext"></textarea>
-    <label class="small" for="watchcheck">Check (reply:OWNER/REPO#N, url:https://…, date:YYYY-MM-DD, check:NAME; empty for agent on timer)</label><input class="fld" id="watchcheck" data-f="watchcheck" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <label class="small" for="watchmode">Mode</label><select class="fld" id="watchmode" data-f="watchmode"><option value="agent">Check then agent</option><option value="check">Check only: notify me</option><option value="timer">Agent on timer (3 a day at most)</option></select>
+    <label class="small" for="watchcheck">Check (reply:OWNER/REPO#N, url:https://…, ci:BRANCH, date:YYYY-MM-DD, check:NAME; empty for agent on timer)</label><input class="fld" id="watchcheck" data-f="watchcheck" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <label class="small" for="watchmode">Mode</label><select class="fld" id="watchmode" data-f="watchmode"><option value="agent">Check then agent</option><option value="check">Check only: notify me</option><option value="timer">Agent on timer</option></select>
+    <label class="small" for="watchthen">Then, for check only (notify, task, or step:NAME to run a named check's command)</label><input class="fld" id="watchthen" data-f="watchthen" placeholder="notify" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <label class="small" for="watchevery">Every (minutes)</label><input class="fld" id="watchevery" data-f="watchevery" type="number" min="1" placeholder="10">
+    <label class="small" for="watchcap">Agent sessions a day at most</label><input class="fld" id="watchcap" data-f="watchcap" type="number" min="1" placeholder="3">
+    <label class="small"><input type="checkbox" id="watchkeep"> Keep watching after it fires</label>
     <div class="btns"><button class="btn acc" data-watch="add">Add watcher</button><button class="btn" data-watch="close">Cancel</button></div>`,'','data-k="watchform"'):'';
 }
 function watchersHTML(){
@@ -111,8 +115,9 @@ async function watcherClick(e){
   if(how==='add'){
     const v=id=>{const x=document.getElementById(id);return x?x.value:''};
     const text=v('watchtext');if(!text.trim()){toast('Say what the watcher is for',true);return}
-    const j=await act('watcher_new',{text,check:v('watchcheck'),mode:v('watchmode')||'agent'});
-    if(j&&j.ok){WA.open=false;S.f.watchtext='';S.f.watchcheck='';toast(j.out||'Watcher added');watcherLoad()}
+    const kp=document.getElementById('watchkeep');
+    const j=await act('watcher_new',{text,check:v('watchcheck'),mode:v('watchmode')||'agent',then:v('watchthen')||'notify',every:v('watchevery'),cap:v('watchcap'),keep:!!(kp&&kp.checked)});
+    if(j&&j.ok){WA.open=false;for(const k of ['watchtext','watchcheck','watchthen','watchevery','watchcap'])S.f[k]='';toast(j.out||'Watcher added');watcherLoad()}
     render(true);return
   }
   if(['pause','resume','delete'].includes(how)){

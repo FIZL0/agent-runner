@@ -65,6 +65,26 @@ def test_timer_and_url(tmp: Path) -> None:
     eq(WA.run_check({**w, **keep}, url_read=lambda u: 'b')[0], until.PASSED, 'a change fires')
 
 
+def test_ci_and_step(tmp: Path) -> None:
+    """F641: ci:BRANCH fires when the latest run's result changes; then step:NAME runs the named check's command."""
+    w = {'check': 'ci:main'}
+    r, words, keep = WA.run_check(w, ci_read=lambda b: 'success')
+    eq((r, keep), (until.NOT_YET, {'seen': 'success'}), 'the first CI result is kept')
+    eq(WA.run_check({**w, **keep}, ci_read=lambda b: 'success')[0], until.NOT_YET, 'same result: not yet')
+    r, words, _ = WA.run_check({**w, **keep}, ci_read=lambda b: 'failure')
+    check(r == until.PASSED and 'went red' in words, 'CI went red fires')
+    eq(WA.run_check(w, ci_read=lambda b: (_ for _ in ()).throw(OSError('no gh')))[0], until.CANNOT, 'no gh: cannot')
+    check(WA.problem('check', 'ci:', 'notify', 10, 3) != '', 'ci: needs a branch')
+    WA.add(tmp, 'Deploy when green', mode='check', check='date:2020-01-01', then='step:deploy', keep=True, every=5)
+    ran, told = [], []
+    WA.tick(tmp, now=1000, until_run=lambda c: (until.PASSED, 'ok'), queue=None, notify=told.append,
+            log=lambda s: None, step_run=lambda c: ran.append(c) or (until.PASSED, ''))
+    eq(ran, ['check:deploy'], 'the step ran its check')
+    check(told and 'step deploy done' in told[0], 'its result is told')
+    w = WA.load(tmp)[0]
+    eq((w['state'], w['every']), (WA.OPEN, 5), 'keep and every are kept')
+
+
 def test_web(tmp: Path) -> None:
     for a in ('watcher_list', 'watcher_new', 'watcher_pause', 'watcher_resume', 'watcher_delete'):
         check(a in U.ACTIONS and a not in W.WEB_REFUSED, f'{a} is an action the web takes')
@@ -72,7 +92,8 @@ def test_web(tmp: Path) -> None:
     S.C = SimpleNamespace(notes=lambda *p: tmp.joinpath(*p), done=tmp / 'DONE.md', todo=tmp / 'TODO.md')
     try:
         check(not WG.watcher_new('x', check='', mode='check')['ok'], 'refused with no check')
-        check(WG.watcher_new('Tell me', check='url:https://example.com', mode='check')['ok'], 'added')
+        check(WG.watcher_new('Tell me', check='url:https://example.com', mode='check', every='5', cap='', keep=True)['ok'], 'added')
+        eq((WA.load(tmp)[0]['every'], WA.load(tmp)[0]['keep']), (5.0, True), 'the form sets every and keep')
         w = WG.watcher_list()['watchers'][0]
         check('watcher W1' in w['lead'] and 'watchers.json' in w['lead'], 'the chat lead names it and its file')
         WG.watcher_pause('W1')
@@ -86,4 +107,4 @@ def test_web(tmp: Path) -> None:
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(f) for f in (test_check_only, test_agent_cap, test_timer_and_url, test_web)]))
+    raise SystemExit(report([in_tmp(f) for f in (test_check_only, test_agent_cap, test_timer_and_url, test_ci_and_step, test_web)]))
