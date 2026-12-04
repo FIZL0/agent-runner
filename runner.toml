@@ -3,6 +3,7 @@
 [plan]
 outline = "python3 tools/outline.py {file}"  # the brief's map of each big file a task names
 lessons = true  # plan/LESSONS.md: what agents learned, shown in briefs whose files it names
+journal = "journal"  # each task saves its notes; a retry starts from them
 
 [run]
 rules = "AGENTS.md"  # the short rules file every slot is pointed at
