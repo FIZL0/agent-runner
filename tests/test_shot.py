@@ -6,8 +6,11 @@
 from __future__ import annotations
 
 import contextlib
+import http.server
 import io
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 from _check import check, report
@@ -20,10 +23,8 @@ FITS = ('<html><head><meta name="viewport" content="width=device-width"></head>'
 
 
 def test_parts() -> None:
-    h = shot.probe_html(WIDE, 'file:///x/page.html')
-    check('<base href="file:///x/page.html">' in h and shot.MARK in h, 'probe adds base and script', h)
-    check(shot.parse(f'<html {shot.MARK}="900|390|div#wide 900px">') == (900, 390, ['div#wide 900px']), 'parse')
-    check(shot.parse('<html>') is None, 'parse: no mark')
+    check(shot.parse('900|390|div#wide 900px') == (900, 390, ['div#wide 900px']), 'parse')
+    check(shot.parse('') is None, 'parse: nothing read')
     check(shot.url_of('http://a/b') == 'http://a/b' and shot.url_of('x.html').startswith('file:///'), 'url_of')
     check('--force-dark-mode' in shot.flags(390, 900, True), 'dark flag')
     check(shot.cmd_shot([]) == 2, 'no page: usage')
@@ -52,5 +53,50 @@ def test_browser() -> None:
         check(code == 0 and 'overflow: none' in said, 'fitting page: no overflow', said)
 
 
+class Live(http.server.BaseHTTPRequestHandler):
+    """B993: a page that holds an /events stream open, as the live run page does."""
+    def do_GET(self) -> None:
+        if self.path == '/events':
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/event-stream')
+            self.end_headers()
+            try:
+                for _ in range(120):
+                    self.wfile.write(b': ping\n\n')
+                    self.wfile.flush()
+                    time.sleep(0.5)
+            except OSError:
+                pass
+            return
+        body = FITS.replace('</body>', '<script>new EventSource("/events")</script></body>').encode()
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/html')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *a) -> None:
+        pass
+
+
+def test_live_stream() -> None:
+    if not shot.browser():
+        print('no chromium here: live page part skipped')
+        return
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Live)
+    srv.daemon_threads = True
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        with tempfile.TemporaryDirectory() as t:
+            png = Path(t) / 'live.png'
+            start = time.monotonic()
+            code, said = run_shot([f'http://127.0.0.1:{srv.server_address[1]}/', '--out', str(png)])
+            took = time.monotonic() - start
+            check(code == 0 and png.exists() and png.stat().st_size > 0, 'B993: page with an open stream shot', said)
+            check(took < 60, f'B993: no wait for the stream to end ({took:.0f}s)')
+    finally:
+        srv.shutdown()
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_parts, test_browser]))
+    raise SystemExit(report([test_parts, test_browser, test_live_stream]))
