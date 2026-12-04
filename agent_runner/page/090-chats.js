@@ -637,3 +637,24 @@ function chatsSheet(){
 }
 function chatsLoad(){for(const s of chats().slice(0,40))if(!S.feeds[s.name]||Date.now()-(S.feeds[s.name].at||0)>4000)loadFeed(s.name)}
 setInterval(()=>{if(S.sheet==='chats'&&!document.hidden)chatsLoad()},5000);
+/* F650: a DECIDE question or answer whose words are wider than their box scroll sideways on their own (.marq: pause,
+   slide to the end, pause, back), so the whole text can be read. Only when they overflow; a tap stops it and lets the
+   words wrap (.marqstop), hover pauses it, and under reduced motion they wrap (100-shared.css). Marked after each change
+   of the page by marqSweep(); measured with the class off, so the slide itself never counts */
+const MARQ_SEL='.qcard .q,.qcard .ell,.qcard .btn,.card.need .q,.card.need .btns .btn';
+function marqSweep(root){
+  for(const el of (root||document).querySelectorAll(MARQ_SEL)){
+    const t=el.textContent, had=el.classList.contains('marq');
+    if(el._marqT!==t){el._marqT=t;el.classList.remove('marqstop')}
+    if(el.classList.contains('marqstop'))continue;
+    if(had)el.classList.remove('marq');
+    const d=el.scrollWidth-el.clientWidth;
+    if(d>1&&el.clientWidth>0){el.classList.add('marq');el.style.setProperty('--marq-d',d+'px');el.style.setProperty('--marq-t',(4+d/30).toFixed(1)+'s')}
+    else if(had){el.style.removeProperty('--marq-d');el.style.removeProperty('--marq-t')}
+  }
+}
+let MARQ_SOON=0;  // a timer, not a frame: a hidden page draws no frames, and its words are measured all the same
+const marqSoon=()=>{if(!MARQ_SOON)MARQ_SOON=setTimeout(()=>{MARQ_SOON=0;marqSweep()},50)};
+new MutationObserver(marqSoon).observe(document.documentElement,{childList:true,subtree:true,characterData:true});
+addEventListener('resize',marqSoon);
+document.addEventListener('pointerdown',e=>{const m=e.target.closest&&e.target.closest('.marq');if(m){m.classList.remove('marq');m.classList.add('marqstop')}},true);

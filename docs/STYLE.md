@@ -341,6 +341,10 @@ Motion shows where a thing came from, where it went, or that it changed. Nothing
 - **Reduced motion:** under `prefers-reduced-motion:reduce` there is none. One rule at the end of the stylesheet
   zeroes every duration, so nothing needs its own. `calm()` is true then too, so every script motion returns at once,
   and no View Transition is started.
+- **Words too wide slide, they are never just cut:** a DECIDE question or answer button whose words are wider than
+  its box gets `.marq` (`marqSweep()`, 090-chats.js; `MARQ_SEL` names where): it pauses, slides to the end, pauses and
+  slides back, on a loop. Hover pauses it; a tap stops it and lets the words wrap (`.marqstop`) until they change.
+  Under reduced motion the words wrap. Words that fit never move.
 
 ## Scroll
 

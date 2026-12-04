@@ -67,3 +67,9 @@
 .sw:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .fld{width:100%;min-width:0;border:1px solid var(--line2);border-radius:var(--r-m);background:var(--bg);color:var(--fg);padding:8px 10px;font:16px/1.35 var(--sans)} textarea.fld{font-family:var(--mono);resize:vertical}
 .it .fld{width:auto;max-width:60%}
+/* F650: words wider than their box slide sideways on their own (marqSweep): pause, to the end, pause, back */
+.marq{white-space:nowrap;overflow:hidden;text-overflow:clip;overflow-wrap:normal;animation:marq var(--marq-t,8s) ease-in-out infinite}
+.marq:hover,.marq:focus-visible{animation-play-state:paused}
+.marqstop{white-space:normal;overflow-wrap:anywhere;text-overflow:clip}
+@keyframes marq{0%,20%{text-indent:0}50%,70%{text-indent:calc(-1*var(--marq-d,0px))}100%{text-indent:0}}
+@media (prefers-reduced-motion:reduce){.marq{white-space:normal;overflow-wrap:anywhere}}

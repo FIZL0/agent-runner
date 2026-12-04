@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: on the run page, a DECIDE question or answer button whose words are wider than its box slides sideways on its own (pause, to the end, pause, back) so the whole text can be read; a tap stops it and wraps the words, and under reduced motion they wrap (F650).
 - Fixed: on the run page, an opened task card or question card in a chat is never taller than the room between the header and the message box; a long one scrolls inside itself, so its top and its buttons can be reached on a phone (B991).
 - Added: bug (B) tasks are told to reproduce the bug first (a failing test or a before capture) and show it gone after; one that ends with `reproduced: no`, or whose journal says the bug was not reproduced, lands but goes to Needs you for the person to try the fix instead of closing as done (F648).
 - Fixed: checked Home's goal card at phone width (390px) in headless Chromium with very long goal and task titles: no sideways scroll, titles end in an ellipsis (B986).
