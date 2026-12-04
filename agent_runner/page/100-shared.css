@@ -67,3 +67,7 @@
 .sw:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .fld{width:100%;min-width:0;border:1px solid var(--line2);border-radius:var(--r-m);background:var(--bg);color:var(--fg);padding:8px 10px;font:16px/1.35 var(--sans)} textarea.fld{font-family:var(--mono);resize:vertical}
 .it .fld{width:auto;max-width:60%}
+/* F650: words wider than their box slide sideways on their own (marqSweep, by the box's scroll place); tapped, or
+   under reduced motion, they wrap */
+.marq{white-space:nowrap;overflow:hidden;text-overflow:clip;overflow-wrap:normal}
+.marqstop{white-space:normal;overflow-wrap:anywhere;text-overflow:clip}

@@ -328,7 +328,10 @@ Motion shows where a thing came from, where it went, or that it changed. Nothing
   one) is a `.card` with `popupBar()` and is drawn through `dockMove()` (`questionDraw()`, `dockDraw()`): a new or
   changed card (its `data-k`/`data-v`) fades and rises in, a card that only moved because one above it changed height
   glides from where it was, and the frame glides with them (`feedGlide()`). A new dock popup adds its class to
-  `DOCK_CARDS`; never its own `el.animate` or a CSS height transition.
+  `DOCK_CARDS`; never its own `el.animate` or a CSS height transition. An open task card is at most
+  `min(60dvh, 100dvh - 220px)` tall (40% of the app with the keyboard up) and scrolls inside itself, as the question
+  card does, so a long one
+  never runs under the header or past the message box (B991, 020-chats.css).
 - **New means new:** give a thing that can come and go `data-k="its key"` (and `data-v="its state"` if it has one).
   `enter()` animates only the keys that were not there before, and nothing before the first snapshot. Your own message
   has `data-t` too, so it comes in once, not again when it is sent and when it lands. Never animate from a class in
@@ -338,6 +341,11 @@ Motion shows where a thing came from, where it went, or that it changed. Nothing
 - **Reduced motion:** under `prefers-reduced-motion:reduce` there is none. One rule at the end of the stylesheet
   zeroes every duration, so nothing needs its own. `calm()` is true then too, so every script motion returns at once,
   and no View Transition is started.
+- **Words too wide slide, they are never just cut:** a DECIDE question or answer button whose words are wider than
+  its box gets `.marq` (`marqSweep()`, 090-chats.js; `MARQ_SEL` names where): it pauses, slides to the end, pauses and
+  slides back, on a loop, by the box's own scroll place (`marqStep()`, no keyframes). Hover pauses it; a tap stops it
+  and lets the words wrap (`.marqstop`) until they change.
+  Under reduced motion the words wrap. Words that fit never move.
 
 ## Scroll
 
