@@ -47,6 +47,7 @@ Mostly for agents (you can run these too)
     agent-runner finish "summary"     in a slot, after done: end the session now
     agent-runner ask "question"       in a slot: park the task under Needs you; the answer resumes the session
     agent-runner review B646          in a slot: a fresh one-shot's spec review of its diff against its brief
+    agent-runner shot PAGE --width 390 [--dark]   a headless screenshot of a page and its sideways overflow
     agent-runner publish-page p.html  in a slot: the run page shows it at /concept/<ID>, claude.ai gets a copy
     agent-runner pick-links K7 A,B,C  a concept page's option links: a tap approves that option, no AI session
     agent-runner plan block B12 --after B646 "why"
@@ -224,6 +225,7 @@ COMMANDS = {
     'page-only': ('page_only', 'main'),  # F402b1: the run page while no run is up; the launcher's w starts it
     'review': ('review', 'cmd_review'),  # F406e: the spec review as a one-shot, on any provider
     'login': ('login', 'main'),  # F106e: the provider logins the harness loop runs on
+    'shot': ('shot', 'cmd_shot'),  # F643: a headless screenshot at a width, and its sideways overflow
     'watch': ('watcher', 'main'),  # F640: watchers, what a chat files for "wait for X and do Y"
 }
 
