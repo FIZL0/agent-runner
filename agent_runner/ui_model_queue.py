@@ -134,6 +134,31 @@ def queue_rows(ls: list[str], st: dict | None = None, now: float | None = None) 
                 out[-1]['state'] = 'split'
         if P.release(tid) and releases_on():  # F186: one that started cannot be dropped from its row
             out[-1]['started'] = release_started(tid, st or {})
+    if any(q['state'] in ('ready', 'critical') for q in out):  # B994: the scheduler's own reason
+        waits = sched_wait_words()
+        for q in out:
+            if q['state'] in ('ready', 'critical') and q['id'] in waits:
+                q['sched_wait'] = waits[q['id']]
+    return out
+
+
+SCHED_WAITS = ('waiting for files', 'waiting for a sibling', 'runs alone', 'one release at a time')
+
+
+def sched_wait_words() -> dict[str, str]:
+    """B994: {task: 'waits for files: a.py held by B12'} from the scheduler's dry run (sched.explain), for the
+    reasons a queue row cannot see by itself: files a running or taken task has touched beyond its line, a
+    sibling, a task that runs alone. {} when the dry run cannot be read."""
+    from agent_runner import status
+    try:
+        why = status._start_why() or {}
+    except Exception:  # noqa: BLE001 - costs the words, not the snapshot
+        return {}
+    out = {}
+    for tid, (kind, detail) in why.items():
+        if kind in SCHED_WAITS or kind.startswith('one at a time in'):
+            words = kind.replace('waiting for', 'waits for', 1)
+            out[tid] = f'{words}: {detail}' if detail else words
     return out
 
 
