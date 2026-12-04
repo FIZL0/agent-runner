@@ -50,7 +50,7 @@ function waitCard(q,no){
   if(q.removed)return removedCard(q);
   if(q.placeholder)return card(nextReleaseRow(q),'relph waitoff','data-k="rel:next"');
   const id=q.id, on=S.waitPicks.includes(id), me=id===S.planWait, off=!!no[id]&&!on;
-  const words=me?'What it waits for is being set':off?no[id]:q.release?relWords(q.release):planWords(q,S.snap.sessions);
+  const words=me?'What it waits for is being set':off?no[id]:q.release?relWords(q.release):planWords(q,S.snap.sessions,S.snap.queue);
   const body=`${taskChip(id)}<span class="grow"><b class="ell">${esc((q.release||{}).title||q.title||id)}</b><span class="small" data-k="state:${esc(id)}" data-v="${esc(q.state||'')}">${esc(words)}</span></span>`;
   return card(me?`<div class="fold waitme" tabindex="-1" aria-current="true" data-waitme="${esc(id)}">${body}</div>`
     :`<button class="fold" role="checkbox" aria-checked="${on}"${off?' aria-disabled="true"':''} data-waitpick="${esc(id)}">${body}<span class="waittick" aria-hidden="true">${on?I.check:''}</span></button>`,

@@ -41,6 +41,41 @@ def test_held_state():
             eq(f['failed'], ['F9'], f'{k}: and is failed, so the row goes back')
 
 
+def test_same_files_wait():
+    """B974: a queued task whose files meet a task taken by hand (or a slot's) says what it waits for, not Ready."""
+    if not shutil.which('node'):
+        print('  (node missing: skipped)')
+        return
+    taken = {'id': 'B973', 'state': 'ready', 'files': ['agent_runner/page/**', 'tests/test_page_logic.py'],
+             'under_way': True, 'way': {'words': 'Taken by hand'}}
+    me = {'id': 'B902', 'state': 'ready', 'files': ['agent_runner/page/**', 'tests/test_page_logic.py']}
+    other = {'id': 'F5', 'state': 'ready', 'files': ['agent_runner/merge.py']}
+    dirs = {'id': 'F6', 'state': 'ready', 'files': ['agent_runner/page/**']}
+    one = {'id': 'F7', 'state': 'ready', 'files': ['tests/test_page_logic.py']}
+    slot = {'id': 'F8', 'state': 'running s1 3m', 'files': ['agent_runner/merge.py']}
+    merging = {'id': 'F9', 'state': 'ready', 'files': ['agent_runner/merge.py'], 'under_way': True,
+               'way': {'words': 'Merging'}}
+    q = [taken, me, other, dirs, one]
+    r = logic_js([['planWords', me, [], q], ['planWords', other, [], q], ['planWords', dirs, [], q],
+                  ['planWords', one, [], [taken, one]], ['planWords', other, [], [slot, other]],
+                  ['planWords', other, [], [merging, other]], ['planWords', me, []]])
+    eq(r[0], 'Waits for B973 (same files)', 'a task on the files of one taken by hand waits for it')
+    eq(r[1], 'Ready to start when a slot is free', 'other files: ready')
+    eq(r[2], 'Waits for B973 (same files)', 'two whole-directory globs on one dir meet')
+    eq(r[3], 'Waits for B973 (same files)', 'a named file meets the other\'s named file')
+    eq(r[4], 'Waits for F8 (same files)', 'a slot\'s task holds its files too')
+    eq(r[5], 'Ready to start when a slot is free', 'a merging task holds only what it changed: not judged here')
+    eq(r[6], 'Ready to start when a slot is free', 'no queue given: as before')
+
+
+def test_slot_name():
+    """B902: each Now row's square holds its slot's name, drawn in the page's text colour."""
+    page = W.PAGE.read_text(encoding='utf-8')
+    check('<span class="who">${esc(s.name)}</span>' in page, 'the square holds the slot\'s name')
+    css = page.split('.who{', 1)[1].split('}', 1)[0] if '.who{' in page else ''
+    check('color:var(--fg)' in css and '-webkit-text-fill-color:currentColor' in css, 'drawn in the text colour')
+
+
 def test_page():
     page = W.PAGE.read_text(encoding='utf-8')
     for pat, what in [('rowPress(PM.did,S.ob)', 'the row menu reads where each press stands'),
@@ -51,4 +86,4 @@ def test_page():
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([test_held_state, test_page]))
+    raise SystemExit(report([test_held_state, test_same_files_wait, test_slot_name, test_page]))
