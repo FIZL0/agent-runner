@@ -5,6 +5,10 @@ function listen(){
      and recognition hears nothing (talkSend unlocks speech). B174: a press during a reply cuts it and listens: clips
      stop here, the browser's voice right after rec.start(), or here when this listen must wait for a recognizer. */
   if(TS.way==='recorded'&&!talkRec())recLoad();  // F161b: an engine installed meanwhile
+  /* B162: a press (tap or hold) while a reply reads only stops the reply: on iOS a mic started right after it heard
+     nothing. Listening is the next press. An auto listen after a reply still listens. */
+  if(talkReads()&&!TK.again&&!MIC.rec){TK.playing='';TK.turn=(TK.turn||0)+1;shush(false);TK.hold=false;TK.state=talkRest();TK.note='';
+    micLog('a press during a reply: the reply stopped, the next press listens');return render(true)}
   const cut=talkReads();TK.playing='';TK.turn=(TK.turn||0)+1;
   const clip=cut&&!MIC.rec&&!!((AU.el&&!AU.el.paused)||AU.holding);  // B162b1a1: page clips were playing
   if(cut)shush(!MIC.rec);else unlockEnd();

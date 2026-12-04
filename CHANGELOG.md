@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: in Talk, pressing the mic (tap or hold) while a reply is speaking now only stops the reply; the next press listens. On iPhone a mic started right after a cut-off reply heard nothing (B162).
 - Fixed: on the run page's Work tab, a queued task whose files meet those of a task taken by hand (or one a slot runs) says "Waits for <id> (same files)", not "Ready to start when a slot is free" (B974).
 - Fixed: the run page's Now rows keep the slot's name (s1, s2…) in their square; a test now pins it (B902).
 - Fixed: `run shot` takes the screenshot of a live run page in a few seconds; before, the page's open /events stream kept headless Chromium waiting until it was killed at 120 s with no picture. It now drives Chromium over its DevTools protocol and gives the page 2.5 s of real time after load (B993).

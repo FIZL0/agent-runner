@@ -131,20 +131,18 @@ eval(logic.replace('const TALK_SET', 'var TALK_SET') + grab('function unlockSpee
   listen();
   const cleared = talkDock();
   rec.onresult({resultIndex: 0, results: [Object.assign([{transcript: 'hello'}], {isFinal: true})]}); listen(); rec.onend();
-  TK.state = 'speaking'; rec = null; spoke = 0;
-  listen();
-  const stopped = {state: TK.state, before: rec.started, cancelled: spoke};
-  TK.state = 'speaking'; TK.ear = null; MIC.rec = null; rec = null; spoke = 0; speechSynthesis.speaking = true;
-  listen(); const voice = {early: !!rec, cancelled: spoke}; speechSynthesis.speaking = false;
-  setTimeout(() => { voice.started = rec && rec.started;
+  TK.state = 'speaking'; TK.ear = null; MIC.rec = null; rec = null; spoke = 0; speechSynthesis.speaking = true; TK.hold = true;
+  listen(); const stopped = {state: TK.state, listened: !!TK.ear, mic: !!rec, cancelled: spoke, hold: TK.hold}; speechSynthesis.speaking = false;
+  listen(); const voice = {started: !!(rec && rec.started), state: TK.state};
+  if (rec) rec.onend(); TK.state = ''; TK.ear = null; MIC.rec = null; rec = null;
+  setTimeout(() => {
   const order = [];
   AU.el = {paused: false, src: 'blob:x', getAttribute(k) { return this[k] || null }, pause() { this.paused = true; order.push('pause') },
     removeAttribute(k) { delete this[k]; order.push('unset') }, load() { order.push('load'); setTimeout(() => this.onemptied && this.onemptied(), 50) }};
-  TK.playing = 'k'; TK.state = ''; TK.ear = null; MIC.rec = null; rec = null;
-  listen(); const clip = {early: !!rec};
-  setTimeout(() => { clip.mid = !!rec; clip.order = order.slice(); }, 200);
-  setTimeout(() => { clip.started = !!(rec && 'started' in rec);
-  console.log(JSON.stringify({before, line: said, cleared, sent, stopped, voice, clip})) }, 600) }, 700);`);
+  TK.playing = 'k';
+  listen(); const clip = {mic: !!rec, listened: !!TK.ear, order: order.slice()};
+  listen(); clip.second = !!(rec && rec.started);
+  setTimeout(() => { console.log(JSON.stringify({before, line: said, cleared, sent, stopped, voice, clip})) }, 600) }, 700);`);
 """
 
 
@@ -162,12 +160,11 @@ def test_listen_heard_nothing_b132(tmp: Path) -> None:
     eq(got.get('line'), 'Heard nothing (error: no-speech, tap, after 2.0 s)', 'no words and error no-speech: the talk line says so')
     eq(got.get('cleared'), 'Starting the mic…', 'the next listen clears it')
     eq(got.get('sent'), ['hello'], 'words heard are still sent')
-    eq(got.get('stopped'), {'state': 'listening', 'before': 0, 'cancelled': 1},
-       'B174: a tap during a reply listens, and cuts the voice only after rec.start()')
-    eq(got.get('voice'), {'early': False, 'cancelled': 1, 'started': 1},
-       'B162b1a: a tap while the browser\'s voice speaks cancels it first, and the mic starts once it ended')
-    eq(got.get('clip'), {'early': False, 'mid': False, 'order': ['pause', 'unset', 'load'], 'started': True},
-       'B162b1a1: a press while page clips play empties the element, and the mic starts only once it is emptied')
+    eq(got.get('stopped'), {'state': '', 'listened': False, 'mic': False, 'cancelled': 1, 'hold': False},
+       'B162: a press (tap or hold) during a reply only stops the reply; the mic does not start')
+    eq(got.get('voice'), {'started': True, 'state': 'listening'}, 'B162: the next press listens')
+    eq(got.get('clip'), {'mic': False, 'listened': False, 'order': ['pause'], 'second': True},
+       'B162: a press while page clips play stops them only; the next press listens')
 
 
 TALK_HEAR_DRIVER = r"""
@@ -476,7 +473,7 @@ playReply('b'); out.play = [TK.playing, spoken[spoken.length - 1].text, TK.state
 playReply('b'); out.playStop = TK.playing;
 TS = {...TS, mic: 'tap'}; listen(); rec.onresult({resultIndex: 0, results: [Object.assign([{transcript: 'x'}], {isFinal: true})]});
 const n0 = sent.length; playReply('b'); out.playOver = [sent.length - n0, TK.rec, TK.playing];
-starts = 0; listen(); out.micStops = [starts, TK.playing];
+starts = 0; listen(); out.micStops = [starts, TK.playing]; listen(); out.micStops.push(starts);
 TS = {...TS, mic: 'hold'}; fire('pointerdown', mic); rec.onresult({resultIndex: 0, results: [Object.assign([{transcript: 'auto'}], {isFinal: true})]}); fire('pointerup', mic); out.autoHeld = sent[sent.length - 1];
 console.log(JSON.stringify(out));`);
 """
