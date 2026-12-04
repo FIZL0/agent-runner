@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: `run shot` takes the screenshot of a live run page in a few seconds; before, the page's open /events stream kept headless Chromium waiting until it was killed at 120 s with no picture. It now drives Chromium over its DevTools protocol and gives the page 2.5 s of real time after load (B993).
 ## 0.102.0 (2026-12-05)
 
 - Fixed: in a chat with several questions, a picked one leaves the tray at once; a one-line Undo strip above the box brings it back (B956).
