@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: on the run page, an opened task card or question card in a chat is never taller than the room between the header and the message box; a long one scrolls inside itself, so its top and its buttons can be reached on a phone (B991).
 - Added: bug (B) tasks are told to reproduce the bug first (a failing test or a before capture) and show it gone after; one that ends with `reproduced: no`, or whose journal says the bug was not reproduced, lands but goes to Needs you for the person to try the fix instead of closing as done (F648).
 - Fixed: checked Home's goal card at phone width (390px) in headless Chromium with very long goal and task titles: no sideways scroll, titles end in an ellipsis (B986).
 - Added: Watchers can watch CI (`ci:BRANCH`: the latest run went red or green) and run a step (then `step:NAME`, a named check's command); the + Watcher form sets then, every, cap and keep (F641).
