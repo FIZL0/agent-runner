@@ -1400,13 +1400,15 @@ def test_answered_leaves_tray_b956(tmp: Path) -> None:
     out = R.run(tmp, """
       lives([A, B, C]); say(cards()); pick(0, 'u7#2');
       say(cards(), dock.includes('Answered:'), dock.includes('data-qundo'), dock.includes('Which size?'), count());
-      now += 600; undo(); say(cards(), dock.includes('data-qundo'), dock.includes('Which size?'));""")
+      now += 600; undo(); say(cards(), dock.includes('data-qundo'), dock.includes('Which size?'), count());
+      lives([A, B]); now += 600; pick(0, 'u7#2'); say(dock.indexOf('data-qundo') > dock.indexOf('Which look?'), dock.includes('Answered:'));""")
     if out is None:
         return
     eq(out[0], [3], 'three cards')
     eq(out[1][:4], [2, False, True, False], 'a pick: the card leaves, no Answered card, Undo stays as a strip')
     eq(out[1][4], '1 of 2', 'the count drops by one')
-    eq(out[2], [3, False, True], 'Undo brings the card back')
+    eq(out[2], [3, False, True, '1 of 3'], 'Undo brings the card back, and the count')
+    eq(out[3], [True, False], 'one left: the next question shows as the card, the Undo strip under it, above the box')
 
 
 def test_concept_question_frame_b957(tmp: Path) -> None:

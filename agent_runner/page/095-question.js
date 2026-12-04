@@ -40,8 +40,8 @@ function questionCard(n){
   const many=held&&!held.of?[]:questionRowAsks(questionAsks(n),held,a=>questionShown(n,a)&&questionState(a,null,sent)==='ask');  // B956: an answer held to one of several takes its card out of the row
   if(held&&held.of){  // B956: the Undo strip, then the questions still open
     const a=many[0], k=a&&questionKey(n,a.id), min=!!a&&(QN.min.has(k)||QN.auto.has(k));
-    if(many.length>1&&!min){questionRowKeepSoon(n);return questionUndoHTML(n,held)+questionRowHTML(n,many,null)}
-    return questionUndoHTML(n,held)+questionHTML(n,a||null,null,sent,min,many);
+    if(many.length>1&&!min){questionRowKeepSoon(n);return questionRowHTML(n,many,null)+questionUndoHTML(n,held)}
+    return questionHTML(n,a||null,null,sent,min,many)+questionUndoHTML(n,held);
   }
   const ask=questionAsk(n);
   if(many.length>1&&!QN.min.has(questionKey(n,ask.id))&&!QN.auto.has(questionKey(n,ask.id))){questionRowKeepSoon(n);return questionRowHTML(n,many,held)}
