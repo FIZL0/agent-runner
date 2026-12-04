@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: a test pins that a concept item's details sheet shows its page as a small strip with a full-screen button (no "Its page" link), the same sheet from Needs you and Concepts (B955).
 - Added: on the run page, a DECIDE question or answer button whose words are wider than its box slides sideways on its own (pause, to the end, pause, back) so the whole text can be read; a tap stops it and wraps the words, and under reduced motion they wrap (F650).
 - Fixed: on the run page, an opened task card or question card in a chat is never taller than the room between the header and the message box; a long one scrolls inside itself, so its top and its buttons can be reached on a phone (B991).
 - Changed: in Talk, pressing the mic (tap or hold) while a reply is speaking now only stops the reply; the next press listens. On iPhone a mic started right after a cut-off reply heard nothing (B162).
