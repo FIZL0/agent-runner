@@ -392,14 +392,37 @@ def critical_tasks(branch: str) -> frozenset:
 CONFIRM_ASK = re.compile(r'(?:^|\s)BLOCKED: CONFIRM:')  # F415: not `BLOCKED: shelved: CONFIRM:`
 
 
+ASKED = re.compile(r'\(asked (\d{4}-\d\d-\d\d \d\d:\d\d)\)')
+CONFIRM_HOLD_S = 24 * 3600  # B990: a CONFIRM older than this stops holding bug tasks
+
+
+def confirm_stale(block: str, now: float | None = None) -> bool:
+    """B990: the latest CONFIRM in a task's block was asked more than CONFIRM_HOLD_S ago (no date: not stale)."""
+    stamps = ASKED.findall(block)
+    if not stamps:
+        return False
+    try:
+        asked = time.mktime(time.strptime(max(stamps), '%Y-%m-%d %H:%M'))
+    except ValueError:
+        return False
+    return (now if now is not None else time.time()) - asked > CONFIRM_HOLD_S
+
+
+def _unchecked_why(cid: str) -> str:
+    """B990: status's words for a bug task held by CONFIRM task `cid`."""
+    return f'waits for your check on {cid}'
+
+
 def unchecked_holds(ls: list[str], todo: list, shared: set = frozenset()) -> dict[str, str]:
     """F415: {open bug (B) task: the task under Needs you with CONFIRM whose files meet its own}. A fix waits while
     an earlier one on the same files awaits the person's check, so fixes do not pile up on unverified ones. A
     shelved CONFIRM holds nothing; critical and high tasks (a person's plan) pass; `holds` reads those."""
     confirms = []
     for _, box, tid, _, i in P.iter_tasks(ls):
-        if box == '~' and CONFIRM_ASK.search(' '.join(P._item_block(ls, i))):
-            if files := set(P.fields(ls[i]).get('files', [])):
+        block = ' '.join(P._item_block(ls, i))
+        if box == '~' and CONFIRM_ASK.search(block) and not confirm_stale(block):
+            # B990: a whole-directory glob is a guess (as in file_overlap): only named files hold
+            if files := {f for f in P.fields(ls[i]).get('files', []) if not whole_dir(f)}:
                 confirms.append((tid, files))
     out = {}
     for t in todo:
@@ -582,7 +605,7 @@ def explain(running: dict, tried: set, branch: str) -> dict[str, tuple[str, str]
         elif kind == 'split':
             why[tid] = ('waiting to be split', P.split_in(h.splits[tid]))
         elif kind == 'unchecked':
-            why[tid] = ('waiting for your check', f'{b} awaits CONFIRM under Needs you, on the same files')
+            why[tid] = ('waiting for your check', _unchecked_why(b))
         elif kind == 'merging':
             why[tid] = ('waiting for a merge to land', 'a release starts from what has landed')
         elif kind == 'unpushed':
