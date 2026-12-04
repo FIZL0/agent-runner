@@ -134,10 +134,14 @@ def watcher_list() -> dict:
                           'last': w.get('last'), 'lead': watcher_lead(w)} for w in WA.listed(_dir())]}
 
 
-def watcher_new(text: str = '', check: str = '', mode: str = 'agent', then: str = 'notify') -> dict:
+def watcher_new(text: str = '', check: str = '', mode: str = 'agent', then: str = 'notify', every=None, cap=None,
+                keep=False) -> dict:
     from agent_runner import watcher as WA
-    try:
-        w = WA.add(_dir(), text, mode=mode, check=(check or '').strip(), then=then)
+    try:  # F641: every, cap and keep from the + Watcher form; empty takes the default
+        every = float(every) if str(every or '').strip() else WA.EVERY
+        cap = int(cap) if str(cap or '').strip() else WA.CAP
+        w = WA.add(_dir(), text, mode=mode, check=(check or '').strip(), then=(then or 'notify').strip(), every=every,
+                   cap=cap, keep=bool(keep))
     except (OSError, ValueError) as e:
         return _said(False, f'No watcher: {e}')
     return _said(True, f'Watcher {w["id"]} added')
