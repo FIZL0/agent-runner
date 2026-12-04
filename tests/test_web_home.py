@@ -1430,5 +1430,39 @@ def test_concept_question_frame_b957(tmp: Path) -> None:
     check('<iframe src="concept/K12' in h and 'Open the concept page' in h, 'a question with its concept and no link: the strip and the item\'s link', h)
 
 
+SHEET_FRAME_DRIVER = NEED_DRIVER.split('(async () => {')[0].replace(
+    "slice('function conceptQuestionHTML(', '/* F83')", "slice('function conceptQuestionHTML(', '/* F83') + slice('function conceptFrame(', '\\nfunction ') + slice('function conceptNeedCard(', 'function conceptCard(') + 'env.conceptNeedCard=conceptNeedCard;'") + r"""
+for (const n of needs) { press('[data-needopen]', {needopen: n.id}, false); out[n.id] = el.h }
+out.needCard = env.card0(needs[0], 0); out.conceptCard = env.conceptNeedCard({id: needs[0].id}); out.sheets = Object.keys(env.SHEETS);
+console.log(JSON.stringify(out)); process.exit(0);
+"""
+
+
+def test_sheet_frame_b955(tmp: Path) -> None:
+    """B955: the details sheet of a concept item with a local page copy shows the page framed as a small strip with a
+    maximize button, not an 'Its page' link; an item with no copy keeps the link. Needs you and the Concepts view open
+    the same sheet (one builder: one data-needopen tap on both cards)."""
+    if not shutil.which('node'):
+        print('  (no node here: the sheet frame test is skipped)')
+        return
+    needs = [{'id': 'K5', 'label': 'CONCEPT', 'ask': 'Pick one', 'url': 'https://claude.ai/public/artifacts/k5', 'frame': 'concept/K5', 'answers': []},
+             {'id': 'D6', 'label': 'DECIDE', 'ask': 'Which?', 'url': 'https://example.com/d6', 'answers': []}]
+    for n in needs:
+        n.update(acts=U.row_acts('need', n), labels=U.row_labels('need', n))
+    (tmp / 'driver.js').write_text(SHEET_FRAME_DRIVER, encoding='utf-8')
+    r = subprocess.run(['node', str(tmp / 'driver.js'), str(W.PAGE), json.dumps(needs), json.dumps(U.controls())], capture_output=True, text=True, timeout=60)
+    check(r.returncode == 0, 'node opens the sheets', r.stderr[-1500:])
+    if r.returncode:
+        return
+    o = json.loads(r.stdout)
+    h = o['K5']
+    check('<iframe src="concept/K5' in h and 'cframe strip' in h and 'data-framepage="K5"' in h, 'the sheet frames the page as a strip with a maximize button', h[:1500])
+    check('Its page' not in h, 'and no Its page link', h[:1500])
+    check('Its page' in o['D6'] and '<iframe' not in o['D6'], 'an item with no copy keeps the link', o['D6'][:1500])
+    tap = '<button class="asktap" data-needopen="K5"'
+    check(tap in o['needCard'] and tap in o['conceptCard'], 'Needs you and Concepts cards open the same sheet', o['conceptCard'][:600])
+    check(not [k for k in o['sheets'] if 'concept' in k.lower()], 'no second concept sheet builder', o['sheets'])
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_answered_leaves_tray_b956), in_tmp(test_concept_question_frame_b957), in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569), in_tmp(test_concept_option_rows_f605)]))
+    raise SystemExit(report([in_tmp(test_sheet_frame_b955), in_tmp(test_answered_leaves_tray_b956), in_tmp(test_concept_question_frame_b957), in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569), in_tmp(test_concept_option_rows_f605)]))
