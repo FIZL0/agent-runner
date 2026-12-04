@@ -57,6 +57,8 @@ def test_brief_text():
     has(brief.BUG_PROMPT, 'reproduce first', 'the B brief says reproduce first')
     has(brief.BUG_PROMPT, 'reproduced: no', 'and names the flag')
     check(brief.bug_task('B860') and not brief.bug_task('F5'), 'only B tasks get it')
+    check(not outcome.not_reproduced('x\nreproduced: now, with a failing test'), 'reproduced: now is not a no')
+    check(not outcome.not_reproduced('', 'Cannot reproduce after the fix.'), 'gone after the fix is the proof')
 
 
 if __name__ == '__main__':

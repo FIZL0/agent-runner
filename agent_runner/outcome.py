@@ -297,9 +297,12 @@ def is_bug(tid: str) -> bool:
 def not_reproduced(message: str = '', journal: str = '') -> bool:
     """The agent says the bug was never shown failing: a `reproduced: no` line or `result: not reproduced` in the
     done message, or a journal line such as 'I did not reproduce it' / 'No before/after shot pair'."""
-    if any(v.lower().startswith(('no', 'not', 'false')) for v in _lines(message, 'reproduced')):
+    if any(re.match(r'(no|not|false|never)\b', v, re.I) for v in _lines(message, 'reproduced')):
         return True
-    return bool(_NOT_REPRO.search(journal or ''))
+    for line in (journal or '').splitlines():  # 'cannot reproduce after the fix' is the proof, not a miss
+        if _NOT_REPRO.search(line) and not re.search(r'\b(after|with) the fix\b|\bany ?more\b|\bfixed\b', line, re.I):
+            return True
+    return False
 
 
 # --- B954: a partial with a filed follow-up, or a skipped by-hand device check, goes to the task's history ---

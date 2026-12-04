@@ -7,4 +7,6 @@
 
 Next: none.
 
-**Not verified**: none (no live run through the merge to Needs you; covered by the on_done unit test the existing outcome path uses).
+Review fixes: the `reproduced:` flag now needs the word no/not/false/never (not "now"), and a journal line about the fix ("cannot reproduce after the fix") no longer counts. `journal_entry` (done_writeup.py) reads `<journal>/<date>-<id>-<slug>/notes.md`, the layout the test uses. `is_bug`/`bug_task` are written twice so brief.py and outcome.py need not import each other.
+
+**Not verified**: the whole flow through a real merge to the Needs you list was not run live. It uses the same OUTCOME path as partial results, and that path has its own tests.
