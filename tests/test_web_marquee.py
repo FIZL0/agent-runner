@@ -41,10 +41,9 @@ DRIVER = r"""<script>
     const dock = one('#dock'); dock.hidden = false; dock.prepend(c); await wait(200);
     const has = s => one(s).classList.contains('marq');
     out.ql = has('#ql'); out.qs = has('#qs'); out.bl = has('#bl'); out.bs = has('#bs');
-    out.anim = getComputedStyle(one('#ql')).animationName; out.ws = getComputedStyle(one('#ql')).whiteSpace;
-    { const b = one('#bl'), a = b.getAnimations()[0];
-      if (a) { const t = a.effect.getComputedTiming().duration; a.pause(); a.currentTime = t * 0.6;
-        const r = document.createRange(); r.selectNodeContents(b); out.slid = r.getBoundingClientRect().left < b.getBoundingClientRect().left - 20; a.play() } }
+    out.anim = one('#ql').classList.contains('marqstop'); out.ws = getComputedStyle(one('#ql')).whiteSpace;
+    { const b = one('#bl');
+      if (b._marqMs) { marqStep(b._marq0 + b._marqMs * 0.6); out.slid = b.scrollLeft > 20; marqStep(b._marq0 + b._marqMs * 0.05); out.rest = b.scrollLeft } }
     render(true); await wait(200); out.again = has('#ql') && !has('#qs') && !has('#bs');
     one('#ql').dispatchEvent(new PointerEvent('pointerdown', {bubbles: true})); await wait(200);
     out.tapped = [has('#ql'), one('#ql').classList.contains('marqstop')];
@@ -71,7 +70,7 @@ def test_page(tmp: Path) -> None:
     calm = subprocess.run([*cmd, '--force-prefers-reduced-motion', '--dump-dom', f.as_uri()], capture_output=True, text=True, encoding='utf-8', timeout=120)
     m = re.search(r'<pre id="out">(.*?)</pre>', calm.stdout, re.S)
     c = json.loads(m.group(1).replace('&quot;', '"').replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&')) if m else {}
-    eq([c.get('anim'), c.get('ws')], ['none', 'normal'], 'under reduced motion the words wrap and do not slide')
+    eq([c.get('ql'), c.get('anim'), c.get('ws')], [False, True, 'normal'], 'under reduced motion the words wrap and do not slide')
     r = subprocess.run([*cmd, '--dump-dom', f.as_uri()], capture_output=True, text=True, encoding='utf-8', timeout=120)
     m = re.search(r'<pre id="out">(.*?)</pre>', r.stdout, re.S)
     check(m, 'Chromium runs the page', r.stderr[-800:])
@@ -83,8 +82,9 @@ def test_page(tmp: Path) -> None:
     eq(o.get('qs'), False, 'a short one does not')
     eq(o.get('bl'), True, 'an overflowing answer button gets it')
     eq(o.get('bs'), False, 'a short answer button does not')
-    eq(o.get('anim'), 'marq', 'and it slides')
-    eq(o.get('slid'), True, 'the words in a button move left mid-slide')
+    eq(o.get('anim'), False, 'it is not wrapped')
+    eq(o.get('slid'), True, 'the words in a button are scrolled left mid-slide')
+    eq(o.get('rest'), 0, 'and rest at the start in the first pause')
     eq(o.get('again'), True, 'a redraw keeps it (measured without the slide)')
     eq(o.get('tapped'), [False, True], 'a tap stops it and lets the words wrap')
     eq(o.get('grown'), True, 'words that grow past the box start to slide')

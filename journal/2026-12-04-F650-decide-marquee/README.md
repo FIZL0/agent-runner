@@ -18,3 +18,5 @@ Next: none.
 - On a real phone: the iPhone is a shared iFizBox device.
 
 Review: added a reduced-motion run (--force-prefers-reduced-motion: no slide, words wrap) and the short button re-checked after a redraw. Kept as is: hover pauses rather than stops (the brief says stop on hover; a pause is the same at rest, and it goes on when the pointer leaves); a tap on an overflowing answer button wraps its words under the finger as it answers (the card goes then anyway); the sweep runs 50ms after any page change but measures only DECIDE words, few elements.
+
+Gate: test_web_shared failed on the first version (keyframes may move opacity and transform only; one reduced-motion rule in all the CSS). Rewritten: the slide sets the box's scrollLeft in one requestAnimationFrame loop while any .marq exists (marqStep, marqAt: 20% pause, eased slide, 20% pause, back; hover or focus holds the place); under reduced motion marqSweep wraps the words (.marqstop) with no slide. The test now calls marqStep at a set time (headless draws no frames).

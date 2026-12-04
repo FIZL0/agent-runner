@@ -639,22 +639,41 @@ function chatsLoad(){for(const s of chats().slice(0,40))if(!S.feeds[s.name]||Dat
 setInterval(()=>{if(S.sheet==='chats'&&!document.hidden)chatsLoad()},5000);
 /* F650: a DECIDE question or answer whose words are wider than their box scroll sideways on their own (.marq: pause,
    slide to the end, pause, back), so the whole text can be read. Only when they overflow; a tap stops it and lets the
-   words wrap (.marqstop), hover pauses it, and under reduced motion they wrap (100-shared.css). Marked after each change
-   of the page by marqSweep(); measured with the class off, so the slide itself never counts */
+   words wrap (.marqstop), hover pauses it, and under reduced motion they wrap at once. Marked after each change of the
+   page by marqSweep(), measured with the class off; the slide is the box's own scroll place (marqStep), not a style */
 const MARQ_SEL='.qcard .q,.qcard .ell,.qcard .btn,.card.need .q,.card.need .btns .btn';
+const MARQ_PAUSE=.2, MARQ_PX_S=30;  // a share of the loop at each end; the slide's speed in px a second
 function marqSweep(root){
+  const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
   for(const el of (root||document).querySelectorAll(MARQ_SEL)){
-    const t=el.textContent, had=el.classList.contains('marq');
+    const t=el.textContent;
     if(el._marqT!==t){el._marqT=t;el.classList.remove('marqstop')}
     if(el.classList.contains('marqstop'))continue;
-    if(had)el.classList.remove('marq');
+    const had=el.classList.contains('marq');if(had)el.classList.remove('marq');
     const d=el.scrollWidth-el.clientWidth;
-    if(d>1&&el.clientWidth>0){el.classList.add('marq');el.style.setProperty('--marq-d',d+'px');el.style.setProperty('--marq-t',(4+d/30).toFixed(1)+'s')}
-    else if(had){el.style.removeProperty('--marq-d');el.style.removeProperty('--marq-t')}
+    if(d>1&&el.clientWidth>0){
+      if(still){el.classList.add('marqstop');continue}
+      el.classList.add('marq');if(!had)el._marq0=performance.now();
+      el._marqMs=(2*d/MARQ_PX_S)/(1-2*MARQ_PAUSE)*1000;
+    }else if(had)el.scrollLeft=0;
   }
+  if(document.querySelector('.marq'))marqRun();
 }
+/* where a slide stands at time `now`: 0 at rest, to the end and back, eased */
+function marqAt(el,now){
+  const d=el.scrollWidth-el.clientWidth, p=((now-el._marq0)%el._marqMs)/el._marqMs, h=MARQ_PAUSE, run=.5-h;
+  const ease=x=>x<.5?2*x*x:1-2*(1-x)*(1-x);
+  return p<h?0:p<.5?ease((p-h)/run)*d:p<1-h?d:(1-ease((p-1+h)/run))*d;
+}
+let MARQ_LAST=0;
+function marqStep(now){
+  const dt=MARQ_LAST?now-MARQ_LAST:0;MARQ_LAST=now;
+  for(const el of document.querySelectorAll('.marq')){if(el.matches(':hover,:focus-visible')){el._marq0+=dt;continue}el.scrollLeft=marqAt(el,now)}
+}
+let MARQ_RUN=0;
+function marqRun(){if(MARQ_RUN)return;MARQ_LAST=0;const go=now=>{if(!document.querySelector('.marq')){MARQ_RUN=0;return}marqStep(now);MARQ_RUN=requestAnimationFrame(go)};MARQ_RUN=requestAnimationFrame(go)}
 let MARQ_SOON=0;  // a timer, not a frame: a hidden page draws no frames, and its words are measured all the same
 const marqSoon=()=>{if(!MARQ_SOON)MARQ_SOON=setTimeout(()=>{MARQ_SOON=0;marqSweep()},50)};
 new MutationObserver(marqSoon).observe(document.documentElement,{childList:true,subtree:true,characterData:true});
 addEventListener('resize',marqSoon);
-document.addEventListener('pointerdown',e=>{const m=e.target.closest&&e.target.closest('.marq');if(m){m.classList.remove('marq');m.classList.add('marqstop')}},true);
+document.addEventListener('pointerdown',e=>{const m=e.target.closest&&e.target.closest('.marq');if(m){m.classList.remove('marq');m.scrollLeft=0;m.classList.add('marqstop')}},true);

@@ -343,7 +343,8 @@ Motion shows where a thing came from, where it went, or that it changed. Nothing
   and no View Transition is started.
 - **Words too wide slide, they are never just cut:** a DECIDE question or answer button whose words are wider than
   its box gets `.marq` (`marqSweep()`, 090-chats.js; `MARQ_SEL` names where): it pauses, slides to the end, pauses and
-  slides back, on a loop. Hover pauses it; a tap stops it and lets the words wrap (`.marqstop`) until they change.
+  slides back, on a loop, by the box's own scroll place (`marqStep()`, no keyframes). Hover pauses it; a tap stops it
+  and lets the words wrap (`.marqstop`) until they change.
   Under reduced motion the words wrap. Words that fit never move.
 
 ## Scroll
