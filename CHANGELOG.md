@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.103.0 (2026-12-05)
+
 - Changed: a test pins that a concept item's details sheet shows its page as a small strip with a full-screen button (no "Its page" link), the same sheet from Needs you and Concepts (B955).
 - Fixed: Talk reads no next reply once the app is left (another app, tab or the phone locked): a reply being read goes on, the ones waiting or still being written stay silent, with their play buttons (B210b).
 - Added: on the run page, a DECIDE question or answer button whose words are wider than its box slides sideways on its own (pause, to the end, pause, back) so the whole text can be read; a tap stops it and wraps the words, and under reduced motion they wrap (F650).
