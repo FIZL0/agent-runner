@@ -378,5 +378,22 @@ def test_chat_settles_item_bug5(tmp: Path) -> None:
     check('plan confirm|change|shelve R43' in txt, 'the chat is told to settle R43 by id')
 
 
+def test_chat_outcome_b989(tmp: Path) -> None:
+    """B989: Chat on an outcome item opens a chat, not code 2."""
+    row = {'id': 'outcome-T3', 'title': 'T3', 'ask': 'Outcome: partial'}
+    with mock.patch.object(U, 'need_label', return_value='OUTCOME'), \
+            mock.patch.object(U, 'needs_rows', return_value=([row], [])), \
+            mock.patch('agent_runner.status.waiting_ok', return_value=[]), \
+            mock.patch.object(U, 'agent_last_words', return_value=''), \
+            mock.patch.object(U, 'agent_said', return_value='said'), \
+            mock.patch.object(U, 'new_control', return_value={'ok': True, 'code': 0}) as nc:
+        r = U.need_chat('outcome-T3')
+        w = U.need_why('outcome-T3')
+    check(r.get('ok') and nc.called, f'outcome chat opens: {r}')
+    check(w.get('ok') and w['text'] == 'said', f'outcome why: {w}')
+    with mock.patch.object(U, 'need_label', return_value=''):
+        check(U.need_chat('nonsense!')['code'] == 2, 'an unknown id is still refused')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_chat_settles_item_bug5), in_tmp(test_option_tasks_f192d3), in_tmp(test_open_chat_f209c), in_tmp(test_concept_item_f197b1), in_tmp(test_frame_kept_b860), in_tmp(test_decide_options_f181c), in_tmp(test_decide_question_b223a), in_tmp(test_part_of_part_b199), in_tmp(test_whole_b793b), in_tmp(test_old_script_c37a), in_tmp(test_need_detail_f162), in_tmp(test_need_answers_c33)]))
+    raise SystemExit(report([in_tmp(test_chat_outcome_b989), in_tmp(test_chat_settles_item_bug5), in_tmp(test_option_tasks_f192d3), in_tmp(test_open_chat_f209c), in_tmp(test_concept_item_f197b1), in_tmp(test_frame_kept_b860), in_tmp(test_decide_options_f181c), in_tmp(test_decide_question_b223a), in_tmp(test_part_of_part_b199), in_tmp(test_whole_b793b), in_tmp(test_old_script_c37a), in_tmp(test_need_detail_f162), in_tmp(test_need_answers_c33)]))

@@ -118,10 +118,15 @@ def need_chat_text(row: dict) -> str:
     return '\n\n'.join(x for x in out if x)
 
 
+def need_id_ok(tid: str) -> bool:
+    """B989: a task id, or any Needs you label need_label knows (pitch, tool, PR, ready, outcome...)."""
+    return bool(tid and (TASK_ID.fullmatch(tid) or need_label(tid)))
+
+
 def need_chat(tid: str, wait: bool = True) -> dict:
     """F143: Chat on a Needs you item: a new control session (`control --new --ask`) whose first message is
     `need_chat_text` of it. An id that is none, or no longer needs the person, is refused."""
-    if not TASK_ID.fullmatch(tid or '') and need_label(tid) not in ('PITCH', 'TOOL'):
+    if not need_id_ok(tid):
         return {'ok': False, 'code': 2, 'out': f'need_chat: a task id (F83), not {tid!r}', 'argv': []}
     from agent_runner.status import waiting_ok
     rows, _ = needs_rows(waiting_ok(), dt.datetime.now())
@@ -239,7 +244,7 @@ def task_text(tid: str) -> dict:
 
 def need_why(tid: str) -> dict:
     """F162: why a Needs you item waits, for its popup: the agent's last words (`agent_said`), '' when it left no session."""
-    if not TASK_ID.fullmatch(tid or ''):
+    if not need_id_ok(tid):
         return {'ok': False, 'id': tid, 'out': f'a task id (F83), not {tid!r}'}
     return {'ok': True, 'id': tid, 'text': agent_said(tid)}
 
