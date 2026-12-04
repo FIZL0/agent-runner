@@ -80,9 +80,10 @@ def brief(tid: str, root=None, plan_dir=None, journal=None) -> list[str]:
     if where:
         out += ['', '## Files on the line, and their last commits']
         texts = {}
-        if cmd := c.raw['plan']['outline']:
+        cmd = outline_command(c)
+        if cmd:
             texts = {t: o for t in where if line_count(root / t) > OUTLINE_LINES and (o := outline(cmd, t, root))}
-        maps, left_out = fit_outlines(texts, c.raw['plan']['outline'])
+        maps, left_out = fit_outlines(texts, cmd)
         for t in where:
             log = git('log', '-3', '--format=%h %ad %s', '--date=short', '--', t, cwd=root).stdout.strip().splitlines()
             try:
@@ -104,6 +105,14 @@ def brief(tid: str, root=None, plan_dir=None, journal=None) -> list[str]:
 
 
 DATE = re.compile(r'\d{4}-\d{2}-\d{2}')
+def outline_command(c) -> str:
+    """`[plan] outline`; unset, the runner's own tools/outline.py (maps are on by default); 'off' turns them off."""
+    v = c.raw['plan']['outline']
+    if v == 'off':
+        return ''
+    return v or f"python3 {shlex.quote(str(Path(__file__).resolve().parent.parent / 'tools/outline.py'))} {{file}}"
+
+
 OUTLINE_LINES = 300  # a file this long or shorter gets no outline: it is read whole
 OUTLINE_MAX = 2048  # bytes of all the outlines in one brief, with their own labels
 
