@@ -14,7 +14,7 @@ from agent_runner.gitops import git
 PERSON = re.compile(r' — you said\b')  # the notes `plan change` and a stuck answer write
 
 CHECK_FIRST = ('If a test or the git fence can enforce it, add or file that check instead of a lesson '
-               '(`run plan add T …`); once the check exists, the lesson goes (`plan lesson drop ID "why"`).')
+               '(`run plan add T ...`); once the check exists, the lesson goes (`plan lesson drop ID "why"`).')
 
 WHY = {'gate': 'a gate failed in this task', 'person': 'a person changed this task in the plan'}
 
@@ -68,13 +68,13 @@ def ask(cwd: Path, tid: str, item: str, c) -> str:
         _add(d / f'{tid}.asked', w)
     why = ' and '.join(WHY[w] for w in new if w in WHY)
     return (f'Lesson? {why[:1].upper() + why[1:]}. First: {CHECK_FIRST[:1].lower() + CHECK_FIRST[1:]} Otherwise, if it taught something the next '
-            f'agent on these files should know: `run plan lesson add "TEXT" --files …`; if not, nothing to do '
+            f'agent on these files should know: `run plan lesson add "TEXT" --files ...`; if not, nothing to do '
             f'(none). This does not hold up {tid}.')
 
 
 REPAIR_LINE = ('6. Lessons are on here. If this clash taught something, first: if a test or the git fence can enforce '
-               'it, file that check (`run plan add T …`) instead of a lesson. Otherwise, if the next agent on these '
-               'files should know it, file it with `run plan lesson add "TEXT" --files …` and say so in your last '
+               'it, file that check (`run plan add T ...`) instead of a lesson. Otherwise, if the next agent on these '
+               'files should know it, file it with `run plan lesson add "TEXT" --files ...` and say so in your last '
                'words.\n')
 
 

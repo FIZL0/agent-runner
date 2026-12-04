@@ -171,6 +171,21 @@ default) starts from its own brief.
 
 `agent-runner cost` shows where the remaining tokens go, by kind of tool call.
 
+## Maps and lessons
+
+Two brief features, on by default in every project (`[plan] outline = "off"` and `[plan] lessons = false` turn
+them off):
+
+- **Maps.** For each file over 300 lines that a task line names, the brief shows an outline (classes, functions,
+  headings, with line numbers), so an agent reads the ranges it needs instead of the whole file. Unset,
+  `[plan] outline` uses the runner's own `tools/outline.py`; set it to your own command to replace that.
+- **Lessons.** What agents learned about a file (`plan lesson add "TEXT" --files A,B`) is kept in `LESSONS.md`
+  and shown in the brief of any task that names that file.
+
+Measured against the 2026-11-24 baseline (start context 40k, 69k at first edit, 11 calls before the first edit,
+peak 94.6k median, 1.75M billed input per worker session): context fell about 4x within a week. Sed, grep and cat
+reads are still about 80% of tool output, so maps keep paying. See docs/research/R20-context-savings.md.
+
 ## Working with it well
 
 - **Small tasks that name their files.** One session, one task, one commit; split anything bigger.
