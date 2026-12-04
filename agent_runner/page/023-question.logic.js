@@ -51,10 +51,11 @@ function questionHTML(n,ask,held,sent,min,many){
   if(min)return `<div class="card qcard qmin" role="group" aria-label="Question, minimized" data-k="question:${esc(n)}" data-v="min:${esc(ask.id)}">${popupBar({id:ask.id,title:esc(ask.question),count:count,min:true,what:'question',hide:'data-qmin',show:'data-qshow',close:'data-qgone',row:['data-qrowmin','data-qrowshow']})}</div>`;
   return `<div class="card qcard" role="group" aria-label="Question" data-k="question:${esc(n)}" data-v="${esc(ask.id)}">${popupBar({id:ask.id,title:esc(ask.question),count:'',min:false,what:'question',hide:'data-qmin',show:'data-qshow',close:'data-qgone',row:['data-qrowmin','data-qrowshow']})}${questionCardBody(ask)}${questionChatHTML(ask)}</div>`;
 }
-/* F534: of several questions, the one with a held answer keeps its own card, 'Answered: <option>' with Undo; the others stay open */
-const questionAnsweredHTML=(n,a,held)=>`<div class="card qcard qone qheld" role="status" data-k="question:${esc(n)}" data-v="held:${esc(a.id)}"><div class="row qtop"><span class="grow q">${esc(a.question)}</span></div><div class="row"><span class="grow">${held.tasks?`Queueing ${questionTasksSay(held.tasks)} for “${esc(held.name)}”`:`Answered: ${esc(held.name)}`}</span><button type="button" class="btn" data-qundo="${esc(n)}">Undo</button></div></div>`;
-/* F534: which questions the row shows while an answer to one of them is held: the open ones, with the held one in its place */
-const questionRowAsks=(all,held,open)=>all.filter(a=>held&&held.of&&a.id===held.id||open(a));
+/* B956: of several questions, the one with a held answer leaves the row at once; a one-line strip above the box says what
+   waits out the hold, with Undo, which brings its card back */
+const questionUndoHTML=(n,held)=>`<div class="qundo row small" role="status" data-k="qundo:${esc(n)}" data-v="${esc(held.id)}"><span class="grow ell">${held.tasks?`Queueing ${questionTasksSay(held.tasks)} for “${esc(held.name)}”`:`Sending “${esc(held.name)}”`}</span><button type="button" class="btn" data-qundo="${esc(n)}">Undo</button></div>`;
+/* which questions the row shows while an answer to one of them is held: the open ones, without the held one (B956) */
+const questionRowAsks=(all,held,open)=>all.filter(a=>!(held&&held.of&&a.id===held.id)&&open(a));
 /* --- F192b2: several questions, the row: one card each in a sideways swipe row, with a count ----------------------- */
 // chat_question.py's answer_to reads a message that begins so as the answer to that one question alone (F192b1c)
 const QUESTION_ANSWER='My answer to your question “', QUESTION_ANSWER_END='”: ';
@@ -63,7 +64,7 @@ const questionIsAnswer=text=>String(text||'').startsWith(QUESTION_ANSWER)&&text.
 const questionCount=(i,all)=>`${i+1} of ${all}`;
 /* the row of the questions l of chat n, each a whole card with a ✕ (Dismiss question), and the count */
 function questionRowHTML(n,l,held){
-  const one=a=>held&&held.id===a.id?questionAnsweredHTML(n,a,held):`<div class="card qcard qone" role="group" aria-label="Question" data-k="question:${esc(n)}" data-v="${esc(a.id)}">${popupBar({id:a.id,title:esc(a.question),what:'question',hide:'data-qmin',show:'data-qshow',close:'data-qgone',row:['data-qrowmin','data-qrowshow'],minId:l[0].id})}${questionCardBody(a)}${questionChatHTML(a)}</div>`;
+  const one=a=>`<div class="card qcard qone" role="group" aria-label="Question" data-k="question:${esc(n)}" data-v="${esc(a.id)}">${popupBar({id:a.id,title:esc(a.question),what:'question',hide:'data-qmin',show:'data-qshow',close:'data-qgone',row:['data-qrowmin','data-qrowshow'],minId:l[0].id})}${questionCardBody(a)}${questionChatHTML(a)}</div>`;
   return `<div class="qmany" data-k="questions:${esc(n)}" data-v="${esc(l.map(a=>a.id).join(' '))}"><div class="qswipe" role="region" aria-label="Questions">${l.map(one).join('')}</div><div class="qcount small" aria-live="polite">${questionCount(0,l.length)}</div></div>`;
 }
 /* F601: stepping through the row. A swipe of dx, dy px from card i of all: the next or the one before, when it went far

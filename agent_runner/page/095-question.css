@@ -3,6 +3,8 @@
 .app.kb .qcard{max-height:40cqh}
 .qcard .btn{min-height:var(--tap);text-align:left;overflow-wrap:anywhere;min-width:0} .qcard>.btn{width:100%}
 .qheld .grow{min-width:0;overflow-wrap:anywhere} .qheld .row{flex-wrap:nowrap} .qheld .btn{flex:none}
+/* B956: the Undo strip of an answer held to one of several questions: one line above the box */
+.qundo{max-width:720px;margin:0 auto var(--s2);padding:0 var(--s3);gap:var(--s2);flex-wrap:nowrap;align-items:center;color:var(--muted)} .qundo .grow{min-width:0} .qundo .btn{flex:none;min-height:var(--tap)}
 /* F192a2: Chat about this, and the question marked above the box */
 .qcard .qchat{background:none;border-color:transparent;color:var(--muted)}
 .qcard.qabout{flex:none;max-height:min(140px,25dvh)} .app.kb .qcard.qabout{max-height:min(140px,25cqh)} .qabout .row{flex-wrap:nowrap;align-items:flex-start} .qabout .grow{min-width:0} .qabout .small,.qabout .q{display:block}

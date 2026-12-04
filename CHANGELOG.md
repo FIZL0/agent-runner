@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: in a chat with several questions, a picked one leaves the tray at once; a one-line Undo strip above the box brings it back (B956).
+- Fixed: a chat question about a concept shows the concept's page as the small strip with its maximize icon, and a link to open it (B957).
 - Changed: checked Home's + Goal box and open-goals list at 390px and 1280px, light and dark, in headless Chromium: no sideways scroll, dark mode right, nothing to fix; screenshots in the B987 journal (B987).
 - Fixed: checked on the live run that bug tasks no longer sit idle behind a CONFIRM's whole-directory guess: B987 and B957 started and B210a merged once B990 landed (B992).
 - Fixed: on the run page's Talk, a reply still being written when Talk is left is no longer read aloud when it lands after coming back; its play button reads it (B210a).

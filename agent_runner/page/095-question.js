@@ -36,9 +36,14 @@ function questionCard(n){
   else if(sent=questionSent(sent,S.ob,(S.sent[n]||{}).at))QN.sent.set(n,sent);
   if(sent&&sent.back){QN.done.delete(questionKey(n,sent.id));questionGoneSet(n,sent.id,false)}  // F192b2: discarded, it is in the row again
   const mark=QN.mark.get(n);if(mark&&!QN.held.has(n))return questionMarkHTML(n,mark);
-  const ask=questionAsk(n);
   const held=QN.held.get(n);
-  const many=held&&!held.of?[]:questionRowAsks(questionAsks(n),held,a=>questionShown(n,a)&&questionState(a,null,sent)==='ask');  // F534: an answer held to one of several stays in its own card
+  const many=held&&!held.of?[]:questionRowAsks(questionAsks(n),held,a=>questionShown(n,a)&&questionState(a,null,sent)==='ask');  // B956: an answer held to one of several takes its card out of the row
+  if(held&&held.of){  // B956: the Undo strip, then the questions still open
+    const a=many[0], k=a&&questionKey(n,a.id), min=!!a&&(QN.min.has(k)||QN.auto.has(k));
+    if(many.length>1&&!min){questionRowKeepSoon(n);return questionRowHTML(n,many,null)+questionUndoHTML(n,held)}
+    return questionHTML(n,a||null,null,sent,min,many)+questionUndoHTML(n,held);
+  }
+  const ask=questionAsk(n);
   if(many.length>1&&!QN.min.has(questionKey(n,ask.id))&&!QN.auto.has(questionKey(n,ask.id))){questionRowKeepSoon(n);return questionRowHTML(n,many,held)}
   return questionHTML(n,questionShown(n,ask),QN.held.get(n),sent,!!ask&&(QN.min.has(questionKey(n,ask.id))||QN.auto.has(questionKey(n,ask.id))),many);  // F192c1: the line counts them
 }
