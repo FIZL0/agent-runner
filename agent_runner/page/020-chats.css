@@ -57,3 +57,8 @@
 .me{margin-top:auto;display:flex;align-items:center;gap:10px;padding:10px 8px 4px;border-top:1px solid var(--line);font-size:var(--fs-m);color:var(--muted)}
 .me .av{width:28px;height:28px;border-radius:50%;background:var(--fg);color:var(--bg);display:grid;place-items:center;font:600 12px var(--sans);flex:none}
 .me .sub{font-size:var(--fs-xs)}
+/* B991: a popup card in a chat (the task card and the question card, not minimized) is never taller than the room between
+   the header and the message box: it scrolls inside itself, and its scroll does not move the page */
+.dock .tcard:not(.tmin){max-height:min(60dvh,calc(100dvh - 220px));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.qcard{-webkit-overflow-scrolling:touch}  /* the question card has its own bound (095-question.css) */
+.app.kb .dock .tcard:not(.tmin){max-height:40cqh}
