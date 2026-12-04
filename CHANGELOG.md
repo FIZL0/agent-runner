@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: web addresses in a chat's scrolled-back history are links again, opening in a new tab (B995).
+
 ## 0.103.0 (2026-12-05)
 
 - Changed: a test pins that a concept item's details sheet shows its page as a small strip with a full-screen button (no "Its page" link), the same sheet from Needs you and Concepts (B955).

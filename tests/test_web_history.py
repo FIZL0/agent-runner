@@ -72,6 +72,26 @@ def test_lines(tmp: Path) -> None:
     check(not any('<script' in x['h'] or '<b>&' in x['h'] for x in html) and any('&lt;script&gt;' in x['h'] for x in html), 'words are never markup', html)
 
 
+def test_links(tmp: Path) -> None:
+    """B995: an http(s) address in a history row is a link that opens in a new tab, across spans too."""
+    if not NODE:
+        print('  (no node here: skipped)')
+        return
+    a, b, c, d = logic_js([
+        ['pastLinked', 'see https://x.y/a?b=1&amp;c=2.'],
+        ['pastLinked', '<span class="hc">http://e.f/</span><span>g h</span>'],
+        ['pastLinked', 'no address &lt;here&gt;'],
+        ['pastLinked', '&lt;https://p.q/r&gt;'],
+    ])
+    eq(a, 'see <a class="hl" href="https://x.y/a?b=1&amp;c=2" target="_blank" rel="noopener">https://x.y/a?b=1&amp;c=2</a>.', 'a plain address')
+    eq(b, '<span class="hc"><a class="hl" href="http://e.f/g" target="_blank" rel="noopener">http://e.f/</a></span>'
+          '<span><a class="hl" href="http://e.f/g" target="_blank" rel="noopener">g</a> h</span>', 'one address over two spans')
+    eq(c, 'no address &lt;here&gt;', 'no address: the row as it was')
+    eq(d, '&lt;<a class="hl" href="https://p.q/r" target="_blank" rel="noopener">https://p.q/r</a>&gt;', 'stops at an escaped >')
+    page = PART.read_text(encoding='utf-8')
+    check(page.count('pastLinked(') >= 2, 'the history rows draw their links')
+
+
 def test_join(tmp: Path) -> None:
     """Where the screen meets the lines; what is not in them yet is taken from the screen."""
     if not NODE:
@@ -354,4 +374,4 @@ def test_landed_concept(tmp: Path) -> None:
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(t) for t in (test_lines, test_join, test_own_folder, test_swap, test_page, test_concept_history, test_landed_concept)]))
+    raise SystemExit(report([in_tmp(t) for t in (test_lines, test_links, test_join, test_own_folder, test_swap, test_page, test_concept_history, test_landed_concept)]))
