@@ -279,6 +279,9 @@ eval(logic + grab('function talkOld(') + grab('function newTalk(')  // talkOld's
   // pressed while a message is on its way: its answer does not bring the old chat back
   start(); un2 = talkSend('Old words'); newTalk(); actDone({ok: true, session: 'c13'}); await un2;
   out.newInFlight = [talkName(), TK.state, S.sent.c13.pending.slice(-1)[0].text];
+  // B210b: the old chat's reply lands after New Talk chat: not read
+  const wasRead = TS.read; TS.read = true; said.length = 0; feeds.c13 = reply; for (let i = 0; i < 2; i++) { await loadFeed('c13') }
+  out.newOldReply = [said.join(' '), TK.state]; TS.read = wasRead;
   // pressed while a chat is still starting: that one is old as soon as it shows, the next is the new one
   reset(); un2 = talkSend('One'); const one = actDone; newTalk();
   const two = talkSend('Two'), twoDone = actDone;
@@ -326,6 +329,7 @@ def test_talk_new_chat_f157(tmp: Path) -> None:
     eq(got.get('newMidReload'), ['', 'c14'], 'a reload while it starts: found once it shows')
     eq(got.get('newFailed'), ['new', ''], 'it failed: the next message still opens a new one')
     eq(got.get('newInFlight'), ['', '', 'Old words'], "an old message's answer changes nothing, its chat has it")
+    eq(got.get('newOldReply'), ['', ''], "B210b: the old chat's reply that lands after it is not read")
     eq(got.get('newStarting'), ['', ''], 'a chat still starting when it was pressed is not taken')
     eq(got.get('newStartReload'), ['', 'c14'], 'also when the page was reloaded meanwhile')
     eq(got.get('newEarly'), ['', ['c13']], 'pressed before the first snapshot: the old chat is still left')

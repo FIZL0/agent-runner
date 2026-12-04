@@ -53,7 +53,8 @@ for(const t of ['pointerdown','pointerup','pointercancel','gotpointercapture','l
   micLog([t,e.pointerType,e.pointerId==null?'':'id '+e.pointerId,document.hidden?'page hidden':''].filter(Boolean).join(' '),t==='pointerdown'&&!TK.ear);
 },{capture:true,passive:true});
 document.addEventListener('visibilitychange',()=>{if(TK.ear)micLog(document.hidden?'page hidden':'page shown');
-  if(document.hidden)letGo('page hidden');soundSeen(document.hidden);if(!document.hidden)talkNext()});  // B174
+  if(document.hidden){letGo('page hidden');TK.later=[];if(TK.wait)TK.wait.away=true}  // B210b: what waits to be read, or is still being written, is not read; a reply being read goes on
+  soundSeen(document.hidden);if(!document.hidden)talkNext()});  // B174
 /* F124: hold to talk: the mic listens while it is held, silence or not (hear), and sends when it is let go */
 document.addEventListener('pointerdown',e=>{
   if(!(e.target.closest&&e.target.closest('[data-mic]'))||TS.mic!=='hold'||e.button>0)return;
