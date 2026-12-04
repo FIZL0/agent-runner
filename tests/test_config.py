@@ -466,6 +466,14 @@ def test_device_file_f574(tmp: Path) -> None:
             eq(CF.Config(repo).home, tmp / 'envruns', 'the env wins over all')
 
 
+def test_journal_default_f644(tmp: Path) -> None:
+    """F644: journals are on by default (journal/), and journal = "" turns them off."""
+    repo = project(tmp)
+    eq(CF.Config(repo).journal, repo / 'journal', 'on by default')
+    (repo / 'runner.local.toml').write_text('[plan]\njournal = ""\n', encoding='utf-8')
+    eq(CF.Config(repo).journal, None, 'journal = "" turns it off')
+
+
 def in_tmp(f):
     def go():
         print(f.__name__)
@@ -478,4 +486,4 @@ if __name__ == '__main__':
     raise SystemExit(report([in_tmp(f) for f in (test_one_key, test_line_ends, test_waits_for_a_merge, test_refused, test_push_fails,
                                                  test_device_over_it, test_other_files, test_external_plan, test_trusted_networks,
                                                  test_releases_f193, test_wrong_agent_b764b, test_global_provider_f443, test_sizes_f470,
-                                                 test_two_projects_f545, test_device_file_f574)]))
+                                                 test_two_projects_f545, test_device_file_f574, test_journal_default_f644)]))

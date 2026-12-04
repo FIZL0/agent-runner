@@ -2096,7 +2096,7 @@ A run that is up reads `runner.toml` and `runner.local.toml` again when either c
 [plan]
 dir = "plan"              # TODO.md, DONE.md, tasks/<ID>.md; outside the repo, one copy for every worktree
 repo = ""                 # the plan in its own git repo (see "The plan in its own repo")
-journal = ""              # e.g. "journal": per-task folders, the newest pasted into the brief
+journal = "journal"       # per-task folders, the newest pasted into the brief; "" turns journals off
 journal_layout = "dated"  # or "id": one folder per task, journal/<ID>/, a retry dated one folder down
 brief_extra = ""          # a command whose output ends the brief; {id} is the task id
 outline = ""              # a command printing one file's outline; {file} is the path, e.g.

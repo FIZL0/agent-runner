@@ -329,7 +329,7 @@ first, a custom conflict join, a program per slot) is a setting now: see the hoo
 | `[run] command` | what the prompt and the brief tell sessions to type |
 | `[run] links` | git-ignored paths symlinked into every worktree |
 | `[run] copies` | git-ignored files copied into each new worktree once (a local config) |
-| `[plan] journal` | per-task journal folders; the newest entry goes into the brief |
+| `[plan] journal` | per-task journal folders; the newest entry goes into the brief. On by default (`journal`); `journal = ""` turns it off |
 | `[plan] brief_extra` | a command (`{id}`) whose output ends the brief |
 | `[plan] outline` | a command (`{file}`) printing one file's outline, shown under each file the task line names over 300 lines; 2 KB for the whole brief |
 | `[run] untested` | globs of files the gate can't see (`!glob` takes one back); a merge differing only in them isn't retested |
