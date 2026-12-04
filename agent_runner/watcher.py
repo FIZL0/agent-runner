@@ -178,8 +178,9 @@ def ci_words(conclusion: str) -> str:
 def run_check(w: dict, until_run=None, url_read=read_url, ci_read=read_ci) -> tuple[str, str, dict]:
     """(passed, not yet or cannot run, words, changes to keep) for `w`'s check, once, now."""
     from agent_runner import until
-    check = w.get('check') or ''
+    check = (w.get('check') or '').strip()
     if check.startswith('ci:'):  # F641: the latest CI run's conclusion changed since the last read
+        check = 'ci:' + check[3:].strip()
         try:
             got = ci_read(check[3:])
         except Exception as e:  # noqa: BLE001 - no gh, no login: a check that cannot run, never a stop
