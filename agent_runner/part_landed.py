@@ -77,9 +77,10 @@ def part_question(tid: str, todo) -> str:
     """B980: the DECIDE line for a task landed as part, in plain words, with its three fixes as buttons."""
     title = _title(tid, todo)
     what = f' "{title}"' if title else ''
-    got = git('log', '-1', '--format=%s', f'--grep=^{tid}\\b', '-E').stdout.strip()
-    got = re.sub(rf'^{re.escape(tid)}\W*', '', got)
-    landed = f' (what landed: {got[:80]})' if got else ''
+    subs = git('log', '-3', '--format=%s', f'--grep=^{tid}\\b', '-E').stdout.strip().splitlines()
+    subs = [re.sub(rf'^{re.escape(tid)}\W*', '', s).strip()[:60] for s in reversed(subs)]
+    got = '; '.join(s for s in subs if s)
+    landed = f' (what landed: {got[:160]})' if got else ''
     return (f'DECIDE: {tid} landed only part of its work{what}{landed}, and nothing is filed for what it left undone. '
             f'What now? [{" / ".join(PART_OPTIONS)}]')
 
