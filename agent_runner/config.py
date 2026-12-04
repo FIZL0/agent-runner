@@ -571,6 +571,7 @@ def toplevel(cwd: Path | str | None = None) -> Path:
     if env and cwd is None:
         return Path(env).resolve()
     key = str(Path(cwd or Path.cwd()).resolve())
+    _load_git_answers()
     if key in _TOPS and (_TOPS[key] / '.git').exists():  # a deleted checkout (a test's temp repo) is asked again
         return _TOPS[key]
     r = subprocess.run(['git', 'rev-parse', '--show-toplevel'], cwd=str(cwd or Path.cwd()),
@@ -582,6 +583,7 @@ def toplevel(cwd: Path | str | None = None) -> Path:
         # subprocess.run) would become a folder made in the current directory
         raise SystemExit(f'agent-runner: git rev-parse --show-toplevel printed no directory: {r.stdout.strip()!r}')
     _TOPS[key] = top.resolve()
+    _save_git_answers()
     return _TOPS[key]
 
 
@@ -594,6 +596,55 @@ def clear_git_cache() -> None:
     """Forget the memoized toplevel()/main_checkout() answers (for tests that move or make repos)."""
     _TOPS.clear()
     _MAINS.clear()
+    _KEPT.clear()
+
+
+# F653: on Windows the answers are also kept on disk between runs, so a new process asks git again only
+# for a checkout it has not seen. An answer whose top folder lost its .git is asked again, as in memory.
+_KEPT: dict[str, bool] = {}
+
+
+def git_answers_file() -> Path | None:
+    """F653: where the kept toplevel()/main_checkout() answers live, or None when they are kept in memory
+    only (off Windows, where git is quick; AGENT_RUNNER_GIT_ANSWERS = a file turns it on, "" off)."""
+    env = os.environ.get('AGENT_RUNNER_GIT_ANSWERS')
+    if env is not None:
+        return Path(env) if env else None
+    if not plat.WINDOWS:
+        return None
+    base = os.environ.get('LOCALAPPDATA') or os.environ.get('XDG_CACHE_HOME') or str(Path.home() / '.cache')
+    return Path(base) / 'agent-runner' / 'git-answers.json'
+
+
+def _load_git_answers() -> None:
+    """Read the kept answers once per process into _TOPS/_MAINS (a broken file is ignored)."""
+    if _KEPT.get('loaded'):
+        return
+    _KEPT['loaded'] = True
+    f = git_answers_file()
+    if not f:
+        return
+    try:
+        d = json.loads(f.read_text(encoding='utf-8'))
+        for k, v in (d.get('tops') or {}).items():
+            _TOPS.setdefault(k, Path(v))
+        for k, v in (d.get('mains') or {}).items():
+            _MAINS.setdefault(Path(k), Path(v))
+    except (OSError, ValueError, AttributeError, TypeError):
+        pass
+
+
+def _save_git_answers() -> None:
+    """Write the answers known now to the kept file (best effort: a failed write only costs git calls)."""
+    f = git_answers_file()
+    if not f:
+        return
+    data = {'tops': {k: str(v) for k, v in _TOPS.items()}, 'mains': {str(k): str(v) for k, v in _MAINS.items()}}
+    try:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        write_whole(f, json.dumps(data, indent=1).encode('utf-8'))
+    except OSError:
+        pass
 
 
 def git_path(out: str) -> Path | None:
@@ -628,6 +679,7 @@ def main_checkout(cwd: Path | str | None = None) -> Path:
     main = common.parent.resolve() if common.name == '.git' else top
     if not r.returncode:
         _MAINS[top] = main
+        _save_git_answers()
     return main
 
 

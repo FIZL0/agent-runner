@@ -474,6 +474,26 @@ def test_journal_default_f644(tmp: Path) -> None:
     eq(CF.Config(repo).journal, None, 'journal = "" turns it off')
 
 
+def test_kept_git_answers_f653(tmp: Path) -> None:
+    """F653: the top folder and main checkout are kept on disk, so a new run asks git nothing for them."""
+    repo = project(tmp)
+    kept = tmp / 'answers.json'
+    with mock.patch.dict('os.environ', {'AGENT_RUNNER_GIT_ANSWERS': str(kept)}):
+        CF.clear_git_cache()
+        top, main = CF.toplevel(repo), CF.main_checkout(repo)
+        check(kept.exists(), 'the answers are written down')
+        CF.clear_git_cache()  # a new run
+        with mock.patch.object(CF.subprocess, 'run', side_effect=AssertionError('git asked')):
+            eq(CF.toplevel(repo), top, 'top folder read back')
+            eq(CF.main_checkout(repo), main, 'main checkout read back')
+        kept.write_text('not json', encoding='utf-8')
+        CF.clear_git_cache()
+        eq(CF.toplevel(repo), top, 'a broken file is asked again')
+    with mock.patch.dict('os.environ', {'AGENT_RUNNER_GIT_ANSWERS': ''}):
+        eq(CF.git_answers_file(), None, 'off when set empty')
+    CF.clear_git_cache()
+
+
 def in_tmp(f):
     def go():
         print(f.__name__)
@@ -486,4 +506,5 @@ if __name__ == '__main__':
     raise SystemExit(report([in_tmp(f) for f in (test_one_key, test_line_ends, test_waits_for_a_merge, test_refused, test_push_fails,
                                                  test_device_over_it, test_other_files, test_external_plan, test_trusted_networks,
                                                  test_releases_f193, test_wrong_agent_b764b, test_global_provider_f443, test_sizes_f470,
-                                                 test_two_projects_f545, test_device_file_f574, test_journal_default_f644)]))
+                                                 test_two_projects_f545, test_device_file_f574, test_journal_default_f644,
+                                                 test_kept_git_answers_f653)]))
