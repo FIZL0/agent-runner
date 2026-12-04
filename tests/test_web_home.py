@@ -1393,5 +1393,38 @@ def test_concept_option_rows_f605(tmp: Path) -> None:
     check('Go with AD<' in o['30'], 'the 30th is AD', o['30'])
 
 
+def test_answered_leaves_tray_b956(tmp: Path) -> None:
+    """B956: a pick takes the card out of the chat's question tray at once (no 'Answered:' card); a one-line Undo strip
+    stands above the box for the hold, and Undo brings the card back."""
+    import test_web_question_row as R
+    out = R.run(tmp, """
+      lives([A, B, C]); say(cards()); pick(0, 'u7#2');
+      say(cards(), dock.includes('Answered:'), dock.includes('data-qundo'), dock.includes('Which size?'), count());
+      now += 600; undo(); say(cards(), dock.includes('data-qundo'), dock.includes('Which size?'));""")
+    if out is None:
+        return
+    eq(out[0], [3], 'three cards')
+    eq(out[1][:4], [2, False, True, False], 'a pick: the card leaves, no Answered card, Undo stays as a strip')
+    eq(out[1][4], '1 of 2', 'the count drops by one')
+    eq(out[2], [3, False, True], 'Undo brings the card back')
+
+
+def test_concept_question_frame_b957(tmp: Path) -> None:
+    """B957: a chat question about a concept (its K id in the question, a claude.ai link with no local copy) shows the
+    concept's page as the framed strip with its maximize icon, and a link that opens the concept page."""
+    import test_web_question_row as R
+    plan = (W.PAGE_DIR / '140-plan.js').read_text(encoding='utf-8')
+    src = plan[plan.index('function conceptQuestionHTML'):plan.index('/* F83')] + plan[plan.index('function conceptFrame'):]
+    out = R.run(tmp, 'globalThis.I = {ext: "↗", x: "x"}; globalThis.tq = p => p; eval(' + json.dumps(src) + '); globalThis.conceptQuestionHTML = conceptQuestionHTML;' + """
+      S.snap = {}; S.snap.needs = [{id: 'K12', label: 'CONCEPT', title: 'Online play', frame: 'concept/K12', url: 'https://claude.ai/public/artifacts/k12', acts: []}];
+      const Q = {...ASK, id: 'u9', question: 'Which concept should be built, K12?', page: 'https://claude.ai/public/artifacts/k12'};
+      lives([Q]); say(dock);""")
+    if out is None:
+        return
+    h = out[0][0]
+    check('<iframe src="concept/K12' in h and 'data-framepage=' in h, 'the concept page framed, with its maximize icon', h)
+    check('href="https://claude.ai/public/artifacts/k12"' in h and 'Open the concept page' in h, 'and a link opening it', h)
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569), in_tmp(test_concept_option_rows_f605)]))
+    raise SystemExit(report([in_tmp(test_answered_leaves_tray_b956), in_tmp(test_concept_question_frame_b957), in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569), in_tmp(test_concept_option_rows_f605)]))

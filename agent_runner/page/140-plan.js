@@ -59,7 +59,8 @@ function conceptsHTML(){
    page framed (conceptFrame: Expand, Full page), then the option buttons `btns` of that view; a page with no local copy
    but a link (n.url) is a link in the same window */
 function conceptQuestionHTML(n,btns){
-  const f=conceptFrame(n), l=!f&&n.link&&/^https?:\/\//.test(n.url||'')?`<a class="btn qpage" href="${esc(n.url)}" rel="noopener">Open the options page</a>`:'';
+  const f=conceptFrame(n), u=n.link&&/^https?:\/\//.test(n.url||'')?esc(n.url):'';
+  const l=!u?'':f?`<a class="asklink qpage" href="${u}" target="_blank" rel="noopener">Open the concept page ${I.ext}</a>`:`<a class="btn qpage" href="${u}" rel="noopener">Open the options page</a>`;  // B957: framed, a link beside the strip too
   return f+l+btns;
 }
 /* F83: where each view was scrolled to (S.at), whether Talk follows its newest words (S.pin) */

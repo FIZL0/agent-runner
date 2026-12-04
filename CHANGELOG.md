@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: in a chat with several questions, a picked one leaves the tray at once; a one-line Undo strip above the box brings it back (B956).
+- Fixed: a chat question about a concept shows the concept's page as the small strip with its maximize icon, and a link to open it (B957).
 - Added: bug (B) tasks are told to reproduce the bug first (a failing test or a before capture) and show it gone after; one that ends with `reproduced: no`, or whose journal says the bug was not reproduced, lands but goes to Needs you for the person to try the fix instead of closing as done (F648).
 - Fixed: checked Home's goal card at phone width (390px) in headless Chromium with very long goal and task titles: no sideways scroll, titles end in an ellipsis (B986).
 - Added: Watchers can watch CI (`ci:BRANCH`: the latest run went red or green) and run a step (then `step:NAME`, a named check's command); the + Watcher form sets then, every, cap and keep (F641).

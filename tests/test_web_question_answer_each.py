@@ -23,7 +23,7 @@ def test_each(tmp: Path) -> None:
       say(sent.map(x => x.args.text));""")
     if out is None:
         return
-    eq(out[0], [1, True, True, True], 'the picked card says Answered with Undo, the other stays open')
+    eq(out[0], [0, False, True, True], 'B956: the picked card leaves (no Answered card), Undo stays, the other is the one card')
     eq(out[1], [2, False], 'Undo opens it again')
     texts = out[2][0]
     eq(len(texts), 2, 'both answers went, one after the other')
@@ -37,7 +37,7 @@ def test_row_logic(tmp: Path) -> None:
       say(questionRowAsks([A, B, C], h, a => a.id !== 'u7#2').map(a => a.id), questionRowAsks([A, B], null, a => a.id === 'u7').map(a => a.id));""")
     if out is None:
         return
-    eq(out[0], [['u7', 'u7#2', 'u7#3'], ['u7']], 'the held question keeps its place in the row')
+    eq(out[0], [['u7', 'u7#3'], ['u7']], 'B956: the held question leaves the row')
 
 
 if __name__ == '__main__':
