@@ -4,6 +4,7 @@ for reviews, asks and pick sheets it may carry."""
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 from agent_runner import audit, pitch, plan as P, shared_tools
@@ -271,6 +272,8 @@ def prompt_for(tid: str, n: int, slots: int, cwd: Path, branch: str, model: str 
     elif research_task(tid):  # F36
         prompt = f'{prompt.rstrip()}\n\n' + RESEARCH_PROMPT.format(runner=C.command, tid=tid,
                                                                    findings=findings_where())
+    elif bug_task(tid):  # F648
+        prompt = f'{prompt.rstrip()}\n\n' + BUG_PROMPT.format(runner=C.command, tid=tid)
     prompt = f'{prompt.rstrip()}\n\n' + ASKS_PROMPT.format(path=C.notes('asks', f'{tid}.json'), shots=C.notes('asks', tid),
                                                         env=C.notes('asks', f'{tid}.env'), cmd=C.command)  # F156, F175, F466c
     if questionnaires_on() and not P.concept(tid):  # F18
@@ -333,6 +336,20 @@ journal). Finish with `{runner} done {tid} "<msg>"`: it takes the page's URL tha
 copy at .runner/concepts/{tid}.html, which the run page shows inline (a page published some other way: add \
 `done {tid} "<msg>" --artifact <the page's URL> --page <the HTML file you published>`). With no Claude Code here there is no URL: \
 publish-page records the run page's copy, and `done` takes that. It is refused without a published page, and it files the build task, blocked until the person approves an option."""
+
+
+def bug_task(tid: str) -> bool:
+    """F648: `tid` is a bug (B) task, which must show its bug before it fixes it."""
+    return bool(re.match(r'B\d', tid or ''))
+
+
+BUG_PROMPT = """\
+{tid} is a bug task: reproduce first. Before you change any code, show the bug on the main branch's code: a test \
+that fails on it, or a before capture (a screenshot, a log, a command's output) of what the person reported. Then \
+fix it and show the same check passing, or an after capture, so the pair proves the fix. A cause you guessed and \
+fixed is not the bug fixed. If you cannot reproduce the bug, say so: put a line `reproduced: no` in the commit \
+message you pass to `{runner} done` and write it in your journal; the code still lands, but the task goes to \
+Needs you for the person to try the fix instead of closing as done."""
 
 
 RESEARCH_PROMPT = """\

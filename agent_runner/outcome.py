@@ -81,11 +81,15 @@ def _file(c, tid: str) -> Path:
 
 def question(tid: str, title: str, o: dict) -> str:
     what = o['result'] if o['result'] != 'check skipped' else 'with a check skipped'
+    if o['result'] == 'not reproduced':  # F648
+        return f'{title} ({tid}) landed, but its bug was never reproduced: try it, is the bug gone?'
     return f'{title} ({tid}) ended {what}: what next?'
 
 
 def summary(o: dict) -> str:
-    parts = [] if o['result'] in ('fixed', 'check skipped') else [f'Ended {o["result"]}']
+    parts = [] if o['result'] in ('fixed', 'check skipped', 'not reproduced') else [f'Ended {o["result"]}']
+    if o['result'] == 'not reproduced':  # F648
+        parts.append('bug never reproduced: try the fix')
     parts += [f'check skipped: {c}' if c else 'a check skipped' for c in o.get('checks') or []]
     if o.get('leftover'):
         parts.append(f'left behind: {o["leftover"]}')
@@ -240,6 +244,14 @@ def on_done(c, tid: str, message: str, result: str | None = None, leftover: str 
             pend_release(c, tid, P.titles(c.done, c.todo, width=200).get(tid, tid))
         except (OSError, SystemExit, AttributeError):
             pass
+    if is_bug(tid) and o['result'] in ('fixed', 'check skipped'):  # F648: a bug fix never shown failing first asks
+        try:
+            from agent_runner.done_writeup import journal_entry
+            jr = journal_entry(c, tid)
+        except (OSError, AttributeError):
+            jr = ''
+        if not_reproduced(message, jr):
+            o['result'] = NOT_REPRODUCED
     if not needs_person(o):
         return ''
     why = history_only(c, tid, o, message)
@@ -269,6 +281,25 @@ def on_done(c, tid: str, message: str, result: str | None = None, leftover: str 
     subject = re.sub(rf'^\s*{re.escape(tid)}\b[:\s]*', '', subject).strip()
     keep(c, tid, o, title, journal, link, files, said=subject)
     return f'{item_id(tid)} lists under Needs you once {tid} lands: {summary(o)}'
+
+
+# --- F648: a bug (B) task whose bug was never reproduced asks the person to confirm the fix ---
+NOT_REPRODUCED = 'not reproduced'
+_NOT_REPRO = re.compile(r"\b(?:not|never|couldn'?t|could not|cannot|can'?t|did not|didn'?t|unable to|failed to)"
+                        r"\s+(?:be\s+|get\s+(?:it\s+)?to\s+)?reproduc(?:e|ed|ing)\b"
+                        r"|\bno\s+(?:repro(?:duction)?|before/after)\b", re.I)
+
+
+def is_bug(tid: str) -> bool:
+    return bool(re.match(r'B\d', tid or ''))
+
+
+def not_reproduced(message: str = '', journal: str = '') -> bool:
+    """The agent says the bug was never shown failing: a `reproduced: no` line or `result: not reproduced` in the
+    done message, or a journal line such as 'I did not reproduce it' / 'No before/after shot pair'."""
+    if any(v.lower().startswith(('no', 'not', 'false')) for v in _lines(message, 'reproduced')):
+        return True
+    return bool(_NOT_REPRO.search(journal or ''))
 
 
 # --- B954: a partial with a filed follow-up, or a skipped by-hand device check, goes to the task's history ---
