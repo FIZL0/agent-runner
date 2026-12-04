@@ -16,7 +16,7 @@ function questionMarks(text){
    options page framed above them, or linked */
 const questionOptionsHTML=(ask,btns)=>{
   const c=questionConceptItem(ask), frame=ask.frame||(c&&c.frame)||'';  // B957: a concept's page framed as its Needs you card has it
-  return(ask.page||frame)&&typeof conceptQuestionHTML==='function'?conceptQuestionHTML({id:c&&!ask.frame?c.id:'q-'+ask.id,frame,url:ask.page||(c&&c.url)||'',link:1,title:ask.question},btns):btns};
+  return(ask.page||frame)&&typeof conceptQuestionHTML==='function'?conceptQuestionHTML({id:'q-'+ask.id,frame,url:(!ask.frame&&c&&c.url)||ask.page||'',link:1,title:ask.question},btns):btns};  // its own frame id, so it never shares the Needs you card's
 /* B957: the Needs you concept item a chat question is about: its concept (ask.concept), its item (ask.need), or a K id the
    question names, when that item has its page framed */
 function questionConceptItem(ask){

@@ -1420,12 +1420,14 @@ def test_concept_question_frame_b957(tmp: Path) -> None:
     out = R.run(tmp, 'globalThis.I = {ext: "↗", x: "x"}; globalThis.tq = p => p; eval(' + json.dumps(src) + '); globalThis.conceptQuestionHTML = conceptQuestionHTML;' + """
       S.snap = {}; S.snap.needs = [{id: 'K12', label: 'CONCEPT', title: 'Online play', frame: 'concept/K12', url: 'https://claude.ai/public/artifacts/k12', acts: []}];
       const Q = {...ASK, id: 'u9', question: 'Which concept should be built, K12?', page: 'https://claude.ai/public/artifacts/k12'};
-      lives([Q]); say(dock);""")
+      lives([Q]); say(dock); lives([{...ASK, id: 'u10', question: 'Which one?', concept: 'K12'}]); say(dock);""")
     if out is None:
         return
     h = out[0][0]
     check('<iframe src="concept/K12' in h and 'data-framepage=' in h, 'the concept page framed, with its maximize icon', h)
     check('href="https://claude.ai/public/artifacts/k12"' in h and 'Open the concept page' in h, 'and a link opening it', h)
+    h = out[1][0]
+    check('<iframe src="concept/K12' in h and 'Open the concept page' in h, 'a question with its concept and no link: the strip and the item\'s link', h)
 
 
 if __name__ == '__main__':
