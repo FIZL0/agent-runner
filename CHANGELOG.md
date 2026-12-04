@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: on the run page's Work tab, a queued task whose files meet those of a task taken by hand (or one a slot runs) says "Waits for <id> (same files)", not "Ready to start when a slot is free" (B974).
+
 - Fixed: the run page's Now rows keep the slot's name (s1, s2…) in their square; a test now pins it (B902).
 
 - Added: bug (B) tasks are told to reproduce the bug first (a failing test or a before capture) and show it gone after; one that ends with `reproduced: no`, or whose journal says the bug was not reproduced, lands but goes to Needs you for the person to try the fix instead of closing as done (F648).
