@@ -87,14 +87,14 @@ def test_tap_in_artifact_sandbox_approves_once():
                 self.wfile.write(body)
 
         run_srv = ThreadingHTTPServer(('127.0.0.1', 0), Run)
-        art_srv = ThreadingHTTPServer(('localhost', 0), Claude)  # another origin than the run page
+        art_srv = ThreadingHTTPServer(('127.0.0.2', 0), Claude)  # another origin than the run page
         for s in (run_srv, art_srv):
             threading.Thread(target=s.serve_forever, daemon=True).start()
         try:
             port = run_srv.server_address[1]
             with mock.patch.object(W, 'https_base', lambda https=None: f'http://127.0.0.1:{port}'):
                 link = W.pick_links(cid, ['A', 'B'])[1]
-            art = f'http://localhost:{art_srv.server_address[1]}'
+            art = f'http://127.0.0.2:{art_srv.server_address[1]}'
             pages['/artifact'] = ARTIFACT.format(link=link)
             pages['/claude'] = FRAME.format(sandbox=CLAUDE, src=f'{art}/artifact')
             pages['/closed'] = FRAME.format(sandbox='allow-scripts', src=f'{art}/artifact')
