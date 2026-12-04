@@ -179,11 +179,11 @@ const over = () => { if (TK.ear) { mic().end() } hush(); TK.wait = null; TK.stat
     lands('One here. Two.'); await begin(); o.reads = shows(); order.length = 0; click('[data-spk]'); ss.speaking = false;
     o.spk = [quiet(), TK.state, TS.read, order.includes('start'), shows()[2]]; const n = plays.length + us.length; await look(3); o.more = plays.length + us.length - n;
     click('[data-spk]'); o.off = TS.read; click('[data-spk]');
-    // a press on the mic cuts it and listens, the voice's cancel only after the start
-    over(); lands('One here. Two.'); await begin(); order.length = 0; click('[data-mic]'); o.tap = [TK.state, quiet()]; ss.speaking = false; await tick(100); await tick(300); o.tap.push(kind === 'run' || order.join());
+    // B162: a press on the mic only stops it; the next press listens
+    over(); lands('One here. Two.'); await begin(); order.length = 0; click('[data-mic]'); o.tap = [TK.state, quiet()]; ss.speaking = false; click('[data-mic]'); await tick(100); await tick(300); o.tap.push(TK.state);
     mic().say('wait'); click('[data-mic]'); mic().end(); await settle(); await look(3); o.cut = [sent.slice(), TK.state, plays.length + us.length];
     // held: the same; a reply that lands meanwhile waits for the end, and two play in order
-    over(); TS.mic = 'hold'; lands('One here. Two.'); await begin(); order.length = 0; fire('pointerdown', press('[data-mic]')); o.hold = [TK.state, quiet()]; ss.speaking = false; await tick(100); await tick(300); o.hold.push(kind === 'run' ? order[0] : order.join());
+    over(); TS.mic = 'hold'; lands('One here. Two.'); await begin(); order.length = 0; fire('pointerdown', press('[data-mic]')); o.hold = [TK.state, quiet()]; ss.speaking = false; fire('pointerup', press('[data-mic]')); fire('pointerdown', press('[data-mic]')); await tick(100); await tick(300); o.hold.push(TK.state);
     const base = plays.length + us.length; lands('Second reply.'); lands('Third reply.'); await settle(); await look(2); o.during = [plays.length + us.length - base, TK.state, TK.later.length];
     const heard0 = asked.length; said.length = 0; mic().say('go'); fire('pointerup', press('[data-mic]')); await settle(); o.ending = plays.length + us.length - base;
     mic().end(); await settle(); await tick(100); o.after = [sent.slice(), TK.state, plays.length + us.length - base];
@@ -250,9 +250,9 @@ def test_stop_speaking_b174(tmp: Path) -> None:
         eq(o.get('reads'), ['MIC', 'Talk', 'STOP', 'Stop speaking', 'Speaking…', False], f'{kind}: while read, the mic keeps its icon and the speaker is the stop')
         eq((o.get('spk'), o.get('more')), ([True, '', True, False, 'SPEAKER'], 0), f'{kind}: its tap stops the sound, nothing more is read and read aloud stays on')
         eq(o.get('off'), False, f'{kind}: the next tap turns read aloud off')
-        eq(o.get('tap'), ['listening', True, True if kind == 'run' else 'cancel,start'], f'{kind}: a mic press cancels the voice, waits for it to end, then listens (B162b1a)')
+        eq(o.get('tap'), ['', True, 'listening'], f'{kind}: a mic press only stops the reply; the next press listens (B162)')
         eq(o.get('cut'), [['wait'], 'thinking', 2 if kind == 'own' else 1], f'{kind}: what the mic cut does not start again')
-        eq(o.get('hold'), ['listening', True, 'start' if kind == 'run' else 'cancel,start'], f'{kind}: held, the same')
+        eq(o.get('hold'), ['', True, 'listening'], f'{kind}: held, the same')
         eq(o.get('during'), [0, 'listening', 2], f'{kind}: what lands meanwhile waits')
         eq((o.get('ending'), o.get('after')), (0, [['go'], 'speaking', 1]), f'{kind}: until the mic ended, its words sent')
         eq(o.get('both'), ['Second reply.', 'Third reply.'], f'{kind}: two are read in order')
@@ -260,7 +260,7 @@ def test_stop_speaking_b174(tmp: Path) -> None:
         eq((o.get('down'), o.get('up')), ([1, 0], ['speaking', 0]), f'{kind}: no sound while the finger is down, nothing heard: read when it lifts')
         eq(o.get('mute'), ['', 0, 0], f'{kind}: read aloud turned off meanwhile: not read')
     eq(got.get('typing'), [False, '', True], 'typing: the stop shows while a reply is read, and stops it')
-    eq((got.get('clip'), got.get('clipAfter')), ([0, 'listening'], [0, '']), 'a clip that arrives mid-hold is not played, nor after it')
+    eq((got.get('clip'), got.get('clipAfter')), ([0, ''], [0, '']), 'a clip on its way when the mic is pressed is not played, nor after it (B162: the press only stops it)')
     eq((got.get('ownOn'), got.get('ownEnd')), ('speaking', ['', 'SPEAKER']), 'no end event: it clears')
     eq(got.get('noStart'), ['speaking', ''], 'a start that never comes')
     eq((got.get('silent'), got.get('stuck')), ('', ''), 'never begun; or says it speaks for ever')
@@ -311,7 +311,7 @@ def test_talk_settings_f124(tmp: Path) -> None:
     eq(got.get('play'), ['b', 'One thing.', ''], "a reply's play button reads it, with read aloud off too")
     eq(got.get('playStop'), '', 'a second tap stops it')
     eq(got.get('playOver'), [0, None, 'b'], 'playing a reply stops the mic, and sends nothing')
-    eq(got.get('micStops'), [1, ''], 'B174: the mic stops the reply and listens')
+    eq(got.get('micStops'), [0, '', 1], 'B162: the mic stops the reply; the next press listens')
     eq(got.get('autoHeld'), 'auto', 'holding the mic while it already listens: letting go sends')
 
 

@@ -473,7 +473,7 @@ playReply('b'); out.play = [TK.playing, spoken[spoken.length - 1].text, TK.state
 playReply('b'); out.playStop = TK.playing;
 TS = {...TS, mic: 'tap'}; listen(); rec.onresult({resultIndex: 0, results: [Object.assign([{transcript: 'x'}], {isFinal: true})]});
 const n0 = sent.length; playReply('b'); out.playOver = [sent.length - n0, TK.rec, TK.playing];
-starts = 0; listen(); out.micStops = [starts, TK.playing];
+starts = 0; listen(); out.micStops = [starts, TK.playing]; listen(); out.micStops.push(starts);
 TS = {...TS, mic: 'hold'}; fire('pointerdown', mic); rec.onresult({resultIndex: 0, results: [Object.assign([{transcript: 'auto'}], {isFinal: true})]}); fire('pointerup', mic); out.autoHeld = sent[sent.length - 1];
 console.log(JSON.stringify(out));`);
 """
