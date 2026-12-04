@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: checked on the live run that bug tasks no longer sit idle behind a CONFIRM's whole-directory guess: B987 and B957 started and B210a merged once B990 landed (B992).
 - Fixed: on the run page's Talk, a reply still being written when Talk is left is no longer read aloud when it lands after coming back; its play button reads it (B210a).
 
 - Added: bug (B) tasks are told to reproduce the bug first (a failing test or a before capture) and show it gone after; one that ends with `reproduced: no`, or whose journal says the bug was not reproduced, lands but goes to Needs you for the person to try the fix instead of closing as done (F648).
