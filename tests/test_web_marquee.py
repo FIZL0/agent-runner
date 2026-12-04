@@ -41,10 +41,11 @@ DRIVER = r"""<script>
     const dock = one('#dock'); dock.hidden = false; dock.prepend(c); await wait(200);
     const has = s => one(s).classList.contains('marq');
     out.ql = has('#ql'); out.qs = has('#qs'); out.bl = has('#bl'); out.bs = has('#bs');
-    out.anim = getComputedStyle(one('#ql')).animationName;
-    { const b = one('#bl'), a = b.getAnimations()[0], t = a.effect.getComputedTiming().duration; a.pause(); a.currentTime = t * 0.6;
-      const r = document.createRange(); r.selectNodeContents(b); out.slid = r.getBoundingClientRect().left < b.getBoundingClientRect().left - 20; a.play() }
-    render(true); await wait(200); out.again = has('#ql') && !has('#qs');
+    out.anim = getComputedStyle(one('#ql')).animationName; out.ws = getComputedStyle(one('#ql')).whiteSpace;
+    { const b = one('#bl'), a = b.getAnimations()[0];
+      if (a) { const t = a.effect.getComputedTiming().duration; a.pause(); a.currentTime = t * 0.6;
+        const r = document.createRange(); r.selectNodeContents(b); out.slid = r.getBoundingClientRect().left < b.getBoundingClientRect().left - 20; a.play() } }
+    render(true); await wait(200); out.again = has('#ql') && !has('#qs') && !has('#bs');
     one('#ql').dispatchEvent(new PointerEvent('pointerdown', {bubbles: true})); await wait(200);
     out.tapped = [has('#ql'), one('#ql').classList.contains('marqstop')];
     one('#qs').textContent = long; await wait(200); out.grown = has('#qs');
@@ -67,6 +68,10 @@ def test_page(tmp: Path) -> None:
     f = tmp / 'marq.html'
     f.write_text(html, encoding='utf-8')
     cmd = [chrome, '--headless', '--no-sandbox', '--disable-gpu', '--window-size=390,844', f'--user-data-dir={tmp / "chrome"}', '--virtual-time-budget=15000']
+    calm = subprocess.run([*cmd, '--force-prefers-reduced-motion', '--dump-dom', f.as_uri()], capture_output=True, text=True, encoding='utf-8', timeout=120)
+    m = re.search(r'<pre id="out">(.*?)</pre>', calm.stdout, re.S)
+    c = json.loads(m.group(1).replace('&quot;', '"').replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&')) if m else {}
+    eq([c.get('anim'), c.get('ws')], ['none', 'normal'], 'under reduced motion the words wrap and do not slide')
     r = subprocess.run([*cmd, '--dump-dom', f.as_uri()], capture_output=True, text=True, encoding='utf-8', timeout=120)
     m = re.search(r'<pre id="out">(.*?)</pre>', r.stdout, re.S)
     check(m, 'Chromium runs the page', r.stderr[-800:])

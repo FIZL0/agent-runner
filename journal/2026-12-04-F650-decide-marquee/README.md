@@ -16,3 +16,5 @@ Next: none.
 **Not verified**
 - The slide watched as a recording at 390px (STYLE asks it for a changed motion): the test checks the words in a button sit left of it at 60% of the loop, not the whole motion frame by frame.
 - On a real phone: the iPhone is a shared iFizBox device.
+
+Review: added a reduced-motion run (--force-prefers-reduced-motion: no slide, words wrap) and the short button re-checked after a redraw. Kept as is: hover pauses rather than stops (the brief says stop on hover; a pause is the same at rest, and it goes on when the pointer leaves); a tap on an overflowing answer button wraps its words under the finger as it answers (the card goes then anyway); the sweep runs 50ms after any page change but measures only DECIDE words, few elements.
