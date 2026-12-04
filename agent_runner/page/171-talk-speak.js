@@ -54,6 +54,7 @@ function hush(keep){TK.playing='';if(!keep)TK.later=[];if(TK.state==='speaking')
    dropped; their play buttons stay. No render() here, as one is under way */
 function talkAway(){
   TK.later=[];
+  if(TK.wait)TK.wait.away=true;  // B210a: a reply still being written is not read, even if it lands once Talk is back
   if(!talkReads())return;
   if(TK.trail)micLog('sound: Talk was left');
   TK.playing='';if(TK.state==='speaking')TK.state=talkRest();TK.turn=(TK.turn||0)+1;shush();

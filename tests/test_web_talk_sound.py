@@ -336,8 +336,8 @@ const go = (v, t) => { S.view = v; S.thread = t || null; ` + line('  if(!HOME_PA
     // a reply that lands while away: not read, nor on the way back; seen away once and then back: the same
     over(); go('home'); lands('Late reply.'); await settle(); const at = [TK.state, count()]; go('talk'); await settle(); await look(3); o.late = [...at, TK.state, count(), TK.wait];
     over(); go('home'); awaitReply(); S.feeds.c5.entries = [{kind: 'you', text: 'x'}, {kind: 'say', text: 'Late.'}]; talkHear('c5'); go('talk'); talkHear('c5'); await settle(); o.seen = [TK.state, count()];
-    // gone and back before it lands: read; and a play button's reading stops too
-    over(); awaitReply(); go('home'); go('talk'); lands('In time.'); await begin(); o.inTime = TK.state;
+    // B210a: gone and back before it lands: still not read; and a play button's reading stops too
+    over(); awaitReply(); go('home'); go('talk'); lands('In time.'); await settle(); await look(3); o.inTime = TK.state;
     over(); speak('By hand.', 'k'); await begin(); go('home'); o.hand = [TK.playing, kind === 'run' ? AU.el.paused !== false : order.includes('cancel')]; go('talk');
     over(); lands('One here. Two.'); await begin(); order.length = 0; fire('pagehide', {}); o.page = [TK.state, kind === 'run' ? AU.el.paused !== false : order.includes('cancel')];
     // nothing is read: leaving does not touch the browser's voice (B132)
@@ -364,7 +364,7 @@ def test_talk_left_b836(tmp: Path) -> None:
         eq(o.get('early'), ['', 0 if kind == 'run' else True], f'{kind}: nor a sound not begun yet')
         eq(o.get('late'), ['', 0, '', 0, None], f'{kind}: a reply that lands while away is not read')
         eq(o.get('seen'), ['', 0], f'{kind}: nor one first seen while away')
-        eq(o.get('inTime'), 'speaking', f'{kind}: back before it lands: it is read')
+        check(o.get('inTime') != 'speaking', f'{kind}: B210a: a reply asked before Talk was left is not read, even back before it lands', o.get('inTime'))
         eq(o.get('hand'), ['', True], f"{kind}: a play button's reading stops too")
         eq(o.get('page'), ['', True], f"{kind}: another project's page stops it too")
         eq(o.get('none'), 0, f'{kind}: with nothing read, leaving makes no speechSynthesis call')
