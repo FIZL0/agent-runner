@@ -4,7 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
-- Fixed: web addresses in a chat's scrolled-back history are links again, opening in a new tab (B995).
+- Fixed: web addresses in a chat's scrolled-back history are links, opening in a new tab (B995).
 
 ## 0.103.0 (2026-12-05)
 

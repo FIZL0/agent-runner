@@ -1,10 +1,12 @@
 /* B995: a row's markup with its http(s) addresses as links that open in a new tab; an address over several spans is a link
-   in each. The text is matched as escaped, so an address stops at an escaped < or > */
+   in each. The text is matched as escaped, so an address stops at an escaped < or >. full: the row fills its width, so an
+   address at its end may go on in the next row: it is left plain rather than linked to a part of it */
 const PAST_URL=/https?:\/\/(?:(?!&lt;|&gt;|&quot;)[^\s<>"'`])+/g;
-function pastLinked(h){
+function pastLinked(h,full){
   if(!h||h.indexOf('://')<0||h.indexOf('<a ')>=0)return h;
   const parts=h.split(/(<[^>]*>)/), text=parts.filter((_,i)=>!(i%2)).join(''), found=[];
   for(const m of text.matchAll(PAST_URL)){
+    if(full&&!text.slice(m.index+m[0].length).trim())continue;
     let u=m[0];while(/[.,;:!?)\]}]$/.test(u)&&!/&\w+;$/.test(u))u=u.slice(0,-1);
     if(u.length>8)found.push([m.index,m.index+u.length,u]);
   }

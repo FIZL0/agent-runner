@@ -7,7 +7,7 @@
 
 **Not verified**
 - A tap on a real phone opening the link: no chat with a URL in its history to drive headless here; covered by the node test and code reading of the touch handlers.
-- An address wrapped onto two terminal rows links only its parts per row, each to the part it holds (rows are drawn separately).
+- An address wrapped onto two terminal rows is left plain (not linked to a cut-off part); filling the row is the sign it may wrap.
 - Markdown `[label](url)` links keep only their label (the url is dropped when lines are built), so they are still not clickable.
 
 Next: link wrapped addresses across rows and markdown links.

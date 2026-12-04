@@ -100,12 +100,13 @@ function pastSet(lines,at,patch){
     for(let i=c*PAST_CHUNK;i<Math.min(end,(c+1)*PAST_CHUNK);i++){
       const row=box.children[i-c*PAST_CHUNK], l=lines[i];
       if(!l){while(box.children.length>i-c*PAST_CHUNK)box.lastChild.remove();break}
-      if(!row)box.appendChild(pastRow1(l));else if(row._h!==l.h){row._h=l.h;row.innerHTML=pastLinked(l.h)}
+      if(!row)box.appendChild(pastRow1(l));else if(row._h!==l.h){row._h=l.h;row.innerHTML=pastLinked(l.h,pastLinkFull(l))}
     }
     if(!box.children.length){box.remove();HX.chunks.delete(c)}
   }
 }
-function pastRow1(l){const d=document.createElement('div');d._h=l.h;d.innerHTML=pastLinked(l.h);return d}
+function pastRow1(l){const d=document.createElement('div');d._h=l.h;d.innerHTML=pastLinked(l.h,pastLinkFull(l));return d}
+const pastLinkFull=l=>pastWide(l.t||'')>=HX.cols-1;
 function pastClear(){HX.chunks.clear();$('pastrows').textContent=''}
 /* only the lines near the view are in the page */
 function pastDraw(){

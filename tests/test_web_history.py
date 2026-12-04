@@ -77,12 +77,14 @@ def test_links(tmp: Path) -> None:
     if not NODE:
         print('  (no node here: skipped)')
         return
-    a, b, c, d = logic_js([
+    a, b, c, d, e = logic_js([
         ['pastLinked', 'see https://x.y/a?b=1&amp;c=2.'],
         ['pastLinked', '<span class="hc">http://e.f/</span><span>g h</span>'],
         ['pastLinked', 'no address &lt;here&gt;'],
         ['pastLinked', '&lt;https://p.q/r&gt;'],
+        ['pastLinked', 'a https://wrapped.at/the-row-end', True],
     ])
+    eq(e, 'a https://wrapped.at/the-row-end', 'a full row: an address at its end may go on, left plain')
     eq(a, 'see <a class="hl" href="https://x.y/a?b=1&amp;c=2" target="_blank" rel="noopener">https://x.y/a?b=1&amp;c=2</a>.', 'a plain address')
     eq(b, '<span class="hc"><a class="hl" href="http://e.f/g" target="_blank" rel="noopener">http://e.f/</a></span>'
           '<span><a class="hl" href="http://e.f/g" target="_blank" rel="noopener">g</a> h</span>', 'one address over two spans')
