@@ -33,6 +33,7 @@ with tempfile.TemporaryDirectory() as d:
     check('starts with a BOM for PowerShell 5.1', f.read_bytes().startswith(b'\xef\xbb\xbf'))
     check('not written again when the same', L.keep(exe, py, windows=True, clone=False) is None)
     check('written again for another python', L.keep(exe, 'C:/other/python.exe', windows=True, clone=False) == f)
+    check('none without the install own python.exe', L.keep(exe, None, windows=True, clone=False) is None)
 
 calls = []
 real = CF.keep_local_ignored

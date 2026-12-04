@@ -9,7 +9,6 @@ cmd.exe still runs the .exe, and the runner calls itself through python already 
 from __future__ import annotations
 
 import shutil
-import sys
 from pathlib import Path
 
 NAME = 'agent-runner.ps1'
@@ -42,8 +41,13 @@ def keep(exe: str | None = None, python: str | None = None, windows: bool | None
     exe = exe if exe is not None else shutil.which('agent-runner')
     if not exe or Path(exe).suffix.lower() != '.exe':
         return None
+    if python is None:  # the install's own python.exe, never that of another Python that ran this command
+        venv = next((p for p in Path(__file__).resolve().parents if (p / 'pyvenv.cfg').is_file()), None)
+        if venv is None or not (venv / 'Scripts' / 'python.exe').is_file():
+            return None
+        python = str(venv / 'Scripts' / 'python.exe')
     f = Path(exe).with_name(NAME)
-    text = launcher_text(python or sys.executable)
+    text = launcher_text(python)
     try:
         if f.is_file() and f.read_text(encoding='utf-8-sig') == text:
             return None
