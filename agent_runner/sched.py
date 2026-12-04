@@ -410,7 +410,7 @@ def confirm_stale(block: str, now: float | None = None) -> bool:
 
 def _unchecked_why(cid: str) -> str:
     """B990: status's words for a bug task held by CONFIRM task `cid`."""
-    return f'waits for your check on {cid} (under Needs you, on the same files)'
+    return f'waits for your check on {cid}'
 
 
 def unchecked_holds(ls: list[str], todo: list, shared: set = frozenset()) -> dict[str, str]:

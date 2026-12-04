@@ -6,3 +6,5 @@
 
 **Not verified**: that the live run now starts B987 — the live runner runs main's code until this merges.
 Next: none.
+
+Review: trimmed the status words to exactly "waits for your check on F543". Kept named files instead of the merge's touched files: a confirmed task's branch is merged and often gone, so its touched list is not reliably readable; the line's named files are what it declared. Stamps are local time (plan.py writes datetime.now()), so mktime matches. status.py needed no change: the reason text comes from sched.explain.
