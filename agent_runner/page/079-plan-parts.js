@@ -22,7 +22,7 @@ function partRows(rows){
       const s=sh.find(x=>x.id===p.id);return s?{...s,partHow:'shelved'}:null};
     const kids=ps.map(rowOf).filter(Boolean), now=kids.find(running);
     const shut=!!PT.shut[q.id]&&!S.planWait;
-    const me=partsOf(q).length?{...q,parts:{shut,now:now?`${now.id} ${planWords(now,S.snap.sessions)}`:''}}:q;
+    const me=partsOf(q).length?{...q,parts:{shut,now:now?`${now.id} ${planWords(now,S.snap.sessions,S.snap.queue)}`:''}}:q;
     out.push(depth?{...me,partOf:q.partOf||'',depth}:me);
     if(shut)return out;
     for(const k of kids)for(const x of group({...k,partOf:q.id},depth+1,seen.concat(q.id)))out.push(x.partOf?x:{...x,partOf:q.id});

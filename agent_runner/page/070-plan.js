@@ -252,7 +252,7 @@ const taskIsOpen=(list,id)=>S.taskOpen[list]===id;
 function taskRow(q,title,more='',list='queue',lead=''){
   const open=taskIsOpen(list,q.id), t=S.tasks[q.id], k=list.startsWith('wait:')?list+':'+q.id:q.id;
   const text=()=>t&&t.text?taskNote(t.text,k):t&&t.err?(t.old?oldRunHTML(t.err):`<div class="small v-bad">${esc(t.err)}</div>`):'<div class="small">Loading…</div>';
-  const words=q.release?(open?relWaits:relWords)(q.release):planWords(q,S.snap.sessions);
+  const words=q.release?(open?relWaits:relWords)(q.release):planWords(q,S.snap.sessions,S.snap.queue);
   // B846: the words that name the chat that took it open that chat: a button of their own, under the head
   const way=q.way&&q.way.chat&&words===q.way.words?`<button class="waychat small" data-way="1" data-thread="${esc(q.way.chat)}" data-k="state:${esc(k)}"><span class="ell">${esc(words)}</span>${I.chev}</button>`:'';
   return `<button class="fold" data-task="${esc(q.id)}" data-list="${esc(list)}" aria-expanded="${open}">${taskChip(q.id)}<span class="grow"><b class="ell">${esc(title)}</b>${way?'':`<span class="small" data-k="state:${esc(k)}" data-v="${esc(q.state||'')}">${esc(words)}</span>`}</span><span class="chev">${I.chev}</span></button>${way}${open?foldIn(k,(lead||text())+more):''}`;

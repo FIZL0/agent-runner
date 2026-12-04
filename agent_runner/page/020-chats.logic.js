@@ -136,7 +136,7 @@ function working(entries){
   return l.kind!=='say';
 }
 /* a queued task's state, in plain words */
-function planWords(q,sessions){
+function planWords(q,sessions,queue){
   const s=(sessions||[]).find(x=>x.task===q.id);
   if(q.release)return q.release.words;  // F131, F185: its row's words, as status says them
   const on=/^running(?: (\S+))?(?: (\d+)m)?$/.exec(q.state||'');  // B824a: 'running s2 4m' (queue_state)
@@ -151,8 +151,21 @@ function planWords(q,sessions){
   if(q.state==='held')return "Held: a run won't start it";  // F429
   if(q.state==='parked')return "Parked: a run won't start it";  // B118: never 'Ready'
   if(q.state==='done'||q.state==='dropped'||q.state==='open')return q.state.charAt(0).toUpperCase()+q.state.slice(1);  // F212: a search hit
+  const by=sameFilesHolder(q,queue);if(by)return `Waits for ${by} (same files)`;  // B974
   if(q.pri==='high')return 'High priority: goes ahead of normal tasks, as soon as a slot is free';  // F438
   return 'Ready to start when a slot is free';
+}
+/* B974: the task (of the queue rows) that holds files `q` names: one a slot runs or one under way (taken by hand, waiting to
+   resume), not one merging. As sched.file_overlap reads the lines: a whole-directory glob meets only another one; the
+   other entries meet the holder's other entries (plan.overlap: equal, a tail, or a pattern). Its touched files are not here. */
+function sameFilesHolder(q,queue){
+  if(!queue||!(q.files||[]).length)return '';
+  const dir=f=>/\/\*\*?$/.test(f)&&!f.replace(/\/\*\*?$/,'').includes('*');
+  const pat=p=>new RegExp('^.*'+p.replace(/[.+^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'.*').replace(/\?/g,'.')+'$');
+  const meet=(x,y)=>x===y||x.endsWith('/'+y)||y.endsWith('/'+x)||x.includes('*')&&pat(x).test(y)||y.includes('*')&&pat(y).test(x);
+  const meets=(a,b)=>a.some(x=>b.some(y=>dir(x)===dir(y)&&meet(x,y)));
+  const r=queue.find(b=>b.id!==q.id&&(/^running/.test(b.state||'')||b.under_way&&!(b.way&&b.way.words==='Merging'))&&meets(q.files,b.files||[]));
+  return r?r.id:'';
 }
 /* F449: Settings' Ask about my settings: the first message, put in the box to edit (the settings kind sends the words as they are) */
 const SETTINGS_ASK='What settings fit how I use this project?\n\nRead `agent-runner guide settings` and `agent-runner settings`, look at the project (its tests, size, recent run log, usage, this machine), and ask me about my use case what you cannot see. Then recommend each change in one line: `[table] key = value`, why, and who it is saved for (this machine or everyone). Make only the changes I say yes to.';
