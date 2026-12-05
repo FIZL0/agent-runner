@@ -107,7 +107,7 @@ PAGE = r"""<script>
     out.contain = getComputedStyle(one('#dock .qswipe').children[0]).overscrollBehaviorX;
     one('#dock .qswipe').scrollLeft = 0; one('#dock .qswipe').dispatchEvent(new Event('scroll')); await wait(400);
     out.prev0 = !!(one('#dock [data-qstep="-1"]') || {}).disabled;
-    one('#dock [data-qstep="1"]').click(); out.dbg = [one('#dock .qswipe').scrollLeft, QN.rowX.get('c1'), one('#dock .qcount').textContent]; await wait(600); one('#dock .qswipe').dispatchEvent(new Event('scroll')); await wait();
+    one('#dock [data-qstep="1"]').click(); out.dbg = [one('#dock .qswipe').scrollLeft, QN.rowX.get('c1'), one('#dock .qcount').textContent]; await wait(600); for (let k = 0; k < 40 && one('#dock .qcount').textContent !== '2 of 3'; k++) { one('#dock .qswipe').dispatchEvent(new Event('scroll')); await wait(100) }
     out.dbg.push(one('#dock .qswipe').scrollLeft);
     out.step = [one('#dock .qcount').textContent, one('#dock .qswipe').scrollLeft > 0, one('#dock [data-qstep="-1"]').disabled];
     if (SHOT) { one('#dock .qswipe').scrollLeft = 0; return }
@@ -136,7 +136,7 @@ def test_page(tmp: Path) -> None:
     html = html.replace('<head>', '<head>' + L.STUB.replace('<script>', f'<script data-snap="{snap}">', 1), 1).replace('</body>', PAGE.replace('SHOT', json.dumps(bool(shot))) + '</body>', 1)
     f = tmp / 'row.html'
     f.write_text(html, encoding='utf-8')
-    cmd = [chrome, '--headless', '--no-sandbox', '--disable-gpu', '--window-size=390,844', f'--user-data-dir={tmp / "chrome"}', '--virtual-time-budget=15000']
+    cmd = [chrome, '--headless', '--no-sandbox', '--disable-gpu', '--window-size=390,844', f'--user-data-dir={tmp / "chrome"}', '--virtual-time-budget=15000', '--force-prefers-reduced-motion']  # B1000: a smooth scroll does not run under virtual time
     if shot:
         subprocess.run([*cmd, f'--screenshot={Path.cwd() / "question-row.png"}', f.as_uri()], timeout=90)
         return
@@ -153,7 +153,7 @@ def test_page(tmp: Path) -> None:
     eq(o['side'], [True] * 3, 'the page never scrolls sideways')
     eq((o['count2'], o['kept']), ('2 of 3', True), 'the count follows the swipe, and a redraw keeps the place')
     check(o.get('contain') != 'contain', 'B1000: a card hands a sideways swipe on to the row (no overscroll contain)', o.get('contain'))
-    eq((o.get('prev0'), o.get('step')), (True, ['2 of 3', True, False]), 'B1000: › steps the row to the next card', o.get('dbg'))
+    eq((o.get('prev0'), o.get('step')), (True, ['2 of 3', True, False]), 'B1000: › steps the row to the next card' + ('' if o.get('step') == ['2 of 3', True, False] else f" {o.get('dbg')}"))
 
 
 if __name__ == '__main__':

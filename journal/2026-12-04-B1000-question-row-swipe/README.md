@@ -9,7 +9,7 @@ Next: try it on the phone with two questions in one chat; if a finger swipe stil
 - After: `python3 tests/test_web_question_row.py` passes (unit + headless Chromium at 390px: › click scrolls the row to card 2, count "2 of 3", ‹ enabled).
 
 ## Tried that failed
-- First Chromium run of the › click once read "1 of 3"; four runs after passed. The smooth scroll may be timing-sensitive under virtual time; the test keeps a debug readout on failure.
+- The Chromium › click check first failed: a smooth scroll does not run under headless virtual time (rowX 342, scrollLeft 0). The page test now runs Chromium with `--force-prefers-reduced-motion`, so the step is instant; three runs pass. (An earlier "pass" was a hidden TypeError in the check itself.)
 
 ## Not verified
 - A real finger swipe on a phone and a real trackpad: headless Chromium cannot make native touch/wheel scroll here, so the chaining fix is checked only by its computed style. reproduced: partly (the arrow/min-line lack yes; the swipe only by cause).
