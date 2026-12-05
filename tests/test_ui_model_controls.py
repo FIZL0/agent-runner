@@ -181,7 +181,9 @@ def test_taken_row_f455b(tmp: Path) -> None:
 def test_stopping_card_f472(tmp: Path) -> None:
     card = U.controls_shown(True, {'stopping': True}, {})['card']
     check('stop_now' in card and 'stop_undo' in card, 'a stopping run shows Stop now beside Take the stop back')
-    check('stop_now' not in U.controls_shown(True, {}, {})['card'], 'a running run does not')
+    eq(U.controls_shown(True, {}, {})['card'][-2:], ['stop', 'stop_now'], 'F657: a running run has Force stop beside Stop')
+    eq(card[-2:], ['stop_undo', 'stop_now'], 'F657: stopping, Force stop now beside Take the stop back')
+    check('stop_now' not in U.controls_shown(False, {}, {})['card'], 'no run, no Force stop')
     on = {c['key']: c for c in U.controls()}
     eq((on['slot_add']['card_label'], on['slot_remove']['card_label']), ('Slot', 'Slot'), 'the card says Slot by its icon')
     eq((on['slot_add']['label'], on['slot_remove']['label']), ('Slot +1', 'Slot -1'), 'elsewhere the label is clear')

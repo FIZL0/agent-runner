@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: the run page's Run card has Force stop beside Stop (one confirm tap; while stopping, Force stop now) (F657)
+
 ## 0.104.4 (2026-12-05)
 
 - Fixed: several open decisions in a chat: a sideways swipe on a card now moves the row, and ‹ › beside the "1 of 2" count step between them, on the minimized line too (B1000)

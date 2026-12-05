@@ -59,7 +59,7 @@ RUN_CONTROLS = (
      'group': 'Run'},
     {'key': 'stop', 'label': 'Stop (running tasks finish)', 'argv': ('stop',), 'tui': 'S', 'where': 'run'},
     {'key': 'stop_now', 'label': 'Stop now', 'argv': ('stop', '--force'), 'tui': 'X', 'where': 'run',
-     'group': 'Stop', 'confirm': STOP_NOW_ASK},
+     'group': 'Stop', 'confirm': STOP_NOW_ASK, 'card_label': 'Force stop'},  # F657: the page's Run card
     {'key': 'stop_undo', 'label': 'Take the stop back', 'argv': ('stop', '--undo'), 'tui': 'U', 'where': 'run'},
     # C26: the run's u, z and x keys, posted as the run view posts them (`key`: they take themselves back when
     # sent again, as typed ones do)
@@ -191,9 +191,9 @@ def controls_shown(up: bool, run: dict, fixups: dict) -> dict:
         if c.get('up', True) == up or (not up and c.get('fix')):
             shown.append(c['key'])
     card = ['start'] if not up else ['slot_remove', 'slot_add', 'go_on' if run.get('paused') else 'pause',
-                                      'stop']
+                                      'stop', 'stop_now']  # F657: Force stop beside Stop
     if up and run.get('stopping'):  # F472: Stop now beside Take the stop back, not only under More
-        card[-1:] = ['stop_now', 'stop_undo']
+        card[-2:] = ['stop_undo', 'stop_now']
     return {'shown': shown, 'card': card}
 
 
