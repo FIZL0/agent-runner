@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a slot's plan files are put back to its HEAD's after a task's checkout, when an older copy stayed on disk (B999c)
 - Fixed: a task on main's plan that a merged branch dropped comes back after the merge, logged as "restored ID dropped by task/X" (B999b)
 - Fixed: `done` no longer commits a plan that lost another task: a task in the last commit's TODO.md that the staged plan has in neither TODO.md nor DONE.md is put back and named (B999a)
 
