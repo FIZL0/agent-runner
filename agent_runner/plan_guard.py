@@ -83,7 +83,8 @@ def restore_dropped(d: Path, base: str, todo_rel: str, done_rel: str) -> list[st
                     not any(t == tid for *_, t, _, _ in P.iter_tasks(show(m))):
                 refs = git('for-each-ref', '--points-at', f'{m}^2', '--format=%(refname:short)',
                            'refs/heads/task/', cwd=d).stdout.split()
-                who = refs[0] if refs else git('log', '-1', '--format=%s', m, cwd=d).stdout.strip() or who
+                said = git('log', '-1', '--format=%s', f'{m}^2', cwd=d).stdout.split()  # 'B12 ...' -> task/B12
+                who = refs[0] if refs else f'task/{said[0].rstrip(":")}' if said else who
                 break
         log(f'restored {tid} dropped by {who}', tid=tid)
         add += [l.rstrip('\n') for l in _block(was, i)]

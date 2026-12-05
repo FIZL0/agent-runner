@@ -50,24 +50,29 @@ def t_dropped_restored():
     """B999b: a branch whose TODO.md lacks a task main had keeps it after the merge."""
     r = Path(tempfile.mkdtemp())
     git(r, 'init', '-q', '-b', 'main')
-    (r / 'TODO.md').write_text('- [ ] **B1** one\n- [ ] **B2** two\n\n## Later\n\nx\n', encoding='utf-8')
+    (r / 'TODO.md').write_text('- [ ] **B1** one\n- [ ] **B2** two\n  - its note\n\n## Later\n\nx\n', encoding='utf-8')
     git(r, 'add', '.')
     git(r, 'commit', '-qm', 'one')
     git(r, 'checkout', '-qb', 'task/B1')
     (r / 'TODO.md').write_text('- [x] **B1** one\n\n## Later\n\nx\n', encoding='utf-8')  # the branch lost B2
     git(r, 'commit', '-qam', 'B1 done')
     git(r, 'checkout', '-q', 'main')
-    (r / 'TODO.md').write_text('- [ ] **B1** one\n- [ ] **B2** two\n\n## Later\n\nx\n- [ ] **B3** added on main\n  - a note\n',
+    (r / 'TODO.md').write_text('- [ ] **B1** one\n- [ ] **B2** two\n  - its note\n\n## Later\n\nx\n- [ ] **B3** added on main\n  - a note\n',
                                encoding='utf-8')
     git(r, 'commit', '-qam', 'add B3')
     (r / 'DONE.md').write_text('', encoding='utf-8')
     base = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=r, capture_output=True, text=True).stdout.strip()
-    subprocess.run(['git', 'merge', '-q', '--no-edit', 'task/B1'], cwd=r, capture_output=True)
+    subprocess.run(['git', 'merge', '-q', '--no-commit', 'task/B1'], cwd=r, capture_output=True)
+    git(r, 'checkout', 'task/B1', '--', 'TODO.md')  # a fix session took the branch's plan whole
+    git(r, 'commit', '-qm', 'Merge: B1 done')
     eq(G.box_of(r / 'TODO.md', 'B2'), None, 'git\'s own merge drops B2 (the bug as reported)')
+    eq(G.box_of(r / 'TODO.md', 'B3'), None, 'the branch\'s plan taken whole drops B3, added on main')
     got = G.restore_dropped(r, base, 'TODO.md', 'DONE.md')
     for t in ('B1', 'B2', 'B3'):
         check(G.box_of(r / 'TODO.md', t) is not None, f'{t} is in TODO.md after the merge')
-    check('  - a note' in (r / 'TODO.md').read_text(encoding='utf-8') or 'B3' not in got, 'its notes come too')
+    eq(sorted(got), ['B2', 'B3'], 'both dropped tasks are restored')
+    text = (r / 'TODO.md').read_text(encoding='utf-8')
+    check('  - a note' in text and '  - its note' in text, 'their notes come too')
     eq(G.restore_dropped(r, base, 'TODO.md', 'DONE.md'), [], 'nothing restored twice')
 
 
