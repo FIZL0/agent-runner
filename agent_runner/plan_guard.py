@@ -52,6 +52,47 @@ def ensure_line(tid: str, wt_todo: Path, merge, main_todo: Path | None = None) -
     return box_of(wt_todo, tid) is not None
 
 
+def _block(ls: list[str], i: int) -> list[str]:
+    """The task line at `ls[i]` and its indented note lines under it."""
+    end = i + 1
+    while end < len(ls) and ls[end].startswith((' ', '\t')) and ls[end].strip():
+        end += 1
+    return ls[i:end]
+
+
+def restore_dropped(d: Path, base: str, todo_rel: str, done_rel: str) -> list[str]:
+    """B999b: each task in `base`'s TODO.md (main before the merge) that is in neither TODO.md nor DONE.md in
+    worktree `d` now goes back into TODO.md from `base`, whatever the merged branches did, and is logged
+    (`restored ID dropped by task/X`). Returns the ids restored."""
+    from agent_runner.state import git, log
+    show = lambda rev: git('show', f'{rev}:{todo_rel}', cwd=d).stdout.splitlines()
+    was = show(base)
+    todo, done = d / todo_rel, d / done_rel
+    have = P.lines(todo) if todo.exists() else []
+    gone = P.lines(done) if done.exists() else []
+    kept = {t for ls in (have, gone) for _, _, t, _, _ in P.iter_tasks(ls)}
+    lost = [(t, i) for _, _, t, _, i in P.iter_tasks(was) if t not in kept]
+    if not lost:
+        return []
+    merges = git('rev-list', '--merges', '--reverse', f'{base}..HEAD', cwd=d).stdout.split()
+    add = []
+    for tid, i in lost:
+        who = 'the merge'
+        for m in merges:  # the first merge whose result lacks the line its first parent had
+            if any(t == tid for *_, t, _, _ in P.iter_tasks(show(f'{m}^1'))) and \
+                    not any(t == tid for *_, t, _, _ in P.iter_tasks(show(m))):
+                refs = git('for-each-ref', '--points-at', f'{m}^2', '--format=%(refname:short)',
+                           'refs/heads/task/', cwd=d).stdout.split()
+                who = refs[0] if refs else git('log', '-1', '--format=%s', m, cwd=d).stdout.strip() or who
+                break
+        log(f'restored {tid} dropped by {who}', tid=tid)
+        add += [l.rstrip('\n') for l in _block(was, i)]
+    text = todo.read_text(encoding='utf-8') if todo.exists() else ''
+    todo.write_text(text + ('' if not text or text.endswith('\n') else '\n') + '\n'.join(add) + '\n',
+                    encoding='utf-8', newline='\n')
+    return [t for t, _ in lost]
+
+
 def ticked_start(n: int, tid: str) -> bool:
     """`slots.start`'s check: True (and logged) when `tid` is finished in the main checkout's plan."""
     from agent_runner.state import C, log
