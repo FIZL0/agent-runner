@@ -144,9 +144,13 @@ def at_head(d: Path, paths) -> list[str]:
             continue
         if S.git('hash-object', '--', p, cwd=d).stdout.strip() == want:
             continue
+        old = f.read_bytes()
         f.unlink()  # gone, so the checkout writes it whatever the index's stat says
         if S.git('checkout', '-q', 'HEAD', '--', p, cwd=d).returncode == 0:
             out.append(p)
+        else:  # never left without the file
+            f.write_bytes(old)
+            S.log(f'worktree {d.name}: {p} differs from its HEAD and could not be checked out again')
     if out:
         S.log(f'worktree {d.name}: {", ".join(out)} differed from its HEAD after the checkout; put back')
     return out
