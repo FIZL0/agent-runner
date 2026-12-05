@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.104.2 (2026-12-05)
+
 - Fixed: auto release queues no release while CHANGELOG.md's Unreleased section has no entries (B998)
 
 ## 0.104.1 (2026-12-05)
