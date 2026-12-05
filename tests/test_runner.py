@@ -1529,7 +1529,11 @@ def test_control(repo: Path):
         check(R.control_sid(1)[0] != sid and not R.control_sid(1)[1], 'F176: and starts another one next time')
         check(R.control_sid(2)[0] != sid and not R.control_sid(2)[1], 'as any control session')
     eq(R.control_number(), 2, 'no control session running: the first is c2')
-    p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)', 'control'])
+    # T42: wait until the child has exec'd (it prints a line): before that /proc/<pid>/cmdline is still this
+    # test's argv, with no 'control' in it, and under load control_live read that and said 0
+    p = subprocess.Popen([sys.executable, '-c', 'import time; print(1, flush=True); time.sleep(60)', 'control'],
+                         stdout=subprocess.PIPE)
+    p.stdout.readline()
     try:
         (repo / '.runner/control1.pid').write_text(f'{p.pid} {sid}')
         eq(R.control_live(1), p.pid, 'c1 runs')
@@ -1539,9 +1543,12 @@ def test_control(repo: Path):
         p.wait()
     eq(R.control_live(1), 0, 'a dead pid is not a session')
     # B59: control 2 did /new, so its pid file holds a sid its argv (the original --session-id) does not
-    p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)', '--session-id', 'old-sid',
-                          '--settings', str(repo / '.runner/control-settings.json')])
-    q = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)', '--session-id', 'other'])
+    p = subprocess.Popen([sys.executable, '-c', 'import time; print(1, flush=True); time.sleep(60)', '--session-id', 'old-sid',
+                          '--settings', str(repo / '.runner/control-settings.json')], stdout=subprocess.PIPE)
+    q = subprocess.Popen([sys.executable, '-c', 'import time; print(1, flush=True); time.sleep(60)', '--session-id', 'other'],
+                         stdout=subprocess.PIPE)
+    p.stdout.readline()
+    q.stdout.readline()  # T42: both have exec'd, so their cmdline is their own
     try:
         (repo / '.runner/control1.pid').write_text(f'{q.pid} {sid}')
         (repo / '.runner/control2.pid').write_text(f'{p.pid} new-sid')
@@ -1549,7 +1556,9 @@ def test_control(repo: Path):
         eq([a for a in R.plat.cmdline(q.pid) or [] if a][-2:],['--session-id', 'other'], "B87: plat.cmdline reads another process's argv (Windows too)")
         eq(R.control_live(1), 0, 'a pid now held by another process is not a session')
         (repo / '.runner/control1.pid').write_text(f'{os.getpid()} {sid}')
-        p2 = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)', 'control'])
+        p2 = subprocess.Popen([sys.executable, '-c', 'import time; print(1, flush=True); time.sleep(60)', 'control'],
+                              stdout=subprocess.PIPE)
+        p2.stdout.readline()  # T42: exec'd
         try:
             (repo / '.runner/control1.pid').write_text(f'{p2.pid} {sid}')
             eq(R.control_number(), 3, 'control 2 after /new is skipped: the next is 3')

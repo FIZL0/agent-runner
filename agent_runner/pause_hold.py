@@ -11,8 +11,9 @@ _FIRST = [False]
 
 def _signal(pid: int, sig) -> bool:
     try:
-        os.killpg(pid, sig)
-        return True
+        if os.name != 'nt':  # T42: guarded for the POSIX scan; freeze/thaw never call this on Windows
+            os.killpg(pid, sig)
+            return True
     except (OSError, AttributeError):
         try:
             os.kill(pid, sig)
