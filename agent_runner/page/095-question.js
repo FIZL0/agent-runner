@@ -41,11 +41,11 @@ function questionCard(n){
   if(held&&held.of){  // B956: the Undo strip, then the questions still open
     const a=many[0], k=a&&questionKey(n,a.id), min=!!a&&(QN.min.has(k)||QN.auto.has(k));
     if(many.length>1&&!min){questionRowKeepSoon(n);return questionRowHTML(n,many,null)+questionUndoHTML(n,held)}
-    return questionHTML(n,a||null,null,sent,min,many)+questionUndoHTML(n,held);
+    return questionHTML(n,a||null,null,sent,min,many,questionStepAt(n,many))+questionUndoHTML(n,held);
   }
   const ask=questionAsk(n);
   if(many.length>1&&!QN.min.has(questionKey(n,ask.id))&&!QN.auto.has(questionKey(n,ask.id))){questionRowKeepSoon(n);return questionRowHTML(n,many,held)}
-  return questionHTML(n,questionShown(n,ask),QN.held.get(n),sent,!!ask&&(QN.min.has(questionKey(n,ask.id))||QN.auto.has(questionKey(n,ask.id))),many);  // F192c1: the line counts them
+  return questionHTML(n,questionShown(n,ask),QN.held.get(n),sent,!!ask&&(QN.min.has(questionKey(n,ask.id))||QN.auto.has(questionKey(n,ask.id))),many,questionStepAt(n,many));  // F192c1: the line counts them
 }
 /* an answer that settles an item is out of the outbox: done or discarded, /live says whether the question is still asked */
 function questionNeedSent(n,sent){
@@ -245,11 +245,31 @@ function questionRowAt(r){
   const l=[...r.children], x=r.scrollLeft, o=l.length?l[0].offsetLeft:0;
   let i=0;l.forEach((c,j)=>{if(Math.abs(c.offsetLeft-o-x)<Math.abs(l[i].offsetLeft-o-x))i=j});
   const t=r.parentNode&&r.parentNode.querySelector('.qcount'), s=questionCount(i,l.length);if(t&&t.textContent!==s)t.textContent=s;
+  questionStepSet(S.thread,l,i);
+  const p=r.parentNode&&r.parentNode.querySelector('[data-qstep="-1"]'), q=r.parentNode&&r.parentNode.querySelector('[data-qstep="1"]');
+  if(p)p.disabled=i<=0;if(q)q.disabled=i>=l.length-1;  // B1000: the arrows follow the card in view
 }
+/* B1000: the question of the row stepped to, per chat by its id (QSTEP), so the minimized line and the row show the same one */
+const QSTEP=new Map();
+function questionStepSet(n,l,i){const c=l[i], id=c&&c.dataset&&c.dataset.v;if(id)QSTEP.set(n,id)}
+const questionStepAt=(n,many)=>Math.max(0,(many||[]).findIndex(a=>a.id===QSTEP.get(n)));
+/* B1000: ‹ › step the row (or the minimized line) one question back or forward; the tap is theirs alone, not the bar's */
+document.addEventListener('click',e=>{
+  const el=e.target&&e.target.closest&&e.target.closest('[data-qstep]');if(!el)return;
+  if(e.stopImmediatePropagation)e.stopImmediatePropagation();
+  const d=+el.dataset.qstep||0, r=document.querySelector('#dock .qswipe');
+  if(r&&r.children&&r.children.length){questionRowGo(r,Math.max(0,Math.min(r.children.length-1,questionRowIndex(r)+d)));return}
+  const many=questionAsks(S.thread).filter(a=>questionShown(S.thread,a));if(many.length<2)return;
+  const k=Math.max(0,Math.min(many.length-1,questionStepAt(S.thread,many)+d));QSTEP.set(S.thread,many[k].id);
+  questionDraw();
+},{capture:true});
 function questionRowKeepSoon(n){
   Promise.resolve().then(()=>{
     const r=document.querySelector('#dock .qswipe');if(!r||!r.children)return;
-    const x=QN.rowX.get(n)||0;if(Math.abs(r.scrollLeft-x)>1)r.scrollLeft=x;
+    let x=QN.rowX.get(n)||0;
+    const l=[...r.children], j=l.findIndex(c=>c.dataset&&c.dataset.v===QSTEP.get(n)), o=l[0].offsetLeft||0;
+    if(j>=0&&l[j].offsetLeft!==undefined&&Math.abs(l[j].offsetLeft-o-x)>l[j].offsetWidth/2)x=l[j].offsetLeft-o;  // B1000: the question stepped to on the minimized line; within a swipe the place stands
+    if(Math.abs(r.scrollLeft-x)>1)r.scrollLeft=x;
     questionRowAt(r);
   });
 }

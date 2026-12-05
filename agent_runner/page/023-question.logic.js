@@ -44,11 +44,12 @@ function popupBar(o){
   return `<div class="row pbar${min?'':' qtop'}${row?' qrow':''}"${row}><span class="grow ${min?'ell':'q'}">${o.title}</span>${o.count||''}${tog}<button type="button" class="icon pclose" ${o.close}="${id}" aria-label="Close ${o.what}" title="Close ${o.what}">${svg('M6 6l12 12M18 6L6 18')}</button></div>`;
 }
 /* many: the questions shown (F192b2); the minimized line counts them when there are several (F192c1) */
-function questionHTML(n,ask,held,sent,min,many){
+function questionHTML(n,ask,held,sent,min,many,at){
   const st=questionState(ask,held,sent);if(!st)return '';
-  const i=min&&many&&many.length>1?many.findIndex(a=>a.id===ask.id):-1, count=i<0?'':`<span class="qcount small">${questionCount(i,many.length)}</span>`;
+  const i=min&&many&&many.length>1?(at>=0&&at<many.length?at:many.findIndex(a=>a.id===ask.id)):-1, count=i<0?'':questionNavHTML(i,many.length);
+  const first=ask;if(i>=0&&st==='ask'&&many[i])ask=many[i];  // B1000: the minimized line shows the question stepped to; minimise still names the row's first
   if(st==='held')return `<div class="card qcard qheld" role="status" data-k="question:${esc(n)}" data-v="held"><div class="row"><span class="grow">${held.tasks?`Queueing ${questionTasksSay(held.tasks)} for “${esc(held.name)}”`:`Sending “${esc(held.name)}”`}</span><button type="button" class="btn" data-qundo="${esc(n)}">Undo</button></div></div>`;
-  if(min)return `<div class="card qcard qmin" role="group" aria-label="Question, minimized" data-k="question:${esc(n)}" data-v="min:${esc(ask.id)}">${popupBar({id:ask.id,title:esc(ask.question),count:count,min:true,what:'question',hide:'data-qmin',show:'data-qshow',close:'data-qgone',row:['data-qrowmin','data-qrowshow']})}</div>`;
+  if(min)return `<div class="card qcard qmin" role="group" aria-label="Question, minimized" data-k="question:${esc(n)}" data-v="min:${esc(ask.id)}">${popupBar({id:ask.id,title:esc(ask.question),count:count,min:true,what:'question',hide:'data-qmin',show:'data-qshow',close:'data-qgone',row:['data-qrowmin','data-qrowshow'],minId:first.id})}</div>`;
   return `<div class="card qcard" role="group" aria-label="Question" data-k="question:${esc(n)}" data-v="${esc(ask.id)}">${popupBar({id:ask.id,title:esc(ask.question),count:'',min:false,what:'question',hide:'data-qmin',show:'data-qshow',close:'data-qgone',row:['data-qrowmin','data-qrowshow']})}${questionCardBody(ask)}${questionChatHTML(ask)}</div>`;
 }
 /* B956: of several questions, the one with a held answer leaves the row at once; a one-line strip above the box says what
@@ -65,7 +66,12 @@ const questionCount=(i,all)=>`${i+1} of ${all}`;
 /* the row of the questions l of chat n, each a whole card with a ✕ (Dismiss question), and the count */
 function questionRowHTML(n,l,held){
   const one=a=>`<div class="card qcard qone" role="group" aria-label="Question" data-k="question:${esc(n)}" data-v="${esc(a.id)}">${popupBar({id:a.id,title:esc(a.question),what:'question',hide:'data-qmin',show:'data-qshow',close:'data-qgone',row:['data-qrowmin','data-qrowshow'],minId:l[0].id})}${questionCardBody(a)}${questionChatHTML(a)}</div>`;
-  return `<div class="qmany" data-k="questions:${esc(n)}" data-v="${esc(l.map(a=>a.id).join(' '))}"><div class="qswipe" role="region" aria-label="Questions">${l.map(one).join('')}</div><div class="qcount small" aria-live="polite">${questionCount(0,l.length)}</div></div>`;
+  return `<div class="qmany" data-k="questions:${esc(n)}" data-v="${esc(l.map(a=>a.id).join(' '))}"><div class="qswipe" role="region" aria-label="Questions">${l.map(one).join('')}</div><div class="qnavrow">${questionNavHTML(0,l.length)}</div></div>`;
+}
+/* B1000: the count with ‹ › beside it, which step back and forward (off at the ends); i: the card shown, of all */
+function questionNavHTML(i,all){
+  const b=(d,say,p)=>`<button type="button" class="icon qstep" data-qstep="${d}" aria-label="${say}" title="${say}"${(d<0?i<=0:i>=all-1)?' disabled':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg></button>`;
+  return `<span class="qnav">${b(-1,'Previous question','M15 6l-6 6 6 6')}<span class="qcount small" aria-live="polite">${questionCount(i,all)}</span>${b(1,'Next question','M9 6l6 6-6 6')}</span>`;
 }
 /* F601: stepping through the row. A swipe of dx, dy px from card i of all: the next or the one before, when it went far
    enough and more sideways than up or down */

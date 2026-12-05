@@ -1,0 +1,25 @@
+  FAIL › steps to the next: count, title, and its ✕ closes that one
+         got [[], '1 of 3', False, False]
+         want [['-1', '1'], '2 of 3', True, True]
+  FAIL it stops at the last, › off
+         got [[], '1 of 3']
+         want [['-1', '1 off'], '3 of 3']
+  FAIL ‹ steps back
+         got ['1 of 3']
+         want ['2 of 3']
+  ok   one question: no arrows
+  ok   Chromium runs the page
+  FAIL to its end
+         TypeError: Cannot read properties of null (reading 'click')
+    at file:///tmp/agent-runner-test-cy16kixj/tmprxmsz1bt/row.html:11104:34
+  ok   the real ~/.claude.json gained no trust entry from this suite
+  ok   B874: no test committed to the real checkout
+  ok   C26: nothing called tmux
+
+6 FAILED:
+  - the row: ‹ off at the first card, › on
+  - minimized: the same arrows on its line
+  - › steps to the next: count, title, and its ✕ closes that one
+  - it stops at the last, › off
+  - ‹ steps back
+  - to its end

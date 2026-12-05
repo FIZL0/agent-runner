@@ -65,6 +65,27 @@ def test_dismiss(tmp: Path) -> None:
     eq(out[2], [2, True], 'a later new question still shows')
 
 
+def test_arrows(tmp: Path) -> None:
+    """B1000: ‹ › beside the count step back and forward, disabled at the ends, none with one question; the minimized
+    line steps too, its count and its title following."""
+    out = run(tmp, """
+      const nav = () => [...dock.matchAll(/data-qstep="(-?1)"([^>]*)>/g)].map(m => m[1] + (m[2].includes('disabled') ? ' off' : ''));
+      lives([A, B, C]); say(nav(), count());
+      tap({qmin: 'u7'}); say(nav(), count(), dock.includes('Which look?'));
+      tap({qstep: '1'}); say(nav(), count(), dock.includes('Which size?'), dock.includes('data-qgone="u7#2"'));
+      tap({qstep: '1'}); tap({qstep: '1'}); say(nav(), count());
+      tap({qstep: '-1'}); say(count());
+      lives([A]); say(nav());""")
+    if out is None:
+        return
+    eq(out[0], [['-1 off', '1'], '1 of 3'], 'the row: ‹ off at the first card, › on')
+    eq(out[1], [['-1 off', '1'], '1 of 3', True], 'minimized: the same arrows on its line')
+    eq(out[2], [['-1', '1'], '2 of 3', True, True], '› steps to the next: count, title, and its ✕ closes that one')
+    eq(out[3], [['-1', '1 off'], '3 of 3'], 'it stops at the last, › off')
+    eq(out[4], ['2 of 3'], '‹ steps back')
+    eq(out[5], [[]], 'one question: no arrows')
+
+
 PAGE = r"""<script>
 (async () => {
   const out = {}, wait = ms => new Promise(r => setTimeout(r, ms || 30)), one = s => document.querySelector(s), app = document.getElementById('app');
@@ -83,6 +104,12 @@ PAGE = r"""<script>
     out.count2 = one('#dock .qcount').textContent;
     FD.live = {...FD.live, status: 'busy', since: 1}; render(true); await wait(); await wait();
     out.kept = Math.abs(x - one('#dock .qswipe').scrollLeft) < 2 && x > 0;
+    out.contain = getComputedStyle(one('#dock .qswipe').children[0]).overscrollBehaviorX;
+    one('#dock .qswipe').scrollLeft = 0; one('#dock .qswipe').dispatchEvent(new Event('scroll')); await wait(400);
+    out.prev0 = !!(one('#dock [data-qstep="-1"]') || {}).disabled;
+    one('#dock [data-qstep="1"]').click(); out.dbg = [one('#dock .qswipe').scrollLeft, QN.rowX.get('c1'), one('#dock .qcount').textContent]; await wait(600); one('#dock .qswipe').dispatchEvent(new Event('scroll')); await wait();
+    out.dbg.push(one('#dock .qswipe').scrollLeft);
+    out.step = [one('#dock .qcount').textContent, one('#dock .qswipe').scrollLeft > 0, one('#dock [data-qstep="-1"]').disabled];
     if (SHOT) { one('#dock .qswipe').scrollLeft = 0; return }
   } catch (e) { out.error = String(e.stack || e) }
   const pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = JSON.stringify(out); document.body.appendChild(pre);
@@ -125,7 +152,9 @@ def test_page(tmp: Path) -> None:
     eq((o['cards'], o['count'], o['edge']), (3, '1 of 3', True), 'three cards, the count, the next card\'s edge showing')
     eq(o['side'], [True] * 3, 'the page never scrolls sideways')
     eq((o['count2'], o['kept']), ('2 of 3', True), 'the count follows the swipe, and a redraw keeps the place')
+    check(o.get('contain') != 'contain', 'B1000: a card hands a sideways swipe on to the row (no overscroll contain)', o.get('contain'))
+    eq((o.get('prev0'), o.get('step')), (True, ['2 of 3', True, False]), 'B1000: › steps the row to the next card', o.get('dbg'))
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(f) for f in (test_row, test_answer, test_dismiss, test_page)]))
+    raise SystemExit(report([in_tmp(f) for f in (test_row, test_answer, test_dismiss, test_arrows, test_page)]))

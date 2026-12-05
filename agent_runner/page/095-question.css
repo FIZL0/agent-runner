@@ -27,6 +27,11 @@
 .qswipe>.qcard{flex:0 0 calc(100% - 2*var(--s4));min-width:0;margin:0;scroll-snap-align:start}
 .qone .qtop .icon{flex:none;width:var(--tap);height:var(--tap);margin:calc(-1*var(--s2)) calc(-1*var(--s2)) 0 0}
 .qcount{text-align:center;color:var(--muted);padding-top:var(--s1)}
+/* B1000: ‹ › beside the count; a card hands a sideways swipe or trackpad scroll on to the row (its own contain is up and down only) */
+.qnavrow{display:flex;justify-content:center} .qnav{display:inline-flex;align-items:center;gap:var(--s1)} .qnav .qcount{padding-top:0}
+.qstep{flex:none;width:var(--tap);height:var(--tap)} .qstep:disabled{opacity:.35;cursor:default}
+.qstep svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
+.qmin .qnav{flex:none} .qswipe>.qcard{overflow-x:hidden;overscroll-behavior-x:auto;overscroll-behavior-y:contain}
 .main.sess.qaway .qmany{display:none}
 .qmin .qcount{padding-top:0;flex:none}  /* F192c1: the count on the minimized line */
 /* F585: the popup bar (popupBar): title, minimise and ✕ on every popup card; on the task card it sits flush */
