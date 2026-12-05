@@ -1,0 +1,38 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>K40 Keep Needs you current</title><style>
+:root{--bg:#f6f6f4;--surface:#fff;--fg:#1c1c1c;--muted:#666;--line:#ddd;--accent:#2f6fde;--onaccent:#fff;--warn:#a86400}
+@media(prefers-color-scheme:dark){:root{--bg:#141414;--surface:#1f1f1f;--fg:#eee;--muted:#9a9a9a;--line:#333;--accent:#5b8ff0;--warn:#e0a040}}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif;margin:0;padding:14px;max-width:720px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:12px 0}
+h1{font-size:20px}h2{font-size:17px;margin:0 0 6px}.m{color:var(--muted);font-size:13px}
+.mock{border:1px dashed var(--line);border-radius:8px;padding:8px;margin:8px 0;font-size:13px}
+.btn{display:inline-block;background:var(--accent);color:var(--onaccent);padding:9px 16px;border-radius:8px;text-decoration:none;font-weight:600;min-height:20px}
+code{font-size:12px;word-break:break-all;color:var(--muted)}.risk{color:var(--warn)}
+</style></head><body>
+<h1>Keep Needs you current without you</h1>
+<p class="m">Today every ask, CONFIRM, DECIDE and BLOCKED item waits in Needs you until you answer (<code>asks.py</code>, <code>sheet.py</code>). Old ones pile up, and tasks behind them stay parked.</p>
+
+<div class="card"><h2>A · Auto-settle stale items</h2>
+<div class="mock"><b>Before:</b> “DECIDE: … [Yes (recommended) / No]” · 9 days old<br><b>After:</b> faded, “Settles in 2 days with Yes (recommended) · Keep waiting”</div>
+<p>After N days (setting, default 7) an item with a recommended option takes it; an item with none (CONFIRM, BLOCKED) is dismissed and its task goes to Parked with a note. A countdown shows on the card first.</p>
+<p class="m">Files: config.py, asks.py, loop.py (sweep), page/100-shared.js (countdown), docs/STYLE.md, tests/test_asks.py</p>
+<p class="risk">Risk: a decision you never saw is acted on; easy to miss while away. Undo is needed.</p>
+<a class="btn" href="https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K40&k=xDkY2Mp5v_sq2EgQM_pN9I0E&o=A" target="_blank">Pick A</a><br><code>https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K40&amp;k=xDkY2Mp5v_sq2EgQM_pN9I0E&amp;o=A</code></div>
+
+<div class="card"><h2>B · “Agent may decide” flag per item (recommended)</h2>
+<div class="mock">DECIDE: Batch releases weekly? <b>[Yes (recommended)] [No]</b><br>☐ Agent may decide after 2 days</div>
+<p>The agent, when it asks, marks an item low-stakes (<code>"agent_may_decide": true</code> in the ask file, only with a recommended option); you can tick or untick it on the card. Only flagged items auto-take their recommendation after a grace time; nothing else settles by itself. CONFIRM and BLOCKED never carry it.</p>
+<p class="m">Files: asks.py, done.py (flag), need_detail.py, page/100-shared.js, docs/STYLE.md, brief text, tests/test_asks.py</p>
+<p class="risk">Risk: agents may over-flag; mitigated by the run refusing it on BLOCKED/CONFIRM and a cap per day.</p>
+<a class="btn" href="https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K40&k=xDkY2Mp5v_sq2EgQM_pN9I0E&o=B" target="_blank">Pick B</a><br><code>https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K40&amp;k=xDkY2Mp5v_sq2EgQM_pN9I0E&amp;o=B</code></div>
+
+<div class="card"><h2>C · Daily digest only</h2>
+<div class="mock">“Needs you: 6 items, 2 older than a week. Answer the 3 with recommendations? [Take all recommended] [Open]”</div>
+<p>No automatic answers. Once a day the run sends one summary (run page notice, and ntfy/mail if set) with a one-tap “take all recommended”.</p>
+<p class="m">Files: new digest.py, config.py, loop.py, page/020-live.js, docs/STYLE.md, tests/test_digest.py</p>
+<p class="risk">Risk: safest, but the list stays stale when you do not open it; another notice to ignore.</p>
+<a class="btn" href="https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K40&k=xDkY2Mp5v_sq2EgQM_pN9I0E&o=C" target="_blank">Pick C</a><br><code>https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K40&amp;k=xDkY2Mp5v_sq2EgQM_pN9I0E&amp;o=C</code></div>
+
+<div class="card"><h2>Recommendation: B</h2>
+<p>It clears the low-stakes bulk (most DECIDEs already carry a recommended option) while every risky item still waits for you. A's blanket timeout acts on things you never saw; C keeps you as the bottleneck. C's digest can be added later on top of B.</p></div>
+</body></html>
