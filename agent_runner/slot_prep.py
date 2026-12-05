@@ -154,3 +154,12 @@ def at_head(d: Path, paths) -> list[str]:
     if out:
         S.log(f'worktree {d.name}: {", ".join(out)} differed from its HEAD after the checkout; put back')
     return out
+
+
+def task_checkout(d: Path, name: str, base: str):
+    """B999c: `git checkout -B name base` in slot worktree `d`, then its plan files made HEAD's (`at_head`)."""
+    import os
+    co = S.git('checkout', '-q', '-B', name, base, cwd=d)
+    if not co.returncode and not S.C.plan_external:  # an external plan is not in the worktree
+        at_head(d, [os.path.relpath(p, S.C.root).replace(os.sep, '/') for p in (S.C.todo, S.C.plan_dir / 'DONE.md')])
+    return co

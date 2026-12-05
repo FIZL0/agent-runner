@@ -846,9 +846,7 @@ def start(n: int, task, branch: str, model: str, idle: int, slots: int, held: fr
     base = f'asked/{tid}' if ask else f'waiting/{tid}' if wait else sched.took_base(tid) or stack.begin(tid, branch)
     if not wait:
         shared_tools.forget(tid)
-    co = git('checkout', '-q', '-B', f'task/{tid}', base, cwd=d)
-    if not co.returncode and not C.plan_external:  # B999c: its plan files are HEAD's, not an older copy
-        slot_prep.at_head(d, [os.path.relpath(p, C.root).replace(os.sep, '/') for p in (C.todo, C.plan_dir / 'DONE.md')])
+    co = slot_prep.task_checkout(d, f'task/{tid}', base)  # B999c: its plan files at HEAD after it
     if co.returncode or not (ask or wait or plan_guard.line_in_slot(n, tid, d, branch)):  # B952: retried next pick
         co.returncode and log(f'slot {n}: checkout task/{tid} failed: {co.stderr.strip()[:200]}')
         return None
