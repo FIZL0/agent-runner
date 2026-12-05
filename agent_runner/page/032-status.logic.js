@@ -14,7 +14,7 @@ function filesMeet(a,b){
 function idleWhy(snap,merging){
   const run=snap.run||{}, all=snap.queue||[], on=q=>/^running/.test(q.state||'')||q.under_way||q.started||(merging||[]).includes(q.id);
   if(run.stopping)return 'The run is stopping: nothing new starts.';
-  if(run.paused)return 'The run is paused: no new tasks start.';
+  if(run.paused)return 'Paused: everything held.';
   const qs=all.filter(q=>!on(q)&&q.state!=='parked'), of=f=>qs.filter(f).length, live=all.filter(on);
   if(!qs.length)return 'The queue is empty.';
   const left=new Set(all.concat(snap.shelved||[]).map(q=>q.id)), waits=q=>q.state==='after'||q.state==='critical'&&(q.after||[]).some(t=>left.has(t));
