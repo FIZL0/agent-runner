@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.104.4 (2026-12-05)
+
 - Fixed: several open decisions in a chat: a sideways swipe on a card now moves the row, and ‹ › beside the "1 of 2" count step between them, on the minimized line too (B1000)
 
 ## 0.104.3 (2026-12-05)
