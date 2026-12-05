@@ -308,6 +308,8 @@ def record(a, c) -> int:
     if (own := own_output(cwd)) and g('reset', '-q', '--', *(f':(top,literal){f}' for f in own)).returncode:
         print(f'git reset failed on {", ".join(own)}', file=sys.stderr)
         return untick()
+    if back := keep_plan(a.id, c):  # B999a
+        print(f'put back in {c.todo.name} from HEAD (the staged plan had lost them): {", ".join(back)}')
     if not g('diff', '--cached', '--quiet').returncode:
         print('nothing to commit (the tick was already committed?)')
         if not a.no_test and not getattr(a, 'docs', False):
@@ -327,6 +329,53 @@ def record(a, c) -> int:
     print(g('log', '-1', '--oneline').stdout.strip())
     push_task(c)
     return finished(c, a)
+
+
+def kept_back(head: str, staged: str, done: str, tid: str) -> tuple[str, list[str]]:
+    """B999a: `staged` (a TODO.md) with every top-level task of `head` that neither `staged` nor `done` names put
+    back, with its indented lines, before the next task of `head` that is still there (else at the end). `tid`, the
+    task being done, is never put back. Returns the text and the ids put back."""
+    have = {m.group(3) for t in (staged, done) for ln in t.splitlines() if (m := plan.ITEM.match(ln))}
+    hl, out = head.splitlines(keepends=True), staged.splitlines(keepends=True)
+    lost, back = [], []
+    for i, ln in enumerate(hl):
+        m = plan.ITEM.match(ln)
+        if not m or m.group(1):
+            continue
+        tid2 = m.group(3)
+        if tid2 not in have and tid2 != tid:
+            block = [x if x.endswith('\n') else x + '\n' for x in plan._item_block([x.rstrip('\n') for x in hl], i)]
+            lost.append(block)
+            back.append(tid2)
+        elif tid2 in have and lost:
+            at = next((j for j, x in enumerate(out) if (n := plan.ITEM.match(x)) and n.group(3) == tid2), None)
+            if at is not None and not plan.ITEM.match(out[at]).group(1):
+                out[at:at] = [x for b in lost for x in b]
+                lost = []
+    if lost:
+        if out and not out[-1].endswith('\n'):
+            out[-1] += '\n'
+        out += [x for b in lost for x in b]
+    return ''.join(out), back
+
+
+def keep_plan(tid: str, c) -> list[str]:
+    """B999a: after `git add`, before the commit: the tasks HEAD's TODO.md has that the staged plan lost (a stale
+    read of the plan) are put back from HEAD and staged again. Only for a plan inside the repo."""
+    cwd = c.root
+    try:
+        rel = [str(Path(p).resolve().relative_to(Path(cwd).resolve())) for p in (c.todo, c.done)]
+    except ValueError:
+        return []
+    show = lambda ref: (r.stdout if not (r := git('show', ref, cwd=cwd)).returncode else None)
+    head, staged = show(f'HEAD:{rel[0]}'), show(f':{rel[0]}')
+    if head is None or staged is None:
+        return []
+    text, back = kept_back(head, staged, show(f':{rel[1]}') or '', tid)
+    if back:
+        Path(c.todo).write_text(text, encoding='utf-8')
+        git('add', '--', rel[0], cwd=cwd)
+    return back
 
 
 def own_output(cwd: Path) -> list[str]:

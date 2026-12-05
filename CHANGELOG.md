@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: `done` no longer commits a plan that lost another task: a task in the last commit's TODO.md that the staged plan has in neither TODO.md nor DONE.md is put back and named (B999a)
+
 ## 0.104.2 (2026-12-05)
 
 - Fixed: auto release queues no release while CHANGELOG.md's Unreleased section has no entries (B998)
