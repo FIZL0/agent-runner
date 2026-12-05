@@ -204,7 +204,7 @@ def setup_problem(tid: str, said: str, sid: str = '') -> None:
     detail = '; '.join(x for x in (
         f'provider {provider}' if provider else '', f'model {model}' if model else '',
         f'agent version {version}' if version else '', f'the API said: "{msg}"') if x)
-    detail += f'. {tid} is not counted against and stays ready; the run is paused, no new tasks start until p.'
+    detail += f'. {tid} is not counted against and stays ready; the run is paused, everything held until p.'
     log(f'{tid}: the model API refused the session: a setup problem, not the task\'s ({detail})')
     if msg in SETUP_SAID:
         return

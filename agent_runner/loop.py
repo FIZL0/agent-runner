@@ -37,6 +37,7 @@ from agent_runner.slots import (adopt, backend, DISK_AT, DISK_SAID, du, free_bra
     single_run, slot_env, slot_shim, SLOTS, start, transcript, trim, unmerged, budget_mark, budgets, SPENT)
 from agent_runner import slot_prep  # noqa: E402  (F500)
 from agent_runner import stall_act  # noqa: E402  (B907)
+from agent_runner import pause_hold  # noqa: E402  (B1001)
 from agent_runner.slots import worktree  # noqa: E402  (F500)
 from agent_runner.teardown import close_page, end_own, PAGE, RUN_LOCK, wait_last_run
 from agent_runner.watch import (_account, known_usage, api_down, auto_upgrade, code_start, context_over, cut_off, drop_session_tmp,
@@ -149,8 +150,8 @@ def take_keys() -> None:
                     'next run makes them again)')
             elif k == 'p':
                 PAUSED[0] = not PAUSED[0]
-                log('paused: no new tasks; the run stays up (p again: go on)' if PAUSED[0] else
-                    'pause taken back: starting tasks again')
+                log('paused: everything held where it is; the run stays up (p again: go on)' if PAUSED[0] else
+                    'pause taken back: everything carries on')
             elif k == 'f' and (said := cap_hold.force_key(want)):  # F468: `force ID`, just that task
                 log(said)
             elif k == 'f':
@@ -938,6 +939,13 @@ class Run:
     def tick(self) -> int | None:
         """One pass of the loop: None to go on after a nap, else the run's exit code."""
         take_keys()
+        if PAUSED[0] and not forced():  # B1001: everything held where it is: agents stopped, no step runs
+            if pause_hold.freeze(self.procs):
+                log('paused: everything held; the agents are stopped where they are (p again: go on)')
+            write_state(self.running, [m[0] for m in self.held_merges])
+            return None
+        if pause_hold.thaw(self.procs):
+            log('go on: the agents carry on where they were')
         if not forced():
             self.top()
         if forced():  # B827: with no session left too: merges are ended as well

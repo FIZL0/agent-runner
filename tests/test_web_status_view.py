@@ -81,7 +81,7 @@ def test_logic() -> None:
         return
     q = lambda i, state, *files, **more: {'id': i, 'state': state, 'files': list(files), **more}  # noqa: E731
     run = q('F1', 'running s1 3m', 'a/**', 'b.py')
-    cases = [({'queue': [run, q('F2', 'after')], 'run': {'paused': True}}, 'The run is paused: no new tasks start.'),
+    cases = [({'queue': [run, q('F2', 'after')], 'run': {'paused': True}}, 'Paused: everything held.'),
              ({'queue': [q('F2', 'ready')], 'run': {'stopping': True, 'paused': True}}, 'The run is stopping: nothing new starts.'),
              ({'queue': [run, q('F9', 'parked')]}, 'The queue is empty.'),
              ({}, 'The queue is empty.'),
