@@ -19,7 +19,7 @@ import uuid
 from pathlib import Path
 from contextlib import ExitStack
 
-from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, lessons_ask, pitch, plan as P, plat, plansync, pr, sched, stack
+from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, lessons_ask, pitch, plan as P, plan_guard as PG, plat, plansync, pr, sched, stack
 from agent_runner.brief import findings_globs, research_task
 from agent_runner.done import DOCS_SKIP, PARTIAL, TESTED, docs_only, gate, gate_passed_on
 from agent_runner.gitops import _net
@@ -1171,8 +1171,8 @@ def merge_message(tid: str, ref: str) -> str:
 
 
 def carry_notes(base: str, d: Path) -> None:
-    """Each merge since `base` in `d`: a note one side added to a task the other side ticked goes onto the
-    task in DONE.md (`plan.carry_notes`), not lost with the TODO.md line the tick removed."""
+    """Each merge since `base` in `d`: notes go onto ticked tasks in DONE.md (`plan.carry_notes`); dropped tasks come back (B999b)."""
+    PG.restore_dropped(d, base, plan_rel('TODO.md'), plan_rel('DONE.md'))
     show = lambda rev: git('show', f'{rev}:{plan_rel("TODO.md")}', cwd=d).stdout.splitlines()
     path = d / plan_rel('DONE.md')
     if not path.exists():
