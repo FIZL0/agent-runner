@@ -84,6 +84,28 @@ def landed_since_release(branch: str) -> list[str]:
     return out
 
 
+def unreleased_entries(text: str) -> bool:
+    """B998: does a CHANGELOG's `## Unreleased` section hold any entry (a non-blank line before the next heading)?"""
+    inside = False
+    for line in text.splitlines():
+        if line.startswith('## '):
+            if inside:
+                return False
+            inside = line[3:].strip().lower().startswith('unreleased')
+        elif inside and line.strip():
+            return True
+    return False
+
+
+def nothing_to_release(branch: str) -> bool:
+    """B998: CHANGELOG.md on `branch` has an Unreleased section with no entries, so a release would end 'nothing to
+    release'. A project with no CHANGELOG.md, or none with an Unreleased heading, is never held back by this."""
+    r = S.git('show', f'{branch}:CHANGELOG.md')
+    if r.returncode != 0 or '## Unreleased' not in r.stdout:
+        return False
+    return not unreleased_entries(r.stdout)
+
+
 AUTO_RELEASE_SEEN = [None]  # events.jsonl's and TODO.md's size and mtime at the last count by `every`: neither changed, no new count
 LOOK_AGAIN = 600  # s: a release that stopped the count may have let go with no event (a claim gone stale, a take ended)
 
@@ -147,7 +169,7 @@ def auto_release(branch: str, idle: bool = False, merging: bool = False) -> str:
         landed = landed_since_release(branch)
         cut = bool(every) and len(landed) >= every
         why = f'{len(landed)} landed' if cut else 'idle' if idle and on_idle and landed and not open_ else ''
-        if not why:
+        if not why or nothing_to_release(branch):
             return ''
         if git('branch', '--show-current').stdout.strip() != branch or \
                 git('status', '--porcelain', '--', S.plan_rel('')).stdout.strip():
