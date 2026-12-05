@@ -175,7 +175,7 @@ def capture(url: str, out: str | None, width: int, height: int, dark: bool = Fal
     """Load the page, let it settle, write the screenshot to `out` (when given) and return
     (the page's scroll width, the window width, the elements past the right edge), or None if unread."""
     exe = exe or browser()
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:  # chromium's children may still write
         prof = os.path.join(tmp, 'prof')
         proc = subprocess.Popen([exe, *flags(width, height, dark), f'--user-data-dir={prof}',
                                  '--remote-debugging-port=0', 'about:blank'],
