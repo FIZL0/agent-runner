@@ -130,3 +130,23 @@ def ready(d: Path, task, what: str, step: str, t0: float) -> None:
     """A slot's worktree for `task` made sparse when the setting says so (F548), and the time it took logged."""
     sparse(d, task[2] if len(task) > 2 else ())
     timed(what, step, t0)
+
+
+def at_head(d: Path, paths) -> list[str]:
+    """B999c: each of `paths` (relative to worktree `d`) whose content differs from HEAD's put back to HEAD's,
+    compared by content, not by git's stat cache (a copy written in the same second can pass for current);
+    the paths it restored, logged. A path not in HEAD is left alone."""
+    out = []
+    for p in paths:
+        want = S.git('rev-parse', '-q', '--verify', f'HEAD:{p}', cwd=d).stdout.strip()
+        f = d / p
+        if not want or not f.is_file():
+            continue
+        if S.git('hash-object', '--', p, cwd=d).stdout.strip() == want:
+            continue
+        f.unlink()  # gone, so the checkout writes it whatever the index's stat says
+        if S.git('checkout', '-q', 'HEAD', '--', p, cwd=d).returncode == 0:
+            out.append(p)
+    if out:
+        S.log(f'worktree {d.name}: {", ".join(out)} differed from its HEAD after the checkout; put back')
+    return out
