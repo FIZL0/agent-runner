@@ -1,0 +1,23 @@
+B1003: main red on a lint error: a merge is held, not parked; one critical fix is filed; it lands after
+=== 2026-12-06T15:49:34 worktree merge: building it took 0s
+  FAIL B1 is held while main is red, not parked
+         ['the tests fail after the merge: lint.sh: line 1: unused: command not found / error: function  is never used / error: could not compile']
+  FAIL one critical task is filed to fix main
+         got 0
+         want 1
+  FAIL and it is critical
+         []
+  FAIL once the fix landed, B1 merges by itself
+         got (False, ['the tests fail after the merge: lint.sh: line 1: unused: command not found / error: function  is never used / error: could not compile'])
+         want (False, [None])
+  FAIL B1 landed, and nobody had to edit a line
+         # TODO
+
+### Next
+
+- [ ] **B1** one | files: b1.py
+
+  ok   B1 was never parked on wip/B1
+  ok   the real ~/.claude.json gained no trust entry from this suite
+  ok   B874: no test committed to the real checkout
+  ok   C26: nothing called tmux

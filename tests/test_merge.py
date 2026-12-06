@@ -305,13 +305,68 @@ def test_file_misses(tmp: Path):
     check('1 of 1' in text and 'extra.py (1)' in text, 'the rate line names the miss', text)
 
 
+def test_red_main(tmp: Path):
+    print('B1003: main red on a lint error: a merge is held, not parked; one critical fix is filed; it lands after')
+    import threading
+    import time
+    from agent_runner import red_main as RM
+    repo = tmp / 'red'
+    repo.mkdir()
+    git(repo, 'init', '-q', '-b', 'main')
+    (repo / 'plan').mkdir()
+    (repo / 'plan/TODO.md').write_text('# TODO\n\n### Next\n\n- [ ] **B1** one | files: b1.py\n', encoding='utf-8')
+    (repo / 'plan/DONE.md').write_text('# DONE\n', encoding='utf-8')
+    (repo / 'lint.sh').write_text('if [ -f bad.rs ]; then echo "error: function \'unused\' is never used"; '
+                                  'echo "error: could not compile"; exit 1; fi\n', encoding='utf-8')
+    (repo / 'bad.rs').write_text('fn unused() {}\n', encoding='utf-8')
+    (repo / 'runner.toml').write_text('[run]\ntest = "sh lint.sh"\nmin_free_gb = 0\nremote = false\n'
+                                      'repair_merges = false\nfix_merges = false\nbatch_max = 1\n', encoding='utf-8')
+    (repo / '.gitignore').write_text('.runner/\n', encoding='utf-8')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '-qm', 'start, with main red')
+    git(repo, 'checkout', '-q', '-b', 'task/B1')
+    (repo / 'b1.py').write_text('# B1\n', encoding='utf-8')
+    (repo / 'plan/TODO.md').write_text('# TODO\n\n### Next\n\n- [x] **B1** one | files: b1.py\n', encoding='utf-8')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '-qm', 'B1: b1')
+    git(repo, 'checkout', '-q', 'main')
+    R.init(repo)
+    restore = patched(note=lambda *a, **k: None, published=lambda *a, **k: None)
+    poll, RM.POLL = RM.POLL, 0.1
+    out = []
+    try:
+        th = threading.Thread(target=lambda: out.append(M.merge('B1', 'main')), daemon=True)
+        th.start()
+        until = time.time() + 60
+        while 'B1' not in RM.HELD and th.is_alive() and time.time() < until:
+            time.sleep(0.1)
+        todo = (repo / 'plan/TODO.md').read_text(encoding='utf-8')
+        fixes = [l for l in todo.splitlines() if RM.MARK in l]
+        check(th.is_alive() and out == [], 'B1 is held while main is red, not parked', out)
+        eq(len(fixes), 1, 'one critical task is filed to fix main')
+        check(fixes and 'critical' in fixes[0], 'and it is critical', fixes)
+        fix = RM.open_fix()
+        git(repo, 'rm', '-q', 'bad.rs')  # the fix lands: main is green, its task ticked
+        (repo / 'plan/TODO.md').write_text(todo.replace(f'- [ ] **{fix}**', f'- [x] **{fix}**'), encoding='utf-8')
+        git(repo, 'commit', '-qam', f'{fix}: main passes its gate again')
+        th.join(60)
+        eq((th.is_alive(), out), (False, [None]), 'once the fix landed, B1 merges by itself')
+        check((repo / 'b1.py').exists() and 'BLOCKED' not in (repo / 'plan/TODO.md').read_text(encoding='utf-8'),
+              'B1 landed, and nobody had to edit a line', (repo / 'plan/TODO.md').read_text(encoding='utf-8'))
+        check(not git(repo, 'branch', '--list', 'wip/B1'), 'B1 was never parked on wip/B1')
+    finally:
+        RM.POLL = poll
+        restore()
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         os.environ['CLAUDE_CONFIG_DIR'] = tmp
         repo = make_repo(Path(tmp))
         return report([lambda: test_build(repo), lambda: test_test(repo), lambda: test_land(repo),
                        lambda: test_release_holds(repo), lambda: test_foreign_folder(repo, Path(tmp)),
-                       lambda: test_gated_moves(Path(tmp)), lambda: test_file_misses(Path(tmp))])
+                       lambda: test_gated_moves(Path(tmp)), lambda: test_file_misses(Path(tmp)),
+                       lambda: test_red_main(Path(tmp))])
 
 
 if __name__ == '__main__':

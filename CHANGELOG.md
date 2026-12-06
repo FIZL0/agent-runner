@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: when main itself fails its gate, a merge failing only on main's own lines is held, not parked; one critical fix task is filed, and the held merges go in once it lands (B1003)
 - Added: the device page's footprint has a "Trim builds…" button that removes the build output of idle runner worktrees while the run is up, and lists each worktree's size (F660)
 
 ## 0.105.0 (2026-12-05)
