@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.106.1 (2026-12-06)
+
 - Fixed: the Work page on a phone never pans sideways, and a sideways swipe on its list moves between the Now / Up next / Landed chips (B1006)
 
 ## 0.106.0 (2026-12-06)
