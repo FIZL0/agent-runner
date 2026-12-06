@@ -258,5 +258,32 @@ def test_walk():
     eq(foot['worktrees'], V.du(d), 'the footprint is of what is left')
 
 
+def test_sweep():
+    print('F661: older builds of one artifact go, with their fingerprint; the newest stay; a second sweep is a no-op')
+    root, d = fixture()
+    write(d / 'target' / 'CACHEDIR.TAG', CARGO)
+    p = d / 'target' / 'debug'
+    old, new, lib = 'aaaaaaaaaaaaaaaa', 'bbbbbbbbbbbbbbbb', 'cccccccccccccccc'
+    olds = [write(p / 'deps' / f'mytest-{old}', 'o' * 500), write(p / 'deps' / f'mytest-{old}.d'),
+            write(p / '.fingerprint' / f'mytest-{old}' / 'f'), write(p / 'build' / f'mytest-{old}' / 'out')]
+    age(p, 2)
+    keep = [write(p / 'deps' / f'mytest-{new}', 'n'), write(p / 'deps' / f'mytest-{new}.d'),
+            write(p / '.fingerprint' / f'mytest-{new}' / 'f'), write(p / 'deps' / f'libfoo-{lib}.rlib'),
+            write(p / 'deps' / f'libfoo-{lib}.rmeta'), write(p / 'deps' / f'foo-{lib}.d'),
+            write(p / '.fingerprint' / f'foo-{lib}' / 'f')]
+    s_old, s_new = p / 'incremental' / f'mytest-{new}' / 's-old', p / 'incremental' / f'mytest-{new}' / 's-new'
+    write(s_old / 'q')
+    os.utime(s_old / 'q', (time.time() - DAY,) * 2)
+    write(s_new / 'q')
+    eq(C.sweep_stale(d, cwds=lambda: [str(d)]), None, 'a worktree a process works in is skipped')
+    count, freed = C.sweep_stale(d, cwds=lambda: ELSEWHERE)
+    check(not any(f.exists() for f in olds), 'the older hash goes with its fingerprint and build folder')
+    check(all(f.exists() for f in keep), 'the newest binary hash and the one lib stay')
+    check(not s_old.exists() and s_new.exists(), 'the newest incremental session stays')
+    check(count == 5 and freed >= 500, f'counted: {count}, {freed}')
+    eq(C.sweep_stale(d, cwds=lambda: ELSEWHERE), (0, 0), 'a second sweep removes nothing')
+    shutil.rmtree(root.parent)
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_removed, test_when, test_kept, test_fetched, test_walk]))
+    raise SystemExit(report([test_removed, test_when, test_kept, test_fetched, test_walk, test_sweep]))
