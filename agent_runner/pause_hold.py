@@ -14,6 +14,7 @@ def _signal(pid: int, sig) -> bool:
         if os.name != 'nt':  # T42: guarded for the POSIX scan; freeze/thaw never call this on Windows
             os.killpg(pid, sig)
             return True
+        raise OSError  # F657: on Windows fall back to os.kill below
     except (OSError, AttributeError):
         try:
             os.kill(pid, sig)
