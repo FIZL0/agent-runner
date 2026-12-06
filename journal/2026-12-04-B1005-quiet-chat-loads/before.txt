@@ -1,0 +1,8 @@
+  ok   the real ~/.claude.json gained no trust entry from this suite
+  ok   B874: no test committed to the real checkout
+  ok   C26: nothing called tmux
+
+3 FAILED:
+  - a closed chat's session id is its kept one
+  - a quiet chat has a feed
+  - its messages load

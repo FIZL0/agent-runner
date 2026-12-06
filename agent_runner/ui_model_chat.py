@@ -107,7 +107,12 @@ def session_sid(name: str) -> str:
     transcript stays), a slot's (s2) from its hidden session's job; '' for none."""
     if re.fullmatch(r'c\d+', name):
         try:
-            return S.C.notes(f'control{name[1:]}.pid').read_text(encoding='utf-8').strip().partition(' ')[2]
+            if sid := S.C.notes(f'control{name[1:]}.pid').read_text(encoding='utf-8').strip().partition(' ')[2]:
+                return sid
+        except OSError:
+            pass
+        try:  # B1005: a chat closed for being idle (it rests in Quiet) has no pid file: its kept session id
+            return S.C.notes(f'control{name[1:]}.sid').read_text(encoding='utf-8').strip()
         except OSError:
             return ''
     try:

@@ -568,5 +568,22 @@ def test_unused_chat_f598(tmp: Path) -> None:
         eq(CU.unused(3, ''), False, 'a message on its way: used')
 
 
+def test_quiet_chat_feed_b1005(tmp: Path) -> None:
+    """B1005: a chat closed for being idle rests in Quiet with no pid file, only its kept session id (controlN.sid):
+    opening it still reads its transcript, so its messages show."""
+    fake_repo(tmp)
+    S.C.notes('control7.sid').write_text('sid-7\n', encoding='utf-8')
+    t = tmp / 'sid-7.jsonl'
+    t.write_text(json.dumps({'type': 'user', 'message': {'content': 'hello quiet'}}) + '\n' + json.dumps(
+        {'type': 'assistant', 'message': {'content': [{'type': 'text', 'text': 'hi back'}]}}) + '\n', encoding='utf-8')
+    with mock.patch('agent_runner.slots.transcript', lambda sid: str(t) if sid == 'sid-7' else ''):
+        eq(U.session_sid('c7'), 'sid-7', "a closed chat's session id is its kept one")
+        f = U.feed('c7')
+        check(f['ok'], 'a quiet chat has a feed', f)
+        eq([e.get('text') for e in f['entries']][:2], ['hello quiet', 'hi back'], 'its messages load')
+    S.C.notes('control7.pid').write_text('123 sid-live', encoding='utf-8')
+    eq(U.session_sid('c7'), 'sid-live', 'an open chat: the pid file comes first')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_unused_chat_f598), in_tmp(test_one_row_f196d), in_tmp(test_drag_quiet_f507), in_tmp(test_delete_at_once_b876), in_tmp(test_delete_chats_f118), in_tmp(test_card_chat_b139), in_tmp(test_row_buttons_f187), in_tmp(test_rename_cancel_f446), in_tmp(test_chats_f128), in_tmp(test_quiet_stays_b193), in_tmp(test_needs_drop_chat_f110), in_tmp(test_drop_confirm_id_b191)]))
+    raise SystemExit(report([in_tmp(test_quiet_chat_feed_b1005), in_tmp(test_unused_chat_f598), in_tmp(test_one_row_f196d), in_tmp(test_drag_quiet_f507), in_tmp(test_delete_at_once_b876), in_tmp(test_delete_chats_f118), in_tmp(test_card_chat_b139), in_tmp(test_row_buttons_f187), in_tmp(test_rename_cancel_f446), in_tmp(test_chats_f128), in_tmp(test_quiet_stays_b193), in_tmp(test_needs_drop_chat_f110), in_tmp(test_drop_confirm_id_b191)]))
