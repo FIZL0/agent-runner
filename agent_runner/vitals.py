@@ -44,7 +44,7 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
-from agent_runner.build_clean import clean_builds
+from agent_runner.build_clean import clean_builds, trim_builds, trim_plan
 from agent_runner.build_output import held_files, held_key, held_names
 
 GB = 1024 ** 3
@@ -928,6 +928,8 @@ def footprint(projects: list[Project], live: set[str] | None, now: float | None 
     rank(out)
     out['total'] = out['worktrees'] + out['tmp'] + out['logs']
     out['clean'] = clean_plan(trees, temps, out['wip'], live, now, written, cwds, registry=registry, waits=waits)
+    out['trees'] = sorted(({'path': str(d), 'size': n} for _, d, n in trees), key=lambda x: -x['size'])  # F660
+    out['trim'] = trim_plan(projects, busy_dirs() if cwds is None else cwds)  # F660: Trim builds' list
     return out
 
 
@@ -1471,8 +1473,9 @@ class Vitals:
         out['spark'] = {k: self.history.series(k) for k in ('cpu', 'gpu', 'mem', 'disk', 'temp', 'gtemp')}
         out['spark'] = {k: v for k, v in out['spark'].items() if any(x is not None for x in v)}
         foot = self.foot or {}
-        out['footprint'] = {k: foot.get(k) for k in ('worktrees', 'tmp', 'logs', 'wip', 'total', 'largest')}
+        out['footprint'] = {k: foot.get(k) for k in ('worktrees', 'tmp', 'logs', 'wip', 'total', 'largest', 'trees')}
         out['clean'] = foot.get('clean') or []
+        out['trim'] = [{k: v for k, v in i.items() if k != 'folders'} for i in foot.get('trim') or []]
         out['sessions'] = self.session_rows()
         return out
 
@@ -1597,8 +1600,11 @@ class Vitals:
                 chosen = [str(x) for x in req.get('items') or []]
             except (ValueError, AttributeError):
                 return 400, {'ok': False, 'out': 'bad request: {"items": [ids]}'}, json_t
-            plan = self.refresh_footprint(auto=False).get('clean') or []  # made again now: only what is still safe
-            res = clean(chosen, plan)
+            fresh = self.refresh_footprint(auto=False)  # made again now: only what is still safe
+            if chosen and all(c.startswith('build:') for c in chosen):  # F660: Trim builds
+                res = trim_builds(chosen, fresh.get('trim') or [], lambda: busy_dirs(self.sampler.proc))
+            else:
+                res = clean(chosen, fresh.get('clean') or [])
             self.refresh_footprint()
             return 200, res, json_t
         return 404, {'ok': False, 'out': f'no such page: {path}'}, json_t
