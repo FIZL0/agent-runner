@@ -491,6 +491,7 @@ A chat or slot shows the real Claude Code session through ttyd, in place of a th
   cancelled, it springs back, at once under `calm()`. Not over a sheet, popup or concept, nor in a text box, an iframe or a row
   being dragged; a second finger ends it. The document stays locked, so the browser's own pull never fires.
 - A swipe leaves text boxes, sideways scrollers, a row being dragged and mostly vertical moves alone.
+- **Work list swipe** (B1006, `workSwipe()`, `agent_runner/page/145-work.js`): on the Work page a sideways swipe (60px or more, at least twice as far sideways as up or down, under 800 ms, no scroll in it) on the sections under the chip bar moves to the next chip (left) or the previous one (right), as a tap on it would; the drawer's swipe does not start there. The Work page itself never pans sideways (`overflow-x:hidden`, `touch-action:pan-y pinch-zoom`).
 - Every control is a `button`, `a` or form field, reachable by Tab, with a visible `:focus-visible` ring. Esc closes the topmost thing only.
 - Live words (the talk line, the toast) have `role="status"`.
 - A link to the app's own pages never opens a new tab on the Home Screen: `appLink()` decides. A concept opens over the

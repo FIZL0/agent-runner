@@ -58,3 +58,6 @@
 .ev .txt{min-width:0;overflow-wrap:anywhere}
 
 .sec .secadd{display:inline-flex;gap:6px}  /* F621: Up next head add buttons */
+/* B1006: on a phone the Work page never pans sideways (a sideways swipe on it moves between the chips instead) */
+.body:has(.worksecs){overflow-x:hidden;touch-action:pan-y pinch-zoom}
+.worksecs{touch-action:pan-y pinch-zoom}

@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the Work page on a phone never pans sideways, and a sideways swipe on its list moves between the Now / Up next / Landed chips (B1006)
+
 ## 0.106.0 (2026-12-06)
 
 - Fixed: when main itself fails its gate, a merge failing only on main's own lines is held, not parked; one critical fix task is filed, and the held merges go in once it lands (B1003)

@@ -74,3 +74,25 @@ document.addEventListener('scroll',e=>{
   const box=e.target&&e.target.closest?e.target.closest('.body'):null;
   if(box&&box.querySelector('.workjump'))workSpy(box);
 },true);
+/* B1006: a sideways swipe on the work list moves to the next chip (swipe left) or the previous one (swipe right), as a
+   tap on that chip would; a drag mostly up or down stays a scroll, one that scrolled the list never steps (STYLE: a
+   touch is one thing), and the chip bar, a row's grip, a lifted row and text boxes keep their own touches. The drawer's
+   swipe leaves the work list to this one (186-swipe.js) */
+let WSW=null;
+document.addEventListener('touchstart',e=>{
+  const t=e.touches[0], w=e.touches.length===1&&e.target.closest&&e.target.closest('.worksecs'), b=w&&w.closest('.body');
+  WSW=w&&!e.target.closest('.workjump,.grip,input,textarea,select')?{x:t.clientX,y:t.clientY,at:Date.now(),b,top:b?b.scrollTop:0}:null;
+},{passive:true});
+document.addEventListener('touchend',e=>{
+  const s=WSW;WSW=null;const t=e.changedTouches&&e.changedTouches[0];if(!s||!t||S.drawer||(typeof DR!=='undefined'&&DR&&DR.on))return;
+  const dx=t.clientX-s.x, dy=t.clientY-s.y;
+  if(Math.abs(dx)<60||Math.abs(dx)<2*Math.abs(dy)||Date.now()-s.at>800||s.b&&Math.abs(s.b.scrollTop-s.top)>2)return;
+  workSwipe(dx<0?1:-1);
+},{passive:true});
+document.addEventListener('touchcancel',()=>{WSW=null},{passive:true});
+function workSwipe(step){
+  const cs=[...document.querySelectorAll('.workjump [data-workjump]')];if(!cs.length)return;
+  const i=Math.max(0,cs.findIndex(c=>c.dataset.workjump===S.workJump)), j=i+step;
+  if(j<0||j>=cs.length)return;
+  cs[j].click();
+}
