@@ -86,9 +86,21 @@ def tick(runner_dir: Path, todo=None, done=None, add=P.add, log=print) -> list[s
                 out.append(f'goal {g["id"]}: {said}')
         except (OSError, ValueError, SystemExit) as e:
             out.append(f'goal {g["id"]}: {e}')
+    if any('queued' in line for line in out):
+        _commit_plan(todo, done, ', '.join(out))
     for line in out:
         log(line)
     return out
+
+
+def _commit_plan(todo: str, done: str, said: str) -> None:
+    """B1004: commit the goal agent's plan adds like a CLI `plan add` in the main checkout does (plan._commit): an
+    uncommitted TODO.md there holds every merge."""
+    import subprocess
+    top = subprocess.run(['git', 'rev-parse', '--show-toplevel'], cwd=Path(todo).parent, capture_output=True,
+                         text=True)
+    if top.returncode == 0 and top.stdout.strip():
+        P._commit(Path(top.stdout.strip()), [Path(todo), Path(done)], said[:70])
 
 
 def goal_of(runner_dir: Path, tid: str) -> dict | None:
