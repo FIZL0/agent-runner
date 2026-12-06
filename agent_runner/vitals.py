@@ -1601,10 +1601,12 @@ class Vitals:
             except (ValueError, AttributeError):
                 return 400, {'ok': False, 'out': 'bad request: {"items": [ids]}'}, json_t
             fresh = self.refresh_footprint(auto=False)  # made again now: only what is still safe
-            if chosen and all(c.startswith('build:') for c in chosen):  # F660: Trim builds
-                res = trim_builds(chosen, fresh.get('trim') or [], lambda: busy_dirs(self.sampler.proc))
-            else:
-                res = clean(chosen, fresh.get('clean') or [])
+            build = [c for c in chosen if c.startswith('build:')]  # F660: Trim builds' ids
+            res = clean([c for c in chosen if c not in build], fresh.get('clean') or []) if len(build) < len(chosen) else None
+            if build:
+                t = trim_builds(build, fresh.get('trim') or [], lambda: busy_dirs(self.sampler.proc))
+                res = t if res is None else {'ok': res['ok'] and t['ok'], 'out': res['out'] + '\n' + t['out'],
+                                             'freed': res['freed'] + t['freed'], 'removed': res['removed'] + t['removed']}
             self.refresh_footprint()
             return 200, res, json_t
         return 404, {'ok': False, 'out': f'no such page: {path}'}, json_t

@@ -124,8 +124,7 @@ function devFoot(d){
   const f=d.footprint||{}, rows=[['Worktrees (run homes)',f.worktrees],['Session temp folders',f.tmp],['Logs',f.logs]].filter(r=>r[1]!=null).map(([a,n])=>[a,sizeWords(n)]);
   if(f.wip)rows.push(['wip/ branches',String(f.wip.length)]);
   const [clean,btn]=devCleanParts(d);
-  return devSec('foot',`Runner footprint${f.total!=null?' · '+sizeWords(f.total):''}`,(rows.length?devRows(rows):'<div class="small">Not measured yet.</div>')+clean,
-    ((f.trees||[]).length?`<div class="small">Worktrees</div>${devRows(f.trees.map(x=>[x.path,sizeWords(x.size)]))}`:'')+
+  return devSec('foot',`Runner footprint${f.total!=null?' · '+sizeWords(f.total):''}`,(rows.length?devRows(rows):'<div class="small">Not measured yet.</div>')+((f.trees||[]).length?`<div class="small">Worktrees</div>${devRows(f.trees.map(x=>[x.path,sizeWords(x.size)]))}`:'')+clean,
     ((f.largest||[]).length?`<div class="small">Largest folders</div>${devRows(f.largest.map(x=>[x.path,sizeWords(x.size)]))}`:''),btn);
 }
 function devHTML(){
