@@ -46,7 +46,7 @@ async function devPost(sec,key,path,body){
 async function devSlot(key){const j=await devPost('room','slot:'+key,'/act',{project:key,name:'slots',arg:'+1'});if(j){render(true);devLoad()}}
 async function devClean(how){
   if(DV.act.busy)return;
-  if(how==='list'){const l=DV.d&&DV.d.clean||[];DV.act.said={};DV.pick={list:l,on:new Set(l.filter(i=>!i.ask).map(i=>i.id))}}
+  if(how==='list'||how==='trim'){const l=DV.d&&DV.d[how==='trim'?'trim':'clean']||[];DV.act.said={};DV.pick={trim:how==='trim',list:l,on:new Set(l.filter(i=>!i.ask).map(i=>i.id))}}
   const p=DV.pick, ids=p?p.list.map(i=>i.id).filter(id=>p.on.has(id)):[];
   if(how==='cancel'||how==='go'&&!ids.length)DV.pick=null;
   else if(how==='go'){
@@ -67,8 +67,9 @@ function devSlots(d){
 /* Clean as [what stands under the rows, its button], the button beside More */
 function devCleanParts(d){
   const l=d.clean||[], p=DV.pick;
-  if(!p)return [(l.length?'':'<div class="small">Nothing to clean.</div>')+devSaid('foot'),l.length?devBtn('data-devclean="list"','',`Clean ${sizeWords(l.filter(i=>!i.ask).reduce((n,i)=>n+i.size,0))} safely…`):''];
-  return [`<div class="small">Clean removes only what you tick:</div>${p.list.map(i=>`<label class="devtick"><input type="checkbox" data-devtick="${esc(i.id)}" data-f="devtick:${esc(i.id)}"${p.on.has(i.id)?' checked':''}${DV.act.busy?' disabled':''}><span>${esc(i.path)} <span class="small">· ${esc(i.why)}${i.size?' · '+sizeWords(i.size):''}</span></span></label>`).join('')}<div class="btns">${devBtn('data-devclean="go"','clean','Remove ticked',' bad')}${devBtn('data-devclean="cancel"','','Cancel')}</div>${devSaid('foot')}`,''];
+  const t=d.trim||[], trim=t.length?devBtn('data-devclean="trim"','',`Trim builds ${sizeWords(t.reduce((n,i)=>n+i.size,0))}…`):'';
+  if(!p)return [(l.length||t.length?'':'<div class="small">Nothing to clean.</div>')+devSaid('foot'),(l.length?devBtn('data-devclean="list"','',`Clean ${sizeWords(l.filter(i=>!i.ask).reduce((n,i)=>n+i.size,0))} safely…`):'')+trim];
+  return [`<div class="small">${p.trim?'Trim builds removes the build output of the idle worktrees you tick; busy ones are left alone:':'Clean removes only what you tick:'}</div>${p.list.map(i=>`<label class="devtick"><input type="checkbox" data-devtick="${esc(i.id)}" data-f="devtick:${esc(i.id)}"${p.on.has(i.id)?' checked':''}${DV.act.busy?' disabled':''}><span>${esc(i.path)} <span class="small">· ${esc(i.why)}${i.size?' · '+sizeWords(i.size):''}</span></span></label>`).join('')}<div class="btns">${devBtn('data-devclean="go"','clean','Remove ticked',' bad')}${devBtn('data-devclean="cancel"','','Cancel')}</div>${devSaid('foot')}`,''];
 }
 async function devLoad(){
   const id=H.dev, turn=++DV.turn;if(!HB||!id)return;
@@ -123,8 +124,8 @@ function devFoot(d){
   const f=d.footprint||{}, rows=[['Worktrees (run homes)',f.worktrees],['Session temp folders',f.tmp],['Logs',f.logs]].filter(r=>r[1]!=null).map(([a,n])=>[a,sizeWords(n)]);
   if(f.wip)rows.push(['wip/ branches',String(f.wip.length)]);
   const [clean,btn]=devCleanParts(d);
-  return devSec('foot',`Runner footprint${f.total!=null?' · '+sizeWords(f.total):''}`,(rows.length?devRows(rows):'<div class="small">Not measured yet.</div>')+clean,
-    (f.largest||[]).length?`<div class="small">Largest folders</div>${devRows(f.largest.map(x=>[x.path,sizeWords(x.size)]))}`:'',btn);
+  return devSec('foot',`Runner footprint${f.total!=null?' · '+sizeWords(f.total):''}`,(rows.length?devRows(rows):'<div class="small">Not measured yet.</div>')+((f.trees||[]).length?`<div class="small">Worktrees</div>${devRows(f.trees.map(x=>[x.path,sizeWords(x.size)]))}`:'')+clean,
+    ((f.largest||[]).length?`<div class="small">Largest folders</div>${devRows(f.largest.map(x=>[x.path,sizeWords(x.size)]))}`:''),btn);
 }
 function devHTML(){
   const d=DV.d, retry=`<div class="btns"><button class="btn${DV.busy?' busy':''}" data-devload>Retry</button></div>`;

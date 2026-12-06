@@ -285,5 +285,29 @@ def test_sweep():
     shutil.rmtree(root.parent)
 
 
+def test_trim():
+    print('F660: Trim builds lists only the idle worktree, and removes only its profile folders')
+    root, idle = fixture()
+    busy = idle.parent / 's2'
+    git(root, 'worktree', 'add', '-q', '--detach', str(busy))
+    trees = {}
+    for d in (idle, busy):
+        write(d / 'target' / 'CACHEDIR.TAG', CARGO)
+        trees[d] = (profile(d / 'target' / 'debug'), write(d / 'target' / 'm1-own' / 'Cargo.toml'))
+    p = project(root, idle)
+    p.up = True  # the run is up: Clean safely offers nothing here
+    cwds = [str(busy / 'target')]
+    plan = C.trim_plan([p], cwds)
+    eq([i['path'] for i in plan], [str(idle)], 'only the idle worktree is listed')
+    check(plan and plan[0]['size'] >= 1000 and plan[0]['folders'] == [str(trees[idle][0])], 'with its profile', plan)
+    eq(C.trim_plan([p], []), [], 'nothing when it cannot tell who works where')
+    res = C.trim_builds([f'build:{idle}', f'build:{busy}'], plan, lambda: cwds)
+    check(not trees[idle][0].exists() and trees[idle][1].exists(), 'the idle profile goes, a checkout stays')
+    check(trees[busy][0].is_dir(), 'the busy worktree keeps its build')
+    eq(res['removed'], [f'build:{idle}'], 'a busy id is refused')
+    check(res['freed'] >= 1000, 'freed counted', res)
+    shutil.rmtree(root.parent)
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_removed, test_when, test_kept, test_fetched, test_walk, test_sweep]))
+    raise SystemExit(report([test_removed, test_when, test_kept, test_fetched, test_walk, test_sweep, test_trim]))

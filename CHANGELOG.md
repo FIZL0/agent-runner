@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: the device page's footprint has a "Trim builds…" button that removes the build output of idle runner worktrees while the run is up, and lists each worktree's size (F660)
+
 ## 0.105.0 (2026-12-05)
 
 - Fixed: the control-session liveness test no longer fails under load: it waits until its child process has started (T42)

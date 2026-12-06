@@ -318,3 +318,70 @@ def sweep_logged(d: Path, what: str, log) -> None:
         log(f'{what}: stale builds not swept, a process works in it')
     elif r[0]:
         log(f'{what}: swept {r[0]} stale build outputs, freed {r[1] / (1 << 30):.2f} GB')
+
+
+# --- F660: Trim builds, the person's own button for a run that is up -----------------------------------------------
+
+def trim_folders(d: Path) -> list[Path]:
+    """The build output of worktree `d` Trim builds may remove: `build_folders` that git lets go, really where
+    their path says, and holding nothing that may be a person's. [] when git could not tell."""
+    out = []
+    for f in build_folders(d) or []:
+        try:
+            if f.resolve() == d.resolve() / f.relative_to(d) and git_lets_go(d, f) and not holds_own(f):
+                out.append(f)
+        except (OSError, ValueError):
+            continue
+    return out
+
+
+def trim_plan(projects: list, cwds: list[str], size=_size) -> list[dict]:
+    """Trim builds' list: each runner worktree no process works in now and no slot runs a task in, with the build
+    output it would lose. [{'id', 'kind': 'build', 'path', 'size', 'why', 'ask', 'folders': [paths]}]; only
+    worktrees with something to lose."""
+    out = []
+    for p in projects:
+        for d in trees_of(p):
+            if d.name in getattr(p, 'busy', set()) or worked_in(d, cwds) or not worktree_of(p.root, d):
+                continue
+            fs = trim_folders(d)
+            n = sum(size(f) for f in fs)
+            if not fs:
+                continue
+            names = ', '.join(str(f.relative_to(d)) for f in fs[:4]) + (f' and {len(fs) - 4} more' if len(fs) > 4 else '')
+            out.append({'id': f'build:{d}', 'kind': 'build', 'path': str(d), 'size': n, 'ask': False,
+                        'folders': [str(f) for f in fs], 'why': f'idle worktree, build output: {names}'})
+    return out
+
+
+def trim_builds(chosen: list[str], plan: list[dict], cwds, rm=shutil.rmtree, size=_size) -> dict:
+    """Remove the build output of the worktrees the person chose from a freshly made `trim_plan`: an id not on it
+    is refused. Each folder is looked at again just before it goes, and a worktree a process started working in
+    keeps the rest (`cwds()`). {'ok', 'out', 'freed', 'removed'}."""
+    by_id = {i['id']: i for i in plan}
+    said, freed, removed = [], 0, []
+    for cid in chosen:
+        item = by_id.get(cid)
+        if item is None:
+            said.append(f'not trimmed (busy now, or unknown): {cid.split(":", 1)[-1]}')
+            continue
+        d, ok = Path(item['path']), True
+        for f in map(Path, item['folders']):
+            if worked_in(d, cwds()):
+                said.append(f'stopped trimming {d}: a process works in it now')
+                ok = False
+                break
+            if f not in trim_folders(d):
+                continue
+            n = size(f)
+            try:
+                rm(f)
+            except OSError as e:
+                said.append(f'{f}: {e}')
+                ok = False
+            freed += n if not f.exists() else max(0, n - size(f))
+        if ok:
+            removed.append(cid)
+    gb = freed / (1 << 30)
+    said.insert(0, f'Trimmed {len(removed)} of {len(chosen)} worktrees, freed {gb:.2f} GB')
+    return {'ok': len(removed) == len(chosen), 'out': '\n'.join(said), 'freed': freed, 'removed': removed}
