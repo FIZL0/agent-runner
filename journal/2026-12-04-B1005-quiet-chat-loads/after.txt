@@ -1,0 +1,4 @@
+  ok   B874: no test committed to the real checkout
+  ok   C26: nothing called tmux
+
+all checks passed
