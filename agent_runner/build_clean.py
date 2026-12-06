@@ -204,3 +204,117 @@ def clean_builds(projects: list, off, cwds, now: float, size, rm=shutil.rmtree, 
                 if said:
                     said(d, count, freed)
     return out
+
+
+# --- F661: stale builds of the same artifact, swept before each task and merge -----------------------------------
+
+ARTIFACT = re.compile(r'(?P<name>.+)-(?P<hash>[0-9a-f]{16})(?P<ext>\.[\w.]+)?')
+SAME_BUILD = 3600.0  # s: hashes of one name written this close to the newest are of one build (syn 1 and syn 2)
+
+
+def _mtime(p: Path) -> float:
+    """Newest write under `p` (mtime: the disk may be mounted noatime)."""
+    try:
+        newest = os.lstat(p).st_mtime
+    except OSError:
+        return 0.0
+    if _plain(p):
+        for top, _, files in os.walk(p):
+            for f in files:
+                try:
+                    newest = max(newest, os.lstat(os.path.join(top, f)).st_mtime)
+                except OSError:
+                    pass
+    return newest
+
+
+def _size(p: Path) -> int:
+    if not _plain(p):
+        try:
+            return os.lstat(p).st_size
+        except OSError:
+            return 0
+    return sum(os.lstat(os.path.join(t, f)).st_size for t, _, fs in os.walk(p) for f in fs
+               if os.path.lexists(os.path.join(t, f)))
+
+
+def stale_in_profile(prof: Path) -> list[Path]:
+    """What in Cargo profile folder `prof` is an older build of an artifact a newer build replaced: in deps/ the
+    files of each older hash of a name (with its .fingerprint/ and build/ folders of that hash), in incremental/
+    each session folder but the newest per crate-hash."""
+    groups: dict[str, list[Path]] = {}  # hash -> its files in deps/
+    names: dict[str, str] = {}
+    for f in _kids(prof / 'deps'):
+        m = ARTIFACT.fullmatch(f.name)
+        if not m or f.is_symlink():
+            continue
+        h, name = m['hash'], m['name']
+        groups.setdefault(h, []).append(f)
+        if m['ext'] in ('.rlib', '.rmeta', '.so', '.a', '.dylib') and name.startswith('lib'):
+            name = name[3:]  # libfoo-<hash>.rlib beside foo-<hash>.d
+        names.setdefault(h, name)
+    by_name: dict[str, list[tuple[float, str]]] = {}
+    for h, fs in groups.items():
+        by_name.setdefault(names[h], []).append((max(_mtime(f) for f in fs), h))
+    out: list[Path] = []
+    for hs in by_name.values():
+        newest = max(t for t, _ in hs)
+        for t, h in hs:
+            if t < newest - SAME_BUILD:
+                out += groups[h]
+                out += [k for sub in ('.fingerprint', 'build') for k in _kids(prof / sub)
+                        if k.name.endswith('-' + h) and not k.is_symlink()]
+    for crate in _kids(prof / 'incremental'):
+        if not _plain(crate):
+            continue
+        sessions = [s for s in _kids(crate) if _plain(s) and s.name.startswith('s-')]
+        if len(sessions) > 1:
+            keep = max(sessions, key=_mtime)
+            for s in sessions:
+                if s != keep:
+                    out.append(s)
+                    lock = s.with_name(s.name + '.lock')
+                    if lock.is_file():
+                        out.append(lock)
+    return out
+
+
+def proc_cwds() -> list[str]:
+    """Every process's working folder; [] when /proc cannot tell."""
+    out = []
+    for pid in _kids(Path('/proc')):
+        if pid.name.isdigit():
+            try:
+                out.append(os.readlink(pid / 'cwd'))
+            except OSError:
+                pass
+    return out
+
+
+def sweep_stale(d: Path, cwds=proc_cwds) -> tuple[int, int] | None:
+    """Remove the older builds of the same artifacts from worktree `d`'s Cargo profile folders. (paths removed,
+    bytes freed); None when a process works in `d` (it may be building) or git could not tell."""
+    if worked_in(d, cwds()):
+        return None
+    folders = build_folders(d)
+    if folders is None:
+        return None
+    count, freed = 0, 0
+    for prof in (f for f in folders if _profile(f) and f.resolve() == d.resolve() / f.relative_to(d)):
+        for p in stale_in_profile(prof):
+            n = _size(p)
+            try:
+                shutil.rmtree(p) if _plain(p) else p.unlink()
+            except OSError:
+                continue
+            count, freed = count + 1, freed + n
+    return count, freed
+
+
+def sweep_logged(d: Path, what: str, log) -> None:
+    """`sweep_stale`, with what it freed in the log."""
+    r = sweep_stale(d)
+    if r is None:
+        log(f'{what}: stale builds not swept, a process works in it')
+    elif r[0]:
+        log(f'{what}: swept {r[0]} stale build outputs, freed {r[1] / (1 << 30):.2f} GB')

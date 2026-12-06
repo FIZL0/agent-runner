@@ -18,7 +18,7 @@ import urllib.parse
 import uuid
 from pathlib import Path
 
-from agent_runner import audit, inbox_lock, slot_prep, join, no_push, plan as P, plan_guard, plat, pr, pr_feedback, sched, session_theme, shared_tools, stack, stranded, task_size
+from agent_runner import audit, build_clean, inbox_lock, slot_prep, join, no_push, plan as P, plan_guard, plat, pr, pr_feedback, sched, session_theme, shared_tools, stack, stranded, task_size
 from agent_runner.attach import UnloggedFile, Viewers, pty_resize, pty_write
 pipe_send = lambda *a: __import__('agent_runner.conpty', fromlist=['x']).pipe_send(*a)  # C68: ConPTY loads on Windows only
 from agent_runner.config import finished_mark, pinned_login, runner_cmd, shown_cmd
@@ -768,11 +768,11 @@ def stale_first(d: Path, split: int, least: int) -> list[tuple[float, int, Path]
 def trim(d: Path, what: str, why: str = '') -> bool:
     """Shrink worktree `d` when it is over `[run] slot_max_gb`, or clean it whole when `why` says it must be (the
     disk is nearly full). Only ever for a worktree nobody works in: a free slot before its next task, the merge
-    worktree under MERGE. True when it removed anything (`worktree` puts `links` back).
-
-    Over the cap, by default the least recently written git-ignored parts go until it is at half the cap: the
+    worktree under MERGE. True when it removed anything (`worktree` puts `links` back). First, always, the older
+    builds of the same Cargo artifacts go (F661: `build_clean.sweep_stale`). Over the cap, by default the least recently written git-ignored parts go until it is at half the cap: the
     build folders recent tasks used stay warm, the ones old tasks left behind go. `[run] slot_clean`, when set,
     is run instead, in both cases."""
+    build_clean.sweep_logged(d, what, log)
     cap = C.run['slot_max_gb'] * GB
     size = du(d)
     if not why:
