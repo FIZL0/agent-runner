@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: when main itself fails its gate, a merge failing only on main's own lines is held, not parked; one critical fix task is filed, and the held merges go in once it lands (B1003)
+
 ## 0.105.0 (2026-12-05)
 
 - Fixed: the control-session liveness test no longer fails under load: it waits until its child process has started (T42)

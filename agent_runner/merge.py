@@ -19,7 +19,7 @@ import uuid
 from pathlib import Path
 from contextlib import ExitStack
 
-from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, lessons_ask, pitch, plan as P, plan_guard as PG, plat, plansync, pr, sched, stack
+from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, lessons_ask, pitch, plan as P, plan_guard as PG, plat, plansync, pr, red_main, sched, stack
 from agent_runner.brief import findings_globs, research_task
 from agent_runner.done import DOCS_SKIP, PARTIAL, TESTED, docs_only, gate, gate_passed_on
 from agent_runner.gitops import _net
@@ -645,7 +645,7 @@ def tested(tid: str, d: Path, base: str, tids: list[str] | None = None) -> str |
     why = 'the tests fail after the merge: ' + ' / '.join(out.splitlines()[-4:])[:400]
     rx, cmd = C.run['failures'], C.run['retest']
     if not (rx and cmd and (names := sorted(set(re.findall(rx, out, re.M))))):
-        return why
+        return red_main.check(tid, d, base, out, why, env)  # B1003: or is it main's own failure?
     FAILED[tid] = names  # for `blame`, if this is a batch that fails
     cmd = cmd.replace('{names}', ' '.join(map(plat.quote, names)))
 
@@ -793,6 +793,7 @@ def merge_tries(tid: str, branch: str) -> str | None:
         if tid not in LANDED and (why := fix_ahead(tid, branch)):
             return why
         hold_for_release(tid, branch)
+        tries -= red_main.hold(tid, branch)  # B1003: held for main's own failure until its fix lands: not a try
         WAITING.add(tid)
         crit = critical(tid, branch)
         with MERGE.turn(lambda: merge_rank(tid, crit)):
@@ -809,8 +810,8 @@ def merge_tries(tid: str, branch: str) -> str | None:
                 if (why := merge_batch(tid, branch, inline=tries == 2, yields=yields)) == LATER:
                     yields, tries = False, tries - 1  # once, and not a try: it queues again behind that batch
                     continue
-                if why == AGAIN:
-                    log(f'{tid}: {AGAIN}; it is fixed outside the lock again while the others merge')
+                if why == AGAIN or red_main.held(why):  # B1003: held: it waits (red_main.hold) outside the lock
+                    log(f'{tid}: {AGAIN}; it is fixed outside the lock again while the others merge') if why == AGAIN else drop_ahead()
                     continue
                 if why:
                     forget(tid)
@@ -1387,8 +1388,8 @@ def batch_test(t: BatchTurn):
         why = tested(tid, d, base, [tid, *riders])
     finally:
         ahead_done.set()
-    if not why:
-        return None
+    if not why or red_main.held(why):  # B1003: main's own failure: no blame, no repair; the task is held
+        return why
     UNDER.clear()
     drop_ahead()  # built on a merge that does not land as it is
     names = FAILED.pop(tid, [])
@@ -1494,7 +1495,6 @@ def merge_batch(tid: str, branch: str, inline: bool = False, yields: bool = True
 
 
 # --- the loop ------------------------------------------------------------------
-
 def before_start_fails() -> bool:
     """`[run] before_start` exits non-zero, or runs past `[run] command_timeout` (logged: it holds every start)."""
     return hook('before_start (counted as failing)', C.run['before_start'], ROOT)[0] != 0

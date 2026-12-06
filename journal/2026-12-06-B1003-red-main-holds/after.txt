@@ -1,0 +1,17 @@
+B1003: main red on a lint error: a merge is held, not parked; one critical fix is filed; it lands after
+=== 2026-12-06T15:49:36 worktree merge: building it took 0s
+=== 2026-12-06T15:49:36 B2: filed (critical): e63faf2168 fails the gate on its own
+=== 2026-12-06T15:49:36 B1: e63faf2168 fails the gate the same way without it; held until B2 lands, not parked
+  ok   B1 is held while main is red, not parked
+  ok   one critical task is filed to fix main
+  ok   and it is critical
+=== 2026-12-06T15:49:36 B1: B2 moved on; merging again
+=== 2026-12-06T15:49:36 B1: merged, ticked
+  ok   once the fix landed, B1 merges by itself
+  ok   B1 landed, and nobody had to edit a line
+  ok   B1 was never parked on wip/B1
+  ok   the real ~/.claude.json gained no trust entry from this suite
+  ok   B874: no test committed to the real checkout
+  ok   C26: nothing called tmux
+
+all checks passed
