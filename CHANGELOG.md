@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.105.0 (2026-12-05)
+
 - Fixed: the control-session liveness test no longer fails under load: it waits until its child process has started (T42)
 
 - Added: the run page's Run card has Force stop beside Stop (one confirm tap; while stopping, Force stop now) (F657)
