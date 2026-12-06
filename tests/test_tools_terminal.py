@@ -190,7 +190,27 @@ def test_ttyd() -> None:
         # to its start-up): type it again every few seconds until its answer shows.
         s.settimeout(1)
         got, end, again = b'', time.monotonic() + 60, 0.0
-        while b'xterm-256color 42' not in got and time.monotonic() < end:
+
+        def shown(raw: bytes) -> bytes:
+            # The shell's output, joined from ttyd's frames: under load an answer comes
+            # in several frames, and their headers would split it in the raw bytes.
+            i, out = raw.find(b'\r\n\r\n'), b''
+            if i < 0:
+                return out
+            i += 4
+            while i + 2 <= len(raw):
+                n, h = raw[i + 1] & 0x7f, 2
+                if n == 126:
+                    n, h = int.from_bytes(raw[i + 2:i + 4], 'big'), 4
+                elif n == 127:
+                    n, h = int.from_bytes(raw[i + 2:i + 10], 'big'), 10
+                if i + h + n > len(raw):
+                    break
+                p = raw[i + h:i + h + n]
+                out += p[1:] if p[:1] == b'0' else b''
+                i += h + n
+            return out
+        while b'xterm-256color 42' not in shown(got) and time.monotonic() < end:
             if time.monotonic() >= again:
                 s.sendall(ws_frame(b'0echo $TERM $((6*7))\r'))
                 again = time.monotonic() + 3
@@ -201,7 +221,7 @@ def test_ttyd() -> None:
             if not d:
                 break
             got += d
-        check(b'101' in got[:20] and b'xterm-256color 42' in got, 'a shell with colours runs what is typed',
+        check(b'101' in got[:20] and b'xterm-256color 42' in shown(got), 'a shell with colours runs what is typed',
               got[-300:])
         check(t.typed > typed and t.conns == 1, 'typing counted, the page seen')
         eq(TT.sweep(time.monotonic() + TT.GONE + 5), [], 'kept while its page is open')
