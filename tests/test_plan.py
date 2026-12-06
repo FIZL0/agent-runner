@@ -761,7 +761,8 @@ def test_needs_you():
         check('plan answer' not in plan.HELP, 'C5: plan help no longer offers plan answer')
         stamps = {'F2': '2026-11-20 14:00', 'F3': '2026-11-20 09:00'}
         a = [('X', 'F2'), ('X', 'F3'), ('X', 'F9')]
-        eq([x[1] for x in plan.in_order(a, stamps)], ['F9', 'F3', 'F2'], 'oldest first, unstamped first of all')
+        eq([x[1] for x in plan.in_order(a, stamps, 'oldest')], ['F9', 'F3', 'F2'], 'oldest first, unstamped first of all')
+        eq([x[1] for x in plan.in_order(a, stamps)], ['F2', 'F3', 'F9'], 'F663: newest first by default')
         eq([x[1] for x in plan.in_order(a, stamps, 'newest')], ['F2', 'F3', 'F9'], 'newest first')
         eq([x[1] for x in plan.in_order(a, stamps, 'plan')], ['F2', 'F3', 'F9'], 'or the plan\'s order')
 
@@ -806,7 +807,7 @@ def test_needs_config():
     with tempfile.TemporaryDirectory() as tmp:
         r = Path(tmp)
         git(r, 'init', '-q')
-        eq(Config(r).run['needs_order'], 'oldest', 'the default')
+        eq(Config(r).run['needs_order'], 'newest', 'the default (F663)')
         check('needs' not in Config(r).raw, 'no [needs] table')
         (r / 'runner.toml').write_text('[needs]\nheading = "For you"\nages = false\norder = "plan"\n', encoding='utf-8')
         c = Config(r)

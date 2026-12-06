@@ -592,7 +592,7 @@ The age comes from the `(asked YYYY-MM-DD HH:MM)` stamp `plan block` adds to a b
 blocks have none and sort first). `[run] needs_order` changes the order:
 
     [run]
-    needs_order = "oldest"  # "newest" first, or "plan": TODO.md's order
+    needs_order = "newest"  # "oldest" first, or "plan": TODO.md's order
 
 ### Tasks waiting on a person
 
@@ -2260,7 +2260,7 @@ proc_max_gb = "auto"      # a process of the run's resident past this is killed;
 min_free_mem_gb = 4       # under this much memory available: the run's biggest process is killed, no new session starts; 0 = never
 slot_clean = ""           # a project's own clean, run instead of the trim and the full git clean -ffdXq
 command_timeout = 3600    # s the gate, a retest, a hook (join, before_start, on_exit) or `done`'s gate may run: past it, failed
-needs_order = "oldest"    # what waits on a person (Needs you): oldest first; "newest" first; "plan": TODO.md's order
+needs_order = "newest"    # what waits on a person (Needs you): newest first; "oldest" first; "plan": TODO.md's order
 
 [run.join]                # glob = a command that joins a conflict in that file itself:
 # "data/addresses.txt" = "./tools/join {union} {out}"   # also {ours} {base} {theirs} {file}; exit 0 keeps {out}
