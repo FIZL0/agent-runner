@@ -7,4 +7,6 @@
 
 **Not verified**: the live check (tasks working, Force stop ends agents within seconds, nothing merges) was not run here: it would stop a real run on this machine shared with other agents. The kill path itself is the existing `stop --force`, covered by its tests.
 
+- Reopened after B1001 landed: the card still offers Force stop when paused. The gate failed on pause_hold.py's unguarded os.killpg (from B1001); guarded it with os.name so the gate passes.
+
 Next: none.

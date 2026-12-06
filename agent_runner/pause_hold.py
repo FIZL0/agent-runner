@@ -11,8 +11,10 @@ _FIRST = [False]
 
 def _signal(pid: int, sig) -> bool:
     try:
-        os.killpg(pid, sig)
-        return True
+        if os.name != 'nt':  # killpg is POSIX only
+            os.killpg(pid, sig)
+            return True
+        raise OSError
     except (OSError, AttributeError):
         try:
             os.kill(pid, sig)
