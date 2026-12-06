@@ -38,7 +38,8 @@ def base_run(d, base: str, head: str, env: dict) -> tuple[int, set[str]]:
             rc, out = gate(d, full=True, env=env, cmd=S.C.run['test'])
         finally:
             S.clean(d)
-            S.git('checkout', '-q', '--detach', head, cwd=d)
+            if S.git('checkout', '-q', '--detach', head, cwd=d).returncode:
+                S.log(f'could not put the merge worktree back on {head[:10]} after the gate on {base[:10]}')
         RUNS[base] = (rc, fail_lines(out))
     return RUNS[base]
 
@@ -54,7 +55,7 @@ def check(tid: str, d, base: str, out: str, why: str, env: dict) -> str:
     if not rc or not mine <= theirs:
         return why
     fix = file_fix(base, out)
-    if fix == tid:  # the fix itself, still failing: held for itself it would wait for ever
+    if not fix or fix == tid:  # none filed (TODO.md mid-edit), or the fix itself still failing: not held
         return why
     HELD[tid] = fix
     S.log(f'{tid}: {base[:10]} fails the gate the same way without it; held until {fix or "a fix"} lands, not parked')
@@ -103,14 +104,8 @@ def hold(tid: str, branch: str) -> int:
     if tid not in HELD:
         return 0
     fix = HELD[tid]
-    while fix and open_fix(branch) == fix or not fix and not ever_moved(branch, tid):
+    while open_fix(branch) == fix:
         time.sleep(POLL)
     HELD.pop(tid, None)
-    S.log(f'{tid}: {fix or "the shared branch"} moved on; merging again')
+    S.log(f'{tid}: {fix} is no longer open; merging again')
     return 1
-
-
-def ever_moved(branch: str, tid: str) -> bool:
-    """With no fix task filed: has the shared branch moved past the commits known to fail?"""
-    head = S.git('rev-parse', branch).stdout.strip()
-    return head not in RUNS or not RUNS[head][0]

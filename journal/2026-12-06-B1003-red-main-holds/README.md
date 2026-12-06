@@ -20,6 +20,15 @@ Next: a held merge lives in its merge thread; if a run restarts meanwhile, its t
   are never parked in the first place, so there is nothing to put back within a run. runner.py unchanged.
 - Same failing lines = lines matching error/fail/panicked, digits blanked, the merge's a subset of main's.
 
+## Review
+- Fixed: no fix task filed (TODO.md mid-edit) no longer holds the task for ever: it fails as before; a failed
+  checkout back to the merge is logged.
+- Kept: a gate whose failures name tests goes the existing way (already failing on main: merged anyway, and a
+  critical task filed), so only unnamed failures (lint, build) take the new path.
+- Kept: a fix task ticked without making main green releases the task, which then fails again and is held
+  for a newly filed fix; not a tight loop.
+- Not done: holds and the per-commit cache live in memory; a restart loses them (see Next).
+
 ## Not verified
 - A run restarted while merges are held: the hold is in memory; not tested here (no live run to restart).
 - A plan outside the repo (plan_external) filing the fix: code path written, not exercised by a test.
