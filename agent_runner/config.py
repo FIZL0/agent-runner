@@ -276,7 +276,7 @@ DEFAULTS: dict = {
                                 # passed, 75 not yet, anything else cannot run (main checkout, 10 s); label
         'command_timeout': 3600,  # seconds the gate, a retest or a hook command (join, before_start, on_exit,
                                 # `done`'s gate) may run before it is stopped and counts as failed
-        'needs_order': 'oldest',  # what waits on a person (Needs you): oldest first; "newest" first; "plan":
+        'needs_order': 'newest',  # what waits on a person (Needs you): newest first (F663); "oldest" first; "plan":
                                 # the order TODO.md has them in
     },
     'git': {

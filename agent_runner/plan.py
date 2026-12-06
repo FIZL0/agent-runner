@@ -2033,9 +2033,9 @@ REPLY_HINT = {'CONCEPT': 'reply A/B/C', 'CONFIRM': 'reply yes/no', 'DECIDE': 're
 def needs_cfg() -> dict:
     """Needs you's heading and ages (C14: constants) and its order (`[run] needs_order`)."""
     try:
-        order = cfg().run.get('needs_order') or 'oldest'
+        order = cfg().run.get('needs_order') or 'newest'
     except SystemExit:  # outside a repository: the default
-        order = 'oldest'
+        order = 'newest'
     return {'heading': 'Needs you', 'ages': True, 'order': order}
 
 
@@ -2095,7 +2095,7 @@ def age(stamp: str, now) -> str:
     return 'now' if mins < 1 else f'{mins}m' if mins < 60 else f'{mins // 60}h' if mins < 48 * 60 else f'{mins // 1440}d'
 
 
-def in_order(items: list, stamps: dict[str, str], order: str = 'oldest') -> list:
+def in_order(items: list, stamps: dict[str, str], order: str = 'newest') -> list:
     """`items` (asks tuples, id second) in `[run] needs_order`: 'oldest' first (unstamped ones are older still),
     'newest' first, or 'plan' (as given: TODO.md's order). The sort is stable, so equal ages keep plan order."""
     if order == 'plan':

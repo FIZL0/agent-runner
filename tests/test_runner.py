@@ -1821,18 +1821,18 @@ def test_person_waiting(repo: Path):
         now = R.dt.datetime(2026, 11, 19, 15, 0, 0)
         text = R.status_text(False, {}, [], {}, now.timestamp(), waiting=w)
         eq(text.splitlines(), [f'{R.ROOT.name} needs you:',
+                               '  30m  Postgres or SQLite? F4 does not care - reply with your answer [F2]',
+                               '   3h  Needs a deploy key on the server - reply done once it is [F3]',
                                '   5h  Watch a phone for a push when a task lands - reply yes/no [F1]',
                                '    https://x.invalid/howto',
-                               '   3h  Needs a deploy key on the server - reply done once it is [F3]',
-                               '  30m  Postgres or SQLite? F4 does not care - reply with your answer [F2]',
                                'no run is up'],
-           'B27 status: Needs you, oldest first with its age, what is asked and what to reply, no caps label, '
+           'B27 status: Needs you, newest first (F663) with its age, what is asked and what to reply, no caps label, '
            'the link on its own line')
         text = R.since_text([], now, {}, now, waiting=w)[0]
-        check(text.startswith(f'{R.ROOT.name} needs you:\n   5h  Watch a phone') and 'CONFIRM' not in text
+        check(text.startswith(f'{R.ROOT.name} needs you:\n  30m  Postgres or SQLite?') and 'CONFIRM' not in text
               and 'DECIDE' not in text and 'BLOCKED' not in text, 'since: the same', text)
         nc = {'heading': 'Needs you', 'ages': True, 'order': 'oldest'}
-        for order, ids in (('newest', ['F2', 'F3', 'F1']), ('plan', ['F3', 'F2', 'F1'])):
+        for order, ids in (('oldest', ['F1', 'F3', 'F2']), ('newest', ['F2', 'F3', 'F1']), ('plan', ['F3', 'F2', 'F1'])):
             with mock.patch.object(P, 'needs_cfg', lambda: {**nc, 'order': order}):
                 got = re.findall(r'\[(F\d)\]', '\n'.join(R.waiting_text(w, now=now)))
             eq(got, ids, f'B27: [needs] order = "{order}"')
@@ -8158,7 +8158,7 @@ def test_config_trim_c14(tmp: Path):
           'their new keys are')
     c = load('')
     eq((c.run['command_timeout'], c.run['control_idle'], c.run['control_ask'], c.run['needs_order'],
-        c.run['batch_max'], c.run['slot_env'], c.warnings), (3600, '3h', '2h', 'oldest', 16, [], []),
+        c.run['batch_max'], c.run['slot_env'], c.warnings), (3600, '3h', '2h', 'newest', 16, [], []),
        'defaults, and no warning')
     # renamed: the old name warns and its value goes to the new key
     c = load('[run]\ntimeout = 99\n')
