@@ -256,7 +256,7 @@ def test_chats_f128(tmp: Path) -> None:
     fake_repo(tmp)
     page = W.page_html().decode()
     for part in ("count={home:needs,concepts:cn}", 'due=needs||cn;S.menuDot=!!due', "${S.menuDot?'<span class=\"bdot\"></span>':''}",
-                 'title="needs your reply"', "quiet?' quiet':''", '<div class="qline">Quiet</div>', 'data-renform',
+                 'title="needs your reply"', "quiet?' quiet':''", 'data-quietfold', 'data-renform',
                  "outbox('rename_chat',{chat:n,title}", "SEEN_KEY='ar-seen'+(HKEY?':'+HKEY:'')", 'data-rowmenu=', '.crow.quiet .thread{color:'):
         check(part in page, f'the page has {part}')
     ran, token = [], W.web_token()
@@ -476,6 +476,8 @@ S.sel = ['c1', 'c2', 'c4']; drag('c4', 1000); out.three = [shown(), S.sel, sent[
 S.sel = ['c1', 'c2', 'c4']; drag('c1', 0); out.threeBack = shown(); out.threeBackReload = reload();
 { const n = sent.length, r = els.find(x => x.dataset.crow === 'c5'); fire('pointerdown', {target: r, clientY: at_('c5'), pointerType: 'touch'}); fire('pointermove', {clientY: 1000, pointerType: 'touch'}); fire('pointerup', {clientY: 1000, pointerType: 'touch'}); out.swipe = [shown(), sent.length - n] }
 drag('c5', 1000, true); out.held = shown();
+{ els = els.filter(x => !x._c.has('quiet'));  // F664: Quiet folded: only its heading drawn
+  const y = els.findIndex(x => x._c.has('qline')) * 40 + 20; drag('c4', y); out.foldDrop = shown() }
 console.log(JSON.stringify(out));
 """
 
@@ -518,6 +520,7 @@ def test_drag_quiet_f507(tmp: Path) -> None:
     eq((o['threeBack'], o['threeBackReload']), (['c2 c1 c3 c4 c5', 'c6'], ['c2 c1 c3 c4 c5', 'c6']), 'and back out together')
     eq(o['swipe'], [['c2 c1 c3 c4 c5', 'c6'], 0], 'a touch that moves before the hold is a scroll: nothing moves')
     eq(o['held'], ['c1 c2 c3 c4', 'c5 c6'], 'held first, a touch drags it into Quiet')
+    eq(o['foldDrop'], ['c1 c2 c3', 'c4 c5 c6'], 'F664: dropped on the folded Quiet heading, it goes Quiet')
 
 
 def test_one_row_f196d(tmp: Path) -> None:
@@ -586,5 +589,43 @@ def test_quiet_chat_feed_b1005(tmp: Path) -> None:
     eq(U.session_sid('c7'), 'sid-live', 'an open chat: the pid file comes first')
 
 
+QUIET_FOLD_DRIVER = r"""
+const fs = require('fs'), src = fs.readFileSync(process.argv[2], 'utf8');
+const fn = name => { const i = src.indexOf('function ' + name + '('); let d = 0, j = src.indexOf('{', i);
+  for (let k = j; k < src.length; k++) { if (src[k] === '{') d++; else if (src[k] === '}' && !--d) return src.slice(i, k + 1) } };
+const kept = {}, store = {get: k => kept[k] || '', set: (k, v) => { if (v) kept[k] = v; else delete kept[k] }}, I = {chev: '<svg/>'};
+eval(fn('quietOpen') + fn('quietFlip') + fn('quietHTML') + ';globalThis.f={quietOpen,quietFlip,quietHTML}');
+const rows = ['a', 'b', 'c'], draw = n => `<div class="crow quiet">${n}</div>`;
+const out = {folded: f.quietHTML(rows, draw, 'qline')};
+f.quietFlip(); out.open = f.quietHTML(rows, draw, 'qline'); out.sec = f.quietHTML(rows, draw, 'sec'); out.kept = kept.quietOpen;
+f.quietFlip(); out.again = f.quietHTML(rows, draw, 'qline'); out.none = f.quietHTML([], draw, 'qline');
+console.log(JSON.stringify(out));
+"""
+
+
+def test_quiet_fold_f664(tmp: Path) -> None:
+    """F664: Quiet starts folded with its count and no rows; one click opens it (rows shown, the chevron turns), kept per
+    browser; the heading keeps class qline so a drop on it still goes Quiet; the click handler flips it."""
+    js = W.page_html().decode()
+    check('data-quietfold' in js and 'quietFlip();render(true)' in js, 'a click on the Quiet heading flips it')
+    if not shutil.which('node'):
+        print('  (no node here: the fold script test is skipped)')
+        return
+    (tmp / 'page.js').write_text(js, encoding='utf-8')
+    (tmp / 'driver.js').write_text(QUIET_FOLD_DRIVER, encoding='utf-8')
+    r = subprocess.run(['node', str(tmp / 'driver.js'), str(tmp / 'page.js')], capture_output=True, text=True, timeout=60)
+    check(r.returncode == 0, 'node runs the fold', r.stderr[-1500:])
+    if r.returncode:
+        return
+    o = json.loads(r.stdout)
+    check('crow' not in o['folded'] and 'Quiet (3)' in o['folded'] and 'aria-expanded="false"' in o['folded'], 'folded: count, no rows', o['folded'])
+    check('class="qline qfold"' in o['folded'], 'the folded heading is still the drop line')
+    eq(o['open'].count('crow quiet'), 3, 'one click shows the rows')
+    check('aria-expanded="true"' in o['open'] and '(3)' not in o['open'], 'open: the chevron turns, no count', o['open'])
+    check('class="sec qfold"' in o['sec'] and 'class="ln"' in o['sec'], 'the chats view heading folds too')
+    eq(o['kept'], '1', 'open is kept in the browser')
+    eq((o['again'], o['none']), (o['folded'], ''), 'a second click folds it; no Quiet chats, no heading')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_quiet_chat_feed_b1005), in_tmp(test_unused_chat_f598), in_tmp(test_one_row_f196d), in_tmp(test_drag_quiet_f507), in_tmp(test_delete_at_once_b876), in_tmp(test_delete_chats_f118), in_tmp(test_card_chat_b139), in_tmp(test_row_buttons_f187), in_tmp(test_rename_cancel_f446), in_tmp(test_chats_f128), in_tmp(test_quiet_stays_b193), in_tmp(test_needs_drop_chat_f110), in_tmp(test_drop_confirm_id_b191)]))
+    raise SystemExit(report([in_tmp(test_quiet_fold_f664), in_tmp(test_quiet_chat_feed_b1005), in_tmp(test_unused_chat_f598), in_tmp(test_one_row_f196d), in_tmp(test_drag_quiet_f507), in_tmp(test_delete_at_once_b876), in_tmp(test_delete_chats_f118), in_tmp(test_card_chat_b139), in_tmp(test_row_buttons_f187), in_tmp(test_rename_cancel_f446), in_tmp(test_chats_f128), in_tmp(test_quiet_stays_b193), in_tmp(test_needs_drop_chat_f110), in_tmp(test_drop_confirm_id_b191)]))
