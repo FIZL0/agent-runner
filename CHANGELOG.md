@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a card waiting for your OK on a concept page frames that page, and lazy mode shows no [h/l] inside Needs you cards (B1029)
 - Fixed: Needs you items of any kind (Check this, waiting) frame their page's local copy instead of linking to claude.ai (B1018)
 - Fixed: a chat's question answered in words (or via About your question) closes its card and leaves Needs you (B1019)
 - Fixed: a chat's question popup no longer shows a question just answered in that chat, nor stray [h/l] labels (B1015)

@@ -79,6 +79,8 @@ def test_page_frame_any_label_b1018(tmp: Path) -> None:
     eq(U.concept_frame({'label': 'BLOCKED', 'id': 'F686', 'url': '',
                         'what': 'waiting for your OK on https://h.ts.net:8771/p/agent-runner/concept/chat1600bbdd7?t=x'}),
        'concept/chat1600bbdd7', 'a url in its words')
+    css = (Path(U.__file__).parent / 'page' / '189-lazy.css').read_text(encoding='utf-8')
+    check('.need [role="group"]::before{content:none}' in css, 'no [h/l] key hint inside a Needs you card (B979)')
     eq(U.concept_frame({'label': 'CONFIRM', 'id': 'B1', 'url': 'https://claude.ai/public/artifacts/zzz'}), '', 'no copy: no frame')
     eq(U.concept_frame({'label': 'BLOCKED', 'id': 'B2', 'url': 'https://x/concept/nothere'}), '', 'no such copy: no frame')
 

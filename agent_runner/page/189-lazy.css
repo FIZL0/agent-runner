@@ -43,4 +43,6 @@
   :root.lazy .main:has(.worksecs) .top [data-about="new"]::before{content:'[n]';color:var(--muted);margin-right:var(--s1)}
   :root.lazy [data-new]::before{content:'[c]';color:var(--muted);margin-right:var(--s1)}
   :root.lazy .main [role="group"]:not(.qcard):not(.optrows):has([aria-pressed="true"])::before{content:'[h/l]';color:var(--muted);margin-right:var(--s1);align-self:center}
+  /* B1029: no key hint inside a Needs you card's option group (B979: no key hints in a card) */
+  :root.lazy .main .need [role="group"]::before{content:none}
 }
