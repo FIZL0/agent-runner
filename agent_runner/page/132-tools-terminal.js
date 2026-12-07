@@ -114,7 +114,7 @@ async function termClick(x){
   if(tool==='termhide'){termEndAll();closeSheet();return loadTools()}
   if(tool==='termmod'){a.mod=a.mod===x.dataset.m?'':x.dataset.m;termModDraw();const X=termX();if(X)X.focus();else{const el=$('termin');if(el)el.focus({preventScroll:true})}return}
   if(tool==='termkey')return termSend(termMod(TERM_KEYS[+x.dataset.i][1]));
-  if(tool==='termenter'){const el=$('termin');const v=el?el.value:'';if(el)el.value='';return termSend(termMod(v)+'\n')}
+  if(tool==='termenter'){const el=$('termin');const v=el?el.value:'';if(el)el.value='';return termSend((v.length===1?termMod(v):v)+'\n')}
   if(tool==='termcopy'){try{const X=termX(),t=termOn();await navigator.clipboard.writeText(String(getSelection()||'')||(X&&X.getSelection())||(t&&t.text)||'');termSaid('Copied.')}catch(e){termSaid('Copy is not allowed here: hold the text to select it.')}return}
   if(tool==='termpaste'){try{const v=await navigator.clipboard.readText();const X=termX();if(X){X.paste(v);X.focus();return}const el=$('termin');if(el){el.value+=v;el.focus()}}catch(e){termSaid('Paste is not allowed here: hold the terminal and paste.')}return}
 }
