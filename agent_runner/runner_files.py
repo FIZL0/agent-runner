@@ -32,8 +32,8 @@ def keep_notes_ignored(root: Path, prefix: str) -> bool:
     """Add `/<prefix>` to the clone's info/exclude unless git ignores it already. True when it added it."""
     if not prefix or str(root) in _IGNORED:
         return False
-    _IGNORED.add(str(root))
     if not _git(root, 'check-ignore', '-q', '--no-index', prefix + 'x').returncode:
+        _IGNORED.add(str(root))
         return False
     r = _git(root, 'rev-parse', '--git-common-dir')
     if r.returncode:
@@ -45,7 +45,18 @@ def keep_notes_ignored(root: Path, prefix: str) -> bool:
         ex.write_text(old + ('' if not old or old.endswith('\n') else '\n') + f'/{prefix}\n', encoding='utf-8')
     except OSError:
         return False
+    _IGNORED.add(str(root))
     return True
+
+
+def named(at: Path, ref: str, files, prefix: str) -> str:
+    """B1007: for a STOPPED line, the runner files among `files` and the task whose commit on `ref` added each."""
+    out = []
+    for f in under(files, prefix)[:3]:
+        subj = _git(at, 'log', '-1', '--diff-filter=A', '--format=%s', ref, '--', f).stdout.strip()
+        tid = subj.split(':', 1)[0].split()[0] if subj else ''
+        out.append(f'{f} (the runner\'s own file' + (f', committed by {tid})' if tid else ')'))
+    return ('; ' + ', '.join(out)) if out else ''
 
 
 def staged(cwd: Path, prefix: str) -> list[str]:
@@ -71,8 +82,10 @@ def merge_around(at: Path, files: list[str], merge) -> bool:
             aside.append((p, q))
     try:
         ok = merge()
-        if ok and files and not _git(at, 'rm', '-q', '--cached', '--ignore-unmatch', '--', *files).returncode:
-            if _git(at, 'diff', '--cached', '--quiet').returncode:
+        open_merge = not _git(at, 'rev-parse', '-q', '--verify', 'MERGE_HEAD').returncode
+        if (ok or open_merge) and files:  # a conflicted merge leaves them out too, so the copies go back untracked
+            _git(at, 'rm', '-q', '--cached', '--ignore-unmatch', '--', *files)
+            if ok and _git(at, 'diff', '--cached', '--quiet').returncode:
                 _git(at, 'commit', '-q', '-m', f'drop the runner\'s own files a task branch carried: {", ".join(files[:6])}')
         return ok
     finally:

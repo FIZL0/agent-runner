@@ -309,10 +309,10 @@ def record(a, c) -> int:
         print(f'git reset failed on {", ".join(own)}', file=sys.stderr)
         return untick()
     from agent_runner import runner_files as RF  # B1007: the runner's notes files never go in a task's commit
+    RF.keep_notes_ignored(Path(g('rev-parse', '--show-toplevel').stdout.strip() or cwd), RF.notes_prefix(c))
     if (mine := RF.staged(cwd, RF.notes_prefix(c))) and \
             not g('reset', '-q', '--', *(f':(top,literal){f}' for f in mine)).returncode:
         print(f'left out the runner\'s own file(s) under [run] notes: {", ".join(mine[:6])}')
-        RF.keep_notes_ignored(Path(g('rev-parse', '--show-toplevel').stdout.strip() or cwd), RF.notes_prefix(c))
     if back := keep_plan(a.id, c):  # B999a
         print(f'put back in {c.todo.name} from HEAD (the staged plan had lost them): {", ".join(back)}')
     if not g('diff', '--cached', '--quiet').returncode:

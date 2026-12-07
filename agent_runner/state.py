@@ -56,6 +56,8 @@ def init(root=None) -> Config:
     share(ROOT=ROOT, C=C, SLOTS_DIR=SLOTS_DIR)
     if not C.plan_external:  # the task list merges by task, in every merge of this repository
         P.install_driver(ROOT, [plan_rel('TODO.md'), plan_rel('DONE.md')])
+    from agent_runner import runner_files  # B1007: git ignores [run] notes from the start of a run
+    runner_files.keep_notes_ignored(ROOT, runner_files.notes_prefix(C))
     return C
 
 

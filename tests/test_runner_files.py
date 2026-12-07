@@ -54,6 +54,8 @@ def test_land(repo: Path):
     eq((repo / '.runner/fetched-claims').read_text(encoding='utf-8'), 'the live copy\n', 'live copy kept')
     eq(git(repo, 'ls-files', '.runner'), '', 'the runner file is not tracked on main')
     eq(alarms, [], 'no alarm about edits')
+    eq(RF.named(repo, 'task/D4', ['.runner/fetched-claims', 'a.py'], '.runner/'),
+       '; .runner/fetched-claims (the runner\'s own file, committed by D4)', 'a STOPPED line names the file and task')
     eq(subprocess.run(['git', 'check-ignore', '-q', '.runner/x'], cwd=repo).returncode, 0, '.runner/ is now ignored')
 
 

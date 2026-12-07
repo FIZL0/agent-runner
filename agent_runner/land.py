@@ -258,7 +258,7 @@ def land(tid: str, branch: str, merged: str) -> str | None:
         if C.land_edited == 'wip' and not C.project and time.time() - t0 > LAND_WAIT_WIP and move_edits_aside(tid):
             continue
         if time.time() - t0 > LAND_WAIT:
-            return f'{EDITED} to files the merge changes'
+            return f'{EDITED} to files the merge changes' + RF.named(at, ref, edited(), pre)
         if not said:
             mine = edited()
             files = sorted(mine & set(git('diff', '--name-only', 'HEAD', ref).stdout.split())) or sorted(mine)
@@ -267,9 +267,7 @@ def land(tid: str, branch: str, merged: str) -> str | None:
             alarm(f'{tid} cannot land: uncommitted edits in {ROOT.name}',
                   f'{tid} is tested and waits to land on {branch}, but the main checkout ({ROOT}) has uncommitted '
                   f'edits to {", ".join(files[:6])}{more}, which the merge changes. Commit them, or move them to a '
-                  f'branch, and it lands within a minute. {here_hint()}' +
-                  (f' {", ".join(own)} is the runner\'s own file, which {tid}\'s branch committed.'
-                   if (own := RF.under(files, pre)) else ''))
+                  f'branch, and it lands within a minute. {here_hint()}' + RF.named(at, ref, files, pre))
         freeze.pause(10)
     if git('rev-parse', '--verify', '-q', 'MERGE_HEAD').returncode == 0:
         files = git('diff', '--name-only', '--diff-filter=U').stdout.split()

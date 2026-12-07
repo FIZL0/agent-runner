@@ -14,7 +14,11 @@ What I did:
 Prevention is via `.git/info/exclude` (local, no commit in the project), not `.gitignore`: changing a project's
 tracked file from the runner would be a surprise commit.
 
-**Not verified**: a conflict merge in land() while carrying a runner file (the joined path) keeps the file in that
-merge commit; not tested. A [run] notes outside the repo is skipped (nothing to drop).
+**Not verified**: a conflicted merge in land() while carrying a runner file: merge_around unstages the file there
+too, but no test drives that path. A [run] notes outside the repo is skipped (nothing to drop).
+
+Review fixes: the run's init and every `done` now make the notes folder ignored (not only after a stray file);
+the "cannot land" alarm and the STOPPED why name the runner file and the task whose commit added it (`named`).
+Note: one land.py edit went through a python heredoc by mistake; the diff was checked by hand.
 
 Next: none.
