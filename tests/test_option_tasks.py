@@ -52,4 +52,22 @@ told = O.take_notes('c3', root)
 check(len(told) == 1 and 'Option B' in told[0], "the answered concept files nothing; the chat hears its answer")
 O.concept_asks('c3', qs, todo, done, lambda t, x: notes.append((t, x)), root)
 check(O.take_notes('c3', root) == [], 'told once')
+
+print('B1022: found by the needs item id, or by normalized wording, when the saved wording differs from the shown')
+r2 = Path(tempfile.mkdtemp())
+O.store('Should the demo app keep its old "login" page?', {'Yes (recommended)': [['F', 'keep it']], 'No': []},
+        'by-item', r2, item='F77')
+shown = 'Demo app: keep the old login page, or drop it? [Yes / No]'
+check(O.counts(shown, r2, item='F77') == {'Yes': 1}, 'counts by the item id, shown option names')
+added = []
+check(len(O.queue(shown, 'Yes', r2, added.append, item='F77')) == 1 and added == [['F', 'keep it']],
+      'a tap on the shown option queues its task')
+check(O.queue(shown, 'Yes', r2, added.append, item='F77') == [], 'once')
+check(O.drop(shown, r2, item='F77') == 1, 'dropped by the item id')
+r3 = Path(tempfile.mkdtemp())
+(r3 / 'old.json').write_text('{"question": "Should the demo app keep its old \\u201clogin\\u201d page?",'
+                             ' "options": {"Yes (recommended)": [["F", "keep it"]]}}')
+added = []
+check(len(O.queue('Should the demo app keep its old "login" page ?  [Yes / No]', 'Yes', r3, added.append)) == 1,
+      'an old file without an item id: found by normalized wording and option')
 raise SystemExit(1 if FAILED else 0)

@@ -28,46 +28,87 @@ def _key(question: str) -> str:
     return ' '.join(q.split()).casefold()
 
 
-def _files(question: str, root=None) -> list[tuple[Path, dict]]:
-    d, k, out = _dir(root), _key(question), []
-    if not k or not d.is_dir():
-        return out
+def _loose(text: str) -> str:
+    """B1022: wording with quotes, punctuation, a trailing '(recommended)' and case left out, so a saved question or
+    option still matches the one shown when only such details differ."""
+    t = re.sub(r'\(\s*recommended\s*\)\s*$', '', _key(text))
+    return ' '.join(re.sub(r'[^\w\s]', ' ', t).split())
+
+
+def _files(question: str, root=None, item: str = '') -> list[tuple[Path, dict]]:
+    """The files stored for `question`. B1022: those saved for needs item `item` first, whatever their wording; else
+    those whose question matches the shown one exactly, else by normalized wording (old files have no item id)."""
+    d, k = _dir(root), _key(question)
+    if not (k or item) or not d.is_dir():
+        return []
+    rows = []
     for p in sorted(d.glob('*.json')):
         try:
             data = json.loads(p.read_text())
         except (OSError, ValueError):
             continue
-        if isinstance(data, dict) and _key(data.get('question', '')) == k:
-            out.append((p, data))
-    return out
+        if isinstance(data, dict):
+            rows.append((p, data))
+    if item and (out := [r for r in rows if str(r[1].get('item') or '') == item]):
+        return out
+    if not k:
+        return []
+    if out := [r for r in rows if _key(r[1].get('question', '')) == k]:
+        return out
+    lk = _loose(question)
+    return [r for r in rows if lk and _loose(r[1].get('question', '')) == lk]
 
 
-def store(question: str, options: dict, name: str, root=None) -> Path:
+def store(question: str, options: dict, name: str, root=None, item: str = '') -> Path:
     """Write `options` {option: [plan add arguments, ...]} for `question` as file `name`; what was stored for the
-    question before is replaced."""
-    drop(question, root)
+    question before is replaced. B1022: `item` the needs item id it answers, when known, which finds it first."""
+    drop(question, root, item=item)
     p = _dir(root) / (re.sub(r'[^\w.-]', '-', name) + '.json')
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps({'question': question, 'options': options}, indent=1))
+    p.write_text(json.dumps({'question': question, 'options': options, **({'item': item} if item else {})}, indent=1))
     return p
 
 
-def stored(question: str, root=None) -> dict[str, list[list[str]]]:
-    """{option: its tasks} stored for `question` (of several files, the newest); {} for none, or once queued."""
+def stored(question: str, root=None, item: str = '') -> dict[str, list[list[str]]]:
+    """{option: its tasks} stored for `question` (of several files, the newest); {} for none, or once queued.
+    B1022: an option saved in other wording is named as shown when `question`'s bracket shows it."""
     out: dict = {}
-    files = sorted(_files(question, root), key=lambda f: f[0].stat().st_mtime)
+    files = sorted(_files(question, root, item), key=lambda f: f[0].stat().st_mtime)
     for p, data in files[-1:]:
         if data.get('queued') or _claimed(p):
             return {}
         for opt, tasks in (data.get('options') or {}).items():
             if isinstance(tasks, list):
                 out[str(opt)] = [[str(a) for a in t] for t in tasks if isinstance(t, list) and t]
+    shown = _shown_options(question)
+    for o in list(out):
+        bare = re.sub(r'\s*\(\s*recommended\s*\)\s*$', '', o, flags=re.I)
+        if bare != o and bare not in out:  # B1022: buttons show the name without its '(recommended)'
+            out[bare] = out.pop(o)
+            o = bare
+        same = [s for s in shown if _loose(s) == _loose(o)]
+        if same and same[0] != o and same[0] not in out:
+            out[same[0]] = out.pop(o)
     return out
 
 
-def counts(question: str, root=None) -> dict[str, int]:
+def _shown_options(question: str) -> list[str]:
+    """B1022: the option names in the question's bracket, '[A (recommended) / B]', as shown on the buttons."""
+    m = re.search(r'\[([^\]]*)\]\s*$', str(question or '').strip())
+    names = [re.sub(r'\s*\(\s*recommended\s*\)\s*$', '', x.strip(), flags=re.I) for x in m.group(1).split(' / ')] if m else []
+    return [n for n in names if n]
+
+
+def _option(opts: dict, option: str):
+    """B1022: `option`'s tasks in `opts`, by its name, else by its normalized wording."""
+    if option in opts:
+        return opts[option]
+    return next((t for o, t in opts.items() if _loose(o) == _loose(option)), None)
+
+
+def counts(question: str, root=None, item: str = '') -> dict[str, int]:
     """{option: how many tasks it queues}, options with tasks only."""
-    return {o: len(t) for o, t in stored(question, root).items() if t}
+    return {o: len(t) for o, t in stored(question, root, item).items() if t}
 
 
 def _plan_add(args: list[str]) -> str:
@@ -124,15 +165,15 @@ def with_notes(chat: str, text: str, root=None) -> str:
     return '\n'.join(['(' + n + ')' for n in notes] + [text]) if notes else text
 
 
-def queue(question: str, option: str, root=None, add=_plan_add) -> list[list[str]]:
+def queue(question: str, option: str, root=None, add=_plan_add, item: str = '') -> list[list[str]]:
     """Queue `option`'s tasks of `question` once: each file is claimed first by creating its claim file, which only one
     call can, so a second call (a double tap, at once or later) adds nothing. The tasks queued; [] when none were
     stored, or they were queued already. A task `add` refuses does not stop the rest."""
-    tasks = stored(question, root).get(option) or []
+    tasks = _option(stored(question, root, item), option) or []
     if not tasks:
         return []
     claimed = False
-    for p, _data in _files(question, root):
+    for p, _data in _files(question, root, item):
         if _claim(p).exists() and not _claimed(p):  # B1008: an earlier question's claim under the same name
             _claim(p).unlink(missing_ok=True)
         try:
@@ -148,11 +189,11 @@ def queue(question: str, option: str, root=None, add=_plan_add) -> list[list[str
     return tasks
 
 
-def queued_already(question: str, root=None) -> bool:
+def queued_already(question: str, root=None, item: str = '') -> bool:
     """B925: True when an option's tasks of `question` were queued with a tap (its newest file claimed): that
     question is answered, though the chat's transcript still ends on it."""
     try:
-        files = sorted(_files(question, root), key=lambda f: f[0].stat().st_mtime)
+        files = sorted(_files(question, root, item), key=lambda f: f[0].stat().st_mtime)
     except OSError:
         return False
     return any(data.get('queued') or _claimed(p) for p, data in files[-1:])
@@ -171,10 +212,10 @@ def _claimed(p: Path) -> bool:
         return False
 
 
-def drop(question: str, root=None) -> int:
+def drop(question: str, root=None, item: str = '') -> int:
     """Remove what is stored for `question`, once it is answered or replaced; how many files went."""
     n = 0
-    for p, _data in _files(question, root):
+    for p, _data in _files(question, root, item):
         p.unlink(missing_ok=True)
         _claim(p).unlink(missing_ok=True)
         n += 1

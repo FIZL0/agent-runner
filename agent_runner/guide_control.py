@@ -31,7 +31,7 @@ instead of holding it up? [Yes (recommended) / No]`, any link after the bracket:
 One DECIDE per question (two choices crossed in one bracket are two): several questions may end one answer,
 one DECIDE line each, each filed under Needs you and answered on its own.
 Always store tasks of any DECIDE option that queues work, so a tap queues them: write a file under
-`.runner/option-tasks/` of the main checkout, `{{"question": <the question>, "options": {{<option>: [[<plan add arguments>], …]}}}}`. """ + GLOSSARY + """
+`.runner/option-tasks/` of the main checkout, `{{"question": <the question>, "options": {{<option>: [[<plan add arguments>], …]}}}}` (add `"item": <its Needs you item id>` once known). """ + GLOSSARY + """
 
 **Guide pages.** `{cmd}` is the runner: a bare runner command below (`plan …`, `status`, `guide …`) means
 `{cmd} <that command>`. The longer

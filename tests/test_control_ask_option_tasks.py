@@ -71,5 +71,16 @@ def test_old_claim(w: World) -> None:
     eq((CQ.tapped(a['question']), O.queue(Q, NAMES[1], add=added.append)), (True, []), 'then it is tapped, once only')
 
 
+def test_other_wording(w: World) -> None:
+    """B1022: the session saved its question and options in other wording than the DECIDE shows: a tap still queues."""
+    d = S.C.notes(O.DIR, 'x').parent
+    (d / 'starter-sizes.json').write_text(json.dumps({'question': Q.replace('Ashley-sized,', '“Ashley-sized” —').upper(),
+                                                      'options': {NAMES[0] + ' (recommended)': [['D', 'Guide']]}}))
+    a = CQ.ask(w.rows)
+    eq(O.counts(a['question']), {NAMES[0]: 1}, 'counted under the shown option name')
+    added = []
+    eq(len(O.queue(a['question'], NAMES[0], add=added.append)), 1, 'a tap on the shown option queues its task')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([world(f) for f in (test_card, test_filed, test_old_claim)]))
+    raise SystemExit(report([world(f) for f in (test_card, test_filed, test_old_claim, test_other_wording)]))

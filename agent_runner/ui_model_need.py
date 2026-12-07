@@ -304,7 +304,7 @@ def option_counts(row: dict) -> dict[str, int]:
         return {}
     try:
         from agent_runner import option_tasks
-        return option_tasks.counts(row['what'])
+        return option_tasks.counts(row['what'], item=str(row.get('id') or ''))  # B1022: by item id first
     except Exception:  # noqa: BLE001 - no notes readable: plain answers
         return {}
 
@@ -337,12 +337,12 @@ def answer(tid: str, text: str, button: bool = False, note: str = '') -> dict:  
     if not q or not option_counts(row).get(text):
         return _answer_sends(tid, text, button, note)
     from agent_runner import option_tasks
-    queued = option_tasks.queue(q, text)
+    queued = option_tasks.queue(q, text, item=tid)  # B1022
     if not queued:  # queued already by another press: the item settles as it would anyway
         return _answer_sends(tid, text, button, note)
     words = f'its {_tasks_words(len(queued))} are queued already; do not file them again'
     r = _answer_sends(tid, text, button, f'{note.strip()} ({words})' if note.strip() else words)
-    option_tasks.drop(q)
+    option_tasks.drop(q, item=tid)
     r['queued'] = len(queued)
     if r.get('ok'):
         r['said'] = f'{text}: {_tasks_words(len(queued))} queued'
