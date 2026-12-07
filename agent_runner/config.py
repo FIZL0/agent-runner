@@ -371,7 +371,8 @@ def apply_mode(raw: dict, warnings: list | None = None) -> dict:
         return out
     for table, keys in MODES[mode].items():
         given = out.get(table, {}) if isinstance(out.get(table), dict) else {}
-        out[table] = {**keys, **given}
+        out[table] = {**keys, **given, **{k: {**v, **given[k]} for k, v in keys.items()  # a table like sizes: by key
+                                          if isinstance(v, dict) and isinstance(given.get(k), dict)}}
     return out
 
 
