@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: docs/STYLE.md is a short index; the rules live in one file per area under docs/style/. (D18)
 - Fixed: a task whose work already landed (its done ran, or its commits are on the main branch) is ticked instead of blocked for ending with no commits (B1020)
 - Fixed: tapping a DECIDE option queues its stored tasks even when the saved question or option wording differs from what is shown; stored tasks are found by the Needs you item id first, then by normalized wording (B1022)
 - Changed: a rules file under 4 KB goes into a session's brief whole, so the session need not read it (F684)
