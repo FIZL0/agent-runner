@@ -5,3 +5,4 @@
 - Tried: `wait_for` default `limit=LOAD_WAIT` bound at definition, so the test's shortened wait was ignored; now read at call time.
 
 **Not verified**: none (chromium is on this machine; the test ran it).
+- Gate failed once in tests/test_web_work_swipe.py: removing its temp folder raced chromium's children still writing the profile; tests/_web.py in_tmp now ignores cleanup errors (as shot.py already does).
