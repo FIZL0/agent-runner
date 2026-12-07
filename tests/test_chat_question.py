@@ -246,7 +246,19 @@ def test_passed_by_b965(tmp: Path) -> None:
     eq(Q.passed_by([you('hi'), say(ASK), you('yes, go')]), [], 'a yes answers it')
 
 
+def test_concept_page_b1010(tmp: Path) -> None:
+    """A DECIDE naming a K item filed with only a claude.ai page (no local copy) and no link: its card has that page."""
+    from agent_runner import plan as P
+    fake_run(tmp)
+    todo, done = P.ensure()
+    Path(done).write_text('# DONE\n\n- [x] **K23** concept: court looks; concept page: https://claude.ai/public/artifacts/abc\n',
+                          encoding='utf-8')
+    a = Q.ask([say('DECIDE: Which court look for K23? [Clay (recommended) / Grass]')])
+    eq((a.get('page'), a.get('concept')), ('https://claude.ai/public/artifacts/abc', 'K23'), 'the filed page, linked')
+    eq('page' in Q.ask([say('DECIDE: Which court look for K99? [Clay / Grass]')]), False, 'an unknown K item: no page')
+
+
 if __name__ == '__main__':
     raise SystemExit(report([in_tmp(test_options), in_tmp(test_whole_b840), in_tmp(test_none), in_tmp(test_subagent), in_tmp(test_live),
                              in_tmp(test_about), in_tmp(test_about_live), in_tmp(test_about_words), in_tmp(test_after_named_b891), in_tmp(test_option_tap_b925),
-                             in_tmp(test_passed_by_b965)]))
+                             in_tmp(test_passed_by_b965), in_tmp(test_concept_page_b1010)]))
