@@ -1066,7 +1066,7 @@ def alone_flag(rest: list[str]) -> tuple[list[str], bool | None]:
 
 def ui_flag(rest: list[str]) -> tuple[list[str], bool | None]:
     """F677: `plan add`/`edit` arguments without `--ui`/`--no-ui`, and what they asked: True, False or None.
-    `--ui` marks a task that changes the interface (it needs screenshots): ` | ui: yes` on its line."""
+    `--ui` marks a task that changes the interface (a restyle holds it): ` | ui: yes` on its line."""
     flag = None
     for a in rest:
         if a in ('--ui', '--no-ui'):
@@ -3227,7 +3227,7 @@ def _p_edit(a, x):
         return 2
     if kind is None and not (text.strip() or keyed or pri or solo is not None or ui is not None):
         print(f'{PROG} edit <ID> "new text" [--files A,B] [--after X,Y] [--test T] [--journal D] [--model M] '
-              '[--needs TOOL] [--pri LEVEL] [--alone | --no-alone] [--kind LETTER]',
+              '[--needs TOOL] [--pri LEVEL] [--alone | --no-alone] [--ui | --no-ui] [--kind LETTER]',
               file=sys.stderr)
         return 2
     if why := _needs_wrong(text + keyed):  # F168
