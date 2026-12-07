@@ -10,16 +10,19 @@ DEVICE, EVERYONE = 'device', 'everyone'  # a home: saved in runner.local.toml at
 
 # (group, heading, where it is drawn, what the heading says of its home): 'page' on the page itself, 'advanced' behind
 # Advanced, 'file' behind Project file (F448b: edited there too)
+# F681 (concept K43, option A with B's Basics card): grouped by what a setting changes, in the order a person looks
+# for it; Upkeep is behind its fold ('advanced'). WORDS' own first field is the group a key had before; `_GROUP_OF`
+# places it now, and `home` keeps where it saved before (`_OLD_HOME`)
 GROUPS: tuple[tuple[str, str, str, str], ...] = (
-    ('speed', 'Speed and limits', 'page', DEVICE),
-    ('landing', 'Landing work', 'page', EVERYONE),
+    ('basics', 'Basics', 'page', EVERYONE),
+    ('pace', 'Pace and cost', 'page', DEVICE),
+    ('checks', 'Checks', 'page', EVERYONE),
+    ('shipping', 'Shipping', 'page', EVERYONE),
     ('models', 'Models', 'page', EVERYONE),
     ('chats', 'Chats', 'page', DEVICE),
-    ('machine', 'Disk and memory', 'advanced', DEVICE),
-    ('look', 'This machine', 'advanced', DEVICE),
-    ('merge', 'Merging and tests', 'advanced', EVERYONE),
-    ('work', 'Tasks and sessions', 'advanced', EVERYONE),
-    ('roles', 'More models', 'advanced', EVERYONE),
+    ('inbox', 'Inbox', 'page', EVERYONE),
+    ('look', 'This device', 'page', DEVICE),
+    ('upkeep', 'Upkeep', 'advanced', EVERYONE),
     ('commands', 'Commands', 'file', EVERYONE),
     ('files', 'Files and folders', 'file', EVERYONE),
     ('patterns', 'Patterns', 'file', EVERYONE),
@@ -27,6 +30,122 @@ GROUPS: tuple[tuple[str, str, str, str], ...] = (
 )
 _WHERE = {g: where for g, _, where, _ in GROUPS}
 _HOME = {g: home for g, _, _, home in GROUPS}
+# the homes of the groups WORDS names (before F681): a key saves where it did
+_OLD_HOME = {'speed': DEVICE, 'landing': EVERYONE, 'models': EVERYONE, 'chats': DEVICE, 'machine': DEVICE, 'look': DEVICE,
+             'merge': EVERYONE, 'work': EVERYONE, 'roles': EVERYONE, 'commands': EVERYONE, 'files': EVERYONE,
+             'patterns': EVERYONE, 'rules': EVERYONE}
+# F681: the group a key is drawn in, in page order; a key not named stays in its WORDS group (the Project file's)
+_GROUP_OF: dict[str, str] = {k: g for g, ks in (
+    ('basics', 'run.slots run.approve run.review models.control'),
+    ('pace', 'run.usage_limits run.weekly_max run.session_max run.task_tokens run.task_usd run.task_size run.combine_tasks'),
+    ('checks', 'run.review_min_lines models.review run.full_every_hours'),
+    ('shipping', 'run.approve_wait run.approve_batch run.approve_diff_lines git.push_merge git.no_push git.pr git.pr_reviewer '
+                 'git.pr_queue git.pr_max run.releases run.auto_release git.land_edited git.master_branch'),
+    ('models', 'models.provider models.sizes models.code models.fix models.fallback models.docs models.feed '
+               'models.tiers models.local'),
+    ('chats', 'run.remote run.remote_slots run.silent run.control run.control_idle run.control_ask ui.chat_quiet run.grill '
+              'run.questionnaires run.voice_learn'),
+    ('inbox', 'run.ci_watch run.issues_watch run.issues_trust run.linear_watch run.todo_watch run.todo_watch_trust run.needs_order'),
+    ('look', 'run.web run.web_port run.web_open run.web_https ui.trusted_networks ui.theme run.auto_upgrade run.install_skill '
+             'run.agent run.engine'),
+    ('upkeep', 'run.slot_max_gb run.min_free_gb run.proc_max_gb run.min_free_mem_gb run.sparse run.sparse_always '
+               'run.batch_max run.max_unmerged run.fix_merges run.fix_ahead_max run.repair_merges run.command_timeout '
+               'run.split_files run.auto_audit models.audit run.audit_tokens run.audit_lenses run.context_warn run.lean '
+               'run.slot_memory plan.lessons run.include_task_id_in_commit run.rules_pointer plan.need_files plan.context_kb '
+               'models.kinds'),  # the kinds' rows pick it in Models; its whole table is here
+) for k in ks.split()}
+# F681: the hint on a row, at most 6 words; the description shows once the row is open. A key not named shows its description
+HINTS: dict[str, str] = {
+    'run.slots': 'More is faster, uses more',
+    'run.approve': 'Nothing pushed until you OK',
+    'run.review': 'A second agent checks it',
+    'models.control': 'Stronger answers, uses more',
+    'run.usage_limits': 'Read and show your usage',
+    'run.weekly_max': 'New tasks wait above it',
+    'run.session_max': 'New tasks wait above it',
+    'run.task_tokens': 'Stops a runaway task',
+    'run.task_usd': 'Stops a costly task',
+    'run.task_size': 'Big tasks split into parts',
+    'run.combine_tasks': 'One session per busy file',
+    'run.review_min_lines': 'Small changes go unreviewed',
+    'models.review': 'A cheaper one finds less',
+    'run.full_every_hours': 'After quick tests, test everything',
+    'run.approve_wait': 'Groups related work together',
+    'run.approve_batch': 'Ask sooner at this many',
+    'run.approve_diff_lines': 'Diff shown on Review',
+    'git.push_merge': 'Push after each good merge',
+    'git.no_push': 'Nothing ever leaves this machine',
+    'git.pr': 'You merge on GitHub',
+    'git.pr_reviewer': 'Who reviews each pull request',
+    'git.pr_queue': "Use GitHub's merge queue",
+    'git.pr_max': 'Tasks wait at this many',
+    'run.releases': 'Show and queue releases',
+    'run.auto_release': 'Queue releases by themselves',
+    'git.land_edited': 'When your edits block landing',
+    'git.master_branch': 'Where finished work lands',
+    'models.provider': 'Where your models run',
+    'models.sizes': 'By simple or complex',
+    'models.code': 'Tasks of no other kind',
+    'models.fix': 'Fixes conflicts and merges',
+    'models.fallback': 'Models used at a limit',
+    'models.docs': 'Writes docs and changelog lines',
+    'models.feed': 'Publishes the page copy',
+    'models.tiers': 'Names on other providers',
+    'models.local': 'Models on your own network',
+    'run.remote': 'Chats in the Claude apps',
+    'run.remote_slots': 'Slots in the Claude apps',
+    'run.silent': 'Only the first alert',
+    'run.control': 'Bring cut-off chats back',
+    'run.control_idle': 'Closed, words kept',
+    'run.control_ask': 'Question moves to Needs you',
+    'ui.chat_quiet': 'Moves down in Chats',
+    'run.grill': 'Rounds of questions first',
+    'run.questionnaires': 'Choices as a page',
+    'run.voice_learn': 'Offer wording rules to keep',
+    'run.ci_watch': 'Failed checks become bugs',
+    'run.issues_watch': 'New issues become tasks',
+    'run.issues_trust': 'Check first or do',
+    'run.linear_watch': 'Linear issues become tasks',
+    'run.todo_watch': 'TODO comments become tasks',
+    'run.todo_watch_trust': 'How a comment is taken',
+    'run.needs_order': 'What Needs you shows first',
+    'run.web': 'Serve this page',
+    'run.web_port': 'The page’s port',
+    'run.web_open': 'Who can reach the page',
+    'run.web_https': 'An https address',
+    'ui.trusted_networks': 'Where no key is needed',
+    'ui.theme': 'Light or dark terminal',
+    'run.auto_upgrade': 'Install new versions, restart',
+    'run.install_skill': 'Your sessions know the run',
+    'run.agent': 'The Claude Code program',
+    'run.engine': 'Terminal or stream',
+    'run.slot_max_gb': 'Bigger loses old builds',
+    'run.min_free_gb': 'Below it, clean and wait',
+    'run.proc_max_gb': 'Bigger processes are ended',
+    'run.min_free_mem_gb': 'Below it, end the biggest',
+    'run.sparse': 'Only the named folders',
+    'run.sparse_always': 'Folders every worktree holds',
+    'run.batch_max': 'Merged and tested together',
+    'run.max_unmerged': 'Slots wait past this many',
+    'run.fix_merges': 'A session fixes conflicts',
+    'run.fix_ahead_max': 'Fixed beside other merges',
+    'run.repair_merges': 'One repair try per merge',
+    'run.command_timeout': 'Then a command has failed',
+    'run.split_files': 'Split files tasks wait on',
+    'run.auto_audit': 'Look for what is stale',
+    'models.audit': 'A cheaper one finds less',
+    'run.audit_tokens': 'Stops a long audit',
+    'run.audit_lenses': 'What else an audit checks',
+    'run.context_warn': 'Tell big sessions to finish',
+    'run.lean': 'Only the tools a task needs',
+    'run.slot_memory': "Keep Claude Code's memories",
+    'plan.lessons': 'Notes for the next task',
+    'run.include_task_id_in_commit': 'Commit titles start with it',
+    'run.rules_pointer': 'One line to the guide',
+    'plan.need_files': 'Refuse tasks without files',
+    'plan.context_kb': 'Warn past this size',
+    'models.kinds': 'The whole table by kind',
+}
 
 # '<table>.<key>': (group, name, description); in the order the page draws them
 WORDS: dict[str, tuple[str, str, str]] = {
@@ -51,7 +170,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'run.linear_watch': ('work', 'Take Linear issues', 'Each new open issue of this Linear team becomes a task, answered when it lands. Off: issues stay in Linear.'),
     'run.issues_trust': ('landing', 'Trust what an issue says', 'Check first: the agent confirms it in the code. Do as written: it is done as asked and the issue closed.'),
     'models.provider': ('models', 'Provider', "Where your models run. Opus, sonnet and haiku become its matching models. A model set as provider:model keeps its own."),
-    'models.control': ('models', 'Chats', 'The model your chats run on. A stronger one answers better and uses more of your limit.'),
+    'models.control': ('models', 'Chat model', 'The model your chats run on. A stronger one answers better and uses more of your limit.'),
     'models.review': ('models', 'Reviews', 'The model that reviews each task. A cheaper one finds less.'),
     'run.remote': ('chats', 'Steer from the Claude apps', 'Your chats show in the Claude apps on your phone. Auto: on when it can work.'),
     'run.remote_slots': ('chats', 'Slots in the Claude apps', 'When I open one: a slot is listed once you open it. Always: every slot has its own entry.'),
@@ -258,7 +377,13 @@ def _of(table: str, key: str) -> tuple[str, str, str]:
 
 
 def group(table: str, key: str) -> str:
-    return _of(table, key)[0]
+    at = f'{table}.{key}'
+    return _GROUP_OF.get(at) or (WORDS[at][0] if at in WORDS else 'upkeep')
+
+
+def hint(table: str, key: str) -> str:
+    """F681: the few words on its row; its description when it has none."""
+    return HINTS.get(f'{table}.{key}') or desc(table, key)
 
 
 def name(table: str, key: str) -> str:
@@ -271,7 +396,7 @@ def desc(table: str, key: str) -> str:
 
 def home(table: str, key: str) -> str:
     """Where a change is saved: DEVICE or EVERYONE."""
-    return _HOMES.get(f'{table}.{key}') or _HOME[group(table, key)]
+    return _HOMES.get(f'{table}.{key}') or _OLD_HOME[_of(table, key)[0]]
 
 
 def parent(table: str, key: str) -> str:
@@ -299,5 +424,9 @@ def warn(table: str, key: str) -> str:
 
 
 def order(table: str, key: str) -> int:
-    """Its place on the page."""
-    return list(WORDS).index(f'{table}.{key}') if f'{table}.{key}' in WORDS else len(WORDS)
+    """Its place on the page: its group's place, then its own in the group (F681)."""
+    at, gs = f'{table}.{key}', [g[0] for g in GROUPS]
+    if at not in WORDS:
+        return len(gs) * 1000 + len(WORDS)
+    placed = list(_GROUP_OF)
+    return gs.index(group(table, key)) * 1000 + (placed.index(at) if at in _GROUP_OF else list(WORDS).index(at))

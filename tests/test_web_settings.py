@@ -537,7 +537,7 @@ def test_settings_f97(tmp: Path) -> None:
     key_parts = next(x['parts'] for t in CF.settings_snapshot(repo)['tables'] if t['table'] == 'run' for x in t['keys'] if x['key'] == 'auto_release')
     page = W.page_html().decode()
     for part in ('settingsHTML', 'data-setsave="${other}"', 'data-setreset=', 'data-setmore=', 'data-setstep=', 'Find a setting',
-                 "'Advanced'", "'Project file'", 'Ask a chat to change it', 'Restart the run', "outbox('settings_save'"):
+                 "'Upkeep'", "'Project file'", 'Ask a chat to change it', 'Restart the run', "outbox('settings_save'"):
         check(part in page, f'the Settings view has {part}')
     if not shutil.which('node'):
         return
@@ -812,7 +812,7 @@ def test_working_branch_f447a(tmp: Path) -> None:
     """F447a: the working branch is in Landing work under its own name, picked from the snapshot's branches, and the row
     says what Save does, that it waits for a restart, and why a pick cannot be saved."""
     from agent_runner import setting_words as SW
-    eq((SW.group('git', 'master_branch'), SW.name('git', 'master_branch')), ('landing', 'Working branch'), 'its group and name')
+    eq((SW.group('git', 'master_branch'), SW.name('git', 'master_branch')), ('shipping', 'Working branch'), 'its group and name (F681: Shipping)')
     if not shutil.which('node'):
         return
     repo = fake_repo(tmp)
