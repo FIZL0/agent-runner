@@ -236,7 +236,7 @@ def test_mode_keys_on_chat():
     html = re.sub(r'<link rel="stylesheet" href="https[^>]*>', '', W.page_html().decode())
     snap = json.dumps(L.snapshot()).replace('&', '&amp;').replace('"', '&quot;')
     html = html.replace('<head>', '<head>' + L.STUB.replace('<script>', f'<script data-snap="{snap}">', 1), 1).replace('</body>', BAR_DRIVER + '</body>', 1)
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         f = Path(tmp) / 'bar.html'
         f.write_text(html, encoding='utf-8')
         r = subprocess.run([chrome, '--headless', '--no-sandbox', '--disable-gpu', '--window-size=1400,800', f'--user-data-dir={tmp}/chrome',
@@ -323,7 +323,7 @@ def test_ui_sheet_opens():
     snap = json.dumps(L.snapshot()).replace('&', '&amp;').replace('"', '&quot;')
     html = html.replace('<head>', '<head>' + L.STUB.replace('<script>', f'<script data-snap="{snap}">', 1), 1).replace('</body>', UI_DRIVER + '</body>', 1)
     for size in ('1400,800', '390,800'):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             f = Path(tmp) / 'ui.html'
             f.write_text(html, encoding='utf-8')
             r = subprocess.run([chrome, '--headless', '--no-sandbox', '--disable-gpu', f'--window-size={size}', f'--user-data-dir={tmp}/chrome',
@@ -343,7 +343,7 @@ def test_ui_sheet_opens():
 
 def sheets_in_window(chrome: str, html: str, size: str, tall: int):
     import tempfile
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         f = Path(tmp) / 'sheet.html'
         f.write_text(html, encoding='utf-8')
         r = subprocess.run([chrome, '--headless', '--no-sandbox', '--disable-gpu', f'--window-size={size}', f'--user-data-dir={tmp}/chrome',
@@ -402,7 +402,7 @@ def test_first_letter_kept_on_decide():
     html = re.sub(r'<link rel="stylesheet" href="https[^>]*>', '', W.page_html().decode())
     snap = json.dumps(L.snapshot()).replace('&', '&amp;').replace('"', '&quot;')
     html = html.replace('<head>', '<head>' + L.STUB.replace('<script>', f'<script data-snap="{snap}">', 1), 1).replace('</body>', TYPE_DRIVER + '</body>', 1)
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         f = Path(tmp) / 'type.html'
         f.write_text(html, encoding='utf-8')
         r = subprocess.run([chrome, '--headless', '--no-sandbox', '--disable-gpu', '--window-size=1400,800', f'--user-data-dir={tmp}/chrome',
@@ -445,7 +445,7 @@ def test_narrow_window():
     html = re.sub(r'<link rel="stylesheet" href="https[^>]*>', '', W.page_html().decode())
     snap = json.dumps(L.snapshot()).replace('&', '&amp;').replace('"', '&quot;')
     html = html.replace('<head>', '<head>' + L.STUB.replace('<script>', f'<script data-snap="{snap}">', 1), 1).replace('</body>', NARROW_DRIVER + '</body>', 1)
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         f = Path(tmp) / 'narrow.html'
         f.write_text(html, encoding='utf-8')
         r = subprocess.run([chrome, '--headless', '--no-sandbox', '--disable-gpu', '--window-size=600,800', f'--user-data-dir={tmp}/chrome',
