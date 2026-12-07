@@ -48,6 +48,12 @@ a chat's message box (inside `.main.term`). A session draws its own text with tt
 
 ## Parts
 
+- **Toast** (`.toast`, `toast()`, B1012): a short word on what just happened, at the top under the top bar
+  (safe-area aware), never at the bottom over the chat. A card: `--surface`, `--fg` text, `--line` outline (a shadow ring; its 9px top and bottom border is the surface itself, so a cut third line never peeks), `--r-m`,
+  a 3px `--accent` left edge (`--bad` for a failure). At most two lines, cut with an ellipsis (the whole text in its
+  title). It slides down 12px and fades in on `--dur`; instant under `calm()`. Its words say what happened in plain
+  words, task ids with their titles ("Queued F665 Rapid mode, F666 Behaviour tab"), never a task's or answer's whole text.
+
 - **Button** (`.btn`): an action in words, a verb first. `.pri` the likely answer, `.acc` the one main action,
   `.bad` the Yes of a destructive confirm. At most one `.pri` or `.acc` in a card. An icon button (`.icon`, `.tool`)
   has an `aria-label` and a `title`; with no letter or digit its name shows as a Hint (below).

@@ -266,6 +266,14 @@ def sheet_said(tid: str, said: str) -> str:
         return said
 
 
+def answer_said(done: str, queued: dict) -> str:
+    """B1012: an answer's toast in plain words: the tasks it queued by id and title ('Queued F665 Mode, F666 Tab'),
+    else `done` without a long quoted answer, so the toast never holds a task's whole text."""
+    if queued:
+        return 'Queued ' + ', '.join(f'{i} {t}'.rstrip() for i, t in queued.items())
+    return re.sub(r' \([^()]{41,}\)', '', done)
+
+
 def answer(tid: str, text: str, button: bool = False, note: str = '') -> dict:
     """A reply to a Needs you item. B138: a button's answer, and the words typed for a DECIDE (F181a), run the
     plan command itself (`answer_argv`), with no AI session, and an ok result carries 'said' (what was done, for
@@ -277,8 +285,10 @@ def answer(tid: str, text: str, button: bool = False, note: str = '') -> dict:
         return {'ok': False, 'code': 1, 'out': f'{tid} no longer needs you (answered already?)', 'argv': []}
     if argv:
         row, to_chat = need_row(tid), False
+        before = set(P.titles(S.C.todo))
         r = call(argv)
         if r['ok']:
+            done = answer_said(done, {i: t for i, t in P.titles(S.C.todo).items() if i not in before})
             if argv[0] == 'pitch':
                 done = r['out'].splitlines()[0] if r['out'] else done  # F98: pushed, or what it waits for
                 words = ' '.join((note or '').split())
