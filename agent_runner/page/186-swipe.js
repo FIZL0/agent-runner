@@ -82,9 +82,9 @@ function pullEnd(w,done){
 }
 function pullAway(px){PULL.classList.remove('ready','go');pullSay('');PULL.style.transform=PULL.style.opacity='';
   springRun(PULL,springFrames(px,0,0).map(x=>Math.max(0,x)),pullCSS);}
-/* B1013: the one refresh spinner, for a pull let go and the Refresh/Reload buttons alike. Its ring turns from
-   where the pull left it (no inline rotate fights the keyframes) and stays until the reload ends the page;
-   a refresh that is held springs it away */
+/* B1013: the one refresh spinner, for a pull let go and the Refresh/Reload buttons alike. Its ring
+   starts its turn afresh (the pull's inline rotate is cleared, so it does not fight the keyframes) and stays until
+   the reload (newsRefresh's whole work) ends the page; a refresh that is held springs it away */
 function refreshSpin(px){
   if(!PULL){pullPane($('body')||document.body,[]);if(!PULL)return newsRefresh()}
   if(px==null){const r=($('body')||document.body).getBoundingClientRect();PULL.style.left=r.left+r.width/2+'px';PULL.style.top=r.top+'px';px=56}
