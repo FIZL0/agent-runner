@@ -470,7 +470,7 @@ def settings_snapshot(root: Path) -> dict:
         for k, d in keys.items():
             row = {'key': k, 'type': setting_type(t, k), 'choices': list(setting_choices(t, k)), 'default': d,
                    'off': 'off' in SETTING_ALSO.get((t, k), ()), 'also': list(SETTING_ALSO.get((t, k), ())),
-                   'name': W.name(t, k), 'desc': W.desc(t, k), 'group': W.group(t, k), 'home': W.home(t, k),
+                   'name': W.name(t, k), 'desc': W.desc(t, k), 'hint': W.hint(t, k), 'group': W.group(t, k), 'home': W.home(t, k),
                    'parent': W.parent(t, k), 'words': W.words(t, k), 'parts': W.parts(t, k), 'unit': W.unit(t, k), 'order': W.order(t, k),
                    'warn': W.warn(t, k),  # F448a
                    'applies': 'next run' if (t, k) in SETTING_NEXT else 'now', 'value': d, 'source': 'default'}

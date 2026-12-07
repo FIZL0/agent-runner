@@ -7,6 +7,7 @@ under the bar, the marked pill follows scroll, and the bar is gone while searchi
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import time
@@ -75,8 +76,15 @@ def test_jump_bar(tmp: Path) -> None:
         while time.monotonic() < end and not tab.eval('!!window.F680READY'):
             time.sleep(0.2)
         check(tab.eval('!!window.F680READY'), 'the page draws Settings')
+        if os.environ.get('SHOW'):  # a picture of the first screen, to look at
+            import base64
+            tab.call('Emulation.setDeviceMetricsOverride', width=390, height=2400, deviceScaleFactor=1, mobile=True)
+            time.sleep(0.5)
+            Path(os.environ['SHOW']).write_bytes(base64.b64decode(tab.call('Page.captureScreenshot', format='png')['data']))
+            tab.call('Emulation.setDeviceMetricsOverride', width=390, height=844, deviceScaleFactor=1, mobile=True)
+            time.sleep(0.3)
         keys = json.loads(tab.eval("JSON.stringify([...document.querySelectorAll('.workjump [data-workjump]')].map(c=>c.dataset.workjump))"))
-        check(len(keys) >= 4 and 'more' in keys, 'a pill per section, More last', keys)
+        check(len(keys) >= 4 and keys[0] == 'basics' and 'upkeep' in keys and keys[-1] == 'file', 'a pill per section, Basics first, Project file last', keys)
         for k in keys:
             tab.eval(f"document.querySelector('.workjump [data-workjump=\"{k}\"]').click();1")
             time.sleep(1.2)  # the scroll glide ends
@@ -84,7 +92,7 @@ def test_jump_bar(tmp: Path) -> None:
             check(o['end'] or 0 <= o['gap'] <= 24, f'a tap on {k} lands its head under the bar', o)
             if not o['end']:  # at the page's end the last pill is marked, as on Work
                 eq(tab.eval(ON), k, f'{k} is marked after the tap')
-        check(tab.eval("S.setOpen['#advanced']===true"), 'More opens Advanced')
+        check(tab.eval("S.setOpen['#advanced']===true"), 'the Upkeep pill opens Upkeep')
         tab.eval("document.getElementById('body').scrollTop=0;1")
         time.sleep(0.4)
         eq(tab.eval(ON), keys[0], 'scrolled back to the top, the first pill is marked')

@@ -154,8 +154,8 @@ for at, (group, name, desc) in W.WORDS.items():
     check(name and len(name) <= 34 and '_' not in name and name != k, f'{at} has a plain name', name)
     check(desc.endswith('.') and 20 <= len(desc) <= 130 and '`' not in desc and '—' not in desc, f'{at} has a short description', desc)
     check(len(re.findall(r'[.:] ', desc)) >= 1, f'{at} says what changes when it is moved', desc)
-    check(group in groups and W.home(t, k) in (W.DEVICE, W.EVERYONE), f'{at} has a group and a home')
-eq(len({n for _, n, _ in W.WORDS.values()} - {'Chats'}), len(W.WORDS) - 1, 'no two settings share a name')
+    check(W.group(t, k) in groups and W.home(t, k) in (W.DEVICE, W.EVERYONE), f'{at} has a group and a home')
+eq(len({n for _, n, _ in W.WORDS.values()}), len(W.WORDS), 'no two settings share a name')
 for table in (W._HOMES, W._PARENTS, W._CHOICES, W._UNITS):
     eq(set(table) - every, set(), 'the other tables name real settings only')
 for at, words in W._CHOICES.items():
@@ -164,8 +164,19 @@ for at, words in W._CHOICES.items():
         val = {'true': True, 'false': False}.get(v, v)
         val = int(v) if v.isdigit() else __import__('json').loads(v) if v.startswith('{') else val
         eq(config.setting_problem(t, k, val), '', f'{at}: {v} is a value it takes')
-page = [at for at, w in W.WORDS.items() if W._WHERE[w[0]] == 'page']
-check(20 <= len(page) <= 29, 'about 24 everyday settings', len(page))
+print('F681: the groups of concept K43 in order, Basics first; a short hint on each row of the page and Upkeep')
+eq([g[0] for g in W.GROUPS if g[2] == 'page'], ['basics', 'pace', 'checks', 'shipping', 'models', 'chats', 'inbox', 'look'], 'the page groups in order')
+eq([W.name(*at.split('.')) for at in W.WORDS if W.group(*at.split('.')) == 'basics'],
+   ['Tasks at once', 'Ask me before publishing', 'Review each task', 'Chat model'], 'Basics: its settings, shown only there')
+shown = [at for at in W.WORDS if W._WHERE[W.group(*at.split('.'))] in ('page', 'advanced')]
+eq([at for at in shown if at not in W.HINTS], [], 'every setting on the page or in Upkeep has a hint')
+eq([h for h in W.HINTS.values() if len(h.split()) > 6 or h.endswith('.')], [], 'a hint is at most 6 words, no full stop')
+eq(set(W.HINTS) - every, set(), 'hints name real settings only')
+order = sorted(W.WORDS, key=lambda at: W.order(*at.split('.')))
+eq(order[:4], ['run.slots', 'run.approve', 'run.review', 'models.control'], 'Basics comes first in page order')
+eq(W.home('run', 'slots'), W.DEVICE, 'a moved setting saves where it did')
+page = [at for at, w in W.WORDS.items() if W._WHERE[W.group(*at.split('.'))] == 'page']
+check(60 <= len(page) <= 80, 'the everyday settings all on the page, no fold inside a group', len(page))
 
 print('F193: Release by itself shows only while Manage releases is on, and its value is kept while it is off')
 eq((W.parent('run', 'auto_release'), W.parent('run', 'releases')), ('run.releases', ''), 'it hangs on Manage releases, which always shows')
