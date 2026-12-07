@@ -5,3 +5,4 @@
 - This repo's AGENTS.md (~2.7 KB) is now inlined.
 
 **Not verified**: none.
+- Its code landed inside F683's done commit (done committed the whole worktree while I worked); this commit adds journal and changelog.

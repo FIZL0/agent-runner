@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: a rules file under 4 KB goes into a session's brief whole, so the session need not read it (F684)
+
 - Added: `done --changelog "Added: ..."` writes the changelog line under Unreleased, so sessions never read CHANGELOG.md (F683)
 - Fixed: toasts sit at the top under the top bar as a card in the app's own look, at most two lines, and an answer's toast names the queued tasks by title, not their whole text (B1012)
 - Fixed: the session's Text sheet (Copy all) gives a long command the terminal wrapped for display as one line, not split at the wrap (B1009)
