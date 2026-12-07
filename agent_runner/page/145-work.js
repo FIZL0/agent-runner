@@ -97,11 +97,11 @@ document.addEventListener('touchend',e=>{
   const s=WSW;WSW=null;const t=e.changedTouches&&e.changedTouches[0];if(!s||!t||S.drawer||(typeof DR!=='undefined'&&DR&&DR.on))return;
   const dx=t.clientX-s.x, dy=t.clientY-s.y;
   if(Math.abs(dx)<60||Math.abs(dx)<2*Math.abs(dy)||Date.now()-s.at>800||s.b&&Math.abs(s.b.scrollTop-s.top)>2)return;
-  workSwipe(dx<0?1:-1);
+  workSwipe(dx<0?1:-1,s.b);
 },{passive:true});
 document.addEventListener('touchcancel',()=>{WSW=null},{passive:true});
-function workSwipe(step){
-  const bar=document.querySelector('.workjump'), J=JUMPS[jumpFor(bar)], cs=bar?[...bar.querySelectorAll('[data-workjump]')]:[];if(!cs.length||!J)return;
+function workSwipe(step,box){
+  const bar=(box||document).querySelector('.workjump'), J=JUMPS[jumpFor(bar)], cs=bar?[...bar.querySelectorAll('[data-workjump]')]:[];if(!cs.length||!J)return;
   const i=Math.max(0,cs.findIndex(c=>c.dataset.workjump===J.cur())), j=i+step;
   if(j<0||j>=cs.length)return;
   cs[j].click();

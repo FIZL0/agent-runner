@@ -228,7 +228,8 @@ const SET_JUMP={cur:()=>S.setJump,mark:k=>{S.setJump=k},open:k=>{if(k==='more')S
 function setJumpHTML(secs){
   if(!secs.length)return '';
   if(typeof JUMPS==='object')JUMPS.set=SET_JUMP;  // 145-work.js's bar, loaded after this file
-  return `<div class="setsecs">${typeof jumpBarHTML==='function'?jumpBarHTML('set',secs,S.setJump||secs[0][0]):''}${secs.map(([k,,h])=>`<span class="setjumphead" id="set-${esc(k)}" data-jumphead></span>${h}`).join('')}</div>`;
+  if(!secs.some(s=>s[0]===S.setJump))S.setJump=secs[0][0];  // another tab may lack the marked section
+  return `<div class="setsecs">${typeof jumpBarHTML==='function'?jumpBarHTML('set',secs,S.setJump):''}${secs.map(([k,,h])=>`<span class="setjumphead" id="set-${esc(k)}" data-jumphead></span>${h}`).join('')}</div>`;
 }
 function settingsHTML(){
   const d=S.set&&S.set.tables?S.set:null, q=String(S.f.setq||'').trim().toLowerCase();

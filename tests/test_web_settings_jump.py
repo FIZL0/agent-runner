@@ -88,9 +88,15 @@ def test_jump_bar(tmp: Path) -> None:
         tab.eval("document.getElementById('body').scrollTop=0;1")
         time.sleep(0.4)
         eq(tab.eval(ON), keys[0], 'scrolled back to the top, the first pill is marked')
+        tab.eval(f"(b=>{{b.scrollTop=document.getElementById('set-{keys[1]}').getBoundingClientRect().top-b.getBoundingClientRect().top+b.scrollTop-60}})(document.getElementById('body'));1")
+        time.sleep(0.4)
+        eq(tab.eval(ON), keys[1], 'scrolled by hand to the second section, its pill is marked')
         tab.eval("S.f.setq='slots';render(true);1")
         time.sleep(0.3)
         eq(tab.eval("!!document.querySelector('.workjump')"), False, 'no bar while searching')
+        tab.eval("S.f.setq='';S.setChanged=true;render(true);1")
+        time.sleep(0.3)
+        eq(tab.eval("!!document.querySelector('.workjump')"), False, 'no bar in Changed')
     finally:
         if tab:
             tab.close()
