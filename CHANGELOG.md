@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the session's Text sheet (Copy all) gives a long command the terminal wrapped for display as one line, not split at the wrap (B1009)
 - Fixed: a control session's DECIDE whose option-tasks file reuses the name of an earlier, tapped question is no longer hidden from Needs you: that older tap no longer counts as answering it (one cause of the missing item; the reported case is not confirmed) (B1008)
 ## 0.106.2 (2026-12-06)
 
