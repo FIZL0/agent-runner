@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the session's Text sheet (Copy all) gives a long command the terminal wrapped for display as one line, not split at the wrap (B1009)
+
 - Fixed: a task branch that committed the runner's own notes file (e.g. `.runner/fetched-claims`) no longer holds its land as "uncommitted edits": the merge drops the file, `done` leaves such files out, and the notes folder is added to the clone's git exclude (B1007)
 
 ## 0.106.1 (2026-12-06)
