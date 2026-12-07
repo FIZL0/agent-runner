@@ -1,0 +1,15 @@
+Traceback (most recent call last):
+  File "/home/rycs/runs/agent-runner/s2/tests/test_answer_toast.py", line 52, in <module>
+    raise SystemExit(report([in_tmp(test_toast_look), in_tmp(test_answer_said)]))
+                     ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rycs/runs/agent-runner/s2/tests/_check.py", line 195, in report
+    t()
+    ~^^
+  File "/home/rycs/runs/agent-runner/s2/tests/_ui_model.py", line 71, in go
+    f(Path(d))
+    ~^^^^^^^^^
+  File "/home/rycs/runs/agent-runner/s2/tests/test_answer_toast.py", line 48, in test_answer_said
+    eq(U.answer_said('D3', LONG, []), 'D3 answered: a run starts it', 'with nothing queued, no task text either')
+       ^^^^^^^^^^^^^
+AttributeError: module 'agent_runner.ui_model' has no attribute 'answer_said'. Did you mean: 'answer_argv'?
+  ok   the real ~/.claude.json gained no trust entry from this suite
