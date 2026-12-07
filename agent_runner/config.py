@@ -105,6 +105,10 @@ DEFAULTS: dict = {
                                 # session and named in every brief; false = off: no file written, briefs skip it
     },
     'run': {
+        'mode': 'careful',      # F665: a preset over other keys (a key set by hand wins). "rapid": review_min_lines
+                                # = 200, done runs affected_tests (if set) in place of `test`, [models] sizes simple
+                                # = "sonnet", the merge gate stays on. "careful": these defaults. "production":
+                                # review_min_lines = 0, test_since = "" (full test on every merge), approve = true
         'test': '',             # the gate: `done` and every merge run it; empty means no gate
         'test_since': '',       # a merge's gate on what changed since {base} (a commit that passed the gate);
                                 # '' = the whole `test` every time
@@ -345,6 +349,32 @@ LOCAL_PROVIDERS = ('ollama',)
 PROVIDER_KINDS = ('openai', 'anthropic')
 SIZES = ('simple', 'complex')  # F470: a task's `size:` field
 # the [models] keys that are not roles
+# F665: [run] mode, a preset over existing keys; a key set by hand in any settings file still wins.
+# rapid: done runs [run] affected_tests (when the project has one) in place of `test`; the merge gate stays on.
+MODES: dict[str, dict[str, dict]] = {
+    'rapid': {'run': {'review_min_lines': 200}, 'models': {'sizes': {'simple': 'sonnet'}}},
+    'careful': {},
+    'production': {'run': {'review_min_lines': 0, 'test_since': '', 'approve': True}},
+}
+
+
+def apply_mode(raw: dict, warnings: list | None = None) -> dict:
+    """F665: `raw` (the settings files' keys) with its [run] mode's preset filled in under the keys not given.
+    Another value (the old `mode` of 0.32.0 and before, a typo) is ignored, as "careful", and named in `warnings`."""
+    run = raw.get('run') if isinstance(raw.get('run'), dict) else {}
+    mode = run.get('mode', 'careful')
+    out = dict(raw)
+    if mode not in MODES:
+        if warnings is not None:
+            warnings.append(f'[run] mode is "rapid", "careful" or "production", not {mode!r}: ignored, as "careful"')
+        out['run'] = {**run, 'mode': 'careful'}
+        return out
+    for table, keys in MODES[mode].items():
+        given = out.get(table, {}) if isinstance(out.get(table), dict) else {}
+        out[table] = {**keys, **given}
+    return out
+
+
 MODEL_SETTINGS = ('kinds', 'sizes', 'local', 'providers', 'fallback', 'provider', 'tiers')
 # F443: the claude model names a bare role value may use on any provider, and what each means on a built-in one
 TIER_NAMES = ('opus', 'sonnet', 'haiku')
@@ -836,7 +866,6 @@ def ensure_local(root: Path) -> Path:
 
 # A key a release removed: (table, key) -> what to do instead. Ignored, and the run log says so.
 REMOVED: dict[tuple[str, str], str] = {
-    ('run', 'mode'): 'a run never starts two tasks on the same files (0.32.0); delete it',
     ('run', 'wizards'): 'removed (C37): a task that needs a person writes its steps in an ask file; delete it',
     ('run', 'fix_ahead'): '`fix_ahead_max = 0` is what `fix_ahead = false` was (0.32.0)',
     ('run', 'precommit'): 'chain the check into `[run] test` (0.32.0)',
@@ -989,6 +1018,7 @@ class Config:
             _keep_local_ignored_once(self.local.parent)
         # the keys the config files set, before defaults fill in the rest (B36: push_merge given explicitly)
         self.given = {k: set(v) for k, v in raw.items() if isinstance(v, dict)}
+        raw = apply_mode(raw, self.warnings)  # F665: after `given`, so a preset's keys do not count as set by hand
         supplied = dict(raw.get('run', {}))
         if os.environ.get('AGENT_RUNNER_BACKEND') == 'pi':
             raise SystemExit(f'agent-runner: AGENT_RUNNER_BACKEND=pi: {PI_GONE}')

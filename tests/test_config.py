@@ -494,6 +494,27 @@ def test_kept_git_answers_f653(tmp: Path) -> None:
     CF.clear_git_cache()
 
 
+def test_modes_f665(tmp: Path) -> None:
+    """F665: [run] mode presets review_min_lines, test_since, approve and sizes; a key set by hand wins."""
+    repo = project(tmp)
+    local = repo / 'runner.local.toml'
+    c = CF.Config(repo)
+    eq((c.run['review_min_lines'], c.run['approve'], c.sizes), (50, False, {}), 'careful by default')
+    local.write_text('[run]\nmode = "rapid"\n', encoding='utf-8')
+    c = CF.Config(repo)
+    eq((c.run['review_min_lines'], c.sizes.get('simple')), (200, 'sonnet'), 'rapid')
+    local.write_text('[run]\nmode = "production"\ntest_since = "x"\n', encoding='utf-8')
+    c = CF.Config(repo)
+    eq((c.run['review_min_lines'], c.run['approve'], c.run['test_since']), (0, True, 'x'), 'production, test_since by hand wins')
+    local.write_text('[run]\nmode = "rapid"\nreview_min_lines = 7\n[models]\nsizes = { simple = "opus" }\n', encoding='utf-8')
+    c = CF.Config(repo)
+    eq((c.run['review_min_lines'], c.sizes.get('simple')), (7, 'opus'), 'explicit keys win over rapid')
+    local.write_text('[run]\nmode = "fast"\n', encoding='utf-8')
+    c = CF.Config(repo)
+    eq((c.run['mode'], c.run['review_min_lines']), ('careful', 50), 'an unknown mode is ignored, as careful')
+    check(any('mode' in w for w in c.warnings), 'and named in the run log')
+
+
 def in_tmp(f):
     def go():
         print(f.__name__)
@@ -507,4 +528,4 @@ if __name__ == '__main__':
                                                  test_device_over_it, test_other_files, test_external_plan, test_trusted_networks,
                                                  test_releases_f193, test_wrong_agent_b764b, test_global_provider_f443, test_sizes_f470,
                                                  test_two_projects_f545, test_device_file_f574, test_journal_default_f644,
-                                                 test_kept_git_answers_f653)]))
+                                                 test_kept_git_answers_f653, test_modes_f665)]))
