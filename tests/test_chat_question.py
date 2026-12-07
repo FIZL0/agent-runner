@@ -248,10 +248,9 @@ def test_passed_by_b965(tmp: Path) -> None:
 
 def test_concept_page_b1010(tmp: Path) -> None:
     """A DECIDE naming a K item filed with only a claude.ai page (no local copy) and no link: its card has that page."""
-    from agent_runner import plan as P
+    from agent_runner import state as S
     fake_run(tmp)
-    todo, done = P.ensure()
-    Path(done).write_text('# DONE\n\n- [x] **K23** concept: court looks; concept page: https://claude.ai/public/artifacts/abc\n',
+    S.C.done.write_text('# DONE\n\n- [x] **K23** concept: court looks; concept page: https://claude.ai/public/artifacts/abc\n',
                           encoding='utf-8')
     a = Q.ask([say('DECIDE: Which court look for K23? [Clay (recommended) / Grass]')])
     eq((a.get('page'), a.get('concept')), ('https://claude.ai/public/artifacts/abc', 'K23'), 'the filed page, linked')

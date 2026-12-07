@@ -49,9 +49,10 @@ def ask_of(text: str, uuid: str = '', bare: bool = False) -> dict | None:
 
 def filed_page(kid: str) -> str:
     """B1010: the page concept `kid` was filed with (its plan line's 'concept page: URL'), else ''."""
-    from agent_runner import plan as P
+    from agent_runner import plan as P, state as S
     try:
-        todo, done = P.ensure()
+        c = getattr(S, 'C', None)  # the run's own plan, not the folder this runs in
+        todo, done = P.ensure(c.todo, c.done) if c else P.ensure()
         text = ''.join(Path(f).read_text(encoding='utf-8') for f in (todo, done))
     except (SystemExit, OSError):
         return ''
