@@ -45,12 +45,12 @@ document.addEventListener('click',e=>{
   const x=e.target.closest('[data-workfold]');if(!x)return;
   const k=x.dataset.workfold;S.workOpen=S.workOpen||{};S.workOpen[k]=!workIsOpen(k);render(true);
 });
-/* F680: a jump bar is shared: Work's and Settings'. Each names its prefix on the bar (data-jumpfor, Work's by default):
+/* F680: a jump bar is shared: Work's and Settings'. Each names its prefix on the bar (data-barfor, Work's by default):
    its marked key, how to open a section's fold, and its heads' ids (<prefix>-<key>) */
 const JUMPS={work:{cur:()=>S.workJump,mark:k=>{S.workJump=k},open:k=>{S.workOpen=S.workOpen||{};if(!workIsOpen(k))S.workOpen[k]=true}}};
-const jumpFor=bar=>(bar&&bar.dataset.jumpfor)||'work';
+const jumpFor=bar=>(bar&&bar.dataset.barfor)||'work';
 /* the bar's HTML: secs are [key,name] */
-const jumpBarHTML=(p,secs,cur)=>`<div class="workjump"${p==='work'?'':` data-jumpfor="${p}"`} role="navigation" aria-label="Sections">${secs.map(([k,name])=>`<button class="chip${cur===k?' on':''}" data-workjump="${esc(k)}"${cur===k?' aria-current="true"':''}>${esc(name)}</button>`).join('')}</div>`;
+const jumpBarHTML=(p,secs,cur)=>`<div class="workjump"${p==='work'?'':` data-barfor="${p}"`} role="navigation" aria-label="Sections">${secs.map(([k,name])=>`<button class="chip${cur===k?' on':''}" data-workjump="${esc(k)}"${cur===k?' aria-current="true"':''}>${esc(name)}</button>`).join('')}</div>`;
 /* F487: a jump button opens its section and scrolls its head under the jump bar */
 document.addEventListener('click',e=>{
   const x=e.target.closest('[data-workjump]');if(!x)return;
@@ -72,7 +72,7 @@ function workSpy(box){
   const bar=box.querySelector('.workjump');if(!bar)return;
   const p=jumpFor(bar), J=JUMPS[p];if(!J)return;
   const top=box.getBoundingClientRect().top+workBarBottom(box,bar)+12, n=p.length+1;
-  const heads=[...box.querySelectorAll(p==='work'?'.worksecs > .sec[id^="work-"]':`[id^="${p}-"][data-jumphead]`)];if(!heads.length)return;
+  const heads=[...box.querySelectorAll(p==='work'?'.worksecs > .sec[id^="work-"]':`.${p}jumphead[id^="${p}-"]`)];if(!heads.length)return;
   let k=heads[0].id.slice(n);
   for(const h of heads)if(h.getBoundingClientRect().top<=top)k=h.id.slice(n);
   if(box.scrollTop+box.clientHeight>=box.scrollHeight-2)k=heads[heads.length-1].id.slice(n);  // at the end the last section is marked, even when its head cannot reach the bar
