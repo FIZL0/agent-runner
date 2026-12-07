@@ -14,7 +14,7 @@ function side(){
   const due0=homeNeeds()+H.alerts.length;
   if(atAll()){S.menuDot=!!due0;sideShow(allSide(),'all');return}  // F150
   if(HOME_PAGE){S.menuDot=!!due0;sideShow(offSide(),'in');return}  // F134: no run behind it
-  const g=sideRows(), due=needs||cn;S.menuDot=!!due;  // F128: the phone's menu button gets a dot
+  const g=sideRows(), due=needsCount()||cn;S.menuDot=!!due;  // F128: the phone's menu button gets a dot
   ROWS={top:g.top.map(x=>x.name),quiet:g.quiet.map(x=>x.name)};S.rowKeys=chatKeysAdd(S.rowKeys,S.came);S.came=(S.came||[]).filter(x=>!sessionOf(x.name));
   sideShow(`${allRow()}
    <div class="nav">${navOf(NAV_TOP).map(navBtn(count)).join('')}</div>${walkRow()}

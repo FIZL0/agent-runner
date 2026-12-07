@@ -255,7 +255,7 @@ def test_chats_f128(tmp: Path) -> None:
     """F128, F129: the menu button's dot, a badge on a chat that needs a reply, quiet chats last and gray, and Rename."""
     fake_repo(tmp)
     page = W.page_html().decode()
-    for part in ("count={home:needsCount(),concepts:cn}", 'due=needs||cn;S.menuDot=!!due', "${S.menuDot?'<span class=\"bdot\"></span>':''}",
+    for part in ("count={home:needsCount(),concepts:cn}", 'due=needsCount()||cn;S.menuDot=!!due', "${S.menuDot?'<span class=\"bdot\"></span>':''}",
                  'title="needs your reply"', "quiet?' quiet':''", 'data-quietfold', 'data-renform',
                  "outbox('rename_chat',{chat:n,title}", "SEEN_KEY='ar-seen'+(HKEY?':'+HKEY:'')", 'data-rowmenu=', '.crow.quiet .thread{color:'):
         check(part in page, f'the page has {part}')

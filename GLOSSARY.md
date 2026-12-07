@@ -373,7 +373,7 @@ A queued task at level later, in the plan's Parked section: a run never starts i
 _Said_: parked
 _On screen_: On hold (the Up next page's section)
 _In code_: state 'parked', unpark, parkedLast, queueGroups
-_Avoid_: later task, on hold
+_Avoid_: later task (on screen it is On hold)
 
 **High task**:
 A queued task at level high: a run tries it after the critical ones and ahead of the rest, wherever its line stands, as soon as a slot is free. Only critical gets the merge order, the alone turn and an interim release.
