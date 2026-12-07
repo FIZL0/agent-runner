@@ -20,6 +20,7 @@ AUTO = (
     ('tools/main_clean.py', 'python3 tools/main_clean.py'),
     ('tools/main_clean.sh', 'sh tools/main_clean.sh'),
 )
+EV_MAIN_CLEAN = 'main_clean'  # the event `since` shows: what a clean-up freed, or how it failed
 BUSY = threading.Lock()  # one clean-up at a time
 
 
@@ -50,7 +51,8 @@ def free_bytes(root: Path) -> int:
 
 def run_once(cmd: str, root: Path, stamp: Path, log, merge_lock, now: float | None = None,
              run=subprocess.run) -> bool:
-    """Run `cmd` in `root` unless a merge holds `merge_lock`; logs what it freed or how it failed. True when it ran."""
+    """Run `cmd` in `root` unless a merge holds `merge_lock` (then the next pass tries again); logs what it freed
+    or how it failed, as `log(text, EV_MAIN_CLEAN)`. True when it ran."""
     if not merge_lock.acquire(blocking=False):
         return False
     try:
@@ -64,12 +66,12 @@ def run_once(cmd: str, root: Path, stamp: Path, log, merge_lock, now: float | No
             ok, why = False, str(e)
         freed = (free_bytes(root) - before) / 1e9
         if ok:
-            log(f'main clean-up ([run] main_clean): `{cmd}` freed {max(freed, 0):.1f} GB')
+            log(f'main clean-up ([run] main_clean): `{cmd}` freed {max(freed, 0):.1f} GB', EV_MAIN_CLEAN)
         else:
-            log(f'main clean-up ([run] main_clean): `{cmd}` failed ({why}); the run goes on')
+            log(f'main clean-up ([run] main_clean): `{cmd}` failed ({why}); the run goes on', EV_MAIN_CLEAN)
         return True
     except Exception as e:  # never stops the run
-        log(f'main clean-up ([run] main_clean): {e}; the run goes on')
+        log(f'main clean-up ([run] main_clean): {e}; the run goes on', EV_MAIN_CLEAN)
         return True
     finally:
         merge_lock.release()

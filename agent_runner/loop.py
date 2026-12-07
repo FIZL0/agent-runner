@@ -1178,7 +1178,6 @@ class Run:
             return
         if api_down(self.stall_said):
             return
-        main_clean_tick()  # F688
         if low_disk([m for m in range(1, slots + 1) if m not in procs and m not in self.waiting
                      and m not in self.foreign]) or shared_tools.low_memory():
             return
@@ -1267,6 +1266,8 @@ class Run:
             if POWER:
                 power_now()
             return 0
+        if not PAUSED[0]:  # B1001: a pause holds every step
+            main_clean_tick()  # F688: a cap or the API being down holds new tasks back, not the clean-up
         quiet = not procs and not waiting and not merging and not exit_hook.busy() and all(dt.datetime.now() >= t for t in self.free_at.values())
         # Idle, never exit: tasks a human or a session commits later start without anyone restarting the
         # run. Logged once, and only with nothing running or merging, so no slot or finished branch is left

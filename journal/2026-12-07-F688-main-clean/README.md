@@ -8,3 +8,5 @@
 
 **Not verified**: a real run against opentennis on ryha (the command and its trash emptying run only through the unit test with a fake command here); `since` showing the line (it is in run.log, not as an event kind).
 Next: none
+
+Review fixes: the tick moved from `fill` (skipped when the API is down or slots are full) to the loop's every pass (held only by a pause); the log line is an event (`main_clean`) so `since` shows it (status.py); opentennis's context_prune.py does take `--empty` (checked in its source).
