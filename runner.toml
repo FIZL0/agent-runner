@@ -17,10 +17,10 @@ test = "for t in tests/test_*.py; do echo \"== $t\"; python3 \"$t\" || exit 1; d
 # A merge's gate runs only the suites that cover what changed; the whole `test` still runs daily and at releases.
 test_since = "python3 tools/test_since.py {base}"
 joinable = ["CHANGELOG.md", "plan/LESSONS.md"]
-shared_files = ["CHANGELOG.md", "docs/STYLE.md"]
+shared_files = ["CHANGELOG.md", "docs/STYLE.md", "docs/style/**"]
 prompt_extra = """
 A task that changes how the run app looks, moves or speaks (agent_runner/page/*, the parts of the run app's page; Runner Home's page): read
-docs/STYLE.md first and follow it; a change that needs a new rule writes the rule there in the same commit."""
+docs/STYLE.md first (a short index), then only the docs/style/<area>.md file for your change, and follow it; a change that needs a new rule writes the rule in that file in the same commit."""
 weekly_max = 100
 session_max = 100
 issues_watch = true
