@@ -135,7 +135,7 @@ def tick(branch: str) -> None:
 def landed(tid: str, branch: str) -> bool:
     """B1020: a commit of `tid`'s own (its subject starts with its id) is already on `branch`."""
     pat = re.compile(rf'^{re.escape(tid)}\b(?![.\w])')
-    return any(pat.match(s) for s in git('log', '--format=%s', branch).stdout.splitlines())
+    return any(pat.match(s) for s in git('log', '--format=%s', f'--grep=^{tid}', branch).stdout.splitlines())
 
 
 def _block(tid: str, r: dict, branch: str) -> bool:
