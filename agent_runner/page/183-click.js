@@ -3,7 +3,7 @@ document.addEventListener('click',async e=>{
   if(q('[aria-expanded],#sheet button'))MO.folded=Date.now();  // F189b
   if(S.undo&&!q('[data-undo]'))finalDelete();  // F118: any other click makes the delete final
   if(x=q('[data-feedkey]')){feedKey(x.dataset.feedkey);return}  // F114
-  if(q('[data-newsrefresh]')){newsRefresh();return}  // F149
+  if(q('[data-newsrefresh]')){refreshSpin();return}  // F149; B1013: the pull's spinner too
   if(x=q('[data-newslater]')){newsLater(x.dataset.newslater);return}
   if(q('[data-feedkeys]')){keysToggle();return}
   if(q('[data-login]')){loginOpen();return}  // F126b

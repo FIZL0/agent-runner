@@ -896,6 +896,42 @@ def test_release_height_b825(tmp: Path) -> None:
     eq({k: (v[0], v[1]) for k, v in got.items()}, {k: (got['cV10'][0], 1) for k in got}, "each as high as the row that says 'next'")
 
 
+def test_refresh_spin_b1013(tmp: Path) -> None:
+    """B1013: a pull let go past PULL_AT and the Refresh button share one spinner: it spins with no inline rotate
+    left on its ring and stays while the reload runs; a held refresh springs it away; reduced motion stills it."""
+    text = W.PAGE.read_text(encoding='utf-8')
+    sw = text.split('const atTop=', 1)[1].split('\nfunction swipeEnd(', 1)[0]
+    stub = ("class E{constructor(){this.style={};this.cls=new Set();this.kids=[];const c=this.cls;"
+            "this.classList={add:(...a)=>a.forEach(x=>c.add(x)),remove:(...a)=>a.forEach(x=>c.delete(x)),"
+            "toggle:(x,on)=>on?c.add(x):c.delete(x),contains:x=>c.has(x)}}"
+            "setAttribute(){}set innerHTML(h){this.kids=[new E(),new E()];this.kids[1].textContent=''}"
+            "get firstElementChild(){return this.kids[0]}get lastElementChild(){return this.kids[1]}"
+            "closest(){return this}getBoundingClientRect(){return {left:0,width:400,top:0}}append(){}}"
+            "const BODY=new E(),document={body:new E(),createElement:()=>new E()};"
+            "const $=id=>id==='body'?BODY:{hidden:true},S={},PULL_AT=70,pullAt=d=>d,springFrames=(a,b)=>[a,b];"
+            "let PULL=null,noClick=false,PD={},DR=null,springs=0,ok=true;const runStop=()=>{},grab=()=>0,"
+            "springRun=()=>springs++,newsRefresh=()=>ok;const ")
+    js = stub + 'atTop=' + sw + (
+        ";const w={pull:BODY,d:0};pullPane(BODY,[]);pullStart(w);pullMove(w,90);"
+        "const rot=PULL.firstElementChild.style.transform;pullEnd(w,true);"
+        "const a=[rot,PULL.firstElementChild.style.transform,[...PULL.cls],PULL.lastElementChild.textContent,springs];"
+        "ok=false;refreshSpin();const b=[[...PULL.cls],springs];"
+        "ok=true;PULL.cls.clear();refreshSpin();const c=[[...PULL.cls],PULL.firstElementChild.style.transform];"
+        "console.log(JSON.stringify([a,b,c]))")
+    r = subprocess.run(['node', '-e', js], capture_output=True, text=True, timeout=60)
+    check(r.returncode == 0, 'node runs the pull', r.stderr[-800:])
+    a, b, c = json.loads(r.stdout)
+    check(a[0].startswith('rotate('), 'the ring turns with the finger', a)
+    eq(a[1], '', 'no inline rotate once it spins')
+    check('go' in a[2] and a[3] == 'Refreshing' and a[4] == 0, 'the pull spins and stays while the page reloads', a)
+    check('go' not in b[0] and b[1] == 1, 'a held refresh springs the spinner away', b)
+    check('go' in c[0] and c[1] == '', 'the Refresh button shows the same spinner', c)
+    check("q('[data-newsrefresh]')){refreshSpin()" in text, 'the button goes through refreshSpin')
+    check('.pull.go i{animation:pullspin' in text and 'prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important' in text,
+          'it spins; reduced motion leaves a still ring')
+    check('.pull.ready i{border-color:var(--line2);border-top-color:currentColor}' in text, 'a clear arc that reads as turning')
+
+
 def test_concept_full_page_f557(tmp: Path) -> None:
     """F557: a framed concept has Full page beside Expand; it fills the screen with only an X, which closes it."""
     text = W.PAGE.read_text(encoding='utf-8')
@@ -972,4 +1008,4 @@ def test_concept_as_need_f197b(tmp: Path) -> None:
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_real_action), in_tmp(test_no_run_f402c1), in_tmp(test_split_b811b), in_tmp(test_run_controls), in_tmp(test_row_actions), in_tmp(test_start), in_tmp(test_diff), in_tmp(test_parked), in_tmp(test_shelved_f184), in_tmp(test_concepts_view), in_tmp(test_release_row_f131), in_tmp(test_new_drop_release_f186), in_tmp(test_manage_releases_f193), in_tmp(test_task_text_f85), in_tmp(test_need_heading_b793a), in_tmp(test_run_card_b763a), in_tmp(test_search_f212), in_tmp(test_plan_lists_f426b), in_tmp(test_release_waits_b825), in_tmp(test_release_height_b825), in_tmp(test_concept_as_need_f197b), in_tmp(test_concept_full_page_f557), in_tmp(test_decide_page_framed_f670)]))
+    raise SystemExit(report([in_tmp(test_real_action), in_tmp(test_no_run_f402c1), in_tmp(test_split_b811b), in_tmp(test_run_controls), in_tmp(test_row_actions), in_tmp(test_start), in_tmp(test_diff), in_tmp(test_parked), in_tmp(test_shelved_f184), in_tmp(test_concepts_view), in_tmp(test_release_row_f131), in_tmp(test_new_drop_release_f186), in_tmp(test_manage_releases_f193), in_tmp(test_task_text_f85), in_tmp(test_need_heading_b793a), in_tmp(test_run_card_b763a), in_tmp(test_search_f212), in_tmp(test_plan_lists_f426b), in_tmp(test_release_waits_b825), in_tmp(test_release_height_b825), in_tmp(test_concept_as_need_f197b), in_tmp(test_concept_full_page_f557), in_tmp(test_decide_page_framed_f670), in_tmp(test_refresh_spin_b1013)]))

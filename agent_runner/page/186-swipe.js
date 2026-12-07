@@ -77,9 +77,20 @@ function pullMove(w,dy){
 }
 function pullEnd(w,done){
   noClick=true;setTimeout(()=>noClick=false,50);PD.down=false;
-  if(done&&w.d>=PULL_AT&&pullFree()&&newsRefresh()){PULL.classList.add('go');pullSay('Refreshing');return}
-  PULL.classList.remove('ready');pullSay('');PULL.style.transform=PULL.style.opacity='';
-  springRun(PULL,springFrames(w.px,0,0).map(x=>Math.max(0,x)),pullCSS);
+  if(done&&w.d>=PULL_AT&&pullFree()&&refreshSpin(w.px))return;
+  pullAway(w.px);
+}
+function pullAway(px){PULL.classList.remove('ready','go');pullSay('');PULL.style.transform=PULL.style.opacity='';
+  springRun(PULL,springFrames(px,0,0).map(x=>Math.max(0,x)),pullCSS);}
+/* B1013: the one refresh spinner, for a pull let go and the Refresh/Reload buttons alike. Its ring turns from
+   where the pull left it (no inline rotate fights the keyframes) and stays until the reload ends the page;
+   a refresh that is held springs it away */
+function refreshSpin(px){
+  if(!PULL){pullPane($('body')||document.body,[]);if(!PULL)return newsRefresh()}
+  if(px==null){const r=($('body')||document.body).getBoundingClientRect();PULL.style.left=r.left+r.width/2+'px';PULL.style.top=r.top+'px';px=56}
+  runStop(PULL);PULL.firstElementChild.style.transform='';PULL.classList.add('ready','go');pullSay('Refreshing');Object.assign(PULL.style,pullCSS(px));
+  if(newsRefresh())return true;
+  pullAway(px);return false;
 }
 function swipeEnd(done){
   const w=SW;SW=null;if(w&&w.lvl){noClick=true;setTimeout(()=>noClick=false,50);PD.down=false;if(done&&w.d>48)goUp();return}
