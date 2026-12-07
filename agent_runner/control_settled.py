@@ -599,3 +599,5 @@ def questions_filed(c, todo, new: list, sid: str, n: int, rows: list) -> None:
         filed(c, [tid], {'n': n, 'sid': sid})  # F209a: reopened, it is about its question
         if a and (what := waiting.get(tid, '')):
             filed_question(c, sid, tid, a['id'], what)
+    from agent_runner import option_tasks
+    option_tasks.stamp(new)  # B1022: their stored option tasks are found by item id (control.py is at its line cap)
