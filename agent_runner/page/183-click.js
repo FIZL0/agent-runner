@@ -87,6 +87,7 @@ document.addEventListener('click',async e=>{
   if(x=q('[data-speak]'))return playReply(x.dataset.speak);
   if(q('[data-menu]')){if(!S.drawer)drawerBlur();S.drawer=true;render();return}
   if(q('#scrim')){S.drawer=false;render();return}
+  if(q('[data-quietfold]')){quietFlip();render(true);return}  // F664
   if(x=q('[data-view]')){const v=x.dataset.view;return viewGo(()=>goView(v),S.thread)}
   if(q('[data-home]')){viewGo(()=>{S.thread=null;S.ctx=null;render(true)},S.thread);return}
   if(x=q('[data-tool]'))return toolClick(x);  // F169

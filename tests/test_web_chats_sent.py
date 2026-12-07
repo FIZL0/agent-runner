@@ -475,7 +475,7 @@ const grab = s => { const i = page.indexOf(s); if (i < 0) throw Error(s); return
 const line = s => { const i = page.indexOf(s); if (i < 0) throw Error(s); return page.slice(i, page.indexOf('\n', i)) + '\n' };
 const slice = (a, b) => page.slice(page.indexOf(a), page.indexOf(b, page.indexOf(a)));
 const logic = page.split('<script id="logic">')[1].split('</script>')[0].replace(/if\(typeof module[^\n]*/, '');
-const kept = {}, posts = [], box = {value: '', classList: {contains: () => false}};
+const kept = {quietOpen: '1'}, posts = [], box = {value: '', classList: {contains: () => false}};
 let answers = [];
 /* one load of the page over this browser's storage */
 function load() {
@@ -534,7 +534,7 @@ def test_responses_f425b(tmp: Path) -> None:
     if r.returncode:
         return
     o = json.loads(r.stdout)
-    row = o['off'].split('<div class="qline">Quiet</div>')
+    row = o['off'].split('Quiet</button>')
     check(len(row) == 2 and '+response' not in row[0] and row[1].count('data-thread="+response:') == 2,
           'with chat_quiet off the rows still stand under Quiet, never in the top list', o['off'])
     check('F2 Title F2' in row[1] and row[1].count('newlabel') == 2 and 'bdot' not in o['off'] and 'class="n"' not in o['off'] and 'data-del' not in row[1],
@@ -557,7 +557,7 @@ ANSWER_CHAT_DRIVER = r"""
 const fs = require('fs'), page = fs.readFileSync(process.argv[2], 'utf8').replace(/\r\n/g, '\n'), shared = fs.readFileSync(process.argv[3] + '/030-shared.js', 'utf8');
 const slice = (a, b) => page.slice(page.indexOf(a), page.indexOf(b, page.indexOf(a)));
 const logic = page.split('<script id="logic">')[1].split('</script>')[0].replace(/if\(typeof module[^\n]*/, '');
-const kept = {}, now = Date.now() / 1000;
+const kept = {quietOpen: '1'}, now = Date.now() / 1000;  // F664: Quiet shown open
 const p = new Function('kept', 'now', `
 const on = {}, store = {get: k => kept[k] || '', set(k, v) { kept[k] = v }}, tabStore = {get: () => '', set() {}}, HKEY = 'p';
 const document = {title: 'p', hidden: false}, addEventListener = (t, f) => { on[t] = f }, setTimeout = () => {};
@@ -568,7 +568,7 @@ let shown = '';
 const sideShow = h => { shown = h };
 ` + logic + shared.split('/* --- a little markdown')[0] + slice('let DR=null;', '/* the sidebar drawn again') + `
 return {S, side() { side(); return shown }, markSeen, came: answerChatCame};`)(kept, now);
-const {S} = p, quiet = () => { const h = p.side().split('<div class="qline">Quiet</div>'); return [h[0].match(/\[c\d[^\]]*\]|newlabel/g), (h[1] || '').match(/\[c\d[^\]]*\]|newlabel/g)] };
+const {S} = p, quiet = () => { const h = p.side().split('Quiet</button>'); return [h[0].match(/\[c\d[^\]]*\]|newlabel/g), (h[1] || '').match(/\[c\d[^\]]*\]|newlabel/g)] };
 S.snap.sessions = [{name: 'c1', at: now - 5, last: 'you', state: 'live'}]; S.seen = {};
 const out = {};
 p.came({ok: true, chat: 'c5', said: 'B2 ticked'});

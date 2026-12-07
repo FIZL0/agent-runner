@@ -451,7 +451,7 @@ const slice = (a, b) => page.slice(page.indexOf(a), page.indexOf(b, page.indexOf
 const logic = page.split('<script id="logic">')[1].split('</script>')[0].replace(/if\(typeof module[^\n]*/, '');
 const now = 1e6, row = (name, at, o) => ({name, at: at && now - at, last: 'you', ...o});
 const p = new Function('now', `
-const shown = [], PD = {}, HOLD_MS = 15000, HOME_PAGE = false, I = {}, H = {alerts: []};
+const shown = [], PD = {}, HOLD_MS = 15000, HOME_PAGE = false, I = {}, H = {alerts: []}, store = {get: k => k === 'quietOpen' ? '1' : '', set() {}};  // F664: Quiet open
 const S = {snap: {needs: [], chat_quiet: 21600}, seen: {}, sel: [], ob: [], thread: null, ren: null};
 const Date = {now: () => now * 1000}, esc = s => String(s), atAll = () => false, working_ = () => [], allRow = () => '', walkRow = () => '', chatBar = () => '';
 const homeNeeds = () => 0, sessionOf = n => S.snap.sessions.find(s => s.name === n), chatRow = (s, q) => '[' + s.name + (q ? ' q' : '') + ']', sideShow = h => shown.push(h);
