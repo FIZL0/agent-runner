@@ -918,6 +918,31 @@ def test_concept_full_page_f557(tmp: Path) -> None:
     check('.cfpage{position:fixed;inset:0' in text, 'it fills the screen')
 
 
+def test_decide_page_framed_f670(tmp: Path) -> None:
+    """F670: a DECIDE item with a published options page shows in its Needs you card as the concept strip (maximize,
+    then the full page with Download and X), not as a plain Open tab; one with no local copy keeps its Open link."""
+    text = W.PAGE.read_text(encoding='utf-8')
+    grab = lambda name: 'function ' + name + '(' + text.split('function ' + name + '(', 1)[1].split('\n/*', 1)[0].split('\nfunction ', 1)[0]
+    nb = grab('needBtns')
+    js = ("const S={framePage:null},I={ext:'',x:'X'},esc=s=>String(s),tq=p=>p+'?t=k',needInputs=n=>[],ansBtns=n=>'<b>Yes</b>',"
+          "restBtns=n=>'',actSure=()=>'',needTap=n=>'tap',card=(h)=>'<div>'+h+'</div>';"
+          "const needPage=n=>n.url||(n.page?tq(n.page):'');"
+          + grab('conceptQuestionHTML') + grab('conceptFrame') + grab('conceptDownload') + nb +
+          ";const needCard=(n,i)=>card(needTap(n)+conceptQuestionHTML(n,needBtns(n,i)));"
+          "const d={id:'F9',label:'DECIDE',title:'T',url:'https://claude.ai/p',frame:'concept/K3'};"
+          "const a=needCard(d,0);S.framePage='F9';const b=needCard(d,0);"
+          "const c=needCard({id:'F8',label:'DECIDE',url:'https://claude.ai/q'},0);console.log(JSON.stringify([a,b,c]))")
+    r = subprocess.run(['node', '-e', js], capture_output=True, text=True, timeout=60)
+    check(r.returncode == 0, 'node draws the card', r.stderr[-500:])
+    if r.returncode:
+        return
+    a, b, c = json.loads(r.stdout)
+    check('cframe strip' in a and 'data-framepage="F9"' in a and 'cfpage' not in a, 'framed strip with maximize', a)
+    check('Open </a>' not in a, 'no plain Open tab beside the strip', a)
+    check('class="cfpage"' in b and 'cfdl' in b and 'data-framepageclose' in b, 'full page with Download and X', b)
+    check('cframe' not in c and 'href="https://claude.ai/q"' in c, 'no local copy: its link stays', c)
+
+
 def test_concept_as_need_f197b(tmp: Path) -> None:
     """F197b: a concept with a Needs you item draws as that item's Home card (needTap, needBtns: the same buttons and
     posted actions, no data-pick), with its New/Updated badge; one with no item keeps its old row."""
@@ -947,4 +972,4 @@ def test_concept_as_need_f197b(tmp: Path) -> None:
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_real_action), in_tmp(test_no_run_f402c1), in_tmp(test_split_b811b), in_tmp(test_run_controls), in_tmp(test_row_actions), in_tmp(test_start), in_tmp(test_diff), in_tmp(test_parked), in_tmp(test_shelved_f184), in_tmp(test_concepts_view), in_tmp(test_release_row_f131), in_tmp(test_new_drop_release_f186), in_tmp(test_manage_releases_f193), in_tmp(test_task_text_f85), in_tmp(test_need_heading_b793a), in_tmp(test_run_card_b763a), in_tmp(test_search_f212), in_tmp(test_plan_lists_f426b), in_tmp(test_release_waits_b825), in_tmp(test_release_height_b825), in_tmp(test_concept_as_need_f197b), in_tmp(test_concept_full_page_f557)]))
+    raise SystemExit(report([in_tmp(test_real_action), in_tmp(test_no_run_f402c1), in_tmp(test_split_b811b), in_tmp(test_run_controls), in_tmp(test_row_actions), in_tmp(test_start), in_tmp(test_diff), in_tmp(test_parked), in_tmp(test_shelved_f184), in_tmp(test_concepts_view), in_tmp(test_release_row_f131), in_tmp(test_new_drop_release_f186), in_tmp(test_manage_releases_f193), in_tmp(test_task_text_f85), in_tmp(test_need_heading_b793a), in_tmp(test_run_card_b763a), in_tmp(test_search_f212), in_tmp(test_plan_lists_f426b), in_tmp(test_release_waits_b825), in_tmp(test_release_height_b825), in_tmp(test_concept_as_need_f197b), in_tmp(test_concept_full_page_f557), in_tmp(test_decide_page_framed_f670)]))

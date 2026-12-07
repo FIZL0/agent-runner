@@ -61,7 +61,7 @@ function needBtns(n,i,more=''){
   if(n.label==='PR')return `<div class="btns">${open(n.url)}</div>`;  // F420: a person merges it on GitHub, and then it clears
   if(n.label==='TOOL')return '';  // F168: nothing to answer, it clears once the tool is back
   if(n.label==='CONCEPT'&&!needInputs(n).length&&(n.acts||[]).filter(isAnswer).length)return conceptPickHTML(n,i,more);  // F605
-  return `<div class="btns">${needInputs(n).length?'':ansBtns(n)}${more}${restBtns(n)}${open(needPage(n))}${n.devices?needDevices(n):''}</div>${actSure(n.acts,n.id)}`;
+  return `<div class="btns">${needInputs(n).length?'':ansBtns(n)}${more}${restBtns(n)}${n.frame?'':open(needPage(n))}${n.devices?needDevices(n):''}</div>${actSure(n.acts,n.id)}`;
 }
 /* F605: a concept's options as lettered rows (letter, short name, one grey line; ★ on the recommended one): a tap
    selects a row and the one main button follows ("Go with B"); at most OPT_SHOWN rows, the recommended and the
