@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from pathlib import Path
 
 from agent_runner import need_detail
 from agent_runner.settled_elsewhere import settled as settled_elsewhere
@@ -39,9 +40,24 @@ def ask_of(text: str, uuid: str = '', bare: bool = False) -> dict | None:
         from agent_runner.ui_model import concept_copy
         if k := next((k for k in re.findall(r'\bK\d+[a-z0-9]*\b', q or '') if concept_copy(k)), ''):
             out['frame'] = f'concept/{k}'
+        elif page := next(((k, u) for k in re.findall(r'\bK\d+[a-z0-9]*\b', q or '') if (u := filed_page(k))), None):
+            out['page'], out['concept'] = page[1], page[0]  # B1010: no local copy, so its filed page, linked
     if (k := out.get('frame', '')[len('concept/'):]) and re.fullmatch(r'K\d+\w*', k):
         out['concept'] = k  # F582: a tap on an option approves that concept's item too (`ui_model_need.concept_pick`)
     return out
+
+
+def filed_page(kid: str) -> str:
+    """B1010: the page concept `kid` was filed with (its plan line's 'concept page: URL'), else ''."""
+    from agent_runner import plan as P, state as S
+    try:
+        c = getattr(S, 'C', None)  # the run's own plan, not the folder this runs in
+        todo, done = P.ensure(c.todo, c.done) if c else P.ensure()
+        text = ''.join(Path(f).read_text(encoding='utf-8') for f in (todo, done))
+    except (SystemExit, OSError):
+        return ''
+    m = re.search(rf'^- \[.\] \*\*{re.escape(kid)}\*\*.*?concept page: (https?://\S+)', text, re.M)
+    return m[1].rstrip('.,;)') if m else ''
 
 
 def needs(sid: str) -> dict[str, str]:
