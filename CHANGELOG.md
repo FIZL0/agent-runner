@@ -4,7 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
-- Fixed: a control session's DECIDE whose option-tasks file reuses the name of an earlier, tapped question now shows under Needs you with its buttons: that older tap no longer counts as answering it (B1008)
+- Fixed: a control session's DECIDE whose option-tasks file reuses the name of an earlier, tapped question is no longer hidden from Needs you: that older tap no longer counts as answering it (one cause of the missing item; the reported case is not confirmed) (B1008)
 
 - Fixed: a task branch that committed the runner's own notes file (e.g. `.runner/fetched-claims`) no longer holds its land as "uncommitted edits": the merge drops the file, `done` leaves such files out, and the notes folder is added to the clone's git exclude (B1007)
 
