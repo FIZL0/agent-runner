@@ -5,3 +5,5 @@
 - tests/test_done.py: test_changelog_f683.
 
 **Not verified**: none.
+- Review fixes: no CHANGELOG.md made where none is; line written after done's refusals; prints what it did. Wiring through done main has no test (only changelog_line), noted.
+- A failed gate leaves the line written; same text again is not duplicated.

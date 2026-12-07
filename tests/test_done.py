@@ -88,6 +88,7 @@ def test_changelog_f683():
     with tempfile.TemporaryDirectory() as t:
         f = Path(t) / 'CHANGELOG.md'
         f.write_text('# Changelog\n\n## Unreleased\n\n- Fixed: old (B1)\n\n## 1.0.0\n\n- Added: x (F1)\n', encoding='utf-8')
+        check(changelog_line(Path(t) / 'none', 'Added: a thing', 'F9') is None, 'no CHANGELOG.md: none made')
         check(changelog_line(Path(t), 'Added: a thing', 'F9'), 'written')
         eq(f.read_text(encoding='utf-8'), '# Changelog\n\n## Unreleased\n\n- Added: a thing (F9)\n- Fixed: old (B1)\n'
            '\n## 1.0.0\n\n- Added: x (F1)\n', 'first under Unreleased')
