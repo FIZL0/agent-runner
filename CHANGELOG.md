@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a chat question that names a concept but asks something else stays under Needs you (B1030)
 - Fixed: a card waiting for your OK on a concept page frames that page, and lazy mode shows no [h/l] inside Needs you cards (B1029)
 - Fixed: Needs you items of any kind (Check this, waiting) frame their page's local copy instead of linking to claude.ai (B1018)
 - Fixed: a blocked task's card shows clean text, its BLOCKED reason as a tag (B1028)

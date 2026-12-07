@@ -282,8 +282,21 @@ def test_answered_in_words_b1019(tmp: Path) -> None:
     named = [you('hi'), say(WIN, 'u1'), you(Q.answered_with(Q.ask([say(WIN)])['question'], 'the work laptop')), say('ok', 'u3')]
     eq((Q.ask(named), Q.passed_by(named)), (None, []), 'an answer via My answer to your question closes it too')
 
+def test_concept_other_question_b1030(tmp: Path) -> None:
+    """A DECIDE naming a filed concept but asking a question of its own stays a card; one restating the pick folds."""
+    from agent_runner import option_tasks as O
+    fake_run(tmp)
+    k45 = {'concept': 'K45', 'build': 'F9', 'title': 'all-projects page', 'waits': True, 'answer': '', 'text': ''}
+    other = Q.ask([say('DECIDE: Which extras should the all-projects page rework (concept K45, option A) include? '
+                       '[A with all 8 extras / A with quick answer, stuck runs, usage, pin and hide / Plain A only]')], bare=True)
+    pick = Q.ask([say('DECIDE: Which option for K45? [A (recommended) / Option B / C]')], bare=True)
+    with mock.patch.object(O, 'concept_about', lambda q, *a, **k: k45):
+        rows = [{'name': 'c177', 'sid': '', 'title': 'c177', 'question': q, 'at': 0} for q in (other, pick)]
+        eq([r['question'] for r in Q.chat_needs(rows)], [other['question']], 'the other question stays; the pick folds')
+
 
 if __name__ == '__main__':
     raise SystemExit(report([in_tmp(test_options), in_tmp(test_whole_b840), in_tmp(test_none), in_tmp(test_subagent), in_tmp(test_live),
                              in_tmp(test_about), in_tmp(test_about_live), in_tmp(test_about_words), in_tmp(test_after_named_b891), in_tmp(test_option_tap_b925),
-                             in_tmp(test_passed_by_b965), in_tmp(test_concept_page_b1010), in_tmp(test_answered_in_words_b1019)]))
+                             in_tmp(test_passed_by_b965), in_tmp(test_concept_page_b1010), in_tmp(test_answered_in_words_b1019),
+                             in_tmp(test_concept_other_question_b1030)]))
