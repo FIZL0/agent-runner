@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import time
 
 from _check import check, eq, report
 
@@ -30,5 +31,63 @@ def test_tool_frame() -> None:
         proc.wait()
 
 
+PROBE = (b"<script>setTimeout(function(){var t=window.term,e=t.element,p=document.createElement('pre');p.id='probe';"
+         b"p.textContent='PROBE '+t.rows+' '+e.querySelector('.xterm-screen').offsetHeight+' '"
+         b"+e.querySelector('.xterm-viewport').clientHeight;document.body.appendChild(p)},3000)</script></body>")
+
+
+def test_rows_fit_the_frame() -> None:
+    """B1017: with the Tools terminal's ttyd settings, the xterm's drawn rows fit in its frame at every height, so the
+    cursor line after output is never below the visible area."""
+    import re
+    import shutil
+    import socket
+    import tempfile
+    import urllib.request
+    from pathlib import Path
+    from agent_runner import session_frame
+    ttyd, chrome = shutil.which('ttyd'), shutil.which('chromium') or shutil.which('chromium-browser')
+    if not ttyd or not chrome:
+        print('  skip: needs ttyd and chromium')
+        return
+    with socket.create_server(('127.0.0.1', 0)) as s:
+        port = s.getsockname()[1]
+    tmp = Path(tempfile.mkdtemp(prefix='b1017-'))
+    opts = session_frame.ttyd_options('dark')
+    plain = subprocess.Popen([ttyd, '-p', str(port), '-i', '127.0.0.1', *opts, 'sh'],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        page = b''
+        for _ in range(50):
+            try:
+                page = urllib.request.urlopen(f'http://127.0.0.1:{port}/', timeout=2).read()
+                break
+            except OSError:
+                time.sleep(0.1)
+    finally:
+        plain.kill()
+        plain.wait()
+    check(b'<head>' in page, 'ttyd served its page')
+    index = tmp / 'index.html'
+    index.write_bytes(TT.with_fit(page).replace(b'</body>', PROBE, 1))
+    proc = subprocess.Popen([ttyd, '-p', str(port), '-i', '127.0.0.1', '-I', str(index), *opts, 'sh'],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        time.sleep(0.5)
+        for h in (300, 440, 640):
+            out = subprocess.run([chrome, '--headless', '--no-sandbox', '--disable-gpu', f'--user-data-dir={tmp / str(h)}',
+                                  f'--window-size=500,{h}', '--virtual-time-budget=5000', '--dump-dom',
+                                  f'http://127.0.0.1:{port}/'], capture_output=True, text=True, timeout=60).stdout
+            m = re.search(r'PROBE (\d+) (\d+) (\d+)', out)
+            check(m is not None, f'the probe ran at height {h}')
+            if m:
+                rows, drawn, shown = map(int, m.groups())
+                check(rows > 0 and drawn <= shown + 1, f'at height {h} the {rows} rows ({drawn}px) fit the frame ({shown}px)')
+    finally:
+        proc.kill()
+        proc.wait()
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_tool_frame]))
+    sys.exit(report([test_tool_frame, test_rows_fit_the_frame]))

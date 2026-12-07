@@ -197,6 +197,29 @@ def _spawn_ttyd(exe: str, cwd: Path, tid: str):
     return proc, port, base64.b64encode(cred.encode()).decode()
 
 
+# B1017: ttyd fits its rows once, before the line height and font settle, and again only on a window resize, so its
+# rows can be taller than the frame and the cursor line sits below it. Refit whenever the drawn rows outgrow the
+# viewport, when fonts load, and when the frame changes size (a resize, a phone's keyboard).
+FIT_HEAD = b"""<script>(function(){var due=0;
+function fit(){due=0;var t=window.term;if(t&&t.fit&&t.element&&t.element.offsetWidth){t.fit();if(t.rows)t.refresh(0,t.rows-1)}}
+function soon(){if(!due)due=setTimeout(fit,30)}
+function over(){var t=window.term,e=t&&t.element;if(!e)return;var s=e.querySelector('.xterm-screen'),v=e.querySelector('.xterm-viewport');
+if(s&&v&&s.offsetHeight>v.clientHeight+1)soon()}
+var hooked=null;function hook(){var t=window.term;if(!t||t===hooked)return;hooked=t;if(t.onRender)t.onRender(over);soon()}
+addEventListener('load',function(){var n=0,w=setInterval(function(){hook();if(++n>100)clearInterval(w)},100);
+if(document.fonts)document.fonts.ready.then(soon);var c=document.getElementById('terminal-container');
+if(c&&window.ResizeObserver)new ResizeObserver(soon).observe(c)});
+if(document.fonts&&document.fonts.addEventListener)document.fonts.addEventListener('loadingdone',soon);
+addEventListener('resize',soon)})()</script>"""
+
+
+def with_fit(page: bytes) -> bytes:
+    """ttyd's page with FIT_HEAD after its <head>, so its rows always fit the frame."""
+    i = page.find(b'<head>')
+    at = i + len(b'<head>') if i >= 0 else 0
+    return page[:at] + FIT_HEAD + page[at:]
+
+
 def _page(handler, t: 'TtydTerm', target: str) -> None:
     """ttyd's page or a call of it, as ttyd answers, with no referrer sent on."""
     import http.client
@@ -210,7 +233,7 @@ def _page(handler, t: 'TtydTerm', target: str) -> None:
     finally:
         conn.close()
     if ctype.startswith('text/html'):
-        data = data.replace(b'<head>', b'<head><meta name="referrer" content="no-referrer">', 1)
+        data = with_fit(data.replace(b'<head>', b'<head><meta name="referrer" content="no-referrer">', 1))
     handler.send(code, data, ctype)
 
 
