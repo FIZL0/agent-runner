@@ -35,9 +35,10 @@ def _loose(text: str) -> str:
     return ' '.join(re.sub(r'[^\w\s]', ' ', t).split())
 
 
-def _files(question: str, root=None, item: str = '') -> list[tuple[Path, dict]]:
+def _files(question: str, root=None, item: str = '', loose: bool = True) -> list[tuple[Path, dict]]:
     """The files stored for `question`. B1022: those saved for needs item `item` first, whatever their wording; else
-    those whose question matches the shown one exactly, else by normalized wording (old files have no item id)."""
+    those whose question matches the shown one exactly, else (`loose`) by normalized wording (old files have no item
+    id). A file saved for another item is never found by its wording when `item` is given."""
     d, k = _dir(root), _key(question)
     if not (k or item) or not d.is_dir():
         return []
@@ -51,18 +52,37 @@ def _files(question: str, root=None, item: str = '') -> list[tuple[Path, dict]]:
             rows.append((p, data))
     if item and (out := [r for r in rows if str(r[1].get('item') or '') == item]):
         return out
+    if item:
+        rows = [r for r in rows if not r[1].get('item')]
     if not k:
         return []
     if out := [r for r in rows if _key(r[1].get('question', '')) == k]:
         return out
-    lk = _loose(question)
+    lk = _loose(question) if loose else ''
     return [r for r in rows if lk and _loose(r[1].get('question', '')) == lk]
+
+
+def stamp(filed, root=None) -> int:
+    """B1022: once a chat's DECIDEs are filed, `filed` [(item id, _, question)], write each item id into the files
+    stored for its question with none yet, so a tap finds them by the item whatever the wording; how many files."""
+    n = 0
+    for tid, _a, q in filed:
+        for p, data in _files(q, root):
+            if not data.get('item'):
+                try:
+                    p.write_text(json.dumps({**data, 'item': tid}, indent=1))
+                    n += 1
+                except OSError:
+                    pass
+    return n
 
 
 def store(question: str, options: dict, name: str, root=None, item: str = '') -> Path:
     """Write `options` {option: [plan add arguments, ...]} for `question` as file `name`; what was stored for the
     question before is replaced. B1022: `item` the needs item id it answers, when known, which finds it first."""
-    drop(question, root, item=item)
+    for p, _data in _files(question, root, item, loose=False):
+        p.unlink(missing_ok=True)
+        _claim(p).unlink(missing_ok=True)
     p = _dir(root) / (re.sub(r'[^\w.-]', '-', name) + '.json')
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps({'question': question, 'options': options, **({'item': item} if item else {})}, indent=1))

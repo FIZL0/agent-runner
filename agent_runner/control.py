@@ -1003,6 +1003,7 @@ def file_control_ask(n: int, sid: str, q: str, link: str, branch: str = '') -> s
                 git('checkout', '-q', '--', rel)
             return ''
         control_settled.questions_filed(C, ROOT / rel, new, sid, n, rows)
+        option_tasks.stamp(new)  # B1022: their stored option tasks found by item id
         return ', '.join([*have, *ids])
     finally:
         hold.close()

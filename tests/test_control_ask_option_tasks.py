@@ -52,6 +52,8 @@ def test_filed(w: World) -> None:
     line = next((x[3] for x in P.asks(S.C.todo) if x[1] == tid), '')
     opts, q = ND.decide_options('', line, f'DECIDE: {line}')
     eq([o['name'] if isinstance(o, dict) else o for o in opts], NAMES, f'both buttons: {line}')
+    data = json.loads((S.C.notes(O.DIR, 'x').parent / 'starter-sizes.json').read_text())
+    eq(data.get('item'), tid, 'B1022: the stored option tasks carry the filed item id')
 
 
 def test_old_claim(w: World) -> None:

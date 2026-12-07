@@ -70,4 +70,12 @@ r3 = Path(tempfile.mkdtemp())
 added = []
 check(len(O.queue('Should the demo app keep its old "login" page ?  [Yes / No]', 'Yes', r3, added.append)) == 1,
       'an old file without an item id: found by normalized wording and option')
+r4 = Path(tempfile.mkdtemp())
+O.store('Keep the login page?', {'Yes': [['F', 'keep']]}, 'chat', r4)
+O.store('Other question?', {'Yes': [['F', 'other']]}, 'other', r4, item='F9')
+check(O.stamp([('F88', 'a', 'Keep the login page? [Yes / No]')], r4) == 1, 'a filed DECIDE stamps its item id')
+added = []
+check(O.queue('Demo: drop or keep the old sign-in screen? [Yes / No]', 'Yes', r4, added.append, item='F88') == [['F', 'keep']],
+      'after the stamp, wholly other shown wording still queues by the item id')
+check(O.counts('Other question?', r4, item='F1') == {}, "another item's file is not found by its wording")
 raise SystemExit(1 if FAILED else 0)

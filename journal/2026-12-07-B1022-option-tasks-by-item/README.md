@@ -1,6 +1,10 @@
 # B1022 Match DECIDE option tasks by item id
 
-Next: have control sessions write the item id ("item") into option-tasks files once the DECIDE is filed.
+Next: none planned; watch for loose-wording collisions between unrelated questions.
+
+- Review fixes: control sessions' filed DECIDEs now stamp their item id into the stored files (`option_tasks.stamp`,
+  called from `control.file_control_ask`); `store` replaces only exact or same-item files; a file saved for
+  another item is never found by wording; tests for each.
 
 - Reproduced on main: an option-tasks file whose question uses curly quotes and whose option is "Yes (recommended)"
   gave `counts(...) == {}` for the shown question `... "login" page ? [Yes / No]`, so a tap found nothing.
