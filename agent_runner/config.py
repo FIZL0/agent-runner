@@ -940,7 +940,7 @@ def migrate(raw: dict, where: str) -> list[str]:
     said = []
     tables = {**DEFAULTS, **{t: {} for t, _ in (*REMOVED, *MOVED) if t not in DEFAULTS}}
     if isinstance(raw.get('run'), dict) and raw['run'].get('mode', 'careful') not in MODES:
-        said.append(f"{where}: [run] mode = {raw['run']['mode']!r} is ignored: it is 'rapid', 'careful' or 'production' (F665)")
+        said.append(f"{where}: [run] mode is ignored: {raw['run']['mode']!r} is not a preset; it is 'rapid', 'careful' or 'production' (F665)")
     for t, keys in tables.items():
         for k in raw.get(t, {}) if isinstance(raw.get(t), dict) else ():
             if k in keys:
