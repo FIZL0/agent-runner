@@ -10,3 +10,7 @@
 
 **Not verified**: a real run in each mode (only Config resolution is tested).
 Next: none.
+
+- Gate fixes: test_home used [run] mode as its removed-key example (now wizards); REFERENCE.md and
+  setting_words needed the key; test_web_home's node driver exited before a piped write over 8 KB ended
+  (the new setting grew it), now it exits in the write callback.
