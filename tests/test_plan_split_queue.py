@@ -89,7 +89,7 @@ def test_guide() -> None:
         eq({tid: s for s, _, tid, _, _ in P.iter_tasks(P.lines(R.C.todo))}, {'F1a': 'Follow-ups', 'F1': 'Follow-ups'},
            'both stand in Follow-ups')
         git(root, 'add', '-A')
-        git(root, 'commit', '-qm', 'plan')
+        git(root, 'commit', '-qm', 'plan', '--allow-empty')  # B1007: .runner/ is ignored now, so maybe nothing to commit
         eq([x[0] for x in sched.tasks('main')], ['F1a'], 'a run starts the part, not the title')
 
 
