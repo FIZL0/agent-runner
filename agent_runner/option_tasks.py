@@ -292,6 +292,19 @@ def concept_about(question: str, todo=None, done=None) -> dict | None:
     return None
 
 
+_PICK = re.compile(r'(?:option\s+)?[a-h]|yes|no|approve|go|go with it|build it')
+
+
+def concept_pick(options) -> bool:
+    """B1030: `options` ([{'name'}] or names) only restate a concept's own pick (A / Option B / Yes), or there are none:
+    the concept's item asks it. Any other option (\'A with all 8 extras\') makes it a question of its own."""
+    for o in options or ():
+        n = re.sub(r'\s*\((?:recommended|rec)\)\s*$', '', str(o.get('name', '') if isinstance(o, dict) else o), flags=re.I)
+        if not _PICK.fullmatch(n.strip(' .').casefold()):
+            return False
+    return True
+
+
 def concept_asks(chat: str, asks: list, todo=None, done=None, add_note=None, root=None) -> tuple[list, list[str]]:
     """F613: of a chat's questions to file, `asks` [(ask, question)], those about no filed concept, and the ids of the
     concept items the rest went to. One whose concept waits is noted on its build item (its Needs you item) instead
@@ -301,6 +314,9 @@ def concept_asks(chat: str, asks: list, todo=None, done=None, add_note=None, roo
     keep, went = [], []
     for a, x in asks:
         r = concept_about(x, todo, done)
+        m = re.search(r'\[([^\]]*)\]', x)
+        if r and m and not concept_pick(m.group(1).split(' / ')):
+            r = None  # B1030: a question of its own, not the concept's pick: filed as its own item
         if not r:
             keep.append((a, x))
         elif r['waits']:

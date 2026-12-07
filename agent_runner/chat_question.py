@@ -261,7 +261,7 @@ def chat_needs(sessions: list[dict]) -> list[dict]:
             continue
         if q['id'] in needs(sid):  # filed: its item asks it (or asked it, and it was answered there)
             continue
-        if about_concept(q['question']):  # F613: its concept's item asks it, or the concept was answered
+        if about_concept(q['question'], q.get('options')):  # F613: its concept's item asks it, or the concept was answered
             continue
         if tapped(q['question']):  # B925: an option's tasks were queued with a tap: answered
             continue
@@ -274,11 +274,12 @@ def chat_needs(sessions: list[dict]) -> list[dict]:
     return out
 
 
-def about_concept(question: str) -> bool:
-    """F613: `question` is about a filed concept (`option_tasks.concept_about`): no card of its own."""
+def about_concept(question: str, options=None) -> bool:
+    """F613: `question` is about a filed concept (`option_tasks.concept_about`): no card of its own. B1030: only when
+    its `options` restate that concept's pick (`option_tasks.concept_pick`); a question of its own keeps its card."""
     try:
         from agent_runner import option_tasks
-        return option_tasks.concept_about(question) is not None
+        return option_tasks.concept_pick(options) and option_tasks.concept_about(question) is not None
     except Exception:  # noqa: BLE001 - no plan: a card as before
         return False
 
