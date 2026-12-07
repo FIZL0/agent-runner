@@ -202,7 +202,8 @@ const keysRow=()=>keysShown()?keyButtons():'';
 /* the screen's text in a sheet, to select and copy with a finger */
 function feedText(){const t=feedTerm();if(!t)return toast('The session is not connected yet',true);
   // B1009: a row the terminal wrapped for display goes on its line, so a long command copies as one line
-  const b=t.buffer.active, l=[];for(let y=b.viewportY;y<b.viewportY+t.rows;y++){const x=b.getLine(y), n=b.getLine(y+1), w=!!(n&&n.isWrapped&&y+1<b.viewportY+t.rows);
+  const b=t.buffer.active, l=[];let y0=b.viewportY;while(y0>0&&(b.getLine(y0)||{}).isWrapped)y0--;  // a line wrapped in from above starts there
+  for(let y=y0;y<b.viewportY+t.rows;y++){const x=b.getLine(y), n=b.getLine(y+1), w=!!(n&&n.isWrapped&&y+1<b.viewportY+t.rows);
     const s=x?x.translateToString(!w):'';if(x&&x.isWrapped&&l.length)l[l.length-1]+=s;else l.push(s)}
   S.feedText=feedWords(l);openSheet('text')}
 function feedScreen(any){  // any: also while the terminal does not show this chat yet
