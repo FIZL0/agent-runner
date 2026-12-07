@@ -399,6 +399,7 @@ const fn = name => { const i = src.indexOf('function ' + name + '('); let d = 0,
 const rows = () => S.snap.sessions.map(s => s.name), out = {}, toasts = [];
 let S, answer, drawn;
 const toast = (t, bad) => toasts.push([t, !!bad]), actFailed = (j, t) => toast(t, true), plainErr = e => String(e), tq = x => x;
+const pickSplit = names => ({chats: names, rids: []});  // B1011: only chats here
 const render = () => { drawn = rows() };
 const fetch = () => new Promise(r => { answer = r });
 const snapLine = src.split('\n').find(l => l.includes('// B876: chats deleted here stay off')).split('//')[0];
