@@ -62,10 +62,12 @@ chats = (page / '090-chats.js').read_text()
 chips = chats[chats.index('function homeChips'):]
 chips = chips[:chips.index('\n}')]
 check('data-about="new"' in chips and 'data-goal="open"' in chips, 'Home chips: Add a task and + Goal')
+full = chats[chats.index('function homeHTML'):]
+full = full[:full.index('\n}')]
 home = chats[chats.index('${homeChips()}'):]
 home = home[:home.index('</div>`')]
-check(home.index('goalFormHTML') < home.index('needsSec'), 'goal box under the chips')
-check(home.index('needsSec') < home.index('goalHTML'), 'goals listed after Needs you')
+check(home.index('goalFormHTML') < home.index('goalHTML'), 'goal box under the chips')
+check(full.index('needsSec') < full.index('goalHTML'), 'goals listed after Needs you (F669: Needs you first)')
 check('data-goal="open"' not in js[js.index('function goalHTML'):js.index('function goalsHTML')], 'no big Goal button in the list')
 work = (page / '145-work.js').read_text()
 head = work[work.index('const workAddBtns'):]

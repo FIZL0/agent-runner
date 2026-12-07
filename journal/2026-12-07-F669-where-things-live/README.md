@@ -9,7 +9,8 @@ What I did
   have no item of their own, counted once).
 - Status and History are views again (viewOf maps only agents/activity to status): Running now = statusHTML, Done =
   historyHTML. Up next (the old Work page, 145-work.js) leaves out Now, Pull requests, Landed and the run bar
-  (WORK_ELSEWHERE); those live on Running now and Done.
+  (WORK_ELSEWHERE); those live on Running now and Done. The run bar (Run card and usage) stays on top of Up next too:
+  Lazyrunner's run keys press its buttons there (test_lazy_hints caught it once I had moved it off).
 - Needs you page (homeHTML): Needs you first, then concept cards with no item, then the Running now / Up next summary,
   the box and chips. Greeting and the big Talk button are gone (Talk is in Chats and in the tab bar).
 - Phone tab bar: new 152-tabbar.js/.css, a #tabbar nav in web_page.html, drawn from render(). Hidden in a chat, on
