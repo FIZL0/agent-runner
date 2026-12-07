@@ -88,7 +88,8 @@ def logic_js(cases: list) -> list:
 
 def in_tmp(f):
     def go():
-        with tempfile.TemporaryDirectory() as d:
+        # F467b: a killed chromium's children may still write its profile while the folder is removed
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
             f(Path(d))
     go.__name__ = f.__name__
     return go
