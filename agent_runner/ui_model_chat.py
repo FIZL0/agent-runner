@@ -469,6 +469,22 @@ def delete_chats(names: list | None = None) -> dict:
 ACTIONS['delete_chats'] = delete_chats
 
 
+def close_responses(rids: list | None = None) -> dict:
+    """B1011: the run page's bulk delete on task windows in Quiet (kept Needs you responses): each is taken off the
+    list (`sent_responses.take`); the task itself is left as it is."""
+    from agent_runner import sent_responses
+    rids = [r for r in (rids or []) if isinstance(r, str)]
+    if not rids:
+        return {'ok': False, 'code': 2, 'out': 'close_responses: no task windows named', 'argv': []}
+    closed = [r for r in rids if sent_responses.take(r) is not None]
+    left = [r for r in rids if r not in closed]
+    out = f'closed {len(closed)} task window{"" if len(closed) == 1 else "s"}' if closed else 'nothing closed'
+    return {'ok': True, 'code': 0, 'out': out + (f' ({len(left)} already gone)' if left else ''), 'closed': closed, 'argv': []}
+
+
+ACTIONS['close_responses'] = close_responses
+
+
 def name_new(r: dict, ask: str) -> dict:
     """F196e: a new chat (`r`, the answer of `control --new`, which names it 'control N') that has no name of its own yet
     gets its first message's words (`control_name`), so its row reads them while it starts, never the bare cN; its own
