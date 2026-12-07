@@ -290,6 +290,18 @@ def power_now() -> None:
         log(f'the {POWER} command failed (exit {rc})')
 
 
+def main_clean_tick() -> None:
+    """F688: `[run] main_clean` in the main checkout, once a day or when the disk is low; never stops the run."""
+    from agent_runner import main_clean
+    from agent_runner.config import main_checkout
+    try:
+        want = C.run['min_free_gb']
+        main_clean.tick(C.run.get('main_clean', 'auto'), main_checkout(C.root), C.notes('main_clean.json'), log, MERGE,
+                        low=bool(want) and free_gb() < want)
+    except Exception as e:  # noqa: BLE001
+        log(f'main clean-up ([run] main_clean): {e}; the run goes on')
+
+
 def low_disk(free_slots) -> bool:
     """Less free disk than `[run] min_free_gb`: clean the free slots and the merge worktree (at most every 10 min),
     and True while it stays low, so no new task starts and fills the disk up."""
@@ -1166,6 +1178,7 @@ class Run:
             return
         if api_down(self.stall_said):
             return
+        main_clean_tick()  # F688
         if low_disk([m for m in range(1, slots + 1) if m not in procs and m not in self.waiting
                      and m not in self.foreign]) or shared_tools.low_memory():
             return

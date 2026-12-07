@@ -262,6 +262,9 @@ DEFAULTS: dict = {
         'sparse_always': [],    # with `sparse`, folders every slot checks out too (e.g. ['tests', 'docs'])
         'min_free_gb': 10,      # less free disk than this: free worktrees are cleaned, and no new task starts
                                 # until there is room again; 0 = never
+        'main_clean': 'auto',   # once a day (and when under min_free_gb), a clean-up command run in the main
+                                # checkout, never during a merge: a command, "auto" (the project's own, e.g.
+                                # tools/context_prune.py, else none) or false (off). run.log says what it freed
         'proc_max_gb': 'auto',  # a process of the run's (a session's tool, a gate's test) resident past this
                                 # is ended, so a runaway eats one test and not the machine; 'auto': a quarter
                                 # of the memory; 0 = never

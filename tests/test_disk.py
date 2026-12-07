@@ -126,9 +126,38 @@ def test_disk(tmp: Path):
     check(s4.exists(), 'nor one a session still runs in')
 
 
+def test_main_clean_f688(tmp: Path) -> None:
+    """F688: [run] main_clean runs once a day, not twice; false skips it; a failing command is logged, never raised."""
+    import threading
+    from agent_runner import main_clean as M
+    root, stamp, said = tmp / 'main', tmp / 'notes' / 'main_clean.json', []
+    root.mkdir()
+    lock = threading.Lock()
+    eq(M.command('auto', root), '', 'auto with no clean-up script: nothing')
+    (root / 'tools').mkdir()
+    (root / 'tools/context_prune.py').write_text('')
+    has(M.command('auto', root), 'context_prune.py --delete', 'auto: the project\'s own clean-up')
+    eq(M.command(False, root), '', 'false: off')
+    cmd = 'echo x >> ran.txt'
+    now = 1_000_000.0
+    check(M.tick(cmd, root, stamp, said.append, lock, low=False, now=now, wait=True), 'runs the first time')
+    check(not M.tick(cmd, root, stamp, said.append, lock, low=False, now=now + 3600, wait=True), 'not twice a day')
+    check(M.tick(cmd, root, stamp, said.append, lock, low=True, now=now + 3600, wait=True), 'again when the disk is low')
+    check(M.tick(cmd, root, stamp, said.append, lock, low=False, now=now + 3600 + 86400, wait=True), 'the next day')
+    eq((root / 'ran.txt').read_text().count('x'), 3, 'ran three times')
+    has(said[0], 'freed', 'logs what it freed')
+    check(not M.tick(False, root, tmp / 's2.json', said.append, lock, low=True, now=now, wait=True), 'false skips it')
+    with lock:
+        M.tick('echo y > held.txt', root, tmp / 's3.json', said.append, lock, low=False, now=now, wait=True)
+    check(not (root / 'held.txt').exists(), 'never during a merge')
+    n = len(said)
+    M.tick('exit 3', root, tmp / 's4.json', said.append, lock, low=False, now=now, wait=True)
+    check(len(said) == n + 1 and 'failed' in said[-1], 'a failing command is logged', said[-1:])
+
+
 def main() -> int:
-    with tempfile.TemporaryDirectory() as t:
-        return report([lambda: test_disk(Path(t))])
+    with tempfile.TemporaryDirectory() as t, tempfile.TemporaryDirectory() as t2:
+        return report([lambda: test_disk(Path(t)), lambda: test_main_clean_f688(Path(t2))])
 
 
 if __name__ == '__main__':
