@@ -220,7 +220,7 @@ def test_popup_bar(tmp: Path) -> None:
     whole, line = logic_js([['chatTaskHTML', 'c3', rows, False, [], []], ['chatTaskHTML', 'c3', rows, True, [], []]])
     card, mini, closed, still, new, many = (x[0] for x in out)
     eq(bar(card), bar(whole), 'the question card and the task card have the same bar')
-    eq(bar(mini), bar(line), 'and the same bar when minimised')
+    check('class="chip tchip"' in line, 'F685: the minimised task card is a chip on the session row, not a bar', line)
     eq(bar(many), bar(card), 'a card of several questions has it too')
     check('qmin' in mini and 'data-qpick' not in mini and 'data-qshow="u1"' in mini, 'minimise folds the card to its bar', mini)
     check('data-taskgo' not in line, 'minimise folds the task card to its bar', line)
