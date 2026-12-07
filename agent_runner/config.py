@@ -971,14 +971,13 @@ MODES = {  # F665: [run] mode, a preset over these keys; a key set by hand wins
 def apply_mode(raw: dict, supplied: dict, given_models: dict) -> dict:
     """F665: lay `[run] mode`'s preset over `raw['run']` where `supplied` (the files' [run]) does not set the key;
     returns the [models] the files give, with rapid's `sizes` added when they set none."""
-    mode = raw['run'].get('mode', 'careful')
-    if mode not in MODES:
-        raise SystemExit(f"agent-runner: [run] mode must be 'rapid', 'careful' or 'production', not {mode!r}")
+    mode = raw['run'].get('mode', 'careful')  # `migrate` and `move_keys` already dropped a value not in MODES
     for k, v in MODES[mode].items():
         if k not in supplied:
             raw['run'][k] = v
-    if mode == 'rapid' and 'sizes' not in given_models:
-        given_models = {**given_models, 'sizes': {'simple': 'sonnet'}}
+    sizes = given_models.get('sizes', {})
+    if mode == 'rapid' and isinstance(sizes, dict) and 'simple' not in sizes:
+        given_models = {**given_models, 'sizes': {**sizes, 'simple': 'sonnet'}}
     return given_models
 
 
