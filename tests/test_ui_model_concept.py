@@ -62,5 +62,26 @@ def test_concept_opened_f197a(tmp: Path) -> None:
     eq(U.act('concept_opened', concept='../x', version='1')['ok'], False, 'a bad id is refused')
 
 
+def test_page_frame_any_label_b1018(tmp: Path) -> None:
+    """B1018, B1029: any Needs you item whose url (or words) points at a page with a local copy frames that copy:
+    a CONFIRM with a claude.ai url, a BLOCKED 'waiting for your OK on .../concept/<ID>?t=…' whose <ID>.url is relative."""
+    fake_run(tmp)
+    d = S.C.notes('concepts', 'x').parent
+    d.mkdir(parents=True, exist_ok=True)
+    (d / 'chat1600bbdd7.html').write_text('<h1>Work</h1><h2>A · One</h2><h2>B · Two</h2>', encoding='utf-8')
+    (d / 'chat1600bbdd7.url').write_text('/concept/chat1600bbdd7', encoding='utf-8')
+    (d / 'chat99.html').write_text('<h1>Before/after</h1>', encoding='utf-8')
+    (d / 'chat99.url').write_text('https://claude.ai/public/artifacts/abc', encoding='utf-8')
+    eq(U.concept_frame({'label': 'CONFIRM', 'id': 'B967', 'url': 'https://claude.ai/public/artifacts/abc'}),
+       'concept/chat99', 'CONFIRM with a published page: framed')
+    eq(U.concept_frame({'label': 'BLOCKED', 'id': 'F686', 'url': 'https://h.ts.net:8771/p/agent-runner/concept/chat1600bbdd7?t=x'}),
+       'concept/chat1600bbdd7', 'a run page url: matched by its path tail')
+    eq(U.concept_frame({'label': 'BLOCKED', 'id': 'F686', 'url': '',
+                        'what': 'waiting for your OK on https://h.ts.net:8771/p/agent-runner/concept/chat1600bbdd7?t=x'}),
+       'concept/chat1600bbdd7', 'a url in its words')
+    eq(U.concept_frame({'label': 'CONFIRM', 'id': 'B1', 'url': 'https://claude.ai/public/artifacts/zzz'}), '', 'no copy: no frame')
+    eq(U.concept_frame({'label': 'BLOCKED', 'id': 'B2', 'url': 'https://x/concept/nothere'}), '', 'no such copy: no frame')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_concept_frame_f463), in_tmp(test_concept_opened_f197a)]))
+    raise SystemExit(report([in_tmp(test_page_frame_any_label_b1018), in_tmp(test_concept_frame_f463), in_tmp(test_concept_opened_f197a)]))

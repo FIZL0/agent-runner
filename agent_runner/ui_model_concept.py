@@ -128,24 +128,34 @@ def concept_options(path: str) -> list[dict]:
 
 def concept_frame(row: dict) -> str:
     """F463: the run page's own copy of a concept item's options page ('concept/<K id>', served by web.py), for
-    its Needs you card to show framed; '' for no concept, or a concept with no local copy."""
-    if row.get('label') == 'DECIDE':
-        return decide_frame(row)
+    its Needs you card to show framed; '' for no concept, or a concept with no local copy. B1018, B1029: any other
+    item (DECIDE, CONFIRM, BLOCKED...) whose url points at a page with a local copy frames that copy (`decide_frame`)."""
     if row.get('label') != 'CONCEPT':
-        return ''
+        return decide_frame(row)
     k = row.get('concept') or row.get('id') or ''
     return f'concept/{k}' if k and (row.get('copy') or concept_copy(k)) else ''
 
 
+PAGE_URL = re.compile(r'(?:https?://\S+|/concept/[A-Za-z]+\d+\w*)')
+
+
 def decide_frame(row: dict) -> str:
-    """F569: a DECIDE item whose url is a page publish-page put up: 'concept/<ID>' of its local copy
-    (<notes>/concepts/<ID>.html, its own id's, or the one whose <ID>.url holds the same URL); '' for none."""
+    """F569: an item whose url is a page publish-page put up: 'concept/<ID>' of its local copy
+    (<notes>/concepts/<ID>.html, its own id's, or the one whose <ID>.url holds the same URL); '' for none.
+    B1029: a url whose path ends in /concept/<ID> (the run page's own link, as <ID>.url may hold it) is that copy;
+    with no url, the first such url in its words ('waiting for your OK on <url>')."""
     url = (row.get('url') or '').strip()
-    if not url.startswith('http'):
+    if not url:
+        m = PAGE_URL.search(row.get('what') or '')
+        url = m.group(0).rstrip('.,;)') if m else ''
+    if not (url.startswith('http') or url.startswith('/concept/')):
         return ''
     tid = row.get('id') or ''
+    tail = re.search(r'/concept/([A-Za-z]+\d+\w*)/?(?:[?#].*)?$', url)
     try:
         d = S.C.notes('concepts', 'x').parent
+        if tail and (d / f'{tail.group(1)}.html').is_file():
+            return f'concept/{tail.group(1)}'
         for u in ([d / f'{tid}.url'] if tid else []) + sorted(d.glob('*.url')):
             if (u.is_file() and u.read_text(encoding='utf-8').strip() == url and CONCEPT_ID.fullmatch(u.stem)
                     and (d / f'{u.stem}.html').is_file()):
