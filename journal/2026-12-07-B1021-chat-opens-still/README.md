@@ -22,3 +22,4 @@ Next: try it by hand on a phone with a real chat whose session draws (the ttyd f
 - A real chat's terminal (ttyd frame) loading: no live session in the headless harness; its stand-in → drawn swap (F206) may still shift if the kept screen differs.
 - On a phone by hand: no device used; the test runs at 600×844 with the page's own layout.
 - A chat's first-ever open still gets its card when /live answers (nothing is known before): unavoidable without the run sending it in the snapshot.
+- The gate's test_web_home.py failed on main too: node's stdout over a pipe was cut at 8 KB by process.exit; it now exits once the write is out.
