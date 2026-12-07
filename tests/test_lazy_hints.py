@@ -62,7 +62,7 @@ else:
     html = re.sub(r'<link rel="stylesheet" href="https[^>]*>', '', W.page_html().decode())
     snap = json.dumps(L.snapshot()).replace('&', '&amp;').replace('"', '&quot;')
     html = html.replace('<head>', '<head>' + L.STUB.replace('<script>', f'<script data-snap="{snap}">', 1), 1).replace('</body>', DRIVER + '</body>', 1)
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         f = Path(tmp) / 'hints.html'
         f.write_text(html, encoding='utf-8')
         r = subprocess.run([chrome, '--headless', '--no-sandbox', '--disable-gpu', '--window-size=1400,800', f'--user-data-dir={tmp}/chrome',

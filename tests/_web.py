@@ -88,7 +88,7 @@ def logic_js(cases: list) -> list:
 
 def in_tmp(f):
     def go():
-        with tempfile.TemporaryDirectory() as d:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:  # chromium may still write its profile (B1025)
             f(Path(d))
     go.__name__ = f.__name__
     return go
