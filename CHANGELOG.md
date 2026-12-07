@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a chat's question answered in words (or via About your question) closes its card and leaves Needs you (B1019)
 - Fixed: a chat's question popup no longer shows a question just answered in that chat, nor stray [h/l] labels (B1015)
 - Fixed: tapping a DECIDE option queues its stored tasks even when the saved question or option wording differs from what is shown; stored tasks are found by the Needs you item id first, then by normalized wording (B1022)
 - Changed: a rules file under 4 KB goes into a session's brief whole, so the session need not read it (F684)
