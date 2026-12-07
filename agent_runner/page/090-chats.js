@@ -512,11 +512,12 @@ const modelOf=n=>/^c\d+$/.test(n||'')?(sessionOf(n)||{}).model||(FD.n===n&&FD.li
 const sessUp=n=>{const st=feedNow(n);return st==='session'||st==='loading'&&sessionOf(n)};
 function sessRow(n){
   if(!sessUp(n))return QN.mark.has(n)?questionCard(n):'';  // F192a2: what is sent is still about it; F206a: there from the first frame, so what stands over it does not move
-  const model=modelOf(n), ask=(typeof chatTaskCard==='function'?chatTaskCard(n):'')+questionCard(n);  // F450: the task card stands over the question; a test's slice may leave it out
-  if(!model&&FD.foot===null&&FD.whole)return ask+(TOUCH()&&!keysShown()&&!keysCard()?keyButtons():'');
+  const tc=typeof chatTaskCard==='function'?chatTaskCard(n):'', tchip=tc.startsWith('<button')?tc:'';  // F685: minimized, the task card is a chip on this row
+  const model=modelOf(n), ask=(tchip?'':tc)+questionCard(n);  // F450: the task card stands over the question; a test's slice may leave it out
+  if(!model&&FD.foot===null&&FD.whole)return ask+(tchip?`<div class="schips" role="group" aria-label="The session">${tchip}</div>`:'')+(TOUCH()&&!keysShown()&&!keysCard()?keyButtons():'');
   const w=sessWorks(n), icon={work:'<span class="livedot"></span>',update:'<span class="bdot"></span>'};
   setTimeout(slimDraw,0);
-  return ask+`<div class="schips" role="group" aria-label="The session">${sessionChips({foot:FD.foot,live:FD.live,working:w,model}).map(c=>`<button type="button" class="chip${c.key==='update'?' up':''}" data-sheet="${c.key==='mode'?'sessmode':'sess'+c.key}">${icon[c.key]||''}${c.key==='work'?'<span data-workfor>Working</span>':esc(c.label)}</button>`).join('')}</div>`;
+  return ask+`<div class="schips" role="group" aria-label="The session">${sessionChips({foot:FD.foot,live:FD.live,working:w,model}).map(c=>`<button type="button" class="chip${c.key==='update'?' up':''}" data-sheet="${c.key==='mode'?'sessmode':'sess'+c.key}">${icon[c.key]||''}${c.key==='work'?'<span data-workfor>Working</span>':esc(c.label)}</button>`).join('')}${tchip}</div>`;
 }
 const sessTasks=kind=>((FD.live||{}).tasks||[]).filter(t=>t.kind===kind);
 /* F450: the task card of chat n (096-chattask.logic.js): the tasks it is about or queued, from /live; minimized per chat in
