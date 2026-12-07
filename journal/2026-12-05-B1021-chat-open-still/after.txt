@@ -1,15 +1,17 @@
-    390 [{'t': 0, 'y': None, 'dk': 548, 'fd': '', 'card': False}]
-  FAIL the chat's words show (390px)
-         {'marks': [{'t': 0, 'y': None, 'dk': 548, 'fd': '', 'card': False}], 'card': True}
-  FAIL the chat's last line stays where it first showed (390px)
-         [{'t': 0, 'y': None, 'dk': 548, 'fd': '', 'card': False}]
-  FAIL the dock under the words is whole when they first show: no part comes later (390px)
-         [{'t': 0, 'y': None, 'dk': 548, 'fd': '', 'card': False}]
-  FAIL Chromium runs the page (1280px)
-         
+  ok   Chromium runs the page (390px)
+  ok   to its end (390px)
+  ok   the task card came (390px)
+  ok   the chat's words show (390px)
+  ok   the chat's last line stays where it first showed (390px)
+  ok   the dock under the words is whole when they first show: no part comes later (390px)
+  ok   Chromium runs the page (1280px)
+  ok   to its end (1280px)
+  ok   the task card came (1280px)
+  ok   the chat's words show (1280px)
+  ok   the chat's last line stays where it first showed (1280px)
+  ok   the dock under the words is whole when they first show: no part comes later (1280px)
+  ok   the real ~/.claude.json gained no trust entry from this suite
+  ok   B874: no test committed to the real checkout
+  ok   C26: nothing called tmux
 
-4 FAILED:
-  - the chat's words show (390px)
-  - the chat's last line stays where it first showed (390px)
-  - the dock under the words is whole when they first show: no part comes later (390px)
-  - Chromium runs the page (1280px)
+all checks passed
