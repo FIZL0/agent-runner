@@ -257,7 +257,33 @@ def test_concept_page_b1010(tmp: Path) -> None:
     eq('page' in Q.ask([say('DECIDE: Which court look for K99? [Clay / Grass]')]), False, 'an unknown K item: no page')
 
 
+WIN = 'Two places.\n\nDECIDE: Where should the Windows install checks run? [On this desktop (recommended) / Skip them]'
+WAIT = 'It is slow.\n\nDECIDE: Should the release wait for the long build? [Keep waiting (recommended) / Release now]'
+
+
+def test_answered_in_words_b1019(tmp: Path) -> None:
+    """A DECIDE the person answers in words (no option tapped) closes: no card, nothing left for Needs you."""
+    from agent_runner import control_settled as Z
+    fake_run(tmp)
+    rows = [you('hi'), say(WIN, 'u1'), you('check them on the work windows machine'), say('Noted on the item.', 'u3')]
+    eq(Q.ask(rows), None, 'no card')
+    eq(Q.passed_by(rows), [], 'answered in words: not passed by')
+    with mock.patch.object(Q, 'needs', lambda sid: {}):
+        eq(Z.to_file(rows, 's1', '')[1], [], 'nothing filed under Needs you')
+    eq([a['id'] for a in Q.passed_by([you('hi'), say(WIN, 'u1'), you('add a 3D court background'), say('ok', 'u3')])], ['u1'],
+       'a new topic still passes it by')
+    about = f'About your question “{Q.ask([say(WAIT)])["question"]}” (not my answer): '
+    rows = [you('hi'), say(WAIT, 'u1'), you(about + 'Keep waiting'), say('Shelved the release.', 'u3')]
+    eq(Q.ask(rows), None, 'an answer typed as About your question closes the card')
+    with mock.patch.object(Q, 'needs', lambda sid: {}):
+        eq(Z.to_file(rows, 's1', '')[1], [], 'and files nothing')
+    eq(Q.ask([you('hi'), say(WAIT, 'u1'), you(about + 'why wait?'), say('Because.', 'u3')])['id'], 'u1',
+       'a question about it keeps it open')
+    named = [you('hi'), say(WIN, 'u1'), you(Q.answered_with(Q.ask([say(WIN)])['question'], 'the work laptop')), say('ok', 'u3')]
+    eq((Q.ask(named), Q.passed_by(named)), (None, []), 'an answer via My answer to your question closes it too')
+
+
 if __name__ == '__main__':
     raise SystemExit(report([in_tmp(test_options), in_tmp(test_whole_b840), in_tmp(test_none), in_tmp(test_subagent), in_tmp(test_live),
                              in_tmp(test_about), in_tmp(test_about_live), in_tmp(test_about_words), in_tmp(test_after_named_b891), in_tmp(test_option_tap_b925),
-                             in_tmp(test_passed_by_b965), in_tmp(test_concept_page_b1010)]))
+                             in_tmp(test_passed_by_b965), in_tmp(test_concept_page_b1010), in_tmp(test_answered_in_words_b1019)]))
