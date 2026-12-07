@@ -116,7 +116,7 @@ def keep(c, tid: str, o: dict, title: str = '', journal: str = '', link: str = '
         store_options(q, opts, f'outcome-{tid}')
     else:  # B920: `done` has no state.C; store under c's notes, where the server's option_tasks looks
         from agent_runner import option_tasks
-        option_tasks.store(q, opts, f'outcome-{tid}', root=c.notes(option_tasks.DIR, 'x').parent)
+        option_tasks.store(q, opts, f'outcome-{tid}', root=c.notes(option_tasks.DIR, 'x').parent, item=item_id(tid))
     f = _file(c, tid)
     f.write_text(json.dumps({**o, 'asked': title, 'journal': excerpt, 'link': link, 'idea': idea, 'question': q, 'said': said,
                              'at': time.time(), 'shelved': False}), encoding='utf-8')
@@ -212,12 +212,12 @@ def close(oid: str, c=None, answer: str = '') -> str:
         try:
             from agent_runner import option_tasks
             root = c.notes(option_tasks.DIR, 'x').parent
-            queued = option_tasks.queue(r.get('question', ''), ANSWERS[1], root=root)
+            queued = option_tasks.queue(r.get('question', ''), ANSWERS[1], root=root, item=item_id(tid))
         except Exception:  # noqa: BLE001 - the item closes whatever the stored options do
             queued = []
     try:
         from agent_runner import option_tasks
-        option_tasks.drop(r.get('question', ''), root=c.notes(option_tasks.DIR, 'x').parent)
+        option_tasks.drop(r.get('question', ''), root=c.notes(option_tasks.DIR, 'x').parent, item=item_id(tid))
     except Exception:  # noqa: BLE001 - the item closes whatever the stored options do
         pass
     _file(c, tid).unlink(missing_ok=True)

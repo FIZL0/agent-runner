@@ -52,6 +52,8 @@ def test_filed(w: World) -> None:
     line = next((x[3] for x in P.asks(S.C.todo) if x[1] == tid), '')
     opts, q = ND.decide_options('', line, f'DECIDE: {line}')
     eq([o['name'] if isinstance(o, dict) else o for o in opts], NAMES, f'both buttons: {line}')
+    data = json.loads((S.C.notes(O.DIR, 'x').parent / 'starter-sizes.json').read_text())
+    eq(data.get('item'), tid, 'B1022: the stored option tasks carry the filed item id')
 
 
 def test_old_claim(w: World) -> None:
@@ -71,5 +73,16 @@ def test_old_claim(w: World) -> None:
     eq((CQ.tapped(a['question']), O.queue(Q, NAMES[1], add=added.append)), (True, []), 'then it is tapped, once only')
 
 
+def test_other_wording(w: World) -> None:
+    """B1022: the session saved its question and options in other wording than the DECIDE shows: a tap still queues."""
+    d = S.C.notes(O.DIR, 'x').parent
+    (d / 'starter-sizes.json').write_text(json.dumps({'question': Q.replace('Ashley-sized,', '“Ashley-sized” —').upper(),
+                                                      'options': {NAMES[0] + ' (recommended)': [['D', 'Guide']]}}))
+    a = CQ.ask(w.rows)
+    eq(O.counts(a['question']), {NAMES[0]: 1}, 'counted under the shown option name')
+    added = []
+    eq(len(O.queue(a['question'], NAMES[0], add=added.append)), 1, 'a tap on the shown option queues its task')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([world(f) for f in (test_card, test_filed, test_old_claim)]))
+    raise SystemExit(report([world(f) for f in (test_card, test_filed, test_old_claim, test_other_wording)]))
