@@ -241,7 +241,19 @@ def land(tid: str, branch: str, merged: str) -> str | None:
         return f'{ELSEWHERE} ({cur or "a detached HEAD"}, not {branch})'
     msg = ['-m', f'{tid}: the tested merge, onto commits {branch} got during the tests']
     ref = renumber_doubles(merged, 'HEAD', tid, at)
-    while git('merge', '-q', *msg, ref, **task_env(tid)).returncode and \
+    from agent_runner import runner_files as RF  # B1007: the runner's own notes files are nobody's edits
+    pre = RF.notes_prefix(C)
+    RF.keep_notes_ignored(at, pre)
+    if carried := RF.carried(at, ref, pre):
+        log(f'{tid}: its branch carries the runner\'s own file(s) {", ".join(carried[:6])}: dropped from the merge',
+            tid=tid)
+
+    def merge_failed() -> bool:
+        if not carried:
+            return bool(git('merge', '-q', *msg, ref, **task_env(tid)).returncode)
+        return not RF.merge_around(at, carried, lambda: not git('merge', '-q', *msg, ref, **task_env(tid)).returncode)
+
+    while merge_failed() and \
             git('rev-parse', '--verify', '-q', 'MERGE_HEAD').returncode:
         if C.land_edited == 'wip' and not C.project and time.time() - t0 > LAND_WAIT_WIP and move_edits_aside(tid):
             continue
@@ -255,7 +267,9 @@ def land(tid: str, branch: str, merged: str) -> str | None:
             alarm(f'{tid} cannot land: uncommitted edits in {ROOT.name}',
                   f'{tid} is tested and waits to land on {branch}, but the main checkout ({ROOT}) has uncommitted '
                   f'edits to {", ".join(files[:6])}{more}, which the merge changes. Commit them, or move them to a '
-                  f'branch, and it lands within a minute. {here_hint()}')
+                  f'branch, and it lands within a minute. {here_hint()}' +
+                  (f' {", ".join(own)} is the runner\'s own file, which {tid}\'s branch committed.'
+                   if (own := RF.under(files, pre)) else ''))
         freeze.pause(10)
     if git('rev-parse', '--verify', '-q', 'MERGE_HEAD').returncode == 0:
         files = git('diff', '--name-only', '--diff-filter=U').stdout.split()
