@@ -90,3 +90,4 @@ Part of [the style rules](../STYLE.md).
   controls, h/l switch tabs, Enter/Space press, i/Enter type in a field, Esc stops typing and a second Esc goes back
   to the panel list. The key bar shows those keys there.
 
+- **Tools terminal** (F679, `agent_runner/page/132-tools-terminal.js`): the terminal sheet fills the screen, tabs on top (+ opens one in the project, home or a task's worktree), a key bar at the foot whose Ctrl and Alt stay down for the next key only (`aria-pressed`). A touch on it that moves mostly sideways (decided under 10px) sends ← or → for every 12px; up or down stays a scroll. Its text is JetBrains Mono Nerd Font when the device has it.

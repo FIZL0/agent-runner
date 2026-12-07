@@ -78,6 +78,99 @@ def test_runs(tmp: Path) -> None:
     eq(leaks, [], 'not in run.log or any file')
 
 
+def test_places(tmp: Path) -> None:
+    print('F679: a tab opens in a task worktree, read from git; any other place is refused')
+    wt = tmp / 'wtF1'
+    git(S.C.root, 'worktree', 'add', '-q', '-b', 'task/F1', str(wt))
+    j = op('term_places')
+    eq([p['where'] for p in j.get('places', [])], ['project', 'home', 'task:F1'], 'project, home, each task')
+    t = op('term_open', where='task:F1')
+    check(t.get('ok'), 'opens', t)
+    eq((Path(t['cwd']).resolve(), t.get('where')), (wt.resolve(), 'task:F1'), 'in its worktree')
+    op('term_close', id=t['id'])
+    check(not op('term_open', where='task:F9').get('ok'), 'a task with no worktree is refused')
+    eq([o for o in TT.tool_options(['-t', 'fontFamily=mono']) if 'font' in o],
+       ['fontFamily=' + TT.NERD_FONT + 'mono'], 'JetBrains Mono Nerd Font first')
+
+
+PAGE_STUB = """<script>
+const FAKE = JSON.parse(document.currentScript.dataset.snap); window.SENT = []; let n = 0;
+window.fetch = async (u, o) => {
+  if (String(u).includes('snapshot')) return {ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(FAKE))};
+  if (String(u).includes('tools') && o && o.body) { const b = JSON.parse(o.body); SENT.push(b); let j = {ok: true, out: ''};
+    if (b.op === 'term_open') j = {ok: true, id: 'id' + (++n), out: 'open', where: b.where};
+    if (b.op === 'term_places') j = {ok: true, places: [{where: 'project', label: 'Project'}, {where: 'home', label: 'Home'}, {where: 'task:F9', label: 'F9'}]};
+    if (b.op === 'term_read') j = {ok: true, data: '', at: 0};
+    return {ok: true, status: 200, json: async () => j} }
+  return new Promise(() => {}) };
+window.EventSource = class { addEventListener() {} close() {} };
+</script>"""
+
+PAGE_DRIVER = r"""<script>
+(async () => {
+  const out = {}, wait = ms => new Promise(r => setTimeout(r, ms || 60)), one = s => document.querySelector(s);
+  try {
+    takeSnap(JSON.parse(JSON.stringify(FAKE))); await wait();
+    await termClick({dataset: {tool: 'termopen', where: 'project'}}); await wait();
+    const sh = one('#sheet'), r = {top: sh.offsetTop, height: sh.offsetHeight, width: sh.offsetWidth};
+    out.rect = [r.top, r.height, r.width, innerHeight]; out.full = r.top <= 1 && r.height >= innerHeight - 2 && r.width >= innerWidth - 2;
+    await termClick({dataset: {tool: 'termplaces'}}); await wait();
+    out.places = [...document.querySelectorAll('#termplaces button')].map(b => b.textContent);
+    await termClick(one('#termplaces [data-where="task:F9"]')); await wait();
+    out.tabs = [...document.querySelectorAll('#termtabs .termtab')].map(b => b.textContent + (b.classList.contains('on') ? '*' : ''));
+    out.shown = [...document.querySelectorAll('#termbody > *')].map(e => !e.hidden);
+    await termClick({dataset: {tool: 'termmod', m: 'ctrl'}});
+    out.pressed = one('[data-m="ctrl"]').getAttribute('aria-pressed');
+    one('#termin').value = 'c'; await termClick({dataset: {tool: 'termenter'}}); await wait();
+    await termClick({dataset: {tool: 'termkey', i: '0'}}); await wait();
+    out.sent = SENT.filter(b => b.op === 'term_send').map(b => [b.id, b.data]);
+    out.after = one('[data-m="ctrl"]').getAttribute('aria-pressed');
+    await termClick({dataset: {tool: 'termclose'}}); await wait();
+    out.left = [...document.querySelectorAll('#termtabs .termtab')].map(b => b.textContent);
+    out.closed = SENT.filter(b => b.op === 'term_close').map(b => b.id);
+  } catch (e) { out.error = String(e.stack || e) }
+  const pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = JSON.stringify(out); document.body.appendChild(pre);
+})();
+</script>"""
+
+
+def test_page(tmp: Path) -> None:
+    print('F679: the sheet fills the screen, a + opens a tab in a task worktree, Ctrl stays down for one key')
+    import re
+    import shutil
+    import subprocess
+    chrome = next(filter(None, map(shutil.which, ('chromium', 'chromium-browser', 'google-chrome'))), None)
+    if not chrome:
+        print('  (no Chromium here: the page test is skipped)')
+        return
+    snap = {'up': True, 'project': 'p', 'boot': 'b', 'at': 1, 'status': [], 'needs': [], 'concepts': [], 'log': [],
+            'release_acts': [], 'releases': [], 'sessions': [], 'queue': [], 'shelved': []}
+    html = W.page_html().decode()
+    html = re.sub(r'<link rel="stylesheet" href="https[^>]*>', '', html)
+    q = json.dumps(snap).replace('&', '&amp;').replace('"', '&quot;')
+    html = html.replace('<head>', '<head>' + PAGE_STUB.replace('<script>', f'<script data-snap="{q}">', 1), 1)
+    html = html.replace('</body>', PAGE_DRIVER + '</body>', 1)
+    f = tmp / 'term.html'
+    f.write_text(html, encoding='utf-8')
+    r = subprocess.run([chrome, '--headless', '--no-sandbox', '--disable-gpu', '--window-size=390,844',
+                        f'--user-data-dir={tmp / "chrome"}', '--virtual-time-budget=15000', '--dump-dom', f.as_uri()],
+                       capture_output=True, text=True, encoding='utf-8', timeout=120)
+    m = re.search(r'<pre id="out">(.*?)</pre>', r.stdout, re.S)
+    check(m, 'Chromium runs the page', r.stderr[-800:])
+    if not m:
+        return
+    o = json.loads(m.group(1).replace('&quot;', '"').replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&'))
+    check('error' not in o, 'to its end', o.get('error'))
+    check(o.get('full'), 'the terminal fills the screen', o.get('rect'))
+    eq(o.get('places'), ['Project', 'Home', 'F9'], '+ offers the project, home and each task worktree')
+    eq(o.get('tabs'), ['Project', 'F9*'], 'a second tab, the new one shown')
+    eq(o.get('shown'), [False, True], 'only its box shows')
+    eq(o.get('pressed'), 'true', 'Ctrl stays down')
+    eq(o.get('sent'), [['id2', '\x03\n'], ['id2', '\x1b']], 'Ctrl applies to the next key only, in the shown tab')
+    eq(o.get('after'), 'false', 'and lets go')
+    eq((o.get('left'), o.get('closed')), (['Project'], ['id2']), 'End ends the shown tab only')
+
+
 def test_idle() -> None:
     print('ends on idle, or when its page stops asking')
     j = op('term_open', where='home')
@@ -265,11 +358,12 @@ def main() -> int:
                 TT.ttyd = lambda: ''  # the box, as without ttyd
                 try:
                     test_runs(tmp)
+                    test_places(tmp)
                     test_idle()
                     test_rules()
                 finally:
                     TT.ttyd = has
-            return report([boxed, test_frames, test_windows, test_ttyd])
+            return report([boxed, test_frames, test_windows, test_ttyd, lambda: test_page(tmp)])
         finally:
             TT.op_close_all({}, None)
 

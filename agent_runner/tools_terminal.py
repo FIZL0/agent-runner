@@ -166,6 +166,15 @@ def _shell_argv(cwd: Path) -> list[str]:
     return [os.environ.get('SHELL') or '/bin/sh', '-i']
 
 
+# F679: the Tools terminal draws in JetBrains Mono Nerd Font when this device has it (prompt icons), else as sessions do
+NERD_FONT = "'JetBrainsMono Nerd Font Mono','JetBrainsMono Nerd Font','JetBrains Mono',"
+
+
+def tool_options(opts: list[str]) -> list[str]:
+    """ttyd's options for a Tools terminal: the session's, with the Nerd Font first in its font list."""
+    return ['fontFamily=' + NERD_FONT + o[len('fontFamily='):] if o.startswith('fontFamily=') else o for o in opts]
+
+
 def _spawn_ttyd(exe: str, cwd: Path, tid: str):
     """ttyd on a free loopback port, with a login of its own only the run app sends (another process on this
     machine, an agent's too, cannot reach the shell by its port): (proc, port, its Basic login)."""
@@ -179,7 +188,7 @@ def _spawn_ttyd(exe: str, cwd: Path, tid: str):
     env = {k: v for k, v in os.environ.items() if not k.startswith(('AGENT_RUNNER', 'CLAUDE'))}
     env.update(PWD=str(cwd), HISTFILE=os.devnull)  # what is typed is kept nowhere
     argv = [exe, '-W', '-p', str(port), '-i', '127.0.0.1', '-b', f'/tool-{tid}', '-w', str(cwd),
-            '-c', cred, *session_frame.ttyd_options(session_frame.session_look()), *_shell_argv(cwd)]
+            '-c', cred, *tool_options(session_frame.ttyd_options(session_frame.session_look())), *_shell_argv(cwd)]
     kw = {'creationflags': plat.CREATE_NO_WINDOW} if plat.WINDOWS else {'start_new_session': True}
     proc = sp.Popen(argv, cwd=cwd, stdin=sp.DEVNULL, stdout=sp.DEVNULL, stderr=sp.DEVNULL, env=env, **kw)
     end = time.monotonic() + 5
@@ -276,7 +285,30 @@ def _reap(pid: int) -> None:
         pass
 
 
+def task_places(c) -> dict[str, Path]:
+    """F679: the task worktrees a tab can open in: 'task:ID' -> its folder, read from git (a task/ID branch out)."""
+    import subprocess
+    from agent_runner import config
+    try:
+        r = subprocess.run(['git', 'worktree', 'list', '--porcelain'], cwd=str(config.main_checkout(c.root)),
+                           capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    got, at = {}, None
+    for line in r.stdout.splitlines():
+        if line.startswith('worktree '):
+            at = Path(line[9:])
+        elif line.startswith('branch refs/heads/task/') and at and at.is_dir():
+            got[f'task:{line[len("branch refs/heads/task/"):]}'] = at
+    return got
+
+
 def _folder(where: str, c) -> Path:
+    if where.startswith('task:'):
+        d = task_places(c).get(where)
+        if not d:
+            raise Refused(f'{where[5:]} has no worktree here now')
+        return d
     if where == 'project':
         from agent_runner import config
         return config.main_checkout(c.root)
@@ -337,7 +369,8 @@ def op_open(a: dict, c) -> dict:
     if os.name != 'posix' and not exe:
         raise Refused('the terminal is not offered on Windows without ttyd: ' + (_install() or 'install ttyd'))
     sweep()
-    where = 'project' if a.get('where') == 'project' else 'home'
+    w = a.get('where') if isinstance(a.get('where'), str) else ''
+    where = w if w == 'project' or w.startswith('task:') else 'home'
     cwd = _folder(where, c)
     if not cwd.is_dir():
         raise Refused(f'{cwd} is not a folder here')
@@ -359,7 +392,7 @@ def op_open(a: dict, c) -> dict:
         if _sweeper is None:
             _sweeper = threading.Thread(target=_sweeping, daemon=True)
             _sweeper.start()
-    got = {'out': f'a terminal is open in {cwd}', 'id': tid, 'cwd': str(cwd)}
+    got = {'out': f'a terminal is open in {cwd}', 'id': tid, 'cwd': str(cwd), 'where': where}
     if exe:
         got['frame'] = f'tool-{tid}'  # the page shows t/KEY/tool-ID/
     elif cmd := _install():
@@ -422,10 +455,17 @@ def op_close_all(a: dict, c) -> dict:
     return {'out': f'{len(ts)} terminal{"" if len(ts) == 1 else "s"} ended'}
 
 
+def op_places(a: dict, c) -> dict:
+    """F679: where a new tab can open: the project, home, and each task worktree."""
+    tasks = sorted(task_places(c))
+    return {'out': '', 'places': [{'where': 'project', 'label': 'Project'}, {'where': 'home', 'label': 'Home'},
+                                  *({'where': w, 'label': w[5:]} for w in tasks)]}
+
+
 def count() -> int:
     with _lock:
         return len(_terms)
 
 
 OPS = {'term_open': op_open, 'term_send': op_send, 'term_read': op_read, 'term_close': op_close,
-       'term_close_all': op_close_all}
+       'term_close_all': op_close_all, 'term_places': op_places}
