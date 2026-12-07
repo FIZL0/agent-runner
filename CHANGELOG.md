@@ -4,7 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
-- Fixed: a chat opened again keeps its message box still: its Tasks card is drawn from the first paint as it was last seen, and does not shrink itself a few seconds later (B1021)
+- Fixed: a chat opened again keeps its message box still: its Tasks card is drawn from the first paint with the tasks it last showed, and once it has folded itself it comes back folded, not whole then shrinking a few seconds later (new tasks still show whole first) (B1021)
 
 - Fixed: toasts sit at the top under the top bar as a card in the app's own look, at most two lines, and an answer's toast names the queued tasks by title, not their whole text (B1012)
 - Fixed: the session's Text sheet (Copy all) gives a long command the terminal wrapped for display as one line, not split at the wrap (B1009)

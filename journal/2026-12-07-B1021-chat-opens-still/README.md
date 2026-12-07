@@ -13,8 +13,10 @@ Next: try it by hand on a phone with a real chat whose session draws (the ttyd f
   the first paint from that, minimized if it was, with no timer. After: 486, 486, 486.
 
 ## Tried that failed
-- none; the files the task named (160-chats.js keyboard code, 092-history.js, 189-lazy.js) hold no part of this shift: the
-  history overlay is see-through at rest and pinned to its end, so I left them untouched.
+- none. Spec review: fixed that the folded flag never reset (new tasks now show whole first again). Not changed, by reading:
+  the model chip (before /live the chips row has the 'Session' chip, the same height, so a label change moves nothing);
+  images (a session chat is a terminal, with none); 160-chats.js (keyboard code), 092-history.js (the history overlay is
+  see-through at rest and pinned to its end at each draw) and 189-lazy.js hold no part of this shift, so they are untouched.
 
 ## Not verified
 - A real chat's terminal (ttyd frame) loading: no live session in the headless harness; its stand-in → drawn swap (F206) may still shift if the kept screen differs.

@@ -10,7 +10,7 @@ function chatTaskWasSet(n,x){
   delete o[n];o[n]=now;store.set(TWAS_KEY,JSON.stringify(Object.fromEntries(Object.entries(o).slice(-100))));
 }
 /* /live answered for chat n: what its card shows is kept */
-function chatTaskKeep(n,live){if(n&&live&&Array.isArray(live.about))chatTaskWasSet(n,{about:live.about})}
+function chatTaskKeep(n,live){if(n&&live&&Array.isArray(live.about)){const w=chatTaskWasOf()[n];chatTaskWasSet(n,w&&JSON.stringify(w.about)!==JSON.stringify(live.about)?{about:live.about,shown:false}:{about:live.about})}}  // new tasks show whole first (F584a)
 /* what the card of chat n is drawn from: /live's answer, else what was kept of it */
 function chatTaskLive(n){
   if(FD.n!==n)return null;if(FD.live)return FD.live;
