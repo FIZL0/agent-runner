@@ -594,20 +594,22 @@ async function sessTask(t,what){
 const greeting=()=>{const h=new Date().getHours();return h<12?'Good morning':h<18?'Good afternoon':'Good evening'};
 /* F426a: Home is about the person: talk, answer, jump; the run and the plan are one line each, which opens its view */
 function homeHTML(){
-  const off=homeStart();
-  return `<div class="col">${off}<div class="greet">${LOGO()}${greeting()}</div><button class="btn${off?'':' acc'} talkbig" data-view="talk">${I.talk}Talk</button>${box('How can I help with the run?',keysLine(!!S.snap.chat_model))}${ttydLine()}
-    ${homeChips()}${typeof goalFormHTML==='function'?goalFormHTML('home'):''}${needsSec()}${typeof scheduledHTML==='function'?scheduledHTML():''}${homeSums()}${typeof goalHTML==='function'?goalHTML():''}</div>`;  // F595, F621
+  const off=homeStart();  // F669 (K41 B): Needs you first; empty, it says so and shows what runs; Talk is in Chats
+  return `<div class="col">${off}${needsSec(typeof needConcepts==='function'?needConcepts():'')}${homeSums()}${box('How can I help with the run?',keysLine(!!S.snap.chat_model))}${ttydLine()}
+    ${homeChips()}${typeof goalFormHTML==='function'?goalFormHTML('home'):''}${typeof scheduledHTML==='function'?scheduledHTML():''}${typeof goalHTML==='function'?goalHTML():''}</div>`;  // F595, F621
 }
+/* F669: the concepts waiting for a pick that have no Needs you item of their own (one with an item is its card above) */
+function needConcepts(){return(S.snap.concepts||[]).map((c,i)=>[c,i]).filter(([c])=>!c.history&&!c.building&&!(S.snap.needs||[]).some(n=>n.id===c.id)).map(([c,i])=>typeof conceptCard==='function'?conceptCard(c,i):'').join('')}
 /* the chat that last had something said in it, pinned or not, and the one run control that fits now */
 function homeChips(){
   const last=chatSort(chats(),[]).find(s=>s.at>0), c=controlOf(cardControls(S.snap).find(k=>k==='pause'||k==='go_on'));
-  return `<div class="chips homechips">${last?`<button class="chip" data-thread="${esc(last.name)}" title="${esc(chatTitle(last))}">${I.back}Last chat</button>`:''}<button class="chip" data-about="new">${I.plus}Add a task</button><button class="chip" data-goal="open">${I.plus}Goal</button>${c?`<button class="chip${ctlBusy(c.key)?' busy':''}" data-ctl="${esc(c.key)}">${I[CTL_ICON[c.key]]}${esc(c.label)}</button>`:''}<button class="chip" data-quick="since">${I.clock}Since my last look</button><button class="chip" data-about="audit">Audit</button></div>${obCards(x=>/^(pause|go_on):/.test(x.ctl||''))}`;
+  return `<div class="chips homechips">${last?`<button class="chip" data-thread="${esc(last.name)}" title="${esc(chatTitle(last))}">${I.back}Last chat</button>`:''}<button class="chip" data-about="new">${I.plus}Add a task</button><button class="chip" data-goal="open">${I.plus}Goal</button>${c?`<button class="chip${ctlBusy(c.key)?' busy':''}" data-ctl="${esc(c.key)}">${I[CTL_ICON[c.key]]}${esc(c.label)}</button>`:''}<button class="chip" data-quick="since">${I.clock}What changed</button><button class="chip" data-about="audit">Audit</button></div>${obCards(x=>/^(pause|go_on):/.test(x.ctl||''))}`;
 }
-const homeSums=()=>card([['status','Now',homeStatus(S.snap,working_())],['plan','Queue',homePlan(S.snap)]].map(([v,l,w])=>`<button class="fold sumrow" data-view="${v}" data-k="sum:${v}" data-v="${esc(w)}"><span class="grow ell">${esc(w)}</span><span class="small">${l}</span><span class="chev">${I.chev}</span></button>`).join(''),'sums','data-k="sums"');
+const homeSums=()=>card([['status','Running now',homeStatus(S.snap,working_())],['plan','Up next',homePlan(S.snap)]].map(([v,l,w])=>`<button class="fold sumrow" data-view="${v}" data-k="sum:${v}" data-v="${esc(w)}"><span class="grow ell">${esc(w)}</span><span class="small">${l}</span><span class="chev">${I.chev}</span></button>`).join(''),'sums','data-k="sums"');
 function homeStatus(snap,ws){
   if(snap.up===false)return 'No run is up';
   const m=mergeRows(snap).length, n=ws.filter(s=>s.state!=='merging').length, st=runPill(snap).text;
-  return(st&&st!=='Running'?st+' · ':'')+([n?`${n} working`:'',m?`${m} merging`:''].filter(Boolean).join(', ')||'No agent is working');
+  return(st&&st!=='Running'?st+' · ':'')+([n?`${n} working`:'',m?`${m} finishing up`:''].filter(Boolean).join(', ')||'No agent is working');
 }
 function homePlan(snap){
   const n=planQueue(snap).length, q=releasesOn(snap)&&planReleases(snap).find(x=>!x.placeholder), r=q&&q.release;
@@ -616,8 +618,8 @@ function homePlan(snap){
 }
 /* B120: without ttyd, one line says a chat needs it to show its session, with this machine's install command */
 const ttydLine=()=>S.snap.terminal_mode==='install'?`<div class="small ttyd" data-ttyd>A chat shows the real session with ttyd, which this machine lacks: ${S.snap.ttyd_install?`install it with <code>${esc(S.snap.ttyd_install)}</code>`:'install your platform\'s ttyd package'}.</div>`:'';
-const needsSec=()=>{const cs=chatNeedsShown();  // B832: a chat's question first
-  return `<div class="sec">Needs you<span class="ln"></span></div>${obCards(x=>x.need)}${cs.map(chatNeedCard).join('')}${S.snap.needs.length?S.snap.needs.map(needCard).join(''):cs.length?'':emptyCard('Nothing needs you.')}`};
+const needsSec=(more='')=>{const cs=chatNeedsShown();  // B832: a chat's question first; F669: more, concept cards after the items
+  return `<div class="sec">Needs you<span class="ln"></span></div>${obCards(x=>x.need)}${cs.map(chatNeedCard).join('')}${S.snap.needs.length?S.snap.needs.map(needCard).join(''):cs.length||more?'':emptyCard('Nothing needs you.')}${more}`};
 /* F193: with releases off, only a New release sent before that, until it is settled */
 /* F186: New release: says which release is open already, and then asks before it queues another */
 function newReleaseCard(){

@@ -7,9 +7,8 @@ const pressHeld=()=>!!PD.row&&Date.now()-PD.row<HOLD_MS;  // a press on a chat's
 function side(){
   if(DR&&(DR.on||DR.ready&&DR.hold))return;  // F133: a redraw would drop the row from under the finger
   if(pressHeld()){PD.late=true;PD.since=PD.row;return}  // F201: drawn once the press ends
-  const nav=NAV;  // F93: Talk first
   const needs=S.snap.needs.length+(S.snap.chat_needs||[]).length, use=usageOf(S.snap.status), cn=(S.snap.concepts||[]).filter(c=>!c.history&&!c.building).length;  /* F516, B951: History rows and approved concepts being built wait for nothing */
-  const count={home:needs,concepts:cn};
+  const count={home:needsCount(),concepts:cn};  // F669: Needs you counts the concepts to pick too, once each
   const cs=chats(), ws=working_();
   S.sel=S.sel.filter(n=>cs.some(c=>c.name===n)||responses().some(r=>r.name===n));  // F118; B1011: a task window stays picked: a picked chat that ended elsewhere leaves the pick
   const due0=homeNeeds()+H.alerts.length;
@@ -18,11 +17,15 @@ function side(){
   const g=sideRows(), due=needs||cn;S.menuDot=!!due;  // F128: the phone's menu button gets a dot
   ROWS={top:g.top.map(x=>x.name),quiet:g.quiet.map(x=>x.name)};S.rowKeys=chatKeysAdd(S.rowKeys,S.came);S.came=(S.came||[]).filter(x=>!sessionOf(x.name));
   sideShow(`${allRow()}
-   <div class="nav">${nav.map(([k,l])=>`<button class="ni ${!S.thread&&S.view===k?'on':''}" data-view="${k}">${I[k]}${l}${count[k]?`<span class="n" data-k="n:${k}" data-roll data-v="${count[k]}">${count[k]}</span>`:''}</button>`).join('')}</div>${walkRow()}
-   <div class="shead row"><span>Chats</span><button class="shadd" data-new title="New chat">${I.plus}Chat</button></div>${chatBar()}${cs.length||g.quiet.length||(S.drafts||[]).length?'':'<div class="none">No chats yet</div>'}${chatDraftRows(S.drafts).map(draftRow).join('')}${g.top.map(x=>sideRow(x)).join('')}${quietHTML(g.quiet,x=>x.response?responseRow(x):answerNewRow(sideRow(x,true),x,S.answerChats),'qline')}
+   <div class="nav">${navOf(NAV_TOP).map(navBtn(count)).join('')}</div>${walkRow()}
+   <div class="shead row"><span>Chats</span><button class="shadd" data-new title="New chat">${I.plus}Chat</button></div><div class="nav">${navOf(['talk']).map(navBtn(count)).join('')}</div>${chatBar()}${cs.length||g.quiet.length||(S.drafts||[]).length?'':'<div class="none">No chats yet</div>'}${chatDraftRows(S.drafts).map(draftRow).join('')}${g.top.map(x=>sideRow(x)).join('')}${quietHTML(g.quiet,x=>x.response?responseRow(x):answerNewRow(sideRow(x,true),x,S.answerChats),'qline')}
    <div class="shead">Agents working</div>${ws.length?ws.map(s=>`<button class="thread ${S.thread===s.name?'on':''}" data-thread="${esc(s.name)}" data-k="ag:${esc(s.name)}"><span class="livedot"></span><span class="t"><span class="tt">${esc(s.title||s.task)}</span></span></button>`).join(''):'<div class="none">None right now</div>'}
-   <div class="me"><div class="av">${esc((S.snap.machine||'?').charAt(0).toUpperCase())}</div><div class="grow"><span class="ell">${esc(S.snap.machine||'this machine')}</span><div class="sub">${S.snap.up===false?'no run is up':`${S.snap.slots||0} slot${S.snap.slots===1?'':'s'}`}${use?` · usage ${esc(use)}`:''}</div></div></div>${runnerVer()}`,'in');
+   <div class="me"><div class="av">${esc((S.snap.machine||'?').charAt(0).toUpperCase())}</div><div class="grow"><span class="ell">${esc(S.snap.machine||'this machine')}</span><div class="sub">${S.snap.up===false?'no run is up':`${S.snap.slots||0} at once`}${use?` · usage ${esc(use)}`:''}</div></div></div><div class="nav navfoot">${navOf(NAV_FOOT).map(navBtn(count)).join('')}</div>${runnerVer()}`,'in');
 }
+/* F669: Needs you's one count: its items, the chats' questions, and the concepts to pick with no item of their own */
+const needsCount=()=>S.snap.needs.length+(S.snap.chat_needs||[]).length+(S.snap.concepts||[]).filter(c=>!c.history&&!c.building&&!S.snap.needs.some(n=>n.id===c.id)).length;
+/* F669: one sidebar row of a view, with its count (count: {view: n}) */
+const navBtn=count=>([k,l])=>`<button class="ni ${!S.thread&&S.view===k?'on':''}" data-view="${k}">${I[k]||''}${l}${count[k]?`<span class="n" data-k="n:${k}" data-roll data-v="${count[k]}">${count[k]}</span>`:''}</button>`;
 /* F507: chats dragged into Quiet or out of it: shown at once, then kept by the run (chat_order) for every page */
 function saveQuiet(names,to){
   const was=ROWS||{top:[],quiet:[]}, s=S.snap, put=chatDrop(was,names,to,{quiet:s.chat_put_quiet,up:s.chat_put_up,pins:chatPins()});
@@ -36,7 +39,7 @@ function quietOpen(){return store.get('quietOpen')==='1'}
 function quietFlip(){store.set('quietOpen',quietOpen()?'':'1')}
 function quietHTML(rows,draw,cls){
   if(!rows.length)return'';const open=quietOpen();
-  return `<button class="${cls} qfold" data-quietfold aria-expanded="${open}"><span class="chev">${I.chev}</span>Quiet${open?'':` (${rows.length})`}${cls==='sec'?'<span class="ln"></span>':''}</button>${open?rows.map(draw).join(''):''}`;
+  return `<button class="${cls} qfold" data-quietfold aria-expanded="${open}"><span class="chev">${I.chev}</span>Older chats${open?'':` (${rows.length})`}${cls==='sec'?'<span class="ln"></span>':''}</button>${open?rows.map(draw).join(''):''}`;
 }
 /* F471: the agent-runner version the run is on, a muted line ('' from an older run) */
 const runnerVer=(c='runver')=>S.snap&&S.snap.version?`<div class="${c}">agent-runner ${esc(S.snap.version)}${S.snap.latest?` · ${esc(S.snap.latest)} is out`:''}</div>`:'';

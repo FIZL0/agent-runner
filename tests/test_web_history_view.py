@@ -69,8 +69,8 @@ def test_snapshot(tmp: Path) -> None:
 def test_links() -> None:
     """History is the NAV row after Plan; its link opens it and every older link opens what it did."""
     page = W.PAGE.read_text(encoding='utf-8')
-    check("['plan','Work'],['concepts','Concepts']" in page and "'history'].includes(v)?'plan'" in page, 'F476: History is part of the Work page; its old link opens Work')
-    for part in ('history:historyHTML', "history:'History'", "\n history:ic("):
+    check("['history','Done']" in page and "const viewOf=v=>['agents','activity'].includes(v)?'status':v" in page, 'F669: Done (History) is a sidebar row again; its link opens it')
+    for part in ('history:historyHTML', "history:'Done'", "\n history:ic("):
         check(part in page, f'the page has {part}')
     if not shutil.which('node'):
         print('  (no node here: the links are not run)')
@@ -78,9 +78,9 @@ def test_links() -> None:
     links = ['#history', '#talk', '#home', '#status', '#agents', '#activity', '#plan', '#concepts', '#tools', '#settings', '#nope']
     got = logic_js([['placeOf', '', h, False, []] for h in links])
     eq([(g['v'], g['link']) for g in got],
-       [('plan', True), ('talk', True), ('home', True), ('plan', True), ('plan', True), ('plan', True), ('plan', True),
-        ('concepts', True), ('tools', True), ('settings', True), ('home', False)], 'each link (F476: History, Status and their old names open Work)')
-    eq(logic_js([['placeOf', '{"v":"history"}', '', False, []]])[0]['v'], 'plan', 'a reload of History opens Work (F476)')
+       [('history', True), ('talk', True), ('home', True), ('status', True), ('status', True), ('status', True), ('plan', True),
+        ('concepts', True), ('tools', True), ('settings', True), ('home', False)], 'each link (F669: History is Done, Status and its old names Running now)')
+    eq(logic_js([['placeOf', '{"v":"history"}', '', False, []]])[0]['v'], 'history', 'a reload of Done opens Done (F669)')
     ctx = {'kind': 'report', 'id': 'F1', 'title': 'One', 'label': 'x'}
     got = logic_js([['compose', ctx, 'it is blank', []], ['ctxKey', ctx], ['newPh', ctx]])
     check(got[0].startswith('A problem with F1 (One), which has landed: it is blank') and 'bug task' in got[0], 'the report', got[0])

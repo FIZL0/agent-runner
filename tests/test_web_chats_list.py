@@ -255,7 +255,7 @@ def test_chats_f128(tmp: Path) -> None:
     """F128, F129: the menu button's dot, a badge on a chat that needs a reply, quiet chats last and gray, and Rename."""
     fake_repo(tmp)
     page = W.page_html().decode()
-    for part in ("count={home:needs,concepts:cn}", 'due=needs||cn;S.menuDot=!!due', "${S.menuDot?'<span class=\"bdot\"></span>':''}",
+    for part in ("count={home:needsCount(),concepts:cn}", 'due=needs||cn;S.menuDot=!!due', "${S.menuDot?'<span class=\"bdot\"></span>':''}",
                  'title="needs your reply"', "quiet?' quiet':''", 'data-quietfold', 'data-renform',
                  "outbox('rename_chat',{chat:n,title}", "SEEN_KEY='ar-seen'+(HKEY?':'+HKEY:'')", 'data-rowmenu=', '.crow.quiet .thread{color:'):
         check(part in page, f'the page has {part}')
@@ -618,7 +618,7 @@ def test_quiet_fold_f664(tmp: Path) -> None:
     if r.returncode:
         return
     o = json.loads(r.stdout)
-    check('crow' not in o['folded'] and 'Quiet (3)' in o['folded'] and 'aria-expanded="false"' in o['folded'], 'folded: count, no rows', o['folded'])
+    check('crow' not in o['folded'] and 'Older chats (3)' in o['folded'] and 'aria-expanded="false"' in o['folded'], 'folded: count, no rows', o['folded'])
     check('class="qline qfold"' in o['folded'], 'the folded heading is still the drop line')
     eq(o['open'].count('crow quiet'), 3, 'one click shows the rows')
     check('aria-expanded="true"' in o['open'] and '(3)' not in o['open'], 'open: the chevron turns, no count', o['open'])

@@ -345,7 +345,7 @@ def test_shelved_f184(tmp: Path) -> None:
         print('  (no node here: the shelved script test is skipped)')
         return
     got = logic_js([['planWords', {'id': 'D3', 'state': 'shelved'}, []]])
-    eq(got, ['Shelved until you bring it back'], 'a shelved row says so')
+    eq(got, ['Set aside until you bring it back'], 'a shelved row says so (F669: in plainer words)')
 
 
 def test_concepts_view(tmp: Path) -> None:
@@ -354,7 +354,7 @@ def test_concepts_view(tmp: Path) -> None:
     opens a new chat (F183); the Plan view no longer lists concepts."""
     fake_repo(tmp)
     app = W.page_html().decode()
-    for part in ("['plan','Work'],['concepts','Concepts']", 'count={home:needs,concepts:cn}',
+    for part in ("['history','Done'],['goals','Goals'],['concepts','Concepts']", 'count={home:needsCount(),concepts:cn}',
                  'concepts:conceptsHTML', "concepts:'Concepts'", 'cs.map(conceptCard)'):
         check(part in app, f'the run app has {part}')
     for gone in ('data-kadd', 'kform', '[data-kin]', 'newConceptReq', 'growKin', 'S.kOpen', 'S.kText', 'S.kSaid', 'x.kq'):

@@ -854,18 +854,18 @@ def test_home_f426a(tmp: Path) -> None:
     if r.returncode:
         return
     (up, pa, dn, free, sent), boxes = json.loads(r.stdout)
-    at = [up.find(x) for x in ('btn acc talkbig" data-view="talk"', 'data-form', 'Last chat', 'Add a task', 'data-ctl="pause"',
-                               'Since my last look', '[needs]', 'data-view="status"', 'data-view="plan"')]
-    check(all(i >= 0 for i in at) and at == sorted(at), 'Talk, the box, the shortcuts, Needs you, Status, Plan', at)
-    eq(up.count('btn acc'), 1, 'Talk is the one accent button')
+    at = [up.find(x) for x in ('[needs]', 'data-view="status"', 'data-view="plan"', 'data-form', 'Last chat', 'Add a task', 'data-ctl="pause"',
+                               'What changed')]
+    check(all(i >= 0 for i in at) and at == sorted(at), 'F669: Needs you first, then Running now and Up next, the box, the shortcuts', at)
+    check('talkbig' not in up and 'greet' not in up, 'F669: no greeting and no Talk button: Talk is in Chats and the tab bar', up)
     check('data-thread="c3"' in up and up.count('data-thread=') == 1, 'Last chat is the newest, not the pinned or one with nothing said yet; no agent cards', up)
-    for gone in ('What needs me', 'New concept', 'Working now', 'Up next', 'New release', 'data-k="task:'):
+    for gone in ('What needs me', 'New concept', 'Working now', 'class="sec">Up next', 'New release', 'data-k="task:'):
         check(gone not in up, f'no {gone}')
     words = lambda h: re.findall(r'class="grow ell">([^<]*)<', h)  # noqa: E731
-    eq(words(up), ['2 working, 1 merging', '2 left, next release waits for 2'], 'parked tasks and the release are not counted')
+    eq(words(up), ['2 working, 1 finishing up', '2 left, next release waits for 2'], 'parked tasks and the release are not counted')
     eq(words(pa), ['Paused · No agent is working', 'The queue is empty'], 'paused, and nothing left')
     eq(words(dn), ['No run is up', '2 left'], 'no run; with releases off nothing is said of them')
-    eq(words(free), ['2 working, 1 merging', 'The queue is empty, release next'], 'a release with nothing before it')
+    eq(words(free), ['2 working, 1 finishing up', 'The queue is empty, release next'], 'a release with nothing before it')
     check('data-ctl="go_on"' in pa and 'data-ctl="pause"' not in pa and 'Last chat' not in pa, 'Go on while paused; no Last chat with no chat', pa)
     check('data-ctl=' not in dn, 'no run: neither Pause nor Go on', dn)
     check('[ob pause:]' in sent and '[ob stop:]' not in sent and 'chip busy' in sent, 'a Pause being sent shows on Home', sent)
@@ -879,7 +879,7 @@ def test_status_view_f124(tmp: Path) -> None:
     page = W.page_html().decode()
     body = page.split('function statusHTML(){', 1)[1].split('\n}\n', 1)[0]
     check('needsSec' not in body, 'C50: Status has no Needs you section')
-    check('needsSec()' in page.split('function homeHTML(){', 1)[1].split('\n}\n', 1)[0], 'C50: Home still has it')
+    check('needsSec(' in page.split('function homeHTML(){', 1)[1].split('\n}\n', 1)[0], 'C50: Home still has it')
     for gone in ('agentsHTML', 'activityHTML', "['agents','Agents']", "['activity','Activity']"):
         check(gone not in page, f'no {gone}: one Status view')
     for part in ('data-sheet="run"', 'id="sheet"', 'role="dialog"', 'data-k="pill"', 'cardControls(S.snap)',
@@ -920,8 +920,8 @@ def test_status_view_f124(tmp: Path) -> None:
                     ['swipeOpens', -60, 0, 280, True], ['atEnd', {'scrollHeight': 500, 'scrollTop': 400, 'clientHeight': 100}],
                     ['atEnd', {'scrollHeight': 500, 'scrollTop': 300, 'clientHeight': 100}],
                     ['controlGroups', winup]])
-    eq(got[:3], ['plan', 'plan', 'plan'], 'the old views land on Work (F476)')
-    eq(got[3:5], [{'text': 'Caps forced', 'cls': 'warn'}, {'text': 'Not up', 'cls': ''}], "the pill's words")
+    eq(got[:3], ['status', 'status', 'plan'], 'the old views land on Running now (F669)')
+    eq(got[3:5], [{'text': 'Running past usage limit', 'cls': 'warn'}, {'text': 'Not up', 'cls': ''}], "the pill's words (F669: plainer)")
     eq(got[5], ['slot_remove', 'slot_add', 'pause', 'stop', 'stop_now'], "the card's everyday buttons")
     eq(got[6], ['slot_remove', 'slot_add', 'go_on', 'stop_undo', 'stop_now'], 'paused and stopping: what undoes it')
     eq(got[7], ['start'], 'no run: Start the run')
