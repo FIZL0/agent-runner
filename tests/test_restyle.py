@@ -42,7 +42,7 @@ def test_plan_restyle():
                         '- [ ] **F1** the settings screen | files: web/settings.html\n'
                         '- [ ] **F2** the parser | files: src/parse.py\n'
                         '- [ ] **F3** the menu | files: src/menu.tsx\n'
-                        '- [ ] **B4** the button colours on the start page\n'
+                        '- [ ] **B4** the button colours on the start page | ui: yes\n'
                         '- [~] **F5** the login form | files: web/login.html BLOCKED: DECIDE: which provider\n'
                         '- [ ] **K6** a concept for the help page | files: web/help.html\n', encoding='utf-8')
         done.write_text('# DONE\n', encoding='utf-8')
@@ -53,7 +53,7 @@ def test_plan_restyle():
         r = run(root, 'plan', 'restyle', STYLE, '--dry', env=env)
         eq(r.returncode, 0, 'restyle --dry goes through')
         eq(re.findall(r'^(\w+)  queued', r.stdout, re.M), ['F1', 'F3', 'B4'],
-           'it lists the queued tasks that touch the interface: by files, or by words when a line names none')
+           'it lists the queued tasks that touch the interface: by files, or by its --ui mark (F677)')
         eq(git(root, 'status', '--porcelain'), '', '--dry changes nothing')
         eq(run(root, 'plan', 'restyle', STYLE, env=env).returncode, 2, 'no --page: refused')
 

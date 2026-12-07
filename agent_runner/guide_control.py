@@ -185,7 +185,9 @@ you, to act on a task or when the person asks which one.
   running tasks, and other merges wait until it lands; with `--alone` it runs alone); "release
   now", an interim one: `{cmd} plan add V --now`. "Nothing beside it", a major rewrite: `--alone` on `plan add`
   (or `{cmd} plan edit ID --alone`, `--no-alone` to undo) tags it `(alone)`: it starts only when nothing else runs
-  or waits to merge, and nothing starts beside it.
+  or waits to merge, and nothing starts beside it. A task that changes how the app looks (a page, a screen, the
+  style): add `--ui` (`{cmd} plan edit ID --ui`, `--no-ui` to undo), so it counts as interface work (a restyle
+  holds it); the runner never guesses that from the task's words.
   After you queue, end with one hint line naming the new id: 'Say "do F48 here" to start it now.' (with
   several, name each; never as a question).
 - Too big: `plan add`, `edit`, `note` and an approval say when a task is over `[run] task_size` (its code files,
