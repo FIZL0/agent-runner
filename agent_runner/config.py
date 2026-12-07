@@ -105,6 +105,9 @@ DEFAULTS: dict = {
                                 # session and named in every brief; false = off: no file written, briefs skip it
     },
     'run': {
+        'mode': 'careful',      # a preset over other keys; one set by hand still wins. rapid: review_min_lines =
+                                # 200, `done` runs affected_tests (when set), [models] sizes simple = "sonnet";
+                                # careful: the defaults; production: review_min_lines = 0, test_since off, approve on
         'test': '',             # the gate: `done` and every merge run it; empty means no gate
         'test_since': '',       # a merge's gate on what changed since {base} (a commit that passed the gate);
                                 # '' = the whole `test` every time
@@ -836,7 +839,6 @@ def ensure_local(root: Path) -> Path:
 
 # A key a release removed: (table, key) -> what to do instead. Ignored, and the run log says so.
 REMOVED: dict[tuple[str, str], str] = {
-    ('run', 'mode'): 'a run never starts two tasks on the same files (0.32.0); delete it',
     ('run', 'wizards'): 'removed (C37): a task that needs a person writes its steps in an ask file; delete it',
     ('run', 'fix_ahead'): '`fix_ahead_max = 0` is what `fix_ahead = false` was (0.32.0)',
     ('run', 'precommit'): 'chain the check into `[run] test` (0.32.0)',
@@ -917,6 +919,8 @@ def move_keys(raw: dict) -> None:
     for t, k in REMOVED:
         if isinstance(raw.get(t), dict):
             raw[t].pop(k, None)
+    if isinstance(raw.get('run'), dict) and raw['run'].get('mode', 'careful') not in MODES:
+        raw['run'].pop('mode')  # an old [run] mode (before 0.32.0), not F665's preset
     for (t, k), (nt, nk, conv, _) in MOVED.items():
         old = raw.get(t)
         if not isinstance(old, dict) or k not in old:
@@ -935,6 +939,8 @@ def migrate(raw: dict, where: str) -> list[str]:
     import difflib
     said = []
     tables = {**DEFAULTS, **{t: {} for t, _ in (*REMOVED, *MOVED) if t not in DEFAULTS}}
+    if isinstance(raw.get('run'), dict) and raw['run'].get('mode', 'careful') not in MODES:
+        said.append(f"{where}: [run] mode = {raw['run']['mode']!r} is ignored: it is 'rapid', 'careful' or 'production' (F665)")
     for t, keys in tables.items():
         for k in raw.get(t, {}) if isinstance(raw.get(t), dict) else ():
             if k in keys:
@@ -953,6 +959,27 @@ def _load(f: Path) -> dict:
     with open(f, 'rb') as fh:
         raw = tomllib.load(fh)
     return raw['agent-runner'] if isinstance(raw.get('agent-runner'), dict) else raw
+
+
+MODES = {  # F665: [run] mode, a preset over these keys; a key set by hand wins
+    'rapid': {'review_min_lines': 200},
+    'careful': {},
+    'production': {'review_min_lines': 0, 'test_since': '', 'approve': True},
+}
+
+
+def apply_mode(raw: dict, supplied: dict, given_models: dict) -> dict:
+    """F665: lay `[run] mode`'s preset over `raw['run']` where `supplied` (the files' [run]) does not set the key;
+    returns the [models] the files give, with rapid's `sizes` added when they set none."""
+    mode = raw['run'].get('mode', 'careful')
+    if mode not in MODES:
+        raise SystemExit(f"agent-runner: [run] mode must be 'rapid', 'careful' or 'production', not {mode!r}")
+    for k, v in MODES[mode].items():
+        if k not in supplied:
+            raw['run'][k] = v
+    if mode == 'rapid' and 'sizes' not in given_models:
+        given_models = {**given_models, 'sizes': {'simple': 'sonnet'}}
+    return given_models
 
 
 class Config:
@@ -995,6 +1022,7 @@ class Config:
         raw = {**raw, 'run': supplied}
         given_models = dict(raw['models']) if isinstance(raw.get('models'), dict) else {}
         self.raw = {k: {**v, **raw.get(k, {})} for k, v in DEFAULTS.items()}
+        given_models = apply_mode(self.raw, supplied, given_models)  # F665
         if not self.raw['run'].get('project'):
             self.raw['run']['project'] = os.environ.get('AGENT_RUNNER_PROJECT', '').strip()
         if p := self.raw['run']['project']:  # F545: a project's own home and notes, unless set by hand
