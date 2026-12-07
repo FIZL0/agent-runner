@@ -1,0 +1,17 @@
+  ok   Chromium runs the page (390px)
+  ok   to its end (390px)
+  ok   the task card came (390px)
+  ok   the chat's words show (390px)
+  ok   the chat's last line stays where it first showed (390px)
+  ok   the dock under the words is whole when they first show: no part comes later (390px)
+  ok   Chromium runs the page (1280px)
+  ok   to its end (1280px)
+  ok   the task card came (1280px)
+  ok   the chat's words show (1280px)
+  ok   the chat's last line stays where it first showed (1280px)
+  ok   the dock under the words is whole when they first show: no part comes later (1280px)
+  ok   the real ~/.claude.json gained no trust entry from this suite
+  ok   B874: no test committed to the real checkout
+  ok   C26: nothing called tmux
+
+all checks passed
