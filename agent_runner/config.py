@@ -105,7 +105,7 @@ DEFAULTS: dict = {
                                 # session and named in every brief; false = off: no file written, briefs skip it
     },
     'run': {
-        'mode': 'careful',      # F665: a preset over other keys (a key set by hand wins). "rapid": review_min_lines
+        'mode': 'careful',      # a preset over other keys (a key set by hand wins). "rapid": review_min_lines
                                 # = 200, done runs affected_tests (if set) in place of `test`, [models] sizes simple
                                 # = "sonnet", the merge gate stays on. "careful": these defaults. "production":
                                 # review_min_lines = 0, test_since = "" (full test on every merge), approve = true
