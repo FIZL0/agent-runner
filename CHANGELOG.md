@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Settings has Work's sticky jump bar of section pills (F680)
 - Changed: docs/STYLE.md is a short index; the rules live in one file per area under docs/style/. (D18)
 - Fixed: a task whose work already landed (its done ran, or its commits are on the main branch) is ticked instead of blocked for ending with no commits (B1020)
 - Fixed: headless chromium page tests no longer fail under load when chromium still writes its profile at temp cleanup (B1025)
