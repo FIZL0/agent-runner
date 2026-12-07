@@ -31,9 +31,12 @@ def test_tool_frame() -> None:
         proc.wait()
 
 
-PROBE = (b"<script>setTimeout(function(){var t=window.term,e=t.element,p=document.createElement('pre');p.id='probe';"
+PROBE = (b"<script>setTimeout(function(){document.getElementById('terminal-container').style.height='70%';"
+         b"var t=window.term;for(var i=0;i<80;i++)t.write('line '+i+'\\r\\n')},2000);"
+         b"setTimeout(function(){var t=window.term,e=t.element,p=document.createElement('pre'),"
+         b"v=e.querySelector('.xterm-viewport');p.id='probe';"
          b"p.textContent='PROBE '+t.rows+' '+e.querySelector('.xterm-screen').offsetHeight+' '"
-         b"+e.querySelector('.xterm-viewport').clientHeight;document.body.appendChild(p)},3000)</script></body>")
+         b"+v.clientHeight+' '+(v.scrollHeight-v.scrollTop-v.clientHeight);document.body.appendChild(p)},4000)</script></body>")
 
 
 def test_rows_fit_the_frame() -> None:
@@ -78,11 +81,12 @@ def test_rows_fit_the_frame() -> None:
             out = subprocess.run([chrome, '--headless', '--no-sandbox', '--disable-gpu', f'--user-data-dir={tmp / str(h)}',
                                   f'--window-size=500,{h}', '--virtual-time-budget=5000', '--dump-dom',
                                   f'http://127.0.0.1:{port}/'], capture_output=True, text=True, timeout=60).stdout
-            m = re.search(r'PROBE (\d+) (\d+) (\d+)', out)
+            m = re.search(r'PROBE (\d+) (\d+) (\d+) (-?\d+)', out)
             check(m is not None, f'the probe ran at height {h}')
             if m:
-                rows, drawn, shown = map(int, m.groups())
-                check(rows > 0 and drawn <= shown + 1, f'at height {h} the {rows} rows ({drawn}px) fit the frame ({shown}px)')
+                rows, drawn, shown, below = map(int, m.groups())
+                check(rows > 0 and drawn <= shown + 1, f'at height {h}, shrunk, the {rows} rows ({drawn}px) fit the frame ({shown}px)')
+                check(below <= 1, f'at height {h} the scrollbar is at the bottom after output ({below}px below)')
     finally:
         proc.kill()
         proc.wait()

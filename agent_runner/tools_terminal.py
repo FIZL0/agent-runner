@@ -200,13 +200,14 @@ def _spawn_ttyd(exe: str, cwd: Path, tid: str):
 # B1017: ttyd fits its rows once, before the line height and font settle, and again only on a window resize, so its
 # rows can be taller than the frame and the cursor line sits below it. Refit whenever the drawn rows outgrow the
 # viewport, when fonts load, and when the frame changes size (a resize, a phone's keyboard).
-FIT_HEAD = b"""<script>(function(){var due=0;
-function fit(){due=0;var t=window.term;if(t&&t.fit&&t.element&&t.element.offsetWidth){t.fit();if(t.rows)t.refresh(0,t.rows-1)}}
+FIT_HEAD = b"""<script>(function(){var due=0,tried='';
+function fit(){due=0;var t=window.term;if(t&&t.fit&&t.element&&t.element.offsetWidth){var was=t.rows+'x'+t.cols;t.fit();
+if(t.rows+'x'+t.cols!==was&&t.rows)t.refresh(0,t.rows-1)}}
 function soon(){if(!due)due=setTimeout(fit,30)}
 function over(){var t=window.term,e=t&&t.element;if(!e)return;var s=e.querySelector('.xterm-screen'),v=e.querySelector('.xterm-viewport');
-if(s&&v&&s.offsetHeight>v.clientHeight+1)soon()}
+if(s&&v&&s.offsetHeight>v.clientHeight+1&&tried!==t.rows+'x'+t.cols+'@'+v.clientHeight){tried=t.rows+'x'+t.cols+'@'+v.clientHeight;soon()}}
 var hooked=null;function hook(){var t=window.term;if(!t||t===hooked)return;hooked=t;if(t.onRender)t.onRender(over);soon()}
-addEventListener('load',function(){var n=0,w=setInterval(function(){hook();if(++n>100)clearInterval(w)},100);
+addEventListener('load',function(){setInterval(function(){hook();over()},250);
 if(document.fonts)document.fonts.ready.then(soon);var c=document.getElementById('terminal-container');
 if(c&&window.ResizeObserver)new ResizeObserver(soon).observe(c)});
 if(document.fonts&&document.fonts.addEventListener)document.fonts.addEventListener('loadingdone',soon);
