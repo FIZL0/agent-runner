@@ -5,6 +5,8 @@ Next: none planned; watch for loose-wording collisions between unrelated questio
 - Review fixes: control sessions' filed DECIDEs now stamp their item id into the stored files (`option_tasks.stamp`,
   called from `control.file_control_ask`); `store` replaces only exact or same-item files; a file saved for
   another item is never found by wording; tests for each.
+- Tried: a guide line telling sessions to add `"item"`; it took the control brief past its size limit
+  (test_control failed), and the stamp makes it unneeded, so it was dropped.
 
 - Reproduced on main: an option-tasks file whose question uses curly quotes and whose option is "Yes (recommended)"
   gave `counts(...) == {}` for the shown question `... "login" page ? [Yes / No]`, so a tap found nothing.
