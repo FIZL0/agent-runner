@@ -485,7 +485,7 @@ async function liveLoad(){
   FD.liveAt=Date.now();
   const j=await liveGet(n);
   if(turn!==FD.turn||FD.n!==n||!j)return;
-  const first=!FD.live, same=JSON.stringify(FD.live)===JSON.stringify(j);FD.live=j;
+  const first=!FD.live, same=JSON.stringify(FD.live)===JSON.stringify(j);FD.live=j;chatTaskKeep(n,j);
   const moved=same?()=>{}:questionMove(n,first);  // F192a1
   if(!same){render();sendRedraw()}
   moved();
@@ -517,11 +517,11 @@ const sessTasks=kind=>((FD.live||{}).tasks||[]).filter(t=>t.kind===kind);
 const TMIN_KEY='ar-tmin'+(HKEY?':'+HKEY:'');
 const chatTaskMin=()=>{try{const l=JSON.parse(store.get(TMIN_KEY)||'[]');return Array.isArray(l)?l.filter(x=>typeof x==='string'):[]}catch(e){return[]}};
 function chatTaskCard(n){
-  const l=FD.n===n&&FD.live;if(!l||!(l.about||[]).length)return '';
+  const l=chatTaskLive(n);if(!l||!(l.about||[]).length)return '';  // B1021: before /live, what was kept of it
   const rows=chatTaskRows(l.about,(S.snap.queue||[]).concat(S.snap.shelved||[]));if(!rows.length)return '';
   if(chatTaskGone(chatTaskGoneOf()[n],rows))return '';  // F585: closed with ✕, until its tasks change
   // F584a: first shown now: a render after TASK_CARD_AUTO minimizes it, unless the person opened it
-  if(!TSEEN.has(n)){TSEEN.set(n,Date.now());setTimeout(()=>{if(FD.n===n)dockDraw()},TASK_CARD_AUTO+50)}
+  if(!TSEEN.has(n)){const old=chatTaskShown(n);TSEEN.set(n,old?Date.now()-TASK_CARD_AUTO:Date.now());if(!old)setTimeout(()=>{chatTaskWasSet(n,{shown:true});if(FD.n===n)dockDraw()},TASK_CARD_AUTO+50)}  // B1021: once minimized by itself, it comes back so
   return chatTaskHTML(n,rows,chatTaskMinNow(chatTaskMin().includes(n),TOPEN.has(n),TSEEN.get(n),Date.now()),S.snap.kinds,S.snap.sessions,S.taskOpen.chat);
 }
 const TSEEN=new Map(), TOPEN=new Set();
