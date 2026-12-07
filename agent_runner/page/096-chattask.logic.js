@@ -24,10 +24,16 @@ function chatTaskHTML(n,rows,min,kinds,sessions,open){
   if(!rows||!rows.length)return '';
   const chip=id=>typeof kindChip==='function'?kindChip(id,kinds):`<span class="kchip">${e(id)}</span>`;
   const head=popupBar({id:n,title:'<b>Tasks</b>',count:`<span class="small">${rows.length}</span>`,min,what:'tasks',hide:'data-tmin',show:'data-tshow',close:'data-tgone',row:['data-tmin','data-tshow']});
-  if(min)return `<div class="card tcard tmin" role="group" aria-label="Tasks, minimized" data-k="chattask:${e(n)}" data-v="min">${head}</div>`;
+  // F685: minimized, the card is a chip on the session's chip row (sessRow), not a full-width bar over the box
+  if(min)return chatTaskChip(n,rows.length);
   return `<div class="card tcard" role="group" aria-label="Tasks" data-k="chattask:${e(n)}" data-v="${e(rows.map(q=>q.id).join(' '))}">${head}${rows.map(q=>open===q.id&&typeof planCard==='function'?planCard(q,'chat'):`<div class="row"><button type="button" class="tgo" data-task="${e(q.id)}" data-list="chat" aria-expanded="false" aria-label="Show ${e(q.id)}">${chip(q.id)}<span class="grow"><b class="ell">${e(q.title||q.id)}</b><span class="small ell">${e(typeof planWords==='function'?planWords(q,sessions):'')}</span></span>${svg('M9 6l6 6-6 6')}</button></div>`).join('')}</div>`;
+}
+/* F685: the minimized task card: a chip 'Tasks' and the count, whose tap shows the card again (data-tshow) */
+function chatTaskChip(n,count){
+  const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  return `<button type="button" class="chip tchip" data-tshow="${e(n)}" aria-expanded="false" aria-label="Show tasks, ${count}" data-k="chattask:${e(n)}" data-v="min">Tasks <span class="small">${count}</span></button>`;
 }
 /* F585: a card closed with ✕ (`gone`: the tasks it showed then, chatTaskSig's) stays closed until its tasks change */
 const chatTaskSig=rows=>(rows||[]).map(q=>q.id).join(' ');
 const chatTaskGone=(gone,rows)=>!!gone&&gone===chatTaskSig(rows);
-if(typeof module!=='undefined')module.exports=Object.assign(module.exports||{},{chatTaskRows,chatTaskHTML,chatTaskMinNow,chatTaskSig,chatTaskGone,TASK_CARD_MAX,TASK_CARD_AUTO});
+if(typeof module!=='undefined')module.exports=Object.assign(module.exports||{},{chatTaskRows,chatTaskHTML,chatTaskChip,chatTaskMinNow,chatTaskSig,chatTaskGone,TASK_CARD_MAX,TASK_CARD_AUTO});
