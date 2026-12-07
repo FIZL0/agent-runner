@@ -110,7 +110,7 @@ def test_split_b811b(tmp: Path) -> None:
         print('  (no node here: the split row script test is skipped)')
         return
     eq(logic_js([['planWords', b, []], ['planWords', parked, []], ['idleWhy', {'queue': [b]}, []], ['idleWhy', {'queue': [b, b]}, []]]),
-       [words, "Parked: a run won't start it", 'Of 1 queued task, 1 waits for its parts.', 'Of 2 queued tasks, 2 wait for their parts.'],
+       [words, "On hold: a run won't start it", 'Of 1 queued task, 1 waits for its parts.', 'Of 2 queued tasks, 2 wait for their parts.'],
        "the run page's words")
 
 
@@ -304,7 +304,7 @@ def test_parked(tmp: Path) -> None:
     q = {t['id']: t for t in U.queue_rows(todo.read_text(encoding='utf-8').splitlines())}
     eq(q['F83']['state'], 'parked', 'the model gives a task under Parked state parked')
     app = W.page_html().decode()
-    for part in ('<div class="sec">Parked<span class="ln"></span></div>', "Parked: a run won't start it",
+    for part in ('<div class="sec">Parked<span class="ln"></span></div>', "On hold: a run won't start it",
                  '${actBtns(acts,q.id)}${chatBtn(q)}</div>'):
         check(part in app, f'the run app has {part}')
     token = W.web_token()
@@ -327,7 +327,7 @@ def test_parked(tmp: Path) -> None:
         return
     rows = [{'id': 'F83', 'state': 'parked'}, {'id': 'F1', 'state': 'ready'}, {'id': 'B2', 'state': 'after'}]
     got = logic_js([['planWords', {'id': 'F83', 'state': 'parked'}, []], ['queueGroups', rows]])
-    eq(got[0], "Parked: a run won't start it", 'a parked row says so on the run app')
+    eq(got[0], "On hold: a run won't start it", 'a parked row says so on the run app')
     check('Ready' not in got[0], 'and never Ready')
     eq([[r['id'] for r in g] for g in got[1]], [['F1', 'B2'], ['F83']], 'the Queue, then the Parked group')
 
@@ -345,7 +345,7 @@ def test_shelved_f184(tmp: Path) -> None:
         print('  (no node here: the shelved script test is skipped)')
         return
     got = logic_js([['planWords', {'id': 'D3', 'state': 'shelved'}, []]])
-    eq(got, ['Shelved until you bring it back'], 'a shelved row says so')
+    eq(got, ['Set aside until you bring it back'], 'a shelved row says so (F669: in plainer words)')
 
 
 def test_concepts_view(tmp: Path) -> None:
@@ -354,7 +354,7 @@ def test_concepts_view(tmp: Path) -> None:
     opens a new chat (F183); the Plan view no longer lists concepts."""
     fake_repo(tmp)
     app = W.page_html().decode()
-    for part in ("['plan','Work'],['concepts','Concepts']", 'count={home:needs,concepts:cn}',
+    for part in ("['history','Done'],['goals','Goals'],['concepts','Concepts']", 'count={home:needsCount(),concepts:cn}',
                  'concepts:conceptsHTML', "concepts:'Concepts'", 'cs.map(conceptCard)'):
         check(part in app, f'the run app has {part}')
     for gone in ('data-kadd', 'kform', '[data-kin]', 'newConceptReq', 'growKin', 'S.kOpen', 'S.kText', 'S.kSaid', 'x.kq'):

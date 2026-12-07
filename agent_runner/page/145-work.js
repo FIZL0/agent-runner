@@ -19,6 +19,9 @@ function workFold(k,name,n,h){
 }
 /* F621: Up next's head ends with + Task and + Goal; they stand beside the fold, so a tap on them folds nothing */
 const workAddBtns=()=>`<span class="secadd"><button class="chip" data-about="new">${I.plus}Task</button><button class="chip" data-goal="open">${I.plus}Goal</button></span>`;
+/* F669 (concept K41, option B): the sections with a sidebar row of their own, Running now and Done, are left out of Up
+   next; the run's bar stays on top, so Lazyrunner's run keys (pressing its buttons on this page) keep working */
+const WORK_ELSEWHERE=['now','prs','landed'];
 function workHTML(qs,pk,sh,shOb){
   histAsk();
   const use=S.snap.usage||[], ms=mergeRows(S.snap), ws=slots().filter(s=>s.state!=='merging'&&s.task), now=workNowIds();
@@ -33,7 +36,7 @@ function workHTML(qs,pk,sh,shOb){
     typeof goalRows==='function'&&(gs=>gs.length&&['goals','Goals',gs.length,card(gs.map(goalRow).join(''),'','data-k="goals"')])(goalRows()),  // F621
     typeof scheduledCard==='function'&&(S.snap.scheduled||[]).length&&(sr=>['scheduled','Scheduled',sr.length,scheduledCard(sr)||emptyCard('Nothing is scheduled.')])(scheduledRows()),  // F595
     ['landed','Landed',land.length,land.length?card(land.map(x=>histRow(x,'landed')).join(''),'','data-k="landed"'):emptyCard('Nothing has landed yet.')],
-    parked&&['parked','Parked',pk.length+sh.length,parked]].filter(Boolean);
+    parked&&['parked','On hold',pk.length+sh.length,parked]].filter(Boolean).filter(s=>!WORK_ELSEWHERE.includes(s[0]));
   const jump=`<div class="workjump" role="navigation" aria-label="Sections">${secs.map(([k,name])=>`<button class="chip${S.workJump===k?' on':''}" data-workjump="${k}"${S.workJump===k?' aria-current="true"':''}>${esc(name)}</button>`).join('')}</div>`;
   return `${ttydLine()}${controlsCard()}${meters}
     <div class="worksecs">${jump}${secs.map(([k,name,n,h,before,after])=>`${before||''}${workFold(k,name,n,h)}${after||''}`).join('')}</div>`;

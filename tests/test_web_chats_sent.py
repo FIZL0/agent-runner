@@ -534,12 +534,12 @@ def test_responses_f425b(tmp: Path) -> None:
     if r.returncode:
         return
     o = json.loads(r.stdout)
-    row = o['off'].split('Quiet</button>')
+    row = o['off'].split('Older chats</button>')
     check(len(row) == 2 and '+response' not in row[0] and row[1].count('data-thread="+response:') == 2,
           'with chat_quiet off the rows still stand under Quiet, never in the top list', o['off'])
     check('F2 Title F2' in row[1] and row[1].count('newlabel') == 2 and 'bdot' not in o['off'] and 'class="n"' not in o['off'] and 'data-del' not in row[1],
           'each with its id and title and new, with no dot and no count', row[1])
-    check(o['sheet'].count('data-thread="+response:') == 2 and 'Quiet' in o['sheet'] and o['sheet'].count('newlabel') == 2, 'the switcher has them too', o['sheet'])
+    check(o['sheet'].count('data-thread="+response:') == 2 and 'Older chats' in o['sheet'] and o['sheet'].count('newlabel') == 2, 'the switcher has them too', o['sheet'])
     eq(sorted(o['names']), ['c1', 'c2'], 'no chat among the chats a pick takes')
     eq(o['quiet'], ['[c1]', 'qline', 'data-thread="+response:2-1"', 'newlabel', '[c2 q]', 'data-thread="+response:1-1"', 'newlabel'], 'among the quiet chats, newest first')
     check(all(t in o['view'] for t in ('Which &lt;look>?', 'Full', 'Keep it &lt;b>small')), 'opened: the question, the answer, the note, escaped', o['view'])
@@ -568,7 +568,7 @@ let shown = '';
 const sideShow = h => { shown = h };
 ` + logic + shared.split('/* --- a little markdown')[0] + slice('let DR=null;', '/* the sidebar drawn again') + `
 return {S, side() { side(); return shown }, markSeen, came: answerChatCame};`)(kept, now);
-const {S} = p, quiet = () => { const h = p.side().split('Quiet</button>'); return [h[0].match(/\[c\d[^\]]*\]|newlabel/g), (h[1] || '').match(/\[c\d[^\]]*\]|newlabel/g)] };
+const {S} = p, quiet = () => { const h = p.side().split('Older chats</button>'); return [h[0].match(/\[c\d[^\]]*\]|newlabel/g), (h[1] || '').match(/\[c\d[^\]]*\]|newlabel/g)] };
 S.snap.sessions = [{name: 'c1', at: now - 5, last: 'you', state: 'live'}]; S.seen = {};
 const out = {};
 p.came({ok: true, chat: 'c5', said: 'B2 ticked'});

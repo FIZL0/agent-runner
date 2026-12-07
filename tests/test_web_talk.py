@@ -38,8 +38,8 @@ def test_talk_f93(tmp: Path) -> None:
     from agent_runner import control as CT
     fake_repo(tmp)
     page = W.page_html().decode()
-    check('const nav=NAV;' in page.split('function side(){', 1)[1].split('\nfunction ', 1)[0],
-          'the sidebar draws its views from NAV')
+    check('navOf(NAV_TOP)' in page.split('function side(){', 1)[1].split('\nfunction ', 1)[0],
+          'the sidebar draws its views from NAV (F669: by NAV_TOP and NAV_FOOT)')
     check("act('talk',{text:msg,to})" in page and 'data-mic' in page and 'webkitSpeechRecognition' in page
           and 'speechSynthesis.speak' in page, 'the Talk view: a mic, Web Speech, the talk action, read aloud')
     ask = CT.talk_ask('what is going on?')
@@ -100,7 +100,8 @@ def test_talk_f93(tmp: Path) -> None:
         r = subprocess.run(['node', '-e', 'process.stdout.write(JSON.stringify(require(process.argv[1]).NAV))',
                             str(Path(d) / 'logic.js')], capture_output=True, text=True, timeout=60)
     nav = json.loads(r.stdout or '[]')
-    eq([k for k, _ in nav][:2], ['talk', 'home'], 'Talk is the top view in the sidebar, above Home')
+    eq([k for k, _ in nav][:2], ['home', 'status'], 'F669: Needs you is the top view in the sidebar, then Running now')
+    check(['talk', 'Talk'] in nav, 'F669: Talk is still a view (its row stands in Chats)')
 
 
 LISTEN_DRIVER = r"""

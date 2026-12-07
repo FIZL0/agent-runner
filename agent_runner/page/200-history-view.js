@@ -56,7 +56,7 @@ function historyHTML(){
   if(q)return `${histField()}<div class="col">${histFound(q,land,past,log)}</div>`;
   return `${histField()}<div class="col">${histSec('Landed',rows(land,'landed'),'Nothing has landed yet.','landed')}
     ${releasesOn(S.snap)?histSec('Releases',rows(past,'pastrel'),'Nothing has been released yet.','pastrel'):''}
-    <div class="sec">Run log<span class="ln"></span></div><div class="chips" style="justify-content:flex-start"><button class="chip" data-quick="since">${I.clock}Since my last look</button><button class="chip" data-quick="yesterday">${I.clock}Since yesterday</button></div>
+    <div class="sec">Run log<span class="ln"></span></div><div class="chips" style="justify-content:flex-start"><button class="chip" data-quick="since">${I.clock}What changed</button><button class="chip" data-quick="yesterday">${I.clock}Since yesterday</button></div>
     ${log.length?histLog(log):emptyCard('Nothing in the run log yet.')}</div>`;
 }
 /* the page's own rows at once, and the server's for what landed before them */
