@@ -156,7 +156,7 @@ const S = env.S, out = {}, ans = (ctl, tid, inSheet) => press('[data-ctl]', {ctl
   handlers.click.forEach(f => f({target: {closest: s => s === '[data-pitchno]' ? {dataset: no, closest: () => true, hasAttribute: () => true} : null}}));
   out.pitch = sent.slice(-2); sent.length -= 2; S.snap.needs = needs.slice(-1);
   press('[data-needopen]', {needopen: 'tool-x'}, false); out.tool = el.h; S.snap.needs = []; env.render(); out.left = S.sheet;
-  console.log(JSON.stringify(out)); process.exit(0);
+  process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));  // exit once the pipe took it all (T44)
 })();
 """
 
@@ -367,7 +367,7 @@ GIVE_DRIVER = NEED_DRIVER.split("  out.card = env.card0")[0].replace("  + slice(
   out.posts = posts; out.acts = sent;
   S.snap.needs = needs; nodes[1].value = 'x'; press('[data-needopen]', {needopen: 'F399'}, false);
   type('give:F399:link', 'kept'); type('givesec:F399:tok', 'hunter2'); env.closeSheet(); out.closed = [{...S.f}, nodes[1].value];
-  console.log(JSON.stringify(out)); process.exit(0);
+  process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));  // exit once the pipe took it all (T44)
 })();
 """
 
@@ -1434,7 +1434,7 @@ SHEET_FRAME_DRIVER = NEED_DRIVER.split('(async () => {')[0].replace(
     "slice('function conceptQuestionHTML(', '/* F83')", "slice('function conceptQuestionHTML(', '/* F83') + slice('function conceptFrame(', '\\nfunction ') + slice('function conceptNeedCard(', 'function conceptCard(') + 'env.conceptNeedCard=conceptNeedCard;'") + r"""
 for (const n of needs) { press('[data-needopen]', {needopen: n.id}, false); out[n.id] = el.h }
 out.needCard = env.card0(needs[0], 0); out.conceptCard = env.conceptNeedCard({id: needs[0].id}); out.sheets = Object.keys(env.SHEETS);
-console.log(JSON.stringify(out)); process.exit(0);
+process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));
 """
 
 
