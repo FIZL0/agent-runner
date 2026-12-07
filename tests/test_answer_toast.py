@@ -45,7 +45,7 @@ def test_answer_said(tmp: Path) -> None:
         U.RUN[0] = real
     check(r['ok'], 'the answer ran', r)
     eq(r['said'], 'Queued F665 Rapid/careful/production mode, F666 Behaviour tab', 'the toast names the queued titles')
-    eq(U.answer_said(f'D3 answered ({LONG}): a run starts it', {}), 'D3 answered: a run starts it', 'with nothing queued, no task text either')
+    eq(U.answer_said(f'D3 answered ({LONG} (with parens)): a run starts it', {}, LONG + ' (with parens)'), 'D3 answered: a run starts it', 'with nothing queued, no task text either')
 
 
 if __name__ == '__main__':

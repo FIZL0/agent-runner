@@ -266,12 +266,13 @@ def sheet_said(tid: str, said: str) -> str:
         return said
 
 
-def answer_said(done: str, queued: dict) -> str:
+def answer_said(done: str, queued: dict, said: str = '') -> str:
     """B1012: an answer's toast in plain words: the tasks it queued by id and title ('Queued F665 Mode, F666 Tab'),
-    else `done` without a long quoted answer, so the toast never holds a task's whole text."""
+    else `done` without a long answer `said` quoted in it, so the toast never holds a task's whole text."""
     if queued:
         return 'Queued ' + ', '.join(f'{i} {t}'.rstrip() for i, t in queued.items())
-    return re.sub(r' \([^()]{41,}\)', '', done)
+    said = (said or '').strip()
+    return done.replace(f' ({said})', '') if len(said) > 40 else done
 
 
 def answer(tid: str, text: str, button: bool = False, note: str = '') -> dict:
@@ -288,7 +289,7 @@ def answer(tid: str, text: str, button: bool = False, note: str = '') -> dict:
         before = set(P.titles(S.C.todo))
         r = call(argv)
         if r['ok']:
-            done = answer_said(done, {i: t for i, t in P.titles(S.C.todo).items() if i not in before})
+            done = answer_said(done, {i: t for i, t in P.titles(S.C.todo).items() if i not in before}, text)
             if argv[0] == 'pitch':
                 done = r['out'].splitlines()[0] if r['out'] else done  # F98: pushed, or what it waits for
                 words = ' '.join((note or '').split())

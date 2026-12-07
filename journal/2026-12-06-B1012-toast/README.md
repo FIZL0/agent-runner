@@ -12,3 +12,4 @@ Next: none.
 **Not verified**
 - On a real phone with a notch (safe-area): no device used; the CSS uses env(safe-area-inset-top).
 - Whether a real DECIDE's answer in production queues the tasks within the same `plan confirm` call (if a later session queues them, the toast falls back to "D3 answered: a run starts it").
+- Review: fixed the fallback to drop the exact long answer (parentheses inside it too) and a stray CHANGELOG blank line. before.txt was taken with an earlier draft of the test whose answer_said check used another signature; its position/look failures and the queued-titles failure are the same checks as committed. --surface is the card surface token (there is no --bg2); calm()/reduced motion is covered by the existing prefers-reduced-motion rule.
