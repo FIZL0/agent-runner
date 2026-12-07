@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: a concept's full options page is an inset frame over a dimmed run page; a tap outside it or Esc closes it (F682)
 - Fixed: pull-to-refresh spinner spins properly until the page reloads, and Refresh/Reload buttons show the same spinner (B1013)
 - Fixed: a task whose work already landed (its done ran, or its commits are on the main branch) is ticked instead of blocked for ending with no commits (B1020)
 - Fixed: tapping a DECIDE option queues its stored tasks even when the saved question or option wording differs from what is shown; stored tasks are found by the Needs you item id first, then by normalized wording (B1022)

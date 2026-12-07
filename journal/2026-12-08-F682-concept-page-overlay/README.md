@@ -12,3 +12,9 @@
 
 **Not verified**: the real run page with a live concept frame on a phone (stand-in page only); scroll spot after
 close is the X's existing render(true) path, not re-measured.
+
+## After the person's note (it opened only over the lower chat pane)
+- Cause: position:fixed inside a pane with a transform/containing block. Fix: .cfpage is now a <dialog> opened with
+  showModal() by a MutationObserver (140-plan.js), so it is in the top layer; Esc is the dialog's cancel.
+- The first Esc listener (window.addEventListener at load) broke test_web_home's node harness (no window): replaced.
+- Checked with a stand-in: dialog inside a transformed half-height chat pane, side list z-index 999: covers all, 1280 and 390.

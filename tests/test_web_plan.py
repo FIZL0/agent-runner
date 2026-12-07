@@ -973,7 +973,8 @@ def test_concept_page_overlay_f682(tmp: Path) -> None:
     eq([after, renders], [None, 1], 'a click on the backdrop closes the full page, redrawn in place')
     check('.cfpage .cfback{position:absolute;inset:0;background:var(--scrim)' in text, 'the backdrop is dimmed and lets the page show')
     check(".cfpage .cfbox{position:relative" in text and 'border-radius:var(--r-l)' in text, 'an inset frame')
-    check("e.key==='Escape'&&S.framePage&&!S.sheet" in text, 'Esc closes it')
+    check("e.target.matches('dialog.cfpage')){e.preventDefault();cfpageClose()}" in text, 'Esc closes it')
+    check('<dialog class="cfpage"' in h and 'showModal()' in text, 'a modal dialog in the top layer: the whole window, over chat and side list')
 
 
 def test_decide_page_framed_f670(tmp: Path) -> None:
