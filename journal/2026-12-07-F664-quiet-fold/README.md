@@ -7,7 +7,8 @@
 - CSS in 100-shared.css (button reset + chevron), outside the listed files: needed for the heading to look the same.
 - Tests: new `test_quiet_fold_f664`; chats_sent drivers set `quietOpen` so their Quiet rows are drawn.
 
-**Not verified**: no screenshot of the live page with quiet chats (needs a run with quiet chats; not set up here);
-a real pointer drag onto the folded heading was not run in a browser, only reasoned from 185-mic.js.
+**Not verified**: no screenshot of the live page with quiet chats (needs a run with quiet chats; not set up here).
+The drop on the folded heading is run in the F507 drag driver (fake sidebar), not in a browser. The click is checked
+by its handler wiring in the page source plus `quietFlip`, not by a dispatched click.
 
 Next: none.

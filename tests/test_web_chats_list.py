@@ -476,6 +476,8 @@ S.sel = ['c1', 'c2', 'c4']; drag('c4', 1000); out.three = [shown(), S.sel, sent[
 S.sel = ['c1', 'c2', 'c4']; drag('c1', 0); out.threeBack = shown(); out.threeBackReload = reload();
 { const n = sent.length, r = els.find(x => x.dataset.crow === 'c5'); fire('pointerdown', {target: r, clientY: at_('c5'), pointerType: 'touch'}); fire('pointermove', {clientY: 1000, pointerType: 'touch'}); fire('pointerup', {clientY: 1000, pointerType: 'touch'}); out.swipe = [shown(), sent.length - n] }
 drag('c5', 1000, true); out.held = shown();
+{ els = els.filter(x => !x._c.has('quiet'));  // F664: Quiet folded: only its heading drawn
+  const y = els.findIndex(x => x._c.has('qline')) * 40 + 20; drag('c4', y); out.foldDrop = shown() }
 console.log(JSON.stringify(out));
 """
 
@@ -518,6 +520,7 @@ def test_drag_quiet_f507(tmp: Path) -> None:
     eq((o['threeBack'], o['threeBackReload']), (['c2 c1 c3 c4 c5', 'c6'], ['c2 c1 c3 c4 c5', 'c6']), 'and back out together')
     eq(o['swipe'], [['c2 c1 c3 c4 c5', 'c6'], 0], 'a touch that moves before the hold is a scroll: nothing moves')
     eq(o['held'], ['c1 c2 c3 c4', 'c5 c6'], 'held first, a touch drags it into Quiet')
+    eq(o['foldDrop'], ['c1 c2 c3', 'c4 c5 c6'], 'F664: dropped on the folded Quiet heading, it goes Quiet')
 
 
 def test_one_row_f196d(tmp: Path) -> None:
