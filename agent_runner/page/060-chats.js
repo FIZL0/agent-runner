@@ -38,12 +38,19 @@ function saveRename(){
   else render(true);
 }
 function chatBar(){
-  if(S.undo&&S.undo.bar)return `<div class="selbar"><span>Deleted ${S.undo.names.length} chats</span><button class="btn" data-undo>Undo</button></div>`;
+  if(S.undo&&S.undo.bar)return `<div class="selbar"><span>Deleted ${S.undo.names.length}${pickSplit(S.undo.names).rids.length?'':' chats'}</span><button class="btn" data-undo>Undo</button></div>`;
   return S.sel.length>1?`<div class="selbar"><span>${S.sel.length} selected</span><button class="btn" data-delsel>Delete ${S.sel.length}</button></div>`:'';
 }
 /* F118: a delete is final once the person clicks anything but Undo (or leaves the page): only then is it sent */
 function finalDelete(){
   const u=S.undo;if(!u)return;S.undo=null;
+  const sp=pickSplit(u.names);  // B1011: picked task windows are closed, not deleted
+  if(sp.rids.length){S.responseGone=[...(S.responseGone||[]),...sp.rids];
+    fetch(tq('act'),{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'close_responses',args:{rids:sp.rids}})})
+      .then(r=>r.json()).then(j=>{if(!j.ok){S.responseGone=(S.responseGone||[]).filter(r=>!sp.rids.includes(r));render(true);actFailed(j,'The close did not work')}})
+      .catch(e=>{S.responseGone=(S.responseGone||[]).filter(r=>!sp.rids.includes(r));render(true);toast(`Could not reach the run page: ${plainErr(e)}`,true)});
+    if(u.names.includes(S.thread)&&!sp.chats.includes(S.thread)){S.thread=null;S.ctx=null}
+    u.names=sp.chats;if(!u.names.length){render(true);return}}
   const was=S.snap.sessions.slice(), open=[S.thread,S.ctx];
   if(u.names.includes(S.thread)){S.thread=null;S.ctx=null}
   S.snap.sessions=S.snap.sessions.filter(s=>!u.names.includes(s.name));

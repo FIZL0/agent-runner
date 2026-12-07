@@ -527,5 +527,31 @@ def test_swipe_or_scroll_b167(tmp: Path) -> None:
         eq(kb[k], [True, True, 'draft', drawer], f'B813: {what} leaves the focus')
 
 
+def test_quiet_pick_b1011(tmp: Path) -> None:
+    """B1011: Shift+click across mixed chat and task window rows picks all of them, Ctrl/Cmd+click a task window too,
+    and the bulk delete closes the task windows (close_responses) besides deleting the chats."""
+    pages = Path(W.__file__).with_name('page')
+    page = (pages / '183-click.js').read_text(encoding='utf-8')
+    check('chatPick(pickRows(sideRows())' in page, 'B1011: the click picks from every Chats row, task windows too')
+    check(not re.search(r"data-thread'\)\)&&!x\.dataset\.way&&/\^c", page), 'B1011: no c<n>-only filter on a pick')
+    done = (pages / '060-chats.js').read_text(encoding='utf-8')
+    check("'close_responses'" in done, 'B1011: the bulk delete closes the picked task windows')
+    if not shutil.which('node'):
+        print('  (no node here: the Quiet pick test is skipped)')
+        return
+    g = {'top': [{'name': 'c9'}, {'name': '@x', 'stand': True}],
+         'quiet': [{'name': 'c1'}, {'name': '+response:1-2', 'response': True}, {'name': 'c4'}, {'name': '+response:3-4', 'response': True}]}
+    got = logic_js([['pickRows', g]])[0]
+    eq(got, ['c9', 'c1', '+response:1-2', 'c4', '+response:3-4'], 'B1011: every row may be picked, a chat still starting not')
+    r = logic_js([['chatPick', got, [], 'c1', '+response:3-4', 'range'], ['chatPick', got, ['c1'], 'c1', '+response:1-2', 'toggle'],
+                  ['pickSplit', ['c1', '+response:1-2', 'c4']]])
+    eq(r[0]['sel'], ['c1', '+response:1-2', 'c4', '+response:3-4'], 'B1011: Shift+click from the first to the last Quiet row picks all')
+    eq(r[1]['sel'], ['c1', '+response:1-2'], 'B1011: Ctrl/Cmd+click picks a task window')
+    eq(r[2], {'chats': ['c1', 'c4'], 'rids': ['1-2']}, 'B1011: chats are deleted, task windows closed')
+    with mock.patch('agent_runner.sent_responses.take', side_effect=lambda rid: {'item': 'F1'} if rid == '1-2' else None):
+        out = U.ACTIONS['close_responses'](['1-2', '9-9'])
+    eq([out['ok'], out['closed']], [True, ['1-2']], 'B1011: close_responses takes the task window off the list')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_esc_ctrl_c), in_tmp(test_slash_menu_b119), in_tmp(test_chat_keys_b200), in_tmp(test_composer_keys_b120), in_tmp(test_enter_b181), in_tmp(test_interrupt_c1_b141), in_tmp(test_swipe_or_scroll_b167)]))
+    raise SystemExit(report([in_tmp(test_quiet_pick_b1011), in_tmp(test_esc_ctrl_c), in_tmp(test_slash_menu_b119), in_tmp(test_chat_keys_b200), in_tmp(test_composer_keys_b120), in_tmp(test_enter_b181), in_tmp(test_interrupt_c1_b141), in_tmp(test_swipe_or_scroll_b167)]))

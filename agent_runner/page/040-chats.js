@@ -11,7 +11,7 @@ function side(){
   const needs=S.snap.needs.length+(S.snap.chat_needs||[]).length, use=usageOf(S.snap.status), cn=(S.snap.concepts||[]).filter(c=>!c.history&&!c.building).length;  /* F516, B951: History rows and approved concepts being built wait for nothing */
   const count={home:needs,concepts:cn};
   const cs=chats(), ws=working_();
-  S.sel=S.sel.filter(n=>cs.some(c=>c.name===n));  // F118: a picked chat that ended elsewhere leaves the pick
+  S.sel=S.sel.filter(n=>cs.some(c=>c.name===n)||responses().some(r=>r.name===n));  // F118; B1011: a task window stays picked: a picked chat that ended elsewhere leaves the pick
   const due0=homeNeeds()+H.alerts.length;
   if(atAll()){S.menuDot=!!due0;sideShow(allSide(),'all');return}  // F150
   if(HOME_PAGE){S.menuDot=!!due0;sideShow(offSide(),'in');return}  // F134: no run behind it
@@ -33,6 +33,6 @@ function saveQuiet(names,to){
 /* F471: the agent-runner version the run is on, a muted line ('' from an older run) */
 const runnerVer=(c='runver')=>S.snap&&S.snap.version?`<div class="${c}">agent-runner ${esc(S.snap.version)}${S.snap.latest?` · ${esc(S.snap.latest)} is out`:''}</div>`:'';
 /* F425b: a sent response's row in Quiet: opening it starts no chat */
-const responseRow=x=>`<div class="crow quiet response" data-k="chat:${esc(x.name)}"><button class="thread ${S.thread===x.name?'on':''}" data-thread="${esc(x.name)}"><span class="t"><span class="tt">${esc(x.label)}</span></span>${responseNew(x)}</button></div>`;
+const responseRow=x=>`<div class="crow quiet response" data-k="chat:${esc(x.name)}"><button class="thread ${S.thread===x.name?'on':''}${S.sel.includes(x.name)?' sel':''}" data-thread="${esc(x.name)}"><span class="t"><span class="tt">${esc(x.label)}</span></span>${responseNew(x)}</button></div>`;
 /* the sidebar drawn again only when it changed, its scroll and a name being typed kept */
 function sideHTML(h,still){const box=$('side'), el=$('sidein'), new_=el._h!==h&&!still, spot=new_?glideSpot(el):null, had=new_?keysIn(el):null, put=keepScroll(box), f=keepFields(el);if(setHTML(el,h)){f();put();if(had)enter(el,had);glide(box,el,spot);loopsInStep(el);const t=el.querySelector('[data-f="ren"]');if(t&&S.renFocus){S.renFocus=false;kbReveal(t,true);kbFocus(t);t.select()}}}
