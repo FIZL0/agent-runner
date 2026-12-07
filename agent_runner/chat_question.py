@@ -135,7 +135,9 @@ def ask(rows, bare: bool = False) -> dict | None:
             continue
         d = queued_message(d) or d  # typed during a turn
         if d.get('type') == 'user' and person_turn(d):
-            if _about(d) or any(crossed(p, d) for p in parts[::-1]):  # a second quick message crosses it too
+            if _about(d) and _about_answers(parts, d, bare):  # B1019: an answer typed as 'About your question …'
+                parts = [[]]
+            elif _about(d) or any(crossed(p, d) for p in parts[::-1]):  # a second quick message crosses it too
                 parts.append([])
             elif not (len(parts) > 1 and message_text(d).startswith('[Request interrupted')):  # a reply cut short answers nothing
                 parts = [[]]
@@ -167,6 +169,22 @@ def overlap(a: set[str], b: set[str]) -> int:
 RESTATED = 0.5  # B1015: this share of a new question's words in the question just answered (and its answer): the same one
 
 
+def _about_answers(parts: list[list], d: dict, bare: bool) -> bool:
+    """B1019: does the person's message `d`, typed as 'About your question …', answer the question open in `parts`
+    (`ask`'s)? Its words after the prompt name an option or say yes or no first; a question back is no answer."""
+    from agent_runner.control import message_text
+    a = None
+    for p in parts:
+        asks, new = _ends_on(p, bare)
+        a = new if asks or p is parts[0] else a
+    text = message_text(d).strip()
+    said = text.split(NOT, 1)[1].strip() if NOT in text else ''
+    if not (a and said) or said.endswith('?'):
+        return False
+    low, names = said.lower(), [str(o.get('name') or '').strip().lower() for o in a.get('options') or []]
+    return bool(YES_NO.match(low)) or any(n and (low.startswith(n) or n.startswith(low)) for n in names)
+
+
 def restates(rows, a: dict) -> bool:
     """B1015: does question `a`, which the last answer in `rows` ends on, restate the question the answer before it
     ended on, that the person's message between them answered (`answers`)? Then the answer already says what to do."""
@@ -174,6 +192,8 @@ def restates(rows, a: dict) -> bool:
     said = [d for d in rows if isinstance(d, dict) and not d.get('isSidechain')
             and (d.get('type') == 'assistant' and message_text(d).strip() or d.get('type') == 'user' and person_turn(d))]
     if len(said) < 3 or said[-1].get('type') != 'assistant' or said[-2].get('type') != 'user' or said[-3].get('type') != 'assistant':
+        return False
+    if (said[-1].get('uuid') or a['id']) != a['id'] or said[-3].get('uuid') == a['id']:  # `a` is the newest answer's
         return False
     before = ask_of(message_text(said[-3]), bare=True)
     reply = message_text(said[-2])
@@ -409,7 +429,11 @@ def answers(a: dict, text: str) -> bool:
     if YES_NO.match(low):
         return True
     names = [str(o.get('name') or '').strip().lower() for o in a.get('options') or []]
-    return any(n and re.search(r'(?<!\w)' + re.escape(n) + r'(?!\w)', low) for n in names)
+    if any(n and re.search(r'(?<!\w)' + re.escape(n) + r'(?!\w)', low) for n in names):
+        return True
+    # B1019: an answer in words of its own about the question's subject ('check them on the work windows machine'); a
+    # question back ('why?') is no answer
+    return not low.endswith('?') and overlap(words(low), words(a['question'] + ' ' + ' '.join(names))) > 0
 
 
 def passed_by(rows, bare: bool = True) -> list[dict]:
