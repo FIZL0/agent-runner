@@ -132,7 +132,8 @@ function feedDraw(n){
 /* B1021: an opened chat's dock is whole before its words show: /live (its task card, its model chip) is asked at once, and
    the stand-in's words and the terminal's first draw wait for it, LIVE_HOLD at most, so nothing comes late under them */
 const LIVE_HOLD=1200;
-function liveFirst(n){FD.liveBy=Date.now()+LIVE_HOLD;liveLoad(true);setTimeout(()=>{if(FD.n===n){feedSkin();feedDrawn()}},LIVE_HOLD+20)}
+function liveFirst(n){if(typeof liveLoad==='function'){FD.liveBy=Date.now()+LIVE_HOLD;liveLoad(true)}  // a test's slice may leave it out
+  setTimeout(()=>{if(FD.n===n){feedSkin();feedDrawn()}},LIVE_HOLD+20)}
 const liveHeld=()=>!FD.live&&Date.now()<(FD.liveBy||0);
 document.addEventListener('visibilitychange',()=>{
   clearTimeout(FD.away);
