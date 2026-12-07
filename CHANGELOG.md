@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: Settings regrouped by what each setting changes, with a Basics card on top, short hints, bordered value boxes and usage limit bars (F681)
 - Added: Settings has Work's sticky jump bar of section pills (F680)
 - Changed: docs/STYLE.md is a short index; the rules live in one file per area under docs/style/. (D18)
 - Fixed: a task whose work already landed (its done ran, or its commits are on the main branch) is ticked instead of blocked for ending with no commits (B1020)
