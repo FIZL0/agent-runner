@@ -6,6 +6,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Fixed: the Tools page terminal keeps its last line (the prompt after output) in view: its rows are refit to the frame when the font and line height settle and when the frame changes size (B1017)
 - Changed: the run app puts what needs you first: the sidebar is Needs you (one count, concepts to pick included), Running now, Up next, Done and Goals; Talk is a row in Chats; Devices (was Tools) and Settings sit at the foot; a phone gets a tab bar (Needs you, Tasks, a mic for Talk, Chats, Goals); and plainer screen words: Older chats, On hold, Set aside, Finishing up, 3 at once, Running past usage limit, What changed (F669)
+- Fixed: a chat opened again keeps its message box still: its Tasks card is drawn from the first paint with the tasks it last showed, and once it has folded itself it comes back folded, not whole then shrinking a few seconds later (new tasks still show whole first) (B1021)
 - Fixed: toasts sit at the top under the top bar as a card in the app's own look, at most two lines, and an answer's toast names the queued tasks by title, not their whole text (B1012)
 - Fixed: the session's Text sheet (Copy all) gives a long command the terminal wrapped for display as one line, not split at the wrap (B1009)
 - Fixed: a control session's DECIDE whose option-tasks file reuses the name of an earlier, tapped question is no longer hidden from Needs you: that older tap no longer counts as answering it (one cause of the missing item; the reported case is not confirmed) (B1008)
