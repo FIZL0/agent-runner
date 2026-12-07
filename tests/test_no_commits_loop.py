@@ -181,6 +181,34 @@ def test_api_error(repo: Path) -> None:
     fresh(repo)
 
 
+def ticked(repo: Path, tid: str) -> bool:
+    return tid not in P.open_ids(P.lines(repo / TODO)) and f'**{tid}**' in (repo / 'plan/DONE.md').read_text()
+
+
+def test_landed(repo: Path) -> None:
+    print('B1020: its work already on main, the sessions end with no commits: ticked, not blocked')
+    (repo / 'b.py').write_text('x = 1\n', encoding='utf-8')
+    git(repo, 'add', 'b.py')
+    git(repo, 'commit', '-qm', 'R2 the work')
+    empty_run(repo, 'The work already landed on main; only the tick is missing. Running done.', 'R2')
+    R.init(repo)
+    empty_run(repo, 'The work already landed on main; only the tick is missing. Running done.', 'R2')
+    check(not blocked('R2'), 'not blocked')
+    check(ticked(repo, 'R2'), 'ticked')
+    eq([x for x in P.asks(repo / TODO) if x[1] == 'R2'], [], 'nothing under Needs you')
+    eq(git(repo, 'status', '--porcelain', '--', TODO), '', 'committed')
+
+
+def test_done_mark(repo: Path) -> None:
+    print("B1020: done ran (its tick waits for a merge) but nothing to merge: ticked at once")
+    tid = P.add('R', 'third | files: c.py', todo=repo / TODO, done=repo / 'plan/DONE.md')
+    git(repo, 'commit', '-qm', 'add', '--', TODO)
+    (state.plansync.ticks(R.C) / tid).touch()
+    empty_run(repo, 'Running done.', tid)
+    check(ticked(repo, tid), 'ticked after one run')
+    check(not (state.plansync.ticks(R.C) / tid).exists(), 'its mark is used up')
+
+
 def test_plain() -> None:
     eq(N.plain('a  b\nc'), 'a b c', 'one line')
     eq(len(N.plain('x' * 999)), N.SAID_MAX + 1, 'cut')
@@ -192,7 +220,7 @@ def main() -> int:
         R.init(repo)
         return report([test_plain, *(lambda t=t: t(repo) for t in (
             test_blocks, test_reopened, test_reopened_between, test_changed, test_edited_before_block,
-            test_not_in_a_row, test_api_error))])
+            test_not_in_a_row, test_api_error, test_landed, test_done_mark))])
 
 
 if __name__ == '__main__':
