@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a task whose work already landed (its done ran, or its commits are on the main branch) is ticked instead of blocked for ending with no commits (B1020)
 - Changed: a rules file under 4 KB goes into a session's brief whole, so the session need not read it (F684)
 - Added: `done --changelog "Added: ..."` writes the changelog line under Unreleased, so sessions never read CHANGELOG.md (F683)
 - Fixed: the Tools page terminal keeps its last line (the prompt after output) in view: its rows are refit to the frame when the font and line height settle and when the frame changes size (B1017)
