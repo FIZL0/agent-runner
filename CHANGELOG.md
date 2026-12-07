@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: [run] mode = rapid, careful or production, a preset over review, test and approve settings (F665)
 - Fixed: a blocked task's card shows clean text, its BLOCKED reason as a tag (B1028)
 - Fixed: a chat's question answered in words (or via About your question) closes its card and leaves Needs you (B1019)
 - Fixed: a chat's question popup no longer shows a question just answered in that chat, nor stray [h/l] labels (B1015)
