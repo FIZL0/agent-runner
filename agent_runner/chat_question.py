@@ -141,10 +141,47 @@ def ask(rows, bare: bool = False) -> dict | None:
                 parts = [[]]
         parts[-1].append(d)
     out = _ends_on(parts[0], bare)[1]
+    if out and restates(rows, out):  # B1015: the person just answered it; the session should act, not ask again
+        out = None
     for part in parts[1:]:
         asks, new = _ends_on(part, bare)
         out = new if asks else out
     return out
+
+
+COMMON = frozenset('this that with what should which from have they them your about will would there their then '
+                   'than also just into more only when some like does want make could each other these those been '
+                   'were being here such recommended question answer change'.split())
+
+
+def words(text: str) -> set[str]:
+    """B1015/B1019: the content words of `text` (lower case, 4 letters or more, no common ones)."""
+    return {w for w in re.findall(r'[a-z0-9][a-z0-9-]{3,}', (text or '').lower()) if w not in COMMON}
+
+
+def overlap(a: set[str], b: set[str]) -> int:
+    """How many words of `a` meet one of `b`, the same or one starting the other ('wait', 'waiting')."""
+    return sum(1 for x in a if any(x == y or x.startswith(y) or y.startswith(x) for y in b))
+
+
+RESTATED = 0.5  # B1015: this share of a new question's words in the question just answered (and its answer): the same one
+
+
+def restates(rows, a: dict) -> bool:
+    """B1015: does question `a`, which the last answer in `rows` ends on, restate the question the answer before it
+    ended on, that the person's message between them answered (`answers`)? Then the answer already says what to do."""
+    from agent_runner.control import message_text, person_turn
+    said = [d for d in rows if isinstance(d, dict) and not d.get('isSidechain')
+            and (d.get('type') == 'assistant' and message_text(d).strip() or d.get('type') == 'user' and person_turn(d))]
+    if len(said) < 3 or said[-1].get('type') != 'assistant' or said[-2].get('type') != 'user' or said[-3].get('type') != 'assistant':
+        return False
+    before = ask_of(message_text(said[-3]), bare=True)
+    reply = message_text(said[-2])
+    if not before or not answers(before, reply):
+        return False
+    new = words(a['question'])
+    old = words(before['question'] + ' ' + reply + ' ' + ' '.join(o.get('name', '') for o in before.get('options') or []))
+    return bool(new) and overlap(new, old) >= RESTATED * len(new)
 
 
 CROSSED = 8.0  # s: B953: a message sent this soon after a question was on its way before the person could read it

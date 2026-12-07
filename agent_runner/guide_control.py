@@ -29,7 +29,7 @@ happens, clear without the chat, never a bare task id (say what it is, the id in
 `DECIDE: Should tasks added after an automatic release is queued go in the next release,
 instead of holding it up? [Yes (recommended) / No]`, any link after the bracket: about a page, always its link.
 One DECIDE per question (two choices crossed in one bracket are two): several questions may end one answer,
-one DECIDE line each, each filed under Needs you and answered on its own.
+one DECIDE line each, each filed under Needs you and answered on its own. Once answered, act on the answer: never re-ask it as a new DECIDE.
 Always store tasks of any DECIDE option that queues work, so a tap queues them: write a file under
 `.runner/option-tasks/` of the main checkout, `{{"question": <the question>, "options": {{<option>: [[<plan add arguments>], …]}}}}`. """ + GLOSSARY + """
 

@@ -174,5 +174,22 @@ def test_called(tmp: Path) -> None:
     check('questionMove(n,first)' in load[:load.index('\n}\n')], '/live brings it and takes it')
 
 
+def test_restated_b1015(tmp: Path) -> None:
+    """A new DECIDE that restates the question the person just answered is no popup; the popup shows no key hint."""
+    from agent_runner import chat_question as Q
+    at = '2026-11-24T10:00:00.000Z'
+    you = lambda t: {'type': 'user', 'timestamp': at, 'message': {'role': 'user', 'content': t}}
+    say = lambda t, u: {'type': 'assistant', 'uuid': u, 'timestamp': at, 'message': {'role': 'assistant', 'content': [{'type': 'text', 'text': t}]}}
+    first = 'DECIDE: Should I offer agent-runner a change so a skipped visual check first builds test tools? [Yes, offer that change in agent-runner (recommended) / No]'
+    again = 'Noted.\n\nDECIDE: Should a task be queued in agent-runner so a skipped visual check first builds test tools? [Yes (recommended) / No]'
+    rows = [you('hi'), say(first, 'u1'), you('Yes, offer that change in agent-runner'), say(again, 'u3')]
+    eq(Q.ask(rows), None, 'the restated question shows no popup')
+    other = 'Done.\n\nDECIDE: Which court colour for the tennis page? [Clay (recommended) / Grass]'
+    eq((Q.ask(rows[:3] + [say(other, 'u3')]) or {}).get('id'), 'u3', 'a new question on another subject still shows')
+    page = W.PAGE.read_text(encoding='utf-8')
+    hint = next(x for x in page.splitlines() if "content:'[h/l]'" in x)
+    check(':not(.qcard)' in hint and ':not(.optrows)' in hint, 'no [h/l] above the question or its options', hint)
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(f) for f in (test_drawing, test_select, test_send, test_undo, test_gone_in_hold, test_typed, test_slept, test_row_steps, test_called)]))
+    raise SystemExit(report([in_tmp(f) for f in (test_drawing, test_select, test_send, test_undo, test_gone_in_hold, test_typed, test_slept, test_row_steps, test_called, test_restated_b1015)]))

@@ -42,5 +42,5 @@
   :root.lazy .main:has(.worksecs) [data-ctl="release_wait"]:not([data-tid])::before{content:'[R]';color:var(--muted);margin-right:var(--s1)}
   :root.lazy .main:has(.worksecs) .top [data-about="new"]::before{content:'[n]';color:var(--muted);margin-right:var(--s1)}
   :root.lazy [data-new]::before{content:'[c]';color:var(--muted);margin-right:var(--s1)}
-  :root.lazy .main [role="group"]:has([aria-pressed="true"])::before{content:'[h/l]';color:var(--muted);margin-right:var(--s1);align-self:center}
+  :root.lazy .main [role="group"]:not(.qcard):not(.optrows):has([aria-pressed="true"])::before{content:'[h/l]';color:var(--muted);margin-right:var(--s1);align-self:center}
 }
