@@ -37,7 +37,7 @@ function workHTML(qs,pk,sh,shOb){
     typeof scheduledCard==='function'&&(S.snap.scheduled||[]).length&&(sr=>['scheduled','Scheduled',sr.length,scheduledCard(sr)||emptyCard('Nothing is scheduled.')])(scheduledRows()),  // F595
     ['landed','Landed',land.length,land.length?card(land.map(x=>histRow(x,'landed')).join(''),'','data-k="landed"'):emptyCard('Nothing has landed yet.')],
     parked&&['parked','On hold',pk.length+sh.length,parked]].filter(Boolean).filter(s=>!WORK_ELSEWHERE.includes(s[0]));
-  const jump=`<div class="workjump" role="navigation" aria-label="Sections">${secs.map(([k,name])=>`<button class="chip${S.workJump===k?' on':''}" data-workjump="${k}"${S.workJump===k?' aria-current="true"':''}>${esc(name)}</button>`).join('')}</div>`;
+  const jump=jumpBarHTML('work',secs,S.workJump);  // S.workJump===k marks the pressed pill (aria-current)
   return `${ttydLine()}${controlsCard()}${meters}
     <div class="worksecs">${jump}${secs.map(([k,name,n,h,before,after])=>`${before||''}${workFold(k,name,n,h)}${after||''}`).join('')}</div>`;
 }
@@ -45,15 +45,21 @@ document.addEventListener('click',e=>{
   const x=e.target.closest('[data-workfold]');if(!x)return;
   const k=x.dataset.workfold;S.workOpen=S.workOpen||{};S.workOpen[k]=!workIsOpen(k);render(true);
 });
+/* F680: a jump bar is shared: Work's and Settings'. Each names its prefix on the bar (data-jumpfor, Work's by default):
+   its marked key, how to open a section's fold, and its heads' ids (<prefix>-<key>) */
+const JUMPS={work:{cur:()=>S.workJump,mark:k=>{S.workJump=k},open:k=>{S.workOpen=S.workOpen||{};if(!workIsOpen(k))S.workOpen[k]=true}}};
+const jumpFor=bar=>(bar&&bar.dataset.jumpfor)||'work';
+/* the bar's HTML: secs are [key,name] */
+const jumpBarHTML=(p,secs,cur)=>`<div class="workjump"${p==='work'?'':` data-jumpfor="${p}"`} role="navigation" aria-label="Sections">${secs.map(([k,name])=>`<button class="chip${cur===k?' on':''}" data-workjump="${esc(k)}"${cur===k?' aria-current="true"':''}>${esc(name)}</button>`).join('')}</div>`;
 /* F487: a jump button opens its section and scrolls its head under the jump bar */
 document.addEventListener('click',e=>{
   const x=e.target.closest('[data-workjump]');if(!x)return;
-  const k=x.dataset.workjump;S.workOpen=S.workOpen||{};S.workJump=k;
-  if(!workIsOpen(k))S.workOpen[k]=true;
+  const p=jumpFor(x.closest('.workjump')), J=JUMPS[p];if(!J)return;
+  const k=x.dataset.workjump;J.mark(k);J.open(k);
   render(true);
-  const el=document.getElementById('work-'+k), box=el&&el.closest('.body');if(!box)return;
+  const el=document.getElementById(p+'-'+k), box=el&&el.closest('.body');if(!box)return;
   const bar=box.querySelector('.workjump');
-  scrollGlide(box,b=>{const h=document.getElementById('work-'+k);return h?h.getBoundingClientRect().top-b.getBoundingClientRect().top+b.scrollTop-(bar?workBarBottom(b,bar):0)-8:b.scrollTop});  // BUG3: below the bar where it sticks, so the head is not under it
+  scrollGlide(box,b=>{const h=document.getElementById(p+'-'+k);return h?h.getBoundingClientRect().top-b.getBoundingClientRect().top+b.scrollTop-(bar?workBarBottom(b,bar):0)-8:b.scrollTop});  // BUG3: below the bar where it sticks, so the head is not under it
 });
 /* BUG3: the jump bar's own bottom, in the scroll box's frame: where its sticky top puts it, not a guess */
 function workBarBottom(box,bar){
@@ -64,13 +70,14 @@ function workBarBottom(box,bar){
    IntersectionObserver, as each render draws new heads); marked in place, no render */
 function workSpy(box){
   const bar=box.querySelector('.workjump');if(!bar)return;
-  const top=box.getBoundingClientRect().top+workBarBottom(box,bar)+12;
-  const heads=[...box.querySelectorAll('.worksecs > .sec[id^="work-"]')];if(!heads.length)return;
-  let k=heads[0].id.slice(5);
-  for(const h of heads)if(h.getBoundingClientRect().top<=top)k=h.id.slice(5);
-  if(box.scrollTop+box.clientHeight>=box.scrollHeight-2)k=heads[heads.length-1].id.slice(5);  // at the end the last section is marked, even when its head cannot reach the bar
-  if(S.workJump===k)return;
-  S.workJump=k;
+  const p=jumpFor(bar), J=JUMPS[p];if(!J)return;
+  const top=box.getBoundingClientRect().top+workBarBottom(box,bar)+12, n=p.length+1;
+  const heads=[...box.querySelectorAll(p==='work'?'.worksecs > .sec[id^="work-"]':`[id^="${p}-"][data-jumphead]`)];if(!heads.length)return;
+  let k=heads[0].id.slice(n);
+  for(const h of heads)if(h.getBoundingClientRect().top<=top)k=h.id.slice(n);
+  if(box.scrollTop+box.clientHeight>=box.scrollHeight-2)k=heads[heads.length-1].id.slice(n);  // at the end the last section is marked, even when its head cannot reach the bar
+  if(J.cur()===k)return;
+  J.mark(k);
   for(const c of bar.querySelectorAll('[data-workjump]')){const on=c.dataset.workjump===k;c.classList.toggle('on',on);if(on)c.setAttribute('aria-current','true');else c.removeAttribute('aria-current')}
 }
 document.addEventListener('scroll',e=>{
@@ -83,7 +90,7 @@ document.addEventListener('scroll',e=>{
    swipe leaves the work list to this one (186-swipe.js) */
 let WSW=null;
 document.addEventListener('touchstart',e=>{
-  const t=e.touches[0], w=e.touches.length===1&&e.target.closest&&e.target.closest('.worksecs'), b=w&&w.closest('.body');
+  const t=e.touches[0], w=e.touches.length===1&&e.target.closest&&e.target.closest('.worksecs,.setsecs'), b=w&&w.closest('.body');
   WSW=w&&!e.target.closest('.workjump,.grip,input,textarea,select')?{x:t.clientX,y:t.clientY,at:Date.now(),b,top:b?b.scrollTop:0}:null;
 },{passive:true});
 document.addEventListener('touchend',e=>{
@@ -94,8 +101,8 @@ document.addEventListener('touchend',e=>{
 },{passive:true});
 document.addEventListener('touchcancel',()=>{WSW=null},{passive:true});
 function workSwipe(step){
-  const cs=[...document.querySelectorAll('.workjump [data-workjump]')];if(!cs.length)return;
-  const i=Math.max(0,cs.findIndex(c=>c.dataset.workjump===S.workJump)), j=i+step;
+  const bar=document.querySelector('.workjump'), J=JUMPS[jumpFor(bar)], cs=bar?[...bar.querySelectorAll('[data-workjump]')]:[];if(!cs.length||!J)return;
+  const i=Math.max(0,cs.findIndex(c=>c.dataset.workjump===J.cur())), j=i+step;
   if(j<0||j>=cs.length)return;
   cs[j].click();
 }
