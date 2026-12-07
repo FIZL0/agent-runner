@@ -606,7 +606,7 @@ def test_style_f83(tmp: Path) -> None:
     """F83: the run app keeps to docs/STYLE.md where a machine can tell: colours, sizes, corners and durations are
     tokens, motion is transform and opacity only, and one rule turns it off under prefers-reduced-motion."""
     root = Path(__file__).resolve().parent.parent
-    doc = (root / 'docs' / 'STYLE.md').read_text(encoding='utf-8')
+    doc = ''.join(p.read_text(encoding='utf-8') for p in [root / 'docs' / 'STYLE.md', *sorted((root / 'docs' / 'style').glob('*.md'))])
     page = W.PAGE.read_text(encoding='utf-8')
     css = page.split('<style>', 1)[1].split('</style>', 1)[0]
     check('docs/STYLE.md' in css[:200], 'the top of the stylesheet names docs/STYLE.md')

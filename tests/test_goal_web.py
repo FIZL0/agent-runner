@@ -127,5 +127,5 @@ def goal_page_check():
 
 
 goal_page_check()
-check('Goals' in (Path(__file__).resolve().parent.parent / 'docs' / 'STYLE.md').read_text(), 'STYLE rule')
+check('Goals' in (Path(__file__).resolve().parent.parent / 'docs' / 'style' / 'parts.md').read_text(), 'STYLE rule')
 sys.exit(1 if FAILED else 0)
