@@ -342,7 +342,7 @@ const PD={down:false,late:false,since:0,row:0}, HOLD_MS=15000;
 const selecting=()=>{const g=window.getSelection&&window.getSelection();return !!(g&&!g.isCollapsed&&g.anchorNode&&$('body').contains(g.anchorNode))};
 const emptyCard=t=>card(`<div class="small">${t}</div>`);
 
-function toast(msg,bad){const t=$('toast');t.textContent=msg;t.className='toast'+(bad?' bad':'');t.hidden=false;
+function toast(msg,bad){const t=$('toast');t.textContent=msg;t.title=msg;t.className='toast'+(bad?' bad':'');t.hidden=false;
   clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,bad?6000:3000)}
 /* B164: an action outside the outbox failed; an older run also gets the restart control, in the Outbox popup */
 function actFailed(j,other){toast(plainOut(j,other),true);if(oldRun(j)){S.oldRun=true;S.obOpen=true;obDraw()}}

@@ -7,7 +7,7 @@
 @keyframes wave{0%,60%,100%{transform:none;opacity:.45}30%{transform:translateY(-4px);opacity:1}}
 .enter{animation:enter var(--dur-spring) var(--spring) backwards} .changed{animation:fadein var(--dur) var(--ease)} .viewin{animation:rise var(--dur-spring) var(--spring-soft)}
 .fresh{animation:rise var(--dur-spring) var(--spring-soft) backwards} span.fresh{animation-name:fadein}
-.obpop:not([hidden]){animation:fadein var(--dur-fast) var(--ease)} .toast:not([hidden]){animation:fadein var(--dur) var(--ease)}
+.obpop:not([hidden]){animation:fadein var(--dur-fast) var(--ease)} .toast:not([hidden]){animation:toastdown var(--dur) var(--ease)} @keyframes toastdown{from{opacity:0;transform:translate(-50%,-12px)}}
 .wave{display:inline-flex;gap:3px;align-items:center;flex:none} .wave i{width:5px;height:5px;border-radius:50%;background:var(--accent);animation:wave var(--pulse) infinite} .wave i:nth-child(2){animation-delay:calc(var(--pulse)*.12)} .wave i:nth-child(3){animation-delay:calc(var(--pulse)*.24)}
 /* a press, and the spring back; a wide row gives less */
 .btn,.icon,.tool,.chip,.act,.mic,.spk,.kbd,.pill,.shadd,.card.tap,.asktap,.ni,.thread,.prow,.it,.fold{transition:transform var(--dur-spring) var(--spring)}
