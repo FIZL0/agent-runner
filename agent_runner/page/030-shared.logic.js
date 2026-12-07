@@ -60,9 +60,16 @@ function conceptButtons(c){
 const NO_CONCEPT='No concept waits for a pick.';
 /* F93: Talk. The sidebar's views, Talk first; its control session: the one this browser remembers while it is
    live, else a live chat titled Talk, else '' (the next send opens one) */
-const NAV=[['talk','Talk'],['home','Home'],['plan','Work'],['concepts','Concepts'],['goals','Goals'],['tools','Tools'],['settings','Settings']];
-/* F124: Agents and Activity are one view now, Status */
-const viewOf=v=>['agents','activity','status','history'].includes(v)?'plan':v;  // F476: Status and History are the Work page
+const NAV=[['home','Needs you'],['status','Running now'],['plan','Up next'],['history','Done'],['goals','Goals'],['concepts','Concepts'],['talk','Talk'],['tools','Devices'],['settings','Settings']];
+/* F669 (concept K41, option B): the sidebar's rows by where they stand: the top rows answer "does anything need me,
+   what runs, what is next, what got done"; Talk stands in Chats; Devices and Settings at the foot by the machine.
+   Concepts has no row of its own: its concepts are in Needs you (the row stays for Lazyrunner's [6] key only) */
+const NAV_TOP=['home','status','plan','history','goals','concepts'], NAV_FOOT=['tools','settings'];
+const navOf=keys=>keys.map(k=>NAV.find(n=>n[0]===k)).filter(Boolean);
+/* F669 (option C): the phone's tab bar: Needs you, Tasks, the mic for Talk in the middle, Chats, Goals */
+const TABS=[['home','Needs you'],['plan','Tasks'],['talk','Talk'],['chats','Chats'],['goals','Goals']];
+/* F124: Agents and Activity are one view now, Status; F669: Status (Running now) and History (Done) are rows again */
+const viewOf=v=>['agents','activity'].includes(v)?'status':v;
 /* B177: what a reload opens: {v: the view, t: the chat ('' for none), link: the link named it}. hash: the link's #,
    a view (#plan) or a chat or slot (#c3, #s1), which wins over text, the place this tab kept; projects: there is an
    All projects view; starting: the stand-ins ('@cid') of chats still starting. Anything else is Home */
@@ -82,8 +89,10 @@ function placeOf(text,hash,projects,starting){
 /* F124: the state pill: the run's state (ui_model.run_state) and its colour */
 function runPill(snap){
   const t=(snap&&snap.run&&snap.run.state)||(snap&&snap.up===false?'Not up':snap&&snap.run&&snap.run.stopping?'Stopping':snap&&snap.run&&snap.run.paused?'Paused':snap&&snap.up?'Running':'');
-  return{text:t,cls:{Running:'ok',Paused:'warn','Caps forced':'warn',Stopping:'bad','Not up':''}[t]||''};
+  return{text:PLAIN_SAY[t]||t,cls:{Running:'ok',Paused:'warn','Caps forced':'warn',Stopping:'bad','Not up':''}[t]||''};
 }
+/* F669 (concept K41's word list): a run word shown in plainer words; the glossary keeps the exact term */
+const PLAIN_SAY={'Caps forced':'Running past usage limit',Merging:'Finishing up'};
 /* F124: the Run card's everyday buttons (control keys): Start the run while none is up */
 function cardControls(snap){return(snap&&snap.card)||[]}  // C33: ui_model.controls_shown decides
 /* F124: the More… sheet: [{group, items: [{c, label, choices}]}] from the snapshot's controls, in the list's order of

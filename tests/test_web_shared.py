@@ -127,12 +127,12 @@ def test_page(tmp: Path) -> None:
         page = get(f'http://127.0.0.1:{srv.server_address[1]}/?t={token}')[1].decode()
     finally:
         srv.stop()
-    for part in ('New chat', "['home','Home'],['plan','Work'],['concepts','Concepts'],['goals','Goals'],['tools','Tools'],['settings','Settings']",
+    for part in ('New chat', "['home','Needs you'],['status','Running now'],['plan','Up next'],['history','Done'],['goals','Goals']", "['tools','Devices'],['settings','Settings']",
                  'Style rules: docs/STYLE.md',
                  '<div class="shead row"><span>Chats</span>', '<div class="shead">Agents working</div>', 'class="livedot"',
                  'S.snap.machine', 'usage ${esc(use)}',  # the sidebar
                  'side.open', 'class="scrim"', 'data-menu',  # a drawer on a phone
-                 'greeting()', 'How can I help with the run?', 'data-quick="since">', 'Since my last look',
+                 'How can I help with the run?', 'data-quick="since">', 'What changed',
                  'Last chat', 'data-about="new">', 'Add a task',  # Home
                  '>Needs you<', 'ansBtns(n)', 'restBtns(n)', 'homeStatus(', 'homePlan(',
                  'data-about="plan:', 'S.snap.release_acts',

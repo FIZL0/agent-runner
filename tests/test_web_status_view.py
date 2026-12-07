@@ -159,7 +159,7 @@ def test_view(tmp: Path) -> None:
     def order(h: str, *xs: str) -> None:
         at = [h.find(x) for x in xs]
         check(all(i >= 0 for i in at) and at == sorted(at), ', '.join(xs), (at, h))
-    order(shut, '>Run<', '[run card]', '>Working<', 'data-task="F1"', '>Idle<', 'data-task="F2"', '>Merging<', 'data-task="F9"', 'data-task="F8"', '>Usage<', '[session 40%]')
+    order(shut, '>Run<', '[run card]', '>Working<', 'data-task="F1"', '>Idle<', 'data-task="F2"', '>Finishing up<', 'data-task="F9"', 'data-task="F8"', '>Usage<', '[session 40%]')
     for gone in ('Landed', 'Release', 'Run log', 'data-quick', 'Needs you', '<fold>', 'data-task="c1"', 'class="btns"', 'aria-expanded="true"'):
         check(gone not in shut, f'shut: no {gone}', shut)
     order(shut, 'data-task="F1"', 'Testing · 5 min', 'data-task="F2"', 'Waiting to test')  # B852
@@ -177,11 +177,11 @@ def test_view(tmp: Path) -> None:
     m = o['merge']
     order(m, 'data-task="F9"', 'Conflicts in a.py', 'href="https://x/9"', '>Read task<', 'data-about="plan:F9"')
     eq(m.count('<fold>'), 2, 'one open row in each list')
-    last = m.split('>Merging<', 1)[1]
+    last = m.split('>Finishing up<', 1)[1]
     check('task_cancel' not in last and 'task_drop' not in last, 'no Cancel or Drop while it merges', last)
     order(o['slot'], 'data-task="F8"', 'Not merged yet', 'data-thread="s2"', 'data-about="plan:F8"')
-    eq(o['slot'].split('>Merging<', 1)[1].count('<fold>'), 1, 'one open row per list')
-    order(o['down'], '[No agent is working.]', '[Nothing is merging.]', '[No usage read yet.]')
+    eq(o['slot'].split('>Finishing up<', 1)[1].count('<fold>'), 1, 'one open row per list')
+    order(o['down'], '[No agent is working.]', '[Nothing is finishing up.]', '[No usage read yet.]')
     eq(o['asked'], ['task/F1', 'task/F9', 'task/F8'], 'the text of a task, not of an idle slot')
 
 

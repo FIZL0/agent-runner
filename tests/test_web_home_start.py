@@ -48,7 +48,7 @@ def test_home_start_f402c(tmp: Path) -> None:
     if r.returncode:
         return
     off, busy, bad, up, old, late, acked = json.loads(r.stdout)
-    check(0 <= off.find('data-k="start"') < off.find('class="greet"'), 'the Start card is at the top', off)
+    check(0 <= off.find('data-k="start"') < off.find('data-form'), 'the Start card is at the top', off)
     check('<b>Not running</b>' in off, 'Not running')
     eq((off.count('data-ctl="start"'), off.count('btn acc')), (1, 1), 'one Start button, the one accent')
     check('data-form' in off, 'the message box is there')
@@ -59,7 +59,7 @@ def test_home_start_f402c(tmp: Path) -> None:
     check('Not started: port &lt;8000&gt; is taken' in bad and 'data-obretry="x1"' in bad and 'data-obdrop="x1"' in bad, 'a failure, in place, with Retry', bad)
     check('data-ctl="start"' not in bad, 'Retry stands in for Start')
     for h, what in ((up, 'a run is up'), (old, 'a kept snapshot'), (late, 'a run that came up after a failed start')):
-        check('data-k="start"' not in h and 'btn acc talkbig' in h, f'{what}: no Start card, Talk is the accent', h)
+        check('data-k="start"' not in h and 'btn acc' not in h, f'{what}: no Start card, no accent button (F669: no Talk button on Needs you)', h)
 
 
 def test_off_page_f402c(tmp: Path) -> None:

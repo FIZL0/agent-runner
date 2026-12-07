@@ -63,7 +63,10 @@ def test_phone(tmp: Path) -> None:
         print('  (no Chromium here: the page test is skipped)')
         return
     html = W.page_html().decode()
-    snap = json.dumps(snapshot()).replace('&', '&amp;').replace('"', '&quot;')
+    s = snapshot()  # F669: Up next alone (Now and Landed have rows of their own): more rows, so the list scrolls past each head
+    s['queue'] = [{**s['queue'][0], 'id': f'B{20 + i}'} for i in range(10)] + s['queue']
+    s['scheduled'] = [{**s['scheduled'][0], 'id': f'R{30 + i}'} for i in range(6)]
+    snap = json.dumps(s).replace('&', '&amp;').replace('"', '&quot;')
     html = re.sub(r'<link rel="stylesheet" href="https[^>]*>', '', html)
     html = html.replace('<head>', '<head>' + STUB.replace('<script>', f'<script data-snap="{snap}">', 1), 1).replace('</body>', DRIVER + '</body>', 1)
     f = tmp / 'work.html'
@@ -95,7 +98,7 @@ def test_phone(tmp: Path) -> None:
         check(0 <= o['left'] <= 1, 'no left gutter before the page column', o['left'])
         eq(o['wide'], [], 'no element reaches past the right edge')
         x, y = json.loads(tab.eval(PLACE))
-        first = tab.eval(ON) or 'now'
+        first = tab.eval(ON) or 'upnext'  # F669: Up next is the first section (Now has its own row, Running now)
         swipe(tab, x + 100, y, -200)
         nxt = tab.eval(ON)
         check(nxt and nxt != first, 'a swipe left on the work list marks the next chip', (first, nxt))

@@ -48,6 +48,7 @@ _Avoid_: session, job, daemon
 
 **Slot**:
 One of the run's places to work a task in parallel: a worktree and the agent session in it.
+_On screen_: at once (3 at once)
 _Avoid_: worker, lane, agent
 
 **Merge worktree**:
@@ -77,12 +78,13 @@ Running the run's sessions on Remote Control, so the person steers from claude.a
 _Avoid_: cloud, online, headless, remote (for the push remote)
 
 **Needs you**:
-The list of what waits on the person: concepts waiting for a pick, and tasks blocked on a CONFIRM (a check by hand), a DECIDE (a question or a choice) or a BLOCKED (access or a fix only a person can make).
+The list of what waits on the person: concepts waiting for a pick, and tasks blocked on a CONFIRM (a check by hand), a DECIDE (a question or a choice) or a BLOCKED (access or a fix only a person can make). The run app's first page and the sidebar's first row, with one count.
+_On screen_: Needs you
 _Avoid_: inbox, waiting list, blocked
 
 **Shelve**:
 Setting a Needs you item aside: the task stays blocked but leaves the list, and shows under the Plan view's Parked group until brought back.
-_On screen_: Shelved until you bring it back; Bring back
+_On screen_: Set aside until you bring it back; Bring back
 _In code_: shelved_rows, shelved_back
 _Avoid_: park, snooze, defer, drop
 
@@ -276,16 +278,16 @@ _In code_: docs/STYLE.md, test_style_f83, the tokens in web_page.html's :root
 _Avoid_: style guide (that is the voice file), design system, theme
 
 **Status view**:
-The run app's one page on the run itself, in four sections: Run (the run's state, notices and controls), Working (a row per slot), Merging (the tasks that merge now) and Usage
+The run app's one page on the run itself, in four sections: Run (the run's state, notices and controls), Working (a row per slot), Finishing up (the tasks that merge now) and Usage
 _Said_: Status
-_On screen_: Status
+_On screen_: Running now
 _In code_: statusHTML, NAV
 _Avoid_: Activity, Agents page, dashboard
 
 **State pill**:
 The run's state in a word or two at the top of every page of the run app: Running, Paused, Stopping, Caps forced or Not up
 _Said_: the pill
-_On screen_: Running, Paused, Stopping, Caps forced, Not up
+_On screen_: Running, Paused, Stopping, Running past usage limit (Caps forced), Not up
 _In code_: ui_model.run_state, pill()
 _Avoid_: badge, tag, label
 
@@ -320,7 +322,7 @@ _Avoid_: stopped page, off project page
 **Quiet chat**:
 A chat that needs no reply and has had nothing said in it for `[ui] chat_quiet`: grayed, at the bottom of Chats. Opening it does not move it; the quiet ends when something is said in it, or it is pinned or renamed
 _Said_: quiet chats
-_On screen_: Quiet
+_On screen_: Older chats
 _In code_: chat_quiet, chatGroups, holdUp
 _Avoid_: archived chat, old chat, stale chat
 
@@ -369,9 +371,9 @@ _Avoid_: concept session
 **Parked task**:
 A queued task at level later, in the plan's Parked section: a run never starts it until a person unparks it, which moves it to Follow-ups. The Plan view's Parked group also lists shelved tasks (see Shelve), after the parked ones; they stay distinct from these. A split task with an open part neither parked nor shelved is not parked: it stands in the queue.
 _Said_: parked
-_On screen_: Parked: a run won't start it
+_On screen_: On hold (the Up next page's section)
 _In code_: state 'parked', unpark, parkedLast, queueGroups
-_Avoid_: later task, on hold
+_Avoid_: later task (on screen it is On hold)
 
 **High task**:
 A queued task at level high: a run tries it after the critical ones and ahead of the rest, wherever its line stands, as soon as a slot is free. Only critical gets the merge order, the alone turn and an interim release.
@@ -666,7 +668,7 @@ _Avoid_: host, server, box, endpoint
 **Tools page**:
 The run app's view where a person adds, edits and removes devices, switches each on for this project, tests it and sets its secrets; it also lists the shared tools that runner.toml names.
 _Said_: Tools page
-_On screen_: Tools
+_On screen_: Devices
 _In code_: toolsHTML, GET/POST /tools, devices.page
 _Avoid_: devices page, tools screen, settings
 
@@ -865,9 +867,9 @@ _In code_: sent_responses, keep_response, response_chat, snapshot responses, res
 _Avoid_: reply record, answer log
 
 **History view**:
-The run page's History view, opened from the NAV row after Plan: one scroll with a Find in history field, Landed (the newest landed tasks, each opening in place to what it is, its text, What changed, Report a problem and Chat last), Releases (past ones, newest 20; with Manage releases off the section goes), and the Run log with its Since my last look and Since yesterday chips.
+The run page's History view, the sidebar's Done row: one scroll with a Find in history field, Landed (the newest landed tasks, each opening in place to what it is, its text, What changed, Report a problem and Chat last), Releases (past ones, newest 20; with Manage releases off the section goes), and the Run log with its What changed (the since digest) and Since yesterday chips.
 _Said_: History
-_On screen_: History
+_On screen_: Done
 _In code_: historyHTML, histRow, past_releases, NAV
 _Avoid_: Activity, archive, timeline
 
@@ -1131,3 +1133,10 @@ _Said_: watcher
 _On screen_: Watchers, + Watcher
 _In code_: watcher.py, watchers.json, watcher_list, run watch
 _Avoid_: monitor, poller
+
+**Tab bar**:
+The row of buttons at the bottom of the run app on a phone: Needs you, Tasks, a round mic for Talk in the middle, Chats and Goals
+_Said_: phone tab bar
+_On screen_: Needs you, Tasks, the mic, Chats, Goals
+_In code_: TABS, tabHTML, tabDraw, #tabbar
+_Avoid_: bottom nav, footer, dock
