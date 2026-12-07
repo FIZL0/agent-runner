@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.106.2 (2026-12-06)
+
 - Fixed: a task branch that committed the runner's own notes file (e.g. `.runner/fetched-claims`) no longer holds its land as "uncommitted edits": the merge drops the file, `done` leaves such files out, and the notes folder is added to the clone's git exclude (B1007)
 
 ## 0.106.1 (2026-12-06)
