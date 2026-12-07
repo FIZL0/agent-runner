@@ -279,6 +279,8 @@ def test_answered_in_words_b1019(tmp: Path) -> None:
         eq(Z.to_file(rows, 's1', '')[1], [], 'and files nothing')
     eq(Q.ask([you('hi'), say(WAIT, 'u1'), you(about + 'why wait?'), say('Because.', 'u3')])['id'], 'u1',
        'a question about it keeps it open')
+    named = [you('hi'), say(WIN, 'u1'), you(Q.answered_with(Q.ask([say(WIN)])['question'], 'the work laptop')), say('ok', 'u3')]
+    eq((Q.ask(named), Q.passed_by(named)), (None, []), 'an answer via My answer to your question closes it too')
 
 
 if __name__ == '__main__':

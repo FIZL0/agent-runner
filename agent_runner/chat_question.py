@@ -182,7 +182,7 @@ def _about_answers(parts: list[list], d: dict, bare: bool) -> bool:
     if not (a and said) or said.endswith('?'):
         return False
     low, names = said.lower(), [str(o.get('name') or '').strip().lower() for o in a.get('options') or []]
-    return bool(YES_NO.match(low)) or any(n and (low.startswith(n) or n.startswith(low)) for n in names)
+    return bool(YES_NO.match(low)) or any(n and (low.startswith(n) or len(low) >= 4 and n.startswith(low)) for n in names)
 
 
 def restates(rows, a: dict) -> bool:
