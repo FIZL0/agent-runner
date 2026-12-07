@@ -122,9 +122,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument('--named', metavar='ANSWERS',
                     help='answers the removal check\'s list of what still names what this diff removes, e.g. '
                          '"1 filed B12; 2-3 kept because <why>"')
+    ap.add_argument('--changelog', metavar='LINE', default=None,
+                    help='F683: the CHANGELOG.md line ("Added/Changed/Fixed: ..."); done writes it under Unreleased')
     a = ap.parse_args(argv)
     c = cfg()
     cwd = c.root
+    if a.changelog and not a.blocked:  # F683: workers never read CHANGELOG.md
+        changelog_line(cwd, a.changelog, a.id)
     if why := until_refusal(a, c):  # F427b
         print(why, file=sys.stderr)
         return 2
@@ -250,6 +254,30 @@ def lesson_ask(tid: str, c) -> None:
         item = ''
     if q := lessons_ask.ask(c.root, tid, item, c):
         print(q, file=sys.stderr)
+
+
+def changelog_line(root: Path, line: str, tid: str) -> bool:
+    """F683: put `- <line> (<tid>)` first under `## Unreleased` in root/CHANGELOG.md (made when missing);
+    False when the line is there already."""
+    line = line.strip().removeprefix('- ').strip()
+    if f'({tid})' not in line:
+        line = f'{line} ({tid})'
+    entry = f'- {line}'
+    f = Path(root) / 'CHANGELOG.md'
+    text = f.read_text(encoding='utf-8') if f.is_file() else '# Changelog\n'
+    if entry in text.splitlines():
+        return False
+    m = re.search(r'^## Unreleased[^\n]*\n', text, re.M)
+    if not m:
+        h = re.search(r'^## ', text, re.M)
+        at = h.start() if h else len(text)
+        head = text[:at].rstrip('\n') + '\n\n'
+        text = head + '## Unreleased\n\n' + entry + '\n\n' + text[at:].lstrip('\n')
+    else:
+        rest = text[m.end():]
+        text = text[:m.end()] + '\n' + entry + '\n' + (rest[1:] if rest.startswith('\n') else rest)
+    f.write_text(text.rstrip('\n') + '\n', encoding='utf-8')
+    return True
 
 
 def record(a, c) -> int:

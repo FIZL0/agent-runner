@@ -34,7 +34,9 @@ Rules: {rules}. {test} """ + GLOSSARY + """
 Finish with `{runner} done <ID> "<commit message>"`. It runs the test gate, ticks the task, commits and \
 pushes, and it refuses to tick when the gate fails. Run it, and any whole test suite, as a background command \
 and wait for it to end: beside the other slots a gate can outlast your own command time limit, and one cut \
-off there commits nothing. Run one at a time: start another only once the first has ended.
+off there commits nothing. Run one at a time: start another only once the first has ended. When the project \
+keeps a CHANGELOG.md, give `done` its line as `--changelog "Added/Changed/Fixed: ..."`: it writes the line under \
+Unreleased itself, so never read CHANGELOG.md.
 
 A command stopped for low memory ("the system is running low on memory ... start it again only when asked") is \
 never a reason to `ask` or to block, and never a decision for the person: this is their standing go-ahead to run it \
