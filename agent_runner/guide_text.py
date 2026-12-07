@@ -31,7 +31,8 @@ SPLIT_FILES = ('When you split work, make parts that name different files (`--fi
 # B767: an answer given in a chat while a task's `run ask` was being parked was lost
 DECIDED = ('When the person decides something in a chat, re-read the tasks it is about (`{cmd} plan ID`, `{cmd} plan '
            'waiting`): one may\nhave asked just then. Settle any that asks exactly that (`{cmd} plan confirm ID "<their words>"`, '
-           'or `{cmd} plan\nchange ID "<what to do>"`); leave one that asks anything else.')
+           'or `{cmd} plan\nchange ID "<what to do>"`); leave one that asks anything else. Then act on their answer: never '
+           'ask it again as a new DECIDE.')
 
 # B82: the person may be on Remote Control or the apps, where a `! <cmd>` line fails ("Shell commands are only
 # available in local sessions"). Claude Code's own system prompt suggests the ! prefix; this overrides it.
