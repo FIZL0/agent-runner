@@ -57,7 +57,7 @@ def stored(question: str, root=None) -> dict[str, list[list[str]]]:
     out: dict = {}
     files = sorted(_files(question, root), key=lambda f: f[0].stat().st_mtime)
     for p, data in files[-1:]:
-        if data.get('queued') or _claim(p).exists():
+        if data.get('queued') or _claimed(p):
             return {}
         for opt, tasks in (data.get('options') or {}).items():
             if isinstance(tasks, list):
@@ -133,6 +133,8 @@ def queue(question: str, option: str, root=None, add=_plan_add) -> list[list[str
         return []
     claimed = False
     for p, _data in _files(question, root):
+        if _claim(p).exists() and not _claimed(p):  # B1008: an earlier question's claim under the same name
+            _claim(p).unlink(missing_ok=True)
         try:
             with open(_claim(p), 'x') as f:
                 f.write(option)
@@ -153,11 +155,20 @@ def queued_already(question: str, root=None) -> bool:
         files = sorted(_files(question, root), key=lambda f: f[0].stat().st_mtime)
     except OSError:
         return False
-    return any(data.get('queued') or _claim(p).exists() for p, data in files[-1:])
+    return any(data.get('queued') or _claimed(p) for p, data in files[-1:])
 
 
 def _claim(p: Path) -> Path:
     return p.with_suffix('.queued')
+
+
+def _claimed(p: Path) -> bool:
+    """B1008: file `p`'s tasks were queued: its claim file is there and no older than it. A claim older than the
+    file belongs to an earlier question a session stored under the same name, and is no tap of this one."""
+    try:
+        return _claim(p).stat().st_mtime >= p.stat().st_mtime
+    except OSError:
+        return False
 
 
 def drop(question: str, root=None) -> int:
