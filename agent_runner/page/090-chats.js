@@ -70,13 +70,13 @@ addEventListener('message',e=>{
   }
   feedSkin();
 });
-function feedDrawn(){if(FD.drawn||!FD.up)return;clearTimeout(FD.upT);FD.drawn=FD.was=true;FD.downs=0;FD.fresh=true;feedSee();FD.fresh=false;FD.old=null;feedSkin();feedPlace()}
+function feedDrawn(){if(FD.drawn||!FD.up||liveHeld())return;clearTimeout(FD.upT);FD.drawn=FD.was=true;FD.downs=0;FD.fresh=true;feedSee();FD.fresh=false;FD.old=null;feedSkin();feedPlace()}
 /* what stands over the terminal until it is drawn: the kept screen, else the chat's latest messages; and the line */
 function feedSkin(){
   const l=feedLine(), st=FD.n?feedNow(FD.n):'', wait=FD.shown&&(!FD.drawn||feedMute())&&st!=='ended';FD.muted=feedMute();
   if(l)l.show(FD.drawn?null:FD.old);
   if(FD.frame)FD.frame.className=FD.drawn||FD.old&&l?'':'blank';
-  const stand=$('feedstand');stand.hidden=!FD.shown||FD.drawn||!!(FD.old&&l);if(!stand.hidden)setHTML(stand,standHTML(FD.n));
+  const stand=$('feedstand');stand.hidden=!FD.shown||FD.drawn||!!(FD.old&&l);if(!stand.hidden){setHTML(stand,standHTML(FD.n));queueMicrotask(feedPlace)}  // B1021: on the dock this draw makes, before it is painted
   $('feedline').hidden=!wait;feedSay(wait);
 }
 function feedSay(wait){
@@ -106,7 +106,7 @@ function standCells(size,family,room){
 /* a chat not seen here yet: its latest messages, from its transcript, as the terminal draws them */
 function standHTML(n){
   const said=standMsgs(feedOf(n)).map(m=>({kind:m.w==='u'?'you':'say',text:m.text}));
-  if(!said.length)return '<div class="col"><div class="msgs"><div class="small">Loading…</div></div></div>';
+  if(!said.length||liveHeld())return '<div class="col"><div class="msgs"><div class="small">Loading…</div></div></div>';
   const el=$('feedstand'), size=feedSize(), c=standCells(size,getComputedStyle(el).fontFamily,$('feed').clientWidth);
   return `<div class="standrows" style="font-size:${size}px;--hw:${c.cw}px;--hcell:${c.cell}px;letter-spacing:${c.ls.toFixed(4)}px">${pastLines(said,c.cols).map(l=>`<div>${l.h}</div>`).join('')}</div>`;
 }
@@ -127,8 +127,13 @@ function feedDraw(n){
   feedShown(show);
   const l=moved&&show&&feedLine();if(l&&FD.info&&FD.frame.contentWindow.arLook)FD.frame.contentWindow.arLook(feedSkinOf(FD.info));
   feedSkin();
-  if(moved&&n)feedLoad();
+  if(moved&&n){feedLoad();liveFirst(n)}
 }
+/* B1021: an opened chat's dock is whole before its words show: /live (its task card, its model chip) is asked at once, and
+   the stand-in's words and the terminal's first draw wait for it, LIVE_HOLD at most, so nothing comes late under them */
+const LIVE_HOLD=1200;
+function liveFirst(n){FD.liveBy=Date.now()+LIVE_HOLD;liveLoad(true);setTimeout(()=>{if(FD.n===n){feedSkin();feedDrawn()}},LIVE_HOLD+20)}
+const liveHeld=()=>!FD.live&&Date.now()<(FD.liveBy||0);
 document.addEventListener('visibilitychange',()=>{
   clearTimeout(FD.away);
   if(document.hidden){FD.hid=Date.now();FD.away=setTimeout(()=>{if(document.hidden&&FD.n){feedLeave();feedBack(FD.n);feedSkin()}},FEED_AWAY)}
@@ -480,12 +485,13 @@ function feedTyped(e,paste){
 /* a point on the touch layer, in the frame */
 function feedAt(x,y){const l=$('feedtouch').getBoundingClientRect(), r=FD.frame.getBoundingClientRect();return[x+l.left-r.left,y+l.top-r.top]}
 /* the run's word on the session: its status, its background work */
-async function liveLoad(){
-  const n=FD.n, turn=FD.turn;if(!n||!FD.frame||document.hidden||!/^[cs]\d+$/.test(n))return;
+async function liveLoad(early){
+  const n=FD.n, turn=FD.turn;if(!n||!FD.frame&&!early||document.hidden||!/^[cs]\d+$/.test(n))return;
   FD.liveAt=Date.now();
   const j=await liveGet(n);
   if(turn!==FD.turn||FD.n!==n||!j)return;
   const first=!FD.live, same=JSON.stringify(FD.live)===JSON.stringify(j);FD.live=j;
+  if(first&&FD.up)feedDrawn();  // B1021: a first draw held for it
   const moved=same?()=>{}:questionMove(n,first);  // F192a1
   if(!same){render();sendRedraw()}
   moved();
