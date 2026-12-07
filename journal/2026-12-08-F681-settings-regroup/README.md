@@ -11,7 +11,8 @@
 Decisions:
 - Mode picker left out: F665 (`[run] mode`) is not built; the Basics card gets it when F665 lands.
 - Test settings (test command, quick test...) stay in Project file, not Checks: they are runner.toml-only rows and moving them to a page group would show them on This machine. 
-- F163, F543, F671 are their own tasks; nothing of them built here.
+- F163, F543, F671, F665, F667 are their own tasks; nothing of them built here. F666's Behaviour tab is replaced by the Checks and Shipping groups (concept A: no separate tab); F666 itself is not ticked here.
+- The style rule went in docs/style/parts.md, as D18 split STYLE.md (an index now).
 
 **Not verified**: dragging the limit mark by touch on a real phone (range input, checked only by rendering); dark theme look (screenshot in light only).
 Next: put the mode picker atop Basics once F665 lands.
