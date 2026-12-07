@@ -82,5 +82,22 @@ def affected_run(tmp: Path):
     R.C.run['repair_merges'] = True
 
 
+def test_changelog_f683():
+    print('F683: done --changelog writes the line under Unreleased')
+    from agent_runner.done import changelog_line
+    with tempfile.TemporaryDirectory() as t:
+        f = Path(t) / 'CHANGELOG.md'
+        f.write_text('# Changelog\n\n## Unreleased\n\n- Fixed: old (B1)\n\n## 1.0.0\n\n- Added: x (F1)\n', encoding='utf-8')
+        check(changelog_line(Path(t) / 'none', 'Added: a thing', 'F9') is None, 'no CHANGELOG.md: none made')
+        check(changelog_line(Path(t), 'Added: a thing', 'F9'), 'written')
+        eq(f.read_text(encoding='utf-8'), '# Changelog\n\n## Unreleased\n\n- Added: a thing (F9)\n- Fixed: old (B1)\n'
+           '\n## 1.0.0\n\n- Added: x (F1)\n', 'first under Unreleased')
+        check(not changelog_line(Path(t), 'Added: a thing (F9)', 'F9'), 'not twice')
+        f.write_text('# Changelog\n\n## 1.0.0\n\n- Added: x (F1)\n', encoding='utf-8')
+        changelog_line(Path(t), 'Fixed: y', 'B2')
+        eq(f.read_text(encoding='utf-8'), '# Changelog\n\n## Unreleased\n\n- Fixed: y (B2)\n\n## 1.0.0\n\n- Added: x (F1)\n',
+           'Unreleased made above the newest release')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_cut_offs_then_pass_ends_done, test_affected_tests_f549]))
+    raise SystemExit(report([test_cut_offs_then_pass_ends_done, test_affected_tests_f549, test_changelog_f683]))

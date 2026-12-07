@@ -34,7 +34,9 @@ Rules: {rules}. {test} """ + GLOSSARY + """
 Finish with `{runner} done <ID> "<commit message>"`. It runs the test gate, ticks the task, commits and \
 pushes, and it refuses to tick when the gate fails. Run it, and any whole test suite, as a background command \
 and wait for it to end: beside the other slots a gate can outlast your own command time limit, and one cut \
-off there commits nothing. Run one at a time: start another only once the first has ended.
+off there commits nothing. Run one at a time: start another only once the first has ended. When the project \
+keeps a CHANGELOG.md, give `done` its line as `--changelog "Added/Changed/Fixed: ..."`: it writes the line under \
+Unreleased itself, so never read CHANGELOG.md.
 
 A command stopped for low memory ("the system is running low on memory ... start it again only when asked") is \
 never a reason to `ask` or to block, and never a decision for the person: this is their standing go-ahead to run it \
@@ -227,7 +229,7 @@ def prompt_for(tid: str, n: int, slots: int, cwd: Path, branch: str, model: str 
         earlier=(f'An earlier attempt that did not land is on wip/{tid} (or the newest wip/{tid}-N; `git log {branch}..wip/{tid}`, '
                  f'and the ledger line in {r["notes"]}/ledger.md says why). Read it before starting over.\n'
                  if wip else ''),
-        rules=f'read {r["rules"]} first' if r['rules'] else 'the README, and AGENTS.md or CLAUDE.md if there is one',
+        rules=rules_text(r['rules'], cwd),
         test=(f'Before its commit, `done` runs `{r["done_test"]}`, and it must pass.' +
               (f' The test gate, `{r["test"]}`, is for the merge.' if r['test'] else '')
               if r['done_test'] else f'The test gate is `{r["test"]}`. `done` runs it, and it must pass.' if r['test'] else
@@ -336,6 +338,24 @@ journal). Finish with `{runner} done {tid} "<msg>"`: it takes the page's URL tha
 copy at .runner/concepts/{tid}.html, which the run page shows inline (a page published some other way: add \
 `done {tid} "<msg>" --artifact <the page's URL> --page <the HTML file you published>`). With no Claude Code here there is no URL: \
 publish-page records the run page's copy, and `done` takes that. It is refused without a published page, and it files the build task, blocked until the person approves an option."""
+
+
+RULES_INLINE = 4096  # F684: a rules file under this many bytes goes into the brief whole
+
+
+def rules_text(name: str, cwd: Path | str | None = None) -> str:
+    """F684: what the brief's `Rules:` says: a small rules file's own text (saves the session a read),
+    else a pointer to read it first."""
+    if not name:
+        return 'the README, and AGENTS.md or CLAUDE.md if there is one'
+    for base in (cwd, C.root):
+        f = Path(base) / name if base else None
+        if f and f.is_file():
+            if f.stat().st_size < RULES_INLINE:
+                text = f.read_text(encoding='utf-8', errors='replace').strip()
+                return f'{name} follows in full, so you need not read it:\n\n{text}\n\n(end of {name})'
+            break
+    return f'read {name} first'
 
 
 def bug_task(tid: str) -> bool:

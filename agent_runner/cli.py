@@ -43,7 +43,7 @@ Mostly for agents (you can run these too)
     agent-runner take B646            do B646 in your own session beside a run: prints its worktree and prompt
     agent-runner take B646 --merge    after `done` there: the runner tests and merges it (--drop: give it back)
     agent-runner resume B646          continue B646's last session, cut off by a dropped network or a reboot
-    agent-runner done B646 "Halve the sheet's memory" [--blocked "why"]
+    agent-runner done B646 "Halve the sheet's memory" [--blocked "why"] [--changelog "Fixed: ..."]
     agent-runner finish "summary"     in a slot, after done: end the session now
     agent-runner ask "question"       in a slot: park the task under Needs you; the answer resumes the session
     agent-runner review B646          in a slot: a fresh one-shot's spec review of its diff against its brief

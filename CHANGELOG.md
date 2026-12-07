@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: a rules file under 4 KB goes into a session's brief whole, so the session need not read it (F684)
+- Added: `done --changelog "Added: ..."` writes the changelog line under Unreleased, so sessions never read CHANGELOG.md (F683)
 - Fixed: the Tools page terminal keeps its last line (the prompt after output) in view: its rows are refit to the frame when the font and line height settle and when the frame changes size (B1017)
 - Changed: the run app puts what needs you first: the sidebar is Needs you (one count, concepts to pick included), Running now, Up next, Done and Goals; Talk is a row in Chats; Devices (was Tools) and Settings sit at the foot; a phone gets a tab bar (Needs you, Tasks, a mic for Talk, Chats, Goals); and plainer screen words: Older chats, On hold, Set aside, Finishing up, 3 at once, Running past usage limit, What changed (F669)
 - Fixed: a chat opened again keeps its message box still: its Tasks card is drawn from the first paint with the tasks it last showed, and once it has folded itself it comes back folded, not whole then shrinking a few seconds later (new tasks still show whole first) (B1021)

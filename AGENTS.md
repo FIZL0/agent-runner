@@ -28,7 +28,7 @@ The gate runs all of them in turn. New area: a module and a test file of its own
 - Page work: read `docs/STYLE.md` first; a new rule goes there in the same commit.
 - Use GLOSSARY.md's terms in code, docs, commits and tasks, not the words it says to avoid.
 - Keep changes local: don't move, rename or reformat code you did not come for.
-- Every task adds a line under Unreleased in `CHANGELOG.md` ("Added/Changed/Fixed: … (ID)").
+- Every task adds a line under Unreleased in `CHANGELOG.md`: pass it to `done` as `--changelog "Added/Changed/Fixed: …"` and it writes the line (with the ID); never read CHANGELOG.md (it is long).
 
 ## Docs
 
