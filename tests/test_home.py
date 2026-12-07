@@ -67,10 +67,10 @@ else:
 f.unlink()
 
 print('removed and unknown keys: still runs, and the run log says what to change')
-(repo / 'runner.toml').write_text('[run]\nslotz = 2\nmode = "d"\n[kit]\nanything = 1\n', encoding='utf-8')
+(repo / 'runner.toml').write_text('[run]\nslotz = 2\nwizards = true\n[kit]\nanything = 1\n', encoding='utf-8')
 c = Config(repo)
 eq(len(c.warnings), 2, 'one line per stale key, none for a table that is not ours')
-check(any('mode is ignored' in w for w in c.warnings), 'a removed key says what to do instead')
+check(any('wizards is ignored' in w for w in c.warnings), 'a removed key says what to do instead')
 check(any('did you mean slots' in w for w in c.warnings), 'a typo gets the nearest setting')
 (repo / 'runner.toml').write_text('[run]\nslots = 3\n', encoding='utf-8')
 eq(Config(repo).warnings, [], 'a clean config says nothing')
