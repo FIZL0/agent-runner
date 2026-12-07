@@ -25,10 +25,14 @@ const PAGE_PRINT='/*PAGE_PRINT*/';
 .feed .feedpast.armed::-webkit-scrollbar-track{background:transparent}
 .feed .feedpast.armed::-webkit-scrollbar-thumb{background:var(--line2);border-radius:var(--r-xs)}
 .feed .feedpast.armed::-webkit-scrollbar-thumb:hover{background:var(--faint)}
-/* F557: a concept's options page over the whole screen, an X in the top corner closes it */
-.cfpage{position:fixed;inset:0;z-index:90;background:var(--bg)}
-.cfpage iframe{width:100%;height:100dvh;border:0;display:block}
-.cfpage .cfclose{position:absolute;top:calc(env(safe-area-inset-top) + var(--s2));right:var(--s2);background:var(--bg);border:1px solid var(--line);border-radius:var(--r-m)}
+/* F557: a concept's options page over the whole screen, an X in the top corner closes it.
+   F682: an inset frame (.cfbox) over a dimmed backdrop (.cfback) that lets the page behind show; a tap on it closes */
+.cfpage{position:fixed;inset:0;z-index:90;display:flex;padding:calc(env(safe-area-inset-top) + var(--s5)) calc(env(safe-area-inset-right) + var(--s3)) calc(env(safe-area-inset-bottom) + var(--s3)) calc(env(safe-area-inset-left) + var(--s3))}
+@media (min-width:700px){.cfpage{padding:var(--s6)}}
+.cfpage .cfback{position:absolute;inset:0;background:var(--scrim);cursor:pointer}
+.cfpage .cfbox{position:relative;flex:1;min-width:0;max-width:1400px;margin:0 auto;background:var(--bg);border-radius:var(--r-l);overflow:hidden;box-shadow:0 8px 40px var(--shadow)}
+.cfpage iframe{width:100%;height:100%;border:0;display:block}
+.cfpage .cfclose{position:absolute;top:var(--s2);right:var(--s2);background:var(--bg);border:1px solid var(--line);border-radius:var(--r-m)}
 </style>
 <style id="uithemes">/*UI_THEMES*/</style>
 </head>

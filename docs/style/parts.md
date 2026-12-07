@@ -60,6 +60,7 @@ Part of [the style rules](../STYLE.md).
   strip, framed from the run page's own copy (`/concept/<K id>`, sandboxed, lazy), `--r-m`, a `--line` edge, with one
   maximize icon (`.cfmax`) at its top right that opens it full screen; Open in claude.ai is inside the full page.
   The details sheet shows the same strip. No view buttons under it.
+- **Full page over the page** (`.cfpage`, F682): a page that takes the screen (a concept's options page) is a modal `<dialog>` (`showModal()`, the browser's top layer, so it covers the whole window over the chat and side list whatever pane draws it) holding an inset frame (`.cfbox`, `--r-l` corners) over a `--scrim` backdrop (`.cfback`) that lets the page behind show at its edges; a tap on the backdrop closes it as its X and Esc do, back to the same scroll spot.
 - **Concept option rows** (`.optrow`, `conceptPickHTML()`, F605): a concept's options are rows, never a wall of
   buttons: letter (A…Z, then AA, AB), short name on one line, one grey line under it; the recommended one has ★ and a
   `--warn` left edge. A tap selects a row; one `.pri` button follows it ("Go with B"). At most 4 rows, the recommended

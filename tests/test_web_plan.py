@@ -918,6 +918,28 @@ def test_concept_full_page_f557(tmp: Path) -> None:
     check('.cfpage{position:fixed;inset:0' in text, 'it fills the screen')
 
 
+def test_concept_page_overlay_f682(tmp: Path) -> None:
+    """F682: the full options page is an inset frame over a dimmed backdrop; a click on the backdrop closes it as the X does,
+    and Esc too."""
+    text = W.PAGE.read_text(encoding='utf-8')
+    fn = 'function conceptFrame(' + text.split('function conceptFrame(', 1)[1].split('\n/*', 1)[0]
+    click = text.split("if(x=q('[data-framepageclose]'))", 1)[1].split('\n', 1)[0].split('  //', 1)[0]
+    js = ("const S={framePage:'F1'},I={ext:'',x:'X'},esc=s=>String(s),tq=p=>p;let renders=0;const render=()=>renders++;" + fn +
+          ";const n={id:'F1',title:'M',frame:'concept/K1'};const h=conceptFrame(n);"
+          # a click lands on the backdrop: the page's closest() finds its data-framepageclose, as the browser would
+          "const back=h.match(/<div class=\"cfback\"[^>]*>/)[0];const q=sel=>sel==='[data-framepageclose]'&&back.includes('data-framepageclose')?{}:null;let x;"
+          "(()=>{if(x=q('[data-framepageclose]'))" + click + "})();console.log(JSON.stringify([h,S.framePage,renders]))")
+    r = subprocess.run(['node', '-e', js], capture_output=True, text=True, timeout=60)
+    check(r.returncode == 0, 'node runs the backdrop click', r.stderr[-500:])
+    h, after, renders = json.loads(r.stdout)
+    check(h.index('class="cfback"') < h.index('class="cfbox"') and h.index('<iframe', h.index('cfbox')) > h.index('cfbox'), 'a backdrop, then the framed page above it', h)
+    check('cfback" data-framepageclose' in h and 'class="cfbox"' in h and h.count('data-framepageclose') == 2, 'the backdrop closes as the X does', h)
+    eq([after, renders], [None, 1], 'a click on the backdrop closes the full page, redrawn in place')
+    check('.cfpage .cfback{position:absolute;inset:0;background:var(--scrim)' in text, 'the backdrop is dimmed and lets the page show')
+    check(".cfpage .cfbox{position:relative" in text and 'border-radius:var(--r-l)' in text, 'an inset frame')
+    check("e.key==='Escape'&&S.framePage&&!S.sheet" in text, 'Esc closes it')
+
+
 def test_decide_page_framed_f670(tmp: Path) -> None:
     """F670: a DECIDE item with a published options page shows in its Needs you card as the concept strip (maximize,
     then the full page with Download and X), not as a plain Open tab; one with no local copy keeps its Open link."""
@@ -972,4 +994,4 @@ def test_concept_as_need_f197b(tmp: Path) -> None:
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_real_action), in_tmp(test_no_run_f402c1), in_tmp(test_split_b811b), in_tmp(test_run_controls), in_tmp(test_row_actions), in_tmp(test_start), in_tmp(test_diff), in_tmp(test_parked), in_tmp(test_shelved_f184), in_tmp(test_concepts_view), in_tmp(test_release_row_f131), in_tmp(test_new_drop_release_f186), in_tmp(test_manage_releases_f193), in_tmp(test_task_text_f85), in_tmp(test_need_heading_b793a), in_tmp(test_run_card_b763a), in_tmp(test_search_f212), in_tmp(test_plan_lists_f426b), in_tmp(test_release_waits_b825), in_tmp(test_release_height_b825), in_tmp(test_concept_as_need_f197b), in_tmp(test_concept_full_page_f557), in_tmp(test_decide_page_framed_f670)]))
+    raise SystemExit(report([in_tmp(test_real_action), in_tmp(test_no_run_f402c1), in_tmp(test_split_b811b), in_tmp(test_run_controls), in_tmp(test_row_actions), in_tmp(test_start), in_tmp(test_diff), in_tmp(test_parked), in_tmp(test_shelved_f184), in_tmp(test_concepts_view), in_tmp(test_release_row_f131), in_tmp(test_new_drop_release_f186), in_tmp(test_manage_releases_f193), in_tmp(test_task_text_f85), in_tmp(test_need_heading_b793a), in_tmp(test_run_card_b763a), in_tmp(test_search_f212), in_tmp(test_plan_lists_f426b), in_tmp(test_release_waits_b825), in_tmp(test_release_height_b825), in_tmp(test_concept_as_need_f197b), in_tmp(test_concept_full_page_f557), in_tmp(test_decide_page_framed_f670), in_tmp(test_concept_page_overlay_f682)]))
