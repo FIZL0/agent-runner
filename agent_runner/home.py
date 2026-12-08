@@ -651,8 +651,8 @@ class HomeHandler(BaseHTTPRequestHandler):
         if trusted_route(self, method, path):  # F693
             return
         if method == 'GET' and path == '/https-offer':  # F671
-            from agent_runner.https_offer import offer
-            return self.send(200, offer(load_registry()['port']))
+            from agent_runner.https_offer import HOW_HOME, offer
+            return self.send(200, offer(load_registry()['port'], how=HOW_HOME))
         if method == 'GET' and (png := home_screen.icon_at(path)):
             return self.send(200, png, 'image/png')
         if method == 'GET' and path in ('/', '/index.html'):
