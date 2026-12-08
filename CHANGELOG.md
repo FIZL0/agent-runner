@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the Work page on a wide screen shows Up next under Running now, waiting tasks included, and 'Nothing queued.' when empty (B1036)
 - Fixed: tasks a watcher files are committed through the plan, so merges no longer wait on an uncommitted edit in the main checkout (B1033)
 ## 0.109.0 (2026-12-08)
 
