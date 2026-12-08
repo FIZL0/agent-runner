@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: [run] main_clean (default auto): a daily clean-up command in the main checkout, never during a merge, logged with what it freed (F688)
+- Added: [run] mode = rapid | careful | production, a preset over review, test and approve settings; keys set by hand win (F665)
 - Changed: the concept full page opens over the whole window in an inset frame on a dimmed backdrop; a tap outside closes it (F682)
 - Fixed: the default release brief no longer points other projects at agent-runner's docs/SETUP.md (B1031)
 - Changed: `plan add --ui` / `plan edit --ui|--no-ui` mark a task that changes the interface; the runner no longer guesses it from the task's words (F677)

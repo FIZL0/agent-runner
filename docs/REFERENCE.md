@@ -1646,6 +1646,11 @@ into a folder of its own leaves another behind every time. So, by default:
   the cap (100 MB) goes, so the builds recent tasks used stay warm and stray small files stay put.
 - **Under `min_free_gb` (10) free on the disk**, every free worktree is cleaned whole, and while the disk
   stays that full no new task starts: the run logs why and waits for room.
+- **The main checkout is cleaned once a day** (`main_clean`, "auto"), and at most hourly while the disk is
+  under `min_free_gb`: the run runs a clean-up command there, never while a merge is running, and run.log says
+  what it freed (or how it failed: the run goes on). "auto" is the project's own clean-up when it keeps one
+  (`tools/context_prune.py`: `--delete`, then its trash emptied; or `tools/main_clean.py` / `.sh`), else
+  nothing; a string is that command; `false` is off. Once a day counts across restarts.
 - **Slots past the count are removed.** Lower `slots` and the next run deletes the extra `sN` worktrees
   (an adopted session there finishes first; one with uncommitted work is kept and logged).
 
@@ -2152,6 +2157,8 @@ fallback = []             # '<provider>:<model>' to go on with when a provider h
 tiers = {}                # [models.tiers.<provider>]: what opus, sonnet and haiku mean there, over the built-in ones; see Model providers
 
 [run]
+mode = "careful"          # a preset: "rapid" (review_min_lines 200, [models] sizes simple = "sonnet"), "careful" (these
+                          # defaults) or "production" (review_min_lines 0, test_since off, approve on); keys set here win
 test = ""                 # the gate, run by `done` and on every merge, e.g. "make test"
 test_since = ""           # a merge's gate on what changed since {base}, e.g. "make test-since REV={base}"
 affected_tests = ""       # what `done` runs in place of `test`, given the changed files: {files} in it is replaced by them (shell-quoted), else they are appended; also in $AGENT_RUNNER_CHANGED, one per line; not run with no changed files; done_test wins when both are set; a merge still runs the full `test`; "" = off
@@ -2257,6 +2264,7 @@ slot_max_gb = 50          # a worktree over this loses its stalest build output 
 sparse = false            # huge repos: a slot checks out only its task's `files:` folders (git sparse-checkout, cone mode)
 sparse_always = []        # with sparse, folders every slot checks out too, e.g. ["tests", "docs"]
 min_free_gb = 10          # under this much free disk: free worktrees cleaned, no new task starts; 0 = never
+main_clean = "auto"       # daily clean-up command in the main checkout; "auto" = the project's own; false = off
 proc_max_gb = "auto"      # a process of the run's resident past this is killed; "auto": a quarter of RAM; 0 = never
 min_free_mem_gb = 4       # under this much memory available: the run's biggest process is killed, no new session starts; 0 = never
 slot_clean = ""           # a project's own clean, run instead of the trim and the full git clean -ffdXq
