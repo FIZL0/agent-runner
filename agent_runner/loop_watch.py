@@ -11,7 +11,7 @@ import threading
 import time
 import traceback
 import webbrowser
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 from agent_runner import agent_hold, brief_arrives, claude_use, exit_hook, fallback as FB, settings_live, ci, file_split, gitops, no_commits, no_push, plan as P, plansync, plat, shared_tools, stack, undo
@@ -61,6 +61,30 @@ CI_RERUN = True  # a red run's failed jobs run once more before a task is filed:
 CI_AT = [0.0]  # when `watch_ci` last asked GitHub
 
 
+@contextmanager
+def _watch_ctx(branch: str, unseen: list[str], say):
+    """The preamble `watch_ci` and `watch_issues` share, MERGE already held: the plan pulled under its lock, the
+    shared branch checked out with a clean plan, gh able to see the repository. Yields gh, or None to do nothing
+    (`say(why)` once when gh cannot see it)."""
+    with ExitStack() as hold:
+        if C.plan_external:
+            hold.enter_context(plansync.locked(C))
+            plansync.pull(C, force=True)
+        if git('branch', '--show-current').stdout.strip() != branch or \
+                git('status', '--porcelain', '--', plan_rel('')).stdout.strip():
+            yield None
+            return
+        gh = ci.gh_in(ROOT)
+        if why := ci.reachable(gh):
+            if not unseen:
+                unseen.append(why)
+                say(why)
+            yield None
+            return
+        unseen.clear()
+        yield gh
+
+
 def watch_ci(branch: str, force: bool = False) -> list[str]:
     """`[run] ci_watch`: file one critical task for a red workflow run on the shared branch, or put the run on the task
     that has its failing test (see `ci`, `ci.file_red`).
@@ -80,21 +104,11 @@ def watch_ci(branch: str, force: bool = False) -> list[str]:
     hold = ExitStack()
     try:
         CI_AT[0] = time.time()
-        if C.plan_external:  # the whole look: a gh call or two, seconds
-            hold.enter_context(plansync.locked(C))
-            plansync.pull(C, force=True)
+        gh = hold.enter_context(_watch_ctx(branch, CI_UNSEEN, lambda why: log(f'! ci_watch: gh cannot see this repository ({why}); CI on {branch} is not watched until it '
+                    f'can (`gh auth status`; `ci_watch = false` in [run] to stop looking)')))
         rel = plan_rel('TODO.md')
-        if git('branch', '--show-current').stdout.strip() != branch or \
-                git('status', '--porcelain', '--', plan_rel('')).stdout.strip():
+        if gh is None:
             return []
-        gh = ci.gh_in(ROOT)
-        if why := ci.reachable(gh):
-            if not CI_UNSEEN:
-                CI_UNSEEN.append(why)
-                log(f'! ci_watch: gh cannot see this repository ({why}); CI on {branch} is not watched until it '
-                    f'can (`gh auth status`; `ci_watch = false` in [run] to stop looking)')
-            return []
-        CI_UNSEEN.clear()
         for wf in flows:
             ls = P.lines(ROOT / rel)
             open_text = '\n'.join(l for l in ls if (m := P.ITEM.match(l)) and m.group(2) != 'x')
@@ -146,21 +160,11 @@ def watch_issues(branch: str, force: bool = False) -> list[str]:
     hold = ExitStack()
     try:
         ISSUES_AT[0] = time.time()
-        if C.plan_external:
-            hold.enter_context(plansync.locked(C))
-            plansync.pull(C, force=True)
+        gh = hold.enter_context(_watch_ctx(branch, ISSUES_UNSEEN, lambda why: log(f'! issues_watch: gh cannot see this repository ({why}); its issues are not read until it '
+                    f'can (`gh auth status`; `issues_watch = false` in [run] to stop looking)')))
         rel = plan_rel('TODO.md')
-        if git('branch', '--show-current').stdout.strip() != branch or \
-                git('status', '--porcelain', '--', plan_rel('')).stdout.strip():
+        if gh is None:
             return []
-        gh = ci.gh_in(ROOT)
-        if why := ci.reachable(gh):
-            if not ISSUES_UNSEEN:
-                ISSUES_UNSEEN.append(why)
-                log(f'! issues_watch: gh cannot see this repository ({why}); its issues are not read until it '
-                    f'can (`gh auth status`; `issues_watch = false` in [run] to stop looking)')
-            return []
-        ISSUES_UNSEEN.clear()
         seen_f, filed_f = C.notes('issues.seen'), C.notes('issues.filed')
         book = I.read_filed(filed_f)
         # the issues whose task has closed: a comment naming the merge commit; closed too under trust
