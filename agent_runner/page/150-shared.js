@@ -84,7 +84,7 @@ function render(force){
   if(typeof needSplit==='function')needSplit();
   if(moved){body._h=null;dockEl._h=null}
   const spot=moved||body._h===h?null:glideSpot(body);
-  const drew=!n&&S.view==='settings'?settingsDraw(body,h):!n&&S.view==='plan'?planDraw(body,h):!n&&S.view==='history'?histDraw(body,h):setHTML(body,h);
+  const drew=!n&&S.view==='settings'?settingsDraw(body,h):!n&&S.view==='plan'?planDraw(body,h):!n&&S.view==='history'?histDraw(body,h):!n&&needWas&&typeof fieldHTML==='function'?needBodyHTML(body,h):setHTML(body,h);
   let drewDock=false;
   if(!n&&S.view==='talk'){  // F124: the mic and the box cross-fade: both stay in the dock
     drewDock=setHTML(dockEl,'<div class="talkdock"><div class="talkmic" id="talkmic"></div><div class="talkbox" id="talkbox"></div></div>');
@@ -191,6 +191,8 @@ function needSplit(){
   if(open&&open!==needWas)queueMicrotask(()=>{const c=[...document.querySelectorAll('#body .card.needexp')].find(x=>x.dataset.k==='need:'+open);if(c&&c.scrollIntoView)c.scrollIntoView({block:'nearest'})});  // the opened card comes into view
   needWas=open;
 }
+/* F702: a card opened in place with a field in use is patched around that field (B222a's fieldHTML), as the sheet was */
+function needBodyHTML(el,h){const a=document.activeElement, f=a&&a!==el&&el.contains(a)&&a.dataset&&a.dataset.f;return f?fieldHTML(el,h,f):setHTML(el,h)}
 /* F695: a chat on a wide screen is list and detail too: the chats' list in a column of its own on the left of the main
    column, the open chat on the right. The main column itself gets narrower, so the session frame (feedPlace, feedRoom)
    follows it with no change of its own. A phone keeps one column: the width is CSS's (@container), as in needSplit */

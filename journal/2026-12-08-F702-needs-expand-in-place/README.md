@@ -7,8 +7,9 @@
   card keeps them via needSheet's own frame. One-line hook in 070-plan.js `needCard` (outside the listed files, needed).
 - Test rewritten: open in place at 390 and 1280, Close folds back, Home still opens the sheet. Passes.
 
+- Review fixes: the body is patched around a field in use (fieldHTML) while a card is open; tests for that and for a
+  concept's frame inside the opened card.
+
 **Not verified**
 - No screenshot of the opened card was looked at (headless test checks layout numbers only).
-- Typing in an opened card's reply field while a new snapshot redraws the body may lose focus (the body is redrawn by
-  innerHTML; the sheet had field-preserving patching). Not tested.
 - The need sheet still renders hidden behind the opened card (duplicate hidden markup); harmless in the test.
