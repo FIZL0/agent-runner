@@ -10,3 +10,5 @@
 Next: none
 
 Review fixes: the tick moved from `fill` (skipped when the API is down or slots are full) to the loop's every pass (held only by a pause); the log line is an event (`main_clean`) so `since` shows it (status.py); opentennis's context_prune.py does take `--empty` (checked in its source).
+
+Attempt 2 (2026-12-08): taken over from wip/F688 by cherry-pick (that merge failed on tests outside this change). Its code landed inside this session's F665 commits (a `commit -a` swept loop.py, status.py, tests/test_disk.py in); this F688 commit holds the tick and journal only. Settings: `run.main_clean` placed in Upkeep with a hint after F681's regroup. tests/test_disk.py and the full gate pass.
