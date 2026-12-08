@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the run app's sidebar has Home first again (the overview as before), with Needs you its own row below (F689)
 - Fixed: test_web_home's pull refresh driver no longer cuts its output under load (T44)
 - Added: Work tab on the run page (concept K44 B): one sidebar entry for Running now, Up next, On hold and Done shown one at a time by pills, slot count badges, number keys 1 to 7 (F686)
 - Fixed: on a phone, a swipe right on the Work page opens the sidebar again from the left edge or on its first section (B1014)
