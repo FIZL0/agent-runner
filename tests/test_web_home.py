@@ -988,7 +988,7 @@ const out = {
   drawerSwipe: touch([[20, 0], [220, 90]]), drawerClose: touch([[-20, 0], [-220, 90]], {inside: ['#side'], drawer: true}), sheetSwipe: touch([[0, 20], [0, 120]], {sheet: 'run', inside: ['#sheet']}),
 };
 out.logic = [PULL_AT, pullAt(0), pullAt(-20), pullAt(70) < 70 && pullAt(200) > pullAt(70)];
-console.log(JSON.stringify(out));process.exit(0)`);
+process.stdout.write(JSON.stringify(out) + '\\n', () => process.exit(0))`);
 """
 
 
