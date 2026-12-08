@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: lab chat (tools/lab_chat.py): tap an element on the lab page, ask an agent for a change, Keep it files a task (F704b)
 - Fixed: a question whose link is a plain web link (a GitHub URL) no longer shows an 'Open the options page' button; it shows Open the link (B1041)
 - Changed: plan.py no longer forwards names from plan_drop, plan_concepts, plan_brief, plan_merge, plan_question and plan_split; callers import them from where they are defined. (C81)
 - Changed: a Needs you item shows one Open for its page (no 'Its page' link), and opening an item whose chat is suspended resumes that chat (F708)
