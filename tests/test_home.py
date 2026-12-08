@@ -214,5 +214,50 @@ srv.shutdown()
 srv.server_close()
 os.environ.pop('AGENT_RUNNER_HOME_CONFIG')
 
+print('F698: All projects reads the newest question\'s options and a stuck run')
+import json as _json  # noqa: E402
+import subprocess as _sp  # noqa: E402
+from agent_runner import red_main  # noqa: E402
+p7 = tmp / 'p698'
+p7.mkdir()
+git(p7, 'init', '-q')
+(p7 / 'runner.toml').write_text('', encoding='utf-8')
+(p7 / 'plan').mkdir()
+(p7 / 'plan' / 'TODO.md').write_text(
+    '# Tasks\n\n'
+    '- [ ] **F1** look BLOCKED: DECIDE: Which look for the page? [Full (recommended) / Small] https://x.invalid/c1 (asked 2026-12-05 17:08)\n'
+    '- [ ] **F2** pick BLOCKED: DECIDE: Pick one? (from its file)\n'
+    '- [ ] **F3** words BLOCKED: DECIDE: What should it say?\n'
+    '- [ ] **F4** more work\n', encoding='utf-8')
+(p7 / '.runner' / 'asks').mkdir(parents=True)
+(p7 / '.runner' / 'asks' / 'F2.json').write_text(_json.dumps({'options': [{'name': 'Red'}, {'name': 'Blue', 'rec': True}]}), encoding='utf-8')
+eq(H.ask_options(p7, ['F1', 'F2', 'F3']),
+   {'F1': [{'name': 'Full', 'rec': True}, {'name': 'Small', 'rec': False}],
+    'F2': [{'name': 'Blue', 'rec': True}, {'name': 'Red', 'rec': False}]},
+   "a bracket on the plan line, the ask file's options; none for a question without")
+eq(H.ask_options(p7, ['F3']), {}, 'only the ids asked for')
+eq(H.stuck_said(p7, {'up': True, 'idle': True, 'running': {}, 'state': 'idle'}, 2), 'Idle with 2 tasks queued', 'idle with tasks queued')
+eq(H.stuck_said(p7, {'up': True, 'idle': True, 'running': {}, 'state': 'paused'}, 2), '', 'not when paused')
+eq(H.stuck_said(p7, {'up': True, 'idle': False, 'running': {'1': 'F4'}}, 2), '', 'not while a task runs')
+eq(H.stuck_said(p7, {'up': True, 'idle': True}, 0), '', 'not with nothing queued')
+eq(H.stuck_said(p7, {'up': False}, 3), '', 'off and stopped cleanly: not stuck')
+(p7 / '.runner' / 'STATE').write_text(_json.dumps({'running': {'1': 'F4'}, 'stopping': False}), encoding='utf-8')
+eq(H.stuck_said(p7, {'up': False}, 3), 'Its run went down with 1 task on it', 'down with a task on it')
+with open(p7 / 'plan' / 'TODO.md', 'a', encoding='utf-8') as f:
+    f.write(f'- [ ] **B9** (critical) main {red_main.MARK}: fix it\n')
+eq(H.stuck_said(p7, {'up': True, 'running': {'1': 'F4'}}, 1), 'Its main branch fails the test gate', 'its main branch fails the gate')
+eq(H.action_argv('answer', 'F1 Full'), ['plan', 'confirm', 'F1', 'Full'], 'an option answers with plan confirm')
+eq((H.action_argv('answer', 'F1'), H.action_argv('answer', 'rm -rf x')), (None, None), 'no answer, no id: refused')
+calls, ups = [], [True, True, False, False]
+r = H.restart_run(p7, call=lambda root, argv, t: calls.append(argv) or _sp.CompletedProcess(argv, 0, 'started', ''),
+                  info=lambda root: {'up': ups.pop(0)})
+eq((calls, r['ok']), ([['stop', '--force'], []], True), 'Restart: stop now, wait for it to go down, start')
+calls.clear()
+H.restart_run(p7, call=lambda root, argv, t: calls.append(argv) or _sp.CompletedProcess(argv, 0, '', ''), info=lambda root: {'up': False})
+eq(calls, [[]], 'a run that is down only starts')
+row = H.project_row('k', p7, info=lambda r: {'up': True}, facts=lambda r, run: {}, needs=lambda r: (1, ['F1 - Which look?']),
+                    plan=lambda r: {}, opts=lambda r, ids: {i: ['o'] for i in ids}, stuck=lambda r, run, n: 'why')
+eq((row['options'], row['stuck']), ({'F1': ['o']}, 'why'), "a project's row carries its options and why it is stuck")
+
 os.environ['AGENT_RUNNER_HOME'] = env
 raise SystemExit(1 if FAILED else print('\nall checks passed'))
