@@ -14,7 +14,8 @@ function chatTaskKeep(n,live){if(n&&live&&Array.isArray(live.about)){const w=cha
 /* what the card of chat n is drawn from: /live's answer, else what was kept of it */
 function chatTaskLive(n){
   if(FD.n!==n)return null;if(FD.live)return FD.live;
-  const w=chatTaskWasOf()[n];return w&&Array.isArray(w.about)?{about:w.about}:null;
+  const w=chatTaskWasOf()[n];if(w&&Array.isArray(w.about))return{about:w.about};
+  const r=((S.snap||{}).sessions||[]).find(x=>x.name===n);return r&&Array.isArray(r.about)?{about:r.about}:null;  // B1037: never opened here: the snapshot's
 }
 /* the card had minimized itself already: it comes back minimized, with no timer */
 const chatTaskShown=n=>!!(chatTaskWasOf()[n]||{}).shown;

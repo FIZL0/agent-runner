@@ -23,7 +23,7 @@ LIVE = {'ok': True, 'tasks': [], 'about': ['F1', 'F2']}
 def snapshot() -> dict:
     q = [{'id': 'F1', 'title': 'First task', 'state': 'queued'}, {'id': 'F2', 'title': 'Second task', 'state': 'queued'}]
     return {'up': True, 'project': 'p', 'boot': 'b', 'at': 1, 'status': [], 'needs': [], 'concepts': [], 'log': [], 'release_acts': [], 'releases': [],
-            'sessions': [{'name': 'c1', 'title': 'Chat', 'state': 'live'}], 'controls': U.controls(), 'queue': q, 'shelved': []}
+            'sessions': [{'name': 'c1', 'title': 'Chat', 'state': 'live', 'about': ['F1', 'F2']}], 'controls': U.controls(), 'queue': q, 'shelved': []}
 
 
 STUB = """<script>
@@ -52,8 +52,8 @@ DRIVER = r"""<script>
 </script>"""
 
 
-def visit(chrome: str, f: Path, tmp: Path) -> dict | None:
-    cmd = [chrome, '--headless', '--no-sandbox', '--disable-gpu', '--window-size=600,844', f'--user-data-dir={tmp / "chrome"}', '--virtual-time-budget=20000']
+def visit(chrome: str, f: Path, tmp: Path, width: int = 600) -> dict | None:
+    cmd = [chrome, '--headless', '--no-sandbox', '--disable-gpu', f'--window-size={width},844', f'--user-data-dir={tmp / "chrome"}', '--virtual-time-budget=20000']
     r = subprocess.run([*cmd, '--dump-dom', f.as_uri()], capture_output=True, text=True, encoding='utf-8', timeout=120)
     m = re.search(r'<pre id="out">(.*?)</pre>', r.stdout, re.S)
     check(m, 'Chromium runs the page', r.stderr[-800:])
@@ -79,7 +79,11 @@ def test_page(tmp: Path) -> None:
     one = visit(chrome, f, tmp)
     if not one:
         return
-    check(one['first'] != one['live'], 'the first visit: the card comes with /live (nothing was known of it)', one)
+    print('  dock top, first-ever visit:', one)
+    eq(one['live'], one['first'], 'B1037: the first-ever visit: the card stands from the first paint (the snapshot names its tasks)')
+    wide = visit(chrome, f, tmp / 'w', 1280)
+    if wide:
+        eq(wide['live'], wide['first'], 'B1037: first-ever visit at 1280 wide: no shift')
     two = visit(chrome, f, tmp)
     if not two:
         return
