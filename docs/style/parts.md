@@ -47,6 +47,10 @@ Part of [the style rules](../STYLE.md).
   cannot run `.v-bad`, not yet plain) with its age and last words, or "Not checked yet"; the waiting tasks as id and
   title; and a plain Check now button (busy while it runs, the others disabled). The run adds and drops these cards;
   the page has no way to add one.
+- **Needs you list and detail** (F692, `needSplit()`, `.app.needsplit`): from an app 1100px wide, the Needs you view is
+  two columns: the list on the left half of the main column, the Needs you sheet a pane on the right half under the top
+  bar (no scrim, no dialog motion); nothing open, the pane says "Pick an item to open it here". Narrower, one column and
+  the sheet over it.
 - **Needs you sheet** (`SHEETS.need`, `needSheet()`): the whole ask in order: what is asked, its task's
   title small under it as on the card, label (with its kind chip, as on the card), age; the explanation first in the body (`.explain`, `needExplain()`: text over EXPLAIN_LONG, 600 characters, is cut at a block, else at a sentence, the rest in a fold, "The rest of the explanation"); Why (a BLOCKED item's, left out when the heading says it); where and when, or a DECIDE's background as paragraphs; What to do (a DECIDE's
   only when its ask file has steps); What you should see; notes; videos (`.shotvideo`, `needVideos()`, played in place above the pictures; a redraw leaves a playing one alone, `videoHTML()`, closing the sheet pauses it, and a swipe that starts on one is the video's); pictures (`.shot`, full size inside the sheet, Back or
