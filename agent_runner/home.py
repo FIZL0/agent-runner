@@ -375,7 +375,73 @@ def plan_said(root: Path) -> dict:
         return {}
 
 
-def project_row(key: str, root: Path, info=None, facts=None, needs=needs_said, plan=plan_said) -> dict:
+ASK_ID = re.compile(r'([A-Z]+\d+[a-z0-9.]*) - ')
+
+
+def ask_options(root: Path, ids: list[str]) -> dict[str, list[dict]]:
+    """F698: the option buttons of the DECIDEs `ids` of the project at `root`, {id: [{name, rec}]}: its ask file's
+    `options`, else the bracket ending the question on its plan line ('… [Yes (recommended) / No] URL (asked …)').
+    A DECIDE with inputs, or no well-formed options, has none."""
+    from agent_runner import need_detail as N
+    from agent_runner import plan as P
+    want, out = set(ids), {}
+    try:
+        from agent_runner.config import Config
+        c = Config(root)
+        ls = P.lines(c.todo)
+    except (OSError, SystemExit, ValueError, KeyError, TypeError):
+        return {}
+    for _, box, tid, rest, _ in P.iter_tasks(ls):
+        if tid not in want or box == 'x' or 'DECIDE: ' not in rest:
+            continue
+        try:
+            d = json.loads(c.notes('asks', f'{tid}.json').read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            d = {}
+        d = d if isinstance(d, dict) else {}
+        if d.get('inputs'):
+            continue
+        said = rest.rsplit('DECIDE: ', 1)[1]
+        said = re.sub(r'\s*\(asked [^()]*\)\s*$', '', said)
+        said = re.sub(r'(?:\s+https?://\S+)+\s*$', '', said)
+        m = N.BRACKET.fullmatch(said.strip())
+        found = N._options([{'name': N.short_option(n)} for n in re.split(r'\s+/\s+', f' {m[2]} ')]) if m else []
+        if opts := N._options(d.get('options')) or found:
+            out[tid] = opts
+    return out
+
+
+def stuck_said(root: Path, run: dict, queued: int) -> str:
+    """F698: why the run of the project at `root` is stuck, '' when it is not: it went down with tasks on it (off, its
+    last STATE still naming running tasks), its shared branch fails the gate (an open task `red_main` filed), or it
+    is up and idle (not paused or stopping, nothing running or merging) with `queued` tasks."""
+    from agent_runner import plan as P
+    from agent_runner.red_main import MARK
+    try:
+        from agent_runner.config import Config
+        c = Config(root)
+        ls = P.lines(c.todo)
+    except (OSError, SystemExit, ValueError, KeyError, TypeError):
+        return ''
+    if any(box != 'x' and MARK in rest for _, box, _, rest, _ in P.iter_tasks(ls)):
+        return 'Its main branch fails the test gate'
+    if not run.get('up'):
+        try:
+            st = json.loads(c.notes('STATE').read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            st = {}
+        st = st if isinstance(st, dict) else {}
+        left = [v for v in (st.get('running') or {}).values() if v] if isinstance(st.get('running'), dict) else []
+        return f'Its run went down with {len(left)} task{"s" * (len(left) != 1)} on it' if left and not st.get('stopping') else ''
+    words = str(run.get('state') or '')
+    if queued and run.get('idle') and not run.get('running') and not run.get('merging') and 'paused' not in words \
+            and not run.get('paused') and not run.get('stopping'):
+        return f'Idle with {queued} task{"s" * (queued != 1)} queued'
+    return ''
+
+
+def project_row(key: str, root: Path, info=None, facts=None, needs=needs_said, plan=plan_said,
+                opts=ask_options, stuck=stuck_said) -> dict:
     """What Home shows of one project: {'key', 'name', 'root', 'state' (running|idle|off), 'paused',
     'stopping', 'slots', 'running' (task ids), 'titles' (F150: the running tasks' titles by id), 'queue' (the next
     tasks, [{'id', 'title'}]), 'landed' (the last 3 titles that landed today) and 'landed_n' (how many did), 'left', 'needs' (how many), 'asks'
@@ -394,7 +460,11 @@ def project_row(key: str, root: Path, info=None, facts=None, needs=needs_said, p
     words = str(run.get('state') or '')
     said = plan(root)
     titles = said.get('titles') or {}
-    return {'key': key, 'name': root.name, 'root': str(root),
+    queue = [q for q in said.get('queue') or [] if q['id'] not in running]
+    ids = [m[1] for a in asks[:ASKS] if (m := ASK_ID.match(a))]
+    return {'options': opts(root, ids) if ids else {},  # F698: the DECIDEs' option buttons, by id
+            'stuck': stuck(root, run, len(queue)),  # F698: why its run is stuck, or ''
+            'key': key, 'name': root.name, 'root': str(root),
             'state': 'off' if not up else 'running' if running else 'idle',
             'paused': up and 'paused' in words, 'stopping': bool(f.get('stopping')),
             'slots': run.get('slots') if up and isinstance(run.get('slots'), int) else None,
@@ -422,7 +492,8 @@ def row_group(r: dict) -> int:
 
 
 ACTIONS = {'start': [], 'stop': ['stop'], 'pause': ['pause'], 'resume': ['pause', '--off'], 'slots': ['slots'],
-           'stop_now': ['stop', '--force'], 'stop_undo': ['stop', '--undo']}  # F687: All projects' Stop all
+           'stop_now': ['stop', '--force'], 'stop_undo': ['stop', '--undo'],  # F687: All projects' Stop all
+           'answer': ['plan', 'confirm'], 'restart': []}  # F698: a Needs you card's option; a stuck run's Restart
 
 
 def action_argv(name: str, arg: str = '') -> list[str] | None:
@@ -435,6 +506,9 @@ def action_argv(name: str, arg: str = '') -> list[str] | None:
         if not re.fullmatch(r'[+-]1|[1-9]\d?', arg):
             return None
         return ['slots', arg]
+    if name == 'answer':  # F698: arg is 'ID the answer'
+        m = re.fullmatch(r'([A-Z]+\d+[a-z0-9.]*) (\S.{0,499})', str(arg).strip(), re.S)
+        return ['plan', 'confirm', m[1], ' '.join(m[2].split())] if m else None
     return list(ACTIONS[name])
 
 
@@ -443,6 +517,8 @@ def run_action(root: Path, name: str, arg: str = '', call=runner) -> dict:
     argv = action_argv(name, arg)
     if argv is None:
         return {'ok': False, 'out': f'no such action: {name} {arg}'.strip()}
+    if name == 'restart':
+        return restart_run(root, call)
     try:
         r = call(root, argv, 120.0 if name == 'start' else 60.0)
     except (OSError, sp.SubprocessError) as e:
@@ -450,6 +526,31 @@ def run_action(root: Path, name: str, arg: str = '', call=runner) -> dict:
     _NEEDS.pop(str(root), None)
     out = (r.stdout + ('\n' + r.stderr if r.stderr.strip() else '')).strip()
     return {'ok': r.returncode == 0, 'out': out[-2000:] or f'{name}: done'}
+
+
+RESTART_WAIT = 60.0  # s a restart waits for the run to go down before it starts it again
+
+
+def restart_run(root: Path, call=runner, info=None, wait: float = RESTART_WAIT) -> dict:
+    """F698: a stuck run's Restart: stop it now when it is up, wait for it to go down, then start it."""
+    from agent_runner import cmds
+    info = info or cmds.run_info
+    try:
+        if (info(root) or {}).get('up'):
+            st = call(root, ['stop', '--force'], 60.0)
+            if st.returncode:
+                return {'ok': False, 'out': ('restart: ' + (st.stderr or st.stdout).strip())[-2000:]}
+            end = time.monotonic() + wait
+            while (info(root) or {}).get('up'):
+                if time.monotonic() > end:
+                    return {'ok': False, 'out': 'restart: the run did not stop in time'}
+                time.sleep(0.5)
+        r = call(root, [], 120.0)
+    except (OSError, sp.SubprocessError) as e:
+        return {'ok': False, 'out': f'restart: {e}'}
+    _NEEDS.pop(str(root), None)
+    out = (r.stdout + ('\n' + r.stderr if r.stderr.strip() else '')).strip()
+    return {'ok': r.returncode == 0, 'out': out[-2000:] or 'restart: done'}
 
 
 # --- the page ---------------------------------------------------------------------------------------------------

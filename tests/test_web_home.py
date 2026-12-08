@@ -1470,5 +1470,61 @@ def test_sheet_frame_b955(tmp: Path) -> None:
     check(not [k for k in o['sheets'] if 'concept' in k.lower()], 'no second concept sheet builder', o['sheets'])
 
 
+F698_DRIVER = r"""
+const page = require('fs').readFileSync(process.argv[2], 'utf8').replace(/\r\n/g, '\n');
+const cut = (a, b) => page.slice(page.indexOf(a), page.indexOf(b, page.indexOf(a)));
+const kept = {}, store = {get: k => kept[k], set: (k, v) => { kept[k] = v }}, timers = [], acts = [], clicks = [];
+const document = {addEventListener: (n, f) => clicks.push(f)}, setTimeout = (f, ms) => { timers.push(f); return timers.length }, clearTimeout = i => { if (i) timers[i - 1] = () => {} };
+const H = {projects: [], tab: '', alerts: []}, S = {snap: {status: []}, hob: []}, EX = {}, I = {alert: '!'};
+let HKEY = 'a', HB = '/', T = '', HOME_PAGE = true;
+const esc = s => String(s), render = () => {}, QUESTION_HOLD = 5000, homeErr = () => '', emptyCard = s => s, exampleOffer = () => '';
+const card = (h, c, a) => `<div class="card ${c}" ${a}>${h}</div>`, projectLink = (b, k) => '/p/' + k + '/', atAll = () => true;
+const homeNeeds = () => H.projects.reduce((n, p) => n + (p.needs || 0), 0), projectCard = p => `[card ${p.key}]`, projectsNow = () => H.projects;
+const projectOf = k => H.projects.find(p => p.key === k);
+const homeAct = (k, n, a, say) => acts.push([k, n, a]), agoWords = at => 'now', usageOf = () => '';
+eval([cut('const PGROUPS=', 'function projectNow'), cut('function projectAsks', '/* the words under'),
+  cut('function landedLine', '\n'), cut('/* --- F687', '/* a project with no run up, on its own')].join('\n').replace(/^const /gm, 'var '));
+const press = ds => { const el = {dataset: ds}; for (const f of clicks) f({target: {closest: () => el}, stopImmediatePropagation() {}}) };
+H.projects = [
+  {key: 'a', name: 'Alpha', state: 'running', running: ['F1'], needs: 1, asks: ['F1 - Which look?'], options: {F1: [{name: 'Full', rec: true}, {name: 'Small', rec: false}]}},
+  {key: 'b', name: 'Beta', state: 'idle', needs: 0, stuck: 'Idle with 2 tasks queued'},
+  {key: 'c', name: 'Gamma', state: 'off', needs: 1, asks: ['F7 - Say what?']}];
+const out = {};
+out.first = projectsHTML();
+press({papick: '1', pakey: 'a', paid: 'F1'}); out.held = projectsHTML(); out.early = acts.length;
+press({paundo: 'a'}); for (const f of timers) f(); out.undone = acts.length;
+press({papick: '0', pakey: 'a', paid: 'F1'}); for (const f of timers) f(); out.sent = acts.splice(0);
+press({prestart: 'b'}); out.restart = acts.splice(0);
+console.log(JSON.stringify(out));
+"""
+
+
+def test_all_projects_answer_stuck_f698(tmp: Path) -> None:
+    """F698: All projects: the newest question's options answered in place (held with Undo), and a stuck run on its
+    own card at the top with Restart."""
+    if not shutil.which('node'):
+        print('  (no node here: the All projects F698 test is skipped)')
+        return
+    (tmp / 'page.html').write_bytes(W.page_html())
+    (tmp / 'd.js').write_text(F698_DRIVER, encoding='utf-8')
+    r = subprocess.run(['node', str(tmp / 'd.js'), str(tmp / 'page.html')], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    check(r.returncode == 0, 'node runs the page script', r.stderr[-1500:])
+    if r.returncode:
+        return
+    o = json.loads(r.stdout)
+    f = o['first']
+    at = [f.find(x) for x in ('data-k="stuck:b"', 'data-k="allbar"', 'data-k="pneed:a"')]
+    check(all(i >= 0 for i in at) and at == sorted(at), 'the stuck run first, above the bar and Needs you', at)
+    check('Idle with 2 tasks queued' in f and 'data-prestart="b"' in f and '>Restart<' in f, 'its card says why, with Restart', f)
+    a = f.split('data-k="pneed:a"')[1].split('data-k="pneed:')[0]
+    check('data-papick="0"' in a and 'Full (recommended)' in a and '>Small<' in a and '>Open<' in a, 'the options as buttons, Open beside them', a)
+    c = f.split('data-k="pneed:c"')[1]
+    check('data-papick' not in c and '>Answer<' in c, 'a question with no options keeps Answer', c)
+    check('Answering “Small”' in o['held'] and 'data-paundo="a"' in o['held'] and o['early'] == 0, 'a picked option waits with Undo', o['held'])
+    eq(o['undone'], 0, 'Undo sends nothing')
+    eq(o['sent'], [['a', 'answer', 'F1 Full']], 'then it answers its project in place')
+    eq(o['restart'], [['b', 'restart', '']], 'Restart restarts that run')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_sheet_frame_b955), in_tmp(test_answered_leaves_tray_b956), in_tmp(test_concept_question_frame_b957), in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569), in_tmp(test_concept_option_rows_f605)]))
+    raise SystemExit(report([in_tmp(test_sheet_frame_b955), in_tmp(test_answered_leaves_tray_b956), in_tmp(test_concept_question_frame_b957), in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569), in_tmp(test_concept_option_rows_f605), in_tmp(test_all_projects_answer_stuck_f698)]))

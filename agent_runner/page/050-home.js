@@ -172,8 +172,26 @@ function projectNeedCard(p,seen){
   const asks=projectAsks([p]), n=p.needs||asks.length, at=a=>seen[askKey(a)]||Date.now();
   const old=Math.min(...asks.map(at)), top=asks.reduce((b,a)=>at(a)>at(b)?a:b,asks[0]), here=p.key===HKEY&&!HOME_PAGE;
   const age=agoWords(old), href=projectLink(HB,p.key,T)+'#'+(top.id?'need-'+top.id:'home');
-  return card(`<div class="row"><div class="grow"><div class="small"><b>${esc(p.name||p.key)}</b> · ${n} waiting${age&&age!=='now'?` · oldest ${esc(age)}`:''}</div><b class="ell2">${esc(top.what)}</b></div><a class="btn pri" href="${esc(href)}"${here?` data-askhere="${esc(top.id)}"`:''}>Answer</a></div>`,'need',`data-k="pneed:${esc(p.key)}" data-v="${n}"`);
+  const opts=top.id&&(p.options||{})[top.id]||[], h=PA.held.get(p.key), held=h&&h.id===top.id;
+  const body=held?`<div class="row" role="status"><span class="grow">Answering “${esc(h.name)}”</span><button type="button" class="btn" data-paundo="${esc(p.key)}">Undo</button></div>`
+    :opts.length?`<div class="btns">${opts.map((o,i)=>`<button type="button" class="btn${o.rec?' pri':''}" data-papick="${i}" data-pakey="${esc(p.key)}" data-paid="${esc(top.id)}">${esc(o.name+(o.rec?' (recommended)':''))}</button>`).join('')}</div>`:'';
+  return card(`<div class="row"><div class="grow"><div class="small"><b>${esc(p.name||p.key)}</b> · ${n} waiting${age&&age!=='now'?` · oldest ${esc(age)}`:''}</div><b class="ell2">${esc(top.what)}</b></div><a class="btn${opts.length?'':' pri'}" href="${esc(href)}"${here?` data-askhere="${esc(top.id)}"`:''}>${opts.length?'Open':'Answer'}</a></div>${body}`,'need',`data-k="pneed:${esc(p.key)}" data-v="${n}${held?' held':''}"`);
 }
+/* F698: the newest question's options, answered in place: one waits out QUESTION_HOLD with Undo, then goes to its
+   project as `plan confirm ID OPTION` (Home's 'answer' action). PA.held: project key -> {id, name, timer} */
+const PA={held:new Map()};
+function projectAnswerPick(key,id,i){
+  const p=projectOf(key), o=p&&((p.options||{})[id]||[])[i];if(!o||PA.held.has(key))return;
+  const h={id,name:o.name};h.timer=setTimeout(()=>{if(PA.held.get(key)!==h)return;PA.held.delete(key);homeAct(key,'answer',`${id} ${o.name}`,`Answer ${id}: ${o.name}`)},QUESTION_HOLD);
+  PA.held.set(key,h);render(true);
+}
+function projectAnswerUndo(key){const h=PA.held.get(key);if(!h)return;clearTimeout(h.timer);PA.held.delete(key);render(true)}
+/* F698: a stuck run (down with tasks on it, its main branch failing the gate, idle with tasks queued) on a card of its
+   own at the top, with Restart */
+const stuckCard=p=>card(`<div class="row"><div class="who">${I.alert}</div><div class="grow"><b>${esc(p.name||p.key)}</b><div class="small"><span class="v-bad">${esc(p.stuck)}</span></div></div><button type="button" class="btn pri" data-prestart="${esc(p.key)}">Restart</button></div>`,'need stuck',`data-k="stuck:${esc(p.key)}" data-v="${esc(p.stuck)}"`);
+if(typeof document!=='undefined')document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest('[data-papick],[data-paundo],[data-prestart]');const d=x&&x.dataset;if(!d||!('papick' in d||'paundo' in d||'prestart' in d))return;e.stopImmediatePropagation();
+  if(d.prestart){const p=projectOf(d.prestart);homeAct(d.prestart,'restart','',`Restart: ${p&&p.name||d.prestart}`)}
+  else if(d.paundo)projectAnswerUndo(d.paundo);else projectAnswerPick(d.pakey,d.paid,+d.papick)});
 const STOPS={stop:'Let running tasks finish',stop_now:'Stop now'};
 function allBar(ps){
   const up=ps.filter(p=>(p.state||'off')!=='off');if(!up.length)return '';
@@ -198,7 +216,8 @@ function projectsHTML(){
   const seen=askSeen(asks), all=byNeeds(ps).filter(p=>(p.asks||[]).length).sort((x,y)=>(y.needs||0)-(x.needs||0)).map(p=>projectNeedCard(p,seen)).join('');
   const needs=`<div class="sec">Needs you${total?` · <span data-k="n:sec" data-roll data-v="${total}">${total}</span>`:''}<span class="ln"></span></div>${alerts}${all}${total?'':emptyCard('Nothing needs you.')}`;
   const groups=PGROUPS.map(([g,label])=>{const l=byNeeds(ps).filter(p=>projectGroup(p)===g);return l.length?`<div class="sec">${label}<span class="ln"></span></div>${l.map(projectCard).join('')}`:''}).join('');
-  return `<div class="col">${homeErr()}${H.projects===null?(H.err?'':emptyCard('Loading…')):allBar(ps)+needs+(groups||exampleOffer({busy:EX.busy,err:esc(EX.err)}))}</div>`;
+  const stuck=ps.filter(p=>p.stuck).map(stuckCard).join('');
+  return `<div class="col">${homeErr()}${H.projects===null?(H.err?'':emptyCard('Loading…')):stuck+allBar(ps)+needs+(groups||exampleOffer({busy:EX.busy,err:esc(EX.err)}))}</div>`;
 }
 /* a project with no run up, on its own page: what it has, and Start run; it turns into its app once up */
 function offHTML(){
