@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: [run] main_clean (default auto): a daily clean-up command in the main checkout, never during a merge, logged with what it freed (F688)
 - Added: [run] mode = rapid | careful | production, a preset over review, test and approve settings; keys set by hand win (F665)
 - Changed: Settings regrouped by what each setting changes, with a Basics card on top, short hints, bordered value boxes and usage limit bars (F681)
 - Added: Settings has Work's sticky jump bar of section pills (F680)
