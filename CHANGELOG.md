@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.109.0 (2026-12-08)
+
 - Changed: setup no longer needs or mentions Tailscale; [run] web_https is off by default and the Devices view offers Tailscale quietly when there is no https link (F671)
 ## 0.108.0 (2026-12-08)
 
