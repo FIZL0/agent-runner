@@ -6317,7 +6317,7 @@ def test_close_idle_controls(repo: Path):
     bg = [_person('run the tests', 9 * H), _call('Bash', {'command': 'x', 'run_in_background': True}, 'u1', 9 * H - 3),
           _result('u1', 'Command running in background with ID: bk1. Output is being written to: /x', 9 * H - 2),
           _claude('The tests run in the background; I will report.', 9 * H - 1)]
-    bg_done = bg + [{'type': 'queue-operation', 'timestamp': _ts(4 * H - 60), 'content':
+    bg_done = bg + [{'type': 'queue-operation', 'timestamp': _ts(9 * H - 60), 'content':
                      '<task-notification>\n<task-id>bk1</task-id>\n<status>completed</status>\n</task-notification>'},
                     _claude('They passed.', 9 * H - 50)]
     watch = [_person('hi', 9 * H), _call('Monitor', {'command': f'{R.C.command} since --follow --needs-you',
@@ -6389,7 +6389,7 @@ def test_close_idle_controls(repo: Path):
             (notes / 'control3.pid').write_text('9003 s3', encoding='utf-8')
             filed.clear()
             eq((R.close_controls(force=True), filed), ([(2, 'closed', 'idle 509 min')], []),
-               'C14: control_ask = false keeps a session waiting on its question open, filing nothing')
+               'F706: a session waiting on its question stays open whatever control_ask is, filing nothing')
         (notes / 'control2.pid').unlink(missing_ok=True)
     for n in range(1, 7):
         (notes / f'control{n}.pid').unlink(missing_ok=True)

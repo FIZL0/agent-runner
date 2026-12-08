@@ -141,8 +141,8 @@ DEFAULTS: dict = {
                                 # control server up; it opens none of its own (F176). false: neither
         'control_idle': '8h',   # the run closes control sessions quiet this long with Claude
                                 # last and nothing running in them; transcripts kept. false: none closed idle
-        'control_ask': '2h',    # quiet this long on a question marked with a last line `DECIDE: …` (F135):
-                                # filed under Needs you as a DECIDE item, then closed. false: such a session stays open
+        'control_ask': '2h',    # F706: unused; a chat that ends on a DECIDE line or a question
+                                # stays open until the person replies
         'auto_upgrade': True,   # upgrade agent-runner by itself when a newer release is out, once no merge runs,
                                 # and restart the run on it (as `u` does, without the key), also when a source
                                 # checkout's agent_runner code changed on main; false: only `u` or a restart does
