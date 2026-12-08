@@ -28,7 +28,7 @@ const WORK_RAIL=['scheduled','landed','parked'];
 const workAddRow=()=>`<div class="chips workadds" role="group" aria-label="Add"><button class="chip" data-about="new">${I.plus}Task</button><button class="chip" data-about="newconcept">${I.plus}Concept</button><button class="chip" data-watch="open">${I.plus}Watcher</button><button class="chip" data-goal="open">${I.plus}Goal</button></div>${typeof goalFormHTML==='function'?goalFormHTML('work'):''}${typeof watcherFormHTML==='function'?watcherFormHTML():''}`;
 /* B1036: on a wide screen Up next stands under Running now too (waiting tasks and all, or 'Nothing queued'), so its
    pill never leads to a list the page hides; a phone shows one section at a time (.worknext, 040-plan.css) */
-const workNextUnder=secs=>(s=>s?`<div class="worknext">${workFold(s[0],s[1],s[2],s[3])}</div>`:'')(secs.find(x=>x[0]==='upnext'));
+const workNextUnder=secs=>(s=>s?`<div class="worknext">${s[4]||''}${workFold(s[0],s[1],s[2],s[3])}${s[5]||''}</div>`:'')(secs.find(x=>x[0]==='upnext'));
 /* F686: Done shows the last DONE_LAST tasks that landed, and a link to all of them */
 const DONE_LAST=3;
 function workHTML(qs,pk,sh,shOb){

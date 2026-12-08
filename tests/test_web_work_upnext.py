@@ -86,6 +86,7 @@ def test_wide(tmp: Path) -> None:
     check(o['now'], 'Running now shows', o)
     check(o['up'], 'with only waiting tasks, Up next shows under Running now', o)
     check('F3' in o['text'] and 'F5' in o['text'], 'Up next lists the waiting tasks', o['text'][:300])
+    check('B1' in o['text'].replace('F3', ''), 'each says what it waits on', o['text'][:300])
     o = page(tmp, snap_with([]), 1280, 'empty')
     check(o['up'] and 'Nothing queued' in o['text'], "an empty queue shows 'Nothing queued'", o)
     o = page(tmp, snap_with(waiting), 390, 'phone')
