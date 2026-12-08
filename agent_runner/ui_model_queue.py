@@ -596,7 +596,7 @@ def needs_rows(waiting, now: dt.datetime) -> tuple[list[dict], list[dict]]:
             needs[-1]['options'] = opts
         elif label == 'OUTCOME':  # B941: the outcome card's answers
             from agent_runner import outcome
-            needs[-1]['options'] = list(outcome.ANSWERS)
+            needs[-1]['options'] = (outcome.card(S.C, outcome.task_of(tid)) or {}).get('options') or [outcome.CLOSE]  # F673
         elif label == 'DECIDE' and (url or needs[-1].get('page')) and (easy := sheet_options(tid, texts.get(tid, ''))):  # F181b
             needs[-1].update(options=easy, picks={o['name']: o.pop('send') for o in easy})
         if label == 'PITCH':  # F98

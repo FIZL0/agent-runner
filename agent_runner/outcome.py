@@ -32,6 +32,26 @@ HAND = 'by-hand'  # the one 'Try these by hand' list: outcome-by-hand
 HAND_TITLE = 'Try these by hand'
 HAND_ANSWER = 'Tried them all'
 EXCERPT = 6
+CLOSE = 'Close, it is fine'  # F673: the buttons the card shows; ANSWERS stay the stored option keys
+QUEUE = 'Queue: '
+DROP = 'Drop the bug'
+
+
+def buttons(tid: str, r: dict) -> list[str]:
+    """F673: the outcome card's buttons: close; queue the journal's next idea, named, when there is one; drop, on a
+    bug (B) task only."""
+    idea = ' '.join((r.get('idea') or '').split())
+    return [CLOSE] + ([QUEUE + idea] if idea else []) + ([DROP] if is_bug(tid) else [])
+
+
+def answer_of(said: str) -> str:
+    """F673: the stored answer a button means ('' when none): old and new button names alike."""
+    s = said.strip().casefold()
+    if s == CLOSE.casefold():
+        return ANSWERS[0]
+    if s.startswith(QUEUE.strip().casefold()) or s == ANSWERS[1].casefold():
+        return ANSWERS[1]
+    return next((a for a in ANSWERS if a.casefold() == s), '')
 
 
 def item_id(tid: str) -> str:
@@ -110,7 +130,7 @@ def summary(o: dict) -> str:
     parts = [] if o['result'] in ('fixed', 'check skipped', 'not reproduced') else [f'Ended {o["result"]}']
     if o['result'] == 'not reproduced':  # F648
         parts.append('bug never reproduced: try the fix')
-    parts += [f'check skipped: {c}' if c else 'a check skipped' for c in o.get('checks') or []]
+    parts += [f'not checked: {c}' if c else 'a check not run' for c in o.get('checks') or []]  # F673
     if o.get('leftover'):
         parts.append(f'left behind: {o["leftover"]}')
     s = '; '.join(parts)
@@ -194,7 +214,7 @@ def detail(c, tid: str) -> str:
         out += ['Journal:'] + [f'  {l}' for l in r['journal']]
     if r.get('link'):
         out.append(f'Journal: {r["link"]}')
-    out.append(f'{r.get("question", "")} [{" / ".join(ANSWERS)}]')
+    out.append(f'{r.get("question", "")} [{" / ".join(buttons(tid, r))}]')
     return '\n'.join(out)
 
 
@@ -258,7 +278,7 @@ def card(c, tid: str) -> dict:
     r = _read(c, tid)
     if not r:
         return {}
-    return {'summary': summary(r), 'said': said(c, tid, r), 'idea': r.get('idea') or '', 'options': list(ANSWERS)}
+    return {'summary': summary(r), 'said': said(c, tid, r), 'idea': r.get('idea') or '', 'options': buttons(tid, r)}
 
 
 def close(oid: str, c=None, answer: str = '') -> str:
@@ -273,7 +293,7 @@ def close(oid: str, c=None, answer: str = '') -> str:
         _file(c, HAND).write_text(json.dumps(r), encoding='utf-8')
         return f'{oid}: closed; its checks are tried'
     queued = []
-    if answer.strip().casefold() == ANSWERS[1].casefold():
+    if answer_of(answer) == ANSWERS[1]:
         try:
             from agent_runner import option_tasks
             root = c.notes(option_tasks.DIR, 'x').parent
