@@ -15,3 +15,4 @@ Failed at first: test_web_device cuts this code and lacked `document`, `store`, 
 **Not verified**
 - No screenshot at 390/1280: Runner Home here serves the main checkout's page, not this branch; the markup is checked by node in tests/test_web_home_allprojects.py.
 - Stop now / Pause all against real runs not pressed (would stop the other agents' runs on this machine).
+- First gate run failed: names SEEN_KEY and needCard clashed with existing ones in the joined page (node checks of cut parts did not see it); renamed, then `node --check` on the whole joined script.
