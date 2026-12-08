@@ -595,6 +595,10 @@ blocks have none and sort first). `[run] needs_order` changes the order:
     [run]
     needs_order = "newest"  # "oldest" first, or "plan": TODO.md's order
 
+Once a day, from `[run] needs_digest` o'clock (default 9; "off" turns it off), the run page shows a digest card first
+under Needs you: how many items, how many older than a week, and those with a recommended answer, with Take all
+recommended (answers each as its own button would) and Close (until the next day). A home screen app with
+notifications on gets the same line as one push. Nothing is answered without that tap.
 ### Tasks waiting on a person
 
 A block whose why starts with a caps label waits on a person, not a task: `CONFIRM:` (check something by
@@ -2270,6 +2274,7 @@ min_free_mem_gb = 4       # under this much memory available: the run's biggest 
 slot_clean = ""           # a project's own clean, run instead of the trim and the full git clean -ffdXq
 command_timeout = 3600    # s the gate, a retest, a hook (join, before_start, on_exit) or `done`'s gate may run: past it, failed
 needs_order = "newest"    # what waits on a person (Needs you): newest first; "oldest" first; "plan": TODO.md's order
+needs_digest = 9          # the hour the daily Needs you digest starts (a card with Take all recommended, one push); "off"
 
 [run.join]                # glob = a command that joins a conflict in that file itself:
 # "data/addresses.txt" = "./tools/join {union} {out}"   # also {ours} {base} {theirs} {file}; exit 0 keeps {out}

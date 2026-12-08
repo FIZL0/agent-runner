@@ -284,6 +284,8 @@ DEFAULTS: dict = {
                                 # `done`'s gate) may run before it is stopped and counts as failed
         'needs_order': 'newest',  # what waits on a person (Needs you): newest first (F663); "oldest" first; "plan":
                                 # the order TODO.md has them in
+        'needs_digest': 9,      # the hour (0-23) the daily Needs you digest starts: a card with Take all
+                                # recommended, and one push; "off": none
     },
     'git': {
         'master_branch': '',    # explicit local branch for tasks and tested merges; empty discovers it as before

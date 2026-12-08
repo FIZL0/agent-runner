@@ -45,7 +45,7 @@ _GROUP_OF: dict[str, str] = {k: g for g, ks in (
                'models.tiers models.local'),
     ('chats', 'run.remote run.remote_slots run.silent run.control run.control_idle run.control_ask ui.chat_quiet run.grill '
               'run.questionnaires run.voice_learn'),
-    ('inbox', 'run.ci_watch run.issues_watch run.issues_trust run.linear_watch run.todo_watch run.todo_watch_trust run.needs_order'),
+    ('inbox', 'run.ci_watch run.issues_watch run.issues_trust run.linear_watch run.todo_watch run.todo_watch_trust run.needs_order run.needs_digest'),
     ('look', 'run.web run.web_port run.web_open run.web_https ui.trusted_networks ui.theme run.auto_upgrade run.install_skill '
              'run.agent run.engine'),
     ('upkeep', 'run.slot_max_gb run.min_free_gb run.main_clean run.proc_max_gb run.min_free_mem_gb run.sparse run.sparse_always '
@@ -110,6 +110,7 @@ HINTS: dict[str, str] = {
     'run.todo_watch': 'TODO comments become tasks',
     'run.todo_watch_trust': 'How a comment is taken',
     'run.needs_order': 'What Needs you shows first',
+    'run.needs_digest': 'Daily Needs you digest from',
     'run.web': 'Serve this page',
     'run.web_port': 'The page’s port',
     'run.web_open': 'Who can reach the page',
@@ -185,6 +186,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'run.questionnaires': ('chats', 'Ask choices on a page', 'A choice is put to you as a page with answers to pick. Off: as a list in text.'),
     'run.voice_learn': ('chats', 'Learn how I word things', 'A chat that had to say something again offers a wording rule to keep. Off: rules are added only when you ask.'),
     'run.needs_order': ('chats', 'Order of Needs you', 'What you see first in Needs you: the oldest, the newest, or the order of the plan.'),
+    'run.needs_digest': ('chats', 'Daily digest from', 'From this hour each day, one line says what waits on you, with one tap to take every recommended answer. Off: none.'),
     # advanced
     'run.slot_max_gb': ('machine', 'Biggest worktree', 'A worktree larger than this loses its oldest build output before its next task. 0: never.'),
     'run.min_free_gb': ('machine', 'Minimum free disk', 'Below this, free worktrees are cleaned and new tasks wait. 0: never.'),

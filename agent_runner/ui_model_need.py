@@ -409,3 +409,31 @@ def answer(tid: str, text: str, button: bool = False, note: str = '') -> dict:  
 
 
 ACTIONS['answer'] = answer
+
+
+# --- F655: the Needs you digest (digest.py): its card in the snapshot, Take all recommended, Close ---------------
+
+_snapshot_digestless = snapshot
+
+
+def snapshot(*a, **kw) -> dict:  # noqa: F811
+    out = _snapshot_digestless(*a, **kw)
+    from agent_runner import digest
+    if got := digest.snapshot_card(out.get('needs') or []):
+        out['needs_digest'] = got
+    return out
+
+
+def digest_take() -> dict:
+    """F655: the digest card's Take all recommended."""
+    from agent_runner import digest
+    return digest.take_all(snapshot().get('needs') or [], ACTIONS['answer'])
+
+
+def digest_close() -> dict:
+    """F655: the digest card's Close, until tomorrow's."""
+    from agent_runner import digest
+    return digest.close()
+
+
+ACTIONS.update({'digest_take': digest_take, 'digest_close': digest_close})

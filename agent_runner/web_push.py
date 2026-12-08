@@ -388,7 +388,10 @@ def watch(pusher: Pusher, snap: Callable[[], str], stopped: threading.Event, eve
             pusher.known = None
             continue
         try:
-            pusher.notice(json.loads(snap()))
+            look = json.loads(snap())
+            pusher.notice(look)
+            from agent_runner import digest
+            digest.tick(pusher.send, look)  # F655: the daily Needs you digest, once a day
         except Exception:  # noqa: BLE001 - a bad look or send tries again next time
             pass
 
