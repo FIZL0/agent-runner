@@ -70,10 +70,18 @@ function conceptFrame(n){
   if(!n.frame)return '';
   const id=esc(n.id), max='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
   const cl=n.url&&/^https?:/.test(n.url)?`<a class="btn cfext" href="${esc(n.url)}" target="_blank" rel="noopener">Open in claude.ai ${I.ext}</a>`:'';
-  /* F557: Full page shows the same copy over the whole screen, an X to close back to the card */
-  const fp=S.framePage===n.id?`<div class="cfpage" role="dialog" aria-modal="true" aria-label="${esc(n.title||n.id)}: its options"><iframe src="${esc(tq(n.frame))}" data-keep="cfpage:${id}" sandbox="allow-scripts" allow="fullscreen; autoplay" allowfullscreen referrerpolicy="no-referrer" title="${esc(n.title||n.id)}: its options, full page"></iframe>${cl}${conceptDownload(n)}<button class="icon cfclose" data-framepageclose aria-label="Close full page" title="Close">${I.x}</button></div>`:'';
+  /* F557: Full page shows the same copy over the whole screen, an X to close back to the card.
+     F682: an inset frame over a dimmed backdrop (.cfback); a tap on the backdrop closes it as the X does */
+  const fp=S.framePage===n.id?`<dialog class="cfpage" aria-label="${esc(n.title||n.id)}: its options"><div class="cfback" data-framepageclose aria-hidden="true"></div><div class="cfbox"><iframe src="${esc(tq(n.frame))}" data-keep="cfpage:${id}" sandbox="allow-scripts" allow="fullscreen; autoplay" allowfullscreen referrerpolicy="no-referrer" title="${esc(n.title||n.id)}: its options, full page"></iframe>${cl}${conceptDownload(n)}<button class="icon cfclose" data-framepageclose aria-label="Close full page" title="Close">${I.x}</button></div></dialog>`:'';
   return `<div class="cframe strip" data-k="cframe:${id}"><iframe src="${esc(tq(n.frame))}" data-keep="cframe:${id}" sandbox="allow-scripts" allow="fullscreen; autoplay" allowfullscreen loading="lazy" referrerpolicy="no-referrer" title="${esc(n.title||n.id)}: its options"></iframe><button class="icon cfmax" data-framepage="${id}" aria-label="Open the options page full screen" title="Full screen">${max}</button>${fp}</div>`}
 function conceptDownload(n){  /* F651: the full page's Download icon, left of its X: saves the options page as a standalone .html (K12-its-title.html) */
   const slug=String(n.title||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60);
   const name=String(n.id||'concept').replace(/[^A-Za-z0-9_-]/g,'')+(slug?'-'+slug:'')+'.html';
   return `<a class="icon cfdl" href="${esc(tq(n.frame))}" download="${esc(name)}" aria-label="Download the options page" title="Download"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></a>`}
+/* F682: the full page is a modal <dialog> in the browser's top layer, so it covers the whole window over the chat,
+   its terminal and the side list, whatever pane draws it. Esc (the dialog's cancel) closes it as its X and backdrop do */
+const cfpageClose=()=>{S.framePage=null;render(true)};
+if(typeof document!=='undefined'&&typeof MutationObserver!=='undefined'){
+  new MutationObserver(()=>{for(const d of document.querySelectorAll('dialog.cfpage:not([open])'))try{d.showModal()}catch(_){d.setAttribute('open','')}}).observe(document.documentElement,{childList:true,subtree:true});
+  document.addEventListener('cancel',e=>{if(e.target.matches&&e.target.matches('dialog.cfpage')){e.preventDefault();cfpageClose()}},true);
+}
