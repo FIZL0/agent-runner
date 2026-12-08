@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: All projects shows each project's newest question's options as buttons, answered in place, and a stuck run (down, failing its gate, idle with tasks queued) on its own card at the top with Restart (F698)
 - Changed: B1023 rest filed as B1037 (B1023)
 - Fixed: on a wide window in the keys layout an open chat no longer shrinks to a thin column (B1035)
 - Fixed: tasks a watcher files are committed through the plan, so merges no longer wait on an uncommitted edit in the main checkout (B1033)
