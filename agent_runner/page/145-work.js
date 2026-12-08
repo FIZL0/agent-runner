@@ -16,13 +16,16 @@ const workIsOpen=k=>{const o=(S.workOpen||{})[k];return o===undefined?!!WORK_OPE
 /* a folded section: its head is a fold, as a row's (S.workOpen[k]) */
 function workFold(k,name,n,h){
   const open=workIsOpen(k);
-  return `<div class="sec" id="work-${esc(k)}"><button class="fold secfold" data-workfold="${esc(k)}" aria-expanded="${open}">${esc(name)}${n?` · ${n}`:''}<span class="chev">${I.chev}</span></button><span class="ln"></span>${k==='upnext'?workAddBtns():''}</div>${k==='upnext'&&typeof goalFormHTML==='function'?goalFormHTML('work'):''}${!open?'':WORK_OPEN[k]?h:foldIn('work:'+k,h)}`;  // the sections open by default draw their rows in place, not in a fold's box: going to the pick mode, a box would leave as a picture over it
+  return `<div class="sec" id="work-${esc(k)}"><button class="fold secfold" data-workfold="${esc(k)}" aria-expanded="${open}">${esc(name)}${n?` · ${n}`:''}<span class="chev">${I.chev}</span></button><span class="ln"></span></div>${!open?'':WORK_OPEN[k]?h:foldIn('work:'+k,h)}`;  // the sections open by default draw their rows in place, not in a fold's box: going to the pick mode, a box would leave as a picture over it
 }
-/* F621: Up next's head ends with + Task and + Goal; they stand beside the fold, so a tap on them folds nothing */
-const workAddBtns=()=>`<span class="secadd"><button class="chip" data-about="new">${I.plus}Task</button><button class="chip" data-goal="open">${I.plus}Goal</button></span>`;
 /* F686 (concept K44, option B): Work stands for Running now, Up next and Done: one section shows at a time, picked
    with its pill; Goals has its own row. The run's bar stays on top, so Lazyrunner's run keys keep working */
-const WORK_ELSEWHERE=['goals'];
+const WORK_ELSEWHERE=['goals','scheduled','parked','landed'];
+/* F691 (concept K46, option C): the right-hand column (workside) holds, after Goals and Watchers, these sections: on a
+   phone it stands on top, in the one column */
+const WORK_RAIL=['scheduled','landed','parked'];
+/* F691: Work's row of add buttons, under the run bar; the goal and watcher text boxes open under it */
+const workAddRow=()=>`<div class="chips workadds" role="group" aria-label="Add"><button class="chip" data-about="new">${I.plus}Task</button><button class="chip" data-about="newconcept">${I.plus}Concept</button><button class="chip" data-watch="open">${I.plus}Watcher</button><button class="chip" data-goal="open">${I.plus}Goal</button></div>${typeof goalFormHTML==='function'?goalFormHTML('work'):''}${typeof watcherFormHTML==='function'?watcherFormHTML():''}`;
 /* F686: Done shows the last DONE_LAST tasks that landed, and a link to all of them */
 const DONE_LAST=3;
 function workHTML(qs,pk,sh,shOb){
@@ -33,16 +36,17 @@ function workHTML(qs,pk,sh,shOb){
   const meters=use.length?card(use.map(u=>meterHTML({name:u.name,pct:u.pct,said:u.pct+'%'})).join(''),'','data-k="usage"'):'';
   const parked=pk.length||sh.length||shOb?pk.map(q=>parkedCard(q)).join('')+shOb+sh.map(q=>shelvedCard(q)).join(''):'';
   const prs=S.snap.prs||[];  // BUG3: no Releases section: release cards stand in Up next, in queue order
-  const secs=[['now','Running',badge?badge+' slots':ws.length,(nowRows?card(nowRows,'','data-k="working"'):emptyCard('No agent is working.'))+(prs.length?card(prs.map(prRow).join(''),'','data-k="prs"'):'')],
+  const all=[['now','Running',badge?badge+' slots':ws.length,(nowRows?card(nowRows,'','data-k="working"'):emptyCard('No agent is working.'))+(prs.length?card(prs.map(prRow).join(''),'','data-k="prs"'):'')],
     ['upnext','Up next',up.length,up.length?up.map(queueCard).join(''):emptyCard('The queue is empty.'),newReleaseCard(),obCards(x=>obActs(x,'queue')||(x.grip||x.waitset)&&x.state==='failed')],
     typeof goalRows==='function'&&(gs=>gs.length&&['goals','Goals',gs.length,card(gs.map(goalRow).join(''),'','data-k="goals"')])(goalRows()),  // F621
     typeof scheduledCard==='function'&&(S.snap.scheduled||[]).length&&(sr=>['scheduled','Scheduled',sr.length,scheduledCard(sr)||emptyCard('Nothing is scheduled.')])(scheduledRows()),  // F595
     ['parked','On hold',pk.length+sh.length,parked||emptyCard('Nothing is on hold.')],
-    ['landed','Done',land.length,last.length?card(last.map(x=>histRow(x,'landed')).join(''),'','data-k="landed"')+(land.length>DONE_LAST?`<button class="chip" data-view="history">Show all done</button>`:''):emptyCard('Nothing has landed yet.')]].filter(Boolean).filter(s=>!WORK_ELSEWHERE.includes(s[0]));
+    ['landed','Done',land.length,last.length?card(last.map(x=>histRow(x,'landed')).join(''),'','data-k="landed"')+(land.length>DONE_LAST?`<button class="chip" data-view="history">Show all done</button>`:''):emptyCard('Nothing has landed yet.')]].filter(Boolean), secs=all.filter(s=>!WORK_ELSEWHERE.includes(s[0]));
+  const rail=WORK_RAIL.map(k=>all.find(s=>s[0]===k)).filter(Boolean).map(([k,name,n,h])=>k==='scheduled'?`<div class="sec" id="workside-scheduled">${esc(name)} · ${n}<span class="ln"></span></div>${h}`:workFold('side'+k,name,n,h)).join('');  // F691: Scheduled open, Done and On hold folded under it
   const cur=secs.some(x=>x[0]===S.workJump)?S.workJump:nowRows?'now':'upnext';  // not kept: with none picked it follows whether an agent works
   const jump=jumpBarHTML('work',secs.map(([k,name,n])=>[k,k==='now'&&badge?`${name} ${badge}`:name]),cur);  // the shown section's pill is marked (aria-current)
-  const side=typeof workSideHTML==='function'?workSideHTML():'';  // F690: Goals, then Watchers: top right on wide screens, on top on a phone
-  return `${ttydLine()}${controlsCard()}${meters}
+  const side=typeof workSideHTML==='function'?workSideHTML(rail):'';  // F690: Goals, then Watchers: top right on wide screens, on top on a phone; F691: then the rail's sections
+  return `${ttydLine()}${controlsCard()}${meters}${workAddRow()}
     <div class="workmain">${side}<div class="worksecs">${jump}${secs.filter(x=>x[0]===cur).map(([k,name,n,h,before,after])=>`${before||''}${workFold(k,k==='now'?'Running now':name,n,h)}${after||''}`).join('')}</div></div>`;
 }
 document.addEventListener('click',e=>{

@@ -64,13 +64,14 @@ def test_work_side_f690() -> None:
     if not shutil.which('node'):
         print('  (no node here: not run)')
         return
-    fn = re.search(r'function workSideHTML\(\)\{.*?\n\}\n', js_src, re.S).group(0)
+    fn = re.search(r"function workSideHTML\(more=''\)\{.*?\n\}\n", js_src, re.S).group(0)
     stub = ("const esc=s=>String(s);const card=(h,c,a)=>`<div class=\"card\" ${a}>${h}</div>`;"
             "let G=[],WS=[];const goalRows=()=>G,watcherRows=()=>WS,goalRow=g=>`<g>${g.t}</g>`,watcherRow=w=>`<w>${w.text}</w>`;")
-    js = stub + fn + ("const a=workSideHTML();G=[{t:'g1'}];const b=workSideHTML();WS=[{text:'w1'}];const c=workSideHTML();G=[];const d=workSideHTML();"
-                      "console.log(JSON.stringify([a,b,c,d]))")
+    js = stub + fn + ("const a=workSideHTML();G=[{t:'g1'}];const b=workSideHTML();WS=[{text:'w1'}];const c=workSideHTML();G=[];const d=workSideHTML();const e=workSideHTML('<r>');"
+                      "console.log(JSON.stringify([a,b,c,d,e]))")
     r = subprocess.run(['node', '-e', js], capture_output=True, text=True, timeout=60)
-    a, b, c, d = json.loads(r.stdout)
+    a, b, c, d, e = json.loads(r.stdout)
+    check(e.startswith('<aside') and '<r>' in e, 'F691: the rail sections alone still draw the column')
     eq(a, '', 'nothing when no goals and no watchers')
     check('Goals · 1' in b and 'Watchers ·' not in b, 'Goals alone')
     check(c.index('Goals · 1') < c.index('Watchers · 1') and '<w>w1</w>' in c, 'Goals, then Watchers')
