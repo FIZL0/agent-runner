@@ -1,9 +1,12 @@
-# F666 Settings: Behaviour tab (blocked on F665)
+# F666 Settings: Behaviour section
 
-Next: once F665 lands ([run] mode in config.py and the settings snapshot), build the tab as a numbered page part (e.g. agent_runner/page/124-settings-behaviour.js; page parts are JS/CSS joined by number, a `page/settings.py` would never be served) and its test tests/test_page_settings.py.
+Built after F665 landed ([run] mode with its presets, in the settings snapshot).
 
-What I found: `[run] mode` is today in config.REMOVED ("a run never starts two tasks on the same files (0.32.0)"), so a picker writing it now is ignored and reported as removed, and the mode is not in the settings snapshot the page draws from. F665 (open) adds the mode and its preset; this task's check ("the picker writes [run] mode") cannot pass before it.
+- `agent_runner/page/124-settings-behaviour.js` (new page part; the brief's `page/settings.py` would never be served, the page is joined from numbered JS/CSS parts): `behaviourHTML()` draws the mode picker (Rapid / Careful / Production) and the rows of run.test, affected_tests, test_since, review, review_min_lines, approve, git.push_merge (the key lives in [git]) and models.sizes, each tagged "set by hand" when its source is not the default. `saveMode()` drafts [run] mode on the tab in view and saves at once (like the asked settings' answers).
+- `120-settings.js`: Behaviour is the first section of the jump bar; its keys are filtered out of the other groups so no row is drawn twice. `183-click.js`: `[data-setmode]`.
+- Decided: a section in the jump bar rather than a third top tab, since the top tabs are which file saves (This machine / This project); a "tab" for content fits the jump bar's sections.
+- `tests/test_page_settings.py`: draws Settings in node, checks the section, picker, marks, no duplicates, the drafted save, and that a save writes `mode = "production"` to runner.toml.
 
-Nothing built.
+Failed first: test stub `card` dropped the data-k attribute; `setField` from the eval scope was not visible in the stub.
 
-**Not verified**: none (nothing built).
+**Not verified**: the look at 390px/dark (run shot needs a live run page with settings loaded; the node render covers the markup only).

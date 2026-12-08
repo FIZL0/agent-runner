@@ -245,7 +245,7 @@ function settingsHTML(){
   const kinds=all.find(k=>settingId(k)==='models.kinds'), kr=kinds?rows.map(g=>kindsRow(g,kinds)).join(''):'';
   const mine=g=>tab==='project'||g[2]!=='file';  // F462: the Project file's rows are runner.toml's only
   const groups=(ks,o,w)=>d.groups.filter(g=>(!w||g[2]===w)&&mine(g)).map(g=>setGroup(d,g,ks.filter(k=>k.group===g[0]),o)).join('');
-  const seen=draftedAll(all), shown=all.filter(k=>settingShows(k,seen)), unknown=d.unknown.filter(u=>u.side===tab);
+  const seen=draftedAll(all);let shown=all.filter(k=>settingShows(k,seen)), unknown=d.unknown.filter(u=>u.side===tab);
   let body;
   if(q||S.setChanged){
     const ks=(S.setChanged?changed:all).filter(k=>settingHit(k,q)), un=S.setChanged?unknown.filter(u=>!q||`${u.table} ${u.key} ${u.value}`.toLowerCase().includes(q)):[];
@@ -253,7 +253,8 @@ function settingsHTML(){
     body=(groups(ks,{reset:S.setChanged,kinds:kh})||emptyCard(q?'No setting matches.':tab==='device'?'Local has no values of its own.':tab==='machine'?'This machine has no values of its own.':'Nothing is changed from its default.'))
       +(un.length?`<div class="sec">Ignored or moved<span class="ln"></span></div>${card(un.map(u=>`<div class="srow" data-k="unk:${esc(u.side+u.table+u.key)}"><div class="row"><span class="grow setkey">${u.table?`[${esc(u.table)}] `:''}${u.key?`${esc(u.key)} = `:''}${esc(u.value)}</span><span class="tag warn">ignored or moved</span></div><div class="small">${esc(u.file)}: ${esc(u.why)}</div></div>`).join(''))}`:'');
   }else{
-    const secs=[...d.groups.filter(g=>g[2]==='page').map(g=>[g[0],g[1],setGroup(d,g,shown.filter(k=>k.group===g[0]),{kinds:g[0]==='models'?kr:''})]),
+    if(typeof behaviourOwn==='function')shown=shown.filter(k=>!behaviourOwn(settingId(k)));  // F666: in Behaviour
+    const secs=[['behaviour','Behaviour',typeof behaviourHTML==='function'?behaviourHTML(all):''],...d.groups.filter(g=>g[2]==='page').map(g=>[g[0],g[1],setGroup(d,g,shown.filter(k=>k.group===g[0]),{kinds:g[0]==='models'?kr:''})]),
       ['access','Devices and access',(h=>h&&`<div class="sec">Devices and access<span class="ln"></span></div>${h}`)((typeof planShareHTML==='function'?planShareHTML():'')+(typeof pushHTML==='function'?pushHTML():'')+(typeof passkeyHTML==='function'?passkeyHTML():'')+(typeof accessHTML==='function'?accessHTML():''))],
       ['upkeep','Upkeep',setFold('advanced','Upkeep','disk, memory, merges, audits',()=>groups(shown,{},'advanced'))],
       ['file','Project file',tab==='project'?setFold('file','Project file','commands, folders, patterns, rules',()=>groups(shown,{},'file')):'']].filter(s=>s[2]);
