@@ -29,7 +29,7 @@ def snapshot() -> dict:
 STUB = """<script>
 const FAKE = JSON.parse(document.currentScript.dataset.snap), posts = []; let refuse = '';
 window.fetch = async (u, o) => {
-  if (String(u).includes('act') && o && o.body) { const b = JSON.parse(o.body); posts.push([b.name, b.args]); const j = refuse ? {ok: false, out: refuse} : {ok: true, out: 'said'}; return {ok: true, status: 200, json: async () => j} }
+  if (String(u).includes('act') && o && o.body) { const b = JSON.parse(o.body); if (!/_list$/.test(b.name)) posts.push([b.name, b.args]); const j = refuse ? {ok: false, out: refuse} : {ok: true, out: 'said'}; return {ok: true, status: 200, json: async () => j} }
   if (String(u).includes('snapshot')) return {ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(FAKE))};
   return new Promise(() => {}) };
 window.EventSource = class { addEventListener() {} close() {} };
