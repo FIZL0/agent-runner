@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the pull-to-refresh spinner spins until the page reloads, and the Refresh/Reload buttons show the same spinner (B1013)
 ## 0.107.0 (2026-12-08)
 
 - Added: Settings opens with a Behaviour section: pick Rapid, Careful or Production and see the settings it changes, those set by hand marked (F666)

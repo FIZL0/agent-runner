@@ -994,5 +994,68 @@ def test_concept_as_need_f197b(tmp: Path) -> None:
     eq(got[2], '', 'a concept with no Needs you item keeps its old row')
 
 
+SPIN_DRIVER = r"""
+const fs = require('fs'), out = [];
+const el = () => { const e = {cls: new Set(), style: {setProperty(k, v) { this[k] = v }}, kids: [], textContent: '', attrs: {},
+  classList: {add: (...c) => c.forEach(x => e.cls.add(x)), remove: (...c) => c.forEach(x => e.cls.delete(x)),
+    toggle: (c, on) => on ? e.cls.add(c) : e.cls.delete(c), contains: c => e.cls.has(c)},
+  setAttribute(k, v) { e.attrs[k] = v }, getBoundingClientRect: () => ({left: 0, top: 0, width: 300, height: 600}),
+  set innerHTML(h) { e.kids = [el(), el()] }, get firstElementChild() { return e.kids[0] }, get lastElementChild() { return e.kids[1] },
+  remove() { e.gone = true }, offsetWidth: 36}; return e };
+let later = [], refreshes = 0, held = false;
+global.document = {addEventListener() {}, createElement: el, body: {append() {}}, querySelector: () => null};
+global.window = global; global.S = {}; global.PD = {}; global.noClick = false; global.DR = null;
+const els = {cview: Object.assign(el(), {hidden: true}), body: el()}; els.body.closest = () => els.body;
+global.$ = id => els[id] || (els[id] = el());
+global.setTimeout = f => later.push(f); global.requestAnimationFrame = f => later.push(f);
+global.calm = () => false; global.getComputedStyle = () => ({transform: 'none', opacity: '1'});
+global.newsRefresh = () => { refreshes++; return !held };
+global.springFrames = (a, b) => [a, b]; global.shiftOf = () => ({m42: 0});
+const PULL_AT = 70, pullAt = dy => dy;
+eval(fs.readFileSync(process.argv[2], 'utf8') + ';global.T={pullPane,pullStart,pullMove,pullEnd,refreshSpin:typeof refreshSpin==="function"?refreshSpin:null,get PULL(){return PULL},set PULL(v){PULL=v}}');
+const flush = () => { for (let i = 0; i < 5 && later.length; i++) { const l = later; later = []; l.forEach(f => f()) } };
+// a pull past PULL_AT, let go
+T.pullPane(els.body, []); const w = {pull: els.body, d: 0}; T.pullStart(w); T.pullMove(w, 100);
+const i = T.PULL.firstElementChild, inl = i.style.transform;
+T.pullEnd(w, true);
+out.push({path: 'pull', moved: inl || '', go: T.PULL.cls.has('go'), inline: i.style.transform || '', at: i.style['--at'] || '', before: refreshes});
+flush(); out.push({path: 'pull', after: refreshes, go: T.PULL.cls.has('go')});
+// the Refresh button
+T.PULL = null; refreshes = 0;
+if (T.refreshSpin) { T.refreshSpin(); const p = T.PULL;
+  out.push({path: 'button', go: !!p && p.cls.has('go'), before: refreshes, inline: p ? p.firstElementChild.style.transform || '' : 'none'});
+  flush(); out.push({path: 'button', after: refreshes});
+  held = true; T.PULL = null; T.refreshSpin(); const q = T.PULL; flush(); out.push({path: 'held', go: q.cls.has('go')}) }
+else out.push({path: 'button', missing: true});
+console.log(JSON.stringify(out));
+"""
+
+
+def test_refresh_spin_b1013(tmp: Path):
+    print('B1013: pull to refresh and the Refresh button show one spinner that spins until the reload')
+    page = Path(__file__).resolve().parent.parent / 'agent_runner' / 'page'
+    drv = tmp / 'spin.js'
+    drv.write_text(SPIN_DRIVER)
+    r = subprocess.run(['node', str(drv), str(page / '186-swipe.js')], capture_output=True, text=True, timeout=60)
+    check(r.returncode == 0, 'the driver runs', r.stderr[-800:])
+    if r.returncode:
+        return
+    o = json.loads(r.stdout)
+    check(o[0]['moved'].startswith('rotate'), 'the ring turns with the finger', o[0])
+    check(o[0]['go'] and o[0]['inline'] == '', 'let go: it spins, with no inline rotate left to fight the keyframes', o[0])
+    check(o[0]['at'] == '40deg', 'the spin goes on from the angle the finger left', o[0])
+    check(o[0]['before'] == 0 and o[1]['after'] == 1 and o[1]['go'], 'the reload starts once the spinner is drawn, and it spins on', o)
+    check(not o[2].get('missing'), 'the Refresh button has the same spinner (refreshSpin)', o[2])
+    if o[2].get('missing'):
+        return
+    check(o[2]['go'] and o[2]['before'] == 0 and o[3]['after'] == 1, 'the button: spins, then reloads', o[2:4])
+    check(not o[4]['go'], 'a held refresh does not leave the spinner spinning', o[4])
+    css = (page / '010-shared.css').read_text()
+    check('.pull.go i{' in css and 'border-top-color:currentColor' in css.split('.pull.go i{')[1].split('}')[0], 'spinning, the ring has one clear coloured arc', css[-900:])
+    check('animation:none!important' in (page / '150-shared.css').read_text(), 'reduced motion: a still ring')
+    click = (page / '183-click.js').read_text()
+    check("q('[data-newsrefresh]')){refreshSpin()" in click, 'Refresh/Reload buttons use refreshSpin')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_real_action), in_tmp(test_no_run_f402c1), in_tmp(test_split_b811b), in_tmp(test_run_controls), in_tmp(test_row_actions), in_tmp(test_start), in_tmp(test_diff), in_tmp(test_parked), in_tmp(test_shelved_f184), in_tmp(test_concepts_view), in_tmp(test_release_row_f131), in_tmp(test_new_drop_release_f186), in_tmp(test_manage_releases_f193), in_tmp(test_task_text_f85), in_tmp(test_need_heading_b793a), in_tmp(test_run_card_b763a), in_tmp(test_search_f212), in_tmp(test_plan_lists_f426b), in_tmp(test_release_waits_b825), in_tmp(test_release_height_b825), in_tmp(test_concept_as_need_f197b), in_tmp(test_concept_full_page_f557), in_tmp(test_decide_page_framed_f670), in_tmp(test_concept_page_overlay_f682)]))
+    raise SystemExit(report([in_tmp(test_real_action), in_tmp(test_no_run_f402c1), in_tmp(test_split_b811b), in_tmp(test_run_controls), in_tmp(test_row_actions), in_tmp(test_start), in_tmp(test_diff), in_tmp(test_parked), in_tmp(test_shelved_f184), in_tmp(test_concepts_view), in_tmp(test_release_row_f131), in_tmp(test_new_drop_release_f186), in_tmp(test_manage_releases_f193), in_tmp(test_task_text_f85), in_tmp(test_need_heading_b793a), in_tmp(test_run_card_b763a), in_tmp(test_search_f212), in_tmp(test_plan_lists_f426b), in_tmp(test_release_waits_b825), in_tmp(test_release_height_b825), in_tmp(test_concept_as_need_f197b), in_tmp(test_concept_full_page_f557), in_tmp(test_decide_page_framed_f670), in_tmp(test_concept_page_overlay_f682), in_tmp(test_refresh_spin_b1013)]))
