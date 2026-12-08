@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a daily Needs you digest: a card with Take all recommended and one push a day ([run] needs_digest) (F655)
 - Added: Work's right-hand column holds Scheduled, with Done and On hold folded under it, plus a row of add buttons: + Task, + Concept, + Watcher, + Goal (F691)
 - Changed: done takes the spec review's outcome as --review nothing|skipped|fixed:<what>|filed:<IDs> and refuses a missing or malformed one (F675)
 - Fixed: a concept card offered a page heading ('What each does') as an option; options now come from the page's lettered captions (B1032)
