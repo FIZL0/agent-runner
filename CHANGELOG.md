@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: done reports how a task ended with flags (--result, --skipped-check/--by, --leftover, --filed, --next, --did, --reproduced) instead of commit-message lines; by-hand checks gather on one 'Try these by hand' item (F674)
 - Changed: the concept full page opens over the whole window in an inset frame on a dimmed backdrop; a tap outside closes it (F682)
 - Fixed: the default release brief no longer points other projects at agent-runner's docs/SETUP.md (B1031)
 - Changed: `plan add --ui` / `plan edit --ui|--no-ui` mark a task that changes the interface; the runner no longer guesses it from the task's words (F677)
