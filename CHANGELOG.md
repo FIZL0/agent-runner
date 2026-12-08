@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the Work page on a wide screen shows Up next under Running now, waiting tasks included, and 'Nothing queued.' when empty (B1036)
 - Fixed: an old chat opened for the first time no longer shifts when its Tasks card arrives (B1037)
 - Added: All projects shows each project's newest question's options as buttons, answered in place, and a stuck run (down, failing its gate, idle with tasks queued) on its own card at the top with Restart (F698)
 - Fixed: `run plan brief` inside a task worktree finds a task its stale plan copy lacks, from the main checkout's plan (B1038)
