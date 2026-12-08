@@ -39,6 +39,11 @@ try:
     eq((len(snap['needs']), len(snap['sessions']), len(snap['concepts'])),
        (len(fx['needs']), len(fx['sessions']), len(fx['concepts'])), 'its Needs you, chats and concept too')
     eq(snap['page'], lab.W.PAGE_PRINT, 'the snapshot names the page served, so the page does not reload for it')
+    try:
+        goals = json.loads(get(f'{base}/goals?t={lab.TOKEN}'))
+    except Exception as e:  # B1042: it raised AttributeError (no run state) and the request failed
+        goals = repr(e)
+    eq(goals.get('goals') if isinstance(goals, dict) else goals, [], 'B1042: the goals request serves an empty list')
     frame = get(f'{base}/lab')
     for w in ('phone', 'tablet', 'wide'):
         check(f'data-w="{w}"' in frame, f'the width switch has {w}')
