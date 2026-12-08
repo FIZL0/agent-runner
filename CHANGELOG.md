@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: cli and cost import from the real modules instead of runner.py (C82)
 - Added: tools/lab.py serves the real run page on a saved busy example run, with phone/tablet/wide widths and reload on page changes (F704a)
 - Added: a headless check that an old chat's history swaps in over the session with no line moving, at 600 and 1280 wide (B1039)
 - Added: Work page on a wide screen is a dashboard: Running and Up next, Goals with progress and Watchers in columns, then Done, Needs you and On hold with Show all and a search; folds are remembered (F696)
