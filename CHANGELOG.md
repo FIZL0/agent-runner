@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: on a wide screen an open chat shows the chats list in a column beside it; phones stay one column (F695)
 - Added: Needs you on a wide screen shows the list on the left and the open item on the right (F692)
 - Fixed: an opened chat's words no longer move down when its task card minimizes by itself (B1024)
 - Added: first setup asks what the repo is for (Rapid, Careful, Production), writes [run] mode and offers its recommended settings with a why each; the Behaviour tab shows them again on a mode change (F667)
