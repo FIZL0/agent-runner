@@ -144,7 +144,7 @@ def main(argv: list[str] | None = None) -> int:
         print(why, file=sys.stderr)
         return 2
     if a.review:  # F675: the line PR mode and History read, written by done
-        a.message = a.message.rstrip() + '\n\n' + review_line(a.review)
+        a.message = re.sub(r'(?m)^review:.*\n?', '', a.message).rstrip() + '\n\n' + review_line(a.review)
     if why := until_refusal(a, c):  # F427b
         print(why, file=sys.stderr)
         return 2

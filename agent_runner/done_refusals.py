@@ -84,7 +84,7 @@ def review_line(value: str | None) -> str | None:
     if v == 'skipped':
         return 'review: skipped (small)'
     m = re.fullmatch(r'(?:fixed:\s*(?P<fx>[^;]*[^;\s])\s*)?(?:;?\s*filed:\s*(?P<fl>[A-Za-z]+\d+[a-z]*(?:\s*,\s*[A-Za-z]+\d+[a-z]*)*))?', v)
-    if not v or not m or not (m['fx'] or m['fl']) or (m['fx'] and m['fl'] and ';' not in v):
+    if not v or not m or v.startswith(';') or not (m['fx'] or m['fl']) or (m['fx'] and m['fl'] and ';' not in v):
         return None
     parts = ([f'fixed {m["fx"]}'] if m['fx'] else []) + ([f'filed {m["fl"]}'] if m['fl'] else [])
     return 'review: ' + '; '.join(parts)

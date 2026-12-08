@@ -15,7 +15,7 @@ def main() -> None:
     eq(D.review_line('fixed:the empty case'), 'review: fixed the empty case', 'fixed')
     eq(D.review_line('filed:B12,F13'), 'review: filed B12,F13', 'filed')
     eq(D.review_line('fixed:a label;filed:B12'), 'review: fixed a label; filed B12', 'fixed and filed')
-    for bad in ('', 'none', 'fixed:', 'filed:', 'filed:not an id', 'review: nothing', 'skipped (small)'):
+    for bad in ('', 'none', 'fixed:', 'filed:', 'filed:not an id', 'review: nothing', 'skipped (small)', ';filed:B12'):
         eq(D.review_line(bad), None, f'malformed {bad!r}')
     a = NS(id='F1', review=None, blocked=None)
     why = D.review_refusal(a, needed=True) or ''
