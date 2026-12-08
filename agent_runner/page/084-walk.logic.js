@@ -102,3 +102,25 @@ function playHTML(p){
   const end=p.over?`<div class="small" data-k="playend">That was a recording: no agent ran. Start run now starts a real run, on your own Claude usage.</div>`:'';
   return `<div class="card walkplay" data-k="play" data-playat="start"><div class="row"><div class="grow"><b>Example run</b> <span class="small">playback · no usage · ${mm(p.t)}</span></div><button class="btn" data-play="${p.over?'close':'stop'}">${p.over?'Close':'Stop'}</button></div>${rows}${asks}${end}</div>`;
 }
+/* F667: the mode a repo is for, asked once at its first setup (walk.py asks it in a terminal) and again when the
+   Behaviour tab's mode changes: what each mode is for, and the settings it recommends, each with a one-line why. Plain
+   JSON (walk.py reads it too). A key set by hand keeps its own value over these */
+const WALK_MODES=
+[
+ {"mode": "rapid", "name": "Rapid", "for": "prototyping",
+  "keys": [{"key": "run.review_min_lines", "value": 200, "why": "Small changes land without a review, so ideas move fast."},
+           {"key": "models.sizes", "value": {"simple": "sonnet"}, "why": "Simple tasks run on a cheaper, faster model."}]},
+ {"mode": "careful", "name": "Careful", "for": "everyday work",
+  "keys": []},
+ {"mode": "production", "name": "Production", "for": "shipped code",
+  "keys": [{"key": "run.approve", "value": true, "why": "You review changes by hand before any push."},
+           {"key": "run.review_min_lines", "value": 0, "why": "Every change gets a review, however small."},
+           {"key": "run.test_since", "value": "", "why": "Every merge runs the whole test gate, not just what changed."}]}
+]
+;
+/* the recommended settings of mode m: [{key, value, why, own}], own when the key is set by hand (it stays). hand: the
+   keys set by hand */
+function modeOffer(m,hand){
+  const x=WALK_MODES.find(o=>o.mode===m);if(!x)return [];
+  return x.keys.map(k=>({...k,own:(hand||[]).includes(k.key)}));
+}

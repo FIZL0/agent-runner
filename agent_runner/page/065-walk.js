@@ -108,3 +108,11 @@ document.addEventListener('click',e=>{
   if(a&&PL.on&&!PL.ans){PL.ans={at:(Date.now()-PL.t0)/1000,pick:a.dataset.playanswer};walkDraw();return}
   if(e.target.closest&&e.target.closest('[data-play]'))playEnd();
 },true);
+/* F667: after the mode changes on the Behaviour tab, the settings that mode recommends, each with its why; a key set by
+   hand below stays as it is. OK closes it (data-modeoffer) */
+function modeOfferHTML(m,all){
+  const hand=(all||[]).filter(k=>k.source&&k.source!=='default').map(k=>settingId(k));
+  const x=WALK_MODES.find(o=>o.mode===m);if(!x)return '';
+  const rows=modeOffer(m,hand).map(k=>`<div class="small" data-k="modeoffer:${esc(k.key)}"><b>${esc(k.key)} = ${esc(JSON.stringify(k.value))}</b>: ${esc(k.why)}${k.own?' <span class="tag">set by hand: stays</span>':''}</div>`).join('');
+  return `<div class="srow" data-k="modeoffer"><div><b>${esc(x.name)}</b> <span class="small">for ${esc(x.for)}</span></div>${rows||'<div class="small">It recommends the defaults: nothing to change.</div>'}<div class="small">Change any of them in its row below.</div><div class="btns"><button class="btn" data-modeoffer>OK</button></div></div>`;
+}
