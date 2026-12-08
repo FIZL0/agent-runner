@@ -20,7 +20,10 @@ def test_order() -> None:
     eq(at, sorted(at), 'in timeline order')
     check(body.index('controlsCard()') < body.index('<div class="worksecs">'), 'the run first')
     check("['plan','Work']" in NAVJS and "const NAV_TOP=['home','needs','plan','goals','concepts']" in NAVJS, 'F686: Work stands for Running now, Up next and Done in the sidebar')
-    check("const WORK_ELSEWHERE=['goals']" in WORK, 'F686: Goals has its own row')
+    check("const WORK_ELSEWHERE=['goals','scheduled','parked','landed']" in WORK and "const WORK_RAIL=['scheduled','landed','parked']" in WORK, 'F691: Goals has its own row; Scheduled, Done and On hold stand in the right-hand column')
+    adds = WORK[WORK.index('const workAddRow'):]
+    adds = adds[:adds.index('\n')]
+    check(all(s in adds for s in ('data-about="new"', 'data-about="newconcept"', 'data-watch="open"', 'data-goal="open"')), 'F691: the add row: Task, Concept, Watcher, Goal')
     check("secs.filter(x=>x[0]===cur)" in body and 'last=land.slice(0,DONE_LAST)' in body and 'data-view="history">Show all done' in body,
           'F686: one section at a time; Done shows the last three and a link to all')
 

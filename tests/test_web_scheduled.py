@@ -46,7 +46,7 @@ DRIVER = r"""<script>
     fresh(); goView('home'); await wait();
     out.home = [rows(), one('[data-k="schedwhen:R20"]').textContent, $$('[data-k="sched:R20"] .btn').map(b => b.textContent.trim())];
     out.fit = [document.getElementById('body').scrollWidth <= document.getElementById('body').clientWidth, $$('[data-k^="sched:"] .btn').every(b => b.offsetHeight >= 44)];
-    goView('plan'); S.workJump = 'scheduled'; render(true); await wait(); out.plan = [rows(), !!document.getElementById('work-scheduled')];
+    goView('plan'); S.workJump = 'scheduled'; render(true); await wait(); out.plan = [rows(), !!document.querySelector('.workrail #workside-scheduled')];  // F691: in Work's right-hand column
     btn('R20', 'open').click(); await wait(); const i = one('[data-scheddate="R20"]'); out.picker = [!!i, i && i.value];
     i.value = '2099-12-20'; btn('R20', 'save').click(); await wait(100); out.dated = [posts.pop(), rows()];
     FAKE.scheduled[1].date = '2099-12-20'; fresh(); await wait(); out.back = rows();
@@ -104,7 +104,7 @@ def test_page(tmp: Path) -> None:
         return
     eq(o['home'], [['R20', 'F7'], 'Thu Dec 3 · in 3 days', ['Start now', 'Change date', 'Drop']], 'Home: soonest first, title and plain date, the three buttons')
     eq(o['fit'], [True, True], 'at 390px nothing goes sideways and fingers fit')
-    eq(o['plan'], [['R20', 'F7'], True], 'Plan has its own Scheduled section')
+    eq(o['plan'], [['R20', 'F7'], True], 'Plan has its own Scheduled section (F691: in the right-hand column)')
     eq(o['picker'], [True, '2099-12-03'], 'Change date opens a date picker on its date')
     eq(o['dated'], [['scheduled_date', {'tid': 'R20', 'date': '2099-12-20'}], ['F7']], 'Save sends the date; the row waits for the snapshot')
     eq(o["back"], ["F7", "R20"], 'the snapshot with the new date draws it again')

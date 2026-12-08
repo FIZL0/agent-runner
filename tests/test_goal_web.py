@@ -70,17 +70,14 @@ check(home.index('goalFormHTML') < home.index('goalHTML'), 'goal box under the c
 check(full.index('needsSec') < full.index('goalHTML'), 'goals listed after Needs you (F669: Needs you first)')
 check('data-goal="open"' not in js[js.index('function goalHTML'):js.index('function goalsHTML')], 'no big Goal button in the list')
 work = (page / '145-work.js').read_text()
-head = work[work.index('const workAddBtns'):]
+head = work[work.index('const workAddRow'):]
 head = head[:head.index('\n')]
-check('data-about="new"' in head and 'data-goal="open"' in head and 'data-workfold' not in head, 'Up next head: + Task, + Goal, outside the fold')
-fold = work[work.index('function workFold'):]
-fold = fold[:fold.index('\n}')]
-check(fold.index('</button>') < fold.index('workAddBtns()') and "k==='upnext'" in fold, 'buttons after the fold button, Up next only')
+check('data-about="new"' in head and 'data-goal="open"' in head and 'data-workfold' not in head and "goalFormHTML('work')" in head, 'F691: the Work add row: + Task, + Goal, outside any fold, the goal box under it')
 check('goals:1' in work and "['goals','Goals',gs.length,card(gs.map(goalRow)" in work, 'Work: Goals section, open by default, rows by goalRow')
 GOAL_DRIVER = r"""<script>(async()=>{const out={},wait=ms=>new Promise(r=>setTimeout(r,ms||50));try{
 takeSnap(JSON.parse(JSON.stringify(FAKE)));
 for(const v of ['home','plan']){S.thread=null;S.view=v;render(true);await wait(200);
-  const b=v==='home'?document.querySelector('.homechips [data-goal="open"]'):document.querySelector('.secadd [data-goal="open"]');
+  const b=v==='home'?document.querySelector('.homechips [data-goal="open"]'):document.querySelector('.workadds [data-goal="open"]');
   if(!b){out[v]={missing:true};continue}
   const fold=document.querySelector('[data-workfold="upnext"]'), was=fold&&fold.getAttribute('aria-expanded');
   b.click();await wait();let t=document.querySelector('[data-goaltext]');

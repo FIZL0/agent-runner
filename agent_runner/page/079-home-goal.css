@@ -10,10 +10,12 @@
 .goalrow .lrow{display:flex;min-width:0;overflow:hidden}
 .goalrow .lrow .ell{min-width:0;flex:1 1 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* F690: Work's Goals and Watchers panel: on top on a phone; on wide screens a column at the top right beside the sections */
-.workside>*+*{margin-top:12px}
+.workside>*+*,.workrail>*+*{margin-top:12px}
 .workmain{display:block}.workmain>*+*{margin-top:12px}
 @container (min-width:760px){
-  .workmain:has(.workside){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:var(--s4);align-items:start}
+  .workmain:is(:has(.workside),:has(.workrail)){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:var(--s4);align-items:start}
   .workmain>.workside{grid-column:2;grid-row:1;margin-top:0}
-  .workmain>.worksecs{grid-column:1;grid-row:1;margin-top:0}
+  .workmain>.worksecs{grid-column:1;grid-row:1/span 2;margin-top:0}
+  .workmain>.workrail{grid-column:2;grid-row:2;margin-top:0}  /* F691: under Goals and Watchers */
+  .workmain:not(:has(.workside))>.workrail{grid-row:1}  /* with none, at the top: no empty row and gap above */
 }
