@@ -59,7 +59,7 @@ def test_home_start_f402c(tmp: Path) -> None:
     check('Not started: port &lt;8000&gt; is taken' in bad and 'data-obretry="x1"' in bad and 'data-obdrop="x1"' in bad, 'a failure, in place, with Retry', bad)
     check('data-ctl="start"' not in bad, 'Retry stands in for Start')
     for h, what in ((up, 'a run is up'), (old, 'a kept snapshot'), (late, 'a run that came up after a failed start')):
-        check('data-k="start"' not in h and 'btn acc' not in h, f'{what}: no Start card, no accent button (F669: no Talk button on Needs you)', h)
+        check('data-k="start"' not in h and 'btn acc talkbig' in h, f'{what}: no Start card, Talk is the accent (F689: Home as before)', h)
 
 
 def test_off_page_f402c(tmp: Path) -> None:

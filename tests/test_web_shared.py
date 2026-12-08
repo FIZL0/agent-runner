@@ -127,7 +127,7 @@ def test_page(tmp: Path) -> None:
         page = get(f'http://127.0.0.1:{srv.server_address[1]}/?t={token}')[1].decode()
     finally:
         srv.stop()
-    for part in ('New chat', "['home','Needs you'],['status','Running now'],['plan','Work'],['history','Done'],['goals','Goals']", "const NAV_KEYS=['home','plan','goals','talk','tools','settings','concepts']", "['tools','Devices'],['settings','Settings']",
+    for part in ('New chat', "['home','Home'],['needs','Needs you'],['status','Running now'],['plan','Work'],['history','Done'],['goals','Goals']", "const NAV_KEYS=['home','needs','plan','goals','talk','tools','settings','concepts']", "const NAV_TOP=['home','needs','plan','goals','concepts']", "const TABS=[['needs','Needs you']", "home:homeHTML,needs:()=>needsHTML()", "home:'Home',needs:'Needs you'", "['tools','Devices'],['settings','Settings']",
                  'Style rules: docs/STYLE.md',
                  '<div class="shead row"><span>Chats</span>', '<div class="shead">Agents working</div>', 'class="livedot"',
                  'S.snap.machine', 'usage ${esc(use)}',  # the sidebar
@@ -826,5 +826,17 @@ def test_chat_terminal_b895(tmp: Path) -> None:
     check("addEventListener('resize'" in js, 'and again on each resize')
 
 
+def test_home_row_f689(tmp: Path) -> None:
+    """F689: Home is back as the sidebar's first row, Needs you its own row under it; #home and a reload land on Home."""
+    got = logic_js([['placeOf', '{}', '#home', False, []], ['placeOf', '{"v":"home"}', '', False, []], ['placeOf', '{}', '', False, []],
+                    ['placeOf', '{}', '#needs', False, []], ['placeOf', '{"v":"needs"}', '', False, []]])
+    eq([g['v'] for g in got], ['home', 'home', 'home', 'needs', 'needs'],
+       '#home, a reload of Home and no place open Home; #needs and a reload of Needs you open Needs you')
+    page = W.page_html().decode()
+    check("const NAV_TOP=['home','needs'," in page and "['home','Home'],['needs','Needs you']" in page, 'the sidebar: Home first, then Needs you')
+    check('count={needs:needsCount()' in page, "Needs you's row carries the count, Home's none")
+    check('home:homeHTML,needs:()=>needsHTML()' in page, 'Home draws the overview, Needs you its list')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_windows_terminal_f146a), in_tmp(test_server), in_tmp(test_small_fixes_f426f), in_tmp(test_page), in_tmp(test_logic), in_tmp(test_under_way_b824a), in_tmp(test_extras), in_tmp(test_views), in_tmp(test_page_copy_options), in_tmp(test_page_copy_publish), in_tmp(test_motion_f147), in_tmp(test_jumps_f189a), in_tmp(test_folds_f189b), in_tmp(test_style_f83), in_tmp(test_kinds_f195b), in_tmp(test_icon_hints_f195b), in_tmp(test_hold_selects_b814), in_tmp(test_page_parts_c41a), in_tmp(test_chat_terminal_b895)]))
+    raise SystemExit(report([in_tmp(test_home_row_f689), in_tmp(test_windows_terminal_f146a), in_tmp(test_server), in_tmp(test_small_fixes_f426f), in_tmp(test_page), in_tmp(test_logic), in_tmp(test_under_way_b824a), in_tmp(test_extras), in_tmp(test_views), in_tmp(test_page_copy_options), in_tmp(test_page_copy_publish), in_tmp(test_motion_f147), in_tmp(test_jumps_f189a), in_tmp(test_folds_f189b), in_tmp(test_style_f83), in_tmp(test_kinds_f195b), in_tmp(test_icon_hints_f195b), in_tmp(test_hold_selects_b814), in_tmp(test_page_parts_c41a), in_tmp(test_chat_terminal_b895)]))

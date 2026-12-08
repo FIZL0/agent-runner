@@ -602,10 +602,16 @@ async function sessTask(t,what){
 const greeting=()=>{const h=new Date().getHours();return h<12?'Good morning':h<18?'Good afternoon':'Good evening'};
 /* F426a: Home is about the person: talk, answer, jump; the run and the plan are one line each, which opens its view */
 function homeHTML(){
-  const off=homeStart();  // F669 (K41 B): Needs you first; empty, it says so and shows what runs; Talk is in Chats
-  return `<div class="col">${off}${needsSec(typeof needConcepts==='function'?needConcepts():'')}${homeSums()}${box('How can I help with the run?',keysLine(!!S.snap.chat_model))}${ttydLine()}
-    ${homeChips()}${typeof goalFormHTML==='function'?goalFormHTML('home'):''}${typeof scheduledHTML==='function'?scheduledHTML():''}${typeof goalHTML==='function'?goalHTML():''}</div>`;  // F595, F621
+  const off=homeStart();  // F689: Home as before F669 (talk, what needs you at a glance, the run's line); Needs you has its own row (needsHTML)
+  return `<div class="col">${off}<div class="greet">${LOGO()}${greeting()}</div><button class="btn${off?'':' acc'} talkbig" data-view="talk">${I.talk}Talk</button>${box('How can I help with the run?',keysLine(!!S.snap.chat_model))}${ttydLine()}
+    ${homeChips()}${typeof goalFormHTML==='function'?goalFormHTML('home'):''}${needsSec(typeof needConcepts==='function'?needConcepts():'')}${typeof scheduledHTML==='function'?scheduledHTML():''}${homeSums()}${typeof goalHTML==='function'?goalHTML():''}</div>`;  // F595, F621
 }
+/* F669, F689: the Needs you view: what waits on you, then the concepts to pick; empty, it says so and shows what runs */
+function needsHTML(){
+  return `<div class="col">${homeStart()}${needsSec(typeof needConcepts==='function'?needConcepts():'')}${homeSums()}</div>`;
+}
+/* F689: Needs you's row icon, a bell */
+I.needs=I.needs||ic('<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20h4"/>');
 /* F669: the concepts waiting for a pick that have no Needs you item of their own (one with an item is its card above) */
 function needConcepts(){return(S.snap.concepts||[]).map((c,i)=>[c,i]).filter(([c])=>!c.history&&!c.building&&!(S.snap.needs||[]).some(n=>n.id===c.id)).map(([c,i])=>typeof conceptCard==='function'?conceptCard(c,i):'').join('')}
 /* the chat that last had something said in it, pinned or not, and the one run control that fits now */

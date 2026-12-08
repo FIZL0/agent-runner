@@ -100,7 +100,7 @@ def test_talk_f93(tmp: Path) -> None:
         r = subprocess.run(['node', '-e', 'process.stdout.write(JSON.stringify(require(process.argv[1]).NAV))',
                             str(Path(d) / 'logic.js')], capture_output=True, text=True, timeout=60)
     nav = json.loads(r.stdout or '[]')
-    eq([k for k, _ in nav][:2], ['home', 'status'], 'F669: Needs you is the top view in the sidebar, then Running now')
+    eq([k for k, _ in nav][:3], ['home', 'needs', 'status'], 'F689: Home is the top view in the sidebar, then Needs you, then Running now')
     check(['talk', 'Talk'] in nav, 'F669: Talk is still a view (its row stands in Chats)')
 
 
