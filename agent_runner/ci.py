@@ -531,3 +531,13 @@ def repeat_ask(what: str, earlier: list[str]) -> str:
     return (f'BLOCKED: {what} has had {len(earlier)} auto-filed tasks closed in {REPEAT_DAYS} days while it still '
             f'fails ({names}); look at why their fixes did not hold before another agent tries. '
             f'`plan unblock` to let a run try again, or drop it')
+
+
+def latest_conclusion(gh: Gh, branch: str) -> str:
+    """The conclusion of the latest finished run on `branch`, any workflow: 'success', 'failure', … or ''.
+    Raises OSError with gh's words when gh cannot answer."""
+    r = gh('run', 'list', '--branch', branch, '--status', 'completed', '--limit', '1', '--json', 'conclusion')
+    if r.returncode:
+        raise OSError((r.stderr or r.stdout).strip()[:120] or f'gh exited {r.returncode}')
+    runs = json.loads(r.stdout or '[]')
+    return (runs[0].get('conclusion') or '') if runs else ''
