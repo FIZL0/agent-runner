@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: chat list titles use the full row; the row buttons slide in over them on hover (F668)
 - Added: [run] main_clean (default auto): a daily clean-up command in the main checkout, never during a merge, logged with what it freed (F688)
 - Added: [run] mode = rapid | careful | production, a preset over review, test and approve settings; keys set by hand win (F665)
 - Changed: the concept full page opens over the whole window in an inset frame on a dimmed backdrop; a tap outside closes it (F682)
