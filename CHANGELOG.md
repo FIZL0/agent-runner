@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the lab server's goals request no longer raises an error per page load (B1042)
 - Changed: watch_ci and watch_issues share one preamble context manager. (C86)
 ## 0.111.0 (2026-12-08)
 

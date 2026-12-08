@@ -277,6 +277,7 @@
 - [x] **C85** (follow-up, low) Split watch.py (1469 lines, run-health watching, not scheduled checks) by area: usage, upgrade, memory and temp, stop hook; keep names importable from watch (R30 audit, journal/2026-12-08-R30-watch-audit) | files: agent_runner/watch.py
 - [x] **C87** (follow-up, low) watcher.py: read CI through ci.py instead of its own gh run list in read_ci, so one reader remains | files: agent_runner/watcher.py, agent_runner/ci.py
 - [x] **C86** (follow-up, low) loop_watch.py: extract the shared preamble of watch_ci and watch_issues (MERGE, plansync lock and pull, branch and clean-plan test, ci.reachable) into one context manager (R30 audit) | files: agent_runner/loop_watch.py
+- [x] **B1042** (follow-up, low) Lab server: the run page's goals request raises AttributeError (web_goal._dir: S.C is None) under tools/lab.py, printing a traceback per page load; serve an empty goal list from the fixture instead | files: tools/lab.py, tests/test_lab.py
 
 ### Parked
 - [x] **F526** (follow-up, later) Native iPhone and Android apps that connect to runners, built with iFizbox from the person's other project for native liquid glass, notifications, voice and passkey or Face ID sign-in. Parked until the home screen app (push and passkeys) has been used a while. First step when started: read iFizbox, write a plan in docs/research (what is native, how it signs in to a runner, push, App Store review needs such as a demo runner), then split into parts. | files: docs/research/native-apps.md — dropped: dropped from the run app

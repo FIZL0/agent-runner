@@ -107,6 +107,9 @@ def serve(fixture: Path = FIXTURE, port: int = 0, bind: str = '127.0.0.1'):
             return self.send(200, frame_html(), 'text/html; charset=utf-8')
         if path == '/lab/print':
             return self.send(200, lab.print, 'text/plain; charset=utf-8')
+        if path == '/goals':  # B1042: no run state here, so the fixture's goals (none) instead of web_goal's
+            return self.send(200, json.dumps({'ok': True, 'code': 0, 'out': '', 'argv': [],
+                                              'goals': lab.snap.get('goals', [])}))
         return plain(self)
 
     W.Handler.do_GET = do_get
