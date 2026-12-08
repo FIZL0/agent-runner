@@ -9,4 +9,6 @@ Built after F665 landed ([run] mode with its presets, in the settings snapshot).
 
 Failed first: test stub `card` dropped the data-k attribute; `setField` from the eval scope was not visible in the stub.
 
-**Not verified**: the look at 390px/dark (run shot needs a live run page with settings loaded; the node render covers the markup only).
+Gate failure: tests/test_web_settings_jump.py expected Basics as the first jump pill; updated to Behaviour then Basics. Its SHOW=<png> screenshot (headless chromium, 390px, light) shows the section at the top, no sideways overflow.
+
+**Not verified**: the dark theme by eye (only the light 390px screenshot was looked at; the section uses existing classes and tokens only).

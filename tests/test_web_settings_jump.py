@@ -84,7 +84,7 @@ def test_jump_bar(tmp: Path) -> None:
             tab.call('Emulation.setDeviceMetricsOverride', width=390, height=844, deviceScaleFactor=1, mobile=True)
             time.sleep(0.3)
         keys = json.loads(tab.eval("JSON.stringify([...document.querySelectorAll('.workjump [data-workjump]')].map(c=>c.dataset.workjump))"))
-        check(len(keys) >= 4 and keys[0] == 'basics' and 'upkeep' in keys and keys[-1] == 'file', 'a pill per section, Basics first, Project file last', keys)
+        check(len(keys) >= 5 and keys[:2] == ['behaviour', 'basics'] and 'upkeep' in keys and keys[-1] == 'file', 'a pill per section, Behaviour (F666) then Basics first, Project file last', keys)
         for k in keys:
             tab.eval(f"document.querySelector('.workjump [data-workjump=\"{k}\"]').click();1")
             time.sleep(1.2)  # the scroll glide ends
