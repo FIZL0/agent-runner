@@ -177,14 +177,19 @@ function termLimit(){
   if(on!==LIM.on){LIM.on=on;render(true)}
 }
 setInterval(termLimit,1000);
-/* F692 (concept K46 A): Needs you on a wide screen is list and detail: the list on the left, the open item (the need sheet)
-   in a pane on the right, with no scrim; a phone keeps one column and the sheet. The width is CSS's (@container) */
+/* F702 (concept K48 B, in place of F692's list and detail): in the Needs you view a tapped card opens in place, on every
+   screen: the card itself shows the item's details (needSheet's markup), a concept's page framed with its pick buttons,
+   and Close folds it back. The need sheet stays closed there (hidden by CSS, .needinline); Home keeps the sheet */
+const needInline=()=>!S.thread&&S.view==='needs';
+const needExpanded=n=>needInline()&&S.sheet==='need'&&S.sheetArg===n.id;
+function needExpandHTML(n){return card(needSheet(),'need needexp',`data-k="need:${esc(n.id)}"`)}
+let needWas='';
 function needSplit(){
-  const app=$('app'), on=!S.thread&&S.view==='needs';
-  app.classList.toggle('needsplit',on);app.classList.toggle('needopen',on&&S.sheet==='need');
-  if(on){app.style.setProperty('--toph',$('top').offsetHeight+'px');app.style.setProperty('--splittop',document.querySelector('.main').getBoundingClientRect().top-app.getBoundingClientRect().top+$('top').offsetHeight+'px')}
+  const app=$('app'), on=needInline(), open=on&&S.sheet==='need'?S.sheetArg:'';
+  app.classList.toggle('needinline',on);app.classList.toggle('needopen',!!open);
   if(typeof talkSplit==='function'&&typeof chats==='function')talkSplit();  // F695
-  queueMicrotask(()=>{for(const c of document.querySelectorAll('#body .card[data-k^="need:"]')){const o=on&&S.sheet==='need'&&c.dataset.k==='need:'+S.sheetArg;if(o!==c.classList.contains('needon'))c.classList.toggle('needon',o)}});  // the open one is marked in the list
+  if(open&&open!==needWas)queueMicrotask(()=>{const c=[...document.querySelectorAll('#body .card.needexp')].find(x=>x.dataset.k==='need:'+open);if(c&&c.scrollIntoView)c.scrollIntoView({block:'nearest'})});  // the opened card comes into view
+  needWas=open;
 }
 /* F695: a chat on a wide screen is list and detail too: the chats' list in a column of its own on the left of the main
    column, the open chat on the right. The main column itself gets narrower, so the session frame (feedPlace, feedRoom)

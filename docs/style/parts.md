@@ -47,10 +47,10 @@ Part of [the style rules](../STYLE.md).
   cannot run `.v-bad`, not yet plain) with its age and last words, or "Not checked yet"; the waiting tasks as id and
   title; and a plain Check now button (busy while it runs, the others disabled). The run adds and drops these cards;
   the page has no way to add one.
-- **Needs you list and detail** (F692, `needSplit()`, `.app.needsplit`): from an app 1100px wide, the Needs you view is
-  two columns: the list on the left half of the main column, the Needs you sheet a pane on the right half under the top
-  bar (no scrim, no dialog motion); nothing open, the pane says "Pick an item to open it here". Narrower, one column and
-  the sheet over it.
+- **Needs you cards open in place** (F702, concept K48 B; `needSplit()`, `.app.needinline`, `.card.needexp`): in the
+  Needs you view, on every width, tapping a card opens it where it is: the card shows the item's details (the same
+  markup as the Needs you sheet, Close to fold it back), a concept's page framed in it with its pick buttons and Full
+  page. One column; no list and detail split, no sheet or scrim there. Home's cards still open the sheet.
 - **Chat list and detail** (F695, `talkSplit()`, `.app.talksplit`, `#talklist`): from an app 1100px wide, an open chat
   gets a 280px column of the chats between the sidebar and the chat; the main column itself narrows, so the session
   frame follows it. Narrower, one column.
