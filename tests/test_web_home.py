@@ -305,10 +305,12 @@ def test_need_popup_f162(tmp: Path) -> None:
     eq(o['fetched'], ['task/B160?t=T', 'why/B160?t=T'], 'which asks for why it waits and the whole task')
     h = o['html']
     parts = ['<h2>Run <code>x</code> &lt;i&gt;</h2><div class="small">Keyboard &lt;b&gt;</div>', 'Check this', '20m', 'On an iPhone', '<ol><li>Tap &lt;script&gt;</li><li>Close it</li></ol>',
-             '<ul><li>No grey &quot;band&quot;</li></ul>', 'src="shot/uploads/a%20b.png?t=T"', 'Its page', 'Why it waits',
+             '<ul><li>No grey &quot;band&quot;</li></ul>', 'src="shot/uploads/a%20b.png?t=T"', 'Why it waits',
              'Full task', 'data-f="askre:B160"', 'class="btn pri" data-ctl="need_yes" data-tid="B160">Yes<', 'class="btn" data-ctl="need_no" data-tid="B160">No<', '>Later<', '>Open ']
     at = [h.find(x) for x in parts]
     check(-1 not in at and at == sorted(at), 'the popup, in order', list(zip(parts, at)))
+    check('Its page' not in h and h.count('>Open ') == 1, 'F708: one Open for its page, no Its page link', h)
+    check('Its page' not in card and card.count('>Open ') <= 1, 'F708: the card has one Open at most, no Its page link', card)
     check('<script>' not in h and '<img onerror' not in h and '&quot;&gt;&lt;img onerror=1&gt;' in h, 'all of it escaped', h)
     check('<p>| files: &lt;a&gt;</p><p>BLOCKED: CONFIRM</p>' in o['text'] and '<pre' not in o['text'], 'the task text in paragraphs', o['text'])
     check('data-shotclose' in o['big'] and 'What to do' not in o['big'] and 'data-ctl="need_yes"' in o['big'], 'a picture opens in it, the answers stay', o['big'])
@@ -1464,7 +1466,8 @@ def test_sheet_frame_b955(tmp: Path) -> None:
     h = o['K5']
     check('<iframe src="concept/K5' in h and 'cframe strip' in h and 'data-framepage="K5"' in h, 'the sheet frames the page as a strip with a maximize button', h[:1500])
     check('Its page' not in h, 'and no Its page link', h[:1500])
-    check('Its page' in o['D6'] and '<iframe' not in o['D6'], 'an item with no copy keeps the link', o['D6'][:1500])
+    check('Its page' not in o['D6'] and o['D6'].count('>Open ') == 1 and 'href="https://example.com/d6"' in o['D6'] and '<iframe' not in o['D6'],
+          'F708: an item with no copy has one Open for its page, no Its page link', o['D6'][:1500])
     tap = '<button class="asktap" data-needopen="K5"'
     check(tap in o['needCard'] and tap in o['conceptCard'], 'Needs you and Concepts cards open the same sheet', o['conceptCard'][:600])
     check(not [k for k in o['sheets'] if 'concept' in k.lower()], 'no second concept sheet builder', o['sheets'])
@@ -1572,5 +1575,92 @@ def test_all_projects_extras_f699(tmp: Path) -> None:
     check('data-k="allbar"' not in o['none'], 'no run up and no usage read: no bar', o['none'])
 
 
+F700_DRIVER = F699_DRIVER.split('H.usage = {pct')[0] + r"""
+H.pinned = []; H.snoozed = {b: Date.now() / 1000 + 3600};
+H.projects = [
+  {key: 'a', name: 'Alpha', state: 'running', needs: 1, asks: ['F1 - Say?'], release: 'V3'},
+  {key: 'b', name: 'Beta', state: 'off', needs: 2, asks: ['F2 - Pick?', 'F3 - Why?']},
+  {key: 'c', name: 'Gamma', state: 'off', release: 'V9'}];
+const out = {};
+out.first = projectsHTML();
+out.rel = [releaseLine(H.projects[0]), releaseBtn(H.projects[0]), releaseBtn(H.projects[2]), releaseLine(H.projects[1])];
+press({psnooze: 'a'}); out.snoozed = projectsHTML();
+press({pwake: 'b'}); out.woke = projectsHTML();
+press({ptask: ''}); out.form = projectsHTML();
+H.taskKey = 'c'; H.taskKind = 'B'; H.taskText = '  Fix the thing ';
+press({ptaskgo: ''}); out.acts = acts.splice(0); out.closed = projectsHTML();
+out.posts = posts;
+console.log(JSON.stringify(out));
+"""
+
+
+def test_all_projects_extras_f700(tmp: Path) -> None:
+    """F700: All projects: '+ Task' with a project picker, 'Release ready' with its button, a project's Needs you
+    snoozed for a day."""
+    if not shutil.which('node'):
+        print('  (no node here: the All projects F700 test is skipped)')
+        return
+    (tmp / 'page.html').write_bytes(W.page_html())
+    (tmp / 'd.js').write_text(F700_DRIVER, encoding='utf-8')
+    r = subprocess.run(['node', str(tmp / 'd.js'), str(tmp / 'page.html')], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    check(r.returncode == 0, 'node runs the page script', r.stderr[-1500:])
+    if r.returncode:
+        return
+    o = json.loads(r.stdout)
+    f = o['first']
+    check('data-k="pneed:a"' in f and 'data-k="pneed:b"' not in f, 'a snoozed project leaves Needs you', f)
+    check('Needs you · <span data-k="n:sec" data-roll data-v="1">' in f, 'its count leaves the total', f)
+    check('data-pwake="b"' in f and 'Beta · 2 waiting, snoozed until tomorrow' in f, 'it says so, with Wake', f)
+    check('data-psnooze="a"' in f.split('data-k="pneed:a"')[1], "a project's card has Snooze", f)
+    rl, rb, rc, rn = o['rel']
+    check('Release ready' in rl and 'V3' in rl and rn == '', "'Release ready' on a card with a ready release only", o['rel'])
+    check(rb == '' and 'data-pact="start"' in rc and '>Release<' in rc, 'its button starts a run that is off; a run going needs none', o['rel'])
+    check('data-pneed:a' not in o['snoozed'] and 'data-k="pneed:a"' not in o['snoozed'] and 'data-pwake="a"' in o['snoozed'], 'Snooze takes it off at once', o['snoozed'])
+    check('data-k="pneed:b"' in o['woke'], 'Wake brings it back', o['woke'])
+    check('data-ptaskf="key"' in o['form'] and '>Gamma<' in o['form'] and '>Bug<' in o['form'], '+ Task opens a form with a project picker', o['form'])
+    eq(o['acts'], [['c', 'task', 'B Fix the thing']], "Add adds the task to the picked project")
+    check('data-ptaskf' not in o['closed'], 'and the form shuts', o['closed'])
+    eq(o['posts'], [['snooze', {'project': 'a', 'on': True}], ['snooze', {'project': 'b', 'on': False}]], 'snoozes are saved on Home')
+
+
+F708_DRIVER = r"""
+const page = require('fs').readFileSync(process.argv[2], 'utf8').replace(/\r\n/g, '\n');
+const cut = (a, b) => page.slice(page.indexOf(a), page.indexOf(b, page.indexOf(a)));
+const sent = [], opened = [], S = {snap: {needs: [
+  {id: 'F1', label: 'DECIDE', chat_off: 7}, {id: 'F2', label: 'DECIDE', chat: 3, chat_off: 4}, {id: 'F3', label: 'DECIDE'}]}};
+const outbox = (n, a, o) => sent.push([n, a, o.res]), shotEnd = () => {}, askLoad = () => {}, conceptOpened = () => {};
+const openSheet = (k, id) => opened.push(id);
+eval([cut('const needOf=', '\n'), cut('/* F708: opening', 'askLoad(id)')].join('\n').replace(/^const /gm, 'var ') + '}');
+for (const id of ['F1', 'F2', 'F3', 'F1']) needOpen(id);
+Date.now = () => 1e15; needOpen('F1');
+console.log(JSON.stringify({sent, opened}));
+"""
+
+
+def test_need_open_resumes_chat_f708(tmp: Path) -> None:
+    """F708: opening a Needs you item whose chat is suspended resumes that chat, once; one with an open chat, or none,
+    sends nothing."""
+    if not shutil.which('node'):
+        print('  (no node here: the F708 resume test is skipped)')
+        return
+    (tmp / 'page.html').write_bytes(W.page_html())
+    (tmp / 'd.js').write_text(F708_DRIVER, encoding='utf-8')
+    r = subprocess.run(['node', str(tmp / 'd.js'), str(tmp / 'page.html')], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    check(r.returncode == 0, 'node runs the page script', r.stderr[-1500:])
+    if r.returncode:
+        return
+    o = json.loads(r.stdout)
+    eq(o['opened'], ['F1', 'F2', 'F3', 'F1', 'F1'], 'every item opens')
+    eq(o['sent'], [['resume_chat', {'chat': 'c7'}, 'c7']] * 2, 'its suspended chat resumes, once a minute at most; an open chat or none: nothing')
+    got = U.suspended_chats({'F1', 'F2'}, numbers=lambda: [1, 2, 3, 4], live=lambda n: n == 3, sid_of=lambda n: f's{n}',
+                             facts=lambda sid: {'closed': sid == 's4'}, about=lambda n, sid, f: {'F1', 'F2'} if n != 1 else {'F1'},
+                             resumable=lambda sid: sid != 's2')
+    eq(got, {'F1': 1}, 'a suspended chat is named: not a live one, one the person closed, nor one with nothing to resume')
+    eq(U.suspended_chats(set()), {}, 'no items: nothing read')
+    from agent_runner import control as K, control_held as CH, control_settled as CS, slots as SL
+    check(all(callable(f) for f in (CH.numbers, K.control_live, K.control_kept_sid, CS.facts, CS.about, SL.transcript)),
+          'what suspended_chats reads is there (its errors are swallowed)')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_sheet_frame_b955), in_tmp(test_answered_leaves_tray_b956), in_tmp(test_concept_question_frame_b957), in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569), in_tmp(test_concept_option_rows_f605), in_tmp(test_all_projects_answer_stuck_f698), in_tmp(test_all_projects_extras_f699)]))
+    raise SystemExit(report([in_tmp(test_sheet_frame_b955), in_tmp(test_answered_leaves_tray_b956), in_tmp(test_concept_question_frame_b957), in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569), in_tmp(test_concept_option_rows_f605), in_tmp(test_all_projects_answer_stuck_f698), in_tmp(test_all_projects_extras_f699), in_tmp(test_all_projects_extras_f700), in_tmp(test_need_open_resumes_chat_f708)]))

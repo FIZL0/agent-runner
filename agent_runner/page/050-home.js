@@ -145,7 +145,7 @@ const projectWarn=p=>[p.no_settings,p.agent_problem].filter(Boolean).map(w=>`<di
 function projectCard(p){
   const off=projectGroup(p)==='off', opens=H.opening===p.key, words=opens?OPENING:esc(projectWords(p)), tasks=p.running||[], name=`<a class="pname grow ell" href="${esc(projectHref(p.key))}" data-pkey="${esc(p.key)}">${esc(p.name||p.key)}</a>`;
   const warn=projectWarn(p);
-  return card(`<div class="row"><span class="pdot ${projectGroup(p)}"></span>${name}${off&&(p.left||opens)?`<span class="small">${words}</span>`:''}${mainBtn(p)}${pinBtn(p)}${dotsBtn(p)}</div>${off?'':
+  return card(`<div class="row"><span class="pdot ${projectGroup(p)}"></span>${name}${off&&(p.left||opens)?`<span class="small">${words}</span>`:''}${(typeof releaseBtn==='function'&&releaseBtn(p))||mainBtn(p)}${pinBtn(p)}${dotsBtn(p)}</div>${typeof releaseLine==='function'?releaseLine(p):''}${off?'':
     `${tasks.length?`<div class="ptasks ell small" title="${esc(tasks.join(', '))}">${esc(tasks.map(id=>(p.titles||{})[id]||id).join(' · '))}</div>`:''}<div class="small">${words}</div>${landedLine(p)}`}${warn}${hobOf(p.key)}`,
     `pcard tap${off?' off':''}${opens?' opening':''}`,`data-pgo="${esc(projectHref(p.key))}" data-pkey="${esc(p.key)}" data-k="proj:${esc(p.key)}" data-v="${esc(projectState(p))}"`);
 }
@@ -175,7 +175,7 @@ function projectNeedCard(p,seen){
   const opts=top.id&&(p.options||{})[top.id]||[], h=PA.held.get(p.key), held=h&&h.id===top.id;
   const body=held?`<div class="row" role="status"><span class="grow">Answering “${esc(h.name)}”</span><button type="button" class="btn" data-paundo="${esc(p.key)}">Undo</button></div>`
     :opts.length?`<div class="btns">${opts.map((o,i)=>`<button type="button" class="btn${o.rec?' pri':''}" data-papick="${i}" data-pakey="${esc(p.key)}" data-paid="${esc(top.id)}">${esc(o.name+(o.rec?' (recommended)':''))}</button>`).join('')}</div>`:'';
-  return card(`<div class="row"><div class="grow"><div class="small"><b>${esc(p.name||p.key)}</b> · ${n} waiting${age&&age!=='now'?` · oldest ${esc(age)}`:''}</div><b class="ell2">${esc(top.what)}</b></div><a class="btn${opts.length?'':' pri'}" href="${esc(href)}"${here?` data-askhere="${esc(top.id)}"`:''}>${opts.length?'Open':'Answer'}</a></div>${body}`,'need',`data-k="pneed:${esc(p.key)}" data-v="${n}${held?' held':''}"`);
+  return card(`<div class="row"><div class="grow"><div class="small"><b>${esc(p.name||p.key)}</b> · ${n} waiting${age&&age!=='now'?` · oldest ${esc(age)}`:''}</div><b class="ell2">${esc(top.what)}</b></div><a class="btn${opts.length?'':' pri'}" href="${esc(href)}"${here?` data-askhere="${esc(top.id)}"`:''}>${opts.length?'Open':'Answer'}</a>${snoozeBtn(p)}</div>${body}`,'need',`data-k="pneed:${esc(p.key)}" data-v="${n}${held?' held':''}"`);
 }
 /* F698: the newest question's options, answered in place: one waits out QUESTION_HOLD with Undo, then goes to its
    project as `plan confirm ID OPTION` (Home's 'answer' action). PA.held: project key -> {id, name, timer} */
@@ -235,15 +235,45 @@ if(typeof document!=='undefined')document.addEventListener('click',e=>{const x=e
 function projectsHTML(){
   if(HOME_PAGE&&!atAll())return offHTML();
   if(H.tab==='devices')return devOn()?devHTML():devicesHTML();
-  const ps=projectsNow(), asks=projectAsks(ps), total=homeNeeds()+H.alerts.length;
+  const ps=projectsNow(), asks=projectAsks(ps), total=homeNeeds()-snoozedNeeds(ps)+H.alerts.length;
   const alerts=H.alerts.map(a=>card(`<div class="row"><div class="who">${I.alert}</div><div class="grow">${esc(a.what)}</div>${a.clean?`<button class="btn acc" data-devopen="${esc(a.device)}">Clean</button>`:''}</div>`,'need')).join('');
-  const seen=askSeen(asks), all=byNeeds(ps).filter(p=>(p.asks||[]).length).sort((x,y)=>(y.needs||0)-(x.needs||0)).map(p=>projectNeedCard(p,seen)).join('');
-  const needs=`<div class="sec">Needs you${total?` · <span data-k="n:sec" data-roll data-v="${total}">${total}</span>`:''}<span class="ln"></span></div>${alerts}${all}${total?'':emptyCard('Nothing needs you.')}`;
+  const seen=askSeen(asks), all=byNeeds(ps).filter(p=>(p.asks||[]).length&&!projectSnoozed(p)).sort((x,y)=>(y.needs||0)-(x.needs||0)).map(p=>projectNeedCard(p,seen)).join('');
+  const needs=`<div class="sec">Needs you${total?` · <span data-k="n:sec" data-roll data-v="${total}">${total}</span>`:''}<span class="ln"></span>${taskBtn()}</div>${taskForm(ps)}${alerts}${all}${total?'':emptyCard('Nothing needs you.')}${snoozedHTML(ps)}`;  // F700
   const pins=byNeeds(ps).filter(projectPinned), quiet=byNeeds(ps).filter(p=>!projectPinned(p)&&projectQuiet(p)), rest=p=>!projectPinned(p)&&!projectQuiet(p);
   const groups=(pins.length?`<div class="sec">Pinned<span class="ln"></span></div>${pins.map(projectCard).join('')}`:'')+PGROUPS.map(([g,label])=>{const l=byNeeds(ps).filter(p=>rest(p)&&projectGroup(p)===g);return l.length?`<div class="sec">${label}<span class="ln"></span></div>${l.map(projectCard).join('')}`:''}).join('')+othersHTML(quiet);
   const stuck=ps.filter(p=>p.stuck).map(stuckCard).join('');
   return `<div class="col">${homeErr()}${H.projects===null?(H.err?'':emptyCard('Loading…')):stuck+allBar(ps)+todayHTML(ps)+needs+(ps.length?groups:exampleOffer({busy:EX.busy,err:esc(EX.err)}))}</div>`;
 }
+/* --- F700: All projects' extras 6-8: '+ Task' beside Needs you adds a task to a project picked there, without opening
+   it (Home's 'task' action, `plan add KIND TEXT`); a project whose release is ready to start (its first open task is
+   the release) says 'Release ready' on its card, and when its run is off or paused, its button starts it (Start run,
+   Go on); Snooze takes a project's Needs you off the list for a day (kept on Home), with Wake to bring it back */
+const TASK_KINDS=[['F','Feature'],['B','Bug'],['D','Docs'],['C','Cleanup'],['T','Tests'],['R','Research']];
+const projectSnoozed=p=>(H.snoozed||{})[p.key]*1000>Date.now();
+const snoozedNeeds=ps=>ps.filter(projectSnoozed).reduce((n,p)=>n+(p.needs||0),0);
+const snoozeBtn=p=>`<button type="button" class="btn" data-psnooze="${esc(p.key)}" title="Off this list for a day">Snooze</button>`;
+function snoozedHTML(ps){const l=ps.filter(p=>projectSnoozed(p)&&(p.needs||(p.asks||[]).length));if(!l.length)return '';
+  return card(l.map(p=>`<div class="row" data-k="snoozed:${esc(p.key)}"><span class="grow small">${esc(p.name||p.key)} · ${p.needs||(p.asks||[]).length} waiting, snoozed until tomorrow</span><button type="button" class="btn" data-pwake="${esc(p.key)}">Wake</button></div>`).join(''),'snoozed','data-k="snoozed"')}
+function snoozeSet(key,on){const n={...(H.snoozed||{})};if(on)n[key]=Date.now()/1000+86400;else delete n[key];H.snoozed=n;render(true);
+  homePost('snooze',{project:key,on}).then(d=>{if(!d.ok)toast(d.out||'The snooze was not saved',true)})}
+const releaseLine=p=>p.release?`<div class="small" data-k="rel:${esc(p.key)}"><span class="v-ok">Release ready</span> · ${esc(p.release)}</div>`:'';
+/* a ready release starts once its run is up and going: the button is that run's Start or Go on */
+function releaseBtn(p){if(!p.release)return '';const off=(p.state||'off')==='off';if(!off&&!p.paused)return '';
+  return `<button class="btn pri" data-pact="${off?'start':'resume'}" data-pkey="${esc(p.key)}" title="${off?'Start its run':'Go on'}: the release starts">Release</button>`}
+const taskBtn=()=>`<button type="button" class="btn" data-ptask aria-expanded="${!!H.taskOpen}">+ Task</button>`;
+function taskForm(ps){if(!H.taskOpen||!ps.length)return '';const key=H.taskKey&&ps.some(p=>p.key===H.taskKey)?H.taskKey:ps[0].key, kind=H.taskKind||'F';
+  const sel=(n,l,v)=>`<select class="fld" data-ptaskf="${n}" aria-label="${n==='key'?'Project':'Kind'}">${l.map(([k,w])=>`<option value="${esc(k)}"${k===v?' selected':''}>${esc(w)}</option>`).join('')}</select>`;
+  return card(`<div class="row">${sel('key',ps.map(p=>[p.key,p.name||p.key]),key)}${sel('kind',TASK_KINDS,kind)}</div><textarea class="fld" data-ptaskf="text" rows="2" placeholder="What to do" aria-label="What to do">${esc(H.taskText||'')}</textarea><div class="btns"><button type="button" class="btn pri" data-ptaskgo${String(H.taskText||'').trim()?'':' disabled'}>Add</button><button type="button" class="btn" data-ptask>Cancel</button></div>`,'ptask','data-k="ptask"')}
+function taskAdd(){const ps=projectsNow(), text=String(H.taskText||'').trim();if(!text||!ps.length)return;
+  const key=H.taskKey&&ps.some(p=>p.key===H.taskKey)?H.taskKey:ps[0].key, p=projectOf(key);
+  homeAct(key,'task',`${H.taskKind||'F'} ${text}`,`Add a task to ${p&&p.name||key}`);H.taskText='';H.taskOpen=false;render(true)}
+if(typeof document!=='undefined'){document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest('[data-ptask],[data-ptaskgo],[data-psnooze],[data-pwake]');const d=x&&x.dataset;
+  if(!d||!['ptask','ptaskgo','psnooze','pwake'].some(k=>k in d))return;e.stopImmediatePropagation();if(d.psnooze)snoozeSet(d.psnooze,true);else if(d.pwake)snoozeSet(d.pwake,false);else if('ptaskgo' in d)taskAdd();else{H.taskOpen=!H.taskOpen;render(true)}});
+  const field=e=>{const x=e.target, n=x&&x.dataset&&x.dataset.ptaskf;if(!n)return false;e.stopImmediatePropagation();
+    if(n==='key')H.taskKey=x.value;else if(n==='kind')H.taskKind=x.value;else H.taskText=x.value;return true};
+  /* typing keeps the words (no redraw under the cursor); a pick redraws */
+  for(const n of ['input','change'])document.addEventListener(n,e=>{if(!field(e))return;if(e.type==='change'&&e.target.dataset.ptaskf!=='text')render(true);
+    else{const b=document.querySelector('[data-ptaskgo]');if(b)b.disabled=!String(H.taskText||'').trim()}})}
 /* a project with no run up, on its own page: what it has, and Start run; it turns into its app once up */
 function offHTML(){
   const p=projectOf(HKEY), asks=p?projectAsks([p]):[], qs=p&&p.queue||[];
@@ -268,7 +298,7 @@ async function loadProjects(){
   try{const d=await (await fetch(tq(HB+'projects'))).json();
     if(d.ok){if(HOME_PAGE){S.snap.page=d.page;S.snap.restart_needed=d.restart_needed}  // F149
       H.err='';H.login=d.claude_login||'';  // F126a
-      H.usage=d.usage||null;H.pauseAll=!!d.pause_all_at;H.pauseAt=d.pause_at||90;H.pinned=d.pinned||[];  // F699
+      H.usage=d.usage||null;H.pauseAll=!!d.pause_all_at;H.pauseAt=d.pause_at||90;H.pinned=d.pinned||[];H.snoozed=d.snoozed||{};  // F699, F700
       if(turn===H.turn){H.projects=d.projects||[];H.machine=d.machine||'';store.set(PCACHE,JSON.stringify({projects:H.projects,machine:H.machine}))
         for(const p of H.projects)if((p.state||'off')!=='off')delete H.begun[p.key]}
       if(HOME_PAGE)document.title=HKEY?pageTitle((projectOf(HKEY)||{}).name||HKEY):(H.machine?H.machine+' · ':'')+'Runner Home'}else H.err=d.out||'The projects could not be read.'}

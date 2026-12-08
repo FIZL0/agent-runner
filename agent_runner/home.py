@@ -112,6 +112,9 @@ def load_registry() -> dict:
             'pinned': [str(k) for k in data.get('pinned') or [] if isinstance(k, str)],  # F699: All projects' pins
             'pause_all_at': data.get('pause_all_at') is True,  # F699: pause every run at 90% of the week
             'paused_week': str(data.get('paused_week') or ''),  # F699: the week it last paused for
+            'snoozed': {str(k): float(t) for k, t in (data.get('snoozed') or {}).items()  # F700: key -> until
+                        if isinstance(t, (int, float)) and not isinstance(t, bool)}
+            if isinstance(data.get('snoozed'), dict) else {},
             'https': data.get('https') is True,  # F671: `home install` sets up Tailscale Serve only when on
             'tailscale': data.get('tailscale') is not False}  # F95: look for Homes on the tailnet too
 
@@ -460,7 +463,7 @@ def project_row(key: str, root: Path, info=None, facts=None, needs=needs_said, p
     (their 'ID - what to do' lines), 'no_settings' (F178: its warning or ''), 'agent_problem' (B764b: the same), 'example' (F194b: the example project),
     'page' (its run app through Home, its run's or F402b2 its page-only process's, or '')}."""
     from agent_runner.demo import is_demo
-    from agent_runner.home_extras import project_today
+    from agent_runner.home_extras import project_today, release_ready
     today = today or project_today
     n, asks = needs(root)
     from agent_runner import cmds, page_only
@@ -485,6 +488,7 @@ def project_row(key: str, root: Path, info=None, facts=None, needs=needs_said, p
             'running': running, 'titles': {t: titles[t] for t in running if t in titles},
             'queue': [q for q in said.get('queue') or [] if q['id'] not in running], 'landed': (said.get('landed') or [])[:3], 'landed_n': len(said.get('landed') or []),
             'left': f.get('left'), 'needs': n, 'asks': asks[:ASKS],
+            'release': release_ready(said.get('queue') or []),  # F700: its release ready to start ('' while a task ahead runs)
             'today': today(root),  # F699: what landed and failed today, for 'Landed N today · M failed'
             'no_settings': f.get('no_settings') or '',  # F178
             'agent_problem': f.get('agent_problem') or '',  # B764b
@@ -508,7 +512,8 @@ def row_group(r: dict) -> int:
 
 ACTIONS = {'start': [], 'stop': ['stop'], 'pause': ['pause'], 'resume': ['pause', '--off'], 'slots': ['slots'],
            'stop_now': ['stop', '--force'], 'stop_undo': ['stop', '--undo'],  # F687: All projects' Stop all
-           'answer': ['plan', 'confirm'], 'restart': []}  # F698: a Needs you card's option; a stuck run's Restart
+           'answer': ['plan', 'confirm'], 'restart': [],  # F698: a Needs you card's option; a stuck run's Restart
+           'task': ['plan', 'add']}  # F700: All projects' '+ Task'
 
 
 def action_argv(name: str, arg: str = '') -> list[str] | None:
@@ -524,6 +529,10 @@ def action_argv(name: str, arg: str = '') -> list[str] | None:
     if name == 'answer':  # F698: arg is 'ID the answer'
         m = re.fullmatch(r'([A-Z]+\d+[a-z0-9.]*) (\S.{0,499})', str(arg).strip(), re.S)
         return ['plan', 'confirm', m[1], ' '.join(m[2].split())] if m else None
+    if name == 'task':  # F700: arg is 'KIND the task's words'
+        from agent_runner.home_extras import TASK_KINDS
+        m = re.fullmatch(rf'([{TASK_KINDS}]) +(\S.{{0,1999}})', str(arg).strip(), re.S)
+        return ['plan', 'add', m[1], m[2].strip()] if m else None
     return list(ACTIONS[name])
 
 
@@ -715,7 +724,8 @@ class HomeHandler(BaseHTTPRequestHandler):
         reg, use = load_registry(), X.week_usage()
         X.pause_all_check(rows, use, lambda root, name: self.server.act(root, name, ''), load_registry,
                           lambda r: change_registry(lambda g: g.update(paused_week=r['paused_week'])))
-        return {'usage': use, 'pause_all_at': reg['pause_all_at'], 'pause_at': X.PAUSE_AT, 'pinned': reg['pinned']}
+        return {'usage': use, 'pause_all_at': reg['pause_all_at'], 'pause_at': X.PAUSE_AT, 'pinned': reg['pinned'],
+                'snoozed': X.snoozed_now(reg, time.time())}  # F700
 
     def send(self, code: int, body: bytes | str | dict, ctype: str = 'application/json; charset=utf-8') -> None:
         if isinstance(body, dict):
@@ -803,7 +813,7 @@ class HomeHandler(BaseHTTPRequestHandler):
                                    'page': PAGE_PRINT, 'restart_needed': self.server.restart_needed(),  # F149
                                    'claude_login': self.server.claude_login(),  # F126a
                                    **self.extras(rows)})  # F699
-        if method == 'POST' and path in ('/pin', '/pause-at'):  # F699
+        if method == 'POST' and path in ('/pin', '/pause-at', '/snooze'):  # F699, F700
             from agent_runner import home_extras as X
             try:
                 req = json.loads(self.body() or b'{}')
@@ -811,10 +821,13 @@ class HomeHandler(BaseHTTPRequestHandler):
                     raise ValueError('the body must be an object')
             except ValueError as e:
                 return self.send(400, {'ok': False, 'out': f'bad request: {e}'})
-            if path == '/pin' and self.server.project(str(req.get('project') or '')) is None:
+            if path in ('/pin', '/snooze') and self.server.project(str(req.get('project') or '')) is None:
                 return self.send(404, {'ok': False, 'out': f'no such project: {req.get("project")}'})
-            change_registry(lambda reg: X.set_pin(reg, str(req.get('project')), bool(req.get('on'))) if path == '/pin'
-                            else reg.update(pause_all_at=bool(req.get('on'))))
+            if path == '/snooze':  # F700
+                change_registry(lambda reg: X.set_snooze(reg, str(req.get('project')), bool(req.get('on')), time.time()))
+            else:
+                change_registry(lambda reg: X.set_pin(reg, str(req.get('project')), bool(req.get('on'))) if path == '/pin'
+                                else reg.update(pause_all_at=bool(req.get('on'))))
             return self.send(200, {'ok': True, 'out': 'saved'})
         if method == 'POST' and path in ('/act', '/add', '/remove', '/example'):
             try:
