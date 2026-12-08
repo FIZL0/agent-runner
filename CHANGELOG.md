@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.107.0 (2026-12-08)
+
 - Added: Settings opens with a Behaviour section: pick Rapid, Careful or Production and see the settings it changes, those set by hand marked (F666)
 - Added: All projects: Pause all / Stop all bar (let running tasks finish or stop now, with Undo), one Needs you card per project, compact project cards sorted by what waits (F687)
 - Added: Work's right-hand column holds Scheduled, with Done and On hold folded under it, plus a row of add buttons: + Task, + Concept, + Watcher, + Goal (F691)
