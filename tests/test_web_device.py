@@ -32,7 +32,7 @@ const fetch = async (u, o) => { hits.push(u); if (o) posts.push([u, JSON.parse(o
 eval([cut('function meterHTML', 'const hobOf'), cut('/* B818a: Device Vitals', '\nfunction chatRow('), cut("addEventListener('popstate'", 'function goProject')].join('\n').replace(/^const /gm, 'var ').replace(/^let /gm, 'var '));
 eval(cut('function deviceCard', 'const ASKS_SHOWN').replace(/^const /gm, 'var '));
 eval(cut('const ASKS_SHOWN', '/* a project with no run up').replace('const ASKS_SHOWN', 'var ASKS_SHOWN').replace(/^const homeErr.*$/m, ''));
-const projectsNow = () => [], projectAsks = () => [], homeNeeds = () => 0, PGROUPS = [], exampleOffer = () => '', EX = {}, askRow = () => '';
+const projectsNow = () => [], projectAsks = () => [], homeNeeds = () => 0, PGROUPS = [], exampleOffer = () => '', EX = {}, askRow = () => '', projectOrder = ps => ps;
 I.alert = '';
 const CLEAN = [{id: 't1', path: '/t<1>', size: 2 ** 30, ask: false, why: 'ended'}, {id: 'w1', path: '/w1', size: 2 ** 20, ask: true, why: 'holds files'}];
 const FULL = {ok: true, host: 'desk<b>', here: true, verdict: {said: 'Room for 3 more agents', level: 'ok'}, headroom: {said: 'Room for 3 more agents', limits: {memory: 3, cpu: 5}},
