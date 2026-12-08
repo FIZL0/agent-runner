@@ -11,8 +11,32 @@ function workNowIds(){
 const workUpNext=(qs,now)=>qs.filter(q=>q.release||q.placeholder||!now.has(q.id));
 /* F487 (concept K26, option A): every section folds; these start open, Parked closed */
 /* F686: On hold opens too: it shows alone */
-const WORK_OPEN={now:1,prs:1,upnext:1,goals:1,scheduled:1,landed:1,parked:1};
+const WORK_OPEN={now:1,prs:1,upnext:1,goals:1,scheduled:1,landed:1,parked:1,sideneeds:1,sidegoals:1,sidewatchers:1};
 const workIsOpen=k=>{const o=(S.workOpen||{})[k];return o===undefined?!!WORK_OPEN[k]:!!o};
+/* F696 (concept K47, option A): the folds a person set are remembered over a reload (only theirs: Needs you never folds by itself) */
+if(typeof store!=='undefined'&&!S.workOpen)try{S.workOpen=JSON.parse(store.get('workOpen')||'{}')}catch(e){S.workOpen={}}
+/* F696: a list shows WORK_FEW rows, then Show all: in place up to WORK_MORE, past that the full list with a search
+   (S.workMore[k]: 0, 1 or 2; S.workFind[k]: the search's words) */
+const WORK_FEW=5, WORK_MORE=15;
+const workText=h=>h.replace(/<[^>]*>/g,' ').toLowerCase();
+function workList(k,rows,wrap){
+  const m=(S.workMore||{})[k]||0, find=((S.workFind||{})[k]||'').trim().toLowerCase();
+  const shown=m>=2?rows.filter(r=>!find||workText(r).includes(find)):rows.slice(0,m?WORK_MORE:WORK_FEW);
+  const body=shown.map(r=>`<div class="workrow">${r}</div>`).join('');
+  const more=m<2&&rows.length>(m?WORK_MORE:WORK_FEW)?`<button class="chip" data-workmore="${esc(k)}">${m?'Open the full list':'Show all'} · ${rows.length}</button>`:'';
+  const search=m>=2?`<input class="fld worksearch" type="search" placeholder="Search" aria-label="Search" data-f="worksearch-${esc(k)}" data-worksearch="${esc(k)}">`:'';
+  return `${search}<div data-worklist="${esc(k)}">${wrap?wrap(body):body}</div>${more}`;
+}
+window.addEventListener('click',e=>{  // on window: tests slice the page's first document listeners
+  const x=e.target.closest('[data-workmore]');if(!x)return;
+  const k=x.dataset.workmore;S.workMore=S.workMore||{};S.workMore[k]=((S.workMore[k]||0)+1);render(true);
+});
+window.addEventListener('input',e=>{
+  const x=e.target.closest&&e.target.closest('[data-worksearch]');if(!x)return;
+  const k=x.dataset.worksearch, f=x.value.trim().toLowerCase();S.workFind=S.workFind||{};S.workFind[k]=x.value;
+  const l=document.querySelector(`[data-worklist="${k}"]`);if(!l)return;
+  for(const r of l.querySelectorAll('.workrow'))r.hidden=!!f&&!r.textContent.toLowerCase().includes(f);  // in place: no redraw under the typing
+});
 /* a folded section: its head is a fold, as a row's (S.workOpen[k]) */
 function workFold(k,name,n,h){
   const open=workIsOpen(k);
@@ -23,38 +47,49 @@ function workFold(k,name,n,h){
 const WORK_ELSEWHERE=['goals','scheduled','parked','landed'];
 /* F691 (concept K46, option C): the right-hand column holds, under Goals and Watchers (workside), these sections
    (workrail): on a phone they stand under the shown section, in the one column */
-const WORK_RAIL=['scheduled','landed','parked'];
+const WORK_RAIL=['landed','needs','parked','scheduled'];  // F696: Done, Needs you, On hold, then the other lists
 /* F691: Work's row of add buttons, under the run bar; the goal and watcher text boxes open under it */
 const workAddRow=()=>`<div class="chips workadds" role="group" aria-label="Add"><button class="chip" data-about="new">${I.plus}Task</button><button class="chip" data-about="newconcept">${I.plus}Concept</button><button class="chip" data-watch="open">${I.plus}Watcher</button><button class="chip" data-goal="open">${I.plus}Goal</button></div>${typeof goalFormHTML==='function'?goalFormHTML('work'):''}${typeof watcherFormHTML==='function'?watcherFormHTML():''}`;
-/* B1036: on a wide screen Up next stands under Running now too (waiting tasks and all, or 'Nothing queued'), so its
-   pill never leads to a list the page hides; a phone shows one section at a time (.worknext, 040-plan.css) */
-const workNextUnder=secs=>(s=>s?`<div class="worknext">${s[4]||''}${workFold(s[0],s[1],s[2],s[3])}${s[5]||''}</div>`:'')(secs.find(x=>x[0]==='upnext'));
-/* F686: Done shows the last DONE_LAST tasks that landed, and a link to all of them */
-const DONE_LAST=3;
+/* F696: a goal's progress: how many of its tasks have landed */
+function workGoalDone(g,land){
+  const ts=g.tasks||[], ids=new Set(land.map(x=>x.id)), d=ts.filter(t=>ids.has(t.id)).length;
+  return ts.length?`<div class="meter workprog"><span>Done</span><div class="bar"><i style="width:${Math.round(100*d/ts.length)}%"></i></div><span class="r">${d} of ${ts.length}</span></div>`:'';
+}
+/* F696: Work's Goals (each with its progress) and Watchers, each a column of its own on a wide screen; folded as the rest */
+function workSide(land){
+  const gs=typeof goalRows==='function'?goalRows():[], ws=typeof watcherRows==='function'?watcherRows():[];
+  const g=gs.length?`<div class="workpart" data-part="goals">${workFold('sidegoals','Goals',gs.length,card(gs.map(x=>workGoalDone(x,land)+goalRow(x)).join(''),'','data-k="goals"'))}</div>`:'';
+  const w=ws.length?`<div class="workpart" data-part="watchers">${workFold('sidewatchers','Watchers',ws.length,card(ws.map(watcherRow).join(''),'','data-k="watchers"'))}</div>`:'';
+  return g||w?`<aside class="workside" aria-label="Goals and watchers">${g}${w}</aside>`:'';
+}
 function workHTML(qs,pk,sh,shOb){
   histAsk();
   const use=S.snap.usage||[], ms=mergeRows(S.snap), ws=slots().filter(s=>s.state!=='merging'&&s.task), now=workNowIds();
-  const up=workUpNext(qs,now), land=histLanded(S.snap), last=land.slice(0,DONE_LAST), badge=slotBadge(S.snap,ws.length);
+  const up=workUpNext(qs,now), land=histLanded(S.snap), badge=slotBadge(S.snap,ws.length);
   const nowRows=ws.map(slotRow).join('')+ms.map(mergeRow).join('');
   const meters=use.length?card(use.map(u=>meterHTML({name:u.name,pct:u.pct,said:u.pct+'%'})).join(''),'','data-k="usage"'):'';
-  const parked=pk.length||sh.length||shOb?pk.map(q=>parkedCard(q)).join('')+shOb+sh.map(q=>shelvedCard(q)).join(''):'';
+  const parked=pk.length||sh.length||shOb?shOb+workList('parked',[...pk.map(q=>parkedCard(q)),...sh.map(q=>shelvedCard(q))]):'';  // F696: 5 rows, then Show all
   const prs=S.snap.prs||[];  // BUG3: no Releases section: release cards stand in Up next, in queue order
   const all=[['now','Running',badge?badge+' slots':ws.length,(nowRows?card(nowRows,'','data-k="working"'):emptyCard('No agent is working.'))+(prs.length?card(prs.map(prRow).join(''),'','data-k="prs"'):'')],
     ['upnext','Up next',up.length,up.length?up.map(queueCard).join(''):emptyCard('Nothing queued.'),newReleaseCard(),obCards(x=>obActs(x,'queue')||(x.grip||x.waitset)&&x.state==='failed')],
     typeof goalRows==='function'&&(gs=>gs.length&&['goals','Goals',gs.length,card(gs.map(goalRow).join(''),'','data-k="goals"')])(goalRows()),  // F621
     typeof scheduledCard==='function'&&(S.snap.scheduled||[]).length&&(sr=>['scheduled','Scheduled',sr.length,scheduledCard(sr)||emptyCard('Nothing is scheduled.')])(scheduledRows()),  // F595
     ['parked','On hold',pk.length+sh.length,parked||emptyCard('Nothing is on hold.')],
-    ['landed','Done',land.length,last.length?card(last.map(x=>histRow(x,'landed')).join(''),'','data-k="landed"')+(land.length>DONE_LAST?`<button class="chip" data-view="history">Show all done</button>`:''):emptyCard('Nothing has landed yet.')]].filter(Boolean), secs=all.filter(s=>!WORK_ELSEWHERE.includes(s[0]));
-  const rail=WORK_RAIL.map(k=>all.find(s=>s[0]===k)).filter(Boolean).map(([k,name,n,h])=>k==='scheduled'?`<div class="sec" id="workside-scheduled">${esc(name)} · ${n}<span class="ln"></span></div>${h}`:workFold('side'+k,name,n,h)).join('');  // F691: Scheduled open, Done and On hold folded under it
+    ['landed','Done',land.length,land.length?workList('landed',land.map(x=>histRow(x,'landed')),b=>card(b,'','data-k="landed"')):emptyCard('Nothing has landed yet.')]].filter(Boolean), secs=all.filter(s=>!WORK_ELSEWHERE.includes(s[0]));
+  const needs=S.snap.needs||[];
+  all.push(['needs','Needs you',needs.length,needs.length?workList('needs',needs.map((n,i)=>needCard(n,i))):emptyCard('Nothing needs you.')]);  // F696: in the second row, open unless the person folds it
+  const rail=WORK_RAIL.map(k=>all.find(s=>s[0]===k)).filter(Boolean).map(([k,name,n,h])=>`<div class="workpart" data-part="${esc(k)}">${k==='scheduled'?`<div class="sec" id="workside-scheduled">${esc(name)} · ${n}<span class="ln"></span></div>${h}`:workFold('side'+k,name,n,h)}</div>`).join('');  // F696: Done, Needs you, On hold, Scheduled: each its own box, a row of them on a wide screen
   const cur=secs.some(x=>x[0]===S.workJump)?S.workJump:nowRows?'now':'upnext';  // not kept: with none picked it follows whether an agent works
   const jump=jumpBarHTML('work',secs.map(([k,name,n])=>[k,k==='now'&&badge?`${name} ${badge}`:name]),cur);  // the shown section's pill is marked (aria-current)
-  const side=typeof workSideHTML==='function'?workSideHTML():'';  // F690: Goals, then Watchers: top right on wide screens, on top on a phone
-  return `${ttydLine()}${controlsCard()}${meters}${workAddRow()}
-    <div class="workmain">${side}<div class="worksecs">${jump}${secs.filter(x=>x[0]===cur).map(([k,name,n,h,before,after])=>`${before||''}${workFold(k,k==='now'?'Running now':name,n,h)}${after||''}`).join('')}${cur==='now'?workNextUnder(secs):''}</div>${rail?`<aside class="workrail" aria-label="Scheduled, done and on hold">${rail}</aside>`:''}</div>`;  // F691: the rail under Goals and Watchers on wide screens, under the sections on a phone
+  const side=workSide(land);  // F690: Goals, then Watchers: on top on a phone; F696: two columns beside Running on a wide screen
+  return `${ttydLine()}<div class="workbar">${controlsCard()}${meters}</div>${workAddRow()}
+    <div class="workmain">${side}<div class="worksecs">${jump}${secs.map(([k,name,n,h,before,after])=>`<div class="workpart${k===cur?'':' workoff'}" data-part="${esc(k)}">${before||''}${workFold(k,k==='now'?'Running now':name,n,h)}${after||''}</div>`).join('')}</div>${rail?`<aside class="workrail" aria-label="Done, needs you, on hold and scheduled">${rail}</aside>`:''}</div>`;  // F696: every section drawn; a phone shows the picked one (.workoff hidden), a wide screen all  // F691: the rail under Goals and Watchers on wide screens, under the sections on a phone
 }
 document.addEventListener('click',e=>{
   const x=e.target.closest('[data-workfold]');if(!x)return;
-  const k=x.dataset.workfold;S.workOpen=S.workOpen||{};S.workOpen[k]=!workIsOpen(k);render(true);
+  const k=x.dataset.workfold;S.workOpen=S.workOpen||{};S.workOpen[k]=!workIsOpen(k);
+  if(typeof store!=='undefined')store.set('workOpen',JSON.stringify(S.workOpen));  // F696: remembered
+  render(true);
 });
 /* F680: a jump bar is shared: Work's and Settings'. Each names its prefix on the bar (data-barfor, Work's by default):
    its marked key, how to open a section's fold, and its heads' ids (<prefix>-<key>) */
@@ -83,7 +118,7 @@ function workSpy(box){
   const bar=box.querySelector('.workjump');if(!bar)return;
   const p=jumpFor(bar), J=JUMPS[p];if(!J)return;
   const top=box.getBoundingClientRect().top+workBarBottom(box,bar)+12, n=p.length+1;
-  const heads=[...box.querySelectorAll(p==='work'?'.worksecs > .sec[id^="work-"]':`.${p}jumphead[id^="${p}-"]`)];if(!heads.length)return;
+  const heads=[...box.querySelectorAll(p==='work'?'.worksecs .sec[id^="work-"]':`.${p}jumphead[id^="${p}-"]`)].filter(h=>h.getClientRects().length);if(!heads.length)return;  // F696: the shown sections only
   let k=heads[0].id.slice(n);
   for(const h of heads)if(h.getBoundingClientRect().top<=top)k=h.id.slice(n);
   if(box.scrollTop+box.clientHeight>=box.scrollHeight-2)k=heads[heads.length-1].id.slice(n);  // at the end the last section is marked, even when its head cannot reach the bar
