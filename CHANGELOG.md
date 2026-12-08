@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: the Tools terminal fills the screen with tabs (project, home, a task worktree), a key bar with sticky Ctrl and Alt, and a sideways swipe that moves the cursor (F679)
 - Changed: Settings regrouped by what each setting changes, with a Basics card on top, short hints, bordered value boxes and usage limit bars (F681)
 - Added: Settings has Work's sticky jump bar of section pills (F680)
 - Fixed: a chat question that names a concept but asks something else stays under Needs you (B1030)
