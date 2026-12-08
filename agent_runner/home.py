@@ -423,6 +423,8 @@ def stuck_said(root: Path, run: dict, queued: int) -> str:
         ls = P.lines(c.todo)
     except (OSError, SystemExit, ValueError, KeyError, TypeError):
         return ''
+    if any(box != 'x' and MARK in rest for _, box, _, rest, _ in P.iter_tasks(ls)):
+        return 'Its main branch fails the test gate'
     if not run.get('up'):
         try:
             st = json.loads(c.notes('STATE').read_text(encoding='utf-8'))
@@ -431,8 +433,6 @@ def stuck_said(root: Path, run: dict, queued: int) -> str:
         st = st if isinstance(st, dict) else {}
         left = [v for v in (st.get('running') or {}).values() if v] if isinstance(st.get('running'), dict) else []
         return f'Its run went down with {len(left)} task{"s" * (len(left) != 1)} on it' if left and not st.get('stopping') else ''
-    if any(box != 'x' and MARK in rest for _, box, _, rest, _ in P.iter_tasks(ls)):
-        return 'Its main branch fails the test gate'
     words = str(run.get('state') or '')
     if queued and run.get('idle') and not run.get('running') and not run.get('merging') and 'paused' not in words \
             and not run.get('paused') and not run.get('stopping'):
@@ -537,7 +537,9 @@ def restart_run(root: Path, call=runner, info=None, wait: float = RESTART_WAIT) 
     info = info or cmds.run_info
     try:
         if (info(root) or {}).get('up'):
-            call(root, ['stop', '--force'], 60.0)
+            st = call(root, ['stop', '--force'], 60.0)
+            if st.returncode:
+                return {'ok': False, 'out': ('restart: ' + (st.stderr or st.stdout).strip())[-2000:]}
             end = time.monotonic() + wait
             while (info(root) or {}).get('up'):
                 if time.monotonic() > end:

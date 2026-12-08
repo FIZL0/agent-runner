@@ -246,6 +246,7 @@ eq(H.stuck_said(p7, {'up': False}, 3), 'Its run went down with 1 task on it', 'd
 with open(p7 / 'plan' / 'TODO.md', 'a', encoding='utf-8') as f:
     f.write(f'- [ ] **B9** (critical) main {red_main.MARK}: fix it\n')
 eq(H.stuck_said(p7, {'up': True, 'running': {'1': 'F4'}}, 1), 'Its main branch fails the test gate', 'its main branch fails the gate')
+eq(H.stuck_said(p7, {'up': False}, 1), 'Its main branch fails the test gate', 'its main branch fails the gate, run off too')
 eq(H.action_argv('answer', 'F1 Full'), ['plan', 'confirm', 'F1', 'Full'], 'an option answers with plan confirm')
 eq((H.action_argv('answer', 'F1'), H.action_argv('answer', 'rm -rf x')), (None, None), 'no answer, no id: refused')
 calls, ups = [], [True, True, False, False]
