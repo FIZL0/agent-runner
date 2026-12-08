@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: tools/lab.py serves the real run page on a saved busy example run, with phone/tablet/wide widths and reload on page changes (F704a)
 - Fixed: a concept made from a chat shows its options by name and its page in its Needs you card, not bare A/B/C (B1040)
 - Fixed: a task session no longer starts when its brief came back empty (F701)
 - Added: a merge held by the main checkout's edits shows as a Needs you card (F697)
