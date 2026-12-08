@@ -51,7 +51,7 @@ DRIVER = r"""<script>
     // as the session's frame comes up (feedUp), /live is asked: a stand-in frame, so liveLoad runs as with a real one
     setTimeout(() => { if (!FD.frame) FD.frame = document.createElement('div'); liveLoad() }, 300);
     const t0 = performance.now();
-    while (performance.now() - t0 < 2500) {
+    while (performance.now() - t0 < 5500) {
       const st = document.getElementById('feedstand'), rows = st && !st.hidden && st.querySelectorAll('.standrows>div');
       const last = rows && rows.length ? rows[rows.length - 1] : null;
       const y = last ? Math.round(last.getBoundingClientRect().bottom) : null, dk = Math.round(document.querySelector('.dockwrap').getBoundingClientRect().top);
@@ -60,6 +60,7 @@ DRIVER = r"""<script>
       await wait(16);
     }
     out.card = !!document.querySelector('#dock .tcard');
+    out.min = !!document.querySelector('#dock [data-tshow]');
   } catch (e) { out.error = String(e.stack || e) }
   const pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = JSON.stringify(out); document.body.appendChild(pre);
 })();
@@ -87,9 +88,10 @@ def test_open_still(tmp: Path) -> None:
             continue
         o = json.loads(m.group(1).replace('&quot;', '"').replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&'))
         check('error' not in o, f'to its end ({width}px)', o.get('error'))
-        check(o.get('card'), f'the task card came ({width}px)', o)
+        check(any(x['card'] for x in o['marks']), f'the task card came ({width}px)', o)
+        check(o.get('min'), f'B1024: the card minimized by itself ({width}px)', o)
         shown = [x['y'] for x in o['marks'] if x['y'] is not None]
-        docks = [x['dk'] for x in o['marks'] if x['y'] is not None]
+        docks = [x['dk'] for x in o['marks'] if x['y'] is not None and x['t'] < 3500]
         check(shown, f'the chat\'s words show ({width}px)', o)
         check(len(set(shown)) == 1, f'the chat\'s last line stays where it first showed ({width}px)', o['marks'])
         check(len(set(docks)) == 1, f'the dock under the words is whole when they first show: no part comes later ({width}px)', o['marks'])
