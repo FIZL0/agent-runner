@@ -109,6 +109,7 @@ def load_registry() -> dict:
             'peers': [str(p) for p in data.get('peers') or [] if isinstance(p, str)],  # F95: other Homes' links
             'trusted_networks': ([n for n in nets if isinstance(n, str)]
                                  if isinstance(nets := data.get('trusted_networks'), list) else []),
+            'https': data.get('https') is True,  # F671: `home install` sets up Tailscale Serve only when on
             'tailscale': data.get('tailscale') is not False}  # F95: look for Homes on the tailnet too
 
 
@@ -649,6 +650,9 @@ class HomeHandler(BaseHTTPRequestHandler):
         from agent_runner.home_page import trusted_route
         if trusted_route(self, method, path):  # F693
             return
+        if method == 'GET' and path == '/https-offer':  # F671
+            from agent_runner.https_offer import HOW_HOME, offer
+            return self.send(200, offer(load_registry()['port'], how=HOW_HOME))
         if method == 'GET' and (png := home_screen.icon_at(path)):
             return self.send(200, png, 'image/png')
         if method == 'GET' and path in ('/', '/index.html'):
@@ -1557,10 +1561,11 @@ def install(kind: str | None = None, call=sh, out=print, check=wait_serving, htt
     if not check(reg['port']):
         out(f'It does not answer on port {reg["port"]} yet: a run may hold that port (one on an older '
             f'version gives it up when it next starts; Home keeps trying meanwhile), or see {log}.')
-    urls = offer_https(reg['port'], urls, call=call, out=out)
-    ask_tailnet(out=out, ask=ask)
+    if reg['https']:  # F671: Tailscale only when the person turned it on ("https": true in the registry)
+        urls = offer_https(reg['port'], urls, call=call, out=out)
+        ask_tailnet(out=out, ask=ask)
     urls = shown(urls)
-    out('Open it on your phone (same network or Tailscale):\n  ' + '\n  '.join(urls))
+    out('Open it on your phone (same network):\n  ' + '\n  '.join(urls))
     # F134: the QR code holds the https link when there is one (the mic needs it), else the LAN address
     if q := qr_text(urls[0] if urls[0].startswith('https://') else urls[-1]):
         out(q)

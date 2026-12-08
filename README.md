@@ -76,7 +76,8 @@ Talk, Concepts, Tools and Settings are in the same sidebar.
 ## Every device, every project
 
 **Runner Home** (`agent-runner home install`): one page per machine for every project's run, from any device
-on your network or [Tailscale](https://tailscale.com). Never expose it to the internet. More in
+on your network. It needs no Tailscale; to reach it from anywhere, install [Tailscale](https://tailscale.com)
+and set `[run] web_https = true`. Never expose it to the internet. More in
 [the reference](docs/REFERENCE.md).
 
 <img src="docs/img/crop-runner-home.png" width="720" alt="A project on Runner Home: its slots, its queue and what landed today">

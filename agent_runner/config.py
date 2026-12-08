@@ -134,7 +134,7 @@ DEFAULTS: dict = {
         'web_open': 'everywhere',  # F454a: who opens a page Runner Home does not: everywhere = every interface
                                 # (LAN, Tailscale), here = this machine only (127.0.0.1, its localhost link; no
                                 # Tailscale Serve rule). Per machine: set it in runner.local.toml
-        'web_https': True,      # an https address for it on the tailnet, by Tailscale Serve on web_port + 1 (F96)
+        'web_https': False,     # off unless turned on; an https address for it on the tailnet, by Tailscale Serve on web_port + 1 (F96)
         'silent': False,        # phone pushes from the run's Remote Control sessions: true = none after each
                                 # one's start push (that one cannot be stopped), false = Claude Code's usual
         'control': True,        # the run reopens the control sessions a shutdown cut off and, with remote, keeps the

@@ -913,6 +913,10 @@ def test_https_links(tmp: Path) -> None:
         with mock.patch.dict(os.environ, env), mock.patch.object(Path, 'home', lambda: tmp / 'home'), \
                 mock.patch.object(H, 'qr_text', lambda text: f'QR[{text}]'):
             said = []
+            H.install('linux', call=lambda c: (0, ''), out=said.append, check=lambda p: True, https=lambda p, t: [])
+            check('tailscale' not in '\n'.join(said).lower(), 'F671: https off: install says nothing of Tailscale', said)
+            H.save_registry({**H.load_registry(), 'https': True})  # F671: the person turned it on
+            said = []
             eq(H.install('linux', call=lambda c: (0, ''), out=said.append, check=lambda p: True,
                          https=fake_tailscale(SERVE_STATUS)), 0, 'install')
             text = '\n'.join(said)

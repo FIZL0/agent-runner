@@ -153,7 +153,7 @@ def test_tailnet_https_f96(tmp: Path) -> None:
     if os.name == 'nt':
         return  # the fake is a script on PATH
     fake_repo(tmp)
-    eq(CF.DEFAULTS['run']['web_https'], True, '[run] web_https is on by default')
+    eq(CF.DEFAULTS['run']['web_https'], False, 'F671: [run] web_https is off by default')
     real = os.environ['PATH']
     bin_ = tmp / 'bin'
     bin_.mkdir()
@@ -199,7 +199,7 @@ def test_tailnet_https_f96(tmp: Path) -> None:
         log.clear()
         env = {'AGENT_RUNNER_NO_WEB': '', 'AGENT_RUNNER_NO_SERVE': '', 'PATH': path or f'{bin_}{os.pathsep}{real}'}
         with mock.patch.dict(os.environ, env), mock.patch.object(W, 'home_port', lambda: home), \
-                mock.patch.dict(S.C.run, {'web': True, 'web_port': port, **settings}), \
+                mock.patch.dict(S.C.run, {'web': True, 'web_port': port, 'web_https': True, **settings}), \
                 mock.patch.object(W, 'site_urls', lambda root=None, https=None: list(site)):
             return W.start_web()
 

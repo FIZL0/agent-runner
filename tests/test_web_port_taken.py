@@ -80,7 +80,7 @@ def with_run(f):
 
         def start(**settings):
             log.clear()
-            with mock.patch.dict(S.C.run, {'web': True, 'web_port': port, **settings}):
+            with mock.patch.dict(S.C.run, {'web': True, 'web_port': port, 'web_https': True, **settings}):
                 return W.start_web()
         env = {'AGENT_RUNNER_NO_WEB': '', 'AGENT_RUNNER_NO_SERVE': '', 'AGENT_RUNNER_HOME_CONFIG': str(tmp / 'cfg')}
         with mock.patch.dict(os.environ, env), mock.patch.object(T, 'tailscale', tail), \

@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: setup no longer needs or mentions Tailscale; [run] web_https is off by default and the Devices view offers Tailscale quietly when there is no https link (F671)
 ## 0.108.0 (2026-12-08)
 
 - Added: on a wide screen an open chat shows the chats list in a column beside it; phones stay one column (F695)
