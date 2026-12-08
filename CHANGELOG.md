@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: plan.py no longer forwards names from plan_drop, plan_concepts, plan_brief, plan_merge, plan_question and plan_split; callers import them from where they are defined. (C81)
 - Added: a headless check that an old chat's history swaps in over the session with no line moving, at 600 and 1280 wide (B1039)
 - Added: Work page on a wide screen is a dashboard: Running and Up next, Goals with progress and Watchers in columns, then Done, Needs you and On hold with Show all and a search; folds are remembered (F696)
 ## 0.110.0 (2026-12-08)
