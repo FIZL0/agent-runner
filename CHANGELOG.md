@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: All projects: Pause all / Stop all bar (let running tasks finish or stop now, with Undo), one Needs you card per project, compact project cards sorted by what waits (F687)
 - Changed: the run app's sidebar has Home first again (the overview as before), with Needs you its own row below (F689)
 - Fixed: test_web_home's pull refresh driver no longer cuts its output under load (T44)
 - Added: Work page shows Goals then Watchers in a panel at the top right (on top on a phone) (F690)
