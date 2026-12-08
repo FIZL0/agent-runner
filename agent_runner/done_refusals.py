@@ -70,3 +70,41 @@ def concept_link_refusal(tid: str, why: str | None, c) -> str | None:
             f'has no such page to open. Put what they watch or look at in the ask file\'s "shots" (pictures, or .mp4 '
             f'and .webm videos under {asks.ask_file(tid, c).with_suffix("")}/, 50 MB each), or give a link they can '
             f'open. Nothing blocked.')
+
+
+REVIEW_FORMS = 'nothing|skipped|fixed:<what>|filed:<IDs>|fixed:<what>;filed:<IDs>'
+
+
+def review_line(value: str | None) -> str | None:
+    """F675: the `review: …` line `done --review VALUE` writes at the end of the commit message, or None when
+    VALUE is not one of REVIEW_FORMS."""
+    v = (value or '').strip()
+    if v == 'nothing':
+        return 'review: nothing'
+    if v == 'skipped':
+        return 'review: skipped (small)'
+    m = re.fullmatch(r'(?:fixed:\s*(?P<fx>[^;]*[^;\s])\s*)?(?:;?\s*filed:\s*(?P<fl>[A-Za-z]+\d+[a-z]*(?:\s*,\s*[A-Za-z]+\d+[a-z]*)*))?', v)
+    if not v or not m or not (m['fx'] or m['fl']) or (m['fx'] and m['fl'] and ';' not in v):
+        return None
+    parts = ([f'fixed {m["fx"]}'] if m['fx'] else []) + ([f'filed {m["fl"]}'] if m['fl'] else [])
+    return 'review: ' + '; '.join(parts)
+
+
+def review_needed(a) -> bool:
+    """F675: a task that ticks owes its review outcome when the spec review is on, unless it is a concept."""
+    from agent_runner import brief
+    return not a.blocked and brief.review_on() and not plan.concept(a.id)
+
+
+def review_refusal(a, needed: bool | None = None) -> str | None:
+    """F675: why `done` refuses its `--review` (missing where the spec review is owed, or malformed), or None."""
+    val = getattr(a, 'review', None)
+    if val is None:
+        if not (review_needed(a) if needed is None else needed):
+            return None
+        return (f'{_prog()}: say how the spec review ended: add --review {REVIEW_FORMS}, e.g.\n'
+                f'    {_prog()} {a.id} "<msg>" --review nothing\nNothing ticked.')
+    if review_line(val) is None:
+        return (f'{_prog()}: --review {val!r} is not one of {REVIEW_FORMS}, e.g. --review "fixed:the empty case" '
+                f'or --review filed:B12,F13. Nothing ticked.')
+    return None
