@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: chat list titles fill the row; their buttons slide in over the end on hover (F668)
 - Fixed: a chat's DECIDE under Needs you leaves once every item it names is finished or dropped, however it left the plan (B1026)
 - Changed: queued a Runner Home field for the trusted networks list (F693) (F659)
 - Added: a daily Needs you digest: a card with Take all recommended and one push a day ([run] needs_digest) (F655)
