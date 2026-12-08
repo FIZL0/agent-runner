@@ -96,6 +96,12 @@ def chat_row(n: int, sid: str) -> dict:
     st = chat_state(n, sid)
     if not st['title']:
         st.pop('title')
+    try:  # B1037: its task card's tasks, so an old chat opened for the first time draws the card from the first paint
+        from agent_runner.session_now import chat_about
+        if about := chat_about(f'c{n}', sid):
+            st['about'] = about
+    except Exception:  # noqa: BLE001  the card is a help
+        pass
     return st
 
 
