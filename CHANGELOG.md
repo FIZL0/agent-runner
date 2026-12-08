@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Runner Home's Devices tab shows and edits the trusted networks (networks let in without the key), checked and saved like `home trust`. (F693)
 - Changed: queued a Runner Home field for the trusted networks list (F693) (F659)
 - Added: a daily Needs you digest: a card with Take all recommended and one push a day ([run] needs_digest) (F655)
 - Fixed: the pull-to-refresh spinner spins until the page reloads, and the Refresh/Reload buttons show the same spinner (B1013)
