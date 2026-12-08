@@ -27,6 +27,9 @@ Part of [the style rules](../STYLE.md).
   ready, and letting go does what Refresh does (`newsRefresh()`); if Refresh is held, or the pull was short or
   cancelled, it springs back, at once under `calm()`. Not over a sheet, popup or concept, nor in a text box, an iframe or a row
   being dragged; a second finger ends it. The document stays locked, so the browser's own pull never fires.
+  One spinner (`refreshSpin()`, B1013) for a pull let go and the Refresh/Reload buttons (`data-newsrefresh`, shown at
+  the top of the main view): one coloured arc goes round from the angle the pull left, the reload starts once it is
+  drawn so it spins until the page goes, and a held refresh springs it away. Reduced motion: a still ring.
 - A swipe leaves text boxes, sideways scrollers, a row being dragged and mostly vertical moves alone.
 - **Work list swipe** (B1006, `workSwipe()`, `agent_runner/page/145-work.js`): on the Work page a sideways swipe (60px or more, at least twice as far sideways as up or down, under 800 ms, no scroll in it) on the sections under the chip bar moves to the next chip (left) or the previous one (right), as a tap on it would; the drawer's swipe does not start there. The Work page itself never pans sideways (`overflow-x:hidden`, `touch-action:pan-y pinch-zoom`). B1014: a swipe right still opens the drawer when it starts in the left 40px or the first section is shown (`workDrawerSwipe()`); the chips' swipe ignores a touch that starts in that edge.
 - **Number keys** (F686, `navKey()`, `NAV_KEYS`, `agent_runner/page/152-tabbar.js`): with no modifier, out of a text box and with no sheet open, 1 to 7 open Needs you, Work, Goals, Talk, Devices, Settings and Concepts.

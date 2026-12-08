@@ -60,8 +60,10 @@ const atTop=scr=>scr.every(s=>s[0].scrollTop<=0);
 const pullFree=()=>!S.sheet&&!S.obOpen&&$('cview').hidden!==false;
 function pullPane(el,scr){
   const p=pullFree()&&atTop(scr)?el.closest('#body,#side'):null;if(!p||PULL)return p;
-  PULL=document.createElement('div');PULL.className='pull';PULL.setAttribute('role','status');PULL.innerHTML='<i></i><span></span>';document.body.append(PULL);  // there before it has words, so they are read out
-  return p;
+  pullMake();return p;
+}
+function pullMake(){  // there before it has words, so they are read out
+  PULL=document.createElement('div');PULL.className='pull';PULL.setAttribute('role','status');PULL.innerHTML='<i></i><span></span>';document.body.append(PULL);
 }
 const pullCSS=at=>({transform:`translate(-50%,${at}px)`,opacity:Math.min(1,at/30)});
 const pullSay=t=>{const s=PULL.lastElementChild;if(s.textContent!==t)s.textContent=t};
@@ -77,9 +79,23 @@ function pullMove(w,dy){
 }
 function pullEnd(w,done){
   noClick=true;setTimeout(()=>noClick=false,50);PD.down=false;
-  if(done&&w.d>=PULL_AT&&pullFree()&&newsRefresh()){PULL.classList.add('go');pullSay('Refreshing');return}
-  PULL.classList.remove('ready');pullSay('');PULL.style.transform=PULL.style.opacity='';
-  springRun(PULL,springFrames(w.px,0,0).map(x=>Math.max(0,x)),pullCSS);
+  if(done&&w.d>=PULL_AT&&pullFree()){refreshSpin(w.px);return}
+  pullAway(w.px);
+}
+function pullAway(px){
+  PULL.classList.remove('ready','go');pullSay('');PULL.firstElementChild.style.transform='';PULL.style.transform=PULL.style.opacity='';
+  springRun(PULL,springFrames(px,0,0).map(x=>Math.max(0,x)),pullCSS);
+}
+/* B1013: the one refresh spinner, for a pull let go (px: where it is) and the Refresh/Reload buttons (none: it shows at
+   the top of the view). The keyframes go on from the angle the finger left (--at), not a set inline rotate they fight;
+   the reload starts once the spinning ring is drawn, so it spins until the page goes; one held springs it away */
+function refreshSpin(px){
+  if(px==null){if(!PULL)pullMake();const r=$('body').getBoundingClientRect();px=56;
+    PULL.style.left=r.left+r.width/2+'px';PULL.style.top=r.top+'px';Object.assign(PULL.style,pullCSS(px))}
+  const i=PULL.firstElementChild, m=/rotate\((-?\d+)deg\)/.exec(i.style.transform||'');
+  i.style.setProperty('--at',(m?m[1]%360:0)+'deg');i.style.transform='';
+  PULL.classList.add('go');pullSay('Refreshing');
+  requestAnimationFrame(()=>setTimeout(()=>{if(!newsRefresh())pullAway(px)},0));
 }
 function swipeEnd(done){
   const w=SW;SW=null;if(w&&w.lvl){noClick=true;setTimeout(()=>noClick=false,50);PD.down=false;if(done&&w.d>48)goUp();return}
