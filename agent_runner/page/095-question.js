@@ -269,6 +269,7 @@ function questionRowKeepSoon(n){
     let x=QN.rowX.get(n)||0;
     const l=[...r.children], j=l.findIndex(c=>c.dataset&&c.dataset.v===QSTEP.get(n)), o=l[0].offsetLeft||0;
     if(j>=0&&l[j].offsetLeft!==undefined&&Math.abs(l[j].offsetLeft-o-x)>l[j].offsetWidth/2)x=l[j].offsetLeft-o;  // B1000: the question stepped to on the minimized line; within a swipe the place stands
+    {const k=l.reduce((m,c,q)=>Math.abs(c.offsetLeft-o-x)<Math.abs(l[m].offsetLeft-o-x)?q:m,0);x=Math.min(l[k].offsetLeft-o,Math.max(0,r.scrollWidth-r.clientWidth))}  // F672: a redraw lands on a whole card
     if(Math.abs(r.scrollLeft-x)>1)r.scrollLeft=x;
     questionRowAt(r);
   });
@@ -276,7 +277,18 @@ function questionRowKeepSoon(n){
 document.addEventListener('scroll',e=>{
   const r=e.target;if(!r||!r.classList||!r.classList.contains('qswipe'))return;
   QN.rowX.set(S.thread,r.scrollLeft);questionRowAt(r);
+  clearTimeout(QSNAP);QSNAP=setTimeout(()=>questionRowSnap(r),180);  // F672: where scrollend never comes, a still row snaps too
 },{capture:true,passive:true});
+/* F672: a swipe or scroll that stopped between two cards goes on to the nearer one, so the row always rests on a whole card */
+let QSNAP=null;
+function questionRowSnap(r){
+  if(!r||!r.isConnected||!r.children||!r.children.length||QSWIPE)return;
+  const l=[...r.children], o=l[0].offsetLeft, x=r.scrollLeft;
+  let i=0;l.forEach((c,j)=>{if(Math.abs(c.offsetLeft-o-x)<Math.abs(l[i].offsetLeft-o-x))i=j});
+  const max=r.scrollWidth-r.clientWidth, to=Math.min(max,l[i].offsetLeft-o);
+  if(Math.abs(to-x)>1)questionRowGo(r,i);
+}
+document.addEventListener('scrollend',e=>{const r=e.target;if(r&&r.classList&&r.classList.contains('qswipe')){clearTimeout(QSNAP);questionRowSnap(r)}},{capture:true,passive:true});
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-qgone]');if(!el)return;
   questionDismiss(S.thread,el.dataset.qgone);

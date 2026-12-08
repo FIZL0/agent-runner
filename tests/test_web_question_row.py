@@ -110,6 +110,11 @@ PAGE = r"""<script>
     one('#dock [data-qstep="1"]').click(); out.dbg = [one('#dock .qswipe').scrollLeft, QN.rowX.get('c1'), one('#dock .qcount').textContent]; await wait(600); for (let k = 0; k < 40 && one('#dock .qcount').textContent !== '2 of 3'; k++) { one('#dock .qswipe').dispatchEvent(new Event('scroll')); await wait(100) }
     out.dbg.push(one('#dock .qswipe').scrollLeft);
     out.step = [one('#dock .qcount').textContent, one('#dock .qswipe').scrollLeft > 0, one('#dock [data-qstep="-1"]').disabled];
+    { const r2 = one('#dock .qswipe'), w = r2.children[1].offsetLeft - r2.children[0].offsetLeft;
+      r2.scrollTo({left: Math.round(w * 0.4), behavior: 'instant'}); r2.dispatchEvent(new Event('scroll')); await wait(600);
+      out.snap1 = [r2.scrollLeft, w];
+      r2.scrollTo({left: Math.round(w * 0.6), behavior: 'instant'}); r2.dispatchEvent(new Event('scroll')); await wait(600);
+      out.snap2 = [r2.scrollLeft, w]; }
     if (SHOT) { one('#dock .qswipe').scrollLeft = 0; return }
   } catch (e) { out.error = String(e.stack || e) }
   const pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = JSON.stringify(out); document.body.appendChild(pre);
@@ -153,6 +158,9 @@ def test_page(tmp: Path) -> None:
     eq(o['side'], [True] * 3, 'the page never scrolls sideways')
     eq((o['count2'], o['kept']), ('2 of 3', True), 'the count follows the swipe, and a redraw keeps the place')
     check(o.get('contain') != 'contain', 'B1000: a card hands a sideways swipe on to the row (no overscroll contain)', o.get('contain'))
+    s1, s2 = o.get('snap1') or [None, 0], o.get('snap2') or [None, 0]
+    check(s1[0] is not None and min(abs(s1[0]), abs(s1[0] - s1[1])) < 2, 'F672: a swipe stopped partway lands on a whole card', o.get('snap1'))
+    check(s2[0] is not None and min(abs(s2[0]), abs(s2[0] - s2[1])) < 2, 'F672: past halfway it lands on a whole card too', o.get('snap2'))
     eq((o.get('prev0'), o.get('step')), (True, ['2 of 3', True, False]), 'B1000: › steps the row to the next card' + ('' if o.get('step') == ['2 of 3', True, False] else f" {o.get('dbg')}"))
 
 
