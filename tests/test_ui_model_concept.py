@@ -92,6 +92,9 @@ def test_caption_options_b1032(tmp: Path) -> None:
     opts = U.concept_page(html)['options']
     eq([U.option_letter(o['name']) for o in opts], ['A', 'B', 'C'], 'options A, B, C only')
     eq([o['rec'] for o in opts], [True, False, False], 'A is the recommended one')
+    check(not any('o=A' in t or 'Build A' in t for t in opts[2]['body']), "C's body stops at the page's headings", opts[2]['body'])
+    bare = '<h1>X</h1><h2>What each does</h2><p>a</p><h2>In every option</h2><h2>Pick one</h2>'
+    eq(U.concept_page(bare)['options'], [], 'no captions: page headings are still no options')
 
 
 if __name__ == '__main__':

@@ -61,6 +61,8 @@ OPTION_HEAD = re.compile(r'(?:option\s+)?[A-Z]{1,2}\s*[·:.)\-–—]\s*\S', re.
 NOT_OPTION = re.compile(r'(?:today|before|after|now|side by side|comparison|compare|summary|the options|options|'
                         r'recommend(?:ation|ed)?|why|how|what|notes?)\b\s*(?:\([^)]*\))?\s*(?::.*)?$', re.I)  # F605: page headings
 
+PAGE_HEAD = re.compile(r'(?:what each|in every option|more that could|pick one|choose|how to pick)\b', re.I)  # B1032
+
 
 def option_letter(name: str) -> str:
     """F605: the letter a lettered option heading starts with ('B' for 'Option B: Race'), '' for none."""
@@ -86,6 +88,7 @@ def concept_page(html: str) -> dict:
         options = []
         for n, i in enumerate(caps):
             end = caps[n + 1] if n + 1 < len(caps) else len(blocks)
+            end = next((j for j in range(i + 1, end) if blocks[j][0]), end)  # a page heading ends the option
             name = blocks[i][1]
             body = [t for lv, t in blocks[i + 1:end] if not lv]
             options.append({'name': name, 'body': body, 'rec': 'recommend' in name.lower() or '★' in name})
@@ -107,7 +110,8 @@ def concept_page(html: str) -> dict:
     intro, options, inside = [], [], False
     for lv, text in rest:
         if opt_level and lv and lv <= opt_level:
-            inside = (OPTION_HEAD.match(text) if len(lettered) >= 2 else not NOT_OPTION.match(text)) and lv == opt_level
+            inside = (OPTION_HEAD.match(text) if len(lettered) >= 2
+                      else not (NOT_OPTION.match(text) or PAGE_HEAD.match(text))) and lv == opt_level
             if inside:
                 options.append({'name': text, 'body': [], 'rec': 'recommend' in text.lower()})
             elif not options:
