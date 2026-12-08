@@ -1,7 +1,24 @@
 """C45: the run page's web.py, F138 option buttons that answer the run with no AI session.
 
-Part of `web`: `web` runs this file in its own namespace (see its PARTS), so these names are `web`'s, and a test that sets
-`web.X` reaches the code here. Not imported on its own."""
+A module of its own; `web` re-exports its names."""
+
+from __future__ import annotations
+
+import hmac
+import json
+import os
+import re
+import secrets
+import threading
+import time
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from agent_runner import page_https
+from agent_runner import state as S
+from agent_runner import ui_model as U
+from agent_runner.web_urls import closed_line, own_links, site_urls, tailscale_https_urls, url_file
+
 
 # --- F138: option buttons that answer the run with no AI session ------------------------------------------------
 #
@@ -57,7 +74,7 @@ def run_port() -> int:
     except (OSError, ValueError):
         pass
     port = port or int(S.C.run.get('web_port', 8770))
-    return 0 if port == home_port() else port
+    return 0 if port == _web().home_port() else port
 
 
 def https_base(https=None) -> str:
@@ -130,7 +147,7 @@ def _concept_pick(tid: str, option: str) -> tuple[list[str], str] | None:
     cid, build = _concept_of(tid)
     if not build or not PICK_OPTION.fullmatch(option or ''):
         return None
-    opts = concept_options(U.concept_copy(cid or tid))
+    opts = U.concept_options(U.concept_copy(cid or tid))
     named = [o for o in opts if re.match(rf'\s*(option\s+)?{re.escape(option)}\s*[:.)-]', o['name'], re.I)]
     i = ord(option.upper()) - ord('A') if len(option) == 1 and option.isalpha() else -1
     if opts and not named and not 0 <= i < len(opts):
@@ -186,3 +203,9 @@ padding:32px max(16px,env(safe-area-inset-left,0px))}}h1{{font-size:1.3rem;margi
 </style></head><body><h1>{head}</h1><p>{H.escape(said)}</p></body></html>""".encode('utf-8')
 
 
+
+
+def _web():
+    """The `web` module, for the few names still defined in its parts (imported late: `web` imports this file)."""
+    from agent_runner import web
+    return web

@@ -92,7 +92,14 @@ from agent_runner import web_review  # noqa: F401  F444c: pitch_ask and pitch_be
 # resume), web_acts (ActsOnce, talk), web_terminal (diff, ttyd), web_snapshot (the snapshot and its extras, chat order),
 # web_commands (slash commands), web_upload; then the Handler and the server stay here; web_home (Runner Home's watch,
 # start_web) is run after them.
-PARTS = ('web_urls', 'web_pick', 'web_session', 'web_acts', 'web_terminal', 'web_snapshot', 'web_commands', 'web_upload')
+# C80a: web_urls, web_pick, web_session, web_acts and web_terminal are modules of their own; their names are re-exported
+# here (`web.X` still works for callers) and they import each other, not this namespace.
+from agent_runner.web_urls import *  # noqa: F401,F403,E402
+from agent_runner.web_pick import *  # noqa: F401,F403,E402
+from agent_runner.web_session import *  # noqa: F401,F403,E402
+from agent_runner.web_acts import *  # noqa: F401,F403,E402
+from agent_runner.web_terminal import *  # noqa: F401,F403,E402
+PARTS = ('web_snapshot', 'web_commands', 'web_upload')
 LATE_PARTS = ('web_home',)
 
 

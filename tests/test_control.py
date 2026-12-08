@@ -1660,7 +1660,7 @@ def test_decide_options_f181d():
 
 def test_wrong_agent_b764c():
     print('B764c: while [run] agent is wrong a new control session is refused with the reason, and none is reopened')
-    from agent_runner import cmds, config as CF, control_held as H, control_reopen as CR, feed, runner as R, session_now as SN, web as W
+    from agent_runner import cmds, config as CF, control_held as H, control_reopen as CR, feed, runner as R, session_now as SN, web_session as WS
     d = Path(tempfile.mkdtemp(prefix='agent-runner-agent-'))
     git(d, 'init', '-q')
     (d / 'my-claude').write_text('#!/bin/sh\n', encoding='utf-8')
@@ -1679,13 +1679,13 @@ def test_wrong_agent_b764c():
     with mock.patch.object(feed, 'hidden_control', lambda n, cmd: started.append(n) or (1, '')), \
             mock.patch.object(K, 'hidden_control', lambda n, cmd: started.append(n) or (1, '')), \
             mock.patch.object(cmds, 'init', lambda *a: None), mock.patch.object(cmds, 'control_open', lambda *a, **k: started.append(a)), \
-            mock.patch.object(W, 'session_live', lambda n: False), mock.patch.object(W, 'resumable', lambda n: 'sid'), \
+            mock.patch.object(WS, 'session_live', lambda n: False), mock.patch.object(WS, 'resumable', lambda n: 'sid'), \
             mock.patch.object(CR, 'reopen_controls', lambda: reopened.append(1)):
         local.write_text("[run]\nagent = 'nosuchagent'\nremote = false\n", encoding='utf-8')
         for name, fn in (('--new', lambda: feed.control_new(ask='hi')), ('control N', lambda: cmds.cmd_control(['3']))):
             code, said = ask(fn)
             check(code == 1 and "[run] agent = 'nosuchagent' is not on this machine: install it" in said, f'{name} is refused, with why', said)
-        check('install it' in W.resume_chat('c3')['out'], 'so is Resume on an ended chat')
+        check('install it' in WS.resume_chat('c3')['out'], 'so is Resume on an ended chat')
         with mock.patch.object(SN, 'record', lambda c: {'status': 'idle', 'sessionId': 'sid', 'pid': 1}), \
                 mock.patch.object(K, 'transcript', lambda s: '/x'), mock.patch.object(SN.plat, 'terminate') as end:
             got = SN.restart_chat('c3')
