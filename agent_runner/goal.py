@@ -97,8 +97,8 @@ def save(runner_dir: Path, goals: list[dict]) -> None:
 
 
 def new_goal(runner_dir: Path, text: str, *, review: str | None = None, now: float | None = None) -> dict:
-    """Starts a goal: kept in the goals file with its review setting (set, else read from its wording, else the
-    project's) and, for a parity goal, its first tasks to queue."""
+    """Starts a goal: kept in the goals file with its review setting (passed, or a leading `--review show|merge`
+    in `text`, else the project's) and, for a parity goal, its first tasks to queue."""
     flag, text = review_flag(text)
     review = review or flag
     text = ' '.join((text or '').split())

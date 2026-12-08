@@ -10,3 +10,4 @@ Next: none.
 - Updated old tests in test_runner, test_control_other, test_goal, test_goal_loop, test_chat_question that pinned word guessing.
 
 **Not verified**: the full gate is run by `done`; the person's real replies in live chats not tried.
+- Review: kept _DECLINES (it reads the question's own option wording, set by the session, to know which option allows; no other marker exists) and kept option-name matching in chat replies (the option name is the explicit answer). Fixed new_goal docstring, Queue needs its full button name.

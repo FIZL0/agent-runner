@@ -50,7 +50,7 @@ SHIP, QUEUE = 'Ship them', 'Queue them as their own task'
 RESEARCH_BUTTONS = f'[{SHIP} (recommended) / {QUEUE}]'  # ends the question; its quote in an answer's note ends so too
 # F676: only the buttons' names choose (the answer `plan confirm` notes), words after them or not; no yes/no words
 _SHIP_NAME = re.compile(r'(?:ship them|merge[ -]anyway)\s*(?:$|[:.!(])', re.I)
-_QUEUE_NAME = re.compile(r'queue them(?: as their own task)?\s*(?:$|[:.!(])', re.I)
+_QUEUE_NAME = re.compile(r'queue them as their own task\s*(?:$|[:.!(])', re.I)
 _PERSON_NOTE = re.compile(r'(your answer|confirmed by you) \(|you said(?:, on (?:stuck|CONFIRM|DECIDE|BLOCKED) |: )')
 
 
