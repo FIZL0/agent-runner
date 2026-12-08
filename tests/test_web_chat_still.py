@@ -157,7 +157,7 @@ def test_swap(tmp: Path) -> None:
         print(f'  the screen\'s last line, {width} wide:', o)
         eq((o['ready']['shows'], o['armed']['shows'], o['back']['shows']), ('see-through', 'history', 'see-through'), f'{width}: ready see-through, armed drawn, back see-through')
         eq([o[k]['frame'] for k in ('ready', 'armed', 'back')], [o['first']['frame']] * 3, f'B1039 {width}: the session does not move from the first paint on')
-        eq((o['ready']['past'], o['armed']['past']), (o['first']['frame'],) * 2, f'B1039 {width}: the history\'s line stands on the session\'s, to the pixel')
+        eq((o['ready']['past'], o['armed']['past'], o['back']['past']), (o['first']['frame'],) * 3, f'B1039 {width}: the history\'s line stands on the session\'s, to the pixel')
 
 
 if __name__ == '__main__':
