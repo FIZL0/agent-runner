@@ -92,5 +92,73 @@ def test_page(tmp: Path) -> None:
     eq(two['later'], two['live'], 'and the card does not minimize itself later: it comes back as it was left')
 
 
+# B1039: the terminal frame's swap into the history. A frame of the page's own origin stands in for ttyd: a term with the
+# buffer and the rows xterm.js draws (17px rows, the screen's last lines being the transcript's), so the page reads it as it
+# reads the real one. The driver opens the chat, lets the transcript come and the history get ready (see-through), then
+# arms it (a touch) and leaves it again; at each step it reads where the screen's last word stands on the page.
+SWAP_STUB = """<script>
+const FAKE = JSON.parse(document.currentScript.dataset.snap), SAID = JSON.parse(document.currentScript.dataset.past);
+window.fetch = async (u, o) => { u = String(u);
+  if (u.includes('snapshot')) return {ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(FAKE))};
+  if (u.includes('history/')) return {ok: true, status: 200, json: async () => ({ok: true, entries: SAID, before: '', since: 's1', more: false})};
+  return new Promise(() => {}) };
+window.EventSource = class { addEventListener() {} close() {} };
+</script>"""
+
+SWAP_DRIVER = r"""<script>
+(async () => {
+  const out = {}, wait = ms => new Promise(r => setTimeout(r, ms || 30)), one = s => document.querySelector(s), ROWS = 40, COLS = 60;
+  try {
+    takeSnap(JSON.parse(JSON.stringify(FAKE)));
+    S.thread = 'c1'; FD.n = 'c1'; FD.shown = true; FD.foot = undefined; FD.whole = false; FD.info = {ok: true};
+    one('.main').classList.add('sess'); render(true);
+    const said = pastLines(SAID.slice(-12), COLS).map(l => l.t);
+    const lines = [...said, '', '─'.repeat(COLS), '❯ ', '─'.repeat(COLS), '  ? for shortcuts'];
+    while (lines.length < ROWS) lines.push('');
+    const f = document.createElement('iframe'); f.title = 'The session';
+    f.srcdoc = '<!doctype html><body style="margin:0;background:#1f1e1d;color:#e8e6dc"><div class="xterm" style="padding:12px 14px"><div class="xterm-screen"><div class="xterm-rows" style="font:15px monospace">'
+      + lines.map(t => '<div style="height:17px;line-height:17px;white-space:pre"><span>' + t.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</span></div>').join('') + '</div></div></div></body>';
+    const loaded = new Promise(r => f.onload = r); FD.frame = f; $('feedframe').appendChild(f); await loaded;
+    const w = f.contentWindow, el = w.document.querySelector('.xterm');
+    w.term = {cols: COLS, rows: ROWS, options: {theme: {background: '#1f1e1d', foreground: '#e8e6dc'}}, modes: {mouseTrackingMode: 'none'}, element: el,
+      buffer: {active: {baseY: 0, viewportY: 0, getLine: y => ({translateToString: () => lines[y] || '', getCell: () => ({isDim: () => false, isBgDefault: () => true})})}},
+      onRender(fn) { this.draw = fn }};
+    FD.up = true; feedUp(); feedDrawn(); render(true); await wait(100);
+    const last = said.findLast(t => t.trim()), rowIn = box => [...box.querySelectorAll('div')].find(d => d.children.length < 2 && d.textContent.trimEnd() === last);
+    const seen = () => { const r = rowIn(w.document.querySelector('.xterm-rows')), p = $('feedpast'), h = !p.hidden && HX.L.length ? rowIn($('pastrows')) : null;
+      return {frame: Math.round((f.getBoundingClientRect().top + r.getBoundingClientRect().top) * 64) / 64, past: h ? Math.round(h.getBoundingClientRect().top * 64) / 64 : null,
+        shows: p.hidden ? 'session' : getComputedStyle(p).opacity === '1' ? 'history' : 'see-through', st: HX.st} };
+    out.first = seen();
+    await wait(1500); out.ready = seen();
+    pastArm(true); await wait(50); out.armed = seen();
+    HX.touch = false; pastLive(); await wait(50); out.back = seen();
+  } catch (e) { out.error = String(e.stack || e) }
+  const pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = JSON.stringify(out); document.body.appendChild(pre);
+})();
+</script>"""
+
+
+def test_swap(tmp: Path) -> None:
+    chrome = next(filter(None, map(shutil.which, ('chromium', 'chromium-browser', 'google-chrome'))), None)
+    if not chrome:
+        print('  (no Chromium here: the swap test is skipped)')
+        return
+    past = [{'kind': 'say', 'text': f'message {i}: what was said then, long enough to read'} for i in range(1, 61)]
+    attr = lambda o: json.dumps(o).replace('&', '&amp;').replace('"', '&quot;')
+    html = re.sub(r'<link rel="stylesheet" href="https[^>]*>', '', W.page_html().decode())
+    html = html.replace('<head>', '<head>' + SWAP_STUB.replace('<script>', f'<script data-snap="{attr(snapshot())}" data-past="{attr(past)}">', 1), 1)
+    html = html.replace('</body>', SWAP_DRIVER + '</body>', 1)
+    f = tmp / 'swap.html'
+    f.write_text(html, encoding='utf-8')
+    for width in (600, 1280):
+        o = visit(chrome, f, tmp / f'swap{width}', width)
+        if not o or 'error' in o:
+            continue
+        print(f'  the screen\'s last line, {width} wide:', o)
+        eq((o['ready']['shows'], o['armed']['shows'], o['back']['shows']), ('see-through', 'history', 'see-through'), f'{width}: ready see-through, armed drawn, back see-through')
+        eq([o[k]['frame'] for k in ('ready', 'armed', 'back')], [o['first']['frame']] * 3, f'B1039 {width}: the session does not move from the first paint on')
+        eq((o['ready']['past'], o['armed']['past'], o['back']['past']), (o['first']['frame'],) * 3, f'B1039 {width}: the history\'s line stands on the session\'s, to the pixel')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_page)]))
+    raise SystemExit(report([in_tmp(test_page), in_tmp(test_swap)]))
