@@ -60,12 +60,14 @@ When the task's deliverable is itself for a person's eyes outside the code (a vi
 to `done`: the task still ticks, and once it lands the person answers it under Needs you; its pictures or video go in \
 the ask file named `ready-<ID>.json`. Not for a check's screenshots, nor beside a concept page or a `CONFIRM:`.
 
-Say honestly how the task ended: the `done` commit message has a line `result: fixed`, `result: partial`, \
-`result: not possible` or `result: check skipped: <the check>` (one per check you could not run; or `--result`). \
-Put a device or other state back as it was before `done`; what you leave behind goes on a `leftover:` line \
-(e.g. `leftover: phone keeps the experiment build`). Anything but fixed, and any leftover, asks the person under \
-Needs you with your journal's first lines (`partial` means work left undone, not 'not verified by hand': name \
-the follow-up you filed on a `filed:` line, or what is left on a `missing:` line), so write the journal's next idea as a `Next:` line. A release (V) task \
+Say honestly how the task ended, with `done`'s flags (lines in the commit message are not read): \
+`--result fixed|partial|not-possible`; for each check you could not run, `--skipped-check "<the check>" --by \
+person|device|runner` (who can run it: `person` or `device` go on one 'try these by hand' list, `runner` asks the \
+person why it was skipped); `--did "<one line of what was done>"`. Put a device or other state back as it was \
+before `done`; what you leave behind goes in `--leftover "<state>"` (e.g. `--leftover "phone keeps the experiment \
+build"`). Anything but fixed, and any leftover, asks the person under Needs you with your journal's first lines \
+(`partial` means work left undone, not 'not verified by hand': `done` refuses a partial without `--filed <the \
+follow-up ids you filed>` or `--next "<the next idea>"`); give the next idea as `--next` whenever you have one. A release (V) task \
 does not report the release workflow or `gh release view` as a skipped check: that runs after the merge, and the \
 runner checks it by itself.
 
@@ -367,8 +369,8 @@ BUG_PROMPT = """\
 {tid} is a bug task: reproduce first. Before you change any code, show the bug on the main branch's code: a test \
 that fails on it, or a before capture (a screenshot, a log, a command's output) of what the person reported. Then \
 fix it and show the same check passing, or an after capture, so the pair proves the fix. A cause you guessed and \
-fixed is not the bug fixed. If you cannot reproduce the bug, say so: put a line `reproduced: no` in the commit \
-message you pass to `{runner} done` and write it in your journal; the code still lands, but the task goes to \
+fixed is not the bug fixed. If you cannot reproduce the bug, say so: pass `--reproduced no` to `{runner} done` \
+(and `--reproduced yes` when you did) and write it in your journal; the code still lands, but the task goes to \
 Needs you for the person to try the fix instead of closing as done."""
 
 

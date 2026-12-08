@@ -61,7 +61,7 @@ from pathlib import Path
 from agent_runner import asks, audit_fix, lessons_ask, plan, plansync, shared_tools, stale
 from agent_runner.config import cfg, finished_mark
 from agent_runner.done_docs import DOCS_SKIP, changed, docs_only  # noqa: F401  (moved; kept importable here)
-from agent_runner.done_refusals import artifact_refusal, concept_link_refusal, until_refusal  # noqa: F401
+from agent_runner.done_refusals import artifact_refusal, concept_link_refusal, outcome_refusal, until_refusal  # noqa: F401
 from agent_runner.done_writeup import (journal_entry, journal_link, keep_page, keep_writeup,  # noqa: F401
                                        logged_writeup, writeup, writeup_file)
 from agent_runner.gitops import git, missing_remote, push, shared_branch, shared_name, shell
@@ -115,10 +115,17 @@ def main(argv: list[str] | None = None) -> int:
                     help='F445b: what the task made for a person to look at or use outside the code, as Needs you '
                          'says it once the task lands ("Showcase video is ready: watch it")')
     ap.add_argument('--ready-link', metavar='URL', default='', help='with --ready: where it is')
-    ap.add_argument('--result', metavar='RESULT', default=None,
-                    help='F570: fixed / partial / not possible / check skipped: <check> (else the message\'s result: line)')
+    ap.add_argument('--result', metavar='RESULT', default=None, help='F674: fixed|partial|not-possible')
+    ap.add_argument('--skipped-check', metavar='CHECK', action='append', default=[],
+                    help='F674: a check you could not run; each with its own --by (repeatable)')
+    ap.add_argument('--by', metavar='WHO', action='append', default=[],
+                    help='F674: who can run the --skipped-check before it: person|device|runner')
     ap.add_argument('--leftover', metavar='STATE', default=None,
-                    help='F570: state left behind, e.g. "phone keeps the experiment build" (else a leftover: line)')
+                    help='F570: state left behind, e.g. "phone keeps the experiment build"')
+    ap.add_argument('--filed', metavar='IDS', default=None, help='F674: follow-up tasks you filed, comma-separated')
+    ap.add_argument('--next', metavar='IDEA', default=None, help='F674: the next idea to try')
+    ap.add_argument('--did', metavar='LINE', default=None, help='F674: one line of what was done')
+    ap.add_argument('--reproduced', metavar='YES|NO', default=None, help='F674: a bug (B) task: was the bug shown failing')
     ap.add_argument('--named', metavar='ANSWERS',
                     help='answers the removal check\'s list of what still names what this diff removes, e.g. '
                          '"1 filed B12; 2-3 kept because <why>"')
@@ -127,6 +134,9 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     c = cfg()
     cwd = c.root
+    if not a.blocked and (why := outcome_refusal(a)):  # F674
+        print(why, file=sys.stderr)
+        return 2
     if why := until_refusal(a, c):  # F427b
         print(why, file=sys.stderr)
         return 2
@@ -320,7 +330,10 @@ def record(a, c) -> int:
         print(f'{ready.item_id(a.id)} lists under Needs you once {a.id} lands: {a.ready}')
     if not a.blocked:  # F570: partial, not possible, a skipped check or leftover state asks the person
         from agent_runner import outcome
-        if said := outcome.on_done(c, a.id, a.message, getattr(a, 'result', None), getattr(a, 'leftover', None)):
+        o = outcome.from_flags(getattr(a, 'result', None), getattr(a, 'skipped_check', []), getattr(a, 'by', []),
+                               getattr(a, 'leftover', None), getattr(a, 'filed', None), getattr(a, 'next', None),
+                               getattr(a, 'did', None), getattr(a, 'reproduced', None))
+        if said := outcome.on_done(c, a.id, a.message, o):
             print(said)
 
     g = partial(git, cwd=cwd)

@@ -31,34 +31,31 @@ class Conf:
 
 
 def test_flag_goes_to_needs_you():
+    F = outcome.from_flags
     with tempfile.TemporaryDirectory() as t:
         c = Conf(Path(t))
-        said = outcome.on_done(c, 'B860', 'B860 fade the eyes too\nresult: fixed\nreproduced: no')
-        has(said, 'lists under Needs you', 'a B task with reproduced: no goes to Needs you')
+        said = outcome.on_done(c, 'B860', 'B860 fade the eyes too', F('fixed', reproduced='no'))
+        has(said, 'lists under Needs you', 'a B task with --reproduced no goes to Needs you')
         has(str(outcome.card(c, 'B860')), 'never reproduced',
             'the item says the bug was never reproduced')
     with tempfile.TemporaryDirectory() as t:
         c = Conf(Path(t))
-        eq(outcome.on_done(c, 'B860', 'B860 fade\nresult: fixed\nreproduced: yes'), '', 'reproduced: yes ticks done')
+        eq(outcome.on_done(c, 'B860', 'B860 fade', F('fixed', reproduced='yes')), '', '--reproduced yes ticks done')
 
 
 def test_journal_line():
+    """F674: the journal's and message's words are no longer read; only --reproduced counts."""
+    F = outcome.from_flags
     with tempfile.TemporaryDirectory() as t:
         c = Conf(Path(t), '# B860\nI did not reproduce the eyes showing with the old code.\nNo before/after shot pair.\n')
-        has(outcome.on_done(c, 'B860', 'B860 fade\nresult: fixed'), 'lists under Needs you',
-            'a journal saying not reproduced goes to Needs you')
-        eq(outcome.on_done(c, 'F5', 'F5 thing\nresult: fixed'), '', 'only bug tasks are held')
-    with tempfile.TemporaryDirectory() as t:
-        c = Conf(Path(t), '# B860\nReproduced with a failing test, then fixed.\n')
-        eq(outcome.on_done(c, 'B860', 'B860 fade\nresult: fixed'), '', 'a reproduced bug ticks done')
+        eq(outcome.on_done(c, 'B860', 'B860 fade\nreproduced: no', F('fixed')), '', 'no text match any more')
 
 
 def test_brief_text():
     has(brief.BUG_PROMPT, 'reproduce first', 'the B brief says reproduce first')
-    has(brief.BUG_PROMPT, 'reproduced: no', 'and names the flag')
+    has(brief.BUG_PROMPT, '--reproduced no', 'and names the flag')
     check(brief.bug_task('B860') and not brief.bug_task('F5'), 'only B tasks get it')
-    check(not outcome.not_reproduced('x\nreproduced: now, with a failing test'), 'reproduced: now is not a no')
-    check(not outcome.not_reproduced('', 'Cannot reproduce after the fix.'), 'gone after the fix is the proof')
+    check(not hasattr(outcome, 'not_reproduced'), 'the text match is gone')
 
 
 if __name__ == '__main__':
