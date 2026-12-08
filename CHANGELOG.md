@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: on a wide window in the keys layout an open chat no longer shrinks to a thin column (B1035)
 - Fixed: tasks a watcher files are committed through the plan, so merges no longer wait on an uncommitted edit in the main checkout (B1033)
 ## 0.109.0 (2026-12-08)
 

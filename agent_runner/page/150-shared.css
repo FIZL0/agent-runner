@@ -52,4 +52,5 @@ html.vt-out::view-transition-old(main){z-index:1;animation:toright var(--dur-spr
   :root.lazy .app.talksplit .shell{grid-template-columns:300px 280px minmax(0,1fr)}
   .app.talksplit .talklist{display:flex;flex-direction:column;gap:2px;grid-row:1;grid-column:2;overflow-y:auto;min-height:0;padding:var(--s3,12px) var(--s2,8px);border-right:1px solid var(--line);background:var(--side)}
   .app.talksplit .side{grid-row:1;grid-column:1} .app.talksplit .main{grid-row:1;grid-column:3}
+  :root.lazy .app.talksplit .main{grid-column:3}  /* B1035: beats 189-lazy's column 2, which squeezed the chat into the list's 280px */
 }

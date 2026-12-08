@@ -35,6 +35,7 @@ DRIVER = r"""<script>
   const out = {}, wait = ms => new Promise(r => setTimeout(r, ms || 30));
   try {
     takeSnap(JSON.parse(JSON.stringify(FAKE)));
+    if (location.hash === '#lazy') document.documentElement.classList.add('lazy');  // B1035: the keys layout
     S.thread = 'c2'; render(true); await wait(300);
     const app = $('app'), l = $('talklist'), m = document.querySelector('.main').getBoundingClientRect();
     out.split = app.classList.contains('talksplit');
@@ -63,9 +64,9 @@ def test_talk_split(tmp: Path) -> None:
     html = html.replace('</body>', DRIVER + '</body>', 1)
     f = tmp / 'talk.html'
     f.write_text(html, encoding='utf-8')
-    for width, height in ((390, 844), (1280, 900)):
-        cmd = [chrome, '--headless', '--no-sandbox', '--disable-gpu', f'--window-size={width},{height}', f'--user-data-dir={tmp / f"chrome{width}"}']
-        r = subprocess.run([*cmd, '--virtual-time-budget=8000', '--dump-dom', f.as_uri()], capture_output=True, text=True, encoding='utf-8', timeout=120)
+    for width, height, hash in ((390, 844, ''), (1280, 900, ''), (390, 844, '#lazy'), (1280, 900, '#lazy')):
+        cmd = [chrome, '--headless', '--no-sandbox', '--disable-gpu', f'--window-size={width},{height}', f'--user-data-dir={tmp / f"chrome{width}{hash[1:]}"}']
+        r = subprocess.run([*cmd, '--virtual-time-budget=8000', '--dump-dom', f.as_uri() + hash], capture_output=True, text=True, encoding='utf-8', timeout=120)
         m = re.search(r'<pre id="out">(.*?)</pre>', r.stdout, re.S)
         check(m, f'Chromium runs the page ({width}px)', r.stderr[-800:])
         if not m:
