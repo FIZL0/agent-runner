@@ -49,6 +49,7 @@ class Chat:
         self.taps: list[str] = []
         self.lock = threading.Lock()
         self.busy = False
+        self.waiting: list[str] = []
         self.agent = agent if agent is not None else AGENT
         self.plan = plan if plan is not None else PLAN
         self.worktree = worktree
@@ -75,8 +76,8 @@ class Chat:
         point(self.worktree)
         return self.worktree
 
-    def prompt(self, said: str) -> str:
-        where = '\n'.join(self.taps) or '(nothing tapped)'
+    def prompt(self, said: str, taps: list[str] | None = None) -> str:
+        where = '\n'.join(self.taps if taps is None else taps) or '(nothing tapped)'
         return ('You edit the agent_runner run page in this checkout: only files under agent_runner/page/ and '
                 'agent_runner/web_page.html. Read docs/STYLE.md and the docs/style file for the area first. '
                 f'The person looked at these elements:\n{where}\n\nThey ask: {said}\n'
@@ -84,21 +85,30 @@ class Chat:
 
     def say(self, said: str, wait: bool = False) -> None:
         self.add('person', said)
-        if self.busy:
-            return self.add('lab', 'The agent is still at work; this goes with the next turn.')
-        self.busy = True
+        with self.lock:
+            self.waiting.append(said)
+            if self.busy:
+                self.lines.append({'who': 'lab', 'text': 'The agent is still at work; this goes with the next turn.',
+                                   'at': int(time.time())})
+                return
+            self.busy = True
 
         def go() -> None:
-            try:
-                wt = self.make_worktree()
-                r = subprocess.run(self.agent + [self.prompt(said)], cwd=wt, capture_output=True, text=True,
-                                   timeout=1800)
-                self.add('agent', (r.stdout or r.stderr or '(no answer)').strip())
-                self.taps.clear()
-            except Exception as e:  # shown in the chat, the lab goes on
-                self.add('lab', f'The agent did not run: {e}')
-            finally:
-                self.busy = False
+            while True:
+                with self.lock:  # every message and tap so far goes in this turn; later ones in the next
+                    asks, taps = self.waiting[:], self.taps[:]
+                    self.waiting.clear()
+                    del self.taps[:len(taps)]
+                    if not asks:
+                        self.busy = False
+                        return
+                try:
+                    wt = self.make_worktree()
+                    r = subprocess.run(self.agent + [self.prompt('\n'.join(asks), taps)], cwd=wt,
+                                       capture_output=True, text=True, timeout=1800)
+                    self.add('agent', (r.stdout or r.stderr or '(no answer)').strip())
+                except Exception as e:  # shown in the chat, the lab goes on
+                    self.add('lab', f'The agent did not run: {e}')
 
         t = threading.Thread(target=go, name='lab-agent', daemon=True)
         t.start()
@@ -106,11 +116,13 @@ class Chat:
             t.join()
 
     def changed(self) -> list[str]:
+        """The page files the lab changed, staged, one path each (new folders and renames as their files)."""
         if self.worktree is None:
             return []
-        out = subprocess.run(['git', 'status', '--porcelain', '--', 'agent_runner'], cwd=self.worktree,
+        subprocess.run(['git', 'add', '-A', '--', 'agent_runner'], cwd=self.worktree, capture_output=True)
+        out = subprocess.run(['git', 'diff', '--cached', '--name-only', '--no-renames'], cwd=self.worktree,
                              capture_output=True, text=True).stdout
-        return [ln[3:].strip() for ln in out.splitlines() if ln.strip()]
+        return [ln.strip() for ln in out.splitlines() if ln.strip()]
 
     def keep(self, title: str = '') -> dict:
         """Keep it: commit the lab change, save its patch, file a task that applies it."""
