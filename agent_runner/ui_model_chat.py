@@ -1,7 +1,21 @@
 """C44: the feed, chatting with any control session, quick asks, concept copies, the terminal view.
 
-Part of `ui_model`: `ui_model` runs this file in its own namespace (see its end), so these names are `ui_model`'s, and a
-test that sets `ui_model.X` reaches the code here. Not imported on its own."""
+A module of its own (C79b): it reads the other `ui_model` parts as `U.name`, and `ui_model` re-exports its names; a
+test sets `ui_model.X` to reach what is read as `U.X` here (the names tests set are)."""
+
+from __future__ import annotations
+
+from agent_runner.ui_model_controls import ACTIONS
+from agent_runner.ui_model_lazy import U
+
+from agent_runner import state as S
+from pathlib import Path
+import datetime as dt
+import json
+import os
+import re
+import time
+
 
 # --- F74: the feed, chat with any control session, quick asks, concept copies, the terminal view ---------------
 #
@@ -125,7 +139,7 @@ def session_sid(name: str) -> str:
 
 def transcript_of(name: str) -> str:
     """The transcript file of session `name` (c1, c6, s2); '' for none."""
-    if not (sid := session_sid(name)):
+    if not (sid := U.session_sid(name)):
         return ''
     try:
         from agent_runner.slots import transcript
@@ -189,9 +203,9 @@ def feed(name: str, limit: int = FEED_MAX) -> dict:
     """F74: session `name`'s feed (`feed_entries` of its transcript's tail), newest last: {'ok', 'name',
     'entries', 'more' (older entries left out), 'link' (its claude.ai/code session, '' for none)}. B154: the
     person's latest prompt is always in it, first when the turn since is longer than the feed."""
-    path = transcript_of(name)
+    path = U.transcript_of(name)
     rows = feed_entries(tail_rows(path)) if path else []
-    sid = session_sid(name)
+    sid = U.session_sid(name)
     try:
         start = max(Path(path).stat().st_size - FEED_BYTES, 0) if path else 0
     except OSError:
@@ -202,7 +216,7 @@ def feed(name: str, limit: int = FEED_MAX) -> dict:
         kept = ([e for e in rows if e['kind'] == 'you'][-1:] or (prompt_before(path, start) if cut else [])) + kept
     kept = kept + (queued_lines(name) if name[:1] == 'c' and S.C else [])  # F192d1: what a tap queued
     return {'ok': bool(path), 'name': name, 'entries': kept,
-            'more': cut or len(rows) > limit > 0, 'link': _bridge_link(sid) if sid else '',
+            'more': cut or len(rows) > limit > 0, 'link': U._bridge_link(sid) if sid else '',
             **({} if path else {'out': f'{name} has no transcript to read yet.'})}
 
 
@@ -240,7 +254,7 @@ def find_ttyd() -> str:
 def terminal_mode() -> str:
     """F74: how a page shows a session's terminal: 'ttyd' (installed: it serves `attach NAME`) or 'install' (no
     ttyd: the page says how to install it; C25). F114: on Windows too."""
-    return 'ttyd' if find_ttyd() else 'install'
+    return 'ttyd' if U.find_ttyd() else 'install'
 
 
 def _no_pane(name: str) -> dict:
@@ -287,14 +301,14 @@ def keys(session: str, text: str = '', key: str = '') -> dict:
     hidden shim's FIFO (`hidden_inbox`)."""
     if key and key not in KEYS:
         return {'ok': False, 'code': 2, 'out': f'keys: key is one of {", ".join(KEYS)}, not {key!r}', 'argv': []}
-    if inbox := hidden_inbox(session):
+    if inbox := U.hidden_inbox(session):
         return _hidden_keys(session, inbox, text, key)
     return _no_pane(session)
 
 
 def interrupt(session: str) -> dict:
     """F74: interrupt `session` (Escape typed into it), as a person pressing Esc in it would."""
-    r = keys(session, key='Escape')
+    r = U.keys(session, key='Escape')
     return {**r, 'out': f'interrupted {session}'} if r['ok'] else r
 
 
@@ -303,9 +317,9 @@ def send(name: str, text: str) -> dict:
     or slot typed in through its hidden shim's FIFO as a bracketed paste and Enter
     (`slots.send_fifo`; F89)."""
     if not name:
-        return SEND[0](text)
+        return U.SEND[0](text)
     from agent_runner import plat, slots
-    if inbox := hidden_inbox(name):
+    if inbox := U.hidden_inbox(name):
         if plat.WINDOWS and not inbox.exists():
             return _no_typing(name)
         ok = slots.send_fifo(inbox, text)
@@ -322,8 +336,8 @@ def _starting(name: str, wait: bool) -> dict | None:
     """B158: None once control session `name` takes input (`control.control_takes_input`), waiting up to START_WAIT
     s for it; else the answer: not sent, with 'hold' when not told to `wait` (nothing typed, so try again)."""
     from agent_runner import control as K
-    end = time.monotonic() + (START_WAIT if wait else 0)
-    while re.fullmatch(r'c\d+', name) and hidden_inbox(name) and not K.control_takes_input(int(name[1:])):
+    end = time.monotonic() + (U.START_WAIT if wait else 0)
+    while re.fullmatch(r'c\d+', name) and U.hidden_inbox(name) and not K.control_takes_input(int(name[1:])):
         if time.monotonic() >= end:
             return {'ok': False, 'code': 1, 'out': f'{name} is still starting, so it could not take the message',
                     'argv': [], **({} if wait else {'hold': True})}
@@ -336,19 +350,19 @@ def _wake_closed(name: str, wait: bool) -> dict | None:
     first (`control_reopen.reopen_control`), waiting up to START_WAIT s for it to come up. None to go on; else
     the answer (not sent). `wait` is not looked at: it always waits."""
     m = re.fullmatch(r'c(\d+)', name or '')
-    if not m or hidden_inbox(name):
+    if not m or U.hidden_inbox(name):
         return None
     from agent_runner import control as K
     from agent_runner.control_reopen import reopen_control
     from agent_runner.control_misc import idle_closed_chats
     n = int(m[1])
-    if not (gone := idle_closed_chats(chat_quiet()).get(n)):
+    if not (gone := idle_closed_chats(U.chat_quiet()).get(n)):
         return None
     if not reopen_control(n, gone[1]):
         return {'ok': False, 'code': 1, 'out': f'{name} could not be reopened', 'argv': []}
     K.log(f'control {n}: reopened, the person wrote to it after it was closed for being idle')
-    end = time.monotonic() + START_WAIT  # waits even for the page: a second try would reopen it twice
-    while not hidden_inbox(name):
+    end = time.monotonic() + U.START_WAIT  # waits even for the page: a second try would reopen it twice
+    while not U.hidden_inbox(name):
         if time.monotonic() >= end:
             return {'ok': False, 'code': 1, 'out': f'{name} is still starting, so it could not take the message',
                     'argv': []}
@@ -380,16 +394,16 @@ def chat_to(text: str, to: str = '', force: bool = False, unsent: bool = False, 
         except Exception:  # noqa: BLE001 - no notes dir: nothing kept
             notes = []
     if notes:
-        nr = send(to, '\n'.join('(' + n + ')' for n in notes))
+        nr = U.send(to, '\n'.join('(' + n + ')' for n in notes))
         if not nr.get('ok'):
             for line in notes:  # F535: not sent, so the answers wait for the next one
                 option_tasks.note_answer(to, line)
     at = time.time()
     if to and (force or unsent):
         from agent_runner.session_now import force_send
-        r = {**force_send(to, text, send, unsent, force), 'at': at}
+        r = {**force_send(to, text, U.send, unsent, force), 'at': at}
     else:
-        r = {**send(to, text), 'at': at}
+        r = {**U.send(to, text), 'at': at}
     n = re.search(r'\bcontrol (\d+) ', r.get('out') or '') if not to and r['ok'] else None
     return {**r, 'name': f'c{n.group(1)}'} if n else r
 
@@ -400,7 +414,7 @@ def new_control(ask: str = '', wait: bool = True) -> dict:
     (`--no-wait`) returns once it starts, before its link is known. B154: 'ask' and 'at' (when it was called) let the
     page keep the ask shown until the feed has it."""
     at = time.time()
-    r = name_new(call(['control', '--new', *([] if wait else ['--no-wait']), *(['--ask', ask, '--no-feed'] if ask else [])]), ask)
+    r = name_new(U.call(['control', '--new', *([] if wait else ['--no-wait']), *(['--ask', ask, '--no-feed'] if ask else [])]), ask)
     m = LINK.search(r['out'] or '')
     n = re.search(r'\bcontrol (\d+) ', r['out'] or '')
     return {**r, 'link': m.group(0).rstrip('.,)') if m else '', 'name': f'c{n.group(1)}' if n else '',
@@ -427,12 +441,12 @@ def concept_chat(cid: str, title: str = '', url: str = '', copy: str = '', wait:
         return {'ok': False, 'code': 2, 'out': f'concept_chat: no concept id: {cid!r}', 'argv': []}
     try:
         from agent_runner.status import waiting_ok
-        _, rows = needs_rows(waiting_ok(), dt.datetime.now())
+        _, rows = U.needs_rows(waiting_ok(), dt.datetime.now())
     except Exception:  # noqa: BLE001 - no plan to read: the given title and link
         rows = []
     row = next((r for r in rows if cid in (r.get('concept'), r.get('id'))), None) or \
-        {'concept': cid, 'title': title, 'url': url, 'copy': copy or concept_copy(cid)}
-    return new_control(concept_chat_text(row), wait)  # F137: the run page starts it without waiting
+        {'concept': cid, 'title': title, 'url': url, 'copy': copy or U.concept_copy(cid)}
+    return U.new_control(concept_chat_text(row), wait)  # F137: the run page starts it without waiting
 
 
 def quick_ask(key: str, wait: bool = True) -> dict:
@@ -442,7 +456,7 @@ def quick_ask(key: str, wait: bool = True) -> dict:
     if not text:
         return {'ok': False, 'code': 2, 'out': f'quick_ask: key is one of {", ".join(k for k, _, _ in QUICK_ASKS)}, '
                                                f'not {key!r}', 'argv': []}
-    return new_control(text, wait)
+    return U.new_control(text, wait)
 
 
 ACTIONS.update({'chat_to': chat_to, 'interrupt': interrupt, 'new_control': new_control, 'quick_ask': quick_ask})
@@ -494,7 +508,7 @@ def name_new(r: dict, ask: str) -> dict:
         return r
     try:
         from agent_runner import control as K
-        if given_title(K.control_given(int(n.group(1))), int(n.group(1))) == 'control session':
+        if U.given_title(K.control_given(int(n.group(1))), int(n.group(1))) == 'control session':
             K.control_give(int(n.group(1)), K.control_name(int(n.group(1)), ask))
     except Exception:  # noqa: BLE001 - no notes dir: the name stays as control gave it
         pass

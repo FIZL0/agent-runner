@@ -1,13 +1,21 @@
 """C56: a pick sheet's copy and its buttons on a Needs you card.
 
-Part of `ui_model`: `ui_model` runs this file in its own namespace (see its end). Not imported on its own."""
+A module of its own (C79b): it reads the other `ui_model` parts as `U.name`; `ui_model` re-exports its names."""
+
+from __future__ import annotations
+
+from agent_runner.ui_model_lazy import U
+
+from agent_runner import need_detail
+from agent_runner import state as S
+
 
 def sheet_copy(tid: str) -> dict:
     """F411: {copy, page} of `tid`'s pick sheet that has no claude.ai page: the run page's own copy, as a file and where
     the run page shows it; {} for none."""
     from agent_runner import sheet
     from agent_runner.brief import has_sheet
-    copy = concept_copy(sheet.local_id(tid)) if has_sheet(tid) else ''
+    copy = U.concept_copy(sheet.local_id(tid)) if has_sheet(tid) else ''
     return {'copy': copy, 'page': sheet.local_page(tid)[1:]} if copy else {}
 
 
@@ -31,7 +39,7 @@ def sheet_options(tid: str, text: str = '') -> list[dict]:
             heads = [x.split('): ', 1)[0] for x in (sheet.picks_note({'groups': [{'questions': [q]}]}, {}).split(': ', 1)[1] for q in qs)]
             if all(' '.join(f'{h}): '.split()) in seen for h in heads):
                 return []
-        out = [{'name': SHEET_GO_LABEL, 'rec': False, 'send': SHEET_GO[0]}]
+        out = [{'name': SHEET_GO_LABEL, 'rec': False, 'send': U.SHEET_GO[0]}]
         if len(qs) == 1:
             q = qs[0]
             names = [' '.join(str(a).replace('`', '').split()) for a in q['answers']]

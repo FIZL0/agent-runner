@@ -1,7 +1,21 @@
 """C44: the settings the page shows and saves.
 
-Part of `ui_model`: `ui_model` runs this file in its own namespace (see its end), so these names are `ui_model`'s, and a
-test that sets `ui_model.X` reaches the code here. Not imported on its own."""
+A module of its own (C79b): it reads the other `ui_model` parts as `U.name`, and `ui_model` re-exports its names; a
+test sets `ui_model.X` to reach what is read as `U.X` here (the names tests set are)."""
+
+from __future__ import annotations
+
+from agent_runner.ui_model_controls import ACTIONS
+import threading
+from agent_runner.ui_model_need import need_chat, pitch_no, rename_chat
+from agent_runner.ui_model_lazy import U
+
+from agent_runner import plan as P
+from agent_runner import plansync
+from agent_runner import state as S
+import json
+import time
+
 
 def settings() -> dict:
     """F97: every setting, its value, source and default (`config.settings_snapshot`), read from the files now."""
@@ -137,7 +151,7 @@ def _setting_now(table: str, key: str, name: str) -> dict | None:
     Every other setting it reads by itself (F202a)."""
     if (table, key) != ('run', 'slots') or not S.run_up():
         return None
-    r = call(['slots', str(_setting_row(table, key)['value'])])
+    r = U.call(['slots', str(_setting_row(table, key)['value'])])
     return None if r['ok'] else {**r, 'saved': True, 'out': f'saved in {name}, but the run did not take it: {r["out"]}'}
 
 
@@ -176,7 +190,7 @@ def _project_saves(mine: list[dict]) -> list[dict]:
         _SETTING_QUEUE.extend(mine)
     with _SETTING_WRITE:
         if any(x['got'] is None for x in mine):  # not taken along by the save before it
-            time.sleep(SETTING_SETTLE)
+            time.sleep(U.SETTING_SETTLE)
             batch: list[dict] = []
             try:
                 _save_project(batch)
@@ -295,7 +309,7 @@ def _save_project(batch: list[dict]) -> None:
     MERGE: that one is held through a whole test gate, and a save must not wait an hour. A merge that is testing takes
     the commit in as it does any other the branch gets meanwhile."""
     from agent_runner import config as CF
-    if not (free := S.LANDING.acquire(timeout=SETTING_WAIT)):
+    if not (free := S.LANDING.acquire(timeout=U.SETTING_WAIT)):
         why = 'a merge is landing and has not finished. Nothing was changed'
     with _SETTING_LOCK:
         batch[:] = _SETTING_QUEUE
@@ -333,7 +347,7 @@ def _save_project(batch: list[dict]) -> None:
     try:
         ok, note = plansync.commit_file(S.ROOT, f, edit, S.default_branch())
         if ok and not note:  # committed; the push in LANDING too: it may rebase the main checkout when no run is up
-            note = _setting_push()
+            note = U._setting_push()
     except SystemExit as e:  # the working branch is not out in the main checkout
         ok, note = False, f'{e}. Nothing was changed'
     finally:

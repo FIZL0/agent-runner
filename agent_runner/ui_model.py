@@ -84,25 +84,13 @@ from agent_runner.config import runner_cmd
 LOG_TAIL = 20  # run log lines a snapshot carries
 
 
-# C44: the code is in files by area, each run in this module's own namespace in this order (the names are one
-# module's, as before the split: a test's `ui_model.X = v` reaches all of it). Each has its test file:
-# tests/test_ui_model.py (queue, snapshot), _release, _actions, _controls, _chat, _need; the settings' are in
-# tests/test_config.py and test_web_settings.py. Put new code in the file of its area, not in this one.
-PARTS = ('ui_model_chat', 'ui_model_need', 'ui_model_concept', 'ui_model_sheet', 'ui_model_settings')
+# C79a, C79b: the code is in modules by area (they read each other as `U.name`); their names are re-exported here, so
+# `ui_model.X` still reaches them. A test that sets `ui_model.X` reaches the callers' `U.X`, not the module's own.
+# Each has its test file: tests/test_ui_model.py (queue, snapshot), _release, _actions, _controls, _chat, _need; the
+# settings' are in tests/test_config.py and test_web_settings.py. Put new code in the module of its area.
+from agent_runner import (ui_model_queue, ui_model_snapshot, ui_model_actions, ui_model_controls,  # noqa: E402
+                          ui_model_chat, ui_model_need, ui_model_concept, ui_model_sheet, ui_model_settings)
 
-
-# C79a: these four are modules of their own (they read the other parts as `U.name`); their names are re-exported
-# here, so `ui_model.X` still reaches them. A test that sets `ui_model.X` for one of them reaches the callers' `U.X`, not its own file.
-from agent_runner import ui_model_queue, ui_model_snapshot, ui_model_actions, ui_model_controls  # noqa: E402
-
-for _m in (ui_model_queue, ui_model_snapshot, ui_model_actions, ui_model_controls):
+for _m in (ui_model_queue, ui_model_snapshot, ui_model_actions, ui_model_controls,
+           ui_model_chat, ui_model_need, ui_model_concept, ui_model_sheet, ui_model_settings):
     globals().update({k: v for k, v in vars(_m).items() if not k.startswith('__') and k not in ('U', 'annotations')})
-
-
-def _load_parts() -> None:
-    for part in PARTS:
-        path = Path(__file__).with_name(part + '.py')
-        exec(compile(path.read_text(encoding='utf-8'), str(path), 'exec'), globals())
-
-
-_load_parts()

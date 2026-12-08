@@ -1,6 +1,18 @@
 """C56: concept details: the options page of a concept item, read for its options and framed on its card.
 
-Part of `ui_model`: `ui_model` runs this file in its own namespace (see its end). Not imported on its own."""
+A module of its own (C79b): it reads the other `ui_model` parts as `U.name`; `ui_model` re-exports its names."""
+
+from __future__ import annotations
+
+from agent_runner.ui_model_controls import ACTIONS
+from html.parser import HTMLParser
+from agent_runner.ui_model_lazy import U
+
+from agent_runner import state as S
+from pathlib import Path
+import os
+import re
+
 
 class _Copy(HTMLParser):
     """A K copy's page as blocks: (level, text), level 1-4 for a heading (an element of class t, ttl or title
@@ -158,7 +170,7 @@ def concept_frame(row: dict) -> str:
     if row.get('label') != 'CONCEPT':
         return decide_frame(row)
     k = row.get('concept') or row.get('id') or ''
-    if k and (row.get('copy') or concept_copy(k)):
+    if k and (row.get('copy') or U.concept_copy(k)):
         return f'concept/{k}'
     return decide_frame(row)  # B1040: no copy under its K id: the copy its url (or words) points at
 
@@ -184,7 +196,7 @@ def decide_frame(row: dict) -> str:
         if tail and (d / f'{tail.group(1)}.html').is_file():
             return f'concept/{tail.group(1)}'
         for u in ([d / f'{tid}.url'] if tid else []) + sorted(d.glob('*.url')):
-            if (u.is_file() and u.read_text(encoding='utf-8').strip() == url and CONCEPT_ID.fullmatch(u.stem)
+            if (u.is_file() and u.read_text(encoding='utf-8').strip() == url and U.CONCEPT_ID.fullmatch(u.stem)
                     and (d / f'{u.stem}.html').is_file()):
                 return f'concept/{u.stem}'
     except Exception:  # noqa: BLE001 - no notes dir: no frame
@@ -195,7 +207,7 @@ def decide_frame(row: dict) -> str:
 def concept_opened(concept: str = '', version: str = '') -> dict:
     """F197a: concept `concept`'s details popup was opened showing `version` (its row's): New and Updated clear for
     every device, up to that version (`concept_news.opened`)."""
-    if not S.C or not CONCEPT_ID.fullmatch(concept or '') or not isinstance(version, str) or len(version) > 80:
+    if not S.C or not U.CONCEPT_ID.fullmatch(concept or '') or not isinstance(version, str) or len(version) > 80:
         return {'ok': False, 'code': 2, 'out': f'concept_opened: a concept and its version; not {concept!r}', 'argv': []}
     from agent_runner import concept_news
     concept_news.opened(S.C, concept, version)
