@@ -38,8 +38,6 @@ def held(tid: str, why: str, since: float, now: float | None = None, c=None) -> 
 def forget(tid: str, c=None) -> None:
     """The hold is over: take its ask file away (only one this module wrote)."""
     from agent_runner import asks
-    if tid not in _ASKED:
-        return
     _ASKED.discard(tid)
     f = asks.ask_file(tid, c)
     try:

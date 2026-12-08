@@ -489,6 +489,7 @@ def _finish(tid: str, n: int, sid: str, branch: str) -> bool:
                 edits_held.held(tid, why, held_at)
             if stopping():
                 ON_EDITS.discard(tid)
+                edits_held.forget(tid)
                 log(f'{tid}: the run stops; task/{tid} waits for the next run to merge it', EV_DEFERRED, tid)
                 return False
             if time.time() - since > REMIND_EVERY:  # still nobody: say it again, as loud
