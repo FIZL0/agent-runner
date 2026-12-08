@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: an opened chat's words no longer move down when its task card minimizes by itself (B1024)
 - Added: a daily Needs you digest: a card with Take all recommended and one push a day ([run] needs_digest) (F655)
 - Fixed: the pull-to-refresh spinner spins until the page reloads, and the Refresh/Reload buttons show the same spinner (B1013)
 ## 0.107.0 (2026-12-08)
