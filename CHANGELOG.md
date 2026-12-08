@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: [run] main_clean: a daily clean-up command in the main checkout (auto: the project's own), logged with what it freed (F688)
 - Added: [run] mode = rapid, careful or production, a preset over review, test and approve settings (F665)
 - Fixed: a blocked task's card shows clean text, its BLOCKED reason as a tag (B1028)
 - Fixed: a chat's question answered in words (or via About your question) closes its card and leaves Needs you (B1019)
