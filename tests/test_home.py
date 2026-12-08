@@ -272,6 +272,17 @@ eq(X.pause_due(rows, use, {'pause_all_at': False}), [], 'switch off: none')
 eq(X.pause_due(rows, {'pct': 89, 'resets': 'R1'}, {'pause_all_at': True}), [], 'under 90%: none')
 eq(X.pause_due(rows, use, {'pause_all_at': True, 'paused_week': 'R1'}), [], 'once a week: a run resumed by hand stays on')
 eq(X.set_pin({'pinned': ['a']}, 'b', True)['pinned'], ['a', 'b'], 'pin')
+import time as _t  # noqa: E402
+for res, want in (({'ok': False}, None), ({'ok': True}, 'R1')):
+    saved, did = [], []
+    X.pause_all_check(rows, use, lambda root, n, res=res: did.append(str(root)) or res, lambda: {'pause_all_at': True},
+                      lambda reg: saved.append(reg['paused_week']))
+    end = _t.monotonic() + 5
+    while not did and _t.monotonic() < end:
+        _t.sleep(0.02)
+    with X._PAUSING:  # the check's thread holds it until it is through
+        pass
+    eq((did, saved[-1] if saved else None), (['/a'], want), f'pause all: the week is kept only when every pause worked ({want})')
 eq(X.set_pin({'pinned': ['a', 'b']}, 'a', False)['pinned'], ['b'], 'unpin')
 ev = tmp / 'ev699.jsonl'
 day = '2026-12-08'

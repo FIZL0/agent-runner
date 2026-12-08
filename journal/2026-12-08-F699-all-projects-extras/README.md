@@ -19,3 +19,8 @@ Tried that failed: importing FACTS_TAIL from ui_model_snapshot in home_extras hi
   runs' own `weekly_max` (90 by default) still holds new tasks. Not tested live against a real usage reading.
 - `/pin` and `/pause-at` through a signed-in device (passkeys.device_may) not checked; may be refused there.
 - Light theme not shot (brief asked dark).
+
+Review: fixed: a failed pause no longer marks the week (retried next look); today's list is cached per project
+until its files change. Kept: the bar card shows with no run up when a usage reading exists (the week is worth
+seeing then); "old" read as "nothing today" (rows carry no last-activity date); signed-in devices cannot POST
+/pin or /pause-at (as with /act: machine-wide settings).

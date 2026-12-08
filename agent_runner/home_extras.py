@@ -57,14 +57,15 @@ def pause_all_check(rows: list[dict], use: dict | None, act, load, save) -> None
             reg = load()
             if not week_due(use, reg):
                 return
-            due = pause_due(rows, use, reg)
-            reg['paused_week'] = use['resets']
-            save(reg)
+            due, ok = pause_due(rows, use, reg), True
             for r in due:
                 try:
-                    act(Path(r['root']), 'pause')
+                    ok = bool((act(Path(r['root']), 'pause') or {}).get('ok')) and ok
                 except Exception:  # noqa: BLE001 - one run's failure leaves the others paused
-                    pass
+                    ok = False
+            if ok:  # a failed pause is tried again on the next look; the paused runs are not in `due` then
+                reg['paused_week'] = use['resets']
+                save(reg)
     threading.Thread(target=go, name='home-pause-all', daemon=True).start()
 
 
@@ -99,6 +100,9 @@ def today_said(events: Path, day: str, names: dict | None = None) -> dict:
     return {'landed': landed[:TODAY_MAX], 'failed': failed[:TODAY_MAX]}
 
 
+_TODAY: dict[str, tuple] = {}  # project root -> (marks of the files read, its today_said): kept until one changes
+
+
 def project_today(root: Path) -> dict:
     """`today_said` of the project at `root`, today; empty lists when its plan cannot be read."""
     import datetime as dt
@@ -106,7 +110,19 @@ def project_today(root: Path) -> dict:
         from agent_runner import plan as P
         from agent_runner.config import Config
         c = Config(root)
-        return today_said(c.notes('events.jsonl'), dt.date.today().isoformat(), P.titles(c.done, c.todo, width=200))
+        files = (c.notes('events.jsonl'), c.todo, c.done)
+        marks = [dt.date.today().isoformat()]
+        for f in files:
+            try:
+                s = f.stat()
+                marks.append((s.st_size, s.st_mtime_ns))
+            except OSError:
+                marks.append(None)
+        if (hit := _TODAY.get(str(root))) and hit[0] == marks:
+            return hit[1]
+        out = today_said(files[0], marks[0], P.titles(c.done, c.todo, width=200))
+        _TODAY[str(root)] = (marks, out)
+        return out
     except (OSError, SystemExit, ValueError, KeyError, TypeError):
         return {'landed': [], 'failed': []}
 
