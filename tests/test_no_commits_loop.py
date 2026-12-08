@@ -13,6 +13,7 @@ from unittest import mock
 
 from _check import check, eq, git, has, report
 
+from agent_runner import plan_concepts
 from agent_runner import loop as L, no_commits as N, plan as P, runner as R  # noqa: E402
 from agent_runner import sched as S  # noqa: E402
 from agent_runner import state  # noqa: E402
@@ -110,7 +111,7 @@ def test_changed(repo: Path) -> None:
     git(repo, 'commit', '-qm', 'note', '--', TODO)
     empty_run(repo)
     check(not blocked() and starts(), 'a noted task starts again')
-    told = P.told_file(R.C, 'R1')
+    told = plan_concepts.told_file(R.C, 'R1')
     told.parent.mkdir(parents=True, exist_ok=True)
     told.write_text('use the spare key\n', encoding='utf-8')
     empty_run(repo)

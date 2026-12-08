@@ -14,6 +14,7 @@ from unittest import mock
 
 from _check import check, eq, git, has, report
 
+from agent_runner import plan_split
 from agent_runner import audit as A, brief, claude_use, config as CF, loop, loop_after, merge, plan as P, runner as R  # noqa: E402
 from agent_runner import sched, settings_live, shared_tools, slots, state as S, status  # noqa: E402
 
@@ -96,7 +97,7 @@ def test_trigger(tmp: Path):
     l = line(repo, tid)
     check(A.tagged(l) and '(follow-up, normal) (audit) ' in l, 'tagged', l)
     eq(P.fields(l)['files'], ['plan/audits/**'], 'it names the findings')
-    eq(P.too_big(tid, R.C, repo / 'plan/TODO.md'), '', 'not over [run] task_size')
+    eq(plan_split.too_big(tid, R.C, repo / 'plan/TODO.md'), '', 'not over [run] task_size')
     eq((git(repo, 'log', '-1', '--format=%s'), git(repo, 'status', '--porcelain')),
        ('Plan: R1, R2, R3, R4, auto audit (3 landed)', ''), 'committed: a first audit, one task per area (T38)')
     eq([A.area(t) for t in ('R1', 'R2', 'R3', 'R4')], list(A.AREAS), 'each its own area')

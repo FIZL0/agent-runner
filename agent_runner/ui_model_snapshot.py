@@ -414,9 +414,9 @@ def plan_facts(c, now: dt.datetime | None = None) -> dict:
     if hit and hit[0] == marks:
         return hit[1]
     ls = P.lines(c.todo)
-    queue = [{'id': tid, 'title': P.short_title(rest, 200)} for section, box, tid, rest, _ in P.iter_tasks(ls)
+    queue = [{'id': tid, 'title': plan_concepts.short_title(rest, 200)} for section, box, tid, rest, _ in P.iter_tasks(ls)
              if box == ' ' and not section.startswith(P.SKIPPED)][:10]
-    names = P.titles(c.done, c.todo, width=200)
+    names = plan_concepts.titles(c.done, c.todo, width=200)
     out = {'titles': {tid: names[tid] for _, box, tid, _, _ in P.iter_tasks(ls) if box in ' ~'}, 'queue': queue,
            'landed': [names.get(tid, tid) for tid in landed_on(files[2], now.date().isoformat())]}
     _PLAN_FACTS[str(c.todo)] = (marks, out)
@@ -455,7 +455,7 @@ def fixups(st: dict, ls: list[str]) -> dict:
     if FIXUPS[1] == str(S.ROOT) and time.monotonic() - FIXUPS[0] < FIXUPS_FOR:
         return FIXUPS[2]
     out: dict[str, list] = {'resume': [], 'unclaim': [], 'wip': []}
-    titles = {tid: P.short_title(rest, 60) for _, box, tid, rest, _ in P.iter_tasks(ls) if box == ' '}
+    titles = {tid: plan_concepts.short_title(rest, 60) for _, box, tid, rest, _ in P.iter_tasks(ls) if box == ' '}
     try:
         from agent_runner import plansync
         from agent_runner.land import WIP, wip_main_info
@@ -517,7 +517,7 @@ def snapshot(up: bool | None = None, now: float | None = None, log_n: int = LOG_
     now = time.time() if now is None else now
     st, ls = _state(up), P.lines(S.C.todo)
     login = claude_login_line()  # F126a
-    titles = P.titles(S.C.done, S.C.todo, width=200)
+    titles = plan_concepts.titles(S.C.done, S.C.todo, width=200)
     releases = release_rows(ls, st, now=now)  # F185
     release, manage = release_line(ls, st, releases), releases_on()  # F193: off, `release` has the 'last:' lines alone
     try:

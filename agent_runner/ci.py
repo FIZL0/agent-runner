@@ -29,6 +29,7 @@ import subprocess
 from pathlib import Path
 from typing import Callable, NamedTuple
 
+from agent_runner import plan_drop
 from agent_runner import plan as P
 
 CI_POLL = 300        # s between two looks at the workflows
@@ -424,13 +425,13 @@ def file_red(red: Red, todo: Path, done: Path, git: Callable[..., subprocess.Com
 
     same = [(tid, l) for l in done_lines
             if (m := DONE_ITEM.match(l)) and red.mark in l and names(says(tid := m[1].rstrip('.'), l))]
-    closed = [(tid, l) for tid, l in same if P.DROPPED not in l]
+    closed = [(tid, l) for tid, l in same if plan_drop.DROPPED not in l]
     repo = red.run['url'].split('/actions/')[0]
     linked, links = [], []
     for tid, l in same:
-        got = [] if P.DROPPED in l else fixes(tid, git)
-        linked.append(f'{tid} ({"dropped" if P.DROPPED in l else ", ".join(got) or "no commit found"})')
-        links.append(f'- {tid}: ' + ('dropped' if P.DROPPED in l else
+        got = [] if plan_drop.DROPPED in l else fixes(tid, git)
+        linked.append(f'{tid} ({"dropped" if plan_drop.DROPPED in l else ", ".join(got) or "no commit found"})')
+        links.append(f'- {tid}: ' + ('dropped' if plan_drop.DROPPED in l else
                                      ', '.join(f'{repo}/commit/{c}' for c in got) or 'no commit found'))
     before = f'Earlier fixes that did not hold: {", ".join(linked)}' if linked else ''
     earlier = closed_repeats(done_lines, red.mark)
@@ -438,7 +439,7 @@ def file_red(red: Red, todo: Path, done: Path, git: Callable[..., subprocess.Com
     if closed:
         tid, l = max(closed, key=lambda c: _last_filed(c[1]))
         new = [t for t in red.tests if t not in names(says(tid, l))]
-        P.restore(tid, todo=todo, done=done, plan_dir=plan_dir)
+        plan_drop.restore(tid, todo=todo, done=done, plan_dir=plan_dir)
         _note(tid, f'reopened: {run} fails {ticked_names([t for t in red.tests if t not in new], NAMED)} again'
               + (f', and {ticked_names(new, NAMED)}' if new else '')
               + f'; its FAIL lines are in the long form. {before}. {filed_stamp()} {red.run["url"]}', todo)

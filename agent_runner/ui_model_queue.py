@@ -85,7 +85,7 @@ def queue_rows(ls: list[str], st: dict | None = None, now: float | None = None) 
     from agent_runner import plan_wait, row_hold
     names, out = _kind_names(), []
     tasks = list(P.iter_tasks(ls))
-    titles = {tid: P.short_title(rest, 200) for _, _, tid, rest, _ in tasks}
+    titles = {tid: plan_concepts.short_title(rest, 200) for _, _, tid, rest, _ in tasks}
     names_of = {tid: after_name(rest) for _, _, tid, rest, _ in tasks}
     live = {tid for _, box, tid, _, _ in tasks if box in ' ~'}
     landed = {tid for _, box, tid, _, _ in tasks if box not in ' ~'} | done_ids()
@@ -230,9 +230,9 @@ def slot_of(st: dict, now: float) -> dict[str, str]:
 def after_name(rest: str, width: int = 40) -> str:
     """B115: a task as an `after` names it: its short title up to its first ': ' ('Release: bump the version…'
     -> 'Release'), cut at a word to about `width`."""
-    t = P.short_title(rest, 200)
+    t = plan_concepts.short_title(rest, 200)
     head = t.split(': ', 1)[0].strip()
-    return P.short_title(head or t, width)
+    return plan_concepts.short_title(head or t, width)
 
 
 def after_words(after: list[str], titles: dict[str, str], live: set[str], everything: bool = False,
@@ -292,7 +292,7 @@ def split_wait_words(ls: list[str], st: dict | None, now: float | None = None) -
     """B196: {task: 'waits to be split, starts in 4 min if it is not'}; not one running or taken by hand."""
     from agent_runner import sched
     try:
-        return P.split_waits(ls, now, {*sched.taken(), *((st or {}).get('running') or {}).values()})
+        return plan_split.split_waits(ls, now, {*sched.taken(), *((st or {}).get('running') or {}).values()})
     except Exception:  # noqa: BLE001 - costs the words, not the snapshot
         return {}
 
@@ -643,7 +643,7 @@ def page_rows(shown: set[str], waits: set[str]) -> list[dict]:
         tid = f.stem
         if tid in shown or tid not in tasks or tasks[tid][0] in 'x-':
             continue
-        out.append({'id': tid, 'concept': tid, 'title': P.short_title(tasks[tid][1], 200), 'url': '',
+        out.append({'id': tid, 'concept': tid, 'title': plan_concepts.short_title(tasks[tid][1], 200), 'url': '',
                     'copy': str(f), 'page': True, 'waits': tid in waits})
     done = done_lines()
     owner = concept_chat_pages(ls + [''] + done)  # B934: chat<id> -> the concept whose page it is
@@ -680,7 +680,7 @@ def history_rows(files: list, ls: list[str], done: list[str], shown: set[str]) -
             at = f.stat().st_mtime
         except OSError:
             continue
-        rows.append((at, {'id': f.stem, 'concept': f.stem, 'title': P.short_title(past[f.stem], 200), 'url': '',
+        rows.append((at, {'id': f.stem, 'concept': f.stem, 'title': plan_concepts.short_title(past[f.stem], 200), 'url': '',
                           'copy': str(f), 'page': True, 'waits': False, 'history': True}))
     return [r for _, r in sorted(rows, key=lambda x: -x[0])]
 
@@ -744,7 +744,7 @@ def approved_rows(ls: list[str], shown: set[str]) -> list[dict]:
         if box == '~' and P.WAIT_OK in ''.join(P._item_block(ls, i)):
             continue  # not approved yet: the concept row shows it
         parked = box == '~' or P._shelved(ls, i)
-        title = P.short_title(rest.lstrip('* ')[m.end():], 200)
+        title = plan_concepts.short_title(rest.lstrip('* ')[m.end():], 200)
         mark = f"approved: {'parked' if parked else 'building'} {bid}"
         out.append({'id': k, 'concept': k, 'title': f'{title} ({mark})', 'url': '', 'page': True, 'waits': False,
                     'build': bid, 'building': 'parked' if parked else 'building', 'approved': mark})
@@ -763,7 +763,7 @@ def shelved_rows(ls: list[str], waiting) -> list[dict]:
         if not P._shelved(ls, i):
             continue
         w = by.get(tid)
-        out.append({'id': tid, 'kind': task_kind(tid, names), 'title': P.short_title(w[5] if w else rest, 200),
+        out.append({'id': tid, 'kind': task_kind(tid, names), 'title': plan_concepts.short_title(w[5] if w else rest, 200),
                     'section': section, 'ask': P.plain_ask(w[0], w[3], w[5]) if w else '', 'state': 'shelved'})
     return out
 

@@ -18,6 +18,7 @@ from unittest import mock
 from _check import check, eq, git, report
 from _loop_patch import patched as loop_patched
 
+from agent_runner import plan_split
 from agent_runner import config as CF, plan as P, runner as R  # noqa: E402
 from agent_runner import sched as S  # noqa: E402
 
@@ -410,7 +411,7 @@ def test_split_hold(tmp: Path):
         git(repo, 'add', '-A')
         git(repo, 'commit', '-qm', 'plan', '--allow-empty')
     now = S.time.time()
-    plan(f' | split-by: {P.split_stamp(now)}')
+    plan(f' | split-by: {plan_split.split_stamp(now)}')
     R.init(repo)
     h = S.held({}, 'main')
     eq(S.holds(h.todo[0], set(), h), ('split', None), 'held, even a critical one')
@@ -423,7 +424,7 @@ def test_split_hold(tmp: Path):
     check(not S.splitting(set(), 'main'), 'and it waits for nothing')
     git(repo, 'worktree', 'remove', str(S.SLOTS_DIR / 'take-F1'))
     git(repo, 'branch', '-D', 'task/F1')
-    plan(f' | split-by: {P.split_stamp(now - P.SPLIT_HOLD - 1)}')
+    plan(f' | split-by: {plan_split.split_stamp(now - plan_split.SPLIT_HOLD - 1)}')
     eq(S.choose(S.held({}, 'main'), set(), 'main')[0], 'F1', 'after 5 minutes a run starts it')
     plan('')
     eq(S.choose(S.held({}, 'main'), set(), 'main')[0], 'F1', 'and at once when the hold has ended')

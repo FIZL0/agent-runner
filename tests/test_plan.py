@@ -17,6 +17,11 @@ from pathlib import Path
 
 from _check import ROOT, check, eq, git, has, report, run
 
+from agent_runner import plan_brief
+from agent_runner import plan_concepts
+from agent_runner import plan_drop
+from agent_runner import plan_merge
+from agent_runner import plan_question
 from agent_runner import plan  # noqa: E402
 
 
@@ -657,16 +662,16 @@ def test_carry_notes():
     noted = ['### A', '- [ ] **A1** a — old — a person\'s note', '- [ ] **A2** b — another']
     ticked = ['### A', '- [ ] **A2** b']
     done = ['# DONE', '', '### A', '- [x] **A1** a — old — landed abc', '- [x] **Z1** z']
-    eq(plan.carry_notes(done, base, [ticked, noted]),
+    eq(plan_merge.carry_notes(done, base, [ticked, noted]),
        ['# DONE', '', '### A', "- [x] **A1** a — old — landed abc — a person's note", '- [x] **Z1** z'],
        'the new note only, not one the base had, nor one on a task still open')
-    eq(plan.carry_notes(plan.carry_notes(done, base, [ticked, noted]), base, [ticked, noted]),
-       plan.carry_notes(done, base, [ticked, noted]), 'and carried once')
+    eq(plan_merge.carry_notes(plan_merge.carry_notes(done, base, [ticked, noted]), base, [ticked, noted]),
+       plan_merge.carry_notes(done, base, [ticked, noted]), 'and carried once')
 
 
 def test_merge3():
     print('plan: a task list merges by section and task, each part against the base')
-    m = lambda o, b, t, own=None: plan.merge3(o.split('\n'), b.split('\n'), t.split('\n'), own)
+    m = lambda o, b, t, own=None: plan_merge.merge3(o.split('\n'), b.split('\n'), t.split('\n'), own)
     base = '### Critical\n\n### Next (in order)\n- [ ] **M1** first\n- [ ] **M2** then\n- [ ] **K2** another\n'
     main = '### Critical\n- [ ] **K2** another\n\n### Next (in order)\n- [ ] **M1** first\n- [ ] **M2** then\n'
     branch = '### Critical\n\n### Next (in order)\n- [ ] **M1** first — a note\n- [ ] **M2** then\n- [ ] **K2** another\n'
@@ -836,8 +841,8 @@ def test_merge_driver():
         git(r, 'checkout', '-q', 'main')
         todo.write_text('### Critical\n- [ ] **K2** another\n\n### Next\n- [ ] **M1** first\n', encoding='utf-8')
         git(r, 'commit', '-qam', 'move')
-        plan.install_driver(r, ['plan/TODO.md'])
-        plan.install_driver(r, ['plan/TODO.md'])
+        plan_merge.install_driver(r, ['plan/TODO.md'])
+        plan_merge.install_driver(r, ['plan/TODO.md'])
         att = (r / '.git' / 'info' / 'attributes').read_text(encoding='utf-8')
         eq(att.count('merge=agent-runner-plan'), 1, 'installed twice, listed once')
         p = subprocess.run(['git', 'merge', '-q', '--no-edit', 'task/M1'], cwd=r, capture_output=True, text=True,
@@ -960,8 +965,8 @@ def test_after_all():
         eq(plan.last_waits(todo), [(rel, ['C1'])], 'once the person answers and it reopens, it holds it again')
         plan.block('C1', 'needs a tool first', todo=todo, after=[])
         eq(plan.last_waits(todo), [(rel, ['C1'])], 'a task blocked on something other than a person still holds it')
-        plan.drop('C1', 'not wanted', **kw)
-        plan.drop('B1', 'not wanted', **kw)
+        plan_drop.drop('C1', 'not wanted', **kw)
+        plan_drop.drop('B1', 'not wanted', **kw)
         eq(plan.last_lines(todo), [f'{rel} waits for everything before it: nothing left'], 'and then nothing')
         # on a block: `(after all)`, freed by reopen only once nothing is left before it
         plan.add('F', 'another | files: a.py', **kw)
@@ -1399,10 +1404,10 @@ def test_iter_tasks_and_titles():
         todo.write_text('### Next\n- [ ] **B1** (follow-up, normal) Fix the menu flicker | files: a.py\n'
                         '- [ ] **B2** Keep the cache warm. Then more words\n', encoding='utf-8')
         done.write_text('- [x] **B1** an older wording\n- [x] **B0** Landed long ago — note\n', encoding='utf-8')
-        eq(plan.titles(done, todo), {'B1': 'Fix the menu flicker', 'B0': 'Landed long ago', 'B2': 'Keep the cache warm'},
+        eq(plan_concepts.titles(done, todo), {'B1': 'Fix the menu flicker', 'B0': 'Landed long ago', 'B2': 'Keep the cache warm'},
            'DONE.md then TODO.md: the later file wins; short titles drop tags, fields, notes and later sentences')
-        eq(plan.titles(todo, width=12)['B2'], 'Keep the…', 'width cuts at a word')
-        eq(plan.titles(Path(tmp) / 'missing.md'), {}, 'a missing file adds nothing')
+        eq(plan_concepts.titles(todo, width=12)['B2'], 'Keep the…', 'width cuts at a word')
+        eq(plan_concepts.titles(Path(tmp) / 'missing.md'), {}, 'a missing file adds nothing')
 
 
 def test_hook():
@@ -1587,11 +1592,11 @@ def test_slot_writes_own_plan():
 def test_wrapped_decide():
     print('plan: a DECIDE line wrapped over two lines is read whole (B871)')
     msg = 'Here it is.\n\nDECIDE: Which layout for K26? [A: list / B: grid /\nC: tabs] (/concept/K26)'
-    q = plan.decide_question(msg)
+    q = plan_question.decide_question(msg)
     assert q == 'Which layout for K26? [A: list / B: grid / C: tabs] (/concept/K26)', q
-    assert plan.decide_question('DECIDE: Pick one? [A / B]\nThen I went on with other work.') == ''
-    assert plan.decide_question('DECIDE: Pick one? [A /\n\nB]') == ''
-    assert plan.decide_question('x\nDECIDE: Pick one? [A / B]') == 'Pick one? [A / B]'
+    assert plan_question.decide_question('DECIDE: Pick one? [A / B]\nThen I went on with other work.') == ''
+    assert plan_question.decide_question('DECIDE: Pick one? [A /\n\nB]') == ''
+    assert plan_question.decide_question('x\nDECIDE: Pick one? [A / B]') == 'Pick one? [A / B]'
 
 
 def test_multi_line_text():
@@ -1618,7 +1623,7 @@ def test_multi_line_text():
             made += 1
         plan.change('F1', said, **kw)
         back('F1', 'a change to an open task')
-        has('\n'.join(plan.brief('F1', root=Path(tmp), plan_dir=d)), re.escape(whole), 'and the brief has all of it')
+        has('\n'.join(plan_brief.brief('F1', root=Path(tmp), plan_dir=d)), re.escape(whole), 'and the brief has all of it')
         plan.block('F2', 'CONFIRM: does it work?', todo=todo, after=[])
         plan.change('F2', said, **kw)
         back('F2', 'a change to an ask')

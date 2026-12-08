@@ -15,6 +15,7 @@ from unittest import mock
 
 from _check import RUN, check, eq, git, report
 
+from agent_runner import plan_drop
 from agent_runner import plan as P, release_moves as M, row_hold as H, state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
 from agent_runner import web as W  # noqa: E402
@@ -170,7 +171,7 @@ def test_undo(tmp: Path) -> None:
 def test_next_release(tmp: Path) -> None:
     """The Next release row: held, removed, put back and moved by its name."""
     repo(tmp)
-    P.drop('V6', 'no', S.C.todo, S.C.done)
+    plan_drop.drop('V6', 'no', S.C.todo, S.C.done)
 
     def ph():
         ls = P.lines(S.C.todo)

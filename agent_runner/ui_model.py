@@ -75,6 +75,7 @@ from pathlib import Path
 
 from agent_runner import need_detail
 from agent_runner import plan as P
+from agent_runner import plan_concepts, plan_split
 from agent_runner import plansync
 from agent_runner import state as S
 from agent_runner import theme

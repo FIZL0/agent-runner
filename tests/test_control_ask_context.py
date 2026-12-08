@@ -14,6 +14,7 @@ from _check import check, eq, report  # sets the suite's own environment first
 from _ui_model import fake_run, in_tmp
 from test_chat_question import say, you
 
+from agent_runner import plan_drop
 from agent_runner import asks, control as K, control_ask as A, need_detail as D, plan as P, state as S
 
 SID = '69186700-ad60-44ae-b5be-1a8bfb24f2dc'
@@ -102,7 +103,7 @@ def test_shots(w: World) -> None:
        'in the project or the scratchpad; one elsewhere, by .. or a link, or no picture is refused')
     two.unlink()
     check(Path(shots[1]['path']).read_bytes() == PNG, 'a copy')
-    P.drop(tid, 'no', todo=S.C.todo)
+    plan_drop.drop(tid, 'no', todo=S.C.todo)
     check(not Path(shots[0]['path']).exists(), 'cleared with the item')
 
 

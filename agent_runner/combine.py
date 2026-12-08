@@ -10,6 +10,8 @@ start-up and one merge. A partner left unfinished stays open, and a later pick s
 """
 from __future__ import annotations
 
+from agent_runner import plan_concepts
+from agent_runner import plan_split
 from agent_runner import plan as P
 from agent_runner.done_docs import docs_only
 
@@ -33,7 +35,7 @@ def group(lead: tuple, todo: list, sizes: dict, most: int, free=lambda t: True, 
     `sizes` {tid: its size}; `most` the [run] task_size (0: no combining); `free(t)`: nothing else holds t back."""
     tid = lead[0]
     kind = kind_group(tid)
-    if most <= 0 or not kind or tid in critical or tid in alone or P.release(tid) or P.concept(tid):
+    if most <= 0 or not kind or tid in critical or tid in alone or P.release(tid) or plan_concepts.concept(tid):
         return []
     mine = code_files(lead[2], shared, docs)
     total = sizes.get(tid, 0)
@@ -42,7 +44,7 @@ def group(lead: tuple, todo: list, sizes: dict, most: int, free=lambda t: True, 
     out = []
     for t in todo:
         o = t[0]
-        if o == tid or kind_group(o) != kind or o in critical or o in alone or P.release(o) or P.concept(o):
+        if o == tid or kind_group(o) != kind or o in critical or o in alone or P.release(o) or plan_concepts.concept(o):
             continue
         if not mine & code_files(t[2], shared, docs) or tid in t[3] or o in lead[3]:
             continue
@@ -56,7 +58,7 @@ def group(lead: tuple, todo: list, sizes: dict, most: int, free=lambda t: True, 
 def size_of(tid: str, ls: list[str], docs=()) -> int:
     """Task `tid`'s size as `[run] task_size` counts it (0 when the plan has no line for it)."""
     i = next((i for i, l in enumerate(ls) if (m := P.ITEM.match(l)) and m.group(3).rstrip('.') == tid), None)
-    return 0 if i is None else P.size(P._item_block(ls, i), list(docs))[0]
+    return 0 if i is None else plan_split.size(P._item_block(ls, i), list(docs))[0]
 
 
 def on(c) -> bool:

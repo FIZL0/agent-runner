@@ -11,6 +11,7 @@ import threading
 from contextlib import ExitStack
 from pathlib import Path
 
+from agent_runner import plan_concepts
 from agent_runner import plan as P, plansync
 from agent_runner import state as S
 from agent_runner.state import commit_plan, EV_LEFT, git, log, MERGE, note, plan_rel, plan_text
@@ -50,7 +51,7 @@ def _open_marks(branch: str) -> dict[str, str]:
         if box != ' ':
             continue
         text = '\n'.join(P._item_block(ls, i)).strip()
-        for f in (P.long_form(S.C.plan_dir, tid), P.told_file(S.C, tid)):
+        for f in (P.long_form(S.C.plan_dir, tid), plan_concepts.told_file(S.C, tid)):
             try:
                 text += '\0' + f.read_text(encoding='utf-8', errors='replace')
             except OSError:

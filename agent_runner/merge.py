@@ -19,7 +19,7 @@ import uuid
 from pathlib import Path
 from contextlib import ExitStack
 
-from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, lessons_ask, pitch, plan as P, plan_guard as PG, plat, plansync, pr, red_main, sched, stack
+from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, lessons_ask, pitch, plan as P, plan_concepts, plan_guard as PG, plan_merge, plat, plansync, pr, red_main, sched, stack
 from agent_runner.brief import findings_globs, research_task
 from agent_runner.done import DOCS_SKIP, PARTIAL, TESTED, docs_only, gate, gate_passed_on
 from agent_runner.gitops import _net
@@ -912,17 +912,17 @@ def research_says(tid: str, branch: str, title: str) -> str:
 
 
 def research_asked(tid: str, branch: str, item: str) -> str:
-    """B221: the person's own words that asked for `tid`'s code, as its commits quote them (`P.asked_for`); ''."""
+    """B221: the person's own words that asked for `tid`'s code, as its commits quote them (`plan_concepts.asked_for`); ''."""
     try:
         long = P.long_form(C.plan_dir, tid).read_text(encoding='utf-8')
     except OSError:
         long = ''
     try:
-        told = P.told_file(C, tid).read_text(encoding='utf-8')
+        told = plan_concepts.told_file(C, tid).read_text(encoding='utf-8')
     except OSError:
         told = ''
     messages = git('log', '--format=%B', f'{branch}..task/{tid}').stdout
-    return P.asked_for(messages, P.person_words(item, tid, long, told))
+    return plan_concepts.asked_for(messages, plan_concepts.person_words(item, tid, long, told))
 
 
 def plan_item(tid: str, branch: str) -> str:
@@ -935,7 +935,7 @@ def plan_item(tid: str, branch: str) -> str:
 def research_ok(tid: str, branch: str, item: str) -> str:
     """How the person let `tid`'s code land with its findings, for "as the person …": their answer ships it, or
     their own words asked for it; '' when they did not."""
-    if P.research_ships(item, tid):
+    if plan_concepts.research_ships(item, tid):
         return 'answered'
     quote = research_asked(tid, branch, item)
     return f'asked for it: "{quote}"' if quote else ''
@@ -951,7 +951,7 @@ def research_held(tid: str, branch: str) -> str | None:
     """F36: why task/<tid> does not merge: a research task whose diff touches code. It is blocked on a person
     (`DECIDE:`, B221) to ship the code or queue it as its own task; the branch is parked on wip/ by the caller.
     None when it may merge: no research task, findings only, the person's own words asked for the code
-    (`research_asked`), or their answer ships it (`P.research_ships`)."""
+    (`research_asked`), or their answer ships it (`plan_concepts.research_ships`)."""
     if not (code := research_code(tid, branch)):
         return None
     item = plan_item(tid, branch)
@@ -960,9 +960,9 @@ def research_held(tid: str, branch: str) -> str | None:
         log(f'{tid}: research that changes code ({shown}); merged, as the person {ok}')
         return None
     why = f'research changes no product, and this diff changes code: {shown}'
-    ask = (f'DECIDE: {research_says(tid, branch, P.title_of(item) if item else tid)}. This is finished, but held '
-           f'because {tid} was research, which changes no product. "{P.SHIP}" merges it with the findings. '
-           f'"{P.QUEUE}" keeps only the findings now and queues the rest. Ship these changes? {P.RESEARCH_BUTTONS}'
+    ask = (f'DECIDE: {research_says(tid, branch, plan_concepts.title_of(item) if item else tid)}. This is finished, but held '
+           f'because {tid} was research, which changes no product. "{plan_concepts.SHIP}" merges it with the findings. '
+           f'"{plan_concepts.QUEUE}" keeps only the findings now and queues the rest. Ship these changes? {plan_concepts.RESEARCH_BUTTONS}'
            f' — it changes {shown}; the work is kept on wip/{tid}')
     if block_research(tid, branch, ask):
         note(f'{tid}: LEFT FOR A HUMAN — {why}')
@@ -1172,7 +1172,7 @@ def merge_message(tid: str, ref: str) -> str:
 
 
 def carry_notes(base: str, d: Path) -> None:
-    """Each merge since `base` in `d`: notes go onto ticked tasks in DONE.md (`plan.carry_notes`); dropped tasks come back (B999b)."""
+    """Each merge since `base` in `d`: notes go onto ticked tasks in DONE.md (`plan_merge.carry_notes`); dropped tasks come back (B999b)."""
     PG.restore_dropped(d, base, plan_rel('TODO.md'), plan_rel('DONE.md'))
     show = lambda rev: git('show', f'{rev}:{plan_rel("TODO.md")}', cwd=d).stdout.splitlines()
     path = d / plan_rel('DONE.md')
@@ -1184,7 +1184,7 @@ def carry_notes(base: str, d: Path) -> None:
         parents = git('rev-parse', f'{m}^1', f'{m}^2', cwd=d).stdout.split()
         mb = git('merge-base', *parents, cwd=d).stdout.strip()
         if len(parents) == 2 and mb:
-            got = P.carry_notes(got, show(mb), [show(p) for p in parents])
+            got = plan_merge.carry_notes(got, show(mb), [show(p) for p in parents])
     if got != have:
         path.write_text('\n'.join(got) + '\n', encoding='utf-8')
 

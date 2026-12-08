@@ -18,7 +18,7 @@ import urllib.parse
 import uuid
 from pathlib import Path
 
-from agent_runner import audit, build_clean, inbox_lock, slot_prep, join, no_push, plan as P, plan_guard, plat, pr, pr_feedback, sched, session_theme, shared_tools, stack, stranded, task_size
+from agent_runner import audit, build_clean, inbox_lock, slot_prep, join, no_push, plan as P, plan_concepts, plan_guard, plat, pr, pr_feedback, sched, session_theme, shared_tools, stack, stranded, task_size
 from agent_runner.attach import UnloggedFile, Viewers, pty_resize, pty_write
 pipe_send = lambda *a: __import__('agent_runner.conpty', fromlist=['x']).pipe_send(*a)  # C68: ConPTY loads on Windows only
 from agent_runner.config import finished_mark, pinned_login, runner_cmd, shown_cmd
@@ -499,7 +499,7 @@ def remote_flags(name: str, cwd: Path | None) -> list[str]:
 def slot_session_name(name: str, cwd: Path | None) -> str:
     """A slot's name in claude.ai/code and the apps: "<task title> · <repo> s2 · B646"."""
     tid = git('branch', '--show-current', cwd=cwd).stdout.strip().removeprefix('task/') if cwd else ''
-    title = P.titles(C.done, C.todo, width=50).get(tid, '') if tid else ''
+    title = plan_concepts.titles(C.done, C.todo, width=50).get(tid, '') if tid else ''
     return ' · '.join(x for x in (title, f"{ROOT.name} {name.replace('slot', 's')}", tid) if x)
 
 

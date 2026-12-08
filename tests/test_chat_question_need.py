@@ -16,6 +16,8 @@ from test_chat_question import ASK, LINK, LONG, LONG_Q, say, you
 
 import test_web_question as Q
 from test_web_question_chat import run as chat_run
+from agent_runner import plan_drop
+from agent_runner import plan_question
 from agent_runner import control as K, control_ask, control_settled as Z, need_detail, plan as P, session_now as N, state as S, ui_model as U
 
 LATER = 'DECIDE: Which size? [Big / Little]'
@@ -39,7 +41,7 @@ class World:
             f.writelines(json.dumps(r) + '\n' for r in rows)
 
     def file(self, text: str = ASK) -> str:
-        return K.file_control_ask(6, 'sid-6', P.decide_question(text), 'https://claude.ai/code/session_01AbC')
+        return K.file_control_ask(6, 'sid-6', plan_question.decide_question(text), 'https://claude.ai/code/session_01AbC')
 
     def ask(self) -> dict:
         return N.live('c6')['ask']
@@ -86,7 +88,7 @@ def test_closed_chat(w: World) -> None:
     S.C.notes('control6.pid').unlink()
     eq(U.question_answer('c5', 'u1', 'Full')['ok'], False, 'another chat number has no such question')
     eq(U.question_answer('c6', 'u1', 'Full').get('gone'), tid, 'filing ended the chat in the hold: its option still settles the item')
-    P.block(tid, P.decide_question(ASK) and 'DECIDE: ' + P.decide_question(ASK), todo=S.C.todo, after=[])
+    P.block(tid, plan_question.decide_question(ASK) and 'DECIDE: ' + plan_question.decide_question(ASK), todo=S.C.todo, after=[])
     check(tid in w.waits(), 'asked again in the same words')
     eq(U.question_answer('c6', 'u1', 'Small')['ok'], False, 'the old card does not settle it')
 
@@ -95,7 +97,7 @@ def test_dropped_and_shelved(w: World) -> None:
     tid = w.file()
     P.shelve(tid, todo=S.C.todo)
     eq(w.ask()['need'], tid, 'shelved: still asked')
-    P.drop(tid, 'not needed', todo=S.C.todo)
+    plan_drop.drop(tid, 'not needed', todo=S.C.todo)
     eq(w.ask(), None, 'dropped: closed')
 
 
@@ -156,7 +158,7 @@ def test_marks_b840(w: World) -> None:
 def test_filed_cut_b840(w: World) -> None:
     w.rows[:] = []
     w.add(say(LONG))
-    cut = P.cut_question(P.decide_question(LONG))
+    cut = plan_question.cut_question(plan_question.decide_question(LONG))
     with mock.patch.object(control_ask, 'filed'):
         tid = K.file_control_ask(6, 'sid-6', cut, 'https://claude.ai/code/session_01AbC')
     check(cut in S.C.todo.read_text(encoding='utf-8'), 'filed by the version before, cut', cut)

@@ -2,7 +2,7 @@
 or, talked about since (F430), an earlier one.
 
 Read from the session's transcript, as the run reads it to file the question under Needs you (`control.control_state`,
-`plan.decide_question`), so the card and Needs you ask the same words."""
+`plan_question.decide_question`), so the card and Needs you ask the same words."""
 
 from __future__ import annotations
 
@@ -11,9 +11,10 @@ import json
 import re
 from pathlib import Path
 
+from agent_runner import plan_question
 from agent_runner import need_detail
 from agent_runner.settled_elsewhere import settled as settled_elsewhere
-from agent_runner.plan import cut_question, decide_question
+from agent_runner.plan_question import cut_question, decide_question
 
 
 def ask_of(text: str, uuid: str = '', bare: bool = False) -> dict | None:
@@ -324,9 +325,9 @@ def with_chats(lines: list[str]) -> list[str]:
 
 def decide_questions(text: str) -> list[str]:
     """F192b1: the questions Claude's message `text` ends on, in order: the trailing run of `DECIDE:` lines (each as
-    `plan.decide_question` reads one, so a wrapped one too), blank lines between allowed. A DECIDE quoted above other
+    `plan_question.decide_question` reads one, so a wrapped one too), blank lines between allowed. A DECIDE quoted above other
     words is none."""
-    from agent_runner.plan import DECIDE_LINE
+    from agent_runner.plan_question import DECIDE_LINE
     out, lines = [], text.strip().splitlines()
     while lines and (q := decide_question('\n'.join(lines))):
         out.append(q)

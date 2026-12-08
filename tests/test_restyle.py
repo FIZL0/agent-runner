@@ -20,6 +20,7 @@ from _check import check, eq, git, has, report, run
 from _loop_patch import patched
 
 import test_runner as TR  # noqa: E402  (its make_repo: a throwaway repo with a bare origin)
+from agent_runner import plan_concepts
 from agent_runner import loop as L  # noqa: E402
 from agent_runner import plan as P  # noqa: E402
 from agent_runner import runner as R  # noqa: E402
@@ -83,7 +84,7 @@ def test_plan_restyle():
                'Needs you lists the restyle, and no held task as stuck')
             eq(sorted(x[0] for x in P.held_on({rid}, str(todo))), ['F1', 'F3'], 'held_on finds them')
 
-            P.approve(rid, 'as shown', todo=str(todo))
+            plan_concepts.approve(rid, 'as shown', todo=str(todo))
             eq(sorted(P.FREED), ['F1', 'F3'], 'approving the restyle reopens what it held')
             t = todo.read_text(encoding='utf-8')
             for tid in ('F1', 'F3'):
@@ -167,7 +168,7 @@ def test_run_parks(repo: Path, tmp: Path):
     R.C.notes('T1.restyle').unlink()
 
     print('run: approving the restyle reopens the parked task with the style noted')
-    P.approve(rid, todo=str(todo))
+    plan_concepts.approve(rid, todo=str(todo))
     has(todo.read_text(encoding='utf-8'), rf'^- \[ \] \*\*T2\*\* .* — style to use \(restyle {rid} approved\): '
         rf'{re.escape(STYLE)}$', 'T2 open again with the style in its note, its earlier attempt on wip/T2')
 

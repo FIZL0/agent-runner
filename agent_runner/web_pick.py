@@ -113,9 +113,10 @@ def pick_links(tid: str, options: list[str], https=None) -> list[str]:
 
 def _concept_of(tid: str) -> tuple[str, str]:
     """F614: (concept id, build id) of a waiting concept that `tid` names (either one); ('', '') for none."""
+    from agent_runner import plan_concepts
     from agent_runner import plan as P
     try:
-        for build, cid, _, _ in P.waiting(S.C.todo, all=True):
+        for build, cid, _, _ in plan_concepts.waiting(S.C.todo, all=True):
             if tid in (build, cid):
                 return cid, build
     except (SystemExit, OSError):

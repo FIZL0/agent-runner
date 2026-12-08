@@ -16,6 +16,8 @@ from unittest import mock
 
 from _check import RUN, check, eq, git, has, report
 
+from agent_runner import plan_concepts
+from agent_runner import plan_merge
 from agent_runner import autorelease as A, plan as P, row_hold as H, runner as R, sched, ui_model as U, web as W  # noqa: E402
 from _web import logic_js  # noqa: E402
 
@@ -177,7 +179,7 @@ def test_shown():
     eq([(rows[t]['state'].split()[0], rows[t].get('held', False)) for t in ('T1', 'T2', 'V1', 'T4')],
        [('held', True), ('running', True), ('held', True), ('ready', False)], 'the rows')
     eq(U.release_rows(ls, {})[0]['words'], 'held', 'a release')
-    eq([w for w in P.waiting(R.C.todo) if w[1] == 'T1'], [], 'off Needs you')
+    eq([w for w in plan_concepts.waiting(R.C.todo) if w[1] == 'T1'], [], 'off Needs you')
 
 
 def test_way():
@@ -278,7 +280,7 @@ def test_merge():
     base = TODO.split('\n')
     held = [l + ' | held: yes' if 'T2' in l and '**T2**' in l else l for l in base]
     noted = [l + ' — n' if '**T2**' in l else l for l in base]
-    got = P.merge3(held, base, noted)
+    got = plan_merge.merge3(held, base, noted)
     i = next(i for i, l in enumerate(got) if '**T2**' in l)
     check(H.is_held(got[i]) and '— n' in got[i], 'the hold and the note', got[i])
 

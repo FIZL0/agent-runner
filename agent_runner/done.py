@@ -58,6 +58,7 @@ import tempfile
 from functools import partial
 from pathlib import Path
 
+from agent_runner import plan_concepts
 from agent_runner import asks, audit_fix, lessons_ask, plan, plansync, shared_tools, stale
 from agent_runner.config import cfg, finished_mark
 from agent_runner.done_docs import DOCS_SKIP, changed, docs_only  # noqa: F401  (moved; kept importable here)
@@ -151,7 +152,7 @@ def main(argv: list[str] | None = None) -> int:
     if why := until_refusal(a, c):  # F427b
         print(why, file=sys.stderr)
         return 2
-    if a.ready and (a.blocked or a.artifact or plan.concept(a.id)):  # F445b: never twice with a concept or an ask
+    if a.ready and (a.blocked or a.artifact or plan_concepts.concept(a.id)):  # F445b: never twice with a concept or an ask
         print(f'{PROG}: --ready goes with a task that ticks, not with --blocked or a concept page, which ask the '
               f'person already. Nothing ticked.', file=sys.stderr)
         return 2
@@ -165,7 +166,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f'{a.id} is already ticked and committed, and its gate passed on this commit: nothing to do again')
         push_task(c)  # a `done` cut off before its push
         return finished(c, a)  # B172: the mark may be gone
-    if not a.artifact and not a.blocked and plan.concept(a.id):  # F106f: the page `run publish-page` published
+    if not a.artifact and not a.blocked and plan_concepts.concept(a.id):  # F106f: the page `run publish-page` published
         from agent_runner.page_copy import concept_url
         a.artifact = concept_url(a.id, c) or None
         if a.artifact:
@@ -335,10 +336,10 @@ def record(a, c) -> int:
     again = not a.blocked and ticked(a.id, c)  # B172: `done` ran before; more work on top, or its mark is gone
     if a.artifact and not a.blocked and not again:
         journal_link(c, a.id, a.artifact)
-        if plan.concept(a.id) and (kept_copy := keep_page(c, a.id, getattr(a, 'page', None))):
+        if plan_concepts.concept(a.id) and (kept_copy := keep_page(c, a.id, getattr(a, 'page', None))):
             print(f'kept a copy of the page: {kept_copy}')
-        if plan.concept(a.id):
-            bid = plan.concept_done(a.id, a.artifact)
+        if plan_concepts.concept(a.id):
+            bid = plan_concepts.concept_done(a.id, a.artifact)
             print(f'{bid} filed to build it, blocked until a person approves an option '
                   f'(`plan approve {a.id} "option B: …"`)')
         else:

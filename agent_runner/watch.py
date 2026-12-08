@@ -17,6 +17,7 @@ import threading
 import time
 from pathlib import Path
 
+from agent_runner import plan_concepts
 from agent_runner import claude_use, cost, gitops, plat, shared_tools
 from agent_runner.config import finished_mark, runner_cmd
 from agent_runner.tools import ended
@@ -1401,7 +1402,7 @@ def full_message(t: str) -> str:
         warn = int(c.run.get('context_warn') or 0)
         mark = full_mark(Path(t).stem, c)
         if warn <= 0 or mark.exists() or (peak := context_peak(t) // 1000) <= warn or not (tid := task_here()) \
-                or P.concept(tid) or P.release(tid):  # neither is split into parts
+                or plan_concepts.concept(tid) or P.release(tid):  # neither is split into parts
             return ''
         mark.write_text(f'{peak}\n', encoding='utf-8')  # before it is said: a mark that cannot be left says nothing
         return CONTEXT_FULL.format(tid=tid, peak=peak, warn=warn, runner=c.command)

@@ -931,7 +931,7 @@ def move(tid: str, where: str, ref: str | None = None, todo=None) -> None:
         del ls[i:i + len(got)]
         blk += got
     if where == 'top':  # B196: a person wants it now
-        blk[0] = _unheld(blk[0])
+        blk[0] = _ps._unheld(blk[0])
     j = _place(ls, where, ref)
     ls[j:j] = blk
     _write(todo, ls)
@@ -1185,7 +1185,7 @@ def add_args(rest: list[str]) -> tuple[str, str, str, bool, bool]:
             force = True
         elif a == '--last':  # F43: at the end of the leading section, `after: all above`
             last, after_flag, in_where = True, False, False
-        elif a == '--pri' or a.lstrip('-') in KEYS and a.startswith('--') and a not in (f'--{SPLIT_BY}', '--held', '--moved', '--ahead'):
+        elif a == '--pri' or a.lstrip('-') in KEYS and a.startswith('--') and a not in (f'--{_ps.SPLIT_BY}', '--held', '--moved', '--ahead'):
             if k + 1 >= len(rest) or rest[k + 1].startswith('--'):
                 no(f'{a} needs a value')
             if a in vals or (a == '--pri' and pri):
@@ -1410,9 +1410,9 @@ def add(prefix: str, text: str, where: str | None = None, ref: str | None = None
         where = 'bottom'  # B926: `after: all` waits for what is above it; at the top it would wait for nothing
     j = _place_pri(ls, pri) if pri and not where else _place(ls, where or 'top', ref)
     from agent_runner import release_ahead, release_moves, row_hold  # here: they import this module
-    line = release_ahead.cleared(release_moves.cleared(row_hold.cleared(_unheld(f'- [ ] **{tid}** {text}'))))  # only this sets a split hold, `hold` a held task
-    if split_c and _big([line], tid, split_c):  # in the same write: no run reads the task without it
-        line += f' | {SPLIT_BY}: {split_stamp()}'
+    line = release_ahead.cleared(release_moves.cleared(row_hold.cleared(_ps._unheld(f'- [ ] **{tid}** {text}'))))  # only this sets a split hold, `hold` a held task
+    if split_c and _ps._big([line], tid, split_c):  # in the same write: no run reads the task without it
+        line += f' | {_ps.SPLIT_BY}: {_ps.split_stamp()}'
     ls[j:j] = [line]
     _write(todo, ls)
     return tid
@@ -1567,7 +1567,7 @@ def edit(tid: str, text: str = '', keyed: str = '', pri: str | None = None, todo
     if text.strip():
         desc = prose(text).strip()
         new = dict(FIELD.findall(text))
-        new.pop(SPLIT_BY, None)
+        new.pop(_ps.SPLIT_BY, None)
         new.pop('held', None)  # F429: `hold` alone writes it
         new.pop('moved', None)  # F429a: `move` alone writes it
         new.pop('ahead', None)  # F435: auto release alone writes it
@@ -2827,7 +2827,7 @@ def _p_move(a, x):
 def _p_approve(a, x):
     from agent_runner.plan_concepts import approve  # C52: the module imports this one
     bid = approve(a.id, _text(a))
-    return x.say(f'approved: {bid} is open now, and a run starts it' + freed_line() + big_note(bid, x))
+    return x.say(f'approved: {bid} is open now, and a run starts it' + freed_line() + _ps.big_note(bid, x))
 
 
 def _filed_here(c, *ids):
@@ -2985,14 +2985,14 @@ def _p_confirm(a, x):
     if ready.task_of(a.id):  # F445b: Looks good
         return x.say(ready.good(a.id, x.c))
     t = _ask_or_parked(a.id, x.todo)[1]  # a concept's build: approving it says when it is too big (F177)
-    return x.say(confirm(a.id, _text(a)) + big_note(t, x))
+    return x.say(confirm(a.id, _text(a)) + _ps.big_note(t, x))
 
 
 def _p_change(a, x):
     from agent_runner import ready
     if ready.task_of(a.id):  # F445b: Change it
         return x.say(ready.change(a.id, _text(a), x.c, x.todo, x.done))
-    return x.say(change(a.id, _text(a)) + big_note(a.id, x))
+    return x.say(change(a.id, _text(a)) + _ps.big_note(a.id, x))
 
 
 def _p_concept_updated(a, x):
@@ -3128,7 +3128,7 @@ def _releases(c, todo) -> tuple[list[str], set[str]]:
 def _split_waits(c, todo) -> dict[str, str]:
     """`split_waits` of the plan, without the tasks running or taken by hand here, or claimed."""
     ls = lines(todo)
-    if not split_waits(ls):  # nearly always: nothing more is read
+    if not _ps.split_waits(ls):  # nearly always: nothing more is read
         return {}
     from agent_runner import sched, state
     try:
@@ -3137,7 +3137,7 @@ def _split_waits(c, todo) -> dict[str, str]:
         busy = {*sched.taken(), *plansync.claims(c)}
     except (OSError, SystemExit, ValueError):
         busy = ()
-    return split_waits(ls, busy=busy)
+    return _ps.split_waits(ls, busy=busy)
 
 
 def _p_add(a, x):
@@ -3203,7 +3203,7 @@ def _p_add(a, x):
     control_settled.queued(x.c, [tid])
     msg = f'added {tid}' + (f' ({pri})' if pri else '') + (' (alone: nothing starts beside it)' if solo else '')
     if fam and family_end(kind):  # B196: the parent is split now
-        end_split_hold(kind)
+        _ps.end_split_hold(kind)
     if fam:  # a subtask waits for its parent, and for the other parts it shares files with or that name none (F199)
         print(f'{PROG}: note: {tid} never runs beside {kind}, and beside its other subtasks only when both name '
               f'`files:` that do not meet; if it is not part of {kind}, add it '
@@ -3211,14 +3211,14 @@ def _p_add(a, x):
               file=sys.stderr)
     if pri == 'critical' and os.environ.get('AGENT_RUNNER') == '1':
         msg += '\ncritical goes ahead of the queued work: its text must say what it breaks or blocks'
-    return x.say(msg + big_note(tid, x))
+    return x.say(msg + _ps.big_note(tid, x))
 
 
 def _p_note(a, x):
     text = _text(a)
     note(a.id, text)
     told, said = tell(x.c, a.id, text)  # F512: a slot running it reads the note too
-    return x.say(f'noted {a.id}' + (f'; {said}' if told is not False and said else '') + big_note(a.id, x))
+    return x.say(f'noted {a.id}' + (f'; {said}' if told is not False and said else '') + _ps.big_note(a.id, x))
 
 
 def _p_edit(a, x):
@@ -3266,9 +3266,9 @@ def _p_edit(a, x):
             return x.say(said)
         print(said)
     edit(a.id, text, keyed, pri or None, alone_=solo, ui_=ui)
-    if not too_big(a.id, x.c, x.todo):  # B196
-        end_split_hold(a.id)
-    return x.say(f'edited {a.id}' + big_note(a.id, x))
+    if not _ps.too_big(a.id, x.c, x.todo):  # B196
+        _ps.end_split_hold(a.id)
+    return x.say(f'edited {a.id}' + _ps.big_note(a.id, x))
 
 
 def _p_goal(a, x):
@@ -3419,23 +3419,8 @@ def _parse_command(argv: list[str]):
     return a
 
 
-# --- C52: the areas moved to modules of their own. Each imports this module, so this one reaches them only when a
-# name is asked for (`plan.drop`, `from agent_runner.plan import short_title`), never at import (no import cycle).
-MOVED = ('plan_drop', 'plan_concepts', 'plan_brief', 'plan_merge', 'plan_question', 'plan_split')
-
-
-def __getattr__(name: str):
-    import importlib
-    if not name.startswith('__'):
-        for mod in MOVED:
-            if name in vars(m := importlib.import_module(f'agent_runner.{mod}')):
-                return vars(m)[name]
-    raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
-
-
-# C73: the too-big-task area lives in plan_split.py; its names join this module's, so the code above finds them.
-import agent_runner.plan_split as _split  # noqa: E402
-globals().update({k: v for k, v in vars(_split).items() if not k.startswith('__') and k not in globals()})
+# plan_split imports this module, so plan.py reads its names off the module when it runs them.
+import agent_runner.plan_split as _ps  # noqa: E402
 
 
 if __name__ == '__main__':

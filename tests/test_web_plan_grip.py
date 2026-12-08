@@ -13,6 +13,7 @@ from unittest import mock
 
 from _check import check, eq, report
 
+from agent_runner import plan_drop
 from agent_runner import plan as P, state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
 from agent_runner import web as W  # noqa: E402
@@ -32,7 +33,7 @@ def test_moves(tmp: Path) -> None:
         check(not go('F1', 'after', 'ZZ9')['ok'], 'next to no row: refused')
         last = [t for t in order() if t not in ('F1', 'F8')][-1]
         check(go('F1', 'after', last)['ok'] and order()[-2:] == ['F1', 'F8'], 'B939: to the last place, before Parked alone', order())
-        P.drop('V6', 'no', S.C.todo, S.C.done)
+        plan_drop.drop('V6', 'no', S.C.todo, S.C.done)
         check(go('next-release', 'after', 'F3')['ok'] and P.release(order()[1]), 'the Next release row is a release there', order())
 
 
@@ -52,7 +53,7 @@ def test_grips(tmp: Path) -> None:
         eq(grips(), tasks, 'taken by hand')
     with mock.patch.object(S, 'queued', lambda: {1: ('B2', 's', 'w'), 2: ('V6', 's', 'w')}):
         eq(grips(), tasks, 'waiting to resume')
-    P.drop('V6', 'no', S.C.todo, S.C.done)
+    plan_drop.drop('V6', 'no', S.C.todo, S.C.done)
     ls = P.lines(S.C.todo)
     rows = U.release_rows(ls, {}, landed=1)
     U.pin_releases(U.queue_rows(ls), rows)

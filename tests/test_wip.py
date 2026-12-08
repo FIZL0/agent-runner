@@ -19,6 +19,7 @@ from unittest import mock
 from _check import check, eq, git, has, report, run
 
 import test_runner as TR  # noqa: E402  (its make_repo: a throwaway repo with a bare origin)
+from agent_runner import plan_drop
 from agent_runner import plan as P  # noqa: E402
 from agent_runner import runner as R  # noqa: E402
 
@@ -66,7 +67,7 @@ def test_prune(repo: Path, tmp: Path):
     git(repo, 'branch', '-D', 'wip/T2-2')  # only on the remote now: still cleaned up
     todo, done = repo / 'plan/TODO.md', repo / 'plan/DONE.md'
     P.tick('T2', todo, done)
-    P.drop('T5', 'a duplicate', todo, done)
+    plan_drop.drop('T5', 'a duplicate', todo, done)
     P.block('T1', 'BLOCKED: needs a key', todo)
     git(repo, 'commit', '-qam', 'plan: T2 done, T5 dropped, T1 blocked')
     git(repo, 'push', '-q', 'origin', 'main')

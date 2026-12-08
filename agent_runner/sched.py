@@ -11,6 +11,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from typing import NamedTuple
 
+from agent_runner import plan_split
 from agent_runner import no_commits, plan as P, plansync, pr, pr_rows, row_hold, shared_tools, stack
 from agent_runner.state import (alarm, C, commit_plan, edited, FETCHED, git, log, MERGE, note, plan_rel, plan_text,
     queued, ROOT, SLOTS_DIR)
@@ -340,7 +341,7 @@ def goal_paused() -> set[str]:
 def split_holds(branch: str) -> dict[str, float]:
     """B196: {open task its author is splitting: the seconds it is still held}."""
     ls = plan_text(branch)
-    return {tid: left for _, box, tid, _, i in P.iter_tasks(ls) if box == ' ' and (left := P.split_left(ls[i]))}
+    return {tid: left for _, box, tid, _, i in P.iter_tasks(ls) if box == ' ' and (left := plan_split.split_left(ls[i]))}
 
 
 def splitting(tried: set, branch: str) -> bool:
@@ -603,7 +604,7 @@ def explain(running: dict, tried: set, branch: str) -> dict[str, tuple[str, str]
         elif kind == 'held':
             why[tid] = ('held', f'`plan unhold {tid}` ends it')
         elif kind == 'split':
-            why[tid] = ('waiting to be split', P.split_in(h.splits[tid]))
+            why[tid] = ('waiting to be split', plan_split.split_in(h.splits[tid]))
         elif kind == 'unchecked':
             why[tid] = ('waiting for your check', _unchecked_why(b))
         elif kind == 'merging':

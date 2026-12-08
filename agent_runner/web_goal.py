@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from agent_runner import plan_concepts
+from agent_runner import plan_drop
 from agent_runner import goal
 from agent_runner import state as S
 from agent_runner import ui_model as U
@@ -20,7 +22,7 @@ def _dir() -> Path:
 def _titles() -> dict:
     try:
         from agent_runner import plan
-        return plan.titles(S.C.done, S.C.todo)
+        return plan_concepts.titles(S.C.done, S.C.todo)
     except Exception:  # noqa: BLE001 - a goal's task with no title still shows by its id
         return {}
 
@@ -82,7 +84,7 @@ def _open_ids() -> set[str]:
 
 def _drop(tid: str) -> None:
     from agent_runner import plan
-    plan.drop(tid, 'its goal was deleted', S.C.todo, S.C.done)
+    plan_drop.drop(tid, 'its goal was deleted', S.C.todo, S.C.done)
 
 
 def goal_delete(id: str = '') -> dict:  # noqa: A002

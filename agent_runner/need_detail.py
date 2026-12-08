@@ -15,6 +15,7 @@ import shlex
 import sys
 from pathlib import Path
 
+from agent_runner import plan_concepts
 from agent_runner import plan as P
 from agent_runner import state as S
 
@@ -657,7 +658,7 @@ def detail(label: str, tid: str, ask: str, title: str, text: str) -> dict:
             summary = card['said'] or card['summary'] or ask  # F673: what the agent did, then what is open
             lead = [card['summary']] if card['said'] and card['summary'] else []
     shots = shots + [s for s in named_shots(text) if s['path'] not in {x['path'] for x in shots}]
-    return {'said': SAID.get(label, label), 'title': P.short_title(title, sys.maxsize) if title else tid,
+    return {'said': SAID.get(label, label), 'title': plan_concepts.short_title(title, sys.maxsize) if title else tid,
             'where': d.get('where') or place(ask), 'summary': summary, 'question': question,
             'why': why, 'lead': lead, 'steps': steps, 'expect': expect, 'notes': notes,
             'text': d.get('text') or '', 'session': d.get('session') or '', 'project': d.get('project') or '',

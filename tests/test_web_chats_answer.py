@@ -23,6 +23,7 @@ from unittest import mock
 from _check import check, eq, git, report
 from _trust import asked, trusted_checks
 
+from agent_runner import plan_concepts
 from agent_runner import config as CF  # noqa: E402
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
@@ -90,7 +91,7 @@ def test_pick_f138(tmp: Path) -> None:
     off = mock.patch.dict(os.environ, {'AGENT_RUNNER_HOME_CONFIG': str(tmp / 'no-home')})  # F167: not this machine's Home
     off.start()
     https = lambda port, t: [f'https://box.tail.ts.net:8771/?t={t}']
-    cid, build = P.concept_shown('tabs or a drawer', 'https://claude.ai/artifact/k1', ['a.py'],
+    cid, build = plan_concepts.concept_shown('tabs or a drawer', 'https://claude.ai/artifact/k1', ['a.py'],
                                  todo=S.C.todo, done=S.C.done)
     copy = S.C.notes('concepts', f'{cid}.html')
     copy.parent.mkdir(parents=True, exist_ok=True)

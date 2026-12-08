@@ -204,7 +204,7 @@ def keep_response(tid: str, row: dict, said: str, note: str = '') -> str:
 def response_of(tid: str, row: dict) -> tuple[str, str, str, str]:
     """F425a: the item `tid` (`row`: `need_row`) as a sent response has it: its id, title, question and whole ask."""
     ask = row.get('ask') or ''
-    return (row.get('id') or tid, row.get('title') or P.titles(S.C.done, S.C.todo).get(tid, ''),
+    return (row.get('id') or tid, row.get('title') or plan_concepts.titles(S.C.done, S.C.todo).get(tid, ''),
             (row.get('detail') or {}).get('summary') or ask, ask)
 
 
@@ -286,10 +286,10 @@ def answer(tid: str, text: str, button: bool = False, note: str = '') -> dict:
         return {'ok': False, 'code': 1, 'out': f'{tid} no longer needs you (answered already?)', 'argv': []}
     if argv:
         row, to_chat = need_row(tid), False
-        before = set(P.titles(S.C.todo))
+        before = set(plan_concepts.titles(S.C.todo))
         r = call(argv)
         if r['ok']:
-            done = answer_said(done, {i: t for i, t in P.titles(S.C.todo).items() if i not in before}, text)
+            done = answer_said(done, {i: t for i, t in plan_concepts.titles(S.C.todo).items() if i not in before}, text)
             if argv[0] == 'pitch':
                 done = r['out'].splitlines()[0] if r['out'] else done  # F98: pushed, or what it waits for
                 words = ' '.join((note or '').split())
@@ -313,7 +313,7 @@ def answer(tid: str, text: str, button: bool = False, note: str = '') -> dict:
                 said = (text or '').strip()
                 keep_response(tid, row, sheet_said(tid, said) if argv[0] == 'sheet' else said, note)
         return r
-    title = P.titles(S.C.todo).get(tid, '')
+    title = plan_concepts.titles(S.C.todo).get(tid, '')
     sent = SEND[0](f'{tid}{f" ({title})" if title else ""}: {text}')
     if c := answer_chat(sent):  # F465: the page lists it under Quiet, new
         sent = {**sent, 'chat': c}

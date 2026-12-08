@@ -14,6 +14,7 @@ import time
 from contextlib import ExitStack
 from pathlib import Path
 
+from agent_runner import plan_concepts
 from agent_runner import plan as P, plansync, state as S
 from agent_runner.state import EV_AUTO_AUDIT, EV_LANDED, EV_PART, MERGE
 
@@ -170,7 +171,7 @@ def answered(tid: str, ls: list[str]) -> bool:
     if i is None:
         return False
     notes = '\n'.join(P._item_block(ls, i)).split(' — ')[1:]
-    return any(n.startswith(('your answer (DECIDE ', 'you said, on DECIDE ')) and P.RESEARCH_BUTTONS not in n for n in notes)
+    return any(n.startswith(('your answer (DECIDE ', 'you said, on DECIDE ')) and plan_concepts.RESEARCH_BUTTONS not in n for n in notes)
 
 
 def sheet_problems(spec: dict) -> list[str]:
@@ -257,7 +258,7 @@ def tick(run) -> str:
 def kind() -> str:
     """The id letter of an audit: a research kind, whose branch may change its findings only."""
     k = S.C.raw['plan'].get('kinds') or P.KINDS
-    return next((p for p in k if P.research(f'{p}1', k)), None) or \
+    return next((p for p in k if plan_concepts.research(f'{p}1', k)), None) or \
         next((p for p in k if p not in ('K', P.RELEASE)), 'R')
 
 
