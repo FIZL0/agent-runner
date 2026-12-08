@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Work tab on the run page (concept K44 B): one sidebar entry for Running now, Up next, On hold and Done shown one at a time by pills, slot count badges, number keys 1 to 7 (F686)
 - Fixed: on a phone, a swipe right on the Work page opens the sidebar again from the left edge or on its first section (B1014)
 - Changed: Settings regrouped by what each setting changes, with a Basics card on top, short hints, bordered value boxes and usage limit bars (F681)
 - Added: Settings has Work's sticky jump bar of section pills (F680)
