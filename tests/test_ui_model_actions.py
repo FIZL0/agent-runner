@@ -14,6 +14,7 @@ from unittest import mock
 from _check import check, eq, git, report
 from agent_runner import plan_drop
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from _ui_model import in_tmp,TODO, NOW, fake_run, chat, said  # noqa: E402
 
 
@@ -103,7 +104,7 @@ def test_to_new(tmp: Path) -> None:
     with mock.patch.object(K, 'control_live', return_value=4242), \
             mock.patch.object(K, 'control_type', side_effect=lambda n, t: (typed.append((n, t)), True)[1]):
         ran = []
-        with mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]):
+        with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]):
             U.to_new('hello')
             U.to_new('again')
     eq(typed, [], 'nothing is typed into a chat')
@@ -124,7 +125,7 @@ def test_answers_f180(tmp: Path) -> None:
         eq([k for k in U.row_acts('need', row) if U.run_control_of(k).get('answer')], list(want), 'and its acts')
     ran = []
     rows = {'B2': {'id': 'B2', 'label': 'CONFIRM'}, 'F1': {'id': 'F1', 'label': 'BLOCKED'}, 'D3': {'id': 'D3', 'label': 'DECIDE'}}
-    with mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]), \
+    with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]), \
             mock.patch.object(U, 'row_of', lambda where, tid: rows.get(tid)), \
             mock.patch.object(U, 'need_label', lambda tid: rows.get(tid, {}).get('label', '')):
         r = U.act('run_control', key='need_yes', tid='B2', text='Yes', note='on  wifi')
@@ -162,7 +163,7 @@ def test_typed_decide_f181a(tmp: Path) -> None:
            [['sheet', 'D3', '--go', '--note=after Friday'], ['sheet', 'D3', '--picks', 'D3 picks: a=b', '--note=after Friday']],
            'F162a: the words beside them go with them')
     sent = []
-    with mock.patch.object(U, 'SEND', [lambda t: (sent.append(t), {'ok': True, 'code': 0, 'out': 'sent', 'argv': []})[1]]):
+    with mock.patch.object(UA, 'SEND', [lambda t: (sent.append(t), {'ok': True, 'code': 0, 'out': 'sent', 'argv': []})[1]]):
         r = U.act('answer', tid='D3', text='the lazy one')  # the real plan confirm
         U.act('answer', tid='B2', text='looks odd')
     eq((r['ok'], r.get('gone')), (True, 'D3'), 'answered at once, off Needs you')
@@ -238,7 +239,7 @@ def test_need_give_f175(tmp: Path) -> None:
     env = asks / 'D3.env'
     r = U.need_give('D3', {'tok': secret})
     check(not r['ok'] and r.get('field') == 'tok' and 'http' in r['out'] and not env.exists(), 'plain http: refused, says why', r)
-    with mock.patch.object(U, 'RUN', [lambda argv: (1, 'no')]):
+    with mock.patch.object(UA, 'RUN', [lambda argv: (1, 'no')]):
         check(not U.need_give('D3', {'tok': secret}, secure=True)['ok'] and not env.exists(), 'a failed answer keeps no secret')
     (repo / '.gitignore').write_text('')  # git would track it: excluded here
     r = U.need_give('D3', {'tok': secret}, secure=True)

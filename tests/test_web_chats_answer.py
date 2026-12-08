@@ -27,6 +27,7 @@ from agent_runner import plan_concepts
 from agent_runner import config as CF  # noqa: E402
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from agent_runner import web as W  # noqa: E402
 from _web import TODO, fake_repo, get, post, LOGIC_DRIVER, logic_js, in_tmp  # noqa: E402
 
@@ -47,8 +48,8 @@ def test_answer_button_b138(tmp: Path) -> None:
     srv = W.serve(token, 0, '127.0.0.1', snap=lambda: {})
     url = f'http://127.0.0.1:{srv.server_address[1]}/act?t={token}'
     try:
-        with mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, 'confirmed and ticked F1'))[1]]), \
-                mock.patch.object(U, 'SEND', [no_send]):
+        with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, 'confirmed and ticked F1'))[1]]), \
+                mock.patch.object(UA, 'SEND', [no_send]):
             code, yes = post(url, {'name': 'run_control', 'args': {'key': 'need_yes', 'tid': 'F1', 'text': 'Yes'}})
             code, no = post(url, {'name': 'run_control', 'args': {'key': 'need_no', 'tid': 'F1', 'text': 'No'}})
     finally:
@@ -106,7 +107,7 @@ def test_pick_f138(tmp: Path) -> None:
         ran.append(argv)
         return 0, 'approved'
     try:
-        with mock.patch.object(U, 'RUN', [fake_run]):
+        with mock.patch.object(UA, 'RUN', [fake_run]):
             c1, wrong = get(f'{base}/pick?id={cid}&o=B&k=nope')
             c2, tok = get(f'{base}/pick?id={cid}&o=B&k={token}')
             c3, ok = get(f'{base}{link[link.index("/pick"):]}')
@@ -143,7 +144,7 @@ def test_option_queue_f192d1(tmp: Path) -> None:
     try:
         with mock.patch.object(session_now, 'live', lambda n: {'ok': True, 'ask': ask, 'asks': [ask]}), \
                 mock.patch.object(P, 'main', lambda a: added.append(a) or 0), \
-                mock.patch.object(U, 'SEND', [no_send]):
+                mock.patch.object(UA, 'SEND', [no_send]):
             code, live = get(f'{base}/live/c3?t={token}')
             live = json.loads(live)
             body = {'chat': 'c3', 'question': q, 'option': 'Wide'}

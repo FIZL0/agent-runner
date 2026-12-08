@@ -210,7 +210,7 @@ def test_pick_links_f138():
     check('"pick": ""' in S.render(SPEC, 'F2'), 'no link: Send keeps today\'s flow')
     check('"pick": ""' in S.render(SPEC, 'F2', pick='http://box:8770/?t=TOKEN'), 'only an https link is kept')
     from unittest import mock
-    from agent_runner import state as ST, ui_model as U, web as W
+    from agent_runner import state as ST, ui_model as U, ui_model_actions as UA, web as W
     with tempfile.TemporaryDirectory() as t:
         root, env = make(Path(t))
         run(root, 'done', 'F2', 'F2: audit', '--no-test', '--blocked', f'DECIDE: cleanups ready {URL}', env=env)
@@ -219,7 +219,7 @@ def test_pick_links_f138():
         f.write_text(json.dumps(SPEC), encoding='utf-8')
         ST.init(root)
         ran = []
-        with mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]):
+        with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]):
             code = W.pick_code('F2')
             got = W.pick('F2', 'F2 picks: backend=b silent=a', code)
             eq(got[0], 200, 'a good code answers the sheet')

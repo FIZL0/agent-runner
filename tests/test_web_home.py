@@ -27,6 +27,7 @@ from _trust import asked, trusted_checks
 from agent_runner import config as CF  # noqa: E402
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from agent_runner import web as W  # noqa: E402
 from _web import TODO, fake_repo, get, post, LOGIC_DRIVER, logic_js, in_tmp  # noqa: E402
 
@@ -520,7 +521,7 @@ def test_need_note_f162(tmp: Path) -> None:
     P.block('F1', 'CONFIRM: check the board loads', todo=S.C.todo)
     P.block('B2', 'DECIDE: ship it, yes or no?', todo=S.C.todo)
     ran = []
-    with mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, ''))[1]]):
+    with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, ''))[1]]):
         U.act('answer', tid='F1', text='Yes', button=True, note='on  wifi')
         U.act('answer', tid='F1', text='No', button=True, note='still grey')
         U.act('answer', tid='F1', text='No', button=True, note=' ')
@@ -535,8 +536,8 @@ def test_pitch_note_f162a(tmp: Path) -> None:
     fake_repo(tmp)
     ran, sent, code, ok = [], [], [0], [True]
     send = lambda t: (sent.append(t), {'ok': ok[0], 'code': 0, 'out': 'no session', 'argv': []})[1]  # noqa: E731
-    with mock.patch.object(U, 'need_label', lambda tid: 'PITCH'), mock.patch.object(U, 'SEND', [send]), \
-            mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (code[0], 'pushed'))[1]]):
+    with mock.patch.object(U, 'need_label', lambda tid: 'PITCH'), mock.patch.object(UA, 'SEND', [send]), \
+            mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (code[0], 'pushed'))[1]]):
         r = U.act('answer', tid='pitch1', text='Approve', button=True, note='- watch  the menu')
         U.act('answer', tid='pitch1', text='Not F1: drop', button=True, note='too slow')
         U.act('pitch_no', pid='pitch1', how='reopen', tid='F1', confirm=True, why='too  slow')

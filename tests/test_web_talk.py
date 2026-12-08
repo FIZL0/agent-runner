@@ -26,6 +26,7 @@ from _trust import asked, trusted_checks
 from agent_runner import config as CF  # noqa: E402
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from agent_runner import web as W  # noqa: E402
 from test_web_live import SCROLL_DRIVER  # noqa: E402
 from _web import TODO, fake_repo, get, post, LOGIC_DRIVER, logic_js, in_tmp  # noqa: E402
@@ -54,7 +55,7 @@ def test_talk_f93(tmp: Path) -> None:
     url = f'http://127.0.0.1:{srv.server_address[1]}/act?t={token}'
     calls, typed = [], []
     try:
-        with mock.patch.object(U, 'RUN', [lambda argv: (calls.append(argv), (0, 'control 7 is up in a hidden terminal'))[1]]):
+        with mock.patch.object(UA, 'RUN', [lambda argv: (calls.append(argv), (0, 'control 7 is up in a hidden terminal'))[1]]):
             code, out = post(url, {'name': 'talk', 'args': {'text': ' what is going on? ', 'to': ''}})
             eq((code, out.get('ok'), out.get('session')), (200, True, 'c7'), 'the first Talk send opens c7')
             eq(calls, [['control', '--new', '--ask', ask, '--no-feed']], 'with the spoken-reply instruction as its first message')

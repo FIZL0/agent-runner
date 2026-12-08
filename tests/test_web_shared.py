@@ -28,6 +28,7 @@ from agent_runner import plan as P  # noqa: E402
 from agent_runner import state as S  # noqa: E402
 from agent_runner import theme as TH  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from agent_runner import web as W  # noqa: E402
 from _web import TODO, fake_repo, get, post, LOGIC_DRIVER, logic_js, in_tmp  # noqa: E402
 from test_web_live import SCROLL_DRIVER  # noqa: E402
@@ -65,7 +66,7 @@ def test_server(tmp: Path) -> None:
         eq(code, 403, 'a POST without the token is refused')
 
         calls = []
-        with mock.patch.object(U, 'RUN', [lambda argv: (calls.append(argv), (0, 'added F3'))[1]]):
+        with mock.patch.object(UA, 'RUN', [lambda argv: (calls.append(argv), (0, 'added F3'))[1]]):
             code, out = post(f'{base}/act?t={token}', {'name': 'plan_add', 'args': {
                 'kind': 'F', 'text': 'Show usage on the board', 'files': 'a.py', 'pri': 'low'}})
         eq(code, 200, 'an action POST is answered')
@@ -74,7 +75,7 @@ def test_server(tmp: Path) -> None:
         check(out['ok'] and out['out'] == 'added F3', 'and its result comes back', out)
 
         calls = []  # F72: J/K in the queue moves the task one place past its neighbour
-        with mock.patch.object(U, 'RUN', [lambda argv: (calls.append(argv), (0, 'moved F1'))[1]]):
+        with mock.patch.object(UA, 'RUN', [lambda argv: (calls.append(argv), (0, 'moved F1'))[1]]):
             code, out = post(f'{base}/act?t={token}', {'name': 'move', 'args': {
                 'tid': 'F1', 'where': 'after', 'other': 'B2'}})
             eq(calls, [['plan', 'move', 'F1', 'after', 'B2']], 'the move action runs plan move ID after <neighbour>')

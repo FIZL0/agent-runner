@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 from _check import check, eq, report
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from _ui_model import in_tmp,NOW, fake_run, chat  # noqa: E402
 
 
@@ -29,8 +30,8 @@ def test_run_controls(tmp: Path) -> None:
     """F82: one list of run controls, each to its runner command; stop now runs only once confirmed."""
     fake_run(tmp)
     ran, sent = [], []
-    with mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]), \
-            mock.patch.object(U, 'SEND', [lambda text: (sent.append(text), {'ok': True, 'code': 0, 'out': 'sent',
+    with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]), \
+            mock.patch.object(UA, 'SEND', [lambda text: (sent.append(text), {'ok': True, 'code': 0, 'out': 'sent',
                                                                              'argv': []})[1]]):
         for windows in (False, True):  # B163: no re-exec on Windows, so no restart there
             want = {*RUN_CONTROL_ARGV, 'queue_take', 'queue_drop', 'queue_priority', 'queue_cancel', 'queue_unpark',
@@ -106,7 +107,7 @@ def test_row_actions(tmp: Path) -> None:
     eq({s['name']: s['acts'] for s in snap['sessions'] if s['acts']}, {n: ['session_close'] for n in
        [s['name'] for s in snap['sessions'] if re.fullmatch(r'c\d+', s['name'])]}, 'only a control session closes')
     ran = []
-    with mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]):
+    with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]):
         eq(U.run_control('queue_priority', tid='F1')['ok'], True, 'priority runs')
         eq(U.run_control('queue_unpark', tid='R8')['ok'], True, 'unpark runs')
         eq(ran, [['plan', 'edit', 'F1', '--pri', 'critical'], ['plan', 'edit', 'R8', '--pri', 'normal']],
@@ -146,16 +147,16 @@ def test_no_run_f402c1(tmp: Path) -> None:
     eq((acts['T7'], acts['R8']), (['queue_priority', 'queue_take', 'queue_drop'], ['queue_unpark', 'queue_take', 'queue_drop']), "a row's actions")
     ran: list = []
     with mock.patch.object(U.S, 'run_up', lambda: False), \
-            mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, 'added T7 (low)\nnote'))[1]]), \
-            mock.patch.object(U, 'SEND', [lambda text: {'ok': True, 'code': 0, 'out': 'sent', 'argv': []}]):
+            mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, 'added T7 (low)\nnote'))[1]]), \
+            mock.patch.object(UA, 'SEND', [lambda text: {'ok': True, 'code': 0, 'out': 'sent', 'argv': []}]):
         eq(U.run_control('queue_priority', tid='T7')['ok'], True, 'Priority runs')
         eq(U.run_control('queue_drop', tid='T7', confirm=True)['ok'], True, 'Drop runs')
         eq(U.act('chat', text='hello')['ok'], True, 'a message goes')
         r = U.act('plan_add', kind='T', text='Tidy')
         eq((r['said'], r['out']), ('added T7: waits for the run to start', 'added T7: waits for the run to start (low)\nnote'), 'an added task says so')
-    with mock.patch.object(U.S, 'run_up', lambda: False), mock.patch.object(U, 'RUN', [lambda argv: (0, 'added R8')]):
+    with mock.patch.object(U.S, 'run_up', lambda: False), mock.patch.object(UA, 'RUN', [lambda argv: (0, 'added R8')]):
         check('said' not in U.plan_add('R', 'Later'), 'not a parked one')
-    with mock.patch.object(U.S, 'run_up', lambda: True), mock.patch.object(U, 'RUN', [lambda argv: (0, 'added T7')]):
+    with mock.patch.object(U.S, 'run_up', lambda: True), mock.patch.object(UA, 'RUN', [lambda argv: (0, 'added T7')]):
         check('said' not in U.plan_add('T', 'Tidy'), 'nor with a run up')
 
 
@@ -171,7 +172,7 @@ def test_taken_row_f455b(tmp: Path) -> None:
     check('queue_cancel' not in U.row_acts('queue', {'id': 'F2', 'state': 'ready'}), 'nor a queued one')
     ran = []
     with mock.patch.object(U, 'row_of', lambda where, tid: taken), \
-            mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]):
+            mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]):
         r = U.run_control('queue_cancel', tid='F1')
         eq((r['ok'], r['confirm'], ran), (False, U.cancel.question('F1'), []), 'unconfirmed, it asks and runs nothing')
         eq(U.run_control('queue_cancel', tid='F1', confirm=True)['ok'], True, 'confirmed, it runs')

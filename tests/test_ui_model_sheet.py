@@ -11,6 +11,7 @@ from unittest import mock
 from _check import check, eq, report
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from _ui_model import in_tmp,TODO, NOW, fake_run, ran_by, chat, said  # noqa: E402
 
 
@@ -33,7 +34,7 @@ def test_sheet_buttons_f181b(tmp: Path) -> None:
     eq(said(lay), [go, ('Drawer (recommended)', 'Drawer'), ('Keep tabs', 'Keep tabs')], 'one question: each answer too, plain')
     check(U.need_options(U.row_of('need', 'D3')) == ['Which layout?: Keep `tabs` / Drawer (recommended)'], "the chat's text has its question")
     ran = []
-    with ran_by(ran, 'D3 is open again'), mock.patch.object(U, 'SEND', [lambda t: check(False, 'no session starts', t)]):
+    with ran_by(ran, 'D3 is open again'), mock.patch.object(UA, 'SEND', [lambda t: check(False, 'no session starts', t)]):
         r = U.act('run_control', key='need_answer1', tid='D3', text=go[0])
         eq((r['ok'], r['gone'], r['said']), (True, 'D3', 'D3 answered with the recommended picks'), 'go')
         U.act('run_control', key='need_answer2', tid='D3', text='Drawer', note='dark  too')
@@ -65,7 +66,7 @@ def test_sheet_buttons_f181b(tmp: Path) -> None:
     todo.write_text(plain.replace('which layout https://claude.ai/artifact/abc', 'which colour'), encoding='utf-8')
     eq(said(lay), [], "a later ask with no page is not the sheet's")
     todo.write_text(plain, encoding='utf-8')
-    with mock.patch.object(U, 'SEND', [lambda t: check(False, 'no session starts', t)]):
+    with mock.patch.object(UA, 'SEND', [lambda t: check(False, 'no session starts', t)]):
         r = U.act('run_control', key='need_answer2', tid='D3', text='Drawer')  # the real sheet --picks
     t = todo.read_text(encoding='utf-8')
     check(r['ok'] and '- [ ] **D3**' in t and 'picks on the sheet: lay (Which layout?): Drawer (recommended)' in t, 'D3 is open with the pick', (r, t))

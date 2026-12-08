@@ -27,6 +27,7 @@ from _trust import asked, trusted_checks
 from agent_runner import config as CF  # noqa: E402
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from agent_runner import web as W  # noqa: E402
 from _web import TODO, fake_repo, get, post, LOGIC_DRIVER, logic_js, in_tmp  # noqa: E402
 
@@ -53,8 +54,8 @@ def test_feed_pane_concept(tmp: Path) -> None:
 
         def no_send(t):
             raise AssertionError(f'B139: a quick ask reached c1: {t!r}')
-        with mock.patch.object(U, 'SEND', [no_send]), \
-                mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, 'control 7 is starting'))[1]]):
+        with mock.patch.object(UA, 'SEND', [no_send]), \
+                mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, 'control 7 is starting'))[1]]):
             code, out = post(f'{base}/act?t={token}', {'name': 'quick_ask', 'args': {'key': 'needs', 'wait': False}})
         eq((out['ok'], out['name'], ran), (True, 'c7', [['control', '--new', '--no-wait', '--ask', 'what needs me?', '--no-feed']]),
            'B139: a quick ask through /act starts a new control session with it, named for the page to open')

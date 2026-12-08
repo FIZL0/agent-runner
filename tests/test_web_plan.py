@@ -26,6 +26,7 @@ from _trust import asked, trusted_checks
 from agent_runner import config as CF  # noqa: E402
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from agent_runner import web as W  # noqa: E402
 from test_web_sheet import DOM  # noqa: E402
 from _web import TODO, fake_repo, get, post, LOGIC_DRIVER, logic_js, in_tmp  # noqa: E402
@@ -101,7 +102,7 @@ def test_split_b811b(tmp: Path) -> None:
     eq((off['state'], 'waits_run' in off), ('split', False), 'with no run up too')
     (repo / 'plan' / 'TODO.md').write_text(SPLIT_TODO, encoding='utf-8')
     ran = []
-    with mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]):
+    with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]):
         r = U.run_control('queue_drop', tid='B763')
         eq((r['ok'], r['confirm'], ran), (False, ask, []), "and the page's")
         U.run_control('queue_drop', tid='B763', confirm=True)
@@ -163,8 +164,8 @@ def test_run_controls(tmp: Path) -> None:
     srv = W.serve(token, 0, '127.0.0.1', snap=lambda: {})
     url = f'http://127.0.0.1:{srv.server_address[1]}/act?t={token}'
     try:
-        with mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, 'sent to the run'))[1]]), \
-                mock.patch.object(U, 'SEND', [lambda text: (sent.append(text), {'ok': True, 'code': 0,
+        with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, 'sent to the run'))[1]]), \
+                mock.patch.object(UA, 'SEND', [lambda text: (sent.append(text), {'ok': True, 'code': 0,
                                                                                  'out': 'sent', 'argv': []})[1]]):
             for c, rq in zip(cs, reqs):
                 ran.clear()
@@ -207,7 +208,7 @@ def test_row_actions(tmp: Path) -> None:
     url = f'http://127.0.0.1:{srv.server_address[1]}/act?t={token}'
     try:
         chat = lambda tid, wait: U.call(['control', '--new', tid])  # noqa: E731
-        with mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]), \
+        with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]), \
                 mock.patch.dict(U.ROW_FNS, {'need_chat': chat, 'concept_chat': chat}), \
                 mock.patch.object(U, 'need_label', lambda tid: 'CONFIRM'), \
                 mock.patch.object(U, 'row_of', lambda where, tid: {'id': tid, 'pri': 'normal', 'state': 'parked', 'ask': 'Look',

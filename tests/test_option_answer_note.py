@@ -13,6 +13,7 @@ from _check import check, eq, report
 from _web import fake_repo, get, post, in_tmp  # noqa: E402
 
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from agent_runner import web as W  # noqa: E402
 
 UC = U  # ui_model_chat runs in ui_model's namespace
@@ -39,7 +40,7 @@ def test_tap_queues_and_notes_f535(tmp: Path) -> None:
     base = f'http://127.0.0.1:{srv.server_address[1]}'
     try:
         with mock.patch.object(session_now, 'live', lambda n: {'ok': True, 'ask': ask, 'asks': [ask]}), \
-                mock.patch.object(P, 'main', fake_add), mock.patch.object(U, 'SEND', [no_send]), \
+                mock.patch.object(P, 'main', fake_add), mock.patch.object(UA, 'SEND', [no_send]), \
                 mock.patch.object(UC, 'send', no_send):
             code, one = post(f'{base}/queue?t={token}', {'chat': 'c3', 'question': q + ' [Yes / No]', 'option': 'Yes'})
     finally:

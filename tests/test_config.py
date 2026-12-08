@@ -20,6 +20,7 @@ from agent_runner import plan as P  # noqa: E402
 from agent_runner import plansync  # noqa: E402
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 
 TOML = '# ours\n[run]\ntest = "true"\nweekly_max = 90   # a cap\nslots = 2\n\n# the end\n[git]\nland_edited = "wait"\n'
 
@@ -65,7 +66,7 @@ def test_one_key(tmp: Path) -> None:
     (repo / 'mine.py').write_text('x\n')
     (repo / '.gitignore').write_text('.runner/\nrunner.local.toml\n# staged\n')
     git(repo, 'add', '.gitignore')
-    with mock.patch.object(U, 'RUN', [lambda argv: (1, f'ran {argv}')]):
+    with mock.patch.object(UA, 'RUN', [lambda argv: (1, f'ran {argv}')]):
         r = save()
     check(r['ok'] and 'not pushed' not in r['out'], 'saved and pushed', r)
     eq((repo / 'runner.toml').read_text(encoding='utf-8'), TOML.replace('= 90', '= 80'), 'that key only, its comment kept')
@@ -187,7 +188,7 @@ def test_device_over_it(tmp: Path) -> None:
     repo = project(tmp)
     (repo / 'runner.local.toml').write_text('[run]\nslots = 5\n', encoding='utf-8')
     ran: list = []
-    with mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, ''))[1]]), mock.patch.object(S, 'run_up', lambda: True):
+    with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, ''))[1]]), mock.patch.object(S, 'run_up', lambda: True):
         r = save(key='slots', value=3)
         check(r['ok'] and 'This device keeps its own (5)' in r['out'], 'said', r)
         eq(ran, [], 'the run keeps its count')

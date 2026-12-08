@@ -14,6 +14,7 @@ from _check import check, eq, report
 from agent_runner import plan_concepts
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from _ui_model import in_tmp,TODO, NOW, fake_run, ran_by, chat, said  # noqa: E402
 
 
@@ -108,7 +109,7 @@ def test_decide_options_f181c(tmp: Path) -> None:
     eq((said(row[0]), row[0]['what']), ([('Done', 'Done')], 'Log in [A / B]'), 'only a DECIDE has them')
     row = ask('Which look? [Full (recommended) / Small]')
     eq(U.need_options(row), ['Full (recommended)', 'Small'], "the chat's text lists them")
-    with mock.patch.object(U, 'SEND', [lambda t: check(False, 'no session starts', t)]):
+    with mock.patch.object(UA, 'SEND', [lambda t: check(False, 'no session starts', t)]):
         eq(U.act('run_control', key='need_answer1', tid='D3', text='Full (recommended)')['ok'], False, 'the bare name only')
         r = U.act('run_control', key='need_answer1', tid='D3', text='Full', note='dark  too')  # the real plan confirm
     eq((r['ok'], r['gone'], r['argv'][-3:]), (True, 'D3', ['confirm', 'D3', 'Full: dark too']), 'a press: plan confirm, with the note')
@@ -356,7 +357,7 @@ def test_option_tasks_f192d3(tmp: Path) -> None:
     from agent_runner import plan
     real = plan.main
     with mock.patch.object(plan, 'main', lambda a: added.append(a[1:]) or 0 if a[:1] == ['add'] else real(a)), \
-            mock.patch.object(U, 'SEND', [lambda t: check(False, 'no session starts', t)]):
+            mock.patch.object(UA, 'SEND', [lambda t: check(False, 'no session starts', t)]):
         r = U.act('run_control', key='need_answer1', tid='D3', text='Full')
     eq((r['ok'], r.get('queued'), added), (True, 2, [['F', 'a'], ['F', 'b']]), 'a press queues the tasks')
     check('queued already' in todo.read_text(encoding='utf-8'), 'the answer says they are queued')

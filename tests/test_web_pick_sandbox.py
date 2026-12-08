@@ -37,7 +37,7 @@ def test_tap_in_artifact_sandbox_approves_once():
         return
     from _web import fake_repo
     from agent_runner import plan_concepts
-    from agent_runner import plan as P, state as S, ui_model as U, web as W
+    from agent_runner import plan as P, state as S, ui_model as U, ui_model_actions as UA, web as W
     with tempfile.TemporaryDirectory() as d, \
             mock.patch.dict(os.environ, {'AGENT_RUNNER_HOME_CONFIG': str(Path(d) / 'no-home')}):
         fake_repo(Path(d))
@@ -99,7 +99,7 @@ def test_tap_in_artifact_sandbox_approves_once():
             pages['/artifact'] = ARTIFACT.format(link=link)
             pages['/claude'] = FRAME.format(sandbox=CLAUDE, src=f'{art}/artifact')
             pages['/closed'] = FRAME.format(sandbox='allow-scripts', src=f'{art}/artifact')
-            with mock.patch.object(U, 'RUN', [real_run]):
+            with mock.patch.object(UA, 'RUN', [real_run]):
                 for name, want in (('closed', []), ('claude', [200, 409])):
                     answers.clear()
                     with tempfile.TemporaryDirectory() as tmp:

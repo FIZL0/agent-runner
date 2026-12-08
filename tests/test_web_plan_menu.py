@@ -18,6 +18,7 @@ from _check import RUN, check, eq, git, report
 from agent_runner import plan_drop
 from agent_runner import plan as P, release_moves as M, row_hold as H, state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from agent_runner import web as W  # noqa: E402
 from _web import in_tmp  # noqa: E402
 from test_web_sheet import DOM  # noqa: E402
@@ -107,7 +108,7 @@ def test_commands(tmp: Path) -> None:
     """Each runs its plan command; one the row does not fit, or another row, runs none."""
     repo(tmp)
     ran: list = []
-    with mock.patch.object(U, 'RUN', [lambda a: (ran.append(a), (0, 'ok'))[1]]):
+    with mock.patch.object(UA, 'RUN', [lambda a: (ran.append(a), (0, 'ok'))[1]]):
         for key, argv in ((HOLD, ['hold', 'B2']), (TOP, ['move', 'B2', 'top']), (REMOVE, ['drop', 'B2', 'removed from the Plan queue'])):
             ran.clear()
             r = U.act('run_control', key=key, tid='B2')
@@ -127,7 +128,7 @@ def test_undo(tmp: Path) -> None:
     """Undo puts a removed row back where it stood, also after others moved, came or landed."""
     repo(tmp)
     start = order()
-    with mock.patch.object(U, 'RUN', [real]):
+    with mock.patch.object(UA, 'RUN', [real]):
         for tid in ('F1', 'B2', 'V6', 'F7'):  # first, middle, last, the only one of its section
             line = next(l for l in P.lines(S.C.todo) if f'**{tid}**' in l)
             at = place(tid)
@@ -178,7 +179,7 @@ def test_next_release(tmp: Path) -> None:
         rows = U.release_rows(ls, {}, landed=1)
         U.pin_releases(U.queue_rows(ls), rows)
         return next(r for r in rows if r['state'] == 'auto')
-    with mock.patch.object(U, 'RUN', [real]):
+    with mock.patch.object(UA, 'RUN', [real]):
         eq((ph()['menu'], ph()['words']), ([HOLD, TOP, BOTTOM, REMOVE], 'auto at 3 landed: 1/3'), 'its menu')
         go = lambda key, text='': U.act('run_control', key=key, tid=M.NEXT, text=text)  # noqa: E731
         eq((go(HOLD)['out'], ph()['menu'][0], ph()['words']), ('Next release is held', 'menu_unhold', 'held · auto at 3 landed: 1/3'), 'held, and says so')
@@ -290,7 +291,7 @@ def test_page(tmp: Path) -> None:
 def test_bottom(tmp: Path) -> None:
     """B939: Move to bottom puts the row last in its section of TODO.md, past the release too, and it stays there."""
     repo(tmp)
-    with mock.patch.object(U, 'RUN', [real]):
+    with mock.patch.object(UA, 'RUN', [real]):
         r = U.act('run_control', key=BOTTOM, tid='B2')
         check(r['ok'] and r['out'] == 'B2 is at the bottom', 'in plain words', r)
         eq(order(), ['F1', 'F3', 'D4', 'F5', 'V6', 'B2', 'F7', 'F8'], 'last of Next')

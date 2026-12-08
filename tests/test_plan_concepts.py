@@ -147,7 +147,7 @@ def test_concept_pick_links_f614():
     print('F614: a filed concept page gets one /pick link per option; a tap approves that option once')
     from unittest import mock
     from _web import fake_repo
-    from agent_runner import plan as P, state as S, ui_model as U, web as W
+    from agent_runner import plan as P, state as S, ui_model as U, ui_model_actions as UA, web as W
     with tempfile.TemporaryDirectory() as d, \
             mock.patch.dict(os.environ, {'AGENT_RUNNER_HOME_CONFIG': str(Path(d) / 'no-home')}):
         fake_repo(Path(d))
@@ -168,7 +168,7 @@ def test_concept_pick_links_f614():
             eq(argv[:2], ['plan', 'approve'], 'the tap runs plan approve')
             plan_concepts.approve(argv[2], argv[3], todo=S.C.todo)
             return 0, 'approved'
-        with mock.patch.object(U, 'RUN', [real_run]):
+        with mock.patch.object(UA, 'RUN', [real_run]):
             eq(W.pick(cid, 'Z', code)[0], 400, 'an option the page lacks is refused')
             st, said = W.pick(cid, 'B', code)
             eq(st, 200, 'the tap approves')
