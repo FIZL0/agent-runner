@@ -34,6 +34,9 @@ def test_worktree_plan_lacks_task() -> None:
         run = Path(__file__).resolve().parent.parent / 'run'
         r = subprocess.run([str(run), 'plan', 'brief', 'F9'], cwd=str(wt), capture_output=True, text=True)
         has(r.stdout + r.stderr, 'make the thing', '`run plan brief` inside the worktree reads the main plan')
+        missing = BR.brief_for('F404', wt)
+        check(BR.brief_missing(missing, 'F404'), 'F701: a task with no plan line anywhere reads as a missing brief')
+        check(not BR.brief_missing(got, 'F9'), 'F701: a found brief is not missing')
 
 
 if __name__ == '__main__':

@@ -193,7 +193,15 @@ def brief_for(tid: str, cwd: Path) -> str:
                 return '\n'.join(P.brief(tid, root=cwd, plan_dir=C.plan_dir))
             except SystemExit:
                 pass
-        return f'({C.command} plan brief {tid} produced nothing: {e})'
+        return f'({C.command} plan brief {tid} {NO_BRIEF}: {e})'
+
+
+NO_BRIEF = 'produced nothing'
+
+
+def brief_missing(prompt: str, tid: str) -> bool:
+    """F701: True when a session's prompt carries no brief for `tid` (its plan line was not found anywhere)."""
+    return f'plan brief {tid} {NO_BRIEF}' in prompt
 
 
 def prompt_for(tid: str, n: int, slots: int, cwd: Path, branch: str, model: str = '') -> str:

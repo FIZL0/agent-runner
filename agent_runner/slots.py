@@ -26,7 +26,7 @@ from agent_runner.gitops import push
 from agent_runner.state import C, clean, git, hook, log, note, ROOT, SLOTS_DIR
 from agent_runner.state import EV_STARTED
 from agent_runner.state import EV_DRIFT
-from agent_runner.brief import combined_brief, concept_at, prompt_for, review_on, subagents
+from agent_runner.brief import brief_missing, combined_brief, concept_at, prompt_for, review_on, subagents
 from agent_runner.brief_arrives import MARKER, with_brief
 from agent_runner.sched import ahead, blocked_tasks, open_tasks, tasks
 from agent_runner.stream import run_stream, stream_message, StreamInput  # noqa: F401 (StreamInput: runner.X)
@@ -869,6 +869,10 @@ def start(n: int, task, branch: str, model: str, idle: int, slots: int, held: fr
     sid = str(uuid.uuid4())
     prompt = prompt_for(tid, n, slots, d, branch, model) + stack.told(tid, branch)  # F132: the harness loop's brief has no subagents
     prompt += combined_brief(tid, list(mates), d)  # F531: '' with no tasks combined
+    if brief_missing(prompt, tid):  # F701: a session with no brief would work blind
+        log(f'slot {n}: {tid} not started: its brief came back empty (no plan line for it)')
+        shared_tools.not_started(tid, d, wait)
+        return None
     logfile, since = slot_header(n, f'{tid} session {sid}')
     note_model(sid, model)
     if not (pid := MUX.open(n, d, prompt, sid, model, idle, [*slot_env(n), *session_env(tid, sid, model, held)], logfile)):
