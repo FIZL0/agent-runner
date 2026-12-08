@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: queued a Runner Home field for the trusted networks list (F693) (F659)
 - Added: All projects: Pause all / Stop all bar (let running tasks finish or stop now, with Undo), one Needs you card per project, compact project cards sorted by what waits (F687)
 - Added: Work's right-hand column holds Scheduled, with Done and On hold folded under it, plus a row of add buttons: + Task, + Concept, + Watcher, + Goal (F691)
 - Changed: done takes the spec review's outcome as --review nothing|skipped|fixed:<what>|filed:<IDs> and refuses a missing or malformed one (F675)
