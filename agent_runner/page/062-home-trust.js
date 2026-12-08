@@ -12,7 +12,7 @@ async function tnLoad(){
 }
 async function tnSave(){
   if(TN.busy)return;TN.busy=true;TN.err='';render(true);
-  const networks=String(S.f.tnlist||'').split(/[\n,]/).map(s=>s.trim()).filter(Boolean);
+  const networks=String(S.f.tnlist||'').split('\n').map(s=>s.trim()).filter(Boolean);
   const d=await tnPost({networks});TN.busy=false;
   if(d.networks)TN.nets=d.networks;
   if(d.ok){TN.open=false;toast('Trusted networks saved')}else TN.err=d.out||'The trusted networks could not be saved.';
