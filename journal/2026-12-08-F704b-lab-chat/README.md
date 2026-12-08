@@ -10,4 +10,11 @@ Looked at /lab/chat at 1280 wide with `run shot`: frame left, chat right, no ove
 
 **Not verified**
 - A real `claude -p` turn in the lab worktree: costs a session; the test uses a stand-in agent.
-- The tap in a real browser (click capture inside the frame): only the server side is tested; the shot shows the pane.
+- The tap in a real browser: checked by hand with headless chromium over CDP (a node script in /tmp, not kept): a
+  real mouse press on the page's ask box gave `Tapped div#body > div.col > form.box "to a new chat" at 16,198
+  358x91, page width 390px` in the chat. Not in the gate (it needs chromium).
+
+Review fixes: a message sent while the agent works is queued for the next turn; taps made during a turn are kept;
+Keep it lists changed files one by one (new folders, renames). Kept as is: the lab serves the main checkout's page
+until the first message makes the lab worktree (they are the same until then); the patch path is on this machine,
+where the runner runs.
