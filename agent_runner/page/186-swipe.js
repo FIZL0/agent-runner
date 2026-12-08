@@ -29,7 +29,7 @@ document.addEventListener('touchstart',e=>{
   SW=null;const t=e.touches[0], el=e.target;
   if(e.touches.length!==1||!el.closest||el.closest('input,textarea,select,video,[contenteditable],iframe,.obpop,.cview,.mic.hold')||DR&&DR.on)return;
   if(S.sheet){if(el.closest('#sheet')&&$('sheet').scrollTop<=0)SW={sheet:true,x:t.clientX,y:t.clientY,at:e.timeStamp,d:0,on:false,ly:t.clientY,lt:e.timeStamp,v:0,base:0};return}
-  const scr=scrollers(el), dr=drawerOn()&&!(el.closest('#body,#dock')&&sideways(el))&&!el.closest('.worksecs'), pull=pullPane(el,scr);
+  const scr=scrollers(el), dr=drawerOn()&&!(el.closest('#body,#dock')&&sideways(el))&&workDrawerSwipe(el,t.clientX), pull=pullPane(el,scr);
   if(!dr&&!pull)return;
   SW={dr,pull,x:t.clientX,y:t.clientY,at:e.timeStamp,d:0,on:false,open:S.drawer,w:$('side').offsetWidth||280,lx:t.clientX,lt:e.timeStamp,v:0,id:t.identifier,scr};
 },{passive:true});

@@ -91,7 +91,7 @@ document.addEventListener('scroll',e=>{
 let WSW=null;
 document.addEventListener('touchstart',e=>{
   const t=e.touches[0], w=e.touches.length===1&&e.target.closest&&e.target.closest('.worksecs,.setsecs'), b=w&&w.closest('.body');
-  WSW=w&&!e.target.closest('.workjump,.grip,input,textarea,select')?{x:t.clientX,y:t.clientY,at:Date.now(),b,top:b?b.scrollTop:0}:null;
+  WSW=w&&t.clientX>=WORK_EDGE&&!e.target.closest('.workjump,.grip,input,textarea,select')?{x:t.clientX,y:t.clientY,at:Date.now(),b,top:b?b.scrollTop:0}:null;
 },{passive:true});
 document.addEventListener('touchend',e=>{
   const s=WSW;WSW=null;const t=e.changedTouches&&e.changedTouches[0];if(!s||!t||S.drawer||(typeof DR!=='undefined'&&DR&&DR.on))return;
@@ -105,4 +105,13 @@ function workSwipe(step,box){
   const i=Math.max(0,cs.findIndex(c=>c.dataset.workjump===J.cur())), j=i+step;
   if(j<0||j>=cs.length)return;
   cs[j].click();
+}
+/* B1014: a swipe right on the work list still opens the sidebar when it starts at the left edge or when the first
+   section is already shown (nothing to go back to); elsewhere it is the chips' (186-swipe.js asks this) */
+const WORK_EDGE=40;
+function workDrawerSwipe(el,x){
+  const w=el.closest&&el.closest('.worksecs,.setsecs');if(!w)return true;
+  if(x<WORK_EDGE)return true;
+  const bar=(w.closest('.body')||document).querySelector('.workjump'), J=bar&&JUMPS[jumpFor(bar)], cs=bar?[...bar.querySelectorAll('[data-workjump]')]:[];
+  return !cs.length||!J||Math.max(0,cs.findIndex(c=>c.dataset.workjump===J.cur()))===0;
 }
