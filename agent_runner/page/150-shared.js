@@ -183,5 +183,20 @@ function needSplit(){
   const app=$('app'), on=!S.thread&&S.view==='needs';
   app.classList.toggle('needsplit',on);app.classList.toggle('needopen',on&&S.sheet==='need');
   if(on){app.style.setProperty('--toph',$('top').offsetHeight+'px');app.style.setProperty('--splittop',document.querySelector('.main').getBoundingClientRect().top-app.getBoundingClientRect().top+$('top').offsetHeight+'px')}
+  if(typeof talkSplit==='function'&&typeof chats==='function')talkSplit();  // F695
   queueMicrotask(()=>{for(const c of document.querySelectorAll('#body .card[data-k^="need:"]')){const o=on&&S.sheet==='need'&&c.dataset.k==='need:'+S.sheetArg;if(o!==c.classList.contains('needon'))c.classList.toggle('needon',o)}});  // the open one is marked in the list
+}
+/* F695: a chat on a wide screen is list and detail too: the chats' list in a column of its own on the left of the main
+   column, the open chat on the right. The main column itself gets narrower, so the session frame (feedPlace, feedRoom)
+   follows it with no change of its own. A phone keeps one column: the width is CSS's (@container), as in needSplit */
+function talkSplitHTML(){
+  const rows=chats().map(s=>`<button class="thread ${S.thread===s.name?'on':''}" data-thread="${esc(s.name)}"><span class="t"><span class="tt">${esc(chatTitle(s))}</span></span></button>`).join('');
+  return `<div class="shead">Chats</div>${rows||'<div class="none">No chats yet</div>'}`;
+}
+function talkSplit(){
+  const app=$('app'), on=!!S.thread&&!isNew(S.thread)&&chats().some(s=>s.name===S.thread);
+  let el=$('talklist');
+  if(!el){el=document.createElement('nav');el.id='talklist';el.className='talklist';el.setAttribute('aria-label','Chats');document.querySelector('.shell').appendChild(el)}
+  app.classList.toggle('talksplit',on);
+  if(on){const h=talkSplitHTML();if(el._h!==h){el._h=h;el.innerHTML=h}}
 }
