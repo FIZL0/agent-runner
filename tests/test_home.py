@@ -176,6 +176,42 @@ eq(H.ask_tailnet(out=print, ask=lambda q: asked.append(q) or True), True, 'a yes
 eq(H.load_registry()['trusted_networks'], ['tailnet'], 'tailnet is trusted')
 has(asked[0], 'Anyone on the tailnet can then do everything', 'the question warns')
 eq(H.ask_tailnet(out=print, ask=lambda q: 1 / 0), False, 'trusted already: not asked again')
+
+print("F693: Home's page reads and edits the trusted networks, through the same code as `home trust`")
+import http.client  # noqa: E402
+import json  # noqa: E402
+import threading  # noqa: E402
+from agent_runner.home_page import save_trusted  # noqa: E402
+ok, out, nets = save_trusted(['tailnet', 'not a/net', '10.0.0.0/8'])
+check(not ok and 'not a/net' in out, 'a bad entry is refused, and named')
+eq(nets, ['tailnet'], 'and nothing is saved')
+ok, out, nets = save_trusted([' 10.0.0.0/8 ', '', '10.0.0.0/8'])
+check(ok, f'a good list saves: {out}')
+eq(H.load_registry()['trusted_networks'], ['10.0.0.0/8'], 'the list is what was given: trimmed, once, tailnet gone')
+srv = H.HomeServer('HOMETOKEN', 0, '127.0.0.1', roots=lambda: [], rows=lambda: [], link=lambda r: None)
+threading.Thread(target=srv.serve_forever, kwargs={'poll_interval': 0.05}, daemon=True).start()
+
+
+def tcall(method, path, body=None):
+    c = http.client.HTTPConnection('127.0.0.1', srv.server_address[1], timeout=10)
+    c.request(method, path, json.dumps(body).encode() if body is not None else None,
+              {'Content-Type': 'application/json'})
+    r = c.getresponse()
+    data = json.loads(r.read())
+    c.close()
+    return r.status, data
+
+
+st, d = tcall('GET', '/trusted?t=HOMETOKEN')
+eq((st, [n['name'] for n in d['networks']]), (200, ['10.0.0.0/8']), 'GET /trusted lists them')
+eq(tcall('GET', '/trusted')[0], 403, 'not without the key')
+st, d = tcall('POST', '/trusted?t=HOMETOKEN', {'networks': ['tailnet', '192.168.1.0/24']})
+check(d['ok'], 'POST /trusted saves')
+eq(H.load_registry()['trusted_networks'], ['tailnet', '192.168.1.0/24'], 'into the registry')
+st, d = tcall('POST', '/trusted?t=HOMETOKEN', {'networks': ['999.1.1.1/40']})
+check(not d['ok'] and d['networks'][0]['name'] == 'tailnet', 'a bad network: refused, the list as it was')
+srv.shutdown()
+srv.server_close()
 os.environ.pop('AGENT_RUNNER_HOME_CONFIG')
 
 os.environ['AGENT_RUNNER_HOME'] = env
