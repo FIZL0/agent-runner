@@ -83,7 +83,7 @@ function pullEnd(w,done){
   pullAway(w.px);
 }
 function pullAway(px){
-  PULL.classList.remove('ready','go');pullSay('');PULL.firstElementChild.style.transform='';PULL.style.transform=PULL.style.opacity='';
+  PULL.classList.remove('ready');PULL.classList.remove('go');pullSay('');PULL.firstElementChild.style.transform='';PULL.style.transform=PULL.style.opacity='';
   springRun(PULL,springFrames(px,0,0).map(x=>Math.max(0,x)),pullCSS);
 }
 /* B1013: the one refresh spinner, for a pull let go (px: where it is) and the Refresh/Reload buttons (none: it shows at
@@ -95,7 +95,7 @@ function refreshSpin(px){
   const i=PULL.firstElementChild, m=/rotate\((-?\d+)deg\)/.exec(i.style.transform||'');
   i.style.setProperty('--at',(m?m[1]%360:0)+'deg');i.style.transform='';
   PULL.classList.add('go');pullSay('Refreshing');
-  requestAnimationFrame(()=>setTimeout(()=>{if(!newsRefresh())pullAway(px)},0));
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!newsRefresh())pullAway(px)}));
 }
 function swipeEnd(done){
   const w=SW;SW=null;if(w&&w.lvl){noClick=true;setTimeout(()=>noClick=false,50);PD.down=false;if(done&&w.d>48)goUp();return}
