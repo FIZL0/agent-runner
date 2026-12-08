@@ -90,5 +90,43 @@ def test_recording() -> None:
     check(all(e['task'] in rec['tasks'] for e in rec['events']), 'every event is one of its tasks')
 
 
+def test_mode(tmp: Path) -> None:
+    print('F667: a new repo gets the mode question; each mode writes its key and offers its recommended changes')
+    import tomllib
+    from agent_runner import config as CF
+    ms = {m['mode']: m for m in W.modes()}
+    eq(sorted(ms), ['careful', 'production', 'rapid'], 'the three modes')
+    for mode, m in ms.items():
+        run = {k['key'][4:]: k['value'] for k in m['keys'] if k['key'].startswith('run.')}
+        eq(run, CF.MODES[mode], f'{mode}: offers the keys config.MODES sets')
+    keys = {k['key']: k['value'] for k in ms['production']['keys']}
+    eq(keys.get('run.approve'), True, 'production recommends approving by hand')
+    eq(keys.get('run.review_min_lines'), 0, 'production reviews every change')
+    check(all(k['why'] for m in ms.values() for k in m['keys']), 'every recommendation has a why')
+    for mode in ms:
+        root = tmp / mode
+        root.mkdir()
+        asked = []
+        said = W.ask_mode(root, read=lambda q: (asked.append(q), '' if asked[1:] else mode)[1], out=lambda *a: None)
+        run = tomllib.loads((root / 'runner.toml').read_text())['run']
+        eq(run, {'mode': mode}, f'{mode}: writes [run] mode, accepting each recommendation adds no key')
+        eq(len(asked), 1 + len(ms[mode]['keys']), f'{mode}: asks the mode, then each recommended setting')
+        check(all(k['why'] in q for k, q in zip(ms[mode]['keys'], asked[1:])), f'{mode}: each with its why', asked)
+        eq(W.ask_mode(root, read=lambda q: 1 / 0), [], f'{mode}: never asked again')
+        check(said and 'mode' in said[0], f'{mode}: says the mode first', said)
+    root = tmp / 'changed'
+    root.mkdir()
+    answers = iter(['p', 'n', '', ''])
+    W.ask_mode(root, read=lambda q: next(answers), out=lambda *a: None)
+    run = tomllib.loads((root / 'runner.toml').read_text())['run']
+    eq(run, {'mode': 'production', 'approve': False}, 'a changed recommendation is written by hand')
+    root = tmp / 'quiet'
+    root.mkdir()
+    W.ask_mode(root, tty=False)
+    eq(tomllib.loads((root / 'runner.toml').read_text())['run'], {'mode': 'careful'}, 'no terminal: careful')
+    js = W.LIST.read_text(encoding='utf-8')
+    check('function modeOffer' in js, 'the page has the same offer')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_steps, in_tmp(test_kept), in_tmp(test_where), test_recording]))
+    raise SystemExit(report([test_steps, in_tmp(test_kept), in_tmp(test_where), test_recording, in_tmp(test_mode)]))

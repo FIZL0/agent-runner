@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: first setup asks what the repo is for (Rapid, Careful, Production), writes [run] mode and offers its recommended settings with a why each; the Behaviour tab shows them again on a mode change (F667)
 - Added: Runner Home's Devices tab shows and edits the trusted networks (networks let in without the key), checked and saved like `home trust`. (F693)
 - Changed: outcome cards show the task's title, what the agent did and what is open; buttons read 'Close, it is fine', 'Queue: <idea>' (only with an idea) and 'Drop the bug' (bug tasks only) (F673)
 - Fixed: chat list titles fill the row; their buttons slide in over the end on hover (F668)

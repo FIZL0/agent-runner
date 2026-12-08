@@ -90,3 +90,91 @@ def of(root: Path, notes: Path) -> Walk | None:
         return Walk(notes / 'walk.json') if is_demo(root) else None
     except Exception:  # noqa: BLE001 - the terminal UI never fails over the walkthrough
         return None
+
+
+def modes() -> list[dict]:
+    """F667: the modes a repo can be for, and the settings each recommends (the page's WALK_MODES, the one list)."""
+    text = LIST.read_text(encoding='utf-8')
+    start = text.index('const WALK_MODES=\n') + len('const WALK_MODES=\n')
+    return json.loads(text[start:text.index('\n;', start)])
+
+
+def _changed(rec: dict, raw: str):
+    """What a person's answer to 'change it to?' means for recommended key `rec`; None when nothing (ask again)."""
+    v = rec['value']
+    if isinstance(v, bool):
+        return not v
+    if isinstance(v, dict):
+        return {}
+    if isinstance(v, int):
+        return int(raw) if raw.strip().isdigit() else None
+    return raw.strip()
+
+
+def ask_mode(root: Path, read=input, tty: bool = True, out=print) -> list[str]:
+    """F667: at a repo's first setup, ask once what it is for and write [run] mode to runner.toml; then show the
+    settings that mode recommends, each with its why. Enter accepts one (the mode sets it); n changes it, written by
+    hand, which wins over the mode. A runner.toml that sets [run] mode already is never asked. No terminal: careful,
+    the default, is written. The lines to say about it; never fails setup."""
+    import tomllib
+    from agent_runner import config as CF
+    f = Path(root) / 'runner.toml'
+    try:
+        if not f.exists():
+            f.write_text('', encoding='utf-8')
+        got = tomllib.loads(f.read_text(encoding='utf-8'))
+        got = got.get('agent-runner', got) if isinstance(got.get('agent-runner'), dict) else got
+        if 'mode' in got.get('run', {}):
+            return []
+        ms = modes()
+    except (OSError, ValueError) as e:
+        return [f'[run] mode not asked: {f.name} does not read ({e}); Settings can set it']
+    names = {m['mode']: m for m in ms}
+    for m in ms:
+        names.setdefault(m['name'].lower()[0], m)
+    pick = names['careful']
+    if tty:
+        q = 'What is this repo for? ' + ', '.join(f"{m['name']} ({m['for']})" for m in ms) + ' (Enter: Careful) '
+        try:
+            while True:
+                a = read(q).strip().lower()
+                if not a or a in names:
+                    pick = names.get(a, pick)
+                    break
+                out('Answer rapid, careful or production; Enter keeps Careful.')
+        except (EOFError, KeyboardInterrupt):
+            out()
+            tty = False
+    writes = [('run', 'mode', pick['mode'])]
+    said = []
+    for rec in pick['keys']:
+        table, key = rec['key'].split('.', 1)
+        shown = json.dumps(rec['value'])
+        value = None
+        if tty:
+            try:
+                a = read(f"{pick['name']} recommends {rec['key']} = {shown}: {rec['why']} Keep it? [Y/n] ").strip().lower()
+                if a in ('n', 'no'):
+                    while (value := _changed(rec, '' if isinstance(rec['value'], (bool, dict)) else
+                                             read(f"{rec['key']} instead: "))) is None:
+                        out('That is not a value it takes.')
+            except (EOFError, KeyboardInterrupt):
+                out()
+                tty = False
+        if value is None:
+            said.append(f"{rec['key']} = {shown} from the {pick['name']} mode: {rec['why']}")
+        else:
+            writes.append((table, key, value))
+    for table, key, value in writes:
+        try:
+            CF.write_whole(f, CF.setting_edit(f.read_bytes(), table, key, value, name=f.name), f.stat().st_mode & 0o777)
+        except (OSError, ValueError) as e:
+            said.append(f'[{table}] {key} is not written to {f.name}: {e}')
+            continue
+        shown = str(value).lower() if isinstance(value, bool) else json.dumps(value)
+        said.insert(0 if key == 'mode' else len(said), f'[{table}] {key} = {shown} in {f.name}' + (' (set by hand: wins over the mode)' if key != 'mode' else ''))
+    try:
+        CF._cfg.cache_clear()
+    except AttributeError:
+        pass
+    return said

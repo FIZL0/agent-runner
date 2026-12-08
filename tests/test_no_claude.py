@@ -356,6 +356,7 @@ def test_setup(tmp: Path) -> None:
     CF._cfg.cache_clear()
     with mock.patch.object(SU, 'offer_ttyd', lambda: None), mock.patch.object(SU, 'at_terminal', lambda: True), \
             mock.patch.object(SU, 'offer_web_open', lambda root: None), mock.patch.object(SU, 'offer_home', lambda root: []), \
+            mock.patch.object(SU, 'offer_mode', lambda root: []), \
             mock.patch('builtins.input', lambda q='': answers.pop(0)), mock.patch.object(SU.subprocess, 'run', run), \
             contextlib.redirect_stdout(out):
         eq(SU.main([], cwd=root), 0, 'setup ends well')

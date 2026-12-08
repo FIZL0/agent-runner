@@ -375,6 +375,12 @@ def _answer(key: str, raw: str, default):
     return n if 1 <= n <= 100 else None
 
 
+def offer_mode(root: Path) -> list[str]:
+    """F667: ask what the repo is for ([run] mode) and offer the settings that mode recommends (walk.ask_mode)."""
+    from agent_runner.walk import ask_mode
+    return ask_mode(root, tty=at_terminal())
+
+
 def offer_setup_questions(root: Path, tty: bool | None = None, read=input, fresh: bool = True) -> list[str]:
     """F532: the easy first-run questions, before the setup session: push or approve first ([run] approve in
     runner.toml), slots and the usage caps (runner.local.toml). Enter takes each default; with no terminal nothing
@@ -393,7 +399,7 @@ def offer_setup_questions(root: Path, tty: bool | None = None, read=input, fresh
                 f.write_text('', encoding='utf-8')
             got = tomllib.loads(f.read_text(encoding='utf-8'))
             got = got.get('agent-runner', got) if isinstance(got.get('agent-runner'), dict) else got
-            if key in got.get(table, {}):
+            if key in got.get(table, {}) or key == 'approve' and 'mode' in got.get('run', {}):  # F667: the mode offered it
                 continue
         except (OSError, tomllib.TOMLDecodeError) as e:
             said.append(f'[{table}] {key} not asked: {f.name} does not read ({e}); Settings can set it')
@@ -551,6 +557,10 @@ def main(argv: list[str], cwd: Path | None = None) -> int:
     if tools := ensure_tools(root):
         said.append(f'added an empty `{TOOLS_HEADING}` section to {tools}: list what agents can reach there')
         print(f'agent-runner setup: {said[-1]}')
+    if written:  # F667: what the repo is for, and the settings its mode recommends
+        for line in offer_mode(root):
+            said.append(line)
+            print(f'agent-runner setup: {line}')
     for line in offer_setup_questions(root, fresh=written):  # F532
         said.append(line)
         print(f'agent-runner setup: {line}')
