@@ -1670,6 +1670,10 @@ def test_plain_link_no_options_page_b1041(tmp: Path) -> None:
     a = CQ.ask_of(f'DECIDE: Merge the pull request? [Yes / No] {gh}', 'u1')
     check('page' not in a and 'frame' not in a, 'a github.com link is no options page', a)
     check(a.get('link') == gh, 'the plain link stays a plain link on the card', a)
+    with mock.patch.object(U.need_detail, 'task_lines', lambda: {}):
+        rows, _ = U.needs_rows([('DECIDE', 'F8', '', f'Merge it? [Yes / No] {gh}', gh, 'Merge', False)], dt.datetime.now())
+    check(not rows[0].get('frame') and not rows[0].get('page') and not rows[0].get('link'),
+          'its Needs you item has no options page either: its url is a plain Open', rows[0])
     b = CQ.ask_of('DECIDE: Which mode? [A / B] https://claude.ai/public/artifacts/abc', 'u2')
     eq(b.get('page'), 'https://claude.ai/public/artifacts/abc', 'a published page keeps its options page')
     check(U.options_page('https://claude.ai/public/artifacts/abc') and U.options_page('http://h:1/concept/K3')
