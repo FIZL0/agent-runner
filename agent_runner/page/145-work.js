@@ -26,6 +26,9 @@ const WORK_ELSEWHERE=['goals','scheduled','parked','landed'];
 const WORK_RAIL=['scheduled','landed','parked'];
 /* F691: Work's row of add buttons, under the run bar; the goal and watcher text boxes open under it */
 const workAddRow=()=>`<div class="chips workadds" role="group" aria-label="Add"><button class="chip" data-about="new">${I.plus}Task</button><button class="chip" data-about="newconcept">${I.plus}Concept</button><button class="chip" data-watch="open">${I.plus}Watcher</button><button class="chip" data-goal="open">${I.plus}Goal</button></div>${typeof goalFormHTML==='function'?goalFormHTML('work'):''}${typeof watcherFormHTML==='function'?watcherFormHTML():''}`;
+/* B1036: on a wide screen Up next stands under Running now too (waiting tasks and all, or 'Nothing queued'), so its
+   pill never leads to a list the page hides; a phone shows one section at a time (.worknext, 040-plan.css) */
+const workNextUnder=secs=>(s=>s?`<div class="worknext">${workFold(s[0],s[1],s[2],s[3])}</div>`:'')(secs.find(x=>x[0]==='upnext'));
 /* F686: Done shows the last DONE_LAST tasks that landed, and a link to all of them */
 const DONE_LAST=3;
 function workHTML(qs,pk,sh,shOb){
@@ -37,7 +40,7 @@ function workHTML(qs,pk,sh,shOb){
   const parked=pk.length||sh.length||shOb?pk.map(q=>parkedCard(q)).join('')+shOb+sh.map(q=>shelvedCard(q)).join(''):'';
   const prs=S.snap.prs||[];  // BUG3: no Releases section: release cards stand in Up next, in queue order
   const all=[['now','Running',badge?badge+' slots':ws.length,(nowRows?card(nowRows,'','data-k="working"'):emptyCard('No agent is working.'))+(prs.length?card(prs.map(prRow).join(''),'','data-k="prs"'):'')],
-    ['upnext','Up next',up.length,up.length?up.map(queueCard).join(''):emptyCard('The queue is empty.'),newReleaseCard(),obCards(x=>obActs(x,'queue')||(x.grip||x.waitset)&&x.state==='failed')],
+    ['upnext','Up next',up.length,up.length?up.map(queueCard).join(''):emptyCard('Nothing queued.'),newReleaseCard(),obCards(x=>obActs(x,'queue')||(x.grip||x.waitset)&&x.state==='failed')],
     typeof goalRows==='function'&&(gs=>gs.length&&['goals','Goals',gs.length,card(gs.map(goalRow).join(''),'','data-k="goals"')])(goalRows()),  // F621
     typeof scheduledCard==='function'&&(S.snap.scheduled||[]).length&&(sr=>['scheduled','Scheduled',sr.length,scheduledCard(sr)||emptyCard('Nothing is scheduled.')])(scheduledRows()),  // F595
     ['parked','On hold',pk.length+sh.length,parked||emptyCard('Nothing is on hold.')],
@@ -47,7 +50,7 @@ function workHTML(qs,pk,sh,shOb){
   const jump=jumpBarHTML('work',secs.map(([k,name,n])=>[k,k==='now'&&badge?`${name} ${badge}`:name]),cur);  // the shown section's pill is marked (aria-current)
   const side=typeof workSideHTML==='function'?workSideHTML():'';  // F690: Goals, then Watchers: top right on wide screens, on top on a phone
   return `${ttydLine()}${controlsCard()}${meters}${workAddRow()}
-    <div class="workmain">${side}<div class="worksecs">${jump}${secs.filter(x=>x[0]===cur).map(([k,name,n,h,before,after])=>`${before||''}${workFold(k,k==='now'?'Running now':name,n,h)}${after||''}`).join('')}</div>${rail?`<aside class="workrail" aria-label="Scheduled, done and on hold">${rail}</aside>`:''}</div>`;  // F691: the rail under Goals and Watchers on wide screens, under the sections on a phone
+    <div class="workmain">${side}<div class="worksecs">${jump}${secs.filter(x=>x[0]===cur).map(([k,name,n,h,before,after])=>`${before||''}${workFold(k,k==='now'?'Running now':name,n,h)}${after||''}`).join('')}${cur==='now'?workNextUnder(secs):''}</div>${rail?`<aside class="workrail" aria-label="Scheduled, done and on hold">${rail}</aside>`:''}</div>`;  // F691: the rail under Goals and Watchers on wide screens, under the sections on a phone
 }
 document.addEventListener('click',e=>{
   const x=e.target.closest('[data-workfold]');if(!x)return;
