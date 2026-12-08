@@ -359,6 +359,38 @@ def test_red_main(tmp: Path):
         restore()
 
 
+def test_edits_held(tmp: Path):
+    print('B1034: a merge held by the main checkout\'s edits past 30 min raises one Needs you ask')
+    import json
+    import time
+    from agent_runner import asks, edits_held as EH, loop
+    from agent_runner import state as S
+    repo = tmp / 'dirty'
+    repo.mkdir()
+    git(repo, 'init', '-q', '-b', 'main')
+    (repo / 'x.py').write_text('x\n', encoding='utf-8')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '-qm', 'start')
+    (repo / 'x.py').write_text('edited by a person\n', encoding='utf-8')  # the dirty main checkout
+    R.init(repo)
+    alarms = []
+    alarm, S.alarm = S.alarm, lambda *a: alarms.append(a)
+    try:
+        why, t0 = 'uncommitted edits in the main checkout to x.py', time.time()
+        f = asks.ask_file('B7')
+        check(not EH.held('B7', why, t0, now=t0 + 29 * 60) and not f.exists(), 'no ask before 30 min')
+        check(EH.held('B7', why, t0, now=t0 + 31 * 60), 'past 30 min it asks')
+        check(not EH.held('B7', why, t0, now=t0 + 61 * 60), 'and only once')
+        d = json.loads(f.read_text(encoding='utf-8'))
+        check('Commit' in d['summary'] and d['steps'], 'the ask file says what to do', d)
+        eq(len(alarms), 1, 'one alarm says it needs a person')
+        check('edits_held.held(' in Path(loop.__file__).read_text(encoding='utf-8'), 'the merge wait calls it')
+        EH.forget('B7')
+        check(not f.exists(), 'once the edits are gone the ask goes')
+    finally:
+        S.alarm = alarm
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         os.environ['CLAUDE_CONFIG_DIR'] = tmp
@@ -366,7 +398,7 @@ def main() -> int:
         return report([lambda: test_build(repo), lambda: test_test(repo), lambda: test_land(repo),
                        lambda: test_release_holds(repo), lambda: test_foreign_folder(repo, Path(tmp)),
                        lambda: test_gated_moves(Path(tmp)), lambda: test_file_misses(Path(tmp)),
-                       lambda: test_red_main(Path(tmp))])
+                       lambda: test_red_main(Path(tmp)), lambda: test_edits_held(Path(tmp))])
 
 
 if __name__ == '__main__':

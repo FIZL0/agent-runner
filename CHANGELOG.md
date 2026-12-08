@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a merge held by uncommitted edits in the main checkout for over 30 min now writes one ask for the person, not only a repeated STOPPED line (B1034)
 - Changed: B1023 rest filed as B1037 (B1023)
 - Fixed: on a wide window in the keys layout an open chat no longer shrinks to a thin column (B1035)
 - Fixed: tasks a watcher files are committed through the plan, so merges no longer wait on an uncommitted edit in the main checkout (B1033)

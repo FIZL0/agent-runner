@@ -481,11 +481,15 @@ def _finish(tid: str, n: int, sid: str, branch: str) -> bool:
               f'{why}. task/{tid} stays, tested, and merges again once ' +
               ('they are committed (or moved to a branch).' if why.startswith(EDITED) else
                f'{branch} is checked out in {ROOT} again.'))
-        since = time.time()
+        since = held_at = time.time()
         ON_EDITS.add(tid)
+        from agent_runner import edits_held  # B1034: past 30 min, one Needs you ask
         while blocked_by_edits(tid, branch):
+            if why.startswith(EDITED):
+                edits_held.held(tid, why, held_at)
             if stopping():
                 ON_EDITS.discard(tid)
+                edits_held.forget(tid)
                 log(f'{tid}: the run stops; task/{tid} waits for the next run to merge it', EV_DEFERRED, tid)
                 return False
             if time.time() - since > REMIND_EVERY:  # still nobody: say it again, as loud
@@ -494,6 +498,7 @@ def _finish(tid: str, n: int, sid: str, branch: str) -> bool:
                       f'{dt.datetime.fromtimestamp(since - REMIND_EVERY):%H:%M} or earlier.')
             time.sleep(EDITS_POLL)
         ON_EDITS.discard(tid)
+        edits_held.forget(tid)
         log(f'{tid}: the main checkout is clear again; merging task/{tid} now')
     if why is False:  # B764c: it needed a fix session, and the wait for one ended
         return halted() and _finish(tid, n, sid, branch)  # dropped meanwhile: it goes as one dropped before its merge
