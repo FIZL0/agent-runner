@@ -45,3 +45,22 @@ def forget(tid: str, c=None) -> None:
             f.unlink()
     except (OSError, ValueError, TypeError):
         pass
+
+
+def cards(c=None) -> list[dict]:
+    """F697: a Needs you row per held merge's ask file (no plan line is blocked for it)."""
+    from agent_runner import asks
+    d = asks.ask_file('x', c).parent
+    out = []
+    for f in sorted(d.glob('*.json')) if d.is_dir() else []:
+        try:
+            a = json.loads(f.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(a, dict) or 'held_by_edits' not in a:
+            continue
+        s = a.get('summary', '')
+        out.append({'label': 'BLOCKED', 'id': f.stem, 'concept': '', 'title': f'{f.stem} held by edits', 'what': s,
+                    'url': '', 'ask': s, 'ask_short': s, 'age': '', 'detail': a.get('held_by_edits', ''),
+                    'edits_held': True, 'options': [], 'answers': []})
+    return out

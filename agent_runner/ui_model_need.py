@@ -437,3 +437,19 @@ def digest_close() -> dict:
 
 
 ACTIONS.update({'digest_take': digest_take, 'digest_close': digest_close})
+
+
+# --- F697: a merge held by the main checkout's edits (edits_held ask file) as a Needs you row ----------------------
+
+_needs_rows_editless = needs_rows
+
+
+def needs_rows(waiting, now: dt.datetime) -> tuple[list[dict], list[dict]]:  # noqa: F811
+    needs, concepts = _needs_rows_editless(waiting, now)
+    from agent_runner import edits_held
+    try:
+        extra = edits_held.cards()
+    except Exception:  # noqa: BLE001 - no notes: nothing held
+        extra = []
+    have = {n['id'] for n in needs}
+    return needs + [r for r in extra if r['id'] not in have], concepts
