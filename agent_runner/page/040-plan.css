@@ -14,12 +14,36 @@
 .sec .secfold .chev{display:inline-flex;transition:transform var(--dur) var(--ease)}.sec .secfold[aria-expanded="true"] .chev{transform:rotate(90deg)}
 /* F487: Work's sections in one block (a sticky grid item would stay in its own row), the jump bar sticks under the search */
 .worksecs{display:block}.worksecs>*+*{margin-top:12px}
-.worknext{display:none}  /* B1036: Up next under Running now: wide screens only */
-@container (min-width:760px){.worknext{display:block}}
+/* F696 (concept K47, option A): every section is drawn; a phone shows the picked one (its pill), a wide screen all of them */
+.workpart>*+*{margin-top:12px}.workpart>.sec:first-child{margin-top:0}
+.workoff{display:none}
+.workbar{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}  /* F696: the run's card and usage */
+.worksearch{width:100%;box-sizing:border-box;font:16px/1.35 var(--sans);color:var(--fg);background:var(--surface);border:1px solid var(--line2);border-radius:var(--r-m);padding:7px 10px}
+[data-worklist]>.workrow+.workrow{margin-top:12px}
+.workprog{margin-bottom:var(--s2)}
+/* F696: the dashboard: the page widens, the run bar is one slim row, then Running and Up next | Goals | Watchers, and
+   under them a row of Done, Needs you, On hold and Scheduled */
+@container (min-width:1100px){
+  .col:has(>.workmain){max-width:1440px}
+  .col>.workbar{display:flex;gap:var(--s3);align-items:stretch}
+  .col>.workbar>.card{flex:1 1 auto;padding:8px 12px}
+  .col>.workbar>[data-k="usage"]{flex:0 1 360px}
+  .col>.workmain{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:var(--s4);align-items:start}
+  .col>.workmain>.worksecs{grid-column:1;grid-row:1;margin-top:0}
+  .col>.workmain>.workside{grid-column:2/span 2;grid-row:1;margin-top:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s4);align-items:start}
+  .col>.workmain>.workside>.workpart{margin-top:0}
+  .col>.workmain:not(:has(.workside))>.worksecs{grid-column:1/-1}
+  .col>.workmain>aside.workrail{grid-column:1/-1;grid-row:2;margin-top:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:var(--s4);align-items:start}
+  .col>.workmain>aside.workrail>.workpart{margin-top:0}
+}
 .workjump{position:sticky;top:var(--workjump-top,56px);z-index:1;background:transparent;display:flex;gap:var(--s1);overflow-x:auto;padding:0;scrollbar-width:none}
 .workjump .chip{flex:none;min-height:32px;padding:3px 10px;font-size:var(--fs-s);background:var(--bg);border:1px solid var(--line);border-radius:var(--r-full);color:var(--muted)}
 .workjump .chip:hover{background:var(--bubble)}
 .workjump .chip.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+@container (min-width:760px){
+  .worksecs>.workoff{display:block}
+  .worksecs>.workjump{display:none}  /* every section shows: no pill to pick one */
+}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-l);padding:14px 16px;display:grid;gap:10px;min-width:0}
 .card.tap{cursor:pointer} .card.tap:hover{border-color:var(--line2)}
 .card.need{border-color:color-mix(in srgb,var(--warn) 45%,var(--line))}
