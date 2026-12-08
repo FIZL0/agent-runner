@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: a chat ending on a DECIDE line or a question stays open until the person replies; quiet chats close after 8h (30 min one-ask, 24h talked) (F706)
 - Fixed: a concept made from a chat shows its options by name and its page in its Needs you card, not bare A/B/C (B1040)
 - Fixed: a task session no longer starts when its brief came back empty (F701)
 - Added: a merge held by the main checkout's edits shows as a Needs you card (F697)
