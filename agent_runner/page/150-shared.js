@@ -84,7 +84,7 @@ function render(force){
   if(typeof needSplit==='function')needSplit();
   if(moved){body._h=null;dockEl._h=null}
   const spot=moved||body._h===h?null:glideSpot(body);
-  const drew=!n&&S.view==='settings'?settingsDraw(body,h):!n&&S.view==='plan'?planDraw(body,h):!n&&S.view==='history'?histDraw(body,h):!n&&needWas&&typeof fieldHTML==='function'?needBodyHTML(body,h):setHTML(body,h);
+  const drew=!n&&S.view==='settings'?settingsDraw(body,h):!n&&S.view==='plan'?planDraw(body,h):!n&&S.view==='history'?histDraw(body,h):!n&&S.view==='needs'&&S.sheet==='need'&&typeof needBodyHTML==='function'?needBodyHTML(body,h):setHTML(body,h);
   let drewDock=false;
   if(!n&&S.view==='talk'){  // F124: the mic and the box cross-fade: both stay in the dock
     drewDock=setHTML(dockEl,'<div class="talkdock"><div class="talkmic" id="talkmic"></div><div class="talkbox" id="talkbox"></div></div>');
