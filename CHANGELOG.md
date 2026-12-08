@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the default release brief no longer points other projects at agent-runner's docs/SETUP.md (B1031)
 - Changed: `plan add --ui` / `plan edit --ui|--no-ui` mark a task that changes the interface; the runner no longer guesses it from the task's words (F677)
 - Fixed: a chat question that names a concept but asks something else stays under Needs you (B1030)
 - Fixed: a card waiting for your OK on a concept page frames that page, and lazy mode shows no [h/l] inside Needs you cards (B1029)
