@@ -139,14 +139,14 @@ const hobOf=(key)=>(S.hob||[]).filter(x=>x.args.project===key&&x.state==='failed
 function mainBtn(p){const b=projectMain(p);
   return !b?'':b.open?`<a class="btn${H.opening===p.key?' busy':''}" href="${esc(projectHref(p.key))}" data-pkey="${esc(p.key)}">Open</a>`:`<button class="btn${b.busy?' busy':' pri'}" ${b.busy?'disabled':''} data-pact="${b.a}" data-pkey="${esc(p.key)}">${b.label}</button>`}
 const dotsBtn=p=>`<button class="btn" data-projmore="${esc(p.key)}" aria-label="More for ${esc(p.name||p.key)}" title="More">…</button>`;
-function landedLine(p){const l=p.landed||[], n=p.landed_n||l.length;return n?`<div class="ptasks small"><div>Landed today · ${n}</div>${l.map(x=>`<div class="ell">${esc(x)}</div>`).join('')}</div>`:''}
+function landedLine(p){const n=p.landed_n||(p.landed||[]).length;return n?`<div class="small">${n} landed today</div>`:''}  // F687: a count; the titles are on its page
 /* the project's warnings: no settings found, a wrong [run] agent */
 const projectWarn=p=>[p.no_settings,p.agent_problem].filter(Boolean).map(w=>`<div class="small"><span class="v-warn">${esc(w)}</span></div>`).join('');
 function projectCard(p){
   const off=projectGroup(p)==='off', opens=H.opening===p.key, words=opens?OPENING:esc(projectWords(p)), tasks=p.running||[], name=`<a class="pname grow ell" href="${esc(projectHref(p.key))}" data-pkey="${esc(p.key)}">${esc(p.name||p.key)}</a>`;
   const warn=projectWarn(p);
   return card(`<div class="row"><span class="pdot ${projectGroup(p)}"></span>${name}${off&&(p.left||opens)?`<span class="small">${words}</span>`:''}${mainBtn(p)}${dotsBtn(p)}</div>${off?'':
-    `${tasks.length?`<div class="ptasks">${tasks.map(id=>`<div class="ell" title="${esc(id)}">${esc((p.titles||{})[id]||id)}</div>`).join('')}</div>`:''}<div class="small">${words}</div>${landedLine(p)}`}${warn}${hobOf(p.key)}`,
+    `${tasks.length?`<div class="ptasks ell small" title="${esc(tasks.join(', '))}">${esc(tasks.map(id=>(p.titles||{})[id]||id).join(' · '))}</div>`:''}<div class="small">${words}</div>${landedLine(p)}`}${warn}${hobOf(p.key)}`,
     `pcard tap${off?' off':''}${opens?' opening':''}`,`data-pgo="${esc(projectHref(p.key))}" data-pkey="${esc(p.key)}" data-k="proj:${esc(p.key)}" data-v="${esc(projectState(p))}"`);
 }
 /* a thing that waits on the person, in any project: it opens there */
@@ -160,15 +160,45 @@ const ASKS_SHOWN=3;
 const homeErr=()=>H.err?card(`<div class="small"><span class="v-bad">${esc(H.err)}</span></div><div class="btns"><button class="btn" data-pload>Retry</button></div>`):'';
 function devicesHTML(){const ds=H.devices;
   return `<div class="col">${homeErr()}${ds===null?emptyCard('Loading…'):ds.length?ds.map(deviceCard).join(''):emptyCard('No devices.')}${typeof signInHTML==='function'?signInHTML():''}</div>`}  // F543
+/* --- F687: All projects (option A of K45's page): a bar for every run (Pause all, Stop all), one Needs you card per
+   project, projects with the most waiting first. `needs` says no ages, so an ask's age is from when this device first saw it */
+const ASK_SEEN_KEY='ar-ask-seen', askKey=a=>a.key+' '+(a.id||a.what);
+function askSeen(asks){if(!asks.length)return {};let o={};try{o=JSON.parse(store.get(ASK_SEEN_KEY)||'{}')||{}}catch(e){}
+  const now=Date.now(), n={};for(const a of asks){const k=askKey(a);n[k]=+o[k]||now}
+  if(H.projects&&H.projects.length&&JSON.stringify(o)!==JSON.stringify(n))store.set(ASK_SEEN_KEY,JSON.stringify(n));return n}
+const byNeeds=ps=>{const order=projectOrder(ps), g=p=>PGROUPS.findIndex(x=>x[0]===projectGroup(p));
+  return order.map((p,i)=>[p,i]).sort((x,y)=>g(x[0])-g(y[0])||(y[0].needs||0)-(x[0].needs||0)||x[1]-y[1]).map(x=>x[0])};
+function projectNeedCard(p,seen){
+  const asks=projectAsks([p]), n=p.needs||asks.length, at=a=>seen[askKey(a)]||Date.now();
+  const old=Math.min(...asks.map(at)), top=asks.reduce((b,a)=>at(a)>at(b)?a:b,asks[0]), here=p.key===HKEY&&!HOME_PAGE;
+  const age=agoWords(old), href=projectLink(HB,p.key,T)+'#'+(top.id?'need-'+top.id:'home');
+  return card(`<div class="row"><div class="grow"><div class="small"><b>${esc(p.name||p.key)}</b> · ${n} waiting${age&&age!=='now'?` · oldest ${esc(age)}`:''}</div><b class="ell2">${esc(top.what)}</b></div><a class="btn pri" href="${esc(href)}"${here?` data-askhere="${esc(top.id)}"`:''}>Answer</a></div>`,'need',`data-k="pneed:${esc(p.key)}" data-v="${n}"`);
+}
+const STOPS={stop:'Let running tasks finish',stop_now:'Stop now'};
+function allBar(ps){
+  const up=ps.filter(p=>(p.state||'off')!=='off');if(!up.length)return '';
+  const n=up.reduce((s,p)=>s+(p.running||[]).length,0), use=usageOf(S.snap&&S.snap.status), pause=up.some(p=>!p.paused), h=H.stopHeld;
+  const top=`<div class="row"><div class="grow small">${up.length} run${up.length===1?'':'s'} up · ${n} task${n===1?'':'s'} running${use?` · usage ${esc(use)}`:''}</div><button class="btn" data-allact="${pause?'pause':'resume'}">${pause?'Pause all':'Go on, all'}</button><button class="btn" data-allstop aria-expanded="${!!H.stopAsk}">Stop all</button></div>`;
+  const gone=!h&&!H.stopAsk&&ps.filter(p=>p.stopping&&(p.state||'off')!=='off');
+  const ask=h?`<div class="row" role="status"><span class="grow">${esc(STOPS[h.name])}: stopping every run…</span><button type="button" class="btn" data-allundo>Undo</button></div>`
+    :H.stopAsk?`<div class="btns">${Object.entries(STOPS).map(([k,v])=>`<button type="button" class="btn${k==='stop'?' pri':''}" data-allstopgo="${k}">${v}</button>`).join('')}<button type="button" class="btn" data-allstop>Cancel</button></div>`
+    :gone.length?`<div class="row" role="status"><span class="grow small">${gone.length} run${gone.length===1?'':'s'} stop once running tasks finish</span><button type="button" class="btn" data-allundo>Undo</button></div>`:'';
+  return card(top+ask,'allbar',`data-k="allbar" data-v="${h?'held':H.stopAsk?'ask':''}"`);
+}
+function allDo(name){for(const p of projectsNow())if((p.state||'off')!=='off'&&!(name==='pause'&&p.paused)&&!(name==='resume'&&!p.paused)&&!(name==='stop'&&p.stopping))homeAct(p.key,name,'',`${name==='stop_now'?'Stop now':name==='stop'?'Stop':name==='pause'?'Pause':'Go on'}: ${p.name||p.key}`)}
+function allStop(name){H.stopAsk=false;const h={name};h.timer=setTimeout(()=>{if(H.stopHeld!==h)return;H.stopHeld=null;allDo(name);render(true)},QUESTION_HOLD);H.stopHeld=h;render(true)}
+if(typeof document!=='undefined')document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest('[data-allact],[data-allstop],[data-allstopgo],[data-allundo]');if(!x)return;e.stopImmediatePropagation();
+  const d=x.dataset;if(d.allact)allDo(d.allact);else if(d.allstopgo)allStop(d.allstopgo);else if('allundo' in d){if(H.stopHeld){clearTimeout(H.stopHeld.timer);H.stopHeld=null}else for(const p of projectsNow())if(p.stopping&&(p.state||'off')!=='off')homeAct(p.key,'stop_undo','',`Take back the stop: ${p.name||p.key}`)}else H.stopAsk=!H.stopAsk;
+  render(true)});
 function projectsHTML(){
   if(HOME_PAGE&&!atAll())return offHTML();
   if(H.tab==='devices')return devOn()?devHTML():devicesHTML();
   const ps=projectsNow(), asks=projectAsks(ps), total=homeNeeds()+H.alerts.length;
   const alerts=H.alerts.map(a=>card(`<div class="row"><div class="who">${I.alert}</div><div class="grow">${esc(a.what)}</div>${a.clean?`<button class="btn acc" data-devopen="${esc(a.device)}">Clean</button>`:''}</div>`,'need')).join('');
-  const more=asks.length-ASKS_SHOWN, all=H.more?PGROUPS.length&&projectOrder(ps).filter(p=>(p.asks||[]).length).map(p=>`<div class="qline" data-k="pname:${esc(p.key)}">${esc(p.name||p.key)}</div>${projectAsks([p]).map(askRow).join('')}`).join(''):asks.slice(0,ASKS_SHOWN).map(askRow).join('');
-  const needs=`<div class="sec">Needs you${total?` · <span data-k="n:sec" data-roll data-v="${total}">${total}</span>`:''}<span class="ln"></span></div>${alerts}${all}${more>0?`<div data-k="pmore"><button class="btn" data-pmore aria-expanded="${H.more}">${H.more?'Show fewer':`Show ${more} more, by project`}</button></div>`:''}${total?'':emptyCard('Nothing needs you.')}`;
-  const groups=PGROUPS.map(([g,label])=>{const l=projectOrder(ps).filter(p=>projectGroup(p)===g);return l.length?`<div class="sec">${label}<span class="ln"></span></div>${l.map(projectCard).join('')}`:''}).join('');
-  return `<div class="col">${homeErr()}${H.projects===null?(H.err?'':emptyCard('Loading…')):needs+(groups||exampleOffer({busy:EX.busy,err:esc(EX.err)}))}</div>`;
+  const seen=askSeen(asks), all=byNeeds(ps).filter(p=>(p.asks||[]).length).sort((x,y)=>(y.needs||0)-(x.needs||0)).map(p=>projectNeedCard(p,seen)).join('');
+  const needs=`<div class="sec">Needs you${total?` · <span data-k="n:sec" data-roll data-v="${total}">${total}</span>`:''}<span class="ln"></span></div>${alerts}${all}${total?'':emptyCard('Nothing needs you.')}`;
+  const groups=PGROUPS.map(([g,label])=>{const l=byNeeds(ps).filter(p=>projectGroup(p)===g);return l.length?`<div class="sec">${label}<span class="ln"></span></div>${l.map(projectCard).join('')}`:''}).join('');
+  return `<div class="col">${homeErr()}${H.projects===null?(H.err?'':emptyCard('Loading…')):allBar(ps)+needs+(groups||exampleOffer({busy:EX.busy,err:esc(EX.err)}))}</div>`;
 }
 /* a project with no run up, on its own page: what it has, and Start run; it turns into its app once up */
 function offHTML(){

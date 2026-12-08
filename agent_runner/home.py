@@ -420,7 +420,8 @@ def row_group(r: dict) -> int:
     return 2 if (r.get('state') or 'off') == 'off' else 0 if r['state'] == 'running' and not r.get('paused') else 1
 
 
-ACTIONS = {'start': [], 'stop': ['stop'], 'pause': ['pause'], 'resume': ['pause', '--off'], 'slots': ['slots']}
+ACTIONS = {'start': [], 'stop': ['stop'], 'pause': ['pause'], 'resume': ['pause', '--off'], 'slots': ['slots'],
+           'stop_now': ['stop', '--force'], 'stop_undo': ['stop', '--undo']}  # F687: All projects' Stop all
 
 
 def action_argv(name: str, arg: str = '') -> list[str] | None:
