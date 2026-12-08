@@ -3450,7 +3450,8 @@ def test_stop_waiter(tmp: Path):
     print('the idle stop waits out a command the agent still runs, up to a cap')
     t = tmp / 'transcript.jsonl'
     t.write_text('{"type":"user"}\n', encoding='utf-8')
-    poll, R.WAITER_POLL = R.WAITER_POLL, 0.2
+    from agent_runner import watch_stop as _ws
+    poll, _ws.WAITER_POLL = _ws.WAITER_POLL, 0.2
 
     def agent_with_child(child_seconds: float) -> list[str]:
         child = f'import time; time.sleep({child_seconds})'
@@ -3501,7 +3502,7 @@ def test_stop_waiter(tmp: Path):
         p.wait(5)
         check(took < 3, 'and one whose session ends during the grace returns once it has', took)
     finally:
-        R.WAITER_POLL = poll
+        _ws.WAITER_POLL = poll
         os.environ.pop('AGENT_RUNNER_IDLE_MAX', None)
         os.environ.pop('AGENT_RUNNER_SLOT', None)
 

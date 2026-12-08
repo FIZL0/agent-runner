@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the idle stop hook moved from watch.py to watch_stop.py (names still importable from watch) (C85)
 - Added: lab chat (tools/lab_chat.py): tap an element on the lab page, ask an agent for a change, Keep it files a task (F704b)
 - Changed: Needs you cards open in place on every screen, with a concept's page inside the card, instead of the wide-screen list and detail split (F702)
 - Fixed: a question whose link is a plain web link (a GitHub URL) no longer shows an 'Open the options page' button; it shows Open the link (B1041)
