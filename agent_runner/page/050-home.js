@@ -159,7 +159,7 @@ function deviceCard(d){const v=d.verdict||{};
 const ASKS_SHOWN=3;
 const homeErr=()=>H.err?card(`<div class="small"><span class="v-bad">${esc(H.err)}</span></div><div class="btns"><button class="btn" data-pload>Retry</button></div>`):'';
 function devicesHTML(){const ds=H.devices;
-  return `<div class="col">${homeErr()}${ds===null?emptyCard('Loading…'):ds.length?ds.map(deviceCard).join(''):emptyCard('No devices.')}${typeof signInHTML==='function'?signInHTML():''}</div>`}  // F543
+  return `<div class="col">${homeErr()}${ds===null?emptyCard('Loading…'):ds.length?ds.map(deviceCard).join(''):emptyCard('No devices.')}${typeof signInHTML==='function'?signInHTML():''}${typeof trustHTML==='function'?trustHTML():''}</div>`}  // F543, F693
 /* --- F687: All projects (option A of K45's page): a bar for every run (Pause all, Stop all), one Needs you card per
    project, projects with the most waiting first. `needs` says no ages, so an ask's age is from when this device first saw it */
 const ASK_SEEN_KEY='ar-ask-seen', askKey=a=>a.key+' '+(a.id||a.what);

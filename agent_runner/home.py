@@ -646,6 +646,9 @@ class HomeHandler(BaseHTTPRequestHandler):
             return self.proxy(method)
         if self.server.push_route(self, method, path):  # F524
             return
+        from agent_runner.home_page import trusted_route
+        if trusted_route(self, method, path):  # F693
+            return
         if method == 'GET' and (png := home_screen.icon_at(path)):
             return self.send(200, png, 'image/png')
         if method == 'GET' and path in ('/', '/index.html'):
