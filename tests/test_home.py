@@ -260,5 +260,48 @@ row = H.project_row('k', p7, info=lambda r: {'up': True}, facts=lambda r, run: {
                     plan=lambda r: {}, opts=lambda r, ids: {i: ['o'] for i in ids}, stuck=lambda r, run, n: 'why')
 eq((row['options'], row['stuck']), ({'F1': ['o']}, 'why'), "a project's row carries its options and why it is stuck")
 
+print('F699: the week\'s usage with Pause all at 90%, pins, what landed and failed today')
+from agent_runner import home_extras as X  # noqa: E402
+eq(X.week_usage(lambda: {'seven_day': {'utilization': 91.6, 'resets_at': 'R1'}}), {'pct': 92, 'resets': 'R1'}, 'the week from the kept reading')
+eq((X.week_usage(lambda: None), X.week_usage(lambda: {'seven_day': None})), (None, None), 'no reading: none')
+rows = [{'key': 'a', 'root': '/a', 'state': 'running'}, {'key': 'b', 'root': '/b', 'state': 'idle', 'paused': True},
+        {'key': 'c', 'root': '/c', 'state': 'off'}]
+use = {'pct': 90, 'resets': 'R1'}
+eq([r['key'] for r in X.pause_due(rows, use, {'pause_all_at': True})], ['a'], 'at 90%: every run up and not paused')
+eq(X.pause_due(rows, use, {'pause_all_at': False}), [], 'switch off: none')
+eq(X.pause_due(rows, {'pct': 89, 'resets': 'R1'}, {'pause_all_at': True}), [], 'under 90%: none')
+eq(X.pause_due(rows, use, {'pause_all_at': True, 'paused_week': 'R1'}), [], 'once a week: a run resumed by hand stays on')
+eq(X.set_pin({'pinned': ['a']}, 'b', True)['pinned'], ['a', 'b'], 'pin')
+import time as _t  # noqa: E402
+for res, want in (({'ok': False}, None), ({'ok': True}, 'R1')):
+    saved, did = [], []
+    X.pause_all_check(rows, use, lambda root, n, res=res: did.append(str(root)) or res, lambda: {'pause_all_at': True},
+                      lambda reg: saved.append(reg['paused_week']))
+    end = _t.monotonic() + 5
+    while not did and _t.monotonic() < end:
+        _t.sleep(0.02)
+    with X._PAUSING:  # the check's thread holds it until it is through
+        pass
+    eq((did, saved[-1] if saved else None), (['/a'], want), f'pause all: the week is kept only when every pause worked ({want})')
+eq(X.set_pin({'pinned': ['a', 'b']}, 'a', False)['pinned'], ['b'], 'unpin')
+ev = tmp / 'ev699.jsonl'
+day = '2026-12-08'
+ev.write_text('\n'.join(_json.dumps(e) for e in [
+    {'at': '2026-12-07T10:00:00', 'kind': 'landed', 'id': 'F0'},
+    {'at': f'{day}T09:00:00', 'kind': 'parked', 'id': 'F1', 'why': 'merge conflict'},
+    {'at': f'{day}T10:00:00', 'kind': 'landed', 'id': 'F2'},
+    {'at': f'{day}T11:00:00', 'kind': 'no commits', 'id': 'F3'},
+    {'at': f'{day}T12:00:00', 'kind': 'landed', 'id': 'F1'}]) + '\n', encoding='utf-8')
+t = X.today_said(ev, day, {'F2': 'Two'})
+eq(t['landed'], [{'id': 'F1', 'title': 'F1'}, {'id': 'F2', 'title': 'Two'}], 'landed today, newest first, with titles')
+eq(t['failed'], [{'id': 'F3', 'title': 'F3', 'why': 'no commits'}], 'failed today; one that landed after failing is landed')
+eq(X.today_said(tmp / 'none.jsonl', day), {'landed': [], 'failed': []}, 'no event log: nothing')
+os.environ['AGENT_RUNNER_HOME_CONFIG'] = str(tmp / 'cfg699')
+H.change_registry(lambda reg: X.set_pin(reg, 'a', True))
+H.change_registry(lambda reg: reg.update(pause_all_at=True, paused_week='R1'))
+r9 = H.load_registry()
+eq((r9['pinned'], r9['pause_all_at'], r9['paused_week']), (['a'], True, 'R1'), 'pins and the switch are kept in the registry')
+os.environ.pop('AGENT_RUNNER_HOME_CONFIG')
+
 os.environ['AGENT_RUNNER_HOME'] = env
 raise SystemExit(1 if FAILED else print('\nall checks passed'))

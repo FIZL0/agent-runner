@@ -1524,7 +1524,53 @@ def test_all_projects_answer_stuck_f698(tmp: Path) -> None:
     eq(o['undone'], 0, 'Undo sends nothing')
     eq(o['sent'], [['a', 'answer', 'F1 Full']], 'then it answers its project in place')
     eq(o['restart'], [['b', 'restart', '']], 'Restart restarts that run')
+F699_DRIVER = F698_DRIVER.split('H.projects = [')[0].replace(
+    "I = {alert: '!'}", "I = {alert: '!', chev: '>', pin: 'P'}").replace(
+    "const projectOf", "const posts = [], homePost = (p, b) => { posts.push([p, b]); return Promise.resolve({ok: true}) }, toast = () => {};\n"
+    "const foldIn = (k, h) => h, meterHTML = m => `<div class=\"meter\">${m.name} ${m.pct}</div>`;\nconst projectOf") + r"""
+H.usage = {pct: 91, resets: 'R'}; H.pauseAt = 90; H.pauseAll = false; H.pinned = ['c'];
+H.projects = [
+  {key: 'a', name: 'Alpha', state: 'running', today: {landed: [{id: 'F1', title: 'One'}], failed: [{id: 'F2', title: 'Two', why: 'x'}]}},
+  {key: 'c', name: 'Gamma', state: 'off'},
+  {key: 'd', name: 'Delta', state: 'off'},
+  {key: 'e', name: 'Eps', state: 'off', needs: 1, asks: ['F7 - Say?']}];
+const out = {};
+out.first = projectsHTML();
+press({ptoday: ''}); out.today = projectsHTML();
+press({pothers: ''}); out.others = projectsHTML();
+press({ppin: 'd'}); out.pinned = H.pinned.slice();
+for (const f of clicks) f({target: {checked: true, matches: () => true}, stopImmediatePropagation() {}});
+out.posts = posts; out.pauseAll = H.pauseAll;
+H.projects = [{key: 'c', name: 'Gamma', state: 'off'}]; H.usage = null; out.none = projectsHTML();
+console.log(JSON.stringify(out));
+"""
+
+
+def test_all_projects_extras_f699(tmp: Path) -> None:
+    """F699: All projects: the week's usage with Pause all at 90%, pins on top, quiet projects under Others, and
+    'Landed N today · M failed' opening the list."""
+    if not shutil.which('node'):
+        print('  (no node here: the All projects F699 test is skipped)')
+        return
+    (tmp / 'page.html').write_bytes(W.page_html())
+    (tmp / 'd.js').write_text(F699_DRIVER, encoding='utf-8')
+    r = subprocess.run(['node', str(tmp / 'd.js'), str(tmp / 'page.html')], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    check(r.returncode == 0, 'node runs the page script', r.stderr[-1500:])
+    if r.returncode:
+        return
+    o = json.loads(r.stdout)
+    f = o['first']
+    check('Week 91' in f and 'data-pauseat' in f and 'Pause all at 90%' in f, 'the week as one meter with its switch', f)
+    check('Landed 1 today' in f and '1 failed' in f and 'One' not in f, 'one line: landed and failed today, folded', f)
+    check('Failed</span> · Two' in o['today'] and 'One' in o['today'] and o['today'].find('Two') < o['today'].find('One'), 'it opens the list, failed first', o['today'])
+    check(f.find('Pinned') < f.find('[card c]') < f.find('[card a]'), 'a pinned project on top', f)
+    check('Others · 1' in f and '[card d]' not in f and '[card e]' in f, 'a quiet project folds under Others; one with a question does not', f)
+    check('[card d]' in o['others'], 'Others opens', o['others'])
+    eq(o['pinned'], ['c', 'd'], 'the pin button pins')
+    eq(o['posts'], [['pin', {'project': 'd', 'on': True}], ['pause-at', {'on': True}]], 'both are saved on Home')
+    check(o['pauseAll'], 'the switch is on at once', o)
+    check('data-k="allbar"' not in o['none'], 'no run up and no usage read: no bar', o['none'])
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_sheet_frame_b955), in_tmp(test_answered_leaves_tray_b956), in_tmp(test_concept_question_frame_b957), in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569), in_tmp(test_concept_option_rows_f605), in_tmp(test_all_projects_answer_stuck_f698)]))
+    raise SystemExit(report([in_tmp(test_sheet_frame_b955), in_tmp(test_answered_leaves_tray_b956), in_tmp(test_concept_question_frame_b957), in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569), in_tmp(test_concept_option_rows_f605), in_tmp(test_all_projects_answer_stuck_f698), in_tmp(test_all_projects_extras_f699)]))

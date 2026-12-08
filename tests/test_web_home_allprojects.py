@@ -21,7 +21,7 @@ const page = require('fs').readFileSync(process.argv[2], 'utf8').replace(/\r\n/g
 const cut = (a, b) => page.slice(page.indexOf(a), page.indexOf(b, page.indexOf(a)));
 const kept = {}, store = {get: k => kept[k], set: (k, v) => { kept[k] = v }}, timers = [], acts = [], clicks = [];
 const document = {addEventListener: (n, f) => clicks.push(f)}, setTimeout = (f, ms) => { timers.push(f); return timers.length }, clearTimeout = i => { if (i) timers[i - 1] = () => {} };
-const H = {projects: [], tab: '', alerts: []}, S = {snap: {status: ['usage: session 40%, week 12%']}, hob: []}, EX = {};
+const H = {projects: [], tab: '', alerts: []}, S = {snap: {status: ['usage: session 40%, week 12%']}, hob: []}, EX = {}, I = {chev: '>', pin: 'P'};  // F699: Others' chevron, the pin
 let HKEY = 'a', HB = '/', T = '', HOME_PAGE = true;
 const esc = s => String(s), render = () => {}, QUESTION_HOLD = 5000, homeErr = () => '', emptyCard = s => s, exampleOffer = () => '';
 const card = (h, c, a) => `<div class="card ${c}" ${a}>${h}</div>`, projectLink = (b, k) => '/p/' + k + '/', atAll = () => true;
@@ -62,7 +62,7 @@ def test_all_projects_f687(tmp: Path) -> None:
         return
     o = json.loads(r.stdout)
     f = o['first']
-    at = [f.find(x) for x in ('data-k="allbar"', 'Needs you', 'data-k="pneed:b"', 'data-k="pneed:a"', '[card b]', '[card a]', '[card c]')]
+    at = [f.find(x) for x in ('data-k="allbar"', 'Needs you', 'data-k="pneed:b"', 'data-k="pneed:a"', '[card b]', '[card a]', 'Others · 1')]  # F699: Gamma, off with nothing, folds under Others
     check(all(i >= 0 for i in at) and at == sorted(at), 'the bar, then Needs you per project, then the cards; most waiting first', at)
     check('2 runs up · 3 tasks running · usage session 40%, week 12%' in f and 'Pause all' in f and 'Stop all' in f, 'the bar: runs, tasks, usage, Pause all, Stop all', f)
     b = f.split('data-k="pneed:b"')[0].rsplit('<div class="card', 1)[-1] + f.split('data-k="pneed:b"')[1].split('<div class="card')[0]
