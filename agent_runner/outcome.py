@@ -62,8 +62,10 @@ def from_flags(result: str | None = None, skipped=(), by=(), leftover: str | Non
             'reproduced': reproduced or ''}
 
 
-def refusal(tid: str, result=None, skipped=(), by=(), filed=None, next=None, reproduced=None, prog='done') -> str | None:
-    """Why `done` refuses these outcome flags, with the exact fix; None when they are fine."""
+def refusal(tid: str, result=None, skipped=(), by=(), filed=None, next=None, reproduced=None, prog='done',
+            known=None, blocked=False) -> str | None:
+    """Why `done` refuses these outcome flags, with the exact fix; None when they are fine. `known` the plan's task
+    ids (None: not checked); `blocked` a `done --blocked`, which needs no --reproduced."""
     skipped, by = list(skipped or ()), list(by or ())
     if result is not None and result not in RESULT_FLAGS:
         fix = {'not possible': 'not-possible', 'check skipped': 'fixed --skipped-check "<check>" --by runner'}.get(
@@ -76,6 +78,9 @@ def refusal(tid: str, result=None, skipped=(), by=(), filed=None, next=None, rep
                 f'{len(by)} --by): e.g. --skipped-check "<check>" --by device. Nothing ticked.')
     if any(not ' '.join(s.split()) for s in skipped):
         return f'{prog}: --skipped-check names the check: --skipped-check "<the check>" --by device. Nothing ticked.'
+    if known is not None and (gone := [i for i in _ids(filed) if i not in known]):
+        return (f'{prog}: --filed {", ".join(gone)}: no such task in the plan. File the follow-up first with '
+                f'plan add <KIND> "<what is left>", then give its id. Nothing ticked.')
     if result == 'partial' and not _ids(filed) and not ' '.join((next or '').split()):
         return (f'{prog}: a partial result says what is left: --filed <the follow-up ids you filed with plan add> '
                 f'or --next "<the next idea>". Nothing ticked.')

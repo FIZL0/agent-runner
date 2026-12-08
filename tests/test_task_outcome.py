@@ -65,6 +65,13 @@ def test_refusals():
     has(R('B1', reproduced='maybe'), r'yes\|no', 'a bad --reproduced')
     has(R('F1', reproduced='no'), r'bug \(B\) task', '--reproduced only on a B task')
     eq(R('B1', reproduced='no'), None, '--reproduced no on a B task')
+    eq(R('B1'), None, 'a B task without --reproduced is fine (no claim either way)')
+    has(R('F1', 'partial', filed='K9', known={'K1'}), 'no such task in the plan', 'a --filed id not in the plan')
+    eq(R('F1', 'partial', filed='K1', known={'K1'}), None, 'a --filed id in the plan')
+    from agent_runner import brief
+    for flag in ('--result fixed|partial|not-possible', '--skipped-check', 'person|device|runner', '--leftover',
+                 '--filed', '--next', '--did'):
+        check(flag in brief.PROMPT, f'the brief names {flag}')
     from argparse import Namespace
     from agent_runner import done_refusals
     has(done_refusals.outcome_refusal(Namespace(id='F1', result='partial', skipped_check=[], by=[], filed=None,

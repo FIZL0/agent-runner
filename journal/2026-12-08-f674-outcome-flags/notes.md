@@ -12,8 +12,12 @@
   `done_refusals.outcome_refusal`. `goal_loop.py` text says `done --result fixed`.
 - Brief text and the bug brief ask for the flags.
 
-Decision: `--reproduced` on a non-B task is refused (the brief says it is for B tasks).
+Decision: `--reproduced` on a non-B task is refused (the brief says it is for B tasks). A B task without
+`--reproduced` is not refused: requiring it broke docs-only bug fixes (test_done_docs) and makes no claim either way.
+Review fixes: refusals run on `--blocked` too; `--filed` ids not in the plan are refused with the fix; the run
+page's by-hand card shows its checks as steps (need_detail.py one line); brief text test added.
+Kept `ANSWERS[1]` wording ("Queue the journal's next idea"): the stored option-tasks and the page match it.
 
-**Not verified**: the run page's rendering of the by-hand card's `checks` list: need_detail/page code was not
-changed, so the card shows its summary and the one answer; the per-check list shows in `detail` text only.
-Next: render `card()['checks']` on the run page's outcome card if it reads poorly.
+**Not verified**: the by-hand card on the live run page was not screenshotted (no landed by-hand item on this
+machine); the need_detail change is a one-line pass-through of the card's checks as steps.
+Next: none.

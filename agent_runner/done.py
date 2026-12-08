@@ -134,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     c = cfg()
     cwd = c.root
-    if not a.blocked and (why := outcome_refusal(a)):  # F674
+    if why := outcome_refusal(a, c):  # F674
         print(why, file=sys.stderr)
         return 2
     if why := until_refusal(a, c):  # F427b
