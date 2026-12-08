@@ -97,5 +97,24 @@ def test_caption_options_b1032(tmp: Path) -> None:
     eq(U.concept_page(bare)['options'], [], 'no captions: page headings are still no options')
 
 
+def test_concept_copy_by_url_b1040(tmp: Path) -> None:
+    """B1040: a CONCEPT item whose K id has no copy (filed from a chat with its run page link) frames the copy its
+    url points at, and its option rows carry that page's option names."""
+    fake_run(tmp)
+    d = S.C.notes('concepts', 'x').parent
+    d.mkdir(parents=True, exist_ok=True)
+    (d / 'chat1814aef45.html').write_text('<h1>Needs you</h1><h2>A · The old expand</h2><p>one</p>'
+                                          '<h2>B · Expand plus page (recommended)</h2><p>two</p><h2>C · Two columns</h2><p>three</p>',
+                                          encoding='utf-8')
+    (d / 'chat1814aef45.url').write_text('/concept/chat1814aef45\n', encoding='utf-8')
+    url = 'https://h.ts.net:8771/p/agent-runner/concept/chat1814aef45?t=x'
+    eq(U.concept_frame({'label': 'CONCEPT', 'id': 'F702', 'concept': 'K48', 'url': url}), 'concept/chat1814aef45',
+       'no K48 copy: the url\'s copy is framed')
+    rows, _ = U.needs_rows([('CONCEPT', 'F702', 'K48', f'waiting for your OK on {url}', url, 'T', False)], dt.datetime.now())
+    eq(rows[0].get('frame'), 'concept/chat1814aef45', 'the snapshot row frames it')
+    names = [r['name'] for r in rows[0].get('rows') or []]
+    check(len(names) == 3 and 'old expand' in names[0], 'the option rows carry names', rows[0])
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_caption_options_b1032), in_tmp(test_page_frame_any_label_b1018), in_tmp(test_concept_frame_f463), in_tmp(test_concept_opened_f197a)]))
+    raise SystemExit(report([in_tmp(test_concept_copy_by_url_b1040), in_tmp(test_caption_options_b1032), in_tmp(test_page_frame_any_label_b1018), in_tmp(test_concept_frame_f463), in_tmp(test_concept_opened_f197a)]))
