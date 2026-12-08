@@ -1025,10 +1025,31 @@ KINDS = {'B': 'bug: something that worked, or should, is broken', 'F': 'feature:
 # duplicate of another release. Other tasks run beside it, but their merges wait while it is busy
 # (`merge.hold_for_release`, F99); tagged `(alone)` a run starts no other task beside one (`sched.clash`)
 RELEASE = 'V'
-RELEASE_BRIEF = ('Release: bump the version where the project keeps it, per its versioning rules (agent-runner\'s: '
-                 'docs/SETUP.md#versions), move CHANGELOG.md\'s Unreleased entries under the new version heading, '
-                 'commit to main so the release workflow tags and publishes it. Check: the release workflow '
+# B1031: the brief names no agent-runner docs, as every project's release gets it (another project's agent went
+# looking for agent-runner's SETUP.md across the whole disk); `release_brief` adds them in agent-runner itself.
+RELEASE_BRIEF = ('Release: bump the version where the project keeps it, per the project\'s versioning rules (e.g. '
+                 'its README, CHANGELOG.md or AGENTS.md), move CHANGELOG.md\'s Unreleased entries under the new version '
+                 'heading, commit to main so the release workflow tags and publishes it. Check: the release workflow '
                  'passed (gh run list) and gh release view shows the new tag')
+OLD_RELEASE_BRIEF = ('Release: bump the version where the project keeps it, per its versioning rules (agent-runner\'s: '
+                     'docs/SETUP.md#versions), move CHANGELOG.md\'s Unreleased entries under the new version heading, '
+                     'commit to main so the release workflow tags and publishes it. Check: the release workflow '
+                     'passed (gh run list) and gh release view shows the new tag')  # before B1031, still queued
+OWN_VERSIONS = ' Versioning rules: docs/SETUP.md#versions.'  # agent-runner's own, added after the brief
+
+
+def release_brief(todo=None) -> str:
+    """The default release brief for the project whose task list is `todo`: RELEASE_BRIEF, plus where agent-runner's
+    versioning rules are when that project is agent-runner itself (B1031)."""
+    todo, _ = ensure(todo)
+    own = any((d / 'agent_runner' / 'plan.py').is_file() and (d / 'docs' / 'SETUP.md').is_file()
+              for d in Path(todo).resolve().parents)
+    return RELEASE_BRIEF + (OWN_VERSIONS if own else '')
+
+
+def default_brief(line: str) -> bool:
+    """Does the task line carry the default release brief, this version's or an older one (B1031)."""
+    return RELEASE_BRIEF in line or OLD_RELEASE_BRIEF in line
 
 
 def release(tid: str) -> bool:
@@ -1084,7 +1105,7 @@ def add_release(todo=None) -> str:
     everything ahead of it now (F435: not what is queued above it later), at the end of the leading section. Its id."""
     from agent_runner import release_ahead  # here: it imports this module
     todo, _ = ensure(todo)
-    tid = add(RELEASE, RELEASE_BRIEF + f' | after: {ALL}', 'bottom', todo=todo)
+    tid = add(RELEASE, release_brief(todo) + f' | after: {ALL}', 'bottom', todo=todo)
     release_ahead.record(tid, todo)
     return tid
 
@@ -1093,7 +1114,7 @@ def cut_release(tid: str = '', todo=None) -> str:
     """File a release that starts at once, as `plan add V --now` does (F195a, `[run] auto_release` by count): or,
     with `tid`, make that waiting release one (critical, at the top, no `after:`). Its id."""
     if not tid:
-        return add(RELEASE, RELEASE_BRIEF, pri='critical', todo=todo)
+        return add(RELEASE, release_brief(todo), pri='critical', todo=todo)
     todo, _ = ensure(todo)
     ls = list(lines(todo))
     i = _find(ls, tid)
@@ -1108,7 +1129,7 @@ def waiting_default(ls: list[str], ids, queued=()) -> str:
     and has the default brief, as `plan add V` with no text files it, or is one auto release `queued` (an older
     version's brief). '' for none."""
     return next((tid for _, box, tid, _, i in iter_tasks(ls) if tid in ids and box == ' '
-                 and (RELEASE_BRIEF in ls[i] or tid in queued) and fields(ls[i]).get('after') == [ALL]), '')
+                 and (default_brief(ls[i]) or tid in queued) and fields(ls[i]).get('after') == [ALL]), '')
 
 
 def kinds() -> tuple[dict[str, str], bool]:
@@ -3142,7 +3163,7 @@ def _p_add(a, x):
         print(why, file=sys.stderr)
         return 2
     if rel:
-        text = text or RELEASE_BRIEF
+        text = text or release_brief(x.todo)
         if pri != 'critical' and 'after' not in fields(text + keyed):  # F99
             keyed += f' | after: {ALL}'  # it waits for everything ahead of it
         if not where and not given:
