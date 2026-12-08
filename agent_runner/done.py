@@ -62,6 +62,7 @@ from agent_runner import asks, audit_fix, lessons_ask, plan, plansync, shared_to
 from agent_runner.config import cfg, finished_mark
 from agent_runner.done_docs import DOCS_SKIP, changed, docs_only  # noqa: F401  (moved; kept importable here)
 from agent_runner.done_refusals import artifact_refusal, concept_link_refusal, outcome_refusal, until_refusal  # noqa: F401
+from agent_runner.done_refusals import review_line, review_refusal
 from agent_runner.done_writeup import (journal_entry, journal_link, keep_page, keep_writeup,  # noqa: F401
                                        logged_writeup, writeup, writeup_file)
 from agent_runner.gitops import git, missing_remote, push, shared_branch, shared_name, shell
@@ -131,12 +132,19 @@ def main(argv: list[str] | None = None) -> int:
                          '"1 filed B12; 2-3 kept because <why>"')
     ap.add_argument('--changelog', metavar='LINE', default=None,
                     help='F683: the CHANGELOG.md line ("Added/Changed/Fixed: ..."); done writes it under Unreleased')
+    ap.add_argument('--review', metavar='OUTCOME', default=None,
+                    help='F675: how the spec review ended: nothing|skipped|fixed:<what>|filed:<IDs>')
     a = ap.parse_args(argv)
     c = cfg()
     cwd = c.root
     if why := outcome_refusal(a, c):  # F674
         print(why, file=sys.stderr)
         return 2
+    if why := review_refusal(a):  # F675
+        print(why, file=sys.stderr)
+        return 2
+    if a.review:  # F675: the line PR mode and History read, written by done
+        a.message = re.sub(r'(?m)^review:.*\n?', '', a.message).rstrip() + '\n\n' + review_line(a.review)
     if why := until_refusal(a, c):  # F427b
         print(why, file=sys.stderr)
         return 2

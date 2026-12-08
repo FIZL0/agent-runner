@@ -58,9 +58,9 @@ def test_prompt_on():
         has(p, r'Skip the review when the diff is under 50 changed lines', 'the skip rule, with the threshold')
         has(p, re.escape('no long-form brief (plan/tasks/F1.md)'), 'and the long-form exception')
         has(p, r'this task has none', 'F1 has no long form')
-        for line in ('`review: nothing`', '`review: fixed <what>`', '`review: filed <IDs>`',
-                     '`review: skipped (small)`'):
-            check(line in p, f'the commit line {line}', p)
+        for line in ('`--review nothing`', '`--review "fixed:<what>"`', '`--review filed:<IDs>`',
+                     '`--review skipped`'):
+            check(line in p, f'the done flag {line}', p)
         check(p.index('Spec review') < p.index('Project policies:'), 'before the policies')
         tools = R.lean()
         eq(tools[tools.index('--tools') + 1], 'Bash,Read,Edit,Write,Agent', 'lean: the Agent tool too')
@@ -122,7 +122,7 @@ def test_prompt_provider():
         p = R.prompt_for('F1', 1, 1, root, 'main', 'opus')
         has(p, re.escape(f'`{R.C.command} review F1 --base main`'), 'a Claude Code session runs the one-shot')
         check('subagent_type' not in p and 'Hand CHANGELOG' not in p, 'and writes its docs itself', p)
-        for line in ('`review: nothing`', 'Fix (a) and (c)', 'Skip the review'):
+        for line in ('`--review nothing`', 'Fix (a) and (c)', 'Skip the review'):
             check(line in p, f'it still says {line!r}')
 
 

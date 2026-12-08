@@ -457,9 +457,9 @@ if the extra is worth keeping, file it as a follow-up (`{runner} plan add <KIND>
 --files … --pri normal`), and file the same way anything broken outside this task's files or already broken \
 before it. Skip the review when the diff is under {min_lines} changed lines (`git diff --shortstat \
 {base}...HEAD`, insertions plus deletions) and the task has no long-form brief (plan/tasks/{tid}.md); {long}. \
-The commit message passed to `done` ends with exactly one line: `review: nothing`, `review: fixed <what>`, \
-`review: filed <IDs>` (with what was fixed too, if any: `review: fixed <what>; filed <IDs>`) or `review: \
-skipped (small)`."""
+Say how it ended with `done`'s flag: `--review nothing`, `--review "fixed:<what>"`, `--review filed:<IDs>` \
+(with what was fixed too, if any: `--review "fixed:<what>;filed:<IDs>"`) or `--review skipped` (small); `done` \
+refuses without it."""
 
 
 ONCE_REVIEW = """\
