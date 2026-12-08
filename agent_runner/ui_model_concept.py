@@ -158,7 +158,9 @@ def concept_frame(row: dict) -> str:
     if row.get('label') != 'CONCEPT':
         return decide_frame(row)
     k = row.get('concept') or row.get('id') or ''
-    return f'concept/{k}' if k and (row.get('copy') or concept_copy(k)) else ''
+    if k and (row.get('copy') or concept_copy(k)):
+        return f'concept/{k}'
+    return decide_frame(row)  # B1040: no copy under its K id: the copy its url (or words) points at
 
 
 PAGE_URL = re.compile(r'(?:https?://\S+|/concept/[A-Za-z]+\d+\w*)')

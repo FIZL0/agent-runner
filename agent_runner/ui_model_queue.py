@@ -606,9 +606,12 @@ def needs_rows(waiting, now: dt.datetime) -> tuple[list[dict], list[dict]]:
                 f'Not {w}: {how}' for w in ['this'] + ([x['id'] for x in xs] if len(xs) > 1 else [])
                 for how in ('reopen', 'drop')])
         needs[-1]['answers'] = need_answers(needs[-1])  # C33: both pages draw these
+        frame = concept_frame(needs[-1])
+        if label == 'CONCEPT' and not concepts[-1]['copy'] and frame.startswith('concept/'):
+            concepts[-1]['copy'] = concept_copy(frame.split('/', 1)[1])  # B1040: the copy its url points at
         if label == 'CONCEPT' and (os_ := concept_options(concepts[-1]['copy'])) and len(os_) == len(needs[-1]['answers']):
             needs[-1]['rows'] = [{'name': o['name'], 'line': o.get('line', ''), 'rec': o['rec']} for o in os_]  # F605
-        if frame := concept_frame(needs[-1]):
+        if frame:
             needs[-1]['frame'] = frame  # F463: its card shows the options page framed
     shown_ids = {c['concept'] or c['id'] for c in concepts} | {c['id'] for c in concepts}
     framed = {n['frame'].split('/', 1)[1] for n in needs if n['id'] in shown_ids and str(n.get('frame', '')).startswith('concept/')}
