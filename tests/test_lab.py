@@ -36,6 +36,8 @@ try:
     snap = json.loads(get(f'{base}/snapshot?t={lab.TOKEN}'))
     eq([s['task'] for s in snap['sessions'] if s.get('state') == 'running'], [s['task'] for s in running],
        "the snapshot is the fixture's")
+    eq((len(snap['needs']), len(snap['sessions']), len(snap['concepts'])),
+       (len(fx['needs']), len(fx['sessions']), len(fx['concepts'])), 'its Needs you, chats and concept too')
     eq(snap['page'], lab.W.PAGE_PRINT, 'the snapshot names the page served, so the page does not reload for it')
     frame = get(f'{base}/lab')
     for w in ('phone', 'tablet', 'wide'):

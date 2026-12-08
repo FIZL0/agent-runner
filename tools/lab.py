@@ -131,7 +131,7 @@ def make_fixture(out: Path = FIXTURE) -> Path:
     s = json.loads(json.dumps(W.run_snapshot(), default=str))
     now = int(time.time())
     q = s['queue'] or [{'id': 'F1', 'title': 'a task', 'files': []}]
-    s.update(up=True, slots=3, status=['run up: running'], machine='lab', at='2025-01-01 12:00:00')
+    s.update(up=True, slots=3, status=['run up: running'], machine='lab', at='2025-01-01 12:00:00', home={})
     s['run'] = {**s.get('run', {}), 'state': 'Running'} if isinstance(s.get('run'), dict) else s.get('run')
     slots = [{'name': f's{n}', 'task': t['id'], 'title': t['title'], 'minutes': 4 + 9 * n, 'state': 'running',
               'gate': '', 'files': t.get('files', []), 'link': '', 'terminal': f'./terminal/s{n}'}
