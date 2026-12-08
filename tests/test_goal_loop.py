@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory() as d:
     def tick_off(tid):
         todo.write_text(todo.read_text().replace(f'- [ ] **{tid}**', f'- [x] **{tid}**'))
 
-    g = goal.new_goal(d, 'I want this to be like Things 3, show me first')
+    g = goal.new_goal(d, '--review show I want this to be like Things 3')
     said = GL.tick(d, str(todo), str(done), add=add, log=lambda s: None)
     eq(said, ['goal G1: queued R1, queued R2, queued T3, queued R4'], 'parity steps queued')
     check('Goal G1: Goal parity' in todo.read_text(), 'tasks name their goal')

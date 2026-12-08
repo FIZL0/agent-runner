@@ -89,9 +89,9 @@ def test_answers():
     head = (f'- [ ] **F9** (follow-up, normal) Control session 5 asked the person: "{Q}" Carry on from their answer (x). '
             f'{O.ROUTE}')
     yes = head + f' — your answer (DECIDE {Q}): '
-    for said in ('Yes, all', 'Only one', 'ok, go', 'Yes — your answer (BLOCKED Log in): Done'):
+    for said in ('Yes, all', 'Only one', 'Yes, all — your answer (BLOCKED Log in): Done'):
         check(O.allowed(yes + said, 'iFizBox'), f'allowed: {said}')
-    for said in ('No', 'no, leave it', "Don't", 'Not now', 'done', 'Wait', 'Let me think', 'Keep it here', f'Yes — your answer (DECIDE {Q}): No',
+    for said in ('No', 'no, leave it', "Don't", 'Not now', 'done', 'Wait', 'Let me think', 'Keep it here', 'ok, go', 'Yes', f'Yes — your answer (DECIDE {Q}): No',
                  f'Yes — you said, on DECIDE {Q}: do this instead: nothing'):
         check(not O.allowed(yes + said, 'iFizBox'), f'refused: {said}')
     check(not O.allowed(head, 'iFizBox'), 'no answer')

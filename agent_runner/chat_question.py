@@ -171,7 +171,8 @@ RESTATED = 0.5  # B1015: this share of a new question's words in the question ju
 
 def _about_answers(parts: list[list], d: dict, bare: bool) -> bool:
     """B1019: does the person's message `d`, typed as 'About your question …', answer the question open in `parts`
-    (`ask`'s)? Its words after the prompt name an option or say yes or no first; a question back is no answer."""
+    (`ask`'s)? Its words after the prompt name an option (F676: no yes or no words are read); a question back is no
+    answer."""
     from agent_runner.control import message_text
     a = None
     for p in parts:
@@ -182,7 +183,7 @@ def _about_answers(parts: list[list], d: dict, bare: bool) -> bool:
     if not (a and said) or said.endswith('?'):
         return False
     low, names = said.lower(), [str(o.get('name') or '').strip().lower() for o in a.get('options') or []]
-    return bool(YES_NO.match(low)) or any(n and (low.startswith(n) or len(low) >= 4 and n.startswith(low)) for n in names)
+    return any(n and (low.startswith(n) or len(low) >= 4 and n.startswith(low)) for n in names)
 
 
 def restates(rows, a: dict) -> bool:
@@ -417,24 +418,18 @@ def drop_need(chat: str = '', id: str = '') -> dict:  # noqa: A002 - the page's 
     return {'ok': True, 'code': 0, 'out': f'dropped {chat} question', 'argv': []}
 
 
-YES_NO = re.compile(r"^\W*(yes|yeah|yep|no|nope|ok|okay|sure|go|do it|agreed|fine|recommended|either|neither|both)\b", re.I)
 
 
 def answers(a: dict, text: str) -> bool:
-    """B965: does a person's message `text` answer question `a` (`ask_of`)? It names one of its options, says yes or
-    no (or go, ok…) first, or names the question as the one it answers (`answer_to`)."""
+    """B965: does a person's message `text` answer question `a` (`ask_of`)? It
+    (F676) names the question as the one it answers (`answer_to`, the answer passed by command) or names one of its
+    options; no yes/no word list and no guess from its other words: such a reply leaves the question waiting."""
     t = (text or '').strip()
     if (n := answer_to(t)) is not None:
         return re.sub(r'\s*\[[^\]]*\]$', '', n).strip() == a['question'].strip()
     low = t.lower()
-    if YES_NO.match(low):
-        return True
     names = [str(o.get('name') or '').strip().lower() for o in a.get('options') or []]
-    if any(n and re.search(r'(?<!\w)' + re.escape(n) + r'(?!\w)', low) for n in names):
-        return True
-    # B1019: an answer in words of its own about the question's subject ('check them on the work windows machine'); a
-    # question back ('why?') is no answer
-    return not low.endswith('?') and overlap(words(low), words(a['question'] + ' ' + ' '.join(names))) > 0
+    return any(n and re.search(r'(?<!\w)' + re.escape(n) + r'(?!\w)', low) for n in names)
 
 
 def passed_by(rows, bare: bool = True) -> list[dict]:
