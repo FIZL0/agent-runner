@@ -27,6 +27,20 @@ def until_refusal(a, c) -> str | None:
     return None
 
 
+def outcome_refusal(a, c=None) -> str | None:
+    """F674: why `done` refuses its outcome flags (--result, --skipped-check/--by, --filed/--next, --reproduced)."""
+    from agent_runner import outcome
+    known = None
+    if c is not None and getattr(a, 'filed', None):
+        try:
+            known = set(plan.titles(c.done, c.todo, width=200))
+        except (OSError, SystemExit, AttributeError):
+            known = None
+    return outcome.refusal(a.id, getattr(a, 'result', None), getattr(a, 'skipped_check', None) or [],
+                           getattr(a, 'by', None) or [], getattr(a, 'filed', None), getattr(a, 'next', None),
+                           getattr(a, 'reproduced', None), _prog(), known, bool(getattr(a, 'blocked', None)))
+
+
 def artifact_refusal(a) -> str | None:
     """Why `done` refuses these arguments, or None: a concept task finishes only with the page it published."""
     if a.artifact and not re.match(r'https?://\S+$', a.artifact) and a.artifact != f'/concept/{a.id}':  # F406e: local page

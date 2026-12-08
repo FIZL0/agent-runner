@@ -1,12 +1,14 @@
 """F570: a task's outcome on `done`, so a task that ends partial, not possible or with a skipped check does not close
 silently as done.
 
-The agent says it with a `result:` line (fixed / partial / not possible / check skipped: <check>) and, for state it
-left behind (a device keeps an experiment build), a `leftover:` line, in the done commit message or as
-`done --result ... --leftover ...`. Any result other than fixed, each unmet check and any leftover keep
-<notes>/outcome/ID.json; once the task lands Needs you lists the item `outcome-ID` (label OUTCOME): what the task
-asked, the journal's first lines and where the journal is, and three answers stored as option-tasks (`option_tasks`):
-Accept as is / Queue the journal's next idea / Drop the bug. `plan confirm outcome-ID` closes it; `plan shelve` hides it.
+F674: the agent says it with `done`'s flags only, never with lines in the commit message: `--result
+fixed|partial|not-possible`, `--skipped-check "<check>" --by person|device|runner` (repeatable, in pairs),
+`--leftover`, `--filed IDS`, `--next "<idea>"`, `--did "<one line>"` and, on a bug (B) task, `--reproduced yes|no`.
+Anything but fixed, a check the runner could have run and any leftover keep <notes>/outcome/ID.json; once the task
+lands Needs you lists the item `outcome-ID` (label OUTCOME): what the task asked, the journal's first lines and where
+the journal is, and three answers stored as option-tasks (`option_tasks`): Accept as is / Queue the next idea / Drop
+the bug. Checks `--by person|device` go to one 'Try these by hand' list (`outcome-by-hand`), not one card each.
+`plan confirm outcome-ID` closes an item; `plan shelve` hides it.
 """
 from __future__ import annotations
 
@@ -22,7 +24,13 @@ from agent_runner import state as S
 LABEL = 'OUTCOME'
 PREFIX = 'outcome-'
 RESULTS = ('fixed', 'partial', 'not possible', 'check skipped')
+RESULT_FLAGS = ('fixed', 'partial', 'not-possible')
+BY = ('person', 'device', 'runner')
+REPRODUCED = ('yes', 'no')
 ANSWERS = ('Accept as is', "Queue the journal's next idea", 'Drop the bug')
+HAND = 'by-hand'  # the one 'Try these by hand' list: outcome-by-hand
+HAND_TITLE = 'Try these by hand'
+HAND_ANSWER = 'Tried them all'
 EXCERPT = 6
 
 
@@ -35,44 +43,56 @@ def task_of(oid: str) -> str:
     return tid if re.fullmatch(r'\w[\w.-]*', tid) else ''
 
 
-def _lines(message: str, key: str) -> list[str]:
-    return [m.group(1).strip() for l in (message or '').splitlines()
-            if (m := re.match(rf'\s*{key}\s*:\s*(.+)$', l, re.I)) and m.group(1).strip()]
+def _ids(s) -> list[str]:
+    return [i for i in re.split(r'[,\s]+', s or '') if i]
 
 
-def parse(message: str = '', result: str | None = None, leftover: str | None = None) -> dict:
-    """{'result', 'checks' (unmet checks), 'leftover'} from the commit message's lines, `result`/`leftover` first.
-    No result line at all reads as fixed."""
-    results = [result] if result else _lines(message, 'result')
-    left = [leftover] if leftover else _lines(message, 'leftover')
-    out, checks = 'fixed', []
-    for r in results:
-        r = ' '.join(r.split())
-        low = r.lower()
-        if low.startswith('check skipped'):
-            checks.append(r.split(':', 1)[1].strip() if ':' in r else '')
-            out = out if out != 'fixed' else 'check skipped'
-        elif low != 'fixed':
-            out = r if out in ('fixed', 'check skipped') else out
-    return {'result': out, 'checks': [c for c in checks if c] or ([''] if out == 'check skipped' else []),
-            'leftover': '; '.join(' '.join(l.split()) for l in left)}
+def from_flags(result: str | None = None, skipped=(), by=(), leftover: str | None = None, filed: str | None = None,
+               next: str | None = None, did: str | None = None, reproduced: str | None = None) -> dict:
+    """The outcome from `done`'s flags (check them first with `refusal`): {'result', 'checks' (skipped checks the
+    runner could run), 'by_hand' (checks for a person or a device), 'leftover', 'filed', 'next', 'did',
+    'reproduced'}. No --result reads as fixed."""
+    res = 'not possible' if (result or 'fixed') == 'not-possible' else (result or 'fixed')
+    checks = [' '.join(ch.split()) for ch, b in zip(skipped or (), by or ()) if b == 'runner']
+    hand = [' '.join(ch.split()) for ch, b in zip(skipped or (), by or ()) if b in ('person', 'device')]
+    if res == 'fixed' and checks:
+        res = 'check skipped'
+    return {'result': res, 'checks': checks, 'by_hand': hand, 'leftover': ' '.join((leftover or '').split()),
+            'filed': _ids(filed), 'next': ' '.join((next or '').split()), 'did': ' '.join((did or '').split()),
+            'reproduced': reproduced or ''}
+
+
+def refusal(tid: str, result=None, skipped=(), by=(), filed=None, next=None, reproduced=None, prog='done',
+            known=None, blocked=False) -> str | None:
+    """Why `done` refuses these outcome flags, with the exact fix; None when they are fine. `known` the plan's task
+    ids (None: not checked); `blocked` a `done --blocked`, which needs no --reproduced."""
+    skipped, by = list(skipped or ()), list(by or ())
+    if result is not None and result not in RESULT_FLAGS:
+        fix = {'not possible': 'not-possible', 'check skipped': 'fixed --skipped-check "<check>" --by runner'}.get(
+            ' '.join(result.lower().split()), '|'.join(RESULT_FLAGS))
+        return f'{prog}: --result takes {"|".join(RESULT_FLAGS)}, not {result!r}: use --result {fix}. Nothing ticked.'
+    if bad := [b for b in by if b not in BY]:
+        return f'{prog}: --by takes {"|".join(BY)}, not {bad[0]!r}. Nothing ticked.'
+    if len(skipped) != len(by):
+        return (f'{prog}: each --skipped-check needs its own --by {"|".join(BY)} (got {len(skipped)} --skipped-check, '
+                f'{len(by)} --by): e.g. --skipped-check "<check>" --by device. Nothing ticked.')
+    if any(not ' '.join(s.split()) for s in skipped):
+        return f'{prog}: --skipped-check names the check: --skipped-check "<the check>" --by device. Nothing ticked.'
+    if known is not None and (gone := [i for i in _ids(filed) if i not in known]):
+        return (f'{prog}: --filed {", ".join(gone)}: no such task in the plan. File the follow-up first with '
+                f'plan add <KIND> "<what is left>", then give its id. Nothing ticked.')
+    if result == 'partial' and not _ids(filed) and not ' '.join((next or '').split()):
+        return (f'{prog}: a partial result says what is left: --filed <the follow-up ids you filed with plan add> '
+                f'or --next "<the next idea>". Nothing ticked.')
+    if reproduced is not None and reproduced not in REPRODUCED:
+        return f'{prog}: --reproduced takes yes|no, not {reproduced!r}. Nothing ticked.'
+    if reproduced is not None and not is_bug(tid):
+        return f'{prog}: --reproduced is for a bug (B) task; {tid} is not one: leave it out. Nothing ticked.'
+    return None
 
 
 def needs_person(o: dict) -> bool:
     return bool(o.get('result', 'fixed').lower() != 'fixed' or o.get('checks') or o.get('leftover'))
-
-
-def next_idea(journal: str) -> str:
-    """The journal's next idea: a 'Next: ...' line, else the first item under a heading that says next."""
-    lines = (journal or '').splitlines()
-    for i, l in enumerate(lines):
-        if m := re.match(r'\s*[-*]?\s*\**next(?: idea| step| try)?\**\s*:\s*\**\s*(.+)$', l, re.I):
-            return m.group(1).strip()
-        if re.match(r'\s*(#+|\*\*)\s*next\b', l, re.I):
-            for n in lines[i + 1:]:
-                if n.strip():
-                    return re.sub(r'^\s*[-*\d.]+\s*', '', n).strip()
-    return ''
 
 
 def _file(c, tid: str) -> Path:
@@ -104,7 +124,7 @@ def keep(c, tid: str, o: dict, title: str = '', journal: str = '', link: str = '
         return None
     title = title or tid
     excerpt = [l for l in (journal or '').splitlines() if l.strip()][:EXCERPT]
-    idea = next_idea(journal)
+    idea = o.get('next') or ''
     kind = re.match(r'[A-Z]+', tid)
     kind = kind.group(0) if kind and kind.group(0) in ('B', 'F', 'C', 'T', 'D') else 'B'
     text = f'Next try at {title} ({tid}): ' + (idea or f'another way, after it ended {o["result"]}')
@@ -136,8 +156,36 @@ def _read(c, tid: str) -> dict:
     return d if isinstance(d, dict) else {}
 
 
+def keep_by_hand(c, tid: str, checks: list[str], title: str = '') -> None:
+    """F674: add `tid`'s by-hand checks (--by person|device) to the one 'Try these by hand' list."""
+    if not checks:
+        return
+    r = _read(c, HAND) or {'items': {}, 'shelved': False}
+    r.setdefault('items', {})[tid] = {'title': title or tid, 'checks': list(checks), 'at': time.time()}
+    _file(c, HAND).write_text(json.dumps(r), encoding='utf-8')
+
+
+def by_hand(c, done=None) -> list[tuple[str, str, str]]:
+    """The 'Try these by hand' list: (task id, its title, the check) for each landed task's by-hand check."""
+    items = (_read(c, HAND).get('items') or {})
+    if done is None:
+        try:
+            from agent_runner.ready import _ticked
+            done = _ticked(c)
+        except (OSError, SystemExit, AttributeError):
+            done = set()
+    return [(t, r.get('title') or t, ch) for t, r in items.items() if t in done for ch in r.get('checks') or []]
+
+
+def _hand_summary(rows) -> str:
+    return f'{len(rows)} check{"s" if len(rows) != 1 else ""} to try by hand'
+
+
 def detail(c, tid: str) -> str:
     """What the item says in full: what the task asked, its outcome, the journal's first lines and link."""
+    if tid == HAND:
+        rows = by_hand(c)
+        return '\n'.join([f'{HAND_TITLE}:'] + [f'  {t} {title}: {ch}' for t, title, ch in rows]) if rows else ''
     r = _read(c, tid)
     if not r:
         return ''
@@ -151,7 +199,7 @@ def detail(c, tid: str) -> str:
 
 
 def asks(c=None, all: bool = False) -> list[tuple]:
-    """The landed outcome items as Needs you items, in `ready.asks`'s shape."""
+    """The landed outcome items as Needs you items, in `ready.asks`'s shape, and the one 'Try these by hand' list."""
     c = c or S.C
     release_tick(c)
     try:
@@ -170,6 +218,11 @@ def asks(c=None, all: bool = False) -> list[tuple]:
         at = r.get('at') or 0
         out.append((LABEL, item_id(tid), '', summary(r), r.get('link') or '', titles.get(tid, r.get('asked') or tid),
                     bool(r.get('shelved')), dt.datetime.fromtimestamp(at).strftime('%Y-%m-%d %H:%M') if at else ''))
+    hand, rows = _read(c, HAND), by_hand(c, done)
+    if rows and (all or not hand.get('shelved')):
+        at = max((r.get('at') or 0) for r in (hand.get('items') or {}).values())
+        out.append((LABEL, item_id(HAND), '', _hand_summary(rows), '', HAND_TITLE, bool(hand.get('shelved')),
+                    dt.datetime.fromtimestamp(at).strftime('%Y-%m-%d %H:%M') if at else ''))
     return out
 
 
@@ -181,7 +234,8 @@ def _own(oid: str, c) -> str:
 
 
 def said(c, tid: str, r: dict | None = None) -> str:
-    """B941: what the agent said it did: its finished write-up (`run finish`'s line), else its done commit's subject."""
+    """B941: what the agent said it did: its finished write-up (`run finish`'s line), else `done --did`, else its done
+    commit's subject."""
     try:
         from agent_runner.done_writeup import logged_writeup, writeup_file
         f = writeup_file(c, tid)
@@ -189,12 +243,18 @@ def said(c, tid: str, r: dict | None = None) -> str:
     except (OSError, AttributeError):
         text = ''
     r = _read(c, tid) if r is None else r
-    return ' '.join((text or r.get('said') or '').split())
+    return ' '.join((text or r.get('did') or r.get('said') or '').split())
 
 
 def card(c, tid: str) -> dict:
-    """B941: what the run page's outcome card shows: the headline, the agent's line, the journal's next idea and the
-    answers ({} when no outcome waits)."""
+    """B941: what the run page's outcome card shows: the headline, the agent's line, the next idea and the
+    answers ({} when no outcome waits). F674: the by-hand list's card lists its checks."""
+    if tid == HAND:
+        rows = by_hand(c)
+        if not rows:
+            return {}
+        return {'summary': _hand_summary(rows), 'said': '', 'idea': '', 'options': [HAND_ANSWER],
+                'checks': [f'{title} ({t}): {ch}' for t, title, ch in rows]}
     r = _read(c, tid)
     if not r:
         return {}
@@ -203,10 +263,15 @@ def card(c, tid: str) -> dict:
 
 def close(oid: str, c=None, answer: str = '') -> str:
     """Accept as is (or Drop the bug): the item closes, its option-tasks with it. B941: `answer` the journal's next
-    idea queues its stored task first."""
+    idea queues its stored task first. F674: closing the by-hand list clears the landed checks on it."""
     c = c or S.C
     tid = _own(oid, c)
     r = _read(c, tid)
+    if tid == HAND:
+        landed = {t for t, _, _ in by_hand(c)}
+        r['items'] = {t: v for t, v in (r.get('items') or {}).items() if t not in landed}
+        _file(c, HAND).write_text(json.dumps(r), encoding='utf-8')
+        return f'{oid}: closed; its checks are tried'
     queued = []
     if answer.strip().casefold() == ANSWERS[1].casefold():
         try:
@@ -235,36 +300,49 @@ def shelve(oid: str, on: bool = True, c=None) -> str:
     return oid
 
 
-def on_done(c, tid: str, message: str, result: str | None = None, leftover: str | None = None) -> str:
-    """`done`'s hook: read the outcome, keep its item when it needs a person; the line to print, '' for fixed."""
-    o = parse(message, result, leftover)
+def on_done(c, tid: str, message: str = '', o: dict | None = None) -> str:
+    """`done`'s hook: `o` the outcome from its flags (`from_flags`); keep its item when it needs a person, and its
+    by-hand checks on the one list; the line to print, '' for fixed. `message` gives only the card's fallback line."""
+    o = dict(o or from_flags())
+    title = tid
+    try:
+        title = P.titles(c.done, c.todo, width=200).get(tid, tid)
+    except (OSError, SystemExit, AttributeError):
+        pass
     if is_release(tid):  # B942: the runner checks the release after the merge; the agent's skip asks nothing
         o, _ = split_release_checks(tid, o)
         try:
-            pend_release(c, tid, P.titles(c.done, c.todo, width=200).get(tid, tid))
+            pend_release(c, tid, title)
         except (OSError, SystemExit, AttributeError):
             pass
-    if is_bug(tid) and o['result'] in ('fixed', 'check skipped'):  # F648: a bug fix never shown failing first asks
+    if is_bug(tid) and o.get('reproduced') == 'no' and o['result'] in ('fixed', 'check skipped'):  # F648
+        o['result'] = NOT_REPRODUCED
+    said_hand = ''
+    if o.get('by_hand'):
         try:
-            from agent_runner.done_writeup import journal_entry
-            jr = journal_entry(c, tid)
+            keep_by_hand(c, tid, o['by_hand'], title)
+            said_hand = f'{len(o["by_hand"])} by-hand check(s) go on {item_id(HAND)} once {tid} lands'
         except (OSError, AttributeError):
-            jr = ''
-        if not_reproduced(message, jr):
-            o['result'] = NOT_REPRODUCED
+            pass
     if not needs_person(o):
-        return ''
-    why = history_only(c, tid, o, message)
+        if said_hand:
+            try:
+                c.notes('outcome-history', f'{tid}.json').write_text(
+                    json.dumps({**o, 'why': f'its by-hand checks are on the {HAND_TITLE.lower()} list',
+                                'at': time.time()}), encoding='utf-8')
+            except (OSError, AttributeError):
+                pass
+        return said_hand
+    why = history_only(c, tid, o)
     if why:
         try:
             c.notes('outcome-history', f'{tid}.json').write_text(
                 json.dumps({**o, 'why': why, 'at': time.time()}), encoding='utf-8')
         except (OSError, AttributeError):
             pass
-        return f'{tid} {summary(o)}: {why}; kept in its history, not under Needs you'
-    title, files, link, journal = tid, [], '', ''
+        return '; '.join(x for x in (f'{tid} {summary(o)}: {why}; kept in its history, not under Needs you', said_hand) if x)
+    files, link, journal = [], '', ''
     try:
-        title = P.titles(c.done, c.todo, width=200).get(tid, tid)
         line = next((l for p in (c.done, c.todo) for l in Path(p).read_text(encoding='utf-8').splitlines()
                      if (m := P.ITEM.match(l)) and m.group(3).rstrip('.') == tid), '')
         files = P.files_on_line(line)
@@ -277,42 +355,24 @@ def on_done(c, tid: str, message: str, result: str | None = None, leftover: str 
             link = str(c.journal)
     except (OSError, AttributeError):
         pass
-    subject = (message or '').strip().partition('\n')[0]
+    subject = o.get('did') or (message or '').strip().partition('\n')[0]
     subject = re.sub(rf'^\s*{re.escape(tid)}\b[:\s]*', '', subject).strip()
     keep(c, tid, o, title, journal, link, files, said=subject)
-    return f'{item_id(tid)} lists under Needs you once {tid} lands: {summary(o)}'
+    return '; '.join(x for x in (f'{item_id(tid)} lists under Needs you once {tid} lands: {summary(o)}', said_hand) if x)
 
 
-# --- F648: a bug (B) task whose bug was never reproduced asks the person to confirm the fix ---
+# --- F648: a bug (B) task whose bug was never reproduced asks the person to confirm the fix (F674: --reproduced no) ---
 NOT_REPRODUCED = 'not reproduced'
-_NOT_REPRO = re.compile(r"\b(?:not|never|couldn'?t|could not|cannot|can'?t|did not|didn'?t|unable to|failed to)"
-                        r"\s+(?:be\s+|get\s+(?:it\s+)?to\s+)?reproduc(?:e|ed|ing)\b"
-                        r"|\bno\s+(?:repro(?:duction)?|before/after)\b", re.I)
 
 
 def is_bug(tid: str) -> bool:
     return bool(re.match(r'B\d', tid or ''))
 
 
-def not_reproduced(message: str = '', journal: str = '') -> bool:
-    """The agent says the bug was never shown failing: a `reproduced: no` line or `result: not reproduced` in the
-    done message, or a journal line such as 'I did not reproduce it' / 'No before/after shot pair'."""
-    if any(re.match(r'(no|not|false|never)\b', v, re.I) for v in _lines(message, 'reproduced')):
-        return True
-    for line in (journal or '').splitlines():  # 'cannot reproduce after the fix' is the proof, not a miss
-        if _NOT_REPRO.search(line) and not re.search(r'\b(after|with) the fix\b|\bany ?more\b|\bfixed\b', line, re.I):
-            return True
-    return False
-
-
-# --- B954: a partial with a filed follow-up, or a skipped by-hand device check, goes to the task's history ---
-_BY_HAND = re.compile(r'by hand|on (?:a|the|my) (?:real )?(?:device|phone)|iphone|ipad|android|physical device', re.I)
-_TID = re.compile(r'\b[A-Z]{1,2}\d+[a-z]?\b')
-
-
-def follow_ups(c, tid: str, message: str = '') -> list[str]:
-    """Tasks filed for what `tid` left undone: ids on the done message's 'filed'/'follow-up' lines that are in the
-    plan, and plan items split from `tid` (tid + letter) or marked follow-up naming `tid`."""
+# --- B954: a partial with a filed follow-up goes to the task's history ---
+def follow_ups(c, tid: str, filed=()) -> list[str]:
+    """Tasks filed for what `tid` left undone: the `--filed` ids that are in the plan, and plan items split from `tid`
+    (tid + letter) or marked follow-up naming `tid`."""
     lines = []
     for p in (getattr(c, 'todo', None), getattr(c, 'done', None)):
         try:
@@ -320,10 +380,7 @@ def follow_ups(c, tid: str, message: str = '') -> list[str]:
         except (OSError, TypeError):
             pass
     ids = {m.group(3).rstrip('.'): l for l in lines if (m := P.ITEM.match(l))}
-    out = []
-    for l in (message or '').splitlines():
-        if re.search(r'filed|follow-?up', l, re.I):
-            out += [i for i in _TID.findall(l) if i != tid and i in ids]
+    out = [i for i in filed or () if i != tid and i in ids]
     for i, l in ids.items():
         if i != tid and (re.fullmatch(re.escape(tid) + r'[a-z]', i) and l.lstrip().startswith('- [ ]')
                          or (re.search(r'follow-?up', l, re.I) and re.search(rf'\b{re.escape(tid)}\b', l.split('**', 2)[-1]))):
@@ -331,23 +388,15 @@ def follow_ups(c, tid: str, message: str = '') -> list[str]:
     return list(dict.fromkeys(out))
 
 
-def history_only(c, tid: str, o: dict, message: str = '') -> str:
-    """Why `tid`'s outcome needs no person ('' when it does): its undone work has a follow-up task, or every skipped
-    check is a by-hand device check. A leftover always asks."""
-    if o.get('leftover'):
-        return ''
-    checks = [x for x in o.get('checks') or [] if x]
-    hand = bool(checks) and all(_BY_HAND.search(x) for x in checks) and len(checks) == len(o.get('checks') or [])
-    if o.get('result') == 'check skipped':
-        return 'the skipped check is a by-hand device check' if hand else ''
-    if checks and not hand:
+def history_only(c, tid: str, o: dict) -> str:
+    """Why `tid`'s outcome needs no person ('' when it does): a partial whose undone work has a follow-up task, and no
+    skipped runner check. A leftover always asks."""
+    if o.get('leftover') or o.get('checks'):
         return ''
     if o.get('result') == 'partial':
-        f = follow_ups(c, tid, message)
+        f = follow_ups(c, tid, o.get('filed') or ())
         if f:
             return f'the rest is filed as {", ".join(f)}'
-        miss = _lines(message, 'missing')
-        return f'missing: {miss[0]}' if miss else ''
     return ''
 
 

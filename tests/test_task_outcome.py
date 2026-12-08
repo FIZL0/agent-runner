@@ -30,14 +30,52 @@ class Conf:
         return p
 
 
-def test_parse():
-    eq(outcome.parse('B1 x\n\nreview: nothing')['result'], 'fixed', 'no result line reads as fixed')
-    o = outcome.parse('B1 x\nresult: check skipped: Chromium screenshot\nleftover: phone keeps the build')
-    eq(o['checks'], ['Chromium screenshot'], 'a skipped check is named')
-    eq(o['leftover'], 'phone keeps the build', 'leftover read')
-    check(outcome.needs_person(o), 'a skipped check asks the person')
-    eq(outcome.parse('x', result='not possible')['result'], 'not possible', '--result wins')
-    check(not outcome.needs_person(outcome.parse('result: fixed')), 'fixed asks nothing')
+F = outcome.from_flags
+
+
+def test_flags():
+    """F674: the outcome reads only done's flags."""
+    eq(F()['result'], 'fixed', 'no --result reads as fixed')
+    o = F(skipped=['Chromium screenshot'], by=['runner'], leftover='phone keeps the build')
+    eq((o['result'], o['checks']), ('check skipped', ['Chromium screenshot']), 'a runner check is named')
+    eq(o['leftover'], 'phone keeps the build', '--leftover read')
+    check(outcome.needs_person(o), 'a skipped runner check asks the person')
+    eq(F('not-possible')['result'], 'not possible', '--result not-possible')
+    o = F('partial', filed='K1, K2', next='try X', did='did Y')
+    eq((o['filed'], o['next'], o['did']), (['K1', 'K2'], 'try X', 'did Y'), '--filed, --next, --did')
+    o = F(skipped=['tap it', 'look'], by=['device', 'person'])
+    eq((o['result'], o['checks'], o['by_hand']), ('fixed', [], ['tap it', 'look']), 'by-hand checks: no card')
+    check(not outcome.needs_person(F('fixed')), 'fixed asks nothing')
+    eq(F(reproduced='no')['reproduced'], 'no', '--reproduced read')
+    eq(F(result=None, skipped=[], by=[])['checks'], [], 'commit-message lines are not read at all')
+
+
+def test_refusals():
+    R = outcome.refusal
+    eq(R('F1', 'fixed'), None, 'fixed is fine')
+    eq(R('F1', 'partial', filed='K3'), None, 'partial with --filed')
+    eq(R('F1', 'partial', next='try X'), None, 'partial with --next')
+    has(R('F1', 'partial'), '--filed', 'a partial with neither is refused, naming the fix')
+    has(R('F1', 'not possible'), '--result not-possible', 'a bad value names the right one')
+    has(R('F1', 'check skipped'), '--skipped-check', 'check skipped points to --skipped-check')
+    has(R('F1', 'done'), r'fixed\|partial\|not-possible', 'an unknown value lists the values')
+    has(R('F1', skipped=['x'], by=[]), 'its own --by', 'a check without --by')
+    has(R('F1', skipped=['x'], by=['robot']), r'person\|device\|runner', 'a bad --by')
+    has(R('F1', skipped=[' '], by=['device']), 'names the check', 'an empty check')
+    has(R('B1', reproduced='maybe'), r'yes\|no', 'a bad --reproduced')
+    has(R('F1', reproduced='no'), r'bug \(B\) task', '--reproduced only on a B task')
+    eq(R('B1', reproduced='no'), None, '--reproduced no on a B task')
+    eq(R('B1'), None, 'a B task without --reproduced is fine (no claim either way)')
+    has(R('F1', 'partial', filed='K9', known={'K1'}), 'no such task in the plan', 'a --filed id not in the plan')
+    eq(R('F1', 'partial', filed='K1', known={'K1'}), None, 'a --filed id in the plan')
+    from agent_runner import brief
+    for flag in ('--result fixed|partial|not-possible', '--skipped-check', 'person|device|runner', '--leftover',
+                 '--filed', '--next', '--did'):
+        check(flag in brief.PROMPT, f'the brief names {flag}')
+    from argparse import Namespace
+    from agent_runner import done_refusals
+    has(done_refusals.outcome_refusal(Namespace(id='F1', result='partial', skipped_check=[], by=[], filed=None,
+                                                next=None, reproduced=None)), 'Nothing ticked', 'done refuses it')
 
 
 def test_items():
@@ -47,8 +85,9 @@ def test_items():
         old = ot._dir
         ot._dir = lambda root=None: c.notes('option-tasks', 'x').parent
         try:
-            eq(outcome.on_done(c, 'B9', 'B9 done\nresult: fixed'), '', 'a fixed task says nothing')
-            said = outcome.on_done(c, 'B523', 'B523 no way found, keep Choose\nresult: not possible')
+            eq(outcome.on_done(c, 'B9', 'B9 done', F('fixed')), '', 'a fixed task says nothing')
+            said = outcome.on_done(c, 'B523', 'B523 no way found, keep Choose',
+                                   F('not-possible', next='try the share sheet instead'))
             has(said, 'outcome-B523', 'done names the item')
             rows = outcome.asks(c)
             eq([r[1] for r in rows], ['outcome-B523'], 'only the not-possible task is under Needs you')
@@ -60,7 +99,7 @@ def test_items():
             opts = option_tasks.stored(r['question'])
             eq(sorted(opts), sorted(outcome.ANSWERS), 'the three options are stored')
             q = opts["Queue the journal's next idea"]
-            has(q[0][1], 'share sheet', "the queue-able option carries the journal's next idea")
+            has(q[0][1], 'share sheet', "the queue-able option carries --next")
             has(q[0][1], 'files: app.py', 'and the task\'s files')
             outcome.close('outcome-B523', c)
             eq(outcome.asks(c), [], 'accept as is closes it')
@@ -75,7 +114,7 @@ def test_keep_without_state():
         c = Conf(Path(t))
         old, state.C = state.C, None
         try:
-            outcome.on_done(c, 'B523', 'B523 no way\nresult: not possible')
+            outcome.on_done(c, 'B523', 'B523 no way', F('not-possible'))
             r = json.loads(c.notes('outcome', 'B523.json').read_text())
             root = c.notes('option-tasks', 'x').parent
             eq(len(option_tasks.stored(r['question'], root=root)), 3, 'options stored under c notes')
@@ -93,7 +132,8 @@ def test_card():
         old = ot._dir
         ot._dir = lambda root=None: c.notes('option-tasks', 'x').parent
         try:
-            outcome.on_done(c, 'B523', 'B523 added a test, missing row not reproduced\nresult: partial')
+            outcome.on_done(c, 'B523', 'B523 subject unused', F('partial', next='try the share sheet',
+                                                                  did='added a test, missing row not reproduced'))
             k = outcome.card(c, 'B523')
             eq(k['summary'], 'Ended partial', 'the headline')
             eq(k['said'], 'added a test, missing row not reproduced', 'the commit subject when no write-up is kept')
@@ -127,10 +167,10 @@ def test_release():
     with tempfile.TemporaryDirectory() as d:
         c = Conf(Path(d))
         c.done.write_text(c.done.read_text() + '- [x] **V7** Release 1.2.0\n- [x] **V8** Release 1.3.0\n', encoding='utf-8')
-        msg = 'V7 release\nresult: check skipped: release workflow and gh release view'
-        eq(outcome.on_done(c, 'V7', msg), '', 'a release task files no card for the post-merge check')
+        o = F(skipped=['release workflow and gh release view'], by=['runner'])
+        eq(outcome.on_done(c, 'V7', 'V7 release', o), '', 'a release task files no card for the post-merge check')
         eq(outcome.card(c, 'V7'), {}, 'no outcome card for V7')
-        outcome.on_done(c, 'V8', 'V8 release\nresult: fixed')
+        outcome.on_done(c, 'V8', 'V8 release', F('fixed'))
         added = []
         res = {'V7': ('ok', ''), 'V8': ('failed', 'Release failed:\nError: tag exists')}
         orig = outcome.gh_release
@@ -154,20 +194,31 @@ def test_follow_up():
         c = Conf(Path(d))
         c.todo.write_text('# TODO\n- [ ] **K33** (follow-up) the rest of F598\n', encoding='utf-8')
         c.done.write_text(c.done.read_text() + '- [x] **F598** Thing\n- [x] **F586** Other\n', encoding='utf-8')
-        said = outcome.on_done(c, 'F598', 'F598 scoped\nresult: partial')
-        has(said, 'K33', 'a partial with a filed follow-up says so')
+        said = outcome.on_done(c, 'F598', 'F598 scoped', F('partial', next='more'))
+        has(said, 'K33', 'a partial with a follow-up in the plan says so')
         eq(outcome.card(c, 'F598'), {}, 'and raises no Needs you item')
         check(c.notes('outcome-history', 'F598.json').exists(), 'it is kept in the history')
-        outcome.on_done(c, 'F586', 'F586 scoped\nresult: partial')
-        check(outcome.card(c, 'F586'), 'a partial with nothing filed still asks')
-        has(outcome.on_done(c, 'B9', 'B9\nresult: check skipped: tap it on the iPhone by hand'), 'not under Needs you',
-            'a skipped by-hand check goes to the history')
-        eq(outcome.card(c, 'B9'), {}, 'no card for a by-hand check')
-        has(outcome.on_done(c, 'B523', 'B523\nresult: partial\nmissing: the second screen'), 'not under Needs you',
-            'a partial that notes what is missing goes to the history')
-        has(outcome.on_done(c, 'B523', 'B523\nresult: check skipped: visual regression run'), 'lists under Needs you',
-            'an automated skip still asks')
+        outcome.on_done(c, 'F586', 'F586 scoped', F('partial', next='the other half'))
+        check(outcome.card(c, 'F586'), 'a partial with only --next still asks')
+        c.todo.write_text(c.todo.read_text() + '- [ ] **T40** something\n', encoding='utf-8')
+        has(outcome.on_done(c, 'F586', 'F586', F('partial', filed='T40')), 'filed as T40', '--filed goes to history')
+        has(outcome.on_done(c, 'B9', 'B9', F(skipped=['tap it on the iPhone'], by=['device'])), 'outcome-by-hand',
+            'a device check goes on the by-hand list')
+        eq(outcome.card(c, 'B9'), {}, 'no card of its own for a by-hand check')
+        outcome.on_done(c, 'B523', 'B523', F(skipped=['read the wording aloud'], by=['person']))
+        rows = [r for r in outcome.asks(c) if r[1] == 'outcome-by-hand']
+        eq(len(rows), 1, 'one Try these by hand item for both tasks')
+        eq((rows[0][3], rows[0][5]), ('2 checks to try by hand', 'Try these by hand'), 'its text')
+        k = outcome.card(c, 'by-hand')
+        eq(k['checks'], ['Fixed thing (B9): tap it on the iPhone', 'Choose button on the phone (B523): read the wording aloud'],
+           'the card lists every check')
+        has(outcome.detail(c, 'by-hand'), 'read the wording aloud', 'and its detail')
+        outcome.close('outcome-by-hand', c)
+        eq([r for r in outcome.asks(c) if r[1] == 'outcome-by-hand'], [], 'closing clears the list')
+        has(outcome.on_done(c, 'B523', 'B523', F(skipped=['visual regression run'], by=['runner'])),
+            'lists under Needs you', 'a runner check still asks')
 
 
 if __name__ == '__main__':
-    sys.exit(report([test_parse, test_items, test_keep_without_state, test_card, test_release, test_follow_up]))
+    sys.exit(report([test_flags, test_refusals, test_items, test_keep_without_state, test_card, test_release,
+                     test_follow_up]))
