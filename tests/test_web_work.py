@@ -20,12 +20,31 @@ def test_order() -> None:
     eq(at, sorted(at), 'in timeline order')
     check(body.index('controlsCard()') < body.index('<div class="worksecs">'), 'the run first')
     check("['plan','Work']" in NAVJS and "const NAV_TOP=['home','needs','plan','goals','concepts']" in NAVJS, 'F686: Work stands for Running now, Up next and Done in the sidebar')
-    check("const WORK_ELSEWHERE=['goals','scheduled','parked','landed']" in WORK and "const WORK_RAIL=['scheduled','landed','parked']" in WORK, 'F691: Goals has its own row; Scheduled, Done and On hold stand in the right-hand column')
+    check("const WORK_ELSEWHERE=['goals','scheduled','parked','landed']" in WORK and "const WORK_RAIL=['landed','needs','parked','scheduled']" in WORK, 'F696: Done, Needs you, On hold and Scheduled stand in the second row')
     adds = WORK[WORK.index('const workAddRow'):]
     adds = adds[:adds.index('\n')]
     check(all(s in adds for s in ('data-about="new"', 'data-about="newconcept"', 'data-watch="open"', 'data-goal="open"')), 'F691: the add row: Task, Concept, Watcher, Goal')
-    check("secs.filter(x=>x[0]===cur)" in body and 'last=land.slice(0,DONE_LAST)' in body and 'data-view="history">Show all done' in body,
-          'F686: one section at a time; Done shows the last three and a link to all')
+    check("k===cur?'':' workoff'" in body and "workList('landed'" in body and "workList('needs'" in body and "workList('parked'" in body,
+          'F696: every section drawn, the unpicked ones hidden on a phone; Done, Needs you and On hold are lists with Show all')
+
+
+def test_lists_f696() -> None:
+    """F696: a list shows 5 rows, Show all shows 15 in place, then the full list with a search; folds are kept."""
+    if not shutil.which('node'):
+        print('  (no node here: not run)')
+        return
+    m = WORK[WORK.index('const WORK_FEW'):WORK.index("document.addEventListener('click'")]
+    js = ("const S={};const esc=x=>String(x);" + m + "const rows=[...Array(20)].map((_,i)=>'<b>row'+i+'</b>');"
+          "const n=h=>(h.match(/class=\"workrow\"/g)||[]).length;const o=[];"
+          "o.push(n(workList('d',rows)),/Show all · 20/.test(workList('d',rows)));S.workMore={d:1};"
+          "o.push(n(workList('d',rows)),/Open the full list/.test(workList('d',rows)));S.workMore={d:2};"
+          "o.push(n(workList('d',rows)),/data-worksearch/.test(workList('d',rows)));S.workFind={d:'row1'};"
+          "o.push(n(workList('d',rows)));S.workMore={};o.push(/data-workmore/.test(workList('d',rows.slice(0,4))));"
+          "console.log(JSON.stringify(o))")
+    r = subprocess.run(['node', '-e', js], capture_output=True, text=True, timeout=60)
+    eq(json.loads(r.stdout or 'null'), [5, True, 15, True, 20, True, 11, False], '5, then 15, then all with a search that filters')
+    check("store.set('workOpen'" in WORK and "store.get('workOpen')" in WORK, 'the folds a person set are kept')
+    check("sideneeds:1" in WORK, 'Needs you starts open')
 
 
 def test_up_next() -> None:
@@ -79,4 +98,4 @@ def test_slot_badge_and_keys_f686() -> None:
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([test_order, test_up_next, test_folds_and_jump, test_releases_in_up_next_and_scroll_spy, test_slot_badge_and_keys_f686]))
+    raise SystemExit(report([test_order, test_up_next, test_folds_and_jump, test_releases_in_up_next_and_scroll_spy, test_slot_badge_and_keys_f686, test_lists_f696]))
