@@ -599,6 +599,7 @@ Once a day, from `[run] needs_digest` o'clock (default 9; "off" turns it off), t
 under Needs you: how many items, how many older than a week, and those with a recommended answer, with Take all
 recommended (answers each as its own button would) and Close (until the next day). A home screen app with
 notifications on gets the same line as one push. Nothing is answered without that tap.
+
 ### Tasks waiting on a person
 
 A block whose why starts with a caps label waits on a person, not a task: `CONFIRM:` (check something by

@@ -37,6 +37,8 @@ check(D.card(needs, None, eve, {}) is None, 'off: no card')
 st = {}
 eq(D.push_due(needs, 9, morn, st), '', 'no push before the hour')
 check(D.push_due(needs, 9, eve, st).startswith('Needs you: 3'), 'a push after the hour')
+eq(D.push_due([], 9, eve, st), '', 'nothing needs you: no push, the day not used up')
+D.mark_sent(st, eve)
 eq(D.push_due(needs, 9, eve, st), '', 'once a day')
 eq(D.push_due(needs, 9, eve + dt.timedelta(days=1), st)[:9], 'Needs you', 'again the next day')
 

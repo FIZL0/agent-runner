@@ -93,12 +93,15 @@ def card(needs: list[dict], hour: int | None, now: dt.datetime, state: dict) -> 
 
 def push_due(needs: list[dict], hour: int | None, now: dt.datetime, state: dict) -> str:
     """The push line due now ('' when none): once a day, from the digest's hour, when something needs the person.
-    Marks the day sent in `state` (the caller saves it)."""
+    `mark_sent` marks the day in `state` once the push went (the caller saves it)."""
     today = now.date().isoformat()
-    if not started(hour, now) or state.get('sent') == today:
+    if not needs or not started(hour, now) or state.get('sent') == today:
         return ''
-    state['sent'] = today
-    return summary(needs)['line'] if needs else ''
+    return summary(needs)['line']
+
+
+def mark_sent(state: dict, now: dt.datetime) -> None:
+    state['sent'] = now.date().isoformat()
 
 
 # --- the run's side: its settings and notes ------------------------------------------------------------------------
@@ -121,13 +124,16 @@ def snapshot_card(needs: list[dict], now: dt.datetime | None = None) -> dict | N
 
 
 def tick(send, snap: dict, now: dt.datetime | None = None) -> bool:
-    """The run page's watch loop: send today's digest line with `send(payload)` once it is due. Whether one went."""
-    path = _path()
+    """The run page's watch loop: send today's digest line with `send(payload)` once it is due; the day counts as
+    sent only once a device took it. Whether one went."""
+    path, now = _path(), now or dt.datetime.now()
     state = load(path)
-    line = push_due(snap.get('needs') or [], _hour(), now or dt.datetime.now(), state)
-    if state != load(path):
-        save(path, state)
-    return bool(line) and bool(send({'title': 'Needs you', 'body': line, 'hash': 'needs'}))
+    line = push_due(snap.get('needs') or [], _hour(), now, state)
+    if not line or not send({'title': 'Needs you', 'body': line, 'hash': ''}):
+        return False
+    mark_sent(state, now)
+    save(path, state)
+    return True
 
 
 def close(now: dt.datetime | None = None) -> dict:
