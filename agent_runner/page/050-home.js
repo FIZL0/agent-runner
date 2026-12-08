@@ -145,7 +145,7 @@ const projectWarn=p=>[p.no_settings,p.agent_problem].filter(Boolean).map(w=>`<di
 function projectCard(p){
   const off=projectGroup(p)==='off', opens=H.opening===p.key, words=opens?OPENING:esc(projectWords(p)), tasks=p.running||[], name=`<a class="pname grow ell" href="${esc(projectHref(p.key))}" data-pkey="${esc(p.key)}">${esc(p.name||p.key)}</a>`;
   const warn=projectWarn(p);
-  return card(`<div class="row"><span class="pdot ${projectGroup(p)}"></span>${name}${off&&(p.left||opens)?`<span class="small">${words}</span>`:''}${releaseBtn(p)||mainBtn(p)}${pinBtn(p)}${dotsBtn(p)}</div>${releaseLine(p)}${off?'':
+  return card(`<div class="row"><span class="pdot ${projectGroup(p)}"></span>${name}${off&&(p.left||opens)?`<span class="small">${words}</span>`:''}${(typeof releaseBtn==='function'&&releaseBtn(p))||mainBtn(p)}${pinBtn(p)}${dotsBtn(p)}</div>${typeof releaseLine==='function'?releaseLine(p):''}${off?'':
     `${tasks.length?`<div class="ptasks ell small" title="${esc(tasks.join(', '))}">${esc(tasks.map(id=>(p.titles||{})[id]||id).join(' · '))}</div>`:''}<div class="small">${words}</div>${landedLine(p)}`}${warn}${hobOf(p.key)}`,
     `pcard tap${off?' off':''}${opens?' opening':''}`,`data-pgo="${esc(projectHref(p.key))}" data-pkey="${esc(p.key)}" data-k="proj:${esc(p.key)}" data-v="${esc(projectState(p))}"`);
 }
