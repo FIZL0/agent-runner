@@ -951,9 +951,10 @@ const on = {}, els = {}, S = {}, PD = {}, HB = '', render = () => {}, atAll = ()
 let DR = null, noClick = false, inside = ['#body'], refreshes = 0, reduced = false, wide = false, ran = [];
 const calm = () => reduced, TOUCH = () => false, shiftOf = () => ({m41: 0, m42: 0}), dragEnd = () => { DR = null }, closeSheet = () => { S.sheet = '' };
 let said = [];
+const requestAnimationFrame = f => f();  // B1013: the reload waits for the spinner to be drawn
 const TK = {}, DK = {}, devTyped = () => false, keepTyped = () => true, toast = t => said.push(t), location = {reload() { refreshes++ }};
 const elem = () => ({style: {}, offsetWidth: 280, scrollTop: 0, set: new Set(), setAttribute(k, v) { this[k] = v }, append() {},
-  classList: {add() {}, remove() {}, toggle() {}}, firstElementChild: {style: {}}, lastElementChild: {textContent: ''},
+  classList: {add() {}, remove() {}, toggle() {}}, firstElementChild: {style: {setProperty() {}}}, lastElementChild: {textContent: ''},
   animate(f) { ran.push(f); return {cancel() {}} }, getBoundingClientRect: () => ({left: 0, top: 50, width: 400})});
 const $ = k => els[k] = els[k] || elem();
 const document = {body: {append() {}}, querySelector: () => ({offsetParent: wide ? null : {}}),
