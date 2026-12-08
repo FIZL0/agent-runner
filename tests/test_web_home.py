@@ -305,10 +305,11 @@ def test_need_popup_f162(tmp: Path) -> None:
     eq(o['fetched'], ['task/B160?t=T', 'why/B160?t=T'], 'which asks for why it waits and the whole task')
     h = o['html']
     parts = ['<h2>Run <code>x</code> &lt;i&gt;</h2><div class="small">Keyboard &lt;b&gt;</div>', 'Check this', '20m', 'On an iPhone', '<ol><li>Tap &lt;script&gt;</li><li>Close it</li></ol>',
-             '<ul><li>No grey &quot;band&quot;</li></ul>', 'src="shot/uploads/a%20b.png?t=T"', 'Its page', 'Why it waits',
+             '<ul><li>No grey &quot;band&quot;</li></ul>', 'src="shot/uploads/a%20b.png?t=T"', 'Why it waits',
              'Full task', 'data-f="askre:B160"', 'class="btn pri" data-ctl="need_yes" data-tid="B160">Yes<', 'class="btn" data-ctl="need_no" data-tid="B160">No<', '>Later<', '>Open ']
     at = [h.find(x) for x in parts]
     check(-1 not in at and at == sorted(at), 'the popup, in order', list(zip(parts, at)))
+    check('Its page' not in h and h.count('>Open ') == 1, 'F708: one Open for its page, no Its page link', h)
     check('<script>' not in h and '<img onerror' not in h and '&quot;&gt;&lt;img onerror=1&gt;' in h, 'all of it escaped', h)
     check('<p>| files: &lt;a&gt;</p><p>BLOCKED: CONFIRM</p>' in o['text'] and '<pre' not in o['text'], 'the task text in paragraphs', o['text'])
     check('data-shotclose' in o['big'] and 'What to do' not in o['big'] and 'data-ctl="need_yes"' in o['big'], 'a picture opens in it, the answers stay', o['big'])
@@ -1464,7 +1465,8 @@ def test_sheet_frame_b955(tmp: Path) -> None:
     h = o['K5']
     check('<iframe src="concept/K5' in h and 'cframe strip' in h and 'data-framepage="K5"' in h, 'the sheet frames the page as a strip with a maximize button', h[:1500])
     check('Its page' not in h, 'and no Its page link', h[:1500])
-    check('Its page' in o['D6'] and '<iframe' not in o['D6'], 'an item with no copy keeps the link', o['D6'][:1500])
+    check('Its page' not in o['D6'] and o['D6'].count('>Open ') == 1 and 'href="https://example.com/d6"' in o['D6'] and '<iframe' not in o['D6'],
+          'F708: an item with no copy has one Open for its page, no Its page link', o['D6'][:1500])
     tap = '<button class="asktap" data-needopen="K5"'
     check(tap in o['needCard'] and tap in o['conceptCard'], 'Needs you and Concepts cards open the same sheet', o['conceptCard'][:600])
     check(not [k for k in o['sheets'] if 'concept' in k.lower()], 'no second concept sheet builder', o['sheets'])
@@ -1620,5 +1622,40 @@ def test_all_projects_extras_f700(tmp: Path) -> None:
     eq(o['posts'], [['snooze', {'project': 'a', 'on': True}], ['snooze', {'project': 'b', 'on': False}]], 'snoozes are saved on Home')
 
 
+F708_DRIVER = r"""
+const page = require('fs').readFileSync(process.argv[2], 'utf8').replace(/\r\n/g, '\n');
+const cut = (a, b) => page.slice(page.indexOf(a), page.indexOf(b, page.indexOf(a)));
+const sent = [], opened = [], S = {snap: {needs: [
+  {id: 'F1', label: 'DECIDE', chat_off: 7}, {id: 'F2', label: 'DECIDE', chat: 3, chat_off: 4}, {id: 'F3', label: 'DECIDE'}]}};
+const outbox = (n, a, o) => sent.push([n, a, o.res]), shotEnd = () => {}, askLoad = () => {}, conceptOpened = () => {};
+const openSheet = (k, id) => opened.push(id);
+eval([cut('const needOf=', '\n'), cut('/* F708: opening', 'askLoad(id)')].join('\n').replace(/^const /gm, 'var ') + '}');
+for (const id of ['F1', 'F2', 'F3', 'F1']) needOpen(id);
+console.log(JSON.stringify({sent, opened}));
+"""
+
+
+def test_need_open_resumes_chat_f708(tmp: Path) -> None:
+    """F708: opening a Needs you item whose chat is suspended resumes that chat, once; one with an open chat, or none,
+    sends nothing."""
+    if not shutil.which('node'):
+        print('  (no node here: the F708 resume test is skipped)')
+        return
+    (tmp / 'page.html').write_bytes(W.page_html())
+    (tmp / 'd.js').write_text(F708_DRIVER, encoding='utf-8')
+    r = subprocess.run(['node', str(tmp / 'd.js'), str(tmp / 'page.html')], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    check(r.returncode == 0, 'node runs the page script', r.stderr[-1500:])
+    if r.returncode:
+        return
+    o = json.loads(r.stdout)
+    eq(o['opened'], ['F1', 'F2', 'F3', 'F1'], 'every item opens')
+    eq(o['sent'], [['resume_chat', {'chat': 'c7'}, 'c7']], 'its suspended chat resumes, once; an open chat or none: nothing')
+    got = U.suspended_chats({'F1', 'F2'}, numbers=lambda: [1, 2, 3, 4], live=lambda n: n == 3, sid_of=lambda n: f's{n}',
+                             facts=lambda sid: {'closed': sid == 's4'}, about=lambda n, sid, f: {'F1', 'F2'} if n != 1 else {'F1'},
+                             resumable=lambda sid: sid != 's2')
+    eq(got, {'F1': 1}, 'a suspended chat is named: not a live one, one the person closed, nor one with nothing to resume')
+    eq(U.suspended_chats(set()), {}, 'no items: nothing read')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_sheet_frame_b955), in_tmp(test_answered_leaves_tray_b956), in_tmp(test_concept_question_frame_b957), in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569), in_tmp(test_concept_option_rows_f605), in_tmp(test_all_projects_answer_stuck_f698), in_tmp(test_all_projects_extras_f699), in_tmp(test_all_projects_extras_f700)]))
+    raise SystemExit(report([in_tmp(test_sheet_frame_b955), in_tmp(test_answered_leaves_tray_b956), in_tmp(test_concept_question_frame_b957), in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569), in_tmp(test_concept_option_rows_f605), in_tmp(test_all_projects_answer_stuck_f698), in_tmp(test_all_projects_extras_f699), in_tmp(test_all_projects_extras_f700), in_tmp(test_need_open_resumes_chat_f708)]))

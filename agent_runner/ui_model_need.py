@@ -286,7 +286,8 @@ def open_chats(ids: set[str]) -> dict[str, tuple[float, int]]:
 
 
 def name_chats(needs: list[dict], concepts: list[dict]) -> None:
-    """F209c: each Needs you and Concepts row (and a row's item) gets 'chat', the open chat about it (`open_chats`)."""
+    """F209c: each Needs you and Concepts row (and a row's item) gets 'chat', the open chat about it (`open_chats`).
+    F708: a Needs you row with none gets 'chat_off', its suspended chat (`suspended_chats`), which opening it resumes."""
     got = open_chats({r['id'] for r in needs + concepts if r.get('id')} | {r['concept'] for r in needs + concepts
                                                                           if r.get('concept')})
     for r in needs + concepts:
@@ -294,6 +295,33 @@ def name_chats(needs: list[dict], concepts: list[dict]) -> None:
             r['chat'] = n = max(hits)[1]
             if isinstance(r.get('item'), dict):
                 r['item']['chat'] = n
+    off = suspended_chats({r['id'] for r in needs if r.get('id') and 'chat' not in r})
+    for r in needs:
+        if 'chat' not in r and r.get('id') in off:
+            r['chat_off'] = off[r['id']]
+
+
+def suspended_chats(ids: set[str], numbers=None, live=None, sid_of=None, facts=None, about=None,
+                    resumable=None) -> dict[str, int]:
+    """F708: {an item of `ids`: the number of its latest suspended chat}: a chat about it whose process ended, not
+    closed by the person, with a conversation left to resume. Nothing is started."""
+    if not ids:
+        return {}
+    try:
+        from agent_runner import control as K, control_held as H, control_settled as CS
+        from agent_runner.slots import transcript
+        numbers, live, sid_of = numbers or H.numbers, live or K.control_live, sid_of or K.control_kept_sid
+        facts, about, resumable = facts or CS.facts, about or CS.about, resumable or (lambda sid: bool(transcript(sid)))
+        out: dict[str, int] = {}
+        for n in numbers():
+            if live(n) or not (sid := sid_of(n)) or (f := facts(sid)).get('closed'):
+                continue
+            hit = about(n, sid, f) & ids
+            if hit and resumable(sid):
+                out.update({x: n for x in hit})  # numbers() is in order: the latest wins
+        return out
+    except Exception:  # noqa: BLE001 - no sessions readable: none named
+        return {}
 
 
 # --- F192d3: one tap queues the tasks stored for a DECIDE's option (option_tasks) -------------------------------
