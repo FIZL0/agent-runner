@@ -52,9 +52,34 @@ def test_page_f629(tmp: Path) -> None:
     eq(got[2], '+goal:G1', 'one chat view per goal')
 
 
+def test_work_side_f690() -> None:
+    """F690: Work's side panel: Goals, then Watchers, each only when it has rows."""
+    import json
+    import re
+    import subprocess
+    page = Path(__file__).resolve().parent.parent / 'agent_runner' / 'page'
+    js_src = (page / '079-home-goal.js').read_text(encoding='utf-8')
+    work = (page / '145-work.js').read_text(encoding='utf-8')
+    check('<div class="workmain">${side}<div class="worksecs">' in work, 'the panel comes before the sections (on top on a phone)')
+    if not shutil.which('node'):
+        print('  (no node here: not run)')
+        return
+    fn = re.search(r'function workSideHTML\(\)\{.*?\n\}\n', js_src, re.S).group(0)
+    stub = ("const esc=s=>String(s);const card=(h,c,a)=>`<div class=\"card\" ${a}>${h}</div>`;"
+            "let G=[],WS=[];const goalRows=()=>G,watcherRows=()=>WS,goalRow=g=>`<g>${g.t}</g>`,watcherRow=w=>`<w>${w.text}</w>`;")
+    js = stub + fn + ("const a=workSideHTML();G=[{t:'g1'}];const b=workSideHTML();WS=[{text:'w1'}];const c=workSideHTML();G=[];const d=workSideHTML();"
+                      "console.log(JSON.stringify([a,b,c,d]))")
+    r = subprocess.run(['node', '-e', js], capture_output=True, text=True, timeout=60)
+    a, b, c, d = json.loads(r.stdout)
+    eq(a, '', 'nothing when no goals and no watchers')
+    check('Goals · 1' in b and 'Watchers ·' not in b, 'Goals alone')
+    check(c.index('Goals · 1') < c.index('Watchers · 1') and '<w>w1</w>' in c, 'Goals, then Watchers')
+    check('Goals ·' not in d and 'Watchers · 1' in d, 'Watchers alone')
+
+
 def _in_tmp(f):
     return in_tmp(f)
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([_in_tmp(test_endpoints_f629), _in_tmp(test_page_f629)]))
+    raise SystemExit(report([_in_tmp(test_endpoints_f629), _in_tmp(test_page_f629), test_work_side_f690]))

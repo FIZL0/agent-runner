@@ -41,8 +41,9 @@ function workHTML(qs,pk,sh,shOb){
     ['landed','Done',land.length,last.length?card(last.map(x=>histRow(x,'landed')).join(''),'','data-k="landed"')+(land.length>DONE_LAST?`<button class="chip" data-view="history">Show all done</button>`:''):emptyCard('Nothing has landed yet.')]].filter(Boolean).filter(s=>!WORK_ELSEWHERE.includes(s[0]));
   const cur=secs.some(x=>x[0]===S.workJump)?S.workJump:nowRows?'now':'upnext';  // not kept: with none picked it follows whether an agent works
   const jump=jumpBarHTML('work',secs.map(([k,name,n])=>[k,k==='now'&&badge?`${name} ${badge}`:name]),cur);  // the shown section's pill is marked (aria-current)
+  const side=typeof workSideHTML==='function'?workSideHTML():'';  // F690: Goals, then Watchers: top right on wide screens, on top on a phone
   return `${ttydLine()}${controlsCard()}${meters}
-    <div class="worksecs">${jump}${secs.filter(x=>x[0]===cur).map(([k,name,n,h,before,after])=>`${before||''}${workFold(k,k==='now'?'Running now':name,n,h)}${after||''}`).join('')}</div>`;
+    <div class="workmain">${side}<div class="worksecs">${jump}${secs.filter(x=>x[0]===cur).map(([k,name,n,h,before,after])=>`${before||''}${workFold(k,k==='now'?'Running now':name,n,h)}${after||''}`).join('')}</div></div>`;
 }
 document.addEventListener('click',e=>{
   const x=e.target.closest('[data-workfold]');if(!x)return;
