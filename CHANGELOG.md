@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.111.0 (2026-12-08)
+
 - Changed: watcher reads CI through ci.py (C87)
 - Changed: the run page model's queue, snapshot, actions and controls parts are normal modules with imports of their own (C79a)
 - Changed: the idle stop hook moved from watch.py to watch_stop.py (names still importable from watch) (C85)
