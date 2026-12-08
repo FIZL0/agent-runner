@@ -42,6 +42,7 @@ DRIVER = r"""<script>
     out.rows = l ? [...l.querySelectorAll('[data-thread]')].map(b => b.dataset.thread) : [];
     out.on = l ? [...l.querySelectorAll('.thread.on')].map(b => b.dataset.thread) : [];
     out.main = {left: Math.round(m.left), width: Math.round(m.width), aw: Math.round(app.getBoundingClientRect().width)};
+    FD.full = 0; feedRoom(document.querySelector('.main')); out.room = FD.wide;  // the session frame's size comes from the narrower column
     S.thread = ''; S.view = 'plan'; render(true); await wait(50);
     out.left = !app.classList.contains('talksplit');
   } catch (e) { out.error = String(e.stack || e) }
@@ -73,6 +74,7 @@ def test_talk_split(tmp: Path) -> None:
         check('error' not in o, f'to its end ({width}px)', o.get('error'))
         check(o.get('split') and o.get('left'), f'an open chat marks the app as list and detail, only while one is open ({width}px)', o)
         mn = o.get('main') or {}
+        check(abs((o.get('room') or 0) - mn.get('width', -9)) <= 1, f'the session frame takes its width from the chat column ({width}px)', o)
         if width >= 1100:
             check(o.get('list', 0) > 200, 'wide: the chats list is a column of its own', o)
             check(o.get('rows') == ['c1', 'c2', 'c3'] or sorted(o.get('rows') or []) == ['c1', 'c2', 'c3'], 'wide: the list holds every chat', o)
