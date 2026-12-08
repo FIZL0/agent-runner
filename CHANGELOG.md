@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: tests/test_lab_shots.py takes dark screenshots of the lab's example run at phone, tablet and wide widths, keeping the last ones as before (F704c)
 - Changed: Needs you cards open in place on every screen, with a concept's page inside the card, instead of the wide-screen list and detail split (F702)
 - Fixed: a question whose link is a plain web link (a GitHub URL) no longer shows an 'Open the options page' button; it shows Open the link (B1041)
 - Changed: plan.py no longer forwards names from plan_drop, plan_concepts, plan_brief, plan_merge, plan_question and plan_split; callers import them from where they are defined. (C81)
