@@ -1,7 +1,18 @@
 """C44: Needs you and concept details: options, answers, the chat about one, why it waits.
 
-Part of `ui_model`: `ui_model` runs this file in its own namespace (see its end), so these names are `ui_model`'s, and a
-test that sets `ui_model.X` reaches the code here. Not imported on its own."""
+A module of its own (C79b): it reads the other `ui_model` parts as `U.name`, and `ui_model` re-exports its names; a
+test sets `ui_model.X` to reach what is read as `U.X` here (the names tests set are)."""
+
+from __future__ import annotations
+
+from agent_runner.ui_model_controls import ACTIONS
+from agent_runner.ui_model_lazy import U
+
+from agent_runner import plan as P
+from agent_runner import state as S
+import datetime as dt
+import re
+
 
 # --- F83: the combined run app rework: Needs you Drop and Chat, Rename, Settings, a task's whole text ----------
 
@@ -17,14 +28,14 @@ def pitch_no(pid: str, how: str = 'reopen', tid: str = '', confirm: bool = False
     if confirm is not True:
         return {'ok': False, 'code': 3, 'out': ask, 'confirm': ask, 'argv': []}
     why = ' '.join((why or '').split())
-    row = need_row(pid)  # F425a
-    r = call((['pitch', 'no', pid, f'--{how}', tid] if tid else
+    row = U.need_row(pid)  # F425a
+    r = U.call((['pitch', 'no', pid, f'--{how}', tid] if tid else
               ['pitch', 'no', pid] + (['--drop', 'all'] if how == 'drop' else [])) + ([f'--why={why}'] if why else []))
     if r['ok']:
         r['said'] = f'{tid or pid}: the run undoes it'
         if not pitch.changes_of(pid, state='waiting'):  # the rest of it still waits otherwise
             r['gone'] = pid
-            keep_response(pid, row, f'Not {tid or "this"}: {how}', why)
+            U.keep_response(pid, row, f'Not {tid or "this"}: {how}', why)
     return r
 
 
@@ -42,7 +53,7 @@ def need_answers(row: dict) -> list[dict]:
     elif label == 'CONFIRM' or re.search(r'\byes\s*(/|or)\s*no\b', said, re.I):
         names = ['Yes', 'No']
     elif label == 'CONCEPT':
-        names = [o['name'] for o in concept_options(row.get('copy') or concept_copy(row.get('concept') or ''))] \
+        names = [o['name'] for o in U.concept_options(row.get('copy') or U.concept_copy(row.get('concept') or ''))] \
             or ['A', 'B', 'C']
     elif label == 'BLOCKED':
         names = ['Done']
@@ -80,7 +91,7 @@ def agent_said(tid: str) -> str:
         from agent_runner.slots import transcript
         from agent_runner.watch import last_session
         if (last := last_session(tid)) and (path := transcript(last[1])):
-            if says := [e['text'] for e in feed_entries(tail_rows(path)) if e['kind'] == 'say']:
+            if says := [e['text'] for e in U.feed_entries(U.tail_rows(path)) if e['kind'] == 'say']:
                 return says[-1]
     except Exception:  # noqa: BLE001 - no slot logs, or a transcript that does not read
         pass
@@ -90,7 +101,7 @@ def agent_said(tid: str) -> str:
 def agent_last_words(tid: str) -> str:
     """F143: the agent's last message (`agent_said`), else the task's own lines in TODO.md, uncut (what it blocked
     with); '' for neither."""
-    if said := agent_said(tid):
+    if said := U.agent_said(tid):
         return said
     ls = P.lines(S.C.todo)
     return next(('\n'.join(P._item_block(ls, i)).strip() for _, _, t, _, i in P.iter_tasks(ls) if t == tid), '')
@@ -104,7 +115,7 @@ def need_chat_text(row: dict) -> str:
            ask]
     if what and what.strip(' .') not in ask:
         out.append(what)
-    if (last := agent_last_words(row.get('id', ''))) and last not in out:
+    if (last := U.agent_last_words(row.get('id', ''))) and last not in out:
         out.append(f"The agent's last message:\n{last}")
     if opts:
         out.append('Possible answers:\n' + '\n'.join(f'- {o}' for o in opts))
@@ -120,7 +131,7 @@ def need_chat_text(row: dict) -> str:
 
 def need_id_ok(tid: str) -> bool:
     """B989: a task id, or any Needs you label need_label knows (pitch, tool, PR, ready, outcome...)."""
-    return bool(tid and (TASK_ID.fullmatch(tid) or need_label(tid)))
+    return bool(tid and (U.TASK_ID.fullmatch(tid) or U.need_label(tid)))
 
 
 def need_chat(tid: str, wait: bool = True) -> dict:
@@ -129,11 +140,11 @@ def need_chat(tid: str, wait: bool = True) -> dict:
     if not need_id_ok(tid):
         return {'ok': False, 'code': 2, 'out': f'need_chat: a task id (F83), not {tid!r}', 'argv': []}
     from agent_runner.status import waiting_ok
-    rows, _ = needs_rows(waiting_ok(), dt.datetime.now())
+    rows, _ = U.needs_rows(waiting_ok(), dt.datetime.now())
     row = next((r for r in rows if r['id'] == tid), None)
     if row is None:
         return {'ok': False, 'code': 1, 'out': f'{tid} no longer needs you (answered already?)', 'argv': []}
-    return new_control(need_chat_text(row), wait)
+    return U.new_control(need_chat_text(row), wait)
 
 
 def question_answer(chat: str, id: str, text: str) -> dict:
@@ -143,7 +154,7 @@ def question_answer(chat: str, id: str, text: str) -> dict:
     from agent_runner import chat_question
     if not re.fullmatch(r'c\d+', chat or '') or not isinstance(text, str) or not text.strip():
         return {'ok': False, 'code': 2, 'out': f'question_answer: a chat and an option; not {chat!r} {text!r}', 'argv': []}
-    if not (tid := chat_question.need_of(chat, id, session_sid(chat))):
+    if not (tid := chat_question.need_of(chat, id, U.session_sid(chat))):
         return {'ok': False, 'code': 1, 'out': 'That question no longer needs you (answered already?)', 'argv': []}
     return answer(tid, text, button=True)
 
@@ -157,13 +168,14 @@ def concept_pick(concept: str = '', text: str = '') -> dict:
     (ok) when the concept waits under Needs you no more."""
     if not re.fullmatch(r'K\d+\w*', concept or '') or not isinstance(text, str) or not text.strip():
         return {'ok': False, 'code': 2, 'out': f'concept_pick: a concept and an option; not {concept!r} {text!r}', 'argv': []}
-    if not need_label(concept):
+    if not U.need_label(concept):
         return {'ok': True, 'code': 0, 'out': f'{concept} no longer needs you', 'argv': []}
-    return answer(concept, text.strip(), button=True)
+    return U.answer(concept, text.strip(), button=True)
 
 
 ACTIONS['concept_pick'] = concept_pick
-ACTIONS['until_check'] = until_check  # F427d: ui_model_snapshot.py
+from agent_runner.ui_model_snapshot import until_check  # noqa: E402  F427d
+ACTIONS["until_check"] = until_check
 
 
 def chat_need_drop(chat: str = '', id: str = '') -> dict:  # noqa: A002 - the page's argument name
@@ -179,11 +191,11 @@ def item_state(tid: str) -> str:
     """F425a: where item `tid` stands now, in words, for the chat about a sent response."""
     try:
         from agent_runner import control_settled, pitch
-        if row := row_of('need', tid):
+        if row := U.row_of('need', tid):
             return f'it needs me again: {row["ask"]}'
         if pitch.PITCH_ID.fullmatch(tid):
             return ', '.join(f'{x["id"]} {x["state"]}' for x in pitch.changes_of(tid)) or 'the pitch is settled'
-        if q := queue_row(tid):
+        if q := U.queue_row(tid):
             return 'blocked in the plan' if q['blocked'] else f'open in the plan ({q["state"]})'
         return control_settled.outcome(tid)[0]
     except (Exception, SystemExit):  # noqa: BLE001 - the session can read it itself
@@ -202,7 +214,7 @@ def response_chat(rid: str, text: str = '', wait: bool = True) -> dict:
         return {'ok': False, 'code': 1, 'out': 'That response is gone (a chat about it was started already?)', 'argv': []}
     started = False
     try:
-        r = new_control(sent_responses.first_message(d, item_state(d['item']), text), wait)
+        r = U.new_control(sent_responses.first_message(d, item_state(d['item']), text), wait)
         started = r['ok']
         return r
     finally:
@@ -220,7 +232,7 @@ def close_session(tid: str, wait: bool = True) -> dict:
 
 
 # what a run control with an 'fn' runs, given the row's id and `wait` (C35)
-ROW_FNS = {'need_chat': need_chat, 'concept_chat': lambda tid, wait: concept_chat(tid, wait=wait),
+ROW_FNS = {'need_chat': need_chat, 'concept_chat': lambda tid, wait: U.concept_chat(tid, wait=wait),
            'close_session': close_session}
 
 
@@ -231,14 +243,14 @@ def rename_chat(chat: str, title: str) -> dict:
         return {'ok': False, 'code': 2, 'out': f'rename_chat: not a chat: {chat!r}', 'argv': []}
     if not title:
         return {'ok': False, 'code': 2, 'out': 'rename_chat: a name, please', 'argv': []}
-    return call(['control', '--rename', chat[1:], title])
+    return U.call(['control', '--rename', chat[1:], title])
 
 
 def task_text(tid: str) -> dict:
     """F85: a task's whole text, as `plan ID` prints it: {'ok', 'id', 'text'}."""
-    if not TASK_ID.fullmatch(tid or ''):
+    if not U.TASK_ID.fullmatch(tid or ''):
         return {'ok': False, 'id': tid, 'out': f'a task id (F83), not {tid!r}'}
-    r = call(['plan', tid])
+    r = U.call(['plan', tid])
     return {'ok': r['ok'], 'id': tid, 'text': r['out'] if r['ok'] else '', 'out': '' if r['ok'] else r['out']}
 
 
@@ -246,7 +258,7 @@ def need_why(tid: str) -> dict:
     """F162: why a Needs you item waits, for its popup: the agent's last words (`agent_said`), '' when it left no session."""
     if not need_id_ok(tid):
         return {'ok': False, 'id': tid, 'out': f'a task id (F83), not {tid!r}'}
-    return {'ok': True, 'id': tid, 'text': agent_said(tid)}
+    return {'ok': True, 'id': tid, 'text': U.agent_said(tid)}
 
 
 ITEM_KEYS = ('label', 'what', 'age', 'answers', 'acts')
@@ -262,7 +274,7 @@ def concept_item(row: dict, need: dict | None = None) -> dict:
                 'answers': [] if row.get('history') or row.get('page') else need_answers(
                     {'label': 'CONCEPT', 'concept': row.get('concept', ''), 'copy': row.get('copy', '')}),
                 'acts': []}
-    item['acts'] = row_acts('need', need) if need else row_acts('concept', row)
+    item['acts'] = U.row_acts('need', need) if need else U.row_acts('concept', row)
     item.update(news=row.get('news', ''), news_words=row.get('news_words', ''))
     return item
 
@@ -353,14 +365,14 @@ def need_answers(row: dict) -> list[dict]:  # noqa: F811 - F192d3: the plain ans
     return out
 
 
-_answer_sends = answer
+from agent_runner.ui_model_actions import answer as _answer_sends  # noqa: E402
 
 
 def answer(tid: str, text: str, button: bool = False, note: str = '') -> dict:  # noqa: F811
     """F192d3: a button's answer to a DECIDE whose option has stored tasks queues them (`option_tasks.queue`, once
     however often it is pressed) and settles the item with that said, instead of leaving the work to a session; every
     other answer as `_answer_sends`."""
-    row = need_row(tid) if button and TASK_ID.fullmatch(tid or '') and need_label(tid) == 'DECIDE' else None
+    row = U.need_row(tid) if button and U.TASK_ID.fullmatch(tid or '') and U.need_label(tid) == 'DECIDE' else None
     q = (row or {}).get('what') or ''
     if not q or not option_counts(row).get(text):
         return _answer_sends(tid, text, button, note)
@@ -382,7 +394,7 @@ ACTIONS['answer'] = answer
 
 # --- F611: goal tasks held for a person's OK (goal_loop.held_cards / held_rows) -------------------------------
 
-_needs_rows_plain = needs_rows
+from agent_runner.ui_model_queue import needs_rows as _needs_rows_plain  # noqa: E402
 
 
 def goal_held_needs() -> list[dict]:
@@ -399,7 +411,7 @@ def goal_held_needs() -> list[dict]:
 
 
 def needs_rows(waiting, now: dt.datetime) -> tuple[list[dict], list[dict]]:  # noqa: F811 - F611: held goal tasks too
-    needs, concepts = _needs_rows_plain(waiting, now)
+    needs, concepts = U._needs_rows_plain(waiting, now)
     have = {n['id'] for n in needs}
     return needs + [r for r in goal_held_needs() if r['id'] not in have], concepts
 
@@ -413,7 +425,7 @@ def goal_held_rows() -> list[dict]:
         return []
 
 
-_snapshot_plain = snapshot
+from agent_runner.ui_model_snapshot import snapshot as _snapshot_plain  # noqa: E402
 
 
 def snapshot(*a, **kw) -> dict:  # noqa: F811 - F611: the held goal tasks on the run page
