@@ -98,7 +98,7 @@ def test_phone(tmp: Path) -> None:
         check(0 <= o['left'] <= 1, 'no left gutter before the page column', o['left'])
         eq(o['wide'], [], 'no element reaches past the right edge')
         x, y = json.loads(tab.eval(PLACE))
-        first = tab.eval(ON) or 'upnext'  # F669: Up next is the first section (Now has its own row, Running now)
+        first = tab.eval(ON) or 'upnext'  # F686: Up next shows first when no agent works
         swipe(tab, x + 100, y, -200)
         nxt = tab.eval(ON)
         check(nxt and nxt != first, 'a swipe left on the work list marks the next chip', (first, nxt))
@@ -113,6 +113,7 @@ def test_phone(tmp: Path) -> None:
         o = json.loads(tab.eval(MEASURE))
         eq(o['doc'][0], o['doc'][1], 'after the swipes the page still fits')
         # B1014: on the first section a swipe right opens the sidebar; from the left edge it does on any section
+        chips = tab.eval("[...document.querySelectorAll('.workjump [data-workjump]')].map(c=>c.dataset.workjump).join()").split(',')
         tab.eval("document.querySelector('.workjump [data-workjump]').click();1")
         time.sleep(1.2)
         x, y = json.loads(tab.eval(PLACE))
@@ -123,7 +124,7 @@ def test_phone(tmp: Path) -> None:
         x, y = json.loads(tab.eval(PLACE))
         swipe(tab, x + 100, y, -200)
         later = tab.eval(ON)
-        check(later and later != first, 'a swipe left moves to a later section', later)
+        eq(later, chips[1], 'a swipe left moves to the next section')
         x, y = json.loads(tab.eval(PLACE))
         swipe(tab, 15, y, 220)
         eq(tab.eval('!!S.drawer'), True, 'a swipe right from the left edge on a later section opens the sidebar')
@@ -133,7 +134,7 @@ def test_phone(tmp: Path) -> None:
         x, y = json.loads(tab.eval(PLACE))
         swipe(tab, x - 100, y, 200)
         eq(tab.eval('!!S.drawer'), False, 'a mid-screen swipe right on a later section opens no sidebar')
-        eq(tab.eval(ON), first, 'it moves the chips back one section')
+        eq(tab.eval(ON), chips[0], 'it moves the chips back one section')
     finally:
         if tab:
             tab.close()
