@@ -129,10 +129,9 @@ async function watcherClick(e){
 }
 /* F690: Work's side panel: Goals, then Watchers, each shown only when it has rows; at the top right of Work on wide
    screens, at the top (after the run bar) on a phone's single column */
-/* F691: more, the rail's sections Work adds under them (Scheduled, Done, On hold) */
-function workSideHTML(more=''){
+function workSideHTML(){
   const gs=goalRows(), ws=watcherRows();
   const g=gs.length?`<div class="sec" id="workside-goals">Goals · ${gs.length}<span class="ln"></span></div>${card(gs.map(goalRow).join(''),'','data-k="goals"')}`:'';
   const w=ws.length?`<div class="sec" id="workside-watchers">Watchers · ${ws.length}<span class="ln"></span></div>${card(ws.map(watcherRow).join(''),'','data-k="watchers"')}`:'';
-  return g||w||more?`<aside class="workside" aria-label="Goals, watchers and more">${g}${w}${more}</aside>`:'';
+  return g||w?`<aside class="workside" aria-label="Goals and watchers">${g}${w}</aside>`:'';
 }

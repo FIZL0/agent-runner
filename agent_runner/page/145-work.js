@@ -21,8 +21,8 @@ function workFold(k,name,n,h){
 /* F686 (concept K44, option B): Work stands for Running now, Up next and Done: one section shows at a time, picked
    with its pill; Goals has its own row. The run's bar stays on top, so Lazyrunner's run keys keep working */
 const WORK_ELSEWHERE=['goals','scheduled','parked','landed'];
-/* F691 (concept K46, option C): the right-hand column (workside) holds, after Goals and Watchers, these sections: on a
-   phone it stands on top, in the one column */
+/* F691 (concept K46, option C): the right-hand column holds, under Goals and Watchers (workside), these sections
+   (workrail): on a phone they stand under the shown section, in the one column */
 const WORK_RAIL=['scheduled','landed','parked'];
 /* F691: Work's row of add buttons, under the run bar; the goal and watcher text boxes open under it */
 const workAddRow=()=>`<div class="chips workadds" role="group" aria-label="Add"><button class="chip" data-about="new">${I.plus}Task</button><button class="chip" data-about="newconcept">${I.plus}Concept</button><button class="chip" data-watch="open">${I.plus}Watcher</button><button class="chip" data-goal="open">${I.plus}Goal</button></div>${typeof goalFormHTML==='function'?goalFormHTML('work'):''}${typeof watcherFormHTML==='function'?watcherFormHTML():''}`;
@@ -45,9 +45,9 @@ function workHTML(qs,pk,sh,shOb){
   const rail=WORK_RAIL.map(k=>all.find(s=>s[0]===k)).filter(Boolean).map(([k,name,n,h])=>k==='scheduled'?`<div class="sec" id="workside-scheduled">${esc(name)} · ${n}<span class="ln"></span></div>${h}`:workFold('side'+k,name,n,h)).join('');  // F691: Scheduled open, Done and On hold folded under it
   const cur=secs.some(x=>x[0]===S.workJump)?S.workJump:nowRows?'now':'upnext';  // not kept: with none picked it follows whether an agent works
   const jump=jumpBarHTML('work',secs.map(([k,name,n])=>[k,k==='now'&&badge?`${name} ${badge}`:name]),cur);  // the shown section's pill is marked (aria-current)
-  const side=typeof workSideHTML==='function'?workSideHTML(rail):'';  // F690: Goals, then Watchers: top right on wide screens, on top on a phone; F691: then the rail's sections
+  const side=typeof workSideHTML==='function'?workSideHTML():'';  // F690: Goals, then Watchers: top right on wide screens, on top on a phone
   return `${ttydLine()}${controlsCard()}${meters}${workAddRow()}
-    <div class="workmain">${side}<div class="worksecs">${jump}${secs.filter(x=>x[0]===cur).map(([k,name,n,h,before,after])=>`${before||''}${workFold(k,k==='now'?'Running now':name,n,h)}${after||''}`).join('')}</div></div>`;
+    <div class="workmain">${side}<div class="worksecs">${jump}${secs.filter(x=>x[0]===cur).map(([k,name,n,h,before,after])=>`${before||''}${workFold(k,k==='now'?'Running now':name,n,h)}${after||''}`).join('')}</div>${rail?`<aside class="workrail" aria-label="Scheduled, done and on hold">${rail}</aside>`:''}</div>`;  // F691: the rail under Goals and Watchers on wide screens, under the sections on a phone
 }
 document.addEventListener('click',e=>{
   const x=e.target.closest('[data-workfold]');if(!x)return;
