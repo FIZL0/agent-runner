@@ -139,7 +139,7 @@ DEFAULTS: dict = {
                                 # one's start push (that one cannot be stopped), false = Claude Code's usual
         'control': True,        # the run reopens the control sessions a shutdown cut off and, with remote, keeps the
                                 # control server up; it opens none of its own (F176). false: neither
-        'control_idle': '3h',   # the run closes control sessions quiet this long with Claude
+        'control_idle': '8h',   # the run closes control sessions quiet this long with Claude
                                 # last and nothing running in them; transcripts kept. false: none closed idle
         'control_ask': '2h',    # quiet this long on a question marked with a last line `DECIDE: …` (F135):
                                 # filed under Needs you as a DECIDE item, then closed. false: such a session stays open
@@ -870,8 +870,8 @@ REMOVED: dict[tuple[str, str], str] = {
     ('run', 'pause'): 'always 60 seconds (`run --pause N` for one run); delete it',
     ('run', 'merge_ahead'): 'always on; delete it',
     ('run', 'fix_timeout'): 'always 1800 seconds; delete it',
-    ('run', 'control_idle_quick'): 'always 5 minutes; delete it',
-    ('run', 'control_idle_talked'): 'always 12 hours; delete it',
+    ('run', 'control_idle_quick'): 'always 30 minutes; delete it',
+    ('run', 'control_idle_talked'): 'always 24 hours; delete it',
     ('run', 'control_open'): 'what reads as an offer is fixed; delete it',
     ('run', 'backend'): 'every session runs on Claude Code or, for another provider\'s model, the harness loop '
                         '(F106d); delete it',

@@ -713,10 +713,9 @@ def person_turn(d: dict) -> bool:
 #
 # Every CONTROL_CLOSE_EVERY s the run reads the transcript of each live control session N
 # and closes it (ends its process, removes controlN.pid; the transcript stays, resumable) when Claude
-# spoke last, nothing runs in it, and it has been quiet `[run] control_idle`; or, when its last line is
-# `DECIDE: <question>` (F135; an offer is not filed), quiet `[run] control_ask`: then the question is filed under
-# Needs you as a DECIDE item (an F task) first. `control_idle = false` closes none for idleness, `control_ask =
-# false` keeps one waiting on its question open; both false turn it off.
+# spoke last, nothing runs in it, and it has been quiet `[run] control_idle` (8h). F706: one whose last turn
+# ends in a `DECIDE:` line or any open question to the person stays open until the person replies (never
+# closed nor filed for idleness). `control_idle = false` closes none for idleness.
 
 CONTROL_CLOSE_EVERY = 300  # s between looks
 CONTROL_CLOSE_AT = [0.0]
@@ -847,7 +846,7 @@ def control_state(rows) -> dict:
     return st
 
 
-QUICK_IDLE, TALKED_IDLE = 300.0, 43200.0  # F166: s; a one-ask session that queued, and a talked one, close after it
+QUICK_IDLE, TALKED_IDLE = 1800.0, 86400.0  # F166: s; a one-ask session that queued, and a talked one, close after it
 # an offer or unmarked question: not filed (F135), only named in the log; punctuation must end it, words may stand anywhere
 OPEN_PHRASES = ('?', 'want me to', 'should i', 'shall i', 'would you like', 'do you want')
 
@@ -856,7 +855,7 @@ def control_cfg() -> dict:
     """`[run] control_idle` (idle), QUICK_IDLE (quick), TALKED_IDLE (talked), `[run] control_ask` (ask_idle), in
     seconds, 0 off (control_idle off turns the quick and talked tiers off too), and OPEN_PHRASES (open)."""
     r = C.run
-    idle = duration(r.get('control_idle', '3h'), 10800.0)
+    idle = duration(r.get('control_idle', '8h'), 28800.0)
     return {'idle': idle, 'quick': QUICK_IDLE if idle else 0.0, 'talked': TALKED_IDLE if idle else 0.0,
             'ask_idle': duration(r.get('control_ask', '2h'), 7200.0), 'open': list(OPEN_PHRASES)}
 
@@ -898,9 +897,8 @@ def control_verdict(st: dict, cf: dict, now: float, n: int = 0, one_ask: bool = 
     One the person renamed is kept (B41): they named it to keep it. F56, which idle time applies: a session the
     person sent more than one message in, TALKED_IDLE; one opened for one ask (`one_ask`: the runner gave it its first message) that the person
     sent nothing more to and that queued a task, with no open question, QUICK_IDLE; else (or with that
-    tier off) `control_idle`. F57: an open question is filed after `control_ask`, or in a talked session after the
-    longer of that and TALKED_IDLE. F135: only a `decide_question` is; an offer (`open_question`) closes
-    when idle (never quick), its why naming it."""
+    tier off) `control_idle`. F706: a chat whose last turn ends in a DECIDE line or
+    an open question (`open_question`, a trailing '?') is kept until the person replies."""
     if control_renamed(st, n):
         return 'keep', 'renamed by the person'
     if st['last'] != 'claude':
@@ -909,13 +907,11 @@ def control_verdict(st: dict, cf: dict, now: float, n: int = 0, one_ask: bool = 
         return 'keep', f'{len(st["running"])} background task(s) still running'
     quiet = now - st['at'] if st['at'] else 0
     talked = st.get('said', 0) > 1 and cf.get('talked')
-    if q := decide_question(st['text']):
-        # F57: a talked session's question waits TALKED_IDLE too, so it stays open as long as any talk
-        ask = max(cf['ask_idle'], cf['talked']) if talked and cf['ask_idle'] else cf['ask_idle']
-        if ask and quiet >= ask:
-            return 'ask', q
-        return 'keep', 'its DECIDE question is not old enough' if cf['ask_idle'] else 'a DECIDE question (control_ask = false)'
-    offer = open_question(st['text'], cf['open'])  # F135: not filed, only named in the close's run.log line
+    if decide_question(st['text']):
+        return 'keep', 'it waits on the person: a DECIDE question'  # F706: never closed or filed until they reply
+    offer = open_question(st['text'], cf['open'])
+    if offer or (st['text'] or '').rstrip(' *_`)"\'\n').endswith('?'):
+        return 'keep', 'it waits on the person: an open question'  # F706
     if talked:
         idle, tier = cf['talked'], ' (talked)'
     elif one_ask and st.get('said', 0) == 1 and st.get('queued') and cf.get('quick') and not offer:
@@ -923,7 +919,7 @@ def control_verdict(st: dict, cf: dict, now: float, n: int = 0, one_ask: bool = 
     else:
         idle, tier = cf['idle'], ''
     if idle and quiet >= idle:
-        return 'close', f'idle {int(quiet // 60)} min{tier}' + (f', "{offer}" not filed (no DECIDE line)' * bool(offer))
+        return 'close', f'idle {int(quiet // 60)} min{tier}'
     return 'keep', 'active lately'
 
 

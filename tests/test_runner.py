@@ -6188,7 +6188,7 @@ def test_renamed_control_kept(repo: Path):
     print('B41: idle-close keeps a control session the person renamed (a custom-title entry), and files no question')
     R.init(repo)
     H, cf, now = 3600, R.control_cfg(), time.time()
-    done = [_person('watch the push', 4 * H), _claude('Pushed; waiting on CI.', 4 * H - 5)]
+    done = [_person('watch the push', 9 * H), _claude('Pushed; waiting on CI.', 9 * H - 5)]
     ask = [_person('can T7 go first?', 3 * H), _claude('T7 is now first.\n\nDECIDE: pause T8 too?', 3 * H - 5)]
     title = lambda t: {'type': 'custom-title', 'customTitle': t, 'sessionId': 'x'}
     eq(R.control_verdict(R.control_state(done), cf, now, 4)[0], 'close', 'without a rename: idle past control_idle closes')
@@ -6227,7 +6227,7 @@ def test_control_summary_title(repo: Path):
     eq(R.control_summary_name(11, '  "R43 site\ndeploy"  '), f'{rn} · R43 · site deploy', 'one line, no quotes')
     eq(R.control_summary_name(11, ''), '', 'no summary, no name')
     title = lambda t: {'type': 'custom-title', 'customTitle': t, 'sessionId': 'x'}
-    done = [_person(ask, 4 * H), title(want), _claude('Tags deploy fine; nothing breaks.', 4 * H - 5)]
+    done = [_person(ask, 9 * H), title(want), _claude('Tags deploy fine; nothing breaks.', 9 * H - 5)]
     st = R.control_state(done)
     eq(st['title'], want, 'the transcript ends up with the summary title, not the cut-off one')
     check(not R.control_renamed(st, 11), 'the summary name is not a rename by the person')
@@ -6304,42 +6304,45 @@ def test_close_idle_controls(repo: Path):
     print('B26: idle control sessions are closed (transcript kept); an open question is filed under Needs you first')
     R.init(repo)
     H = 3600
-    done = [_person('what is running?', 210 * 60), _claude('Two tasks run: B1 and B2. Nothing needs you.', 210 * 60 - 5),
+    done = [_person('what is running?', 510 * 60), _claude('Two tasks run: B1 and B2. Nothing needs you.', 510 * 60 - 5),
             {'type': 'bridge-session', 'bridgeSessionId': 'cse_01AbC'}]
     ask = [_person('can T7 go first?', 3 * H),
            _claude('T7 is now first; T8 holds the same files.\n\n**DECIDE:** pause T8 too?', 3 * H - 5)]
     ask_young = [_person('x', 90 * 60), _claude('Done.\nDECIDE: drop T9?', 90 * 60 - 5)]
     offer = [_person('can T7 go first?', 3 * H), _claude('T7 is now first.\n\nWant me to pause T8 too?', 3 * H - 5)]
-    offer_old = [_person('can T7 go first?', 4 * H + 60), _claude('Queued F48.\n\nWant me to take it right away?', 4 * H + 30)]
+    offer_old = [_person('can T7 go first?', 30 * H + 60), _claude('Queued F48.\n\nWant me to take it right away?', 30 * H + 30)]
+    ask_old = [_person('can T7 go first?', 30 * H), _claude('Done.\nDECIDE: drop T9?', 30 * H - 5)]
     person = [_claude('Here is the status.', 3 * H), _person('ok and the cost?', 2 * H)]
     recent = [_person('status', 20 * 60), _claude('All quiet.', 20 * 60 - 5)]
-    bg = [_person('run the tests', 4 * H), _call('Bash', {'command': 'x', 'run_in_background': True}, 'u1', 4 * H - 3),
-          _result('u1', 'Command running in background with ID: bk1. Output is being written to: /x', 4 * H - 2),
-          _claude('The tests run in the background; I will report.', 4 * H - 1)]
+    bg = [_person('run the tests', 9 * H), _call('Bash', {'command': 'x', 'run_in_background': True}, 'u1', 9 * H - 3),
+          _result('u1', 'Command running in background with ID: bk1. Output is being written to: /x', 9 * H - 2),
+          _claude('The tests run in the background; I will report.', 9 * H - 1)]
     bg_done = bg + [{'type': 'queue-operation', 'timestamp': _ts(4 * H - 60), 'content':
                      '<task-notification>\n<task-id>bk1</task-id>\n<status>completed</status>\n</task-notification>'},
-                    _claude('They passed.', 4 * H - 50)]
-    watch = [_person('hi', 4 * H), _call('Monitor', {'command': f'{R.C.command} since --follow --needs-you',
-                                                     'timeout_ms': 1800000}, 'u2', 4 * H - 3),
-             _result('u2', 'Monitor started (task mw1, expires in 30m unless the source ends first)', 4 * H - 2),
-             _claude('Watching for what needs you.', 4 * H - 1),
+                    _claude('They passed.', 9 * H - 50)]
+    watch = [_person('hi', 9 * H), _call('Monitor', {'command': f'{R.C.command} since --follow --needs-you',
+                                                     'timeout_ms': 1800000}, 'u2', 9 * H - 3),
+             _result('u2', 'Monitor started (task mw1, expires in 30m unless the source ends first)', 9 * H - 2),
+             _claude('Watching for what needs you.', 9 * H - 1),
              _call('Monitor', {'command': f'{R.C.command} since --follow --needs-you', 'timeout_ms': 1800000},
                    'u3', 10 * 60), _result('u3', 'Monitor started (task mw2, expires in 30m)', 10 * 60)]
     cf, now = R.control_cfg(), time.time()
-    eq((cf['idle'], cf['ask_idle']), (10800.0, 7200.0), 'defaults: control_idle 3h, control_ask 2h')
-    for name, rows, want in (('done', done, 'close'), ('question', ask, 'ask'), ('young question', ask_young, 'keep'),
+    eq((cf['idle'], cf['ask_idle']), (28800.0, 7200.0), 'F706 defaults: control_idle 8h, control_ask 2h')
+    for name, rows, want in (('done', done, 'close'), ('question', ask, 'keep'), ('young question', ask_young, 'keep'),
+                             ('F706: DECIDE past every idle time', ask_old, 'keep'),
+                             ('F706: open question past every idle time', offer_old, 'keep'),
                              ('person last', person, 'keep'), ('recent', recent, 'keep'),
                              ('background task running', bg, 'keep'), ('background task finished', bg_done, 'close'),
                              ('only the needs-you watch, re-armed lately', watch, 'close')):
         v = R.control_verdict(R.control_state(rows), cf, now)
         eq(v[0], want, f'{name}: {want} ({v[1]})')
-    eq(R.control_verdict(R.control_state(ask), cf, now)[1], 'pause T8 too?', 'the question in one line')
-    # F135: only a question marked with a last line `DECIDE: …` is filed; an offer closes after control_idle
-    eq(R.control_verdict(R.control_state(offer), cf, now), ('keep', 'active lately'),
-       'F135: an offer at 3 h: not filed, kept until control_idle')
-    eq(R.control_verdict(R.control_state(offer_old), cf, now),
-       ('close', 'idle 240 min, "Want me to take it right away?" not filed (no DECIDE line)'),
-       'F135: an offer past control_idle: closed, the run.log line names it')
+    eq(R.control_verdict(R.control_state(ask), cf, now), ('keep', 'it waits on the person: a DECIDE question'),
+       'F706: a DECIDE chat is kept, not filed')
+    eq(R.control_verdict(R.control_state(offer), cf, now), ('keep', 'it waits on the person: an open question'),
+       'F706: an open question keeps the chat')
+    for c in ({**cf, 'talked': 0.0}, {**cf, 'ask_idle': 1.0}, {**cf, 'quick': 1.0, 'talked': 1.0, 'idle': 1.0}):
+        eq(R.control_verdict(R.control_state(ask_old), c, now)[0], 'keep', 'F706: a DECIDE chat kept under every idle time')
+        eq(R.control_verdict(R.control_state(offer_old), c, now)[0], 'keep', 'F706: a question chat kept under every idle time')
     for text, want in (('Queued F48.\nSay "do F48 here" to start it now.', ''),
                        ('Two ways.\n\nDECIDE: keep the old token format or drop it?', 'keep the old token format or drop it?'),
                        ('> `DECIDE: which port?`', 'which port?'),
@@ -6351,8 +6354,8 @@ def test_close_idle_controls(repo: Path):
     eq(R.open_question('Landed: see https://x.invalid/a?b=1', cf['open']), '', 'a ? inside a link is no question')
     eq((R.duration('90m'), R.duration(45), R.duration('2h'), R.duration(False)), (5400.0, 45.0, 7200.0, 0.0),
        'times read as 90m, seconds, 2h; false is off')
-    with mock.patch.dict(R.C.run, {'control_idle': '4h'}):
-        eq(R.control_verdict(R.control_state(done), R.control_cfg(), now)[0], 'keep', '[run] control_idle = 4h keeps it')
+    with mock.patch.dict(R.C.run, {'control_idle': '9h'}):
+        eq(R.control_verdict(R.control_state(done), R.control_cfg(), now)[0], 'keep', '[run] control_idle = 9h keeps it')
 
     # close_controls end to end: sessions 1-6 by their transcripts
     rows = {'s1': done, 's2': done, 's3': ask, 's4': person, 's5': recent, 's6': bg}
@@ -6368,11 +6371,10 @@ def test_close_idle_controls(repo: Path):
             mock.patch.object(R, 'file_control_ask', lambda n, sid, q, link, branch='': filed.append((n, sid, q, link)) or 'F99'), \
             mock.patch.object(R, 'log'), mock.patch.object(R, 'note'):
         got = R.close_controls(force=True)
-        eq(sorted(got), [(1, 'closed', 'idle 209 min'), (2, 'closed', 'idle 209 min'), (3, 'asked', 'F99')], 'done -> closed, question -> filed + closed',
-           )
-        eq(sorted(ended), [9001, 9002, 9003], 'their processes ended, the rest left running')
-        eq(filed, [(3, 's3', 'pause T8 too?', '')], 'the question filed, with the session (no link here)')
-        check(not (notes / 'control2.pid').exists() and not (notes / 'control3.pid').exists()
+        eq(sorted(got), [(1, 'closed', 'idle 509 min'), (2, 'closed', 'idle 509 min')], 'done -> closed, F706: question kept')
+        eq(sorted(ended), [9001, 9002], 'their processes ended, the rest left running')
+        eq(filed, [], 'F706: the question not filed')
+        check(not (notes / 'control2.pid').exists() and (notes / 'control3.pid').exists()
               and all((notes / f'control{n}.pid').exists() for n in (4, 5, 6)),
               'their pid files removed; person last, recent and busy ones kept')
         ended.clear()
@@ -6382,12 +6384,11 @@ def test_close_idle_controls(repo: Path):
         (notes / 'control3.pid').write_text('9003 s3', encoding='utf-8')
         with mock.patch.dict(R.C.run, {'control_idle': False}):
             filed.clear()
-            eq(R.close_controls(force=True), [(3, 'asked', 'F99')],
-               'C14: control_idle = false closes no idle session; an open question is still filed and closed')
+            eq(R.close_controls(force=True), [], 'C14: control_idle = false closes no idle session; F706: nor files a question')
         with mock.patch.dict(R.C.run, {'control_ask': False}):
             (notes / 'control3.pid').write_text('9003 s3', encoding='utf-8')
             filed.clear()
-            eq((R.close_controls(force=True), filed), ([(2, 'closed', 'idle 209 min')], []),
+            eq((R.close_controls(force=True), filed), ([(2, 'closed', 'idle 509 min')], []),
                'C14: control_ask = false keeps a session waiting on its question open, filing nothing')
         (notes / 'control2.pid').unlink(missing_ok=True)
     for n in range(1, 7):
@@ -6417,7 +6418,7 @@ def test_close_idle_controls(repo: Path):
 
 
 def test_close_control_tiers(repo: Path):
-    print('F56: a one-ask session that queued a task closes after 5 min, one the person talked in stays 12 h')
+    print('F56: a one-ask session that queued a task closes after 30 min, one the person talked in stays 24 h')
     R.init(repo)
     M, H = 60, 3600
 
@@ -6430,49 +6431,45 @@ def test_close_control_tiers(repo: Path):
         return queued(ago + 60) + [_person('and put it first', ago + 30), _claude(last, ago)]
 
     cf, now = R.control_cfg(), time.time() + 2  # the rows are stamped after this, a moment later
-    eq((cf['quick'], cf['talked']), (300.0, 43200.0), 'one ask: 5 min; talked: 12 h')
+    eq((cf['quick'], cf['talked']), (1800.0, 86400.0), 'one ask: 30 min; talked: 24 h')
     v = lambda rows, one=True, c=None: R.control_verdict(R.control_state(rows), c or cf, now, 4, one)
     eq(R.control_state(queued(0))['said'], 1, 'one person message')
     check(R.control_state(queued(0))['queued'], 'the plan add counted as queued')
-    eq(v(queued(4 * M))[0], 'keep', 'one ask, queued: kept at 4 min')
-    eq(v(queued(5 * M)), ('close', 'idle 5 min (one ask, queued)'), 'one ask, queued: closed at 5 min')
-    eq(v(queued(5 * M), one=False)[0], 'keep', 'a session not opened for one ask: control_idle')
-    eq(v(queued(5 * M, 'Queued F7. Want me to put it first?'))[0], 'keep', 'ending in a question: not closed early')
-    eq(v(queued(5 * M, 'Queued F7.\nDECIDE: put it first?'))[0], 'keep', 'F135: a DECIDE line: not closed early')
-    eq(v(queued(3 * H, 'Queued F7. Want me to put it first?'))[0], 'close', 'F135: an offer closes at control_idle')
-    refused = queued(5 * M)
-    refused[2] = _result('p1', 'agent-runner plan: not added: already open, and may be the same work:', 5 * M + 19)
+    eq(v(queued(29 * M))[0], 'keep', 'one ask, queued: kept at 29 min')
+    eq(v(queued(30 * M)), ('close', 'idle 30 min (one ask, queued)'), 'one ask, queued: closed at 30 min')
+    eq(v(queued(30 * M), one=False)[0], 'keep', 'a session not opened for one ask: control_idle')
+    eq(v(queued(30 * M, 'Queued F7. Want me to put it first?'))[0], 'keep', 'ending in a question: not closed early')
+    eq(v(queued(30 * M, 'Queued F7.\nDECIDE: put it first?'))[0], 'keep', 'F135: a DECIDE line: not closed early')
+    eq(v(queued(30 * H, 'Queued F7. Want me to put it first?'))[0], 'keep', 'F706: an open question keeps it past control_idle')
+    refused = queued(30 * M)
+    refused[2] = _result('p1', 'agent-runner plan: not added: already open, and may be the same work:', 30 * M + 19)
     eq(v(refused)[0], 'keep', 'a plan add that filed nothing: not queued')
-    eq(v(queued(5 * M), c={**cf, 'quick': 0.0})[0], 'keep', 'no quick tier: control_idle')
+    eq(v(queued(30 * M), c={**cf, 'quick': 0.0})[0], 'keep', 'no quick tier: control_idle')
     # the runner's /rename and hook or system turns are not the person's messages
-    noise = [{'type': 'user', 'timestamp': _ts(5 * M + 2), 'message': {'role': 'user', 'content':
+    noise = [{'type': 'user', 'timestamp': _ts(30 * M + 2), 'message': {'role': 'user', 'content':
               '<command-name>/rename</command-name>\n<command-message>rename</command-message>'}},
-             {'type': 'user', 'timestamp': _ts(5 * M + 1), 'isMeta': True, 'message': {'role': 'user', 'content':
+             {'type': 'user', 'timestamp': _ts(30 * M + 1), 'isMeta': True, 'message': {'role': 'user', 'content':
               [{'type': 'text', 'text': 'Caveat: the messages below were generated by the user while running local commands.'}]}},
-             {'type': 'user', 'timestamp': _ts(5 * M), 'message': {'role': 'user', 'content':
+             {'type': 'user', 'timestamp': _ts(30 * M), 'message': {'role': 'user', 'content':
               '<local-command-stdout>Session renamed</local-command-stdout>'}}]
-    rows = queued(5 * M + 10) + noise
+    rows = queued(30 * M + 10) + noise
     eq(R.control_state(rows)['said'], 1, 'slash command, its output and a meta turn: not counted')
-    eq(v(rows)[0], 'close', 'and Claude still counts as last: closed at 5 min')
-    # a second person message: 12 h
+    eq(v(rows)[0], 'close', 'and Claude still counts as last: closed at 30 min')
+    # a second person message: 24 h
     eq(R.control_state(talked(0))['said'], 2, 'two person messages')
-    eq(v(talked(11 * H))[0], 'keep', 'talked: open at 11 h')
-    eq(v(talked(12 * H)), ('close', 'idle 720 min (talked)'), 'talked: closed at 12 h')
-    eq(v(talked(2 * H, 'Done.\nDECIDE: Should I also drop T9?')), ('keep', 'its DECIDE question is not old enough'),
-       'F57: talked, open question: not filed at control_ask (2 h)')
-    eq(v(talked(11 * H, 'Done.\nDECIDE: Should I also drop T9?'))[0], 'keep', 'F57: talked, open question: open at 11 h')
-    eq(v(talked(12 * H, 'Done.\nDECIDE: Should I also drop T9?')), ('ask', 'Should I also drop T9?'),
-       'F57: talked, open question: filed at 12 h')
-    eq(v(talked(2 * H, 'Done.\nDECIDE: Should I also drop T9?'), c={**cf, 'talked': 0.0})[0], 'ask',
-       'F57: no talked tier: control_ask as before')
-    eq(v(talked(12 * H, 'Done.\nDECIDE: Should I also drop T9?'), c={**cf, 'ask_idle': 0.0})[0], 'keep',
-       'F57: control_ask = false: a talked session\'s question is never filed')
-    eq(v(talked(4 * H), c={**cf, 'talked': 0.0})[0], 'close', 'no talked tier: control_idle')
+    eq(v(talked(23 * H))[0], 'keep', 'talked: open at 23 h')
+    eq(v(talked(24 * H)), ('close', 'idle 1440 min (talked)'), 'talked: closed at 24 h')
+    for ago in (2 * H, 30 * H, 100 * H):
+        for c in (cf, {**cf, 'talked': 0.0}, {**cf, 'ask_idle': 0.0}):
+            eq(v(talked(ago, 'Done.\nDECIDE: Should I also drop T9?'), c=c), ('keep', 'it waits on the person: a DECIDE question'),
+               f'F706: talked, DECIDE question: kept at {ago // H} h, never filed')
+            eq(v(talked(ago, 'Done. Should I also drop T9?'), c=c)[0], 'keep', f'F706: talked, open question: kept at {ago // H} h')
+    eq(v(talked(9 * H), c={**cf, 'talked': 0.0})[0], 'close', 'no talked tier: control_idle')
 
     # close_controls end to end: the one-ask mark; c1 is closed as any other (F176)
     notes = R.C.notes()
     notes.mkdir(parents=True, exist_ok=True)
-    rows = {'s1': queued(6 * M), 's2': queued(6 * M), 's3': queued(6 * M), 's4': talked(13 * H), 's5': talked(11 * H)}
+    rows = {'s1': queued(31 * M), 's2': queued(31 * M), 's3': queued(31 * M), 's4': talked(25 * H), 's5': talked(23 * H)}
     for n in range(1, 6):
         (notes / f'control{n}.pid').write_text(f'{9100 + n} s{n}', encoding='utf-8')
     R.control_mark_ask(1, 's1')
@@ -6486,9 +6483,9 @@ def test_close_control_tiers(repo: Path):
                 mock.patch.object(R.plat, 'terminate', ended.append), \
                 mock.patch.object(R, 'log'), mock.patch.object(R, 'note'):
             got = R.close_controls(force=True, now=now)
-        eq(sorted(got), [(1, 'closed', 'idle 6 min (one ask, queued)'), (2, 'closed', 'idle 6 min (one ask, queued)'), (4, 'closed', 'idle 780 min (talked)')],
-           'the marked one-ask session and the talked one past 12 h closed')
-        eq(sorted(ended), [9101, 9102, 9104], 'the stale mark and the 11 h talk kept')
+        eq(sorted(got), [(1, 'closed', 'idle 31 min (one ask, queued)'), (2, 'closed', 'idle 31 min (one ask, queued)'), (4, 'closed', 'idle 1500 min (talked)')],
+           'the marked one-ask session and the talked one past 24 h closed')
+        eq(sorted(ended), [9101, 9102, 9104], 'the stale mark and the 23 h talk kept')
         check(R.control_one_ask(2, 's2') and not R.control_one_ask(3, 's3'), 'the mark names its conversation')
     finally:
         for n in range(1, 6):
@@ -8158,7 +8155,7 @@ def test_config_trim_c14(tmp: Path):
           'their new keys are')
     c = load('')
     eq((c.run['command_timeout'], c.run['control_idle'], c.run['control_ask'], c.run['needs_order'],
-        c.run['batch_max'], c.run['slot_env'], c.warnings), (3600, '3h', '2h', 'newest', 16, [], []),
+        c.run['batch_max'], c.run['slot_env'], c.warnings), (3600, '8h', '2h', 'newest', 16, [], []),
        'defaults, and no warning')
     # renamed: the old name warns and its value goes to the new key
     c = load('[run]\ntimeout = 99\n')
