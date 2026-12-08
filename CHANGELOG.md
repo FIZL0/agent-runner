@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: a Needs you item shows one Open for its page (no 'Its page' link), and opening an item whose chat is suspended resumes that chat (F708)
 - Added: All projects shows the week's usage with a Pause all at 90% switch, pinned projects with quiet ones under Others, and Landed N today · M failed with its list (F699)
 - Fixed: a concept made from a chat shows its options by name and its page in its Needs you card, not bare A/B/C (B1040)
 - Fixed: a task session no longer starts when its brief came back empty (F701)
