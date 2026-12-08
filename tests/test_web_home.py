@@ -310,6 +310,7 @@ def test_need_popup_f162(tmp: Path) -> None:
     at = [h.find(x) for x in parts]
     check(-1 not in at and at == sorted(at), 'the popup, in order', list(zip(parts, at)))
     check('Its page' not in h and h.count('>Open ') == 1, 'F708: one Open for its page, no Its page link', h)
+    check('Its page' not in card and card.count('>Open ') <= 1, 'F708: the card has one Open at most, no Its page link', card)
     check('<script>' not in h and '<img onerror' not in h and '&quot;&gt;&lt;img onerror=1&gt;' in h, 'all of it escaped', h)
     check('<p>| files: &lt;a&gt;</p><p>BLOCKED: CONFIRM</p>' in o['text'] and '<pre' not in o['text'], 'the task text in paragraphs', o['text'])
     check('data-shotclose' in o['big'] and 'What to do' not in o['big'] and 'data-ctl="need_yes"' in o['big'], 'a picture opens in it, the answers stay', o['big'])
@@ -1631,6 +1632,7 @@ const outbox = (n, a, o) => sent.push([n, a, o.res]), shotEnd = () => {}, askLoa
 const openSheet = (k, id) => opened.push(id);
 eval([cut('const needOf=', '\n'), cut('/* F708: opening', 'askLoad(id)')].join('\n').replace(/^const /gm, 'var ') + '}');
 for (const id of ['F1', 'F2', 'F3', 'F1']) needOpen(id);
+Date.now = () => 1e15; needOpen('F1');
 console.log(JSON.stringify({sent, opened}));
 """
 
@@ -1648,13 +1650,16 @@ def test_need_open_resumes_chat_f708(tmp: Path) -> None:
     if r.returncode:
         return
     o = json.loads(r.stdout)
-    eq(o['opened'], ['F1', 'F2', 'F3', 'F1'], 'every item opens')
-    eq(o['sent'], [['resume_chat', {'chat': 'c7'}, 'c7']], 'its suspended chat resumes, once; an open chat or none: nothing')
+    eq(o['opened'], ['F1', 'F2', 'F3', 'F1', 'F1'], 'every item opens')
+    eq(o['sent'], [['resume_chat', {'chat': 'c7'}, 'c7']] * 2, 'its suspended chat resumes, once a minute at most; an open chat or none: nothing')
     got = U.suspended_chats({'F1', 'F2'}, numbers=lambda: [1, 2, 3, 4], live=lambda n: n == 3, sid_of=lambda n: f's{n}',
                              facts=lambda sid: {'closed': sid == 's4'}, about=lambda n, sid, f: {'F1', 'F2'} if n != 1 else {'F1'},
                              resumable=lambda sid: sid != 's2')
     eq(got, {'F1': 1}, 'a suspended chat is named: not a live one, one the person closed, nor one with nothing to resume')
     eq(U.suspended_chats(set()), {}, 'no items: nothing read')
+    from agent_runner import control as K, control_held as CH, control_settled as CS, slots as SL
+    check(all(callable(f) for f in (CH.numbers, K.control_live, K.control_kept_sid, CS.facts, CS.about, SL.transcript)),
+          'what suspended_chats reads is there (its errors are swallowed)')
 
 
 if __name__ == '__main__':

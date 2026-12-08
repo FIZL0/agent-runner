@@ -55,7 +55,7 @@ function pitchNo(n,i){
   return (xs.length>1?row('','All of it'):'')+xs.map(x=>row(x.id,`${x.id} · ${x.title}`)).join('')}
 /* F162: an item's buttons, the same on its card and in its popup: its answers, Later, Chat, Drop and Open */
 function needBtns(n,i,more=''){
-  const open=a=>a?`<a class="btn" href="${esc(a)}" target="_blank" rel="noopener">Open ${I.ext}</a>`:'';
+  const open=a=>a?`<a class="btn" href="${esc(a)}" target="_blank" rel="noopener" data-needres="${esc(n.id)}">Open ${I.ext}</a>`:'';  // F708: it resumes a suspended chat too
   if(n.label==='PITCH'){const on=!!(S.pitchOpen||{})[n.id], ask=!!(S.reviewOpen||{})[n.id];  // F444c: Ask…
     return `<div class="btns">${ansBtns(n)}<button class="btn" data-pitchopen="${i}" aria-expanded="${on}">Not this…</button><button class="btn" data-reviewopen="${i}" aria-expanded="${ask}">Ask…</button>${more}${restBtns(n)}${open(n.url||(n.copy?tq('concept/'+encodeURIComponent(n.id)):''))}</div>${on?foldIn('pitch:'+n.id,pitchNo(n,i)):''}${ask?foldIn('review:'+n.id,reviewAskHTML(n,i,S.reviewAns,S.sure)):''}`}
   if(n.label==='PR')return `<div class="btns">${open(n.url)}</div>`;  // F420: a person merges it on GitHub, and then it clears
@@ -239,9 +239,10 @@ async function askLoad(id){
   await Promise.all([one('why/','askWhy'),one('task/','askText')]);
 }
 /* F708: opening an item whose chat is suspended resumes that chat, once per page load: its Chat then opens it */
-const NEED_RESUMED=new Set();
-function needResume(n){const c=n&&n.chat==null&&n.chat_off!=null?'c'+n.chat_off:'';if(!c||NEED_RESUMED.has(c))return;NEED_RESUMED.add(c);
+const NEED_RESUMED=new Map(), NEED_RESUME_AGAIN=60000;  // chat -> when it was last asked to resume; again after a minute
+function needResume(n){const c=n&&n.chat==null&&n.chat_off!=null?'c'+n.chat_off:'';if(!c||Date.now()-(NEED_RESUMED.get(c)||0)<NEED_RESUME_AGAIN)return;NEED_RESUMED.set(c,Date.now());
   outbox('resume_chat',{chat:c},{res:c,say:`Resume the chat about ${n.id}`})}
+if(typeof document!=='undefined')document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest('[data-needres]');if(x&&x.dataset&&x.dataset.needres)needResume(needOf(x.dataset.needres))});  // the link still opens
 function needOpen(id){if(!needOf(id))return;needResume(needOf(id));shotEnd();S.askShot=-1;S.askFold={};S.giveSaid={};openSheet('need',id);askLoad(id);conceptOpened(id)}
 function needReply(id){
   const n=needOf(id), text=String(S.f[askField(id)]||'').trim();if(!n)return;
