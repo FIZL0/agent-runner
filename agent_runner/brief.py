@@ -16,8 +16,12 @@ from agent_runner.state import C, default_branch, git, ROOT
 RUN_CHECKS = ('Run the checks, do not skip them: before you write `check skipped`, build or use a way to run the check '
               'here: `{runner} shot <url-or-file> --width 390 [--dark]` takes a headless chromium screenshot of a page '
               '(the demo project, the live run page, a built file) at that width and reports sideways overflow (1280 '
-              'for a desk); or a test harness, a simulated sandbox, a local server. Skip only a check that needs what '
-              'this machine truly lacks (a login, a device, a person), and name that on the `check skipped:` line. '
+              'for a desk); or a test harness, a simulated sandbox, a local server. When a look cannot be checked with '
+              'the tools here, first add or install what checks it in the project (screenshot steps in its browser '
+              'tests, a missing test library, a fixture that opens the state), look at the pictures and record the '
+              'check in the journal. Skip only a check that needs what this machine truly lacks (a login, a device, a person), '
+              'or another OS, real hardware, and name that and what you tried on the `check skipped:` line: `done` '
+              'refuses a skipped check that blames a missing tool or a click without saying what was tried. '
               'When you file or plan a task (`plan add`, a goal, a concept\'s build), give it a Check the runner can '
               'run on this machine; one that needs a login, a device or a person only when the person said so.')
 
