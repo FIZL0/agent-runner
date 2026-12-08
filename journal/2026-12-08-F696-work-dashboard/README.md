@@ -7,6 +7,9 @@ then a row of Done, Needs you, On hold, Scheduled. Lists there (`workList()`): 5
 the full list with a search that filters in place. Folds are kept in localStorage (`workOpen`); Needs you starts open
 and is only folded by the person. B1036's `workNextUnder` is gone: showing every section covers it.
 
+Tried/failed: first gate run failed: my `document.addEventListener('input'/'click'` lines were picked up by other suites' page slicers (they take the first such line), so mine listen on window; and Done/On hold open by default drew parked parts twice (test_web_plan_parts), so they stay folded by default as before (Needs you open).
+Mistake: I first ran `run done` with the main checkout as cwd; it ticked F696 on main (f6967649). Reverted there with `git revert` (d5da1eef), both unpushed; reported as leftover.
+
 Decisions: Up next keeps all its rows (it is the drag-to-reorder list; hiding rows would break moves). Done's full
 list replaces the "Show all done" link. Goal progress counts a goal's tasks that are in the landed list.
 

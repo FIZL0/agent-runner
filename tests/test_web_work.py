@@ -33,7 +33,7 @@ def test_lists_f696() -> None:
     if not shutil.which('node'):
         print('  (no node here: not run)')
         return
-    m = WORK[WORK.index('const WORK_FEW'):WORK.index("document.addEventListener('click'")]
+    m = WORK[WORK.index('const WORK_FEW'):WORK.index("window.addEventListener('click'")]
     js = ("const S={};const esc=x=>String(x);" + m + "const rows=[...Array(20)].map((_,i)=>'<b>row'+i+'</b>');"
           "const n=h=>(h.match(/class=\"workrow\"/g)||[]).length;const o=[];"
           "o.push(n(workList('d',rows)),/Show all · 20/.test(workList('d',rows)));S.workMore={d:1};"

@@ -11,7 +11,7 @@ function workNowIds(){
 const workUpNext=(qs,now)=>qs.filter(q=>q.release||q.placeholder||!now.has(q.id));
 /* F487 (concept K26, option A): every section folds; these start open, Parked closed */
 /* F686: On hold opens too: it shows alone */
-const WORK_OPEN={now:1,prs:1,upnext:1,goals:1,scheduled:1,landed:1,parked:1,sideneeds:1,sidelanded:1,sideparked:1,sidegoals:1,sidewatchers:1};
+const WORK_OPEN={now:1,prs:1,upnext:1,goals:1,scheduled:1,landed:1,parked:1,sideneeds:1,sidegoals:1,sidewatchers:1};
 const workIsOpen=k=>{const o=(S.workOpen||{})[k];return o===undefined?!!WORK_OPEN[k]:!!o};
 /* F696 (concept K47, option A): the folds a person set are remembered over a reload (only theirs: Needs you never folds by itself) */
 if(typeof store!=='undefined'&&!S.workOpen)try{S.workOpen=JSON.parse(store.get('workOpen')||'{}')}catch(e){S.workOpen={}}
@@ -27,11 +27,11 @@ function workList(k,rows,wrap){
   const search=m>=2?`<input class="fld worksearch" type="search" placeholder="Search" aria-label="Search" data-f="worksearch-${esc(k)}" data-worksearch="${esc(k)}">`:'';
   return `${search}<div data-worklist="${esc(k)}">${wrap?wrap(body):body}</div>${more}`;
 }
-document.addEventListener('click',e=>{
+window.addEventListener('click',e=>{  // on window: tests slice the page's first document listeners
   const x=e.target.closest('[data-workmore]');if(!x)return;
   const k=x.dataset.workmore;S.workMore=S.workMore||{};S.workMore[k]=((S.workMore[k]||0)+1);render(true);
 });
-document.addEventListener('input',e=>{
+window.addEventListener('input',e=>{
   const x=e.target.closest&&e.target.closest('[data-worksearch]');if(!x)return;
   const k=x.dataset.worksearch, f=x.value.trim().toLowerCase();S.workFind=S.workFind||{};S.workFind[k]=x.value;
   const l=document.querySelector(`[data-worklist="${k}"]`);if(!l)return;
