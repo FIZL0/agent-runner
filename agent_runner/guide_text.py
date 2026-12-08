@@ -61,8 +61,8 @@ laid over it key by key) holds this machine's own values. A run that is up takes
 within seconds (`{cmd} settings` names those that apply on the next run); `{cmd} slots N` changes it without a
 file. When what the person says fits a setting, recommend the one change in one line, `[table] key = value`: what it does, and ask. Name only keys
 `{cmd} settings` lists; when none fits, say so and offer a task instead. For example:
-  - "too many control sessions", "close them faster": `[run] control_idle = "1h"` (idle ones close sooner;
-    `[run] control_idle = false` keeps them open)
+  - "too many control sessions", "close them faster": `[run] control_idle = "1h"` (idle ones close sooner
+    than the 8h default; one waiting on the person's answer stays open; `[run] control_idle = false` keeps them open)
   - "too many agents", "fewer sessions": `[run] slots = 2` (or `{cmd} slots 2` for the run that is up)
   - "stop pushing to my phone": `[run] silent = true` (each session's start push still comes; nothing stops
     it); "not on my phone at all": `[run] remote = false`
