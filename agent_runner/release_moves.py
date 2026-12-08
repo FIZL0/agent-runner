@@ -96,7 +96,7 @@ def _event(kind: str, tid: str, text: str, **fields) -> None:
 def _is_next_cut(line: str, tid: str) -> bool:
     """Is the release the next cut: it waits for no task, has the default brief, or auto release queued it? Not one a
     person wrote that waits by itself, which the count has always gone on beside."""
-    return is_moved(line) or not P.fields(line).get('after') or P.RELEASE_BRIEF in line or automatic(tid)
+    return is_moved(line) or not P.fields(line).get('after') or P.default_brief(line) or automatic(tid)
 
 
 def rewait(tid: str, todo=None) -> None:
@@ -188,7 +188,7 @@ def move_next(where: str, ref: str | None, todo) -> str:
     Held, it stays held. Its id."""
     from agent_runner import row_hold
     _next(todo)
-    tid = P.add(P.RELEASE, f'{P.RELEASE_BRIEF} | after: {P.ALL}', where, ref, todo=todo)
+    tid = P.add(P.RELEASE, f'{P.release_brief(todo)} | after: {P.ALL}', where, ref, todo=todo)
     rewait(tid, todo)
     _event(S.EV_AUTO_RELEASE, tid, f'queued {tid} (auto_release: moved)', why='moved')
     if cuts().held:

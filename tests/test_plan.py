@@ -1134,7 +1134,7 @@ def test_release_kind():
         eq((r.returncode, r.stderr), (0, ''), 'plan add V needs no text, no --after and no --files')
         line = plan.section(todo, 'V1')[0]
         has(line, r'\*\*V1\*\* Release: bump the version .* \| after: all$', 'the default brief, `after: all`')
-        has(line, r'docs/SETUP\.md#versions.*CHANGELOG.*gh release view', 'the brief says what a release does')
+        has(line, r'versioning rules.*CHANGELOG.*gh release view', 'the brief says what a release does')
         eq(plan.index(todo)[2:5], ['[ ] F1', '[ ] F2', '[ ] V1'], 'at the end of Next, not a follow-up, even from an agent')
         eq(plan.last_waits(todo), [('V1', ['F1', 'F2'])], 'it waits on the earlier open tasks')
         r = run(root, 'plan', 'add', 'V', 'Release: cut the next version | files: CHANGELOG.md', env=env)
@@ -1192,6 +1192,29 @@ def test_alone_tag():
         said = [w for w in Config(root).warnings if 'release_alone' in w]
         check(len(said) == 1 and "'(alone)'" in said[0], 'one warning says to tag the release instead', said)
         check('release_alone' not in Config(root).raw['plan'], 'and the key is dropped')
+
+
+def test_release_brief_names_own_docs():
+    print('plan: B1031 the default release brief names agent-runner\'s SETUP.md only in agent-runner itself')
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        git(root, 'init', '-q')
+        (root / 'plan').mkdir()
+        todo = root / 'plan' / 'TODO.md'
+        todo.write_text('# TODO\n\n### Next\n\n', encoding='utf-8')
+        env = {**os.environ, 'AGENT_RUNNER_REPO': str(root), 'AGENT_RUNNER': '1'}
+        r = run(root, 'plan', 'add', 'V', env=env)
+        eq(r.returncode, 0, 'plan add V in another project: ' + r.stderr)
+        line = plan.section(todo, 'V1')[0]
+        check('SETUP.md' not in line and 'agent-runner' not in line, 'another project\'s brief names no '
+              'agent-runner docs', line)
+        check('Release: bump the version' in line and plan.RELEASE_BRIEF in line, 'it is the default brief', line)
+        eq(plan.waiting_default(plan.lines(todo), {'V1'}), 'V1', 'and is read back as the default')
+        old = line.replace(plan.RELEASE_BRIEF, plan.OLD_RELEASE_BRIEF)
+        eq(plan.waiting_default([old], {'V1'}), 'V1', 'an older version\'s brief still counts as the default')
+    own = plan.release_brief(ROOT / 'plan' / 'TODO.md')
+    check('docs/SETUP.md#versions' in own and own.startswith(plan.RELEASE_BRIEF), 'agent-runner\'s own still '
+          'names its versioning rules', own)
 
 
 def test_release_beside():
@@ -1425,7 +1448,7 @@ def test_refusals():
         (['edit', 'R1', '@'], (2, './run plan: edit takes no @ (`./run plan move ID WHERE` moves a task)\n')),
         (['edit', 'R1', '--files'], (2, './run plan: not edited: --files needs a value\n' + quote)),
         (['edit', 'R1', ''], (2, './run plan edit <ID> "new text" [--files A,B] [--after X,Y] [--test T] [--journal D] '
-                                 '[--model M] [--needs TOOL] [--pri LEVEL] [--alone | --no-alone] [--kind LETTER]\n')),
+                                 '[--model M] [--needs TOOL] [--pri LEVEL] [--alone | --no-alone] [--ui | --no-ui] [--kind LETTER]\n')),
         (['goal'], (1, './run plan: no `Goal:` paragraph above the first heading in TODO.md; '
                        '`./run plan goal "TEXT"` writes one\n')),
         (['unclaim', 'Z9'], (1, './run plan: no claim on Z9\n')),
@@ -1626,7 +1649,7 @@ def test_multi_line_text():
 
 
 if __name__ == '__main__':
-    sys.exit(report([test_wrapped_decide, test_multi_line_text, test_refusals, test_iter_tasks_and_titles, test_hook, test_done_gate, test_channel,test_edit, test_unlabelled_block, test_plan_last, test_after_all, test_after_all_added_last, test_after_all_skips_stuck, test_after_all_skips_never_started, test_release_kind, test_alone_tag, test_release_beside,test_goal,test_plan_roundtrip, test_plan_reopen, test_plan_index_and_sections, 
+    sys.exit(report([test_wrapped_decide, test_multi_line_text, test_refusals, test_iter_tasks_and_titles, test_hook, test_done_gate, test_channel,test_edit, test_unlabelled_block, test_plan_last, test_after_all, test_after_all_added_last, test_after_all_skips_stuck, test_after_all_skips_never_started, test_release_kind, test_alone_tag, test_release_brief_names_own_docs, test_release_beside,test_goal,test_plan_roundtrip, test_plan_reopen, test_plan_index_and_sections, 
                      test_split_parents, test_add_bottom, test_add_pri, test_add_subtask, test_kinds, test_need_files, test_add_stray_args, test_hand_edits_commit, test_hand_edits_push, test_similar, test_add_refuses_a_duplicate, test_add_refuses_the_same_text, test_concurrent_same_add, test_carry_notes,
                      test_merge3, test_concurrent_add, test_merge_driver, test_needs_you,
                      test_needs_own_project, test_needs_config, test_slot_writes_own_plan]))

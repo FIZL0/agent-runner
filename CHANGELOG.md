@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the default release brief no longer points other projects at agent-runner's docs/SETUP.md (B1031)
+- Changed: `plan add --ui` / `plan edit --ui|--no-ui` mark a task that changes the interface; the runner no longer guesses it from the task's words (F677)
 - Added: the Tools terminal fills the screen with tabs (project, home, a task worktree), a key bar with sticky Ctrl and Alt, and a sideways swipe that moves the cursor (F679)
 - Changed: Settings regrouped by what each setting changes, with a Basics card on top, short hints, bordered value boxes and usage limit bars (F681)
 - Added: Settings has Work's sticky jump bar of section pills (F680)
