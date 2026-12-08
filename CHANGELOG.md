@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a headless check that an old chat's history swaps in over the session with no line moving, at 600 and 1280 wide (B1039)
 - Added: a merge held by the main checkout's edits shows as a Needs you card (F697)
 - Fixed: the Work page on a wide screen shows Up next under Running now, waiting tasks included, and 'Nothing queued.' when empty (B1036)
 - Fixed: an old chat opened for the first time no longer shifts when its Tasks card arrives (B1037)
