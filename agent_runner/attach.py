@@ -23,7 +23,6 @@ from pathlib import Path
 
 from agent_runner import plat, state  # state.C read when called: init sets it after import
 
-DETACH_KEY = 'Ctrl-b d'  # as tmux had it
 DETACH_PREFIX = 0x02     # Ctrl-b; then 'd' detaches, Ctrl-b again sends one Ctrl-b
 TERM_RESET = b'\x1b[0m\x1b[?25h\x1b[?2004l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?1049l'
 ACTIVE = b'\x1b]7717;active\x07'  # B943: typed by the run page's frame when its viewer is in use (session_frame)

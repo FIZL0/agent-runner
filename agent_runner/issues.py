@@ -37,7 +37,6 @@ from agent_runner.ci import Gh
 LIMIT = 100          # open issues read per look
 BODY_MAX = 20000     # characters of an issue's body kept in its long form
 TITLE_MAX = 120
-TRUST = ('skeptical', 'trust')
 
 
 def labels_of(setting) -> list[str] | None:
@@ -379,7 +378,7 @@ def gates_here(name: str) -> Gates:
 
 class TaskSource:
     """What a task source offers the run: new items, filing each once, a trust level.
-    Other sources subclass this; GithubIssues is the one source today."""
+    Each source (GitHub issues, Jira, Linear, todo) subclasses this."""
 
     def new_items(self) -> list[dict] | None:
         raise NotImplementedError
@@ -390,19 +389,3 @@ class TaskSource:
     def trust(self, item: dict, mode, me: str = '') -> str:
         raise NotImplementedError
 
-
-class GithubIssues(TaskSource):
-    """GitHub issues as a task source, over the functions above."""
-
-    def __init__(self, gh: Gh, labels: list[str]):
-        self.gh = gh
-        self.labels = labels
-
-    def new_items(self) -> list[dict] | None:
-        return open_issues(self.gh, self.labels)
-
-    def file(self, item: dict, trust: str) -> tuple[str, list[str]]:
-        return task(item, trust)
-
-    def trust(self, item: dict, mode, me: str = '') -> str:
-        return issue_trust(item, mode, me)

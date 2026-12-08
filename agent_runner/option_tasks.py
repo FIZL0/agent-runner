@@ -176,15 +176,6 @@ def take_notes(chat: str, root=None) -> list[str]:
     return [str(r) for r in rows] if isinstance(rows, list) else []
 
 
-def with_notes(chat: str, text: str, root=None) -> str:
-    """`text` with chat `chat`'s kept answers before it, one line each."""
-    try:
-        notes = take_notes(chat, root) if chat else []
-    except Exception:  # noqa: BLE001 - no notes dir: the text as it is
-        notes = []
-    return '\n'.join(['(' + n + ')' for n in notes] + [text]) if notes else text
-
-
 def queue(question: str, option: str, root=None, add=_plan_add, item: str = '') -> list[list[str]]:
     """Queue `option`'s tasks of `question` once: each file is claimed first by creating its claim file, which only one
     call can, so a second call (a double tap, at once or later) adds nothing. The tasks queued; [] when none were

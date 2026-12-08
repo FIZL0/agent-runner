@@ -24,7 +24,6 @@ from agent_runner import state as S
 
 LABEL = 'OUTCOME'
 PREFIX = 'outcome-'
-RESULTS = ('fixed', 'partial', 'not possible', 'check skipped')
 RESULT_FLAGS = ('fixed', 'partial', 'not-possible')
 BY = ('person', 'device', 'runner')
 REPRODUCED = ('yes', 'no')
@@ -162,11 +161,6 @@ def keep(c, tid: str, o: dict, title: str = '', journal: str = '', link: str = '
     f.write_text(json.dumps({**o, 'asked': title, 'journal': excerpt, 'link': link, 'idea': idea, 'question': q, 'said': said,
                              'at': time.time(), 'shelved': False}), encoding='utf-8')
     return f
-
-
-def _store(q, options, name):
-    from agent_runner import option_tasks
-    return option_tasks.store(q, options, name)
 
 
 def _read(c, tid: str) -> dict:

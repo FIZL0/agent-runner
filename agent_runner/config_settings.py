@@ -6,7 +6,6 @@ import os
 import tomllib
 from pathlib import Path
 
-from agent_runner import config as _c
 from agent_runner.config import *  # noqa: F401,F403
 from agent_runner.config import (Config, LOCAL, DEFAULTS, _cfg, _load, _typed, _toml_value, local_file, ensure_local,
                                  main_checkout, git_path, move_keys, old_sessions)

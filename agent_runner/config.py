@@ -362,8 +362,6 @@ TIERS: dict[str, dict[str, str]] = {
     'gemini': {'opus': 'gemini-pro-latest', 'sonnet': 'gemini-flash-latest', 'haiku': 'gemini-flash-lite-latest'},
 }
 
-# the [models] roles that run as Claude Code subagents of a task session (`--agents`), not sessions of their own
-SUBAGENT_ROLES = ('review', 'docs')
 
 
 # B28: `agent-runner settings` prints these keys with their defaults and the comments above, read from this file
