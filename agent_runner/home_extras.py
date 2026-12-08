@@ -132,3 +132,28 @@ def set_pin(reg: dict, key: str, on: bool) -> dict:
     pins = [k for k in reg.get('pinned') or [] if k != key]
     reg['pinned'] = pins + [key] if on else pins
     return reg
+
+
+# --- F700: All projects' extras 6-8: '+ Task' (Home's 'task' action), 'Release ready', a project's Needs you snoozed
+
+SNOOZE_FOR = 24 * 3600  # s a snoozed project's Needs you stays off All projects
+TASK_KINDS = 'FBDCTR'  # the kinds '+ Task' offers: feature, bug, docs, cleanup, tests, research
+
+
+def set_snooze(reg: dict, key: str, on: bool, now: float) -> dict:
+    """The registry with project `key`'s Needs you snoozed for a day from `now` (on), or woken; ones past due go."""
+    keep = {k: t for k, t in (reg.get('snoozed') or {}).items() if k != key and t > now}
+    reg['snoozed'] = {**keep, key: now + SNOOZE_FOR} if on else keep
+    return reg
+
+
+def snoozed_now(reg: dict, now: float) -> dict:
+    """{project key: until (epoch s)} of the snoozes still on at `now`."""
+    return {k: t for k, t in (reg.get('snoozed') or {}).items() if t > now}
+
+
+def release_ready(queue: list[dict]) -> str:
+    """The release (V) task ready to start in a project whose open tasks are `queue`, in plan order: it waits for
+    everything ahead of it, so it is ready when it is the first open task; '' for none."""
+    first = (queue or [{}])[0].get('id') or ''
+    return first if first.startswith('V') else ''

@@ -1572,5 +1572,53 @@ def test_all_projects_extras_f699(tmp: Path) -> None:
     check('data-k="allbar"' not in o['none'], 'no run up and no usage read: no bar', o['none'])
 
 
+F700_DRIVER = F699_DRIVER.split('H.usage = {pct')[0] + r"""
+H.pinned = []; H.snoozed = {b: Date.now() / 1000 + 3600};
+H.projects = [
+  {key: 'a', name: 'Alpha', state: 'running', needs: 1, asks: ['F1 - Say?'], release: 'V3'},
+  {key: 'b', name: 'Beta', state: 'off', needs: 2, asks: ['F2 - Pick?', 'F3 - Why?']},
+  {key: 'c', name: 'Gamma', state: 'off', release: 'V9'}];
+const out = {};
+out.first = projectsHTML();
+out.rel = [releaseLine(H.projects[0]), releaseBtn(H.projects[0]), releaseBtn(H.projects[2]), releaseLine(H.projects[1])];
+press({psnooze: 'a'}); out.snoozed = projectsHTML();
+press({pwake: 'b'}); out.woke = projectsHTML();
+press({ptask: ''}); out.form = projectsHTML();
+H.taskKey = 'c'; H.taskKind = 'B'; H.taskText = '  Fix the thing ';
+press({ptaskgo: ''}); out.acts = acts.splice(0); out.closed = projectsHTML();
+out.posts = posts;
+console.log(JSON.stringify(out));
+"""
+
+
+def test_all_projects_extras_f700(tmp: Path) -> None:
+    """F700: All projects: '+ Task' with a project picker, 'Release ready' with its button, a project's Needs you
+    snoozed for a day."""
+    if not shutil.which('node'):
+        print('  (no node here: the All projects F700 test is skipped)')
+        return
+    (tmp / 'page.html').write_bytes(W.page_html())
+    (tmp / 'd.js').write_text(F700_DRIVER, encoding='utf-8')
+    r = subprocess.run(['node', str(tmp / 'd.js'), str(tmp / 'page.html')], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    check(r.returncode == 0, 'node runs the page script', r.stderr[-1500:])
+    if r.returncode:
+        return
+    o = json.loads(r.stdout)
+    f = o['first']
+    check('data-k="pneed:a"' in f and 'data-k="pneed:b"' not in f, 'a snoozed project leaves Needs you', f)
+    check('Needs you · <span data-k="n:sec" data-roll data-v="1">' in f, 'its count leaves the total', f)
+    check('data-pwake="b"' in f and 'Beta · 2 waiting, snoozed until tomorrow' in f, 'it says so, with Wake', f)
+    check('data-psnooze="a"' in f.split('data-k="pneed:a"')[1], "a project's card has Snooze", f)
+    rl, rb, rc, rn = o['rel']
+    check('Release ready' in rl and 'V3' in rl and rn == '', "'Release ready' on a card with a ready release only", o['rel'])
+    check(rb == '' and 'data-pact="start"' in rc and '>Release<' in rc, 'its button starts a run that is off; a run going needs none', o['rel'])
+    check('data-pneed:a' not in o['snoozed'] and 'data-k="pneed:a"' not in o['snoozed'] and 'data-pwake="a"' in o['snoozed'], 'Snooze takes it off at once', o['snoozed'])
+    check('data-k="pneed:b"' in o['woke'], 'Wake brings it back', o['woke'])
+    check('data-ptaskf="key"' in o['form'] and '>Gamma<' in o['form'] and '>Bug<' in o['form'], '+ Task opens a form with a project picker', o['form'])
+    eq(o['acts'], [['c', 'task', 'B Fix the thing']], "Add adds the task to the picked project")
+    check('data-ptaskf' not in o['closed'], 'and the form shuts', o['closed'])
+    eq(o['posts'], [['snooze', {'project': 'a', 'on': True}], ['snooze', {'project': 'b', 'on': False}]], 'snoozes are saved on Home')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_sheet_frame_b955), in_tmp(test_answered_leaves_tray_b956), in_tmp(test_concept_question_frame_b957), in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569), in_tmp(test_concept_option_rows_f605), in_tmp(test_all_projects_answer_stuck_f698), in_tmp(test_all_projects_extras_f699)]))
+    raise SystemExit(report([in_tmp(test_sheet_frame_b955), in_tmp(test_answered_leaves_tray_b956), in_tmp(test_concept_question_frame_b957), in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569), in_tmp(test_concept_option_rows_f605), in_tmp(test_all_projects_answer_stuck_f698), in_tmp(test_all_projects_extras_f699), in_tmp(test_all_projects_extras_f700)]))
