@@ -46,7 +46,7 @@ def test_folds_and_jump() -> None:
     r = subprocess.run(['node', '-e', js], capture_output=True, text=True, timeout=60)
     eq(json.loads(r.stdout), [False, True, True, True, False], 'open by default but Run log (F686: On hold shows alone, open); a fold kept')
     check('data-workjump' in WORK and 'class="workjump"' in WORK, 'a jump bar of buttons')
-    check('S.workJump=cur' in WORK and 'aria-current' in WORK, 'UX1: the pressed jump pill is marked (F686: the shown section)')
+    check("S.workJump)?S.workJump:nowRows?'now':'upnext'" in WORK and 'aria-current' in WORK, 'UX1: the pressed jump pill is marked (F686: the shown section)')
     css = (Path(__file__).parent.parent / 'agent_runner' / 'page' / '040-plan.css').read_text()
     bar = re.search(r'\.workjump\{[^}]*\}', css).group(0)
     chip = re.search(r'\.workjump \.chip\{[^}]*\}', css).group(0)

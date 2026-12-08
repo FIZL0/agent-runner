@@ -39,7 +39,7 @@ function workHTML(qs,pk,sh,shOb){
     typeof scheduledCard==='function'&&(S.snap.scheduled||[]).length&&(sr=>['scheduled','Scheduled',sr.length,scheduledCard(sr)||emptyCard('Nothing is scheduled.')])(scheduledRows()),  // F595
     ['parked','On hold',pk.length+sh.length,parked||emptyCard('Nothing is on hold.')],
     ['landed','Done',land.length,last.length?card(last.map(x=>histRow(x,'landed')).join(''),'','data-k="landed"')+(land.length>DONE_LAST?`<button class="chip" data-view="history">Show all done</button>`:''):emptyCard('Nothing has landed yet.')]].filter(Boolean).filter(s=>!WORK_ELSEWHERE.includes(s[0]));
-  const cur=secs.some(x=>x[0]===S.workJump)?S.workJump:nowRows?'now':'upnext';S.workJump=cur;
+  const cur=secs.some(x=>x[0]===S.workJump)?S.workJump:nowRows?'now':'upnext';  // not kept: with none picked it follows whether an agent works
   const jump=jumpBarHTML('work',secs.map(([k,name,n])=>[k,k==='now'&&badge?`${name} ${badge}`:name]),cur);  // the shown section's pill is marked (aria-current)
   return `${ttydLine()}${controlsCard()}${meters}
     <div class="worksecs">${jump}${secs.filter(x=>x[0]===cur).map(([k,name,n,h,before,after])=>`${before||''}${workFold(k,k==='now'?'Running now':name,n,h)}${after||''}`).join('')}</div>`;
@@ -50,7 +50,7 @@ document.addEventListener('click',e=>{
 });
 /* F680: a jump bar is shared: Work's and Settings'. Each names its prefix on the bar (data-barfor, Work's by default):
    its marked key, how to open a section's fold, and its heads' ids (<prefix>-<key>) */
-const JUMPS={work:{cur:()=>S.workJump,mark:k=>{S.workJump=k},open:k=>{S.workOpen=S.workOpen||{};if(!workIsOpen(k))S.workOpen[k]=true}}};
+const JUMPS={work:{cur:()=>S.workJump||((document.querySelector('.workjump:not([data-barfor]) .chip.on')||{}).dataset||{}).workjump,mark:k=>{S.workJump=k},open:k=>{S.workOpen=S.workOpen||{};if(!workIsOpen(k))S.workOpen[k]=true}}};
 const jumpFor=bar=>(bar&&bar.dataset.barfor)||'work';
 /* the bar's HTML: secs are [key,name] */
 const jumpBarHTML=(p,secs,cur)=>`<div class="workjump"${p==='work'?'':` data-barfor="${p}"`} role="navigation" aria-label="Sections">${secs.map(([k,name])=>`<button class="chip${cur===k?' on':''}" data-workjump="${esc(k)}"${cur===k?' aria-current="true"':''}>${esc(name)}</button>`).join('')}</div>`;
