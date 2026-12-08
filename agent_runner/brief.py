@@ -10,7 +10,7 @@ from pathlib import Path
 from agent_runner import audit, pitch, plan as P, shared_tools
 from agent_runner.gitops import missing_remote
 from agent_runner.guide import GLOSSARY, OWN_FILES, SAFE_SHELL, SPLIT_FILES, VERIFY
-from agent_runner.state import C, default_branch, git, ROOT
+from agent_runner.state import C, default_branch, git, log, ROOT
 
 # F643: checks get run, not skipped; and a task's Check is one this machine can run.
 RUN_CHECKS = ('Run the checks, do not skip them: before you write `check skipped`, build or use a way to run the check '
@@ -193,7 +193,19 @@ def brief_for(tid: str, cwd: Path) -> str:
                 return '\n'.join(P.brief(tid, root=cwd, plan_dir=C.plan_dir))
             except SystemExit:
                 pass
-        return f'({C.command} plan brief {tid} produced nothing: {e})'
+        return f'({C.command} plan brief {tid} {NO_BRIEF}: {e})'
+
+
+NO_BRIEF = 'produced nothing'
+
+
+def brief_missing(prompt: str, tid: str, slot: int | None = None) -> bool:
+    """F701: True when a session's prompt carries no brief for `tid` (its plan line was not found anywhere); with a
+    `slot`, the run log says that slot does not start it."""
+    gone = f'plan brief {tid} {NO_BRIEF}' in prompt
+    if gone and slot is not None:
+        log(f'slot {slot}: {tid} not started: its brief came back empty (no plan line for it)')
+    return gone
 
 
 def prompt_for(tid: str, n: int, slots: int, cwd: Path, branch: str, model: str = '') -> str:

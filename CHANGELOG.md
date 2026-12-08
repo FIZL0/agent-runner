@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a task session no longer starts when its brief came back empty (F701)
 - Added: a merge held by the main checkout's edits shows as a Needs you card (F697)
 - Fixed: the Work page on a wide screen shows Up next under Running now, waiting tasks included, and 'Nothing queued.' when empty (B1036)
 - Fixed: an old chat opened for the first time no longer shifts when its Tasks card arrives (B1037)
