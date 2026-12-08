@@ -169,15 +169,10 @@ def test_decide(page: Page) -> None:
     check(answered(sid, 'DECIDE: Which look?'), 'the chat ends on a question')
     check(U.chat_state(int(chat[1:]), sid)['needs_reply'], 'its row needs a reply')
     page.rests(chat)
-    K.close_controls(branch='main', force=True, now=time.time() + 50000)
-    todo = K.C.todo.read_text(encoding='utf-8')
-    has(todo, r'DECIDE: Which look\? \[Full', 'idle, it is filed')
-    tid = re.search(r'\*\*(\w+)\*\*(?=[^\n]*Which look)', todo)[1]
-    row = next(x for x in U.needs_rows(status.waiting_ok(), dt.datetime.now())[0] if x['id'] == tid)
-    eq([o['name'] for o in row['options']], ['Full', 'Small'], 'its options are buttons')
-    has(todo, rf'control --resume {sid}', 'and it says how to go on')
-    r = page.act('run_control', key='need_answer2', tid=tid, text='Small')
-    check(r['ok'] and 'Small' in K.C.todo.read_text(encoding='utf-8'), 'a press answers it', r)
+    got = K.close_controls(branch='main', force=True, now=time.time() + 200000)
+    check(all(g[0] != int(chat[1:]) for g in got), 'F706: idle past every idle time, it is not closed', got)
+    check('Which look' not in K.C.todo.read_text(encoding='utf-8'), 'nor filed: it waits on the person in the chat')
+    check(U.chat_state(int(chat[1:]), sid)['needs_reply'], 'its row still needs a reply')
 
 
 def test_about(page: Page) -> None:
