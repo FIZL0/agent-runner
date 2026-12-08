@@ -270,9 +270,11 @@ def main(argv: list[str] | None = None) -> int:
 # F467a: a skipped check whose reason is a missing tool or a click must say what was tried first.
 _MISSING_TOOL = re.compile(r'\b(no|not|missing|without|lacks?|lacking|unavailable|cannot|can\'t|couldn\'t|could not)\b'
                            r'.{0,40}\b(tool|librar(?:y|ies)|browser|chromium|playwright|selenium|screenshot|harness|'
-                           r'fixture|installed|install|headless|emulator|simulator)'
-                           r'|\b(click|tap|by hand|manual(?:ly)?|visual(?:ly)?|eyeball)\b', re.I)
-_TRIED = re.compile(r'\b(tried|attempted|added|built|ran)\b', re.I)
+                           r'fixture|headless|emulator|simulator)'
+                           r'|\bnot installed\b|\b(click|tap|by hand|manual(?:ly)?|visual(?:ly)?|eyeball)\b', re.I)
+_TRIED = re.compile(r'\b(tried|attempted)\b|\b(added|built|ran) (a|an|the|it)\b'
+                    r'|\b(another|other) os\b|real (hardware|device|phone)|\b(login|log in|2fa|iphone|android|'
+                    r'windows|macos|a person)\b', re.I)
 
 
 def skipped_check_refusal(skipped: list, prog: str = 'done') -> str | None:
