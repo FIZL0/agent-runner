@@ -395,5 +395,17 @@ def test_chat_outcome_b989(tmp: Path) -> None:
         check(U.need_chat('nonsense!')['code'] == 2, 'an unknown id is still refused')
 
 
+def test_edits_held_f697(tmp: Path) -> None:
+    """F697: a merge held by the main checkout's edits shows one Needs you row, with no plan line blocked."""
+    from agent_runner import asks, edits_held
+    edits_held._ASKED.discard('T9')
+    with mock.patch.object(edits_held.S, 'alarm'):
+        check(edits_held.held('T9', 'main has edits', 0, now=10**6), 'ask file written')
+    rows = [r for r in U.needs_rows([], NOW)[0] if r['id'] == 'T9']
+    eq(len(rows), 1, 'one Needs you row')
+    edits_held.forget('T9')
+    check(not asks.ask_file('T9').exists(), 'forget clears it')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_chat_outcome_b989), in_tmp(test_chat_settles_item_bug5), in_tmp(test_option_tasks_f192d3), in_tmp(test_open_chat_f209c), in_tmp(test_concept_item_f197b1), in_tmp(test_frame_kept_b860), in_tmp(test_decide_options_f181c), in_tmp(test_decide_question_b223a), in_tmp(test_part_of_part_b199), in_tmp(test_whole_b793b), in_tmp(test_old_script_c37a), in_tmp(test_need_detail_f162), in_tmp(test_need_answers_c33)]))
+    raise SystemExit(report([in_tmp(test_edits_held_f697), in_tmp(test_chat_outcome_b989), in_tmp(test_chat_settles_item_bug5), in_tmp(test_option_tasks_f192d3), in_tmp(test_open_chat_f209c), in_tmp(test_concept_item_f197b1), in_tmp(test_frame_kept_b860), in_tmp(test_decide_options_f181c), in_tmp(test_decide_question_b223a), in_tmp(test_part_of_part_b199), in_tmp(test_whole_b793b), in_tmp(test_old_script_c37a), in_tmp(test_need_detail_f162), in_tmp(test_need_answers_c33)]))
