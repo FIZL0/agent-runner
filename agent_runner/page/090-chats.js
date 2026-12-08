@@ -284,7 +284,7 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener('change',lookAgain);
 if(window.MutationObserver)new MutationObserver(lookAgain).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 /* does the session of a chat or slot work? The agent CLI's own status; until it is read, or with none, the feed's */
 const sessWorks=n=>{const l=FD.n===n&&FD.live;return l&&l.status?l.status==='busy':FD.n===n&&FD.foot?FD.foot.work:busy(n)};
-function feedGone(){FD.own=false;pastReset();clearTimeout(FD.wait);feedStill();Object.assign(FD,{foot:undefined,whole:false,wait:0,off:0,far:0,t:0,held:'',last:0,run:0,rest:0,slim:false,jump:false,top:false,still:'',live:null,liveAt:0});feedClass()}
+function feedGone(){FD.own=false;pastReset();clearTimeout(FD.wait);feedStill();Object.assign(FD,{foot:undefined,whole:false,wait:0,off:0,far:0,t:0,held:'',last:0,run:0,rest:0,slim:false,jump:false,top:false,still:'',live:null,liveAt:0,give:0});feedClass()}
 function feedClass(){const m=document.querySelector('.main'), row=$('slimbox');if(!m||!row)return;
   m.classList.toggle('still',calm());m.classList.toggle('sess',FD.shown);m.classList.toggle('slim',FD.shown&&FD.slim);m.classList.toggle('pulled',FD.shown&&FD.off>0);row.hidden=!FD.shown;
   const d=$('dock');if(d)d.inert=FD.shown&&FD.slim;row.inert=!FD.slim;
@@ -427,7 +427,7 @@ function slimSize(){
 /* what the frame's place is made of; null while there is none */
 function feedPlace(){
   const main=document.querySelector('.main'), box=$('feedframe');if(!FD.shown||!main||!main.clientHeight)return;
-  if(!FD.drawn||FD.muted){main.style.setProperty('--feeddock',document.querySelector('.dockwrap').offsetHeight+'px');main.style.setProperty('--feedbar',$('top').offsetHeight+document.querySelector('.notices').offsetHeight+'px')}
+  if(!FD.drawn||FD.muted){main.style.setProperty('--feeddock',document.querySelector('.dockwrap').offsetHeight+(FD.give||0)+'px');main.style.setProperty('--feedbar',$('top').offsetHeight+document.querySelector('.notices').offsetHeight+'px')}
   const gap=slimGap();if(gap)main.style.setProperty('--slimgap',gap+'px');
   if(!FD.frame){main.style.setProperty('--seebar',$('top').offsetHeight+'px');return}
   const top=$('top').offsetHeight, say=document.querySelector('.notices').offsetHeight;
@@ -529,10 +529,18 @@ function chatTaskCard(n){
   const rows=chatTaskRows(l.about,(S.snap.queue||[]).concat(S.snap.shelved||[]));if(!rows.length)return '';
   if(chatTaskGone(chatTaskGoneOf()[n],rows))return '';  // F585: closed with ✕, until its tasks change
   // F584a: first shown now: a render after TASK_CARD_AUTO minimizes it, unless the person opened it
-  if(!TSEEN.has(n)){const old=chatTaskShown(n);TSEEN.set(n,old?Date.now()-TASK_CARD_AUTO:Date.now());if(!old)setTimeout(()=>{chatTaskWasSet(n,{shown:true});if(FD.n===n)dockDraw()},TASK_CARD_AUTO+50)}  // B1021: once minimized by itself, it comes back so
+  if(!TSEEN.has(n)){const old=chatTaskShown(n);TSEEN.set(n,old?Date.now()-TASK_CARD_AUTO:Date.now());if(!old)setTimeout(()=>chatTaskAutoMin(n),TASK_CARD_AUTO+50)}  // B1021: once minimized by itself, it comes back so
   return chatTaskHTML(n,rows,chatTaskMinNow(chatTaskMin().includes(n),TOPEN.has(n),TSEEN.get(n),Date.now()),S.snap.kinds,S.snap.sessions,S.taskOpen.chat);
 }
 const TSEEN=new Map(), TOPEN=new Set();
+/* B1024: the card minimizes by itself: the dock gets lower, and the words stay where they are (FD.give: what it gave back,
+   kept under the stand-in; the frame is pulled up that much, as by a scroll, which a scroll down takes back) */
+function chatTaskAutoMin(n){
+  chatTaskWasSet(n,{shown:true});if(FD.n!==n)return;
+  const w=document.querySelector('.dockwrap'), was=w?w.offsetHeight:0;dockDraw();
+  const d=w?was-w.offsetHeight:0;if(d<=0||!FD.shown)return;
+  FD.give=(FD.give||0)+d;if(FD.frame&&FD.drawn&&!FD.whole&&FD.foot)FD.off=(FD.off||0)+d;feedPlace();
+}
 /* F585: the closed task cards, per chat the tasks they showed (chatTaskSig), in the browser */
 const TGONE_KEY='ar-tgone'+(HKEY?':'+HKEY:'');
 const chatTaskGoneOf=()=>{try{const o=JSON.parse(store.get(TGONE_KEY)||'{}');return o&&typeof o==='object'&&!Array.isArray(o)?o:{}}catch(e){return{}}};
@@ -546,7 +554,7 @@ document.addEventListener('click',e=>{
   const el=e.target.closest&&!e.target.closest('.pclose')&&e.target.closest('[data-tmin],[data-tshow]');if(!el)return;
   const n=el.dataset.tmin||el.dataset.tshow, l=chatTaskMin().filter(x=>x!==n);
   if(el.dataset.tmin)l.push(n);else TOPEN.add(n);
-  store.set(TMIN_KEY,JSON.stringify(l.slice(-100)));dockDraw();
+  store.set(TMIN_KEY,JSON.stringify(l.slice(-100)));FD.give=0;dockDraw();
 });
 const taskWhen=t=>t.running?`running${t.at?' '+forWords(Date.now()/1000-t.at).replace(/ \d+s$/,''):''}`:'done';
 const sessIdle=()=>!!(FD.live&&FD.live.status==='idle');

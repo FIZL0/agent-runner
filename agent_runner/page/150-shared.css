@@ -35,3 +35,13 @@ html:not(.vt-drawer)::view-transition-old(side){display:none} html:not(.vt-drawe
 html.vt-in::view-transition-old(main){animation:toback var(--dur-spring) var(--spring-soft) both} html.vt-in::view-transition-new(main){animation:fromright var(--dur-spring) var(--spring-soft) both}
 html.vt-out::view-transition-old(main){z-index:1;animation:toright var(--dur-spring) var(--spring-soft) both} html.vt-out::view-transition-new(main){animation:fromback var(--dur-spring) var(--spring-soft) both}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* F692: Needs you as list and detail on a wide screen: the list takes the left half of the main column, the open item's
+   sheet is a pane on the right half (under the top bar, no scrim, no motion of a dialog); nothing open, the pane says so */
+@container (min-width:1100px){
+  .app.needsplit .body{padding-right:50%}
+  .app.needsplit .body>.col{max-width:none}
+  .app.needsplit:not(.needopen) .main::after{content:'Pick an item to open it here';position:absolute;right:0;top:var(--toph,56px);bottom:0;width:50%;display:grid;place-items:center;color:var(--muted);border-left:1px solid var(--line2);pointer-events:none}
+  .app.needsplit #sheetscrim{display:none}
+  .app.needsplit .card.needon{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+  .app.needsplit .sheet.dlg.open{left:auto;right:0;top:var(--splittop,56px);bottom:0;margin:0;height:auto;max-height:none;max-width:none;width:calc((100cqw - 260px)/2);border:0;border-left:1px solid var(--line2);border-radius:0;box-shadow:none;transform:none;opacity:1;transition:none}
+}

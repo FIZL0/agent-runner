@@ -81,6 +81,7 @@ function render(force){
   const ta=document.querySelector('[data-in]'), focused=ta&&document.activeElement===ta, sel=ta?[ta.selectionStart,ta.selectionEnd]:null;
   const main=document.querySelector('.main');  // F115: a chat looks like the terminal
   main.classList.toggle('term',chatOn);main.style.colorScheme=chatOn&&TERM.mode?TERM.mode:'';main.classList.toggle('see',chatShown());pageColor(chatOn);
+  if(typeof needSplit==='function')needSplit();
   if(moved){body._h=null;dockEl._h=null}
   const spot=moved||body._h===h?null:glideSpot(body);
   const drew=!n&&S.view==='settings'?settingsDraw(body,h):!n&&S.view==='plan'?planDraw(body,h):!n&&S.view==='history'?histDraw(body,h):setHTML(body,h);
@@ -176,3 +177,11 @@ function termLimit(){
   if(on!==LIM.on){LIM.on=on;render(true)}
 }
 setInterval(termLimit,1000);
+/* F692 (concept K46 A): Needs you on a wide screen is list and detail: the list on the left, the open item (the need sheet)
+   in a pane on the right, with no scrim; a phone keeps one column and the sheet. The width is CSS's (@container) */
+function needSplit(){
+  const app=$('app'), on=!S.thread&&S.view==='needs';
+  app.classList.toggle('needsplit',on);app.classList.toggle('needopen',on&&S.sheet==='need');
+  if(on){app.style.setProperty('--toph',$('top').offsetHeight+'px');app.style.setProperty('--splittop',document.querySelector('.main').getBoundingClientRect().top-app.getBoundingClientRect().top+$('top').offsetHeight+'px')}
+  queueMicrotask(()=>{for(const c of document.querySelectorAll('#body .card[data-k^="need:"]')){const o=on&&S.sheet==='need'&&c.dataset.k==='need:'+S.sheetArg;if(o!==c.classList.contains('needon'))c.classList.toggle('needon',o)}});  // the open one is marked in the list
+}
