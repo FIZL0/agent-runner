@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: outcome cards show the task's title, what the agent did and what is open; buttons read 'Close, it is fine', 'Queue: <idea>' (only with an idea) and 'Drop the bug' (bug tasks only) (F673)
 - Changed: done takes the spec review's outcome as --review nothing|skipped|fixed:<what>|filed:<IDs> and refuses a missing or malformed one (F675)
 - Fixed: a concept card offered a page heading ('What each does') as an option; options now come from the page's lettered captions (B1032)
 - Changed: the run app's sidebar has Home first again (the overview as before), with Needs you its own row below (F689)
