@@ -290,6 +290,18 @@ def power_now() -> None:
         log(f'the {POWER} command failed (exit {rc})')
 
 
+def main_clean_tick() -> None:
+    """F688: `[run] main_clean` in the main checkout, once a day or when the disk is low; never stops the run."""
+    from agent_runner import main_clean
+    from agent_runner.config import main_checkout
+    try:
+        want = C.run['min_free_gb']
+        main_clean.tick(C.run.get('main_clean', 'auto'), main_checkout(C.root), C.notes('main_clean.json'), log, MERGE,
+                        low=bool(want) and free_gb() < want)
+    except Exception as e:  # noqa: BLE001
+        log(f'main clean-up ([run] main_clean): {e}; the run goes on')
+
+
 def low_disk(free_slots) -> bool:
     """Less free disk than `[run] min_free_gb`: clean the free slots and the merge worktree (at most every 10 min),
     and True while it stays low, so no new task starts and fills the disk up."""
@@ -1254,6 +1266,8 @@ class Run:
             if POWER:
                 power_now()
             return 0
+        if not PAUSED[0]:  # B1001: a pause holds every step
+            main_clean_tick()  # F688: a cap or the API being down holds new tasks back, not the clean-up
         quiet = not procs and not waiting and not merging and not exit_hook.busy() and all(dt.datetime.now() >= t for t in self.free_at.values())
         # Idle, never exit: tasks a human or a session commits later start without anyone restarting the
         # run. Logged once, and only with nothing running or merging, so no slot or finished branch is left

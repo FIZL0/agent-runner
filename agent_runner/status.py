@@ -387,6 +387,8 @@ def since_event(item, titles: dict[str, str]) -> tuple[str, str, str] | None:
         return stamp, tid, str(ev.get('text', '')).strip()
     if kind == pitch.EV_PITCH:  # F98: 'needs you: Approve 2 changes to push: … [pitch1]'
         return stamp, '', f'{SAID[EV_LEFT]}: {str(ev.get("text", "")).strip()}'
+    if kind == 'main_clean':  # F688: main_clean.EV_MAIN_CLEAN, what the daily clean-up of the main checkout freed
+        return stamp, '', str(ev.get('text', '')).strip()
     if kind == EV_CONTEXT and tid:  # F25: 'B32 peaked 168k (over 150k): runner.py 61k, test_runner.py 22k'
         top = str(ev.get('top') or '')
         return stamp, tid, f'{tid} peaked {ev.get("peak")}k (over {ev.get("warn")}k)' + (f': {top}' if top else '')
