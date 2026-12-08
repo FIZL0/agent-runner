@@ -1,7 +1,22 @@
 """C44: the sessions, the status, the usage and `snapshot` itself.
 
-Part of `ui_model`: `ui_model` runs this file in its own namespace (see its end), so these names are `ui_model`'s, and a
-test that sets `ui_model.X` reaches the code here. Not imported on its own."""
+A module of its own: what it needs of the other `ui_model` parts it reads as `U.name` (`ui_model` re-exports
+this one's names)."""
+
+from __future__ import annotations
+
+from agent_runner.ui_model_lazy import U
+
+from agent_runner import plan as P
+from agent_runner import plan_concepts
+from agent_runner import state as S
+from agent_runner import theme
+from pathlib import Path
+import datetime as dt
+import json
+import re
+import time
+
 
 ASK_SHORT = 120  # B152: the most a short ask runs to, in characters
 
@@ -52,7 +67,7 @@ def chat_state(n: int, sid: str) -> dict:
                    renamed=renamed, title=name or (st.get('title') or '' if renamed else ''))
         if st.get('last') == 'claude':
             out['needs_reply'] = bool(K.decide_question(st['text']) or K.open_question(st['text'], K.control_cfg()['open']))
-        if out['needs_reply'] and queue_answered(f'c{n}', out['at']):  # B983: a tap answered it (a queued line)
+        if out['needs_reply'] and U.queue_answered(f'c{n}', out['at']):  # B983: a tap answered it (a queued line)
             out['needs_reply'] = False
             out.pop('question', None)
     except Exception:  # noqa: BLE001 - a nicety of the row: a missing transcript or backend leaves it plain
@@ -111,7 +126,7 @@ def slot_link(name: str) -> str:
         from agent_runner import slots
         mux = slots.MUX
         pid = mux.panes().get(name, ('', 0))[1]
-        return _bridge_link(mux.session_id(pid) or '') if pid else ''
+        return U._bridge_link(mux.session_id(pid) or '') if pid else ''
     except Exception:  # noqa: BLE001
         return ''
 
@@ -171,7 +186,7 @@ def control_rows(windows: dict[int, str], links=None) -> list[dict]:
         except Exception:  # noqa: BLE001 - no pid file (or no notes dir): a plain row
             sid = ''
         row = {'name': f'c{n}', 'task': '', 'title': windows[n], 'minutes': None, 'state': 'live', 'files': [],
-               'terminal': '', **chat_row(n, sid)}
+               'terminal': '', **U.chat_row(n, sid)}
         if links is not None:
             row['link'] = links.get(f'c{n}', '')
         out.append(row)
@@ -184,7 +199,7 @@ def closed_rows(listed: set[str] = frozenset()) -> list[dict]:
     try:
         from agent_runner.control import control_given
         from agent_runner.control_misc import idle_closed_chats
-        gone = idle_closed_chats(chat_quiet())
+        gone = idle_closed_chats(U.chat_quiet())
     except Exception:  # noqa: BLE001 - no notes dir yet
         return []
     out = []
@@ -193,7 +208,7 @@ def closed_rows(listed: set[str] = frozenset()) -> list[dict]:
             continue
         at, sid = gone[n]
         row = {'name': f'c{n}', 'task': '', 'title': given_title(control_given(n), n), 'minutes': None,
-               'state': 'closed', 'files': [], 'terminal': '', **chat_row(n, sid), 'closed': True}
+               'state': 'closed', 'files': [], 'terminal': '', **U.chat_row(n, sid), 'closed': True}
         row['at'] = row.get('at') or int(at)
         row['needs_reply'] = False
         out.append(row)
@@ -207,7 +222,7 @@ def session_rows(st: dict, ls: list[str], titles: dict[str, str], now: float, li
     and any slot past the count still on its task. `links` ({'s2': url}) replaces the lookup by session;
     `terminal_base` is where the run page serves terminals ('' none yet: each row's `terminal` stays '')."""
     files = {tid: P.fields(ls[i]).get('files', []) for _, _, tid, _, i in P.iter_tasks(ls)}
-    out = control_rows(control_titles() if windows is None else windows, links)
+    out = control_rows(U.control_titles() if windows is None else windows, links)
     if windows is None:
         out += closed_rows({r['name'] for r in out})
     merging = set(st.get('merging') or [])
@@ -302,7 +317,7 @@ def status_rows(up: bool, st: dict, progress: str, login: str | None = None) -> 
         if up and st.get(k):
             out.append(said)
     try:
-        if line := no_settings(st=st if up else None) or no_gate_line():
+        if line := U.no_settings(st=st if up else None) or no_gate_line():
             out.append(line)
     except Exception:  # noqa: BLE001
         pass
@@ -311,7 +326,7 @@ def status_rows(up: bool, st: dict, progress: str, login: str | None = None) -> 
     from agent_runner.watch import claude_login_line
     if login := claude_login_line() if login is None else login:  # F126
         out.append(login)
-    if unpushed := unpushed_line():
+    if unpushed := U.unpushed_line():
         out.append(unpushed)
     out += pr_lines()  # F420
     out += [l for l in progress.splitlines() if l]
@@ -389,7 +404,7 @@ def lately(titles: dict[str, str]) -> list[dict]:
 
 def past_releases(titles: dict[str, str]) -> list[dict]:
     """F426c: the releases that landed, newest first; [] with `[run] releases` off (F193)."""
-    return _landings(titles)[1] if releases_on() else []
+    return _landings(titles)[1] if U.releases_on() else []
 
 
 _PLAN_FACTS: dict = {}  # `plan_facts` by the project's files: what they held when last read
@@ -498,14 +513,15 @@ def wait_for_run(queue: list[dict]) -> list[dict]:
     return queue
 
 
-def log_tail(n: int = LOG_TAIL) -> list[str]:
+def log_tail(n: int | None = None) -> list[str]:
+    n = U.LOG_TAIL if n is None else n
     try:
         return S.C.notes('run.log').read_text(encoding='utf-8', errors='replace').splitlines()[-n:] if n else []
     except OSError:
         return []
 
 
-def snapshot(up: bool | None = None, now: float | None = None, log_n: int = LOG_TAIL, links=None,
+def snapshot(up: bool | None = None, now: float | None = None, log_n: int | None = None, links=None,
              terminal_base: str = '', windows: dict[int, str] | None = None) -> dict:
     """The run, as one JSON-ready dict (see the module doc). `up` and `now` default to the real ones; `links`,
     `terminal_base` and `windows` as `session_rows` (`windows` given: state is not read for titles).
@@ -515,63 +531,63 @@ def snapshot(up: bool | None = None, now: float | None = None, log_n: int = LOG_
     from agent_runner.watch import claude_login_line
     up = S.run_up() if up is None else up
     now = time.time() if now is None else now
-    st, ls = _state(up), P.lines(S.C.todo)
+    st, ls = U._state(up), P.lines(S.C.todo)
     login = claude_login_line()  # F126a
     titles = plan_concepts.titles(S.C.done, S.C.todo, width=200)
-    releases = release_rows(ls, st, now=now)  # F185
-    release, manage = release_line(ls, st, releases), releases_on()  # F193: off, `release` has the 'last:' lines alone
+    releases = U.release_rows(ls, st, now=now)  # F185
+    release, manage = release_line(ls, st, releases), U.releases_on()  # F193: off, `release` has the 'last:' lines alone
     try:
         progress = progress_line(now=dt.datetime.fromtimestamp(now), dry='cached')  # F568
     except Exception:  # noqa: BLE001 - a git hiccup costs the progress line, not the snapshot
         progress = ''
     waiting = waiting_ok()
-    needs, concepts = needs_rows(waiting, dt.datetime.fromtimestamp(now))
+    needs, concepts = U.needs_rows(waiting, dt.datetime.fromtimestamp(now))
     need_tools(needs)  # F428b
-    shelved = shelved_rows(ls, waiting)  # F184
+    shelved = U.shelved_rows(ls, waiting)  # F184
     slots = slot_count(up, st)
     sessions = session_rows(st, ls, titles, now, links, terminal_base, slots, windows)
     for r in sessions:
-        r['task_controls'] = task_controls_on(r)  # C33
+        r['task_controls'] = U.task_controls_on(r)  # C33
     run = {'paused': bool(up and st.get('paused')), 'stopping': bool(up and st.get('stopping')),
            'forced': bool(up and st.get('forced')), 'power': str(st.get('power') or '') if up else '',
            'state': run_state(up, st)}  # F124
-    queue = pin_releases(queue_rows(ls, st, now), releases)
+    queue = U.pin_releases(U.queue_rows(ls, st, now), releases)
     prs = pr_rows.rows(titles=titles)  # F420
     queue = pr_rows.mark(queue, prs, bool(up))
     if not up:
         queue = wait_for_run(queue)  # F402c1
-    tools = tool_rows(bool(up), ls, st, now)  # F168
+    tools = U.tool_rows(bool(up), ls, st, now)  # F168
     for where, rows in (('queue', queue), ('shelved', shelved), ('need', needs), ('concept', concepts), ('session', sessions)):
         for r in rows:
-            r['acts'] = row_acts(where, r)  # C34, C35
-            if labels := row_labels(where, r):  # F180
+            r['acts'] = U.row_acts(where, r)  # C34, C35
+            if labels := U.row_labels(where, r):  # F180
                 r['labels'] = labels
-            if asks := row_asks(where, r):  # F186
+            if asks := U.row_asks(where, r):  # F186
                 r['asks'] = asks
-    fix = fixups(st, ls)
-    rel_ask = release_ask(releases)  # F186
-    return {**controls_shown(bool(up), run, fix), 'run': run, 'fixups': fix,
+    fix = U.fixups(st, ls)
+    rel_ask = U.release_ask(releases)  # F186
+    return {**U.controls_shown(bool(up), run, fix), 'run': run, 'fixups': fix,
             'project': S.run_label(), 'at': dt.datetime.fromtimestamp(now).isoformat(timespec='seconds'),
             'up': up, 'status': status_rows(up, st, '\n'.join(x for x in (progress, release, tools_line(tools)) if x), login),
-            'tools': tools, 'tool_names': project_tools(), 'untils': until_rows(ls, titles),  # F427d
+            'tools': tools, 'tool_names': U.project_tools(), 'untils': until_rows(ls, titles),  # F427d
             'slots': slots, 'sessions': sessions, 'sessions_note': '',
             'queue': queue, 'manage_releases': manage, 'releases': releases,
-            'release_acts': [c['key'] for c in RUN_CONTROLS if c['where'] == 'release' and manage],
+            'release_acts': [c['key'] for c in U.RUN_CONTROLS if c['where'] == 'release' and manage],
             'shelved': shelved, 'needs': needs, 'chat_needs': chat_needs(sessions),  # B832
             'concepts': concepts, 'log': log_tail(log_n), 'release': release if manage else '',
             'release_said': rel_ask['said'] if rel_ask else '',
-            'quick_asks': quick_asks(), 'terminal_mode': terminal_mode(), 'controls': controls(rel_ask),
-            'no_settings': no_settings(st=st if up else None),  # F178
+            'quick_asks': U.quick_asks(), 'terminal_mode': U.terminal_mode(), 'controls': U.controls(rel_ask),
+            'no_settings': U.no_settings(st=st if up else None),  # F178
             'agent_problem': agent_problem(st=st if up else None),  # B764b
             'claude_login': login,  # F126a
-            'unpushed': unpushed_line(),  # F98
+            'unpushed': U.unpushed_line(),  # F98
             'prs': prs, 'pr_limit': pr_rows.limit_line(),  # F420
             'responses': kept_responses(),  # F425a
-            'kinds': theme.kind_table(_kind_names()),  # F195b
-            'merging': merge_rows.rows(st, titles, _bridge_link, links) if up else [],  # F426e
+            'kinds': theme.kind_table(U._kind_names()),  # F195b
+            'merging': merge_rows.rows(st, titles, U._bridge_link, links) if up else [],  # F426e
             'usage_max': {'session': S.C.run.get('session_max'), 'week': S.C.run.get('weekly_max')},  # F426e
             'usage_held': _usage_held(st) if up else '',  # F468
-            'usage': usage_rows(st), 'lately': with_outcomes(lately(titles)), 'past_releases': past_releases(titles), 'chat_quiet': chat_quiet(), 'chat_model': new_chat_model(),
+            'usage': usage_rows(st), 'lately': U.with_outcomes(lately(titles)), 'past_releases': past_releases(titles), 'chat_quiet': U.chat_quiet(), 'chat_model': new_chat_model(),
             'latest': str(st.get('latest') or '') if up else '',  # F635: a newer agent-runner that is out
             'version': str(st.get('version') or '')}  # F90: the run's version ('' from an older run)
 

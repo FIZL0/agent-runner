@@ -16,6 +16,7 @@ from _check import check, eq, report
 from agent_runner import plan_drop
 from agent_runner import plan as P, state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from agent_runner import web as W  # noqa: E402
 from _web import in_tmp  # noqa: E402
 from test_web_plan_menu import DRIVER as MENU, HOLD, REMOVE, TOP, order, real, repo  # noqa: E402
@@ -24,7 +25,7 @@ from test_web_plan_menu import DRIVER as MENU, HOLD, REMOVE, TOP, order, real, r
 def test_moves(tmp: Path) -> None:
     """What the grip sends does move the row: a task, a release (it waits for what is above it), the Next release row."""
     repo(tmp)
-    with mock.patch.object(U, 'RUN', [real]):
+    with mock.patch.object(UA, 'RUN', [real]):
         go = lambda *a: U.act('move', tid=a[0], where=a[1], other=a[2])  # noqa: E731
         check(go('F3', 'before', 'F1')['ok'] and order()[:3] == ['F3', 'F1', 'B2'], 'a task', order())
         check(go('V6', 'after', 'F1')['ok'] and order()[:3] == ['F3', 'F1', 'V6'], 'a release among the tasks', order())
@@ -67,7 +68,7 @@ def test_under_way(tmp: Path) -> None:
     P.edit('B2', keyed=' | after: F1', todo=S.C.todo)
     P.edit('F3', keyed=' | after: B2', todo=S.C.todo)
     text = lambda: sorted(P.lines(S.C.todo))  # noqa: E731
-    with mock.patch.object(U, 'RUN', [real]):
+    with mock.patch.object(UA, 'RUN', [real]):
         go = lambda *a: U.act('move', tid=a[0], where=a[1], other=a[2])  # noqa: E731
         was = text()
         check(go('F1', 'after', 'V6')['ok'] and go('B2', 'before', 'F1')['ok'] and go('F3', 'after', 'F7')['ok'], 'moved, past the tasks they wait for too')

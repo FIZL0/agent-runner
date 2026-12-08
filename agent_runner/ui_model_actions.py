@@ -1,7 +1,24 @@
 """C44: the actions: plan add and change, drop, chat, answer, need_give, move.
 
-Part of `ui_model`: `ui_model` runs this file in its own namespace (see its end), so these names are `ui_model`'s, and a
-test that sets `ui_model.X` reaches the code here. Not imported on its own."""
+A module of its own: what it needs of the other `ui_model` parts it reads as `U.name` (`ui_model` re-exports
+this one's names)."""
+
+from __future__ import annotations
+
+from agent_runner.ui_model_lazy import U
+
+from agent_runner import need_detail
+from agent_runner import plan as P
+from agent_runner import plan_concepts
+from agent_runner import state as S
+from agent_runner.config import runner_cmd
+import json
+import os
+import re
+import subprocess as sp
+import threading
+import time
+
 
 # --- the actions ----------------------------------------------------------------------------------------------
 
@@ -24,7 +41,7 @@ SLOW_S = 1.0  # F479: an action slower than this is logged with its time
 
 def slow_log(what: str, argv, secs: float) -> None:
     """F479: write to the run log how long a run page `what` (its `argv`) took, when over SLOW_S."""
-    if secs > SLOW_S:
+    if secs > U.SLOW_S:
         S.log(f'slow run page {what}: {" ".join(map(str, argv))} took {secs:.1f} s')
 
 
@@ -53,7 +70,7 @@ def _flags(files=None, after=None, pri: str = '', test: str = '', needs=None) ->
 
 def plan_add(kind: str, text: str, files=None, after=None, pri: str = '', test: str = '', needs=None) -> dict:
     """Queue a task: `plan add KIND TEXT --files … --after … --pri …`."""
-    r = call(['plan', 'add', kind, text, *_flags(files, after, pri, test, needs)])
+    r = U.call(['plan', 'add', kind, text, *_flags(files, after, pri, test, needs)])
     return said_waits(r) if r['ok'] else r
 
 
@@ -62,8 +79,8 @@ def said_waits(r: dict) -> dict:
     is up and nothing else keeps it."""
     try:
         m = re.search(r'^added (\w+)', r['out'], re.M)
-        row = m and not S.run_up() and queue_row(m[1])
-        if row and wait_for_run([row])[0].get('waits_run'):
+        row = m and not S.run_up() and U.queue_row(m[1])
+        if row and U.wait_for_run([row])[0].get('waits_run'):
             r['said'] = f'{m[0]}: {row["tool_wait"]}'
             r['out'] = r['out'].replace(m[0], r['said'], 1)
     except (Exception, SystemExit):  # noqa: BLE001 - the task is added all the same
@@ -74,18 +91,18 @@ def said_waits(r: dict) -> dict:
 def plan_change(tid: str, text: str = '', files=None, after=None, pri: str = '', test: str = '', needs=None) -> dict:
     """The page's direct edit of a queued task: `plan edit ID [TEXT] [--files …]`, rewritten in place (a slot
     running it is told)."""
-    return call(['plan', 'edit', tid, *([text] if text else []), *_flags(files, after, pri, test, needs)])
+    return U.call(['plan', 'edit', tid, *([text] if text else []), *_flags(files, after, pri, test, needs)])
 
 
 def drop(tid: str, why: str) -> dict:
     """`plan drop ID WHY`: not wanted; a slot running it is stopped."""
-    return call(['plan', 'drop', tid, why])
+    return U.call(['plan', 'drop', tid, why])
 
 
 def to_new(text: str) -> dict:
     """F176: a prompt opens a chat of its own: a new control session with `text` as its first message, started
     without waiting for its link (`control --new --no-wait --ask`)."""
-    return name_new(call(['control', '--new', '--no-wait', '--ask', text, '--no-feed']), text)  # F196e
+    return U.name_new(U.call(['control', '--new', '--no-wait', '--ask', text, '--no-feed']), text)  # F196e
 
 
 SEND = [to_new]  # how chat and answers start a chat; a test swaps it
@@ -132,7 +149,7 @@ def answer_argv(tid: str, text: str, button: bool = False, note: str = '') -> tu
     reply to a DECIDE are its answer, so they run the same command as a button's; typed for any other label they
     are a new chat's. F162: `note`, the words beside a button's answer, go with it: in the task's note,
     or a pitch no's --why; `answer` sends an approved pitch's to a new chat."""
-    said, label, note = (text or '').strip(), need_label(tid), ' '.join((note or '').split())
+    said, label, note = (text or '').strip(), U.need_label(tid), ' '.join((note or '').split())
     noted = f': {note}' if note else ''
     why = [f'--why={note}'] if note else []  # one word of the command line, so words that start with - stay words
     noting = [f'--note={note}'] if note else []
@@ -177,7 +194,7 @@ def answer_argv(tid: str, text: str, button: bool = False, note: str = '') -> tu
 def need_row(tid: str) -> dict:
     """F425a: the Needs you row of `tid` as the person sees it, read before its answer takes it off; {} for none."""
     try:
-        return row_of('need', tid) or row_of('concept', tid) or {}
+        return U.row_of('need', tid) or U.row_of('concept', tid) or {}
     except (Exception, SystemExit):  # noqa: BLE001 - it is only for the record
         return {}
 
@@ -249,7 +266,7 @@ def note_chat(tid: str, row: dict, said: str, note: str, named: list | None = No
         over.append(str(e) or 'no thread')
         S.log(f'{tid}: closed; the chat with its note did not start ({over[0]})')
     else:
-        t.join(NOTE_CHAT_WAIT)
+        t.join(U.NOTE_CHAT_WAIT)
     if not over:
         return 'A chat with your note is starting'
     return f'The chat with your note did not start ({over[0]}); find your answer under Quiet in Chats' if over[0] else \
@@ -281,13 +298,13 @@ def answer(tid: str, text: str, button: bool = False, note: str = '') -> dict:
     the toast) and 'gone' (the item, off Needs you); the words typed for any other label go to a new chat to
     settle as its needs guide says. F425a: one that opened no chat is kept (`keep_response`). F452: one with
     a note that closed its task starts a chat with it (`note_chat`)."""
-    argv, done = answer_argv(tid, text, button, note)
-    if button and not argv and not need_label(tid):  # answered already, or never asked: say so, no AI session
+    argv, done = U.answer_argv(tid, text, button, note)
+    if button and not argv and not U.need_label(tid):  # answered already, or never asked: say so, no AI session
         return {'ok': False, 'code': 1, 'out': f'{tid} no longer needs you (answered already?)', 'argv': []}
     if argv:
         row, to_chat = need_row(tid), False
         before = set(plan_concepts.titles(S.C.todo))
-        r = call(argv)
+        r = U.call(argv)
         if r['ok']:
             done = answer_said(done, {i: t for i, t in plan_concepts.titles(S.C.todo).items() if i not in before}, text)
             if argv[0] == 'pitch':
@@ -343,9 +360,9 @@ def need_give(tid: str, values: dict | None = None, confirm: bool = False, secur
     def no(out: str, code: int = 1, **more) -> dict:
         return {'ok': False, 'code': code, 'out': out, 'argv': [], **more}
 
-    if not TASK_ID.fullmatch(tid or ''):
+    if not U.TASK_ID.fullmatch(tid or ''):
         return no(f'need_give: a task id (F83), not {tid!r}', 2)
-    label = need_label(tid)
+    label = U.need_label(tid)
     if not label:
         return no(f'{tid} no longer needs you (answered already?)')
     inputs = need_detail.asks_file(tid).get('inputs') or [] if label in need_detail.INPUT_LABELS else []
@@ -376,7 +393,7 @@ def need_give(tid: str, values: dict | None = None, confirm: bool = False, secur
         for x in inputs)
     # a CONFIRM's yes would tick the task: what was given is for the task to go on with, so it reopens
     try:
-        r = call(['plan', 'change' if label == 'CONFIRM' else 'confirm', tid, said])
+        r = U.call(['plan', 'change' if label == 'CONFIRM' else 'confirm', tid, said])
     except OSError as e:  # the runner did not start
         r = no(str(e))
     if r['ok']:
@@ -403,7 +420,7 @@ def move(tid: str, where: str, other: str) -> dict:
     """F72: `plan move ID after|before OTHER`: the queue's J/K, one place down / up past its neighbour."""
     if where not in ('after', 'before'):
         return {'ok': False, 'code': 2, 'out': f'move: where is after or before, not {where!r}', 'argv': []}
-    return call(['plan', 'move', tid, where, other])
+    return U.call(['plan', 'move', tid, where, other])
 
 
 def set_waits(tid: str, ids: list) -> dict:
@@ -413,7 +430,7 @@ def set_waits(tid: str, ids: list) -> dict:
     if not isinstance(ids, list):
         return {'ok': False, 'code': 2, 'out': 'set_waits: ids is a list of task ids', 'argv': []}
     for t in [tid, *ids]:
-        if not isinstance(t, str) or not TASK_ID.fullmatch(t):
+        if not isinstance(t, str) or not U.TASK_ID.fullmatch(t):
             return {'ok': False, 'code': 2, 'out': f'set_waits: a task id (F72), not {t!r}', 'argv': []}
-    r = call(['plan', 'edit', tid, plan_wait.FLAG, ','.join(ids) or plan_wait.NONE])
+    r = U.call(['plan', 'edit', tid, plan_wait.FLAG, ','.join(ids) or plan_wait.NONE])
     return r if r['ok'] else {**r, 'out': r['out'].removeprefix(f'{P.PROG}: waits not changed: ')}

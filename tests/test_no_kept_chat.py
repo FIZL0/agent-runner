@@ -13,7 +13,7 @@ from unittest import mock
 
 from _check import check, eq, git, report
 
-from agent_runner import control as K, control_reopen as CR, feed as F, runner as R, slots as S, ui_model as U
+from agent_runner import control as K, control_reopen as CR, feed as F, runner as R, slots as S, ui_model as U, ui_model_actions as UA
 
 
 def fake_repo() -> Path:
@@ -103,7 +103,7 @@ def test_prompts_and_replies() -> None:
     ran, typed = [], []
     inbox = Path(tempfile.mkdtemp(prefix='agent-runner-f176-inbox-')) / 'c2.in'
     inbox.touch()  # on Windows a session with no inbox file takes no typing
-    with mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, f'control {len(ran) + 1} is starting'))[1]]), \
+    with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, f'control {len(ran) + 1} is starting'))[1]]), \
             mock.patch.object(U, 'hidden_inbox', lambda n: inbox if n == 'c2' else None), \
             mock.patch.object(S, 'send_fifo', lambda p, t: typed.append((p.name, t)) or True):
         names = [U.act('chat_to', text=t)['name'] for t in ('one', 'two')]

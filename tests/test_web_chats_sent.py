@@ -26,6 +26,7 @@ from _trust import asked, trusted_checks
 from agent_runner import config as CF  # noqa: E402
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from agent_runner import web as W  # noqa: E402
 from _web import TODO, fake_repo, get, post, LOGIC_DRIVER, logic_js, in_tmp  # noqa: E402
 
@@ -91,7 +92,7 @@ def test_outbox_f137(tmp: Path) -> None:
     url = f'http://127.0.0.1:{srv.server_address[1]}/act?t={token}'
     ran = []
     try:
-        with mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, 'control 7 is starting in a hidden '
+        with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, 'control 7 is starting in a hidden '
                                                                             'terminal'))[1]]):
             _, a = post(url, {'name': 'new_control', 'args': {'wait': False}, 'cid': 'k1'})
             _, b = post(url, {'name': 'new_control', 'args': {'wait': False}, 'cid': 'k1'})
@@ -584,7 +585,7 @@ def test_answer_chats_f465(tmp: Path) -> None:
     """F465: a chat a Needs you answer started rests in Quiet with 'new' until opened once, and goes to the top only
     as any chat does: when it asks the person something."""
     sent = {'ok': True, 'code': 0, 'out': 'control 7 is starting in a hidden console', 'argv': []}
-    with mock.patch.object(U, 'SEND', [lambda t: sent]), mock.patch.object(U, 'answer_argv', lambda *a: ([], '')):
+    with mock.patch.object(UA, 'SEND', [lambda t: sent]), mock.patch.object(U, 'answer_argv', lambda *a: ([], '')):
         r = U.answer('F9', 'why so?')
     eq(r.get('chat'), 'c7', 'the answer names the chat it started')
     eq(U.answer_chat({'ok': False, 'out': 'control 7'}), '', 'none when it did not start')

@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the run page model's queue, snapshot, actions and controls parts are normal modules with imports of their own (C79a)
 - Changed: the idle stop hook moved from watch.py to watch_stop.py (names still importable from watch) (C85)
 - Changed: queued the cleanup approved in the codebase review (C78-C83, R29, R30) (F707)
 - Added: tests/test_lab_shots.py takes dark screenshots of the lab's example run at phone, tablet and wide widths, keeping the last ones as before (F704c)

@@ -18,6 +18,7 @@ from _web import fake_repo, in_tmp, post
 from agent_runner import config as CF  # noqa: E402
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from agent_runner import web as W  # noqa: E402
 
 MINE = '# my laptop\n[run]\nweekly_max = 70  # mine\n'
@@ -118,7 +119,7 @@ def test_run_up(tmp: Path) -> None:
     repo, toml, local = project(tmp)
     U.settings_start()
     ran = []
-    with mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]), mock.patch.object(S, 'run_up', lambda: True):
+    with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]), mock.patch.object(S, 'run_up', lambda: True):
         was = U.settings_save([put('run', 'slots', 'device', 2), put('run', 'weekly_max', 'device', 80)])['was']
         eq((ran, U.settings()['waits']), ([['slots', '2']], []), 'slots: told; nothing waits for a restart')
         r = U.settings_save([put('run', 'web_port', 'device', 8999)])
@@ -127,7 +128,7 @@ def test_run_up(tmp: Path) -> None:
         eq(U.settings()['waits'], [], 'and not once it is undone')
         U.settings_save(back(was))
         eq(ran[-1], ['slots', '4'], 'Undo tells the run too')
-    with mock.patch.object(U, 'RUN', [lambda argv: (1, 'busy')]), mock.patch.object(S, 'run_up', lambda: True):
+    with mock.patch.object(UA, 'RUN', [lambda argv: (1, 'busy')]), mock.patch.object(S, 'run_up', lambda: True):
         r = U.settings_save([put('run', 'slots', 'device', 3)])
     eq((r['ok'], r['warn'], len(r['was'])), (True, True, 1), 'saved, but the run did not take it: said, and it can be undone')
     check('did not take it' in r['out'], 'in those words', r)

@@ -1,7 +1,19 @@
 """C44: the run controls, the row actions and `act`.
 
-Part of `ui_model`: `ui_model` runs this file in its own namespace (see its end), so these names are `ui_model`'s, and a
-test that sets `ui_model.X` reaches the code here. Not imported on its own."""
+A module of its own: what it needs of the other `ui_model` parts it reads as `U.name` (`ui_model` re-exports
+this one's names)."""
+
+from __future__ import annotations
+
+from agent_runner.ui_model_lazy import U
+
+from agent_runner import plan as P
+from agent_runner import state as S
+import datetime as dt
+import json
+import re
+import time
+
 
 from agent_runner import cancel
 
@@ -29,7 +41,7 @@ def answer_of(row: dict, key: str) -> str:
     when its answers are Yes and No, else need_answerN its Nth."""
     if row.get('label') in ('TOOL', 'PR'):
         return ''
-    xs = [a['value'] for a in (row['answers'] if 'answers' in row else need_answers(row))]
+    xs = [a['value'] for a in (row['answers'] if 'answers' in row else U.need_answers(row))]
     keys = ['need_yes', 'need_no'] if xs == ['Yes', 'No'] else [f'need_answer{j}' for j in range(1, len(xs) + 1)]
     return dict(zip(keys, xs)).get(key, '')
 
@@ -105,7 +117,7 @@ RUN_CONTROLS = (
     {'key': 'queue_drop', 'label': 'Drop', 'argv': ('plan', 'drop', '{id}', '{why}'), 'tui': 'D', 'tui_also': 'd',
      'where': 'queue', 'why': 'dropped from the run app', 'tui_sure': False,
      'fits': lambda r: not r.get('started'),
-     'confirm_of': lambda r: f'Drop {r["id"]}? It leaves the plan, and nothing is released.' if P.release(r['id']) and releases_on() else split_ask(r),
+     'confirm_of': lambda r: f'Drop {r["id"]}? It leaves the plan, and nothing is released.' if P.release(r['id']) and U.releases_on() else split_ask(r),
      'confirm': 'It leaves the plan, and a slot running it is stopped. Drop it?'},
     # F429b: the row menu of a Plan queue row (the page alone: no TUI key), on the row's `menu`; a running one has none.
     # Restore is Undo's: the row is out of the plan, so it fits none and has its place as `text` (`menu_restore`)
@@ -213,8 +225,8 @@ def menu_row(tid: str) -> dict | None:
     from agent_runner import release_moves
     if tid != release_moves.NEXT:
         return queue_row(tid)
-    ls, st = P.lines(S.C.todo), _state(S.run_up())
-    return auto_release_row(ls, 0, release_tasks(ls, st)) if releases_on() else None
+    ls, st = P.lines(S.C.todo), U._state(S.run_up())
+    return U.auto_release_row(ls, 0, U.release_tasks(ls, st)) if U.releases_on() else None
 
 
 def menu_place(text: str) -> list[str]:
@@ -245,7 +257,7 @@ def menu_restore(tid: str, text: str) -> dict:
             argv += menu_place(text)
         except ValueError as e:
             return {'ok': False, 'code': 2, 'out': f'menu_restore: {e}', 'argv': []}
-    return menu_said(run_control_of('menu_restore'), tid, call(argv))
+    return menu_said(run_control_of('menu_restore'), tid, U.call(argv))
 
 
 def menu_said(c: dict, tid: str, r: dict) -> dict:
@@ -286,7 +298,7 @@ def split_ask(row: dict, short: bool = False) -> str:
 
 def queue_row(tid: str) -> dict | None:
     """C34: the queue's row of task `tid` as TODO.md has it now (None: not queued)."""
-    return next((q for q in queue_rows(P.lines(S.C.todo), _state(S.run_up())) if q['id'] == tid), None)
+    return next((q for q in U.queue_rows(P.lines(S.C.todo), U._state(S.run_up())) if q['id'] == tid), None)
 
 
 ROW_WORDS = {'queue': 'a queued task', 'queuemenu': 'a queued task or release', 'shelved': 'a shelved task', 'need': 'something that needs you', 'concept': 'a concept waiting',
@@ -303,16 +315,16 @@ def row_of(where: str, tid: str) -> dict | None:
         return {'name': tid} if re.fullmatch(r'c\d+', tid or '') else None
     from agent_runner.status import waiting_ok
     if where == 'shelved':
-        return next((r for r in shelved_rows(P.lines(S.C.todo), waiting_ok()) if r['id'] == tid), None)
-    needs, concepts = needs_rows(waiting_ok(), dt.datetime.now())
+        return next((r for r in U.shelved_rows(P.lines(S.C.todo), waiting_ok()) if r['id'] == tid), None)
+    needs, concepts = U.needs_rows(waiting_ok(), dt.datetime.now())
     return next((r for r in (needs if where == 'need' else concepts)
                  if tid == r['id'] or (where == 'concept' and tid == r['concept'])), None)
 
 
 def task_row(tid: str) -> dict | None:
     """F426d: the slot's row that works on task `tid`, as the run's STATE has it now."""
-    st = _state(S.run_up())
-    return next((r for r in session_rows(st, [], {}, time.time(), {}, windows={}) if tid and r['task'] == tid), None)
+    st = U._state(S.run_up())
+    return next((r for r in U.session_rows(st, [], {}, time.time(), {}, windows={}) if tid and r['task'] == tid), None)
 
 
 def run_control_of(key: str) -> dict | None:
@@ -374,7 +386,7 @@ def run_control(key: str, n='', tid: str = '', why: str = '', confirm: bool = Fa
     if r.get('ok'):
         from agent_runner import control_speed
         control_speed.nudge(key)  # F558: the run takes it now, not on its watcher's next look
-    slow_log('control', [key, tid], time.monotonic() - t0)
+    U.slow_log('control', [key, tid], time.monotonic() - t0)
     return r
 
 
@@ -387,7 +399,7 @@ def _run_control(key: str, n='', tid: str = '', why: str = '', confirm: bool = F
     the open releases the person said Yes to (`seen`) as `text`."""
     c = run_control_of(key)
     if c and c.get('each') and not tid:  # every one there is: 'Release stale claims (2)'
-        ids = [x['id'] for x in fixups(_state(S.run_up()), P.lines(S.C.todo)).get(c['fix']) or []]
+        ids = [x['id'] for x in U.fixups(U._state(S.run_up()), P.lines(S.C.todo)).get(c['fix']) or []]
         if not ids:
             return {'ok': False, 'code': 1, 'out': f'{c["label"]}: there is nothing to do', 'argv': []}
         rs = [run_control(key, tid=i) for i in ids]
@@ -397,7 +409,7 @@ def _run_control(key: str, n='', tid: str = '', why: str = '', confirm: bool = F
         return menu_restore(tid, text)
     pri, row = '', {}
     if c and c['where'] in ROW_WORDS:  # C34, C35: allowed on this row now (the snapshot's `acts`, checked again)
-        row = row_of(c['where'], tid)
+        row = U.row_of(c['where'], tid)
         if c.get('answer') and row is None:
             return {'ok': False, 'code': 1, 'out': f'{tid} no longer needs you (answered already?)', 'argv': []}
         if row and row.get('started') and key == 'queue_drop':  # F186
@@ -414,14 +426,14 @@ def _run_control(key: str, n='', tid: str = '', why: str = '', confirm: bool = F
             said = answer_of(row, key)
             if text != said:
                 return {'ok': False, 'code': 1, 'out': f"{tid}'s answers changed: look again", 'argv': []}
-            return answer(tid, (row.get('picks') or {}).get(said, said), button=True, note=note)  # F181b: a pick sheet's
+            return U.answer(tid, (row.get('picks') or {}).get(said, said), button=True, note=note)  # F181b: a pick sheet's
     if key == 'task_cancel':  # F426d
         row = task_row(tid) or {}
         if row and not task_controls_on(row):
             return {'ok': False, 'code': 1, 'out': f'{tid} is landing, so it cannot be cancelled', 'argv': []}
     if c and c.get('fn'):
-        return ROW_FNS[c['fn']](tid, wait)
-    if c and c['where'] == 'release' and not releases_on():  # F193: a page from before it was turned off
+        return U.ROW_FNS[c['fn']](tid, wait)
+    if c and c['where'] == 'release' and not U.releases_on():  # F193: a page from before it was turned off
         return {'ok': False, 'code': 1, 'out': 'Manage releases is off in Settings: no release was queued', 'argv': []}
     try:
         argv = control_argv(key, n, tid, why, pri)
@@ -431,28 +443,33 @@ def _run_control(key: str, n='', tid: str = '', why: str = '', confirm: bool = F
         ask = (row_asks(c['where'], row).get(key) if row else '') or c['confirm'].replace('{id}', tid)
         return {'ok': False, 'code': 3, 'out': ask, 'confirm': ask, 'argv': argv}
     if c.get('ask'):
-        return new_control(c['ask'].replace('{id}', tid), wait)
+        return U.new_control(c['ask'].replace('{id}', tid), wait)
     if c['where'] == 'release':  # F186
-        return new_release(argv, text, confirm)
-    r = call(argv)
+        return U.new_release(argv, text, confirm)
+    r = U.call(argv)
     if c['where'] == 'queuemenu':
         return menu_said(c, tid, r)
-    FIXUPS[0] = float('-inf')  # what there is to fix is looked up anew
+    U.FIXUPS[0] = float('-inf')  # what there is to fix is looked up anew
     if r['ok'] and c.get('said'):  # C35
         r.update(said=c['said'].replace('{id}', tid), **({'gone': tid} if c['where'] == 'need' else {}))
     return r
 
 
-ACTIONS = {'plan_add': plan_add, 'plan_change': plan_change, 'chat': chat, 'answer': answer, 'drop': drop,
-           'open_session': open_session, 'move': move, 'set_waits': set_waits,
-           'run_control': run_control}
+def _later(name: str):
+    """The action `name` of `ui_model`, looked up when it runs (some are in parts loaded after this module)."""
+    return lambda **args: getattr(U, name)(**args)
+
+
+ACTIONS = {name: _later(name) for name in ('plan_add', 'plan_change', 'chat', 'answer', 'drop', 'open_session', 'move',
+                                           'set_waits')}
+ACTIONS['run_control'] = run_control
 
 
 def act(name: str, **args) -> dict:
     """Run the action `name` with `args` (a page's POST body): an unknown name is an error result, not a raise."""
-    if name not in ACTIONS:
+    if name not in U.ACTIONS:
         return {'ok': False, 'code': 2, 'out': f'no such action: {name}', 'argv': []}
     try:
-        return ACTIONS[name](**args)
+        return U.ACTIONS[name](**args)
     except TypeError as e:
         return {'ok': False, 'code': 2, 'out': f'{name}: {e}', 'argv': []}

@@ -15,6 +15,7 @@ from unittest import mock
 from _check import check, eq, report
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from _ui_model import in_tmp,TODO, NOW, fake_run  # noqa: E402
 
 
@@ -55,7 +56,7 @@ def test_manage_releases_f193(tmp: Path) -> None:
     eq([(r['state']) for r in snap()['releases']], ['auto', 'released'], 'back on: both')
     S.C.run['releases'] = False
     ran = []
-    with mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]):
+    with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]):
         for key in ('release_wait', 'release_now'):
             r = U.act('run_control', key=key, confirm=True, text='V6')
             eq((r['ok'], r['out'], ran), (False, 'Manage releases is off in Settings: no release was queued', []), f'{key}: refused')
@@ -84,7 +85,7 @@ def test_new_release_f186(tmp: Path) -> None:
         return 0, 'added'
     rel = lambda: {c['key']: (c['confirm'], c['seen']) for c in U.snapshot(up=True, now=NOW, links={})['controls']  # noqa: E731
                    if c['where'] == 'release'}
-    with mock.patch.object(U, 'RUN', [run]):
+    with mock.patch.object(UA, 'RUN', [run]):
         eq(rel(), {'release_wait': ('', ''), 'release_now': ('', '')}, 'none open: nothing to ask')
         eq((U.act('run_control', key='release_wait')['ok'], ran), (True, [['plan', 'add', 'V']]), 'add: queued at once')
         for key in ('release_wait', 'release_now'):
@@ -109,7 +110,7 @@ def test_new_release_f186(tmp: Path) -> None:
     todo.write_text(TODO.replace(v6 + '\n', ''), encoding='utf-8')
     ran.clear()
     ids = iter(('V6', 'V7', 'V8'))
-    with mock.patch.object(U, 'RUN', [run]):
+    with mock.patch.object(UA, 'RUN', [run]):
         ts = [threading.Thread(target=U.run_control, args=('release_now',)) for _ in range(3)]
         for t in ts:
             t.start()
@@ -124,7 +125,7 @@ def test_drop_release_f186(tmp: Path) -> None:
     ran = []
     v6 = lambda: next(q for q in U.snapshot(up=True, now=NOW, links={})['queue'] if q['id'] == 'V6')  # noqa: E731
     ask = 'Drop V6? It leaves the plan, and nothing is released.'
-    with mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]):
+    with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]):
         eq((v6()['asks'], 'queue_drop' in v6()['acts']), ({'queue_drop': ask}, True), 'its row has Drop and its question')
         eq((U.run_control('queue_drop', tid='V6')['confirm'], ran), (ask, []), 'asked first')
         eq(U.run_control('queue_drop', tid='V6', confirm=True)['ok'], True, 'then dropped')

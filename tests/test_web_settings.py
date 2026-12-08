@@ -28,6 +28,7 @@ from _trust import asked, trusted_checks
 from agent_runner import config as CF  # noqa: E402
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from agent_runner import web as W  # noqa: E402
 from test_web_sheet import DOM  # noqa: E402
 from _web import TODO, fake_repo, get, post, LOGIC_DRIVER, logic_js, in_tmp  # noqa: E402
@@ -481,7 +482,7 @@ def test_settings_f97(tmp: Path) -> None:
         every = {(t, k) for t, keys in CF.DEFAULTS.items() for k in keys}
         eq({(t['table'], k['key']) for t in d['tables'] for k in t['keys']}, every, 'every key `settings` lists')
         eq([f'[{t}] {k}' for t, k in sorted(every) if CF.setting_problem(t, k, CF.DEFAULTS[t][k])], [], 'every default is valid')
-        with mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, 'added C9 it'))[1]]), \
+        with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, 'added C9 it'))[1]]), \
                 mock.patch.object(S, 'run_up', lambda: True):
             eq(act_('setting_device', table='run', key='slots', value=5)['ok'], True, 'a device save')
             eq(key('run', 'slots')[1]['waits'], [], 'slots applies now: nothing waits')
