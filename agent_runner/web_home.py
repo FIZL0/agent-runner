@@ -188,7 +188,7 @@ def start_web(only: bool = False) -> WebServer | None:
     if (not srv.private() or own_here(srv)) and srv.server_address[1] != port and port:
         fell_file().write_text(f'{port} {srv.server_address[1]}\n', encoding='utf-8')
     urls = own_links(write_urls(srv))
-    if r.get('web_https', True) and not srv.private():  # F96
+    if r.get('web_https', False) and not srv.private():  # F96
         srv.https = page_https.https_on(srv.server_address[1])
     else:
         page_https.left_over()

@@ -212,6 +212,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, json.dumps({'ok': True, 'key': self.server.pusher().public()}))
         if path == '/goals':  # F606b: Home's Goals list, read without an action
             return self.send(200, json.dumps(web_goal.goal_list(), ensure_ascii=False))
+        if path == '/https-offer':  # F671: the quiet Tailscale note, only while there is no https link
+            from agent_runner.https_offer import offer
+            return self.send(200, json.dumps(offer(self.server.server_address[1])))
         if path == '/snapshot':
             return self.send(200, self.server.snaps.get())
         if path == '/events':
