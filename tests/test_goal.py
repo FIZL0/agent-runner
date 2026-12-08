@@ -7,8 +7,9 @@ from _check import FAILED, check, eq
 
 from agent_runner import goal
 
-eq(goal.review_from_wording('Make it like Notion, show me before merging'), 'show', 'show me before merging')
-eq(goal.review_from_wording('Make the app faster'), None, 'no wording: project setting')
+eq(goal.review_flag('--review show Make it like Notion'), ('show', 'Make it like Notion'), 'F676: the flag passes it')
+eq(goal.review_flag('Make it like Notion, show me before merging'), (None, 'Make it like Notion, show me before merging'),
+   'F676: the wording is not read: project setting')
 eq(goal.review_for({'review': None}, 'merge'), 'merge', 'follows project')
 eq(goal.review_for({'review': 'show'}, 'merge'), 'show', 'goal overrides')
 eq(goal.parity_reference('I want this to be like Things 3'), 'Things 3', 'like X')
@@ -23,9 +24,9 @@ eq(goal.chat_command('/goal'), None, '/goal empty')
 eq(goal.chat_command('hello /goal x'), None, 'not a command')
 
 with tempfile.TemporaryDirectory() as d:
-    g = goal.new_goal(Path(d), 'I want this to be like Things 3, let me check first', now=1.0)
+    g = goal.new_goal(Path(d), '--review show I want this to be like Things 3', now=1.0)
     eq(g['id'], 'G1', 'first id')
-    eq(g['review'], 'show', 'review from wording')
+    eq(g['review'], 'show', 'review from the flag')
     eq([s['kind'] for s in g['steps']], ['R', 'R', 'T', 'R'], 'parity steps')
     check('spec' in g['steps'][1]['text'] and 'side-by-side' in g['steps'][2]['text'], 'steps words')
     g2 = goal.new_goal(Path(d), 'Ship the iOS app', review='merge')

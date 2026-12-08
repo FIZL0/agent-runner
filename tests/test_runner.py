@@ -4381,12 +4381,12 @@ def test_research_findings_only(repo: Path):
         item = next(l for l in P.lines(repo / rel) if '**R8**' in l)
         old = (f'R8 is research, but its diff changes code (r8.py), so it did not merge. Answer `follow-up` (x) or '
                f'`merge anyway` (y); the attempt is parked on wip/R8')
-        for said, ships in (('Ship them', True), ('Ship them: keep the log, don\'t queue it', True), ('yes', True),
-                            ('', True), ('merge anyway', True), ('Merge anyway.', True), ('go ahead', True),
+        for said, ships in (('Ship them', True), ('Ship them: keep the log, don\'t queue it', True), ('yes', False),
+                            ('', False), ('merge anyway', True), ('Merge anyway.', True), ('go ahead', False),
                             ('follow-up', False), ('Queue them as their own task', False), ('no', False),
-                            ('do not ship them', False), ('looks good, ship it', True), ('merge the findings only', False),
+                            ('do not ship them', False), ('looks good, ship it', False), ('merge the findings only', False),
                             ('ship them?', False), ('Ship them, no, wait', False),
-                            ('yes, but keep the log', True), ('yes, no problem', True),
+                            ('yes, but keep the log', False), ('yes, no problem', False),  # F676: words decide nothing
                             ('queue it — merge anyway was wrong', False), ('ok but wait for V3', False), ('yes, but as its own task', False),
                             ('Queue them as their own task: not merge anyway', False)):
             for q in (f'DECIDE {ask}', f'DECIDE {old}'):
@@ -4397,17 +4397,17 @@ def test_research_findings_only(repo: Path):
         check(not P.research_ships('- [ ] **R8** t — your answer (DECIDE merge anyway or wait?): wait', 'R8'),
               'nor does another question that says merge anyway')
         check(not P.research_ships('- [ ] **R8** t — answer `follow-up` or `merge anyway`', 'R8'), 'nor a note offering both')
-        check(P.research_ships(f'- [ ] **R8** t — your answer (DECIDE {old}): this did not have a clear decision, queue a fix '
+        check(not P.research_ships(f'- [ ] **R8** t — your answer (DECIDE {old}): this did not have a clear decision, queue a fix '
                                'to the runner. also go ahead with the changes — The answer is merge anyway', 'R8'),
-              'an unclear answer goes by the note that settles it')
-        check(P.research_ships('- [ ] **R8** t | files: a.py — The person\'s answer is merge anyway: bring it', 'R8'),
-              'a note that says merge anyway still ships')
+              'F676: an unclear answer waits, whatever a note says')
+        check(not P.research_ships('- [ ] **R8** t | files: a.py — The person\'s answer is merge anyway: bring it', 'R8'),
+              'F676: a note that says merge anyway decides nothing')
         P.confirm('R8', 'follow-up', todo=repo / rel)
         git(repo, 'commit', '-qm', 'test: R8 answered', '--', rel)
         has(R.merge('R8', 'main') or '', r'blocked on a person', 'a quoted question answered follow-up does not merge')
-        P.confirm('R8', 'yes', todo=repo / rel)
+        P.confirm('R8', 'Ship them', todo=repo / rel)
         git(repo, 'commit', '-qm', 'test: R8 answered yes', '--', rel)
-        eq(R.merge('R8', 'main'), None, 'answered yes, the same diff merges')
+        eq(R.merge('R8', 'main'), None, 'answered Ship them, the same diff merges')
         eq((repo / 'r8.py').read_text(), '# fixed\n', 'code and all')
         P.change('R6', 'it should also fix the wording', todo=repo / rel)
         git(repo, 'commit', '-qm', 'test: R6 changed', '--', rel)

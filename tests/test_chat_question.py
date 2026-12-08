@@ -243,7 +243,7 @@ def test_passed_by_b965(tmp: Path) -> None:
     eq([a['id'] for a in Q.passed_by(rows + [you('Full, please'), say('ok')])], ['u3'],
        'a later pick of its option settles it (the court one it passed by stays)')
     eq(Q.passed_by([you('hi'), say(ASK), you('Small'), say(ASK_B)]), [], 'an answer is no pass-by')
-    eq(Q.passed_by([you('hi'), say(ASK), you('yes, go')]), [], 'a yes answers it')
+    check(Q.passed_by([you('hi'), say(ASK), you('yes, go')]) != [], 'F676: a yes in words is no answer: it stays waiting')
 
 
 def test_concept_page_b1010(tmp: Path) -> None:
@@ -262,14 +262,14 @@ WAIT = 'It is slow.\n\nDECIDE: Should the release wait for the long build? [Keep
 
 
 def test_answered_in_words_b1019(tmp: Path) -> None:
-    """A DECIDE the person answers in words (no option tapped) closes: no card, nothing left for Needs you."""
+    """F676 (was B1019): a DECIDE the person answers in words (no option tapped, no answer passed) stays waiting."""
     from agent_runner import control_settled as Z
     fake_run(tmp)
     rows = [you('hi'), say(WIN, 'u1'), you('check them on the work windows machine'), say('Noted on the item.', 'u3')]
     eq(Q.ask(rows), None, 'no card')
-    eq(Q.passed_by(rows), [], 'answered in words: not passed by')
+    eq([a['id'] for a in Q.passed_by(rows)], ['u1'], 'answered in words: still waiting')
     with mock.patch.object(Q, 'needs', lambda sid: {}):
-        eq(Z.to_file(rows, 's1', '')[1], [], 'nothing filed under Needs you')
+        check(Z.to_file(rows, 's1', '')[1] != [], 'filed under Needs you')
     eq([a['id'] for a in Q.passed_by([you('hi'), say(WIN, 'u1'), you('add a 3D court background'), say('ok', 'u3')])], ['u1'],
        'a new topic still passes it by')
     about = f'About your question “{Q.ask([say(WAIT)])["question"]}” (not my answer): '
