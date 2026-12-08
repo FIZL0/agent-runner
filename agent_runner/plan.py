@@ -3289,7 +3289,15 @@ def _p_newid(a, x):
 
 def _p_brief(a, x):
     from agent_runner.plan_brief import brief  # C52: the module imports this one
-    return x.say('\n'.join(brief(a.id)))
+    try:
+        return x.say('\n'.join(brief(a.id)))
+    except SystemExit:
+        # B1038: in a task worktree whose plan predates the task, the main checkout's plan has its line.
+        c = cfg()
+        main = main_checkout(c.root)
+        if c.plan_external or main.resolve() == Path(c.root).resolve():
+            raise
+        return x.say('\n'.join(brief(a.id, plan_dir=main / os.path.relpath(c.plan_dir, c.root))))
 
 
 def _p_lesson(a, x):  # F413
