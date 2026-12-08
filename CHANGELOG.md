@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: watch_ci and watch_issues share one preamble context manager. (C86)
 ## 0.111.0 (2026-12-08)
 
 - Changed: watcher reads CI through ci.py (C87)
