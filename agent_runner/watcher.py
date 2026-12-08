@@ -162,13 +162,10 @@ def read_url(url: str) -> str:
 
 def read_ci(branch: str) -> str:
     """F641: the conclusion of the latest finished CI run on `branch` (gh run list): 'success', 'failure', … or ''."""
-    import subprocess as sp
-    p = sp.run(['gh', 'run', 'list', '--branch', branch, '--status', 'completed', '--limit', '1', '--json', 'conclusion'],
-               capture_output=True, text=True, timeout=30, check=False)
-    if p.returncode != 0:
-        raise OSError((p.stderr or p.stdout).strip()[:120] or f'gh exited {p.returncode}')
-    runs = json.loads(p.stdout or '[]')
-    return (runs[0].get('conclusion') or '') if runs else ''
+    from pathlib import Path
+
+    from agent_runner import ci
+    return ci.latest_conclusion(ci.gh_in(Path.cwd()), branch)
 
 
 def ci_words(conclusion: str) -> str:
