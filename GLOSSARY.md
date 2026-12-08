@@ -78,7 +78,7 @@ Running the run's sessions on Remote Control, so the person steers from claude.a
 _Avoid_: cloud, online, headless, remote (for the push remote)
 
 **Needs you**:
-The list of what waits on the person: concepts waiting for a pick, and tasks blocked on a CONFIRM (a check by hand), a DECIDE (a question or a choice) or a BLOCKED (access or a fix only a person can make). The run app's first page and the sidebar's first row, with one count.
+The list of what waits on the person: concepts waiting for a pick, and tasks blocked on a CONFIRM (a check by hand), a DECIDE (a question or a choice) or a BLOCKED (access or a fix only a person can make). The run app's own sidebar row (`#needs`, under Home), with one count; Home shows it at a glance too.
 _On screen_: Needs you
 _Avoid_: inbox, waiting list, blocked
 
@@ -1154,3 +1154,10 @@ _Said_: advanced
 _On screen_: Upkeep
 _In code_: GROUPS upkeep, #advanced fold
 _Avoid_: Advanced
+
+**Home view**:
+The run app's first page and the sidebar's first row: talk, the shortcuts, what needs you at a glance, and one line each for what runs and what is next
+_Said_: Home
+_On screen_: Home
+_In code_: homeHTML, #home
+_Avoid_: dashboard, overview page, start page

@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the run app's sidebar has Home first again (the overview as before), with Needs you its own row below (F689)
+- Fixed: test_web_home's pull refresh driver no longer cuts its output under load (T44)
 - Added: Work page shows Goals then Watchers in a panel at the top right (on top on a phone) (F690)
 - Changed: done reports how a task ended with flags (--result, --skipped-check/--by, --leftover, --filed, --next, --did, --reproduced) instead of commit-message lines; by-hand checks gather on one 'Try these by hand' item (F674)
 - Added: Work tab on the run page (concept K44 B): one sidebar entry for Running now, Up next, On hold and Done shown one at a time by pills, slot count badges, number keys 1 to 7 (F686)

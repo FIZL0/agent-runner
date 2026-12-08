@@ -9,7 +9,7 @@ function tabHTML(){
   const n=needsCount();
   return TABS.map(([k,l])=>k==='talk'
     ?`<button type="button" class="tab tabmic" data-view="talk" aria-label="Talk" title="Talk">${I.talk}</button>`
-    :`<button type="button" class="tab${tabOn(k)?' on':''}" ${k==='chats'?'data-chats aria-haspopup="dialog"':`data-view="${k}"`}${tabOn(k)?' aria-current="page"':''}>${I[k==='chats'?'chat':k]||''}<span>${l}</span>${k==='home'&&n?`<span class="n" data-k="n:tab" data-roll data-v="${n}">${n}</span>`:''}</button>`).join('');
+    :`<button type="button" class="tab${tabOn(k)?' on':''}" ${k==='chats'?'data-chats aria-haspopup="dialog"':`data-view="${k}"`}${tabOn(k)?' aria-current="page"':''}>${I[k==='chats'?'chat':k]||''}<span>${l}</span>${k==='needs'&&n?`<span class="n" data-k="n:tab" data-roll data-v="${n}">${n}</span>`:''}</button>`).join('');
 }
 function tabDraw(){
   const el=$('tabbar');if(!el)return;

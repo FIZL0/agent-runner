@@ -19,7 +19,7 @@ def test_order() -> None:
     eq('Run log' in body, False, 'no Run log section')
     eq(at, sorted(at), 'in timeline order')
     check(body.index('controlsCard()') < body.index('<div class="worksecs">'), 'the run first')
-    check("['plan','Work']" in NAVJS and "const NAV_TOP=['home','plan','goals','concepts']" in NAVJS, 'F686: Work stands for Running now, Up next and Done in the sidebar')
+    check("['plan','Work']" in NAVJS and "const NAV_TOP=['home','needs','plan','goals','concepts']" in NAVJS, 'F686: Work stands for Running now, Up next and Done in the sidebar')
     check("const WORK_ELSEWHERE=['goals']" in WORK, 'F686: Goals has its own row')
     check("secs.filter(x=>x[0]===cur)" in body and 'last=land.slice(0,DONE_LAST)' in body and 'data-view="history">Show all done' in body,
           'F686: one section at a time; Done shows the last three and a link to all')
@@ -72,7 +72,7 @@ def test_slot_badge_and_keys_f686() -> None:
           + "console.log(JSON.stringify([slotBadge({slots:4},2),slotBadge({slots:4,run:{paused:true}},1),slotBadge({slots:3,run:{stopping:true}},0),"
           "slotBadge({up:false,slots:4},0),slotBadge(null,0),navKey('1'),navKey('2'),navKey('7'),navKey('9')]))")
     r = subprocess.run(['node', '-e', js], capture_output=True, text=True, timeout=60)
-    eq(json.loads(r.stdout), ['2/4', '1/4 · paused', '0/3 · stopped', '', '', 'home', 'plan', 'concepts', ''], 'badges and keys')
+    eq(json.loads(r.stdout), ['2/4', '1/4 · paused', '0/3 · stopped', '', '', 'home', 'needs', 'settings', ''], 'badges and keys (F689: Home, then Needs you)')
 
 
 if __name__ == '__main__':

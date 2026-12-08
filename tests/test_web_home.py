@@ -649,7 +649,7 @@ def test_home_switcher_f134(tmp: Path) -> None:
     eq([(a['key'], a['id'], a['what']) for a in got[19]], [('a', 'K1', 'Pick one'), ('z', 'F2', 'Check - it')], 'what needs you, over all projects')
     eq(got[20], {'queue': [1]}, 'the snapshot kept for the next visit holds no token and nothing of one run or version')
     eq(got[21], '/', "Home's page at /p/KEY/ (a project that is off) knows where Home is")
-    eq((got[22], got[23]['link']), ({'v': 'home', 't': '', 'link': True, 'need': 'F162a2'}, False), 'a link to an item of Needs you')
+    eq((got[22], got[23]['link']), ({'v': 'needs', 't': '', 'link': True, 'need': 'F162a2'}, False), 'a link to an item of Needs you (F689: on the Needs you view)')
 
 
 SWITCH_DRIVER = r"""
@@ -821,11 +821,13 @@ const S = {ob: [], atts: {}, f: {}, view: 'home', thread: null, snap: null};
 const no = () => '', env = {S, I: {}, DK: {}, LOGO: no, greeting: no, keysLine: no, ttydLine: no, needsSec: () => '[needs]', dictWhy: no, micWhy: no,
   shownSession: no, busy: no, sessWorks: no, modelOf: no, keysShown: no, enterHint: no, boxKey: () => 'home', obCards: f => S.ob.filter(f).map(x => `[ob ${x.ctl}]`).join('')};
 const names = ['const esc=', 'const card=', 'const controlOf=', 'const ctlBusy=', 'const CTL_ICON=', 'const chatPins=', 'const chats=', 'const chatTitle=', 'const slots=', 'const working_=', 'const homeSums='];
-const src = logic + names.map(line).join('') + ['box', 'homeHTML', 'homeStart', 'homeChips', 'homeStatus', 'homePlan'].map(f => grab(`function ${f}(`)).join('');
-const at = new Function('env', 'with(env){' + src.replace(/^const /gm, 'var ') + '; return {home: homeHTML, box: () => box("x")}}')(env);
-const out = JSON.parse(require('fs').readFileSync(0, 'utf8')).map(([snap, ob]) => { S.snap = snap; S.ob = ob || []; return at.home() });
+const src = logic + names.map(line).join('') + ['box', 'homeHTML', 'needsHTML', 'homeStart', 'homeChips', 'homeStatus', 'homePlan'].map(f => grab(`function ${f}(`)).join('');
+const at = new Function('env', 'with(env){' + src.replace(/^const /gm, 'var ') + '; return {home: homeHTML, needs: needsHTML, box: () => box("x")}}')(env);
+const cases = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const out = cases.map(([snap, ob]) => { S.snap = snap; S.ob = ob || []; return at.home() });
+S.snap = cases[0][0]; S.ob = []; const need = at.needs();
 const boxes = [['home', null], ['home', 'c1'], ['home', '+new']].map(([v, t]) => { S.view = v; S.thread = t; return at.box() });
-console.log(JSON.stringify([out, boxes]));
+console.log(JSON.stringify([out, boxes, need]));
 """
 
 
@@ -853,11 +855,14 @@ def test_home_f426a(tmp: Path) -> None:
     check(r.returncode == 0, 'node draws Home', r.stderr[-1500:])
     if r.returncode:
         return
-    (up, pa, dn, free, sent), boxes = json.loads(r.stdout)
-    at = [up.find(x) for x in ('[needs]', 'data-view="status"', 'data-view="plan"', 'data-form', 'Last chat', 'Add a task', 'data-ctl="pause"',
-                               'What changed')]
-    check(all(i >= 0 for i in at) and at == sorted(at), 'F669: Needs you first, then Running now and Up next, the box, the shortcuts', at)
-    check('talkbig' not in up and 'greet' not in up, 'F669: no greeting and no Talk button: Talk is in Chats and the tab bar', up)
+    (up, pa, dn, free, sent), boxes, need = json.loads(r.stdout)
+    at = [up.find(x) for x in ('btn acc talkbig" data-view="talk"', 'data-form', 'Last chat', 'Add a task', 'data-ctl="pause"',
+                               'What changed', '[needs]', 'data-view="status"', 'data-view="plan"')]
+    check(all(i >= 0 for i in at) and at == sorted(at), 'F689: Home as before F669: Talk, the box, the shortcuts, Needs you, Running now, Up next', at)
+    eq(up.count('btn acc'), 1, 'F689: Talk is the one accent button')
+    na = [need.find(x) for x in ('[needs]', 'data-view="status"', 'data-view="plan"')]
+    check(all(i >= 0 for i in na) and na == sorted(na) and 'talkbig' not in need and 'data-form' not in need,
+          'F689: Needs you keeps its own view: the list, then Running now and Up next; no Talk button, no box', need)
     check('data-thread="c3"' in up and up.count('data-thread=') == 1, 'Last chat is the newest, not the pinned or one with nothing said yet; no agent cards', up)
     for gone in ('What needs me', 'New concept', 'Working now', 'class="sec">Up next', 'New release', 'data-k="task:'):
         check(gone not in up, f'no {gone}')
@@ -988,7 +993,7 @@ const out = {
   drawerSwipe: touch([[20, 0], [220, 90]]), drawerClose: touch([[-20, 0], [-220, 90]], {inside: ['#side'], drawer: true}), sheetSwipe: touch([[0, 20], [0, 120]], {sheet: 'run', inside: ['#sheet']}),
 };
 out.logic = [PULL_AT, pullAt(0), pullAt(-20), pullAt(70) < 70 && pullAt(200) > pullAt(70)];
-console.log(JSON.stringify(out));process.exit(0)`);
+process.stdout.write(JSON.stringify(out) + '\\n', () => process.exit(0))`);
 """
 
 
