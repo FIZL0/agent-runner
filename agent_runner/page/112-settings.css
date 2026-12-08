@@ -2,3 +2,17 @@
 .setbar{flex:none;padding:var(--s2) var(--s4);padding-left:max(var(--s4),env(safe-area-inset-left,0px));padding-right:max(var(--s4),env(safe-area-inset-right,0px));border-top:1px solid var(--line);background:var(--surface)}
 .setbar .row{max-width:688px;margin:0 auto;flex-wrap:nowrap;min-height:var(--tap)} .setbar .btn{min-height:var(--tap);flex:none} .setbar .btns{margin:0;flex-wrap:nowrap} .setbar .grow{min-width:0;overflow-wrap:anywhere}
 .setnew.v-bad{color:var(--bad)}
+/* F680: the default view's sections under Work's sticky jump bar (.workjump, 040-plan.css); a section's head mark takes no room */
+.setsecs{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;touch-action:pan-y pinch-zoom} .setjumphead{display:block;height:0;margin-bottom:-12px}
+/* F681: a value that can change looks like a control: a bordered box with its unit; plain grey text is read only */
+.setval.setbox{color:var(--fg);border:1px solid var(--line);border-radius:var(--r-s);padding:4px var(--s2);background:var(--bg)}
+.setnum{display:inline-flex;align-items:center;gap:var(--s1);border:1px solid var(--line);border-radius:var(--r-s);padding:0 var(--s2) 0 0;background:var(--bg);flex:none;color:var(--muted)} .setnum .fld{border:0;background:none}
+.card.setbasics{border-color:var(--accent)}
+/* F681: a usage limit's bar: what is used, and the limit as a mark to drag */
+.setuse{display:grid;gap:var(--s1);padding:var(--s1) 0} .setusebar{position:relative;height:var(--tap);display:flex;align-items:center}
+.setusebar::before{content:'';position:absolute;left:0;right:0;height:8px;border-radius:var(--r-full);background:var(--bubble)}
+.setused{position:absolute;left:0;height:8px;border-radius:var(--r-full);background:var(--accent);opacity:.6} .setusebar.over .setused{background:var(--warn);opacity:1}
+.setlimit{position:relative;width:100%;margin:0;background:transparent;-webkit-appearance:none;appearance:none;height:var(--tap)}
+.setlimit::-webkit-slider-runnable-track{background:transparent;height:8px} .setlimit::-moz-range-track{background:transparent}
+.setlimit::-webkit-slider-thumb{-webkit-appearance:none;width:6px;height:24px;margin-top:-8px;border-radius:var(--r-xs);background:var(--fg);cursor:ew-resize}
+.setlimit::-moz-range-thumb{width:6px;height:24px;border:0;border-radius:var(--r-xs);background:var(--fg);cursor:ew-resize}

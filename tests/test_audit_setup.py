@@ -49,7 +49,7 @@ def test_settings(tmp: Path):
     names = [SW.name(*at.split('.')) for at in SW.WORDS]
     i = names.index('Audit by itself')
     eq(names[i:i + 3], ['Audit by itself', 'Audit model', 'Token cap per audit'], 'in one place')
-    eq({SW.group(*at) for at in (('run', 'auto_audit'), ('models', 'audit'), ('run', 'audit_tokens'))}, {'work'}, 'one group')
+    eq({SW.group(*at) for at in (('run', 'auto_audit'), ('models', 'audit'), ('run', 'audit_tokens'))}, {'upkeep'}, 'one group')
     eq({SW.home(*at) for at in (('run', 'auto_audit'), ('models', 'audit'))}, {SW.EVERYONE}, 'for everyone')
     eq(SW.parent('models', 'audit'), '', 'the model shows with the switch off: an audit added by hand uses it')
     repo = fake_repo(tmp)

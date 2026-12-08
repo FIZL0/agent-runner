@@ -128,7 +128,7 @@ function settingControl(k,side){
     return `<span class="step" role="group" aria-label="${esc(k.name)}"><button class="btn" data-setstep="-1" data-id="${id}" aria-label="Fewer" ${Number(n)<2?'disabled':''}>−</button><b>${esc(n)}</b><button class="btn" data-setstep="1" data-id="${id}" aria-label="More">+</button></span>`}
   if(hasParts(k)||hasPicks(k))return '';  // its controls stand under its words
   if(onRow(k))return settingField(k,side,true);
-  return `<span class="setval">${esc(settingSays(k,settingNow(k,side,true)))}</span>`;
+  return `<span class="setval setbox">${esc(settingSays(k,settingNow(k,side,true)))}</span>`;  // F681: a box, as it can change (in the open row)
 }
 /* F462: on Project, the marker of a row this device overrides, with its value here (a tap shows it on This device); '' for none */
 /* F591: the marker of a row a side above this one sets (Local > This machine > Shared), with the value that wins; a tap shows it there */
@@ -146,14 +146,21 @@ function settingWarn(k,side,open){
   const d=(S.draft||{})[setField(settingId(k),side)];
   return k.warn&&(open||d&&!d.unset)?`<div class="small setwarn">${esc(k.warn)}</div>`:'';
 }
+/* F681: under a usage limit, a bar of what is used, with the limit as a mark to drag (the same field as its box) */
+const SET_USE={'run.weekly_max':['week','this week'],'run.session_max':['session','in 5 hours']};
+function setUseBar(k,side){
+  const u=SET_USE[settingId(k)];if(!u||k.locked)return '';
+  const r=((S.snap&&S.snap.usage)||[]).find(x=>x.name===u[0]), used=r?Math.max(0,Math.min(100,r.pct)):null, lim=Number(settingNow(k,side,true))||100;
+  return `<div class="setuse"><div class="setusebar${used!=null&&used>=lim?' over':''}"><span class="setused" style="width:${used||0}%"></span><input type="range" class="setlimit" min="1" max="100" step="1" value="${lim}" data-f="${esc(setField(settingId(k),side))}" data-now aria-label="${esc(k.name)}, drag the mark"></div><div class="small">${used==null?'Usage not read yet':`Used ${used}% ${u[1]}`} · drag the mark or type</div></div>`;
+}
 function settingRow(k,o={}){
   const id=settingId(k), open=!!S.setOpen[id], side=setTab(), busy=settingBusy(id), e=esc(id);
   const where=k.source==='default'?'the default':k.source==='device'?'Local':k.source==='machine'?'This machine':'Shared';
-  return `<div class="srow" data-k="set:${e}"><div class="row setline"><button class="fold setname" data-setopen="${e}" aria-expanded="${open}"><span class="grow"><b>${esc(k.name)}</b><span class="small">${esc(k.desc)}</span></span></button>${settingControl(k,side)}</div>
-    ${k.locked?'':hasParts(k)?partsField(k,side,true):hasPicks(k)?agentField(k,side,true):''}
+  return `<div class="srow" data-k="set:${e}"><div class="row setline"><button class="fold setname" data-setopen="${e}" aria-expanded="${open}"><span class="grow"><b>${esc(k.name)}</b><span class="small">${esc(k.hint||k.desc)}</span></span></button>${settingControl(k,side)}</div>
+    ${k.locked?'':hasParts(k)?partsField(k,side,true):hasPicks(k)?agentField(k,side,true):''}${setUseBar(k,side)}
     ${busy}${notSaved(k,side)}${settingWarn(k,side,open)}${isBranch(k)&&!k.locked?branchHTML(k,side):''}${settingLogins(k,side)}
     ${overNote(k,side,o)}
-    ${open?foldIn('set:'+id,`<div class="small"><span class="setkey">[${esc(k.table)}] ${esc(k.key)}</span> · ${esc(settingSays(k,settingText(k.value)))}, from ${where}. Default: ${esc(settingSays(k,settingText(k.default)))}. ${k.applies==='now'?'A change applies now.':'A change applies when the run restarts.'}</div>
+    ${open?foldIn('set:'+id,`${k.hint&&k.hint!==k.desc?`<div class="small setdesc">${esc(k.desc)}</div>`:''}<div class="small"><span class="setkey">[${esc(k.table)}] ${esc(k.key)}</span> · ${esc(settingSays(k,settingText(k.value)))}, from ${where}. Default: ${esc(settingSays(k,settingText(k.default)))}. ${k.applies==='now'?'A change applies now.':'A change applies when the run restarts.'}</div>
       ${onRow(k)||id==='run.slots'||k.locked?'':settingField(k,side,true)}
       <div class="btns"><button class="btn" data-setmore="${e}">More…</button><button class="btn" data-about="setting:${e}">Ask a chat to change it</button></div>`):''}
     ${hasPicks(k)?providersHTML(S.set):''}
@@ -204,7 +211,7 @@ const setErrHTML=()=>S.setErr?`${S.setOld?oldRunHTML(S.setErr):`<div class="smal
 function setGroup(d,g,ks,o){
   const [id,head,where,home]=g, kinds=id==='models'&&(o||{}).kinds;
   if(!ks.length&&!kinds)return '';
-  return `<div class="sec">${esc(head)}<span class="ln"></span></div>${card((kinds||'')+ks.map(k=>settingRow(k,{...o,home})).join(''),'',`data-k="sett:${esc(id)}"`)}`;
+  return `<div class="sec">${esc(head)}<span class="ln"></span></div>${card((kinds||'')+ks.map(k=>settingRow(k,{...o,home})).join(''),id==='basics'?'setbasics':'',`data-k="sett:${esc(id)}"`)}`;
 }
 function setFold(id,name,about,body){
   const open=!!S.setOpen['#'+id];
@@ -222,6 +229,15 @@ function answerAsk(id,a){
 }
 /* F603: This project, in view, is one split pill: its name, a divider, and the Save scope toggle at its right end */
 const setSplit=(l,tab)=>`<span class="btn pri setsplit"><button class="setsplitname" data-settab="project" aria-pressed="true">${l}</button><span class="setdiv" aria-hidden="true"></span><span class="setscope" role="group" aria-label="Save scope">${SET_SCOPES.map(([s,n])=>{const on=(s==='local')===(tab==='device');return `<button class="setsc${on?' on':''}" data-settab="${s}" aria-pressed="${on}">${n}</button>`}).join('')}</span></span>`;
+/* F680: the default view's sections under a sticky jump bar, Work's (145-work.js): secs are [key,name,html]; each
+   section starts with an empty head the bar scrolls to; Upkeep's and Project file's pills open their folds (F681) */
+const SET_JUMP={cur:()=>S.setJump,mark:k=>{S.setJump=k},open:k=>{if(k==='upkeep')S.setOpen['#advanced']=true;if(k==='file')S.setOpen['#file']=true}};
+function setJumpHTML(secs){
+  if(!secs.length)return '';
+  if(typeof JUMPS==='object')JUMPS.set=SET_JUMP;  // 145-work.js's bar, loaded after this file
+  if(!secs.some(s=>s[0]===S.setJump))S.setJump=secs[0][0];  // another tab may lack the marked section
+  return `<div class="setsecs">${typeof jumpBarHTML==='function'?jumpBarHTML('set',secs,S.setJump):''}${secs.map(([k,,h])=>`<span class="setjumphead" id="set-${esc(k)}"></span>${h}`).join('')}</div>`;
+}
 function settingsHTML(){
   const d=S.set&&S.set.tables?S.set:null, q=String(S.f.setq||'').trim().toLowerCase();
   if(!d)return `<div class="col">${setErrHTML()||emptyCard('Loading…')}${obCards(x=>x.ctl==='restart:')}</div>`;
@@ -236,8 +252,13 @@ function settingsHTML(){
     const kh=S.setChanged||!kinds?'':rows.filter(g=>settingHit({...kinds,name:g.name,desc:g.desc},q)).map(g=>kindsRow(g,kinds)).join('');
     body=(groups(ks,{reset:S.setChanged,kinds:kh})||emptyCard(q?'No setting matches.':tab==='device'?'Local has no values of its own.':tab==='machine'?'This machine has no values of its own.':'Nothing is changed from its default.'))
       +(un.length?`<div class="sec">Ignored or moved<span class="ln"></span></div>${card(un.map(u=>`<div class="srow" data-k="unk:${esc(u.side+u.table+u.key)}"><div class="row"><span class="grow setkey">${u.table?`[${esc(u.table)}] `:''}${u.key?`${esc(u.key)} = `:''}${esc(u.value)}</span><span class="tag warn">ignored or moved</span></div><div class="small">${esc(u.file)}: ${esc(u.why)}</div></div>`).join(''))}`:'');
-  }else body=d.groups.filter(g=>g[2]==='page').map(g=>setGroup(d,g,shown.filter(k=>k.group===g[0]),{kinds:g[0]==='models'?kr:''})).join('')
-    +(typeof planShareHTML==='function'?planShareHTML():'')+(typeof pushHTML==='function'?pushHTML():'')+(typeof passkeyHTML==='function'?passkeyHTML():'')+(typeof accessHTML==='function'?accessHTML():'')+`<div class="sec">More<span class="ln"></span></div>${setFold('advanced','Advanced','disk, memory, merge tuning',()=>groups(shown,{},'advanced'))}${tab==='project'?setFold('file','Project file','test command, paths, rules',()=>groups(shown,{},'file')):''}`;
+  }else{
+    const secs=[...d.groups.filter(g=>g[2]==='page').map(g=>[g[0],g[1],setGroup(d,g,shown.filter(k=>k.group===g[0]),{kinds:g[0]==='models'?kr:''})]),
+      ['access','Devices and access',(h=>h&&`<div class="sec">Devices and access<span class="ln"></span></div>${h}`)((typeof planShareHTML==='function'?planShareHTML():'')+(typeof pushHTML==='function'?pushHTML():'')+(typeof passkeyHTML==='function'?passkeyHTML():'')+(typeof accessHTML==='function'?accessHTML():''))],
+      ['upkeep','Upkeep',setFold('advanced','Upkeep','disk, memory, merges, audits',()=>groups(shown,{},'advanced'))],
+      ['file','Project file',tab==='project'?setFold('file','Project file','commands, folders, patterns, rules',()=>groups(shown,{},'file')):'']].filter(s=>s[2]);
+    body=setJumpHTML(secs);
+  }
   const n=overCount(all), tn=tab==='machine'?'machine':'project', tabs=`<div class="row settabs" role="group" aria-label="Which settings to change">${SET_TABS.map(([t,l])=>t==='project'&&tn==='project'?setSplit(l,tab):`<button class="btn${t===tn?' pri':''}" data-settab="${t}" aria-pressed="${t===tn}"${t==='machine'&&n?` aria-label="This machine, ${n} of its own"`:''}>${l}${t==='machine'&&n?` · ${n}`:''}</button>`).join('')}</div>`
     +`<div class="small setwhere">${esc(tab==='machine'?`Saves in ${d.machine||'~/.config/agent-runner/runner.toml'}, for every project on this machine.`:tab==='device'?`Saves in ${d.device}, for this project on this machine only; not committed.`:`Saves in ${d.project}, committed for everyone.`)}</div>`;
   return `<div class="col"><div class="btns"><button class="btn" data-about="settings">Ask about my settings</button><button class="btn" data-sheet="ui">Look and layout</button></div>${tabs}<div class="row"><span class="setq grow"><input class="fld" type="search" data-f="setq" placeholder="Find a setting" aria-label="Find a setting"><button type="button" class="x" data-setqclear aria-label="Clear search"${S.f.setq?'':' hidden'}>${I.x}</button></span>${changed.length+unknown.length||S.setChanged?`<button class="btn${S.setChanged?' pri':''}" data-setchanged aria-pressed="${!!S.setChanged}">Changed ${changed.length}</button>`:''}</div>

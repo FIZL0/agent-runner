@@ -1140,3 +1140,17 @@ _Said_: phone tab bar
 _On screen_: Needs you, Tasks, the mic, Chats, Goals
 _In code_: TABS, tabHTML, tabDraw, #tabbar
 _Avoid_: bottom nav, footer, dock
+
+**Basics card**:
+The first card on Settings: the few settings most people change, shown only there
+_Said_: basics
+_On screen_: Basics
+_In code_: setbasics, GROUPS basics
+_Avoid_: quick settings
+
+**Upkeep**:
+The folded Settings group of disk, memory, merge and audit tuning
+_Said_: advanced
+_On screen_: Upkeep
+_In code_: GROUPS upkeep, #advanced fold
+_Avoid_: Advanced
