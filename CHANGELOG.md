@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: on a wide window in the keys layout an open chat no longer shrinks to a thin column (B1035)
 ## 0.109.0 (2026-12-08)
 
 - Changed: setup no longer needs or mentions Tailscale; [run] web_https is off by default and the Devices view offers Tailscale quietly when there is no https link (F671)
