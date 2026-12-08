@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: tests/test_lab_shots.py takes dark screenshots of the lab's example run at phone, tablet and wide widths, keeping the last ones as before (F704c)
 - Added: lab chat (tools/lab_chat.py): tap an element on the lab page, ask an agent for a change, Keep it files a task (F704b)
 - Changed: Needs you cards open in place on every screen, with a concept's page inside the card, instead of the wide-screen list and detail split (F702)
 - Fixed: a question whose link is a plain web link (a GitHub URL) no longer shows an 'Open the options page' button; it shows Open the link (B1041)
