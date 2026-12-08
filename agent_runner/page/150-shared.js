@@ -183,4 +183,5 @@ function needSplit(){
   const app=$('app'), on=!S.thread&&S.view==='needs';
   app.classList.toggle('needsplit',on);app.classList.toggle('needopen',on&&S.sheet==='need');
   if(on){app.style.setProperty('--toph',$('top').offsetHeight+'px');app.style.setProperty('--splittop',document.querySelector('.main').getBoundingClientRect().top-app.getBoundingClientRect().top+$('top').offsetHeight+'px')}
+  queueMicrotask(()=>{for(const c of document.querySelectorAll('#body .card[data-k^="need:"]')){const o=on&&S.sheet==='need'&&c.dataset.k==='need:'+S.sheetArg;if(o!==c.classList.contains('needon'))c.classList.toggle('needon',o)}});  // the open one is marked in the list
 }

@@ -42,5 +42,6 @@ html.vt-out::view-transition-old(main){z-index:1;animation:toright var(--dur-spr
   .app.needsplit .body>.col{max-width:none}
   .app.needsplit:not(.needopen) .main::after{content:'Pick an item to open it here';position:absolute;right:0;top:var(--toph,56px);bottom:0;width:50%;display:grid;place-items:center;color:var(--muted);border-left:1px solid var(--line2);pointer-events:none}
   .app.needsplit #sheetscrim{display:none}
+  .app.needsplit .card.needon{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
   .app.needsplit .sheet.dlg.open{left:auto;right:0;top:var(--splittop,56px);bottom:0;margin:0;height:auto;max-height:none;max-width:none;width:calc((100cqw - 260px)/2);border:0;border-left:1px solid var(--line2);border-radius:0;box-shadow:none;transform:none;opacity:1;transition:none}
 }

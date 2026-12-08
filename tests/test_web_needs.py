@@ -45,6 +45,7 @@ DRIVER = r"""<script>
     out.sheet = {left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), aw: Math.round(aw)};
     out.scrim = getComputedStyle($('sheetscrim')).display;
     out.open = app.classList.contains('needopen');
+    out.marked = [...document.querySelectorAll('#body .card.needon')].map(c => c.dataset.k);
     S.view = 'plan'; S.sheet = ''; render(true); await wait(50);
     out.left = !app.classList.contains('needsplit');
   } catch (e) { out.error = String(e.stack || e) }
@@ -80,6 +81,7 @@ def test_needs_split(tmp: Path) -> None:
             check(o.get('pad', 0) > 200, 'wide: the list keeps to the left half', o)
             check('Pick an item' in (o.get('hint') or ''), 'wide: nothing open, the right pane says to pick one', o)
             check(s.get('left', 0) >= (s.get('aw', 0) + 260) / 2 - 2 and s.get('right') == s.get('aw') and s.get('top', 0) > 20, 'wide: the open item is a pane on the right, under the top bar', o)
+            check(o.get('marked') == ['need:F1'], 'wide: the open item is marked in the list', o)
             check(o.get('scrim') == 'none', 'wide: no scrim over the list', o)
         else:
             check(o.get('pad', 99) < 40, 'phone: one column', o)
