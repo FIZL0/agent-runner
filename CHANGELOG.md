@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the concept full page opens over the whole window in an inset frame on a dimmed backdrop; a tap outside closes it (F682)
 - Changed: Settings regrouped by what each setting changes, with a Basics card on top, short hints, bordered value boxes and usage limit bars (F681)
 - Added: Settings has Work's sticky jump bar of section pills (F680)
 - Fixed: a chat question that names a concept but asks something else stays under Needs you (B1030)
