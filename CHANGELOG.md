@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the Decide question row always rests on a whole question card after a swipe (F672)
 - Changed: replies to questions count only by their tapped option or passed answer; yes/no word lists and 'show me first' guessing are gone (goals take --review show) (F676)
 - Added: [run] main_clean (default auto): a daily clean-up command in the main checkout, never during a merge, logged with what it freed (F688)
 - Added: [run] mode = rapid | careful | production, a preset over review, test and approve settings; keys set by hand win (F665)
