@@ -13,6 +13,7 @@ from unittest import mock
 
 from _check import check, eq, report
 from agent_runner import brief as B, control as K, inbox_lock, plat, session_theme as T, slots, state as S, web as W
+from agent_runner import plan_concepts
 
 
 def test_theme(tmp: Path) -> None:
@@ -51,10 +52,10 @@ def test_artifact_c48(tmp: Path) -> None:
         eq('Artifact' in fl[fl.index('--tools') + 1].split(','), a, f'a resumed session keeps what it had ({a})')
     eq(B.concept_at(None), False, 'no worktree')
     with mock.patch.object(B, 'git', return_value=mock.Mock(stdout='task/K5\n')), \
-            mock.patch.object(B.P, 'concept', lambda t: t.startswith('K')):
+            mock.patch.object(plan_concepts, 'concept', lambda t: t.startswith('K')):
         eq(B.concept_at(tmp), True, 'a K branch')
     with mock.patch.object(B, 'git', return_value=mock.Mock(stdout='task/C48\n')), \
-            mock.patch.object(B.P, 'concept', lambda t: t.startswith('K')):
+            mock.patch.object(plan_concepts, 'concept', lambda t: t.startswith('K')):
         eq(B.concept_at(tmp), False, 'a C branch')
 
 

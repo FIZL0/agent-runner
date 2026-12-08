@@ -19,6 +19,7 @@ from pathlib import Path
 
 from _check import check, eq, git, has, report, run
 
+from agent_runner import plan_drop
 from agent_runner import plan as P  # noqa: E402
 from agent_runner import runner as R  # noqa: E402
 from agent_runner import sheet as S  # noqa: E402
@@ -296,7 +297,7 @@ def test_clear_b204():
         P.block('F2', 'DECIDE: failed its merge', todo=todo, after=[])
         gone('the run blocks it')
         put()
-        P.drop('F2', 'no', todo=todo)
+        plan_drop.drop('F2', 'no', todo=todo)
         gone('drop')
 
 

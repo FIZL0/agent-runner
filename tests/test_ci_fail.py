@@ -13,6 +13,7 @@ from pathlib import Path
 
 from _check import check, eq, git, has, report
 
+from agent_runner import plan_drop
 from agent_runner import ci, plan as P, runner as R  # noqa: E402
 
 J = 'test (ubuntu-latest)'
@@ -114,7 +115,7 @@ class Project:
         """The task's fix lands and it is ticked (or a person drops it). The merge's commit."""
         todo, done = self.repo / 'plan/TODO.md', self.repo / 'plan/DONE.md'
         if drop:
-            P.drop(tid, 'not worth it', todo=todo, done=done)
+            plan_drop.drop(tid, 'not worth it', todo=todo, done=done)
         else:
             P.tick(tid, todo, done)
         git(self.repo, 'add', '-A')

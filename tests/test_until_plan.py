@@ -13,6 +13,8 @@ from pathlib import Path
 
 from _check import RUN, check, eq, git, has, report
 
+from agent_runner import plan_drop
+from agent_runner import plan_merge
 from agent_runner import plan as P, runner as R, sched, status, ui_model as U  # noqa: E402
 
 TODO = """# TODO
@@ -111,7 +113,7 @@ def test_last_block():
     todo = fresh()
     P.block('T1', 'T2 first', todo=todo, after=['T2'])
     P.block('T1', 'now the VM', todo=todo, until=['check:vm'])
-    P.drop('T2', 'gone', todo=todo, done=R.C.done)
+    plan_drop.drop('T2', 'gone', todo=todo, done=R.C.done)
     eq(P.reopen(todo), [], 'an earlier (after T2) does not reopen it')
     P.block('T1', 'T3 first', todo=todo, after=['T3'])
     eq(P.until_waits(P.lines(todo)), {}, 'a later (after T3) replaces the checks')
@@ -183,11 +185,11 @@ def test_merge():
               for l in base]
     main = [l + (' — a note' if 'A1' in l else '') for l in base][:-2] + ['- [x] **A2** b', '']
     for o, t in ((main, branch), (branch, main)):
-        got = P.merge3(o, base, t, 'A1')
+        got = plan_merge.merge3(o, base, t, 'A1')
         i = next(i for i, l in enumerate(got) if 'A1' in l)
         eq((P.until_of(got, i), 'a note' in got[i]), (['version:0.66.0', 'login:codex'], True), 'the checks and the note')
     free = [l.split(' BLOCKED')[0].replace('[~]', '[ ]') for l in branch]
-    eq(P.merge3([l + (' — n' if 'A2' in l else '') for l in branch], branch, free)[1], base[1], 'and an unblock')
+    eq(plan_merge.merge3([l + (' — n' if 'A2' in l else '') for l in branch], branch, free)[1], base[1], 'and an unblock')
 
 
 def test_commands(repo: Path):

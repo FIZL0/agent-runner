@@ -17,7 +17,7 @@ from contextlib import ExitStack
 from pathlib import Path
 
 from agent_runner import control_harness, control_settled, no_push, option_tasks, plan as P, plansync, plat, session_theme
-from agent_runner.plan import decide_question  # F135: a control session's last line `DECIDE: …`
+from agent_runner.plan_question import decide_question  # F135: a control session's last line `DECIDE: …`
 from agent_runner.control_settled import LEAD  # F160: how the runner's own typed line starts
 from agent_runner.config import RUNNER, runner_cmd
 from agent_runner.state import C, commit_plan, git, init, log, MERGE, note, plan_rel, ROOT, run_label

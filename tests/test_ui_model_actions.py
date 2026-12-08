@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 from unittest import mock
 from _check import check, eq, git, report
+from agent_runner import plan_drop
 from agent_runner import ui_model as U  # noqa: E402
 from _ui_model import in_tmp,TODO, NOW, fake_run, chat, said  # noqa: E402
 
@@ -270,7 +271,7 @@ def test_need_give_f175(tmp: Path) -> None:
     ask({'inputs': [{'key': 'b', 'kind': 'secret'}]})
     U.need_give('D3', {'b': 'two'}, secure=True)
     check(env.exists(), 'kept again')
-    P.drop('D3', 'not wanted', todo=todo)
+    plan_drop.drop('D3', 'not wanted', todo=todo)
     check(not env.exists(), 'gone once dropped')
 
 

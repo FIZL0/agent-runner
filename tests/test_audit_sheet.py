@@ -12,6 +12,7 @@ from pathlib import Path
 
 from _check import check, eq, git, has, report, run
 
+from agent_runner import plan_concepts
 from agent_runner import audit as A, audit_fix as X, brief, merge, plan as P, runner as R, sheet, stale, state as S  # noqa: E402
 
 GUIDE = ('# Guide\n\nThe parser is in `src/old_parser.py`. It reads\nlabels.\n\nRun `frob_labels` to start. Keep this one.\n\n'
@@ -212,7 +213,7 @@ def test_answer(tmp: Path):
     git(repo, 'merge', '-q', '--no-ff', '-m', 'R7', 'task/R7')
     todo, done = ((repo / f'plan/{f}.md').read_text() for f in ('TODO', 'DONE'))
     check('**T1**' not in todo and 'dropped: stale' in done and 'another, edited' in todo and 'unused splitter' in todo, 'they landed', todo)
-    ask = [f'- [ ] **R7** (audit) x — your answer (DECIDE {w}): yes' for w in ('y? ' + P.RESEARCH_BUTTONS, 'drop?')]
+    ask = [f'- [ ] **R7** (audit) x — your answer (DECIDE {w}): yes' for w in ('y? ' + plan_concepts.RESEARCH_BUTTONS, 'drop?')]
     eq([A.answered('R7', [l]) for l in ask], [False, True], "the merge's own question is another one; words are an answer")
     eq(stale.sort_of('plan/lessons.md'), 'lessons', 'lessons are lessons')
 

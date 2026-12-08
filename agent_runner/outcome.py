@@ -18,6 +18,7 @@ import re
 import time
 from pathlib import Path
 
+from agent_runner import plan_concepts
 from agent_runner import plan as P
 from agent_runner import state as S
 
@@ -227,7 +228,7 @@ def asks(c=None, all: bool = False) -> list[tuple]:
         if not files:
             return []
         from agent_runner.ready import _ticked
-        done, titles = _ticked(c), P.titles(c.done, c.todo, width=200)
+        done, titles = _ticked(c), plan_concepts.titles(c.done, c.todo, width=200)
     except (OSError, SystemExit, AttributeError):
         return []
     out = []
@@ -326,7 +327,7 @@ def on_done(c, tid: str, message: str = '', o: dict | None = None) -> str:
     o = dict(o or from_flags())
     title = tid
     try:
-        title = P.titles(c.done, c.todo, width=200).get(tid, tid)
+        title = plan_concepts.titles(c.done, c.todo, width=200).get(tid, tid)
     except (OSError, SystemExit, AttributeError):
         pass
     if is_release(tid):  # B942: the runner checks the release after the merge; the agent's skip asks nothing

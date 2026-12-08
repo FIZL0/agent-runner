@@ -26,6 +26,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+from agent_runner import plan_concepts
 from agent_runner import plan as P, plat
 from agent_runner import state as S
 from agent_runner.gitops import drop_if_merged, missing_remote, push_sha
@@ -148,7 +149,7 @@ def landing(tids: list[str], base: str, merged: str) -> None:
         files = S.git('diff', '--name-only', '--no-renames', before, after).stdout.split('\n') if before else []
         line = _line_of(tid, base)
         new.append({'key': f'{tid}@{merged[:12]}', 'id': tid, 'at': time.time(), 'base': base, 'merged': merged,
-                    'title': P.title_of(line) if line else tid, 'before': before, 'after': after,
+                    'title': plan_concepts.title_of(line) if line else tid, 'before': before, 'after': after,
                     'files': [f for f in files if f and not (plan and f.startswith(plan))],
                     'waits': P.fields(line).get('after', []) if line else [], 'say': part(tid),
                     'subject': S.git('log', '-1', '--format=%s', after).stdout.strip() if after else '',

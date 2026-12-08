@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 from unittest import mock
 from _check import check, eq, report
+from agent_runner import plan_concepts
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
 from _ui_model import in_tmp,TODO, NOW, fake_run, ran_by, chat, said  # noqa: E402
@@ -191,13 +192,13 @@ def test_decide_question_b223a(tmp: Path) -> None:
     need = lambda ask: P.needs_lines([('DECIDE', 'D9', '', ask, '', 'T', False)])[0]  # noqa: E731
     b221 = ('And a fix. This is finished, but held because R8 was research, which changes no product. "Ship them" merges it '
             'with the findings. "Queue them as their own task" keeps only the findings now and queues the rest. '
-            f'Ship these changes? {P.RESEARCH_BUTTONS}')
+            f'Ship these changes? {plan_concepts.RESEARCH_BUTTONS}')
     r = row(b221)
     d = r['detail']
     eq((d['question'], d['summary'], d['steps'], d['expect']), ('Ship these changes?', 'Ship these changes?', [], []), 'B221: one question, no steps')
     eq(d['lead'], [b221.split(' Ship these changes?')[0]], 'B221: the rest is its background, whole')
     eq(d['notes'], ['Reply with your answer'], 'its notes kept')
-    eq([o['name'] for o in r['options']], [P.SHIP, P.QUEUE], 'its buttons')
+    eq([o['name'] for o in r['options']], [plan_concepts.SHIP, plan_concepts.QUEUE], 'its buttons')
     check(not any('[' in x for x in [*d['lead'], d['question'], *d['notes']]), 'no bracket repeated', d)
     eq(need(b221), 'D9 - Ship these changes?', 'needs shows the question')
     old = ('R90 is research, but its diff changes code (done.log), so it did not merge. Answer `follow-up` (the code is filed) or '

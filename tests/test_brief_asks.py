@@ -14,6 +14,7 @@ from unittest import mock
 
 from _check import check, eq, git, has, report, run
 
+from agent_runner import plan_drop
 from agent_runner import asks as A  # noqa: E402
 from agent_runner import plan as P  # noqa: E402
 from agent_runner import runner as R  # noqa: E402
@@ -121,7 +122,7 @@ def test_clear(root: Path) -> None:
                      ('change', lambda: P.change('F3', 'other', todo=todo)),
                      ('unblock', lambda: P.unblock('F3', todo=todo)),
                      ('blocks again', lambda: P.block('F3', 'DECIDE: a new one?', todo=todo)),
-                     ('drop', lambda: P.drop('F3', 'no', todo=todo))):
+                     ('drop', lambda: plan_drop.drop('F3', 'no', todo=todo))):
         f = put(root, 'F3')
         other = put(root, 'F33')
         P.block('F3', 'DECIDE: this?', todo=todo, keep_ask=True)

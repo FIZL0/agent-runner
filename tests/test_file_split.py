@@ -15,6 +15,7 @@ from unittest import mock
 
 from _check import check, eq, git, report
 
+from agent_runner import plan_split
 from agent_runner import config as CF, file_split as F, loop, plan as P, runner as R, status  # noqa: E402
 
 CF.FIXED['merge_ahead'] = False
@@ -61,7 +62,7 @@ def test_trigger(tmp: Path):
     check('no behaviour change' in l and "narrow the open tasks' files" in l, 'what it asks', l)
     eq(P.fields(l)['files'], ['src/a.py', 'tests/test_a.py'], 'it names the file and its test')
     check(P.alone(l), 'the run reads it as alone')
-    eq(P.too_big('C1', R.C, repo / 'plan/TODO.md'), '', 'not over [run] task_size')
+    eq(plan_split.too_big('C1', R.C, repo / 'plan/TODO.md'), '', 'not over [run] task_size')
     eq(git(repo, 'status', '--porcelain'), '', 'committed')
     eq(git(repo, 'log', '-1', '--format=%s'), 'Plan: C1, split src/a.py', 'as a plan commit')
     check('queued C1 to split src/a.py: 3 ready tasks wait for it (T2, T3, T4)' in R.C.notes('run.log').read_text(),

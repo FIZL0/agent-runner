@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 import sys
 
+from agent_runner import plan_concepts
 from agent_runner import asks, plan
 
 
@@ -33,7 +34,7 @@ def outcome_refusal(a, c=None) -> str | None:
     known = None
     if c is not None and getattr(a, 'filed', None):
         try:
-            known = set(plan.titles(c.done, c.todo, width=200))
+            known = set(plan_concepts.titles(c.done, c.todo, width=200))
         except (OSError, SystemExit, AttributeError):
             known = None
     return outcome.refusal(a.id, getattr(a, 'result', None), getattr(a, 'skipped_check', None) or [],
@@ -45,7 +46,7 @@ def artifact_refusal(a) -> str | None:
     """Why `done` refuses these arguments, or None: a concept task finishes only with the page it published."""
     if a.artifact and not re.match(r'https?://\S+$', a.artifact) and a.artifact != f'/concept/{a.id}':  # F406e: local page
         return f'{_prog()}: --artifact takes the page\'s URL (https://…), not {a.artifact!r}'
-    if plan.concept(a.id) and not a.artifact and not a.blocked:
+    if plan_concepts.concept(a.id) and not a.artifact and not a.blocked:
         return (f'{_prog()}: {a.id} is a concept task: it builds nothing, it publishes a page of options. Publish it '
                 f'(the Artifact tool), then\n    {_prog()} {a.id} "<msg>" --artifact <its url>\nNothing ticked.')
     return None
@@ -63,7 +64,7 @@ def concept_link_refusal(tid: str, why: str | None, c) -> str | None:
             text += '\n' + f.read_text(encoding='utf-8')
     except OSError:
         pass
-    bad = sorted({i for i in re.findall(r'/concepts?/([A-Za-z]+\d+[a-z]*)', text) if not plan.concept(i)})
+    bad = sorted({i for i in re.findall(r'/concepts?/([A-Za-z]+\d+[a-z]*)', text) if not plan_concepts.concept(i)})
     if not bad:
         return None
     return (f'{_prog()}: the CONFIRM names /concept/{bad[0]}, but no concept is filed for {", ".join(bad)}: the person '
@@ -93,7 +94,7 @@ def review_line(value: str | None) -> str | None:
 def review_needed(a) -> bool:
     """F675: a task that ticks owes its review outcome when the spec review is on, unless it is a concept."""
     from agent_runner import brief
-    return not a.blocked and brief.review_on() and not plan.concept(a.id)
+    return not a.blocked and brief.review_on() and not plan_concepts.concept(a.id)
 
 
 def review_refusal(a, needed: bool | None = None) -> str | None:

@@ -39,19 +39,19 @@ def test_drop_parts():
             '- [x] **T1a** by hand — dropped: no',
             '- [ ] **T1** the reader (split into T1a)', '']), encoding='utf-8')
         plan.archive(todo, done)
-        eq(plan.drop('P1a', 'one task', **kw), [], 'P1b is still open, so P1 stays split')
+        eq(plan_drop.drop('P1a', 'one task', **kw), [], 'P1b is still open, so P1 stays split')
         has(Path(todo).read_text(), r'\(split into P1a, P1b\)', 'and says so')
         has(Path(todo).read_text(), r'- \[ \] \*\*T1\*\* the reader\n', 'a drop ticked by hand counts as one')
-        eq(plan.drop('P1b', 'one task', **kw), ['P1'], 'the last part: none landed, and the drop says so')
+        eq(plan_drop.drop('P1b', 'one task', **kw), ['P1'], 'the last part: none landed, and the drop says so')
         has(Path(todo).read_text(), r'- \[ \] \*\*P1\*\* the importer \| files: a\.py\n', 'P1 is one whole task')
         eq(plan.archive(todo, done), 0, 'and stays so')
         plan.tick('R1a', plan_dir=d, **kw)
-        eq(plan.drop('R1b', 'overtaken', **kw), [], 'one part of R1 landed')
+        eq(plan_drop.drop('R1b', 'overtaken', **kw), [], 'one part of R1 landed')
         check('**R1**' not in Path(todo).read_text(), 'so R1 is ticked')
         has(Path(done).read_text(), r'- \[x\] \*\*R1\*\* the parser \(split into R1a, R1b\)', 'and archived')
-        eq(plan.drop('S1a', 'no', **kw), ['S1'], 'a blocked parent is whole again')
+        eq(plan_drop.drop('S1a', 'no', **kw), ['S1'], 'a blocked parent is whole again')
         has(Path(todo).read_text(), r'- \[~\] \*\*S1\*\* the writer BLOCKED: DECIDE: which\?', 'still asking')
-        plan.restore('P1a', **kw)
+        plan_drop.restore('P1a', **kw)
         plan.tick('P1a', plan_dir=d, **kw)
         plan.edit('P1', 'the importer (split into P1a, P1b)', todo=todo)
         eq(plan.archive(todo, done), 1, 'a part restored and then ticked has landed, so P1 ticks')
@@ -59,7 +59,6 @@ def test_drop_parts():
         import io
         from contextlib import redirect_stdout
         from types import SimpleNamespace
-        from agent_runner import plan_drop
         out, real = io.StringIO(), plan_drop.drop
         x = SimpleNamespace(say=lambda s: print(s) or 0)
         try:
@@ -85,11 +84,11 @@ def test_restore():
         (d / 'tasks').mkdir()
         (d / 'tasks' / 'F1.md').write_text('# F1\n\n- [ ] **F1** the parser\n', encoding='utf-8')
         plan.tick('F1', plan_dir=d, **kw)
-        plan.drop('B1', 'overtaken by C1', **kw)
+        plan_drop.drop('B1', 'overtaken by C1', **kw)
         check('**F1**' not in Path(todo).read_text() and '**B1**' not in Path(todo).read_text(), 'both archived')
 
-        plan.restore('F1', plan_dir=d, **kw)
-        plan.restore('B1', 'after', 'C1', **kw)
+        plan_drop.restore('F1', plan_dir=d, **kw)
+        plan_drop.restore('B1', 'after', 'C1', **kw)
         eq({t: plan.section(todo, t) for t in ('F1', 'B1')}, before,
            'restored open, same id, text, fields and sub-items; the dropped note gone')
         eq([l[4:] for l in plan.index(todo) if l.startswith('[ ] ')], ['F1', 'C1', 'B1'],
@@ -100,7 +99,7 @@ def test_restore():
 
         for tid, why in (('F1', 'still open'), ('Z9', 'no task')):
             try:
-                plan.restore(tid, **kw)
+                plan_drop.restore(tid, **kw)
                 check(False, f'restore {tid} errors')
             except SystemExit as e:
                 has(str(e), why, f'restore of a {why} id errors')
@@ -141,19 +140,19 @@ def test_restore_blocked():
         start = {t: plan.section(todo, t) for t in ('D1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8')}
         mtime = (n / 'asks/D1.json').stat().st_mtime_ns
 
-        plan.drop('D1', 'no', **kw)
-        plan.restore('D1', **kw)
+        plan_drop.drop('D1', 'no', **kw)
+        plan_drop.restore('D1', **kw)
         eq(({t: plan.section(todo, t) for t in start}, here()), (start, files), 'at once: all as it was')
         eq((n / 'asks/D1.json').stat().st_mtime_ns, mtime, 'the ask is still the one its block took')
 
-        plan.drop('D1', 'no', by='Z9', **kw)  # B772: overtaken by a task already gone, so what waited goes on
+        plan_drop.drop('D1', 'no', by='Z9', **kw)  # B772: overtaken by a task already gone, so what waited goes on
         eq(here(), {}, 'dropped: no ask and no secret where they were')
-        plan.drop('F5', 'no', by='Z9', **kw)
+        plan_drop.drop('F5', 'no', by='Z9', **kw)
         eq(sorted(t for t, _ in plan.reopen(todo)), ['F2', 'F3', 'F4', 'F6', 'F7'], 'the drop frees what waited')
         plan.note('F6', 'now do this', todo=todo)
         with mock.patch('agent_runner.row_hold.under_way', lambda c, t: 's1 is on it' if t == 'F7' else ''):
-            check(plan.restore('D1', **kw), 'restore says it is blocked')
-            check(not plan.restore('F5', 'after', 'F4', **kw), 'and that an open one is not')
+            check(plan_drop.restore('D1', **kw), 'restore says it is blocked')
+            check(not plan_drop.restore('F5', 'after', 'F4', **kw), 'and that an open one is not')
         eq({t: plan.section(todo, t) for t in start if t not in ('F6', 'F7')},
            {t: s for t, s in start.items() if t not in ('F6', 'F7')}, 'blocked, and what waited waits again')
         for t in ('F6', 'F7'):
@@ -161,11 +160,11 @@ def test_restore_blocked():
         eq(here(), files, 'its ask, pick sheet and secrets are back')
         check(not (n / 'dropped' / 'D1').exists(), 'nothing is left of what was kept')
 
-        plan.drop('F8', 'no', **kw)
-        plan.restore('F8', **kw)
+        plan_drop.drop('F8', 'no', **kw)
+        plan_drop.restore('F8', **kw)
         has(Path(todo).read_text(), r'- \[~\] \*\*F8\*\* .* BLOCKED: shelved: DECIDE: later\?\n', 'a shelved one is shelved')
 
-        plan.drop('D1', 'no', **kw)
+        plan_drop.drop('D1', 'no', **kw)
         env, d = n / 'dropped/D1/asks/D1.env', n / 'dropped/D1'
         check(env.exists(), 'secrets are kept')
         for age, left in ((plan_drop.KEEP_ENV, (True, False)), (plan_drop.KEEP, (False, False))):
@@ -173,18 +172,18 @@ def test_restore_blocked():
             os.utime(d, (at, at))
             plan_drop.sweep_kept(S.C)
             eq((d.exists(), env.exists()), left, 'a day for secrets, then the rest')
-        plan.restore('D1', **kw)
+        plan_drop.restore('D1', **kw)
         eq((plan.section(todo, 'D1'), here()), (start['D1'], {}), 'then it comes back blocked, less its ask file')
 
         import shutil
         for t in ('D1', 'F5'):  # dropped on another machine: no record here
-            plan.drop(t, 'no', **kw)
+            plan_drop.drop(t, 'no', **kw)
             shutil.rmtree(n / 'dropped' / t)
-            eq(plan.restore(t, **kw), t == 'D1', f'{t}: as its line reads, not its prose')
+            eq(plan_drop.restore(t, **kw), t == 'D1', f'{t}: as its line reads, not its prose')
         (n / 'asks/F5.json').write_text('old', encoding='utf-8')
-        plan.drop('F5', 'no', **kw)
+        plan_drop.drop('F5', 'no', **kw)
         Path(done).write_text(Path(done).read_text(encoding='utf-8').replace('in its words', 'changed elsewhere'), encoding='utf-8')
-        plan.restore('F5', **kw)
+        plan_drop.restore('F5', **kw)
         check(not (n / 'asks/F5.json').exists(), "an older drop's record is not used")
 
 
@@ -207,7 +206,7 @@ def test_drop_holds_waiters():
             '- [~] **W5** Uses C1 too BLOCKED: (after C1) y',
             '- [ ] **E1** gone soon',
             '- [~] **W6** Uses E1 BLOCKED: (after E1) z', '']), encoding='utf-8')
-        plan.drop('A1', 'not wanted', **kw)
+        plan_drop.drop('A1', 'not wanted', **kw)
         eq(sorted(t for t, _ in plan.reopen(todo)), ['V1', 'W3'],
            'a release and (after all) go on (the held ones ask a person, so they do not hold it); the rest are held')
         w1, w2 = plan.section(todo, 'W1')[0], plan.section(todo, 'W2')[0]
@@ -231,7 +230,7 @@ def test_drop_holds_waiters():
         for t in ('W4', 'W5'):
             has(plan.section(todo, t)[0], r'BLOCKED: \(after B1\) .$', f'--duplicate-of: {t} waits on B1 in its place')
         has(Path(done).read_text(), r'\*\*C1\*\* .*dropped: duplicate of B1: same work', 'the WHY names it')
-        plan.drop('E1', 'gone', by='Z1', **kw)
+        plan_drop.drop('E1', 'gone', by='Z1', **kw)
         eq([t for t, _ in plan.reopen(todo)], ['W6'], 'overtaken by a task not open: W6 goes on')
         eq(plan_drop.dropped_by('Overtaken by **F12** last week'), 'F12', 'a WHY can name the other task')
 

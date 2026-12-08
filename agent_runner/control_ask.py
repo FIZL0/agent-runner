@@ -14,7 +14,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 from agent_runner import asks, control_settled, need_detail, plan as P, state as S
-from agent_runner.plan import cut_question, decide_question, on_a_line
+from agent_runner.plan_question import cut_question, decide_question, on_a_line
 
 TEXT_MAX = 12_000  # characters: below need_detail.FILE_MAX in any script
 TYPES = '|'.join(re.escape(x) for x in need_detail.SHOT_TYPES)

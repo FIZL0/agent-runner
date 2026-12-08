@@ -12,6 +12,7 @@ from pathlib import Path
 
 from _check import check, eq, git, has, report, run
 
+from agent_runner import plan_merge
 from agent_runner import config, plan as P, plansync  # noqa: E402
 
 START = '# TODO\n\n### Next\n\n- [ ] **B1** one | files: b1.py\n- [ ] **B2** two | files: b2.py\n'
@@ -190,7 +191,7 @@ def test_noted(tmp: Path):
     noted = MINE + ' — seen again on a phone'
     base = START.splitlines()
     for o, t in ((MINE, noted), (noted, MINE)):
-        got = P.merge3([*base, o], base, [*base, t])
+        got = plan_merge.merge3([*base, o], base, [*base, t])
         eq(got, [*base, noted], 'merge3 keeps one, with its note')
     for name, o, t in (('ours', noted, MINE), ('theirs', MINE, noted)):
         c, _, other = clone(tmp / f'noted-{name}')

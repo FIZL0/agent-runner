@@ -7,6 +7,9 @@ import os
 import re
 from pathlib import Path
 
+from agent_runner import plan_brief
+from agent_runner import plan_concepts
+from agent_runner import plan_split
 from agent_runner import audit, pitch, plan as P, shared_tools
 from agent_runner.gitops import missing_remote
 from agent_runner.guide import GLOSSARY, OWN_FILES, SAFE_SHELL, SPLIT_FILES, VERIFY
@@ -184,13 +187,13 @@ def plan_at(cwd: Path) -> Path:
 
 def brief_for(tid: str, cwd: Path) -> str:
     try:
-        return '\n'.join(P.brief(tid, root=cwd, plan_dir=plan_at(cwd)))
+        return '\n'.join(plan_brief.brief(tid, root=cwd, plan_dir=plan_at(cwd)))
     except SystemExit as e:
         # B869: a worktree started on a base older than the task (a merge ahead, a task filed on main since) has no
         # line for it in its own plan; the main checkout's plan has, so the session still gets its brief.
         if not C.plan_external and Path(cwd).resolve() != Path(C.root).resolve():
             try:
-                return '\n'.join(P.brief(tid, root=cwd, plan_dir=C.plan_dir))
+                return '\n'.join(plan_brief.brief(tid, root=cwd, plan_dir=C.plan_dir))
             except SystemExit:
                 pass
         return f'({C.command} plan brief {tid} {NO_BRIEF}: {e})'
@@ -277,15 +280,15 @@ def prompt_for(tid: str, n: int, slots: int, cwd: Path, branch: str, model: str 
         policies.append(f'Include task ID `{tid}` at the start of the commit subject.')
     else:
         policies.append(f'Do not include task ID `{tid}` in the commit subject; task tracking is separate.')
-    if not P.concept(tid):  # F200a: a policy, so a project's own prompt template carries it too
+    if not plan_concepts.concept(tid):  # F200a: a policy, so a project's own prompt template carries it too
         policies.append(f'{OWN_FILES} {SPLIT_FILES}')
     if pitch.on(C):  # F98
         policies.append(PITCH_PROMPT.format(path=C.notes('pitches', f'{tid}.json')) + DECISIONS)
-    elif not C.pr and not P.concept(tid):  # F634: the pitch file on every run, for the Landed card
+    elif not C.pr and not plan_concepts.concept(tid):  # F634: the pitch file on every run, for the Landed card
         policies.append(SUMMARY_PROMPT.format(path=C.notes('pitches', f'{tid}.json')))
     if C.pr:  # F419
         policies.append(PR_PROMPT.format(path=C.notes('pitches', f'{tid}.json')) + DECISIONS)
-    if P.concept(tid):
+    if plan_concepts.concept(tid):
         prompt = f'{prompt.rstrip()}\n\n' + CONCEPT_PROMPT.format(runner=C.command, tid=tid)
     elif audit.is_audit(tid, P.lines(plan_at(cwd) / 'TODO.md')):  # F417
         prompt = f'{prompt.rstrip()}\n\n' + audit.prompt(tid, branch, cwd)
@@ -296,17 +299,17 @@ def prompt_for(tid: str, n: int, slots: int, cwd: Path, branch: str, model: str 
         prompt = f'{prompt.rstrip()}\n\n' + BUG_PROMPT.format(runner=C.command, tid=tid)
     prompt = f'{prompt.rstrip()}\n\n' + ASKS_PROMPT.format(path=C.notes('asks', f'{tid}.json'), shots=C.notes('asks', tid),
                                                         env=C.notes('asks', f'{tid}.env'), cmd=C.command)  # F156, F175, F466c
-    if questionnaires_on() and not P.concept(tid):  # F18
+    if questionnaires_on() and not plan_concepts.concept(tid):  # F18
         prompt = f'{prompt.rstrip()}\n\n' + SHEET_PROMPT.format(
             runner=C.command, tid=tid, path=C.notes('sheets', f'{tid}.json'))
-    if review_on() and not P.concept(tid):  # a concept task changes no product code: nothing to review
+    if review_on() and not plan_concepts.concept(tid):  # a concept task changes no product code: nothing to review
         prompt = f'{prompt.rstrip()}\n\n' + review_prompt(tid, cwd, harness=loop)
     if 'docs' in subagents() and not loop:  # F101; F132: the harness loop has no subagents
         prompt = f'{prompt.rstrip()}\n\n' + DOCS_PROMPT.format(runner=C.command, tid=tid)
     prompt = f'{prompt.rstrip()}\n\n{READS_PROMPT}'  # F451
     if agent_tool() and not loop:
         prompt = f'{prompt} {SEARCH_PROMPT}'
-    if big := P.too_big(tid, C, plan_at(cwd) / 'TODO.md'):  # F177
+    if big := plan_split.too_big(tid, C, plan_at(cwd) / 'TODO.md'):  # F177
         prompt = f'{prompt.rstrip()}\n\n' + SPLIT_PROMPT.format(runner=C.command, tid=tid, why=big)
     if tools := shared_tools.brief(C.command, tid):  # F168
         prompt = f'{prompt.rstrip()}\n\n{tools}'
@@ -405,7 +408,7 @@ with the findings."""
 
 def research_task(tid: str) -> bool:
     """F36: `tid` is research by the run's own kinds (`[plan] kinds`, else plan.KINDS)."""
-    return P.research(tid, C.raw['plan'].get('kinds') or P.KINDS)
+    return plan_concepts.research(tid, C.raw['plan'].get('kinds') or P.KINDS)
 
 
 def findings_globs() -> list[str]:
@@ -627,7 +630,7 @@ def concept_at(cwd: Path | None) -> bool:
         head = (git('rev-parse', '--abbrev-ref', 'HEAD', cwd=cwd).stdout or '').strip()
     except Exception:
         return False
-    return head.startswith('task/') and P.concept(head[5:])
+    return head.startswith('task/') and plan_concepts.concept(head[5:])
 
 
 def combined_brief(tid: str, mates: list[tuple], cwd: Path) -> str:

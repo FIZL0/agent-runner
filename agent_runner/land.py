@@ -12,6 +12,7 @@ import subprocess as sp
 import sys
 import time
 
+from agent_runner import plan_concepts
 from agent_runner import ci, freeze, gitops, plan as P, plansync
 from agent_runner.config import land_dir, RUNNER
 from agent_runner.gitops import drop_if_merged, push
@@ -289,7 +290,7 @@ def record_landed(tid: str, branch: str, base: str, merged: str, M) -> None:
     git('update-ref', '-d', M.PARTIAL + tid)
     for h in git('for-each-ref', '--format=%(refname)', f'{M.HELD}{tid}/', f'{M.FIXED}{tid}/').stdout.split():
         git('update-ref', '-d', h)
-    title = P.titles(C.done, C.todo, width=200).get(tid, '')  # B918: the event keeps it once the plan line is gone
+    title = plan_concepts.titles(C.done, C.todo, width=200).get(tid, '')  # B918: the event keeps it once the plan line is gone
     land_tick(tid, merged)
     line = next((l for l in plan_text(branch) if f'**{tid}**' in l), '')
     state = 'blocked' if line.startswith('- [~]') else 'part' if line else 'ticked'

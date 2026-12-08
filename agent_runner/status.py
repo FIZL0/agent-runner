@@ -8,6 +8,8 @@ import os
 import re
 import time
 
+from agent_runner import plan_concepts
+from agent_runner import plan_split
 from agent_runner import pitch, plan as P, pr_rows, ready, shared_tools, theme, until_watch
 from agent_runner.config import shown_cmd
 from agent_runner.state import C, default_branch, git, project
@@ -699,7 +701,7 @@ def follow(poll: float = 2.0, until: float | None = None, needs_you: bool = Fals
                 buf += data.decode('utf-8', errors='replace')
                 chunk, _, buf = buf.rpartition('\n')
                 landed = any((e := as_event(l)) and e['kind'] in (EV_LANDED, EV_PART) for l in chunk.splitlines())
-                lines, last = follow_lines(chunk, P.titles(C.done, C.todo), dt.datetime.now(), needs_you,
+                lines, last = follow_lines(chunk, plan_concepts.titles(C.done, C.todo), dt.datetime.now(), needs_you,
                                            waiting_ok() if landed else None, stop)
                 for l in lines:
                     print(l, flush=True)
@@ -799,7 +801,7 @@ def tool_lines(st: dict) -> list[str]:
     """F168: the Tools line and a line per task a shared tool, or memory (B184), keeps waiting."""
     from agent_runner.sched import taken  # here, not at the top: as merge and land do
     try:
-        split = [f'  {t} {said}' for t, said in P.split_waits(
+        split = [f'  {t} {said}' for t, said in plan_split.split_waits(
             P.lines(C.todo), busy={*taken(), *(st.get('running') or {}).values()}).items()]  # B196
     except (OSError, AttributeError):  # no plan, or no init
         split = []

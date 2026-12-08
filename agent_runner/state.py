@@ -15,10 +15,11 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+from agent_runner import plan_merge
 from agent_runner import gitops, plan as P, plansync, plat
 from agent_runner.config import Config, cfg, main_checkout
 from agent_runner.gitops import _net, shared_name
-from agent_runner.plan import short_title  # noqa: F401  (C13: now in plan.py; `runner.short_title` reads as before)
+from agent_runner.plan_concepts import short_title  # noqa: F401  (C13: now in plan.py; `runner.short_title` reads as before)
 
 
 HIDDEN = [False]  # Windows: slot and control consoles start hidden (C26: every run's do)
@@ -55,7 +56,7 @@ def init(root=None) -> Config:
     SLOTS_DIR = C.slots_dir
     share(ROOT=ROOT, C=C, SLOTS_DIR=SLOTS_DIR)
     if not C.plan_external:  # the task list merges by task, in every merge of this repository
-        P.install_driver(ROOT, [plan_rel('TODO.md'), plan_rel('DONE.md')])
+        plan_merge.install_driver(ROOT, [plan_rel('TODO.md'), plan_rel('DONE.md')])
     from agent_runner import runner_files  # B1007: git ignores [run] notes from the start of a run
     runner_files.keep_notes_ignored(ROOT, runner_files.notes_prefix(C))
     return C

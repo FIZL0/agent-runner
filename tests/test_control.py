@@ -18,6 +18,8 @@ from unittest import mock
 from _check import check, eq, git, report
 from _loop_patch import patched
 
+from agent_runner import plan_concepts
+from agent_runner import plan_question
 from agent_runner import control as K  # noqa: E402
 
 
@@ -1477,7 +1479,7 @@ def test_settled_filed():
         with settled_world() as w:
             K.control_give(6, f'{w.R.ROOT.name} · 6')
             eq(w.plan('concept', 'the menu', '--page', url, by=6), 0, 'c6 files it')
-            eq((P.waiting(w.R.C.todo)[0][:2]), ('F1', 'K1'), 'as K1 with its build F1')
+            eq((plan_concepts.waiting(w.R.C.todo)[0][:2]), ('F1', 'K1'), 'as K1 with its build F1')
             w.look()
             eq(w.typed, [], 'filing it says nothing')
             eq(w.plan('approve', tid, 'option B', by=by), 0, 'approved')
@@ -1522,7 +1524,7 @@ def test_settled_filed():
         K.control_give(6, f'{w.R.ROOT.name} · 6')
         w.plan('concept', 'the menu', '--page', url, by=6)
         w.look()
-        P.approve('K1', 'A', todo=w.R.C.todo)  # a pulled plan: no command here
+        plan_concepts.approve('K1', 'A', todo=w.R.C.todo)  # a pulled plan: no command here
         for at in (40, 400, 440):
             w.look(w.base + at)
         eq([n for n, _ in w.typed], [6], 'left Needs you with no command: one line for the two ids')
@@ -1640,7 +1642,7 @@ def test_decide_options_f181d():
     more = ' https://example.com/a'
     for n, (words, after) in enumerate((('Which look?', ''), ('Which look? ' + 'It is a long story. ' * 20, ''),
                                         ('Which look?', more), ('Which look? ' + 'It is a long story. ' * 20, more))):
-        q = P.decide_question(f'Two ways.\n\n**DECIDE: {words.strip()} [Full (recommended) / Small / No change]{after}**')
+        q = plan_question.decide_question(f'Two ways.\n\n**DECIDE: {words.strip()} [Full (recommended) / Small / No change]{after}**')
         check(q.startswith(words.strip()) and '…' not in q, f'{n}: {len(q)} characters, whole', q)
         tid = K.file_control_ask(n + 3, f'sid-{n}', q, link)
         a = next(x for x in P.asks(todo) if x[1] == tid)
@@ -1649,11 +1651,11 @@ def test_decide_options_f181d():
         eq([o['name'] for o in opts], names, f'{n}: filed as {tid}, its options are buttons')
         check(opts and opts[0]['rec'] and what.startswith('Which look?') and '[' not in what, f'{n}: and off the question', what)
     long = 'Which look? [' + ' / '.join(f'{c * 60}' for c in 'abcd') + ']'
-    eq(P.decide_question(f'DECIDE: {long}'), long, 'a long bracket costs a short question no word')
+    eq(plan_question.decide_question(f'DECIDE: {long}'), long, 'a long bracket costs a short question no word')
     plain = ('word ' * 100).strip()
-    eq(P.decide_question(f'DECIDE: {plain}'), plain, 'B840: over 240 with no bracket: whole')
-    q = P.decide_question('DECIDE: ' + 'word ' * 900 + '[Yes / No] https://example.com/a')
-    check(len(q) <= P.QUESTION_MAX and q.endswith('… [Yes / No] https://example.com/a'), 'past the guard: cut before its bracket', len(q))
+    eq(plan_question.decide_question(f'DECIDE: {plain}'), plain, 'B840: over 240 with no bracket: whole')
+    q = plan_question.decide_question('DECIDE: ' + 'word ' * 900 + '[Yes / No] https://example.com/a')
+    check(len(q) <= plan_question.QUESTION_MAX and q.endswith('… [Yes / No] https://example.com/a'), 'past the guard: cut before its bracket', len(q))
 
 
 def test_wrong_agent_b764c():

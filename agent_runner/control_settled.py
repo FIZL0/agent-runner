@@ -532,19 +532,19 @@ def look_left(d: Path, now: float) -> None:
 
 def concept_builds(ids) -> dict[str, str]:
     """{a concept: its build task} of those of `ids` that both are in it: a chat can be about both (F209a)."""
-    from agent_runner import plan as P, state
+    from agent_runner import plan as P, plan_concepts, state
     out = {}
     for path in (state.C.todo, state.C.done):
         for l in P.lines(path):
             if (m := P.ITEM.match(l)) and (b := m.group(3).rstrip('.')) in ids:
-                if 'Build the option a person approves on concept ' in l and (k := P.FROM_CONCEPT.search(l)) and k[1] in ids:
+                if 'Build the option a person approves on concept ' in l and (k := plan_concepts.FROM_CONCEPT.search(l)) and k[1] in ids:
                     out[k[1]] = b
     return out
 
 
 def outcome(tid: str) -> tuple[str, str]:
     """(what became of item `tid` that left Needs you, the reason), from the plan's files."""
-    from agent_runner import plan as P, state
+    from agent_runner import plan as P, plan_drop, state
     for path in (state.C.todo, state.C.done):
         ls = P.lines(path)
         for i, l in enumerate(ls):
@@ -552,7 +552,7 @@ def outcome(tid: str) -> tuple[str, str]:
                 continue
             block = ' '.join(P._item_block(ls, i))
             if m.group(2) == 'x':
-                return ('was dropped', block.rsplit(P.DROPPED, 1)[1]) if P.DROPPED in block else ('landed', '')
+                return ('was dropped', block.rsplit(plan_drop.DROPPED, 1)[1]) if plan_drop.DROPPED in block else ('landed', '')
             if m.group(2) == ' ':
                 return 'was reopened', ''
             return ('was shelved', '') if any(tid in (a[1], a[2]) for a in P.asks(state.C.todo, all=True)) else \

@@ -26,6 +26,7 @@ import threading
 import time
 from pathlib import Path
 
+from agent_runner import plan_concepts
 from agent_runner import plat
 from agent_runner.control import control_env
 from agent_runner.feed import feed_model, feed_on_harness, harness_once  # F101: [models] feed; the one-shot only publishes a file it is handed
@@ -380,6 +381,6 @@ def cmd_publish_page(argv: list[str]) -> int:
         return 1
     print('no claude.ai page without Claude Code: the copy on the run page is the page' if url == local_page(tid)
           else f'published: {url}')
-    if P.concept(tid):
+    if plan_concepts.concept(tid):
         print(f'Recorded for {tid}: `done {tid} "<msg>"` takes it as --artifact, and Needs you links it.')
     return 0

@@ -107,6 +107,7 @@ def project_today(root: Path) -> dict:
     """`today_said` of the project at `root`, today; empty lists when its plan cannot be read."""
     import datetime as dt
     try:
+        from agent_runner import plan_concepts
         from agent_runner import plan as P
         from agent_runner.config import Config
         c = Config(root)
@@ -120,7 +121,7 @@ def project_today(root: Path) -> dict:
                 marks.append(None)
         if (hit := _TODAY.get(str(root))) and hit[0] == marks:
             return hit[1]
-        out = today_said(files[0], marks[0], P.titles(c.done, c.todo, width=200))
+        out = today_said(files[0], marks[0], plan_concepts.titles(c.done, c.todo, width=200))
         _TODAY[str(root)] = (marks, out)
         return out
     except (OSError, SystemExit, ValueError, KeyError, TypeError):

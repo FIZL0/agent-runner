@@ -6,7 +6,7 @@ the code (`[plan] dir`, default `[run] home`/plan), shared by the main checkout 
 
 * a read pulls first (at most every PULL_EVERY s), so a pick sees everybody's edits;
 * an edit holds `locked`, pulls, edits, commits and pushes; a rejected push pulls and pushes again;
-* a pull that diverged merges the task list and its archive by section and task (`plan.merge3`, git's
+* a pull that diverged merges the task list and its archive by section and task (`plan_merge.merge3`, git's
   merge driver for them in the clone), and other *.md with `merge=union`;
 * `claim`: a runner pushes claims/<ID> before it starts a task, so two runners never take the same task.
   A claim file has no .md, so two runners claiming one task conflict, and the later one backs off.
@@ -78,10 +78,11 @@ def ensure_clone(c) -> None:
 
 
 def drive(c) -> None:
-    """The clone merges its task list and archive through `plan.merge3` (later lines in its attributes win
+    """The clone merges its task list and archive through `plan_merge.merge3` (later lines in its attributes win
     over `*.md merge=union`); run on every pull, so a clone made before it gets it too."""
     from agent_runner import plan as P
-    P.install_driver(c.plan_dir, [p.relative_to(c.plan_dir).as_posix() for p in (c.todo, c.done)])
+    from agent_runner import plan_merge  # plan imports this module: no import at the top
+    plan_merge.install_driver(c.plan_dir, [p.relative_to(c.plan_dir).as_posix() for p in (c.todo, c.done)])
 
 
 def _branch(c) -> str:

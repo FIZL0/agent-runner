@@ -26,6 +26,10 @@ from unittest import mock
 
 from _check import RUN, check, eq, git, has, report, run
 
+from agent_runner import plan_brief
+from agent_runner import plan_concepts
+from agent_runner import plan_drop
+from agent_runner import plan_merge
 from agent_runner import plan as P  # noqa: E402
 from agent_runner import gitops  # noqa: E402
 from agent_runner import runner as R  # noqa: E402
@@ -1689,7 +1693,7 @@ def test_concepts_waiting(repo: Path):
         todo = Path(tmp) / 'TODO.md'
         P.ensure(todo)
         P.add('K', 'settings page layout | files: a.py', todo=todo)
-        bid = P.concept_done('K1', 'https://x.invalid/p', todo=todo)
+        bid = plan_concepts.concept_done('K1', 'https://x.invalid/p', todo=todo)
         with mock.patch.object(type(R.C), 'todo', property(lambda self: todo)):
             got = R.waiting_ok()
             eq([g[:7] for g in got], [('CONCEPT', bid, 'K1', 'pick an option on the page', 'https://x.invalid/p',
@@ -1880,7 +1884,7 @@ def test_person_waiting(repo: Path):
         eq(git(root, 'status', '--porcelain'), '', 'every answer committed')
 
         k = P.add('K', 'menu layout | files: m.py', todo=todo)
-        bid = P.concept_done(k, 'https://x.invalid/k', todo=todo)
+        bid = plan_concepts.concept_done(k, 'https://x.invalid/k', todo=todo)
         P.shelve(k, todo=todo)
         eq(P.asks(todo), [], 'a concept page shelves too')
         eq([x[0] for x in P.asks(todo, all=True)], ['CONCEPT'], 'and --all still lists it')
@@ -2870,7 +2874,7 @@ def test_prompt_and_hooks(repo: Path):
             eq(R.remote_flags('slot2', None), ['--remote-control', f'{R.ROOT.name} s2'],
                'with [run] remote_slots a slot starts on Remote Control, named')
             with mock.patch.object(R, 'git', return_value=mock.Mock(stdout='task/F10\n')), \
-                    mock.patch.object(R.P, 'titles', return_value={'F10': 'Attach to the background run'}):
+                    mock.patch.object(plan_concepts, 'titles', return_value={'F10': 'Attach to the background run'}):
                 eq(R.remote_flags('slot2', R.ROOT), ['--remote-control',
                                                      f'Attach to the background run · {R.ROOT.name} s2 · F10'],
                    'the task title leads the session name, its id last')
@@ -2991,7 +2995,7 @@ def test_hooks(repo: Path, tmp: Path):
         brief_extra = 'echo "## From the project"; echo "names for {id}"'
     R.C.raw['plan']['brief_extra'] = brief_extra
     try:
-        b = '\n'.join(P.brief('T6', root=repo))
+        b = '\n'.join(plan_brief.brief('T6', root=repo))
         has(b, r'^## From the project\nnames for T6$', '[plan] brief_extra ends the brief')
         has(b, r'## Files on the line, and their last commits\n- `c.py`', 'after the files and their git log')
     finally:
@@ -3435,7 +3439,7 @@ def test_fold_doubles_b33(repo: Path):
     theirs = base + [f'- [ ] **Y5** {same.replace("load", "heavy load")}']
     folds, blocks = R.fold_doubles(base, theirs, ours, 'N3')
     eq(folds, {'Y5': 'Y5'}, 'one id on both sides for the same follow-up folds too, not renumbered')
-    got = P.merge3(ours, base, R._splice(theirs, folds, blocks))
+    got = plan_merge.merge3(ours, base, R._splice(theirs, folds, blocks))
     eq(len([l for l in got if 'flaky' in l]), 1, 'and the merge keeps the one task, noted')
     for d, b in ((d1, 'task/N1'), (d2, 'task/N2')):
         git(d, 'checkout', '-q', '--detach')
@@ -4328,10 +4332,10 @@ def test_research_findings_only(repo: Path):
     saved_kinds = R.C.raw['plan'].get('kinds')
     R.C.run['repair_merges'] = False
     try:
-        check(P.research('R4', P.KINDS) and not P.research('F4', P.KINDS) and not P.research('K4', P.KINDS),
+        check(plan_concepts.research('R4', P.KINDS) and not plan_concepts.research('F4', P.KINDS) and not plan_concepts.research('K4', P.KINDS),
               'R is research by its meaning in KINDS; F and K are not')
         own = {'Q': 'research: measure it, no product change', 'R': 'refactor: tidy'}
-        check(P.research('Q1', own) and not P.research('R1', own), 'a repo\'s own kinds mark research by meaning')
+        check(plan_concepts.research('Q1', own) and not plan_concepts.research('R1', own), 'a repo\'s own kinds mark research by meaning')
         (repo / rel).write_text(before.replace('### Later\n', '### Later\n\n- [ ] **R7** how slow is the parser\n'
                                                '- [ ] **R8** why the printer drops lines (no merge anyway '
                                                'without a person)\n- [ ] **R6** read every label\n- [ ] **R12** count the lines\n'), encoding='utf-8')
@@ -4391,16 +4395,16 @@ def test_research_findings_only(repo: Path):
                             ('Queue them as their own task: not merge anyway', False)):
             for q in (f'DECIDE {ask}', f'DECIDE {old}'):
                 for done in ([f'your answer ({q}): {said or "done"}'] + ([f'you said, on {q}: do this instead: {said}'] if said else [])):
-                    eq(P.research_ships(f'- [ ] **R8** t — {done}', 'R8'), ships, f'the answer {said!r}: {done[:60]}')
+                    eq(plan_concepts.research_ships(f'- [ ] **R8** t — {done}', 'R8'), ships, f'the answer {said!r}: {done[:60]}')
         both = f'- [ ] **R8** t — your answer (DECIDE {ask}): Ship them — your answer (DECIDE {ask}): follow-up'
-        check(not P.research_ships(both, 'R8'), 'the last answer decides')
-        check(not P.research_ships('- [ ] **R8** t — your answer (DECIDE merge anyway or wait?): wait', 'R8'),
+        check(not plan_concepts.research_ships(both, 'R8'), 'the last answer decides')
+        check(not plan_concepts.research_ships('- [ ] **R8** t — your answer (DECIDE merge anyway or wait?): wait', 'R8'),
               'nor does another question that says merge anyway')
-        check(not P.research_ships('- [ ] **R8** t — answer `follow-up` or `merge anyway`', 'R8'), 'nor a note offering both')
-        check(not P.research_ships(f'- [ ] **R8** t — your answer (DECIDE {old}): this did not have a clear decision, queue a fix '
+        check(not plan_concepts.research_ships('- [ ] **R8** t — answer `follow-up` or `merge anyway`', 'R8'), 'nor a note offering both')
+        check(not plan_concepts.research_ships(f'- [ ] **R8** t — your answer (DECIDE {old}): this did not have a clear decision, queue a fix '
                                'to the runner. also go ahead with the changes — The answer is merge anyway', 'R8'),
               'F676: an unclear answer waits, whatever a note says')
-        check(not P.research_ships('- [ ] **R8** t | files: a.py — The person\'s answer is merge anyway: bring it', 'R8'),
+        check(not plan_concepts.research_ships('- [ ] **R8** t | files: a.py — The person\'s answer is merge anyway: bring it', 'R8'),
               'F676: a note that says merge anyway decides nothing')
         P.confirm('R8', 'follow-up', todo=repo / rel)
         git(repo, 'commit', '-qm', 'test: R8 answered', '--', rel)
@@ -4421,14 +4425,14 @@ def test_research_findings_only(repo: Path):
                                          ('also rename the button', 'please also rename the button\n', line, True),
                                          ('note that the docs', '', line, False), ('the label', '', line, False),
                                          ('measure it and fix the label', '', line.replace('** ', '** (follow-up, normal) '), False)):
-            eq(bool(P.asked_for(f'x\n\nasked for: "{words}"', P.person_words(where, 'R5', told=told))), want,
+            eq(bool(plan_concepts.asked_for(f'x\n\nasked for: "{words}"', plan_concepts.person_words(where, 'R5', told=told))), want,
                f'request, tell, agent\'s note, two words, a follow-up: {words}')
         commit_on(repo, 'T225', {'t225.py': '1\n'}, 'T225: beside research')
         commit_on(repo, 'R12', {'r12.py': '# fixed\n'}, 'R12: a fix nobody asked for')
         commit_on(repo, 'R13', {'docs/research/r13.md': 'fine\n'}, 'R13: findings')
         R.WAITING.update({'R12', 'R13', 'R14'})  # as finish threads queued on the lock
         commit_on(repo, 'R14', {'r14.py': '# fixed\n'}, 'R14: a fix the person said to ship')
-        saved_ships, P.research_ships = P.research_ships, lambda item, tid: tid == 'R14' or saved_ships(item, tid)
+        saved_ships, plan_concepts.research_ships = plan_concepts.research_ships, lambda item, tid: tid == 'R14' or saved_ships(item, tid)
         saved_ahead, R._build_ahead, saved_poll, R.AHEAD_POLL = R._build_ahead, lambda b, base, c: built.append(c), \
             R.AHEAD_POLL, 0.01
         built: list[list[str]] = []
@@ -4444,7 +4448,7 @@ def test_research_findings_only(repo: Path):
                   and (repo / 'r14.py').exists(), 'findings and shipped code ride along')
             check(not (repo / 'r12.py').exists() and 'R12' not in R.LANDED, 'held research does not')
         finally:
-            P.research_ships, R._build_ahead, R.AHEAD_POLL = saved_ships, saved_ahead, saved_poll
+            plan_concepts.research_ships, R._build_ahead, R.AHEAD_POLL = saved_ships, saved_ahead, saved_poll
             R.AHEADS.clear()
             R.WAITING.difference_update({'R12', 'R13', 'R14'})
         eq([R.merge(x, 'main') for x in ('R13', 'R14')], [None, None], 'the riders record their landing')
@@ -5324,7 +5328,7 @@ def test_auto_release(repo: Path):
         return [l for l in todo.read_text(encoding='utf-8').splitlines() if re.match(r'- \[[ ~]\] \*\*V\d+', l)]
     def drop(*ids):
         for t in ids:
-            P.drop(t, 'a test', todo=todo)
+            plan_drop.drop(t, 'a test', todo=todo)
         git(repo, 'add', '-A', 'plan')
         git(repo, 'commit', '-qm', 'release dropped')
     try:

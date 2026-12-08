@@ -19,6 +19,7 @@ from unittest import mock
 
 from _check import check, eq, git, has, report, run
 
+from agent_runner import plan_split
 from agent_runner import brief, config, guide, plan as P, runner as R, sched, status, ui_model, watch
 
 SMALL = 'The retry stops after three tries and says why; check: test_retry | files: app/retry.py, tests/test_retry.py'
@@ -49,14 +50,14 @@ def plan(root, env, *words) -> str:
 
 def test_rule():
     print('the size of a task: code files, numbered outcomes, length of text')
-    n, files, outs, _ = P.size([f'- [ ] **F1** {SMALL}'])
+    n, files, outs, _ = plan_split.size([f'- [ ] **F1** {SMALL}'])
     eq((files, outs, n <= 10), (2, 0, True), 'a small task is under the default')
-    n, files, outs, chars = P.size([f'- [ ] **F392** {F392}'], ['*.md', 'docs/**'])
+    n, files, outs, chars = plan_split.size([f'- [ ] **F392** {F392}'], ['*.md', 'docs/**'])
     eq((files, outs), (19, 6), "F392: 19 code files (its docs are not counted) and six outcomes")
-    check(n == 19 + 12 + chars // P.SIZE_CHARS > 10, 'over the default', n)
-    eq(P.outcomes('fix (1) and see iOS 7) and 0.26.0'), 0, 'a lone number is no list')
-    eq(P.outcomes('1. a\n2. b\n3. c'), 3, 'a plain list')
-    eq(P.outcomes('(1) a (2) b — (1) c (2) d (3) e'), 5, 'two lists add up')
+    check(n == 19 + 12 + chars // plan_split.SIZE_CHARS > 10, 'over the default', n)
+    eq(plan_split.outcomes('fix (1) and see iOS 7) and 0.26.0'), 0, 'a lone number is no list')
+    eq(plan_split.outcomes('1. a\n2. b\n3. c'), 3, 'a plain list')
+    eq(plan_split.outcomes('(1) a (2) b — (1) c (2) d (3) e'), 5, 'two lists add up')
 
 
 def test_plan_says():
@@ -81,7 +82,7 @@ def test_plan_says():
             has(plan(root, env, how, k, 'option A'), r'F\d+ is too big', f'plan {how} of its concept says so')
         plan(root, env, 'add', 'F2', 'the first rows | files: web/app/a.js')
         plan(root, env, 'edit', 'F2', 'Rows as buttons (split into F2a)')
-        eq(P.too_big('F2', mock.Mock(run={'task_size': 1}), todo), '',
+        eq(plan_split.too_big('F2', mock.Mock(run={'task_size': 1}), todo), '',
            'a task split into parts is not too big')
 
 
@@ -95,15 +96,15 @@ def test_split_hold():
             return next(l for l in todo.read_text(encoding='utf-8').splitlines() if f'**{tid}**' in l)
 
         def held(tid: str) -> bool:
-            return P.split_left(line(tid)) > 0
+            return plan_split.split_left(line(tid)) > 0
         plan(root, env, 'add', 'F', SMALL)
         check('split-by' not in line('F1'), 'a small task is not held')
         plan(root, env, 'add', 'F', F392)
-        left = P.split_left(line('F2'))
+        left = plan_split.split_left(line('F2'))
         check(280 < left <= 300, 'held 5 minutes from the add', left)
         end = calendar.timegm(time.strptime(P.fields(line('F2'))['split-by'][0], '%Y-%m-%dT%H:%M:%SZ'))
-        eq((P.split_left(line('F2'), end - 1), P.split_left(line('F2'), end)), (1, 0), 'and no longer')
-        eq(P.split_left(line('F2'), end - 3600), 0, 'a clock an hour off never holds it for an hour')
+        eq((plan_split.split_left(line('F2'), end - 1), plan_split.split_left(line('F2'), end)), (1, 0), 'and no longer')
+        eq(plan_split.split_left(line('F2'), end - 3600), 0, 'a clock an hour off never holds it for an hour')
         has(plan(root, env, 'F2'), r'F2 waits to be split, starts in \d min', 'plan ID says why it waits')
         has(run(root, 'plan', env=env).stdout, r'F2  \[waits to be split', 'and the list')
         R.init(root)
@@ -134,7 +135,7 @@ def test_split_hold():
         check(not held('F5'), 'move top ends it')
         check(run(root, 'plan', 'add', 'F', SMALL, '--split-by', 'x', env=env).returncode != 0, 'no flag sets it')
         plan(root, env, 'add', 'F', 'Again 4: ' + F392, '--force', '--after', 'F1')
-        check(held('F6') and 'F6' not in P.split_waits(P.lines(todo)), 'one that waits for a task says that instead')
+        check(held('F6') and 'F6' not in plan_split.split_waits(P.lines(todo)), 'one that waits for a task says that instead')
         plan(root, env, 'add', 'F', 'Other: ' + SMALL + ' | split-by: 2099-01-01T00:00:00Z', '--force')
         check('split-by' not in line('F7'), 'nor does the text')
         plan(root, env, 'add', 'F', 'Again 5: ' + F392, '--force')
@@ -153,7 +154,7 @@ def test_split_hold():
         p = run(wt, 'plan', 'add', 'B', 'Slot: ' + F392, '--force', env={**env, 'AGENT_RUNNER_REPO': str(wt), 'AGENT_RUNNER': '1'})
         has(p.stdout, 'B1 is too big', "a run's agent files one")
         mine = [l for f in (todo, wt / 'plan' / 'TODO.md') for l in P.lines(f) if '**B1**' in l]
-        check(mine and P.split_left(mine[0]) > 0, 'held the same', mine)
+        check(mine and plan_split.split_left(mine[0]) > 0, 'held the same', mine)
 
 
 def test_off():
