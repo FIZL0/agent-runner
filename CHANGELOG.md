@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a question whose link is a plain web link (a GitHub URL) no longer shows an 'Open the options page' button; it shows Open the link (B1041)
 - Changed: a Needs you item shows one Open for its page (no 'Its page' link), and opening an item whose chat is suspended resumes that chat (F708)
 - Changed: cli and cost import from the real modules instead of runner.py (C82)
 - Added: tools/lab.py serves the real run page on a saved busy example run, with phone/tablet/wide widths and reload on page changes (F704a)
