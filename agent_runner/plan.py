@@ -1043,7 +1043,7 @@ def release_brief(todo=None) -> str:
     versioning rules are when that project is agent-runner itself (B1031)."""
     todo, _ = ensure(todo)
     own = any((d / 'agent_runner' / 'plan.py').is_file() and (d / 'docs' / 'SETUP.md').is_file()
-              for d in Path(todo).resolve().parents)
+              for d in Path(todo).resolve().parents[:2])  # the plan folder and the repo it sits in, never above
     return RELEASE_BRIEF + (OWN_VERSIONS if own else '')
 
 
