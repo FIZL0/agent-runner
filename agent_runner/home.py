@@ -109,6 +109,9 @@ def load_registry() -> dict:
             'peers': [str(p) for p in data.get('peers') or [] if isinstance(p, str)],  # F95: other Homes' links
             'trusted_networks': ([n for n in nets if isinstance(n, str)]
                                  if isinstance(nets := data.get('trusted_networks'), list) else []),
+            'pinned': [str(k) for k in data.get('pinned') or [] if isinstance(k, str)],  # F699: All projects' pins
+            'pause_all_at': data.get('pause_all_at') is True,  # F699: pause every run at 90% of the week
+            'paused_week': str(data.get('paused_week') or ''),  # F699: the week it last paused for
             'https': data.get('https') is True,  # F671: `home install` sets up Tailscale Serve only when on
             'tailscale': data.get('tailscale') is not False}  # F95: look for Homes on the tailnet too
 
@@ -167,6 +170,15 @@ def projects(reg: dict | None = None) -> list[Path]:
         if str(r) not in hidden and str(r) not in seen:
             seen[str(r)] = r
     return sorted(seen.values(), key=lambda p: (p.name.lower(), str(p)))
+
+
+@one_change(_registry_lock)
+def change_registry(change) -> dict:
+    """F699: load the registry, `change(reg)` it in place, save it; under the registry's lock."""
+    reg = load_registry()
+    change(reg)
+    save_registry(reg)
+    return reg
 
 
 @one_change(_registry_lock)
@@ -441,13 +453,15 @@ def stuck_said(root: Path, run: dict, queued: int) -> str:
 
 
 def project_row(key: str, root: Path, info=None, facts=None, needs=needs_said, plan=plan_said,
-                opts=ask_options, stuck=stuck_said) -> dict:
+                opts=ask_options, stuck=stuck_said, today=None) -> dict:
     """What Home shows of one project: {'key', 'name', 'root', 'state' (running|idle|off), 'paused',
     'stopping', 'slots', 'running' (task ids), 'titles' (F150: the running tasks' titles by id), 'queue' (the next
     tasks, [{'id', 'title'}]), 'landed' (the last 3 titles that landed today) and 'landed_n' (how many did), 'left', 'needs' (how many), 'asks'
     (their 'ID - what to do' lines), 'no_settings' (F178: its warning or ''), 'agent_problem' (B764b: the same), 'example' (F194b: the example project),
     'page' (its run app through Home, its run's or F402b2 its page-only process's, or '')}."""
     from agent_runner.demo import is_demo
+    from agent_runner.home_extras import project_today
+    today = today or project_today
     n, asks = needs(root)
     from agent_runner import cmds, page_only
     run = (info or cmds.run_info)(root) or {}
@@ -471,6 +485,7 @@ def project_row(key: str, root: Path, info=None, facts=None, needs=needs_said, p
             'running': running, 'titles': {t: titles[t] for t in running if t in titles},
             'queue': [q for q in said.get('queue') or [] if q['id'] not in running], 'landed': (said.get('landed') or [])[:3], 'landed_n': len(said.get('landed') or []),
             'left': f.get('left'), 'needs': n, 'asks': asks[:ASKS],
+            'today': today(root),  # F699: what landed and failed today, for 'Landed N today · M failed'
             'no_settings': f.get('no_settings') or '',  # F178
             'agent_problem': f.get('agent_problem') or '',  # B764b
             'example': is_demo(root),  # F194b: its page shows the walkthrough
@@ -693,6 +708,15 @@ class HomeHandler(BaseHTTPRequestHandler):
             return parts[2]
         return parts[4] if len(parts) > 5 and parts[1] == 'p' and parts[3] == 't' else ''
 
+    def extras(self, rows: list[dict]) -> dict:
+        """F699: the week's usage, the 'Pause all at 90%' switch and the pins for All projects; with the switch on and
+        the week at 90%, every run up is paused once that week."""
+        from agent_runner import home_extras as X
+        reg, use = load_registry(), X.week_usage()
+        X.pause_all_check(rows, use, lambda root, name: self.server.act(root, name, ''), load_registry,
+                          lambda r: change_registry(lambda g: g.update(paused_week=r['paused_week'])))
+        return {'usage': use, 'pause_all_at': reg['pause_all_at'], 'pause_at': X.PAUSE_AT, 'pinned': reg['pinned']}
+
     def send(self, code: int, body: bytes | str | dict, ctype: str = 'application/json; charset=utf-8') -> None:
         if isinstance(body, dict):
             body = json.dumps(body, ensure_ascii=False)
@@ -732,7 +756,8 @@ class HomeHandler(BaseHTTPRequestHandler):
                 return self.send(403, {'ok': False, 'out': 'This device was not given this page'})
             if path == '/projects':
                 rows = [r for r in self.server.rows() if passkeys.sees(self.signed_in, r.get('key', ''))]
-                return self.send(200, {'ok': True, 'machine': socket.gethostname(), 'projects': rows})
+                return self.send(200, {'ok': True, 'machine': socket.gethostname(), 'projects': rows,
+                                       **self.extras(rows)})  # F699
         if method == 'GET' and path.endswith('/' + home_screen.MANIFEST):  # B179
             return self.manifest(path)
         if login := re.fullmatch(r'(?:/p/([^/]+))?/+(?:(?:terminal/+|t/[^/]*/+)(login(?:-[^/]*)?)(/.*)?|logins)',
@@ -773,9 +798,24 @@ class HomeHandler(BaseHTTPRequestHandler):
             return self.send(code, out, ctype)
         if method == 'GET' and path == '/projects':
             from agent_runner.web import PAGE_PRINT
-            return self.send(200, {'ok': True, 'machine': socket.gethostname(), 'projects': self.server.rows(),
+            rows = self.server.rows()
+            return self.send(200, {'ok': True, 'machine': socket.gethostname(), 'projects': rows,
                                    'page': PAGE_PRINT, 'restart_needed': self.server.restart_needed(),  # F149
-                                   'claude_login': self.server.claude_login()})  # F126a
+                                   'claude_login': self.server.claude_login(),  # F126a
+                                   **self.extras(rows)})  # F699
+        if method == 'POST' and path in ('/pin', '/pause-at'):  # F699
+            from agent_runner import home_extras as X
+            try:
+                req = json.loads(self.body() or b'{}')
+                if not isinstance(req, dict):
+                    raise ValueError('the body must be an object')
+            except ValueError as e:
+                return self.send(400, {'ok': False, 'out': f'bad request: {e}'})
+            if path == '/pin' and self.server.project(str(req.get('project') or '')) is None:
+                return self.send(404, {'ok': False, 'out': f'no such project: {req.get("project")}'})
+            change_registry(lambda reg: X.set_pin(reg, str(req.get('project')), bool(req.get('on'))) if path == '/pin'
+                            else reg.update(pause_all_at=bool(req.get('on'))))
+            return self.send(200, {'ok': True, 'out': 'saved'})
         if method == 'POST' and path in ('/act', '/add', '/remove', '/example'):
             try:
                 req = json.loads(self.body() or b'{}')

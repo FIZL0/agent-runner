@@ -145,7 +145,7 @@ const projectWarn=p=>[p.no_settings,p.agent_problem].filter(Boolean).map(w=>`<di
 function projectCard(p){
   const off=projectGroup(p)==='off', opens=H.opening===p.key, words=opens?OPENING:esc(projectWords(p)), tasks=p.running||[], name=`<a class="pname grow ell" href="${esc(projectHref(p.key))}" data-pkey="${esc(p.key)}">${esc(p.name||p.key)}</a>`;
   const warn=projectWarn(p);
-  return card(`<div class="row"><span class="pdot ${projectGroup(p)}"></span>${name}${off&&(p.left||opens)?`<span class="small">${words}</span>`:''}${mainBtn(p)}${dotsBtn(p)}</div>${off?'':
+  return card(`<div class="row"><span class="pdot ${projectGroup(p)}"></span>${name}${off&&(p.left||opens)?`<span class="small">${words}</span>`:''}${mainBtn(p)}${pinBtn(p)}${dotsBtn(p)}</div>${off?'':
     `${tasks.length?`<div class="ptasks ell small" title="${esc(tasks.join(', '))}">${esc(tasks.map(id=>(p.titles||{})[id]||id).join(' · '))}</div>`:''}<div class="small">${words}</div>${landedLine(p)}`}${warn}${hobOf(p.key)}`,
     `pcard tap${off?' off':''}${opens?' opening':''}`,`data-pgo="${esc(projectHref(p.key))}" data-pkey="${esc(p.key)}" data-k="proj:${esc(p.key)}" data-v="${esc(projectState(p))}"`);
 }
@@ -194,15 +194,39 @@ if(typeof document!=='undefined')document.addEventListener('click',e=>{const x=e
   else if(d.paundo)projectAnswerUndo(d.paundo);else projectAnswerPick(d.pakey,d.paid,+d.papick)});
 const STOPS={stop:'Let running tasks finish',stop_now:'Stop now'};
 function allBar(ps){
-  const up=ps.filter(p=>(p.state||'off')!=='off');if(!up.length)return '';
-  const n=up.reduce((s,p)=>s+(p.running||[]).length,0), use=usageOf(S.snap&&S.snap.status), pause=up.some(p=>!p.paused), h=H.stopHeld;
-  const top=`<div class="row"><div class="grow small">${up.length} run${up.length===1?'':'s'} up · ${n} task${n===1?'':'s'} running${use?` · usage ${esc(use)}`:''}</div><button class="btn" data-allact="${pause?'pause':'resume'}">${pause?'Pause all':'Go on, all'}</button><button class="btn" data-allstop aria-expanded="${!!H.stopAsk}">Stop all</button></div>`;
+  const up=ps.filter(p=>(p.state||'off')!=='off'), wk=weekMeter();if(!up.length&&!wk)return '';
+  const n=up.reduce((s,p)=>s+(p.running||[]).length,0), use=H.usage?'':usageOf(S.snap&&S.snap.status), pause=up.some(p=>!p.paused), h=H.stopHeld;
+  const top=!up.length?'':`<div class="row"><div class="grow small">${up.length} run${up.length===1?'':'s'} up · ${n} task${n===1?'':'s'} running${use?` · usage ${esc(use)}`:''}</div><button class="btn" data-allact="${pause?'pause':'resume'}">${pause?'Pause all':'Go on, all'}</button><button class="btn" data-allstop aria-expanded="${!!H.stopAsk}">Stop all</button></div>`;
   const gone=!h&&!H.stopAsk&&ps.filter(p=>p.stopping&&(p.state||'off')!=='off');
   const ask=h?`<div class="row" role="status"><span class="grow">${esc(STOPS[h.name])}: stopping every run…</span><button type="button" class="btn" data-allundo>Undo</button></div>`
     :H.stopAsk?`<div class="btns">${Object.entries(STOPS).map(([k,v])=>`<button type="button" class="btn${k==='stop'?' pri':''}" data-allstopgo="${k}">${v}</button>`).join('')}<button type="button" class="btn" data-allstop>Cancel</button></div>`
     :gone.length?`<div class="row" role="status"><span class="grow small">${gone.length} run${gone.length===1?'':'s'} stop once running tasks finish</span><button type="button" class="btn" data-allundo>Undo</button></div>`:'';
-  return card(top+ask,'allbar',`data-k="allbar" data-v="${h?'held':H.stopAsk?'ask':''}"`);
+  return card(top+wk+ask,'allbar',`data-k="allbar" data-v="${h?'held':H.stopAsk?'ask':''}${H.pauseAll?' at':''}"`);
 }
+/* --- F699: All projects' extras: the account's week as one meter with 'Pause all at 90%' (Home pauses every run up,
+   once that week); pinned projects on top and quiet ones folded under Others; 'Landed N today · M failed' opening
+   the list across projects */
+function weekMeter(){const u=H.usage;if(!u||typeof u.pct!=='number')return '';const at=H.pauseAt||90;
+  return `${meterHTML({name:'Week',pct:u.pct,said:u.pct+'%'})}<label class="row small pauseat"><input type="checkbox" data-pauseat${H.pauseAll?' checked':''}><span class="grow">Pause all at ${at}%</span></label>`}
+const projectPinned=p=>(H.pinned||[]).includes(p.key);
+const projectToday=p=>p.today||{landed:[],failed:[]};
+/* quiet: no run up, nothing waiting, not stuck, nothing landed or failed today */
+const projectQuiet=p=>projectGroup(p)==='off'&&!(p.needs||(p.asks||[]).length)&&!p.stuck&&!p.starting&&!projectToday(p).landed.length&&!projectToday(p).failed.length&&!(p.landed_n||0);
+function othersHTML(l){if(!l.length)return '';const open=!!H.othersOpen;
+  return `<div class="sec"><button class="fold secfold" data-pothers aria-expanded="${open}">Others · ${l.length}<span class="chev">${I.chev}</span></button><span class="ln"></span></div>${open?foldIn('others',l.map(projectCard).join('')):''}`}
+const pinBtn=p=>{const on=projectPinned(p), w=`${on?'Unpin':'Pin'} ${p.name||p.key}`;return `<button type="button" class="icon ppin${on?' on':''}" data-ppin="${esc(p.key)}" aria-pressed="${on}" aria-label="${esc(w)}" title="${on?'Unpin':'Pin to top'}">${I.pin}</button>`};
+function todayHTML(ps){
+  const all=ps.flatMap(p=>[...projectToday(p).landed.map(t=>({...t,p,ok:1})),...projectToday(p).failed.map(t=>({...t,p,ok:0}))]);
+  if(!all.length)return '';const n=all.filter(t=>t.ok).length, m=all.length-n, open=!!H.todayOpen;
+  const head=`<button type="button" class="fold" data-ptoday aria-expanded="${open}"><span class="grow">Landed ${n} today${m?` · <span class="v-bad">${m} failed</span>`:''}</span><span class="chev">${I.chev}</span></button>`;
+  const rows=open?foldIn('today',all.sort((a,b)=>a.ok-b.ok).map(t=>`<a class="lrow" href="${esc(projectLink(HB,t.p.key,T)+'#home')}" data-k="today:${esc(t.p.key)}:${esc(t.id)}"><span class="grow ell">${t.ok?'':'<span class="v-bad">Failed</span> · '}${esc(t.title)}</span><span class="small">${esc(t.p.name||t.p.key)} · ${esc(t.id)}</span></a>`).join('')):'';
+  return card(head+rows,'today',`data-k="today" data-v="${n}/${m}${open?' open':''}"`);
+}
+function pinSet(key,on){H.pinned=(H.pinned||[]).filter(k=>k!==key).concat(on?[key]:[]);render(true);homePost('pin',{project:key,on}).then(d=>{if(!d.ok)toast(d.out||'The pin was not saved',true)})}
+if(typeof document!=='undefined'){document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest('[data-ppin],[data-pothers],[data-ptoday]');if(!x)return;e.stopImmediatePropagation();
+  const d=x.dataset;if(d.ppin)pinSet(d.ppin,!(H.pinned||[]).includes(d.ppin));else if('pothers' in d)H.othersOpen=!H.othersOpen;else H.todayOpen=!H.todayOpen;render(true)});
+  document.addEventListener('change',e=>{const x=e.target;if(!x||!x.matches||!x.matches('[data-pauseat]'))return;e.stopImmediatePropagation();H.pauseAll=x.checked;
+    homePost('pause-at',{on:x.checked}).then(d=>{if(!d.ok)toast(d.out||'Not saved',true)});render(true)})}
 function allDo(name){for(const p of projectsNow())if((p.state||'off')!=='off'&&!(name==='pause'&&p.paused)&&!(name==='resume'&&!p.paused)&&!(name==='stop'&&p.stopping))homeAct(p.key,name,'',`${name==='stop_now'?'Stop now':name==='stop'?'Stop':name==='pause'?'Pause':'Go on'}: ${p.name||p.key}`)}
 function allStop(name){H.stopAsk=false;const h={name};h.timer=setTimeout(()=>{if(H.stopHeld!==h)return;H.stopHeld=null;allDo(name);render(true)},QUESTION_HOLD);H.stopHeld=h;render(true)}
 if(typeof document!=='undefined')document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest('[data-allact],[data-allstop],[data-allstopgo],[data-allundo]');if(!x)return;e.stopImmediatePropagation();
@@ -215,9 +239,10 @@ function projectsHTML(){
   const alerts=H.alerts.map(a=>card(`<div class="row"><div class="who">${I.alert}</div><div class="grow">${esc(a.what)}</div>${a.clean?`<button class="btn acc" data-devopen="${esc(a.device)}">Clean</button>`:''}</div>`,'need')).join('');
   const seen=askSeen(asks), all=byNeeds(ps).filter(p=>(p.asks||[]).length).sort((x,y)=>(y.needs||0)-(x.needs||0)).map(p=>projectNeedCard(p,seen)).join('');
   const needs=`<div class="sec">Needs you${total?` · <span data-k="n:sec" data-roll data-v="${total}">${total}</span>`:''}<span class="ln"></span></div>${alerts}${all}${total?'':emptyCard('Nothing needs you.')}`;
-  const groups=PGROUPS.map(([g,label])=>{const l=byNeeds(ps).filter(p=>projectGroup(p)===g);return l.length?`<div class="sec">${label}<span class="ln"></span></div>${l.map(projectCard).join('')}`:''}).join('');
+  const pins=byNeeds(ps).filter(projectPinned), quiet=byNeeds(ps).filter(p=>!projectPinned(p)&&projectQuiet(p)), rest=p=>!projectPinned(p)&&!projectQuiet(p);
+  const groups=(pins.length?`<div class="sec">Pinned<span class="ln"></span></div>${pins.map(projectCard).join('')}`:'')+PGROUPS.map(([g,label])=>{const l=byNeeds(ps).filter(p=>rest(p)&&projectGroup(p)===g);return l.length?`<div class="sec">${label}<span class="ln"></span></div>${l.map(projectCard).join('')}`:''}).join('')+othersHTML(quiet);
   const stuck=ps.filter(p=>p.stuck).map(stuckCard).join('');
-  return `<div class="col">${homeErr()}${H.projects===null?(H.err?'':emptyCard('Loading…')):stuck+allBar(ps)+needs+(groups||exampleOffer({busy:EX.busy,err:esc(EX.err)}))}</div>`;
+  return `<div class="col">${homeErr()}${H.projects===null?(H.err?'':emptyCard('Loading…')):stuck+allBar(ps)+todayHTML(ps)+needs+(ps.length?groups:exampleOffer({busy:EX.busy,err:esc(EX.err)}))}</div>`;
 }
 /* a project with no run up, on its own page: what it has, and Start run; it turns into its app once up */
 function offHTML(){
@@ -243,6 +268,7 @@ async function loadProjects(){
   try{const d=await (await fetch(tq(HB+'projects'))).json();
     if(d.ok){if(HOME_PAGE){S.snap.page=d.page;S.snap.restart_needed=d.restart_needed}  // F149
       H.err='';H.login=d.claude_login||'';  // F126a
+      H.usage=d.usage||null;H.pauseAll=!!d.pause_all_at;H.pauseAt=d.pause_at||90;H.pinned=d.pinned||[];  // F699
       if(turn===H.turn){H.projects=d.projects||[];H.machine=d.machine||'';store.set(PCACHE,JSON.stringify({projects:H.projects,machine:H.machine}))
         for(const p of H.projects)if((p.state||'off')!=='off')delete H.begun[p.key]}
       if(HOME_PAGE)document.title=HKEY?pageTitle((projectOf(HKEY)||{}).name||HKEY):(H.machine?H.machine+' · ':'')+'Runner Home'}else H.err=d.out||'The projects could not be read.'}
