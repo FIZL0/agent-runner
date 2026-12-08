@@ -70,4 +70,15 @@ check(not chat_settled.settled_question('Build F50 now?', 0, c), 'with no time, 
 check(chat_settled.answer_chat('confirm', 'c99', []) is None, 'a chat with nothing listed falls through')
 check(chat_settled.answer_chat('confirm', 'F1', []) is None, 'a task id is no chat')
 
+# B1026: an item that leaves the plan with no plan command (it landed, ticked or moved to DONE) settles its DECIDE
+pd = Path(tempfile.mkdtemp())
+(pd / 'TODO.md').write_text('- [x] **F60** landed\n- [ ] **F61** open\n', encoding='utf-8')
+(pd / 'DONE.md').write_text('- [x] **F62** archived\n', encoding='utf-8')
+c.todo, c.done = pd / 'TODO.md', pd / 'DONE.md'
+t0 = time.time() - 5
+check(chat_settled.settled_question('Build F60 now?', t0, c), 'a DECIDE naming a ticked item is settled')
+check(chat_settled.settled_question('F60 or F62?', t0, c), 'every named item gone: settled')
+check(not chat_settled.settled_question('F60 or F61?', t0, c), 'one named item still open: stays')
+check(not chat_settled.settled_question('Use H264 for F60?', t0, c), 'a name the plan never had keeps it')
+
 sys.exit(1 if fails else 0)

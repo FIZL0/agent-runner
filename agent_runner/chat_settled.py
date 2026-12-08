@@ -63,7 +63,22 @@ def settled_question(question: str, at: float = 0.0, c=None) -> bool:
     if not at or not (ids := named(question)):
         return False
     done = settled_ids(c)
-    return any(i in done and done[i] >= at for i in ids)
+    return any(i in done and done[i] >= at for i in ids) or all_gone(ids, c)
+
+
+def all_gone(ids, c=None) -> bool:
+    """B1026: every id in `ids` has left the plan however it went (ticked in TODO.md, or only in DONE.md); an id
+    the plan never had (not a task, e.g. a codec name) or one still open keeps the question."""
+    try:
+        if c is None:
+            from agent_runner import state
+            c = state.C
+        from agent_runner import plan as P
+        box = {t: b for _, b, t, _, _ in P.iter_tasks(P.lines(c.done))}
+        box.update({t: b for _, b, t, _, _ in P.iter_tasks(P.lines(c.todo))})
+    except (OSError, AttributeError, TypeError):
+        return False
+    return bool(ids) and all(box.get(i) == 'x' for i in ids)
 
 
 def answer_chat(cmd: str, chat: str, rows=None, said: str = '', send=None) -> str | None:
