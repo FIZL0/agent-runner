@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: C79b the run page model's chat, need, concept, sheet and settings parts are modules of their own; ui_model no longer execs them (C79b)
 - Changed: the run page model's queue, snapshot, actions and controls parts are normal modules with imports of their own (C79a)
 - Changed: the idle stop hook moved from watch.py to watch_stop.py (names still importable from watch) (C85)
 - Changed: queued the cleanup approved in the codebase review (C78-C83, R29, R30) (F707)
