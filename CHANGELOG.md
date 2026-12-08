@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: tasks a watcher files are committed through the plan, so merges no longer wait on an uncommitted edit in the main checkout (B1033)
 ## 0.109.0 (2026-12-08)
 
 - Changed: setup no longer needs or mentions Tailscale; [run] web_https is off by default and the Devices view offers Tailscale quietly when there is no https link (F671)
