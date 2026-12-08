@@ -488,7 +488,7 @@ def project_row(key: str, root: Path, info=None, facts=None, needs=needs_said, p
             'running': running, 'titles': {t: titles[t] for t in running if t in titles},
             'queue': [q for q in said.get('queue') or [] if q['id'] not in running], 'landed': (said.get('landed') or [])[:3], 'landed_n': len(said.get('landed') or []),
             'left': f.get('left'), 'needs': n, 'asks': asks[:ASKS],
-            'release': release_ready(queue),  # F700: its release ready to start, or ''
+            'release': release_ready(said.get('queue') or []),  # F700: its release ready to start ('' while a task ahead runs)
             'today': today(root),  # F699: what landed and failed today, for 'Landed N today · M failed'
             'no_settings': f.get('no_settings') or '',  # F178
             'agent_problem': f.get('agent_problem') or '',  # B764b

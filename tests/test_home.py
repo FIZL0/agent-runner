@@ -312,6 +312,10 @@ row = H.project_row('k', p7, info=lambda r: {'up': False}, facts=lambda r, run: 
                     plan=lambda r: {'queue': [{'id': 'V2', 'title': 'Release'}]}, opts=lambda r, ids: {}, stuck=lambda r, run, n: '',
                     today=lambda r: {'landed': [], 'failed': []})
 eq(row['release'], 'V2', "a project's row carries its ready release")
+row = H.project_row('k', p7, info=lambda r: {'up': True, 'running': {'s1': 'F1'}}, facts=lambda r, run: {}, needs=lambda r: (0, []),
+                    plan=lambda r: {'queue': [{'id': 'F1', 'title': 'One'}, {'id': 'V2', 'title': 'Release'}]},
+                    opts=lambda r, ids: {}, stuck=lambda r, run, n: '', today=lambda r: {'landed': [], 'failed': []})
+eq(row['release'], '', 'a task ahead of the release still running: not ready')
 reg = X.set_snooze({'snoozed': {'old': 5.0}}, 'a', True, 100.0)
 eq(reg['snoozed'], {'a': 100.0 + X.SNOOZE_FOR}, 'snooze: a day from now; one past due goes')
 eq((X.snoozed_now(reg, 200.0), X.snoozed_now(reg, 100.0 + X.SNOOZE_FOR + 1)), ({'a': 100.0 + X.SNOOZE_FOR}, {}), 'it comes back after a day')
