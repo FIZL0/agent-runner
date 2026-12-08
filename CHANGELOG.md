@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: an old chat opened for the first time no longer shifts when its Tasks card arrives (B1037)
 - Added: the brief says to add what checks a look before skipping it, and done refuses a skipped check that blames a missing tool or a click without saying what was tried (F467a)
 - Fixed: a merge held by uncommitted edits in the main checkout for over 30 min now writes one ask for the person, not only a repeated STOPPED line (B1034)
 - Changed: B1023 rest filed as B1037 (B1023)
