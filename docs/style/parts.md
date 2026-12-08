@@ -33,6 +33,7 @@ Part of [the style rules](../STYLE.md).
   printed: no buttons.
 - **Card** (`.card`, `card()`): one thing. `.tap` opens something; `.need` waits on the person. Title, one line of
   second text, then `.btns`.
+- **Needs you digest** (`.card.need.digest`, `digestCard()`, page/099-digest.js, F655): once a day from `[run] needs_digest` o'clock, first under the Needs you heading: the day's line in bold, the items with a recommended answer small under it (what is asked: the answer), then Take all recommended (`.pri`, only when one has one) and Close (gone until tomorrow's). Nothing is answered without the tap.
 - **Needs you item** (`.asktap`, `needTap()`): one button, not a card of buttons. What is wanted and where in everyday
   words (`.asklab`), with its task's kind chip on that line (Kind chip), what is asked (`needHead()`, `.q`: a DECIDE's
   question, any other item's summary), its task's title small under it (`needTitle()`, left out when it says the

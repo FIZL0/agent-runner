@@ -31,7 +31,7 @@ SETTING_CHOICES: dict[tuple[str, str], tuple] = {
 SETTING_ALSO: dict[tuple[str, str], tuple[str, ...]] = {
     ('plan', 'glossary'): ('off',), ('run', 'control_idle'): ('off',), ('run', 'control_ask'): ('off',), ('run', 'ci_watch'): ('off', 'list'),
     ('run', 'issues_watch'): ('list',), ('run', 'issues_trust'): ('list',), ('run', 'auto_release'): ('table',), ('run', 'auto_audit'): ('table',), ('run', 'audit_tokens'): ('float',), ('run', 'proc_max_gb'): ('number',), ('run', 'main_clean'): ('off',),
-    ('git', 'push'): ('off',), ('ui', 'chat_quiet'): ('off',),
+    ('git', 'push'): ('off',), ('ui', 'chat_quiet'): ('off',), ('run', 'needs_digest'): ('off',),
     ('models', 'docs'): ('off',), ('run', 'task_tokens'): ('float',), ('run', 'task_usd'): ('float',),
     ('run', 'weekly_max'): ('float',), ('run', 'session_max'): ('float',),
 }
