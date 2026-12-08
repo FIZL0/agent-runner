@@ -85,6 +85,30 @@ def test_ci_and_step(tmp: Path) -> None:
     eq((w['state'], w['every']), (WA.OPEN, 5), 'keep and every are kept')
 
 
+def test_loop_tick_commits(tmp: Path) -> None:
+    """B1033: a task the watcher files is committed through the plan, not left as an edit in the main checkout."""
+    import subprocess
+    g = lambda *a: subprocess.run(['git', *a], cwd=tmp, capture_output=True, text=True)
+    g('init', '-q')
+    g('config', 'user.email', 't@t')
+    g('config', 'user.name', 't')
+    (tmp / 'plan').mkdir()
+    todo, done = tmp / 'plan' / 'TODO.md', tmp / 'plan' / 'DONE.md'
+    todo.write_text('# TODO\n\n- [ ] **F1** first\n', encoding='utf-8')
+    done.write_text('# Done\n', encoding='utf-8')
+    notes = tmp / '.runner'
+    notes.mkdir()
+    (tmp / '.gitignore').write_text('.runner/\n', encoding='utf-8')
+    g('add', '-A')
+    g('commit', '-qm', 'init')
+    WA.add(notes, 'Look into it', mode='timer', check='', cap=3)
+    c = SimpleNamespace(todo=todo, done=done, root=tmp, plan_external=False, plan_dir=tmp / 'plan',
+                        notes=lambda *p: notes.joinpath(*p))
+    WA.loop_tick(c, log=lambda s: None)
+    eq(g('status', '--porcelain').stdout, '', 'the main checkout is clean after the watcher files a task')
+    check('W1' in g('show', 'HEAD:plan/TODO.md').stdout, 'the new task is committed')
+
+
 def test_web(tmp: Path) -> None:
     for a in ('watcher_list', 'watcher_new', 'watcher_pause', 'watcher_resume', 'watcher_delete'):
         check(a in U.ACTIONS and a not in W.WEB_REFUSED, f'{a} is an action the web takes')
@@ -107,4 +131,4 @@ def test_web(tmp: Path) -> None:
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(f) for f in (test_check_only, test_agent_cap, test_timer_and_url, test_ci_and_step, test_web)]))
+    raise SystemExit(report([in_tmp(f) for f in (test_check_only, test_agent_cap, test_timer_and_url, test_ci_and_step, test_loop_tick_commits, test_web)]))
