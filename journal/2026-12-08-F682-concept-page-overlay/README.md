@@ -18,3 +18,6 @@ close is the X's existing render(true) path, not re-measured.
   showModal() by a MutationObserver (140-plan.js), so it is in the top layer; Esc is the dialog's cancel.
 - The first Esc listener (window.addEventListener at load) broke test_web_home's node harness (no window): replaced.
 - Checked with a stand-in: dialog inside a transformed half-height chat pane, side list z-index 999: covers all, 1280 and 390.
+
+## Second attempt (re-landing)
+The first attempt (wip/F682) failed the gate after merge on an unrelated process-leftover check and also carried B1013 commits. Cherry-picked only the two F682 commits onto main; docs/STYLE.md had been split since, so the rule moved to docs/style/parts.md.
