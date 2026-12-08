@@ -108,6 +108,20 @@ def test_check(tmp: Path) -> None:
     has(lines[-1], 'had ended already', 'one that ended first is said too')
 
 
+def test_look_checks(tmp: Path) -> None:
+    """F467a: the brief says to add what checks a look first; done refuses a lazy skipped check."""
+    from agent_runner import brief, done
+    has(brief.RUN_CHECKS, 'first add or install what checks it in the project', 'the brief: add the check first')
+    has(brief.RUN_CHECKS, 'record the check in the journal', 'and record it in the journal')
+    for lazy in ('no screenshot tool here', 'needs a click by hand', 'playwright is not installed'):
+        why = done.skipped_check_refusal([lazy], 'done')
+        check(why is not None and 'Nothing ticked' in (why or ''), f'refuses {lazy!r}')
+    for ok in ('iOS look: tried run shot, needs a real iPhone', 'Windows install: needs another OS',
+               'menu click: added a playwright step and ran it, needs a login'):
+        eq(done.skipped_check_refusal([ok], 'done'), None, f'takes {ok!r}')
+    eq(done.skipped_check_refusal([], 'done'), None, 'no skipped check, nothing to refuse')
+
+
 def run() -> None:
     with tempfile.TemporaryDirectory() as d:
         tmp = Path(d).resolve()
@@ -115,7 +129,7 @@ def run() -> None:
         (tmp / 'plan').mkdir()
         (tmp / 'plan' / 'TODO.md').write_text('# TODO\n', encoding='utf-8')
         S.init(tmp)
-        for t in (test_flags, test_missing, test_check):
+        for t in (test_flags, test_missing, test_check, test_look_checks):
             t(tmp)
 
 

@@ -143,6 +143,9 @@ def main(argv: list[str] | None = None) -> int:
     if why := review_refusal(a):  # F675
         print(why, file=sys.stderr)
         return 2
+    if why := skipped_check_refusal(getattr(a, 'skipped_check', None) or [], PROG):  # F467a
+        print(why, file=sys.stderr)
+        return 2
     if a.review:  # F675: the line PR mode and History read, written by done
         a.message = re.sub(r'(?m)^review:.*\n?', '', a.message).rstrip() + '\n\n' + review_line(a.review)
     if why := until_refusal(a, c):  # F427b
@@ -262,6 +265,26 @@ def main(argv: list[str] | None = None) -> int:
     with plansync.locked(c):  # after the gate: a gate can take an hour, and the lock holds every plan edit
         plansync.pull(c, force=True)
         return record(a, c)
+
+
+# F467a: a skipped check whose reason is a missing tool or a click must say what was tried first.
+_MISSING_TOOL = re.compile(r'\b(no|not|missing|without|lacks?|lacking|unavailable|cannot|can\'t|couldn\'t|could not)\b'
+                           r'.{0,40}\b(tool|librar(?:y|ies)|browser|chromium|playwright|selenium|screenshot|harness|'
+                           r'fixture|installed|install|headless|emulator|simulator)'
+                           r'|\b(click|tap|by hand|manual(?:ly)?|visual(?:ly)?|eyeball)\b', re.I)
+_TRIED = re.compile(r'\b(tried|attempted|added|built|ran)\b', re.I)
+
+
+def skipped_check_refusal(skipped: list, prog: str = 'done') -> str | None:
+    """Why `done` refuses a --skipped-check, or None: one that blames a missing tool or a click names what was tried."""
+    for s in skipped:
+        if _MISSING_TOOL.search(s or '') and not _TRIED.search(s):
+            return (f'{prog}: --skipped-check {s!r} blames a missing tool or a click. First add or install what checks '
+                    f'it here (screenshot steps in the browser tests, a test library, a fixture that opens the state, '
+                    f'`run shot`), look at the result and note it in the journal; skip only what nothing on this '
+                    f'machine can check (another OS, real hardware, a login), and say what you tried: '
+                    f'--skipped-check "<check>: tried <what>, needs <what this machine lacks>". Nothing ticked.')
+    return None
 
 
 def lesson_ask(tid: str, c) -> None:
