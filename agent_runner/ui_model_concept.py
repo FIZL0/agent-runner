@@ -15,11 +15,15 @@ class _Copy(HTMLParser):
         self.buf: list[str] = []
         self.stack: list[tuple[str, int]] = []  # open elements that make a heading
         self.skip = 0
+        self.caps: set[int] = set()  # B1032: indexes of blocks that are captions (class cap/caption, figcaption)
+        self.capstack: list[str] = []
 
     def flush(self):
         text = ' '.join(''.join(self.buf).split())
         self.buf = []
         if text:
+            if self.capstack:
+                self.caps.add(len(self.blocks))
             self.blocks.append((self.stack[-1][1] if self.stack else 0, text))
 
     def handle_starttag(self, tag, attrs):
@@ -32,6 +36,9 @@ class _Copy(HTMLParser):
             self.flush()
         if level:
             self.stack.append((tag, level))
+        if tag == 'figcaption' or cls & {'cap', 'caption'}:
+            self.flush()
+            self.capstack.append(tag)
 
     def handle_endtag(self, tag):
         if tag in ('script', 'style', 'title', 'head'):
@@ -41,6 +48,9 @@ class _Copy(HTMLParser):
             self.flush()
         if self.stack and self.stack[-1][0] == tag:
             self.stack.pop()
+        if self.capstack and self.capstack[-1] == tag:
+            self.flush()
+            self.capstack.pop()
 
     def handle_data(self, data):
         if not self.skip:
@@ -50,6 +60,8 @@ class _Copy(HTMLParser):
 OPTION_HEAD = re.compile(r'(?:option\s+)?[A-Z]{1,2}\s*[·:.)\-–—]\s*\S', re.I)  # F605: "A · Name", "Option B: Name"
 NOT_OPTION = re.compile(r'(?:today|before|after|now|side by side|comparison|compare|summary|the options|options|'
                         r'recommend(?:ation|ed)?|why|how|what|notes?)\b\s*(?:\([^)]*\))?\s*(?::.*)?$', re.I)  # F605: page headings
+
+PAGE_HEAD = re.compile(r'(?:what each|in every option|more that could|pick one|choose|how to pick)\b', re.I)  # B1032
 
 
 def option_letter(name: str) -> str:
@@ -71,6 +83,18 @@ def concept_page(html: str) -> dict:
         pass
     p.flush()
     blocks = p.blocks
+    caps = [i for i in sorted(p.caps) if OPTION_HEAD.match(blocks[i][1])]
+    if len(caps) >= 2:  # B1032: lettered captions ("A · Name") are the options; the page's h2s are not
+        options = []
+        for n, i in enumerate(caps):
+            end = caps[n + 1] if n + 1 < len(caps) else len(blocks)
+            end = next((j for j in range(i + 1, end) if blocks[j][0]), end)  # a page heading ends the option
+            name = blocks[i][1]
+            body = [t for lv, t in blocks[i + 1:end] if not lv]
+            options.append({'name': name, 'body': body, 'rec': 'recommend' in name.lower() or '★' in name})
+        head = [t for lv, t in blocks if lv]
+        title = head[0] if head else ''
+        return {'title': title, 'intro': [t for _, t in blocks[:caps[0]] if t != title], 'options': options}
     heads = [i for i, (lv, _) in enumerate(blocks) if lv]
     title, start = '', 0
     if heads and blocks[heads[0]][0] == min(blocks[i][0] for i in heads):
@@ -86,7 +110,8 @@ def concept_page(html: str) -> dict:
     intro, options, inside = [], [], False
     for lv, text in rest:
         if opt_level and lv and lv <= opt_level:
-            inside = (OPTION_HEAD.match(text) if len(lettered) >= 2 else not NOT_OPTION.match(text)) and lv == opt_level
+            inside = (OPTION_HEAD.match(text) if len(lettered) >= 2
+                      else not (NOT_OPTION.match(text) or PAGE_HEAD.match(text))) and lv == opt_level
             if inside:
                 options.append({'name': text, 'body': [], 'rec': 'recommend' in text.lower()})
             elif not options:

@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a concept card offered a page heading ('What each does') as an option; options now come from the page's lettered captions (B1032)
 - Changed: the run app's sidebar has Home first again (the overview as before), with Needs you its own row below (F689)
 - Fixed: test_web_home's pull refresh driver no longer cuts its output under load (T44)
 - Added: Work page shows Goals then Watchers in a panel at the top right (on top on a phone) (F690)

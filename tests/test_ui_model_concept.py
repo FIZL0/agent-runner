@@ -85,5 +85,17 @@ def test_page_frame_any_label_b1018(tmp: Path) -> None:
     eq(U.concept_frame({'label': 'BLOCKED', 'id': 'B2', 'url': 'https://x/concept/nothere'}), '', 'no such copy: no frame')
 
 
+def test_caption_options_b1032(tmp: Path) -> None:
+    """B1032: K45's page names its options in captions (A ·, B ·, C ·) and has h2 headings ('What each does', 'Pick
+    one'): the options are the captions only, never a page heading."""
+    html = (Path(__file__).parent / 'data' / 'k45_concept_page.html').read_text(encoding='utf-8')
+    opts = U.concept_page(html)['options']
+    eq([U.option_letter(o['name']) for o in opts], ['A', 'B', 'C'], 'options A, B, C only')
+    eq([o['rec'] for o in opts], [True, False, False], 'A is the recommended one')
+    check(not any('o=A' in t or 'Build A' in t for t in opts[2]['body']), "C's body stops at the page's headings", opts[2]['body'])
+    bare = '<h1>X</h1><h2>What each does</h2><p>a</p><h2>In every option</h2><h2>Pick one</h2>'
+    eq(U.concept_page(bare)['options'], [], 'no captions: page headings are still no options')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_page_frame_any_label_b1018), in_tmp(test_concept_frame_f463), in_tmp(test_concept_opened_f197a)]))
+    raise SystemExit(report([in_tmp(test_caption_options_b1032), in_tmp(test_page_frame_any_label_b1018), in_tmp(test_concept_frame_f463), in_tmp(test_concept_opened_f197a)]))
