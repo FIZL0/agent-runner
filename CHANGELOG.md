@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Work page shows Goals then Watchers in a panel at the top right (on top on a phone) (F690)
 - Added: Work tab on the run page (concept K44 B): one sidebar entry for Running now, Up next, On hold and Done shown one at a time by pills, slot count badges, number keys 1 to 7 (F686)
 - Fixed: on a phone, a swipe right on the Work page opens the sidebar again from the left edge or on its first section (B1014)
 - Fixed: the Decide question row always rests on a whole question card after a swipe (F672)
