@@ -44,6 +44,7 @@ press({allstop: ''}); out.ask = projectsHTML();
 press({allstopgo: 'stop_now'}); out.held = projectsHTML(); out.early = acts.length;
 press({allundo: ''}); for (const f of timers) f(); out.undone = [acts.length, projectsHTML().includes('data-allundo')];
 press({allstop: ''}); press({allstopgo: 'stop'}); for (const f of timers) f(); out.stopped = acts.splice(0);
+H.projects[1].stopping = true; out.stopping = projectsHTML(); press({allundo: ''}); out.taken = acts.splice(0);
 H.projects = [H.projects[2]]; out.none = projectsHTML();
 console.log(JSON.stringify(out));
 """
@@ -73,6 +74,8 @@ def test_all_projects_f687(tmp: Path) -> None:
     check('data-allundo' in o['held'] and o['early'] == 0, 'a picked stop waits with Undo before it goes', o['held'])
     eq(o['undone'], [0, False], 'Undo sends nothing')
     eq([x[:2] for x in o['stopped']], [['a', 'stop'], ['b', 'stop']], 'let running tasks finish: a gentle stop of each run')
+    check('1 run stop once running tasks finish' in o['stopping'] and 'data-allundo' in o['stopping'], 'a gentle stop on its way keeps Undo', o['stopping'])
+    eq([x[:2] for x in o['taken']], [['b', 'stop_undo']], 'that Undo takes the stop back')
     check('allbar' not in o['none'], 'no bar with no run up', o['none'])
 
 

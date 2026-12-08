@@ -165,7 +165,7 @@ function devicesHTML(){const ds=H.devices;
 const SEEN_KEY='ar-ask-seen', askKey=a=>a.key+' '+(a.id||a.what);
 function askSeen(asks){if(!asks.length)return {};let o={};try{o=JSON.parse(store.get(SEEN_KEY)||'{}')||{}}catch(e){}
   const now=Date.now(), n={};for(const a of asks){const k=askKey(a);n[k]=+o[k]||now}
-  if(H.projects&&H.projects.length)store.set(SEEN_KEY,JSON.stringify(n));return n}
+  if(H.projects&&H.projects.length&&JSON.stringify(o)!==JSON.stringify(n))store.set(SEEN_KEY,JSON.stringify(n));return n}
 const byNeeds=ps=>{const order=projectOrder(ps), g=p=>PGROUPS.findIndex(x=>x[0]===projectGroup(p));
   return order.map((p,i)=>[p,i]).sort((x,y)=>g(x[0])-g(y[0])||(y[0].needs||0)-(x[0].needs||0)||x[1]-y[1]).map(x=>x[0])};
 function needCard(p,seen){
@@ -179,21 +179,23 @@ function allBar(ps){
   const up=ps.filter(p=>(p.state||'off')!=='off');if(!up.length)return '';
   const n=up.reduce((s,p)=>s+(p.running||[]).length,0), use=usageOf(S.snap&&S.snap.status), pause=up.some(p=>!p.paused), h=H.stopHeld;
   const top=`<div class="row"><div class="grow small">${up.length} run${up.length===1?'':'s'} up · ${n} task${n===1?'':'s'} running${use?` · usage ${esc(use)}`:''}</div><button class="btn" data-allact="${pause?'pause':'resume'}">${pause?'Pause all':'Go on, all'}</button><button class="btn" data-allstop aria-expanded="${!!H.stopAsk}">Stop all</button></div>`;
+  const gone=!h&&!H.stopAsk&&ps.filter(p=>p.stopping&&(p.state||'off')!=='off');
   const ask=h?`<div class="row" role="status"><span class="grow">${esc(STOPS[h.name])}: stopping every run…</span><button type="button" class="btn" data-allundo>Undo</button></div>`
-    :H.stopAsk?`<div class="btns">${Object.entries(STOPS).map(([k,v])=>`<button type="button" class="btn${k==='stop'?' pri':''}" data-allstopgo="${k}">${v}</button>`).join('')}<button type="button" class="btn" data-allstop>Cancel</button></div>`:'';
+    :H.stopAsk?`<div class="btns">${Object.entries(STOPS).map(([k,v])=>`<button type="button" class="btn${k==='stop'?' pri':''}" data-allstopgo="${k}">${v}</button>`).join('')}<button type="button" class="btn" data-allstop>Cancel</button></div>`
+    :gone.length?`<div class="row" role="status"><span class="grow small">${gone.length} run${gone.length===1?'':'s'} stop once running tasks finish</span><button type="button" class="btn" data-allundo>Undo</button></div>`:'';
   return card(top+ask,'allbar',`data-k="allbar" data-v="${h?'held':H.stopAsk?'ask':''}"`);
 }
 function allDo(name){for(const p of projectsNow())if((p.state||'off')!=='off'&&!(name==='pause'&&p.paused)&&!(name==='resume'&&!p.paused)&&!(name==='stop'&&p.stopping))homeAct(p.key,name,'',`${name==='stop_now'?'Stop now':name==='stop'?'Stop':name==='pause'?'Pause':'Go on'}: ${p.name||p.key}`)}
 function allStop(name){H.stopAsk=false;const h={name};h.timer=setTimeout(()=>{if(H.stopHeld!==h)return;H.stopHeld=null;allDo(name);render(true)},QUESTION_HOLD);H.stopHeld=h;render(true)}
 if(typeof document!=='undefined')document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest('[data-allact],[data-allstop],[data-allstopgo],[data-allundo]');if(!x)return;e.stopImmediatePropagation();
-  const d=x.dataset;if(d.allact)allDo(d.allact);else if(d.allstopgo)allStop(d.allstopgo);else if('allundo' in d){if(H.stopHeld)clearTimeout(H.stopHeld.timer);H.stopHeld=null}else H.stopAsk=!H.stopAsk;
+  const d=x.dataset;if(d.allact)allDo(d.allact);else if(d.allstopgo)allStop(d.allstopgo);else if('allundo' in d){if(H.stopHeld){clearTimeout(H.stopHeld.timer);H.stopHeld=null}else for(const p of projectsNow())if(p.stopping&&(p.state||'off')!=='off')homeAct(p.key,'stop_undo','',`Take back the stop: ${p.name||p.key}`)}else H.stopAsk=!H.stopAsk;
   render(true)});
 function projectsHTML(){
   if(HOME_PAGE&&!atAll())return offHTML();
   if(H.tab==='devices')return devOn()?devHTML():devicesHTML();
   const ps=projectsNow(), asks=projectAsks(ps), total=homeNeeds()+H.alerts.length;
   const alerts=H.alerts.map(a=>card(`<div class="row"><div class="who">${I.alert}</div><div class="grow">${esc(a.what)}</div>${a.clean?`<button class="btn acc" data-devopen="${esc(a.device)}">Clean</button>`:''}</div>`,'need')).join('');
-  const seen=askSeen(asks), all=byNeeds(ps).filter(p=>(p.asks||[]).length).map(p=>needCard(p,seen)).join('');
+  const seen=askSeen(asks), all=byNeeds(ps).filter(p=>(p.asks||[]).length).sort((x,y)=>(y.needs||0)-(x.needs||0)).map(p=>needCard(p,seen)).join('');
   const needs=`<div class="sec">Needs you${total?` · <span data-k="n:sec" data-roll data-v="${total}">${total}</span>`:''}<span class="ln"></span></div>${alerts}${all}${total?'':emptyCard('Nothing needs you.')}`;
   const groups=PGROUPS.map(([g,label])=>{const l=byNeeds(ps).filter(p=>projectGroup(p)===g);return l.length?`<div class="sec">${label}<span class="ln"></span></div>${l.map(projectCard).join('')}`:''}).join('');
   return `<div class="col">${homeErr()}${H.projects===null?(H.err?'':emptyCard('Loading…')):allBar(ps)+needs+(groups||exampleOffer({busy:EX.busy,err:esc(EX.err)}))}</div>`;
