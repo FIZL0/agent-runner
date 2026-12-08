@@ -10,7 +10,8 @@ function workNowIds(){
 /* the Queue's rows a Now row already shows are left out of Up next */
 const workUpNext=(qs,now)=>qs.filter(q=>q.release||q.placeholder||!now.has(q.id));
 /* F487 (concept K26, option A): every section folds; these start open, Parked closed */
-const WORK_OPEN={now:1,prs:1,upnext:1,goals:1,scheduled:1,landed:1};
+/* F686: On hold opens too: it shows alone */
+const WORK_OPEN={now:1,prs:1,upnext:1,goals:1,scheduled:1,landed:1,parked:1};
 const workIsOpen=k=>{const o=(S.workOpen||{})[k];return o===undefined?!!WORK_OPEN[k]:!!o};
 /* a folded section: its head is a fold, as a row's (S.workOpen[k]) */
 function workFold(k,name,n,h){
@@ -19,27 +20,29 @@ function workFold(k,name,n,h){
 }
 /* F621: Up next's head ends with + Task and + Goal; they stand beside the fold, so a tap on them folds nothing */
 const workAddBtns=()=>`<span class="secadd"><button class="chip" data-about="new">${I.plus}Task</button><button class="chip" data-goal="open">${I.plus}Goal</button></span>`;
-/* F669 (concept K41, option B): the sections with a sidebar row of their own, Running now and Done, are left out of Up
-   next; the run's bar stays on top, so Lazyrunner's run keys (pressing its buttons on this page) keep working */
-const WORK_ELSEWHERE=['now','prs','landed'];
+/* F686 (concept K44, option B): Work stands for Running now, Up next and Done: one section shows at a time, picked
+   with its pill; Goals has its own row. The run's bar stays on top, so Lazyrunner's run keys keep working */
+const WORK_ELSEWHERE=['goals'];
+/* F686: Done shows the last DONE_LAST tasks that landed, and a link to all of them */
+const DONE_LAST=3;
 function workHTML(qs,pk,sh,shOb){
   histAsk();
   const use=S.snap.usage||[], ms=mergeRows(S.snap), ws=slots().filter(s=>s.state!=='merging'&&s.task), now=workNowIds();
-  const up=workUpNext(qs,now), land=histLanded(S.snap);
+  const up=workUpNext(qs,now), land=histLanded(S.snap), last=land.slice(0,DONE_LAST), badge=slotBadge(S.snap,ws.length);
   const nowRows=ws.map(slotRow).join('')+ms.map(mergeRow).join('');
   const meters=use.length?card(use.map(u=>meterHTML({name:u.name,pct:u.pct,said:u.pct+'%'})).join(''),'','data-k="usage"'):'';
   const parked=pk.length||sh.length||shOb?pk.map(q=>parkedCard(q)).join('')+shOb+sh.map(q=>shelvedCard(q)).join(''):'';
   const prs=S.snap.prs||[];  // BUG3: no Releases section: release cards stand in Up next, in queue order
-  const secs=[['now','Now',0,nowRows?card(nowRows,'','data-k="working"'):emptyCard('No agent is working.')],
-    prs.length&&['prs','Pull requests',prs.length,card(prs.map(prRow).join(''),'','data-k="prs"')],
+  const secs=[['now','Running',badge?badge+' slots':ws.length,(nowRows?card(nowRows,'','data-k="working"'):emptyCard('No agent is working.'))+(prs.length?card(prs.map(prRow).join(''),'','data-k="prs"'):'')],
     ['upnext','Up next',up.length,up.length?up.map(queueCard).join(''):emptyCard('The queue is empty.'),newReleaseCard(),obCards(x=>obActs(x,'queue')||(x.grip||x.waitset)&&x.state==='failed')],
     typeof goalRows==='function'&&(gs=>gs.length&&['goals','Goals',gs.length,card(gs.map(goalRow).join(''),'','data-k="goals"')])(goalRows()),  // F621
     typeof scheduledCard==='function'&&(S.snap.scheduled||[]).length&&(sr=>['scheduled','Scheduled',sr.length,scheduledCard(sr)||emptyCard('Nothing is scheduled.')])(scheduledRows()),  // F595
-    ['landed','Landed',land.length,land.length?card(land.map(x=>histRow(x,'landed')).join(''),'','data-k="landed"'):emptyCard('Nothing has landed yet.')],
-    parked&&['parked','On hold',pk.length+sh.length,parked]].filter(Boolean).filter(s=>!WORK_ELSEWHERE.includes(s[0]));
-  const jump=jumpBarHTML('work',secs,S.workJump);  // S.workJump===k marks the pressed pill (aria-current)
+    ['parked','On hold',pk.length+sh.length,parked||emptyCard('Nothing is on hold.')],
+    ['landed','Done',land.length,last.length?card(last.map(x=>histRow(x,'landed')).join(''),'','data-k="landed"')+(land.length>DONE_LAST?`<button class="chip" data-view="history">Show all done</button>`:''):emptyCard('Nothing has landed yet.')]].filter(Boolean).filter(s=>!WORK_ELSEWHERE.includes(s[0]));
+  const cur=secs.some(x=>x[0]===S.workJump)?S.workJump:nowRows?'now':'upnext';  // not kept: with none picked it follows whether an agent works
+  const jump=jumpBarHTML('work',secs.map(([k,name,n])=>[k,k==='now'&&badge?`${name} ${badge}`:name]),cur);  // the shown section's pill is marked (aria-current)
   return `${ttydLine()}${controlsCard()}${meters}
-    <div class="worksecs">${jump}${secs.map(([k,name,n,h,before,after])=>`${before||''}${workFold(k,name,n,h)}${after||''}`).join('')}</div>`;
+    <div class="worksecs">${jump}${secs.filter(x=>x[0]===cur).map(([k,name,n,h,before,after])=>`${before||''}${workFold(k,k==='now'?'Running now':name,n,h)}${after||''}`).join('')}</div>`;
 }
 document.addEventListener('click',e=>{
   const x=e.target.closest('[data-workfold]');if(!x)return;
@@ -47,7 +50,7 @@ document.addEventListener('click',e=>{
 });
 /* F680: a jump bar is shared: Work's and Settings'. Each names its prefix on the bar (data-barfor, Work's by default):
    its marked key, how to open a section's fold, and its heads' ids (<prefix>-<key>) */
-const JUMPS={work:{cur:()=>S.workJump,mark:k=>{S.workJump=k},open:k=>{S.workOpen=S.workOpen||{};if(!workIsOpen(k))S.workOpen[k]=true}}};
+const JUMPS={work:{cur:()=>S.workJump||((document.querySelector('.workjump:not([data-barfor]) .chip.on')||{}).dataset||{}).workjump,mark:k=>{S.workJump=k},open:k=>{S.workOpen=S.workOpen||{};if(!workIsOpen(k))S.workOpen[k]=true}}};
 const jumpFor=bar=>(bar&&bar.dataset.barfor)||'work';
 /* the bar's HTML: secs are [key,name] */
 const jumpBarHTML=(p,secs,cur)=>`<div class="workjump"${p==='work'?'':` data-barfor="${p}"`} role="navigation" aria-label="Sections">${secs.map(([k,name])=>`<button class="chip${cur===k?' on':''}" data-workjump="${esc(k)}"${cur===k?' aria-current="true"':''}>${esc(name)}</button>`).join('')}</div>`;
@@ -91,7 +94,7 @@ document.addEventListener('scroll',e=>{
 let WSW=null;
 document.addEventListener('touchstart',e=>{
   const t=e.touches[0], w=e.touches.length===1&&e.target.closest&&e.target.closest('.worksecs,.setsecs'), b=w&&w.closest('.body');
-  WSW=w&&!e.target.closest('.workjump,.grip,input,textarea,select')?{x:t.clientX,y:t.clientY,at:Date.now(),b,top:b?b.scrollTop:0}:null;
+  WSW=w&&t.clientX>=WORK_EDGE&&!e.target.closest('.workjump,.grip,input,textarea,select')?{x:t.clientX,y:t.clientY,at:Date.now(),b,top:b?b.scrollTop:0}:null;
 },{passive:true});
 document.addEventListener('touchend',e=>{
   const s=WSW;WSW=null;const t=e.changedTouches&&e.changedTouches[0];if(!s||!t||S.drawer||(typeof DR!=='undefined'&&DR&&DR.on))return;
@@ -105,4 +108,13 @@ function workSwipe(step,box){
   const i=Math.max(0,cs.findIndex(c=>c.dataset.workjump===J.cur())), j=i+step;
   if(j<0||j>=cs.length)return;
   cs[j].click();
+}
+/* B1014: a swipe right on the work list still opens the sidebar when it starts at the left edge or when the first
+   section is already shown (nothing to go back to); elsewhere it is the chips' (186-swipe.js asks this) */
+const WORK_EDGE=40;
+function workDrawerSwipe(el,x){
+  const w=el.closest&&el.closest('.worksecs,.setsecs');if(!w)return true;
+  if(x<WORK_EDGE)return true;
+  const bar=(w.closest('.body')||document).querySelector('.workjump'), J=bar&&JUMPS[jumpFor(bar)], cs=bar?[...bar.querySelectorAll('[data-workjump]')]:[];
+  return !cs.length||!J||Math.max(0,cs.findIndex(c=>c.dataset.workjump===J.cur()))===0;
 }

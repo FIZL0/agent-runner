@@ -127,7 +127,7 @@ def test_page(tmp: Path) -> None:
         page = get(f'http://127.0.0.1:{srv.server_address[1]}/?t={token}')[1].decode()
     finally:
         srv.stop()
-    for part in ('New chat', "['home','Needs you'],['status','Running now'],['plan','Up next'],['history','Done'],['goals','Goals']", "['tools','Devices'],['settings','Settings']",
+    for part in ('New chat', "['home','Needs you'],['status','Running now'],['plan','Work'],['history','Done'],['goals','Goals']", "const NAV_KEYS=['home','plan','goals','talk','tools','settings','concepts']", "['tools','Devices'],['settings','Settings']",
                  'Style rules: docs/STYLE.md',
                  '<div class="shead row"><span>Chats</span>', '<div class="shead">Agents working</div>', 'class="livedot"',
                  'S.snap.machine', 'usage ${esc(use)}',  # the sidebar

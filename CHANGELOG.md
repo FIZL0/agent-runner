@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Work tab on the run page (concept K44 B): one sidebar entry for Running now, Up next, On hold and Done shown one at a time by pills, slot count badges, number keys 1 to 7 (F686)
+- Fixed: on a phone, a swipe right on the Work page opens the sidebar again from the left edge or on its first section (B1014)
 - Fixed: the Decide question row always rests on a whole question card after a swipe (F672)
 - Changed: replies to questions count only by their tapped option or passed answer; yes/no word lists and 'show me first' guessing are gone (goals take --review show) (F676)
 - Added: [run] main_clean (default auto): a daily clean-up command in the main checkout, never during a merge, logged with what it freed (F688)

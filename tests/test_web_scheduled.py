@@ -46,7 +46,7 @@ DRIVER = r"""<script>
     fresh(); goView('home'); await wait();
     out.home = [rows(), one('[data-k="schedwhen:R20"]').textContent, $$('[data-k="sched:R20"] .btn').map(b => b.textContent.trim())];
     out.fit = [document.getElementById('body').scrollWidth <= document.getElementById('body').clientWidth, $$('[data-k^="sched:"] .btn').every(b => b.offsetHeight >= 44)];
-    goView('plan'); await wait(); out.plan = [rows(), !!document.getElementById('work-scheduled')];
+    goView('plan'); S.workJump = 'scheduled'; render(true); await wait(); out.plan = [rows(), !!document.getElementById('work-scheduled')];
     btn('R20', 'open').click(); await wait(); const i = one('[data-scheddate="R20"]'); out.picker = [!!i, i && i.value];
     i.value = '2099-12-20'; btn('R20', 'save').click(); await wait(100); out.dated = [posts.pop(), rows()];
     FAKE.scheduled[1].date = '2099-12-20'; fresh(); await wait(); out.back = rows();

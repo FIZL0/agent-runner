@@ -9,6 +9,7 @@ function side(){
   if(pressHeld()){PD.late=true;PD.since=PD.row;return}  // F201: drawn once the press ends
   const needs=S.snap.needs.length+(S.snap.chat_needs||[]).length, use=usageOf(S.snap.status), cn=(S.snap.concepts||[]).filter(c=>!c.history&&!c.building).length;  /* F516, B951: History rows and approved concepts being built wait for nothing */
   const count={home:needsCount(),concepts:cn};  // F669: Needs you counts the concepts to pick too, once each
+  if(typeof slotBadge==='function'&&typeof slots==='function')count.plan=slotBadge(S.snap,slots().filter(s=>s.state!=='merging'&&s.task).length);  // F686: Work's slot count
   const cs=chats(), ws=working_();
   S.sel=S.sel.filter(n=>cs.some(c=>c.name===n)||responses().some(r=>r.name===n));  // F118; B1011: a task window stays picked: a picked chat that ended elsewhere leaves the pick
   const due0=homeNeeds()+H.alerts.length;
