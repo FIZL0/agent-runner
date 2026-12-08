@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: All projects shows the week's usage with a Pause all at 90% switch, pinned projects with quiet ones under Others, and Landed N today · M failed with its list (F699)
 - Added: All projects shows each project's newest question's options as buttons, answered in place, and a stuck run (down, failing its gate, idle with tasks queued) on its own card at the top with Restart (F698)
 - Fixed: `run plan brief` inside a task worktree finds a task its stale plan copy lacks, from the main checkout's plan (B1038)
 - Added: the brief says to add what checks a look before skipping it, and done refuses a skipped check that blames a missing tool or a click without saying what was tried (F467a)
