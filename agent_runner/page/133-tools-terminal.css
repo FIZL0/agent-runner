@@ -9,7 +9,7 @@
 .termplaces{flex-wrap:wrap}
 .termbody{min-height:0;display:grid}
 .termbody>*{grid-area:1/1;min-height:0}
-.termout{height:100%;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font-family:'JetBrainsMono Nerd Font Mono','JetBrainsMono Nerd Font','JetBrains Mono',var(--mono)}
+.termout{height:100%;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
 .termframe{display:block;width:100%;height:100%;border:0;border-radius:var(--r-s)}
 .termbody>[hidden]{display:none}
 .termkeys{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}

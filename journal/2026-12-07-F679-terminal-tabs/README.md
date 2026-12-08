@@ -16,3 +16,4 @@ Next: try it on a phone (swipe, Ctrl on the soft keyboard inside the ttyd frame)
 - Swipe and the Ctrl hook inside a real ttyd frame on a phone's soft keyboard: no touch device driven here (the
   iphone15 tool belongs to iFizBox's UI script); the logic runs only in the stubbed box-mode page test.
 - The Nerd Font itself: it is not served, so it shows only where the device has it installed.
+- The box (no ttyd) keeps the page's mono font: test_web_shared (C29) bars 'JetBrains Mono' from the run page; only the ttyd frame gets the Nerd Font.

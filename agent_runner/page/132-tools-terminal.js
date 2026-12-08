@@ -2,8 +2,8 @@
    stays in this tab (S.terms) and the run's memory; nothing keeps it. Its output is drawn straight into the sheet's
    parts, so the sheet's markup never changes while it runs.
    F679 (concept K42, option C): the terminal fills the screen, with tabs (Project, Home, a task's worktree, +), a key
-   bar whose Ctrl and Alt stay down for the next key, a sideways swipe that moves the cursor, and JetBrains Mono Nerd
-   Font when the device has it. Each tab's frame or box is made once and kept, so a tab switch never restarts a shell. */
+   bar whose Ctrl and Alt stay down for the next key, a sideways swipe that moves the cursor, and the Nerd Font (tools_terminal.NERD_FONT)
+   when the device has it. Each tab's frame or box is made once and kept, so a tab switch never restarts a shell. */
 const TERM_KEYS=[['Esc','\x1b'],['Tab','\t'],['↑','\x1b[A'],['↓','\x1b[B'],['←','\x1b[D'],['→','\x1b[C'],['^C','\x03'],['^D','\x04'],['|','|'],['~','~'],['/','/'],['-','-']];
 function terminalHTML(){
   const d=S.tools||{}, off=d.secure?'':'disabled', n=d.terminals||0;
