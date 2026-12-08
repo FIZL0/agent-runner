@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: outcome cards show the task's title, what the agent did and what is open; buttons read 'Close, it is fine', 'Queue: <idea>' (only with an idea) and 'Drop the bug' (bug tasks only) (F673)
 - Fixed: chat list titles fill the row; their buttons slide in over the end on hover (F668)
 - Fixed: a chat's DECIDE under Needs you leaves once every item it names is finished or dropped, however it left the plan (B1026)
 - Changed: queued a Runner Home field for the trusted networks list (F693) (F659)

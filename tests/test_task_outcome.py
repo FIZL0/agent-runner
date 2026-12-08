@@ -137,7 +137,10 @@ def test_card():
             k = outcome.card(c, 'B523')
             eq(k['summary'], 'Ended partial', 'the headline')
             eq(k['said'], 'added a test, missing row not reproduced', 'the commit subject when no write-up is kept')
-            eq(k['options'], list(outcome.ANSWERS), 'the answers')
+            eq(k['options'], ['Close, it is fine', 'Queue: try the share sheet', 'Drop the bug'], 'F673: the buttons')
+            eq(outcome.buttons('F9', {}), ['Close, it is fine'], 'F673: no idea, not a bug: close only')
+            eq(outcome.answer_of('Queue: try the share sheet'), outcome.ANSWERS[1], 'the named idea queues')
+            eq(outcome.answer_of('Close, it is fine'), outcome.ANSWERS[0], 'close')
             c.notes('writeups', 'B523.md').write_text('added a test that passes on current code\n', encoding='utf-8')
             eq(outcome.said(c, 'B523'), 'added a test that passes on current code', "finish's line wins")
             from agent_runner import need_detail, state
@@ -146,8 +149,9 @@ def test_card():
                 d = need_detail.detail('OUTCOME', 'outcome-B523', 'Ended partial', 'Choose button', '')
             finally:
                 state.C = was
-            eq((d['said'], d['summary'], d['steps']), ('Choose', 'Ended partial', []), 'the card: a choice, no bare step')
-            has(' '.join(d['lead']), 'passes on current code', "the card shows the agent's line")
+            eq((d['said'], d['title'], d['steps']), ('Choose', 'Choose button', []), 'the card: titled by the task')
+            has(d['summary'], 'passes on current code', "F673: the card's line is what the agent did")
+            eq(d['lead'], ['Ended partial'], 'then what is open')
             added = []
             r = json.loads(c.notes('outcome', 'B523.json').read_text())
             old_add = ot._plan_add
@@ -157,7 +161,7 @@ def test_card():
             finally:
                 ot._plan_add = old_add
             has(got[0][1], 'share sheet', 'the next idea queues')
-            has(outcome.close('outcome-B523', c, outcome.ANSWERS[1]), 'closed', 'and the item closes')
+            has(outcome.close('outcome-B523', c, 'Queue: try the share sheet'), 'closed', 'and the item closes')
             eq(outcome.card(c, 'B523'), {}, 'no card once closed')
         finally:
             ot._dir = old

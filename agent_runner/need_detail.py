@@ -653,9 +653,9 @@ def detail(label: str, tid: str, ask: str, title: str, text: str) -> dict:
         from agent_runner import outcome
         card = outcome.card(S.C, outcome.task_of(tid)) if outcome.task_of(tid) else {}
         if card:
-            summary, steps, expect, notes = card['summary'] or ask, list(card.get('checks') or []), [], []  # F674
-            lead = [x for x in (card['said'] and f'The agent said: {card["said"]}',
-                                card['idea'] and f'Next idea: {card["idea"]}') if x]
+            steps, expect, notes = list(card.get('checks') or []), [], []  # F674
+            summary = card['said'] or card['summary'] or ask  # F673: what the agent did, then what is open
+            lead = [card['summary']] if card['said'] and card['summary'] else []
     shots = shots + [s for s in named_shots(text) if s['path'] not in {x['path'] for x in shots}]
     return {'said': SAID.get(label, label), 'title': P.short_title(title, sys.maxsize) if title else tid,
             'where': d.get('where') or place(ask), 'summary': summary, 'question': question,

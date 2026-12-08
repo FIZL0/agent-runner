@@ -154,7 +154,7 @@ def answer_argv(tid: str, text: str, button: bool = False, note: str = '') -> tu
         return [], ''
     if label == 'OUTCOME' and button:  # B941: Accept as is, Queue the journal's next idea, Drop the bug
         from agent_runner import outcome
-        if said.casefold() in {x.casefold() for x in outcome.ANSWERS}:
+        if outcome.answer_of(said):  # F673: 'Close, it is fine', 'Queue: <idea>', 'Drop the bug'
             return ['plan', 'confirm', tid, said], f'{tid} closed: {said}'
         return [], ''
     if label == 'DECIDE':
