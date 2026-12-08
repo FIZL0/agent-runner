@@ -38,7 +38,7 @@ _OLD_HOME = {'speed': DEVICE, 'landing': EVERYONE, 'models': EVERYONE, 'chats': 
 _GROUP_OF: dict[str, str] = {k: g for g, ks in (
     ('basics', 'run.slots run.approve run.review models.control'),
     ('pace', 'run.usage_limits run.weekly_max run.session_max run.task_tokens run.task_usd run.task_size run.combine_tasks'),
-    ('checks', 'run.review_min_lines models.review run.full_every_hours'),
+    ('checks', 'run.mode run.review_min_lines models.review run.full_every_hours'),
     ('shipping', 'run.approve_wait run.approve_batch run.approve_diff_lines git.push_merge git.no_push git.pr git.pr_reviewer '
                  'git.pr_queue git.pr_max run.releases run.auto_release git.land_edited git.master_branch'),
     ('models', 'models.provider models.sizes models.code models.fix models.fallback models.docs models.feed '
@@ -48,7 +48,7 @@ _GROUP_OF: dict[str, str] = {k: g for g, ks in (
     ('inbox', 'run.ci_watch run.issues_watch run.issues_trust run.linear_watch run.todo_watch run.todo_watch_trust run.needs_order'),
     ('look', 'run.web run.web_port run.web_open run.web_https ui.trusted_networks ui.theme run.auto_upgrade run.install_skill '
              'run.agent run.engine'),
-    ('upkeep', 'run.slot_max_gb run.min_free_gb run.proc_max_gb run.min_free_mem_gb run.sparse run.sparse_always '
+    ('upkeep', 'run.slot_max_gb run.min_free_gb run.main_clean run.proc_max_gb run.min_free_mem_gb run.sparse run.sparse_always '
                'run.batch_max run.max_unmerged run.fix_merges run.fix_ahead_max run.repair_merges run.command_timeout '
                'run.split_files run.auto_audit models.audit run.audit_tokens run.audit_lenses run.context_warn run.lean '
                'run.slot_memory plan.lessons run.include_task_id_in_commit run.rules_pointer plan.need_files plan.context_kb '
@@ -67,6 +67,7 @@ HINTS: dict[str, str] = {
     'run.task_usd': 'Stops a costly task',
     'run.task_size': 'Big tasks split into parts',
     'run.combine_tasks': 'One session per busy file',
+    'run.mode': 'Rapid, careful or production',
     'run.review_min_lines': 'Small changes go unreviewed',
     'models.review': 'A cheaper one finds less',
     'run.full_every_hours': 'After quick tests, test everything',
@@ -121,6 +122,7 @@ HINTS: dict[str, str] = {
     'run.engine': 'Terminal or stream',
     'run.slot_max_gb': 'Bigger loses old builds',
     'run.min_free_gb': 'Below it, clean and wait',
+    'run.main_clean': 'Daily clean-up of the main checkout',
     'run.proc_max_gb': 'Bigger processes are ended',
     'run.min_free_mem_gb': 'Below it, end the biggest',
     'run.sparse': 'Only the named folders',
@@ -188,6 +190,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'run.min_free_gb': ('machine', 'Minimum free disk', 'Below this, free worktrees are cleaned and new tasks wait. 0: never.'),
     'run.sparse': ('machine', 'Sparse worktrees', "For huge repos: each task's worktree holds only the folders of the files it names."),
     'run.sparse_always': ('machine', 'Folders every worktree holds', 'With sparse worktrees on: these folders are in every worktree too.'),
+    'run.main_clean': ('machine', 'Daily main clean-up', 'A command that cleans the main checkout daily and when the disk is low. Auto: the project\'s own, if any. Off: never.'),
     'run.proc_max_gb': ('machine', 'Biggest process', 'A process of the run using more memory than this is ended. Auto: a quarter of the memory. 0: never.'),
     'run.min_free_mem_gb': ('machine', 'Minimum free memory', "Below this, the run's biggest process is ended. 0: never."),
     'run.web': ('look', 'Run page', 'The run serves this page on your network. Off: no page, only the terminal.'),
@@ -213,6 +216,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'git.pr_queue': ('merge', 'Merge queue', 'An approved pull request with green checks goes in GitHub\'s merge queue. Off: a person merges it.'),
     'git.pr_max': ('merge', 'Open pull requests', 'No new task starts while this many pull requests are open. 0: no limit.'),
     'git.push_merge': ('merge', 'Push each merge', 'The shared branch is pushed after each merge that passed. Off: you push.'),
+    'run.mode': ('work', 'Mode', 'Rapid: less review. Careful: the defaults. Production: all reviewed, full tests, you approve. Your own settings win.'),
     'run.review_min_lines': ('work', 'Smallest change to review', 'A change with fewer lines than this skips the review. Lower reviews more.'),
     'run.split_files': ('work', 'Split busy files', 'When slots stand free because 3 tasks wait for one file, a task to split that file is queued. Off: they wait.'),
     'run.auto_audit': ('work', 'Audit by itself', 'When the run is idle and so many tasks have landed, one looks for what is stale, unused or wasted. Off: none.'),

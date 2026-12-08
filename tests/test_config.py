@@ -494,6 +494,35 @@ def test_kept_git_answers_f653(tmp: Path) -> None:
     CF.clear_git_cache()
 
 
+def test_modes_f665(tmp: Path) -> None:
+    """F665: [run] mode is a preset over other keys, and a key set by hand wins."""
+    repo = project(tmp)
+    loc = repo / 'runner.local.toml'
+
+    def mode(text: str) -> CF.Config:
+        loc.write_text(text, encoding='utf-8')
+        return CF.Config(repo)
+    c = mode('[run]\ntest_since = "x {base}"\n')
+    eq((c.run['mode'], c.run['review_min_lines'], c.run['test_since'], c.run['approve'], c.sizes),
+       ('careful', 50, 'x {base}', False, {}), 'careful: the defaults')
+    c = mode('[run]\nmode = "rapid"\n')
+    eq((c.run['review_min_lines'], c.sizes, c.run['approve']), (200, {'simple': 'sonnet'}, False), 'rapid')
+    c = mode('[run]\nmode = "production"\ntest_since = "x {base}"\n')
+    eq((c.run['review_min_lines'], c.run['test_since'], c.run['approve']), (0, 'x {base}', True),
+       'production; test_since set by hand wins')
+    c = mode('[run]\nmode = "production"\n')
+    eq(c.run['test_since'], '', 'production: test_since off')
+    c = mode('[run]\nmode = "rapid"\nreview_min_lines = 10\n[models]\nsizes = { simple = "haiku" }\n')
+    eq((c.run['review_min_lines'], c.sizes), (10, {'simple': 'haiku'}), 'keys set by hand win')
+    c = mode('[run]\nmode = "production"\napprove = false\n')
+    eq((c.run['approve'], c.run['review_min_lines']), (False, 0), 'production: approve set by hand wins')
+    c = mode('[run]\nmode = "rapid"\n[models]\nsizes = { complex = "opus" }\n')
+    eq(c.sizes, {'simple': 'sonnet', 'complex': 'opus'}, 'rapid fills in only the size not set')
+    c = mode('[run]\nmode = "fast"\n')
+    eq(c.run['mode'], 'careful', 'an unknown (or pre-0.32 old) mode is ignored')
+    check(any('[run] mode' in w for w in c.warnings), 'and the run log says so', c.warnings)
+
+
 def in_tmp(f):
     def go():
         print(f.__name__)
@@ -507,4 +536,4 @@ if __name__ == '__main__':
                                                  test_device_over_it, test_other_files, test_external_plan, test_trusted_networks,
                                                  test_releases_f193, test_wrong_agent_b764b, test_global_provider_f443, test_sizes_f470,
                                                  test_two_projects_f545, test_device_file_f574, test_journal_default_f644,
-                                                 test_kept_git_answers_f653)]))
+                                                 test_kept_git_answers_f653, test_modes_f665)]))
