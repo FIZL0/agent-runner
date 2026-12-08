@@ -1,0 +1,254 @@
+#!/usr/bin/env python3
+"""F704b: the lab chat. The lab (tools/lab.py) with a chat pane beside the page.
+
+    python3 tools/lab_chat.py [--port N] [--fixture PATH]    open the printed /lab/chat URL
+
+- Tap: switch on "tap", tap an element on the page, and it goes into the chat with where it is (a selector path,
+  its text, its box) and the page width.
+- Say: what you write (with the tapped elements) goes to an agent (`claude -p`) working in a lab worktree of its own
+  (a git worktree on a lab/* branch); the lab serves that worktree's agent_runner/page, so the page reloads when the
+  agent edits it.
+- Keep it: commits the change on the lab branch, saves it as a patch under .runner/lab/, and files a task
+  (`agent-runner plan add F ...`) that applies it, so the runner tests and merges it like any task.
+A dev tool: no cli.py command, not in the package."""
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+from urllib.parse import urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import lab as L  # noqa: E402
+
+W = L.W
+ROOT = L.ROOT
+AGENT = ['claude', '-p', '--permission-mode', 'acceptEdits']  # the agent; the prompt goes last
+PLAN = [str(ROOT / 'run'), 'plan', 'add', 'F']  # files a task: text, then --files
+
+
+def tap_line(t: dict) -> str:
+    """One chat line for a tapped element: where it is and the width."""
+    text = ' '.join(str(t.get('text', '')).split())[:80]
+    r = t.get('rect') or {}
+    box = f"{r.get('x', 0)},{r.get('y', 0)} {r.get('w', 0)}x{r.get('h', 0)}"
+    return (f"Tapped {t.get('path', '?')}" + (f' "{text}"' if text else '') +
+            f" at {box}, page width {t.get('width', '?')}px")
+
+
+class Chat:
+    """The chat's lines, its lab worktree, the agent, and Keep it."""
+
+    def __init__(self, worktree: Path | None = None, agent=None, plan=None):
+        self.lines: list[dict] = []
+        self.taps: list[str] = []
+        self.lock = threading.Lock()
+        self.busy = False
+        self.agent = agent if agent is not None else AGENT
+        self.plan = plan if plan is not None else PLAN
+        self.worktree = worktree
+        self.branch = ''
+
+    def add(self, who: str, text: str) -> None:
+        with self.lock:
+            self.lines.append({'who': who, 'text': text, 'at': int(time.time())})
+
+    def tap(self, t: dict) -> str:
+        line = tap_line(t)
+        self.taps.append(line)
+        self.add('tap', line)
+        return line
+
+    def make_worktree(self) -> Path:
+        """A git worktree on a new lab/* branch, made once, from this checkout's HEAD."""
+        if self.worktree is None:
+            self.branch = 'lab/' + time.strftime('%Y%m%d-%H%M%S')
+            at = ROOT / '.runner' / 'lab' / self.branch.replace('/', '-')
+            subprocess.run(['git', '-C', str(ROOT), 'worktree', 'add', '-b', self.branch, str(at)],
+                           check=True, capture_output=True)
+            self.worktree = at
+        point(self.worktree)
+        return self.worktree
+
+    def prompt(self, said: str) -> str:
+        where = '\n'.join(self.taps) or '(nothing tapped)'
+        return ('You edit the agent_runner run page in this checkout: only files under agent_runner/page/ and '
+                'agent_runner/web_page.html. Read docs/STYLE.md and the docs/style file for the area first. '
+                f'The person looked at these elements:\n{where}\n\nThey ask: {said}\n'
+                'Make the change, then say in one or two lines what you changed.')
+
+    def say(self, said: str, wait: bool = False) -> None:
+        self.add('person', said)
+        if self.busy:
+            return self.add('lab', 'The agent is still at work; this goes with the next turn.')
+        self.busy = True
+
+        def go() -> None:
+            try:
+                wt = self.make_worktree()
+                r = subprocess.run(self.agent + [self.prompt(said)], cwd=wt, capture_output=True, text=True,
+                                   timeout=1800)
+                self.add('agent', (r.stdout or r.stderr or '(no answer)').strip())
+                self.taps.clear()
+            except Exception as e:  # shown in the chat, the lab goes on
+                self.add('lab', f'The agent did not run: {e}')
+            finally:
+                self.busy = False
+
+        t = threading.Thread(target=go, name='lab-agent', daemon=True)
+        t.start()
+        if wait:
+            t.join()
+
+    def changed(self) -> list[str]:
+        if self.worktree is None:
+            return []
+        out = subprocess.run(['git', 'status', '--porcelain', '--', 'agent_runner'], cwd=self.worktree,
+                             capture_output=True, text=True).stdout
+        return [ln[3:].strip() for ln in out.splitlines() if ln.strip()]
+
+    def keep(self, title: str = '') -> dict:
+        """Keep it: commit the lab change, save its patch, file a task that applies it."""
+        files = self.changed()
+        if not files:
+            self.add('lab', 'Nothing to keep: the page files are unchanged.')
+            return {'ok': False, 'files': []}
+        wt = self.worktree
+        said = [ln['text'] for ln in self.lines if ln['who'] == 'person']
+        title = title or (said[-1] if said else 'a page change made in the lab')
+        subprocess.run(['git', 'add', '--', *files], cwd=wt, check=True, capture_output=True)
+        subprocess.run(['git', 'commit', '-q', '-m', f'lab: {title}'], cwd=wt, check=True, capture_output=True)
+        patch = subprocess.run(['git', 'format-patch', '-1', '--stdout'], cwd=wt, capture_output=True,
+                               text=True, check=True).stdout
+        out = ROOT / '.runner' / 'lab' / f"keep-{time.strftime('%Y%m%d-%H%M%S')}.patch"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(patch, encoding='utf-8')
+        text = (f'Lab change: {title}. Apply the patch {out} (made in the lab chat, branch {self.branch or "lab"}) '
+                f'with git apply, look at it in the lab at phone and wide width, and keep the page tests passing.')
+        r = subprocess.run(self.plan + [text, '--files', ','.join(files), '--pri', 'normal'], cwd=ROOT,
+                           capture_output=True, text=True)
+        said_back = (r.stdout or r.stderr).strip()
+        self.add('lab', f'Kept: {said_back}' if r.returncode == 0 else f'Filing the task failed: {said_back}')
+        return {'ok': r.returncode == 0, 'files': files, 'patch': str(out), 'said': said_back}
+
+
+def point(wt: Path) -> None:
+    """Serve the page from this checkout (a lab worktree): the lab sees its files and reloads."""
+    pkg = wt / 'agent_runner'
+    W.PAGE_DIR = pkg / 'page'
+    W.PAGE = W.PageFile(pkg / 'web_page.html', pkg / 'page')
+    L.W.PAGE_DIR = W.PAGE_DIR
+
+
+CHAT = """<aside id="chat"><div id="lines"></div><form id="say"><textarea id="text" rows="3"
+ placeholder="Ask for a change"></textarea><div><button type="button" id="tapb">tap</button>
+ <button>Send</button> <button type="button" id="keep">Keep it</button></div></form></aside>
+<style>body{flex-direction:row!important}body>div#lab{flex:1;display:flex;flex-direction:column;min-width:0}
+#chat{width:340px;display:flex;flex-direction:column;background:#fff;border-left:1px solid #999}
+#lines{flex:1;overflow:auto;padding:6px}#lines p{margin:4px 0;white-space:pre-wrap}#lines .tap{color:#555}
+#lines .person{font-weight:bold}#say{padding:6px;border-top:1px solid #ccc}#say textarea{width:100%;box-sizing:border-box}
+#tapb.on{outline:2px solid #6af}</style><script>
+let tapping=false;const fr=document.getElementById('f');
+function post(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});}
+function where(e){const p=[];for(let n=e;n&&n.nodeType===1&&n.tagName!=='BODY';n=n.parentElement){
+ let s=n.tagName.toLowerCase();if(n.id){p.unshift(s+'#'+n.id);break;}
+ const c=[...n.classList].slice(0,2);if(c.length)s+='.'+c.join('.');p.unshift(s);}return p.join(' > ');}
+function hook(){const d=fr.contentDocument;if(!d)return;d.addEventListener('click',ev=>{if(!tapping)return;
+ ev.preventDefault();ev.stopPropagation();const e=ev.target,r=e.getBoundingClientRect();
+ post('/lab/chat/tap',{path:where(e),text:(e.innerText||'').slice(0,200),
+  rect:{x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height)},
+  width:fr.contentWindow.innerWidth});tapping=false;tb.classList.remove('on');},true);}
+fr.addEventListener('load',hook);hook();
+const tb=document.getElementById('tapb');tb.onclick=()=>{tapping=!tapping;tb.classList.toggle('on',tapping);};
+document.getElementById('say').onsubmit=ev=>{ev.preventDefault();const t=document.getElementById('text');
+ if(t.value.trim())post('/lab/chat/say',{text:t.value});t.value='';};
+document.getElementById('keep').onclick=()=>post('/lab/chat/keep',{});
+let n=-1;async function lines(){try{const l=await (await fetch('/lab/chat/lines')).json();if(l.length!==n){n=l.length;
+ const box=document.getElementById('lines');box.replaceChildren(...l.map(x=>{const p=document.createElement('p');
+ p.className=x.who;p.textContent=(x.who==='person'?'You: ':x.who==='agent'?'Agent: ':'')+x.text;return p;}));
+ box.scrollTop=box.scrollHeight;}}catch(e){}setTimeout(lines,700);}lines();
+</script>"""
+
+
+def chat_html() -> str:
+    page = L.frame_html()
+    page = page.replace('<body><nav>', '<body><div id="lab"><nav>', 1)
+    page = page.replace('</main><script>', '</main></div><script>', 1)
+    return page.replace('</body>', CHAT + '</body>', 1)
+
+
+def serve(fixture: Path = L.FIXTURE, port: int = 0, bind: str = '127.0.0.1', chat: Chat | None = None):
+    """Start the lab with its chat; returns (server, lab, chat)."""
+    chat = chat or Chat()
+    if chat.worktree is not None:
+        point(chat.worktree)
+    L.page_print = lambda: _print()
+    srv, lab = L.serve(fixture, port, bind)
+    get = W.Handler.do_GET
+    post = W.Handler.do_POST
+
+    def do_get(self) -> None:
+        path = urlsplit(self.path).path
+        if path == '/lab/chat':
+            return self.send(200, chat_html(), 'text/html; charset=utf-8')
+        if path == '/lab/chat/lines':
+            with chat.lock:
+                return self.send(200, json.dumps(chat.lines))
+        return get(self)
+
+    def do_post(self) -> None:
+        path = urlsplit(self.path).path
+        if not path.startswith('/lab/chat/'):
+            return post(self)
+        n = int(self.headers.get('Content-Length') or 0)
+        try:
+            body = json.loads(self.rfile.read(n) or b'{}')
+        except ValueError:
+            return self.send(400, '{"error": "not JSON"}')
+        if path == '/lab/chat/tap':
+            return self.send(200, json.dumps({'line': chat.tap(body)}))
+        if path == '/lab/chat/say':
+            chat.say(str(body.get('text', '')))
+            return self.send(200, '{"ok": true}')
+        if path == '/lab/chat/keep':
+            return self.send(200, json.dumps(chat.keep(str(body.get('title', '')))))
+        return self.send(404, '{"error": "no such lab route"}')
+
+    W.Handler.do_GET = do_get
+    W.Handler.do_POST = do_post
+    return srv, lab, chat
+
+
+def _print() -> str:
+    import hashlib
+    h = hashlib.sha256()
+    for p in sorted(W.PAGE_DIR.glob('*')) + [W.PAGE.frame]:
+        if p.is_file():
+            h.update(p.name.encode())
+            h.update(p.read_bytes())
+    return h.hexdigest()[:12]
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument('--port', type=int, default=8791)
+    ap.add_argument('--bind', default='127.0.0.1')
+    ap.add_argument('--fixture', type=Path, default=L.FIXTURE)
+    a = ap.parse_args(argv)
+    srv, _, _ = serve(a.fixture, a.port, a.bind)
+    print(f'lab chat: http://{a.bind}:{srv.server_address[1]}/lab/chat', flush=True)
+    try:
+        while True:
+            time.sleep(3600)
+    except KeyboardInterrupt:
+        srv.stop()
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
