@@ -481,3 +481,14 @@ def needs_rows(waiting, now: dt.datetime) -> tuple[list[dict], list[dict]]:  # n
         extra = []
     have = {n['id'] for n in needs}
     return needs + [r for r in extra if r['id'] not in have], concepts
+
+
+# --- B1041: only a published options page gets the options-page button; a plain web link stays a plain link ----------
+
+OPTIONS_PAGE = re.compile(r'^https://claude\.ai/\S+|/concept/[A-Za-z]+\d+\w*/?(?:[?#].*)?$')
+
+
+def options_page(url: str, frame: str = '') -> bool:
+    """B1041: whether link `url` is a published options page (a claude.ai artifact, the run page's /concept/<ID>,
+    or one with a local copy: `frame`); a GitHub or any other plain web link is not."""
+    return bool(frame) or bool(url and OPTIONS_PAGE.search(url.strip()))

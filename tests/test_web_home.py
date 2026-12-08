@@ -1662,5 +1662,40 @@ def test_need_open_resumes_chat_f708(tmp: Path) -> None:
           'what suspended_chats reads is there (its errors are swallowed)')
 
 
+def test_plain_link_no_options_page_b1041(tmp: Path) -> None:
+    """B1041: a DECIDE whose link is a plain web link (a GitHub URL) gets no options-page button on its question card:
+    only a published options page (claude.ai artifact, the run's /concept/ page, or one with a local copy) does."""
+    from agent_runner import chat_question as CQ
+    gh = 'https://github.com/x/opentennis/pull/3'
+    a = CQ.ask_of(f'DECIDE: Merge the pull request? [Yes / No] {gh}', 'u1')
+    check('page' not in a and 'frame' not in a, 'a github.com link is no options page', a)
+    check(a.get('link') == gh, 'the plain link stays a plain link on the card', a)
+    b = CQ.ask_of('DECIDE: Which mode? [A / B] https://claude.ai/public/artifacts/abc', 'u2')
+    eq(b.get('page'), 'https://claude.ai/public/artifacts/abc', 'a published page keeps its options page')
+    check(U.options_page('https://claude.ai/public/artifacts/abc') and U.options_page('http://h:1/concept/K3')
+          and not U.options_page(gh) and not U.options_page(''), 'options_page tells the two apart')
+    if not shutil.which('node'):
+        print('  (no node here: the card render is skipped)')
+        return
+    (tmp / 'd.js').write_text(B1041_DRIVER, encoding='utf-8')
+    r = subprocess.run(['node', str(tmp / 'd.js'), str(W.PAGE), json.dumps([a, b])], capture_output=True, text=True, timeout=60)
+    check(r.returncode == 0, 'node draws the question cards', r.stderr[-1500:])
+    if r.returncode:
+        return
+    plain, page = json.loads(r.stdout)
+    check('options page' not in plain and f'href="{gh}"' in plain and 'Open the link' in plain,
+          'the github.com link card: a plain link, no options-page button', plain)
+    check('Open the options page' in page, 'a published page still gets its options-page button', page)
+
+
+B1041_DRIVER = r'''
+const text = require('fs').readFileSync(process.argv[2], 'utf8');
+const cut = (a, b) => text.slice(text.indexOf(a), text.indexOf(b, text.indexOf(a)));
+var S = {snap: {needs: []}}, I = {ext: ''}, esc = s => String(s), tq = p => p, conceptFrame = () => '';
+eval((cut('function conceptQuestionHTML(', '/* F83') + cut('const questionOptionsHTML=', '/* B957') + cut('function questionConceptItem(', '\n}') + '\n}').replace(/^const /gm, 'var '));
+console.log(JSON.stringify(JSON.parse(process.argv[3]).map(x => questionOptionsHTML(x, ''))));
+'''
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_sheet_frame_b955), in_tmp(test_answered_leaves_tray_b956), in_tmp(test_concept_question_frame_b957), in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569), in_tmp(test_concept_option_rows_f605), in_tmp(test_all_projects_answer_stuck_f698), in_tmp(test_all_projects_extras_f699), in_tmp(test_all_projects_extras_f700), in_tmp(test_need_open_resumes_chat_f708)]))
+    raise SystemExit(report([in_tmp(test_sheet_frame_b955), in_tmp(test_answered_leaves_tray_b956), in_tmp(test_concept_question_frame_b957), in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569), in_tmp(test_concept_option_rows_f605), in_tmp(test_all_projects_answer_stuck_f698), in_tmp(test_all_projects_extras_f699), in_tmp(test_all_projects_extras_f700), in_tmp(test_need_open_resumes_chat_f708), in_tmp(test_plain_link_no_options_page_b1041)]))

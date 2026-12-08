@@ -27,6 +27,11 @@ def ask_of(text: str, uuid: str = '', bare: bool = False) -> dict | None:
         return None
     links = re.findall(r'https?://\S+', (q or '')[q.rfind(']') + 1:] if q and ']' in q else '')
     question = re.sub(r'(?:\s+https?://\S+)+\s*$', '', question)  # the links after the bracket
+    if plain := [u.rstrip('.,;)') for u in links if not _options_page(u.rstrip('.,;)'))]:
+        links = [u for u in links if _options_page(u.rstrip('.,;)'))]  # B1041: a plain web link is no options page
+        plain_link = plain[0]
+    else:
+        plain_link = ''
     out = {'id': uuid or hashlib.sha256(cut_question(q).encode('utf-8')).hexdigest()[:16], 'question': question, 'options': options}
     if links:  # F582: the options page the question is about (a concept's page), linked on its card
         out['page'] = links[0].rstrip('.,;)')
@@ -44,7 +49,18 @@ def ask_of(text: str, uuid: str = '', bare: bool = False) -> dict | None:
             out['page'], out['concept'] = page[1], page[0]  # B1010: no local copy, so its filed page, linked
     if (k := out.get('frame', '')[len('concept/'):]) and re.fullmatch(r'K\d+\w*', k):
         out['concept'] = k  # F582: a tap on an option approves that concept's item too (`ui_model_need.concept_pick`)
+    if plain_link and not out.get('page'):
+        out['link'] = plain_link  # B1041: a plain web link, linked as a plain link on its card
     return out
+
+
+def _options_page(url: str) -> bool:
+    """B1041: link `url` is a published options page (`ui_model.options_page`), or one the run keeps a copy of."""
+    try:
+        from agent_runner.ui_model import decide_frame, options_page
+    except ImportError:  # no run state: only the shape of the link
+        return bool(re.search(r'^https://claude\.ai/|/concept/[A-Za-z]+\d', url))
+    return options_page(url) or options_page(url, decide_frame({'label': 'DECIDE', 'url': url}))
 
 
 def filed_page(kid: str) -> str:
