@@ -159,8 +159,8 @@ def user_brief() -> int:
         from agent_runner.config import user_hook_root
         if (root := user_hook_root()) is None:
             return 0
-        from agent_runner import runner
-        text = runner.user_brief(root)
+        from agent_runner import control
+        text = control.user_brief(root)
         if text:
             sys.stdout.write(text)
             sys.stdout.flush()
@@ -302,8 +302,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmds.cmd_pick(main_checkout(), hint=said)
         if said:
             print(f'agent-runner: {said}', file=sys.stderr)
-        from agent_runner import runner
-        return runner.cmd_background(rest)
+        from agent_runner import cmds
+        return cmds.cmd_background(rest)
     if cmd == 'home' and rest[:1] and rest[0] in ('install', 'uninstall', 'status', 'list', 'serve', 'add',
                                                   'remove', 'peer', 'peers', 'trust'):  # F94: Runner Home, every project on one page
         from agent_runner import home
@@ -321,8 +321,8 @@ def main(argv: list[str] | None = None) -> int:
         from agent_runner import cap_hold
         return cap_hold.cmd_force_id(rest[0])
     if cmd in ('pause', 'force', 'slots', 'key'):
-        from agent_runner import runner
-        return runner.cmd_key(rest, f'{runner.RUNNER} {cmd}')
+        from agent_runner import cmds
+        return cmds.cmd_key(rest, f'{cmds.RUNNER} {cmd}')
     if cmd == 'guide':
         from agent_runner.guide import cmd_guide  # C2: `guide <topic>` prints one branch's page
         return cmd_guide(rest)
