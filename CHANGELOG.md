@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: a task landed as part with nothing filed for the rest now gets a follow-up task filed for the rest and is ticked, instead of asking under Needs you (B1046)
 - Fixed: chats open on the run page are no longer closed for idle time, and opening an ended chat resumes it by itself (B1045)
 - Fixed: a pinned chat's live dot is no longer drawn under its pin button on a pointer (B1048)
 - Fixed: Home's Needs you no longer shows a Close-only 'Needs you: 1 item.' card over an empty list; the digest counts the items shown and the heading has the count (B1049)

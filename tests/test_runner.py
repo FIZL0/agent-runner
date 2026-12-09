@@ -8527,8 +8527,8 @@ def test_part_landed_b969(tmp: Path):
     eq(git(repo, 'status', '--porcelain', '--', 'plan/TODO.md'), '', 'and committed')
     eq(part_landed.after_part('L3a', 'main'), '', 'filed once only; T7 does not name L3a, but it was filed: nothing more')
     got = part_landed.after_part('T2', 'main')
-    eq(got, 'blocked', 'an open task with no leftover and no follow-up asks a person')
-    has(todo.read_text(encoding='utf-8'), r'- \[~\] \*\*T2\*\*.*BLOCKED: DECIDE: T2 landed only part', 'blocked under Needs you')
+    eq(got, 'filed T2a', 'B1046: an open task with no leftover and no follow-up gets the rest filed')
+    has(todo.read_text(encoding='utf-8'), r'- \[ \] \*\*T2a\*\* the printer: the rest of T2', 'filed as its split')
     eq(git(repo, 'status', '--porcelain', '--', 'plan/TODO.md'), '', 'committed too')
     R.init(tmp / 'proj')
 

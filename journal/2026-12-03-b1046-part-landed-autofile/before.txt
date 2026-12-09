@@ -1,0 +1,15 @@
+part landed: a complete SPEC.md with no open questions is the spec step done, not a Needs you card
+=== 2026-12-09T02:18:33 T2: landed a complete SPEC.md with no open questions; the build session starts next
+  ok   the task continues to its build
+  ok   still open, not blocked
+  ok   a listed question is open
+  ok   the real ~/.claude.json gained no trust entry from this suite
+  ok   B874: no test committed to the real checkout
+  ok   C26: nothing called tmux
+
+5 FAILED:
+  - the rest is filed as a split of the task
+  - the follow-up says it is the rest of the task
+  - with the session's last summary
+  - and the task's files
+  - the original is ticked, nobody asked
