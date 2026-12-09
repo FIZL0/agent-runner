@@ -208,3 +208,8 @@ function talkSplit(){
   app.classList.toggle('talksplit',on);
   if(on){const h=talkSplitHTML();if(el._h!==h){el._h=h;el.innerHTML=h}}
 }
+/* F709: the lab chat (agent-runner's own dev tool) through this run page, on Devices; only where the project has it */
+S.lab=false;
+async function loadLab(){try{const j=await (await fetch(tq('lab/here'))).json();S.lab=!!(j&&j.lab);if(S.lab&&S.view==='tools')render()}catch(e){}}
+if(!HOME_PAGE)loadLab();
+const labHTML=()=>S.lab?card(`<div class="row setline"><span class="grow"><b>Lab</b><div class="small">Try changes to this page live and ask for them in a chat.</div></span><a class="btn" href="${esc(tq('lab'))}" target="_blank" rel="noopener">Open</a></div>`,'','data-k="lab"'):'';
