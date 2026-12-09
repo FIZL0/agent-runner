@@ -318,6 +318,8 @@ def test_option_file_b1061(tmp: Path) -> None:
     got = Q.chat_needs([{'name': 'c3', 'sid': '', 'title': 'c3', 'question': a, 'at': 0}])
     eq([(r['chat'], r['question'], len(r['options'])) for r in got], [('c3', 'Which build for the phone?', 2)], 'a Needs you item')
     eq(Q.ask([you('ship it?'), say(inline)], bare=True), None, 'reply text alone gives none')
+    listed = [you('x'), write('/r/.runner/option-tasks/l.json', {'question': 'Go?', 'options': ['Yes', 'No']}), done_tool(), say('ok')]
+    eq([o['name'] for o in Q.ask(listed)['options']], ['Yes', 'No'], 'options as a list of names')
     eq(Q.ask(rows + [you('Beta')], bare=True), None, 'answered: gone')
     eq(Q.ask([you('x'), write('/r/notes/other.json', data), done_tool(), say(inline)], bare=True), None, 'another file: none')
     on_disk = tmp / 'option-tasks' / 'q.json'

@@ -227,7 +227,7 @@ def _option_file(x: dict) -> dict | None:
             data = json.loads(read())
         except (OSError, ValueError, KeyError, TypeError):
             continue
-        if isinstance(data, dict) and str(data.get('question') or '').strip() and isinstance(data.get('options'), dict):
+        if isinstance(data, dict) and str(data.get('question') or '').strip() and isinstance(data.get('options'), (dict, list)):
             return data
     return None
 
@@ -251,7 +251,8 @@ def file_ask(rows) -> dict | None:
     if not found or control_state(rows)['last'] != 'claude':
         return None
     opts = []
-    for name in found['options']:
+    for name in found['options']:  # a dict of option -> tasks, or a plain list of option names
+        name = name.get('name', '') if isinstance(name, dict) else name
         bare = re.sub(r'\s*\(\s*recommended\s*\)\s*$', '', str(name), flags=re.I).strip()
         if bare:
             opts.append({'name': bare, 'rec': bare != str(name).strip()})
