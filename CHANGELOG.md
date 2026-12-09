@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: F723 confirmed plan add --ui marks UI tasks (no word guessing) (F723)
 ## 0.115.0 (2026-12-09)
 
 - Added: test that a person's reply counts only as the chosen button value (F722)
