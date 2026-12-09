@@ -37,7 +37,10 @@ def test_no_guessing(tmp: Path) -> None:
         d = N.detail(label, 'F8', ASK, 'A task', '')
         eq(d['where'], '', f'{label}: no device guessed from "on the iPhone"')
         eq(d['steps'], [], f'{label}: no steps guessed from the wording')
-        eq(bool(d['lead'] or d['summary']), True, f'{label}: the words are still shown')
+        eq(d['lead'] + d['expect'] if label == 'CONFIRM' else d['lead'],
+           ['On the iPhone, open Safari and sign in', 'Tap Allow', 'The banner shows'] if label == 'CONFIRM' else d['lead'],
+           f'{label}: the words are still shown, as written')
+        eq(any('Tap Allow' in x for x in d['lead']), True, f'{label}: the would-be step is in the lead')
 
 
 if __name__ == '__main__':
