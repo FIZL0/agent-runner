@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: concept and published pages keep their local screenshots, inlined as data: URIs, on the run page and claude.ai (B1060)
 - Changed: Needs you takes an ask's steps and device only from its ask file, never guessed from the agent's words (F721)
 - Fixed: a control session's question about a concept (labelled options, or its page link) no longer files a second Needs you item, and an answered concept closes such leftovers (B1059)
 - Changed: F723 confirmed plan add --ui marks UI tasks (no word guessing) (F723)

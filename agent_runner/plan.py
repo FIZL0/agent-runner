@@ -2892,7 +2892,8 @@ def _p_concept(a, x):
         return 2
     kid, bid = concept_shown(title, page, files, todo=x.todo, done=x.done, local=local)
     if x.c and src_file and not local:  # F719: the session's own copy of the page it published (claude.ai cannot be fetched)
-        x.c.notes('concepts', f'{kid}.html').write_bytes(src_file.read_bytes())
+        from agent_runner.page_copy import inline_images  # B1060: its pictures go inside the copy
+        x.c.notes('concepts', f'{kid}.html').write_bytes(inline_images(src_file))
         x.c.notes('concepts', f'{kid}.url').write_text(page + '\n', encoding='utf-8')
     if x.c and not local:
         concept_copy(x.c, page, kid)  # B882: the copy publish-page kept of this claude.ai page
