@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: removed unused code (GithubIssues, SUBAGENT_ROLES, DETACH_KEY and others) (C78)
 - Changed: a chat ending on a DECIDE line or a question stays open until the person replies; quiet chats close after 8h (30 min one-ask, 24h talked) (F706)
 - Changed: C79b the run page model's chat, need, concept, sheet and settings parts are modules of their own; ui_model no longer execs them (C79b)
 - Fixed: the lab server's goals request no longer raises an error per page load (B1042)
