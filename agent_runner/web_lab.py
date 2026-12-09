@@ -12,6 +12,7 @@ are relative, so they work under Runner Home's /p/<project>/ too.
 """
 from __future__ import annotations
 
+import atexit
 import hmac
 import http.client
 import subprocess as sp
@@ -26,7 +27,7 @@ from agent_runner import state as S
 COOKIE = 'ar_lab'
 SCRIPT = Path('tools') / 'lab_chat.py'
 HOP = {'connection', 'keep-alive', 'transfer-encoding', 'te', 'trailer', 'upgrade', 'proxy-authorization',
-       'proxy-authenticate', 'host', 'cookie', 'x-token'}
+       'proxy-authenticate', 'host', 'cookie', 'x-token', 'authorization'}
 _lock = threading.Lock()
 _lab: dict = {}  # root -> (Popen, port)
 
@@ -60,6 +61,8 @@ def start(r: Path) -> int:
         except (IndexError, ValueError):
             p.kill()
             return 0
+        if not _lab:
+            atexit.register(stop_all)  # the lab ends with the run page
         _lab[r] = (p, port)
         return port
 
@@ -84,7 +87,12 @@ def cookie_ok(h) -> bool:
     except Exception:  # noqa: BLE001 - a bad cookie header lets nothing in
         return False
     got = c[COOKIE].value if COOKIE in c else ''
-    return bool(got) and hmac.compare_digest(got.encode(), h.server.token.encode())
+    return bool(got) and hmac.compare_digest(got.encode(), lab_key(h.server.token).encode())
+
+
+def lab_key(token: str) -> str:
+    """The cookie's value: made from the token, so it lets in the lab only and never gives the token away."""
+    return hmac.new(token.encode(), b'F709 lab', 'sha256').hexdigest()
 
 
 def route(h, method: str, path: str) -> bool:
@@ -93,7 +101,8 @@ def route(h, method: str, path: str) -> bool:
         return False
     if path == '/lab/here':
         if not h.allowed():
-            h.unread() if method == 'POST' else None
+            if method == 'POST':
+                h.unread()
             h.refuse()
         else:
             h.send(200, '{"lab": %s}' % ('true' if here() else 'false'))
@@ -136,7 +145,7 @@ def _page(h, port: int) -> bool:
     h.send_header('Content-Type', 'text/html; charset=utf-8')
     h.send_header('Content-Length', str(len(data)))
     h.send_header('Cache-Control', 'no-store')
-    h.send_header('Set-Cookie', f'{COOKIE}={h.server.token}; HttpOnly; SameSite=Strict')
+    h.send_header('Set-Cookie', f'{COOKIE}={lab_key(h.server.token)}; HttpOnly; SameSite=Strict')
     h.end_headers()
     h.wfile.write(data)
     return True

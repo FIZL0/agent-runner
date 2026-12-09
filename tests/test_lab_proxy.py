@@ -49,7 +49,7 @@ try:
     check('the lab page comes back', r.status == 200 and 'id="chat"' in page, )
     check('its addresses are under lab/x', "'lab/x/lab/print'" in page and "'/lab/" not in page and 'src="lab/x/?t=' in page)
     cookie = (r.getheader('Set-Cookie') or '').split(';')[0]
-    check('it sets the lab cookie', cookie == f'{web_lab.COOKIE}={TOKEN}')
+    check('it sets the lab cookie', cookie == f'{web_lab.COOKIE}={web_lab.lab_key(TOKEN)}' and TOKEN not in cookie)
     h = {'Cookie': cookie}
     r, b = get('/lab/x/lab/print', headers=h)
     check('the reload print passes through', r.status == 200 and len(b.strip()) >= 6)
