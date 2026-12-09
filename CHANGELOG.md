@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.113.0 (2026-12-09)
+
 - Changed: a task landed as part with nothing filed for the rest now gets a follow-up task filed for the rest and is ticked, instead of asking under Needs you (B1046)
 - Fixed: chats open on the run page are no longer closed for idle time, and opening an ended chat resumes it by itself (B1045)
 - Fixed: a pinned chat's live dot is no longer drawn under its pin button on a pointer (B1048)
