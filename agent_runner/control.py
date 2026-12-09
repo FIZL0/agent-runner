@@ -1015,6 +1015,7 @@ def close_controls(branch: str = '', force: bool = False, now: float | None = No
     if not (cf['idle']) or (not force and time.time() - CONTROL_CLOSE_AT[0] < CONTROL_CLOSE_EVERY):
         return []
     CONTROL_CLOSE_AT[0] = time.time()
+    option_tasks.settle_now()  # B1059
     now = time.time() if now is None else now
     out = []
     for n in control_live_numbers():
