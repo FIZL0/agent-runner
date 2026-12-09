@@ -633,8 +633,9 @@ def detail(label: str, tid: str, ask: str, title: str, text: str) -> dict:
         d = {**d, 'steps': old[0], 'step_more': old[1]}
     # F721: the steps and the device come only from the ask's fields (its ask file); the words the agent wrote stay
     # as written (lead), never read as numbered steps or a device name
-    steps, expect = d.get('steps') or [], d.get('expect') or ([] if d.get('steps') else of('see'))
-    lead = [] if d.get('steps') else of('lead') + of('do')
+    asked = label in ('CONFIRM', 'BLOCKED')  # F721: an ask command's; a STUCK note keeps its numbered steps
+    steps, expect = d.get('steps') or ([] if asked else of('do')), d.get('expect') or ([] if d.get('steps') else of('see'))
+    lead = [] if d.get('steps') else of('lead') + (of('do') if asked else [])
     summary = d.get('summary') or (steps or lead or expect or [ask])[0]
     notes, question = of('note'), ''
     if label == 'DECIDE':

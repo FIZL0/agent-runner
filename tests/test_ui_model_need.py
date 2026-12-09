@@ -138,10 +138,10 @@ def test_need_detail_f162(tmp: Path) -> None:
     eq((len(got['F154']['steps']), got['F154']['expect'], got['F154']['where']),
        (0, ['Taps still open rows, and holding a chat row still drags it'], ''), 'F154')
     eq((got['F106h']['said'], len(got['F106h']['steps']), len(got['F106h']['lead']), got['F106h']['expect']), ('Do this', 0, 1, []), 'F106h: code after a colon is the same piece')
-    check('`run login copilot`' in got['F106h']['steps'][0], 'and it is kept', got['F106h'])
+    check('`run login copilot`' in got['F106h']['lead'][0], 'and it is kept', got['F106h'])
     eq((got['B163']['said'], got['B163']['steps']), ('Stuck', ['Waits for its Windows run']), 'B163')
-    eq((len(got['B177']['steps']), len(got['B177']['expect'])), (3, 1), 'B177: then is a step, the colon what to see')
-    eq((len(got['R6']['steps']), got['R6']['expect']), (3, ['Is the run still going?']), 'R6: (1) and (2)')
+    eq((len(got['B177']['steps']), len(got['B177']['lead']), len(got['B177']['expect'])), (0, 3, 1), 'B177: then is a piece, the colon what to see')
+    eq((len(got['R6']['steps']), len(got['R6']['lead']), got['R6']['expect']), (0, 4, ['Is the run still going?']), 'R6: its when, (1) and (2)')
     eq(N.detail('DECIDE', 'F1', 'Which look: Full, Small?', '', '')['question'], 'Which look: Full, Small?', 'a question is one piece')
     for ask in ('Stuck: 1) do this. 2) do that', 'Stuck: (1) do this. (2) do that', 'Stuck: 1. do this. 2. do that - reply with what to do'):  # B797
         eq(''.join(p for _, p in N.split_ask(ask, False)), ask, f'joined back: {ask!r}')
