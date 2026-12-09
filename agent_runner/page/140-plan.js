@@ -72,7 +72,7 @@ function conceptFrame(n){
   const cl=n.url&&/^https?:/.test(n.url)?`<a class="btn cfext" href="${esc(n.url)}" target="_blank" rel="noopener">Open in claude.ai ${I.ext}</a>`:'';
   /* F557: Full page shows the same copy over the whole screen, an X to close back to the card.
      F682: an inset frame over a dimmed backdrop (.cfback); a tap on the backdrop closes it as the X does */
-  const fp=S.framePage===n.id?`<dialog class="cfpage" aria-label="${esc(n.title||n.id)}: its options"><div class="cfback" data-framepageclose aria-hidden="true"></div><div class="cfbox"><iframe src="${esc(tq(n.frame))}" data-keep="cfpage:${id}" sandbox="allow-scripts" allow="fullscreen; autoplay" allowfullscreen referrerpolicy="no-referrer" title="${esc(n.title||n.id)}: its options, full page"></iframe>${cl}${conceptDownload(n)}<button class="icon cfclose" data-framepageclose aria-label="Close full page" title="Close">${I.x}</button></div></dialog>`:'';
+  const fp=S.framePage===n.id?`<dialog class="cfpage" aria-label="${esc(n.title||n.id)}: its options"><div class="cfback" data-framepageclose aria-hidden="true"></div><div class="cfbox popin"><iframe src="${esc(tq(n.frame))}" data-keep="cfpage:${id}" sandbox="allow-scripts" allow="fullscreen; autoplay" allowfullscreen referrerpolicy="no-referrer" title="${esc(n.title||n.id)}: its options, full page"></iframe>${cl}${conceptDownload(n)}<button class="icon cfclose" data-framepageclose aria-label="Close full page" title="Close">${I.x}</button></div></dialog>`:'';
   return `<div class="cframe strip" data-k="cframe:${id}"><iframe src="${esc(tq(n.frame))}" data-keep="cframe:${id}" sandbox="allow-scripts" allow="fullscreen; autoplay" allowfullscreen loading="lazy" referrerpolicy="no-referrer" title="${esc(n.title||n.id)}: its options"></iframe><button class="icon cfmax" data-framepage="${id}" aria-label="Open the options page full screen" title="Full screen">${max}</button>${fp}</div>`}
 function conceptDownload(n){  /* F651: the full page's Download icon, left of its X: saves the options page as a standalone .html (K12-its-title.html) */
   const slug=String(n.title||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60);
@@ -80,8 +80,14 @@ function conceptDownload(n){  /* F651: the full page's Download icon, left of it
   return `<a class="icon cfdl" href="${esc(tq(n.frame))}" download="${esc(name)}" aria-label="Download the options page" title="Download"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></a>`}
 /* F682: the full page is a modal <dialog> in the browser's top layer, so it covers the whole window over the chat,
    its terminal and the side list, whatever pane draws it. Esc (the dialog's cancel) closes it as its X and backdrop do */
+/* F711 (concept K50 A): one popup for the concept's full page and the Tools terminal: it grows (.popin, popgrow) from
+   the point of the press that opened it (POP_AT, set in the click handler), or from its middle */
+let POP_AT=null;
+function popFrom(el){if(!el)return;const p=POP_AT;POP_AT=null;if(!p){el.style.transformOrigin='';return}
+  let x=el.offsetLeft, y=el.offsetTop;const o=el.offsetParent;if(o){const r=o.getBoundingClientRect();x+=r.left;y+=r.top}  // its place without a transform
+  el.style.transformOrigin=`${Math.round(p.x-x)}px ${Math.round(p.y-y)}px`}
 const cfpageClose=()=>{S.framePage=null;render(true)};
 if(typeof document!=='undefined'&&typeof MutationObserver!=='undefined'){
-  new MutationObserver(()=>{for(const d of document.querySelectorAll('dialog.cfpage:not([open])'))try{d.showModal()}catch(_){d.setAttribute('open','')}}).observe(document.documentElement,{childList:true,subtree:true});
+  new MutationObserver(()=>{for(const d of document.querySelectorAll('dialog.cfpage:not([open])')){try{d.showModal()}catch(_){d.setAttribute('open','')}popFrom(d.querySelector('.cfbox'))}}).observe(document.documentElement,{childList:true,subtree:true});
   document.addEventListener('cancel',e=>{if(e.target.matches&&e.target.matches('dialog.cfpage')){e.preventDefault();cfpageClose()}},true);
 }

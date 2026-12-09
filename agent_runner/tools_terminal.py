@@ -167,12 +167,19 @@ def _shell_argv(cwd: Path) -> list[str]:
 
 
 # F679: the Tools terminal draws in JetBrains Mono Nerd Font when this device has it (prompt icons), else as sessions do
-NERD_FONT = "'JetBrainsMono Nerd Font Mono','JetBrainsMono Nerd Font','JetBrains Mono',"
+# F711 (concept K50): no quotes in the list (they reached ttyd broken, and xterm fell back to a serif), and it ends in
+# monospace; the session's ar-box face is not on this page, so it is left out
+NERD_FONT = "JetBrainsMono Nerd Font Mono,JetBrainsMono Nerd Font,JetBrains Mono,"
 
 
 def tool_options(opts: list[str]) -> list[str]:
     """ttyd's options for a Tools terminal: the session's, with the Nerd Font first in its font list."""
-    return ['fontFamily=' + NERD_FONT + o[len('fontFamily='):] if o.startswith('fontFamily=') else o for o in opts]
+    def font(v: str) -> str:
+        rest = [f for f in v.split(',') if f.strip() and f.strip() != 'ar-box']
+        if not rest or rest[-1].strip() != 'monospace':
+            rest.append('monospace')
+        return NERD_FONT + ','.join(rest)
+    return ['fontFamily=' + font(o[len('fontFamily='):]) if o.startswith('fontFamily=') else o for o in opts]
 
 
 def _spawn_ttyd(exe: str, cwd: Path, tid: str):
@@ -213,11 +220,12 @@ FIT_HEAD = b"""<script>(function(){var due=0,tried='';
 function fit(){due=0;var t=window.term;if(t&&t.fit&&t.element&&t.element.offsetWidth){var was=t.rows+'x'+t.cols;t.fit();
 if(t.rows+'x'+t.cols!==was&&t.rows)t.refresh(0,t.rows-1)}}
 function soon(){if(!due)due=setTimeout(fit,30)}
+function remeasure(){var t=window.term;if(t&&t.options){var f=t.options.fontFamily;t.options.fontFamily=f+',serif';t.options.fontFamily=f}soon()}
 function over(){var t=window.term,e=t&&t.element;if(!e)return;var s=e.querySelector('.xterm-screen'),v=e.querySelector('.xterm-viewport');
 if(s&&v&&s.offsetHeight>v.clientHeight+1&&tried!==t.rows+'x'+t.cols+'@'+v.clientHeight){tried=t.rows+'x'+t.cols+'@'+v.clientHeight;soon()}}
 var hooked=null;function hook(){var t=window.term;if(!t||t===hooked)return;hooked=t;if(t.onRender)t.onRender(over);soon()}
 addEventListener('load',function(){setInterval(function(){hook();over()},250);
-if(document.fonts)document.fonts.ready.then(soon);var c=document.getElementById('terminal-container');
+if(document.fonts)document.fonts.ready.then(remeasure);var c=document.getElementById('terminal-container');
 if(c&&window.ResizeObserver)new ResizeObserver(soon).observe(c)});
 if(document.fonts&&document.fonts.addEventListener)document.fonts.addEventListener('loadingdone',soon);
 addEventListener('resize',soon)})()</script>"""

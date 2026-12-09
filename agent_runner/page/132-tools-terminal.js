@@ -98,7 +98,7 @@ async function termOpen(where,label){
   if(!j.ok){if(S.sheet==='terminal')termSaid(plainOut(j,'The terminal could not open.'));else toast(plainOut(j,'The terminal could not open.'));return}
   const a=termAll(), t={id:j.id,at:0,text:'',busy:false,frame:j.frame||'',install:j.install||'',where,label:label||(where==='project'?'Project':where==='home'?'Home':where.slice(5))};
   a.tabs.push(t);a.on=a.tabs.length-1;t.timer=setInterval(()=>termPoll(t),j.frame?5000:700);
-  if(S.sheet!=='terminal')openSheet('terminal');
+  if(S.sheet!=='terminal'){openSheet('terminal');popFrom($('sheet'))}  // F711: grows from the button on a desk
   termDraw();termSaid(j.out);termPoll(t);
 }
 async function termClick(x){
