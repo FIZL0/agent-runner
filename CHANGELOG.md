@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: selecting words with a mouse in a session works the same at the latest output as scrolled back (same highlight, drag, double click, Ctrl+C) (B1057)
 - Added: a task can run alone (`agent-runner key "p alone"`): the other agents are held and carry on once it ends; a pause over 30 min is logged once (F715)
 - Fixed: an agent that pauses the run keeps running; only the other agents stop (B1054)
 ## 0.114.0 (2026-12-09)
