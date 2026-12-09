@@ -288,7 +288,7 @@ console.log(JSON.stringify(out));
     html, n = out[0]
     eq(n, 1, 'the row counts')
     check('Ship it?' in html and 'Re-sign' in html and 'data-thread="c9">Chat<' in html, 'question, chat name, and Chat opens it', html)
-    check('class="btn pri" data-cnpick="0"' in html and 'Yes (recommended)' in html, 'option buttons, the recommended marked', html)
+    check('class="btn pri" data-cnpick="0"' in html and '(recommended)' not in html, 'option buttons, the recommended marked', html)
     eq(out[1], [True, 0], 'an option waits with Undo')
     eq(out[2], [True, 0], 'Undo sends nothing')
     eq(out[3], [[['chat_to', {'text': 'Yes', 'to': 'c9'}]], 0], 'after the hold it goes to the chat, and the row goes')

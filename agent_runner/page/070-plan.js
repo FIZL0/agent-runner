@@ -73,7 +73,7 @@ function optRows(n){
   const ks=(n.acts||[]).filter(isAnswer), as=n.answers||[];
   return ks.map((k,j)=>{const r=(n.rows||[])[j]||{}, a=as[j]||{}, nm=optShort(r.name||a.label||(n.labels||{})[k]||'');
     /* B979: a bare letter ('A', the fallback answer) is no name: the row shows its letter once */
-    return {key:k,name:nm.replace(/\s*\(recommended\)$/i,'').trim().toUpperCase()===optLetter(j)?'':nm,line:r.line||'',rec:r.rec!=null?!!r.rec:/recommended/i.test(a.label||'')}});
+    return {key:k,name:nm.replace(/\s*\(recommended\)$/i,'').trim().toUpperCase()===optLetter(j)?'':nm,line:r.line||'',rec:r.rec!=null?!!r.rec:a.rec!=null?!!a.rec:/recommended/i.test(a.label||'')}});
 }
 function conceptPickHTML(n,i,more=''){
   const rs=optRows(n), id=esc(n.id), rec=rs.findIndex(r=>r.rec), got=(S.optSel||{})[n.id], sel=got!=null&&got<rs.length?got:rec>=0?rec:0;

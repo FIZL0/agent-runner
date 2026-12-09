@@ -26,7 +26,7 @@ def recommended(row: dict) -> str:
     if row.get('label') != 'DECIDE' or row.get('picks'):
         return ''
     for a in row.get('answers') or []:
-        if '(recommended)' in str(a.get('label', '')) and a.get('value'):
+        if (a.get('rec') or '(recommended)' in str(a.get('label', ''))) and a.get('value'):  # F713: rec, no suffix
             return str(a['value'])
     return ''
 
