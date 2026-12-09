@@ -11,11 +11,26 @@ HOW_HOME = ('Install Tailscale on this computer and your phone, add `"https": tr
             '(next to `home.token`), then run `agent-runner home install` again: Runner Home then gets an https link.')
 
 
+def served_links(port: int, token: str, run=None) -> list[str]:
+    """B1047a: the Tailscale Serve https links proxying to `port` (e.g. 8771->8770), whatever Tailscale's
+    connection state: a machine already served has Tailscale set up, so the install note is not for it."""
+    import json
+    import shutil
+    import subprocess as sp
+    from agent_runner.web_urls import serve_https_urls
+    if run is None:
+        if not shutil.which('tailscale'):
+            return []
+        run = sp.run
+    r = run(['tailscale', 'serve', 'status', '--json'], capture_output=True, text=True, timeout=5)
+    return serve_https_urls(json.loads(r.stdout or '{}'), port, token) if r.returncode == 0 else []
+
+
 def offer(port: int, links=None, how: str = HOW) -> dict:
     """{'ok', 'offer': True while no Tailscale https link reaches the page on `port`, 'how'}.
-    `links(port, token)` gives the https links (web.tailscale_https_urls by default)."""
+    `links(port, token)` gives the https links (served_links by default)."""
     if links is None:
-        from agent_runner.web import tailscale_https_urls as links
+        links = served_links
     try:
         got = links(port, 'x')
     except Exception:  # noqa: BLE001 - no link found is the same as none

@@ -16,6 +16,23 @@ d = HO.offer(8770, links=lambda p, t: ['https://box.ts.net:8771/?t=x'])
 check(d['offer'] is False, 'no offer', d)
 d = HO.offer(8770, links=lambda p, t: 1 / 0)
 check(d['offer'] is True, 'a failing lookup: still the offer', d)
+print('B1047a: a Tailscale Serve rule 8771->8770 counts as a link, whatever Tailscale says of its connection')
+import json  # noqa: E402
+import subprocess as sp  # noqa: E402
+SERVED = {'TCP': {'8771': {'HTTPS': True}},
+          'Web': {'h.ts.net:8771': {'Handlers': {'/': {'Proxy': 'http://127.0.0.1:8770'}}}}}
+
+
+def fake(serve):
+    def run(a, **k):
+        out = json.dumps(serve) if a[1] == 'serve' else json.dumps({'BackendState': 'Starting'})
+        return sp.CompletedProcess(a, 0, out, '')
+    return lambda p, t: HO.served_links(p, t, run=run)
+
+
+check(HO.offer(8770, links=fake(SERVED))['offer'] is False, 'serve 8771->8770: no offer')
+check(HO.offer(8770, links=fake({}))['offer'] is True, 'no serve: the offer')
+check(HO.offer(8772, links=fake(SERVED))['offer'] is True, 'a serve for another port: the offer')
 print('F671: no tailscale binary at all (the real lookup)')
 from unittest import mock  # noqa: E402
 import shutil  # noqa: E402
