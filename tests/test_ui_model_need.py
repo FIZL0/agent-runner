@@ -72,7 +72,7 @@ def test_decide_options_f181c(tmp: Path) -> None:
         todo.write_text(plain.replace('DECIDE: which layout https://claude.ai/artifact/abc', f'DECIDE: {words}'), encoding='utf-8')
         return U.row_of('need', 'D3')
     said = lambda row: [(a['label'], a['value']) for a in row['answers']]  # noqa: E731
-    look = [('Full (recommended)', 'Full'), ('Small', 'Small'), ('No change', 'No change')]
+    look = [('Full', 'Full'), ('Small', 'Small'), ('No change', 'No change')]
     f179 = 'Which look for the chat window: Full (recommended), Small, or no change?'
     eq((said(row := ask(f'{f179} {link}')), row.get('options')), ([], None), "F179's question, options in prose: never guessed")
     row = ask(f'Which look for the chat window? [Full (recommended) / Small / No change] {link}')
@@ -80,9 +80,9 @@ def test_decide_options_f181c(tmp: Path) -> None:
     check('[Full' not in json.dumps([row['ask'], row['ask_short'], row['what'], row['detail']['steps'], row['detail']['summary']]),
           'the bracket is not shown in the question', row)
     eq(U.row_labels('need', row), {'need_answer1': 'Full', 'need_answer2': 'Small', 'need_answer3': 'No change'}, 'what a press sends: the bare names')
-    eq(said(ask('Which size? [small / iPhone (Recommended)]')), [('iPhone (recommended)', 'iPhone'), ('small', 'small')],
+    eq(said(ask('Which size? [small / iPhone (Recommended)]')), [('iPhone', 'iPhone'), ('small', 'small')],
        'the recommended first, the rest as given, names as written')
-    eq(said(ask('Ship it? [Yes / No (recommended)].')), [('No (recommended)', 'No'), ('Yes', 'Yes')], 'Yes and No with one recommended')
+    eq(said(ask('Ship it? [Yes / No (recommended)].')), [('No', 'No'), ('Yes', 'Yes')], 'Yes and No with one recommended')
     for bad in ('[A]', '[A/B]', '[A / ]', '[ / B]', '[A / a]', '[A (recommended) / B (recommended)]', '[A / B', '[A / B] or so',
                 '[A [x] / B]', '[A / -b]', '[' + ' / '.join(f'o{j}' for j in range(13)) + ']', '[(recommended) / B]'):
         row = ask(f'Which one? {bad}')
@@ -95,7 +95,7 @@ def test_decide_options_f181c(tmp: Path) -> None:
     f.parent.mkdir(parents=True, exist_ok=True)
     opts = [{'name': 'Keep'}, {'name': 'Move [it] / all', 'rec': True}]
     f.write_text(json.dumps({'options': opts}), encoding='utf-8')
-    eq(said(ask('Which one, then?')), [('Move [it] / all (recommended)', 'Move [it] / all'), ('Keep', 'Keep')], "the ask file's options")
+    eq(said(ask('Which one, then?')), [('Move [it] / all', 'Move [it] / all'), ('Keep', 'Keep')], "the ask file's options")
     row = ask('Which one? [A / B]')
     eq((row['answers'][1]['value'], row['what']), ('Keep', 'Which one?'), 'it wins over a bracket, which is still not shown')
     for bad in ('x', [], [{'name': 'A'}], [{'name': 'A'}, 'B'], [{'name': 'A'}, {'name': 3}], [{'name': 'A'}, {'name': 'B', 'rec': 'yes'}]):

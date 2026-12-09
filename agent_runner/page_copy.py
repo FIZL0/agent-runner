@@ -99,7 +99,7 @@ def need_opts(n: dict) -> str:
     """B203: a DECIDE's options after its ask (F181c takes their bracket off it), as its answer buttons say them."""
     if n.get('label') != 'DECIDE' or not n.get('options'):
         return ''
-    return f'<span>{_h(" / ".join(a["label"] for a in n.get("answers") or []))}</span>'
+    return f'<span>{_h(" / ".join(a["label"] + (" (recommended)" if a.get("rec") else "") for a in n.get("answers") or []))}</span>'
 
 
 def page_copy_html(snap: dict) -> str:

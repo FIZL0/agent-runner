@@ -174,7 +174,7 @@ function projectNeedCard(p,seen){
   const age=agoWords(old), href=projectLink(HB,p.key,T)+'#'+(top.id?'need-'+top.id:'home');
   const opts=top.id&&(p.options||{})[top.id]||[], h=PA.held.get(p.key), held=h&&h.id===top.id;
   const body=held?`<div class="row" role="status"><span class="grow">Answering “${esc(h.name)}”</span><button type="button" class="btn" data-paundo="${esc(p.key)}">Undo</button></div>`
-    :opts.length?`<div class="btns">${opts.map((o,i)=>`<button type="button" class="btn${o.rec?' pri':''}" data-papick="${i}" data-pakey="${esc(p.key)}" data-paid="${esc(top.id)}">${esc(o.name+(o.rec?' (recommended)':''))}</button>`).join('')}</div>`:'';
+    :opts.length?`<div class="btns">${opts.map((o,i)=>`<button type="button" class="btn${o.rec?' pri':''}" data-papick="${i}" data-pakey="${esc(p.key)}" data-paid="${esc(top.id)}">${esc(o.name)}</button>`).join('')}</div>`:'';
   return card(`<div class="row"><div class="grow"><div class="small"><b>${esc(p.name||p.key)}</b> · ${n} waiting${age&&age!=='now'?` · oldest ${esc(age)}`:''}</div><b class="ell2">${esc(top.what)}</b></div><a class="btn${opts.length?'':' pri'}" href="${esc(href)}"${here?` data-askhere="${esc(top.id)}"`:''}>${opts.length?'Open':'Answer'}</a>${snoozeBtn(p)}</div>${body}`,'need',`data-k="pneed:${esc(p.key)}" data-v="${n}${held?' held':''}"`);
 }
 /* F698: the newest question's options, answered in place: one waits out QUESTION_HOLD with Undo, then goes to its
