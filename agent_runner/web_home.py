@@ -1,7 +1,25 @@
 """C45: the run page's web.py, Runner Home's watch on this run's page, and the run's start of it.
 
-Part of `web`: `web` runs this file in its own namespace (see its PARTS), so these names are `web`'s, and a test that sets
-`web.X` reaches the code here. Not imported on its own."""
+A module of its own; `web` re-exports its names."""
+
+from __future__ import annotations
+
+import os
+import threading
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from agent_runner import page_https
+from agent_runner import state as S
+from agent_runner import ui_model as U
+from agent_runner.web_urls import LOCAL, closed_line, only_here, open_bind, own_links, page_url, page_urls, shown_links, site_urls, url_file, web_token
+
+
+def _serve(*a, **k):
+    from agent_runner import web  # web imports this module, so it is read when called
+    return web.serve(*a, **k)
+
+
 
 
 def home_installed() -> bool:
@@ -117,7 +135,7 @@ def serve_again(port: int) -> WebServer | None:
     """F402b1: the page on 127.0.0.1 at the `port` the page-only process had it on, so a page open there reconnects;
     None when there was none (0) or it cannot be had."""
     try:
-        return serve(web_token(), port, LOCAL) if port else None
+        return _serve(web_token(), port, LOCAL) if port else None
     except OSError:
         return None
 
@@ -127,10 +145,10 @@ def serve_open(was: int, port: int) -> WebServer:
     port the page-only process had it open on (`was`, 0: none), else the next free one, else any."""
     for p in (*([was] if was else []), *page_https.next_ports(port)):
         try:
-            return serve(web_token(), p, open_bind())
+            return _serve(web_token(), p, open_bind())
         except OSError:
             continue
-    return serve(web_token(), 0, open_bind())
+    return _serve(web_token(), 0, open_bind())
 
 
 def start_web(only: bool = False) -> WebServer | None:
@@ -168,16 +186,16 @@ def start_web(only: bool = False) -> WebServer | None:
             why = 'Runner Home is installed, so its port is kept for it'
     else:
         try:  # B844: the port a page open now is on, when it is there only because this web_port was taken
-            srv = serve(web_token(), was, open_bind()) if was and fell == (port, was) and not home else None
+            srv = _serve(web_token(), was, open_bind()) if was and fell == (port, was) and not home else None
         except OSError:
             pass
         try:
-            srv = srv or serve(web_token(), port, open_bind())
+            srv = srv or _serve(web_token(), port, open_bind())
         except OSError as e:
             why = f'port {port} is taken ({e})'
     if srv is None:
         try:
-            srv = (serve_again(was) or serve(web_token(), 0, LOCAL)) if home else serve_open(was if was == fell[1] else 0, port)
+            srv = (serve_again(was) or _serve(web_token(), 0, LOCAL)) if home else serve_open(was if was == fell[1] else 0, port)
         except OSError as e2:
             S.log(f'run page: cannot serve it ({e2}); set [run] web_port, or web = false')
             page_https.left_over()

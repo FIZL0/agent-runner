@@ -1,7 +1,26 @@
 """C45: the run page's web.py, the snapshot the page gets, its extras and the chat order.
 
-Part of `web`: `web` runs this file in its own namespace (see its PARTS), so these names are `web`'s, and a test that sets
-`web.X` reaches the code here. Not imported on its own."""
+A module of its own; `web` re-exports its names."""
+
+from __future__ import annotations
+
+import html
+import json
+import re
+import shutil
+import socket
+import threading
+import time
+from pathlib import Path
+
+from agent_runner import session_frame, watch
+from agent_runner import state as S
+from agent_runner import ui_model as U
+from agent_runner.web_home import home_port
+from agent_runner import web_urls
+from agent_runner.web_urls import BOOT, TICK
+
+
 
 # --- the server -------------------------------------------------------------------------------------------------
 
@@ -57,7 +76,7 @@ def page_html(home: bool = False) -> bytes:
     """F79: the run app. Its light and dark looks follow the browser's setting (`[ui] theme` is the terminal
     UI's). F134: `home`
     is Runner Home's own page (HOME_PAGE): the All projects view and the project switcher, no run behind it."""
-    page = PAGE_TEXT.replace('/*PAGE_PRINT*/', PAGE_PRINT, 1)
+    page = web_urls.PAGE_TEXT.replace('/*PAGE_PRINT*/', web_urls.PAGE_PRINT, 1)
     page = page.replace('/*UI_THEMES*/', ui_themes_css(), 1)  # F473
     if home:
         page = page.replace('/*HOME_PAGE*/false', 'true', 1).replace(
@@ -88,7 +107,7 @@ def ttyd_install_cmd(which=shutil.which) -> str:
 def with_extras(snap: dict) -> dict:
     """F79: what the run app shows beyond the snapshot: this machine's name, and each concept's options."""
     snap['machine'], snap['boot'] = socket.gethostname(), BOOT
-    snap['page'], snap['restart_needed'] = PAGE_PRINT, watch.RESTART_NEEDED[0]  # F149
+    snap['page'], snap['restart_needed'] = web_urls.PAGE_PRINT, watch.RESTART_NEEDED[0]  # F149
     snap['session_look'] = session_frame.session_look()  # F114: the ground of a session's colours
     if snap.get('terminal_mode') == 'install':
         snap['ttyd_install'] = ttyd_install_cmd()  # B120: the page's one line on how to get it
@@ -209,3 +228,12 @@ def run_snapshot() -> dict:
     return with_extras(U.snapshot(terminal_base='.'))
 
 
+
+
+def ui_themes_css() -> str:
+    """F473: the themes the page's UI settings offer, as CSS (theme.py's table; omarchy read now, from this machine)."""
+    from agent_runner import theme
+    try:
+        return theme.page_css()
+    except Exception:  # noqa: BLE001 - an unreadable colors.toml: the page keeps its own look
+        return ''

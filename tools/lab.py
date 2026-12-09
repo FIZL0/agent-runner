@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from agent_runner import web as W  # noqa: E402
+from agent_runner import web_urls  # noqa: E402
 
 FIXTURE = ROOT / 'tests' / 'fixtures' / 'lab' / 'busy.json'
 TOKEN = 'lab'
@@ -59,6 +60,7 @@ class Lab:
                 return False
             W.PAGE_TEXT = W.PAGE.read_text(encoding='utf-8')
             W.PAGE_PRINT = hashlib.sha256(W.PAGE_TEXT.encode('utf-8')).hexdigest()[:12]
+            web_urls.PAGE_TEXT, web_urls.PAGE_PRINT = W.PAGE_TEXT, W.PAGE_PRINT
             self.print = now
             return True
 

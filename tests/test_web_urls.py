@@ -93,7 +93,7 @@ def test_shown(tmp: Path) -> None:
     def links():
         with mock.patch.object(S, 'run_up', return_value=True), WP(W, 'site_urls', lambda *a, **k: []), \
                 WP(W, 'page_urls', lambda port, t: list(PLAIN)), \
-                mock.patch.object(W, 'home_port', lambda: 0), mock.patch.object(H, 'home_token', lambda: 'TK'):
+                WP(W, 'home_port', lambda: 0), mock.patch.object(H, 'home_token', lambda: 'TK'):
             return {'line': W.page_line(), 'shown': W.shown_links([], PLAIN), 'home': H.home_urls(8770),
                     'base': W.https_base(), 'why': W.no_https_why(), 'hint': devices.https_link()}
     off, ts = Tailscale('Stopped'), Tailscale('Running')

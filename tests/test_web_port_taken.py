@@ -169,7 +169,7 @@ def test_home_installed(tmp: Path, port, tail, log, start) -> None:
         check(srv.private(), 'F165: 127.0.0.1 behind Home')
     finally:
         srv.stop()
-    with mock.patch.dict(S.C.given, {'run': {'web_port': port}}), mock.patch.object(W, 'home_port', lambda: 1):
+    with mock.patch.dict(S.C.given, {'run': {'web_port': port}}), WP(W, 'home_port', lambda: 1):
         srv = start()
         try:
             check(srv.private() and any('is taken' in x and 'only Runner Home opens it' in x for x in log),
@@ -177,7 +177,7 @@ def test_home_installed(tmp: Path, port, tail, log, start) -> None:
         finally:
             srv.stop()
         H.mark_installed(False)
-        with mock.patch.object(W, 'home_port', lambda: 0):
+        with WP(W, 'home_port', lambda: 0):
             srv = start()
         try:
             check(not srv.private(), 'no Home: open')

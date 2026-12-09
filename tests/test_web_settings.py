@@ -200,7 +200,7 @@ def test_tailnet_https_f96(tmp: Path) -> None:
     def start(home=0, site=(), path='', **settings):
         log.clear()
         env = {'AGENT_RUNNER_NO_WEB': '', 'AGENT_RUNNER_NO_SERVE': '', 'PATH': path or f'{bin_}{os.pathsep}{real}'}
-        with mock.patch.dict(os.environ, env), mock.patch.object(W, 'home_port', lambda: home), \
+        with mock.patch.dict(os.environ, env), WP(W, 'home_port', lambda: home), \
                 mock.patch.dict(S.C.run, {'web': True, 'web_port': port, 'web_https': True, **settings}), \
                 WP(W, 'site_urls', lambda root=None, https=None: list(site)):
             return W.start_web()

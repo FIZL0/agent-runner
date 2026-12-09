@@ -1037,7 +1037,7 @@ def pick_links_through_home(root: Path, hp: int, mine: int, ts) -> None:
         has(W.no_https_why(), f'port {hp}; ', "Home's is said first, as its links are, when the run has a port too")
     eq(W.pick_base('B1', nots), '', 'and no link')
     own = W.url_file().read_text(encoding='utf-8')
-    with mock.patch.object(W, 'home_port', lambda: hp), WP(W, 'site_urls', lambda **kw: []):
+    with WP(W, 'home_port', lambda: hp), WP(W, 'site_urls', lambda **kw: []):
         W.url_file().write_text(f'http://h:{hp}/?t=x\n', encoding='utf-8')
         eq(W.https_base(ts), '', "a web.url from before Home, on Home's port, gives no link without /p/KEY")
     W.url_file().write_text(own, encoding='utf-8')
@@ -1181,7 +1181,7 @@ def test_one_address(tmp: Path) -> None:
 
     def start(**run_settings):
         log.clear()
-        with mock.patch.dict(W.os.environ, {'AGENT_RUNNER_NO_WEB': ''}), mock.patch.object(W, 'HOME_LOOK', 999), \
+        with mock.patch.dict(W.os.environ, {'AGENT_RUNNER_NO_WEB': ''}), WP(W, 'HOME_LOOK', 999), \
                 mock.patch.dict(S.C.run, {'web': True, **run_settings}):
             return W.start_web()
     patches = [mock.patch.object(S, 'log', log.append), WP(W, 'tailscale_https_urls', nots),
@@ -1341,7 +1341,7 @@ def test_rule_handed_over(tmp: Path) -> None:
             return (True, json.dumps(status)) if args[:2] == ('serve', 'status') else (True, '')
         return run
     rule = {'host': 'box.tail1.ts.net', 'https': 8771, 'port': 8770, 'run': '/x/proj/.runner/notes'}
-    with mock.patch.object(P, 'owner', lambda: rule['run']), mock.patch.object(W, 'home_port', lambda: 8770):
+    with mock.patch.object(P, 'owner', lambda: rule['run']), WP(W, 'home_port', lambda: 8770):
         P.keep_rule(rule)
         with mock.patch.object(P, 'tailscale', ts(SERVE_STATUS)):
             check(P.hand_over(), 'the rule handed over')
@@ -1358,14 +1358,14 @@ def test_rule_handed_over(tmp: Path) -> None:
         with mock.patch.object(P, 'tailscale', ts(mine)):
             check(not P.hand_over(), 'a rule changed by a person is not handed over')
         eq([c for c in calls if 'off' in c], [], 'nor turned off')
-    with mock.patch.object(P, 'owner', lambda: rule['run']), mock.patch.object(W, 'home_port', lambda: 8790):
+    with mock.patch.object(P, 'owner', lambda: rule['run']), WP(W, 'home_port', lambda: 8790):
         P.keep_rule(rule)
         calls.clear()
         with mock.patch.object(P, 'tailscale', ts(SERVE_STATUS)):
             check(not P.hand_over(), 'a page on another port than Home: not handed over')
         check(('serve', '--https=8771', 'off') in calls, 'its rule is turned off', calls)
     print('Serve refused: the rule is left and stays recorded, for the next start to hand over')
-    with mock.patch.object(P, 'owner', lambda: rule['run']), mock.patch.object(W, 'home_port', lambda: 8770):
+    with mock.patch.object(P, 'owner', lambda: rule['run']), WP(W, 'home_port', lambda: 8770):
         P.keep_rule(rule)
         with mock.patch.object(P, 'tailscale', lambda *a, limit=0: (False, 'refused')):
             check(not P.hand_over(), 'not handed over')

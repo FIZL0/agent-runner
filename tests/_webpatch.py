@@ -5,8 +5,9 @@ from __future__ import annotations
 from unittest import mock
 
 from agent_runner import web_acts, web_pick, web_session, web_terminal, web_urls
+from agent_runner import web_commands, web_home, web_snapshot, web_upload
 
-MODULES = (web_urls, web_pick, web_session, web_acts, web_terminal)
+MODULES = (web_urls, web_pick, web_session, web_acts, web_terminal, web_snapshot, web_commands, web_upload, web_home)
 
 
 class WP:

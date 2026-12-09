@@ -27,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lab as L  # noqa: E402
 
 W = L.W
+web_urls = L.web_urls
 ROOT = L.ROOT
 AGENT = ['claude', '-p', '--permission-mode', 'acceptEdits']  # the agent; the prompt goes last
 PLAN = [str(ROOT / 'run'), 'plan', 'add', 'F']  # files a task: text, then --files
@@ -155,6 +156,7 @@ def point(wt: Path) -> None:
     W.PAGE_DIR = pkg / 'page'
     W.PAGE = W.PageFile(pkg / 'web_page.html', pkg / 'page')
     L.W.PAGE_DIR = W.PAGE_DIR
+    web_urls.PAGE_DIR, web_urls.PAGE = W.PAGE_DIR, W.PAGE
 
 
 CHAT = """<aside id="chat"><div id="lines"></div><form id="say"><textarea id="text" rows="3"
