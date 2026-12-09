@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: closed the Needs you view follow-up, already covered by K48 (F703)
 - Added: plan concept --file keeps a local copy of a concept page so its card shows it inline (F719)
 - Added: queued tasks to replace word guessing in asks, replies and the UI-task guess (F694)
 - Fixed: Work tab on a phone: Done and On hold jump chips beside Running and Up next, each scrolling its section into view (B1058)
