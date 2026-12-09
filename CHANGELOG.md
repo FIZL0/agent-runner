@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a control session's question about a concept (labelled options, or its page link) no longer files a second Needs you item, and an answered concept closes such leftovers (B1059)
 - Added: queued tasks to replace word guessing in asks, replies and the UI-task guess (F694)
 - Fixed: Work tab on a phone: Done and On hold jump chips beside Running and Up next, each scrolling its section into view (B1058)
 - Fixed: a concept question card with no saved copy fetches its options page once and frames it (claude.ai links still link) (B1056)
