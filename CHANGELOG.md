@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the Work page is one column at every width (Running, Needs you, Up next, Done, On hold, Goals, Watchers), capped at 900px, so titles show in full (B1043)
 ## 0.112.0 (2026-12-08)
 
 - Changed: web_snapshot, web_commands, web_upload and web_home are normal modules; web.py no longer execs parts (C80b)
