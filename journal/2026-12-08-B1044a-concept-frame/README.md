@@ -6,3 +6,4 @@
 - Note: I edited the test once with sed (a path fix) against the rules; no harm, the file is in the diff.
 
 **Not verified**: the real ifiz K17 card (another project's run state); covered by the same-shape fixture.
+- Gate fix: outside a run, S.C raises SystemExit; _log_no_copy now catches it (test_web_home failed on the first done).

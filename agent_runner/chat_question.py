@@ -73,9 +73,8 @@ def _concept_frame(url: str, q: str) -> str:
     from agent_runner.ui_model_concept import page_key
     from agent_runner import plan as P, state as S
     try:
-        c = getattr(S, 'C', None)
-        todo, done = P.ensure(c.todo, c.done) if c else P.ensure()
-        text = ''.join(Path(f).read_text(encoding='utf-8') for f in (todo, done))
+        c = getattr(S, 'C', None)  # the run's own plan; none outside a run: no plan read (P.ensure would exit)
+        text = ''.join(Path(f).read_text(encoding='utf-8') for f in P.ensure(c.todo, c.done)) if c else ''
     except (SystemExit, OSError):
         text = ''
     filed = [m[1] for m in re.finditer(r'^- \[.\] \*\*(K\d+[a-z0-9]*)\*\*.*?concept page: (https?://\S+)', text, re.M)
@@ -95,7 +94,7 @@ def _log_no_copy(url: str) -> None:
         if key and key not in _LOGGED:
             _LOGGED.add(key)
             S.log(f'question page {url}: no local copy to frame; its card links it')
-    except Exception:  # noqa: BLE001 - logging never breaks the card
+    except (Exception, SystemExit):  # noqa: BLE001 - logging never breaks the card (no run here: S.C exits)
         pass
 
 
