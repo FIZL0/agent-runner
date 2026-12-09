@@ -180,7 +180,7 @@ function feedHTML(n,bare){
   let title='', words=i.out||'', btns=open;
   if(st==='install')title='The session cannot be shown here';
   else if(st==='ended'){
-    title='This chat has ended';
+    title=i.resume&&S.ob.some(x=>x.res===n&&x.state==='sending')?'Resuming the chat…':'This chat has ended';  // B1045: opened, it resumes by itself
     words=i.resume?'Resume brings it back with everything said in it.':i.why||'';
     if(i.resume)btns=`<button class="btn pri${S.ob.some(x=>x.res===n&&x.state==='sending')?' busy':''}" data-resume="${esc(n)}">Resume</button>`+open;
   }else if(st==='idle'){

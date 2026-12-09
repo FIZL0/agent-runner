@@ -12,7 +12,7 @@ import time
 from agent_runner import state as S
 
 FOCUS_PING = 30  # s between the page's pings (090-chats.js FOCUS_PING_MS)
-FOCUS_OPEN = 3 * FOCUS_PING  # s a ping keeps a chat counted as open in a page
+FOCUS_OPEN = 10 * FOCUS_PING  # s a ping keeps a chat counted as open in a page (a hidden tab's timer may run once a minute)
 FOCUS_FILE = 'chat_focus.json'
 
 
