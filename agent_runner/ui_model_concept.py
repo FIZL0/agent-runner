@@ -178,6 +178,15 @@ def concept_frame(row: dict) -> str:
 PAGE_URL = re.compile(r'(?:https?://\S+|/concept/[A-Za-z]+\d+\w*)')
 
 
+ARTIFACT = re.compile(r'^https?://claude\.ai/(?:code/|public/)?artifacts?/([A-Za-z0-9_-]+)')
+
+
+def page_key(url: str) -> str:
+    """B1044a: what names the page `url` opens: claude.ai/artifact/X, /code/artifact/X and /public/artifacts/X are one page."""
+    m = ARTIFACT.match(url)
+    return f'artifact:{m[1]}' if m else url
+
+
 def decide_frame(row: dict) -> str:
     """F569: an item whose url is a page publish-page put up: 'concept/<ID>' of its local copy
     (<notes>/concepts/<ID>.html, its own id's, or the one whose <ID>.url holds the same URL); '' for none.
@@ -196,7 +205,7 @@ def decide_frame(row: dict) -> str:
         if tail and (d / f'{tail.group(1)}.html').is_file():
             return f'concept/{tail.group(1)}'
         for u in ([d / f'{tid}.url'] if tid else []) + sorted(d.glob('*.url')):
-            if (u.is_file() and u.read_text(encoding='utf-8').strip() == url and U.CONCEPT_ID.fullmatch(u.stem)
+            if (u.is_file() and page_key(u.read_text(encoding='utf-8').strip()) == page_key(url) and U.CONCEPT_ID.fullmatch(u.stem)
                     and (d / f'{u.stem}.html').is_file()):
                 return f'concept/{u.stem}'
     except Exception:  # noqa: BLE001 - no notes dir: no frame

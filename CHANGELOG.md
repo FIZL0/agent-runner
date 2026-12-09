@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a question linking a concept's options page frames that page on its card when the link is another form of it, or only the concept is named; run.log says when there is no copy (B1044a)
+- Fixed: a question's lettered options keep their own letters on its card, so they match the options page (B1044b)
 - Changed: the Tailscale note under Devices offers Install, Log in or Turn on https instead of instructions (B1047b)
 - Added: the lab chat opens from the agent-runner project's Devices page through the run page's address and sign-in (F709)
 - Fixed: the Tailscale note under Devices no longer shows on a machine already served through Tailscale Serve while Tailscale is not connected (B1047a)
