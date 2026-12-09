@@ -88,13 +88,12 @@ _LOGGED: set[str] = set()
 
 
 def _log_no_copy(url: str) -> None:
-    """B1044a: run.log says, once per link, that a question's options page has no local copy to frame."""
-    if url in _LOGGED:
-        return
-    _LOGGED.add(url)
+    """B1044a: run.log says, once per link and run, that a question's options page has no local copy to frame."""
     try:
         from agent_runner import state as S
-        if getattr(S, 'C', None):
+        key = f"{S.C.notes('run.log')} {url}" if getattr(S, 'C', None) else ''
+        if key and key not in _LOGGED:
+            _LOGGED.add(key)
             S.log(f'question page {url}: no local copy to frame; its card links it')
     except Exception:  # noqa: BLE001 - logging never breaks the card
         pass
