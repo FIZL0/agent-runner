@@ -129,6 +129,14 @@ def test_alone() -> None:
                                     P=mock.Mock(take=lambda *a: []), log=lambda m, *a, **k: logs.append(m))
         eq(pause_hold.own_key(['p alone'])[0].startswith('p alone '), True, '`p alone` carries the pids above it')
         with quiet:
+            L.KEYS.append('p alone')
+            L.Run.tick(run)
+        eq(S.PAUSED[0], False, '`p alone` from no session is ignored')
+        with quiet:
+            L.KEYS.append('p on')  # held already, by the person: both stop
+            L.Run.tick(run)
+        eq(wait_state(ps[1].pid, 'T'), 'T', 'slot 2 is stopped by the pause')
+        with quiet:
             L.KEYS.append(f'p alone {ps[1].pid}')
             L.Run.tick(run)
         eq(S.PAUSED[0], True, 'the run is held')

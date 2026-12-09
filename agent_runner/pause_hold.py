@@ -96,6 +96,15 @@ def started(now: float, alone: bool = False) -> None:
     SINCE[0], ALONE[0], _STALE_SAID[0] = now, alone, False
 
 
+def let_go() -> list[int]:
+    """F715: continue the stopped process groups now in KEEP (a task that asks to run alone while already held)."""
+    done = sorted(FROZEN & KEEP)
+    for pid in done:
+        _signal(pid, signal.SIGCONT)
+        FROZEN.discard(pid)
+    return done
+
+
 def ended() -> None:
     SINCE[0], ALONE[0], _STALE_SAID[0] = None, False, False
 
@@ -123,7 +132,7 @@ def stale(now: float) -> str:
         return ''
     _STALE_SAID[0] = True
     return (f'paused for {int((now - SINCE[0]) // 60)} min: everything is still held; p (or `pause --off`) goes on, '
-            'and a task that needs the run to itself can send `p alone` instead')
+            'and a task that needs the run to itself can send `agent-runner key "p alone"` instead')
 
 
 def paused_since() -> float | None:

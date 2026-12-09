@@ -118,6 +118,14 @@ def take_keys() -> None:
                 want, _, pids = want.partition(' ')  # the pids above the `pause` command
                 want = 'on' if alone else want
                 pause_hold.KEEP.update(int(p) for p in pids.split(',') if p.isdigit() and int(p) > 1)
+                if alone and not pause_hold.KEEP:  # F715: no session to keep: it would end at once
+                    log('p alone: sent from no agent session (use `agent-runner key "p alone"` inside a task); ignored')
+                    continue
+                if alone and PAUSED[0]:  # F715: already held: never a toggle off; the asker goes on, alone
+                    pause_hold.let_go()
+                    pause_hold.ALONE[0] = True
+                    log('running alone: the other agents stay held; this one goes on, and the rest carry on when it ends')
+                    continue
             if not k or k == 'remote':  # Enter here, or in the run view (C26: it posts 'remote')
                 if remote_any():
                     open_remote()
@@ -155,7 +163,10 @@ def take_keys() -> None:
                     'next run makes them again)')
             elif k == 'p':
                 PAUSED[0] = not PAUSED[0]
-                pause_hold.started(time.time(), alone) if PAUSED[0] else pause_hold.ended()  # F715
+                if PAUSED[0]:  # F715
+                    pause_hold.started(time.time(), alone)
+                else:
+                    pause_hold.ended()
                 if PAUSED[0] and alone:
                     log('running alone: the other agents are held; this one goes on, and the rest carry on when it ends')
                     continue
