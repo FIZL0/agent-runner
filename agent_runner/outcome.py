@@ -139,7 +139,8 @@ def summary(o: dict) -> str:
     parts = [] if o['result'] in ('fixed', 'check skipped', 'not reproduced') else [f'Ended {o["result"]}']
     left = o.get('next') or ('filed as ' + ', '.join(o['filed']) if o.get('filed') else '')
     if parts and left:  # F720: the headline says what is left, not only how it ended
-        parts = [f'Left to do: {left}' if o['result'] == 'partial' else f'Not possible; left to do: {left}']
+        parts = [f'Left to do: {left}' if o['result'] == 'partial' else f'Not possible; left to do: {left}'
+                 if o['result'] == 'not possible' else f'Ended {o["result"]}; left to do: {left}']
     if o['result'] == 'not reproduced':  # F648
         parts.append('bug never reproduced: try the fix')
     parts += [f'not checked: {c}' if c else 'a check not run' for c in o.get('checks') or []]  # F673
