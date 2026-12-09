@@ -135,7 +135,7 @@ def test_card():
             outcome.on_done(c, 'B523', 'B523 subject unused', F('partial', next='try the share sheet',
                                                                   did='added a test, missing row not reproduced'))
             k = outcome.card(c, 'B523')
-            eq(k['summary'], 'Ended partial', 'the headline')
+            eq(k['summary'], 'Left to do: try the share sheet', 'F720: the headline says what is left')
             eq(k['said'], 'added a test, missing row not reproduced', 'the commit subject when no write-up is kept')
             eq(k['options'], ['Fix it', 'Close, it is fine', 'Queue: try the share sheet', 'Drop the bug'], 'F673: the buttons')
             eq(outcome.buttons('F9', {}), ['Fix it', 'Close, it is fine'], 'F712: fix it first, then close')
@@ -151,7 +151,7 @@ def test_card():
                 state.C = was
             eq((d['said'], d['title'], d['steps']), ('Choose', 'Choose button', []), 'the card: titled by the task')
             has(d['summary'], 'passes on current code', "F673: the card's line is what the agent did")
-            eq(d['lead'], ['Ended partial'], 'then what is open')
+            eq(d['lead'], ['Left to do: try the share sheet'], 'then what is open')
             added = []
             r = json.loads(c.notes('outcome', 'B523.json').read_text())
             old_add = ot._plan_add
