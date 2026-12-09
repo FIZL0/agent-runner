@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the Tailscale note under Devices no longer shows on a machine already served through Tailscale Serve while Tailscale is not connected (B1047a)
 - Changed: the Work page is one column at every width (Running, Needs you, Up next, Done, On hold, Goals, Watchers), capped at 900px, so titles show in full (B1043)
 ## 0.112.0 (2026-12-08)
 
