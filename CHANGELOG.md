@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: queued tasks to replace word guessing in asks, replies and the UI-task guess (F694)
 - Fixed: Work tab on a phone: Done and On hold jump chips beside Running and Up next, each scrolling its section into view (B1058)
 - Fixed: a concept question card with no saved copy fetches its options page once and frames it (claude.ai links still link) (B1056)
 - Fixed: selecting words with a mouse in a session works the same at the latest output as scrolled back (same highlight, drag, double click, Ctrl+C) (B1057)
