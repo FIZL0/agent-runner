@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the run page's Devices page is now Tools, and lists the page's links (Tailscale, local network, this machine, Runner Home) with Copy (F710)
 - Added: the lab chat opens from the agent-runner project's Devices page through the run page's address and sign-in (F709)
 - Fixed: the Tailscale note under Devices no longer shows on a machine already served through Tailscale Serve while Tailscale is not connected (B1047a)
 - Changed: an open chat on a wide screen no longer shows a second Chats column beside the sidebar (F705)
