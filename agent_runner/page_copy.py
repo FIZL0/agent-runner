@@ -395,6 +395,8 @@ FETCH_TIMEOUT = 8  # s
 def fetch_page(url: str) -> bytes:
     """The page at `url`, as bytes (raises OSError when it cannot be fetched or is no HTML page)."""
     import urllib.request
+    if re.match(r'https?://(?:[\w-]+\.)*claude\.ai/', url):  # claude.ai sends only its app shell (or an error page)
+        raise OSError('claude.ai draws its pages in the browser, after a login: no copy to fetch')
     req = urllib.request.Request(url, headers={'User-Agent': 'agent-runner'})
     with urllib.request.urlopen(req, timeout=FETCH_TIMEOUT) as r:  # noqa: S310 - an http(s) link a question names
         body = r.read(5_000_000)
@@ -409,13 +411,14 @@ def fetch_page(url: str) -> bytes:
 
 def fetch_copy(url: str, tid: str = '') -> str:
     """B1056: fetch the page `url` once and save it as the local copy <notes>/concepts/<tid>.html (its .url beside
-    it), so its card frames it; `tid` the concept the question names, else an id made of the url. The copy's id, or
-    '' when the fetch failed (logged in run.log)."""
+    it), so its card frames it; `tid` the concept the question names. The copy's id, or '' for no concept named or
+    a failed fetch (logged in run.log)."""
     if not url.startswith(('http://', 'https://')):
         return ''
     if url in FETCHED:
         return FETCHED[url]
-    tid = tid or f'Q{int(hashlib.sha256(url.encode()).hexdigest()[:8], 16)}'
+    if not tid:
+        return ''
     FETCHED[url] = ''
     try:
         body = fetch_page(url)

@@ -7,3 +7,6 @@
 
 **Not verified**
 - Live check on the opentennis run page: its notes (context/notes) have no concepts/ and no K27 anywhere on this disk, and the link is claude.ai, which cannot be fetched (see above).
+
+## After review
+- Gate caught a real network fetch of https://claude.ai/x in tests/test_chat_question.py that saved a claude.ai page and framed it. Now `fetch_page` refuses claude.ai hosts before any network call (they only ever send the app shell or an error page), and a copy is fetched only for a question that names a K id (no more hash-made ids).

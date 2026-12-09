@@ -86,8 +86,8 @@ def _concept_frame(url: str, q: str) -> str:
 
 
 def _fetched_copy(url: str, q: str) -> str:
-    """B1056: fetch the options page `url` once and save it as the local copy of the K id the question names (else
-    an id of its url); that id, or '' when the fetch failed or no run is here."""
+    """B1056: fetch the options page `url` once and save it as the local copy of the K id the question names; that
+    id, or '' for no K id, a failed fetch or no run here."""
     try:
         from agent_runner import page_copy, state as S
         if not getattr(S, 'C', None):
