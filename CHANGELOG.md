@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Removed: the config.__getattr__ shim; callers import the settings area from config_settings (C83)
 - Removed: the unused control_ask setting and the 'ask' verdict path in closing idle control sessions (C84)
 - Changed: removed unused code (GithubIssues, SUBAGENT_ROLES, DETACH_KEY and others) (C78)
 - Changed: a chat ending on a DECIDE line or a question stays open until the person replies; quiet chats close after 8h (30 min one-ask, 24h talked) (F706)
