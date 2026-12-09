@@ -295,8 +295,43 @@ def test_concept_other_question_b1030(tmp: Path) -> None:
         eq([r['question'] for r in Q.chat_needs(rows)], [other['question']], 'the other question stays; the pick folds')
 
 
+def write(path: str, data: dict) -> dict:
+    return {'type': 'assistant', 'uuid': 'w1', 'timestamp': AT, 'message': {'role': 'assistant', 'content': [
+        {'type': 'tool_use', 'id': 'tw', 'name': 'Write', 'input': {'file_path': path, 'content': json.dumps(data)}}]}}
+
+
+def done_tool() -> dict:
+    return {'type': 'user', 'timestamp': AT, 'message': {'role': 'user', 'content': [
+        {'type': 'tool_result', 'tool_use_id': 'tw', 'content': 'File created'}]}}
+
+
+def test_option_file_b1061(tmp: Path) -> None:
+    """A chat's question comes from the option-tasks file it wrote, not from words in its reply."""
+    fake_run(tmp)
+    data = {'question': 'Which build for the phone?', 'options': {'Beta (recommended)': [['F', 'beta']], 'Keep it': []}}
+    inline = 'Two ways. Which build for the phone: Beta or keep it?'
+    rows = [you('ship it?'), write('/r/.runner/option-tasks/phone.json', data), done_tool(), say(inline, uuid='u9')]
+    a = Q.ask(rows, bare=True)
+    eq(a and (a['question'], a['options']), ('Which build for the phone?',
+       [{'name': 'Beta', 'rec': True}, {'name': 'Keep it', 'rec': False}]), 'the file gives the question and its buttons')
+    eq(Q.ask(rows)['question'], 'Which build for the phone?', 'not only bare')
+    got = Q.chat_needs([{'name': 'c3', 'sid': '', 'title': 'c3', 'question': a, 'at': 0}])
+    eq([(r['chat'], r['question'], len(r['options'])) for r in got], [('c3', 'Which build for the phone?', 2)], 'a Needs you item')
+    eq(Q.ask([you('ship it?'), say(inline)], bare=True), None, 'reply text alone gives none')
+    listed = [you('x'), write('/r/.runner/option-tasks/l.json', {'question': 'Go?', 'options': ['Yes', 'No']}), done_tool(), say('ok')]
+    eq([o['name'] for o in Q.ask(listed)['options']], ['Yes', 'No'], 'options as a list of names')
+    eq(Q.ask(rows + [you('Beta')], bare=True), None, 'answered: gone')
+    eq(Q.ask([you('x'), write('/r/notes/other.json', data), done_tool(), say(inline)], bare=True), None, 'another file: none')
+    on_disk = tmp / 'option-tasks' / 'q.json'
+    on_disk.parent.mkdir(parents=True)
+    on_disk.write_text(json.dumps(data))
+    edit = {'type': 'assistant', 'uuid': 'e1', 'timestamp': AT, 'message': {'role': 'assistant', 'content': [
+        {'type': 'tool_use', 'id': 'te', 'name': 'Edit', 'input': {'file_path': str(on_disk)}}]}}
+    eq(Q.ask([you('x'), edit, done_tool(), say(inline)], bare=True)['question'], 'Which build for the phone?', 'an edit: read from disk')
+
+
 if __name__ == '__main__':
     raise SystemExit(report([in_tmp(test_options), in_tmp(test_whole_b840), in_tmp(test_none), in_tmp(test_subagent), in_tmp(test_live),
                              in_tmp(test_about), in_tmp(test_about_live), in_tmp(test_about_words), in_tmp(test_after_named_b891), in_tmp(test_option_tap_b925),
                              in_tmp(test_passed_by_b965), in_tmp(test_concept_page_b1010), in_tmp(test_answered_in_words_b1019),
-                             in_tmp(test_concept_other_question_b1030)]))
+                             in_tmp(test_concept_other_question_b1030), in_tmp(test_option_file_b1061)]))
