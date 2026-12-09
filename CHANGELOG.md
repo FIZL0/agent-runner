@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the Tailscale note under Devices offers Install, Log in or Turn on https instead of instructions (B1047b)
 - Fixed: the Tailscale note under Devices no longer shows on a machine already served through Tailscale Serve while Tailscale is not connected (B1047a)
 - Changed: an open chat on a wide screen no longer shows a second Chats column beside the sidebar (F705)
 - Changed: the Work page is one column at every width (Running, Needs you, Up next, Done, On hold, Goals, Watchers), capped at 900px, so titles show in full (B1043)
