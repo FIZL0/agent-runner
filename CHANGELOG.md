@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.112.0 (2026-12-08)
+
 - Changed: web_snapshot, web_commands, web_upload and web_home are normal modules; web.py no longer execs parts (C80b)
 - Changed: web_urls, web_pick, web_session, web_acts and web_terminal are normal modules, no longer run inside web's namespace (C80a)
 - Removed: the config.__getattr__ shim; callers import the settings area from config_settings (C83)
