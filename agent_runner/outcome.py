@@ -53,6 +53,8 @@ def answer_of(said: str) -> str:
         return FIX_ANSWER
     if s == CLOSE.casefold():
         return ANSWERS[0]
+    if s == HAND_ANSWER.casefold():  # B1055: the by-hand list's one button
+        return HAND_ANSWER
     if s.startswith(QUEUE.strip().casefold()) or s == ANSWERS[1].casefold():
         return ANSWERS[1]
     return next((a for a in ANSWERS if a.casefold() == s), '')
