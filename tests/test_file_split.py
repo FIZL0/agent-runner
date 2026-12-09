@@ -17,6 +17,7 @@ from _check import check, eq, git, report
 
 from agent_runner import plan_split
 from agent_runner import config as CF, file_split as F, loop, plan as P, runner as R, status  # noqa: E402
+from agent_runner import config_settings as CFS
 
 CF.FIXED['merge_ahead'] = False
 
@@ -157,7 +158,7 @@ def test_switch(tmp: Path):
     print('[run] split_files: on by default, off queues none')
     repo = project(tmp, on('src/a.py'))
     eq(R.C.run['split_files'], True, 'on by default')
-    eq(CF.setting_type('run', 'split_files'), 'switch', 'a switch')
+    eq(CFS.setting_type('run', 'split_files'), 'switch', 'a switch')
     (repo / 'runner.toml').write_text('[run]\nsplit_files = false\n')
     with mock.patch.dict(R.C.run, split_files=CF.Config(repo).run['split_files']):
         eq(go(), '', 'off')

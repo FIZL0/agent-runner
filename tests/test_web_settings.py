@@ -26,6 +26,7 @@ from _check import check, eq, git, report
 from _trust import asked, trusted_checks
 
 from agent_runner import config as CF  # noqa: E402
+from agent_runner import config_settings as CFS
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
 from agent_runner import ui_model_actions as UA  # noqa: E402
@@ -365,7 +366,7 @@ def test_manage_releases_f193(tmp: Path) -> None:
     (repo / 'runner.toml').write_text('[run]\nslots = 4\nauto_release = { every = 10 }\n', encoding='utf-8')
     if not shutil.which('node'):
         return
-    snap = CF.settings_snapshot(repo)
+    snap = CFS.settings_snapshot(repo)
     (tmp / 'set.json').write_text(json.dumps(snap), encoding='utf-8')
     (tmp / 'releases.js').write_text(RELEASES_DRIVER, encoding='utf-8')
     r = subprocess.run(['node', str(tmp / 'releases.js'), str(W.PAGE), str(tmp / 'set.json')], capture_output=True, text=True, timeout=60)
@@ -427,7 +428,7 @@ def test_search_clear_f204a(tmp: Path) -> None:
     if not shutil.which('node'):
         return
     repo = fake_repo(tmp)
-    (tmp / 'set.json').write_text(json.dumps(CF.settings_snapshot(repo)), encoding='utf-8')
+    (tmp / 'set.json').write_text(json.dumps(CFS.settings_snapshot(repo)), encoding='utf-8')
     (tmp / 'clear.js').write_text(CLEAR_DRIVER, encoding='utf-8')
     r = subprocess.run(['node', str(tmp / 'clear.js'), str(W.PAGE), str(tmp / 'set.json')], capture_output=True, text=True, timeout=60)
     check(r.returncode == 0, 'node types in the search', r.stderr[-1500:])
@@ -482,7 +483,7 @@ def test_settings_f97(tmp: Path) -> None:
         check('did you mean' in d['unknown'][0]['why'], 'and says why', d['unknown'])
         every = {(t, k) for t, keys in CF.DEFAULTS.items() for k in keys}
         eq({(t['table'], k['key']) for t in d['tables'] for k in t['keys']}, every, 'every key `settings` lists')
-        eq([f'[{t}] {k}' for t, k in sorted(every) if CF.setting_problem(t, k, CF.DEFAULTS[t][k])], [], 'every default is valid')
+        eq([f'[{t}] {k}' for t, k in sorted(every) if CFS.setting_problem(t, k, CF.DEFAULTS[t][k])], [], 'every default is valid')
         with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, 'added C9 it'))[1]]), \
                 mock.patch.object(S, 'run_up', lambda: True):
             eq(act_('setting_device', table='run', key='slots', value=5)['ok'], True, 'a device save')
@@ -532,11 +533,11 @@ def test_settings_f97(tmp: Path) -> None:
         srv.stop()
     for text, v in (('[run]\nslots = 1\n[run.join]\na = "b"\n', 9), ('', 3), ('# only comments\n', 3),
                     ('[agent-runner.run]\nslots = 1\n', 2), ('[run]\nprompt_extra = """\n[run]\nslots = 7\n"""\nslots = 1\n', 2)):
-        raw = CF.tomllib.loads(CF.toml_edit(text, 'run', 'slots', v))
+        raw = CF.tomllib.loads(CFS.toml_edit(text, 'run', 'slots', v))
         eq((raw.get('agent-runner') or raw)['run']['slots'], v, f'set in {text!r}')
-    eq(CF.setting_problem('ui', 'chat_quiet', False), '', 'chat_quiet = false is off')
-    check(CF.setting_problem('ui', 'chat_quiet', 5), 'a bare number is refused')
-    key_parts = next(x['parts'] for t in CF.settings_snapshot(repo)['tables'] if t['table'] == 'run' for x in t['keys'] if x['key'] == 'auto_release')
+    eq(CFS.setting_problem('ui', 'chat_quiet', False), '', 'chat_quiet = false is off')
+    check(CFS.setting_problem('ui', 'chat_quiet', 5), 'a bare number is refused')
+    key_parts = next(x['parts'] for t in CFS.settings_snapshot(repo)['tables'] if t['table'] == 'run' for x in t['keys'] if x['key'] == 'auto_release')
     page = W.page_html().decode()
     for part in ('settingsHTML', 'data-setsave="${other}"', 'data-setreset=', 'data-setmore=', 'data-setstep=', 'Find a setting',
                  "'Upkeep'", "'Project file'", 'Ask a chat to change it', 'Restart the run', "outbox('settings_save'"):
@@ -818,7 +819,7 @@ def test_working_branch_f447a(tmp: Path) -> None:
     if not shutil.which('node'):
         return
     repo = fake_repo(tmp)
-    snap = CF.settings_snapshot(repo)
+    snap = CFS.settings_snapshot(repo)
     k = next(k for t in snap['tables'] if t['table'] == 'git' for k in t['keys'] if k['key'] == 'master_branch')
     k.update(picks=[{'value': '', 'branch': 'main', 'auto': True, 'bad': ''}, {'value': 'main', 'branch': 'main', 'auto': False, 'bad': ''},
                     {'value': 'dev', 'branch': 'dev', 'auto': False, 'bad': ''},
@@ -942,7 +943,7 @@ def test_project_file_f448b(tmp: Path) -> None:
         srv.shutdown()
     if not shutil.which('node'):
         return
-    (tmp / 'set.json').write_text(json.dumps(CF.settings_snapshot(repo)), encoding='utf-8')
+    (tmp / 'set.json').write_text(json.dumps(CFS.settings_snapshot(repo)), encoding='utf-8')
     (tmp / 'file.js').write_text(FILE_DRIVER, encoding='utf-8')
     r = subprocess.run(['node', str(tmp / 'file.js'), str(W.PAGE), str(tmp / 'set.json')], capture_output=True, text=True, timeout=60)
     check(r.returncode == 0, 'node draws the page', r.stderr[-1500:])

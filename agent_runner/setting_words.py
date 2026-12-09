@@ -43,7 +43,7 @@ _GROUP_OF: dict[str, str] = {k: g for g, ks in (
                  'git.pr_queue git.pr_max run.releases run.auto_release git.land_edited git.master_branch'),
     ('models', 'models.provider models.sizes models.code models.fix models.fallback models.docs models.feed '
                'models.tiers models.local'),
-    ('chats', 'run.remote run.remote_slots run.silent run.control run.control_idle run.control_ask ui.chat_quiet run.grill '
+    ('chats', 'run.remote run.remote_slots run.silent run.control run.control_idle ui.chat_quiet run.grill '
               'run.questionnaires run.voice_learn'),
     ('inbox', 'run.ci_watch run.issues_watch run.issues_trust run.linear_watch run.todo_watch run.todo_watch_trust run.needs_order run.needs_digest'),
     ('look', 'run.web run.web_port run.web_open run.web_https ui.trusted_networks ui.theme run.auto_upgrade run.install_skill '
@@ -98,7 +98,6 @@ HINTS: dict[str, str] = {
     'run.silent': 'Only the first alert',
     'run.control': 'Bring cut-off chats back',
     'run.control_idle': 'Closed, words kept',
-    'run.control_ask': 'Question moves to Needs you',
     'ui.chat_quiet': 'Moves down in Chats',
     'run.grill': 'Rounds of questions first',
     'run.questionnaires': 'Choices as a page',
@@ -180,7 +179,6 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'run.silent': ('chats', 'No phone alerts', 'Chats stop sending alerts to your phone after their first one. Off: Claude alerts you as usual.'),
     'run.control': ('chats', 'Reopen chats', 'A run brings back chats a shutdown cut off and lets the Claude apps start chats. Off: neither.'),
     'run.control_idle': ('chats', 'Close quiet chats after', 'A chat with nothing said in it this long is closed. Its words are kept.'),
-    'run.control_ask': ('chats', 'Move an open question after', 'A chat quiet this long on a question is closed and the question goes to Needs you. Off: it stays open.'),
     'ui.chat_quiet': ('chats', 'Gray out a chat after', 'A chat that needs no reply moves to the bottom of Chats after this long. Off: it keeps its place.'),
     'run.grill': ('chats', 'Questions before a task', 'When I ask: a chat asks you rounds of questions only then. Also big asks: for big vague ones too. Off: never.'),
     'run.questionnaires': ('chats', 'Ask choices on a page', 'A choice is put to you as a page with answers to pick. Off: as a list in text.'),
@@ -317,7 +315,6 @@ _CHOICES: dict[str, dict[str, str]] = {
     'run.ci_watch': {'auto': 'On', 'false': 'Off'},
     'run.issues_watch': {'true': 'On', 'false': 'Off'},
     'run.control_idle': {'1h': '1 hour', '3h': '3 hours', '6h': '6 hours', '8h': '8 hours', '12h': '12 hours', 'false': 'Never'},
-    'run.control_ask': {'1h': '1 hour', '2h': '2 hours', '6h': '6 hours', '12h': '12 hours', 'false': 'Off'},
     'ui.chat_quiet': {'1h': '1 hour', '3h': '3 hours', '6h': '6 hours', '12h': '12 hours', '1d': '1 day', 'false': 'Off'},
     'models.provider': {'claude': 'Claude Code', 'copilot': 'GitHub Copilot', 'codex': 'Codex', 'gemini': 'Gemini', 'ollama': 'Ollama'},
     'models.control': {'opus': 'opus', 'sonnet': 'sonnet', 'haiku': 'haiku'},

@@ -141,8 +141,6 @@ DEFAULTS: dict = {
                                 # control server up; it opens none of its own (F176). false: neither
         'control_idle': '8h',   # the run closes control sessions quiet this long with Claude
                                 # last and nothing running in them; transcripts kept. false: none closed idle
-        'control_ask': '2h',    # quiet this long: unused now; a chat that ends on a DECIDE line or a question
-                                # stays open until the person replies
         'auto_upgrade': True,   # upgrade agent-runner by itself when a newer release is out, once no merge runs,
                                 # and restart the run on it (as `u` does, without the key), also when a source
                                 # checkout's agent_runner code changed on main; false: only `u` or a restart does
@@ -854,7 +852,9 @@ REMOVED: dict[tuple[str, str], str] = {
     ('needs', 'map_replies'): 'sessions map a reply to its item themselves; `plan answer` is gone (0.52.0); delete it',
     # C14, the config trim
     ('run', 'control_file_asks'): 'an open question is always filed before its session closes; '
-                                  '`control_ask = false` keeps such a session open instead; delete it',
+                                  'a chat that waits on the person now stays open; delete it',
+    ('run', 'control_ask'): 'a chat that ends on a DECIDE line or a question stays open until the person replies; delete it',
+    ('run', 'control_ask_idle'): 'a chat that waits on the person now stays open; delete it',
     ('run', 'control_ask_kind'): "a control session's open question is always filed as an F task; delete it",
     ('run', 'flaky_kind'): 'a flaky test is always filed as a T task; delete it',
     ('run', 'ci_kind'): 'a red CI run is always filed as a B task; delete it',
@@ -888,8 +888,6 @@ PI_GONE = ('the Pi backend is gone (F106d): the harness loop runs other provider
 MOVED: dict[tuple[str, str], tuple[str, str, object, str]] = {
     ('run', 'timeout'): ('run', 'command_timeout', lambda v: v, 'rename it `command_timeout`'),
     ('needs', 'order'): ('run', 'needs_order', lambda v: v, 'move it to `[run] needs_order`'),
-    ('run', 'control_ask_idle'): ('run', 'control_ask', lambda v: v or False,
-                                  'rename it `control_ask` ("2h", or false to keep such a session open)'),
     ('run', 'control_close'): ('run', 'control_idle', lambda v: False if v is False else None,
                                'write `control_idle = false` for false, else delete it'),
     ('run', 'batch'): ('run', 'batch_max', lambda v: 1 if v is False else None,
@@ -1488,12 +1486,3 @@ def install_user_hook() -> str:
         return ''
     return (f'added a SessionStart hook to {f}: a session opened in a runner repo\'s main checkout gets the '
             'control brief (nothing anywhere else)')
-
-
-def __getattr__(name: str):
-    """C61: the settings area lives in config_settings.py; `config.setting_edit` and the rest still resolve here."""
-    from agent_runner import config_settings
-    try:
-        return getattr(config_settings, name)
-    except AttributeError:
-        raise AttributeError(f"module 'agent_runner.config' has no attribute {name!r}") from None

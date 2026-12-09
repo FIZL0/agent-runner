@@ -28,13 +28,13 @@ SETTING_CHOICES: dict[tuple[str, str], tuple] = {
 # keys that take more than their default's type: the other types ('off': false, 'bool', 'number', 'text', 'list',
 # 'table')
 SETTING_ALSO: dict[tuple[str, str], tuple[str, ...]] = {
-    ('plan', 'glossary'): ('off',), ('run', 'control_idle'): ('off',), ('run', 'control_ask'): ('off',), ('run', 'ci_watch'): ('off', 'list'),
+    ('plan', 'glossary'): ('off',), ('run', 'control_idle'): ('off',), ('run', 'ci_watch'): ('off', 'list'),
     ('run', 'issues_watch'): ('list',), ('run', 'issues_trust'): ('list',), ('run', 'auto_release'): ('table',), ('run', 'auto_audit'): ('table',), ('run', 'audit_tokens'): ('float',), ('run', 'proc_max_gb'): ('number',), ('run', 'main_clean'): ('off',),
     ('git', 'push'): ('off',), ('ui', 'chat_quiet'): ('off',), ('run', 'needs_digest'): ('off',),
     ('models', 'docs'): ('off',), ('run', 'task_tokens'): ('float',), ('run', 'task_usd'): ('float',),
     ('run', 'weekly_max'): ('float',), ('run', 'session_max'): ('float',),
 }
-SETTING_DURATIONS = {('run', 'control_idle'), ('run', 'control_ask'), ('ui', 'chat_quiet')}
+SETTING_DURATIONS = {('run', 'control_idle'), ('ui', 'chat_quiet')}
 # F202a: what a run that is up cannot change: the run page's server, and where its files, plan and worktrees are and
 # which branch it merges into (its lock, state and sessions are there already), the no-push policy: the sessions that
 # are up would not be under it, and PR mode, which the start checks. Every other key applies live.

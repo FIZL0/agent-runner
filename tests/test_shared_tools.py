@@ -17,6 +17,7 @@ from pathlib import Path
 from _check import check, eq, git, report
 
 from agent_runner import config as CF, plan as P, plat, runner as R, sched, slots, tools, ui_model as U  # noqa: E402
+from agent_runner import config_settings as CFS
 from agent_runner import shared_tools as T, status  # noqa: E402
 
 CF.FIXED['merge_ahead'] = False
@@ -86,8 +87,8 @@ def task(tid: str) -> tuple:
 def test_config(repo: Path):
     print('config and plan: a tool needs a check; needs: is written, kept, and refused when unknown')
     for bad in ({'x': {}}, {'x': 'cmd'}, {'x': {'check': 'a', 'wat': 'b'}}, {'a b': {'check': 'a'}}):
-        check(CF.tools_problem(bad), f'refused: {bad}')
-    eq(CF.tools_problem({'x': {'check': 'a'}}), '', 'a name and a check are enough')
+        check(CFS.tools_problem(bad), f'refused: {bad}')
+    eq(CFS.tools_problem({'x': {'check': 'a'}}), '', 'a name and a check are enough')
     fresh(repo)
     cwd = os.getcwd()
     os.chdir(repo)
@@ -413,7 +414,7 @@ def test_memory(tmp: Path):
     git(repo, 'add', '-A')
     git(repo, 'commit', '-qm', 'start')
     fresh(repo)
-    check(CF.tools_problem({'memory': {'check': 'a'}}), 'no shared tool may take the name')
+    check(CFS.tools_problem({'memory': {'check': 'a'}}), 'no shared tool may take the name')
     log = lambda: (repo / '.runner/run.log').read_text(encoding='utf-8')
     told = lambda: log().count('T2 stopped for low memory') + log().count('for memory; it goes on by itself')
     d = R.worktree(1, 'main')

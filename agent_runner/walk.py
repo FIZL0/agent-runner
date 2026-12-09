@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from agent_runner import config_settings as CFS
 
 LIST = Path(__file__).with_name('page') / '084-walk.logic.js'
 PLACE = {'queue': (3, ''), 'start': (1, 'controls'), 'session': (2, ''), 'needs': (4, ''), 'land': (1, 'log'),
@@ -167,7 +168,7 @@ def ask_mode(root: Path, read=input, tty: bool = True, out=print) -> list[str]:
             writes.append((table, key, value))
     for table, key, value in writes:
         try:
-            CF.write_whole(f, CF.setting_edit(f.read_bytes(), table, key, value, name=f.name), f.stat().st_mode & 0o777)
+            CF.write_whole(f, CFS.setting_edit(f.read_bytes(), table, key, value, name=f.name), f.stat().st_mode & 0o777)
         except (OSError, ValueError) as e:
             said.append(f'[{table}] {key} is not written to {f.name}: {e}')
             continue

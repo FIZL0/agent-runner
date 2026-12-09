@@ -26,6 +26,7 @@ import uuid
 from pathlib import Path
 
 from agent_runner.config import RUNNER
+from agent_runner import config_settings as CFS
 
 BACKUP = 'runner-setup-backup-{date}'
 
@@ -320,7 +321,7 @@ def offer_web_open(root: Path) -> str | None:
     if not at_terminal():
         return None
     try:
-        snap = CF.settings_snapshot(root)
+        snap = CFS.settings_snapshot(root)
         row = next(k for t in snap['tables'] if t['table'] == 'run' for k in t['keys'] if k['key'] == 'web_open')
     except (Exception, SystemExit):  # a config that does not load is the session's to mend
         return None
@@ -414,7 +415,7 @@ def offer_setup_questions(root: Path, tty: bool | None = None, read=input, fresh
                 print()
                 value, tty = default, False
         try:
-            out = CF.setting_edit(f.read_bytes(), table, key, value, name=f.name)
+            out = CFS.setting_edit(f.read_bytes(), table, key, value, name=f.name)
             CF.write_whole(f, out, f.stat().st_mode & 0o777)
         except (OSError, ValueError) as e:
             said.append(f'[{table}] {key} is not written to {f.name}: {e}')

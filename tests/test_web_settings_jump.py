@@ -17,6 +17,7 @@ from pathlib import Path
 from _check import check, eq, report
 
 from agent_runner import config as CF, shot as SH, web as W  # noqa: E402
+from agent_runner import config_settings as CFS
 from _web import fake_repo, in_tmp  # noqa: E402
 from test_web_work_width import snapshot  # noqa: E402
 
@@ -55,7 +56,7 @@ def test_jump_bar(tmp: Path) -> None:
         print('  (no Chromium here: the page test is skipped)')
         return
     repo = fake_repo(tmp)
-    s = CF.settings_snapshot(repo)
+    s = CFS.settings_snapshot(repo)
     html = re.sub(r'<link rel="stylesheet" href="https[^>]*>', '', W.page_html().decode())
     html = html.replace('<head>', '<head>' + STUB.replace('<script>', f'<script data-snap="{esc(snapshot())}" data-set="{esc(s)}">', 1), 1)
     html = html.replace('</body>', DRIVER + '</body>', 1)

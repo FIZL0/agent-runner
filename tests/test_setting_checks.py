@@ -12,6 +12,7 @@ from unittest import mock
 from _check import FAILED, check, eq, git, has
 
 from agent_runner import config as CF, plat, setting_checks as SC, setting_words as W, state as S, ui_model as U
+from agent_runner import config_settings as CFS
 
 os.environ.pop('AGENT_RUNNER_HOME', None)  # it wins over [run] home, which is a folder of this test's own below
 top = Path(tempfile.mkdtemp(prefix='agent-runner-checks-')).resolve()
@@ -227,7 +228,7 @@ BASE = tomllib.loads(TEXT)['run']
 
 
 def edited(key: str, v=None, unset: bool = False) -> str:
-    out = CF.toml_edit(TEXT, 'run', key, v, unset)
+    out = CFS.toml_edit(TEXT, 'run', key, v, unset)
     eq(tomllib.loads(out)['run'].get(key), None if unset else v, f'{key} = {v!r} reads back')
     return out
 
@@ -247,7 +248,7 @@ for key in ('tools', 'join'):
     edited(key, unset=True)
     check('[git]\npush = "origin"' in edited(key, unset=True), 'the tables after it stay')
 wrapped = TEXT.replace('[run', '[agent-runner.run').replace('[[run', '[[agent-runner.run').replace('[git]', '[agent-runner.git]')
-eq(tomllib.loads(CF.toml_edit(wrapped, 'run', 'join', {'z': 'q'}))['agent-runner']['run']['join'], {'z': 'q'}, 'under [agent-runner] too')
+eq(tomllib.loads(CFS.toml_edit(wrapped, 'run', 'join', {'z': 'q'}))['agent-runner']['run']['join'], {'z': 'q'}, 'under [agent-runner] too')
 
 # F575: `settings --device` sets and lists the device file; the run page's /device-settings saves and shows the source
 import contextlib, io, json, threading, urllib.request  # noqa: E401,E402

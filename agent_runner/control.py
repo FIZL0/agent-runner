@@ -852,12 +852,12 @@ OPEN_PHRASES = ('?', 'want me to', 'should i', 'shall i', 'would you like', 'do 
 
 
 def control_cfg() -> dict:
-    """`[run] control_idle` (idle), QUICK_IDLE (quick), TALKED_IDLE (talked), `[run] control_ask` (ask_idle), in
+    """`[run] control_idle` (idle), QUICK_IDLE (quick), TALKED_IDLE (talked), in
     seconds, 0 off (control_idle off turns the quick and talked tiers off too), and OPEN_PHRASES (open)."""
     r = C.run
     idle = duration(r.get('control_idle', '8h'), 28800.0)
     return {'idle': idle, 'quick': QUICK_IDLE if idle else 0.0, 'talked': TALKED_IDLE if idle else 0.0,
-            'ask_idle': duration(r.get('control_ask', '2h'), 7200.0), 'open': list(OPEN_PHRASES)}
+            'open': list(OPEN_PHRASES)}
 
 
 def open_question(text: str, phrases: list[str]) -> str:
@@ -893,7 +893,7 @@ def control_renamed(st: dict, n: int = 0) -> bool:
 
 
 def control_verdict(st: dict, cf: dict, now: float, n: int = 0, one_ask: bool = False) -> tuple[str, str]:
-    """('close' | 'ask' | 'keep', why or the question) for control session `n`'s state `st` (`control_state`).
+    """('close' | 'keep', why) for control session `n`'s state `st` (`control_state`).
     One the person renamed is kept (B41): they named it to keep it. F56, which idle time applies: a session the
     person sent more than one message in, TALKED_IDLE; one opened for one ask (`one_ask`: the runner gave it its first message) that the person
     sent nothing more to and that queued a task, with no open question, QUICK_IDLE; else (or with that
@@ -909,12 +909,11 @@ def control_verdict(st: dict, cf: dict, now: float, n: int = 0, one_ask: bool = 
     talked = st.get('said', 0) > 1 and cf.get('talked')
     if decide_question(st['text']):
         return 'keep', 'it waits on the person: a DECIDE question'  # F706: never closed or filed until they reply
-    offer = open_question(st['text'], cf['open'])
-    if offer or (st['text'] or '').rstrip(' *_`)"\'\n').endswith('?'):
+    if open_question(st['text'], cf['open']) or (st['text'] or '').rstrip(' *_`)"\'\n').endswith('?'):
         return 'keep', 'it waits on the person: an open question'  # F706
     if talked:
         idle, tier = cf['talked'], ' (talked)'
-    elif one_ask and st.get('said', 0) == 1 and st.get('queued') and cf.get('quick') and not offer:
+    elif one_ask and st.get('said', 0) == 1 and st.get('queued') and cf.get('quick'):
         idle, tier = cf['quick'], ' (one ask, queued)'
     else:
         idle, tier = cf['idle'], ''
@@ -1010,7 +1009,7 @@ def close_controls(branch: str = '', force: bool = False, now: float | None = No
     from agent_runner import control_misc, control_ask, control_held, control_unused
     control_ask.fill()  # B809b
     cf = control_cfg()
-    if not (cf['idle'] or cf['ask_idle']) or (not force and time.time() - CONTROL_CLOSE_AT[0] < CONTROL_CLOSE_EVERY):
+    if not (cf['idle']) or (not force and time.time() - CONTROL_CLOSE_AT[0] < CONTROL_CLOSE_EVERY):
         return []
     CONTROL_CLOSE_AT[0] = time.time()
     now = time.time() if now is None else now
@@ -1028,18 +1027,11 @@ def close_controls(branch: str = '', force: bool = False, now: float | None = No
         verdict, why = control_verdict(st, cf, now, n, control_one_ask(n, sid))
         if verdict == 'keep' or control_held.holds(sid):  # B170
             continue
-        link = control_link(st['bridge'])
-        if verdict == 'ask':
-            if not (tid := file_control_ask(n, sid, why, link, branch)):
-                continue  # TODO.md busy: the next look files it
-            log(f'{tid}: filed, control {n} asked "{why}" (DECIDE, under {P.needs_cfg()["heading"]})')
-            note(f'{tid}: filed, an open question of control {n}')
-            why = tid
         plat.terminate(pid)
         pidf.unlink(missing_ok=True)
         control_misc.idle_closed(n, sid, st['at'] or now)  # B859: listed in Quiet until chat_quiet passes
-        log(f'control {n}: closed, ' + (f'its question filed as {why}' if verdict == 'ask' else why) + f' (transcript kept: {control_harness.resume_hint(sid)})')
-        out.append((n, 'asked' if verdict == 'ask' else 'closed', why))
+        log(f'control {n}: closed, {why} (transcript kept: {control_harness.resume_hint(sid)})')
+        out.append((n, 'closed', why))
     return out
 
 

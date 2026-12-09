@@ -16,6 +16,7 @@ from _check import check, eq, git, has, report
 
 from agent_runner import plan_split
 from agent_runner import audit as A, brief, claude_use, config as CF, loop, loop_after, merge, plan as P, runner as R  # noqa: E402
+from agent_runner import config_settings as CFS
 from agent_runner import sched, settings_live, shared_tools, slots, state as S, status  # noqa: E402
 
 AT = [0]
@@ -177,7 +178,7 @@ def test_off(tmp: Path):
         eq((R.C.run['auto_audit'], tick(), A.queue('main')), (False, '', ''), 'off: nothing queued')
     eq([A.every_of(v) for v in (True, {'every': 7}, {}, {'every': 0}, {'every': True}, {'every': 'x'}, False, 'x')],
        [50, 7, 0, 0, 0, 0, 0, 0], 'true is 50')
-    eq((CF.setting_type('run', 'auto_audit'), CF.DEFAULTS['models']['audit']), ('table', 'opus'), 'defaults')
+    eq((CFS.setting_type('run', 'auto_audit'), CF.DEFAULTS['models']['audit']), ('table', 'opus'), 'defaults')
     for bad in ('auto_audit = "yes"', 'audit_tokens = "x"', 'audit_tokens = -1'):
         (repo / 'runner.toml').write_text(f'[run]\n{bad}\n', encoding='utf-8')
         try:
@@ -308,8 +309,8 @@ def test_lenses(tmp: Path):
             said = brief.prompt_for('R7', 1, 1, repo, 'main')
         check(A.LENSES[k] in said, f'{k} in the prompt')
         check(all(A.LENSES[o] not in said for o in A.LENSES if o != k), f'{k} alone')
-    eq(CF.setting_problem('run', 'audit_lenses', ['slop', 'clashes']), '', 'known lenses')
-    has(CF.setting_problem('run', 'audit_lenses', ['vibes']), r'no lens', 'unknown refused')
+    eq(CFS.setting_problem('run', 'audit_lenses', ['slop', 'clashes']), '', 'known lenses')
+    has(CFS.setting_problem('run', 'audit_lenses', ['vibes']), r'no lens', 'unknown refused')
     (repo / 'runner.toml').write_text('[run]\naudit_lenses = ["nope"]\n', encoding='utf-8')
     try:
         CF.Config(repo)

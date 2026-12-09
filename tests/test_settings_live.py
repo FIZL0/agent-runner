@@ -14,7 +14,7 @@ from _check import check, eq, git, report
 
 os.environ.pop('CLAUDE_CODE_SESSION_ID', None)  # not the session running this
 
-from agent_runner import config, control as K, loop as L, runner as R, slots as SL, state as S, settings_live as SV, ui_model as U, watch as WT  # noqa: E402
+from agent_runner import config, config_settings, control as K, loop as L, runner as R, slots as SL, state as S, settings_live as SV, ui_model as U, watch as WT  # noqa: E402
 
 LOGS: list[str] = []
 SV.SETTINGS_STILL = 0.01
@@ -126,8 +126,8 @@ def test_next_run() -> None:
     check(any('waits for the next run' in x and '[run] web_port' in x and 'session_max' not in x for x in LOGS), 'said', LOGS)
     git(d, 'worktree', 'add', '-q', '--detach', str(wt := d.parent / (d.name + '-wt')))
     eq((config.cfg(wt).notes('x'), config.cfg(wt).run['session_max']), (notes, 33), 'the same in a worktree')
-    applies = {f'{t["table"]}.{k["key"]}': k['applies'] for t in config.settings_snapshot(d)['tables'] for k in t['keys']}
-    eq({k for k, v in applies.items() if v == 'next run'}, {f'{t}.{k}' for t, k in config.SETTING_NEXT}, 'applies says so')
+    applies = {f'{t["table"]}.{k["key"]}': k['applies'] for t in config_settings.settings_snapshot(d)['tables'] for k in t['keys']}
+    eq({k for k, v in applies.items() if v == 'next run'}, {f'{t}.{k}' for t, k in config_settings.SETTING_NEXT}, 'applies says so')
     eq(applies['run.slots'], 'now', 'and now for the others')
     config._cfg.cache_clear()
     for bad in ('[run\n', '[run]\ncommand_timeout = "x"\n'):

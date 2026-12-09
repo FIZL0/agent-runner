@@ -16,6 +16,7 @@ from _check import check, eq, git, report
 from _web import fake_repo, in_tmp, post
 
 from agent_runner import config as CF  # noqa: E402
+from agent_runner import config_settings as CFS
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
 from agent_runner import ui_model_actions as UA  # noqa: E402
@@ -224,7 +225,7 @@ def test_bar(tmp: Path) -> None:
         return
     repo, toml, local = project(tmp)
     local.write_text('', encoding='utf-8')
-    (tmp / 'set.json').write_text(json.dumps(CF.settings_snapshot(repo)), encoding='utf-8')
+    (tmp / 'set.json').write_text(json.dumps(CFS.settings_snapshot(repo)), encoding='utf-8')
     (tmp / 'bar.js').write_text(DRIVER, encoding='utf-8')
     r = subprocess.run(['node', str(tmp / 'bar.js'), str(W.PAGE), str(tmp / 'set.json')], capture_output=True, text=True, timeout=60)
     check(r.returncode == 0, 'node changes settings', r.stderr[-1500:])

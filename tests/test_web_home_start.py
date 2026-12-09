@@ -14,6 +14,7 @@ from _check import check, eq, report
 from agent_runner import ui_model as U
 from agent_runner import web as W
 from _webpatch import WP  # noqa: E402
+from agent_runner import config_settings as CFS
 from _web import fake_repo, in_tmp
 
 DRIVER = r"""
@@ -137,8 +138,8 @@ def test_web_open_f454a(tmp: Path) -> None:
            "with Runner Home: Home's page, as before")
     finally:
         srv.stop()
-    check('web_open' in CF.setting_problem('run', 'web_open', 'lan'), 'a bad value is refused')
-    eq(CF.setting_problem('run', 'web_open', 'here'), '', 'here is a value')
+    check('web_open' in CFS.setting_problem('run', 'web_open', 'lan'), 'a bad value is refused')
+    eq(CFS.setting_problem('run', 'web_open', 'here'), '', 'here is a value')
     (tmp / 'proj' / 'runner.local.toml').write_text("[run]\nweb_open = 'lan'\n", encoding='utf-8')
     try:
         CF.Config(tmp / 'proj')

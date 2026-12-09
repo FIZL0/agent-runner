@@ -9,7 +9,7 @@ from pathlib import Path
 
 from _check import FAILED, check, eq, git, has, run
 
-from agent_runner import config, guide
+from agent_runner import config, config_settings, guide
 from agent_runner.config import DEFAULTS, default_docs, settings_reference
 
 ref = settings_reference('agent-runner')
@@ -34,7 +34,7 @@ for table in ('run', 'plan', 'git', 'models'):  # F101: [models] too
 docs = default_docs()
 check(all(docs['run'][k] for k in DEFAULTS['run']), 'every [run] key has a comment to show')
 check(all(docs['plan'][k] for k in DEFAULTS['plan']), 'every [plan] key too')
-has(ref, r'control_ask = "2h"  # quiet this long', 'a key reads as `key = default  # what it does`')
+has(ref, r'control_idle = "8h"  # the run closes control sessions', 'a key reads as `key = default  # what it does`')
 has(ref, r'most keys apply within seconds', 'it says when a change applies')
 has(ref, r'apply on the next run: .*\[run\] web_port', 'and names the keys that wait for the next run')
 has(ref, r'runner\.local\.toml \(this machine only', 'and runner.toml vs runner.local.toml')
@@ -135,7 +135,7 @@ check(harness_model('acme:gpt-x', c.providers) and harness_model('gemini:pro') a
 for role in ('review', 'docs', 'feed', 'control'):
     eq(load(f'[models]\n{role} = "acme:gpt-x"\n\n' + custom).models[role], 'acme:gpt-x',
        f'F406e, F406f: [models] {role} takes any provider')
-    eq(config.setting_check(repo, 'models', role, 'acme:gpt-x'), '', f'and Settings takes it for {role}')
+    eq(config_settings.setting_check(repo, 'models', role, 'acme:gpt-x'), '', f'and Settings takes it for {role}')
 has(refused(lambda: load('[models]\ncode = "ollama:llama3"\n')), r'local = true', 'ollama refused, local off')
 eq(load('[models]\nlocal = true\ncode = "ollama:llama3"\n').models['code'], 'ollama:llama3',
    'with local = true it runs (in the harness loop)')
@@ -163,7 +163,7 @@ for at, words in W._CHOICES.items():
     for v in words:
         val = {'true': True, 'false': False}.get(v, v)
         val = int(v) if v.isdigit() else __import__('json').loads(v) if v.startswith('{') else val
-        eq(config.setting_problem(t, k, val), '', f'{at}: {v} is a value it takes')
+        eq(config_settings.setting_problem(t, k, val), '', f'{at}: {v} is a value it takes')
 print('F681: the groups of concept K43 in order, Basics first; a short hint on each row of the page and Upkeep')
 eq([g[0] for g in W.GROUPS if g[2] == 'page'], ['basics', 'pace', 'checks', 'shipping', 'models', 'chats', 'inbox', 'look'], 'the page groups in order')
 eq([W.name(*at.split('.')) for at in W.WORDS if W.group(*at.split('.')) == 'basics'],
@@ -182,7 +182,7 @@ print('F193: Release by itself shows only while Manage releases is on, and its v
 eq((W.parent('run', 'auto_release'), W.parent('run', 'releases')), ('run.releases', ''), 'it hangs on Manage releases, which always shows')
 for on in (True, False):
     load(f'[run]\nreleases = {str(on).lower()}\nauto_release = {{ every = 10 }}\n')
-    rows = {k['key']: k for t in config.settings_snapshot(repo)['tables'] if t['table'] == 'run' for k in t['keys']}
+    rows = {k['key']: k for t in config_settings.settings_snapshot(repo)['tables'] if t['table'] == 'run' for k in t['keys']}
     eq((rows['releases']['value'], rows['auto_release']['value'], rows['auto_release']['parent']), (on, {'every': 10}, 'run.releases'),
        f'the settings answer with releases {on}')
 
@@ -204,17 +204,17 @@ for text, want in (('', 'open'), ('remote_slots = true\n', 'open'), ('sessions =
     eq(load('[run]\n' + text).run['remote_slots'], want, f'slots in the Claude apps: {text!r}')
 (repo / 'runner.local.toml').write_text('[run]\nremote_slots = true\nmodel = "haiku"\n', encoding='utf-8')
 eq(load('[run]\nsessions = "each"\n').run['remote_slots'], 'always', 'one in each file')
-snap = config.settings_snapshot(repo)
+snap = config_settings.settings_snapshot(repo)
 row = next(k for t in snap['tables'] for k in t['keys'] if k['key'] == 'remote_slots')
 eq((row['value'], row['device'], row['name']), ('always', 'always', 'Slots in the Claude apps'), 'the page shows the same')
-config.save_local_setting(repo, 'models', 'code', unset=True)
+config_settings.save_local_setting(repo, 'models', 'code', unset=True)
 check('model' not in (repo / 'runner.local.toml').read_text(encoding='utf-8'), 'Reset takes the old key out too')
-config.save_local_setting(repo, 'run', 'remote_slots', 'open')
+config_settings.save_local_setting(repo, 'run', 'remote_slots', 'open')
 eq(load('[run]\nsessions = "each"\n').run['remote_slots'], 'open', 'a value set on the page wins over the old keys')
 (repo / 'runner.local.toml').unlink()
 has(refused(lambda: load('[run]\nremote_slots = "yes"\n')), r"must be 'open' or 'always'", 'another value is refused')
 (repo / 'runner.local.toml').write_text('slots = 2\n', encoding='utf-8')
-has(config.settings_snapshot(repo)['unknown'][0]['why'], r'no \[run\] line is above it', 'a limit with no [run] line above it says so')
+has(config_settings.settings_snapshot(repo)['unknown'][0]['why'], r'no \[run\] line is above it', 'a limit with no [run] line above it says so')
 
 print('B764a: a wrong [run] agent is refused, and nothing is written')
 from unittest import mock

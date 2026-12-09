@@ -2191,7 +2191,6 @@ web_https = true          # the run app's https address on Tailscale (see The ru
 silent = false            # phone pushes from those sessions after each one's start push (that one cannot be stopped): true = none, false = Claude Code's usual
 control = true            # the run opens no control session of its own; true: it reopens the ones a shutdown cut off and, with remote, keeps the control server up; false: neither (`agent-runner control` still works)
 control_idle = "8h"       # close idle control sessions (none is protected) once quiet this long, Claude spoke last, its last message does not end on a `DECIDE:` line or an open question (that one stays open until the person replies), and nothing runs in it (a background task or Monitor; the needs-you watch does not count): process ended, controlN.pid removed, transcript kept (`claude --resume <sid>`); false: none closed idle
-control_ask = "2h"        # no longer used: a session whose last message ends on a `DECIDE:` line or an open question stays open until the person replies, and nothing is filed
 auto_upgrade = true       # upgrade by itself when a newer release is out, as `u` does, once no merge runs; the run restarts on it, and a source checkout restarts as soon as its agent_runner code changes, holding new merges meanwhile (false: nothing restarts by itself, not even on an installed version; `u`, `agent-runner upgrade` and Restart the run still do)
 install_skill = true      # keep the `agent-runner guide` skill in ~/.claude/skills and the user-level SessionStart hook (the control brief in a runner repo's main checkout) in Claude Code's user settings, from every agent-runner command, for sessions a person starts; false: neither is written
 rules_pointer = true      # a run adds one line to the rules file (`rules`, else AGENTS.md or CLAUDE.md, never created) pointing every session at the agent-runner skill, committed on its own; never into a file with uncommitted edits or mid-merge; false: never
@@ -2584,7 +2583,6 @@ Renamed or folded in 0.58.0 (the config trim):
 
 - `[run] timeout` is renamed `command_timeout`.
 - `[needs] order` moved to `[run] needs_order`.
-- `[run] control_ask_idle` is renamed `control_ask` (`"2h"`, or false to keep such a session open).
 - `[run] control_close` is folded into `control_idle`: `control_close = false` is read as `control_idle = false`.
 - `[run] batch` is folded into `batch_max`: `batch = false` is read as `batch_max = 1`.
 - `[run] backend` is ignored, with a warning to delete it, and the Pi backend it could name is gone (F106d, see the CHANGELOG):
@@ -2614,8 +2612,9 @@ Removed since 0.58.0:
 
 Removed in 0.58.0 (the config trim):
 
-- `[run] control_file_asks`: an open question is always filed before its session closes; `control_ask = false`
-  keeps such a session open instead.
+- `[run] control_file_asks`: an open question is always filed before its session closes; a chat that waits
+  on the person now stays open (F706).
+- `[run] control_ask` and `[run] control_ask_idle`: no longer used, for the same reason; delete it.
 - `[run] control_ask_kind`, `[run] flaky_kind`, `[run] ci_kind`: a control session's open question is always an
   F task, a flaky test a T task, a red CI run a B task.
 - `[needs] heading` (always "Needs you") and `[needs] ages` (each item always shows its age); with

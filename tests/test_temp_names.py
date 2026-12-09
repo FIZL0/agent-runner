@@ -13,6 +13,7 @@ from unittest import mock
 from _check import check, eq, git, report
 
 from agent_runner import config as CF, home as H, plansync as PS, plat, status as ST, voice as V, web as W
+from agent_runner import config_settings as CFS
 from agent_runner import whole_write as WW
 
 STAMPS = ('2026-11-25T10:00:00+00:00', '2026-11-25T11:00:00+00:00')
@@ -107,8 +108,8 @@ def test_two_writers():
         eq(f.stat().st_mode, mode, 'and keeps its mode')
         fails(f, lambda: PS._write(f, b'three\n'))
 
-        f = CF.local_settings_file(repo)
-        save = lambda key, v: CF.save_local_setting(repo, 'run', key, v)  # noqa: E731
+        f = CFS.local_settings_file(repo)
+        save = lambda key, v: CFS.save_local_setting(repo, 'run', key, v)  # noqa: E731
         save('slots', 2)
         f = f.resolve()
         f.chmod(0o600)
