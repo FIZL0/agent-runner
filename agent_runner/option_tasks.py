@@ -276,6 +276,9 @@ def concept_about(question: str, todo=None, done=None) -> dict | None:
     for r in rows:
         if r['concept'].casefold() in ids:
             return r
+    for r in rows:  # B1059: by its concept page link
+        if _linked(question, r):
+            return r
     for r in rows:
         t = ' '.join(r['title'].split()).casefold()
         if len(t.split()) >= 3 and t in q:
@@ -283,7 +286,16 @@ def concept_about(question: str, todo=None, done=None) -> dict | None:
     return None
 
 
-_PICK = re.compile(r'(?:option\s+)?[a-h]|yes|no|approve|go|go with it|build it')
+_PAGE = re.compile(r'/concept/([\w.-]+)')
+
+
+def _linked(question: str, r: dict) -> bool:
+    """B1059: `question` carries concept `r`'s page link (/concept/<its id or page name>)."""
+    return any(f'/concept/{p}'.casefold() in r['text'].casefold() or p.casefold() == r['concept'].casefold()
+               for p in _PAGE.findall(str(question or '')))
+
+
+_PICK = re.compile(r'(?:option\s+)?[a-h](?:\s*[:—–-]\s.*)?|yes|no|approve|go|go with it|build it')
 
 
 def concept_pick(options) -> bool:
@@ -306,7 +318,7 @@ def concept_asks(chat: str, asks: list, todo=None, done=None, add_note=None, roo
     for a, x in asks:
         r = concept_about(x, todo, done)
         m = re.search(r'\[([^\]]*)\]', x)
-        if r and m and not concept_pick(m.group(1).split(' / ')):
+        if r and m and not _linked(x, r) and not concept_pick(m.group(1).split(' / ')):
             r = None  # B1030: a question of its own, not the concept's pick: filed as its own item
         if not r:
             keep.append((a, x))
@@ -345,5 +357,59 @@ def concept_filing(n: int, have: list, asks: list) -> tuple[list, list]:
         if went and (state.C.plan_external or state.git('status', '--porcelain', '--', rel).stdout.strip()):
             state.commit_plan(f'Plan: {", ".join(went)}, control {n} asked about its concept', rel)
         return [*have, *went], keep
+    finally:
+        state.MERGE.release()
+
+
+
+_FOLLOW = re.compile(r'Control session \d+ asked the person: "(.*?)" Carry on')
+
+
+def concept_followups(todo=None, done=None) -> list[tuple[str, str]]:
+    """B1059: [(follow-up id, concept id)]: the open follow-ups a control session filed for a question about a concept
+    answered since (as `concept_asks` would now let it ride on the concept): that answer settles them."""
+    from agent_runner import plan as P
+    try:
+        todo, done = P.ensure(todo, done)
+        ls = P.lines(todo)
+    except (SystemExit, OSError):
+        return []
+    out = []
+    for l in ls:
+        m, f = P.ITEM.match(l), _FOLLOW.search(l)
+        if not (m and f and not m.group(1) and m.group(2) != 'x'):
+            continue
+        r = concept_about(q := f.group(1), todo, done)
+        b = re.search(r'\[([^\]]*)\]', q)
+        if r and r['answer'] and not r['waits'] and (not b or _linked(q, r) or concept_pick(b.group(1).split(' / '))):
+            out.append((m.group(3).rstrip('.'), r['concept']))
+    return out
+
+
+def settle_followups(todo=None, done=None, commit=None) -> list[str]:
+    """B1059: close the `concept_followups` as settled by their concept's answer; `commit(msg)` commits the plan."""
+    from agent_runner.plan_drop import drop
+    ids = []
+    for tid, k in concept_followups(todo, done):
+        try:
+            drop(tid, f'settled: its question is about concept {k}, answered on its page', todo=todo, done=done, by='')
+            ids.append(tid)
+        except (SystemExit, OSError):
+            continue
+    if ids and commit:
+        commit(f'Plan: {", ".join(ids)} settled by their concept\'s answer')
+    return ids
+
+
+def settle_now() -> list[str]:
+    """B1059: `settle_followups` on the run's plan under the merge lock (busy: the next look tries again)."""
+    from agent_runner import state
+    if not concept_followups() or not state.MERGE.acquire(blocking=False):
+        return []
+    try:
+        rel = state.plan_rel('TODO.md')
+        if not state.C.plan_external and state.git('status', '--porcelain', '--', rel).stdout.strip():
+            return []  # somebody mid-edit: the next look settles them
+        return settle_followups(commit=lambda msg: state.commit_plan(msg, rel, state.plan_rel('DONE.md')))
     finally:
         state.MERGE.release()
