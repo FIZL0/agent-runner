@@ -90,7 +90,10 @@ def test_places(tmp: Path) -> None:
     op('term_close', id=t['id'])
     check(not op('term_open', where='task:F9').get('ok'), 'a task with no worktree is refused')
     eq([o for o in TT.tool_options(['-t', 'fontFamily=mono']) if 'font' in o],
-       ['fontFamily=' + TT.NERD_FONT + 'mono'], 'JetBrains Mono Nerd Font first')
+       ['fontFamily=' + TT.NERD_FONT + 'mono,monospace'], 'JetBrains Mono Nerd Font first')
+    eq([o for o in TT.tool_options(['-t', 'fontFamily=ar-box,Menlo,monospace']) if 'font' in o],
+       ['fontFamily=' + TT.NERD_FONT + 'Menlo,monospace'], 'F711: no ar-box, no quotes, ends in monospace')
+    eq("'" in TT.NERD_FONT or '"' in TT.NERD_FONT, False, 'F711: no quotes reach ttyd')
 
 
 PAGE_STUB = """<script>
@@ -114,6 +117,10 @@ PAGE_DRIVER = r"""<script>
     await termClick({dataset: {tool: 'termopen', where: 'project'}}); await wait();
     const sh = one('#sheet'), r = {top: sh.offsetTop, height: sh.offsetHeight, width: sh.offsetWidth};
     out.rect = [r.top, r.height, r.width, innerHeight]; out.full = r.top <= 1 && r.height >= innerHeight - 2 && r.width >= innerWidth - 2;
+    await wait(600); const p = sh.offsetParent.getBoundingClientRect(), k = one('.termkeys');
+    out.box = [sh.offsetLeft, sh.offsetTop, sh.offsetWidth, sh.offsetHeight, Math.round(p.width), Math.round(p.height)];
+    out.keys = k ? getComputedStyle(k).display : 'none'; out.anim = getComputedStyle(sh).animationName;
+    out.round = getComputedStyle(sh).borderRadius;
     await termClick({dataset: {tool: 'termplaces'}}); await wait();
     out.places = [...document.querySelectorAll('#termplaces button')].map(b => b.textContent);
     await termClick(one('#termplaces [data-where="task:F9"]')); await wait();
@@ -152,14 +159,24 @@ def test_page(tmp: Path) -> None:
     html = html.replace('</body>', PAGE_DRIVER + '</body>', 1)
     f = tmp / 'term.html'
     f.write_text(html, encoding='utf-8')
-    r = subprocess.run([chrome, '--headless', '--no-sandbox', '--disable-gpu', '--window-size=390,844',
-                        f'--user-data-dir={tmp / "chrome"}', '--virtual-time-budget=15000', '--dump-dom', f.as_uri()],
-                       capture_output=True, text=True, encoding='utf-8', timeout=120)
-    m = re.search(r'<pre id="out">(.*?)</pre>', r.stdout, re.S)
-    check(m, 'Chromium runs the page', r.stderr[-800:])
-    if not m:
+    def run(size: str) -> dict:
+        r = subprocess.run([chrome, '--headless', '--no-sandbox', '--disable-gpu', f'--window-size={size}',
+                            f'--user-data-dir={tmp / ("chrome" + size)}', '--virtual-time-budget=15000', '--dump-dom', f.as_uri()],
+                           capture_output=True, text=True, encoding='utf-8', timeout=120)
+        m = re.search(r'<pre id="out">(.*?)</pre>', r.stdout, re.S)
+        check(m, f'Chromium runs the page at {size}', r.stderr[-800:])
+        return json.loads(m.group(1).replace('&quot;', '"').replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&')) if m else {}
+    print('F711: on a desk the terminal is the shared popup, 92% of the app, rounded, grown in; no key bar with a mouse')
+    d = run('1280,800')
+    check('error' not in d, 'to its end on a desk', d.get('error'))
+    x, y, w, h, vw, vh = d.get('box') or [0] * 6
+    check(0 < x < vw * .1 and 0 < y < vh * .1 and vw * .85 < w < vw and vh * .85 < h < vh, 'a large popup with room around it', d.get('box'))
+    eq(d.get('anim'), 'popgrow', 'it grows in as the concept full page does')
+    check(d.get('round') not in ('0px', None), 'rounded', d.get('round'))
+    eq(d.get('keys'), 'none', 'the key bar is hidden where the pointer is a mouse')
+    o = run('390,844')
+    if not o:
         return
-    o = json.loads(m.group(1).replace('&quot;', '"').replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&'))
     check('error' not in o, 'to its end', o.get('error'))
     check(o.get('full'), 'the terminal fills the screen', o.get('rect'))
     eq(o.get('places'), ['Project', 'Home', 'F9'], '+ offers the project, home and each task worktree')

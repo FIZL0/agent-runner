@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the Tools terminal opens as a large popup on a desk (like a concept's full page), draws in a monospaced font, grows from its button, and shows its key bar only on touch (F711)
 - Changed: Work tab no longer shows a Needs you box (it has its own menu) (F714)
 - Fixed: an outcome item under Needs you shows its task's whole title when opened, not one cut at its first sentence (B1053)
 - Fixed: an opened Needs you card shows its description at the text colour, and a tap on its top folds it (B1051)

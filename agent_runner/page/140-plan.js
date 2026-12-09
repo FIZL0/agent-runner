@@ -80,8 +80,14 @@ function conceptDownload(n){  /* F651: the full page's Download icon, left of it
   return `<a class="icon cfdl" href="${esc(tq(n.frame))}" download="${esc(name)}" aria-label="Download the options page" title="Download"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></a>`}
 /* F682: the full page is a modal <dialog> in the browser's top layer, so it covers the whole window over the chat,
    its terminal and the side list, whatever pane draws it. Esc (the dialog's cancel) closes it as its X and backdrop do */
+/* F711 (concept K50 A): one popup for the concept's full page and the Tools terminal: it grows (popgrow) from
+   the point of the press that opened it (POP_AT, set in the click handler), or from its middle */
+let POP_AT=null;
+function popFrom(el){if(!el)return;const p=POP_AT;POP_AT=null;if(!p){el.style.transformOrigin='';return}
+  let x=el.offsetLeft, y=el.offsetTop;const o=el.offsetParent;if(o){const r=o.getBoundingClientRect();x+=r.left;y+=r.top}  // its place without a transform
+  el.style.transformOrigin=`${Math.round(p.x-x)}px ${Math.round(p.y-y)}px`}
 const cfpageClose=()=>{S.framePage=null;render(true)};
 if(typeof document!=='undefined'&&typeof MutationObserver!=='undefined'){
-  new MutationObserver(()=>{for(const d of document.querySelectorAll('dialog.cfpage:not([open])'))try{d.showModal()}catch(_){d.setAttribute('open','')}}).observe(document.documentElement,{childList:true,subtree:true});
+  new MutationObserver(()=>{for(const d of document.querySelectorAll('dialog.cfpage:not([open])')){try{d.showModal()}catch(_){d.setAttribute('open','')}popFrom(d.querySelector('.cfbox'))}}).observe(document.documentElement,{childList:true,subtree:true});
   document.addEventListener('cancel',e=>{if(e.target.matches&&e.target.matches('dialog.cfpage')){e.preventDefault();cfpageClose()}},true);
 }
