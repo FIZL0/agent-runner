@@ -1,7 +1,7 @@
 document.addEventListener('click',async e=>{
   const q=s=>e.target.closest(s);let x;
   if(q('[aria-expanded],#sheet button'))MO.folded=Date.now();  // F189b
-  if(q('[data-framepage],[data-tool=termopen]')){const r=e.target.getBoundingClientRect();POP_AT={x:e.clientX||r.left+r.width/2,y:e.clientY||r.top+r.height/2}}  // F711: the popup grows from here
+  if(q('[data-framepage],[data-tool=termopen]')){const r=e.target.getBoundingClientRect();POP_AT={x:e.detail?e.clientX:r.left+r.width/2,y:e.detail?e.clientY:r.top+r.height/2}}  // F711: the popup grows from here
   if(S.undo&&!q('[data-undo]'))finalDelete();  // F118: any other click makes the delete final
   if(x=q('[data-feedkey]')){feedKey(x.dataset.feedkey);return}  // F114
   if(q('[data-newsrefresh]')){refreshSpin();return}  // F149; B1013: with the pull's spinner

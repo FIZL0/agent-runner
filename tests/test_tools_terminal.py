@@ -120,7 +120,7 @@ PAGE_DRIVER = r"""<script>
     await wait(600); const p = sh.offsetParent.getBoundingClientRect(), k = one('.termkeys');
     out.box = [sh.offsetLeft, sh.offsetTop, sh.offsetWidth, sh.offsetHeight, Math.round(p.width), Math.round(p.height)];
     out.keys = k ? getComputedStyle(k).display : 'none'; out.anim = getComputedStyle(sh).animationName;
-    out.font = getComputedStyle(sh).borderRadius;
+    out.round = getComputedStyle(sh).borderRadius;
     await termClick({dataset: {tool: 'termplaces'}}); await wait();
     out.places = [...document.querySelectorAll('#termplaces button')].map(b => b.textContent);
     await termClick(one('#termplaces [data-where="task:F9"]')); await wait();
@@ -172,7 +172,7 @@ def test_page(tmp: Path) -> None:
     x, y, w, h, vw, vh = d.get('box') or [0] * 6
     check(0 < x < vw * .1 and 0 < y < vh * .1 and vw * .85 < w < vw and vh * .85 < h < vh, 'a large popup with room around it', d.get('box'))
     eq(d.get('anim'), 'popgrow', 'it grows in as the concept full page does')
-    check(d.get('font') not in ('0px', None), 'rounded', d.get('font'))
+    check(d.get('round') not in ('0px', None), 'rounded', d.get('round'))
     eq(d.get('keys'), 'none', 'the key bar is hidden where the pointer is a mouse')
     o = run('390,844')
     if not o:
