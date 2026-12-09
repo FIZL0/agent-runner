@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: F723 confirmed plan add --ui marks UI tasks (no word guessing) (F723)
 - Added: test that a person's reply counts only as the chosen button value (F722)
 - Changed: Done rows show each landed task's one-line result; Needs you keeps an outcome card only when something is left, titled with it, and never offers 'Fix it' where no bug was found (F720)
 - Changed: closed the Needs you view follow-up, already covered by K48 (F703)
