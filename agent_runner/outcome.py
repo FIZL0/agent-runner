@@ -218,6 +218,23 @@ def detail(c, tid: str) -> str:
     return '\n'.join(out)
 
 
+def whole_title(rest: str) -> str:
+    """B1053: a task's line, after its id, whole for the open card: without its ` | ` fields, noisy asides, bold
+    and quote marks, but not cut at a width or its first sentence (a view with one line shortens it itself)."""
+    t = plan_concepts._drop_asides(rest.split(' | ')[0])
+    t = re.sub(r"[*`\"“”‘’]|(?<!\w)'|'(?!\w)", '', t)
+    return re.sub(r' ([,.;:])', r'\1', ' '.join(t.split())).strip(' ,;:—-')
+
+
+def whole_titles(*paths) -> dict[str, str]:
+    """{id: its `whole_title`} from the plan files `paths`; a later file's line wins."""
+    out = {}
+    for f in paths:
+        for _, _, tid, rest, _ in P.iter_tasks(P.lines(f)):
+            out[tid] = whole_title(rest)
+    return out
+
+
 def asks(c=None, all: bool = False) -> list[tuple]:
     """The landed outcome items as Needs you items, in `ready.asks`'s shape, and the one 'Try these by hand' list."""
     c = c or S.C
@@ -227,7 +244,7 @@ def asks(c=None, all: bool = False) -> list[tuple]:
         if not files:
             return []
         from agent_runner.ready import _ticked
-        done, titles = _ticked(c), plan_concepts.titles(c.done, c.todo, width=200)
+        done, titles = _ticked(c), whole_titles(c.done, c.todo)  # B1053: whole, the open card shows it
     except (OSError, SystemExit, AttributeError):
         return []
     out = []
