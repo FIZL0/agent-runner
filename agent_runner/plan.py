@@ -2865,11 +2865,11 @@ def concept_copy_backfill(c, done) -> list[str]:
 
 
 def _p_concept(a, x):
-    """`plan concept "TITLE" --page URL [--files A,B]` (F108): file a concept page shown inline, waiting for an OK."""
+    """`plan concept "TITLE" --page URL [--file PAGE] [--files A,B]` (F108; --file F719): file a concept page shown inline, waiting for an OK."""
     from agent_runner.plan_concepts import concept_shown  # C52: the module imports this one
     words, opts, it = [], {}, iter(a.rest)
     for w in it:
-        if w in ('--page', '--files'):
+        if w in ('--page', '--files', '--file'):
             opts[w[2:]] = next(it, '')
         else:
             words.append(w)
@@ -2882,11 +2882,18 @@ def _p_concept(a, x):
             x.c.notes('concepts', f'{tid}.url').write_text(f'/concept/{tid}\n', encoding='utf-8')
             return f'/concept/{tid}'
     if not title or not (local or re.match(r'https?://\S+$', page)):
-        print(f'{PROG} concept "<what the page shows options for>" --page <the page\'s URL> [--files A,B]',
+        print(f'{PROG} concept "<what the page shows options for>" --page <the page\'s URL> [--file <the page>] [--files A,B]',
               file=sys.stderr)
         return 2
     files = [f for f in re.split(r'[,\s]+', opts.get('files') or '') if f] or None
+    src_file = Path(opts['file']).expanduser() if opts.get('file') else None
+    if src_file and not src_file.is_file():
+        print(f'{PROG} concept: --file {src_file}: no such file', file=sys.stderr)
+        return 2
     kid, bid = concept_shown(title, page, files, todo=x.todo, done=x.done, local=local)
+    if x.c and src_file and not local:  # F719: the session's own copy of the page it published (claude.ai cannot be fetched)
+        x.c.notes('concepts', f'{kid}.html').write_bytes(src_file.read_bytes())
+        x.c.notes('concepts', f'{kid}.url').write_text(page + '\n', encoding='utf-8')
     if x.c and not local:
         concept_copy(x.c, page, kid)  # B882: the copy publish-page kept of this claude.ai page
         concept_copy_backfill(x.c, x.done)
