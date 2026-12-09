@@ -81,6 +81,20 @@ async function devLoad(){
   DV.busy=false;DV.err=err;if(d)DV.d=d;
   render();
 }
+/* B1052: with another device open, the drawer lists that device's projects (its Home's /projects, through /dev/ID/)
+   and its footer names it; this machine's ('local') are H.projects. null: none picked, the drawer is this machine's */
+const DS={id:'',list:null,machine:'',turn:0};
+async function devSideLoad(id){
+  const turn=++DS.turn;let d=null;
+  try{d=await (await fetch(tq(HB+'dev/'+encodeURIComponent(id)+'/projects'))).json()}catch(e){}
+  if(turn!==DS.turn||DS.id!==id)return;
+  DS.list=d&&d.ok?d.projects||[]:[];DS.machine=d&&d.machine||'';render();
+}
+function devSide(){
+  const id=devOn();if(!id||id==='local'||!HB){DS.id='';return null}
+  if(DS.id!==id){DS.id=id;DS.list=null;DS.machine='';devSideLoad(id)}
+  return DS;
+}
 const devListed=()=>(H.devices||[]).find(x=>x.id===H.dev)||{};
 const devName=()=>DV.d&&DV.d.host||devListed().host||'Device';
 const devBackBtn=()=>devOn()?`<button class="icon" data-devback aria-label="Back to Devices" title="Back to Devices">${I.back}</button>`:'';
