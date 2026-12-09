@@ -46,7 +46,7 @@ def need_answers(row: dict) -> list[dict]:
     name; F181b: its pick sheet's easy answers too), Done for a blocked item; [] when only a reply fits."""
     label, said = row.get('label', ''), f'{row.get("ask", "")} {row.get("what", "")}'
     if label == 'DECIDE' and any(isinstance(o, dict) for o in row.get('options') or []):
-        return [{'label': o['name'] + (' (recommended)' if o.get('rec') else ''), 'value': o['name']}
+        return [{'label': o['name'], 'value': o['name'], 'rec': bool(o.get('rec'))}  # F713: the highlight marks it
                 for o in row['options']]
     if row.get('options'):
         names = [str(o) for o in row['options']]
@@ -68,7 +68,7 @@ def need_options(row: dict) -> list[str]:
     """F143: the possible answers to a Needs you row for a chat's first message: its answers, else a pick sheet's
     questions with theirs; [] when only a reply fits."""
     if not row.get('picks') and (answers := row.get('answers') or need_answers(row)):  # F181b: a sheet's are its questions
-        return [a['label'] for a in answers]
+        return [a['label'] + (' (recommended)' if a.get('rec') else '') for a in answers]  # F713: plain text keeps it
     label = row.get('label', '')
     if label == 'DECIDE':
         try:

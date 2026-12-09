@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: Needs you buttons drop the '(recommended)' suffix; the recommended one is highlighted (F713)
 - Fixed: the All projects drawer lists the picked device's projects and names it (B1052)
 - Added: outcome cards under Needs you have 'Fix it' first; it queues a fix task after the task and closes the card (F712)
 ## 0.113.0 (2026-12-09)
