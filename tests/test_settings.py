@@ -34,7 +34,7 @@ for table in ('run', 'plan', 'git', 'models'):  # F101: [models] too
 docs = default_docs()
 check(all(docs['run'][k] for k in DEFAULTS['run']), 'every [run] key has a comment to show')
 check(all(docs['plan'][k] for k in DEFAULTS['plan']), 'every [plan] key too')
-has(ref, r'control_ask = "2h"  # quiet this long', 'a key reads as `key = default  # what it does`')
+has(ref, r'control_idle = "8h"  # the run closes control sessions', 'a key reads as `key = default  # what it does`')
 has(ref, r'most keys apply within seconds', 'it says when a change applies')
 has(ref, r'apply on the next run: .*\[run\] web_port', 'and names the keys that wait for the next run')
 has(ref, r'runner\.local\.toml \(this machine only', 'and runner.toml vs runner.local.toml')

@@ -618,7 +618,7 @@ def test_rename_f129():
         eq(M.cmd_control(['--rename', '4', '  Login   woes ']), 0, 'control --rename 4 NAME')
         eq(typed, [(4, '/rename Login woes')], 'types /rename NAME into it')
         st = {'last': 'claude', 'text': 'Done.', 'at': 1.0, 'running': set(), 'title': '', 'said': 1, 'queued': False}
-        cf = {'idle': 60, 'quick': 60, 'talked': 60, 'ask_idle': 60, 'open': ['?']}
+        cf = {'idle': 60, 'quick': 60, 'talked': 60, 'open': ['?']}
         eq(K.control_verdict(st, cf, 1e9, 4), ('keep', 'renamed by the person'), 'kept, before the title shows too')
         eq(K.control_verdict({**st, 'title': 'Login woes'}, cf, 1e9, 4), ('keep', 'renamed by the person'), 'and after')
         eq(K.control_verdict(st, cf, 1e9, 5)[0], 'close', 'another session still closes')
@@ -1768,7 +1768,7 @@ def test_idle_close_stays_quiet_b859():
             K.C.notes(f'control{n}.title').write_text(f'{K.ROOT.name} · {n} · Pairing broken\n', encoding='utf-8')
         with mock.patch.object(K, 'control_live_numbers', lambda: [5, 6]), \
                 mock.patch.object(K.plat, 'terminate', lambda p: None), \
-                mock.patch.object(K, 'control_cfg', lambda: {'idle': 600, 'ask_idle': 0, 'talked': 0, 'quick': 0,
+                mock.patch.object(K, 'control_cfg', lambda: {'idle': 600, 'talked': 0, 'quick': 0,
                                                              'open': []}):
             eq(sorted(x[0] for x in K.close_controls(force=True, now=now)), [5, 6], 'both closed as idle')
         w.live.clear()
@@ -1795,7 +1795,7 @@ def test_closed_stays_closed_b915():
         w.tick(T0 + 5)
         with mock.patch.object(K, 'control_live_numbers', lambda: [5]), \
                 mock.patch.object(K.plat, 'terminate', lambda p: None), \
-                mock.patch.object(K, 'control_cfg', lambda: {'idle': 600, 'ask_idle': 0, 'talked': 0, 'quick': 0,
+                mock.patch.object(K, 'control_cfg', lambda: {'idle': 600, 'talked': 0, 'quick': 0,
                                                              'open': []}):
             eq([x[0] for x in K.close_controls(force=True, now=now)], [5], 'c5 closed as idle')
         w.live.clear()

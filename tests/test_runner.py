@@ -6332,7 +6332,7 @@ def test_close_idle_controls(repo: Path):
              _call('Monitor', {'command': f'{R.C.command} since --follow --needs-you', 'timeout_ms': 1800000},
                    'u3', 10 * 60), _result('u3', 'Monitor started (task mw2, expires in 30m)', 10 * 60)]
     cf, now = R.control_cfg(), time.time()
-    eq((cf['idle'], cf['ask_idle']), (28800.0, 7200.0), 'F706 defaults: control_idle 8h, control_ask 2h')
+    eq(cf['idle'], 28800.0, 'F706 defaults: control_idle 8h')
     for name, rows, want in (('done', done, 'close'), ('question', ask, 'keep'), ('young question', ask_young, 'keep'),
                              ('F706: DECIDE past every idle time', ask_old, 'keep'),
                              ('F706: open question past every idle time', offer_old, 'keep'),
@@ -6345,7 +6345,7 @@ def test_close_idle_controls(repo: Path):
        'F706: a DECIDE chat is kept, not filed')
     eq(R.control_verdict(R.control_state(offer), cf, now), ('keep', 'it waits on the person: an open question'),
        'F706: an open question keeps the chat')
-    for c in ({**cf, 'talked': 0.0}, {**cf, 'ask_idle': 1.0}, {**cf, 'quick': 1.0, 'talked': 1.0, 'idle': 1.0}):
+    for c in ({**cf, 'talked': 0.0}, {**cf, 'quick': 1.0, 'talked': 1.0, 'idle': 1.0}):
         eq(R.control_verdict(R.control_state(ask_old), c, now)[0], 'keep', 'F706: a DECIDE chat kept under every idle time')
         eq(R.control_verdict(R.control_state(offer_old), c, now)[0], 'keep', 'F706: a question chat kept under every idle time')
     for text, want in (('Queued F48.\nSay "do F48 here" to start it now.', ''),
@@ -6383,18 +6383,17 @@ def test_close_idle_controls(repo: Path):
               and all((notes / f'control{n}.pid').exists() for n in (4, 5, 6)),
               'their pid files removed; person last, recent and busy ones kept')
         ended.clear()
-        with mock.patch.dict(R.C.run, {'control_idle': False, 'control_ask': False}):
-            eq(R.close_controls(force=True), [], 'C14: control_idle and control_ask false close nothing')
+        with mock.patch.dict(R.C.run, {'control_idle': False}):
+            eq(R.close_controls(force=True), [], 'C14: control_idle false closes nothing')
         (notes / 'control2.pid').write_text('9002 s2', encoding='utf-8')
         (notes / 'control3.pid').write_text('9003 s3', encoding='utf-8')
         with mock.patch.dict(R.C.run, {'control_idle': False}):
             filed.clear()
             eq(R.close_controls(force=True), [], 'C14: control_idle = false closes no idle session; F706: nor files a question')
-        with mock.patch.dict(R.C.run, {'control_ask': False}):
-            (notes / 'control3.pid').write_text('9003 s3', encoding='utf-8')
-            filed.clear()
-            eq((R.close_controls(force=True), filed), ([(2, 'closed', 'idle 509 min')], []),
-               'F706: a session waiting on its question stays open whatever control_ask is, filing nothing')
+        (notes / 'control3.pid').write_text('9003 s3', encoding='utf-8')
+        filed.clear()
+        eq((R.close_controls(force=True), filed), ([(2, 'closed', 'idle 509 min')], []),
+           'F706: a session waiting on its question stays open, filing nothing')
         (notes / 'control2.pid').unlink(missing_ok=True)
     for n in range(1, 7):
         (notes / f'control{n}.pid').unlink(missing_ok=True)
@@ -6465,7 +6464,7 @@ def test_close_control_tiers(repo: Path):
     eq(v(talked(23 * H))[0], 'keep', 'talked: open at 23 h')
     eq(v(talked(24 * H)), ('close', 'idle 1440 min (talked)'), 'talked: closed at 24 h')
     for ago in (2 * H, 30 * H, 100 * H):
-        for c in (cf, {**cf, 'talked': 0.0}, {**cf, 'ask_idle': 0.0}):
+        for c in (cf, {**cf, 'talked': 0.0}):
             eq(v(talked(ago, 'Done.\nDECIDE: Should I also drop T9?'), c=c), ('keep', 'it waits on the person: a DECIDE question'),
                f'F706: talked, DECIDE question: kept at {ago // H} h, never filed')
             eq(v(talked(ago, 'Done. Should I also drop T9?'), c=c)[0], 'keep', f'F706: talked, open question: kept at {ago // H} h')
@@ -8153,14 +8152,14 @@ def test_config_trim_c14(tmp: Path):
     def said(c: Config, what: str) -> bool:
         return any(what in w for w in c.warnings)
 
-    gone = ('backend', 'batch', 'control_close', 'control_ask_idle', 'control_file_asks', 'control_ask_kind',
+    gone = ('backend', 'batch', 'control_close', 'control_ask', 'control_ask_idle', 'control_file_asks', 'control_ask_kind',
             'flaky_kind', 'ci_kind', 'timeout')
     check(not set(gone) & set(DEFAULTS['run']) and 'needs' not in DEFAULTS, 'none of them is a setting any more')
-    check({'command_timeout', 'control_ask', 'control_idle', 'needs_order', 'batch_max'} <= set(DEFAULTS['run']),
+    check({'command_timeout', 'control_idle', 'needs_order', 'batch_max'} <= set(DEFAULTS['run']),
           'their new keys are')
     c = load('')
-    eq((c.run['command_timeout'], c.run['control_idle'], c.run['control_ask'], c.run['needs_order'],
-        c.run['batch_max'], c.run['slot_env'], c.warnings), (3600, '8h', '2h', 'newest', 16, [], []),
+    eq((c.run['command_timeout'], c.run['control_idle'], c.run['needs_order'],
+        c.run['batch_max'], c.run['slot_env'], c.warnings), (3600, '8h', 'newest', 16, [], []),
        'defaults, and no warning')
     # renamed: the old name warns and its value goes to the new key
     c = load('[run]\ntimeout = 99\n')
@@ -8170,9 +8169,7 @@ def test_config_trim_c14(tmp: Path):
     c = load('[run]\ntimeout = 99\ncommand_timeout = 7\n')
     eq(c.run['command_timeout'], 7, 'a file setting both: the new name wins')
     c = load('[run]\ncontrol_ask_idle = "30m"\n')
-    eq(c.run['control_ask'], '30m', '(7) control_ask_idle maps to control_ask')
-    check(said(c, '[run] control_ask_idle is gone, folded into [run] control_ask'), 'and warns', c.warnings)
-    eq(load('[run]\ncontrol_ask_idle = 0\n').run['control_ask'], False, 'control_ask_idle = 0 (off) is control_ask = false')
+    check('control_ask' not in c.run and said(c, '[run] control_ask_idle'), 'control_ask_idle is dropped with a warning', c.warnings)
     c = load('[needs]\norder = "newest"\n')
     eq(c.run['needs_order'], 'newest', '(8) [needs] order maps to [run] needs_order')
     check(said(c, '[needs] order is gone, folded into [run] needs_order'), 'and warns', c.warnings)
