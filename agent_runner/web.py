@@ -83,6 +83,7 @@ from agent_runner import speech_install  # F521
 from agent_runner import passkey  # F528
 from agent_runner import access  # F525a
 from agent_runner import embed  # F631
+from agent_runner import web_lab  # F709
 from agent_runner import web_goal  # noqa: F401  F606b: goal_new and goal_list join U.ACTIONS
 from agent_runner import web_review  # noqa: F401  F444c: pitch_ask and pitch_better join U.ACTIONS
 
@@ -182,6 +183,8 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith('/t/'):
             return self.session(path)
         if embed.route(self, 'GET', path):  # F631: its own keys; connect asks the page's key itself
+            return
+        if web_lab.route(self, 'GET', path):  # F709: the token, or the lab's cookie
             return
         if path == '/passkey/signin':  # F528: before the token check, as it is how one gets the token
             return self.send(200, json.dumps(self.server.passkeys().signin_options(self.rp_id())))
@@ -316,6 +319,8 @@ class Handler(BaseHTTPRequestHandler):
         if urlsplit(self.path).path in ('/passkey/signin', '/passkey/register'):  # F528
             return self.passkey(urlsplit(self.path).path)
         if embed.route(self, 'POST', urlsplit(self.path).path):  # F631
+            return
+        if web_lab.route(self, 'POST', urlsplit(self.path).path):  # F709
             return
         if not self.allowed():
             self.unread()
