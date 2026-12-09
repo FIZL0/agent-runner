@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: selecting words with a mouse in a session works the same at the latest output as scrolled back (same highlight, drag, double click, Ctrl+C) (B1057)
 - Added: the run page's status lines show a pause over 30 min and the run-alone hold, like agent-runner status (F717)
 - Added: agent-runner status shows a pause older than 30 min and a run-alone hold (F716)
 - Fixed: the 'Tried them all' button on the 'Try these by hand' card now closes it (B1055)
