@@ -42,7 +42,7 @@ def _signal(pid: int, sig) -> bool:
 
 def own_key(keys: list[str]) -> list[str]:
     """B1054: `p on` becomes `p on <the pids above this command>`, so the run never stops the session that paused it."""
-    return [f'p on {pids}' if k == 'p on' and (pids := caller()) else k for k in keys]
+    return [f'{k} {pids}' if k in ('p on', 'p alone') and (pids := caller()) else k for k in keys]
 
 
 def freeze(procs: dict) -> list[int]:
@@ -81,3 +81,59 @@ def thaw(procs: dict | None = None) -> list[int]:
     FROZEN.clear()
     KEEP.clear()
     return done
+
+
+# F715: a task can ask to run alone: the other sessions are held (as with pause), its own keeps going, and the hold
+# ends by itself once that session ends. A pause older than STALE seconds is flagged once in the log and in STATE.
+ALONE = [False]
+SINCE: list[float | None] = [None]
+STALE = 30 * 60
+_STALE_SAID = [False]
+
+
+def started(now: float, alone: bool = False) -> None:
+    """The run was just paused (alone: by a task that asked to run alone)."""
+    SINCE[0], ALONE[0], _STALE_SAID[0] = now, alone, False
+
+
+def let_go() -> list[int]:
+    """F715: continue the stopped process groups now in KEEP (a task that asks to run alone while already held)."""
+    done = sorted(FROZEN & KEEP)
+    for pid in done:
+        _signal(pid, signal.SIGCONT)
+        FROZEN.discard(pid)
+    return done
+
+
+def ended() -> None:
+    SINCE[0], ALONE[0], _STALE_SAID[0] = None, False, False
+
+
+def _up(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+        return True
+    except PermissionError:
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def alone_over(procs: dict) -> bool:
+    """True when a run-alone hold has no session of its own left: none of the run's sessions it kept is still up."""
+    if not ALONE[0]:
+        return False
+    return not any(p[0] in KEEP and _up(p[0]) for p in procs.values())
+
+
+def stale(now: float) -> str:
+    """Once per pause, a line when it has lasted over STALE seconds ('' otherwise)."""
+    if SINCE[0] is None or _STALE_SAID[0] or now - SINCE[0] < STALE:
+        return ''
+    _STALE_SAID[0] = True
+    return (f'paused for {int((now - SINCE[0]) // 60)} min: everything is still held; p (or `pause --off`) goes on, '
+            'and a task that needs the run to itself can send `agent-runner key "p alone"` instead')
+
+
+def paused_since() -> float | None:
+    return SINCE[0]
