@@ -214,8 +214,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/goals':  # F606b: Home's Goals list, read without an action
             return self.send(200, json.dumps(web_goal.goal_list(), ensure_ascii=False))
         if path == '/https-offer':  # F671: the quiet Tailscale note, only while there is no https link
-            from agent_runner.https_offer import offer
-            return self.send(200, json.dumps(offer(self.server.server_address[1])))
+            from agent_runner.https_offer_actions import offer_actions  # B1047b: with its action
+            return self.send(200, json.dumps(offer_actions(self.server.server_address[1])))
         if path == '/snapshot':
             return self.send(200, self.server.snaps.get())
         if path == '/events':
@@ -320,6 +320,9 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed():
             self.unread()
             return self.refuse()
+        if urlsplit(self.path).path == '/https-offer/on':  # B1047b: Turn on https
+            from agent_runner.https_offer_actions import turn_on
+            return self.send(200, json.dumps(turn_on(self.server.server_address[1])))
         if urlsplit(self.path).path == '/access':  # F525a: set the sign-in mode; with the key only
             return self.access_set()
         if urlsplit(self.path).path == '/upload':

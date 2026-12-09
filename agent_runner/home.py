@@ -787,8 +787,11 @@ class HomeHandler(BaseHTTPRequestHandler):
         if trusted_route(self, method, path):  # F693
             return
         if method == 'GET' and path == '/https-offer':  # F671
-            from agent_runner.https_offer import HOW_HOME, offer
-            return self.send(200, offer(load_registry()['port'], how=HOW_HOME))
+            from agent_runner.https_offer_actions import offer_actions  # B1047b: with its action
+            return self.send(200, offer_actions(load_registry()['port']))
+        if method == 'POST' and path == '/https-offer/on':  # B1047b: Turn on https
+            from agent_runner.https_offer_actions import turn_on
+            return self.send(200, turn_on(load_registry()['port']))
         if method == 'GET' and (png := home_screen.icon_at(path)):
             return self.send(200, png, 'image/png')
         if method == 'GET' and path in ('/', '/index.html'):
