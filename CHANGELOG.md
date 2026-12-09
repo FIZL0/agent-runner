@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a control session's question about a concept (labelled options, or its page link) no longer files a second Needs you item, and an answered concept closes such leftovers (B1059)
 - Changed: F723 confirmed plan add --ui marks UI tasks (no word guessing) (F723)
 ## 0.115.0 (2026-12-09)
 

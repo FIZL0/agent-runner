@@ -1,0 +1,13 @@
+a closed session whose last question names an answered concept files nothing
+  FAIL rides on the concept by its id: [('a', "How should agent-runner's Needs you view work, instead of the wide-screen list and detail? (K48) [A: tap a card to expand it, as before / B: expand, and concept pages show inside the card (recommended) / C: B with two columns of cards on wide screens] https://x.test/p/agent-runner/concept/chat1814aef45?t=tok")] []
+         
+  FAIL and by its concept page link alone: [('a', "How should agent-runner's Needs you view work, instead of the wide-screen list and detail? [A: tap a card to expand it, as before / B: expand, and concept pages show inside the card (recommended) / C: B with two columns of cards on wide screens] https://x.test/p/agent-runner/concept/chat1814aef45?t=tok")] []
+         
+  ok   a question of its own about the concept is still filed (B1030)
+answering the concept settles an open follow-up that asks it
+Traceback (most recent call last):
+  File "/home/rycs/runs/agent-runner/s2/tests/test_control_ask.py", line 48, in <module>
+    check(O.concept_followups(todo, done) == ['F703'], 'the follow-up is found')
+          ^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'agent_runner.option_tasks' has no attribute 'concept_followups'
+  ok   the real ~/.claude.json gained no trust entry from this suite
