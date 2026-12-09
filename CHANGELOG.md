@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: concept and published pages keep their local screenshots, inlined as data: URIs, on the run page and claude.ai (B1060)
 - Changed: F723 confirmed plan add --ui marks UI tasks (no word guessing) (F723)
 ## 0.115.0 (2026-12-09)
 
