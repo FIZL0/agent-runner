@@ -128,18 +128,20 @@ def test_need_detail_f162(tmp: Path) -> None:
     for odd in ('', 'x', '  a; b  ', 'Pick: 1) a 2) b', 'Read (a; b: c', 'See https://x.y/z: ok. e.g. This one; then\nthat', '`a; b` then c'):
         eq(''.join(p for _, p in N.split_ask(odd)), odd, f'joined back: {odd!r}')
     b = got['B160']
-    eq((b['said'], b['where'], b['summary']), ('Check this', 'iPhone, Safari', 'Reload, open a chat, tap the message box'), 'the card')
-    eq(b['steps'], ['Reload, open a chat, tap the message box', 'Close the keyboard', 'Same in Talk, Home, Settings and a sheet.'], 'B160: the steps')
+    # F721: no device and no steps are guessed from the words: they stay as written, in the lead
+    eq((b['said'], b['where'], b['summary']), ('Check this', '', 'On an iPhone in Safari, after this lands and the run restarts'), 'the card')
+    eq(b['steps'], [], 'B160: no steps guessed')
     eq(b['expect'], ['The header stays and the box rides up with no grey band.', 'It glides back.'], 'B160: what to see')
-    eq(b['lead'], ['On an iPhone in Safari, after this lands and the run restarts'], 'B160: where and when')
+    eq(b['lead'], ['On an iPhone in Safari, after this lands and the run restarts', 'Reload, open a chat, tap the message box',
+                   'Close the keyboard', 'Same in Talk, Home, Settings and a sheet.'], 'B160: the words as written')
     check('Chat and Home were already seen working on the iPhone 15 Pro' in b['notes'], 'B160: the rest is kept', b['notes'])
     eq((len(got['F154']['steps']), got['F154']['expect'], got['F154']['where']),
-       (2, ['Taps still open rows, and holding a chat row still drags it'], 'iPhone'), 'F154')
-    eq((got['F106h']['said'], len(got['F106h']['steps']), got['F106h']['expect']), ('Do this', 1, []), 'F106h: code after a colon is the same step')
-    check('`run login copilot`' in got['F106h']['steps'][0], 'and it is kept', got['F106h'])
+       (0, ['Taps still open rows, and holding a chat row still drags it'], ''), 'F154')
+    eq((got['F106h']['said'], len(got['F106h']['steps']), len(got['F106h']['lead']), got['F106h']['expect']), ('Do this', 0, 1, []), 'F106h: code after a colon is the same piece')
+    check('`run login copilot`' in got['F106h']['lead'][0], 'and it is kept', got['F106h'])
     eq((got['B163']['said'], got['B163']['steps']), ('Stuck', ['Waits for its Windows run']), 'B163')
-    eq((len(got['B177']['steps']), len(got['B177']['expect'])), (3, 1), 'B177: then is a step, the colon what to see')
-    eq((len(got['R6']['steps']), got['R6']['expect']), (3, ['Is the run still going?']), 'R6: (1) and (2)')
+    eq((len(got['B177']['steps']), len(got['B177']['lead']), len(got['B177']['expect'])), (0, 3, 1), 'B177: then is a piece, the colon what to see')
+    eq((len(got['R6']['steps']), len(got['R6']['lead']), got['R6']['expect']), (0, 4, ['Is the run still going?']), 'R6: its when, (1) and (2)')
     eq(N.detail('DECIDE', 'F1', 'Which look: Full, Small?', '', '')['question'], 'Which look: Full, Small?', 'a question is one piece')
     for ask in ('Stuck: 1) do this. 2) do that', 'Stuck: (1) do this. (2) do that', 'Stuck: 1. do this. 2. do that - reply with what to do'):  # B797
         eq(''.join(p for _, p in N.split_ask(ask, False)), ask, f'joined back: {ask!r}')
@@ -240,7 +242,7 @@ def test_decide_question_b223a(tmp: Path) -> None:
     for label in ('CONFIRM', 'BLOCKED'):
         d = row('Open Home; tap Undo: the list returns', label)['detail']
         eq((d['steps'], d['expect'], d['lead'], d['question'], d['summary']),
-           (['Open Home', 'Tap Undo'], ['The list returns'], [], '', 'Open Home'), f'{label}: unchanged')
+           ([], ['The list returns'], ['Open Home', 'Tap Undo'], '', 'Open Home'), f'{label}: the words stay as written (F721)')
 
 
 def test_whole_b793b(tmp: Path) -> None:
@@ -259,7 +261,7 @@ def test_whole_b793b(tmp: Path) -> None:
             check(len(row['ask_short']) <= U.ASK_SHORT, f'{label}: ask_short is cut', row['ask_short'])
         if label in ('CONFIRM', 'BLOCKED'):
             d = U.needs_rows([(label, 'D9', '', f'1) {step}. 2) {step}', '', title, False)], NOW)[0][0]['detail']
-            eq((d['summary'], d['steps']), (step + '.', [step + '.', step]), f'{label}: two long steps, each whole')
+            eq((d['summary'], d['steps'], d['lead']), (step + '.', [], [step + '.', step]), f'{label}: two long pieces, each whole')
 
 
 def test_old_script_c37a(tmp: Path) -> None:
@@ -277,7 +279,7 @@ def test_old_script_c37a(tmp: Path) -> None:
     eq([m.get('link') for m in d['step_more']], [None, 'https://example.com/keys', 'https://example.com/help', None], 'its links')
     check(not mark.exists(), 'nothing ran')
     check(not any('cmd' in m for m in d['step_more']), 'no run line')
-    eq(N.detail('CONFIRM', 'D3', 'Check it', 'T', '')['steps'], ['Check it'], 'only a BLOCKED item reads it')
+    eq(N.detail('CONFIRM', 'D3', 'Check it', 'T', '')['steps'], [], 'only a BLOCKED item reads it')
 
 
 def test_part_of_part_b199(tmp: Path) -> None:

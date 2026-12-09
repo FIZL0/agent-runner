@@ -42,8 +42,6 @@ STILL = re.compile(r'(?:an?|your|this|that|these|those|every|some)\b|[\w-]+ (?:i
 NOTE = re.compile(r'(?:then the|findings|notes are|evidence|details are)\b|[^:;]*\b(?:was|were|is|are) already\b', re.I)
 HINT = re.compile(r'\s+- (?:reply\b|this clears\b)')
 THEN = re.compile(r'(?:and\s+)?then,?\s', re.I)
-PLACE = re.compile(r'\b(?:on|in|with|using)\s+(?:\w+\s+){0,2}?(iPhone(?: \d+(?: Pro)?(?: Max)?)?|iPad|Android|phone|Mac|'
-                   r'Windows|Linux|Safari|Chrome|Firefox|Edge|terminal)\b', re.I)
 NAMED = re.compile(r'(?:^|[\s(\'"`/])uploads/([\w.@+-]+\.(?:png|jpe?g|gif|webp))(?![\w/])', re.I)
 
 
@@ -152,16 +150,6 @@ def shown(piece: str) -> str:
     s = re.sub(r'^(?:and\s+)?then,?\s+(?=\S)', '', s, flags=re.I)
     s = re.sub(r'(?:,?\s+and|[\s,;:]+)$', '', s)
     return s[:1].upper() + s[1:]
-
-
-def place(ask: str) -> str:
-    """The device or place the ask's start names ('iPhone, Safari'); '' for none."""
-    out: list[str] = []
-    for m in PLACE.finditer(ask[:160]):
-        w = m[1]
-        if not any(w.lower() in x.lower() or x.lower() in w.lower() for x in out):
-            out.append(w)
-    return ', '.join(out[:2])
 
 
 def shot_file(src: str) -> Path | None:
@@ -643,8 +631,12 @@ def detail(label: str, tid: str, ask: str, title: str, text: str) -> dict:
     old = old_script_steps(tid) if label == 'BLOCKED' and not d.get('steps') else ([], [])
     if old[0]:
         d = {**d, 'steps': old[0], 'step_more': old[1]}
-    steps, expect = d.get('steps') or of('do'), d.get('expect') or ([] if d.get('steps') else of('see'))
-    summary, lead = d.get('summary') or (steps or expect or [ask])[0], [] if d.get('steps') else of('lead')
+    # F721: the steps and the device come only from the ask's fields (its ask file); the words the agent wrote stay
+    # as written (lead), never read as numbered steps or a device name
+    asked = label in ('CONFIRM', 'BLOCKED')  # F721: an ask command's; a STUCK note keeps its numbered steps
+    steps, expect = d.get('steps') or ([] if asked else of('do')), d.get('expect') or ([] if d.get('steps') else of('see'))
+    lead = [] if d.get('steps') else of('lead') + (of('do') if asked else [])
+    summary = d.get('summary') or (steps or lead or expect or [ask])[0]
     notes, question = of('note'), ''
     if label == 'DECIDE':
         question, lead, notes = decide_words(ask, d.get('summary') or '')
@@ -653,8 +645,8 @@ def detail(label: str, tid: str, ask: str, title: str, text: str) -> dict:
     why: list[str] = []
     if label == 'BLOCKED' and not d.get('steps'):
         w = blocked_words(ask)
-        why, lead, steps, expect, notes = w['why'], w['lead'], w['steps'], d.get('expect') or w['expect'], w['notes']
-        summary = d.get('summary') or (steps or why or expect or [ask])[0]
+        why, lead, steps, expect, notes = w['why'], w['lead'] + w['steps'], [], d.get('expect') or w['expect'], w['notes']
+        summary = d.get('summary') or (lead or why or expect or [ask])[0]
     shots = d.get('shots') or []
     if label == 'OUTCOME' and S.C:  # B941: the agent's line, its answers as choices
         from agent_runner import outcome
@@ -665,7 +657,7 @@ def detail(label: str, tid: str, ask: str, title: str, text: str) -> dict:
             lead = [card['summary']] if card['said'] and card['summary'] else []
     shots = shots + [s for s in named_shots(text) if s['path'] not in {x['path'] for x in shots}]
     return {'said': SAID.get(label, label), 'title': plan_concepts.short_title(title, sys.maxsize) if title else tid,
-            'where': d.get('where') or place(ask), 'summary': summary, 'question': question,
+            'where': d.get('where') or '', 'summary': summary, 'question': question,
             'why': why, 'lead': lead, 'steps': steps, 'expect': expect, 'notes': notes,
             'text': d.get('text') or '', 'session': d.get('session') or '', 'project': d.get('project') or '',
             'shots': shots, 'step_more': d.get('step_more') or [],

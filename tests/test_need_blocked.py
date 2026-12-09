@@ -50,7 +50,9 @@ REAL = [  # real asks, from the plan and its history: (ask, why, steps, notes wi
 def blocked(ask: str) -> dict:
     ask = P.plain_ask('BLOCKED', ask, '')
     eq(''.join(t for _, t in N.blocked_pieces(ask)), ask, f'the pieces joined are the ask: {ask[:40]!r}')
-    return N.detail('BLOCKED', 'R17', ask, 'A task', '')
+    d = N.detail('BLOCKED', 'R17', ask, 'A task', '')
+    eq(d['steps'], [], f'F721: no steps guessed from the words: {ask[:40]!r}')
+    return {**d, 'steps': d['lead']}  # F721: what was read as steps is now shown as written, in the lead
 
 
 def test_r17(tmp: Path) -> None:
