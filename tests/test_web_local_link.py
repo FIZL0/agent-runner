@@ -18,6 +18,7 @@ from agent_runner import home as H
 from agent_runner import page_only as P
 from agent_runner import state as S
 from agent_runner import web as W
+from _webpatch import WP  # noqa: E402
 
 OWN = ['http://box:8770/?t=TK', 'http://10.0.0.5:8770/?t=TK']
 HERE = 'http://localhost:8770/?t=TK'
@@ -38,23 +39,23 @@ def test_listed(tmp: Path) -> None:
     eq(W.shown_links([], OWN, NONE), [*OWN, HERE], 'no Tailscale: listed, last')
     eq(W.shown_links([], OWN, TAIL), [HTTPS, *OWN, HERE], 'Tailscale: https first, localhost still listed')
     eq(W.shown_links([], [], NONE), [], 'nothing to open: nothing listed')
-    with mock.patch.object(W, 'run_trusted', lambda: ['10.0.0.0/24']):
+    with WP(W, 'run_trusted', lambda: ['10.0.0.0/24']):
         eq(W.shown_links([], OWN[1:], NONE), ['http://10.0.0.5:8770/', HERE], 'a trusted network: localhost keeps its key')
     W.url_file().parent.mkdir(parents=True, exist_ok=True)
     W.url_file().write_text('\n'.join(OWN) + '\n', encoding='utf-8')
     with mock.patch.object(S, 'run_up', return_value=True):
         for look, want in ((NONE, f'{OWN[0]} (or {OWN[1]} or {HERE})'), (TAIL, f'{HTTPS} (or {OWN[0]} or {HERE})')):
-            with mock.patch.object(W, 'tailscale_https_urls', look):
+            with WP(W, 'tailscale_https_urls', look):
                 eq(W.page_line(lambda: []), f'run page: {want}', 'status has it')
 
 
 def started(site: list[str], home: int):
     """(the server, what the run log said) of a run's start on a free port."""
     log: list[str] = []
-    with mock.patch.dict(os.environ, {'AGENT_RUNNER_NO_WEB': ''}), mock.patch.object(W, 'lan_ip', lambda: ''), \
+    with mock.patch.dict(os.environ, {'AGENT_RUNNER_NO_WEB': ''}), WP(W, 'lan_ip', lambda: ''), \
             mock.patch.dict(S.C.run, {'web': True, 'web_port': 0, 'web_https': False}), \
-            mock.patch.object(W, 'home_port', lambda: home), mock.patch.object(W, 'site_urls', lambda *a, **k: list(site)), \
-            mock.patch.object(W, 'tailscale_https_urls', NONE), mock.patch.object(S, 'log', log.append):
+            mock.patch.object(W, 'home_port', lambda: home), WP(W, 'site_urls', lambda *a, **k: list(site)), \
+            WP(W, 'tailscale_https_urls', NONE), mock.patch.object(S, 'log', log.append):
         return W.start_web(), log
 
 
@@ -82,9 +83,9 @@ def test_behind_home(tmp: Path) -> None:
         check(srv.private(), 'only Home opens its port')
         said = ' '.join(log)
         check(SITE_HERE in said and port not in said, "the log has Home's localhost link, not the run's port", log)
-        with mock.patch.object(S, 'run_up', return_value=True), mock.patch.object(W, 'tailscale_https_urls', NONE):
+        with mock.patch.object(S, 'run_up', return_value=True), WP(W, 'tailscale_https_urls', NONE):
             eq(W.page_line(lambda: SITE), f'run page: {SITE[0]} (or {SITE_HERE})', 'and so has status')
-            with mock.patch.object(W, 'closed_line', lambda: 'Home is down'):
+            with WP(W, 'closed_line', lambda: 'Home is down'):
                 eq(W.page_line(lambda: []), 'run page: Home is down', 'Home down: no localhost link to its port')
     finally:
         srv.stop()
@@ -147,13 +148,13 @@ def test_page_only(tmp: Path) -> None:
     root, opened = fake_repo(tmp), []
     opener = lambda u: opened.append(u) or 'opened'  # noqa: E731
     with mock.patch.object(P, 'start', lambda r: ''), mock.patch.object(P, 'serving', lambda r=None: True), \
-            mock.patch.object(P, 'urls', lambda r=None: OWN), mock.patch.object(W, 'site_urls', lambda *a, **k: []), \
-            mock.patch.object(W, 'tailscale_https_urls', TAIL):
+            mock.patch.object(P, 'urls', lambda r=None: OWN), WP(W, 'site_urls', lambda *a, **k: []), \
+            WP(W, 'tailscale_https_urls', TAIL):
         eq(P.open_page(root, opener), ('opened', HTTPS), 'no run up: the launcher shows the https link')
-        with mock.patch.object(W, 'site_urls', lambda *a, **k: SITE):
+        with WP(W, 'site_urls', lambda *a, **k: SITE):
             eq(P.open_page(root, opener)[0], 'opened', 'and through Home')
-        with mock.patch.object(W, 'run_trusted', lambda: ['10.0.0.0/24']), mock.patch.object(P, 'urls', lambda r=None: OWN[1:]), \
-                mock.patch.object(W, 'tailscale_https_urls', NONE):
+        with WP(W, 'run_trusted', lambda: ['10.0.0.0/24']), mock.patch.object(P, 'urls', lambda r=None: OWN[1:]), \
+                WP(W, 'tailscale_https_urls', NONE):
             eq(P.open_page(root, opener), ('opened', 'http://10.0.0.5:8770/'), 'on a trusted network')
             eq(opened.pop(), HERE, 'localhost is opened with its key')
     with mock.patch.object(P, 'start', lambda r: ''), mock.patch.object(P, 'links', lambda r: []), \

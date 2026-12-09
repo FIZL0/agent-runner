@@ -13,6 +13,7 @@ from _check import check, eq, report
 
 from agent_runner import ui_model as U
 from agent_runner import web as W
+from _webpatch import WP  # noqa: E402
 from _web import fake_repo, in_tmp
 
 DRIVER = r"""
@@ -77,10 +78,10 @@ def opened(where: str, home: int = 0, port: int = 0):
     from agent_runner import state as S
     log: list[str] = []
     served: list[int] = []
-    with mock.patch.dict(os.environ, {'AGENT_RUNNER_NO_WEB': ''}), mock.patch.object(W, 'lan_ip', lambda: '10.0.0.5'), \
+    with mock.patch.dict(os.environ, {'AGENT_RUNNER_NO_WEB': ''}), WP(W, 'lan_ip', lambda: '10.0.0.5'), \
             mock.patch.dict(S.C.run, {'web': True, 'web_port': port, 'web_https': True, 'web_open': where}), \
             mock.patch.object(W, 'home_port', lambda: home), mock.patch.object(W, 'home_installed', lambda: bool(home)), \
-            mock.patch.object(W, 'site_urls', lambda *a, **k: []), mock.patch.object(W, 'tailscale_https_urls', lambda p, t: []), \
+            WP(W, 'site_urls', lambda *a, **k: []), WP(W, 'tailscale_https_urls', lambda p, t: []), \
             mock.patch.object(page_https, 'https_on', lambda port: served.append(port) or None), \
             mock.patch.object(page_https, 'left_over', lambda: None), mock.patch.object(S, 'log', log.append):
         return W.start_web(), log, served
@@ -122,8 +123,8 @@ def test_web_open_f454a(tmp: Path) -> None:
             eq((srv.server_address[0], srv.server_address[1] != asked), ('127.0.0.1', True), "B844's fallback port: on 127.0.0.1 too")
             eq(W.url_file().read_text(encoding='utf-8').split(), [f'http://localhost:{srv.server_address[1]}/?t={W.web_token()}'],
                'with its localhost link')
-            with mock.patch.object(P, 'serving', lambda root=None: True), mock.patch.object(W, 'site_urls', lambda *a, **k: []), \
-                    mock.patch.object(W, 'tailscale_https_urls', lambda p, t: []):
+            with mock.patch.object(P, 'serving', lambda root=None: True), WP(W, 'site_urls', lambda *a, **k: []), \
+                    WP(W, 'tailscale_https_urls', lambda p, t: []):
                 eq(P.links(S_C().root), [f'http://localhost:{srv.server_address[1]}/?t={W.web_token()}'],
                    'the page-only process lists the same link')
         finally:

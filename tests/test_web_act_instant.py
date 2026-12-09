@@ -25,6 +25,7 @@ from _check import check, eq, report  # noqa: E402
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
 from agent_runner import web as W  # noqa: E402
+from _webpatch import WP  # noqa: E402
 
 # the page's act path in small: outbox() lays the act's change over the snapshot (instAdd), a slow run answers after
 # 200 ms, each draw (obHide) asks instKeep what stands. Each act is looked at before the answer and after it.
@@ -105,7 +106,7 @@ def test_snapshot_within_1s() -> None:
         return {'ok': True, 'code': 0, 'out': '', 'argv': []}
 
     with tempfile.TemporaryDirectory() as d, mock.patch.object(S, 'C', mock.Mock(notes=lambda *p: Path(d, *p))), \
-            mock.patch.object(W, 'TICK', 30.0), mock.patch.object(U, 'act', slow):
+            WP(W, 'TICK', 30.0), mock.patch.object(U, 'act', slow):
         srv = W.WebServer('tok', 0, '127.0.0.1', snap=snap)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         port = srv.server_address[1]

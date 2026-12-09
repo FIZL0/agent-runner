@@ -21,6 +21,7 @@ from _check import check, eq, git, report, RUN
 from _web import TODO, get, post
 
 from agent_runner import cmds as M, config as CF, home as H, page_https, page_only as P, plat, state as S, teardown, web as W  # noqa: E402
+from _webpatch import WP  # noqa: E402
 
 CLAUDE = r"""#!%s
 import os, sys
@@ -398,7 +399,7 @@ def test_ends(tmp: Path) -> None:
             eq((th.is_alive(), home.called), (True, False), 'with a page open it stays past the idle time')
             check(held.called, 'the messages chats hold are looked at')
             # the page is gone: its stream's next write fails, as after the keep-alive
-            with mock.patch.object(W, 'PING', 0.2):
+            with WP(W, 'PING', 0.2):
                 stream.close()
                 check(until(lambda: home.call_count >= 2), 'with none open, idle')
                 eq((th.is_alive(), P.serving(root)), (True, True), 'it stays where Home cannot start it again, and looks again')
@@ -567,7 +568,7 @@ def test_private(tmp: Path) -> None:
                   'its own address, on this machine', got)
             eq(P.open_page(root, lambda u: f'opened {u}'), (f'opened {got[0]}', got[0]), 'w opens it')
             # the person sees Home's address once Home routes the project
-            with mock.patch.object(W, 'site_urls', lambda *a, **k: ['http://h:1/p/proj/?t=k']):
+            with WP(W, 'site_urls', lambda *a, **k: ['http://h:1/p/proj/?t=k']):
                 eq(P.links(root), ['http://h:1/p/proj/?t=k', 'http://localhost:1/p/proj/?t=k'], "Home's address when it routes the project")
             lock = until(lambda: plat.lock(S.C.notes('run.lock')))
             try:

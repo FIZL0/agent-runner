@@ -30,6 +30,7 @@ from agent_runner import theme as TH  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
 from agent_runner import ui_model_actions as UA  # noqa: E402
 from agent_runner import web as W  # noqa: E402
+from _webpatch import WP  # noqa: E402
 from _web import TODO, fake_repo, get, post, LOGIC_DRIVER, logic_js, in_tmp  # noqa: E402
 from test_web_live import SCROLL_DRIVER  # noqa: E402
 
@@ -90,7 +91,7 @@ def test_server(tmp: Path) -> None:
         eq(code, 400, 'args that are not an object are a bad request')
 
         with mock.patch.object(W.shutil, 'which', return_value=None), mock.patch('agent_runner.plat.WINDOWS', False), \
-                mock.patch.object(W, 'session_live', return_value=True):
+                WP(W, 'session_live', return_value=True):
             code, body = get(f'{base}/terminal/s1?t={token}')
         r = json.loads(body)
         check(not r['ok'] and r['out'].startswith('ttyd is not installed, so a chat cannot show') and 'Until then, messages still reach s1.' in r['out'],
@@ -102,13 +103,13 @@ def test_server(tmp: Path) -> None:
             code, out = post(f'{base}/act?t={token}', {'name': 'keys', 'args': {'session': 's1', 'text': 'x'}})
         check(code == 404 and not out['ok'], 'C24: the web no longer types keys into a pane', out)
         with mock.patch.object(W.shutil, 'which', return_value='ttyd.exe'), mock.patch('agent_runner.plat.WINDOWS', True), \
-                mock.patch.object(W, 'socket_of', return_value='x'), mock.patch('agent_runner.attach.reachable', return_value=True), \
+                WP(W, 'socket_of', return_value='x'), mock.patch('agent_runner.attach.reachable', return_value=True), \
                 mock.patch.object(W.Terminals, 'ttyd', return_value={'ok': True, 'port': 1}):
             r = json.loads(get(f'{base}/terminal/s1?t={token}')[1])
         eq((r['ok'], r['port'], r['path']), (True, srv.server_address[1], f'/t/{token}/s1/'),
            "F114: Windows serves the session too, on the page's own address")
         with mock.patch.object(W.shutil, 'which', return_value='/usr/bin/ttyd'), \
-                mock.patch('agent_runner.plat.WINDOWS', False), mock.patch.object(W, 'socket_of', return_value=''):
+                mock.patch('agent_runner.plat.WINDOWS', False), WP(W, 'socket_of', return_value=''):
             r = json.loads(get(f'{base}/terminal/s1?t={token}')[1])
         check(not r['ok'] and 'is not up' in r['out'], 'a slot with no terminal says so', r)
         argv = W.Terminals(token, 8770, '0.0.0.0').argv('s2', '/x/slot2.sock', 8771)

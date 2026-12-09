@@ -31,6 +31,7 @@ from agent_runner import home as H  # noqa: E402
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
 from agent_runner import web as W  # noqa: E402
+from _webpatch import WP  # noqa: E402
 
 
 def in_tmp(f):
@@ -822,7 +823,7 @@ def test_units(tmp: Path) -> None:
     print('install and uninstall: the file, then the commands, then the link and a QR code')
     env = {'HOME': str(tmp / 'home'), 'XDG_CONFIG_HOME': str(tmp / 'home' / '.config'), 'USER': 'me'}
     with mock.patch.dict(os.environ, env), mock.patch.object(Path, 'home', lambda: tmp / 'home'), \
-            mock.patch.object(W, 'tailscale_https_urls', lambda port, token: []), \
+            WP(W, 'tailscale_https_urls', lambda port, token: []), \
             mock.patch.object(H, 'offer_https', lambda port, urls, **kw: urls):  # F134: test_https_links has these
         for kind, want in (('linux', [['systemctl', '--user', 'daemon-reload'],
                                       ['systemctl', '--user', 'enable', '--now', 'agent-runner-home.service'],
@@ -900,7 +901,7 @@ def fake_tailscale(status: dict):
 def test_https_links(tmp: Path) -> None:
     print("F134: Home's links put Tailscale Serve's https address first (Talk's mic needs https)")
     token = H.home_token()
-    with mock.patch.object(W, 'lan_ip', lambda: '192.168.1.5'):
+    with WP(W, 'lan_ip', lambda: '192.168.1.5'):
         said = []
         eq(H.status('linux', out=said.append, https=fake_tailscale(SERVE_STATUS), on=True, up=True), 0, 'status')
         lines = [s.strip() for s in '\n'.join(said).splitlines()]
@@ -1032,11 +1033,11 @@ def pick_links_through_home(root: Path, hp: int, mine: int, ts) -> None:
     eq(W.pick_base('B1', ts), f'https://box.tail.ts.net/p/proj/pick?id=B1&k={code}', "a pick sheet's Send too")
     has(W.no_https_why(), f'port {hp}; `tailscale serve', 'Home with no https address: why, and the command')
     check(str(mine) not in W.no_https_why(), "the reason never names the run's port", W.no_https_why())
-    with mock.patch.object(W, 'run_port', lambda: 9999):
+    with WP(W, 'run_port', lambda: 9999):
         has(W.no_https_why(), f'port {hp}; ', "Home's is said first, as its links are, when the run has a port too")
     eq(W.pick_base('B1', nots), '', 'and no link')
     own = W.url_file().read_text(encoding='utf-8')
-    with mock.patch.object(W, 'home_port', lambda: hp), mock.patch.object(W, 'site_urls', lambda **kw: []):
+    with mock.patch.object(W, 'home_port', lambda: hp), WP(W, 'site_urls', lambda **kw: []):
         W.url_file().write_text(f'http://h:{hp}/?t=x\n', encoding='utf-8')
         eq(W.https_base(ts), '', "a web.url from before Home, on Home's port, gives no link without /p/KEY")
     W.url_file().write_text(own, encoding='utf-8')
@@ -1092,8 +1093,8 @@ def test_device_site_link(tmp: Path) -> None:
         H.save_registry({**H.load_registry(), 'scan': [str(tmp / 'none')]})
         H.add_project(str(root))
         H.mark_installed(True)  # at the start only: a page served behind a Home that is uninstalled below
-        with mock.patch.dict(W.os.environ, {'AGENT_RUNNER_NO_WEB': ''}), mock.patch.object(W, 'lan_ip', lambda: ''), \
-                mock.patch.object(W, 'tailscale_https_urls', nots), \
+        with mock.patch.dict(W.os.environ, {'AGENT_RUNNER_NO_WEB': ''}), WP(W, 'lan_ip', lambda: ''), \
+                WP(W, 'tailscale_https_urls', nots), \
                 mock.patch.dict(S.C.run, {'web': True, 'web_port': port}), mock.patch.object(S, 'log'):
             srv = W.start_web()
         check(srv is not None and srv.server_address[1] != port, 'another run holds the port: served on a free one', srv)
@@ -1102,8 +1103,8 @@ def test_device_site_link(tmp: Path) -> None:
         H.mark_installed(False)
         bare = f'http://127.0.0.1:{mine}/?t={W.web_token()}'
         eq(W.url_file().read_text(encoding='utf-8').split(), [bare], 'web.url keeps its own port (Home routes to it)')
-        with mock.patch.object(S, 'run_up', return_value=True), mock.patch.object(W, 'tailscale_https_urls', nots), \
-                mock.patch.object(W, 'lan_ip', lambda: ''):
+        with mock.patch.object(S, 'run_up', return_value=True), WP(W, 'tailscale_https_urls', nots), \
+                WP(W, 'lan_ip', lambda: ''):
             has(W.page_line(), 'Home is not installed; `agent-runner home install`', 'no device site: status offers it')
             check(str(mine) not in W.page_line(), 'F165: and names no port', W.page_line())
             eq(M.run_facts(root, {'up': True}, nots)['link'], '', 'and run_facts (the picker) has no link')
@@ -1141,8 +1142,8 @@ def test_device_site_link(tmp: Path) -> None:
         held.close()
         H.save_registry({**H.load_registry(), 'port': port})
         H.mark_installed(True)
-        with mock.patch.dict(W.os.environ, {'AGENT_RUNNER_NO_WEB': ''}), mock.patch.object(W, 'lan_ip', lambda: ''), \
-                mock.patch.object(W, 'tailscale_https_urls', nots), \
+        with mock.patch.dict(W.os.environ, {'AGENT_RUNNER_NO_WEB': ''}), WP(W, 'lan_ip', lambda: ''), \
+                WP(W, 'tailscale_https_urls', nots), \
                 mock.patch.dict(S.C.run, {'web': True, 'web_port': port}), mock.patch.object(S, 'log') as lg:
             srv = W.start_web()
         check(srv is not None and srv.server_address[1] != port, "Home installed: a run never binds Home's port", srv)
@@ -1183,8 +1184,8 @@ def test_one_address(tmp: Path) -> None:
         with mock.patch.dict(W.os.environ, {'AGENT_RUNNER_NO_WEB': ''}), mock.patch.object(W, 'HOME_LOOK', 999), \
                 mock.patch.dict(S.C.run, {'web': True, **run_settings}):
             return W.start_web()
-    patches = [mock.patch.object(S, 'log', log.append), mock.patch.object(W, 'tailscale_https_urls', nots),
-               mock.patch.object(W, 'lan_ip', lambda: ''), mock.patch.object(S, 'run_up', return_value=True),
+    patches = [mock.patch.object(S, 'log', log.append), WP(W, 'tailscale_https_urls', nots),
+               WP(W, 'lan_ip', lambda: ''), mock.patch.object(S, 'run_up', return_value=True),
                mock.patch('agent_runner.cmds.run_info', return_value={'up': True})]
     for p in patches:
         p.start()
@@ -1312,7 +1313,7 @@ def test_trusted_networks(tmp: Path) -> None:
     check(not ok and 'home.token' in why, 'a peer link with no key: where the key is', why)
     eq(H.trust.shown(urls, [], look), urls, 'no trusted networks: every link keeps it')
     token = H.home_token()
-    with mock.patch.object(W, 'lan_ip', lambda: '192.168.1.5'), mock.patch.object(H.trust.socket, 'getaddrinfo', look), \
+    with WP(W, 'lan_ip', lambda: '192.168.1.5'), mock.patch.object(H.trust.socket, 'getaddrinfo', look), \
             mock.patch.object(H, 'qr_text', lambda text: f'QR[{text}]'), \
             mock.patch.object(Path, 'home', lambda: tmp / 'home'):
         said: list[str] = []
@@ -1421,7 +1422,7 @@ def test_install_held_registry(tmp: Path):
 def test_startup_launcher(tmp: Path) -> None:
     print('B931: Windows, schtasks /Create denied: a Startup folder launcher instead, started now')
     with mock.patch.dict(os.environ, {'APPDATA': str(tmp / 'appdata')}), \
-            mock.patch.object(W, 'tailscale_https_urls', lambda port, token: []), \
+            WP(W, 'tailscale_https_urls', lambda port, token: []), \
             mock.patch.object(H, 'offer_https', lambda port, urls, **kw: urls):
         calls, said = [], []
 

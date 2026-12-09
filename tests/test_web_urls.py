@@ -17,6 +17,7 @@ from agent_runner import devices, page_https
 from agent_runner import home as H
 from agent_runner import state as S
 from agent_runner import web as W
+from _webpatch import WP  # noqa: E402
 
 SERVE = {'TCP': {'8771': {'HTTPS': True}},
          'Web': {'box.tail.ts.net:8771': {'Handlers': {'/': {'Proxy': 'http://127.0.0.1:8770'}}}}}
@@ -47,7 +48,7 @@ class Tailscale:
               mock.patch.object(W.shutil, 'which', lambda n, *a, **k: f'/usr/bin/{n}'),
               mock.patch.dict(os.environ, {'AGENT_RUNNER_NO_SERVE': ''})]
         # the defaults bound sp.run as they loaded: give them this one
-        ps.append(mock.patch.object(W, 'tailscale_https_urls', lambda port, t, f=W.tailscale_https_urls: f(port, t, run=self)))
+        ps.append(WP(W, 'tailscale_https_urls', lambda port, t, f=W.tailscale_https_urls: f(port, t, run=self)))
         ps.append(mock.patch.object(page_https, 'backend', lambda run=self, f=page_https.backend: f(run)))
         return ps
 
@@ -90,8 +91,8 @@ def test_shown(tmp: Path) -> None:
     W.url_file().write_text('\n'.join(PLAIN) + '\n', encoding='utf-8')
 
     def links():
-        with mock.patch.object(S, 'run_up', return_value=True), mock.patch.object(W, 'site_urls', lambda *a, **k: []), \
-                mock.patch.object(W, 'page_urls', lambda port, t: list(PLAIN)), \
+        with mock.patch.object(S, 'run_up', return_value=True), WP(W, 'site_urls', lambda *a, **k: []), \
+                WP(W, 'page_urls', lambda port, t: list(PLAIN)), \
                 mock.patch.object(W, 'home_port', lambda: 0), mock.patch.object(H, 'home_token', lambda: 'TK'):
             return {'line': W.page_line(), 'shown': W.shown_links([], PLAIN), 'home': H.home_urls(8770),
                     'base': W.https_base(), 'why': W.no_https_why(), 'hint': devices.https_link()}
