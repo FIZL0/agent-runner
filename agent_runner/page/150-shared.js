@@ -201,7 +201,8 @@ function talkSplitHTML(){
   return `<div class="shead">Chats</div>${rows||'<div class="none">No chats yet</div>'}`;
 }
 function talkSplit(){
-  const app=$('app'), on=!!S.thread&&!isNew(S.thread)&&chats().some(s=>s.name===S.thread);
+  // F705: off: the sidebar already lists the chats, so a second Chats column only repeated it
+  const app=$('app'), on=false;
   let el=$('talklist');
   if(!el){el=document.createElement('nav');el.id='talklist';el.className='talklist';el.setAttribute('aria-label','Chats');document.querySelector('.shell').appendChild(el)}
   app.classList.toggle('talksplit',on);

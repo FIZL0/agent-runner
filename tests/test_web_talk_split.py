@@ -73,16 +73,11 @@ def test_talk_split(tmp: Path) -> None:
             continue
         o = json.loads(m.group(1).replace('&quot;', '"').replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&'))
         check('error' not in o, f'to its end ({width}px)', o.get('error'))
-        check(o.get('split') and o.get('left'), f'an open chat marks the app as list and detail, only while one is open ({width}px)', o)
+        check(not o.get('split') and o.get('left'), f'F705: an open chat shows no second Chats column ({width}px)', o)
         mn = o.get('main') or {}
         check(abs((o.get('room') or 0) - mn.get('width', -9)) <= 1, f'the session frame takes its width from the chat column ({width}px)', o)
-        if width >= 1100:
-            check(o.get('list', 0) > 200, 'wide: the chats list is a column of its own', o)
-            check(o.get('rows') == ['c1', 'c2', 'c3'] or sorted(o.get('rows') or []) == ['c1', 'c2', 'c3'], 'wide: the list holds every chat', o)
-            check(o.get('on') == ['c2'], 'wide: the open chat is marked in the list', o)
-            check(mn.get('left', 0) >= 260 + 200 and mn.get('left', 0) + mn.get('width', 0) <= mn.get('aw', 0) + 1, 'wide: the chat is in the narrower column on the right', o)
-        else:
-            check(o.get('list', 99) == 0, 'phone: no list column', o)
+        check(o.get('list', 99) == 0, f'no list column ({width}px)', o)
+        if width < 1100:
             check(mn.get('left', 99) <= 1 and mn.get('width') == mn.get('aw'), 'phone: the chat takes the whole width', o)
 
 
