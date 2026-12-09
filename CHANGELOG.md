@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: Home's Needs you no longer shows a Close-only 'Needs you: 1 item.' card over an empty list; the digest counts the items shown and the heading has the count (B1049)
 - Added: the lab chat opens from the agent-runner project's Devices page through the run page's address and sign-in (F709)
 - Fixed: the Tailscale note under Devices no longer shows on a machine already served through Tailscale Serve while Tailscale is not connected (B1047a)
 - Changed: an open chat on a wide screen no longer shows a second Chats column beside the sidebar (F705)

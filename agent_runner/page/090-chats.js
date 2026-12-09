@@ -642,7 +642,7 @@ function homePlan(snap){
 const ttydLine=()=>S.snap.terminal_mode==='install'?`<div class="small ttyd" data-ttyd>A chat shows the real session with ttyd, which this machine lacks: ${S.snap.ttyd_install?`install it with <code>${esc(S.snap.ttyd_install)}</code>`:'install your platform\'s ttyd package'}.</div>`:'';
 const needsSec=(more='')=>{const cs=chatNeedsShown();  // B832: a chat's question first; F669: more, concept cards after the items
   const total=S.snap.needs.length+cs.length;  // B1049: the count of the items listed here
-  return `<div class="sec">Needs you${total?` · <span data-k="n:needs" data-v="${total}">${total}</span>`:''}<span class="ln"></span></div>${typeof digestCard==='function'?digestCard():''}${obCards(x=>x.need)}${cs.map(chatNeedCard).join('')}${S.snap.needs.length?S.snap.needs.map(needCard).join(''):cs.length||more?'':emptyCard('Nothing needs you.')}${more}`};
+  return `<div class="sec"><span>Needs you</span>${total?` · <span data-k="n:needs" data-v="${total}">${total}</span>`:''}<span class="ln"></span></div>${typeof digestCard==='function'?digestCard():''}${obCards(x=>x.need)}${cs.map(chatNeedCard).join('')}${S.snap.needs.length?S.snap.needs.map(needCard).join(''):cs.length||more?'':emptyCard('Nothing needs you.')}${more}`};
 /* F193: with releases off, only a New release sent before that, until it is settled */
 /* F186: New release: says which release is open already, and then asks before it queues another */
 function newReleaseCard(){
