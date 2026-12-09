@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a question linking a concept's options page frames that page on its card when the link is another form of it, or only the concept is named; run.log says when there is no copy (B1044a)
 - Fixed: a question's lettered options keep their own letters on its card, so they match the options page (B1044b)
 ## 0.112.0 (2026-12-08)
 
