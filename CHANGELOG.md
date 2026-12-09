@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: Work tab no longer shows a Needs you box (it has its own menu) (F714)
 - Added: outcome cards under Needs you have 'Fix it' first; it queues a fix task after the task and closes the card (F712)
 ## 0.113.0 (2026-12-09)
 
