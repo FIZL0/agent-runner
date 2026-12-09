@@ -15,15 +15,16 @@ from agent_runner import plansync
 from agent_runner import state as S
 import json
 import time
+from agent_runner import config_settings as CFS
 
 
 def settings() -> dict:
     """F97: every setting, its value, source and default (`config.settings_snapshot`), read from the files now."""
     from agent_runner import agents_here
     from agent_runner import config as CF
-    snap, was = _machine_layer(CF.settings_snapshot(S.ROOT)), SETTINGS_AT[0]
+    snap, was = _machine_layer(CFS.settings_snapshot(S.ROOT)), SETTINGS_AT[0]
     now = _setting_values(snap)
-    snap['waits'] = [f'{t}.{k}' for (t, k), v in now.items() if was and (t, k) in CF.SETTING_NEXT and was.get((t, k)) != v]
+    snap['waits'] = [f'{t}.{k}' for (t, k), v in now.items() if was and (t, k) in CFS.SETTING_NEXT and was.get((t, k)) != v]
     row = lambda t, key: next(k for x in snap['tables'] if x['table'] == t for k in x['keys'] if k['key'] == key)  # noqa: E731
     agent = row('run', 'agent')  # F405: its picker, and the providers beside it
     agent['picks'] = agents_here.picks(S.ROOT, agent)
@@ -88,13 +89,13 @@ def _machine_done(table: str, key: str, value=None, unset: bool = False) -> dict
 
 def _toml_text(value) -> str:
     from agent_runner import config as CF
-    return CF.toml_value(value)
+    return CFS.toml_value(value)
 
 
 def settings_start() -> None:
     """F166: the run's web server starts: keep what its settings are now (`settings`' `waits`)."""
     from agent_runner import config as CF
-    SETTINGS_AT[0] = _setting_values(_machine_layer(CF.settings_snapshot(S.ROOT)))
+    SETTINGS_AT[0] = _setting_values(_machine_layer(CFS.settings_snapshot(S.ROOT)))
 
 
 _SETTING_LOCK = threading.Lock()  # two pages saving at once: one read and write of the file at a time
@@ -106,7 +107,7 @@ def _setting_done(table: str, key: str, value=None, unset: bool = False) -> dict
         with _SETTING_LOCK:
             undo = _branch_begin('device', table, key, value, unset)
             try:
-                f = CF.save_local_setting(S.ROOT, table, key, value, unset)
+                f = CFS.save_local_setting(S.ROOT, table, key, value, unset)
             except BaseException:
                 undo()
                 raise
@@ -138,12 +139,12 @@ def _branch_said(table: str, key: str) -> str:
 
 def _setting_said(table: str, key: str, value, unset: bool) -> str:
     from agent_runner import config as CF
-    return f'[{table}] {key} is reset' if unset else f'[{table}] {key} = {CF.toml_value(value)}'
+    return f'[{table}] {key} is reset' if unset else f'[{table}] {key} = {CFS.toml_value(value)}'
 
 
 def _setting_row(table: str, key: str) -> dict:
     from agent_runner import config as CF
-    return next(k for t in CF.settings_snapshot(S.ROOT)['tables'] if t['table'] == table for k in t['keys'] if k['key'] == key)
+    return next(k for t in CFS.settings_snapshot(S.ROOT)['tables'] if t['table'] == table for k in t['keys'] if k['key'] == key)
 
 
 def _setting_now(table: str, key: str, name: str) -> dict | None:
@@ -226,7 +227,7 @@ def _value_problem(side: str, table: str, key: str, value, unset: bool) -> str:
     if unset and side == 'machine':
         return ''
     return setting_checks.reset_problem(S.ROOT, side, table, key) if unset else \
-        CF.setting_check(S.ROOT, table, key, value, **({'device': True} if side in ('device', 'machine') else {}))
+        CFS.setting_check(S.ROOT, table, key, value, **({'device': True} if side in ('device', 'machine') else {}))
 
 
 def _plan_moved(table: str, key: str) -> None:
@@ -239,7 +240,7 @@ def _plan_moved(table: str, key: str) -> None:
 
 def _setting_rows() -> dict:
     from agent_runner import config as CF
-    return {(t['table'], k['key']): k for t in _machine_layer(CF.settings_snapshot(S.ROOT))['tables'] for k in t['keys']}
+    return {(t['table'], k['key']): k for t in _machine_layer(CFS.settings_snapshot(S.ROOT))['tables'] for k in t['keys']}
 
 
 def _save_round(changes: list[dict]) -> tuple[list, list, list]:
@@ -333,7 +334,7 @@ def _save_project(batch: list[dict]) -> None:
         done = []
         for x in last.values():
             try:
-                new = CF.setting_edit(data, x['table'], x['key'], x['value'], x['unset'], f.name)
+                new = CFS.setting_edit(data, x['table'], x['key'], x['value'], x['unset'], f.name)
                 undo.append(_branch_begin('project', x['table'], x['key'], x['value'], x['unset']))
                 data = new
             except ValueError as e:
@@ -371,7 +372,7 @@ def _save_project(batch: list[dict]) -> None:
                 if x['note']:
                     out += f' ({x["note"]})'
                 if row['has_device']:
-                    out += f'. This device keeps its own ({CF.toml_value(row["device"])})'
+                    out += f'. This device keeps its own ({CFS.toml_value(row["device"])})'
                 x['got'] = (None if row['has_device'] else _setting_now(x['table'], x['key'], f.name)) or \
                     {'ok': True, 'code': 0, 'out': out, 'argv': []}
     for x in batch:

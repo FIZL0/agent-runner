@@ -16,6 +16,7 @@ from unittest import mock
 from _check import check, eq, git, report
 
 from agent_runner import config as CF  # noqa: E402
+from agent_runner import config_settings as CFS
 from agent_runner import plan as P  # noqa: E402
 from agent_runner import plansync  # noqa: E402
 from agent_runner import state as S  # noqa: E402
@@ -177,7 +178,7 @@ def test_push_fails(tmp: Path) -> None:
     with mock.patch.object(P, '_push', side_effect=OSError('boom')):
         r = save(value=70)
     check(r['ok'] and 'not pushed' in r['out'] and 'boom' in r['out'], 'a push that breaks too', r)
-    with mock.patch.dict('os.environ', AGENT_RUNNER_CONFIG=str(tmp / 'none.toml')), mock.patch.object(CF, 'setting_check', lambda *a: ''):
+    with mock.patch.dict('os.environ', AGENT_RUNNER_CONFIG=str(tmp / 'none.toml')), mock.patch.object(CFS, 'setting_check', lambda *a: ''):
         r = save(value=60)
     check(not r['ok'] and 'does not exist' in r['out'], 'a settings file that is gone', r)
     eq((U._SETTING_QUEUE, S.LANDING.locked()), ([], False), 'leaves nothing behind')
@@ -251,7 +252,7 @@ def test_trusted_networks(tmp: Path) -> None:
     import time
     from agent_runner import trust
     trust._names['omarchy-desktop.beetal-ling.ts.net'] = (time.monotonic(), ['100.101.1.2'])
-    eq(CF.setting_problem('ui', 'trusted_networks', ['omarchy-desktop.beetal-ling.ts.net', 'all']), '',
+    eq(CFS.setting_problem('ui', 'trusted_networks', ['omarchy-desktop.beetal-ling.ts.net', 'all']), '',
        'the Settings page saves a host name and all')
     trust._names.clear()
 
@@ -260,7 +261,7 @@ def test_releases_f193(tmp: Path) -> None:
     from agent_runner import setting_words as W
     repo = project(tmp)
     eq(CF.Config(repo).run['releases'], True, 'on by default')
-    eq((CF.setting_type('run', 'releases'), W.name('run', 'releases')), ('switch', 'Manage releases'), 'a switch')
+    eq((CFS.setting_type('run', 'releases'), W.name('run', 'releases')), ('switch', 'Manage releases'), 'a switch')
     eq(W.order('run', 'releases') + 1, W.order('run', 'auto_release'), 'right above Release by itself')
     (repo / 'runner.toml').write_text('[run]\nreleases = "no"\n')
     try:
@@ -357,9 +358,9 @@ def test_global_provider_f443(tmp: Path) -> None:
         except SystemExit as e:
             check(said in str(e), f'{bad!r} is refused', e)
     (repo / 'runner.local.toml').write_text('', encoding='utf-8')
-    eq(CF.setting_check(repo, 'models', 'provider', 'gemini'), '', 'the page saves a provider')
-    check('must be one of' in CF.setting_check(repo, 'models', 'provider', 'nope'), 'not one it does not know')
-    eq(CF.setting_type('models', 'provider'), 'text', 'a pick of named providers, a custom one typed in the file')
+    eq(CFS.setting_check(repo, 'models', 'provider', 'gemini'), '', 'the page saves a provider')
+    check('must be one of' in CFS.setting_check(repo, 'models', 'provider', 'nope'), 'not one it does not know')
+    eq(CFS.setting_type('models', 'provider'), 'text', 'a pick of named providers, a custom one typed in the file')
 
 
 def test_sizes_f470(tmp: Path) -> None:
@@ -375,7 +376,7 @@ def test_sizes_f470(tmp: Path) -> None:
     eq((c.task_model('F9', 'haiku', 'simple'), c.task_model('F9', '', 'simple'), c.task_model('F9', '', 'complex'),
         c.task_model('Q9', '', 'complex'), c.task_model('F9')),
        ('haiku', 'sonnet', 'opus', 'haiku', 'opus'), 'own model > size > kind > code; complex keeps its kind')
-    eq(CF.setting_check(repo, 'models', 'sizes', {'simple': 'haiku'}), '', 'the Settings page saves it')
+    eq(CFS.setting_check(repo, 'models', 'sizes', {'simple': 'haiku'}), '', 'the Settings page saves it')
     (repo / 'runner.local.toml').write_text('[models]\nsizes = { tiny = "sonnet" }\n', encoding='utf-8')
     try:
         CF.Config(repo)

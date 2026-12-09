@@ -15,6 +15,7 @@ from unittest import mock
 from _check import check, eq, git, report
 
 from agent_runner import cmds, config as CF, control, gitops, loop, no_push as N, plan as P, plansync  # noqa: E402
+from agent_runner import config_settings as CFS
 from agent_runner import runner as R, slots, tools  # noqa: E402
 
 
@@ -68,7 +69,7 @@ def test_off(repo: Path, bare: Path) -> None:
         eq(session(env, repo, 'git', 'push', '-q', 'origin', 'main').returncode, 0, f'a {label} session may push')
     with mock.patch.object(N, 'problem', lambda _: 'old git'):
         N.require(R.C, repo)  # off: no git is too old
-    check(not CF.setting_problem('git', 'no_push', True) and CF.setting_problem('git', 'no_push', 'x'), 'a switch')
+    check(not CFS.setting_problem('git', 'no_push', True) and CFS.setting_problem('git', 'no_push', 'x'), 'a switch')
 
 
 def test_sessions(repo: Path, bare: Path, other: Path, other_bare: Path) -> None:

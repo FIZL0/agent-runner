@@ -12,7 +12,7 @@ Section = tuple[int, int, tuple[str, ...], bool]  # its first line, the line aft
 
 def sections(lines: list[str]) -> list[Section]:
     """Every [header] of `lines`, in order."""
-    from agent_runner.config import _toml_span
+    from agent_runner.config_settings import _toml_span
     out: list[list] = []
     i = 0
     while i < len(lines):
@@ -96,7 +96,7 @@ def _own(lines: list[str], path: tuple[str, ...]) -> Section | None:
 
 def _key(lines: list[str], path: tuple[str, ...], k: str, want: dict) -> list[str]:
     """The line of `k` in the section `path`, set to `want`'s or taken out."""
-    from agent_runner.config import _toml_comment, _toml_inner, _toml_span, toml_value
+    from agent_runner.config_settings import _toml_comment, _toml_inner, _toml_span, toml_value
     own = _own(lines, path)
     i, end = (own[0] + 1, own[1]) if own else (0, 0)
     while i < end:
@@ -121,7 +121,7 @@ def _key(lines: list[str], path: tuple[str, ...], k: str, want: dict) -> list[st
 def _add(lines: list[str], path: tuple[str, ...], k: str, v, at: int | None = None) -> list[str]:
     """A new entry: a line in the section `path`, or, for a table with no such section or one whose entries are
     sections, a section of its own (at line `at`, else after the last one there)."""
-    from agent_runner.config import toml_value
+    from agent_runner.config_settings import toml_value
     own, under = _own(lines, path), _under(lines, path)
     alone = isinstance(v, dict) and (own is None or len(under) > 1 or own[1] == own[0] + 1)
     if own and not alone:

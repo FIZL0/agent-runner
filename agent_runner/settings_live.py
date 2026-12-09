@@ -6,7 +6,7 @@ from __future__ import annotations
 import threading
 import time
 
-from agent_runner import config, slots, state as S
+from agent_runner import config, config_settings, slots, state as S
 from agent_runner.sched import agent_held
 
 SETTINGS_SEEN: list = []  # `settings_print` as last read, taken or refused
@@ -85,7 +85,7 @@ def read_settings(before=lambda: None, once: bool = False) -> dict:
     for what, keys in (('now in force (running tasks keep their own)', changed), ('waits for the next run', waits)):
         if keys:
             S.log(f'settings: {what}: ' + ', '.join(f'[{t}] {k}' + (
-                f' = {config.toml_value(changed[t, k])[:60]}' if isinstance(changed.get((t, k)), (bool, int, float, str))
+                f' = {config_settings.toml_value(changed[t, k])[:60]}' if isinstance(changed.get((t, k)), (bool, int, float, str))
                 else '') for t, k in keys))
     try:
         apply_settings(changed, once)

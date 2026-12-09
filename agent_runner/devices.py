@@ -814,7 +814,7 @@ def tool_page(c, name: str, t: dict | None = None) -> dict:
     from agent_runner import device_page
     t, root = _toml_tools(c).get(name) if t is None else t, project(c)
     try:
-        from agent_runner.config import tools_problem
+        from agent_runner.config_settings import tools_problem
         dev = {} if not t or tools_problem({name: t}) else tool_fields(t)
     except Refused:
         dev = {}

@@ -15,6 +15,7 @@ from pathlib import Path
 from _check import check, eq, git, has, report
 
 from agent_runner import __version__, config as CF, devices as D, plat, runner as R, shared_tools as T, until as U, watch  # noqa: E402
+from agent_runner import config_settings as CFS
 
 
 def line(code: str) -> str:
@@ -174,9 +175,9 @@ def test_config(repo: Path):
     for bad, why in (('x', 'table'), ({'a b': {'cmd': 'x'}}, 'a name is'), ({'x': {}}, 'needs cmd'), ({'x': 'true'}, 'needs cmd'),
                      ({'x': {'cmd': ' '}}, 'needs cmd'), ({'x': {'cmd': 'a', 'wat': 'b'}}, 'wat is not one of'),
                      ({'x': {'cmd': 'a', 'label': 3}}, 'label must be text')):
-        has(CF.checks_problem(bad), why, f'refused: {bad}')
-        check(CF.setting_problem('run', 'checks', bad), 'as a setting too')
-    eq(CF.setting_problem('run', 'checks', {'x': {'cmd': 'a', 'label': 'b'}}), '', 'cmd and label')
+        has(CFS.checks_problem(bad), why, f'refused: {bad}')
+        check(CFS.setting_problem('run', 'checks', bad), 'as a setting too')
+    eq(CFS.setting_problem('run', 'checks', {'x': {'cmd': 'a', 'label': 'b'}}), '', 'cmd and label')
     f = repo / 'runner.toml'
     f.write_text('[run]\n[run.checks.vm]\nlabel = "VM"\n', encoding='utf-8')
     try:

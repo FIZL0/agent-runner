@@ -297,7 +297,7 @@ def agent_problem(c=None, st: dict | None = None) -> str:
     c = c or S.C
     if not c:
         return ''
-    from agent_runner import claude_use, config
+    from agent_runner import claude_use, config, config_settings
     now = config.settings_print(c.root)
     if _FILE_AGENT.get(c.root, (None,))[0] != now:
         try:
@@ -305,7 +305,7 @@ def agent_problem(c=None, st: dict | None = None) -> str:
         except (Exception, SystemExit):  # noqa: BLE001 - a file that does not load: the run log says it
             new = c
         _FILE_AGENT[c.root] = now, new.run['agent'], claude_use.uses(new, c.run.get('model_flag') or '')
-    return config.agent_problem(c.root, *_FILE_AGENT[c.root][1:])
+    return config_settings.agent_problem(c.root, *_FILE_AGENT[c.root][1:])
 
 
 def status_rows(up: bool, st: dict, progress: str, login: str | None = None) -> list[str]:

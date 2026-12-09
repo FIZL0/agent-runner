@@ -17,6 +17,7 @@ from unittest import mock
 from _check import check, eq, git, has, report, run
 
 from agent_runner import config as CF, pr, pr_rows as R, sched, state as S, status, ui_model as U  # noqa: E402
+from agent_runner import config_settings as CFS
 from _web import logic_js  # noqa: E402
 from test_pr import make, using, work  # noqa: E402
 
@@ -92,8 +93,8 @@ def test_limit(tmp: Path) -> None:
 def test_setting(tmp: Path) -> None:
     print('the setting')
     repo, _, _ = make(tmp, 'set', tasks=TASKS)
-    eq(CF.setting_check(repo, 'git', 'pr_max', 3), '', 'a number')
-    has(CF.setting_check(repo, 'git', 'pr_max', -1), 'below 0', 'not a negative one')
+    eq(CFS.setting_check(repo, 'git', 'pr_max', 3), '', 'a number')
+    has(CFS.setting_check(repo, 'git', 'pr_max', -1), 'below 0', 'not a negative one')
     f = repo / 'runner.toml'
     f.write_text(f.read_text(encoding='utf-8').replace('pr = true', 'pr = true\npr_max = "many"'), encoding='utf-8')
     has(run(repo, 'plan').stderr, r'\[git\] pr_max must be a whole number', 'a config with another does not load')

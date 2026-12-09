@@ -18,6 +18,7 @@ from unittest import mock
 from _check import check, eq, git, has, report, run
 
 from agent_runner import ci, config as CF, gitops, merge as M, plan as P, plansync, pr, runner as R  # noqa: E402
+from agent_runner import config_settings as CFS
 from agent_runner import sched, setup, slots, stack, state as S, ui_model as U  # noqa: E402
 
 CF.FIXED['merge_ahead'] = False
@@ -204,12 +205,12 @@ def test_approve(tmp: Path):
     print('approve and pr refuse each other')
     repo, _, _ = make(tmp, 'both')
     eq(CF.DEFAULTS['git']['pr'], False, 'off by default')
-    has(CF.setting_check(repo, 'run', 'approve', True), 'cannot both be on', 'Settings refuses approve under pr')
-    eq(CF.setting_check(repo, 'git', 'pr', True), '', 'pr itself')
+    has(CFS.setting_check(repo, 'run', 'approve', True), 'cannot both be on', 'Settings refuses approve under pr')
+    eq(CFS.setting_check(repo, 'git', 'pr', True), '', 'pr itself')
     f = repo / 'runner.toml'
     text = f.read_text(encoding='utf-8')
     f.write_text(text.replace('pr = true', 'pr = false').replace('[run]\n', '[run]\napprove = true\n'), encoding='utf-8')
-    has(CF.setting_check(repo, 'git', 'pr', True), 'cannot both be on', 'Settings refuses pr under approve')
+    has(CFS.setting_check(repo, 'git', 'pr', True), 'cannot both be on', 'Settings refuses pr under approve')
     f.write_text(text.replace('[run]\n', '[run]\napprove = true\n'), encoding='utf-8')
     r = run(repo, 'plan')
     check(r.returncode != 0 and 'cannot both be on' in r.stderr, 'a config with both does not load', r.stderr)

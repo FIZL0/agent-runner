@@ -1488,12 +1488,3 @@ def install_user_hook() -> str:
         return ''
     return (f'added a SessionStart hook to {f}: a session opened in a runner repo\'s main checkout gets the '
             'control brief (nothing anywhere else)')
-
-
-def __getattr__(name: str):
-    """C61: the settings area lives in config_settings.py; `config.setting_edit` and the rest still resolve here."""
-    from agent_runner import config_settings
-    try:
-        return getattr(config_settings, name)
-    except AttributeError:
-        raise AttributeError(f"module 'agent_runner.config' has no attribute {name!r}") from None
