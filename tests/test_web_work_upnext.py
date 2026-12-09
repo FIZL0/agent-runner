@@ -38,7 +38,22 @@ SEEN = """JSON.stringify((() => {
 })())"""
 
 
-def page(tmp: Path, snap: dict, width: int, name: str) -> dict:
+CHIPS = """(async () => {
+  const wait = ms => new Promise(r => setTimeout(r, ms || 50)), box = document.getElementById('body'), out = {};
+  out.pills = [...document.querySelectorAll('.workjump .chip')].map(c => c.dataset.workjump);
+  for (const [k, id] of [['upnext', 'work-upnext'], ['landed', 'work-sidelanded'], ['parked', 'work-sideparked'], ['now', 'work-now']]) {
+    const c = document.querySelector(`.workjump [data-workjump="${k}"]`);
+    if (!c) { out[k] = 'no chip'; continue }
+    c.click(); await wait(1200);
+    const h = document.getElementById(id), b = box.getBoundingClientRect();
+    const r = h && h.getClientRects().length ? h.getBoundingClientRect() : null;
+    out[k] = r ? (r.top >= b.top && r.bottom <= b.bottom ? 'in view' : `out of view: ${Math.round(r.top)} in ${Math.round(b.top)}..${Math.round(b.bottom)}`) : 'not shown';
+  }
+  return JSON.stringify(out);
+})()"""
+
+
+def page(tmp: Path, snap: dict, width: int, name: str, probe: str = SEEN) -> dict:
     exe = SH.browser()
     html = W.page_html().decode()
     data = json.dumps(snap).replace('&', '&amp;').replace('"', '&quot;')
@@ -61,7 +76,8 @@ def page(tmp: Path, snap: dict, width: int, name: str) -> dict:
         while time.monotonic() < end and not tab.eval('!!window.READY'):
             time.sleep(0.2)
         time.sleep(0.4)
-        return json.loads(tab.eval(SEEN))
+        res = tab.call('Runtime.evaluate', expression=probe, returnByValue=True, awaitPromise=True)
+        return json.loads(res.get('result', {}).get('value'))
     finally:
         if tab:
             tab.close()
@@ -93,6 +109,21 @@ def test_wide(tmp: Path) -> None:
     check(o['now'] and not o['up'], 'on a phone one section shows at a time, as before', o)
 
 
+def test_phone_chips(tmp: Path) -> None:
+    """B1058: on a phone the jump chips are Running, Up next, Done and On hold, and each scrolls its section into view."""
+    if not SH.browser():
+        print('  (no Chromium here: the page test is skipped)')
+        return
+    s = snap_with([{**snapshot()['queue'][0], 'id': f'Q{i}'} for i in range(12)])
+    s['sessions'] = [{'name': f's{i}', 'task': f'B9{i}', 'state': 'working', 'title': 'a running task'} for i in range(5)]
+    s['lately'] = [{'id': f'L{i}', 'kind': 'landed', 'title': 'landed', 'at': '2026-11-30T10:00:00Z'} for i in range(8)]
+    o = page(tmp, s, 390, 'chips', CHIPS)
+    eq(o['pills'], ['now', 'upnext', 'landed', 'parked'], 'four chips: Running, Up next, Done, On hold')
+    for k in ('upnext', 'landed', 'parked', 'now'):
+        eq(o[k], 'in view', f'the {k} chip scrolls its section into view')
+
+
 if __name__ == '__main__':
     in_tmp(test_wide)()
+    in_tmp(test_phone_chips)()
     raise SystemExit(report([]))
