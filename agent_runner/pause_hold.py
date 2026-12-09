@@ -7,6 +7,23 @@ import signal
 
 FROZEN: set[int] = set()  # the process groups this run stopped, so Go on continues just those
 _FIRST = [False]
+KEEP: set[int] = set()  # B1054: the sessions (by process group / session id) that asked for the pause: never stopped
+
+
+def caller() -> str:
+    """B1054: the pids above the process running `pause`, comma-joined ('' when unknown). The agent the run started
+    is one of them (Claude Code runs each command in a session of its own, so the session id alone is not it)."""
+    pids, pid = [], os.getpid()
+    for _ in range(64):
+        try:
+            stat = open(f'/proc/{pid}/stat', encoding='utf-8').read().rsplit(')', 1)[1].split()
+            pid = int(stat[1])  # the parent
+        except (OSError, ValueError, IndexError):
+            break
+        if pid <= 1:
+            break
+        pids.append(pid)
+    return ','.join(map(str, pids))
 
 
 def _signal(pid: int, sig) -> bool:
@@ -30,7 +47,7 @@ def freeze(procs: dict) -> list[int]:
     done = []
     for p in procs.values():
         pid = p[0]
-        if pid not in FROZEN and _signal(pid, signal.SIGSTOP):
+        if pid not in FROZEN and pid not in KEEP and _signal(pid, signal.SIGSTOP):
             FROZEN.add(pid)
             done.append(pid)
     return done
@@ -57,4 +74,5 @@ def thaw(procs: dict | None = None) -> list[int]:
                 except (OSError, ValueError, TypeError, AttributeError):  # no config (a test), no transcript
                     pass
     FROZEN.clear()
+    KEEP.clear()
     return done

@@ -15,6 +15,7 @@ from unittest import mock
 from _check import check, eq, report
 
 from agent_runner import loop as L  # noqa: E402
+from agent_runner import pause_hold  # noqa: E402
 from agent_runner import state as S  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -74,6 +75,43 @@ def test_tick() -> None:
         p.wait()
 
 
+def test_keeper() -> None:
+    print('B1054: the session that runs pause keeps going while the others stop; Go on resumes the rest')
+    if not Path('/proc').exists():
+        print('  (no /proc: skipped)')
+        return
+    ps = [subprocess.Popen([sys.executable, '-c', 'import time\nwhile True: time.sleep(0.05)'], start_new_session=True)
+          for _ in range(2)]
+    try:
+        run = FakeRun(ps[0].pid)
+        run.procs[2] = (ps[1].pid, 'sid2', 0.0)
+        quiet = mock.patch.multiple(L, forced=lambda: False, write_state=lambda *a: None, cli_keys=lambda: [],
+                                    P=mock.Mock(take=lambda *a: []), log=lambda *a, **k: None)
+        with quiet:
+            # slot 2's agent runs `pause` as a command in a session of its own (as Claude Code does)
+            ask = subprocess.run([sys.executable, '-c', 'from agent_runner import pause_hold; print(pause_hold.caller())'],
+                                 start_new_session=True, capture_output=True, text=True, cwd=ROOT,
+                                 preexec_fn=None, env={**os.environ, 'PYTHONPATH': str(ROOT)})
+            pids = ask.stdout.strip()
+            check(str(os.getpid()) in pids.split(','), f'caller names the process above it: {pids}')
+            L.KEYS.append(f'p on {pids},{ps[1].pid}')  # as if the agent (slot 2) were above it
+            L.Run.tick(run)
+        eq(S.PAUSED[0], True, 'the run is paused')
+        eq(wait_state(ps[0].pid, 'T'), 'T', 'slot 1 is stopped')
+        time.sleep(0.2)
+        check(proc_state(ps[1].pid) in ('S', 'R'), 'slot 2, which paused, keeps running')
+        with quiet:
+            L.KEYS.append('p off')
+            L.Run.tick(run)
+        check(wait_state(ps[0].pid, 'S') in ('S', 'R'), 'Go on: slot 1 carries on')
+        eq(pause_hold.KEEP, set(), 'Go on forgets who paused')
+    finally:
+        S.PAUSED[0] = False
+        for p in ps:
+            os.killpg(p.pid, 9)
+            p.wait()
+
+
 def test_words() -> None:
     print('B1001: the status words say everything is held')
     for f in ('agent_runner/page/032-status.logic.js', 'agent_runner/page/070-plan.js'):
@@ -83,4 +121,4 @@ def test_words() -> None:
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([test_tick, test_words]))
+    raise SystemExit(report([test_tick, test_keeper, test_words]))

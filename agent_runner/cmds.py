@@ -286,6 +286,10 @@ def cmd_key(argv: list[str], prog: str = f'{RUNNER} key') -> int:
         return 1
     keys = {'slots': lambda: [f'slots {a.count}'], 'key': lambda: a.keys}.get(
         cmd, lambda: [f'{cmd[0]} {"off" if a.off else "on"}'])()
+    if cmd == 'pause' and not a.off:  # B1054: an agent that pauses the run is never stopped by its own pause
+        from agent_runner import pause_hold
+        if pids := pause_hold.caller():
+            keys = [f'p on {pids}']
     send_key(*keys)
     print(f'sent to the run: {", ".join(keys)} (it acts within a second; `{C.command} status` shows it)')
     return 0

@@ -113,6 +113,9 @@ def take_keys() -> None:
         KEYS.extend(cli_keys())
         while KEYS:
             k, _, want = KEYS.pop(0).partition(' ')
+            if k == 'p' and want.startswith('on '):  # B1054: `p on <sid>`: the session that paused keeps going
+                want, _, pids = want.partition(' ')  # the pids above the `pause` command
+                pause_hold.KEEP.update(int(p) for p in pids.split(',') if p.isdigit() and int(p) > 1)
             if not k or k == 'remote':  # Enter here, or in the run view (C26: it posts 'remote')
                 if remote_any():
                     open_remote()
