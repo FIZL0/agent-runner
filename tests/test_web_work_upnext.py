@@ -45,9 +45,9 @@ CHIPS = """(async () => {
     const c = document.querySelector(`.workjump [data-workjump="${k}"]`);
     if (!c) { out[k] = 'no chip'; continue }
     c.click(); await wait(1200);
-    const h = document.getElementById(id), b = box.getBoundingClientRect();
+    const h = document.getElementById(id), b = box.getBoundingClientRect(), jb = document.querySelector('.workjump').getBoundingClientRect();
     const r = h && h.getClientRects().length ? h.getBoundingClientRect() : null;
-    out[k] = r ? (r.top >= b.top && r.bottom <= b.bottom ? 'in view' : `out of view: ${Math.round(r.top)} in ${Math.round(b.top)}..${Math.round(b.bottom)}`) : 'not shown';
+    out[k] = r ? (r.top >= jb.bottom - 1 && r.bottom <= b.bottom ? 'in view' : `out of view: ${Math.round(r.top)} in ${Math.round(jb.bottom)}..${Math.round(b.bottom)}`) : 'not shown';
   }
   return JSON.stringify(out);
 })()"""
