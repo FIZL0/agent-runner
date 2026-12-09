@@ -49,7 +49,6 @@ def buttons(tid: str, r: dict) -> list[str]:
 def answer_of(said: str) -> str:
     """F673: the stored answer a button means ('' when none): old and new button names alike."""
     s = said.strip().casefold()
-    s = re.sub(r'\s*\(recommended\)$', '', s)
     if s == FIX.casefold():
         return FIX_ANSWER
     if s == CLOSE.casefold():
@@ -279,8 +278,7 @@ def card(c, tid: str) -> dict:
     r = _read(c, tid)
     if not r:
         return {}
-    return {'summary': summary(r), 'said': said(c, tid, r), 'idea': r.get('idea') or '', 'options': buttons(tid, r),
-            'recommended': FIX}
+    return {'summary': summary(r), 'said': said(c, tid, r), 'idea': r.get('idea') or '', 'options': buttons(tid, r)}
 
 
 def close(oid: str, c=None, answer: str = '') -> str:
@@ -297,7 +295,9 @@ def close(oid: str, c=None, answer: str = '') -> str:
     queued = []
     if answer_of(answer) == FIX_ANSWER:
         added = fix(c, tid, r)
-        queued = [added] if added else []
+        if not added:  # the card stays, so the tap is not lost
+            return f'{oid}: the fix task could not be queued; the card stays'
+        queued = [added]
     elif answer_of(answer) == ANSWERS[1]:
         try:
             from agent_runner import option_tasks

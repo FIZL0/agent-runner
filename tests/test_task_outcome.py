@@ -179,9 +179,10 @@ def test_fix_it():
         try:
             outcome.on_done(c, 'B523', 'B523 x', F('partial', did='the fix did not hold'))
             eq(outcome.card(c, 'B523')['options'][0], 'Fix it', 'Fix it is first')
-            eq(outcome.card(c, 'B523')['recommended'], 'Fix it', 'and recommended')
             eq(outcome.detail(c, 'B523').rsplit('[', 1)[1], 'Fix it / Close, it is fine / Drop the bug]', 'first in the bracket, no recommended text')
-            eq(outcome.answer_of('Fix it (recommended)'), outcome.FIX_ANSWER, 'the marked name too')
+            outcome._plan_add = lambda a: ''
+            has(outcome.close('outcome-B523', c, 'Fix it'), 'could not be queued', 'a refused add keeps the card')
+            outcome._plan_add = lambda a: added.append(a) or 'B77'
             from agent_runner import ui_model_actions as A
             old_label = A.U.need_label
             A.U.need_label = lambda tid: 'OUTCOME'
