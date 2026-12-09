@@ -10,6 +10,5 @@
 .goalrow .lrow{display:flex;min-width:0;overflow:hidden}
 .goalrow .lrow .ell{min-width:0;flex:1 1 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* F690: Work's Goals and Watchers panel: on top on a phone; on wide screens a column at the top right beside the sections */
-.workside>*+*,.workrail>*+*{margin-top:12px}
 
 /* B1043: Work is one column at every width: no side or rail grid (040-plan.css orders the sections) */

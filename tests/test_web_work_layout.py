@@ -75,7 +75,7 @@ def test_page(tmp: Path) -> None:
     html = html.replace('<head>', '<head>' + STUB.replace('<script>', f'<script data-snap="{snap}">', 1), 1).replace('</body>', DRIVER + '</body>', 1)
     f = tmp / 'work.html'
     f.write_text(html, encoding='utf-8')
-    for w in (390, 820, 1280, 1440):
+    for w in (390, 820, 960, 1280, 1440):
         cmd = [chrome, '--headless', '--no-sandbox', '--disable-gpu', f'--window-size={w},900', f'--user-data-dir={tmp / "chrome"}', '--virtual-time-budget=15000']
         r = subprocess.run([*cmd, '--dump-dom', f.as_uri()], capture_output=True, text=True, encoding='utf-8', timeout=120)
         if os.environ.get('SHOW'):  # a look at it: SHOW=/tmp/work.png
