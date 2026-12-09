@@ -38,8 +38,10 @@ def ask_of(text: str, uuid: str = '', bare: bool = False) -> dict | None:
         out['page'] = links[0].rstrip('.,;)')
         try:  # the run's own copy of that page (publish-page's), framed on the card as in Needs you
             from agent_runner.ui_model import decide_frame
-            if frame := decide_frame({'label': 'DECIDE', 'url': out['page']}):
+            if frame := decide_frame({'label': 'DECIDE', 'url': out['page']}) or _concept_frame(out['page'], q or ''):
                 out['frame'] = frame
+            else:
+                _log_no_copy(out['page'])
         except ImportError:  # no run state: the link alone
             pass
     else:  # F582: no link, but it names a concept (K task) whose page the run has: that page, framed
@@ -62,6 +64,40 @@ def _options_page(url: str) -> bool:
     except ImportError:  # no run state: only the shape of the link
         return bool(re.search(r'^https://claude\.ai/|/concept/[A-Za-z]+\d', url))
     return options_page(url) or options_page(url, decide_frame({'label': 'DECIDE', 'url': url}))
+
+
+def _concept_frame(url: str, q: str) -> str:
+    """B1044a: a link with no matching copy: the copy of the concept filed with that page (its plan line's
+    'concept page: URL', any form of the same artifact link), else of a K id the question names; '' for none."""
+    from agent_runner.ui_model import concept_copy
+    from agent_runner.ui_model_concept import page_key
+    from agent_runner import plan as P, state as S
+    try:
+        c = getattr(S, 'C', None)
+        todo, done = P.ensure(c.todo, c.done) if c else P.ensure()
+        text = ''.join(Path(f).read_text(encoding='utf-8') for f in (todo, done))
+    except (SystemExit, OSError):
+        text = ''
+    filed = [m[1] for m in re.finditer(r'^- \[.\] \*\*(K\d+[a-z0-9]*)\*\*.*?concept page: (https?://\S+)', text, re.M)
+             if page_key(m[2].rstrip('.,;)')) == page_key(url)]
+    k = next((k for k in filed + re.findall(r'\bK\d+[a-z0-9]*\b', q) if concept_copy(k)), '')
+    return f'concept/{k}' if k else ''
+
+
+_LOGGED: set[str] = set()
+
+
+def _log_no_copy(url: str) -> None:
+    """B1044a: run.log says, once per link, that a question's options page has no local copy to frame."""
+    if url in _LOGGED:
+        return
+    _LOGGED.add(url)
+    try:
+        from agent_runner import state as S
+        if getattr(S, 'C', None):
+            S.log(f'question page {url}: no local copy to frame; its card links it')
+    except Exception:  # noqa: BLE001 - logging never breaks the card
+        pass
 
 
 def filed_page(kid: str) -> str:

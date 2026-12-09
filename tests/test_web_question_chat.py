@@ -243,5 +243,30 @@ def test_own_letters(tmp: Path) -> None:
     eq([o['name'] for o in c.get('options', [])], ['Full', 'Small'], 'options with no letters: the recommended first, as before')
 
 
+def test_concept_frame_b1044a(tmp: Path) -> None:
+    """B1044a: a concept question's link frames that concept's copy, whatever form of the artifact link it carries."""
+    from _ui_model import fake_run
+    from agent_runner import state as S
+    from agent_runner.chat_question import ask_of
+    fake_run(tmp)
+    d = S.C.notes('concepts', 'x').parent
+    d.mkdir(parents=True, exist_ok=True)
+    (d / 'K17.html').write_text('<h2>A</h2><h2>B</h2>', encoding='utf-8')
+    (d / 'K17.url').write_text('https://claude.ai/code/artifact/XAecvis1ifQbbwzNRfGM5x\n', encoding='utf-8')
+    a = ask_of('DECIDE: Which icon? [A (recommended) / B] https://claude.ai/artifact/XAecvis1ifQbbwzNRfGM5x') or {}
+    eq((a.get('frame'), a.get('concept')), ('concept/K17', 'K17'), 'another form of the same artifact link frames its copy')
+    (d / 'K17.url').unlink()
+    S.C.done.write_text('# DONE\n\n- [x] **K17** concept: icons; concept page: https://claude.ai/public/artifacts/XAecvis1ifQbbwzNRfGM5x\n',
+                        encoding='utf-8')
+    a = ask_of('DECIDE: Which icon? [A (recommended) / B] https://claude.ai/artifact/XAecvis1ifQbbwzNRfGM5x') or {}
+    eq(a.get('frame'), 'concept/K17', 'no .url: the concept filed with that page frames its copy')
+    S.C.done.write_text('# DONE\n', encoding='utf-8')
+    a = ask_of('DECIDE: Which icon for K17? [A (recommended) / B] https://claude.ai/artifact/XAecvis1ifQbbwzNRfGM5x') or {}
+    eq(a.get('frame'), 'concept/K17', 'no .url and no filed page: the K id in the message frames its copy')
+    a = ask_of('DECIDE: Which icon? [A (recommended) / B] https://claude.ai/artifact/Nothing1') or {}
+    eq((a.get('frame'), a.get('page')), (None, 'https://claude.ai/artifact/Nothing1'), 'no copy: the link alone')
+    check('no local copy' in S.C.notes("run.log").read_text(encoding="utf-8") if S.C.notes("run.log").exists() else False, 'and run.log says so')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(f) for f in (test_mark, test_send, test_other_question, test_typed, test_command, test_reload, test_talked_about, test_called, test_options_page, test_one_builder, test_need_card, test_concept_pick, test_popup_bar, test_own_letters)]))
+    raise SystemExit(report([in_tmp(f) for f in (test_mark, test_send, test_other_question, test_typed, test_command, test_reload, test_talked_about, test_called, test_options_page, test_one_builder, test_need_card, test_concept_pick, test_popup_bar, test_own_letters, test_concept_frame_b1044a)]))
