@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a concept question naming its K id whose options page has no local copy fetches it once and frames it on its card (claude.ai links still show the link: F718) (B1056)
 - Fixed: a concept question whose options page has no local copy fetches it once and frames it on its card (claude.ai links still show the link: F718) (B1056)
 - Added: a task can run alone (`agent-runner key "p alone"`): the other agents are held and carry on once it ends; a pause over 30 min is logged once (F715)
 - Fixed: an agent that pauses the run keeps running; only the other agents stop (B1054)
