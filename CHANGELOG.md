@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: web_snapshot, web_commands, web_upload and web_home are normal modules; web.py no longer execs parts (C80b)
 - Changed: web_urls, web_pick, web_session, web_acts and web_terminal are normal modules, no longer run inside web's namespace (C80a)
 - Changed: removed unused code (GithubIssues, SUBAGENT_ROLES, DETACH_KEY and others) (C78)
 - Changed: a chat ending on a DECIDE line or a question stays open until the person replies; quiet chats close after 8h (30 min one-ask, 24h talked) (F706)
