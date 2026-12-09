@@ -14,6 +14,8 @@ INSTALL_CMD = {'Linux': 'curl -fsSL https://tailscale.com/install.sh | sh',
                'Darwin': 'brew install --cask tailscale',
                'Windows': 'winget install tailscale.tailscale'}
 
+DOWNLOAD_PAGE = {'Linux': '/linux', 'Darwin': '/mac', 'Windows': '/windows'}  # Tailscale's page for this computer's OS
+
 
 def serve_cmd(port: int) -> list[str]:
     """The Tailscale Serve command giving the page on `port` an https link."""
@@ -44,10 +46,11 @@ def action_for(st: str, port: int, os_name: str | None = None) -> dict | None:
     """The note's one action for state `st`: {'kind', 'label', 'link'?, 'cmd'?}, None when served."""
     os_name = os_name or platform.system()
     if st == 'missing':
-        return {'kind': 'install', 'label': 'Install Tailscale', 'link': DOWNLOAD,
+        return {'kind': 'install', 'label': 'Install Tailscale', 'link': DOWNLOAD + DOWNLOAD_PAGE.get(os_name, ''),
                 'cmd': INSTALL_CMD.get(os_name, ''), 'text': 'Install it on this computer and your phone.'}
     if st == 'logged-out':
-        return {'kind': 'login', 'label': 'Log in to Tailscale', 'cmd': 'sudo tailscale up',
+        return {'kind': 'login', 'label': 'Log in to Tailscale',
+                'cmd': 'sudo tailscale up' if os_name == 'Linux' else 'tailscale up',
                 'text': 'Tailscale is installed but not logged in: log in, then come back here.'}
     if st == 'unserved':
         return {'kind': 'serve', 'label': 'Turn on https', 'cmd': ' '.join(serve_cmd(port)),

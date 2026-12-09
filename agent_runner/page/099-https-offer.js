@@ -12,7 +12,7 @@ async function hoOn(){
   let d;try{const r=await fetch(tq('https-offer/on'),{method:'POST'});d=await r.json()}catch(e){d={ok:false,error:String(e)}}
   HTSO.busy=false;
   if(d.ok){toast('https is on');HTSO.d=null;hoLoad()}
-  else{HTSO.err=d.error||'Could not turn it on';if(d.cmd)HTSO.d.action.cmd=d.cmd;render(true)}
+  else{HTSO.err=d.error||'Could not turn it on';if(d.cmd&&HTSO.d&&HTSO.d.action)HTSO.d.action.cmd=d.cmd;render(true)}
 }
 function httpsOfferHTML(){
   if(HTSO.d===null){if(!HTSO.loading)setTimeout(hoLoad,0);return ''}

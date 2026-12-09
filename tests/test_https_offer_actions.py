@@ -25,7 +25,7 @@ print('B1047b: not installed: an Install button for this OS, link and command')
 d = HA.offer_actions(8770, which=lambda n: None, os_name='Linux')
 a = d['action']
 check(d['offer'] and d['state'] == 'missing' and a['kind'] == 'install', 'install', d)
-check(a['link'] == 'https://tailscale.com/download' and 'install.sh' in a['cmd'], 'link and command', a)
+check(a['link'] == 'https://tailscale.com/download/linux' and 'install.sh' in a['cmd'], 'link and command', a)
 check('brew' in HA.action_for('missing', 8770, 'Darwin')['cmd'], 'mac command')
 print('B1047b: installed, logged in, no Serve link: Turn on https')
 d = HA.offer_actions(8770, which=have, run=run_with('Running'), links=none)
