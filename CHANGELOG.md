@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the 'Tried them all' button on the 'Try these by hand' card now closes it (B1055)
 - Fixed: an agent that pauses the run keeps running; only the other agents stop (B1054)
 ## 0.114.0 (2026-12-09)
 
