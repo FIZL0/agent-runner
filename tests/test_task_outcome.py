@@ -258,6 +258,19 @@ def test_follow_up():
             'lists under Needs you', 'a runner check still asks')
 
 
+def test_by_hand_button():
+    """B1055: the by-hand list's 'Tried them all' button settles it with plan confirm, not nothing."""
+    from agent_runner import ui_model_actions as A
+    old = A.U.need_label
+    A.U.need_label = lambda tid: 'OUTCOME'
+    try:
+        eq(A.answer_argv('outcome-by-hand', outcome.HAND_ANSWER, button=True)[0],
+           ['plan', 'confirm', 'outcome-by-hand', outcome.HAND_ANSWER], 'Tried them all closes the list')
+        eq(A.answer_argv('outcome-B523', 'whatever', button=True)[0], [], 'an unknown answer still does nothing')
+    finally:
+        A.U.need_label = old
+
+
 if __name__ == '__main__':
     sys.exit(report([test_flags, test_refusals, test_items, test_keep_without_state, test_card, test_fix_it, test_release,
-                     test_follow_up]))
+                     test_follow_up, test_by_hand_button]))
