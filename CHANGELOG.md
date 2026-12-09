@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: Done rows show each landed task's one-line result; Needs you keeps an outcome card only when something is left, titled with it, and never offers 'Fix it' where no bug was found (F720)
 - Added: plan concept --file keeps a local copy of a concept page so its card shows it inline (F719)
 - Added: queued tasks to replace word guessing in asks, replies and the UI-task guess (F694)
 - Fixed: Work tab on a phone: Done and On hold jump chips beside Running and Up next, each scrolling its section into view (B1058)

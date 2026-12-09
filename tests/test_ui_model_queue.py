@@ -121,6 +121,10 @@ def test_outcome_history():
         eq(rows[1].get('outcome'), 'Not checked: tap it on the iPhone: the skipped check is a by-hand device check.',
            'skipped by-hand check')
         check('outcome' not in rows[2], 'no outcome kept: none shown', rows[2])
+        (d / 'notes' / 'outcome-landed').mkdir(parents=True)
+        (d / 'notes' / 'outcome-landed' / 'F9.json').write_text(json.dumps({'did': 'added it'}), encoding='utf-8')
+        with mock.patch.object(U.S, 'C', Fake(d)):
+            eq(U.with_outcomes([{'id': 'F9'}])[0].get('did'), 'added it', 'F720: the Landed line carries its result')
 
 
 if __name__ == '__main__':

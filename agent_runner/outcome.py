@@ -43,7 +43,8 @@ def buttons(tid: str, r: dict) -> list[str]:
     """F673: the outcome card's buttons: close; queue the journal's next idea, named, when there is one; drop, on a
     bug (B) task only."""
     idea = ' '.join((r.get('idea') or '').split())
-    return [FIX, CLOSE] + ([QUEUE + idea] if idea else []) + ([DROP] if is_bug(tid) else [])
+    fix = [] if r.get('result') == NOT_REPRODUCED else [FIX]  # F720: no 'Fix it' where nothing was found wrong
+    return fix + [CLOSE] + ([QUEUE + idea] if idea else []) + ([DROP] if is_bug(tid) else [])
 
 
 def answer_of(said: str) -> str:
@@ -118,6 +119,8 @@ def refusal(tid: str, result=None, skipped=(), by=(), filed=None, next=None, rep
 
 
 def needs_person(o: dict) -> bool:
+    if o.get('result') == NOT_REPRODUCED and not (o.get('next') or o.get('checks') or o.get('leftover')):
+        return False  # F720: nothing found wrong and nothing left: a Landed line only
     return bool(o.get('result', 'fixed').lower() != 'fixed' or o.get('checks') or o.get('leftover'))
 
 
@@ -134,6 +137,10 @@ def question(tid: str, title: str, o: dict) -> str:
 
 def summary(o: dict) -> str:
     parts = [] if o['result'] in ('fixed', 'check skipped', 'not reproduced') else [f'Ended {o["result"]}']
+    left = o.get('next') or ('filed as ' + ', '.join(o['filed']) if o.get('filed') else '')
+    if parts and left:  # F720: the headline says what is left, not only how it ended
+        parts = [f'Left to do: {left}' if o['result'] == 'partial' else f'Not possible; left to do: {left}'
+                 if o['result'] == 'not possible' else f'Ended {o["result"]}; left to do: {left}']
     if o['result'] == 'not reproduced':  # F648
         parts.append('bug never reproduced: try the fix')
     parts += [f'not checked: {c}' if c else 'a check not run' for c in o.get('checks') or []]  # F673
@@ -339,9 +346,8 @@ def close(oid: str, c=None, answer: str = '') -> str:
 
 def fix_text(tid: str, r: dict) -> str:
     """F712: the follow-up fix task's text: what was seen and what to check, from the outcome."""
-    title = r.get('asked') or tid
     seen = summary(r) if r.get('result') else ''
-    parts = [f'Fix {title} ({tid}): the result is still wrong.']
+    parts = [f'Finish what {tid} left: the result is still wrong.']  # F720: not 'Fix <title>', which can read 'Fix Fix …'
     if seen:
         parts.append(f'Seen: {seen}.')
     if r.get('did') or r.get('said'):
@@ -388,6 +394,24 @@ def shelve(oid: str, on: bool = True, c=None) -> str:
     return oid
 
 
+def land(c, tid: str, o: dict, message: str = '') -> None:
+    """F720: every task's one-line result (--did, else the commit subject) for the Landed list, buttons or not."""
+    did = o.get('did') or re.sub(rf'^\s*{re.escape(tid)}\b[:\s]*', '', (message or '').strip().partition('\n')[0]).strip()
+    try:
+        c.notes('outcome-landed', f'{tid}.json').write_text(
+            json.dumps({'did': did, 'result': o.get('result') or 'fixed', 'at': time.time()}), encoding='utf-8')
+    except (OSError, AttributeError):
+        pass
+
+
+def landed_did(c, tid: str) -> str:
+    """F720: the one-line result `land` kept for `tid` ('' when none)."""
+    try:
+        return str(json.loads(c.notes('outcome-landed', f'{tid}.json').read_text(encoding='utf-8')).get('did') or '')
+    except (OSError, ValueError, AttributeError):
+        return ''
+
+
 def on_done(c, tid: str, message: str = '', o: dict | None = None) -> str:
     """`done`'s hook: `o` the outcome from its flags (`from_flags`); keep its item when it needs a person, and its
     by-hand checks on the one list; the line to print, '' for fixed. `message` gives only the card's fallback line."""
@@ -405,6 +429,7 @@ def on_done(c, tid: str, message: str = '', o: dict | None = None) -> str:
             pass
     if is_bug(tid) and o.get('reproduced') == 'no' and o['result'] in ('fixed', 'check skipped'):  # F648
         o['result'] = NOT_REPRODUCED
+    land(c, tid, o, message)
     said_hand = ''
     if o.get('by_hand'):
         try:
