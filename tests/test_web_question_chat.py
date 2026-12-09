@@ -263,10 +263,33 @@ def test_concept_frame_b1044a(tmp: Path) -> None:
     S.C.done.write_text('# DONE\n', encoding='utf-8')
     a = ask_of('DECIDE: Which icon for K17? [A (recommended) / B] https://claude.ai/artifact/XAecvis1ifQbbwzNRfGM5x') or {}
     eq(a.get('frame'), 'concept/K17', 'no .url and no filed page: the K id in the message frames its copy')
-    a = ask_of('DECIDE: Which icon? [A (recommended) / B] https://claude.ai/artifact/Nothing1') or {}
+    from agent_runner import page_copy as PC
+    with mock.patch.object(PC, 'fetch_page', side_effect=OSError('offline')):  # B1056: no fetched copy either
+        a = ask_of('DECIDE: Which icon? [A (recommended) / B] https://claude.ai/artifact/Nothing1') or {}
     eq((a.get('frame'), a.get('page')), (None, 'https://claude.ai/artifact/Nothing1'), 'no copy: the link alone')
     check('no local copy' in S.C.notes("run.log").read_text(encoding="utf-8") if S.C.notes("run.log").exists() else False, 'and run.log says so')
 
 
+def test_fetched_copy_b1056(tmp: Path) -> None:
+    """B1056: a DECIDE naming K27 with a claude.ai link and no copy on disk fetches the page once and frames it."""
+    from _ui_model import fake_run
+    from agent_runner import page_copy as PC, state as S
+    from agent_runner.chat_question import ask_of
+    fake_run(tmp)
+    PC.FETCHED.clear()
+    url = 'https://claude.ai/public/artifacts/LogoBg27'
+    with mock.patch.object(PC, 'fetch_page', return_value=b'<h2>A. Court</h2><h2>B. Ball</h2>') as f:
+        a = ask_of(f'DECIDE: Which logo background (K27)? [A (recommended) / B] {url}') or {}
+        ask_of(f'DECIDE: Which logo background (K27)? [A (recommended) / B] {url}')
+    eq((a.get('frame'), a.get('concept')), ('concept/K27', 'K27'), 'no copy on disk: the page is fetched and framed')
+    eq(f.call_count, 1, 'fetched once')
+    check(S.C.notes('concepts', 'K27.html').is_file(), 'and kept as the concept copy')
+    PC.FETCHED.clear()
+    with mock.patch.object(PC, 'fetch_page', side_effect=OSError('403')):
+        b = ask_of('DECIDE: Which logo (K28)? [A (recommended) / B] https://claude.ai/public/artifacts/Gone28') or {}
+    eq((b.get('frame'), b.get('page')), (None, 'https://claude.ai/public/artifacts/Gone28'), 'fetch fails: the link alone')
+    check('fetching a local copy failed' in S.C.notes('run.log').read_text(encoding='utf-8'), 'and run.log says so')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(f) for f in (test_mark, test_send, test_other_question, test_typed, test_command, test_reload, test_talked_about, test_called, test_options_page, test_one_builder, test_need_card, test_concept_pick, test_popup_bar, test_own_letters, test_concept_frame_b1044a)]))
+    raise SystemExit(report([in_tmp(f) for f in (test_mark, test_send, test_other_question, test_typed, test_command, test_reload, test_talked_about, test_called, test_options_page, test_one_builder, test_need_card, test_concept_pick, test_popup_bar, test_own_letters, test_concept_frame_b1044a, test_fetched_copy_b1056)]))
