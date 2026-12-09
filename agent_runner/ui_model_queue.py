@@ -802,4 +802,8 @@ def with_outcomes(rows: list[dict]) -> list[dict]:
     for r in rows:
         if r.get('id') and (w := outcome_words(r['id'])):
             r['outcome'] = w
+        if r.get('id'):  # F720: the Landed list's one-line result
+            from agent_runner import outcome
+            if d := outcome.landed_did(S.C, r['id']):
+                r['did'] = d
     return rows

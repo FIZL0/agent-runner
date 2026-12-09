@@ -34,10 +34,13 @@ def test_flag_goes_to_needs_you():
     F = outcome.from_flags
     with tempfile.TemporaryDirectory() as t:
         c = Conf(Path(t))
-        said = outcome.on_done(c, 'B860', 'B860 fade the eyes too', F('fixed', reproduced='no'))
-        has(said, 'lists under Needs you', 'a B task with --reproduced no goes to Needs you')
+        said = outcome.on_done(c, 'B860', 'B860 fade the eyes too', F('fixed', reproduced='no', next='try it on the phone'))
+        has(said, 'lists under Needs you', 'a B task with --reproduced no and something left goes to Needs you')
         has(str(outcome.card(c, 'B860')), 'never reproduced',
             'the item says the bug was never reproduced')
+    with tempfile.TemporaryDirectory() as t:
+        c = Conf(Path(t))
+        eq(outcome.on_done(c, 'B860', 'B860 fade', F('fixed', reproduced='no')), '', 'F720: nothing left: Landed only')
     with tempfile.TemporaryDirectory() as t:
         c = Conf(Path(t))
         eq(outcome.on_done(c, 'B860', 'B860 fade', F('fixed', reproduced='yes')), '', '--reproduced yes ticks done')
