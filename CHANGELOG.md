@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: a task landed as part with nothing filed for the rest now gets a follow-up task filed for the rest and is ticked, instead of asking under Needs you (B1046)
 - Changed: the run page's Devices page is now Tools, and lists the page's links (Tailscale, local network, this machine, Runner Home) with Copy (F710)
 - Fixed: a question linking a concept's options page frames that page on its card when the link is another form of it, or only the concept is named; run.log says when there is no copy (B1044a)
 - Fixed: a question's lettered options keep their own letters on its card, so they match the options page (B1044b)
