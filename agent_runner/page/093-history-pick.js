@@ -27,7 +27,7 @@ function feedPick(x0,y0,x,y){
 function feedPickWord(x,y,n){
   if(n<2||!pastPickArm())return false;
   const a=pastSpot(x,y), g=getSelection();if(!a){pastRestSoon();return false}
-  if(n>=3){const row=(a.n.nodeType===1?a.n:a.n.parentNode).closest('.hchunk>div');if(!row)return false;g.selectAllChildren(row);return true}
+  if(n>=3){const row=(a.n.nodeType===1?a.n:a.n.parentNode).closest('.hchunk>div');if(!row){pastRestSoon();return false}g.selectAllChildren(row);return true}
   g.collapse(a.n,a.o);g.modify('move','backward','word');g.modify('extend','forward','word');return true;
 }
 /* a press in the frame lets go of what was selected, as a press in the history does */
