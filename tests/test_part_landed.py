@@ -30,6 +30,7 @@ def test_part_files_rest(tmp: Path):
     has(line, r'printed the first page; the second is left', "with the session's last summary")
     has(line, r'\| files: b\.py', "and the task's files")
     check('T2' not in P.open_ids(P.lines(S.C.todo)) and 'DECIDE' not in text, 'the original is ticked, nobody asked')
+    check('T2a' in P.open_ids(P.lines(S.C.todo)), 'the rest stays open')
     eq(git(repo, 'status', '--porcelain', '--', 'plan'), '', 'committed')
 
 
