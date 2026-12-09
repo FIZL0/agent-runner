@@ -16,9 +16,10 @@ tmp = Path(tempfile.mkdtemp(prefix='page-copy-'))
 (tmp / 'shots').mkdir()
 (tmp / 'shots' / 'a.png').write_bytes(PNG)
 (tmp / 'b.png').write_bytes(PNG)
+(tmp / 'my shot.png').write_bytes(PNG)
 src = tmp / 'page.html'
 src.write_text(f'<p><img src="shots/a.png" alt=a><img alt=b src=\'{tmp / "b.png"}\'>'
-               '<img src="https://x.test/c.png"><img src="missing.png"></p>', encoding='utf-8')
+               '<img src="https://x.test/c.png"><img src="missing.png"><img src="my shot.png"><img src=my%20shot.png></p>', encoding='utf-8')
 
 
 class Conf:
@@ -34,7 +35,7 @@ dest, url = PC.publish_page('K1', src, publish=lambda f, u: '')
 out = dest.read_text(encoding='utf-8')
 check('src="shots/a.png"' not in out, 'relative src inlined', out)
 check(str(tmp / 'b.png') not in out, 'file path src inlined', out)
-check(out.count('src="data:image/png;base64,') == 2, 'two data:image/png images', out)
+check(out.count('src="data:image/png;base64,') == 4, 'two data:image/png images', out)
 check('src="https://x.test/c.png"' in out, 'remote src kept', out)
 check('src="missing.png"' in out, 'missing file kept as it was', out)
 check(url == '/concept/K1', 'local page answer', url)

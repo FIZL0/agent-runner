@@ -441,7 +441,7 @@ def fetch_copy(url: str, tid: str = '') -> str:
 
 # --- B1060: a page's local pictures go inside its copy -------------------------------------------------------
 
-IMG_SRC = re.compile(r'''(<img\b[^>]*?\bsrc\s*=\s*)(["']?)([^"'\s>]+)\2''', re.I)
+IMG_SRC = re.compile(r'''(<img\b[^>]*?\bsrc\s*=\s*)(?:"([^"]+)"|'([^']+)'|([^"'\s>]+))''', re.I)
 
 
 def inline_images(src: Path) -> bytes:
@@ -451,13 +451,17 @@ def inline_images(src: Path) -> bytes:
     import base64
     import mimetypes
     from urllib.parse import unquote, urlparse
-    text = src.read_bytes().decode('utf-8', 'replace')
+    raw = src.read_bytes()
+    try:
+        text = raw.decode('utf-8')
+    except UnicodeDecodeError:
+        return raw  # not UTF-8: copied as it is
 
     def one(m):
-        ref = html.unescape(m[3])
+        ref = html.unescape(m[2] or m[3] or m[4])
         if re.match(r'(?:[a-z][a-z0-9+.-]*:(?!//)|https?:|data:|//)', ref, re.I) and not ref.startswith('file:'):
             return m[0]
-        p = Path(unquote(urlparse(ref).path if ref.startswith('file:') else ref.split('#')[0].split('?')[0]))
+        p = Path(unquote(urlparse(ref).path) if ref.startswith('file:') else unquote(ref.split('#')[0].split('?')[0]))
         p = p.expanduser() if p.is_absolute() or str(p).startswith('~') else src.parent / p
         mime = mimetypes.guess_type(p.name)[0] or ''
         if not mime.startswith('image/') or not p.is_file():
