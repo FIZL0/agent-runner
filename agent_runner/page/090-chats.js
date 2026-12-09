@@ -52,7 +52,7 @@ async function feedLoad(){
   let i;try{i=await (await fetch(tq('terminal/'+encodeURIComponent(n)))).json()}catch(e){i=null}
   if(turn!==FD.turn)return;
   if(i)FD.info=i;
-  if(chatAutoResume(n,i,FD.tried)){(FD.tried=FD.tried||[]).push(n);outbox('resume_chat',{chat:n},{res:n,say:`Resume ${threadTitle(n)}`})}  // B1045
+  if(typeof outbox==='function'&&chatAutoResume(n,i,FD.tried)){(FD.tried=FD.tried||[]).push(n);outbox('resume_chat',{chat:n},{res:n,say:`Resume ${threadTitle(n)}`})}  // B1045
   if(i&&i.ok)feedDial();
   else{if(i){feedKeep();feedHang();feedBack(n)}if(!FD.up)FD.timer=setTimeout(feedLoad,FEED_AGAIN)}  // it may come up, or be installed
   render();
@@ -120,7 +120,7 @@ if(window.ResizeObserver&&document.querySelector('.main'))new ResizeObserver(fee
 /* each draw: the frame for the chat that is open, or its state in the body */
 function feedDraw(n){
   const moved=(n||'')!==FD.n;
-  if(moved){feedLeave();FD.n=n||'';FD.info=null;FD.downs=0;FD.tried=[];if(n)feedBack(n);chatFocusPing()}
+  if(moved){feedLeave();FD.n=n||'';FD.info=null;FD.downs=0;FD.tried=[];if(n)feedBack(n);if(typeof chatFocusPing==='function')chatFocusPing()}
   const st=n?feedNow(n):'', show=st==='session'||st==='loading'&&!!sessionOf(n)||st==='ended'&&!!FD.old;
   if(FD.info&&!FD.info.ok&&FD.info.mode==='install')FD.old=null;
   $('feed').hidden=!show;$('body').hidden=show;
