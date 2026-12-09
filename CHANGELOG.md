@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: an opened Needs you card shows its description at the text colour, and a tap on its top folds it (B1051)
 - Added: module audit findings (R29)
 - Changed: Needs you buttons drop the '(recommended)' suffix; the recommended one is highlighted (F713)
 - Fixed: the All projects drawer lists the picked device's projects and names it (B1052)

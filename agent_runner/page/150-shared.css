@@ -39,6 +39,8 @@ html.vt-out::view-transition-old(main){z-index:1;animation:toright var(--dur-spr
 .app.needinline.needopen #sheet.dlg,.app.needinline.needopen #sheetscrim{display:none}
 .card.needexp{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s1)}
 .card.needexp .askfoot{position:static}
+/* B1051: an open card's description is whole at the text's colour; its top (title, description, meta line) folds it */
+.card.needexp .asktop .small{color:var(--fg);white-space:normal;overflow:visible;display:block} .card.needexp [data-needfold]{cursor:pointer}
 /* F695: a chat on a wide screen: the chats' list in a column between the sidebar and the chat, which gets narrower */
 .talklist{display:none}
 @container (min-width:1100px){
