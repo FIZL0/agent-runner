@@ -13,11 +13,34 @@ from agent_runner import runner as R  # noqa: E402
 from test_runner import make_repo  # noqa: E402
 
 
+def test_part_files_rest(tmp: Path):
+    print('part landed: an open task with nothing filed gets the rest filed as a task, and is ticked (B1046)')
+    from agent_runner import part_landed, plan as P, state as S
+    from agent_runner.done_writeup import writeup_file
+    (tmp / 'rest').mkdir()
+    repo = make_repo(tmp / 'rest')
+    R.init(repo)
+    writeup_file(S.C, 'T2').write_text('printed the first page; the second is left\n', encoding='utf-8')
+    (repo / 'b.py').write_text('# b, half printed\n', encoding='utf-8')
+    git(repo, 'commit', '-qam', 'T2 print the first page')
+    eq(part_landed.after_part('T2', 'main'), 'filed T2a', 'the rest is filed as a split of the task')
+    text = (repo / 'plan/TODO.md').read_text(encoding='utf-8')
+    line = next((l for l in text.splitlines() if '**T2a**' in l), '')
+    has(line, r'the printer: the rest of T2', 'the follow-up says it is the rest of the task')
+    has(line, r'printed the first page; the second is left', "with the session's last summary")
+    has(line, r'\| files: b\.py', "and the task's files")
+    check('T2' not in P.open_ids(P.lines(S.C.todo)) and 'DECIDE' not in text, 'the original is ticked, nobody asked')
+    eq(git(repo, 'status', '--porcelain', '--', 'plan'), '', 'committed')
+
+
 def test_part_card(tmp: Path):
-    print('part landed: the card names the task, what was left, and offers File the rest / Start again / Tick')
+    print('part landed: no text for the rest: the card says what landed and offers File the rest / Start again / Tick')
     from agent_runner import part_landed, need_detail
     repo = make_repo(tmp)
     R.init(repo)
+    todo = repo / 'plan/TODO.md'
+    todo.write_text(todo.read_text(encoding='utf-8').replace('**T2** the printer |', '**T2** |'), encoding='utf-8')
+    git(repo, 'commit', '-qam', 'plan: T2 untitled')
     (repo / 'b.py').write_text('# b, half printed\n', encoding='utf-8')
     git(repo, 'commit', '-qam', 'T2 set up the printer')
     (repo / 'b.py').write_text('# b, half printed!\n', encoding='utf-8')
@@ -25,7 +48,7 @@ def test_part_card(tmp: Path):
     eq(part_landed.after_part('T2', 'main'), 'blocked', 'an open task with nothing filed for the rest asks a person')
     text = (repo / 'plan/TODO.md').read_text(encoding='utf-8')
     line = next(l for l in text.splitlines() if '**T2**' in l)
-    has(line, r'DECIDE: T2 landed only part of its work "the printer" \(what landed: set up the printer; print the first page\), and nothing is filed for what it left undone',
+    has(line, r'DECIDE: T2 landed only part of its work \(what landed: set up the printer; print the first page\), and nothing is filed for what it left undone',
         'plain words: the task by its title, what landed and what was left')
     check('plan unblock' not in line and '`' not in line, 'it names no command')
     from agent_runner import plan as P, state as S
@@ -57,7 +80,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
         tmp = Path(t)
         os.environ['CLAUDE_CONFIG_DIR'] = str(tmp)
-        return report([lambda: test_part_card(tmp), lambda: test_spec_only(tmp)])
+        return report([lambda: test_part_files_rest(tmp), lambda: test_part_card(tmp), lambda: test_spec_only(tmp)])
 
 
 if __name__ == '__main__':
