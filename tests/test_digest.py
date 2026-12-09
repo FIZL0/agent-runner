@@ -61,4 +61,17 @@ check('digest_take' in page and 'digest_close' in page, 'the page card sends bot
 chats = (Path(__file__).resolve().parents[1] / 'agent_runner/page/090-chats.js').read_text()
 check('digestCard()' in chats, 'Needs you draws the digest card')
 
+# B1049: the card follows the items shown: none listed (or none with a recommended answer), no Close-only card
+from _web import logic_js  # noqa: E402
+dg = {'count': 3, 'old': 2, 'recs': [{'id': 'F1', 'value': 'Small', 'ask': 'Ship?'}], 'line': 'Needs you: 3 items.'}
+got = logic_js([['digestShown', dg, []], ['digestShown', {**dg, 'recs': []}, [{'id': 'F1'}]],
+                ['digestShown', dg, [{'id': 'F1'}, {'id': 'F2'}]], ['digestShown', dg, [{'id': x} for x in ('F1', 'F2', 'B3')]],
+                ['digestShown', None, [{'id': 'F1'}]]])
+eq(got[0], None, 'no items shown: no digest card (was "1 item" over "Nothing needs you.")')
+eq(got[1], None, 'no recommended answer: no Close-only card')
+eq((got[2] or {}).get('line'), 'Needs you: 2 items. 1 item has a recommended answer.', 'the line counts the items shown')
+eq((got[3] or {}).get('line'), 'Needs you: 3 items.', "the run's line stays while its count holds")
+eq(got[4], None, 'no digest')
+check('data-k="n:needs"' in chats, "Home's Needs you heading counts its items")
+
 raise SystemExit(report([]))
