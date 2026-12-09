@@ -12,7 +12,7 @@ document.addEventListener('click',async e=>{
     try{await navigator.clipboard.writeText(S.feedText||'');toast('Copied')}catch(err){pick();toast('Selected: copy it with your own Copy')}return}
   if(x=q('[data-resume]')){const n=x.dataset.resume;outbox('resume_chat',{chat:n},{res:n,say:`Resume ${threadTitle(n)}`});return}
   if(q('#sheetscrim')||q('[data-closesheet]')){closeSheet();return}
-  if(q('[data-needfold]')&&!q('button,a,input')&&!String(getSelection()||'')){closeSheet();return}  // B1051: a tap on an open Needs you card's top
+  if(q('[data-needfold]')&&!q('button,a,input,textarea,select,label')&&!String(getSelection()||'')){closeSheet();return}  // B1051: a tap on an open Needs you card's top
   if(S.planMenu&&!q('.qacts,[data-planmenu]'))setTimeout(rowMenuShut);  // F429b: what was pressed goes on
   if(x=q('[data-planmenu]')){rowMenuOpen(x.dataset.planmenu);return}
   if(x=q('[data-menuact]')){menuAct(x.dataset.menuact,x.dataset.tid);return}
