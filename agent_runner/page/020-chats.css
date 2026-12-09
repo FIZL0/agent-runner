@@ -64,7 +64,7 @@
 .app.kb .dock .tcard:not(.tmin){max-height:40cqh}
 /* F668: on a pointer, the hidden row buttons take no width: the title fills the row, and on hover the buttons slide in over its end on a fade of the hover background */
 @media (hover:hover){
-  .crow .thread,.crow[data-crow] .thread{padding-right:10px} .crow:has(.pin.on) .thread{padding-right:40px} .crow:has(.del.undo) .thread{padding-right:70px}
+  .crow .thread,.crow[data-crow] .thread{padding-right:10px} .crow:has(.pin.on) .thread{padding-right:66px} .crow:has(.del.undo) .thread{padding-right:70px}
   .crow::after{content:"";position:absolute;right:0;top:0;bottom:0;width:120px;border-radius:0 var(--r-m) var(--r-m) 0;pointer-events:none;opacity:0;
     background:linear-gradient(to right,transparent,var(--bubble) 28px);transition:opacity var(--dur-fast,.15s) var(--ease)}
   .crow:hover::after,.crow:focus-within::after{opacity:1}

@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a pinned chat's live dot is no longer drawn under its pin button on a pointer (B1048)
 - Fixed: Home's Needs you no longer shows a Close-only 'Needs you: 1 item.' card over an empty list; the digest counts the items shown and the heading has the count (B1049)
 - Changed: the run page's Devices page is now Tools, and lists the page's links (Tailscale, local network, this machine, Runner Home) with Copy (F710)
 - Fixed: a question linking a concept's options page frames that page on its card when the link is another form of it, or only the concept is named; run.log says when there is no copy (B1044a)
