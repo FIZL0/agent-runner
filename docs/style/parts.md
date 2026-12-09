@@ -54,6 +54,8 @@ Part of [the style rules](../STYLE.md).
   Needs you view, on every width, tapping a card opens it where it is: the card shows the item's details (the same
   markup as the Needs you sheet, Close to fold it back), a concept's page framed in it with its pick buttons and Full
   page. One column; no list and detail split, no sheet or scrim there. Home's cards still open the sheet.
+  B1051: an open card's description under the title is whole, at the text colour (not muted), and a tap on its top
+  (title, description, meta line; `[data-needfold]`) folds it back like Close; its buttons, field and body do not.
 - **Chat list and detail** (F695, `talkSplit()`, `.app.talksplit`, `#talklist`): from an app 1100px wide, an open chat
   gets a 280px column of the chats between the sidebar and the chat; the main column itself narrows, so the session
   frame follows it. Narrower, one column.
