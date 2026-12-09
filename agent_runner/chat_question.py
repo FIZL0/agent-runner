@@ -213,7 +213,52 @@ def ask(rows, bare: bool = False) -> dict | None:
     for part in parts[1:]:
         asks, new = _ends_on(part, bare)
         out = new if asks else out
-    return out
+    return file_ask(rows) or out
+
+
+def _option_file(x: dict) -> dict | None:
+    """B1061: the option-tasks JSON a Write/Edit tool call `x` wrote, from its content or else the file on disk."""
+    inp = x.get('input') or {}
+    path = str(inp.get('file_path') or inp.get('path') or '')
+    if '/option-tasks/' not in path.replace('\\', '/') or not path.endswith('.json'):
+        return None
+    for read in (lambda: inp['content'] if x.get('name') == 'Write' else Path(path).read_text(), lambda: Path(path).read_text()):
+        try:
+            data = json.loads(read())
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if isinstance(data, dict) and str(data.get('question') or '').strip() and isinstance(data.get('options'), dict):
+            return data
+    return None
+
+
+def file_ask(rows) -> dict | None:
+    """B1061: the question a chat asks by writing an option-tasks file (`option_tasks`) in its last turn, read from
+    that JSON, never from its reply's words: {'id' (the writing entry's uuid), 'question', 'options': [{'name', 'rec'}],
+    the recommended first}. None once the person spoke after it, or while the turn goes on."""
+    from agent_runner.control import control_state, person_turn
+    found, last = None, None
+    for d in rows:
+        if not isinstance(d, dict) or d.get('isSidechain'):
+            continue
+        if d.get('type') == 'user' and person_turn(d):
+            found = None
+        elif d.get('type') == 'assistant':
+            for x in (d.get('message') or {}).get('content') or ():
+                if isinstance(x, dict) and x.get('type') == 'tool_use' and x.get('name') in ('Write', 'Edit', 'MultiEdit'):
+                    if data := _option_file(x):
+                        found, last = data, d
+    if not found or control_state(rows)['last'] != 'claude':
+        return None
+    opts = []
+    for name in found['options']:
+        bare = re.sub(r'\s*\(\s*recommended\s*\)\s*$', '', str(name), flags=re.I).strip()
+        if bare:
+            opts.append({'name': bare, 'rec': bare != str(name).strip()})
+    opts.sort(key=lambda o: not o['rec'])
+    q = re.sub(r'\s*\[[^\]]*\]\s*$', '', ' '.join(str(found['question']).split()))
+    return {'id': str(last.get('uuid') or '') or hashlib.sha256(q.encode('utf-8')).hexdigest()[:16], 'question': q,
+            'options': opts}
 
 
 COMMON = frozenset('this that with what should which from have they them your about will would there their then '
