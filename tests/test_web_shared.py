@@ -748,7 +748,7 @@ def test_small_fixes_f426f(tmp: Path) -> None:
     page = W.PAGE.read_text(encoding='utf-8')
     check('toolAgo' not in page, 'one age helper')
     check('noneed' not in page and '<b>Nothing needs you' not in page, 'no card of its own for Nothing needs you')
-    eq(page.count("emptyCard('Nothing needs you.')"), 4, 'the plain empty line: Home, all projects, a project with no run up and Work (F696)')
+    eq(page.count("emptyCard('Nothing needs you.')"), 3, 'the plain empty line: Home, all projects, a project with no run up (F714: not on Work)')
     check("emptyCard('No devices.')" in page, 'No devices has its full stop')
     if not shutil.which('node'):
         return

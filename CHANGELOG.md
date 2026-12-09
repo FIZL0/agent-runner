@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: Work tab no longer shows a Needs you box (it has its own menu) (F714)
 - Fixed: an outcome item under Needs you shows its task's whole title when opened, not one cut at its first sentence (B1053)
 - Fixed: an opened Needs you card shows its description at the text colour, and a tap on its top folds it (B1051)
 - Added: module audit findings (R29)

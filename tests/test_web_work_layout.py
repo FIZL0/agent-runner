@@ -93,7 +93,7 @@ def test_page(tmp: Path) -> None:
         eq(len(o['lefts']), 1, f'{w}px: every shown section starts at the same left edge {o["lefts"]}')
         eq(len(o['widths']), 1, f'{w}px: and has the same full width {o["widths"]}')
         if w >= 820:
-            eq(o['order'], ['now', 'needs', 'upnext', 'landed', 'parked', 'scheduled'], f'{w}px: sections in order')
+            eq(o['order'], ['now', 'upnext', 'landed', 'parked', 'scheduled'], f'{w}px: sections in order')
 
 
 if __name__ == '__main__':
