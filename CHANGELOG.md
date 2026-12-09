@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a control chat's question saved as an option-tasks file shows under Needs you with its buttons, even with no DECIDE line in the reply (B1061)
 - Fixed: concept and published pages keep their local screenshots, inlined as data: URIs, on the run page and claude.ai (B1060)
 - Changed: Needs you takes an ask's steps and device only from its ask file, never guessed from the agent's words (F721)
 - Fixed: a control session's question about a concept (labelled options, or its page link) no longer files a second Needs you item, and an answered concept closes such leftovers (B1059)
