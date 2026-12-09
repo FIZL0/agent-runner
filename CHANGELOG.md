@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.116.0 (2026-12-09)
+
 - Added: done --blocked --device and --step write the ask's device and steps for Needs you (F724)
 - Fixed: a control chat's question saved as an option-tasks file shows under Needs you with its buttons, even with no DECIDE line in the reply (B1061)
 - Fixed: concept and published pages keep their local screenshots, inlined as data: URIs, on the run page and claude.ai (B1060)
