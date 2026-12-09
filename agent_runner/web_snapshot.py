@@ -18,6 +18,7 @@ from agent_runner import state as S
 from agent_runner import ui_model as U
 from agent_runner.web_home import home_port
 from agent_runner import web_urls
+from agent_runner import control_focus  # noqa: F401  B1045: its chat_focus action
 from agent_runner.web_urls import BOOT, TICK
 
 
