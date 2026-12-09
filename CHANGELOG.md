@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: the lab chat opens from the agent-runner project's Devices page through the run page's address and sign-in (F709)
 - Changed: an open chat on a wide screen no longer shows a second Chats column beside the sidebar (F705)
 - Changed: the Work page is one column at every width (Running, Needs you, Up next, Done, On hold, Goals, Watchers), capped at 900px, so titles show in full (B1043)
 ## 0.112.0 (2026-12-08)
