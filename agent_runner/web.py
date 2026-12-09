@@ -99,22 +99,16 @@ from agent_runner.web_pick import *  # noqa: F401,F403,E402
 from agent_runner.web_session import *  # noqa: F401,F403,E402
 from agent_runner.web_acts import *  # noqa: F401,F403,E402
 from agent_runner.web_terminal import *  # noqa: F401,F403,E402
-PARTS = ('web_snapshot', 'web_commands', 'web_upload')
-LATE_PARTS = ('web_home',)
+from agent_runner.web_snapshot import *  # noqa: F401,F403,E402
+from agent_runner.web_commands import *  # noqa: F401,F403,E402
+from agent_runner.web_upload import *  # noqa: F401,F403,E402
+from agent_runner.web_home import *  # noqa: F401,F403,E402
 
 
 def _run_label() -> str:
     """F555: the repo's name, with its [run] project when several runners share the repo."""
     return S.run_label()
 
-
-def _load_parts(parts) -> None:
-    for part in parts:
-        path = Path(__file__).with_name(part + '.py')
-        exec(compile(path.read_text(encoding='utf-8'), str(path), 'exec'), globals())
-
-
-_load_parts(PARTS)
 
 # B838: the keep-alive is a named event, so the page can tell a quiet stream from a dead one; its data is no snapshot
 # and an older page's onmessage never hears it (only unnamed events reach onmessage)
@@ -643,15 +637,6 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
 
-def ui_themes_css() -> str:
-    """F473: the themes the page's UI settings offer, as CSS (theme.py's table; omarchy read now, from this machine)."""
-    from agent_runner import theme
-    try:
-        return theme.page_css()
-    except Exception:  # noqa: BLE001 - an unreadable colors.toml: the page keeps its own look
-        return ''
-
-
 class WebServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = os.name != 'nt'  # F165: on Windows it would let two runs share one port
@@ -735,5 +720,3 @@ def serve(token: str, port: int, bind: str = '0.0.0.0', snap=run_snapshot) -> We
     return srv
 
 
-
-_load_parts(LATE_PARTS)

@@ -81,7 +81,7 @@ def opened(where: str, home: int = 0, port: int = 0):
     served: list[int] = []
     with mock.patch.dict(os.environ, {'AGENT_RUNNER_NO_WEB': ''}), WP(W, 'lan_ip', lambda: '10.0.0.5'), \
             mock.patch.dict(S.C.run, {'web': True, 'web_port': port, 'web_https': True, 'web_open': where}), \
-            mock.patch.object(W, 'home_port', lambda: home), mock.patch.object(W, 'home_installed', lambda: bool(home)), \
+            WP(W, 'home_port', lambda: home), WP(W, 'home_installed', lambda: bool(home)), \
             WP(W, 'site_urls', lambda *a, **k: []), WP(W, 'tailscale_https_urls', lambda p, t: []), \
             mock.patch.object(page_https, 'https_on', lambda port: served.append(port) or None), \
             mock.patch.object(page_https, 'left_over', lambda: None), mock.patch.object(S, 'log', log.append):

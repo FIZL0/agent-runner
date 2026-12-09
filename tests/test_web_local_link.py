@@ -54,7 +54,7 @@ def started(site: list[str], home: int):
     log: list[str] = []
     with mock.patch.dict(os.environ, {'AGENT_RUNNER_NO_WEB': ''}), WP(W, 'lan_ip', lambda: ''), \
             mock.patch.dict(S.C.run, {'web': True, 'web_port': 0, 'web_https': False}), \
-            mock.patch.object(W, 'home_port', lambda: home), WP(W, 'site_urls', lambda *a, **k: list(site)), \
+            WP(W, 'home_port', lambda: home), WP(W, 'site_urls', lambda *a, **k: list(site)), \
             WP(W, 'tailscale_https_urls', NONE), mock.patch.object(S, 'log', log.append):
         return W.start_web(), log
 

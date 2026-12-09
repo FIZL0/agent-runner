@@ -30,6 +30,7 @@ from agent_runner import ui_model as U  # noqa: E402
 from agent_runner import ui_model_actions as UA  # noqa: E402
 from agent_runner import web as W  # noqa: E402
 from _web import TODO, fake_repo, get, post, LOGIC_DRIVER, logic_js, in_tmp  # noqa: E402
+from _webpatch import WP  # noqa: E402
 
 
 LOGIN_DRIVER = r"""
@@ -791,13 +792,13 @@ def test_project_name_b153(tmp: Path) -> None:
           'the top-left is the project name (brand), not agent-runner')
     check('class="logo">ar<' not in run_page and "'agent-runner')}</div>" not in run_page,
           'no ar logo, no agent-runner lead label')
-    with mock.patch.object(W, 'home_port', lambda: 0):
+    with WP(W, 'home_port', lambda: 0):
         eq(W.home_address(), {}, 'Home not installed: no Home link')
     cfg = tmp / 'cfg'
     cfg.mkdir()
     (cfg / 'home.token').write_text('HT\n')
     from agent_runner import home as HM
-    with mock.patch.object(W, 'home_port', lambda: 8770), mock.patch.object(HM, 'config_dir', lambda: cfg):
+    with WP(W, 'home_port', lambda: 8770), mock.patch.object(HM, 'config_dir', lambda: cfg):
         eq(W.home_address(), {'port': 8770, 't': 'HT'}, "Home's port and token for the link")
         eq(W.with_extras({})['home'], {'port': 8770, 't': 'HT'}, 'in the run page snapshot')
     if not shutil.which('node'):

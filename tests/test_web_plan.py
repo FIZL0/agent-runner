@@ -249,7 +249,7 @@ def test_start(tmp: Path) -> None:
     finally:
         srv.stop()
     # F165: with Home installed it is on 127.0.0.1, and nothing shown names its port
-    with mock.patch.dict(W.os.environ, {'AGENT_RUNNER_NO_WEB': ''}), mock.patch.object(W, 'home_port', lambda: 8770), \
+    with mock.patch.dict(W.os.environ, {'AGENT_RUNNER_NO_WEB': ''}), WP(W, 'home_port', lambda: 8770), \
             WP(W, 'site_urls', lambda root=None: ['http://box:8770/p/proj/?t=HT']), \
             WP(W, 'tailscale_https_urls', lambda port, t: []), mock.patch.object(S, 'log') as lg:
         srv = W.start_web()
