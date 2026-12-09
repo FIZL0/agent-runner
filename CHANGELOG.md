@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: an open chat on a wide screen no longer shows a second Chats column beside the sidebar (F705)
 ## 0.112.0 (2026-12-08)
 
 - Changed: web_snapshot, web_commands, web_upload and web_home are normal modules; web.py no longer execs parts (C80b)
