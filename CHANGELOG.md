@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the Tools terminal opens as a large popup on a desk (like a concept's full page), draws in a monospaced font, grows from its button, and shows its key bar only on touch (F711)
 - Fixed: an opened Needs you card shows its description at the text colour, and a tap on its top folds it (B1051)
 - Added: module audit findings (R29)
 - Changed: Needs you buttons drop the '(recommended)' suffix; the recommended one is highlighted (F713)

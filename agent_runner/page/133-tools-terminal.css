@@ -21,7 +21,7 @@
    92% of the window over the dimmed page, and grows from the button that opened it (popFrom); on a phone it stays the
    full-screen sheet that slides up. The key bar is for touch only: a mouse and keyboard have the keys */
 @keyframes popgrow{from{opacity:0;transform:scale(.92)}}
-.popin{animation:popgrow var(--dur-spring) var(--spring-soft) both}
+.cfpage .cfbox{animation:popgrow var(--dur-spring) var(--spring-soft) both}
 @container (min-width:760px){
   #sheet:has(.termsheet){inset:4%;max-width:1400px;max-height:none;margin:auto;border:1px solid var(--line2);border-radius:var(--r-l);padding:var(--s2);box-shadow:0 8px 40px var(--shadow)}
   #sheet.open:has(.termsheet){transition:none;animation:popgrow var(--dur-spring) var(--spring-soft) both}

@@ -6,7 +6,7 @@ Did:
   (JetBrains Mono, even cells). `ar-box` (a face only the session page has) is left out. FIT_HEAD now remeasures the
   cells (fontFamily set and set back) when fonts finish loading, then refits.
 - Desk (container >= 760px): the terminal sheet is a rounded box at 4% inset of the app (92%), max 1400px, over the
-  scrim, and grows in with `popgrow`; the concept full page's `.cfbox` grows with the same keyframe (`.popin`). Both
+  scrim, and grows in with `popgrow`; the concept full page's `.cfbox` grows with the same keyframe (`.cfpage .cfbox`). Both
   grow from the point of the press (`POP_AT` set in the click handler, `popFrom()` in 140-plan.js).
 - Phone: unchanged full-screen sheet sliding up.
 - Key bar hidden unless a pointer is coarse (`@media not (any-pointer:coarse)`).
