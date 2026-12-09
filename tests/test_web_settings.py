@@ -30,6 +30,7 @@ from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
 from agent_runner import ui_model_actions as UA  # noqa: E402
 from agent_runner import web as W  # noqa: E402
+from _webpatch import WP  # noqa: E402
 from test_web_sheet import DOM  # noqa: E402
 from _web import TODO, fake_repo, get, post, LOGIC_DRIVER, logic_js, in_tmp  # noqa: E402
 
@@ -104,13 +105,13 @@ def test_https_link_b130(tmp: Path) -> None:
     W.url_file().parent.mkdir(parents=True, exist_ok=True)
     W.url_file().write_text('http://box:8770/?t=TK\nhttp://10.0.0.5:8770/?t=TK\n', encoding='utf-8')
     with mock.patch.object(S, 'run_up', return_value=True), \
-            mock.patch.object(W, 'tailscale_https_urls', lambda port, t: W.serve_https_urls(serve, port, t)):
+            WP(W, 'tailscale_https_urls', lambda port, t: W.serve_https_urls(serve, port, t)):
         eq(W.page_line(), 'run page: https://box.tail.ts.net:8771/?t=TK (or http://box:8770/?t=TK or http://localhost:8770/?t=TK)',
            'status prints the https link first')
     # B129: the run log's address line at the start names the https link first too; web.url keeps the http ones
-    with mock.patch.dict(W.os.environ, {'AGENT_RUNNER_NO_WEB': ''}), mock.patch.object(W, 'lan_ip', lambda: ''), \
+    with mock.patch.dict(W.os.environ, {'AGENT_RUNNER_NO_WEB': ''}), WP(W, 'lan_ip', lambda: ''), \
             mock.patch.dict(S.C.run, {'web': True, 'web_port': 0}), mock.patch.object(S, 'log') as lg, \
-            mock.patch.object(W, 'tailscale_https_urls', lambda port, t: [f'https://box.tail.ts.net:8771/?t={t}']):
+            WP(W, 'tailscale_https_urls', lambda port, t: [f'https://box.tail.ts.net:8771/?t={t}']):
         srv = W.start_web()
     try:
         line = next(str(c.args[0]) for c in lg.call_args_list if 'run page:' in str(c.args[0]))
@@ -201,10 +202,10 @@ def test_tailnet_https_f96(tmp: Path) -> None:
         env = {'AGENT_RUNNER_NO_WEB': '', 'AGENT_RUNNER_NO_SERVE': '', 'PATH': path or f'{bin_}{os.pathsep}{real}'}
         with mock.patch.dict(os.environ, env), mock.patch.object(W, 'home_port', lambda: home), \
                 mock.patch.dict(S.C.run, {'web': True, 'web_port': port, 'web_https': True, **settings}), \
-                mock.patch.object(W, 'site_urls', lambda root=None, https=None: list(site)):
+                WP(W, 'site_urls', lambda root=None, https=None: list(site)):
             return W.start_web()
 
-    with mock.patch.object(S, 'log', log.append), mock.patch.object(W, 'lan_ip', lambda: ''), \
+    with mock.patch.object(S, 'log', log.append), WP(W, 'lan_ip', lambda: ''), \
             mock.patch.object(S, 'run_up', return_value=True), \
             mock.patch.object(W, 'HOME_LOOK', 999), \
             mock.patch.dict(os.environ, {'PATH': f'{bin_}{os.pathsep}{real}', 'AGENT_RUNNER_NO_SERVE': ''}):
@@ -218,9 +219,9 @@ def test_tailnet_https_f96(tmp: Path) -> None:
         srv = start()
         eq(changes(), [on], 'the run makes the rule')
         check(log[-1].startswith(f'run page: {own} or http://'), 'the run log has the https address first', log)
-        with mock.patch.object(W, 'site_urls', lambda: []):
+        with WP(W, 'site_urls', lambda: []):
             check(W.page_line().startswith(f'run page: {own} (or http://'), 'and so has status', W.page_line())
-        with mock.patch.object(W, 'site_urls', lambda: ['http://box:1/p/a/?t=H']):
+        with WP(W, 'site_urls', lambda: ['http://box:1/p/a/?t=H']):
             eq(W.page_line(), f'run page: {own} (or http://box:1/p/a/?t=H or http://localhost:1/p/a/?t=H)', "ahead of Runner Home's http one")
         check(W.url_file().read_text(encoding='utf-8').startswith('http://'), 'web.url stays http')
         srv.stop()

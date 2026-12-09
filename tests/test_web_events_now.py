@@ -19,6 +19,7 @@ from _check import check, report  # noqa: E402
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
 from agent_runner import web as W  # noqa: E402
+from _webpatch import WP  # noqa: E402
 
 
 class FakeC:
@@ -37,7 +38,7 @@ def main() -> None:
         count[0] += 1
         return {'n': count[0]}
 
-    with mock.patch.object(S, 'C', FakeC(tmp)), mock.patch.object(W, 'TICK', 30.0), \
+    with mock.patch.object(S, 'C', FakeC(tmp)), WP(W, 'TICK', 30.0), \
             mock.patch.object(U, 'act', lambda name, **a: {'ok': True, 'code': 0, 'out': '', 'argv': []}):
         srv = W.WebServer('tok', 0, '127.0.0.1', snap=snap)
         threading.Thread(target=srv.serve_forever, daemon=True).start()

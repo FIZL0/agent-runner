@@ -38,6 +38,7 @@ def test_tap_in_artifact_sandbox_approves_once():
     from _web import fake_repo
     from agent_runner import plan_concepts
     from agent_runner import plan as P, state as S, ui_model as U, ui_model_actions as UA, web as W
+    from _webpatch import WP
     with tempfile.TemporaryDirectory() as d, \
             mock.patch.dict(os.environ, {'AGENT_RUNNER_HOME_CONFIG': str(Path(d) / 'no-home')}):
         fake_repo(Path(d))
@@ -93,7 +94,7 @@ def test_tap_in_artifact_sandbox_approves_once():
             threading.Thread(target=s.serve_forever, daemon=True).start()
         try:
             port = run_srv.server_address[1]
-            with mock.patch.object(W, 'https_base', lambda https=None: f'http://127.0.0.1:{port}'):
+            with WP(W, 'https_base', lambda https=None: f'http://127.0.0.1:{port}'):
                 link = W.pick_links(cid, ['A', 'B'])[1]
             art = f'http://127.0.0.2:{art_srv.server_address[1]}'
             pages['/artifact'] = ARTIFACT.format(link=link)

@@ -28,6 +28,7 @@ from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
 from agent_runner import ui_model_actions as UA  # noqa: E402
 from agent_runner import web as W  # noqa: E402
+from _webpatch import WP  # noqa: E402
 from test_web_sheet import DOM  # noqa: E402
 from _web import TODO, fake_repo, get, post, LOGIC_DRIVER, logic_js, in_tmp  # noqa: E402
 
@@ -231,7 +232,7 @@ def test_start(tmp: Path) -> None:
     with mock.patch.dict(W.os.environ, {'AGENT_RUNNER_NO_WEB': ''}), mock.patch.dict(S.C.run, {'web': False}):
         eq(W.start_web(), None, '[run] web = false serves nothing')
     eq(W.page_line(), '', 'and status prints no address')
-    with mock.patch.dict(W.os.environ, {'AGENT_RUNNER_NO_WEB': ''}), mock.patch.object(W, 'lan_ip', lambda: '10.0.0.5'), \
+    with mock.patch.dict(W.os.environ, {'AGENT_RUNNER_NO_WEB': ''}), WP(W, 'lan_ip', lambda: '10.0.0.5'), \
             mock.patch.dict(S.C.run, {'web': True, 'web_port': 0}), mock.patch.object(S, 'log') as lg:
         srv = W.start_web()
     try:
@@ -249,8 +250,8 @@ def test_start(tmp: Path) -> None:
         srv.stop()
     # F165: with Home installed it is on 127.0.0.1, and nothing shown names its port
     with mock.patch.dict(W.os.environ, {'AGENT_RUNNER_NO_WEB': ''}), mock.patch.object(W, 'home_port', lambda: 8770), \
-            mock.patch.object(W, 'site_urls', lambda root=None: ['http://box:8770/p/proj/?t=HT']), \
-            mock.patch.object(W, 'tailscale_https_urls', lambda port, t: []), mock.patch.object(S, 'log') as lg:
+            WP(W, 'site_urls', lambda root=None: ['http://box:8770/p/proj/?t=HT']), \
+            WP(W, 'tailscale_https_urls', lambda port, t: []), mock.patch.object(S, 'log') as lg:
         srv = W.start_web()
         try:
             own = srv.server_address[1]

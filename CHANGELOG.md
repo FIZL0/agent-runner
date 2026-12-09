@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: web_urls, web_pick, web_session, web_acts and web_terminal are normal modules, no longer run inside web's namespace (C80a)
 - Changed: C79b the run page model's chat, need, concept, sheet and settings parts are modules of their own; ui_model no longer execs them (C79b)
 - Fixed: the lab server's goals request no longer raises an error per page load (B1042)
 - Changed: watch_ci and watch_issues share one preamble context manager. (C86)

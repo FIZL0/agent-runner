@@ -13,6 +13,7 @@ from _check import check, eq, report
 
 from agent_runner import ui_model as U  # noqa: E402
 from agent_runner import web as W  # noqa: E402
+from _webpatch import WP  # noqa: E402
 from _web import fake_repo, logic_js, in_tmp  # noqa: E402
 
 
@@ -20,7 +21,7 @@ def test_ping_event(tmp: Path) -> None:
     fake_repo(tmp)
     token = W.web_token()
     snap = U.snapshot(up=False, links={}, terminal_base='.')
-    with mock.patch.object(W, 'PING', 0.3), mock.patch.object(W, 'TICK', 0.2):
+    with WP(W, 'PING', 0.3), WP(W, 'TICK', 0.2):
         srv = W.serve(token, 0, '127.0.0.1', snap=lambda: snap)
         try:
             with urllib.request.urlopen(f'http://127.0.0.1:{srv.server_address[1]}/events?t={token}', timeout=10) as r:

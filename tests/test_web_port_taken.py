@@ -20,6 +20,7 @@ from agent_runner import page_only as P
 from agent_runner import plat
 from agent_runner import state as S
 from agent_runner import web as W
+from _webpatch import WP  # noqa: E402
 from test_page_only import until
 
 BOX = 'box.tail.ts.net'
@@ -85,9 +86,9 @@ def with_run(f):
         env = {'AGENT_RUNNER_NO_WEB': '', 'AGENT_RUNNER_NO_SERVE': '', 'AGENT_RUNNER_HOME_CONFIG': str(tmp / 'cfg')}
         with mock.patch.dict(os.environ, env), mock.patch.object(T, 'tailscale', tail), \
                 mock.patch.object(T.shutil, 'which', lambda n, *a, **k: '/bin/true'), \
-                mock.patch.object(W, 'tailscale_https_urls', lambda p, t: W.serve_https_urls(tail.status, p, t)), \
-                mock.patch.object(W, 'lan_ip', lambda: '10.0.0.5'), mock.patch.object(W, 'HOME_LOOK', 999), \
-                mock.patch.object(W, 'site_urls', lambda *a, **k: []), mock.patch.object(S, 'log', log.append), \
+                WP(W, 'tailscale_https_urls', lambda p, t: W.serve_https_urls(tail.status, p, t)), \
+                WP(W, 'lan_ip', lambda: '10.0.0.5'), mock.patch.object(W, 'HOME_LOOK', 999), \
+                WP(W, 'site_urls', lambda *a, **k: []), mock.patch.object(S, 'log', log.append), \
                 mock.patch.object(P, 'held_messages', lambda: None):
             try:
                 f(tmp, port, tail, log, start)

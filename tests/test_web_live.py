@@ -29,6 +29,7 @@ from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
 from agent_runner import ui_model_actions as UA  # noqa: E402
 from agent_runner import web as W  # noqa: E402
+from _webpatch import WP  # noqa: E402
 from _web import TODO, fake_repo, get, post, LOGIC_DRIVER, logic_js, in_tmp  # noqa: E402
 
 
@@ -1091,7 +1092,7 @@ def test_session_proxy_f114(tmp: Path) -> None:
                 while len(back) < 7 and (d := c.recv(99)):
                     back += d
                 eq(back, b'echo:hi', 'flows both ways')
-        with mock.patch.object(W, 'resumable', return_value='sid'), mock.patch.object(U, '_bridge_link', return_value='L'), \
+        with WP(W, 'resumable', return_value='sid'), mock.patch.object(U, '_bridge_link', return_value='L'), \
                 mock.patch.object(W.shutil, 'which', return_value='ttyd'):
             r = json.loads(get(f'{base}/terminal/c6?t={token}')[1])
             eq((r['ok'], r['live'], r['link'], r['resume']), (False, False, 'L', True), 'an ended chat: its link and Resume')
@@ -1102,7 +1103,7 @@ def test_session_proxy_f114(tmp: Path) -> None:
                 out = post(f'{base}/act?t={token}', {'name': 'resume_chat', 'args': {'chat': 'c6'}})[1]
             eq((out['ok'], ro.call_args[0]), (True, (6, 'sid')), 'resume_chat reopens its conversation')
         check(not U.act('resume_chat', chat='s1')['ok'] and not U.act('resume_chat', chat='../x')['ok'], 'not a slot, not a path')
-        with mock.patch.object(W, 'session_live', return_value=True), mock.patch.object(W, 'headless', return_value=True):
+        with WP(W, 'session_live', return_value=True), WP(W, 'headless', return_value=True):
             check('headless' in W.no_session('s2')['out'], 'a headless slot says so')
     finally:
         srv.stop()
