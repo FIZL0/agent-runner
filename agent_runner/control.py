@@ -901,6 +901,9 @@ def control_verdict(st: dict, cf: dict, now: float, n: int = 0, one_ask: bool = 
     an open question (`open_question`, a trailing '?') is kept until the person replies."""
     if control_renamed(st, n):
         return 'keep', 'renamed by the person'
+    from agent_runner import control_focus
+    if n and control_focus.on_page(n, cf.get('idle') or 0, now):  # B1045: never close a chat on the person's screen
+        return 'keep', 'open on the run page'
     if st['last'] != 'claude':
         return 'keep', {'person': 'the person spoke last', 'tool': 'a turn is under way'}.get(st['last'], 'no turn yet')
     if st['running']:

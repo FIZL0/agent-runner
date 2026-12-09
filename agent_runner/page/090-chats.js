@@ -52,6 +52,7 @@ async function feedLoad(){
   let i;try{i=await (await fetch(tq('terminal/'+encodeURIComponent(n)))).json()}catch(e){i=null}
   if(turn!==FD.turn)return;
   if(i)FD.info=i;
+  if(typeof outbox==='function'&&chatAutoResume(n,i,FD.tried)){(FD.tried=FD.tried||[]).push(n);outbox('resume_chat',{chat:n},{res:n,say:`Resume ${threadTitle(n)}`})}  // B1045
   if(i&&i.ok)feedDial();
   else{if(i){feedKeep();feedHang();feedBack(n)}if(!FD.up)FD.timer=setTimeout(feedLoad,FEED_AGAIN)}  // it may come up, or be installed
   render();
@@ -119,7 +120,7 @@ if(window.ResizeObserver&&document.querySelector('.main'))new ResizeObserver(fee
 /* each draw: the frame for the chat that is open, or its state in the body */
 function feedDraw(n){
   const moved=(n||'')!==FD.n;
-  if(moved){feedLeave();FD.n=n||'';FD.info=null;FD.downs=0;if(n)feedBack(n)}
+  if(moved){feedLeave();FD.n=n||'';FD.info=null;FD.downs=0;FD.tried=[];if(n)feedBack(n);if(typeof chatFocusPing==='function')chatFocusPing()}
   const st=n?feedNow(n):'', show=st==='session'||st==='loading'&&!!sessionOf(n)||st==='ended'&&!!FD.old;
   if(FD.info&&!FD.info.ok&&FD.info.mode==='install')FD.old=null;
   $('feed').hidden=!show;$('body').hidden=show;
@@ -179,7 +180,7 @@ function feedHTML(n,bare){
   let title='', words=i.out||'', btns=open;
   if(st==='install')title='The session cannot be shown here';
   else if(st==='ended'){
-    title='This chat has ended';
+    title=i.resume&&S.ob.some(x=>x.res===n&&x.state==='sending')?'Resuming the chat…':'This chat has ended';  // B1045: opened, it resumes by itself
     words=i.resume?'Resume brings it back with everything said in it.':i.why||'';
     if(i.resume)btns=`<button class="btn pri${S.ob.some(x=>x.res===n&&x.state==='sending')?' busy':''}" data-resume="${esc(n)}">Resume</button>`+open;
   }else if(st==='idle'){
@@ -705,3 +706,9 @@ const marqSoon=()=>{if(!MARQ_SOON)MARQ_SOON=setTimeout(()=>{MARQ_SOON=0;marqSwee
 new MutationObserver(marqSoon).observe(document.documentElement,{childList:true,subtree:true,characterData:true});
 addEventListener('resize',marqSoon);
 document.addEventListener('pointerdown',e=>{const m=e.target.closest&&e.target.closest('.marq');if(m){m.classList.remove('marq');m.scrollLeft=0;m.classList.add('marqstop')}},true);
+/* B1045: the run is told which chat this page shows, and whether it is in front, every FOCUS_PING_MS: an idle close keeps it */
+function chatViewer(){try{return sessionStorage.arViewer||(sessionStorage.arViewer=Math.random().toString(36).slice(2,12))}catch(e){return chatViewer.v||(chatViewer.v=Math.random().toString(36).slice(2,12))}}
+function chatFocusPing(){if(typeof tq!=='function')return;
+  fetch(tq('act'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'chat_focus',args:{viewer:chatViewer(),chat:chatFocusOf(FD.n),visible:!document.hidden}})}).catch(()=>{})}
+setInterval(chatFocusPing,30000);  // control_focus.FOCUS_PING
+document.addEventListener('visibilitychange',chatFocusPing);
