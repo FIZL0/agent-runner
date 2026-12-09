@@ -80,21 +80,23 @@ def test_keeper() -> None:
     if not Path('/proc').exists():
         print('  (no /proc: skipped)')
         return
-    ps = [subprocess.Popen([sys.executable, '-c', 'import time\nwhile True: time.sleep(0.05)'], start_new_session=True)
-          for _ in range(2)]
+    agent = ('import subprocess, sys, time\n'  # slot 2's agent runs `pause` as a command in a session of its own
+             'r = subprocess.run([sys.executable, "-c", "from agent_runner import pause_hold; print(pause_hold.caller())"],'
+             ' start_new_session=True, capture_output=True, text=True)\n'
+             'print(r.stdout.strip(), flush=True)\nwhile True: time.sleep(0.05)')
+    env = {**os.environ, 'PYTHONPATH': str(ROOT)}
+    ps = [subprocess.Popen([sys.executable, '-c', 'import time\nwhile True: time.sleep(0.05)'], start_new_session=True),
+          subprocess.Popen([sys.executable, '-c', agent], start_new_session=True, stdout=subprocess.PIPE, text=True,
+                           cwd=ROOT, env=env)]
     try:
         run = FakeRun(ps[0].pid)
         run.procs[2] = (ps[1].pid, 'sid2', 0.0)
         quiet = mock.patch.multiple(L, forced=lambda: False, write_state=lambda *a: None, cli_keys=lambda: [],
                                     P=mock.Mock(take=lambda *a: []), log=lambda *a, **k: None)
         with quiet:
-            # slot 2's agent runs `pause` as a command in a session of its own (as Claude Code does)
-            ask = subprocess.run([sys.executable, '-c', 'from agent_runner import pause_hold; print(pause_hold.caller())'],
-                                 start_new_session=True, capture_output=True, text=True, cwd=ROOT,
-                                 preexec_fn=None, env={**os.environ, 'PYTHONPATH': str(ROOT)})
-            pids = ask.stdout.strip()
-            check(str(os.getpid()) in pids.split(','), f'caller names the process above it: {pids}')
-            L.KEYS.append(f'p on {pids},{ps[1].pid}')  # as if the agent (slot 2) were above it
+            pids = ps[1].stdout.readline().strip()
+            check(str(ps[1].pid) in pids.split(','), f'caller names slot 2\'s agent above it: {pids}')
+            L.KEYS.append(f'p on {pids}')  # what `pause` sends
             L.Run.tick(run)
         eq(S.PAUSED[0], True, 'the run is paused')
         eq(wait_state(ps[0].pid, 'T'), 'T', 'slot 1 is stopped')
