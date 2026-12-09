@@ -84,5 +84,48 @@ def test_stop_actions_f687() -> None:
     eq(HM.action_argv('stop_undo'), ['stop', '--undo'], 'stop_undo: stop --undo')
 
 
+
+SIDE_DRIVER = r"""
+const page = require('fs').readFileSync(process.argv[2], 'utf8').replace(/\r\n/g, '\n');
+const cut = (a, b) => page.slice(page.indexOf(a), page.indexOf(b, page.indexOf(a)));
+const H = {projects: [{key: 'a', name: 'Alpha'}], machine: 'omarchy-desktop', alerts: [], tab: 'devices', opening: '',
+  devices: [{id: 'local', host: 'omarchy-desktop'}, {id: 'p1', host: 'laptop'}]}, S = {snap: {}, hob: [], drawer: true};
+let HKEY = '', HB = '/', T = '', HOME_PAGE = true, asked = [];
+const esc = s => String(s), render = () => {}, I = {projects: '', tools: ''}, PGROUPS = [['run', 'Running']], store = {get() {}, set() {}};
+const tabStore = store, history = {replaceState() {}, pushState() {}}, tq = u => u, plainErr = e => String(e), atAll = () => true;
+const homeNeeds = () => 0, projectNow = p => p, projectsNow = () => H.projects, OPENING = 'Opening';
+const switcherRows = (ps, key, base, t) => ps.map(p => ({key: p.key, name: p.name, group: 'run', said: 'running', needs: 0, href: base + p.key, on: p.key === key}));
+const rowsNow = () => switcherRows(projectsNow(), HKEY, HB, T);
+const fetch = async u => { asked.push(u); return {json: async () => u.includes('/projects') ? {ok: true, machine: 'laptop', projects: [{key: 'z', name: 'Zeta'}]} : {ok: true, id: 'p1', host: 'laptop'}} };
+eval([cut('const devActs=', 'async function devPost'), cut('async function devLoad', 'const GIB='), cut('const meRow=', '/* a project with no run up')].join('\n').replace(/^const /gm, 'var '));
+(async () => {
+  const out = {};
+  devSet('local'); out.local = allSide();
+  devSet('p1'); allSide(); for (let i = 0; i < 5; i++) await null; await new Promise(r => setImmediate(r));
+  out.peer = allSide(); out.asked = asked;
+  devSet(''); out.back = allSide();
+  console.log(JSON.stringify(out));
+})();
+"""
+
+
+def test_drawer_follows_device_b1052(tmp: Path) -> None:
+    if not shutil.which('node'):
+        print('  (no node here: the drawer device test is skipped)')
+        return
+    (tmp / 'page.html').write_bytes(W.page_html())
+    (tmp / 'd.js').write_text(SIDE_DRIVER, encoding='utf-8')
+    r = subprocess.run(['node', str(tmp / 'd.js'), str(tmp / 'page.html')], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    check(r.returncode == 0, 'node runs the drawer script', r.stderr[-1500:])
+    if r.returncode:
+        return
+    o = json.loads(r.stdout)
+    check('Alpha' in o['local'] and 'omarchy-desktop' in o['local'], 'this machine: its own projects, its name in the footer', o['local'])
+    check('Zeta' in o['peer'] and 'Alpha' not in o['peer'], 'another device picked: the drawer lists its projects', o['peer'])
+    check('laptop' in o['peer'] and 'omarchy-desktop' not in o['peer'], 'and the footer names that device', o['peer'])
+    check('/dev/p1/projects' in o['asked'], "its projects are read through Home's /dev/ID/projects", o['asked'])
+    check('Alpha' in o['back'] and 'Zeta' not in o['back'], 'back on Devices: this machine again', o['back'])
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_all_projects_f687), test_stop_actions_f687]))
+    raise SystemExit(report([in_tmp(test_all_projects_f687), test_stop_actions_f687, in_tmp(test_drawer_follows_device_b1052)]))
