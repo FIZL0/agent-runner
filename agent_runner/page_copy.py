@@ -330,7 +330,7 @@ def publish_page(tid: str, src: Path, publish=None) -> tuple[Path, str]:
     and `done` takes it as a concept's --artifact. (the copy, the URL or '' when the one-shot did not publish). F406e: with no Claude Code to
     publish it (none here, or a feed model of another provider) the answer is its `local_page`."""
     dest = C.notes('concepts', f'{tid}.html')
-    dest.write_bytes(src.read_bytes())
+    dest.write_bytes(inline_images(src))  # B1060
     old = u if (u := concept_url(tid)) != local_page(tid) else ''
     local = feed_on_harness()
     try:
@@ -437,3 +437,30 @@ def fetch_copy(url: str, tid: str = '') -> str:
     FETCHED[url] = tid
     log(f'question page {url}: fetched as the local copy concepts/{tid}.html')
     return tid
+
+
+# --- B1060: a page's local pictures go inside its copy -------------------------------------------------------
+
+IMG_SRC = re.compile(r'''(<img\b[^>]*?\bsrc\s*=\s*)(["']?)([^"'\s>]+)\2''', re.I)
+
+
+def inline_images(src: Path) -> bytes:
+    """B1060: the page `src` with every local <img src> (relative to the page, a file path or file:// URL) made
+    a data: URI, so its copy shows the pictures in the sandboxed /concept/<ID> view and on claude.ai. A remote,
+    data: or missing picture is left as it was."""
+    import base64
+    import mimetypes
+    from urllib.parse import unquote, urlparse
+    text = src.read_bytes().decode('utf-8', 'replace')
+
+    def one(m):
+        ref = html.unescape(m[3])
+        if re.match(r'(?:[a-z][a-z0-9+.-]*:(?!//)|https?:|data:|//)', ref, re.I) and not ref.startswith('file:'):
+            return m[0]
+        p = Path(unquote(urlparse(ref).path if ref.startswith('file:') else ref.split('#')[0].split('?')[0]))
+        p = p.expanduser() if p.is_absolute() or str(p).startswith('~') else src.parent / p
+        mime = mimetypes.guess_type(p.name)[0] or ''
+        if not mime.startswith('image/') or not p.is_file():
+            return m[0]
+        return f'{m[1]}"data:{mime};base64,{base64.b64encode(p.read_bytes()).decode()}"'
+    return IMG_SRC.sub(one, text).encode('utf-8')
