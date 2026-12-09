@@ -20,11 +20,11 @@ def test_order() -> None:
     eq(at, sorted(at), 'in timeline order')
     check(body.index('controlsCard()') < body.index('<div class="worksecs">'), 'the run first')
     check("['plan','Work']" in NAVJS and "const NAV_TOP=['home','needs','plan','goals','concepts']" in NAVJS, 'F686: Work stands for Running now, Up next and Done in the sidebar')
-    check("const WORK_ELSEWHERE=['goals','scheduled','parked','landed']" in WORK and "const WORK_RAIL=['landed','needs','parked','scheduled']" in WORK, 'F696: Done, Needs you, On hold and Scheduled stand in the second row')
+    check("const WORK_ELSEWHERE=['goals','scheduled','parked','landed']" in WORK and "const WORK_RAIL=['landed','parked','scheduled']" in WORK and 'sideneeds' not in WORK and "workList('needs'" not in WORK, 'F714: no Needs you box on Work; Done, On hold and Scheduled stand in the second row')
     adds = WORK[WORK.index('const workAddRow'):]
     adds = adds[:adds.index('\n')]
     check(all(s in adds for s in ('data-about="new"', 'data-about="newconcept"', 'data-watch="open"', 'data-goal="open"')), 'F691: the add row: Task, Concept, Watcher, Goal')
-    check("k===cur?'':' workoff'" in body and "workList('landed'" in body and "workList('needs'" in body and "workList('parked'" in body,
+    check("k===cur?'':' workoff'" in body and "workList('landed'" in body and "workList('parked'" in body,
           'F696: every section drawn, the unpicked ones hidden on a phone; Done, Needs you and On hold are lists with Show all')
 
 
@@ -44,7 +44,6 @@ def test_lists_f696() -> None:
     r = subprocess.run(['node', '-e', js], capture_output=True, text=True, timeout=60)
     eq(json.loads(r.stdout or 'null'), [5, True, 15, True, 20, True, 11, False], '5, then 15, then all with a search that filters')
     check("store.set('workOpen'" in WORK and "store.get('workOpen')" in WORK, 'the folds a person set are kept')
-    check("sideneeds:1" in WORK, 'Needs you starts open')
 
 
 def test_up_next() -> None:
