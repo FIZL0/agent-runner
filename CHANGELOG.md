@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.115.0 (2026-12-09)
+
 - Added: test that a person's reply counts only as the chosen button value (F722)
 - Changed: Done rows show each landed task's one-line result; Needs you keeps an outcome card only when something is left, titled with it, and never offers 'Fix it' where no bug was found (F720)
 - Changed: closed the Needs you view follow-up, already covered by K48 (F703)
