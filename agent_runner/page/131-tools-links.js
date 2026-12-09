@@ -13,7 +13,8 @@ function linksHTML(){
   if(!ls.length)return '';
   return `<div class="sec">Links<span class="ln"></span></div>`+card(ls.map((l,i)=>`<div class="row setline" data-k="plink:${i}"><span class="grow"><b>${esc(l.label)}</b><div class="small tooltext" data-plinkurl="${i}">${esc(l.url)}</div></span><button class="btn" data-plinkcopy="${i}">Copy</button>${l.home?`<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener">Open</a>`:''}</div>`).join(''),'','data-k="plinks"');
 }
-document.addEventListener('click',async e=>{
+/* its own listener, written unlike the main one (183-click.js), which tests find by its first line */
+document.addEventListener('click',async function plinkCopy(e){
   const x=e.target.closest&&e.target.closest('[data-plinkcopy]');if(!x)return;
   const el=document.querySelector(`[data-plinkurl="${x.dataset.plinkcopy}"]`);if(!el)return;
   try{await navigator.clipboard.writeText(el.textContent);toast('Link copied')}

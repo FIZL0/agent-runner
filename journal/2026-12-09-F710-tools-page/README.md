@@ -8,3 +8,8 @@
 - Runner Home's own "Devices" tab (a different page, home side) left as is: out of this task's files.
 
 **Not verified**: Runner Home row in Links (lab has no Home installed, so no snap.home); Copy on a real phone clipboard.
+
+## Failed first try
+- The first `done` failed the gate: five page harnesses locate the main click handler by the text
+  `document.addEventListener('click',async e=>{`, and my new links part used the same opening, so they sliced the
+  wrong code. Mistook it for a main breakage and filed B1050 (dropped once found); renamed my listener's opening.
