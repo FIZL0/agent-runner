@@ -512,3 +512,23 @@ def answer_goal_held(tid: str, text: str) -> str:
     """F609: a person's answer to a held goal task's card (`goal_loop.answer_held`)."""
     from agent_runner import goal_loop
     return goal_loop.answer_held(C.notes(), tid, text)
+
+
+def write_flags(tid: str, where: str | None, steps: list[str], c=None) -> Path | None:
+    """F724: `done --blocked --device X --step Y`: X and the steps go in the ask file's `where` and `steps`, kept
+    beside whatever else it holds; None when neither was given."""
+    if not where and not steps:
+        return None
+    f = ask_file(tid, c)
+    try:
+        d = json.loads(f.read_text(encoding='utf-8')) if f.is_file() else {}
+    except (OSError, ValueError):
+        d = {}
+    d = d if isinstance(d, dict) else {}
+    if where:
+        d['where'] = where
+    if steps:
+        d['steps'] = list(steps)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(d, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
+    return f
