@@ -14,3 +14,11 @@ Fix (option_tasks.py):
 After: after.txt passes; whole gate passed.
 
 **Not verified**: the live run settling F703 itself (it happens on the run's next close_controls look after merge).
+
+Failed first try: `settle_now` called `concept_followups()` with no plan, so the default plan (the worktree's
+real plan/) was used while test_control_ask_context ran close_controls, and it dropped the real F703 in this
+branch. Fixed by passing the run's own `C.todo`/`C.done`; that plan change was put back. settle_now also never
+raises out of close_controls.
+
+Review: a concept done but never answered on its page does not settle follow-ups (kept: no answer to settle
+with); a bare id with non-pick options is still filed (B1030 kept).

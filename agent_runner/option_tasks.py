@@ -404,12 +404,16 @@ def settle_followups(todo=None, done=None, commit=None) -> list[str]:
 def settle_now() -> list[str]:
     """B1059: `settle_followups` on the run's plan under the merge lock (busy: the next look tries again)."""
     from agent_runner import state
-    if not concept_followups() or not state.MERGE.acquire(blocking=False):
+    todo, done = state.C.todo, state.C.done  # the run's own plan, never the one the working directory finds
+    if not concept_followups(todo, done) or not state.MERGE.acquire(blocking=False):
         return []
     try:
         rel = state.plan_rel('TODO.md')
         if not state.C.plan_external and state.git('status', '--porcelain', '--', rel).stdout.strip():
             return []  # somebody mid-edit: the next look settles them
-        return settle_followups(commit=lambda msg: state.commit_plan(msg, rel, state.plan_rel('DONE.md')))
+        return settle_followups(todo, done, commit=lambda msg: state.commit_plan(msg, rel, state.plan_rel('DONE.md')))
+    except Exception as e:  # noqa: BLE001 — settling is a tidy-up; it never stops close_controls
+        state.log(f'B1059: settling concept follow-ups failed: {e}')
+        return []
     finally:
         state.MERGE.release()

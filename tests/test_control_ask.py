@@ -48,7 +48,7 @@ todo, done = plan(True)
 check(O.concept_followups(todo, done) == [('F703', 'K48')], 'the follow-up is found')
 check(O.settle_followups(todo, done) == ['F703'], 'settled')
 check(all('**F703**' not in l for l in P.lines(todo)), 'and closed')
-check(any('**F703**' in l and 'concept K48' in ' '.join(P.lines(done)) for l in P.lines(done)), 'archived, noted')
+check(any('**F703**' in l and 'concept K48' in l for l in P.lines(done)), 'archived, noted')
 check(O.concept_followups(todo, done) == [], 'nothing left to settle')
 
 raise SystemExit(1 if FAILED else 0)
