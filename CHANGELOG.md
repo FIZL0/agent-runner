@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: closed the Needs you view follow-up, already covered by K48 (F703)
 - Added: queued tasks to replace word guessing in asks, replies and the UI-task guess (F694)
 - Fixed: Work tab on a phone: Done and On hold jump chips beside Running and Up next, each scrolling its section into view (B1058)
 - Fixed: a concept question card with no saved copy fetches its options page once and frames it (claude.ai links still link) (B1056)
