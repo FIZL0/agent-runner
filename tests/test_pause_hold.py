@@ -114,6 +114,55 @@ def test_keeper() -> None:
             p.wait()
 
 
+def test_alone() -> None:
+    print('F715: a task that runs alone holds the others, keeps going, and the hold ends when it ends')
+    if not Path('/proc').exists():
+        print('  (no /proc: skipped)')
+        return
+    loop_src = 'import time\nwhile True: time.sleep(0.05)'
+    ps = [subprocess.Popen([sys.executable, '-c', loop_src], start_new_session=True) for _ in range(2)]
+    logs: list[str] = []
+    try:
+        run = FakeRun(ps[0].pid)
+        run.procs[2] = (ps[1].pid, 'sid2', 0.0)
+        quiet = mock.patch.multiple(L, forced=lambda: False, write_state=lambda *a: None, cli_keys=lambda: [],
+                                    P=mock.Mock(take=lambda *a: []), log=lambda m, *a, **k: logs.append(m))
+        eq(pause_hold.own_key(['p alone'])[0].startswith('p alone '), True, '`p alone` carries the pids above it')
+        with quiet:
+            L.KEYS.append(f'p alone {ps[1].pid}')
+            L.Run.tick(run)
+        eq(S.PAUSED[0], True, 'the run is held')
+        eq(pause_hold.ALONE[0], True, 'held for one task alone')
+        eq(wait_state(ps[0].pid, 'T'), 'T', 'slot 1 is stopped')
+        check(proc_state(ps[1].pid) in ('S', 'R'), 'slot 2, running alone, keeps going')
+        pause_hold.SINCE[0] = time.time() - 31 * 60
+        with quiet:
+            L.Run.tick(run)
+        check(any('paused for 31 min' in m for m in logs), f'a pause over 30 min is flagged: {logs}')
+        n = len(logs)
+        with quiet:
+            L.Run.tick(run)
+        check(not any('paused for' in m for m in logs[n:]), 'flagged once')
+        os.killpg(ps[1].pid, 9)
+        ps[1].wait()
+        with quiet:
+            L.Run.tick(run)
+        eq(S.PAUSED[0], False, 'its session ended: the hold ends')
+        eq(pause_hold.paused_since(), None, 'no pause time left')
+        with quiet:
+            L.Run.tick(run)
+        check(wait_state(ps[0].pid, 'S') in ('S', 'R'), 'slot 1 carries on')
+    finally:
+        S.PAUSED[0] = False
+        pause_hold.ended()
+        for p in ps:
+            try:
+                os.killpg(p.pid, 9)
+            except OSError:
+                pass
+            p.wait()
+
+
 def test_words() -> None:
     print('B1001: the status words say everything is held')
     for f in ('agent_runner/page/032-status.logic.js', 'agent_runner/page/070-plan.js'):
@@ -123,4 +172,4 @@ def test_words() -> None:
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([test_tick, test_keeper, test_words]))
+    raise SystemExit(report([test_tick, test_keeper, test_alone, test_words]))

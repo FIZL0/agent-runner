@@ -113,8 +113,10 @@ def take_keys() -> None:
         KEYS.extend(cli_keys())
         while KEYS:
             k, _, want = KEYS.pop(0).partition(' ')
-            if k == 'p' and want.startswith('on '):  # B1054: `p on <sid>`: the session that paused keeps going
+            alone = k == 'p' and want.split(' ')[0] == 'alone'  # F715: `p alone <pids>`: hold the others only
+            if k == 'p' and (want.startswith('on ') or alone):  # B1054: `p on <sid>`: the session that paused keeps going
                 want, _, pids = want.partition(' ')  # the pids above the `pause` command
+                want = 'on' if alone else want
                 pause_hold.KEEP.update(int(p) for p in pids.split(',') if p.isdigit() and int(p) > 1)
             if not k or k == 'remote':  # Enter here, or in the run view (C26: it posts 'remote')
                 if remote_any():
@@ -153,6 +155,10 @@ def take_keys() -> None:
                     'next run makes them again)')
             elif k == 'p':
                 PAUSED[0] = not PAUSED[0]
+                pause_hold.started(time.time(), alone) if PAUSED[0] else pause_hold.ended()  # F715
+                if PAUSED[0] and alone:
+                    log('running alone: the other agents are held; this one goes on, and the rest carry on when it ends')
+                    continue
                 log('paused: everything held where it is; the run stays up (p again: go on)' if PAUSED[0] else
                     'pause taken back: everything carries on')
             elif k == 'f' and (said := cap_hold.force_key(want)):  # F468: `force ID`, just that task
@@ -240,7 +246,8 @@ def write_state(running: dict, held=()) -> None:
                                    'resets': resets, 'force_ids': sorted(cap_hold.FORCE_IDS),  # F468
                                    'spend': {n: SPENT[n] for n in work if n in SPENT},  # F103
                                    'tried': sorted(TRIED[0]),  # B968
-                                   'idle': IDLE[0], 'paused': PAUSED[0], 'stopping': stopping(),
+                                   'idle': IDLE[0], 'paused': PAUSED[0], 'paused_since': pause_hold.paused_since(),
+                                   'alone': pause_hold.ALONE[0], 'stopping': stopping(),
                                    'forced': FORCED[0], 'power': POWER, 'suspend_failed': SUSPEND_FAILED[0], 'version': run_version(), 'latest': LATEST_SAID[0],  # F635
                                    'agent_problem': agent_problem(C), 'no_settings': bool(no_settings(C))}),  # B764b, F178
                        encoding='utf-8')
@@ -960,8 +967,15 @@ class Run:
         """One pass of the loop: None to go on after a nap, else the run's exit code."""
         take_keys()
         if PAUSED[0] and not forced():  # B1001: everything held where it is: agents stopped, no step runs
+            if pause_hold.alone_over(self.procs):  # F715: the task that asked to run alone has ended
+                PAUSED[0] = False
+                pause_hold.ended()
+                log('run alone over: its session ended; everything carries on')
+                return None
             if pause_hold.freeze(self.procs):
                 log('paused: everything held; the agents are stopped where they are (p again: go on)')
+            if said := pause_hold.stale(time.time()):  # F715: a pause left on for long is said once
+                log(said)
             write_state(self.running, [m[0] for m in self.held_merges])
             return None
         if pause_hold.thaw(self.procs):
