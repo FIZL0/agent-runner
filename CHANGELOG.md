@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: outcome cards under Needs you have 'Fix it' first; it queues a fix task after the task and closes the card (F712)
 ## 0.113.0 (2026-12-09)
 
 - Changed: a task landed as part with nothing filed for the rest now gets a follow-up task filed for the rest and is ticked, instead of asking under Needs you (B1046)

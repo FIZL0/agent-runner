@@ -137,8 +137,8 @@ def test_card():
             k = outcome.card(c, 'B523')
             eq(k['summary'], 'Ended partial', 'the headline')
             eq(k['said'], 'added a test, missing row not reproduced', 'the commit subject when no write-up is kept')
-            eq(k['options'], ['Close, it is fine', 'Queue: try the share sheet', 'Drop the bug'], 'F673: the buttons')
-            eq(outcome.buttons('F9', {}), ['Close, it is fine'], 'F673: no idea, not a bug: close only')
+            eq(k['options'], ['Fix it', 'Close, it is fine', 'Queue: try the share sheet', 'Drop the bug'], 'F673: the buttons')
+            eq(outcome.buttons('F9', {}), ['Fix it', 'Close, it is fine'], 'F712: fix it first, then close')
             eq(outcome.answer_of('Queue: try the share sheet'), outcome.ANSWERS[1], 'the named idea queues')
             eq(outcome.answer_of('Close, it is fine'), outcome.ANSWERS[0], 'close')
             c.notes('writeups', 'B523.md').write_text('added a test that passes on current code\n', encoding='utf-8')
@@ -164,6 +164,41 @@ def test_card():
             has(outcome.close('outcome-B523', c, 'Queue: try the share sheet'), 'closed', 'and the item closes')
             eq(outcome.card(c, 'B523'), {}, 'no card once closed')
         finally:
+            ot._dir = old
+
+
+def test_fix_it():
+    """F712: 'Fix it' is the first button, recommended; it queues a fix task after the source task and closes."""
+    with tempfile.TemporaryDirectory() as t:
+        c = Conf(Path(t))
+        from agent_runner import option_tasks as ot
+        old = ot._dir
+        ot._dir = lambda root=None: c.notes('option-tasks', 'x').parent
+        added = []
+        outcome._plan_add = lambda a: added.append(a) or 'B77'
+        try:
+            outcome.on_done(c, 'B523', 'B523 x', F('partial', did='the fix did not hold'))
+            eq(outcome.card(c, 'B523')['options'][0], 'Fix it', 'Fix it is first')
+            eq(outcome.detail(c, 'B523').rsplit('[', 1)[1], 'Fix it / Close, it is fine / Drop the bug]', 'first in the bracket, no recommended text')
+            outcome._plan_add = lambda a: ''
+            has(outcome.close('outcome-B523', c, 'Fix it'), 'could not be queued', 'a refused add keeps the card')
+            outcome._plan_add = lambda a: added.append(a) or 'B77'
+            from agent_runner import ui_model_actions as A
+            old_label = A.U.need_label
+            A.U.need_label = lambda tid: 'OUTCOME'
+            try:
+                eq(A.answer_argv('outcome-B523', 'Fix it', button=True)[0], ['plan', 'confirm', 'outcome-B523', 'Fix it'],
+                   'the tap settles it with plan confirm')
+            finally:
+                A.U.need_label = old_label
+            has(outcome.close('outcome-B523', c, 'Fix it'), 'B77 is queued', 'tapping it queues a task')
+            eq(added[0][0], 'B', 'a bug task')
+            has(added[0][1], 'B523', 'naming the source task')
+            has(added[0][1], 'the fix did not hold', 'carrying what was seen')
+            eq(added[0][2:4], ['--after', 'B523'], 'after the source task')
+            eq(outcome.card(c, 'B523'), {}, 'and the card closes')
+        finally:
+            outcome._plan_add = None
             ot._dir = old
 
 
@@ -224,5 +259,5 @@ def test_follow_up():
 
 
 if __name__ == '__main__':
-    sys.exit(report([test_flags, test_refusals, test_items, test_keep_without_state, test_card, test_release,
+    sys.exit(report([test_flags, test_refusals, test_items, test_keep_without_state, test_card, test_fix_it, test_release,
                      test_follow_up]))

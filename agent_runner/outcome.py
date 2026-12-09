@@ -35,18 +35,22 @@ EXCERPT = 6
 CLOSE = 'Close, it is fine'  # F673: the buttons the card shows; ANSWERS stay the stored option keys
 QUEUE = 'Queue: '
 DROP = 'Drop the bug'
+FIX = 'Fix it'  # F712: first, so the main (highlighted) button, no '(recommended)' text; queues a follow-up fix task after the source task
+FIX_ANSWER = 'Fix it'
 
 
 def buttons(tid: str, r: dict) -> list[str]:
     """F673: the outcome card's buttons: close; queue the journal's next idea, named, when there is one; drop, on a
     bug (B) task only."""
     idea = ' '.join((r.get('idea') or '').split())
-    return [CLOSE] + ([QUEUE + idea] if idea else []) + ([DROP] if is_bug(tid) else [])
+    return [FIX, CLOSE] + ([QUEUE + idea] if idea else []) + ([DROP] if is_bug(tid) else [])
 
 
 def answer_of(said: str) -> str:
     """F673: the stored answer a button means ('' when none): old and new button names alike."""
     s = said.strip().casefold()
+    if s == FIX.casefold():
+        return FIX_ANSWER
     if s == CLOSE.casefold():
         return ANSWERS[0]
     if s.startswith(QUEUE.strip().casefold()) or s == ANSWERS[1].casefold():
@@ -159,6 +163,7 @@ def keep(c, tid: str, o: dict, title: str = '', journal: str = '', link: str = '
         option_tasks.store(q, opts, f'outcome-{tid}', root=c.notes(option_tasks.DIR, 'x').parent, item=item_id(tid))
     f = _file(c, tid)
     f.write_text(json.dumps({**o, 'asked': title, 'journal': excerpt, 'link': link, 'idea': idea, 'question': q, 'said': said,
+                             'files': list(files or ()),
                              'at': time.time(), 'shelved': False}), encoding='utf-8')
     return f
 
@@ -288,7 +293,12 @@ def close(oid: str, c=None, answer: str = '') -> str:
         _file(c, HAND).write_text(json.dumps(r), encoding='utf-8')
         return f'{oid}: closed; its checks are tried'
     queued = []
-    if answer_of(answer) == ANSWERS[1]:
+    if answer_of(answer) == FIX_ANSWER:
+        added = fix(c, tid, r)
+        if not added:  # the card stays, so the tap is not lost
+            return f'{oid}: the fix task could not be queued; the card stays'
+        queued = [added]
+    elif answer_of(answer) == ANSWERS[1]:
         try:
             from agent_runner import option_tasks
             root = c.notes(option_tasks.DIR, 'x').parent
@@ -301,9 +311,53 @@ def close(oid: str, c=None, answer: str = '') -> str:
     except Exception:  # noqa: BLE001 - the item closes whatever the stored options do
         pass
     _file(c, tid).unlink(missing_ok=True)
+    if queued and answer_of(answer) == FIX_ANSWER:
+        return f'{oid}: closed; the fix {queued[0]} is queued'
     if queued:
         return f'{oid}: closed; the next try is queued'
     return f'{oid}: closed (accepted as is, or dropped)'
+
+
+def fix_text(tid: str, r: dict) -> str:
+    """F712: the follow-up fix task's text: what was seen and what to check, from the outcome."""
+    title = r.get('asked') or tid
+    seen = summary(r) if r.get('result') else ''
+    parts = [f'Fix {title} ({tid}): the result is still wrong.']
+    if seen:
+        parts.append(f'Seen: {seen}.')
+    if r.get('did') or r.get('said'):
+        parts.append(f'The agent said: {" ".join((r.get("did") or r.get("said")).split())}.')
+    checks = [ch for ch in r.get('checks') or [] if ch]
+    if checks:
+        parts.append('Check: ' + '; '.join(checks) + '.')
+    if r.get('idea'):
+        parts.append(f'Idea: {r["idea"]}.')
+    if r.get('link'):
+        parts.append(f'Journal: {r["link"]}.')
+    return ' '.join(parts)
+
+
+def fix_argv(tid: str, r: dict) -> list[str]:
+    """F712: `plan add` arguments of the fix task: a bug (B) task after the source task, on its files."""
+    out = ['B', fix_text(tid, r), '--after', tid]
+    if r.get('files'):
+        out += ['--files', ','.join(r['files'])]
+    return out
+
+
+_plan_add = None  # tests swap in a fake `plan add`
+
+
+def fix(c, tid: str, r: dict) -> str:
+    """F712: queue the follow-up fix task; its id ('' when refused)."""
+    add = _plan_add
+    if add is None:
+        from agent_runner import option_tasks
+        add = option_tasks._plan_add
+    try:
+        return add(fix_argv(tid, r)) or ''
+    except (SystemExit, Exception):  # noqa: BLE001 - the card closes whatever plan add says
+        return ''
 
 
 def shelve(oid: str, on: bool = True, c=None) -> str:
