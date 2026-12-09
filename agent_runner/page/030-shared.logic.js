@@ -60,7 +60,7 @@ function conceptButtons(c){
 const NO_CONCEPT='No concept waits for a pick.';
 /* F93: Talk. The sidebar's views, Talk first; its control session: the one this browser remembers while it is
    live, else a live chat titled Talk, else '' (the next send opens one) */
-const NAV=[['home','Home'],['needs','Needs you'],['status','Running now'],['plan','Work'],['history','Done'],['goals','Goals'],['concepts','Concepts'],['talk','Talk'],['tools','Devices'],['settings','Settings']];
+const NAV=[['home','Home'],['needs','Needs you'],['status','Running now'],['plan','Work'],['history','Done'],['goals','Goals'],['concepts','Concepts'],['talk','Talk'],['tools','Tools'],['settings','Settings']];
 /* F669 (concept K41, option B): the sidebar's rows by where they stand: the top rows answer "does anything need me,
    what runs, what is next, what got done"; Talk stands in Chats; Devices and Settings at the foot by the machine.
    Concepts has no row of its own: its concepts are in Needs you (the row stays for Lazyrunner's [6] key only) */

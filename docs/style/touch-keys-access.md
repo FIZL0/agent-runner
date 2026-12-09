@@ -32,7 +32,7 @@ Part of [the style rules](../STYLE.md).
   drawn so it spins until the page goes, and a held refresh springs it away. Reduced motion: a still ring.
 - A swipe leaves text boxes, sideways scrollers, a row being dragged and mostly vertical moves alone.
 - **Work list swipe** (B1006, `workSwipe()`, `agent_runner/page/145-work.js`): on the Work page a sideways swipe (60px or more, at least twice as far sideways as up or down, under 800 ms, no scroll in it) on the sections under the chip bar moves to the next chip (left) or the previous one (right), as a tap on it would; the drawer's swipe does not start there. The Work page itself never pans sideways (`overflow-x:hidden`, `touch-action:pan-y pinch-zoom`). B1014: a swipe right still opens the drawer when it starts in the left 40px or the first section is shown (`workDrawerSwipe()`); the chips' swipe ignores a touch that starts in that edge.
-- **Number keys** (F686, `navKey()`, `NAV_KEYS`, `agent_runner/page/152-tabbar.js`): with no modifier, out of a text box and with no sheet open, 1 to 7 open Needs you, Work, Goals, Talk, Devices, Settings and Concepts.
+- **Number keys** (F686, `navKey()`, `NAV_KEYS`, `agent_runner/page/152-tabbar.js`): with no modifier, out of a text box and with no sheet open, 1 to 7 open Needs you, Work, Goals, Talk, Tools, Settings and Concepts.
 - Every control is a `button`, `a` or form field, reachable by Tab, with a visible `:focus-visible` ring. Esc closes the topmost thing only.
 - Live words (the talk line, the toast) have `role="status"`.
 - A link to the app's own pages never opens a new tab on the Home Screen: `appLink()` decides. A concept opens over the
