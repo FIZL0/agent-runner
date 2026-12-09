@@ -231,5 +231,17 @@ def test_popup_bar(tmp: Path) -> None:
     eq(gone, [True, False, False], 'a closed task card stays closed until its tasks change')
 
 
+def test_own_letters(tmp: Path) -> None:
+    """B1044b: a DECIDE whose options carry their own letters keeps them in letter order; the recommended one is still starred."""
+    from agent_runner.chat_question import ask_of
+    a = ask_of('DECIDE: Which icon? [B: blue up arrow (recommended) / A: green dot / C: red cross / D: none]') or {}
+    eq([o['name'][:1] for o in a.get('options', [])], ['A', 'B', 'C', 'D'], 'the options stand at their own letters')
+    eq([o['rec'] for o in a.get('options', [])], [False, True, False, False], 'B is still the recommended one')
+    b = ask_of('DECIDE: Which? [B (recommended) / A / C]') or {}
+    eq([o['name'] for o in b.get('options', [])], ['A', 'B', 'C'], 'bare letters too')
+    c = ask_of('DECIDE: Which? [Small / Full (recommended)]') or {}
+    eq([o['name'] for o in c.get('options', [])], ['Full', 'Small'], 'options with no letters: the recommended first, as before')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(f) for f in (test_mark, test_send, test_other_question, test_typed, test_command, test_reload, test_talked_about, test_called, test_options_page, test_one_builder, test_need_card, test_concept_pick, test_popup_bar)]))
+    raise SystemExit(report([in_tmp(f) for f in (test_mark, test_send, test_other_question, test_typed, test_command, test_reload, test_talked_about, test_called, test_options_page, test_one_builder, test_need_card, test_concept_pick, test_popup_bar, test_own_letters)]))

@@ -324,7 +324,13 @@ def _options(v) -> list[dict]:
         out.append({'name': name, 'rec': x.get('rec', False) or name != said})
     if not 2 <= len(out) <= OPTIONS_MAX or sum(o['rec'] for o in out) > 1:
         return []
+    own = [m[1] for o in out if (m := OWN_LETTER.match(o['name']))]
+    if len(own) == len(out) and sorted(own) == [chr(65 + j) for j in range(len(out))]:
+        return sorted(out, key=lambda o: o['name'][0])  # B1044b: options lettered A, B, C… stand at their own letters
     return sorted(out, key=lambda o: not o['rec'])
+
+
+OWN_LETTER = re.compile(r'([A-Z])(?:$|[:.)]\s|\s+[-—–]\s)')
 
 
 def short_option(name: str) -> str:
