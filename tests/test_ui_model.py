@@ -211,6 +211,11 @@ def test_status_f124(tmp: Path) -> None:
                      ({'stopping': True, 'paused': True}, 'Stopping')):
         eq(U.run_state(True, st), want, f'{st}: {want}')
     eq(U.run_state(False, {'paused': True}), 'Not up', 'no run: Not up')
+    long = U.status_rows(True, {'paused': True, 'paused_since': time.time() - 45 * 60}, '', login='')
+    check(any(x.startswith('paused for 45 min') for x in long), 'F717: a pause over 30 min says how long', long)
+    alone = U.status_rows(True, {'alone': True}, '', login='')
+    check(any('runs alone' in x for x in alone), 'F717: the run-alone hold is on the status lines', alone)
+    check(not any('runs alone' in x for x in U.status_rows(False, {'alone': True}, '', login='')), 'F717: no run, no hold')
     S.C.notes('events.jsonl').write_text(json.dumps({'time': '2026-11-21T10:00:00', 'kind': 'landed', 'id': 'F1'}) + '\n',
                                          encoding='utf-8')
     snap = U.snapshot(up=True, now=NOW, links={})

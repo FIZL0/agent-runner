@@ -316,6 +316,10 @@ def status_rows(up: bool, st: dict, progress: str, login: str | None = None) -> 
     for k, said in (('paused', 'paused'), ('stopping', 'stopping: finishing the running tasks')):
         if up and st.get(k):
             out.append(said)
+    if up:  # F717: a pause over 30 min, or the run-alone hold, as `status` says it (status.pause_line)
+        from agent_runner.status import pause_line
+        if line := pause_line(st, time.time()).strip():
+            out.append(line)
     try:
         if line := U.no_settings(st=st if up else None) or no_gate_line():
             out.append(line)
