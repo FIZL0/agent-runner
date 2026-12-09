@@ -40,6 +40,8 @@ def ask_of(text: str, uuid: str = '', bare: bool = False) -> dict | None:
             from agent_runner.ui_model import decide_frame
             if frame := decide_frame({'label': 'DECIDE', 'url': out['page']}) or _concept_frame(out['page'], q or ''):
                 out['frame'] = frame
+            elif kid := _fetched_copy(out['page'], q or ''):
+                out['frame'] = f'concept/{kid}'  # B1056: no copy anywhere: the page fetched once and kept as it
             else:
                 _log_no_copy(out['page'])
         except ImportError:  # no run state: the link alone
@@ -81,6 +83,18 @@ def _concept_frame(url: str, q: str) -> str:
              if page_key(m[2].rstrip('.,;)')) == page_key(url)]
     k = next((k for k in filed + re.findall(r'\bK\d+[a-z0-9]*\b', q) if concept_copy(k)), '')
     return f'concept/{k}' if k else ''
+
+
+def _fetched_copy(url: str, q: str) -> str:
+    """B1056: fetch the options page `url` once and save it as the local copy of the K id the question names (else
+    an id of its url); that id, or '' when the fetch failed or no run is here."""
+    try:
+        from agent_runner import page_copy, state as S
+        if not getattr(S, 'C', None):
+            return ''
+        return page_copy.fetch_copy(url, next(iter(re.findall(r'\bK\d+[a-z0-9]*\b', q)), ''))
+    except (Exception, SystemExit):  # noqa: BLE001 - a fetch never breaks the card
+        return ''
 
 
 _LOGGED: set[str] = set()

@@ -384,3 +384,53 @@ def cmd_publish_page(argv: list[str]) -> int:
     if plan_concepts.concept(tid):
         print(f'Recorded for {tid}: `done {tid} "<msg>"` takes it as --artifact, and Needs you links it.')
     return 0
+
+
+# --- B1056: a concept question's page with no local copy is fetched once and kept as that copy ---------------
+
+FETCHED: dict[str, str] = {}  # url: the copy's id it was saved as, '' when its fetch failed (no second try this process)
+FETCH_TIMEOUT = 8  # s
+
+
+def fetch_page(url: str) -> bytes:
+    """The page at `url`, as bytes (raises OSError when it cannot be fetched or is no HTML page)."""
+    import urllib.request
+    req = urllib.request.Request(url, headers={'User-Agent': 'agent-runner'})
+    with urllib.request.urlopen(req, timeout=FETCH_TIMEOUT) as r:  # noqa: S310 - an http(s) link a question names
+        body = r.read(5_000_000)
+        if 'html' not in (r.headers.get('Content-Type') or 'text/html'):
+            raise OSError(f'not an html page: {r.headers.get("Content-Type")}')
+    if b'<' not in body:
+        raise OSError('empty page')
+    if b'data-frame-uchost' in body or b'content="Claude Artifact"' in body:  # claude.ai draws the page in the browser
+        raise OSError('claude.ai sent its app shell, not the page (it is drawn in the browser, after a login)')
+    return body
+
+
+def fetch_copy(url: str, tid: str = '') -> str:
+    """B1056: fetch the page `url` once and save it as the local copy <notes>/concepts/<tid>.html (its .url beside
+    it), so its card frames it; `tid` the concept the question names, else an id made of the url. The copy's id, or
+    '' when the fetch failed (logged in run.log)."""
+    if not url.startswith(('http://', 'https://')):
+        return ''
+    if url in FETCHED:
+        return FETCHED[url]
+    tid = tid or f'Q{int(hashlib.sha256(url.encode()).hexdigest()[:8], 16)}'
+    FETCHED[url] = ''
+    try:
+        body = fetch_page(url)
+        from agent_runner import state as S
+        dest = S.C.notes('concepts', f'{tid}.html')
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(body)
+        if not concept_url_file(tid, S.C).exists():
+            concept_url_file(tid, S.C).write_text(url + '\n', encoding='utf-8')
+    except Exception as e:  # noqa: BLE001 - any failure: the card keeps its link
+        try:
+            log(f'question page {url}: fetching a local copy failed ({e}); its card links it')
+        except (Exception, SystemExit):  # noqa: BLE001
+            pass
+        return ''
+    FETCHED[url] = tid
+    log(f'question page {url}: fetched as the local copy concepts/{tid}.html')
+    return tid
