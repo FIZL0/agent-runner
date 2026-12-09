@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: Needs you buttons drop the '(recommended)' suffix; the recommended one is highlighted (F713)
 ## 0.113.0 (2026-12-09)
 
 - Changed: a task landed as part with nothing filed for the rest now gets a follow-up task filed for the rest and is ticked, instead of asking under Needs you (B1046)
