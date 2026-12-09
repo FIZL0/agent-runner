@@ -40,6 +40,11 @@ def _signal(pid: int, sig) -> bool:
             return False
 
 
+def own_key(keys: list[str]) -> list[str]:
+    """B1054: `p on` becomes `p on <the pids above this command>`, so the run never stops the session that paused it."""
+    return [f'p on {pids}' if k == 'p on' and (pids := caller()) else k for k in keys]
+
+
 def freeze(procs: dict) -> list[int]:
     """Stop every running session's process group not stopped yet; the pids newly stopped."""
     if os.name == 'nt':

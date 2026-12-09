@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: an agent that pauses the run keeps running; only the other agents stop (B1054)
 ## 0.114.0 (2026-12-09)
 
 - Changed: the Tools terminal opens as a large popup on a desk (like a concept's full page), draws in a monospaced font, grows from its button, and shows its key bar only on touch (F711)

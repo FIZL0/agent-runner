@@ -16,7 +16,7 @@ import time
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from agent_runner import plan_concepts
+from agent_runner import pause_hold, plan_concepts
 from agent_runner import chat_question, control_harness, control_held, no_push, page_only, picker_known as PK, picker_reads as PR, plan as P, plansync, plat, push_left, shared_tools, stop_where as SW, stack, stop_now, taken_by
 from agent_runner.config import RUNNER, runner_cmd, shown_cmd
 from agent_runner.state import (ask_stop, C, clear_stop, default_branch, edited, git, init, queued, ROOT, run_up,
@@ -286,11 +286,7 @@ def cmd_key(argv: list[str], prog: str = f'{RUNNER} key') -> int:
         return 1
     keys = {'slots': lambda: [f'slots {a.count}'], 'key': lambda: a.keys}.get(
         cmd, lambda: [f'{cmd[0]} {"off" if a.off else "on"}'])()
-    if cmd == 'pause' and not a.off:  # B1054: an agent that pauses the run is never stopped by its own pause
-        from agent_runner import pause_hold
-        if pids := pause_hold.caller():
-            keys = [f'p on {pids}']
-    send_key(*keys)
+    send_key(*pause_hold.own_key(keys))  # B1054: an agent that pauses the run is never stopped by it
     print(f'sent to the run: {", ".join(keys)} (it acts within a second; `{C.command} status` shows it)')
     return 0
 
