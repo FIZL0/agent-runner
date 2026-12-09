@@ -42,6 +42,9 @@ Part of [the style rules](../STYLE.md).
   the sheet; an explanation shows only its first sentence here, the rest in the sheet. Its answer buttons sit below it. A DECIDE's options are its answer buttons, the recommended first, marked "(recommended)" and `.pri`. A pick
   sheet's start with "Go with the recommended picks" (`.pri`), then, for one question, its answers the same way. A
   device's or tool's Use or Open NAME in Tools (`needDevices()`) is a plain button, not `.pri`.
+- **Links** (Tools page, `linksHTML()`, `page/131-tools-links.js`, F710): after Devices, a Links `.sec` and one card of
+  `.setline` rows: the address's use in bold (From anywhere (Tailscale, https), On the local network, On this machine,
+  Runner Home), the address under it, and a plain Copy (Runner Home adds Open); no section when no address is known.
 - **Tasks wait on** (Tools page, `untilsHTML()`, F427d): one card per check a blocked task waits on, above Devices, and
   no section at all when none waits. The card: the check's label in bold, its last result capitalised (passed `.v-ok`,
   cannot run `.v-bad`, not yet plain) with its age and last words, or "Not checked yet"; the waiting tasks as id and

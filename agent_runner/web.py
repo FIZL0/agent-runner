@@ -219,6 +219,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/https-offer':  # F671: the quiet Tailscale note, only while there is no https link
             from agent_runner.https_offer_actions import offer_actions  # B1047b: with its action
             return self.send(200, json.dumps(offer_actions(self.server.server_address[1])))
+        if path == '/page-links':  # F710: the page's addresses, for the Tools page
+            from agent_runner.page_links import links
+            return self.send(200, json.dumps(links()))
         if path == '/snapshot':
             return self.send(200, self.server.snaps.get())
         if path == '/events':
