@@ -8,10 +8,10 @@ from urllib.parse import urlsplit
 def label(url: str) -> str:
     """What a link is for, in the person's words."""
     u = urlsplit(url)
-    if u.scheme == 'https':
-        return 'From anywhere (Tailscale, https)'
-    if u.hostname in ('localhost', '127.0.0.1'):
+    if u.hostname in ('localhost', '127.0.0.1', '::1'):
         return 'On this machine'
+    if u.scheme == 'https':
+        return 'From anywhere (Tailscale, https)' if (u.hostname or '').endswith('.ts.net') else 'Over https'
     return 'On the local network'
 
 
