@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: status no longer crashes reading the Claude login line (and Work's Done box look checked in a browser) (T71)
+- Fixed: checked in a browser that Work's Done box starts open and lists releases (T71)
 - Changed: split the runner.py slimming into per-suite migration tasks (C95)
 - Changed: surveyed slimming runner.py (no code change) (C91)
 - Changed: usage and login watching moved from watch.py to watch_usage.py (C93)
