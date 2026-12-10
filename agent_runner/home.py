@@ -64,7 +64,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from agent_runner import devices, home_screen, passkeys, trust
+from agent_runner import devices, home_screen, passkey, passkeys, trust
 from agent_runner.session_frame import send_app, tunnel
 from agent_runner.whole_write import one_change, write_whole
 
@@ -609,7 +609,7 @@ class HomeHandler(BaseHTTPRequestHandler):
         self.keyless = not key and trust.lets_in(load_registry()['trusted_networks'] + self.project_trusted(),
                                                  self.command, self.client_address[0], self.headers)
         self.signed_in = None  # F525b: a device signed in by its passkey, when no key or trusted network let it in
-        if not (key or self.keyless):
+        if not (key or self.keyless) and passkey.PASSKEYS_ON:  # F729a: off, no passkey cookie signs in
             self.signed_in = self.server.passkeys.device(passkeys.cookie_of(self.headers.get('Cookie')))
         return key or self.keyless or bool(self.signed_in)
 
@@ -753,7 +753,7 @@ class HomeHandler(BaseHTTPRequestHandler):
             return self.pick(m[1])
         if self.embed_route(method, path):  # F631: a site's Add task button, before the token check
             return
-        if self.passkey_route(method, path):  # F525b
+        if passkey.PASSKEYS_ON and self.passkey_route(method, path):  # F525b; F729a: off
             return
         if not self.allowed():
             return self.send(403, {'ok': False, 'out': 'Runner Home needs its token: open the link '

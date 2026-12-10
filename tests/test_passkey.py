@@ -113,6 +113,13 @@ def call(path, body=None):
 
 
 try:
+    K.PASSKEYS_ON = False  # F729a: off, the default: no passkey routes, no sign-in page, the token is enough
+    check(call('')[0] == 403 and b'Sign in with a passkey' not in call('')[1], 'off: no sign-in page')
+    eq(call('passkey/signin')[0], 403, 'off: no passkey sign-in')
+    check(b'Sign in with a passkey' not in call('passkey/register?t=tok')[1], 'off: no passkey register options')
+    eq(call('passkey/signin', {})[0] in (403, 404, 405), True, 'off: posting a passkey is not answered')
+    eq(call('?t=tok')[0], 200, 'off: the token address opens the page')
+    K.PASSKEYS_ON = True
     code, page = call('')
     check(code == 403 and b'Sign in with a passkey' in page, 'no token: the sign-in page')
     eq(call('passkey/register')[0], 403, 'registering needs the token')
