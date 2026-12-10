@@ -63,5 +63,6 @@ What it shows: one recognizer, no retry, no cancel, no lost touch; it started at
 - [ ] **C97** (follow-up, low) Migrate R.X uses in suites test_login, test_merge, test_no_kept_chat, test_plansync, test_plan_wait, test_release_ahead, test_release_moves, test_review, test_row_hold to the real modules | files: tests/test_login.py, tests/test_merge.py, tests/test_no_kept_chat.py, tests/test_plansync.py, tests/test_plan_wait.py, tests/test_release_ahead.py, tests/test_release_moves.py, tests/test_review.py, tests/test_row_hold.py
 - [ ] **C98** (follow-up, low) Migrate R.X uses in suites test_sched, test_shared_tools, test_sheet, test_windows, test_wip, test_control, test_harness and every other small suite still using runner as R (all but test_runner) to the real modules | files: tests/test_sched.py, tests/test_shared_tools.py, tests/test_sheet.py, tests/test_windows.py, tests/test_wip.py, tests/test_control.py, tests/test_harness.py
 - [ ] **C99** (follow-up, low) Migrate tests/test_runner.py's R.X uses and patches (about 1900) to the real modules | files: tests/test_runner.py
+- [ ] **C100** (follow-up, low) Last: once no test uses runner as R, drop the globals copy and _Runner from runner.py (keep the library API) | files: agent_runner/runner.py | after: C96, C97, C98, C99
 
 ### Parked
