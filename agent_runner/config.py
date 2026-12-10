@@ -207,7 +207,7 @@ DEFAULTS: dict = {
                                 # passed only on a rerun; each, like a `retest` pass, gets a critical T task
         'approve': False,       # true: nothing reaches the push remote until a person approves it. Merges land here
                                 # and wait in pitches (pages under Needs you: Approve / Not this)
-        'approve_wait': 30,     # minutes without a new merge into a group of related changes before its pitch opens
+        'approve_wait': 0,      # minutes without a new merge into a task's entry before its pitch opens (F733: at once)
         'approve_batch': 5,     # a group this big opens its pitch at once
         'approve_diff_lines': 400,  # lines of each change's diff its Review page shows (0: none)
         'ci_watch': 'auto',     # GitHub Actions workflow files (pages.yml) whose newest finished run on the
