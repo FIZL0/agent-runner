@@ -20,6 +20,7 @@ from unittest import mock
 from _check import check, eq, report
 
 from agent_runner import watch as W  # noqa: E402
+from agent_runner import watch_usage as WU  # noqa: E402  T69: claude_login_line reads its own C since C93
 
 UV = ['uv', 'tool', 'upgrade', 'agent-runner']
 
@@ -75,7 +76,8 @@ def test_claude_login() -> None:
     off = ('ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDE_CODE_OAUTH_TOKEN',
            'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY')
     with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {'CLAUDE_CONFIG_DIR': d}), \
-            mock.patch.object(sys, 'platform', 'linux'), mock.patch.object(W, 'C', mock.Mock(run={'agent': 'claude'})):
+            mock.patch.object(sys, 'platform', 'linux'), mock.patch.object(W, 'C', mock.Mock(run={'agent': 'claude'})), \
+            mock.patch.object(WU, 'C', mock.Mock(run={'agent': 'claude'})):
         for k in off:
             os.environ.pop(k, None)
         f = Path(d) / '.credentials.json'
