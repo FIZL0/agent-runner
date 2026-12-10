@@ -13,3 +13,5 @@ buttons are already styled), so I reverted it.
 
 **Not verified**: the note on Runner Home (same function, `050-home.js`), and against a real
 `tailscale` backend: the data was stubbed, not read from this machine.
+
+Gate fix: tests/test_config.py failed on main ("status prints the line"): C93 moved the login code to watch_usage.py, which state.share never updated (not in FAMILY), so `run status` crashed with C=None. Added watch_usage to FAMILY.
