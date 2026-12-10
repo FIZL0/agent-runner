@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: checked the Done list's result line by screenshot (T66)
 - Fixed: status no longer fails reading the Claude login line (T70)
 - Changed: checked the live Needs you list after F735 (T70)
 - Changed: split the runner.py slimming into per-suite migration tasks (C95)
