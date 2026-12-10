@@ -23,3 +23,9 @@ Gate: every suite passes here but tests/test_low_priority.py, which fails the sa
 
 ## Review
 Fixed: lane landing after the stack check; settle at most once a minute. Kept (person asked): blocked-until-merge, branch wording, linked repos, B1073 test fix. Open gap (a): lane tasks are never picked until F732a runs pick per lane branch in loop.py and starts their worktree from the lane in slot_prep.py.
+
+## Second attempt (after the parked merge)
+- The merge was parked because the gate failed after merging main: `status prints the line` (test_config, test_devices) crashed in watch_usage.claude_login_line, which C93 (on main) made read `C` bound at import time (None). Fixed: it reads `state.C` at call time. Not in this task's files, but it failed every gate.
+- Cherry-picked the wip/F732 commits onto a fresh task/F732 (CHANGELOG conflicts dropped; `done` writes the line).
+
+**Not verified**: as above (end-to-end lane runs wait on F732a).
