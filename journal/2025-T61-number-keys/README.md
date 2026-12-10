@@ -4,3 +4,5 @@ Added tests/test_web_number_keys.py: headless Chromium, keys sent with DevTools 
 First try waited on goView("work") in the driver, which never set the ready flag; dropped it.
 
 **Not verified**: a physical keyboard on a person's desktop (CDP input is the closest here).
+
+Gate failed in test_config (status crashed: watch_usage imported C from state before init; C93 split left it out of state.FAMILY). Added watch_usage to FAMILY; test_config passes.
