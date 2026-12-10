@@ -5,3 +5,4 @@
 - Test: touch -> in use, aged past RECENT -> not; runs before the SCHED_IDLE skip.
 
 **Not verified**: a live run going back to normal priority when a phone opens the run page (slot runs at idle priority; unit-tested only).
+- Fixed on the way: watch_usage.claude_login_line read C bound at import (None) since C93, failing test_config 'status prints the line'; it reads state.C now.
