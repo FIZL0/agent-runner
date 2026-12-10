@@ -751,10 +751,10 @@ def merge(tid: str, branch: str) -> str | bool | None:
     F419: in PR mode nothing lands: `pr.submit`, False once its pull request has it."""
     if C.pr:
         return pr.submit(tid, branch)
-    if s := stack.stacked(tid, branch := lanes.landing(tid, branch)):  # F198: after `stack.settle`; F732: a lane's
+    if s := stack.stacked(tid, branch):  # F198: after `stack.settle`; its branch holds what has not landed
         return f'it was started on the merge of {", ".join(s["tids"])}, which has not landed'
     try:
-        return lanes.landed(tid, branch, merge_tries(tid, branch))  # F732: blocked on main until the lane merges
+        return lanes.landed(tid, to := lanes.landing(tid, branch), merge_tries(tid, to))  # F732: onto lane/NAME, blocked on main
     finally:
         with FIX_DIRS_LOCK:  # its fixed-ahead files are free for the next fix, which now sees this merge
             if FIXING.pop(tid, None) is not None:

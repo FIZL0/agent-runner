@@ -243,6 +243,9 @@ def claimed_elsewhere(cls: dict, todo: list) -> list[tuple]:
     return out
 
 
+SETTLED = [0.0]  # F732: when `lanes.settle` last looked; once a minute at most
+
+
 def pick(running: dict, tried: set, branch: str, claim: bool = False, why: dict | None = None):
     """The next task a free slot may take, or None. See the module docstring for the rules.
 
@@ -256,7 +259,8 @@ def pick(running: dict, tried: set, branch: str, claim: bool = False, why: dict 
     if why is not None:
         why.update(explain(running, tried, branch))
         return None
-    if claim and not lanes.name_of(branch):  # F732: a lane branch merged into main: its tasks are done
+    if claim and not lanes.name_of(branch) and time.time() - SETTLED[0] > 60:  # F732: a merged lane's tasks are done
+        SETTLED[0] = time.time()
         try:
             lanes.settle(branch)
         except Exception as e:  # noqa: BLE001 - a git or plan hiccup ticks nothing this pick
