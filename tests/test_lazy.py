@@ -150,7 +150,10 @@ def test_key_bar_one_line():
             check(len(w.split()) <= 2, f'FIX5: {c} label "{w}" is 1-2 words')
         if c not in ('typing', 'insert'):
             check(pairs[-1] == ('?', 'all keys'), f'FIX5: the {c} bar ends with ? all keys')
-    check("['j/k'," in bar and "['J/K'," in bar, 'FIX5: j/k and J/K paired')
+    check("['j/k'," in bar, 'FIX5: j/k in the bar')
+    # B1064: J/K reorders only a focused Plans row; in the sidebar ('list') it does nothing, so its bar leaves it out
+    check("['J/K'," not in ctxs['list'], 'B1064: the list bar has no J/K', ctxs['list'])
+    check("['J K'," in JS.split('const LAZY_ROW_KEYS=')[1].split('];')[0], 'B1064: the ? sheet keeps J K')
     has(JS, r"function lazyBarContext\(\)", 'FIX5: the bar picks the keys of where the focus is')
     rule = CSS.split('.keybar{')[1].split('}')[0]
     check('white-space:nowrap' in rule and 'overflow:hidden' in rule, 'FIX5: the bar never wraps, it clips')
