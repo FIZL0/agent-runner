@@ -862,14 +862,21 @@ def hold_for_release(tid: str, branch: str) -> None:
     release then holds exactly what was on the shared branch when it started (F99). The task's work is kept; it
     merges once the release has landed (or was parked)."""
     said = ''
-    while v := release_first(tid, branch):
-        if v != said:
-            said = v
-            busy = releasing(tid, branch)
-            note(f'{tid}: waits to merge: {v} ' + ('is releasing' if busy else 'starts first'))
-            log(f'{tid}: waits to merge: {v} ' + (f'is releasing; it merges once {v} has landed' if busy else
-                                                  'starts first; it merges once it has landed, or cannot start'))
-        time.sleep(RELEASE_POLL)
+    try:
+        while v := release_first(tid, branch):
+            if v != said:
+                said = v
+                busy = releasing(tid, branch)
+                note(f'{tid}: waits to merge: {v} ' + ('is releasing' if busy else 'starts first'))
+                log(f'{tid}: waits to merge: {v} ' + (f'is releasing; it merges once {v} has landed' if busy else
+                                                      'starts first; it merges once it has landed, or cannot start'))
+                with FIX_DIRS_LOCK:  # B1088: a release's fix no longer waits for this one
+                    ON_RELEASE.add(tid)
+                    FIX_DIRS_LOCK.notify_all()
+            time.sleep(RELEASE_POLL)
+    finally:
+        with FIX_DIRS_LOCK:
+            ON_RELEASE.discard(tid)
     if said:
         log(f'{tid}: {said} is no longer releasing; merging task/{tid} now')
 
@@ -1014,6 +1021,14 @@ def refix(tid: str, branch: str, ref: str, files: list[str], d: Path, undo: bool
 FIX_DIRS: set[int] = set()  # the fix worktrees (fix<k>) in use by a fix ahead of the lock
 FIX_DIRS_LOCK = threading.Condition()  # at most `[run] fix_ahead_max` of them at once
 FIXING: dict[str, set[str]] = {}  # a task fixed ahead and not merged yet -> its conflicted files (FIX_DIRS_LOCK)
+ON_RELEASE: set[str] = set()  # B1088: tasks whose merge waits in `hold_for_release` (FIX_DIRS_LOCK)
+
+
+def fixing_ahead_of(tid: str, files: set[str]) -> list[str]:
+    """The tasks fixed ahead in `files` that `tid`'s fix waits for (FIX_DIRS_LOCK held). B1088: a release never
+    waits for one whose merge waits for a release: each would wait for the other for ever."""
+    return sorted(t for t, fs in FIXING.items() if t != tid and fs & files
+                  and not (P.release(tid) and t in ON_RELEASE))
 FIXED = 'refs/agent-runner/fixed/'  # + <ID>/<task sha>: a fix session's merge of task/<ID> with the shared branch
 AGAIN = 'conflicts again with the shared branch'  # merge_batch's why when a fix ahead of the lock is due
 LATER = 'a merge already gated for other tasks goes first'  # merge_batch's why when it gives its turn up
@@ -1057,7 +1072,7 @@ def fix_ahead(tid: str, branch: str) -> str | None:
         files = {f for f in r.stdout.splitlines()[1:] if f}
         with FIX_DIRS_LOCK:
             def ahead() -> list[str]:
-                return sorted(t for t, fs in FIXING.items() if t != tid and fs & files)
+                return fixing_ahead_of(tid, files)
             if before := ahead():
                 if not said:
                     said = True
