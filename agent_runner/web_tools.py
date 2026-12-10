@@ -14,7 +14,7 @@ def here() -> str:
 
 
 def ssh_host(dev: dict) -> str:
-    """What to give `ssh` to reach an SSH device: its ~/.ssh/config alias, else user@host[:port]."""
+    """What to give `ssh` to reach an SSH device: its ~/.ssh/config alias, else user@host (with ' -p PORT' when not 22)."""
     if dev.get('kind') != 'ssh':
         return ''
     if dev.get('alias'):
@@ -22,8 +22,8 @@ def ssh_host(dev: dict) -> str:
     host = dev.get('host') or ''
     if not host:
         return ''
-    port = dev.get('port') or 22
-    return f"{dev['user'] + '@' if dev.get('user') else ''}{host}" + ('' if int(port) == 22 else f' -p {port}')
+    port = str(dev.get('port') or 22)
+    return f"{dev['user'] + '@' if dev.get('user') else ''}{host}" + ('' if port == '22' else f' -p {port}')
 
 
 def machines(tools: list[dict]) -> list[dict]:
