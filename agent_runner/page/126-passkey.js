@@ -3,8 +3,17 @@
    the device for a second passkey ------------------------------------------------------------------------------- */
 Object.assign(S,{passkey:''});  // '', 'going', 'on', or why it could not
 const passkeyCan=()=>!!window.PublicKeyCredential&&location.protocol==='https:';
+/* F729b: the server's off-switch (passkey.PASSKEYS_ON): off, its passkey/register route is gone, so ask it once and
+   show nothing until it answers with a challenge */
+let passkeysOn=null;
+function passkeyProbe(){
+  passkeysOn=false;
+  fetch(tq('passkey/register')).then(r=>r.ok?r.json():{}).then(o=>{if(o&&o.challenge){passkeysOn=true;render(true)}},()=>{});
+}
 function passkeyHTML(){
   if(HOME_PAGE)return '';
+  if(passkeysOn===null)passkeyProbe();
+  if(!passkeysOn)return '';
   const st=S.passkey,going=st==='going';
   const why=!passkeyCan()?'Passkeys work over https only: open the run page at its Tailscale address to add one.'
     :st==='on'?'Added: on this device, open the app and sign in with Face ID or your fingerprint, no link needed.'
