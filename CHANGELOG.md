@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Runner Home starts each project by its restart policy on this device (If it was up, Always, Never), set under All projects (F728)
 - Changed: passkey sign-in is off; the token address signs in (code kept behind PASSKEYS_ON) (F729a)
 - Changed: a stopped project's page from Home says it opens to look, chat and answer with no run up; its button is Start work (F727)
 - Added: Tools page Machines card names this machine and each SSH machine's ssh host (e.g. ryha as omarchy-desktop) (F725)
