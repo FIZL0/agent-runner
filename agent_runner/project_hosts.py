@@ -56,6 +56,8 @@ def main(argv: list[str]) -> int:
     d = load()
     if not argv or argv[0] in ('list', 'ls'):
         print(line(d) or 'No projects on other machines recorded: hosts add NAME --machine M --ssh HOST')
+        print('Reach a listed project with `ssh HOST`; search this machine only for one not listed. '
+              'Told where one is: hosts add NAME --machine M --ssh HOST [--path P]')
         return 0
     if argv[0] in ('-h', '--help', 'help'):
         print(__doc__)

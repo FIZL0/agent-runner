@@ -18,7 +18,6 @@ with contextlib.redirect_stderr(io.StringIO()):
     eq(H.main(['add', 'X', '--nope', '1']), 2, 'an unknown option is refused')
 check(H.main(['remove', 'iFizBox']) == 0 and H.line() == '', 'remove takes it off')
 text = guide.CONTROL.format(cmd='agent-runner', repo='demo', needs='Needs you', watch='', answer='', log='run.log')
-check('Projects elsewhere:' in text and 'agent-runner hosts add' in text,
-      'the control brief says to check Projects elsewhere before searching')
+check('Project not here: `hosts`' in text, 'the control brief says to check hosts before searching')
 
 raise SystemExit(1 if FAILED else print('\nall checks passed'))

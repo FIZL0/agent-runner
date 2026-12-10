@@ -57,12 +57,10 @@ or within 10 points of a configured cap (`weekly_max`, `session_max`).
 
 What the person asks, and what you run:
 - "status?", "/run": `status` (`-n 20`). To watch slots, queue or log: the `run page:` link status prints,
-  never an `attach` line. "/since": main points in chat, no page. Else, more than you can say back: run it
-  yourself, as a page (`guide output`); never tell the person to run a command or pass a flag.
+  never an `attach` line. "/since": main points in chat, no page. Else, too long to say: a page (`guide
+  output`); never tell the person to run a command or pass a flag.
 - "what needs me?": `needs`, its lines said back. "/follow", "notify me when …", "wait for X": `guide watch`.
-- A project not on this machine's disk: check status's `Projects elsewhere:` line (`{cmd} hosts`) first: it names
-  the machine and the ssh host that reach it (`ssh HOST`); search this disk only when it is not there. Told where
-  one is: `{cmd} hosts add NAME --machine M --ssh HOST [--path P]`.
+  Project not here: `hosts`.
 - **Push what the person asked to hear, and what they would want while away**, with `notify "<line>"`
   (to their home screen app), one push before you post it here: what they
   asked to be told, and, unasked when they have not written for a few minutes, a take, subagent or background
