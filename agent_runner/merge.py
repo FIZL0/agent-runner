@@ -23,12 +23,12 @@ from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_
 from agent_runner.brief import findings_globs, research_task
 from agent_runner.done import DOCS_SKIP, PARTIAL, TESTED, docs_only, gate, gate_passed_on
 from agent_runner.gitops import _net
+from agent_runner.merge_wait import fixing_ahead_of, on_release
 from agent_runner.sched import agent_held, AgentHeld
 from agent_runner.strays import drop_strays, new_empty
 from agent_runner.state import (C, clean, commit_plan, EV_LANDED, EV_LEFT, EV_PART, git, hook, LANDING, log, MERGE, note, plan_rel, plan_text, ROOT, SLOTS_DIR)
 from agent_runner.slots import (backend, entries, env_vars, merge_env, MUX, slot_env, trim, worktree)
-from agent_runner.join import (joined, LANDED, merge_into, renumber_doubles, renumber_upstream, task_env, TASK_SID,
-                               WAITING)
+from agent_runner.join import (joined, LANDED, merge_into, renumber_doubles, renumber_upstream, task_env, TASK_SID, WAITING)
 from agent_runner.land import (announce_release, BROKEN, flaky, land, land_tick, published, push_landed,
     keep_landed, record_landed, reopen_landed, UNPUSHED)
 
@@ -862,7 +862,7 @@ def hold_for_release(tid: str, branch: str) -> None:
     release then holds exactly what was on the shared branch when it started (F99). The task's work is kept; it
     merges once the release has landed (or was parked)."""
     said = ''
-    try:
+    with on_release(tid, FIX_DIRS_LOCK):  # B1088
         while v := release_first(tid, branch):
             if v != said:
                 said = v
@@ -870,13 +870,7 @@ def hold_for_release(tid: str, branch: str) -> None:
                 note(f'{tid}: waits to merge: {v} ' + ('is releasing' if busy else 'starts first'))
                 log(f'{tid}: waits to merge: {v} ' + (f'is releasing; it merges once {v} has landed' if busy else
                                                       'starts first; it merges once it has landed, or cannot start'))
-                with FIX_DIRS_LOCK:  # B1088: a release's fix no longer waits for this one
-                    ON_RELEASE.add(tid)
-                    FIX_DIRS_LOCK.notify_all()
             time.sleep(RELEASE_POLL)
-    finally:
-        with FIX_DIRS_LOCK:
-            ON_RELEASE.discard(tid)
     if said:
         log(f'{tid}: {said} is no longer releasing; merging task/{tid} now')
 
@@ -1021,14 +1015,6 @@ def refix(tid: str, branch: str, ref: str, files: list[str], d: Path, undo: bool
 FIX_DIRS: set[int] = set()  # the fix worktrees (fix<k>) in use by a fix ahead of the lock
 FIX_DIRS_LOCK = threading.Condition()  # at most `[run] fix_ahead_max` of them at once
 FIXING: dict[str, set[str]] = {}  # a task fixed ahead and not merged yet -> its conflicted files (FIX_DIRS_LOCK)
-ON_RELEASE: set[str] = set()  # B1088: tasks whose merge waits in `hold_for_release` (FIX_DIRS_LOCK)
-
-
-def fixing_ahead_of(tid: str, files: set[str]) -> list[str]:
-    """The tasks fixed ahead in `files` that `tid`'s fix waits for (FIX_DIRS_LOCK held). B1088: a release never
-    waits for one whose merge waits for a release: each would wait for the other for ever."""
-    return sorted(t for t, fs in FIXING.items() if t != tid and fs & files
-                  and not (P.release(tid) and t in ON_RELEASE))
 FIXED = 'refs/agent-runner/fixed/'  # + <ID>/<task sha>: a fix session's merge of task/<ID> with the shared branch
 AGAIN = 'conflicts again with the shared branch'  # merge_batch's why when a fix ahead of the lock is due
 LATER = 'a merge already gated for other tasks goes first'  # merge_batch's why when it gives its turn up
@@ -1071,8 +1057,7 @@ def fix_ahead(tid: str, branch: str) -> str | None:
             return None
         files = {f for f in r.stdout.splitlines()[1:] if f}
         with FIX_DIRS_LOCK:
-            def ahead() -> list[str]:
-                return fixing_ahead_of(tid, files)
+            ahead = lambda: fixing_ahead_of(tid, files, FIXING)  # noqa: E731
             if before := ahead():
                 if not said:
                     said = True
