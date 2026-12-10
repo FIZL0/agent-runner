@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a run nobody is watching runs at idle CPU priority, back to normal once its terminal or tmux window is attached (B1067)
 - Added: ./run branches --with PATH shows lanes linked by name in another repo (F731e)
 - Added: a lane's 'main has moved' notice (lane tab only) and bring-in one/pick/all task text (F731c)
 - Fixed: pause now stops the merge gate and the fix and release sessions too, and starts nothing until p again (B1066)
