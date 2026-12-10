@@ -186,13 +186,13 @@ class Handler(BaseHTTPRequestHandler):
             return
         if web_lab.route(self, 'GET', path):  # F709: the token, or the lab's cookie
             return
-        if path == '/passkey/signin':  # F528: before the token check, as it is how one gets the token
+        if passkey.PASSKEYS_ON and path == '/passkey/signin':  # F528: before the token check, as it is how one gets the token
             return self.send(200, json.dumps(self.server.passkeys().signin_options(self.rp_id())))
         if not self.allowed():
-            if path in ('/', '/index.html'):  # F528: the sign-in page
+            if passkey.PASSKEYS_ON and path in ('/', '/index.html'):  # F528: the sign-in page
                 return self.send(403, passkey.SIGNIN_HTML, 'text/html; charset=utf-8')
             return self.refuse()
-        if path == '/passkey/register':  # F528
+        if passkey.PASSKEYS_ON and path == '/passkey/register':  # F528
             return self.refuse() if self.keyless else self.send(200, json.dumps(
                 self.server.passkeys().register_options(self.rp_id(), self.run_name())))
         if path == '/access':  # F525a: the sign-in mode, and whether to ask it
@@ -319,7 +319,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send(405, json.dumps({'ok': False}))
 
     def do_POST(self) -> None:
-        if urlsplit(self.path).path in ('/passkey/signin', '/passkey/register'):  # F528
+        if passkey.PASSKEYS_ON and urlsplit(self.path).path in ('/passkey/signin', '/passkey/register'):  # F528
             return self.passkey(urlsplit(self.path).path)
         if embed.route(self, 'POST', urlsplit(self.path).path):  # F631
             return
