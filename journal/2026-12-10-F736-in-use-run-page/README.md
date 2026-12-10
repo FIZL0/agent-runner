@@ -6,3 +6,4 @@
 
 **Not verified**: a live run going back to normal priority when a phone opens the run page (slot runs at idle priority; unit-tested only).
 - Fixed on the way: watch_usage.claude_login_line read C bound at import (None) since C93, failing test_config 'status prints the line'; it reads state.C now.
+- test_watch patched watch.C but the function moved to watch_usage (C93): patch watch_usage.C too; claude_login_line falls back to state.C when its module C is None.

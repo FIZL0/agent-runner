@@ -338,7 +338,7 @@ def claude_login_line() -> str:
     """F126: `claude_login` and the command that renews it, as `status` and the TUI say it; '' when it is fine, or no role
     runs on it (F406h)."""
     from agent_runner import state  # F736: C bound at import is None until S.init; read it now
-    cfg = state.C
+    cfg = C if C is not None else state.C
     said = claude_login(agent=cfg.run['agent']) if claude_use.uses(cfg) else ''
     return f'{said} ({LOGIN_CMD})' if said else ''
 
