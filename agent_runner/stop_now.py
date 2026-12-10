@@ -247,6 +247,7 @@ def command(power: str = '') -> int:
         return 0
     if power:
         P.post(S.C, 'POWER', power)
+    cut = cut_line(_running_now())
     S.ask_stop(f'{S.C.command} stop --force', force=True)
     if not rec:
         end = time.monotonic() + HANG
@@ -256,10 +257,10 @@ def command(power: str = '') -> int:
             say('asked the run to stop now, but it is still up, and which process it is cannot be told (a run started '
                 'by an older version): stop it there', err=True)
             return 1
-        say('run stopped')
+        say('run stopped' + (f': {cut}' if cut else ''))
         return 0
     if gone(rec, time.monotonic()) and not S.forced():  # it takes the request back as the last thing it does
-        say('run stopped')
+        say('run stopped' + (f': {cut}' if cut else ''))
         return 0
     say('the run did not stop by itself; ending it')
     for sig in (signal.SIGTERM, getattr(signal, 'SIGKILL', signal.SIGTERM)):
@@ -270,12 +271,26 @@ def command(power: str = '') -> int:
         say(f'the run (pid {rec["pid"]}) could not be ended', err=True)
         return 1
     clean_up()
-    say('run stopped')
+    say('run stopped' + (f': {cut}' if cut else ''))
     if power:  # the run did not get to it
         P.take(S.C, 'POWER')
         S.log(f'run stopped: {"suspending" if power == "suspend" else "shutting down"} the computer', S.EV_STOPPED)
         (plat.suspend if power == 'suspend' else plat.power_off)()
     return 0
+
+
+def cut_line(tids) -> str:
+    """B1070: what a stop now says of the tasks it cut: each stays queued and starts again on the next run."""
+    if not tids:
+        return ''
+    return '; '.join(f'{t} stays queued and starts again on the next run (`{S.C.command} plan cancel {t} --yes` '
+                     'holds it)' for t in tids)
+
+
+def _running_now() -> list[str]:
+    """The tasks the run's STATE says slots are on."""
+    from agent_runner import cancel
+    return [str(t) for t in (cancel._state(S.C).get('running') or {}).values() if t]
 
 
 def kill(rec: dict, sig) -> None:

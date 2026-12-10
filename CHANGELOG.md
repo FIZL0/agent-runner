@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a control session maps 'stop the build/that task' to plan cancel (task held), and stop --force says the tasks it cut stay queued (B1070)
 - Fixed: the run page's Needs you list follows [run] needs_order (newest first by default), held items included (B1068)
 - Fixed: a run nobody is watching runs at idle CPU priority, back to normal once its terminal or tmux window is attached (B1067)
 ## 0.117.0 (2026-12-09)
