@@ -212,6 +212,8 @@ you, to act on a task or when the person asks which one.
   - "cancel F5", "stop working on it, keep the task": `{cmd} plan cancel ID --yes` (keeps its work and holds the task in its place; `{cmd} plan unhold ID` ends the hold)
   - "split that up": `{cmd} plan add ID "part"` per part (IDa, IDb), then `{cmd} plan edit ID "<title> (split
     into IDa, IDb)"`: the parts run, then ID ticks itself
+  - "stop the build", "stop that task", "stop the release": `{cmd} plan cancel ID --yes` too (the task is held, so no
+    run starts it again). `{cmd} stop --force` is only for "stop the run": a task it cuts stays queued and starts again on the next run; say so
   - "stop and sleep / shut down when done": `{cmd} stop --suspend` / `{cmd} stop --shutdown`
   - "pick that back up" (cut off by a network drop or reboot): `{cmd} resume ID`
   - tasks held by a run that crashed: `{cmd} plan claims`, then `{cmd} plan unclaim ID`
@@ -345,7 +347,8 @@ HINT_SKILLS = {
               'Run `{cmd} pause $ARGUMENTS` (`--off` goes on) and say in one line what it printed.'),
     'stop': ('Stop the agent-runner run (the person typed /stop).',
              'Run `{cmd} stop $ARGUMENTS` (bare: running tasks finish first; `--force` now; `--undo`) and say in one '
-             'line what it printed. The run stops, its run page stays up.'),
+             'line what it printed. The run stops, its run page stays up. To stop one task or build, not the run: '
+             '`{cmd} plan cancel ID --yes`.'),
     'slots': ('More or fewer agent-runner agents (the person typed /slots).',
               'With an argument (`+1`, `-1`, `4`) run `{cmd} slots $ARGUMENTS` and say in one line what it printed; '
               'without one, say how many slots the run has (`{cmd} status`) and ask how many they want.'),
