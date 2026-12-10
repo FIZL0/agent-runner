@@ -172,6 +172,8 @@ function sameFilesHolder(q,queue){
 const SETTINGS_ASK='What settings fit how I use this project?\n\nRead `agent-runner guide settings` and `agent-runner settings`, look at the project (its tests, size, recent run log, usage, this machine), and ask me about my use case what you cannot see. Then recommend each change in one line: `[table] key = value`, why, and who it is saved for (this machine or everyone). Make only the changes I say yes to.';
 /* F630: Home's Audit: the first message of a new chat that grills the codebase (guide grill, Grilling the codebase) */
 const AUDIT_ASK='Grill the codebase.\n\nRead `agent-runner guide grill` (its part Grilling the codebase), then read the code and ask me in rounds of numbered questions, each a finding with your recommended answer, through the audit\'s lenses: assumptions, bad calls, clashes, slop. Then queue the fixes I say yes to.';
+/* B1062: the first message of a chat about a concept whose options page was not kept */
+const REPUBLISH_ASK='Its options page was not kept, so its card shows nothing. Publish the page again (`agent-runner publish-page <the page>`), then run `agent-runner plan concept-updated <its id> "page published again" --file <the page>` so a copy is kept.';
 /* what the message box sends: the About line, your words, then the attachments' paths on this machine */
 function compose(ctx,text,paths){
   text=String(text||'').trim();

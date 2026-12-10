@@ -42,10 +42,22 @@ def outcome_refusal(a, c=None) -> str | None:
                            getattr(a, 'reproduced', None), _prog(), known, bool(getattr(a, 'blocked', None)))
 
 
+def _kept(tid: str) -> bool:
+    """B1062: whether concept `tid`'s page has a kept copy (<notes>/concepts/<tid>.html); True when no run is known."""
+    from agent_runner import state as S
+    try:
+        return S.C.notes('concepts', f'{tid}.html').is_file()
+    except Exception:  # noqa: BLE001 - no config: nothing to check against
+        return True
+
+
 def artifact_refusal(a) -> str | None:
     """Why `done` refuses these arguments, or None: a concept task finishes only with the page it published."""
     if a.artifact and not re.match(r'https?://\S+$', a.artifact) and a.artifact != f'/concept/{a.id}':  # F406e: local page
         return f'{_prog()}: --artifact takes the page\'s URL (https://…), not {a.artifact!r}'
+    if a.artifact == f'/concept/{a.id}' and not a.blocked and not _kept(a.id):  # B1062: a local page with no copy shows nothing
+        return (f'{_prog()}: --artifact /concept/{a.id} needs the page kept: publish it with `{_prog()} publish-page '
+                f'<the page>` first, or give its https URL. Nothing ticked.')
     if plan_concepts.concept(a.id) and not a.artifact and not a.blocked:
         return (f'{_prog()}: {a.id} is a concept task: it builds nothing, it publishes a page of options. Publish it '
                 f'(the Artifact tool), then\n    {_prog()} {a.id} "<msg>" --artifact <its url>\nNothing ticked.')
