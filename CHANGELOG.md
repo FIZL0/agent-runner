@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: lanes groundwork: a lane/<name> branch with its own queue, tasks target it with '| lane: name', never synced with main by itself (F731b)
 - Added: `run branches` lists in-progress branches (task, parked, pull request, left over, lanes) with the owner of each. (F731a)
 - Changed: the run page and Runner Home hide every passkey part while passkeys are off (F729b)
 - Added: Runner Home starts each project by its restart policy on this device (If it was up, Always, Never), set under All projects (F728)
