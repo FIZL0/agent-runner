@@ -24,6 +24,7 @@ docs/STYLE.md first (a short index), then only the docs/style/<area>.md file for
 weekly_max = 100
 session_max = 100
 issues_watch = true
+approve = true
 
 # The phone is iFizBox's: its script says who has it, with the same exits (0 free, 75 busy, 69 missing).
 [run.tools.iphone15]
