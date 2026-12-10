@@ -684,7 +684,9 @@ def land_linked(branch: str, repos: list[str], todo=None) -> list[str]:
         name = path.name
         if not path.is_dir() or gitops.git('rev-parse', '--verify', '-q', f'refs/heads/{branch}', cwd=path).returncode:
             continue  # no branch of that name there: nothing linked
-        if not gitops.git('merge-base', '--is-ancestor', branch, 'HEAD', cwd=path).returncode:
+        into = next((b for b in ('main', 'master') if not gitops.git(
+            'rev-parse', '--verify', '-q', f'refs/heads/{b}', cwd=path).returncode), 'HEAD')  # its main branch
+        if not gitops.git('merge-base', '--is-ancestor', branch, into, cwd=path).returncode:
             continue  # already landed there
         what = f'land branch {branch} in {name} too'
         if what in have:

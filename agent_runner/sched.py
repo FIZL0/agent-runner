@@ -264,7 +264,7 @@ def pick(running: dict, tried: set, branch: str, claim: bool = False, why: dict 
         try:
             lanes.settle(branch)
         except Exception as e:  # noqa: BLE001 - a git or plan hiccup ticks nothing this pick
-            log(f'lanes: could not tick the tasks of merged lane branches: {e}')
+            log(f'lanes: could not tick the tasks of merged lane/NAME branches: {e}')
     h = held(running, branch)
     if claim:
         for tid in parked_now(tried, h):
