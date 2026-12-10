@@ -1,0 +1,71 @@
+"""F735: outcome items that need no decision never reach Needs you: a check the runner can run is queued as a check
+task, what is left is queued (or a filed follow-up linked), a bug never reproduced is one plain by-hand line, and an
+existing backlog is cleared the same way; only a real by-hand step reaches the person, in plain words."""
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _check import check, eq, report  # noqa: E402
+from test_task_outcome import Conf  # noqa: E402
+
+from agent_runner import option_tasks, outcome, outcome_triage  # noqa: E402
+
+F = outcome.from_flags
+
+
+def test_rule():
+    check(outcome_triage.machine_checkable('headless chromium screenshot of the page'), 'a screenshot: the runner')
+    check(outcome_triage.machine_checkable('ttyd terminal shows the line'), 'ttyd: the runner')
+    check(not outcome_triage.machine_checkable('tap the button on the iPhone'), 'a phone: a person')
+    check(not outcome_triage.machine_checkable('run the test on the real device'), 'a device: a person')
+    eq(outcome_triage.plain('Tap Save (B12) after `x` in 1a2b3c4d'), 'Tap Save after x in', 'no ids, hashes, code')
+
+
+def test_backlog():
+    with tempfile.TemporaryDirectory() as t:
+        c = Conf(Path(t))
+        c.done.write_text('# Done\n' + ''.join(f'- [x] **{i}** task {i}\n' for i in
+                                               ('F1', 'F2', 'B3', 'F4', 'F5', 'F6')), encoding='utf-8')
+        added = []
+        old = option_tasks._dir, outcome_triage._plan_add
+        option_tasks._dir = lambda root=None: c.notes('option-tasks', 'x').parent
+        outcome_triage._plan_add = lambda argv: added.append(argv) or f'T{100 + len(added)}'
+        try:
+            outcome.on_done(c, 'F1', 'F1 x', F('fixed', skipped=['headless screenshot of the list'], by=['runner']))
+            outcome.on_done(c, 'F2', 'F2 x', F('partial', next='the page part'))
+            outcome.on_done(c, 'B3', 'B3 x', F('fixed', reproduced='no', leftover='', next='maybe more'))
+            outcome.on_done(c, 'F4', 'F4 x', F('fixed', leftover='the phone keeps the test build'))
+            outcome.on_done(c, 'F5', 'F5 x', F('fixed', skipped=['chromium screenshot', 'tap Save on the iPhone (F5)'],
+                                               by=['person', 'device']))
+            ids = [r[1] for r in outcome.asks(c)]
+            eq(sorted(ids), ['outcome-F4', 'outcome-by-hand'], 'only the leftover and real by-hand steps are left')
+            eq(len(added), 3, f'a check task for F1 and F5, the next try for F2; got {added}')
+            check(added[0][0] == 'T' and '--after' in added[0], 'a check task after its task')
+            card = outcome.card(c, outcome.HAND)
+            eq(card['checks'], ['task F5: tap Save on the iPhone', 'task B3: Try what "task B3" fixed and see that the bug is gone'],
+               'plain steps a person must do, no ids')
+            n = len(added)
+            outcome.asks(c)
+            eq(len(added), n, 'settled once, not queued again')
+        finally:
+            option_tasks._dir, outcome_triage._plan_add = old
+
+
+def test_settled_not_card_again():
+    with tempfile.TemporaryDirectory() as t:
+        c = Conf(Path(t))
+        c.done.write_text('# Done\n- [x] **F7** t\n', encoding='utf-8')
+        c.notes('outcome', 'F7.json').write_text(json.dumps({'result': 'not possible', 'checks': [], 'asked': 't'}))
+        outcome_triage._plan_add, old = (lambda argv: ''), outcome_triage._plan_add
+        try:
+            eq([r[1] for r in outcome.asks(c)], ['outcome-F7'], 'not possible with nothing to try: the person decides')
+        finally:
+            outcome_triage._plan_add = old
+
+
+if __name__ == '__main__':
+    sys.exit(report([test_rule, test_backlog, test_settled_not_card_again]))
