@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: an outcome card under Needs you loads its task's text and Later sets it aside, instead of 'a task id, not outcome-…' (B1069)
 - Changed: Needs you no longer lists outcome cards the runner can settle itself: runnable checks and what is left are queued as tasks, a never-reproduced bug is one plain by-hand line, and old ones clear on upgrade (F735)
 ## 0.117.0 (2026-12-09)
 
