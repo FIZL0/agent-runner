@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: checked the look of Settings with passkeys on (no change needed) (T68)
 - Fixed: Settings' Model for each size pickers show the whole model name beside their label (T69)
 - Changed: split the runner.py slimming into per-suite migration tasks (C95)
 - Changed: surveyed slimming runner.py (no code change) (C91)
