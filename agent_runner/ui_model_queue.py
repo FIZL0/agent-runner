@@ -628,6 +628,8 @@ def needs_rows(waiting, now: dt.datetime) -> tuple[list[dict], list[dict]]:
             needs[-1]['rows'] = [{'name': o['name'], 'line': o.get('line', ''), 'rec': o['rec']} for o in os_]  # F605
         if frame:
             needs[-1]['frame'] = frame  # F463: its card shows the options page framed
+        from agent_runner.ui_model_concept import concept_page_link
+        needs[-1].update(concept_page_link(needs[-1]))  # B1062: no copy: its link, or the republish offer
     shown_ids = {c['concept'] or c['id'] for c in concepts} | {c['id'] for c in concepts}
     framed = {n['frame'].split('/', 1)[1] for n in needs if n['id'] in shown_ids and str(n.get('frame', '')).startswith('concept/')}
     concepts += U.page_rows(shown_ids | framed,  # F582: a page framed in a concept's card is not a card again

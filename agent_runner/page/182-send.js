@@ -44,6 +44,7 @@ function about(a){
   if(a==='new')S.ctx={kind:'new',label:'Add a task'};
   else if(a==='newconcept')S.ctx={kind:'newconcept',label:'New concept'};
   else if(k==='concept'){const c=S.snap.concepts[+v];if(!c||chatOpenOf(c))return;S.ctx={kind:'concept',id:c.concept||c.id,title:c.title,label:c.title||c.concept,lead:c.lead}}
+  else if(k==='republish'){S.ctx={kind:'concept',id:v,label:v};open(ctxKey(S.ctx));const t=document.querySelector('[data-in]');if(t&&!t.value.trim()){t.value=REPUBLISH_ASK;store.set(DRAFT_KEY(boxKey()),t.value);if(typeof grow==='function')grow(t)}if(t)kbFocus(t);return}  // B1062: a concept with no page kept
   else if(k==='setting'){const x=settingOf(v);if(!x)return;S.ctx={kind:'setting',id:`[${x.table}] ${x.key}`,title:x.name,label:x.name}}
   else if(k==='plan'){const q=S.snap.queue.concat(S.snap.shelved||[]).concat(mergeRows(S.snap),working_().map(s=>({id:s.task,title:s.title}))).find(x=>x.id===v);if(!q)return;S.ctx={kind:'plan',id:q.id,title:q.title,label:`${q.id} ${q.title}`}}
   else if(a==='settings')S.ctx={kind:'settings',label:'Ask about my settings'};  // F449: a first message ready to edit, sent only on Send

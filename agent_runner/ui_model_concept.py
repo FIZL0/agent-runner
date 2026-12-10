@@ -175,6 +175,19 @@ def concept_frame(row: dict) -> str:
     return decide_frame(row)  # B1040: no copy under its K id: the copy its url (or words) points at
 
 
+def concept_page_link(row: dict) -> dict:
+    """B1062: a concept item with no frame (no kept copy, e.g. filed before F719): its https page as `pagelink`,
+    from its url or its words ('waiting for your OK on <url>'); with neither, `nopage` so its card offers to ask a
+    chat to republish the page instead of showing nothing. {} for a framed item or one that is no concept."""
+    if row.get('label') != 'CONCEPT' or row.get('frame'):
+        return {}
+    url = (row.get('url') or '').strip()
+    if not re.match(r'https?://\S', url):
+        m = re.search(r'https?://\S+', ' '.join(str(row.get(k) or '') for k in ('what', 'title', 'text')))
+        url = m.group(0).rstrip('.,;)') if m else ''
+    return {'pagelink': url} if url else {'nopage': True}
+
+
 PAGE_URL = re.compile(r'(?:https?://\S+|/concept/[A-Za-z]+\d+\w*)')
 
 

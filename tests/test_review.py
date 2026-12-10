@@ -139,6 +139,10 @@ def test_one_shot():
         nopath.mkdir()
         for tool in ('git', 'node'):
             if at := shutil.which(tool):
+                if tool == 'node':  # a version manager's shim (mise) needs its own PATH: link the real node
+                    import subprocess
+                    real = subprocess.run([at, '-p', 'process.execPath'], capture_output=True, text=True)
+                    at = real.stdout.strip() if real.returncode == 0 and real.stdout.strip() else at
                 (nopath / tool).symlink_to(at)
         env = {**env, 'AGENT_RUNNER_HARNESS_PROVIDER': str(tmp / 'fake.mjs'), 'FAKE_LOG': str(log),
                'AGENT_RUNNER_SLOT': '1', 'PATH': str(nopath)}

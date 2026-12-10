@@ -59,9 +59,10 @@ function conceptsHTML(){
    page framed (conceptFrame: Expand, Full page), then the option buttons `btns` of that view; a page with no local copy
    but a link (n.url) is a link in the same window */
 function conceptQuestionHTML(n,btns){
-  const f=conceptFrame(n), u=n.link&&/^https?:\/\//.test(n.url||'')?esc(n.url):'';
+  const f=conceptFrame(n), u=(n.link||n.pagelink)&&/^https?:\/\//.test(n.pagelink||n.url||'')?esc(n.pagelink||n.url):'';  // B1062: a concept with no kept copy still links its page
   const l=!u?'':f?`<a class="asklink qpage" href="${u}" target="_blank" rel="noopener">Open the concept page ${typeof I!=='undefined'?I.ext:''}</a>`:`<a class="btn qpage" href="${u}" rel="noopener">Open the options page</a>`;  // B957: framed, a link beside the strip too
-  return f+l+btns;
+  const no=n.nopage?`<div class="small">Its options page was not kept, so there is nothing to show here.</div><div class="btns"><button class="btn" data-about="republish:${esc(n.concept||n.id)}">Ask the chat to republish the page</button></div>`:'';  // B1062
+  return f+l+no+btns;
 }
 /* F83: where each view was scrolled to (S.at), whether Talk follows its newest words (S.pin) */
 /* F463, F605: a concept item's options page, framed in its card (the run page's own copy, sandboxed, lazy) as a small
