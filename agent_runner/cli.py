@@ -213,6 +213,7 @@ COMMANDS = {
     'control': ('runner', 'cmd_control'),
     'context': ('context', 'main'),
     'cost': ('cost', 'main'),
+    'branches': ('branches', 'main'),  # F731a: in-progress branches and their owners
     'resume': ('runner', 'cmd_resume'),
     'sheet': ('runner', 'cmd_sheet'),  # F18
     'pick-links': ('pick_links', 'cmd_pick_links'),  # F614
