@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a run nobody is watching runs at idle CPU priority, back to normal once its terminal or tmux window is attached (B1067)
 ## 0.117.0 (2026-12-09)
 
 - Added: ./run branches --with PATH shows lanes linked by name in another repo (F731e)

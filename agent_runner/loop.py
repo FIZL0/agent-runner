@@ -978,6 +978,8 @@ class Run:
     def tick(self) -> int | None:
         """One pass of the loop: None to go on after a nap, else the run's exit code."""
         take_keys()
+        from agent_runner import in_use
+        in_use.apply(log)  # B1067: a run nobody uses yields the CPU
         if (got := pause_hold.shared()) and got[0] != PAUSED[0]:  # B1066: p or Go on typed in another run
             PAUSED[0] = got[0]
             if got[0]:
