@@ -240,13 +240,27 @@ def drop_remote(cwd: Path, branch: str) -> str:
     return f'deleted {branch} from {remote}'
 
 
+def _core_off() -> None:
+    import resource
+    try:
+        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    except (ValueError, OSError):
+        pass
+
+
+def _no_core() -> dict:
+    """T73: a project command's crash leaves no core dump (and no desktop crash toast): its exit code says it.
+    Linux and macOS only; nothing on Windows."""
+    return {} if os.name == 'nt' else {'preexec_fn': _core_off}
+
+
 def shell(cmd: str, cwd, env: dict | None, timeout: float) -> tuple[int | None, str]:
     """Run a project's command in a shell at `cwd` for at most `timeout` seconds: (its exit code, stdout and
     stderr), or (None, '') when it ran past and was stopped. The core of state.hook and done.gate (C16); each
     says in its own way that one ran past."""
     try:
         r = freeze.run(cmd, shell=True, cwd=str(cwd), capture_output=True, text=True, errors='replace',
-                       env=env, timeout=timeout)
+                       env=env, timeout=timeout, **_no_core())
     except subprocess.TimeoutExpired:
         return None, ''
     return r.returncode, (r.stdout or '') + (r.stderr or '')
