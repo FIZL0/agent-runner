@@ -15,3 +15,8 @@ Gate: every suite passes here but tests/test_low_priority.py, which fails the sa
 - Words people read say "branch lane/NAME": `plan add --branch lane/NAME` (also `--branch NAME`; `--lane` kept as alias), line field ` | branch: lane/NAME` (the old `lane: NAME` still read), dry run "for branch lane/NAME". Code names stay lanes.py.
 - Tested in a temp git repo (block, not ticked before merge, ticked after).
 **Not verified**: settle on a real run (needs F732a so lane tasks run at all).
+
+## Linked repos (what F731e left)
+- `[run] linked_repos` setting (config, setting_words, REFERENCE). When `lanes.settle` sees branch lane/NAME merged into main, `land.land_linked` files, once per repo, a task blocked with CONFIRM "merge branch lane/NAME into the main branch of <repo>" for each linked repo that has that branch unmerged. Tested with a second temp repo.
+- test_low_priority: skips when the test process is itself at idle priority (the gate run by an idle run): that is B1073's fix, done here because it failed every gate.
+- Gate passed in full here after that.

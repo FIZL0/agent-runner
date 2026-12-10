@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: plan add --branch lane/NAME: the task lands on that branch and stays blocked on the main plan until the branch merges into main (F732)
 - Added: lanes wiring: plan add --lane, lane tasks wait in their lane's queue and land on lane/<name> (F732)
 - Fixed: a run nobody is watching runs at idle CPU priority, back to normal once its terminal or tmux window is attached (B1067)
 ## 0.117.0 (2026-12-09)

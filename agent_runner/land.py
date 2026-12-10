@@ -664,3 +664,34 @@ def announce_release(base: str, merged: str) -> None:
     if line and (v := line.split(' ')[1]) not in RELEASES_SAID:
         RELEASES_SAID.add(v)
         log(line, EV_RELEASED)
+
+
+def linked_repos() -> list[str]:
+    """F732: the other repos whose branches of the same name are linked to this repo's (`[run] linked_repos`)."""
+    return [str(p) for p in (C.raw.get('run', {}).get('linked_repos') or [])] if C else []
+
+
+def land_linked(branch: str, repos: list[str], todo=None) -> list[str]:
+    """F732 (F731e's linked branches): branch `branch` (lane/NAME) has just merged into this repo's main branch;
+    each other repo in `repos` that has a branch of that name not merged into its own checked-out branch yet is
+    asked to land it too: a task blocked on a person, filed once. The ids filed."""
+    from pathlib import Path
+    todo = todo or ROOT / plan_rel('TODO.md')
+    have = '\n'.join(P.lines(todo))
+    out = []
+    for repo in repos:
+        path = Path(repo).expanduser()
+        name = path.name
+        if not path.is_dir() or gitops.git('rev-parse', '--verify', '-q', f'refs/heads/{branch}', cwd=path).returncode:
+            continue  # no branch of that name there: nothing linked
+        if not gitops.git('merge-base', '--is-ancestor', branch, 'HEAD', cwd=path).returncode:
+            continue  # already landed there
+        what = f'land branch {branch} in {name} too'
+        if what in have:
+            continue
+        tid = P.add('T', f'{what}: it merged into the main branch here', todo=todo)
+        P.block(tid, f'CONFIRM: merge branch {branch} into the main branch of {name} ({path}); '
+                f'the same branch landed here', todo=todo, after=[])
+        log(f'{tid}: branch {branch} landed here; asked to land it in {name} too')
+        out.append(tid)
+    return out
