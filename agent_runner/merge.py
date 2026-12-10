@@ -754,7 +754,7 @@ def merge(tid: str, branch: str) -> str | bool | None:
     if s := stack.stacked(tid, branch := lanes.landing(tid, branch)):  # F198: after `stack.settle`; F732: a lane's
         return f'it was started on the merge of {", ".join(s["tids"])}, which has not landed'
     try:
-        return merge_tries(tid, branch)
+        return lanes.landed(tid, branch, merge_tries(tid, branch))  # F732: blocked on main until the lane merges
     finally:
         with FIX_DIRS_LOCK:  # its fixed-ahead files are free for the next fix, which now sees this merge
             if FIXING.pop(tid, None) is not None:

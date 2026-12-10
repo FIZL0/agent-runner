@@ -256,6 +256,11 @@ def pick(running: dict, tried: set, branch: str, claim: bool = False, why: dict 
     if why is not None:
         why.update(explain(running, tried, branch))
         return None
+    if claim and not lanes.name_of(branch):  # F732: a lane branch merged into main: its tasks are done
+        try:
+            lanes.settle(branch)
+        except Exception as e:  # noqa: BLE001 - a git or plan hiccup ticks nothing this pick
+            log(f'lanes: could not tick the tasks of merged lane branches: {e}')
     h = held(running, branch)
     if claim:
         for tid in parked_now(tried, h):
@@ -613,7 +618,7 @@ def explain(running: dict, tried: set, branch: str) -> dict[str, tuple[str, str]
         elif kind == 'parked':
             why[tid] = (f'parked {len(h.parked[tid])} times, needs a person', ', '.join(sorted(h.parked[tid])))
         elif kind == 'lane':
-            why[tid] = (f'in lane {h.off_lane[tid]}' if h.off_lane[tid] else 'in the main queue',
+            why[tid] = (f'for branch lane/{h.off_lane[tid]}' if h.off_lane[tid] else 'for the main branch',
                         'a run on that branch picks it')
         elif kind == 'no commits':
             why[tid] = (f'ended {no_commits.LIMIT} times with no commits, needs a person', '')
