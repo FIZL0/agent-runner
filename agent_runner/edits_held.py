@@ -47,6 +47,17 @@ def forget(tid: str, c=None) -> None:
         pass
 
 
+def _detail(tid: str, summary: str, title: str, c=None) -> dict:
+    """T50: the card's and popup's words as `need_detail.detail` gives every item (the page reads its steps, so a
+    bare string there broke the whole Needs you list); a plain one when it cannot be read."""
+    try:
+        from agent_runner import need_detail
+        return need_detail.detail('BLOCKED', tid, summary, title, '')
+    except Exception:  # noqa: BLE001 - the card still shows, with its summary as its one step
+        return {'said': 'Needs you', 'title': title, 'where': '', 'summary': summary, 'lead': [], 'steps': [summary],
+                'expect': [], 'notes': [], 'shots': []}
+
+
 def cards(c=None) -> list[dict]:
     """F697: a Needs you row per held merge's ask file (no plan line is blocked for it)."""
     from agent_runner import asks
@@ -60,7 +71,8 @@ def cards(c=None) -> list[dict]:
         if not isinstance(a, dict) or 'held_by_edits' not in a:
             continue
         s = a.get('summary', '')
-        out.append({'label': 'BLOCKED', 'id': f.stem, 'concept': '', 'title': f'{f.stem} held by edits', 'what': s,
-                    'url': '', 'ask': s, 'ask_short': s, 'age': '', 'detail': a.get('held_by_edits', ''),
+        title = f'{f.stem} held by edits'
+        out.append({'label': 'BLOCKED', 'id': f.stem, 'concept': '', 'title': title, 'what': s,
+                    'url': '', 'ask': s, 'ask_short': s, 'age': '', 'detail': _detail(f.stem, s, title, c),
                     'edits_held': True, 'options': [], 'answers': []})
     return out
