@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: branch clean-up (python3 -m agent_runner.branch_cleanup) lists merged or abandoned branches with their owner and deletes them with --yes (F731d)
 - Added: `run branches` lists in-progress branches (task, parked, pull request, left over, lanes) with the owner of each. (F731a)
 - Changed: the run page and Runner Home hide every passkey part while passkeys are off (F729b)
 - Added: Runner Home starts each project by its restart policy on this device (If it was up, Always, Never), set under All projects (F728)
