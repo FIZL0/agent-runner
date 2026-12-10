@@ -1,0 +1,16 @@
+  File "/home/rycs/runs/agent-runner/s1/tests/_check.py", line 195, in report
+    t()
+    ~^^
+  File "/home/rycs/runs/agent-runner/s1/tests/test_pause_hold.py", line 203, in test_gate_and_merge_thread
+    with mock.patch.object(freeze, 'RECORD', record), mock.patch.object(pause_hold, 'forced', lambda: False):
+                                                      ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/unittest/mock.py", line 1510, in __enter__
+    original, local = self.get_original()
+                      ~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/unittest/mock.py", line 1480, in get_original
+    raise AttributeError(
+        "%s does not have the attribute %r" % (target, name)
+    )
+AttributeError: <module 'agent_runner.pause_hold' from '/home/rycs/runs/agent-runner/s1/agent_runner/pause_hold.py'> does not have the attribute 'forced'
+  ok   the real ~/.claude.json gained no trust entry from this suite
+(on main's code) FAIL the merge gate is stopped where it is / FAIL and the build under it

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import signal
+from contextlib import contextmanager
 
 FROZEN: set[int] = set()  # the process groups this run stopped, so Go on continues just those
 _FIRST = [False]
@@ -45,17 +46,81 @@ def own_key(keys: list[str]) -> list[str]:
     return [f'{k} {pids}' if k in ('p on', 'p alone') and (pids := caller()) else k for k in keys]
 
 
-def freeze(procs: dict) -> list[int]:
-    """Stop every running session's process group not stopped yet; the pids newly stopped."""
+def freeze(procs: dict, extra: list[int] | None = None) -> list[int]:
+    """Stop every running session's process group not stopped yet; the pids newly stopped. B1066: with them
+    every other process group the run owns (`owned`: merge gates, fix and release sessions, retests)."""
     if os.name == 'nt':
         return []
     done = []
-    for p in procs.values():
-        pid = p[0]
+    for pid in [*(p[0] for p in procs.values()), *(owned() if extra is None else extra)]:
         if pid not in FROZEN and pid not in KEEP and _signal(pid, signal.SIGSTOP):
             FROZEN.add(pid)
             done.append(pid)
     return done
+
+
+def owned() -> list[int]:
+    """B1066: the process groups the run started beside its slots' sessions: the merge gates running (each in a
+    group of its own) and what a merge thread waits on (`freeze.run`: a fix, repair or release session, a retest)."""
+    out: list[int] = []
+    try:
+        from agent_runner import freeze as F, merge, plat
+        out += [s['pid'] for s in merge.gate_runs() if s.get('pid') and plat.alive(s['pid'])]
+        out += list(F.PROCS)
+    except Exception:  # noqa: BLE001  (no config: a test, or no notes dir yet)
+        pass
+    return [p for p in out if isinstance(p, int) and p > 1 and p != os.getpgrp()]
+
+
+def forced() -> bool:
+    from agent_runner import state
+    return state.forced()
+
+
+def hold_start() -> None:
+    """B1066: a thread other than the loop's waits here before it starts a process while the run is paused (a
+    stop now lets it go: the stop ends it). The loop's own thread never waits: it reads the key that goes on."""
+    import threading
+    import time
+    from agent_runner import state
+    if threading.current_thread() is threading.main_thread():
+        return
+    while state.PAUSED[0] and not forced():
+        time.sleep(1)
+
+
+TOTAL = [0.0]  # B1066: seconds paused in pauses that ended
+
+
+@contextmanager
+def go_on():
+    """B1066: `hold_start` as a with part: what it holds starts once the run is not paused."""
+    hold_start()
+    yield
+
+
+def communicate(p, timeout: float | None):
+    """B1066: `p.communicate(timeout)`, with the time a pause held it not counted: a gate stopped for an hour
+    is not one that ran past its limit. Raises TimeoutExpired as communicate does."""
+    import subprocess as sp
+    import time
+    if timeout is None:
+        return p.communicate()
+    start, held0 = time.time(), held_total(time.time())
+    while True:
+        now = time.time()
+        left = start + timeout + (held_total(now) - held0) - now
+        try:
+            return p.communicate(timeout=max(0.01, min(left, 30.0)))
+        except sp.TimeoutExpired:
+            now = time.time()
+            if now >= start + timeout + (held_total(now) - held0):
+                raise
+
+
+def held_total(now: float) -> float:
+    """B1066: seconds this run has been paused so far: a wait's time limit is moved on by what a pause held it."""
+    return TOTAL[0] + (now - SINCE[0] if SINCE[0] is not None else 0.0)
 
 
 def thaw(procs: dict | None = None) -> list[int]:
@@ -105,7 +170,10 @@ def let_go() -> list[int]:
     return done
 
 
-def ended() -> None:
+def ended(now: float | None = None) -> None:
+    if SINCE[0] is not None:
+        import time
+        TOTAL[0] += max(0.0, (time.time() if now is None else now) - SINCE[0])
     SINCE[0], ALONE[0], _STALE_SAID[0] = None, False, False
 
 
