@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: with approvals on, each task gets its own entry, parts and after: chains join it, and it opens as soon as it lands (F733)
 - Fixed: the run page's Needs you list follows [run] needs_order (newest first by default), held items included (B1068)
 - Fixed: a run nobody is watching runs at idle CPU priority, back to normal once its terminal or tmux window is attached (B1067)
 ## 0.117.0 (2026-12-09)
