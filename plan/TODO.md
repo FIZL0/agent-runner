@@ -63,6 +63,5 @@ What it shows: one recognizer, no retry, no cancel, no lost touch; it started at
 - [ ] **C98** (follow-up, low) Migrate R.X uses in suites test_sched, test_shared_tools, test_sheet, test_windows, test_wip, test_control, test_harness and every other small suite still using runner as R (all but test_runner) to the real modules | files: tests/test_sched.py, tests/test_shared_tools.py, tests/test_sheet.py, tests/test_windows.py, tests/test_wip.py, tests/test_control.py, tests/test_harness.py
 - [ ] **C99** (follow-up, low) Migrate tests/test_runner.py's R.X uses and patches (about 1900) to the real modules | files: tests/test_runner.py
 - [ ] **C100** (follow-up, low) Last: once no test uses runner as R, drop the globals copy and _Runner from runner.py (keep the library API) | files: agent_runner/runner.py | after: C96, C97, C98, C99
-- [ ] **B1081** (follow-up, low) Task titles filed from a 'next' idea stack the prefix: the Done list shows 'Next try at Next try at Research...' (F741). Strip an existing 'Next try at' before adding it again. | files: agent_runner/outcome.py, agent_runner/outcome_triage.py, tests/test_outcome.py | test: test_outcome
 
 ### Parked
