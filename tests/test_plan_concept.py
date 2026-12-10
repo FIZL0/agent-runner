@@ -78,8 +78,9 @@ def test_concept_no_copy_b1062():
         check(DR.artifact_refusal(a), 'done --artifact /concept/K5 with no kept copy is refused')
         env = {**os.environ, 'AGENT_RUNNER_REPO': str(root)}
         env.pop('AGENT_RUNNER', None)
-        eq(run(root, 'plan', 'concept', 'X', '--page', '/concept/K5', env=env).returncode, 2,
-           'plan concept with no link and no copy is refused')
+        r = run(root, 'plan', 'concept', 'X', '--page', '/concept/K5', env=env)
+        check(r.returncode == 2 and '--page <the page' in r.stderr, 'plan concept with no link and no copy is refused',
+              r.stdout + r.stderr)
 
 
 if __name__ == '__main__':

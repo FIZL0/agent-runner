@@ -182,7 +182,7 @@ def concept_page_link(row: dict) -> dict:
     if row.get('label') != 'CONCEPT' or row.get('frame'):
         return {}
     url = (row.get('url') or '').strip()
-    if not url.startswith('http'):
+    if not re.match(r'https?://\S', url):
         m = re.search(r'https?://\S+', ' '.join(str(row.get(k) or '') for k in ('what', 'title', 'text')))
         url = m.group(0).rstrip('.,;)') if m else ''
     return {'pagelink': url} if url else {'nopage': True}

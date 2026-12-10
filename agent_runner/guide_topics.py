@@ -37,7 +37,8 @@ a concept is a runner task, or builds on concept/<slug>): that convention is for
 queue. Go straight to the page; don't search the plan, DONE or the guide for precedent first. Right after you
 publish it, file it: `{cmd} plan concept "<what it shows options for>" --page <its URL> --file <the page's
 HTML file> --files <the files the build would change>` (--file keeps a copy for the run page: a claude.ai link
-cannot be fetched). That lands it as a concept already done, its build waiting for the OK (as a finished K task
+cannot be fetched; a concept with neither a link nor a kept copy is refused, and an old one with neither shows "Ask
+the chat to republish the page"). That lands it as a concept already done, its build waiting for the OK (as a finished K task
 leaves it), so "{needs}", `plan waiting` and the run page's Concepts list it until the person picks; it prints the
 concept's id. File each page once: publishing it again to the same file keeps its link. Then give each option a
 pick button: `{cmd} pick-links <its id> A,B,C` prints a one-use link per option; make each a plain link with
