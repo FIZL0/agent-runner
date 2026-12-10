@@ -1161,3 +1161,10 @@ _Said_: Home
 _On screen_: Home
 _In code_: homeHTML, #home
 _Avoid_: dashboard, overview page, start page
+
+**Branch**:
+A git branch other than main that its own tasks land on; it reaches main only when it merges.
+_Said_: branch
+_On screen_: branch lane/<name>
+_In code_: agent_runner/lanes.py, lane_notice.py
+_Avoid_: lane
