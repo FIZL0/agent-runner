@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: `hosts` records projects on other machines with their ssh host; status prints them as Projects elsewhere and the control brief checks it before searching (F726)
+- Added: `hosts` records projects on other machines with their ssh host; status prints them as 'Projects elsewhere' and the control brief checks it before searching (F726)
 - Changed: passkey sign-in is off; the token address signs in (code kept behind PASSKEYS_ON) (F729a)
 - Changed: a stopped project's page from Home says it opens to look, chat and answer with no run up; its button is Start work (F727)
 - Added: Tools page Machines card names this machine and each SSH machine's ssh host (e.g. ryha as omarchy-desktop) (F725)
