@@ -75,7 +75,8 @@ def test_claude_login() -> None:
     off = ('ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDE_CODE_OAUTH_TOKEN',
            'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY')
     with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {'CLAUDE_CONFIG_DIR': d}), \
-            mock.patch.object(sys, 'platform', 'linux'), mock.patch.object(W, 'C', mock.Mock(run={'agent': 'claude'})):
+            mock.patch.object(sys, 'platform', 'linux'), mock.patch.object(W, 'C', mock.Mock(run={'agent': 'claude'})), \
+            mock.patch('agent_runner.watch_usage.state', mock.Mock(C=mock.Mock(run={'agent': 'claude'}))):
         for k in off:
             os.environ.pop(k, None)
         f = Path(d) / '.credentials.json'
