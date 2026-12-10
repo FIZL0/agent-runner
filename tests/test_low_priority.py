@@ -17,6 +17,9 @@ def policy(pid):
 if not hasattr(os, 'SCHED_IDLE'):
     print('skip: no SCHED_IDLE on this OS')
     sys.exit(0)
+if policy(0) == os.SCHED_IDLE:  # F739: run from an idle slot, no child can go back to normal: nothing to check here
+    print('skip: this process is at idle priority already')
+    sys.exit(0)
 
 # run the check in a child so this test process keeps its own priority
 code = r'''
