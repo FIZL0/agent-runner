@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: Settings shows [models] sizes as Simple and Complex model dropdowns with Not set, not a raw table box (F730)
 - Added: Tools page Machines card names this machine and each SSH machine's ssh host (e.g. ryha as omarchy-desktop) (F725)
 - Fixed: a concept under Needs you with no kept page copy shows its link, or offers Ask the chat to republish the page; done refuses --artifact /concept/<id> with no kept copy (B1062)
 ## 0.116.0 (2026-12-09)
