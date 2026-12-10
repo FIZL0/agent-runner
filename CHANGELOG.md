@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: confirmed the gate passes on main again (ttyd wording test fixed by B765) (B1075)
 - Fixed: the low-priority test no longer fails where idle priority cannot be undone (CI) (B1072)
 - Fixed: the run page's Needs you list follows [run] needs_order (newest first by default), held items included (B1068)
 - Fixed: a run nobody is watching runs at idle CPU priority, back to normal once its terminal or tmux window is attached (B1067)
