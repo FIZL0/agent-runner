@@ -18,8 +18,9 @@ from pathlib import Path
 from unittest import mock
 
 from _check import check, eq, git, has, report
+from agent_runner import brief as BRIEF, merge as MERGE, slots as SLOTS, state as RS, watch as WATCH  # noqa: E402
 
-from agent_runner import login as L, runner as R
+from agent_runner import login as L
 from agent_runner.config import Config, runner_cmd
 from agent_runner.tools import take_end
 
@@ -70,14 +71,14 @@ class Env:
         self.fake.write_text(FAKE, encoding='utf-8')
         self.script, self.log = tmp / 'script.json', tmp / 'calls.jsonl'
         self.configure('')
-        self.wt = R.worktree(1, 'main')
+        self.wt = SLOTS.worktree(1, 'main')
         git(self.wt, 'checkout', '-q', '-B', 'task/F1', 'main')
 
     def configure(self, run: str, models: str = ''):
         (self.repo / 'runner.toml').write_text(f'[run]\n{run}\n' + (f'\n[models]\n{models}' if models else ''),
                                                encoding='utf-8')
-        R.init(self.repo)
-        R.C = Config(self.repo)
+        RS.init(self.repo)
+        RS.share(C=Config(self.repo))
 
     def session(self, steps: list, prompt: str = 'do task F1', sid: str = '', resume: bool = False, idle: int = 1,
                 stdin: str = '') -> tuple[subprocess.CompletedProcess, str, list[dict]]:
@@ -85,21 +86,21 @@ class Env:
         self.script.write_text(json.dumps(steps), encoding='utf-8')
         self.log.write_text('', encoding='utf-8')
         sid = sid or f'sid-{time.time_ns()}'
-        argv = R.agent_argv(prompt, sid, MODEL, idle, 'slot1', resume, cwd=self.wt)
+        argv = SLOTS.agent_argv(prompt, sid, MODEL, idle, 'slot1', resume, cwd=self.wt)
         env = {k: v for k, v in os.environ.items() if k != 'AGENT_RUNNER_CONFIG'}
-        env.update(R.env_vars(R.slot_env(1)), AGENT_RUNNER_HARNESS_PROVIDER=str(self.fake),
+        env.update(SLOTS.env_vars(SLOTS.slot_env(1)), AGENT_RUNNER_HARNESS_PROVIDER=str(self.fake),
                    FAKE_SCRIPT=str(self.script), FAKE_LOG=str(self.log))
         p = subprocess.run(argv, cwd=str(self.wt), env=env, input=stdin, capture_output=True, text=True, timeout=120)
         calls = [json.loads(l) for l in self.log.read_text(encoding='utf-8').splitlines() if l.strip()]
         return p, sid, calls
 
     def entries(self, sid: str) -> list[dict]:
-        return list(R.entries(sid))
+        return list(SLOTS.entries(sid))
 
 
 def done_mark() -> Path:
     """Slot 1's `finished_mark`, in the test's repository (`finished_mark` itself reads the working directory's)."""
-    return R.C.notes('slot1.finished')
+    return RS.C.notes('slot1.finished')
 
 
 def results(entries: list[dict]) -> list[dict]:
@@ -108,31 +109,31 @@ def results(entries: list[dict]) -> list[dict]:
 
 
 def test_routing(env: Env):
-    argv = R.agent_argv('p', 'sid-x', MODEL, 90, 'slot1', cwd=env.wt)
+    argv = SLOTS.agent_argv('p', 'sid-x', MODEL, 90, 'slot1', cwd=env.wt)
     check(argv[1].endswith('harness.mjs') and argv[argv.index('--model') + 1] == MODEL and
           argv[argv.index('--session-id') + 1] == 'sid-x' and '--remote-control' not in ' '.join(argv),
           'a model on another provider than claude starts the harness loop, with no Remote Control', argv)
-    eq(R.sids(argv), ['sid-x'], 'and its session id reads off its argv as a Claude session\'s does')
-    check(R.agent_argv('p', 'sid-y', 'opus', 90, 'slot1', cwd=env.wt)[0] != argv[0], 'a claude model still runs Claude Code')
+    eq(SLOTS.sids(argv), ['sid-x'], 'and its session id reads off its argv as a Claude session\'s does')
+    check(SLOTS.agent_argv('p', 'sid-y', 'opus', 90, 'slot1', cwd=env.wt)[0] != argv[0], 'a claude model still runs Claude Code')
     env.configure('', models='local = true\n\n[models.providers.acme]\nkind = "openai"\n'
                       'url = "https://api.acme.example/v1"\nkey_env = "ACME_KEY"\n')
     try:
-        local = R.agent_argv('p', 'sid-l', 'ollama:llama3:8b', 90, 'slot1', cwd=env.wt)
+        local = SLOTS.agent_argv('p', 'sid-l', 'ollama:llama3:8b', 90, 'slot1', cwd=env.wt)
         check(local[1].endswith('harness.mjs') and 'ollama:llama3:8b' in local and '--provider' not in local,
               'ollama (with [models] local = true) runs in the harness loop, its model whole', local)
-        own = R.agent_argv('p', 'sid-a', 'acme:gpt-x', 90, 'slot1', cwd=env.wt)
+        own = SLOTS.agent_argv('p', 'sid-a', 'acme:gpt-x', 90, 'slot1', cwd=env.wt)
         given = json.loads(own[own.index('--provider') + 1]) if '--provider' in own else {}
         check(own[1].endswith('harness.mjs') and given.get('url') == 'https://api.acme.example/v1'
               and given.get('key_env') == 'ACME_KEY' and given.get('kind') == 'openai',
               'a [models.providers] provider runs there too, handed its kind, url and key_env (never a key)', own)
     finally:
         env.configure('')
-    check(not R.on_harness('acme:gpt-x'), 'with no such provider in the config, acme:gpt-x is no harness model')
-    with mock.patch.dict(R.C.run, fix_model='gemini:pro'):
-        fix = R.backend().fix_cmd('fix it')
+    check(not SLOTS.on_harness('acme:gpt-x'), 'with no such provider in the config, acme:gpt-x is no harness model')
+    with mock.patch.dict(RS.C.run, fix_model='gemini:pro'):
+        fix = SLOTS.backend().fix_cmd('fix it')
         check(fix[1].endswith('harness.mjs') and '--once' in fix and 'gemini:pro' in fix,
               'a fix session on another provider runs the harness loop once', fix)
-        eq(R.backend().fork_flags('sid-x'), [], 'and starts fresh, not as a copy of a Claude session')
+        eq(SLOTS.backend().fork_flags('sid-x'), [], 'and starts fresh, not as a copy of a Claude session')
 
 
 def test_finish(env: Env):
@@ -149,18 +150,18 @@ def test_finish(env: Env):
     eq((env.wt / 'a.txt').read_text(encoding='utf-8'), 'hello\n', 'write wrote the file in the worktree')
     eq(calls[0]['tools'], ['bash', 'read', 'edit', 'write', 'finish', 'ask', 'publish_page'], 'the session\'s tools')
     eq(calls[0]['provider'], 'codex', 'the provider is the role\'s')
-    end = take_end(1, R.C)
+    end = take_end(1, RS.C)
     eq((end.get('how'), end.get('tid'), end.get('text')), ('finish', 'F1', 'wrote a.txt'),
        'it left the end mark `run finish` leaves, read as a Claude session\'s')
     es = env.entries(sid)
-    eq(R.transcript(sid), str(R.C.notes('harness-sessions') / f'{sid}.jsonl'), 'the transcript is under harness-sessions')
+    eq(SLOTS.transcript(sid), str(RS.C.notes('harness-sessions') / f'{sid}.jsonl'), 'the transcript is under harness-sessions')
     check([e['type'] for e in es][:2] == ['user', 'assistant'] and es[1]['message']['content'][1]['type'] == 'tool_use'
           and es[1]['message']['stop_reason'] == 'tool_use' and es[0]['sessionId'] == sid,
           'its entries are in Claude\'s shape', es[:2])
     has(results(es)[1]['content'], r'hello', 'a tool result is a tool_result block with the output')
-    eq(R.task_spend(sid), (360, 0.003), 'spend reads its usage as a Claude session\'s (3 calls of 120 tokens)')
-    has(R.stats(sid), r'3 calls', 'and so does the exit line\'s stats')
-    eq(R.last_words(sid), 'working', 'and its last words')
+    eq(SLOTS.task_spend(sid), (360, 0.003), 'spend reads its usage as a Claude session\'s (3 calls of 120 tokens)')
+    has(WATCH.stats(sid), r'3 calls', 'and so does the exit line\'s stats')
+    eq(MERGE.last_words(sid), 'working', 'and its last words')
 
 
 def test_finish_refused(env: Env):
@@ -175,35 +176,35 @@ def test_finish_refused(env: Env):
               and 'ask tool' in rs[0]['content'], 'finish with no done is refused, naming done and ask', rs[0])
         has(calls[1]['messages'][-1]['text'], r'finish refused', 'and the loop goes on, the model told why')
         check(done_mark().exists() and not rs[1]['is_error'], f'then {what} runs', rs[1])
-        eq((p.returncode, len(calls), take_end(1, R.C).get('how')), (0, 3, 'finish'), f'and finish after {what} ends it')
+        eq((p.returncode, len(calls), take_end(1, RS.C).get('how')), (0, 3, 'finish'), f'and finish after {what} ends it')
         done_mark().unlink()
         git(env.wt, 'checkout', '-q', '-B', 'task/F1', 'main')
     p, sid, calls = env.session([{'calls': [finish]}, {'calls': [['ask', {'question': 'What is the code word?'}]]},
                                  {'text': 'should never be asked'}], idle=30)
-    eq((p.returncode, len(calls), take_end(1, R.C).get('how')), (0, 2, 'ask'), 'ask still ends it with no done')
+    eq((p.returncode, len(calls), take_end(1, RS.C).get('how')), (0, 2, 'ask'), 'ask still ends it with no done')
 
 
 def test_ask(env: Env):
     p, sid, calls = env.session([{'calls': [['ask', {'question': 'Which of the two? I recommend the first.'}]]},
                                  {'text': 'should never be asked'}], idle=30)
     eq((p.returncode, len(calls)), (0, 1), 'a session that calls ask ends after it')
-    end = take_end(1, R.C)
+    end = take_end(1, RS.C)
     eq((end.get('how'), end.get('tid')), ('ask', 'F1'), 'with the end mark `run ask` leaves')
     from agent_runner import asks
     with mock.patch.object(asks, 'block_asks', lambda branch: None):
         check(asks.park_asked(1, 'F1', sid, end['text'], 'main'), 'the run parks the task as it parks a Claude one')
-    check(bool(git(env.repo, 'branch', '--list', 'asked/F1')) and R.C.notes('F1.ask').exists(),
+    check(bool(git(env.repo, 'branch', '--list', 'asked/F1')) and RS.C.notes('F1.ask').exists(),
           'its work kept on asked/F1, its session noted for the answer')
-    check(R.move_transcript(sid, env.wt), 'and the answer can resume its session from any slot')
+    check(SLOTS.move_transcript(sid, env.wt), 'and the answer can resume its session from any slot')
     git(env.wt, 'checkout', '-q', '-B', 'task/F1', 'main')
     git(env.repo, 'branch', '-D', 'asked/F1')
-    R.C.notes('F1.ask').unlink()
+    RS.C.notes('F1.ask').unlink()
 
 
 def test_fallback(env: Env):
     env.configure('', models='fallback = ["sonnet", "gemini:pro-test"]\n')
     try:
-        argv = R.agent_argv('p', 'sid-f', MODEL, 90, 'slot1', cwd=env.wt)
+        argv = SLOTS.agent_argv('p', 'sid-f', MODEL, 90, 'slot1', cwd=env.wt)
         chain = json.loads(argv[argv.index('--fallback') + 1]) if '--fallback' in argv else []
         eq([c['model'] for c in chain], [], 'a claude entry first in the chain: nothing to switch to in-session')
         env.configure('', models='fallback = ["gemini:pro-test", "sonnet"]\n')
@@ -213,12 +214,12 @@ def test_fallback(env: Env):
             {'cap': 'codex', 'calls': [['finish', {'summary': 'done on gemini'}]]},
         ])
         eq(p.returncode, 0, 'a session whose provider hits its cap goes on and finishes')
-        take_end(1, R.C)  # its finish mark, read as the run reads it
+        take_end(1, RS.C)  # its finish mark, read as the run reads it
         done_mark().unlink()
         eq([(c['provider'], c['n']) for c in calls], [('codex', 0), ('codex', 1), ('gemini', 1)],
            'the cap on codex switches the same session to gemini, which gets the whole conversation so far')
         has(calls[-1]['messages'][-1]['text'], r'one', 'with the tool results the codex turns made')
-        eq(R.C.notes(f'{sid}.model').read_text(encoding='utf-8'), 'gemini:pro-test',
+        eq(RS.C.notes(f'{sid}.model').read_text(encoding='utf-8'), 'gemini:pro-test',
            'the session\'s model is noted for the runner')
         from agent_runner import fallback as FB
         check('codex' in FB.capped_now(), 'and codex is noted capped, so new tasks start down the chain')
@@ -228,7 +229,7 @@ def test_fallback(env: Env):
         with mock.patch.object(login, 'missing', lambda m, c: m.partition(':')[0]):
             eq(FB.start_model(MODEL), MODEL, 'but not while gemini has no login')
         has(json.dumps(env.entries(sid)), r'hit its cap', 'the transcript says the session switched')
-        R.C.notes('capped.json').unlink()
+        RS.C.notes('capped.json').unlink()
         eq(FB.start_model(MODEL), MODEL, 'once the cap is gone, new tasks go back to the first')
         env.configure('')
         p, sid, calls = env.session([{'cap': 'codex', 'text': 'never'}])
@@ -237,7 +238,7 @@ def test_fallback(env: Env):
         check('codex' in FB.capped_now(), 'and still notes codex capped, so it is held, not retried (B928)')
         has(json.dumps(env.entries(sid)), r'no fallback model', 'the transcript says the cap ended it')
     finally:
-        R.C.notes('capped.json').unlink(missing_ok=True)
+        RS.C.notes('capped.json').unlink(missing_ok=True)
         env.configure('')
 
 
@@ -276,8 +277,8 @@ def test_budget(env: Env):
     finally:
         env.configure('')
     eq((p.returncode, len(calls)), (0, 1), 'past [run] task_tokens it stops before its next model call')
-    has(R.budget_mark('F1'), r'past \[run\] task_tokens \(1,000\)', 'and leaves the budget mark the run parks it by')
-    R.C.notes('F1.budget').unlink()
+    has(SLOTS.budget_mark('F1'), r'past \[run\] task_tokens \(1,000\)', 'and leaves the budget mark the run parks it by')
+    RS.C.notes('F1.budget').unlink()
     es = env.entries(sid)
     check(es[-1]['type'] == 'system' and 'task_tokens' in es[-1]['message']['content'], 'its transcript says why')
     check(results(es) and 'spent' in results(es)[0]['content'], 'the tool call of the last turn still ran')
@@ -307,9 +308,9 @@ def test_resume(env: Env):
     eq([(m['role'], m['text']) for m in calls[0]['messages']],
        [('user', 'the first message'), ('assistant', 'first answer'), ('user', 'the runner resumed this session')],
        'it keeps its history, and the new message comes after it')
-    eq(R.last_words(sid), 'second answer', 'one transcript for both')
+    eq(MERGE.last_words(sid), 'second answer', 'one transcript for both')
     try:
-        R.agent_argv('go on', 'no-such-session', MODEL, 1, 'slot1', True, cwd=env.wt)
+        SLOTS.agent_argv('go on', 'no-such-session', MODEL, 1, 'slot1', True, cwd=env.wt)
         refused = ''
     except FileNotFoundError as e:
         refused = str(e)
@@ -328,10 +329,10 @@ def test_brief(env: Env):
     """F132: a harness loop session has no Agent tool, so its brief hands nothing to a subagent."""
     env.configure('review = true', models='review = "sonnet"\ndocs = "haiku"\n')
     try:
-        claude = R.prompt_for('F1', 1, 2, env.wt, 'main', 'opus')
+        claude = BRIEF.prompt_for('F1', 1, 2, env.wt, 'main', 'opus')
         has(claude, 'subagent_type "docs"', 'a Claude Code session is told to hand docs to the docs subagent')
         has(claude, 'subagent_type "review"', 'and to give the spec review to the review subagent')
-        loop = R.prompt_for('F1', 1, 2, env.wt, 'main', MODEL)
+        loop = BRIEF.prompt_for('F1', 1, 2, env.wt, 'main', MODEL)
         check('subagent_type "docs"' not in loop and 'docs` subagent' not in loop,
               'a harness loop session\'s brief leaves out the docs subagent', loop[-3000:])
         check('Agent tool' not in loop and 'subagent_type' not in loop,
@@ -339,7 +340,7 @@ def test_brief(env: Env):
         has(loop, r'review F1 --base main`', 'its spec review is a fresh one-shot (F406e)')
         has(loop, 'review your own work as a fresh reader would', 'and a self-review when that does not run')
         check('`--review skipped`' in loop, 'that still asks for done\'s --review flag')
-        eq(R.prompt_for('F1', 1, 2, env.wt, 'main'), claude, 'no model given reads as Claude Code')
+        eq(BRIEF.prompt_for('F1', 1, 2, env.wt, 'main'), claude, 'no model given reads as Claude Code')
     finally:
         env.configure('')
 
@@ -363,24 +364,24 @@ def test_no_pi(env: Env):
             check(False, 'AGENT_RUNNER_BACKEND=pi must be refused')
     for agent in ('pi', '/opt/bin/pi', 'pi.cmd', 'copilot', 'C:\\\\tools\\\\copilot.exe'):  # B764b: it loads, and says so
         env.configure(f'agent = "{agent}"')
-        has(R.C.agent_problem, r'was removed: set it to "claude".*\[models\] as "<provider>:<model>"',
+        has(RS.C.agent_problem, r'was removed: set it to "claude".*\[models\] as "<provider>:<model>"',
             f'agent = {agent!r} (a removed backend) points to the [models] provider form')
     try:
         env.configure('backend = "claude"')
-        check(any('[run] backend is ignored' in w for w in R.C.warnings),
-              'an old backend = "claude" is ignored, with a warning', R.C.warnings)
+        check(any('[run] backend is ignored' in w for w in RS.C.warnings),
+              'an old backend = "claude" is ignored, with a warning', RS.C.warnings)
         env.configure('')
-        eq((R.C.run['agent'], R.C.run['backend'], R.C.run['model'], R.C.run['fix_model']),
+        eq((RS.C.run['agent'], RS.C.run['backend'], RS.C.run['model'], RS.C.run['fix_model']),
            ('claude', 'claude', 'opus', 'opus'), 'an unconfigured repository runs Claude Code on its defaults')
-        flags = R.agent_flags('sid', 'opus', 90)
+        flags = SLOTS.agent_flags('sid', 'opus', 90)
         check(flags[:2] == ['--session-id', 'sid'] and '--settings' in flags and '--print' not in flags,
               'Claude Code keeps its interactive session flags and Stop hooks')
-        eq(R.agent_flags('sid', 'opus', 90, resume=True)[:2], ['--resume', 'sid'], 'and its resume flags')
+        eq(SLOTS.agent_flags('sid', 'opus', 90, resume=True)[:2], ['--resume', 'sid'], 'and its resume flags')
         env.configure('\n[git]\npush = false')
-        p = R.prompt_for('F1', 1, 1, env.wt, 'main', MODEL)
+        p = BRIEF.prompt_for('F1', 1, 1, env.wt, 'main', MODEL)
         check('Pushing is off' in p and 'pushes task/' not in p,
               'with [git] push = false a harness session is told pushing is off, not that done pushes')
-        check(not any(e.startswith('GIT_CONFIG_') for e in R.slot_env(1)),
+        check(not any(e.startswith('GIT_CONFIG_') for e in SLOTS.slot_env(1)),
               'and gets no no-push git config: the git fence holds every session')
     finally:
         env.configure('')
@@ -425,7 +426,7 @@ if (process.env.GHE_RACE) {
 
 def test_enterprise(tmp: Path):
     """F406b: Copilot on a GitHub Enterprise domain: login, refresh, model list and a model call, none off it."""
-    js = Path(R.__file__).with_name('harness.mjs')
+    js = Path(SLOTS.__file__).with_name('harness.mjs')
     eq([L.enterprise_host(t) for t in ('corp.ghe.com', ' https://Corp.ghe.com/ ', 'corp.ghe.com/', '', 'https://github.com/', 'http://[')],
        ['corp.ghe.com', 'corp.ghe.com', 'corp.ghe.com', '', '', 'http://['], 'a domain is trimmed to its host')
     has(L.login_of('copilot', {}, {'github-copilot': {'type': 'oauth', 'enterpriseUrl': 'https://corp.ghe.com/'}})[1],
@@ -527,7 +528,7 @@ def test_tool_tally(env: Env):
 
 def test_tally_calls(env: Env):
     """F489: the tally keeps each call (its tool, argument, ok and first output lines), and Ctrl+O lists them."""
-    src = (Path(R.__file__).parent / 'harness.mjs').read_text(encoding='utf-8')
+    src = (Path(SLOTS.__file__).parent / 'harness.mjs').read_text(encoding='utf-8')
     start = src.index('const TALLY = ')
     end = src.index('\n}\n', src.index('export function callLines')) + 3
     js = src[start:end].replace('export ', '') + """
@@ -554,9 +555,9 @@ def test_chat_echo(env: Env):
         return
     import pty, select
     env.script.write_text(json.dumps([{'text': 'the answer'}]), encoding='utf-8')
-    argv = R.agent_argv('', f'sid-{time.time_ns()}', MODEL, 1, 'slot1', False, cwd=env.wt) + ['--chat']
+    argv = SLOTS.agent_argv('', f'sid-{time.time_ns()}', MODEL, 1, 'slot1', False, cwd=env.wt) + ['--chat']
     e = {k: v for k, v in os.environ.items() if k != 'AGENT_RUNNER_CONFIG'}
-    e.update(R.env_vars(R.slot_env(1)), AGENT_RUNNER_HARNESS_PROVIDER=str(env.fake),
+    e.update(SLOTS.env_vars(SLOTS.slot_env(1)), AGENT_RUNNER_HARNESS_PROVIDER=str(env.fake),
              FAKE_SCRIPT=str(env.script), FAKE_LOG=str(env.log))
     master, slave = pty.openpty()
     p = subprocess.Popen(argv, cwd=str(env.wt), env=e, stdin=slave, stdout=slave, stderr=slave)
@@ -590,7 +591,7 @@ def test_chat_echo(env: Env):
 
 def test_said_lines(env: Env):
     """B861: the person's message shows as Claude Code draws it: '❯ ', every line, on the colour-237 band."""
-    src = (Path(R.__file__).parent / 'harness.mjs').read_text(encoding='utf-8')
+    src = (Path(SLOTS.__file__).parent / 'harness.mjs').read_text(encoding='utf-8')
     start = src.index('export function saidLines')
     body = src[start:src.index('\n}\n', start) + 3].replace('export ', '')
     js = body + "console.log(JSON.stringify(saidLines('first line\\n' + 'y'.repeat(50), 42)));"
@@ -616,7 +617,7 @@ def test_said_lines(env: Env):
 
 def test_reply_lines(env: Env):
     """F483: the model's reply shows as Claude Code draws it: '● ', markdown rendered, wrapped with a hanging indent."""
-    src = (Path(R.__file__).parent / 'harness.mjs').read_text(encoding='utf-8')
+    src = (Path(SLOTS.__file__).parent / 'harness.mjs').read_text(encoding='utf-8')
     start = src.index('const visible = ')
     end = src.index('function redrawn')
     js = src[start:end].replace('export ', '') + (
@@ -638,7 +639,7 @@ def test_reply_lines(env: Env):
 def test_redraw_rewraps(env: Env):
     """B946: a pasted prompt of 85-column lines, sent while the terminal was narrow, is wrapped again at the new
     columns when the screen is redrawn: no row of the band holds one lone word."""
-    src = (Path(R.__file__).parent / 'harness.mjs').read_text(encoding='utf-8')
+    src = (Path(SLOTS.__file__).parent / 'harness.mjs').read_text(encoding='utf-8')
     start = src.index('const SCREEN = ')
     end = src.index('function redrawn')
     line = ('Still checking: the runner has some GitHub-issue settings, and I am looking at what they ' * 2)[:85].rstrip()
@@ -659,7 +660,7 @@ def test_redraw_rewraps(env: Env):
 
 def test_redraw_tally(env: Env):
     """B959: a tally line then a kept reply redraw on separate lines, the reply's bullet not on the tally."""
-    src = (Path(R.__file__).parent / 'harness.mjs').read_text(encoding='utf-8')
+    src = (Path(SLOTS.__file__).parent / 'harness.mjs').read_text(encoding='utf-8')
     js = src[src.index('const SCREEN = '):src.index('function redrawn')].replace('export ', '') + (
         "const parts = ['\\r\\x1b[2K\\x1b[2mRan 10 shell commands\\x1b[0m', {kind: 'say', text: 'No.'}];"
         "console.log(JSON.stringify(screenOf(parts, 100)));")
