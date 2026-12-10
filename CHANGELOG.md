@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a run nobody is watching runs at idle CPU priority, back to normal once its terminal or tmux window is attached (B1067)
 - Fixed: pause now stops the merge gate and the fix and release sessions too, and starts nothing until p again (B1066)
 - Added: branch clean-up (python3 -m agent_runner.branch_cleanup) lists merged or abandoned branches with their owner and deletes them with --yes (F731d)
 - Added: lanes groundwork: a lane/<name> branch with its own queue, tasks target it with '| lane: name', never synced with main by itself (F731b)
