@@ -12,7 +12,7 @@ from unittest import mock
 
 from _check import check, eq, git, report  # noqa: F401 (sets the suite's own environment first)
 from _ui_model import chat, fake_run, in_tmp
-from test_chat_question import ASK, LINK, LONG, LONG_Q, say, you
+from test_chat_question import ASK, LINK, LONG, LONG_Q, asks, say, you
 
 import test_web_question as Q
 from test_web_question_chat import run as chat_run
@@ -28,7 +28,7 @@ class World:
 
     def __init__(self, tmp: Path, env: ExitStack):
         fake_run(tmp)
-        self.rows = [say(ASK)]
+        self.rows = [*asks(ASK)]
         self.path = chat(6, 'sid-6', self.rows)
         for name, get in (('record', lambda n: {'status': 'idle', 'sessionId': 'sid-6'}),
                           ('transcript', lambda n, r: self.path)):
@@ -39,6 +39,11 @@ class World:
         self.rows += rows
         with open(self.path, 'a', encoding='utf-8') as f:
             f.writelines(json.dumps(r) + '\n' for r in rows)
+
+    def clear(self) -> None:
+        """B1076: a fresh transcript: no question an earlier file asked stays open."""
+        self.rows[:] = []
+        Path(self.path).write_text('', encoding='utf-8')
 
     def file(self, text: str = ASK) -> str:
         return K.file_control_ask(6, 'sid-6', plan_question.decide_question(text), 'https://claude.ai/code/session_01AbC')
@@ -103,14 +108,14 @@ def test_dropped_and_shelved(w: World) -> None:
 
 def test_only_its_own(w: World) -> None:
     first = w.file()
-    w.add(you('tell me more'), say(LATER, 'u2'))
+    w.add(you('tell me more'), *asks(LATER, 'u2'))
     check('need' not in w.ask(), 'a question asked after it is not filed yet')
     eq(U.question_answer('c6', 'u2', 'Big')['ok'], False, 'so its options settle nothing')
     second = w.file(LATER).split(', ')[-1]  # B965: the first, passed by, still waits and is named too
     eq((w.ask()['need'], len({first, second})), (second, 2), 'filed: an item of its own')
     eq(U.question_answer('c6', 'u2', 'Big')['ok'], True, 'its option settles it')
     check({first, 'D3'} <= w.waits() and second not in w.waits(), 'the chat\'s other item, and another\'s, still wait', w.waits())
-    w.add(you('again'), say(ASK, 'u3'))
+    w.add(you('again'), *asks(ASK, 'u3'))
     check(w.ask() and 'need' not in w.ask(), 'the same words asked anew are a new question')
     P.unblock(first, 'yes', todo=S.C.todo)
     check(w.ask(), 'which an answer to the old one does not close')
@@ -129,7 +134,7 @@ def test_filed_once(w: World) -> None:
 
 def test_long_b840(w: World) -> None:
     w.rows[:] = []
-    w.add(say(LONG))
+    w.add(*asks(LONG))
     tid = w.file(LONG)
     what, url = next((a[3], a[4]) for a in P.asks(S.C.todo) if a[1] == tid)
     line = next(x for x in S.C.todo.read_text(encoding='utf-8').splitlines() if f'**{tid}**' in x)
@@ -144,7 +149,7 @@ def test_long_b840(w: World) -> None:
 def test_marks_b840(w: World) -> None:
     text = 'Both work.\n\nDECIDE: Keep it — as a BLOCKED: line — or not? [Keep — as it is / Drop] https://example.com/a'
     w.rows[:] = []
-    w.add(say(text))
+    w.add(*asks(text))
     tid = w.file(text)
     what, url = next((a[3], a[4]) for a in P.asks(S.C.todo) if a[1] == tid)
     opts, question = need_detail.decide_options(tid, what, '')
@@ -157,7 +162,7 @@ def test_marks_b840(w: World) -> None:
 
 def test_filed_cut_b840(w: World) -> None:
     w.rows[:] = []
-    w.add(say(LONG))
+    w.add(*asks(LONG))
     cut = plan_question.cut_question(plan_question.decide_question(LONG))
     with mock.patch.object(control_ask, 'filed'):
         tid = K.file_control_ask(6, 'sid-6', cut, 'https://claude.ai/code/session_01AbC')
@@ -221,13 +226,13 @@ def test_home_b832(w: World) -> None:
     eq([o['name'] for o in rows[0]['options']], ['Full', 'Small', 'No change'], 'and its options, the recommended first')
     check(rows[0]['at'] > 0, 'and when it was asked', rows[0])
     w.rows[:] = []
-    w.add(say('Done.\n\nDECIDE: Ship it now, or wait for the review?', 'u2'))
+    w.add(*asks('Done.\n\nDECIDE: Ship it now, or wait for the review?', 'u2'))
     eq([(r['id'], r['options']) for r in home(w)], [('u2', [])], 'one with no options is a row too')
     w.add(you('wait'))
     eq(home(w), [], 'answered, it goes')
     w.add(say('Waiting. Anything else?', 'u3'))
     eq(home(w), [], 'an offer without a DECIDE line is no row')
-    w.add(you('no'), say(ASK, 'u4'), you('About your question “Which look?” (not my answer): why?'), say('Because.', 'u5'))
+    w.add(you('no'), *asks(ASK, 'u4'), you('About your question “Which look?” (not my answer): why?'), say('Because.', 'u5'))
     eq([r['id'] for r in home(w)], ['u4'], 'a message about the question (F430) keeps it')
     S.C.notes('control6.name').write_text(json.dumps({'name': 'Re-sign', 'was': ''}), encoding='utf-8')
     eq([r['title'] for r in home(w)], ['Re-sign'], 'a renamed chat: its name')

@@ -175,17 +175,13 @@ def test_called(tmp: Path) -> None:
 
 
 def test_restated_b1015(tmp: Path) -> None:
-    """A new DECIDE that restates the question the person just answered is no popup; the popup shows no key hint."""
+    """B1076 (was B1015): a DECIDE line in a reply is no popup: only an option-tasks file asks; the popup shows no key hint."""
     from agent_runner import chat_question as Q
     at = '2026-11-24T10:00:00.000Z'
     you = lambda t: {'type': 'user', 'timestamp': at, 'message': {'role': 'user', 'content': t}}
     say = lambda t, u: {'type': 'assistant', 'uuid': u, 'timestamp': at, 'message': {'role': 'assistant', 'content': [{'type': 'text', 'text': t}]}}
-    first = 'DECIDE: Should I offer agent-runner a change so a skipped visual check first builds test tools? [Yes, offer that change in agent-runner (recommended) / No]'
-    again = 'Noted.\n\nDECIDE: Should a task be queued in agent-runner so a skipped visual check first builds test tools? [Yes (recommended) / No]'
-    rows = [you('hi'), say(first, 'u1'), you('Yes, offer that change in agent-runner'), say(again, 'u3')]
-    eq(Q.ask(rows), None, 'the restated question shows no popup')
     other = 'Done.\n\nDECIDE: Which court colour for the tennis page? [Clay (recommended) / Grass]'
-    eq((Q.ask(rows[:3] + [say(other, 'u3')]) or {}).get('id'), 'u3', 'a new question on another subject still shows')
+    eq(Q.ask([you('hi'), say(other, 'u3')]), None, 'a DECIDE line alone shows no popup')
     page = W.PAGE.read_text(encoding='utf-8')
     hint = next(x for x in page.splitlines() if "content:'[h/l]'" in x)
     check(':not(.qcard)' in hint and ':not(.optrows)' in hint, 'no [h/l] above the question or its options', hint)

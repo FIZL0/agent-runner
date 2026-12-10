@@ -47,6 +47,10 @@ export default function ({ provider, model }) {
         return { ...base, stopReason: 'toolUse', content: [{ type: 'toolCall', id: `c${Date.now()}`, name: 'bash', arguments: { command: text.slice(5) } }] };
       if (last.role === 'user' && text.startsWith('read: '))
         return { ...base, stopReason: 'toolUse', content: [{ type: 'toolCall', id: `c${Date.now()}`, name: 'read', arguments: { path: text.slice(6) } }] };
+      if (last.role === 'user' && text.startsWith('write: ')) {  // B1076: 'write: <path>\n<content>'
+        const [path, ...rest] = text.slice(7).split('\n');
+        return { ...base, stopReason: 'toolUse', content: [{ type: 'toolCall', id: `c${Date.now()}`, name: 'write', arguments: { path, content: rest.join('\n') } }] };
+      }
       return { ...base, stopReason: 'stop', content: [{ type: 'text', text: `answer to ${last.role === 'user' ? text : `tool (${text})`}` }] };
     },
   };
