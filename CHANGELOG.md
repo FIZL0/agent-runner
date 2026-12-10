@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: split the runner.py slimming into per-suite migration tasks (C95)
 - Changed: surveyed slimming runner.py (no code change) (C91)
 - Changed: usage and login watching moved from watch.py to watch_usage.py (C93)
 - Changed: F740 checked leaving plan/ out of task worktrees; not done, as done still ticks the plan there (F740)
