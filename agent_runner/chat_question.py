@@ -233,6 +233,7 @@ def file_asks(rows, bare: bool = False) -> list[dict]:
     from agent_runner.control import control_state, message_text, person_turn
     from agent_runner.feed import queued_message
     found: dict[str, tuple[dict, str]] = {}
+    asking = False  # the turn that wrote them is the last one
     for d in rows:
         if not isinstance(d, dict) or d.get('isSidechain'):
             continue
@@ -241,16 +242,19 @@ def file_asks(rows, bare: bool = False) -> list[dict]:
             text = message_text(d)
             if not (_about(d) and not _names_option(found, text, bare) or text.startswith('[Request interrupted')):
                 found = {}
+            asking = False  # F430: a reply to words about it under way leaves it open
         elif d.get('type') == 'assistant':
-            i = 0
+            paths: list[str] = []
             for x in (d.get('message') or {}).get('content') or ():
                 if isinstance(x, dict) and x.get('type') == 'tool_use' and str(x.get('name')).lower() in ('write', 'edit', 'multiedit'):  # the harness's own are lower case
                     if data := _option_file(x):
-                        i += 1
+                        paths += [] if data['path'] in paths else [data['path']]
                         uuid = str(d.get('uuid') or '')
+                        i = paths.index(data['path']) + 1  # a file written twice in one entry keeps its place
                         found.pop(data['path'], None)
                         found[data['path']] = (data, f'{uuid}#{i}' if uuid and i > 1 else uuid)
-    if not found or control_state(rows)['last'] == 'tool':
+                        asking = True
+    if not found or asking and control_state(rows)['last'] == 'tool':
         return []
     return [a for data, uuid in found.values() if (a := _file_question(data, uuid, bare))]
 

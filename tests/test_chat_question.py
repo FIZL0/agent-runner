@@ -166,6 +166,44 @@ def test_about(tmp: Path) -> None:
     eq(Q.ask([*q, why, *later, you(ABOUT + 'and?'), say('So.', 'u6')])['id'], 'u5', 'and stays in it')
 
 
+def test_about_live(tmp: Path) -> None:
+    """F430: /live says it as the messages go in; a read of the file anew (a reload, another device) says the same."""
+    fake_run(tmp)
+    f = tmp / 't.jsonl'
+
+    def add(*rows: dict) -> None:
+        with open(f, 'a', encoding='utf-8') as o:
+            o.writelines(json.dumps(d) + '\n' for d in rows)
+
+    def op(what: str, text: str = '') -> dict:
+        return {'type': 'queue-operation', 'operation': what, 'timestamp': AT, **({'content': text} if text else {})}
+
+    def asked_now() -> tuple:
+        N._TASKS.clear()
+        d = N.live('c2')
+        return (d['ask'] or {}).get('id'), d['queued']
+    with mock.patch.object(N, 'transcript', lambda n, r: str(f)):
+        with mock.patch.object(N, 'record', lambda n: {'status': 'busy'}):
+            add(*asked(), you(ABOUT + 'why?'), tool(), op('enqueue', ABOUT + 'and?'))
+            eq(asked_now(), ('u1', 1), 'words about it that are queued leave it open')
+            add(op('enqueue', 'blue'))
+            eq(asked_now(), (None, 2), 'an answer queued after them')
+            add(op('remove', 'blue'), op('dequeue'))
+        with mock.patch.object(N, 'record', lambda n: {'status': 'idle'}):
+            add(say('Because.', 'u3'))
+            eq(asked_now(), ('u1', 0), 'the reply leaves it open')
+            add(you('blue'), say('Blue then.', 'u4'))
+            eq(asked_now(), (None, 0), 'answered in the terminal')
+
+
+def test_twice_in_one_entry_b1076(tmp: Path) -> None:
+    """A file written twice in one entry keeps its first id."""
+    fake_run(tmp)
+    c = write('/r/.runner/option-tasks/a.json', LOOK)['message']['content'][0]
+    e = {'type': 'assistant', 'uuid': 'w9', 'timestamp': AT, 'message': {'role': 'assistant', 'content': [c, {**c, 'id': 'tw2'}]}}
+    eq([a['id'] for a in Q.open_asks([you('x'), e, done_tool(), say('ok', 'w10')])], ['w9'], 'one question, the entry\'s id')
+
+
 def test_about_words(tmp: Path) -> None:
     fake_run(tmp)
     js = (W.PAGE_DIR / '024-questionchat.logic.js').read_text(encoding='utf-8')
@@ -310,7 +348,7 @@ def test_no_decide_line_b1076(tmp: Path) -> None:
 
 if __name__ == '__main__':
     raise SystemExit(report([in_tmp(test_options), in_tmp(test_whole_b840), in_tmp(test_none), in_tmp(test_subagent), in_tmp(test_live),
-                             in_tmp(test_about), in_tmp(test_about_words), in_tmp(test_after_named_b891), in_tmp(test_option_tap_b925),
+                             in_tmp(test_about), in_tmp(test_about_live), in_tmp(test_twice_in_one_entry_b1076), in_tmp(test_about_words), in_tmp(test_after_named_b891), in_tmp(test_option_tap_b925),
                              in_tmp(test_passed_by_b965), in_tmp(test_concept_page_b1010), in_tmp(test_several_files_b1076),
                              in_tmp(test_concept_other_question_b1030), in_tmp(test_option_file_b1061),
                              in_tmp(test_no_decide_line_b1076)]))

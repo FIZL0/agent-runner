@@ -31,3 +31,11 @@ On main's code, a new test (`test_no_decide_line_b1076` in tests/test_chat_quest
 ## Not verified
 - A real Claude Code control chat writing a file end to end: checked with transcript fixtures and the fake-model harness
   chat (tests/test_web_chats_harness.py), not a live Claude session (it would spend a real chat).
+
+## Spec review
+- Fixed: a file written twice in one entry got an id `uuid#2` with no `uuid`; it keeps its first place now (test).
+- Fixed: a reply under way to words about the question hid its card; it stays open again (`test_about_live` restored
+  on files).
+- Kept, as decided above: control_verdict's and needs_reply's DECIDE-line keep (they file nothing), the guide still
+  has chats say the question as a DECIDE line for the person reading the chat, B953 dropped. control_ask.py needed no
+  change: `explained` only reads the words above a filed question for its context, it finds no question.
