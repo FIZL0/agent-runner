@@ -33,7 +33,7 @@ C: Config
 # C3: the modules runner.py was split into. Each imports the settings above by name (`from agent_runner.state
 # import ROOT`), so a module-level setting one of them changes (ROOT, SLOTS, POWER, MUX, …) goes to all through
 # `share`; runner.py sends its own attribute writes (a test's stand-in, a wrapping project's PROMPT) the same way.
-FAMILY = ('runner', 'state', 'brief', 'sched', 'slots', 'watch', 'join', 'land', 'merge', 'control', 'status',
+FAMILY = ('runner', 'state', 'brief', 'sched', 'slots', 'watch', 'watch_usage', 'watch_upgrade', 'watch_temp', 'join', 'land', 'merge', 'control', 'status',
           'feed', 'loop', 'loop_requests', 'loop_watch', 'loop_after',
           'loop_sweep', 'loop_upgrade', 'cmds')
 
