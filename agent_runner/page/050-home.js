@@ -276,14 +276,18 @@ if(typeof document!=='undefined'){document.addEventListener('click',e=>{const x=
   /* typing keeps the words (no redraw under the cursor); a pick redraws */
   for(const n of ['input','change'])document.addEventListener(n,e=>{if(!field(e))return;if(e.type==='change'&&e.target.dataset.ptaskf!=='text')render(true);
     else{const b=document.querySelector('[data-ptaskgo]');if(b)b.disabled=!String(H.taskText||'').trim()}})}
-/* a project with no run up, on its own page: what it has, and Start run; it turns into its app once up */
+/* F727: look-only: opening a stopped project starts its page-only process (no slot, no task), and this page turns into
+   its app once that answers; Start work is the one button that starts the run */
+function startWorkBtn(p){const b=projectMain(p);if(!b||b.open)return mainBtn(p);
+  return `<button class="btn${b.busy?' busy':' pri'}" ${b.busy?'disabled':''} data-pact="start" data-pkey="${esc(p.key)}">${b.busy?b.label:'Start work'}</button>`}
+/* a project with no run up, on its own page: what it has, and Start work; it turns into its app once up */
 function offHTML(){
   const p=projectOf(HKEY), asks=p?projectAsks([p]):[], qs=p&&p.queue||[];
   if(!p)return `<div class="col">${homeErr()||emptyCard(H.projects===null?'Loading…':'Runner Home does not list this project.')}</div>`;
   const up=p.state&&p.state!=='off', more=(p.left||0)-qs.length;
-  const said=up?'Its run is up and its page is on its way.':p.starting?'Starting its run. This page turns into its app once it is up.':'No run is up.';
-  return `<div class="col">${homeErr()}${card(`<div class="row"><div class="grow"><b>${esc(p.name||p.key)}</b><div class="small">${p.starting?'<span class="livedot"></span> ':''}${said}</div></div>${up?'':mainBtn(p)}${dotsBtn(p)}</div>${projectWarn(p)}${landedLine(p)}${hobOf(p.key)}`,'pcard',`data-k="proj:${esc(p.key)}" data-v="${esc(projectState(p))}"`)}
-    <div class="sec">Needs you${p.needs?` · <span data-k="n:sec" data-roll data-v="${p.needs}">${p.needs}</span>`:''}<span class="ln"></span></div>${asks.length?asks.map(a=>card(`<b class="ell2">${esc(a.what)}</b><div class="small">${esc(a.id)}${a.id?' · ':''}answer it once the run is up</div>`,'need',`data-k="ask:${esc(a.key)}:${esc(a.id||a.what)}"`)).join(''):emptyCard('Nothing needs you.')}
+  const said=up?'Its run is up and its page is on its way.':p.starting?'Starting its run. This page turns into its app once it is up.':'No run is up. Its page opens here to look around, chat and answer; nothing starts until you press Start work.';
+  return `<div class="col">${homeErr()}${card(`<div class="row"><div class="grow"><b>${esc(p.name||p.key)}</b><div class="small">${p.starting?'<span class="livedot"></span> ':''}${said}</div></div>${up?'':startWorkBtn(p)}${dotsBtn(p)}</div>${projectWarn(p)}${landedLine(p)}${hobOf(p.key)}`,'pcard',`data-k="proj:${esc(p.key)}" data-v="${esc(projectState(p))}"`)}
+    <div class="sec">Needs you${p.needs?` · <span data-k="n:sec" data-roll data-v="${p.needs}">${p.needs}</span>`:''}<span class="ln"></span></div>${asks.length?asks.map(a=>card(`<b class="ell2">${esc(a.what)}</b><div class="small">${esc(a.id)}${a.id?' · ':''}answer it on its page, no run needed</div>`,'need',`data-k="ask:${esc(a.key)}:${esc(a.id||a.what)}"`)).join(''):emptyCard('Nothing needs you.')}
     <div class="sec">Queue${p.left?` · <span data-k="n:queue" data-roll data-v="${p.left}">${p.left}</span>`:''}<span class="ln"></span></div>${qs.length?card(qs.map(q=>`<div class="lrow" data-k="pq:${esc(q.id)}"><span>${esc(q.title)}</span><span class="small">${esc(q.id)}</span></div>`).join(''),'','data-k="pq"')+(more>0?`<div class="small">and ${more} more</div>`:''):emptyCard(p.left?'Nothing in it can start by itself.':'The queue is empty.')}</div>`;
 }
 /* its run came up: the page is its app now, at the same address. Not while something is open on it */
