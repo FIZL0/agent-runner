@@ -2,7 +2,7 @@
 leftover/* and the other branches people keep, lanes among them) with who owns it: a task, a session or a person.
 
 `rows(refs, worktrees, main)` is pure (tests feed it); `read(root)` gathers git's refs and worktrees; `main(argv)` is
-`./run branches` (`--json` for a machine)."""
+`./run branches` (`--json` for a machine; `--with PATH` links lanes of the same name in another repo, F731e)."""
 from __future__ import annotations
 
 import json
@@ -58,22 +58,55 @@ def read(root: Path) -> tuple[list[tuple[str, str]], dict[str, str]]:
     return refs, wts
 
 
+def link(rs: list[dict], others: dict[str, list[str]]) -> list[dict]:
+    """F731e: linked lanes across repos. others: repo name -> its branch names. A lane whose name is a lane in
+    another repo too is linked to it (`linked`: those repos), so landing one asks to land the others."""
+    for r in rs:
+        if r['kind'] == 'lane':
+            r['linked'] = sorted(n for n, bs in others.items() if r['branch'] in bs)
+    return rs
+
+
+def other_branches(paths: list[str]) -> dict[str, list[str]]:
+    """Each other repo's branch names, by the repo's folder name (a folder git cannot read gives none)."""
+    from agent_runner.gitops import git
+    out = {}
+    for p in paths:
+        path = Path(p).expanduser()
+        try:
+            res = git('for-each-ref', '--format=%(refname:short)', 'refs/heads', cwd=path)
+        except Exception:
+            continue
+        out[path.name] = res.stdout.split() if getattr(res, 'returncode', 0) == 0 else []
+    return out
+
+
 def text(rs: list[dict]) -> str:
     if not rs:
         return 'No branches in progress.'
     w = max(len(r['branch']) for r in rs)
     k = max(len(r['kind']) for r in rs)
-    return '\n'.join(f"{r['branch']:<{w}}  {r['kind']:<{k}}  {r['owner']}" for r in rs)
+    return '\n'.join(f"{r['branch']:<{w}}  {r['kind']:<{k}}  {r['owner']}"
+                     + (f"  linked: {', '.join(r['linked'])}" if r.get('linked') else '') for r in rs)
 
 
 def main(argv: list[str]) -> int:
     from agent_runner import state
     from agent_runner.state import default_branch
-    if any(a not in ('--json',) for a in argv):
-        print('usage: run branches [--json]', file=sys.stderr)
+    others, rest = [], []
+    it = iter(argv)
+    for a in it:
+        if a == '--with':
+            others.append(next(it, ''))
+        else:
+            rest.append(a)
+    if any(a not in ('--json',) for a in rest) or '' in others:
+        print('usage: run branches [--json] [--with OTHER_REPO]...', file=sys.stderr)
         return 2
     state.init()
     root = state.ROOT
     rs = rows(*read(root), default_branch())
+    if others:
+        link(rs, other_branches(others))
     print(json.dumps(rs, indent=1) if '--json' in argv else text(rs))
     return 0
