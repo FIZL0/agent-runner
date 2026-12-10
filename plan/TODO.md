@@ -45,5 +45,6 @@ What it shows: one recognizer, no retry, no cancel, no lost touch; it started at
 - [ ] **T57** (follow-up, low) Run the check B1075 (make the shared branch pass the gate again: fails the gate on its own, so every merge fails on it) skipped: test_home_service without ttyd installed. Check: test_home_service without ttyd installed | after: B1075
 - [ ] **T58** (follow-up, low) Run the check F668 (Chat list rows: titles are cut short (ellipsis) even when not hovered, because the hidden rename/pin/delete buttons (opacity:0) still take width) skipped: hover animation by eye (headless shot cannot hover). Check: hover animation by eye (headless shot cannot hover) | after: F668
 - [ ] **T59** (follow-up, low) Run the check F671 (Setup must not require or push Tailscale) skipped: look of the Devices note in a browser. Check: look of the Devices note in a browser | after: F671
+- [ ] **T60** (follow-up, low) Run the check F685 (Chat composer: the Tasks panel (count, expand, close) takes a full-width row above the composer) skipped: screenshot of a live chat with session tasks (needs a running harness chat). Check: screenshot of a live chat with session tasks (needs a running harness chat) | after: F685
 
 ### Parked
