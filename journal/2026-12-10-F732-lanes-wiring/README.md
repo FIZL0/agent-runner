@@ -7,3 +7,5 @@
 - Follow-up F732a: the loop must actually call pick per lane branch, and slot_prep start a lane task's worktree from the lane branch (outside this task's files). Until then lane tasks wait.
 
 **Not verified**: a full merge_tries run onto a lane branch (gate, land, push to lane/<name>) end to end — needs a run with a lane task, which only works after F732a; `plan add --lane` end to end (the slot guard refuses plan writes from a scratch repo; lane_flag is unit-tested and the _p_add line is one string join).
+
+Gate: every suite passes here but tests/test_low_priority.py, which fails the same with no change of mine (idle cgroup, B1067); filed B1073 critical. Blocked after B1073.
