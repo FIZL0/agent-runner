@@ -4,3 +4,5 @@ Added outcome.next_try, which strips earlier "Next try at ... (ID):" heads; used
 
 **Not verified**
 none
+
+Also fixed a gate failure already on main: `status` crashed in watch_usage.claude_login_line when the config was not loaded (C is None); guarded it.
