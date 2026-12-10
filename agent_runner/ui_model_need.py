@@ -247,7 +247,15 @@ def rename_chat(chat: str, title: str) -> dict:
 
 
 def task_text(tid: str) -> dict:
-    """F85: a task's whole text, as `plan ID` prints it: {'ok', 'id', 'text'}."""
+    """F85: a task's whole text, as `plan ID` prints it: {'ok', 'id', 'text'}. B1069: an outcome item's is its task's;
+    the by-hand list has none."""
+    from agent_runner import outcome
+    if (tid or '').startswith(outcome.PREFIX):
+        own = outcome.task_of(tid)
+        if not U.TASK_ID.fullmatch(own):
+            return {'ok': True, 'id': tid, 'text': ''}
+        r = U.call(['plan', own])
+        return {'ok': r['ok'], 'id': tid, 'text': r['out'] if r['ok'] else '', 'out': '' if r['ok'] else r['out']}
     if not U.TASK_ID.fullmatch(tid or ''):
         return {'ok': False, 'id': tid, 'out': f'a task id (F83), not {tid!r}'}
     r = U.call(['plan', tid])

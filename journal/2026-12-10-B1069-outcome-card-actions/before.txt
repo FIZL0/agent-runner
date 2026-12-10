@@ -1,0 +1,36 @@
+  FAIL outcome-B1021: no Drop (it drops plan tasks), got ['need_answer1', 'need_later', 'need_chat', 'need_drop']
+         
+  FAIL outcome-B1021 need_later: need_later: a task id (F82), not 'outcome-B1021'
+         
+  FAIL outcome-B1021 need_drop: need_drop: a task id (F82), not 'outcome-B1021'
+         
+  FAIL outcome-B1021: its task text loads, got {'ok': False, 'id': 'outcome-B1021', 'out': "a task id (F83), not 'outcome-B1021'"}
+         
+  ok   need_why takes it
+  ok   outcome-B1021: chat takes its id
+  FAIL outcome-by-hand: no Drop (it drops plan tasks), got ['need_answer1', 'need_later', 'need_chat', 'need_drop']
+         
+  FAIL outcome-by-hand need_later: need_later: a task id (F82), not 'outcome-by-hand'
+         
+  FAIL outcome-by-hand need_drop: need_drop: a task id (F82), not 'outcome-by-hand'
+         
+  FAIL outcome-by-hand: its task text loads, got {'ok': False, 'id': 'outcome-by-hand', 'out': "a task id (F83), not 'outcome-by-hand'"}
+         
+  ok   need_why takes it
+  ok   outcome-by-hand: chat takes its id
+  FAIL the task text is its task's, got []
+         
+  ok   the real ~/.claude.json gained no trust entry from this suite
+  ok   B874: no test committed to the real checkout
+  ok   C26: nothing called tmux
+
+9 FAILED:
+  - outcome-B1021: no Drop (it drops plan tasks), got ['need_answer1', 'need_later', 'need_chat', 'need_drop']
+  - outcome-B1021 need_later: need_later: a task id (F82), not 'outcome-B1021'
+  - outcome-B1021 need_drop: need_drop: a task id (F82), not 'outcome-B1021'
+  - outcome-B1021: its task text loads, got {'ok': False, 'id': 'outcome-B1021', 'out': "a task id (F83), not 'outcome-B1021'"}
+  - outcome-by-hand: no Drop (it drops plan tasks), got ['need_answer1', 'need_later', 'need_chat', 'need_drop']
+  - outcome-by-hand need_later: need_later: a task id (F82), not 'outcome-by-hand'
+  - outcome-by-hand need_drop: need_drop: a task id (F82), not 'outcome-by-hand'
+  - outcome-by-hand: its task text loads, got {'ok': False, 'id': 'outcome-by-hand', 'out': "a task id (F83), not 'outcome-by-hand'"}
+  - the task text is its task's, got []
