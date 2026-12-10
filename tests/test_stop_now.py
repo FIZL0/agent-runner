@@ -168,7 +168,7 @@ def test_long_gate(tmp: Path) -> None:
     try:
         p, gate, agent = it.busy()
         r, took = it.stop('--force')
-        check(r.returncode == 0 and r.stdout.strip().endswith('run stopped') and took < SOON, 'run stopped', (r, took))
+        check(r.returncode == 0 and r.stdout.startswith('run stopped') and took < SOON, 'run stopped', (r, took))
         check('did not stop by itself' not in r.stdout, 'by itself', r.stdout)
         it.stopped(p, gate, agent)
         check(until((tmp / 'hooked').exists, 10), 'on_exit runs')
