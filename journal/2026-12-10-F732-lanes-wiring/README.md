@@ -1,0 +1,9 @@
+# F732 lanes wiring
+
+- sched: `off_lane(branch)` and Held.off_lane; `holds` gives ('lane', None) for a task of another queue (main run holds lane tasks; a `lane/<name>` run picks only that lane's); the dry run explains it.
+- merge: `lane_target(tid, branch)` via `lanes.target`; `merge()` lands a lane task on its lane branch, making the lane from the main branch first when missing.
+- plan: `plan add --lane NAME` (or `--lane=NAME`) writes ` | lane: NAME`; a bad name is refused.
+- tests/test_lanes_wiring.py.
+- Follow-up F732a: the loop must actually call pick per lane branch, and slot_prep start a lane task's worktree from the lane branch (outside this task's files). Until then lane tasks wait.
+
+**Not verified**: a full merge_tries run onto a lane branch (gate, land, push to lane/<name>) end to end — needs a run with a lane task, which only works after F732a; `plan add --lane` end to end (the slot guard refuses plan writes from a scratch repo; lane_flag is unit-tested and the _p_add line is one string join).

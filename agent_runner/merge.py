@@ -751,6 +751,7 @@ def merge(tid: str, branch: str) -> str | bool | None:
     F419: in PR mode nothing lands: `pr.submit`, False once its pull request has it."""
     if C.pr:
         return pr.submit(tid, branch)
+    branch = lane_target(tid, branch)  # F732: a lane task lands on its lane's branch
     if s := stack.stacked(tid, branch):  # F198: after `stack.settle`; its branch holds what has not landed
         return f'it was started on the merge of {", ".join(s["tids"])}, which has not landed'
     try:
@@ -759,6 +760,22 @@ def merge(tid: str, branch: str) -> str | bool | None:
         with FIX_DIRS_LOCK:  # its fixed-ahead files are free for the next fix, which now sees this merge
             if FIXING.pop(tid, None) is not None:
                 FIX_DIRS_LOCK.notify_all()
+
+
+def lane_target(tid: str, branch: str) -> str:
+    """F732 (concept K51): the branch task `tid` lands on, read off its line in `branch`'s plan with
+    `lanes.target`: its lane's branch when it targets a lane, else `branch` as is. A lane not made yet is made
+    from `branch` first (`lanes.create`), so its work never lands on the main branch."""
+    from agent_runner import lanes
+    ls = plan_text(branch)
+    line = next((ls[i] for _, _, t, _, i in P.iter_tasks(ls) if t == tid), '')
+    to = lanes.target(line, branch)
+    if to == branch:
+        return branch
+    if lanes.name_of(to) not in lanes.names(ROOT):
+        lanes.create(ROOT, lanes.name_of(to), branch)
+        log(f'{tid}: made lane branch {to} from {branch}')
+    return to
 
 
 def criticals(branch: str) -> set[str]:

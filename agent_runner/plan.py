@@ -1095,6 +1095,24 @@ def ui_flag(rest: list[str]) -> tuple[list[str], bool | None]:
     return [a for a in rest if a not in ('--ui', '--no-ui')], flag
 
 
+def lane_flag(rest: list[str]) -> tuple[list[str], str | None]:
+    """F732: `plan add` arguments without `--lane NAME`, and the lane named ('' for a bad name, None when not given).
+    `--lane NAME` targets lane NAME (concept K51): ` | lane: NAME` on its line."""
+    from agent_runner import lanes
+    out, lane, i = [], None, 0
+    while i < len(rest):
+        if rest[i] == '--lane':
+            lane = rest[i + 1] if i + 1 < len(rest) else ''
+            i += 2
+            continue
+        if rest[i].startswith('--lane='):
+            lane = rest[i].split('=', 1)[1]
+        else:
+            out.append(rest[i])
+        i += 1
+    return out, (lane if lane is None or lanes.valid(lane) else '')
+
+
 def open_release(ls: list[str]) -> str:
     """The id of a release task in TODO.md's lines `ls` not done yet (open or blocked), else ''."""
     return next((t for t in sorted(open_ids(ls)) if release(t)), '')
@@ -3156,6 +3174,11 @@ def _p_add(a, x):
     now = rel and '--now' in a.rest
     rest, solo = alone_flag(a.rest)  # F130: --alone tags it `(alone)`
     rest, ui = ui_flag(rest)  # F677: --ui marks a task that changes the interface
+    rest, lane = lane_flag(rest)  # F732: --lane NAME targets a lane
+    if lane == '':
+        print(f'{PROG}: not added: --lane takes a lane name (lower case letters, digits, ".", "_", "-")',
+              file=sys.stderr)
+        return 2
     try:
         text, where, keyed, pri, force = add_args([r for r in rest if not (rel and r == '--now')])
     except SystemExit as e:
@@ -3176,7 +3199,7 @@ def _p_add(a, x):
             keyed += f' | after: {ALL}'  # it waits for everything ahead of it
         if not where and not given:
             where = 'bottom'  # the end of the leading section: behind the work queued there
-    text += keyed + (' | ui: yes' if ui else '')
+    text += keyed + (' | ui: yes' if ui else '') + (f' | lane: {lane}' if lane else '')
     if why := _needs_wrong(text):  # F168
         print(f'{PROG}: not added: {why}', file=sys.stderr)
         return 2
