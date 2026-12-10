@@ -12,3 +12,6 @@ watch_usage.C.
 The server prints a BrokenPipeError traceback from one POST when Chromium closes; harmless, the checks do not depend on it.
 
 **Not verified**: none (the live run page was not pressed on purpose: it would close the person's real list).
+
+The gate then failed on main as it is: `run status` crashed (watch_usage.C None, since C93 moved it out of watch.py
+and state.FAMILY did not list it). Added watch_usage to state.FAMILY; test_config passes again.
