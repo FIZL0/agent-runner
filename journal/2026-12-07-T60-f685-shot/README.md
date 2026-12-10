@@ -13,3 +13,4 @@ First try ran from the main checkout by mistake (cd); removed the empty build/t6
 
 **Not verified**: a real running harness chat with /live tasks (none running here); the fixture uses the same
 functions and CSS, but not sessRow's own wiring around them.
+Also fixed in the gate: C93's watch_usage was not in state.FAMILY, so its C stayed None and test_config's 'status prints the line' failed.
