@@ -35,6 +35,14 @@ eq(rs[-1]['branch'], 'experiment', 'plain branches come last')
 eq(B.text([]), 'No branches in progress.', 'empty list says so')
 eq('slot 3' in B.text(rs), True, 'the text shows the owner')
 
+ls = B.link(B.rows([('lane/beta', 'Ann'), ('lane/solo', 'Ann'), ('task/F1', 'Bot')], {}, 'main'),
+            {'web': ['main', 'lane/beta'], 'api': ['lane/beta', 'lane/x']})
+lb = {r['branch']: r for r in ls}
+eq(lb['lane/beta']['linked'], ['api', 'web'], 'a lane of the same name in other repos is linked')
+eq(lb['lane/solo']['linked'], [], 'a lane alone is not linked')
+eq('linked' in lb['task/F1'], False, 'only lanes are linked')
+eq('linked: api, web' in B.text(ls), True, 'the text names the linked repos')
+
 with tempfile.TemporaryDirectory() as d:
     def g(*a):
         subprocess.run(['git', *a], cwd=d, check=True, capture_output=True)
@@ -44,5 +52,7 @@ with tempfile.TemporaryDirectory() as d:
     g('worktree', 'add', '-q', str(Path(d) / 's2'), 'task/F1')
     got = B.rows(*B.read(Path(d)), 'main')
     eq([(r['branch'], r['owner']) for r in got], [('task/F1', 'slot 2')], 'read: git refs and worktrees')
+    eq(B.other_branches([d, str(Path(d) / 'nope')]), {Path(d).name: ['main', 'task/F1']},
+       'other_branches reads another repo; a missing folder gives none')
 
 sys.exit(1 if fails else 0)
