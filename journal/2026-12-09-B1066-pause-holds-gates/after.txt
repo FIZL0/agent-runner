@@ -1,0 +1,3 @@
+28:B1066: a pause stops the merge gate's process group too, and a merge thread starts nothing until Go on
+34:B1066: the time a pause held a gate does not count toward its time limit
+45:all checks passed

@@ -130,13 +130,15 @@ def run(cmd, timeout: float | None = None, **kw) -> sp.CompletedProcess:
         return sp.run(cmd, timeout=timeout, **kw)
     if kw.pop('capture_output', False):
         kw.update(stdout=sp.PIPE, stderr=sp.PIPE)
+    from agent_runner import pause_hold
+    pause_hold.hold_start()  # B1066: nothing starts while the run is paused
     with _busy():  # never started and not yet listed
         p = sp.Popen(cmd, start_new_session=not plat.WINDOWS, **kw)
         with CV:
             PROCS[p.pid] = p
             _record()
     try:
-        out, err = p.communicate(timeout=timeout)
+        out, err = pause_hold.communicate(p, timeout)
     except BaseException:
         plat.kill_tree(p.pid)
         p.wait()

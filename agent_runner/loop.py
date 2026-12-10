@@ -167,6 +167,7 @@ def take_keys() -> None:
                     pause_hold.started(time.time(), alone)
                 else:
                     pause_hold.ended()
+                pause_hold.share(PAUSED[0])  # B1066: every run of the project, a --force one too
                 if PAUSED[0] and alone:
                     log('running alone: the other agents are held; this one goes on, and the rest carry on when it ends')
                     continue
@@ -977,10 +978,19 @@ class Run:
     def tick(self) -> int | None:
         """One pass of the loop: None to go on after a nap, else the run's exit code."""
         take_keys()
+        if (got := pause_hold.shared()) and got[0] != PAUSED[0]:  # B1066: p or Go on typed in another run
+            PAUSED[0] = got[0]
+            if got[0]:
+                pause_hold.KEEP.update(got[1])
+                pause_hold.started(time.time())
+            else:
+                pause_hold.ended()
+            log('paused from another run: everything held here too' if got[0] else 'go on from another run')
         if PAUSED[0] and not forced():  # B1001: everything held where it is: agents stopped, no step runs
             if pause_hold.alone_over(self.procs):  # F715: the task that asked to run alone has ended
                 PAUSED[0] = False
                 pause_hold.ended()
+                pause_hold.share(False)
                 log('run alone over: its session ended; everything carries on')
                 return None
             if pause_hold.freeze(self.procs):

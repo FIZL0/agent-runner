@@ -19,7 +19,7 @@ import uuid
 from pathlib import Path
 from contextlib import ExitStack
 
-from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, lessons_ask, pitch, plan as P, plan_concepts, plan_guard as PG, plan_merge, plat, plansync, pr, red_main, sched, stack
+from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, lessons_ask, pause_hold, pitch, plan as P, plan_concepts, plan_guard as PG, plan_merge, plat, plansync, pr, red_main, sched, stack
 from agent_runner.brief import findings_globs, research_task
 from agent_runner.done import DOCS_SKIP, PARTIAL, TESTED, docs_only, gate, gate_passed_on
 from agent_runner.gitops import _net
@@ -472,14 +472,14 @@ def merge_gate(tid: str, d: Path, env: dict, batch: dict | None = None) -> tuple
     out.with_suffix('.rc').unlink(missing_ok=True)  # a gate killed before its end must not read as an old one's
     with GATE_DONE:
         GATE_RESULTS.pop(str(out), None)
-    with freeze.held(), open(out, 'w', encoding='utf-8') as fh:  # B827: never started and not yet in its record
+    with pause_hold.go_on(), freeze.held(), open(out, 'w', encoding='utf-8') as fh:  # B1066: none starts while paused  # B827: never started and not yet in its record
         p = sp.Popen(f'({cmd}\n); echo $? > {shlex.quote(str(out.with_suffix(".rc")))}', shell=True, cwd=str(d),
                      env=env, stdout=fh, stderr=sp.STDOUT, stdin=sp.DEVNULL, start_new_session=True)
         s = {'tid': tid, 'pid': p.pid, 'start': plat.started(p.pid), 'out': str(out), 'until': time.time() + timeout, 'cwd': str(d), 'rec': str(rec),
              'full': full, **(batch or {}), 'head': git('rev-parse', 'HEAD', cwd=d).stdout.strip()}
         rec.write_text(json.dumps(s), encoding='utf-8')
     try:
-        p.wait(timeout=timeout)
+        pause_hold.communicate(p, timeout)  # B1066: a pause's held time is not counted
     except sp.TimeoutExpired:
         os.killpg(p.pid, signal.SIGTERM)
         p.wait()
