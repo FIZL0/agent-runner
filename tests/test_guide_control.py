@@ -95,4 +95,23 @@ topic = guide.topic('concepts')
 has(topic, r'about a filed concept names its id \(K7\)', 'names the concept id')
 has(topic, r'Once that concept is answered .*ask nothing', 'an answered concept is not asked again')
 
+print("B1070: 'stop the build' holds that task (plan cancel); stopping the run is only for 'stop the run'")
+queue = guide.control_topic('queue')
+has(queue, r'"stop the build", "stop that task"[^\n]*plan cancel ID --yes', "'stop the build' maps to plan cancel")
+has(queue, r'only for "stop the run"', 'stop --force is only for stopping the whole run')
+has(queue, r'stays queued and starts again on the next run', 'a cut task is said to stay queued')
+from agent_runner import cancel  # noqa: E402
+with tempfile.TemporaryDirectory() as d:
+    todo = os.path.join(d, 'TODO.md')
+    with open(todo, 'w', encoding='utf-8') as f:
+        f.write('# TODO\n\n### Next\n\n- [ ] **V11** release 2.5.0\n- [ ] **F2** other work\n')
+    from agent_runner import plan as P  # noqa: E402
+    check(P.next_task(todo) == 'V11', 'the release is next before the cancel')
+    cancel.hold('V11', 'cancelled: the person asked to stop the build', todo=todo)
+    check(P.next_task(todo) == 'F2', 'a cancelled task is not picked up by a new run', P.next_task(todo))
+from agent_runner import stop_now  # noqa: E402
+has(stop_now.cut_line(['V11']), r'V11 stays queued and starts again on the next run[^\n]*plan cancel V11',
+    'stop --force says the cut task stays queued, and how to hold it')
+check(stop_now.cut_line([]) == '', 'nothing said when no task was cut')
+
 raise SystemExit(1 if FAILED else print('\nall checks passed'))
