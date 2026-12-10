@@ -49,5 +49,6 @@ What it shows: one recognizer, no retry, no cancel, no lost touch; it started at
 - [ ] **T61** (follow-up, low) Run the check F686 (Build the option a person approves on concept K44's page) skipped: number keys pressed in a real browser (only the key mapping is tested). Check: number keys pressed in a real browser (only the key mapping is tested) | after: F686
 - [ ] **T62** (follow-up, low) Run the check F688 (Daily clean-up of a project's main checkout, on by default) skipped: a real clean-up on opentennis on ryha (only a fake command in the unit test here). Check: a real clean-up on opentennis on ryha (only a fake command in the unit test here) | after: F688
 - [ ] **T63** (follow-up, low) Run the check F695 (Wide-screen list+detail on Talk (the half F692 left): on a wide app the chat list on the left of the main column, the open chat on the right; the session frame's placement must follow the narrower…) skipped: lazy look (300px sidebar) by eye. Check: lazy look (300px sidebar) by eye | after: F695
+- [ ] **T64** (follow-up, low) Run the check F700 (All projects page (built in F687), extras 6-8) skipped: a real + Task and snooze through a live Runner Home. Check: a real + Task and snooze through a live Runner Home | after: F700
 
 ### Parked
