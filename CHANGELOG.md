@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: T60 status's Claude login line crashed after the usage watching split; added shots of the chat's minimized Tasks chip (T60)
 - Added: T60 screenshots of the chat's minimized Tasks chip at 390 and 1280 (T60)
 - Changed: split the runner.py slimming into per-suite migration tasks (C95)
 - Changed: surveyed slimming runner.py (no code change) (C91)
