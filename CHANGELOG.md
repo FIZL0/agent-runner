@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: watch.py's upgrade block and temp sweeps moved to watch_upgrade.py and watch_temp.py (C94)
 - Changed: usage and login watching moved from watch.py to watch_usage.py (C93)
 - Changed: F740 checked leaving plan/ out of task worktrees; not done, as done still ticks the plan there (F740)
 - Changed: memory helpers split out of watch.py into watch_mem.py (C92)
