@@ -337,8 +337,7 @@ def claude_login(now: float | None = None, path: Path | None = None, agent: str 
 def claude_login_line() -> str:
     """F126: `claude_login` and the command that renews it, as `status` and the TUI say it; '' when it is fine, or no role
     runs on it (F406h)."""
-    agent = C.run['agent'] if C is not None else 'claude'  # T73/B1082: no config loaded yet: the default agent
-    said = claude_login(agent=agent) if claude_use.uses(C) else ''
+    said = claude_login(agent=C.run['agent']) if claude_use.uses(C) else ''
     return f'{said} ({LOGIN_CMD})' if said else ''
 
 
