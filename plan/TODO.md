@@ -46,5 +46,6 @@ What it shows: one recognizer, no retry, no cancel, no lost touch; it started at
 - [ ] **T58** (follow-up, low) Run the check F668 (Chat list rows: titles are cut short (ellipsis) even when not hovered, because the hidden rename/pin/delete buttons (opacity:0) still take width) skipped: hover animation by eye (headless shot cannot hover). Check: hover animation by eye (headless shot cannot hover) | after: F668
 - [ ] **T59** (follow-up, low) Run the check F671 (Setup must not require or push Tailscale) skipped: look of the Devices note in a browser. Check: look of the Devices note in a browser | after: F671
 - [ ] **T60** (follow-up, low) Run the check F685 (Chat composer: the Tasks panel (count, expand, close) takes a full-width row above the composer) skipped: screenshot of a live chat with session tasks (needs a running harness chat). Check: screenshot of a live chat with session tasks (needs a running harness chat) | after: F685
+- [ ] **T61** (follow-up, low) Run the check F686 (Build the option a person approves on concept K44's page) skipped: number keys pressed in a real browser (only the key mapping is tested). Check: number keys pressed in a real browser (only the key mapping is tested) | after: F686
 
 ### Parked
