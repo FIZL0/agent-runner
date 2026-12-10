@@ -2,7 +2,6 @@
 
 ### Next
 
-- [ ] **F731a** Branches list (concept K51, part 1): agent_runner/branches.py lists in-progress branches (task/*, wip/*, lanes) with the owner of each (task id, session or person) and a './run branches' command | files: agent_runner/branches.py, tests/test_branches.py | test: branches
 - [ ] **F731b** Lanes (concept K51, part 2): a lane is a branch with its own queue; tasks can target a lane; a lane is never synced with main by itself | files: agent_runner/lanes.py, tests/test_lanes.py | after: F731a | test: lanes
 - [ ] **F731c** Main-has-moved notice (concept K51, part 3): only on the lane's tab (no push, no overview line, not in Needs you), with bring-in one / pick / all as tested tasks | files: agent_runner/lane_notice.py, tests/test_lane_notice.py | after: F731b | test: lane_notice
 - [ ] **F731d** Branch ownership and clean-up (concept K51, part 4): owner per branch, clean up merged or abandoned branches on request | files: agent_runner/branch_cleanup.py, tests/test_branch_cleanup.py | after: F731a | test: branch_cleanup

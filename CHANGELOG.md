@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: `run branches` lists in-progress branches (task, parked, pull request, left over, lanes) with the owner of each. (F731a)
 - Changed: branch management build split into parts (F731)
 - Fixed: a Needs you item opened in place closes at a click outside it, as at Esc and Close (B1065)
 - Fixed: Lazyrunner's sidebar key bar no longer shows J/K reorder, which does nothing there (B1064)
