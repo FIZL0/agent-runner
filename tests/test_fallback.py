@@ -146,14 +146,14 @@ def test_login_usage_kept():
     cfg.mkdir(exist_ok=True)
     (cfg / '.claude.json').write_text(json.dumps({'oauthAccount': {'accountUuid': 'u-other'}}), encoding='utf-8')
     with mock.patch.dict(os.environ, {'XDG_STATE_HOME': str(TMP / 'xdg')}):
-        with mock.patch('agent_runner.watch._fetch_login_usage', lambda d: {'five_hour': {'utilization': 50}}):
+        with mock.patch('agent_runner.watch_usage._fetch_login_usage', lambda d: {'five_hour': {'utilization': 50}}):
             eq(W.login_usage(str(cfg))['five_hour']['utilization'], 50, 'a login is read from its own config dir')
         W._login_usage.clear()
         (TMP / 'xdg' / 'agent-runner' / f'usage-fetch-{W.config_login(str(cfg))}.json').unlink()
 
         def fail(d):
             raise OSError
-        with mock.patch('agent_runner.watch._fetch_login_usage', fail):
+        with mock.patch('agent_runner.watch_usage._fetch_login_usage', fail):
             eq(W.login_usage(str(cfg))['five_hour']['utilization'], 50, 'a failed fetch keeps the last good reading')
     check(W.login_usage(str(TMP / 'none')) is None, 'a dir with no login reads nothing')
 
