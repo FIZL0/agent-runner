@@ -2,6 +2,7 @@
 
 ### Next
 
+- [ ] **V80** (follow-up, critical) Release: bump the version where the project keeps it, per the project's versioning rules (e.g. its README, CHANGELOG.md or AGENTS.md), move CHANGELOG.md's Unreleased entries under the new version heading, commit to main so the release workflow tags and publishes it. Check: the release workflow passed (gh run list) and gh release view shows the new tag Versioning rules: docs/SETUP.md#versions.
 - [ ] **F731a** Branches list (concept K51, part 1): agent_runner/branches.py lists in-progress branches (task/*, wip/*, lanes) with the owner of each (task id, session or person) and a './run branches' command | files: agent_runner/branches.py, tests/test_branches.py | test: branches
 - [ ] **F731b** Lanes (concept K51, part 2): a lane is a branch with its own queue; tasks can target a lane; a lane is never synced with main by itself | files: agent_runner/lanes.py, tests/test_lanes.py | after: F731a | test: lanes
 - [ ] **F731c** Main-has-moved notice (concept K51, part 3): only on the lane's tab (no push, no overview line, not in Needs you), with bring-in one / pick / all as tested tasks | files: agent_runner/lane_notice.py, tests/test_lane_notice.py | after: F731b | test: lane_notice
