@@ -108,9 +108,24 @@ function setModels(){
   render(true);
   const el=document.querySelector('[data-f="setq"]');if(el)el.scrollIntoView({block:'nearest'});
 }
+/* F730: [models] sizes as two model pickers, Simple and Complex; Not set drops the key */
+const isSizes=k=>settingId(k)==='models.sizes', SIZES=[['simple','Simple'],['complex','Complex']];
+function sizesValue(k,side){const r=settingValue(k,settingNow(k,side,true));return r.v&&typeof r.v==='object'&&!Array.isArray(r.v)?r.v:{}}
+function sizesField(k,side){
+  const v=sizesValue(k,side), ps=(S.set&&S.set.providers||[]).flatMap(p=>Array.isArray(p.models)?p.models.map(m=>String(m)):[]);
+  return `<span class="setsizes">${SIZES.map(([s,l])=>{const now=typeof v[s]==='string'?v[s]:'', ms=[...new Set(['opus','sonnet','haiku',...ps,...(now?[now]:[])])];
+    return `<label class="small">${l} <select class="fld setpick" data-sizes="${s}" data-side="${side}" aria-label="${l} tasks, ${PLACE[side]}"><option value="" ${now?'':'selected'}>Not set</option>${ms.map(m=>`<option value="${esc(m)}" ${m===now?'selected':''}>${esc(m)}</option>`).join('')}</select></label>`}).join(' ')}</span>`;
+}
+function saveSizes(size,model,side){
+  const k=settingOf('models.sizes');if(!k||!SIZES.some(([s])=>s===size))return;
+  side=side||setTab();const v={...sizesValue(k,side)};if(model)v[size]=model;else delete v[size];
+  S.f[setField('models.sizes',side)]=JSON.stringify(v);
+  draftSet('models.sizes',side,{text:S.f[setField('models.sizes',side)]});render(true);
+}
 function settingField(k,side,onRow){
   if(hasParts(k))return partsField(k,side,onRow);
   if(hasPicks(k))return agentField(k,side,onRow);
+  if(isSizes(k))return sizesField(k,side);
   const id=settingId(k), now=settingNow(k,side,true), d=`data-f="${esc(setField(id,side))}"${onRow?' data-now':''} aria-label="${esc(k.name)}, ${PLACE[side]}"`;
   if(k.type==='switch')return `<input type="checkbox" role="switch" class="sw" ${d} data-sw ${now==='true'?'checked':''}>`;
   const opts=pickOptions(k,now);
@@ -120,7 +135,7 @@ function settingField(k,side,onRow){
     return `<span class="setnum"><input class="fld" type="number" inputmode="decimal" ${r} step="any" style="width:6em" ${d} value="${esc(now)}" placeholder="not set" autocomplete="off"> ${esc(k.unit)}</span>`}
   return `<input class="fld" ${k.type==='number'?'inputmode="decimal"':''} ${d} value="${esc(now)}" placeholder="not set" autocomplete="off" autocapitalize="off" spellcheck="false">`;
 }
-const onRow=k=>k.type==='switch'||(k.type==='number'&&!!k.unit)||hasParts(k)||hasPicks(k)||!!pickOptions(k,'');
+const onRow=k=>isSizes(k)||k.type==='switch'||(k.type==='number'&&!!k.unit)||hasParts(k)||hasPicks(k)||!!pickOptions(k,'');
 /* what stands at the right of a folded row: its control, or its value when it is typed in the open row */
 function settingControl(k,side){
   if(k.locked)return `<span class="setval">${esc(settingSays(k,settingText(k.value)))}</span>`;
