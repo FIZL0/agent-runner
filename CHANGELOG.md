@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: Needs you no longer lists outcome cards the runner can settle itself: runnable checks and what is left are queued as tasks, a never-reproduced bug is one plain by-hand line, and old ones clear on upgrade (F735)
 ## 0.117.0 (2026-12-09)
 
 - Added: ./run branches --with PATH shows lanes linked by name in another repo (F731e)
