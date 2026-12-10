@@ -213,3 +213,9 @@ S.lab=false;
 async function loadLab(){try{const j=await (await fetch(tq('lab/here'))).json();S.lab=!!(j&&j.lab);if(S.lab&&S.view==='tools')render()}catch(e){}}
 if(!HOME_PAGE)loadLab();
 const labHTML=()=>S.lab?card(`<div class="row setline"><span class="grow"><b>Lab</b><div class="small">Try changes to this page live and ask for them in a chat.</div></span><a class="btn" href="${esc(tq('lab'))}" target="_blank" rel="noopener">Open</a></div>`,'','data-k="lab"'):'';
+/* B1065: a Needs you card opened in place closes at a click outside it (in the main column), as the sheet did at its
+   scrim; a tap on another card opens that one instead (needOpen) */
+if(typeof document!=='undefined')document.addEventListener('click',e=>{
+  const t=e.target;if(!(S.sheet==='need'&&needInline()&&t&&t.closest)||!t.closest('#body')||t.closest('.card.needexp,[data-needopen],#sheet'))return;
+  closeSheet();
+});
