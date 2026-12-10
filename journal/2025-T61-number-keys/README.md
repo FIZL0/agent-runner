@@ -6,3 +6,4 @@ First try waited on goView("work") in the driver, which never set the ready flag
 **Not verified**: a physical keyboard on a person's desktop (CDP input is the closest here).
 
 Gate failed in test_config (status crashed: watch_usage imported C from state before init; C93 split left it out of state.FAMILY). Added watch_usage to FAMILY; test_config passes.
+test_watch then failed the same way: it patched watch.C, the code now reads watch_usage.C; patched both.
