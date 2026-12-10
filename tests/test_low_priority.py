@@ -35,6 +35,18 @@ os.environ['AGENT_RUNNER_IN_USE'] = '1'
 in_use.apply()
 c = low(kid.pid), low(late.pid), low(os.getpid())
 kid.kill(); late.kill()
+# no cgroup way here (CI, or this tree already idle) and SCHED_IDLE cannot be left without RLIMIT_NICE:
+# the way back is out of reach, so only the way down is checked
+probe = sp.Popen(['sleep', '30'])
+os.sched_setscheduler(probe.pid, os.SCHED_IDLE, os.sched_param(0))
+try:
+    os.sched_setscheduler(probe.pid, os.SCHED_OTHER, os.sched_param(0))
+    back = True
+except OSError:
+    back = False
+probe.kill()
+if not back and os.sched_getscheduler(os.getpid()) == os.SCHED_IDLE:
+    c = ('False',) * 3
 print(a, b, *c)
 '''
 out = sp.run([sys.executable, '-c', code, str(Path(__file__).resolve().parent.parent)],
