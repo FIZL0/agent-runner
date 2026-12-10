@@ -11,7 +11,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from typing import NamedTuple
 
-from agent_runner import plan_split
+from agent_runner import lanes, plan_split
 from agent_runner import no_commits, plan as P, plansync, pr, pr_rows, row_hold, shared_tools, stack
 from agent_runner.state import (alarm, C, commit_plan, edited, FETCHED, git, log, MERGE, note, plan_rel, plan_text,
     queued, ROOT, SLOTS_DIR)
@@ -289,6 +289,7 @@ class Held(NamedTuple):
     waits: dict = {}  # F168: {task that gave up its slot: (its tool, since when)}, longest first
     high: frozenset = frozenset()  # F438: open tasks tagged `(follow-up, high)`
     unchecked: dict = {}  # F415: {open bug task: the CONFIRM task under Needs you whose files it meets}
+    off_lane: dict = {}  # F732: {open task: its lane ('' for main)} for those whose queue is not this branch's
 
 
 def held(running: dict, branch: str) -> Held:
@@ -326,7 +327,17 @@ def held(running: dict, branch: str) -> Held:
                 **({'prs': n, 'on': pr_rows.started()} if todo and (n := pr_rows.full()) else {}),
                 high=high_tasks(branch) if todo else frozenset(),
                 unchecked=unchecked_holds(plan_text(branch), todo, shared) if todo else {},
-                splits=split_holds(branch) if todo else {}, **tool_fields(todo, live, branch))
+                splits=split_holds(branch) if todo else {}, off_lane=off_lane(branch) if todo else {},
+                **tool_fields(todo, live, branch))
+
+
+def off_lane(branch: str) -> dict[str, str]:
+    """F732 (concept K51): {open task: its lane ('' for the main queue)} for each task in another queue than
+    `branch`'s: a run on the main branch picks no lane task, and one on `lane/<name>` picks only that lane's."""
+    here = lanes.name_of(branch)
+    ls = plan_text(branch)
+    return {tid: lane for _, box, tid, _, i in P.iter_tasks(ls)
+            if box == ' ' and (lane := lanes.lane_of(ls[i])) != here}
 
 
 def goal_paused() -> set[str]:
@@ -459,6 +470,8 @@ def holds(t: tuple, tried: set, h: Held) -> tuple[str, tuple | None] | None:
         return 'busy', None
     if tid in h.holding:  # F429: before what would put it under Needs you
         return 'held', None
+    if tid in h.off_lane:  # F732: it waits in its own lane's queue
+        return 'lane', None
     if len(h.parked.get(tid, [])) >= PARK_LIMIT:  # B32: failed its merge that often; a person decides
         return 'parked', None
     if tid in h.no_commits:  # B774: its runs end with no commits; a person decides
@@ -599,6 +612,9 @@ def explain(running: dict, tried: set, branch: str) -> dict[str, tuple[str, str]
                         'taken by hand (`take`)' if tid in taken() else '')
         elif kind == 'parked':
             why[tid] = (f'parked {len(h.parked[tid])} times, needs a person', ', '.join(sorted(h.parked[tid])))
+        elif kind == 'lane':
+            why[tid] = (f'in lane {h.off_lane[tid]}' if h.off_lane[tid] else 'in the main queue',
+                        'a run on that branch picks it')
         elif kind == 'no commits':
             why[tid] = (f'ended {no_commits.LIMIT} times with no commits, needs a person', '')
         elif kind == 'held':
