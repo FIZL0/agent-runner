@@ -84,6 +84,7 @@ from agent_runner import passkey  # F528
 from agent_runner import access  # F525a
 from agent_runner import embed  # F631
 from agent_runner import web_lab  # F709
+from agent_runner import in_use  # F736
 from agent_runner import web_goal  # noqa: F401  F606b: goal_new and goal_list join U.ACTIONS
 from agent_runner import web_review  # noqa: F401  F444c: pitch_ask and pitch_better join U.ACTIONS
 
@@ -176,6 +177,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         path = urlsplit(self.path).path
+        in_use.touch()  # F736: the run page in use keeps the run at normal priority
         if path == '/pick':  # F138: its own one-use code, not the page's token
             q = parse_qs(urlsplit(self.path).query)
             code, said = pick(*((q.get(k) or [''])[0] for k in ('id', 'o', 'k')))
@@ -319,6 +321,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send(405, json.dumps({'ok': False}))
 
     def do_POST(self) -> None:
+        in_use.touch()  # F736
         if passkey.PASSKEYS_ON and urlsplit(self.path).path in ('/passkey/signin', '/passkey/register'):  # F528
             return self.passkey(urlsplit(self.path).path)
         if embed.route(self, 'POST', urlsplit(self.path).path):  # F631

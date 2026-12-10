@@ -14,12 +14,31 @@ def policy(pid):
     return os.sched_getscheduler(pid)
 
 
+# F736: a run page request keeps the run in use for RECENT seconds
+os.environ.pop('AGENT_RUNNER_IN_USE', None)
+os.environ.pop('TMUX', None)
+in_use.SEEN[0] = 0.0
+in_use.touch()
+if not in_use.in_use():
+    bad.append('a run page request did not count as in use')
+in_use.SEEN[0] -= in_use.RECENT + 1
+if in_use.recent():
+    bad.append('an old run page request still counts')
+
+
+def report():
+    for b in bad:
+        print('FAIL', b)
+
+
 if not hasattr(os, 'SCHED_IDLE'):
     print('skip: no SCHED_IDLE on this OS')
-    sys.exit(0)
+    report()
+    sys.exit(1 if bad else 0)
 if policy(0) == os.SCHED_IDLE:  # F739: run from an idle slot, no child can go back to normal: nothing to check here
     print('skip: this process is at idle priority already')
-    sys.exit(0)
+    report()
+    sys.exit(1 if bad else 0)
 
 # run the check in a child so this test process keeps its own priority
 code = r'''
