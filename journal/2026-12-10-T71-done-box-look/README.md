@@ -10,3 +10,4 @@
 **Not verified**: the phone width (390px) and dark mode; F739 changed no CSS, only which rows are in the list and the fold's default, so the look there is the same rows as everywhere else.
 
 - Gate: test_config "status prints the line" failed on main too: C93 moved claude_login_line into watch_usage.py with a module-level `from agent_runner.state import C`, bound to None before init. Fixed by importing C inside the function (as status.py does). test_config and test_fallback pass.
+- First fix (import C inside the function) passed test_config but broke test_watch, which patches the module C. Final fix: watch_usage joins state.FAMILY (so `share` sets its C), and test_watch patches watch_usage.C too. test_config, test_watch, test_fallback pass.
