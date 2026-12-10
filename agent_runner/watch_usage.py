@@ -337,8 +337,8 @@ def claude_login(now: float | None = None, path: Path | None = None, agent: str 
 def claude_login_line() -> str:
     """F126: `claude_login` and the command that renews it, as `status` and the TUI say it; '' when it is fine, or no role
     runs on it (F406h)."""
-    from agent_runner import state  # T58: read the config when called; `from state import C` bound None at import (C93)
-    C = state.C
+    from agent_runner import state  # T58: `from state import C` bound None at import (C93): fall back to the live config
+    C = globals()['C'] or state.C
     said = claude_login(agent=C.run['agent']) if claude_use.uses(C) else ''
     return f'{said} ({LOGIN_CMD})' if said else ''
 
