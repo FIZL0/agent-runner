@@ -54,5 +54,11 @@ def test_landed_not_card():
             option_tasks._dir = old
 
 
+def test_next_try_once():
+    eq(outcome.next_try('Next try at Next try at Research x', 'F9'), 'Next try at Research x (F9): ', 'no stacked prefix')
+    eq(outcome.next_try('Next try at Research x (R1): try y', 'F9'), 'Next try at Research x (F9): ', 'the first subject, not the old head')
+    eq(outcome.next_try('Research x', 'R1'), 'Next try at Research x (R1): ', 'plain title')
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_whole_title, test_landed_not_card]))
+    sys.exit(report([test_whole_title, test_landed_not_card, test_next_try_once]))
