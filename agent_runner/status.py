@@ -813,6 +813,15 @@ def tool_lines(st: dict) -> list[str]:
         return split
 
 
+def _hosts_line() -> str:
+    """F726: 'Projects elsewhere: iFizBox on ryha (ssh omarchy-desktop)', the projects on other machines."""
+    try:
+        from agent_runner import project_hosts
+        return project_hosts.line()
+    except (OSError, ImportError, ValueError):
+        return ''
+
+
 def until_lines() -> list[str]:
     """F427b: a line per task blocked on until checks, run up or not: '  F1 waits for version 0.66.0'."""
     try:
@@ -971,6 +980,7 @@ def status_text(up: bool, st: dict, log_lines: list[str], titles: dict[str, str]
     if up:
         out += tool_lines(st)  # F168
     out += until_lines()
+    out += [x for x in (_hosts_line(),) if x]  # F726
     if st.get('merging'):
         out.append('merging: ' + ', '.join(task_words(t, titles.get(t, ''), kinds) for t in st['merging']))
     events = lately_events(log_lines[-2000:], titles)

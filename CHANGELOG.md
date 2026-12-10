@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: `hosts` records projects on other machines with their ssh host; status prints them as Projects elsewhere and the control brief checks it before searching (F726)
+- Added: `hosts` records projects on other machines with their ssh host; status prints them as 'Projects elsewhere' and the control brief checks it before searching (F726)
 - Added: Tools page Machines card names this machine and each SSH machine's ssh host (e.g. ryha as omarchy-desktop) (F725)
 - Fixed: a concept under Needs you with no kept page copy shows its link, or offers Ask the chat to republish the page; done refuses --artifact /concept/<id> with no kept copy (B1062)
 ## 0.116.0 (2026-12-09)
