@@ -244,8 +244,18 @@ function projectsHTML(){
   const pins=byNeeds(ps).filter(projectPinned), quiet=byNeeds(ps).filter(p=>!projectPinned(p)&&projectQuiet(p)), rest=p=>!projectPinned(p)&&!projectQuiet(p);
   const groups=(pins.length?`<div class="sec">Pinned<span class="ln"></span></div>${pins.map(projectCard).join('')}`:'')+PGROUPS.map(([g,label])=>{const l=byNeeds(ps).filter(p=>rest(p)&&projectGroup(p)===g);return l.length?`<div class="sec">${label}<span class="ln"></span></div>${l.map(projectCard).join('')}`:''}).join('')+othersHTML(quiet);
   const stuck=ps.filter(p=>p.stuck).map(stuckCard).join('');
-  return `<div class="col">${homeErr()}${H.projects===null?(H.err?'':emptyCard('Loading…')):stuck+allBar(ps)+todayHTML(ps)+needs+(ps.length?groups:exampleOffer({busy:EX.busy,err:esc(EX.err)}))}</div>`;
+  return `<div class="col">${homeErr()}${H.projects===null?(H.err?'':emptyCard('Loading…')):stuck+allBar(ps)+todayHTML(ps)+needs+(ps.length?groups+bootHTML(ps):exampleOffer({busy:EX.busy,err:esc(EX.err)}))}</div>`;
 }
+/* --- F728: this device's start: each project's restart policy (Docker's no / always / unless-stopped), folded */
+const BOOT=[['unless-stopped','If it was up'],['always','Always'],['no','Never']];
+function bootHTML(ps){const open=!!H.bootOpen;
+  const head=`<div class="sec"><button class="fold secfold" data-pboot aria-expanded="${open}">Start when this device starts<span class="chev">${I.chev}</span></button><span class="ln"></span></div>`;
+  const rows=`<div class="small">If it was up: starts again a run the device took down, not one you stopped. One not started opens look-only.</div>`+ps.map(p=>{const v=(H.restart||{})[p.key]||'unless-stopped';
+    return `<div class="row" data-k="boot:${esc(p.key)}"><span class="grow">${esc(p.name||p.key)}</span><select class="fld" data-pbootset="${esc(p.key)}" aria-label="Start ${esc(p.name||p.key)} when this device starts">${BOOT.map(([k,w])=>`<option value="${k}"${k===v?' selected':''}>${w}</option>`).join('')}</select></div>`}).join('');
+  return head+(open?foldIn('boot',card(rows,'boot','data-k="boot"')):'')}
+if(typeof document!=='undefined'){document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest('[data-pboot]');if(!x)return;e.stopImmediatePropagation();H.bootOpen=!H.bootOpen;render(true)});
+  document.addEventListener('change',e=>{const x=e.target;if(!x||!x.matches||!x.matches('[data-pbootset]'))return;e.stopImmediatePropagation();const key=x.dataset.pbootset;
+    H.restart={...(H.restart||{}),[key]:x.value};homePost('restart-policy',{project:key,policy:x.value}).then(d=>{if(!d.ok)toast(d.out||'Not saved',true)});render(true)})}
 /* --- F700: All projects' extras 6-8: '+ Task' beside Needs you adds a task to a project picked there, without opening
    it (Home's 'task' action, `plan add KIND TEXT`); a project whose release is ready to start (its first open task is
    the release) says 'Release ready' on its card, and when its run is off or paused, its button starts it (Start run,
@@ -304,7 +314,7 @@ async function loadProjects(){
   try{const d=await (await fetch(tq(HB+'projects'))).json();
     if(d.ok){if(HOME_PAGE){S.snap.page=d.page;S.snap.restart_needed=d.restart_needed}  // F149
       H.err='';H.login=d.claude_login||'';  // F126a
-      H.usage=d.usage||null;H.pauseAll=!!d.pause_all_at;H.pauseAt=d.pause_at||90;H.pinned=d.pinned||[];H.snoozed=d.snoozed||{};  // F699, F700
+      H.usage=d.usage||null;H.pauseAll=!!d.pause_all_at;H.pauseAt=d.pause_at||90;H.pinned=d.pinned||[];H.snoozed=d.snoozed||{};H.restart=d.restart||{};  // F699, F700, F728
       if(turn===H.turn){H.projects=d.projects||[];H.machine=d.machine||'';store.set(PCACHE,JSON.stringify({projects:H.projects,machine:H.machine}))
         for(const p of H.projects)if((p.state||'off')!=='off')delete H.begun[p.key]}
       if(HOME_PAGE)document.title=HKEY?pageTitle((projectOf(HKEY)||{}).name||HKEY):(H.machine?H.machine+' · ':'')+'Runner Home'}else H.err=d.out||'The projects could not be read.'}
