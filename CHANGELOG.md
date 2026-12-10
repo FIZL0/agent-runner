@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the run page and Runner Home hide every passkey part while passkeys are off (F729b)
 - Added: Runner Home starts each project by its restart policy on this device (If it was up, Always, Never), set under All projects (F728)
 - Changed: Settings shows [models] sizes as Simple and Complex model dropdowns with Not set, not a raw table box (F730)
 - Changed: branch management build split into parts (F731)
