@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.117.0 (2026-12-09)
+
 - Added: ./run branches --with PATH shows lanes linked by name in another repo (F731e)
 - Added: a lane's 'main has moved' notice (lane tab only) and bring-in one/pick/all task text (F731c)
 - Fixed: pause now stops the merge gate and the fix and release sessions too, and starts nothing until p again (B1066)
@@ -18,7 +20,6 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: Lazyrunner's sidebar key bar no longer shows J/K reorder, which does nothing there (B1064)
 - Fixed: Lazyrunner's Work page shows its section chips under Find a task (B1063)
 - Added: `hosts` records projects on other machines with their ssh host; status prints them as Projects elsewhere and the control brief checks it before searching (F726)
-- Added: `hosts` records projects on other machines with their ssh host; status prints them as 'Projects elsewhere' and the control brief checks it before searching (F726)
 - Changed: passkey sign-in is off; the token address signs in (code kept behind PASSKEYS_ON) (F729a)
 - Changed: a stopped project's page from Home says it opens to look, chat and answer with no run up; its button is Start work (F727)
 - Added: Tools page Machines card names this machine and each SSH machine's ssh host (e.g. ryha as omarchy-desktop) (F725)
