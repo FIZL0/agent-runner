@@ -19,7 +19,7 @@ def in_use() -> bool:
         return forced == '1'
     if os.environ.get('TMUX'):
         try:
-            got = sp.run(['tmux', 'display', '-p', '#{session_attached}'], capture_output=True, text=True, timeout=5)
+            got = sp.run(['tmux', 'display', '-p', '#{session_attached}'], capture_output=True, text=True, timeout=2)
             return got.stdout.strip() not in ('', '0')
         except (OSError, sp.SubprocessError):
             return True
@@ -34,6 +34,5 @@ def apply(log=None) -> None:
     low = not in_use()
     if low != STATE[0] and log:
         log('nobody is using this run: idle priority' if low else 'run in use: normal priority')
-    if low or STATE[0] is not False:  # low: newly started sessions too; normal: only on the switch
-        plat.low_priority(low)
+    plat.low_priority(low)  # every tick: sessions started since get it too
     STATE[0] = low

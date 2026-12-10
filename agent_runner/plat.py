@@ -597,8 +597,10 @@ def low_priority(on: bool, pid: int | None = None) -> None:
     try:
         if _cgroup_idle(root, on):
             return
-    except (OSError, ValueError, sp.SubprocessError):
-        pass
+    except (OSError, ValueError, sp.SubprocessError) as e:
+        if not _PRIO_SAID[0]:
+            _PRIO_SAID[0] = True
+            print(f'low priority (cgroup): {e}', file=sys.stderr)
     for p in _tree_tids(root):
         try:
             _set_idle(p, on)
