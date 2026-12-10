@@ -256,6 +256,12 @@ def asks(c=None, all: bool = False) -> list[tuple]:
         done, titles = _ticked(c), whole_titles(c.done, c.todo)  # B1053: whole, the open card shows it
     except (OSError, SystemExit, AttributeError):
         return []
+    try:  # F735: what the runner handles itself never reaches Needs you; an old backlog is cleared the same way
+        from agent_runner import outcome_triage
+        outcome_triage.settle_backlog(c, files, done)
+        files = sorted(c.notes('outcome', 'x').parent.glob('*.json'))
+    except Exception:  # noqa: BLE001 - settling never breaks the listing
+        pass
     out = []
     for f in files:
         tid, r = f.stem, _read(c, f.stem)
@@ -299,8 +305,9 @@ def card(c, tid: str) -> dict:
         rows = by_hand(c)
         if not rows:
             return {}
+        from agent_runner.outcome_triage import plain  # F735: plain words, no ids
         return {'summary': _hand_summary(rows), 'said': '', 'idea': '', 'options': [HAND_ANSWER],
-                'checks': [f'{title} ({t}): {ch}' for t, title, ch in rows]}
+                'checks': [f'{plain(title)}: {plain(ch)}' for t, title, ch in rows]}
     r = _read(c, tid)
     if not r:
         return {}

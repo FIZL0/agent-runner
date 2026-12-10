@@ -157,7 +157,7 @@ RUN_CONTROLS = (
     {'key': 'need_drop', 'label': 'Drop', 'argv': ('plan', 'drop', '{id}', '{why}'), 'tui': 'D', 'tui_also': 'd',
      'where': 'need', 'why': 'dropped from Needs you', 'said': '{id} dropped',
      'confirm': 'Drop {id}? It leaves the plan, and its work is not done.',
-     'fits': lambda r: r.get('label') not in ('PITCH', 'TOOL', 'PR')},
+     'fits': lambda r: r.get('label') not in ('PITCH', 'TOOL', 'PR', 'OUTCOME')},  # B1069: an outcome is no plan task
     {'key': 'concept_chat', 'label': 'New chat', 'fn': 'concept_chat', 'chat': True, 'tui': 'N', 'where': 'concept',
      'help': 'chat about it'},
     {'key': 'concept_drop', 'label': 'Drop', 'argv': ('plan', 'drop', '{id}', '{why}'), 'tui': 'd',
@@ -359,6 +359,12 @@ def _next_row() -> str:
     return release_moves.NEXT
 
 
+def _outcome_item(tid: str) -> bool:
+    """B1069: an outcome card's id (outcome-B1021, outcome-by-hand): `plan shelve` takes it."""
+    from agent_runner import outcome
+    return bool(outcome.task_of(tid or ''))
+
+
 def control_argv(key: str, n='', tid: str = '', why: str = '', pri: str = '') -> list[str]:
     """The runner command control `key` runs, filled in; ValueError says what is missing or wrong."""
     c = run_control_of(key)
@@ -372,7 +378,8 @@ def control_argv(key: str, n='', tid: str = '', why: str = '', pri: str = '') ->
         if not re.fullmatch(r'main-checkout-[\w.-]+', tid or ''):
             raise ValueError(f'{key}: which moved-aside edits? not {tid!r}')
     elif any('{id}' in w for w in words + [c.get('ask') or '']) and not TASK_ID.fullmatch(tid or '') and \
-            not (c['where'] == 'queuemenu' and tid == _next_row()):
+            not (c['where'] == 'queuemenu' and tid == _next_row()) and \
+            not (c['where'] == 'need' and words[:2] == ['plan', 'shelve'] and _outcome_item(tid)):  # B1069
         raise ValueError(f'{key}: a task id (F82), not {tid!r}')
     return [w.replace('{n}', n).replace('{id}', tid).replace('{why}', why or c.get('why') or TASK_DROP_WHY)
             .replace('{pri}', pri) for w in words]
