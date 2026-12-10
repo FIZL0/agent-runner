@@ -1,8 +1,8 @@
 # F732 lanes wiring
 
 - sched: `off_lane(branch)` and Held.off_lane; `holds` gives ('lane', None) for a task of another queue (main run holds lane tasks; a `lane/<name>` run picks only that lane's); the dry run explains it.
-- merge: `lane_target(tid, branch)` via `lanes.target`; `merge()` lands a lane task on its lane branch, making the lane from the main branch first when missing.
-- plan: `plan add --lane NAME` (or `--lane=NAME`) writes ` | lane: NAME`; a bad name is refused.
+- merge: `lanes.landing(tid, branch)` via `lanes.target` (after the PR and stack checks, so it makes no branch then); `merge()` lands a lane task on its lane branch, making the lane from the main branch first when missing.
+- plan: first `--lane NAME`; changed on the person's word to `--branch lane/NAME` writing ` | branch: lane/NAME` (see below).
 - tests/test_lanes_wiring.py.
 - Follow-up F732a: the loop must actually call pick per lane branch, and slot_prep start a lane task's worktree from the lane branch (outside this task's files). Until then lane tasks wait.
 
@@ -20,3 +20,6 @@ Gate: every suite passes here but tests/test_low_priority.py, which fails the sa
 - `[run] linked_repos` setting (config, setting_words, REFERENCE). When `lanes.settle` sees branch lane/NAME merged into main, `land.land_linked` files, once per repo, a task blocked with CONFIRM "merge branch lane/NAME into the main branch of <repo>" for each linked repo that has that branch unmerged. Tested with a second temp repo.
 - test_low_priority: skips when the test process is itself at idle priority (the gate run by an idle run): that is B1073's fix, done here because it failed every gate.
 - Gate passed in full here after that.
+
+## Review
+Fixed: lane landing after the stack check; settle at most once a minute. Kept (person asked): blocked-until-merge, branch wording, linked repos, B1073 test fix. Open gap (a): lane tasks are never picked until F732a runs pick per lane branch in loop.py and starts their worktree from the lane in slot_prep.py.
