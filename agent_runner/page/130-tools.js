@@ -103,12 +103,14 @@ async function untilCheck(check){
   const j=await act('until_check',{check});
   S.untilBusy='';if(j&&j.ok)toast(j.out);render(true);
 }
+/* F725: each machine and the ssh host that reaches it, so projects on another machine can be found */
+const machinesHTML=ms=>(ms||[]).length>1?card(`<b>Machines</b>${ms.map(m=>`<div class="small tooltext" data-k="machine:${esc(m.name)}">${esc(m.name)}${m.here?' · this machine':` · as <code>ssh ${esc(m.ssh)}</code>`}</div>`).join('')}`):'';
 function toolsHTML(){
   const d=S.tools, err=S.toolErr?(S.toolOld?oldRunHTML(S.toolErr):`<div class="small v-bad">${esc(S.toolErr)}</div>`)+'<div class="btns"><button class="btn" data-tool="load">Try again</button></div>':'';
   if(!d)return `<div class="col">${err||emptyCard('Loading…')}</div>`;
   const toml=d.tools.filter(t=>t.source!=='device'), devs=d.tools.filter(t=>t.source==='device');
   return `<div class="col">${d.secure?'':card(`<b>Read only here</b><div class="small">Devices and secrets are saved only over https or on the machine itself.</div>${d.https?`<div class="btns"><a class="btn pri" href="${esc(d.https)}">Open the https link</a></div>`:''}`)}
-    ${err}${untilsHTML((S.snap||{}).untils)}<div class="sec">Devices<span class="ln"></span></div>${devs.length?devs.map(toolCard).join(''):emptyCard('No device yet. Add a machine or test rig for agents to reach.')}${linksHTML()}${httpsOfferHTML()}${labHTML()}${loginsHTML()}${terminalHTML()}
+    ${err}${untilsHTML((S.snap||{}).untils)}<div class="sec">Devices<span class="ln"></span></div>${devs.length?devs.map(toolCard).join(''):emptyCard('No device yet. Add a machine or test rig for agents to reach.')}${machinesHTML(d.machines)}${linksHTML()}${httpsOfferHTML()}${labHTML()}${loginsHTML()}${terminalHTML()}
     ${toml.length?`<div class="sec">From runner.toml<span class="ln"></span></div>${toml.map(toolCard).join('')}`:''}
     <div class="small">Devices belong to this machine and its projects share them. Keys and passwords stay out of every chat, but agents run as the same user here, so this is no wall against an agent that goes looking.</div></div>`;
 }

@@ -1063,7 +1063,8 @@ def page(c, why: str = '') -> dict:
         r = states.get(t['name']) if t['used'] and not (t['source'] == 'device' and t['name'] in toml) else None
         t.update(state=r['state'] if r else '', words=r['words'] if r else '' if t['used'] else 'not used by this project',
                  at=r['at'] if r else 0)
-    return {'ok': True, 'tools': out, 'aliases': aliases(), 'secure': not why,
+    from agent_runner import web_tools
+    return {'ok': True, 'tools': out, 'machines': web_tools.machines(out), 'aliases': aliases(), 'secure': not why,
             'https': https_link() if why else '', 'windows': plat.WINDOWS,
             'stored': str(state_dir()), 'logins': tool_forms.logins(), 'terminals': _terminals()}
 
