@@ -6,6 +6,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## 0.118.0 (2026-12-10)
 
+- Fixed: `status` no longer crashes on the Claude login line after the usage watching split (V81)
+
 - Changed: surveyed slimming runner.py (no code change) (C91)
 - Changed: usage and login watching moved from watch.py to watch_usage.py (C93)
 - Changed: F740 checked leaving plan/ out of task worktrees; not done, as done still ticks the plan there (F740)

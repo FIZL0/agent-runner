@@ -10,7 +10,7 @@ from pathlib import Path
 
 from agent_runner import claude_use, plat
 from agent_runner.slots import remote_off_why
-from agent_runner.state import C
+from agent_runner import state
 
 
 _account = [-1e9, None]
@@ -337,6 +337,7 @@ def claude_login(now: float | None = None, path: Path | None = None, agent: str 
 def claude_login_line() -> str:
     """F126: `claude_login` and the command that renews it, as `status` and the TUI say it; '' when it is fine, or no role
     runs on it (F406h)."""
+    C = state.C  # bound at call time: state.init sets it after import
     said = claude_login(agent=C.run['agent']) if claude_use.uses(C) else ''
     return f'{said} ({LOGIN_CMD})' if said else ''
 
