@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a merge held by the main checkout's edits shows as a card under Needs you (it emptied the list), and the run page loads again (watch_usage had no config) (T50)
 - Changed: split the runner.py slimming into per-suite migration tasks (C95)
 - Changed: surveyed slimming runner.py (no code change) (C91)
 - Changed: usage and login watching moved from watch.py to watch_usage.py (C93)
