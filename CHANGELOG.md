@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a Needs you item opened in place closes at a click outside it, as at Esc and Close (B1065)
 - Added: `hosts` records projects on other machines with their ssh host; status prints them as Projects elsewhere and the control brief checks it before searching (F726)
 - Added: `hosts` records projects on other machines with their ssh host; status prints them as 'Projects elsewhere' and the control brief checks it before searching (F726)
 - Changed: passkey sign-in is off; the token address signs in (code kept behind PASSKEYS_ON) (F729a)
