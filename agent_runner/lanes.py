@@ -125,15 +125,19 @@ def waiting(ls: list[str]) -> dict[str, str]:
 
 
 def settle(main: str) -> list[str]:
-    """Tick on the main plan every task blocked by `landed` whose lane branch has merged into `main` (or is gone
-    with its work there): the ids ticked."""
+    """Tick on the main plan every task blocked by `landed` whose lane branch has merged into `main`, and
+    asks each linked repo (`land.land_linked`) to land its branch of the same name: the ids ticked."""
     from agent_runner import plan as P
     from agent_runner.state import commit_plan, git, log, plan_rel, plan_text, ROOT
-    out = []
+    from agent_runner import land
+    out, asked = [], set()
     for tid, b in waiting(plan_text(main)).items():
         if git('merge-base', '--is-ancestor', b, main, cwd=ROOT).returncode == 0:
             rel = plan_rel('TODO.md')
             P.tick(tid, todo=ROOT / rel)
+            if b not in asked:  # F731e: a linked repo's branch of the same name is asked to land too
+                asked.add(b)
+                land.land_linked(b, land.linked_repos(), ROOT / rel)
             commit_plan(f'Plan: {tid} done, branch {b} merged into {main}', rel)
             log(f'{tid}: branch {b} merged into {main}; ticked')
             out.append(tid)

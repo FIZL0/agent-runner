@@ -264,6 +264,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'run.home': ('files', "Runner's folder", "Where this project's worktrees and plan copy are kept. Moving it starts new worktrees there."),
     'run.notes': ('files', 'Log folder', "Where the run's logs are kept. Git ignores it."),
     'run.project': ('files', 'Project name', 'One of several runners on this repo: its own folders, working branch and landing worktree. Empty: the only runner.'),
+    'run.linked_repos': ('files', 'Linked repos', 'Other repos whose lane/NAME branches go with this one: when one lands here, you are asked to land the same branch there.'),
     'run.links': ('files', 'Linked files', 'Ignored files every worktree shares, such as big data. A worktree without its link misses those files.'),
     'run.copies': ('files', 'Copied files', 'Ignored files each new worktree gets its own copy of. A change in one worktree stays there.'),
     'run.slot_env': ('files', 'Slot variables', 'Extra environment variables each slot gets. Empty: only the slot number.'),

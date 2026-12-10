@@ -77,4 +77,20 @@ with tempfile.TemporaryDirectory() as d:
     eq(lanes.settle('main'), ['F2'], 'merged into main: ticked')
     eq('**F2**' in todo.read_text(encoding='utf-8'), False, 'off the open list')
 
+    # F731e: the same branch in a linked repo is asked to land there too
+    from agent_runner import land  # noqa: E402
+    other = root / 'other'
+    other.mkdir()
+    o = lambda *a: sp.run(['git', *a], cwd=other, capture_output=True, text=True)  # noqa: E731
+    o('init', '-q', '-b', 'main'), o('config', 'user.email', 't@t'), o('config', 'user.name', 't')
+    (other / 'a').write_text('a\n'), o('add', 'a'), o('commit', '-qm', 'a'), o('checkout', '-qb', 'lane/beta')
+    (other / 'b').write_text('b\n'), o('add', 'b'), o('commit', '-qm', 'b'), o('checkout', '-q', 'main')
+    got = land.land_linked('lane/beta', [str(other), str(root / 'none')], todo)
+    text = todo.read_text(encoding='utf-8')
+    eq((len(got), 'land branch lane/beta in other too' in text, '[~]' in text and 'CONFIRM: merge branch lane/beta' in text),
+       (1, True, True), 'the linked repo is asked, blocked on a person; a folder with no such branch is not')
+    eq(land.land_linked('lane/beta', [str(other)], todo), [], 'asked once')
+    o('merge', '-q', '--no-edit', 'lane/beta')
+    eq(land.land_linked('lane/beta', [str(other)], root / 'plan' / 'TODO.md'), [], 'landed there already: nothing')
+
 sys.exit(1 if fails else 0)

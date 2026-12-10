@@ -2217,6 +2217,7 @@ project = ""              # one of several runners on this repo (AGENT_RUNNER_PR
                           # home ~/runs/{repo}/{project}, notes .runner/{project}, and it lands in a worktree
                           # of its own on its [git] master_branch, not in the main checkout
 links = []                # git-ignored paths symlinked into every worktree (data, big files)
+linked_repos = []         # other repos whose lane/NAME branches go with this repo's: a branch landing here asks to land the same branch there
 copies = []               # git-ignored files copied into a new worktree once (a local config file)
 slot_env = []             # extra environment per slot, e.g. ["EMU_SLOT={n}"] ({n}: the slot, {slots}: how many),
                           # beside AGENT_SLOT=<n>, which every slot gets
