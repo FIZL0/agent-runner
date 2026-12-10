@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the run page's Needs you list follows [run] needs_order (newest first by default), held items included (B1068)
 - Added: branch clean-up (python3 -m agent_runner.branch_cleanup) lists merged or abandoned branches with their owner and deletes them with --yes (F731d)
 - Added: lanes groundwork: a lane/<name> branch with its own queue, tasks target it with '| lane: name', never synced with main by itself (F731b)
 - Added: `run branches` lists in-progress branches (task, parked, pull request, left over, lanes) with the owner of each. (F731a)
