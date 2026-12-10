@@ -8,6 +8,11 @@ function histLanded(snap){
   const past=new Set((snap.past_releases||[]).map(r=>r.id)), seen=new Set();
   return (snap.lately||[]).filter(l=>l.id&&(l.kind==='landed'||l.kind==='part')&&!past.has(l.id)&&!seen.has(l.id)&&seen.add(l.id));
 }
+/* F739: Work's Done list: what landed and the past releases in one list, newest first */
+function histDone(snap){
+  const rel=(snap.past_releases||[]).filter(r=>r.id).map(r=>({...r,kind:'landed'}));
+  return [...histLanded(snap),...rel].sort((a,b)=>String(b.at||'').localeCompare(String(a.at||'')));
+}
 function histMatch(words,...texts){const t=texts.join(' ').toLowerCase();return words.every(w=>t.includes(w))}
 /* asked again when the words, or what has landed, change; an answer to an older ask is dropped */
 function histAsk(){

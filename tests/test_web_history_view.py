@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -166,5 +167,26 @@ def test_view(tmp: Path) -> None:
         check(words in o['empty'], words, o['empty'])
 
 
+def test_done_list_f739() -> None:
+    """F739: Work's Done list holds the landed releases too, newest first, and is open on page load."""
+    page = Path(W.__file__).parent / 'page'
+    work = (page / '145-work.js').read_text(encoding='utf-8')
+    check('land=histDone(S.snap)' in work, "Work's Done draws histDone")
+    m = re.search(r'const WORK_OPEN=.*?;\nconst workIsOpen=.*?;\n', work, re.S).group(0)
+    if not shutil.which('node'):
+        print('  (no node here: not run)')
+        return
+    src = (page / '200-history-view.js').read_text(encoding='utf-8')
+    snap = {'lately': [{'at': '2026-11-30T09:00:00', 'id': 'B1', 'kind': 'landed'},
+                       {'at': '2026-11-29T09:00:00', 'id': 'V3', 'kind': 'landed'},
+                       {'at': '2026-11-28T09:00:00', 'id': 'F2', 'kind': 'landed'}],
+            'past_releases': [{'id': 'V3', 'title': 'Release 1.0.0', 'at': '2026-11-29T09:00:00'}]}
+    js = ('const document={addEventListener(){}};const S={};' + m + src +
+          f'\nconsole.log(JSON.stringify([histDone({json.dumps(snap)}).map(l=>l.id),workIsOpen("sidelanded"),workIsOpen("landed")]))')
+    r = subprocess.run(['node', '-e', js], capture_output=True, text=True, timeout=60)
+    check(r.returncode == 0, 'node runs it', r.stderr[-800:])
+    eq(json.loads(r.stdout), [['B1', 'V3', 'F2'], True, True], 'the release in Done, in time order; Done open by default')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_snapshot), test_links, in_tmp(test_view)]))
+    raise SystemExit(report([in_tmp(test_snapshot), test_links, in_tmp(test_view), test_done_list_f739]))

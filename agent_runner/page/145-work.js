@@ -11,7 +11,7 @@ function workNowIds(){
 const workUpNext=(qs,now)=>qs.filter(q=>q.release||q.placeholder||!now.has(q.id));
 /* F487 (concept K26, option A): every section folds; these start open, Parked closed */
 /* F686: On hold opens too: it shows alone */
-const WORK_OPEN={now:1,prs:1,upnext:1,goals:1,scheduled:1,landed:1,parked:1,sidegoals:1,sidewatchers:1};
+const WORK_OPEN={now:1,prs:1,upnext:1,goals:1,scheduled:1,landed:1,parked:1,sidelanded:1,sidegoals:1,sidewatchers:1};
 const workIsOpen=k=>{const o=(S.workOpen||{})[k];return o===undefined?!!WORK_OPEN[k]:!!o};
 /* F696 (concept K47, option A): the folds a person set are remembered over a reload (only theirs: Needs you never folds by itself) */
 if(typeof store!=='undefined'&&!S.workOpen)try{S.workOpen=JSON.parse(store.get('workOpen')||'{}')}catch(e){S.workOpen={}}
@@ -65,7 +65,7 @@ function workSide(land){
 function workHTML(qs,pk,sh,shOb){
   histAsk();
   const use=S.snap.usage||[], ms=mergeRows(S.snap), ws=slots().filter(s=>s.state!=='merging'&&s.task), now=workNowIds();
-  const up=workUpNext(qs,now), land=histLanded(S.snap), badge=slotBadge(S.snap,ws.length);
+  const up=workUpNext(qs,now), land=histDone(S.snap), badge=slotBadge(S.snap,ws.length);
   const nowRows=ws.map(slotRow).join('')+ms.map(mergeRow).join('');
   const meters=use.length?card(use.map(u=>meterHTML({name:u.name,pct:u.pct,said:u.pct+'%'})).join(''),'','data-k="usage"'):'';
   const parked=pk.length||sh.length||shOb?shOb+workList('parked',[...pk.map(q=>parkedCard(q)),...sh.map(q=>shelvedCard(q))]):'';  // F696: 5 rows, then Show all
