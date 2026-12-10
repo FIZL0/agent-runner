@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: usage and login watching moved from watch.py to watch_usage.py (C93)
 - Changed: F740 checked leaving plan/ out of task worktrees; not done, as done still ticks the plan there (F740)
 - Changed: memory helpers split out of watch.py into watch_mem.py (C92)
 - Fixed: an outcome card under Needs you loads its task's text and Later sets it aside, instead of 'a task id, not outcome-…' (B1069)
