@@ -316,5 +316,24 @@ def test_pin_list_f133(tmp: Path) -> None:
     eq(W.pin_list(names, {'order': 'junk', 'pins': [3, 'c3', 'c3']}), ['c3'], 'junk in the file is skipped')
 
 
+def test_needs_order_b1068(tmp: Path) -> None:
+    """B1068: the page's Needs you rows follow [run] needs_order: newest first by default, 'oldest' reverses it."""
+    fake_run(tmp)
+    old = ('CONFIRM', 'R1', '', 'check the old one', '', 'Old ask', False, '2026-11-01 10:00')
+    new = ('CONFIRM', 'R2', '', 'check the new one', '', 'New ask', False, '2026-11-20 10:00')
+    now = dt.datetime(2026, 11, 21)
+    with mock.patch('agent_runner.edits_held.cards', return_value=[]):
+        ids = [n['id'] for n in U.needs_rows([old, new], now)[0]]
+        eq(ids[:2], ['R2', 'R1'], 'newest first by default')
+        with mock.patch.object(U.P, 'needs_cfg', return_value={'order': 'oldest'}):
+            ids = [n['id'] for n in U.needs_rows([new, old], now)[0]]
+        eq(ids[:2], ['R1', 'R2'], "'oldest' puts the older one first")
+        bare = ('CONFIRM', 'R3', '', 'check the bare one', '', 'Bare ask', False)
+        f = S.C.notes('asks', 'R3.json')
+        f.write_text('{}', encoding='utf-8')
+        ids = [n['id'] for n in U.needs_rows([old, bare, new], now)[0]]
+        eq(ids[:3], ['R3', 'R2', 'R1'], 'an unstamped item takes its ask file time, not last')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_plan_facts_f150), in_tmp(test_snapshot), in_tmp(test_idle_slots), in_tmp(test_version_f90), in_tmp(test_control_titles), in_tmp(test_queue_rows), in_tmp(test_pin_list_f133), in_tmp(test_status_f124), in_tmp(test_chat_rows_f128)]))
+    raise SystemExit(report([in_tmp(test_plan_facts_f150), in_tmp(test_snapshot), in_tmp(test_idle_slots), in_tmp(test_version_f90), in_tmp(test_control_titles), in_tmp(test_queue_rows), in_tmp(test_pin_list_f133), in_tmp(test_status_f124), in_tmp(test_chat_rows_f128), in_tmp(test_needs_order_b1068)]))

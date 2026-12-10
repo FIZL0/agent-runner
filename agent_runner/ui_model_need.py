@@ -492,7 +492,26 @@ def needs_rows(waiting, now: dt.datetime) -> tuple[list[dict], list[dict]]:  # n
     except Exception:  # noqa: BLE001 - no notes: nothing held
         extra = []
     have = {n['id'] for n in needs}
-    return needs + [r for r in extra if r['id'] not in have], concepts
+    needs = needs + [r for r in extra if r['id'] not in have]
+    return needs_in_order(needs, {w[1]: w[7] for w in waiting if len(w) > 7 and w[7]}), concepts
+
+
+def needs_in_order(needs: list[dict], stamps: dict[str, str]) -> list[dict]:
+    """B1068: the page's Needs you rows (plan, goal-held and edits-held ones together) in `[run] needs_order`, as
+    `needs` and status list them. An item with no `(asked …)` stamp takes its ask file's time, so an old plan ask
+    with an ask file does not sit below every stamped one."""
+    import datetime as dt
+    from agent_runner import asks
+    stamps = dict(stamps)
+    for n in needs:
+        if not stamps.get(n['id']):
+            try:
+                t = (asks.C.notes('asks') / f"{n['id']}.json").stat().st_mtime
+                stamps[n['id']] = dt.datetime.fromtimestamp(t).strftime('%Y-%m-%d %H:%M')
+            except Exception:  # noqa: BLE001 - no ask file: unstamped
+                pass
+    rows = [(n.get('label'), n['id'], n) for n in needs]
+    return [r[2] for r in P.in_order(rows, stamps, P.needs_cfg()['order'])]
 
 
 # --- B1041: only a published options page gets the options-page button; a plain web link stays a plain link ----------
