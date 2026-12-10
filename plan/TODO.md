@@ -51,5 +51,6 @@ What it shows: one recognizer, no retry, no cancel, no lost touch; it started at
 - [ ] **T62** (follow-up, low) Run the check F688 (Daily clean-up of a project's main checkout, on by default) skipped: a real clean-up on opentennis on ryha (only a fake command in the unit test here). Check: a real clean-up on opentennis on ryha (only a fake command in the unit test here) | after: F688
 - [ ] **T63** (follow-up, low) Run the check F695 (Wide-screen list+detail on Talk (the half F692 left): on a wide app the chat list on the left of the main column, the open chat on the right; the session frame's placement must follow the narrower…) skipped: lazy look (300px sidebar) by eye. Check: lazy look (300px sidebar) by eye | after: F695
 - [ ] **T64** (follow-up, low) Run the check F700 (All projects page (built in F687), extras 6-8) skipped: a real + Task and snooze through a live Runner Home. Check: a real + Task and snooze through a live Runner Home | after: F700
+- [ ] **T65** (follow-up, low) Run the check F708 (Needs-you item card: merge the Its page link and the Open button into one Open button) skipped: a real suspended chat resuming when its item is opened on the live run page. Check: a real suspended chat resuming when its item is opened on the live run page | after: F708
 
 ### Parked
