@@ -708,9 +708,9 @@ person approves it. Nothing is pushed while it is on: not main, not the task/ or
 commits, not claims. So two machines do not see each other's claims unless `[plan] repo` is used. It needs a push
 remote and `push_merge`.
 
-Each task that lands is a change in `.runner/pitches.json`. Changes are grouped into one pitch when one follows the
-other with `--after`, or when they share a file, a module (`tests/test_x.py` counts as `x`), or a directory (not the
-repo root, `tests/` or `docs/`; `shared_files` do not count). A group opens as a pitch after `approve_wait` minutes
+Each task that lands is a change in `.runner/pitches.json`. There is one pitch per task (F733): parts of one task
+(F729a, F729b) and tasks chained with `after:` go in one pitch, like a stacked PR, and a part that lands while its
+pitch is still open joins it; shared files no longer group changes. A group opens as a pitch after `approve_wait` minutes (default 0: at once)
 with no new merge into it, or at once when it reaches `approve_batch` tasks.
 
 A pitch is a page for the person, rendered from what each task's agent wrote in `.runner/pitches/<ID>.json`: what it
@@ -2237,7 +2237,7 @@ flaky = ""                # regex, group 1 = tests a passing gate passed only on
 ci_watch = "auto"         # "auto": workflows run on a push to the shared branch; ["pages.yml"]; false: off. A red newest finished run on the shared branch
                           # files one critical B task (needs `gh` logged in)
 approve = false          # true: nothing reaches the push remote until a person approves it (### Approve to push)
-approve_wait = 30        # minutes without a new merge into a group of related changes before its pitch opens
+approve_wait = 0         # minutes without a new merge into a task's pitch before it opens
 approve_batch = 5        # a group this big opens its pitch at once
 approve_diff_lines = 400 # lines of each change's diff its Review page shows (0: none)
 issues_watch = false      # true: one task per new open GitHub issue; ["bug", "runner"]: only issues with one of those labels
