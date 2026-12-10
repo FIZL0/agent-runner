@@ -16,3 +16,5 @@
 .setlimit::-webkit-slider-runnable-track{background:transparent;height:8px} .setlimit::-moz-range-track{background:transparent}
 .setlimit::-webkit-slider-thumb{-webkit-appearance:none;width:6px;height:24px;margin-top:-8px;border-radius:var(--r-xs);background:var(--fg);cursor:ew-resize}
 .setlimit::-moz-range-thumb{width:6px;height:24px;border:0;border-radius:var(--r-xs);background:var(--fg);cursor:ew-resize}
+/* T69: [models] sizes, its two pickers one under the other, each beside its label and as wide as its model name */
+.setsizes{display:flex;flex-direction:column;align-items:flex-end;gap:var(--s1);flex:none} .setsizes label.small{display:flex;align-items:center;gap:var(--s2);color:var(--muted)} .setsizes .setpick{max-width:none}
