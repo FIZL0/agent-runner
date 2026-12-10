@@ -40,7 +40,10 @@ def save(d: dict, p: Path | None = None) -> None:
 
 def words(name: str, v: dict) -> str:
     how = ', '.join(x for x in (f'ssh {v["ssh"]}' if v.get('ssh') else '', v.get('path') or '') if x)
-    return f'{name} on {v.get("machine") or v.get("ssh") or "another machine"}' + (f' ({how})' if how else '')
+    if not v.get('machine'):
+        how = how.removeprefix(f'ssh {v.get("ssh")}').lstrip(', ')
+        return f'{name} by ssh {v.get("ssh")}' + (f' ({how})' if how else '')
+    return f'{name} on {v["machine"]}' + (f' ({how})' if how else '')
 
 
 def line(d: dict | None = None) -> str:
