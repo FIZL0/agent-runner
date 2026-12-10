@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a control session maps 'stop the build/that task' to plan cancel (task held), and stop --force says the tasks it cut stay queued (B1070)
 ## 0.117.0 (2026-12-09)
 
 - Added: ./run branches --with PATH shows lanes linked by name in another repo (F731e)
