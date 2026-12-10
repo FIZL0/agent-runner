@@ -17,7 +17,7 @@ def eq(got, want, what):
 
 PLAN = ['# Plan', '', '## Now', '',
         '- [ ] **F1** main work | files: a.py',
-        '- [ ] **F2** beta work | files: b.py | lane: beta',
+        '- [ ] **F2** beta work | files: b.py | branch: lane/beta',
         '- [x] **F3** done beta | lane: beta',
         '- [ ] **B5** gamma | lane: gamma']
 S.plan_text = state.plan_text = lambda branch: PLAN
@@ -37,6 +37,44 @@ eq((lanes.landing('B5', 'main'), made), ('lane/gamma', [('gamma', 'main')]), 'a 
 eq(P.lane_flag(['x', '--lane', 'beta', '--files', 'a']), (['x', '--files', 'a'], 'beta'), '--lane NAME is read')
 eq(P.lane_flag(['x', '--lane=beta']), (['x'], 'beta'), '--lane=NAME is read')
 eq(P.lane_flag(['x']), (['x'], None), 'no --lane')
+eq(P.lane_flag(['x', '--branch', 'lane/beta']), (['x'], 'beta'), '--branch lane/NAME is read')
+eq(P.lane_flag(['x', '--branch=beta']), (['x'], 'beta'), '--branch=NAME is read')
 eq(P.lane_flag(['x', '--lane', 'Bad']), (['x'], ''), 'a bad lane name is refused')
+
+# landed on a lane branch: blocked on the main plan, naming the branch; ticked once that branch merges into main
+import subprocess as sp  # noqa: E402
+import tempfile  # noqa: E402
+from agent_runner import gitops  # noqa: E402
+
+with tempfile.TemporaryDirectory() as d:
+    root = Path(d)
+    g = lambda *a: sp.run(['git', *a], cwd=root, capture_output=True, text=True)  # noqa: E731
+    g('init', '-q', '-b', 'main')
+    g('config', 'user.email', 't@t'), g('config', 'user.name', 't')
+    (root / 'plan').mkdir()
+    todo = root / 'plan' / 'TODO.md'
+    todo.write_text('# Plan\n\n## Now\n\n- [ ] **F2** beta work | files: b.py | lane: beta\n', encoding='utf-8')
+    (root / 'plan' / 'DONE.md').write_text('# Done\n', encoding='utf-8')
+    g('add', '-A'), g('commit', '-qm', 'init'), g('branch', 'lane/beta')
+    state.ROOT = root
+    state.plan_rel = lambda name: 'plan/' + name
+    state.commit_plan = lambda msg, *rels: not g('commit', '-qam', msg).returncode
+    state.git = lambda *a, cwd=None, **kw: gitops.git(*a, cwd=cwd or root, **kw)
+    state.plan_text = lambda branch: todo.read_text(encoding='utf-8').splitlines()
+    eq(lanes.landed('F2', 'main', None), None, 'a landing on main changes nothing here')
+    eq('[ ] **F2**' in todo.read_text(encoding='utf-8'), True, 'still open')
+    eq(lanes.landed('F2', 'lane/beta', 'conflict'), 'conflict', 'a failed landing changes nothing')
+    lanes.landed('F2', 'lane/beta', None)
+    text = todo.read_text(encoding='utf-8')
+    eq(('[~] **F2**' in text, 'landed on branch lane/beta, waits for that branch to merge' in text), (True, True),
+       'landed on a lane: blocked on the main plan, naming the branch')
+    eq(lanes.waiting(text.splitlines()), {'F2': 'lane/beta'}, 'waiting reads it back')
+    g('checkout', '-q', 'lane/beta')
+    (root / 'b.py').write_text('x = 1\n', encoding='utf-8')
+    g('add', 'b.py'), g('commit', '-qm', 'beta work'), g('checkout', '-q', 'main')
+    eq(lanes.settle('main'), [], 'the lane branch not merged yet: nothing ticked')
+    g('merge', '-q', '--no-edit', 'lane/beta')
+    eq(lanes.settle('main'), ['F2'], 'merged into main: ticked')
+    eq('**F2**' in todo.read_text(encoding='utf-8'), False, 'off the open list')
 
 sys.exit(1 if fails else 0)

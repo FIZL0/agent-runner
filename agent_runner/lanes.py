@@ -11,7 +11,7 @@ from pathlib import Path
 
 PREFIX = 'lane/'
 NAME = re.compile(r'[a-z0-9][a-z0-9._-]*')
-FIELD = re.compile(r' \| lane: `?([^|`\s]+)`?')
+FIELD = re.compile(r' \| (?:lane: |branch: `?lane/)`?([^|`\s]+)`?')  # F732: `branch: lane/NAME`, as people read it
 OPEN = re.compile(r'^\s*- \[ \] \*\*([A-Z]+\d+[a-z]*)\*\*')
 
 
@@ -93,5 +93,48 @@ def landing(tid: str, branch: str) -> str:
     to = target(next((ls[i] for _, _, t, _, i in P.iter_tasks(ls) if t == tid), ''), branch)
     if to != branch and name_of(to) not in names(ROOT):
         create(ROOT, name_of(to), branch)
-        log(f'{tid}: made lane branch {to} from {branch}')
+        log(f'{tid}: made branch {to} from {branch}')
     return to
+
+
+WAITS = 'landed on branch {b}, waits for that branch to merge into the main branch'
+WAIT_RE = re.compile(r'landed on branch (lane/[a-z0-9][a-z0-9._-]*), waits for that branch to merge')
+
+
+def landed(tid: str, branch: str, why):
+    """F732: after merge.merge's tries onto `branch`; `why` is their result, passed back as is. A task that landed
+    (None) on a lane's branch is not done on the main plan: it is blocked there, naming the branch it waits on,
+    until that branch merges into the main branch (`settle` ticks it then)."""
+    if why is None and name_of(branch):
+        from agent_runner import plan as P
+        from agent_runner.state import commit_plan, log, plan_rel, ROOT
+        rel = plan_rel('TODO.md')
+        try:
+            P.block(tid, WAITS.format(b=branch), todo=ROOT / rel, after=[])
+            commit_plan(f'Plan: {tid} landed on branch {branch}; blocked until it merges', rel)
+        except (SystemExit, OSError) as e:
+            log(f'{tid}: landed on branch {branch}, but the main plan could not mark it blocked: {e}')
+    return why
+
+
+def waiting(ls: list[str]) -> dict[str, str]:
+    """{blocked task: the lane branch it landed on} read off the plan's lines `ls`."""
+    from agent_runner import plan as P
+    return {tid: m.group(1) for _, box, tid, _, i in P.iter_tasks(ls)
+            if box == '~' and (m := WAIT_RE.search(' '.join(P._item_block(ls, i))))}
+
+
+def settle(main: str) -> list[str]:
+    """Tick on the main plan every task blocked by `landed` whose lane branch has merged into `main` (or is gone
+    with its work there): the ids ticked."""
+    from agent_runner import plan as P
+    from agent_runner.state import commit_plan, git, log, plan_rel, plan_text, ROOT
+    out = []
+    for tid, b in waiting(plan_text(main)).items():
+        if git('merge-base', '--is-ancestor', b, main, cwd=ROOT).returncode == 0:
+            rel = plan_rel('TODO.md')
+            P.tick(tid, todo=ROOT / rel)
+            commit_plan(f'Plan: {tid} done, branch {b} merged into {main}', rel)
+            log(f'{tid}: branch {b} merged into {main}; ticked')
+            out.append(tid)
+    return out

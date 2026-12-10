@@ -9,3 +9,9 @@
 **Not verified**: a full merge_tries run onto a lane branch (gate, land, push to lane/<name>) end to end — needs a run with a lane task, which only works after F732a; `plan add --lane` end to end (the slot guard refuses plan writes from a scratch repo; lane_flag is unit-tested and the _p_add line is one string join).
 
 Gate: every suite passes here but tests/test_low_priority.py, which fails the same with no change of mine (idle cgroup, B1067); filed B1073 critical. Blocked after B1073.
+
+## Change asked by the person
+- A task that lands on branch lane/NAME is not ticked on the main plan: `lanes.landed` (called from merge.merge) marks it blocked "landed on branch lane/NAME, waits for that branch to merge into the main branch"; `lanes.settle` (each claiming pick on the main branch) ticks it once that branch is an ancestor of main.
+- Words people read say "branch lane/NAME": `plan add --branch lane/NAME` (also `--branch NAME`; `--lane` kept as alias), line field ` | branch: lane/NAME` (the old `lane: NAME` still read), dry run "for branch lane/NAME". Code names stay lanes.py.
+- Tested in a temp git repo (block, not ticked before merge, ticked after).
+**Not verified**: settle on a real run (needs F732a so lane tasks run at all).
