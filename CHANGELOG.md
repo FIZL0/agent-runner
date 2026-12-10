@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: B1057's live check run: drag and Ctrl+C copy in a live chat verified in chromium (T47)
 - Fixed: an outcome card under Needs you loads its task's text and Later sets it aside, instead of 'a task id, not outcome-…' (B1069)
 - Changed: Needs you no longer lists outcome cards the runner can settle itself: runnable checks and what is left are queued as tasks, a never-reproduced bug is one plain by-hand line, and old ones clear on upgrade (F735)
 - Fixed: Work's Done list shows landed releases and starts open (F739)
