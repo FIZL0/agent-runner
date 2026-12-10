@@ -53,5 +53,6 @@ What it shows: one recognizer, no retry, no cancel, no lost touch; it started at
 - [ ] **T64** (follow-up, low) Run the check F700 (All projects page (built in F687), extras 6-8) skipped: a real + Task and snooze through a live Runner Home. Check: a real + Task and snooze through a live Runner Home | after: F700
 - [ ] **T65** (follow-up, low) Run the check F708 (Needs-you item card: merge the Its page link and the Open button into one Open button) skipped: a real suspended chat resuming when its item is opened on the live run page. Check: a real suspended chat resuming when its item is opened on the live run page | after: F708
 - [ ] **T66** (follow-up, low) Run the check F720 (Outcome cards read like results, not choices) skipped: screenshot of the Done row's result line. Check: screenshot of the Done row's result line | files: agent_runner/outcome.py, agent_runner/ui_model_queue.py, tests/test_outcome.py, tests/test_ui_model_queue.py | after: F720
+- [ ] **T67** (follow-up, low) Run the check F725 (Tools page names each machine's ssh host (e.g. ryha as omarchy-desktop) so control sessions find other machines projects) skipped: 390px screenshot of the Machines card with an SSH device. Check: 390px screenshot of the Machines card with an SSH device | files: agent_runner/web_tools.py | after: F725
 
 ### Parked
