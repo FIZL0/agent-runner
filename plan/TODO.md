@@ -44,5 +44,6 @@ What it shows: one recognizer, no retry, no cancel, no lost touch; it started at
 - [ ] **T56** (follow-up, low) Run the check B1070 (Control session: stop the build/that task must hold the task, not just stop the run) skipped: stop --force against a live run with a running task. Check: stop --force against a live run with a running task | files: agent_runner/guide_control.py, agent_runner/stop_now.py, tests/test_guide_control.py | after: B1070
 - [ ] **T57** (follow-up, low) Run the check B1075 (make the shared branch pass the gate again: fails the gate on its own, so every merge fails on it) skipped: test_home_service without ttyd installed. Check: test_home_service without ttyd installed | after: B1075
 - [ ] **T58** (follow-up, low) Run the check F668 (Chat list rows: titles are cut short (ellipsis) even when not hovered, because the hidden rename/pin/delete buttons (opacity:0) still take width) skipped: hover animation by eye (headless shot cannot hover). Check: hover animation by eye (headless shot cannot hover) | after: F668
+- [ ] **T59** (follow-up, low) Run the check F671 (Setup must not require or push Tailscale) skipped: look of the Devices note in a browser. Check: look of the Devices note in a browser | after: F671
 
 ### Parked
