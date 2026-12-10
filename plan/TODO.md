@@ -52,5 +52,6 @@ What it shows: one recognizer, no retry, no cancel, no lost touch; it started at
 - [ ] **T63** (follow-up, low) Run the check F695 (Wide-screen list+detail on Talk (the half F692 left): on a wide app the chat list on the left of the main column, the open chat on the right; the session frame's placement must follow the narrower…) skipped: lazy look (300px sidebar) by eye. Check: lazy look (300px sidebar) by eye | after: F695
 - [ ] **T64** (follow-up, low) Run the check F700 (All projects page (built in F687), extras 6-8) skipped: a real + Task and snooze through a live Runner Home. Check: a real + Task and snooze through a live Runner Home | after: F700
 - [ ] **T65** (follow-up, low) Run the check F708 (Needs-you item card: merge the Its page link and the Open button into one Open button) skipped: a real suspended chat resuming when its item is opened on the live run page. Check: a real suspended chat resuming when its item is opened on the live run page | after: F708
+- [ ] **T66** (follow-up, low) Run the check F720 (Outcome cards read like results, not choices) skipped: screenshot of the Done row's result line. Check: screenshot of the Done row's result line | files: agent_runner/outcome.py, agent_runner/ui_model_queue.py, tests/test_outcome.py, tests/test_ui_model_queue.py | after: F720
 
 ### Parked
