@@ -81,3 +81,17 @@ def create(root: Path, name: str, start: str) -> str:
     if r.returncode:
         raise RuntimeError(r.stderr.strip() or f'git branch {b} failed')
     return b
+
+
+def landing(tid: str, branch: str) -> str:
+    """F732: the branch task `tid` lands on (merge.merge), read off its line in `branch`'s plan with `target`: its
+    lane's branch when it targets a lane, else `branch` as is. A lane not made yet is made from `branch` first
+    (`create`), so its work never lands on the main branch."""
+    from agent_runner import plan as P
+    from agent_runner.state import log, plan_text, ROOT
+    ls = plan_text(branch)
+    to = target(next((ls[i] for _, _, t, _, i in P.iter_tasks(ls) if t == tid), ''), branch)
+    if to != branch and name_of(to) not in names(ROOT):
+        create(ROOT, name_of(to), branch)
+        log(f'{tid}: made lane branch {to} from {branch}')
+    return to
