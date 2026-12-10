@@ -205,3 +205,40 @@ def stale(now: float) -> str:
 
 def paused_since() -> float | None:
     return SINCE[0]
+
+
+# B1066: a pause reaches every run of the project, a `run --force` one too: `p` there writes <notes>/PAUSE (the
+# pids it keeps in it) and each run follows that file on its next pass, as every run follows the STOP file.
+SEEN: list[bool | None] = [None]  # the PAUSE file's state this run last followed or wrote
+
+
+def path():
+    from agent_runner.state import C
+    return C.notes('PAUSE')
+
+
+def share(on: bool) -> None:
+    """Every run of the project is paused (on) or goes on: the PAUSE file, written or removed."""
+    try:
+        if on:
+            path().write_text(','.join(map(str, sorted(KEEP))) + '\n', encoding='utf-8')
+        else:
+            path().unlink(missing_ok=True)
+        SEEN[0] = on
+    except Exception:  # noqa: BLE001  (no config: a test)
+        pass
+
+
+def shared() -> tuple[bool, set[int]] | None:
+    """What another run asked since this one last looked: (paused, the pids it keeps), or None when nothing changed
+    (a pause this run took alone, as `no_commits` does, is left as it is)."""
+    try:
+        f = path()
+        on = f.exists()
+        keep = {int(p) for p in f.read_text(encoding='utf-8').strip().split(',') if p.isdigit()} if on else set()
+    except Exception:  # noqa: BLE001
+        return None
+    if on == SEEN[0]:
+        return None
+    SEEN[0] = on
+    return on, keep

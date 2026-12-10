@@ -241,6 +241,43 @@ def test_held_time() -> None:
     pause_hold.TOTAL[0] = 0.0
 
 
+def test_forced_run() -> None:
+    print('B1066: a pause typed in one run holds a `run --force` run of the same project too; Go on there as well')
+    if not Path('/proc').exists():
+        print('  (no /proc: skipped)')
+        return
+    agent = subprocess.Popen([sys.executable, '-c', 'import time\nwhile True: time.sleep(0.05)'], start_new_session=True)
+    f = Path(os.environ.get('TMPDIR', '/tmp')) / f'b1066-pause-{os.getpid()}'
+    try:
+        quiet = mock.patch.multiple(L, forced=lambda: False, write_state=lambda *a: None, cli_keys=lambda: [],
+                                    P=mock.Mock(take=lambda *a: []), log=lambda *a, **k: None)
+        with quiet, mock.patch.object(pause_hold, 'path', lambda: f):
+            pause_hold.SEEN[0] = None
+            L.KEYS.append('p on')  # typed in the first run
+            L.take_keys()
+            check(f.exists(), 'the pause is written where every run of the project reads it')
+            S.PAUSED[0] = False  # now the forced run, a process of its own that never saw the key
+            pause_hold.ended()
+            pause_hold.SEEN[0] = False
+            run = FakeRun(agent.pid)
+            run.a = mock.Mock(force=True)
+            L.Run.tick(run)
+            eq(S.PAUSED[0], True, 'the --force run is paused too')
+            eq(wait_state(agent.pid, 'T'), 'T', 'its session is stopped')
+            eq([d for d in run.did if d.startswith('slot') or d == 'after'], [], 'and it starts nothing')
+            f.unlink()  # Go on, typed in the first run
+            L.Run.tick(run)
+            eq(S.PAUSED[0], False, 'Go on reaches it')
+            check(wait_state(agent.pid, 'S') in ('S', 'R'), 'its session carries on')
+    finally:
+        S.PAUSED[0] = False
+        pause_hold.ended()
+        pause_hold.SEEN[0] = None
+        f.unlink(missing_ok=True)
+        os.killpg(agent.pid, 9)
+        agent.wait()
+
+
 def test_words() -> None:
     print('B1001: the status words say everything is held')
     for f in ('agent_runner/page/032-status.logic.js', 'agent_runner/page/070-plan.js'):
@@ -250,4 +287,4 @@ def test_words() -> None:
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([test_tick, test_keeper, test_alone, test_gate_and_merge_thread, test_held_time, test_words]))
+    raise SystemExit(report([test_tick, test_keeper, test_alone, test_gate_and_merge_thread, test_held_time, test_forced_run, test_words]))

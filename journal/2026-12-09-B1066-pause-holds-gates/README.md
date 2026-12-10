@@ -19,3 +19,12 @@ waits for the child before pausing.
 - A real opentennis run with cargo: only the fake gate group in the test; same mechanism (killpg SIGSTOP).
 - Adopted gates from an earlier run waiting in wait_gate use their recorded `until`; a long pause there could
   still end one at its deadline (not changed: rare, and that record's deadline is written by another run).
+
+## Follow-up note: pause reaches a `run --force` run too
+Cause: `p` came in through the KEYS file, which one run takes; a second run (`run --force` skips the one-run check)
+never saw it. Stop already reaches every run (the shared STOP file). Now `p` also writes <notes>/PAUSE (with the
+kept pids) and every run follows that file's changes each tick (pause_hold.share / shared). A pause a run takes on
+its own (no_commits) is left alone, since only changes of the file are followed.
+Test: test_forced_run (would fail on the earlier code: nothing shared the pause; the test itself needs the new hooks).
+Not verified: two real runs side by side on the desktop; a PAUSE file left by a run that ended paused pauses the
+next run at start (as a restored pause does; the 30-min stale flag says so).
