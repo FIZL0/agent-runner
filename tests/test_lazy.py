@@ -491,8 +491,44 @@ def test_concept_rows_named():
     eq(o.get('keep'), 'Which? [A/B/C]', 'B979: an answer bracket is not a key hint')
 
 
+WORK_CHIPS_DRIVER = r"""<script>(async()=>{const out={},wait=ms=>new Promise(r=>setTimeout(r,ms||50));try{
+uiSet('layout','lazy');takeSnap(JSON.parse(JSON.stringify(FAKE)));S.view='plan';S.thread=null;render(true);await wait(300);
+const bar=document.querySelector('.worksecs>.workjump'),q=document.querySelector('.planq');
+out.w=$('app').clientWidth;out.on=lazyOn();out.chips=bar?[...bar.querySelectorAll('.chip')].filter(c=>c.offsetParent).map(c=>c.textContent):[];
+if(bar&&q){const b=bar.getBoundingClientRect(),r=q.getBoundingClientRect();out.below=b.top>=r.bottom-1;out.ground=getComputedStyle(bar).backgroundColor}
+}catch(e){out.error=String(e.stack||e)}const p=document.createElement('pre');p.id='out';p.textContent=JSON.stringify(out);document.body.appendChild(p)})()</script>"""
+
+
+def test_work_chips():
+    """B1063: in lazyrunner on a wide window, the Work page shows its section chips under Find a task, on a solid ground."""
+    chrome = next(filter(None, map(shutil.which, ('chromium', 'chromium-browser', 'google-chrome'))), None)
+    if not chrome:
+        print('  (no Chromium here: the page check is skipped)')
+        return
+    import tempfile
+    import test_web_question_long as L
+    html = re.sub(r'<link rel="stylesheet" href="https[^>]*>', '', W.page_html().decode())
+    snap = json.dumps(L.snapshot()).replace('&', '&amp;').replace('"', '&quot;')
+    html = html.replace('<head>', '<head>' + L.STUB.replace('<script>', f'<script data-snap="{snap}">', 1), 1).replace('</body>', WORK_CHIPS_DRIVER + '</body>', 1)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        f = Path(tmp) / 'chips.html'
+        f.write_text(html, encoding='utf-8')
+        r = subprocess.run([chrome, '--headless', '--no-sandbox', '--disable-gpu', '--window-size=1280,900', f'--user-data-dir={tmp}/chrome',
+                            '--virtual-time-budget=10000', '--dump-dom', f.as_uri()], capture_output=True, text=True, encoding='utf-8', timeout=120)
+    m = re.search(r'<pre id="out">(.*?)</pre>', r.stdout, re.S)
+    check(m, 'B1063: Chromium runs the page', r.stderr[-800:])
+    if not m:
+        return
+    o = json.loads(m.group(1).replace('&quot;', '"').replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&'))
+    check('error' not in o, 'B1063: the page runs to its end', o.get('error'))
+    check(o.get('w', 0) >= 760 and o.get('on'), 'B1063: the window is wide and lazyrunner is on', o)
+    check('Running' in ' '.join(o.get('chips', [])) and 'Up next' in o.get('chips', []), 'B1063: the Work chips show in lazyrunner', o)
+    check(o.get('below'), 'B1063: the chips sit under Find a task', o)
+    check(o.get('ground') not in (None, 'rgba(0, 0, 0, 0)', 'transparent'), 'B1063: the chips have a solid ground', o)
+
+
 def main() -> int:
-    return report([test_concept_rows_named, test_narrow_window, test_first_letter_kept_on_decide, test_d_deletes, test_n_new_chat, test_box_kept_on_popup, test_ui_sheet_opens, test_box_kept_on_decide, test_insert_mode_kept, test_sheets_above_key_bar, test_mode_keys_on_chat, test_terminal_follows_theme, test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
+    return report([test_work_chips, test_concept_rows_named, test_narrow_window, test_first_letter_kept_on_decide, test_d_deletes, test_n_new_chat, test_box_kept_on_popup, test_ui_sheet_opens, test_box_kept_on_decide, test_insert_mode_kept, test_sheets_above_key_bar, test_mode_keys_on_chat, test_terminal_follows_theme, test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
 
 
 if __name__ == '__main__':
