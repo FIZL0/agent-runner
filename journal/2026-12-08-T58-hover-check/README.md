@@ -11,3 +11,5 @@ Seen: a pinned row's title is cut, with a gap before the pin. That issue is alre
 **Not verified**
 - The real run app page with live data (I used a fixture with the same CSS and row markup).
 - A desktop browser with a real pointer device: the media query was forced, as explained above.
+
+Also fixed: the gate failed in tests/test_config.py ("status prints the line") on main itself: watch_usage.claude_login_line used `C` imported from state at import time (None) since the C93 split. It now reads state.C when called. test_config passes.
