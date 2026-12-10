@@ -57,8 +57,8 @@ or within 10 points of a configured cap (`weekly_max`, `session_max`).
 
 What the person asks, and what you run:
 - "status?", "/run": `status` (`-n 20`). To watch slots, queue or log: the `run page:` link status prints,
-  never an `attach` line. "/since": main points in chat, no page. Else, too long to say: a page (`guide
-  output`); never tell the person to run a command or pass a flag.
+  never an `attach` line. "/since": main points in chat, no page. Else, too long to say: a page
+  (`guide output`); never tell the person to run a command or pass a flag.
 - "what needs me?": `needs`, its lines said back. "/follow", "notify me when …", "wait for X": `guide watch`.
   Project not here: `hosts`.
 - **Push what the person asked to hear, and what they would want while away**, with `notify "<line>"`
