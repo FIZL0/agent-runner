@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: branch management build split into parts (F731)
 - Fixed: Lazyrunner's sidebar key bar no longer shows J/K reorder, which does nothing there (B1064)
 - Fixed: Lazyrunner's Work page shows its section chips under Find a task (B1063)
 - Added: `hosts` records projects on other machines with their ssh host; status prints them as Projects elsewhere and the control brief checks it before searching (F726)
