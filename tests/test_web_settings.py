@@ -951,7 +951,7 @@ def test_project_file_f448b(tmp: Path) -> None:
         return
     d = json.loads(r.stdout)
     check('read only' not in d['page'] and 'Commands' in d['page'], 'Project file opens, not read only')
-    bare = [id_ for id_, h in d['rows'].items() if not re.search(r'data-f="set|data-setstep|data-setagent|data-setpart|setlock', h)]
+    bare = [id_ for id_, h in d['rows'].items() if not re.search(r'data-f="set|data-setstep|data-setagent|data-setpart|data-sizes|setlock', h)]
     eq(bare, [], 'every key has a control or a stated reason')
     asks = [id_ for id_, h in d['rows'].items() if 'data-about="setting:' not in h or 'data-setmore=' not in h]
     eq(asks, [], 'every open row has More… and Ask a chat to change it')
