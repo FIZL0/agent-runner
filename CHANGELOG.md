@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the run page and Runner Home hide every passkey part while passkeys are off (F729b)
 - Changed: Settings shows [models] sizes as Simple and Complex model dropdowns with Not set, not a raw table box (F730)
 - Changed: branch management build split into parts (F731)
 - Fixed: a Needs you item opened in place closes at a click outside it, as at Esc and Close (B1065)
