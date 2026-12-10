@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: branch management build split into parts (F731)
 - Fixed: a Needs you item opened in place closes at a click outside it, as at Esc and Close (B1065)
 - Fixed: Lazyrunner's sidebar key bar no longer shows J/K reorder, which does nothing there (B1064)
 - Fixed: Lazyrunner's Work page shows its section chips under Find a task (B1063)
