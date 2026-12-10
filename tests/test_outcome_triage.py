@@ -23,6 +23,8 @@ def test_rule():
     check(not outcome_triage.machine_checkable('tap the button on the iPhone'), 'a phone: a person')
     check(not outcome_triage.machine_checkable('run the test on the real device'), 'a device: a person')
     eq(outcome_triage.plain('Tap Save (B12) after `x` in 1a2b3c4d'), 'Tap Save after x in', 'no ids, hashes, code')
+    eq(outcome_triage.plain('the ttyd page on the phone'), 'the terminal page on the phone', 'no ttyd')
+    check(not outcome_triage.machine_checkable('the logic of the magic menu on the phone'), 'no CI in logic')
 
 
 def test_backlog():
@@ -46,7 +48,7 @@ def test_backlog():
             eq(len(added), 3, f'a check task for F1 and F5, the next try for F2; got {added}')
             check(added[0][0] == 'T' and '--after' in added[0], 'a check task after its task')
             card = outcome.card(c, outcome.HAND)
-            eq(card['checks'], ['task F5: tap Save on the iPhone', 'task B3: Try what "task B3" fixed and see that the bug is gone'],
+            eq(card['checks'], ['task F5: tap Save on the iPhone', 'task B3: Try it again and see that the bug is gone: it was never seen on the build'],
                'plain steps a person must do, no ids')
             n = len(added)
             outcome.asks(c)

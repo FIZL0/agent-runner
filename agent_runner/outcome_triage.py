@@ -18,8 +18,8 @@ import re
 import time
 
 MACHINE = re.compile(r'headless|screenshot|chromium|chrome|run shot|\bshot\b|browser|\btests?\b|test suite|\bgate\b|'
-                     r'ttyd|curl|pytest|playwright|lint|log file|\blogs?\b|grep|script|harness|ci\b', re.I)
-PERSON = re.compile(r'phone|iphone|ipad|android|device|hardware|by eye|by hand|real |watch|\btv\b|\bcar\b|printer|'
+                     r'ttyd|curl|pytest|playwright|\blint|log file|\blogs?\b|\bgrep\b|harness|\bCI\b', re.I)
+PERSON = re.compile(r'phone|iphone|ipad|android|device|hardware|by eye|by hand|real (?:device|phone|hardware)|smart ?watch|\btv\b|\bcar\b|printer|'
                     r'speaker|login|log in|sign in|person|ears?\b|listen|feel', re.I)
 
 _plan_add = None  # tests swap in a fake: argv -> the id added ('' refused)
@@ -30,11 +30,17 @@ def machine_checkable(check: str) -> bool:
     return bool(MACHINE.search(check or '')) and not PERSON.search(check or '')
 
 
+JARGON = ((r'\bttyd\b', 'terminal'), (r'\bheadless\s+', ''), (r'\bchromium\b', 'the browser'),
+          (r'\bTUI\b', 'terminal view'))
+
+
 def plain(text: str) -> str:
     """A by-hand step in plain words: no task ids in brackets, commit hashes or backticks."""
     t = re.sub(r'\s*\((?:[A-Z]+\d+\w*(?:,\s*)?)+\)', '', str(text or ''))
     t = re.sub(r'\b[0-9a-f]{7,40}\b', '', t)
     t = t.replace('`', '')
+    for word, said in JARGON:
+        t = re.sub(word, said, t, flags=re.I)
     return ' '.join(t.split()).strip(' ;,')
 
 
@@ -81,7 +87,7 @@ def settle(c, tid: str, o: dict, title: str = '') -> dict:
         o['result'] = 'fixed'  # every skipped check is queued: it worked, nothing to decide
     hand = []
     if o.get('result') == outcome.NOT_REPRODUCED:
-        hand.append(f'Try what "{title}" fixed and see that the bug is gone')
+        hand.append('Try it again and see that the bug is gone: it was never seen on the build')
         o['result'] = 'fixed'
     if o.get('result') in ('partial', 'not possible') and not outcome.follow_ups(c, tid, filed):
         idea = o.get('next') or o.get('idea') or ''
@@ -132,6 +138,9 @@ def settle_hand(c, done: set) -> None:
 def settle_backlog(c, files, done: set) -> None:
     """Each landed task's outcome file not settled yet: settled now; closed when nothing is left for a person."""
     from agent_runner import outcome
+    from agent_runner import state as S
+    if _plan_add is None and c is not S.C:
+        return  # another project's: its own runner settles it, where its plan can take the queued tasks
     settle_hand(c, done)
     for f in files:
         tid = f.stem
