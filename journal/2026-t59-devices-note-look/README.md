@@ -15,3 +15,4 @@ buttons are already styled), so I reverted it.
 `tailscale` backend: the data was stubbed, not read from this machine.
 
 Gate fix: tests/test_config.py failed on main ("status prints the line"): C93 moved the login code to watch_usage.py, which state.share never updated (not in FAMILY), so `run status` crashed with C=None. Added watch_usage to FAMILY.
+Also: tests/test_watch.py mocked watch.C, but the login line moved to watch_usage (C93); the test now mocks watch_usage.C too. Tried reading state.C at call time in watch_usage: broke the test mocks, reverted.
