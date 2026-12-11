@@ -89,7 +89,7 @@ def test_open_still(tmp: Path) -> None:
         o = json.loads(m.group(1).replace('&quot;', '"').replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&'))
         check('error' not in o, f'to its end ({width}px)', o.get('error'))
         check(any(x['card'] for x in o['marks']), f'the task card came ({width}px)', o)
-        check(o.get('min'), f'B1024: the card minimized by itself ({width}px)', o)
+        check(not o.get('min'), f'B1077: the card does not minimize itself while the chat is open ({width}px)', o)
         shown = [x['y'] for x in o['marks'] if x['y'] is not None]
         docks = [x['dk'] for x in o['marks'] if x['y'] is not None and x['t'] < 3500]
         check(shown, f'the chat\'s words show ({width}px)', o)
