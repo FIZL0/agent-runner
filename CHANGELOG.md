@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the lab stays contained: All projects, Home and project links open the lab's own made-up Home, and every action gets a fake answer instead of running (B1103)
 - Changed: outcome tests split into three files (C102)
 - Changed: the release check code of outcome.py lives in outcome_release.py (C101)
 - Fixed: the page-only stop test waits for its page, web.url and the ask to go instead of racing them (T75)
