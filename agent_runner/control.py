@@ -54,6 +54,7 @@ def control_brief(harness: bool = False) -> str:
     from agent_runner import voice  # F21: the person's wording, read fresh by every session's brief
     core = grill_fit(glossary.brief_fit(CONTROL.format(repo=ROOT.name, cmd=cmd, log=logf,
                                                        needs=cf['heading'], answer=answer), cmd, C), cmd, C)
+    core = option_tasks_place(core, notes)
     if harness:  # F406f: the system text of one on the harness loop, any length
         return voice.brief_fit(harness_fit(core, cmd), cmd, C)
     out = voice.brief_fit(core, cmd, C)
@@ -62,6 +63,17 @@ def control_brief(harness: bool = False) -> str:
         out = voice.brief_fit(core, cmd, C)
     # B98: a long voice file would push the brief past what Claude Code shows: point at its lines instead
     return out if len(out) < BRIEF_MAX else voice.brief_fit(core, cmd, C, inline=False)
+
+
+OPTION_PLACE = '`.runner/option-tasks/` of the main checkout'
+
+
+def option_tasks_place(core: str, notes: Path) -> str:
+    """B1093: the brief's option-tasks folder as this run keeps it (`[run] notes`, e.g. opentennis's
+    context/notes), not the default `.runner/`, which a project with its own notes never reads; a question about
+    another project goes there too, so it shows under this run's Needs you."""
+    where = f'`{notes.as_posix()}/option-tasks/`'
+    return core.replace(OPTION_PLACE, where + ' here, even for another project')
 
 
 def bare_commands(core: str, cmd: str) -> str:

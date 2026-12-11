@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a chat in a project with its own notes folder writes its option-tasks where the run reads them, and concept pages stay on the run page unless a claude.ai page is asked for (B1093)
 - Fixed: outcome cards show a short summary and render the task's report (bold, bullets, paragraphs) in their details (B1086)
 - Changed: checked that the by-hand card's device headings render as numbered steps (fix filed as F749) (T83)
 - Fixed: a release's merge gate no longer runs the whole test suite for a version and CHANGELOG bump (B1099)
