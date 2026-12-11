@@ -333,11 +333,25 @@ def test_entries(tmp: Path):
     eq((rc, remote(origin), state('F4'), state('F5')), (0, h5, 'pushed', 'pushed'), 'Approve all pushes both')
 
 
+def test_keys(tmp: Path):
+    print('F733e: an answer covers only the changes the page showed')
+    repo, origin = make(tmp, 'keys')
+    h4 = work(repo, 'F4')
+    eq(open_all(), ['pitch1'], 'F4 opens a pitch')
+    shown = [x['key'] for x in pitch.changes_of('pitch1', state='waiting')]
+    work(repo, 'F5')
+    open_all()
+    eq(of('F5'), 'pitch1', 'F5 joins it after the page was drawn')
+    r = run(repo, 'pitch', 'approve', 'pitch1', *shown)
+    eq(r.returncode, 0, 'approved by key: ' + r.stdout + r.stderr)
+    eq((state('F4'), state('F5'), remote(origin)), ('pushed', 'waiting', h4), 'F5 was not shown: it waits')
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         t = Path(tmp)
         return report([lambda: test_off(t), lambda: test_held(t), lambda: test_groups(t), lambda: test_order(t),
-                       lambda: test_entries(t),
+                       lambda: test_entries(t), lambda: test_keys(t),
                        lambda: test_died(t), lambda: test_moved(t), lambda: test_not_this(t), lambda: test_not_undone(t),
                        lambda: test_done(t)])
 
