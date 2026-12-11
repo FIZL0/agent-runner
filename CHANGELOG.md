@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: with an external plan, `[plan] journal` may be relative to the plan clone (or use `~`), and briefs print it from there, so journal/ can live in the plan repo (T97)
 - Fixed: a release and a finished task fixed ahead in the same files no longer wait for each other for ever (B1088)
 - Changed: split the runner.py slimming into per-suite migration tasks (C95)
 - Changed: surveyed slimming runner.py (no code change) (C91)

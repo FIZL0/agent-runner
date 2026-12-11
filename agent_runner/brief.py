@@ -227,7 +227,8 @@ def prompt_for(tid: str, n: int, slots: int, cwd: Path, branch: str, model: str 
     """
     r = C.run
     loop = harness_session(model)
-    journal = os.path.relpath(C.journal, C.root).replace(os.sep, '/') if C.journal else ''
+    journal = (os.path.relpath(C.journal, C.root) if C.journal.is_relative_to(C.root) else str(C.journal)
+               ).replace(os.sep, '/') if C.journal else ''
 
     def journal_text(t: str) -> str:
         at = (f'{journal}/{t}/notes.md (if it exists, an earlier attempt wrote it: then '
