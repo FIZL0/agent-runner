@@ -67,5 +67,6 @@ What it shows: one recognizer, no retry, no cancel, no lost touch; it started at
 - [ ] **T91** (follow-up, low) Run the check F751 (Run page, Needs you card: pressing a card for details should open its Why it waits section already expanded, not collapsed behind a second press) skipped: screenshot of an open card with real agent words. Check: screenshot of an open card with real agent words | files: agent_runner/page/070-plan.js, tests/test_ui_model_need.py | after: F751
 - [ ] **T92** (follow-up, low) Run the check F762 (Tools page: show a tool page that is in use) skipped: screenshot of a card in the in-use state. Check: screenshot of a card in the in-use state | after: F762
 - [ ] **C103** (follow-up, low) Migrate remaining R.X uses (runner as R) in tests (~70 suites, e.g. test_control, test_ci_fail, test_auto_release_starved) to the real modules | files: tests/**
+- [ ] **T93** (follow-up, low) Run the check F732a (Lanes: the run loop runs each lane's queue and slot_prep starts a lane task's worktree from its lane branch) skipped: a live run with a lane task through an agent session. Check: a live run with a lane task through an agent session | files: agent_runner/loop.py, agent_runner/slot_prep.py, tests/test_lanes_loop.py | after: F732a
 
 ### Parked
