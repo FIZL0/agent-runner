@@ -233,9 +233,33 @@ def test_tick() -> None:
     eq((run.slots, sorted(run.free_at)), (3, [1, 2, 3]), 'slots 2 and 3 are open')
 
 
+def test_slots_kept() -> None:
+    print('B1111: slots N on a run that is up is saved to runner.local.toml; the next run starts with it')
+    d, run = run_of('[run]\nslots = 5\n')
+    L.SLOTS = 5
+    L.KEYS.append('slots 3')
+    L.take_keys()
+    eq(L.SLOTS, 3, 'the run that is up has 3')
+    local = d / 'runner.local.toml'
+    check(local.exists() and 'slots = 3' in local.read_text(), 'runner.local.toml holds slots = 3', LOGS)
+    L.KEYS.append('-')
+    L.take_keys()
+    check('slots = 2' in local.read_text(), 'and - saves 2', LOGS)
+    config._cfg.cache_clear()  # a new run reads the files afresh
+    state_m.init(d)  # a new run on the same project
+    eq(S.C.run['slots'], 2, 'a new run starts with 2 while runner.toml says 5')
+    L.ONCE[0] = True
+    try:
+        L.KEYS.append('slots 4')
+        L.take_keys()
+        check('slots = 2' in local.read_text(), 'a run once saves nothing', LOGS)
+    finally:
+        L.ONCE[0] = False
+
+
 if __name__ == '__main__':
     for m in list(sys.modules.values()):
         if getattr(m, '__name__', '').startswith('agent_runner.') and hasattr(m, 'log') and callable(m.log):
             m.log = lambda msg, *a, **k: LOGS.append(msg)
     raise SystemExit(report([test_takes_changes, test_comments_only, test_bad_kept, test_next_run, test_running_keep,
-                             test_remote_and_silent, test_tick]))
+                             test_remote_and_silent, test_tick, test_slots_kept]))
