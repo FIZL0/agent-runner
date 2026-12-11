@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: T90 the live check of the branch notice waits on F773, which draws it on a branch tab (T90)
 ## 0.123.0 (2026-12-11)
 
 - Added: test_map picks the test suites a change needs from the files it changes (F767b)
