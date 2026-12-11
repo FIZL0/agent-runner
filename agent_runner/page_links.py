@@ -26,7 +26,18 @@ def labelled(urls: list[str]) -> list[dict]:
 
 
 def links() -> dict:
-    """{'ok', 'links': [{'label', 'url'}]}: the addresses `status` prints for this run's page; [] when none is known."""
+    """{'ok', 'links': [{'label', 'url'}], 'launches': [...]}: the addresses `status` prints for this run's page
+    ([] when none is known), and F771's launch commands."""
+    got = _links()
+    try:
+        from agent_runner.web_tools import launches
+        got['launches'] = launches()
+    except Exception:  # noqa: BLE001 - no launch list rather than a broken page
+        got['launches'] = []
+    return got
+
+
+def _links() -> dict:
     try:
         from agent_runner.web_urls import own_links, shown_links, site_urls, url_file
         us = url_file().read_text(encoding='utf-8').split()

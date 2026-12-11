@@ -32,7 +32,7 @@ check([g['url'] for g in got] == LINKS, 'each once, in order', got)
 check([g['label'] for g in got] == ['From anywhere (Tailscale, https)', 'On the local network', 'On this machine'],
       'labels', got)
 with mock.patch('agent_runner.web_urls.url_file', side_effect=OSError):
-    check(PL.links() == {'ok': True, 'links': []}, 'no web.url: no links, no error')
+    check(PL.links()['links'] == [], 'no web.url: no links, no error')
 tools = (PAGE / '130-tools.js').read_text(encoding='utf-8')
 part = (PAGE / '131-tools-links.js').read_text(encoding='utf-8')
 check('${linksHTML()}' in tools, 'Tools page draws the Links')
@@ -50,7 +50,9 @@ def shots() -> None:
     out.mkdir(parents=True, exist_ok=True)
     page = {'ok': True, 'tools': [], 'aliases': [], 'secure': True, 'https': '', 'windows': False, 'stored': '',
             'logins': [], 'terminals': 0}
-    with mock.patch.object(PL, 'links', lambda: {'ok': True, 'links': PL.labelled(LINKS)}), \
+    with mock.patch.object(PL, 'links', lambda: {'ok': True, 'links': PL.labelled(LINKS),
+                                                 'launches': [{'label': 'Released version (installed)', 'cmd': 'agent-runner'},
+                                                              {'label': 'Work in progress: task/F771', 'cmd': '/home/me/runs/agent-runner/s1/run'}]}), \
             mock.patch('agent_runner.devices.page', lambda *a, **k: page):
         srv, _ = lab.serve(port=0)
         try:

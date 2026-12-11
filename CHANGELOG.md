@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Tools page Launch section: copyable commands to start the released version, the main checkout, or a task branch's build (F771)
 - Changed: T86 recorded that the scrolled-back copy check needs a session not shown whole (T86)
 - Added: concept page for making the lab usable in every project (K54)
 - Changed: checked test_stop_now's hung case under full CPU load; it holds (T80)

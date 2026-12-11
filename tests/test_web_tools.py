@@ -45,4 +45,19 @@ f.toolClick({dataset: {tool: 'fold', name: 'tp'}}).then(() => { out.open = f.too
     ok('LONGNOTE' in o['used'] and 'Test connection' in o['used'], 'used device: whole card')
     ok('LONGNOTE' not in o['shut'] and 'not used here' in o['shut'] and 'data-tooluse' in o['shut'] and 'Test connection' not in o['shut'], 'unused device: one row')
     ok('LONGNOTE' in o['open'] and 'Test connection' in o['open'], 'unused device pressed: whole card')
+# F771: Launch commands
+trees = [('/r/main', 'main'), ('/w/s1', 'task/F1'), ('/w/fix', ''), ('/w/my dir', 'wip/x')]
+ls = W.launches('/r/main', trees)
+cmds = [x['cmd'] for x in ls]
+ok(cmds[0] == 'agent-runner' and 'upgrade' in cmds[1], 'released and upgraded versions first')
+ok('/r/main/run' in cmds and '/w/s1/run' in cmds and "'/w/my dir/run'" in cmds, 'main checkout and task worktrees, quoted')
+ok('/w/fix/run' not in cmds, 'a detached worktree is no launch')
+ok(any(x['label'].endswith('task/F1') for x in ls), 'a worktree is named by its branch')
+ok(len([c for c in W.launches('/r/main', [('/r/main', 'main')] + [(f'/w/{i}', f'task/X{i}') for i in range(20)])
+        if c['cmd'].startswith('/w/')]) == 8, 'at most 8 worktrees')
+real = W.launches()
+ok(any(x['cmd'].endswith("/run") for x in real), 'this repo: a ./run launch')
+ok(__import__('os').access(Path(__file__).resolve().parent.parent / 'run', __import__('os').X_OK), './run is executable')
+part = (Path(__file__).resolve().parent.parent / 'agent_runner/page/131-tools-links.js').read_text()
+ok('launchHTML()' in part and 'data-plinkcopy="l${i}"' in part and '>Launch<' in part, 'page draws Launch with Copy')
 sys.exit(1 if bad else 0)
