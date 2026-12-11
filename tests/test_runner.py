@@ -4332,6 +4332,8 @@ def test_research_findings_only(repo: Path):
     before = (repo / rel).read_text(encoding='utf-8')
     saved_kinds = R.C.raw['plan'].get('kinds')
     R.C.run['repair_merges'] = False
+    from agent_runner import research_queue as RQ
+    saved_asks, RQ.asks = RQ.asks, lambda: True  # F744: the card, as with [run] approve on
     try:
         check(plan_concepts.research('R4', P.KINDS) and not plan_concepts.research('F4', P.KINDS) and not plan_concepts.research('K4', P.KINDS),
               'R is research by its meaning in KINDS; F and K are not')
@@ -4461,6 +4463,7 @@ def test_research_findings_only(repo: Path):
         eq(R.merge('R9', 'main'), None, 'a kind that is not research merges code as before')
     finally:
         R.C.run['repair_merges'] = True
+        RQ.asks = saved_asks
         if saved_kinds is None:
             R.C.raw['plan'].pop('kinds', None)
         else:
