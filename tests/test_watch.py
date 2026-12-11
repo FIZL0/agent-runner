@@ -116,7 +116,8 @@ def test_claude_login() -> None:
         eq(W.claude_login(now), '', 'an apiKeyHelper')
         (Path(d) / 'settings.json').unlink()
 
-        with mock.patch.object(W.time, 'time', lambda: now):
+        with mock.patch.object(W.time, 'time', lambda: now), \
+                mock.patch('agent_runner.state.C', mock.Mock(run={'agent': 'claude'}, root=Path(d), notes=lambda n='': Path(d) / n)):  # watch_usage reads state.C
             line = W.claude_login_line()
             eq(line, 'Claude login has expired: log in again (claude auth login)', 'the line names the command')
             with mock.patch.object(U, 'no_settings', lambda **kw: ''), \

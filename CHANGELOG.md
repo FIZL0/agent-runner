@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: run status no longer crashes reading the Claude login; checked an old chat re-opened on the run page stays still at phone size (T49)
 - Changed: with an external plan, `[plan] journal` may be relative to the plan clone (or use `~`), and briefs print it from there, so journal/ can live in the plan repo (T97)
 - Fixed: the off-project run page no longer errors on the Claude login line (config not shared into watch_usage) (T57)
 - Fixed: a release and a finished task fixed ahead in the same files no longer wait for each other for ever (B1088)
