@@ -9,7 +9,8 @@ SAFE_SHELL = ('Change files with your file-editing tool, never with `sed -i`, `p
               'to decode, and in an unattended session nobody is there, so it is refused and the minutes are lost. '
               'Delete only paths you name in full (never `rm -rf` on a variable or a glob), and never `git reset '
               '--hard`, `git clean`, `git checkout -- .`, `git stash` or `git push --force`: they destroy work you '
-              'cannot get back.')
+              'cannot get back. Use absolute paths and no shell variables (`rm $S/x` stops on a "dangerous rm" '
+              'prompt nobody answers), and put this rule in every subagent (Task tool) prompt you write.')
 
 # B880: control sessions (and the concepts they write) hit the same safety prompt, with nobody to answer it.
 CONTROL_SHELL = ('**Shell commands:** edit files with the edit/write tools, never a python or sed heredoc; one plain '
