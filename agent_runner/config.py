@@ -106,7 +106,8 @@ DEFAULTS: dict = {
     },
     'run': {
         'mode': 'careful',      # a preset over other keys; one set by hand still wins. rapid: review_min_lines =
-                                # 200, `done` runs affected_tests (when set), [models] sizes simple = "sonnet";
+                                # 200, `done` runs no tests (done_test = "true" unless done_test or affected_tests
+                                # is set; a merge still runs `test`), [models] sizes simple = "sonnet";
                                 # careful: the defaults; production: review_min_lines = 0, test_since off, approve on
         'test': '',             # the gate: `done` and every merge run it; empty means no gate
         'test_since': '',       # a merge's gate on what changed since {base} (a commit that passed the gate);
@@ -968,6 +969,7 @@ MODES = {  # F665: [run] mode, a preset over these keys; a key set by hand wins
     'careful': {},
     'production': {'review_min_lines': 0, 'test_since': '', 'approve': True},
 }
+RAPID_DONE_TEST = 'true'  # F743: rapid's done_test, a command that passes at once (unless done_test or affected_tests is set)
 
 
 def apply_mode(raw: dict, supplied: dict, given_models: dict) -> dict:
@@ -977,6 +979,8 @@ def apply_mode(raw: dict, supplied: dict, given_models: dict) -> dict:
     for k, v in MODES[mode].items():
         if k not in supplied:
             raw['run'][k] = v
+    if mode == 'rapid' and not ({'done_test', 'affected_tests'} & set(supplied)):
+        raw['run']['done_test'] = RAPID_DONE_TEST  # F743: `done` runs no tests of its own; every merge still runs `test`
     sizes = given_models.get('sizes', {})
     if mode == 'rapid' and isinstance(sizes, dict) and 'simple' not in sizes:
         given_models = {**given_models, 'sizes': {**sizes, 'simple': 'sonnet'}}
