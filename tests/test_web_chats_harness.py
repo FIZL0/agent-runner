@@ -167,12 +167,12 @@ def test_decide(page: Page) -> None:
     sid = sid_of(chat)
     page.act('chat_to', text='x\n\nDECIDE: Which look? [Full (recommended) / Small]', to=chat)
     check(answered(sid, 'DECIDE: Which look?'), 'the chat ends on a question')
-    check(U.chat_state(int(chat[1:]), sid)['needs_reply'], 'its row needs a reply')
+    check(not U.chat_state(int(chat[1:]), sid)['needs_reply'], 'B1094: a DECIDE line with no option-tasks file sets no badge')
     page.rests(chat)
     got = K.close_controls(branch='main', force=True, now=time.time() + 200000)
     check(all(g[0] != int(chat[1:]) for g in got), 'F706: idle past every idle time, it is not closed', got)
     check('Which look' not in K.C.todo.read_text(encoding='utf-8'), 'nor filed: it waits on the person in the chat')
-    check(U.chat_state(int(chat[1:]), sid)['needs_reply'], 'its row still needs a reply')
+    check(not U.chat_state(int(chat[1:]), sid)['needs_reply'], 'B1094: still no badge')
 
 
 def test_about(page: Page) -> None:

@@ -261,7 +261,7 @@ def test_chat_rows_f128(tmp: Path) -> None:
             mock.patch.object(K, 'control_live', lambda n: n in (2, 3, 4, 5)):
         rows = {r['name']: r for r in U.control_rows({2: 'two', 3: 'three', 4: 'four', 5: 'five'})}
         eq([(rows[n]['last'], rows[n]['needs_reply']) for n in ('c2', 'c3', 'c4')],
-           [('claude', True), ('claude', False), ('person', False)], 'who spoke last; an open question needs a reply')
+           [('claude', False), ('claude', False), ('person', False)], 'who spoke last; B1094: a question in prose needs no reply')
         eq(rows['c3']['at'] - rows['c2']['at'], 300, 'the last activity, in seconds')
         eq((rows['c5']['title'], rows['c5']['renamed'], rows['c3']['title']), ('Mine', True, 'three'),
            "a chat the person renamed shows their name; another keeps the runner's")
