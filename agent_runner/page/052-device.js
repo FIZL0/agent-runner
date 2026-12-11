@@ -88,7 +88,7 @@ async function devSideLoad(id){
   const turn=++DS.turn;let d=null;
   try{d=await (await fetch(tq(HB+'dev/'+encodeURIComponent(id)+'/projects'))).json()}catch(e){}
   if(turn!==DS.turn||DS.id!==id)return;
-  DS.list=d&&d.ok?d.projects||[]:[];DS.machine=d&&d.machine||'';render();
+  DS.list=d&&d.ok?d.projects||[]:[];DS.machine=d&&d.machine||'';DS.home=d&&d.home||'';DS.t=d&&d.t||'';render();  // B1089: where its rows open
 }
 function devSide(){
   const id=devOn();if(!id||id==='local'||!HB){DS.id='';return null}
