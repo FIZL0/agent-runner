@@ -2168,9 +2168,12 @@ fallback = []             # '<provider>:<model>' to go on with when a provider h
 tiers = {}                # [models.tiers.<provider>]: what opus, sonnet and haiku mean there, over the built-in ones; see Model providers
 
 [run]
-mode = "careful"          # a preset: "rapid" (review_min_lines 200, [models] sizes simple = "sonnet", `done` runs no tests:
-                          # done_test = "true" unless done_test or affected_tests is set; every merge still runs test), "careful" (these
-                          # defaults) or "production" (review_min_lines 0, test_since off, approve on); keys set here win
+mode = "normal"           # a ladder of presets; keys set here win. "normal" (the default): `done` runs no tests (done_test =
+                          # "true" unless done_test or affected_tests is set), every merge runs test; "rapid": as normal, plus
+                          # review_min_lines 200, [models] sizes simple = "sonnet", a merge runs test_since when set; "careful":
+                          # `done` runs the task's own tests (affected_tests, else test) and every merge the whole test;
+                          # "production": as careful, plus review_min_lines 0, test_since off, approve on
+stall = 1200              # seconds a session may sit quiet (and its running tool use no CPU, start no process) before it is stalled
 test = ""                 # the gate, run by `done` and on every merge, e.g. "make test"
 test_since = ""           # a merge's gate on what changed since {base}, e.g. "make test-since REV={base}"
 affected_tests = ""       # what `done` runs in place of `test`, given the changed files: {files} in it is replaced by them (shell-quoted), else they are appended; also in $AGENT_RUNNER_CHANGED, one per line; not run with no changed files; done_test wins when both are set; a merge still runs the full `test`; "" = off

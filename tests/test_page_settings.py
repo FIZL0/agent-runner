@@ -66,9 +66,9 @@ def test_tab(tmp: Path) -> None:
                 b = o['before']
                 check('data-k="sett:behaviour"' in b, 'the Behaviour section is drawn')
                 eq(re.search(r'data-k="sett:([a-z]+)"', b)[1], 'behaviour', 'Behaviour comes first')
-                for m in ('rapid', 'careful', 'production'):
+                for m in ('rapid', 'normal', 'careful', 'production'):
                     check(f'data-setmode="{m}"' in b, f'the picker offers {m}')
-                check('class="btn pri" data-setmode="careful" aria-pressed="true"' in b, 'careful is picked by default')
+                check('class="btn pri" data-setmode="normal" aria-pressed="true"' in b, 'F754 normal is picked by default')
                 sec = b[b.index('sett:behaviour'):]
                 for k in ('run.review_min_lines', 'run.test', 'run.approve'):
                     check(f'data-k="set:{k}"' in sec, f'Behaviour lists {k}')

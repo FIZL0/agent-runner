@@ -521,7 +521,19 @@ def test_modes_f665(tmp: Path) -> None:
         return CF.Config(repo)
     c = mode('[run]\ntest_since = "x {base}"\n')
     eq((c.run['mode'], c.run['review_min_lines'], c.run['test_since'], c.run['approve'], c.sizes),
-       ('careful', 50, 'x {base}', False, {}), 'careful: the defaults')
+       ('normal', 50, 'x {base}', False, {}), 'F754 normal is the default')
+    c = mode('[run]\ntest = "make test"\n')
+    eq((c.run['mode'], c.run['done_test'], c.run['test'], c.run['test_since'], c.run['review_min_lines'], c.sizes),
+       ('normal', 'true', 'make test', '', 50, {}), 'F754 normal: done runs no tests, every merge runs the whole test')
+    c = mode('[run]\nmode = "careful"\ntest = "make test"\naffected_tests = "t {files}"\n')
+    eq((c.run['mode'], c.run['done_test'], c.run['affected_tests'], c.run['review_min_lines'], c.run['approve']),
+       ('careful', '', 't {files}', 50, False), 'F754 careful set by hand stays careful: done runs the task\'s tests')
+    c = mode('[run]\nmode = "rapid"\ntest_since = "x {base}"\n')
+    eq((c.run['done_test'], c.run['test_since'], c.run['review_min_lines'], c.sizes),
+       ('true', 'x {base}', 200, {'simple': 'sonnet'}), 'F754 rapid: as normal, a merge runs test_since')
+    c = mode('[run]\nmode = "production"\naffected_tests = "t {files}"\ntest_since = ""\n')
+    eq((c.run['done_test'], c.run['test_since'], c.run['review_min_lines'], c.run['approve']),
+       ('', '', 0, True), 'F754 production: as careful, every change reviewed, test_since off, approve on')
     c = mode('[run]\nmode = "rapid"\n')
     eq((c.run['review_min_lines'], c.sizes, c.run['approve']), (200, {'simple': 'sonnet'}, False), 'rapid')
     c = mode('[run]\nmode = "production"\ntest_since = "x {base}"\n')
@@ -544,7 +556,7 @@ def test_modes_f665(tmp: Path) -> None:
     c = mode('[run]\nmode = "careful"\n')
     eq(c.run['done_test'], '', 'F743 careful: done runs the gate')
     c = mode('[run]\nmode = "fast"\n')
-    eq(c.run['mode'], 'careful', 'an unknown (or pre-0.32 old) mode is ignored')
+    eq(c.run['mode'], 'normal', 'an unknown (or pre-0.32 old) mode is ignored')
     check(any('[run] mode' in w for w in c.warnings), 'and the run log says so', c.warnings)
 
 

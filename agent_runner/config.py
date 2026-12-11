@@ -105,10 +105,12 @@ DEFAULTS: dict = {
                                 # session and named in every brief; false = off: no file written, briefs skip it
     },
     'run': {
-        'mode': 'careful',      # a preset over other keys; one set by hand still wins. rapid: review_min_lines =
-                                # 200, `done` runs no tests (done_test = "true" unless done_test or affected_tests
-                                # is set; a merge still runs `test`), [models] sizes simple = "sonnet";
-                                # careful: the defaults; production: review_min_lines = 0, test_since off, approve on
+        'mode': 'normal',       # a preset ladder over other keys; one set by hand still wins. normal: `done` runs
+                                # no tests (done_test = "true" unless done_test or affected_tests is set), every
+                                # merge runs `test`; rapid: as normal, plus review_min_lines = 200, [models] sizes
+                                # simple = "sonnet" (a merge runs test_since when set); careful: `done` runs the
+                                # task's tests (affected_tests, else `test`); production: as careful, plus
+                                # review_min_lines = 0, test_since off, approve on
         'test': '',             # the gate: `done` and every merge run it; empty means no gate
         'test_since': '',       # a merge's gate on what changed since {base} (a commit that passed the gate);
                                 # '' = the whole `test` every time
@@ -949,7 +951,7 @@ def migrate(raw: dict, where: str) -> list[str]:
     said = []
     tables = {**DEFAULTS, **{t: {} for t, _ in (*REMOVED, *MOVED) if t not in DEFAULTS}}
     if isinstance(raw.get('run'), dict) and raw['run'].get('mode', 'careful') not in MODES:
-        said.append(f"{where}: [run] mode is ignored: {raw['run']['mode']!r} is not a preset; it is 'rapid', 'careful' or 'production' (F665)")
+        said.append(f"{where}: [run] mode is ignored: {raw['run']['mode']!r} is not a preset; it is 'rapid', 'normal', 'careful' or 'production' (F665)")
     for t, keys in tables.items():
         for k in raw.get(t, {}) if isinstance(raw.get(t), dict) else ():
             if k in keys:
@@ -970,22 +972,24 @@ def _load(f: Path) -> dict:
     return raw['agent-runner'] if isinstance(raw.get('agent-runner'), dict) else raw
 
 
-MODES = {  # F665: [run] mode, a preset over these keys; a key set by hand wins
-    'rapid': {'review_min_lines': 200},
+MODES = {  # F665, F754: [run] mode, a ladder of presets over these keys; a key set by hand wins
+    'rapid': {'review_min_lines': 200},  # and normal's done_test, [models] sizes simple = "sonnet"
+    'normal': {},  # done_test = RAPID_DONE_TEST (see apply_mode): `done` runs no tests, every merge runs `test`
     'careful': {},
     'production': {'review_min_lines': 0, 'test_since': '', 'approve': True},
 }
-RAPID_DONE_TEST = 'true'  # F743: rapid's done_test, a command that passes at once (unless done_test or affected_tests is set)
+DEFAULT_MODE = 'normal'  # F754
+RAPID_DONE_TEST = 'true'  # F743: rapid's and normal's done_test, a command that passes at once (unless done_test or affected_tests is set)
 
 
 def apply_mode(raw: dict, supplied: dict, given_models: dict) -> dict:
     """F665: lay `[run] mode`'s preset over `raw['run']` where `supplied` (the files' [run]) does not set the key;
     returns the [models] the files give, with rapid's `sizes` added when they set none."""
-    mode = raw['run'].get('mode', 'careful')  # `migrate` and `move_keys` already dropped a value not in MODES
+    mode = raw['run'].get('mode', DEFAULT_MODE)  # `migrate` and `move_keys` already dropped a value not in MODES
     for k, v in MODES[mode].items():
         if k not in supplied:
             raw['run'][k] = v
-    if mode == 'rapid' and not ({'done_test', 'affected_tests'} & set(supplied)):
+    if mode in ('rapid', 'normal') and not ({'done_test', 'affected_tests'} & set(supplied)):
         raw['run']['done_test'] = RAPID_DONE_TEST  # F743: `done` runs no tests of its own; every merge still runs `test`
     sizes = given_models.get('sizes', {})
     if mode == 'rapid' and isinstance(sizes, dict) and 'simple' not in sizes:
