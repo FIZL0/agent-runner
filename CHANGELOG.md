@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: outcome tests split into three files (C102)
 - Changed: the release check code of outcome.py lives in outcome_release.py (C101)
 - Fixed: the page-only stop test waits for its page, web.url and the ask to go instead of racing them (T75)
 - Fixed: a chat's badge shows only while its question waits under Needs you, not from its last message's words (B1094)
