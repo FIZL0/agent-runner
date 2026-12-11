@@ -59,7 +59,7 @@ shared = W.mul(ua_d, W.point_of(as_pub))[0].to_bytes(32, 'big')
 ikm = W._hmac(W._hmac(b'a' * 16, shared), b'WebPush: info\0' + ua_pub + as_pub + b'\1')
 prk = W._hmac(salt, ikm)
 plain = W.gcm_decrypt(W._hmac(prk, b'Content-Encoding: aes128gcm\0\1')[:16], W._hmac(prk, b'Content-Encoding: nonce\0\1')[:12], ct)
-eq(json.loads(plain[:-1]), {'title': 'proj', 'body': 'Decide the colour', 'hash': 'need-B2'}, 'its line and its item')
+eq(json.loads(plain[:-1]), {'title': 'proj', 'body': 'Decide the colour', 'hash': 'need-B2', 'need': 'B2'}, 'its line and its item')
 eq(p.notice(snap2), 0, 'the same need again: no push')
 
 p.seen(True)
@@ -124,5 +124,55 @@ check(got == 1 and len(sent) == 1 and said == 'Sent to 1 device.', 'one push sen
 from agent_runner.guide_control import CONTROL_TOPICS  # noqa: E402
 w = CONTROL_TOPICS['watch']
 check('notify "<line>"' in w and 'PushNotification' not in w, 'guide watch names run notify', w)
+
+# F765: Runner Home's push names the project and the item; a tap opens p/KEY/#need-ID, and the page opens that item
+codes.clear()
+sent.clear()
+got_payloads = []
+hp = W.Pusher(tmp / 'home.json', lambda ep, h, d: (got_payloads.append(1), 201)[1], 'home')
+hp.subscribe(sub)
+hp.send = lambda pl: (got_payloads.append(pl), 1)[1]
+W.notice_projects(hp, {'demo': {'project': 'Demo', 'needs': []}})
+eq(W.notice_projects(hp, {'demo': {'project': 'Demo', 'needs': [{'id': 'F7', 'ask': 'Pick one'}]}}), 1, 'home: one push')
+eq(got_payloads[-1], {'title': 'Demo', 'body': 'Pick one', 'hash': 'need-F7', 'need': 'F7', 'project': 'demo',
+                      'url': 'p/demo/'}, 'home push carries project and item')
+import shutil, subprocess  # noqa: E402
+node = shutil.which('node')
+if node:
+    logic = (Path(__file__).resolve().parent.parent / 'agent_runner/page/030-shared.logic.js').read_text()
+    import re as _re  # noqa: E402
+    vo = _re.search(r"^const viewOf=.*$", logic, _re.M).group(0)
+    po = _re.search(r"^function placeOf\(.*?^}$", logic, _re.M | _re.S).group(0)
+    js = ("const NAV=[['home'],['needs'],['plan']];const isNew=()=>false,ctxKey=()=>'';" + vo + po + W.SW_JS.replace(
+        'self.addEventListener', 'L') + r"""
+var opened=[],navd=[];
+""")
+    harness = r"""
+const H={};function L(n,f){H[n]=f}
+const self={registration:{scope:'https://h/',showNotification:(t,o)=>shown.push([t,o])},location:{search:'?t=T'}};
+const shown=[];
+async function go(cs){let w;const clients={matchAll:async()=>cs,openWindow:async u=>{opened.push(u)}};
+  globalThis.clients=clients;H.notificationclick({notification:{close(){},data:{hash:'need-F7',url:'p/demo/'}},waitUntil:p=>w=p});await w}
+"""
+    run_js = harness.replace('const H={};', 'const H={};var opened=[],navd=[];') + js.replace('var opened=[],navd=[];', '') + r"""
+(async()=>{
+  await go([]);
+  await go([{url:'https://h/p/other/',navigate:async u=>{navd.push(u)},focus(){}}]);
+  H.push({data:{json:()=>({title:'Demo',body:'x',hash:'need-F7',url:'p/demo/'})},waitUntil(){}});
+  const u=new URL(opened[0]);
+  console.log(JSON.stringify({opened,navd,tag:shown[0][1].tag,place:placeOf('',u.hash,true)}));
+})();
+"""
+    out = subprocess.run([node, '-e', run_js], capture_output=True, text=True, timeout=60)
+    try:
+        r = json.loads(out.stdout)
+    except ValueError:
+        r = {}
+    eq(r.get('opened'), ['https://h/p/demo/?t=T#need-F7'], 'app closed: a tap opens the project page at its item')
+    eq(r.get('navd'), ['https://h/p/demo/?t=T#need-F7'], 'app on another project: it goes to this one')
+    eq(r.get('tag'), 'p/demo/need-F7', 'the same item in two projects: two notifications')
+    eq(r.get('place'), {'v': 'needs', 't': '', 'link': True, 'need': 'F7'}, 'the page opens that Needs you item ' + out.stderr[:300])
+else:
+    print('node missing: the service worker and page checks are skipped')
 
 raise SystemExit(report([]))
