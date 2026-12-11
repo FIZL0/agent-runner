@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: Work tab on a phone lists Up next with the other sections, and each chip scrolls to its section (B1091)
 - Fixed: a chat's Tasks card no longer folds itself while the chat is open on its first visit, moving the session; it comes back folded (B1077)
 - Changed: changes waiting for approval go by a short title the agent writes, without the pitch number, with the diff folded per file (F734)
 - Added: approving by the keys a page showed leaves changes that landed later waiting (F733e)

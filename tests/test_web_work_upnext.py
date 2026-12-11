@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """B1036: the Work page on a wide screen shows Up next under Running now (waiting tasks with what they wait on), and
-'Nothing queued' when the queue is empty; on a phone one section shows at a time, as before.
+'Nothing queued' when the queue is empty; B1091: on a phone every section stands in the list.
 
     python3 tests/test_web_work_upnext.py    (the real page in headless Chromium; skipped without it)
 """
@@ -106,7 +106,7 @@ def test_wide(tmp: Path) -> None:
     o = page(tmp, snap_with([]), 1280, 'empty')
     check(o['up'] and 'Nothing queued' in o['text'], "an empty queue shows 'Nothing queued'", o)
     o = page(tmp, snap_with(waiting), 390, 'phone')
-    check(o['now'] and not o['up'], 'on a phone one section shows at a time, as before', o)
+    check(o['now'] and o['up'], 'B1091: on a phone Running now and Up next both stand in the list', o)
 
 
 def test_phone_chips(tmp: Path) -> None:
