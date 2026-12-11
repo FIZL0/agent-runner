@@ -5,6 +5,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Fixed: test_stop_now's hung-run check no longer fails under load (cut-task line, stop waits) (T72)
+- Fixed: a concept page whose script sets its pictures' names shows them in the run page's copy (B1084)
+- Fixed: stop --force names the running tasks it cut even when the run hung before writing its state (T56)
 ## 0.120.0 (2026-12-11)
 
 - Fixed: a chat's question card about a concept leaves Needs you once the concept is approved (B1085)
