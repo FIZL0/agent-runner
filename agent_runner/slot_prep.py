@@ -170,14 +170,14 @@ def lane_base(name: str, base: str) -> str:
     """F732a: the start of task branch `name` (task/ID): its lane's branch (lane/NAME, made from `base` when
     missing) when `base` is a branch whose plan has the task targeting a lane; else `base` as is (a commit, an
     asked/ or waiting/ branch, a lane already, or a task for the main branch)."""
-    from agent_runner import lanes, plan as P
+    from agent_runner import branch_queue as lanes, plan as P
     tid = name.removeprefix('task/')
     if name == tid or lanes.name_of(base) or base.startswith(('asked/', 'waiting/', 'task/', 'wip/')) or \
             S.git('show-ref', '-q', '--verify', 'refs/heads/' + base).returncode:
         return base
     try:
         ls = S.plan_text(base)
-        lane = lanes.lane_of(next((ls[i] for _, _, t, _, i in P.iter_tasks(ls) if t == tid), ''))
+        lane = lanes.branch_of(next((ls[i] for _, _, t, _, i in P.iter_tasks(ls) if t == tid), ''))
         if not lane:
             return base
         b = lanes.create(S.ROOT, lane, base)

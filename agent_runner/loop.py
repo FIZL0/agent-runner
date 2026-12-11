@@ -718,7 +718,7 @@ def lane_pick(running: dict, tried: set, branch: str, claim: bool = False):
     """F732a: when the main queue gives nothing, the next task of each lane's queue (as `branch`'s plan lists
     them), picked with the lane's own branch (`sched.pick(..., 'lane/NAME')`). A lane with no branch yet is made
     from `branch` first, so its plan copy holds the task. None from a run that is itself on a lane."""
-    from agent_runner import lanes
+    from agent_runner import branch_queue as lanes
     if lanes.name_of(branch):
         return None
     for name in sorted(n for n in lanes.queues(plan_text(branch)) if n):
