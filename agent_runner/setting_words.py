@@ -45,7 +45,7 @@ _GROUP_OF: dict[str, str] = {k: g for g, ks in (
                'models.tiers models.local'),
     ('chats', 'run.remote run.remote_slots run.silent run.control run.control_idle ui.chat_quiet run.grill '
               'run.questionnaires run.voice_learn'),
-    ('inbox', 'run.ci_watch run.issues_watch run.issues_trust run.linear_watch run.todo_watch run.todo_watch_trust run.needs_order run.needs_digest'),
+    ('inbox', 'run.ci_watch run.issues_watch run.issues_trust run.issues_reply run.linear_watch run.todo_watch run.todo_watch_trust run.needs_order run.needs_digest'),
     ('look', 'run.web run.web_port run.web_open run.web_https ui.trusted_networks ui.theme run.auto_upgrade run.install_skill '
              'run.agent run.engine'),
     ('upkeep', 'run.slot_max_gb run.min_free_gb run.main_clean run.proc_max_gb run.min_free_mem_gb run.sparse run.sparse_always '
@@ -105,6 +105,7 @@ HINTS: dict[str, str] = {
     'run.ci_watch': 'Failed checks become bugs',
     'run.issues_watch': 'New issues become tasks',
     'run.issues_trust': 'Check first or do',
+    'run.issues_reply': 'Post or ask first',
     'run.linear_watch': 'Linear issues become tasks',
     'run.todo_watch': 'TODO comments become tasks',
     'run.todo_watch_trust': 'How a comment is taken',
@@ -170,6 +171,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'run.todo_watch': ('work', 'Take TODO comments', 'Each new TODO(agent): comment in the code becomes a task. Off: comments stay in the code.'),
     'run.todo_watch_trust': ('work', 'Trust TODO comments', 'How a TODO comment is taken: trust does it as written, skeptical checks it first, approve waits for your approval first.'),
     'run.linear_watch': ('work', 'Take Linear issues', 'Each new open issue of this Linear team becomes a task, answered when it lands. Off: issues stay in Linear.'),
+    'run.issues_reply': ('landing', 'Answer issues by itself', 'Auto: when a task closes, its issue gets a comment at once. Ask: you see the comment first and approve, change or skip it.'),
     'run.issues_trust': ('landing', 'Trust what an issue says', 'Check first: the agent confirms it in the code. Do as written: it is done as asked and the issue closed.'),
     'models.provider': ('models', 'Provider', "Where your models run. Opus, sonnet and haiku become its matching models. A model set as provider:model keeps its own."),
     'models.control': ('models', 'Chat model', 'The model your chats run on. A stronger one answers better and uses more of your limit.'),
@@ -297,7 +299,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
 _HOMES: dict[str, str] = {'git.land_edited': DEVICE, 'run.questionnaires': EVERYONE, 'run.grill': EVERYONE, 'run.web_open': DEVICE}
 # shown only while its parent is on
 _PARENTS: dict[str, str] = {
-    'run.approve_wait': 'run.approve', 'run.approve_batch': 'run.approve', 'run.approve_diff_lines': 'run.approve', 'run.issues_trust': 'run.issues_watch',
+    'run.approve_wait': 'run.approve', 'run.approve_batch': 'run.approve', 'run.approve_diff_lines': 'run.approve', 'run.issues_trust': 'run.issues_watch', 'run.issues_reply': 'run.issues_watch',
     'git.pr_max': 'git.pr', 'git.pr_reviewer': 'git.pr', 'git.pr_queue': 'git.pr',
     'run.review_min_lines': 'run.review', 'run.web_port': 'run.web', 'run.web_https': 'run.web', 'run.web_open': 'run.web',
     'run.fix_ahead_max': 'run.fix_merges', 'models.review': 'run.review', 'run.auto_release': 'run.releases',
@@ -315,6 +317,7 @@ _CHOICES: dict[str, dict[str, str]] = {
     'run.engine': {'terminal': 'Terminal', 'stream': 'Stream'},
     'run.ci_watch': {'auto': 'On', 'false': 'Off'},
     'run.issues_watch': {'true': 'On', 'false': 'Off'},
+    'run.issues_reply': {'auto': 'Post at once', 'ask': 'Ask me first'},
     'run.control_idle': {'1h': '1 hour', '3h': '3 hours', '6h': '6 hours', '8h': '8 hours', '12h': '12 hours', 'false': 'Never'},
     'ui.chat_quiet': {'1h': '1 hour', '3h': '3 hours', '6h': '6 hours', '12h': '12 hours', '1d': '1 day', 'false': 'Off'},
     'models.provider': {'claude': 'Claude Code', 'copilot': 'GitHub Copilot', 'codex': 'Codex', 'gemini': 'Gemini', 'ollama': 'Ollama'},

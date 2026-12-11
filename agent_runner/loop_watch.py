@@ -173,7 +173,39 @@ def watch_issues(branch: str, force: bool = False) -> list[str]:
         def commit_of(tid: str) -> str:
             # the merge's own commit (merge.py's message); a task's commits alone could be any id's prefix
             return git('log', '-1', '--format=%h', '-F', f"--grep=Merge branch 'task/{tid}'", branch).stdout.strip()
+        reply = I.reply_mode(C.run.get('issues_reply', 'auto'))
+        replies_f = C.notes('issues.replies')
+        replies = I.read_filed(replies_f)
+        done_rel = plan_rel('DONE.md')
+        # F756: the answers the person settled: post the approved (or edited) text, nothing on Skip
+        for gid, e, said in I.settle_replies(replies, ROOT / rel, ROOT / done_rel):
+            if not commit_plan(f'Plan: {gid}, answer to {I.marker(e.get("number", 0))} '
+                               f'{"skipped" if said is None else "approved"}', rel, done_rel):
+                git('checkout', '-q', '--', rel, done_rel)
+                continue
+            replies.pop(gid, None)
+            if said is not None:
+                replies[f'{I.POST}{gid}'] = {**e, 'msg': said}
+            I.write_filed(replies_f, replies)
+            log(f'{gid}: the answer to {I.marker(e.get("number", 0))} {"skipped" if said is None else "approved"} by the person')
+        for key, e in sorted(replies.items()):
+            if key.startswith(I.POST) and I.answer(gh, int(e['number']), e['tid'], e['trust'], '', '', e['msg']):
+                replies.pop(key, None)
+                I.write_filed(replies_f, replies)
+                log(f'{e["tid"]}: answered {I.marker(e["number"])} as the person approved')
         for tid, n, trust, sha, line in I.to_answer(book, plan_lines, commit_of):
+            if reply == 'ask':
+                gid = I.file_reply_gate(tid, n, trust, I.closed_text(tid, sha, line), ROOT / rel)
+                if not commit_plan(f'Plan: {gid}, the answer to {I.marker(n)} waits for you', rel):
+                    git('checkout', '-q', '--', rel)
+                    continue
+                replies[gid] = {'tid': tid, 'number': n, 'trust': trust, 'msg': I.closed_text(tid, sha, line)}
+                I.write_filed(replies_f, replies)
+                book.pop(tid, None)
+                I.write_filed(filed_f, book)
+                note(f'{gid}: the answer to {I.marker(n)} waits for you')
+                log(f'{gid}: the answer to {I.marker(n)} waits for you under Needs you')
+                continue
             if I.answer(gh, n, tid, trust, sha, line):
                 book.pop(tid, None)
                 I.write_filed(filed_f, book)

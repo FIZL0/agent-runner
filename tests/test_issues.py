@@ -63,7 +63,51 @@ def main():
     assert calls == [('issue', 'close'), ('issue', 'comment')], calls
     approve_gate()
     source_gates()
+    reply_ask()
     print('ok')
+
+
+def reply_ask():
+    """F756: issues_reply "auto" posts at once; "ask" holds the drafted text under Needs you and posts only after
+    Approve (or the person's own text), nothing on Skip."""
+    import tempfile
+    from agent_runner import plan as P, row_hold
+    assert I.reply_mode(None) == 'auto' and I.reply_mode('ASK') == 'ask' and I.reply_mode('x') == 'auto'
+    posted = []
+
+    def gh(*a):
+        posted.append(a)
+        return subprocess.CompletedProcess(a, 0, '', '')
+    # auto: answer posts the drafted comment at once
+    assert I.answer(gh, 3, 'B1', 'skeptical', 'abc', '- [x] **B1** x')
+    assert posted == [('issue', 'comment', '3', '--body', 'Task B1 landed in abc.')], posted
+    posted.clear()
+    with tempfile.TemporaryDirectory() as d:
+        todo, done = Path(d) / 'TODO.md', Path(d) / 'DONE.md'
+        todo.write_text('# Tasks\n\n## Next\n\n')
+        done.write_text('# Done\n\n')
+        msg = I.closed_text('B1', 'abc', '')
+        g1 = I.file_reply_gate('B1', 3, 'trust', msg, todo)
+        g2 = I.file_reply_gate('B2', 4, 'skeptical', msg, todo)
+        g3 = I.file_reply_gate('B3', 5, 'skeptical', msg, todo)
+        reps = {g1: {'tid': 'B1', 'number': 3, 'trust': 'trust', 'msg': msg},
+                g2: {'tid': 'B2', 'number': 4, 'trust': 'skeptical', 'msg': msg},
+                g3: {'tid': 'B3', 'number': 5, 'trust': 'skeptical', 'msg': msg}}
+        text = todo.read_text()
+        assert msg in text and 'DECIDE:' in text, text
+        assert row_hold.is_held(next(l for l in P.lines(todo) if f'**{g1}**' in l))
+        assert I.settle_replies(reps, todo, done) == []  # nothing posts before the person answers
+        P.unblock(g1, 'your answer (DECIDE: Post this …): Approve', todo=todo)
+        P.unblock(g2, 'your answer (DECIDE: Post this …): Skip', todo=todo)
+        P.unblock(g3, 'your answer (DECIDE: Post this …): Thanks, fixed in the next release.', todo=todo)
+        got = I.settle_replies(reps, todo, done)
+        assert [(g, s) for g, _, s in got] == [(g1, msg), (g2, None), (g3, 'Thanks, fixed in the next release.')], got
+        for _, e, s in got:
+            if s is not None:
+                I.answer(gh, e['number'], e['tid'], e['trust'], '', '', s)
+        assert posted == [('issue', 'close', '3', '--comment', msg),
+                          ('issue', 'comment', '5', '--body', 'Thanks, fixed in the next release.')], posted
+        assert f'**{g1}**' not in todo.read_text()
 
 
 def source_gates():
