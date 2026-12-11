@@ -93,7 +93,7 @@ def settle(c, tid: str, o: dict, title: str = '') -> dict:
         idea = o.get('next') or o.get('idea') or ''
         if idea:
             kind = (re.match(r'[A-Z]+', tid) or [''])[0]
-            got = _add(c, [kind if kind in ('B', 'F', 'C', 'T', 'D') else 'F', f'Next try at {title} ({tid}): {idea}',
+            got = _add(c, [kind if kind in ('B', 'F', 'C', 'T', 'D') else 'F', outcome.next_try(title, tid) + idea,
                         '--after', tid, *_files(o)])
             if got:
                 filed.append(got)

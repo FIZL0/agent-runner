@@ -338,7 +338,7 @@ def claude_login_line() -> str:
     """F126: `claude_login` and the command that renews it, as `status` and the TUI say it; '' when it is fine, or no role
     runs on it (F406h)."""
     C = state.C  # read at call time: init() sets it after this module is imported
-    said = claude_login(agent=C.run['agent']) if claude_use.uses(C) else ''
+    said = claude_login(agent=C.run['agent']) if C is not None and claude_use.uses(C) else ''
     return f'{said} ({LOGIN_CMD})' if said else ''
 
 

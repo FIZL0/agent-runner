@@ -150,6 +150,21 @@ def summary(o: dict) -> str:
     return s[:1].upper() + s[1:]
 
 
+def next_try(title, tid):
+    """B1081: the 'Next try at <title> (<id>): ' head of a follow-up's text, never stacking an earlier one's."""
+    t = (title or tid).strip()
+    while True:
+        m = re.match(r'Next try at (.*) \([A-Z]+\d+[a-z]*\):\s*(.*)$', t, re.S)
+        if m:
+            t = m.group(1).strip()
+            continue
+        m = re.match(r'Next try at\s+(.*)$', t, re.S)
+        if not m:
+            break
+        t = m.group(1).strip()
+    return f'Next try at {t or tid} ({tid}): '
+
+
 def keep(c, tid: str, o: dict, title: str = '', journal: str = '', link: str = '', files=(),
          store_options=None, said: str = '') -> Path | None:
     """`done`: keep task `tid`'s outcome item when it needs a person, with its option-tasks; None when it does not."""
@@ -160,7 +175,7 @@ def keep(c, tid: str, o: dict, title: str = '', journal: str = '', link: str = '
     idea = o.get('next') or ''
     kind = re.match(r'[A-Z]+', tid)
     kind = kind.group(0) if kind and kind.group(0) in ('B', 'F', 'C', 'T', 'D') else 'B'
-    text = f'Next try at {title} ({tid}): ' + (idea or f'another way, after it ended {o["result"]}')
+    text = next_try(title, tid) + (idea or f'another way, after it ended {o["result"]}')
     if files:
         text += f' | files: {", ".join(files)}'
     q = question(tid, title, o)
