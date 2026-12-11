@@ -8,6 +8,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: seven test suites use the defining modules instead of runner's re-exports (C98)
 - Fixed: a merge held by the main checkout's edits shows as a card under Needs you (it emptied the list), and the run page loads again (watch_usage had no config) (T50)
 - Added: plan add --branch lane/NAME: the task lands on that branch, stays blocked on the main plan until the branch merges, and linked repos are asked to land the same branch (F732)
+- Changed: checked the look of Settings with passkeys on (no change needed) (T68)
+- Fixed: Settings' Model for each size pickers show the whole model name beside their label (T69)
 ## 0.119.0 (2026-12-11)
 
 - Fixed: run status no longer crashes on the login line after the usage split; the Tailscale note under Devices checked at phone and desk widths (T59)
