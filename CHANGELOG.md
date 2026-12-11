@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: hosts scan [SSH_HOST] finds projects on another machine over ssh, daily for known hosts; a ~ path in hosts add is the remote home (F770)
 - Fixed: a release's merge gate no longer runs the whole test suite for a version and CHANGELOG bump (B1099)
 - Changed: a merge gate or fix session is stopped when it hangs ([run] idle_timeout, no output and no CPU), with gate_timeout and fix_timeout as total backstops (B1097)
 - Changed: research tasks whose extra changes are only Markdown files merge without asking (F755)
