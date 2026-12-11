@@ -890,7 +890,7 @@ def research_code(tid: str, branch: str) -> list[str]:
         return own or []
     globs = findings_globs()
     files = git('diff', '--name-only', '--no-renames', '-z', f'{branch}...task/{tid}').stdout.split('\0')
-    code = [f for f in files if f and not docs_only([f], globs)]
+    code = [f for f in files if f and not f.endswith('.md') and not docs_only([f], globs)]  # F755: Markdown is no code
     return code if set(code) - set(new_empty(tid, branch)) else []
 
 
