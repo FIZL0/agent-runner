@@ -20,7 +20,7 @@ from unittest import mock
 
 from _check import check, eq, git, has, report, run
 
-from agent_runner import runner as R  # noqa: E402
+from agent_runner import brief, slots, state  # noqa: E402
 
 
 def make(tmp: Path, toml: str = '') -> tuple[Path, dict]:
@@ -42,13 +42,13 @@ def test_prompt_on():
     print('review on (the default): the prompt carries the review paragraph and the skip rule')
     with tempfile.TemporaryDirectory() as t:
         root, _ = make(Path(t))
-        R.init(root)
-        check(R.C.run['review'] is True and R.C.run['review_min_lines'] == 50, 'on by default, 50 lines')
-        p = R.prompt_for('F1', 1, 1, root, 'main')
+        state.init(root)
+        check(state.C.run['review'] is True and state.C.run['review_min_lines'] == 50, 'on by default, 50 lines')
+        p = brief.prompt_for('F1', 1, 1, root, 'main')
         has(p, r'Spec review, before `done`', 'the review paragraph')
         has(p, r'fresh subagent', 'in a fresh subagent')
         has(p, re.escape('`git diff main...HEAD`'), 'given the diff against the base branch')
-        has(p, re.escape(f'`{R.C.command} plan brief F1`'), 'and the brief')
+        has(p, re.escape(f'`{state.C.command} plan brief F1`'), 'and the brief')
         for what in ('missing', 'not asked', 'implemented but wrong', 'quoting the task', 'under 300 words'):
             check(what in p, f'asks for {what!r}', p)
         has(p, r'Fix \(a\) and \(c\)', 'missing and wrong get fixed')
@@ -62,35 +62,35 @@ def test_prompt_on():
                      '`--review skipped`'):
             check(line in p, f'the done flag {line}', p)
         check(p.index('Spec review') < p.index('Project policies:'), 'before the policies')
-        tools = R.lean()
+        tools = slots.lean()
         eq(tools[tools.index('--tools') + 1], 'Bash,Read,Edit,Write,Agent', 'lean: the Agent tool too')
 
         long = root / 'plan' / 'tasks' / 'F2.md'
         long.parent.mkdir(parents=True, exist_ok=True)
         long.write_text('# F2\n\nThe long form.\n', encoding='utf-8')
-        has(R.prompt_for('F2', 1, 1, root, 'main'), r'this task has one, so review it whatever its size',
+        has(brief.prompt_for('F2', 1, 1, root, 'main'), r'this task has one, so review it whatever its size',
             'a task with a long form is reviewed whatever its size')
 
-        R.C.run['review_min_lines'] = 120
+        state.C.run['review_min_lines'] = 120
         try:
-            has(R.prompt_for('F1', 1, 1, root, 'main'), r'under 120 changed lines', '[run] review_min_lines')
+            has(brief.prompt_for('F1', 1, 1, root, 'main'), r'under 120 changed lines', '[run] review_min_lines')
         finally:
-            R.C.run['review_min_lines'] = 50
+            state.C.run['review_min_lines'] = 50
 
 
 def test_prompt_off():
     print('review = false: no review paragraph, no review line, no Agent tool')
     with tempfile.TemporaryDirectory() as t:
         root, _ = make(Path(t), 'review = false\n')
-        R.init(root)
-        p = R.prompt_for('F1', 1, 1, root, 'main')
+        state.init(root)
+        p = brief.prompt_for('F1', 1, 1, root, 'main')
         check('Spec review' not in p and 'review: ' not in p and '"review"' not in p, 'not in the prompt', p)
-        check('review' not in R.subagents(), 'no review subagent (F101)')
-        tools = R.lean()
+        check('review' not in brief.subagents(), 'no review subagent (F101)')
+        tools = slots.lean()
         eq(tools[tools.index('--tools') + 1], 'Bash,Read,Edit,Write,Agent',
            'lean: the Agent tool still, for the docs subagent (F101)')
-        with mock.patch.dict(R.C.raw['models'], {'docs': False}):
-            tools = R.lean()
+        with mock.patch.dict(state.C.raw['models'], {'docs': False}):
+            tools = slots.lean()
             eq(tools[tools.index('--tools') + 1], 'Bash,Read,Edit,Write', 'no subagent at all: no Agent tool')
 
 
@@ -117,10 +117,10 @@ def test_prompt_provider():
     print("F406e: a review or docs model of another provider is no subagent; the brief runs `run review` instead")
     with tempfile.TemporaryDirectory() as t:
         root, _ = make(Path(t), '\n[models]\nreview = "codex:gpt-test"\ndocs = "codex:gpt-test"\n')
-        R.init(root)
-        eq(R.subagents(), {}, 'no subagent on another provider')
-        p = R.prompt_for('F1', 1, 1, root, 'main', 'opus')
-        has(p, re.escape(f'`{R.C.command} review F1 --base main`'), 'a Claude Code session runs the one-shot')
+        state.init(root)
+        eq(brief.subagents(), {}, 'no subagent on another provider')
+        p = brief.prompt_for('F1', 1, 1, root, 'main', 'opus')
+        has(p, re.escape(f'`{state.C.command} review F1 --base main`'), 'a Claude Code session runs the one-shot')
         check('subagent_type' not in p and 'Hand CHANGELOG' not in p, 'and writes its docs itself', p)
         for line in ('`--review nothing`', 'Fix (a) and (c)', 'Skip the review'):
             check(line in p, f'it still says {line!r}')
@@ -181,7 +181,7 @@ def test_review_page():
     from agent_runner import pitch, review as RV, state as S
     with tempfile.TemporaryDirectory() as t:
         root, _ = make(Path(t), 'approve_diff_lines = 3\n')
-        R.init(root)
+        state.init(root)
         before = git(root, 'rev-parse', 'HEAD')
         (root / 'a.py').write_text('one\ntwo <b>\nthree\nfour\n', encoding='utf-8')
         git(root, 'add', '-A')
@@ -216,7 +216,7 @@ def test_landed_page():
     from agent_runner import review as RV, web_review as W
     with tempfile.TemporaryDirectory() as t:
         root, _ = make(Path(t))
-        R.init(root)
+        state.init(root)
         git(root, 'checkout', '-qb', 'task/F1')
         (root / 'a.py').write_text('one <b>\n', encoding='utf-8')
         (root / 'b.py').write_text('two\n', encoding='utf-8')
@@ -247,10 +247,10 @@ def test_landed_summary():
     from agent_runner import review as RV, web_review as W
     with tempfile.TemporaryDirectory() as t:
         root, _ = make(Path(t))
-        R.init(root)
-        p = R.prompt_for('F1', 1, 1, root, 'main')
+        state.init(root)
+        p = brief.prompt_for('F1', 1, 1, root, 'main')
         has(p, '"decisions"', 'the brief asks for the decisions with approve to push off')
-        f = R.C.notes('pitches', 'F1.json')
+        f = state.C.notes('pitches', 'F1.json')
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps({'what': 'a new `run x`', 'decisions': 'kept it small', 'risk': 'none'}), encoding='utf-8')
         eq([s['head'] for s in RV.landed_summary('F1')], ['What changed', 'Decisions', 'Risk'], 'in its order')
@@ -258,7 +258,7 @@ def test_landed_summary():
         check(r['ok'] and r['summary'][1]['text'] == 'kept it small', 'the web action returns it', r)
         f.unlink()
         eq(RV.landed_summary('F1'), [], 'none written: none')
-        R.C.notes('pitches.json').write_text(json.dumps({'changes': [{'id': 'F1', 'say': {'what': 'old'}}]}),
+        state.C.notes('pitches.json').write_text(json.dumps({'changes': [{'id': 'F1', 'say': {'what': 'old'}}]}),
                                              encoding='utf-8')
         eq(RV.landed_summary('F1'), [{'head': 'What changed', 'text': 'old'}], 'from the store once it waited to push')
         check(not W.landed_summary('nope')['ok'], 'a bad id is refused')

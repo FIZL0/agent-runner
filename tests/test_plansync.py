@@ -15,7 +15,8 @@ from pathlib import Path
 
 from _check import check, eq, git, has, report, run
 
-from agent_runner import config, plansync  # noqa: E402
+from agent_runner import config, land, plansync, sched, state  # noqa: E402
+from agent_runner import runner as R  # noqa: E402
 from agent_runner import plan as P  # noqa: E402
 
 TODO = '# TODO\n\n### Tasks\n\n- [ ] **T1** first | files: a.py\n- [ ] **T2** second | files: b.py\n- [ ] **T3** third | files: c.py\n'
@@ -156,35 +157,34 @@ def test_all(tmp: Path):
     check(r.returncode == 0, 'done in a slot', r.stderr)
     check('G1' in P.open_ids(remote_todo(bare).splitlines()), 'leaves the task open until the merge lands')
     check((plansync.ticks(cb) / 'G1').exists(), 'and marks it for the runner')
-    from agent_runner import runner as R
-    R.init(b)
-    R.land_tick('G1', 'abcdef1234567')
+    state.init(b)
+    land.land_tick('G1', 'abcdef1234567')
     t = git(bare, 'show', 'main:DONE.md')
     has(t, r'\[x\] \*\*G1\*\*.*landed abcdef1234', 'the runner ticks it once landed, saying where')
     check(not (plansync.ticks(cb) / 'G1').exists(), 'and drops the mark')
 
     print('run: two runners on one queue')
-    R.init(a)
-    ta = R.pick({}, set(), 'main', claim=True)
-    R.init(b)
-    tb = R.pick({}, set(), 'main', claim=True)
+    state.init(a)
+    ta = sched.pick({}, set(), 'main', claim=True)
+    state.init(b)
+    tb = sched.pick({}, set(), 'main', claim=True)
     check(ta and tb and ta[0] != tb[0], 'each run claims a different task as it picks', f'{ta} {tb}')
     check('G1' not in (ta[0], tb[0]), 'never one ticked since the pick last read the plan (G1, just above)')
     has(git(bare, 'show', f'main:claims/{ta[0]}'), re.escape(str(a)),
         "A's claim is pushed before its slot starts")
-    eq(R.pick({}, set(), 'main')[0], tb[0], 'a pick that does not start (dry run) claims nothing new')
-    R.init(a)
-    nxt = R.C.plan_dir / 'TODO.md'
+    eq(sched.pick({}, set(), 'main')[0], tb[0], 'a pick that does not start (dry run) claims nothing new')
+    state.init(a)
+    nxt = state.C.plan_dir / 'TODO.md'
     keep = nxt.read_text()
     nxt.write_text(keep.replace('### Tasks', '### Next (in this order)'))
     try:
-        eq(R.pick({}, set(), 'main'), None, "an ordered section waits while another runner has one of its tasks")
+        eq(sched.pick({}, set(), 'main'), None, "an ordered section waits while another runner has one of its tasks")
     finally:
         nxt.write_text(keep)
-    R.init(b)
+    state.init(b)
     (tmp / 'plan.git').rename(tmp / 'away.git')
     try:
-        left = R.pick({}, {tb[0], 'T2'}, 'main', claim=True)  # T2: B's, pushed earlier
+        left = sched.pick({}, {tb[0], 'T2'}, 'main', claim=True)  # T2: B's, pushed earlier
         eq(left, None, 'with the plan repo out of reach, a run starts nothing: its claim would be unseen')
     finally:
         (tmp / 'away.git').rename(tmp / 'plan.git')
@@ -197,9 +197,9 @@ def test_all(tmp: Path):
     check(plansync.claim(ca, 'Z9', {'z.py', 'lib/**'}), 'a claim with files')
     eq(plansync.claims(ca)['Z9'].files, frozenset({'z.py', 'lib/**'}), 'records the files it holds')
     plansync.release(ca, 'Z9')
-    R.init(a)
-    R.CLAIMS_AT[0] = 0.0
-    R.keep_claims({1: ta}, 'main')
+    state.init(a)
+    sched.CLAIMS_AT[0] = 0.0
+    sched.keep_claims({1: ta}, 'main')
     plansync.pull(ca, force=True)
     check(ta[0] in plansync.claims(ca), 'its live claim is kept')
     check('T3' not in plansync.claims(ca), "and its claim on a task it no longer runs or holds is dropped")
@@ -215,18 +215,18 @@ def test_all(tmp: Path):
     plansync.publish(ca, 'age a claim')
     plansync.pull(cb, force=True)
     check(plansync.stale(plansync.claims(cb)[ta[0]]), 'a claim not refreshed for hours is stale')
-    R.init(b)
-    R.CLAIMS_AT[0] = 0.0
+    state.init(b)
+    sched.CLAIMS_AT[0] = 0.0
     said = []
     saved, R.log = R.log, said.append
     try:
-        R.keep_claims({}, 'main')
+        sched.keep_claims({}, 'main')
     finally:
         R.log = saved
     has('\n'.join(said), rf'{ta[0]}: claimed by .*STALE.*plan unclaim {ta[0]}', 'a run says so, with the fix')
-    R.init(a)
-    R.CLAIMS_AT[0] = 0.0
-    R.keep_claims({1: ta}, 'main')
+    state.init(a)
+    sched.CLAIMS_AT[0] = 0.0
+    sched.keep_claims({1: ta}, 'main')
     check(not plansync.stale(plansync.claims(ca)[ta[0]]), "A's live run re-stamps its own claim")
     r = run(b, 'plan', 'unclaim', ta[0])
     check(r.returncode == 0 and ta[0] not in git(bare, 'ls-tree', '--name-only', 'main', 'claims/'),
@@ -369,8 +369,7 @@ def test_fetch_taken(tmp: Path) -> None:
     git(repo, 'push', '-q', 'origin', 'task/T9')
     git(repo, 'checkout', '-q', '-')
     git(repo, 'branch', '-D', 'task/T9')
-    from agent_runner import runner as R, sched
-    R.init(repo)
+    state.init(repo)
     check(sched.fetch_taken('T9'), 'the pushed branch is fetched')
     eq(git(repo, 'rev-parse', 'took/T9'), pushed, 'into took/T9')
     eq(sched.took_base('T9'), pushed, 'which slots.start checks out')

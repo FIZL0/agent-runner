@@ -14,7 +14,7 @@ from unittest import mock
 
 from _check import RUN, check, eq, git, has, report
 
-from agent_runner import plan as P, plan_wait as W, runner as R, sched, status, ui_model as U  # noqa: E402
+from agent_runner import plan as P, plan_wait as W, sched, state, status, ui_model as U  # noqa: E402
 
 TODO = """# TODO
 
@@ -45,32 +45,32 @@ DONE = '# DONE\n\n- [x] **T9** over\n'
 
 
 def fresh():
-    R.C.todo.write_text(TODO, encoding='utf-8')
-    R.C.done.write_text(DONE, encoding='utf-8')
-    git(R.ROOT, 'commit', '-qam', 'fresh', '--allow-empty')
+    state.C.todo.write_text(TODO, encoding='utf-8')
+    state.C.done.write_text(DONE, encoding='utf-8')
+    git(state.ROOT, 'commit', '-qam', 'fresh', '--allow-empty')
 
 
 def line(tid: str) -> str:
-    return P.section(R.C.todo, tid)[0]
+    return P.section(state.C.todo, tid)[0]
 
 
 def block(tid: str) -> str:
-    return '\n'.join(P.section(R.C.todo, tid))
+    return '\n'.join(P.section(state.C.todo, tid))
 
 
 def put(tid: str, *ids: str) -> None:
-    W.set_waits(R.C, tid, list(ids), R.C.todo, R.C.done)
+    W.set_waits(state.C, tid, list(ids), state.C.todo, state.C.done)
 
 
 def refused(tid: str, ids: list[str], why: str) -> None:
-    before = R.C.todo.read_text(encoding='utf-8')
+    before = state.C.todo.read_text(encoding='utf-8')
     try:
         put(tid, *ids)
         said = 'not refused'
     except SystemExit as e:
         said = str(e)
     eq(said, f'{P.PROG}: waits not changed: {why}', f'{tid} {ids}')
-    eq(R.C.todo.read_text(encoding='utf-8'), before, 'nothing changed')
+    eq(state.C.todo.read_text(encoding='utf-8'), before, 'nothing changed')
 
 
 def test_refused():
@@ -104,12 +104,12 @@ def test_circles():
     refused('T2', ['B1'], 'that makes a circle: T2 would wait for B1, which waits for T2')
     # B868: a task that waits for a release is no longer one the release waits for: no circle
     put('T2', 'V1')
-    ls = P.lines(R.C.todo)
+    ls = P.lines(state.C.todo)
     v1 = next(i for i, l in enumerate(ls) if '**V1**' in l)
     eq('T2' in P.before_all(ls, v1), False, 'V1 leaves out T2, which waits for it')
     put('T8', 'V1')
     put('T1', 'T8')
-    ls = P.lines(R.C.todo)
+    ls = P.lines(state.C.todo)
     eq('T1' in P.before_all(ls, v1), False, 'and T1, which waits for it down the chain')
     put('T4', 'P5')  # a parent is done once its parts are
     refused('P5a', ['T4'], 'that makes a circle: P5a would wait for T4, which waits for P5, which waits for P5a')
@@ -135,11 +135,11 @@ def test_replace():
     eq(line('T2'), '- [ ] **T2** second | files: b.py | after: T4', 'none before')
     put('T4', 'P6')
     eq(block('T4'), '- [ ] **T4** fourth | after: P6\n  - [ ] a sub-item', 'no field before, sub-items stay')
-    P.note('P5', 'n', todo=R.C.todo)
+    P.note('P5', 'n', todo=state.C.todo)
     put('P5', 'T7')
     eq(P.fields(line('P5')), {'after': ['T7']}, 'with a note')
     check('— n' in line('P5'), 'the note stays', line('P5'))
-    eq([t for _, _, t, _, _ in P.iter_tasks(P.lines(R.C.todo))], [t for _, _, t, _, _ in P.iter_tasks(TODO.splitlines())], 'places')
+    eq([t for _, _, t, _, _ in P.iter_tasks(P.lines(state.C.todo))], [t for _, _, t, _, _ in P.iter_tasks(TODO.splitlines())], 'places')
 
 
 def test_clear():
@@ -171,12 +171,12 @@ def test_blocked():
     eq(block('B8'), '- [ ] **B8** long\n  more of it — said', 'over two lines')
     put('B3')
     has(line('B3'), r'\[~\] \*\*B3\*\* check later BLOCKED: CONFIRM: look at it \(asked ', 'a check goes back to the person')
-    eq(P.asks(R.C.todo)[0][0] != '' and any(r[1] == 'B3' for r in P.asks(R.C.todo)), True, 'under Needs you')
-    eq(P.reopen(R.C.todo), [], 'nothing reopens')
+    eq(P.asks(state.C.todo)[0][0] != '' and any(r[1] == 'B3' for r in P.asks(state.C.todo)), True, 'under Needs you')
+    eq(P.reopen(state.C.todo), [], 'nothing reopens')
 
 
 def waits_shown(tid: str) -> str:
-    row = next(r for r in U.queue_rows(P.lines(R.C.todo), {}) if r['id'] == tid)
+    row = next(r for r in U.queue_rows(P.lines(state.C.todo), {}) if r['id'] == tid)
     return f"{row['state']} {','.join(row['after'])}: {row['after_title']}"
 
 
@@ -188,16 +188,16 @@ def test_shown_and_sent():
     has(line('T2'), r'after: T4, P5$', 'plan')
     has(waits_shown('T2'), r'^after T4,P5: ', 'the page')
     check('T2' not in [t[0] for t in sched.tasks('main')], 'no run starts it')
-    eq(git(R.ROOT, 'status', '--porcelain').strip(), '', 'committed')
+    eq(git(state.ROOT, 'status', '--porcelain').strip(), '', 'committed')
     r = U.act('set_waits', tid='B1', ids=['P5'])
     has(waits_shown('B1'), r'^after P5: ', 'a blocked one, only that')
     has(waits_shown('B2'), r'^blocked : ', 'one that asks the person')
-    P.add('F', 'Release the thing | after: T3', todo=R.C.todo)
+    P.add('F', 'Release the thing | after: T3', todo=state.C.todo)
     U.act('set_waits', tid='F1', ids=['T2', 'P5'])
-    has(status.release_line(P.lines(R.C.todo), {}, []), r'waits on 2 of 2 tasks \(F1\)', 'status')
-    P.block('F1', 'later', after=['T3'], todo=R.C.todo)
+    has(status.release_line(P.lines(state.C.todo), {}, []), r'waits on 2 of 2 tasks \(F1\)', 'status')
+    P.block('F1', 'later', after=['T3'], todo=state.C.todo)
     U.act('set_waits', tid='F1', ids=['T2', 'P5'])
-    has(status.release_line(P.lines(R.C.todo), {}, []), r'waits on 2 of 2 tasks \(F1\)', 'status, blocked')
+    has(status.release_line(P.lines(state.C.todo), {}, []), r'waits on 2 of 2 tasks \(F1\)', 'status, blocked')
     has(waits_shown('F1'), r'^after T2,P5: ', 'the page, blocked')
     r = U.act('set_waits', tid='T2', ids=[])
     eq((r['ok'], P.fields(line('T2')).get('after')), (True, None), 'cleared')
@@ -206,8 +206,8 @@ def test_shown_and_sent():
     eq((r['ok'], r['out']), (False, 'that makes a circle: T2 would wait for T1, which waits for T2'), 'the plain reason')
     for tid, ids in (('--x', []), ('T2', 'T4'), ('T2', ['none']), ('T2', ['T4,P5']), ('T2', [3]), (None, [])):
         eq(U.act('set_waits', tid=tid, ids=ids)['code'], 2, f'{tid!r} {ids!r}')
-    r = subprocess.run([sys.executable, str(RUN), 'plan', 'edit', 'T2', 'words', '--wait-for', 'T4'], cwd=R.ROOT,
-                       capture_output=True, text=True, encoding='utf-8', env={**os.environ, 'AGENT_RUNNER_REPO': str(R.ROOT)})
+    r = subprocess.run([sys.executable, str(RUN), 'plan', 'edit', 'T2', 'words', '--wait-for', 'T4'], cwd=state.ROOT,
+                       capture_output=True, text=True, encoding='utf-8', env={**os.environ, 'AGENT_RUNNER_REPO': str(state.ROOT)})
     eq(r.returncode, 2, 'the flag stands alone')
 
 
@@ -223,7 +223,7 @@ def main() -> int:
     git(repo, 'add', '-A')
     git(repo, 'commit', '-qm', 'start')
     os.environ['AGENT_RUNNER_REPO'] = str(repo)
-    R.init(repo)
+    state.init(repo)
     return report([test_refused, test_circles, test_started, test_replace, test_clear, test_blocked, test_shown_and_sent])
 
 

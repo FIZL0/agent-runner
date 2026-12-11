@@ -18,7 +18,7 @@ from unittest import mock
 
 from _check import check, eq, git, has, report
 
-from agent_runner import login as L, plan as P, runner as R
+from agent_runner import login as L, plan as P, cmds, state
 from agent_runner.config import Config
 
 # Pi's login package, faked: Copilot asks its Enterprise question and signs in by device code; a provider with an
@@ -61,7 +61,7 @@ class Env:
         self.fake, self.log = tmp / 'fake.mjs', tmp / 'asked.jsonl'
         self.fake.write_text(FAKE, encoding='utf-8')
         os.chdir(self.repo)
-        R.init(self.repo)
+        state.init(self.repo)
         self.c = Config(self.repo)
 
     def auth(self) -> dict:
@@ -157,30 +157,30 @@ def test_keys(e: Env):
 def test_needs_you(e: Env):
     with mock.patch.dict(os.environ, {'PI_CODING_AGENT_DIR': str(e.tmp / 'empty')}):
         os.environ.pop('GEMINI_API_KEY', None)
-        tid = P.add('D', 'Write the docs', todo=R.C.todo)
+        tid = P.add('D', 'Write the docs', todo=state.C.todo)
         git(e.repo, 'add', '-A')
         git(e.repo, 'commit', '-qm', 'plan')
-        eq(L.missing('gemini:pro', R.C), 'gemini', 'a model on gemini with no login is missing its login')
-        eq(L.missing('opus', R.C), '', 'a claude model never is')
-        with R.MERGE:  # a merge holds the plan: held back now, not blocked, and handed back a minute later
-            check(L.unlogged(tid, 'main', R.C.models['code']) and tid in L.HELD, f'{tid} is held back while a merge runs')
+        eq(L.missing('gemini:pro', state.C), 'gemini', 'a model on gemini with no login is missing its login')
+        eq(L.missing('opus', state.C), '', 'a claude model never is')
+        with state.MERGE:  # a merge holds the plan: held back now, not blocked, and handed back a minute later
+            check(L.unlogged(tid, 'main', state.C.models['code']) and tid in L.HELD, f'{tid} is held back while a merge runs')
         eq(L.retry_held(L.HELD[tid] + 1), set(), 'not handed back at once')
         eq(L.retry_held(L.HELD[tid] + L.HELD_RETRY), {tid}, f'handed back after {L.HELD_RETRY} s')
-        check(not [a for a in P.asks(R.C.todo, all=True) if a[1] == tid], 'and it was not blocked meanwhile')
-        check(L.unlogged(tid, 'main', R.C.models['code']), f'{tid} (kind D, on gemini) is held back, not started')
-        asks = [a for a in P.asks(R.C.todo, all=True) if a[1] == tid]
+        check(not [a for a in P.asks(state.C.todo, all=True) if a[1] == tid], 'and it was not blocked meanwhile')
+        check(L.unlogged(tid, 'main', state.C.models['code']), f'{tid} (kind D, on gemini) is held back, not started')
+        asks = [a for a in P.asks(state.C.todo, all=True) if a[1] == tid]
         check(asks and asks[0][0] == 'BLOCKED' and 'login gemini' in asks[0][3],
               'it lists under Needs you with run login gemini', asks)
-        eq(git(e.repo, 'status', '--porcelain', '--', str(R.C.todo.relative_to(e.repo))), '',
+        eq(git(e.repo, 'status', '--porcelain', '--', str(state.C.todo.relative_to(e.repo))), '',
            'and the block is committed')
         out = io.StringIO()
         with redirect_stdout(out):
-            R.cmd_needs([])
+            cmds.cmd_needs([])
         has(out.getvalue(), rf'login gemini.*{tid}|{tid}.*login gemini', '`needs` names it')
         with mock.patch.dict(os.environ, {'GEMINI_API_KEY': 'k'}):
-            eq(L.missing('gemini:pro', R.C), '', 'with a key in GEMINI_API_KEY it has a login')
+            eq(L.missing('gemini:pro', state.C), '', 'with a key in GEMINI_API_KEY it has a login')
             eq(L.reopen_for('gemini'), [tid], 'and a login reopens the task it held back')
-        check(not [a for a in P.asks(R.C.todo, all=True) if a[1] == tid], 'it is off Needs you again')
+        check(not [a for a in P.asks(state.C.todo, all=True) if a[1] == tid], 'it is off Needs you again')
 
 
 def test_claude_logins(e: Env):
