@@ -1,8 +1,8 @@
 """F98: approve to push (`[run] approve`). Tasks merge and pass the gate here as ever, but nothing reaches the push
 remote until a person approves it.
 
-Each task that lands is a change in <notes>/pitches.json (`landed`). Changes that touch the same component wait in
-one pitch (`groups`); a group opens as a pitch once it has been quiet for `[run] approve_wait` minutes or holds
+Each task that lands is a change in <notes>/pitches.json (`landed`). Parts of one task and tasks chained with
+`after:` wait in one pitch, one entry per task (`groups`, F733); a group opens as a pitch once it has been quiet for `[run] approve_wait` minutes or holds
 `[run] approve_batch` tasks (`open_due`). A pitch is a page for the person (`page_html`), an item under Needs you
 (`rows`) and an event `since` shows. Approve pushes the shared branch up to the pitch's last
 merge, in merge order (`approve`, `target`); Not this marks changes to be undone (`refuse`), which the run does
@@ -193,35 +193,44 @@ def waiting_line() -> str:
 
 # --- grouping ------------------------------------------------------------------------------------------------
 
-def _related(a: dict, b: dict, shared: set[str]) -> bool:
-    """Do two changes touch the same component: one follows the other, or they share a file, a module (its tests
-    count as it) or a directory that is not everybody's."""
-    if a['id'] == b['id'] or a['id'] in b['waits'] or b['id'] in a['waits']:
-        return True
-    fa, fb = ({f for f in x['files'] if f not in shared} for x in (a, b))
-    tests = lambda fs: {m[1] or m[2] for f in fs if (m := re.fullmatch(r'test_(.+)|(.+)_test', Path(f).stem))}
-    code = lambda fs: {Path(f).stem for f in fs}
-    where = lambda fs: {d for f in fs if (d := str(Path(f).parent).replace('\\', '/')).split('/')[0] not in COMMON_DIRS}
-    return bool(fa & fb or tests(fa) & code(fb) or code(fa) & tests(fb) or where(fa) & where(fb))
+def task_root(tid: str) -> str:
+    """F733: the task a part belongs to: F729a and F729b are parts of F729."""
+    return re.sub(r'(?<=\d)[a-z]+$', '', tid)
+
+
+def _related(a: dict, b: dict, shared=()) -> bool:
+    """F733: one Review entry per task: two changes go together when they are parts of one task, or one is chained
+    to the other with `after:` (like a stacked PR). Shared files no longer group them."""
+    ra, rb = task_root(a['id']), task_root(b['id'])
+    return (ra == rb or a['id'] in b.get('waits', ()) or b['id'] in a.get('waits', ())
+            or ra in {task_root(w) for w in b.get('waits', ())} or rb in {task_root(w) for w in a.get('waits', ())})
 
 
 def groups(changes: list[dict], shared=()) -> list[list[dict]]:
-    """`changes` in their components, each in merge order."""
+    """`changes` in their entries, each in merge order."""
     out: list[list[dict]] = []
     for x in changes:
-        mine = [g for g in out if any(_related(x, y, set(shared)) for y in g)]
+        mine = [g for g in out if any(_related(x, y) for y in g)]
         out = [g for g in out if g not in mine] + [[y for g in mine for y in g] + [x]]
     at = {id(x): i for i, x in enumerate(changes)}
     return [sorted(g, key=lambda x: at[id(x)]) for g in out]
 
 
 def open_due(now: float | None = None) -> list[dict]:
-    """Open a pitch for each group that has been quiet for `approve_wait` minutes or holds `approve_batch` tasks."""
+    """Open a pitch for each group that has been quiet for `approve_wait` minutes or holds `approve_batch` tasks.
+    F733: a change that belongs with an entry still open joins it, so the entry grows when another part lands."""
     now = time.time() if now is None else now
     opened = []
     with edit() as d:
         loose = [x for x in d['changes'] if x['state'] == 'waiting' and not x['pitch']]
-        for g in groups(loose, S.C.run['shared_files']):
+        live = [x for x in d['changes'] if x['state'] == 'waiting' and x['pitch']]
+        for x in list(loose):
+            y = next((y for y in live if _related(x, y)), None)
+            if y:
+                x['pitch'] = y['pitch']
+                live.append(x)
+                loose.remove(x)
+        for g in groups(loose):
             full = len({x['id'] for x in g}) >= max(1, S.C.run['approve_batch'])
             if not full and now - max(x['at'] for x in g) < S.C.run['approve_wait'] * 60:
                 continue
