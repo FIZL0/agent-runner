@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.119.0 (2026-12-11)
+
 - Fixed: run status no longer crashes on the login line after the usage split; the Tailscale note under Devices checked at phone and desk widths (T59)
 - Changed: a control chat's question comes only from the option-tasks file it writes; a DECIDE line in its reply alone no longer makes a card or Needs you item (B1076)
 - Changed: T55 the live opentennis K27 card check could not be run on this machine (no K27 there) (T55)
