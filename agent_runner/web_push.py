@@ -348,7 +348,7 @@ class Pusher:
         was, self.known = self.known, set(now)
         if was is None or not self.data['subs'] or self.visible():
             return 0
-        return sum(1 for h in now if h not in was and self.send({'title': self.title, 'body': now[h], 'hash': h}))
+        return sum(1 for h in now if h not in was and self.send({'title': self.title, 'body': now[h], 'hash': h, 'need': h[5:]}))
 
 
 def notice_projects(pusher: Pusher, snaps: dict[str, dict]) -> int:
@@ -365,7 +365,7 @@ def notice_projects(pusher: Pusher, snaps: dict[str, dict]) -> int:
             continue
         name = str(snap.get('project') or key)
         sent += sum(1 for h in now if h not in was and pusher.send(
-            {'title': name, 'body': now[h], 'hash': h, 'url': f'p/{key}/'}))
+            {'title': name, 'body': now[h], 'hash': h, 'need': h[5:], 'project': key, 'url': f'p/{key}/'}))
     return sent
 
 
@@ -399,7 +399,7 @@ def watch(pusher: Pusher, snap: Callable[[], str], stopped: threading.Event, eve
 SW_JS = r"""/* F524: the run app's service worker: a push shows its line; a tap opens its item */
 self.addEventListener('push',e=>{
   let d={};try{d=e.data.json()}catch(x){d={body:e.data?e.data.text():''}}
-  e.waitUntil(self.registration.showNotification(d.title||'agent-runner',{body:d.body||'',tag:d.hash||'',data:{hash:d.hash||'',url:d.url||''}}));
+  e.waitUntil(self.registration.showNotification(d.title||'agent-runner',{body:d.body||'',tag:(d.url||'')+(d.hash||''),data:{hash:d.hash||'',url:d.url||''}}));
 });
 self.addEventListener('notificationclick',e=>{
   e.notification.close();
