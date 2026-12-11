@@ -1,0 +1,229 @@
+"""F767c: the gate pool: up to `[run] gates_max` gates at once, each in a kept worktree gate1..N.
+
+Each gate worktree stays between entries, so its builds stay warm. An entry is started on a free gate, can be
+cancelled (when an entry ahead of it fails), and its result collected. A failing test gets one rerun alone
+before it counts; a pass on that rerun is a flake: reported, filed once, and the entry does not fail.
+
+The pool takes its commands as callables, so the merge queue (and the tests) say what a gate runs.
+`gates_max` is read here with its default (F767g adds the key to config.py).
+"""
+from __future__ import annotations
+
+import os
+import re
+import signal
+import subprocess
+import threading
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable
+
+
+def gates_max_default() -> int:
+    """Half the cores, at least one."""
+    return max(1, (os.cpu_count() or 2) // 2)
+
+
+def gates_max() -> int:
+    try:
+        from . import config as C
+        v = C.run.get('gates_max')
+    except Exception:  # noqa: BLE001 - no config loaded (a test, a bare import)
+        v = None
+    try:
+        return max(1, int(v)) if v else gates_max_default()
+    except (TypeError, ValueError):
+        return gates_max_default()
+
+
+def memory_ok() -> bool:
+    """`[run] before_start` passes (it is the run's memory check), or there is none."""
+    try:
+        from . import config as C
+        if not C.run.get('before_start'):
+            return True
+        from . import merge
+        return not merge.before_start_fails()
+    except Exception:  # noqa: BLE001
+        return True
+
+
+def gate_dir(root: Path, n: int) -> Path:
+    return Path(root) / f'gate{n}'
+
+
+def ensure_worktree(repo: Path, d: Path) -> Path:
+    """The kept worktree `d` (made once, detached; never removed, so its builds stay warm)."""
+    if not (d / '.git').exists():
+        d.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(['git', 'worktree', 'add', '-q', '--detach', str(d)], cwd=str(repo),
+                       capture_output=True, text=True, check=True)
+    return d
+
+
+@dataclass
+class Result:
+    entry: str
+    status: str  # 'pass', 'fail', 'cancelled'
+    output: str = ''
+    failed: list[str] = field(default_factory=list)  # tests that failed again alone
+    flakes: list[str] = field(default_factory=list)  # tests that failed, then passed alone
+
+
+@dataclass
+class _Gate:
+    n: int
+    dir: Path
+    entry: str | None = None
+    proc: subprocess.Popen | None = None
+    cancelled: bool = False
+    thread: threading.Thread | None = None
+
+
+class GatePool:
+    """`gate_cmd(entry, dir)` is the shell command of an entry's gate; `failures` the regex that names failing
+    tests in its output; `retest(names)` the command that reruns them alone; `prepare(entry, dir)` puts the
+    entry's merge in the gate worktree; `file_flake(name, entry)` files a flake (called once per test)."""
+
+    def __init__(self, root: Path, gate_cmd: Callable[[str, Path], str], *, size: int | None = None,
+                 repo: Path | None = None, failures: str = '', retest: Callable[[list[str]], str] | None = None,
+                 prepare: Callable[[str, Path], None] | None = None,
+                 file_flake: Callable[[str, str], None] | None = None,
+                 can_start: Callable[[], bool] = memory_ok, timeout: float | None = None):
+        self.root, self.gate_cmd, self.repo = Path(root), gate_cmd, repo
+        self.size = size or gates_max()
+        self.failures, self.retest, self.prepare = failures, retest, prepare
+        self.file_flake, self.can_start, self.timeout = file_flake, can_start, timeout
+        self.gates = [_Gate(n, gate_dir(self.root, n)) for n in range(1, self.size + 1)]
+        self.results: dict[str, Result] = {}
+        self.filed: set[str] = set()
+        self.lock = threading.Lock()
+        self.done = threading.Condition(self.lock)
+
+    # --- start -----------------------------------------------------------------
+    def running(self) -> list[str]:
+        with self.lock:
+            return [g.entry for g in self.gates if g.entry]
+
+    def start(self, entry: str) -> int | None:
+        """Start `entry` on a free gate: its number, or None when every gate is busy or memory is short."""
+        with self.lock:
+            free = next((g for g in self.gates if not g.entry), None)
+            if not free:
+                return None
+            busy = any(g.entry for g in self.gates)
+        if busy and not self.can_start():  # the first gate always runs; more only while memory allows
+            return None
+        with self.lock:
+            if free.entry:
+                return None
+            free.entry, free.cancelled, free.proc = entry, False, None
+            self.results.pop(entry, None)
+        if self.repo:
+            ensure_worktree(self.repo, free.dir)
+        else:
+            free.dir.mkdir(parents=True, exist_ok=True)
+        free.thread = threading.Thread(target=self._run, args=(free, entry), daemon=True)
+        free.thread.start()
+        return free.n
+
+    def _shell(self, g: _Gate, cmd: str) -> tuple[int | None, str]:
+        with self.lock:
+            if g.cancelled:
+                return None, ''
+            p = subprocess.Popen(cmd, shell=True, cwd=str(g.dir), stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, text=True, start_new_session=True)
+            g.proc = p
+        try:
+            out, _ = p.communicate(timeout=self.timeout)
+        except subprocess.TimeoutExpired:
+            _kill(p)
+            out, _ = p.communicate()
+            return None, (out or '') + '\n(gate timed out)'
+        return p.returncode, out or ''
+
+    def _run(self, g: _Gate, entry: str) -> None:
+        try:
+            if self.prepare:
+                self.prepare(entry, g.dir)
+            rc, out = self._shell(g, self.gate_cmd(entry, g.dir))
+            res = self._judge(g, entry, rc, out)
+        except Exception as e:  # noqa: BLE001 - a broken gate fails its entry, never the pool
+            res = Result(entry, 'fail', f'the gate could not run: {e}')
+        with self.lock:
+            if g.cancelled:
+                res = Result(entry, 'cancelled', res.output)
+            self.results[entry] = res
+            g.entry, g.proc = None, None
+            self.done.notify_all()
+
+    def _judge(self, g: _Gate, entry: str, rc, out: str) -> Result:
+        if rc == 0:
+            return Result(entry, 'pass', out)
+        if g.cancelled:
+            return Result(entry, 'cancelled', out)
+        names = sorted(set(n for n in re.findall(self.failures, out, re.M) if n)) if self.failures else []
+        if not names or not self.retest:
+            return Result(entry, 'fail', out, failed=names)
+        failed, flakes = [], []
+        for n in names:  # each alone, so another test's load is not in it
+            rrc, rout = self._shell(g, self.retest([n]))
+            if g.cancelled:
+                return Result(entry, 'cancelled', out)
+            out += f'\n--- rerun alone: {n} ---\n{rout}'
+            (flakes if rrc == 0 else failed).append(n)
+        for n in flakes:
+            self._file(n, entry)
+        return Result(entry, 'fail' if failed else 'pass', out, failed=failed, flakes=flakes)
+
+    def _file(self, name: str, entry: str) -> None:
+        with self.lock:
+            if name in self.filed:
+                return
+            self.filed.add(name)
+        (self.file_flake or _file_flake)(name, entry)
+
+    # --- cancel and collect ----------------------------------------------------
+    def cancel(self, entry: str) -> bool:
+        """Stop `entry`'s gate (an entry ahead of it failed); its result is 'cancelled'."""
+        with self.lock:
+            g = next((g for g in self.gates if g.entry == entry), None)
+            if not g:
+                return False
+            g.cancelled = True
+            p = g.proc
+        if p:
+            _kill(p)
+        return True
+
+    def result(self, entry: str, timeout: float | None = None) -> Result | None:
+        """`entry`'s result, waiting up to `timeout` for it (None: not ended yet)."""
+        with self.done:
+            self.done.wait_for(lambda: entry in self.results, timeout)
+            return self.results.get(entry)
+
+    def collect(self) -> list[Result]:
+        """The results that ended since the last collect."""
+        with self.lock:
+            out = list(self.results.values())
+            self.results.clear()
+            return out
+
+
+def _kill(p: subprocess.Popen) -> None:
+    try:
+        if os.name == 'posix':
+            os.killpg(p.pid, signal.SIGTERM)
+        else:
+            p.terminate()
+    except (ProcessLookupError, PermissionError, OSError):
+        pass
+
+
+def _file_flake(name: str, entry: str) -> None:
+    """Hand the flake to the run's flake list (`land.file_flaky` files it as a task)."""
+    try:
+        from . import land
+        land.flaky(entry, [name])
+    except Exception:  # noqa: BLE001
+        pass
