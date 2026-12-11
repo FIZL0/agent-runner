@@ -458,7 +458,9 @@ def test_stop_command(tmp: Path) -> None:
             r = cmd('stop')
             check(r.returncode == 0 and 'ended' in r.stdout, 'it is ended', r.stdout + r.stderr)
             check(ended(root, pid), 'the process is gone')
-            eq((get_code(f'http://127.0.0.1:{port}/?t={W.web_token()}'), P.urls(root), S.C.notes('page.stop').exists()), (0, [], False),
+            gone = lambda: (get_code(f'http://127.0.0.1:{port}/?t={W.web_token()}'), P.urls(root), S.C.notes('page.stop').exists())  # noqa: E731
+            until(lambda: gone() == (0, [], False))  # its socket, web.url and the ask go after the lock: wait for them
+            eq(gone(), (0, [], False),
                'its page, web.url and the ask too')
         finally:
             if plat.alive(pid):
