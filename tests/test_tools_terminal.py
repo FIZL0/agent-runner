@@ -295,11 +295,19 @@ def test_ttyd() -> None:
                    f'Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: tty\r\n'
                    f'Origin: http://127.0.0.1:{port}\r\n\r\n').encode())
         typed = t.typed
+        # B1100: as a browser does, type nothing before ttyd's 101 is back: a first frame that comes along with the
+        # upgrade request can reach ttyd in the same read, and it then closes the WebSocket at once.
+        got, end = b'', time.monotonic() + 60
+        while b'\r\n\r\n' not in got and time.monotonic() < end:
+            d = s.recv(65536)
+            if not d:
+                break
+            got += d
         s.sendall(ws_frame(json.dumps({'AuthToken': token, 'columns': 100, 'rows': 30}).encode()))
         # Under load the shell may not read yet when the line is typed (it can be lost
         # to its start-up): type it again every few seconds until its answer shows.
         s.settimeout(1)
-        got, end, again = b'', time.monotonic() + 60, 0.0
+        again = 0.0
 
         def shown(raw: bytes) -> bytes:
             # The shell's output, joined from ttyd's frames: under load an answer comes
