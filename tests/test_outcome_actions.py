@@ -69,5 +69,25 @@ def test_check_only_card():
     check(outcome.FIX in outcome.buttons('F9', failed), 'Fix it stays where something failed')
 
 
+def test_false_outcomes():
+    """F772: a run check, a by-hand step an agent can do, and a follow-up named only in the message make no item."""
+    import tempfile
+    from test_task_outcome import Conf
+    check(outcome.tool_refusal(['ran it, passes; filed B4'], ['runner'], {}) is not None, 'a check that ran is refused')
+    check(outcome.tool_refusal(['ran with a real agent, B kept'], ['runner'], {}) is not None, 'ran with: refused')
+    why = outcome.tool_refusal(['take a dark screenshot of the page'], ['person'], {}) or ''
+    check('yourself' in why, f'screenshot by hand refused, got {why!r}')
+    check(outcome.tool_refusal(['tap the button on the iPhone'], ['device'], {}) is None, 'a real device step stays')
+    eq(outcome.filed_in('F20 partial: variations moved to F22', 'F20'), ['F22'], 'moved to counts as filed')
+    eq(outcome.filed_in('ran it; filed B4 and B5', 'T18'), ['B4', 'B5'], 'filed counts')
+    with tempfile.TemporaryDirectory() as t:
+        c = Conf(Path(t))
+        c.todo.write_text('# Todo\n- [ ] **F22** variations | files: a.py\n', encoding='utf-8')
+        c.done.write_text('# Done\n- [x] **F20** Thing | files: a.py\n', encoding='utf-8')
+        said = outcome.on_done(c, 'F20', 'F20 partial: variations moved to F22', outcome.from_flags('partial', next='x'))
+        check('not under Needs you' in said, f'goes to history, got {said!r}')
+        check(not outcome._file(c, 'F20').exists(), 'no Needs you item')
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_each_act, test_check_only_card]))
+    sys.exit(report([test_each_act, test_check_only_card, test_false_outcomes]))

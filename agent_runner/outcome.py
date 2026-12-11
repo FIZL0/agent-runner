@@ -278,10 +278,31 @@ def _tools(c) -> dict:
     return t if isinstance(t, dict) else {}
 
 
+RAN = re.compile(r'\b(ran it|ran with|ran the|it passe[sd]|passes|passed|ran and)\b', re.I)
+AGENT_CAN = re.compile(r'screenshot|\bbrowser|chromium|headless|\bdesktop\b|any machine|local server|\bcurl\b', re.I)
+FILED_IN = re.compile(r'\b(?:filed(?: as)?|moved (?:on)?to|split (?:in)?to|follow-?up)[:\s]+((?:[A-Z]{1,2}\d+[a-z]?(?:\s*(?:,|and)\s*)?)+)')
+
+
+def filed_in(message: str, tid: str = '') -> list[str]:
+    """F772: task ids the done message names as filed or moved to ('filed B4', 'variations moved to F22')."""
+    out = []
+    for m in FILED_IN.finditer(message or ''):
+        out += [i for i in re.findall(r'[A-Z]{1,2}\d+[a-z]?', m.group(1)) if i != tid]
+    return list(dict.fromkeys(out))
+
+
 def tool_refusal(skipped, by, tools: dict | None, prog: str = 'done') -> str | None:
     """F747: why `done` refuses a --by person|device check that a configured [run.tools] entry can run; None when
-    none can, or the check says it was tried there."""
+    none can, or the check says it was tried there. F772: also refuses a check its own words say was run or passed,
+    and a by-hand check an agent can do here (a screenshot, a browser, any machine)."""
     for ch, b in zip(skipped or (), by or ()):
+        if RAN.search(ch or ''):
+            return (f'{prog}: --skipped-check {ch!r}: its words say the check was run. A check you ran is not '
+                    f'skipped: drop this --skipped-check (and its --by). Nothing ticked.')
+        if b in ('person', 'device') and AGENT_CAN.search(ch or '') and device_of(ch, tools) == BY_EYE:
+            return (f'{prog}: --skipped-check {ch!r} --by {b}: an agent can do this here (run shot, a headless '
+                    f'browser, a local server): do it yourself. Only steps that need a real device or a person go '
+                    f'on the by-hand list. Nothing ticked.')
         if b in ('person', 'device') and (tool := tool_for(ch, tools)) and not re.search(r'\btried\b', ch, re.I):
             return (f'{prog}: --skipped-check {ch!r} --by {b}: this machine has the shared tool {tool} ([run.tools]), '
                     f'which can run it. Run the check there yourself; if it truly cannot, say what you tried: '
@@ -581,6 +602,8 @@ def on_done(c, tid: str, message: str = '', o: dict | None = None) -> str:
     """`done`'s hook: `o` the outcome from its flags (`from_flags`); keep its item when it needs a person, and its
     by-hand checks on the one list; the line to print, '' for fixed. `message` gives only the card's fallback line."""
     o = dict(o or from_flags())
+    if named := filed_in(' '.join(x for x in (message, o.get('did') or '', o.get('next') or '') if x), tid):  # F772
+        o['filed'] = list(dict.fromkeys(list(o.get('filed') or []) + named))
     title = tid
     try:
         title = plan_concepts.titles(c.done, c.todo, width=200).get(tid, tid)
