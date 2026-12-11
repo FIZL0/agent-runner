@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: under Devices, another device's projects in the drawer can be picked: each opens on that device's Home (B1089)
 - Fixed: a release and a finished task fixed ahead in the same files no longer wait for each other for ever (B1088)
 - Changed: split the runner.py slimming into per-suite migration tasks (C95)
 - Changed: surveyed slimming runner.py (no code change) (C91)
