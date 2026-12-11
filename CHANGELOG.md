@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: checked test_stop_now's hung case under full CPU load; it holds (T80)
 - Changed: the lab chat is a sidebar in the run page's style, opened by a button, with a dictation mic (F752)
 ## 0.124.0 (2026-12-11)
 
