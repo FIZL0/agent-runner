@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: outcome cards show a short summary and render the task's report (bold, bullets, paragraphs) in their details (B1086)
+- Changed: checked that the by-hand card's device headings render as numbered steps (fix filed as F749) (T83)
 - Fixed: a release's merge gate no longer runs the whole test suite for a version and CHANGELOG bump (B1099)
 - Changed: a merge gate or fix session is stopped when it hangs ([run] idle_timeout, no output and no CPU), with gate_timeout and fix_timeout as total backstops (B1097)
 - Changed: research tasks whose extra changes are only Markdown files merge without asking (F755)
