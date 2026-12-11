@@ -8,6 +8,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: a merge gate or fix session is stopped when it hangs ([run] idle_timeout, no output and no CPU), with gate_timeout and fix_timeout as total backstops (B1097)
 - Changed: research tasks whose extra changes are only Markdown files merge without asking (F755)
 - Fixed: the Tools terminal test no longer fails under load: it waits for ttyd's handshake before typing (B1100)
+- Fixed: 'upgrade' no longer says 'already the latest' while the run is behind main's merged code; the run restarts on it (B1101)
 - Changed: outcome tests split into three files (C102)
 - Changed: the release check code of outcome.py lives in outcome_release.py (C101)
 - Fixed: the page-only stop test waits for its page, web.url and the ask to go instead of racing them (T75)
