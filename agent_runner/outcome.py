@@ -37,12 +37,28 @@ QUEUE = 'Queue: '
 DROP = 'Drop the bug'
 FIX = 'Fix it'  # F712: first, so the main (highlighted) button, no '(recommended)' text; queues a follow-up fix task after the source task
 FIX_ANSWER = 'Fix it'
+FINE = 'It is fine'  # F746: a skipped-check-only card's buttons say what happens; no Fix it, nothing failed
+CHECK_TASK = 'Queue a task to check it'
+
+
+def check_only(r: dict) -> bool:
+    """F746: an outcome whose only news is a skipped check: nothing failed, nothing left behind."""
+    return r.get('result') == 'check skipped' and bool(r.get('checks')) and not r.get('leftover')
+
+
+def check_title(r: dict) -> str:
+    """F746: a skipped-check card's title names what to look at, not the task's did line."""
+    checks = [c for c in r.get('checks') or [] if c]
+    more = f' (and {len(checks) - 1} more)' if len(checks) > 1 else ''
+    return f'Check: {checks[0]}{more}' if checks else ''
 
 
 def buttons(tid: str, r: dict) -> list[str]:
     """F673: the outcome card's buttons: close; queue the journal's next idea, named, when there is one; drop, on a
     bug (B) task only."""
     idea = ' '.join((r.get('idea') or '').split())
+    if check_only(r):  # F746
+        return [FINE, CHECK_TASK] + ([QUEUE + idea] if idea else [])
     fix = [] if r.get('result') == NOT_REPRODUCED else [FIX]  # F720: no 'Fix it' where nothing was found wrong
     return fix + [CLOSE] + ([QUEUE + idea] if idea else []) + ([DROP] if is_bug(tid) else [])
 
@@ -52,7 +68,9 @@ def answer_of(said: str) -> str:
     s = said.strip().casefold()
     if s == FIX.casefold():
         return FIX_ANSWER
-    if s == CLOSE.casefold():
+    if s == CHECK_TASK.casefold():  # F746
+        return CHECK_TASK
+    if s in (CLOSE.casefold(), FINE.casefold()):
         return ANSWERS[0]
     if s == HAND_ANSWER.casefold():  # B1055: the by-hand list's one button
         return HAND_ANSWER
@@ -283,7 +301,8 @@ def asks(c=None, all: bool = False) -> list[tuple]:
         if not r or tid not in done or (r.get('shelved') and not all):
             continue
         at = r.get('at') or 0
-        out.append((LABEL, item_id(tid), '', summary(r), r.get('link') or '', titles.get(tid, r.get('asked') or tid),
+        title = check_title(r) if check_only(r) else titles.get(tid, r.get('asked') or tid)  # F746
+        out.append((LABEL, item_id(tid), '', summary(r), r.get('link') or '', title,
                     bool(r.get('shelved')), dt.datetime.fromtimestamp(at).strftime('%Y-%m-%d %H:%M') if at else ''))
     hand, rows = _read(c, HAND), by_hand(c, done)
     if rows and (all or not hand.get('shelved')):
@@ -326,7 +345,10 @@ def card(c, tid: str) -> dict:
     r = _read(c, tid)
     if not r:
         return {}
-    return {'summary': summary(r), 'said': said(c, tid, r), 'idea': r.get('idea') or '', 'options': buttons(tid, r)}
+    out = {'summary': summary(r), 'said': said(c, tid, r), 'idea': r.get('idea') or '', 'options': buttons(tid, r)}
+    if check_only(r):  # F746
+        out['title'] = check_title(r)
+    return out
 
 
 def close(oid: str, c=None, answer: str = '') -> str:
@@ -341,8 +363,8 @@ def close(oid: str, c=None, answer: str = '') -> str:
         _file(c, HAND).write_text(json.dumps(r), encoding='utf-8')
         return f'{oid}: closed; its checks are tried'
     queued = []
-    if answer_of(answer) == FIX_ANSWER:
-        added = fix(c, tid, r)
+    if answer_of(answer) in (FIX_ANSWER, CHECK_TASK):
+        added = fix(c, tid, r, check_argv(tid, r) if answer_of(answer) == CHECK_TASK else None)
         if not added:  # the card stays, so the tap is not lost
             return f'{oid}: the fix task could not be queued; the card stays'
         queued = [added]
@@ -361,6 +383,8 @@ def close(oid: str, c=None, answer: str = '') -> str:
     _file(c, tid).unlink(missing_ok=True)
     if queued and answer_of(answer) == FIX_ANSWER:
         return f'{oid}: closed; the fix {queued[0]} is queued'
+    if queued and answer_of(answer) == CHECK_TASK:
+        return f'{oid}: closed; the check {queued[0]} is queued'
     if queued:
         return f'{oid}: closed; the next try is queued'
     return f'{oid}: closed (accepted as is, or dropped)'
@@ -395,14 +419,21 @@ def fix_argv(tid: str, r: dict) -> list[str]:
 _plan_add = None  # tests swap in a fake `plan add`
 
 
-def fix(c, tid: str, r: dict) -> str:
-    """F712: queue the follow-up fix task; its id ('' when refused)."""
+def check_argv(tid: str, r: dict) -> list[str]:
+    """F746: `plan add` arguments of the task that runs the checks `tid` skipped."""
+    checks = '; '.join(ch for ch in r.get('checks') or [] if ch)
+    out = ['T', f'Run the checks {tid} skipped: {checks}. Check: {checks}', '--after', tid]
+    return out + (['--files', ','.join(r['files'])] if r.get('files') else [])
+
+
+def fix(c, tid: str, r: dict, argv: list[str] | None = None) -> str:
+    """F712: queue the follow-up fix task (F746: or `argv`'s task); its id ('' when refused)."""
     add = _plan_add
     if add is None:
         from agent_runner import option_tasks
         add = option_tasks._plan_add
     try:
-        return add(fix_argv(tid, r)) or ''
+        return add(argv or fix_argv(tid, r)) or ''
     except (SystemExit, Exception):  # noqa: BLE001 - the card closes whatever plan add says
         return ''
 
