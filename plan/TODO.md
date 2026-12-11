@@ -72,5 +72,6 @@ What it shows: one recognizer, no retry, no cancel, no lost touch; it started at
 - [ ] **C100** (follow-up, low) Last: once no test uses runner as R, drop the globals copy and _Runner from runner.py (keep the library API) | files: agent_runner/runner.py | after: C96, C97, C98, C99
 - [ ] **B1081** (follow-up, low) Task titles filed from a 'next' idea stack the prefix: the Done list shows 'Next try at Next try at Research...' (F741). Strip an existing 'Next try at' before adding it again. | files: agent_runner/outcome.py, agent_runner/outcome_triage.py, tests/test_outcome.py | test: test_outcome
 - [ ] **B1079** (follow-up, low) run status crashes (AttributeError: 'NoneType' object has no attribute 'run' in cli.py claude_login) in a project whose run just stopped, with HOME set to an empty folder | files: agent_runner/cli.py
+- [ ] **T74** (follow-up, low) Run the check T64 (Run the check F700 (All projects page (built in F687), extras 6-8) skipped: a real + Task and snooze through a live Runner Home) skipped: snooze returning after a real day. Check: snooze returning after a real day | after: T64
 
 ### Parked
