@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: on a phone, opening a diff on the approval page no longer widens the whole page (T82)
 - Changed: T90 the live check of the branch notice waits on F773, which draws it on a branch tab (T90)
 - Added: a headless browser check that Approve on a live pitch pushes only the changes the page showed (B1107) (T89)
 - Changed: checked the chat Tasks row in a live harness chat (screenshots) (T76)
