@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a long tool that still uses CPU is no longer ended as stalled; [run] stall is a setting again (B1096)
 - Fixed: issues_watch filed no GitHub issue since gh issue list rejected authorAssociation; roles now come from gh api and a failed list is logged (B1104)
 - Added: [run] issues_reply = "ask" shows an issue's closing comment under Needs you before it is posted (F756)
 - Added: hosts scan [SSH_HOST] finds projects on another machine over ssh, daily for known hosts; a ~ path in hosts add is the remote home (F770)
