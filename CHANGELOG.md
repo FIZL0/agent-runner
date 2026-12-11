@@ -36,6 +36,11 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: `status` crashed reading the Claude login since watch_usage split (C93); checked chat row hover animation (F668) (T58)
 - Fixed: run status crashed (watch_usage kept no config); added a headless-browser test that Tried them all closes the by-hand card, also after a reload (T54)
 - Changed: split the runner.py slimming into per-suite migration tasks (C95)
+
+## 0.118.0 (2026-12-10)
+
+- Fixed: `status` no longer crashes on the Claude login line after the usage watching split (V81)
+
 - Changed: surveyed slimming runner.py (no code change) (C91)
 - Changed: usage and login watching moved from watch.py to watch_usage.py (C93)
 - Changed: F740 checked leaving plan/ out of task worktrees; not done, as done still ticks the plan there (F740)
@@ -48,6 +53,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: the low-priority test no longer fails where idle priority cannot be undone (CI) (B1072)
 - Fixed: the run page's Needs you list follows [run] needs_order (newest first by default), held items included (B1068)
 - Fixed: a run nobody is watching runs at idle CPU priority, back to normal once its terminal or tmux window is attached (B1067)
+
 ## 0.117.0 (2026-12-09)
 
 - Added: ./run branches --with PATH shows lanes linked by name in another repo (F731e)
