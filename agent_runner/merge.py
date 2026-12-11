@@ -19,7 +19,7 @@ import uuid
 from pathlib import Path
 from contextlib import ExitStack
 
-from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, lanes, lessons_ask, pause_hold, pitch, plan as P, plan_concepts, plan_guard as PG, plan_merge, plat, plansync, pr, red_main, research_queue, sched, stack
+from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, lanes, lessons_ask, pause_hold, pitch, plan as P, plan_concepts, plan_guard as PG, plan_merge, plat, plansync, pr, quiet, red_main, research_queue, sched, stack
 from agent_runner.brief import findings_globs, research_task
 from agent_runner.done import DOCS_SKIP, PARTIAL, TESTED, docs_only, gate, gate_passed_on
 from agent_runner.gitops import _net
@@ -148,8 +148,10 @@ def fix_session(prompt: str, cwd: Path, fh, keep: dict | None = None, fork: str 
     timeout = C.run['fix_timeout']
     more = backend().fork_flags(fork) if fork else []
     env = {**os.environ, **env_vars(slot_env(None))}
+    idle, out = C.run['idle_timeout'], getattr(fh, 'name', None)  # B1097: a hung session stops early
     return freeze.run(fix_cmd(prompt) + more, cwd=str(cwd), stdout=fh, stderr=sp.STDOUT, stdin=sp.DEVNULL,
-                      env=env, timeout=timeout).returncode
+                      env=env, timeout=timeout,
+                      communicate=lambda p, t: quiet.communicate(p, t, out, idle)).returncode
 
 
 def wait_session(pid: int, until: float) -> bool:
@@ -465,7 +467,7 @@ def merge_gate(tid: str, d: Path, env: dict, batch: dict | None = None) -> tuple
                     log(f'{tid}: the gate on this exact merge ended with exit {r[0]}; that result counts')
                 return r
     out = gates / f'{key}.out'
-    timeout = C.run['command_timeout']
+    timeout = C.run['gate_timeout']  # B1097: the backstop; inactivity is the main rule
     cmd, full = gate_cmd((batch or {}).get('base', ''))
     if not full:
         log(f'{tid}: the gate tests what changed since {batch["base"][:9]} ([run] test_since)')
@@ -478,13 +480,16 @@ def merge_gate(tid: str, d: Path, env: dict, batch: dict | None = None) -> tuple
         s = {'tid': tid, 'pid': p.pid, 'start': plat.started(p.pid), 'out': str(out), 'until': time.time() + timeout, 'cwd': str(d), 'rec': str(rec),
              'full': full, **(batch or {}), 'head': git('rev-parse', 'HEAD', cwd=d).stdout.strip()}
         rec.write_text(json.dumps(s), encoding='utf-8')
+    idle = C.run['idle_timeout']
     try:
-        pause_hold.communicate(p, timeout)  # B1066: a pause's held time is not counted
-    except sp.TimeoutExpired:
+        quiet.communicate(p, timeout, out, idle)  # B1066: a pause's held time is not counted; B1097: nor a hang
+    except quiet.Quiet as e:
         os.killpg(p.pid, signal.SIGTERM)
         p.wait()
         gate_done(s)
-        return 124, f'`{cmd}` ran past [run] command_timeout ({timeout}s): counted as failing'
+        why = quiet.said(e.rule, idle, timeout)
+        log(f'{tid}: the gate was stopped: {why}')
+        return 124, f'`{cmd}` was stopped, {why}: counted as failing'
     finally:
         freeze.point()  # B827: ended by a stop now, which is no result
         rec.unlink(missing_ok=True)
@@ -504,8 +509,10 @@ def fixer(head: str, prompt: str, cwd: Path, kind: str, to: str, keep: dict | No
             return fix_session(prompt, cwd, fh, keep, fork), ''
         except FileNotFoundError:
             return 0, f'no agent command to {to} with ([run] agent = {C.run["agent"]!r})'
-        except sp.TimeoutExpired:
-            return None, f'the {kind} session ran past {C.run["fix_timeout"]}s'
+        except sp.TimeoutExpired as e:
+            why = quiet.said(getattr(e, 'rule', 'total'), C.run['idle_timeout'], C.run['fix_timeout'])
+            log(f'the {kind} session was stopped: {why}')
+            return None, f'the {kind} session was stopped: {why}'
 
 
 def fix_cmd(prompt: str) -> list[str]:
@@ -537,7 +544,7 @@ def fix_merge(tid: str, branch: str, files: list[str], cwd: Path, start: str = '
     code, why = fixer(f'{tid} {", ".join(files)}', prompt, cwd, 'fix', 'fix the conflicts', keep)
     if why:
         if code is None:
-            note(f'{tid}: the fix session timed out after {C.run["fix_timeout"]}s')
+            note(f'{tid}: {why}')
         return why
     if git('rev-parse', '--verify', '-q', 'MERGE_HEAD', cwd=cwd).returncode == 0:
         return f'the fix session did not finish the merge (exit {code}); see {logfile}'
