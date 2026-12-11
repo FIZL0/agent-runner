@@ -170,6 +170,8 @@ def test_long_gate(tmp: Path) -> None:
         r, took = it.stop('--force')
         check(r.returncode == 0 and r.stdout.startswith('run stopped') and took < SOON, 'run stopped', (r, took))
         check('did not stop by itself' not in r.stdout, 'by itself', r.stdout)
+        check('T2 stays queued and starts again on the next run' in r.stdout and 'plan cancel T2 --yes' in r.stdout,
+              'T56: it says the running task it cut stays queued, and how to hold it', r.stdout)
         it.stopped(p, gate, agent)
         check(until((tmp / 'hooked').exists, 10), 'on_exit runs')
         left = json.loads(it.notes('on_exit.json').read_text())
@@ -205,8 +207,9 @@ def test_hung(tmp: Path) -> None:
         reaper = threading.Thread(target=p.wait, daemon=True)
         reaper.start()
         r, took = it.stop('--force')
-        check(r.returncode == 0 and 'did not stop by itself' in r.stdout and r.stdout.strip().endswith('run stopped')
-              and took < SOON, 'ended, and said so', (r, took))
+        check(r.returncode == 0 and 'did not stop by itself' in r.stdout
+              and r.stdout.strip().splitlines()[-1].startswith('run stopped: T2 stays queued')
+              and took < SOON, 'ended, and said so (T56: with the cut task kept queued)', (r, took))
         it.stopped(p, gate, agent)
         it.goes_on()
     finally:
