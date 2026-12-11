@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a chat on the run page no longer shows a raw ^[]7717;active^G in its input (B1105)
 - Fixed: in the lab, example chats show a live-looking conversation (one working, some waiting on a reply) instead of 'This chat has ended' (B1102)
 - Fixed: the lab stays contained: All projects, Home and project links open the lab's own made-up Home, and every action gets a fake answer instead of running (B1103)
 - Fixed: a chat's question under Needs you lost its stored option tasks 10 minutes after asking, so a later tap queued nothing and the card stayed (B1098)
