@@ -67,3 +67,4 @@ What it shows: one recognizer, no retry, no cancel, no lost touch; it started at
 - [ ] **T86** (follow-up, low) Run the check T47 (Run the check B1057 (Run page terminal: text selection behaves differently when scrolled to the latest output than when scrolled back into history) skipped) skipped: Drag and Ctrl+C scrolled back into history in a live session: every live session here shows whole (harness view, pastMay false) and had no scroll-back; tried 6 sessions by CDP. Check: Drag and Ctrl+C scrolled back into history in a live session: every live session here shows whole (harness view, pastMay false) and had no scroll-back; tried 6 sessions by CDP | after: T47
 
 ### Parked
+- [ ] **F767** (follow-up, later) Merge queue with parallel gates and tests picked by changed files, replacing the one-at-a-time merge lock and its holds (split into parts) | files: agent_runner/merge.py
