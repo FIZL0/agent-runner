@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: with [run] approve off, research that changes code lands its findings and queues the code as its own task (kept on wip/<ID>) instead of asking Ship these changes? (F744)
+- Fixed: a lane task's tested merge lands on its lane branch instead of being refused because the main checkout is on main (T79)
 - Changed: rapid mode skips the tests at done (done_test or affected_tests set by hand still win); every merge still runs the test gate (F743)
 - Fixed: under Devices, another device's projects in the drawer can be picked: each opens on that device's Home (B1089)
 - Added: the Chats list shows a small Draft line under a chat whose box holds unsent text (F748)
