@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: screenshots of a Tools card whose web page is in use, started outside the runner (F762's check) (T92)
 ## 0.125.0 (2026-12-11)
 
 - Fixed: Needs you no longer shows outcome cards for checks that ran, agent-doable by-hand steps, or work moved to a named follow-up (F772)
