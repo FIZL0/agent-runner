@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: run status no longer crashes on the Claude login line in a project with no run up (fix landed with T49; regression test added) (B1079)
 - Fixed: T60 status's Claude login line crashed after the usage watching split; added shots of the chat's minimized Tasks chip (T60)
 - Added: T60 screenshots of the chat's minimized Tasks chip at 390 and 1280 (T60)
 - Changed: none (C99 not done) (C99)
