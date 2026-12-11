@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: changes waiting for approval go by a short title the agent writes, without the pitch number, with the diff folded per file (F734)
 - Added: approving by the keys a page showed leaves changes that landed later waiting (F733e)
 - Added: a waiting change's page has Approve all and per-change answers; an approved change held behind an older one says what it goes up after (F733f)
 - Changed: with approve on, one approval entry per task (parts and after: chains join it), shown as soon as it lands (F733)
