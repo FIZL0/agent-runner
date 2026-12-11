@@ -247,9 +247,10 @@ def test_follow_up():
         outcome.on_done(c, 'B523', 'B523', F(skipped=['read the wording aloud'], by=['person']))
         rows = [r for r in outcome.asks(c) if r[1] == 'outcome-by-hand']
         eq(len(rows), 1, 'one Try these by hand item for both tasks')
-        eq((rows[0][3], rows[0][5]), ('2 checks to try by hand', 'Try these by hand'), 'its text')
+        eq((rows[0][3], rows[0][5]), ('2 checks to try by hand: 1 on iPhone, 1 anywhere', 'Try these by hand'), 'its text')
         k = outcome.card(c, 'by-hand')
-        eq(k['checks'], ['Fixed thing: tap it on the iPhone', 'Choose button on the phone: read the wording aloud'],
+        eq(k['checks'], ['iPhone:', 'Fixed thing: tap it on the iPhone', 'Anywhere:',
+                         'Choose button on the phone: read the wording aloud'],
            'the card lists every check, in plain words (F735: no ids)')
         has(outcome.detail(c, 'by-hand'), 'read the wording aloud', 'and its detail')
         outcome.close('outcome-by-hand', c)

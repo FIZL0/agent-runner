@@ -243,11 +243,74 @@ def _hand_summary(rows) -> str:
     return f'{len(rows)} check{"s" if len(rows) != 1 else ""} to try by hand'
 
 
+# --- F747: a by-hand check a configured [run.tools] entry can run is the agent's; the rest are grouped by device ---
+DEVICES = (('iPhone', r'iphone|\bios\b'), ('iPad', r'ipad'), ('Android phone', r'android'), ('Phone', r'phone'),
+           ('TV', r'\btv\b'), ('Watch', r'watch'), ('Car', r'\bcar\b'), ('Printer', r'printer'))
+BY_EYE = 'Anywhere'
+
+
+def _tool_words(name: str, t: dict) -> list[str]:
+    words = [name, re.sub(r'\d+$', '', name), str((t or {}).get('label') or '')]
+    return [w.strip().lower() for w in words if len(w.strip()) >= 3]
+
+
+def tool_for(check: str, tools: dict | None) -> str:
+    """F747: the [run.tools] entry (its label, else its name) whose name or label the check names; '' when none."""
+    low = (check or '').lower()
+    for name, t in (tools or {}).items():
+        if any(re.search(rf'(?<!\w){re.escape(w)}(?!\w)', low) for w in _tool_words(name, t if isinstance(t, dict) else {})):
+            return str((t or {}).get('label') or name) if isinstance(t, dict) else name
+    return ''
+
+
+def device_of(check: str, tools: dict | None = None) -> str:
+    """F747: the device heading a by-hand check goes under: a configured tool, a kind of device, else Anywhere."""
+    if got := tool_for(check, tools):
+        return got
+    return next((d for d, rx in DEVICES if re.search(rx, check or '', re.I)), BY_EYE)
+
+
+def _tools(c) -> dict:
+    try:
+        t = c.run.get('tools') or {}
+    except AttributeError:
+        t = {}
+    return t if isinstance(t, dict) else {}
+
+
+def tool_refusal(skipped, by, tools: dict | None, prog: str = 'done') -> str | None:
+    """F747: why `done` refuses a --by person|device check that a configured [run.tools] entry can run; None when
+    none can, or the check says it was tried there."""
+    for ch, b in zip(skipped or (), by or ()):
+        if b in ('person', 'device') and (tool := tool_for(ch, tools)) and not re.search(r'\btried\b', ch, re.I):
+            return (f'{prog}: --skipped-check {ch!r} --by {b}: this machine has the shared tool {tool} ([run.tools]), '
+                    f'which can run it. Run the check there yourself; if it truly cannot, say what you tried: '
+                    f'--skipped-check "<check>: tried {tool}, <why it could not>". Nothing ticked.')
+    return None
+
+
+def hand_groups(rows, tools: dict | None = None) -> list[tuple[str, list[str]]]:
+    """F747: [(device heading, [its checks in plain words])], in first-seen order."""
+    from agent_runner.outcome_triage import plain
+    out: dict[str, list[str]] = {}
+    for _t, title, ch in rows:
+        out.setdefault(device_of(ch, tools), []).append(f'{plain(title)}: {plain(ch)}')
+    return list(out.items())
+
+
+def hand_hint(rows, tools: dict | None = None) -> str:
+    """F747: the one line the closed by-hand card shows: how many checks, on which devices."""
+    groups = hand_groups(rows, tools)
+    return _hand_summary(rows) + ': ' + ', '.join(f'{len(chs)} {"on " + d if d != BY_EYE else "anywhere"}'
+                                                  for d, chs in groups)
+
+
 def detail(c, tid: str) -> str:
     """What the item says in full: what the task asked, its outcome, the journal's first lines and link."""
     if tid == HAND:
         rows = by_hand(c)
-        return '\n'.join([f'{HAND_TITLE}:'] + [f'  {t} {title}: {ch}' for t, title, ch in rows]) if rows else ''
+        return '\n'.join([f'{HAND_TITLE}:'] + [x for d, chs in hand_groups(rows, _tools(c))
+                                               for x in [f'  {d}:'] + [f'    {ch}' for ch in chs]]) if rows else ''
     r = _read(c, tid)
     if not r:
         return ''
@@ -307,7 +370,7 @@ def asks(c=None, all: bool = False) -> list[tuple]:
     hand, rows = _read(c, HAND), by_hand(c, done)
     if rows and (all or not hand.get('shelved')):
         at = max((r.get('at') or 0) for r in (hand.get('items') or {}).values())
-        out.append((LABEL, item_id(HAND), '', _hand_summary(rows), '', HAND_TITLE, bool(hand.get('shelved')),
+        out.append((LABEL, item_id(HAND), '', hand_hint(rows, _tools(c)), '', HAND_TITLE, bool(hand.get('shelved')),
                     dt.datetime.fromtimestamp(at).strftime('%Y-%m-%d %H:%M') if at else ''))
     return out
 
@@ -339,9 +402,10 @@ def card(c, tid: str) -> dict:
         rows = by_hand(c)
         if not rows:
             return {}
-        from agent_runner.outcome_triage import plain  # F735: plain words, no ids
-        return {'summary': _hand_summary(rows), 'said': '', 'idea': '', 'options': [HAND_ANSWER],
-                'checks': [f'{plain(title)}: {plain(ch)}' for t, title, ch in rows]}
+        groups = hand_groups(rows, _tools(c))  # F747: under device headings, the hint first
+        return {'summary': hand_hint(rows, _tools(c)), 'said': '', 'idea': '', 'options': [HAND_ANSWER],
+                'checks': [x for d, chs in groups for x in [f'{d}:'] + chs],
+                'groups': [{'heading': d, 'checks': chs} for d, chs in groups]}
     r = _read(c, tid)
     if not r:
         return {}

@@ -37,9 +37,18 @@ def outcome_refusal(a, c=None) -> str | None:
             known = set(plan_concepts.titles(c.done, c.todo, width=200))
         except (OSError, SystemExit, AttributeError):
             known = None
-    return outcome.refusal(a.id, getattr(a, 'result', None), getattr(a, 'skipped_check', None) or [],
-                           getattr(a, 'by', None) or [], getattr(a, 'filed', None), getattr(a, 'next', None),
-                           getattr(a, 'reproduced', None), _prog(), known, bool(getattr(a, 'blocked', None)))
+    why = outcome.refusal(a.id, getattr(a, 'result', None), getattr(a, 'skipped_check', None) or [],
+                          getattr(a, 'by', None) or [], getattr(a, 'filed', None), getattr(a, 'next', None),
+                          getattr(a, 'reproduced', None), _prog(), known, bool(getattr(a, 'blocked', None)))
+    if why or getattr(a, 'blocked', None):
+        return why
+    tools = {}
+    try:  # F747: a by-hand check a configured shared tool can run is the agent's to run
+        from agent_runner import state as S
+        tools = S.C.run.get('tools') or {}
+    except Exception:  # noqa: BLE001 - no config: no tools to check against
+        tools = {}
+    return outcome.tool_refusal(getattr(a, 'skipped_check', None) or [], getattr(a, 'by', None) or [], tools, _prog())
 
 
 def _kept(tid: str) -> bool:
