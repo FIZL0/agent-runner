@@ -393,7 +393,6 @@ def test_edits_held(tmp: Path):
 
 def test_research_queues(tmp: Path):
     print('F744: research whose diff changes code: approve off lands the findings and queues the rest; on, it asks')
-    from unittest import mock
     repo = tmp / 'research'
     repo.mkdir()
     git(repo, 'init', '-q', '-b', 'main')
@@ -416,6 +415,9 @@ def test_research_queues(tmp: Path):
         git(repo, 'checkout', '-q', 'main')
     R.init(repo)
     said = []
+    from agent_runner import research_queue as RQ
+    asks = RQ.asks
+    eq(asks(), False, 'approve is off here')
     restore = patched(log=lambda msg, *a, **k: said.append(msg))
     try:
         eq(sorted(M.research_code('R1', 'main')), ['a.py', 'r1.py'], 'R1 changes code')
@@ -428,8 +430,11 @@ def test_research_queues(tmp: Path):
         check('files: a.py,r1.py' in line and '[ ] **R1**' in todo, 'a follow-up names the other files; R1 stays open', todo)
         check(any('landing only its findings, the rest queued as' in m for m in said), 'one run-log line says so', said)
         eq(git(repo, 'status', '--porcelain'), '', 'the plan change is committed')
-        with mock.patch.object(type(R.C), 'approve', property(lambda self: True)):
+        RQ.asks = lambda: True
+        try:
             why = M.research_held('R2', 'main') or ''
+        finally:
+            RQ.asks = asks
         check('blocked on a person' in why, 'approve on: R2 is held', why)
         check('Ship these changes?' in (repo / 'plan/TODO.md').read_text(encoding='utf-8'), 'with the card', why)
         eq(git(repo, 'diff', '--name-only', 'main...task/R2').split(), ['a.py', 'plan/r2.md', 'r2.py'], 'task/R2 untouched')
