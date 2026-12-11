@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: run status no longer crashes when no config is loaded (B1082)
 - Fixed: under Devices, another device's projects in the drawer can be picked: each opens on that device's Home (B1089)
 - Added: the Chats list shows a small Draft line under a chat whose box holds unsent text (F748)
 - Fixed: run status no longer crashes on the Claude login line in a project with no run up (fix landed with T49; regression test added) (B1079)
