@@ -81,6 +81,7 @@ def test_page(tmp: Path) -> None:
         return
     print('  dock top, first-ever visit:', one)
     eq(one['live'], one['first'], 'B1037: the first-ever visit: the card stands from the first paint (the snapshot names its tasks)')
+    eq(one['later'], one['live'], 'B1077: the first-ever visit: the card does not fold while the chat is open (it comes back folded)')
     wide = visit(chrome, f, tmp / 'w', 1280)
     if wide:
         eq(wide['live'], wide['first'], 'B1037: first-ever visit at 1280 wide: no shift')

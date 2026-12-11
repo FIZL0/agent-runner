@@ -139,7 +139,7 @@ def test_one_motion_f593() -> None:
     chats, q, dismiss, css = ((d / f).read_text(encoding='utf-8') for f in
                               ('090-chats.js', '095-question.js', '096-dismiss.js', '050-chats.css'))
     card = chats[chats.index('function chatTaskCard'):chats.index('const taskWhen')]
-    check(card.count('dockDraw()') == 3 and 'render();' not in card, 'task card: auto-minimize, minimize, grow and hide draw through dockDraw')
+    check(card.count('dockDraw()') == 2 and 'render();' not in card, 'task card: minimize, grow and hide draw through dockDraw (B1077: it never minimizes itself in view)')
     check('.animate(' not in card and '.animate(' not in q, 'no popup animates on its own')
     check('return dockMove(still)' in q, 'the question card moves through the same dockMove')
     for f in ('function questionDismiss', 'function questionGrowSoon'):

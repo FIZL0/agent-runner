@@ -1,0 +1,6 @@
+  dock top, first-ever visit: {'first': 398, 'live': 398, 'later': 398}
+  dock top, second visit: {'first': 548, 'live': 548, 'later': 548}
+  the screen's last line, 600 wide: {'first': {'frame': 381, 'past': None, 'shows': 'see-through', 'st': ''}, 'ready': {'frame': 381, 'past': 381, 'shows': 'see-through', 'st': ''}, 'armed': {'frame': 381, 'past': 381, 'shows': 'history', 'st': 'armed'}, 'back': {'frame': 381, 'past': 381, 'shows': 'see-through', 'st': ''}}
+  the screen's last line, 1280 wide: {'first': {'frame': 381, 'past': None, 'shows': 'see-through', 'st': ''}, 'ready': {'frame': 381, 'past': 381, 'shows': 'see-through', 'st': ''}, 'armed': {'frame': 381, 'past': 381, 'shows': 'history', 'st': 'armed'}, 'back': {'frame': 381, 'past': 381, 'shows': 'see-through', 'st': ''}}
+
+all checks passed

@@ -1,0 +1,15 @@
+  ok   600: ready see-through, armed drawn, back see-through
+  ok   B1039 600: the session does not move from the first paint on
+  ok   B1039 600: the history's line stands on the session's, to the pixel
+  ok   Chromium runs the page
+  ok   to its end
+  the screen's last line, 1280 wide: {'first': {'frame': 381, 'past': None, 'shows': 'see-through', 'st': ''}, 'ready': {'frame': 381, 'past': 381, 'shows': 'see-through', 'st': ''}, 'armed': {'frame': 381, 'past': 381, 'shows': 'history', 'st': 'armed'}, 'back': {'frame': 381, 'past': 381, 'shows': 'see-through', 'st': ''}}
+  ok   1280: ready see-through, armed drawn, back see-through
+  ok   B1039 1280: the session does not move from the first paint on
+  ok   B1039 1280: the history's line stands on the session's, to the pixel
+  ok   the real ~/.claude.json gained no trust entry from this suite
+  ok   B874: no test committed to the real checkout
+  ok   C26: nothing called tmux
+
+1 FAILED:
+  - B1077: the first-ever visit: the card does not fold while the chat is open (it comes back folded)
