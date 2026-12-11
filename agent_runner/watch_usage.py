@@ -338,7 +338,7 @@ def claude_login_line() -> str:
     runs on it (F406h)."""
     from agent_runner import state  # B1089: state.C now, not the None bound at import
     c = state.C
-    said = claude_login(agent=c.run['agent']) if c is not None and claude_use.uses(c) else ''
+    said = (claude_login() if c is None else claude_login(agent=c.run['agent']) if claude_use.uses(c) else '')
     return f'{said} ({LOGIN_CMD})' if said else ''
 
 
