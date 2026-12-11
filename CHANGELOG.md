@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: a merge gate or fix session is stopped when it hangs ([run] idle_timeout, no output and no CPU), with gate_timeout and fix_timeout as total backstops (B1097)
 - Changed: research tasks whose extra changes are only Markdown files merge without asking (F755)
 - Changed: outcome tests split into three files (C102)
 - Changed: the release check code of outcome.py lives in outcome_release.py (C101)
