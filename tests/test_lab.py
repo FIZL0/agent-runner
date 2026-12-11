@@ -87,6 +87,23 @@ try:
             said = json.loads(r.read())
         check(said.get('ok') and 'ran nothing' in said.get('out', ''), f'B1103: POST {route} gets the lab\'s answer')
     eq(state(), before, "B1103: the actions left the repo's git, plan and .runner as they were")
+
+    # B1102: an example chat is live in the lab, not ended
+    feed = json.loads(get(f'{base}/feed/c2?t={lab.TOKEN}'))
+    check(feed['ok'] and len(feed['entries']) >= 4 and feed['entries'][-1]['kind'] == 'say',
+          'B1102: a fixture chat has a feed; c2 (needs a reply) ends on its question')
+    eq(json.loads(get(f'{base}/feed/c1?t={lab.TOKEN}'))['entries'][-1]['kind'], 'tool', 'B1102: c1 is working')
+    import shutil
+    if shutil.which('ttyd'):
+        term = json.loads(get(f'{base}/terminal/c2?t={lab.TOKEN}'))
+        check(term.get('ok') and term['path'] == f'/t/{lab.TOKEN}/c2/', 'B1102: its terminal is there, so the chat '
+              'screen shows a session, not "This chat has ended"')
+        check('<html' in get(f'{base}{term["path"]}').lower(), "B1102: the lab serves the chat's terminal page")
+    else:
+        print('  skip B1102 terminal: no ttyd on this machine')
+    lines = subprocess.run([sys.executable, str(Path(lab.__file__)), '--chat', 'c2'], input='', capture_output=True,
+                           text=True, timeout=20).stdout
+    check('Shall I make the change' in lines, 'B1102: the chat terminal draws the example lines')
 finally:
     srv.stop()
 sys.exit(report([]))
