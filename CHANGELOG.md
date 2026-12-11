@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: the Chats list shows a small Draft line under a chat whose box holds unsent text (F748)
 - Changed: T65 F708's live resume check is left on the try-by-hand list (T65)
 - Changed: checked All projects' + Task and Snooze on a live Runner Home (T64)
 - Changed: checked the keys look of an open chat on a wide screen by eye (T63)

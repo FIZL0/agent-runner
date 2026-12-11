@@ -24,7 +24,7 @@ function side(){
    <div class="me"><div class="av">${esc((S.snap.machine||'?').charAt(0).toUpperCase())}</div><div class="grow"><span class="ell">${esc(S.snap.machine||'this machine')}</span><div class="sub">${S.snap.up===false?'no run is up':`${S.snap.slots||0} at once`}${use?` · usage ${esc(use)}`:''}</div></div></div><div class="nav navfoot">${navOf(NAV_FOOT).map(navBtn(count)).join('')}</div>${runnerVer()}`,'in');
 }
 /* F748: the chats whose box keeps unsent text, and a row marked Draft when its chat is one */
-const unsentOf=g=>{const rows=g.top.concat(g.quiet).filter(x=>!x.stand&&!x.response), t={};for(const x of rows)t[x.name]=store.get(DRAFT_KEY(x.name))||'';return chatUnsentNames(rows,t)};
+const unsentOf=g=>{if(typeof DRAFT_KEY!=='function'||typeof store==='undefined'||typeof chatUnsentNames!=='function')return[];const rows=g.top.concat(g.quiet).filter(x=>!x.stand&&!x.response), t={};for(const x of rows)t[x.name]=store.get(DRAFT_KEY(x.name))||'';return chatUnsentNames(rows,t)};
 const unsentRow=(h,x,un)=>un.includes(x.name)?chatUnsentMark(h):h;
 /* F669: Needs you's one count: its items, the chats' questions, and the concepts to pick with no item of their own */
 const needsCount=()=>S.snap.needs.length+(S.snap.chat_needs||[]).length+(S.snap.concepts||[]).filter(c=>!c.history&&!c.building&&!S.snap.needs.some(n=>n.id===c.id)).length;
