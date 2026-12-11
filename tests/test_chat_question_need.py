@@ -329,6 +329,36 @@ def test_cli_f486(w: World) -> None:
         eq(CQ.live_needs(), [], 'once filed, only the filed item')
 
 
+def test_badge_b1094(w: World) -> None:
+    """B1094: the chats badge follows Needs you: only a filed question still open there sets it."""
+    from agent_runner import slots, ui_model_snapshot as M
+    with mock.patch.object(slots, 'transcript', lambda sid: w.path), \
+            mock.patch.object(slots, 'entries', lambda sid, skip_bad=False: list(w.rows)):
+        def badge() -> bool:
+            M._CHAT_STATE.clear()
+            return M.chat_state(6, 'sid-6')['needs_reply']
+        bare = {'type': 'assistant', 'message': {'role': 'assistant', 'content': [{'type': 'text', 'text': LATER}]}}
+        saved = list(w.rows)
+        w.clear()
+        w.add(you('hi'), bare)
+        eq(badge(), False, 'a DECIDE line with no option-tasks file: no badge')
+        w.clear()
+        w.add(*saved)
+        eq(badge(), True, 'its option-tasks question is on Needs you: the badge')
+        tid = w.file()
+        eq(badge(), True, 'filed and open under Needs you: the badge')
+        eq(U.answer(tid, 'Small', button=True)['ok'], True, 'answered under Needs you')
+        eq(badge(), False, 'answered: the badge clears')
+        w.clear()
+        w.add(*asks(LATER, 'u2'))
+        tid = w.file(LATER).split(', ')[-1]
+        eq(badge(), True, 'a new filed question')
+        P.shelve(tid, todo=S.C.todo)
+        eq(badge(), False, 'shelved: the badge clears')
+        w.add(you('so?'), {'type': 'assistant', 'message': {'role': 'assistant', 'content': [{'type': 'text', 'text': 'Shall I go on?'}]}})
+        eq(badge(), False, 'plain prose never sets it')
+
+
 def test_long_option_b945():
     """B945: one option over 80 characters keeps the card: its parenthetical goes, else it is cut at a word break."""
     from agent_runner import chat_question
@@ -343,4 +373,4 @@ def test_long_option_b945():
 if __name__ == '__main__':
     test_long_option_b945()
     raise SystemExit(report([*(world(f) for f in (test_card_settles, test_needs_you_closes, test_closed_chat, test_dropped_and_shelved, test_only_its_own,
-                                                  test_filed_once, test_long_b840, test_marks_b840, test_filed_cut_b840, test_home_b832, test_home_filed_once_b832, test_cli_f486, test_drop_feature1)), in_tmp(test_page_sends), in_tmp(test_page_needs_you), in_tmp(test_page_b832)]))
+                                                  test_filed_once, test_long_b840, test_marks_b840, test_filed_cut_b840, test_home_b832, test_home_filed_once_b832, test_cli_f486, test_drop_feature1, test_badge_b1094)), in_tmp(test_page_sends), in_tmp(test_page_needs_you), in_tmp(test_page_b832)]))
