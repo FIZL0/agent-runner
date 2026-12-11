@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: the Antigravity CLI research note holds the observed run, output, login, model and usage details (provider follow-up F750) (F742)
 - Changed: done refuses a by-hand check a shared tool can run; the Try these by hand list groups checks by device with a one-line hint (F747)
 - Changed: a skipped CI check is left to the CI watch, and one with a follow-up goes onto it, instead of a Needs you card (F745)
 - Changed: a skipped-check card names the check and offers It is fine / Queue a task to check it, no Fix it (F746)
