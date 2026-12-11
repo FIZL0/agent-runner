@@ -8,6 +8,7 @@ omarchy-desktop, ~/repos/iFizBox)'.
     agent-runner hosts                       list them
     agent-runner hosts add NAME --machine M --ssh HOST [--path P]
     agent-runner hosts remove NAME
+    agent-runner hosts scan [SSH_HOST]       find projects (*/.runner under ~/repos and ~) over ssh
 """
 from __future__ import annotations
 
@@ -62,6 +63,9 @@ def main(argv: list[str]) -> int:
     if argv[0] in ('-h', '--help', 'help'):
         print(__doc__)
         return 0
+    if argv[0] == 'scan':  # F770
+        from agent_runner import hosts
+        return hosts.main(argv[1:])
     if argv[0] == 'remove' and len(argv) == 2:
         if d.pop(argv[1], None) is None:
             print(f'hosts: no project {argv[1]} recorded', file=sys.stderr)
@@ -79,6 +83,12 @@ def main(argv: list[str]) -> int:
         if not (v.get('machine') or v.get('ssh')):
             print('hosts add: give --machine or --ssh', file=sys.stderr)
             return 2
+        if v.get('ssh') and v.get('path', '').startswith('~'):  # F770: ~ is the remote home, not this one
+            from agent_runner import hosts
+            try:
+                v['path'] = hosts.resolve_path(v['ssh'], v['path'])
+            except Exception as e:  # noqa: BLE001
+                print(f'hosts add: could not resolve {v["path"]} on {v["ssh"]} ({e}); kept as given', file=sys.stderr)
         d[argv[1]] = v
         save(d)
         print(words(argv[1], v))

@@ -324,6 +324,20 @@ def main_clean_tick() -> None:
         log(f'main clean-up ([run] main_clean): {e}; the run goes on')
 
 
+HOSTS_SCAN_AT = [0.0]
+
+
+def hosts_scan_tick() -> None:
+    """F770: scan each known ssh host for projects once a day, in a thread so a slow ssh never holds the run."""
+    if time.time() - HOSTS_SCAN_AT[0] < 3600:
+        return
+    HOSTS_SCAN_AT[0] = time.time()
+    import threading
+    from agent_runner import hosts
+    from agent_runner.home import config_dir
+    threading.Thread(target=hosts.daily_tick, args=(config_dir() / 'hosts_scan.json', log), daemon=True).start()
+
+
 def low_disk(free_slots) -> bool:
     """Less free disk than `[run] min_free_gb`: clean the free slots and the merge worktree (at most every 10 min),
     and True while it stays low, so no new task starts and fills the disk up."""
@@ -1313,6 +1327,7 @@ class Run:
             return 0
         if not PAUSED[0]:  # B1001: a pause holds every step
             main_clean_tick()  # F688: a cap or the API being down holds new tasks back, not the clean-up
+            hosts_scan_tick()  # F770
         quiet = not procs and not waiting and not merging and not exit_hook.busy() and all(dt.datetime.now() >= t for t in self.free_at.values())
         # Idle, never exit: tasks a human or a session commits later start without anyone restarting the
         # run. Logged once, and only with nothing running or merging, so no slot or finished branch is left
