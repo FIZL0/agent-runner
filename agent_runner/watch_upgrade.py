@@ -287,8 +287,34 @@ def upgrade() -> bool:
     new = installed_version()
     UPGRADED[0] = bool(new and new != __version__ and not breaking(__version__, new))
     log(f'upgraded to {new}; the run restarts on it' if new and new != __version__ else
-        f'already the latest ({__version__})')
+        upgrade_note(__version__, Path(__file__).resolve().parents[1]))
     return True
+
+
+RUN_CODE_FILE = 'agent-runner-run-code'  # B1101: in the clone's .git: the code tree the run that is up started on
+
+
+def run_code(root: str | Path) -> str | None:
+    """B1101: the code tree the run from clone `root` started on (this process's, else the one it wrote)."""
+    if CODE['on'] and Path(root).resolve() == Path(__file__).resolve().parents[1]:
+        return CODE['on']
+    try:
+        return (Path(root) / '.git' / RUN_CODE_FILE).read_text().strip() or None
+    except OSError:
+        return None
+
+
+def upgrade_note(current: str, root: str | Path) -> str:
+    """B1101: what an upgrade that found no newer version says: 'already the latest' only when the run is on main's
+    code too; when main has merged code the run is not on yet, it says so, and the run restarts on it at the first
+    tick with no merge under way (in the run process `RESTART` is set; a run that is up sees it in `watch_code`)."""
+    tree, on = code_tree(root), run_code(root)
+    if tree and on and tree != on and code_on_main(root):
+        if CODE['on']:
+            RESTART[0] = True
+        return (f"the version is the latest ({current}), but main has merged code the run is not on yet: "
+                f"it restarts on it once no merge is under way")
+    return f'already the latest ({current})'
 
 
 AUTO_UPGRADE = [True]  # [run] auto_upgrade (on by default): the run presses `u` itself when update_notice sees a newer version
@@ -430,7 +456,13 @@ def code_on_main(root: str | Path) -> bool:
 def code_start(auto: bool) -> None:
     """F149: as the run starts: [run] auto_upgrade, and the code it runs."""
     AUTO_UPGRADE[0] = auto
-    CODE.update(on=code_tree(Path(__file__).resolve().parents[1]), held=False, person='')
+    root = Path(__file__).resolve().parents[1]
+    CODE.update(on=code_tree(root), held=False, person='')
+    if CODE['on']:
+        try:  # B1101: so `agent-runner upgrade` in another process can tell the run is behind main
+            (root / '.git' / RUN_CODE_FILE).write_text(CODE['on'] + '\n')
+        except OSError:
+            pass
     RESTART_NEEDED[0] = ''
 
 
