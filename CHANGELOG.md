@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: on a phone, a chat's first open no longer slides the text as the terminal replaces its stand-in (B1077a)
+- Fixed: on a phone, a busy chat's minimized Tasks chip no longer scrolls out of its chip row (B1080)
 - Fixed: page-only stop test checked under load; T75's wait holds (T85)
 - Added: a run picks tasks of each lane/NAME branch's queue once the main queue is empty, and starts them from that branch (F732a)
 ## 0.123.0 (2026-12-11)

@@ -839,7 +839,7 @@ FEED_DRIVER = r"""
 const page = require('fs').readFileSync(process.argv[2], 'utf8').replace(/\r\n/g, '\n');
 const logic = page.split('<script id="logic">')[1].split('</script>')[0].replace(/if\(typeof module[^\n]*/, '');
 const part = page.slice(page.indexOf('const FD={'), page.indexOf('/* the touch layer over the frame'));
-const el = () => ({hidden: false, kids: [], appendChild(x) { this.kids.push(x); x.box = this }, classList: {toggle() {}}});
+const el = () => ({hidden: false, kids: [], appendChild(x) { this.kids.push(x); x.box = this }, classList: {toggle() {}}, querySelectorAll: () => []});
 const els = {feed: el(), body: el(), feedframe: el(), feedsay: el(), feedstand: el(), feedline: el()}, $ = k => els[k];
 els.feed.clientWidth = 1020;
 const on = {}, docOn = {}, location = {origin: 'https://x'}, addEventListener = (t, f) => on[t] = f;

@@ -161,5 +161,73 @@ def test_swap(tmp: Path) -> None:
         eq((o['ready']['past'], o['armed']['past'], o['back']['past']), (o['first']['frame'],) * 3, f'B1039 {width}: the history\'s line stands on the session\'s, to the pixel')
 
 
+# B1077a: a chat's first open on a phone: the stand-in (the transcript's last lines) gives way to the drawn terminal, whose
+# screen holds more than the transcript (a tool's lines, the working line). The screen's last words stand where the
+# stand-in's last line stood: nothing slides under the reader's eye.
+# a phone: the page's TOUCH() is true (a coarse pointer), as on the person's phone
+TOUCH_STUB = """<script>
+const MM = window.matchMedia.bind(window);
+window.matchMedia = q => /pointer:\\s*coarse/.test(q) ? {matches: true, media: q, addEventListener() {}, addListener() {}} : MM(q);
+</script>"""
+
+FIRST_DRIVER = r"""<script>
+(async () => {
+  const out = {}, wait = ms => new Promise(r => setTimeout(r, ms || 30)), one = s => document.querySelector(s), ROWS = 40;
+  try {
+    takeSnap(JSON.parse(JSON.stringify(FAKE)));
+    S.thread = 'c1'; FD.n = 'c1'; FD.shown = true; FD.foot = undefined; FD.whole = false; FD.info = {ok: true};
+    S.feeds.c1 = {ok: true, at: Date.now(), entries: SAID};
+    one('.main').classList.add('sess'); render(true); feedSkin(); await wait(300);
+    const stand = $('feedstand'), sr = stand.querySelectorAll('.standrows>div');
+    out.standShown = !stand.hidden && sr.length > 0;
+    if (out.standShown) out.stand = Math.round(sr[sr.length - 1].getBoundingClientRect().top);
+    // the terminal as the stand-in's sizes say it is (its columns, its row), so the same words wrap the same
+    const c = standCells(feedSize(), getComputedStyle(stand).fontFamily, $('feed').clientWidth), COLS = c.cols, CELL = c.cell;
+    const said = pastLines(SAID.slice(-(window.SHORT || 12)), COLS).map(l => l.t), end = said.findLast(t => t.trim());
+    // the screen holds more than the transcript: a tool's lines and the working line, under the last message
+    const lines = [...said, '', '⏺ Bash(ls -la tests)', '  ⎿  test_one.py', '     test_two.py', '     test_three.py', '', '✻ Working… (3s)', '', '─'.repeat(COLS), '❯ ', '─'.repeat(COLS), '  ⏵⏵ accept edits on · 2 shells'];
+    if (lines.length > ROWS) lines.splice(0, lines.length - ROWS);
+    while (lines.length < ROWS) lines.push('');
+    const lastWords = lines.lastIndexOf(end);
+    const f = document.createElement('iframe'); f.title = 'The session';
+    f.srcdoc = '<!doctype html><body style="margin:0;background:#1f1e1d;color:#e8e6dc"><div class="xterm" style="padding:12px 14px"><div class="xterm-screen"><div class="xterm-rows" style="font:12px monospace">'
+      + lines.map(t => '<div style="height:' + CELL + 'px;line-height:' + CELL + 'px;white-space:pre"><span>' + t.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</span></div>').join('') + '</div></div></div></body>';
+    const loaded = new Promise(r => f.onload = r); FD.frame = f; $('feedframe').appendChild(f); await loaded;
+    const w = f.contentWindow, el = w.document.querySelector('.xterm');
+    w.term = {cols: COLS, rows: ROWS, options: {theme: {background: '#1f1e1d', foreground: '#e8e6dc'}}, modes: {mouseTrackingMode: 'none'}, element: el,
+      buffer: {active: {type: 'normal', baseY: 0, viewportY: 0, getLine: y => ({translateToString: () => lines[y] || '', getCell: () => ({isDim: () => false, isBgDefault: () => true})})}},
+      onRender(fn) { this.draw = fn }};
+    const row = () => Math.round(f.getBoundingClientRect().top + w.document.querySelectorAll('.xterm-rows>div')[lastWords].getBoundingClientRect().top);
+    FD.up = true; feedUp(); feedDrawn(); render(true); await wait(100);
+    out.drawn = row(); out.standHidden = stand.hidden; out.dock = Math.round($('dock').getBoundingClientRect().top);
+    await wait(1500); render(true); await wait(100);
+    out.later = row();
+  } catch (e) { out.error = String(e.stack || e) }
+  const pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = JSON.stringify(out); document.body.appendChild(pre);
+})();
+</script>"""
+
+
+def test_first_open(tmp: Path) -> None:
+    chrome = next(filter(None, map(shutil.which, ('chromium', 'chromium-browser', 'google-chrome'))), None)
+    if not chrome:
+        print('  (no Chromium here: the first-open test is skipped)')
+        return
+    past = [{'kind': 'say', 'text': f'message {i}: what was said then, long enough to read'} for i in range(1, 61)]
+    attr = lambda o: json.dumps(o).replace('&', '&amp;').replace('"', '&quot;')
+    html = re.sub(r'<link rel="stylesheet" href="https[^>]*>', '', W.page_html().decode())
+    html = html.replace('<head>', '<head>' + TOUCH_STUB + SWAP_STUB.replace('<script>', f'<script data-snap="{attr(snapshot())}" data-past="{attr(past)}">', 1), 1)
+    for name, short in (('full', 0), ('short', 4)):
+        f = tmp / f'first-{name}.html'
+        f.write_text(html.replace('</body>', f'<script>window.SHORT = {short}</script>' + FIRST_DRIVER + '</body>', 1), encoding='utf-8')
+        o = visit(chrome, f, tmp / f'first390{name}', 390)
+        if not o or 'error' in o:
+            continue
+        print(f'  first open at 390, a {name} screen, the last words\' top:', o)
+        check(o.get('standShown') and o.get('standHidden'), f'B1077a 390 {name}: the stand-in shows first, then gives way to the drawn terminal', o)
+        eq(o.get('drawn'), o.get('stand'), f'B1077a 390 {name}: the drawn terminal\'s last words stand where the stand-in\'s last line stood')
+        eq(o.get('later'), o.get('drawn'), f'B1077a 390 {name}: and they stay there')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_page), in_tmp(test_swap)]))
+    raise SystemExit(report([in_tmp(test_page), in_tmp(test_swap), in_tmp(test_first_open)]))

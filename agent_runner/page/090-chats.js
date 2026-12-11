@@ -29,7 +29,7 @@ function feedBack(n){
   const k=KEPT.get(n);FD.old=k?k.node:null;FD.was=!!k;FD.since=Date.now();
   if(k){Object.assign(FD,{foot:k.foot,whole:k.whole,short:k.short,last:k.last});if(!FD.info)FD.info=k.info}
 }
-function feedHang(){FD.turn++;for(const t of [FD.timer,FD.upT])clearTimeout(t);FD.timer=0;FD.want=FD.up=FD.drawn=false;FD.dialing=0;liveStop();const l=feedLine();if(l)l.hang()}
+function feedHang(){FD.turn++;FD.lead=0;for(const t of [FD.timer,FD.upT])clearTimeout(t);FD.timer=0;FD.want=FD.up=FD.drawn=false;FD.dialing=0;liveStop();const l=feedLine();if(l)l.hang()}
 function feedLeave(){feedKeep();feedHang();FD.old=null;feedGone()}
 /* connected to the open chat, after its place and size are known */
 function feedDial(){
@@ -71,7 +71,20 @@ addEventListener('message',e=>{
   }
   feedSkin();
 });
-function feedDrawn(){if(FD.drawn||!FD.up||liveHeld())return;clearTimeout(FD.upT);FD.drawn=FD.was=true;FD.downs=0;FD.fresh=true;feedSee();FD.fresh=false;FD.old=null;feedSkin();feedPlace()}
+function feedDrawn(){if(FD.drawn||!FD.up||liveHeld())return;clearTimeout(FD.upT);const was=standLast();FD.lead=0;FD.drawn=FD.was=true;FD.downs=0;FD.fresh=true;feedSee();FD.fresh=false;FD.old=null;feedSkin();feedPlace();feedLeadFrom(was)}
+/* B1077a: the stand-in's last line as it stands now (its words, its top on the page), for the first draw to stand on */
+function standLast(){const s=$('feedstand'), r=s&&!s.hidden?[...s.querySelectorAll('.standrows>div')].findLast(d=>d.textContent.trim()):null;
+  return r?{text:r.textContent.trimEnd(),top:r.getBoundingClientRect().top}:null}
+/* B1077a: the screen holds more than the transcript (a tool's lines, the working line): the drawn frame goes down by
+   FD.lead px so the row with the stand-in's last line stands where it stood; the newer rows wait under the dock, and a
+   scroll down (feedScroll) or a sent message (feedRest) takes the lead away */
+function feedLeadFrom(was){
+  const f=feedScreen();if(!was||!f||FD.whole)return;
+  const lines=feedLines(f.t), end=FD.foot?FD.foot.top:lines.length, y=lines.slice(0,end).lastIndexOf(was.text);
+  if(y<0)return;
+  const d=Math.round(was.top-($('feedframe').getBoundingClientRect().top+f.el.getBoundingClientRect().top+y*f.cell));
+  if(d>0){FD.lead=d;feedPlace()}
+}
 /* what stands over the terminal until it is drawn: the kept screen, else the chat's latest messages; and the line */
 function feedSkin(){
   const l=feedLine(), st=FD.n?feedNow(FD.n):'', wait=FD.shown&&(!FD.drawn||feedMute())&&st!=='ended';FD.muted=feedMute();
@@ -370,7 +383,7 @@ function feedStillLook(left,cell){
   },STILL_MS);
 }
 /* a sent message: the session is at its end, the frame with it */
-function feedRest(){pastDown(true);if(FD.off&&!FD.jump){FD.off=0;feedPlace()}}
+function feedRest(){pastDown(true);if(FD.lead){FD.lead=0;feedPlace()}if(FD.off&&!FD.jump){FD.off=0;feedPlace()}}
 function feedWhole(on){FD.whole=on;if(on){FD.slim=false;FD.off=0}feedClass();feedPlace();render()}
 /* B214: the view's height with the keyboard closed: the session's size comes from it, so a keyboard never resizes it.
    A width that changed (rotation) counts again, with the keyboard open too; the bottom inset is off .app then */
@@ -441,6 +454,7 @@ function feedPlace(){
   const size=[full,cell].join(), above=main.clientHeight-dock+dockRest(dock), hold=(FD.jump||FD.off>0)&&FD.held===size?FD.t+above-FD.above:null;  // scrolled up: where it was over the box; a chip or a file that comes moves nothing
   const o={main:main.clientHeight,bar:FD.bar,dock,row,high,pad,cell,foot:FD.foot,short:FD.short,whole:FD.whole,last:FD.last,off:FD.off,top:FD.top,hold};
   let at=feedSpot(o);if(!FD.jump&&hold!=null&&!at.off)at=feedSpot({...o,off:0,hold:null});
+  if(FD.lead&&!FD.whole)at.t+=FD.lead;  // B1077a: where the stand-in's last line stood
   if(!FD.whole&&FD.foot===undefined)at.t=Math.min(FD.bar,main.clientHeight-dock-high+FOOT_ROWS*cell);  // not read yet
   main.classList.toggle('pulled',at.off>0);
   FD.far=at.far;FD.off=at.off;FD.t=at.t;FD.above=above;FD.held=FD.whole||!FD.foot?'':size;
@@ -456,6 +470,7 @@ function feedSlim(on){if(on&&!slimMay())return;FD.run=0;if(FD.slim!==on){slimSiz
 /* a drag or a wheel of px (down is more): the bars go or come, and what is left of it for the session to scroll */
 function feedScroll(px){
   if(!px||!FD.shown)return px;
+  if(FD.lead>0&&px>0){const l=Math.min(px,FD.lead);FD.lead-=l;feedPlace();if(px===l)return 0;px-=l}  // B1077a: the newer rows come up first
   const b=feedBars(px,FD);FD.run=b.run;
   if(b.slim!==FD.slim)feedSlim(b.slim);
   const take=feedShare(px,FD), f=feedScreen();
@@ -518,7 +533,7 @@ function sessRow(n){
   if(!model&&FD.foot===null&&FD.whole)return ask+(tchip?`<div class="schips" role="group" aria-label="The session">${tchip}</div>`:'')+(TOUCH()&&!keysShown()&&!keysCard()?keyButtons():'');
   const w=sessWorks(n), icon={work:'<span class="livedot"></span>',update:'<span class="bdot"></span>'};
   setTimeout(slimDraw,0);
-  return ask+`<div class="schips" role="group" aria-label="The session">${sessionChips({foot:FD.foot,live:FD.live,working:w,model}).map(c=>`<button type="button" class="chip${c.key==='update'?' up':''}" data-sheet="${c.key==='mode'?'sessmode':'sess'+c.key}">${icon[c.key]||''}${c.key==='work'?'<span data-workfor>Working</span>':esc(c.label)}</button>`).join('')}${tchip}</div>`;
+  return ask+`<div class="schips" role="group" aria-label="The session">${tchip}${sessionChips({foot:FD.foot,live:FD.live,working:w,model}).map(c=>`<button type="button" class="chip${c.key==='update'?' up':''}" data-sheet="${c.key==='mode'?'sessmode':'sess'+c.key}">${icon[c.key]||''}${c.key==='work'?'<span data-workfor>Working</span>':esc(c.label)}</button>`).join('')}</div>`;
 }
 const sessTasks=kind=>((FD.live||{}).tasks||[]).filter(t=>t.kind===kind);
 /* F450: the task card of chat n (096-chattask.logic.js): the tasks it is about or queued, from /live; minimized per chat in
