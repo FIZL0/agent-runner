@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a waiting change's page has Approve all and per-change answers; an approved change held behind an older one says what it goes up after (F733f)
 - Changed: with approve on, one approval entry per task (parts and after: chains join it), shown as soon as it lands (F733)
 - Changed: T65 F708's live resume check is left on the try-by-hand list (T65)
 - Changed: checked All projects' + Task and Snooze on a live Runner Home (T64)
