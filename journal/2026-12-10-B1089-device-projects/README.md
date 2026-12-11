@@ -12,3 +12,4 @@ in login code this task does not touch.
 
 **Not verified**
 - A real second machine: none on this box; checked with a stubbed peer in the test.
+- Gate failed on main's code too: watch_usage bound state.C (None) at import (C93 split); fixed to read state.C at call time.
