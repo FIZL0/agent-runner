@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: merge queue core logic (ordered speculative stack, in-order landing, eviction) (F767a)
 - Fixed: T81 checked the run page's pitch Approve; it sends no change keys (fix filed as B1107) (T81)
 - Changed: B1057's live drag and Ctrl+C copy checked in a live chat (T47)
 - Fixed: the Tools terminal test no longer fails under load: it waits for ttyd's handshake before typing (B1100)
