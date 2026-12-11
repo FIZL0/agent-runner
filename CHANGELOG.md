@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the page-only stop test waits for its page, web.url and the ask to go instead of racing them (T75)
 - Fixed: a chat's badge shows only while its question waits under Needs you, not from its last message's words (B1094)
 - Fixed: the lab opened through Runner Home no longer shows a token error (B1095)
 ## 0.122.0 (2026-12-11)
