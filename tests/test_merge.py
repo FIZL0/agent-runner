@@ -391,6 +391,52 @@ def test_edits_held(tmp: Path):
         S.alarm = alarm
 
 
+def test_research_queues(tmp: Path):
+    print('F744: research whose diff changes code: approve off lands the findings and queues the rest; on, it asks')
+    from unittest import mock
+    repo = tmp / 'research'
+    repo.mkdir()
+    git(repo, 'init', '-q', '-b', 'main')
+    (repo / 'plan').mkdir()
+    (repo / 'plan/TODO.md').write_text('# TODO\n\n### Next\n\n- [ ] **R1** research one | files: plan/r1.md\n'
+                                       '- [ ] **R2** research two | files: plan/r2.md\n', encoding='utf-8')
+    (repo / 'plan/DONE.md').write_text('# DONE\n', encoding='utf-8')
+    (repo / 'a.py').write_text('# a\n', encoding='utf-8')
+    (repo / 'runner.toml').write_text('[run]\ntest = "true"\nmin_free_gb = 0\nremote = false\n', encoding='utf-8')
+    (repo / '.gitignore').write_text('.runner/\n', encoding='utf-8')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '-qm', 'start')
+    for tid in ('R1', 'R2'):
+        git(repo, 'checkout', '-q', '-b', f'task/{tid}')
+        (repo / f'plan/{tid.lower()}.md').write_text('findings\n', encoding='utf-8')
+        (repo / 'a.py').write_text(f'# a by {tid}\n', encoding='utf-8')
+        (repo / f'{tid.lower()}.py').write_text('x = 1\n', encoding='utf-8')
+        git(repo, 'add', '-A')
+        git(repo, 'commit', '-qm', f'{tid}: findings and code')
+        git(repo, 'checkout', '-q', 'main')
+    R.init(repo)
+    said = []
+    restore = patched(log=lambda msg, *a, **k: said.append(msg))
+    try:
+        eq(sorted(M.research_code('R1', 'main')), ['a.py', 'r1.py'], 'R1 changes code')
+        eq(M.research_held('R1', 'main'), None, 'approve off: R1 is not held')
+        eq(git(repo, 'diff', '--name-only', 'main...task/R1'), 'plan/r1.md', 'task/R1 keeps only its findings')
+        eq(sorted(git(repo, 'diff', '--name-only', 'main...wip/R1').split()), ['a.py', 'plan/r1.md', 'r1.py'],
+           'the whole work is kept on wip/R1')
+        todo = (repo / 'plan/TODO.md').read_text(encoding='utf-8')
+        line = next((l for l in todo.splitlines() if 'wip/R1' in l), '')
+        check('files: a.py,r1.py' in line and '[ ] **R1**' in todo, 'a follow-up names the other files; R1 stays open', todo)
+        check(any('landing only its findings, the rest queued as' in m for m in said), 'one run-log line says so', said)
+        eq(git(repo, 'status', '--porcelain'), '', 'the plan change is committed')
+        with mock.patch.object(type(R.C), 'approve', property(lambda self: True)):
+            why = M.research_held('R2', 'main') or ''
+        check('blocked on a person' in why, 'approve on: R2 is held', why)
+        check('Ship these changes?' in (repo / 'plan/TODO.md').read_text(encoding='utf-8'), 'with the card', why)
+        eq(git(repo, 'diff', '--name-only', 'main...task/R2').split(), ['a.py', 'plan/r2.md', 'r2.py'], 'task/R2 untouched')
+    finally:
+        restore()
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         os.environ['CLAUDE_CONFIG_DIR'] = tmp
@@ -398,7 +444,8 @@ def main() -> int:
         return report([lambda: test_build(repo), lambda: test_test(repo), lambda: test_land(repo),
                        lambda: test_release_holds(repo), lambda: test_foreign_folder(repo, Path(tmp)),
                        lambda: test_gated_moves(Path(tmp)), lambda: test_file_misses(Path(tmp)),
-                       lambda: test_red_main(Path(tmp)), lambda: test_edits_held(Path(tmp))])
+                       lambda: test_red_main(Path(tmp)), lambda: test_edits_held(Path(tmp)),
+                       lambda: test_research_queues(Path(tmp))])
 
 
 if __name__ == '__main__':
