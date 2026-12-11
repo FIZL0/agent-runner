@@ -24,7 +24,7 @@ def test_order() -> None:
     adds = WORK[WORK.index('const workAddRow'):]
     adds = adds[:adds.index('\n')]
     check(all(s in adds for s in ('data-about="new"', 'data-about="newconcept"', 'data-watch="open"', 'data-goal="open"')), 'F691: the add row: Task, Concept, Watcher, Goal')
-    check("k===cur?'':' workoff'" in body and "workList('landed'" in body and "workList('parked'" in body,
+    check("' workoff'" not in body and "workList('landed'" in body and "workList('parked'" in body,
           'F696: every section drawn, the unpicked ones hidden on a phone; Done, Needs you and On hold are lists with Show all')
 
 
@@ -97,5 +97,42 @@ def test_slot_badge_and_keys_f686() -> None:
     eq(json.loads(r.stdout), ['2/4', '1/4 · paused', '0/3 · stopped', '', '', 'home', 'needs', 'settings', ''], 'badges and keys (F689: Home, then Needs you)')
 
 
+PHONE_CHIPS = """(async () => {
+  const wait = ms => new Promise(r => setTimeout(r, ms || 50)), box = document.getElementById('body'), out = {};
+  const vis = e => !!e && e.getClientRects().length > 0;
+  out.listed = ['work-now', 'work-upnext', 'work-sidelanded', 'work-sideparked'].filter(i => vis(document.getElementById(i)));
+  for (const [k, id] of [['upnext', 'work-upnext'], ['landed', 'work-sidelanded'], ['parked', 'work-sideparked'], ['now', 'work-now'], ['upnext', 'work-upnext']]) {
+    const c = document.querySelector(`.workjump [data-workjump="${k}"]`);
+    if (!c) { out[k] = 'no chip'; continue }
+    c.click(); await wait(1200);
+    const h = document.getElementById(id), b = box.getBoundingClientRect(), jb = document.querySelector('.workjump').getBoundingClientRect();
+    const r = vis(h) ? h.getBoundingClientRect() : null;
+    out[k] = r ? (r.top >= jb.bottom - 1 && r.bottom <= b.bottom ? 'in view' : `out of view: ${Math.round(r.top)}`) : 'not shown';
+    out[k + 'Others'] = ['work-now', 'work-upnext'].filter(i => vis(document.getElementById(i))).length;
+  }
+  return JSON.stringify(out);
+})()"""
+
+
+def test_phone_chips_b1091(tmp: Path) -> None:
+    """B1091: on a phone every chip's section stands in the list (Up next too, even empty), and each chip scrolls to it."""
+    import test_web_work_upnext as U
+    from agent_runner import shot as SH
+    if not SH.browser():
+        print('  (no Chromium here: the page test is skipped)')
+        return
+    for name, queue in (('full', [{**U.snapshot()['queue'][0], 'id': f'Q{i}'} for i in range(12)]), ('emptyq', [])):
+        s = U.snap_with(queue)
+        s['sessions'] = [{'name': f's{i}', 'task': f'B9{i}', 'state': 'working', 'title': 'a running task'} for i in range(5)]
+        s['lately'] = [{'id': f'L{i}', 'kind': 'landed', 'title': 'landed', 'at': '2026-11-30T10:00:00Z'} for i in range(8)]
+        o = U.page(tmp, s, 390, 'b1091' + name, PHONE_CHIPS)
+        eq(o['listed'], ['work-now', 'work-upnext', 'work-sidelanded', 'work-sideparked'], f'{name}: every section is in the list')
+        for k in ('upnext', 'landed', 'parked', 'now'):
+            eq(o[k], 'in view', f'{name}: the {k} chip scrolls its section header into view')
+        eq(o['upnextOthers'], 2, f'{name}: Running stays in the list after Up next is tapped')
+
+
 if __name__ == '__main__':
+    from _web import in_tmp
+    in_tmp(test_phone_chips_b1091)()
     raise SystemExit(report([test_order, test_up_next, test_folds_and_jump, test_releases_in_up_next_and_scroll_spy, test_slot_badge_and_keys_f686, test_lists_f696]))

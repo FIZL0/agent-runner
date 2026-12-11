@@ -83,7 +83,7 @@ function workHTML(qs,pk,sh,shOb){
   const jump=jumpBarHTML('work',[...secs.map(([k,name,n])=>[k,k==='now'&&badge?`${name} ${badge}`:name]),...railJ],WORK_RAIL_JUMP.includes(S.workJump)?S.workJump:cur);  // the shown section's pill is marked (aria-current)
   const side=workSide(land);  // F690: Goals, then Watchers: on top on a phone; F696: two columns beside Running on a wide screen
   return `${ttydLine()}<div class="workbar">${controlsCard()}${meters}</div>${workAddRow()}
-    <div class="workmain">${side}<div class="worksecs">${jump}${secs.map(([k,name,n,h,before,after])=>`<div class="workpart${k===cur?'':' workoff'}" data-part="${esc(k)}">${before||''}${workFold(k,k==='now'?'Running now':name,n,h)}${after||''}</div>`).join('')}</div>${rail?`<aside class="workrail" aria-label="Done, on hold and scheduled">${rail}</aside>`:''}</div>`;  // F696: every section drawn; a phone shows the picked one (.workoff hidden), a wide screen all  // F691: the rail under Goals and Watchers on wide screens, under the sections on a phone
+    <div class="workmain">${side}<div class="worksecs">${jump}${secs.map(([k,name,n,h,before,after])=>`<div class="workpart" data-part="${esc(k)}">${before||''}${workFold(k,k==='now'?'Running now':name,n,h)}${after||''}</div>`).join('')}</div>${rail?`<aside class="workrail" aria-label="Done, on hold and scheduled">${rail}</aside>`:''}</div>`;  // F696: every section drawn; B1091: a phone too lists them all (no .workoff), so each chip has a head to scroll to  // F691: the rail under Goals and Watchers on wide screens, under the sections on a phone
 }
 document.addEventListener('click',e=>{
   const x=e.target.closest('[data-workfold]');if(!x)return;
