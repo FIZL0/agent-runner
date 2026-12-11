@@ -15,7 +15,7 @@ from _check import ROOT, check, eq, git, report
 from agent_runner import glossary as G  # noqa: E402
 from agent_runner import join as J  # noqa: E402
 from agent_runner import merge as M  # noqa: E402
-from agent_runner import runner as R  # noqa: E402
+from agent_runner import state as state_m  # noqa: E402
 
 
 def entry(term: str, means: str = '', avoid: str = 'x') -> str:
@@ -52,7 +52,7 @@ def merged(tmp: Path, ours, theirs, base: str | None = BASE, toml: str = '', nam
         git(repo, 'add', '-A')
         git(repo, 'commit', '-qm', b)
     git(repo, 'checkout', '-q', 'task/A')
-    R.init(repo)
+    state_m.init(repo)
     files = M.merge_into(repo, 'task/B', 'merge', 'B1')
     ok = bool(files) and M.joined(files, 'B1', repo)
     return files, ok, p.read_text(encoding='utf-8')

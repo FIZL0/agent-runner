@@ -11,7 +11,8 @@ from pathlib import Path
 
 from _check import check, eq, git, has, report
 
-from agent_runner import config as CF, gitops, merge as M, plan as P, runner as R  # noqa: E402
+from agent_runner import config as CF, gitops, merge as M, plan as P  # noqa: E402
+from agent_runner import slots as slots_m, state as state_m
 
 CF.FIXED['merge_ahead'] = False  # no merge built beside a gate here
 
@@ -38,7 +39,7 @@ def make(tmp: Path) -> tuple[Path, Path, Path]:
     git(repo, 'remote', 'add', 'origin', str(bare))
     git(repo, 'push', '-q', '-u', 'origin', 'main')
     git(tmp, 'clone', '-q', str(bare), str(other))
-    R.init(repo)
+    state_m.init(repo)
     return repo, bare, other
 
 
@@ -67,7 +68,7 @@ def pushed(other: Path, *lines: str):
 
 def build(repo: Path) -> str:
     """The task list in the merge of task/B1 as batch_build makes it."""
-    d = R.worktree('merge', 'main')
+    d = slots_m.worktree('merge', 'main')
     t = M.BatchTurn('B1', 'main', d, True, set(), False, False)
     eq(M.batch_build(t), None, 'the merge builds')
     check(not M.git('merge-base', '--is-ancestor', 'origin/main', t.merged, cwd=d).returncode, 'with the remote in it')
@@ -108,7 +109,7 @@ def test_plan_commit(tmp: Path):
     has(t, r'\*\*B3\*\* the Tailscale', 'the pushed one keeps its id')
     has(t, r'\*\*B5\*\* a question card', 'the local one is renumbered')
     has(t, r'\| after: B5', 'after: follows')
-    d = R.SLOTS_DIR / 'merge'
+    d = state_m.SLOTS_DIR / 'merge'
     eq(git(d, 'ls-tree', '--name-only', 'HEAD', 'plan/tasks/'), 'plan/tasks/B5.md', 'and its long form')
     check(not git(d, 'status', '--porcelain'), 'the merge worktree is clean')
 
@@ -147,7 +148,7 @@ def test_own(tmp: Path):
     add(repo, MINE)
     task(repo, 'B3')
     pushed(other, PUSHED)
-    d = R.worktree('merge', 'main')
+    d = slots_m.worktree('merge', 'main')
     git(d, 'checkout', '-q', '--detach', 'task/B3')
     head = git(d, 'rev-parse', 'HEAD')
     git(repo, 'fetch', '-q')

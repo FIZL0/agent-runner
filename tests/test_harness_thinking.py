@@ -10,11 +10,11 @@ from pathlib import Path
 
 from _check import check, eq, report
 
-from agent_runner import runner as R
+from agent_runner import state as state_m
 
 
 def _run(js_call: str):
-    src = (Path(R.__file__).parent / 'harness.mjs').read_text(encoding='utf-8')
+    src = (Path(state_m.__file__).parent / 'harness.mjs').read_text(encoding='utf-8')
     start = src.index('export function thinkingOff')
     body = src[start:src.index('\n}\n', start) + 3].replace('export ', '')
     out = subprocess.run(['node', '-e', body + f'console.log(JSON.stringify({js_call}));'],

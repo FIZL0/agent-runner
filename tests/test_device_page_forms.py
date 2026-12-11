@@ -16,7 +16,8 @@ from pathlib import Path
 from _check import ROOT, check, eq, git, report
 
 os.environ['AGENT_RUNNER_KEYRING'] = 'off'
-from agent_runner import config as CF, devices as D, runner as R, secret_logins as L, tool_forms as F  # noqa: E402
+from agent_runner import config as CF, devices as D, secret_logins as L, tool_forms as F  # noqa: E402
+from agent_runner import state as state_m
 from agent_runner import web as W  # noqa: E402
 
 PW = 'sentinel-form-pw-31c7'
@@ -126,7 +127,7 @@ def main() -> int:
         (repo / '.gitignore').write_text('.runner/\n', encoding='utf-8')
         git(repo, 'add', '-A')
         git(repo, 'commit', '-qm', 'start')
-        R.init(repo)
+        state_m.init(repo)
         C = CF.cfg(repo)
         return report([test_ssh, test_login, test_custom, test_http_refused, test_page_parts])
 

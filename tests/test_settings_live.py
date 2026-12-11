@@ -14,7 +14,8 @@ from _check import check, eq, git, report
 
 os.environ.pop('CLAUDE_CODE_SESSION_ID', None)  # not the session running this
 
-from agent_runner import config, config_settings, control as K, loop as L, runner as R, slots as SL, state as S, settings_live as SV, ui_model as U, watch as WT  # noqa: E402
+from agent_runner import config, config_settings, control as K, loop as L, slots as SL, state as S, settings_live as SV, ui_model as U, watch as WT  # noqa: E402
+from agent_runner import control as control_m, state as state_m
 
 LOGS: list[str] = []
 SV.SETTINGS_STILL = 0.01
@@ -28,7 +29,7 @@ def run_of(toml: str = '', once: bool = False, model: str | None = None) -> tupl
     (d / 'runner.toml').write_text(toml)
     git(d, 'add', '-A')
     git(d, 'commit', '-qm', 'start')
-    R.init(d)
+    state_m.init(d)
     S.share(SLOTS=S.C.run['slots'])
     SV.start()
     a = argparse.Namespace(model=model, force=False)
@@ -197,7 +198,7 @@ def test_remote_and_silent() -> None:
                 pids.append(server_up())
                 write(off)
                 wait(lambda: not K.SERVER_TURN[0][0].is_alive(), f'{off!r} ends its thread')
-                check(not R.plat.alive(pids[-1]) and not R.rc_records(), 'and the server and its record', LOGS)
+                check(not state_m.plat.alive(pids[-1]) and not control_m.rc_records(), 'and the server and its record', LOGS)
                 write(on)
             wait(server_up, 'and on again starts one')
             check(server_up() not in pids, 'a new one')

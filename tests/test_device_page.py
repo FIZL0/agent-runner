@@ -18,7 +18,8 @@ from pathlib import Path
 from _check import ROOT, check, eq, git, report
 
 os.environ['AGENT_RUNNER_KEYRING'] = 'off'
-from agent_runner import device_page as DP, devices as D, plat, runner as R, shared_tools as T, web as W  # noqa: E402
+from agent_runner import device_page as DP, devices as D, plat, shared_tools as T, web as W  # noqa: E402
+from agent_runner import state as state_m
 
 PW = 'sentinel-page-pw'
 BASE = dict(kind='other', reach='git status')
@@ -290,7 +291,7 @@ def main() -> int:
         tmp = Path(tmp_).resolve()
         os.environ['AGENT_RUNNER_DEVICES'] = str(tmp / 'state')
         os.environ['AGENT_RUNNER_HOME_CONFIG'] = str(tmp / 'homecfg')
-        R.init(make_repo(tmp))
+        state_m.init(make_repo(tmp))
         try:
             return report([test_address, test_page_only, lambda: test_run(tmp), test_once, test_ends,
                            lambda: test_edit_remove(tmp), test_killed, lambda: test_log(tmp), test_rules])

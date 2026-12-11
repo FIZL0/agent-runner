@@ -12,7 +12,7 @@ from pathlib import Path
 
 from _check import check, eq, git, has, report, run
 
-from agent_runner import runner as R  # noqa: E402
+from agent_runner import state as state_m  # noqa: E402
 
 
 def make(tmp: Path) -> Path:
@@ -34,7 +34,7 @@ def test_branch():
     from agent_runner import review as RV, state as S
     with tempfile.TemporaryDirectory() as t:
         root = make(Path(t))
-        R.init(root)
+        state_m.init(root)
         x, why = RV.waiting_change('F1', 'main')
         check(x is None and 'no task/F1 branch' in why, 'no branch, no change', why)
         git(root, 'checkout', '-qb', 'task/F1')
@@ -65,7 +65,7 @@ def test_pr():
     from agent_runner import review as RV, state as S
     with tempfile.TemporaryDirectory() as t:
         root = make(Path(t))
-        R.init(root)
+        state_m.init(root)
         base = git(root, 'rev-parse', 'HEAD')
         git(root, 'checkout', '-qb', 'task/F1')
         (root / 'a.py').write_text('two\n', encoding='utf-8')

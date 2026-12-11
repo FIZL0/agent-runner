@@ -20,7 +20,7 @@ from test_loop import make, new_run, stubs
 from agent_runner import loop  # noqa: E402
 from agent_runner import loop_after, loop_requests, loop_watch  # noqa: E402
 from agent_runner import teardown  # noqa: E402
-from agent_runner import runner as R  # noqa: E402
+from agent_runner import state as state_m  # noqa: E402
 
 
 
@@ -33,7 +33,7 @@ def test_tell_ending_ask():
     import time
     from contextlib import redirect_stderr, redirect_stdout
     from agent_runner import asks
-    P, c = loop.P, R.C
+    P, c = loop.P, state_m.C
     c.todo.parent.mkdir(parents=True, exist_ok=True)
     tid = P.add('F', 'the header colour', todo=c.todo)
     git(c.root, 'add', '-A')
@@ -140,7 +140,7 @@ def test_tell_ending_ask():
 
 def main() -> int:
     with tempfile.TemporaryDirectory() as t:
-        R.init(make(Path(t)))
+        state_m.init(make(Path(t)))
         return report([test_tell_ending_ask])
 
 

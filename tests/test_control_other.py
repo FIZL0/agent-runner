@@ -10,7 +10,8 @@ from pathlib import Path
 
 from _check import check, eq, report
 
-from agent_runner import control as K, control_misc as O, plan as P, runner as R
+from agent_runner import control as K, control_misc as O, plan as P
+from agent_runner import state as state_m
 
 Q = 'Queue this setup as a high-priority task in iFizBox? [Yes, all (recommended) / Only one / No]'
 REPO = Path(__file__).resolve().parent.parent
@@ -36,7 +37,7 @@ def test_route():
     print('B785: an answered question about another project: its slot may add there, only there, and only add')
     with tempfile.TemporaryDirectory() as tmp:
         mine, other, third = (project(Path(tmp) / n) for n in ('mine', 'iFizBox', 'third'))
-        R.init(mine)
+        state_m.init(mine)
         tid = K.file_control_ask(5, 'sid-5', Q, 'https://claude.ai/code/session_01AbC')
         check(tid, 'filed')
         wt = Path(tmp) / 's1'
@@ -67,7 +68,7 @@ def test_copilot_link_b874():
     from agent_runner import web as web_urls
     with tempfile.TemporaryDirectory() as tmp:
         mine = project(Path(tmp) / 'mine')
-        R.init(mine)
+        state_m.init(mine)
         check(K.ROOT == mine.resolve(), 'the control module writes in the temp repo', K.ROOT)
         before = git(REPO, 'log', '-1', '--format=%H', '--', 'plan/TODO.md')
         page = 'https://box.example.ts.net/?t=tok'
@@ -100,7 +101,7 @@ def test_answers():
        [True, False, False], 'a project only an option names needs that option picked')
     for q in ('Queue it in iFizBox — now? [Yes / No]', 'Queue it in iFizBox? [Yes / No] https://example.com/a'):
         with tempfile.TemporaryDirectory() as tmp:
-            R.init(project(Path(tmp) / 'mine'))
+            state_m.init(project(Path(tmp) / 'mine'))
             todo = Path(tmp) / 'mine' / 'plan' / 'TODO.md'
             tid = K.file_control_ask(5, 'sid-5', q, 'https://claude.ai/code/session_01AbC')
             P.confirm(tid, 'Yes', todo=todo)

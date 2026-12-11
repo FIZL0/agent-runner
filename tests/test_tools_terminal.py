@@ -17,7 +17,8 @@ from pathlib import Path
 from _check import check, eq, git, report
 
 os.environ['AGENT_RUNNER_KEYRING'] = 'off'
-from agent_runner import devices as D, runner as R, state as S, tools_terminal as TT, web as W  # noqa: E402
+from agent_runner import devices as D, state as S, tools_terminal as TT, web as W  # noqa: E402
+from agent_runner import state as state_m
 
 MARK = 'zq' + 'secret466d'  # never in this file's text as one word, so a search of the disk finds only a leak
 
@@ -375,7 +376,7 @@ def main() -> int:
         (repo / 'runner.toml').write_text('[run]\ntest = "true"\nmin_free_gb = 0\nremote = false\n', encoding='utf-8')
         git(repo, 'add', '-A')
         git(repo, 'commit', '-qm', 'start')
-        R.init(repo)
+        state_m.init(repo)
         try:
             has = TT.ttyd
 

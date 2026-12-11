@@ -11,7 +11,8 @@ from pathlib import Path
 
 from _check import eq, git, has, report
 
-from agent_runner import plan as P, release_moves as M, runner as R, sched as S, ui_model as U  # noqa: E402
+from agent_runner import plan as P, release_moves as M, sched as S, ui_model as U  # noqa: E402
+from agent_runner import state as state_m
 from _web import logic_js  # noqa: E402
 
 
@@ -53,8 +54,8 @@ def test_choose(tmp: Path) -> None:
     (repo / '.gitignore').write_text('.runner/\n', encoding='utf-8')
     git(repo, 'add', '-A')
     git(repo, 'commit', '-qm', 'start')
-    R.init(repo)
-    M.rewait('V1', R.C.todo)
+    state_m.init(repo)
+    M.rewait('V1', state_m.C.todo)
     has((repo / 'plan/TODO.md').read_text(encoding='utf-8'), r'\*\*V1\*\* Release: one', 'a moved release is no longer high')
     git(repo, 'commit', '-qam', 'moved')
     h = S.held({}, 'main')

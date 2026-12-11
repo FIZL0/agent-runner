@@ -1245,7 +1245,7 @@ def test_release_beside():
 
 def test_unlabelled_block():
     print('plan: B35 a block with no caps label and no task to wait on lists under Needs you, and the watch says so')
-    from agent_runner import runner as R
+    from agent_runner import status as status_m
     with tempfile.TemporaryDirectory() as tmp:
         todo, done = plan.ensure(Path(tmp) / 'plan' / 'TODO.md', Path(tmp) / 'plan' / 'DONE.md')
         for text in ('flaky tests | files: a.py', 'waits on F1 | files: b.py', 'stale wait | files: c.py'):
@@ -1264,7 +1264,7 @@ def test_unlabelled_block():
            'Stuck: tests flake, unclear why (holds F2 too) - reply with what to do', 'in plain words, no caps label')
         now = __import__('datetime').datetime(2026, 11, 20, 15, 0)
         line = '=== 2026-11-20T14:35:00 F1: merged, blocked'
-        nl = R.needs_you_line(line, {}, now, [(*x, '') for x in plan.asks(todo, all=True)])
+        nl = status_m.needs_you_line(line, {}, now, [(*x, '') for x in plan.asks(todo, all=True)])
         eq(nl, '14:35  needs you: Stuck: tests flake, unclear why (holds F2 too) - reply with what to do [F1]',
            'since --follow --needs-you prints a line for the unlabelled block')
         plan.shelve('F3', todo=todo)

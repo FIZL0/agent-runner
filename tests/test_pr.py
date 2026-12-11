@@ -17,7 +17,8 @@ from unittest import mock
 
 from _check import check, eq, git, has, report, run
 
-from agent_runner import ci, config as CF, gitops, merge as M, plan as P, plansync, pr, runner as R  # noqa: E402
+from agent_runner import ci, config as CF, gitops, merge as M, plan as P, plansync, pr  # noqa: E402
+from agent_runner import state as state_m
 from agent_runner import config_settings as CFS
 from agent_runner import sched, setup, slots, stack, state as S, ui_model as U  # noqa: E402
 
@@ -112,7 +113,7 @@ def make(tmp: Path, name: str, extra: str = '', tasks: str = TASKS, start: bool 
     git(repo, 'config', f'url.{origin.as_posix()}.insteadOf', URL)
     git(repo, 'push', '-q', '-u', 'origin', 'main')
     if start:
-        R.init(repo)
+        state_m.init(repo)
         plansync.ensure_clone(S.C)
         plansync.pull(S.C, force=True)
     pr.SAID.clear()
@@ -198,7 +199,7 @@ def test_refusals(tmp: Path):
                 mock.patch.object(setup, 'offer_ttyd', return_value=None), mock.patch('sys.stderr') as err:
             eq(setup.main(['--yes'], repo), 1, 'setup refuses')
         has(''.join(c.args[0] for c in err.write.call_args_list), 'is refused: ', 'setup says why')
-    has(Path(R.__file__).with_name('loop.py').read_text(encoding='utf-8'), r'^    pr\.require\(C, ROOT\)', 'the run start asks')
+    has(Path(state_m.__file__).with_name('loop.py').read_text(encoding='utf-8'), r'^    pr\.require\(C, ROOT\)', 'the run start asks')
 
 
 def test_approve(tmp: Path):

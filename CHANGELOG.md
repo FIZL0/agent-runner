@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: most test suites use the real modules, not the runner shim (C103)
 ## 0.123.0 (2026-12-11)
 
 - Added: test_map picks the test suites a change needs from the files it changes (F767b)

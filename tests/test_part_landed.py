@@ -9,7 +9,7 @@ from pathlib import Path
 
 from _check import check, eq, git, has, report
 
-from agent_runner import runner as R  # noqa: E402
+from agent_runner import state as state_m  # noqa: E402
 from test_runner import make_repo  # noqa: E402
 
 
@@ -19,7 +19,7 @@ def test_part_files_rest(tmp: Path):
     from agent_runner.done_writeup import writeup_file
     (tmp / 'rest').mkdir()
     repo = make_repo(tmp / 'rest')
-    R.init(repo)
+    state_m.init(repo)
     writeup_file(S.C, 'T2').write_text('printed the first page; the second is left\n', encoding='utf-8')
     (repo / 'b.py').write_text('# b, half printed\n', encoding='utf-8')
     git(repo, 'commit', '-qam', 'T2 print the first page')
@@ -38,7 +38,7 @@ def test_part_card(tmp: Path):
     print('part landed: no text for the rest: the card says what landed and offers File the rest / Start again / Tick')
     from agent_runner import part_landed, need_detail
     repo = make_repo(tmp)
-    R.init(repo)
+    state_m.init(repo)
     todo = repo / 'plan/TODO.md'
     todo.write_text(todo.read_text(encoding='utf-8').replace('**T2** the printer |', '**T2** |'), encoding='utf-8')
     git(repo, 'commit', '-qam', 'plan: T2 untitled')
@@ -67,7 +67,7 @@ def test_spec_only(tmp: Path):
     from agent_runner import part_landed
     (tmp / 'spec').mkdir()
     repo = make_repo(tmp / 'spec')
-    R.init(repo)
+    state_m.init(repo)
     (repo / 'SPEC.md').write_text('# Printer\n\nPrint pages.\n\n## Open questions\n\nNone.\n', encoding='utf-8')
     git(repo, 'add', 'SPEC.md')
     git(repo, 'commit', '-qm', 'T2 spec the printer')

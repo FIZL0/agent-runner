@@ -19,7 +19,7 @@ from _check import check, eq, git, report
 from agent_runner import loop  # noqa: E402
 from agent_runner import loop_after, loop_requests, loop_sweep, loop_upgrade, loop_watch  # noqa: E402
 from agent_runner import teardown  # noqa: E402
-from agent_runner import runner as R  # noqa: E402
+from agent_runner import state as state_m  # noqa: E402
 
 
 def make(tmp: Path) -> Path:
@@ -221,7 +221,7 @@ def test_stop_ends_own_b144():
     order: list = []
     board = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])
     try:
-        R.C.notes('board.live').write_text(str(board.pid))
+        state_m.C.notes('board.live').write_text(str(board.pid))
         page = mock.Mock(stop=lambda: order.append('page'))
         loop.PAGE[:] = [page]
         with ExitStack() as st:
@@ -238,11 +238,11 @@ def test_stop_ends_own_b144():
     finally:
         board.kill()
         board.wait()
-        R.C.notes('board.live').unlink(missing_ok=True)
+        state_m.C.notes('board.live').unlink(missing_ok=True)
         loop.PAGE.clear()
 
     print('B144: a start while the old run still holds run.lock and is stopping waits, then takes it')
-    held = R.plat.lock(R.C.notes('run.lock'))
+    held = state_m.plat.lock(state_m.C.notes('run.lock'))
     check(held is not None, 'the old run holds the lock')
     ticks = [0]
 
@@ -254,7 +254,7 @@ def test_stop_ends_own_b144():
         got = teardown.wait_last_run(5)
     check(got is not None and ticks[0] == 3, 'it waited for the old run, then took the lock', ticks)
     got.close()
-    held = R.plat.lock(R.C.notes('run.lock'))
+    held = state_m.plat.lock(state_m.C.notes('run.lock'))
     with mock.patch.object(teardown, 'stopping', lambda: False), mock.patch.object(teardown, 'last_event_stopped', lambda: False), \
             mock.patch.object(teardown.time, 'sleep', lambda s: (_ for _ in ()).throw(AssertionError('waited'))):
         try:
@@ -340,7 +340,7 @@ def test_suspend_retry_b970():
 
 def main() -> int:
     with tempfile.TemporaryDirectory() as t:
-        R.init(make(Path(t)))
+        state_m.init(make(Path(t)))
         return report([test_state, test_reap, test_answered_ask_and_tell, test_reap_finish_and_ask, test_fill, test_end, test_stop_now_tick, test_stop_ends_own_b144, test_stall_acted_b907, test_suspend_retry_b970])
 
 

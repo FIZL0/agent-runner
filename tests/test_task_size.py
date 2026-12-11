@@ -20,7 +20,8 @@ from unittest import mock
 from _check import check, eq, git, has, report, run
 
 from agent_runner import plan_split
-from agent_runner import brief, config, guide, plan as P, runner as R, sched, status, ui_model, watch
+from agent_runner import brief, config, guide, plan as P, sched, status, ui_model, watch
+from agent_runner import brief as brief_m, state as state_m
 
 SMALL = 'The retry stops after three tries and says why; check: test_retry | files: app/retry.py, tests/test_retry.py'
 # the shape of iFizBox's F392, which reached 483k: its 21 files, its six numbered changes and about its length
@@ -107,7 +108,7 @@ def test_split_hold():
         eq(plan_split.split_left(line('F2'), end - 3600), 0, 'a clock an hour off never holds it for an hour')
         has(plan(root, env, 'F2'), r'F2 waits to be split, starts in \d min', 'plan ID says why it waits')
         has(run(root, 'plan', env=env).stdout, r'F2  \[waits to be split', 'and the list')
-        R.init(root)
+        state_m.init(root)
         st = {'running': {}}
         has('\n'.join(status.tool_lines(st)), r'F2 waits to be split', 'and status')
         eq({r['id']: r['state'] for r in ui_model.queue_rows(P.lines(todo), st)}['F2'], 'tool', 'and the queue row')
@@ -145,7 +146,7 @@ def test_split_hold():
         p = run(root, 'take', 'F8', env=env)
         eq(p.returncode, 0, 'a take starts it now')
         eq(sched.explain({}, set(), 'main')['F8'], ('running', 'taken by hand (`take`)'), 'and the run knows')
-        check('F8' not in P._split_waits(R.C, todo), 'and nothing says it waits')
+        check('F8' not in P._split_waits(state_m.C, todo), 'and nothing says it waits')
         # a run's own agent, in its slot's worktree
         wt = Path(t) / 'wt'
         git(root, 'add', '-A')
@@ -162,8 +163,8 @@ def test_off():
     with tempfile.TemporaryDirectory() as t:
         root, env = make(Path(t), 'task_size = 0\n')
         check('too big' not in plan(root, env, 'add', 'F', F392), 'plan add is silent')
-        R.init(root)
-        check('Split F1 first' not in R.prompt_for('F1', 1, 1, root, 'main'), 'and so is the brief')
+        state_m.init(root)
+        check('Split F1 first' not in brief_m.prompt_for('F1', 1, 1, root, 'main'), 'and so is the brief')
 
 
 def test_brief():
@@ -173,13 +174,13 @@ def test_brief():
         plan(root, env, 'add', 'F', SMALL)
         plan(root, env, 'add', 'F', F392)
         plan(root, env, 'add', 'K', 'Concept: ' + F392, '--force')
-        R.init(root)
-        eq(R.C.run['task_size'], 10, 'on by default')
-        big = [l for l in R.prompt_for('F2', 1, 1, root, 'main').splitlines() if l.startswith('Split F2 first')]
+        state_m.init(root)
+        eq(state_m.C.run['task_size'], 10, 'on by default')
+        big = [l for l in brief_m.prompt_for('F2', 1, 1, root, 'main').splitlines() if l.startswith('Split F2 first')]
         eq(len(big), 1, 'the line is there')
         has(big[0], r'plan add F2 "<what, why.*plan edit F2 .*do only that part', 'file the rest, do the first part')
         for tid in ('F1', 'K1'):
-            check('Split ' not in R.prompt_for(tid, 1, 1, root, 'main'), f'{tid}: a small task or a concept: no line')
+            check('Split ' not in brief_m.prompt_for(tid, 1, 1, root, 'main'), f'{tid}: a small task or a concept: no line')
     has(guide.CONTROL, r'(?s)A big ask: split into parts first\. How, and.*?`guide queue`', 'the control brief')
     has(guide.control_topic('queue'), r'(?s)Split a big ask before you queue it.*--pri later', 'and its queue page')
 
@@ -190,7 +191,7 @@ def test_split_flow():
         root, env = make(Path(t))
         plan(root, env, 'add', 'F', 'Rows as buttons (split into parts) | files: a.js', '--pri', 'later')
         plan(root, env, 'add', 'F1', 'the first rows', '--files', 'a.js', '--pri', 'normal')
-        R.init(root)
+        state_m.init(root)
         git(root, 'add', '-A')
         git(root, 'commit', '-qm', 'plan', '--allow-empty')
         eq([t[0] for t in sched.tasks('main')], ['F1a'], 'only the part is in the pool')

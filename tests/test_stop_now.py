@@ -20,7 +20,7 @@ from unittest import mock
 from _check import check, eq, git, report, RUN
 
 from agent_runner import freeze, loop, plat, state as S, stop_now  # noqa: E402
-from agent_runner import runner as R  # noqa: E402
+from agent_runner import state as state_m  # noqa: E402
 
 SOON = 25.0  # s a stop that takes seconds may take on a busy machine (a gate or hook here sleeps for minutes)
 CLAUDE = """#!%s
@@ -290,7 +290,7 @@ def test_half_merge(tmp: Path) -> None:
     git(root, 'checkout', '-q', 'main')
     (root / 'a').write_text('2\n')
     git(root, 'commit', '-qam', 'main')
-    R.init(root)
+    state_m.init(root)
     half = lambda: not S.git('rev-parse', '-q', '--verify', 'MERGE_HEAD').returncode  # noqa: E731
     with mock.patch.object(S, 'log', lambda *a, **k: None):
         S.git('merge', '-q', '-m', 'T1: the tested merge, onto commits main got during the tests', 'side')
@@ -356,7 +356,7 @@ def test_page(tmp: Path) -> None:
     root = tmp / 'proj'
     root.mkdir()
     git(root, 'init', '-q', '-b', 'main')
-    R.init(root)
+    state_m.init(root)
     rec, spawned, said = {'pid': 4242, 'start': None}, [], []
     with mock.patch.object(S, 'run_up', lambda: True), mock.patch.object(stop_now, 'the_run', lambda: rec), \
             mock.patch.object(plat, 'spawn_detached', lambda argv, **k: spawned.append((argv, k))), \
@@ -373,7 +373,7 @@ def test_state_merging(tmp: Path) -> None:
     root = tmp / 'proj'
     root.mkdir()
     git(root, 'init', '-q', '-b', 'main')
-    R.init(root)
+    state_m.init(root)
     go = threading.Event()
     ts = [threading.Thread(target=go.wait, args=(60,), name=n, daemon=True) for n in ('merge:ahead', 'merge:T0')]
     for t in ts:

@@ -21,7 +21,7 @@ from _check import check, eq, git, report
 from _loop_patch import patched
 
 from agent_runner import exit_hook, loop, state
-from agent_runner import runner as R
+from agent_runner import slots as slots_m, state as state_m, watch as watch_m
 
 HOOK = """import os, sys, time
 from pathlib import Path
@@ -55,7 +55,7 @@ class Hook:
         (self.repo / '.gitignore').write_text('.runner/\n')
         git(self.repo, 'add', '-A')
         git(self.repo, 'commit', '-qm', 'start')
-        R.init(self.repo)
+        state_m.init(self.repo)
 
     def ran(self) -> list[str]:
         f = self.dir / 'ran'
@@ -64,7 +64,7 @@ class Hook:
     def fresh(self) -> Path:
         """Slot 1 on task/H1, with uncommitted work; nothing has run yet."""
         (self.dir / 'ran').unlink(missing_ok=True)
-        d = R.worktree(1, 'main')
+        d = slots_m.worktree(1, 'main')
         git(d, 'checkout', '-q', '-B', 'task/H1', 'main')
         (d / 'work.txt').write_text('x\n')
         return d
@@ -83,8 +83,8 @@ def halt(hook: Hook, how: str, starts: list, queued: bool = False, tried: set | 
     procs = {} if queued else {1: (agent.pid, '', None)}
     running = {} if queued else {1: ('H1', 'Later', {'a.py'}, set())}
     if queued:
-        R.queue_resume('H1', 1, 'sid', 'cut off')
-    (R.P.halt_dir(R.C) / 'H1.json').write_text(json.dumps({'how': how}), encoding='utf-8')
+        watch_m.queue_resume('H1', 1, 'sid', 'cut off')
+    (state_m.P.halt_dir(state_m.C) / 'H1.json').write_text(json.dumps({'how': how}), encoding='utf-8')
     free_at, tried = {1: dt.datetime.max}, {'H1'} if tried is None else tried
 
     def start(n, task, *a, **k):
@@ -149,7 +149,7 @@ def test_stubborn(hook: Hook):
     agent = subprocess.Popen([sys.executable, '-c', code], stdout=subprocess.PIPE)
     agent.stdout.readline()
     alive = []
-    (R.P.halt_dir(R.C) / 'H1.json').write_text(json.dumps({'how': 'drop'}), encoding='utf-8')
+    (state_m.P.halt_dir(state_m.C) / 'H1.json').write_text(json.dumps({'how': 'drop'}), encoding='utf-8')
 
     def start(n):
         end = time.monotonic() + 5  # SIGKILL is delivered a moment later
@@ -281,7 +281,7 @@ def test_forced(hook: Hook):
 def test_forced_two(hook: Hook):
     print('s!: two sessions are ended, and on_exit runs once in each slot')
     hook.fresh()
-    git(R.worktree(2, 'main'), 'checkout', '-q', '-B', 'task/H2', 'main')
+    git(slots_m.worktree(2, 'main'), 'checkout', '-q', '-B', 'task/H2', 'main')
     agents = {1: sleeper(), 2: sleeper()}
     try:
         force(new_run(), {n: a.pid for n, a in agents.items()})
