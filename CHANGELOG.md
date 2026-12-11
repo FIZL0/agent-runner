@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: T86 recorded that the scrolled-back copy check needs a session not shown whole (T86)
 - Added: concept page for making the lab usable in every project (K54)
 - Changed: checked test_stop_now's hung case under full CPU load; it holds (T80)
 - Changed: the lab chat is a sidebar in the run page's style, opened by a button, with a dictation mic (F752)
