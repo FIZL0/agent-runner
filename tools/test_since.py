@@ -17,7 +17,9 @@ CORE = {'agent_runner/config.py', 'agent_runner/config_settings.py', 'agent_runn
         'agent_runner/__main__.py', 'agent_runner/cli.py', 'run', 'runner.toml', 'tools/test_since.py'}
 CORE_PREFIXES = ('tests/_',)
 # Files no suite runs: a change here needs no suite of its own.
-NO_SUITE_PREFIXES = ('plan/', 'CHANGELOG.md', '.runner/')
+NO_SUITE_PREFIXES = ('plan/', 'CHANGELOG.md', '.runner/', 'journal/', 'release-notes/')
+# B1099: a change that only moves a version line (a release's bump) needs no suite either.
+VERSION_LINE = re.compile(r'^[-+]\s*__version__\s*=\s*[\'"][^\'"]*[\'"]\s*$')
 
 
 def changed(base, root):
@@ -25,7 +27,16 @@ def changed(base, root):
                          capture_output=True, text=True)
     if out.returncode:
         return None
-    return [l.strip() for l in out.stdout.splitlines() if l.strip()]
+    return [l.strip() for l in out.stdout.splitlines() if l.strip() and not version_only(base, root, l.strip())]
+
+
+def version_only(base, root, path):
+    """B1099: whether `path`'s diff since `base` changes nothing but its `__version__ = "..."` line."""
+    if not path.endswith('.py'):
+        return False
+    out = subprocess.run(['git', 'diff', '-U0', f'{base}...HEAD', '--', path], cwd=root, capture_output=True, text=True)
+    lines = [l for l in out.stdout.splitlines() if l[:1] in '+-' and not l.startswith(('+++', '---'))]
+    return not out.returncode and bool(lines) and all(VERSION_LINE.match(l) for l in lines)
 
 
 def suites(root):

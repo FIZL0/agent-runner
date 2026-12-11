@@ -30,6 +30,7 @@ check('config.py runs all', ts.pick(['agent_runner/config.py'], str(ROOT)) is No
 check('a changed suite runs itself', ts.pick(['tests/test_outline.py'], str(ROOT)) == ['tests/test_outline.py'])
 check('an unmapped file runs all', ts.pick(['nowhere/' + 'strange' + '.bin'], str(ROOT)) is None)
 check('a plan change runs nothing', ts.pick(['plan/TODO.md'], str(ROOT)) == [])
+check('a journal note runs nothing (B1099)', ts.pick(['journal/x/README.md'], str(ROOT)) == [])
 
 # In a scratch repo: the diff since base, and the run stops at a failure.
 with tempfile.TemporaryDirectory() as d:
@@ -62,5 +63,25 @@ with tempfile.TemporaryDirectory() as d:
     r = run(base)
     check('a failing suite fails the gate', r.returncode == 1, r.stdout)
     check('a bad base runs all', run('nosuchref', '--list').stdout.strip() == 'ALL')
+
+    # B1099: a release's diff (the version line, CHANGELOG, plan, journal) runs no suite
+    (p / 'pkg/__init__.py').write_text('"""pkg."""\n__version__ = "1.0.0"\n')
+    (p / 'CHANGELOG.md').write_text('# Changelog\n')
+    (p / 'tests/test_init.py').write_text('# from pkg import __init__\n')
+    git('add', '.')
+    git('commit', '-qm', 'pkg')
+    rel = git('rev-parse', 'HEAD').strip()
+    (p / 'pkg/__init__.py').write_text('"""pkg."""\n__version__ = "1.1.0"\n')
+    (p / 'CHANGELOG.md').write_text('# Changelog\n\n## 1.1.0\n- a line\n')
+    (p / 'journal').mkdir()
+    (p / 'journal/README.md').write_text('release\n')
+    git('add', '.')
+    git('commit', '-qm', 'V1 Release 1.1.0')
+    r = run(rel, '--list')
+    check('a version+CHANGELOG-only diff picks no suite', r.stdout.strip() == '', r.stdout + r.stderr)
+    (p / 'pkg/__init__.py').write_text('"""pkg."""\n__version__ = "1.1.0"\nz = 1\n')
+    git('commit', '-qam', 'code in __init__')
+    r = run(rel, '--list')
+    check('code beside the version line is tested', r.stdout.split() == ['tests/test_init.py'], r.stdout + r.stderr)
 
 sys.exit(report([]))
