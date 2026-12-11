@@ -210,7 +210,7 @@ def closed_rows(listed: set[str] = frozenset()) -> list[dict]:
         row = {'name': f'c{n}', 'task': '', 'title': given_title(control_given(n), n), 'minutes': None,
                'state': 'closed', 'files': [], 'terminal': '', **U.chat_row(n, sid), 'closed': True}
         row['at'] = row.get('at') or int(at)
-        row['needs_reply'] = False
+        row['needs_reply'] = bool(row.get('needs_reply'))  # B1090: a question it ends on keeps it up top
         out.append(row)
     return out
 

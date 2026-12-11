@@ -10,6 +10,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: plan add --branch lane/NAME: the task lands on that branch, stays blocked on the main plan until the branch merges, and linked repos are asked to land the same branch (F732)
 - Changed: checked the look of Settings with passkeys on (no change needed) (T68)
 - Fixed: Settings' Model for each size pickers show the whole model name beside their label (T69)
+- Fixed: a chat closed for being idle that ends on a question stays up top in Chats (B1090)
 ## 0.119.0 (2026-12-11)
 
 - Fixed: run status no longer crashes on the login line after the usage split; the Tailscale note under Devices checked at phone and desk widths (T59)
