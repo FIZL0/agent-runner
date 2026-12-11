@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: T96 hosts scan checked over real ssh against omarchy-desktop (T96)
 - Added: hosts scan [SSH_HOST] finds projects on another machine over ssh, daily for known hosts; a ~ path in hosts add is the remote home (F770)
 - Added: screenshots of a Tools card whose web page is in use, started outside the runner (F762's check) (T92)
 ## 0.125.0 (2026-12-11)
