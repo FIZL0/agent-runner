@@ -49,9 +49,9 @@ function toolPage(t){
   if(!t.page)return '';
   const s=t.run&&t.run.state, k=toolKey(t), n=esc(t.name), off=S.tools.secure?'':'disabled', lines=s==='failed'?t.run.lines||[]:[];
   const b=(op,label,cls)=>`<button class="btn${cls}${toolBusy(op,k)}" data-tool="${op}" data-name="${n}" data-source="${esc(t.source)}" ${off}>${label}</button>`;
-  return `<div class="small tooltext" data-k="pagestate:${esc(k)}" data-v="${esc(s||'')}">Web page ${esc(pageAt(t.page)||t.page)}${s?` · <span class="${{running:'v-ok',failed:'v-bad'}[s]||''}">${esc(s)}</span>`:''}</div>
+  return `<div class="small tooltext" data-k="pagestate:${esc(k)}" data-v="${esc(s||'')}">Web page ${esc(pageAt(t.page)||t.page)}${s?` · <span class="${{running:'v-ok','in use':'v-ok',failed:'v-bad'}[s]||''}">${esc(s==='in use'?'in use, started outside the runner':s)}</span>`:''}</div>
     ${lines.length?`<pre class="tasktext">${esc(lines.join('\n'))}</pre>`:''}
-    <div class="btns">${s&&s!=='running'?b('start','Start',' pri'):useLink(t.page,'Use',' pri')+(s?b('stop','Stop',''):'')}</div>`;
+    <div class="btns">${s==='in use'?useLink(t.page,'Use',' pri'):s&&s!=='running'?b('start','Start',' pri'):useLink(t.page,'Use',' pri')+(s?b('stop','Stop',''):'')}</div>`;
 }
 /* F428d: a tool's own buttons (GLOSSARY: tool button). S.press[toolKey]: {busy: the label that is sent, ask: the question
    in the buttons' place, said: what the last press answered}; its own, as one tool's press may take a while */
@@ -68,7 +68,7 @@ function pressSaid(t){
 }
 /* the web pages of the devices and tools a Needs you item's task needs: Use, or the way to the card while it is not running */
 function needDevices(n){
-  return (n.devices||[]).map(d=>d.state&&d.state!=='running'?`<button class="btn" data-tool="show" data-name="${esc(d.name)}"${d.source?` data-source="${esc(d.source)}"`:''}>Open ${esc(d.label||d.name)} in Tools</button>`:useLink(d.page,`Use ${d.label||d.name}`)).join('');
+  return (n.devices||[]).map(d=>d.state&&d.state!=='running'&&d.state!=='in use'?`<button class="btn" data-tool="show" data-name="${esc(d.name)}"${d.source?` data-source="${esc(d.source)}"`:''}>Open ${esc(d.label||d.name)} in Tools</button>`:useLink(d.page,`Use ${d.label||d.name}`)).join('');
 }
 /* S.toolGo: the device or tool (its `toolKey`) whose card a press asked for, brought on screen once it is drawn (a press or a motion may hold a draw) */
 function toolSpot(tries=20){

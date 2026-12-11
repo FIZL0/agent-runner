@@ -184,6 +184,22 @@ def test_rules() -> None:
         op('stop', source='runner.toml')
 
 
+def test_in_use() -> None:
+    print('F762: a page port held by something else: shown in use, and Start says the port is taken')
+    import socket
+    with socket.socket() as held:
+        held.bind(('127.0.0.1', 0))
+        held.listen(64)  # never accepted: room for every probe
+        port = held.getsockname()[1]
+        toml(f'page = ":{port}"', 'start = "sleep 600"')
+        before = rec()
+        eq(shown()['run'], {'state': 'in use', 'lines': []}, 'GET /tools shows it in use')
+        r = op('start')
+        check(not r['ok'] and r['state'] == 'in use' and f'port {port} is already in use' in r['out'], 'Start reports the busy port', r)
+        check(state() == 'in use' and rec() == before, 'nothing started', (state(), rec(), before))
+    eq(state(), 'stopped', 'stopped once the port is free')
+
+
 def main() -> int:
     if os.name == 'nt':
         print('skipped: process groups are POSIX')
@@ -202,7 +218,7 @@ def main() -> int:
         git(repo, 'commit', '-qm', 'start')
         R.init(repo)
         try:
-            return report([test_config, test_none, lambda: test_run(tmp), test_changed, test_one_name, test_rules])
+            return report([test_config, test_none, lambda: test_run(tmp), test_changed, test_one_name, test_rules, test_in_use])
         finally:
             for d in (tmp / 'state/pages').glob('*'):  # a failed check leaves no process behind
                 with contextlib.suppress(Exception):
