@@ -82,21 +82,37 @@ def issue_trust(issue: dict, mode, me: str = '') -> str:
     return 'skeptical'
 
 
-def open_issues(gh: Gh, labels: list[str]) -> list[dict] | None:
+def open_issues(gh: Gh, labels: list[str], say: Callable[[str], None] = lambda s: None) -> list[dict] | None:
     """The open issues, oldest first, that carry one of `labels` (every one for []); None when `gh` could
-    not answer."""
+    not answer (said through `say`). `gh issue list` has no author association: `add_roles` adds it."""
     r = gh('issue', 'list', '--state', 'open', '-L', str(LIMIT),
-           '--json', 'number,title,url,body,labels,author,authorAssociation')
+           '--json', 'number,title,url,body,labels,author')
     if r.returncode:
+        say(f'! issues_watch: gh issue list failed: {((r.stderr or r.stdout or "").strip().splitlines() or ["(no output)"])[0][:200]}')
         return None
     try:
         got = json.loads(r.stdout or '[]')
     except ValueError:
+        say('! issues_watch: gh issue list gave no JSON')
         return None
     if labels:
         want = {x.lower() for x in labels}
         got = [i for i in got if want & {(lb.get('name') or '').lower() for lb in i.get('labels') or []}]
     return sorted(got, key=lambda i: i.get('number', 0))
+
+
+def add_roles(gh: Gh, issues: list[dict]) -> None:
+    """B1104: set each issue's `authorAssociation` (OWNER, MEMBER, ...) from the REST API, which has it as
+    `author_association`; left unset (read as untrusted) when the call fails."""
+    r = gh('api', f'repos/{{owner}}/{{repo}}/issues?state=open&per_page={LIMIT}')
+    try:
+        roles = {i.get('number'): i.get('author_association', '') for i in json.loads(r.stdout or '[]')} \
+            if not r.returncode else {}
+    except (ValueError, AttributeError, TypeError):
+        roles = {}
+    for i in issues:
+        if i.get('number') in roles:
+            i['authorAssociation'] = roles[i['number']]
 
 
 def owner(gh: Gh) -> str:
@@ -201,10 +217,10 @@ def closed_text(tid: str, commit: str, line: str) -> str:
     return f'Task {tid} closed with no code change.' + (f' Its line: {why[:1500]}' if why else '')
 
 
-def answer(gh: Gh, number: int, tid: str, trust: str, commit: str, line: str) -> bool:
+def answer(gh: Gh, number: int, tid: str, trust: str, commit: str, line: str, msg: str = '') -> bool:
     """Comment on issue `number` that task `tid` landed (in `commit`, or with no code change), and close it
-    under "trust". True once GitHub took the comment."""
-    msg = closed_text(tid, commit, line)
+    under "trust". `msg` replaces the drafted comment (F756). True once GitHub took the comment."""
+    msg = msg or closed_text(tid, commit, line)
     if trust == 'trust':
         r = gh('issue', 'close', str(number), '--comment', msg)
     else:
@@ -389,3 +405,68 @@ class TaskSource:
     def trust(self, item: dict, mode, me: str = '') -> str:
         raise NotImplementedError
 
+
+
+# F756: `[run] issues_reply = "ask"`: the answer to an issue whose task closed waits for the person.
+REPLY_OPTIONS = ('Approve', 'Skip')
+POST = 'post:'  # a replies key for an approved answer not posted yet (tried again each look)
+
+
+def reply_mode(setting) -> str:
+    """`[run] issues_reply` as "auto" (post at once, the default) or "ask"."""
+    return 'ask' if str(setting or '').strip().lower() == 'ask' else 'auto'
+
+
+def reply_gate(tid: str, number: int, trust: str, msg: str, url: str = '') -> tuple[str, str]:
+    """(task line, DECIDE question) of the held task that shows the person the drafted answer to issue `number`."""
+    act = 'comment on and close' if trust == 'trust' else 'comment on'
+    text = (f'Task {tid} closed: the answer to {marker(number)} waits for you. Approve posts it, Skip posts '
+            f'nothing, or answer with the text to post instead.' + (f' {url}' if url else ''))
+    q = (f'DECIDE: Post this to {act} {marker(number)}? "{msg}" Answer with other text to post that instead. '
+         f'[{" / ".join(REPLY_OPTIONS)}]')
+    return text, q
+
+
+def file_reply_gate(tid: str, number: int, trust: str, msg: str, todo, url: str = '') -> str:
+    """File the held task asking the person about the answer to issue `number` (Needs you). Its id."""
+    from agent_runner import plan as P, row_hold
+    text, q = reply_gate(tid, number, trust, msg, url)
+    gid = P.add('F', text, todo=todo, pri='normal')
+    row_hold.hold_task(gid, todo)
+    P.block(gid, q, todo=todo, after=[])
+    return gid
+
+
+def reply_text(said: str, draft: str) -> str | None:
+    """What to post for the person's answer `said` to a reply gate: the draft on Approve, None on Skip (or no
+    answer), and any other answer is the edited text itself."""
+    s = (said or '').split('):', 1)[-1].strip() if '):' in (said or '') else (said or '').strip()
+    s = re.sub(r'^(you said, on [^:]*:\s*)?(do this instead:\s*)?', '', s).strip()
+    low = s.lower().rstrip('.!')
+    if not s or low in ('skip', 'decline', 'no'):
+        return None
+    if low in ('approve', 'yes', 'ok', 'post'):
+        return draft
+    return s
+
+
+def settle_replies(replies: dict[str, dict], todo, done) -> list[tuple[str, dict, str | None]]:
+    """(gate id, its entry, text to post or None) for each reply gate the person answered, dropped from the
+    plan here; a gate dropped by hand posts nothing."""
+    from agent_runner import plan as P, plan_drop
+    out = []
+    for gid, e in sorted(replies.items()):
+        if gid.startswith(POST):
+            continue
+        ls = list(P.lines(todo))
+        box = next((m.group(2) for l in ls if (m := P.ITEM.match(l)) and m.group(3).rstrip('.') == gid), None)
+        if box == '~':
+            continue
+        if box is None or box == 'x':
+            out.append((gid, e, None))
+            continue
+        said = reply_text(P.last_answer(gid, todo), e.get('msg', ''))
+        plan_drop.drop(gid, f'the person {"skipped" if said is None else "approved"} the answer to '
+                            f'{marker(e.get("number", 0))}', todo=todo, done=done)
+        out.append((gid, e, said))
+    return out
