@@ -58,7 +58,7 @@ def queue(tid: str, branch: str, code: list[str], item: str) -> str:
     and take that code back out of task/<tid> (each file as at the merge base), so its merge lands only the
     findings. The new task's id; '' when it could not (TODO.md busy, a git step refused): task/<tid> is
     unchanged then, and the caller asks the person as before."""
-    from agent_runner.state import git, log
+    from agent_runner.state import git
     head = git('rev-parse', '-q', '--verify', f'refs/heads/task/{tid}').stdout.strip()
     base = git('merge-base', branch, head).stdout.strip() if head else ''
     if not base:
@@ -78,15 +78,16 @@ def queue(tid: str, branch: str, code: list[str], item: str) -> str:
     made = git('commit-tree', tree, '-p', head, '-m', f'{tid}: only the findings land; the code waits on wip/{tid}').stdout.strip()
     if not tree or not made or git('branch', '-f', f'wip/{tid}', head).returncode:
         return ''
-    fid = file_rest(tid, plan_concepts.research_rest(tid, title, code))
-    if fid and git('update-ref', f'refs/heads/task/{tid}', made, head).returncode:
-        log(f'{tid}: could not take its code out of task/{tid}; {fid} is queued for it all the same', tid=tid)
+    if git('update-ref', f'refs/heads/task/{tid}', made, head).returncode:
+        return ''
+    if not (fid := file_rest(tid, branch, plan_concepts.research_rest(tid, title, code))):
+        git('update-ref', f'refs/heads/task/{tid}', head, made)  # its code back: the caller asks the person
     return fid
 
 
-def file_rest(tid: str, text: str) -> str:
+def file_rest(tid: str, branch: str, text: str) -> str:
     """File `text` as a new task in the main checkout's plan and commit it, as `block` blocks (the
-    caller holds the MERGE turn): its id, or '' when TODO.md has edits."""
+    caller holds the MERGE turn): its id, or '' when TODO.md has edits or the main checkout is on another branch."""
     from agent_runner.state import C, commit_plan, git, log, plan_rel, ROOT
     hold = ExitStack()
     try:
@@ -94,7 +95,8 @@ def file_rest(tid: str, text: str) -> str:
             hold.enter_context(plansync.locked(C))
             plansync.pull(C, force=True)
         rel = plan_rel('TODO.md')
-        if not C.plan_external and git('status', '--porcelain', '--', rel).stdout.strip():
+        if not C.plan_external and (git('status', '--porcelain', '--', rel).stdout.strip() or branch and
+                                    git('branch', '--show-current').stdout.strip() != branch):
             return ''
         try:
             fid = P.add(plan_concepts.build_kind(), text, todo=ROOT / rel, pri='normal')
