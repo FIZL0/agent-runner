@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: gate pool runs up to gates_max merge gates at once in kept worktrees, with cancel and a rerun-alone for flakes (F767c)
 - Fixed: page-only stop test checked under load; T75's wait holds (T85)
 - Added: a run picks tasks of each lane/NAME branch's queue once the main queue is empty, and starts them from that branch (F732a)
 ## 0.123.0 (2026-12-11)
