@@ -187,7 +187,7 @@ def test_queue_answer_harness_b983(tmp: Path) -> None:
         os.utime(tr, (time.time() - 60, time.time() - 60))
         after = U.chat_state(5, 'h1')
         f = U.feed('c5')
-    eq(before.get('needs_reply'), True, 'the DECIDE needs a reply before the tap')
+    eq(before.get('needs_reply'), False, 'B1094: a DECIDE line with no option-tasks file sets no badge')
     eq(r['ok'], True, f'the tap queues: {r}')
     check(any('queued 1 task' in e['text'] for e in f['entries']), "the feed has the 'queued 1 task' line", f)
     eq((after['needs_reply'], 'question' in after), (False, False), 'the badge and question are cleared')

@@ -40,7 +40,7 @@ _CHAT_STATE: dict[str, tuple[tuple, dict]] = {}  # transcript -> (its size and t
 
 def chat_state(n: int, sid: str) -> dict:
     """F128: control session `n`'s state for its row: {'link', 'last' (who spoke last), 'at' (its last activity, epoch
-    s, 0 unknown), 'needs_reply' (Claude spoke last and its message has an open question), 'renamed', 'title' (the
+    s, 0 unknown), 'needs_reply' (B1094: a question of it waits under Needs you: filed and open, or its option-tasks question listed there), 'renamed', 'title' (the
     person's own name for it), and for one on the harness loop 'model' (F406g: its provider's name and model)}. Read again only when its transcript changed."""
     out = {'link': '', 'last': '', 'at': 0, 'needs_reply': False, 'renamed': False, 'title': ''}
     try:
@@ -65,14 +65,31 @@ def chat_state(n: int, sid: str) -> dict:
         name, renamed = person_name(n, st.get('title') or ''), K.control_renamed(st, n)
         out.update(link=K.control_link(st.get('bridge') or ''), last=st.get('last') or '', at=int(st.get('at') or 0),
                    renamed=renamed, title=name or (st.get('title') or '' if renamed else ''))
-        if st.get('last') == 'claude':
-            out['needs_reply'] = bool(K.decide_question(st['text']) or K.open_question(st['text'], K.control_cfg()['open']))
+        out['needs_reply'] = waits_filed(sid) or bool(out.get('question') and chat_question_need(n, out))  # B1094: as Needs you
         if out['needs_reply'] and U.queue_answered(f'c{n}', out['at']):  # B983: a tap answered it (a queued line)
             out['needs_reply'] = False
             out.pop('question', None)
     except Exception:  # noqa: BLE001 - a nicety of the row: a missing transcript or backend leaves it plain
         pass
     return out
+
+
+def chat_question_need(n: int, row: dict) -> bool:
+    """B1094: is chat `n`'s option-tasks question, not filed yet, one of Home's Needs you rows (`chat_needs`)?"""
+    from agent_runner import chat_question
+    return bool(chat_question.chat_needs([{**row, 'name': f'c{n}'}]))
+
+
+def waits_filed(sid: str) -> bool:
+    """B1094: does a question chat session `sid` filed still wait as an open (not shelved) Needs you item?"""
+    from agent_runner import chat_question, plan as P
+    tids = {t for t in chat_question.needs(sid).values() if t} if sid else set()
+    if not tids:
+        return False
+    try:
+        return bool(tids & {a[1] for a in P.asks(S.C.todo) if a[0] == 'DECIDE'})
+    except (SystemExit, OSError):
+        return True
 
 
 def chat_quiet() -> float:
