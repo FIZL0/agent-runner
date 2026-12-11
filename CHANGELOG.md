@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: test_map picks the test suites a change needs from the files it changes (F767b)
 - Added: merge queue core logic (ordered speculative stack, in-order landing, eviction) (F767a)
 - Fixed: a Needs you push names its project and item, and the same item in two projects no longer shares one notification (F765)
 - Added: the Tools page shows a tool page served outside the runner as in use, and Start says which port is busy and by what (F762)
