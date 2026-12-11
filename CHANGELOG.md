@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: page-only stop test checked under load; T75's wait holds (T85)
 - Added: a run picks tasks of each lane/NAME branch's queue once the main queue is empty, and starts them from that branch (F732a)
 ## 0.123.0 (2026-12-11)
 
