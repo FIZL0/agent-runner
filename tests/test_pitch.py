@@ -316,10 +316,28 @@ def test_done(tmp: Path):
     check('pitches/F1.json' in p.replace('\\', '/') and 'pushes task/' not in p, 'the brief asks for it')
 
 
+def test_entries(tmp: Path):
+    print('F733f: entries answered one by one, Approve all, an approved entry held behind an older one')
+    repo, origin = make(tmp, 'entries')
+    start = remote(origin)
+    work(repo, 'F4')
+    h5 = work(repo, 'F5')
+    eq(open_all(), ['pitch1'], 'F4 and F5 are one pitch')
+    rc, said = pitch.approve('pitch1', ['F5'])
+    eq((rc, remote(origin), state('F4'), state('F5')), (0, start, 'waiting', 'approved'), 'F5 alone is held')
+    has(said, 'F5: approved, goes up after four', 'and says what it goes up after')
+    page = pitch.page_html('pitch1', pitch.read())
+    for w in ('Approve all', 'approved, goes up after four', 'pitch approve pitch1 F4@', 'pitch no pitch1 F4'):
+        check(w in page, f'the page has {w!r}', page)
+    rc, said = pitch.approve('pitch1')
+    eq((rc, remote(origin), state('F4'), state('F5')), (0, h5, 'pushed', 'pushed'), 'Approve all pushes both')
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         t = Path(tmp)
         return report([lambda: test_off(t), lambda: test_held(t), lambda: test_groups(t), lambda: test_order(t),
+                       lambda: test_entries(t),
                        lambda: test_died(t), lambda: test_moved(t), lambda: test_not_this(t), lambda: test_not_undone(t),
                        lambda: test_done(t)])
 
