@@ -14,7 +14,8 @@ from unittest import mock
 from _check import check, eq, git, has, report
 
 from agent_runner import plan_concepts
-from agent_runner import loop as L, no_commits as N, plan as P, runner as R  # noqa: E402
+from agent_runner import loop as L, no_commits as N, plan as P  # noqa: E402
+from agent_runner import state as state_m
 from agent_runner import sched as S  # noqa: E402
 from agent_runner import state  # noqa: E402
 
@@ -38,7 +39,7 @@ def make_repo(tmp: Path) -> Path:
 
 def empty_run(repo: Path, said: str = 'No brief.', tid: str = 'R1', n: int = 1) -> None:
     """One session on `tid` that ends with no commits, then the run's tick."""
-    P._clear_ask(tid, R.C.todo)  # as `slots.start` does: it must not touch the count
+    P._clear_ask(tid, state_m.C.todo)  # as `slots.start` does: it must not touch the count
     git(repo, 'branch', f'task/{tid}', 'main')
     with mock.patch.object(L, 'last_words', lambda sid: said):
         eq(L._finish(tid, n, 'sid', 'main'), True, f'{tid}: the session ends, nothing to merge')
@@ -65,7 +66,7 @@ def test_blocks(repo: Path) -> None:
     print('two in a row: blocked under Needs you with the last words')
     empty_run(repo, 'first')
     check(not blocked() and starts(), 'after one it may start again')
-    R.init(repo)  # the next run of the run
+    state_m.init(repo)  # the next run of the run
     empty_run(repo, 'The brief is missing | files: x (after R2) BLOCKED: so I stopped — [A / B]')
     check(blocked(), 'after two it is blocked')
     a = [x for x in P.asks(repo / TODO) if x[1] == 'R1']
@@ -111,12 +112,12 @@ def test_changed(repo: Path) -> None:
     git(repo, 'commit', '-qm', 'note', '--', TODO)
     empty_run(repo)
     check(not blocked() and starts(), 'a noted task starts again')
-    told = plan_concepts.told_file(R.C, 'R1')
+    told = plan_concepts.told_file(state_m.C, 'R1')
     told.parent.mkdir(parents=True, exist_ok=True)
     told.write_text('use the spare key\n', encoding='utf-8')
     empty_run(repo)
     check(not blocked() and starts(), 'a told one too')
-    long = P.long_form(R.C.plan_dir, 'R1')
+    long = P.long_form(state_m.C.plan_dir, 'R1')
     long.parent.mkdir(parents=True, exist_ok=True)
     long.write_text('# R1\n\nMore.\n', encoding='utf-8')
     empty_run(repo)
@@ -192,7 +193,7 @@ def test_landed(repo: Path) -> None:
     git(repo, 'add', 'b.py')
     git(repo, 'commit', '-qm', 'R2 the work')
     empty_run(repo, 'The work already landed on main; only the tick is missing. Running done.', 'R2')
-    R.init(repo)
+    state_m.init(repo)
     empty_run(repo, 'The work already landed on main; only the tick is missing. Running done.', 'R2')
     check(not blocked('R2'), 'not blocked')
     check(ticked(repo, 'R2'), 'ticked')
@@ -204,10 +205,10 @@ def test_done_mark(repo: Path) -> None:
     print("B1020: done ran (its tick waits for a merge) but nothing to merge: ticked at once")
     tid = P.add('R', 'third | files: c.py', todo=repo / TODO, done=repo / 'plan/DONE.md')
     git(repo, 'commit', '-qm', 'add', '--', TODO)
-    (state.plansync.ticks(R.C) / tid).touch()
+    (state.plansync.ticks(state_m.C) / tid).touch()
     empty_run(repo, 'Running done.', tid)
     check(ticked(repo, tid), 'ticked after one run')
-    check(not (state.plansync.ticks(R.C) / tid).exists(), 'its mark is used up')
+    check(not (state.plansync.ticks(state_m.C) / tid).exists(), 'its mark is used up')
 
 
 def test_plain() -> None:
@@ -218,7 +219,7 @@ def test_plain() -> None:
 def main() -> int:
     with tempfile.TemporaryDirectory() as td:
         repo = make_repo(Path(td).resolve())
-        R.init(repo)
+        state_m.init(repo)
         return report([test_plain, *(lambda t=t: t(repo) for t in (
             test_blocks, test_reopened, test_reopened_between, test_changed, test_edited_before_block,
             test_not_in_a_row, test_api_error, test_landed, test_done_mark))])

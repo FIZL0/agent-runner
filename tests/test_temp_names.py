@@ -63,7 +63,7 @@ def fails(f: Path, write) -> None:
 @contextlib.contextmanager
 def folder():
     """A project of its own, and a config folder of its own."""
-    from agent_runner import runner as R
+    from agent_runner import state as state_m
     with tempfile.TemporaryDirectory(prefix='agent-runner-temp-names-') as t:
         d = Path(t).resolve()
         repo = d / 'repo'
@@ -71,7 +71,7 @@ def folder():
         git(repo, 'init', '-q')
         with mock.patch.dict(os.environ, {'XDG_CONFIG_HOME': str(d / 'config'),
                                           'AGENT_RUNNER_HOME_CONFIG': str(d / 'home')}):
-            R.init(repo)
+            state_m.init(repo)
             yield d, repo
 
 

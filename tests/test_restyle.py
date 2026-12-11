@@ -23,7 +23,7 @@ import test_runner as TR  # noqa: E402  (its make_repo: a throwaway repo with a 
 from agent_runner import plan_concepts
 from agent_runner import loop as L  # noqa: E402
 from agent_runner import plan as P  # noqa: E402
-from agent_runner import runner as R  # noqa: E402
+from agent_runner import slots as slots_m, state as state_m  # noqa: E402
 from agent_runner import sched  # noqa: E402
 
 URL = 'https://claude.ai/code/artifact/restyle1'
@@ -106,7 +106,7 @@ def test_plan_restyle():
 
 def test_run_parks(repo: Path, tmp: Path):
     print('run: a running interface task is told to stop at a clean point, then parked as wip/<ID>, held')
-    R.init(repo)
+    state_m.init(repo)
     todo, done = repo / 'plan/TODO.md', repo / 'plan/DONE.md'
     got = P.restyle(STYLE, URL, 'K1', ids=['T2'], running=lambda t: 's1', todo=str(todo), done=str(done))
     rid = got['rid']
@@ -131,13 +131,13 @@ def test_run_parks(repo: Path, tmp: Path):
             sent.append((hit, text))
             return True
 
-    P.request(R.C, 'restyle', 'T2', {'rid': rid, 'style': STYLE}, 0)
+    P.request(state_m.C, 'restyle', 'T2', {'rid': rid, 'style': STYLE}, 0)
     with patched(MUX=Mux()):
         L.restyles({1: (os.getpid(), 'sid', None)}, {1: ('T2', '', set(), set())}, 'main')
     eq(len(sent), 1, 'the run types one message into the slot\'s pane')
     has(sent[0][1], r'Stop at a clean point.*let it finish.*commit what is solid.*journal.*wip/T2',
         'telling it to stop at a clean point, commit and write its journal (or let a running gate finish)')
-    has((R.C.notes('restyle') / 'T2.done').read_text(encoding='utf-8'), r'told s1 \(T2\) to stop at a clean point',
+    has((state_m.C.notes('restyle') / 'T2.done').read_text(encoding='utf-8'), r'told s1 \(T2\) to stop at a clean point',
         'and answers the restyle command')
     eq(L.restyle_mark('T2'), {'rid': rid, 'how': 'park'}, 'marked to park when its session ends')
 
@@ -150,22 +150,22 @@ def test_run_parks(repo: Path, tmp: Path):
     has(todo.read_text(encoding='utf-8'), rf'^- \[~\] \*\*T2\*\* .*held for restyle {rid}', 'still held in the plan')
 
     print('run: one whose done already passed lands, and is listed on the restyle')
-    ours = R.finished_mark(1).resolve().is_relative_to(repo.resolve())
-    check(ours, 'the slot mark is the test repo\'s', R.finished_mark(1))
+    ours = slots_m.finished_mark(1).resolve().is_relative_to(repo.resolve())
+    check(ours, 'the slot mark is the test repo\'s', slots_m.finished_mark(1))
     if not ours:
         return  # never touch a real run's slot mark
-    R.finished_mark(1).touch()
-    P.request(R.C, 'restyle', 'T1', {'rid': rid, 'style': STYLE}, 0)
+    slots_m.finished_mark(1).touch()
+    P.request(state_m.C, 'restyle', 'T1', {'rid': rid, 'style': STYLE}, 0)
     with patched(MUX=Mux()):
         L.restyles({1: (os.getpid(), 'sid', None)}, {1: ('T1', '', set(), set())}, 'main')
-    R.finished_mark(1).unlink()
+    slots_m.finished_mark(1).unlink()
     eq(len(sent), 1, 'nothing typed: it is not stopped')
     eq(L.restyle_mark('T1'), {'rid': rid, 'how': 'land'}, 'marked to land')
     L.restyle_landed('T1', rid)
     has(todo.read_text(encoding='utf-8'), rf'^- \[~\] \*\*{got["build"]}\*\* .*{re.escape(P.LANDED_OLD)}T1',
         'noted on the restyle\'s waiting build, for its page')
     eq(git(repo, 'status', '--porcelain'), '', 'in a commit')
-    R.C.notes('T1.restyle').unlink()
+    state_m.C.notes('T1.restyle').unlink()
 
     print('run: approving the restyle reopens the parked task with the style noted')
     plan_concepts.approve(rid, todo=str(todo))

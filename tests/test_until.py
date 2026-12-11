@@ -14,7 +14,8 @@ from pathlib import Path
 
 from _check import check, eq, git, has, report
 
-from agent_runner import __version__, config as CF, devices as D, plat, runner as R, shared_tools as T, until as U, watch  # noqa: E402
+from agent_runner import __version__, config as CF, devices as D, plat, shared_tools as T, until as U, watch  # noqa: E402
+from agent_runner import state as state_m
 from agent_runner import config_settings as CFS
 
 
@@ -67,7 +68,7 @@ def test_version():
     eq(U.run('version:999.0.0'), (U.NOT_YET, f'the run is on {__version__}'), 'newer does not')
     keep, plat.lock = plat.lock, lambda f: None  # a run is up
     try:
-        st = R.C.notes('STATE')
+        st = state_m.C.notes('STATE')
         for have, want, got in (('0.9.0', '0.10.0', U.NOT_YET), ('0.10.0', '0.9.9', U.PASSED), ('1.0.0', '1.0.0', U.PASSED)):
             st.write_text(json.dumps({'version': have}), encoding='utf-8')
             eq(U.run(f'version:{want}'), (got, f'the run is on {have}'), f'{have} for {want}, compared as numbers')
@@ -123,9 +124,9 @@ def test_login(tmp: Path):
         os.environ['ANTHROPIC_API_KEY'] = 'secret-key'
         eq(U.run('login:claude'), (U.PASSED, 'env ANTHROPIC_API_KEY'), 'a key')
         del os.environ['ANTHROPIC_API_KEY']
-        keep_agent, R.C.run['agent'] = R.C.run['agent'], '/opt/wrapper'
+        keep_agent, state_m.C.run['agent'] = state_m.C.run['agent'], '/opt/wrapper'
         eq(U.run('login:claude')[0], U.CANNOT, "a wrapper's login cannot be read")
-        R.C.run['agent'] = keep_agent
+        state_m.C.run['agent'] = keep_agent
     finally:
         sys.platform, watch.own_claude_login = platform, keep
 
@@ -138,7 +139,7 @@ def test_tool():
     eq(U.run('tool:phone'), (U.NOT_YET, 'held by T1'), 'a running task that needs it has it')
     T._state = keep
     D._write(D._folder() / 'devices.json', json.dumps({'devices': {'rig': {'kind': 'other', 'reach': 'git', 'description': '', 'exclusive': False}},
-                                           'uses': {D.project(R.C): ['rig']}}).encode())
+                                           'uses': {D.project(state_m.C): ['rig']}}).encode())
     eq(U.run('tool:rig'), (U.PASSED, 'free'), 'a device')
     eq(U.problem('tool:phone') + U.problem('tool:rig'), '', 'both are names it takes')
     keep = T.check
@@ -196,7 +197,7 @@ def test_date():
     eq(U.problem('date:2026-12-03'), '', 'a real day is taken')
     eq(U.label('date:2026-12-03'), '2026-12-03', 'what the screens call it')
     keep = U.today
-    todo = R.C.todo
+    todo = state_m.C.todo
     text = todo.read_text(encoding='utf-8')
     try:
         U.today = lambda: datetime.date(2026, 12, 2)
@@ -219,7 +220,7 @@ def main() -> int:
     tmp = Path(tempfile.mkdtemp())
     os.environ['AGENT_RUNNER_DEVICES'] = str(tmp / 'devices')
     repo = make_repo(tmp)
-    R.init(repo)
+    state_m.init(repo)
     return report([test_read, test_version, lambda: test_login(tmp), test_tool, test_named, test_date, lambda: test_config(repo)])
 
 

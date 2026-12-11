@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: most test suites use the real modules, not the runner shim (C103)
 - Added: gate pool runs up to gates_max merge gates at once in kept worktrees, with cancel and a rerun-alone for flakes (F767c)
 - Fixed: on a phone, a chat's first open no longer slides the text as the terminal replaces its stand-in (B1077a)
 - Fixed: on a phone, a busy chat's minimized Tasks chip no longer scrolls out of its chip row (B1080)

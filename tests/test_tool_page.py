@@ -17,7 +17,8 @@ from pathlib import Path
 from _check import ROOT, check, eq, git, report
 
 os.environ['AGENT_RUNNER_KEYRING'] = 'off'
-from agent_runner import config as CF, device_page as DP, devices as D, runner as R, shared_tools as T, web as W  # noqa: E402
+from agent_runner import config as CF, device_page as DP, devices as D, shared_tools as T, web as W  # noqa: E402
+from agent_runner import state as state_m
 from agent_runner import config_settings as CFS
 
 URL = 'http://127.0.0.1:8123/remote'
@@ -216,7 +217,7 @@ def main() -> int:
         (repo / 'runner.toml').write_text(BASE, encoding='utf-8')
         git(repo, 'add', '-A')
         git(repo, 'commit', '-qm', 'start')
-        R.init(repo)
+        state_m.init(repo)
         try:
             return report([test_config, test_none, lambda: test_run(tmp), test_changed, test_one_name, test_rules, test_in_use])
         finally:

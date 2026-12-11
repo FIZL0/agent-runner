@@ -15,7 +15,8 @@ from pathlib import Path
 
 from _check import eq, git, report
 
-from agent_runner import config as CF, runner as R  # noqa: E402
+from agent_runner import config as CF  # noqa: E402
+from agent_runner import state as state_m
 from agent_runner import lanes, merge as M, sched  # noqa: E402
 
 CF.FIXED['merge_ahead'] = False
@@ -37,7 +38,7 @@ def main():
         (repo / '.gitignore').write_text('.runner/\n', encoding='utf-8')
         git(repo, 'add', '-A')
         git(repo, 'commit', '-qm', 'start')
-        R.init(repo)
+        state_m.init(repo)
 
         eq(sched.off_lane('main'), {'F2': 'beta'}, 'the run on main holds the lane task')
         eq(sched.off_lane('lane/beta'), {'F1': ''}, 'a run on lane/beta picks it, not the main task')

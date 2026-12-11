@@ -57,7 +57,7 @@ check('pick-links' in inspect.getsource(guide_topics), 'the guide names pick-lin
 print('F200a: the brief and the queue guide say own modules, and parts in different files')
 import tempfile  # noqa: E402
 from _check import git  # noqa: E402
-from agent_runner import runner as R  # noqa: E402
+from agent_runner import state as state_m  # noqa: E402
 from pathlib import Path  # noqa: E402
 has(guide.OWN_FILES, r'module and a test file of its own', 'a new area gets its own module and test file')
 has(guide.SPLIT_FILES, r'parts that name different files', 'parts name different files')
@@ -76,7 +76,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (root / 'own.md').write_text('Do {tid}.\n{brief}\n', encoding='utf-8')
     for conf, what in (('', 'the built-in prompt'), ('prompt = "own.md"\n', 'a project\'s own prompt')):
         (root / 'runner.toml').write_text(f'[run]\n{conf}', encoding='utf-8')
-        R.init(root)
+        state_m.init(root)
         for slots in (1, 2):
             p = brief.prompt_for('F1', 1, slots, root, 'main')
             check(guide.OWN_FILES in p and guide.SPLIT_FILES in p, f'{what} carries both rules with {slots} slot(s)')

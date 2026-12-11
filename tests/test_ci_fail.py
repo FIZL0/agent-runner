@@ -14,7 +14,8 @@ from pathlib import Path
 from _check import check, eq, git, has, report
 
 from agent_runner import plan_drop
-from agent_runner import ci, plan as P, runner as R  # noqa: E402
+from agent_runner import ci, plan as P  # noqa: E402
+from agent_runner import land as land_m, loop as loop_m, state as state_m
 
 J = 'test (ubuntu-latest)'
 
@@ -84,7 +85,7 @@ class Project:
         (repo / '.gitignore').write_text('.runner/\n', encoding='utf-8')
         git(repo, 'add', '-A')
         git(repo, 'commit', '-qm', 'start')
-        R.init(repo)
+        state_m.init(repo)
         self.n, self.log = 0, ''
         ci.gh_in = lambda cwd: self.gh
 
@@ -101,7 +102,7 @@ class Project:
 
     def red(self, log: str) -> list[str]:
         self.n, self.log = self.n + 1, log
-        got = R.watch_ci('main', force=True)
+        got = loop_m.watch_ci('main', force=True)
         eq(git(self.repo, 'status', '--porcelain', '--', 'plan'), '', '   all of it is committed')
         return got
 
@@ -153,14 +154,14 @@ def test_closed():
     p = Project()
     tid, = p.red(far('flips'))
     sha = p.close(tid)
-    R.REOPENED.clear()
+    land_m.REOPENED.clear()
     eq(p.red(far('flips', 'new one')), [tid], 'the same task')
     l = p.line(tid)
     has(l, r'^- \[ \] .*— reopened: run 2 on 00000002 fails `flips` again, and `new one`', 'open, and why')
     has(l, rf'Earlier fixes that did not hold: {tid} \({sha}\)', 'its earlier fix')
     eq(l.count('(filed '), 2, 'a stamp for each filing')
     has(p.long(tid), rf'- {tid}: https://github\.com/o/r/commit/{sha}', 'linked in the long form')
-    eq((p.line(tid, 'DONE.md'), tid in R.REOPENED), ('', True), 'out of DONE.md, and the run may try it again')
+    eq((p.line(tid, 'DONE.md'), tid in land_m.REOPENED), ('', True), 'out of DONE.md, and the run may try it again')
     p.close(tid)
     print('a test named before the task was reopened, failing only after it: news')
     k = Project()
@@ -175,7 +176,7 @@ def test_closed():
     k.gh = real_gh
     k.n -= 1
     eq(k.red(far('c')), [t2], 'is read at the next look')
-    R.init(p.repo)
+    state_m.init(p.repo)
     ci.gh_in = lambda cwd: p.gh
     print('a different failing test is a task of its own, and the third filing in a week waits on a person')
     q, = p.red(far('unrelated'))
