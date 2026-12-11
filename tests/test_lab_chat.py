@@ -52,14 +52,19 @@ srv, lab, chat = LC.serve(port=0, chat=chat)
 try:
     base = f'http://127.0.0.1:{srv.server_address[1]}'
     page = get(f'{base}/lab/chat')
-    for bit in ('id="f"', 'id="chat"', 'Keep it', '/lab/chat/tap', 'data-w="phone"'):
+    for bit in ('id="f"', 'id="chat"', 'Keep it', '/lab/chat/tap', 'data-w="phone"', 'id="chatb"', 'id="mic"',
+                'SpeechRecognition', '--accent:', 'data-theme="dark"'):
         check(bit in page, f'the chat page has {bit}')
-    said = post(f'{base}/lab/chat/tap', {'path': 'main > section#needs > h2', 'text': 'Needs you',
+    check('width:340px' not in page, 'no fixed 340px aside')
+    check('__' not in page.split('<script>')[-1].split('</script>')[0].replace('__proto__', ''), 'no placeholder left')
+    said = post(f'{base}/lab/chat/tap', {'label': 'Phone layout of Needs you', 'path': 'main > section#needs > h2',
+                                         'text': 'Needs you',
                                          'rect': {'x': 0, 'y': 40, 'w': 390, 'h': 24}, 'width': 390})
     check('section#needs > h2' in said['line'] and '390px' in said['line'], 'the tap answers with element + width')
     lines = json.loads(get(f'{base}/lab/chat/lines'))
     eq(lines[-1]['who'], 'tap', 'the tap is in the chat')
-    check('Needs you' in lines[-1]['text'] and 'width 390' in lines[-1]['text'], 'with where it is and the width')
+    eq(lines[-1]['text'], 'Tapped: Phone layout of Needs you', 'in words, no selector or box')
+    check('width 390' in lines[-1]['detail'], 'the detail keeps where it is and the width')
     check('section#needs > h2' in chat.prompt('x'), "the agent's prompt carries the tapped element")
     first = get(f'{base}/lab/print')
     chat.say('make the heading blue', wait=True)

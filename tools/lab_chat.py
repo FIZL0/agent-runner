@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""F704b: the lab chat. The lab (tools/lab.py) with a chat pane beside the page.
+"""F704b: the lab chat. The lab (tools/lab.py) with a chat sidebar over the page (F752: opened by its button).
 
     python3 tools/lab_chat.py [--port N] [--fixture PATH]    open the printed /lab/chat URL
 
@@ -42,6 +42,12 @@ def tap_line(t: dict) -> str:
             f" at {box}, page width {t.get('width', '?')}px")
 
 
+def tap_said(t: dict) -> str:
+    """The chat's line for a tap: in words ('Tapped: Phone layout of Needs you'), no selector or box."""
+    said = ' '.join(str(t.get('label') or t.get('text') or '').split())[:120]
+    return 'Tapped: ' + (said or f"an element, page width {t.get('width', '?')}px")
+
+
 class Chat:
     """The chat's lines, its lab worktree, the agent, and Keep it."""
 
@@ -63,7 +69,8 @@ class Chat:
     def tap(self, t: dict) -> str:
         line = tap_line(t)
         self.taps.append(line)
-        self.add('tap', line)
+        with self.lock:  # F752: the chat shows what was tapped in words; the selector and box go to the agent only
+            self.lines.append({'who': 'tap', 'text': tap_said(t), 'detail': line, 'at': int(time.time())})
         return line
 
     def make_worktree(self) -> Path:
@@ -159,28 +166,96 @@ def point(wt: Path) -> None:
     web_urls.PAGE_DIR, web_urls.PAGE = W.PAGE_DIR, W.PAGE
 
 
-CHAT = """<aside id="chat"><div id="lines"></div><form id="say"><textarea id="text" rows="3"
- placeholder="Ask for a change"></textarea><div><button type="button" id="tapb">tap</button>
- <button>Send</button> <button type="button" id="keep">Keep it</button></div></form></aside>
-<style>body{flex-direction:row!important}body>div#lab{flex:1;display:flex;flex-direction:column;min-width:0}
-#chat{width:340px;display:flex;flex-direction:column;background:#fff;border-left:1px solid #999}
-#lines{flex:1;overflow:auto;padding:6px}#lines p{margin:4px 0;white-space:pre-wrap}#lines .tap{color:#555}
-#lines .person{font-weight:bold}#say{padding:6px;border-top:1px solid #ccc}#say textarea{width:100%;box-sizing:border-box}
-#tapb.on{outline:2px solid #6af}</style><script>
+MIC = ('<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/>'
+       '<path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>')  # the run page's I.talk
+TALK = ('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>')
+
+# F752: a sidebar over the lab, in the run page's tokens (dark by default), opened and closed by the Chat button;
+# closed at first on a narrow window. Its composer is the control chat's: one rounded box, a mic, Send.
+CHAT = """<button type="button" id="chatb" class="fab" aria-label="Lab chat" title="Lab chat"
+ aria-controls="chat" aria-expanded="false">__TALK__</button>
+<aside id="chat" aria-label="Lab chat"><header><b>Lab chat</b><span id="busy"></span>
+ <button type="button" id="keep" class="btn">Keep it</button>
+ <button type="button" id="chatx" class="icon" aria-label="Close" title="Close">✕</button></header>
+ <div id="lines" role="log"></div><form id="say"><div class="box"><textarea id="text" rows="2"
+ placeholder="Ask for a change"></textarea><div class="row"><button type="button" id="tapb" class="btn"
+ aria-pressed="false" title="Then tap a part of the page">Tap</button><span class="sp"></span>
+ <button type="button" id="mic" class="mic" aria-label="Dictate" title="Dictate">__MIC__</button>
+ <button class="send">Send</button></div></div></form></aside>
+<style>__TOKENS__
+#chat,#chatb{font-family:var(--sans);font-size:var(--fs-n);color:var(--fg)}
+body>div#lab{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0}
+#chat svg,#chatb svg{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.fab{position:fixed;right:var(--s4);bottom:var(--s4);z-index:20;width:var(--tap);height:var(--tap);border-radius:50%;
+ border:0;background:var(--accent);color:var(--onaccent);display:grid;place-items:center;cursor:pointer;
+ box-shadow:0 2px 14px var(--shadow)}
+#chat{position:fixed;top:0;right:0;bottom:0;z-index:30;width:min(380px,100vw);display:flex;flex-direction:column;
+ background:var(--side);border-left:1px solid var(--line);box-shadow:0 0 24px var(--shadow);
+ transform:translateX(105%);visibility:hidden;transition:transform var(--dur-slow) var(--ease),visibility 0s var(--dur-slow)}
+body.chat #chat{transform:none;visibility:visible;transition:transform var(--dur-slow) var(--ease)} body.chat .fab{display:none}
+body{overflow-x:hidden}
+#chat header{display:flex;align-items:center;gap:var(--s2);padding:var(--s2) var(--s3);border-bottom:1px solid var(--line)}
+#chat header b{font-family:var(--serif);font-size:var(--fs-l);font-weight:600;flex:1}
+#busy{color:var(--muted);font-size:var(--fs-s)}
+#chat .btn{font:inherit;font-size:var(--fs-m);min-height:36px;padding:0 var(--s3);border-radius:var(--r-full);
+ border:1px solid var(--line2);background:var(--surface);color:var(--fg);cursor:pointer}
+#chat .btn[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+#chat .icon{width:36px;height:36px;border:0;border-radius:var(--r-s);background:none;color:var(--muted);cursor:pointer;font:inherit}
+#lines{flex:1;overflow:auto;padding:var(--s3);display:flex;flex-direction:column;gap:var(--s2)}
+#lines p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
+#lines .person{align-self:flex-end;max-width:85%;background:var(--bubble);padding:var(--s2) var(--s3);border-radius:var(--r-l)}
+#lines .agent{font-family:var(--serif);font-size:var(--fs-b)}
+#lines .tap,#lines .lab{color:var(--muted);font-size:var(--fs-s)}
+#say{padding:var(--s2) var(--s3) var(--s3)}
+#say .box{background:var(--surface);border:1px solid var(--line2);border-radius:var(--r-xl);padding:var(--s2) var(--s3)}
+#say textarea{width:100%;border:0;background:none;color:var(--fg);font:inherit;font-size:var(--fs-b);resize:none;outline:none}
+#say textarea::placeholder{color:var(--faint)}
+#say .row{display:flex;align-items:center;gap:var(--s2)} #say .sp{flex:1}
+#mic{width:36px;height:36px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;
+ background:var(--accent);color:var(--onaccent)}
+#mic.on{background:var(--bad);color:var(--onbad)} #mic:disabled{background:var(--line2);color:var(--muted);cursor:default}
+#say .send{font:inherit;font-size:var(--fs-m);min-height:36px;padding:0 var(--s4);border-radius:var(--r-full);border:0;
+ background:var(--fg);color:var(--bg);cursor:pointer}
+@media (min-width:760px){body.chat>div#lab{margin-right:min(380px,100vw)}}
+</style><script>
 let tapping=false;const fr=document.getElementById('f');
+const LW=__WIDTHS__;
+function open_(on){document.body.classList.toggle('chat',on);localStorage.labChat=on?'1':'0';
+ document.getElementById('chatb').setAttribute('aria-expanded',String(on));}
+open_(location.hash==='#chat'||(localStorage.labChat?localStorage.labChat==='1':innerWidth>=760));
+document.getElementById('chatb').onclick=()=>open_(true);
+document.getElementById('chatx').onclick=()=>open_(false);
+function label(e){const own=(e.getAttribute('aria-label')||e.innerText||e.getAttribute('title')||'').trim().split('\\n')[0].slice(0,60);
+ let h='';for(let n=e;n&&n.nodeType===1;n=n.parentElement){const x=n.querySelector&&n.querySelector(':scope>h1,:scope>h2,:scope>h3');
+  if(x&&x!==e){h=x.innerText.trim().split('\\n')[0].slice(0,40);break;}}
+ const w=fr.contentWindow.innerWidth,k=Object.keys(LW).find(k=>LW[k]===w);
+ const wn=k?k[0].toUpperCase()+k.slice(1)+' layout':w+'px wide';
+ return wn+' of '+(own&&h&&own!==h?own+' in '+h:own||h||e.tagName.toLowerCase());}
 function post(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});}
 function where(e){const p=[];for(let n=e;n&&n.nodeType===1&&n.tagName!=='BODY';n=n.parentElement){
  let s=n.tagName.toLowerCase();if(n.id){p.unshift(s+'#'+n.id);break;}
  const c=[...n.classList].slice(0,2);if(c.length)s+='.'+c.join('.');p.unshift(s);}return p.join(' > ');}
 function hook(){const d=fr.contentDocument;if(!d)return;d.addEventListener('click',ev=>{if(!tapping)return;
  ev.preventDefault();ev.stopPropagation();const e=ev.target,r=e.getBoundingClientRect();
- post('/lab/chat/tap',{path:where(e),text:(e.innerText||'').slice(0,200),
+ post('/lab/chat/tap',{label:label(e),path:where(e),text:(e.innerText||'').slice(0,200),
   rect:{x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height)},
-  width:fr.contentWindow.innerWidth});tapping=false;tb.classList.remove('on');},true);}
+  width:fr.contentWindow.innerWidth});tapping=false;tb.setAttribute('aria-pressed','false');
+ if(innerWidth<760)open_(true);},true);}
 fr.addEventListener('load',hook);hook();
-const tb=document.getElementById('tapb');tb.onclick=()=>{tapping=!tapping;tb.classList.toggle('on',tapping);};
+const tb=document.getElementById('tapb');tb.onclick=()=>{tapping=!tapping;tb.setAttribute('aria-pressed',String(tapping));
+ if(tapping&&innerWidth<760)open_(false);};
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition,mic=document.getElementById('mic');let rec=null;
+if(!SR){mic.disabled=true;mic.title='Dictation needs a browser with speech recognition (Chrome, Safari)';}
+mic.onclick=()=>{if(rec){rec.stop();return;}const t=document.getElementById('text'),was=t.value?t.value.replace(/\\s*$/,' '):'';
+ rec=new SR();rec.continuous=true;rec.interimResults=true;rec.lang=navigator.language||'en-US';
+ rec.onresult=ev=>{let s='';for(const r of ev.results)s+=r[0].transcript;t.value=was+s;};
+ rec.onend=()=>{rec=null;mic.classList.remove('on');mic.setAttribute('aria-label','Dictate');};
+ rec.onerror=ev=>{t.placeholder='The mic did not start: '+ev.error;};
+ try{rec.start();mic.classList.add('on');mic.setAttribute('aria-label','Stop dictating');}catch(e){rec=null;}};
 document.getElementById('say').onsubmit=ev=>{ev.preventDefault();const t=document.getElementById('text');
- if(t.value.trim())post('/lab/chat/say',{text:t.value});t.value='';};
+ if(rec)rec.stop();if(t.value.trim())post('/lab/chat/say',{text:t.value});t.value='';};
+document.getElementById('text').onkeydown=ev=>{if(ev.key==='Enter'&&!ev.shiftKey&&innerWidth>=760){ev.preventDefault();
+ document.getElementById('say').requestSubmit();}};
 document.getElementById('keep').onclick=()=>post('/lab/chat/keep',{});
 let n=-1;async function lines(){try{const l=await (await fetch('/lab/chat/lines')).json();if(l.length!==n){n=l.length;
  const box=document.getElementById('lines');box.replaceChildren(...l.map(x=>{const p=document.createElement('p');
@@ -193,7 +268,20 @@ def chat_html() -> str:
     page = L.frame_html()
     page = page.replace('<body><nav>', '<body><div id="lab"><nav>', 1)
     page = page.replace('</main><script>', '</main></div><script>', 1)
-    return page.replace('</body>', CHAT + '</body>', 1)
+    chat = (CHAT.replace('__TOKENS__', tokens()).replace('__MIC__', MIC).replace('__TALK__', TALK)
+            .replace('__WIDTHS__', json.dumps(L.WIDTHS)))
+    page = page.replace('<html>', '<html data-theme="dark">', 1)
+    return page.replace('</body>', chat + '</body>', 1)
+
+
+def tokens() -> str:
+    """The run page's colour, font and size tokens (010-shared.css up to its first rule), so the chat wears them."""
+    try:
+        css = (W.PAGE_DIR / '010-shared.css').read_text(encoding='utf-8')
+    except OSError:
+        return ''
+    end = css.find('*{box-sizing')
+    return css[:end] if end > 0 else ''
 
 
 def serve(fixture: Path = L.FIXTURE, port: int = 0, bind: str = '127.0.0.1', chat: Chat | None = None):

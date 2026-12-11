@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the lab chat is a sidebar in the run page's style, opened by a button, with a dictation mic (F752)
 - Changed: the Try these by hand card shows device headings as headings, not numbered steps (F749)
 - Added: a test on a real Claude chat's transcript that writes a question file (T78)
 - Fixed: task agents and their subagents get the plain-shell rule, and the fence turns back rm/mv on a shell-variable path instead of hanging on the dangerous-rm prompt (B1110)
