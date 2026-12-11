@@ -392,7 +392,20 @@ def said(c, tid: str, r: dict | None = None) -> str:
     except (OSError, AttributeError):
         text = ''
     r = _read(c, tid) if r is None else r
-    return ' '.join((text or r.get('did') or r.get('said') or '').split())
+    return ' '.join(said_text(c, tid, r, text).split())
+
+
+def said_text(c, tid: str, r: dict | None = None, text: str | None = None) -> str:
+    """B1086: `said`'s words as written, lines and markdown kept (the report the card renders)."""
+    if text is None:
+        try:
+            from agent_runner.done_writeup import logged_writeup, writeup_file
+            f = writeup_file(c, tid)
+            text = (f.read_text(encoding='utf-8') if f.exists() else '').strip() or logged_writeup(c, tid)
+        except (OSError, AttributeError):
+            text = ''
+    r = _read(c, tid) if r is None else r
+    return (text or r.get('did') or r.get('said') or '').strip()
 
 
 def card(c, tid: str) -> dict:
@@ -409,9 +422,13 @@ def card(c, tid: str) -> dict:
     r = _read(c, tid)
     if not r:
         return {}
-    out = {'summary': summary(r), 'said': said(c, tid, r), 'idea': r.get('idea') or '', 'options': buttons(tid, r)}
+    from agent_runner import outcome_report  # B1086: a short summary on the card, the whole report rendered
+    text = said_text(c, tid, r)
+    out = {'summary': summary(r), 'said': outcome_report.short(text), 'idea': r.get('idea') or '', 'options': buttons(tid, r)}
     if check_only(r):  # F746
         out['title'] = check_title(r)
+    if outcome_report.needs_details(text):
+        out['report'] = outcome_report.to_html(text)
     return out
 
 
