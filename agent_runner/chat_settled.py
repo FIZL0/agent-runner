@@ -81,6 +81,27 @@ def all_gone(ids, c=None) -> bool:
     return bool(ids) and all(box.get(i) == 'x' for i in ids)
 
 
+_GO = re.compile(r'(?:go with|pick|choose|build)\s+(?:option\s+)?([a-h])\b.*', re.I)
+
+
+def concept_confirmed(question: str, options=None, at: float = 0.0, c=None) -> bool:
+    """B1085: `question` is about a filed concept (`option_tasks.concept_about`, by id, link or title) that was
+    confirmed: its build item says approved, or the concept or its build task was settled since `at`. Its `options`
+    only restate the concept's pick ('A', 'Go with B'); a question with options of its own keeps its card."""
+    try:
+        from agent_runner import option_tasks
+        names = [str(o.get('name', '') if isinstance(o, dict) else o) for o in options or ()]
+        picks = [n for n in names if not _GO.fullmatch(re.sub(r'\s*\((?:recommended|rec)\)\s*$', '', n, flags=re.I).strip(' .'))]
+        if not option_tasks.concept_pick(picks) or not (r := option_tasks.concept_about(question)):
+            return False
+    except Exception:  # noqa: BLE001 - no plan: the card stays
+        return False
+    if r.get('answer'):
+        return True
+    done = settled_ids(c) if at else {}
+    return any(done.get(i, 0) >= at for i in (r['concept'], r['build']) if i in done)
+
+
 def answer_chat(cmd: str, chat: str, rows=None, said: str = '', send=None) -> str | None:
     """Drop chat `chat`'s listed DECIDE(s) from Needs you for `plan <cmd> cN`; what happened, or None when `chat` is
     no cN or lists none (the command then goes on as for a task). A confirm's `said` is typed into the chat (`send`,

@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a chat's question card about a concept leaves Needs you once the concept is approved (B1085)
 - Fixed: checked a snoozed project's Needs you returns on All projects after a day (T74)
 - Fixed: confirmed the run page AttributeError on watch_usage C is fixed (B1078)
 - Changed: a run whose run page saw a request in the last 10 minutes counts as in use and keeps normal CPU priority (F736)
