@@ -17,11 +17,11 @@ from pathlib import Path
 from unittest import mock
 
 from _check import check, eq, git, has, report, run
+from agent_runner import land as LAND, loop as LOOP, state as RS, status as STATUS  # noqa: E402
 
 import test_runner as TR  # noqa: E402  (its make_repo: a throwaway repo with a bare origin)
 from agent_runner import plan_drop
 from agent_runner import plan as P  # noqa: E402
-from agent_runner import runner as R  # noqa: E402
 
 MAIN_WIP = 'wip/main-checkout-2026-11-01-090000'
 
@@ -56,7 +56,7 @@ def local(repo: Path) -> set[str]:
 
 def test_prune(repo: Path, tmp: Path):
     print('F23: a ticked or dropped task loses its wip branches here and on the remote; an open one keeps its own')
-    R.init(repo)
+    RS.init(repo)
     branch_at(repo, 'wip/T2', 'T2 attempt 1')
     branch_at(repo, 'wip/T2-2', 'T2 attempt 2')
     branch_at(repo, 'wip/T5', 'T5 wip: uncommitted edits')
@@ -71,11 +71,11 @@ def test_prune(repo: Path, tmp: Path):
     P.block('T1', 'BLOCKED: needs a key', todo)
     git(repo, 'commit', '-qam', 'plan: T2 done, T5 dropped, T1 blocked')
     git(repo, 'push', '-q', 'origin', 'main')
-    R.FETCHED[0] = time.time()
-    eq(R.done_ids('main') >= {'T2', 'T5'}, True, 'DONE.md holds the ticked and the dropped task')
-    R.PRUNED[0] = time.time()
-    eq(R.prune_wips('main'), [], 'throttled: nothing until PRUNE_EVERY has passed')
-    did = R.prune_wips('main', force=True)
+    RS.FETCHED[0] = time.time()
+    eq(LAND.done_ids('main') >= {'T2', 'T5'}, True, 'DONE.md holds the ticked and the dropped task')
+    LAND.PRUNED[0] = time.time()
+    eq(LAND.prune_wips('main'), [], 'throttled: nothing until PRUNE_EVERY has passed')
+    did = LAND.prune_wips('main', force=True)
     eq(sorted(d.split(':')[0] for d in did), ['T2', 'T5'], 'it acts for the done and dropped tasks only')
     eq(local(repo), {'wip/T1', 'wip/T3', MAIN_WIP}, 'their local wip branches are gone, the rest stay')
     rem = remote(tmp)
@@ -83,7 +83,7 @@ def test_prune(repo: Path, tmp: Path):
     check({'wip/T1', 'wip/T3', MAIN_WIP} <= rem, 'an open or blocked task keeps its wip; main-checkout is never touched', rem)
     has((repo / '.runner/run.log').read_text(encoding='utf-8'), r'T2: done, so its parked attempts went: .*wip/T2',
         'the run log says so')
-    eq(R.drop_wips('T3'), ['deleted wip/T3', 'deleted wip/T3 from origin'], 'drop_wips: local and remote, as for a drop')
+    eq(LAND.drop_wips('T3'), ['deleted wip/T3', 'deleted wip/T3 from origin'], 'drop_wips: local and remote, as for a drop')
     check('wip/T3' not in remote(tmp), 'wip/T3 off the remote')
     branch_at(repo, 'wip/T3', 'T3 attempt 1')
 
@@ -92,25 +92,25 @@ def test_prune(repo: Path, tmp: Path):
     P.tick('T6', todo, done)
     git(repo, 'commit', '-qam', 'plan: T6 merged')
     git(repo, 'push', '-q', 'origin', 'main')
-    with mock.patch.object(R, '_finish', lambda *a: True):
-        R.finish('T6', 1, 'sid', 'main')
+    with mock.patch.object(LOOP, '_finish', lambda *a: True):
+        LOOP.finish('T6', 1, 'sid', 'main')
     check('wip/T6' not in local(repo) | remote(tmp), 'finish: wip/T6 gone after its tick landed')
     check('wip/T3' in local(repo), 'and the open T3 keeps its own')
 
 
 def test_main_checkout(repo: Path, tmp: Path):
     print('F23: wip/main-checkout-* under Needs you with age and file count; wip show|restore|drop')
-    R.init(repo)
-    info = R.wip_main_info()
+    RS.init(repo)
+    info = LAND.wip_main_info()
     eq([(n, k) for n, _, k in info], [(MAIN_WIP, 2)], 'wip_main_info: the branch and its 2 files')
     now = dt.datetime(2026, 11, 4, 9, 0)
-    text = R.status_text(False, {}, [], {}, now.timestamp(), wips=info)
-    eq(text.splitlines()[:2], [f'{R.ROOT.name} needs you:', f'   3d  Main-checkout edits moved aside (2 files) - '
-                                             f'{R.C.command} wip show|restore|drop {MAIN_WIP[4:]} [{MAIN_WIP}]'],
+    text = STATUS.status_text(False, {}, [], {}, now.timestamp(), wips=info)
+    eq(text.splitlines()[:2], [f'{RS.ROOT.name} needs you:', f'   3d  Main-checkout edits moved aside (2 files) - '
+                                             f'{RS.C.command} wip show|restore|drop {MAIN_WIP[4:]} [{MAIN_WIP}]'],
        'status: under Needs you, with its age and file count')
-    text = R.since_text([], now, {}, now, wips=info)[0]
-    check(text.startswith(f'{R.ROOT.name} needs you:\n   3d  Main-checkout edits moved aside (2 files)'), 'since: the same', text)
-    eq(R.status_text(False, {}, [], {}, 0.0), 'no run is up', 'nothing extra without them')
+    text = STATUS.since_text([], now, {}, now, wips=info)[0]
+    check(text.startswith(f'{RS.ROOT.name} needs you:\n   3d  Main-checkout edits moved aside (2 files)'), 'since: the same', text)
+    eq(STATUS.status_text(False, {}, [], {}, 0.0), 'no run is up', 'nothing extra without them')
 
     r = run(repo, 'wip')
     has(r.stdout, rf'Main-checkout edits moved aside \(2 files\).*\[{MAIN_WIP}\]', 'wip lists them')
@@ -120,7 +120,7 @@ def test_main_checkout(repo: Path, tmp: Path):
     check(r.returncode == 1 and 'take ID' in r.stderr, 'restore with no take worktree says to take one first', r.stderr)
     r = run(repo, 'take', 'T3')
     check(r.returncode == 0, 'take T3', r.stderr)
-    d = R.SLOTS_DIR / 'take-T3'
+    d = RS.SLOTS_DIR / 'take-T3'
     try:
         r = run(repo, 'wip', 'restore', MAIN_WIP)
         check(r.returncode == 0, 'restore into the one take worktree', r.stdout + r.stderr)
@@ -134,7 +134,7 @@ def test_main_checkout(repo: Path, tmp: Path):
     r = run(repo, 'wip', 'drop', MAIN_WIP[4:])
     check(r.returncode == 0 and 'deleted wip/' in r.stdout, 'wip drop', r.stdout + r.stderr)
     check(MAIN_WIP not in local(repo) | remote(tmp), 'gone here and on the remote')
-    eq(R.wip_main_info(), [], 'and off Needs you')
+    eq(LAND.wip_main_info(), [], 'and off Needs you')
     check(run(repo, 'wip', 'drop', 'nope').returncode == 1, 'drop of a branch that is not there fails')
 
 
