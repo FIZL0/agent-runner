@@ -58,6 +58,11 @@ with tempfile.TemporaryDirectory() as d:
     g('commit', '-q', '--allow-empty', '-m', 'two')
     n = N.notice_for(Path(d), 'beta', 'main')
     eq([s for _, s in n.commits], ['one', 'two'], 'main commits the lane lacks, oldest first')
-    eq(n.text(), 'main has moved: 2 commits not on this lane yet.', 'the notice text')
+    eq(n.text(), 'main has moved: 2 commits not on this branch yet.', 'the notice text')
 
 sys.exit(1 if fails else 0)
+
+# F738: the notice as drawn on the branch's tab
+h = N.html(N.Notice('beta', 'main', [('a' * 40, 'one'), ('b' * 40, 'two')]))
+eq(('branch yet' in h, 'lane yet' in h, h.count('<button'), 'btn acc' in h), (True, False, 3, True), 'notice html: words and buttons')
+eq(N.html(N.Notice('beta', 'main')), '', 'no html when main has not moved')
