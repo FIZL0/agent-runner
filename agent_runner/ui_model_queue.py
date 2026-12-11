@@ -616,7 +616,8 @@ def needs_rows(waiting, now: dt.datetime) -> tuple[list[dict], list[dict]]:
             needs[-1].update(options=easy, picks={o['name']: o.pop('send') for o in easy})
         if label == 'PITCH':  # F98
             from agent_runner import pitch
-            xs = [{'id': x['id'], 'title': x['title']} for x in pitch.changes_of(tid, state='waiting')]
+            xs = [{'id': x['id'], 'title': x['title'], 'key': x.get('key', '')}  # B1107: Approve sends the keys shown
+                  for x in pitch.changes_of(tid, state='waiting')]
             needs[-1].update(copy=U.concept_copy(tid), changes=xs, options=['Approve'] + [
                 f'Not {w}: {how}' for w in ['this'] + ([x['id'] for x in xs] if len(xs) > 1 else [])
                 for how in ('reopen', 'drop')])

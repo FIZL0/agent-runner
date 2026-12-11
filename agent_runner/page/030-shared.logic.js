@@ -22,7 +22,7 @@ function controlReq(c,o){
   if(c.needs==='id'||(c.needs==='pick'&&o.tid))args.tid=o.tid||'';
   if(c.confirm&&o.sure===true)args.confirm=true;
   if(c.seen&&o.sure===true)args.text=c.seen;  // F186: the open releases the Yes was about
-  if(c.answer){args.text=o.text||'';const note=String(o.note||'').trim();if(note)args.note=note}  // F180: the label pressed, the popup's reply box
+  if(c.answer){args.text=o.text||'';const note=String(o.note||'').trim();if(note)args.note=note;if(Array.isArray(o.keys)&&o.keys.length)args.keys=o.keys}  // F180; B1107: a pitch's shown change keys: the label pressed, the popup's reply box
   return {name:'run_control',args};
 }
 /* a control's button pressed: {ask:true} for one with a confirm question not yet answered in the page (its Yes
