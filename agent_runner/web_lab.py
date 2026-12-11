@@ -20,10 +20,11 @@ import sys
 import threading
 from http.cookies import SimpleCookie
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 from agent_runner import state as S
 
+LAB_TOKEN = 'lab'  # tools/lab.py's TOKEN
 COOKIE = 'ar_lab'
 SCRIPT = Path('tools') / 'lab_chat.py'
 HOP = {'connection', 'keep-alive', 'transfer-encoding', 'te', 'trailer', 'upgrade', 'proxy-authorization',
@@ -125,9 +126,17 @@ def route(h, method: str, path: str) -> bool:
         return True
     if path == '/lab':
         return _page(h, port)
-    q = urlsplit(h.path).query
-    _forward(h, method, port, '/' + path[len('/lab/x/'):] + (('?' + q) if q else ''))
+    _forward(h, method, port, target(path, urlsplit(h.path).query))
     return True
+
+
+def target(path: str, query: str) -> str:
+    """B1095: the lab's address for /lab/x/<rest>. Its t is always the lab's own token: Runner Home puts the run's
+    token in place of the page's t=lab, and the lab refuses that one."""
+    q = [(k, v) for k, vs in parse_qs(query, keep_blank_values=True).items() if k != 't' for v in vs]
+    if 't' in parse_qs(query, keep_blank_values=True):
+        q.insert(0, ('t', LAB_TOKEN))
+    return '/' + path[len('/lab/x/'):] + (('?' + urlencode(q)) if q else '')
 
 
 def _page(h, port: int) -> bool:
