@@ -205,8 +205,11 @@ def test_hung(tmp: Path) -> None:
         reaper = threading.Thread(target=p.wait, daemon=True)
         reaper.start()
         r, took = it.stop('--force')
-        check(r.returncode == 0 and 'did not stop by itself' in r.stdout and r.stdout.strip().endswith('run stopped')
-              and took < SOON, 'ended, and said so', (r, took))
+        # T72: the last line is 'run stopped', or 'run stopped: T2 stays queued…' when STATE already had T2 on its slot
+        # (a race with the run's STATE write under load); the command first waits BEGIN for the run, then TERM per signal
+        last = r.stdout.strip().splitlines()[-1] if r.stdout.strip() else ''
+        check(r.returncode == 0 and 'did not stop by itself' in r.stdout and last.startswith('run stopped')
+              and took < SOON + stop_now.BEGIN + 2 * stop_now.TERM, 'ended, and said so', (r, took))
         it.stopped(p, gate, agent)
         it.goes_on()
     finally:
