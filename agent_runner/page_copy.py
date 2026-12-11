@@ -467,4 +467,50 @@ def inline_images(src: Path) -> bytes:
         if not mime.startswith('image/') or not p.is_file():
             return m[0]
         return f'{m[1]}"data:{mime};base64,{base64.b64encode(p.read_bytes()).decode()}"'
-    return IMG_SRC.sub(one, text).encode('utf-8')
+    return _with_named_images(src, IMG_SRC.sub(one, text), text).encode('utf-8')
+
+
+NAMED_CAP = 25 << 20  # bytes of pictures a page's map may hold
+IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.avif')
+SHIM = ('<script>/* B1084: the pictures next to the page, for names its script builds */window.__pageImages=%s;'
+        '(function(){var m=window.__pageImages,P=HTMLImageElement.prototype,d=Object.getOwnPropertyDescriptor(P,"src"),'
+        'a=Element.prototype.setAttribute;function k(v){v=String(v);var s=v.split("#")[0].split("?")[0].replace(/^\\.\\//,"");'
+        'try{s=decodeURIComponent(s)}catch(e){}return m[s]||v}'
+        'Object.defineProperty(P,"src",{get:d.get,set:function(v){d.set.call(this,k(v))},configurable:true});'
+        'Element.prototype.setAttribute=function(n,v){return a.call(this,n,(this instanceof HTMLImageElement&&'
+        'String(n).toLowerCase()==="src")?k(v):v)}})();</script>')
+
+
+def _with_named_images(src: Path, text: str, before: str) -> str:
+    """B1084: a page whose script sets its pictures' src (names it builds, as 'court-640.png' from data-b) keeps no
+    literal src to inline: put a map of the pictures beside the page (and in folders its text names) whose name or
+    stem's first word its text holds, as data: URIs, with a script that swaps a set src for its data: URI."""
+    import base64
+    import json
+    import mimetypes
+    from urllib.parse import unquote
+    literal = {Path(unquote(html.unescape(m[2] or m[3] or m[4]).split('#')[0].split('?')[0])).name
+               for m in IMG_SRC.finditer(before)}
+    words = set(re.findall(r'[\w]+', before))
+    dirs = [src.parent] + sorted(d for d in src.parent.iterdir()
+                                 if d.is_dir() and not d.name.startswith('.') and f'{d.name}/' in before)
+    found, size = {}, 0
+    for d in dirs:
+        for p in sorted(d.iterdir()):
+            if not p.is_file() or p.suffix.lower() not in IMAGE_EXT or p.name in literal:
+                continue  # a literal <img src> is inlined already, or left as it was
+            rel = p.relative_to(src.parent).as_posix()
+            if p.name not in before and re.split(r'[-_.]', p.stem)[0] not in words:
+                continue
+            n = p.stat().st_size
+            if size + n > NAMED_CAP:
+                continue
+            mime = mimetypes.guess_type(p.name)[0] or 'image/png'
+            found[rel] = f'data:{mime};base64,{base64.b64encode(p.read_bytes()).decode()}'
+            size += n
+    if not found:
+        return text
+    shim = SHIM % json.dumps(found, indent=0).replace('</', '<\\/')
+    m = re.search(r'<head\b[^>]*>', text, re.I)
+    at = m.end() if m else 0
+    return text[:at] + shim + text[at:]
