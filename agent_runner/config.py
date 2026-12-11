@@ -280,8 +280,12 @@ DEFAULTS: dict = {
                                 # page, confirm a question asked first (F428c)
         'checks': {},           # the checks a blocked task can wait on, [run.checks.<name>]: cmd = a command that exits 0
                                 # passed, 75 not yet, anything else cannot run (main checkout, 10 s); label
-        'command_timeout': 3600,  # seconds the gate, a retest or a hook command (join, before_start, on_exit,
+        'command_timeout': 3600,  # seconds a retest or a hook command (join, before_start, on_exit,
                                 # `done`'s gate) may run before it is stopped and counts as failed
+        'idle_timeout': 900,    # seconds a merge gate or fix session may go with no output and no CPU
+                                # before it is stopped as hung (the main rule; 0 turns it off)
+        'gate_timeout': 14400,  # seconds a merge gate may run in all, however busy (a high backstop)
+        'fix_timeout': 7200,    # seconds a fix or repair session may run in all, however busy (a high backstop)
         'needs_order': 'newest',  # what waits on a person (Needs you): newest first (F663); "oldest" first; "plan":
                                 # the order TODO.md has them in
         'needs_digest': 9,      # the hour (0-23) the daily Needs you digest starts: a card with Take all
@@ -869,7 +873,6 @@ REMOVED: dict[tuple[str, str], str] = {
     ('run', 'stall'): 'always 1200 seconds (`run --stall N` for one run); delete it',
     ('run', 'pause'): 'always 60 seconds (`run --pause N` for one run); delete it',
     ('run', 'merge_ahead'): 'always on; delete it',
-    ('run', 'fix_timeout'): 'always 1800 seconds; delete it',
     ('run', 'control_idle_quick'): 'always 30 minutes; delete it',
     ('run', 'control_idle_talked'): 'always 24 hours; delete it',
     ('run', 'control_open'): 'what reads as an offer is fixed; delete it',
@@ -901,7 +904,7 @@ MOVED: dict[tuple[str, str], tuple[str, str, object, str]] = {
 }
 
 # F166: values that were settings, fixed now; the run reads them in `C.run` as before
-FIXED: dict[str, object] = {'idle': 30, 'stall': 1200, 'pause': 60, 'merge_ahead': True, 'fix_timeout': 1800}
+FIXED: dict[str, object] = {'idle': 30, 'stall': 1200, 'pause': 60, 'merge_ahead': True}
 
 
 def old_sessions(raws: list[dict]) -> str:

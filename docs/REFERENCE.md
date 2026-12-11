@@ -2277,7 +2277,10 @@ main_clean = "auto"       # daily clean-up command in the main checkout; "auto" 
 proc_max_gb = "auto"      # a process of the run's resident past this is killed; "auto": a quarter of RAM; 0 = never
 min_free_mem_gb = 4       # under this much memory available: the run's biggest process is killed, no new session starts; 0 = never
 slot_clean = ""           # a project's own clean, run instead of the trim and the full git clean -ffdXq
-command_timeout = 3600    # s the gate, a retest, a hook (join, before_start, on_exit) or `done`'s gate may run: past it, failed
+command_timeout = 3600    # s a retest, a hook (join, before_start, on_exit) or `done`'s gate may run: past it, failed
+idle_timeout = 900        # s a merge gate or fix session may go with no output and no CPU before it is stopped as hung (0: off)
+gate_timeout = 14400      # s a merge gate may run in all, however busy (backstop)
+fix_timeout = 7200        # s a fix or repair session may run in all, however busy (backstop)
 needs_order = "newest"    # what waits on a person (Needs you): newest first; "oldest" first; "plan": TODO.md's order
 needs_digest = 9          # the hour the daily Needs you digest starts (a card with Take all recommended, one push); "off"
 
@@ -2599,9 +2602,9 @@ Renamed or folded in 0.58.0 (the config trim):
 Folded or fixed by the settings cut (F166, unreleased):
 
 - `[run] comment_policy` is ignored: write its wording in `prompt_extra`.
-- `[run] idle`, `[run] stall`, `[run] pause`, `[run] fix_timeout`, `[run] control_idle_quick`,
+- `[run] idle`, `[run] stall`, `[run] pause`, `[run] control_idle_quick`,
   `[run] control_idle_talked` and `[run] merge_ahead` are fixed
-  (30 s, 1200 s, 60 s, 1800 s, 5 min, 12 h, on); a file that sets one is ignored. `run --idle`, `--stall` and `--pause`
+  (30 s, 1200 s, 60 s, 5 min, 12 h, on); a file that sets one is ignored. `run --idle`, `--stall` and `--pause`
   still set one run.
 - `[run] control_open` is fixed: its phrases are the built-in ones.
 - `[run] model` and `[run] fix_model` moved to `[models] code` and `fix`.
