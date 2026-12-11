@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: lanes and lane notice code renamed to branch_queue and branch_notice (C90a)
 - Added: test_map picks the test suites a change needs from the files it changes (F767b)
 - Added: merge queue core logic (ordered speculative stack, in-order landing, eviction) (F767a)
 - Fixed: a Needs you push names its project and item, and the same item in two projects no longer shares one notification (F765)

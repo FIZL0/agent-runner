@@ -11,7 +11,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from typing import NamedTuple
 
-from agent_runner import lanes, plan_split
+from agent_runner import branch_queue as lanes, plan_split
 from agent_runner import no_commits, plan as P, plansync, pr, pr_rows, row_hold, shared_tools, stack
 from agent_runner.state import (alarm, C, commit_plan, edited, FETCHED, git, log, MERGE, note, plan_rel, plan_text,
     queued, ROOT, SLOTS_DIR)
@@ -361,7 +361,7 @@ def off_lane(branch: str) -> dict[str, str]:
     here = lanes.name_of(branch)
     ls = plan_text(branch)
     return {tid: lane for _, box, tid, _, i in P.iter_tasks(ls)
-            if box == ' ' and (lane := lanes.lane_of(ls[i])) != here}
+            if box == ' ' and (lane := lanes.branch_of(ls[i])) != here}
 
 
 def goal_paused() -> set[str]:

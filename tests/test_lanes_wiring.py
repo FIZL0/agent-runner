@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from agent_runner import lanes, plan as P, sched as S, state  # noqa: E402
+from agent_runner import branch_queue as lanes, plan as P, sched as S, state  # noqa: E402
 
 fails = 0
 

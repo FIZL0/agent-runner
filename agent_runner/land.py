@@ -238,7 +238,7 @@ def land(tid: str, branch: str, merged: str) -> str | None:
                   f'{tid} lands on {branch}.')
         freeze.pause(10)
     cur = git('branch', '--show-current').stdout.strip()
-    from agent_runner import lanes
+    from agent_runner import branch_queue as lanes
     if cur != branch and lanes.name_of(branch):  # T79: a lane's branch is landed by its ref, the checkout kept
         return lanes.move_out(branch, merged, git)
     if cur != branch:
