@@ -386,10 +386,10 @@ def control_argv(key: str, n='', tid: str = '', why: str = '', pri: str = '') ->
 
 
 def run_control(key: str, n='', tid: str = '', why: str = '', confirm: bool = False, wait: bool = True,
-                text: str = '', note: str = '') -> dict:
+                text: str = '', note: str = '', keys=None) -> dict:
     """F479: _run_control, its whole time (checks, plan lock, subprocess) logged when slow."""
     t0 = time.monotonic()
-    r = _run_control(key, n, tid, why, confirm, wait, text, note)
+    r = _run_control(key, n, tid, why, confirm, wait, text, note, keys)
     if r.get('ok'):
         from agent_runner import control_speed
         control_speed.nudge(key)  # F558: the run takes it now, not on its watcher's next look
@@ -398,7 +398,7 @@ def run_control(key: str, n='', tid: str = '', why: str = '', confirm: bool = Fa
 
 
 def _run_control(key: str, n='', tid: str = '', why: str = '', confirm: bool = False, wait: bool = True,
-                 text: str = '', note: str = '') -> dict:
+                 text: str = '', note: str = '', keys=None) -> dict:
     """F82: run one run control (RUN_CONTROLS) for the web page or agent-runner ui. One with a confirm question
     runs only with `confirm` true; without it the result is not ok and carries the question as 'confirm'. B139:
     one with an 'ask' starts a new control session with it (`new_control`, `wait` as there). F180: an answer takes `text`, the label the
@@ -433,7 +433,8 @@ def _run_control(key: str, n='', tid: str = '', why: str = '', confirm: bool = F
             said = answer_of(row, key)
             if text != said:
                 return {'ok': False, 'code': 1, 'out': f"{tid}'s answers changed: look again", 'argv': []}
-            return U.answer(tid, (row.get('picks') or {}).get(said, said), button=True, note=note)  # F181b: a pick sheet's
+            return U.answer(tid, (row.get('picks') or {}).get(said, said), button=True, note=note,
+                            keys=keys if isinstance(keys, list) else None)  # B1107: a pitch's shown changes; F181b: a pick sheet's
     if key == 'task_cancel':  # F426d
         row = task_row(tid) or {}
         if row and not task_controls_on(row):

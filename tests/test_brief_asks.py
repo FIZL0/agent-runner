@@ -17,7 +17,7 @@ from _check import check, eq, git, has, report, run
 from agent_runner import plan_drop
 from agent_runner import asks as A  # noqa: E402
 from agent_runner import plan as P  # noqa: E402
-from agent_runner import runner as R  # noqa: E402
+from agent_runner import brief as B, state as S  # noqa: E402
 from agent_runner.config import cfg  # noqa: E402
 
 
@@ -33,7 +33,7 @@ def make(t: Path, n: int = 4):
     for i in range(1, n + 1):
         kind = 'K' if i == n else 'F'
         check(run(root, 'plan', 'add', kind, f'job {i} of {"abcdefgh"[i]} | files: {i}.py', env=env).returncode == 0, f'added {kind}')
-    R.init(root)
+    S.init(root)
     return root, env
 
 
@@ -53,7 +53,7 @@ def there(f: Path) -> tuple[bool, bool]:
 def test_brief(root: Path) -> None:
     print('the brief says it in each place')
     for tid in ('F1', 'K1'):
-        p = R.prompt_for(tid, 1, 1, root, 'main')
+        p = B.prompt_for(tid, 1, 1, root, 'main')
         has(p, r'then one short sentence, at most about 100 characters, and the link', f'{tid}: the CONFIRM/DECIDE/BLOCKED rule')
         has(p, r'what you recommend, one short sentence>"` \(the rest in the ask file\)', f'{tid}: run ask')
         has(p, r'a judgment call\. What you do hand over, write in short steps', f'{tid}: the verify-before-asking rule')
@@ -72,7 +72,7 @@ def test_brief(root: Path) -> None:
         for k in ('shots takes pictures and .mp4 or .webm videos', '50 MB each', 'attached there or given as a link',
                   'never as an address to type or a hand-written /concept/ page'):  # B839
             check(k in p, f'{tid}: videos in shots: {k}', p)
-    check('that takes more than one question' in R.SHEET_PROMPT, 'a pick sheet is for more than one question')
+    check('that takes more than one question' in B.SHEET_PROMPT, 'a pick sheet is for more than one question')
     eq(p.count('{path}') + p.count('{{'), 0, 'nothing left unfilled')
 
 
@@ -80,7 +80,7 @@ def test_worktree(root: Path, t: Path) -> None:
     print('from a slot\'s worktree the ask file is the main checkout\'s')
     wt = t / 's1'
     git(root, 'worktree', 'add', '-q', '-b', 'task/F1', str(wt))
-    p = R.prompt_for('F1', 1, 1, wt, 'main')
+    p = B.prompt_for('F1', 1, 1, wt, 'main')
     check(str(root / '.runner' / 'asks' / 'F1.json') in p, 'the brief names the main checkout\'s folder')
     f = put(root, 'F1')
     eq(A.ask_file('F1', cfg(wt)), f, 'and done there reads the same one')
@@ -117,7 +117,7 @@ def test_long_line(root: Path, env: dict) -> None:
 
 def test_clear(root: Path) -> None:
     print('the ask file goes when the item is answered, dropped or blocks again')
-    todo = R.C.todo
+    todo = S.C.todo
     for what, do in (('confirm', lambda: P.confirm('F3', 'yes', todo=todo)),
                      ('change', lambda: P.change('F3', 'other', todo=todo)),
                      ('unblock', lambda: P.unblock('F3', todo=todo)),
@@ -146,37 +146,37 @@ def test_clear(root: Path) -> None:
 
 def test_ask(root: Path) -> None:
     print('`run ask` blocks keep the file too')
-    tid = P.add('F', 'pick a colour', todo=R.C.todo)
+    tid = P.add('F', 'pick a colour', todo=S.C.todo)
     git(root, 'add', '-A')
     git(root, 'commit', '-qm', 'plan')
     f = put(root, tid)
-    mark = R.C.notes(f'{tid}.ask')
+    mark = S.C.notes(f'{tid}.ask')
     mark.write_text(json.dumps({'sid': 's', 'question': 'Which?', 'blocked': False}), encoding='utf-8')
     A.block_asks('main')
     check(json.loads(mark.read_text(encoding='utf-8'))['blocked'], 'blocked by the run')
-    check(any(a[1] == tid for a in P.asks(R.C.todo)), 'under Needs you')
+    check(any(a[1] == tid for a in P.asks(S.C.todo)), 'under Needs you')
     eq(there(f), (True, True), 'with its ask file')
 
 
 def parked(root: Path, what: str) -> tuple[str, Path]:
     """A task whose session ran `run ask`, between park_asked and block_asks."""
-    tid = P.add('F', what, todo=R.C.todo)
+    tid = P.add('F', what, todo=S.C.todo)
     git(root, 'add', '-A')
     git(root, 'commit', '-qm', f'plan {tid}')
     git(root, 'branch', f'asked/{tid}')
-    mark = R.C.notes(f'{tid}.ask')
+    mark = S.C.notes(f'{tid}.ask')
     mark.write_text(json.dumps({'sid': 's', 'question': 'Which colour for the header, red or blue? https://x.test/p',
                                 'slot': 1, 'dirty': False, 'blocked': False}), encoding='utf-8')
     return tid, mark
 
 
 def asks_of(tid: str) -> list:
-    return [a for a in P.asks(R.C.todo, all=True) if a[1] == tid]
+    return [a for a in P.asks(S.C.todo, all=True) if a[1] == tid]
 
 
 def test_tell(root: Path, env: dict) -> None:
     print('B767: plan tell on a task no slot runs says what it asks, or how to note it')
-    todo = Path(R.C.todo)
+    todo = Path(S.C.todo)
     tid, _ = parked(root, 'header colour')
     before = todo.read_text(encoding='utf-8')
     has(run(root, 'plan', tid, env=env).stdout, rf'{tid} asks the person .*Which colour', 'plan ID shows it')
@@ -189,7 +189,7 @@ def test_tell(root: Path, env: dict) -> None:
     check('plan note' not in r.stderr, 'no note: it would not answer the question')
     eq(todo.read_text(encoding='utf-8'), before, 'nothing is answered')
     with mock.patch.object(P, 'tell', lambda *a: (None, 'asked the run')):
-        eq((P._tell(R.C, [tid, 'red']), P._tell(R.C, ['F99', 'red'])), (1, 0), 'no answer in time: an asked task fails, another waits')
+        eq((P._tell(S.C, [tid, 'red']), P._tell(S.C, ['F99', 'red'])), (1, 0), 'no answer in time: an asked task fails, another waits')
     A.block_asks('main')
     check(asks_of(tid), 'now blocked')
     r = run(root, 'plan', 'tell', tid, 'red', env=env)
@@ -213,11 +213,11 @@ def test_answer_parked(root: Path, env: dict) -> None:
         eq(slots.asked(tid), {}, 'not answered: no slot resumes it')
         r = run(root, 'plan', verb, tid, words, env=env)
         check(r.returncode == 0, f'{verb} works before the block', r.stderr)
-        check(re.search(rf'- \[ \] \*\*{tid}\*\* .*{note}', Path(R.C.todo).read_text(encoding='utf-8')), 'open, with the answer noted')
+        check(re.search(rf'- \[ \] \*\*{tid}\*\* .*{note}', Path(S.C.todo).read_text(encoding='utf-8')), 'open, with the answer noted')
         eq(there(f), (False, False), 'its ask file is gone')
         A.block_asks('main')
         eq(asks_of(tid), [], 'block_asks never files it after')
-        check(words in P.last_answer(tid, todo=R.C.todo, about=slots.asked(tid).get('question', '')), 'its session gets the answer')
+        check(words in P.last_answer(tid, todo=S.C.todo, about=slots.asked(tid).get('question', '')), 'its session gets the answer')
         eq(slots.asked(tid).get('sid'), 's', 'the next start resumes the session')
         tried = {tid, 'F1'}
         A.block_asks('main', tried)
@@ -232,7 +232,7 @@ def test_answer_parked(root: Path, env: dict) -> None:
         mark.unlink()
     print('... and when the block is in the plan but not marked')
     tid, mark = parked(root, 'half blocked')
-    P.block(tid, 'DECIDE: Which colour for the header, red or blue?', todo=R.C.todo, after=[], keep_ask=True)
+    P.block(tid, 'DECIDE: Which colour for the header, red or blue?', todo=S.C.todo, after=[], keep_ask=True)
     check(run(root, 'plan', 'confirm', tid, 'blue', env=env).returncode == 0, 'confirmed')
     A.block_asks('main')
     eq(asks_of(tid), [], 'nothing is left under Needs you')
@@ -240,7 +240,7 @@ def test_answer_parked(root: Path, env: dict) -> None:
     print('... a confirm under way holds the block')
     from agent_runner import plat, plansync
     tid, mark = parked(root, 'raced')
-    lock = plat.lock(plansync._lock_path(R.C))
+    lock = plat.lock(plansync._lock_path(S.C))
     A.block_asks('main')
     eq(asks_of(tid), [], 'not blocked beside it')
     lock.close()
@@ -248,7 +248,7 @@ def test_answer_parked(root: Path, env: dict) -> None:
     eq(len(asks_of(tid)), 1, 'blocked on the next tick')
     scratch = root.parent / 'other.md'
     tid, mark = parked(root, 'a copy')
-    scratch.write_text(Path(R.C.todo).read_text(encoding='utf-8'), encoding='utf-8')
+    scratch.write_text(Path(S.C.todo).read_text(encoding='utf-8'), encoding='utf-8')
     try:
         P.confirm(tid, 'x', todo=scratch)
         check(False, 'a scratch copy of the plan answers no ask')
@@ -265,7 +265,7 @@ def test_guides() -> None:
 def test_decide_reads_alone(root: Path) -> None:
     print('B809a: the control brief and the task brief say a DECIDE reads alone')
     from agent_runner import guide
-    for name, text in (('control', guide.CONTROL), ('task', R.prompt_for('F1', 1, 1, root, 'main'))):
+    for name, text in (('control', guide.CONTROL), ('task', B.prompt_for('F1', 1, 1, root, 'main'))):
         flat = ' '.join(text.split())
         for k in ('read days later by someone who has not seen the chat',
                   'name the project, the thing and the problem in plain words',

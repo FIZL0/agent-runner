@@ -141,21 +141,22 @@ def need_label(tid: str) -> str:
         return ''
 
 
-def answer_argv(tid: str, text: str, button: bool = False, note: str = '') -> tuple[list[str], str]:
+def answer_argv(tid: str, text: str, button: bool = False, note: str = '', keys=None) -> tuple[list[str], str]:
     """B138: the runner command that settles a Needs you reply at once, and what to say once it did; ([], '')
     when the reply is a chat's to read. A button's Yes (or a pick, or done) is `plan confirm ID "<reply>"`, a
     CONFIRM's No is `plan change ID "No: the check failed"`; a pick sheet's go or Send line is `sheet ID
     --go|--picks`; a concept's option button is `plan approve ID "<option>"` (B149). F181a: words typed as the
     reply to a DECIDE are its answer, so they run the same command as a button's; typed for any other label they
     are a new chat's. F162: `note`, the words beside a button's answer, go with it: in the task's note,
-    or a pitch no's --why; `answer` sends an approved pitch's to a new chat."""
+    or a pitch no's --why; `answer` sends an approved pitch's to a new chat. B1107: `keys`, the change keys the
+    pitch's row showed, go to `pitch approve`, so a change that joined after the page was drawn stays waiting."""
     said, label, note = (text or '').strip(), U.need_label(tid), ' '.join((note or '').split())
     noted = f': {note}' if note else ''
     why = [f'--why={note}'] if note else []  # one word of the command line, so words that start with - stay words
     noting = [f'--note={note}'] if note else []
     if label == 'PITCH' and button:  # F98
         if said.lower() == 'approve':
-            return ['pitch', 'approve', tid], f'{tid} approved'
+            return ['pitch', 'approve', tid, *[str(k) for k in keys or [] if k]], f'{tid} approved'
         if m := re.fullmatch(r'not (\w+): (reopen|drop)', said, re.I):
             one, how = m[1], m[2].lower()
             argv = ([] if how == 'reopen' else ['--drop', 'all']) if one.lower() == 'this' else [f'--{how}', one]
@@ -292,13 +293,13 @@ def answer_said(done: str, queued: dict, said: str = '') -> str:
     return done.replace(f' ({said})', '') if len(said) > 40 else done
 
 
-def answer(tid: str, text: str, button: bool = False, note: str = '') -> dict:
+def answer(tid: str, text: str, button: bool = False, note: str = '', keys=None) -> dict:
     """A reply to a Needs you item. B138: a button's answer, and the words typed for a DECIDE (F181a), run the
     plan command itself (`answer_argv`), with no AI session, and an ok result carries 'said' (what was done, for
     the toast) and 'gone' (the item, off Needs you); the words typed for any other label go to a new chat to
     settle as its needs guide says. F425a: one that opened no chat is kept (`keep_response`). F452: one with
     a note that closed its task starts a chat with it (`note_chat`)."""
-    argv, done = U.answer_argv(tid, text, button, note)
+    argv, done = U.answer_argv(tid, text, button, note, keys)
     if button and not argv and not U.need_label(tid):  # answered already, or never asked: say so, no AI session
         return {'ok': False, 'code': 1, 'out': f'{tid} no longer needs you (answered already?)', 'argv': []}
     if argv:

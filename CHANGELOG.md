@@ -4,6 +4,23 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: test_map picks the test suites a change needs from the files it changes (F767b)
+- Added: merge queue core logic (ordered speculative stack, in-order landing, eviction) (F767a)
+- Fixed: a Needs you push names its project and item, and the same item in two projects no longer shares one notification (F765)
+- Added: the Tools page shows a tool page served outside the runner as in use, and Start says which port is busy and by what (F762)
+- Changed: Tools page shows devices not used here as one row until pressed; Machines sits in the Devices section (F759)
+- Changed: a Needs you card opens with Why it waits already expanded (F751)
+- Added: the branch's main-has-moved notice is drawn with its three bring-in buttons and says 'branch' (F738)
+- Changed: nine small test suites use the real modules, not runner's R.X (C96)
+- Fixed: the run page's Approve on a pitch approves only the changes its card showed, not ones that landed after the page was drawn (B1107)
+- Fixed: a run on a lane branch now picks lane tasks added to the main plan after the branch was made (B1106)
+- Fixed: a chat on the run page no longer shows a raw ^[]7717;active^G in its input (B1105)
+- Fixed: in the lab, example chats show a live-looking conversation (one working, some waiting on a reply) instead of 'This chat has ended' (B1102)
+- Fixed: the lab stays contained: All projects, Home and project links open the lab's own made-up Home, and every action gets a fake answer instead of running (B1103)
+- Fixed: a chat's question under Needs you lost its stored option tasks 10 minutes after asking, so a later tap queued nothing and the card stayed (B1098)
+- Fixed: a chat in a project with its own notes folder writes its option-tasks where the run reads them, and concept pages stay on the run page unless a claude.ai page is asked for (B1093)
+- Fixed: outcome cards show a short summary and render the task's report (bold, bullets, paragraphs) in their details (B1086)
+- Changed: checked that the by-hand card's device headings render as numbered steps (fix filed as F749) (T83)
 - Fixed: a release's merge gate no longer runs the whole test suite for a version and CHANGELOG bump (B1099)
 - Changed: a merge gate or fix session is stopped when it hangs ([run] idle_timeout, no output and no CPU), with gate_timeout and fix_timeout as total backstops (B1097)
 - Changed: research tasks whose extra changes are only Markdown files merge without asking (F755)

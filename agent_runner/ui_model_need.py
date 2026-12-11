@@ -376,14 +376,14 @@ def need_answers(row: dict) -> list[dict]:  # noqa: F811 - F192d3: the plain ans
 from agent_runner.ui_model_actions import answer as _answer_sends  # noqa: E402
 
 
-def answer(tid: str, text: str, button: bool = False, note: str = '') -> dict:  # noqa: F811
+def answer(tid: str, text: str, button: bool = False, note: str = '', keys=None) -> dict:  # noqa: F811
     """F192d3: a button's answer to a DECIDE whose option has stored tasks queues them (`option_tasks.queue`, once
     however often it is pressed) and settles the item with that said, instead of leaving the work to a session; every
     other answer as `_answer_sends`."""
     row = U.need_row(tid) if button and U.TASK_ID.fullmatch(tid or '') and U.need_label(tid) == 'DECIDE' else None
     q = (row or {}).get('what') or ''
     if not q or not option_counts(row).get(text):
-        return _answer_sends(tid, text, button, note)
+        return _answer_sends(tid, text, button, note, keys)  # B1107: a pitch's shown change keys
     from agent_runner import option_tasks
     queued = option_tasks.queue(q, text, item=tid)  # B1022
     if not queued:  # queued already by another press: the item settles as it would anyway
@@ -445,7 +445,7 @@ def snapshot(*a, **kw) -> dict:  # noqa: F811 - F611: the held goal tasks on the
 _answer_goal_plain = answer
 
 
-def answer(tid: str, text: str, button: bool = False, note: str = '') -> dict:  # noqa: F811
+def answer(tid: str, text: str, button: bool = False, note: str = '', keys=None) -> dict:  # noqa: F811
     """F611: Merge or Not yet on a held goal task's card goes to `asks.answer_goal_held`; every other answer as
     before."""
     if button and tid in {r['task'] for r in goal_held_rows()}:
@@ -453,7 +453,7 @@ def answer(tid: str, text: str, button: bool = False, note: str = '') -> dict:  
         said = asks.answer_goal_held(tid, text)
         merged = text.strip().casefold() == 'merge'
         return {'ok': True, 'code': 0, 'out': said, 'said': said, 'argv': [], **({'gone': tid} if merged else {})}
-    return _answer_goal_plain(tid, text, button, note)
+    return _answer_goal_plain(tid, text, button, note, keys)
 
 
 ACTIONS['answer'] = answer

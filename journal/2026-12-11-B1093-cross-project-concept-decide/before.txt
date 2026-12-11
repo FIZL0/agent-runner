@@ -1,0 +1,10 @@
+  FAIL the configured notes folder is named
+  FAIL not the default .runner one
+  FAIL a question about another project still goes there
+  FAIL an absolute notes folder as it is
+  ok   files the page as a run page copy
+  FAIL the Artifact tool only when asked
+  ok   the real ~/.claude.json gained no trust entry from this suite
+  ok   B874: no test committed to the real checkout
+  ok   C26: nothing called tmux
+5 FAILED:

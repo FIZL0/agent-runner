@@ -111,7 +111,7 @@ if(!own&&!e.ctrlKey&&e.isTrusted&&parent.feedTake&&parent.feedTake(px)){e.preven
 function ours(e,paste){try{if(parent.feedTyped&&parent.feedTyped(e,paste)){e.preventDefault();e.stopImmediatePropagation()}}catch(x){}}
 addEventListener('keydown',function(e){ours(e)},true);
 addEventListener('paste',function(e){var s=e.clipboardData&&e.clipboardData.getData('text/plain');if(s)ours(e,s)},true);
-var acted=0;function active(){if(own||!sock||sock.readyState!==W.OPEN||Date.now()-acted<1500)return;acted=Date.now();
+var acted=0;function active(){if(own||!drew||!sock||sock.readyState!==W.OPEN||Date.now()-acted<1500)return;acted=Date.now();
 sock.send(new TextEncoder().encode('0\\x1b]7717;active\\x07'))}
 ['keydown','pointerdown','pointermove','touchstart','focus'].forEach(function(t){addEventListener(t,active,true)});
 addEventListener('visibilitychange',function(){if(!document.hidden)active()},true);

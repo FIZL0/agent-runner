@@ -38,5 +38,33 @@ def test_landed_not_card():
             option_tasks._dir = old
 
 
+REPORT = ('**Done.** Rendered the report.\n\n**What changed**\n- the card shows a `short` summary\n- the rest is behind '
+          '<details>\n\n' + 'More words about the change. ' * 30)
+
+
+def test_report_markdown():
+    """B1086: an outcome card's report renders its markdown (bold, bullets, paragraphs), the card a short summary."""
+    with tempfile.TemporaryDirectory() as t:
+        c = Conf(Path(t))
+        c.done.write_text('# Done\n- [x] **F5** e\n', encoding='utf-8')
+        old = option_tasks._dir
+        option_tasks._dir = lambda root=None: c.notes('option-tasks', 'x').parent
+        try:
+            outcome.on_done(c, 'F5', 'F5 x', outcome.from_flags('partial', next='the page part', did='x'))
+            f = c.notes('writeups', 'F5.md')
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(REPORT, encoding='utf-8')
+            card = outcome.card(c, 'F5')
+            check('**' not in card['said'] and len(card['said']) <= 200, f'short plain summary: {card["said"]!r}')
+            h = card.get('report') or ''
+            has(h, '<strong>Done.</strong>', 'bold')
+            has(h, '<li>the card shows a <code>short</code> summary</li>', 'bullet')
+            has(h, '<ul>', 'list')
+            has(h, '&lt;details&gt;', 'escaped')
+            check(h.count('<p>') >= 2, 'paragraphs')
+        finally:
+            option_tasks._dir = old
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_landed_not_card]))
+    sys.exit(report([test_landed_not_card, test_report_markdown]))

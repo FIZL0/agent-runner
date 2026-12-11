@@ -36,7 +36,7 @@ class Notice:
         n = len(self.commits)
         if not n:
             return ''
-        return f'{self.main} has moved: {n} commit{"s" if n != 1 else ""} not on this lane yet.'
+        return f'{self.main} has moved: {n} commit{"s" if n != 1 else ""} not on this branch yet.'
 
 
 def bring_in_task(lane: str, way: str, shas: list[str], main: str = 'main') -> str:
@@ -51,11 +51,11 @@ def bring_in_task(lane: str, way: str, shas: list[str], main: str = 'main') -> s
         raise ValueError('bring in a pick takes at least one commit')
     short = [s[:10] for s in shas]
     if way == 'all':
-        what = f'Bring all of {main} into lane {lane} (merge {main}), then run the gate'
+        what = f'Bring all of {main} into branch {lane} (merge {main}), then run the gate'
     elif way == 'one':
-        what = f'Bring commit {short[0]} from {main} into lane {lane} (cherry-pick), then run the gate'
+        what = f'Bring commit {short[0]} from {main} into branch {lane} (cherry-pick), then run the gate'
     else:
-        what = f'Bring commits {", ".join(short)} from {main} into lane {lane} (cherry-pick in this order), then run the gate'
+        what = f'Bring commits {", ".join(short)} from {main} into branch {lane} (cherry-pick in this order), then run the gate'
     return f'{what} | lane: {lane}'
 
 
@@ -70,3 +70,22 @@ def behind(root: Path, lane: str, main: str) -> list[tuple[str, str]]:
 
 def notice_for(root: Path, lane: str, main: str) -> Notice:
     return Notice(lane, main, behind(root, lane, main))
+
+
+BUTTONS = (('one', 'Bring in one'), ('pick', 'Pick commits'), ('all', 'Bring in all'))
+
+
+def html(n: Notice) -> str:
+    """The notice as drawn on the branch's tab: one quiet line, the newest commits, and the three bring-in buttons
+    (only 'Bring in all' stands out). Empty when main has not moved."""
+    from html import escape
+    if not n.moved:
+        return ''
+    rows = ''.join(f'<li><code>{escape(s[:7])}</code> {escape(t)}</li>' for s, t in n.commits[-3:][::-1])
+    more = len(n.commits) - 3
+    if more > 0:
+        rows += f'<li class="muted">and {more} more</li>'
+    btns = ''.join(f'<button class="btn{" acc" if w == "all" else ""}" data-way="{w}"'
+                   f' data-branch="{escape(n.lane)}">{label}</button>' for w, label in BUTTONS)
+    return (f'<div class="card lane-notice" role="status" style="align-content:start"><p style="margin:0">{escape(n.text())}</p>'
+            f'<ul class="lane-commits" style="margin:0;padding-left:18px;overflow-wrap:anywhere">{rows}</ul><div class="row" style="display:flex;flex-wrap:wrap;gap:8px">{btns}</div></div>')

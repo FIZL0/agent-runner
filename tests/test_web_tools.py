@@ -26,4 +26,23 @@ ok(len(ms) == 3, 'other kinds and runner.toml tools are not machines')
 ok('ryha as ssh omarchy-desktop' in W.line(ms), 'line names the ssh host')
 js = (Path(__file__).resolve().parent.parent / 'agent_runner/page/130-tools.js').read_text()
 ok('machinesHTML(d.machines)' in js, 'page draws the Machines card')
+# F759: a device not used here is one row until its name is pressed; a used one keeps its whole card
+import shutil, subprocess  # noqa: E402
+if shutil.which('node'):
+    drv = r'''
+const src = require('fs').readFileSync(process.argv[1], 'utf8'), cut = (a, b) => src.slice(src.indexOf(a), src.indexOf(b, src.indexOf(a)));
+const S = {toolBusy: '', toolSaid: {}, tools: {secure: true, tools: []}, sure: null};
+const esc = s => String(s ?? '');
+const f = new Function('S', 'esc', 'card', 'render', cut('const toolSaid=', 'function toolHostKey') + cut('function toolHostKey', 'function toolsHTML')
+  + cut('async function toolClick', '\n}\n') + '\n}; return {toolCard, toolClick}')(S, esc, (h, c, a) => h, () => {});
+const t = used => ({name: 'tp', label: 'tp', source: 'device', kind: 'ssh', host: 'h', port: 22, used, description: 'LONGNOTE', secrets: {}});
+const out = {used: f.toolCard(t(true)), shut: f.toolCard(t(false))};
+f.toolClick({dataset: {tool: 'fold', name: 'tp'}}).then(() => { out.open = f.toolCard(t(false)); console.log(JSON.stringify(out)) });
+'''
+    import json  # noqa: E402
+    o = json.loads(subprocess.run(['node', '-e', drv, str(Path(__file__).resolve().parent.parent / 'agent_runner/page/130-tools.js')],
+                                  capture_output=True, text=True, timeout=60).stdout)
+    ok('LONGNOTE' in o['used'] and 'Test connection' in o['used'], 'used device: whole card')
+    ok('LONGNOTE' not in o['shut'] and 'not used here' in o['shut'] and 'data-tooluse' in o['shut'] and 'Test connection' not in o['shut'], 'unused device: one row')
+    ok('LONGNOTE' in o['open'] and 'Test connection' in o['open'], 'unused device pressed: whole card')
 sys.exit(1 if bad else 0)

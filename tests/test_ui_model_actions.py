@@ -292,5 +292,21 @@ def test_slow_log_f479(tmp: Path) -> None:
             U.RUN[0] = real_run
 
 
+def test_pitch_keys_b1107(tmp: Path) -> None:
+    """B1107: the run page's Approve on a pitch sends the keys of the changes its row showed, and only those are
+    approved (`pitch approve ID KEY..`), so a change that joined the pitch after the page was drawn stays waiting."""
+    fake_run(tmp)
+    ran = []
+    rows = {'pitch1': {'id': 'pitch1', 'label': 'PITCH', 'options': ['Approve'], 'changes': [{'id': 'F1', 'key': 'k1'}]}}
+    with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, 'pushed'))[1]]), \
+            mock.patch.object(U, 'row_of', lambda where, tid: rows.get(tid)), \
+            mock.patch.object(UA, 'pitch_waits', lambda tid: False), \
+            mock.patch.object(U, 'need_label', lambda tid: rows.get(tid, {}).get('label', '')):
+        r = U.act('run_control', key='need_answer1', tid='pitch1', text='Approve', keys=['k1'])
+        eq((r['ok'], ran), (True, [['pitch', 'approve', 'pitch1', 'k1']]), 'Approve names the changes the row showed')
+        eq(U.answer_argv('pitch1', 'Approve', True, keys=['k1', 'k2'])[0], ['pitch', 'approve', 'pitch1', 'k1', 'k2'],
+           'answer_argv passes the keys on')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_need_give_f175), in_tmp(test_actions), in_tmp(test_real_command), in_tmp(test_shelved_f184), in_tmp(test_to_new), in_tmp(test_answers_f180), in_tmp(test_typed_decide_f181a), in_tmp(test_slow_log_f479)]))
+    raise SystemExit(report([in_tmp(test_need_give_f175), in_tmp(test_actions), in_tmp(test_real_command), in_tmp(test_shelved_f184), in_tmp(test_to_new), in_tmp(test_answers_f180), in_tmp(test_typed_decide_f181a), in_tmp(test_slow_log_f479), in_tmp(test_pitch_keys_b1107)]))
