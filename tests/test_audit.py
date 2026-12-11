@@ -15,7 +15,7 @@ from unittest import mock
 from _check import check, eq, git, has, report
 
 from agent_runner import plan_split
-from agent_runner import audit as A, brief, claude_use, config as CF, loop, loop_after, merge, plan as P, runner as R  # noqa: E402
+from agent_runner import audit as A, brief, claude_use, config as CF, loop, loop_after, merge, plan as P  # noqa: E402
 from agent_runner import config_settings as CFS
 from agent_runner import sched, settings_live, shared_tools, slots, state as S, status  # noqa: E402
 
@@ -33,7 +33,7 @@ def project(tmp: Path, every: str = '{ every = 3 }', toml: str = '', lines=()) -
     (repo / '.gitignore').write_text('.runner/\n', encoding='utf-8')
     git(repo, 'add', '-A')
     git(repo, 'commit', '-qm', 'start')
-    R.init(repo)
+    S.init(repo)
     A.LOOKED[0] = 0.0
     AT[0] = 0
     return repo
@@ -43,9 +43,9 @@ def land(*ids, kind=None):
     """Landings, each batch a minute later than the last."""
     AT[0] += 1
     when = (dt.datetime.now() + dt.timedelta(minutes=AT[0])).isoformat(timespec='seconds')
-    with open(R.C.notes('events.jsonl'), 'a', encoding='utf-8') as f:
+    with open(S.C.notes('events.jsonl'), 'a', encoding='utf-8') as f:
         for t in ids:
-            f.write(json.dumps({'time': when, 'kind': kind or R.EV_LANDED, 'id': t, 'text': f'{t}: merged, ticked'}) + '\n')
+            f.write(json.dumps({'time': when, 'kind': kind or S.EV_LANDED, 'id': t, 'text': f'{t}: merged, ticked'}) + '\n')
 
 
 def run(**over):
@@ -92,19 +92,19 @@ def test_trigger(tmp: Path):
     eq(tick(), '', 'two landed, none yet')
     land('F2')
     eq(tick(), '', 'a task counts once')
-    land('F3', kind=R.EV_PART)
+    land('F3', kind=S.EV_PART)
     tid = tick()
     eq(tid, 'R1', 'the third queues one')
     l = line(repo, tid)
     check(A.tagged(l) and '(follow-up, normal) (audit) ' in l, 'tagged', l)
     eq(P.fields(l)['files'], ['plan/audits/**'], 'it names the findings')
-    eq(plan_split.too_big(tid, R.C, repo / 'plan/TODO.md'), '', 'not over [run] task_size')
+    eq(plan_split.too_big(tid, S.C, repo / 'plan/TODO.md'), '', 'not over [run] task_size')
     eq((git(repo, 'log', '-1', '--format=%s'), git(repo, 'status', '--porcelain')),
        ('Plan: R1, R2, R3, R4, auto audit (3 landed)', ''), 'committed: a first audit, one task per area (T38)')
     eq([A.area(t) for t in ('R1', 'R2', 'R3', 'R4')], list(A.AREAS), 'each its own area')
     check(all(A.is_audit(t) for t in ('R2', 'R3', 'R4')), 'each an audit, so each has its own cap')
     has(A.prompt('R2', 'main', repo), r'look only at docs, the glossary', 'its brief keeps to its area')
-    ev = json.loads(R.C.notes('events.jsonl').read_text().splitlines()[-1])
+    ev = json.loads(S.C.notes('events.jsonl').read_text().splitlines()[-1])
     check(ev['kind'] in status.LATELY, 'status lists it')
     eq(status.since_event(ev, {})[1:], ('R4', 'queued R4 (auto_audit: 3 landed)'), 'and says it')
     land('F4', 'F5', 'F6')
@@ -123,7 +123,7 @@ def test_dropped(tmp: Path):
         for t in ('R1', 'R2', 'R3', 'R4'):  # T38: the first audit is one task per area
             close(repo, t)
         eq(tick(), '', 'under N')
-    f = R.C.notes('events.jsonl')  # it was queued after they landed, not before as this test's stamps have it
+    f = S.C.notes('events.jsonl')  # it was queued after they landed, not before as this test's stamps have it
     evs = [json.loads(x) for x in f.read_text().splitlines()]
     for e in evs[-4:]:
         e['time'] = (dt.datetime.now() + dt.timedelta(minutes=1, seconds=1)).isoformat(timespec='seconds')
@@ -150,11 +150,11 @@ def test_busy(tmp: Path):
         eq(tick(tried={'T1'}), '', 'paused')
     with mock.patch.object(shared_tools, 'pending', lambda tried: True):
         eq(tick(tried={'T1'}), '', 'a task waits for a shared tool')
-    R.MERGE.acquire()
+    S.MERGE.acquire()
     try:
         eq(tick(tried={'T1'}), '', 'the merge lock is held')
     finally:
-        R.MERGE.release()
+        S.MERGE.release()
     check(tick(tried={'T1'}), 'idle: queued')
     print("the run's own tick and idle queue it")
     repo = project(tmp)
@@ -175,7 +175,7 @@ def test_off(tmp: Path):
     repo = project(tmp, every='')
     land(*[f'F{i}' for i in range(60)])
     with mock.patch.object(A, 'idle', lambda run: check(False, 'off looked')):
-        eq((R.C.run['auto_audit'], tick(), A.queue('main')), (False, '', ''), 'off: nothing queued')
+        eq((S.C.run['auto_audit'], tick(), A.queue('main')), (False, '', ''), 'off: nothing queued')
     eq([A.every_of(v) for v in (True, {'every': 7}, {}, {'every': 0}, {'every': True}, {'every': 'x'}, False, 'x')],
        [50, 7, 0, 0, 0, 0, 0, 0], 'true is 50')
     eq((CFS.setting_type('run', 'auto_audit'), CF.DEFAULTS['models']['audit']), ('table', 'opus'), 'defaults')
@@ -218,7 +218,7 @@ def test_scope(tmp: Path):
     has(said, rf'`git diff --stat {until[:12]}\.\.{git(repo, "rev-parse", "main")[:12]}`', 'its range')
     check('beside.txt' in git(repo, 'diff', '--name-only', f'{until[:12]}..main'), 'what landed beside the audit is in it')
     old = dt.datetime.now() - dt.timedelta(days=1)
-    f = R.C.notes('events.jsonl')
+    f = S.C.notes('events.jsonl')
     evs = [json.loads(x) for x in f.read_text().splitlines()]
     for e in evs[:3]:
         e['time'] = old.isoformat(timespec='seconds')
@@ -263,14 +263,14 @@ def test_model(tmp: Path):
     project(tmp, toml=toml, lines=lines)
     eq([slots.task_model(t, 'opus', 'main') for t in ('R7', 'R8', 'R9')], ['codex:gpt-6', 'haiku', 'sonnet'],
        'any provider; an audit only; its own model wins')
-    with mock.patch.dict(R.C.run, model_flag='fable'):
+    with mock.patch.dict(S.C.run, model_flag='fable'):
         eq(slots.task_model('R7', 'opus', 'main'), 'fable', 'so does run --model')
     project(tmp, lines=lines)
     eq(slots.task_model('R7', 'opus', 'main'), 'opus', 'opus by default')
     roles = ''.join(f'{r} = "codex:m"\n' for r in ('code', 'fix', 'review', 'control', 'feed', 'docs'))
     kinds = ''.join(f'{k} = "codex:m"\n' for k in CF.DEFAULTS['models']['kinds'])
     project(tmp, toml=f'[models]\n{roles}[models.kinds]\n{kinds}')
-    check(not claude_use.uses(R.C), 'it alone does not make a project need Claude Code')
+    check(not claude_use.uses(S.C), 'it alone does not make a project need Claude Code')
 
 
 def test_cap(tmp: Path):
@@ -278,7 +278,7 @@ def test_cap(tmp: Path):
     project(tmp, toml='audit_tokens = 1000\n', lines=['R7** (audit) x', 'R8** research'])
     eq([A.caps('R7', c) for c in ((0, 2), (500, 0), (5000, 0))], [(1000, 2), (500, 0), (1000, 0)], 'the smaller')
     eq(A.caps('R8', (0, 2)), (0, 2), 'an audit only')
-    with mock.patch.dict(R.C.run, audit_tokens=0):
+    with mock.patch.dict(S.C.run, audit_tokens=0):
         eq(A.caps('R7', (0, 2)), (0, 2), '0: no cap')
 
     def look(tid, tokens):
@@ -305,7 +305,7 @@ def test_lenses(tmp: Path):
     for k in A.LENSES:
         check(A.LENSES[k] not in said, f'{k}: not by default')
     for k in A.LENSES:
-        with mock.patch.dict(R.C.run, {'audit_lenses': [k]}):
+        with mock.patch.dict(S.C.run, {'audit_lenses': [k]}):
             said = brief.prompt_for('R7', 1, 1, repo, 'main')
         check(A.LENSES[k] in said, f'{k} in the prompt')
         check(all(A.LENSES[o] not in said for o in A.LENSES if o != k), f'{k} alone')
