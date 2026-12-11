@@ -29,9 +29,11 @@ def test_merge_rows(tmp: Path) -> None:
         '=== 2026-11-25T10:00:03 F10: merged, ticked\nnot a line\n', encoding='utf-8')
     st = {'merging': ['F1', 'B2'], 'running': {'1': 'B2'}, 'slots': 1}
     got = M.rows(st, {'F1': 'Board page'}, lambda sid: '', {})
-    eq(got[0], {'id': 'F1', 'title': 'Board page', 'step': 'Conflicts in a.py need reading, handing them to a fix session', 'link': ''}, 'its step')
+    eq(got[0], {'id': 'F1', 'title': 'Board page', 'step': 'Conflicts in a.py need reading, handing them to a fix session', 'link': '', 'batch': '', 'after': []}, 'its step')
     eq(got[1]['step'], 'Not merged yet', 'nothing said since its slot, no gate running: the run cannot tell')
     lines = ['slot 1: F2 finished: x', 'F1: merging together with F2, F20 (one gate run)', 'F1: the gate passed']
+    eq([M.batch_of(t, lines + ['F9: finished; it lands after F1, F2, on whose merge it was started']) for t in ('F1', 'F2', 'F9', 'F3')],
+       [('F1', []), ('F1', []), ('', ['F1', 'F2']), ('', [])], 'F766: its batch, and what it waits on')
     eq([M.step(t, lines) for t in ('F1', 'F2')], ['The gate passed', 'Merging together with F1 (one gate run)'], 'a batch: its riders too')
     asked = []
     M.LINKS.clear()
@@ -115,7 +117,7 @@ const env = {S, MO: {}, I: new Proxy({}, {get: () => ''}), lastWords: n => n ===
   meterHTML: m => `[${m.name} ${m.said}]`, emptyCard: t => `[${t}]`, controlsCard: () => '[run card]', foldIn: (k, h) => `<fold>${h}</fold>`, oldRunHTML: t => t, taskNote: t => t, taskInView: () => {}, render: () => {},
   plainOut: (j, t) => t, oldRun: () => false, tq: p => p, fetch: async u => { asked.push(u); return {json: async () => ({ok: true, text: 'the whole text'})} }, document: {addEventListener: (k, f) => clicks.push(f)}};
 const src = ['const esc=', 'const card=', 'const controlsOf=', 'const controlOf=', 'const ctlBusy=', 'const sureHTML=', 'const ctlSure=', 'const slots=', 'const working_=', 'const sessionOf=',
-  'const taskControlsOn=', 'const taskIsOpen=', 'const chatBtn='].map(line).join('') + grab('function cutsOff(') + grab('async function openTask(')
+  'const taskControlsOn=', 'const taskIsOpen=', 'const chatBtn='].map(line).join('') + grab('function cutsOff(') + grab('async function openTask(') + grab('function mergeGroups(')
   + LOGIC + STATUS;
 const draw = new Function('env', 'with(env){' + src.replace(/^const /gm, 'var ') + '; return {html: statusHTML, openTask}}')(env);
 const read = k => clicks.forEach(f => f({target: {closest: s => s === '[data-readtask]' ? {dataset: {readtask: k}} : null}}));
@@ -127,10 +129,17 @@ const read = k => clicks.forEach(f => f({target: {closest: s => s === '[data-rea
   await draw.openTask('s3', 'working'); out.idle = draw.html();
   await draw.openTask('F9', 'merging'); out.merge = draw.html();
   await draw.openTask('F9', 'merging'); await draw.openTask('F8', 'merging'); out.slot = draw.html();
+  const keep = S.snap; S.snap = BATCH; out.batch = draw.html(); S.snap = keep;
   S.snap = {...S.snap, up: false, sessions: [], merging: [], usage: []}; out.down = draw.html();
   console.log(JSON.stringify({...out, asked}));
 })();
 """
+
+
+BATCH = {'up': True, 'run': {}, 'slots': 1, 'controls': [], 'queue': [], 'usage': [], 'sessions': [], 'merging': [
+    {'id': 'F7', 'title': 'Alone', 'step': '', 'link': ''},
+    {'id': 'F5', 'title': 'Waiter', 'step': '', 'link': '', 'batch': '', 'after': ['T2']},
+    *[{'id': t, 'title': t, 'step': '', 'link': '', 'batch': 'T1', 'after': []} for t in ('T1', 'T2', 'T3')]]}
 
 
 def test_view(tmp: Path) -> None:
@@ -149,7 +158,7 @@ def test_view(tmp: Path) -> None:
             'merging': [{'id': 'F9', 'title': 'Nine', 'step': 'Conflicts in a.py', 'link': 'https://x/9'}]}
     logic = (W.PAGE_DIR / '032-status.logic.js').read_text(encoding='utf-8')
     status = (W.PAGE_DIR / '076-status.js').read_text(encoding='utf-8')
-    (tmp / 'driver.js').write_text(DRIVER.replace('LOGIC', json.dumps(logic)).replace('STATUS', json.dumps(status)), encoding='utf-8')
+    (tmp / 'driver.js').write_text(DRIVER.replace('BATCH', json.dumps(BATCH)).replace('LOGIC', json.dumps(logic)).replace('STATUS', json.dumps(status)), encoding='utf-8')
     (tmp / 'snap.json').write_text(json.dumps(snap), encoding='utf-8')
     r = subprocess.run(['node', str(tmp / 'driver.js'), str(W.PAGE), str(tmp / 'snap.json')], capture_output=True, text=True, encoding='utf-8', timeout=60)
     check(r.returncode == 0, 'node runs the page script', r.stderr[-800:])
@@ -181,6 +190,10 @@ def test_view(tmp: Path) -> None:
     check('task_cancel' not in last and 'task_drop' not in last, 'no Cancel or Drop while it merges', last)
     order(o['slot'], 'data-task="F8"', 'Not merged yet', 'data-thread="s2"', 'data-about="plan:F8"')
     eq(o['slot'].split('>Finishing up<', 1)[1].count('<fold>'), 1, 'one open row per list')
+    b = o['batch']  # F766: a batch of 3 framed together, the waiter after it, the lone row on its own
+    order(b, 'data-task="F7"', 'class="mgroup"', 'Merging together · one gate run · 3 tasks', 'data-task="T1"', '>Merging<',
+          'data-task="T2"', 'data-task="T3"', '</div></div><div class="srow"', 'data-task="F5"', 'Waits for the merge above')
+    eq((b.count('>Merging<'), b.count('Finishing up</span>'), b.count('class="mgroup"')), (3, 1, 1), 'labels')
     order(o['down'], '[No agent is working.]', '[Nothing is finishing up.]', '[No usage read yet.]')
     eq(o['asked'], ['task/F1', 'task/F9', 'task/F8'], 'the text of a task, not of an idle slot')
 

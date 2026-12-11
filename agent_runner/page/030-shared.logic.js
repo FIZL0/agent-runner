@@ -173,3 +173,18 @@ function hintSpot(r,w,h,vw,vh){
   const gap=8, top=r.top-h-gap;
   return{left:Math.round(Math.max(gap,Math.min(vw-w-gap,(r.left+r.right-w)/2))),top:Math.round(top>=gap?top:Math.min(vh-h-gap,r.bottom+gap))};
 }
+/* F766: Status's merging rows in groups: a batch (rows with the same `batch` lead, two or more) as one group, rows that
+   wait on a task of that batch (`after`) right after it as its waiters; any other row alone. [{rows, waiters}] in order */
+function mergeGroups(rows){
+  const by={}, out=[], placed=new Set();
+  rows.forEach(r=>{if(r.batch)(by[r.batch]=by[r.batch]||[]).push(r)});
+  rows.forEach(r=>{
+    if(placed.has(r.id))return;
+    const b=r.batch&&by[r.batch].length>1?by[r.batch]:null;
+    if(!b){if(!(r.after||[]).some(t=>rows.some(x=>x.id===t&&x.batch&&by[x.batch].length>1))){out.push({rows:[r],waiters:[]});placed.add(r.id)}return}
+    const ids=b.map(x=>x.id), waiters=rows.filter(x=>!x.batch&&(x.after||[]).some(t=>ids.includes(t)));
+    b.concat(waiters).forEach(x=>placed.add(x.id));out.push({rows:b,waiters});
+  });
+  rows.forEach(r=>{if(!placed.has(r.id))out.push({rows:[r],waiters:[]})});
+  return out;
+}
