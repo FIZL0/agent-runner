@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the lab chat is a sidebar in the run page's style, opened by a button, with a dictation mic (F752)
 ## 0.124.0 (2026-12-11)
 
 - Changed: the Try these by hand card shows device headings as headings, not numbered steps (F749)
