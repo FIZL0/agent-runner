@@ -1,2 +1,4 @@
 /* F607: a Draft row's second line (Draft · its model) */
 .crow.draft .t{display:flex;flex-direction:column;min-width:0} .crow.draft .dsub{font-size:var(--fs-s);color:var(--muted)}
+/* F748: a chat whose box keeps unsent text: a small Draft line under its name */
+.crow .t:has(.unsent){display:flex;flex-direction:column;min-width:0} .crow .dsub.unsent{font-size:var(--fs-s);color:var(--muted)}

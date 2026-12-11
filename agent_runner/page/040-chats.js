@@ -15,14 +15,17 @@ function side(){
   const due0=homeNeeds()+H.alerts.length;
   if(atAll()){S.menuDot=!!due0;sideShow(allSide(),'all');return}  // F150
   if(HOME_PAGE){S.menuDot=!!due0;sideShow(offSide(),'in');return}  // F134: no run behind it
-  const g=sideRows(), due=needsCount()||cn;S.menuDot=!!due;  // F128: the phone's menu button gets a dot
+  const g=sideRows(), un=unsentOf(g), due=needsCount()||cn;S.menuDot=!!due;  // F128: the phone's menu button gets a dot
   ROWS={top:g.top.map(x=>x.name),quiet:g.quiet.map(x=>x.name)};S.rowKeys=chatKeysAdd(S.rowKeys,S.came);S.came=(S.came||[]).filter(x=>!sessionOf(x.name));
   sideShow(`${allRow()}
    <div class="nav">${navOf(NAV_TOP).map(navBtn(count)).join('')}</div>${walkRow()}
-   <div class="shead row"><span>Chats</span><button class="shadd" data-new title="New chat">${I.plus}Chat</button></div><div class="nav">${navOf(['talk']).map(navBtn(count)).join('')}</div>${chatBar()}${cs.length||g.quiet.length||(S.drafts||[]).length?'':'<div class="none">No chats yet</div>'}${chatDraftRows(S.drafts).map(draftRow).join('')}${g.top.map(x=>sideRow(x)).join('')}${quietHTML(g.quiet,x=>x.response?responseRow(x):answerNewRow(sideRow(x,true),x,S.answerChats),'qline')}
+   <div class="shead row"><span>Chats</span><button class="shadd" data-new title="New chat">${I.plus}Chat</button></div><div class="nav">${navOf(['talk']).map(navBtn(count)).join('')}</div>${chatBar()}${cs.length||g.quiet.length||(S.drafts||[]).length?'':'<div class="none">No chats yet</div>'}${chatDraftRows(S.drafts).map(draftRow).join('')}${g.top.map(x=>unsentRow(sideRow(x),x,un)).join('')}${quietHTML(g.quiet,x=>x.response?responseRow(x):answerNewRow(unsentRow(sideRow(x,true),x,un),x,S.answerChats),'qline')}
    <div class="shead">Agents working</div>${ws.length?ws.map(s=>`<button class="thread ${S.thread===s.name?'on':''}" data-thread="${esc(s.name)}" data-k="ag:${esc(s.name)}"><span class="livedot"></span><span class="t"><span class="tt">${esc(s.title||s.task)}</span></span></button>`).join(''):'<div class="none">None right now</div>'}
    <div class="me"><div class="av">${esc((S.snap.machine||'?').charAt(0).toUpperCase())}</div><div class="grow"><span class="ell">${esc(S.snap.machine||'this machine')}</span><div class="sub">${S.snap.up===false?'no run is up':`${S.snap.slots||0} at once`}${use?` · usage ${esc(use)}`:''}</div></div></div><div class="nav navfoot">${navOf(NAV_FOOT).map(navBtn(count)).join('')}</div>${runnerVer()}`,'in');
 }
+/* F748: the chats whose box keeps unsent text, and a row marked Draft when its chat is one */
+const unsentOf=g=>{const rows=g.top.concat(g.quiet).filter(x=>!x.stand&&!x.response), t={};for(const x of rows)t[x.name]=store.get(DRAFT_KEY(x.name))||'';return chatUnsentNames(rows,t)};
+const unsentRow=(h,x,un)=>un.includes(x.name)?chatUnsentMark(h):h;
 /* F669: Needs you's one count: its items, the chats' questions, and the concepts to pick with no item of their own */
 const needsCount=()=>S.snap.needs.length+(S.snap.chat_needs||[]).length+(S.snap.concepts||[]).filter(c=>!c.history&&!c.building&&!S.snap.needs.some(n=>n.id===c.id)).length;
 /* F669: one sidebar row of a view, with its count (count: {view: n}) */
