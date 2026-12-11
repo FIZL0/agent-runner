@@ -2903,12 +2903,18 @@ def _p_concept(a, x):
             x.c.notes('concepts', f'{tid}.html').write_bytes(src.read_bytes())
             x.c.notes('concepts', f'{tid}.url').write_text(f'/concept/{tid}\n', encoding='utf-8')
             return f'/concept/{tid}'
+    src_file = Path(opts['file']).expanduser() if opts.get('file') else None
+    if x.c and not page and not local and src_file and src_file.is_file():  # B1093: kept on the run page alone
+        def local(tid):
+            from agent_runner.page_copy import inline_images
+            x.c.notes('concepts', f'{tid}.html').write_bytes(inline_images(src_file))
+            x.c.notes('concepts', f'{tid}.url').write_text(f'/concept/{tid}\n', encoding='utf-8')
+            return f'/concept/{tid}'
     if not title or not (local or re.match(r'https?://\S+$', page)):
-        print(f'{PROG} concept "<what the page shows options for>" --page <the page\'s URL> [--file <the page>] [--files A,B]',
+        print(f'{PROG} concept "<what the page shows options for>" (--file <the page> | --page <the page\'s URL>) [--files A,B]',
               file=sys.stderr)
         return 2
     files = [f for f in re.split(r'[,\s]+', opts.get('files') or '') if f] or None
-    src_file = Path(opts['file']).expanduser() if opts.get('file') else None
     if src_file and not src_file.is_file():
         print(f'{PROG} concept: --file {src_file}: no such file', file=sys.stderr)
         return 2

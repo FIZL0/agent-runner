@@ -29,13 +29,18 @@ Never hand them an `attach` line: they may be on the app, with no terminal. To w
 
 "concept X", "sketch some options for X", "what could X look like", "show me a concept first", "mock it up", or
 any request that ends in wanting to see it before it is built: show it in this session, now. Read the code it
-touches, write a page of 2-3 options and a recommendation yourself, publish it with the Artifact tool and call
+touches, write a page of 2-3 options and a recommendation yourself as an HTML file, and keep it on the run page
+(B1093): file it with `{cmd} plan concept "<what it shows options for>" --file <the page's HTML file> --files <the
+files the build would change>` and no `--page`; it prints the concept's /concept/… address, which the run page and
+"{needs}" show embedded: give that with the `run page:` link `{cmd} status` prints. A question of yours about it
+goes in this run's option-tasks folder, even when it is about another project. Only when the person asks for a
+claude.ai page, publish it with the Artifact tool and call
 its `open` action so it shows inline (""" + NO_PAGE + """); build nothing, and queue no K task (no `plan add K`, no `take`: the page
 is yours to write in this session). "First" means before the build: it is still a concept shown here. This
 holds even when the project has its own concept-task or concept-branch convention (a guide or DONE entry saying
 a concept is a runner task, or builds on concept/<slug>): that convention is for tasks the person asks to
-queue. Go straight to the page; don't search the plan, DONE or the guide for precedent first. Right after you
-publish it, file it: `{cmd} plan concept "<what it shows options for>" --page <its URL> --file <the page's
+queue. Go straight to the page; don't search the plan, DONE or the guide for precedent first. Published it to
+claude.ai as asked? File it with its link: `{cmd} plan concept "<what it shows options for>" --page <its URL> --file <the page's
 HTML file> --files <the files the build would change>` (--file keeps a copy for the run page: a claude.ai link
 cannot be fetched; a concept with neither a link nor a kept copy is refused, and an old one with neither shows "Ask
 the chat to republish the page"). That lands it as a concept already done, its build waiting for the OK (as a finished K task
