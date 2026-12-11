@@ -14,6 +14,7 @@ import argparse
 import copy
 import hashlib
 import json
+import re
 import sys
 import tempfile
 import threading
@@ -26,6 +27,7 @@ sys.path.insert(0, str(ROOT))
 
 from agent_runner import web as W  # noqa: E402
 from agent_runner import web_urls  # noqa: E402
+from agent_runner import session_frame  # noqa: E402
 
 FIXTURE = ROOT / 'tests' / 'fixtures' / 'lab' / 'busy.json'
 TOKEN = 'lab'
@@ -98,23 +100,89 @@ def frame_html() -> str:
             .replace('__WIDTHS__', json.dumps(WIDTHS)))
 
 
+PASS = ('/sw.js', '/snapshot', '/events')  # GETs the run page's own handler answers: they read only the lab's snapshot
+HOME = '/home/'  # B1103: the lab's stand-in for Runner Home; its projects at /home/p/KEY/
+HB_LINE = 'const HB=homeBase(location.pathname,HOME_PAGE), HKEY=homeKey(location.pathname);'
+
+
+def lab_place(path: str) -> tuple[bool, str, str]:
+    """Where a lab address is: (on the lab's Home page, the project key, the path as the run page knows it)."""
+    if not path.startswith(HOME):
+        return False, 'demo', path
+    rest = path[len(HOME) - 1:]
+    m = re.match(r'/p/([^/]+)(/.*)$', rest)
+    return (False, m[1], m[2]) if m else (True, '', rest)
+
+
+def lab_page(full: str, home: bool, key: str) -> bytes:
+    """B1103: the run page, its Runner Home base made the lab's own /home/ (wherever the lab itself is: its own port,
+    or under a run page's /lab/x/), so All projects, Home and the project links never leave the lab."""
+    page = W.page_html(home).decode('utf-8')
+    cut = len(full) - 1  # the lab's root is the address without the part this request named
+    lab_hb = (f"const HB=location.pathname.slice(0,location.pathname.length-{cut})+'{HOME[1:]}', "
+              f'HKEY={json.dumps(key)};')
+    if HB_LINE not in page:
+        raise RuntimeError('lab: the page no longer has its HB line; tools/lab.py must follow it')
+    return page.replace(HB_LINE, lab_hb, 1).encode('utf-8')
+
+
+def lab_projects(snap: dict) -> dict:
+    """B1103: the lab's All projects: the fixture's own project and two made-up ones, all pages in the lab."""
+    def row(key: str, state: str, needs: int, running: list[str]) -> dict:
+        return {'key': key, 'name': key, 'root': f'/lab/{key}', 'state': state, 'paused': False, 'stopping': False,
+                'slots': 3 if state != 'off' else None, 'running': running, 'titles': {}, 'queue': [], 'landed': [],
+                'landed_n': 0, 'left': None, 'needs': needs, 'asks': [], 'options': {}, 'stuck': '', 'release': '',
+                'today': {'landed': [], 'failed': []}, 'no_settings': '', 'agent_problem': '', 'example': False, 'page': f'p/{key}/'}
+    own = [s['task'] for s in snap.get('sessions', []) if s.get('state') == 'running']
+    return {'ok': True, 'machine': 'lab', 'projects': [row('demo', 'running', len(snap.get('needs', [])), own),
+                                                       row('greeter', 'idle', 2, []), row('notes', 'off', 0, [])]}
+
+
+def lab_answer(path: str) -> dict:
+    """B1103: what the lab answers any action the page sends: done, and nothing ran."""
+    return {'ok': True, 'code': 0, 'argv': [], 'out': f'The lab ran nothing for {path}.'}
+
+
 def serve(fixture: Path = FIXTURE, port: int = 0, bind: str = '127.0.0.1'):
     """Start the lab; returns (server, lab). Its page files are looked at every LOOK s in a daemon thread."""
     lab = Lab(fixture)
-    plain = W.Handler.do_GET
+    if not hasattr(W.Handler, 'lab_plain'):  # the run page's own handlers, once, whatever lab was started before
+        W.Handler.lab_plain = (W.Handler.do_GET, W.Handler.do_POST)
+    plain = W.Handler.lab_plain[0]
 
     def do_get(self) -> None:
-        path = urlsplit(self.path).path
-        if path == '/lab':
+        full = urlsplit(self.path).path
+        if full == '/lab':
             return self.send(200, frame_html(), 'text/html; charset=utf-8')
-        if path == '/lab/print':
+        if full == '/lab/print':
             return self.send(200, lab.print, 'text/plain; charset=utf-8')
+        home, key, path = lab_place(full)
+        if path.startswith('/t/'):  # a session's terminal: its own key in the path
+            return plain(self)
+        if not self.allowed():
+            return self.refuse()
+        if path in ('/', '/index.html'):  # B1103: the page, its All projects and Home links kept in the lab
+            return session_frame.send_page(self, lab_page(full, home, key), 'text/html; charset=utf-8', {})
+        if home and path == '/projects':  # B1103: the lab's own Runner Home, never the real one
+            return self.send(200, json.dumps(lab_projects(lab.snap), ensure_ascii=False))
         if path == '/goals':  # B1042: no run state here, so the fixture's goals (none) instead of web_goal's
             return self.send(200, json.dumps({'ok': True, 'code': 0, 'out': '', 'argv': [],
                                               'goals': lab.snap.get('goals', [])}))
-        return plain(self)
+        if path in PASS or W.home_screen.icon_at(path) or path == '/' + W.home_screen.MANIFEST:
+            self.path = path + ('?' + urlsplit(self.path).query if urlsplit(self.path).query else '')
+            return plain(self)
+        return self.send(200, json.dumps({'ok': False, 'code': 1, 'argv': [], 'out': f'The lab has no {path}.'}))
+
+    def do_post(self) -> None:  # B1103: every action gets the lab's answer; nothing real runs or changes
+        size = int(self.headers.get('Content-Length') or 0)
+        if size:
+            self.rfile.read(size)
+        if not self.allowed():
+            return self.refuse()
+        self.send(200, json.dumps(lab_answer(lab_place(urlsplit(self.path).path)[2])))
 
     W.Handler.do_GET = do_get
+    W.Handler.do_POST = do_post
     srv = W.serve(TOKEN, port, bind, snap=lab.snapshot)
 
     def watch() -> None:

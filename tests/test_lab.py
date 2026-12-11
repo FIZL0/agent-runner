@@ -54,6 +54,39 @@ try:
     while time.monotonic() < deadline and get(f'{base}/lab/print') == first:
         time.sleep(0.1)
     eq(get(f'{base}/lab/print'), 'changed', 'a page change is seen within a second or so')
+
+    # B1103: the lab is contained: All projects, Home and project links stay in it, and actions run nothing real
+    page = get(f'{base}/?t={lab.TOKEN}')
+    check(lab.HB_LINE not in page and "+'home/', HKEY=\"demo\";" in page, 'B1103: the page names the lab\'s Home')
+    hb = page[page.index('const HB=location'):].split(', HKEY')[0]
+    import subprocess
+    for at, want in (('/', '/home/'), ('/p/agent-runner/lab/x/', '/p/agent-runner/lab/x/home/')):
+        js = f'const location={{pathname:{json.dumps(at)}}};{hb};console.log(HB)'
+        got = subprocess.run(['node', '-e', js], capture_output=True, text=True, timeout=20).stdout.strip()
+        eq(got, want, f'B1103: at {at}, All projects goes to the lab\'s own Home')
+    projects = json.loads(get(f'{base}/home/projects?t={lab.TOKEN}'))
+    check(len(projects['projects']) >= 2 and all(p['page'].startswith('p/') for p in projects['projects']),
+          'B1103: the lab\'s Home lists its own made-up projects')
+    check('HKEY="greeter"' in get(f'{base}/home/p/greeter/?t={lab.TOKEN}'), 'B1103: a project link opens in the lab')
+    check('true' in get(f'{base}/home/?t={lab.TOKEN}').split('const HOME_PAGE=')[1][:20], 'B1103: Home is a Home page')
+    root = lab.ROOT
+
+    def state() -> tuple:
+        git = subprocess.run(['git', 'status', '--porcelain'], cwd=root, capture_output=True, text=True).stdout
+        kept = sorted((str(p), p.stat().st_mtime_ns) for d in ('plan', '.runner') if (root / d).exists()
+                      for p in (root / d).rglob('*') if p.is_file())
+        return git, kept
+    before = state()
+    bodies = {'/act': {'name': 'plan_add', 'args': {'kind': 'F', 'text': 'lab must not add this'}},
+              '/give': {'text': 'x'}, '/queue': {'chat': 'c1', 'q': 'x', 'o': 'y'}, '/device-settings': {'run.slots': 9}}
+    for route in ('/act', '/give', '/queue', '/upload', '/speech', '/speech/install', '/recorded', '/tools',
+                  '/device-settings', '/access', '/https-offer/on', '/push/subscribe', '/push/seen'):
+        req = urllib.request.Request(f'{base}{route}?t={lab.TOKEN}&name=x.txt', method='POST',
+                                     data=json.dumps(bodies.get(route, {})).encode())
+        with urllib.request.urlopen(req, timeout=10) as r:
+            said = json.loads(r.read())
+        check(said.get('ok') and 'ran nothing' in said.get('out', ''), f'B1103: POST {route} gets the lab\'s answer')
+    eq(state(), before, "B1103: the actions left the repo's git, plan and .runner as they were")
 finally:
     srv.stop()
 sys.exit(report([]))
