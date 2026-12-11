@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a chat on the run page no longer shows a raw ^[]7717;active^G in its input (B1105)
 - Fixed: the Tools terminal test no longer fails under load: it waits for ttyd's handshake before typing (B1100)
 - Fixed: 'upgrade' no longer says 'already the latest' while the run is behind main's merged code; the run restarts on it (B1101)
 - Changed: outcome tests split into three files (C102)
