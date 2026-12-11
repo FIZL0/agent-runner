@@ -117,6 +117,8 @@ def quiet(seconds: float) -> bool:
 
 
 def _record() -> None:
+    if not RECORD:  # outside a run (B1097's own wait still comes here)
+        return
     try:
         RECORD[0].write_text(json.dumps([{'pid': p, 'start': plat.started(p)} if plat.started(p) else {'pid': p}
                                          for p in PROCS]), encoding='utf-8')
