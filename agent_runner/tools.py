@@ -195,6 +195,25 @@ def _git_calls(cmd: str, cwd: Path):
         i += 1
 
 
+def _rm_on_variable(command: str) -> str | None:
+    """B1110: the first `rm`/`mv` in a shell command whose path holds a `$VAR`, or None."""
+    try:
+        lex = shlex.shlex(command, posix=False, punctuation_chars=';&|')
+        lex.whitespace_split = True
+        words = list(lex)
+    except ValueError:
+        return None
+    seg: list[str] = []
+    for w in words + [';']:
+        if w and set(w) <= set(';&|'):
+            if seg and seg[0] in ('rm', 'mv', 'sudo') and any('$' in a and not a.startswith("'") for a in seg[1:]):
+                return ' '.join(seg)
+            seg = []
+        else:
+            seg.append(w)
+    return None
+
+
 def fence(tool: str, tool_input: dict, cwd: str | Path, worktree: str | Path | None, root: str | Path,
           slots_dir: str | Path, notes: str | Path, push: bool) -> str | None:
     """Why the git fence denies this tool call, or None to let it run.
@@ -221,6 +240,10 @@ def fence(tool: str, tool_input: dict, cwd: str | Path, worktree: str | Path | N
         return None
     if tool != 'Bash':
         return None
+    var_path = _rm_on_variable((tool_input or {}).get('command', ''))
+    if var_path:
+        return (f'the shell fence: `{var_path}` removes or moves a path built from a shell variable, which stops on '
+                'a "dangerous rm" prompt nobody answers. Write it again with a literal absolute path, one plain command.')
     for where, sub, args in _git_calls((tool_input or {}).get('command', ''), cwd):
         if sub == 'push' and (not push or any(_within(where, r) for r in (own, root, slots))):
             from agent_runner import no_push

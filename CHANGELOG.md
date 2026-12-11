@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: task agents and their subagents get the plain-shell rule, and the fence turns back rm/mv on a shell-variable path instead of hanging on the dangerous-rm prompt (B1110)
 - Changed: most test suites use the real modules, not the runner shim (C103)
 - Added: gate pool runs up to gates_max merge gates at once in kept worktrees, with cancel and a rerun-alone for flakes (F767c)
 - Fixed: on a phone, a chat's first open no longer slides the text as the terminal replaces its stand-in (B1077a)
