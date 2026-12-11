@@ -19,7 +19,8 @@ from unittest import mock
 
 from _check import check, eq, git, has, report, run
 
-from agent_runner import config as CF, runner as R  # noqa: E402
+from agent_runner import config as CF  # noqa: E402
+from agent_runner import brief as brief_m, state as state_m
 from agent_runner import land, merge as M, pitch, plan as P, sched, status, ui_model as U, undo  # noqa: E402
 
 CF.FIXED['merge_ahead'] = False  # F166: no merge built beside a gate here
@@ -51,7 +52,7 @@ def make(tmp: Path, name: str, extra: str = 'approve = true\n') -> tuple[Path, P
     git(repo, 'commit', '-qm', 'start')
     git(repo, 'remote', 'add', 'origin', str(origin))
     git(repo, 'push', '-q', '-u', 'origin', 'main')
-    R.init(repo)
+    state_m.init(repo)
     pitch.PUSHED_AT[0] = time.time()
     land.UNPUSHED.clear()
     return repo, origin
@@ -120,7 +121,7 @@ def test_held(tmp: Path):
     eq(gitops.push(repo, 'task/F2'), '', 'a task branch is not pushed')
     eq(git(origin, 'for-each-ref', '--format=%(refname)'), 'refs/heads/main', 'the remote has main only')
     from agent_runner import plansync
-    check(not plansync.enabled(R.C), 'nor a claim')
+    check(not plansync.enabled(state_m.C), 'nor a claim')
     git(repo, 'branch', '-D', 'task/F2')
     eq(P._push(repo), '', 'a plan edit is not pushed either')
     eq(remote(origin), start, 'the remote is as it was')
@@ -288,13 +289,13 @@ def test_not_undone(tmp: Path):
     eq(state('F1'), 'waiting', 'it waits again')
     has(pitch.rows()[0][3], r'F1 could not be undone: it conflicts with later work in ui/menu.py', 'with why')
     eq(git(repo, 'status', '--porcelain'), '', 'the main checkout is clean')
-    R.C.run['test'] = 'false'
+    state_m.C.run['test'] = 'false'
     pitch.refuse('pitch1', {'F2': 'reopen'})
     # on Windows the gate reads `test` from the merge's own runner.toml, so it is failed here instead
     fails = mock.patch.object(M, 'merge_gate', lambda *a: (1, 'no')) if os.name == 'nt' else nullcontext()
     with fails:
         undo.undo_changes('main')
-    R.C.run['test'] = 'true'
+    state_m.C.run['test'] = 'true'
     has(pitch.rows()[0][3], r'F2 could not be undone: the tests fail', 'an undo that fails the gate does not land')
     check('bbb' in (repo / 'ui/menu.py').read_text(), 'F2 is still in')
 
@@ -312,7 +313,7 @@ def test_done(tmp: Path):
     eq(r.returncode, 0, 'taken with it: ' + r.stderr)
     has(r.stdout, 'task/F1 not pushed: .run. approve', 'and says the branch stays here')
     eq(git(origin, 'for-each-ref', '--format=%(refname)'), 'refs/heads/main', 'it did')
-    p = R.prompt_for('F1', 1, 1, repo, 'main')
+    p = brief_m.prompt_for('F1', 1, 1, repo, 'main')
     check('pitches/F1.json' in p.replace('\\', '/') and 'pushes task/' not in p, 'the brief asks for it')
 
 

@@ -21,7 +21,8 @@ from unittest import mock
 from _check import check, eq, git, has, report
 
 from agent_runner import control as K, control_harness as CH, control_misc, control_reopen as CR, guide as G, \
-    plat, runner as R, slots, state as S, tools
+    plat, slots, state as S, tools
+from agent_runner import state as state_m
 from agent_runner.config import Config, runner_cmd
 
 os.environ.pop(K.CONTROL_N_ENV, None)  # a run a control session started hands its number on
@@ -81,7 +82,7 @@ class Env:
     def configure(self, model: str = MODEL):
         (self.repo / 'runner.toml').write_text(
             f'[run]\nremote = true\nagent = {json.dumps(sys.executable)}\n\n[models]\ncontrol = "{model}"\n', encoding='utf-8')
-        R.init(self.repo)
+        state_m.init(self.repo)
         S.share(C=Config(self.repo))
         S.C = K.C
 
@@ -292,12 +293,12 @@ def test_fence(env: Env):
     tell(p, 'run: git log --oneline')
     check(answered(sid, 'start'), 'git log runs', state(sid))
     p.stdin.close()
-    wt, other = R.SLOTS_DIR / 'take-F1', env.repo.parent / 'other'
+    wt, other = state_m.SLOTS_DIR / 'take-F1', env.repo.parent / 'other'
     git(env.repo, 'worktree', 'add', '-q', '-b', 'task/F1', str(wt))
     git(env.repo, 'init', '-q', str(other))
 
     def fence(tool, **inp):
-        return CH.fence(tool, inp, env.repo, env.repo, R.SLOTS_DIR, K.C.notes(), True)
+        return CH.fence(tool, inp, env.repo, env.repo, state_m.SLOTS_DIR, K.C.notes(), True)
     eq(fence('Bash', command=f'cd {wt.as_posix()} && git commit -m "x"'), None, 'a commit in a take worktree runs')
     check(fence('Bash', command=f'git -C {wt.as_posix()} push'), 'a push there does not')
     eq(fence('Bash', command=f'git -C {other.as_posix()} push'), None, 'another repository is not fenced')
@@ -308,11 +309,11 @@ def test_fence(env: Env):
     eq(fence('Edit', file_path='runner.local.toml'), None, 'but one git ignores')
     eq(fence('Write', file_path=str(K.C.notes('x.html'))), None, 'and the notes')
     eq(fence('Write', file_path=str(wt / 'a.txt')), None, 'and a take worktree')
-    check(fence('Write', file_path=str(R.SLOTS_DIR / 's1' / 'a.txt')), 'not a slot\'s')
+    check(fence('Write', file_path=str(state_m.SLOTS_DIR / 's1' / 'a.txt')), 'not a slot\'s')
     out = io.StringIO()
     ev = json.dumps({'tool_name': 'Bash', 'tool_input': {'command': 'git push'}, 'cwd': str(env.repo)})
     with mock.patch.object(sys, 'stdin', io.StringIO(ev)), contextlib.redirect_stdout(out):
-        eq(tools.fence_hook([str(env.repo), str(R.SLOTS_DIR), str(K.C.notes()), '1', 'control']), 0, 'the hook, with no AGENT_RUNNER')
+        eq(tools.fence_hook([str(env.repo), str(state_m.SLOTS_DIR), str(K.C.notes()), '1', 'control']), 0, 'the hook, with no AGENT_RUNNER')
     has(out.getvalue(), 'deny', 'denies')
 
 

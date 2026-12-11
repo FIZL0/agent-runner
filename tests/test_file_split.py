@@ -16,7 +16,8 @@ from unittest import mock
 from _check import check, eq, git, report
 
 from agent_runner import plan_split
-from agent_runner import config as CF, file_split as F, loop, plan as P, runner as R, status  # noqa: E402
+from agent_runner import config as CF, file_split as F, loop, plan as P, status  # noqa: E402
+from agent_runner import sched as sched_m, state as state_m
 from agent_runner import config_settings as CFS
 
 CF.FIXED['merge_ahead'] = False
@@ -35,7 +36,7 @@ def project(tmp: Path, lines: list[str], files: dict | None = None, toml: str = 
         (repo / f).write_text(text, encoding='utf-8')
     git(repo, 'add', '-A')
     git(repo, 'commit', '-qm', 'start')
-    R.init(repo)
+    state_m.init(repo)
     return repo
 
 
@@ -45,7 +46,7 @@ def on(f: str, n: int = 4) -> list[str]:
 
 def go(tried=(), slot: str = 'T1', files=None) -> str:
     """A free slot's look while `slot`'s task runs in slot 1."""
-    t = {t[0]: t for t in R.tasks('main')}.get(slot) or (slot, 'Next', set(files or ()), set())
+    t = {t[0]: t for t in sched_m.tasks('main')}.get(slot) or (slot, 'Next', set(files or ()), set())
     return F.queue_file_split({1: t}, set(tried), 'main', force=True)
 
 
@@ -63,15 +64,15 @@ def test_trigger(tmp: Path):
     check('no behaviour change' in l and "narrow the open tasks' files" in l, 'what it asks', l)
     eq(P.fields(l)['files'], ['src/a.py', 'tests/test_a.py'], 'it names the file and its test')
     check(P.alone(l), 'the run reads it as alone')
-    eq(plan_split.too_big('C1', R.C, repo / 'plan/TODO.md'), '', 'not over [run] task_size')
+    eq(plan_split.too_big('C1', state_m.C, repo / 'plan/TODO.md'), '', 'not over [run] task_size')
     eq(git(repo, 'status', '--porcelain'), '', 'committed')
     eq(git(repo, 'log', '-1', '--format=%s'), 'Plan: C1, split src/a.py', 'as a plan commit')
-    check('queued C1 to split src/a.py: 3 ready tasks wait for it (T2, T3, T4)' in R.C.notes('run.log').read_text(),
+    check('queued C1 to split src/a.py: 3 ready tasks wait for it (T2, T3, T4)' in state_m.C.notes('run.log').read_text(),
           'the run log says it')
-    ev = json.loads(R.C.notes('events.jsonl').read_text().splitlines()[-1])
+    ev = json.loads(state_m.C.notes('events.jsonl').read_text().splitlines()[-1])
     check(ev['kind'] in status.LATELY, 'status lists it')
     eq(status.since_event(ev, {})[1:], ('C1', 'queued C1 to split src/a.py: 3 ready tasks wait for it'), 'and says it')
-    eq(R.pick({}, set(), 'main')[0], 'C1', 'it goes first once nothing runs')
+    eq(sched_m.pick({}, set(), 'main')[0], 'C1', 'it goes first once nothing runs')
 
 
 def test_no_trigger(tmp: Path):
@@ -157,12 +158,12 @@ def test_kinds(tmp: Path):
 def test_switch(tmp: Path):
     print('[run] split_files: on by default, off queues none')
     repo = project(tmp, on('src/a.py'))
-    eq(R.C.run['split_files'], True, 'on by default')
+    eq(state_m.C.run['split_files'], True, 'on by default')
     eq(CFS.setting_type('run', 'split_files'), 'switch', 'a switch')
     (repo / 'runner.toml').write_text('[run]\nsplit_files = false\n')
-    with mock.patch.dict(R.C.run, split_files=CF.Config(repo).run['split_files']):
+    with mock.patch.dict(state_m.C.run, split_files=CF.Config(repo).run['split_files']):
         eq(go(), '', 'off')
-    eq(R.open_tasks('main'), {'T1', 'T2', 'T3', 'T4'}, 'nothing filed')
+    eq(sched_m.open_tasks('main'), {'T1', 'T2', 'T3', 'T4'}, 'nothing filed')
     (repo / 'runner.toml').write_text('[run]\nsplit_files = "no"\n')
     try:
         CF.Config(repo)
@@ -175,12 +176,12 @@ def test_fill(tmp: Path):
     print('the run asks when its free slot has no task, and looks at most once a minute')
     project(tmp, on('src/a.py'))
     run = loop.Run(mock.Mock(), 2, False, 'main', '', 30, 20, 5)
-    run.procs, run.running = {1: mock.Mock()}, {1: {t[0]: t for t in R.tasks('main')}['T1']}
+    run.procs, run.running = {1: mock.Mock()}, {1: {t[0]: t for t in sched_m.tasks('main')}['T1']}
     F.LOOKED[0] = 0.0
     with mock.patch.object(loop, 'capped', lambda *_: None), mock.patch.object(loop, 'api_down', lambda *_: False), \
             mock.patch.object(loop, 'low_disk', lambda *_: False):
         run.fill(2)
-        splits = [t for t in R.open_tasks('main') if t.startswith('C')]
+        splits = [t for t in sched_m.open_tasks('main') if t.startswith('C')]
         eq(splits, ['C1'], 'queued from fill')
         with mock.patch.object(F.sched, 'held', side_effect=AssertionError):
             eq(F.queue_file_split(run.running, set(), 'main'), '', 'the next look waits')

@@ -15,7 +15,7 @@ from pathlib import Path
 
 from _check import ROOT, check, eq, git, report
 
-from agent_runner import runner as R  # noqa: E402
+from agent_runner import state as state_m  # noqa: E402
 from agent_runner import join as J  # noqa: E402
 from agent_runner import merge as M  # noqa: E402
 
@@ -80,7 +80,7 @@ def test_config():
 def test_two_branches(tmp: Path):
     print('two branches add to Unreleased: both entries stay, once')
     repo = make_repo(tmp / 'a')
-    R.init(repo)
+    state_m.init(repo)
     branch(repo, 'task/A', lambda t: add_entry(t, '- Added: entry A (A1).'))
     branch(repo, 'task/B', lambda t: add_entry(t, '- Added: entry B (B1).'))
     check(merge(repo, 'task/A') == [], 'the first merges clean')
@@ -97,7 +97,7 @@ def test_two_branches(tmp: Path):
 def test_before_release(tmp: Path):
     print('an entry written before a release merges under Unreleased, not the released version')
     repo = make_repo(tmp / 'b')
-    R.init(repo)
+    state_m.init(repo)
     branch(repo, 'task/A', lambda t: add_entry(t, '- Added: entry A (A1).'))
     # main releases meanwhile: the Unreleased entries move under a new version
     git(repo, 'checkout', '-q', 'main')
@@ -117,7 +117,7 @@ def test_before_release(tmp: Path):
 def test_main_into_branch(tmp: Path):
     print('the other way: main, which released, merged into the task branch')
     repo = make_repo(tmp / 'c')
-    R.init(repo)
+    state_m.init(repo)
     branch(repo, 'task/A', lambda t: add_entry(t, '- Added: entry A (A1).'))
     p = repo / 'CHANGELOG.md'
     p.write_text(p.read_text(encoding='utf-8').replace(

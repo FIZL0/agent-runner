@@ -14,7 +14,7 @@ from pathlib import Path
 
 from _check import check, eq, git, has, report, run
 
-from agent_runner import runner as R  # noqa: E402
+from agent_runner import brief as brief_m, state as state_m  # noqa: E402
 from agent_runner import setup as S  # noqa: E402
 
 
@@ -30,8 +30,8 @@ def test_brief():
         git(root, 'commit', '-qm', 'start')
         env = {**os.environ, 'AGENT_RUNNER_REPO': str(root)}
         check(run(root, 'plan', 'add', 'F', 'a check | files: a.py', env=env).returncode == 0, 'added F1')
-        R.init(root)
-        p = R.prompt_for('F1', 1, 1, root, 'main')
+        state_m.init(root)
+        p = brief_m.prompt_for('F1', 1, 1, root, 'main')
         has(p, r'~/\.claude/ACCESS\.md if it exists \(this machine', 'names ACCESS.md as the machine logins')
         has(p, r'`## Tools` section of the repo\'s CLAUDE\.md', 'names CLAUDE.md\'s ## Tools section')
         has(p, r'physical device, a judgment call', 'and what still goes to a person')

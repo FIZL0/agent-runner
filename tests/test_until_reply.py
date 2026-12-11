@@ -12,7 +12,8 @@ from pathlib import Path
 
 from _check import check, eq, git, has, report
 
-from agent_runner import plan as P, runner as R, until as U, until_reply as UR, until_watch as W  # noqa: E402
+from agent_runner import plan as P, until as U, until_reply as UR, until_watch as W  # noqa: E402
+from agent_runner import state as state_m
 from agent_runner import land, state as S  # noqa: E402
 
 PLAN = '''# TODO
@@ -108,7 +109,7 @@ def test_cannot():
 def main() -> int:
     tmp = Path(tempfile.mkdtemp())
     repo = make_repo(tmp)
-    R.init(repo)
+    state_m.init(repo)
     UR.gh = fake_gh
     UR.push = lambda line, c=None: PUSHED.append(line)
     return report([test_read, lambda: test_reply(repo), test_merge, test_cannot])

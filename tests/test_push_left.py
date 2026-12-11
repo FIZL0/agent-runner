@@ -11,7 +11,8 @@ from pathlib import Path
 
 from _check import check, eq, git, report
 
-from agent_runner import config as CF, runner as R  # noqa: E402
+from agent_runner import config as CF  # noqa: E402
+from agent_runner import state as state_m
 from agent_runner.push_left import push_left, unpushed, unpushed_line  # noqa: E402
 
 
@@ -28,7 +29,7 @@ def make(tmp: Path, test: str = 'true') -> tuple[Path, Path, Path]:
     git(repo, 'push', '-q', '-u', 'origin', 'main')
     git(tmp, 'clone', '-q', str(bare), str(other))
     CF._cfg.cache_clear()
-    R.init(repo)
+    state_m.init(repo)
     return repo, bare, other
 
 

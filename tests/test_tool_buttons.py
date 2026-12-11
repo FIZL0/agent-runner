@@ -18,7 +18,8 @@ from pathlib import Path
 from _check import check, eq, git, report
 
 os.environ['AGENT_RUNNER_KEYRING'] = 'off'
-from agent_runner import config as CF, devices as D, plat, runner as R, shared_tools as T, tool_buttons as B, web as W  # noqa: E402
+from agent_runner import config as CF, devices as D, plat, shared_tools as T, tool_buttons as B, web as W  # noqa: E402
+from agent_runner import state as state_m
 from agent_runner import config_settings as CFS
 
 BASE = '[run]\ntest = "true"\nmin_free_gb = 0\nremote = false\n'
@@ -247,7 +248,7 @@ def main() -> int:
         (repo / 'runner.toml').write_text(BASE, encoding='utf-8')
         git(repo, 'add', '-A')
         git(repo, 'commit', '-qm', 'start')
-        R.init(repo)
+        state_m.init(repo)
         return report([test_config, test_run, test_secret, test_timeout, test_once, test_busy, lambda: test_device(tmp), test_rules])
 
 
