@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: a Needs you card opens with Why it waits already expanded (F751)
 - Added: the branch's main-has-moved notice is drawn with its three bring-in buttons and says 'branch' (F738)
 - Changed: nine small test suites use the real modules, not runner's R.X (C96)
 - Fixed: the run page's Approve on a pitch approves only the changes its card showed, not ones that landed after the page was drawn (B1107)
