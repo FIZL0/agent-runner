@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a concept page whose script sets its pictures' names shows them in the run page's copy (B1084)
 - Fixed: stop --force names the running tasks it cut even when the run hung before writing its state (T56)
 - Changed: a control chat's question comes only from the option-tasks file it writes; a DECIDE line in its reply alone no longer makes a card or Needs you item (B1076)
 - Changed: T55 the live opentennis K27 card check could not be run on this machine (no K27 there) (T55)
