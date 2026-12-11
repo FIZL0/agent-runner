@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: T60 status's Claude login line crashed after the usage watching split; added shots of the chat's minimized Tasks chip (T60)
+- Added: T60 screenshots of the chat's minimized Tasks chip at 390 and 1280 (T60)
 - Changed: none (C99 not done) (C99)
 - Changed: with approve on, one approval entry per task (parts and after: chains join it), shown as soon as it lands (F733)
 - Changed: T65 F708's live resume check is left on the try-by-hand list (T65)
