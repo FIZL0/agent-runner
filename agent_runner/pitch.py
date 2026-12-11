@@ -104,6 +104,8 @@ def part_problem(tid: str, c=None) -> str:
     """Why `tid`'s part of the pitch is not ready; '' when it is."""
     d = part(tid, c)
     gone = [k for k in PARTS if not str(d.get(k) or '').strip()]
+    if not gone and len(str(d.get('title') or '').strip()) > TITLE_MAX:  # F734
+        return f'{part_file(tid, c)}: its "title" is over {TITLE_MAX} characters'
     return f'{part_file(tid, c)} needs {", ".join(gone)}' if gone else ''
 
 
@@ -256,11 +258,12 @@ def changes_of(pid: str, d: dict | None = None, state: str = '') -> list[dict]:
 
 def ask_of(pid: str, d: dict) -> str:
     xs = changes_of(pid, d, 'waiting')
-    said = f'Approve {len(xs)} change{"s" * (len(xs) != 1)} to push: ' + '; '.join(x['title'][:80] for x in xs)
+    said = f'Approve {len(xs)} change{"s" * (len(xs) != 1)} to push: ' + '; '.join(short_title(x) for x in xs)
     held = [p for p in dict.fromkeys(x['pitch'] for x in d['changes'] if x['state'] == 'approved')
             if any(b['pitch'] == pid for b in target(d, p)[1])]
     if held:
-        said += f' ({", ".join(held)} is approved and waits for this one)'
+        names = [short_title(changes_of(p, d, 'approved')[0]) for p in held]  # F734: titles, not pitch ids
+        said += f' ({", ".join(names)} {"is" if len(names) == 1 else "are"} approved and wait{"s" * (len(names) == 1)} for this one)'
     return said + ''.join(f'. {x["id"]} could not be undone: {x["err"]}' for x in xs if x['err'])
 
 
@@ -271,7 +274,7 @@ def rows(c=None) -> list[tuple]:
     try:
         d = read(c)
         return [(LABEL, p['id'], '', ask_of(p['id'], d), p['url'],
-                 '; '.join(x['title'] for x in changes_of(p['id'], d, 'waiting')), False,
+                 '; '.join(short_title(x) for x in changes_of(p['id'], d, 'waiting')), False,
                  dt.datetime.fromtimestamp(p['at']).strftime('%Y-%m-%d %H:%M')) for p in open_pitches(d)]
     except (OSError, ValueError, KeyError):
         return []
@@ -372,9 +375,9 @@ def page_html(pid: str, d: dict, project: str = '') -> str:
         pair = _shown(say.get('before'), 'Before') + _shown(say.get('after'), 'After')
         where = held_after(d, x) or {'waiting': 'waits for your answer', 'approved': 'approved',
                                      'pushed': 'pushed', 'undoing': 'being undone', 'undone': 'undone'}.get(x['state'], '')
-        cards.append(f'<article><h2>{_rich(x["title"])}</h2><p class="m">{html.escape(x["id"])} · {where}</p>{body}'
+        cards.append(f'<article><h2>{_rich(short_title(x))}</h2><p class="m">{html.escape(x["id"])} · {where}</p>{body}'
                      + (f'<div class="pair">{pair}</div>' if pair else '')
-                     + R.diff_html(x) + R.asked_html(x['key'])  # F444: the Review page
+                     + R.files_diff_html(x) + R.asked_html(x['key'])  # F734: one fold per file  # F444: the Review page
                      + (_answers(pid, x, cmd) if x['state'] == 'waiting' else '') + '</article>')
         files.append(f'<p>{html.escape(x["id"])}</p><ul>'
                      + ''.join(f'<li><code>{html.escape(f)}</code></li>' for f in x['files']) + '</ul>')
@@ -385,7 +388,7 @@ def page_html(pid: str, d: dict, project: str = '') -> str:
     wait = [x for x in xs if x['state'] == 'waiting']
     every = (f'<article><h3>Approve all</h3><p><code>{html.escape(cmd)} pitch approve {pid} '
              + ' '.join(html.escape(x['key']) for x in wait) + '</code></p></article>') if wait else ''
-    return (f'<title>{html.escape(project)} {pid}</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n'
+    return (f'<title>{html.escape(project)} review: {html.escape(short_title(xs[0]) if xs else "")}</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n'
             f'{STYLE}{R.REVIEW_STYLE}<div class="wrap"><div><h1>{n} change{"s" * (n != 1)} ready to push</h1>'
             f'<p class="m">They are merged and tested here, and not pushed. Approve them, or say Not this to all or '
             f'one of them, under Needs you. Read each one\'s diff, ask about it, or ask for a better way. They go up '
