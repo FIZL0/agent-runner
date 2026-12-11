@@ -93,4 +93,13 @@ with tempfile.TemporaryDirectory() as d:
     o('merge', '-q', '--no-edit', 'lane/beta')
     eq(land.land_linked('lane/beta', [str(other)], root / 'plan' / 'TODO.md'), [], 'landed there already: nothing')
 
+# B1106: a lane branch made before a task was added to the main plan: picking on lane/NAME still sees it
+MAIN = ['# Plan', '', '## Now', '', '- [ ] **F2** beta work | lane: beta', '- [ ] **F9** later beta | lane: beta']
+OLD = ['# Plan', '', '## Now', '', '- [ ] **F2** beta work | lane: beta']
+state.plan_text = lambda branch: MAIN if branch == 'main' else OLD
+state.default_branch = lambda: 'main'
+S.plan_text = getattr(S, 'lane_plan_text', lambda branch: state.plan_text(branch))  # before B1106: the branch's own plan
+eq('F9' in S.open_tasks('lane/beta'), True, 'a task added to the main plan after the lane branch was made is picked there')
+eq(S.off_lane('lane/beta'), {}, 'its queue is the main plan\'s lane tasks')
+
 sys.exit(1 if fails else 0)
