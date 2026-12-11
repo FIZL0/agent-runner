@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merges no longer wait for a busy release, a red main, another conflict fix or a due restart ([run] merge_queue, on by default; false keeps the old waits for one release); a merge queue driver tests several finished tasks at once and lands them in order (F767d)
 - Added: hosts scan [SSH_HOST] finds projects on another machine over ssh, daily for known hosts; a ~ path in hosts add is the remote home (F770)
 - Added: screenshots of a Tools card whose web page is in use, started outside the runner (F762's check) (T92)
 ## 0.125.0 (2026-12-11)
