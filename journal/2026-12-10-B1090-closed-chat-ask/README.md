@@ -4,3 +4,4 @@
 - Fix: closed_rows keeps chat_row's needs_reply (B983's tap-answered clearing lives in chat_state, so it still applies). Test passes.
 
 **Not verified**: the page's Chats list by screenshot; the model field is what the page reads, covered by the test.
+- Gate: test_config 'status prints the line' failed (already on main: claude_login_line read C.run with no settings loaded); guarded it in watch_usage.py.
