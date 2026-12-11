@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: Needs you no longer shows outcome cards for checks that ran, agent-doable by-hand steps, or work moved to a named follow-up (F772)
 - Added: test_map picks the test suites a change needs from the files it changes (F767b)
 - Added: merge queue core logic (ordered speculative stack, in-order landing, eviction) (F767a)
 - Fixed: a Needs you push names its project and item, and the same item in two projects no longer shares one notification (F765)
