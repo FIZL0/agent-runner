@@ -170,6 +170,8 @@ def test_long_gate(tmp: Path) -> None:
         r, took = it.stop('--force')
         check(r.returncode == 0 and r.stdout.startswith('run stopped') and took < SOON, 'run stopped', (r, took))
         check('did not stop by itself' not in r.stdout, 'by itself', r.stdout)
+        check('T2 stays queued and starts again on the next run' in r.stdout and 'plan cancel T2 --yes' in r.stdout,
+              'T56: it says the running task it cut stays queued, and how to hold it', r.stdout)
         it.stopped(p, gate, agent)
         check(until((tmp / 'hooked').exists, 10), 'on_exit runs')
         left = json.loads(it.notes('on_exit.json').read_text())
@@ -205,11 +207,11 @@ def test_hung(tmp: Path) -> None:
         reaper = threading.Thread(target=p.wait, daemon=True)
         reaper.start()
         r, took = it.stop('--force')
-        # T72: the last line is 'run stopped', or 'run stopped: T2 stays queued…' when STATE already had T2 on its slot
-        # (a race with the run's STATE write under load); the command first waits BEGIN for the run, then TERM per signal
+        # T56: stop --force names the cut task even when STATE lags, so the last line is 'run stopped: T2 stays queued…'
+        # T72: the command first waits BEGIN for the run, then TERM per signal
         last = r.stdout.strip().splitlines()[-1] if r.stdout.strip() else ''
-        check(r.returncode == 0 and 'did not stop by itself' in r.stdout and last.startswith('run stopped')
-              and took < SOON + stop_now.BEGIN + 2 * stop_now.TERM, 'ended, and said so', (r, took))
+        check(r.returncode == 0 and 'did not stop by itself' in r.stdout and last.startswith('run stopped: T2 stays queued')
+              and took < SOON + stop_now.BEGIN + 2 * stop_now.TERM, 'ended, and said so (T56: with the cut task kept queued)', (r, took))
         it.stopped(p, gate, agent)
         it.goes_on()
     finally:

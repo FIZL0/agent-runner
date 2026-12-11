@@ -39,4 +39,20 @@ check(out.count('src="data:image/png;base64,') == 4, 'two data:image/png images'
 check('src="https://x.test/c.png"' in out, 'remote src kept', out)
 check('src="missing.png"' in out, 'missing file kept as it was', out)
 check(url == '/concept/K1', 'local page answer', url)
+
+# B1084: a page whose script builds its pictures' names ('name-size.png', as opentennis K32) gets them too
+k = tmp / 'k32'
+(k / 'img').mkdir(parents=True)
+(k / 'court-640.png').write_bytes(PNG)
+(k / 'img' / 'ball-320.png').write_bytes(PNG)
+(k / 'page.html').write_text(
+    '<img data-b="court"><img data-b="ball"><script>for (const i of document.querySelectorAll("img[data-b]"))'
+    ' i.src = (i.dataset.b === "ball" ? "img/" : "") + i.dataset.b + "-" + (i.dataset.b === "ball" ? 320 : 640) + ".png";'
+    '</script>', encoding='utf-8')
+out2 = PC.inline_images(k / 'page.html').decode('utf-8')
+check('"court-640.png": "data:image/png;base64,' in out2, 'a sibling picture the script names is in the copy', out2[:400])
+check('"img/ball-320.png": "data:image/png;base64,' in out2, 'and one in a folder the page names', out2[:400])
+check(out2.index('<script') < out2.index('<img'), 'the map comes before the page script runs', out2[:300])
+plain = PC.inline_images(src).decode('utf-8')
+check('__pageImages' not in plain, 'a page with only literal src gets no map', plain[:300])
 sys.exit(1 if FAILED else 0)

@@ -290,7 +290,27 @@ def cut_line(tids) -> str:
 def _running_now() -> list[str]:
     """The tasks the run's STATE says slots are on."""
     from agent_runner import cancel
-    return [str(t) for t in (cancel._state(S.C).get('running') or {}).values() if t]
+    got = [str(t) for t in (cancel._state(S.C).get('running') or {}).values() if t]
+    return got or _live_slots()
+
+
+def _live_slots() -> list[str]:
+    """T56: STATE lags (a run that hangs before writing it): the tasks of slots whose session is alive, by branch."""
+    import re
+    out = []
+    for m in sorted(S.C.notes('x').parent.glob('slot*.live')):
+        hit = re.fullmatch(r'slot(\d+)', m.stem)
+        try:
+            pid = int(m.read_text(encoding='utf-8').split()[0])
+        except (OSError, ValueError, IndexError):
+            pid = 0
+        if not hit or not (pid and plat.alive(pid)):
+            continue
+        r = sp.run(['git', 'branch', '--show-current'], cwd=S.SLOTS_DIR / f's{hit[1]}', capture_output=True, text=True)
+        tid = r.stdout.strip().removeprefix('task/') if r.returncode == 0 else ''
+        if tid and r.stdout.strip().startswith('task/'):
+            out.append(tid)
+    return out
 
 
 def kill(rec: dict, sig) -> None:
