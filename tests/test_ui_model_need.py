@@ -407,6 +407,8 @@ def test_edits_held_f697(tmp: Path) -> None:
         check(edits_held.held('T9', 'main has edits', 0, now=10**6), 'ask file written')
     rows = [r for r in U.needs_rows([], NOW)[0] if r['id'] == 'T9']
     eq(len(rows), 1, 'one Needs you row')
+    d = rows[0]['detail']  # T50: the page reads detail.steps; a bare string emptied the whole Needs you list
+    check(isinstance(d, dict) and isinstance(d.get('steps'), list), 'its detail has a steps list', d)
     edits_held.forget('T9')
     check(not asks.ask_file('T9').exists(), 'forget clears it')
 

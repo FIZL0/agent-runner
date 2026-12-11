@@ -5,6 +5,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Changed: seven test suites use the defining modules instead of runner's re-exports (C98)
+- Fixed: a merge held by the main checkout's edits shows as a card under Needs you (it emptied the list), and the run page loads again (watch_usage had no config) (T50)
 ## 0.119.0 (2026-12-11)
 
 - Fixed: run status no longer crashes on the login line after the usage split; the Tailscale note under Devices checked at phone and desk widths (T59)
