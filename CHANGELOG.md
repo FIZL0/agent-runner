@@ -4,6 +4,11 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: T62 checked the daily main clean-up for real on opentennis on ryha (freed 5.3 GB) (T62)
+- Changed: checked on a live run that the agent that pauses the run is never frozen by it (B1054) (T53)
+- Changed: checked the Work page layout on the lab's busy example at five widths (T52)
+- Fixed: T51 checked that the session frame's swap into the history does not shift (600 and 1280 wide) (T51)
+- Fixed: run status no longer crashes reading the Claude login; checked an old chat re-opened on the run page stays still at phone size (T49)
 - Changed: with an external plan, `[plan] journal` may be relative to the plan clone (or use `~`), and briefs print it from there, so journal/ can live in the plan repo (T97)
 - Fixed: the off-project run page no longer errors on the Claude login line (config not shared into watch_usage) (T57)
 - Fixed: a release and a finished task fixed ahead in the same files no longer wait for each other for ever (B1088)
