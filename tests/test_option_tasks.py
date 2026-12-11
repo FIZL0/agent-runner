@@ -78,4 +78,63 @@ added = []
 check(O.queue('Demo: drop or keep the old sign-in screen? [Yes / No]', 'Yes', r4, added.append, item='F88') == [['F', 'keep']],
       'after the stamp, wholly other shown wording still queues by the item id')
 check(O.counts('Other question?', r4, item='F1') == {}, "another item's file is not found by its wording")
+
+
+def answered_chat_card_b1098() -> None:
+    """B1098: a chat's option-tasks question (its Needs you card, never filed as a plan item) still queues its option
+    an hour later, after other items settled (`asks.drop_option_tasks`); answered with a button or typed words, it is
+    settled and gone from Needs you."""
+    import json
+    import os
+    import time
+    from contextlib import ExitStack
+    from unittest import mock
+
+    from test_chat_question import done_tool, say, you
+    from test_chat_question_need import World, home
+    from _check import eq
+    from _ui_model import in_tmp
+    from agent_runner import asks, plan, state as S, ui_model_chat as UC
+
+    def go(tmp: Path) -> None:
+        with ExitStack() as env:
+            w = World(tmp, env)
+            w.clear()
+            d = S.C.notes(O.DIR, 'x').parent
+            d.mkdir(parents=True, exist_ok=True)
+            q = 'Should the runner merge research text edits without asking?'
+            data = {'question': q, 'options': {'Yes, queue it (recommended)': [['F', 'merge research text edits']],
+                                               'No, keep holding': []}}
+            f = d / 'research-docs.json'
+            f.write_text(json.dumps(data), encoding='utf-8')
+            wr = {'type': 'assistant', 'uuid': 'u7', 'message': {'role': 'assistant', 'content': [
+                {'type': 'tool_use', 'id': 'tw', 'name': 'Write', 'input': {'file_path': str(f), 'content': json.dumps(data)}}]}}
+            w.add(you('why was that held?'), wr, done_tool(), say('I put that choice under Needs you.', 'u8'))
+            eq([r['question'] for r in home(w)], [q], 'the chat question is a Needs you card')
+            old = time.time() - 3600
+            os.utime(f, (old, old))  # asked an hour ago
+            asks.clear_ask('B1')  # another item settles meanwhile
+            check(f.exists(), "its stored tasks stay while the chat's question waits")
+            added: list = []
+            real = plan.main
+            with mock.patch.object(plan, 'main', lambda a: added.append(a[1:]) or print('added F9') or 0
+                                   if a[:1] == ['add'] else real(a)):
+                r = UC.option_queue('c6', q, 'Yes, queue it')
+            eq((r['ok'], added), (True, [['F', 'merge research text edits']]), 'the button queues its task')
+            eq(home(w), [], 'answered with the button: settled, gone from Needs you')
+            q2 = 'Should the runner also merge changelog edits?'
+            data2 = {'question': q2, 'options': {'Yes': [['F', 'changelog']], 'No': []}}
+            f2 = d / 'changelog.json'
+            f2.write_text(json.dumps(data2), encoding='utf-8')
+            wr2 = {**wr, 'uuid': 'u9', 'message': {'role': 'assistant', 'content': [
+                {'type': 'tool_use', 'id': 'tw2', 'name': 'Write', 'input': {'file_path': str(f2), 'content': json.dumps(data2)}}]}}
+            later = time.strftime('%Y-%m-%dT%H:%M:%S.000Z', time.gmtime(time.time() + 60))  # after the tap's queued line
+            w.add(*({**x, 'timestamp': later} for x in (you('and the changelog?'), wr2, done_tool(), say('That one is under Needs you too.', 'u10'))))
+            eq([r['question'] for r in home(w)], [q2], 'a second question is a card')
+            w.add(you('yes, but only for docs/'))  # 'Answer in your words' sends this to the chat
+            eq(home(w), [], 'answered in typed words: settled, gone from Needs you')
+    in_tmp(go)()
+
+
+answered_chat_card_b1098()
 raise SystemExit(1 if FAILED else 0)
