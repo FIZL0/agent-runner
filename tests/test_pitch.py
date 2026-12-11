@@ -362,6 +362,7 @@ def test_titles(tmp: Path):
     has(page, r'<h2>Faster send</h2>', 'the entry is named by its short title')
     check('pitch1</title>' not in page and 'review: Faster send</title>' in page, 'the page title has no pitch id', page[:200])
     has(page, r'<summary>net/send.py \(', 'the diff is folded per file')
+    has(page, r'article\{[^}]*grid-template-columns:minmax\(0,1fr\)', 'T82: an opened wide diff scrolls in its box, not the page')
     has(pitch.rows()[0][3], r'to push: Faster send$', 'Needs you says the short title')
     eq(pitch.short_title({'title': 'y' * 80}), 'y' * 59 + '…', 'a long task title is cut to 60')
 

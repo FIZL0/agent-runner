@@ -334,7 +334,8 @@ body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,sa
 .wrap{max-width:680px;margin:0 auto;padding-block:20px 60px;padding-left:max(16px,env(safe-area-inset-left,0px));
 padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:18px}
 h1{font-size:1.35rem;margin:0}h2{font-size:1.1rem;margin:0}p{margin:0}.m{color:var(--muted)}
-article{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:10px;min-width:0}
+article{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:10px;min-width:0;
+grid-template-columns:minmax(0,1fr)}
 h3{font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 2px;font-weight:600}
 code{font-family:ui-monospace,monospace;font-size:.85em;overflow-wrap:anywhere}
 .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px}
