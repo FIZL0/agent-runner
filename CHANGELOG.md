@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the Try these by hand card shows device headings as headings, not numbered steps (F749)
 - Added: test_map picks the test suites a change needs from the files it changes (F767b)
 - Added: merge queue core logic (ordered speculative stack, in-order landing, eviction) (F767a)
 - Fixed: a Needs you push names its project and item, and the same item in two projects no longer shares one notification (F765)
