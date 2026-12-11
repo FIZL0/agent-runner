@@ -16,6 +16,21 @@ from agent_runner import no_commits, plan as P, plansync, pr, pr_rows, row_hold,
 from agent_runner.state import (alarm, C, commit_plan, edited, FETCHED, git, log, MERGE, note, plan_rel, plan_text,
     queued, ROOT, SLOTS_DIR)
 from agent_runner.state import EV_LEFT
+from agent_runner import state as _state
+
+
+def lane_plan_text(branch: str) -> list[str]:
+    """B1106: the plan picking reads for `branch`. A lane's queue lives in the main plan: a lane branch made
+    earlier lacks tasks added to the main plan since, so a run on lane/NAME reads the main branch's plan."""
+    if lanes.name_of(branch):
+        try:
+            branch = _state.default_branch()
+        except SystemExit:
+            pass
+    return _state.plan_text(branch)
+
+
+plan_text = lane_plan_text  # noqa: F811  (B1106: every pick below reads the lane queue from the main plan)
 
 
 # --- a wrong [run] agent (B764c) -------------------------------------------------
