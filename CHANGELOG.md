@@ -19,6 +19,9 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: T60 screenshots of the chat's minimized Tasks chip at 390 and 1280 (T60)
 - Changed: none (C99 not done) (C99)
 - Changed: with approve on, one approval entry per task (parts and after: chains join it), shown as soon as it lands (F733)
+
+## 0.118.0 (2026-12-11)
+
 - Changed: T65 F708's live resume check is left on the try-by-hand list (T65)
 - Changed: checked All projects' + Task and Snooze on a live Runner Home (T64)
 - Changed: checked the keys look of an open chat on a wide screen by eye (T63)
