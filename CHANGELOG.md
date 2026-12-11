@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a headless browser check that Approve on a live pitch pushes only the changes the page showed (B1107) (T89)
 ## 0.123.0 (2026-12-11)
 
 - Added: test_map picks the test suites a change needs from the files it changes (F767b)
