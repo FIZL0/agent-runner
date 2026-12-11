@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: Work tab on a phone lists Up next with the other sections, and each chip scrolls to its section (B1091)
 - Fixed: T62 checked the daily main clean-up for real on opentennis on ryha (freed 5.3 GB) (T62)
 - Changed: checked on a live run that the agent that pauses the run is never frozen by it (B1054) (T53)
 - Changed: checked the Work page layout on the lab's busy example at five widths (T52)
