@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: outcome cards show a short summary and render the task's report (bold, bullets, paragraphs) in their details (B1086)
 - Changed: checked that the by-hand card's device headings render as numbered steps (fix filed as F749) (T83)
 - Fixed: the Tools terminal test no longer fails under load: it waits for ttyd's handshake before typing (B1100)
 - Fixed: 'upgrade' no longer says 'already the latest' while the run is behind main's merged code; the run restarts on it (B1101)
