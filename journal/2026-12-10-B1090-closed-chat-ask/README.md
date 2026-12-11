@@ -5,3 +5,4 @@
 
 **Not verified**: the page's Chats list by screenshot; the model field is what the page reads, covered by the test.
 - Gate: test_config 'status prints the line' failed (already on main: claude_login_line read C.run with no settings loaded); guarded it in watch_usage.py.
+- That first guard (return '' when C is None) broke test_no_claude/watch/web_home; real cause: watch_usage bound state.C at import (None). Now reads state.C when called.
