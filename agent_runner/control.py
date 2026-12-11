@@ -65,15 +65,10 @@ def control_brief(harness: bool = False) -> str:
     return out if len(out) < BRIEF_MAX else voice.brief_fit(core, cmd, C, inline=False)
 
 
-OPTION_PLACE = '`.runner/option-tasks/` of the main checkout'
-
-
-def option_tasks_place(core: str, notes: Path) -> str:
-    """B1093: the brief's option-tasks folder as this run keeps it (`[run] notes`, e.g. opentennis's
-    context/notes), not the default `.runner/`, which a project with its own notes never reads; a question about
-    another project goes there too, so it shows under this run's Needs you."""
+def option_tasks_place(core: str, notes: Path, place: str = '`.runner/option-tasks/` of the main checkout') -> str:
+    """B1093: the brief's option-tasks folder as this run keeps it (`[run] notes`), and other projects' too."""
     where = f'`{notes.as_posix()}/option-tasks/`'
-    return core.replace(OPTION_PLACE, where + ' here, even for another project')
+    return core.replace(place, where + ' here, even for another project')
 
 
 def bare_commands(core: str, cmd: str) -> str:
