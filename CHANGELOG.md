@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.121.0 (2026-12-11)
+
 - Fixed: run status no longer crashes when no config is loaded (B1082)
 - Changed: rapid mode skips the tests at done (done_test or affected_tests set by hand still win); every merge still runs the test gate (F743)
 - Fixed: under Devices, another device's projects in the drawer can be picked: each opens on that device's Home (B1089)
