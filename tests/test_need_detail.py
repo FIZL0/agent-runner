@@ -43,5 +43,22 @@ def test_no_guessing(tmp: Path) -> None:
         eq(any('Tap Allow' in x for x in d['lead']), True, f'{label}: the would-be step is in the lead')
 
 
+def test_hand_groups(tmp: Path) -> None:
+    """F749: the by-hand card's device headings come as groups, never among the numbered steps."""
+    fake_run(tmp)
+    from agent_runner import outcome
+    card = {'summary': '2 checks', 'said': '', 'idea': '', 'options': [],
+            'checks': ['Phone:', 'Open the app', 'Anywhere:', 'Read the page'],
+            'groups': [{'heading': 'Phone', 'checks': ['Open the app']}, {'heading': 'Anywhere', 'checks': ['Read the page']}]}
+    old = outcome.card, outcome.task_of
+    outcome.card, outcome.task_of = (lambda c, t: card), (lambda t: 'HAND')
+    try:
+        d = N.detail('OUTCOME', 'O1', 'checks', 'Try these by hand', '')
+    finally:
+        outcome.card, outcome.task_of = old
+    eq(d['steps'], ['Open the app', 'Read the page'], 'the steps are the checks alone, no heading among them')
+    eq([g['heading'] for g in d['groups']], ['Phone', 'Anywhere'], 'the device headings are the groups')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(t) for t in (test_fields, test_no_guessing)]))
+    raise SystemExit(report([in_tmp(t) for t in (test_fields, test_no_guessing, test_hand_groups)]))
