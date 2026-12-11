@@ -174,6 +174,10 @@ def test_release_holds(repo: Path):
     todo.write_text(text + '- [ ] **V1** Release | after: all\n', encoding='utf-8')
     git(repo, 'commit', '-qam', 'plan: V1')
     git(repo, 'branch', 'task/V1')  # V1 started in a slot
+    from unittest import mock
+    from agent_runner import merge_run
+    old_path = mock.patch.object(merge_run, 'on', lambda: False)  # F767d: the hold is the old path's
+    old_path.start()
     built, said = [], []
     restore = patched(log=lambda msg, *a, **k: said.append(msg), note=lambda *a, **k: None,
                       fix_ahead=lambda tid, branch: None, research_held=lambda tid, branch: None,
@@ -194,6 +198,7 @@ def test_release_holds(repo: Path):
         eq((th.is_alive(), built, out), (False, ['B1'], ['stubbed']), 'once V1 landed, B1 merges')
         eq(M.releases({'B1', 'V1', 'V12'}), {'V1', 'V12'}, 'releases never ride in a batch, nor take riders')
     finally:
+        old_path.stop()
         restore()
         if git(repo, 'branch', '--list', 'task/V1'):
             git(repo, 'branch', '-D', 'task/V1')
@@ -322,7 +327,8 @@ def test_red_main(tmp: Path):
                                   'echo "error: could not compile"; exit 1; fi\n', encoding='utf-8')
     (repo / 'bad.rs').write_text('fn unused() {}\n', encoding='utf-8')
     (repo / 'runner.toml').write_text('[run]\ntest = "sh lint.sh"\nmin_free_gb = 0\nremote = false\n'
-                                      'repair_merges = false\nfix_merges = false\nbatch_max = 1\n', encoding='utf-8')
+                                      'repair_merges = false\nfix_merges = false\nbatch_max = 1\n'
+                                      'merge_queue = false\n', encoding='utf-8')  # F767d: the old path's hold
     (repo / '.gitignore').write_text('.runner/\n', encoding='utf-8')
     git(repo, 'add', '-A')
     git(repo, 'commit', '-qm', 'start, with main red')

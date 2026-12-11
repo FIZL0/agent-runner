@@ -19,7 +19,7 @@ import uuid
 from pathlib import Path
 from contextlib import ExitStack
 
-from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, branch_queue as lanes, lessons_ask, pause_hold, pitch, plan as P, plan_concepts, plan_guard as PG, plan_merge, plat, plansync, pr, quiet, red_main, research_queue, sched, stack
+from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, branch_queue as lanes, lessons_ask, merge_run, pause_hold, pitch, plan as P, plan_concepts, plan_guard as PG, plan_merge, plat, plansync, pr, quiet, red_main, research_queue, sched, stack
 from agent_runner.brief import findings_globs, research_task
 from agent_runner.done import DOCS_SKIP, PARTIAL, TESTED, docs_only, gate, gate_passed_on
 from agent_runner.gitops import _net
@@ -803,16 +803,18 @@ def merge_tries(tid: str, branch: str) -> str | None:
     if research_task(tid) and tid not in LANDED and tid not in WAITING and not research_code(tid, branch):
         # not one waiting since the start: a merge of it as it is may be gated already
         drop_strays(tid, branch)
+    queued = merge_run.on()  # F767d: the merge queue holds nothing: no fix ahead, release or red-main wait
     while (tries := tries + 1) < 3:
-        if tid not in LANDED and (why := fix_ahead(tid, branch)):
+        if not queued and tid not in LANDED and (why := fix_ahead(tid, branch)):
             return why
-        hold_for_release(tid, branch)
-        tries -= red_main.hold(tid, branch)  # B1003: held for main's own failure until its fix lands: not a try
+        if not queued:
+            hold_for_release(tid, branch)
+            tries -= red_main.hold(tid, branch)  # B1003: held for main's own failure until its fix lands: not a try
         WAITING.add(tid)
         crit = critical(tid, branch)
         with MERGE.turn(lambda: merge_rank(tid, crit)):
             WAITING.discard(tid)
-            if tid not in LANDED and release_first(tid, branch):  # F99: a release started (B849b: or is about to) while it waited
+            if not queued and tid not in LANDED and release_first(tid, branch):  # F99: a release started (B849b: or is about to) while it waited
                 tries -= 1  # not a try: it waits for the release, then queues again
                 continue
             if tid not in LANDED and UNPUSHED:  # a batch whose last task has not taken the lock yet: its
@@ -821,7 +823,7 @@ def merge_tries(tid: str, branch: str) -> str | None:
                 forget(tid)
                 return why
             if tid not in LANDED:  # else it went in with an earlier task's batch
-                if (why := merge_batch(tid, branch, inline=tries == 2, yields=yields)) == LATER:
+                if (why := merge_batch(tid, branch, inline=tries == 2 or queued, yields=yields)) == LATER:
                     yields, tries = False, tries - 1  # once, and not a try: it queues again behind that batch
                     continue
                 if why == AGAIN or red_main.held(why):  # B1003: held: it waits (red_main.hold) outside the lock

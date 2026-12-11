@@ -26,6 +26,7 @@ def test_held_merge_after_restart() -> None:
         with mock.patch.multiple(LU, log=lambda *a: None, git=lambda *a, **k: mock.Mock(stdout='abc'),
                                  stack=mock.Mock(**{'fork.return_value': 'main'})), \
                 mock.patch.object(LU.P, 'release', lambda t: False), \
+                mock.patch('agent_runner.merge_run.on', lambda: False), \
                 mock.patch.object(loop, 'finish', lambda tid, n, sid, branch: done.append((tid, n, sid))):
             before = loop.Run(mock.Mock(), 2, False, 'main', '', 30, 20, 5)
             before.restart_due = True

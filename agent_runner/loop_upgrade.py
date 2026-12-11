@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 
 from agent_runner import exit_hook, plan as P, stack
 from agent_runner.sched import agent_held, ahead
@@ -18,6 +19,11 @@ def upgrade_tick(run) -> None:
         auto_upgrade(bool(run.merging))
         watch_code(bool(run.merging or exit_hook.busy()))  # F149; B801, as below
     run.restart_due = not stop and CODE['held'] and not on_person(run)
+    if run.restart_due:
+        if getattr(run, 'restart_since', None) is None:
+            run.restart_since = time.time()
+    else:
+        run.restart_since = None
     if not run.restart_due:
         start_held(run)
     if not run.merging and not stopping() and not exit_hook.busy():  # B801: a restart forgets which slot it holds
@@ -37,6 +43,9 @@ def hold_merge(run, tid: str, n: int, sid: str) -> bool:
     may wait for (`merge.hold_for_release`): each would wait for the other."""
     if not run.restart_due or P.release(tid) or not git('rev-list', '-n1', f'{stack.fork(tid, run.branch)}..task/{tid}').stdout.strip():
         return False
+    from agent_runner import merge_run
+    if merge_run.on() and not merge_run.restart_holds(getattr(run, 'restart_since', None), not run.merging):
+        return False  # F767d: the restart waits for the merges to end, up to [run] restart_wait; nobody is held
     run.held_merges.append((tid, n, sid))
     keep_held(run.held_merges)
     log(f'{tid}: finished; its merge waits for the restart on the changed code')

@@ -851,7 +851,9 @@ def test_unmerged(repo: Path):
     from agent_runner import loop
     run = loop.Run(mock.Mock(), 1, False, 'main', '', 30, 20, 5)
     run.restart_due = True
+    R.C.run['merge_queue'] = False  # F767d: the hold is the old path's
     run.merge_in('T2', 4, 'sid')
+    R.C.run.pop('merge_queue')
     eq((run.merging, [m[0] for m in run.held_merges]), ([], ['T2']), 'B227: a due restart holds its merge')
     eq(R.unmerged('main', []), ['T2'], 'and the restarted run finds its branch')
     git(repo, 'branch', '-D', 'task/T2')
@@ -2606,6 +2608,7 @@ def test_conflicts(repo: Path, tmp: Path):
 def test_fix_ahead(repo: Path, tmp: Path):
     print('run: a conflict is fixed outside the merge lock, again if the branch moves under it')
     R.init(repo)
+    R.C.run['merge_queue'] = False  # F767d: fix ahead of the lock is the old path's
     agent = tmp / 'fake-agent'
     agent.write_text(FAKE_AGENT, encoding='utf-8')
     agent.chmod(0o755)
