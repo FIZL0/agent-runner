@@ -465,6 +465,37 @@ def landed_did(c, tid: str) -> str:
         return ''
 
 
+CI = re.compile(r'\bCI\b|github actions|\bworkflow\b|actions run', re.I)
+
+
+def route_runner_checks(c, tid: str, o: dict) -> tuple[dict, list[str]]:
+    """F745: `o` without the --by runner checks the runner handles itself, and what it said about them. A check
+    that is CI on GitHub is left to [run] ci_watch after the merge; a check that needs later work goes onto the
+    follow-up this `done` files (--filed: noted on the first, else written into --next). Only the rest asks."""
+    o, said, left = dict(o), [], []
+    filed = list(o.get('filed') or [])
+    for ch in o.get('checks') or []:
+        if CI.search(ch):
+            said.append(f'left to CI after the merge: {ch}')
+            continue
+        if filed:
+            try:
+                P.note(filed[0], f'also check what {tid} skipped: {ch}', todo=c.todo)
+                said.append(f'moved onto {filed[0]}: {ch}')
+                continue
+            except (OSError, SystemExit, AttributeError, ValueError, IndexError):
+                pass
+        elif o.get('next'):
+            o['next'] = f'{o["next"]}; also check: {ch}'
+            said.append(f'moved onto the next try: {ch}')
+            continue
+        left.append(ch)
+    o['checks'] = left
+    if o.get('result') == 'check skipped' and not left:
+        o['result'] = 'fixed'
+    return o, said
+
+
 def on_done(c, tid: str, message: str = '', o: dict | None = None) -> str:
     """`done`'s hook: `o` the outcome from its flags (`from_flags`); keep its item when it needs a person, and its
     by-hand checks on the one list; the line to print, '' for fixed. `message` gives only the card's fallback line."""
@@ -482,19 +513,21 @@ def on_done(c, tid: str, message: str = '', o: dict | None = None) -> str:
             pass
     if is_bug(tid) and o.get('reproduced') == 'no' and o['result'] in ('fixed', 'check skipped'):  # F648
         o['result'] = NOT_REPRODUCED
+    o, routed = route_runner_checks(c, tid, o)  # F745
     land(c, tid, o, message)
-    said_hand = ''
+    said_hand = '; '.join(routed)
     if o.get('by_hand'):
         try:
             keep_by_hand(c, tid, o['by_hand'], title)
-            said_hand = f'{len(o["by_hand"])} by-hand check(s) go on {item_id(HAND)} once {tid} lands'
+            said_hand = '; '.join(x for x in (said_hand, f'{len(o["by_hand"])} by-hand check(s) go on {item_id(HAND)} once {tid} lands') if x)
         except (OSError, AttributeError):
             pass
     if not needs_person(o):
         if said_hand:
             try:
                 c.notes('outcome-history', f'{tid}.json').write_text(
-                    json.dumps({**o, 'why': f'its by-hand checks are on the {HAND_TITLE.lower()} list',
+                    json.dumps({**o, 'why': f'its by-hand checks are on the {HAND_TITLE.lower()} list' if o.get('by_hand')
+                                else 'its skipped checks are left to CI or a follow-up',
                                 'at': time.time()}), encoding='utf-8')
             except (OSError, AttributeError):
                 pass

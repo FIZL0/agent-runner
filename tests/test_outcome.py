@@ -60,5 +60,27 @@ def test_next_try_once():
     eq(outcome.next_try('Research x', 'R1'), 'Next try at Research x (R1): ', 'plain title')
 
 
+def test_runner_checks_routed():
+    """F745: a CI check and a check with a filed follow-up make no card."""
+    with tempfile.TemporaryDirectory() as t:
+        c = Conf(Path(t))
+        c.done.write_text('# Done\n- [x] **F5** a\n- [x] **F6** b\n- [x] **F7** c\n', encoding='utf-8')
+        c.todo.write_text('# TODO\n- [ ] **F8** the rest\n', encoding='utf-8')
+        old = option_tasks._dir
+        option_tasks._dir = lambda root=None: c.notes('option-tasks', 'x').parent
+        try:
+            said = outcome.on_done(c, 'F5', 'F5 x', outcome.from_flags('fixed', ['the CI run on GitHub'], ['runner']))
+            eq(outcome.card(c, 'F5'), {}, 'a CI check: no card')
+            has(said, 'left to CI', 'says where the check went')
+            outcome.on_done(c, 'F6', 'F6 x', outcome.from_flags('partial', ['the page on a wide screen'], ['runner'],
+                                                                 filed='F8'))
+            check('the page on a wide screen' in c.todo.read_text(encoding='utf-8'), 'the check is on F8')
+            check(not (outcome.card(c, 'F6').get('summary') or '').count('not checked'), 'no card for that check')
+            outcome.on_done(c, 'F7', 'F7 x', outcome.from_flags('fixed', ['the dark theme look'], ['runner']))
+            check(outcome.card(c, 'F7'), 'any other runner check still makes a card')
+        finally:
+            option_tasks._dir = old
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_whole_title, test_landed_not_card, test_next_try_once]))
+    sys.exit(report([test_whole_title, test_landed_not_card, test_next_try_once, test_runner_checks_routed]))
