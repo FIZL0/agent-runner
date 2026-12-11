@@ -803,9 +803,9 @@ def merge_tries(tid: str, branch: str) -> str | None:
     if research_task(tid) and tid not in LANDED and tid not in WAITING and not research_code(tid, branch):
         # not one waiting since the start: a merge of it as it is may be gated already
         drop_strays(tid, branch)
-    queued = merge_run.on()  # F767d: the merge queue holds nothing: no fix ahead, release or red-main wait
+    queued = merge_run.on()  # F767d: the merge queue holds nothing: no release or red-main wait
     while (tries := tries + 1) < 3:
-        if not queued and tid not in LANDED and (why := fix_ahead(tid, branch)):
+        if tid not in LANDED and (why := fix_ahead(tid, branch)):  # a conflict: a fix session outside the lock
             return why
         if not queued:
             hold_for_release(tid, branch)
@@ -823,7 +823,7 @@ def merge_tries(tid: str, branch: str) -> str | None:
                 forget(tid)
                 return why
             if tid not in LANDED:  # else it went in with an earlier task's batch
-                if (why := merge_batch(tid, branch, inline=tries == 2 or queued, yields=yields)) == LATER:
+                if (why := merge_batch(tid, branch, inline=tries == 2, yields=yields)) == LATER:
                     yields, tries = False, tries - 1  # once, and not a try: it queues again behind that batch
                     continue
                 if why == AGAIN or red_main.held(why):  # B1003: held: it waits (red_main.hold) outside the lock
@@ -1051,7 +1051,7 @@ def fix_ahead(tid: str, branch: str) -> str | None:
             return None
         files = {f for f in r.stdout.splitlines()[1:] if f}
         with FIX_DIRS_LOCK:
-            ahead = lambda: fixing_ahead_of(tid, files, FIXING)  # noqa: E731
+            ahead = lambda: [] if merge_run.on() else fixing_ahead_of(tid, files, FIXING)  # noqa: E731 F767d: no wait
             if before := ahead():
                 if not said:
                     said = True

@@ -852,8 +852,10 @@ def test_unmerged(repo: Path):
     run = loop.Run(mock.Mock(), 1, False, 'main', '', 30, 20, 5)
     run.restart_due = True
     R.C.run['merge_queue'] = False  # F767d: the hold is the old path's
-    run.merge_in('T2', 4, 'sid')
-    R.C.run.pop('merge_queue')
+    try:
+        run.merge_in('T2', 4, 'sid')
+    finally:
+        R.C.run.pop('merge_queue')
     eq((run.merging, [m[0] for m in run.held_merges]), ([], ['T2']), 'B227: a due restart holds its merge')
     eq(R.unmerged('main', []), ['T2'], 'and the restarted run finds its branch')
     git(repo, 'branch', '-D', 'task/T2')
@@ -2679,6 +2681,7 @@ def test_fix_ahead(repo: Path, tmp: Path):
         R.fix_session = original_session
         R.fix_cmd = original_fix_cmd
         R.C.run['agent'] = 'claude'
+        R.C.run.pop('merge_queue', None)
 
 
 def test_repair(repo: Path, tmp: Path):
@@ -5687,6 +5690,7 @@ def test_restart_holds_merges():
                                  git=lambda *a, **k: mock.Mock(stdout=commits[0]),
                                  stack=mock.Mock(**{'fork.return_value': 'main'})), \
                 mock.patch.object(LU.exit_hook, 'busy', lambda: hooks[0]), \
+                mock.patch('agent_runner.merge_run.on', lambda: False), \
                 mock.patch.object(LU.P, 'requests', lambda c, kind: {'T4': {}}), \
                 mock.patch('agent_runner.loop_requests.halt_requests', lambda: {'T3': 'drop'}), \
                 mock.patch.object(loop, 'finish', lambda tid, n, sid, branch: done.append((tid, n, sid))):

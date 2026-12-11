@@ -148,8 +148,11 @@ class QueueRun:
                 if b and b[0] == tid:
                     self.stacks[t] = b[1:]
             if why := self._land(tid):
-                self.log(f'{tid}: did not land ({why}); back in the queue')
-                self.queue.add(tid, urgent=self.urgent(tid))
+                self.log(f'{tid}: did not land ({why}); out of the queue for a repair')
+                self.why[tid] = why
+                self.queue.evicted.append(tid)
+                if self.repair and self.repair(tid, why):
+                    self.queue.requeue(tid, urgent=self.urgent(tid))
                 continue
             self.landed.append(tid)
             self.log(f'{tid}: landed on {self.branch}')
