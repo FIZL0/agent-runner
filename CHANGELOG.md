@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: checked the chat Tasks row in a live harness chat (screenshots) (T76)
 - Added: concept page for showing an answered DECIDE in the chat view (K53)
 - Added: Tools page Launch section: copyable commands to start the released version, the main checkout, or a task branch's build (F771)
 - Changed: T86 recorded that the scrolled-back copy check needs a session not shown whole (T86)
