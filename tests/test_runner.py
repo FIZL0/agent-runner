@@ -5574,7 +5574,7 @@ def test_restart_if_upgraded():
 
 def test_code_restart(tmp):
     """F149: a run from a source checkout restarts once its agent_runner code changed on main, on the first free tick (B227)."""
-    from agent_runner import watch as WA
+    from agent_runner import watch_upgrade as WA
     v = '0.60.0'
     r = R.code_restart
     eq(r(True, True, False, v, v), 'restart', 'on, no merge: restart')
@@ -5662,7 +5662,7 @@ def test_code_restart(tmp):
 
 def test_restart_holds_merges():
     """B227: a due restart starts no new merge; the held ones start when none is due any more."""
-    from agent_runner import loop, loop_after, loop_upgrade as LU, undo, watch as WA
+    from agent_runner import loop, loop_after, loop_upgrade as LU, undo, watch_upgrade as WA
     run = loop.Run(mock.Mock(), 1, False, 'main', '', 30, 20, 5)
     done, execs, gate = [], [], threading.Event()
     due, commits, stop, hooks, swept = [True], ['abc'], [False], [set()], []

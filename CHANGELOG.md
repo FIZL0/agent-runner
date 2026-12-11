@@ -16,6 +16,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: with an external plan, `[plan] journal` may be relative to the plan clone (or use `~`), and briefs print it from there, so journal/ can live in the plan repo (T97)
 - Fixed: the off-project run page no longer errors on the Claude login line (config not shared into watch_usage) (T57)
 - Fixed: a release and a finished task fixed ahead in the same files no longer wait for each other for ever (B1088)
+- Changed: watch.py's upgrade block and temp sweeps moved to watch_upgrade.py and watch_temp.py (C94)
 - Changed: split the runner.py slimming into per-suite migration tasks (C95)
 - Changed: surveyed slimming runner.py (no code change) (C91)
 - Changed: usage and login watching moved from watch.py to watch_usage.py (C93)
