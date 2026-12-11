@@ -15,8 +15,9 @@ import time
 from pathlib import Path
 
 from _check import check, eq, git, report
+from agent_runner import slots as SLOTS, state as RS  # noqa: E402
 
-from agent_runner import config as CF, plan as P, plat, runner as R, sched, slots, tools, ui_model as U  # noqa: E402
+from agent_runner import config as CF, plan as P, plat, sched, slots, tools, ui_model as U  # noqa: E402
 from agent_runner import config_settings as CFS
 from agent_runner import shared_tools as T, status  # noqa: E402
 
@@ -62,7 +63,7 @@ def make_repo(tmp: Path) -> Path:
 
 
 def fresh(repo: Path, said: str = '') -> None:
-    R.init(repo)
+    RS.init(repo)
     T.stop()
     for f in T.S.C.notes().glob('*.wait'):
         f.unlink()
@@ -243,26 +244,26 @@ def test_quoted(tmp: Path):
 def test_wait_for(repo: Path, tmp: Path):
     print('wait-for: the slot is given up, the work kept; the same session goes on first once free, over a restart')
     fresh(repo)
-    d = R.worktree(1, 'main')
+    d = SLOTS.worktree(1, 'main')
     git(d, 'checkout', '-q', '-B', 'task/T2', 'main')
     (d / 'b.py').write_text('# half\n', encoding='utf-8')
     git(d, 'commit', '-qam', 'T2: half')
     (d / 'new.py').write_text('# not committed\n', encoding='utf-8')
     eq(agent(d, 'nope')[0], 2, 'an unknown tool is refused')
     rc, said = agent(d, 'phone')
-    eq((rc, tools.ended(1, R.C)), (0, False), 'free: the session goes on')
+    eq((rc, tools.ended(1, RS.C)), (0, False), 'free: the session goes on')
     lock('busy T2')
-    eq((agent(d, 'phone')[0], tools.ended(1, R.C)), (1, False), 'a session that holds it itself is refused')
+    eq((agent(d, 'phone')[0], tools.ended(1, RS.C)), (1, False), 'a session that holds it itself is refused')
     lock('busy F389')
     reads(time.time())
     eq(agent(d, 'phone')[0], 0, 'busy: it waits')
-    end = tools.take_end(1, R.C)
+    end = tools.take_end(1, RS.C)
     eq((end['how'], end['tid'], end['text']), ('wait', 'T2', 'phone'), 'the end mark says so')
     check(T.park(1, 'T2', 'sid-w', 'phone'), 'the run parks it')
     eq((git(repo, 'branch', '--list', 'task/T2'), sched.parked_attempts()), ('', {}), 'never merged, no park count')
     eq(status.waiting_ok(), [], 'not a Needs you item')
     eq(T.wait_words()['T2'], 'waits for iPhone 15, held by F389, 0 min', 'the pages say what it waits on')
-    row = next(q for q in U.queue_rows(P.lines(R.C.todo), {}) if q['id'] == 'T2')
+    row = next(q for q in U.queue_rows(P.lines(RS.C.todo), {}) if q['id'] == 'T2')
     eq((row['state'], row['tool_wait']), ('tool', 'waits for iPhone 15, held by F389, 0 min'), 'the queue row too')
     eq(first(), 'T3', 'another task takes the slot')
     check(T.pending(), 'and the run is not idle meanwhile')
@@ -273,7 +274,7 @@ def test_wait_for(repo: Path, tmp: Path):
        ('T3', ['tool-phone'], 'waits for iPhone 15, unplugged, 6 min'), 'gone while T2 waits: it waits on, asked once due')
     lock('busy F389')
     reads(t, t)
-    d2 = R.worktree(2, 'main')  # a run that crashed as it woke T2
+    d2 = SLOTS.worktree(2, 'main')  # a run that crashed as it woke T2
     git(d2, 'checkout', '-q', '-B', 'task/T2', 'waiting/T2')
     T.settle_ended([1, 2])
     eq((git(repo, 'branch', '--list', 'task/T2'), list(T.parked())), ('', ['T2']), 'a start cut short: T2 waits still')
@@ -298,13 +299,13 @@ def test_wait_for(repo: Path, tmp: Path):
 
         def where(self, n):
             return f'slot {n}'
-    mux, R.MUX, find = R.MUX, Mux(), slots.Claude.find_transcript
+    mux, SLOTS.MUX, find = SLOTS.MUX, Mux(), slots.Claude.find_transcript
     slots.Claude.find_transcript = lambda self, sid: str(old) if sid == 'sid-w' and old.exists() else None
     try:
-        got = R.start(2, task('T2'), 'main', 'opus', 90, 2)
+        got = SLOTS.start(2, task('T2'), 'main', 'opus', 90, 2)
     finally:
-        R.MUX, slots.Claude.find_transcript = mux, find
-    d2 = R.SLOTS_DIR / 's2'
+        SLOTS.MUX, slots.Claude.find_transcript = mux, find
+    d2 = RS.SLOTS_DIR / 's2'
     eq((got and got[:2], opened and opened[0][1].get('resume')), ((4343, 'sid-w'), True), 'the same session resumes')
     check('iPhone 15 is yours' in opened[0][0][2] and 'another worktree' in opened[0][0][2], 'told why and where')
     eq((git(d2, 'log', '-1', '--format=%s'), (d2 / 'b.py').read_text(), git(d2, 'status', '--porcelain')),
@@ -333,11 +334,11 @@ def test_order_and_drop(repo: Path):
     T.prune()
     eq((list(T.parked()), git(repo, 'branch', '--list', 'waiting/T2')), (['T1'], ''), 'the dropped one is gone')
     (repo / 'plan/DONE.md').write_text('# DONE\n', encoding='utf-8')
-    keep, R.C.run['tools'] = R.C.run['tools'], {'pad': {'check': 'true'}}
+    keep, RS.C.run['tools'] = RS.C.run['tools'], {'pad': {'check': 'true'}}
     try:
         eq(sched.explain({}, set(), 'main')['T1'], ('free', ''), 'a removed tool holds nothing')
     finally:
-        R.C.run['tools'] = keep
+        RS.C.run['tools'] = keep
     T.forget('T1')
 
 
@@ -386,13 +387,13 @@ def test_without(tmp: Path):
     (repo / 'runner.toml').write_text('[run]\nremote = false\n', encoding='utf-8')
     git(repo, 'add', '-A')
     git(repo, 'commit', '-qm', 'start')
-    R.init(repo)
+    RS.init(repo)
     T.stop()
     T.start()
     eq((T.THREADS, T.rows(), T.line([]), T.asks(), T.brief('run', 'T1'), T.pending()), ({}, [], '', [], '', False),
        'no checker, line, item or brief')
     eq((first(), first({1: task('T1')})), ('T1', 'T2'), 'and a needs: left on a line holds nothing')
-    check('tool_wait' not in U.queue_rows(P.lines(R.C.todo), {})[0], 'queue rows as before')
+    check('tool_wait' not in U.queue_rows(P.lines(RS.C.todo), {})[0], 'queue rows as before')
 
 
 def meminfo(avail_gb: float) -> None:
@@ -417,7 +418,7 @@ def test_memory(tmp: Path):
     check(CFS.tools_problem({'memory': {'check': 'a'}}), 'no shared tool may take the name')
     log = lambda: (repo / '.runner/run.log').read_text(encoding='utf-8')
     told = lambda: log().count('T2 stopped for low memory') + log().count('for memory; it goes on by itself')
-    d = R.worktree(1, 'main')
+    d = SLOTS.worktree(1, 'main')
     git(d, 'checkout', '-q', '-B', 'task/T2', 'main')
     (d / 'b.py').write_text('# half\n', encoding='utf-8')
     opened = []
@@ -431,23 +432,23 @@ def test_memory(tmp: Path):
 
         def where(self, n):
             return f'slot {n}'
-    mux, find, pause = R.MUX, slots.Claude.find_transcript, T.MEMORY_PAUSE
+    mux, find, pause = SLOTS.MUX, slots.Claude.find_transcript, T.MEMORY_PAUSE
     old = tmp / 'projects/-low/sid-m.jsonl'
     old.parent.mkdir(parents=True)
     old.write_text('{}\n', encoding='utf-8')
-    R.MUX = Mux()
+    RS.share(MUX=Mux())
     slots.Claude.find_transcript = lambda self, sid: str(old) if sid == 'sid-m' else None
     try:
         meminfo(12)
-        eq((agent(d, 'memory')[0], tools.ended(1, R.C)), (0, False), 'free by now: the first stop keeps the slot')
+        eq((agent(d, 'memory')[0], tools.ended(1, RS.C)), (0, False), 'free by now: the first stop keeps the slot')
         meminfo(5)  # over the floor (4), not comfortably
-        eq((agent(d, 'memory')[0], tools.take_end(1, R.C)['text']), (0, 'memory'), 'short: it waits')
+        eq((agent(d, 'memory')[0], tools.take_end(1, RS.C)['text']), (0, 'memory'), 'short: it waits')
         check(T.park_end(1, 'T2', 'sid-m', {'how': 'wait', 'tid': 'T2', 'text': 'memory'}), 'the run parks it')
-        eq((status.waiting_ok(), P.asks(R.C.todo)), ([], []), 'not a Needs you item')
+        eq((status.waiting_ok(), P.asks(RS.C.todo)), ([], []), 'not a Needs you item')
         eq(T.wait_words()['T2'], 'waits for memory, 5.0 GB free, goes on at 6.0 GB', 'the pages say what it waits on')
-        row = next(q for q in U.queue_rows(P.lines(R.C.todo), {}) if q['id'] == 'T2')
+        row = next(q for q in U.queue_rows(P.lines(RS.C.todo), {}) if q['id'] == 'T2')
         eq((row['state'], row['tool_wait'][:17]), ('tool', 'waits for memory,'), 'the queue row too')
-        check(P._tool_waits(R.C, R.C.todo)['T2'].startswith('waits for memory'), 'and plan')
+        check(P._tool_waits(RS.C, RS.C.todo)['T2'].startswith('waits for memory'), 'and plan')
         check(T.low_memory(), 'no new session takes what it waits for')
         keep, T.MEMORY_LONG = T.MEMORY_LONG, 0.0
         eq(T.low_memory(), False, 'but not for ever')
@@ -466,16 +467,16 @@ def test_memory(tmp: Path):
         T.mark('T2').write_text(json.dumps({**T.parked()['T2'], 'at': time.time() - 999}), encoding='utf-8')
         eq(T.memory_hold('T2'), 'another task just went on', 'one at a time')
         T.MEMORY_PAUSE = 0
-        got = R.start(2, task('T2'), 'main', 'opus', 90, 2)
+        got = SLOTS.start(2, task('T2'), 'main', 'opus', 90, 2)
         eq((got and got[1], opened[0][1].get('resume')), ('sid-m', True), 'the same session resumes')
         check('Memory is free again' in opened[0][0][2] and 'Run the command again now' in opened[0][0][2], 'told so')
-        eq(((R.SLOTS_DIR / 's2/b.py').read_text(), T.parked(), T.holding('T2')), ('# half\n', {}, ''),
+        eq(((RS.SLOTS_DIR / 's2/b.py').read_text(), T.parked(), T.holding('T2')), ('# half\n', {}, ''),
            'its work is there; nobody has the memory')
         eq(first({2: task('T2')}), 'T1', 'so others start beside it')
         eq(told(), 0, 'nothing said about two stops')
 
         meminfo(1)  # low throughout
-        eq(agent(R.SLOTS_DIR / 's2', 'memory')[0], 0, 'stopped a third time')
+        eq(agent(RS.SLOTS_DIR / 's2', 'memory')[0], 0, 'stopped a third time')
         check(T.park(2, 'T2', 'sid-m', 'memory'), 'parked again')
         for t in (0, 1, 5000, 9000):
             T.say_memory(time.time() + t)
@@ -492,13 +493,13 @@ def test_memory(tmp: Path):
         keep, T.GATE_WAIT = T.GATE_WAIT, 0.0
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            T.gate_wait(R.C)
+            T.gate_wait(RS.C)
         check('the gate starts once there is more' in out.getvalue(), 'a gate waits, no longer than its deadline')
         T.GATE_WAIT = keep
         meminfo(12)
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            T.gate_wait(R.C)
+            T.gate_wait(RS.C)
         eq((out.getvalue(), T.low_memory()), ('', False), 'with memory neither is held')
         (repo / 'plan/DONE.md').write_text('# DONE\n\n- [x] **T2** done\n', encoding='utf-8')
         T.prune()
@@ -507,7 +508,7 @@ def test_memory(tmp: Path):
         check('wait-for memory' in brief.PROMPT and 'standing go-ahead' in brief.PROMPT, 'the brief has the go-ahead')
     finally:
         os.environ.pop('AGENT_RUNNER_SLOT', None)
-        R.MUX, slots.Claude.find_transcript, T.MEMORY_PAUSE = mux, find, pause
+        SLOTS.MUX, slots.Claude.find_transcript, T.MEMORY_PAUSE = mux, find, pause
         meminfo(16)
 
 

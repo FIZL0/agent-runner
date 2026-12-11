@@ -16,6 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 from _check import check, eq, git, report
+from agent_runner import feed as FEED, slots as SLOTS, state as RS  # noqa: E402
 from _loop_patch import patched
 
 from agent_runner import plan_concepts
@@ -25,20 +26,19 @@ from agent_runner import control as K  # noqa: E402
 
 def test_handed_ask_starts_fresh():
     print('B96, F176: control --new --ask starts fresh, named, whatever id an older runner kept for its c1')
-    from agent_runner import runner as R
     d = Path(tempfile.mkdtemp(prefix='agent-runner-control-'))
     git(d, 'init', '-q')
     (d / '.gitignore').write_text('.runner/\n')
     (d / 'README.md').write_text('demo\n')
     git(d, 'add', '-A')
     git(d, 'commit', '-qm', 'start')
-    R.init(d)
+    RS.init(d)
     kept = str(uuid.uuid4())
-    sidf = R.C.notes('control.sid')
+    sidf = RS.C.notes('control.sid')
     sidf.write_text(kept + '\n', encoding='utf-8')
-    R.C.notes('control1.title').unlink(missing_ok=True)
+    RS.C.notes('control1.title').unlink(missing_ok=True)
     ask = 'install IPAS looks wrong'
-    with mock.patch.object(R.Claude, 'find_transcript', lambda self, s: '/x.jsonl'), \
+    with mock.patch.object(SLOTS.Claude, 'find_transcript', lambda self, s: '/x.jsonl'), \
             mock.patch.object(K, 'remote_on', lambda: True):
         check(K.control_sid(1)[0] != kept and not K.control_sid(1)[1], 'the kept session is not resumed')
         sid, resume, argv = K.control_open(1, ask=ask)
@@ -57,21 +57,21 @@ def test_handed_ask_starts_fresh():
 def test_brief_fits_session_start():
     print('B98: the control brief stays under 9,500 chars (Claude Code shows a 2KB preview of longer '
           'SessionStart output), with the core rules inline and the long ones behind guide <topic>')
-    from agent_runner import guide as G, runner as R, voice
+    from agent_runner import guide as G, voice
     d = Path(tempfile.mkdtemp(prefix='agent-runner-brief-'))
     git(d, 'init', '-q')
     (d / '.gitignore').write_text('.runner/\n')
     (d / 'README.md').write_text('demo\n')
     git(d, 'add', '-A')
     git(d, 'commit', '-qm', 'start')
-    R.init(d)
+    RS.init(d)
     (d / '.runner').mkdir(exist_ok=True)
     rules = ['say agent, not slot', 'no task ids in titles', 'shorter answers, one line when it fits',
              'call the board the board, not the dashboard', 'never say "slot" to me', 'times as 14:05, not 2:05pm',
              'say landed, not merged', 'lead with what needs me']
     (d / '.runner' / 'voice.md').write_text(''.join(f'- {r}\n' for r in rules), encoding='utf-8')
     cmd = '/home/someone/projects/agent-runner-checkout/run'  # a long [run] command, named in every line
-    with mock.patch.dict(R.C.run, {'command': cmd}):
+    with mock.patch.dict(RS.C.run, {'command': cmd}):
         brief = K.control_brief()
         check(len(brief) < K.BRIEF_MAX == 9500, f'with a voice file: {len(brief)} chars')
         check(all(r in brief for r in rules), 'the wording itself is carried inline')
@@ -89,11 +89,11 @@ def test_brief_fits_session_start():
             check(f'`{core}' in deep and len(deep) < K.BRIEF_MAX, f'under a deep path, bare: {core}')
         for t in G.CONTROL_TOPIC_NAMES:
             check(f'`{t}`' in brief or f'guide {t}`' in brief, f'the brief names `guide {t}`')
-            page = G.control_topic(t, cmd, 'Needs you', R.C)
+            page = G.control_topic(t, cmd, 'Needs you', RS.C)
             check(page.startswith('# ') and not re.search(r'\{(cmd|needs|file|repo|log|answer|watch)\}', page),
                   f'`guide {t}` prints its page, filled in')
-        check('runner.local.toml' in G.control_topic('settings', cmd, 'Needs you', R.C), 'settings moved to its page')
-        check(all(r in G.control_topic('voice', cmd, 'Needs you', R.C) for r in rules), 'guide voice shows the lines')
+        check('runner.local.toml' in G.control_topic('settings', cmd, 'Needs you', RS.C), 'settings moved to its page')
+        check(all(r in G.control_topic('voice', cmd, 'Needs you', RS.C) for r in rules), 'guide voice shows the lines')
         (d / '.runner' / 'voice.md').write_text(''.join(f'- rule {i}: {"x" * 80}\n' for i in range(60)))
         long = K.control_brief()
         check(len(long) < K.BRIEF_MAX, f'a long voice file is pointed at, not carried: {len(long)} chars')
@@ -101,7 +101,7 @@ def test_brief_fits_session_start():
     # B104: Windows names python.exe and the run path, about 85 chars, in every line of the brief
     (d / '.runner' / 'voice.md').write_text(''.join(f'- {r}\n' for r in rules), encoding='utf-8')
     win = 'C:/hostedtoolcache/windows/Python/3.12.10/x64/python.exe D:/a/agent-runner/agent-runner/run'
-    with mock.patch.dict(R.C.run, {'command': win}):
+    with mock.patch.dict(RS.C.run, {'command': win}):
         brief = K.control_brief()
         check(len(brief) < K.BRIEF_MAX, f'a Windows-long [run] command still fits: {len(brief)} chars')
         check(all(r in brief for r in rules), 'and the wording is still carried inline')
@@ -110,7 +110,7 @@ def test_brief_fits_session_start():
         check(K.bare_commands(f'`{win}` is the runner: means `{win} <that command>`. `{win} status`', win)
               .endswith('. `status`'), 'C21: bare_commands finds the end of the Guide pages line by its wording')
         check('`guide take`' in brief and '`plan add <KIND>' in brief, 'the commands after it are bare')
-    check(voice.brief_fit('x', cmd, R.C) != '', 'brief_fit returns text')
+    check(voice.brief_fit('x', cmd, RS.C) != '', 'brief_fit returns text')
 
 
 def test_take_back_from_a_slot_just_started():
@@ -121,7 +121,7 @@ def test_take_back_from_a_slot_just_started():
     import threading
     import time
     from contextlib import redirect_stderr, redirect_stdout
-    from agent_runner import cmds as M, loop as L, plan as P, runner as R
+    from agent_runner import cmds as M, loop as L, plan as P
     d = Path(tempfile.mkdtemp(prefix='agent-runner-b109-'))
     git(d, 'init', '-q', '-b', 'main')
     (d / 'plan').mkdir()
@@ -132,8 +132,8 @@ def test_take_back_from_a_slot_just_started():
     (d / '.gitignore').write_text('.runner/\n')
     git(d, 'add', '-A')
     git(d, 'commit', '-qm', 'start')
-    R.init(d)
-    slot = R.worktree(5, 'main')
+    RS.init(d)
+    slot = SLOTS.worktree(5, 'main')
     git(slot, 'checkout', '-q', '-B', 'task/T1', 'main')  # the run's slot 5 has just claimed T1
     agent = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])
     procs, running, free_at = {5: (agent.pid, '', None)}, {5: ('T1', 'fresh one', ['a.py'])}, {}
@@ -199,7 +199,7 @@ def test_sessions_one_and_each():
     print('F68: [run] remote_slots = open keeps a slot off Remote Control until opened, its link then in the snapshot, '
           'and the run keeps the claude.ai copy; always puts every slot there as before')
     import os
-    from agent_runner import page_copy as PC, runner as R, slots as S, ui_model as U
+    from agent_runner import page_copy as PC, slots as S, ui_model as U
     d = Path(tempfile.mkdtemp(prefix='agent-runner-f68-'))
     git(d, 'init', '-q', '-b', 'main')
     (d / 'plan').mkdir()
@@ -210,8 +210,8 @@ def test_sessions_one_and_each():
     (d / '.gitignore').write_text('.runner/\n')
     git(d, 'add', '-A')
     git(d, 'commit', '-qm', 'start')
-    R.init(d)
-    eq(R.C.run['remote_slots'], 'open', 'slots are listed when opened')
+    RS.init(d)
+    eq(RS.C.run['remote_slots'], 'open', 'slots are listed when opened')
     check(S.one_session(), 'one_session() under the default')
     eq(S.remote_flags('slot2', None), [], 'one: a slot starts with no --remote-control (not listed in the apps)')
     argv = S.agent_argv('brief', str(uuid.uuid4()), 'opus', 60, 'slot2')
@@ -277,7 +277,7 @@ def test_sessions_one_and_each():
               'a run event after that publishes again')
         eq(asks[-1][1], 'https://claude.ai/artifact/abc', 'to the same URL')
 
-        with mock.patch.dict(R.C.run, {'remote_slots': 'always'}):
+        with mock.patch.dict(RS.C.run, {'remote_slots': 'always'}):
             check(not S.one_session(), 'each: one_session() is off')
             flags = S.remote_flags('slot2', None)
             eq(flags[:1], ['--remote-control'], 'each: a slot starts on Remote Control, as before')
@@ -294,21 +294,21 @@ def test_reopen_after_shutdown():
     import os
     import sys
     import time
-    from agent_runner import control_reopen as CR, runner as R, slots as S
+    from agent_runner import control_reopen as CR, slots as S
     d = Path(tempfile.mkdtemp(prefix='agent-runner-reopen-'))
     git(d, 'init', '-q')
     (d / '.gitignore').write_text('.runner/\n')
     (d / 'README.md').write_text('demo\n')
     git(d, 'add', '-A')
     git(d, 'commit', '-qm', 'start')
-    R.init(d)
+    RS.init(d)
     p = subprocess.Popen([sys.executable, '-c', 'pass'])
     p.wait()
     dead = p.pid  # a process that is gone, as every control session is after a reboot
     booted = time.time() - 1000
     gone = 'Remote Control disconnected — this session was ended or archived from another device or app (code 4090)'
     rows: dict[str, list] = {}
-    with mock.patch.object(R.Claude, 'find_transcript', lambda self, s: f'/{s}.jsonl' if s in rows else ''), \
+    with mock.patch.object(SLOTS.Claude, 'find_transcript', lambda self, s: f'/{s}.jsonl' if s in rows else ''), \
             mock.patch.object(K, 'transcript', lambda s: f'/{s}.jsonl' if s in rows else ''), \
             mock.patch.object(K, 'entries', lambda s, skip_bad=False: rows.get(s, [])), \
             mock.patch.object(K, 'remote_on', lambda: True), \
@@ -317,26 +317,26 @@ def test_reopen_after_shutdown():
         rows[sid1] = []
         sid2, resume2, _ = K.control_open(2, ask='fix the deploy page')
         check(not resume2, 'c2 starts fresh the first time')
-        eq(R.C.notes('control2.sid').read_text(encoding='utf-8').strip(), sid2, 'c2 keeps its id in control2.sid')
+        eq(RS.C.notes('control2.sid').read_text(encoding='utf-8').strip(), sid2, 'c2 keeps its id in control2.sid')
         title2 = K.control_given(2)
         eq(title2, K.control_name(2, 'fix the deploy page'), 'c2 has the title its ask gave it')
         opened = {n: K.control_open(n)[0] for n in (3, 4, 5)}
         for n, sid in [(1, sid1), (2, sid2), *opened.items()]:
             rows.setdefault(sid, [])
-            R.C.notes(f'control{n}.pid').write_text(f'{dead} {sid}', encoding='utf-8')
+            RS.C.notes(f'control{n}.pid').write_text(f'{dead} {sid}', encoding='utf-8')
         rows[opened[4]] = [{'type': 'system', 'content': gone}]  # c4: closed in the apps while the machine was off
-        R.C.notes('control3.pid').unlink()  # c3: closed on purpose (idle close, B26; closed online, B53)
+        RS.C.notes('control3.pid').unlink()  # c3: closed on purpose (idle close, B26; closed online, B53)
         for n in (1, 2, 4):  # live at the shutdown: pid files from before this boot
-            os.utime(R.C.notes(f'control{n}.pid'), (booted - 100, booted - 100))
+            os.utime(RS.C.notes(f'control{n}.pid'), (booted - 100, booted - 100))
         # c5: its pid file is from this boot, so the person quit it while the machine was up
 
         started = []
         with mock.patch.object(CR, 'reopen_control', lambda n, sid: started.append((n, sid)) or 'a test window'):
             eq(CR.reopen_controls(), [2], 'run start reopens c2 only: not an older runner\'s c1')
         eq(started, [(2, sid2)], 'with its own session id')
-        check(R.C.notes('control2.pid').exists(), 'c2 is still listed until it is up again')
+        check(RS.C.notes('control2.pid').exists(), 'c2 is still listed until it is up again')
         for n in (3, 4, 5):
-            check(not R.C.notes(f'control{n}.pid').exists(), f'c{n} stays closed (no pid file)')
+            check(not RS.C.notes(f'control{n}.pid').exists(), f'c{n} stays closed (no pid file)')
         eq(CR.controls_to_reopen(), [(2, sid2)], 'asking again names c2 only')
 
         sid, resume, argv = K.control_open(2, reopen=True)  # what `control 2 --reopen` runs
@@ -363,31 +363,30 @@ def test_reopen_after_shutdown():
         with mock.patch.object(CR, 'reopen_controls', lambda: calls.append(1) or []), \
                 mock.patch.object(K, 'hidden_control', lambda n, cmd: (4243, '')), \
                 mock.patch.object(K.plat, 'WINDOWS', False):
-            with mock.patch.dict(R.C.run, {'control': True}):
+            with mock.patch.dict(RS.C.run, {'control': True}):
                 K.start_control()
             eq(len(calls), 1, 'a run start reopens the control sessions')
-            with mock.patch.dict(R.C.run, {'control': False}):
+            with mock.patch.dict(RS.C.run, {'control': False}):
                 K.start_control()
             eq(len(calls), 1, 'not with [run] control = false')
 
-        R.C.notes('control6.pid').write_text(f'{dead} {sid2}', encoding='utf-8')
+        RS.C.notes('control6.pid').write_text(f'{dead} {sid2}', encoding='utf-8')
         eq(CR.forget_ended_controls(), [6], 'the run loop forgets one that ended during this boot, not c2')
-        check(not R.C.notes('control6.pid').exists(), 'c6 will not be reopened')
+        check(not RS.C.notes('control6.pid').exists(), 'c6 will not be reopened')
 
 
 def test_second_shim_keeps_live_session():
     print('B131: a second hidden_shim for a control session that is up returns its pid and leaves .job/.live alone')
-    from agent_runner import runner as R
     d = Path(tempfile.mkdtemp(prefix='agent-runner-control-'))
     git(d, 'init', '-q')
     (d / '.gitignore').write_text('.runner/\n')
     (d / 'README.md').write_text('demo\n')
     git(d, 'add', '-A')
     git(d, 'commit', '-qm', 'start')
-    R.init(d)
+    RS.init(d)
     live = subprocess.Popen(['sleep', '30'])  # the first control 13, up
     try:
-        job, marker, logf = (R.C.notes(f'control13.{x}') for x in ('job', 'live', 'log'))
+        job, marker, logf = (RS.C.notes(f'control13.{x}') for x in ('job', 'live', 'log'))
         job.write_text('{"argv": ["first"]}', encoding='utf-8')
         marker.write_text(str(live.pid), encoding='utf-8')
         logf.write_text('Remote Control active · https://claude.ai/code/session_01First\n', encoding='utf-8')
@@ -404,8 +403,8 @@ def test_second_shim_keeps_live_session():
         import contextlib
         import io
         out = io.StringIO()
-        with no_shim, mock.patch.object(R.feed, 'remote_on', lambda: True), contextlib.redirect_stdout(out):
-            eq(R.feed.control_new_hidden(13, ['control', '13'], 'c13', wait=0), 0,
+        with no_shim, mock.patch.object(FEED, 'remote_on', lambda: True), contextlib.redirect_stdout(out):
+            eq(FEED.control_new_hidden(13, ['control', '13'], 'c13', wait=0), 0,
                'control --new on that number is not an error')
         check('already up' in out.getvalue() and 'session_01First' in out.getvalue(),
               'it says so, with the link already in its log', out.getvalue())
@@ -413,7 +412,7 @@ def test_second_shim_keeps_live_session():
         # the root cause: two `control --new` that arrive together each claim a number of their own
         with mock.patch.object(K, 'free_control_number', lambda: 13), mock.patch.object(K, 'control_live', lambda n: 0):
             eq(K.claim_control_number(), 14, 'a number whose shim marker is live is taken: the next one')
-            claims = R.C.notes('control14.claim')
+            claims = RS.C.notes('control14.claim')
             check(claims.exists(), 'and claimed')
             other = subprocess.Popen(['sleep', '30'])  # another control --new holds c14's claim
             try:
@@ -427,7 +426,7 @@ def test_second_shim_keeps_live_session():
             eq(K.claim_control_number(), 14, "a claim whose process ended is taken over")
             K.control_unclaim(14)
             K.control_unclaim(15)
-            check(not claims.exists() and not R.C.notes('control15.claim').exists(), 'unclaim drops its own claims')
+            check(not claims.exists() and not RS.C.notes('control15.claim').exists(), 'unclaim drops its own claims')
 
         live.kill()
         live.wait()
@@ -447,14 +446,14 @@ def test_first_message_typed_after_remote_control():
           'run before the bridge connects); it is typed in through the FIFO once the claude.ai/code link shows')
     import threading
     import time
-    from agent_runner import control_misc as KF, runner as R
+    from agent_runner import control_misc as KF
     d = Path(tempfile.mkdtemp(prefix='agent-runner-first-'))
     git(d, 'init', '-q')
     (d / '.gitignore').write_text('.runner/\n')
     (d / 'README.md').write_text('demo\n')
     git(d, 'add', '-A')
     git(d, 'commit', '-qm', 'start')
-    R.init(d)
+    RS.init(d)
     ask = 'hi'
     with mock.patch.object(K, 'remote_on', lambda: True):
         argv = K.control_argv(3, 'sid', False, ask=ask, typed=True)
@@ -488,7 +487,7 @@ def test_first_message_typed_after_remote_control():
     try:
         with mock.patch.object(K, 'remote_on', lambda: True), \
                 mock.patch.object(K.plat, 'WINDOWS', False), \
-                mock.patch.dict(os.environ, {'AGENT_RUNNER_MARKER': str(R.C.notes('control3.live'))}), \
+                mock.patch.dict(os.environ, {'AGENT_RUNNER_MARKER': str(RS.C.notes('control3.live'))}), \
                 mock.patch.object(cmds, 'backend', lambda: types.SimpleNamespace(trust=lambda root: None)), \
                 mock.patch.object(cmds, 'type_first_later', lambda text: calls.append(('type', text))), \
                 mock.patch.object(cmds.os, 'execvpe', fake_exec):
@@ -546,14 +545,14 @@ def test_takes_input_b158():
     import json
     import os
     import time
-    from agent_runner import control_misc as KF, runner as R
+    from agent_runner import control_misc as KF
     d = Path(tempfile.mkdtemp(prefix='agent-runner-control-'))
     git(d, 'init', '-q')
     (d / '.gitignore').write_text('.runner/\n')
     git(d, 'add', '-A')
     git(d, 'commit', '-qm', 'start')
-    R.init(d)
-    job, log, first = R.C.notes('control14.job'), R.C.notes('control14.log'), R.C.notes('control14.first')
+    RS.init(d)
+    job, log, first = RS.C.notes('control14.job'), RS.C.notes('control14.log'), RS.C.notes('control14.first')
     log.write_bytes(b'\x1b[?2004h an earlier session of this number')
     was = log.stat().st_size
     with mock.patch.object(K.plat, 'spawn_detached', lambda *a, **k: None):
@@ -584,7 +583,7 @@ def test_takes_input_b158():
         while not go.exists() and time.monotonic() < end:
             time.sleep(0.02)
         return True
-    with mock.patch.dict(os.environ, {'AGENT_RUNNER_MARKER': str(R.C.notes('control14.live'))}), \
+    with mock.patch.dict(os.environ, {'AGENT_RUNNER_MARKER': str(RS.C.notes('control14.live'))}), \
             mock.patch.object(KF, 'type_first', typing):
         KF.type_first_later('hi')
         check(first.exists(), 'type_first_later marks it before the agent starts')
@@ -604,14 +603,14 @@ def P_lines(d: Path) -> list[str]:
 def test_rename_f129():
     """F129: control --rename N NAME types /rename, and the session then counts as renamed by the person: kept when idle,
     and control --title leaves it alone."""
-    from agent_runner import cmds as M, runner as R
+    from agent_runner import cmds as M
     from agent_runner.control_misc import person_name
     d = Path(tempfile.mkdtemp(prefix='agent-runner-rename-'))
     git(d, 'init', '-q')
     (d / '.gitignore').write_text('.runner/\n')
     git(d, 'add', '-A')
     git(d, 'commit', '-qm', 'start')
-    R.init(d)
+    RS.init(d)
     typed = []
     with mock.patch.object(K, 'control_live', lambda n: n in (1, 4)), mock.patch.object(M, 'init'), \
             mock.patch.object(K, 'control_type', lambda n, text: (typed.append((n, text)), True)[1]):
@@ -679,14 +678,14 @@ ORDER = ['control windows in the terminal too', 'N is super slow', 'keep the ^ s
 def held_world():
     """A project whose control sessions' transcripts are `w.rows`, live ones `w.live` ({n: pid}); what is typed
     is in `w.typed`, reopened ones in `w.opened`."""
-    from agent_runner import control_held as H, control_reopen as CR, runner as R, watch
+    from agent_runner import control_held as H, control_reopen as CR, watch
     d = Path(tempfile.mkdtemp(prefix='agent-runner-held-'))
     git(d, 'init', '-q')
     (d / '.gitignore').write_text('.runner/\n')
     (d / 'README.md').write_text('demo\n')
     git(d, 'add', '-A')
     git(d, 'commit', '-qm', 'start')
-    R.init(d)
+    RS.init(d)
     H._SEEN.clear()
     w = types.SimpleNamespace(H=H, rows={}, live={}, typed=[], opened=[], logs=[], outside=[])
     home = d / 'transcripts'
@@ -705,11 +704,11 @@ def held_world():
                     [json.loads(x) for x in f.read_text(encoding='utf-8').splitlines()] if f.exists() else [])
 
     def up(n, sid, pid, ago=1000.0):
-        f = R.C.notes(f'control{n}.pid')
+        f = RS.C.notes(f'control{n}.pid')
         f.write_text(f'{pid} {sid}', encoding='utf-8')
         os.utime(f, (RESET - ago, RESET - ago))
         w.live[n] = pid
-        R.C.notes(f'control{n}.in').write_text('', encoding='utf-8')
+        RS.C.notes(f'control{n}.in').write_text('', encoding='utf-8')
     w.up = up
 
     def tick(at):
@@ -730,9 +729,9 @@ def held_world():
             mock.patch.object(K, 'remote_on', lambda: False), \
             mock.patch.object(CR, 'reopen_control', reopened), \
             mock.patch.object(watch, 'live_session', lambda s: 99 if s in w.outside else None), \
-            mock.patch.object(R.state, 'log', lambda *a, **k: w.logs.append(a[0])), \
+            mock.patch.object(RS, 'log', lambda *a, **k: w.logs.append(a[0])), \
             mock.patch.object(K, 'log', lambda *a, **k: w.logs.append(a[0])):
-        w.notes = R.C.notes
+        w.notes = RS.C.notes
         yield w
 
 
@@ -1120,16 +1119,16 @@ def test_held_app_ended():
 def settled_world():
     """`held_world` with a plan: R81 under Needs you, R82 and R90 open; c4 opened from R81, c5 titled R81, c6 titled
     R90 and only mentioning R81."""
-    from agent_runner import control_settled as Z, runner as R
+    from agent_runner import control_settled as Z
     with held_world() as w:
-        R.C.todo.parent.mkdir(parents=True, exist_ok=True)
-        R.C.todo.write_text('# TODO\n\n## Now\n\n- [~] **R81** Tailscale login BLOCKED: CONFIRM: sign in on the phone\n'
+        RS.C.todo.parent.mkdir(parents=True, exist_ok=True)
+        RS.C.todo.write_text('# TODO\n\n## Now\n\n- [~] **R81** Tailscale login BLOCKED: CONFIRM: sign in on the phone\n'
                             '- [ ] **R82** the probe\n- [ ] **R90** other work\n', encoding='utf-8')
-        git(R.ROOT, 'add', '-A')
-        git(R.ROOT, 'commit', '-qm', 'plan')
+        git(RS.ROOT, 'add', '-A')
+        git(RS.ROOT, 'commit', '-qm', 'plan')
         Z._SEEN.clear()
         Z.LEFT_AT[0] = 0.0
-        w.Z, w.R = Z, R
+        w.Z, w.R = Z, RS
         base = time.time()
         w.base = base
         w.rows['s4'] = [said("This chat is about R81 'Tailscale login', which needs me. What was put to me:", base - 900),
@@ -1139,13 +1138,13 @@ def settled_world():
         for n in (4, 5, 6):
             w.up(n, f's{n}', 40 + n)
             os.utime(w.notes(f'control{n}.pid'), (base - 800, base - 800))
-        K.control_give(5, f'{R.ROOT.name} · R81 · Tailscale login')
-        K.control_give(6, f'{R.ROOT.name} · 6 · R90 and R81')
+        K.control_give(5, f'{RS.ROOT.name} · R81 · Tailscale login')
+        K.control_give(6, f'{RS.ROOT.name} · 6 · R90 and R81')
 
         def plan_cmd(*argv, by=0, slot=''):
             from agent_runner import plan as P
             env = {'AGENT_RUNNER_CONTROL': str(by or ''), 'AGENT_RUNNER_SLOT': slot, 'AGENT_RUNNER_BY': ''}
-            with mock.patch.dict(os.environ, env), mock.patch.object(P, 'cfg', lambda *a: R.C), \
+            with mock.patch.dict(os.environ, env), mock.patch.object(P, 'cfg', lambda *a: RS.C), \
                     mock.patch.object(P, 'other_project', lambda *a: ''), contextlib.redirect_stdout(io.StringIO()):
                 return P.main(list(argv))
         w.plan = plan_cmd
@@ -1624,7 +1623,7 @@ def test_shell_rule_b880():
 
 def test_decide_options_f181d():
     print('F181d: a control session ends its DECIDE with the options, and filing keeps the bracket for the buttons')
-    from agent_runner import guide as G, need_detail as N, plan as P, runner as R
+    from agent_runner import guide as G, need_detail as N, plan as P
     core = ' '.join(G.CONTROL.split())
     for words in ('holding it up? [Yes (recommended) / No]`', 'any link after the bracket',
                   'One DECIDE per question'):
@@ -1636,7 +1635,7 @@ def test_decide_options_f181d():
     (d / 'plan' / 'TODO.md').write_text('# TODO\n\n### Next\n\n- [ ] **F1** other | files: a.py\n', encoding='utf-8')
     git(d, 'add', '-A')
     git(d, 'commit', '-qm', 'start')
-    R.init(d)
+    RS.init(d)
     eq(K.ROOT, d.resolve(), 'B874: control files in the temp repo, never the checkout')
     todo, link, names = d / 'plan' / 'TODO.md', 'https://claude.ai/code/session_01AbC', ['Full', 'Small', 'No change']
     more = ' https://example.com/a'
@@ -1660,7 +1659,7 @@ def test_decide_options_f181d():
 
 def test_wrong_agent_b764c():
     print('B764c: while [run] agent is wrong a new control session is refused with the reason, and none is reopened')
-    from agent_runner import cmds, config as CF, control_held as H, control_reopen as CR, feed, runner as R, session_now as SN, web_session as WS
+    from agent_runner import cmds, config as CF, control_held as H, control_reopen as CR, feed, session_now as SN, web_session as WS
     d = Path(tempfile.mkdtemp(prefix='agent-runner-agent-'))
     git(d, 'init', '-q')
     (d / 'my-claude').write_text('#!/bin/sh\n', encoding='utf-8')
@@ -1668,7 +1667,7 @@ def test_wrong_agent_b764c():
     local = d / 'runner.local.toml'
     local.write_text("[run]\nagent = 'my-claude'\nremote = false\n", encoding='utf-8')
     CF._cfg.cache_clear()
-    R.init(d)
+    RS.init(d)
     started, reopened = [], []
 
     def ask(fn) -> tuple[int, str]:
@@ -1717,11 +1716,10 @@ def test_wrong_agent_b764c():
 
 def test_settings_two_writers_b806():
     print('B806: two starts that write the control settings at the same moment both get the file')
-    from agent_runner import runner as R
     d = Path(tempfile.mkdtemp(prefix='agent-runner-settings-'))
     git(d, 'init', '-q')
-    R.init(d)
-    f = R.C.notes('control-settings.json')
+    RS.init(d)
+    f = RS.C.notes('control-settings.json')
     f.unlink(missing_ok=True)
     real, tmps = os.replace, []
 
@@ -1817,11 +1815,11 @@ def test_closed_stays_closed_b915():
 
 def test_failed_naming_b899():
     """B899: a chat whose naming fails (a usage limit's error, no words) gets "Chat N", not another chat's name."""
-    from agent_runner import runner as R, ui_model as U
+    from agent_runner import ui_model as U
     given_title = U.given_title
     d = Path(tempfile.mkdtemp(prefix='agent-runner-b899-'))
     git(d, 'init', '-q')
-    R.init(d)
+    RS.init(d)
     K.control_give(5, f'{K.run_label()} · 5 · Reviews keyed by bundle ID')  # an earlier chat 5's name
     with mock.patch.object(K, 'control_type', lambda n, text: True), contextlib.redirect_stderr(io.StringIO()):
         for said in ("You've hit your usage limit · resets 3pm", 'API Error: 529 overloaded', '  '):
@@ -1835,10 +1833,10 @@ def test_failed_naming_b899():
 def test_talk_title_f610():
     """F610: a Talk session names itself with control --title and shows as "Talk: <title>"; a typed
     "Talk mode: …" ask is no Talk session, so its --title stays plain."""
-    from agent_runner import runner as R, ui_model as U
+    from agent_runner import ui_model as U
     d = Path(tempfile.mkdtemp(prefix='agent-runner-f610-'))
     git(d, 'init', '-q')
-    R.init(d)
+    RS.init(d)
     check('control --title' in K.TALK_BRIEF and 'do not run control --title' not in K.TALK_BRIEF, 'brief asks to name')
     with mock.patch.object(K, 'control_type', lambda n, text: True), contextlib.redirect_stdout(io.StringIO()):
         K.control_give(6, K.control_name(6, K.talk_ask('hello')))

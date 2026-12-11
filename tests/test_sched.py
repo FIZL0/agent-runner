@@ -16,10 +16,11 @@ from pathlib import Path
 from unittest import mock
 
 from _check import check, eq, git, report
+from agent_runner import sched as SCHED, state as RS, status as STATUS  # noqa: E402
 from _loop_patch import patched as loop_patched
 
 from agent_runner import plan_split
-from agent_runner import config as CF, plan as P, runner as R  # noqa: E402
+from agent_runner import config as CF, plan as P  # noqa: E402
 from agent_runner import sched as S  # noqa: E402
 
 CF.FIXED['merge_ahead'] = False  # F166: no merge built beside a gate here
@@ -46,15 +47,14 @@ def make_repo(tmp: Path) -> Path:
 
 def patched(**vals):
     """Set runner names (in every module that holds them) for a block; give back a function that restores."""
-    saved = {k: getattr(R, k) for k in vals}
-    for k, v in vals.items():
-        setattr(R, k, v)
-    return lambda: [setattr(R, k, v) for k, v in saved.items()]
+    saved = {k: getattr(SCHED, k) for k in vals}
+    RS.share(**vals)
+    return lambda: RS.share(**saved)
 
 
 def test_explain(repo: Path):
     print('explain: every open task\'s reason, the same first reason holds() gives choose()')
-    R.init(repo)
+    RS.init(repo)
     plan = (repo / 'plan/TODO.md').read_text(encoding='utf-8')
     running = {1: ('T1', 'Next', {'a.py'}, set())}
     why = S.explain(running, {'T3'}, 'main')
@@ -70,14 +70,14 @@ def test_explain(repo: Path):
     eq(S.choose(S.held({1: h.todo[3]}, 'main'), {'T1', 'T2', 'T3'}, 'main'), None,
        "L4a's sibling, naming no files, waits for it")
     out: dict = {}
-    eq(R.pick(running, {'T3'}, 'main', why=out), None, 'pick with why picks nothing')
+    eq(SCHED.pick(running, {'T3'}, 'main', why=out), None, 'pick with why picks nothing')
     eq(out, why, 'and fills in what explain gives')
     eq((repo / 'plan/TODO.md').read_text(encoding='utf-8'), plan, 'the plan is untouched')
 
 
 def test_parked(repo: Path):
     print('pick: a parked task is blocked by pick, the caller, never by choose or explain')
-    R.init(repo)
+    RS.init(repo)
     blocked: list = []
     restore = patched(parked_attempts=lambda: {'T1': ['wip/T1', 'wip/T1-2']},
                       block_parked=lambda tid, wips, branch: blocked.append((tid, tuple(wips))) or True)
@@ -88,9 +88,9 @@ def test_parked(repo: Path):
         eq(S.parked_now(set(), h), ['T1'], 'parked_now lists it')
         eq(S.parked_now({'T1'}, h), [], 'but not once tried: the first reason wins')
         eq(S.choose(h, set(), 'main')[0], 'T2', 'choose skips it')
-        eq(R.pick({}, set(), 'main')[0], 'T2', 'so does a pick that does not claim')
+        eq(SCHED.pick({}, set(), 'main')[0], 'T2', 'so does a pick that does not claim')
         eq(blocked, [], 'and none of them blocks it')
-        eq(R.pick({}, set(), 'main', claim=True)[0], 'T2', 'a claiming pick takes the next')
+        eq(SCHED.pick({}, set(), 'main', claim=True)[0], 'T2', 'a claiming pick takes the next')
         eq(blocked, [('T1', ('wip/T1', 'wip/T1-2'))], 'after blocking the parked one')
     finally:
         restore()
@@ -111,10 +111,10 @@ def test_release_taken(tmp: Path):
     (repo / '.gitignore').write_text('.runner/\n', encoding='utf-8')
     git(repo, 'add', '-A')
     git(repo, 'commit', '-qm', 'start')
-    R.init(repo)
+    RS.init(repo)
     ls = (repo / 'plan/TODO.md').read_text(encoding='utf-8').splitlines()
     eq('V1' in S.explain({}, set(), 'main'), False, 'untaken, T3 holds the after: all release')
-    eq(R.release_line(ls), 'release: V1 Release · waits for 1: T3 three', 'status says it waits (F131: the row)')
+    eq(STATUS.release_line(ls), 'release: V1 Release · waits for 1: T3 three', 'status says it waits (F131: the row)')
     S.SLOTS_DIR.mkdir(parents=True, exist_ok=True)
     git(repo, 'worktree', 'add', '-q', '-b', 'task/T3', str(S.SLOTS_DIR / 'take-T3'))  # `take T3`, no changes
     eq(set(S.taken()), {'T3'}, 'T3 is taken by hand')
@@ -122,7 +122,7 @@ def test_release_taken(tmp: Path):
     eq(why.get('T3'), ('running', 'taken by hand (`take`)'), 'the taken task')
     eq(why.get('V1'), ('free', 'not waiting on T3 (taken by hand)'), 'the release is free to start, and says why')
     eq(S.choose(S.held({}, 'main'), set(), 'main')[0], 'V1', 'choose starts it')
-    eq(R.release_line(ls), 'release: V1 Release · next; not waiting on: T3 (taken by hand)',
+    eq(STATUS.release_line(ls), 'release: V1 Release · next; not waiting on: T3 (taken by hand)',
        "status's release line says so")
     running = {1: ('T1', 'Next', {'a.py'}, set())}
     eq(S.explain(running, set(), 'main').get('V1'),
@@ -150,7 +150,7 @@ def test_release_beside(tmp: Path):
     (repo / '.gitignore').write_text('.runner/\n', encoding='utf-8')
     git(repo, 'add', '-A')
     git(repo, 'commit', '-qm', 'start')
-    R.init(repo)
+    RS.init(repo)
     running = {1: ('T1', 'Next', {'a.py'}, set()), 2: ('T2', 'Next', {'b.py'}, set())}
     eq(S.explain(running, set(), 'main').get('V1'), ('free', ''), 'the release is free while T1 and T2 run')
     eq('V2' in S.explain(running, set(), 'main'), False, 'one with open tasks ahead of it waits for them to land')
@@ -193,7 +193,7 @@ def test_alone(tmp: Path):
     (repo / '.gitignore').write_text('.runner/\n', encoding='utf-8')
     git(repo, 'add', '-A')
     git(repo, 'commit', '-qm', 'start')
-    R.init(repo)
+    RS.init(repo)
     todo = {t[0]: t for t in S.held({}, 'main').todo}
     eq(S.held({}, 'main').alone, frozenset({'C1', 'V1'}), 'the tagged tasks are read')
     eq(S.choose(S.held({}, 'main'), set(), 'main')[0], 'C1', 'nothing runs: the alone task starts')
@@ -235,7 +235,7 @@ def test_critical_first(tmp: Path):
     (repo / '.gitignore').write_text('.runner/\n', encoding='utf-8')
     git(repo, 'add', '-A')
     git(repo, 'commit', '-qm', 'start')
-    R.init(repo)
+    RS.init(repo)
     x1 = ('X1', 'Next', {'a.py'}, set())
     eq(S.choose(S.held({1: x1}, 'main'), set(), 'main')[0], 'N1', 'X1 still running: N1 takes the free slot')
     git(repo, 'checkout', '-q', '-b', 'task/X1')  # X1 exited; its branch waits to merge
@@ -277,7 +277,7 @@ def test_alone_turn(tmp: Path):
     (repo / '.gitignore').write_text('.runner/\n', encoding='utf-8')
     git(repo, 'add', '-A')
     git(repo, 'commit', '-qm', 'start')
-    R.init(repo)
+    RS.init(repo)
     by = {t[0]: t for t in S.held({}, 'main').todo}
 
     def first(running: dict, tried=frozenset()) -> str:
@@ -367,7 +367,7 @@ def test_split_parent_first(tmp: Path):
     (repo / 'plan/TODO.md').write_text(todo, encoding='utf-8')
     git(repo, 'add', '-A')
     git(repo, 'commit', '-qm', 'start')
-    R.init(repo)
+    RS.init(repo)
     eq(ids(todo), ['F2a1', 'F20'], 'never started: its parts run first, as before')
     git(repo, 'branch', 'wip/F20')
     eq(ids(todo), ['F2a1', 'F20'], "another task's wip branch does not count")
@@ -412,7 +412,7 @@ def test_split_hold(tmp: Path):
         git(repo, 'commit', '-qm', 'plan', '--allow-empty')
     now = S.time.time()
     plan(f' | split-by: {plan_split.split_stamp(now)}')
-    R.init(repo)
+    RS.init(repo)
     h = S.held({}, 'main')
     eq(S.holds(h.todo[0], set(), h), ('split', None), 'held, even a critical one')
     eq(S.choose(h, set(), 'main'), None, 'nothing starts')
@@ -450,7 +450,7 @@ def test_split_side_by_side(tmp: Path):
     (repo / '.gitignore').write_text('.runner/\n', encoding='utf-8')
     git(repo, 'add', '-A')
     git(repo, 'commit', '-qm', 'start')
-    R.init(repo)
+    RS.init(repo)
     todo = {t[0]: t for t in S.tasks('main')}
     check('P5e' not in todo, 'a part after: an open one is not up')
     a = S.choose(S.held({}, 'main'), set(), 'main')
@@ -512,7 +512,7 @@ def test_agent_held(tmp: Path):
         agent(v)
         CF._LIVE.clear()
         CF._cfg.cache_clear()
-        R.init(repo)
+        RS.init(repo)
         settings_live.start()
         return loop.Run(argparse.Namespace(force=False, model=None), 1, True, 'main', 'm', 30, 600, 5)
 
