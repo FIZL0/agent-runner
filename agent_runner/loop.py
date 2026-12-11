@@ -714,6 +714,24 @@ SESSION_ENV = ('CLAUDECODE', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_SESSION_I
                'CLAUDE_CODE_CHILD_NOTES_DIR', 'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN')
 
 
+def lane_pick(running: dict, tried: set, branch: str, claim: bool = False):
+    """F732a: when the main queue gives nothing, the next task of each lane's queue (as `branch`'s plan lists
+    them), picked with the lane's own branch (`sched.pick(..., 'lane/NAME')`). A lane with no branch yet is made
+    from `branch` first, so its plan copy holds the task. None from a run that is itself on a lane."""
+    from agent_runner import lanes
+    if lanes.name_of(branch):
+        return None
+    for name in sorted(n for n in lanes.queues(plan_text(branch)) if n):
+        try:
+            b = lanes.create(ROOT, name, branch)
+        except (RuntimeError, ValueError) as e:
+            log(f'branch lane/{name}: could not be made from {branch}: {e}')
+            continue
+        if task := pick(running, tried, b, claim=claim):
+            return task
+    return None
+
+
 def drop_session_env() -> None:
     """Out of this process, so no session it starts inherits them."""
     for k in SESSION_ENV:
@@ -1235,6 +1253,8 @@ class Run:
         self.stall_said.discard('before_start')
         passed, no_api = claude_use.passed_over(self, own, held)
         task = pick(running, self.tried | passed | no_api | skip, self.branch, claim=True) or (None if skip else file_split.no_task(self, held and not own))  # F200b
+        if not task and not skip:  # F732a: then each lane's queue, on its own branch
+            task = lane_pick(running, self.tried | passed | no_api, self.branch, claim=True)
         if skip and not task:  # F468: no forced task may start now: the caps hold the rest
             self.say_cap(w)
             return
