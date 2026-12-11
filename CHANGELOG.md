@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: checked test_stop_now's hung case under full CPU load; it holds (T80)
 - Changed: B1057's live drag and Ctrl+C copy checked in a live chat (T47)
 - Fixed: the Tools terminal test no longer fails under load: it waits for ttyd's handshake before typing (B1100)
 - Fixed: 'upgrade' no longer says 'already the latest' while the run is behind main's merged code; the run restarts on it (B1101)
