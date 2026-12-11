@@ -24,7 +24,7 @@ from agent_runner import land, merge as M, pitch, plan as P, sched, status, ui_m
 
 CF.FIXED['merge_ahead'] = False  # F166: no merge built beside a gate here
 
-TASKS = {'F1': ('one', 'ui/menu.py', ''), 'F2': ('two', 'ui/menu.py', ''), 'F3': ('three', 'net/send.py', ''),
+TASKS = {'F1': ('one', 'ui/menu.py', ''), 'F2': ('two', 'ui/menu.py', ' | after: F1'), 'F3': ('three', 'net/send.py', ''),
          'F4': ('four', 'other/x.py', ''), 'F5': ('five', 'far/y.py', ' | after: F4')}
 
 
@@ -156,27 +156,28 @@ def test_held(tmp: Path):
 
 def test_groups(tmp: Path):
     print('grouping and what opens a pitch')
-    repo, _ = make(tmp, 'groups', 'approve = true\napprove_batch = 3\n')
+    repo, _ = make(tmp, 'groups', 'approve = true\napprove_batch = 3\napprove_wait = 30\n')
     for t in ('F1', 'F2', 'F3', 'F4', 'F5'):
         work(repo, t)
     got = [[x['id'] for x in g] for g in pitch.groups(pitch.read()['changes'])]
-    eq(got, [['F1', 'F2'], ['F3'], ['F4', 'F5']], 'one file together, unrelated apart, a follower with what it follows')
-    ch = lambda i, *f: {'id': i, 'files': list(f), 'waits': []}
-    eq(len(pitch.groups([ch('A1', 'src/a.py'), ch('A2', 'tests/test_a.py')])), 1, 'a module and its tests')
-    eq(len(pitch.groups([ch('A1', 'x/util.py'), ch('A2', 'y/util.py')])), 2, 'not two files of one name')
-    eq(len(pitch.groups([ch('A1', 'src/a.py'), ch('A2', 'src/b.py')])), 1, 'one directory')
-    eq(len(pitch.groups([ch('A1', 'tests/test_a.py'), ch('A2', 'tests/test_b.py')])), 2, 'but not tests/')
-    eq(len(pitch.groups([ch('A1', 'CHANGELOG.md', 'x/a.py'), ch('A2', 'CHANGELOG.md', 'y/b.py')], {'CHANGELOG.md'})),
-       2, 'nor a shared file')
+    eq(got, [['F1', 'F2'], ['F3'], ['F4', 'F5']], 'a follower with what it follows, others apart')
+    ch = lambda i, *w: {'id': i, 'files': ['src/a.py'], 'waits': list(w)}
+    eq(len(pitch.groups([ch('A1'), ch('A2')])), 2, 'one file no longer groups')
+    eq(len(pitch.groups([ch('F9a'), ch('F9b')])), 1, 'parts of one task go together')
+    eq(len(pitch.groups([ch('F9'), ch('F9a')])), 1, 'and with the task itself')
+    eq(len(pitch.groups([ch('F9a'), ch('F10', 'F9')])), 1, 'after: a part chains to the task')
+    eq(len(pitch.groups([ch('F9'), ch('F91')])), 2, 'not another number')
     now = time.time()
     eq(pitch.open_due(now), [], 'nothing opens: not quiet, none of 3 tasks')
     eq(pitch.open_due(now + 29 * 60), [], 'nor after 29 minutes')
-    eq(len(pitch.open_due(now + 31 * 60)), 3, 'after 31 quiet minutes each group opens')
-    repo, _ = make(tmp, 'batch', 'approve = true\napprove_batch = 2\n')
-    for t in ('F1', 'F3', 'F2'):
-        work(repo, t)
-    eq(len(pitch.open_due()), 1, 'two related tasks open theirs at once with approve_batch = 2')
-    eq((of('F1'), of('F2'), of('F3')), ('pitch1', 'pitch1', ''), 'and not the unrelated one')
+    eq(len(pitch.open_due(now + 31 * 60)), 3, 'after 31 quiet minutes each entry opens')
+    repo, _ = make(tmp, 'batch', 'approve = true\n')
+    work(repo, 'F4')
+    eq(len(pitch.open_due()), 1, 'by default an entry opens as soon as it lands')
+    eq(of('F4'), 'pitch1', 'its own')
+    work(repo, 'F5')
+    eq(pitch.open_due(), [], 'a later part opens no new entry')
+    eq(of('F5'), 'pitch1', 'it joins the open one')
 
 
 def test_order(tmp: Path):
