@@ -129,7 +129,8 @@ def test_open_in_place_f584b() -> None:
 
 def test_page() -> None:
     page = (Path(__file__).resolve().parents[1] / 'agent_runner' / 'page' / '090-chats.js').read_text(encoding='utf-8')
-    check("ask=(tchip?'':tc)+questionCard(n)" in page and '${tchip}</div>' in page, 'the card stands over the question card in the dock')
+    check("ask=(tchip?'':tc)+questionCard(n)" in page and 'aria-label="The session">${tchip}' in page, 'the card stands over the question card in the dock')
+    check(".join('')}${tchip}" not in page and '">${tchip}${sessionChips(' in page, 'B1080: the minimized Tasks chip leads the session row, so a busy row at 390px never scrolls it out of view')
 
 
 
