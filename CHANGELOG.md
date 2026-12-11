@@ -4,6 +4,9 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a release's merge gate no longer runs the whole test suite for a version and CHANGELOG bump (B1099)
+- Changed: a merge gate or fix session is stopped when it hangs ([run] idle_timeout, no output and no CPU), with gate_timeout and fix_timeout as total backstops (B1097)
+- Changed: research tasks whose extra changes are only Markdown files merge without asking (F755)
 - Fixed: T81 checked the run page's pitch Approve; it sends no change keys (fix filed as B1107) (T81)
 - Changed: B1057's live drag and Ctrl+C copy checked in a live chat (T47)
 - Fixed: the Tools terminal test no longer fails under load: it waits for ttyd's handshake before typing (B1100)

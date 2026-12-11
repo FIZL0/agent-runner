@@ -9,7 +9,9 @@ turn state it leaves for the next step, in a throwaway repo with the gate, repai
 from __future__ import annotations
 
 import os
+import shlex
 import sys
+import time
 import tempfile
 from pathlib import Path
 
@@ -398,7 +400,8 @@ def test_research_queues(tmp: Path):
     git(repo, 'init', '-q', '-b', 'main')
     (repo / 'plan').mkdir()
     (repo / 'plan/TODO.md').write_text('# TODO\n\n### Next\n\n- [ ] **R1** research one | files: plan/r1.md\n'
-                                       '- [ ] **R2** research two | files: plan/r2.md\n', encoding='utf-8')
+                                       '- [ ] **R2** research two | files: plan/r2.md\n'
+                                       '- [ ] **R3** research three | files: plan/r3.md\n', encoding='utf-8')
     (repo / 'plan/DONE.md').write_text('# DONE\n', encoding='utf-8')
     (repo / 'a.py').write_text('# a\n', encoding='utf-8')
     (repo / 'runner.toml').write_text('[run]\ntest = "true"\nmin_free_gb = 0\nremote = false\n', encoding='utf-8')
@@ -410,6 +413,8 @@ def test_research_queues(tmp: Path):
         (repo / f'plan/{tid.lower()}.md').write_text('findings\n', encoding='utf-8')
         (repo / 'a.py').write_text(f'# a by {tid}\n', encoding='utf-8')
         (repo / f'{tid.lower()}.py').write_text('x = 1\n', encoding='utf-8')
+        (repo / 'docs').mkdir(exist_ok=True)
+        (repo / f'docs/{tid.lower()}.md').write_text('a doc note\n', encoding='utf-8')
         git(repo, 'add', '-A')
         git(repo, 'commit', '-qm', f'{tid}: findings and code')
         git(repo, 'checkout', '-q', 'main')
@@ -422,8 +427,8 @@ def test_research_queues(tmp: Path):
     try:
         eq(sorted(M.research_code('R1', 'main')), ['a.py', 'r1.py'], 'R1 changes code')
         eq(M.research_held('R1', 'main'), None, 'approve off: R1 is not held')
-        eq(git(repo, 'diff', '--name-only', 'main...task/R1'), 'plan/r1.md', 'task/R1 keeps only its findings')
-        eq(sorted(git(repo, 'diff', '--name-only', 'main...wip/R1').split()), ['a.py', 'plan/r1.md', 'r1.py'],
+        eq(sorted(git(repo, 'diff', '--name-only', 'main...task/R1').split()), ['docs/r1.md', 'plan/r1.md'], 'task/R1 keeps its findings and Markdown (F755)')
+        eq(sorted(git(repo, 'diff', '--name-only', 'main...wip/R1').split()), ['a.py', 'docs/r1.md', 'plan/r1.md', 'r1.py'],
            'the whole work is kept on wip/R1')
         todo = (repo / 'plan/TODO.md').read_text(encoding='utf-8')
         line = next((l for l in todo.splitlines() if 'wip/R1' in l), '')
@@ -437,8 +442,47 @@ def test_research_queues(tmp: Path):
             RQ.asks = asks
         check('blocked on a person' in why, 'approve on: R2 is held', why)
         check('Ship these changes?' in (repo / 'plan/TODO.md').read_text(encoding='utf-8'), 'with the card', why)
-        eq(git(repo, 'diff', '--name-only', 'main...task/R2').split(), ['a.py', 'plan/r2.md', 'r2.py'], 'task/R2 untouched')
+        eq(git(repo, 'diff', '--name-only', 'main...task/R2').split(), ['a.py', 'docs/r2.md', 'plan/r2.md', 'r2.py'], 'task/R2 untouched')
+        print('F755: a research diff that changes only Markdown beyond its findings is not held')
+        git(repo, 'checkout', '-q', '-b', 'task/R3', 'main')
+        (repo / 'docs').mkdir(exist_ok=True)
+        (repo / 'docs/r3.md').write_text('note\n', encoding='utf-8')
+        git(repo, 'add', '-A')
+        git(repo, 'commit', '-qm', 'R3: a doc note')
+        git(repo, 'checkout', '-q', 'main')
+        eq(M.research_code('R3', 'main'), [], 'Markdown only is no code')
     finally:
+        restore()
+
+
+def test_gate_hang(repo: Path):
+    print('B1097: the merge gate stops on hanging (no output, no CPU), not on being slow and busy')
+    from agent_runner import quiet, state
+    R.init(repo)
+    run, poll = state.C.run, quiet.POLL
+    saved = {k: run[k] for k in ('test', 'idle_timeout', 'gate_timeout', 'test_since')}
+    said = []
+    restore = patched(log=lambda msg, *a, **k: said.append(msg))
+    quiet.POLL = 0.2
+    try:
+        run.update(idle_timeout=1, gate_timeout=30, test_since='')
+        py = shlex.quote(sys.executable)
+        run['test'] = f"{py} -c 'import time\nt=time.time()\nwhile time.time()-t<3: pass'"
+        rc, out = M.merge_gate('B1', repo, dict(os.environ))
+        eq(rc, 0, 'a busy gate (CPU only, past the idle limit) passes')
+        run['test'] = f"{py} -c 'import time; time.sleep(60)'"
+        t0 = time.time()
+        rc, out = M.merge_gate('B1', repo, dict(os.environ))
+        eq(rc, 124, 'a silent hung gate is stopped and counts as failing')
+        check(time.time() - t0 < 15 and 'no output and no CPU' in out, 'by the idle rule, soon', out)
+        check(any('the gate was stopped: no output and no CPU' in m for m in said), 'the run log says which rule', said)
+        run['gate_timeout'] = 2
+        run['test'] = f"{py} -c 'import time\nwhile True: print(1, flush=True); time.sleep(0.1)'"
+        rc, out = M.merge_gate('B1', repo, dict(os.environ))
+        check(rc == 124 and 'total limit of 2s' in out, 'the total limit is the backstop', out)
+    finally:
+        quiet.POLL = poll
+        run.update(saved)
         restore()
 
 
@@ -450,7 +494,7 @@ def main() -> int:
                        lambda: test_release_holds(repo), lambda: test_foreign_folder(repo, Path(tmp)),
                        lambda: test_gated_moves(Path(tmp)), lambda: test_file_misses(Path(tmp)),
                        lambda: test_red_main(Path(tmp)), lambda: test_edits_held(Path(tmp)),
-                       lambda: test_research_queues(Path(tmp))])
+                       lambda: test_research_queues(Path(tmp)), lambda: test_gate_hang(repo)])
 
 
 if __name__ == '__main__':

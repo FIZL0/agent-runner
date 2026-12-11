@@ -187,7 +187,7 @@ for on in (True, False):
        f'the settings answer with releases {on}')
 
 print('F166: the settings that were cut: an old file still works, and is told')
-CUT = {'comment_policy': '"minimal"', 'idle': '9', 'stall': '9', 'pause': '9', 'merge_ahead': 'false', 'fix_timeout': '9',
+CUT = {'comment_policy': '"minimal"', 'idle': '9', 'stall': '9', 'pause': '9', 'merge_ahead': 'false',
        'control_idle_quick': 'false', 'control_idle_talked': '"1d"', 'control_open': '["x"]'}
 for k, v in {**CUT, 'model': '"sonnet"', 'fix_model': '"haiku"', 'sessions': '"each"'}.items():
     check(k not in DEFAULTS['run'], f'[run] {k} is cut')
@@ -195,7 +195,7 @@ for k, v in {**CUT, 'model': '"sonnet"', 'fix_model': '"haiku"', 'sessions': '"e
     check(len(c.warnings) == 1 and f'[run] {k}' in c.warnings[0], f'an old {k} loads, with a note', c.warnings)
 c = load('[run]\n' + ''.join(f'{k} = {v}\n' for k, v in CUT.items()))
 eq({k: c.run[k] for k in config.FIXED}, config.FIXED, 'the fixed ones keep their values')
-eq((c.run['idle'], c.run['stall'], c.run['pause'], c.run['merge_ahead'], c.run['fix_timeout']), (30, 1200, 60, True, 1800), "today's values")
+eq((c.run['idle'], c.run['stall'], c.run['pause'], c.run['merge_ahead']), (30, 1200, 60, True), "today's values")
 c = load('[run]\nmodel = "sonnet"\nfix_model = "haiku"\n')
 eq((c.models['code'], c.models['fix']), ('sonnet', 'haiku'), 'model and fix_model move to [models] code and fix')
 for text, want in (('', 'open'), ('remote_slots = true\n', 'open'), ('sessions = "each"\n', 'open'),

@@ -117,6 +117,8 @@ def quiet(seconds: float) -> bool:
 
 
 def _record() -> None:
+    if not RECORD:  # outside a run (B1097's own wait still comes here)
+        return
     try:
         RECORD[0].write_text(json.dumps([{'pid': p, 'start': plat.started(p)} if plat.started(p) else {'pid': p}
                                          for p in PROCS]), encoding='utf-8')
@@ -126,11 +128,12 @@ def _record() -> None:
 
 def run(cmd, timeout: float | None = None, **kw) -> sp.CompletedProcess:
     """subprocess.run; in a run, in a process group of its own that a stop now can end."""
-    if not RECORD:
+    from agent_runner import pause_hold
+    communicate = kw.pop('communicate', None) or pause_hold.communicate  # B1097: a wait that also stops a hang
+    if not RECORD and communicate is pause_hold.communicate:
         return sp.run(cmd, timeout=timeout, **kw)
     if kw.pop('capture_output', False):
         kw.update(stdout=sp.PIPE, stderr=sp.PIPE)
-    from agent_runner import pause_hold
     pause_hold.hold_start()  # B1066: nothing starts while the run is paused
     with _busy():  # never started and not yet listed
         p = sp.Popen(cmd, start_new_session=not plat.WINDOWS, **kw)
@@ -138,7 +141,7 @@ def run(cmd, timeout: float | None = None, **kw) -> sp.CompletedProcess:
             PROCS[p.pid] = p
             _record()
     try:
-        out, err = pause_hold.communicate(p, timeout)
+        out, err = communicate(p, timeout)
     except BaseException:
         plat.kill_tree(p.pid)
         p.wait()
