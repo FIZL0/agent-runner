@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: in the lab, example chats show a live-looking conversation (one working, some waiting on a reply) instead of 'This chat has ended' (B1102)
 - Fixed: the lab stays contained: All projects, Home and project links open the lab's own made-up Home, and every action gets a fake answer instead of running (B1103)
 - Changed: outcome tests split into three files (C102)
 - Changed: the release check code of outcome.py lives in outcome_release.py (C101)
