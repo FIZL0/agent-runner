@@ -34,6 +34,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: checked the live Needs you list after F735 (7 items, none without a decision) (T70)
 - Fixed: follow-up titles no longer stack 'Next try at' (B1081)
 - Fixed: `status` crashed reading the Claude login since watch_usage split (C93); checked chat row hover animation (F668) (T58)
+- Fixed: run status crashed (watch_usage kept no config); added a headless-browser test that Tried them all closes the by-hand card, also after a reload (T54)
 - Changed: split the runner.py slimming into per-suite migration tasks (C95)
 - Changed: surveyed slimming runner.py (no code change) (C91)
 - Changed: usage and login watching moved from watch.py to watch_usage.py (C93)
