@@ -116,6 +116,8 @@ DEFAULTS: dict = {
                                 # too (a build, an audit); a merge still runs `test` / `test_since`. '' = `test`
         'affected_tests': '',   # what `done` runs in place of `test`, given the changed files ({files}, else
                                 # appended; also $AGENT_RUNNER_CHANGED); a merge still runs the full `test`. '' = off
+        'stall': 1200,          # seconds a session may sit quiet (no transcript, and a running tool with no CPU
+                                # and no new process) before it is called stalled (`run --stall N` for one run)
         'full_every_hours': 24, # with test_since: the whole `test` again once none has passed for this long; 0 = never
         'slots': 3,             # tasks (agent sessions) at once; `agent-runner slots N` changes a running run
         'agent': 'claude',      # the Claude Code executable that runs a session (or a wrapper around it)
@@ -872,7 +874,6 @@ REMOVED: dict[tuple[str, str], str] = {
                     'delete it',
     ('run', 'comment_policy'): 'write it in `prompt_extra`; delete it',
     ('run', 'idle'): "always 30 seconds (`run --idle N` for one run); delete it",
-    ('run', 'stall'): 'always 1200 seconds (`run --stall N` for one run); delete it',
     ('run', 'pause'): 'always 60 seconds (`run --pause N` for one run); delete it',
     ('run', 'merge_ahead'): 'always on; delete it',
     ('run', 'control_idle_quick'): 'always 30 minutes; delete it',
@@ -906,7 +907,7 @@ MOVED: dict[tuple[str, str], tuple[str, str, object, str]] = {
 }
 
 # F166: values that were settings, fixed now; the run reads them in `C.run` as before
-FIXED: dict[str, object] = {'idle': 30, 'stall': 1200, 'pause': 60, 'merge_ahead': True}
+FIXED: dict[str, object] = {'idle': 30, 'pause': 60, 'merge_ahead': True}
 
 
 def old_sessions(raws: list[dict]) -> str:

@@ -299,6 +299,32 @@ def test_windows_restart_hands_over() -> None:
         eq(left, [], 'a new run that cannot start: this one goes on')
 
 
+def test_working_tool_not_stalled_b1096() -> None:
+    """A tool that keeps burning CPU for 70 min (mocked clock) is alive; one with no CPU and no output is stalled."""
+    clock, cpu = [1000.0], [0]
+    with tempfile.TemporaryDirectory() as d:
+        t = Path(d) / 's.jsonl'
+        t.write_text('{}', encoding='utf-8')
+        os.utime(t, (1000, 1000))
+        with mock.patch.object(W, 'transcript', lambda sid: str(t)), \
+             mock.patch.object(W, 'transcript_drift', lambda sid: False), \
+             mock.patch.object(W.time, 'time', lambda: clock[0]), \
+             mock.patch.object(W.plat, 'children', lambda pid: [42] if pid == 1 else []), \
+             mock.patch.object(W, 'tool_activity', lambda pid: (cpu[0], (42,))):
+            said = []
+            for _ in range(71):  # a look each minute, the tool gaining CPU every time
+                clock[0] += 60
+                cpu[0] += 100
+                said.append(W.stalled(1, 'busy', 1200))
+            check(said == [None] * 71, 'a tool burning CPU for 70 min is not stalled', [s for s in said if s][:1])
+            said = []
+            for _ in range(25):  # the same tool now gains nothing
+                clock[0] += 60
+                said.append(W.stalled(1, 'busy', 1200))
+            check(said[15] is None and said[-1] and 'no CPU' in said[-1], 'an idle tool is stalled past [run] stall',
+                  (said[15], said[-1]))
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_by_file, test_breaking, test_claude_login, test_upgrade_at_start, test_windows_restart_hands_over,
+    sys.exit(report([test_working_tool_not_stalled_b1096, test_by_file, test_breaking, test_claude_login, test_upgrade_at_start, test_windows_restart_hands_over,
                      test_windows_exe_upgrade, test_windows_tool_dir_upgrade, test_update_notice_once]))

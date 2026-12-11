@@ -87,6 +87,25 @@ def usage(sid: str) -> tuple[int, list[int], list[str]]:
 
 
 _busy_at: dict[str, float] = {}  # session id → when stalled() last saw it running a tool
+_tool_mark: dict[str, tuple] = {}  # session id → (its tool's last activity mark, when that mark last changed)
+
+
+def tool_activity(pid: int) -> tuple | None:
+    """B1096: a mark that changes while the tools under session `pid` work: the CPU ticks of its process tree
+    (with its reaped children's) and the set of processes in it. None where /proc cannot be read (not Linux)."""
+    if not os.path.isdir('/proc/self'):
+        return None
+    ticks, seen, todo = 0, [], list(plat.children(pid))
+    while todo:
+        p = todo.pop()
+        try:
+            f = Path(f'/proc/{p}/stat').read_text().rsplit(')', 1)[1].split()
+        except (OSError, IndexError):
+            continue
+        ticks += sum(int(x) for x in f[11:15])  # utime stime cutime cstime
+        seen.append(p)
+        todo += plat.children(p)
+    return ticks, tuple(sorted(seen))
 
 
 def stalled(pid: int, sid: str, limit: int) -> str | None:
@@ -101,6 +120,16 @@ def stalled(pid: int, sid: str, limit: int) -> str | None:
     quiet = now - os.path.getmtime(t) if t and os.path.exists(t) else 0
     if busy := bool(plat.children(pid)):
         _busy_at[sid] = now
+        mark = tool_activity(pid)  # B1096: a tool that burns CPU or starts processes is working, not hung
+        if mark is None or _tool_mark.get(sid, (None,))[0] != mark:
+            _tool_mark[sid] = (mark, now)
+        if mark is not None:
+            if min(quiet, now - _tool_mark[sid][1]) > limit:
+                return f'no transcript activity for {int(quiet // 60)} min, and its running tool used no CPU ' \
+                       f'and started no process for {int((now - _tool_mark[sid][1]) // 60)} min'
+            return None
+    else:
+        _tool_mark.pop(sid, None)
     idle = min(quiet, now - _busy_at.get(sid, 0))
     if quiet > 65 * 60 or (idle > limit and not busy):
         return f'no transcript activity for {int(quiet // 60)} min' + \
