@@ -133,7 +133,7 @@ function feedDraw(n){
 /* B1021: an opened chat's dock is whole before its words show: /live (its task card, its model chip) is asked at once, and
    the stand-in's words and the terminal's first draw wait for it, LIVE_HOLD at most, so nothing comes late under them */
 const LIVE_HOLD=1200;
-function liveFirst(n){if(typeof liveLoad==='function'){FD.liveBy=Date.now()+LIVE_HOLD;liveLoad(true)}  // a test's slice may leave it out
+function liveFirst(n){TOPENS++;if(typeof liveLoad==='function'){FD.liveBy=Date.now()+LIVE_HOLD;liveLoad(true)}  // a test's slice may leave it out
   setTimeout(()=>{if(FD.n===n){feedSkin();feedDrawn()}},LIVE_HOLD+20)}
 const liveHeld=()=>!FD.live&&Date.now()<(FD.liveBy||0);
 document.addEventListener('visibilitychange',()=>{
@@ -530,18 +530,12 @@ function chatTaskCard(n){
   const rows=chatTaskRows(l.about,(S.snap.queue||[]).concat(S.snap.shelved||[]));if(!rows.length)return '';
   if(chatTaskGone(chatTaskGoneOf()[n],rows))return '';  // F585: closed with ✕, until its tasks change
   // F584a: first shown now: a render after TASK_CARD_AUTO minimizes it, unless the person opened it
-  if(!TSEEN.has(n)){const old=chatTaskShown(n);TSEEN.set(n,old?Date.now()-TASK_CARD_AUTO:Date.now());if(!old)setTimeout(()=>chatTaskAutoMin(n),TASK_CARD_AUTO+50)}  // B1021: once minimized by itself, it comes back so
+  // B1077: it never folds while the chat is open (the session above would move): TASK_CARD_AUTO after it first showed it
+  // counts as folded, and the next open draws it so from the first paint (B1021)
+  if(TSAW.get(n)!==TOPENS){const old=chatTaskShown(n);TSAW.set(n,TOPENS);TSEEN.set(n,old?Date.now()-TASK_CARD_AUTO:Infinity);if(!old)setTimeout(()=>chatTaskWasSet(n,{shown:true}),TASK_CARD_AUTO)}
   return chatTaskHTML(n,rows,chatTaskMinNow(chatTaskMin().includes(n),TOPEN.has(n),TSEEN.get(n),Date.now()),S.snap.kinds,S.snap.sessions,S.taskOpen.chat);
 }
-const TSEEN=new Map(), TOPEN=new Set();
-/* B1024: the card minimizes by itself: the dock gets lower, and the words stay where they are (FD.give: what it gave back,
-   kept under the stand-in; the frame is pulled up that much, as by a scroll, which a scroll down takes back) */
-function chatTaskAutoMin(n){
-  chatTaskWasSet(n,{shown:true});if(FD.n!==n)return;
-  const w=document.querySelector('.dockwrap'), was=w?w.offsetHeight:0;dockDraw();
-  const d=w?was-w.offsetHeight:0;if(d<=0||!FD.shown)return;
-  FD.give=(FD.give||0)+d;if(FD.frame&&FD.drawn&&!FD.whole&&FD.foot)FD.off=(FD.off||0)+d;feedPlace();
-}
+const TSEEN=new Map(), TOPEN=new Set(), TSAW=new Map();let TOPENS=0;  // TSAW: the open (TOPENS) each card was last drawn in
 /* F585: the closed task cards, per chat the tasks they showed (chatTaskSig), in the browser */
 const TGONE_KEY='ar-tgone'+(HKEY?':'+HKEY:'');
 const chatTaskGoneOf=()=>{try{const o=JSON.parse(store.get(TGONE_KEY)||'{}');return o&&typeof o==='object'&&!Array.isArray(o)?o:{}}catch(e){return{}}};
