@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: rapid mode skips the tests at done (done_test or affected_tests set by hand still win); every merge still runs the test gate (F743)
 - Changed: done refuses a by-hand check a shared tool can run; the Try these by hand list groups checks by device with a one-line hint (F747)
 - Changed: a skipped CI check is left to the CI watch, and one with a follow-up goes onto it, instead of a Needs you card (F745)
 - Changed: a skipped-check card names the check and offers It is fine / Queue a task to check it, no Fix it (F746)
