@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a chat in a project with its own notes folder writes its option-tasks where the run reads them, and concept pages stay on the run page unless a claude.ai page is asked for (B1093)
 - Fixed: the Tools terminal test no longer fails under load: it waits for ttyd's handshake before typing (B1100)
 - Fixed: 'upgrade' no longer says 'already the latest' while the run is behind main's merged code; the run restarts on it (B1101)
 - Changed: outcome tests split into three files (C102)
