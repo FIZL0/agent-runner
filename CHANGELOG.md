@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: in the lab, example chats show a live-looking conversation (one working, some waiting on a reply) instead of 'This chat has ended' (B1102)
+- Fixed: the lab stays contained: All projects, Home and project links open the lab's own made-up Home, and every action gets a fake answer instead of running (B1103)
 - Fixed: a chat's question under Needs you lost its stored option tasks 10 minutes after asking, so a later tap queued nothing and the card stayed (B1098)
 - Fixed: a chat in a project with its own notes folder writes its option-tasks where the run reads them, and concept pages stay on the run page unless a claude.ai page is asked for (B1093)
 - Fixed: outcome cards show a short summary and render the task's report (bold, bullets, paragraphs) in their details (B1086)
