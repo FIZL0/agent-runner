@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: screenshots of a Tools card whose web page is in use, started outside the runner (F762's check) (T92)
 - Fixed: Needs you no longer shows outcome cards for checks that ran, agent-doable by-hand steps, or work moved to a named follow-up (F772)
 - Changed: T90 the live check of the branch notice waits on F773, which draws it on a branch tab (T90)
 - Added: a headless browser check that Approve on a live pitch pushes only the changes the page showed (B1107) (T89)
