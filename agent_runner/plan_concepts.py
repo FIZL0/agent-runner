@@ -62,6 +62,13 @@ def research_choice(said: str) -> str:
     return 'queue' if _QUEUE_NAME.match(said) else ''
 
 
+def research_rest(tid: str, title: str, files: list[str]) -> str:
+    """F744: the text of the task that research `tid`'s code beyond its findings is queued as ([run] approve off):
+    the code waits on branch wip/<tid>, and its line names those `files` so the run keeps it apart by them."""
+    return (f'Land the code research {tid} ({title}) wrote beyond its findings, kept on branch wip/{tid}: '
+            f'check it and merge it, or redo it | files: {",".join(files)}')
+
+
 def _note_parts(item: str) -> list[str]:
     """The parts of a task's text `item`: its own line first, then each note; not what it is blocked with."""
     return item.split(' BLOCKED: ')[0].split(' — ')

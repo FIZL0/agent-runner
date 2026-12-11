@@ -101,6 +101,22 @@ WAITS = 'landed on branch {b}, waits for that branch to merge into the main bran
 WAIT_RE = re.compile(r'landed on branch (lane/[a-z0-9][a-z0-9._-]*), waits for that branch to merge')
 
 
+def move_out(branch: str, merged: str, git) -> str | None:
+    """T79: land the tested merge `merged` on lane branch `branch` when no worktree has it out (the main checkout
+    stays on its own branch): a fast-forward of the ref. None when it moved; 'conflict' when the branch got
+    commits the merge lacks (the caller builds it again on top); a why when `branch` is out somewhere (git's
+    own `git` callable reads the repo)."""
+    out = [l.split(' ', 1)[1] for l in git('worktree', 'list', '--porcelain').stdout.splitlines() if l.startswith('branch ')]
+    if 'refs/heads/' + branch in out:
+        return f'branch {branch} is out in another worktree; land it there'
+    old = git('rev-parse', '-q', '--verify', 'refs/heads/' + branch).stdout.strip()
+    if old and git('merge-base', '--is-ancestor', old, merged).returncode:
+        return 'conflict'
+    if git('update-ref', 'refs/heads/' + branch, merged, *([old] if old else [])).returncode:
+        return 'conflict'
+    return None
+
+
 def landed(tid: str, branch: str, why):
     """F732: after merge.merge's tries onto `branch`; `why` is their result, passed back as is. A task that landed
     (None) on a lane's branch is not done on the main plan: it is blocked there, naming the branch it waits on,

@@ -19,7 +19,7 @@ import uuid
 from pathlib import Path
 from contextlib import ExitStack
 
-from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, lanes, lessons_ask, pause_hold, pitch, plan as P, plan_concepts, plan_guard as PG, plan_merge, plat, plansync, pr, red_main, sched, stack
+from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, lanes, lessons_ask, pause_hold, pitch, plan as P, plan_concepts, plan_guard as PG, plan_merge, plat, plansync, pr, red_main, research_queue, sched, stack
 from agent_runner.brief import findings_globs, research_task
 from agent_runner.done import DOCS_SKIP, PARTIAL, TESTED, docs_only, gate, gate_passed_on
 from agent_runner.gitops import _net
@@ -960,40 +960,18 @@ def research_held(tid: str, branch: str) -> str | None:
     if ok := research_ok(tid, branch, item):
         log(f'{tid}: research that changes code ({shown}); merged, as the person {ok}')
         return None
+    if not research_queue.asks() and research_queue.landing(tid, branch, code, item, shown):  # F744: no card
+        return None
     why = f'research changes no product, and this diff changes code: {shown}'
     ask = (f'DECIDE: {research_says(tid, branch, plan_concepts.title_of(item) if item else tid)}. This is finished, but held '
            f'because {tid} was research, which changes no product. "{plan_concepts.SHIP}" merges it with the findings. '
            f'"{plan_concepts.QUEUE}" keeps only the findings now and queues the rest. Ship these changes? {plan_concepts.RESEARCH_BUTTONS}'
            f' — it changes {shown}; the work is kept on wip/{tid}')
-    if block_research(tid, branch, ask):
+    if research_queue.block(tid, branch, ask):
         note(f'{tid}: LEFT FOR A HUMAN — {why}')
         log(f'{tid}: LEFT FOR A HUMAN — {why}; blocked on a person', EV_LEFT, tid, why=why)
         return f'{why}; blocked on a person to ship it or queue it as its own task'
     return f'{why}; it could not be blocked now (TODO.md busy), so it starts again'
-
-
-def block_research(tid: str, branch: str, ask: str) -> bool:
-    """Block `tid` with `ask` in the main checkout's plan and commit it, as `block_parked` does (the caller holds
-    the MERGE turn). False when TODO.md has edits or the main checkout is on another branch."""
-    hold = ExitStack()
-    try:
-        if C.plan_external:
-            hold.enter_context(plansync.locked(C))
-            plansync.pull(C, force=True)
-        rel = plan_rel('TODO.md')
-        if not C.plan_external and (git('status', '--porcelain', '--', rel).stdout.strip() or branch and
-                                    git('branch', '--show-current').stdout.strip() != branch):
-            return False
-        if tid not in P.open_ids(P.lines(ROOT / rel)):
-            return False
-        P.block(tid, ask, todo=ROOT / rel, after=[])
-        if not commit_plan(f'Plan: block {tid}, research whose diff changes code', rel):
-            if not C.plan_external:
-                git('checkout', '-q', '--', rel)
-            return False
-        return True
-    finally:
-        hold.close()
 
 
 def refix(tid: str, branch: str, ref: str, files: list[str], d: Path, undo: bool = False, msg: str = '') -> str | None:

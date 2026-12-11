@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: with [run] approve off, research that changes code lands its findings and queues the code as its own task (kept on wip/<ID>) instead of asking Ship these changes? (F744)
+- Fixed: a lane task's tested merge lands on its lane branch instead of being refused because the main checkout is on main (T79)
 ## 0.121.0 (2026-12-11)
 
 - Fixed: run status no longer crashes when no config is loaded (B1082)
