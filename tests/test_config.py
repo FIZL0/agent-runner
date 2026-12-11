@@ -476,6 +476,21 @@ def test_journal_default_f644(tmp: Path) -> None:
     eq(CF.Config(repo).journal, None, 'journal = "" turns it off')
 
 
+def test_journal_in_external_plan_t97(tmp: Path) -> None:
+    """T97: with an external plan a relative journal is the plan clone's and ~ is expanded; the brief prints it there."""
+    repo = project(tmp)
+    clone = tmp / 'clone'
+    (repo / 'runner.local.toml').write_text(f'[plan]\nrepo = "{(tmp / "plan.git").as_posix()}"\ndir = "{clone.as_posix()}"\njournal = "journal"\n',
+                                           encoding='utf-8')
+    c = CF.Config(repo)
+    eq(c.journal, clone / 'journal', 'relative to the plan clone')
+    (repo / 'journal').mkdir()
+    eq(CF.Config(repo).journal, repo / 'journal', 'a journal only the code repo has stays there')
+    (repo / 'runner.local.toml').write_text(f'[plan]\nrepo = "{(tmp / "plan.git").as_posix()}"\ndir = "{clone.as_posix()}"\njournal = "~/j"\n',
+                                           encoding='utf-8')
+    eq(CF.Config(repo).journal, Path('~/j').expanduser(), '~ expanded')
+
+
 def test_kept_git_answers_f653(tmp: Path) -> None:
     """F653: the top folder and main checkout are kept on disk, so a new run asks git nothing for them."""
     repo = project(tmp)
@@ -537,5 +552,5 @@ if __name__ == '__main__':
     raise SystemExit(report([in_tmp(f) for f in (test_one_key, test_line_ends, test_waits_for_a_merge, test_refused, test_push_fails,
                                                  test_device_over_it, test_other_files, test_external_plan, test_trusted_networks,
                                                  test_releases_f193, test_wrong_agent_b764b, test_global_provider_f443, test_sizes_f470,
-                                                 test_two_projects_f545, test_device_file_f574, test_journal_default_f644,
+                                                 test_two_projects_f545, test_device_file_f574, test_journal_default_f644, test_journal_in_external_plan_t97,
                                                  test_kept_git_answers_f653, test_modes_f665)]))
