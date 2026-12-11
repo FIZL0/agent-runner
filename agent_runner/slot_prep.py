@@ -159,7 +159,30 @@ def at_head(d: Path, paths) -> list[str]:
 def task_checkout(d: Path, name: str, base: str):
     """B999c: `git checkout -B name base` in slot worktree `d`, then its plan files made HEAD's (`at_head`)."""
     import os
+    base = lane_base(name, base)
     co = S.git('checkout', '-q', '-B', name, base, cwd=d)
     if not co.returncode and not S.C.plan_external:  # an external plan is not in the worktree
         at_head(d, [os.path.relpath(p, S.C.root).replace(os.sep, '/') for p in (S.C.todo, S.C.plan_dir / 'DONE.md')])
     return co
+
+
+def lane_base(name: str, base: str) -> str:
+    """F732a: the start of task branch `name` (task/ID): its lane's branch (lane/NAME, made from `base` when
+    missing) when `base` is a branch whose plan has the task targeting a lane; else `base` as is (a commit, an
+    asked/ or waiting/ branch, a lane already, or a task for the main branch)."""
+    from agent_runner import lanes, plan as P
+    tid = name.removeprefix('task/')
+    if name == tid or lanes.name_of(base) or base.startswith(('asked/', 'waiting/', 'task/', 'wip/')) or \
+            S.git('show-ref', '-q', '--verify', 'refs/heads/' + base).returncode:
+        return base
+    try:
+        ls = S.plan_text(base)
+        lane = lanes.lane_of(next((ls[i] for _, _, t, _, i in P.iter_tasks(ls) if t == tid), ''))
+        if not lane:
+            return base
+        b = lanes.create(S.ROOT, lane, base)
+    except Exception as e:  # noqa: BLE001 - a plan or git hiccup starts it on base, as before lanes
+        S.log(f'{tid}: its lane branch could not be read or made ({e}); it starts on {base}')
+        return base
+    S.log(f'{tid}: starts on branch {b}')
+    return b
