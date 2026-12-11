@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: issues_watch filed no GitHub issue since gh issue list rejected authorAssociation; roles now come from gh api and a failed list is logged (B1104)
 - Added: [run] issues_reply = "ask" shows an issue's closing comment under Needs you before it is posted (F756)
 - Changed: outcome tests split into three files (C102)
 - Changed: the release check code of outcome.py lives in outcome_release.py (C101)
