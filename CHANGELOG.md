@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: checked All projects' + Task and Snooze on a live Runner Home (T64)
 - Changed: checked the keys look of an open chat on a wide screen by eye (T63)
 - Fixed: checked the Tools page's Machines card at 390px (no sideways overflow) (T67)
 - Fixed: T62 checked the daily main clean-up for real on opentennis on ryha (freed 5.3 GB) (T62)
