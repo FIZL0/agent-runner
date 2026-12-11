@@ -190,7 +190,7 @@ def test_order(tmp: Path):
     rc, said = pitch.approve(of('F3'))
     eq((rc, remote(origin)), (0, start), 'the second is held: the first waits')
     has(said, rf'not pushed yet.*{of("F1")} landed before it', 'and says which to approve')
-    has(pitch.ask_of(of('F1'), pitch.read()), rf'{of("F3")} is approved and waits for this one', 'so does its item')
+    has(pitch.ask_of(of('F1'), pitch.read()), r'\(three is approved and waits for this one\)', 'so does its item, by title')
     rc, said = pitch.approve(of('F1'))
     eq((rc, remote(origin)), (0, h3), 'approving the first pushes both, and not the third')
     eq((state('F1'), state('F3'), state('F4')), ('pushed', 'pushed', 'waiting'), 'the third still waits')
@@ -316,10 +316,60 @@ def test_done(tmp: Path):
     check('pitches/F1.json' in p.replace('\\', '/') and 'pushes task/' not in p, 'the brief asks for it')
 
 
+def test_entries(tmp: Path):
+    print('F733f: entries answered one by one, Approve all, an approved entry held behind an older one')
+    repo, origin = make(tmp, 'entries')
+    start = remote(origin)
+    work(repo, 'F4')
+    h5 = work(repo, 'F5')
+    eq(open_all(), ['pitch1'], 'F4 and F5 are one pitch')
+    rc, said = pitch.approve('pitch1', ['F5'])
+    eq((rc, remote(origin), state('F4'), state('F5')), (0, start, 'waiting', 'approved'), 'F5 alone is held')
+    has(said, 'F5: approved, goes up after four', 'and says what it goes up after')
+    page = pitch.page_html('pitch1', pitch.read())
+    for w in ('Approve all', 'approved, goes up after four', 'pitch approve pitch1 F4@', 'pitch no pitch1 F4'):
+        check(w in page, f'the page has {w!r}', page)
+    rc, said = pitch.approve('pitch1')
+    eq((rc, remote(origin), state('F4'), state('F5')), (0, h5, 'pushed', 'pushed'), 'Approve all pushes both')
+
+
+def test_keys(tmp: Path):
+    print('F733e: an answer covers only the changes the page showed')
+    repo, origin = make(tmp, 'keys')
+    h4 = work(repo, 'F4')
+    eq(open_all(), ['pitch1'], 'F4 opens a pitch')
+    shown = [x['key'] for x in pitch.changes_of('pitch1', state='waiting')]
+    work(repo, 'F5')
+    open_all()
+    eq(of('F5'), 'pitch1', 'F5 joins it after the page was drawn')
+    r = run(repo, 'pitch', 'approve', 'pitch1', *shown)
+    eq(r.returncode, 0, 'approved by key: ' + r.stdout + r.stderr)
+    eq((state('F4'), state('F5'), remote(origin)), ('pushed', 'waiting', h4), 'F5 was not shown: it waits')
+
+
+def test_titles(tmp: Path):
+    print('F734: a short title from the part, no pitch id on the page, the diff folded per file')
+    repo, _ = make(tmp, 'titles')
+    say = {k: k for k in pitch.PARTS}
+    pitch.part_file('F3').write_text(json.dumps({**say, 'title': 'x' * 61}), encoding='utf-8')
+    has(pitch.part_problem('F3'), 'over 60 characters', 'a title over 60 characters is refused')
+    pitch.part_file('F3').write_text(json.dumps({**say, 'title': 'Faster send'}), encoding='utf-8')
+    eq(pitch.part_problem('F3'), '', 'a short one is taken')
+    work(repo, 'F3')
+    open_all()
+    page = (repo / '.runner/concepts/pitch1.html').read_text(encoding='utf-8')
+    has(page, r'<h2>Faster send</h2>', 'the entry is named by its short title')
+    check('pitch1</title>' not in page and 'review: Faster send</title>' in page, 'the page title has no pitch id', page[:200])
+    has(page, r'<summary>net/send.py \(', 'the diff is folded per file')
+    has(pitch.rows()[0][3], r'to push: Faster send$', 'Needs you says the short title')
+    eq(pitch.short_title({'title': 'y' * 80}), 'y' * 59 + '…', 'a long task title is cut to 60')
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         t = Path(tmp)
         return report([lambda: test_off(t), lambda: test_held(t), lambda: test_groups(t), lambda: test_order(t),
+                       lambda: test_entries(t), lambda: test_keys(t), lambda: test_titles(t),
                        lambda: test_died(t), lambda: test_moved(t), lambda: test_not_this(t), lambda: test_not_undone(t),
                        lambda: test_done(t)])
 

@@ -164,7 +164,8 @@ PR_PROMPT = ('Before `done`, write `{path}` for the person who reviews the pull 
              '"why": why; "try": how to try it; "risk": what it might break. `done` refuses without all four, or without '
              'the `review: …` line that ends its message.')
 PITCH_PROMPT = ('Before `done`, write `{path}` for the person who approves the push: they use the product, and do not '
-                'review code. JSON, plain words, no code talk; `backticks` show as code. "what": what it changes for '
+                'review code. JSON, plain words, no code talk; `backticks` show as code. "title": a short name for the '
+                'change, 60 characters at most; "what": what it changes for '
                 'them; "why": why they would want it; "try": how to try it now (the page or command to open); "risk": '
                 'what it might break; and for a change to a screen "before" and "after": words, or the name of an '
                 'image you put beside that file. `done` refuses without the first four.')

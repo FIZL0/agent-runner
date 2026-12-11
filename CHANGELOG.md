@@ -4,6 +4,9 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: changes waiting for approval go by a short title the agent writes, without the pitch number, with the diff folded per file (F734)
+- Added: approving by the keys a page showed leaves changes that landed later waiting (F733e)
+- Added: a waiting change's page has Approve all and per-change answers; an approved change held behind an older one says what it goes up after (F733f)
 - Fixed: test_stop_now's hung-run check no longer fails under load (cut-task line, stop waits) (T72)
 - Fixed: a concept page whose script sets its pictures' names shows them in the run page's copy (B1084)
 - Fixed: stop --force names the running tasks it cut even when the run hung before writing its state (T56)
