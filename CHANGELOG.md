@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: checked a snoozed project's Needs you returns on All projects after a day (T74)
 - Fixed: confirmed the run page AttributeError on watch_usage C is fixed (B1078)
 - Changed: a run whose run page saw a request in the last 10 minutes counts as in use and keeps normal CPU priority (F736)
 - Changed: seven test suites use the defining modules instead of runner's re-exports (C98)
