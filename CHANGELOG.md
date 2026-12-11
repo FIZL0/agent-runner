@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: screenshots of a Tools card whose web page is in use, started outside the runner (F762's check) (T92)
 ## 0.123.0 (2026-12-11)
 
 - Added: test_map picks the test suites a change needs from the files it changes (F767b)
