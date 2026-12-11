@@ -1101,7 +1101,7 @@ def lane_flag(rest: list[str]) -> tuple[list[str], str | None]:
     """F732: `plan add` arguments without `--branch lane/NAME` (`--branch NAME` and `--lane NAME` too), and the
     NAME given ('' for a bad one, None when not given). The task lands on branch lane/NAME, not the main branch
     (concept K51): ` | branch: lane/NAME` on its line."""
-    from agent_runner import lanes
+    from agent_runner import branch_queue as lanes
     out, lane, i = [], None, 0
     while i < len(rest):
         if rest[i] in ('--branch', '--lane'):

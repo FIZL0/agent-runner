@@ -1166,5 +1166,5 @@ _Avoid_: dashboard, overview page, start page
 A git branch other than main that its own tasks land on; it reaches main only when it merges.
 _Said_: branch
 _On screen_: branch lane/<name>
-_In code_: agent_runner/lanes.py, lane_notice.py
+_In code_: agent_runner/branch_queue.py, branch_notice.py
 _Avoid_: lane

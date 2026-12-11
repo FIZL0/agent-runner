@@ -1,7 +1,7 @@
-"""F731b (concept K51, part 2): lanes. A lane is a long-lived branch (`lane/<name>`) with its own queue: a task
-targets a lane with `| lane: <name>` on its line, merges onto the lane's branch instead of the main branch, and
-waits in the lane's queue, not main's. A lane is never synced with main by itself: bringing main's work in is a
-person's choice (F731c shows the notice), so nothing here merges main into a lane.
+"""F731b (concept K51, part 2): long-lived branches. A long-lived branch (`lane/<name>`) has its own queue: a task
+targets it with `| branch: lane/<name>` on its line, merges onto that branch instead of the main branch, and
+waits in its queue, not main's. Such a branch is never synced with main by itself: bringing main's work in is a
+person's choice (the branch notice shows it), so nothing here merges main into it.
 
 Pure helpers (tests feed them task lines and branch names); `create(root, name)` and `names(root)` touch git."""
 from __future__ import annotations
@@ -11,70 +11,70 @@ from pathlib import Path
 
 PREFIX = 'lane/'
 NAME = re.compile(r'[a-z0-9][a-z0-9._-]*')
-FIELD = re.compile(r' \| (?:lane: |branch: `?lane/)`?([^|`\s]+)`?')  # F732: `branch: lane/NAME`, as people read it
+FIELD = re.compile(r' \| (?:lane: |branch: `?lane/)`?([^|`\s]+)`?')  # `branch: lane/NAME`, as people read it
 OPEN = re.compile(r'^\s*- \[ \] \*\*([A-Z]+\d+[a-z]*)\*\*')
 
 
 def valid(name: str) -> bool:
-    """A lane's name: lower case letters, digits, '.', '_' and '-', not starting with a sign."""
+    """A branch's name: lower case letters, digits, '.', '_' and '-', not starting with a sign."""
     return bool(NAME.fullmatch(name)) and '..' not in name and not name.endswith(('.', '.lock'))
 
 
-def branch(name: str) -> str:
-    """The git branch of lane `name`."""
+def branch_ref(name: str) -> str:
+    """The git branch named `name`."""
     if not valid(name):
-        raise ValueError(f'not a lane name: {name!r}')
+        raise ValueError(f'not a branch name: {name!r}')
     return PREFIX + name
 
 
 def name_of(branch_name: str) -> str:
-    """The lane a branch is, or '' when it is no lane."""
+    """The name of a long-lived branch, or '' when it is not one."""
     n = branch_name.removeprefix(PREFIX)
     return n if branch_name.startswith(PREFIX) and valid(n) else ''
 
 
-def lane_of(line: str) -> str:
-    """The lane a task line targets ('' for the main branch); read off its first line only."""
+def branch_of(line: str) -> str:
+    """The long-lived branch a task targets ('' for the main branch); read off its first line only."""
     m = FIELD.search(line.split('\n')[0])
     return m.group(1) if m and valid(m.group(1)) else ''
 
 
 def target(line: str, main: str) -> str:
-    """The branch a task's work merges onto: its lane's branch, else the main branch."""
-    lane = lane_of(line)
-    return branch(lane) if lane else main
+    """The branch a task's work merges onto: its own branch, else the main branch."""
+    name = branch_of(line)
+    return branch_ref(name) if name else main
 
 
-def queue(lines: list[str], lane: str = '') -> list[str]:
-    """The open task ids in one queue, in plan order: lane '' is the main queue, which holds no lane task."""
-    return [m.group(1) for l in lines if (m := OPEN.match(l)) and lane_of(l) == lane]
+def queue(lines: list[str], name: str = '') -> list[str]:
+    """The open task ids in one queue, in plan order: '' is the main queue, which holds no branch task."""
+    return [m.group(1) for l in lines if (m := OPEN.match(l)) and branch_of(l) == name]
 
 
 def queues(lines: list[str]) -> dict[str, list[str]]:
-    """Every queue that has an open task: '' (main) and each lane's name."""
+    """Every queue that has an open task: '' (main) and each branch's name."""
     out: dict[str, list[str]] = {}
     for l in lines:
         if m := OPEN.match(l):
-            out.setdefault(lane_of(l), []).append(m.group(1))
+            out.setdefault(branch_of(l), []).append(m.group(1))
     return out
 
 
-def syncs_with_main(lane: str) -> bool:
-    """A lane never takes main's work by itself; the person brings it in (concept K51)."""
+def syncs_with_main(name: str) -> bool:
+    """A long-lived branch never takes main's work by itself; the person brings it in (concept K51)."""
     return False
 
 
 def names(root: Path) -> list[str]:
-    """The lanes this repo has, by their branches."""
+    """The long-lived branches this repo has."""
     from agent_runner.gitops import git
     out = git('for-each-ref', '--format=%(refname:short)', 'refs/heads/' + PREFIX, cwd=root).stdout.split()
     return sorted(n for b in out if (n := name_of(b)))
 
 
 def create(root: Path, name: str, start: str) -> str:
-    """Make lane `name`'s branch from `start` (the main branch, usually); an existing lane is kept as it is."""
+    """Make branch `name` from `start` (the main branch, usually); an existing one is kept as it is."""
     from agent_runner.gitops import git
-    b = branch(name)
+    b = branch_ref(name)
     if name in names(root):
         return b
     r = git('branch', b, start, cwd=root)
@@ -85,7 +85,7 @@ def create(root: Path, name: str, start: str) -> str:
 
 def landing(tid: str, branch: str) -> str:
     """F732: the branch task `tid` lands on (merge.merge), read off its line in `branch`'s plan with `target`: its
-    lane's branch when it targets a lane, else `branch` as is. A lane not made yet is made from `branch` first
+    own branch when it targets one, else `branch` as is. A branch not made yet is made from `branch` first
     (`create`), so its work never lands on the main branch."""
     from agent_runner import plan as P
     from agent_runner.state import log, plan_text, ROOT
@@ -102,7 +102,7 @@ WAIT_RE = re.compile(r'landed on branch (lane/[a-z0-9][a-z0-9._-]*), waits for t
 
 
 def move_out(branch: str, merged: str, git) -> str | None:
-    """T79: land the tested merge `merged` on lane branch `branch` when no worktree has it out (the main checkout
+    """T79: land the tested merge `merged` on long-lived branch `branch` when no worktree has it out (the main checkout
     stays on its own branch): a fast-forward of the ref. None when it moved; 'conflict' when the branch got
     commits the merge lacks (the caller builds it again on top); a why when `branch` is out somewhere (git's
     own `git` callable reads the repo)."""
@@ -119,7 +119,7 @@ def move_out(branch: str, merged: str, git) -> str | None:
 
 def landed(tid: str, branch: str, why):
     """F732: after merge.merge's tries onto `branch`; `why` is their result, passed back as is. A task that landed
-    (None) on a lane's branch is not done on the main plan: it is blocked there, naming the branch it waits on,
+    (None) on a long-lived branch is not done on the main plan: it is blocked there, naming the branch it waits on,
     until that branch merges into the main branch (`settle` ticks it then)."""
     if why is None and name_of(branch):
         from agent_runner import plan as P
@@ -134,14 +134,14 @@ def landed(tid: str, branch: str, why):
 
 
 def waiting(ls: list[str]) -> dict[str, str]:
-    """{blocked task: the lane branch it landed on} read off the plan's lines `ls`."""
+    """{blocked task: the branch it landed on} read off the plan's lines `ls`."""
     from agent_runner import plan as P
     return {tid: m.group(1) for _, box, tid, _, i in P.iter_tasks(ls)
             if box == '~' and (m := WAIT_RE.search(' '.join(P._item_block(ls, i))))}
 
 
 def settle(main: str) -> list[str]:
-    """Tick on the main plan every task blocked by `landed` whose lane branch has merged into `main`, and
+    """Tick on the main plan every task blocked by `landed` whose branch has merged into `main`, and
     asks each linked repo (`land.land_linked`) to land its branch of the same name: the ids ticked."""
     from agent_runner import plan as P
     from agent_runner.state import commit_plan, git, log, plan_rel, plan_text, ROOT

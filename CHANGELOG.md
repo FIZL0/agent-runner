@@ -13,6 +13,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: concept page for making the lab usable in every project (K54)
 - Changed: checked test_stop_now's hung case under full CPU load; it holds (T80)
 - Changed: the lab chat is a sidebar in the run page's style, opened by a button, with a dictation mic (F752)
+- Changed: lanes and lane notice code renamed to branch_queue and branch_notice (C90a)
 ## 0.124.0 (2026-12-11)
 
 - Changed: the Try these by hand card shows device headings as headings, not numbered steps (F749)

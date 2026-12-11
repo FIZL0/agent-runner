@@ -17,7 +17,7 @@ from _check import eq, git, report
 
 from agent_runner import config as CF  # noqa: E402
 from agent_runner import state as state_m
-from agent_runner import lanes, merge as M, sched  # noqa: E402
+from agent_runner import branch_queue as lanes, merge as M, sched  # noqa: E402
 
 CF.FIXED['merge_ahead'] = False
 
