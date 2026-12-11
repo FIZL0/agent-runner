@@ -647,13 +647,16 @@ def detail(label: str, tid: str, ask: str, title: str, text: str) -> dict:
         w = blocked_words(ask)
         why, lead, steps, expect, notes = w['why'], w['lead'] + w['steps'], [], d.get('expect') or w['expect'], w['notes']
         summary = d.get('summary') or (lead or why or expect or [ask])[0]
-    shots, report = d.get('shots') or [], ''
+    shots, report, groups = d.get('shots') or [], '', []
     if label == 'OUTCOME' and S.C:  # B941: the agent's line, its answers as choices
         from agent_runner import outcome
         card = outcome.card(S.C, outcome.task_of(tid)) if outcome.task_of(tid) else {}
         if card:
             report = card.get('report') or ''  # B1086: the whole report, rendered, in the popup
             steps, expect, notes = list(card.get('checks') or []), [], []  # F674
+            groups = [g for g in card.get('groups') or [] if g.get('checks')]
+            if groups:  # F749: device headings are headings, not steps; the steps are the checks alone
+                steps = [x for g in groups for x in g['checks']]
             summary = card['said'] or card['summary'] or ask  # F673: what the agent did, then what is open
             lead = [card['summary']] if card['said'] and card['summary'] else []
     shots = shots + [s for s in named_shots(text) if s['path'] not in {x['path'] for x in shots}]
@@ -662,4 +665,4 @@ def detail(label: str, tid: str, ask: str, title: str, text: str) -> dict:
             'why': why, 'lead': lead, 'steps': steps, 'expect': expect, 'notes': notes,
             'text': d.get('text') or '', 'session': d.get('session') or '', 'project': d.get('project') or '',
             'shots': shots, 'step_more': d.get('step_more') or [],
-            'inputs': (d.get('inputs') or []) if label in INPUT_LABELS else [], 'report': report}
+            'inputs': (d.get('inputs') or []) if label in INPUT_LABELS else [], 'report': report, 'groups': groups}

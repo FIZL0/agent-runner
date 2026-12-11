@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the Try these by hand card shows device headings as headings, not numbered steps (F749)
 - Added: a test on a real Claude chat's transcript that writes a question file (T78)
 - Fixed: task agents and their subagents get the plain-shell rule, and the fence turns back rm/mv on a shell-variable path instead of hanging on the dangerous-rm prompt (B1110)
 - Changed: most test suites use the real modules, not the runner shim (C103)
