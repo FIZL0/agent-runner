@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: a skipped CI check is left to the CI watch, and one with a follow-up goes onto it, instead of a Needs you card (F745)
 - Changed: a skipped-check card names the check and offers It is fine / Queue a task to check it, no Fix it (F746)
 - Fixed: T60 status's Claude login line crashed after the usage watching split; added shots of the chat's minimized Tasks chip (T60)
 - Added: T60 screenshots of the chat's minimized Tasks chip at 390 and 1280 (T60)
