@@ -346,9 +346,21 @@ def test_no_decide_line_b1076(tmp: Path) -> None:
     eq(Q.ask(rows, bare=True), None, 'nor bare')
 
 
+def test_live_transcript_t78(tmp: Path) -> None:
+    """T78: a real Claude Code chat's transcript (haiku, `claude -p`, its Write of an option-tasks file and a reply
+    ending with a DECIDE line): the question and options come from the file it wrote, the Write entry's uuid its id."""
+    fake_run(tmp)
+    rows = [json.loads(line) for line in (Path(__file__).parent / 'fixtures' / 'chat_question_live_t78.jsonl').read_text().splitlines() if line.strip()]
+    a = Q.ask(rows)
+    eq((a or {}).get('question'), 'Should the project add a dark mode to its settings page?', 'the file\'s question')
+    eq([o['name'] for o in (a or {}).get('options') or []], ['Yes, add dark mode', 'No, skip dark mode'], 'the file\'s options')
+    eq((a or {}).get('id'), 'bae967c3-4bfe-481d-aab5-6f562c27a718', 'the Write entry asks')
+    eq(Q.ask(rows + [you('Yes, add dark mode')]), None, 'answered, it closes')
+
+
 if __name__ == '__main__':
     raise SystemExit(report([in_tmp(test_options), in_tmp(test_whole_b840), in_tmp(test_none), in_tmp(test_subagent), in_tmp(test_live),
                              in_tmp(test_about), in_tmp(test_about_live), in_tmp(test_twice_in_one_entry_b1076), in_tmp(test_about_words), in_tmp(test_after_named_b891), in_tmp(test_option_tap_b925),
                              in_tmp(test_passed_by_b965), in_tmp(test_concept_page_b1010), in_tmp(test_several_files_b1076),
                              in_tmp(test_concept_other_question_b1030), in_tmp(test_option_file_b1061),
-                             in_tmp(test_no_decide_line_b1076)]))
+                             in_tmp(test_no_decide_line_b1076), in_tmp(test_live_transcript_t78)]))
