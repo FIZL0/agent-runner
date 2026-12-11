@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a headless browser check that Approve on a live pitch pushes only the changes the page showed (B1107) (T89)
 - Changed: checked the chat Tasks row in a live harness chat (screenshots) (T76)
 - Added: concept page for showing an answered DECIDE in the chat view (K53)
 - Added: Tools page Launch section: copyable commands to start the released version, the main checkout, or a task branch's build (F771)
