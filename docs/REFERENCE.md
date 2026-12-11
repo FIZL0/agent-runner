@@ -2165,7 +2165,8 @@ fallback = []             # '<provider>:<model>' to go on with when a provider h
 tiers = {}                # [models.tiers.<provider>]: what opus, sonnet and haiku mean there, over the built-in ones; see Model providers
 
 [run]
-mode = "careful"          # a preset: "rapid" (review_min_lines 200, [models] sizes simple = "sonnet"), "careful" (these
+mode = "careful"          # a preset: "rapid" (review_min_lines 200, [models] sizes simple = "sonnet", `done` runs no tests:
+                          # done_test = "true" unless done_test or affected_tests is set; every merge still runs test), "careful" (these
                           # defaults) or "production" (review_min_lines 0, test_since off, approve on); keys set here win
 test = ""                 # the gate, run by `done` and on every merge, e.g. "make test"
 test_since = ""           # a merge's gate on what changed since {base}, e.g. "make test-since REV={base}"
