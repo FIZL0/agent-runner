@@ -244,7 +244,7 @@ const NEED_RESUMED=new Map(), NEED_RESUME_AGAIN=60000;  // chat -> when it was l
 function needResume(n){const c=n&&n.chat==null&&n.chat_off!=null?'c'+n.chat_off:'';if(!c||Date.now()-(NEED_RESUMED.get(c)||0)<NEED_RESUME_AGAIN)return;NEED_RESUMED.set(c,Date.now());
   outbox('resume_chat',{chat:c},{res:c,say:`Resume the chat about ${n.id}`})}
 if(typeof document!=='undefined')document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest('[data-needres]');if(x&&x.dataset&&x.dataset.needres)needResume(needOf(x.dataset.needres))});  // the link still opens
-function needOpen(id){if(!needOf(id))return;needResume(needOf(id));shotEnd();S.askShot=-1;S.askFold={};S.giveSaid={};openSheet('need',id);askLoad(id);conceptOpened(id)}
+function needOpen(id){if(!needOf(id))return;needResume(needOf(id));shotEnd();S.askShot=-1;S.askFold={why:true};S.giveSaid={};openSheet('need',id);askLoad(id);conceptOpened(id)}
 function needReply(id){
   const n=needOf(id), text=String(S.f[askField(id)]||'').trim();if(!n)return;
   if(!text)return toast('Write your reply first',true);
