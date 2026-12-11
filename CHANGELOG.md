@@ -21,6 +21,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: the off-project run page no longer errors on the Claude login line (config not shared into watch_usage) (T57)
 - Fixed: a release and a finished task fixed ahead in the same files no longer wait for each other for ever (B1088)
 - Changed: watch.py's upgrade block and temp sweeps moved to watch_upgrade.py and watch_temp.py (C94)
+- Added: a browser test that presses the number keys on the run page (T61)
 - Changed: split the runner.py slimming into per-suite migration tasks (C95)
 - Changed: surveyed slimming runner.py (no code change) (C91)
 - Changed: usage and login watching moved from watch.py to watch_usage.py (C93)

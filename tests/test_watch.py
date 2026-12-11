@@ -71,7 +71,7 @@ def test_breaking() -> None:
 
 def test_claude_login() -> None:
     """F126: an ending, ended or missing Claude login, from a fake credentials file."""
-    from agent_runner import status as R, ui_model as U
+    from agent_runner import status as R, ui_model as U, watch_usage as WU
     now, day = 1_800_000_000.0, 86400
     off = ('ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDE_CODE_OAUTH_TOKEN',
            'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY')
