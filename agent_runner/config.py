@@ -1212,8 +1212,15 @@ class Config:
 
     @property
     def journal(self) -> Path | None:
+        """`[plan] journal`: `~` is expanded; with an external plan a relative path is the plan clone's (so the
+        journal lives with the plan, the same from every slot), unless only the code repo has that folder."""
         j = self.raw['plan']['journal']
-        return self.root / j if j else None
+        if not j:
+            return None
+        j = Path(j).expanduser()
+        if self.plan_external and not j.is_absolute() and ((self.plan_dir / j).exists() or not (self.root / j).exists()):
+            return self.plan_dir / j
+        return self.root / j
 
     def notes(self, *parts: str) -> Path:
         """A path under the notes directory of the *main* checkout, so every slot logs to one place."""
