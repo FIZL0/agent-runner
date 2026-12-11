@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: the Tools page shows a tool page served outside the runner as in use, and Start says which port is busy and by what (F762)
 - Changed: Tools page shows devices not used here as one row until pressed; Machines sits in the Devices section (F759)
 - Changed: a Needs you card opens with Why it waits already expanded (F751)
 - Added: the branch's main-has-moved notice is drawn with its three bring-in buttons and says 'branch' (F738)
