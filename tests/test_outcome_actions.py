@@ -43,5 +43,31 @@ def test_each_act():
         U.call, U.need_label = old_call, old_label
 
 
+def test_check_only_card():
+    """F746: a skipped-check-only outcome has no Fix it button, and its title names the check."""
+    import tempfile
+    from test_task_outcome import Conf
+    with tempfile.TemporaryDirectory() as t:
+        c = Conf(Path(t))
+        c.done.write_text('# Done\n- [x] **F9** Make the page nicer | files: a.py\n', encoding='utf-8')
+        r = outcome.from_flags('fixed', ['the dark theme screenshot'], ['runner'])
+        r['files'] = ['a.py']
+        outcome._file(c, 'F9').write_text(__import__('json').dumps(r), encoding='utf-8')
+        card = outcome.card(c, 'F9')
+        check(outcome.FIX not in card['options'], f'no Fix it, got {card["options"]}')
+        eq(card['options'][:2], ['It is fine', 'Queue a task to check it'], 'buttons say what happens')
+        eq(card['title'], 'Check: the dark theme screenshot', 'the title names the check')
+        added = []
+        old = outcome._plan_add
+        outcome._plan_add = lambda argv: added.append(argv) or 'T99'
+        try:
+            said = outcome.close('outcome-F9', c, 'Queue a task to check it')
+        finally:
+            outcome._plan_add = old
+        check('T99' in said and added and added[0][0] == 'T' and 'dark theme' in added[0][1], f'{said} {added}')
+    failed = outcome.from_flags('partial', next='more')
+    check(outcome.FIX in outcome.buttons('F9', failed), 'Fix it stays where something failed')
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_each_act]))
+    sys.exit(report([test_each_act, test_check_only_card]))

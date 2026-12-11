@@ -48,8 +48,9 @@ def test_backlog():
             eq(len(added), 3, f'a check task for F1 and F5, the next try for F2; got {added}')
             check(added[0][0] == 'T' and '--after' in added[0], 'a check task after its task')
             card = outcome.card(c, outcome.HAND)
-            eq(card['checks'], ['task F5: tap Save on the iPhone', 'task B3: Try it again and see that the bug is gone: it was never seen on the build'],
-               'plain steps a person must do, no ids')
+            eq(card['checks'], ['iPhone:', 'task F5: tap Save on the iPhone', 'Anywhere:',
+                                'task B3: Try it again and see that the bug is gone: it was never seen on the build'],
+               'plain steps a person must do, no ids, under device headings')
             n = len(added)
             outcome.asks(c)
             eq(len(added), n, 'settled once, not queued again')
@@ -69,5 +70,26 @@ def test_settled_not_card_again():
             outcome_triage._plan_add = old
 
 
+def test_by_device():
+    """F747: a check a configured tool can run is refused for the by-hand list; the rest group by device, with a hint."""
+    tools = {'iphone15': {'label': 'iPhone 15 Pro', 'check': 'true'}}
+    why = outcome.tool_refusal(['tap Save on the iPhone 15 Pro'], ['device'], tools)
+    check(why and 'iPhone 15 Pro' in why, f'the tool is named, got {why}')
+    check(outcome.tool_refusal(['tap Save on the iPhone 15 Pro: tried iPhone 15 Pro, it is broken'], ['device'], tools)
+          is None, 'a check that says what was tried passes')
+    check(outcome.tool_refusal(['listen to the speaker'], ['person'], tools) is None, 'no tool: no refusal')
+    rows = [('F1', 'a', 'tap Save on the iPhone 15 Pro'), ('F2', 'b', 'read the page by eye'), ('F3', 'c', 'the Android back key')]
+    groups = outcome.hand_groups(rows, tools)
+    eq([d for d, _ in groups], ['iPhone 15 Pro', 'Anywhere', 'Android phone'], 'device headings')
+    eq(outcome.hand_hint(rows, tools), '3 checks to try by hand: 1 on iPhone 15 Pro, 1 anywhere, 1 on Android phone',
+       'the closed card\'s hint line')
+    with tempfile.TemporaryDirectory() as t:
+        c = Conf(Path(t))
+        c.done.write_text('# Done\n- [x] **F9** t\n', encoding='utf-8')
+        outcome.keep_by_hand(c, 'F9', ['tap the button on the phone'], 't')
+        rows = [r for r in outcome.asks(c) if r[1] == 'outcome-by-hand']
+        eq(rows[0][3], '1 check to try by hand: 1 on Phone', 'the closed card shows the hint')
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_rule, test_backlog, test_settled_not_card_again]))
+    sys.exit(report([test_rule, test_backlog, test_settled_not_card_again, test_by_device]))

@@ -4,6 +4,9 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: done refuses a by-hand check a shared tool can run; the Try these by hand list groups checks by device with a one-line hint (F747)
+- Changed: a skipped CI check is left to the CI watch, and one with a follow-up goes onto it, instead of a Needs you card (F745)
+- Changed: a skipped-check card names the check and offers It is fine / Queue a task to check it, no Fix it (F746)
 - Fixed: Work tab on a phone lists Up next with the other sections, and each chip scrolls to its section (B1091)
 - Fixed: a chat's Tasks card no longer folds itself while the chat is open on its first visit, moving the session; it comes back folded (B1077)
 - Changed: changes waiting for approval go by a short title the agent writes, without the pitch number, with the diff folded per file (F734)
