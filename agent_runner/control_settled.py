@@ -560,26 +560,27 @@ def outcome(tid: str) -> tuple[str, str]:
     return 'no longer waits on the person', ''
 
 
-def several_questions(rows: list, ask: dict | None) -> list[tuple[dict, str]]:
-    """F192b1b: (its `chat_question.asks_of` entry, its DECIDE question as written) of each question the answer that
-    holds open question `ask` ends on, when it ends on more than one; [] otherwise."""
+def question_line(a: dict) -> str:
+    """B1076: question `a` (`chat_question.ask_of`) as its DECIDE item words it: 'question [A (recommended) / B] page'."""
     from agent_runner import chat_question
-    from agent_runner.control import message_text
-    said = ask and next((d for d in reversed(rows) if isinstance(d, dict) and d.get('type') == 'assistant'
-                         and d.get('uuid') == ask['id']), None)
-    if not said:
-        return []
-    text = message_text(said)
-    qs, asks = chat_question.decide_questions(text), chat_question.asks_of(text, ask['id'], bare=True)
-    return list(zip(asks, qs)) if len(qs) > 1 and len(asks) == len(qs) else []
+    line = chat_question.need_lines([{'chat': '', **a}])[0][len(' - '):]
+    return f'{line} {a["page"]}' if a.get('page') else line
+
+
+def several_questions(rows: list, ask: dict | None) -> list[tuple[dict, str]]:
+    """F192b1b: (its `chat_question.file_asks` entry, its question as its item words it) of each question open in
+    `rows`, when there is more than one (B1076: each an option-tasks file); [] otherwise."""
+    from agent_runner import chat_question
+    asks = chat_question.file_asks(rows, bare=True) if ask else []
+    return [(a, question_line(a)) for a in asks] if len(asks) > 1 else []
 
 
 def to_file(rows: list, sid: str, q: str) -> tuple[list[str], list[tuple[dict | None, str]]]:
     """F192b1b: (the items that still ask them, the (ask, question) left to file) of the questions open in transcript
-    entries `rows` of session `sid`; `q` the question as `control_verdict` read it, for an answer with one."""
+    entries `rows` of session `sid`; `q` the question as the caller read it, for one no option-tasks file asks."""
     from agent_runner import chat_question
     ask = chat_question.ask(rows)
-    asks = several_questions(rows, ask or chat_question.ask(rows, bare=True)) or [(ask, q)]
+    asks = several_questions(rows, ask or chat_question.ask(rows, bare=True)) or [(ask, q or (question_line(ask) if ask else ''))]
     asks = [(a, x) for a, x in asks if a or x]
     for a in chat_question.passed_by(rows):  # B965: a question the person passed by with a new topic stays open
         if all(not b or b['id'] != a['id'] for b, _ in asks):

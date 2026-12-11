@@ -10,7 +10,7 @@ from unittest import mock
 
 from _check import check, eq, report  # noqa: F401 (sets the suite's own environment first)
 from _ui_model import in_tmp
-from test_chat_question import say
+from test_chat_question import asks
 from test_chat_question_need import World
 
 from agent_runner import plan_question
@@ -23,7 +23,7 @@ def world(f):
     def go(tmp: Path) -> None:
         with ExitStack() as env:
             w = World(tmp, env)
-            w.rows[:] = [say(TWO)]
+            w.rows[:] = [*asks(TWO)]
             f(w)
     go.__name__ = f.__name__
     return in_tmp(go)

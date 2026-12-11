@@ -11,7 +11,7 @@ from pathlib import Path
 
 from _check import check, eq, report  # noqa: F401 (sets the suite's own environment first)
 from _ui_model import in_tmp
-from test_chat_question import say
+from test_chat_question import asks, say
 from test_chat_question_need import World, home
 
 from agent_runner import chat_question as CQ, need_detail as ND, option_tasks as O, plan as P, state as S
@@ -32,7 +32,7 @@ def world(f):
             (d / 'starter-sizes.json').write_text(json.dumps({'question': f'{Q} {OPTS}', 'options': {
                 NAMES[0]: [['D', 'Guide and one example per size', '--files', 'MAKE-A-MOD.md']],
                 NAMES[1]: [['D', 'Guide only', '--files', 'MAKE-A-MOD.md']]}}))
-            w.rows[:] = [say(ANSWER)]
+            w.rows[:] = [*asks(ANSWER)]
             f(w)
     go.__name__ = f.__name__
     return in_tmp(go)

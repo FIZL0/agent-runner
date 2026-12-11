@@ -179,8 +179,9 @@ def test_about(page: Page) -> None:
     print('words about its question, queued')
     chat = started(page, 'hi about')
     sid = sid_of(chat)
-    page.act('chat_to', text='x\n\nDECIDE: Which hue? [Red / Blue]', to=chat)
-    check(answered(sid, 'DECIDE: Which hue?'), 'the chat ends on a question')
+    hue = K.C.notes('option-tasks', 'hue.json')  # B1076: the question is the option-tasks file it writes
+    page.act('chat_to', text=f'write: {hue}\n' + json.dumps({'question': 'Which hue?', 'options': ['Red', 'Blue']}), to=chat)
+    check(answered(sid, 'answer to tool'), 'the chat writes its question')
     page.rests(chat)
     qid = (page.live(chat)['ask'] or {}).get('id')
     check(qid, 'which it asks', page.live(chat))

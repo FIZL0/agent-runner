@@ -30,7 +30,7 @@ happens, clear without the chat, never a bare task id (say what it is, the id in
 instead of holding it up? [Yes (recommended) / No]`, any link after the bracket: about a page, always its link.
 One DECIDE per question (two choices crossed in one bracket are two): several questions may end one answer,
 one DECIDE line each, each filed under Needs you and answered on its own.
-Always store tasks of any DECIDE option that queues work, so a tap queues them: write a file under
+Only a file asks (a DECIDE line alone shows nothing): for each question write one under
 `.runner/option-tasks/` of the main checkout, `{{"question": <the question>, "options": {{<option>: [[<plan add arguments>], …]}}}}`. """ + GLOSSARY + """
 
 **Guide pages.** `{cmd}` is the runner: a bare runner command below (`plan …`, `status`, `guide …`) means

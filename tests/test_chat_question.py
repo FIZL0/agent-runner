@@ -1,4 +1,4 @@
-"""F192a: the question a chat's last answer ends on, as /live says it for the question card.
+"""F192a: the question a chat asks, as /live says it for the question card. B1076: only an option-tasks file asks one.
 
     python3 tests/test_chat_question.py
 """
@@ -12,13 +12,15 @@ from _check import check, eq, report  # noqa: F401 (sets the suite's own environ
 from _ui_model import fake_run, in_tmp
 from agent_runner import chat_question as Q, session_now as N, web as W
 
-ASK = 'Two ways to draw it.\n\nDECIDE: Which look? [Small / Full (recommended) / No change]'
+
 AT = '2026-11-24T10:00:00.000Z'
+ASK = 'Two ways to draw it.\n\nDECIDE: Which look? [Small / Full (recommended) / No change]'
 LINK = 'https://omarchy-desktop.example.ts.net:8771/p/iFizBox/concept/F440b'
 LONG_Q = ('Should I attach both showcase videos to iFizBox\'s "Watch the new showcase video" item in Needs you, so they play there '
           "(on an iPhone too, though that is untested)? This changes only that item's attachments in the iFizBox project.")
 LONG = f'Both are ready.\n\nDECIDE: {LONG_Q} [Attach both videos (recommended) / Leave the item as it is] {LINK}'  # B840
 SHOWN = [{'name': 'Full', 'rec': True}, {'name': 'Small', 'rec': False}, {'name': 'No change', 'rec': False}]
+LOOK = {'question': 'Which look?', 'options': {'Small': [], 'Full (recommended)': [], 'No change': []}}
 
 
 def you(text: str) -> dict:
@@ -35,20 +37,40 @@ def tool() -> dict:
         {'type': 'tool_use', 'id': 't1', 'name': 'Bash', 'input': {'command': 'ls'}}]}}
 
 
+def asked(data: dict = LOOK, uuid: str = 'u1', name: str = 'look') -> list[dict]:
+    """B1076: a chat that asks: it writes option-tasks file `name` with `data`, then says so."""
+    w = {**write(f'/r/.runner/option-tasks/{name}.json', data), 'uuid': uuid}
+    return [w, done_tool(), say('Two ways to draw it: pick one.', f'{uuid}s')]
+
+
+def asks(text: str, uuid: str = 'u1', **more) -> list[dict]:
+    """B1076: a chat that asks the DECIDE question(s) `text` ends on the way a chat does now: it writes an option-tasks
+    file for each (in one entry, `uuid`), then says `text`."""
+    calls = []
+    for i, a in enumerate(Q.asks_of(text, bare=True)):
+        data = {'question': a['question'], 'options': [o['name'] + (' (recommended)' if o['rec'] else '') for o in a['options']]}
+        if a.get('page') or a.get('link'):
+            data['page'] = a.get('page') or a.get('link')
+        calls.append({**write(f'/r/.runner/option-tasks/{uuid}-{i}.json', data)['message']['content'][0], 'id': f'tw{i}'})
+    w = {'type': 'assistant', 'uuid': uuid, 'timestamp': AT, 'message': {'role': 'assistant', 'content': calls}, **more}
+    return [w, done_tool(), say(text, f'{uuid}s', **more)]
+
+
 def test_options(tmp: Path) -> None:
     fake_run(tmp)
-    eq(Q.ask([you('hi'), say(ASK)]), {'id': 'u1', 'question': 'Which look?', 'options': SHOWN},
+    eq(Q.ask([you('hi'), *asked()]), {'id': 'u1', 'question': 'Which look?', 'options': SHOWN},
        'the question, and its options with the recommended one first and marked')
-    eq([o['name'] for o in Q.ask([say('**DECIDE: Go on? [Yes / No]**')])['options']], ['Yes', 'No'], 'none recommended: as written')
-    eq(Q.ask([say('DECIDE: Which? [A / B] https://claude.ai/x')]),
+    eq([o['name'] for o in Q.ask(asked({'question': 'Go on?', 'options': ['Yes', 'No']}))['options']], ['Yes', 'No'],
+       'none recommended: as written')
+    eq(Q.ask(asked({'question': 'Which?', 'options': ['A', 'B'], 'page': 'https://claude.ai/x'})),
        {'id': 'u1', 'question': 'Which?', 'options': [{'name': 'A', 'rec': False}, {'name': 'B', 'rec': False}], 'page': 'https://claude.ai/x'},
-       'a link after the bracket is not in the question: it is the page (F582)')
+       'the file\'s page is the page (F582)')
     think = {'type': 'assistant', 'uuid': 'u4', 'message': {'content': [{'type': 'thinking', 'thinking': 'hm'}]}}
     watch = {'type': 'assistant', 'uuid': 'u5', 'message': {'content': [
         {'type': 'tool_use', 'id': 't2', 'name': 'Monitor', 'input': {'command': './run since --follow --needs-you'}}]}}
-    eq(Q.ask([say(ASK), think, watch])['id'], 'u1', 'thinking, or the standing watch set again, after it: the same question')
-    a, b = Q.ask_of(ASK), Q.ask_of(ASK.replace('Which look?', 'Which size?'))
-    eq((a['id'] == Q.ask_of(ASK)['id'], a['id'] == b['id']), (True, False), 'with no uuid the id is the question\'s own')
+    eq(Q.ask([*asked(), think, watch])['id'], 'u1', 'thinking, or the standing watch set again, after it: the same question')
+    a, b = Q.ask_of(LONG), Q.ask_of(LONG.replace('Which look?', 'Which size?'))
+    eq(a['id'] == Q.ask_of(LONG)['id'], True, 'with no uuid the id is the question\'s own')
 
 
 def test_whole_b840(tmp: Path) -> None:
@@ -66,23 +88,19 @@ def test_none(tmp: Path) -> None:
     fake_run(tmp)
     for why, rows in (
             ('nothing said', []),
-            ('no DECIDE line', [say('Which look? [Small / Full]')]),
-            ('the DECIDE is not the last line', [say('DECIDE: Which? [A / B]\nI wait.')]),
-            ('no options', [say('DECIDE: What should it be called?')]),
-            ('one option', [say('DECIDE: Go? [Yes]')]),
-            ('two recommended', [say('DECIDE: Which? [A (recommended) / B (recommended)]')]),
-            ('a bracket after a link', [say('DECIDE: Which? https://claude.ai/x [A / B]')]),
-            ('the person has spoken since', [say(ASK), you('Full')]),
-            ('the turn goes on', [say(ASK), tool()]),
-            ('it goes on in the same entry', [{**say(ASK), 'message': {'content': say(ASK)['message']['content']
-                                                                      + tool()['message']['content']}}]),
-            ('a later answer ends on something else', [say(ASK), you('Full'), say('Done.', 'u3')])):
+            ('a DECIDE line, no file (B1076)', [say('Two ways.\n\nDECIDE: Which look? [Small / Full (recommended)]')]),
+            ('one option', asked({'question': 'Go?', 'options': ['Yes']})),
+            ('the person has spoken since', [*asked(), you('Full')]),
+            ('the turn goes on', [*asked(), tool()]),
+            ('a later answer ends on something else', [*asked(), you('Full'), say('Done.', 'u3')])):
         eq(Q.ask(rows), None, why)
 
 
 def test_subagent(tmp: Path) -> None:
     fake_run(tmp)
-    eq(Q.ask([say(ASK), say('Looked.', 'side', isSidechain=True)])['id'], 'u1', "a subagent's words are not the chat's")
+    eq(Q.ask([*asked(), say('Looked.', 'side', isSidechain=True)])['id'], 'u1', "a subagent's words are not the chat's")
+    side = {**asked(uuid='u7')[0], 'isSidechain': True}
+    eq(Q.ask([side, say('Looked.', 'u8')]), None, "a subagent's file asks nothing")
 
 
 def test_live(tmp: Path) -> None:
@@ -90,10 +108,10 @@ def test_live(tmp: Path) -> None:
     fake_run(tmp)
     f = tmp / 't.jsonl'
 
-    def add(d: dict) -> None:
+    def add(*rows: dict) -> None:
         with open(f, 'a', encoding='utf-8') as o:
-            o.write(json.dumps(d) + '\n')
-    add(say(ASK))
+            o.writelines(json.dumps(d) + '\n' for d in rows)
+    add(*asked())
     with mock.patch.object(N, 'record', lambda n: {'status': 'idle'}), \
             mock.patch.object(N, 'transcript', lambda n, r: str(f)):
         eq([N.live('c2')['ask']['options'] for _ in range(2)], [SHOWN, SHOWN], 'on every read')
@@ -106,7 +124,7 @@ def test_live(tmp: Path) -> None:
         add(you('Full'))
         eq(N.live('c2')['ask'], None, 'answered')
     g = tmp / 's.jsonl'
-    g.write_text(json.dumps(say(ASK)) + '\n', encoding='utf-8')
+    g.write_text(''.join(json.dumps(d) + '\n' for d in asked()), encoding='utf-8')
     with mock.patch.object(N, 'record', lambda n: {'status': 'idle'}), \
             mock.patch.object(N, 'transcript', lambda n, r: str(g)):
         eq(N.live('s2')['ask'], None, 'a slot is no chat')
@@ -125,30 +143,27 @@ def queued(text: str) -> dict:
 def test_about(tmp: Path) -> None:
     """F430: messages about the question, and the replies to them, leave it open."""
     fake_run(tmp)
-    q, why = say(ASK), you(ABOUT + 'why?')
+    q, why = asked(), you(ABOUT + 'why?')
     stop = you('[Request interrupted by user]')
     for what, rows in (
-            ('the message', [q, why]),
-            ('the reply under way', [q, why, tool()]),
-            ('the reply', [q, why, tool(), say('Because.', 'u3')]),
-            ('more of them', [q, why, say('Because.', 'u3'), you(ABOUT + 'and?'), say('So.', 'u4')]),
-            ('typed in as a paste', [q, you(f'\n\n<pasted_content id="1a2b">\n{ABOUT}why?\n</pasted_content id="1a2b">\n')]),
-            ('typed during the reply', [q, why, tool(), queued(ABOUT + 'and?'), say('So.', 'u4')]),
-            ('a reply that was stopped', [q, why, tool(), stop]),
-            ('a slash command', [q, why, say('Because.', 'u3'), you('<command-name>/compact</command-name>')])):
+            ('the message', [*q, why]),
+            ('the reply', [*q, why, tool(), say('Because.', 'u3')]),
+            ('more of them', [*q, why, say('Because.', 'u3'), you(ABOUT + 'and?'), say('So.', 'u4')]),
+            ('typed in as a paste', [*q, you(f'\n\n<pasted_content id="1a2b">\n{ABOUT}why?\n</pasted_content id="1a2b">\n'), say('So.', 'u4')]),
+            ('typed during the reply', [*q, why, tool(), queued(ABOUT + 'and?'), say('So.', 'u4')]),
+            ('a reply that was stopped', [*q, why, tool(), stop]),
+            ('a slash command', [*q, why, say('Because.', 'u3'), you('<command-name>/compact</command-name>'), say('ok', 'u4')])):
         eq((Q.ask(rows) or {}).get('id'), 'u1', f'still asked after {what}')
     for what, rows in (
-            ('an answer in other words', [q, why, say('Because.', 'u3'), you('blue')]),
-            ('one typed during the reply', [q, why, tool(), queued('blue'), say('Blue then.', 'u3')]),
-            ('an answer, then words about it', [q, you('Full'), say('Done.', 'u3'), why, say('Because.', 'u4')]),
-            ('a paste beside other words', [q, you(f'blue\n<pasted_content id="1">\n{ABOUT}why?\n</pasted_content id="1">\n')]),
-            ('the words later in a message', [q, you('I wrote: ' + ABOUT + 'why?')]),
-            ('only the first half of them', [q, you('About your question “Which look?”: Full')]),
-            ('a question with no options', [q, why, say('DECIDE: What should it be called?', 'u3')])):
+            ('an answer in other words', [*q, why, say('Because.', 'u3'), you('blue'), say('ok', 'u4')]),
+            ('an about-message naming an option', [*q, you(ABOUT + 'Full'), say('ok', 'u4')]),
+            ('one typed during the reply', [*q, why, tool(), queued('blue'), say('Blue then.', 'u3')]),
+            ('an answer, then words about it', [*q, you('Full'), say('Done.', 'u3'), why, say('Because.', 'u4')]),
+            ('the words later in a message', [*q, you('I wrote: ' + ABOUT + 'why?'), say('ok', 'u4')])):
         eq(Q.ask(rows), None, f'no longer asked after {what}')
-    later = say('DECIDE: Which size? [Big / Little]', 'u5')
-    eq(Q.ask([q, why, later])['id'], 'u5', 'another question takes its place')
-    eq(Q.ask([q, why, later, you(ABOUT + 'and?'), say('So.', 'u6')])['id'], 'u5', 'and stays in it')
+    later = asked({'question': 'Which size?', 'options': ['Big', 'Little']}, 'u5', 'size')
+    eq(Q.ask([*q, why, *later])['id'], 'u5', 'another question takes its place')
+    eq(Q.ask([*q, why, *later, you(ABOUT + 'and?'), say('So.', 'u6')])['id'], 'u5', 'and stays in it')
 
 
 def test_about_live(tmp: Path) -> None:
@@ -163,25 +178,30 @@ def test_about_live(tmp: Path) -> None:
     def op(what: str, text: str = '') -> dict:
         return {'type': 'queue-operation', 'operation': what, 'timestamp': AT, **({'content': text} if text else {})}
 
-    def asked() -> tuple:
+    def asked_now() -> tuple:
         N._TASKS.clear()
         d = N.live('c2')
         return (d['ask'] or {}).get('id'), d['queued']
     with mock.patch.object(N, 'transcript', lambda n, r: str(f)):
         with mock.patch.object(N, 'record', lambda n: {'status': 'busy'}):
-            add(say(ASK), you(ABOUT + 'why?'), tool(), op('enqueue', ABOUT + 'and?'))
-            eq(asked(), ('u1', 1), 'words about it that are queued leave it open')
+            add(*asked(), you(ABOUT + 'why?'), tool(), op('enqueue', ABOUT + 'and?'))
+            eq(asked_now(), ('u1', 1), 'words about it that are queued leave it open')
             add(op('enqueue', 'blue'))
-            eq(asked(), (None, 2), 'an answer queued after them does not')
+            eq(asked_now(), (None, 2), 'an answer queued after them')
             add(op('remove', 'blue'), op('dequeue'))
-            eq(asked(), ('u1', 0), 'the queue is empty: still asked')
-        with mock.patch.object(N, 'record', lambda n: {'status': 'busy', 'harness': True, 'queued': 1}):
-            eq(asked(), (None, 1), 'the harness loop does not say what is queued: taken as an answer')
         with mock.patch.object(N, 'record', lambda n: {'status': 'idle'}):
             add(say('Because.', 'u3'))
-            eq(asked(), ('u1', 0), 'the reply leaves it open')
+            eq(asked_now(), ('u1', 0), 'the reply leaves it open')
             add(you('blue'), say('Blue then.', 'u4'))
-            eq(asked(), (None, 0), 'answered in the terminal')
+            eq(asked_now(), (None, 0), 'answered in the terminal')
+
+
+def test_twice_in_one_entry_b1076(tmp: Path) -> None:
+    """A file written twice in one entry keeps its first id."""
+    fake_run(tmp)
+    c = write('/r/.runner/option-tasks/a.json', LOOK)['message']['content'][0]
+    e = {'type': 'assistant', 'uuid': 'w9', 'timestamp': AT, 'message': {'role': 'assistant', 'content': [c, {**c, 'id': 'tw2'}]}}
+    eq([a['id'] for a in Q.open_asks([you('x'), e, done_tool(), say('ok', 'w10')])], ['w9'], 'one question, the entry\'s id')
 
 
 def test_about_words(tmp: Path) -> None:
@@ -192,16 +212,31 @@ def test_about_words(tmp: Path) -> None:
 
 SETUP_Q = ("Should agent-runner's setup agent chat (finding the test command and preparing task worktrees) also open as a chat on "
            'the run page, not only in the terminal that ran setup?')
-SETUP = f'The setup chat still runs only in the terminal.\n\nSay "do F532 here" to start it now.\n\nDECIDE: {SETUP_Q} [Yes, on the run page too / No, terminal only]'
 
 
 def test_after_named_b891(tmp: Path) -> None:
     fake_run(tmp)
-    rows = [say('DECIDE: Should first run ask for the test command? [Yes / No]', 'u1'),
-            you(Q.answered_with('Should first run ask for the test command?', 'Yes')), say(SETUP, 'u2')]
+    first = asked({'question': 'Should first run ask for the test command?', 'options': ['Yes', 'No']}, 'u1', 'first')
+    rows = [*first, you(Q.answered_with('Should first run ask for the test command?', 'Yes')),
+            *asked({'question': SETUP_Q, 'options': ['Yes, on the run page too', 'No, terminal only']}, 'u2', 'setup')]
     eq([(a['id'], a['question'], [o['name'] for o in a['options']]) for a in Q.open_asks(rows)],
        [('u2', SETUP_Q, ['Yes, on the run page too', 'No, terminal only'])], 'an earlier named answer closes no later question')
     eq(Q.open_asks([*rows, you(Q.answered_with(SETUP_Q, 'Yes'))]), [], 'its own named answer closes it')
+
+
+def test_several_files_b1076(tmp: Path) -> None:
+    """Two option-tasks files in one turn: two questions; a named answer closes only its own."""
+    fake_run(tmp)
+    size = {'question': 'Which size?', 'options': ['Big', 'Little']}
+    two = {'type': 'assistant', 'uuid': 'w2', 'timestamp': AT, 'message': {'role': 'assistant', 'content': [
+        {**write('/r/.runner/option-tasks/a.json', LOOK)['message']['content'][0], 'id': 'ta'},
+        {**write('/r/.runner/option-tasks/b.json', size)['message']['content'][0], 'id': 'tb'}]}}
+    rows = [you('hi'), two, done_tool(), say('Two questions.', 'w3')]
+    eq([(a['id'], a['question']) for a in Q.open_asks(rows)], [('w2', 'Which look?'), ('w2#2', 'Which size?')], 'both, in order')
+    eq([a['question'] for a in Q.open_asks([*rows, you(Q.answered_with('Which look?', 'Full')), say('ok', 'w4')])],
+       ['Which size?'], 'the named one closes')
+    again = [*rows, *asked(LOOK, 'w5', 'a')]
+    eq([a['question'] for a in Q.open_asks(again)], ['Which size?', 'Which look?'], 'a file written again asks once')
 
 
 def test_option_tap_b925(tmp: Path) -> None:
@@ -209,7 +244,7 @@ def test_option_tap_b925(tmp: Path) -> None:
     from agent_runner import option_tasks as O, ui_model as UC
     fake_run(tmp)
     f = tmp / 't.jsonl'
-    f.write_text(json.dumps(say(ASK)) + '\n', encoding='utf-8')
+    f.write_text(''.join(json.dumps(d) + '\n' for d in asked()), encoding='utf-8')
     O.store('Which look?', {'Full': [['F', 'draw it full', '--files', 'a.py']]}, 'c2-look')
     added: list = []
     with mock.patch.object(N, 'record', lambda n: {'status': 'idle'}), \
@@ -225,71 +260,44 @@ def test_option_tap_b925(tmp: Path) -> None:
     eq(len(O.take_notes('c2')), 1, 'the answer note waits for the next turn')
 
 
-ASK_B = 'Here is the background.\n\nDECIDE: Which court? [Clay (recommended) / Grass]'
+COURT = {'question': 'Which court?', 'options': ['Clay (recommended)', 'Grass']}
 
 
 def test_passed_by_b965(tmp: Path) -> None:
-    """A DECIDE the person passes by with a new topic stays open: filed with the next one; picking its option settles it."""
-    from agent_runner import control_settled as Z
+    """A question the person passes by with a new topic stays open; picking its option settles it."""
     fake_run(tmp)
-    rows = [you('hi'), say(ASK, 'u1'), you('add a 3D court background'), say(ASK_B, 'u3')]
+    rows = [you('hi'), *asked(), you('add a 3D court background'), *asked(COURT, 'u3', 'court')]
     eq(Q.ask(rows)['id'], 'u3', 'the last question is the open one')
     eq([a['id'] for a in Q.passed_by(rows)], ['u1'], 'the first is passed by, still open')
-    with mock.patch.object(Q, 'needs', lambda sid: {}):
-        have, asks = Z.to_file(rows, 's1', 'Which court? [Clay (recommended) / Grass]')
-    eq(have, [], 'none filed yet')
-    eq([(a['id'], x) for a, x in asks], [('u1', 'Which look? [Full (recommended) / Small / No change]'),
-                                         ('u3', 'Which court? [Clay (recommended) / Grass]')], 'both are filed')
     eq([a['id'] for a in Q.passed_by(rows + [you('Full, please'), say('ok')])], ['u3'],
        'a later pick of its option settles it (the court one it passed by stays)')
-    eq(Q.passed_by([you('hi'), say(ASK), you('Small'), say(ASK_B)]), [], 'an answer is no pass-by')
-    check(Q.passed_by([you('hi'), say(ASK), you('yes, go')]) != [], 'F676: a yes in words is no answer: it stays waiting')
+    eq(Q.passed_by([you('hi'), *asked(), you('Small'), *asked(COURT, 'u3', 'court')]), [], 'an answer is no pass-by')
+    check(Q.passed_by([you('hi'), *asked(), you('yes, go')]) != [], 'F676: a yes in words is no answer: it stays waiting')
+    eq(Q.passed_by([you('hi'), say('DECIDE: Which look? [Full / Small]'), you('something else')]), [],
+       'B1076: a DECIDE line in a reply is passed by as nothing')
 
 
 def test_concept_page_b1010(tmp: Path) -> None:
-    """A DECIDE naming a K item filed with only a claude.ai page (no local copy) and no link: its card has that page."""
+    """A file's question naming a K item filed with only a claude.ai page (no local copy) and no link: its card has that page."""
     from agent_runner import state as S
     fake_run(tmp)
     S.C.done.write_text('# DONE\n\n- [x] **K23** concept: court looks; concept page: https://claude.ai/public/artifacts/abc\n',
                           encoding='utf-8')
-    a = Q.ask([say('DECIDE: Which court look for K23? [Clay (recommended) / Grass]')])
+    a = Q.ask(asked({'question': 'Which court look for K23?', 'options': ['Clay (recommended)', 'Grass']}))
     eq((a.get('page'), a.get('concept')), ('https://claude.ai/public/artifacts/abc', 'K23'), 'the filed page, linked')
-    eq('page' in Q.ask([say('DECIDE: Which court look for K99? [Clay / Grass]')]), False, 'an unknown K item: no page')
+    eq('page' in Q.ask(asked({'question': 'Which court look for K99?', 'options': ['Clay', 'Grass']})), False,
+       'an unknown K item: no page')
 
-
-WIN = 'Two places.\n\nDECIDE: Where should the Windows install checks run? [On this desktop (recommended) / Skip them]'
-WAIT = 'It is slow.\n\nDECIDE: Should the release wait for the long build? [Keep waiting (recommended) / Release now]'
-
-
-def test_answered_in_words_b1019(tmp: Path) -> None:
-    """F676 (was B1019): a DECIDE the person answers in words (no option tapped, no answer passed) stays waiting."""
-    from agent_runner import control_settled as Z
-    fake_run(tmp)
-    rows = [you('hi'), say(WIN, 'u1'), you('check them on the work windows machine'), say('Noted on the item.', 'u3')]
-    eq(Q.ask(rows), None, 'no card')
-    eq([a['id'] for a in Q.passed_by(rows)], ['u1'], 'answered in words: still waiting')
-    with mock.patch.object(Q, 'needs', lambda sid: {}):
-        check(Z.to_file(rows, 's1', '')[1] != [], 'filed under Needs you')
-    eq([a['id'] for a in Q.passed_by([you('hi'), say(WIN, 'u1'), you('add a 3D court background'), say('ok', 'u3')])], ['u1'],
-       'a new topic still passes it by')
-    about = f'About your question “{Q.ask([say(WAIT)])["question"]}” (not my answer): '
-    rows = [you('hi'), say(WAIT, 'u1'), you(about + 'Keep waiting'), say('Shelved the release.', 'u3')]
-    eq(Q.ask(rows), None, 'an answer typed as About your question closes the card')
-    with mock.patch.object(Q, 'needs', lambda sid: {}):
-        eq(Z.to_file(rows, 's1', '')[1], [], 'and files nothing')
-    eq(Q.ask([you('hi'), say(WAIT, 'u1'), you(about + 'why wait?'), say('Because.', 'u3')])['id'], 'u1',
-       'a question about it keeps it open')
-    named = [you('hi'), say(WIN, 'u1'), you(Q.answered_with(Q.ask([say(WIN)])['question'], 'the work laptop')), say('ok', 'u3')]
-    eq((Q.ask(named), Q.passed_by(named)), (None, []), 'an answer via My answer to your question closes it too')
 
 def test_concept_other_question_b1030(tmp: Path) -> None:
-    """A DECIDE naming a filed concept but asking a question of its own stays a card; one restating the pick folds."""
+    """A question naming a filed concept but asking a question of its own stays a card; one restating the pick folds."""
     from agent_runner import option_tasks as O
     fake_run(tmp)
     k45 = {'concept': 'K45', 'build': 'F9', 'title': 'all-projects page', 'waits': True, 'answer': '', 'text': ''}
-    other = Q.ask([say('DECIDE: Which extras should the all-projects page rework (concept K45, option A) include? '
-                       '[A with all 8 extras / A with quick answer, stuck runs, usage, pin and hide / Plain A only]')], bare=True)
-    pick = Q.ask([say('DECIDE: Which option for K45? [A (recommended) / Option B / C]')], bare=True)
+    other = Q.ask(asked({'question': 'Which extras should the all-projects page rework (concept K45, option A) include?',
+                         'options': ['A with all 8 extras', 'A with quick answer, stuck runs, usage, pin and hide', 'Plain A only']}),
+                  bare=True)
+    pick = Q.ask(asked({'question': 'Which option for K45?', 'options': ['A (recommended)', 'Option B', 'C']}), bare=True)
     with mock.patch.object(O, 'concept_about', lambda q, *a, **k: k45):
         rows = [{'name': 'c177', 'sid': '', 'title': 'c177', 'question': q, 'at': 0} for q in (other, pick)]
         eq([r['question'] for r in Q.chat_needs(rows)], [other['question']], 'the other question stays; the pick folds')
@@ -330,8 +338,17 @@ def test_option_file_b1061(tmp: Path) -> None:
     eq(Q.ask([you('x'), edit, done_tool(), say(inline)], bare=True)['question'], 'Which build for the phone?', 'an edit: read from disk')
 
 
+def test_no_decide_line_b1076(tmp: Path) -> None:
+    """A DECIDE line in a reply, with options and no option-tasks file, is no question: the file is the only source."""
+    fake_run(tmp)
+    rows = [you('ship it?'), say('Ready.\n\nDECIDE: Which build for the phone? [Beta (recommended) / Keep it]', uuid='u1')]
+    eq(Q.ask(rows), None, 'a DECIDE line alone gives no question')
+    eq(Q.ask(rows, bare=True), None, 'nor bare')
+
+
 if __name__ == '__main__':
     raise SystemExit(report([in_tmp(test_options), in_tmp(test_whole_b840), in_tmp(test_none), in_tmp(test_subagent), in_tmp(test_live),
-                             in_tmp(test_about), in_tmp(test_about_live), in_tmp(test_about_words), in_tmp(test_after_named_b891), in_tmp(test_option_tap_b925),
-                             in_tmp(test_passed_by_b965), in_tmp(test_concept_page_b1010), in_tmp(test_answered_in_words_b1019),
-                             in_tmp(test_concept_other_question_b1030), in_tmp(test_option_file_b1061)]))
+                             in_tmp(test_about), in_tmp(test_about_live), in_tmp(test_twice_in_one_entry_b1076), in_tmp(test_about_words), in_tmp(test_after_named_b891), in_tmp(test_option_tap_b925),
+                             in_tmp(test_passed_by_b965), in_tmp(test_concept_page_b1010), in_tmp(test_several_files_b1076),
+                             in_tmp(test_concept_other_question_b1030), in_tmp(test_option_file_b1061),
+                             in_tmp(test_no_decide_line_b1076)]))

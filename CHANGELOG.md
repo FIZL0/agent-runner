@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: a control chat's question comes only from the option-tasks file it writes; a DECIDE line in its reply alone no longer makes a card or Needs you item (B1076)
+- Changed: T55 the live opentennis K27 card check could not be run on this machine (no K27 there) (T55)
 - Fixed: T60 status's Claude login line crashed after the usage watching split; added shots of the chat's minimized Tasks chip (T60)
 - Added: T60 screenshots of the chat's minimized Tasks chip at 390 and 1280 (T60)
 - Changed: none (C99 not done) (C99)
