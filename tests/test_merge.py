@@ -9,7 +9,9 @@ turn state it leaves for the next step, in a throwaway repo with the gate, repai
 from __future__ import annotations
 
 import os
+import shlex
 import sys
+import time
 import tempfile
 from pathlib import Path
 
@@ -453,6 +455,37 @@ def test_research_queues(tmp: Path):
         restore()
 
 
+def test_gate_hang(repo: Path):
+    print('B1097: the merge gate stops on hanging (no output, no CPU), not on being slow and busy')
+    from agent_runner import quiet, state
+    R.init(repo)
+    run, poll = state.C.run, quiet.POLL
+    saved = {k: run[k] for k in ('test', 'idle_timeout', 'gate_timeout', 'test_since')}
+    said = []
+    restore = patched(log=lambda msg, *a, **k: said.append(msg))
+    quiet.POLL = 0.2
+    try:
+        run.update(idle_timeout=1, gate_timeout=30, test_since='')
+        py = shlex.quote(sys.executable)
+        run['test'] = f"{py} -c 'import time\nt=time.time()\nwhile time.time()-t<3: pass'"
+        rc, out = M.merge_gate('B1', repo, dict(os.environ))
+        eq(rc, 0, 'a busy gate (CPU only, past the idle limit) passes')
+        run['test'] = f"{py} -c 'import time; time.sleep(60)'"
+        t0 = time.time()
+        rc, out = M.merge_gate('B1', repo, dict(os.environ))
+        eq(rc, 124, 'a silent hung gate is stopped and counts as failing')
+        check(time.time() - t0 < 15 and 'no output and no CPU' in out, 'by the idle rule, soon', out)
+        check(any('the gate was stopped: no output and no CPU' in m for m in said), 'the run log says which rule', said)
+        run['gate_timeout'] = 2
+        run['test'] = f"{py} -c 'import time\nwhile True: print(1, flush=True); time.sleep(0.1)'"
+        rc, out = M.merge_gate('B1', repo, dict(os.environ))
+        check(rc == 124 and 'total limit of 2s' in out, 'the total limit is the backstop', out)
+    finally:
+        quiet.POLL = poll
+        run.update(saved)
+        restore()
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         os.environ['CLAUDE_CONFIG_DIR'] = tmp
@@ -461,7 +494,7 @@ def main() -> int:
                        lambda: test_release_holds(repo), lambda: test_foreign_folder(repo, Path(tmp)),
                        lambda: test_gated_moves(Path(tmp)), lambda: test_file_misses(Path(tmp)),
                        lambda: test_red_main(Path(tmp)), lambda: test_edits_held(Path(tmp)),
-                       lambda: test_research_queues(Path(tmp))])
+                       lambda: test_research_queues(Path(tmp)), lambda: test_gate_hang(repo)])
 
 
 if __name__ == '__main__':

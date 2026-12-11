@@ -271,8 +271,15 @@ def gate_runs() -> list[dict]:
 
 def wait_gate(s: dict) -> tuple[int, str] | None:
     """Wait for the gate run `s` (another thread's or an earlier run's) to end: `gate_done`'s answer."""
+    idle, last = C.run['idle_timeout'], time.time()
+    seen = (quiet.out_size(s.get('out')), quiet.session_cpu(s['pid']))
     while gate_alive(s) and time.time() < s['until']:
         time.sleep(5)
+        if idle and (look := (quiet.out_size(s.get('out')), quiet.session_cpu(s['pid']))) != seen:
+            seen, last = look, time.time()
+        elif idle and time.time() >= last + idle:  # B1097: hung, as `merge_gate`'s own wait
+            log(f'{s.get("tid", "")}: the gate was stopped: {quiet.said("idle", idle, 0)}')
+            break
     if gate_alive(s):
         end_group(s['pid'])
     r = gate_done(s)

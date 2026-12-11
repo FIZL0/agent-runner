@@ -61,10 +61,11 @@ def said(rule: str, idle: float, timeout: float) -> str:
     return f'ran past its total limit of {int(timeout)}s'
 
 
-def communicate(p, timeout: float | None, out=None, idle: float | None = None, poll: float = POLL):
+def communicate(p, timeout: float | None, out=None, idle: float | None = None, poll: float | None = None):
     """`p.communicate()` under the two rules above; `out` is the file its output goes to. Without `idle` it is
     `pause_hold.communicate`, raising Quiet(rule='total') at `timeout`."""
     from agent_runner import pause_hold
+    poll = poll or POLL
     start = time.time()
     held0 = pause_hold.held_total(start)
     last, held_last = start, held0
