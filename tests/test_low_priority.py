@@ -40,6 +40,12 @@ if policy(0) == os.SCHED_IDLE:  # F739: run from an idle slot, no child can go b
     report()
     sys.exit(1 if bad else 0)
 
+from agent_runner import plat  # noqa: E402
+
+if plat.is_low_priority(os.getpid()):  # B1073: the gate itself runs in an idle run's tree; its kids cannot leave it
+    print('skip: this test already runs at idle priority (an idle run started it), so normal priority cannot be seen')
+    sys.exit(0)
+
 # run the check in a child so this test process keeps its own priority
 code = r'''
 import os, subprocess as sp, sys, time

@@ -7,6 +7,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: a run whose run page saw a request in the last 10 minutes counts as in use and keeps normal CPU priority (F736)
 - Changed: seven test suites use the defining modules instead of runner's re-exports (C98)
 - Fixed: a merge held by the main checkout's edits shows as a card under Needs you (it emptied the list), and the run page loads again (watch_usage had no config) (T50)
+- Added: plan add --branch lane/NAME: the task lands on that branch, stays blocked on the main plan until the branch merges, and linked repos are asked to land the same branch (F732)
 ## 0.119.0 (2026-12-11)
 
 - Fixed: run status no longer crashes on the login line after the usage split; the Tailscale note under Devices checked at phone and desk widths (T59)

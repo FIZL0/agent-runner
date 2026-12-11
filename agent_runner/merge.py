@@ -19,7 +19,7 @@ import uuid
 from pathlib import Path
 from contextlib import ExitStack
 
-from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, lessons_ask, pause_hold, pitch, plan as P, plan_concepts, plan_guard as PG, plan_merge, plat, plansync, pr, red_main, sched, stack
+from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, lanes, lessons_ask, pause_hold, pitch, plan as P, plan_concepts, plan_guard as PG, plan_merge, plat, plansync, pr, red_main, sched, stack
 from agent_runner.brief import findings_globs, research_task
 from agent_runner.done import DOCS_SKIP, PARTIAL, TESTED, docs_only, gate, gate_passed_on
 from agent_runner.gitops import _net
@@ -754,7 +754,7 @@ def merge(tid: str, branch: str) -> str | bool | None:
     if s := stack.stacked(tid, branch):  # F198: after `stack.settle`; its branch holds what has not landed
         return f'it was started on the merge of {", ".join(s["tids"])}, which has not landed'
     try:
-        return merge_tries(tid, branch)
+        return lanes.landed(tid, to := lanes.landing(tid, branch), merge_tries(tid, to))  # F732: onto lane/NAME, blocked on main
     finally:
         with FIX_DIRS_LOCK:  # its fixed-ahead files are free for the next fix, which now sees this merge
             if FIXING.pop(tid, None) is not None:

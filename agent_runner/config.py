@@ -179,6 +179,7 @@ DEFAULTS: dict = {
                                 # runner.<project>.toml): home ~/runs/{repo}/{project}, notes .runner/{project},
                                 # and it lands in its own worktree on its [git] master_branch
         'links': [],            # git-ignored paths symlinked into every worktree (data, big files)
+        'linked_repos': [],     # other repos whose lane/NAME branches go with this repo's (land asks for both)
         'copies': [],           # git-ignored files copied into a new worktree once (a local config)
         'slot_env': [],         # extra environment per slot, beside AGENT_SLOT=<n> every slot gets; {n} is the
                                 # slot, {slots} how many
