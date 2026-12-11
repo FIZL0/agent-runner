@@ -133,7 +133,7 @@ function feedDraw(n){
 /* B1021: an opened chat's dock is whole before its words show: /live (its task card, its model chip) is asked at once, and
    the stand-in's words and the terminal's first draw wait for it, LIVE_HOLD at most, so nothing comes late under them */
 const LIVE_HOLD=1200;
-function liveFirst(n){TOPENS++;if(typeof liveLoad==='function'){FD.liveBy=Date.now()+LIVE_HOLD;liveLoad(true)}  // a test's slice may leave it out
+function liveFirst(n){FD.opens=(FD.opens||0)+1;if(typeof liveLoad==='function'){FD.liveBy=Date.now()+LIVE_HOLD;liveLoad(true)}  // a test's slice may leave it out
   setTimeout(()=>{if(FD.n===n){feedSkin();feedDrawn()}},LIVE_HOLD+20)}
 const liveHeld=()=>!FD.live&&Date.now()<(FD.liveBy||0);
 document.addEventListener('visibilitychange',()=>{
@@ -532,10 +532,10 @@ function chatTaskCard(n){
   // F584a: first shown now: a render after TASK_CARD_AUTO minimizes it, unless the person opened it
   // B1077: it never folds while the chat is open (the session above would move): TASK_CARD_AUTO after it first showed it
   // counts as folded, and the next open draws it so from the first paint (B1021)
-  if(TSAW.get(n)!==TOPENS){const old=chatTaskShown(n);TSAW.set(n,TOPENS);TSEEN.set(n,old?Date.now()-TASK_CARD_AUTO:Infinity);if(!old)setTimeout(()=>chatTaskWasSet(n,{shown:true}),TASK_CARD_AUTO)}
+  if(TSAW.get(n)!==(FD.opens||0)){const old=chatTaskShown(n);TSAW.set(n,FD.opens||0);TSEEN.set(n,old?Date.now()-TASK_CARD_AUTO:Infinity);if(!old)setTimeout(()=>chatTaskWasSet(n,{shown:true}),TASK_CARD_AUTO)}
   return chatTaskHTML(n,rows,chatTaskMinNow(chatTaskMin().includes(n),TOPEN.has(n),TSEEN.get(n),Date.now()),S.snap.kinds,S.snap.sessions,S.taskOpen.chat);
 }
-const TSEEN=new Map(), TOPEN=new Set(), TSAW=new Map();let TOPENS=0;  // TSAW: the open (TOPENS) each card was last drawn in
+const TSEEN=new Map(), TOPEN=new Set(), TSAW=new Map();  // TSAW: the open (FD.opens) each card was last drawn in
 /* F585: the closed task cards, per chat the tasks they showed (chatTaskSig), in the browser */
 const TGONE_KEY='ar-tgone'+(HKEY?':'+HKEY:'');
 const chatTaskGoneOf=()=>{try{const o=JSON.parse(store.get(TGONE_KEY)||'{}');return o&&typeof o==='object'&&!Array.isArray(o)?o:{}}catch(e){return{}}};

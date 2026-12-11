@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a chat's Tasks card no longer folds itself while the chat is open on its first visit, moving the session; it comes back folded (B1077)
 - Changed: T65 F708's live resume check is left on the try-by-hand list (T65)
 - Changed: checked All projects' + Task and Snooze on a live Runner Home (T64)
 - Changed: checked the keys look of an open chat on a wide screen by eye (T63)
