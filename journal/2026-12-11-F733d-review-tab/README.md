@@ -1,12 +1,30 @@
-# F733d Review tab for approvals — not started here
+# F733d: Review tab for approvals
 
-F733d rode along with B1098 in one combined session because both name `agent_runner/ui_model_need.py`.
-It is a whole feature: a new tab on the run page (routing, a list view, its CSS and keys, a style rule),
-a Needs you count row in place of the pitch cards, the daily digest's count, and Approve sending the change
-keys it showed. Doing it as a passenger of a bug fix would have meant a rushed page change with no
-screenshots checked, and removing the pitch cards from Needs you before the Review tab can approve
-would leave people with no way to approve a change.
+What I did
+- `ui_model_need.py` (F733d section): the snapshot takes the PITCH rows off `needs` into `review` (each with the keys
+  and short titles of its waiting changes) and adds `needs_review` {count, line "N changes to review"}; the digest
+  card is drawn again from the remaining needs plus the review count. `review_approve(pid, keys)` runs
+  `pitch approve PITCH KEY...` with the keys the tab showed (F733e), refusing anything not a pitch id and change keys.
+- `digest.py`: `summary`/`card`/`push_due` take a `review` count ("… 3 changes to review."); the daily push reads it
+  from the snapshot's `needs_review`, so changes alone still bring the push.
+- Page: `155-review.js` (Review view, Needs you's count line, Approve / Approve all, an icon); NAV gets Review
+  under Needs you with its change count as badge; Needs you counts the line once; the pitch card's Not this… / Ask…
+  index now finds rows past the needs (`needAt`). The phone's tab bar keeps its five tabs (decision: no room; the
+  count line and the ☰ menu reach Review). Number keys unchanged (tests pin navKey('9') to nothing).
+- Tests: `test_review_tab_f733d` in tests/test_ui_model_need.py; tests/test_web_review.py (real page in headless
+  Chromium: one count line in Needs you, no pitch card, each change listed, Approve keys, empty state).
+- Looked at: Review at 390 and 1280, Needs you at 390 (run shot, no overflow).
 
-So it is blocked unchanged here for its own session; nothing of it is on this branch.
+Tried that failed: a first count line drawn as a bare `button.card` (fine visually, but changed to the `sums` card
+helper like Home's rows); NAV_KEYS with Review on 9 broke test_web_work's navKey check, reverted.
 
-**Not verified**: nothing was built, so there is nothing to verify.
+**Not verified**
+- Whole gate: every suite passed but tests/test_runner.py, which fails the same 6 checks on the base merge
+  db7e0c1f5 without my work (freeze._record IndexError); filed as B1108.
+- Dark theme: `run shot --dark` on the file page showed the light theme (the page reads its own theme setting), so
+  dark was not seen; colours are only existing tokens and classes.
+- Approve pressed against a real run (the action is unit-tested with a stubbed call; `pitch approve` with keys is
+  tested in test_pitch).
+- The terminal UI and `status` still list pitches among Needs you (out of this task's files).
+- The digest card on the page still shows only when an item has a recommended answer (B1049's rule, kept): with only
+  changes to review, the card stays away and the count line says it; the daily push does count them.

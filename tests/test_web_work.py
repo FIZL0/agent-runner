@@ -19,7 +19,7 @@ def test_order() -> None:
     eq('Run log' in body, False, 'no Run log section')
     eq(at, sorted(at), 'in timeline order')
     check(body.index('controlsCard()') < body.index('<div class="worksecs">'), 'the run first')
-    check("['plan','Work']" in NAVJS and "const NAV_TOP=['home','needs','plan','goals','concepts']" in NAVJS, 'F686: Work stands for Running now, Up next and Done in the sidebar')
+    check("['plan','Work']" in NAVJS and "const NAV_TOP=['home','needs','review','plan','goals','concepts']" in NAVJS, 'F686: Work stands for Running now, Up next and Done in the sidebar')
     check("const WORK_ELSEWHERE=['goals','scheduled','parked','landed']" in WORK and "const WORK_RAIL=['landed','parked','scheduled']" in WORK and 'sideneeds' not in WORK and "workList('needs'" not in WORK, 'F714: no Needs you box on Work; Done, On hold and Scheduled stand in the second row')
     adds = WORK[WORK.index('const workAddRow'):]
     adds = adds[:adds.index('\n')]

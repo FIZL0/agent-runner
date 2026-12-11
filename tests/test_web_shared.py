@@ -129,7 +129,7 @@ def test_page(tmp: Path) -> None:
         page = get(f'http://127.0.0.1:{srv.server_address[1]}/?t={token}')[1].decode()
     finally:
         srv.stop()
-    for part in ('New chat', "['home','Home'],['needs','Needs you'],['status','Running now'],['plan','Work'],['history','Done'],['goals','Goals']", "const NAV_KEYS=['home','needs','plan','goals','talk','tools','settings','concepts']", "const NAV_TOP=['home','needs','plan','goals','concepts']", "const TABS=[['needs','Needs you']", "home:homeHTML,needs:()=>needsHTML()", "home:'Home',needs:'Needs you'", "['tools','Tools'],['settings','Settings']",
+    for part in ('New chat', "['home','Home'],['needs','Needs you'],['review','Review'],['status','Running now'],['plan','Work'],['history','Done'],['goals','Goals']", "const NAV_KEYS=['home','needs','plan','goals','talk','tools','settings','concepts']", "const NAV_TOP=['home','needs','review','plan','goals','concepts']", "const TABS=[['needs','Needs you']", "home:homeHTML,needs:()=>needsHTML()", "home:'Home',needs:'Needs you'", "['tools','Tools'],['settings','Settings']",
                  'Style rules: docs/STYLE.md',
                  '<div class="shead row"><span>Chats</span>', '<div class="shead">Agents working</div>', 'class="livedot"',
                  'S.snap.machine', 'usage ${esc(use)}',  # the sidebar

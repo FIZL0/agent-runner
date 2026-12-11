@@ -531,3 +531,66 @@ def options_page(url: str, frame: str = '') -> bool:
     """B1041: whether link `url` is a published options page (a claude.ai artifact, the run page's /concept/<ID>,
     or one with a local copy: `frame`); a GitHub or any other plain web link is not."""
     return bool(frame) or bool(url and OPTIONS_PAGE.search(url.strip()))
+
+
+# --- F733d: the Review tab: changes waiting for approval, off Needs you but for one count line -------------------
+
+REVIEW_KEY = re.compile(r'[A-Za-z]+\d+\w*@[0-9a-f]{4,40}')
+
+
+def review_split(needs: list[dict]) -> tuple[list[dict], list[dict], int]:
+    """F733d: (the Needs you rows but the pitches, the pitches' rows for the Review tab, how many changes wait). Each
+    review row gets `keys`, the keys of the changes it shows, which its Approve sends (F733e)."""
+    rest, review = [], []
+    for n in needs:
+        (review if n.get('label') == 'PITCH' else rest).append(n)
+    count = 0
+    if review:
+        from agent_runner import pitch
+        try:
+            d = pitch.read()
+        except (OSError, ValueError, KeyError):
+            d = {'changes': [], 'pitches': []}
+        for r in review:
+            xs = pitch.changes_of(r['id'], d, 'waiting')
+            r['keys'] = [x['key'] for x in xs]
+            r['changes'] = [{'id': x['id'], 'key': x['key'], 'title': pitch.short_title(x),
+                             'held': pitch.held_after(d, x) or ''} for x in xs]
+            count += len(xs)
+    return rest, review, count
+
+
+def review_line(count: int) -> str:
+    return f'{count} change{"s" * (count != 1)} to review' if count else ''
+
+
+_snapshot_reviewless = snapshot
+
+
+def snapshot(*a, **kw) -> dict:  # noqa: F811
+    out = _snapshot_reviewless(*a, **kw)
+    needs, review, count = review_split(out.get('needs') or [])
+    out['needs'], out['review'] = needs, review
+    if count:
+        out['needs_review'] = {'count': count, 'line': review_line(count)}
+        from agent_runner import digest
+        got = digest.snapshot_card(needs, review=count)
+        if got:
+            out['needs_digest'] = got
+        else:
+            out.pop('needs_digest', None)
+    return out
+
+
+def review_approve(pid: str = '', keys=None) -> dict:
+    """F733d: a Review entry's Approve (one change) or Approve all: `pitch approve PITCH KEY...` with the keys the
+    tab showed, so a change that joined the pitch since stays waiting (F733e)."""
+    from agent_runner import pitch
+    keys = [str(k) for k in (keys or [])]
+    if not pitch.PITCH_ID.fullmatch(str(pid or '')) or not keys or not all(REVIEW_KEY.fullmatch(k) for k in keys):
+        return {'ok': False, 'code': 2, 'out': f'review_approve: a pitch and the keys of its changes; not {pid!r} {keys!r}',
+                'argv': []}
+    return U.call(['pitch', 'approve', pid, *keys])
+
+
+ACTIONS['review_approve'] = review_approve

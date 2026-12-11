@@ -1168,3 +1168,10 @@ _Said_: branch
 _On screen_: branch lane/<name>
 _In code_: agent_runner/lanes.py, lane_notice.py
 _Avoid_: lane
+
+**Review tab**:
+The run page's view that lists the changes waiting for the person's approval before they are pushed, each with Approve; Needs you shows only how many wait
+_Said_: review tab, PR inbox
+_On screen_: Review / N changes to review
+_In code_: reviewHTML, reviewLine, review_split, review_approve, snapshot review, needs_review
+_Avoid_: approvals page, pull request list

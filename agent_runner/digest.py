@@ -35,9 +35,9 @@ def _n(k: int, one: str) -> str:
     return f'{k} {one}{"" if k == 1 else "s"}'
 
 
-def summary(needs: list[dict]) -> dict:
+def summary(needs: list[dict], review: int = 0) -> dict:
     """What the digest says about the Needs you rows `needs`: {'count', 'old', 'recs': [{'id', 'value', 'ask'}],
-    'line'}."""
+    'line'}. F733d: `review`, the changes waiting on the Review tab, are counted in a sentence of their own."""
     recs = [{'id': r['id'], 'value': v, 'ask': str(r.get('ask_short') or r.get('ask') or r.get('title') or '')}
             for r in needs if r.get('id') and (v := recommended(r))]
     old = sum(1 for r in needs if age_minutes(str(r.get('age') or '')) >= WEEK_MIN)
@@ -47,7 +47,9 @@ def summary(needs: list[dict]) -> dict:
     line = ', '.join(parts) + '.'
     if recs:
         line += f' {_n(len(recs), "item")} {"has" if len(recs) == 1 else "have"} a recommended answer.'
-    return {'count': len(needs), 'old': old, 'recs': recs, 'line': line}
+    if review:
+        line += f' {_n(review, "change")} to review.'
+    return {'count': len(needs), 'old': old, 'recs': recs, 'line': line, 'review': review}
 
 
 def hour_of(value) -> int | None:
@@ -83,21 +85,21 @@ def started(hour: int | None, now: dt.datetime) -> bool:
     return hour is not None and now.hour >= hour
 
 
-def card(needs: list[dict], hour: int | None, now: dt.datetime, state: dict) -> dict | None:
+def card(needs: list[dict], hour: int | None, now: dt.datetime, state: dict, review: int = 0) -> dict | None:
     """The snapshot's `needs_digest`: today's digest once its hour has come, while something needs the person and
     the card was not closed today; else None."""
-    if not needs or not started(hour, now) or state.get('closed') == now.date().isoformat():
+    if not (needs or review) or not started(hour, now) or state.get('closed') == now.date().isoformat():
         return None
-    return summary(needs)
+    return summary(needs, review)
 
 
-def push_due(needs: list[dict], hour: int | None, now: dt.datetime, state: dict) -> str:
+def push_due(needs: list[dict], hour: int | None, now: dt.datetime, state: dict, review: int = 0) -> str:
     """The push line due now ('' when none): once a day, from the digest's hour, when something needs the person.
     `mark_sent` marks the day in `state` once the push went (the caller saves it)."""
     today = now.date().isoformat()
-    if not needs or not started(hour, now) or state.get('sent') == today:
+    if not (needs or review) or not started(hour, now) or state.get('sent') == today:
         return ''
-    return summary(needs)['line']
+    return summary(needs, review)['line']
 
 
 def mark_sent(state: dict, now: dt.datetime) -> None:
@@ -116,9 +118,9 @@ def _path() -> Path:
     return S.C.notes(FILE)
 
 
-def snapshot_card(needs: list[dict], now: dt.datetime | None = None) -> dict | None:
+def snapshot_card(needs: list[dict], now: dt.datetime | None = None, review: int = 0) -> dict | None:
     try:
-        return card(needs, _hour(), now or dt.datetime.now(), load(_path()))
+        return card(needs, _hour(), now or dt.datetime.now(), load(_path()), review)
     except Exception:  # noqa: BLE001 - no settings or notes: no digest
         return None
 
@@ -128,7 +130,7 @@ def tick(send, snap: dict, now: dt.datetime | None = None) -> bool:
     sent only once a device took it. Whether one went."""
     path, now = _path(), now or dt.datetime.now()
     state = load(path)
-    line = push_due(snap.get('needs') or [], _hour(), now, state)
+    line = push_due(snap.get('needs') or [], _hour(), now, state, (snap.get('needs_review') or {}).get('count', 0))
     if not line or not send({'title': 'Needs you', 'body': line, 'hash': ''}):
         return False
     mark_sent(state, now)

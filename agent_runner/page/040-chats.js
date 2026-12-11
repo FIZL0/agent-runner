@@ -8,7 +8,7 @@ function side(){
   if(DR&&(DR.on||DR.ready&&DR.hold))return;  // F133: a redraw would drop the row from under the finger
   if(pressHeld()){PD.late=true;PD.since=PD.row;return}  // F201: drawn once the press ends
   const needs=S.snap.needs.length+(S.snap.chat_needs||[]).length, use=usageOf(S.snap.status), cn=(S.snap.concepts||[]).filter(c=>!c.history&&!c.building).length;  /* F516, B951: History rows and approved concepts being built wait for nothing */
-  const count={needs:needsCount(),concepts:cn};  // F669: Needs you counts the concepts to pick too, once each; F689: on its own row
+  const count={needs:needsCount(),concepts:cn,review:typeof reviewCount==='function'?reviewCount():0};  // F669: Needs you counts the concepts to pick too, once each; F689: on its own row; F733d: Review its changes
   if(typeof slotBadge==='function'&&typeof slots==='function')count.plan=slotBadge(S.snap,slots().filter(s=>s.state!=='merging'&&s.task).length);  // F686: Work's slot count
   const cs=chats(), ws=working_();
   S.sel=S.sel.filter(n=>cs.some(c=>c.name===n)||responses().some(r=>r.name===n));  // F118; B1011: a task window stays picked: a picked chat that ended elsewhere leaves the pick
@@ -27,7 +27,7 @@ function side(){
 const unsentOf=g=>{if(typeof DRAFT_KEY!=='function'||typeof store==='undefined'||typeof chatUnsentNames!=='function')return[];const rows=g.top.concat(g.quiet).filter(x=>!x.stand&&!x.response), t={};for(const x of rows)t[x.name]=store.get(DRAFT_KEY(x.name))||'';return chatUnsentNames(rows,t)};
 const unsentRow=(h,x,un)=>un.includes(x.name)?chatUnsentMark(h):h;
 /* F669: Needs you's one count: its items, the chats' questions, and the concepts to pick with no item of their own */
-const needsCount=()=>S.snap.needs.length+(S.snap.chat_needs||[]).length+(S.snap.concepts||[]).filter(c=>!c.history&&!c.building&&!S.snap.needs.some(n=>n.id===c.id)).length;
+const needsCount=()=>S.snap.needs.length+(S.snap.chat_needs||[]).length+(S.snap.concepts||[]).filter(c=>!c.history&&!c.building&&!S.snap.needs.some(n=>n.id===c.id)).length+(typeof reviewCount==='function'&&reviewCount()?1:0);  // F733d: the review line counts once
 /* F669: one sidebar row of a view, with its count (count: {view: n}) */
 const navBtn=count=>([k,l])=>`<button class="ni ${!S.thread&&S.view===k?'on':''}" data-view="${k}">${I[k]||''}${l}${count[k]?`<span class="n" data-k="n:${k}" data-roll data-v="${count[k]}">${count[k]}</span>`:''}</button>`;
 /* F507: chats dragged into Quiet or out of it: shown at once, then kept by the run (chat_order) for every page */

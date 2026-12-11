@@ -5,6 +5,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Changed: checked the chat Tasks row in a live harness chat (screenshots) (T76)
+- Added: Review tab on the run page lists the changes waiting for approval with Approve and Approve all; Needs you shows one 'N changes to review' line and the daily digest counts them (F733d)
+- Changed: approval page checked at phone width (390px), no sideways overflow (T82)
 - Added: concept page for showing an answered DECIDE in the chat view (K53)
 - Added: Tools page Launch section: copyable commands to start the released version, the main checkout, or a task branch's build (F771)
 - Changed: T86 recorded that the scrolled-back copy check needs a session not shown whole (T86)

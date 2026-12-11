@@ -7,7 +7,7 @@ function digestShown(d,needs){
   const recs=(d.recs||[]).filter(r=>ids.has(r.id));
   if(!n||!recs.length)return null;
   const s=(k,w)=>`${k} ${w}${k===1?'':'s'}`;
-  const line=d.count===n&&(d.recs||[]).length===recs.length?d.line:`Needs you: ${s(n,'item')}. ${s(recs.length,'item')} ${recs.length===1?'has':'have'} a recommended answer.`;
+  const line=d.count===n&&(d.recs||[]).length===recs.length?d.line:`Needs you: ${s(n,'item')}. ${s(recs.length,'item')} ${recs.length===1?'has':'have'} a recommended answer.${d.review?` ${s(d.review,'change')} to review.`:''}`;  // F733d
   return{...d,count:n,recs,line};
 }
 if(typeof module!=='undefined')module.exports=Object.assign(module.exports||{},{digestShown});
