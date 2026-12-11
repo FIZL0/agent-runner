@@ -219,12 +219,16 @@ def clear_ask(tid: str, todo: str | Path | None = None) -> None:
 
 
 OPTION_TASKS_GRACE = 600  # seconds: tasks stored this recently may be for a question not filed yet
+CHAT_QUESTION_KEEP = 7 * 86400  # B1098: a chat's own question (stored with no item id) waits this long at most
 
 
 def drop_option_tasks(c, now: float | None = None) -> int:
     """F192d3: an item was answered, dropped or asked again: drop the tasks stored for each question
     (`option_tasks`) that no open DECIDE in `c`'s plan asks any more, except those stored in the last
-    OPTION_TASKS_GRACE seconds, whose question may not be filed yet. How many questions' tasks went."""
+    OPTION_TASKS_GRACE seconds, whose question may not be filed yet. B1098: a question stored with no item id is a
+    chat's own (B1076: its Needs you card is read from the chat, never filed in the plan), so no DECIDE ever asks it:
+    it is kept for CHAT_QUESTION_KEEP, as a tap on its card queues its option's tasks from it.
+    How many questions' tasks went."""
     from agent_runner import option_tasks
     import time
     try:
@@ -236,8 +240,10 @@ def drop_option_tasks(c, now: float | None = None) -> int:
     now, n = now or time.time(), 0
     for p in sorted(d.glob('*.json')) if d.is_dir() else []:
         try:
-            q = json.loads(p.read_text(encoding='utf-8')).get('question', '')
-            young = now - p.stat().st_mtime < OPTION_TASKS_GRACE
+            data = json.loads(p.read_text(encoding='utf-8'))
+            q = data.get('question', '')
+            age = now - p.stat().st_mtime
+            young = age < (OPTION_TASKS_GRACE if data.get('item') else CHAT_QUESTION_KEEP)
         except (OSError, ValueError, AttributeError):
             continue
         k = option_tasks._key(q)
