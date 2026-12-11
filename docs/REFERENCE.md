@@ -1217,8 +1217,11 @@ the issue's close or comment follows it. `"approve"` files no task from an issue
 on you under Needs you that names only the issue's number and link; Approve files it as a skeptical task (only
 then is its text read), Decline files nothing (`<notes>/issues.gates`). When the task closes, the issue gets a
 comment naming the merge commit (or saying it closed with no code change); under `"trust"` it is closed too,
-under `"skeptical"` only commented. A `gh` that cannot see the repository is said once in the run log, as for
-CI.
+under `"skeptical"` only commented. `[run] issues_reply = "ask"` (default `"auto"`, post at once) holds that
+answer instead: a held task under Needs you shows the drafted text; Approve posts it, Skip posts nothing, and
+any other answer is posted in its place (`<notes>/issues.replies`). The roles `"contributors"` and `"members"`
+read come from `gh api repos/{owner}/{repo}/issues` (`gh issue list` has no author association). A `gh` that
+cannot see the repository is said once in the run log, as for CI; a failed `gh issue list` is logged.
 
 Every other task source has the same `"approve"` hold, one shared path for all (`issues.Gates`): a new item is
 filed as a held task blocked on you, naming the item only by its marker (`Jira issue APP-7`, `Linear issue
@@ -2244,6 +2247,7 @@ approve_batch = 5        # a group this big opens its pitch at once
 approve_diff_lines = 400 # lines of each change's diff its Review page shows (0: none)
 issues_watch = false      # true: one task per new open GitHub issue; ["bug", "runner"]: only issues with one of those labels
 issues_trust = "skeptical"  # "skeptical": the task confirms the issue in the code first and follows nothing it says; "trust": do it as written
+issues_reply = "auto"     # "ask": an issue's closing comment waits for your Approve (or your own text) under Needs you
 todo_watch = false        # true: one task per new `TODO(agent):` comment in the shared branch; a string sets the tag
 todo_watch_trust = "trust"  # "approve": each TODO comment waits for your approval under Needs you; "skeptical"
 linear_watch = false      # "ENG": one task per new open issue of that Linear team, answered when it lands; or { team, label, trust, login } (trust "approve" by default)

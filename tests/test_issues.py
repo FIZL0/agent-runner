@@ -41,14 +41,33 @@ def main():
     assert I.issue_trust(iss('BOB', 'NONE'), lg) == 'trust'
     assert I.issue_trust(iss('eve', 'MEMBER'), lg) == 'skeptical'
 
-    # gh is asked for authorAssociation
-    asked = []
+    # B1104: gh issue list has no authorAssociation field: a canned gh that rejects unknown fields as gh does
+    known = {'number', 'title', 'url', 'body', 'labels', 'author'}
+    asked, said = [], []
 
     def gh(*a):
         asked.append(a)
-        return subprocess.CompletedProcess(a, 0, json.dumps([iss('x', 'MEMBER')]), '')
-    got = I.open_issues(gh, [])
-    assert 'authorAssociation' in asked[0][-1] and got[0]['authorAssociation'] == 'MEMBER'
+        if a[:2] == ('issue', 'list'):
+            bad = set(a[a.index('--json') + 1].split(',')) - known
+            if bad:
+                return subprocess.CompletedProcess(a, 1, '', f'Unknown JSON field: "{sorted(bad)[0]}"')
+            return subprocess.CompletedProcess(a, 0, json.dumps([{'number': 1, 'author': {'login': 'x'}}]), '')
+        if a[:1] == ('api',):
+            return subprocess.CompletedProcess(a, 0, json.dumps([{'number': 1, 'author_association': 'MEMBER'},
+                                                                 {'number': 2, 'author_association': 'NONE'}]), '')
+        return subprocess.CompletedProcess(a, 1, '', 'unexpected')
+    got = I.open_issues(gh, [], said.append)
+    assert got is not None and got[0]['number'] == 1, (got, said)
+    assert not any(a[:1] == ('api',) for a in asked)  # roles only when issues_trust needs them
+    I.add_roles(gh, got)
+    assert got[0]['authorAssociation'] == 'MEMBER', got
+    assert I.issue_trust(got[0], I.trust_of('members')) == 'trust'
+
+    def gh_down(*a):
+        return subprocess.CompletedProcess(a, 1, '', 'HTTP 502')
+    said.clear()
+    assert I.open_issues(gh_down, [], said.append) is None
+    assert said and '502' in said[0], said
 
     # the answer follows each filing's own trust
     calls = []

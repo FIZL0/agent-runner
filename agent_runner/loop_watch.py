@@ -211,11 +211,13 @@ def watch_issues(branch: str, force: bool = False) -> list[str]:
                 I.write_filed(filed_f, book)
                 log(f'{tid}: {"closed" if trust == "trust" else "commented on"} {I.marker(n)}'
                     + (f' (landed in {sha})' if sha else ' (no code change)'))
-        got = I.open_issues(gh, labels)
+        got = I.open_issues(gh, labels, log)
         if got is None:
             return []
         seen = I.read_seen(seen_f)
         trust = I.trust_of(C.run.get('issues_trust', 'skeptical'))
+        if trust in ('contributors', 'members') and any(i['number'] not in seen for i in got):
+            I.add_roles(gh, got)  # B1104: gh issue list has no authorAssociation
         me = I.owner(gh) if trust not in ('trust', I.APPROVE) and any(i['number'] not in seen for i in got) else ''
 
         def file_issue(issue: dict, how: str) -> None:

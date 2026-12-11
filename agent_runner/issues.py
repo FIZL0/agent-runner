@@ -82,21 +82,37 @@ def issue_trust(issue: dict, mode, me: str = '') -> str:
     return 'skeptical'
 
 
-def open_issues(gh: Gh, labels: list[str]) -> list[dict] | None:
+def open_issues(gh: Gh, labels: list[str], say: Callable[[str], None] = lambda s: None) -> list[dict] | None:
     """The open issues, oldest first, that carry one of `labels` (every one for []); None when `gh` could
-    not answer."""
+    not answer (said through `say`). `gh issue list` has no author association: `add_roles` adds it."""
     r = gh('issue', 'list', '--state', 'open', '-L', str(LIMIT),
-           '--json', 'number,title,url,body,labels,author,authorAssociation')
+           '--json', 'number,title,url,body,labels,author')
     if r.returncode:
+        say(f'! issues_watch: gh issue list failed: {((r.stderr or r.stdout or "").strip().splitlines() or ["(no output)"])[0][:200]}')
         return None
     try:
         got = json.loads(r.stdout or '[]')
     except ValueError:
+        say('! issues_watch: gh issue list gave no JSON')
         return None
     if labels:
         want = {x.lower() for x in labels}
         got = [i for i in got if want & {(lb.get('name') or '').lower() for lb in i.get('labels') or []}]
     return sorted(got, key=lambda i: i.get('number', 0))
+
+
+def add_roles(gh: Gh, issues: list[dict]) -> None:
+    """B1104: set each issue's `authorAssociation` (OWNER, MEMBER, ...) from the REST API, which has it as
+    `author_association`; left unset (read as untrusted) when the call fails."""
+    r = gh('api', f'repos/{{owner}}/{{repo}}/issues?state=open&per_page={LIMIT}')
+    try:
+        roles = {i.get('number'): i.get('author_association', '') for i in json.loads(r.stdout or '[]')} \
+            if not r.returncode else {}
+    except (ValueError, AttributeError, TypeError):
+        roles = {}
+    for i in issues:
+        if i.get('number') in roles:
+            i['authorAssociation'] = roles[i['number']]
 
 
 def owner(gh: Gh) -> str:
