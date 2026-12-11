@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the run page's Approve on a pitch approves only the changes its card showed, not ones that landed after the page was drawn (B1107)
 - Fixed: a run on a lane branch now picks lane tasks added to the main plan after the branch was made (B1106)
 - Fixed: a chat on the run page no longer shows a raw ^[]7717;active^G in its input (B1105)
 - Fixed: in the lab, example chats show a live-looking conversation (one working, some waiting on a reply) instead of 'This chat has ended' (B1102)

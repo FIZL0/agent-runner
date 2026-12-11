@@ -99,7 +99,8 @@ document.addEventListener('click',async e=>{
     const n=c.needs==='n'?String(S.f.slotsn||'').trim():'', tid=x.dataset.tid||'';
     const need=c.answer?needOf(tid):null;if(c.answer&&!need)return;
     const text=need?(need.labels||{})[c.key]||c.label:'', note=need&&x.closest('#sheet')?S.f[askField(tid)]:'';  // F180
-    const rq=controlClick(c,{n,tid,sure:x.hasAttribute('data-sure'),text,note});
+    const keys=need&&need.label==='PITCH'?(need.changes||[]).map(y=>y.key).filter(Boolean):undefined;  // B1107
+    const rq=controlClick(c,{n,tid,sure:x.hasAttribute('data-sure'),text,note,keys});
     if(rq.ask){S.sure=c.key+(tid?':'+tid:'');render(true);return}  // F82: asked in the page, no browser dialog
     if(c.needs==='n'&&!/^\d+$/.test(n))return toast('Type how many slots first',true);
     S.sure=null;S.f.slotsn='';
