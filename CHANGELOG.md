@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: tasks tried this run that stopped show why, a recommended next step and a Retry button; `plan retry ID` does the same (F781)
 - Changed: checked the live run page serves the merge group view (T104)
 - Fixed: concept pages filed or updated with --file keep their SVG, srcset and CSS pictures, and missing ones are warned about (B1119)
 - Fixed: checked by screenshot that a starting chat row shows its delete button (T105)
