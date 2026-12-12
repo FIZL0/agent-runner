@@ -54,7 +54,7 @@ def personal_details(text: str, user: str | None = None, host: str | None = None
     found = []
     if re.search(r'/(home|Users)/[A-Za-z0-9_.-]+', text):
         found.append('a home path (write ~/… instead)')
-    if re.search(r'\b(?:\d{1,3}\.){3}\d{1,3}\b', text) and not re.search(r'\b127\.0\.0\.1\b|\b0\.0\.0\.0\b', text):
+    if any(ip not in ('127.0.0.1', '0.0.0.0') for ip in re.findall(r'\b(?:\d{1,3}\.){3}\d{1,3}\b', text)):
         found.append('an IP address')
     for name, what in ((user, 'your username'), (host, 'this hostname')):
         if name and len(name) > 2 and re.search(rf'\b{re.escape(name)}\b', text):

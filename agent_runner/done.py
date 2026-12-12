@@ -144,11 +144,14 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     c = cfg()
     cwd = c.root
+    from agent_runner import outside_repo
     if not a.blocked and a.outside_repo is not None:  # F782
-        from agent_runner import outside_repo
         if why := outside_repo.refusal(a.outside_repo, cwd, outside_repo.setup_doc(c), c.master_branch or 'main', PROG):
             print(why, file=sys.stderr)
             return 2
+    elif not a.blocked:  # F782: the question, asked on every finish
+        print(f'{PROG}: edited anything outside the repo? Then record it in {outside_repo.setup_doc(c)} '
+              f'and pass --outside-repo "<what>".', file=sys.stderr)
     if why := outcome_refusal(a, c):  # F674
         print(why, file=sys.stderr)
         return 2

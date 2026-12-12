@@ -25,6 +25,7 @@ def main() -> None:
     eq(O.personal_details('edit ~/.config/hypr/rules.conf: workspace <N>'), [], 'a general recipe passes')
     check(O.personal_details('/home/alice/.config/x'), 'a home path is found')
     check(O.personal_details('connect to 192.168.1.4'), 'an IP is found')
+    check(O.personal_details('127.0.0.1 and 10.0.0.9'), 'a loopback hides no other IP')
     check(O.personal_details('monitor on bigbox', host='bigbox'), 'the hostname is found')
 
     with tempfile.TemporaryDirectory() as t:
