@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: reference docs for the merge queue, the gates_max key and the Merge queue glossary term (F767g)
 - Changed: the run page's state badge shows 'At cap', 'Stalled' or 'N/M working · K merging' instead of always 'Running' (F787)
 - Fixed: a tapped answer's note to a control chat is worded as background, so the chat no longer acts on it as an instruction (B1124)
 - Fixed: the whole test gate passes on the shared branch again (control brief size, settings words, gate stop, approve on the merge queue, fixtures) (B1115)
