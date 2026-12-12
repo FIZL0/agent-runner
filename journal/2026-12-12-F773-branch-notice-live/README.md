@@ -21,6 +21,7 @@
 Retry (2026-12-12): restored from wip/F773-2 unchanged; its gate failure was main test_control (fixed by B1123). Review: failed branch reads are no longer cached. The run app has no per-branch tab; the notice sits in the branch section of Work.
 
 ## Retry on fresh main (attempt 4)
-Took the code from wip/F773-3 file by file onto current main (no conflicts; web_lanes.py already imports branch_queue and branch_notice). test_web_lanes passes; `import agent_runner.web` works. Shots are those of the earlier attempt (same code).
+Took the code from wip/F773-3 file by file onto current main (no conflicts; web_lanes.py already imports branch_queue and branch_notice). test_web_lanes passes; `import agent_runner.web` works. Shots retaken on this base (F773_SHOTS), notice seen, no sideways scroll at 390/1280.
+Review: no per-branch tab exists, so the branch's section of Work is its tab; bring-in buttons were kept as the notice's own buttons (F738) already are part of it.
 
-**Not verified**: shots not retaken on this exact merge base; the page code is unchanged from the attempt that took them.
+**Not verified**: "Bring in one" is not pressed by the live test (Pick and Bring in all are).
