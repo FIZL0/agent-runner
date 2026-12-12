@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: approving, changing or shelving a concept also clears the DECIDE the control session that filed it asked about it (issue #11) (F779)
 - Changed: T95 checked the look of the Try these by hand popup (device headings as headings) (T95)
 - Fixed: T96 hosts scan checked over real ssh against omarchy-desktop (T96)
 ## 0.126.0 (2026-12-12)
