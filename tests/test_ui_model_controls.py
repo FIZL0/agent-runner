@@ -38,7 +38,7 @@ def test_run_controls(tmp: Path) -> None:
                     'menu_hold', 'menu_unhold', 'menu_top', 'menu_bottom', 'menu_remove', 'menu_restore',  # F429b, B939
                     'shelved_back', 'shelved_drop', 'release_wait', 'release_now', 'need_later', 'need_chat', 'need_drop', 'concept_chat',
                     'need_yes', 'need_no', *(f'need_answer{j}' for j in range(1, U.ANSWER_MAX + 1)),  # F180
-                    'concept_drop', 'session_close'} - ({'restart'} if windows else set())
+                    'concept_drop', 'session_close', 'queue_retry'} - ({'restart'} if windows else set())
             on = ' (Windows)' if windows else ''
             with mock.patch('agent_runner.plat.WINDOWS', windows):
                 cs = U.controls()
