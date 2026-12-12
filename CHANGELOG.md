@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: bug tasks need journal evidence of a failing-before check (or why it is obvious); couldn't reproduce blocks unless a by-hand check is left; a still-broken bug report names the ticked task and its old check (F784)
 - Changed: checked the live run page serves the merge group view (T104)
 - Fixed: concept pages filed or updated with --file keep their SVG, srcset and CSS pictures, and missing ones are warned about (B1119)
 - Fixed: checked by screenshot that a starting chat row shows its delete button (T105)
