@@ -40,3 +40,12 @@
   onto main; CHANGELOG conflict taken from main. Suites control, tried_why, ui_model_controls, web_plan, plan,
   ui_model_queue, status pass.
 - Review: status now falls back to events.jsonl (passes no events); session-quit step words narrowed (no bare session/exit); plan files restored to main so done ticks. Kept: needs unchanged, log as path, blocked retry unblocks (T123 case).
+
+## Fourth attempt
+- wip/F781-3 parked on a merge conflict (CHANGELOG). Merged it onto main again, CHANGELOG taken from main.
+- Gate then failed test_runner: cmds.py at 1503 lines (limit 1500). Moved the status lines into
+  `tried_why.status_block` and called it from the existing status hint loop: cmds.py stays at 1500.
+- test_no_claude failed once in the full gate and passed alone (load flake, not touched here).
+
+**Not verified**: the demo-project end-to-end check (make a task fail its gate, press Retry on the run page) was not
+run live; covered by test_tried_why, test_web_plan and test_ui_model_controls.

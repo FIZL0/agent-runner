@@ -136,3 +136,10 @@ def lines(tids, events: list[dict] | None = None) -> list[str]:
         out.append(f'  {t}: {i["why"]}')
         out.append(f'      next: {i["next"]} - `{C.command} plan retry {t}`' + (f' (log: {i["log"]})' if i['log'] else ''))
     return out
+
+
+def status_block(st: dict, todo_lines: list[str]) -> str:
+    """The `status` lines for tasks tried this run that are still open ('' when none)."""
+    from agent_runner import plan as P
+    tried = {str(t) for t in st.get('tried') or ()} & set(P.open_ids(todo_lines))
+    return 'tried this run, still open:\n' + '\n'.join(lines(tried)) if tried else ''
