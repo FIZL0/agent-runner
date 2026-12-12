@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a [models] role can name antigravity:<model>; its tasks run in slots and wait while Antigravity usage is at 0% until the reset (F775)
 - Fixed: the stall check counts a tool whose output keeps growing as working, even with flat CPU (T100)
 - Fixed: a concept's pick list shows its declared options (pick buttons or plan concept --options) by name, never the page's headings, and records the picked name (B1120)
 - Changed: the run page's state badge shows 'At cap', 'Stalled' or 'N/M working · K merging' instead of always 'Running' (F787)
