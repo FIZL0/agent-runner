@@ -25,6 +25,12 @@ def cmd_pick_links(argv: list[str], prog: str = f'{RUNNER} pick-links') -> int:
     if not opts or not all(web.PICK_OPTION.fullmatch(o) for o in opts):
         ap.error('options are letters or digits, comma-separated: A,B,C')
     init()
+    try:  # B1120: these letters are the concept's options: its card lists them, not the page's headings
+        from agent_runner import state as S
+        from agent_runner.ui_model_concept import declare_options
+        declare_options(str(S.C.notes('concepts', f'{a.id}.html')), opts, opts)
+    except Exception:  # noqa: BLE001 - no notes dir: the links still print
+        pass
     links = web.pick_links(a.id, opts)
     if not links:
         print(f'{prog}: ' + NO_PICK_HTTPS.format(why=web.no_https_why()), file=sys.stderr)

@@ -1393,14 +1393,14 @@ def test_concept_option_rows_f605(tmp: Path) -> None:
     for m in (3, 4, 5, 9):
         h = o[str(m)]
         check(f'data-o="{m - 1}"' in h and 'optrow on rec' in h and '★' in h, f'{m}: the recommended row shows, selected, starred', h)
-        check(f'Go with {"ABCDEFGHI"[m - 1]}<' in h, f'{m}: the main button follows it', h)
+        check(f'Go with Option {m - 1} with a long name<' in h and 'class="olt"' not in h, f'{m}: the main button follows it', h)
         check('aria-label="Later"' in h and 'aria-label="Chat"' in h and 'data-optmenu="F1"' in h and '>Drop<' not in h,
               f'{m}: Later, Chat and More as icons, Drop under More', h)
-        check('>Go with B<' in o[f'{m}sel'], f'{m}: a tap selects B', o[f'{m}sel'])
+        check('>Go with Option 1 with a long name<' in o[f'{m}sel'], f'{m}: a tap selects B', o[f'{m}sel'])
         check('>Drop<' in o[f'{m}menu'] and 'Open' in o[f'{m}menu'], f'{m}: More holds Drop and Open', o[f'{m}menu'])
     eq(rows(o['9all']), 9, 'Show more draws them all')
-    check('<b class="olt">AA</b>' in o['30all'] and '<b class="olt">AD</b>' in o['30all'], 'letters go on past Z', o['30all'])
-    check('Go with AD<' in o['30'], 'the 30th is AD', o['30'])
+    check('Option 29 with a long name' in o['30all'], 'all 30 by name', o['30all'])
+    check('Go with Option 29 with a long name<' in o['30'], 'B1120: the 30th by its name, no letter', o['30'])
 
 
 def test_answered_leaves_tray_b956(tmp: Path) -> None:

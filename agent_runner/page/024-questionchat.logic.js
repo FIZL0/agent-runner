@@ -30,7 +30,7 @@ const questionMarkHTML=(n,ask)=>`<div class="card qcard qmin qabout" role="group
    one main button "Go with B", drawn the same in a chat's question card and under Needs you (conceptPickHTML, 070-plan.js).
    attr: the data attribute a tap on the row sets (data-optsel there, data-qsel here), id: whose rows */
 const optLetterAt=j=>typeof optLetter==='function'?optLetter(j):String.fromCharCode(65+j%26);
-const optRowHTML=(attr,id,j,r,sel)=>`<button type="button" class="optrow${j===sel?' on':''}${r.rec?' rec':''}" ${attr}="${id}" data-o="${j}" aria-pressed="${j===sel}"><b class="olt">${optLetterAt(j)}</b><span class="grow">${r.name?`<span class="ell oname">${esc(r.name)}</span>`:''}${r.line?`<span class="small ell">${esc(r.line)}</span>`:''}</span>${r.rec?'<span class="ostar" aria-label="recommended">★</span>':''}</button>`;
+const optRowHTML=(attr,id,j,r,sel)=>`<button type="button" class="optrow${j===sel?' on':''}${r.rec?' rec':''}" ${attr}="${id}" data-o="${j}" aria-pressed="${j===sel}">${r.bare?'':`<b class="olt">${optLetterAt(j)}</b>`}<span class="grow">${r.name?`<span class="ell oname">${esc(r.name)}</span>`:''}${r.line?`<span class="small ell">${esc(r.line)}</span>`:''}</span>${r.rec?'<span class="ostar" aria-label="recommended">★</span>':''}</button>`;
 /* a chat question's own options as those rows: a tap selects (QN.sel, 095-question.js), Go with X answers (data-qpick) */
 const questionSel=new Map();
 function questionRowsHTML(ask){

@@ -81,6 +81,9 @@ Part of [the style rules](../STYLE.md).
   and the selected among them, then "Show N more" that opens the rest in place. In the details sheet names wrap in
   full. Later and Chat are icons, then ⋯ opening Drop and Open. Page headings (Today, Side by side, Recommendation)
   are never options.
+  B1120: the rows are the concept's declared options (pick-links' letters named by the page's pick buttons, or
+  `plan concept --options`); a named option shows by its name alone, no letter, and the button says "Go with
+  <name>"; only a nameless option shows its letter.
 - **One decision card everywhere** (`optRowHTML()`, `questionCardBody()`, F633): a DECIDE in a chat's question card
   draws the same lettered rows and "Go with X" as Needs you; a question that is a concept's item draws that item's
   own card body (page strip, rows, Later, Chat, ⋯). Plain option buttons are never a decision's look.
