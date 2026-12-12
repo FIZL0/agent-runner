@@ -89,22 +89,53 @@ def usage(sid: str) -> tuple[int, list[int], list[str]]:
 _busy_at: dict[str, float] = {}  # session id → when stalled() last saw it running a tool
 
 
+_cpu_seen: dict[str, float] = {}  # session id → its process tree's CPU seconds at stalled()'s last look
+
+
+def tree_cpu(pid: int) -> float | None:
+    """CPU seconds `pid` and its descendants used so far (Linux /proc), or None where that cannot be read."""
+    tick = os.sysconf('SC_CLK_TCK') if hasattr(os, 'sysconf') else 100
+    total, todo, seen = 0.0, [int(pid)], set()
+    try:
+        while todo:
+            p = todo.pop()
+            if p in seen:
+                continue
+            seen.add(p)
+            try:
+                f = open(f'/proc/{p}/stat').read().rsplit(')', 1)[1].split()
+            except FileNotFoundError:
+                continue
+            total += (int(f[11]) + int(f[12]) + int(f[13]) + int(f[14])) / tick
+            todo += plat.children(p)
+    except (OSError, ValueError, IndexError):
+        return None
+    return total
+
+
 def stalled(pid: int, sid: str, limit: int) -> str | None:
     """Why a live session looks stuck, else None: quiet for `limit` seconds with no tool running (a prompt or
-    a dialog the idle hook never sees), or quiet for longer than the Bash timeout even with one (a hung tool).
-    A tool's run writes nothing to the transcript, so the prompt's quiet counts from the last look that saw
-    one running: a 20-minute test run then a minute's thinking is not 21 minutes at a prompt (openmx's P38).
+    a dialog the idle hook never sees), or with a tool running whose process tree used no CPU (a hung tool).
+    A tool's run writes nothing to the transcript, so the quiet counts from the last look that saw the tool
+    working (B1096: a 2 h test suite burning CPU is alive; openmx's P38: a test run then a minute's thinking is
+    not 21 minutes at a prompt). Where CPU cannot be read, a running tool counts as working.
     """
     transcript_drift(sid)
     t = transcript(sid)
     now = time.time()
     quiet = now - os.path.getmtime(t) if t and os.path.exists(t) else 0
     if busy := bool(plat.children(pid)):
-        _busy_at[sid] = now
+        cpu, before = tree_cpu(pid), _cpu_seen.get(sid)
+        if cpu is not None:
+            _cpu_seen[sid] = cpu
+        if cpu is None or before is None or cpu > before + 0.5:
+            _busy_at[sid] = now
+    else:
+        _cpu_seen.pop(sid, None)
     idle = min(quiet, now - _busy_at.get(sid, 0))
-    if quiet > 65 * 60 or (idle > limit and not busy):
+    if idle > limit:
         return f'no transcript activity for {int(quiet // 60)} min' + \
-               (' with a tool still running' if busy else ' at a prompt')
+               (f', its tool used no CPU for {int(idle // 60)} min' if busy else ' at a prompt')
     return None
 
 

@@ -288,6 +288,8 @@ DEFAULTS: dict = {
                                 # before it is stopped as hung (the main rule; 0 turns it off)
         'gate_timeout': 14400,  # seconds a merge gate may run in all, however busy (a high backstop)
         'fix_timeout': 7200,    # seconds a fix or repair session may run in all, however busy (a high backstop)
+        'stall': 1200,          # seconds a session may sit quiet, at a prompt or with a tool that uses no CPU,
+                                # before it counts as stalled (B1096: a busy tool is never stalled)
         'needs_order': 'newest',  # what waits on a person (Needs you): newest first (F663); "oldest" first; "plan":
                                 # the order TODO.md has them in
         'needs_digest': 9,      # the hour (0-23) the daily Needs you digest starts: a card with Take all
@@ -874,7 +876,6 @@ REMOVED: dict[tuple[str, str], str] = {
                     'delete it',
     ('run', 'comment_policy'): 'write it in `prompt_extra`; delete it',
     ('run', 'idle'): "always 30 seconds (`run --idle N` for one run); delete it",
-    ('run', 'stall'): 'always 1200 seconds (`run --stall N` for one run); delete it',
     ('run', 'pause'): 'always 60 seconds (`run --pause N` for one run); delete it',
     ('run', 'merge_ahead'): 'always on; delete it',
     ('run', 'control_idle_quick'): 'always 30 minutes; delete it',
@@ -908,7 +909,7 @@ MOVED: dict[tuple[str, str], tuple[str, str, object, str]] = {
 }
 
 # F166: values that were settings, fixed now; the run reads them in `C.run` as before
-FIXED: dict[str, object] = {'idle': 30, 'stall': 1200, 'pause': 60, 'merge_ahead': True}
+FIXED: dict[str, object] = {'idle': 30, 'pause': 60, 'merge_ahead': True}
 
 
 def old_sessions(raws: list[dict]) -> str:

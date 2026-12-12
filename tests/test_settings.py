@@ -187,7 +187,7 @@ for on in (True, False):
        f'the settings answer with releases {on}')
 
 print('F166: the settings that were cut: an old file still works, and is told')
-CUT = {'comment_policy': '"minimal"', 'idle': '9', 'stall': '9', 'pause': '9', 'merge_ahead': 'false',
+CUT = {'comment_policy': '"minimal"', 'idle': '9', 'pause': '9', 'merge_ahead': 'false',
        'control_idle_quick': 'false', 'control_idle_talked': '"1d"', 'control_open': '["x"]'}
 for k, v in {**CUT, 'model': '"sonnet"', 'fix_model': '"haiku"', 'sessions': '"each"'}.items():
     check(k not in DEFAULTS['run'], f'[run] {k} is cut')
@@ -196,6 +196,7 @@ for k, v in {**CUT, 'model': '"sonnet"', 'fix_model': '"haiku"', 'sessions': '"e
 c = load('[run]\n' + ''.join(f'{k} = {v}\n' for k, v in CUT.items()))
 eq({k: c.run[k] for k in config.FIXED}, config.FIXED, 'the fixed ones keep their values')
 eq((c.run['idle'], c.run['stall'], c.run['pause'], c.run['merge_ahead']), (30, 1200, 60, True), "today's values")
+eq(load('[run]\nstall = 9\n').run['stall'], 9, 'B1096: [run] stall is a setting again')
 c = load('[run]\nmodel = "sonnet"\nfix_model = "haiku"\n')
 eq((c.models['code'], c.models['fix']), ('sonnet', 'haiku'), 'model and fix_model move to [models] code and fix')
 for text, want in (('', 'open'), ('remote_slots = true\n', 'open'), ('sessions = "each"\n', 'open'),
