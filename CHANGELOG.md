@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: bug tasks must show the bug failing before the fix (--reproduced yes|obvious|no); a Still broken answer brings a not-reproduced fix back as a new task (F776)
 - Added: Antigravity CLI (agy) session runner, login check and usage limits (agent_runner/antigravity.py) (F750)
 - Fixed: a slot count changed on a run that is up is saved to runner.local.toml, so the next run starts with it (B1111)
 - Changed: merges no longer wait for a busy release, a red main, another conflict fix or a due restart ([run] merge_queue, on by default; false keeps the old waits for one release); a merge queue driver tests several finished tasks at once and lands them in order (F767d)

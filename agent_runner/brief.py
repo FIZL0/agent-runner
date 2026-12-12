@@ -390,7 +390,16 @@ BUG_PROMPT = """\
 {tid} is a bug task: reproduce first. Before you change any code, show the bug on the main branch's code: a test \
 that fails on it, or a before capture (a screenshot, a log, a command's output) of what the person reported. Then \
 fix it and show the same check passing, or an after capture, so the pair proves the fix. A cause you guessed and \
-fixed is not the bug fixed. If you cannot reproduce the bug, say so: pass `--reproduced no` to `{runner} done` \
+fixed is not the bug fixed. Which check counts: (1) an obvious code fix (a wrong line you can point to, nothing the \
+person saw to recreate): fix it with a test, and pass `--reproduced obvious`; (2) anything the person saw (a page, a \
+device, timing, a report that it is still broken): first a check that fails on the main branch the way they saw it, \
+on the target they named (their device, browser, width), written in your journal; then the fix and the same check \
+passing, and `--reproduced yes`. A test that also passes on the old code proves nothing. (3) a bug on a device you \
+cannot run here: pass `--reproduced no` with `--skipped-check "<what to try and see>" --by device`; it stays under \
+Needs you until the person says it is gone, and their 'still broken' brings it back. If no check fails the way they \
+saw it, block and ask rather than guess. A report that repeats a ticked task (still, again, did not fix) names that \
+task and says in your journal why its check missed the bug. `{runner} done` refuses a bug task with no \
+`--reproduced`. If you cannot reproduce the bug, say so: pass `--reproduced no` to `{runner} done` \
 (and `--reproduced yes` when you did) and write it in your journal; the code still lands, but the task goes to \
 Needs you for the person to try the fix instead of closing as done."""
 

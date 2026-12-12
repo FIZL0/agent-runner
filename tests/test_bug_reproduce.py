@@ -54,6 +54,26 @@ def test_journal_line():
         eq(outcome.on_done(c, 'B860', 'B860 fade\nreproduced: no', F('fixed')), '', 'no text match any more')
 
 
+def test_still_broken_reopens():
+    """F776: a device bug ends under Needs you; the person's 'still broken' brings it back as a task with their note."""
+    F = outcome.from_flags
+    got = []
+    outcome._plan_add = lambda argv: got.append(argv) or 'B861'
+    try:
+        with tempfile.TemporaryDirectory() as t:
+            c = Conf(Path(t))
+            said = outcome.on_done(c, 'B860', 'B860 fade', F('fixed', reproduced='no', skipped=['fade on the iPhone'],
+                                                              by=['device'], next='try it on the phone'))
+            has(said, 'Needs you', 'a device bug not reproduced stays under Needs you')
+            check(outcome.STILL_BROKEN in outcome.buttons('B860', outcome._read(c, 'B860')), 'it offers Still broken')
+            out = outcome.close(outcome.item_id('B860'), c, 'still broken: the eyes show on my phone')
+            has(out, 'back as B861', 'the reply reopens it')
+            has(got[0][1], 'Still broken after B860', 'the new task names the old one')
+            has(got[0][1], 'the eyes show on my phone', 'with the note')
+    finally:
+        outcome._plan_add = None
+
+
 def test_brief_text():
     has(brief.BUG_PROMPT, 'reproduce first', 'the B brief says reproduce first')
     has(brief.BUG_PROMPT, '--reproduced no', 'and names the flag')
@@ -62,4 +82,4 @@ def test_brief_text():
 
 
 if __name__ == '__main__':
-    sys.exit(report([test_flag_goes_to_needs_you, test_journal_line, test_brief_text]))
+    sys.exit(report([test_flag_goes_to_needs_you, test_journal_line, test_still_broken_reopens, test_brief_text]))

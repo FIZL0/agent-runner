@@ -65,7 +65,13 @@ def test_refusals():
     has(R('B1', reproduced='maybe'), r'yes\|no', 'a bad --reproduced')
     has(R('F1', reproduced='no'), r'bug \(B\) task', '--reproduced only on a B task')
     eq(R('B1', reproduced='no'), None, '--reproduced no on a B task')
-    eq(R('B1'), None, 'a B task without --reproduced is fine (no claim either way)')
+    has(R('B1'), 'is a bug task', 'F776: a B task without --reproduced is refused')
+    eq(R('B1', reproduced='obvious'), None, 'F776: --reproduced obvious on a plain code fix')
+    eq(outcome.refusal('B1', blocked=True), None, 'F776: a blocked B task needs no --reproduced')
+    check(outcome.still_broken('still broken, the menu does nothing') and outcome.still_broken('Still broken')
+          and not outcome.still_broken('Close, it is fine'), 'F776: a still-broken reply is read')
+    has(' '.join(outcome.still_argv('B1', {'files': ['a.py']}, 'still broken on the phone')),
+        "why B1's check missed", 'F776: the reopened task asks why the old check missed')
     has(R('F1', 'partial', filed='K9', known={'K1'}), 'no such task in the plan', 'a --filed id not in the plan')
     eq(R('F1', 'partial', filed='K1', known={'K1'}), None, 'a --filed id in the plan')
     from agent_runner import brief
