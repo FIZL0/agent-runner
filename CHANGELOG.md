@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a task tried this run that stopped shows why, a recommended next step and Retry on its Plan row; status lists them; `plan retry ID` queues one again with that note (F781)
 - Fixed: approving, changing or shelving a concept also clears the DECIDE the control session that filed it asked about it (issue #11) (F779)
 - Changed: [run] mode is a ladder of four: rapid, normal (the new default: done runs no tests, every merge runs test), careful, production (F754)
 - Fixed: a chat still starting in the Chats list can be deleted; its queued messages are not sent (B1109)
