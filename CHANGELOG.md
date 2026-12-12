@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: tasks tried this run that stopped show why, a recommended next step and a Retry button (plan retry ID); status lists them (F781)
 - Fixed: a concept's pick list shows its declared options (pick buttons or plan concept --options) by name, never the page's headings, and records the picked name (B1120)
 - Changed: the run page's state badge shows 'At cap', 'Stalled' or 'N/M working · K merging' instead of always 'Running' (F787)
 - Fixed: a tapped answer's note to a control chat is worded as background, so the chat no longer acts on it as an instruction (B1124)
