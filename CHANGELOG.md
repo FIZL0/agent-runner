@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: research tasks land quietly, or end on one findings page under Needs you when a person must pick (issue #16) (F783)
 - Changed: lane names in the scheduler and plan add become branch; --lane stays as a hidden alias of --branch (C90b)
 - Added: [run] full_gate_every: merge gates run only the picked suites, the whole gate every Nth merge and before a release (F769)
 - Added: a task whose session left its work uncommitted goes back in the pool up to [run] retries times (default 2), its brief starting from the leftover branch; after the last it is asked under Needs you (issue #12) (F780)
