@@ -38,12 +38,17 @@ function readText(list,id){
   const t=S.tasks[id], k='read:'+list+':'+id;
   return S.readTask!==list+':'+id?'':foldIn(k,t&&t.text?taskNote(t.text,k):t&&t.err?(t.old?oldRunHTML(t.err):`<div class="small v-bad">${esc(t.err)}</div>`):'<div class="small">Loading…</div>');
 }
+/* F767f: the merge queue in order, each entry's state, under a heading of how many gates run at once */
+function queueHTML(q){
+  const head=`<div class="mghead small" data-k="mq:head">${q.rows.length} in order · ${q.running} of ${q.gates||'?'} gates running</div>`;
+  return card(head+q.rows.map(r=>`<div class="srow" data-k="mq:${esc(r.id)}"><span class="row"><span class="who">${r.place}</span>${taskChip(r.id)}<span class="grow"><b class="ell">${esc(r.title||r.id)}</b><span class="status${r.state==='testing'?'':' calm'}" data-k="mqs:${esc(r.id)}" data-v="${esc(r.state)}">${r.state==='testing'?'<span class="livedot"></span>':''}${esc(r.words)}</span></span></span></div>`).join(''),'','data-k="mqueue"');
+}
 function statusHTML(){
-  const use=S.snap.usage||[], ms=mergeRows(S.snap), ws=slots().filter(s=>s.state!=='merging'), sec=(name,h)=>`<div class="sec">${name}<span class="ln"></span></div>${h}`;
+  const use=S.snap.usage||[], ms=mergeRows(S.snap), mq=S.snap.merge_queue||{rows:[]}, ws=slots().filter(s=>s.state!=='merging'), sec=(name,h)=>`<div class="sec">${name}<span class="ln"></span></div>${h}`;
   return `<div class="col">${ttydLine()}
     ${sec('Run',controlsCard())}
     ${sec('Working',ws.length?card(ws.map(slotRow).join(''),'','data-k="working"'):emptyCard('No agent is working.'))}
-    ${sec('Finishing up',ms.length?card(mergeGroups(ms).map(mergeGroupHTML).join(''),'','data-k="merging"'):emptyCard('Nothing is finishing up.'))}
+    ${(mq.rows||[]).length?sec('Merge queue',queueHTML(mq)):sec('Finishing up',ms.length?card(mergeGroups(ms).map(mergeGroupHTML).join(''),'','data-k="merging"'):emptyCard('Nothing is finishing up.'))}
     ${(S.snap.prs||[]).length?sec('Pull requests',card(S.snap.prs.map(prRow).join(''),'','data-k="prs"')):''}
     ${sec('Usage',use.length?card(use.map(u=>meterHTML({name:u.name,pct:u.pct,said:u.pct+'%'})).join(''),'','data-k="usage"'):emptyCard('No usage read yet.'))}</div>`;
 }
