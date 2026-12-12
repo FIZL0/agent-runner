@@ -114,6 +114,12 @@ check(chat_question.chat_needs(rows8) == [], "approving the concept the chat fil
 check(len(chat_question.chat_needs(other)) == 1, 'a chat that filed no concept keeps its question')
 own = [{**rows8[0], 'question': {**q8, 'options': [{'name': 'A with all 8 extras'}, {'name': 'B'}]}}]
 check(len(chat_question.chat_needs(own)) == 1, 'options of its own keep the card')
+# shelving or changing it settles its ids (as `plan shelve` does through `noting`): that settles the question too
+(pd / 'TODO.md').write_text("- [~] **F38** Build the option a person approves on concept K8's page: Bracket view\n",
+                            encoding='utf-8')
+chat_settled.settle(c, ['K8', 'F38'])
+check(chat_question.chat_needs(rows8) == [], "shelving the concept the chat filed drops the chat's DECIDE")
+check(chat_settled.named('[K8] which option should be built?') == {'K8'}, 'a DECIDE[K8] question names its item')
 P2.ensure = _ens
 
 sys.exit(1 if fails else 0)
