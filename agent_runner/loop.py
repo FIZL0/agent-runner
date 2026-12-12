@@ -148,6 +148,7 @@ def take_keys() -> None:
                     continue
                 was, SLOTS = SLOTS, n
                 share(SLOTS=SLOTS)
+                keep_slots(SLOTS)
                 log(f'slots: {SLOTS}' + (f' (slots past {SLOTS} close once their tasks end)' if n < was else ''))
                 continue
             if k == 's' and stopping():
@@ -187,6 +188,7 @@ def take_keys() -> None:
                     continue
                 SLOTS += 1 if k == '+' else -1
                 share(SLOTS=SLOTS)
+                keep_slots(SLOTS)
                 log(f'slots: {SLOTS}' + (f' (slot {SLOTS + 1} closes once its task ends)' if k == '-' else ''))
             elif k in ('z', 'x'):
                 want = 'suspend' if k == 'z' else 'shutdown'
@@ -198,6 +200,21 @@ def take_keys() -> None:
                 print(keys_help(), flush=True)
             else:
                 print(f'unknown key {k!r}\n{keys_help()}', flush=True)
+
+
+ONCE = [False]  # B1111: a `run once` keeps its slot count to itself
+
+
+def keep_slots(n: int) -> None:
+    """B1111: a slot count set on a run that is up is saved to runner.local.toml, so the next fresh run starts
+    with it too (and settings_live, reading it back, finds it already so)."""
+    if ONCE[0]:
+        return
+    from agent_runner import config_settings, state
+    try:
+        config_settings.save_local_setting(state.ROOT, 'run', 'slots', n)
+    except (OSError, ValueError) as e:
+        log(f'slots: {n} for this run only; not saved to runner.local.toml ({e})')
 
 
 def cli_keys() -> list[str]:
@@ -832,6 +849,7 @@ def run(argv: list[str], prog: str) -> int:
     if a.model:  # F125: another provider is refused here, not run as a claude model name; F443: a bare one is [models] provider's
         a.model = C.settle(a.model, 'run --model')
     once = a.slots == 'once'
+    ONCE[0] = once
     global POWER
     POWER = '' if once else 'shutdown' if a.shutdown else 'suspend' if a.suspend else ''
     try:
