@@ -73,7 +73,7 @@ VALUES: dict = {
     'run.untested': ['*.md', '!a.md'], 'run.docs_files': ['*.md'], 'run.findings': ['research/**'],
     'run.failures': r'^FAIL (\w+)', 'run.flaky': r'flaky: (\w+)', 'run.suspect': 'needs a human', 'run.not_attempt': '^spec {id}',
     'run.rules': 'RULES.md', 'run.prompt': 'prompt.md', 'run.prompt_extra': 'You are {tid}.', 'run.voice': 'voice.md',
-    'plan.glossary': 'WORDS.md', 'plan.lookup': ['plan/*.md'], 'plan.kinds': {'F': 'feature'},
+    'plan.glossary': 'WORDS.md', 'plan.setup_doc': 'docs/SETUP.md', 'plan.lookup': ['plan/*.md'], 'plan.kinds': {'F': 'feature'},
     'models.providers': {'acme': {'kind': 'openai', 'url': 'https://a.example', 'key_env': 'K'}},
 }
 for t, k in keys:
