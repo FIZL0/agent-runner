@@ -70,4 +70,48 @@ eq((lims[1].pool, lims[1].window, lims[1].left), ('Gemini Models', 'Five Hour Li
 eq(ag.held_until(lims, 'gemini').isoformat(), '2026-12-17T04:06:48+00:00', 'a used-up window holds until its reset')
 eq(ag.held_until(lims, 'claude'), None, 'a pool with some left holds nothing')
 
+
+def slot_runs_task():
+    """F775: a [models] role on antigravity runs a task's session in a slot through the fake agy, and a task whose
+    pool is at 0% is parked until the reset."""
+    import subprocess
+    from _check import git
+    from agent_runner import loop as LOOP, slots as SLOTS, state as RS
+    from agent_runner.config import Config, cli_model, parse_model
+    repo = tmp / 'repo'
+    repo.mkdir()
+    git(repo, 'init', '-q', '-b', 'main')
+    (repo / '.gitignore').write_text('.runner/\nrunner.toml\n', encoding='utf-8')
+    (repo / 'plan').mkdir()
+    (repo / 'plan' / 'TODO.md').write_text('# TODO\n\n- [ ] **F1** write a.txt | files: a.txt\n', encoding='utf-8')
+    git(repo, 'add', '.')
+    git(repo, 'commit', '-qm', 'start')
+    (repo / 'runner.toml').write_text('[run]\n\n[models]\ncode = "antigravity:opus"\nkinds = { F = "antigravity:opus" }\n', encoding='utf-8')
+    RS.init(repo)
+    RS.share(C=Config(repo))
+    eq(parse_model('antigravity:opus'), ('antigravity', 'opus'), 'a role may name antigravity')
+    m = SLOTS.task_model('F1', 'opus', '')
+    eq(m, 'antigravity:opus', 'the task settles on antigravity')
+    check(cli_model(m) and SLOTS.backend_for(m) is SLOTS.AGY, 'its session runs on the agy backend')
+    wt = SLOTS.worktree(1, 'main')
+    argv = SLOTS.agent_argv('do task F1', 'sid-1', m, 90, 'slot1', cwd=wt)
+    eq(argv[0], str(agy), 'the slot starts agy')
+    p = subprocess.run(argv, cwd=str(wt), capture_output=True, text=True, timeout=60)
+    eq(p.returncode, 0, 'agy ran the task to its end')
+    check(ag.read_stream(p.stdout.splitlines()).ok, 'its session ended in SUCCESS', p.stdout)
+    a = (wt / 'args.json').read_text()
+    check('do task F1' in a and 'gemini-4-hydrogen-high' in a, 'agy got the brief and the mapped model', a)
+    ag._usage_seen[:] = [0.0, []]
+    check(LOOP.park_agy('F1', '', 'opus'), 'a used-up Gemini pool parks the task')
+    eq(ag.parked_tasks(), {'F1'}, 'it is picked over until the reset')
+    from datetime import datetime as D, timezone as Z
+    ag.PARKED['F1'] = D(2000, 1, 1, tzinfo=Z.utc)
+    eq(ag.parked_tasks(), set(), 'a passed reset frees it')
+    (repo / 'runner.toml').write_text('[run]\n\n[models]\ncode = "antigravity:gpt-5"\nkinds = { F = "antigravity:gpt-5" }\n', encoding='utf-8')
+    RS.share(C=Config(repo))
+    check(not LOOP.park_agy('F1', '', 'opus'), 'a pool with some left starts it')
+
+
+slot_runs_task()
+
 raise SystemExit(report([]))

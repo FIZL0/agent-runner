@@ -745,6 +745,22 @@ SESSION_ENV = ('CLAUDECODE', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_SESSION_I
                'CLAUDE_CODE_CHILD_NOTES_DIR', 'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN')
 
 
+def park_agy(tid: str, branch: str, model: str) -> bool:
+    """F775: True, its claim released, when `tid` would start on Antigravity while that model's `agy usage` pool
+    has a window at 0%: the task is parked (picked over) until the window resets, logged once."""
+    from agent_runner import antigravity as AG
+    from agent_runner.config import cli_model
+    from agent_runner.slots import task_model
+    m = task_model(tid, model, branch)
+    if not cli_model(m) or not (until := AG.parked_until(m)):
+        return False
+    plansync.release(C, tid)
+    if tid not in AG.PARKED:
+        log(f'{tid}: Antigravity usage for {AG.model_id(m)} is used up; parked until {until.isoformat()}')
+    AG.PARKED[tid] = until
+    return True
+
+
 def lane_pick(running: dict, tried: set, branch: str, claim: bool = False):
     """F732a: when the main queue gives nothing, the next task of each lane's queue (as `branch`'s plan lists
     them), picked with the lane's own branch (`sched.pick(..., 'lane/NAME')`). A lane with no branch yet is made
@@ -1286,6 +1302,8 @@ class Run:
             return
         self.stall_said.discard('before_start')
         passed, no_api = claude_use.passed_over(self, own, held)
+        from agent_runner import antigravity as AG  # F775: tasks parked until agy's used-up pool resets
+        passed = passed | AG.parked_tasks()
         task = pick(running, self.tried | passed | no_api | skip, self.branch, claim=True) or (None if skip else file_split.no_task(self, held and not own))  # F200b
         if not task and not skip:  # F732a: then each lane's queue, on its own branch
             task = lane_pick(running, self.tried | passed | no_api, self.branch, claim=True)
@@ -1296,6 +1314,8 @@ class Run:
                 (t := pick(running, self.tried, self.branch)) and t[0] in passed:
             self.say_cap(w, t[0] if own else '')  # F142: only the cap holds it: no provider in the chain is free for it
         if task:
+            if park_agy(task[0], self.branch, self.model):  # F775: agy's pool for it is at 0% until its reset
+                return
             if unlogged(task[0], self.branch, self.model):  # F106e: its provider has no login: Needs you
                 plansync.release(C, task[0])
                 self.tried.add(task[0])  # the next pick takes another; an unblock or retry_held puts it back
