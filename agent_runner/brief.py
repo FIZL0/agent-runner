@@ -214,6 +214,12 @@ def brief_missing(prompt: str, tid: str, slot: int | None = None) -> bool:
     return gone
 
 
+def _leftover_line(tid: str) -> str:
+    """F780: where an earlier session's uncommitted work was saved (leftover/<tid>), for the brief to start from."""
+    from agent_runner.leftover_retry import brief_line
+    return brief_line(tid)
+
+
 def prompt_for(tid: str, n: int, slots: int, cwd: Path, branch: str, model: str = '') -> str:
     """The first turn of a task's session: `[run] prompt` (a file) if set, else PROMPT, filled in.
 
@@ -253,7 +259,7 @@ def prompt_for(tid: str, n: int, slots: int, cwd: Path, branch: str, model: str 
         others=OTHERS if slots > 1 else '',
         earlier=(f'An earlier attempt that did not land is on wip/{tid} (or the newest wip/{tid}-N; `git log {branch}..wip/{tid}`, '
                  f'and the ledger line in {r["notes"]}/ledger.md says why). Read it before starting over.\n'
-                 if wip else ''),
+                 if wip else '') + _leftover_line(tid),
         rules=rules_text(r['rules'], cwd),
         test=(f'Before its commit, `done` runs `{r["done_test"]}`, and it must pass.' +
               (f' The test gate, `{r["test"]}`, is for the merge.' if r['test'] else '')
