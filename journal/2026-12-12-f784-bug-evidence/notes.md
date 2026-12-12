@@ -41,3 +41,7 @@ Cherry-picked wip/F784-2's two work commits onto main (dropped its old done comm
 Review: reverted the LOOKUP_NAMES/NO_BANG shortening in guide_text.py (no longer needed after B1123; control and brief suites pass without it).
 
 **Not verified**: the evidence check is a wording heuristic (a line with a failure word and "main/before/old code"); a task with no journal entry is not refused; the named target device is not checked. Deliberate, noted for a follow-up.
+
+## Fourth attempt
+wip/F784-3 failed only on a CHANGELOG merge conflict. Merged it onto main, took main's CHANGELOG and plan files (done writes them). Suites bug_evidence, control, done, brief, plan, guide_control pass.
+**Not verified**: the whole gate (left to the merge); a live bug task on another project.
