@@ -251,7 +251,7 @@ DEFAULTS: dict = {
         'before_start': '',     # a command that must succeed before a session starts; the slot waits on it
         'not_attempt': '',      # a regex on a finished branch's first commit subject ({id}): such a session
                                 # (a spec phase, say) is not the run's one attempt at the task
-        'retries': 2,           # F780: a session that ended with its work left uncommitted (saved on leftover/<ID>
+        'retries': 2,           # a session that ended with its work left uncommitted (saved on leftover/<ID>
                                 # or wip/<ID>) puts its task back in the pool this many times, the next brief
                                 # starting from that branch; after the last it is blocked under Needs you
         'fix_merges': True,     # give a conflict the join cannot do to a one-shot agent session

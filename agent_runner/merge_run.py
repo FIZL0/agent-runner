@@ -322,9 +322,11 @@ def queue_land(tid: str, branch: str) -> str | None:
     from agent_runner import merge as M
     sha = M.git('rev-parse', M.fixed(tid)).stdout.strip()
     base = M.git('rev-parse', branch).stdout.strip()
+    M.pitch.landing([tid], base, sha)  # B1115: as batch_land: [run] approve holds it in a pitch (nothing when off)
     with M.freeze.held():
         with M.LANDING:
             why = M.land(tid, branch, sha)
+        M.pitch.landed(sha, not why)
         if not why:
             M.LANDED[tid] = (base, M.git('rev-parse', branch).stdout.strip())
             M.keep_landed()

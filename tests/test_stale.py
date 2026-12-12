@@ -17,7 +17,7 @@ from agent_runner import stale as S  # noqa: E402
 
 FILES = {
     '.gitignore': '.runner/\n',
-    'runner.toml': '[run]\nremote = false\nreview = false\ntest = "python3 gate.py"\n[git]\npush = false\n',
+    'runner.toml': '[run]\nmode = "careful"\nremote = false\nreview = false\ntest = "python3 gate.py"\n[git]\npush = false\n',
     'gate.py': 'open(".runner/gate-ran", "a").write("x")\n',
     'src/tile_sheet.py': 'print("a tile sheet with some lines")\nX = 1\nY = 2\nZ = 3\n',
     'src/app.py': 'import os\nHOME = os.environ.get("APP_HOME_DIR")\n',

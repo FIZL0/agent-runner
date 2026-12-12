@@ -134,12 +134,15 @@ class GatePool:
             p = subprocess.Popen(cmd, shell=True, cwd=str(g.dir), stdout=subprocess.PIPE,
                                  stderr=subprocess.STDOUT, text=True, start_new_session=True)
             g.proc = p
+        _listed(p, True)  # B1115: a stop, from another process too, ends this gate (freeze.RECORD)
         try:
             out, _ = p.communicate(timeout=self.timeout)
         except subprocess.TimeoutExpired:
             _kill(p)
             out, _ = p.communicate()
             return None, (out or '') + '\n(gate timed out)'
+        finally:
+            _listed(p, False)
         return p.returncode, out or ''
 
     def _run(self, g: _Gate, entry: str) -> None:
@@ -208,6 +211,18 @@ class GatePool:
             out = list(self.results.values())
             self.results.clear()
             return out
+
+
+def _listed(p: subprocess.Popen, on: bool) -> None:
+    """B1115: list a gate's process with the run's others (freeze.PROCS, written to freeze.RECORD), or take it off:
+    `stop` ends what is listed there, and a pool gate is in a session of its own that a stop would miss."""
+    from . import freeze
+    with freeze.CV:
+        if on:
+            freeze.PROCS[p.pid] = p
+        else:
+            freeze.PROCS.pop(p.pid, None)
+        freeze._record()
 
 
 def _kill(p: subprocess.Popen) -> None:
