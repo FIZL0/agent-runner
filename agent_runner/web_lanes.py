@@ -38,7 +38,7 @@ def lane_rows(now: float | None = None) -> list[dict]:
     try:
         rows = rows_for(S.ROOT, S.default_branch())
     except Exception:  # noqa: BLE001 - costs the notices, not the snapshot
-        rows = []
+        return []  # not cached: the next snapshot reads again
     _CACHE.update(at=now, rows=rows)
     return rows
 
