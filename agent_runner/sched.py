@@ -11,7 +11,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from typing import NamedTuple
 
-from agent_runner import branch_queue as lanes, plan_split
+from agent_runner import branch_queue as bq, plan_split
 from agent_runner import no_commits, plan as P, plansync, pr, pr_rows, row_hold, shared_tools, stack
 from agent_runner.state import (alarm, C, commit_plan, edited, FETCHED, git, log, MERGE, note, plan_rel, plan_text,
     queued, ROOT, SLOTS_DIR)
@@ -19,10 +19,10 @@ from agent_runner.state import EV_LEFT
 from agent_runner import state as _state
 
 
-def lane_plan_text(branch: str) -> list[str]:
-    """B1106: the plan picking reads for `branch`. A lane's queue lives in the main plan: a lane branch made
+def branch_plan_text(branch: str) -> list[str]:
+    """B1106: the plan picking reads for `branch`. A branch queue lives in the main plan: a lane/NAME branch made
     earlier lacks tasks added to the main plan since, so a run on lane/NAME reads the main branch's plan."""
-    if lanes.name_of(branch):
+    if bq.name_of(branch):
         try:
             branch = _state.default_branch()
         except SystemExit:
@@ -30,7 +30,7 @@ def lane_plan_text(branch: str) -> list[str]:
     return _state.plan_text(branch)
 
 
-plan_text = lane_plan_text  # noqa: F811  (B1106: every pick below reads the lane queue from the main plan)
+plan_text = branch_plan_text  # noqa: F811  (B1106: every pick below reads the branch queue from the main plan)
 
 
 # --- a wrong [run] agent (B764c) -------------------------------------------------
@@ -258,7 +258,7 @@ def claimed_elsewhere(cls: dict, todo: list) -> list[tuple]:
     return out
 
 
-SETTLED = [0.0]  # F732: when `lanes.settle` last looked; once a minute at most
+SETTLED = [0.0]  # F732: when `bq.settle` last looked; once a minute at most
 
 
 def pick(running: dict, tried: set, branch: str, claim: bool = False, why: dict | None = None):
@@ -274,12 +274,12 @@ def pick(running: dict, tried: set, branch: str, claim: bool = False, why: dict 
     if why is not None:
         why.update(explain(running, tried, branch))
         return None
-    if claim and not lanes.name_of(branch) and time.time() - SETTLED[0] > 60:  # F732: a merged lane's tasks are done
+    if claim and not bq.name_of(branch) and time.time() - SETTLED[0] > 60:  # F732: a merged branch's tasks are done
         SETTLED[0] = time.time()
         try:
-            lanes.settle(branch)
+            bq.settle(branch)
         except Exception as e:  # noqa: BLE001 - a git or plan hiccup ticks nothing this pick
-            log(f'lanes: could not tick the tasks of merged lane/NAME branches: {e}')
+            log(f'branches: could not tick the tasks of merged lane/NAME branches: {e}')
     h = held(running, branch)
     if claim:
         for tid in parked_now(tried, h):
@@ -313,7 +313,7 @@ class Held(NamedTuple):
     waits: dict = {}  # F168: {task that gave up its slot: (its tool, since when)}, longest first
     high: frozenset = frozenset()  # F438: open tasks tagged `(follow-up, high)`
     unchecked: dict = {}  # F415: {open bug task: the CONFIRM task under Needs you whose files it meets}
-    off_lane: dict = {}  # F732: {open task: its lane ('' for main)} for those whose queue is not this branch's
+    off_branch: dict = {}  # F732: {open task: its branch ('' for main)} for those whose queue is not this branch's
 
 
 def held(running: dict, branch: str) -> Held:
@@ -351,17 +351,17 @@ def held(running: dict, branch: str) -> Held:
                 **({'prs': n, 'on': pr_rows.started()} if todo and (n := pr_rows.full()) else {}),
                 high=high_tasks(branch) if todo else frozenset(),
                 unchecked=unchecked_holds(plan_text(branch), todo, shared) if todo else {},
-                splits=split_holds(branch) if todo else {}, off_lane=off_lane(branch) if todo else {},
+                splits=split_holds(branch) if todo else {}, off_branch=off_branch(branch) if todo else {},
                 **tool_fields(todo, live, branch))
 
 
-def off_lane(branch: str) -> dict[str, str]:
-    """F732 (concept K51): {open task: its lane ('' for the main queue)} for each task in another queue than
+def off_branch(branch: str) -> dict[str, str]:
+    """F732 (concept K51): {open task: its branch ('' for the main queue)} for each task in another queue than
     `branch`'s: a run on the main branch picks no lane task, and one on `lane/<name>` picks only that lane's."""
-    here = lanes.name_of(branch)
+    here = bq.name_of(branch)
     ls = plan_text(branch)
-    return {tid: lane for _, box, tid, _, i in P.iter_tasks(ls)
-            if box == ' ' and (lane := lanes.branch_of(ls[i])) != here}
+    return {tid: br for _, box, tid, _, i in P.iter_tasks(ls)
+            if box == ' ' and (br := bq.branch_of(ls[i])) != here}
 
 
 def goal_paused() -> set[str]:
@@ -494,8 +494,8 @@ def holds(t: tuple, tried: set, h: Held) -> tuple[str, tuple | None] | None:
         return 'busy', None
     if tid in h.holding:  # F429: before what would put it under Needs you
         return 'held', None
-    if tid in h.off_lane:  # F732: it waits in its own lane's queue
-        return 'lane', None
+    if tid in h.off_branch:  # F732: it waits in its own branch's queue
+        return 'branch', None
     if len(h.parked.get(tid, [])) >= PARK_LIMIT:  # B32: failed its merge that often; a person decides
         return 'parked', None
     if tid in h.no_commits:  # B774: its runs end with no commits; a person decides
@@ -636,8 +636,8 @@ def explain(running: dict, tried: set, branch: str) -> dict[str, tuple[str, str]
                         'taken by hand (`take`)' if tid in taken() else '')
         elif kind == 'parked':
             why[tid] = (f'parked {len(h.parked[tid])} times, needs a person', ', '.join(sorted(h.parked[tid])))
-        elif kind == 'lane':
-            why[tid] = (f'for branch lane/{h.off_lane[tid]}' if h.off_lane[tid] else 'for the main branch',
+        elif kind == 'branch':
+            why[tid] = (f'for branch lane/{h.off_branch[tid]}' if h.off_branch[tid] else 'for the main branch',
                         'a run on that branch picks it')
         elif kind == 'no commits':
             why[tid] = (f'ended {no_commits.LIMIT} times with no commits, needs a person', '')

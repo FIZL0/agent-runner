@@ -204,8 +204,8 @@ def test_view(tmp: Path) -> None:
     eq(o['asked'], ['task/F1', 'task/F9', 'task/F8'], 'the text of a task, not of an idle slot')
 
 
-def test_held_lane() -> None:
-    """B908: tasks kept back by a held lane name their blocker, not 'can start now'."""
+def test_held_branch() -> None:
+    """B908: tasks kept back by a held branch name their blocker, not 'can start now'."""
     from agent_runner import status as R
     ls = ['## Open', '', '- [ ] **B514b** stalled', '- [ ] **B517** waits | after: B514b',
           '- [ ] **F1** one', '- [ ] **F2** two', '- [ ] **F3** three']
@@ -219,4 +219,4 @@ def test_held_lane() -> None:
 
 if __name__ == '__main__':
     raise SystemExit(report([in_tmp(test_merge_rows), in_tmp(test_stage), test_logic, in_tmp(test_view),
-                             test_held_lane]))
+                             test_held_branch]))
