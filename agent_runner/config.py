@@ -459,7 +459,7 @@ def parse_model(value: str, providers: dict[str, dict] | None = None, local: boo
     head, at, login = head.partition('@')  # F504: 'claude@work:opus' pins claude's login 'work'
     if at and (head != 'claude' or not login or not login.replace('-', 'a').replace('_', 'a').isalnum()):
         raise SystemExit(f'agent-runner: {where} = {value!r}: only claude has logins to pin, as claude@<login>:<model>')
-    if head not in PROVIDERS and head not in providers:
+    if head not in PROVIDERS and head not in CLI_PROVIDERS and head not in providers:  # F775: agy too
         raise SystemExit(f'agent-runner: {where} = {value!r}: unknown provider {head!r}; use one of '
                          f'{", ".join([*PROVIDERS, *providers])}, or define it in [models.providers.{head}]')
     if not rest:
@@ -531,6 +531,13 @@ def on_provider(value: str, provider: str = 'claude', tiers: dict[str, dict[str,
     if provider == 'claude' or ':' in value:
         return value
     return f'{provider}:{(tiers or {}).get(provider, {}).get(value, value)}'
+
+
+def cli_model(value: str) -> bool:
+    """F775: `value` is a settled model whose provider is an agent CLI of its own (CLI_PROVIDERS), run in a slot
+    by that CLI ('antigravity:<model>'), not by the harness loop."""
+    head, sep, _ = (value or '').partition(':')
+    return bool(sep) and head in CLI_PROVIDERS
 
 
 def harness_model(value: str, providers: dict | None = None) -> bool:
@@ -1174,10 +1181,10 @@ class Config:
         `[models] sizes` (F470, `size`: the task's `size:` field), else its kind's in
         `[models.kinds]` (the id's letters: 'P17a' is P), else `[models] code`."""
         if own:  # F106a: 'claude:<model>' runs as the bare name; F106c: another provider's as '<provider>:<model>'
-            if own.partition(':')[0] not in (*PROVIDERS, *self.providers):
+            if own.partition(':')[0] not in (*PROVIDERS, *CLI_PROVIDERS, *self.providers):
                 own = on_provider(own, self.model_provider, self.tiers)  # F443: a bare name is the provider's
             provider, model = parse_model(own, self.providers, True, 'model') \
-                if own.partition(':')[0] in (*PROVIDERS, *self.providers) else ('claude', own)
+                if own.partition(':')[0] in (*PROVIDERS, *CLI_PROVIDERS, *self.providers) else ('claude', own)
             return model if provider == 'claude' else f'{provider}:{model}'
         if size and (by_size := self.sizes.get(size)):
             return by_size

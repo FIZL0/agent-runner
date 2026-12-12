@@ -138,3 +138,39 @@ def held_until(limits: list[Limit], pool: str = '') -> datetime | None:
             continue
         out = t if out is None or t > out else out
     return out
+
+
+# F775: a slot parks a task on agy while its model's pool has a used-up window, until that window resets
+USAGE_EVERY = 300  # seconds between `agy usage` reads while a run is up
+_usage_seen: list = [0.0, []]  # [when read (time.time), the limits read]
+PARKED: dict[str, datetime] = {}  # task id -> the reset its start waits for
+
+
+def pool_of(model: str) -> str:
+    """The `agy usage` pool a model draws on: Gemini's, or the one Claude and GPT models share."""
+    mid = model_id(model).lower()
+    return 'gemini' if 'gemini' in mid else 'gpt' if 'gpt' in mid else 'claude'
+
+
+def parked_until(model: str, now: float | None = None) -> datetime | None:
+    """When a session on `model` may start again: a used-up window's reset in its pool, else None (the usage
+    read at most every USAGE_EVERY s)."""
+    import time
+    now = time.time() if now is None else now
+    if now - _usage_seen[0] >= USAGE_EVERY:
+        _usage_seen[:] = [now, usage()]
+    return held_until(_usage_seen[1], pool_of(model))
+
+
+def parked_tasks(now: datetime | None = None) -> set[str]:
+    """The tasks parked on a reset still ahead; a passed reset frees its task."""
+    from datetime import timezone
+    now = now or datetime.now(timezone.utc)
+    for tid in [t for t, until in PARKED.items() if until <= now]:
+        PARKED.pop(tid)
+    return set(PARKED)
+
+
+def argv(prompt: str, model: str) -> list[str]:
+    """A slot's session: agy in print mode with the brief as its prompt; it exits when the task's session ends."""
+    return command(prompt, model)

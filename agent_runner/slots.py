@@ -327,6 +327,25 @@ class Harness(Claude):
 
 
 HARNESS = Harness()
+
+
+class Agy(Harness):
+    """F775: the Antigravity CLI (`agy`, agent_runner/antigravity.py) for a session on 'antigravity:<model>': an
+    agent loop of its own, run in print mode in the slot's terminal; it exits when its work ends. It keeps no
+    transcript the runner reads and cannot resume a session by id: a resume starts it again on the brief."""
+
+    def flags(self, sid, model, idle, resume, once, artifact=False):
+        return ['--model', model]
+
+    def argv(self, prompt, pf, sid, flags):
+        from agent_runner import antigravity
+        return antigravity.argv(pf.read_text(encoding='utf-8') if pf.exists() else prompt, flags[1])
+
+    def find_transcript(self, sid):
+        return None
+
+
+AGY = Agy()
 BACKENDS = {'claude': Claude()}
 
 
@@ -344,6 +363,9 @@ def on_harness(model: str) -> bool:
 
 def backend_for(model: str) -> Claude:
     """The backend a session on `model` runs on: the harness loop for another provider's, else `backend()`."""
+    from agent_runner.config import cli_model
+    if cli_model(model):  # F775
+        return AGY
     return HARNESS if on_harness(model) else backend()
 
 
@@ -549,7 +571,7 @@ def agent_cmd(prompt: str, sid: str, model: str, idle: int, name: str, resume: b
     pf.write_text(prompt, encoding='utf-8')
     b = backend_for(model)  # F106c: the harness loop has no Remote Control
     return b.cmd(prompt, pf, sid, agent_flags(sid, model, idle, resume, artifact=concept_at(cwd)) +
-                 ([] if b is HARNESS or stream_engine() else remote_flags(name, cwd)))
+                 ([] if isinstance(b, Harness) or stream_engine() else remote_flags(name, cwd)))
 
 
 def agent_argv(prompt: str, sid: str, model: str, idle: int, name: str, resume: bool = False,
@@ -560,7 +582,7 @@ def agent_argv(prompt: str, sid: str, model: str, idle: int, name: str, resume: 
     pf.write_text(prompt, encoding='utf-8')
     b = backend_for(model)  # F106c: the harness loop has no Remote Control
     return b.argv(prompt, pf, sid, agent_flags(sid, model, idle, resume, once, concept_at(cwd)) +  # F106b: nor a stream session
-                  ([] if once or b is HARNESS or stream_engine() else remote_flags(name, cwd)))
+                  ([] if once or isinstance(b, Harness) or stream_engine() else remote_flags(name, cwd)))
 
 
 SLOTS = 1  # how many slots this run has; `cmd_run` sets it, for {slots} in `[run] slot_env`
@@ -1036,7 +1058,7 @@ class HiddenMux:
         envd = env_vars(env)
         # F106b: a headless session gets its brief (or resume message) as the first stream-json message
         stream = {'stream': True, 'brief': prompt, 'sid': sid, 'events': str(stream_file(sid))} \
-            if stream_engine() and backend_for(model) is not HARNESS else {}
+            if stream_engine() and not isinstance(backend_for(model), Harness) else {}
         job.write_text(json.dumps({'argv': agent_argv(prompt, sid, model, idle, f'slot{n}', resume, cwd=cwd), 'cwd': str(cwd),
                                    'env': envd, 'marker': str(marker), 'log': str(logfile), **stream}), encoding='utf-8')
         shim = [*runner_cmd(), 'run', '--slot-shim', str(job)]
