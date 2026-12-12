@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: with the merge queue on, a release is cut from main, enters the queue with the full gate and holds no other merge; auto releases are always cut (F767e)
 - Changed: merges no longer wait for a busy release, a red main, another conflict fix or a due restart ([run] merge_queue, on by default; false keeps the old waits for one release); a merge queue driver tests several finished tasks at once and lands them in order (F767d)
 - Fixed: on a phone, opening a diff on the approval page no longer widens the whole page (T82)
 - Fixed: checked at 390px that the Tasks chip leads a busy session's chip row (B1080) (T94)
