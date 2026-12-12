@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a [models] role can name antigravity:<model>; its tasks run in slots through agy and wait while its usage pool is used up (F775)
 - Fixed: the stall check counts a tool whose output keeps growing as working, even with flat CPU (T100)
 - Changed: lane names in the scheduler and plan add become branch; --lane stays as a hidden alias of --branch (C90b)
 - Added: [run] full_gate_every: merge gates run only the picked suites, the whole gate every Nth merge and before a release (F769)
