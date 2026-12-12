@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: concept pages filed or updated with --file keep their SVG, srcset and CSS pictures, and missing ones are warned about (B1119)
 - Changed: the run page's state badge shows 'At cap', 'Stalled' or 'N/M working · K merging' instead of always 'Running' (F787)
 - Fixed: a tapped answer's note to a control chat is worded as background, so the chat no longer acts on it as an instruction (B1124)
 - Fixed: the whole test gate passes on the shared branch again (control brief size, settings words, gate stop, approve on the merge queue, fixtures) (B1115)
