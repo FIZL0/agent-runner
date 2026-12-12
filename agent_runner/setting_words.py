@@ -38,7 +38,7 @@ _OLD_HOME = {'speed': DEVICE, 'landing': EVERYONE, 'models': EVERYONE, 'chats': 
 _GROUP_OF: dict[str, str] = {k: g for g, ks in (
     ('basics', 'run.slots run.approve run.review models.control'),
     ('pace', 'run.usage_limits run.weekly_max run.session_max run.task_tokens run.task_usd run.task_size run.combine_tasks'),
-    ('checks', 'run.mode run.review_min_lines models.review run.full_every_hours'),
+    ('checks', 'run.mode run.review_min_lines models.review run.full_every_hours run.full_gate_every'),
     ('shipping', 'run.approve_wait run.approve_batch run.approve_diff_lines git.push_merge git.no_push git.pr git.pr_reviewer '
                  'git.pr_queue git.pr_max run.releases run.auto_release git.land_edited git.master_branch'),
     ('models', 'models.provider models.sizes models.code models.fix models.fallback models.docs models.feed '
@@ -72,6 +72,7 @@ HINTS: dict[str, str] = {
     'run.review_min_lines': 'Small changes go unreviewed',
     'models.review': 'A cheaper one finds less',
     'run.full_every_hours': 'After quick tests, test everything',
+    'run.full_gate_every': 'Other merges test only changes',
     'run.approve_wait': 'Groups related work together',
     'run.approve_batch': 'Ask sooner at this many',
     'run.approve_diff_lines': 'Diff shown on Review',
@@ -213,6 +214,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'run.batch_max': ('merge', 'Merge together at most', 'Finished tasks tested as one group, at most this many. 1: one at a time. 0: no limit.'),
     'run.max_unmerged': ('merge', 'Slow down past', 'With more finished tasks than this waiting to merge, slots are left free. 0: never.'),
     'run.full_every_hours': ('merge', 'Whole test every', 'Hours after which the whole test runs again, when a shorter one is used. 0: never.'),
+    'run.full_gate_every': ('merge', 'Whole test every N merges', 'One merge in this many runs the whole test; the others only the tests the change picks. 0: the whole test every time.'),
     'run.fix_merges': ('merge', 'Fix merge conflicts', 'A session resolves a conflict. Off: it waits for you.'),
     'run.fix_ahead_max': ('merge', 'Conflicts fixed at once', 'How many are fixed beside other merges. 0: one at a time, while merges wait.'),
     'run.repair_merges': ('merge', 'Repair failed merges', 'A merge that fails its test gets one session to repair it. Off: it goes back at once.'),

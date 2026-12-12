@@ -26,7 +26,8 @@ def make(tmp: Path) -> tuple[Path, dict, Path, Path]:
         f'import os, sys\nopen({str(docs_ran)!r}, "a").write("ran\\n")\n'
         'sys.exit(3 if os.path.exists("docs/BAD.md") else 0)\n', encoding='utf-8')
     (root / 'a.py').write_text('# a\n', encoding='utf-8')
-    (root / 'runner.toml').write_text('[run]\nremote = false\nreview = false\ntest = "python3 gate.py"\n'
+    # B1115: careful mode, as normal (the default since F754) gives `done` no test of its own
+    (root / 'runner.toml').write_text('[run]\nmode = "careful"\nremote = false\nreview = false\ntest = "python3 gate.py"\n'
                                       'docs_check = "python3 check_docs.py"\n', encoding='utf-8')
     (root / '.gitignore').write_text('.runner/\n', encoding='utf-8')
     git(root, 'add', '-A')

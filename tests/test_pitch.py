@@ -44,7 +44,8 @@ def make(tmp: Path, name: str, extra: str = 'approve = true\n') -> tuple[Path, P
     for _, f, _ in TASKS.values():
         (repo / f).parent.mkdir(exist_ok=True)
         (repo / f).write_text('top\n\n\n\n\nend\n', encoding='utf-8')
-    (repo / 'runner.toml').write_text('[run]\ntest = "true"\nmin_free_gb = 0\nremote = false\n'
+    # B1115: the batch merge: approve's remote catch-up and undo are not yet on the merge queue (B1118)
+    (repo / 'runner.toml').write_text('[run]\ntest = "true"\nmin_free_gb = 0\nremote = false\nmerge_queue = false\n'
                                       f'fix_merges = false\n{extra}',
                                       encoding='utf-8')
     (repo / '.gitignore').write_text('.runner/\nrunner.local.toml\n', encoding='utf-8')
