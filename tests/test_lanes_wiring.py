@@ -1,9 +1,9 @@
-"""F732: lanes wired in: the scheduler's queues by lane, merge's lane target, `plan add --lane`."""
+"""F732: branches wired in: the scheduler queues by branch, merge target, `plan add --lane`."""
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from agent_runner import branch_queue as lanes, plan as P, sched as S, state  # noqa: E402
+from agent_runner import branch_queue as bq, plan as P, sched as S, state  # noqa: E402
 
 fails = 0
 
@@ -22,24 +22,24 @@ PLAN = ['# Plan', '', '## Now', '',
         '- [ ] **B5** gamma | lane: gamma']
 S.plan_text = state.plan_text = lambda branch: PLAN
 
-eq(S.off_lane('main'), {'F2': 'beta', 'B5': 'gamma'}, 'a run on main holds every lane task')
-eq(S.off_lane('lane/beta'), {'F1': '', 'B5': 'gamma'}, 'a run on a lane picks only that lane')
-h = S.Held([], [], set(), set(), set(), {}, set(), off_lane={'F2': 'beta'})
-eq(S.holds(('F2', '', set(), set()), set(), h), ('lane', None), 'holds names the lane')
+eq(S.off_branch('main'), {'F2': 'beta', 'B5': 'gamma'}, 'a run on main holds every lane task')
+eq(S.off_branch('lane/beta'), {'F1': '', 'B5': 'gamma'}, 'a run on a lane picks only that lane')
+h = S.Held([], [], set(), set(), set(), {}, set(), off_branch={'F2': 'beta'})
+eq(S.holds(('F2', '', set(), set()), set(), h), ('branch', None), 'holds names the branch')
 
 made = []
-lanes.names = lambda root: ['beta']
-lanes.create = lambda root, name, start: made.append((name, start)) or 'lane/' + name
-eq(lanes.landing('F2', 'main'), 'lane/beta', 'a lane task lands on its lane')
-eq(lanes.landing('F1', 'main'), 'main', 'a main task lands on main')
-eq((lanes.landing('B5', 'main'), made), ('lane/gamma', [('gamma', 'main')]), 'a missing lane is made from main first')
+bq.names = lambda root: ['beta']
+bq.create = lambda root, name, start: made.append((name, start)) or 'lane/' + name
+eq(bq.landing('F2', 'main'), 'lane/beta', 'a lane task lands on its lane')
+eq(bq.landing('F1', 'main'), 'main', 'a main task lands on main')
+eq((bq.landing('B5', 'main'), made), ('lane/gamma', [('gamma', 'main')]), 'a missing lane is made from main first')
 
-eq(P.lane_flag(['x', '--lane', 'beta', '--files', 'a']), (['x', '--files', 'a'], 'beta'), '--lane NAME is read')
-eq(P.lane_flag(['x', '--lane=beta']), (['x'], 'beta'), '--lane=NAME is read')
-eq(P.lane_flag(['x']), (['x'], None), 'no --lane')
-eq(P.lane_flag(['x', '--branch', 'lane/beta']), (['x'], 'beta'), '--branch lane/NAME is read')
-eq(P.lane_flag(['x', '--branch=beta']), (['x'], 'beta'), '--branch=NAME is read')
-eq(P.lane_flag(['x', '--lane', 'Bad']), (['x'], ''), 'a bad lane name is refused')
+eq(P.branch_flag(['x', '--lane', 'beta', '--files', 'a']), (['x', '--files', 'a'], 'beta'), '--lane NAME is read')
+eq(P.branch_flag(['x', '--lane=beta']), (['x'], 'beta'), '--lane=NAME is read')
+eq(P.branch_flag(['x']), (['x'], None), 'no --lane')
+eq(P.branch_flag(['x', '--branch', 'lane/beta']), (['x'], 'beta'), '--branch lane/NAME is read')
+eq(P.branch_flag(['x', '--branch=beta']), (['x'], 'beta'), '--branch=NAME is read')
+eq(P.branch_flag(['x', '--lane', 'Bad']), (['x'], ''), 'a bad lane name is refused')
 
 # landed on a lane branch: blocked on the main plan, naming the branch; ticked once that branch merges into main
 import subprocess as sp  # noqa: E402
@@ -61,20 +61,20 @@ with tempfile.TemporaryDirectory() as d:
     state.commit_plan = lambda msg, *rels: not g('commit', '-qam', msg).returncode
     state.git = lambda *a, cwd=None, **kw: gitops.git(*a, cwd=cwd or root, **kw)
     state.plan_text = lambda branch: todo.read_text(encoding='utf-8').splitlines()
-    eq(lanes.landed('F2', 'main', None), None, 'a landing on main changes nothing here')
+    eq(bq.landed('F2', 'main', None), None, 'a landing on main changes nothing here')
     eq('[ ] **F2**' in todo.read_text(encoding='utf-8'), True, 'still open')
-    eq(lanes.landed('F2', 'lane/beta', 'conflict'), 'conflict', 'a failed landing changes nothing')
-    lanes.landed('F2', 'lane/beta', None)
+    eq(bq.landed('F2', 'lane/beta', 'conflict'), 'conflict', 'a failed landing changes nothing')
+    bq.landed('F2', 'lane/beta', None)
     text = todo.read_text(encoding='utf-8')
     eq(('[~] **F2**' in text, 'landed on branch lane/beta, waits for that branch to merge' in text), (True, True),
        'landed on a lane: blocked on the main plan, naming the branch')
-    eq(lanes.waiting(text.splitlines()), {'F2': 'lane/beta'}, 'waiting reads it back')
+    eq(bq.waiting(text.splitlines()), {'F2': 'lane/beta'}, 'waiting reads it back')
     g('checkout', '-q', 'lane/beta')
     (root / 'b.py').write_text('x = 1\n', encoding='utf-8')
     g('add', 'b.py'), g('commit', '-qm', 'beta work'), g('checkout', '-q', 'main')
-    eq(lanes.settle('main'), [], 'the lane branch not merged yet: nothing ticked')
+    eq(bq.settle('main'), [], 'the lane branch not merged yet: nothing ticked')
     g('merge', '-q', '--no-edit', 'lane/beta')
-    eq(lanes.settle('main'), ['F2'], 'merged into main: ticked')
+    eq(bq.settle('main'), ['F2'], 'merged into main: ticked')
     eq('**F2**' in todo.read_text(encoding='utf-8'), False, 'off the open list')
 
     # F731e: the same branch in a linked repo is asked to land there too
@@ -98,8 +98,8 @@ MAIN = ['# Plan', '', '## Now', '', '- [ ] **F2** beta work | lane: beta', '- [ 
 OLD = ['# Plan', '', '## Now', '', '- [ ] **F2** beta work | lane: beta']
 state.plan_text = lambda branch: MAIN if branch == 'main' else OLD
 state.default_branch = lambda: 'main'
-S.plan_text = getattr(S, 'lane_plan_text', lambda branch: state.plan_text(branch))  # before B1106: the branch's own plan
+S.plan_text = getattr(S, 'branch_plan_text', lambda branch: state.plan_text(branch))  # before B1106: the branch's own plan
 eq('F9' in S.open_tasks('lane/beta'), True, 'a task added to the main plan after the lane branch was made is picked there')
-eq(S.off_lane('lane/beta'), {}, 'its queue is the main plan\'s lane tasks')
+eq(S.off_branch('lane/beta'), {}, 'its queue is the main plan\'s lane tasks')
 
 sys.exit(1 if fails else 0)

@@ -266,7 +266,7 @@ def test_stop_ends_own_b144():
 
 
 def test_stall_acted_b907():
-    print('B907: a lane head stalled past the limit is ended, logged, and blocked once reaped')
+    print('B907: a branch head stalled past the limit is ended, logged, and blocked once reaped')
     said: list = []
     run = new_run()
     run.procs[1], run.running[1] = (111, 'sid1', 0), ('B514b', '', set(), set())
