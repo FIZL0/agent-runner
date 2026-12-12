@@ -70,6 +70,7 @@ class QueueRun:
                  ref: Callable[[str], str] | None = None):
         self.repo, self.branch, self.log = Path(repo), branch, log
         self.queue = MQ.MergeQueue()
+        self.since_full = 0  # merges tested since the last whole gate (F769)
         self.repair, self.urgent = repair, urgent
         self._land = land or self._merge_in
         self._gate_cmd = gate_cmd
@@ -112,6 +113,15 @@ class QueueRun:
         suites, full = test_map.pick(d, changed)
         if release_entry(tid):  # F767e: a release always runs the full gate
             suites, full = test_map.suites(d), True
+        else:
+            from agent_runner.state import C
+            try:
+                every = int(C.run['full_gate_every'])
+            except (KeyError, TypeError, ValueError):
+                every = test_map.FULL_GATE_EVERY
+            if not full and test_map.full_gate_due(self.since_full, every):
+                suites, full = test_map.suites(d), True
+        self.since_full = 0 if full else self.since_full + 1
         return self._gate_cmd(tid, d, suites, full)
 
     def _start(self) -> None:
