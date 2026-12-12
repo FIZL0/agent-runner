@@ -151,6 +151,7 @@ function planWords(q,sessions,queue){
   if(q.state==='held')return "Held: a run won't start it";  // F429
   if(q.state==='parked')return "On hold: a run won't start it";  // B118: never 'Ready'; F669: plainer words
   if(q.state==='done'||q.state==='dropped'||q.state==='open')return q.state.charAt(0).toUpperCase()+q.state.slice(1);  // F212: a search hit
+  if(q.tried)return 'Stopped this run: '+q.tried.why;  // F781: why it stopped; its row opens to the next step and Retry
   if(q.sched_wait)return q.sched_wait.charAt(0).toUpperCase()+q.sched_wait.slice(1);  // B994: the scheduler's own reason (touched files too)
   const by=sameFilesHolder(q,queue);if(by)return `Waits for ${by} (same files)`;  // B974
   if(q.pri==='high')return 'High priority: goes ahead of normal tasks, as soon as a slot is free';  // F438
