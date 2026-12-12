@@ -312,12 +312,12 @@ def test_file_misses(tmp: Path):
     check('1 of 1' in text and 'extra.py (1)' in text, 'the rate line names the miss', text)
 
 
-def test_red_main(tmp: Path):
-    print('B1003: main red on a lint error: a merge is held, not parked; one critical fix is filed; it lands after')
+def test_red_main(tmp: Path, queue: bool = False):
+    print(f'B1003 (B1125 merge_queue={queue}): main red on a lint error: a merge is held, not parked; one critical fix is filed; it lands after')
     import threading
     import time
     from agent_runner import red_main as RM
-    repo = tmp / 'red'
+    repo = tmp / ('red-q' if queue else 'red')
     repo.mkdir()
     git(repo, 'init', '-q', '-b', 'main')
     (repo / 'plan').mkdir()
@@ -328,7 +328,7 @@ def test_red_main(tmp: Path):
     (repo / 'bad.rs').write_text('fn unused() {}\n', encoding='utf-8')
     (repo / 'runner.toml').write_text('[run]\ntest = "sh lint.sh"\nmin_free_gb = 0\nremote = false\n'
                                       'repair_merges = false\nfix_merges = false\nbatch_max = 1\n'
-                                      'merge_queue = false\n', encoding='utf-8')  # F767d: the old path's hold
+                                      f'merge_queue = {"true" if queue else "false"}\n', encoding='utf-8')
     (repo / '.gitignore').write_text('.runner/\n', encoding='utf-8')
     git(repo, 'add', '-A')
     git(repo, 'commit', '-qm', 'start, with main red')
@@ -364,6 +364,7 @@ def test_red_main(tmp: Path):
         check(not git(repo, 'branch', '--list', 'wip/B1'), 'B1 was never parked on wip/B1')
     finally:
         RM.POLL = poll
+        RM.HELD.pop('B1', None)
         restore()
 
 
@@ -499,7 +500,7 @@ def main() -> int:
         return report([lambda: test_build(repo), lambda: test_test(repo), lambda: test_land(repo),
                        lambda: test_release_holds(repo), lambda: test_foreign_folder(repo, Path(tmp)),
                        lambda: test_gated_moves(Path(tmp)), lambda: test_file_misses(Path(tmp)),
-                       lambda: test_red_main(Path(tmp)), lambda: test_edits_held(Path(tmp)),
+                       lambda: test_red_main(Path(tmp)), lambda: test_red_main(Path(tmp), queue=True), lambda: test_edits_held(Path(tmp)),
                        lambda: test_research_queues(Path(tmp)), lambda: test_gate_hang(repo)])
 
 

@@ -67,7 +67,8 @@ class QueueRun:
                  repair: Callable[[str, str], bool] | None = None,
                  land: Callable[[str], str | None] | None = None,
                  urgent: Callable[[str], bool] = lambda t: False, can_start=None, log=print,
-                 ref: Callable[[str], str] | None = None):
+                 ref: Callable[[str], str] | None = None,
+                 red: Callable[[str, str], str] | None = None, fix_open: Callable[[str], bool] | None = None):
         self.repo, self.branch, self.log = Path(repo), branch, log
         self.queue = MQ.MergeQueue()
         self.since_full = 0  # merges tested since the last whole gate (F769)
@@ -82,6 +83,8 @@ class QueueRun:
         self.results: dict[str, str | None] = {}  # entry -> None (landed) or why it is out for good
         self.lock = threading.RLock()
         self.ref = ref or (lambda t: f'task/{t}')
+        self.red, self.fix_open = red, fix_open  # B1125: main's own failure holds an entry, no repair
+        self.held: dict[str, str] = {}  # entry -> the critical fix of main it waits for
         kw = {'can_start': can_start} if can_start else {}
         self.pool = GP.GatePool(root or self.repo.parent / 'gates', self._cmd, size=size, repo=self.repo,
                                 prepare=self._prepare, **kw)
@@ -153,12 +156,18 @@ class QueueRun:
             if not self.queue.failed(r.entry, base):
                 continue  # a stale gate's result
             self.out[r.entry] = r.output
-            last = r.output.strip().splitlines()[-1:]
-            self.why[r.entry] = 'its gate failed' + (f': {last[0].strip()[:200]}' if last else '')
-            self.log(f'{r.entry}: its gate failed; out of the queue for a repair, the others go on')
             for e in self.queue.entries:  # restacked behind it: their old gates are worthless
                 if e.state == MQ.PENDING and e.task in self.pool.running():
                     self.pool.cancel(e.task)
+            fix = self.red(r.entry, r.output) if self.red else ''
+            if fix and fix != r.entry:
+                self.held[r.entry] = fix
+                self.log(f'{r.entry}: its gate fails the same way on {self.branch} alone; held (no repair, no try '
+                         f'counted) until {fix} fixes {self.branch}')
+                continue
+            last = r.output.strip().splitlines()[-1:]
+            self.why[r.entry] = 'its gate failed' + (f': {last[0].strip()[:200]}' if last else '')
+            self.log(f'{r.entry}: its gate failed; out of the queue for a repair, the others go on')
             self._repair(r.entry)
 
     def _merge_in(self, tid: str) -> str | None:
@@ -205,8 +214,18 @@ class QueueRun:
                 self.queue.evicted.remove(tid)
             self.results[tid] = why
 
+    def _release_held(self) -> None:
+        """B1125: entries held for a red main go back in the queue once their fix is no longer open."""
+        for tid, fix in list(self.held.items()):
+            if self.fix_open and self.fix_open(fix):
+                continue
+            self.held.pop(tid)
+            self.queue.requeue(tid, urgent=self.urgent(tid))
+            self.log(f'{tid}: {fix} is no longer open; back in the queue')
+
     def tick(self) -> None:
         with self.lock:
+            self._release_held()
             self._collect()
             self._do_land()
             self._start()
@@ -261,7 +280,7 @@ def _drive(branch: str, q: QueueRun) -> None:
             q.tick()
         except Exception as e:  # noqa: BLE001 - one bad tick never stops the queue
             q.log(f'the merge queue of {branch}: a tick failed: {e!r}')
-        idle = idle + 1 if q.empty() and not q.pool.running() and not q.queue.evicted else 0
+        idle = idle + 1 if q.empty() and not q.pool.running() and not q.queue.evicted and not q.held else 0
         time.sleep(TICK)
 
 
@@ -310,11 +329,36 @@ def tries(tid: str, branch: str) -> str | None:
 def queue_for(branch: str) -> QueueRun:
     """The run's QueueRun for `branch`: gates under `[run] home`/gates, landing by `land.land` into LANDED, a
     failed gate or land to a repair session in a thread of its own that requeues the repaired branch."""
-    from agent_runner import merge as M, state
+    from agent_runner import merge as M, red_main as RM, state
     q = QueueRun(M.ROOT, branch, run_gate_cmd, root=Path(state.SLOTS_DIR) / 'gates',
                  land=lambda t: queue_land(t, branch), urgent=lambda t: M.critical(t, branch),
-                 log=lambda s: M.log(s), ref=M.fixed, repair=lambda t, why: queue_repair(q, t, branch))
+                 log=lambda s: M.log(s), ref=M.fixed, repair=lambda t, why: queue_repair(q, t, branch),
+                 red=lambda t, out: queue_red(t, branch, out),
+                 fix_open=lambda f: RM.open_fix(branch) == f)
     return q
+
+
+def queue_red(tid: str, branch: str, out: str) -> str:
+    """B1125: when `branch` alone fails its gate with every failing line `tid`'s gate had, the critical fix for
+    main (filed once, first in the queue as critical) that `tid` is held for; else ''."""
+    from agent_runner import merge as M, red_main as RM, state
+    try:
+        mine = RM.fail_lines(out)
+        if not mine or not M.C.run['test']:
+            return ''
+        d = GP.ensure_worktree(M.ROOT, Path(state.SLOTS_DIR) / 'red-main')
+        base = M.git('rev-parse', branch).stdout.strip()
+        head = M.git('rev-parse', 'HEAD', cwd=d).stdout.strip()
+        rc, theirs = RM.base_run(d, base, head, {})
+        if not rc or not mine <= theirs:
+            return ''
+        fix = RM.file_fix(base, out)
+        if fix and fix != tid:
+            RM.HELD[tid] = fix
+        return fix if fix != tid else ''
+    except Exception as e:  # noqa: BLE001 - never stop the queue: the entry goes to a repair as before
+        M.log(f'{tid}: could not check {branch} alone: {e!r}')
+        return ''
 
 
 def queue_land(tid: str, branch: str) -> str | None:
