@@ -26,7 +26,7 @@ TODO = """# TODO
 - [ ] **F2** a feature | files: a.py
 - [ ] **V1** Release
 """
-TOML = '[run]\ntest = "true"\nremote = false\nmin_free_gb = 0\n'
+TOML = '[run]\ntest = "true"\nremote = false\nmin_free_gb = 0\nmerge_queue = false\n'  # F767e: the old path
 
 
 def pick() -> str | None:

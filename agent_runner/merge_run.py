@@ -30,6 +30,12 @@ def on() -> bool:
     return v is not False and str(v).lower() not in ('false', '0', 'no', 'off')
 
 
+def release_entry(tid: str) -> bool:
+    """F767e: is queue entry `tid` a release (kind V)?"""
+    from agent_runner import plan as P
+    return P.release(tid)
+
+
 def restart_wait() -> float:
     try:
         from agent_runner.state import C
@@ -96,6 +102,8 @@ class QueueRun:
     def _cmd(self, tid: str, d: Path) -> str:
         changed = _git(self.repo, 'diff', '--name-only', f'{self.branch}...task/{tid}').stdout.split()
         suites, full = test_map.pick(d, changed)
+        if release_entry(tid):  # F767e: a release always runs the full gate
+            suites, full = test_map.suites(d), True
         return self._gate_cmd(tid, d, suites, full)
 
     def _start(self) -> None:

@@ -31,7 +31,7 @@ TODO = """# TODO
 
 - [ ] **T8** (follow-up, later) some day
 """
-TOML = '[run]\ntest = "true"\nremote = false\nmin_free_gb = 0\nauto_release = { every = 3, idle = true }\n'
+TOML = '[run]\ntest = "true"\nremote = false\nmin_free_gb = 0\nmerge_queue = false\nauto_release = { every = 3, idle = true }\n'  # F767e: the old path
 
 
 def lines() -> list[str]:

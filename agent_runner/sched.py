@@ -504,7 +504,7 @@ def holds(t: tuple, tried: set, h: Held) -> tuple[str, tuple | None] | None:
         return 'split', None
     if tid in h.unchecked and tid not in h.critical and tid not in h.high:  # F415
         return 'unchecked', h.unchecked[tid]
-    if P.release(tid) and MERGE.locked():  # F99: a merge under way lands first, so the release starts from it
+    if P.release(tid) and MERGE.locked() and not release_queued():  # F99 (old merge path only): the merge lands first
         return 'merging', None
     return holds_after_merge(t, tried, h)
 
@@ -779,13 +779,21 @@ def mark_ready_releases(h: Held, tried: set, turn: str) -> None:
     marks each release that waits on the merge under way alone, so the merges waiting behind it hold for it; every
     other release is unmarked, so one held, dropped or blocked holds nothing."""
     RELEASE_READY.clear()
-    if not MERGE.locked():
+    if not MERGE.locked() or release_queued():  # F767e: in the merge queue a release holds no merge
         return
     now = time.monotonic()
     for t in h.todo:
         if P.release(t[0]) and not (turn and t[0] not in h.critical) and \
                 (holds(t, tried, h) or ('',))[0] == 'merging' and holds_after_merge(t, tried, h) is None:
             RELEASE_READY[t[0]] = now
+
+
+def release_queued() -> bool:
+    """F767e: the merge queue runs the merges ([run] merge_queue): a release is cut from the shared branch as it
+    stands, enters the queue as an ordinary entry (with the full gate) and holds no other merge; what lands
+    meanwhile goes in the next release."""
+    from agent_runner import merge_run  # here: keeps sched's imports as they were
+    return merge_run.on()
 
 
 def ready_release(branch: str = '') -> str:
