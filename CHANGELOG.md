@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: on a phone, opening a diff on the approval page no longer widens the whole page (T82)
 - Fixed: checked at 390px that the Tasks chip leads a busy session's chip row (B1080) (T94)
 - Fixed: checked on a real Needs you card that Why it waits opens expanded (F751) (T91)
 - Changed: Status shows tasks merging together as one framed group saying Merging, and a task waiting on it says Waits for the merge above (F766)
