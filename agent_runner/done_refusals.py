@@ -141,7 +141,7 @@ def _evidence_refusal(a, c=None) -> str | None:
     try:
         if c is not None and c.journal:
             from agent_runner.done_writeup import journal_entry
-            journal = journal_entry(c, a.id) or None  # no entry written: nothing to read
+            journal = journal_entry(c, a.id) or None  # no entry written (or not notes.md): nothing to read
     except Exception:  # noqa: BLE001 - no config: no journal to read
         journal = None
     return bug_evidence.refusal(a.id, getattr(a, 'reproduced', None), getattr(a, 'by', None) or [], journal, _prog(),

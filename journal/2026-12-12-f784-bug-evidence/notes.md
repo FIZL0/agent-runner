@@ -29,3 +29,9 @@ test_brief_asks, test_feed, test_bug_evidence, test_brief pass. test_runner (18 
 test_settings (2 FAILs) fail the same on main in a detached worktree: not mine.
 
 **Not verified**: a live bug task on another project (only unit tests); the whole gate (left to the merge).
+
+Review fixes: "obvious" now needs a why after it (":", "because", a dash, then words); "wrong" alone no longer
+counts as a failing-before line. Tried refusing a bug task whose repo keeps a journal but has no entry: it broke
+test_done_docs fixtures, and journal_entry reads only notes.md (some journals use README.md), so it would refuse
+honest tasks; kept "no entry: not checked" (`--reproduced no` is still refused without a by-hand check).
+Kept back some cut wording within the cap ("project", "before you ask"). test_done_docs: 5 FAILs, same as main.
