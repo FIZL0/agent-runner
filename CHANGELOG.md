@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: tasks that edit files outside the repo record a general recipe in the setup doc ([plan] setup_doc); done --outside-repo checks it (F782)
 - Changed: checked the live run page serves the merge group view (T104)
 - Fixed: concept pages filed or updated with --file keep their SVG, srcset and CSS pictures, and missing ones are warned about (B1119)
 - Fixed: checked by screenshot that a starting chat row shows its delete button (T105)
