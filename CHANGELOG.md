@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: T96 hosts scan checked over real ssh against omarchy-desktop (T96)
 ## 0.126.0 (2026-12-12)
 
 - Fixed: T97 checked that the run reads GitHub issues again after B1104 (T97)
