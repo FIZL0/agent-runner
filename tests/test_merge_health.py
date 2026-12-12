@@ -136,5 +136,10 @@ def run() -> None:
     got = MH.remote_logs('h', ['/r/a', '/r/b'], lambda h, s: '@@@ /r/a\n=== x\n@@@ /r/b\n')
     eq('remote logs: split by marker, empty ones left out', got, {'/r/a': '=== x'})
 
+    plan = ('- [ ] **T1** other\n- [~] **R33** (follow-up, low) Merge health: answer which recommended change to queue '
+            '(the run filed this) | files: plan/merge-health.md BLOCKED: DECIDE: x\n')
+    eq('open item: an open Merge health item is found (T103)', MH.open_item(plan), 'R33')
+    eq('open item: a ticked one is not', MH.open_item(plan.replace('[~]', '[x]')), '')
+
 
 sys.exit(report([run]))
