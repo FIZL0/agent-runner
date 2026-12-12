@@ -88,6 +88,10 @@ it (kept, not dropped); a running one is told to stop at a clean point, commit a
 as wip/<ID> (one already in its test gate lands). Give the person the link. Later, a note "landed in the old style
 while the restyle waits: ID" on the restyle: add that task to the page and publish it again. Their OK on the
 restyle (`{cmd} plan approve <its id>`) reopens every held task with the style noted.
+
+Research findings (F783): a research task that landed ready with `journal/<ID>/findings.html` but no published
+link (its slot could not publish): publish it with `{cmd} publish-page <that file> --id <ID>` and give the person
+its link beside the task's {needs} item.
 """,
     'needs': """\
 # Answering what needs the person
