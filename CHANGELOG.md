@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: with the merge queue on, a release is cut from main, enters the queue with the full gate and holds no other merge; auto releases are always cut (F767e)
 - Changed: finished tasks merge through the merge queue: gates in the gate pool on the picked tests, landing in queue order, a failed gate to a repair that requeues (F767d1)
 - Fixed: the git fence lets a slot write its own task journal in the plan's journal folder (B1112)
 - Fixed: the stall check no longer ends a session whose tool is busy (using CPU) past 65 min; [run] stall is a setting again (B1096)

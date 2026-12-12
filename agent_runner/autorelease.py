@@ -122,6 +122,13 @@ def waiting_releases(branch: str, ls: list[str]) -> set[str]:
             and not section.startswith(P.SKIPPED)} - ready - busy - row_hold.held_ids(ls) - release_moves.moved_ids(ls)
 
 
+def release_cut_now() -> bool:
+    """F767e: the merge queue runs the merges: every auto release is cut from the shared branch as it stands
+    (`plan add V --now`), so it waits on no open task; what lands meanwhile goes in the next release."""
+    from agent_runner import merge_run
+    return merge_run.on()
+
+
 def auto_release(branch: str, idle: bool = False, merging: bool = False) -> str:
     """Queue a release that starts at once when `every` tasks have landed since the last release (F195a): an open one
     queued the old way (`P.waiting_default`) is made that release. Or, with `idle` (the run just went idle), one as
@@ -175,7 +182,9 @@ def auto_release(branch: str, idle: bool = False, merging: bool = False) -> str:
                 git('status', '--porcelain', '--', S.plan_rel('')).stdout.strip():
             AUTO_RELEASE_SEEN[0] = None
             return ''
-        if cut:
+        if not cut and release_cut_now():  # F767e: in the merge queue an idle release is cut too, waiting on nothing
+            tid = P.cut_release(todo=S.ROOT / rel)
+        elif cut:
             from agent_runner.status import read_events
             queued = {e.get('id') for e in read_events() if e['kind'] == EV_AUTO_RELEASE} if waits else ()
             tid = P.cut_release(P.waiting_default(ls, waits, queued), todo=S.ROOT / rel)
