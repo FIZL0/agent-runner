@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: verified the GitHub issue watcher files issues again (B1104) (T99)
 - Fixed: T97 checked that the run reads GitHub issues again after B1104 (T97)
 - Fixed: checked by screenshot that outcome cards render a long report (B1086) (T88)
 - Added: control and task briefs look up unknown hosts and projects (ACCESS.md, ssh config, hosts) and try ssh before saying they cannot (F777)
