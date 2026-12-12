@@ -42,6 +42,23 @@ def step(tid: str, lines: list[str]) -> str:
     return ''
 
 
+AFTER = re.compile(r'(\S+): finished; it lands after (.+?), on whose merge')
+
+
+def batch_of(tid: str, lines: list[str]) -> tuple[str, list[str]]:
+    """F766: the merge `tid` rides in now and the tasks it waits on: (the batch's leading task or '', the ids its own
+    merge waits for), from the run log since `tid` last left its slot."""
+    lead, after = '', []
+    for line in reversed(lines):
+        if re.match(rf'slot \S+: {re.escape(tid)}(?![\w-])', line):
+            break
+        if not lead and (m := RIDES.match(line)) and (m[1] == tid or tid in m[2].split(', ')):
+            lead = m[1]
+        if not after and (m := AFTER.match(line)) and m[1] == tid:
+            after = m[2].split(', ')
+    return lead, after
+
+
 def live_gates() -> list[dict]:
     """The merge gates running now, and the fix or repair session (`kind`), from their records. Never `merge.gate_runs`, which removes a record it cannot
     read: here it may be one the run is just writing."""
@@ -88,8 +105,12 @@ def rows(st: dict, titles: dict[str, str], bridge, links=None) -> list[dict]:
         LINKS.pop(t, None)
     lines = log_lines() if ids else []
     gates = live_gates() if ids else []
-    return [{'id': t, 'title': titles.get(t, ''), 'step': step(t, lines) or stage(t, gates),
-             'link': '' if links is not None else link_of(t, bridge)} for t in ids]
+    out = []
+    for t in ids:
+        lead, after = batch_of(t, lines)
+        out.append({'id': t, 'title': titles.get(t, ''), 'step': step(t, lines) or stage(t, gates),
+                    'link': '' if links is not None else link_of(t, bridge), 'batch': lead, 'after': after})
+    return out
 
 
 SLOT_GATES = 'slot-gates'  # B852: <notes>/slot-gates/<task>.json while a slot's `done` waits for or runs its gate

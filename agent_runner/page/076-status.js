@@ -20,10 +20,15 @@ function idleBody(s){
   const c=controlOf('slot_remove'), n=+S.snap.slots||0, last='s'+n;
   return `<div class="small">${esc(idleWhy(S.snap,mergeRows(S.snap).map(m=>m.id)))}</div>${c&&n>1?`${s.name!==last&&sessionOf(last)&&sessionOf(last).task?`<div class="small">Removing one takes ${esc(last)}, which finishes its task first.</div>`:''}<div class="btns"><button class="btn${ctlBusy('slot_remove')?' busy':''}" data-ctl="slot_remove">Remove a slot</button></div>`:''}`;
 }
-function mergeRow(m){
+/* F766: a batch merge as one framed group, its tasks saying Merging; the tasks that wait on it after the frame */
+function mergeGroupHTML(g){
+  if(g.rows.length<2)return mergeRow(g.rows[0]);
+  return `<div class="mgroup" data-k="mgroup:${esc(g.rows[0].batch)}"><div class="mghead small">Merging together · one gate run · ${g.rows.length} tasks</div>${g.rows.map(m=>mergeRow(m,'Merging')).join('')}</div>${g.waiters.map(m=>mergeRow(m,'Waits for the merge above')).join('')}`;
+}
+function mergeRow(m,word){
   const list='merging', open=taskIsOpen(list,m.id), k='merge:'+m.id;
   const go=m.slot?`<button class="btn" data-thread="${esc(m.slot)}">Open session</button>`:m.link?`<a class="btn" href="${esc(m.link)}" target="_blank" rel="noopener">Open session ${I.ext}</a>`:'';
-  return `<div class="srow" data-k="${esc(k)}"><button class="fold" data-task="${esc(m.id)}" data-list="${list}" aria-expanded="${open}">${taskChip(m.id)}<span class="grow"><b class="ell">${esc(m.title||m.id)}</b><span class="status"><span class="livedot"></span>Finishing up</span></span><span class="chev">${I.chev}</span></button>${open?foldIn(k,`<div class="quote" data-k="${esc(k)}:step" data-v="${esc(m.step||'')}">${esc(m.step||'Not merged yet')}</div><div class="btns">${go}${readBtn(list,m.id)}${chatBtn(m)}</div>${readText(list,m.id)}`):''}</div>`;
+  return `<div class="srow" data-k="${esc(k)}"><button class="fold" data-task="${esc(m.id)}" data-list="${list}" aria-expanded="${open}">${taskChip(m.id)}<span class="grow"><b class="ell">${esc(m.title||m.id)}</b>${word?`<span class="status calm">${word==='Merging'?'<span class="livedot"></span>':''}${esc(word)}</span>`:'<span class="status"><span class="livedot"></span>Finishing up</span>'}</span><span class="chev">${I.chev}</span></button>${open?foldIn(k,`<div class="quote" data-k="${esc(k)}:step" data-v="${esc(m.step||'')}">${esc(m.step||'Not merged yet')}</div><div class="btns">${go}${readBtn(list,m.id)}${chatBtn(m)}</div>${readText(list,m.id)}`):''}</div>`;
 }
 /* F420: PR mode's open pull requests: each row a link to GitHub */
 const prRow=r=>`<a class="srow prlink" data-k="pr:${r.number}" href="${esc(r.url)}" target="_blank" rel="noopener"><span class="row">${taskChip(r.ids[0])}<span class="grow"><b class="ell">${esc(r.title)}</b><span class="status" data-k="prs:${r.number}" data-v="${esc(r.state)}">#${r.number} · ${esc(r.state)}</span></span>${I.ext}</span></a>`;
@@ -38,7 +43,7 @@ function statusHTML(){
   return `<div class="col">${ttydLine()}
     ${sec('Run',controlsCard())}
     ${sec('Working',ws.length?card(ws.map(slotRow).join(''),'','data-k="working"'):emptyCard('No agent is working.'))}
-    ${sec('Finishing up',ms.length?card(ms.map(mergeRow).join(''),'','data-k="merging"'):emptyCard('Nothing is finishing up.'))}
+    ${sec('Finishing up',ms.length?card(mergeGroups(ms).map(mergeGroupHTML).join(''),'','data-k="merging"'):emptyCard('Nothing is finishing up.'))}
     ${(S.snap.prs||[]).length?sec('Pull requests',card(S.snap.prs.map(prRow).join(''),'','data-k="prs"')):''}
     ${sec('Usage',use.length?card(use.map(u=>meterHTML({name:u.name,pct:u.pct,said:u.pct+'%'})).join(''),'','data-k="usage"'):emptyCard('No usage read yet.'))}</div>`;
 }
