@@ -1421,6 +1421,8 @@ def add(prefix: str, text: str, where: str | None = None, ref: str | None = None
         raise SystemExit(f'{PROG}: --pri must be one of {" | ".join(PRI)}, not {pri!r}')
     todo, done = ensure(todo, done)
     text = one_line(text)
+    from agent_runner import bug_evidence  # F784: a repeat of a ticked bug names it
+    text = bug_evidence.linked(prefix, text, done)
     tid = next_id(prefix, [todo, done, *_other_checkouts(todo, done)], reserved(todo))
     reserve(todo, tid)
     ls = list(lines(todo))

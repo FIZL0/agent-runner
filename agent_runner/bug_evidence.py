@@ -1,0 +1,86 @@
+"""F784: a bug (B) task proves its fix with evidence, not a claim.
+
+- `--reproduced yes` needs the journal to show a check that failed before the fix (on the main branch, the old code);
+- `--reproduced obvious` needs the journal to say why it is an obvious code fix;
+- `--reproduced no` needs a by-hand check (`--skipped-check ... --by person|device`) that stays under Needs you until
+  the person confirms; with none, the task is not ticked: it blocks with "couldn't reproduce";
+- `plan add B "... still broken ..."` links the ticked task it repeats and asks why that task's check missed it.
+A repo that keeps no journal is not checked for journal lines.
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+_FAIL = re.compile(r'\b(fail\w*|red|broken|reproduc\w*|before)\b', re.I)
+_WHERE = re.compile(r'\b(main|before|old code|unfixed|without the fix|pre-?fix)\b', re.I)
+_OBVIOUS = re.compile(r'\bobvious\b', re.I)
+_ID = re.compile(r'\b([A-Z]\d+[a-z]?)\b')
+
+
+def is_bug(tid: str) -> bool:
+    return bool(re.match(r'B\d', tid or ''))
+
+
+def failed_before(journal: str) -> bool:
+    """A journal line shows a check failing before the fix: a failure word and where (main, before, the old code)."""
+    return any(_FAIL.search(l) and _WHERE.search(l) and re.search(r'fail|reproduc|red\b', l, re.I)
+               for l in (journal or '').splitlines())
+
+
+def says_obvious(journal: str) -> bool:
+    return bool(_OBVIOUS.search(journal or ''))
+
+
+def refusal(tid: str, reproduced: str | None, by=(), journal: str | None = None, prog: str = 'done',
+            blocked: bool = False) -> str | None:
+    """Why `done` refuses a bug task's evidence, or None. `journal` the task's journal text (None: no journal kept)."""
+    if blocked or not is_bug(tid) or reproduced is None:
+        return None
+    if reproduced == 'no' and not any(b in ('person', 'device') for b in by or ()):
+        return (f"{prog}: {tid} couldn't reproduce the bug and leaves no check by hand, so it is not ticked. Block "
+                f'instead: {prog} {tid} "<msg>" --blocked "DECIDE: Couldn\'t reproduce <the bug>; what do I miss '
+                f'(device, settings, steps)?", or, when only the person\'s device shows it, --skipped-check "<what to '
+                f'try and see>" --by device. Nothing ticked.')
+    if journal is None:
+        return None
+    if reproduced == 'yes' and not failed_before(journal):
+        return (f'{prog}: {tid} says --reproduced yes but its journal shows no check failing before the fix. Write '
+                f'the line in the journal (e.g. "fails on main: <the check> <what it showed>"), then run done again. '
+                f'Nothing ticked.')
+    if reproduced == 'obvious' and not says_obvious(journal):
+        return (f'{prog}: {tid} says --reproduced obvious: write in the journal why it is an obvious code fix '
+                f'("obvious: <the wrong line and why>"), then run done again. Nothing ticked.')
+    return None
+
+
+def _ticked(done) -> dict[str, str]:
+    try:
+        text = Path(done).read_text(encoding='utf-8')
+    except (OSError, TypeError):
+        return {}
+    return {m.group(1): m.group(2) for m in re.finditer(r'^- \[x\] \*\*([A-Z]\d+[a-z]?)\*\*\s*(.*)$', text, re.M)}
+
+
+def _words(s: str) -> set[str]:
+    return {w for w in re.findall(r'[a-z]{4,}', s.lower())} - {'still', 'again', 'broken', 'after', 'fixed', 'when',
+                                                                    'with', 'that', 'this', 'does', 'from', 'task'}
+
+
+def linked(prefix: str, text: str, done) -> str:
+    """A bug report that repeats a ticked task ('still', 'again', "didn't fix") names that task and asks why its
+    check missed the bug; other text comes back as it is."""
+    from agent_runner import outcome
+    if prefix != 'B' or not (outcome.still_broken(text) or re.search(r'\bstill\b', text, re.I)) \
+            or 'check missed' in text:
+        return text
+    ticked = _ticked(done)
+    old = next((i for i in _ID.findall(text) if i in ticked), None)
+    if old is None:
+        mine = _words(text)
+        best = max(ticked.items(), key=lambda kv: len(mine & _words(kv[1])), default=None)
+        if best and len(mine & _words(best[1])) >= 2:
+            old = best[0]
+    if old is None:
+        return text
+    return f"{text} (still broken after {old}: first say why {old}'s check missed it)"
