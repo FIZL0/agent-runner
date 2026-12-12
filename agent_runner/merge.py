@@ -19,7 +19,7 @@ import uuid
 from pathlib import Path
 from contextlib import ExitStack
 
-from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, branch_queue as lanes, lessons_ask, pause_hold, pitch, plan as P, plan_concepts, plan_guard as PG, plan_merge, plat, plansync, pr, quiet, red_main, research_queue, sched, stack
+from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, branch_queue as lanes, lessons_ask, merge_run, pause_hold, pitch, plan as P, plan_concepts, plan_guard as PG, plan_merge, plat, plansync, pr, quiet, red_main, research_queue, sched, stack
 from agent_runner.brief import findings_globs, research_task
 from agent_runner.done import DOCS_SKIP, PARTIAL, TESTED, docs_only, gate, gate_passed_on
 from agent_runner.gitops import _net
@@ -803,16 +803,18 @@ def merge_tries(tid: str, branch: str) -> str | None:
     if research_task(tid) and tid not in LANDED and tid not in WAITING and not research_code(tid, branch):
         # not one waiting since the start: a merge of it as it is may be gated already
         drop_strays(tid, branch)
+    queued = merge_run.on()  # F767d: the merge queue holds nothing: no release or red-main wait
     while (tries := tries + 1) < 3:
-        if tid not in LANDED and (why := fix_ahead(tid, branch)):
+        if tid not in LANDED and (why := fix_ahead(tid, branch)):  # a conflict: a fix session outside the lock
             return why
-        hold_for_release(tid, branch)
-        tries -= red_main.hold(tid, branch)  # B1003: held for main's own failure until its fix lands: not a try
+        if not queued:
+            hold_for_release(tid, branch)
+            tries -= red_main.hold(tid, branch)  # B1003: held for main's own failure until its fix lands: not a try
         WAITING.add(tid)
         crit = critical(tid, branch)
         with MERGE.turn(lambda: merge_rank(tid, crit)):
             WAITING.discard(tid)
-            if tid not in LANDED and release_first(tid, branch):  # F99: a release started (B849b: or is about to) while it waited
+            if not queued and tid not in LANDED and release_first(tid, branch):  # F99: a release started (B849b: or is about to) while it waited
                 tries -= 1  # not a try: it waits for the release, then queues again
                 continue
             if tid not in LANDED and UNPUSHED:  # a batch whose last task has not taken the lock yet: its
@@ -1049,7 +1051,7 @@ def fix_ahead(tid: str, branch: str) -> str | None:
             return None
         files = {f for f in r.stdout.splitlines()[1:] if f}
         with FIX_DIRS_LOCK:
-            ahead = lambda: fixing_ahead_of(tid, files, FIXING)  # noqa: E731
+            ahead = lambda: [] if merge_run.on() else fixing_ahead_of(tid, files, FIXING)  # noqa: E731 F767d: no wait
             if before := ahead():
                 if not said:
                     said = True
