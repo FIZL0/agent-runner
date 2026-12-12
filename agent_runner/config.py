@@ -356,6 +356,8 @@ DEFAULTS: dict = {
 # the providers a [models] role may name as '<provider>:<model>' without defining them; a bare name is claude's
 PROVIDERS = ('claude', 'copilot', 'codex', 'gemini', 'ollama')
 LOCAL_PROVIDERS = ('ollama',)
+# F750: providers that are an agent CLI of their own (agent_runner/antigravity.py), not a harness backend
+CLI_PROVIDERS = ('antigravity',)
 PROVIDER_KINDS = ('openai', 'anthropic')
 SIZES = ('simple', 'complex')  # F470: a task's `size:` field
 # the [models] keys that are not roles

@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Antigravity CLI (agy) session runner, login check and usage limits (agent_runner/antigravity.py) (F750)
 - Fixed: a slot count changed on a run that is up is saved to runner.local.toml, so the next run starts with it (B1111)
 - Changed: merges no longer wait for a busy release, a red main, another conflict fix or a due restart ([run] merge_queue, on by default; false keeps the old waits for one release); a merge queue driver tests several finished tasks at once and lands them in order (F767d)
 - Fixed: on a phone, opening a diff on the approval page no longer widens the whole page (T82)

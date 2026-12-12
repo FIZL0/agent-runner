@@ -93,6 +93,11 @@ def login_of(provider: str, providers: dict, creds: dict | None = None,
     env = os.environ if env is None else env
     if provider == 'claude':
         return True, "Claude Code's own login (claude /login), not checked here"
+    if provider == 'antigravity':  # F750: its own Google sign-in, checked by `agy login --status`
+        from agent_runner import antigravity
+        if antigravity.logged_in():
+            return True, "Antigravity's own login (agy login), checked by agy login --status"
+        return False, 'no login: agy login'
     custom = providers.get(provider)
     if needs_none(provider, providers):
         return True, 'needs none (a local model)'
