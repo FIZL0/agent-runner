@@ -18,7 +18,7 @@ STEPS = (  # (the failing step, words in the reason that name it): the step name
     ('merge conflict', ('conflict',)),
     ('build', ('build', 'compile', 'cargo check')),
     ('tests', ('test', 'gate')),
-    ('session quit', ('session', 'stalled', 'idle', 'quit', 'exit')),
+    ('session quit', ('session quit', 'session ended', 'stalled', 'quit')),
 )
 ENDS = ('parked', 'left', 'part landed', 'no commits')  # state.EV_PARKED, EV_LEFT, EV_PART, EV_NO_COMMITS
 LOG = re.compile(r'(?:see|is in|in)\s+(/\S+?\.(?:log|txt|jsonl|md))\b|(/\S+\.log)\b')

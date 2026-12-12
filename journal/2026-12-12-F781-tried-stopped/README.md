@@ -39,3 +39,4 @@
 - wip/F781-2 failed the gate only on main's test_control wording check (fixed on main by B1123). Merged wip/F781-2
   onto main; CHANGELOG conflict taken from main. Suites control, tried_why, ui_model_controls, web_plan, plan,
   ui_model_queue, status pass.
+- Review: status now falls back to events.jsonl (passes no events); session-quit step words narrowed (no bare session/exit); plan files restored to main so done ticks. Kept: needs unchanged, log as path, blocked retry unblocks (T123 case).
