@@ -628,5 +628,49 @@ def test_quiet_fold_f664(tmp: Path) -> None:
     eq((o['again'], o['none']), (o['folded'], ''), 'a second click folds it; no Quiet chats, no heading')
 
 
+# B1109: a starting chat's row, its delete button, and what a delete of it does to the outbox
+STAND_DEL_DRIVER = r"""
+const fs = require('fs'), src = fs.readFileSync(process.argv[2], 'utf8');
+const fn = name => { const i = src.indexOf('function ' + name + '('); if (i < 0) return ''; let d = 0, j = src.indexOf('{', i);
+  for (let k = j; k < src.length; k++) { if (src[k] === '{') d++; else if (src[k] === '}' && !--d) return src.slice(i, k + 1) } };
+const line = name => { const m = src.match(new RegExp('^const ' + name + '=.*$', 'm')); return m ? m[0] : '' };
+const esc = s => String(s), I = {trash: 'T'}, S = {thread: '', rowKeys: {}}, chatKey = n => n;
+const obTo = x => String((x && x.args && x.args.to) || '');
+eval(line('standRow').replace(/^const /, 'var ') + ';' + fn('obDrop') + ';' + fn('standDel') + ';' + fn('standDrop'));
+const out = {};
+out.row = standDel(standRow({name: '@k1', say: 'hi', state: 'sending'}), {name: '@k1', stand: true});
+const ob = [{cid: 'k1', newchat: true}, {cid: 'k2', name: 'chat_to', args: {to: '@k1', text: 'more'}},
+  {cid: 'k3', name: 'chat_to', args: {to: 'c9', text: 'x'}}, {cid: 'k4', name: 'chat_to', args: {to: 'c2', text: 'y'}}];
+out.ob = standDrop(ob, [{name: 'c9', was: '@k0'}], '@k1');
+out.came = standDrop(ob, [{name: 'c9', was: '@k0'}], 'c9');
+console.log(JSON.stringify(out));
+"""
+
+
+def test_stand_delete_b1109(tmp: Path) -> None:
+    """B1109: a chat still starting has a delete button like any other; deleting it drops its first
+    message and what was queued to it from the outbox (none of it is sent), and one the run already
+    started is ended (delete_chats)."""
+    if not shutil.which('node'):
+        print('  (no node here: the starting chat delete test is skipped)')
+        return
+    (tmp / 'page.js').write_text(W.page_html().decode(), encoding='utf-8')
+    (tmp / 'driver.js').write_text(STAND_DEL_DRIVER, encoding='utf-8')
+    r = subprocess.run(['node', str(tmp / 'driver.js'), str(tmp / 'page.js')], capture_output=True, text=True, timeout=60)
+    check(r.returncode == 0, 'node runs the starting chat delete', r.stderr[-1500:])
+    if r.returncode:
+        return
+    o = json.loads(r.stdout)
+    check('data-standdel="@k1"' in o['row'] and 'starting…' in o['row'], 'a starting row has a delete button', o['row'])
+    eq(o['ob'], {'ob': [{'cid': 'k3', 'name': 'chat_to', 'args': {'to': 'c9', 'text': 'x'}},
+                        {'cid': 'k4', 'name': 'chat_to', 'args': {'to': 'c2', 'text': 'y'}}],
+                 'came': [{'name': 'c9', 'was': '@k0'}], 'end': []},
+       'a chat not yet asked for: its first message and what was queued to it leave the outbox, nothing to end')
+    eq(o['came'], {'ob': [{'cid': 'k1', 'newchat': True}, {'cid': 'k2', 'name': 'chat_to', 'args': {'to': '@k1', 'text': 'more'}},
+                          {'cid': 'k4', 'name': 'chat_to', 'args': {'to': 'c2', 'text': 'y'}}],
+                   'came': [], 'end': ['c9']},
+       'a chat the run started: its queued message is dropped, its row goes, its session is ended')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_quiet_fold_f664), in_tmp(test_quiet_chat_feed_b1005), in_tmp(test_unused_chat_f598), in_tmp(test_one_row_f196d), in_tmp(test_drag_quiet_f507), in_tmp(test_delete_at_once_b876), in_tmp(test_delete_chats_f118), in_tmp(test_card_chat_b139), in_tmp(test_row_buttons_f187), in_tmp(test_rename_cancel_f446), in_tmp(test_chats_f128), in_tmp(test_quiet_stays_b193), in_tmp(test_needs_drop_chat_f110), in_tmp(test_drop_confirm_id_b191)]))
+    raise SystemExit(report([in_tmp(test_stand_delete_b1109), in_tmp(test_quiet_fold_f664), in_tmp(test_quiet_chat_feed_b1005), in_tmp(test_unused_chat_f598), in_tmp(test_one_row_f196d), in_tmp(test_drag_quiet_f507), in_tmp(test_delete_at_once_b876), in_tmp(test_delete_chats_f118), in_tmp(test_card_chat_b139), in_tmp(test_row_buttons_f187), in_tmp(test_rename_cancel_f446), in_tmp(test_chats_f128), in_tmp(test_quiet_stays_b193), in_tmp(test_needs_drop_chat_f110), in_tmp(test_drop_confirm_id_b191)]))
