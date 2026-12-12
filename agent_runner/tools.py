@@ -214,8 +214,17 @@ def _rm_on_variable(command: str) -> str | None:
     return None
 
 
+def own_journal(f: Path, journal: Path | None, task: str) -> bool:
+    """B1112: `f` is in the slot's own task journal folder: <journal>/<date>-<ID>-<slug>/ (or <journal>/<ID>/)."""
+    if not task or not _within(f, journal) or f == journal:
+        return False
+    top = f.relative_to(journal).parts[0]
+    return top == task or re.fullmatch(rf'\d{{4}}-\d{{2}}-\d{{2}}-{re.escape(task)}(-.*)?', top) is not None
+
+
 def fence(tool: str, tool_input: dict, cwd: str | Path, worktree: str | Path | None, root: str | Path,
-          slots_dir: str | Path, notes: str | Path, push: bool) -> str | None:
+          slots_dir: str | Path, notes: str | Path, push: bool, journal: str | Path | None = None,
+          task: str = '') -> str | None:
     """Why the git fence denies this tool call, or None to let it run.
 
     Denied: `git push` in this project (its main checkout or any slot; elsewhere too while `[git] push` is off),
@@ -232,7 +241,7 @@ def fence(tool: str, tool_input: dict, cwd: str | Path, worktree: str | Path | N
         if not p:
             return None
         f = _real(p, cwd)
-        if _within(f, own):
+        if _within(f, own) or (journal and own_journal(f, _real(journal, cwd), task)):
             return None
         if _within(f, slots) or (_within(f, root) and not _within(f, notes_dir)):
             return (f'the git fence: {f} is outside your worktree ({own or "none"}). Change files only in your '
@@ -273,8 +282,17 @@ def fence_hook(argv: list[str]) -> int:
             why = control_fence(ev.get('tool_name', ''), ev.get('tool_input') or {}, ev.get('cwd') or os.getcwd(),
                                 argv[0], argv[1], argv[2], argv[3] == '1')
         else:
+            wt = os.environ.get('AGENT_RUNNER_WORKTREE')
+            journal, task = None, ''
+            if ev.get('tool_name') in EDIT_TOOLS:  # B1112: the slot's own task journal may live in the plan
+                try:
+                    from agent_runner.config import cfg
+                    journal = cfg(argv[0]).journal
+                    task = os.environ.get('AGENT_RUNNER_TASK') or task_here(wt or ev.get('cwd'))
+                except (Exception, SystemExit):
+                    journal = None
             why = fence(ev.get('tool_name', ''), ev.get('tool_input') or {}, ev.get('cwd') or os.getcwd(),
-                        os.environ.get('AGENT_RUNNER_WORKTREE'), argv[0], argv[1], argv[2], argv[3] == '1')
+                        wt, argv[0], argv[1], argv[2], argv[3] == '1', journal, task)
     except Exception:
         return 0
     if why:

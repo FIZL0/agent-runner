@@ -3735,6 +3735,15 @@ def test_git_fence(repo: Path, tmp: Path):
     eq(f('Write', file_path=str(notes / 'asks' / 'T1.json')), None, 'the notes folder takes asks and sheets')
     eq(f('Write', file_path=str(tmp / 'scratch' / 'x.html')), None, 'a scratch file outside the project runs')
     eq(f('Read', file_path=str(root / 'a.py')), None, 'reading is never fenced')
+    # B1112: a slot writes its own task journal, in the plan's journal folder in the main checkout
+    jdir = root / 'plan' / 'journal'
+    fj = lambda p, task='T1': tools.fence('Write', {'file_path': str(p)}, own, own, root, slots, notes, True,
+                                          journal=jdir, task=task)
+    eq(fj(jdir / '2026-12-11-T1-lab-server' / 'journal.md'), None, "the slot's own task journal is allowed")
+    eq(fj(jdir / 'T1' / 'notes.md'), None, "and its own journal in the 'id' layout")
+    check(fj(jdir / '2026-12-11-T12-other' / 'journal.md'), "another task's journal folder is denied")
+    check(fj(jdir / '2026-12-11-T1-x' / 'journal.md', task=''), 'and any journal with no task known')
+    check(fj(root / 'plan' / 'TODO.md'), 'a plan file like TODO.md is still denied')
 
     flags = R.Claude().flags('sid-f', 'opus', 30, False, False)
     hooks = json.loads(flags[flags.index('--settings') + 1])['hooks']['PreToolUse']
@@ -3754,6 +3763,10 @@ def test_git_fence(repo: Path, tmp: Path):
     out = subprocess.run(argv, input=ev('Bash', command='git commit -qm "T1: x"'), capture_output=True, text=True,
                          env=env)
     eq((out.returncode, out.stdout.strip()), (0, ''), 'and lets a normal commit run')
+    jfile = R.C.journal / '2026-12-11-T1-own' / 'journal.md'
+    out = subprocess.run(argv, input=ev('Write', file_path=str(jfile)), capture_output=True, text=True,
+                         env={**env, 'AGENT_RUNNER_TASK': 'T1'})
+    eq((out.returncode, out.stdout.strip()), (0, ''), "B1112: the hook lets the slot write its own task's journal")
     check(not any(e.startswith('GIT_CONFIG') for e in R.slot_env(1)),
           'slots get no no-push git config: the fence does that now')
 
