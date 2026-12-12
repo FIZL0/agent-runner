@@ -48,6 +48,8 @@ def after(run) -> None:
             {t.name.removeprefix('merge:') for t in run.merging if t.is_alive()} | {m[0] for m in run.held_merges})  # F419, F423
     keep_claims(run.running, branch)
     no_commits.tick(branch)  # B774
+    from agent_runner import leftover_retry
+    leftover_retry.tick(branch)  # F780
     block_asks(branch, run.tried)  # F102: an ask whose block could not be committed when it was parked
     take_keys()
     # an exit may have queued one

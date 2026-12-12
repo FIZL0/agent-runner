@@ -1164,9 +1164,11 @@ class Run:
                 log(f'slot {n}: {task[0]} was cut off again ({why}) after {RESUMES_MAX} resumes; '
                     f'taken as ended')
             drop_session_tmp(sid)  # ended for good: a resume (above) keeps its scratchpad
-            if save_leftovers(d := SLOTS_DIR / f's{n}', task[0], branch):
+            if saved := save_leftovers(d := SLOTS_DIR / f's{n}', task[0], branch):
                 clean(d)  # saved: the next start finds the slot clean
-            if not not_attempt(task[0], branch) and not size_retry(task[0], branch):
+            from agent_runner import leftover_retry
+            if not not_attempt(task[0], branch) and not size_retry(task[0], branch) and \
+                    not leftover_retry.again(task[0], saved):  # F780
                 self.tried.add(task[0])  # one attempt per run: ticked, blocked or failed, a human looks next
             git('checkout', '-q', '--detach', cwd=SLOTS_DIR / f's{n}')
             self.merge_in(task[0], n, sid)

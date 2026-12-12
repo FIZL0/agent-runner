@@ -2265,6 +2265,8 @@ batch_max = 16            # finished branches waiting for the merge go in togeth
 max_unmerged = 32         # past this many finished tasks waiting for the merge, each half batch more holds a slot; 0 = off
 before_start = ""         # a command that must pass before any session starts (a display, a device)
 not_attempt = ""          # regex on a branch's last commit subject ({id}): a phase, not the run's one try
+retries = 2               # a session that left its work uncommitted (leftover/<ID>): back in the pool this many
+                          # times, the brief starting from that branch; then blocked under Needs you
 shared_files = []         # files nearly every task names; not counted as an overlap
 joinable = []             # globs of record-per-line files a conflict may be joined in (TODO.md, DONE.md merge by task)
 fix_merges = true
