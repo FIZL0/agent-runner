@@ -54,11 +54,33 @@ def test_retries(repo: Path) -> None:
     eq(R._read(), {}, 'the record is cleared')
 
 
+def test_with_no_commits(repo: Path) -> None:
+    print('B1117: no_commits counts past the leftover retries; the brief names wip/<ID>')
+    from agent_runner import no_commits as N
+    t = repo / TODO
+    t.write_text(t.read_text(encoding='utf-8') + '- [ ] **R2** other | files: b.py\n', encoding='utf-8')
+    git(repo, 'commit', '-qam', 'R2')
+    git(repo, 'branch', 'wip/R2', 'main')
+    for i, saved in enumerate(['wip/R2', 'leftover/R2', 'leftover/R2-2']):
+        N.ended('R2', 'nothing committed', 'main')
+        back = R.again('R2', saved)
+        eq(back, i < 2, f'session {i + 1}: back in the pool {i < 2}')
+        if i == 0:
+            has(R.brief_line('R2'), 'wip/R2', 'retry 1 brief starts from wip/R2')
+        if i < 2:
+            eq('R2' in N.stuck('main'), False, f'session {i + 1}: no_commits does not block during retries')
+        if i == 1:
+            git(repo, 'branch', 'leftover/R2', 'main')
+    R.tick('main')
+    a = [x for x in P.asks(repo / TODO) if x[1] == 'R2']
+    has(str(a), 'saved work', 'leftover_retry\'s own DECIDE shows')
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as td:
         repo = make_repo(Path(td).resolve())
         state_m.init(repo)
-        return report([lambda: test_retries(repo)])
+        return report([lambda: test_retries(repo), lambda: test_with_no_commits(repo)])
 
 
 if __name__ == '__main__':
