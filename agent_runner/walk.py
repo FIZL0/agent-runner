@@ -97,7 +97,10 @@ def modes() -> list[dict]:
     """F667: the modes a repo can be for, and the settings each recommends (the page's WALK_MODES, the one list)."""
     text = LIST.read_text(encoding='utf-8')
     start = text.index('const WALK_MODES=\n') + len('const WALK_MODES=\n')
-    return json.loads(text[start:text.index('\n;', start)])
+    ms = json.loads(text[start:text.index('\n;', start)])
+    if not any(m['mode'] == 'normal' for m in ms):  # F785: normal (F754's default) until the page's list names it
+        ms.insert(1, {'mode': 'normal', 'name': 'Normal', 'for': 'most repos: done runs no tests, every merge does', 'keys': []})
+    return ms
 
 
 def _changed(rec: dict, raw: str):
@@ -115,8 +118,8 @@ def _changed(rec: dict, raw: str):
 def ask_mode(root: Path, read=input, tty: bool = True, out=print) -> list[str]:
     """F667: at a repo's first setup, ask once what it is for and write [run] mode to runner.toml; then show the
     settings that mode recommends, each with its why. Enter accepts one (the mode sets it); n changes it, written by
-    hand, which wins over the mode. A runner.toml that sets [run] mode already is never asked. No terminal: careful,
-    the default, is written. The lines to say about it; never fails setup."""
+    hand, which wins over the mode. A runner.toml that sets [run] mode already is never asked. No terminal: normal,
+    the default (F754, F785), is written. The lines to say about it; never fails setup."""
     import tomllib
     from agent_runner import config as CF
     f = Path(root) / 'runner.toml'
@@ -133,16 +136,16 @@ def ask_mode(root: Path, read=input, tty: bool = True, out=print) -> list[str]:
     names = {m['mode']: m for m in ms}
     for m in ms:
         names.setdefault(m['name'].lower()[0], m)
-    pick = names['careful']
+    pick = names[CF.DEFAULT_MODE]
     if tty:
-        q = 'What is this repo for? ' + ', '.join(f"{m['name']} ({m['for']})" for m in ms) + ' (Enter: Careful) '
+        q = 'What is this repo for? ' + ', '.join(f"{m['name']} ({m['for']})" for m in ms) + f" (Enter: {pick['name']}) "
         try:
             while True:
                 a = read(q).strip().lower()
                 if not a or a in names:
                     pick = names.get(a, pick)
                     break
-                out('Answer rapid, careful or production; Enter keeps Careful.')
+                out('Answer ' + ', '.join(m['mode'] for m in ms) + f"; Enter keeps {pick['name']}.")
         except (EOFError, KeyboardInterrupt):
             out()
             tty = False
