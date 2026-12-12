@@ -71,3 +71,5 @@
   .crow .del,.crow .pin,.crow .ren{z-index:1;transition:opacity var(--dur-fast,.15s) var(--ease),transform var(--dur-fast,.15s) var(--ease);transform:translate(8px,-50%)}
   .crow:hover :is(.del,.pin,.ren),.crow:focus-within :is(.del,.pin,.ren),.crow .pin.on,.crow .del.undo{transform:translate(0,-50%)}
 }
+/* B1109: a chat still starting keeps its delete on a touch screen too: its row has no dots menu */
+@media (hover:none){.crow .del.stand:not(.undo){display:grid}}

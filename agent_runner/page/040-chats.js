@@ -15,11 +15,12 @@ function side(){
   const due0=homeNeeds()+H.alerts.length;
   if(atAll()){S.menuDot=!!due0;sideShow(allSide(),'all');return}  // F150
   if(HOME_PAGE){S.menuDot=!!due0;sideShow(offSide(),'in');return}  // F134: no run behind it
+  if((S.standGone||[]).length&&(S.came||[]).length)setTimeout(standLate);  // B1109
   const g=sideRows(), un=unsentOf(g), due=needsCount()||cn;S.menuDot=!!due;  // F128: the phone's menu button gets a dot
   ROWS={top:g.top.map(x=>x.name),quiet:g.quiet.map(x=>x.name)};S.rowKeys=chatKeysAdd(S.rowKeys,S.came);S.came=(S.came||[]).filter(x=>!sessionOf(x.name));
   sideShow(`${allRow()}
    <div class="nav">${navOf(NAV_TOP).map(navBtn(count)).join('')}</div>${walkRow()}
-   <div class="shead row"><span>Chats</span><button class="shadd" data-new title="New chat">${I.plus}Chat</button></div><div class="nav">${navOf(['talk']).map(navBtn(count)).join('')}</div>${chatBar()}${cs.length||g.quiet.length||(S.drafts||[]).length?'':'<div class="none">No chats yet</div>'}${chatDraftRows(S.drafts).map(draftRow).join('')}${g.top.map(x=>unsentRow(sideRow(x),x,un)).join('')}${quietHTML(g.quiet,x=>x.response?responseRow(x):answerNewRow(unsentRow(sideRow(x,true),x,un),x,S.answerChats),'qline')}
+   <div class="shead row"><span>Chats</span><button class="shadd" data-new title="New chat">${I.plus}Chat</button></div><div class="nav">${navOf(['talk']).map(navBtn(count)).join('')}</div>${chatBar()}${cs.length||g.quiet.length||(S.drafts||[]).length?'':'<div class="none">No chats yet</div>'}${chatDraftRows(S.drafts).map(draftRow).join('')}${g.top.map(x=>standDel(unsentRow(sideRow(x),x,un),x)).join('')}${quietHTML(g.quiet,x=>x.response?responseRow(x):answerNewRow(unsentRow(sideRow(x,true),x,un),x,S.answerChats),'qline')}
    <div class="shead">Agents working</div>${ws.length?ws.map(s=>`<button class="thread ${S.thread===s.name?'on':''}" data-thread="${esc(s.name)}" data-k="ag:${esc(s.name)}"><span class="livedot"></span><span class="t"><span class="tt">${esc(s.title||s.task)}</span></span></button>`).join(''):'<div class="none">None right now</div>'}
    <div class="me"><div class="av">${esc((S.snap.machine||'?').charAt(0).toUpperCase())}</div><div class="grow"><span class="ell">${esc(S.snap.machine||'this machine')}</span><div class="sub">${S.snap.up===false?'no run is up':`${S.snap.slots||0} at once`}${use?` · usage ${esc(use)}`:''}</div></div></div><div class="nav navfoot">${navOf(NAV_FOOT).map(navBtn(count)).join('')}</div>${runnerVer()}`,'in');
 }
@@ -49,5 +50,28 @@ function quietHTML(rows,draw,cls){
 const runnerVer=(c='runver')=>S.snap&&S.snap.version?`<div class="${c}">agent-runner ${esc(S.snap.version)}${S.snap.latest?` · ${esc(S.snap.latest)} is out`:''}</div>`:'';
 /* F425b: a sent response's row in Quiet: opening it starts no chat */
 const responseRow=x=>`<div class="crow quiet response" data-k="chat:${esc(x.name)}"><button class="thread ${S.thread===x.name?'on':''}${S.sel.includes(x.name)?' sel':''}" data-thread="${esc(x.name)}"><span class="t"><span class="tt">${esc(x.label)}</span></span>${responseNew(x)}</button></div>`;
+/* B1109: a starting chat's row gets its delete button (above the sidebar-redraw comment: test harnesses slice side()'s helpers up to it) */
+function standDel(h,x){return x.stand?h.replace(/<\/div>$/,`<button class="del stand" data-standdel="${esc(x.name)}" aria-label="Delete this chat" title="Delete this chat">${I.trash}</button></div>`):h}
 /* the sidebar drawn again only when it changed, its scroll and a name being typed kept */
 function sideHTML(h,still){const box=$('side'), el=$('sidein'), new_=el._h!==h&&!still, spot=new_?glideSpot(el):null, had=new_?keysIn(el):null, put=keepScroll(box), f=keepFields(el);if(setHTML(el,h)){f();put();if(had)enter(el,had);glide(box,el,spot);loopsInStep(el);const t=el.querySelector('[data-f="ren"]');if(t&&S.renFocus){S.renFocus=false;kbReveal(t,true);kbFocus(t);t.select()}}}
+/* B1109: a chat still starting ('@cid' in the outbox, or a cN no snapshot lists yet) has a delete button of its own.
+   standDrop: what deleting one leaves: the outbox without its first message and anything queued to it (none of it is
+   sent), S.came without its row, and end: the chats the run already started that are to be ended (delete_chats). */
+function standDrop(ob,came,n){
+  if(n[0]==='@')return{ob:obDrop(ob,n.slice(1)),came:came||[],end:[]};
+  return{ob:(ob||[]).filter(x=>obTo(x)!==n),came:(came||[]).filter(x=>x.name!==n),end:[n]};
+}
+/* B1109: a delete of a starting chat whose first message is already on its way: once the run names the chat (S.came),
+   it is ended too */
+function standGo(n){
+  if(n[0]==='@'&&OB.at===n.slice(1))S.standGone=(S.standGone||[]).concat([n]);
+  obLoad();const d=standDrop(S.ob,S.came,n);obChange(()=>d.ob);S.came=d.came;
+  if(S.thread===n){S.thread=null;S.ctx=null}
+  if(d.end.length)act('delete_chats',{names:d.end});
+  render(true);
+}
+function standLate(){
+  const late=(S.came||[]).filter(x=>(S.standGone||[]).includes(x.was));
+  for(const x of late){S.standGone=S.standGone.filter(w=>w!==x.was);standGo(x.name)}
+}
+document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest('[data-standdel]');if(!x)return;e.preventDefault();e.stopPropagation();standGo(x.dataset.standdel)},true);
