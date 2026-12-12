@@ -364,6 +364,19 @@ def run_state(up: bool, st: dict) -> str:
             'Caps forced' if st.get('forced') else 'Running')
 
 
+def run_say(state: str, slots: int, working: int, merging: int, held: str, ready: int) -> tuple[str, str]:
+    """F787: the state pill's words and tone from what the run really does: at its usage cap, stalled (slots free,
+    tasks ready, none working), or how many slots work and merge; a paused, stopping or down run keeps its word."""
+    if state not in ('Running', 'Caps forced'):
+        return state, {'Paused': 'warn', 'Stopping': 'bad'}.get(state, '')
+    counts = f'{working}/{slots} working' + (f' · {merging} merging' if merging else '')
+    if held and state == 'Running':
+        return f'At cap · {counts}', 'warn'
+    if not working and not merging and ready and slots:
+        return 'Stalled', 'warn'
+    return counts, 'warn' if state == 'Caps forced' else 'ok'
+
+
 def usage_rows(st: dict) -> list[dict]:
     use = st.get('usage') or {}
     return [{'name': w, 'pct': round(use[k])} for k, w in (('five_hour', 'session'), ('seven_day', 'week'))
@@ -575,6 +588,10 @@ def snapshot(up: bool | None = None, now: float | None = None, log_n: int | None
     queue = U.pin_releases(U.queue_rows(ls, st, now), releases)
     prs = pr_rows.rows(titles=titles)  # F420
     queue = pr_rows.mark(queue, prs, bool(up))
+    busy = [r for r in sessions if r.get('state') in ('running', 'merging')]
+    run['say'], run['tone'] = run_say(run['state'], slots, sum(r['state'] == 'running' for r in busy),
+                                      sum(r['state'] == 'merging' for r in busy), _usage_held(st) if up else '',
+                                      sum(q.get('state') in ('ready', 'critical') for q in queue))  # F787
     if not up:
         queue = wait_for_run(queue)  # F402c1
     tools = U.tool_rows(bool(up), ls, st, now)  # F168

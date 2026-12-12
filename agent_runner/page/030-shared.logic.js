@@ -100,6 +100,7 @@ function placeOf(text,hash,projects,starting){
 /* F124: the state pill: the run's state (ui_model.run_state) and its colour */
 function runPill(snap){
   const t=(snap&&snap.run&&snap.run.state)||(snap&&snap.up===false?'Not up':snap&&snap.run&&snap.run.stopping?'Stopping':snap&&snap.run&&snap.run.paused?'Paused':snap&&snap.up?'Running':'');
+  const r=(snap&&snap.run)||{};if(r.say)return{text:PLAIN_SAY[r.say]||r.say,cls:r.tone||''};  // F787: the real state
   return{text:PLAIN_SAY[t]||t,cls:{Running:'ok',Paused:'warn','Caps forced':'warn',Stopping:'bad','Not up':''}[t]||''};
 }
 /* F669 (concept K41's word list): a run word shown in plainer words; the glossary keeps the exact term */

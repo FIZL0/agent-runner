@@ -211,6 +211,16 @@ def test_status_f124(tmp: Path) -> None:
                      ({'stopping': True, 'paused': True}, 'Stopping')):
         eq(U.run_state(True, st), want, f'{st}: {want}')
     eq(U.run_state(False, {'paused': True}), 'Not up', 'no run: Not up')
+    eq(U.run_say('Running', 4, 0, 0, 'usage cap holds new tasks', 3), ('At cap · 0/4 working', 'warn'), 'F787: at cap')
+    eq(U.run_say('Running', 4, 0, 0, '', 3), ('Stalled', 'warn'), 'F787: stalled')
+    eq(U.run_say('Running', 4, 2, 1, '', 3), ('2/4 working · 1 merging', 'ok'), 'F787: normal')
+    eq(U.run_say('Paused', 4, 0, 0, '', 3), ('Paused', 'warn'), 'F787: paused keeps its word')
+    import subprocess
+    js = (Path(__file__).resolve().parent.parent / 'agent_runner/page/030-shared.logic.js').read_text(encoding='utf-8')
+    fn = js[js.index('function runPill'):js.index('\n}\n', js.index('function runPill')) + 2]
+    out = subprocess.run(['node', '-e', fn + "const PLAIN_SAY={};console.log(JSON.stringify(runPill({up:true,run:{state:'Running',say:'At cap · 0/4 working',tone:'warn'}})))"],
+                         capture_output=True, text=True).stdout
+    eq(json.loads(out), {'text': 'At cap · 0/4 working', 'cls': 'warn'}, 'F787: the badge shows the real state')
     long = U.status_rows(True, {'paused': True, 'paused_since': time.time() - 45 * 60}, '', login='')
     check(any(x.startswith('paused for 45 min') for x in long), 'F717: a pause over 30 min says how long', long)
     alone = U.status_rows(True, {'alone': True}, '', login='')
