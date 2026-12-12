@@ -66,6 +66,11 @@ def again(tid: str, saved: str | None) -> bool:
     return False
 
 
+def retrying(tid: str) -> bool:
+    """B1117: `tid` is on leftover retries (or due its own DECIDE); no_commits leaves its runs to this module."""
+    return tid in _read()
+
+
 def brief_line(tid: str) -> str:
     """The brief's words for a task with a saved leftover branch ('' for none)."""
     from agent_runner.part_landed import leftovers
@@ -73,9 +78,15 @@ def brief_line(tid: str) -> str:
         refs = leftovers(tid)
     except Exception:  # noqa: BLE001  (a brief never fails on this)
         refs = []
-    if not refs:
+    saved = str((_read().get(tid) or {}).get('saved') or '')
+    if saved and git('rev-parse', '--verify', '-q', f'refs/heads/{saved}').returncode == 0:
+        newest = saved  # B1117: the newest save, wip/<ID> too
+    elif refs:
+        newest = max(refs, key=lambda r: int(r[len(f'leftover/{tid}') + 1:] or 1))
+    elif git('rev-parse', '--verify', '-q', f'refs/heads/wip/{tid}').returncode == 0:
+        newest = f'wip/{tid}'
+    else:
         return ''
-    newest = max(refs, key=lambda r: int(r[len(f'leftover/{tid}') + 1:] or 1))
     return (f'An earlier session on this task left its work uncommitted; the runner saved it on {newest} '
             f'(`git diff HEAD {newest}`). Start from it: bring its files over (`git checkout {newest} -- <files>`), '
             f'check them, and finish; do not redo the work.\n')
