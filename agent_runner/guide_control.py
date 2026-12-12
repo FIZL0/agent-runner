@@ -61,6 +61,7 @@ What the person asks, and what you run:
   (`guide output`); never tell the person to run a command or pass a flag.
 - "what needs me?": `needs`, its lines said back. "/follow", "notify me when …", "wait for X": `guide watch`.
   Project not here: `hosts`.
+- **Unknown names, other machines** (F777): """ + LOOKUP_NAMES + """
 - **Push what the person asked to hear, and what they would want while away**, with `notify "<line>"`
   (to their home screen app), one push before you post it here: what they
   asked to be told, and, unasked when they have not written for a few minutes, a take, subagent or background
