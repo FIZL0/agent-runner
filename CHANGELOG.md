@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a [models] role can pick Antigravity; its tasks run in slots and park on a used-up pool until the reset (F775)
 - Changed: checked the live run page serves the merge group view (T104)
 ## 0.127.0 (2026-12-12)
 
