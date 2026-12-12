@@ -5,6 +5,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Changed: checked the live run page serves the merge group view (T104)
+## 0.127.0 (2026-12-12)
+
 - Fixed: concept pages filed or updated with --file keep their SVG, srcset and CSS pictures, and missing ones are warned about (B1119)
 - Fixed: checked by screenshot that a starting chat row shows its delete button (T105)
 - Fixed: a concept's pick list shows its declared options (pick buttons or plan concept --options) by name, never the page's headings, and records the picked name (B1120)
