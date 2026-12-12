@@ -24,12 +24,14 @@ def is_bug(tid: str) -> bool:
 
 def failed_before(journal: str) -> bool:
     """A journal line shows a check failing before the fix: a failure word and where (main, before, the old code)."""
-    return any(_FAIL.search(l) and _WHERE.search(l) and re.search(r'fail|reproduc|red\b', l, re.I)
+    return any(_WHERE.search(l) and re.search(r'\b(fail\w*|red|errors?|crash\w*|broken|wrong|shows? the bug)\b', l, re.I)
+               and not re.search(r'\b(did ?n[o\']t|does ?n[o\']t|never|no) (fail|reproduc)', l, re.I)
                for l in (journal or '').splitlines())
 
 
 def says_obvious(journal: str) -> bool:
-    return bool(_OBVIOUS.search(journal or ''))
+    return any(_OBVIOUS.search(l) and not re.search(r'\bnot (so |that )?obvious', l, re.I) and len(l.split()) >= 4
+               for l in (journal or '').splitlines())
 
 
 def refusal(tid: str, reproduced: str | None, by=(), journal: str | None = None, prog: str = 'done',

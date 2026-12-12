@@ -23,6 +23,8 @@ def test_no_evidence_blocks():
 def test_journal_evidence():
     has(E.refusal('B1', 'yes', [], 'Fixed the menu. Tests pass.'), 'no check failing', 'yes needs a fail line')
     eq(E.refusal('B1', 'yes', [], 'The roster test fails on main: 3 != 4.'), None, 'a fail-on-main line counts')
+    check(not E.failed_before('reproduced before the fix: tests pass'), 'no failure word: no evidence')
+    check(not E.says_obvious('It was not obvious at all.'), '"not obvious" is no why')
     eq(E.refusal('B1', 'yes', [], None), None, 'no journal kept: not checked')
     has(E.refusal('B1', 'obvious', [], 'Changed it.'), 'obvious', 'obvious needs a why')
     eq(E.refusal('B1', 'obvious', [], 'Obvious: the constant was 10, not 100.'), None, 'obvious with a why')

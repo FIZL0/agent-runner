@@ -13,3 +13,7 @@ Decision: a task with no journal entry is not checked for journal lines (tests a
 tests/test_done_docs.py fails the same on the base commit (checked in a temporary worktree): not mine.
 
 **Not verified**: a live run on another project; only unit tests here.
+
+Review: added the control-session guide line; tightened the failing-before and obvious checks ("not obvious",
+"tests pass" no longer count). Left as decided: no journal entry is not checked; F-kind bug reports are not
+checked (only B tasks, as F776); no device-name check on the journal line (cannot know the target in general).

@@ -193,7 +193,10 @@ you, to act on a task or when the person asks which one.
 - A bug the person saw (a page, a device, timing): its Check says what fails now on the target they named (their
   device, browser, width), so the task's agent can show it failing before the fix. "Still broken", "again", "did
   not fix": find the ticked task it repeats, name it in the new task ("still broken after B12: …") and ask that the
-  agent say why B12's check missed it; on a Needs you card of that task, the Still broken button does this.
+  agent say why B12's check missed it; on a Needs you card of that task, the Still broken button does this
+  (`plan add B "… still …"` names a ticked task it repeats by itself). `done` refuses a bug task whose journal shows
+  no check failing before the fix (or no why for an obvious fix), and one it couldn't reproduce blocks instead of
+  ticking, unless a by-hand check keeps it under Needs you; projects need no rule of their own for this.
   After you queue, end with one hint line naming the new id: 'Say "do F48 here" to start it now.' (with
   several, name each; never as a question).
 - Too big: `plan add`, `edit`, `note` and an approval say when a task is over `[run] task_size` (its code files,
