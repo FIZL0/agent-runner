@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a tapped answer's note to a control chat is worded as background, so the chat no longer acts on it as an instruction (B1124)
 - Fixed: the whole test gate passes on the shared branch again (control brief size, settings words, gate stop, approve on the merge queue, fixtures) (B1115)
 - Changed: lane names in the scheduler and plan add become branch; --lane stays as a hidden alias of --branch (C90b)
 - Added: [run] full_gate_every: merge gates run only the picked suites, the whole gate every Nth merge and before a release (F769)
