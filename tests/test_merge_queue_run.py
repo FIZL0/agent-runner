@@ -118,4 +118,78 @@ def t_restart_and_flag():
     check(R.on(), 'the merge queue is on by default')
 
 
-sys.exit(report([t_five_in_order, t_failing_middle_repaired, t_red_main_and_release, t_restart_and_flag]))
+def t_run_drives_queue():
+    """F767d1: a loop.Run hands finished tasks to the run's QueueRun (merge.merge -> merge_run.tries): they gate in
+    the gate pool and land on main through land.land, recorded (ticked); a failing gate with no repair parks."""
+    d = run_project(repair=False)
+    files = git(d, 'ls-files').split()
+    check('q1.txt' in files and 'q3.txt' in files, 'Q1 and Q3 landed on main through the queue')
+    check('BROKEN' not in files, 'Q2, failing its gate, did not land')
+    branches = git(d, 'branch', '--format=%(refname:short)').split()
+    check('task/Q1' not in branches and 'task/Q3' not in branches, 'the landed tasks\' branches are gone (recorded)')
+    check(any(b.startswith('wip/Q2') for b in branches), 'Q2 parked as wip/Q2 (no repair: repair_merges off)')
+    eq(git(d, 'status', '--porcelain').strip(), '', 'the main checkout is clean')
+    said = (d / '.runner/run.log').read_text(encoding='utf-8')
+    check('crashed' not in said, 'no merge thread crashed', said[-600:])
+    check('Q2: not merged, parked as wip/Q2 — its gate failed' in said, 'Q2\'s park says its gate failed')
+
+
+def t_run_repair_requeues():
+    """F767d1: in the run, a failed gate goes to a repair session (merge.repair_merge, faked: it commits the fix);
+    the repaired task/<ID> goes back in the queue and lands after the others."""
+    from agent_runner import merge as M
+
+    def fake_repair(tid, branch, cwd, riders=(), base=''):
+        git(cwd, 'rm', '-q', 'BROKEN')
+        git(cwd, 'commit', '-q', '-m', f'{tid}: repair')
+        return None
+
+    real, M.repair_merge = M.repair_merge, fake_repair
+    real_held, M.agent_held = M.agent_held, lambda: ''
+    try:
+        d = run_project(repair=True)
+    finally:
+        M.repair_merge, M.agent_held = real, real_held
+    files = git(d, 'ls-files').split()
+    check('q1.txt' in files and 'q3.txt' in files and 'q2.txt' in files, 'all three landed, Q2 after its repair')
+    check('BROKEN' not in files, 'what landed of Q2 is its repair')
+    said = (d / '.runner/run.log').read_text(encoding='utf-8')
+    check('Q2: repaired; back in the queue, at the back' in said, 'the repaired one went back in the queue', said[-600:])
+    landed = [l.split(': ')[0].split()[-1] for l in said.splitlines() if l.endswith('landed on main')]
+    eq(landed[-1:], ['Q2'], 'and landed last')
+
+
+def run_project(repair: bool) -> Path:
+    from unittest import mock
+    from agent_runner import loop, runner as RR
+    top = Path(tempfile.mkdtemp())
+    d = top / ('repaired' if repair else 'parked')  # the test's run home is by repo name: one each
+    d.mkdir()
+    git(d, 'init', '-q', '-b', 'main')
+    (d / 'plan').mkdir()
+    (d / 'plan/TODO.md').write_text('# TODO\n\n### Next\n\n' + ''.join(
+        f'- [ ] **{t}** {t} work\n' for t in ('Q1', 'Q2', 'Q3')), encoding='utf-8')
+    (d / 'plan/DONE.md').write_text('# DONE\n', encoding='utf-8')
+    (d / 'check.py').write_text('import os, sys\nsys.exit(1 if os.path.exists("BROKEN") else 0)\n')
+    (d / 'runner.toml').write_text(
+        f'[run]\ntest = "python3 check.py"\nmin_free_gb = 0\nremote = false\n'
+        f'repair_merges = {"true" if repair else "false"}\n'
+        f'merge_queue = true\nhome = "{(top / "home").as_posix()}"\n', encoding='utf-8')
+    (d / '.gitignore').write_text('.runner/\n', encoding='utf-8')
+    git(d, 'add', '-A')
+    git(d, 'commit', '-q', '-m', 'start')
+    task(d, 'Q1', {'q1.txt': 'ok\n'})
+    task(d, 'Q2', {'BROKEN': 'x\n', 'q2.txt': 'ok\n'})
+    task(d, 'Q3', {'q3.txt': 'ok\n'})
+    RR.init(d)
+    run = loop.Run(mock.Mock(), 1, False, 'main', '', 30, 20, 5)
+    for t in ('Q1', 'Q2', 'Q3'):
+        run.merge_in(t, 0, '(unknown)')
+    for th in run.merging:
+        th.join(240)
+    check(not any(th.is_alive() for th in run.merging), 'every merge thread ended')
+    return d
+
+
+sys.exit(report([t_five_in_order, t_failing_middle_repaired, t_red_main_and_release, t_restart_and_flag,
+                 t_run_drives_queue, t_run_repair_requeues]))

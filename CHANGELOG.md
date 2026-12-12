@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: finished tasks merge through the merge queue: gates in the gate pool on the picked tests, landing in queue order, a failed gate to a repair that requeues (F767d1)
 - Fixed: the git fence lets a slot write its own task journal in the plan's journal folder (B1112)
 - Fixed: the stall check no longer ends a session whose tool is busy (using CPU) past 65 min; [run] stall is a setting again (B1096)
 - Changed: T95 checked the look of the Try these by hand popup (device headings as headings) (T95)

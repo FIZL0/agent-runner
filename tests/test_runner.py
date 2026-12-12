@@ -33,7 +33,11 @@ from agent_runner import plan_merge
 from agent_runner import plan as P  # noqa: E402
 from agent_runner import gitops  # noqa: E402
 from agent_runner import runner as R  # noqa: E402
+from agent_runner import merge_run  # noqa: E402
 
+# F767d1: these cases test the old merge path (merge_tries, batches) unless a case sets [run] merge_queue = true;
+# the queue's own path is tests/test_merge_queue_run.py.
+merge_run.on = lambda: R.C.run.get('merge_queue', False) is True
 TODO = """# TODO
 
 ### Next (in this order)
