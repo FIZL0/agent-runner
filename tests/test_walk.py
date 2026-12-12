@@ -95,7 +95,7 @@ def test_mode(tmp: Path) -> None:
     import tomllib
     from agent_runner import config as CF
     ms = {m['mode']: m for m in W.modes()}
-    eq(sorted(ms), ['careful', 'production', 'rapid'], 'the three modes')
+    eq(sorted(ms), ['careful', 'normal', 'production', 'rapid'], 'the four modes')
     for mode, m in ms.items():
         run = {k['key'][4:]: k['value'] for k in m['keys'] if k['key'].startswith('run.')}
         eq(run, CF.MODES[mode], f'{mode}: offers the keys config.MODES sets')
@@ -123,7 +123,11 @@ def test_mode(tmp: Path) -> None:
     root = tmp / 'quiet'
     root.mkdir()
     W.ask_mode(root, tty=False)
-    eq(tomllib.loads((root / 'runner.toml').read_text())['run'], {'mode': 'careful'}, 'no terminal: careful')
+    eq(tomllib.loads((root / 'runner.toml').read_text())['run'], {'mode': 'normal'}, 'no terminal: normal')
+    root = tmp / 'enter'
+    root.mkdir()
+    W.ask_mode(root, read=lambda q: '', out=lambda *a: None)
+    eq(tomllib.loads((root / 'runner.toml').read_text())['run'], {'mode': 'normal'}, 'F785: Enter keeps normal')
     js = W.LIST.read_text(encoding='utf-8')
     check('function modeOffer' in js, 'the page has the same offer')
 
