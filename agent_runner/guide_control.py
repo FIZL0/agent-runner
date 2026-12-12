@@ -189,6 +189,10 @@ you, to act on a task or when the person asks which one.
   or waits to merge, and nothing starts beside it. A task that changes how the app looks (a page, a screen, the
   style): add `--ui` (`{cmd} plan edit ID --ui`, `--no-ui` to undo), so it counts as interface work (a restyle
   holds it); the runner never guesses that from the task's words.
+- A bug the person saw (a page, a device, timing): its Check says what fails now on the target they named (their
+  device, browser, width), so the task's agent can show it failing before the fix. "Still broken", "again", "did
+  not fix": find the ticked task it repeats, name it in the new task ("still broken after B12: …") and ask that the
+  agent say why B12's check missed it; on a Needs you card of that task, the Still broken button does this.
   After you queue, end with one hint line naming the new id: 'Say "do F48 here" to start it now.' (with
   several, name each; never as a question).
 - Too big: `plan add`, `edit`, `note` and an approval say when a task is over `[run] task_size` (its code files,

@@ -26,7 +26,8 @@ LABEL = 'OUTCOME'
 PREFIX = 'outcome-'
 RESULT_FLAGS = ('fixed', 'partial', 'not-possible')
 BY = ('person', 'device', 'runner')
-REPRODUCED = ('yes', 'no')
+REPRODUCED = ('yes', 'no', 'obvious')  # F776: obvious, a plain code fix that needs no recreation
+STILL_BROKEN = 'Still broken'  # F776: the person tried it and the bug is still there: the task comes back
 ANSWERS = ('Accept as is', "Queue the journal's next idea", 'Drop the bug')
 HAND = 'by-hand'  # the one 'Try these by hand' list: outcome-by-hand
 HAND_TITLE = 'Try these by hand'
@@ -60,7 +61,8 @@ def buttons(tid: str, r: dict) -> list[str]:
     if check_only(r):  # F746
         return [FINE, CHECK_TASK] + ([QUEUE + idea] if idea else [])
     fix = [] if r.get('result') == NOT_REPRODUCED else [FIX]  # F720: no 'Fix it' where nothing was found wrong
-    return fix + [CLOSE] + ([QUEUE + idea] if idea else []) + ([DROP] if is_bug(tid) else [])
+    still = [STILL_BROKEN] if r.get('result') == NOT_REPRODUCED else []  # F776: the person tried it: still there
+    return fix + still + [CLOSE] + ([QUEUE + idea] if idea else []) + ([DROP] if is_bug(tid) else [])
 
 
 def answer_of(said: str) -> str:
@@ -76,6 +78,8 @@ def answer_of(said: str) -> str:
         return HAND_ANSWER
     if s.startswith(QUEUE.strip().casefold()) or s == ANSWERS[1].casefold():
         return ANSWERS[1]
+    if still_broken(said):  # F776 (after Queue: an idea may say 'again')
+        return STILL_BROKEN
     return next((a for a in ANSWERS if a.casefold() == s), '')
 
 
@@ -130,9 +134,14 @@ def refusal(tid: str, result=None, skipped=(), by=(), filed=None, next=None, rep
         return (f'{prog}: a partial result says what is left: --filed <the follow-up ids you filed with plan add> '
                 f'or --next "<the next idea>". Nothing ticked.')
     if reproduced is not None and reproduced not in REPRODUCED:
-        return f'{prog}: --reproduced takes yes|no, not {reproduced!r}. Nothing ticked.'
+        return f'{prog}: --reproduced takes {"|".join(REPRODUCED)}, not {reproduced!r}. Nothing ticked.'
     if reproduced is not None and not is_bug(tid):
         return f'{prog}: --reproduced is for a bug (B) task; {tid} is not one: leave it out. Nothing ticked.'
+    if reproduced is None and is_bug(tid) and not blocked:  # F776: a bug fix shows it failed before, or says why not
+        return (f'{prog}: {tid} is a bug task: say whether a check failed on the main branch the way the person saw it: '
+                f'--reproduced yes (it failed before and passes now), --reproduced obvious (a plain code fix, nothing '
+                f'the person saw to recreate), or --reproduced no with --skipped-check "<the outcome to try>" --by '
+                f'device|person (it stays under Needs you until the person confirms it). Nothing ticked.')
     return None
 
 
@@ -465,7 +474,12 @@ def close(oid: str, c=None, answer: str = '') -> str:
         _file(c, HAND).write_text(json.dumps(r), encoding='utf-8')
         return f'{oid}: closed; its checks are tried'
     queued = []
-    if answer_of(answer) in (FIX_ANSWER, CHECK_TASK):
+    if answer_of(answer) == STILL_BROKEN:  # F776: the bug the person saw is still there: the task comes back
+        added = fix(c, tid, r, still_argv(tid, r, answer))
+        if not added:
+            return f'{oid}: the reopened task could not be queued; the card stays'
+        queued = [added]
+    elif answer_of(answer) in (FIX_ANSWER, CHECK_TASK):
         added = fix(c, tid, r, check_argv(tid, r) if answer_of(answer) == CHECK_TASK else None)
         if not added:  # the card stays, so the tap is not lost
             return f'{oid}: the fix task could not be queued; the card stays'
@@ -483,6 +497,8 @@ def close(oid: str, c=None, answer: str = '') -> str:
     except Exception:  # noqa: BLE001 - the item closes whatever the stored options do
         pass
     _file(c, tid).unlink(missing_ok=True)
+    if queued and answer_of(answer) == STILL_BROKEN:
+        return f'{oid}: closed; still broken, {tid} is back as {queued[0]}'
     if queued and answer_of(answer) == FIX_ANSWER:
         return f'{oid}: closed; the fix {queued[0]} is queued'
     if queued and answer_of(answer) == CHECK_TASK:
@@ -670,6 +686,39 @@ NOT_REPRODUCED = 'not reproduced'
 
 def is_bug(tid: str) -> bool:
     return bool(re.match(r'B\d', tid or ''))
+
+
+# --- F776: a person's 'still broken' reply brings the task back, with what they said ---
+_STILL = re.compile(r"\b(still (broken|there|happens|wrong|fails|failing|the same)|again|did ?n[o']t (fix|work|help)"
+                    r"|not fixed|no change|same bug)\b", re.I)
+
+
+def still_broken(said: str) -> bool:
+    """F776: the person's reply says the fix did not reach them (the button, or words like 'still broken')."""
+    s = ' '.join((said or '').split())
+    return s.casefold() == STILL_BROKEN.casefold() or bool(_STILL.search(s))
+
+
+def still_text(tid: str, r: dict, said: str = '') -> str:
+    """F776: the reopened task's text: the old task, what the person said, and that its check must explain the miss."""
+    title = ' '.join((r.get('title') or '').split())
+    parts = [f'Still broken after {tid}{f" ({title})" if title else ""}: the person tried it and the bug is still there.']
+    s = ' '.join((said or '').split())
+    if s and s.casefold() != STILL_BROKEN.casefold():
+        parts.append(f'They said: "{s}".')
+    if r.get('did') or r.get('said'):
+        parts.append(f'{tid} did: {" ".join((r.get("did") or r.get("said")).split())}.')
+    if r.get('link'):
+        parts.append(f'Journal: {r["link"]}.')
+    parts.append(f'First say why {tid}\'s check missed it, then make a check that fails on the main branch the way '
+                 f'the person saw it, on the target they named, and fix it.')
+    return ' '.join(parts)
+
+
+def still_argv(tid: str, r: dict, said: str = '') -> list[str]:
+    """F776: `plan add` arguments of the reopened task: a bug (B) task on the old task's files."""
+    out = ['B', still_text(tid, r, said), '--pri', 'high']
+    return out + (['--files', ','.join(r['files'])] if r.get('files') else [])
 
 
 # --- B954: a partial with a filed follow-up goes to the task's history ---

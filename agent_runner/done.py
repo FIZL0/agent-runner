@@ -131,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument('--filed', metavar='IDS', default=None, help='F674: follow-up tasks you filed, comma-separated')
     ap.add_argument('--next', metavar='IDEA', default=None, help='F674: the next idea to try')
     ap.add_argument('--did', metavar='LINE', default=None, help='F674: one line of what was done')
-    ap.add_argument('--reproduced', metavar='YES|NO', default=None, help='F674: a bug (B) task: was the bug shown failing')
+    ap.add_argument('--reproduced', metavar='YES|NO|OBVIOUS', default=None, help='F674/F776: a bug (B) task, required: was the bug shown failing before the fix (obvious: a plain code fix)')
     ap.add_argument('--named', metavar='ANSWERS',
                     help='answers the removal check\'s list of what still names what this diff removes, e.g. '
                          '"1 filed B12; 2-3 kept because <why>"')
