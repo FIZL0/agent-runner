@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: concept pages filed or updated with --file keep their SVG, srcset and CSS pictures, and missing ones are warned about (B1119)
 - Fixed: checked by screenshot that a starting chat row shows its delete button (T105)
 - Fixed: a concept's pick list shows its declared options (pick buttons or plan concept --options) by name, never the page's headings, and records the picked name (B1120)
 - Changed: the run page's state badge shows 'At cap', 'Stalled' or 'N/M working · K merging' instead of always 'Running' (F787)
