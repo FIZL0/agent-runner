@@ -17,7 +17,7 @@ STEPS = (  # (the failing step, words in the reason that name it): the step name
     ('clippy', ('clippy',)),
     ('merge conflict', ('conflict',)),
     ('build', ('build', 'compile', 'cargo check')),
-    ('tests', ('test', 'gate')),
+    ('tests', ('test',)),
     ('session quit', ('session quit', 'session ended', 'stalled', 'quit')),
 )
 ENDS = ('parked', 'left', 'part landed', 'no commits')  # state.EV_PARKED, EV_LEFT, EV_PART, EV_NO_COMMITS
@@ -31,7 +31,7 @@ def step_of(kind: str, why: str) -> str:
     if kind == 'no commits':
         return 'no commits'
     low = why.lower()
-    at = {s: max((m.start() for w in words for m in re.finditer(rf'\b{re.escape(w)}', low)), default=-1)
+    at = {s: max((m.start() for w in words for m in re.finditer(rf'\b{re.escape(w)}(?:s|ed|ing)?\b' if w == 'quit' else rf'\b{re.escape(w)}', low)), default=-1)
           for s, words in STEPS}
     best = max(at, key=lambda s: at[s])  # the step named last: what still failed after any repair
     return best if at[best] >= 0 else 'merge' if kind == 'parked' else 'stopped'
@@ -141,5 +141,8 @@ def lines(tids, events: list[dict] | None = None) -> list[str]:
 def status_block(st: dict, todo_lines: list[str]) -> str:
     """The `status` lines for tasks tried this run that are still open ('' when none)."""
     from agent_runner import plan as P
-    tried = {str(t) for t in st.get('tried') or ()} & set(P.open_ids(todo_lines))
-    return 'tried this run, still open:\n' + '\n'.join(lines(tried)) if tried else ''
+    try:
+        tried = {str(t) for t in st.get('tried') or ()} & set(P.open_ids(todo_lines))
+        return 'tried this run, still open:\n' + '\n'.join(lines(tried)) if tried else ''
+    except Exception as e:  # never let this hint break the rest of `status`
+        return f'tried this run: could not read why ({e})'
