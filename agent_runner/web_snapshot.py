@@ -117,6 +117,8 @@ def with_extras(snap: dict) -> dict:
     snap['example'] = example_project()  # F194b: its page shows the walkthrough
     snap['home'] = home_address()  # B153: the project name top-left links to Runner Home
     snap['scheduled'] = scheduled_rows()  # F586: the tasks that wait for a date, soonest first
+    from agent_runner import web_lanes
+    snap['lanes'] = web_lanes.lane_rows()  # F773: each branch main has moved past, with its notice
     return snap
 
 
