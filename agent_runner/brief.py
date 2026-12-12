@@ -13,6 +13,7 @@ from agent_runner import plan_split
 from agent_runner import audit, pitch, plan as P, shared_tools
 from agent_runner.gitops import missing_remote
 from agent_runner.guide import GLOSSARY, OWN_FILES, SAFE_SHELL, SPLIT_FILES, VERIFY
+from agent_runner.guide_text import LOOKUP_NAMES  # F777
 from agent_runner.state import C, default_branch, git, log, ROOT
 
 # F643: checks get run, not skipped; and a task's Check is one this machine can run.
@@ -87,6 +88,7 @@ the person a page (a concept's options, a report), run `{runner} publish-page <t
 shows it, and it prints the page's claude.ai URL.
 
 """ + VERIFY + """ What you do hand over, write in short steps (under "What you ask of a person").
+""" + LOOKUP_NAMES + """
 
 """ + RUN_CHECKS + """
 
