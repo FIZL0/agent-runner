@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.127.0 (2026-12-12)
+
 - Changed: lane names in the scheduler and plan add become branch; --lane stays as a hidden alias of --branch (C90b)
 - Added: [run] full_gate_every: merge gates run only the picked suites, the whole gate every Nth merge and before a release (F769)
 - Added: a task whose session left its work uncommitted goes back in the pool up to [run] retries times (default 2), its brief starting from the leftover branch; after the last it is asked under Needs you (issue #12) (F780)
