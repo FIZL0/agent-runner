@@ -38,3 +38,6 @@ Kept back some cut wording within the cap ("project", "before you ask"). test_do
 
 ## Retry after B1123
 Cherry-picked wip/F784-2's two work commits onto main (dropped its old done commit). guide_control.py conflicted with main's shorter control brief: kept main's text and only added the bug-evidence line to the queue guide section. Suites bug_evidence, control, done, brief, plan pass.
+Review: reverted the LOOKUP_NAMES/NO_BANG shortening in guide_text.py (no longer needed after B1123; control and brief suites pass without it).
+
+**Not verified**: the evidence check is a wording heuristic (a line with a failure word and "main/before/old code"); a task with no journal entry is not refused; the named target device is not checked. Deliberate, noted for a follow-up.
