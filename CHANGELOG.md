@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: T93 checked live that a lane task's session starts from its lane branch (T93)
 - Changed: T95 checked the look of the Try these by hand popup (device headings as headings) (T95)
 - Fixed: T96 hosts scan checked over real ssh against omarchy-desktop (T96)
 ## 0.126.0 (2026-12-12)
