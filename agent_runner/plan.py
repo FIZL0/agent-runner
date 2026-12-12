@@ -1097,24 +1097,24 @@ def ui_flag(rest: list[str]) -> tuple[list[str], bool | None]:
     return [a for a in rest if a not in ('--ui', '--no-ui')], flag
 
 
-def lane_flag(rest: list[str]) -> tuple[list[str], str | None]:
-    """F732: `plan add` arguments without `--branch lane/NAME` (`--branch NAME` and `--lane NAME` too), and the
+def branch_flag(rest: list[str]) -> tuple[list[str], str | None]:
+    """F732: `plan add` arguments without `--branch lane/NAME` (`--branch NAME` and the hidden alias `--lane NAME`), and the
     NAME given ('' for a bad one, None when not given). The task lands on branch lane/NAME, not the main branch
     (concept K51): ` | branch: lane/NAME` on its line."""
-    from agent_runner import branch_queue as lanes
-    out, lane, i = [], None, 0
+    from agent_runner import branch_queue as bq
+    out, branch, i = [], None, 0
     while i < len(rest):
         if rest[i] in ('--branch', '--lane'):
-            lane = rest[i + 1] if i + 1 < len(rest) else ''
+            branch = rest[i + 1] if i + 1 < len(rest) else ''
             i += 2
             continue
         if rest[i].startswith(('--branch=', '--lane=')):
-            lane = rest[i].split('=', 1)[1]
+            branch = rest[i].split('=', 1)[1]
         else:
             out.append(rest[i])
         i += 1
-    lane = lane if lane is None else lane.removeprefix(lanes.PREFIX)
-    return out, (lane if lane is None or lanes.valid(lane) else '')
+    branch = branch if branch is None else branch.removeprefix(bq.PREFIX)
+    return out, (branch if branch is None or bq.valid(branch) else '')
 
 
 def open_release(ls: list[str]) -> str:
@@ -3184,8 +3184,8 @@ def _p_add(a, x):
     now = rel and '--now' in a.rest
     rest, solo = alone_flag(a.rest)  # F130: --alone tags it `(alone)`
     rest, ui = ui_flag(rest)  # F677: --ui marks a task that changes the interface
-    rest, lane = lane_flag(rest)  # F732: --branch lane/NAME lands it on that branch
-    if lane == '':
+    rest, br = branch_flag(rest)  # F732: --branch lane/NAME lands it on that branch
+    if br == '':
         print(f'{PROG}: not added: --branch takes lane/NAME, NAME in lower case letters, digits, ".", "_", "-"',
               file=sys.stderr)
         return 2
@@ -3209,7 +3209,7 @@ def _p_add(a, x):
             keyed += f' | after: {ALL}'  # it waits for everything ahead of it
         if not where and not given:
             where = 'bottom'  # the end of the leading section: behind the work queued there
-    text += keyed + (' | ui: yes' if ui else '') + (f' | branch: lane/{lane}' if lane else '')
+    text += keyed + (' | ui: yes' if ui else '') + (f' | branch: lane/{br}' if br else '')
     if why := _needs_wrong(text):  # F168
         print(f'{PROG}: not added: {why}', file=sys.stderr)
         return 2

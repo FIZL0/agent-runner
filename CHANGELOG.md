@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: lane names in the scheduler and plan add become branch; --lane stays as a hidden alias of --branch (C90b)
+- Added: [run] full_gate_every: merge gates run only the picked suites, the whole gate every Nth merge and before a release (F769)
 - Fixed: CI gate on main (Home's link test wording without ttyd), confirmed fixed (B1114)
 - Fixed: approving, changing or shelving a concept also clears the DECIDE the control session that filed it asked about it (issue #11) (F779)
 - Changed: [run] mode is a ladder of four: rapid, normal (the new default: done runs no tests, every merge runs test), careful, production (F754)
