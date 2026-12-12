@@ -1,13 +1,13 @@
 /* F666: Settings' Behaviour section: the [run] mode picker (rapid / careful / production) at its top, and under it the
    keys the mode sets, each marked when set by hand (a value of its own, which wins over the mode) */
-const BEHAVIOUR_MODES=[['rapid','Rapid','Fewer reviews, faster merges'],['careful','Careful','The defaults'],['production','Production','Every task reviewed, full tests, you approve']];
+const BEHAVIOUR_MODES=[['rapid','Rapid','Fewer reviews, faster merges'],['normal','Normal','The defaults: each merge runs the tests'],['careful','Careful','Each task runs its own tests too'],['production','Production','Every task reviewed, full tests, you approve']];
 const BEHAVIOUR_KEYS=['run.test','run.affected_tests','run.test_since','run.review','run.review_min_lines','run.approve','git.push_merge','models.sizes'];
 const behaviourOwn=id=>id==='run.mode'||BEHAVIOUR_KEYS.includes(id);
 /* the mode in view on this tab: a draft or a save on its way first, then the value that wins */
 function behaviourMode(k,side){
   const d=(S.draft||{})[setField('run.mode',side)];if(d&&!d.unset&&d.text)return String(d.text);
   const c=setGoing('run.mode',side);if(c&&!c.unset)return String(c.value);
-  return String(k.value||k.default||'careful');
+  return String(k.value||k.default||'normal');
 }
 function behaviourHTML(all){
   const mk=all.find(k=>settingId(k)==='run.mode');if(!mk)return '';
