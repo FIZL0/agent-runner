@@ -30,3 +30,14 @@ passed alone right after (not looked into further).
 
 ## Not verified
 - test_no_claude failed once in the full loop and passed alone: a load flake, cause not found.
+
+## Second attempt (2026-12-12, on bcade4edd)
+The wip/B1115 attempt was parked (merge gate failed in test_control on another merge). Reproduced on current
+main: 11 suites failed (control, done_docs, no_claude, pitch, runner, setting_checks, settings, stale, stop_now,
+voice, windows_posix_scan). Merged wip/B1115 in (without its CHANGELOG/plan edits): all but settings and
+no_claude passed. test_settings had a new break from F780: `[run] retries` had no Settings words and its DEFAULTS
+comment started with a task id (C14). Added the words and dropped the id. test_no_claude failed once in the loop
+and passed alone again (same as the first attempt).
+
+## Not verified
+- test_no_claude "the conflict is resolved and merged" fails under load, passes alone: cause not found.

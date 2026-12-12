@@ -49,7 +49,7 @@ _GROUP_OF: dict[str, str] = {k: g for g, ks in (
     ('look', 'run.web run.web_port run.web_open run.web_https ui.trusted_networks ui.theme run.auto_upgrade run.install_skill '
              'run.agent run.engine'),
     ('upkeep', 'run.slot_max_gb run.min_free_gb run.main_clean run.proc_max_gb run.min_free_mem_gb run.sparse run.sparse_always '
-               'run.batch_max run.max_unmerged run.fix_merges run.fix_ahead_max run.repair_merges run.command_timeout '
+               'run.batch_max run.max_unmerged run.fix_merges run.fix_ahead_max run.repair_merges run.retries run.command_timeout '
                'run.idle_timeout run.gate_timeout run.fix_timeout run.stall '
                'run.split_files run.auto_audit models.audit run.audit_tokens run.audit_lenses run.context_warn run.lean '
                'run.slot_memory plan.lessons run.include_task_id_in_commit run.rules_pointer plan.need_files plan.context_kb '
@@ -135,6 +135,7 @@ HINTS: dict[str, str] = {
     'run.fix_merges': 'A session fixes conflicts',
     'run.fix_ahead_max': 'Fixed beside other merges',
     'run.repair_merges': 'One repair try per merge',
+    'run.retries': 'Tries after unsaved work',
     'run.command_timeout': 'Then a command has failed',
     'run.idle_timeout': 'No output, no work: stopped',
     'run.gate_timeout': 'Backstop for slow tests',
@@ -217,6 +218,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'run.full_gate_every': ('merge', 'Whole test every N merges', 'One merge in this many runs the whole test; the others only the tests the change picks. 0: the whole test every time.'),
     'run.fix_merges': ('merge', 'Fix merge conflicts', 'A session resolves a conflict. Off: it waits for you.'),
     'run.fix_ahead_max': ('merge', 'Conflicts fixed at once', 'How many are fixed beside other merges. 0: one at a time, while merges wait.'),
+    'run.retries': ('merge', 'Start again after leftover work', 'Times a task whose session left work uncommitted starts again from it. 0: it asks you at once.'),
     'run.repair_merges': ('merge', 'Repair failed merges', 'A merge that fails its test gets one session to repair it. Off: it goes back at once.'),
     'run.command_timeout': ('merge', 'Longest command', 'Seconds a test or command may take before it counts as failed. Too low fails slow tests.'),
     'run.idle_timeout': ('merge', 'Stop a hung test after', 'Seconds a merge test or fix session may go with no output and no work before it is stopped. 0: never.'),
