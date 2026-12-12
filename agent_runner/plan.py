@@ -2918,6 +2918,7 @@ def _p_concept(a, x):
     if src_file and not src_file.is_file():
         print(f'{PROG} concept: --file {src_file}: no such file', file=sys.stderr)
         return 2
+    _warn_missing_pictures(src_file)
     kid, bid = concept_shown(title, page, files, todo=x.todo, done=x.done, local=local)
     if x.c and src_file and not local:  # F719: the session's own copy of the page it published (claude.ai cannot be fetched)
         from agent_runner.page_copy import inline_images  # B1060: its pictures go inside the copy
@@ -3031,6 +3032,14 @@ def _p_change(a, x):
     return x.say(change(a.id, _text(a)) + _ps.big_note(a.id, x))
 
 
+def _warn_missing_pictures(src) -> None:
+    """B1119: say loudly which pictures a concept page names that are not beside it (the copy cannot show them)."""
+    from agent_runner.page_copy import missing_images
+    if src and (gone := missing_images(src)):
+        print(f'WARNING: {src} names pictures with no file beside it, so the run\'s copy cannot show them: '
+              + ', '.join(gone), file=sys.stderr)
+
+
 def _p_concept_updated(a, x):
     """`plan concept-updated K "<what changed>" [--file PAGE]` (F197a): a chat updated concept K's page at the same
     link; the run shows it as Updated with those words. --file: the updated page, copied over the run's copy."""
@@ -3045,6 +3054,7 @@ def _p_concept_updated(a, x):
     if not x.c or not re.fullmatch(r'[A-Za-z]+\d+\w*', a.id) or not what or (page and not Path(page).is_file()):
         print(f'{PROG} concept-updated <concept id> "<what changed>" [--file <the updated page>]', file=sys.stderr)
         return 2
+    _warn_missing_pictures(Path(page) if page else None)
     return x.say(f'concept {a.id} updated (version {concept_news.updated(x.c, a.id, what, page)}): '
                  'the run shows it as Updated until its details are opened')
 
