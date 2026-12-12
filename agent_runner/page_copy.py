@@ -447,10 +447,7 @@ IMG_SRC = re.compile(r'''(<img\b[^>]*?\bsrc\s*=\s*)(?:"([^"]+)"|'([^']+)'|([^"'\
 def inline_images(src: Path) -> bytes:
     """B1060: the page `src` with every local <img src> (relative to the page, a file path or file:// URL) made
     a data: URI, so its copy shows the pictures in the sandboxed /concept/<ID> view and on claude.ai. A remote,
-    data: or missing picture is left as it was."""
-    import base64
-    import mimetypes
-    from urllib.parse import unquote, urlparse
+    data: or missing picture is left as it was. B1119: srcset, SVG <image href> and CSS url() too."""
     raw = src.read_bytes()
     try:
         text = raw.decode('utf-8')
@@ -458,16 +455,75 @@ def inline_images(src: Path) -> bytes:
         return raw  # not UTF-8: copied as it is
 
     def one(m):
-        ref = html.unescape(m[2] or m[3] or m[4])
-        if re.match(r'(?:[a-z][a-z0-9+.-]*:(?!//)|https?:|data:|//)', ref, re.I) and not ref.startswith('file:'):
-            return m[0]
-        p = Path(unquote(urlparse(ref).path) if ref.startswith('file:') else unquote(ref.split('#')[0].split('?')[0]))
-        p = p.expanduser() if p.is_absolute() or str(p).startswith('~') else src.parent / p
-        mime = mimetypes.guess_type(p.name)[0] or ''
-        if not mime.startswith('image/') or not p.is_file():
-            return m[0]
-        return f'{m[1]}"data:{mime};base64,{base64.b64encode(p.read_bytes()).decode()}"'
-    return _with_named_images(src, IMG_SRC.sub(one, text), text).encode('utf-8')
+        uri = _image_uri(src, html.unescape(m[2] or m[3] or m[4]))
+        return f'{m[1]}"{uri}"' if uri else m[0]
+
+    def many(m):  # B1119: srcset="a.png 1x, b.svg 2x"
+        parts = []
+        for part in html.unescape(m[2] or m[3]).split(','):
+            ref, _, rest = part.strip().partition(' ')
+            parts.append(' '.join(x for x in (_image_uri(src, ref) or ref, rest.strip()) if x))
+        return f'{m[1]}"{", ".join(parts)}"'
+
+    def css(m):  # B1119: url(a.png) in a style
+        ref = m[2] or m[3] or m[4]
+        uri = _image_uri(src, html.unescape(ref.strip()))
+        return f'url({uri})' if uri else m[0]  # unquoted: a style="…" attribute keeps its quotes
+
+    out = IMG_SRC.sub(one, text)
+    out = SRCSET.sub(many, out)
+    out = SVG_HREF.sub(one, out)
+    out = CSS_URL.sub(css, out)
+    return _with_named_images(src, out, text).encode('utf-8')
+
+
+SRCSET = re.compile(r'''(<(?:img|source)\b[^>]*?\bsrcset\s*=\s*)(?:"([^"]+)"|'([^']+)')''', re.I)
+SVG_HREF = re.compile(r'''(<image\b[^>]*?\b(?:xlink:)?href\s*=\s*)(?:"([^"]+)"|'([^']+)'|([^"'\s>]+))''', re.I)
+CSS_URL = re.compile(r'''(url\(\s*)(?:"([^"]+)"|'([^']+)'|([^"')\s]+))\s*\)''', re.I)
+
+
+def _image_path(src: Path, ref: str) -> Path | None:
+    """B1119: the local file a page's picture reference names (relative to the page, a path or file:// URL);
+    None for a remote, data: or other URL."""
+    from urllib.parse import unquote, urlparse
+    if re.match(r'(?:[a-z][a-z0-9+.-]*:(?!//)|https?:|data:|//|#)', ref, re.I) and not ref.startswith('file:'):
+        return None
+    p = Path(unquote(urlparse(ref).path) if ref.startswith('file:') else unquote(ref.split('#')[0].split('?')[0]))
+    if not str(p) or str(p) == '.':
+        return None
+    return p.expanduser() if p.is_absolute() or str(p).startswith('~') else src.parent / p
+
+
+def _image_uri(src: Path, ref: str) -> str:
+    """The data: URI of the local picture `ref` names, '' when it is no local picture file."""
+    import base64
+    import mimetypes
+    p = _image_path(src, ref)
+    mime = (mimetypes.guess_type(p.name)[0] or '') if p else ''
+    if p and not mime and p.suffix.lower() == '.svg':
+        mime = 'image/svg+xml'
+    if not mime.startswith('image/') or not p.is_file():
+        return ''
+    return f'data:{mime};base64,{base64.b64encode(p.read_bytes()).decode()}'
+
+
+def missing_images(src: Path) -> list[str]:
+    """B1119: the local pictures page `src` names (img src, srcset, SVG image href, CSS url()) with no file there."""
+    try:
+        text = src.read_text(encoding='utf-8')
+    except (OSError, UnicodeDecodeError):
+        return []
+    refs = [m[2] or m[3] or m[4] for m in IMG_SRC.finditer(text)] + \
+        [m[2] or m[3] or m[4] for m in SVG_HREF.finditer(text)] + \
+        [(m[2] or m[3] or m[4]).strip() for m in CSS_URL.finditer(text)] + \
+        [p.strip().partition(' ')[0] for m in SRCSET.finditer(text) for p in (m[2] or m[3]).split(',')]
+    out = []
+    for ref in refs:
+        ref = html.unescape(ref)
+        p = _image_path(src, ref)
+        if p and p.suffix.lower() in IMAGE_EXT and not p.is_file() and ref not in out:
+            out.append(ref)
+    return out
 
 
 NAMED_CAP = 25 << 20  # bytes of pictures a page's map may hold
