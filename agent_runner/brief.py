@@ -407,9 +407,11 @@ cannot run here: pass `--reproduced no` with `--skipped-check "<what to try and 
 Needs you until the person says it is gone, and their 'still broken' brings it back. If no check fails the way they \
 saw it, block and ask rather than guess. A report that repeats a ticked task (still, again, did not fix) names that \
 task and says in your journal why its check missed the bug. `{runner} done` refuses a bug task with no \
-`--reproduced`. If you cannot reproduce the bug, say so: pass `--reproduced no` to `{runner} done` \
-(and `--reproduced yes` when you did) and write it in your journal; the code still lands, but the task goes to \
-Needs you for the person to try the fix instead of closing as done."""
+`--reproduced`, a `--reproduced yes` whose journal has no line showing the check failing on main (before the \
+fix), and a `--reproduced obvious` whose journal does not say why it is obvious. If you cannot reproduce the bug \
+and nothing but the person's device shows it, `--reproduced no` needs that `--skipped-check ... --by device`; \
+otherwise you couldn't reproduce it: block with `--blocked "DECIDE: Couldn't reproduce ...; what am I missing?"` \
+rather than tick a guess."""
 
 
 RESEARCH_PROMPT = """\
