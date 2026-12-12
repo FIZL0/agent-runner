@@ -103,6 +103,8 @@ DEFAULTS: dict = {
                                 # `agent-runner context` reports it, `run` warns past it; 0 = no warning
         'glossary': 'GLOSSARY.md',  # the project's glossary (`agent-runner glossary`), seeded by the first control
                                 # session and named in every brief; false = off: no file written, briefs skip it
+        'setup_doc': 'docs/SETUP.md',  # F782: where a task records an edit it made outside the repo (a general
+                                # recipe, no personal details); `done --outside-repo` refuses while it is unchanged
     },
     'run': {
         'mode': 'normal',       # a preset ladder over other keys; one set by hand still wins. normal: `done` runs
