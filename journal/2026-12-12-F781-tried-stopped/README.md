@@ -34,3 +34,8 @@
 - Review: removed a repeated check in test_tried_why; `tried_rows` now reads the config's events.jsonl when
   `status.read_events()` gives nothing (a process with no run state loaded). Left as is: `needs` (not a person's
   item), log shown as a path (no notes route on the page), retry of a blocked task unblocks it (T123's part-done case).
+
+## Third attempt
+- wip/F781-2 failed the gate only on main's test_control wording check (fixed on main by B1123). Merged wip/F781-2
+  onto main; CHANGELOG conflict taken from main. Suites control, tried_why, ui_model_controls, web_plan, plan,
+  ui_model_queue, status pass.
