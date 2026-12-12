@@ -2891,11 +2891,12 @@ def _p_concept(a, x):
     from agent_runner.plan_concepts import concept_shown  # C52: the module imports this one
     words, opts, it = [], {}, iter(a.rest)
     for w in it:
-        if w in ('--page', '--files', '--file'):
+        if w in ('--page', '--files', '--file', '--options'):
             opts[w[2:]] = next(it, '')
         else:
             words.append(w)
     title, page = ' '.join(words).strip(), (opts.get('page') or '').strip()
+    names = [n.strip() for n in (opts.get('options') or '').split('|') if n.strip()]  # B1120: the declared options
     local = None
     if x.c and (m := re.fullmatch(r'/concept/([A-Za-z]+\d+[a-z0-9]*)', page)) and \
             (src := x.c.notes('concepts', f'{m[1]}.html')).is_file():  # F406f: no claude.ai page, so the run page's copy
@@ -2911,7 +2912,7 @@ def _p_concept(a, x):
             x.c.notes('concepts', f'{tid}.url').write_text(f'/concept/{tid}\n', encoding='utf-8')
             return f'/concept/{tid}'
     if not title or not (local or re.match(r'https?://\S+$', page)):
-        print(f'{PROG} concept "<what the page shows options for>" (--file <the page> | --page <the page\'s URL>) [--files A,B]',
+        print(f'{PROG} concept "<what the page shows options for>" (--file <the page> | --page <the page\'s URL>) [--files A,B] [--options "A|B"]',
               file=sys.stderr)
         return 2
     files = [f for f in re.split(r'[,\s]+', opts.get('files') or '') if f] or None
@@ -2926,6 +2927,9 @@ def _p_concept(a, x):
     if x.c and not local:
         concept_copy(x.c, page, kid)  # B882: the copy publish-page kept of this claude.ai page
         concept_copy_backfill(x.c, x.done)
+    if x.c and names:  # B1120: the card lists these, by name, and an approval records the name
+        from agent_runner.ui_model_concept import declare_options
+        declare_options(str(x.c.notes('concepts', f'{kid}.html')), names)
     page = f'/concept/{kid}' if local else page
     _filed_here(x.c, kid, bid)
     head = f'concept {kid} filed, done' if kid != bid else f'{bid} filed'

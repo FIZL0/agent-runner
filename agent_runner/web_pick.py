@@ -148,6 +148,12 @@ def _concept_pick(tid: str, option: str) -> tuple[list[str], str] | None:
     if not build or not PICK_OPTION.fullmatch(option or ''):
         return None
     opts = U.concept_options(U.concept_copy(cid or tid))
+    if any(o.get('letter') for o in opts):  # B1120: declared options and the page's pick buttons know their letters
+        got = [o for o in opts if o.get('letter') == option.upper()]
+        if not got:
+            return None
+        choice = got[0]['name']
+        return ['plan', 'approve', cid or tid, choice], f'Approved {choice}: the run starts {build}.'
     named = [o for o in opts if re.match(rf'\s*(option\s+)?{re.escape(option)}\s*[:.)-]', o['name'], re.I)]
     i = ord(option.upper()) - ord('A') if len(option) == 1 and option.isalpha() else -1
     if opts and not named and not 0 <= i < len(opts):

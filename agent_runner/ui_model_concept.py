@@ -10,6 +10,7 @@ from agent_runner.ui_model_lazy import U
 
 from agent_runner import state as S
 from pathlib import Path
+import json
 import os
 import re
 
@@ -146,20 +147,112 @@ def concept_page(html: str) -> dict:
 
 _OPTIONS: dict[str, tuple[float, list]] = {}  # a concept copy's path: (its mtime, its options)
 
+PICK_HREF = re.compile(r'/pick\?(?:[^"\'#]*&)?o=([A-Za-z0-9]{1,8})(?:[&#]|$)')  # B1120: a pick-links button's href
+REC_MARK = re.compile(r'\s*[(\[—–-]*\s*recommended\s*[)\]]?\s*$|\s*★\s*', re.I)
+
+
+class _Picks(HTMLParser):
+    """B1120: a concept page's pick buttons (links to /pick?…&o=A that pick-links made) as [(option, label)]."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.picks: list[tuple[str, str]] = []
+        self.at: str | None = None
+        self.buf: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == 'a' and (m := PICK_HREF.search(dict(attrs).get('href') or '')):
+            self.at, self.buf = m.group(1), []
+
+    def handle_endtag(self, tag):
+        if tag == 'a' and self.at is not None:
+            label = ' '.join(''.join(self.buf).split())
+            if not any(o == self.at for o, _ in self.picks):
+                self.picks.append((self.at, label))
+            self.at = None
+
+    def handle_data(self, data):
+        if self.at is not None:
+            self.buf.append(data)
+
+
+def page_picks(html: str) -> list[dict]:
+    """B1120: the options a concept page's own pick buttons offer: [{'name', 'rec', 'letter'}], the name the
+    button's label ('Use set A (recommended)' is named 'Use set A'); [] for a page with none."""
+    p = _Picks()
+    try:
+        p.feed(html or '')
+        p.close()
+    except Exception:  # noqa: BLE001 - a broken page shows what parsed
+        pass
+    return [{'name': REC_MARK.sub('', label).strip() or f'Option {o.upper()}', 'rec': bool(REC_MARK.search(label)),
+             'letter': o.upper()} for o, label in p.picks]
+
+
+def declared_file(path: str) -> Path:
+    """B1120: where a concept's declared options are kept, beside its page copy: <ID>.options.json."""
+    p = Path(path)
+    return p.with_name(f'{p.stem}.options.json')
+
+
+def declare_options(path: str, names: list[str], letters: list[str] | None = None) -> list[dict]:
+    """B1120: keep concept options the filer declared (`plan concept --options`, `pick-links`) beside the copy at
+    `path`: each name as given ('Set A (recommended)' marks it recommended); `letters` are the pick links' options.
+    Names already declared for those letters are kept when `names` are bare letters."""
+    letters = letters or [chr(65 + j) if j < 26 else str(j + 1) for j in range(len(names))]
+    old = {o.get('letter'): o for o in declared(path)}
+    opts = []
+    for name, letter in zip(names, letters):
+        name = str(name).strip()
+        bare = name.upper() == letter.upper()
+        got = old.get(letter.upper()) if bare else None
+        opts.append(got or {'name': '' if bare else REC_MARK.sub('', name).strip(),
+                            'rec': bool(REC_MARK.search(name)), 'letter': letter.upper()})
+    f = declared_file(path)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(opts) + '\n', encoding='utf-8')
+    return opts
+
+
+def declared(path: str) -> list[dict]:
+    """B1120: a concept's declared options ([{'name', 'rec', 'letter'}], name '' when only its letter is known)."""
+    if not path:
+        return []
+    try:
+        got = json.loads(declared_file(path).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return []
+    return [{'name': str(o.get('name') or ''), 'rec': bool(o.get('rec')), 'letter': str(o.get('letter') or '').upper()}
+            for o in got if isinstance(o, dict)] if isinstance(got, list) else []
+
 
 def concept_options(path: str) -> list[dict]:
-    """F79: a concept's options, from its local page copy (`concept_page`): [{'name', 'rec'}]; [] for no copy."""
+    """F79: a concept's options, from its local page copy (`concept_page`): [{'name', 'rec'}]; [] for no copy.
+    B1120: options the filer declared, or the page's own pick buttons, come first: the page's headings are only
+    read for a concept with neither ('letter' then names the pick link's option, when known)."""
     if not path:
         return []
     try:
         mt = os.path.getmtime(path)
-        if (hit := _OPTIONS.get(path)) and hit[0] == mt:
+        side = declared_file(path)
+        smt = os.path.getmtime(side) if side.is_file() else 0.0
+        if (hit := _OPTIONS.get(path)) and hit[0] == (mt, smt):
             return hit[1]
-        opts = [{'name': o['name'], 'rec': o['rec'], 'line': (o['body'] or [''])[0][:200]}
-                for o in concept_page(Path(path).read_text(encoding='utf-8', errors='replace'))['options']]
+        html = Path(path).read_text(encoding='utf-8', errors='replace')
+        said, picks = declared(path), page_picks(html)
+        if said:
+            by = {p['letter']: p for p in picks}
+            opts = [{'name': o['name'] or (by.get(o['letter']) or {}).get('name') or f'Option {o["letter"]}',
+                     'rec': o['rec'] or bool((by.get(o['letter']) or {}).get('rec')), 'line': '', 'letter': o['letter']}
+                    for o in said]
+        elif picks:
+            opts = [dict(p, line='') for p in picks]
+        else:
+            opts = [{'name': o['name'], 'rec': o['rec'], 'line': (o['body'] or [''])[0][:200]}
+                    for o in concept_page(html)['options']]
     except OSError:
         return []
-    _OPTIONS[path] = (mt, opts)
+    _OPTIONS[path] = ((mt, smt), opts)
     return opts
 
 
