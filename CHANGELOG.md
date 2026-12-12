@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: T93 checked live that a lane task's session starts from its lane branch (T93)
 - Added: merge health watcher: every [run] health_every (6h) a report on merges in every run here and on ssh hosts, with a Needs you item of recommended changes (F768)
 - Changed: with the merge queue on, a release is cut from main, enters the queue with the full gate and holds no other merge; auto releases are always cut (F767e)
 - Changed: finished tasks merge through the merge queue: gates in the gate pool on the picked tests, landing in queue order, a failed gate to a repair that requeues (F767d1)
