@@ -269,6 +269,12 @@ def session_rows(st: dict, ls: list[str], titles: dict[str, str], now: float, li
     return out
 
 
+def _merge_queue(st: dict, titles: dict) -> dict:
+    """F767f: the merge queue's rows for the run page (ui_model_queue.merge_queue_rows)."""
+    from agent_runner.ui_model_queue import merge_queue_rows
+    return merge_queue_rows(st, titles)
+
+
 def unpushed_line() -> str:
     """F98: how many landed changes wait for the person's approval to be pushed; '' for none."""
     try:
@@ -606,6 +612,7 @@ def snapshot(up: bool | None = None, now: float | None = None, log_n: int | None
             'responses': kept_responses(),  # F425a
             'kinds': theme.kind_table(U._kind_names()),  # F195b
             'merging': merge_rows.rows(st, titles, U._bridge_link, links) if up else [],  # F426e
+            'merge_queue': _merge_queue(st, titles) if up else {'rows': [], 'gates': 0, 'running': 0},  # F767f
             'usage_max': {'session': S.C.run.get('session_max'), 'week': S.C.run.get('weekly_max')},  # F426e
             'usage_held': _usage_held(st) if up else '',  # F468
             'usage': usage_rows(st), 'lately': U.with_outcomes(lately(titles)), 'past_releases': past_releases(titles), 'chat_quiet': U.chat_quiet(), 'chat_model': new_chat_model(),

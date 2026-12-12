@@ -79,6 +79,7 @@ class QueueRun:
         self.why: dict[str, str] = {}
         self.out: dict[str, str] = {}  # entry -> its failed gate's whole output, for the repair
         self.landed: list[str] = []
+        self.started: dict[str, float] = {}  # F767f: entry -> when its gate started, for the run page
         self.results: dict[str, str | None] = {}  # entry -> None (landed) or why it is out for good
         self.lock = threading.RLock()
         self.ref = ref or (lambda t: f'task/{t}')
@@ -138,6 +139,8 @@ class QueueRun:
             self.stacks[tid] = e.base
             if self.pool.start(tid) is None:
                 keep.append(tid)
+            else:
+                self.started[tid] = time.time()
         self.waiting = list(dict.fromkeys(keep))
 
     def _collect(self) -> None:
@@ -205,6 +208,15 @@ class QueueRun:
                 self.queue.evicted.remove(tid)
             self.results[tid] = why
 
+    def state(self) -> dict:
+        """F767f: the queue for the run state's `merge_queue`: entries in order (an entry out for repair last,
+        as 'repair') and how many gates run at once; ui_model_queue.merge_queue_rows reads it."""
+        with self.lock:
+            ent = [{'id': e.task, 'state': e.state, 'since': self.started.get(e.task) if e.state == MQ.TESTING else None}
+                   for e in self.queue.entries]
+            ent += [{'id': t, 'state': 'repair', 'since': None} for t in self.queue.evicted]
+        return {'entries': ent, 'gates': self.pool.size}
+
     def tick(self) -> None:
         with self.lock:
             self._collect()
@@ -228,6 +240,18 @@ class QueueRun:
 _RUNS: dict[tuple, QueueRun] = {}
 _RUNS_LOCK = threading.Lock()
 TICK = 1.0  # s
+
+
+def run_state() -> dict:
+    """F767f: this run's merge queues as one, for the run state (`merge_queue`); {} when none holds entries."""
+    from agent_runner import state
+    ent, gates = [], 0
+    for (root, _b), q in list(_RUNS.items()):
+        if root == str(state.ROOT):
+            s = q.state()
+            ent += s['entries']
+            gates += s['gates'] if s['entries'] else 0
+    return {'entries': ent, 'gates': gates} if ent else {}
 
 
 def run_gate_cmd(tid: str, d: Path, suites: list, full: bool) -> str:
