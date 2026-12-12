@@ -111,6 +111,9 @@ def tried_rows(tids, events: list[dict] | None = None) -> dict[str, dict]:
         try:
             from agent_runner import status
             events = status.read_events()
+            if not events:  # no run state loaded here: read the config's events.jsonl itself
+                from agent_runner import state
+                events = read(state.C) if state.C is not None else []
         except Exception:  # noqa: BLE001 - costs the words, not the caller
             events = []
     last = stops(events)

@@ -27,3 +27,10 @@
   the control, the page's planWords (node), `plan retry` in a temp repo and `retry_reopened` taking it back.
 - No screenshot of the row was taken.
 - `needs` output is not changed (only `status`); a tried, still-open task is not a Needs you item.
+
+## Second attempt (wip/F781 parked on a merge conflict)
+- Merged wip/F781 onto main again; the conflicts were only in CHANGELOG/plan files, which `done` writes, so they
+  were taken from main. Suites tried_why, ui_model_controls, web_plan, plan, ui_model_queue, status pass.
+- Review: removed a repeated check in test_tried_why; `tried_rows` now reads the config's events.jsonl when
+  `status.read_events()` gives nothing (a process with no run state loaded). Left as is: `needs` (not a person's
+  item), log shown as a path (no notes route on the page), retry of a blocked task unblocks it (T123's part-done case).

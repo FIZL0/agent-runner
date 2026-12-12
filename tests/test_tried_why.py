@@ -93,8 +93,6 @@ def test_retry():
     r = cmd('plan', 'retry', 'T2')
     eq(r.returncode, 0, f'retry of a blocked one ran {r.stderr}')
     check(P.section(state.C.todo, 'T2')[0].startswith('- [ ] **T2**'), 'it is open again', P.section(state.C.todo, 'T2')[0])
-    r = cmd('plan', 'retry', 'Z9')
-    check(r.returncode != 0, 'no such task is refused', r.stdout)
     eq(T.lines([], EVENTS), [], 'status: nothing tried, no lines')
     has('\n'.join(T.lines(['T2'], EVENTS)), r'plan retry T2', 'status gives the command')
 
