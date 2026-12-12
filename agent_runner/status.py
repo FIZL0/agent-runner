@@ -981,7 +981,10 @@ def status_text(up: bool, st: dict, log_lines: list[str], titles: dict[str, str]
         out += tool_lines(st)  # F168
     out += until_lines()
     out += [x for x in (_hosts_line(),) if x]  # F726
-    if st.get('merging'):
+    from agent_runner.ui_model_queue import merge_queue_lines
+    mq = merge_queue_lines(st, titles)  # F767f: the merge queue in order, in place of merging
+    out += mq
+    if st.get('merging') and not mq:
         out.append('merging: ' + ', '.join(task_words(t, titles.get(t, ''), kinds) for t in st['merging']))
     events = lately_events(log_lines[-2000:], titles)
     if events:
