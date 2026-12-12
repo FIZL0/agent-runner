@@ -10,6 +10,11 @@
   "Stopped this run: …", opens to "Next: …" (+ log) and a Retry button (`queue_retry` control).
 - `status` prints "tried this run, still open:" with why, next, and the `plan retry` command.
 - tests/test_tried_why.py; two counts in test_ui_model_controls / test_web_plan updated for the new control.
+- After the spec review: the step is the one named last in the reason (clippy repaired, then the build failed
+  reads as build), words match at word starts (no 'test' in 'latest'); a blocked tried row (part landed, rest
+  blocked) gets the info too, and `plan retry` of a blocked task unblocks it with the note.
+- Kept as is: the log is shown as its path in code, not a link (the run page serves no notes files);
+  `needs` is unchanged on purpose (a still-open failed task is not waiting on a person).
 
 ## Tried that failed
 - First `plan retry` read events via `status.read_events()`, but a `plan` command has no run state loaded

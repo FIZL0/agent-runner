@@ -46,8 +46,8 @@ def cmd(*args) -> subprocess.CompletedProcess:
 def test_words():
     print('the failing step, its line and the next step, from the last end event')
     rows = T.tried_rows(['T1', 'T2', 'T3'], EVENTS)
-    eq(rows['T1']['step'], 'clippy', 'a gate with clippy in it')
-    eq(rows['T1']['next'], 'retry from wip/T1 and fix the clippy warnings', 'retry from its wip branch')
+    eq(rows['T1']['step'], 'build', 'clippy repaired, then the build failed: the build is what still fails')
+    eq(rows['T1']['next'], 'retry from wip/T1 and fix the build', 'retry from its wip branch')
     has(rows['T1']['why'], 'mismatched types', 'the key error line')
     eq(rows['T2']['next'], 'retry to finish the part that is left', 'part done')
     eq(rows['T3']['next'], 'retry it, or drop it', 'no record')
@@ -56,7 +56,8 @@ def test_words():
     eq(T.step_of('parked', 'the system is running low on memory'), 'memory watch', 'memory')
     eq(T.recommend('left', 'tests'), 'needs you: read why, then answer it under Needs you or retry', 'left')
     eq(T.log_of('the fix session aborted the merge; its reason is in /x/notes/fix-T1.log'), '/x/notes/fix-T1.log', 'log')
-    has(T.retry_note(rows['T1'], 'look at main.rs'), r'^retry: last attempt stopped at clippy: .*; next: retry from wip/T1.*; look at main.rs$', 'note')
+    has(T.retry_note(rows['T1'], 'look at main.rs'), r'^retry: last attempt stopped at build: .*; next: retry from wip/T1.*; look at main.rs$', 'note')
+    eq(T.step_of('parked', 'clippy: warning; see the latest room'), 'clippy', 'no step in latest or room')
 
 
 def test_row_and_button():
@@ -79,10 +80,19 @@ def test_retry():
     eq(r.returncode, 0, f'retry ran {r.stderr}')
     has(r.stdout, 'queued again: retry from wip/T1', 'says the next step')
     line = P.section(state.C.todo, 'T1')[0]
-    has(line, 'retry: last attempt stopped at clippy', 'the note is on its line, so its brief carries it')
+    has(line, 'retry: last attempt stopped at build', 'the note is on its line, so its brief carries it')
     has(git(state.ROOT, 'log', '-1', '--format=%s'), 'retry T1', 'committed')
     land.retry_reopened(tried, closed, 'main')
     eq(tried, set(), 'back in the pool')
+    r = cmd('plan', 'retry', 'Z9')
+    check(r.returncode != 0, 'no such task is refused', r.stdout)
+    P.block('T2', 'needs the rest', todo=state.C.todo)
+    git(state.ROOT, 'commit', '-qam', 'block T2')
+    rows = {q['id']: q for q in Q.queue_rows(P.lines(state.C.todo), {'tried': ['T2']})}
+    eq(rows['T2']['tried']['next'], 'retry to finish the part that is left', 'a part-done blocked row has it too')
+    r = cmd('plan', 'retry', 'T2')
+    eq(r.returncode, 0, f'retry of a blocked one ran {r.stderr}')
+    check(P.section(state.C.todo, 'T2')[0].startswith('- [ ] **T2**'), 'it is open again', P.section(state.C.todo, 'T2')[0])
     r = cmd('plan', 'retry', 'Z9')
     check(r.returncode != 0, 'no such task is refused', r.stdout)
     eq(T.lines([], EVENTS), [], 'status: nothing tried, no lines')

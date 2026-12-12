@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 
-STEPS = (  # (the failing step, words in the reason that name it), first match wins
+STEPS = (  # (the failing step, words in the reason that name it): the step named last in the reason wins
     ('memory watch', ('low on memory', 'memory watch', 'out of memory', 'oom')),
     ('clippy', ('clippy',)),
     ('merge conflict', ('conflict',)),
@@ -31,7 +31,10 @@ def step_of(kind: str, why: str) -> str:
     if kind == 'no commits':
         return 'no commits'
     low = why.lower()
-    return next((s for s, words in STEPS if any(w in low for w in words)), 'merge' if kind == 'parked' else 'stopped')
+    at = {s: max((m.start() for w in words for m in re.finditer(rf'\b{re.escape(w)}', low)), default=-1)
+          for s, words in STEPS}
+    best = max(at, key=lambda s: at[s])  # the step named last: what still failed after any repair
+    return best if at[best] >= 0 else 'merge' if kind == 'parked' else 'stopped'
 
 
 def log_of(why: str) -> str:

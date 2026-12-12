@@ -3269,11 +3269,16 @@ def _p_retry(a, x):
     run starts it again (`land.retry_reopened`) with the note in its brief."""
     from agent_runner import tried_why
     ls = lines(x.todo)
-    if not any(tid == a.id and box == ' ' for _, box, tid, _, _ in iter_tasks(ls)):
-        print(f'{PROG}: {a.id} is not an open task; only an open one is retried', file=sys.stderr)
+    box = next((b for _, b, tid, _, _ in iter_tasks(ls) if tid == a.id), None)
+    if box not in (' ', '~'):
+        print(f'{PROG}: {a.id} is not an open task; only an open or blocked one is retried', file=sys.stderr)
         return 1
     info = tried_why.tried_rows([a.id], tried_why.read(x.c))[a.id]
-    note(a.id, tried_why.retry_note(info, _text(a)))
+    text = tried_why.retry_note(info, _text(a))
+    if box == '~':  # e.g. landed part done and blocked for the rest: retrying it opens it again
+        unblock(a.id, text)
+    else:
+        note(a.id, text)
     return x.say(f'{a.id} queued again: {info["next"]}')
 
 
