@@ -9,3 +9,5 @@
 Limits: agy keeps no transcript the runner reads, so the stall check sees no transcript activity; a resume starts agy again on the brief.
 
 **Not verified**: a real agy (not installed here); a full run loop start through the hidden terminal (the argv the slot runs was run directly instead).
+
+Retry: cherry-picked only the F775 commit from wip/F775 (it had T100 commits mixed in) onto main after B1123; test_antigravity, config, slots, loop, login, control pass.
