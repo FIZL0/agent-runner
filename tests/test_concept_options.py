@@ -41,6 +41,13 @@ def main() -> None:
         argv, said = web_pick._concept_pick('K21', 'b')
         eq(argv, ['plan', 'approve', 'K21', 'Set B'], 'approval records the option name')
         check(web_pick._concept_pick('K21', 'C') is None, 'C is no option')
+        # the run page's card: its answers are the declared names, and an answer's value is the name approved
+        from agent_runner import ui_model_need as N
+        ans = N.need_answers({'label': 'CONCEPT', 'copy': str(q), 'concept': 'K21'})
+        eq([a['value'] for a in ans], ['Set A', 'Set B'], 'card answers are the option names')
+        s = Path(d) / 'K23.html'  # declared with no page copy yet
+        UC.declare_options(str(s), ['Tabs', 'Drawer'])
+        eq([o['name'] for o in UC.concept_options(str(s))], ['Tabs', 'Drawer'], 'declared options with no page copy')
     sys.exit(1 if FAILED else 0)
 
 

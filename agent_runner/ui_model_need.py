@@ -39,6 +39,16 @@ def pitch_no(pid: str, how: str = 'reopen', tid: str = '', confirm: bool = False
     return r
 
 
+def _declared_path(cid: str) -> str:
+    """B1120: where concept `cid`'s page copy would be, for its declared options when it has no copy ('' for none)."""
+    from agent_runner.ui_model_concept import declared_file
+    try:
+        p = str(S.C.notes('concepts', f'{cid}.html')) if cid and U.CONCEPT_ID.fullmatch(cid) else ''
+    except Exception:  # noqa: BLE001 - no notes dir
+        return ''
+    return p if p and declared_file(p).is_file() else ''
+
+
 def need_answers(row: dict) -> list[dict]:
     """C33: the answers that fit a Needs you row, the one rule for the run page, the terminal UI and the chat
     text: [{'label', 'value'}], the first one the main button. Yes / No for a CONFIRM or a yes-or-no ask, a
@@ -53,7 +63,8 @@ def need_answers(row: dict) -> list[dict]:
     elif label == 'CONFIRM' or re.search(r'\byes\s*(/|or)\s*no\b', said, re.I):
         names = ['Yes', 'No']
     elif label == 'CONCEPT':
-        names = [o['name'] for o in U.concept_options(row.get('copy') or U.concept_copy(row.get('concept') or ''))] \
+        names = [o['name'] for o in U.concept_options(row.get('copy') or U.concept_copy(row.get('concept') or '')
+                                                      or _declared_path(row.get('concept') or row.get('id') or ''))] \
             or ['A', 'B', 'C']
     elif label == 'BLOCKED':
         names = ['Done']

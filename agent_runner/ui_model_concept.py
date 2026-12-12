@@ -233,6 +233,8 @@ def concept_options(path: str) -> list[dict]:
     if not path:
         return []
     try:
+        if not os.path.isfile(path):  # B1120: options declared before (or without) a page copy
+            return [dict(o, name=o['name'] or f'Option {o["letter"]}', line='') for o in declared(path)]
         mt = os.path.getmtime(path)
         side = declared_file(path)
         smt = os.path.getmtime(side) if side.is_file() else 0.0
