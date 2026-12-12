@@ -117,7 +117,7 @@ class QueueRun:
             from agent_runner.state import C
             try:
                 every = int(C.run['full_gate_every'])
-            except (KeyError, TypeError, ValueError):
+            except Exception:  # noqa: BLE001 - no settings loaded: the default
                 every = test_map.FULL_GATE_EVERY
             if not full and test_map.full_gate_due(self.since_full, every):
                 suites, full = test_map.suites(d), True
