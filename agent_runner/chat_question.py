@@ -300,6 +300,8 @@ def chat_needs(sessions: list[dict]) -> list[dict]:
             continue
         if chat_settled.concept_confirmed(q['question'], q.get('options'), float(r.get('at') or 0)):  # B1085
             continue
+        if chat_settled.filed_concept_settled(q['question'], q.get('options'), sid, float(r.get('at') or 0)):  # F779
+            continue
         if settled_elsewhere(q['question']):  # BUG9: about another project's item, settled there
             continue
         out.append({'chat': r['name'], 'id': q['id'], 'title': r.get('title') or r['name'], 'question': q['question'],

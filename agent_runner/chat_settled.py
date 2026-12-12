@@ -129,3 +129,30 @@ def answer_chat(cmd: str, chat: str, rows=None, said: str = '', send=None) -> st
         chat_question.drop_need(chat, r['id'])
     what = {'confirm': 'answered', 'shelve': 'shelved'}.get(cmd, 'settled')
     return f'{chat}: its question {what}{sent}, and it left Needs you'
+
+
+def filed_concept_settled(question: str, options=None, sid: str = '', at: float = 0.0, c=None) -> bool:
+    """F779 (issue #11): `question`, a chat's concept pick ('which concept should be built? [A / B / C]') that names
+    no concept by id, link or title, is about the concept its own session `sid` filed (`control_settled.filed`). Once
+    every concept that session filed was answered (approved, changed or shelved: its build item says so) or settled
+    since `at`, the question is settled with it. Options of its own ('A with all 8 extras') keep the card."""
+    if not sid:
+        return False
+    try:
+        from agent_runner import control_settled, option_tasks
+        if c is None:
+            from agent_runner import state
+            c = state.C
+        names = [str(o.get('name', '') if isinstance(o, dict) else o) for o in options or ()]
+        if not names and 'concept' not in (question or '').casefold():
+            return False
+        if not option_tasks.concept_pick(names):
+            return False
+        mine = set(control_settled.filed_ids(c, sid))
+        rows = [r for r in option_tasks._concepts(c.todo, c.done) if r['concept'] in mine or r['build'] in mine]
+    except Exception:  # noqa: BLE001 - no plan or notes: the card stays
+        return False
+    if not rows:
+        return False
+    when = settled_ids(c) if at else {}
+    return all(r['answer'] or any(when.get(i, 0) >= at for i in (r['concept'], r['build']) if i in when) for r in rows)
