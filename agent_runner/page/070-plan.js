@@ -291,7 +291,8 @@ const chatBtn=q=>`<button class="btn" data-about="plan:${esc(q.id)}">Chat</butto
 const taskBtns=(q,acts=q.acts)=>`<div class="btns" data-k="acts:${esc(q.id)}">${actBtns(acts,q.id)}${chatBtn(q)}</div>${actSure(acts,q.id)}`;
 /* F186: a release's Drop, there until it starts (ui_model's `acts`) */
 const relDrop=q=>(q.acts||[]).filter(k=>k==='queue_drop');
-const planCard=(q,list='queue')=>card(taskRow(q,q.title||q.id,taskBtns(q),list)+rowMenu(q,list)+rowGrip(q,list),'',`data-k="task:${esc(q.id)}"`);
+/* F781: a task tried this run that stopped: its next step (and log) over its buttons, where Retry is */
+const planCard=(q,list='queue')=>card(taskRow(q,q.title||q.id,(q.tried?`<div class="small" data-k="tried:${esc(q.id)}">Next: ${esc(q.tried.next)}${q.tried.log?` · log <code>${esc(q.tried.log)}</code>`:''}</div>`:'')+taskBtns(q),list)+rowMenu(q,list)+rowGrip(q,list),'',`data-k="task:${esc(q.id)}"`);
 /* F426b: an open release: it opens to the tasks it waits for, each a row that opens too; one that waits for none, to its text */
 const relWaits=r=>((r.waits||[]).length?`waits for ${r.waits.length}`:r.words)+(r.note||'');
 /* B825: shut, its row never names them: on a phone they took seven lines */

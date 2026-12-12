@@ -1,0 +1,132 @@
+"""F781 (issue #13): why a task tried this run stopped, what to do next, and `plan retry`.
+
+A task the up run tried that is still open waits for its line to change before the run starts it again
+(`land.retry_reopened`). Alone that reads as a stuck run, so each such task gets, from its last end event
+(events.jsonl: parked, left, part landed, no commits):
+- `why`: the failing step (clippy, build, tests, memory watch, merge conflict, session quit…) and the key line;
+- `next`: the recommended next step;
+- `log`: the log or gate file the line names, when it names one.
+`plan retry ID [words]` notes the task with both, which changes its line, so the run starts it again in this
+run and the next attempt's brief carries the note."""
+from __future__ import annotations
+
+import re
+
+STEPS = (  # (the failing step, words in the reason that name it), first match wins
+    ('memory watch', ('low on memory', 'memory watch', 'out of memory', 'oom')),
+    ('clippy', ('clippy',)),
+    ('merge conflict', ('conflict',)),
+    ('build', ('build', 'compile', 'cargo check')),
+    ('tests', ('test', 'gate')),
+    ('session quit', ('session', 'stalled', 'idle', 'quit', 'exit')),
+)
+ENDS = ('parked', 'left', 'part landed', 'no commits')  # state.EV_PARKED, EV_LEFT, EV_PART, EV_NO_COMMITS
+LOG = re.compile(r'(?:see|is in|in)\s+(/\S+?\.(?:log|txt|jsonl|md))\b|(/\S+\.log)\b')
+
+
+def step_of(kind: str, why: str) -> str:
+    """The failing step of an end event of `kind` with reason `why`, in a word or two."""
+    if kind == 'part landed':
+        return 'part done'
+    if kind == 'no commits':
+        return 'no commits'
+    low = why.lower()
+    return next((s for s, words in STEPS if any(w in low for w in words)), 'merge' if kind == 'parked' else 'stopped')
+
+
+def log_of(why: str) -> str:
+    """The log or gate file `why` names, or ''."""
+    m = LOG.search(why or '')
+    return (m[1] or m[2]) if m else ''
+
+
+def recommend(kind: str, step: str, wip: str = '') -> str:
+    """The recommended next step for a task that ended as `kind` at `step` (its attempt kept on `wip`)."""
+    if kind == 'part landed':
+        return 'retry to finish the part that is left'
+    if kind == 'left':
+        return 'needs you: read why, then answer it under Needs you or retry'
+    if kind == 'no commits':
+        return 'retry with a note on what to do, or drop it if nothing is left to do'
+    if step == 'memory watch':
+        return 'retry once memory is free'
+    if step == 'merge conflict':
+        return f'retry from {wip} and resolve the conflict' if wip else 'retry and resolve the conflict'
+    fix = {'clippy': 'fix the clippy warnings', 'build': 'fix the build', 'tests': 'fix the failing tests',
+           'session quit': 'finish the work'}.get(step, 'fix what stopped it')
+    return f'retry from {wip} and {fix}' if wip else f'retry and {fix}'
+
+
+def stops(events: list[dict]) -> dict[str, dict]:
+    """{task: its last end event} of `events` (oldest first)."""
+    out = {}
+    for e in events:
+        if isinstance(e, dict) and e.get('kind') in ENDS and e.get('id'):
+            out[str(e['id'])] = e
+    return out
+
+
+def about(e: dict | None) -> dict:
+    """{'why', 'step', 'next', 'log'} of end event `e`; with none, what is said of a tried task with no record."""
+    if not e:
+        return {'why': 'stopped this run (no reason was recorded)', 'step': 'stopped', 'log': '',
+                'next': 'retry it, or drop it'}
+    kind = e.get('kind', '')
+    why = ' '.join(str(e.get('why') or e.get('text') or '').split())
+    if kind == 'part landed' and not e.get('why'):
+        why = 'landed part done; the rest is still open'
+    step = step_of(kind, why)
+    line = why if len(why) <= 240 else why[:239] + '…'
+    return {'why': f'{step}: {line}' if line and not line.lower().startswith(step) else line or step,
+            'step': step, 'next': recommend(kind, step, str(e.get('wip') or '')), 'log': log_of(why)}
+
+
+def read(c) -> list[dict]:
+    """The end events in config `c`'s events.jsonl (a `plan` command has no run state loaded)."""
+    import json
+    try:
+        text = c.notes('events.jsonl').read_text(encoding='utf-8', errors='replace')
+    except (OSError, AttributeError):
+        return []
+    out = []
+    for l in text.splitlines():
+        try:
+            e = json.loads(l)
+        except ValueError:
+            continue
+        if isinstance(e, dict) and e.get('kind') in ENDS:
+            out.append(e)
+    return out
+
+
+def tried_rows(tids, events: list[dict] | None = None) -> dict[str, dict]:
+    """{task: about(...)} for each of `tids`, from the run's events (read when not given)."""
+    tids = [str(t) for t in tids or ()]
+    if not tids:
+        return {}
+    if events is None:
+        try:
+            from agent_runner import status
+            events = status.read_events()
+        except Exception:  # noqa: BLE001 - costs the words, not the caller
+            events = []
+    last = stops(events)
+    return {t: about(last.get(t)) for t in tids}
+
+
+def retry_note(info: dict, extra: str = '') -> str:
+    """The note `plan retry` adds: why the last attempt stopped and what to do now."""
+    note = f'retry: last attempt stopped at {info["why"]}; next: {info["next"]}'
+    if info.get('log'):
+        note += f' (log: {info["log"]})'
+    return note + (f'; {extra.strip()}' if extra.strip() else '')
+
+
+def lines(tids, events: list[dict] | None = None) -> list[str]:
+    """`status`'s lines for the tasks tried this run: why each stopped, the next step and the retry command."""
+    from agent_runner.state import C
+    out = []
+    for t, i in tried_rows(sorted(tids or ()), events).items():
+        out.append(f'  {t}: {i["why"]}')
+        out.append(f'      next: {i["next"]} - `{C.command} plan retry {t}`' + (f' (log: {i["log"]})' if i['log'] else ''))
+    return out

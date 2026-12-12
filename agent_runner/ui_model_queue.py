@@ -154,6 +154,12 @@ def queue_rows(ls: list[str], st: dict | None = None, now: float | None = None) 
         for q in out:
             if q['state'] in ('ready', 'critical') and q['id'] in waits:
                 q['sched_wait'] = waits[q['id']]
+    if tried := {str(t) for t in (st or {}).get('tried') or ()}:  # F781: why a tried one stopped, and what next
+        from agent_runner import tried_why
+        rows = [q for q in out if q['id'] in tried and not q['blocked'] and not q.get('under_way')
+                and not str(q['state']).startswith('running')]
+        for q, (_, info) in zip(rows, tried_why.tried_rows([q['id'] for q in rows]).items()):
+            q['tried'] = info
     return out
 
 

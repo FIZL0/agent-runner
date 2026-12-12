@@ -114,6 +114,9 @@ RUN_CONTROLS = (
     {'key': 'queue_cancel', 'label': 'Cancel', 'argv': ('plan', 'cancel', '{id}', '--yes'), 'tui': 'C', 'where': 'queue',
      'help': 'cancel (a task taken by hand): keep its work and hold it', 'confirm': cancel.ASK + ' Cancel {id}?',
      'fits': taken_row, 'confirm_of': lambda r: cancel.question(r['id'])},
+    # F781: a task tried this run that stopped: queue it again now, noted with why it stopped and the next step
+    {'key': 'queue_retry', 'label': 'Retry', 'argv': ('plan', 'retry', '{id}'), 'tui': '', 'where': 'queue',
+     'said': '{id} is queued again', 'fits': lambda r: bool(r.get('tried'))},
     {'key': 'queue_drop', 'label': 'Drop', 'argv': ('plan', 'drop', '{id}', '{why}'), 'tui': 'D', 'tui_also': 'd',
      'where': 'queue', 'why': 'dropped from the run app', 'tui_sure': False,
      'fits': lambda r: not r.get('started'),

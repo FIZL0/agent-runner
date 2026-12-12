@@ -40,6 +40,8 @@ re-reads it on every turn pays again. So the backlog is a command instead:
     ./run plan kinds             what each id letter means ([plan] kinds): an id's prefix says the kind of work
     ./run plan note <ID> TEXT    append " — TEXT" to the task (user details, priority reasons); a
                                  slot running it is told the note in its pane, as `tell` does
+    ./run plan retry <ID> [TEXT] note a task tried this run with why it stopped and the next step (F781),
+                                 so the run starts it again now, its brief carrying that note
     ./run plan edit <ID> [TEXT] [--files A,B] [--after X,Y] [--test T] [--journal D] [--model M] [--size simple|complex] [--needs TOOL] [--pri LEVEL] [--alone | --no-alone] [--ui | --no-ui]
                                  rewrite the task in place: TEXT replaces its whole description, notes included;
                                  id, checkbox, BLOCKED, tags and fields kept, but each flag replaces its field,
@@ -2581,7 +2583,7 @@ def _push(root: Path) -> str:
 
 EDITS = ('tick', 'block', 'reopen', 'unblock', 'move', 'add', 'note', 'archive', 'drop', 'approve', 'revise',
          'confirm', 'change', 'shelve', 'unshelve', 'restore', 'edit', 'restyle', 'concept',
-         'hold', 'unhold', 'cancel')
+         'hold', 'unhold', 'cancel', 'retry')
 
 
 WORKTREE_ENV = 'AGENT_RUNNER_WORKTREE'  # B103: a slot's own worktree, set in its pane (slots.slot_env)
@@ -3262,6 +3264,19 @@ def _p_note(a, x):
     return x.say(f'noted {a.id}' + (f'; {said}' if told is not False and said else '') + _ps.big_note(a.id, x))
 
 
+def _p_retry(a, x):
+    """F781: note an open task with why its last attempt stopped and the next step: its line changes, so the up
+    run starts it again (`land.retry_reopened`) with the note in its brief."""
+    from agent_runner import tried_why
+    ls = lines(x.todo)
+    if not any(tid == a.id and box == ' ' for _, box, tid, _, _ in iter_tasks(ls)):
+        print(f'{PROG}: {a.id} is not an open task; only an open one is retried', file=sys.stderr)
+        return 1
+    info = tried_why.tried_rows([a.id], tried_why.read(x.c))[a.id]
+    note(a.id, tried_why.retry_note(info, _text(a)))
+    return x.say(f'{a.id} queued again: {info["next"]}')
+
+
 def _p_edit(a, x):
     if '--wait-for' in a.rest:  # F441
         from agent_runner import plan_wait
@@ -3396,6 +3411,7 @@ SUBCOMMANDS = {
     'kinds': ((), None, _p_kinds),
     'add': (('kind',), 1, _p_add),
     'note': (('id',), 1, _p_note),
+    'retry': (('id',), 0, _p_retry),
     'edit': (('id',), 1, _p_edit),
     'goal': ((), 0, _p_goal),
     'newid': (('kind',), None, _p_newid),

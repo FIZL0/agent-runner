@@ -1,0 +1,24 @@
+# F781 — tried-and-stopped tasks: why, next step, Retry (issue #13)
+
+## Done
+- `agent_runner/tried_why.py`: from the last end event in events.jsonl (parked, left, part landed, no commits) a
+  tried task gets `why` (failing step + key line), `next` (recommended step, e.g. "retry from wip/B962 and fix the
+  build"), and `log` (a log path the reason names).
+- `plan retry ID [TEXT]`: notes the open task with `retry: last attempt stopped at …; next: …`; the line change puts
+  it back in the same run's pool (`land.retry_reopened`) and the brief carries the note.
+- Queue rows (`ui_model_queue.queue_rows`) carry `tried` for open tasks in STATE's tried; the row says
+  "Stopped this run: …", opens to "Next: …" (+ log) and a Retry button (`queue_retry` control).
+- `status` prints "tried this run, still open:" with why, next, and the `plan retry` command.
+- tests/test_tried_why.py; two counts in test_ui_model_controls / test_web_plan updated for the new control.
+
+## Tried that failed
+- First `plan retry` read events via `status.read_events()`, but a `plan` command has no run state loaded
+  (state.C is None), so it saw no events: added `tried_why.read(c)` reading the config's events.jsonl.
+- A separate `triedNote` JS helper broke test_web_plan's line-sliced page script; inlined into `planCard`.
+
+## Not verified
+- The end-to-end check in a demo project (a task failing its real gate in a live run, then pressing Retry on the
+  run page): not run; it needs a whole live run with a failing gate. Covered instead by unit tests of the row,
+  the control, the page's planWords (node), `plan retry` in a temp repo and `retry_reopened` taking it back.
+- No screenshot of the row was taken.
+- `needs` output is not changed (only `status`); a tried, still-open task is not a Needs you item.
