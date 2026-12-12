@@ -45,3 +45,4 @@ Review: reverted the LOOKUP_NAMES/NO_BANG shortening in guide_text.py (no longer
 ## Fourth attempt
 wip/F784-3 failed only on a CHANGELOG merge conflict. Merged it onto main, took main's CHANGELOG and plan files (done writes them). Suites bug_evidence, control, done, brief, plan, guide_control pass.
 **Not verified**: the whole gate (left to the merge); a live bug task on another project.
+Review (4th): removed the unused _FAIL pattern; a linked repeat now quotes the old task's Check line when DONE.md has one. Kept as decided: no-journal not refused, wording heuristic, two shared words to link (three missed the issue's own example).

@@ -43,6 +43,9 @@ def test_still_broken_links():
         has(line, "why B12's check missed it", 'a repeat names the ticked task and asks why its check missed')
         check('B12' not in E.linked('B', 'Something new in settings', done), 'other text is left as is')
         check('B12' not in E.linked('F', 'top bar still jumps menu', done), 'only bug reports')
+        done.write_text('# Done\n- [x] **B13** Roster Confirm button. Check: tap Confirm on iPhone | files: a.py\n',
+                        encoding='utf-8')
+        has(E.linked('B', 'B13 still broken', done), '"tap Confirm on iPhone"', 'the old check is named')
 
 
 if __name__ == '__main__':

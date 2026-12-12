@@ -12,7 +12,6 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-_FAIL = re.compile(r'\b(fail\w*|red|broken|reproduc\w*|before)\b', re.I)
 _WHERE = re.compile(r'\b(main|before|old code|unfixed|without the fix|pre-?fix)\b', re.I)
 _ID = re.compile(r'\b([A-Z]\d+[a-z]?)\b')
 
@@ -86,4 +85,6 @@ def linked(prefix: str, text: str, done) -> str:
             old = best[0]
     if old is None:
         return text
-    return f"{text} (still broken after {old}: first say why {old}'s check missed it)"
+    m = re.search(r'\bCheck: (.+?)(?: \| |$)', ticked.get(old, ''))
+    named = f' ("{m.group(1).strip()}")' if m else ''
+    return f"{text} (still broken after {old}: first say why {old}'s check{named} missed it)"
