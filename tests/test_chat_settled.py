@@ -97,4 +97,23 @@ check(chat_question.chat_needs(rows5) == [], 'a confirmed concept drops the chat
 check(len(chat_question.chat_needs(rows5)) == 1, 'an unanswered concept keeps it (its own item asks it)')
 P2.ensure = _ens
 
+# F779 (issue #11): the chat filed concept K8 itself and asks 'which concept?' by none of its id, link or title
+P2.ensure = lambda todo=None, done=None: (pd / 'TODO.md', pd / 'DONE.md')
+(pd / 'TODO.md').write_text("- [~] **F38** Build the option a person approves on concept K8's page: Bracket view\n",
+                            encoding='utf-8')
+(d / 'settled').mkdir(exist_ok=True)
+control_settled.filed(c, ['K8', 'F38'], {'sid': 's8', 'n': 11})
+q8 = {'id': 'u8', 'question': 'For the opentennis tournament bracket page, which concept should be built?',
+      'options': [{'name': 'A: night centre court, cup in the middle (recommended)'}, {'name': 'B: day'}, {'name': 'C: clay'}]}
+rows8 = [{'name': 'c11', 'sid': 's8', 'question': q8, 'title': 't', 'at': time.time() - 60}]
+check(len(chat_question.chat_needs(rows8)) == 1, "the chat's own concept pick stays while its concept waits")
+other = [{**rows8[0], 'sid': 'zz'}]
+(pd / 'TODO.md').write_text("- [ ] **F38** Build the option a person approves on concept K8's page: Bracket view "
+                            "— approved (web): A · Centre court at night\n", encoding='utf-8')
+check(chat_question.chat_needs(rows8) == [], "approving the concept the chat filed drops the chat's DECIDE")
+check(len(chat_question.chat_needs(other)) == 1, 'a chat that filed no concept keeps its question')
+own = [{**rows8[0], 'question': {**q8, 'options': [{'name': 'A with all 8 extras'}, {'name': 'B'}]}}]
+check(len(chat_question.chat_needs(own)) == 1, 'options of its own keep the card')
+P2.ensure = _ens
+
 sys.exit(1 if fails else 0)
