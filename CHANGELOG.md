@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: status and the run page list the merge queue in order with each entry's state and how many gates run at once (F767f)
 - Changed: checked the live run page serves the merge group view (T104)
 - Fixed: a concept's pick list shows its declared options (pick buttons or plan concept --options) by name, never the page's headings, and records the picked name (B1120)
 - Changed: the run page's state badge shows 'At cap', 'Stalled' or 'N/M working · K merging' instead of always 'Running' (F787)
