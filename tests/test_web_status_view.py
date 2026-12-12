@@ -34,6 +34,12 @@ def test_merge_rows(tmp: Path) -> None:
     lines = ['slot 1: F2 finished: x', 'F1: merging together with F2, F20 (one gate run)', 'F1: the gate passed']
     eq([M.batch_of(t, lines + ['F9: finished; it lands after F1, F2, on whose merge it was started']) for t in ('F1', 'F2', 'F9', 'F3')],
        [('F1', []), ('F1', []), ('', ['F1', 'F2']), ('', [])], 'F766: its batch, and what it waits on')
+    live = ['F6: merging together with A1, A2, A3 (one gate run)', 'F6: the batch fails the gate; F6 again alone, the others in their own turns',
+            'F6: merged, ticked', 'A1: reusing the merge already built and gated (ahead, or by an earlier run) with A2, A3',
+            'A4: waits for A2 to merge first: its conflicts are in the same files']  # T98: as a live run said it
+    eq([M.batch_of(t, live) for t in ('A1', 'A2', 'A4', 'F6')], [('A1', []), ('A1', []), ('', ['A2']), ('', [])], 'T98: the batch led anew')
+    eq([M.step(t, live[:3]) for t in ('A2', 'F6')], ['', 'Merged, ticked'], 'T98: a split batch is no longer named')
+    eq(M.step('A2', live), 'Merging together with A1 (one gate run)', 'T98: its new lead')
     eq([M.step(t, lines) for t in ('F1', 'F2')], ['The gate passed', 'Merging together with F1 (one gate run)'], 'a batch: its riders too')
     asked = []
     M.LINKS.clear()

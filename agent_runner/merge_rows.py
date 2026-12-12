@@ -12,6 +12,18 @@ from agent_runner import state as S
 TAIL = 65536  # bytes of the run log looked through for the steps
 LINE = re.compile(r'=== \S+ (.*)')
 RIDES = re.compile(r'(\S+): merging together with (.+?) \(')
+REUSES = re.compile(r'(\S+): reusing the merge already built and gated .*? with (.+)$')  # T98: a batch led anew
+ENDS = re.compile(r'(\S+): (?:the batch fails the gate; \S+ again alone|merged, ticked)')  # T98: that lead's batch is over
+
+
+def rides(line: str, ended: set[str]) -> tuple[str, list[str]] | None:
+    """T98: (lead, riders) when `line` starts a batch that has not ended since; `ended` gathers, scanning the log
+    backwards, the leads whose batch was split or landed later."""
+    if m := ENDS.match(line):
+        ended.add(m[1])
+        return None
+    m = RIDES.match(line) or REUSES.match(line)
+    return None if not m or m[1] in ended else (m[1], m[2].split(', '))
 TESTING, WAITS, UNKNOWN = 'Testing the merge', 'Waiting to merge', 'Not merged yet'  # B831: no step logged yet
 LINKS: dict[str, str] = {}  # {task: its session's link}, while it merges: reading one goes through every slot log
 
@@ -30,32 +42,34 @@ def log_lines() -> list[str]:
 def step(tid: str, lines: list[str]) -> str:
     """What the run log last said of the merge of `tid`, in words for the page; '' when it has said nothing since the
     task last left its slot."""
+    ended: set[str] = set()
     for line in reversed(lines):
         if re.match(rf'slot \S+: {re.escape(tid)}(?![\w-])', line):
             return ''
-        if m := RIDES.match(line):  # a batch: the log names the task that leads it
-            if tid in m[2].split(', '):
-                return f'Merging together with {m[1]} (one gate run)'
+        if b := rides(line, ended):  # a batch: the log names the task that leads it
+            if tid in b[1]:
+                return f'Merging together with {b[0]} (one gate run)'
         if line.startswith(tid + ': '):
             said = re.sub(r'\s+[—–]\s+', ', ', line[len(tid) + 2:]).strip()
             return said[:1].upper() + said[1:]
     return ''
 
 
-AFTER = re.compile(r'(\S+): finished; it lands after (.+?), on whose merge')
+AFTER = re.compile(r'(\S+): (?:finished; it lands after (.+?), on whose merge|waits for (.+?) to merge first)')  # T98: or on a conflict
 
 
 def batch_of(tid: str, lines: list[str]) -> tuple[str, list[str]]:
     """F766: the merge `tid` rides in now and the tasks it waits on: (the batch's leading task or '', the ids its own
     merge waits for), from the run log since `tid` last left its slot."""
-    lead, after = '', []
+    lead, after, ended = '', [], set()
     for line in reversed(lines):
         if re.match(rf'slot \S+: {re.escape(tid)}(?![\w-])', line):
             break
-        if not lead and (m := RIDES.match(line)) and (m[1] == tid or tid in m[2].split(', ')):
-            lead = m[1]
+        b = rides(line, ended)
+        if not lead and b and (b[0] == tid or tid in b[1]):
+            lead = b[0]
         if not after and (m := AFTER.match(line)) and m[1] == tid:
-            after = m[2].split(', ')
+            after = (m[2] or m[3]).split(', ')
     return lead, after
 
 
