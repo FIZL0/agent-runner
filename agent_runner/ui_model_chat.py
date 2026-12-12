@@ -394,7 +394,7 @@ def chat_to(text: str, to: str = '', force: bool = False, unsent: bool = False, 
         except Exception:  # noqa: BLE001 - no notes dir: nothing kept
             notes = []
     if notes:
-        nr = U.send(to, '\n'.join('(' + n + ')' for n in notes))
+        nr = U.send(to, '(' + '; '.join(notes) + '. Do not act on this note; answer the message that follows.)')
         if not nr.get('ok'):
             for line in notes:  # F535: not sent, so the answers wait for the next one
                 option_tasks.note_answer(to, line)

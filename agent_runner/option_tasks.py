@@ -147,7 +147,9 @@ def _plan_add(args: list[str]) -> str:
 
 def answered_note(question: str, option: str, ids: list[str]) -> str:
     q = re.sub(r'\s*\[[^\]]*\]\s*$', '', str(question or '').strip())
-    return f'Answered "{q}": {option}' + (f', queued {", ".join(i for i in ids if i)}' if any(ids) else '')
+    # B1124: context only, worded so the session never takes it for a new instruction
+    return (f'Background, no reply or action needed: the person tapped "{option}" for "{q}"'
+            + (f', queued {", ".join(i for i in ids if i)}' if any(ids) else ''))
 
 
 def _notes_file(chat: str, root=None) -> Path:
