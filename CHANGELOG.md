@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: T107 live batch-group check tried; no batch merge happened to watch (T107)
 - Fixed: the merge queue holds tasks while main fails its own tests, files one critical fix and merges them after, instead of parking them (B1125)
 - Changed: checked the live run page serves the merge group view (T104)
 ## 0.127.0 (2026-12-12)
