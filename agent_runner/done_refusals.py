@@ -42,6 +42,8 @@ def outcome_refusal(a, c=None) -> str | None:
                           getattr(a, 'reproduced', None), _prog(), known, bool(getattr(a, 'blocked', None)))
     if why or getattr(a, 'blocked', None):
         return why
+    if why := _evidence_refusal(a, c):  # F784
+        return why
     tools = {}
     try:  # F747: a by-hand check a configured shared tool can run is the agent's to run
         from agent_runner import state as S
@@ -130,3 +132,17 @@ def review_refusal(a, needed: bool | None = None) -> str | None:
         return (f'{_prog()}: --review {val!r} is not one of {REVIEW_FORMS}, e.g. --review "fixed:the empty case" '
                 f'or --review filed:B12,F13. Nothing ticked.')
     return None
+
+
+def _evidence_refusal(a, c=None) -> str | None:
+    """F784: a bug task's --reproduced is backed by its journal, and an unreproduced one leaves a check by hand."""
+    from agent_runner import bug_evidence
+    journal = None
+    try:
+        if c is not None and c.journal:
+            from agent_runner.done_writeup import journal_entry
+            journal = journal_entry(c, a.id) or None  # no entry written: nothing to read
+    except Exception:  # noqa: BLE001 - no config: no journal to read
+        journal = None
+    return bug_evidence.refusal(a.id, getattr(a, 'reproduced', None), getattr(a, 'by', None) or [], journal, _prog(),
+                                bool(getattr(a, 'blocked', None)))

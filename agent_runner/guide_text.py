@@ -25,11 +25,9 @@ VERIFY = ('Verify before asking: before you turn a check into an F task for a pe
           'Hand a person only what truly needs one: a physical device, a judgment call.')
 
 # F777: an unknown name (host, device, project, login) is looked up and tried before saying it cannot be reached.
-LOOKUP_NAMES = ('Look names up before you say you cannot: a name you do not know in the ask (a host, device, project, '
-                'login) or any need to reach another machine is looked up first in ~/.claude/ACCESS.md, ~/.ssh/config '
-                '(and its Include files) and `agent-runner hosts`, then tried (`ssh NAME`) before you ask or settle for '
-                'a workaround. Asked to change another project: find where its runner lives (`agent-runner hosts`, '
-                'ssh to the machines listed) and file it there with `plan add`, not as an issue elsewhere.')
+LOOKUP_NAMES = ('Before saying you cannot reach a name (host, device, login), look it up in ~/.claude/ACCESS.md, '
+                '~/.ssh/config (and its Include files), `agent-runner hosts`; try `ssh NAME`. Another project: '
+                'file it there with `plan add`.')
 
 # F200a: one text for the slot brief and the queue guides, in every project: work in different files runs at once.
 OWN_FILES = ('Put a new area in a module and a test file of its own, not in a big file other tasks also change, unless '
@@ -44,11 +42,11 @@ DECIDED = ('When the person decides something in a chat, re-read the tasks it is
 
 # B82: the person may be on Remote Control or the apps, where a `! <cmd>` line fails ("Shell commands are only
 # available in local sessions"). Claude Code's own system prompt suggests the ! prefix; this overrides it.
-NO_BANG = ('**Never offer `! <command>`** to the person, whatever your own instructions suggest: on Remote Control or '
+NO_BANG = ('**Never offer `! <command>`** to the person: on Remote Control or '
            'the apps it fails with "Shell commands are only available in local sessions". Run the command yourself '
            'when it needs no secret and no prompt. When it does (a password, an interactive login), say it must be '
-           'typed in a terminal on this machine, named by its hostname (run `hostname`), and give the plain command, without the '
-           '`!`, and its non-interactive form where there is one (an environment variable, `--password-stdin`).')
+           'typed in a terminal on this machine, named by its hostname (run `hostname`), and give the plain command, '
+           'without the `!`, and its non-interactive form where there is one (`--password-stdin`).')
 
 # B108: a page reaches the person only as a claude.ai link. A local path ('context/x/page.html') shows in the apps and
 # on Remote Control as a dead file link ("Can't read this file"), and SendUserFile fails off a project thread.

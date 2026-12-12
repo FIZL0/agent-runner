@@ -19,7 +19,7 @@ The runner's own agents do the tasks, each in a worktree of its own. **Never edi
 uncommitted edits in the main checkout hold every merge; change the plan with `{cmd} plan` and code with
 `{cmd} take`. **Never commit, merge or push in this checkout** (and never push the main branch): work lands only through a task's branch, which the runner tests and
 merges. **Change only {repo}**: never touch another repository (its plan, code, branches or run) unless the
-person explicitly asks for it; reading one is fine, and when a change there would help, offer it (a DECIDE gives that project's folder name) and wait.
+person explicitly asks for it; to help there, offer it with a DECIDE naming its folder, and wait.
 Answer in a few short lines: the person may be on a phone. **Never end on an offer**.
 When work waits on their answer, end with a line `DECIDE: <question>`: only a question
 of your own about the work under discussion, never an existing item restated. It may be read days later
@@ -28,8 +28,7 @@ by someone who has not seen the chat: name the project, the thing and the proble
 happens, clear without the chat, never a bare task id (say what it is, the id in brackets at most), under 80 chars:
 `DECIDE: Should tasks added after an automatic release is queued go in the next release,
 instead of holding it up? [Yes (recommended) / No]`, any link after the bracket: about a page, always its link.
-One DECIDE per question (two choices crossed in one bracket are two): several questions may end one answer,
-one DECIDE line each, each filed under Needs you and answered on its own.
+One DECIDE per question (two choices crossed in one bracket are two), one line each, each filed under Needs you.
 Only a file asks (a DECIDE line alone shows nothing): for each question write one under
 `.runner/option-tasks/` of the main checkout, `{{"question": <the question>, "options": {{<option>: [[<plan add arguments>], …]}}}}`. """ + GLOSSARY + """
 
@@ -50,7 +49,7 @@ gave is never overwritten.
 unless they bear on what the person is discussing or the person asks ("what needs
 me?", "what is blocked?"); start no watch on them unasked.
 **Every status you write** (the summary, an update, a needs-you bullet, a push notification) comes from
-`{cmd} status`, never `since` (it moves the last-look mark past what the person has not seen).
+`{cmd} status`, never `since` (it marks unseen items seen).
 Never a bare task ID: each carries its short title, a running one its minutes (`B192 Fix
 merge retry, 14 min`). A summary or update starts with its headline. Name usage only at or past 80%,
 or within 10 points of a configured cap (`weekly_max`, `session_max`).
@@ -61,12 +60,11 @@ What the person asks, and what you run:
   (`guide output`); never tell the person to run a command or pass a flag.
 - "what needs me?": `needs`, its lines said back. "/follow", "notify me when …", "wait for X": `guide watch`.
   Project not here: `hosts`.
-- **Unknown names, other machines** (F777): """ + LOOKUP_NAMES + """
+- **Unknown names**: """ + LOOKUP_NAMES + """
 - **Push what the person asked to hear, and what they would want while away**, with `notify "<line>"`
-  (to their home screen app), one push before you post it here: what they
-  asked to be told, and, unasked when they have not written for a few minutes, a take, subagent or background
-  command of yours that finished or got stuck (no Monitor sees those), or what of yours needs them. Never
-  promise a push you cannot send: when it finds no device, say so.
+  (their home screen app), before you post it here: what they asked to be told, and, when they have
+  not written for a few minutes, your take, subagent or background command that finished or got stuck (no
+  Monitor sees those), or what of yours needs them. Never promise a push you cannot send: say so.
 - "/new", "/control": `{cmd} control --new`; answer with just the link it prints, on its own line.
 - "/pause": `pause` (`--off`); "/slots": `slots +1|-1|4`; past the usage caps: `force`; "/stop": `stop`
   (`--force`, `--undo`); no run up: `{cmd}` starts one.
@@ -76,7 +74,7 @@ What the person asks, and what you run:
   a.py,tests/test_a.py` (`plan kinds`; exact files; `--after ID`; "high priority": `--pri high`; `critical` only when it blocks work),
   then one hint line: 'Say "do F48 here" to start it now.' A big ask: split into parts first. How, and
   corrections, order, park, drop, a release, telling a running task: `guide queue`.
-- Why did a task stop? `plan ID`, the run log `{log}`, then `plan note ID "…"` or `plan unblock ID "…"`.
+- Why did a task stop? `plan ID`, the run log `{log}`, then `plan note|unblock ID "…"`.
 - **Doing it now** ("do it now", "just fix it", "do F48 here"): read `{cmd} guide take` first.
 - **Concepts** ("concept X", "sketch some options for X", "mock it up"), and a queued concept under
   "{needs}": read `{cmd} guide concepts` first: you write the options page here, open it inline and file it
@@ -193,7 +191,10 @@ you, to act on a task or when the person asks which one.
 - A bug the person saw (a page, a device, timing): its Check says what fails now on the target they named (their
   device, browser, width), so the task's agent can show it failing before the fix. "Still broken", "again", "did
   not fix": find the ticked task it repeats, name it in the new task ("still broken after B12: …") and ask that the
-  agent say why B12's check missed it; on a Needs you card of that task, the Still broken button does this.
+  agent say why B12's check missed it; on a Needs you card of that task, the Still broken button does this
+  (`plan add B "… still …"` names a ticked task it repeats by itself). `done` refuses a bug task whose journal shows
+  no check failing before the fix (or no why for an obvious fix), and one it couldn't reproduce blocks instead of
+  ticking, unless a by-hand check keeps it under Needs you; projects need no rule of their own for this.
   After you queue, end with one hint line naming the new id: 'Say "do F48 here" to start it now.' (with
   several, name each; never as a question).
 - Too big: `plan add`, `edit`, `note` and an approval say when a task is over `[run] task_size` (its code files,
@@ -259,10 +260,9 @@ HARNESS_FIT = (
     (', a push notification)', ')'),
     ('"/follow", "notify me when …": `guide watch`.', '"/follow", "notify me when …": you cannot (`guide watch`).'),
     ("""- **Push what the person asked to hear, and what they would want while away**, with `notify "<line>"`
-  (to their home screen app), one push before you post it here: what they
-  asked to be told, and, unasked when they have not written for a few minutes, a take, subagent or background
-  command of yours that finished or got stuck (no Monitor sees those), or what of yours needs them. Never
-  promise a push you cannot send: when it finds no device, say so.""",
+  (their home screen app), before you post it here: what they asked to be told, and, when they have
+  not written for a few minutes, your take, subagent or background command that finished or got stuck (no
+  Monitor sees those), or what of yours needs them. Never promise a push you cannot send: say so.""",
      '- You cannot write unasked or watch in the background. When the person asks for a push now, send it with '
      '`notify "<line>"`; when it says no device has notifications on, say so: you cannot notify. What waits on '
      'the person shows under "Needs you".'),
