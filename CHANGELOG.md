@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: verified the GitHub issue watcher files issues again (B1104) (T99)
 - Fixed: run page Status names the batch a merging task is really in after a split batch, and counts tasks waiting on a conflicting merge as its waiters (T98)
 - Fixed: T93 checked live that a lane task's session starts from its lane branch (T93)
 - Added: merge health watcher: every [run] health_every (6h) a report on merges in every run here and on ssh hosts, with a Needs you item of recommended changes (F768)
