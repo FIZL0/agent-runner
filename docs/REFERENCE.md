@@ -2285,6 +2285,7 @@ command_timeout = 3600    # s a retest, a hook (join, before_start, on_exit) or 
 idle_timeout = 900        # s a merge gate or fix session may go with no output and no CPU before it is stopped as hung (0: off)
 gate_timeout = 14400      # s a merge gate may run in all, however busy (backstop)
 fix_timeout = 7200        # s a fix or repair session may run in all, however busy (backstop)
+stall = 1200              # s a task session may sit at a prompt, or with a tool using no CPU, before it is stalled
 needs_order = "newest"    # what waits on a person (Needs you): newest first; "oldest" first; "plan": TODO.md's order
 needs_digest = 9          # the hour the daily Needs you digest starts (a card with Take all recommended, one push); "off"
 

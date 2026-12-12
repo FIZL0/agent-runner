@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the stall check no longer ends a session whose tool is busy (using CPU) past 65 min; [run] stall is a setting again (B1096)
 - Changed: T95 checked the look of the Try these by hand popup (device headings as headings) (T95)
 - Fixed: T96 hosts scan checked over real ssh against omarchy-desktop (T96)
 ## 0.126.0 (2026-12-12)

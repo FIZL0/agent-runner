@@ -50,7 +50,7 @@ _GROUP_OF: dict[str, str] = {k: g for g, ks in (
              'run.agent run.engine'),
     ('upkeep', 'run.slot_max_gb run.min_free_gb run.main_clean run.proc_max_gb run.min_free_mem_gb run.sparse run.sparse_always '
                'run.batch_max run.max_unmerged run.fix_merges run.fix_ahead_max run.repair_merges run.command_timeout '
-               'run.idle_timeout run.gate_timeout run.fix_timeout '
+               'run.idle_timeout run.gate_timeout run.fix_timeout run.stall '
                'run.split_files run.auto_audit models.audit run.audit_tokens run.audit_lenses run.context_warn run.lean '
                'run.slot_memory plan.lessons run.include_task_id_in_commit run.rules_pointer plan.need_files plan.context_kb '
                'models.kinds'),  # the kinds' rows pick it in Models; its whole table is here
@@ -138,6 +138,7 @@ HINTS: dict[str, str] = {
     'run.idle_timeout': 'No output, no work: stopped',
     'run.gate_timeout': 'Backstop for slow tests',
     'run.fix_timeout': 'Backstop for fix sessions',
+    'run.stall': 'Quiet session counts as stalled',
     'run.split_files': 'Split files tasks wait on',
     'run.auto_audit': 'Look for what is stale',
     'models.audit': 'A cheaper one finds less',
@@ -219,6 +220,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'run.idle_timeout': ('merge', 'Stop a hung test after', 'Seconds a merge test or fix session may go with no output and no work before it is stopped. 0: never.'),
     'run.gate_timeout': ('merge', 'Longest merge test', 'Seconds a merge test may run in all, even while busy. Too low fails slow tests.'),
     'run.fix_timeout': ('merge', 'Longest fix session', 'Seconds a session fixing a merge may run in all, even while busy. Then it gives up.'),
+    'run.stall': ('merge', 'Stalled session after', 'Seconds a task session may sit quiet with no work before it counts as stalled. Then it is ended and its task blocked.'),
     'git.no_push': ('merge', 'Never push', 'Nothing is pushed, and sessions are refused git push everywhere. Applies from the next run.'),
     'git.pr': ('merge', 'Pull requests', 'Each finished task is a pull request you merge on GitHub; the run merges nothing. Applies from the next run.'),
     'git.pr_reviewer': ('merge', 'Reviewer', 'The GitHub login asked to review each pull request. Empty: nobody.'),
@@ -340,7 +342,7 @@ _PARTS: dict[str, dict] = {
 _UNITS: dict[str, str] = {
     'run.weekly_max': '%', 'run.session_max': '%', 'run.approve_wait': 'min', 'run.slot_max_gb': 'GB',
     'run.min_free_gb': 'GB', 'run.proc_max_gb': 'GB', 'run.min_free_mem_gb': 'GB', 'run.full_every_hours': 'h',
-    'run.command_timeout': 's', 'run.idle_timeout': 's', 'run.gate_timeout': 's', 'run.fix_timeout': 's', 'run.task_usd': '$', 'run.context_warn': 'k tokens', 'plan.context_kb': 'KB',
+    'run.command_timeout': 's', 'run.idle_timeout': 's', 'run.gate_timeout': 's', 'run.fix_timeout': 's', 'run.stall': 's', 'run.task_usd': '$', 'run.context_warn': 'k tokens', 'plan.context_kb': 'KB',
 }
 
 # F448a: a sentence on what a risky change of a 'file' group setting does

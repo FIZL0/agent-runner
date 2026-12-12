@@ -299,6 +299,30 @@ def test_windows_restart_hands_over() -> None:
         eq(left, [], 'a new run that cannot start: this one goes on')
 
 
+def test_stalled_busy_tool():
+    """B1096: a tool that keeps burning CPU for 70 min (mocked clock) is not stalled; an idle one is."""
+    with tempfile.TemporaryDirectory() as d:
+        t = Path(d) / 's.jsonl'
+        t.write_text('{}\n', encoding='utf-8')
+        os.utime(t, (0, 0))
+        for name, burn, want in (('busy', 1.0, False), ('idle', 0.0, True)):
+            clock, cpu = [0.0], [0.0]
+            sid = 'sid-' + name
+            with mock.patch.object(W, 'transcript', lambda s: str(t)), \
+                    mock.patch.object(W, 'transcript_drift', lambda s: False), \
+                    mock.patch.object(W.plat, 'children', lambda p: [99]), \
+                    mock.patch.object(W, 'tree_cpu', lambda p: cpu[0], create=True), \
+                    mock.patch.object(W.time, 'time', lambda: clock[0]):
+                why = None
+                for m in range(0, 71):
+                    clock[0] = m * 60.0
+                    cpu[0] += burn * 60
+                    why = W.stalled(1, sid, 1200)
+                    if why:
+                        break
+            eq(bool(why), want, f'a {name} tool past 70 min: stalled={want} ({why})')
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_by_file, test_breaking, test_claude_login, test_upgrade_at_start, test_windows_restart_hands_over,
+    sys.exit(report([test_stalled_busy_tool, test_by_file, test_breaking, test_claude_login, test_upgrade_at_start, test_windows_restart_hands_over,
                      test_windows_exe_upgrade, test_windows_tool_dir_upgrade, test_update_notice_once]))
