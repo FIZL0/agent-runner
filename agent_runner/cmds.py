@@ -334,6 +334,9 @@ def cmd_status(argv: list[str], prog: str = f'{RUNNER} status') -> int:
     print(status_text(up, st, read_events(), plan_concepts.titles(C.done, C.todo),time.time(), waiting=waiting_ok(), wips=wip_main_info(),
                       login=claude_login_line(), agent=agent_problem(st=st),
                       progress='\n'.join(x for x in (progress_line(a.window), release_line(P.lines(C.todo))) if x)))
+    if tried := {str(t) for t in st.get('tried') or ()} & set(P.open_ids(P.lines(C.todo))):  # F781
+        from agent_runner import tried_why
+        print('tried this run, still open:\n' + '\n'.join(tried_why.lines(tried, read_events())))
     from agent_runner.web import page_line
     for said in filter(None, (page_line(), plansync.share_hint(C), push_left.unpushed_line(ROOT, default_branch()))):  # F66, F460, B841
         print(said)
