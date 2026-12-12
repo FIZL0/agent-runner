@@ -35,3 +35,6 @@ counts as a failing-before line. Tried refusing a bug task whose repo keeps a jo
 test_done_docs fixtures, and journal_entry reads only notes.md (some journals use README.md), so it would refuse
 honest tasks; kept "no entry: not checked" (`--reproduced no` is still refused without a by-hand check).
 Kept back some cut wording within the cap ("project", "before you ask"). test_done_docs: 5 FAILs, same as main.
+
+## Retry after B1123
+Cherry-picked wip/F784-2's two work commits onto main (dropped its old done commit). guide_control.py conflicted with main's shorter control brief: kept main's text and only added the bug-evidence line to the queue guide section. Suites bug_evidence, control, done, brief, plan pass.
