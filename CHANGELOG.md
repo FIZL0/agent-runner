@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: status and the run page list the merge queue in order with each entry's state and the gates at once (F767f)
 - Changed: checked the live run page's Status view after F766 (T104)
 - Changed: lane names in the scheduler and plan add become branch; --lane stays as a hidden alias of --branch (C90b)
 - Added: [run] full_gate_every: merge gates run only the picked suites, the whole gate every Nth merge and before a release (F769)
