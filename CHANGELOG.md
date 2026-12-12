@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: tasks parked by a red main's test_control failure were reopened (C104)
 - Changed: T107 live batch-group check tried; no batch merge happened to watch (T107)
 - Added: bug tasks need journal evidence of a failing-before check (or why it is obvious); couldn't reproduce blocks unless a by-hand check is left; a still-broken bug report names the ticked task and its old check (F784)
 - Fixed: the merge queue holds tasks while main fails its own tests, files one critical fix and merges them after, instead of parking them (B1125)
