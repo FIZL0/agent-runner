@@ -47,6 +47,12 @@ def main() -> None:
         eq(O.refusal('hypr rules', r, 'docs/SETUP.md', 'main'), None, 'committed change passes')
         (r / 'docs/SETUP.md').write_text('# Setup\n\nsee /home/alice/.config/hypr\n')
         has(O.refusal('hypr rules', r, 'docs/SETUP.md', 'main') or '', 'home path', 'personal detail refused')
+        git(r, 'commit', '-qam', 'detail in')
+        (r / 'docs/SETUP.md').write_text('# Setup\n\nHyprland: ~/.config/hypr/ rule for workspace <N>.\n')
+        git(r, 'commit', '-qam', 'detail out')
+        eq(O.refusal('hypr rules', r, 'docs/SETUP.md', 'main'), None, 'a detail added then removed is not counted')
+        (r / 'docs/SETUP.md').write_text('# Setup\n')
+        has(O.refusal('hypr rules', r, 'docs/SETUP.md', 'main') or '', 'unchanged', 'a doc only cut back is unchanged')
 
 
 if __name__ == '__main__':

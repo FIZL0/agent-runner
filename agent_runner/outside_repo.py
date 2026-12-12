@@ -39,14 +39,8 @@ def _git(cwd: Path, *args: str) -> str:
 
 
 def doc_changed(cwd: Path, doc: str, base: str | None) -> bool:
-    """True when the branch (since its base) or the working tree changes `doc`."""
-    if _git(cwd, 'status', '--porcelain', '--', doc).strip():
-        return True
-    if base:
-        mb = _git(cwd, 'merge-base', 'HEAD', base).strip()
-        if mb and _git(cwd, 'diff', '--name-only', f'{mb}..HEAD', '--', doc).strip():
-            return True
-    return False
+    """True when the branch (since its base) and the working tree together add lines to `doc`."""
+    return bool(added_lines(cwd, doc, base).strip())
 
 
 def personal_details(text: str, user: str | None = None, host: str | None = None) -> list[str]:
@@ -63,9 +57,11 @@ def personal_details(text: str, user: str | None = None, host: str | None = None
 
 
 def added_lines(cwd: Path, doc: str, base: str | None) -> str:
-    out = _git(cwd, 'diff', '--', doc) + _git(cwd, 'diff', '--cached', '--', doc)
-    if base and (mb := _git(cwd, 'merge-base', 'HEAD', base).strip()):
-        out += _git(cwd, 'diff', f'{mb}..HEAD', '--', doc)
+    # one diff from the merge base (or HEAD) to the working tree: a line added then removed again is not counted
+    mb = _git(cwd, 'merge-base', 'HEAD', base).strip() if base else ''
+    out = _git(cwd, 'diff', mb or 'HEAD', '--', doc)
+    if not out and doc in _git(cwd, 'ls-files', '--others', '--exclude-standard', '--', doc):
+        out = ''.join('+' + ln + '\n' for ln in (cwd / doc).read_text(errors='replace').splitlines())
     return '\n'.join(ln[1:] for ln in out.splitlines() if ln.startswith('+') and not ln.startswith('+++'))
 
 
