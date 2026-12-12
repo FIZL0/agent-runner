@@ -9,7 +9,6 @@ concept-updated` still reads as Updated (with no words).
 from __future__ import annotations
 import hashlib
 import json
-import shutil
 from pathlib import Path
 
 NEW, UPDATED = 'new', 'updated'
@@ -69,7 +68,8 @@ def updated(c, cid: str, what: str, page: str = '') -> str:
     """A chat updated concept `cid`'s page (`what`: what changed). `page`: an updated local file, copied over the
     run's copy when given. Returns the new version."""
     if page:
-        shutil.copyfile(page, c.notes('concepts', f'{cid}.html'))
+        from agent_runner.page_copy import inline_images  # B1119: its pictures go inside the copy
+        c.notes('concepts', f'{cid}.html').write_bytes(inline_images(Path(page)))
     data = _read(c)
     rec = data.setdefault(cid, {})
     rec['n'], rec['what'] = rec.get('n', 0) + 1, ' '.join(what.split())[:200]
