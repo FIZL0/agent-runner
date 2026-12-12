@@ -1266,6 +1266,31 @@ A task over `[run] task_size` is split the same way: `plan add A12 "…"` per pa
 
 When `plan add` says a task is too big, it also writes `| split-by: <UTC time, 5 minutes ahead>` on the task line, and no run starts it before that time (B196), so its author can file the parts first. The hold ends at once when the first part is filed (`plan add A12 …`), when `(split into …)` is written or the task is brought under the size, or on `plan move ID top`; `take` starts it any time. An edit that leaves it too big keeps the same end time. A task a run's own agent files behaves the same. Only `add` sets `split-by`; a note, edit or approval that makes a task too big does not hold it. While one is held, `status`, `plan` and the queue say `waits to be split, starts in 4 min if it is not`, the dry run says `waiting to be split`, and the run does not show idle.
 
+### The merge queue
+
+A finished task joins the run's merge queue (F767; `agent_runner/merge_queue.py`), one ordered list that
+replaces the one-at-a-time merge lock and its holds.
+
+- **Order.** Fixes for a red main and critical tasks go first, then the rest by the time they finished.
+- **Parallel gates.** Each entry is tested on main plus every entry ahead of it (a speculative stack), so
+  several gates run at once: up to `[run] gates_max` (0, the default, is half the cores, at least one), each
+  in a kept worktree `gate1..N` whose builds stay warm (`agent_runner/gate_pool.py`). A gate starts only
+  while memory allows.
+- **Landing.** An entry lands only when its gate passed and every entry ahead of it has landed, so main
+  moves in queue order. A failed entry leaves the queue for repair and is requeued at the back once fixed;
+  every entry stacked on it is rebuilt without it, the others keep their gates.
+- **Flakes.** A failing test is rerun once alone before it counts; a pass on that rerun is a flake: it is
+  reported, filed once, and the entry does not fail.
+- **Picked tests.** A gate runs only the suites that cover the entry's changed files (`agent_runner/test_map.py`):
+  a suite covers a module it imports, directly or through other modules; page parts pick the `test_web_*`
+  suites; docs, the plan, journals and CHANGELOG pick none. A change to config, `runner.toml`, the test
+  helpers or a file it cannot place runs the whole gate.
+- **Whole gate.** Once every `[run] full_gate_every` merges (default 10; 0 or 1 = every merge) and before a
+  release, the whole `test` runs anyway. Merge health (`agent_runner/merge_health.py`) suggests a smaller
+  value when picked tests missed a failure, and a higher `gates_max` when merges wait long.
+- **No holds.** Nothing but the queue holds a merge: no merge lock to take or give back, no hold while
+  another merge runs.
+
 ## Picking
 
 `pick` walks TODO.md in order and starts the first task that passes all of these checks. The order is the
@@ -2177,6 +2202,8 @@ test = ""                 # the gate, run by `done` and on every merge, e.g. "ma
 test_since = ""           # a merge's gate on what changed since {base}, e.g. "make test-since REV={base}"
 affected_tests = ""       # what `done` runs in place of `test`, given the changed files: {files} in it is replaced by them (shell-quoted), else they are appended; also in $AGENT_RUNNER_CHANGED, one per line; not run with no changed files; done_test wins when both are set; a merge still runs the full `test`; "" = off
 done_test = ""            # what `done` runs before its commit in place of `test`, on a docs-only diff too, e.g. "make build && make audit"; a merge still runs `test`; "" = `test`
+gates_max = 0             # merge queue gates at once, each in a kept worktree gate1..N; 0 = half the cores
+full_gate_every = 10      # the merge queue runs the whole gate once every N merges, else the tests picked by changed files; 0 or 1 = always
 full_every_hours = 24     # with test_since: the whole `test` once none has passed for this long; 0 = never
 slots = 3
 include_task_id_in_commit = true
