@@ -1,0 +1,5 @@
+# T100 stall check: tool output growth
+
+Added watch.tree_out (wchar of the tool process tree from /proc/<pid>/io); stalled() now counts a tool whose output grows as working even with no CPU (a remote build it waits on). Test test_stalled_output_growth: growing output past 70 min not stalled, silent one stalled. tests/test_watch.py passes.
+
+**Not verified**: a real long I/O-bound tool in a live session (only the mocked clock test and a real read of this process).
