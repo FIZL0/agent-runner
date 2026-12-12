@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: checked by screenshot that outcome cards render a long report (B1086) (T88)
 - Added: control and task briefs look up unknown hosts and projects (ACCESS.md, ssh config, hosts) and try ssh before saying they cannot (F777)
 - Added: bug tasks must show the bug failing before the fix (--reproduced yes|obvious|no); a Still broken answer brings a not-reproduced fix back as a new task (F776)
 - Added: Antigravity CLI (agy) session runner, login check and usage limits (agent_runner/antigravity.py) (F750)
