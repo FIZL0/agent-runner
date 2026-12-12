@@ -14,7 +14,6 @@ from pathlib import Path
 
 _FAIL = re.compile(r'\b(fail\w*|red|broken|reproduc\w*|before)\b', re.I)
 _WHERE = re.compile(r'\b(main|before|old code|unfixed|without the fix|pre-?fix)\b', re.I)
-_OBVIOUS = re.compile(r'\bobvious\b', re.I)
 _ID = re.compile(r'\b([A-Z]\d+[a-z]?)\b')
 
 
@@ -24,13 +23,15 @@ def is_bug(tid: str) -> bool:
 
 def failed_before(journal: str) -> bool:
     """A journal line shows a check failing before the fix: a failure word and where (main, before, the old code)."""
-    return any(_WHERE.search(l) and re.search(r'\b(fail\w*|red|errors?|crash\w*|broken|wrong|shows? the bug)\b', l, re.I)
+    return any(_WHERE.search(l) and re.search(r'\b(fail\w*|red|errors?|crash\w*|broken|shows? the bug)\b', l, re.I)
                and not re.search(r'\b(did ?n[o\']t|does ?n[o\']t|never|no) (fail|reproduc)', l, re.I)
                for l in (journal or '').splitlines())
 
 
 def says_obvious(journal: str) -> bool:
-    return any(_OBVIOUS.search(l) and not re.search(r'\bnot (so |that )?obvious', l, re.I) and len(l.split()) >= 4
+    """A why, not the word alone: 'obvious' then ':', 'because' or a dash, then at least three words."""
+    return any(not re.search(r'\bnot (so |that )?obvious', l, re.I)
+               and re.search(r'\bobvious\w*\s*(:|because\b|since\b|-|—)\s*\S+\s+\S+\s+\S+', l, re.I)
                for l in (journal or '').splitlines())
 
 

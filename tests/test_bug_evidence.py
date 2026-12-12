@@ -26,6 +26,9 @@ def test_journal_evidence():
     check(not E.failed_before('reproduced before the fix: tests pass'), 'no failure word: no evidence')
     check(not E.says_obvious('It was not obvious at all.'), '"not obvious" is no why')
     eq(E.refusal('B1', 'yes', [], None), None, 'no journal kept: not checked')
+    has(E.refusal('B1', 'yes', [], ''), 'no check failing', 'an empty entry: refused')
+    check(not E.failed_before('the old code was wrong'), 'a claim about the old code is no failing check')
+    check(not E.says_obvious('This is obvious, trust me'), 'the word alone is no why')
     has(E.refusal('B1', 'obvious', [], 'Changed it.'), 'obvious', 'obvious needs a why')
     eq(E.refusal('B1', 'obvious', [], 'Obvious: the constant was 10, not 100.'), None, 'obvious with a why')
 

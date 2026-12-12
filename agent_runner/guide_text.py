@@ -25,9 +25,9 @@ VERIFY = ('Verify before asking: before you turn a check into an F task for a pe
           'Hand a person only what truly needs one: a physical device, a judgment call.')
 
 # F777: an unknown name (host, device, project, login) is looked up and tried before saying it cannot be reached.
-LOOKUP_NAMES = ('Before saying you cannot reach a name (host, device, login), look it up in ~/.claude/ACCESS.md, '
-                '~/.ssh/config (and its Include files), `agent-runner hosts`; try `ssh NAME`. Another project: '
-                'file it there with `plan add`.')
+LOOKUP_NAMES = ('Before saying you cannot reach a name (host, device, project, login), look it up in ~/.claude/ACCESS.md, '
+                '~/.ssh/config (and its Include files), `agent-runner hosts`; try `ssh NAME` before you ask. Another '
+                'project: file it there with `plan add`.')
 
 # F200a: one text for the slot brief and the queue guides, in every project: work in different files runs at once.
 OWN_FILES = ('Put a new area in a module and a test file of its own, not in a big file other tasks also change, unless '
