@@ -312,6 +312,7 @@ def test_stalled_busy_tool():
                     mock.patch.object(W, 'transcript_drift', lambda s: False), \
                     mock.patch.object(W.plat, 'children', lambda p: [99]), \
                     mock.patch.object(W, 'tree_cpu', lambda p: cpu[0], create=True), \
+                    mock.patch.object(W, 'tree_written', lambda p: None), \
                     mock.patch.object(W.time, 'time', lambda: clock[0]):
                 why = None
                 for m in range(0, 71):
@@ -323,6 +324,32 @@ def test_stalled_busy_tool():
             eq(bool(why), want, f'a {name} tool past 70 min: stalled={want} ({why})')
 
 
+def test_stalled_output_growth():
+    """T100: a tool with flat CPU whose output keeps growing is not stalled; flat CPU and flat output is."""
+    with tempfile.TemporaryDirectory() as d:
+        t = Path(d) / 's.jsonl'
+        t.write_text('{}\n', encoding='utf-8')
+        os.utime(t, (0, 0))
+        for name, grow, want in (('writing', 100, False), ('silent', 0, True)):
+            clock, out = [0.0], [0]
+            sid = 'sid-out-' + name
+            with mock.patch.object(W, 'transcript', lambda s: str(t)), \
+                    mock.patch.object(W, 'transcript_drift', lambda s: False), \
+                    mock.patch.object(W.plat, 'children', lambda p: [99]), \
+                    mock.patch.object(W, 'tree_cpu', lambda p: 5.0), \
+                    mock.patch.object(W, 'tree_written', lambda p: out[0]), \
+                    mock.patch.object(W.time, 'time', lambda: clock[0]):
+                why = None
+                for m in range(0, 71):
+                    clock[0] = m * 60.0
+                    out[0] += grow
+                    why = W.stalled(1, sid, 1200)
+                    if why:
+                        break
+            eq(bool(why), want, f'a {name} tool past 70 min: stalled={want} ({why})')
+    eq(W.tree_written(os.getpid()) is not None or not os.path.exists('/proc/self/io'), True, 'reads own wchar')
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_stalled_busy_tool, test_by_file, test_breaking, test_claude_login, test_upgrade_at_start, test_windows_restart_hands_over,
+    sys.exit(report([test_stalled_busy_tool, test_stalled_output_growth, test_by_file, test_breaking, test_claude_login, test_upgrade_at_start, test_windows_restart_hands_over,
                      test_windows_exe_upgrade, test_windows_tool_dir_upgrade, test_update_notice_once]))
