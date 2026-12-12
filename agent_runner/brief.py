@@ -429,7 +429,7 @@ taste or priorities (an audit with many possible fixes, a choice between directi
 single HTML file with pictures, each finding beside its reference and the proposed fix. File those fix tasks \
 parked (`--pri later`) until the person picks, publish the page with `{runner} publish-page`, and finish with \
 `{runner} done {tid} "<msg>" --ready "<what to pick>" --ready-link <the page's URL>`, so it lists under Needs you. \
-If you cannot publish, keep the page at `journal/{tid}/findings.html` (still with `--ready`): the control session \
+If you cannot publish, keep the page at `journal/{tid}/findings.html` (still with `--ready`, no `--ready-link`): the control session \
 publishes it once the task lands. No K task for this: K is for options approved before anything is built."""
 
 
