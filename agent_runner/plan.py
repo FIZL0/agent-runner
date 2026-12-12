@@ -1017,7 +1017,8 @@ SKIPPED = ('Stretch', PARKED)
 # The id letters when a repo names none in [plan] kinds: kinds of work any project has
 KINDS = {'B': 'bug: something that worked, or should, is broken', 'F': 'feature: new behaviour',
          'T': 'tests and tooling: the gate, scripts, CI, the build', 'D': 'docs',
-         'R': 'research: find out, measure or check; no product change', 'C': 'cleanup: refactor, remove, tidy',
+         'R': 'research: find out, measure or check; no product change; lands quietly, '
+              'or ends on a findings page when a person must pick', 'C': 'cleanup: refactor, remove, tidy',
          'K': 'concept: nothing is built yet; research the repo and publish an Artifact page of 2-3 options and a '
               'recommendation; the build waits for a person\'s OK',
          'V': 'release: waits for everything ahead of it, then starts beside running tasks; other merges wait '
