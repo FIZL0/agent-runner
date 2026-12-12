@@ -69,6 +69,7 @@ class QueueRun:
         self.waiting: list[tuple[str, tuple]] = []  # to start once a gate is free
         self.why: dict[str, str] = {}
         self.landed: list[str] = []
+        self.started: dict[str, float] = {}
         kw = {'can_start': can_start} if can_start else {}
         self.pool = GP.GatePool(root or self.repo.parent / 'gates', self._cmd, size=size, repo=self.repo,
                                 prepare=self._prepare, **kw)
@@ -112,6 +113,8 @@ class QueueRun:
             self.stacks[tid] = e.base
             if self.pool.start(tid) is None:
                 keep.append(tid)
+            else:
+                self.started[tid] = time.time()  # F767f: the run page says how long its gate runs
         self.waiting = list(dict.fromkeys(keep))
 
     def _collect(self) -> None:
@@ -156,6 +159,14 @@ class QueueRun:
                 continue
             self.landed.append(tid)
             self.log(f'{tid}: landed on {self.branch}')
+
+    def state(self) -> dict:
+        """F767f: the queue for the run state's `merge_queue`: entries in order (an entry out for repair last,
+        as 'repair') and how many gates run at once; ui_model_queue.merge_queue_rows reads it."""
+        ent = [{'id': e.task, 'state': e.state, 'since': self.started.get(e.task) if e.state == MQ.TESTING else None}
+               for e in self.queue.entries]
+        ent += [{'id': t, 'state': 'repair', 'since': None} for t in self.queue.evicted]
+        return {'entries': ent, 'gates': self.pool.size}
 
     def tick(self) -> None:
         self._collect()
