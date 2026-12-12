@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a task whose session left its work uncommitted goes back in the pool up to [run] retries times (default 2), its brief starting from the leftover branch; after the last it is asked under Needs you (issue #12) (F780)
 - Fixed: CI gate on main (Home's link test wording without ttyd), confirmed fixed (B1114)
 - Fixed: approving, changing or shelving a concept also clears the DECIDE the control session that filed it asked about it (issue #11) (F779)
 - Changed: [run] mode is a ladder of four: rapid, normal (the new default: done runs no tests, every merge runs test), careful, production (F754)
