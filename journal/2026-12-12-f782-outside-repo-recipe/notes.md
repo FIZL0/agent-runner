@@ -10,3 +10,6 @@
 - tests/test_outside_repo.py; test_setting_checks VALUES gains the key.
 
 **Not verified**: monitor names and tokens are not detected (no reliable pattern); left to the brief rule.
+
+## Retry (after B1123)
+Brought the work over from wip/F782-3. Only CHANGELOG.md conflicted, and `done` writes that line itself. The review again marked the opt-in `--outside-repo` as partial. I kept it opt-in on purpose: a required flag would refuse every `done` call from running sessions and tests that predate the rule. The brief rule plus the reminder `done` prints are what ask the question.
