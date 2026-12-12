@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """T79: a lane task (F732) end to end through the real merge, in a throwaway repo: the run on main holds it, the
 run on its lane picks it, `merge.merge` lands it on lane/<name> (main untouched, its task blocked on main's plan
-naming the branch), and once that branch merges into main `lanes.settle` ticks it.
+naming the branch), and once that branch merges into main `bq.settle` ticks it.
 
     python3 tests/test_lanes_e2e.py        (no network; some seconds of git)
 
@@ -17,7 +17,7 @@ from _check import eq, git, report
 
 from agent_runner import config as CF  # noqa: E402
 from agent_runner import state as state_m
-from agent_runner import branch_queue as lanes, merge as M, sched  # noqa: E402
+from agent_runner import branch_queue as bq, merge as M, sched  # noqa: E402
 
 CF.FIXED['merge_ahead'] = False
 
@@ -40,8 +40,8 @@ def main():
         git(repo, 'commit', '-qm', 'start')
         state_m.init(repo)
 
-        eq(sched.off_lane('main'), {'F2': 'beta'}, 'the run on main holds the lane task')
-        eq(sched.off_lane('lane/beta'), {'F1': ''}, 'a run on lane/beta picks it, not the main task')
+        eq(sched.off_branch('main'), {'F2': 'beta'}, 'the run on main holds the lane task')
+        eq(sched.off_branch('lane/beta'), {'F1': ''}, 'a run on lane/beta picks it, not the main task')
 
         base = git(repo, 'rev-parse', 'main')
         git(repo, 'checkout', '-q', '-b', 'task/F2')
@@ -59,9 +59,9 @@ def main():
            'main\'s plan holds F2 blocked, naming the branch')
         eq(git(repo, 'diff', '--name-only', base, 'main', '--', 'a.py', 'b.py'), '', 'main\'s code untouched')
 
-        eq(lanes.settle('main'), [], 'lane/beta not merged yet: nothing ticked')
+        eq(bq.settle('main'), [], 'lane/beta not merged yet: nothing ticked')
         git(repo, 'merge', '-q', '--no-edit', 'lane/beta')
-        eq(lanes.settle('main') in ([], ['F2']), True, 'merged into main: settle ticks F2 unless the merge did')
+        eq(bq.settle('main') in ([], ['F2']), True, 'merged into main: settle ticks F2 unless the merge did')
         eq('**F2**' in todo.read_text(encoding='utf-8'), False, 'F2 off main\'s open list')
         eq('**F2**' in (repo / 'plan/DONE.md').read_text(encoding='utf-8'), True, 'F2 done on main')
 
