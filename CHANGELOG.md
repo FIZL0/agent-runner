@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: T113 checked the leftover/<ID> retry path live; found a double outcome (B1134) (T113)
 - Changed: T111 checked live that a task whose session left work uncommitted is retried and lands (T111)
 - Added: Running now and status list the merge queue in order with each entry's state and how many gates run at once (F767f)
 - Added: the Status view's merging-together group is screenshotted from a lab fixture in its test suite (T109)
