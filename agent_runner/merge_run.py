@@ -285,12 +285,12 @@ def tries(tid: str, branch: str) -> str | None:
     """`merge.merge` through the run's merge queue: no MERGE turn, no batch. A conflict is fixed first, outside any
     lock (`fix_ahead`); then the queue gates it on its stack and lands it in queue order, and it is recorded."""
     import sys
-    from agent_runner import merge as M
+    from agent_runner import merge as M, merge_fixable as MF
     if M.research_task(tid) and tid not in M.LANDED and tid not in M.WAITING and not M.research_code(tid, branch):
         M.drop_strays(tid, branch)
     if tid not in M.LANDED:
         if why := M.fix_ahead(tid, branch):
-            return why
+            return MF.conflict_redo(tid, why)  # B1126: a first conflict starts again fresh, nobody asked
         if why := M.research_held(tid, branch):  # F36: findings only
             M.forget(tid)
             return why
@@ -344,7 +344,7 @@ def queue_repair(q: QueueRun, tid: str, branch: str):
 
 
 def _queue_repair(q: QueueRun, tid: str, branch: str) -> None:
-    from agent_runner import merge as M, state
+    from agent_runner import merge as M, merge_fixable as MF, state
     git = M.git
     try:
         d = GP.ensure_worktree(M.ROOT, Path(state.SLOTS_DIR) / 'repair')
@@ -352,8 +352,10 @@ def _queue_repair(q: QueueRun, tid: str, branch: str) -> None:
         git('checkout', '-q', '-f', '--detach', branch, cwd=d)
         if git('merge', '-q', '--no-edit', '-m', f'{tid}: merge into {branch}', M.fixed(tid), cwd=d).returncode:
             git('merge', '--abort', cwd=d)
-            return q.give_up(tid, q.why.get(tid, 'it conflicts with ' + branch))
+            return q.give_up(tid, MF.conflict_redo(tid, q.why.get(tid, 'it conflicts with ' + branch)))
         M.C.notes('merge-gate.log').write_text(q.out.get(tid) or q.why.get(tid, ''), encoding='utf-8')
+        if MF.red_wait(tid, branch, d, q.out.get(tid) or ''):  # B1126: main's own failure: wait for its fix
+            return q.requeue(tid)
         why = M.repair_merge(tid, branch, d)
         if why and not why.startswith(M.FLAKE):
             return q.give_up(tid, f'{q.why.get(tid, "its gate failed")}; no repair: {why}')

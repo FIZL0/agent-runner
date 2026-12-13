@@ -19,7 +19,7 @@ import uuid
 from pathlib import Path
 from contextlib import ExitStack
 
-from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, branch_queue as bq, lessons_ask, merge_run, pause_hold, pitch, plan as P, plan_concepts, plan_guard as PG, plan_merge, plat, plansync, pr, quiet, red_main, research_queue, sched, stack
+from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, branch_queue as bq, lessons_ask, merge_fixable, merge_run, pause_hold, pitch, plan as P, plan_concepts, plan_guard as PG, plan_merge, plat, plansync, pr, quiet, red_main, research_queue, sched, stack
 from agent_runner.brief import findings_globs, research_task
 from agent_runner.done import DOCS_SKIP, PARTIAL, TESTED, docs_only, gate, gate_passed_on
 from agent_runner.gitops import _net
@@ -806,7 +806,7 @@ def merge_tries(tid: str, branch: str) -> str | None:
     queued = merge_run.on()  # F767d: the merge queue holds nothing: no release or red-main wait
     while (tries := tries + 1) < 3:
         if tid not in LANDED and (why := fix_ahead(tid, branch)):  # a conflict: a fix session outside the lock
-            return why
+            return merge_fixable.conflict_redo(tid, why)  # B1126: a first conflict starts again fresh
         if not queued:
             hold_for_release(tid, branch)
             tries -= red_main.hold(tid, branch)  # B1003: held for main's own failure until its fix lands: not a try
