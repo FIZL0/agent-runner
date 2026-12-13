@@ -810,3 +810,39 @@ def with_outcomes(rows: list[dict]) -> list[dict]:
             if d := outcome.landed_did(S.C, r['id']):
                 r['did'] = d
     return rows
+
+
+# --- F767f: the merge queue, in order, each entry's state (status and the run page show it for Finishing up)
+def merge_queue_rows(st: dict, titles: dict | None = None, now: float | None = None) -> dict:
+    """The run state's `merge_queue` ({'entries': [{'id', 'state', 'since'}], 'gates': N}) as rows in queue order:
+    each with `words` (Gate running 4 min, Passed, waits for the one ahead, Being repaired, Waiting for a gate) and
+    `gates`/`running`: how many gates may run at once and how many run now. Empty when no queue runs."""
+    mq = (st or {}).get('merge_queue') or {}
+    entries, titles = mq.get('entries') or [], titles or {}
+    now = time.time() if now is None else now
+    rows = []
+    for i, e in enumerate(entries):
+        tid, state = str(e.get('id') or ''), str(e.get('state') or 'pending')
+        mins = int(max(0, now - float(e['since'])) // 60) if e.get('since') else None
+        if state == 'testing':
+            words = 'Gate running' + (f' {mins} min' if mins is not None else '')
+        elif state == 'passed':
+            words = 'Passed, landing' if i == 0 else 'Passed, waits for the one ahead'
+        elif state == 'repair':
+            words = 'Being repaired'
+        else:
+            words = 'Waiting for a gate'
+        rows.append({'id': tid, 'title': titles.get(tid, '') or str(e.get('title') or ''), 'state': state,
+                     'words': words, 'place': i + 1, 'minutes': mins})
+    return {'rows': rows, 'gates': int(mq.get('gates') or 0),
+            'running': sum(1 for r in rows if r['state'] == 'testing')}
+
+
+def merge_queue_lines(st: dict, titles: dict | None = None, now: float | None = None) -> list[str]:
+    """`status`'s lines for the merge queue: a heading with the gates at once, then one line per entry in order."""
+    q = merge_queue_rows(st, titles, now)
+    if not q['rows']:
+        return []
+    out = [f"merge queue: {len(q['rows'])} in order, {q['running']} of {q['gates'] or '?'} gates running"]
+    out += [f"  {r['place']}. {r['id']}{' ' + r['title'] if r['title'] else ''}: {r['words']}" for r in q['rows']]
+    return out
