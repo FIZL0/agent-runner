@@ -306,7 +306,7 @@ def file_item(found: list[dict], link: str, add=None, block=None, store=None) ->
     add = add or ot._plan_add
     block = block or P.block
     store = store or ot.store
-    tid = add(['R', 'Merge health: answer which recommended change to queue (the run filed this; its report '
+    tid = add(['R', ITEM_WORDS + ' (the run filed this; its report '
                'lists what is off). Once answered, tick it: the chosen option queued its task.',
                '--files', 'plan/merge-health.md', '--pri', 'low', '--force'])
     if not tid:
@@ -361,7 +361,9 @@ def run_check(stamp: Path, log: Callable[[str], None] = print, logs: dict[str, s
         _, link = publish(PAGE_ID, src)
         rec.update(runs=len(all_stats), found=len(found), page=link or str(src))
         if found and not _open(prev.get('item', '')):
-            rec['item'] = file(found, link) or ''
+            # T103: an item filed before the stamp knew it (a check by hand, a lost stamp) still waits: plan add
+            # refuses its word-for-word twin, so every tick filed nothing; take that one instead
+            rec['item'] = waiting_item() or file(found, link) or ''
         log(f'merge health: {len(all_stats)} run(s) checked, {len(found)} thing(s) off'
             + (f'; asked under Needs you ({rec["item"]})' if found and rec['item'] else '') + f'; report {link or src}')
         stamp.write_text(json.dumps(rec))
@@ -380,6 +382,21 @@ def _open(tid: str) -> bool:
     except Exception:  # noqa: BLE001
         return False
     return bool(re.search(rf'^- \[[ ~]\] \*\*{re.escape(tid)}\*\*', text, re.M))
+
+
+ITEM_WORDS = 'Merge health: answer which recommended change to queue'
+
+
+def waiting_item(text: str | None = None) -> str:
+    """T103: the id of a Needs you item the check filed that is still open in the plan, '' when none."""
+    if text is None:
+        try:
+            from agent_runner.state import C
+            text = (Path(C.root) / 'plan' / 'TODO.md').read_text()
+        except Exception:  # noqa: BLE001
+            return ''
+    m = re.search(rf'^- \[[ ~]\] \*\*(\w+)\*\* (?:\([^)]*\) )?{re.escape(ITEM_WORDS)}', text, re.M)
+    return m[1] if m else ''
 
 
 AT = [0.0]

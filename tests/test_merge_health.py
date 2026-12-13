@@ -116,6 +116,20 @@ def run() -> None:
         eq('check: nothing off, no item', filed, [])
         check('check: rec counts', rec['found'] >= 3, rec)
 
+    todo = ('- [ ] **F1** other\n- [~] **R33** (follow-up, low) ' + MH.ITEM_WORDS + ' (the run filed this) | files: x\n')
+    eq('waiting item: an open one is found by its words', MH.waiting_item(todo), 'R33')
+    eq('waiting item: a ticked one is not', MH.waiting_item(todo.replace('[~]', '[x]')), '')
+    with tempfile.TemporaryDirectory() as d:
+        stamp = Path(d) / 'merge_health.json'
+        filed, keep = [], MH.waiting_item
+        MH.waiting_item = lambda text=None: 'R33'
+        try:
+            rec = MH.run_check(stamp, log=lambda s: None, logs={'stall (here)': STALL}, now=NOW,
+                               publish=lambda tid, src: (src, ''), file=lambda found, link: filed.append(1) or 'R10')
+        finally:
+            MH.waiting_item = keep
+        eq('check: an item already waiting is kept, none filed (T103)', (filed, rec['item']), ([], 'R33'))
+
     q = MH.question([{'run': 'a', 'option': 'Raise gates_max to 3 on a'}], 'https://x/p')
     check('question: options as buttons, the link last',
           q.startswith('DECIDE: ') and '[Raise gates_max to 3 on a / Change nothing] https://x/p' in q, q)
