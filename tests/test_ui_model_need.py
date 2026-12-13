@@ -420,5 +420,32 @@ def test_why_open_f751():
     check('S.askFold={why:true}' in opener, 'needOpen starts with Why it waits open', opener)
 
 
+def test_review_tab_f733d():
+    """F733d: the pitches leave Needs you for the Review tab; Needs you keeps one count line; the digest counts them;
+    Approve sends the keys the tab showed"""
+    from agent_runner import digest, pitch, ui_model_need as N
+    d = {'pitches': [{'id': 'pitch1'}], 'changes': [
+        {'pitch': 'pitch1', 'state': 'waiting', 'id': 'F1', 'key': 'F1@abc123', 'title': 'one'},
+        {'pitch': 'pitch1', 'state': 'waiting', 'id': 'F2', 'key': 'F2@def456', 'title': 'two'},
+        {'pitch': 'pitch1', 'state': 'pushed', 'id': 'F0', 'key': 'F0@000000', 'title': 'old'}]}
+    plain = {'needs': [{'label': 'DECIDE', 'id': 'B5'}, {'label': 'PITCH', 'id': 'pitch1'}]}
+    with mock.patch.object(pitch, 'read', return_value=d), mock.patch.object(pitch, 'held_after', return_value=''), \
+            mock.patch.object(N, '_snapshot_reviewless', return_value=plain), \
+            mock.patch.object(digest, '_hour', return_value=0), mock.patch.object(digest, 'load', return_value={}), mock.patch.object(digest, '_path', return_value=Path('x')):
+        out = N.snapshot()
+    eq([n['id'] for n in out['needs']], ['B5'], 'Needs you keeps no pitch row')
+    eq(out['needs_review'], {'count': 2, 'line': '2 changes to review'}, 'only the count line stands for them')
+    eq([r['id'] for r in out['review']], ['pitch1'], 'the Review tab has the pitch')
+    eq(out['review'][0]['keys'], ['F1@abc123', 'F2@def456'], 'with the keys of its waiting changes')
+    check(out['needs_digest']['line'].endswith('2 changes to review.'), 'the digest counts them', out.get('needs_digest'))
+    eq(digest.push_due([], 0, dt.datetime(2026, 1, 1, 10), {}, 3), 'Needs you: 0 items. 3 changes to review.',
+       'the push goes for changes to review alone')
+    with mock.patch.object(U, 'call', side_effect=lambda argv: {'ok': True, 'argv': argv}) as c:
+        eq(N.review_approve('pitch1', ['F1@abc123'])['argv'], ['pitch', 'approve', 'pitch1', 'F1@abc123'],
+           'Approve sends the key shown')
+        eq(N.review_approve('pitch1', ['; rm'])['ok'], False, 'a bad key is refused')
+        eq(c.call_count, 1, 'and runs nothing')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_why_open_f751, in_tmp(test_edits_held_f697), in_tmp(test_chat_outcome_b989), in_tmp(test_chat_settles_item_bug5), in_tmp(test_option_tasks_f192d3), in_tmp(test_open_chat_f209c), in_tmp(test_concept_item_f197b1), in_tmp(test_frame_kept_b860), in_tmp(test_decide_options_f181c), in_tmp(test_decide_question_b223a), in_tmp(test_part_of_part_b199), in_tmp(test_whole_b793b), in_tmp(test_old_script_c37a), in_tmp(test_need_detail_f162), in_tmp(test_need_answers_c33)]))
+    raise SystemExit(report([test_review_tab_f733d, test_why_open_f751, in_tmp(test_edits_held_f697), in_tmp(test_chat_outcome_b989), in_tmp(test_chat_settles_item_bug5), in_tmp(test_option_tasks_f192d3), in_tmp(test_open_chat_f209c), in_tmp(test_concept_item_f197b1), in_tmp(test_frame_kept_b860), in_tmp(test_decide_options_f181c), in_tmp(test_decide_question_b223a), in_tmp(test_part_of_part_b199), in_tmp(test_whole_b793b), in_tmp(test_old_script_c37a), in_tmp(test_need_detail_f162), in_tmp(test_need_answers_c33)]))
