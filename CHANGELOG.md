@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a merge failing only because main is broken waits for main's fix, and a first merge conflict starts again fresh, instead of asking the person (B1126)
 - Added: the Status view's merging-together group is screenshotted from a lab fixture in its test suite (T109)
 - Changed: T108 batch merge group live check retried; no batch merge to see (T108)
 - Changed: T107 live batch-group check tried; no batch merge happened to watch (T107)
