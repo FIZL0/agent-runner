@@ -103,6 +103,9 @@ def stuck(branch: str) -> dict[str, dict]:
     """The open tasks that LIMIT runs in a row ended with no commits, unchanged in the plan since: none may start."""
     d = {t: r for t, r in _read().items()
          if r.get('done') or isinstance(r.get('runs'), int) and r['runs'] >= LIMIT}
+    if d:  # B1117: a task whose sessions saved work is leftover_retry's to retry and then block, not ours
+        from agent_runner import leftover_retry
+        d = {t: r for t, r in d.items() if r.get('done') or not leftover_retry.retrying(t)}
     if not d:
         return {}
     marks = _open_marks(branch)
