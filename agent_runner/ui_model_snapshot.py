@@ -618,6 +618,7 @@ def snapshot(up: bool | None = None, now: float | None = None, log_n: int | None
             'no_settings': U.no_settings(st=st if up else None),  # F178
             'agent_problem': agent_problem(st=st if up else None),  # B764b
             'claude_login': login,  # F126a
+            'stalled': U.stalled_why(queue, st if up else None, run['say']),  # B1136
             'unpushed': U.unpushed_line(),  # F98
             'prs': prs, 'pr_limit': pr_rows.limit_line(),  # F420
             'responses': kept_responses(),  # F425a

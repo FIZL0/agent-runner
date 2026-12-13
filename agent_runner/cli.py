@@ -236,6 +236,7 @@ COMMANDS = {
     'device': ('devices', 'cmd_device'),  # F169: the devices this project uses
     'publish-page': ('page_copy', 'cmd_publish_page'),  # F106f: a page for the person, on any engine
     'page-only': ('page_only', 'main'),  # F402b1: the run page while no run is up; the launcher's w starts it
+    'retry': ('retry_tried', 'cmd_retry'),  # B1136: the run starts its tried tasks again
     'review': ('review', 'cmd_review'),  # F406e: the spec review as a one-shot, on any provider
     'login': ('login', 'main'),  # F106e: the provider logins the harness loop runs on
     'shot': ('shot', 'cmd_shot'),  # F643: a headless screenshot at a width, and its sideways overflow

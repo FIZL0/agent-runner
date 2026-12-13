@@ -38,9 +38,15 @@ function readText(list,id){
   const t=S.tasks[id], k='read:'+list+':'+id;
   return S.readTask!==list+':'+id?'':foldIn(k,t&&t.text?taskNote(t.text,k):t&&t.err?(t.old?oldRunHTML(t.err):`<div class="small v-bad">${esc(t.err)}</div>`):'<div class="small">Loading…</div>');
 }
+/* B1136: a stalled run says why at the top of Status, with what unblocks it (its control, one .pri button) */
+function stalledHTML(){
+  const w=S.snap.stalled, c=w&&w.act&&controlOf(w.act);
+  if(!w||!w.words)return '';
+  return card(`<div class="small v-warn">Stalled</div><div>${esc(w.words)}</div><div class="small">${w.ids.map(taskChip).join(' ')}</div>${c?`<div class="btns"><button class="btn pri${ctlBusy(c.key)?' busy':''}" data-ctl="${esc(c.key)}">${esc(c.label)}</button></div>`:''}`,'','data-k="stalled"');
+}
 function statusHTML(){
   const use=S.snap.usage||[], ms=mergeRows(S.snap), ws=slots().filter(s=>s.state!=='merging'), sec=(name,h)=>`<div class="sec">${name}<span class="ln"></span></div>${h}`;
-  return `<div class="col">${ttydLine()}
+  return `<div class="col">${ttydLine()}${stalledHTML()}
     ${sec('Run',controlsCard())}
     ${sec('Working',ws.length?card(ws.map(slotRow).join(''),'','data-k="working"'):emptyCard('No agent is working.'))}
     ${sec('Finishing up',ms.length?card(mergeGroups(ms).map(mergeGroupHTML).join(''),'','data-k="merging"'):emptyCard('Nothing is finishing up.'))}
