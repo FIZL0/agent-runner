@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: leftover/<ID> branches are dropped once the task lands (B1139)
 - Fixed: the Stalled card says why a run is idle for waits other than tried tasks (from the scheduler's dry run) (B1137)
 - Changed: T117 checked for a research task landed under the F783 rule; none yet (T117)
 - Changed: T115 checked for a live research task under the F783 rule; none has run yet (T115)
