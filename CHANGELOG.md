@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a merge failing only because main is red, or a first merge conflict, no longer asks the person; the runner waits for main's fix or redoes the task fresh (B1126)
 - Changed: Needs you 'Why it waits' folds show bold, code and lists formatted (F789)
 - Changed: T111 checked live that a task whose session left work uncommitted is retried and lands (T111)
 - Added: Running now and status list the merge queue in order with each entry's state and how many gates run at once (F767f)
