@@ -54,11 +54,39 @@ def test_retries(repo: Path) -> None:
     eq(R._read(), {}, 'the record is cleared')
 
 
+def test_with_no_commits(repo: Path) -> None:
+    print('B1117: 3 no-commit sessions saved on wip/: two retries, the brief names wip/, leftover_retry asks')
+    from agent_runner import no_commits as NC
+    (repo / TODO).write_text('# TODO\n\n### Next\n\n- [ ] **R2** look | files: b.py\n', encoding='utf-8')
+    git(repo, 'commit', '-qam', 'R2')
+    git(repo, 'branch', 'wip/R2', 'main')
+    NC.ended('R2', 'left work', 'main')
+    eq(R.again('R2', 'wip/R2'), True, 'session 1: retry 1')
+    has(R.brief_line('R2'), 'wip/R2', 'retry 1 brief starts from the saved wip branch')
+    eq(NC.stuck('main'), {}, 'not stuck after session 1')
+    git(repo, 'branch', 'wip/R2-2', 'main')
+    NC.ended('R2', 'left work', 'main')
+    eq(R.again('R2', 'wip/R2-2'), True, 'session 2: retry 2')
+    eq(NC.stuck('main'), {}, 'no_commits leaves the retries to leftover_retry')
+    NC.tick('main')
+    R.tick('main')
+    check(not P.asks(repo / TODO), 'not blocked while retries remain')
+    has(R.brief_line('R2'), 'wip/R2-2', 'retry 2 brief names the newest save')
+    git(repo, 'branch', 'wip/R2-3', 'main')
+    NC.ended('R2', 'left work', 'main')
+    eq(R.again('R2', 'wip/R2-3'), False, 'session 3: no retry')
+    NC.tick('main')
+    R.tick('main')
+    a = [x for x in P.asks(repo / TODO) if x[1] == 'R2']
+    eq(len(a), 1, 'one block')
+    has(str(a), 'saved work on wip/R2-3', "leftover_retry's own DECIDE")
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as td:
         repo = make_repo(Path(td).resolve())
         state_m.init(repo)
-        return report([lambda: test_retries(repo)])
+        return report([lambda: test_retries(repo), lambda: test_with_no_commits(repo)])
 
 
 if __name__ == '__main__':

@@ -101,8 +101,9 @@ def reopened(tid: str, c) -> None:
 
 def stuck(branch: str) -> dict[str, dict]:
     """The open tasks that LIMIT runs in a row ended with no commits, unchanged in the plan since: none may start."""
+    from agent_runner import leftover_retry  # B1117: runs that saved work count against [run] retries there
     d = {t: r for t, r in _read().items()
-         if r.get('done') or isinstance(r.get('runs'), int) and r['runs'] >= LIMIT}
+         if r.get('done') or isinstance(r.get('runs'), int) and r['runs'] >= LIMIT and not leftover_retry.pending(t)}
     if not d:
         return {}
     marks = _open_marks(branch)

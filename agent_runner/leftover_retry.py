@@ -50,6 +50,7 @@ def again(tid: str, saved: str | None) -> bool:
     """The session on `tid` ended and the runner saved its uncommitted work on `saved` ('' or None: nothing saved).
     True when the task goes back in the pool for another try; False otherwise (a person is due after the last)."""
     if not saved:
+        _forget(tid)  # B1117: a run that saved nothing hands the task back to no_commits' count
         return False
     with _LOCK:
         d = _read()
@@ -70,15 +71,31 @@ def brief_line(tid: str) -> str:
     """The brief's words for a task with a saved leftover branch ('' for none)."""
     from agent_runner.part_landed import leftovers
     try:
-        refs = leftovers(tid)
+        refs = leftovers(tid) + _wips(tid)
     except Exception:  # noqa: BLE001  (a brief never fails on this)
         refs = []
     if not refs:
         return ''
-    newest = max(refs, key=lambda r: int(r[len(f'leftover/{tid}') + 1:] or 1))
+    saved = (_read().get(tid) or {}).get('saved')
+    # B1117: the save this retry is for, when the record names one; else the newest by number
+    newest = saved if saved in refs else max(refs, key=lambda r: (int(r.rpartition(tid)[2][1:] or 1),
+                                                                   r.startswith('wip/')))
     return (f'An earlier session on this task left its work uncommitted; the runner saved it on {newest} '
             f'(`git diff HEAD {newest}`). Start from it: bring its files over (`git checkout {newest} -- <files>`), '
             f'check them, and finish; do not redo the work.\n')
+
+
+def _wips(tid: str) -> list[str]:
+    """The wip/<tid> branches (and -2, -3 …) the runner saved a session's work on (B1117)."""
+    import re
+    refs = git('for-each-ref', '--format=%(refname:short)', f'refs/heads/wip/{tid}',
+               f'refs/heads/wip/{tid}-*').stdout.split()
+    return [r for r in refs if re.fullmatch(rf'wip/{re.escape(tid)}(-\d+)?', r)]
+
+
+def pending(tid: str) -> bool:
+    """True while `tid`'s saved work is in this module's hands (retrying, or its ask due): no_commits leaves it be."""
+    return tid in _read()
 
 
 def tick(branch: str) -> None:
