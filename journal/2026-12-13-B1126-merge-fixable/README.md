@@ -36,3 +36,6 @@ test_merge.py, test_merge_queue_run.py, test_merge_queue.py, test_loop.py, test_
 
 ## Not verified
 - A live run with a real red main and a real conflict: covered by the tests with stubbed gate/repair only.
+
+## Second attempt (rebase)
+The first attempt (wip/B1126) did not land: its CHANGELOG/plan lines conflicted with main. Cherry-picked the code onto current main, dropped the plan/CHANGELOG edits (done writes them); test_merge, test_merge_queue_run, test_merge_queue, test_loop, test_runner pass again.
