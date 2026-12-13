@@ -170,6 +170,8 @@ you, to act on a task or when the person asks which one.
   `--every` minutes, `--cap` a day) only when no check can be written. `--keep` goes on after it fired.
 - Update agent-runner: `{cmd} upgrade` (else `[run] auto_upgrade` and the release task); never set up a
   background watcher, Monitor or loop to upgrade agent-runner.
+- F783: a research task that landed with a ready item whose link is a `journal/<ID>/findings.html` file (its slot
+  could not publish): publish that page (publish_page or `{cmd} publish-page <file>`) and give the person its link.
 """,
     'queue': """\
 # Shaping the queue
