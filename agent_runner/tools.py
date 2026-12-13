@@ -222,6 +222,21 @@ def own_journal(f: Path, journal: Path | None, task: str) -> bool:
     return top == task or re.fullmatch(rf'\d{{4}}-\d{{2}}-\d{{2}}-{re.escape(task)}(-.*)?', top) is not None
 
 
+def journal_tasks(task: str, notes: str | Path, slot: str) -> str:
+    """B1127: `task` and the tasks combined with it (F531) in slot `slot`'s session, comma-joined: their journals
+    are the slot's own too. Read from the slot's brief (notes/slot<N>.prompt), only when `task` leads it."""
+    if not task or not slot:
+        return task
+    try:
+        text = (Path(notes) / f'slot{slot}.prompt').read_text(encoding='utf-8')
+    except OSError:
+        return task
+    m = re.search(r'^## Combined tasks: (.+) \(with ([^)\s]+)\)\s*$', text, re.M)
+    if not m or m.group(2) != task:
+        return task
+    return ','.join([task] + [t.strip() for t in m.group(1).split(',') if re.fullmatch(r'[A-Za-z]+\d+\w*', t.strip())])
+
+
 def fence(tool: str, tool_input: dict, cwd: str | Path, worktree: str | Path | None, root: str | Path,
           slots_dir: str | Path, notes: str | Path, push: bool, journal: str | Path | None = None,
           task: str = '') -> str | None:
@@ -241,7 +256,7 @@ def fence(tool: str, tool_input: dict, cwd: str | Path, worktree: str | Path | N
         if not p:
             return None
         f = _real(p, cwd)
-        if _within(f, own) or (journal and own_journal(f, _real(journal, cwd), task)):
+        if _within(f, own) or (journal and any(own_journal(f, _real(journal, cwd), t) for t in task.split(','))):
             return None
         if _within(f, slots) or (_within(f, root) and not _within(f, notes_dir)):
             return (f'the git fence: {f} is outside your worktree ({own or "none"}). Change files only in your '
@@ -289,6 +304,7 @@ def fence_hook(argv: list[str]) -> int:
                     from agent_runner.config import cfg
                     journal = cfg(argv[0]).journal
                     task = os.environ.get('AGENT_RUNNER_TASK') or task_here(wt or ev.get('cwd'))
+                    task = journal_tasks(task, argv[2], os.environ.get('AGENT_RUNNER_SLOT', ''))  # B1127
                 except (Exception, SystemExit):
                     journal = None
             why = fence(ev.get('tool_name', ''), ev.get('tool_input') or {}, ev.get('cwd') or os.getcwd(),
