@@ -974,6 +974,15 @@ top takes it off the branch before the merge, so the findings land without it an
 diff has real code too, the empty files count with it and the question is asked as before; an existing file emptied is
 still code. Tasks that are not research are unchanged.
 
+How a research task ends (#16): most research only finds out how something works or should be built, files its
+follow-up tasks itself and lands quietly: no page, nothing under Needs you. When the result needs a person's taste
+or priorities (an audit with many possible fixes, a choice between directions), it ends on one findings page: a
+single HTML file with pictures, each finding beside its reference and the proposed fix, published with
+`publish-page`. It finishes with `done --ready "<what to pick>" --ready-link <page>`, so the page is listed under
+Needs you, and the fix tasks it files are parked (`--pri later`) until the person picks. A slot that cannot publish
+keeps the page at `journal/<ID>/findings.html`, and the control session publishes it when the task lands. There is
+no new kind for this: a concept (K) already covers options a person approves before anything is built.
+
 ## The task list
 
 `plan/TODO.md` is ordinary markdown. The runner only looks at task lines under `###` headings:
