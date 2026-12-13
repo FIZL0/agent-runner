@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: tests/test_runner.py imports the modules that own each name, not runner as R (C105)
 - Changed: checked the git fence against agent-lab's plan-clone journal (T101)
 - Added: Running now and status list the merge queue in order with each entry's state and how many gates run at once (F767f)
 - Added: the Status view's merging-together group is screenshotted from a lab fixture in its test suite (T109)
