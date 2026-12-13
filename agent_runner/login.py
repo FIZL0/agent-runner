@@ -119,6 +119,10 @@ LOCAL_NONE = ('ollama',)
 def missing(model: str, c) -> str:
     """The provider a session on `model` (a settled one) runs on, when it has no login; '' when it has one, or
     it is no harness model."""
+    from agent_runner.config import cli_model
+    if cli_model(model):  # F775: agy's own login
+        provider = model.partition(':')[0]
+        return '' if login_of(provider, c.providers)[0] else provider
     if not harness_model(model, c.providers):
         return ''
     provider = model.partition(':')[0]
