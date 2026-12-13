@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: T117 checked for a research task landed under the F783 rule; none yet (T117)
 - Changed: T115 checked for a live research task under the F783 rule; none has run yet (T115)
 - Fixed: the stall check counts a tool whose output keeps growing as working, even with little CPU (T100)
 - Changed: research tasks land quietly unless the result needs a person's pick, then end on one findings page under Needs you (F783)
