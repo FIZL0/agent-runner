@@ -4,7 +4,6 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
-- Fixed: the question card no longer scrolls sideways on a phone (B1131)
 - Changed: Needs you 'Why it waits' folds show bold, code and lists formatted (F789)
 - Changed: T111 checked live that a task whose session left work uncommitted is retried and lands (T111)
 - Added: Running now and status list the merge queue in order with each entry's state and how many gates run at once (F767f)
@@ -13,6 +12,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: T107 live batch-group check tried; no batch merge happened to watch (T107)
 - Added: bug tasks need journal evidence of a failing-before check (or why it is obvious); couldn't reproduce blocks unless a by-hand check is left; a still-broken bug report names the ticked task and its old check (F784)
 - Fixed: the merge queue holds tasks while main fails its own tests, files one critical fix and merges them after, instead of parking them (B1125)
+- Fixed: the question card no longer scrolls sideways on a phone (B1131)
 - Changed: checked the live run page serves the merge group view (T104)
 ## 0.127.0 (2026-12-12)
 
