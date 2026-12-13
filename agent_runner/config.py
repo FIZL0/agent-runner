@@ -295,6 +295,7 @@ DEFAULTS: dict = {
         'fix_timeout': 7200,    # seconds a fix or repair session may run in all, however busy (a high backstop)
         'stall': 1200,          # seconds a session may sit quiet, at a prompt or with a tool that uses no CPU,
                                 # before it counts as stalled (B1096: a busy tool is never stalled)
+        'gates_max': 0,         # F767: merge queue gates at once, each in a kept worktree; 0 = half the cores
         'full_gate_every': 10,  # a merge runs the whole test gate once in this many (a release always does);
                                 # the others run only the suites test_map picks (0: always whole)
         'needs_order': 'newest',  # what waits on a person (Needs you): newest first (F663); "oldest" first; "plan":
