@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: the Status view's merging-together group is screenshotted from a lab fixture in its test suite (T109)
 - Changed: T108 batch merge group live check retried; no batch merge to see (T108)
 - Changed: T107 live batch-group check tried; no batch merge happened to watch (T107)
 - Added: bug tasks need journal evidence of a failing-before check (or why it is obvious); couldn't reproduce blocks unless a by-hand check is left; a still-broken bug report names the ticked task and its old check (F784)
