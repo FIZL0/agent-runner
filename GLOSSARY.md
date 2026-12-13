@@ -1168,3 +1168,10 @@ _Said_: branch
 _On screen_: branch lane/<name>
 _In code_: agent_runner/branch_queue.py, branch_notice.py
 _Avoid_: lane
+
+**Run merge queue**:
+The run's ordered line of finished tasks, each tested on main plus the ones ahead of it, landed in turn
+_Said_: merge queue
+_On screen_: Merging
+_In code_: merge_queue.MergeQueue, gate_pool.GatePool, [run] gates_max, full_gate_every
+_Avoid_: merge lock, merge hold
