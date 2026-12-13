@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: tests/test_no_claude.py no longer fails under load: its run's merge health check filed a task into the plan mid-merge (T114)
 - Changed: T111 checked live that a task whose session left work uncommitted is retried and lands (T111)
 - Added: Running now and status list the merge queue in order with each entry's state and how many gates run at once (F767f)
 - Added: the Status view's merging-together group is screenshotted from a lab fixture in its test suite (T109)
