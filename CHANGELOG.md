@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the stall check counts a tool whose output keeps growing as working, even when it uses little CPU (T100)
 - Added: Running now and status list the merge queue in order with each entry's state and how many gates run at once (F767f)
 - Added: the Status view's merging-together group is screenshotted from a lab fixture in its test suite (T109)
 - Changed: T108 batch merge group live check retried; no batch merge to see (T108)
