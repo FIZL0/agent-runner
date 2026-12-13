@@ -1,0 +1,30 @@
+test_stalled_says_why
+  ok   the pill says Stalled
+  FAIL the tried ready task named
+         got None
+         want ['F1']
+  FAIL the reason in words: {}
+         
+  FAIL with the control that retries them
+         got None
+         want 'retry_tried'
+  FAIL retry_tried is a run control
+         
+test_not_stalled_by_tried
+  FAIL no tried task: no such reason
+         got None
+         want {}
+test_retry_tick
+Traceback (most recent call last):
+  File "/home/rycs/runs/agent-runner/s3/tests/test_ui_stalled.py", line 59, in <module>
+    t()
+    ~^^
+  File "/home/rycs/runs/agent-runner/s3/tests/_ui_model.py", line 72, in go
+    f(Path(d))
+    ~^^^^^^^^^
+  File "/home/rycs/runs/agent-runner/s3/tests/test_ui_stalled.py", line 45, in test_retry_tick
+    from agent_runner import retry_tried
+  File "/home/rycs/runs/agent-runner/s3/agent_runner/retry_tried.py", line 12, in <module>
+    from agent_runner.config import C
+ImportError: cannot import name 'C' from 'agent_runner.config' (/home/rycs/runs/agent-runner/s3/agent_runner/config.py)
+  ok   the real ~/.claude.json gained no trust entry from this suite

@@ -810,3 +810,12 @@ def with_outcomes(rows: list[dict]) -> list[dict]:
             if d := outcome.landed_did(S.C, r['id']):
                 r['did'] = d
     return rows
+
+
+def stalled_why(queue: list[dict], st: dict | None, say: str) -> dict:
+    """B1136: why a run the pill calls Stalled starts nothing, when the scheduler's own tried set says it (see
+    retry_tried.stalled_why); {} for any other run."""
+    if say != 'Stalled':
+        return {}
+    from agent_runner import retry_tried
+    return retry_tried.stalled_why(queue, st)

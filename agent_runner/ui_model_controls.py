@@ -167,6 +167,7 @@ RUN_CONTROLS = (
      'tui_main': False,
      'help': 'close a control session (its transcript stays)',
      'fits': lambda r: bool(re.fullmatch(r'c\d+', str(r.get('name', ''))))},
+    {'key': 'retry_tried', 'label': 'Retry them', 'argv': ('retry',), 'tui': '', 'where': 'stalled'},  # B1136
     {'key': 'release_wait', 'label': 'Release when the running tasks land', 'argv': ('plan', 'add', 'V'), 'tui': '⏎',
      'where': 'release'},
     {'key': 'release_now', 'label': 'Release now, without them', 'argv': ('plan', 'add', 'V', '--now'), 'tui': 'f',
