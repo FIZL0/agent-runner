@@ -217,6 +217,41 @@ def test_held_branch() -> None:
     check('can start now' not in line and '2 wait on B514b' in line, 'nothing can start', line)
 
 
+def test_batch_shot(tmp: Path) -> None:
+    """T109: the batch group as the real page draws it, screenshotted from the lab with a batch in its snapshot, since a
+    live batch merge comes rarely. Writes build/status-batch-shots/<width>.png to look at; skips with no chromium."""
+    import contextlib
+    import io
+    import sys
+    from agent_runner import shot
+    if not shot.browser():
+        print('  (no chromium here: the batch screenshot is not taken)')
+        return
+    root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(root / 'tools'))
+    import lab
+    fake_repo(tmp)  # the page server reads a project's notes: a fresh one, not the folder of a test before
+    snap = json.loads(lab.FIXTURE.read_text(encoding='utf-8'))
+    titles = {'T1': 'Merge queue reads the batch', 'T2': 'Status rows for riders', 'T3': 'Docs for batches'}
+    snap['merging'] = [{**r, 'title': titles.get(r['id'], r['title'])} for r in BATCH['merging']]
+    (tmp / 'batch.json').write_text(json.dumps(snap), encoding='utf-8')
+    out = root / 'build' / 'status-batch-shots'
+    out.mkdir(parents=True, exist_ok=True)
+    srv, _state = lab.serve(fixture=tmp / 'batch.json', port=0)
+    try:
+        url = f'http://127.0.0.1:{srv.server_address[1]}/?t={lab.TOKEN}#status'
+        for width in (390, 1280):
+            png = out / f'{width}.png'
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+                code = shot.cmd_shot([url, '--width', str(width), '--dark', '--height', '2400', '--out', str(png)])
+            text = said.getvalue()
+            check(code in (0, 1) and png.exists() and png.stat().st_size > 0, f'{width}: batch screenshot written', text)
+            check('overflow: none' in text or 'overflow' not in text, f'{width}: no sideways overflow', text[-600:])
+    finally:
+        srv.stop()
+
+
 if __name__ == '__main__':
     raise SystemExit(report([in_tmp(test_merge_rows), in_tmp(test_stage), test_logic, in_tmp(test_view),
-                             test_held_branch]))
+                             test_held_branch, in_tmp(test_batch_shot)]))
