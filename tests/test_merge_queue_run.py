@@ -188,7 +188,8 @@ def t_run_conflict_goes_to_fix():
     check(len(fixed) == 1 and fixed[0][0] in ('Q1', 'Q2'), 'the conflicting task went to a fix session', fixed)
     eq(repaired, [], 'and not to a repair session')
     eq((d / 'shared.txt').read_text(), 'both\n', 'its fixed merge landed on main')
-    check('task/Q2' not in git(d, 'branch', '--format=%(refname:short)').split(), 'Q2 recorded as landed')
+    check(f'task/{fixed[0][0] if fixed else "Q2"}' not in git(d, 'branch', '--format=%(refname:short)').split(),
+          'the fixed task recorded as landed')
 
 
 def t_run_rewritten_repair_taken():

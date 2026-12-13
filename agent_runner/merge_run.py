@@ -63,7 +63,10 @@ def build_merge(d: Path, ref: str, msg: str, tid: str) -> str | None:
     else why (a real conflict, left aborted)."""
     from agent_runner import join as J
     if not _git(d, 'merge-base', '--is-ancestor', 'HEAD', ref).returncode:  # nothing to join: a merge commit kept
-        return None if not _git(d, 'merge', '-q', '--no-ff', '--no-edit', '-m', msg, ref).returncode else 'git refused the merge'
+        if not _git(d, 'merge', '-q', '--no-ff', '--no-edit', '-m', msg, ref).returncode:
+            return None
+        _git(d, 'merge', '--abort')
+        return 'git refused the merge'
     files = J.merge_into(d, ref, msg, tid)
     if files == []:
         return None
@@ -183,7 +186,9 @@ class QueueRun:
 
     def _merge_in(self, tid: str) -> str | None:
         """B1135: land the commit its gate tested when the branch can move to it as it is (fast-forward), else
-        merge it the way the gate built it (record-per-line files joined), never a raw git merge."""
+        merge it the way the gate built it (record-per-line files joined), never a raw git merge. The fast-forward
+        works for the first of a stack; those behind it were built on their own copies of the entries ahead, so
+        their tested commit is not on the branch's line and they are merged again with the same pieces."""
         built = self.built.get(tid)
         if built and built[1] and not _git(self.repo, 'merge', '-q', '--ff-only', built[1]).returncode:
             return None
