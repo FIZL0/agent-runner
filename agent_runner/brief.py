@@ -424,7 +424,17 @@ in the commit message you pass to `done`, above its last line: the merge finds t
 does not ask them again. If its note says a person answered `Queue them as their own task` (or `follow-up`), file \
 the earlier attempt's code (on wip/{tid}) as its own task with `{runner} plan add` and commit only the findings; \
 if it says `Ship them` (or `merge anyway`, or a plain yes), they accepted that code: bring it over from wip/{tid} \
-with the findings."""
+with the findings.
+
+F783: how a research task ends. Most research only finds out how something works or should be built: file its \
+follow-up tasks yourself and land quietly, with no page and nothing under Needs you. When the result needs a \
+person's taste or priorities (an audit with many possible fixes, a choice between directions), end on one \
+findings page: a single HTML file with pictures, each finding beside its reference and the proposed fix. File \
+the fix tasks with `--pri later` (parked until the person picks), publish the page with `{runner} publish-page`, \
+and finish with `done --ready "<what to pick>" --ready-link <the page's URL>`, so it is listed under Needs you. \
+When you cannot publish, keep the page at `journal/{tid}/findings.html` and pass that path as `--ready-link`: the \
+control session publishes it when the task lands. Never a new kind for this: K covers options a person approves \
+before anything is built."""
 
 
 def research_task(tid: str) -> bool:
