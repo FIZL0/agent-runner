@@ -55,5 +55,25 @@ def test_retry_tick(tmp: Path) -> None:
     eq(control_argv('retry_tried'), ['retry'], 'the control runs `retry`')
 
 
+@in_tmp
+def test_stalled_by_files(tmp: Path) -> None:
+    """B1137: an idle run whose ready tasks wait for files held by a task taken by hand says so, from sched.explain."""
+    repo = fake_run(tmp)
+    from agent_runner import sched
+    from _check import git
+    todo = S.C.todo.read_text(encoding='utf-8').replace('| files: run', '| files: a.py')
+    S.C.todo.write_text(todo, encoding='utf-8')
+    git(repo, 'commit', '-qam', 'T7 names a.py')  # the scheduler reads the plan off the branch
+    (S.SLOTS_DIR / 'take-F1' / '.git').mkdir(parents=True)  # F1 (a.py) taken by hand: T7 (a.py) waits for it
+    idle_tried([])
+    check('F1' in sched.taken(), 'F1 is taken by hand')
+    snap = U.snapshot(up=True, now=NOW, links={})
+    eq(snap['run']['say'], 'Stalled', 'the pill says Stalled')
+    why = snap.get('stalled') or {}
+    eq(why.get('ids'), ['T7'], 'the waiting task named')
+    check('waits for files' in why.get('words', '') and 'a.py' in why.get('words', ''), f'the reason: {why!r}')
+    check(not why.get('act'), 'no Retry control for a wait on files')
+
+
 import sys
-sys.exit(report((test_stalled_says_why, test_not_stalled_by_tried, test_retry_tick)))
+sys.exit(report((test_stalled_says_why, test_not_stalled_by_tried, test_retry_tick, test_stalled_by_files)))

@@ -57,9 +57,34 @@ def stalled_why(queue: list[dict], st: dict | None) -> dict:
     ready = [q['id'] for q in queue if q.get('state') in ('ready', 'critical') and not q.get('under_way')]
     ids = [t for t in ready if t in tried]
     if not ids or len(ids) != len(ready):
-        return {}
+        return sched_why(ready, tried)
     n = len(ids)
     some = 'task was' if n == 1 else 'tasks were'
     return {'ids': ids, 'act': 'retry_tried',
             'words': f'{n} {some} tried once this run (parked after a failed merge, or ended still open), and a run '
                      f'does not start a task twice until its line changes: retry {"it" if n == 1 else "them"}.'}
+
+
+def sched_why(ready: list[str], tried: set) -> dict:
+    """B1137: a stalled run whose ready tasks were not (all) tried: why each does not start, from the scheduler's
+    dry run (sched.explain, cached by status): {'words', 'ids'}; {} when it cannot be read or says they may start."""
+    from agent_runner import status
+    try:
+        why = status._cached_why() or {}
+    except Exception:  # noqa: BLE001 - costs the words, not the snapshot
+        return {}
+    said, ids = [], []
+    for tid in ready:
+        if tid in tried:
+            said.append(f'{tid}: tried once this run')
+            ids.append(tid)
+            continue
+        kind, detail = why.get(tid, ('free', ''))
+        if kind == 'free':
+            continue
+        words = kind.replace('waiting for', 'waits for', 1)
+        said.append(f'{tid} {words}: {detail}' if detail else f'{tid} {words}')
+        ids.append(tid)
+    if not ids:
+        return {}
+    return {'ids': ids, 'words': 'Nothing can start now: ' + '; '.join(said) + '.'}
