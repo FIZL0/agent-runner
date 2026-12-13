@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a [models] role can name antigravity:<model>; its tasks run in slots through agy and wait while its usage pool is at 0% (F775)
 - Added: Running now and status list the merge queue in order with each entry's state and how many gates run at once (F767f)
 - Added: the Status view's merging-together group is screenshotted from a lab fixture in its test suite (T109)
 - Changed: T108 batch merge group live check retried; no batch merge to see (T108)
