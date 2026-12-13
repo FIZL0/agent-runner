@@ -297,6 +297,7 @@ DEFAULTS: dict = {
                                 # before it counts as stalled (B1096: a busy tool is never stalled)
         'full_gate_every': 10,  # a merge runs the whole test gate once in this many (a release always does);
                                 # the others run only the suites test_map picks (0: always whole)
+        'merge_queue': True,    # finished tasks land through the merge queue (merge_run); false: the old merge path
         'needs_order': 'newest',  # what waits on a person (Needs you): newest first (F663); "oldest" first; "plan":
                                 # the order TODO.md has them in
         'needs_digest': 9,      # the hour (0-23) the daily Needs you digest starts: a card with Take all
