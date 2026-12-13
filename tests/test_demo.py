@@ -187,6 +187,22 @@ def test_cli() -> None:
     check((TMP / 'cli' / 'runner.toml').is_file(), 'there', r.stdout + r.stderr)
     eq(run(TMP, 'demo', '--remove', str(TMP / 'cli')).returncode, 0, 'agent-runner demo --remove DIR removes it')
     check(not (TMP / 'cli').exists(), 'it is gone')
+
+
+def test_remove_after_stop() -> None:
+    print('B1133: the page a stopped run keeps up does not stop demo --remove; it is ended with it')
+    root = D.make(TMP / 'stopped')
+    (root / '.runner').mkdir()
+    page = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])
+    try:
+        (root / '.runner' / 'page.live').write_text(str(page.pid), encoding='utf-8')
+        eq(refused(D.remove, root), '', 'removed although the page-only process was up')
+        check(not root.exists(), 'it is gone')
+        check(page.wait(timeout=10) is not None, 'and the page-only process ended')
+    finally:
+        if page.poll() is None:
+            page.kill()
+            page.wait()
     check('agent-runner demo' in run(TMP, '--help').stdout, 'it is in the usage')
 
 
@@ -277,4 +293,4 @@ def test_wheel() -> None:
 
 
 if __name__ == '__main__':
-    sys.exit(report([test_make, test_never_over, test_git_env, test_no_identity, test_remove, test_cli, test_hint, test_wheel]))
+    sys.exit(report([test_make, test_never_over, test_git_env, test_no_identity, test_remove, test_remove_after_stop, test_cli, test_hint, test_wheel]))
