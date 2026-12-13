@@ -15,6 +15,11 @@
   work-*.png Work), no sideways overflow. `serve_fixture.py` serves that fixture.
 - test_ui_model_controls' full list of controls gained retry_tried.
 
+- Note on before.txt: its first test ran the snapshot on main's code (only the new test file was there; the module
+  draft was not yet wired in), so its four FAILs are main's behaviour; the ImportError at its end is the third test
+  importing the unfinished new module.
+- Review: other stall reasons still show no card: filed B1137.
+
 ## Decisions
 - The reason covers any task tried this run (merge-conflict park or ended still open): STATE only keeps the tried
   set, not why; the words say both.
