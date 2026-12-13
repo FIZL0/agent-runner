@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: research tasks land quietly unless the result needs a person's pick, then end on one findings page under Needs you (F783)
 - Fixed: a stalled run's page says when every ready task was already tried this run, with a Retry them button (B1136)
 - Fixed: test_no_claude no longer fails under load (its run's merge health check filed into TODO.md mid-merge) (T114)
 - Added: a [models] role may name antigravity:<model>; its tasks run in slots through agy and wait while its usage is at 0% until the reset (F775)

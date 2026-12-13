@@ -4370,6 +4370,8 @@ def test_research_findings_only(repo: Path):
         p = R.prompt_for('R7', 1, 1, repo, 'main')
         has(p, r'R7 is a research task.*`plan/\*\*`.*`docs/research/\*\*`.*plan add.*change no code',
             'the research brief: findings where the run merges them, follow-ups queued, no code')
+        has(p, r'land quietly.*findings page.*--pri later.*done --ready.*journal/R7/findings\.html',
+            'F783: research lands quietly, or ends on a findings page a person picks from')
         check('research task' not in R.prompt_for('T1', 1, 1, repo, 'main'), 'and only a research task gets it')
         (R.worktree(1, 'main') / 'docs/research').mkdir(parents=True, exist_ok=True)
         commit_on(repo, 'R7', {'docs/research/parser.md': 'it is slow\n', 'plan/notes.md': 'see parser.md\n'},
