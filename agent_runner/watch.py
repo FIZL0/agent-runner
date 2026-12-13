@@ -113,9 +113,35 @@ def tree_cpu(pid: int) -> float | None:
     return total
 
 
+_out_seen: dict[str, int] = {}  # session id → bytes its process tree had written at stalled()'s last look
+
+
+def tree_out(pid: int) -> int | None:
+    """Bytes `pid` and its descendants wrote so far (Linux /proc/<pid>/io wchar), or None where unreadable.
+    T100: a tool that waits on a remote build or a network fetch uses little CPU but its output still grows."""
+    total, todo, seen, read = 0, [int(pid)], set(), False
+    try:
+        while todo:
+            p = todo.pop()
+            if p in seen:
+                continue
+            seen.add(p)
+            try:
+                for line in open(f'/proc/{p}/io'):
+                    if line.startswith('wchar:'):
+                        total += int(line.split()[1])
+                        read = True
+            except (FileNotFoundError, PermissionError):
+                pass
+            todo += plat.children(p)
+    except (OSError, ValueError):
+        return None
+    return total if read else None
+
+
 def stalled(pid: int, sid: str, limit: int) -> str | None:
     """Why a live session looks stuck, else None: quiet for `limit` seconds with no tool running (a prompt or
-    a dialog the idle hook never sees), or with a tool running whose process tree used no CPU (a hung tool).
+    a dialog the idle hook never sees), or with a tool running whose process tree used no CPU and wrote no output (a hung tool).
     A tool's run writes nothing to the transcript, so the quiet counts from the last look that saw the tool
     working (B1096: a 2 h test suite burning CPU is alive; openmx's P38: a test run then a minute's thinking is
     not 21 minutes at a prompt). Where CPU cannot be read, a running tool counts as working.
@@ -128,10 +154,15 @@ def stalled(pid: int, sid: str, limit: int) -> str | None:
         cpu, before = tree_cpu(pid), _cpu_seen.get(sid)
         if cpu is not None:
             _cpu_seen[sid] = cpu
-        if cpu is None or before is None or cpu > before + 0.5:
+        out, out_before = tree_out(pid), _out_seen.get(sid)
+        if out is not None:
+            _out_seen[sid] = out
+        grew = out is not None and out_before is not None and out > out_before
+        if cpu is None or before is None or cpu > before + 0.5 or grew:
             _busy_at[sid] = now
     else:
         _cpu_seen.pop(sid, None)
+        _out_seen.pop(sid, None)
     idle = min(quiet, now - _busy_at.get(sid, 0))
     if idle > limit:
         return f'no transcript activity for {int(quiet // 60)} min' + \
