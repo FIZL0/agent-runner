@@ -654,3 +654,22 @@ def finished(c=None, a=None) -> int:
     return 0
 
 
+
+
+def drop_leftovers(tid: str, cwd: Path) -> list[str]:
+    """B1139: once task `tid` has landed, the leftover/<tid> branches (and -2, -3 …) the runner saved its earlier
+    sessions' work on are spent (the retry brought their files over): drop them here and on `[git] push`.
+    Returns the lines to print."""
+    import re
+    from agent_runner.gitops import drop_remote
+    refs = git('for-each-ref', '--format=%(refname:short)', f'refs/heads/leftover/{tid}',
+               f'refs/heads/leftover/{tid}-*', cwd=cwd).stdout.split()
+    out = []
+    for r in refs:
+        if not re.fullmatch(rf'leftover/{re.escape(tid)}(-\d+)?', r):
+            continue
+        if not git('branch', '-D', r, cwd=cwd).returncode:
+            out.append(f'dropped {r}: {tid} landed')
+        if line := drop_remote(cwd, r):
+            out.append(line)
+    return out
