@@ -12,7 +12,7 @@ from pathlib import Path
 
 from _check import eq, git, report
 
-from agent_runner import runner as R  # noqa: E402
+from agent_runner import state  # noqa: E402
 from agent_runner import land as L, runner_files as RF  # noqa: E402
 from agent_runner import join as J  # noqa: E402
 
@@ -43,7 +43,7 @@ def test_land(repo: Path):
     print('land: a branch carrying .runner/fetched-claims lands; the live untracked copy stays')
     r = subprocess.run(['git', 'merge', '--no-ff', '-q', 'task/D4'], cwd=repo, capture_output=True, text=True)
     eq(r.returncode != 0 and 'untracked' in r.stderr, True, 'plain git refuses the merge (the bug: read as edits)')
-    R.init(repo)
+    state.init(repo)
     alarms = []
     L.alarm = lambda *a, **k: alarms.append(a)
     J.LAND_WAIT = 2
@@ -69,7 +69,7 @@ def test_done_drop(tmp: Path):
     with mock.patch.dict(os.environ, {'AGENT_RUNNER_HOME': str(tmp / 'home')}):
         (tmp / 'done').mkdir()
         repo = TR.make_repo(tmp / 'done')
-        TR.R.init(repo)
+        state.init(repo)
         todo = repo / 'plan/TODO.md'
         todo.write_text(todo.read_text().replace('### Stretch', '- [ ] **G7** code | files: g7.py\n\n### Stretch'))
         git(repo, 'commit', '-qam', 'plan: G7')

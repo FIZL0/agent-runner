@@ -21,7 +21,7 @@ from unittest import mock
 from _check import check, eq, git, has, report, TMP_ROOT
 
 from agent_runner import agent_hold, claude_use, config as CF, control as K, feed, loop, page_copy as PC, \
-    plan as P, plat, review, runner as R, sched, setup as SU, setup_models as SM, state as S, status, \
+    plan as P, plat, review, sched, setup as SU, setup_models as SM, state as S, status, \
     ui_model as U, vitals as V, watch as W
 from agent_runner.config import Config, runner_cmd
 
@@ -83,7 +83,7 @@ def repo_at(root: Path, models: str = ROLES + KINDS, run: str = '') -> Path:
 def load(root: Path) -> Config:
     CF._LIVE.clear()
     CF._cfg.cache_clear()
-    R.init(root)
+    S.init(root)
     S.share(C=Config(root))
     return S.C
 

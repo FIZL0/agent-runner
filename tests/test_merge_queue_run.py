@@ -161,7 +161,7 @@ def t_run_repair_requeues():
 
 def run_project(repair: bool) -> Path:
     from unittest import mock
-    from agent_runner import loop, runner as RR
+    from agent_runner import loop, state as RR
     top = Path(tempfile.mkdtemp())
     d = top / ('repaired' if repair else 'parked')  # the test's run home is by repo name: one each
     d.mkdir()

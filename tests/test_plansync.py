@@ -16,7 +16,6 @@ from pathlib import Path
 from _check import check, eq, git, has, report, run
 
 from agent_runner import config, land, plansync, sched, state  # noqa: E402
-from agent_runner import runner as R  # noqa: E402
 from agent_runner import plan as P  # noqa: E402
 
 TODO = '# TODO\n\n### Tasks\n\n- [ ] **T1** first | files: a.py\n- [ ] **T2** second | files: b.py\n- [ ] **T3** third | files: c.py\n'
@@ -218,11 +217,12 @@ def test_all(tmp: Path):
     state.init(b)
     sched.CLAIMS_AT[0] = 0.0
     said = []
-    saved, R.log = R.log, said.append
+    saved = state.log
+    state.share(log=said.append)
     try:
         sched.keep_claims({}, 'main')
     finally:
-        R.log = saved
+        state.share(log=saved)
     has('\n'.join(said), rf'{ta[0]}: claimed by .*STALE.*plan unclaim {ta[0]}', 'a run says so, with the fix')
     state.init(a)
     sched.CLAIMS_AT[0] = 0.0

@@ -169,7 +169,7 @@ def test_spend():
 def test_worker_transcripts():
     print('worker transcripts: the harness loop\'s sessions count (C30)')
     from unittest import mock
-    from agent_runner import runner as R
+    from agent_runner import state as R
     with tempfile.TemporaryDirectory() as t:
         notes = Path(t) / 'notes'
         (notes / 'harness-sessions').mkdir(parents=True)

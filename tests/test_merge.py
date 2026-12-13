@@ -17,7 +17,7 @@ from pathlib import Path
 
 from _check import check, eq, git, report
 
-from agent_runner import config as CF, join, land, merge, runner as R, slots, state  # noqa: E402
+from agent_runner import config as CF, join, land, merge, slots, state  # noqa: E402
 from agent_runner import merge as M  # noqa: E402
 from agent_runner import gated_moves as GM  # noqa: E402
 
@@ -52,10 +52,9 @@ def turn(d: Path, tid: str = 'B1', solo: bool = True) -> M.BatchTurn:
 
 def patched(**vals):
     """Set runner names (in every module that holds them) for a block; give back a function that restores."""
-    saved = {k: getattr(R, k) for k in vals}
-    for k, v in vals.items():
-        setattr(R, k, v)
-    return lambda: [setattr(R, k, v) for k, v in saved.items()]
+    saved = {k: getattr(merge, k) for k in vals}
+    state.share(**vals)
+    return lambda: state.share(**saved)
 
 
 def test_build(repo: Path):
@@ -101,11 +100,11 @@ def test_test(repo: Path):
                       tested=lambda tid, d, base, tids: (gates.append(tids), 'the tests fail')[1],
                       repair_retest=lambda *a, **k: (repairs.append(a), None, None, [])[1:])
     try:
-        R.untestable = lambda f: True  # what B1's own `done` tested is the merged code: no gate again
+        state.share(untestable=lambda f: True)  # what B1's own `done` tested is the merged code: no gate again
         eq(M.batch_test(t), None, 'gated by `done` on the same code: it may land')
         eq(gates, [], 'and the gate did not run')
-        R.untestable = UNTESTABLE
-        R.gated = lambda tid: False
+        state.share(untestable=UNTESTABLE)
+        state.share(gated=lambda tid: False)
         merged = t.merged
         eq(M.batch_test(t), None, 'the gate fails, the repair session fixes it: it may land')
         eq((len(gates), len(repairs)), (1, 1), 'one gate run, one repair session')
@@ -115,7 +114,7 @@ def test_test(repo: Path):
         eq(len(repairs), 1, 'still one repair session')
 
         merge.FAILED['B1'] = ['test_x']
-        R.blame = lambda tids, d, base, names: ['B2']
+        state.share(blame=lambda tids, d, base, names: ['B2'])
         t = turn(d, solo=False)
         t.base, t.merged, t.riders = git(d, 'rev-parse', 'HEAD'), git(d, 'rev-parse', 'HEAD'), ['B2']
         try:
@@ -124,7 +123,7 @@ def test_test(repo: Path):
         finally:
             merge.ALONE.discard('B2')
         blamed = []
-        R.blame = lambda tids, d, base, names: (blamed.append(names), [])[1]
+        state.share(blame=lambda tids, d, base, names: (blamed.append(names), [])[1])
         merge.FAILED['B1'] = ['test_x']
         repair_merges, state.C.run['repair_merges'] = state.C.run['repair_merges'], False
         t = turn(d, solo=False)
@@ -135,7 +134,7 @@ def test_test(repo: Path):
         state.C.run['repair_merges'] = repair_merges
     finally:
         restore()
-        R.untestable, R.blame = UNTESTABLE, BLAME
+        state.share(untestable=UNTESTABLE, blame=BLAME)
         merge.FAILED.pop('B1', None)
         git(d, 'checkout', '-q', '--detach')
 
@@ -152,11 +151,11 @@ def test_land(repo: Path):
         t.base, t.merged, t.riders = 'b0', 'm0', ['B2']
         eq(M.batch_land(t) is M.BATCH_RETRY, True, 'not caught up with the branch: build again')
         eq(lands, [], 'and nothing landed')
-        R.caught_up = lambda tid, branch, d, base, merged, tids: ('b1', 'm1')
+        state.share(caught_up=lambda tid, branch, d, base, merged, tids: ('b1', 'm1'))
         eq(M.batch_land(t) is M.BATCH_RETRY, True, 'lost a race to land: build again')
         eq((t.base, t.merged, lands), ('b1', 'm1', ['m1']), 'it landed the caught-up merge')
         eq(M.batch_land(t, last=True), 'conflict', 'on the last try the race is the why')
-        R.land = lambda tid, branch, merged: None
+        state.share(land=lambda tid, branch, merged: None)
         eq(M.batch_land(t), None, 'landed')
         eq((join.LANDED.get('B1'), join.LANDED.get('B2')), (('b1', 'm1'), ('b1', 'm1')), 'B1 and its rider in LANDED')
     finally:
@@ -424,7 +423,7 @@ def test_research_queues(tmp: Path):
         git(repo, 'add', '-A')
         git(repo, 'commit', '-qm', f'{tid}: findings and code')
         git(repo, 'checkout', '-q', 'main')
-    R.init(repo)
+    state.init(repo)
     said = []
     from agent_runner import research_queue as RQ
     asks = RQ.asks
@@ -464,7 +463,7 @@ def test_research_queues(tmp: Path):
 def test_gate_hang(repo: Path):
     print('B1097: the merge gate stops on hanging (no output, no CPU), not on being slow and busy')
     from agent_runner import quiet, state
-    R.init(repo)
+    state.init(repo)
     run, poll = state.C.run, quiet.POLL
     saved = {k: run[k] for k in ('test', 'idle_timeout', 'gate_timeout', 'test_since')}
     said = []
