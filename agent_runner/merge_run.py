@@ -92,8 +92,12 @@ def tidy_plan(d: Path, branch: str, tids: tuple) -> None:
         files = [plan_rel('TODO.md'), plan_rel('DONE.md')]
         if _git(d, 'status', '--porcelain', '--', *files).stdout.strip():
             _git(d, 'commit', '-qm', f'{tids[0]}: archive ticked tasks', '--', *files)
-    except Exception:  # noqa: BLE001 - no settings loaded (a bare QueueRun in a test): the merge as it is
-        pass
+    except Exception as e:  # noqa: BLE001 - no settings loaded (a bare QueueRun in a test): the merge as it is
+        try:
+            from agent_runner.state import log
+            log(f'{tids[0]}: the queued stack kept its plan as merged (no notes carried, no archive): {e!r}')
+        except Exception:  # noqa: BLE001
+            pass
 
 
 class QueueRun:
