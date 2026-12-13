@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: T120 checked again for a research task to test the F783 rule on; none has run yet (T120)
 - Changed: T119 rechecked the research-task rule; no research task since F783 yet (T119)
 - Changed: T118 checked for a research task following the research landing rule; none yet (T118)
 - Fixed: the Stalled card says why a run is idle for waits other than tried tasks (from the scheduler's dry run) (B1137)
