@@ -2,6 +2,7 @@
 
 ### Next
 
+- [ ] **T112** Run F732a's skipped live check on the person's Claude subscription (normal login, never a separate paid API key): a live run with a lane task through an agent session. Check: the lane task runs to its end and the journal shows it.
 - [ ] **T111** Run F780's skipped live check on the person's Claude subscription (normal login, never a separate paid API key): a live run's session ending uncommitted and retrying. Check: the retry happens and the journal shows it.
 - [ ] **C105** Move tests off 'runner as R': tests/test_runner.py (about 1900 uses) and any other test still importing agent_runner.runner as R switch to the modules that own each name, no behaviour change, so C100 can drop runner.py's globals copy. Split by test file if one session cannot finish. Check: grep finds no 'runner as R' in tests/; the gate passes. | files: tests/test_runner.py
 - [ ] **B1127** Worktree fence refuses a task's own journal: with [plan] repo set, writes to <plan clone>/journal/<date>-<ID>-*/ (e.g. ~/runs/agent-lab/plan/journal/2026-12-11-F7-lab-server/journal.md) are refused by the PreToolUse fence as outside the worktree, so every agent-lab task leaves its journal unwritten. Allow writes to the slot's own task journal folder only (not other tasks', not the rest of the plan clone). Check: a test where a slot with a [plan] repo writes its journal folder (allowed) and another task's folder (refused). | files: agent_runner/slots.py, agent_runner/tools.py
