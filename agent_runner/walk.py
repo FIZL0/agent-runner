@@ -115,8 +115,8 @@ def _changed(rec: dict, raw: str):
 def ask_mode(root: Path, read=input, tty: bool = True, out=print) -> list[str]:
     """F667: at a repo's first setup, ask once what it is for and write [run] mode to runner.toml; then show the
     settings that mode recommends, each with its why. Enter accepts one (the mode sets it); n changes it, written by
-    hand, which wins over the mode. A runner.toml that sets [run] mode already is never asked. No terminal: careful,
-    the default, is written. The lines to say about it; never fails setup."""
+    hand, which wins over the mode. A runner.toml that sets [run] mode already is never asked. No terminal: normal,
+    the default (F785), is written. The lines to say about it; never fails setup."""
     import tomllib
     from agent_runner import config as CF
     f = Path(root) / 'runner.toml'
@@ -133,16 +133,16 @@ def ask_mode(root: Path, read=input, tty: bool = True, out=print) -> list[str]:
     names = {m['mode']: m for m in ms}
     for m in ms:
         names.setdefault(m['name'].lower()[0], m)
-    pick = names['careful']
+    pick = names[CF.DEFAULT_MODE]  # F785: normal, the default; Enter keeps it
     if tty:
-        q = 'What is this repo for? ' + ', '.join(f"{m['name']} ({m['for']})" for m in ms) + ' (Enter: Careful) '
+        q = 'What is this repo for? ' + ', '.join(f"{m['name']} ({m['for']})" for m in ms) + f" (Enter: {pick['name']}) "
         try:
             while True:
                 a = read(q).strip().lower()
                 if not a or a in names:
                     pick = names.get(a, pick)
                     break
-                out('Answer rapid, careful or production; Enter keeps Careful.')
+                out('Answer ' + ', '.join(m['mode'] for m in ms) + f"; Enter keeps {pick['name']}.")
         except (EOFError, KeyboardInterrupt):
             out()
             tty = False
