@@ -346,6 +346,36 @@ def test_no_decide_line_b1076(tmp: Path) -> None:
     eq(Q.ask(rows, bare=True), None, 'nor bare')
 
 
+TAILSCALE = {'question': 'Should agent-runner remove the 13 dead Tailscale forwards?',
+             'options': {'Yes, remove them (recommended)': [], 'No, leave them': []}}
+K54 = {'question': 'Should agent-runner close the lab concept K54 as already done?',
+       'options': {'Close it, already done (recommended)': [], 'Keep it open to pick an option': []}}
+TWO = ('Both checked.\n\nDECIDE: Should agent-runner remove the 13 dead Tailscale forwards? [Yes, remove them (recommended) / No, leave them]'
+       '\n\nDECIDE: Should agent-runner close the lab concept K54 as already done? [Close it, already done (recommended) / Keep it open to pick an option]')
+
+
+def test_two_decides_b1129(tmp: Path) -> None:
+    """B1129 (chat c254): an answer ending on two DECIDE lines, each with an option-tasks file whose options queue
+    nothing, gives two cards and two Needs you rows: in the turn that wrote the files, and in a later answer that asks
+    them again after the person spoke of something else (the files still on disk, unanswered)."""
+    from agent_runner import option_tasks as O
+    fake_run(tmp)
+    O.store(TAILSCALE['question'], TAILSCALE['options'], 'dead-tailscale')
+    O.store(K54['question'], K54['options'], 'k54-close')
+    both = {'type': 'assistant', 'uuid': 'w1', 'timestamp': AT, 'message': {'role': 'assistant', 'content': [
+        {**write('/r/.runner/option-tasks/dead-tailscale.json', TAILSCALE)['message']['content'][0], 'id': 'ta'},
+        {**write('/r/.runner/option-tasks/k54-close.json', K54)['message']['content'][0], 'id': 'tb'}]}}
+    first = [you('tidy up'), both, done_tool(), say(TWO, 'w2')]
+    later = [*first, you('you can use my subscription to test things'), say('Noted.\n\n' + TWO, 'w3')]
+    for why, rows in (('the turn that wrote the files', first), ('a later answer asking them again', later)):
+        asks = Q.file_asks(rows, bare=True)
+        eq([a['question'] for a in asks], [TAILSCALE['question'], K54['question']], f'{why}: two questions')
+        eq(len({a['id'] for a in asks}), 2, f'{why}: each its own id')
+        sessions = [{'name': 'c254', 'sid': '', 'title': 'c254', 'questions': asks, 'question': asks[-1] if asks else None, 'at': 0}]
+        eq([r['question'] for r in Q.chat_needs(sessions)], [TAILSCALE['question'], K54['question']], f'{why}: two Needs you rows')
+    eq(Q.file_asks([*later, you('Yes to both'), say('Done.', 'w4')], bare=True), [], 'answered: none')
+
+
 def test_live_transcript_t78(tmp: Path) -> None:
     """T78: a real Claude Code chat's transcript (haiku, `claude -p`, its Write of an option-tasks file and a reply
     ending with a DECIDE line): the question and options come from the file it wrote, the Write entry's uuid its id."""
@@ -363,4 +393,4 @@ if __name__ == '__main__':
                              in_tmp(test_about), in_tmp(test_about_live), in_tmp(test_twice_in_one_entry_b1076), in_tmp(test_about_words), in_tmp(test_after_named_b891), in_tmp(test_option_tap_b925),
                              in_tmp(test_passed_by_b965), in_tmp(test_concept_page_b1010), in_tmp(test_several_files_b1076),
                              in_tmp(test_concept_other_question_b1030), in_tmp(test_option_file_b1061),
-                             in_tmp(test_no_decide_line_b1076), in_tmp(test_live_transcript_t78)]))
+                             in_tmp(test_no_decide_line_b1076), in_tmp(test_live_transcript_t78), in_tmp(test_two_decides_b1129)]))

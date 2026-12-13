@@ -234,6 +234,7 @@ def file_asks(rows, bare: bool = False) -> list[dict]:
     from agent_runner.feed import queued_message
     found: dict[str, tuple[dict, str]] = {}
     asking = False  # the turn that wrote them is the last one
+    said: tuple[str, str] = ('', '')  # B1129: the words and uuid of Claude's last answer since the person spoke
     for d in rows:
         if not isinstance(d, dict) or d.get('isSidechain'):
             continue
@@ -243,7 +244,12 @@ def file_asks(rows, bare: bool = False) -> list[dict]:
             if not (_about(d) and not _names_option(found, text, bare) or text.startswith('[Request interrupted')):
                 found = {}
             asking = False  # F430: a reply to words about it under way leaves it open
+            said = ('', '')
         elif d.get('type') == 'assistant':
+            words = '\n'.join(str(x.get('text') or '') for x in (d.get('message') or {}).get('content') or ()
+                              if isinstance(x, dict) and x.get('type') == 'text').strip()
+            if words:
+                said = (words, str(d.get('uuid') or ''))
             paths: list[str] = []
             for x in (d.get('message') or {}).get('content') or ():
                 if isinstance(x, dict) and x.get('type') == 'tool_use' and str(x.get('name')).lower() in ('write', 'edit', 'multiedit'):  # the harness's own are lower case
@@ -254,9 +260,41 @@ def file_asks(rows, bare: bool = False) -> list[dict]:
                         found.pop(data['path'], None)
                         found[data['path']] = (data, f'{uuid}#{i}' if uuid and i > 1 else uuid)
                         asking = True
+    asked_now = {O_key(data.get('question')) for data, _ in found.values()}
+    for path, data, uuid in _stored_asks(*said):  # B1129: asked again in words, its file still waiting on disk
+        if path not in found and O_key(data.get('question')) not in asked_now:
+            found[path] = (data, uuid)
     if not found or asking and control_state(rows)['last'] == 'tool':
         return []
     return [a for data, uuid in found.values() if (a := _file_question(data, uuid, bare))]
+
+
+def O_key(question) -> str:
+    """B1129: a question's words as option-tasks files are matched (`option_tasks._key`)."""
+    from agent_runner import option_tasks
+    return option_tasks._key(str(question or ''))
+
+
+def _stored_asks(text: str, _uuid: str = '') -> list[tuple[str, dict, str]]:
+    """B1129: (path, data, id) of each DECIDE line answer `text` ends on that an option-tasks file on disk, not yet
+    answered by a tap, still asks: a chat that asks a question again in a later answer without writing its file again
+    keeps its card. A DECIDE line with no such file is still no question (B1076)."""
+    if 'DECIDE' not in text:
+        return []
+    from agent_runner import option_tasks as O
+    out = []
+    for q in decide_questions(text):
+        try:
+            files = sorted(O._files(q), key=lambda f: f[0].stat().st_mtime)
+        except Exception:  # noqa: BLE001 - no run state or notes: none
+            continue
+        for p, data in files[-1:]:
+            if data.get('queued') or O._claimed(p) or not str(data.get('question') or '').strip() \
+                    or not isinstance(data.get('options'), (dict, list)):
+                continue
+            # the file's own id, so the same question asked again in a later answer is the same, once filed too
+            out.append((str(p), {**data, 'path': str(p)}, 'file-' + hashlib.sha256(str(p).encode('utf-8')).hexdigest()[:16]))
+    return out
 
 
 def _names_option(found: dict, text: str, bare: bool) -> bool:
@@ -286,8 +324,8 @@ def chat_needs(sessions: list[dict]) -> list[dict]:
     cached transcript read (`ui_model.chat_state`); one the run filed shows only as its item, so is left out here."""
     from agent_runner import chat_settled
     out, gone = [], set(dropped_needs())
-    for r in sessions:
-        q, sid = r.get('question'), r.get('sid') or ''
+    for r, q in ((r, q) for r in sessions for q in (r.get('questions') or [r.get('question')])):  # B1129: each question
+        sid = r.get('sid') or ''
         if not (q and str(r.get('name', '')).startswith('c')) or f"{r['name']} {q['id']}" in gone:  # FEATURE1: dropped with its ✕
             continue
         if q['id'] in needs(sid):  # filed: its item asks it (or asked it, and it was answered there)
