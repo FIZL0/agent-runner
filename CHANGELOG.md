@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a chat answer ending on several questions shows a Needs you card for each, not only the last (B1129)
 - Fixed: the stall check counts a tool whose output keeps growing as working, even with little CPU (T100)
 - Changed: research tasks land quietly unless the result needs a person's pick, then end on one findings page under Needs you (F783)
 - Fixed: a stalled run's page says when every ready task was already tried this run, with a Retry them button (B1136)
