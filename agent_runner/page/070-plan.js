@@ -100,7 +100,7 @@ const askField=id=>'askre:'+id;
 const askTask=id=>!/^(tool-|pr-|pitch)/.test(id);
 function askFold(key,label,got){
   const on=!!S.askFold[key];
-  return `<button class="fold" data-k="askfold:${key}" data-askfold="${key}" aria-expanded="${on}"><span class="grow"><b>${label}</b></span><span class="chev">${I.chev}</span></button>${on?foldIn('ask:'+key,`<div class="asktext">${!got?'<div class="small">Loading…</div>':got.err?`<div class="small v-bad">${esc(got.err)}</div><div class="btns"><button class="btn" data-askload>Retry</button></div>`:taskParas(got.text).map(p=>`<p>${esc(p)}</p>`).join('')||'<div class="small">There are no words of it.</div>'}</div>`):''}`;
+  return `<button class="fold" data-k="askfold:${key}" data-askfold="${key}" aria-expanded="${on}"><span class="grow"><b>${label}</b></span><span class="chev">${I.chev}</span></button>${on?foldIn('ask:'+key,`<div class="asktext">${!got?'<div class="small">Loading…</div>':got.err?`<div class="small v-bad">${esc(got.err)}</div><div class="btns"><button class="btn" data-askload>Retry</button></div>`:md(got.text)||'<div class="small">There are no words of it.</div>'}</div>`):''}`;
 }
 /* F162a2: only when there are words of the agent */
 function askWhyFold(id){const got=(S.askWhy||{})[id];return got&&got.text?askFold('why','Why it waits',got):''}
