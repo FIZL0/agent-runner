@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: stopped retrying the F783 live check; the next research task that lands is the check (T121)
 - Changed: T120 checked again for a research task to test the F783 rule on; none has run yet (T120)
 - Changed: T119 rechecked the research-task rule; no research task since F783 yet (T119)
 - Changed: T118 checked for a research task following the research landing rule; none yet (T118)
