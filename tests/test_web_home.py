@@ -123,7 +123,7 @@ const env = {S: {snap: {needs, controls: JSON.parse(process.argv[4])}, f: {}, sh
   render: () => env.sheetDraw(), outbox: (n, a, o) => { sent.push([n, a]); env.S.snap.needs = env.S.snap.needs.filter(x => x.id !== o.need); env.sheetDraw() }};
 const known = new Proxy(env, {has: () => true, get: (t, k) => k === Symbol.unscopables ? undefined : k in t ? t[k] : k in globalThis ? globalThis[k] : () => ''});
 env.env = env;
-new Function('known', 'env', 'with (known) {' + logic + 'env.E=E_;' + line('const controlOf=') + line('const ctlBusy=') + slice('const actBtns=', 'const actSure=') + slice('function needBtns(', '/* F85: a task') + slice('function conceptQuestionHTML(', '/* F83') + 'env.needOf=needOf;'
+new Function('known', 'env', 'with (known) {' + logic + 'env.E=E_;' + line('const controlOf=') + line('const ctlBusy=') + slice('const actBtns=', 'const actSure=') + slice('function needBtns(', '/* F85: a task') + slice('function conceptQuestionHTML(', '/* F83') + 'env.needOf=needOf;' + slice('function md(', '\nconst taskChip=') + line('const taskIds=')
   + line('SHEETS.need=') + line('function openSheet(') + slice('function sheetOpener(', 'function sheetDraw(') + slice('function sheetDraw(', '/* --- F97') + 'env.sheetDraw=sheetDraw;env.card0=needCard;env.closeSheet=closeSheet;'
   + slice("document.addEventListener('click',async e=>{", "document.addEventListener('submit'")
   + slice("document.addEventListener('keydown',e=>{\n", "document.addEventListener('input',") + '}')(known, env);
@@ -314,7 +314,7 @@ def test_need_popup_f162(tmp: Path) -> None:
     check('Its page' not in h and h.count('>Open ') == 1, 'F708: one Open for its page, no Its page link', h)
     check('Its page' not in card and card.count('>Open ') <= 1, 'F708: the card has one Open at most, no Its page link', card)
     check('<script>' not in h and '<img onerror' not in h and '&quot;&gt;&lt;img onerror=1&gt;' in h, 'all of it escaped', h)
-    check('<p>| files: &lt;a&gt;</p><p>BLOCKED: CONFIRM</p>' in o['text'] and '<pre' not in o['text'], 'the task text in paragraphs', o['text'])
+    check('<p>A task | files: &lt;a&gt;<br>BLOCKED: CONFIRM</p>' in o['text'] and '<pre' not in o['text'], 'the task text in paragraphs', o['text'])
     check('data-shotclose' in o['big'] and 'What to do' not in o['big'] and 'data-ctl="need_yes"' in o['big'], 'a picture opens in it, the answers stay', o['big'])
     eq((o['esc1'], o['esc2']), (['need', -1], ''), 'Esc closes the picture, then the popup')
     eq(o['buttons'], ['', 1], 'a button of the card answers and opens nothing')
