@@ -63,9 +63,9 @@ def personal_details(text: str, user: str | None = None, host: str | None = None
 
 
 def added_lines(cwd: Path, doc: str, base: str | None) -> str:
-    out = _git(cwd, 'diff', '--', doc) + _git(cwd, 'diff', '--cached', '--', doc)
-    if base and (mb := _git(cwd, 'merge-base', 'HEAD', base).strip()):
-        out += _git(cwd, 'diff', f'{mb}..HEAD', '--', doc)
+    """The doc's lines added since the base, as they stand in the working tree now (a removed line is gone)."""
+    mb = _git(cwd, 'merge-base', 'HEAD', base).strip() if base else ''
+    out = _git(cwd, 'diff', mb or 'HEAD', '--', doc)
     return '\n'.join(ln[1:] for ln in out.splitlines() if ln.startswith('+') and not ln.startswith('+++'))
 
 

@@ -47,6 +47,9 @@ def main() -> None:
         eq(O.refusal('hypr rules', r, 'docs/SETUP.md', 'main'), None, 'committed change passes')
         (r / 'docs/SETUP.md').write_text('# Setup\n\nsee /home/alice/.config/hypr\n')
         has(O.refusal('hypr rules', r, 'docs/SETUP.md', 'main') or '', 'home path', 'personal detail refused')
+        git(r, 'commit', '-qam', 'bad')
+        (r / 'docs/SETUP.md').write_text('# Setup\n\nsee ~/.config/hypr\n')
+        eq(O.refusal('hypr rules', r, 'docs/SETUP.md', 'main'), None, 'a removed home path no longer refuses')
 
 
 if __name__ == '__main__':

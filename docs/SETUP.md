@@ -502,7 +502,7 @@ to one machine go in a git-ignored local note (like runner.local.toml). Every br
 `done --outside-repo "<what it edited>"`: `done` refuses while the setup doc is unchanged on the branch, or when
 its new lines hold a home path, an IP, the username or the hostname.
 
-Example entry: *Hyprland, `~/.config/hypr/hyprland.conf`: add `windowrule = workspace special:<name> silent, class:<game window class>`
+An example entry, as a game project's setup doc might hold it (agent-runner itself needs no such edit): *Hyprland, `~/.config/hypr/hyprland.conf`: add `windowrule = workspace special:<name> silent, class:<game window class>`
 and `nofocus` for it, so test game windows open on a hidden workspace without taking focus; without it they cover
 the desktop and steal the keyboard.*
 
