@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: research tasks land quietly unless the result needs a person's pick, then end on one findings page under Needs you (F783)
 - Added: a [models] role may name antigravity:<model>; its tasks run in slots through agy and wait while its usage is at 0% until the reset (F775)
 - Changed: Needs you 'Why it waits' folds show bold, code and lists formatted (F789)
 - Changed: T111 checked live that a task whose session left work uncommitted is retried and lands (T111)
