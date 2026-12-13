@@ -358,9 +358,29 @@ def test_live_transcript_t78(tmp: Path) -> None:
     eq(Q.ask(rows + [you('Yes, add dark mode')]), None, 'answered, it closes')
 
 
+def test_two_at_once_b1129(tmp: Path) -> None:
+    """B1129: an answer that ends on two questions, each its own option-tasks file whose options queue nothing (as
+    chat c254's dead Tailscale forwards and K54 close): two cards in Home's Needs you, read as the snapshot reads them."""
+    from _ui_model import chat
+    from agent_runner import slots, ui_model as U
+    fake_run(tmp)
+    one = {'question': 'Should agent-runner remove the dead forwards?', 'options': {'Yes, remove them (recommended)': [], 'No, leave them': []}}
+    two = {'question': 'Should agent-runner close concept K54 as done?', 'options': {'Close it (recommended)': [], 'Keep it open': []}}
+    w1 = write('/r/.runner/option-tasks/dead.json', one)['message']['content'][0]
+    w2 = {**write('/r/.runner/option-tasks/k54.json', two)['message']['content'][0], 'id': 'tw2'}
+    rows = [you('tidy up'), {'type': 'assistant', 'uuid': 'u1', 'timestamp': AT, 'message': {'role': 'assistant', 'content': [w1, w2]}},
+            done_tool(), say('Both are under Needs you.\n\nDECIDE: remove the forwards?\nDECIDE: close K54?', 'u1s')]
+    path = chat(7, 'sid-7', rows)
+    with mock.patch.object(slots, 'transcript', lambda sid: path), \
+            mock.patch.object(slots, 'entries', lambda sid, skip_bad=False: list(rows)):
+        got = U.chat_needs(U.control_rows({7: 'seven'}))
+    eq([(r['chat'], r['id'], r['question']) for r in got], [('c7', 'u1', one['question']), ('c7', 'u1#2', two['question'])],
+       'a card for each question, in order')
+
+
 if __name__ == '__main__':
     raise SystemExit(report([in_tmp(test_options), in_tmp(test_whole_b840), in_tmp(test_none), in_tmp(test_subagent), in_tmp(test_live),
                              in_tmp(test_about), in_tmp(test_about_live), in_tmp(test_twice_in_one_entry_b1076), in_tmp(test_about_words), in_tmp(test_after_named_b891), in_tmp(test_option_tap_b925),
                              in_tmp(test_passed_by_b965), in_tmp(test_concept_page_b1010), in_tmp(test_several_files_b1076),
                              in_tmp(test_concept_other_question_b1030), in_tmp(test_option_file_b1061),
-                             in_tmp(test_no_decide_line_b1076), in_tmp(test_live_transcript_t78)]))
+                             in_tmp(test_no_decide_line_b1076), in_tmp(test_live_transcript_t78), in_tmp(test_two_at_once_b1129)]))
