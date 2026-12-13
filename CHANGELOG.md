@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: T101 fence check noted (T101)
 - Changed: tests import the modules that own each name, not runner as R (C105)
 - Changed: Needs you 'Why it waits' folds show bold, code and lists formatted (F789)
 - Changed: T111 checked live that a task whose session left work uncommitted is retried and lands (T111)
