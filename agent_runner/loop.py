@@ -579,6 +579,8 @@ def _finish(tid: str, n: int, sid: str, branch: str) -> bool:
         f'`{C.command} plan note {tid} "..."`), its next attempt pointed at {wip}', EV_PARKED, tid, why=why, wip=wip)
     if out := push(ROOT, wip):  # the one copy of that work: get it off this disk
         log(f'{tid}: {out}')
+    from agent_runner import merge_fixable  # B1126: a first conflict's park asks nobody
+    merge_fixable.fresh_park(tid, wip, why)
     if len(parked_attempts().get(tid, [])) >= PARK_LIMIT:
         log(f'{tid}: parked {PARK_LIMIT} times now; the next pick blocks it on a person instead of starting it again')
     return True
