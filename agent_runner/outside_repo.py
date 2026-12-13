@@ -57,6 +57,10 @@ def personal_details(text: str, user: str | None = None, host: str | None = None
         found.append('a home path (write ~/… instead)')
     if any(ip not in ('127.0.0.1', '0.0.0.0') for ip in re.findall(r'\b(?:\d{1,3}\.){3}\d{1,3}\b', text)):
         found.append('an IP address')
+    if re.search(r'\b(?:e?DP|HDMI-[A-Z]|DVI-[A-Z]|VGA)-\d+\b', text):
+        found.append('a monitor name (write <monitor> instead)')
+    if re.search(r'\b(?:gh[pousr]_|github_pat_|sk-|xox[bpa]-)[A-Za-z0-9_-]{8,}|\b[A-Fa-f0-9]{32,}\b', text):
+        found.append('what looks like a token')
     for name, what in ((user, 'your username'), (host, 'this hostname')):
         if name and len(name) > 2 and re.search(rf'\b{re.escape(name)}\b', text):
             found.append(what)

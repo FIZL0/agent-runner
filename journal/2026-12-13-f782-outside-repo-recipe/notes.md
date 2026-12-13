@@ -7,4 +7,4 @@
 
 Decision: the "ask" in `done` is a printed question plus an opt-in flag (an unattended `done` cannot answer a prompt).
 
-**Not verified**: monitor names and tokens are not detected automatically (no reliable pattern); the brief rule forbids them.
+**Not verified**: monitor names and tokens are caught by common patterns only (DP-/HDMI-…, ghp_/sk-/long hex); others rely on the brief rule. `done` cannot ask interactively (unattended), so the check fires only when the task answers with `--outside-repo`.
