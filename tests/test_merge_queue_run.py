@@ -159,11 +159,65 @@ def t_run_repair_requeues():
     eq(landed[-1:], ['Q2'], 'and landed last')
 
 
-def run_project(repair: bool) -> Path:
+def t_run_conflict_goes_to_fix():
+    """B1135: a queued task that conflicts with main (Q1, landed first, wrote the same line) goes to a fix session
+    (merge.fix_merge: resolve, then commit), never to the repair session meant for a failed gate; and it lands."""
+    from agent_runner import merge as M
+    fixed, repaired = [], []
+
+    def fake_fix(tid, branch, files, cwd, start='', ref=''):
+        fixed.append((tid, list(files)))
+        (cwd / 'shared.txt').write_text('both\n')
+        git(cwd, 'add', '-A')
+        git(cwd, 'commit', '-q', '--no-edit')
+        return None
+
+    def fake_repair(tid, branch, cwd, riders=(), base=''):
+        repaired.append(tid)
+        return 'the repair session committed nothing'
+
+    real = M.fix_merge, M.repair_merge, M.agent_held
+    M.fix_merge, M.repair_merge, M.agent_held = fake_fix, fake_repair, lambda: ''
+    try:
+        d = run_project(repair=True, tasks={'Q1': {'shared.txt': 'one\n'}, 'Q2': {'shared.txt': 'two\n'},
+                                            'Q3': {'q3.txt': 'ok\n'}}, name='conflict')
+    finally:
+        M.fix_merge, M.repair_merge, M.agent_held = real
+    said = (d / '.runner/run.log').read_text(encoding='utf-8')
+    # Q1 and Q2 write the same line; whichever the queue takes second is the one that conflicts
+    check(len(fixed) == 1 and fixed[0][0] in ('Q1', 'Q2'), 'the conflicting task went to a fix session', fixed)
+    eq(repaired, [], 'and not to a repair session')
+    eq((d / 'shared.txt').read_text(), 'both\n', 'its fixed merge landed on main')
+    check('task/Q2' not in git(d, 'branch', '--format=%(refname:short)').split(), 'Q2 recorded as landed')
+
+
+def t_run_rewritten_repair_taken():
+    """B1135: a repair that rewrote the merge instead of committing on top is still taken, and lands when it passes."""
+    from agent_runner import merge as M
+
+    def fake_repair(tid, branch, cwd, riders=(), base=''):
+        git(cwd, 'reset', '-q', '--soft', 'HEAD~1')
+        git(cwd, 'rm', '-q', '--cached', 'BROKEN')
+        (cwd / 'BROKEN').unlink()
+        git(cwd, 'commit', '-q', '-m', f'{tid}: redone')
+        return 'the repair session rewrote the merge instead of committing on top; see fixer.log'
+
+    real, M.repair_merge = M.repair_merge, fake_repair
+    real_held, M.agent_held = M.agent_held, lambda: ''
+    try:
+        d = run_project(repair=True, name='rewritten')
+    finally:
+        M.repair_merge, M.agent_held = real, real_held
+    files = git(d, 'ls-files').split()
+    said = (d / '.runner/run.log').read_text(encoding='utf-8')
+    check('q2.txt' in files and 'BROKEN' not in files, 'the rewritten repair of Q2 landed', said[-1500:])
+
+
+def run_project(repair: bool, tasks: dict | None = None, name: str = '') -> Path:
     from unittest import mock
     from agent_runner import loop, runner as RR
     top = Path(tempfile.mkdtemp())
-    d = top / ('repaired' if repair else 'parked')  # the test's run home is by repo name: one each
+    d = top / (name or ('repaired' if repair else 'parked'))  # the test's run home is by repo name: one each
     d.mkdir()
     git(d, 'init', '-q', '-b', 'main')
     (d / 'plan').mkdir()
@@ -178,9 +232,9 @@ def run_project(repair: bool) -> Path:
     (d / '.gitignore').write_text('.runner/\n', encoding='utf-8')
     git(d, 'add', '-A')
     git(d, 'commit', '-q', '-m', 'start')
-    task(d, 'Q1', {'q1.txt': 'ok\n'})
-    task(d, 'Q2', {'BROKEN': 'x\n', 'q2.txt': 'ok\n'})
-    task(d, 'Q3', {'q3.txt': 'ok\n'})
+    tasks = tasks or {'Q1': {'q1.txt': 'ok\n'}, 'Q2': {'BROKEN': 'x\n', 'q2.txt': 'ok\n'}, 'Q3': {'q3.txt': 'ok\n'}}
+    for t, files in tasks.items():
+        task(d, t, files)
     RR.init(d)
     run = loop.Run(mock.Mock(), 1, False, 'main', '', 30, 20, 5)
     for t in ('Q1', 'Q2', 'Q3'):
@@ -192,4 +246,5 @@ def run_project(repair: bool) -> Path:
 
 
 sys.exit(report([t_five_in_order, t_failing_middle_repaired, t_red_main_and_release, t_restart_and_flag,
-                 t_run_drives_queue, t_run_repair_requeues]))
+                 t_run_drives_queue, t_run_repair_requeues, t_run_conflict_goes_to_fix,
+                 t_run_rewritten_repair_taken]))
