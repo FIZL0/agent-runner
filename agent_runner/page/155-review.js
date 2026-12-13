@@ -14,7 +14,7 @@ function reviewLine(){
 }
 function reviewEntry(n,j){
   const i=(S.snap.needs||[]).length+j, xs=n.changes||[];
-  const one=x=>`<div class="srow reviewchg" data-k="rev:${esc(x.key||x.id)}"><div class="grow"><b>${esc(x.title||x.id)}</b><div class="small">${esc(x.id)}${x.held?` · ${esc(x.held)}`:''}</div></div><div class="btns"><button class="btn" data-revapprove="${esc(n.id)}" data-keys="${esc(x.key)}">Approve</button></div></div>`;
+  const one=x=>`<div class="srow reviewchg" data-k="rev:${esc(x.key||x.id)}"><div class="grow"><b>${esc(x.title||x.id)}</b><div class="small">${esc(x.id)}${x.held?` · ${esc(x.held)}`:''}</div></div><div class="btns">${x.key?`<button class="btn" data-revapprove="${esc(n.id)}" data-keys="${esc(x.key)}">Approve</button>`:''}</div></div>`;
   const all=xs.length>1?`<button class="btn pri" data-revapprove="${esc(n.id)}" data-keys="${esc((n.keys||[]).join(' '))}">Approve all ${xs.length}</button>`:'';
   const rest={...n,acts:(n.acts||[]).filter(k=>!isAnswer(k))};  // Approve is this view's own, with the keys
   return card(`<div class="small">${esc(n.age?`${n.age} · `:'')}${xs.length} change${xs.length===1?'':'s'} ready to push</div>${xs.map(one).join('')}${all?`<div class="btns">${all}</div>`:''}${needBtns(rest,i)}`,'need review',`data-k="review:${esc(n.id)}"`);

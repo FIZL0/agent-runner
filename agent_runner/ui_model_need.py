@@ -557,6 +557,8 @@ def review_split(needs: list[dict]) -> tuple[list[dict], list[dict], int]:
             r['changes'] = [{'id': x['id'], 'key': x['key'], 'title': pitch.short_title(x),
                              'held': pitch.held_after(d, x) or ''} for x in xs]
             count += len(xs)
+        rest += [r for r in review if not r['keys']]  # no change waits: it stays a Needs you card, never lost
+        review = [r for r in review if r['keys']]
     return rest, review, count
 
 
