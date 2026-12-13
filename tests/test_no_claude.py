@@ -373,7 +373,10 @@ def test_setup(tmp: Path) -> None:
 
 def test_run(tmp: Path) -> None:
     print('a run: a task, a conflict for a fix session, the merge')
-    root = repo_at(tmp / 'repo')
+    # T114: no merge health check here. Due by the machine-wide stamp (so mostly when other suites ran runs beside this
+    # one), it read their run.logs and filed a Needs you task into plan/TODO.md while F1 waited to land: the merge then
+    # met uncommitted edits in the main checkout and stopped the run until its timeout.
+    root = repo_at(tmp / 'repo', run='health_every = "0"\n')
     git(root, 'config', 'core.autocrlf', 'false')
     main = tmp / 'main_moves.py'  # what makes the conflict: main changes a.txt while the task works
     # The run's own `git status` there holds the index lock for a moment; a commit that meets it fails at once and would
