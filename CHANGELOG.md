@@ -4,8 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
-- Fixed: test_no_claude no longer fails under load (its run's merge health check filed into TODO.md mid-merge) (T114)
 - Fixed: a stalled run's page says when every ready task was already tried this run, with a Retry them button (B1136)
+- Fixed: test_no_claude no longer fails under load (its run's merge health check filed into TODO.md mid-merge) (T114)
 - Added: a [models] role may name antigravity:<model>; its tasks run in slots through agy and wait while its usage is at 0% until the reset (F775)
 - Changed: Needs you 'Why it waits' folds show bold, code and lists formatted (F789)
 - Changed: T111 checked live that a task whose session left work uncommitted is retried and lands (T111)
