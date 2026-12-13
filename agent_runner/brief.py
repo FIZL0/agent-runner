@@ -292,6 +292,8 @@ def prompt_for(tid: str, n: int, slots: int, cwd: Path, branch: str, model: str 
         policies.append(f'Do not include task ID `{tid}` in the commit subject; task tracking is separate.')
     if not plan_concepts.concept(tid):  # F200a: a policy, so a project's own prompt template carries it too
         policies.append(f'{OWN_FILES} {SPLIT_FILES}')
+        from agent_runner import outside_repo  # F782: an edit outside the repo is recorded in its setup doc
+        policies.append(outside_repo.brief_rule(C).strip())
     if pitch.on(C):  # F98
         policies.append(PITCH_PROMPT.format(path=C.notes('pitches', f'{tid}.json')) + DECISIONS)
     elif not C.pr and not plan_concepts.concept(tid):  # F634: the pitch file on every run, for the Landed card
