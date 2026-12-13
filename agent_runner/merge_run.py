@@ -57,6 +57,45 @@ def _git(d, *a) -> subprocess.CompletedProcess:
     return subprocess.run(['git', *a], cwd=str(d), capture_output=True, text=True)
 
 
+def join_merge(d: Path, ref: str, msg: str, tid: str, no_ff: bool = False) -> bool:
+    """B1135: `ref` merged into `d` as the old path builds a merge: its doubled task ids renumbered first
+    (`join.renumber_doubles`), then the record-per-line files (CHANGELOG.md, plan/TODO.md, DONE.md) joined
+    (`join.joined`); False, with the merge aborted, only on a conflict the join cannot do."""
+    from agent_runner import join as J
+    try:
+        ref = J.renumber_doubles(ref, 'HEAD', tid, d)
+    except Exception:  # noqa: BLE001 - a renumber is a nicety (no plan, no settings): merge the branch as it is
+        pass
+    if no_ff:
+        r = _git(d, 'merge', '-q', '--no-ff', '--no-edit', '-m', msg, ref)
+        files = [] if not r.returncode else _git(d, 'diff', '--name-only', '--diff-filter=U').stdout.split() or None
+    else:
+        files = J.merge_into(d, ref, msg, tid)
+    try:
+        ok = files is not None and (not files or J.joined(files, tid, d))
+    except Exception:  # noqa: BLE001 - a join that crashes is a conflict, for a fix session
+        ok = False
+    if not ok:
+        _git(d, 'merge', '--abort')
+    return ok
+
+
+def tidy_plan(d: Path, branch: str, tids: tuple) -> None:
+    """B1135: as the old path's merge built ahead: notes carried onto ticked tasks and ticked tasks archived, committed."""
+    try:
+        from agent_runner import merge as M, plan as P
+        from agent_runner.state import C, plan_rel
+        if C.plan_external:
+            return
+        M.carry_notes(_git(d, 'rev-parse', branch).stdout.strip(), d)
+        P.archive(d / plan_rel('TODO.md'), d / plan_rel('DONE.md'))
+        files = [plan_rel('TODO.md'), plan_rel('DONE.md')]
+        if _git(d, 'status', '--porcelain', '--', *files).stdout.strip():
+            _git(d, 'commit', '-qm', f'{tids[0]}: archive ticked tasks', '--', *files)
+    except Exception:  # noqa: BLE001 - no settings loaded (a bare QueueRun in a test): the merge as it is
+        pass
+
+
 class QueueRun:
     """Drives one shared branch's merge queue. `repair(tid, why)` returns True when task/<tid> was repaired (it
     requeues), `land(tid)` lands it (default: merge task/<tid> into the checked-out branch of `repo`),
@@ -77,6 +116,7 @@ class QueueRun:
         self.stacks: dict[str, tuple] = {}     # entry -> the stack its running gate builds
         self.waiting: list[tuple[str, tuple]] = []  # to start once a gate is free
         self.why: dict[str, str] = {}
+        self.conflicted: dict[str, tuple] = {}  # B1135: entry -> the stack it conflicted with (a fix, not a repair)
         self.out: dict[str, str] = {}  # entry -> its failed gate's whole output, for the repair
         self.landed: list[str] = []
         self.results: dict[str, str | None] = {}  # entry -> None (landed) or why it is out for good
@@ -103,10 +143,11 @@ class QueueRun:
         if _git(d, 'checkout', '-q', '-f', '--detach', self.branch).returncode:
             raise RuntimeError(f'cannot check out {self.branch}')
         for t in (*base, tid):
-            r = _git(d, 'merge', '-q', '--no-edit', '-m', f'{t}: queued merge', self.ref(t))
-            if r.returncode:
-                _git(d, 'merge', '--abort')
-                raise RuntimeError(f'task/{t} conflicts with the stack ({r.stdout.strip()[-200:]})')
+            if not join_merge(d, self.ref(t), f'{t}: queued merge', t):
+                with self.lock:
+                    self.conflicted[tid] = tuple(base[:base.index(t)] if t in base else base)
+                raise RuntimeError(f'task/{t} conflicts with the stack, past what the join of record files can do')
+        tidy_plan(d, self.branch, (*base, tid))
 
     def _cmd(self, tid: str, d: Path) -> str:
         changed = _git(self.repo, 'diff', '--name-only', f'{self.branch}...{self.ref(tid)}').stdout.split()
@@ -162,9 +203,7 @@ class QueueRun:
             self._repair(r.entry)
 
     def _merge_in(self, tid: str) -> str | None:
-        r = _git(self.repo, 'merge', '-q', '--no-ff', '--no-edit', '-m', f'{tid}: merged by the queue', self.ref(tid))
-        if r.returncode:
-            _git(self.repo, 'merge', '--abort')
+        if not join_merge(self.repo, self.ref(tid), f'{tid}: merged by the queue', tid, no_ff=True):
             return 'conflict'
         return None
 
@@ -176,6 +215,8 @@ class QueueRun:
             if why := self._land(tid):
                 self.log(f'{tid}: did not land ({why}); out of the queue for a repair')
                 self.why[tid] = why
+                if 'conflict' in why:
+                    self.conflicted[tid] = ()
                 self.queue.evicted.append(tid)
                 self._repair(tid)
                 continue
@@ -195,12 +236,14 @@ class QueueRun:
     def requeue(self, tid: str) -> None:
         """A repaired entry back in the queue, at the back (thread-safe: a repair may end in its own thread)."""
         with self.lock:
+            self.conflicted.pop(tid, None)
             self.queue.requeue(tid, urgent=self.urgent(tid))
             self.log(f'{tid}: repaired; back in the queue, at the back')
 
     def give_up(self, tid: str, why: str) -> None:
         """A repair that did not make it: the entry ends with `why`."""
         with self.lock:
+            self.conflicted.pop(tid, None)
             if tid in self.queue.evicted:
                 self.queue.evicted.remove(tid)
             self.results[tid] = why
@@ -347,14 +390,20 @@ def _queue_repair(q: QueueRun, tid: str, branch: str) -> None:
     from agent_runner import merge as M, state
     git = M.git
     try:
+        if tid in q.conflicted:  # B1135: a conflict is no failed gate: a fix session resolves it, then it requeues
+            return _queue_fix(q, tid, branch, q.conflicted[tid])
         d = GP.ensure_worktree(M.ROOT, Path(state.SLOTS_DIR) / 'repair')
         git('merge', '--abort', cwd=d)
         git('checkout', '-q', '-f', '--detach', branch, cwd=d)
         if git('merge', '-q', '--no-edit', '-m', f'{tid}: merge into {branch}', M.fixed(tid), cwd=d).returncode:
             git('merge', '--abort', cwd=d)
-            return q.give_up(tid, q.why.get(tid, 'it conflicts with ' + branch))
+            return _queue_fix(q, tid, branch, ())
+        before = git('rev-parse', 'HEAD', cwd=d).stdout.strip()
         M.C.notes('merge-gate.log').write_text(q.out.get(tid) or q.why.get(tid, ''), encoding='utf-8')
         why = M.repair_merge(tid, branch, d)
+        if why and REWROTE in why and rewrite_ok(d, before, M):  # B1135: the queue's gate judges the rewrite
+            M.log(f'{tid}: the repair session rewrote the merge; taken, its gate decides')
+            why = None
         if why and not why.startswith(M.FLAKE):
             return q.give_up(tid, f'{q.why.get(tid, "its gate failed")}; no repair: {why}')
         if why:  # a flake: filed, and the gate runs again on the branch as it is
@@ -364,3 +413,34 @@ def _queue_repair(q: QueueRun, tid: str, branch: str) -> None:
         q.requeue(tid)
     except Exception as e:  # noqa: BLE001 - a repair that crashes ends the entry with a why, never silently
         q.give_up(tid, f'the repair crashed: {e!r}')
+
+
+REWROTE = 'rewrote the merge instead of committing on top'  # merge.repair_merge's why for a rewritten merge
+
+
+def rewrite_ok(d: Path, before: str, M) -> bool:
+    """A rewritten merge worth gating: a new commit, nothing left uncommitted, no merge left open."""
+    head = M.git('rev-parse', 'HEAD', cwd=d).stdout.strip()
+    return bool(head) and head != before and \
+        not M.git('status', '--porcelain', '--untracked-files=no', cwd=d).stdout.strip() and \
+        M.git('rev-parse', '-q', '--verify', 'MERGE_HEAD', cwd=d).returncode != 0
+
+
+def _queue_fix(q: QueueRun, tid: str, branch: str, ahead: tuple, timeout: float = 6 * 3600) -> None:
+    """B1135: an entry that conflicts. Those ahead of it in its stack land (or leave the queue) first, so the
+    conflict is with the branch itself; then `merge.fix_ahead` gives it to a fix session (resolve, then commit),
+    its merge kept as `merge.fixed`, and the entry goes back in the queue."""
+    from agent_runner import merge as M
+    end = time.time() + timeout
+    while ahead and time.time() < end:
+        with q.lock:
+            left = [t for t in ahead if any(e.task == t for e in q.queue.entries)]
+        if not left:
+            break
+        time.sleep(TICK)
+    if not (M.C.run['fix_merges'] and M.C.run['fix_ahead_max']):
+        return q.give_up(tid, f'{q.why.get(tid, "it conflicts with " + branch)}; fix sessions are off '
+                              '([run] fix_merges, fix_ahead_max)')
+    if why := M.fix_ahead(tid, branch):
+        return q.give_up(tid, f'{q.why.get(tid, "it conflicts with " + branch)}; no fix: {why}')
+    q.requeue(tid)

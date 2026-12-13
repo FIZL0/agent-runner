@@ -254,6 +254,7 @@ DEFAULTS: dict = {
         'retries': 2,           # a session that ended with its work left uncommitted (saved on leftover/<ID>
                                 # or wip/<ID>) puts its task back in the pool this many times, the next brief
                                 # starting from that branch; after the last it is blocked under Needs you
+        'merge_queue': True,    # F767d/B1135: merges go through the merge queue; false keeps the old merge path
         'fix_merges': True,     # give a conflict the join cannot do to a one-shot agent session
         'fix_ahead_max': 2,     # conflicts fixed before the merge lock at once, each in a fix worktree (fix1…)
                                 # while other merges go on; 0 = fix them under the lock, in the merge worktree
