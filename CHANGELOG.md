@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: two tasks that each add a CHANGELOG line no longer fail to merge (CHANGELOG.md merges as union) (B1148)
 - Added: Needs you items that wait on the same cause are folded into one card, and its answer reopens them all (F793)
 - Changed: an outcome whose only item is something left behind is a run-log line, not a Needs you card (F791)
 - Changed: T124 live check of the research rule waits for the next research task (none yet) (T124)
