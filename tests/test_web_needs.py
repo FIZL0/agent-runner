@@ -115,5 +115,26 @@ def test_same_cause_one_card() -> None:
           'different questions stay apart')
 
 
+def test_same_cause_lumen_live() -> None:
+    """T125: lumen's real Needs you lines (2026-12-14) plus a second billing ask in another wording: the billing asks
+    fold, a task that names the one it waits on folds into it, and the two different Windows VM checks stay apart."""
+    from agent_runner import outcome_triage as OT
+    lines = [('T46', 'BLOCKED', 'Waits for the T490 test bench to come back online (offline 2 days); nothing built yet'),
+             ('T38', 'CONFIRM', "CONFIRM: Play a 1000 Hz tone in Apollo's Windows VM and run lumen's tone check; "
+                                'agents may not start the VM.'),
+             ('T37', 'BLOCKED', 'BLOCKED: Fix GitHub billing or raise the Actions spending limit; GitHub refuses to '
+                                "start lumen's CI jobs. https://github.com/FIZL0/lumen/actions/runs/49245134520"),
+             ('T39', 'CONFIRM', "CONFIRM: Run lumen's clipboard check on Apollo in the Windows VM; agents may not "
+                                'start that VM.'),
+             ('T48', 'BLOCKED', 'BLOCKED: Turn on the ThinkPad T490 and connect Tailscale, so lumen can time video '
+                                'decryption on it. ssh omarchy-tp: Connection timed out'),
+             ('T52', 'BLOCKED', 'Needs an Apollo Host agents may use; the T490 one (T46) is not built yet'),
+             ('T10', 'BLOCKED', "BLOCKED: Fix the GitHub billing so Actions can run lumen's macOS job again.")]
+    got = OT.fold_same_cause([{'id': i, 'label': lb, 'what': w, 'title': i} for i, lb, w in lines])
+    cards = {r['id']: [f['id'] for f in r.get('folded', [])] for r in got}
+    check(cards == {'T46': ['T52'], 'T38': [], 'T37': ['T10'], 'T39': [], 'T48': []},
+          "lumen's live asks fold by cause only", cards)
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_same_cause_one_card, in_tmp(test_needs_split)]))
+    raise SystemExit(report([test_same_cause_one_card, test_same_cause_lumen_live, in_tmp(test_needs_split)]))
