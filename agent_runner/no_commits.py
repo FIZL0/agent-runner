@@ -63,6 +63,10 @@ def _open_marks(branch: str) -> dict[str, str]:
 def ended(tid: str, said: str, branch: str) -> None:
     """A slot's session on `tid` ended with no commits, its last words `said`. One that closed or blocked its task
     (a plan outside the repo) did its work."""
+    from agent_runner import leftover_retry
+    if leftover_retry.retrying(tid):  # B1117: it saved work and goes back on a retry; that module asks after
+        forget(tid)
+        return
     mark = _open_marks(branch).get(tid)
     with _LOCK:
         d = _read()

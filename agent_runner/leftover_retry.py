@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 from contextlib import ExitStack
 from pathlib import Path
@@ -66,16 +67,31 @@ def again(tid: str, saved: str | None) -> bool:
     return False
 
 
+def retrying(tid: str) -> bool:
+    """B1117: `tid` is back in the pool on a leftover retry (its last session saved work): no_commits does not
+    count that run, so the retries run in full and this module's own block asks the person."""
+    r = _read().get(tid) or {}
+    return bool(r.get('runs')) and not r.get('ask')
+
+
+def _saved(tid: str) -> list[str]:
+    """The leftover/<tid> and wip/<tid> branches (and -2, -3 …) the runner saved."""
+    refs = git('for-each-ref', '--format=%(refname:short)', f'refs/heads/leftover/{tid}',
+               f'refs/heads/leftover/{tid}-*', f'refs/heads/wip/{tid}', f'refs/heads/wip/{tid}-*').stdout.split()
+    return [r for r in refs if re.fullmatch(rf'(leftover|wip)/{re.escape(tid)}(-\d+)?', r)]
+
+
 def brief_line(tid: str) -> str:
-    """The brief's words for a task with a saved leftover branch ('' for none)."""
-    from agent_runner.part_landed import leftovers
+    """The brief's words for a task with a saved leftover or wip branch ('' for none)."""
     try:
-        refs = leftovers(tid)
+        refs = _saved(tid)
     except Exception:  # noqa: BLE001  (a brief never fails on this)
         refs = []
     if not refs:
         return ''
-    newest = max(refs, key=lambda r: int(r[len(f'leftover/{tid}') + 1:] or 1))
+    rec = str((_read().get(tid) or {}).get('saved') or '')
+    newest = rec if rec in refs else max(
+        refs, key=lambda r: (int(r.split('/', 1)[1][len(tid) + 1:] or 1), r.startswith('wip/')))
     return (f'An earlier session on this task left its work uncommitted; the runner saved it on {newest} '
             f'(`git diff HEAD {newest}`). Start from it: bring its files over (`git checkout {newest} -- <files>`), '
             f'check them, and finish; do not redo the work.\n')
