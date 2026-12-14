@@ -148,6 +148,7 @@ function planWords(q,sessions,queue){
   if(q.state==='tool'&&q.tool_wait)return q.tool_wait.charAt(0).toUpperCase()+q.tool_wait.slice(1);  // F168
   if(q.state==='split'&&q.split)return q.split.words;  // B811b
   if(q.state==='shelved')return 'Set aside until you bring it back';  // F184; F669: plainer words
+  if(q.tried)return 'Stopped this run: '+q.tried.why;  // F781: why it stopped; its row opens to the next step and Retry
   if(q.state==='held')return "Held: a run won't start it";  // F429
   if(q.state==='parked')return "On hold: a run won't start it";  // B118: never 'Ready'; F669: plainer words
   if(q.state==='done'||q.state==='dropped'||q.state==='open')return q.state.charAt(0).toUpperCase()+q.state.slice(1);  // F212: a search hit

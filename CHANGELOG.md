@@ -6,6 +6,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Fixed: [run] retries runs every leftover retry before asking, and the retry brief names saved work on wip/<ID> (B1117)
 - Changed: lanes checked live on the Claude subscription (a lane task ran through an agent session and landed on its lane) (T112)
+- Added: tried tasks still open show why they stopped, a recommended next step and a Retry button; `plan retry ID` queues one again with that note (F781)
 - Fixed: a control chat answer ending on several questions shows a Needs you card for each (B1129)
 - Fixed: a test failing on main no longer parks every merge; one critical fix is filed on main, a push sent, and the merges wait for it (F790)
 - Fixed: a task blocked for a missing shared device waits on it and reopens by itself once the device is seen, instead of staying under Needs you (B1146)
