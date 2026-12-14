@@ -334,33 +334,54 @@ def queue_land(tid: str, branch: str) -> str | None:
 
 
 def queue_repair(q: QueueRun, tid: str, branch: str):
-    """A repair session for an entry out of the queue, in a thread: None now (it requeues or gives up later),
-    False when repairs are off or no agent can run one."""
-    from agent_runner import merge as M
-    if not M.C.run['repair_merges'] or M.agent_held():
-        return False
+    """An entry out of the queue, in a thread: None (it requeues or gives up later). F790: first, a failure the
+    shared branch has on its own holds it for the fix filed for that; else a repair session, unless repairs are
+    off or no agent can run one (it gives up)."""
     threading.Thread(target=_queue_repair, args=(q, tid, branch), name=f'repair:{tid}', daemon=True).start()
     return None
 
 
+REPAIR_DIR = threading.Lock()  # F790: one user of the repair worktree at a time
+
+
 def _queue_repair(q: QueueRun, tid: str, branch: str) -> None:
-    from agent_runner import merge as M, state
-    git = M.git
+    from agent_runner import red_queue
     try:
-        d = GP.ensure_worktree(M.ROOT, Path(state.SLOTS_DIR) / 'repair')
-        git('merge', '--abort', cwd=d)
-        git('checkout', '-q', '-f', '--detach', branch, cwd=d)
-        if git('merge', '-q', '--no-edit', '-m', f'{tid}: merge into {branch}', M.fixed(tid), cwd=d).returncode:
-            git('merge', '--abort', cwd=d)
-            return q.give_up(tid, q.why.get(tid, 'it conflicts with ' + branch))
-        M.C.notes('merge-gate.log').write_text(q.out.get(tid) or q.why.get(tid, ''), encoding='utf-8')
-        why = M.repair_merge(tid, branch, d)
-        if why and not why.startswith(M.FLAKE):
-            return q.give_up(tid, f'{q.why.get(tid, "its gate failed")}; no repair: {why}')
-        if why:  # a flake: filed, and the gate runs again on the branch as it is
-            M.flaky(tid, M.flake_names(why[len(M.FLAKE):]))
-        else:
-            git('branch', '-f', f'task/{tid}', 'HEAD', cwd=d)
-        q.requeue(tid)
+        with REPAIR_DIR:
+            fix = _repair_in(q, tid, branch)
+        if fix:  # F790: waits outside the worktree's lock
+            red_queue.wait_fix(tid, fix, branch)
+            q.requeue(tid)
     except Exception as e:  # noqa: BLE001 - a repair that crashes ends the entry with a why, never silently
         q.give_up(tid, f'the repair crashed: {e!r}')
+
+
+def _repair_in(q: QueueRun, tid: str, branch: str) -> str:
+    """`_queue_repair` in the repair worktree: the fix task to wait for (F790), else '' once it requeued or gave up."""
+    from agent_runner import merge as M, state
+    from agent_runner import red_queue
+    git = M.git
+    d = GP.ensure_worktree(M.ROOT, Path(state.SLOTS_DIR) / 'repair')
+    git('merge', '--abort', cwd=d)
+    git('checkout', '-q', '-f', '--detach', branch, cwd=d)
+    if git('merge', '-q', '--no-edit', '-m', f'{tid}: merge into {branch}', M.fixed(tid), cwd=d).returncode:
+        git('merge', '--abort', cwd=d)
+        q.give_up(tid, q.why.get(tid, 'it conflicts with ' + branch))
+        return ''
+    out = q.out.pop(tid, '')
+    if out and (fix := red_queue.check(tid, branch, d, out)):  # F790: the shared branch fails it on its own
+        return fix
+    if not M.C.run['repair_merges'] or M.agent_held():
+        q.give_up(tid, q.why.get(tid, 'its gate failed'))
+        return ''
+    M.C.notes('merge-gate.log').write_text(out or q.why.get(tid, ''), encoding='utf-8')
+    why = M.repair_merge(tid, branch, d)
+    if why and not why.startswith(M.FLAKE):
+        q.give_up(tid, f'{q.why.get(tid, "its gate failed")}; no repair: {why}')
+        return ''
+    if why:  # a flake: filed, and the gate runs again on the branch as it is
+        M.flaky(tid, M.flake_names(why[len(M.FLAKE):]))
+    else:
+        git('branch', '-f', f'task/{tid}', 'HEAD', cwd=d)
+    q.requeue(tid)
+    return ''

@@ -1,0 +1,160 @@
+"""F790: a gate that fails on the shared branch itself must not park every task the merge queue gates.
+
+When an entry's gate fails, its failing tests are run on the shared branch alone first. If they fail there
+too, it is not the task's doing: one critical fix task is filed on the shared branch's plan (deduped by test
+name, never on a task branch), the person gets a push, and the entry waits outside the queue until that fix
+is no longer open, then goes back in. Nothing is parked, and no repair session is spent on it.
+
+Also: a follow-up a session filed on a branch that is then parked (`carry_filed`) is copied to the shared
+branch's plan, so it is not lost with the branch.
+"""
+from __future__ import annotations
+
+import re
+import time
+
+from agent_runner import plan as P, plat
+from agent_runner import red_main
+from agent_runner import state as S
+
+POLL = 30  # s: how often a held entry looks whether its fix has closed
+WAITING: dict[str, str] = {}  # task -> the fix task it waits for (for the log and tests)
+
+
+def failing_names(out: str) -> list[str]:
+    """The test names `[run] failures` finds in a gate's output, else []."""
+    rx = S.C.run['failures']
+    return sorted(set(re.findall(rx, out, re.M))) if rx else []
+
+
+def fails_on_branch(d, branch: str, out: str, env: dict) -> tuple[bool, list[str]]:
+    """Run, in worktree `d` checked out at the shared `branch` alone, what failed in `out`: `[run] retest` of the
+    failing names when it can, else the whole `[run] test` (its failing lines compared). Puts `d` back where it
+    was. (whether it fails there the same way, the failing test names)."""
+    names = failing_names(out)
+    head = S.git('rev-parse', 'HEAD', cwd=d).stdout.strip()
+    S.clean(d)
+    if S.git('checkout', '-q', '--detach', branch, cwd=d).returncode:
+        return False, names
+    try:
+        if names and S.C.run['retest']:
+            cmd = S.C.run['retest'].replace('{names}', ' '.join(map(plat.quote, names)))
+            rc, said = S.hook(f'the retest of {", ".join(names)} on {branch} alone', cmd, d, env)
+            return bool(rc) and set(names) <= set(failing_names(said)), names
+        if not S.C.run['test']:
+            return False, names
+        rc, said = S.hook(f'the gate on {branch} alone', S.C.run['test'], d, env)
+        mine = red_main.fail_lines(out)
+        return bool(rc) and bool(mine) and mine <= red_main.fail_lines(said), names
+    finally:
+        S.clean(d)
+        S.git('checkout', '-q', '--detach', head, cwd=d)
+
+
+def open_tasks() -> list[tuple[str, str]]:
+    """(id, text) of each open task on the shared branch's plan (the main checkout's, or the plan's clone)."""
+    return [(tid, rest) for _, box, tid, rest, _ in P.iter_tasks(P.lines(red_main.todo())) if box != 'x']
+
+
+def file_fix(names: list[str], branch: str, out: str, tid: str) -> str:
+    """The open critical task that fixes these failing tests on the shared branch: an open one that names one of
+    them (or, with no names, `red_main`'s), else a new one filed and committed on the shared branch's plan."""
+    if not names:
+        return red_main.file_fix(S.git('rev-parse', branch).stdout.strip(), out)
+    for t, rest in open_tasks():
+        if any(n in rest for n in names):
+            return t
+    rel = S.plan_rel('TODO.md')
+    if not S.C.plan_external and S.git('status', '--porcelain', '--', rel).stdout.strip():
+        return ''  # somebody mid-edit: the next failing gate files it
+    base = S.git('rev-parse', branch).stdout.strip()
+    shown = ', '.join(f'`{n}`' for n in names)
+    fix = P.add('B', f'make {shown} pass again: {"it fails" if len(names) == 1 else "they fail"} on the shared '
+                     f'branch itself ({base[:10]}, {red_main.MARK}), so every merge fails its gate; found by '
+                     f'{tid}\'s gate. Fix the code or the test on main (it may depend on the date); the merges '
+                     f'waiting for it go in once this lands | test: {names[0]}',
+                todo=red_main.todo(), pri='critical')
+    if not S.commit_plan(f'Plan: {fix} to fix {", ".join(names)}, which fail on the shared branch itself', rel):
+        S.git('checkout', '-q', '--', rel)
+        return ''
+    S.note(f'{fix}: filed (critical): {", ".join(names)} fail on {branch} itself')
+    S.log(f'{fix}: filed (critical): {", ".join(names)} fail on {branch} ({base[:10]}) itself')
+    push(f'{", ".join(names)} fail on {branch} itself; {fix} is filed to fix it, the merges wait for it')
+    return fix
+
+
+def push(line: str) -> None:
+    """A push to the person's home screen app; nothing when no device has notifications on."""
+    try:
+        from agent_runner import web_push
+        from agent_runner.home import config_dir
+        web_push.notify(line, [S.C.notes(web_push.FILE), config_dir() / f'home-{web_push.FILE}'])
+    except Exception as e:  # noqa: BLE001 - a push that fails never stops the merge
+        S.log(f'could not push "{line[:80]}": {e!r}')
+
+
+def check(tid: str, branch: str, d, out: str) -> str:
+    """The fix `tid`'s failed gate waits for, when what failed in `out` fails on `branch` alone too, else ''.
+    Not when `tid` is that fix itself (its own gate failing goes to a repair as any other)."""
+    from agent_runner.slots import merge_env
+    red, names = fails_on_branch(d, branch, out, merge_env())
+    if not red:
+        return ''
+    fix = file_fix(names, branch, out, tid)
+    if not fix or fix == tid:
+        return ''
+    S.log(f'{tid}: {", ".join(names) or "its gate"} fails on {branch} without it too; not its doing: it waits '
+          f'for {fix} and goes back in the merge queue once that lands, not parked')
+    S.note(f'{tid}: held for {fix} (the shared branch fails the same tests on its own)')
+    return fix
+
+
+def is_open(fix: str, branch: str) -> bool:
+    return any(t == fix and box != 'x' for _, box, t, _, _ in P.iter_tasks(S.plan_text(branch)))
+
+
+def wait_fix(tid: str, fix: str, branch: str, poll: float | None = None) -> None:
+    """Wait until `fix` is no longer open on `branch` (landed, or dropped)."""
+    WAITING[tid] = fix
+    try:
+        while is_open(fix, branch):
+            time.sleep(POLL if poll is None else poll)
+    finally:
+        WAITING.pop(tid, None)
+    S.log(f'{tid}: {fix} is no longer open; back in the merge queue')
+
+
+def carry_filed(tid: str, ref: str, branch: str) -> list[str]:
+    """Copy each open task that `ref` (a branch about to be parked) added to its plan, and the shared branch's
+    plan lacks, onto the shared branch's plan: a follow-up filed there (a repair session's fix) must not be lost
+    with the branch. The new ids, [] when none (or the plan is mid-edit)."""
+    rel = S.plan_rel('TODO.md')
+    if S.C.plan_external:
+        return []  # one plan for every branch: what a session filed is on it already
+    mb = S.git('merge-base', ref, branch).stdout.strip()
+    if not mb:
+        return []
+
+    def tasks(rev: str) -> dict[str, str]:
+        r = S.git('show', f'{rev}:{rel}')
+        return {t: rest for _, box, t, rest, _ in P.iter_tasks(r.stdout.splitlines()) if box != 'x'} \
+            if r.returncode == 0 else {}
+
+    before, after = tasks(mb), tasks(ref)
+    main_text = '\n'.join(S.plan_text(branch))
+    new = [(t, rest) for t, rest in after.items()
+           if t not in before and t != tid and f'**{t}**' not in main_text and rest.strip() not in main_text]
+    if not new or S.git('status', '--porcelain', '--', rel).stdout.strip():
+        return []
+    out = []
+    for t, rest in new:
+        kind = re.match(r'[A-Z]+', t)
+        pri = m.group(1) if (m := P.PRI_TAG.search(rest)) else None
+        out.append(P.add(kind.group(0) if kind else 'B', f'{rest.strip()} (filed as {t} on task/{tid}, parked)',
+                         todo=red_main.todo(), pri=pri))
+    if not S.commit_plan(f'Plan: {", ".join(out)}, filed on task/{tid} before it was parked', rel):
+        S.git('checkout', '-q', '--', rel)
+        return []
+    S.log(f'{tid}: {", ".join(f"{t} (was {o})" for t, (o, _) in zip(out, new))} filed on its branch; '
+          f'copied to the shared plan, as the branch is parked')
+    return out

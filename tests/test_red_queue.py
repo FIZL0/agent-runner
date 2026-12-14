@@ -1,0 +1,120 @@
+"""F790: a gate failing on the shared branch itself holds merge-queue entries for one critical fix, never parks
+them; a follow-up filed on a parked branch still reaches the shared plan (agent_runner/red_queue.py)."""
+import re
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _check import check, eq, report  # noqa: E402
+
+
+def git(d, *a):
+    r = subprocess.run(['git', *a], cwd=str(d), capture_output=True, text=True)
+    assert r.returncode == 0, (a, r.stdout, r.stderr)
+    return r.stdout
+
+
+def task(d, tid, files):
+    git(d, 'branch', f'task/{tid}', 'main')
+    git(d, 'checkout', '-q', f'task/{tid}')
+    for f, s in files.items():
+        (d / f).write_text(s)
+    git(d, 'add', '-A')
+    git(d, 'commit', '-q', '-m', f'{tid} work')
+    git(d, 'checkout', '-q', 'main')
+
+
+def project(name: str) -> Path:
+    top = Path(tempfile.mkdtemp())
+    d = top / name
+    d.mkdir()
+    git(d, 'init', '-q', '-b', 'main')
+    git(d, 'config', 'user.email', 't@t')
+    git(d, 'config', 'user.name', 't')
+    (d / 'plan').mkdir()
+    (d / 'plan/TODO.md').write_text('# TODO\n\n### Next\n\n' + ''.join(
+        f'- [ ] **{t}** {t} work\n' for t in ('Q1', 'Q2')), encoding='utf-8')
+    (d / 'plan/DONE.md').write_text('# DONE\n', encoding='utf-8')
+    # main's own test fails while RED is there (a date-dependent test, say)
+    (d / 'check.py').write_text('import os, sys\nif os.path.exists("RED"):\n'
+                                '    print("FAILED: daily_doubles_picks")\n    sys.exit(1)\n')
+    (d / 'RED').write_text('x\n')
+    (d / 'runner.toml').write_text(
+        f'[run]\ntest = "python3 check.py"\nmin_free_gb = 0\nremote = false\nrepair_merges = false\n'
+        f'failures = \'^FAILED: (\\S+)\'\nretest = "python3 check.py"\n'
+        f'merge_queue = true\nhome = "{(top / "home").as_posix()}"\n', encoding='utf-8')
+    (d / '.gitignore').write_text('.runner/\n', encoding='utf-8')
+    git(d, 'add', '-A')
+    git(d, 'commit', '-q', '-m', 'start')
+    return d
+
+
+def fixer(d: Path, found: list, stop: threading.Event):
+    """Plays the fix task landing: once a fix task is filed on main, main is made green and the fix ticked."""
+    end = time.time() + 200
+    while time.time() < end and not stop.is_set():
+        text = git(d, 'show', 'main:plan/TODO.md')
+        if m := re.search(r'- \[ \] \*\*(B\d+)\*\* .*daily_doubles_picks', text):
+            time.sleep(1)  # the second entry meets the same failure meanwhile
+            found.append(m.group(1))
+            git(d, 'rm', '-q', 'RED')
+            p = d / 'plan/TODO.md'
+            p.write_text(p.read_text(encoding='utf-8').replace(f'- [ ] **{m.group(1)}**', f'- [x] **{m.group(1)}**'),
+                         encoding='utf-8')
+            git(d, 'commit', '-q', '-am', f'{m.group(1)}: main green again')
+            return
+        time.sleep(0.3)
+
+
+def t_red_main_holds_not_parks():
+    from unittest import mock
+    from agent_runner import loop, red_queue, runner as RR
+    red_queue.POLL = 0.5
+    d = project('redq')
+    task(d, 'Q1', {'q1.txt': 'ok\n'})
+    task(d, 'Q2', {'q2.txt': 'ok\n'})
+    RR.init(d)
+    found, stop = [], threading.Event()
+    th = threading.Thread(target=fixer, args=(d, found, stop), daemon=True)
+    th.start()
+    run = loop.Run(mock.Mock(), 1, False, 'main', '', 30, 20, 5)
+    for t in ('Q1', 'Q2'):
+        run.merge_in(t, 0, '(unknown)')
+    for t in run.merging:
+        t.join(300)
+    stop.set()
+    check(not any(t.is_alive() for t in run.merging), 'every merge thread ended')
+    eq(len(found), 1, 'a fix task was filed on main')
+    todo = git(d, 'show', 'main:plan/TODO.md') + git(d, 'show', 'main:plan/DONE.md')
+    eq(len(re.findall(r'daily_doubles_picks.*\| test:', todo)), 1, 'one fix task for the test, however many met it')
+    check('(follow-up, critical)' in todo, 'the fix is critical')
+    branches = git(d, 'branch', '--format=%(refname:short)').split()
+    check(not any(b.startswith('wip/') for b in branches), 'nothing parked', branches)
+    files = git(d, 'ls-files').split()
+    check('q1.txt' in files and 'q2.txt' in files, 'both landed once the fix was in')
+    said = (d / '.runner/run.log').read_text(encoding='utf-8')
+    check('not parked' in said, 'the log says it waits for the fix', said[-800:])
+
+
+def t_carry_filed():
+    from agent_runner import red_queue, runner as RR
+    d = project('carry')
+    git(d, 'checkout', '-q', '-b', 'wip/Q1')
+    p = d / 'plan/TODO.md'
+    p.write_text(p.read_text(encoding='utf-8') + '- [ ] **B9** (follow-up, critical) fix the date test\n',
+                 encoding='utf-8')
+    git(d, 'commit', '-q', '-am', 'repair: file B9')
+    git(d, 'checkout', '-q', 'main')
+    RR.init(d)
+    got = red_queue.carry_filed('Q1', 'wip/Q1', 'main')
+    eq(len(got), 1, 'the follow-up filed on the parked branch is copied')
+    text = git(d, 'show', 'main:plan/TODO.md')
+    check('fix the date test' in text and 'filed as B9 on task/Q1' in text, 'onto main\'s plan, committed', text)
+    eq(red_queue.carry_filed('Q1', 'wip/Q1', 'main'), [], 'not twice')
+
+
+sys.exit(report([t_carry_filed, t_red_main_holds_not_parks]))
