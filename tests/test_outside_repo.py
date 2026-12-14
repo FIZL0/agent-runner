@@ -27,6 +27,7 @@ def main() -> None:
     check(O.personal_details('connect to 192.168.1.4'), 'an IP is found')
     check(O.personal_details('127.0.0.1 and 10.0.0.9'), 'a loopback hides no other IP')
     check(O.personal_details('monitor on bigbox', host='bigbox'), 'the hostname is found')
+    check(O.personal_details('token ghp_abcdefABCDEF123456'), 'a token is found')
 
     with tempfile.TemporaryDirectory() as t:
         r = Path(t)
