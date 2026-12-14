@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: tasks in the merge queue show their place and gate state on Running now and in status, not 'Finishing up' or 'stopped this run' (B1156)
 - Fixed: demo --remove no longer refuses a demo a run has used: it takes the run's gate and repair worktrees away too (B1155)
 - Fixed: Retry on a task parked twice starts it again instead of blocking it on a person at once (B1153)
 - Fixed: a task stopped by failing Python unittest tests is shown as stopped at tests, with 'fix the failing tests' as next step (B1154)
