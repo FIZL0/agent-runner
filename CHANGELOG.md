@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a task blocked for a missing shared device waits on it and reopens by itself once the device is seen, instead of staying under Needs you (B1146)
 - Changed: the Needs-you fold code moved out of outcome_triage into its own file (C106)
 - Added: Needs you items that wait on the same cause are folded into one card, and its answer reopens them all (F793)
 - Changed: an outcome whose only item is something left behind is a run-log line, not a Needs you card (F791)
