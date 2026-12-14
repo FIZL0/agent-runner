@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: tests no longer import runner as R; they use the modules that own each name (C105)
 - Changed: checked the git fence lets an agent-lab slot write its own journal in the external plan clone (T101)
 - Fixed: a control chat answer ending on several questions shows a Needs you card for each (B1129)
 - Changed: the Needs-you fold code moved out of outcome_triage into its own file (C106)

@@ -12,7 +12,8 @@ from pathlib import Path
 
 from _check import eq, git, report
 
-from agent_runner import config as CF, runner as R  # noqa: E402
+from agent_runner import config as CF  # noqa: E402
+from agent_runner import state as m_state  # noqa: E402
 from agent_runner import branch_queue as lanes, loop, slot_prep  # noqa: E402
 
 CF.FIXED['merge_ahead'] = False
@@ -30,7 +31,7 @@ def setup(t: str, lines: str) -> Path:
     (repo / '.gitignore').write_text('.runner/\n', encoding='utf-8')
     git(repo, 'add', '-A')
     git(repo, 'commit', '-qm', 'start')
-    R.init(repo)
+    m_state.init(repo)
     return repo
 
 
