@@ -57,6 +57,9 @@ def test_words():
     eq(T.recommend('left', 'tests'), 'needs you: read why, then answer it under Needs you or retry', 'left')
     eq(T.log_of('the fix session aborted the merge; its reason is in /x/notes/fix-T1.log'), '/x/notes/fix-T1.log', 'log')
     has(T.retry_note(rows['T1'], 'look at main.rs'), r'^retry: last attempt stopped at build: .*; next: retry from wip/T1.*; look at main.rs$', 'note')
+    eq(T.step_of('parked', 'gate failed: FAILED (failures=1)'), 'tests', 'B1154: a unittest failure is tests')
+    eq(T.about({'kind': 'parked', 'why': 'FAILED (errors=2)'})['next'], 'retry and fix the failing tests', 'B1154: next')
+    eq(T.step_of('parked', 'tests/test_x.py: AssertionError'), 'tests', 'B1154: an assertion is tests')
     eq(T.step_of('parked', 'clippy: warning; see the latest room'), 'clippy', 'no step in latest or room')
 
 

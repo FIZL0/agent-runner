@@ -17,7 +17,7 @@ STEPS = (  # (the failing step, words in the reason that name it): the step name
     ('clippy', ('clippy',)),
     ('merge conflict', ('conflict',)),
     ('build', ('build', 'compile', 'cargo check')),
-    ('tests', ('test',)),
+    ('tests', ('test', 'failed (failures', 'failed (errors', 'assertionerror')),  # B1154: unittest's summary line
     ('session quit', ('session quit', 'session ended', 'stalled', 'quit')),
 )
 ENDS = ('parked', 'left', 'part landed', 'no commits')  # state.EV_PARKED, EV_LEFT, EV_PART, EV_NO_COMMITS
