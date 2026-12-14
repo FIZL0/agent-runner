@@ -871,7 +871,7 @@ def start(n: int, task, branch: str, model: str, idle: int, slots: int, held: fr
     if brief_missing(prompt := prompt + combined_brief(tid, list(mates), d), tid, n): return None  # F531; F701
     logfile, since = slot_header(n, f'{tid} session {sid}')
     note_model(sid, model)
-    if not (pid := MUX.open(n, d, prompt, sid, model, idle, [*slot_env(n), *session_env(tid, sid, model, held)], logfile)):
+    if not (pid := MUX.open(n, d, prompt, sid, model, idle, [*slot_env(n), *session_env(tid, sid, model, held), *[f'AGENT_RUNNER_TASKS={",".join([tid, *(m[0] for m in mates)])}'][:bool(mates)]], logfile)):  # B1127
         log(f'slot {n}: the session for {tid} did not start in {MUX.where(n)}')
         shared_tools.not_started(tid, d, wait)
         return None
