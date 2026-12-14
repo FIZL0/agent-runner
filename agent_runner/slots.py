@@ -828,6 +828,13 @@ def start(n: int, task, branch: str, model: str, idle: int, slots: int, held: fr
     """Start `task` in slot n. `held` (F142): the providers past a usage cap, not to start it on; `mates` (F531)."""
     from agent_runner.fallback import note_model, session_env, start_model
     tid = task[0]
+    from agent_runner import model_check  # B1141: a bad model: blocks under Needs you, never a resume loop
+    try:
+        if model_check.stop_bad(tid, P.lines(C.todo), todo=C.todo):
+            log(f'slot {n}: {tid} not started: its model: field is no model name; blocked')
+            return None
+    except (OSError, SystemExit):
+        pass
     model = start_model(task_model(tid, model, branch), held)  # F106g: a capped provider's task starts on the chain
     finished_mark(n, C).unlink(missing_ok=True)  # the last task's `done`, not this one's
     C.notes(f'{tid}.budget').unlink(missing_ok=True)  # F103: an earlier attempt's budget stop, not this one's

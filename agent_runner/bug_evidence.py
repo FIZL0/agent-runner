@@ -87,4 +87,7 @@ def linked(prefix: str, text: str, done) -> str:
         return text
     m = re.search(r'\bCheck: (.+?)(?: \| |$)', ticked.get(old, ''))
     named = f' ("{m.group(1).strip()}")' if m else ''
-    return f"{text} (still broken after {old}: first say why {old}'s check{named} missed it)"
+    link = f" (still broken after {old}: first say why {old}'s check{named} missed it)"
+    from agent_runner.plan import FIELD_START  # B1141: in the description, never glued onto a keyed field
+    f = FIELD_START.search(text)
+    return f'{text[:f.start()]}{link}{text[f.start():]}' if f else f'{text}{link}'
