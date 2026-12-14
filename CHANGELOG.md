@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: checked B1129's chat question cards on chat c254; the K54 card is still hidden (B1150) (T126)
 - Fixed: [run] retries runs every leftover retry before asking, and the retry brief names saved work on wip/<ID> (B1117)
 - Changed: lanes checked live on the Claude subscription (a lane task ran through an agent session and landed on its lane) (T112)
 - Added: tried tasks still open show why they stopped, a recommended next step and a Retry button; `plan retry ID` queues one again with that note (F781)
