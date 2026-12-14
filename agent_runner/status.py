@@ -761,14 +761,16 @@ def waiting_text(waiting, width: int = 60, now: dt.datetime | None = None, wips=
     now = now or dt.datetime.now()
     stamps = {w[1]: w[7] for w in waiting if len(w) > 7 and w[7]}
     out, shelved = [], 0
-    for label, tid, k, what, url, title, sh, *_ in P.in_order(waiting, stamps, cf['order']):
-        if sh:
-            shelved += 1
-            continue
+    from agent_runner.plan_wait import fold_same  # T128: tasks asking the same are one line with a count (B1145)
+    ordered = P.in_order(waiting, stamps, cf['order'])
+    shelved = sum(1 for w in ordered if w[6])
+    ordered, many = fold_same([w for w in ordered if not w[6]])
+    for label, tid, k, what, url, title, sh, *_ in ordered:
         title = title if len(title) <= width else title[:width - 1].rstrip() + '…'
         old = P.age(stamps.get(tid, ''), now) if cf['ages'] else ''
         out.append('  ' + (f'{old:>3}  ' if old else '') +
-                   f'{P.plain_ask(label, what, title, label == "DECIDE" and has_sheet(tid))} [{k or tid}]')
+                   f'{P.plain_ask(label, what, title, label == "DECIDE" and has_sheet(tid))} [{k or tid}]' +
+                   (f' ({many[tid]} tasks)' if tid in many else ''))
         if url:
             out.append(f'    {url}')
     out += wip_lines(wips or [], now)  # F23: a person's edits moved aside, never deleted by the run
