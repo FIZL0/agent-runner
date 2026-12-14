@@ -273,11 +273,11 @@ const out = [], say = (...a) => out.push(a), draw = () => chatNeedsShown().map(c
 PAGE
 say(draw(), chatNeedsShown().length);
 on.click.forEach(f => f(ev('click', {cnpick: '1', cnchat: 'c9', cnid: 'u1'}))); say(draw().includes('data-cnundo'), sent.length);
-on.click.forEach(f => f(ev('click', {cnundo: 'c9'}))); pass(6000); say(draw().includes('data-cnpick'), sent.length);
+on.click.forEach(f => f(ev('click', {cnundo: 'c9', cnid: 'u1'}))); pass(6000); say(draw().includes('data-cnpick'), sent.length);
 on.click.forEach(f => f(ev('click', {cnpick: '0', cnchat: 'c9', cnid: 'u1'}))); pass(5100); say(sent.slice(), chatNeedsShown().length);
 S.ob[0].state = 'failed'; say(chatNeedsShown().length); S.ob = [];
 S.snap.chat_needs = []; chatNeedsShown(); S.snap.chat_needs = [{chat: 'c9', id: 'u2', title: 'x', question: 'Why?', at: 0, options: []}];
-S.f['cnsay:c9'] = ' because '; on.submit.forEach(f => f(ev('submit', {cnform: 'c9'}))); say(sent[1], chatNeedsShown().length);
+S.f['cnsay:c9 u2'] = ' because '; on.submit.forEach(f => f(ev('submit', {cnform: 'c9', cnid: 'u2'}))); say(sent[1], chatNeedsShown().length);
 S.ob = []; S.snap.chat_needs = [{chat: 'c9', id: 'u3', title: 'x', question: 'Who?', at: 0, options: []}]; say(draw().includes('data-cndrop="c9"'));
 on.click.forEach(f => f(ev('click', {cndrop: 'c9', cnid: 'u3'}))); say(sent[sent.length - 1], chatNeedsShown().length, draw());
 S.ob[S.ob.length - 1].state = 'failed'; say(chatNeedsShown().length);

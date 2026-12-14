@@ -343,7 +343,7 @@ async function addProject(){
 /* F118: a chat row: its delete button, dimmed with Undo in that spot once deleted; the Delete N bar */
 /* --- B832: a live chat's DECIDE question under Home's Needs you, at once, before the run files it (snapshot `chat_needs`).
    An option waits out QUESTION_HOLD with Undo, then goes to the chat as the question card sends it; typed words go as a
-   message; Chat opens the chat. CN.held: chat -> {id, name, timer}; CN.sent: question key -> {cid, out (when it left the
+   message; Chat opens the chat. CN.held: question key (chat and id) -> {id, name, timer}; CN.sent: question key -> {cid, out (when it left the
    outbox)}: kept off while its message is in the outbox and QUESTION_LAND after, by when the snapshot knows; one that failed
    there is back at once */
 const CN={held:new Map(),sent:new Map(),drop:new Map()};  // FEATURE1: drop: key -> cid of the drop sent with the card's ✕ (one that failed in the outbox brings it back)
@@ -358,10 +358,10 @@ function chatNeedsShown(){
   return all.filter(c=>{if(CN.drop.has(chatNeedKey(c))){const cid=CN.drop.get(chatNeedKey(c)), it=(S.ob||[]).find(x=>x.cid===cid);if(!(it&&it.state==='failed'))return false;CN.drop.delete(chatNeedKey(c))}const s=CN.sent.get(chatNeedKey(c));return !(s&&chatNeedOff(s))});
 }
 function chatNeedCard(c){
-  const k=chatNeedKey(c), h=CN.held.get(c.chat), held=h&&h.id===c.id, f='cnsay:'+c.chat;
+  const k=chatNeedKey(c), h=CN.held.get(k), held=!!h, f='cnsay:'+k;
   const top=`<div class="row"><div class="grow"><b class="ell2">${esc(c.question)}</b><div class="small">${esc(c.title)}${c.at?` · ${esc(agoWords(c.at*1000,' ago'))}`:''}</div></div><button class="btn" data-thread="${esc(c.chat)}">Chat</button><button type="button" class="icon" data-cndrop="${esc(c.chat)}" data-cnid="${esc(c.id)}" aria-label="Dismiss question" title="Dismiss question">✕</button></div>`;
-  const body=held?`<div class="row" role="status"><span class="grow">Sending “${esc(h.name)}”</span><button type="button" class="btn" data-cnundo="${esc(c.chat)}">Undo</button></div>`
-    :`${c.options.length?`<div class="btns">${c.options.map((o,i)=>`<button type="button" class="btn${o.rec?' pri':''}" data-cnpick="${i}" data-cnchat="${esc(c.chat)}" data-cnid="${esc(c.id)}">${esc(questionLabel(o))}</button>`).join('')}</div>`:''}<form class="row" data-cnform="${esc(c.chat)}"><input class="fld grow" data-f="${esc(f)}" value="${esc(S.f[f]||'')}" placeholder="Answer in your words" aria-label="Answer in your words" enterkeyhint="send"><button class="btn">Send</button></form>`;
+  const body=held?`<div class="row" role="status"><span class="grow">Sending “${esc(h.name)}”</span><button type="button" class="btn" data-cnundo="${esc(c.chat)}" data-cnid="${esc(c.id)}">Undo</button></div>`
+    :`${c.options.length?`<div class="btns">${c.options.map((o,i)=>`<button type="button" class="btn${o.rec?' pri':''}" data-cnpick="${i}" data-cnchat="${esc(c.chat)}" data-cnid="${esc(c.id)}">${esc(questionLabel(o))}</button>`).join('')}</div>`:''}<form class="row" data-cnform="${esc(c.chat)}" data-cnid="${esc(c.id)}"><input class="fld grow" data-f="${esc(f)}" value="${esc(S.f[f]||'')}" placeholder="Answer in your words" aria-label="Answer in your words" enterkeyhint="send"><button class="btn">Send</button></form>`;
   return card(top+body,'need',`data-k="chatneed:${esc(k)}" data-v="${held?'held':''}"`);
 }
 function chatNeedSend(n,text,say){
@@ -369,18 +369,18 @@ function chatNeedSend(n,text,say){
   CN.sent.set(say,{cid:it&&it.cid,out:0});
 }
 function chatNeedPick(n,id,i){
-  const c=chatNeedsShown().find(x=>x.chat===n&&x.id===id), o=c&&c.options[i];if(!o||CN.held.has(n))return;
-  const h={id,name:o.name};h.timer=setTimeout(()=>{if(CN.held.get(n)!==h)return;CN.held.delete(n);chatNeedSend(n,h.name,chatNeedKey(c));render(true)},QUESTION_HOLD);
-  CN.held.set(n,h);render(true);
+  const c=chatNeedsShown().find(x=>x.chat===n&&x.id===id), o=c&&c.options[i], k=c&&chatNeedKey(c);if(!o||CN.held.has(k))return;
+  const h={id,name:o.name};h.timer=setTimeout(()=>{if(CN.held.get(k)!==h)return;CN.held.delete(k);chatNeedSend(n,h.name,k);render(true)},QUESTION_HOLD);
+  CN.held.set(k,h);render(true);
 }
 /* FEATURE1: the card's ✕ drops the question: gone at once here, and kept as dropped by the run (`chat_question.drop_need`) */
 function chatNeedDrop(n,id){const it=outbox('chat_need_drop',{chat:n,id},{say:'Question dismissed'});CN.drop.set(n+' '+id,it&&it.cid);render(true)}
-function chatNeedUndo(n){const h=CN.held.get(n);if(!h)return;clearTimeout(h.timer);CN.held.delete(n);render(true)}
+function chatNeedUndo(n,id){const k=n+' '+id, h=CN.held.get(k);if(!h)return;clearTimeout(h.timer);CN.held.delete(k);render(true)}
 const chatNeedOn=(k,f)=>document.addEventListener(k,f);  // before 183-click.js's, so it can stop them
 chatNeedOn('click',e=>{const x=e.target.closest('[data-cnpick],[data-cnundo],[data-cndrop]');if(!x)return;e.stopImmediatePropagation();
-  if(x.dataset.cndrop)chatNeedDrop(x.dataset.cndrop,x.dataset.cnid);else if(x.dataset.cnundo)chatNeedUndo(x.dataset.cnundo);else chatNeedPick(x.dataset.cnchat,x.dataset.cnid,+x.dataset.cnpick)});
+  if(x.dataset.cndrop)chatNeedDrop(x.dataset.cndrop,x.dataset.cnid);else if(x.dataset.cnundo)chatNeedUndo(x.dataset.cnundo,x.dataset.cnid);else chatNeedPick(x.dataset.cnchat,x.dataset.cnid,+x.dataset.cnpick)});
 chatNeedOn('submit',e=>{const n=e.target.dataset&&e.target.dataset.cnform;if(!n)return;e.preventDefault();e.stopImmediatePropagation();
-  const f='cnsay:'+n, text=String(S.f[f]||'').trim(), c=chatNeedsShown().find(x=>x.chat===n);if(!text||!c)return;
+  const id=e.target.dataset.cnid, f='cnsay:'+n+' '+id, text=String(S.f[f]||'').trim(), c=chatNeedsShown().find(x=>x.chat===n&&x.id===id);if(!text||!c)return;
   delete S.f[f];chatNeedSend(n,text,chatNeedKey(c));render(true)});
 /* F197b3: a concept's details popup opened (from Home's Needs you card or its Concepts row): New and Updated clear here at
    once and, quietly, for every device; a failure only leaves the badge for the next snapshot */
