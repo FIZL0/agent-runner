@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a Needs you item whose steps have sudo commands gets 'Run them for me': type the sudo password once and the runner runs exactly those steps in order, here or over ssh, showing each output; the password is never kept (F797)
 - Changed: T124 live check of the research rule waits for the next research task (none yet) (T124)
 - Changed: T123 checked the F783 research rule again; no research task has run since it, so nothing to check yet (T123)
 - Changed: closed the repeated F783 live check; the next research task is the check (T122)
