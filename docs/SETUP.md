@@ -492,6 +492,20 @@ runner then merges. They must be **one copy of one version**.
 The only thing per repo is the config, and the worktrees read the main checkout's config when theirs is
 git-ignored.
 
+## Edits outside the repo
+
+A task sometimes has to change something outside its repo: window-manager or desktop config, system files, a
+service. Each such edit gets an entry in the project's setup doc (`[plan] setup_doc`, default `docs/SETUP.md`):
+the path in general form (`~/.config/…`), what changed (placeholders where it depends on the machine), why, and
+what happens without it. No usernames, hostnames, IPs, monitor names, tokens or home paths: values that only apply
+to one machine go in a git-ignored local note (like runner.local.toml). Every brief says so, and the task passes
+`done --outside-repo "<what it edited>"`: `done` refuses while the setup doc is unchanged on the branch, or when
+its new lines hold a home path, an IP, the username or the hostname.
+
+Example entry: *Hyprland, `~/.config/hypr/hyprland.conf`: add a window rule sending `<game window class>` to a
+hidden special workspace, silent and without focus, so test game windows don't cover the desktop or steal the
+keyboard; without it they do.*
+
 ## Versions
 
 [Semantic versioning](https://semver.org). The version is in `agent_runner.__version__` and

@@ -139,9 +139,19 @@ def main(argv: list[str] | None = None) -> int:
                     help='F683: the CHANGELOG.md line ("Added/Changed/Fixed: ..."); done writes it under Unreleased')
     ap.add_argument('--review', metavar='OUTCOME', default=None,
                     help='F675: how the spec review ended: nothing|skipped|fixed:<what>|filed:<IDs>')
+    ap.add_argument('--outside-repo', metavar='WHAT', default=None,
+                    help='F782: what the task edited outside the repo; refused while [plan] setup_doc is unchanged')
     a = ap.parse_args(argv)
     c = cfg()
     cwd = c.root
+    from agent_runner import outside_repo
+    if not a.blocked and a.outside_repo is not None:  # F782
+        if why := outside_repo.refusal(a.outside_repo, cwd, outside_repo.setup_doc(c), c.master_branch or 'main', PROG):
+            print(why, file=sys.stderr)
+            return 2
+    elif not a.blocked:  # F782: the question, asked on every finish
+        print(f'{PROG}: edited anything outside the repo? Then record it in {outside_repo.setup_doc(c)} '
+              f'and pass --outside-repo "<what>".', file=sys.stderr)
     if why := outcome_refusal(a, c):  # F674
         print(why, file=sys.stderr)
         return 2
