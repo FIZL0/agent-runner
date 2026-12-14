@@ -74,6 +74,24 @@ def test_row_and_button():
     eq(logic_js([['planWords', rows['T1'], [], []]])[0][:18], 'Stopped this run: ', 'the row says it stopped')
 
 
+def test_merge_queue():
+    print('B1156: a tried task that finished and waits in the merge queue says so, with its place and gate')
+    import time
+    st = {'tried': ['T3'], 'merging': [], 'merge_queue': {'gates': 2, 'entries': [
+        {'id': 'T2', 'state': 'passed'}, {'id': 'T3', 'state': 'testing', 'since': time.time() - 900}]}}
+    out = T.status_block(st, P.lines(state.C.todo))
+    has(out, r'T3: in the merge queue \(#2: Gate running 15 min\)', 'status: in the merge queue, place and gate')
+    check('no reason was recorded' not in out, 'status: not stopped with no reason', out)
+    st['merge_queue']['entries'] = [{'id': 'T1', 'state': 'passed'}]
+    st['merging'] = ['T3']
+    has(T.status_block(st, P.lines(state.C.todo)), r'T3: in the merge queue', 'status: merging without a queue')
+    snap = {'merge_queue': {'gates': 2, 'running': 1, 'rows': [
+        {'id': 'T2', 'place': 1, 'state': 'passed', 'words': 'Passed, waits for the one ahead'},
+        {'id': 'T3', 'place': 2, 'state': 'testing', 'words': 'Gate running 15 min'}]}}
+    eq(logic_js([['mqWords', snap, 'T3'], ['mqWords', snap, 'T2'], ['mqWords', snap, 'T9']]),
+       ['Merge queue #2 · gate running 15 min', 'Merge queue #1 · passed, waits for the one ahead', ''], 'page words')
+
+
 def test_retry():
     print('plan retry notes the task, which puts it back in the pool of the same run')
     tried, closed = {'T1'}, set()
@@ -120,7 +138,7 @@ def main() -> int:
     git(repo, 'commit', '-qm', 'start')
     os.environ['AGENT_RUNNER_REPO'] = str(repo)
     state.init(repo)
-    return report([test_words, test_row_and_button, test_retry])
+    return report([test_words, test_row_and_button, test_merge_queue, test_retry])
 
 
 if __name__ == '__main__':

@@ -164,11 +164,28 @@ def lines(tids, events: list[dict] | None = None) -> list[str]:
     return out
 
 
+def queue_words(st: dict, tids) -> dict[str, str]:
+    """B1156: {task: 'in the merge queue (#N: its gate state)'} for those of `tids` that finished and wait in the
+    merge queue (or merge now), which are not stopped."""
+    from agent_runner.ui_model_mqueue import merge_queue_rows
+    rows = {r['id']: r for r in merge_queue_rows(st)['rows']}
+    merging = {str(t) for t in st.get('merging') or ()}
+    out = {}
+    for t in tids:
+        if t in rows:
+            out[t] = f"in the merge queue (#{rows[t]['place']}: {rows[t]['words']})"
+        elif t in merging:
+            out[t] = 'in the merge queue'
+    return out
+
+
 def status_block(st: dict, todo_lines: list[str]) -> str:
     """The `status` lines for tasks tried this run that are still open ('' when none)."""
     from agent_runner import plan as P
     try:
         tried = {str(t) for t in st.get('tried') or ()} & set(P.open_ids(todo_lines))
-        return 'tried this run, still open:\n' + '\n'.join(lines(tried)) if tried else ''
+        queued = queue_words(st, tried)  # B1156: finished and in the merge queue, not stopped
+        out = [f'  {t}: {queued[t]}' for t in sorted(queued)] + lines(tried - set(queued))
+        return 'tried this run, still open:\n' + '\n'.join(out) if tried else ''
     except Exception as e:  # never let this hint break the rest of `status`
         return f'tried this run: could not read why ({e})'
