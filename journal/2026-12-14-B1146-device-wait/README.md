@@ -25,3 +25,5 @@ After: all checks passed (three tasks leave Needs you, all reopen once the fake 
 ## Not verified
 - Tasks already blocked under Needs you before this lands (B637, T140, F574 in iFizBox) are not converted; a person
   answers those once, or they are reblocked. Not checked on iFizBox's real runner (other machine/project).
+
+Second attempt: the first (wip/B1146) failed only on a merge conflict in plan/CHANGELOG; cherry-picked its code commit onto fresh main cleanly, suites test_device_wait and test_done pass.
