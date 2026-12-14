@@ -177,3 +177,60 @@ def command(a, x) -> int:
     ids = parse(a.rest[1])
     set_waits(x.c, a.id, ids, x.todo, x.done)
     return x.say(f'{a.id} waits for {", ".join(ids)}' if ids else f'{a.id} waits for nothing')
+
+
+# --- B1145: tasks blocked on the same ask are one Needs you item; one answer settles them all -----------------------
+
+SAME_LABELS = ('BLOCKED', 'CONFIRM')  # a DECIDE is a choice each task makes for itself
+
+
+def ask_key(label: str, what: str) -> tuple | None:
+    """What a BLOCKED or CONFIRM asks, wording normalised (case, punctuation, filler words, the reason after ';'):
+    two asks with the same key ask the person the same thing. None for any other label or a too short ask."""
+    from agent_runner.outcome_fold import _cause_words
+    if label not in SAME_LABELS:
+        return None
+    words = _cause_words({'what': what or ''})
+    return (label, tuple(words)) if len(words) >= 2 else None
+
+
+def fold_same(items: list) -> tuple[list, dict[str, int]]:
+    """`items` (asks tuples: label, id, concept, what, …) with each one asking the same as an earlier one left out,
+    and how many tasks each kept item stands for (only those over 1)."""
+    out, first, count = [], {}, {}
+    for it in items:
+        k = ask_key(it[0], it[3])
+        if k is not None and k in first:
+            count[first[k]] = count.get(first[k], 1) + 1
+            continue
+        if k is not None:
+            first[k] = it[1]
+        out.append(it)
+    return out, count
+
+
+def same_ids(tid: str, todo=None) -> list[str]:
+    """`tid` and every other task whose open ask (shelved too) is the same as `tid`'s, in plan order; [tid] alone
+    when it asks nothing others ask."""
+    items = P.asks(todo, all=True)
+    mine = next((a for a in items if tid in (a[1], a[2])), None)
+    k = mine and ask_key(mine[0], mine[3])
+    if k is None:
+        return [tid]
+    return [tid] + [a[1] for a in items if a[1] != mine[1] and ask_key(a[0], a[3]) == k]
+
+
+def settle_same(tid: str, settle, todo=None) -> str:
+    """Run `settle(id)` (confirm, change, shelve) on `tid` and every task asking the same; what each said, joined."""
+    ids = same_ids(tid, todo)
+    said = [settle(t) for t in ids]
+    return '\n'.join(str(s) for s in said if s)
+
+
+def same_as_why(tid: str, why: str, todo=None) -> str:
+    """`done --blocked WHY --same-as ID`: the block line ID asks (its label and words), so this task joins ID's
+    Needs you item; `why` as given when ID asks nothing a block can share."""
+    for a in P.asks(todo, all=True):
+        if tid in (a[1], a[2]) and a[0] in SAME_LABELS:
+            return f'{a[0]}: {a[3]}'
+    return why

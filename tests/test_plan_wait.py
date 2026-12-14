@@ -211,6 +211,26 @@ def test_shown_and_sent():
     eq(r.returncode, 2, 'the flag stands alone')
 
 
+def test_same_ask():
+    print('B1145: tasks blocked on the same ask are one Needs you line, and one answer settles them all')
+    fresh()
+    for t in ('T2', 'T4', 'T7'):
+        P.block(t, 'BLOCKED: Log in to Discord Phoenix on this computer; the bot token expired', after=[])
+    P.block('T8', 'BLOCKED: Unlock the phone; it is locked', after=[])
+    lines = P.needs_lines(P.asks(state.C.todo))
+    disc = [x for x in lines if 'Discord' in x]
+    eq(len(disc), 1, f'one Discord line: {lines}')
+    has(disc[0] if disc else '', r'\(3 tasks\)', 'with its count')
+    check(any('Unlock the phone' in x and 'tasks)' not in x for x in lines), f'the other ask is its own line: {lines}')
+    first = disc[0].split(' - ')[0] if disc else 'T2'
+    W.settle_same(first, lambda t: P.confirm(t, 'logged in'))
+    for t in ('T2', 'T4', 'T7'):
+        check(line(t).startswith('- [ ]'), f'{t} reopened: {line(t)}')
+    check(line('T8').startswith('- [~]'), 'T8 stays blocked')
+    P.block('T1', W.same_as_why('T8', 'BLOCKED: other words'), after=[])
+    eq(W.same_ids('T8'), ['T8', 'T1'], '--same-as joins the item')
+
+
 def main() -> int:
     tmp = Path(tempfile.mkdtemp())
     os.environ['AGENT_RUNNER_DEVICES'] = str(tmp / 'devices')
@@ -224,7 +244,7 @@ def main() -> int:
     git(repo, 'commit', '-qm', 'start')
     os.environ['AGENT_RUNNER_REPO'] = str(repo)
     state.init(repo)
-    return report([test_refused, test_circles, test_started, test_replace, test_clear, test_blocked, test_shown_and_sent])
+    return report([test_refused, test_circles, test_started, test_replace, test_clear, test_blocked, test_shown_and_sent, test_same_ask])
 
 
 if __name__ == '__main__':
