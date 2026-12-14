@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: checked B1129's chat question cards on chat c254; the K54 card is still hidden (B1150) (T126)
 - Fixed: [run] retries runs every leftover retry before asking, and the retry brief names saved work on wip/<ID> (B1117)
 - Fixed: a control chat answer ending on several questions shows a Needs you card for each (B1129)
 - Fixed: a test failing on main no longer parks every merge; one critical fix is filed on main, a push sent, and the merges wait for it (F790)
