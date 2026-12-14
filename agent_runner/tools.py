@@ -219,7 +219,9 @@ def own_journal(f: Path, journal: Path | None, task: str) -> bool:
     if not task or not _within(f, journal) or f == journal:
         return False
     top = f.relative_to(journal).parts[0]
-    return top == task or re.fullmatch(rf'\d{{4}}-\d{{2}}-\d{{2}}-{re.escape(task)}(-.*)?', top) is not None
+    # B1127: `task` may list a combined session's tasks, comma-separated: each one's folder is its own
+    return any(top == t or re.fullmatch(rf'\d{{4}}-\d{{2}}-\d{{2}}-{re.escape(t)}(-.*)?', top) is not None
+               for t in task.split(',') if t)
 
 
 def fence(tool: str, tool_input: dict, cwd: str | Path, worktree: str | Path | None, root: str | Path,
@@ -289,6 +291,8 @@ def fence_hook(argv: list[str]) -> int:
                     from agent_runner.config import cfg
                     journal = cfg(argv[0]).journal
                     task = os.environ.get('AGENT_RUNNER_TASK') or task_here(wt or ev.get('cwd'))
+                    if task and (mates := os.environ.get('AGENT_RUNNER_TASKS')):  # B1127: a combined session's
+                        task = ','.join([task, *mates.split(',')])
                 except (Exception, SystemExit):
                     journal = None
             why = fence(ev.get('tool_name', ''), ev.get('tool_input') or {}, ev.get('cwd') or os.getcwd(),
