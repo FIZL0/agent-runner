@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: merge health no longer leaves its BLOCKED mark uncommitted in the main checkout, which held every merge (B1157)
 - Fixed: Work's Running card showed merge-queue tasks as a bare 1, 2 instead of their place and gate state (T143)
 - Fixed: tasks in the merge queue show their place and gate state on Running now and in status, not 'Finishing up' or 'stopped this run' (B1156)
 - Fixed: status's Needs you shows tasks blocked on the same ask as one line with a count (T128)
