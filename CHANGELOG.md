@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: demo --remove no longer refuses a demo a run has used: it takes the run's gate and repair worktrees away too (B1155)
 - Changed: checked B1127's journal fence on agent-lab's plan clone (no code change) (T136)
 - Changed: checked the page's mode offer (Normal beside the others) in a browser (T137)
 - Fixed: checked the merge health report publishes (run page copy here) (T138)

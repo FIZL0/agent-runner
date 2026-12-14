@@ -177,7 +177,8 @@ def remove(path: str | Path | None = None) -> tuple[Path, list[Path]]:
     for w in (w.resolve() for w in worktrees):
         if w == root or not w.is_dir():
             continue
-        if not (home and w.parent == home and RUN_WORKTREE.fullmatch(w.name)):  # a take's, or the person's: work
+        if not (home and (w.parent == home and RUN_WORKTREE.fullmatch(w.name) or w == home / 'repair'
+                          or w.parent == home / 'gates' and re.fullmatch(r'gate\d+', w.name))):  # a take's: work
             raise DemoError(f'{w} is a worktree of {root} that is not a run\'s own: remove it first')
         own.append(w)
     if Path.cwd().is_relative_to(root):
@@ -186,6 +187,9 @@ def remove(path: str | Path | None = None) -> tuple[Path, list[Path]]:
     try:
         for w in own:
             _rmtree(w)
+        gates = home / 'gates' if home else None
+        if gates and gates.is_dir() and not any(gates.iterdir()):  # the gates' own folder, emptied above
+            gates.rmdir()
         if home and home.is_dir() and home.name == root.name:  # another name: AGENT_RUNNER_HOME, shared
             if not {f.name for f in home.iterdir()} - {'tmp'}:  # tmp: the run's own (slots.py)
                 _rmtree(home)
