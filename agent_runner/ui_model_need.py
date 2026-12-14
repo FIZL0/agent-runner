@@ -531,3 +531,32 @@ def options_page(url: str, frame: str = '') -> bool:
     """B1041: whether link `url` is a published options page (a claude.ai artifact, the run page's /concept/<ID>,
     or one with a local copy: `frame`); a GitHub or any other plain web link is not."""
     return bool(frame) or bool(url and OPTIONS_PAGE.search(url.strip()))
+
+
+# --- F793: Needs you items with the same cause are one card; its answer reopens the folded ones too ----------------
+
+_needs_rows_unfolded = needs_rows
+
+
+def needs_rows(waiting, now: dt.datetime) -> tuple[list[dict], list[dict]]:  # noqa: F811
+    from agent_runner import outcome_triage
+    needs, concepts = _needs_rows_unfolded(waiting, now)
+    return outcome_triage.fold_same_cause(needs), concepts
+
+
+_answer_unfolded = answer
+
+
+def answer(tid: str, text: str, button: bool = False, note: str = '', keys=None) -> dict:  # noqa: F811
+    from agent_runner import outcome_triage
+    out = _answer_unfolded(tid, text, button, note, keys)
+    if out.get('ok'):
+        for other in outcome_triage.folded.pop(tid, []):
+            try:
+                _answer_unfolded(other, text, button, note, keys)
+            except Exception:  # noqa: BLE001 - the folded one shows again as its own card
+                pass
+    return out
+
+
+ACTIONS['answer'] = answer

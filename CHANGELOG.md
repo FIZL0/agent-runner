@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Needs you items that wait on the same cause are folded into one card, and its answer reopens them all (F793)
+- Changed: an outcome whose only item is something left behind is a run-log line, not a Needs you card (F791)
 - Changed: T124 live check of the research rule waits for the next research task (none yet) (T124)
 - Changed: T123 checked the F783 research rule again; no research task has run since it, so nothing to check yet (T123)
 - Changed: closed the repeated F783 live check; the next research task is the check (T122)
