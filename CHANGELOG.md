@@ -7,6 +7,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: demo --remove no longer refuses a demo a run has used: it takes the run's gate and repair worktrees away too (B1155)
 - Fixed: Retry on a task parked twice starts it again instead of blocking it on a person at once (B1153)
 - Fixed: a task stopped by failing Python unittest tests is shown as stopped at tests, with 'fix the failing tests' as next step (B1154)
+- Changed: the Try these by hand list was triaged from 14 to 10 checks (T141)
 - Changed: checked B1127's journal fence on agent-lab's plan clone (no code change) (T136)
 - Changed: checked the page's mode offer (Normal beside the others) in a browser (T137)
 - Fixed: checked the merge health report publishes (run page copy here) (T138)
