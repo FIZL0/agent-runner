@@ -305,6 +305,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'run.prompt_extra': ('rules', 'Added to the prompt', 'A paragraph every task gets. Empty: nothing is added.'),
     'run.voice': ('rules', 'Wording file', 'Your rules for how sessions word things. Empty: the one in your home folder.'),
     'plan.glossary': ('rules', 'Glossary', "The project's words, named in every brief. Off: none."),
+    'plan.setup_doc': ('rules', 'Setup doc', 'Where a task records an edit it made outside the repo, as a general recipe. Moved: done looks there.'),
     'plan.lookup': ('rules', 'Files to look things up in', 'More files the plan tool searches for a heading. Empty: only its own files.'),
     'plan.kinds': ('rules', 'Kinds of task', 'What each id letter means. Empty: the built-in list.'),
     'models.providers': ('rules', 'Model providers', 'Other services a model can come from. A key is never kept here, only its variable name.'),
