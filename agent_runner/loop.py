@@ -38,6 +38,7 @@ from agent_runner.slots import (adopt, backend, DISK_AT, DISK_SAID, du, free_bra
 from agent_runner import slot_prep  # noqa: E402  (F500)
 from agent_runner import stall_act  # noqa: E402  (B907)
 from agent_runner import pause_hold  # noqa: E402  (B1001)
+from agent_runner import merge_run  # noqa: E402  (F767f)
 from agent_runner.slots import worktree  # noqa: E402  (F500)
 from agent_runner.teardown import close_page, end_own, PAGE, RUN_LOCK, wait_last_run
 from agent_runner.watch import (_account, known_usage, api_down, auto_upgrade, code_start, context_over, cut_off, drop_session_tmp,
@@ -275,6 +276,7 @@ def write_state(running: dict, held=()) -> None:
                                    'resets': resets, 'force_ids': sorted(cap_hold.FORCE_IDS),  # F468
                                    'spend': {n: SPENT[n] for n in work if n in SPENT},  # F103
                                    'tried': sorted(TRIED[0]),  # B968
+                                   'merge_queue': merge_run.run_state(),  # F767f
                                    'idle': IDLE[0], 'paused': PAUSED[0], 'paused_since': pause_hold.paused_since(),
                                    'alone': pause_hold.ALONE[0], 'stopping': stopping(),
                                    'forced': FORCED[0], 'power': POWER, 'suspend_failed': SUSPEND_FAILED[0], 'version': run_version(), 'latest': LATEST_SAID[0],  # F635

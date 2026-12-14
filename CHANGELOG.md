@@ -11,6 +11,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: a blocked task can wait on host:NAME and reopens by itself once that machine answers ssh (F792)
 - Fixed: tasks blocked on the same ask are one Needs you line with a count, and one answer settles them all (done --blocked --same-as ID joins one) (B1145)
 - Fixed: a long command in a Needs you step wraps instead of being cut off (F796)
+- Fixed: the merge queue view from F767f now actually ships on status and the run page (B1132)
 - Changed: the Needs-you fold code moved out of outcome_triage into its own file (C106)
 - Added: Needs you items that wait on the same cause are folded into one card, and its answer reopens them all (F793)
 - Changed: an outcome whose only item is something left behind is a run-log line, not a Needs you card (F791)
