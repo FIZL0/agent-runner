@@ -123,7 +123,7 @@ const env = {S: {snap: {needs, controls: JSON.parse(process.argv[4])}, f: {}, sh
   render: () => env.sheetDraw(), outbox: (n, a, o) => { sent.push([n, a]); env.S.snap.needs = env.S.snap.needs.filter(x => x.id !== o.need); env.sheetDraw() }};
 const known = new Proxy(env, {has: () => true, get: (t, k) => k === Symbol.unscopables ? undefined : k in t ? t[k] : k in globalThis ? globalThis[k] : () => ''});
 env.env = env;
-new Function('known', 'env', 'with (known) {' + logic + 'env.E=E_;' + line('const controlOf=') + line('const ctlBusy=') + slice('const actBtns=', 'const actSure=') + slice('function needBtns(', '/* F85: a task') + slice('function conceptQuestionHTML(', '/* F83') + 'env.needOf=needOf;' + slice('function md(', '\nconst taskChip=') + line('const taskIds=')
+new Function('known', 'env', 'with (known) {' + logic + 'env.E=E_;' + line('const controlOf=') + line('const ctlBusy=') + line('const reviewRows=') + line('const needAt=') + slice('const actBtns=', 'const actSure=') + slice('function needBtns(', '/* F85: a task') + slice('function conceptQuestionHTML(', '/* F83') + 'env.needOf=needOf;' + slice('function md(', '\nconst taskChip=') + line('const taskIds=')
   + line('SHEETS.need=') + line('function openSheet(') + slice('function sheetOpener(', 'function sheetDraw(') + slice('function sheetDraw(', '/* --- F97') + 'env.sheetDraw=sheetDraw;env.card0=needCard;env.closeSheet=closeSheet;'
   + slice("document.addEventListener('click',async e=>{", "document.addEventListener('submit'")
   + slice("document.addEventListener('keydown',e=>{\n", "document.addEventListener('input',") + '}')(known, env);
