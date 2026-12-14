@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: landing commits plan files left uncommitted in the main checkout, and other edits that hold a merge send one notify per stall (F800)
 - Fixed: Work's Running card showed merge-queue tasks as a bare 1, 2 instead of their place and gate state (T143)
 - Fixed: tasks in the merge queue show their place and gate state on Running now and in status, not 'Finishing up' or 'stopped this run' (B1156)
 - Fixed: status's Needs you shows tasks blocked on the same ask as one line with a count (T128)
