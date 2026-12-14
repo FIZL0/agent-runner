@@ -310,12 +310,12 @@ def tries(tid: str, branch: str) -> str | None:
     """`merge.merge` through the run's merge queue: no MERGE turn, no batch. A conflict is fixed first, outside any
     lock (`fix_ahead`); then the queue gates it on its stack and lands it in queue order, and it is recorded."""
     import sys
-    from agent_runner import merge as M
+    from agent_runner import merge as M, merge_fixable as MF
     if M.research_task(tid) and tid not in M.LANDED and tid not in M.WAITING and not M.research_code(tid, branch):
         M.drop_strays(tid, branch)
     if tid not in M.LANDED:
         if why := M.fix_ahead(tid, branch):
-            return why
+            return MF.conflict_redo(tid, why)  # B1126: a first conflict starts again fresh, nobody asked
         if why := M.research_held(tid, branch):  # F36: findings only
             M.forget(tid)
             return why
@@ -391,7 +391,8 @@ def _repair_in(q: QueueRun, tid: str, branch: str) -> str:
     git('checkout', '-q', '-f', '--detach', branch, cwd=d)
     if git('merge', '-q', '--no-edit', '-m', f'{tid}: merge into {branch}', M.fixed(tid), cwd=d).returncode:
         git('merge', '--abort', cwd=d)
-        q.give_up(tid, q.why.get(tid, 'it conflicts with ' + branch))
+        from agent_runner import merge_fixable as MF  # B1126: a first conflict starts again fresh, nobody asked
+        q.give_up(tid, MF.conflict_redo(tid, q.why.get(tid, 'it conflicts with ' + branch)))
         return ''
     out = q.out.pop(tid, '')
     if out and (fix := red_queue.check(tid, branch, d, out)):  # F790: the shared branch fails it on its own

@@ -2606,7 +2606,7 @@ def test_conflicts(repo: Path, tmp: Path):
     has((tmp / 'fix-prompt.txt').read_text(), r'run `make quick` \(a build, not the tests\)',
         'with [run] build, the fix session builds before it commits')
     eq((repo / 'a.py').read_text(), '# T3 version\n', 'and its resolution landed on main')
-    has(led, r'T6: not merged, parked as wip/T6 — the fix session aborted', 'T6: the fix session gave up, and the ledger says so')
+    has(led, r'T6: not merged, parked as wip/T6 — (it conflicts .*?starts again fresh on it: )?the fix session aborted', 'T6: the fix session gave up, and the ledger says so')
     eq((repo / 'c.py').read_text(), '# main version of c.py\n', 'main is as it was')
     check(git(repo, 'branch', '--list', 'wip/T6') != '' and git(repo, 'branch', '--list', 'task/T6') == '',
           'T6 is parked as wip/T6, so the task can start again')
