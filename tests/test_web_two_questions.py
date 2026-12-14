@@ -44,6 +44,16 @@ DRIVER = r"""<script>
     const cards = [...document.querySelectorAll('[data-k^="chatneed:"]')];
     out.cards = cards.map(c => ({q: c.querySelector('b').textContent, btns: [...c.querySelectorAll('[data-cnpick]')].map(b => b.textContent)}));
     out.side = document.getElementById('app').scrollWidth <= document.getElementById('app').clientWidth;
+    // B1151: words typed in the second card stay in that card
+    const box = i => document.querySelectorAll('[data-k^="chatneed:"]')[i].querySelector('input');
+    box(1).value = 'only the second'; box(1).dispatchEvent(new Event('input', {bubbles: true}));
+    render(true); await wait(100);
+    out.boxes = [box(0).value, box(1).value];
+    box(1).value = ''; box(1).dispatchEvent(new Event('input', {bubbles: true}));
+    // B1151: a pick on each card; both wait out their Undo
+    document.querySelectorAll('[data-k^="chatneed:"]')[0].querySelector('[data-cnpick]').click(); await wait(50);
+    document.querySelectorAll('[data-k^="chatneed:"]')[1].querySelector('[data-cnpick]').click(); await wait(50);
+    out.held = [...document.querySelectorAll('[data-k^="chatneed:"]')].map(c => c.dataset.v);
   } catch (e) { out.error = String(e.stack || e) }
   if (SHOT) return;
   const pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = JSON.stringify(out); document.body.appendChild(pre);
@@ -75,6 +85,8 @@ def test_two_cards(tmp: Path) -> None:
     check('error' not in o, 'to its end', o.get('error'))
     eq([c['q'] for c in o.get('cards', [])], [ONE, TWO], "two cards under Home's Needs you, in order")
     eq([len(c['btns']) for c in o.get('cards', [])], [2, 2], 'each card has its own two options')
+    eq(o.get('boxes'), ['', 'only the second'], "words typed in the second card's box stay out of the first's")
+    eq(o.get('held'), ['held', 'held'], 'a pick on each card: both wait out their Undo')
     check(o.get('side'), 'nothing sideways at phone width')
 
 
