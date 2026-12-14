@@ -23,6 +23,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: Review tab checked again with fresh screenshots at phone and desk width (T134)
 - Changed: ran the leftover live run-page checks; Tools page headless load failure filed as B1152 (T135)
 - Fixed: checked live that Retry on the run page restarts a task that failed its gate, with the reason in its brief (T130)
+- Fixed: the Tools page no longer says it could not reach the run page when its first read is dropped while the page starts (headless browsers) (B1152)
 - Changed: the merge queue rows moved to ui_model_mqueue.py (C107)
 - Fixed: a merge's first conflict starts the task again fresh on main instead of counting toward asking a person (B1126)
 - Fixed: checked B1129's chat question cards on chat c254; the K54 card is still hidden (B1150) (T126)
