@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a skipped check that needs a resource the project rules forbid goes on the by-hand list, not a follow-up task (B1143)
 - Added: three or more by-hand checks waiting on one missing machine (a VM, a test host) file one setup task instead of listing each (F798)
 - Fixed: [run] retries runs every leftover retry before asking, and the retry brief names saved work on wip/<ID> (B1117)
 - Changed: lanes checked live on the Claude subscription (a lane task ran through an agent session and landed on its lane) (T112)
