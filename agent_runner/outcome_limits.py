@@ -55,3 +55,32 @@ def rollup(c, r: dict, tools: dict | None, add, skip=lambda ch: False) -> dict:
             if not v['checks']:
                 del r['items'][tid]
     return r
+
+
+# --- B1143: a check that needs a resource the project's rules forbid goes straight to the by-hand list ---
+FORBID = re.compile(r'\b(?:never|do not|don\'t)\s+(?:start|run|boot|use|launch|touch|spin up|open)\s+(?:up\s+)?'
+                    r'(?:the\s+|a\s+|an\s+)?`?([A-Za-z][\w.-]*)`?', re.I)
+NOT_NAMES = {'it', 'them', 'this', 'that', 'any', 'anything', 'more', 'another', 'tests', 'the', 'one', 'two',
+             'all', 'out', 'and', 'your', 'its', 'other', 'test', 'command', 'commands', 'script', 'scripts'}
+
+
+def forbidden(c) -> list[str]:
+    """B1143: the resources the project's rules file says never to start or use ('never start windows-vm')."""
+    try:
+        from agent_runner.guide import rules_file
+        f = rules_file(c)
+    except (AttributeError, KeyError, TypeError, OSError):
+        root = getattr(c, 'root', None)
+        f = next((root / n for n in ('AGENTS.md', 'CLAUDE.md') if root and (root / n).is_file()), None)
+    try:
+        text = f.read_text(encoding='utf-8') if f else ''
+    except OSError:
+        text = ''
+    return list(dict.fromkeys(n.rstrip('.').lower() for n in FORBID.findall(text)
+                              if len(n.rstrip('.')) >= 3 and n.rstrip('.').lower() not in NOT_NAMES))
+
+
+def names_forbidden(check: str, names) -> str:
+    """B1143: the forbidden resource `check` names; '' when none."""
+    low = (check or '').lower()
+    return next((n for n in names if re.search(rf'(?<![\w-]){re.escape(n)}(?![\w-])', low)), '')

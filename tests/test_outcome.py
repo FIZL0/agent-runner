@@ -56,5 +56,30 @@ def test_rollup():
             outcome_triage._plan_add = old
 
 
+def test_forbidden_by_hand():
+    """B1143: a skipped check that needs a resource the project's rules forbid goes on the by-hand list only."""
+    from agent_runner import outcome_triage
+    with tempfile.TemporaryDirectory() as t:
+        c = Conf(Path(t))
+        c.root = Path(t)
+        c.run = {'rules': '', 'tools': {'windows-vm': {'label': 'Windows VM'}}}
+        (c.root / 'AGENTS.md').write_text('# rules\n- Never start windows-vm: it takes the whole machine.\n', encoding='utf-8')
+        c.done.write_text('# Done\n- [x] **T38** Apollo checks\n- [x] **T39** more\n', encoding='utf-8')
+        c.todo.write_text('# TODO\n- [ ] **T40** the rest\n', encoding='utf-8')
+        added, old, olddir = [], outcome_triage._plan_add, option_tasks._dir
+        outcome_triage._plan_add = lambda argv: (added.append(argv), f'T{90 + len(added)}')[1]
+        option_tasks._dir = lambda root=None: c.notes('option-tasks', 'x').parent
+        try:
+            outcome.on_done(c, 'T38', 'T38 x', outcome.from_flags('partial', ['Apollo stream in windows-vm'], ['runner'],
+                                                                   filed='T40'))
+            check('windows-vm' not in c.todo.read_text(encoding='utf-8'), 'not moved onto the follow-up')
+            outcome.on_done(c, 'T39', 'T39 x', outcome.from_flags('fixed', ['pair a pad on windows-vm'], ['person']))
+            eq(added, [], 'no task filed for the banned VM')
+            eq(sorted(r[2] for r in outcome.by_hand(c, {'T38', 'T39'})),
+               ['Apollo stream in windows-vm', 'pair a pad on windows-vm'], 'both on the by-hand list')
+        finally:
+            outcome_triage._plan_add, option_tasks._dir = old, olddir
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_whole_title, test_rollup]))
+    sys.exit(report([test_whole_title, test_rollup, test_forbidden_by_hand]))

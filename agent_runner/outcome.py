@@ -239,7 +239,8 @@ def keep_by_hand(c, tid: str, checks: list[str], title: str = '') -> None:
         return
     r.setdefault('items', {})[tid] = {'title': title or tid, 'checks': list(checks), 'at': time.time()}
     from agent_runner import outcome_limits, outcome_triage
-    r = outcome_limits.rollup(c, r, _tools(c), lambda argv: outcome_triage._add(c, argv))  # F798
+    r = outcome_limits.rollup(c, r, _tools(c), lambda argv: outcome_triage._add(c, argv),  # F798
+                              skip=lambda ch, b=outcome_limits.forbidden(c): bool(outcome_limits.names_forbidden(ch, b)))
     _file(c, HAND).write_text(json.dumps(r), encoding='utf-8')
 
 
@@ -252,10 +253,11 @@ def _same(check: str) -> str:
 def by_tool(c, tid: str, title: str, checks: list[str]) -> list[str]:
     """F794: a by-hand check a configured shared tool ([run.tools]) can run is queued as a check task for an agent on
     that tool; the checks left are returned."""
-    from agent_runner import outcome_triage
+    from agent_runner import outcome_limits, outcome_triage
     tools, left = _tools(c), []
+    banned = outcome_limits.forbidden(c)  # B1143
     for ch in checks:
-        tool = tool_for(ch, tools)
+        tool = '' if outcome_limits.names_forbidden(ch, banned) else tool_for(ch, tools)
         if tool and not re.search(r'\btried\b', ch, re.I) and outcome_triage._add(
                 c, ['T', f'Run the check {tid} ({outcome_triage.plain(title or tid)}) left by hand on {tool}: {ch}. '
                          f'Check: {ch}, on {tool}', '--after', tid, '--pri', 'low']):
@@ -623,8 +625,14 @@ def route_runner_checks(c, tid: str, o: dict) -> tuple[dict, list[str]]:
     that is CI on GitHub is left to [run] ci_watch after the merge; a check that needs later work goes onto the
     follow-up this `done` files (--filed: noted on the first, else written into --next). Only the rest asks."""
     o, said, left = dict(o), [], []
+    from agent_runner import outcome_limits
+    banned = outcome_limits.forbidden(c)  # B1143
     filed = list(o.get('filed') or [])
     for ch in o.get('checks') or []:
+        if res := outcome_limits.names_forbidden(ch, banned):
+            o['by_hand'] = [*(o.get('by_hand') or []), ch]
+            said.append(f'by hand, as the project rules forbid {res}: {ch}')
+            continue
         if CI.search(ch):
             said.append(f'left to CI after the merge: {ch}')
             continue
