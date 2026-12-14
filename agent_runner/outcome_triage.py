@@ -76,22 +76,24 @@ def settle(c, tid: str, o: dict, title: str = '') -> dict:
     o = dict(o)
     title = plain(title or o.get('asked') or tid)
     filed = list(o.get('filed') or [])
-    runner = list(o.get('checks') or [])  # by-hand checks are on the list already (`on_done`): `settle_hand`
-    left = []
+    runner, hand = list(o.get('checks') or []), []  # by-hand checks are on the list already (`on_done`): `settle_hand`
+    left, again = [], outcome.is_follow_up(c, tid)  # B1142: a follow-up's skip goes by hand, no third task
     for ch in runner:
+        if again:
+            hand.append(ch)
+            continue
         got = _add(c, ['T', f'Run the check {tid} ({title}) skipped: {ch}. Check: {ch}', '--after', tid, *_files(o),
                     '--pri', 'low'])
         (filed.append(got) if got else left.append(ch))
     o['checks'] = left
     if o.get('result') == 'check skipped' and not left:
         o['result'] = 'fixed'  # every skipped check is queued: it worked, nothing to decide
-    hand = []
     if o.get('result') == outcome.NOT_REPRODUCED:
         hand.append('Try it again and see that the bug is gone: it was never seen on the build')
         o['result'] = 'fixed'
     if o.get('result') in ('partial', 'not possible') and not outcome.follow_ups(c, tid, filed):
         idea = o.get('next') or o.get('idea') or ''
-        if idea:
+        if idea and not again:
             kind = (re.match(r'[A-Z]+', tid) or [''])[0]
             got = _add(c, [kind if kind in ('B', 'F', 'C', 'T', 'D') else 'F', outcome.next_try(title, tid) + idea,
                         '--after', tid, *_files(o)])
@@ -123,7 +125,7 @@ def settle_hand(c, done: set) -> None:
             continue
         keep = []
         for ch in v.get('checks') or []:
-            if machine_checkable(ch) and _add(c, ['T', f'Run the check {t} ({plain(v.get("title") or t)}) skipped: {ch}. '
+            if machine_checkable(ch) and not outcome.is_follow_up(c, t) and _add(c, ['T', f'Run the check {t} ({plain(v.get("title") or t)}) skipped: {ch}. '
                                                f'Check: {ch}', '--after', t, '--pri', 'low']):
                 continue
             keep.append(plain(ch))

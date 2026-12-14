@@ -755,3 +755,19 @@ def history_only(c, tid: str, o: dict) -> str:
 from agent_runner.outcome_release import (  # noqa: E402,F401 - C101: moved, re-exported
     RELEASE_EVERY, RELEASE_WAIT, _RELEASE_CHECK, _gh, _pending_file, _ts, check_releases, gh_release, is_release,
     pend_release, release_fix_text, release_tick, split_release_checks)
+
+
+# --- B1142: a skipped check gets one follow-up at most ---
+FOLLOW_UP = re.compile(r'\*\*\s*(Run the checks? [A-Z]+\d+\w*\b.*?skipped|Next try at )')
+
+
+def is_follow_up(c, tid: str) -> bool:
+    """True when `tid` is itself a Run the check / Next try task: what it skips again goes by hand, not into a third."""
+    for p in (getattr(c, 'done', None), getattr(c, 'todo', None)):
+        try:
+            for line in Path(p).read_text(encoding='utf-8').splitlines():
+                if (m := P.ITEM.match(line)) and m.group(3).rstrip('.') == tid:
+                    return bool(FOLLOW_UP.search(line[m.end(3):] if m.end(3) <= len(line) else line))
+        except (OSError, TypeError):
+            continue
+    return False

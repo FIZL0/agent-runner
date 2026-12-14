@@ -42,5 +42,30 @@ def test_runner_checks_routed():
             option_tasks._dir = old
 
 
+def test_follow_up_skips_again():
+    """B1142: a Run the check task that skips the same check again files no further task: it goes by hand."""
+    from agent_runner import outcome_triage
+    with tempfile.TemporaryDirectory() as t:
+        c = Conf(Path(t))
+        c.done.write_text('# Done\n- [x] **F23** a\n- [x] **T24** Run the check F23 (a) skipped: the page look. '
+                          'Check: the page look\n', encoding='utf-8')
+        c.todo.write_text('# TODO\n', encoding='utf-8')
+        old = option_tasks._dir, outcome_triage._plan_add
+        added = []
+        option_tasks._dir = lambda root=None: c.notes('option-tasks', 'x').parent
+        outcome_triage._plan_add = lambda argv: added.append(argv) or f'T{100 + len(added)}'
+        try:
+            o = outcome.from_flags('check skipped', ['the page look'], ['runner'])
+            outcome_triage.settle(c, 'F23', o)
+            eq(len(added), 1, 'the first skip files one Run the check task')
+            r = outcome_triage.settle(c, 'T24', o)
+            eq(len(added), 1, 'the follow-up skipping again files no further task')
+            hand = (outcome._read(c, outcome.HAND).get('items') or {}).get('T24', {}).get('checks') or []
+            has(' '.join(hand), 'the page look', 'the check is on the by-hand list')
+            eq(r['checks'], [], 'nothing left to ask')
+        finally:
+            option_tasks._dir, outcome_triage._plan_add = old
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_next_try_once, test_runner_checks_routed]))
+    sys.exit(report([test_next_try_once, test_runner_checks_routed, test_follow_up_skips_again]))
