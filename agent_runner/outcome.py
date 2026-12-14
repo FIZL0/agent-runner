@@ -232,8 +232,34 @@ def keep_by_hand(c, tid: str, checks: list[str], title: str = '') -> None:
     if not checks:
         return
     r = _read(c, HAND) or {'items': {}, 'shelved': False}
+    checks = by_tool(c, tid, title, checks)
+    seen = {_same(ch) for t, v in (r.get('items') or {}).items() if t != tid for ch in v.get('checks') or []}
+    checks = [ch for ch in dict.fromkeys(checks) if _same(ch) not in seen and not seen.add(_same(ch))]
+    if not checks:
+        return
     r.setdefault('items', {})[tid] = {'title': title or tid, 'checks': list(checks), 'at': time.time()}
     _file(c, HAND).write_text(json.dumps(r), encoding='utf-8')
+
+
+def _same(check: str) -> str:
+    """F794: a check's words for spotting a duplicate: plain, lower case, no punctuation."""
+    from agent_runner.outcome_triage import plain
+    return ' '.join(re.findall(r'\w+', plain(check).lower()))
+
+
+def by_tool(c, tid: str, title: str, checks: list[str]) -> list[str]:
+    """F794: a by-hand check a configured shared tool ([run.tools]) can run is queued as a check task for an agent on
+    that tool; the checks left are returned."""
+    from agent_runner import outcome_triage
+    tools, left = _tools(c), []
+    for ch in checks:
+        tool = tool_for(ch, tools)
+        if tool and not re.search(r'\btried\b', ch, re.I) and outcome_triage._add(
+                c, ['T', f'Run the check {tid} ({outcome_triage.plain(title or tid)}) left by hand on {tool}: {ch}. '
+                         f'Check: {ch}, on {tool}', '--after', tid, '--pri', 'low']):
+            continue
+        left.append(ch)
+    return left
 
 
 def by_hand(c, done=None) -> list[tuple[str, str, str]]:
@@ -247,7 +273,9 @@ def by_hand(c, done=None) -> list[tuple[str, str, str]]:
             done = _ticked(c)
         except (OSError, SystemExit, AttributeError):
             done = set()
-    return [(t, r.get('title') or t, ch) for t, r in items.items() if t in done for ch in r.get('checks') or []]
+    seen: set[str] = set()  # F794: a check already listed (an older backlog) shows once
+    return [(t, r.get('title') or t, ch) for t, r in items.items() if t in done for ch in r.get('checks') or []
+            if _same(ch) not in seen and not seen.add(_same(ch))]
 
 
 def _hand_summary(rows) -> str:
