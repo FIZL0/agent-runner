@@ -48,5 +48,6 @@ What it shows: one recognizer, no retry, no cancel, no lost touch; it started at
 - [ ] **T140** (follow-up, low) Run the check T113 (Run the check T111 skipped: leftover/<ID> path (commits plus uncommitted files) and the block after the last retry, live) skipped: block under Needs you after the last retry, live. Check: block under Needs you after the last retry, live | after: T113
 - [ ] **B1154** (follow-up, low) tried_why reads a Python unittest gate failure 'FAILED (failures=1)' as step 'merge' with next 'fix what stopped it'; it should say tests and 'fix the failing tests' (seen in T130's live demo run) | files: agent_runner/tried_why.py, tests/test_tried_why.py
 - [ ] **B1155** (follow-up, low) agent-runner demo --remove refuses a demo a run has used: its gates/gate1 and repair worktrees are 'not a run's own', and empty folders stay under the runs home; it should take the run's own gate and repair worktrees away too (seen in T130) | files: agent_runner/demo.py, tests/test_demo.py
+- [ ] **T141** (follow-up, low) Triage the Try these by hand list: 13 checks, more than [run] by_hand_max (10). Drop duplicates and stale ones, run what a shared tool here can run, and keep at most 10 for a person. Check: the list holds at most 10 checks
 
 ### Parked
