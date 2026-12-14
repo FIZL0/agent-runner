@@ -62,7 +62,7 @@ def file_fix(names: list[str], branch: str, out: str, tid: str) -> str:
     if not names:
         return red_main.file_fix(S.git('rev-parse', branch).stdout.strip(), out)
     for t, rest in open_tasks():
-        if any(n in rest for n in names):
+        if red_main.MARK in rest and any(f'`{n}`' in rest for n in names):  # a fix filed for these tests only
             return t
     rel = S.plan_rel('TODO.md')
     if not S.C.plan_external and S.git('status', '--porcelain', '--', rel).stdout.strip():

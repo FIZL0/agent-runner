@@ -18,3 +18,11 @@ Tried/failed: nothing notable. (I edited merge_run.py once via a python heredoc;
 - On a real project (opentennis): not run there; the fixture test stands in.
 - A carried task re-appears twice if the parked wip/ branch is later restarted and merged with its own copy of the
   line (plan merge may keep both). Not tested.
+
+## Second attempt (2026-12-14)
+- The first attempt's merge conflicted only on plan/CHANGELOG lines; its code was re-applied onto today's main
+  unchanged; red_queue, merge, merge_queue_run, held_restart, release_queue suites pass.
+- Review: the fix dedupe now needs the red-main mark and the test name in backticks (was any substring).
+- Kept as is, noted: the wait for the fix is in memory (a restart loses it; the entry's next gate then finds
+  the same open fix by name and waits again); a fix that fails to be filed (plan mid-edit) falls back to the
+  old repair/give-up path; a dropped fix counts as closed.
