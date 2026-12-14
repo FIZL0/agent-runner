@@ -396,7 +396,7 @@ def test_launcher_back_b153():
 
 def test_bare_not_a_tty():
     print('F91: bare agent-runner with no terminal (or in a slot) starts the run as before, no picker')
-    from agent_runner import cli, runner
+    from agent_runner import cli
     for tty, slot in ((False, ''), (True, '1')):
         got = []
         with mock.patch.object(M.sys.stdin, 'isatty', lambda: tty, create=True), \
@@ -405,7 +405,7 @@ def test_bare_not_a_tty():
                 mock.patch('agent_runner.config.toplevel', lambda *a: ROOT), \
                 mock.patch.object(cli, 'skill', lambda: None), mock.patch.object(cli, 'user_hook', lambda: None), \
                 mock.patch.object(M, 'cmd_pick', lambda *a, **k: got.append('pick') or 0), \
-                mock.patch.object(runner, 'cmd_background', lambda argv: got.append('background') or 0):
+                mock.patch('agent_runner.cmds.cmd_background', lambda argv: got.append('background') or 0):
             eq(M.picker_wanted(), False, f'no picker (tty {tty}, slot {slot or "unset"})')
             eq((cli.main([]), got), (0, ['background']), 'bare starts the run, as today')
     with mock.patch.object(M.sys.stdin, 'isatty', lambda: True, create=True), \
