@@ -25,3 +25,5 @@ Before (main code): tests/test_outcome.py
 After: all checks passed.
 
 **Not verified**: not run against lumen's real AGENTS.md (other project; the test uses its rule's wording).
+
+fails on main: python3 tests/test_outcome.py (B1143 test) showed FAIL no follow-up task for the forbidden check; FAIL it is on the by-hand list
