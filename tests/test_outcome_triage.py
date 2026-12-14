@@ -108,5 +108,30 @@ def test_by_device():
         eq(rows[0][3], '1 check to try by hand: 1 on Phone', 'the closed card shows the hint')
 
 
+def test_stale_and_triage():
+    """F799: a by-hand check waiting on a task that has landed is dropped; past by_hand_max one triage task is queued."""
+    with tempfile.TemporaryDirectory() as t:
+        c = Conf(Path(t))
+        c.done.write_text('# Done\n- [x] **F20** t\n- [x] **F31** apk\n', encoding='utf-8')
+        added = []
+        outcome_triage._plan_add, old = (lambda argv: added.append(argv) or f'T{200 + len(added)}'), outcome_triage._plan_add
+        try:
+            outcome.keep_by_hand(c, 'F20', ['tap Play on the phone: no APK until F31 lands', 'tap Stop on the phone'], 't')
+            outcome.asks(c)
+            eq([r[2] for r in outcome.by_hand(c)], ['tap Stop on the phone'], 'the stale check is dropped')
+            ids = [f'F{40 + i}' for i in range(11)]
+            c.done.write_text('# Done\n' + ''.join(f'- [x] **{i}** t\n' for i in ids), encoding='utf-8')
+            for i in ids:
+                outcome.keep_by_hand(c, i, [f'tap button {i} on the phone'], 't')
+            outcome.asks(c)
+            tri = [a for a in added if 'Triage' in a[1]]
+            eq(len(tri), 1, f'11 checks: one triage task, got {added}')
+            eq(outcome.by_hand(c), [], 'no longer list while the triage task is open')
+            outcome.asks(c)
+            eq(len([a for a in added if 'Triage' in a[1]]), 1, 'queued once')
+        finally:
+            outcome_triage._plan_add = old
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_rule, test_backlog, test_settled_not_card_again, test_left_behind, test_by_device]))
+    sys.exit(report([test_rule, test_backlog, test_settled_not_card_again, test_left_behind, test_by_device, test_stale_and_triage]))

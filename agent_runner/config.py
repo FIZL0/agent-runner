@@ -254,6 +254,8 @@ DEFAULTS: dict = {
         'retries': 2,           # a session that ended with its work left uncommitted (saved on leftover/<ID>
                                 # or wip/<ID>) puts its task back in the pool this many times, the next brief
                                 # starting from that branch; after the last it is blocked under Needs you
+        'by_hand_max': 10,      # past this many checks on the 'Try these by hand' list, one triage task is
+                                # queued to shorten it instead of showing a longer list; 0 = no limit
         'fix_merges': True,     # give a conflict the join cannot do to a one-shot agent session
         'fix_ahead_max': 2,     # conflicts fixed before the merge lock at once, each in a fix worktree (fix1…)
                                 # while other merges go on; 0 = fix them under the lock, in the merge worktree
