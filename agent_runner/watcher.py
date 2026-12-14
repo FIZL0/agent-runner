@@ -230,8 +230,10 @@ def tick(runner_dir: Path, *, now: float | None = None, until_run=None, url_read
         if not due(w, now):
             continue
         wid = w['id']
-        if w['mode'] == 'timer':
+        if w['mode'] == 'timer' and not (w.get('check') or '').strip():
             r, words, keep = until.PASSED, 'its time', {}
+        elif w['mode'] == 'timer':  # F795: the look runs first; nothing new files no task, merge or push
+            r, words, keep = run_check(w, until_run, url_read, ci_read)
         else:
             r, words, keep = run_check(w, until_run, url_read, ci_read)
         changes = {'last': {'at': now, 'result': r, 'words': words}, **keep}
