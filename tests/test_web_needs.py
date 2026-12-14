@@ -97,5 +97,23 @@ def test_needs_split(tmp: Path) -> None:
         check(o.get('closed'), f'Close folds the card back ({width}px)', o)
         check(o.get('home'), f'Home still opens the sheet ({width}px)', o)
 
+def test_same_cause_one_card() -> None:
+    """F793: two items blocked by one cause (GitHub Actions billing) are one card; the later is folded into it."""
+    from agent_runner import outcome_triage as OT
+    rows = [{'id': 'T10', 'label': 'BLOCKED', 'title': 'macOS CI check', 'detail': {'notes': []},
+             'what': 'BLOCKED: Turn on GitHub Actions billing for lumen; the macOS check cannot run'},
+            {'id': 'F5', 'label': 'BLOCKED', 'title': 'Other', 'what': 'BLOCKED: Log in to Cloudflare again; wrangler fails'},
+            {'id': 'T37', 'label': 'BLOCKED', 'title': 'GitHub billing',
+             'what': 'BLOCKED: Add a card so GitHub Actions billing works again; jobs are refused'}]
+    got = OT.fold_same_cause(rows)
+    check([r['id'] for r in got] == ['T10', 'F5'], 'one card for the two items with one cause', [r['id'] for r in got])
+    check(got[0].get('folded') == [{'id': 'T37', 'title': 'GitHub billing'}], 'the later is folded into the first', got[0])
+    check(any('T37' in x for x in got[0]['detail']['notes']), 'the card says what else waits on it', got[0]['detail'])
+    check(OT.folded == {'T10': ['T37']}, 'an answer to T10 reopens T37 too', OT.folded)
+    check(len(OT.fold_same_cause([{'id': 'A1', 'label': 'DECIDE', 'what': 'DECIDE: Pick the colour of the menu bar'},
+                                  {'id': 'A2', 'label': 'DECIDE', 'what': 'DECIDE: Pick the font of the help page'}])) == 2,
+          'different questions stay apart')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_needs_split)]))
+    raise SystemExit(report([test_same_cause_one_card, in_tmp(test_needs_split)]))
