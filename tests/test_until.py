@@ -216,12 +216,33 @@ def test_date():
         todo.write_text(text, encoding='utf-8')
 
 
+def test_host():
+    print('host: a task blocked on an offline machine reopens by itself once ssh answers')
+    for bad in ('host:', 'host:-oProxyCommand=x', 'host:a b', 'host:a;true'):
+        check(U.problem(bad), f'refused: {bad!r}')
+    for good in ('host:macbook', 'host:me@10.0.0.5', 'host:bench-1.local'):
+        eq(U.problem(good), '', f'taken: {good!r}')
+    eq(U.label('host:macbook'), 'macbook to answer', 'what the screens call it')
+    keep = U.SSH
+    try:
+        U.SSH = [sys.executable, '-c', 'import sys; sys.exit(0)']
+        eq(U.run('host:macbook'), (U.PASSED, 'macbook answers'), 'ssh answers: passed')
+        U.SSH = [sys.executable, '-c', 'import sys; print("ssh: connect to host macbook port 22: Operation timed out", file=sys.stderr); sys.exit(255)']
+        st, words = U.run('host:macbook')
+        eq(st, U.NOT_YET, 'no answer: not yet')
+        has(words, 'timed out', 'it says why')
+        U.SSH = [str(Path(tempfile.gettempdir()) / 'no-such-ssh')]
+        eq(U.run('host:macbook')[0], U.CANNOT, 'no ssh here: cannot run')
+    finally:
+        U.SSH = keep
+
+
 def main() -> int:
     tmp = Path(tempfile.mkdtemp())
     os.environ['AGENT_RUNNER_DEVICES'] = str(tmp / 'devices')
     repo = make_repo(tmp)
     state_m.init(repo)
-    return report([test_read, test_version, lambda: test_login(tmp), test_tool, test_named, test_date, lambda: test_config(repo)])
+    return report([test_read, test_version, lambda: test_login(tmp), test_tool, test_named, test_date, test_host, lambda: test_config(repo)])
 
 
 if __name__ == '__main__':
