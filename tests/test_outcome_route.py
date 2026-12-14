@@ -42,5 +42,27 @@ def test_runner_checks_routed():
             option_tasks._dir = old
 
 
+def test_rerun_files_no_more():
+    """B1142: a 'Run the check' follow-up that skips its check again files no further task: by hand instead."""
+    from agent_runner import outcome_triage
+    with tempfile.TemporaryDirectory() as t:
+        c = Conf(Path(t))
+        c.done.write_text('# Done\n- [x] **T38** Run the check T28 (Apollo) skipped: the Apollo run. Check: the Apollo run\n',
+                          encoding='utf-8')
+        added = []
+        old = outcome_triage._plan_add
+        outcome_triage._plan_add = lambda argv: added.append(argv) or 'T99'
+        try:
+            outcome.on_done(c, 'T38', 'T38 x', outcome.from_flags('fixed', ['the Apollo run in the test harness'], ['runner']))
+            outcome_triage.settle_hand(c, {'T38'})
+            for f in sorted(c.notes('outcome', 'x').parent.glob('*.json')):
+                if f.stem != outcome.HAND and (r := outcome._read(c, f.stem)):
+                    outcome_triage.settle(c, f.stem, r)
+        finally:
+            outcome_triage._plan_add = old
+        eq(added, [], 'no further Run the check task')
+        has(str(outcome.by_hand(c, {'T38'})), 'the Apollo run', 'the check is on the by-hand list')
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_next_try_once, test_runner_checks_routed]))
+    sys.exit(report([test_next_try_once, test_runner_checks_routed, test_rerun_files_no_more]))

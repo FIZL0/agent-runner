@@ -227,12 +227,14 @@ def _read(c, tid: str) -> dict:
     return d if isinstance(d, dict) else {}
 
 
-def keep_by_hand(c, tid: str, checks: list[str], title: str = '') -> None:
-    """F674: add `tid`'s by-hand checks (--by person|device) to the one 'Try these by hand' list."""
+def keep_by_hand(c, tid: str, checks: list[str], title: str = '', settled: bool = False) -> None:
+    """F674: add `tid`'s by-hand checks (--by person|device) to the one 'Try these by hand' list. `settled`
+    (B1142): never queued as a check task later."""
     if not checks:
         return
     r = _read(c, HAND) or {'items': {}, 'shelved': False}
-    r.setdefault('items', {})[tid] = {'title': title or tid, 'checks': list(checks), 'at': time.time()}
+    r.setdefault('items', {})[tid] = {'title': title or tid, 'checks': list(checks), 'at': time.time(),
+                                      **({'settled': True} if settled else {})}
     _file(c, HAND).write_text(json.dumps(r), encoding='utf-8')
 
 
@@ -633,12 +635,14 @@ def on_done(c, tid: str, message: str = '', o: dict | None = None) -> str:
             pass
     if is_bug(tid) and o.get('reproduced') == 'no' and o['result'] in ('fixed', 'check skipped'):  # F648
         o['result'] = NOT_REPRODUCED
+    o, moved = to_hand(c, title, o)  # B1142, B1143
     o, routed = route_runner_checks(c, tid, o)  # F745
+    routed = [f'on the by-hand list, not a follow-up: {ch}' for ch in moved] + routed
     land(c, tid, o, message)
     said_hand = '; '.join(routed)
     if o.get('by_hand'):
         try:
-            keep_by_hand(c, tid, o['by_hand'], title)
+            keep_by_hand(c, tid, o['by_hand'], title, settled=bool(o.get('hand_kept')))
             said_hand = '; '.join(x for x in (said_hand, f'{len(o["by_hand"])} by-hand check(s) go on {item_id(HAND)} once {tid} lands') if x)
         except (OSError, AttributeError):
             pass
@@ -755,3 +759,46 @@ def history_only(c, tid: str, o: dict) -> str:
 from agent_runner.outcome_release import (  # noqa: E402,F401 - C101: moved, re-exported
     RELEASE_EVERY, RELEASE_WAIT, _RELEASE_CHECK, _gh, _pending_file, _ts, check_releases, gh_release, is_release,
     pend_release, release_fix_text, release_tick, split_release_checks)
+
+
+# --- B1142: a skipped check gets one follow-up at most; B1143: a check needing a resource the rules forbid is by hand ---
+RERUN = re.compile(r'^\s*Run the checks?\b', re.I)
+FORBID = re.compile(r'\bnever\s+(?:start|run|boot|launch|use|touch|open)\s+(?:the\s+|a\s+|an\s+)?`?([A-Za-z0-9][\w.-]*)', re.I)
+
+
+def is_rerun(title: str) -> bool:
+    """B1142: `title` is a 'Run the check …' follow-up: what it skips again is not queued once more."""
+    return bool(RERUN.match(title or ''))
+
+
+def forbidden(c) -> list[str]:
+    """B1143: the resources the project's rules file forbids ('never start windows-vm'): their names."""
+    try:
+        from agent_runner.guide import rules_file
+        f = rules_file(c)
+        text = f.read_text(encoding='utf-8') if f else ''
+    except (OSError, AttributeError, KeyError, TypeError):
+        text = ''
+    return list(dict.fromkeys(m.group(1).rstrip('.').lower() for m in FORBID.finditer(text)))
+
+
+def names_forbidden(check: str, names) -> bool:
+    low = (check or '').lower()
+    return any(re.search(rf'(?<![\w-]){re.escape(n)}(?![\w-])', low) for n in names or ())
+
+
+def to_hand(c, title: str, o: dict) -> tuple[dict, list[str]]:
+    """`o` with the runner checks no follow-up task should take moved to its by-hand checks: all of them on a
+    'Run the check' task (B1142), else those naming a resource the rules forbid (B1143). Moved ones are marked so
+    the by-hand list never queues them again (`hand_kept`)."""
+    o = dict(o)
+    rerun, names = is_rerun(title), forbidden(c)
+    moved = [ch for ch in o.get('checks') or [] if rerun or names_forbidden(ch, names)]
+    if not moved:
+        return o, []
+    o['checks'] = [ch for ch in o.get('checks') or [] if ch not in moved]
+    o['by_hand'] = list(dict.fromkeys(list(o.get('by_hand') or []) + moved))
+    o['hand_kept'] = True
+    if o.get('result') == 'check skipped' and not o['checks']:
+        o['result'] = 'fixed'
+    return o, moved
