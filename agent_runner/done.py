@@ -106,6 +106,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="F724: with --blocked: the device or place, written as the ask file's where")
     ap.add_argument('--step', metavar='STEP', action='append', default=[],
                     help="F724: with --blocked, repeatable: one step for the person, written as the ask file's steps")
+    ap.add_argument('--same-as', metavar='ID', default='',
+                    help='B1145: with --blocked: this task waits on what task ID asks under Needs you; it joins that item')
     ap.add_argument('--after', metavar='IDS', default=None,
                     help='with --blocked: the tasks it waits on, comma-separated (default: read off WHY)')
     ap.add_argument('--until', metavar='CHECKS', default=None,
@@ -167,6 +169,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f'{PROG}: --device and --step go with --blocked', file=sys.stderr)
         return 2
     if a.blocked:
+        if a.same_as:  # B1145: join the Needs you item that task asks, word for word
+            from agent_runner.plan_wait import same_as_why
+            a.blocked = same_as_why(a.same_as, a.blocked)
         asks.write_flags(a.id, a.device, a.step, c)  # F724: before the line's check, which reads the ask file
     if why := asks.line_refusal(a.id, a.blocked, a.after, a.until, c, PROG):  # B795
         print(why, file=sys.stderr)

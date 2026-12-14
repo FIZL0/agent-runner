@@ -2172,6 +2172,8 @@ def needs_lines(items: list, sheet=lambda tid: False) -> list[str]:
     are asks tuples in the order to show; `sheet(tid)` says a DECIDE has a pick sheet. No links, bodies or notes.
     B223a: a DECIDE shows its question, not the first sentence."""
     from agent_runner import need_detail
+    from agent_runner.plan_wait import fold_same
+    items, many = fold_same([a for a in items if not a[6]])  # B1145: one line for the tasks asking the same
     out = []
     for label, tid, k, what, _url, title, sh, *_ in items:
         if sh:
@@ -2195,7 +2197,7 @@ def needs_lines(items: list, sheet=lambda tid: False) -> list[str]:
                 cut = said[:end + 1]
             said = cut if cut == said else cut.rstrip(' :,;-(') + '…'
         said = what.strip()[:1] + said[1:] if what and said[:1].lower() == what.strip()[:1].lower() else _lower_first(said)
-        out.append(f'{k or tid} - {said}' + (f', {hint}' if hint else ''))
+        out.append(f'{k or tid} - {said}' + (f', {hint}' if hint else '') + (f' ({many[tid]} tasks)' if tid in many else ''))
     n = len(out)
     return out + ['Nothing needs you' if not n else '1 thing needs you' if n == 1 else f'{n} things need you']
 
@@ -3026,14 +3028,16 @@ def _p_confirm(a, x):
     if ready.task_of(a.id):  # F445b: Looks good
         return x.say(ready.good(a.id, x.c))
     t = _ask_or_parked(a.id, x.todo)[1]  # a concept's build: approving it says when it is too big (F177)
-    return x.say(confirm(a.id, _text(a)) + _ps.big_note(t, x))
+    from agent_runner.plan_wait import settle_same  # B1145: the tasks asking the same are answered too
+    return x.say(settle_same(a.id, lambda i: confirm(i, _text(a))) + _ps.big_note(t, x))
 
 
 def _p_change(a, x):
     from agent_runner import ready
     if ready.task_of(a.id):  # F445b: Change it
         return x.say(ready.change(a.id, _text(a), x.c, x.todo, x.done))
-    return x.say(change(a.id, _text(a)) + _ps.big_note(a.id, x))
+    from agent_runner.plan_wait import settle_same  # B1145
+    return x.say(settle_same(a.id, lambda i: change(i, _text(a))) + _ps.big_note(a.id, x))
 
 
 def _warn_missing_pictures(src) -> None:
@@ -3080,7 +3084,8 @@ def _p_shelve(a, x):
         return x.say(f'shelved {outcome.shelve(a.id, True, x.c)}: off {needs_cfg()["heading"]}')
     if ready.task_of(a.id):  # F445b: Not now
         return x.say(f'shelved {ready.shelve(a.id, True, x.c)}: off {needs_cfg()["heading"]} (`{PROG} unshelve` brings it back)')
-    return x.say(f'shelved {shelve(a.id)}: still blocked, off {needs_cfg()["heading"]} (`{PROG} unshelve` brings it back)')
+    from agent_runner.plan_wait import settle_same  # B1145
+    return x.say(settle_same(a.id, lambda i: f'shelved {shelve(i)}: still blocked, off {needs_cfg()["heading"]} (`{PROG} unshelve` brings it back)'))
 
 
 def _p_unshelve(a, x):
