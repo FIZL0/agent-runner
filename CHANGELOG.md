@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the by-hand list collapses duplicate checks and queues checks a shared tool can run as tasks (F794)
 - Added: by-hand checks waiting on a landed task drop off; past [run] by_hand_max one triage task is queued (F799)
 - Changed: the Needs-you fold code moved out of outcome_triage into its own file (C106)
 - Added: Needs you items that wait on the same cause are folded into one card, and its answer reopens them all (F793)
