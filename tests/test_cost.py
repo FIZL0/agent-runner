@@ -169,7 +169,7 @@ def test_spend():
 def test_worker_transcripts():
     print('worker transcripts: the harness loop\'s sessions count (C30)')
     from unittest import mock
-    from agent_runner import runner as R
+    from agent_runner import state as S
     with tempfile.TemporaryDirectory() as t:
         notes = Path(t) / 'notes'
         (notes / 'harness-sessions').mkdir(parents=True)
@@ -177,8 +177,8 @@ def test_worker_transcripts():
         (Path(t) / 'slots').mkdir()
         fake = mock.Mock()
         fake.notes = lambda name: notes / name
-        with mock.patch.object(R, 'init', lambda: None), mock.patch.object(R, 'C', fake, create=True), \
-                mock.patch.object(R, 'SLOTS_DIR', Path(t) / 'slots', create=True):
+        with mock.patch.object(S, 'init', lambda: None), mock.patch.object(S, 'C', fake, create=True), \
+                mock.patch.object(S, 'SLOTS_DIR', Path(t) / 'slots', create=True):
             eq(sorted(p.name for p in cost.worker_transcripts(1)), ['harness-sessions.jsonl'],
                'the harness loop\'s folder')
 
