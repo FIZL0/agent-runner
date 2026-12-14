@@ -153,6 +153,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if a.review:  # F675: the line PR mode and History read, written by done
         a.message = re.sub(r'(?m)^review:.*\n?', '', a.message).rstrip() + '\n\n' + review_line(a.review)
+    from agent_runner import device_wait
+    if dev := device_wait.fill_until(a, c):  # B1146: a device wait reopens by itself, not under Needs you
+        print(f'{PROG}: waits for {dev}: reopens by itself once its check sees it (--until tool:{dev})')
     if why := until_refusal(a, c):  # F427b
         print(why, file=sys.stderr)
         return 2
