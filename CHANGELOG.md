@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: by-hand checks naming 15 Pro, Simulator, iOS WebKit, the Lite app or the phone go to the configured iPhone or Simulator tool (B1147b)
 - Fixed: a Run the check follow-up that skips its check again puts it on the by-hand list instead of filing another task (B1142)
 - Fixed: a skipped check that needs a resource the project rules forbid goes on the by-hand list, not a follow-up task (B1143)
 - Added: three or more by-hand checks waiting on one missing machine (a VM, a test host) file one setup task instead of listing each (F798)
