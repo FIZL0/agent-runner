@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: Retry on a task parked twice starts it again instead of blocking it on a person at once (B1153)
 - Fixed: a task stopped by failing Python unittest tests is shown as stopped at tests, with 'fix the failing tests' as next step (B1154)
 - Changed: checked B1127's journal fence on agent-lab's plan clone (no code change) (T136)
 - Changed: checked the page's mode offer (Normal beside the others) in a browser (T137)
