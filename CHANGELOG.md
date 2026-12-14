@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: lanes checked live on the Claude subscription (a lane task ran through an agent session and landed on its lane) (T112)
 - Fixed: a control chat answer ending on several questions shows a Needs you card for each (B1129)
 - Changed: the Needs-you fold code moved out of outcome_triage into its own file (C106)
 - Added: Needs you items that wait on the same cause are folded into one card, and its answer reopens them all (F793)
