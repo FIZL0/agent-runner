@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a check follow-up that skips its check again puts it on the by-hand list instead of filing another Run the check task (B1142)
 - Changed: T124 live check of the research rule waits for the next research task (none yet) (T124)
 - Changed: T123 checked the F783 research rule again; no research task has run since it, so nothing to check yet (T123)
 - Changed: closed the repeated F783 live check; the next research task is the check (T122)

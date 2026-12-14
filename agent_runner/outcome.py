@@ -229,6 +229,7 @@ def _read(c, tid: str) -> dict:
 
 def keep_by_hand(c, tid: str, checks: list[str], title: str = '') -> None:
     """F674: add `tid`'s by-hand checks (--by person|device) to the one 'Try these by hand' list."""
+    checks = [ch for ch in dict.fromkeys(checks or ()) if ch and not _tool_task(c, tid, ch, title)]  # F794
     if not checks:
         return
     r = _read(c, HAND) or {'items': {}, 'shelved': False}
@@ -245,7 +246,38 @@ def by_hand(c, done=None) -> list[tuple[str, str, str]]:
             done = _ticked(c)
         except (OSError, SystemExit, AttributeError):
             done = set()
-    return [(t, r.get('title') or t, ch) for t, r in items.items() if t in done for ch in r.get('checks') or []]
+    out, seen = [], set()
+    for t, r in items.items():
+        for ch in (r.get('checks') or []) if t in done else []:
+            k = _same(ch)
+            if k not in seen:  # F794: one check asked by several tasks is listed once
+                seen.add(k)
+                out.append((t, r.get('title') or t, ch))
+    return out
+
+
+def _same(check: str) -> str:
+    return re.sub(r'\W+', ' ', (check or '').lower()).strip()
+
+
+_hand_add = None  # tests swap in a fake `plan add`
+
+
+def _tool_task(c, tid: str, check: str, title: str = '') -> str:
+    """F794: a by-hand check a configured shared tool ([run.tools]) can run becomes a task for an agent, which
+    takes the tool when it is free; the task's id, '' when no tool names it (it stays on the by-hand list)."""
+    tool = tool_for(check, _tools(c))
+    if not tool or re.search(r'\btried\b', check, re.I):  # tried there already: a person's
+        return ''
+    add = _hand_add
+    if add is None:
+        from agent_runner.outcome_triage import _add
+        add = lambda argv: _add(c, argv)  # noqa: E731
+    try:
+        return add(['T', f'Run the check {tid} ({title or tid}) left by hand on {tool}: {check}. Check: {check}',
+                    '--after', tid, '--pri', 'low']) or ''
+    except (SystemExit, Exception):  # noqa: BLE001 - refused: the check stays on the list
+        return ''
 
 
 def _hand_summary(rows) -> str:
@@ -583,6 +615,7 @@ def landed_did(c, tid: str) -> str:
         return ''
 
 
+FOLLOW_UP_CHECK = re.compile(r'\bRun the checks? ')
 CI = re.compile(r'\bCI\b|github actions|\bworkflow\b|actions run', re.I)
 
 
@@ -633,6 +666,11 @@ def on_done(c, tid: str, message: str = '', o: dict | None = None) -> str:
             pass
     if is_bug(tid) and o.get('reproduced') == 'no' and o['result'] in ('fixed', 'check skipped'):  # F648
         o['result'] = NOT_REPRODUCED
+    if FOLLOW_UP_CHECK.search(title) and o.get('checks'):  # B1142: a check follow-up that skips again files no more
+        o['by_hand'] = list(dict.fromkeys(list(o.get('by_hand') or []) + o['checks']))
+        o['checks'] = []
+        if o.get('result') == 'check skipped':
+            o['result'] = 'fixed'
     o, routed = route_runner_checks(c, tid, o)  # F745
     land(c, tid, o, message)
     said_hand = '; '.join(routed)
