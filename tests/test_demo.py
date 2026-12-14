@@ -149,6 +149,8 @@ def test_remove() -> None:
     elsewhere = TMP / 'elsewhere'
     git(root, 'worktree', 'add', '-q', '-b', 'task/F4', str(elsewhere))
     (runs / 'tmp').mkdir()
+    git(root, 'worktree', 'add', '-q', '--detach', str(runs / 'gates' / 'gate1'))  # B1155: the run's gate
+    git(root, 'worktree', 'add', '-q', '--detach', str(runs / 'repair'))  # and its repair worktree
     notes = root / '.runner'
     notes.mkdir()
     lock = plat.lock(notes / 'run.lock')
