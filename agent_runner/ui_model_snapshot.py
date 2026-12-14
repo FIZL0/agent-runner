@@ -58,10 +58,10 @@ def chat_state(n: int, sid: str) -> dict:
             if _CHAT_STATE.get(path, (None,))[0] != mark:
                 from agent_runner import chat_question
                 rows = list(entries(sid, skip_bad=True))
-                _CHAT_STATE[path] = (mark, K.control_state(rows), chat_question.ask(rows, bare=True))  # B832: one read
+                _CHAT_STATE[path] = (mark, K.control_state(rows), chat_question.file_asks(rows, bare=True))  # B832: one read
             st = _CHAT_STATE[path][1]
-            if q := _CHAT_STATE[path][2]:  # B832: the DECIDE it ends on, for Home's Needs you (`chat_question.chat_needs`)
-                out.update(question=q, sid=sid)
+            if qs := _CHAT_STATE[path][2]:  # B832: the DECIDE it ends on, for Home's Needs you (`chat_question.chat_needs`)
+                out.update(question=qs[-1], questions=qs, sid=sid)  # B1129: each of several, a card each
         name, renamed = person_name(n, st.get('title') or ''), K.control_renamed(st, n)
         out.update(link=K.control_link(st.get('bridge') or ''), last=st.get('last') or '', at=int(st.get('at') or 0),
                    renamed=renamed, title=name or (st.get('title') or '' if renamed else ''))
