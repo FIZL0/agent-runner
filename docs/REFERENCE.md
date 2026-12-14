@@ -2127,6 +2127,7 @@ context_kb = 12           # budget for what every session loads (`context`); `ru
 glossary = "GLOSSARY.md"  # the project's glossary (`agent-runner glossary`): seeded by the first control session,
                           # named in every brief; false = off (no file written, briefs skip it)
                           # a conflict in it is joined by entry on its own (Merge, step 5); a [run.join] entry for it wins
+setup_doc = "docs/SETUP.md" # F782: where a task records an edit it made outside the repo (`done --outside-repo` checks it)
 
 [git]
 master_branch = ""        # optional local shared branch; must exist and be checked out
