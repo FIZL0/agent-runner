@@ -128,6 +128,32 @@ def retry_note(info: dict, extra: str = '') -> str:
     return note + (f'; {extra.strip()}' if extra.strip() else '')
 
 
+def forgive_parks(tid: str, c) -> list[str]:
+    """B1153: a person's Retry is their go-ahead: the parked attempts of `tid` so far (wip/<ID>, wip/<ID>-N) are
+    noted as seen in config `c`'s parked-seen.json, as `sched.forgive_park` does, so the PARK_LIMIT block does
+    not stop it again at once. Returns the branches newly forgiven. A `plan` command has no run state loaded,
+    so this reads the branches and the file itself."""
+    import json
+    import subprocess
+    r = subprocess.run(['git', 'for-each-ref', '--format=%(refname:short)%09%(subject)', 'refs/heads/wip/'],
+                       cwd=c.root, capture_output=True, text=True, encoding='utf-8', errors='replace')
+    names = [n for l in r.stdout.splitlines() for n, _, s in [l.partition('\t')]
+             if re.fullmatch(rf'wip/{re.escape(tid)}(?:-\d+)?', n) and not s.startswith(f'{tid} wip: uncommitted')]
+    try:
+        seen = json.loads(c.notes('parked-seen.json').read_text(encoding='utf-8'))
+        seen = seen if isinstance(seen, dict) else {}
+    except (OSError, ValueError):
+        seen = {}
+    got = [n for n in names if n not in seen.get(tid, ())]
+    if got:
+        seen[tid] = sorted(set(seen.get(tid, [])) | set(got))
+        try:
+            c.notes('parked-seen.json').write_text(json.dumps(seen, indent=1), encoding='utf-8')
+        except OSError:
+            return []
+    return got
+
+
 def lines(tids, events: list[dict] | None = None) -> list[str]:
     """`status`'s lines for the tasks tried this run: why each stopped, the next step and the retry command."""
     from agent_runner.state import C

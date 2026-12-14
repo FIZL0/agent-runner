@@ -3294,6 +3294,8 @@ def _p_retry(a, x):
         return 1
     info = tried_why.tried_rows([a.id], tried_why.read(x.c))[a.id]
     text = tried_why.retry_note(info, _text(a))
+    if x.c:
+        tried_why.forgive_parks(a.id, x.c)  # B1153: the Retry is the person's go-ahead past the park limit
     if box == '~':  # e.g. landed part done and blocked for the rest: retrying it opens it again
         unblock(a.id, text)
     else:
