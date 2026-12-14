@@ -11,3 +11,5 @@
 
 **Not verified**: the full run loop against a live plan with a bad model (covered by unit test of stop_bad and
 slots suite only).
+
+- Re-attempt: carried wip/B1141 code over; re-ran on main bug_evidence: "FAIL the link stays out of the model field" (2 FAILED); with fix: all checks passed.
