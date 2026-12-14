@@ -378,9 +378,36 @@ def test_two_at_once_b1129(tmp: Path) -> None:
        'a card for each question, in order')
 
 
+def test_ticked_concept_build_waits_b1150(tmp: Path) -> None:
+    """B1150: c254's 'close K54?' card stays while K54 is ticked in DONE.md but its build F763 still waits on the pick.
+    (B1129's check had no K54 in the plan, so all_gone never saw it ticked.)"""
+    from _ui_model import chat
+    from agent_runner import slots, state as S, ui_model as U
+    repo = fake_run(tmp)
+    (repo / 'plan' / 'DONE.md').write_text('# DONE\n- [x] **K54** Lab concept\n', encoding='utf-8')
+    with open(repo / 'plan' / 'TODO.md', 'a', encoding='utf-8') as f:
+        f.write("- [~] **F763** Build the option a person approves on concept K54's page: Lab\n")
+    one = {'question': 'Should agent-runner remove the dead forwards?', 'options': {'Yes, remove them (recommended)': [], 'No, leave them': []}}
+    two = {'question': 'Should agent-runner close the lab concept (K54) as done?', 'options': {'Close it (recommended)': [], 'Keep it open': []}}
+    w1 = write('/r/.runner/option-tasks/dead-tailscale.json', one)['message']['content'][0]
+    w2 = {**write('/r/.runner/option-tasks/k54-close.json', two)['message']['content'][0], 'id': 'tw2'}
+    rows = [you('tidy up'), {'type': 'assistant', 'uuid': 'u1', 'timestamp': AT, 'message': {'role': 'assistant', 'content': [w1, w2]}},
+            done_tool(), say('Both are under Needs you.\n\nDECIDE: remove the forwards?\nDECIDE: close K54?', 'u1s')]
+    path = chat(7, 'sid-7', rows)
+    with mock.patch.object(slots, 'transcript', lambda sid: path), \
+            mock.patch.object(slots, 'entries', lambda sid, skip_bad=False: list(rows)):
+        got = U.chat_needs(U.control_rows({7: 'seven'}))
+    eq([r['question'] for r in got], [one['question'], two['question']], 'both cards, K54 build still waits')
+    from agent_runner import chat_settled
+    (repo / 'plan' / 'TODO.md').write_text('# TODO\n', encoding='utf-8')
+    with open(repo / 'plan' / 'DONE.md', 'a', encoding='utf-8') as f:
+        f.write('- [x] **F763** built\n')
+    eq(chat_settled.all_gone({'K54'}, S.C), True, 'settled once the build left too')
+
+
 if __name__ == '__main__':
     raise SystemExit(report([in_tmp(test_options), in_tmp(test_whole_b840), in_tmp(test_none), in_tmp(test_subagent), in_tmp(test_live),
                              in_tmp(test_about), in_tmp(test_about_live), in_tmp(test_twice_in_one_entry_b1076), in_tmp(test_about_words), in_tmp(test_after_named_b891), in_tmp(test_option_tap_b925),
                              in_tmp(test_passed_by_b965), in_tmp(test_concept_page_b1010), in_tmp(test_several_files_b1076),
                              in_tmp(test_concept_other_question_b1030), in_tmp(test_option_file_b1061),
-                             in_tmp(test_no_decide_line_b1076), in_tmp(test_live_transcript_t78), in_tmp(test_two_at_once_b1129)]))
+                             in_tmp(test_no_decide_line_b1076), in_tmp(test_live_transcript_t78), in_tmp(test_two_at_once_b1129), in_tmp(test_ticked_concept_build_waits_b1150)]))

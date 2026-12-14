@@ -76,9 +76,17 @@ def all_gone(ids, c=None) -> bool:
         from agent_runner import plan as P
         box = {t: b for _, b, t, _, _ in P.iter_tasks(P.lines(c.done))}
         box.update({t: b for _, b, t, _, _ in P.iter_tasks(P.lines(c.todo))})
+        # B1150: a ticked concept whose build task is still open (waits on the pick) is not gone
+        builds = {}
+        from agent_runner import option_tasks
+        for r in option_tasks._concepts(c.todo, c.done):
+            builds.setdefault(r['concept'], []).append(r['build'])
     except (OSError, AttributeError, TypeError):
         return False
-    return bool(ids) and all(box.get(i) == 'x' for i in ids)
+
+    def gone(i):
+        return box.get(i) == 'x' and all(box.get(b) == 'x' for b in builds.get(i, ()) if b in box)
+    return bool(ids) and all(gone(i) for i in ids)
 
 
 _GO = re.compile(r'(?:go with|pick|choose|build)\s+(?:option\s+)?([a-h])\b.*', re.I)
