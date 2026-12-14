@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the merge health check adopts an already open Needs you item instead of silently failing to file a twin (T103)
 - Changed: the merge queue rows moved to ui_model_mqueue.py (C107)
 - Fixed: a merge's first conflict starts the task again fresh on main instead of counting toward asking a person (B1126)
 - Fixed: checked B1129's chat question cards on chat c254; the K54 card is still hidden (B1150) (T126)
