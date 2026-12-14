@@ -335,7 +335,7 @@ def cmd_status(argv: list[str], prog: str = f'{RUNNER} status') -> int:
                       login=claude_login_line(), agent=agent_problem(st=st),
                       progress='\n'.join(x for x in (progress_line(a.window), release_line(P.lines(C.todo))) if x)))
     from agent_runner.web import page_line
-    for said in filter(None, (page_line(), plansync.share_hint(C), push_left.unpushed_line(ROOT, default_branch()))):  # F66, F460, B841
+    for said in filter(None, (__import__('agent_runner.tried_why').tried_why.status_block(st, P.lines(C.todo)), page_line(), plansync.share_hint(C), push_left.unpushed_line(ROOT, default_branch()))):  # F66, F460, B841, F781
         print(said)
     if lines and a.n:
         print('\nrun.log:\n' + '\n'.join(f'  {l}' for l in lines[-a.n:]))
