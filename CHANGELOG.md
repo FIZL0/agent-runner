@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: demo --remove no longer refuses after a stopped run; it ends the page the run left up (B1133)
 - Changed: the merge queue rows moved to ui_model_mqueue.py (C107)
 - Fixed: a merge's first conflict starts the task again fresh on main instead of counting toward asking a person (B1126)
 - Fixed: checked B1129's chat question cards on chat c254; the K54 card is still hidden (B1150) (T126)
