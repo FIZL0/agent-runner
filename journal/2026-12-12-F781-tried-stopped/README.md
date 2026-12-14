@@ -49,3 +49,9 @@
 
 **Not verified**: the demo-project end-to-end check (make a task fail its gate, press Retry on the run page) was not
 run live; covered by test_tried_why, test_web_plan and test_ui_model_controls.
+
+## Fifth attempt (2026-12-13)
+- Merged wip/F781-4 onto main. Conflicts: CHANGELOG.md (took main's; done writes the line) and
+  tests/test_ui_model_controls.py (main's B1136 added `retry_tried`, "Retry them" for the stalled card; kept both
+  it and this task's per-row `queue_retry`). Suites ui_model_controls, ui_model_queue, plan, tried_why, web_plan,
+  cmds, status pass.
