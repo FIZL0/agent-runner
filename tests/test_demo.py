@@ -245,7 +245,7 @@ def test_hint() -> None:
                 mock.patch.object(cli, 'skill'), mock.patch.object(cli, 'user_hook'), \
                 mock.patch.object(cmds, 'picker_wanted', lambda: tty), \
                 mock.patch.object(cmds, 'cmd_pick', lambda here, **k: got.append(k.get('hint')) or 0), \
-                mock.patch('agent_runner.runner.cmd_background', lambda a: got.append('run') or 0):
+                mock.patch.object(cmds, 'cmd_background', lambda a: got.append('run') or 0):
             cli.main([])
         eq((got, out.getvalue().count(line)), ([line], 0) if tty else (['run'], 1), f'bare agent-runner (terminal {tty})')
     (repo / '.runner').mkdir()

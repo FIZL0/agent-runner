@@ -207,25 +207,25 @@ COMMANDS = {
     'setup': ('setup', 'main'),  # F49
     'demo': ('demo', 'main'),  # F194a: the example project
     'run': ('runner', 'cmd_run'),
-    '--attach': ('runner', 'cmd_background_attach'),  # bare, then attach: the run view in this terminal
-    'attach': ('runner', 'cmd_attach'),
-    'list': ('runner', 'cmd_list'),  # F80: every session on this device
-    'control': ('runner', 'cmd_control'),
+    '--attach': ('cmds', 'cmd_background_attach'),  # bare, then attach: the run view in this terminal
+    'attach': ('cmds', 'cmd_attach'),
+    'list': ('cmds', 'cmd_list'),  # F80: every session on this device
+    'control': ('cmds', 'cmd_control'),
     'context': ('context', 'main'),
     'cost': ('cost', 'main'),
     'branches': ('branches', 'main'),  # F731a: in-progress branches and their owners
     'resume': ('runner', 'cmd_resume'),
-    'sheet': ('runner', 'cmd_sheet'),  # F18
+    'sheet': ('cmds', 'cmd_sheet'),  # F18
     'pick-links': ('pick_links', 'cmd_pick_links'),  # F614
     'pitch': ('pitch', 'cmd_pitch'),  # F98
-    'take': ('runner', 'cmd_take'),
-    'wip': ('runner', 'cmd_wip'),  # F23
+    'take': ('cmds', 'cmd_take'),
+    'wip': ('land', 'cmd_wip'),  # F23
     'stop': ('runner', 'cmd_stop'),
-    'status': ('runner', 'cmd_status'),
-    'since': ('runner', 'cmd_since'),
-    'needs': ('runner', 'cmd_needs'),  # F44
+    'status': ('cmds', 'cmd_status'),
+    'since': ('cmds', 'cmd_since'),
+    'needs': ('cmds', 'cmd_needs'),  # F44
     'notify': ('web_push', 'cmd_notify'),  # F540
-    'upgrade': ('runner', 'cmd_upgrade'),  # B49
+    'upgrade': ('cmds', 'cmd_upgrade'),  # B49
     'glossary': ('glossary', 'main'),  # F22
     'voice': ('voice', 'main'),  # F21
     'speech': ('speech', 'main'),  # F158: the voices Talk reads with
