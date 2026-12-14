@@ -19,6 +19,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: a test of the same-cause fold on lumen's real Needs you lines (T125)
 - Added: a page check that a chat's two questions show as two cards under Needs you (T132)
 - Changed: Review tab checked again with fresh screenshots at phone and desk width (T134)
+- Changed: ran the leftover live run-page checks; Tools page headless load failure filed as B1152 (T135)
 - Changed: the merge queue rows moved to ui_model_mqueue.py (C107)
 - Fixed: a merge's first conflict starts the task again fresh on main instead of counting toward asking a person (B1126)
 - Fixed: checked B1129's chat question cards on chat c254; the K54 card is still hidden (B1150) (T126)
