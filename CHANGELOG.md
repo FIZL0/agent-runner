@@ -6,6 +6,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Fixed: the fence lets a combined session write its partner tasks' journals in the plan clone (B1127)
 - Changed: the first-run mode question offers Normal (the default) beside Rapid, Careful and Production, and Enter keeps Normal (F785)
+- Changed: F790's red-main handling checked on real red mains (iFizBox) (T131)
 - Changed: the merge queue rows moved to ui_model_mqueue.py (C107)
 - Fixed: a merge's first conflict starts the task again fresh on main instead of counting toward asking a person (B1126)
 - Fixed: checked B1129's chat question cards on chat c254; the K54 card is still hidden (B1150) (T126)
