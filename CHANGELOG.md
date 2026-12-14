@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the Try these by hand list was triaged from 14 to 10 checks (T141)
 - Changed: checked B1127's journal fence on agent-lab's plan clone (no code change) (T136)
 - Changed: checked the page's mode offer (Normal beside the others) in a browser (T137)
 - Fixed: checked the merge health report publishes (run page copy here) (T138)
