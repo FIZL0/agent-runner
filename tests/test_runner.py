@@ -3772,6 +3772,18 @@ def test_git_fence(repo: Path, tmp: Path):
     out = subprocess.run(argv, input=ev('Write', file_path=str(jfile)), capture_output=True, text=True,
                          env={**env, 'AGENT_RUNNER_TASK': 'T1'})
     eq((out.returncode, out.stdout.strip()), (0, ''), "B1112: the hook lets the slot write its own task's journal")
+    # B1127: a combined session (lead T1, partner T2) writes its partner's journal too, not a third task's
+    mate = R.C.journal / '2026-12-11-T2-mate' / 'journal.md'
+    out = subprocess.run(argv, input=ev('Write', file_path=str(mate)), capture_output=True, text=True,
+                         env={**env, 'AGENT_RUNNER_TASK': 'T1', 'AGENT_RUNNER_TASKS': 'T1,T2'})
+    eq((out.returncode, out.stdout.strip()), (0, ''), "B1127: the hook lets a combined session write its partner's journal")
+    other = R.C.journal / '2026-12-11-T3-other' / 'journal.md'
+    out = subprocess.run(argv, input=ev('Write', file_path=str(other)), capture_output=True, text=True,
+                         env={**env, 'AGENT_RUNNER_TASK': 'T1', 'AGENT_RUNNER_TASKS': 'T1,T2'})
+    has(out.stdout, r'"permissionDecision": "deny"', "B1127: and still refuses a task's journal outside the session")
+    out = subprocess.run(argv, input=ev('Write', file_path=str(mate)), capture_output=True, text=True,
+                         env={**env, 'AGENT_RUNNER_TASK': 'T1'})
+    has(out.stdout, r'"permissionDecision": "deny"', "B1127: a lone session may not write another task's journal")
     check(not any(e.startswith('GIT_CONFIG') for e in R.slot_env(1)),
           'slots get no no-push git config: the fence does that now')
 
