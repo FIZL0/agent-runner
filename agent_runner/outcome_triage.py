@@ -202,19 +202,77 @@ def settle_backlog(c, files, done: set) -> None:
         if tid == outcome.HAND or tid not in done:
             continue
         r = outcome._read(c, tid)
-        if not r or r.get('settled'):
+        if not r or (r.get('settled') and r.get('acted')):
             continue
-        r = settle(c, tid, r, r.get('asked') or tid)
+        if not r.get('settled'):
+            r = settle(c, tid, r, r.get('asked') or tid)
+        r = act(c, tid, r)
         if outcome.needs_person(r):
             f.write_text(json.dumps(r), encoding='utf-8')
             continue
         try:
             c.notes('outcome-history', f'{tid}.json').write_text(
-                json.dumps({**r, 'why': 'the runner handled it: ' + (', '.join(r['filed']) or 'nothing left'),
+                json.dumps({**r, 'why': r.get('note') or 'the runner handled it: ' + (', '.join(r['filed']) or 'nothing left'),
                             'at': time.time()}), encoding='utf-8')
         except (OSError, AttributeError):
             pass
         outcome.close(outcome.item_id(tid), c)
+
+
+# --- B1147a: an outcome whose blocker an agent can act on is queued again; after 2 tries in a chain it closes ------
+AGENT_FIX = re.compile(r'simulator|emulator|iphone|ipad|\bios\b|webkit|webdriveragent|\bwda\b|re-?sign|go-ios|'
+                       r'web ?inspector|xcode|serve|tailscale|local (?:https )?(?:source|server)|install(?:ed)? the|'
+                       r'build and install|\bipa\b|\bapk\b', re.I)
+PERSON_ONLY = re.compile(r'\blog ?in\b|\blogin\b|sign(?:ed)? in|password|\b2fa\b|one-time code|unplug|not plugged|'
+                         r'plug (?:it|the|in)|not connected|missing (?:hardware|device)|no (?:such )?device here|'
+                         r'\bbuy\b|purchase|\bpay\b|taste|your (?:pick|call|choice)|a person (?:must|has to)|by eye|'
+                         r'real[- ]world|in person|physical(?:ly)?|\bmail\b|phone call', re.I)
+MAX_TRIES = 2
+
+
+def tries(tid: str, o: dict) -> int:
+    """B1147a: how many tries of the same work this outcome ends: this one plus each earlier task its title names
+    ('Next try at Run the check T167 skipped ... (T169)' is the third)."""
+    return 1 + len({i for i in re.findall(r'\b[A-Z]{1,2}\d+[a-z]?\b', str(o.get('asked') or '')) if i != tid})
+
+
+def act(c, tid: str, o: dict) -> dict:
+    """B1147a: a partial, not possible or skipped-check outcome that only an agent's next step stands in front of
+    (a device the runner has, a Simulator, a setup step) never asks Fix it: the first try is queued again; from the
+    second try in a chain it closes with a one-line note in the task's history. A login, missing or unplugged
+    hardware, a taste call or a real-world action stays for the person."""
+    from agent_runner import outcome
+    o = dict(o, acted=True)
+    if not outcome.needs_person(o) or o.get('result') == outcome.NOT_REPRODUCED:
+        return o
+    words = ' '.join(str(o.get(k) or '') for k in ('did', 'next', 'idea', 'leftover', 'said'))
+    words += ' ' + ' '.join(o.get('checks') or [])
+    if PERSON_ONLY.search(words):
+        return o
+    from agent_runner.outcome import tool_for, _tools
+    title = plain(o.get('asked') or tid)
+    n = tries(tid, o)
+    if n < MAX_TRIES:
+        if not (AGENT_FIX.search(words) or tool_for(words, _tools(c))):
+            return o
+        idea = '; '.join([*(o.get('checks') or []), *([o.get('next') or o.get('idea')] if (o.get('next') or o.get('idea')) else [])])
+        if not idea:
+            return o
+        kind = 'T' if o.get('checks') and not o.get('next') else ((re.match(r'[A-Z]+', tid) or [''])[0])
+        got = _add(c, [kind if kind in ('B', 'F', 'C', 'T', 'D') else 'F', outcome.next_try(title, tid) + idea
+                       + (f'. Check: {o["checks"][0]}' if o.get('checks') else ''), '--after', tid, *_files(o)])
+        if not got:
+            return o  # could not be queued: the person still sees it
+        o['filed'] = list(dict.fromkeys([*(o.get('filed') or []), got]))
+        o['note'] = f'queued again as {got} (try {n} of {MAX_TRIES}): {o.get("next") or idea}'
+    else:
+        o['note'] = (f'closed after {n} tries: {o.get("did") or o.get("result")}'
+                     + (f'; left: {o.get("next")}' if o.get('next') else ''))
+    if o.get('leftover'):
+        o['left_behind'] = o.pop('leftover')
+    o.update(result='fixed', checks=[], handled=True)
+    _log(f'{tid} ({title}) {o["note"]} (no card)')
+    return o
 
 
 # --- F793: Needs you items that wait on the same cause are one card ----------------------------------------------
