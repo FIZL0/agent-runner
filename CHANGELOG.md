@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: F773 the main-has-moved notice shows as a branch's own section in the run page's Tasks tab (F773)
 - Changed: T132 checked chat question cards on the live run page (three drawn, 390 shot) (T132)
 - Changed: the merge queue rows moved to ui_model_mqueue.py (C107)
 - Fixed: a merge's first conflict starts the task again fresh on main instead of counting toward asking a person (B1126)
