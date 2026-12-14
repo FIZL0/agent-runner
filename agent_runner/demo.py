@@ -14,6 +14,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from agent_runner import plat
@@ -139,9 +140,23 @@ def busy(root: Path) -> str:
             return 'a run'
         held.close()
     for m in sorted(notes.glob('*.live')):
+        if m.stem == 'page':  # B1133: the page a stopped run keeps up; remove ends it (end_page_only)
+            continue
         if (pid := marker_pid(m)) and plat.alive(pid):
             return f'a session ({m.stem})'
     return ''
+
+
+def end_page_only(root: Path, wait: float = 10) -> None:
+    """B1133: a stopped run hands its page to a page-only process (page_only.py), which stays up; removing the
+    example project ends it, as nothing is left for it to serve."""
+    from agent_runner.slots import marker_pid
+    if not (pid := marker_pid(root / '.runner' / 'page.live')) or not plat.alive(pid):
+        return
+    plat.terminate(pid)
+    end = time.monotonic() + wait
+    while plat.alive(pid) and time.monotonic() < end:
+        time.sleep(0.1)
 
 
 def remove(path: str | Path | None = None) -> tuple[Path, list[Path]]:
@@ -154,6 +169,7 @@ def remove(path: str | Path | None = None) -> tuple[Path, list[Path]]:
         raise DemoError(f'{root} was not made by `{shown_cmd()} demo`: left as it is')
     if what := busy(root):
         raise DemoError(f'{what} is up in {root}: end it first (there: `{shown_cmd()} stop`)')
+    end_page_only(root)
     home = _home(root)
     worktrees = [Path(l[len('worktree '):]) for l in _git(root, 'worktree', 'list', '--porcelain').splitlines()
                  if l.startswith('worktree ')]
