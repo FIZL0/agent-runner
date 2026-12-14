@@ -210,19 +210,22 @@ def type_first_later(text: str) -> None:
 ASKED = re.compile(r'\*\* \([^)]*\) Control session \d+ asked the person: "(.*?)" Carry on from their answer ')
 ROUTE = ('When the answer is to queue work in another project the question names, run `plan add` in that project\'s '
          'own checkout: the answer allows that one command there')
-NO = re.compile(r'\W*(?:no|not|never|don\W?t|do not|cancel|skip|stop|nothing|none|neither|later|keep|leave|wait|hold|only here|here)\b', re.I)
-YES = re.compile(r'\W*(?:yes|yep|yeah|ok|okay|sure|go|do it|do so|please|queue|add|file|both|all)\b', re.I)
 
 
 def says_yes(said: str, question: str, project: str) -> bool:
-    """Whether the answer `said` is a yes to `question` for `project`: a word of yes, or one of the options in the
-    question's closing bracket that is not a no. A project only the options name must be in the answer."""
+    """Whether the answer `said` takes, by its name, one of the options in `question`'s closing bracket (the answer
+    the person tapped, or `plan confirm` passed); F676: no words of yes or no are read, a reply in words waits. A
+    project only the options name must be in the answer."""
     b = re.search(r'\[([^\[\]]+)\](?:\s+https?://\S+)*\s*$', question)
     options = [o.replace('(recommended)', '').strip() for o in re.split(r'\s+/\s+', b[1])] if b else []
     names = re.compile(rf'(?<![\w-]){re.escape(project)}(?![\w-])')
     if not names.search(question[:b.start()] if b else question) and not (names.search(question) and names.search(said)):
         return False
-    return not NO.match(said) and bool(YES.match(said) or any(o and said.lower().startswith(o.lower()) for o in options))
+    said = ' '.join(said.split()).strip(' `\'".!')
+    return any(o and said.lower() == o.lower() and not _DECLINES.match(o) for o in options)
+
+
+_DECLINES = re.compile(r'\W*(?:no|not|never|don\W?t|do not|cancel|skip|stop|nothing|none|neither|later|keep|leave|wait|hold)\b', re.I)
 
 
 def allowed(line: str, project: str) -> bool:

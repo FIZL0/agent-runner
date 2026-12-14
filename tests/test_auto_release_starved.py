@@ -14,7 +14,8 @@ from unittest import mock
 
 from _check import check, eq, git, report
 
-from agent_runner import autorelease as A, plan as P, runner as R, state as S  # noqa: E402
+from agent_runner import autorelease as A, plan as P, state as S  # noqa: E402
+from agent_runner import state as state_m
 
 TODO = """# TODO
 
@@ -30,7 +31,7 @@ TOML = '[run]\ntest = "true"\nremote = false\nmin_free_gb = 0\nauto_release = { 
 
 
 def releases() -> list[str]:
-    return [t for t in P.open_ids(P.lines(R.C.todo)) if P.release(t)]
+    return [t for t in P.open_ids(P.lines(state_m.C.todo)) if P.release(t)]
 
 
 def test_starved():
@@ -82,8 +83,8 @@ def test_idle_queues():
     print('idle release unchanged: queued when the run goes idle with landed work')
     with mock.patch.object(A, 'landed_since_release', lambda b: ['T1']):
         check(A.auto_release('main', idle=True), 'queued at idle')
-    R.C.todo.write_text(TODO, encoding='utf-8')
-    git(R.ROOT, 'commit', '-qam', 'fresh')
+    state_m.C.todo.write_text(TODO, encoding='utf-8')
+    git(state_m.ROOT, 'commit', '-qam', 'fresh')
 
 
 def test_idle():
@@ -103,7 +104,7 @@ def main() -> int:
     git(repo, 'add', '-A')
     git(repo, 'commit', '-qm', 'start')
     os.environ['AGENT_RUNNER_REPO'] = str(repo)
-    R.init(repo)
+    state_m.init(repo)
     return report([test_idle_queues, test_starved, test_guards, test_idle])
 
 

@@ -43,7 +43,7 @@ Mostly for agents (you can run these too)
     agent-runner take B646            do B646 in your own session beside a run: prints its worktree and prompt
     agent-runner take B646 --merge    after `done` there: the runner tests and merges it (--drop: give it back)
     agent-runner resume B646          continue B646's last session, cut off by a dropped network or a reboot
-    agent-runner done B646 "Halve the sheet's memory" [--blocked "why"]
+    agent-runner done B646 "Halve the sheet's memory" [--blocked "why"] [--changelog "Fixed: ..."]
     agent-runner finish "summary"     in a slot, after done: end the session now
     agent-runner ask "question"       in a slot: park the task under Needs you; the answer resumes the session
     agent-runner review B646          in a slot: a fresh one-shot's spec review of its diff against its brief
@@ -159,8 +159,8 @@ def user_brief() -> int:
         from agent_runner.config import user_hook_root
         if (root := user_hook_root()) is None:
             return 0
-        from agent_runner import runner
-        text = runner.user_brief(root)
+        from agent_runner import control
+        text = control.user_brief(root)
         if text:
             sys.stdout.write(text)
             sys.stdout.flush()
@@ -207,33 +207,36 @@ COMMANDS = {
     'setup': ('setup', 'main'),  # F49
     'demo': ('demo', 'main'),  # F194a: the example project
     'run': ('runner', 'cmd_run'),
-    '--attach': ('runner', 'cmd_background_attach'),  # bare, then attach: the run view in this terminal
-    'attach': ('runner', 'cmd_attach'),
-    'list': ('runner', 'cmd_list'),  # F80: every session on this device
-    'control': ('runner', 'cmd_control'),
+    '--attach': ('cmds', 'cmd_background_attach'),  # bare, then attach: the run view in this terminal
+    'attach': ('cmds', 'cmd_attach'),
+    'list': ('cmds', 'cmd_list'),  # F80: every session on this device
+    'control': ('cmds', 'cmd_control'),
     'context': ('context', 'main'),
     'cost': ('cost', 'main'),
+    'branches': ('branches', 'main'),  # F731a: in-progress branches and their owners
     'resume': ('runner', 'cmd_resume'),
-    'sheet': ('runner', 'cmd_sheet'),  # F18
+    'sheet': ('cmds', 'cmd_sheet'),  # F18
     'pick-links': ('pick_links', 'cmd_pick_links'),  # F614
     'pitch': ('pitch', 'cmd_pitch'),  # F98
-    'take': ('runner', 'cmd_take'),
-    'wip': ('runner', 'cmd_wip'),  # F23
+    'take': ('cmds', 'cmd_take'),
+    'wip': ('land', 'cmd_wip'),  # F23
     'stop': ('runner', 'cmd_stop'),
-    'status': ('runner', 'cmd_status'),
-    'since': ('runner', 'cmd_since'),
-    'needs': ('runner', 'cmd_needs'),  # F44
+    'status': ('cmds', 'cmd_status'),
+    'since': ('cmds', 'cmd_since'),
+    'needs': ('cmds', 'cmd_needs'),  # F44
     'notify': ('web_push', 'cmd_notify'),  # F540
-    'upgrade': ('runner', 'cmd_upgrade'),  # B49
+    'upgrade': ('cmds', 'cmd_upgrade'),  # B49
     'glossary': ('glossary', 'main'),  # F22
     'voice': ('voice', 'main'),  # F21
     'speech': ('speech', 'main'),  # F158: the voices Talk reads with
     'finish': ('tools', 'cmd_finish'),  # F102: a slot's agent ends its session now
     'ask': ('tools', 'cmd_ask'),  # F102: a slot's agent asks the person; the answer resumes it
     'wait-for': ('shared_tools', 'cmd_wait_for'),  # F168: a slot's agent gives up its slot for a shared tool
+    'hosts': ('project_hosts', 'main'),  # F726: projects on other machines and the ssh host that reaches each
     'device': ('devices', 'cmd_device'),  # F169: the devices this project uses
     'publish-page': ('page_copy', 'cmd_publish_page'),  # F106f: a page for the person, on any engine
     'page-only': ('page_only', 'main'),  # F402b1: the run page while no run is up; the launcher's w starts it
+    'retry': ('retry_tried', 'cmd_retry'),  # B1136: the run starts its tried tasks again
     'review': ('review', 'cmd_review'),  # F406e: the spec review as a one-shot, on any provider
     'login': ('login', 'main'),  # F106e: the provider logins the harness loop runs on
     'shot': ('shot', 'cmd_shot'),  # F643: a headless screenshot at a width, and its sideways overflow
@@ -266,9 +269,9 @@ def main(argv: list[str] | None = None) -> int:
             with git_memo.reads():
                 return plan.main(rest)
         return plan.main(rest)
-    if cmd == 'merge-plan' and len(rest) == 3:  # git's merge driver for the task list (plan.install_driver)
-        from agent_runner import plan
-        return plan.merge_file(*rest)
+    if cmd == 'merge-plan' and len(rest) == 3:  # git's merge driver for the task list (plan_merge.install_driver)
+        from agent_runner import plan_merge
+        return plan_merge.merge_file(*rest)
     if cmd == 'done' and os.environ.get('AGENT_RUNNER_WORKTREE'):  # B103: a slot ticks only its own project's plan
         from agent_runner import plan
         from agent_runner.config import cfg
@@ -302,8 +305,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmds.cmd_pick(main_checkout(), hint=said)
         if said:
             print(f'agent-runner: {said}', file=sys.stderr)
-        from agent_runner import runner
-        return runner.cmd_background(rest)
+        from agent_runner import cmds
+        return cmds.cmd_background(rest)
     if cmd == 'home' and rest[:1] and rest[0] in ('install', 'uninstall', 'status', 'list', 'serve', 'add',
                                                   'remove', 'peer', 'peers', 'trust'):  # F94: Runner Home, every project on one page
         from agent_runner import home
@@ -321,8 +324,8 @@ def main(argv: list[str] | None = None) -> int:
         from agent_runner import cap_hold
         return cap_hold.cmd_force_id(rest[0])
     if cmd in ('pause', 'force', 'slots', 'key'):
-        from agent_runner import runner
-        return runner.cmd_key(rest, f'{runner.RUNNER} {cmd}')
+        from agent_runner import cmds
+        return cmds.cmd_key(rest, f'{cmds.RUNNER} {cmd}')
     if cmd == 'guide':
         from agent_runner.guide import cmd_guide  # C2: `guide <topic>` prints one branch's page
         return cmd_guide(rest)

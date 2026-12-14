@@ -11,8 +11,10 @@ import json
 from pathlib import Path
 from unittest import mock
 from _check import check, eq, report
+from agent_runner import plan_concepts
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from _ui_model import in_tmp,TODO, NOW, fake_run, ran_by, chat, said  # noqa: E402
 
 
@@ -70,7 +72,7 @@ def test_decide_options_f181c(tmp: Path) -> None:
         todo.write_text(plain.replace('DECIDE: which layout https://claude.ai/artifact/abc', f'DECIDE: {words}'), encoding='utf-8')
         return U.row_of('need', 'D3')
     said = lambda row: [(a['label'], a['value']) for a in row['answers']]  # noqa: E731
-    look = [('Full (recommended)', 'Full'), ('Small', 'Small'), ('No change', 'No change')]
+    look = [('Full', 'Full'), ('Small', 'Small'), ('No change', 'No change')]
     f179 = 'Which look for the chat window: Full (recommended), Small, or no change?'
     eq((said(row := ask(f'{f179} {link}')), row.get('options')), ([], None), "F179's question, options in prose: never guessed")
     row = ask(f'Which look for the chat window? [Full (recommended) / Small / No change] {link}')
@@ -78,9 +80,9 @@ def test_decide_options_f181c(tmp: Path) -> None:
     check('[Full' not in json.dumps([row['ask'], row['ask_short'], row['what'], row['detail']['steps'], row['detail']['summary']]),
           'the bracket is not shown in the question', row)
     eq(U.row_labels('need', row), {'need_answer1': 'Full', 'need_answer2': 'Small', 'need_answer3': 'No change'}, 'what a press sends: the bare names')
-    eq(said(ask('Which size? [small / iPhone (Recommended)]')), [('iPhone (recommended)', 'iPhone'), ('small', 'small')],
+    eq(said(ask('Which size? [small / iPhone (Recommended)]')), [('iPhone', 'iPhone'), ('small', 'small')],
        'the recommended first, the rest as given, names as written')
-    eq(said(ask('Ship it? [Yes / No (recommended)].')), [('No (recommended)', 'No'), ('Yes', 'Yes')], 'Yes and No with one recommended')
+    eq(said(ask('Ship it? [Yes / No (recommended)].')), [('No', 'No'), ('Yes', 'Yes')], 'Yes and No with one recommended')
     for bad in ('[A]', '[A/B]', '[A / ]', '[ / B]', '[A / a]', '[A (recommended) / B (recommended)]', '[A / B', '[A / B] or so',
                 '[A [x] / B]', '[A / -b]', '[' + ' / '.join(f'o{j}' for j in range(13)) + ']', '[(recommended) / B]'):
         row = ask(f'Which one? {bad}')
@@ -93,7 +95,7 @@ def test_decide_options_f181c(tmp: Path) -> None:
     f.parent.mkdir(parents=True, exist_ok=True)
     opts = [{'name': 'Keep'}, {'name': 'Move [it] / all', 'rec': True}]
     f.write_text(json.dumps({'options': opts}), encoding='utf-8')
-    eq(said(ask('Which one, then?')), [('Move [it] / all (recommended)', 'Move [it] / all'), ('Keep', 'Keep')], "the ask file's options")
+    eq(said(ask('Which one, then?')), [('Move [it] / all', 'Move [it] / all'), ('Keep', 'Keep')], "the ask file's options")
     row = ask('Which one? [A / B]')
     eq((row['answers'][1]['value'], row['what']), ('Keep', 'Which one?'), 'it wins over a bracket, which is still not shown')
     for bad in ('x', [], [{'name': 'A'}], [{'name': 'A'}, 'B'], [{'name': 'A'}, {'name': 3}], [{'name': 'A'}, {'name': 'B', 'rec': 'yes'}]):
@@ -107,7 +109,7 @@ def test_decide_options_f181c(tmp: Path) -> None:
     eq((said(row[0]), row[0]['what']), ([('Done', 'Done')], 'Log in [A / B]'), 'only a DECIDE has them')
     row = ask('Which look? [Full (recommended) / Small]')
     eq(U.need_options(row), ['Full (recommended)', 'Small'], "the chat's text lists them")
-    with mock.patch.object(U, 'SEND', [lambda t: check(False, 'no session starts', t)]):
+    with mock.patch.object(UA, 'SEND', [lambda t: check(False, 'no session starts', t)]):
         eq(U.act('run_control', key='need_answer1', tid='D3', text='Full (recommended)')['ok'], False, 'the bare name only')
         r = U.act('run_control', key='need_answer1', tid='D3', text='Full', note='dark  too')  # the real plan confirm
     eq((r['ok'], r['gone'], r['argv'][-3:]), (True, 'D3', ['confirm', 'D3', 'Full: dark too']), 'a press: plan confirm, with the note')
@@ -126,18 +128,20 @@ def test_need_detail_f162(tmp: Path) -> None:
     for odd in ('', 'x', '  a; b  ', 'Pick: 1) a 2) b', 'Read (a; b: c', 'See https://x.y/z: ok. e.g. This one; then\nthat', '`a; b` then c'):
         eq(''.join(p for _, p in N.split_ask(odd)), odd, f'joined back: {odd!r}')
     b = got['B160']
-    eq((b['said'], b['where'], b['summary']), ('Check this', 'iPhone, Safari', 'Reload, open a chat, tap the message box'), 'the card')
-    eq(b['steps'], ['Reload, open a chat, tap the message box', 'Close the keyboard', 'Same in Talk, Home, Settings and a sheet.'], 'B160: the steps')
+    # F721: no device and no steps are guessed from the words: they stay as written, in the lead
+    eq((b['said'], b['where'], b['summary']), ('Check this', '', 'On an iPhone in Safari, after this lands and the run restarts'), 'the card')
+    eq(b['steps'], [], 'B160: no steps guessed')
     eq(b['expect'], ['The header stays and the box rides up with no grey band.', 'It glides back.'], 'B160: what to see')
-    eq(b['lead'], ['On an iPhone in Safari, after this lands and the run restarts'], 'B160: where and when')
+    eq(b['lead'], ['On an iPhone in Safari, after this lands and the run restarts', 'Reload, open a chat, tap the message box',
+                   'Close the keyboard', 'Same in Talk, Home, Settings and a sheet.'], 'B160: the words as written')
     check('Chat and Home were already seen working on the iPhone 15 Pro' in b['notes'], 'B160: the rest is kept', b['notes'])
     eq((len(got['F154']['steps']), got['F154']['expect'], got['F154']['where']),
-       (2, ['Taps still open rows, and holding a chat row still drags it'], 'iPhone'), 'F154')
-    eq((got['F106h']['said'], len(got['F106h']['steps']), got['F106h']['expect']), ('Do this', 1, []), 'F106h: code after a colon is the same step')
-    check('`run login copilot`' in got['F106h']['steps'][0], 'and it is kept', got['F106h'])
+       (0, ['Taps still open rows, and holding a chat row still drags it'], ''), 'F154')
+    eq((got['F106h']['said'], len(got['F106h']['steps']), len(got['F106h']['lead']), got['F106h']['expect']), ('Do this', 0, 1, []), 'F106h: code after a colon is the same piece')
+    check('`run login copilot`' in got['F106h']['lead'][0], 'and it is kept', got['F106h'])
     eq((got['B163']['said'], got['B163']['steps']), ('Stuck', ['Waits for its Windows run']), 'B163')
-    eq((len(got['B177']['steps']), len(got['B177']['expect'])), (3, 1), 'B177: then is a step, the colon what to see')
-    eq((len(got['R6']['steps']), got['R6']['expect']), (3, ['Is the run still going?']), 'R6: (1) and (2)')
+    eq((len(got['B177']['steps']), len(got['B177']['lead']), len(got['B177']['expect'])), (0, 3, 1), 'B177: then is a piece, the colon what to see')
+    eq((len(got['R6']['steps']), len(got['R6']['lead']), got['R6']['expect']), (0, 4, ['Is the run still going?']), 'R6: its when, (1) and (2)')
     eq(N.detail('DECIDE', 'F1', 'Which look: Full, Small?', '', '')['question'], 'Which look: Full, Small?', 'a question is one piece')
     for ask in ('Stuck: 1) do this. 2) do that', 'Stuck: (1) do this. (2) do that', 'Stuck: 1. do this. 2. do that - reply with what to do'):  # B797
         eq(''.join(p for _, p in N.split_ask(ask, False)), ask, f'joined back: {ask!r}')
@@ -191,13 +195,13 @@ def test_decide_question_b223a(tmp: Path) -> None:
     need = lambda ask: P.needs_lines([('DECIDE', 'D9', '', ask, '', 'T', False)])[0]  # noqa: E731
     b221 = ('And a fix. This is finished, but held because R8 was research, which changes no product. "Ship them" merges it '
             'with the findings. "Queue them as their own task" keeps only the findings now and queues the rest. '
-            f'Ship these changes? {P.RESEARCH_BUTTONS}')
+            f'Ship these changes? {plan_concepts.RESEARCH_BUTTONS}')
     r = row(b221)
     d = r['detail']
     eq((d['question'], d['summary'], d['steps'], d['expect']), ('Ship these changes?', 'Ship these changes?', [], []), 'B221: one question, no steps')
     eq(d['lead'], [b221.split(' Ship these changes?')[0]], 'B221: the rest is its background, whole')
     eq(d['notes'], ['Reply with your answer'], 'its notes kept')
-    eq([o['name'] for o in r['options']], [P.SHIP, P.QUEUE], 'its buttons')
+    eq([o['name'] for o in r['options']], [plan_concepts.SHIP, plan_concepts.QUEUE], 'its buttons')
     check(not any('[' in x for x in [*d['lead'], d['question'], *d['notes']]), 'no bracket repeated', d)
     eq(need(b221), 'D9 - Ship these changes?', 'needs shows the question')
     old = ('R90 is research, but its diff changes code (done.log), so it did not merge. Answer `follow-up` (the code is filed) or '
@@ -238,7 +242,7 @@ def test_decide_question_b223a(tmp: Path) -> None:
     for label in ('CONFIRM', 'BLOCKED'):
         d = row('Open Home; tap Undo: the list returns', label)['detail']
         eq((d['steps'], d['expect'], d['lead'], d['question'], d['summary']),
-           (['Open Home', 'Tap Undo'], ['The list returns'], [], '', 'Open Home'), f'{label}: unchanged')
+           ([], ['The list returns'], ['Open Home', 'Tap Undo'], '', 'Open Home'), f'{label}: the words stay as written (F721)')
 
 
 def test_whole_b793b(tmp: Path) -> None:
@@ -257,7 +261,7 @@ def test_whole_b793b(tmp: Path) -> None:
             check(len(row['ask_short']) <= U.ASK_SHORT, f'{label}: ask_short is cut', row['ask_short'])
         if label in ('CONFIRM', 'BLOCKED'):
             d = U.needs_rows([(label, 'D9', '', f'1) {step}. 2) {step}', '', title, False)], NOW)[0][0]['detail']
-            eq((d['summary'], d['steps']), (step + '.', [step + '.', step]), f'{label}: two long steps, each whole')
+            eq((d['summary'], d['steps'], d['lead']), (step + '.', [], [step + '.', step]), f'{label}: two long pieces, each whole')
 
 
 def test_old_script_c37a(tmp: Path) -> None:
@@ -275,7 +279,7 @@ def test_old_script_c37a(tmp: Path) -> None:
     eq([m.get('link') for m in d['step_more']], [None, 'https://example.com/keys', 'https://example.com/help', None], 'its links')
     check(not mark.exists(), 'nothing ran')
     check(not any('cmd' in m for m in d['step_more']), 'no run line')
-    eq(N.detail('CONFIRM', 'D3', 'Check it', 'T', '')['steps'], ['Check it'], 'only a BLOCKED item reads it')
+    eq(N.detail('CONFIRM', 'D3', 'Check it', 'T', '')['steps'], [], 'only a BLOCKED item reads it')
 
 
 def test_part_of_part_b199(tmp: Path) -> None:
@@ -355,7 +359,7 @@ def test_option_tasks_f192d3(tmp: Path) -> None:
     from agent_runner import plan
     real = plan.main
     with mock.patch.object(plan, 'main', lambda a: added.append(a[1:]) or 0 if a[:1] == ['add'] else real(a)), \
-            mock.patch.object(U, 'SEND', [lambda t: check(False, 'no session starts', t)]):
+            mock.patch.object(UA, 'SEND', [lambda t: check(False, 'no session starts', t)]):
         r = U.act('run_control', key='need_answer1', tid='D3', text='Full')
     eq((r['ok'], r.get('queued'), added), (True, 2, [['F', 'a'], ['F', 'b']]), 'a press queues the tasks')
     check('queued already' in todo.read_text(encoding='utf-8'), 'the answer says they are queued')
@@ -395,5 +399,55 @@ def test_chat_outcome_b989(tmp: Path) -> None:
         check(U.need_chat('nonsense!')['code'] == 2, 'an unknown id is still refused')
 
 
+def test_edits_held_f697(tmp: Path) -> None:
+    """F697: a merge held by the main checkout's edits shows one Needs you row, with no plan line blocked."""
+    from agent_runner import asks, edits_held
+    edits_held._ASKED.discard('T9')
+    with mock.patch.object(edits_held.S, 'alarm'):
+        check(edits_held.held('T9', 'main has edits', 0, now=10**6), 'ask file written')
+    rows = [r for r in U.needs_rows([], NOW)[0] if r['id'] == 'T9']
+    eq(len(rows), 1, 'one Needs you row')
+    d = rows[0]['detail']  # T50: the page reads detail.steps; a bare string emptied the whole Needs you list
+    check(isinstance(d, dict) and isinstance(d.get('steps'), list), 'its detail has a steps list', d)
+    edits_held.forget('T9')
+    check(not asks.ask_file('T9').exists(), 'forget clears it')
+
+
+def test_why_open_f751():
+    """F751: opening a Needs you card shows 'Why it waits' already open, no second press"""
+    js = (Path(__file__).resolve().parent.parent / 'agent_runner' / 'page' / '070-plan.js').read_text(encoding='utf-8')
+    opener = next(l for l in js.splitlines() if l.startswith('function needOpen('))
+    check('S.askFold={why:true}' in opener, 'needOpen starts with Why it waits open', opener)
+
+
+def test_review_tab_f733d():
+    """F733d: the pitches leave Needs you for the Review tab; Needs you keeps one count line; the digest counts them;
+    Approve sends the keys the tab showed"""
+    from agent_runner import digest, pitch, ui_model_need as N
+    d = {'pitches': [{'id': 'pitch1'}], 'changes': [
+        {'pitch': 'pitch1', 'state': 'waiting', 'id': 'F1', 'key': 'F1@abc123', 'title': 'one'},
+        {'pitch': 'pitch1', 'state': 'waiting', 'id': 'F2', 'key': 'F2@def456', 'title': 'two'},
+        {'pitch': 'pitch1', 'state': 'pushed', 'id': 'F0', 'key': 'F0@000000', 'title': 'old'}]}
+    plain = {'needs': [{'label': 'DECIDE', 'id': 'B5'}, {'label': 'PITCH', 'id': 'pitch1'}]}
+    with mock.patch.object(pitch, 'read', return_value=d), mock.patch.object(pitch, 'held_after', return_value=''), \
+            mock.patch.object(N, '_snapshot_reviewless', return_value=plain), \
+            mock.patch.object(digest, '_hour', return_value=0), mock.patch.object(digest, 'load', return_value={}), mock.patch.object(digest, '_path', return_value=Path('x')):
+        out = N.snapshot()
+    eq([n['id'] for n in out['needs']], ['B5'], 'Needs you keeps no pitch row')
+    eq(out['needs_review'], {'count': 2, 'line': '2 changes to review'}, 'only the count line stands for them')
+    eq([r['id'] for r in out['review']], ['pitch1'], 'the Review tab has the pitch')
+    eq(out['review'][0]['keys'], ['F1@abc123', 'F2@def456'], 'with the keys of its waiting changes')
+    check(out['needs_digest']['line'].endswith('2 changes to review.'), 'the digest counts them', out.get('needs_digest'))
+    eq(digest.push_due([], 0, dt.datetime(2026, 1, 1, 10), {}, 3), 'Needs you: 0 items. 3 changes to review.',
+       'the push goes for changes to review alone')
+    with mock.patch.object(U, 'call', side_effect=lambda argv: {'ok': True, 'argv': argv}) as c:
+        eq(N.review_approve('pitch1', ['F1@abc123'])['argv'], ['pitch', 'approve', 'pitch1', 'F1@abc123'],
+           'Approve sends the key shown')
+        eq(N.review_approve('pitch1', ['; rm'])['ok'], False, 'a bad key is refused')
+        eq(c.call_count, 1, 'and runs nothing')
+    with mock.patch.object(pitch, 'read', return_value={'pitches': [], 'changes': []}):
+        rest, review, n = N.review_split([{'label': 'PITCH', 'id': 'pitch2'}])
+    eq(([r['id'] for r in rest], review, n), (['pitch2'], [], 0), 'a pitch with no waiting change stays on Needs you')
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_chat_outcome_b989), in_tmp(test_chat_settles_item_bug5), in_tmp(test_option_tasks_f192d3), in_tmp(test_open_chat_f209c), in_tmp(test_concept_item_f197b1), in_tmp(test_frame_kept_b860), in_tmp(test_decide_options_f181c), in_tmp(test_decide_question_b223a), in_tmp(test_part_of_part_b199), in_tmp(test_whole_b793b), in_tmp(test_old_script_c37a), in_tmp(test_need_detail_f162), in_tmp(test_need_answers_c33)]))
+    raise SystemExit(report([test_review_tab_f733d, test_why_open_f751, in_tmp(test_edits_held_f697), in_tmp(test_chat_outcome_b989), in_tmp(test_chat_settles_item_bug5), in_tmp(test_option_tasks_f192d3), in_tmp(test_open_chat_f209c), in_tmp(test_concept_item_f197b1), in_tmp(test_frame_kept_b860), in_tmp(test_decide_options_f181c), in_tmp(test_decide_question_b223a), in_tmp(test_part_of_part_b199), in_tmp(test_whole_b793b), in_tmp(test_old_script_c37a), in_tmp(test_need_detail_f162), in_tmp(test_need_answers_c33)]))

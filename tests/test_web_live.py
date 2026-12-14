@@ -27,7 +27,9 @@ from _trust import asked, trusted_checks
 from agent_runner import config as CF  # noqa: E402
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from agent_runner import web as W  # noqa: E402
+from _webpatch import WP  # noqa: E402
 from _web import TODO, fake_repo, get, post, LOGIC_DRIVER, logic_js, in_tmp  # noqa: E402
 
 
@@ -53,8 +55,8 @@ def test_feed_pane_concept(tmp: Path) -> None:
 
         def no_send(t):
             raise AssertionError(f'B139: a quick ask reached c1: {t!r}')
-        with mock.patch.object(U, 'SEND', [no_send]), \
-                mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, 'control 7 is starting'))[1]]):
+        with mock.patch.object(UA, 'SEND', [no_send]), \
+                mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, 'control 7 is starting'))[1]]):
             code, out = post(f'{base}/act?t={token}', {'name': 'quick_ask', 'args': {'key': 'needs', 'wait': False}})
         eq((out['ok'], out['name'], ran), (True, 'c7', [['control', '--new', '--no-wait', '--ask', 'what needs me?', '--no-feed']]),
            'B139: a quick ask through /act starts a new control session with it, named for the page to open')
@@ -760,10 +762,10 @@ def test_reload_b177(tmp: Path) -> None:
     eq(o['talkEnded'], [True, True, True, '', 0], "Talk's chat that has ended: its words and that it ended; the next message opens a new one")
     eq((o['talkGone'], o['talkNone'], o['talkOwn']), (True, '', ['', 'c4']), 'a gone one greets; another tab, or another project on the same address, does not set it')
     eq(o['other'], [home, ['plan', None], home], 'two projects, or two tabs, do not share')
-    eq(o['own'], [home, ['plan', None]], "nor two projects on a run's own address")
-    eq(o['junk'], [home] * 4 + [['plan', None]], 'what is no place is Home; an old view name is its new one')
+    eq(o['own'], [home, ['status', None]], "nor two projects on a run's own address")
+    eq(o['junk'], [home] * 4 + [['status', None]], 'what is no place is Home; an old view name is its new one (F669: Agents is Running now)')
     eq(o['boom'], ['talk', None], 'storage that throws: the page loads and works')
-    eq(o['link'], [['plan', None], '/p/a/?t=x', ['plan', None], ['home', 'c5'], ['home', 'c5'], ['settings', None, 1]],
+    eq(o['link'], [['plan', None], '/p/a/?t=x', ['status', None], ['home', 'c5'], ['home', 'c5'], ['settings', None, 1]],
        "a link's view or chat wins and leaves the address; one that names nothing does not; one followed in the open page")
     eq(o['talkFirst'], [True, False], 'Talk waits for its chat without a greeting')
     eq(o['talk'], [['talk', None], 'c4', True, [], 0, ''], "Talk's own chat, with no reply read aloud and no mic")
@@ -837,7 +839,7 @@ FEED_DRIVER = r"""
 const page = require('fs').readFileSync(process.argv[2], 'utf8').replace(/\r\n/g, '\n');
 const logic = page.split('<script id="logic">')[1].split('</script>')[0].replace(/if\(typeof module[^\n]*/, '');
 const part = page.slice(page.indexOf('const FD={'), page.indexOf('/* the touch layer over the frame'));
-const el = () => ({hidden: false, kids: [], appendChild(x) { this.kids.push(x); x.box = this }, classList: {toggle() {}}});
+const el = () => ({hidden: false, kids: [], appendChild(x) { this.kids.push(x); x.box = this }, classList: {toggle() {}}, querySelectorAll: () => []});
 const els = {feed: el(), body: el(), feedframe: el(), feedsay: el(), feedstand: el(), feedline: el()}, $ = k => els[k];
 els.feed.clientWidth = 1020;
 const on = {}, docOn = {}, location = {origin: 'https://x'}, addEventListener = (t, f) => on[t] = f;
@@ -1090,7 +1092,7 @@ def test_session_proxy_f114(tmp: Path) -> None:
                 while len(back) < 7 and (d := c.recv(99)):
                     back += d
                 eq(back, b'echo:hi', 'flows both ways')
-        with mock.patch.object(W, 'resumable', return_value='sid'), mock.patch.object(U, '_bridge_link', return_value='L'), \
+        with WP(W, 'resumable', return_value='sid'), mock.patch.object(U, '_bridge_link', return_value='L'), \
                 mock.patch.object(W.shutil, 'which', return_value='ttyd'):
             r = json.loads(get(f'{base}/terminal/c6?t={token}')[1])
             eq((r['ok'], r['live'], r['link'], r['resume']), (False, False, 'L', True), 'an ended chat: its link and Resume')
@@ -1101,7 +1103,7 @@ def test_session_proxy_f114(tmp: Path) -> None:
                 out = post(f'{base}/act?t={token}', {'name': 'resume_chat', 'args': {'chat': 'c6'}})[1]
             eq((out['ok'], ro.call_args[0]), (True, (6, 'sid')), 'resume_chat reopens its conversation')
         check(not U.act('resume_chat', chat='s1')['ok'] and not U.act('resume_chat', chat='../x')['ok'], 'not a slot, not a path')
-        with mock.patch.object(W, 'session_live', return_value=True), mock.patch.object(W, 'headless', return_value=True):
+        with WP(W, 'session_live', return_value=True), WP(W, 'headless', return_value=True):
             check('headless' in W.no_session('s2')['out'], 'a headless slot says so')
     finally:
         srv.stop()

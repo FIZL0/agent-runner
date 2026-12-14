@@ -9,7 +9,8 @@ def uses(c, flag: str = '') -> bool:
     over: fallback.chain_next). Not [models] docs: that is a subagent of a Claude Code
     task session, so with none it never runs. [models] audit, or a claude model on a task's own line, is not counted: only that task
     waits, for Claude Code (login.unlogged) or for its usage and API (`own_tasks`)."""
-    from agent_runner.config import agent_missing, harness_model
+    from agent_runner.config import harness_model
+    from agent_runner.config_settings import agent_missing
     models = getattr(c, 'models', None)
     if not isinstance(models, dict):
         return True
@@ -29,7 +30,8 @@ def account(c) -> bool:
 def lacking(model: str, c) -> bool:
     """A task on settled `model` needs Claude Code, which this machine lacks, in a project that needs it for nothing else
     (one that does is held as a whole: sched.agent_held)."""
-    from agent_runner.config import agent_missing, harness_model
+    from agent_runner.config import harness_model
+    from agent_runner.config_settings import agent_missing
     return not harness_model(model, c.providers) and not uses(c) and bool(agent_missing(c.root, c.run['agent']))
 
 
@@ -37,7 +39,8 @@ def own_tasks(c, branch: str, model: str) -> dict[str, str]:
     """B791: {id: model} of the open tasks whose own model is claude's, in a project that needs this machine's Claude
     account for nothing else, with Claude Code here: its usage caps and API hold these tasks alone. Empty in a project
     they hold as a whole (`account`)."""
-    from agent_runner.config import agent_missing, harness_model
+    from agent_runner.config import harness_model
+    from agent_runner.config_settings import agent_missing
     if (c.run.get('agent') or 'claude') != 'claude' or uses(c) or agent_missing(c.root, 'claude'):
         return {}
     from agent_runner.sched import tasks

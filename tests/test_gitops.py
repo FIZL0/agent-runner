@@ -10,7 +10,8 @@ from pathlib import Path
 
 from _check import check, eq, git, report
 
-from agent_runner import config as CF, runner as R  # noqa: E402
+from agent_runner import config as CF  # noqa: E402
+from agent_runner import state as state_m
 from agent_runner.gitops import push  # noqa: E402
 
 
@@ -35,7 +36,7 @@ def test_stale_attempt() -> None:
         git(repo, 'push', '-q', '-u', 'origin', 'main')
         git(tmp, 'clone', '-q', str(bare), str(other))
         CF._cfg.cache_clear()
-        R.init(repo)
+        state_m.init(repo)
         git(other, 'checkout', '-q', '-b', 'task/X1')  # the earlier attempt, pushed
         commit(other, 'a.txt', 'old attempt')
         git(other, 'push', '-q', 'origin', 'task/X1')

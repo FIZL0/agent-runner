@@ -103,7 +103,7 @@ def test_page(tmp: Path) -> None:
     eq(o['order'], ['B2', 'F440', 'F440b>1', 'F440c>1', 'F440c1>2', 'F440d>1', 'X9>1', 'F441'],
        'the group stands where its first open part stands; its parts under it in order, a part split again nested; no row twice')
     eq(o['landed'], ['partdone:F440:F440a'], 'the landed part is in its card')
-    eq(o['parked'], ["Parked: a run won't start it", True], 'a parked and a shelved part say so')
+    eq(o['parked'], ["On hold: a run won't start it", True], 'a parked and a shelved part say so')
     eq(o['grip'], [True, ['F440', 'F440b', 'F440c', 'F440c1', 'F440d', 'X9']], 'a part keeps its grip; the split task moves with its parts')
     eq(o['phone'], [True, True], 'at 390px: nothing sideways')
     eq(o['shut'][0], ['B2', 'F440', 'F441'], 'shut: its parts go')

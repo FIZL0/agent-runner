@@ -20,6 +20,9 @@ def test_parts():
     r = logic_js([['taskTextParts', line], ['taskTextParts', '# Result\nNo drop.\n- a\n- b']])
     eq(r[0], {'body': 'Move `x` onto idb. Check: node --test a', 'tags': ['follow-up', 'low', 'held: yes'],
               'files': ['a.js', 'b.js']}, 'prefix gone, tags and files apart')
+    b = '- [~] **B9** (bug) Fix the card. | files: a.js, b.js BLOCKED: (after F1) waits on F1'
+    eq(logic_js([['taskTextParts', b]])[0], {'body': 'Fix the card.', 'tags': ['bug', 'blocked: (after F1) waits on F1'],
+                                             'files': ['a.js', 'b.js']}, 'a [~] line: clean body, BLOCKED a tag')
     eq(r[1]['tags'], [], 'a journal has no tags')
     check(r[1]['body'].startswith('# Result\n\nNo drop.'), 'a heading is a block of its own', r[1]['body'])
 

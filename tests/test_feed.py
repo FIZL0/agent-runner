@@ -10,7 +10,7 @@ from _check import check, eq, git, report
 
 os.environ.pop('CLAUDE_CODE_SESSION_ID', None)  # not the session running this
 
-from agent_runner import runner as R  # noqa: E402
+from agent_runner import control as RC, feed as FM, plat, state as S  # noqa: E402
 
 SID = '11111111-2222-3333-4444-555555555555'
 
@@ -32,7 +32,7 @@ def test_run_ends_old_feed():
     import sys
     import threading
     import time
-    R.init(repo())
+    S.init(repo())
     me = os.getpid()
     for over in ('this run', 'an earlier run'):
         feed = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])
@@ -42,38 +42,38 @@ def test_run_ends_old_feed():
         gone = subprocess.Popen([sys.executable, '-c', 'pass'])
         gone.wait()
         try:
-            R.rc_record('feed', 'demo · runner', feed.pid, me if over == 'this run' else gone.pid, SID)
-            R.C.notes(R.REMOTE_DIR, R.FEED_SID).write_text(f'{SID}\nagent-runner\n', encoding='utf-8')
-            R.C.notes('board.live').write_text(str(board.pid), encoding='utf-8')
+            RC.rc_record('feed', 'demo · runner', feed.pid, me if over == 'this run' else gone.pid, SID)
+            S.C.notes(RC.REMOTE_DIR, FM.FEED_SID).write_text(f'{SID}\nagent-runner\n', encoding='utf-8')
+            S.C.notes('board.live').write_text(str(board.pid), encoding='utf-8')
             for f in ('board.log', 'board.job', 'no-board'):
-                R.C.notes(f).write_text('{}', encoding='utf-8')
-            R.feed.BOARD_WAIT, was = 1, R.feed.BOARD_WAIT
+                S.C.notes(f).write_text('{}', encoding='utf-8')
+            FM.BOARD_WAIT, was = 1, FM.BOARD_WAIT
             try:
-                R.rc_sweep_start()
+                RC.rc_sweep_start()
                 end = time.monotonic() + 30
                 while any(t.name == 'remote-sweep' for t in threading.enumerate()) and time.monotonic() < end:
                     time.sleep(0.05)
             finally:
-                R.feed.BOARD_WAIT = was
-            check(not R.plat.alive(feed.pid), f"{over}: the feed is ended (its teardown archives its entry)")
+                FM.BOARD_WAIT = was
+            check(not plat.alive(feed.pid), f"{over}: the feed is ended (its teardown archives its entry)")
             if sys.platform.startswith('linux'):  # macOS: no command line to tell; it ends once its feed has
                 end = time.monotonic() + 15  # under load the SIGTERMed board can outlast the 1 s BOARD_WAIT
-                while R.plat.alive(board.pid) and time.monotonic() < end:
+                while plat.alive(board.pid) and time.monotonic() < end:
                     time.sleep(0.05)
-                check(not R.plat.alive(board.pid), f'{over}: the board is ended')
-            eq([r for r in R.rc_records() if r['kind'] == 'feed'], [], f'{over}: its record is dropped')
-            eq(R.feed_sid_parts(), ('', ''), f'{over}: its session is forgotten')
-            eq(sorted(f.name for f in R.C.notes().glob('*board*')), [], f'{over}: its files are gone')
+                check(not plat.alive(board.pid), f'{over}: the board is ended')
+            eq([r for r in RC.rc_records() if r['kind'] == 'feed'], [], f'{over}: its record is dropped')
+            eq(FM.feed_sid_parts(), ('', ''), f'{over}: its session is forgotten')
+            eq(sorted(f.name for f in S.C.notes().glob('*board*')), [], f'{over}: its files are gone')
         finally:
             for p in (feed, board):
                 if p.poll() is None:
                     p.kill()
     stranger = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])
     try:
-        R.C.notes('board.live').write_text(str(stranger.pid), encoding='utf-8')  # its pid reused after a reboot
-        R.feed.end_board()
-        check(R.plat.alive(stranger.pid), 'a process that is no board is not touched')
-        check(not R.C.notes('board.live').exists(), 'the stale marker goes')
+        S.C.notes('board.live').write_text(str(stranger.pid), encoding='utf-8')  # its pid reused after a reboot
+        FM.end_board()
+        check(plat.alive(stranger.pid), 'a process that is no board is not touched')
+        check(not S.C.notes('board.live').exists(), 'the stale marker goes')
     finally:
         stranger.kill()
         stranger.wait()
@@ -85,12 +85,12 @@ def test_no_feed_starts():
     import io
     from unittest import mock
     from agent_runner import cmds, control as K, guide, loop
-    R.init(repo())
+    S.init(repo())
     for gone in ('start_board', 'keep_board', 'board_feed', 'feed_argv'):
-        check(not hasattr(R, gone) and not hasattr(loop, gone), f'{gone} is gone')
+        check(not hasattr(loop, gone), f'{gone} is gone')
     started = []
     for win in (False, True):
-        with mock.patch.object(K, 'remote_on', lambda: True), mock.patch.object(R.plat, 'WINDOWS', win), \
+        with mock.patch.object(K, 'remote_on', lambda: True), mock.patch.object(plat, 'WINDOWS', win), \
                 mock.patch.object(K, 'hidden_shim', lambda *a, **k: started.append(a) or (1, '')):
             K.start_control()
             brief = K.control_brief()
@@ -117,7 +117,7 @@ def test_feed_hand_off_is_gone():
     from agent_runner import cmds
     for gone in ('feed_wait', 'feed_take', 'feed_latest', 'feed_scan', 'feed_files', 'feed_sid', 'feed_pending',
                  'control_late_files', 'forward_late', 'forward_late_files', 'FORWARD_FLAG', 'FEED_WAIT'):
-        check(not hasattr(R, gone) and not hasattr(R.feed, gone), f'{gone} is gone')
+        check(not hasattr(FM, gone), f'{gone} is gone')
     for flag in ('--forward', '--runner', '--from-feed', '--feed-sid'):
         with contextlib.redirect_stderr(io.StringIO()):
             try:
@@ -133,10 +133,10 @@ def test_queued_message():
         'type': 'attachment', 'uuid': 'q1', 'version': '2.1.303',
         'attachment': {'type': 'queued_command', 'prompt': prompt, 'commandMode': mode,
                        'origin': {'kind': 'human'}, 'source_uuid': 'src-q1'}}
-    got = R.feed.queued_message(queued('hello there'))
+    got = FM.queued_message(queued('hello there'))
     check(got is not None and got['type'] == 'user' and got['message']['content'] == 'hello there',
           'a queued prompt comes back in a user entry\'s shape', got)
-    eq(R.feed.queued_message(queued('<task-notification>x</task-notification>', 'task-notification')), None,
+    eq(FM.queued_message(queued('<task-notification>x</task-notification>', 'task-notification')), None,
        'a queued task notification is not a person message')
 
 
@@ -146,7 +146,7 @@ def test_control_new_ask_opens_session():
     import io
     from unittest import mock
     from agent_runner import cmds, feed as F
-    R.init(repo())
+    S.init(repo())
     opened = []
 
     def run(*argv):
@@ -195,7 +195,7 @@ def test_feed_on_a_provider():
     d = repo()
     toml = '[models]\nfeed = "codex:gpt-test"\n\n[run]\nagent = "/nonexistent/claude-f406e"\n'
     (d / 'runner.toml').write_text(toml)
-    R.init(d)
+    S.init(d)
     page = d / 'options.html'
     page.write_text('<h1>options</h1>')
     fake, log = d / 'fake.mjs', d / 'calls.jsonl'
@@ -203,7 +203,7 @@ def test_feed_on_a_provider():
     env = {'AGENT_RUNNER_HARNESS_PROVIDER': str(fake), 'FAKE_LOG': str(log), 'AGENT_RUNNER_SLOT': '1',
            'AGENT_RUNNER_REPO': str(d)}
     said: list = []
-    with mock.patch.dict(os.environ, env), mock.patch.object(PC, 'C', R.C), mock.patch.object(PC, 'log', said.append):
+    with mock.patch.dict(os.environ, env), mock.patch.object(PC, 'C', S.C), mock.patch.object(PC, 'log', said.append):
         if shutil.which('node'):
             eq(PC.page_copy_publish(page, ''), '', 'no claude.ai page, whatever the model answers')
             call = [json.loads(x) for x in log.read_text().splitlines()]
@@ -212,7 +212,7 @@ def test_feed_on_a_provider():
             check(str(page) in call[0]['said'], 'and is handed the page', call[0]['said'])
             check('finish' not in call[0]['system'], 'its system text names no slot tools')
             check(len(call) == 2 and not (d / 'ran-bash').exists(), 'a tool it was not given does not run')
-            eq(list(R.C.notes().glob('once-*')), [], 'its prompt file goes')
+            eq(list(S.C.notes().glob('once-*')), [], 'its prompt file goes')
             check('made-up' in feed.harness_once('codex:gpt-test', 'hi', d, 60)[0], 'harness_once gives its last words')
             with mock.patch.dict(os.environ, FAKE_FAIL='1'):
                 got, why = feed.harness_once('codex:gpt-test', 'hi', d, 60)
@@ -231,9 +231,9 @@ def test_feed_on_a_provider():
         # a claude feed model, and no claude on this machine
         d2 = repo()  # its own: the settings are kept per folder
         (d2 / 'runner.toml').write_text(toml.replace('codex:gpt-test', 'haiku'))
-        R.init(d2)
+        S.init(d2)
         check(not feed.feed_on_harness(), 'a claude feed model')
-        with mock.patch.object(PC, 'C', R.C):
+        with mock.patch.object(PC, 'C', S.C):
             dest, url = PC.publish_page('K2', page)
             eq((dest.read_text(), url, PC.concept_url('K2')), ('<h1>options</h1>', '/concept/K2', '/concept/K2'),
                'no claude on PATH: the local copy is the answer, recorded for done')
@@ -247,7 +247,7 @@ def test_feed_on_a_provider():
                 rc = cli.main(['publish-page', str(page), '--id', 'K4'])
             finally:
                 os.chdir(was)
-                PC.C = R.C
+                PC.C = S.C
         check(rc == 0 and 'no claude.ai page' in out.getvalue(), 'publish-page goes through and says so', out.getvalue())
     from agent_runner import ui_model as Q
     row = ('CONCEPT', 'F9', 'K2', 'waiting for your OK on /concept/K2', '/concept/K2', 'a title', False, '')

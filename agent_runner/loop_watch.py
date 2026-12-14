@@ -11,7 +11,7 @@ import threading
 import time
 import traceback
 import webbrowser
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 from agent_runner import agent_hold, brief_arrives, claude_use, exit_hook, fallback as FB, settings_live, ci, file_split, gitops, no_commits, no_push, plan as P, plansync, plat, shared_tools, stack, undo
@@ -61,6 +61,30 @@ CI_RERUN = True  # a red run's failed jobs run once more before a task is filed:
 CI_AT = [0.0]  # when `watch_ci` last asked GitHub
 
 
+@contextmanager
+def _watch_ctx(branch: str, unseen: list[str], say):
+    """The preamble `watch_ci` and `watch_issues` share, MERGE already held: the plan pulled under its lock, the
+    shared branch checked out with a clean plan, gh able to see the repository. Yields gh, or None to do nothing
+    (`say(why)` once when gh cannot see it)."""
+    with ExitStack() as hold:
+        if C.plan_external:
+            hold.enter_context(plansync.locked(C))
+            plansync.pull(C, force=True)
+        if git('branch', '--show-current').stdout.strip() != branch or \
+                git('status', '--porcelain', '--', plan_rel('')).stdout.strip():
+            yield None
+            return
+        gh = ci.gh_in(ROOT)
+        if why := ci.reachable(gh):
+            if not unseen:
+                unseen.append(why)
+                say(why)
+            yield None
+            return
+        unseen.clear()
+        yield gh
+
+
 def watch_ci(branch: str, force: bool = False) -> list[str]:
     """`[run] ci_watch`: file one critical task for a red workflow run on the shared branch, or put the run on the task
     that has its failing test (see `ci`, `ci.file_red`).
@@ -80,21 +104,11 @@ def watch_ci(branch: str, force: bool = False) -> list[str]:
     hold = ExitStack()
     try:
         CI_AT[0] = time.time()
-        if C.plan_external:  # the whole look: a gh call or two, seconds
-            hold.enter_context(plansync.locked(C))
-            plansync.pull(C, force=True)
+        gh = hold.enter_context(_watch_ctx(branch, CI_UNSEEN, lambda why: log(f'! ci_watch: gh cannot see this repository ({why}); CI on {branch} is not watched until it '
+                    f'can (`gh auth status`; `ci_watch = false` in [run] to stop looking)')))
         rel = plan_rel('TODO.md')
-        if git('branch', '--show-current').stdout.strip() != branch or \
-                git('status', '--porcelain', '--', plan_rel('')).stdout.strip():
+        if gh is None:
             return []
-        gh = ci.gh_in(ROOT)
-        if why := ci.reachable(gh):
-            if not CI_UNSEEN:
-                CI_UNSEEN.append(why)
-                log(f'! ci_watch: gh cannot see this repository ({why}); CI on {branch} is not watched until it '
-                    f'can (`gh auth status`; `ci_watch = false` in [run] to stop looking)')
-            return []
-        CI_UNSEEN.clear()
         for wf in flows:
             ls = P.lines(ROOT / rel)
             open_text = '\n'.join(l for l in ls if (m := P.ITEM.match(l)) and m.group(2) != 'x')
@@ -146,21 +160,11 @@ def watch_issues(branch: str, force: bool = False) -> list[str]:
     hold = ExitStack()
     try:
         ISSUES_AT[0] = time.time()
-        if C.plan_external:
-            hold.enter_context(plansync.locked(C))
-            plansync.pull(C, force=True)
+        gh = hold.enter_context(_watch_ctx(branch, ISSUES_UNSEEN, lambda why: log(f'! issues_watch: gh cannot see this repository ({why}); its issues are not read until it '
+                    f'can (`gh auth status`; `issues_watch = false` in [run] to stop looking)')))
         rel = plan_rel('TODO.md')
-        if git('branch', '--show-current').stdout.strip() != branch or \
-                git('status', '--porcelain', '--', plan_rel('')).stdout.strip():
+        if gh is None:
             return []
-        gh = ci.gh_in(ROOT)
-        if why := ci.reachable(gh):
-            if not ISSUES_UNSEEN:
-                ISSUES_UNSEEN.append(why)
-                log(f'! issues_watch: gh cannot see this repository ({why}); its issues are not read until it '
-                    f'can (`gh auth status`; `issues_watch = false` in [run] to stop looking)')
-            return []
-        ISSUES_UNSEEN.clear()
         seen_f, filed_f = C.notes('issues.seen'), C.notes('issues.filed')
         book = I.read_filed(filed_f)
         # the issues whose task has closed: a comment naming the merge commit; closed too under trust
@@ -169,17 +173,51 @@ def watch_issues(branch: str, force: bool = False) -> list[str]:
         def commit_of(tid: str) -> str:
             # the merge's own commit (merge.py's message); a task's commits alone could be any id's prefix
             return git('log', '-1', '--format=%h', '-F', f"--grep=Merge branch 'task/{tid}'", branch).stdout.strip()
+        reply = I.reply_mode(C.run.get('issues_reply', 'auto'))
+        replies_f = C.notes('issues.replies')
+        replies = I.read_filed(replies_f)
+        done_rel = plan_rel('DONE.md')
+        # F756: the answers the person settled: post the approved (or edited) text, nothing on Skip
+        for gid, e, said in I.settle_replies(replies, ROOT / rel, ROOT / done_rel):
+            if not commit_plan(f'Plan: {gid}, answer to {I.marker(e.get("number", 0))} '
+                               f'{"skipped" if said is None else "approved"}', rel, done_rel):
+                git('checkout', '-q', '--', rel, done_rel)
+                continue
+            replies.pop(gid, None)
+            if said is not None:
+                replies[f'{I.POST}{gid}'] = {**e, 'msg': said}
+            I.write_filed(replies_f, replies)
+            log(f'{gid}: the answer to {I.marker(e.get("number", 0))} {"skipped" if said is None else "approved"} by the person')
+        for key, e in sorted(replies.items()):
+            if key.startswith(I.POST) and I.answer(gh, int(e['number']), e['tid'], e['trust'], '', '', e['msg']):
+                replies.pop(key, None)
+                I.write_filed(replies_f, replies)
+                log(f'{e["tid"]}: answered {I.marker(e["number"])} as the person approved')
         for tid, n, trust, sha, line in I.to_answer(book, plan_lines, commit_of):
+            if reply == 'ask':
+                gid = I.file_reply_gate(tid, n, trust, I.closed_text(tid, sha, line), ROOT / rel)
+                if not commit_plan(f'Plan: {gid}, the answer to {I.marker(n)} waits for you', rel):
+                    git('checkout', '-q', '--', rel)
+                    continue
+                replies[gid] = {'tid': tid, 'number': n, 'trust': trust, 'msg': I.closed_text(tid, sha, line)}
+                I.write_filed(replies_f, replies)
+                book.pop(tid, None)
+                I.write_filed(filed_f, book)
+                note(f'{gid}: the answer to {I.marker(n)} waits for you')
+                log(f'{gid}: the answer to {I.marker(n)} waits for you under Needs you')
+                continue
             if I.answer(gh, n, tid, trust, sha, line):
                 book.pop(tid, None)
                 I.write_filed(filed_f, book)
                 log(f'{tid}: {"closed" if trust == "trust" else "commented on"} {I.marker(n)}'
                     + (f' (landed in {sha})' if sha else ' (no code change)'))
-        got = I.open_issues(gh, labels)
+        got = I.open_issues(gh, labels, log)
         if got is None:
             return []
         seen = I.read_seen(seen_f)
         trust = I.trust_of(C.run.get('issues_trust', 'skeptical'))
+        if trust in ('contributors', 'members') and any(i['number'] not in seen for i in got):
+            I.add_roles(gh, got)  # B1104: gh issue list has no authorAssociation
         me = I.owner(gh) if trust not in ('trust', I.APPROVE) and any(i['number'] not in seen for i in got) else ''
 
         def file_issue(issue: dict, how: str) -> None:

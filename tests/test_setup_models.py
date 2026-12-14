@@ -57,6 +57,7 @@ def setup(root: Path, answers=(), claude: str = '', terminal: bool = True, creds
     with mock.patch.object(S, 'offer_ttyd', lambda: None), mock.patch.object(S, 'at_terminal', lambda: terminal), \
             mock.patch.object(S, 'offer_web_open', lambda root: None), mock.patch.object(S, 'offer_home', lambda root: []), \
             mock.patch.object(S, 'offer_setup_questions', lambda root, **k: []), \
+            mock.patch.object(S, 'offer_mode', lambda root: []), \
             mock.patch.object(S, 'open_chat', lambda r, text: None), \
             mock.patch.object(M, 'claude_program', lambda r: claude), mock.patch.object(builtins, 'input', answer), \
             mock.patch.object(login, 'stored', lambda: creds or {}), mock.patch.object(subprocess, 'run', run), \

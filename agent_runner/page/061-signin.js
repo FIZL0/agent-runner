@@ -4,10 +4,12 @@
 const PK={devices:null,loading:false,err:'',pick:{},busy:false,link:'',minutes:0,linkName:'',sure:''};
 async function pkPost(path,body){
   try{const r=await fetch(tq(HB+path),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
+    if(r.status===404)return{ok:false,off:true};  // F729b: the route is gone while passkeys are off
     return await r.json()}catch(e){return{ok:false,out:`Could not reach Runner Home: ${plainErr(e)}`}}}
 async function pkLoad(){
   if(PK.loading)return;PK.loading=true;
   const d=await pkPost('passkeys');PK.loading=false;
+  PK.off=!d.ok&&d.off;  // F729b: passkeys are off on the server: hide the section
   if(d.ok){PK.devices=d.devices||[];PK.err=''}else{PK.devices=PK.devices||[];PK.err=d.out||'The sign-in devices could not be read.'}
   render(true);
 }
@@ -48,6 +50,7 @@ function signInHTML(){
   if(!HOME_PAGE)return '';
   if(PK.devices===null&&!PK.loading)setTimeout(pkLoad,0);
   const ds=PK.devices;
+  if(ds===null||PK.off)return '';  // F729b: nothing until the server says passkeys are on
   return `<div class="sec">Sign-in devices<span class="ln"></span></div>${PK.err?card(`<div class="small"><span class="v-bad">${esc(PK.err)}</span></div>`,'','data-k="pkerr"'):''}
     ${ds===null?emptyCard('Loading…'):ds.length?card(ds.map(pkDeviceRow).join(''),'','data-k="pkdevs"'):emptyCard('No device signs in with a passkey yet.')}${pkInviteHTML()}`;
 }

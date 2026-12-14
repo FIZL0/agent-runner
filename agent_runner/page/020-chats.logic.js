@@ -147,9 +147,10 @@ function planWords(q,sessions,queue){
   if(q.state==='after')return q.after_title?`Waits for ${q.after_title}`:'Waits for another task';
   if(q.state==='tool'&&q.tool_wait)return q.tool_wait.charAt(0).toUpperCase()+q.tool_wait.slice(1);  // F168
   if(q.state==='split'&&q.split)return q.split.words;  // B811b
-  if(q.state==='shelved')return 'Shelved until you bring it back';  // F184
+  if(q.state==='shelved')return 'Set aside until you bring it back';  // F184; F669: plainer words
+  if(q.tried)return 'Stopped this run: '+q.tried.why;  // F781: why it stopped; its row opens to the next step and Retry
   if(q.state==='held')return "Held: a run won't start it";  // F429
-  if(q.state==='parked')return "Parked: a run won't start it";  // B118: never 'Ready'
+  if(q.state==='parked')return "On hold: a run won't start it";  // B118: never 'Ready'; F669: plainer words
   if(q.state==='done'||q.state==='dropped'||q.state==='open')return q.state.charAt(0).toUpperCase()+q.state.slice(1);  // F212: a search hit
   if(q.sched_wait)return q.sched_wait.charAt(0).toUpperCase()+q.sched_wait.slice(1);  // B994: the scheduler's own reason (touched files too)
   const by=sameFilesHolder(q,queue);if(by)return `Waits for ${by} (same files)`;  // B974
@@ -172,6 +173,8 @@ function sameFilesHolder(q,queue){
 const SETTINGS_ASK='What settings fit how I use this project?\n\nRead `agent-runner guide settings` and `agent-runner settings`, look at the project (its tests, size, recent run log, usage, this machine), and ask me about my use case what you cannot see. Then recommend each change in one line: `[table] key = value`, why, and who it is saved for (this machine or everyone). Make only the changes I say yes to.';
 /* F630: Home's Audit: the first message of a new chat that grills the codebase (guide grill, Grilling the codebase) */
 const AUDIT_ASK='Grill the codebase.\n\nRead `agent-runner guide grill` (its part Grilling the codebase), then read the code and ask me in rounds of numbered questions, each a finding with your recommended answer, through the audit\'s lenses: assumptions, bad calls, clashes, slop. Then queue the fixes I say yes to.';
+/* B1062: the first message of a chat about a concept whose options page was not kept */
+const REPUBLISH_ASK='Its options page was not kept, so its card shows nothing. Publish the page again (`agent-runner publish-page <the page>`), then run `agent-runner plan concept-updated <its id> "page published again" --file <the page>` so a copy is kept.';
 /* what the message box sends: the About line, your words, then the attachments' paths on this machine */
 function compose(ctx,text,paths){
   text=String(text||'').trim();

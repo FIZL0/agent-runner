@@ -11,6 +11,7 @@ import subprocess as sp
 import sys
 from pathlib import Path
 
+from agent_runner import plan_merge
 from agent_runner import glossary, plan as P, plat
 from agent_runner.state import C, git, hook, log, note, plan_rel
 
@@ -20,13 +21,13 @@ def joinable(f: str) -> bool:
 
     Only for files where a line is a whole record and two agents each added records: a changelog, a
     journal. Not the task list and its archive, whatever the config says: git merges those by task
-    (`plan.merge3`), and a conflict left there is in prose. Never prose, even prose that is only appended to. A union joins
+    (`plan_merge.merge3`), and a conflict left there is in prose. Never prose, even prose that is only appended to. A union joins
     *lines*, and two sides that both reflowed one paragraph give it no line to agree on. It then stitches
     them into something that reads like a sentence and is not one, and a reader believes it. A paragraph
     needs reading, so it goes to a fix session.
     """
     if f in (plan_rel('TODO.md'), plan_rel('DONE.md')):
-        return False  # git merged it by task already (`plan.merge3`): what still conflicts there is prose
+        return False  # git merged it by task already (`plan_merge.merge3`): what still conflicts there is prose
     return is_glossary(f) or any(fnmatch.fnmatch(f, g) for g in [*C.run['joinable'], *C.run['join']])
 
 
@@ -131,7 +132,7 @@ def renumber_doubles(ref: str, onto: str, tid: str, cwd: Path, remote: bool = Fa
     """`ref`, or a commit on top of it that renumbers the tasks it added under an id `onto` already uses.
 
     A branch files a follow-up with the next id its own copy of the plan has free, while main, meanwhile,
-    may have handed that id to another task. The merge keeps both lines (`plan.merge3`), but under one id, so a
+    may have handed that id to another task. The merge keeps both lines (`plan_merge.merge3`), but under one id, so a
     tick or a pick would take one for the other: P118's two follow-ups vanished that way. So before a merge the branch's
     new task gets the next id free on both sides, and every line the branch added or changed that names it
     follows; the change is logged. Run before each merge, the tested one and the one onto main.
@@ -164,7 +165,7 @@ def renumber_doubles(ref: str, onto: str, tid: str, cwd: Path, remote: bool = Fa
                and k not in folds]
     if remote:
         def said(line):  # its own words, without the notes and BLOCKED after them
-            return next((s.strip() for s in P.SEG.split(line.partition('**')[2].partition('**')[2]) if s.strip()), '')
+            return next((s.strip() for s in plan_merge.SEG.split(line.partition('**')[2].partition('**')[2]) if s.strip()), '')
 
         if tid in theirs and tid not in old and tid in ours and theirs[tid] != ours[tid]:
             doubled.append(tid)  # the task of this merge: logged below
@@ -371,7 +372,7 @@ def fold_doubles(base: list[str], ref: list[str], onto: list[str], tid: str) -> 
 
 def _splice(ls: list[str], folded: dict, blocks: dict) -> list[str]:
     """Plan lines `ls` with each folded task's block (`fold_doubles`) swapped for the block of the task it went
-    into, noted, at the first one's place: `plan.merge3` then keeps one task with the notes."""
+    into, noted, at the first one's place: `plan_merge.merge3` then keeps one task with the notes."""
     out, put, i = [], set(), 0
     while i < len(ls):
         m = P.ITEM.match(ls[i])
@@ -400,7 +401,7 @@ TASK_SID: dict[str, str] = {}  # the session that did a task, kept for its repai
 
 
 def task_env(tid: str) -> dict:
-    """The environment for a git merge of `tid`'s branch: the task list's merge driver (`plan.merge3`) lets the
+    """The environment for a git merge of `tid`'s branch: the task list's merge driver (`plan_merge.merge3`) lets the
     branch's own words win where both sides edited the same part of that task's line."""
     return {'env': {**os.environ, 'AGENT_RUNNER_TASK': tid}} if tid else {}
 

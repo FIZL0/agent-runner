@@ -6,7 +6,6 @@ import os
 import tomllib
 from pathlib import Path
 
-from agent_runner import config as _c
 from agent_runner.config import *  # noqa: F401,F403
 from agent_runner.config import (Config, LOCAL, DEFAULTS, _cfg, _load, _typed, _toml_value, local_file, ensure_local,
                                  main_checkout, git_path, move_keys, old_sessions)
@@ -29,13 +28,13 @@ SETTING_CHOICES: dict[tuple[str, str], tuple] = {
 # keys that take more than their default's type: the other types ('off': false, 'bool', 'number', 'text', 'list',
 # 'table')
 SETTING_ALSO: dict[tuple[str, str], tuple[str, ...]] = {
-    ('plan', 'glossary'): ('off',), ('run', 'control_idle'): ('off',), ('run', 'control_ask'): ('off',), ('run', 'ci_watch'): ('off', 'list'),
-    ('run', 'issues_watch'): ('list',), ('run', 'issues_trust'): ('list',), ('run', 'auto_release'): ('table',), ('run', 'auto_audit'): ('table',), ('run', 'audit_tokens'): ('float',), ('run', 'proc_max_gb'): ('number',),
-    ('git', 'push'): ('off',), ('ui', 'chat_quiet'): ('off',),
+    ('plan', 'glossary'): ('off',), ('run', 'control_idle'): ('off',), ('run', 'ci_watch'): ('off', 'list'),
+    ('run', 'issues_watch'): ('list',), ('run', 'issues_trust'): ('list',), ('run', 'auto_release'): ('table',), ('run', 'auto_audit'): ('table',), ('run', 'audit_tokens'): ('float',), ('run', 'proc_max_gb'): ('number',), ('run', 'main_clean'): ('off',),
+    ('git', 'push'): ('off',), ('ui', 'chat_quiet'): ('off',), ('run', 'needs_digest'): ('off',),
     ('models', 'docs'): ('off',), ('run', 'task_tokens'): ('float',), ('run', 'task_usd'): ('float',),
     ('run', 'weekly_max'): ('float',), ('run', 'session_max'): ('float',),
 }
-SETTING_DURATIONS = {('run', 'control_idle'), ('run', 'control_ask'), ('ui', 'chat_quiet')}
+SETTING_DURATIONS = {('run', 'control_idle'), ('ui', 'chat_quiet')}
 # F202a: what a run that is up cannot change: the run page's server, and where its files, plan and worktrees are and
 # which branch it merges into (its lock, state and sessions are there already), the no-push policy: the sessions that
 # are up would not be under it, and PR mode, which the start checks. Every other key applies live.
@@ -470,7 +469,7 @@ def settings_snapshot(root: Path) -> dict:
         for k, d in keys.items():
             row = {'key': k, 'type': setting_type(t, k), 'choices': list(setting_choices(t, k)), 'default': d,
                    'off': 'off' in SETTING_ALSO.get((t, k), ()), 'also': list(SETTING_ALSO.get((t, k), ())),
-                   'name': W.name(t, k), 'desc': W.desc(t, k), 'group': W.group(t, k), 'home': W.home(t, k),
+                   'name': W.name(t, k), 'desc': W.desc(t, k), 'hint': W.hint(t, k), 'group': W.group(t, k), 'home': W.home(t, k),
                    'parent': W.parent(t, k), 'words': W.words(t, k), 'parts': W.parts(t, k), 'unit': W.unit(t, k), 'order': W.order(t, k),
                    'warn': W.warn(t, k),  # F448a
                    'applies': 'next run' if (t, k) in SETTING_NEXT else 'now', 'value': d, 'source': 'default'}

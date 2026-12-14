@@ -13,7 +13,10 @@ from pathlib import Path
 
 from _check import RUN, check, eq, git, has, report
 
-from agent_runner import plan as P, runner as R, sched, status, ui_model as U  # noqa: E402
+from agent_runner import plan_drop
+from agent_runner import plan_merge
+from agent_runner import plan as P, sched, status, ui_model as U  # noqa: E402
+from agent_runner import state as state_m
 
 TODO = """# TODO
 
@@ -61,12 +64,12 @@ def cmd(repo: Path, *args) -> subprocess.CompletedProcess:
 
 
 def fresh() -> Path:
-    R.C.todo.write_text(TODO, encoding='utf-8')
-    return R.C.todo
+    state_m.C.todo.write_text(TODO, encoding='utf-8')
+    return state_m.C.todo
 
 
 def line(tid: str) -> str:
-    return P.section(R.C.todo, tid)[0]
+    return P.section(state_m.C.todo, tid)[0]
 
 
 def refused(fn) -> str:
@@ -84,7 +87,7 @@ def test_block():
     has(line('T1'), r'- \[~\] .* BLOCKED: \(until version:999\.0\.0, login:codex\) needs the new release$', 'each check once, no stamp')
     eq(P.asks(todo, all=True), [], 'not under Needs you')
     eq(P.reopen(todo), [], 'a merge does not reopen it')
-    git(R.C.root, 'commit', '-qam', 'blocked')
+    git(state_m.C.root, 'commit', '-qam', 'blocked')
     check('T1' not in [t[0] for t in sched.tasks('main')], 'no slot takes it')
     P.unblock('T1', 'go', todo=todo)
     has(line('T1'), r'- \[ \] \*\*T1\*\* first thing \| files: a\.py — go$', 'unblock frees it, the wait gone')
@@ -111,7 +114,7 @@ def test_last_block():
     todo = fresh()
     P.block('T1', 'T2 first', todo=todo, after=['T2'])
     P.block('T1', 'now the VM', todo=todo, until=['check:vm'])
-    P.drop('T2', 'gone', todo=todo, done=R.C.done)
+    plan_drop.drop('T2', 'gone', todo=todo, done=state_m.C.done)
     eq(P.reopen(todo), [], 'an earlier (after T2) does not reopen it')
     P.block('T1', 'T3 first', todo=todo, after=['T3'])
     eq(P.until_waits(P.lines(todo)), {}, 'a later (after T3) replaces the checks')
@@ -169,11 +172,11 @@ def test_words():
        [('tool', 'waits for version 0.66.0'), ('tool', 'waits for the test VM, iPhone 15'), ('blocked', '')], 'the queue rows')
     check(rows['T1']['blocked'], 'still a blocked task')
     has('\n'.join(status.until_lines()), r'T1 waits for version 0\.66\.0\n  T2 waits for the test VM, iPhone 15', 'status')
-    git(R.C.root, 'commit', '-qam', 'waits')
-    out = cmd(R.C.root, 'status')
+    git(state_m.C.root, 'commit', '-qam', 'waits')
+    out = cmd(state_m.C.root, 'status')
     has(out.stdout, r'T1 waits for version 0\.66\.0', 'the status command, no run up')
-    has(cmd(R.C.root, 'plan').stdout, r'\[~\] T1  \[waits for version 0\.66\.0\]', 'plan')
-    has(cmd(R.C.root, 'plan', 'T1').stdout, r'(?m)^T1 waits for version 0\.66\.0$', 'plan T1')
+    has(cmd(state_m.C.root, 'plan').stdout, r'\[~\] T1  \[waits for version 0\.66\.0\]', 'plan')
+    has(cmd(state_m.C.root, 'plan', 'T1').stdout, r'(?m)^T1 waits for version 0\.66\.0$', 'plan T1')
 
 
 def test_merge():
@@ -183,11 +186,11 @@ def test_merge():
               for l in base]
     main = [l + (' — a note' if 'A1' in l else '') for l in base][:-2] + ['- [x] **A2** b', '']
     for o, t in ((main, branch), (branch, main)):
-        got = P.merge3(o, base, t, 'A1')
+        got = plan_merge.merge3(o, base, t, 'A1')
         i = next(i for i, l in enumerate(got) if 'A1' in l)
         eq((P.until_of(got, i), 'a note' in got[i]), (['version:0.66.0', 'login:codex'], True), 'the checks and the note')
     free = [l.split(' BLOCKED')[0].replace('[~]', '[ ]') for l in branch]
-    eq(P.merge3([l + (' — n' if 'A2' in l else '') for l in branch], branch, free)[1], base[1], 'and an unblock')
+    eq(plan_merge.merge3([l + (' — n' if 'A2' in l else '') for l in branch], branch, free)[1], base[1], 'and an unblock')
 
 
 def test_commands(repo: Path):
@@ -251,7 +254,7 @@ def main() -> int:
     os.environ['AGENT_RUNNER_DEVICES'] = str(tmp / 'devices')
     repo = make_repo(tmp)
     os.environ['AGENT_RUNNER_REPO'] = str(repo)
-    R.init(repo)
+    state_m.init(repo)
     return report([test_block, test_refused, test_last_block, test_question, test_release, test_words, test_merge,
                    lambda: test_commands(repo), lambda: test_external(tmp)])
 

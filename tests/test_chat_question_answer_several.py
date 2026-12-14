@@ -10,7 +10,7 @@ from pathlib import Path
 
 from _check import check, eq, report  # noqa: F401 (sets the suite's own environment first)
 from _ui_model import in_tmp
-from test_chat_question import say, you
+from test_chat_question import asks, say, you
 from test_chat_question_need import World
 
 from agent_runner import chat_question as Q, session_now as N, ui_model as U
@@ -37,8 +37,8 @@ def test_words(w: World) -> None:
 
 
 def test_named(w: World) -> None:
-    w.rows[:] = []
-    w.add(say(TWO, 'u7'))
+    w.clear()
+    w.add(*asks(TWO, 'u7'))
     eq(ids(), ['u7', 'u7#2'], 'both open')
     w.add(you(Q.ABOUT + 'Which look?' + Q.NOT + 'what is Full?'), say('Full is wider.', 'u9'))
     eq(ids(), ['u7', 'u7#2'], 'a Marked question leaves both open')
@@ -50,19 +50,19 @@ def test_named(w: World) -> None:
 
 
 def test_other(w: World) -> None:
-    w.rows[:] = []
-    w.add(say(TWO, 'u7'))
+    w.clear()
+    w.add(*asks(TWO, 'u7'))
     w.add(you(Q.answered_with('Something else?', 'x')))
     eq(ids(), [], 'a name of no open question closes all')
-    w.rows[:] = []
+    w.clear()
     Path(w.path).write_text('', encoding='utf-8')
-    w.add(say(TWO, 'u7'), you('both small'))
+    w.add(*asks(TWO, 'u7'), you('both small'))
     eq(ids(), [], 'any other message closes all')
 
 
 def test_need(w: World) -> None:
-    w.rows[:] = []
-    w.add(say(TWO, 'u7'))
+    w.clear()
+    w.add(*asks(TWO, 'u7'))
     first, second = w.file(TWO).split(', ')  # F192b1b: an item each
     eq(Q.need_of('c6', 'u7', 'sid-6'), first, 'the first found by its id')
     eq(Q.need_of('c6', 'u7#2', 'sid-6'), second, 'the second found by its id')

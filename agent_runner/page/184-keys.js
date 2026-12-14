@@ -7,6 +7,7 @@ document.addEventListener('change',e=>{
   if(ts){talkSet(ts,t.type==='checkbox'?t.checked:t.value);return}
   if(t.dataset&&t.dataset.setpart){savePart(t);return}
   if(t.dataset&&t.dataset.setagent){pickAgent(t);return}  // F405
+  if(t.dataset&&t.dataset.sizes){saveSizes(t.dataset.sizes,t.value,t.dataset.side);return}  // F730
   if(t.dataset&&t.dataset.kinds){saveKinds(t.dataset.kinds,t.value);return}
   if(!f.startsWith('set:'))return;
   S.f[f]=t.type==='checkbox'?String(t.checked):t.value;

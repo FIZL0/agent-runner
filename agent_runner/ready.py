@@ -16,6 +16,7 @@ import re
 import time
 from pathlib import Path
 
+from agent_runner import plan_concepts
 from agent_runner import plan as P
 from agent_runner import state as S
 
@@ -75,7 +76,7 @@ def asks(c=None, all: bool = False) -> list[tuple]:
         files = sorted(d.glob('*.json'))
         if not files:
             return []
-        done, titles = _ticked(c), P.titles(c.done, c.todo, width=200)
+        done, titles = _ticked(c), plan_concepts.titles(c.done, c.todo, width=200)
     except (OSError, SystemExit, AttributeError):
         return []
     out = []
@@ -125,7 +126,7 @@ def change(rid: str, words: str, c=None, todo=None, done=None) -> str:
     todo, done = P.ensure(todo, done)
     line = next((l for p in (done, todo) for l in Path(p).read_text(encoding='utf-8').splitlines()
                  if (m := P.ITEM.match(l)) and m.group(3).rstrip('.') == tid), '')
-    title = P.titles(done, todo, width=200).get(tid, tid)
+    title = plan_concepts.titles(done, todo, width=200).get(tid, tid)
     files = P.files_on_line(line)
     kind = re.match(r'[A-Z]+', tid)
     kind = kind.group(0) if kind and kind.group(0) in ('B', 'F', 'D', 'C', 'T') else 'F'  # a concept's or research's: F

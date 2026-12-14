@@ -21,6 +21,18 @@ if "encode('0\\x1b]7717;active\\x07')" not in page or "'pointermove','touchstart
 t = attach.Typed()
 if t.feed(b'a' + attach.ACTIVE + b'b') != (b'ab', False) or not t.active:
     fails.append('Typed does not take ACTIVE out')
+# B1105: ACTIVE split across two reads is still taken out, and a held partial that is not ACTIVE goes on
+for cut in range(1, len(attach.ACTIVE)):  # at 1 the lone Esc goes on at once (it is a key), the rest is taken out
+    t = attach.Typed()
+    got = t.feed(b'x' + attach.ACTIVE[:cut])[0] + t.feed(attach.ACTIVE[cut:] + b'y')[0]
+    if got != (b'x\x1by' if cut == 1 else b'xy') or not t.active:
+        fails.append(f'Typed lets ACTIVE split at {cut} through: {got!r}')
+t = attach.Typed()
+if t.feed(b'\x1b')[0] + t.feed(b'[A')[0] != b'\x1b[A':
+    fails.append('Typed loses an escape key that is not ACTIVE')
+# B1105: the frame says it is active only once the session has drawn (attach is up, its terminal raw)
+if 'if(own||!drew||!sock' not in page:
+    fails.append('the frame sends ACTIVE before the attach is up')
 # B950: the run page reads the screen again once the chat's room changed size
 from agent_runner import web as W  # noqa: E402
 run_page = W.PAGE.read_text(encoding='utf-8')

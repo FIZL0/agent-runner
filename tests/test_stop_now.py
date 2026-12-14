@@ -20,7 +20,7 @@ from unittest import mock
 from _check import check, eq, git, report, RUN
 
 from agent_runner import freeze, loop, plat, state as S, stop_now  # noqa: E402
-from agent_runner import runner as R  # noqa: E402
+from agent_runner import state as state_m  # noqa: E402
 
 SOON = 25.0  # s a stop that takes seconds may take on a busy machine (a gate or hook here sleeps for minutes)
 CLAUDE = """#!%s
@@ -168,8 +168,10 @@ def test_long_gate(tmp: Path) -> None:
     try:
         p, gate, agent = it.busy()
         r, took = it.stop('--force')
-        check(r.returncode == 0 and r.stdout.strip().endswith('run stopped') and took < SOON, 'run stopped', (r, took))
+        check(r.returncode == 0 and r.stdout.startswith('run stopped') and took < SOON, 'run stopped', (r, took))
         check('did not stop by itself' not in r.stdout, 'by itself', r.stdout)
+        check('T2 stays queued and starts again on the next run' in r.stdout and 'plan cancel T2 --yes' in r.stdout,
+              'T56: it says the running task it cut stays queued, and how to hold it', r.stdout)
         it.stopped(p, gate, agent)
         check(until((tmp / 'hooked').exists, 10), 'on_exit runs')
         left = json.loads(it.notes('on_exit.json').read_text())
@@ -205,8 +207,11 @@ def test_hung(tmp: Path) -> None:
         reaper = threading.Thread(target=p.wait, daemon=True)
         reaper.start()
         r, took = it.stop('--force')
-        check(r.returncode == 0 and 'did not stop by itself' in r.stdout and r.stdout.strip().endswith('run stopped')
-              and took < SOON, 'ended, and said so', (r, took))
+        # T56: stop --force names the cut task even when STATE lags, so the last line is 'run stopped: T2 stays queued…'
+        # T72: the command first waits BEGIN for the run, then TERM per signal
+        last = r.stdout.strip().splitlines()[-1] if r.stdout.strip() else ''
+        check(r.returncode == 0 and 'did not stop by itself' in r.stdout and last.startswith('run stopped: T2 stays queued')
+              and took < SOON + stop_now.BEGIN + 2 * stop_now.TERM, 'ended, and said so (T56: with the cut task kept queued)', (r, took))
         it.stopped(p, gate, agent)
         it.goes_on()
     finally:
@@ -285,7 +290,7 @@ def test_half_merge(tmp: Path) -> None:
     git(root, 'checkout', '-q', 'main')
     (root / 'a').write_text('2\n')
     git(root, 'commit', '-qam', 'main')
-    R.init(root)
+    state_m.init(root)
     half = lambda: not S.git('rev-parse', '-q', '--verify', 'MERGE_HEAD').returncode  # noqa: E731
     with mock.patch.object(S, 'log', lambda *a, **k: None):
         S.git('merge', '-q', '-m', 'T1: the tested merge, onto commits main got during the tests', 'side')
@@ -351,7 +356,7 @@ def test_page(tmp: Path) -> None:
     root = tmp / 'proj'
     root.mkdir()
     git(root, 'init', '-q', '-b', 'main')
-    R.init(root)
+    state_m.init(root)
     rec, spawned, said = {'pid': 4242, 'start': None}, [], []
     with mock.patch.object(S, 'run_up', lambda: True), mock.patch.object(stop_now, 'the_run', lambda: rec), \
             mock.patch.object(plat, 'spawn_detached', lambda argv, **k: spawned.append((argv, k))), \
@@ -368,7 +373,7 @@ def test_state_merging(tmp: Path) -> None:
     root = tmp / 'proj'
     root.mkdir()
     git(root, 'init', '-q', '-b', 'main')
-    R.init(root)
+    state_m.init(root)
     go = threading.Event()
     ts = [threading.Thread(target=go.wait, args=(60,), name=n, daemon=True) for n in ('merge:ahead', 'merge:T0')]
     for t in ts:

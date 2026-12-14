@@ -10,9 +10,10 @@ from unittest import mock
 
 from _check import check, eq, report  # noqa: F401 (sets the suite's own environment first)
 from _ui_model import in_tmp
-from test_chat_question import say
+from test_chat_question import asks
 from test_chat_question_need import World
 
+from agent_runner import plan_question
 from agent_runner import chat_question as CQ, control as K, control_settled as Z, plan as P, state as S
 
 TWO = 'Two things.\n\nDECIDE: Which look? [Small / Full (recommended)]\n\nDECIDE: Anything else to add to the page?'
@@ -22,14 +23,14 @@ def world(f):
     def go(tmp: Path) -> None:
         with ExitStack() as env:
             w = World(tmp, env)
-            w.rows[:] = [say(TWO)]
+            w.rows[:] = [*asks(TWO)]
             f(w)
     go.__name__ = f.__name__
     return in_tmp(go)
 
 
 def file(w: World) -> str:
-    return K.file_control_ask(6, 'sid-6', P.decide_question(TWO), '')
+    return K.file_control_ask(6, 'sid-6', plan_question.decide_question(TWO), '')
 
 
 def test_each_filed(w: World) -> None:

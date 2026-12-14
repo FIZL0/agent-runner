@@ -219,12 +219,16 @@ def clear_ask(tid: str, todo: str | Path | None = None) -> None:
 
 
 OPTION_TASKS_GRACE = 600  # seconds: tasks stored this recently may be for a question not filed yet
+CHAT_QUESTION_KEEP = 7 * 86400  # B1098: a chat's own question (stored with no item id) waits this long at most
 
 
 def drop_option_tasks(c, now: float | None = None) -> int:
     """F192d3: an item was answered, dropped or asked again: drop the tasks stored for each question
     (`option_tasks`) that no open DECIDE in `c`'s plan asks any more, except those stored in the last
-    OPTION_TASKS_GRACE seconds, whose question may not be filed yet. How many questions' tasks went."""
+    OPTION_TASKS_GRACE seconds, whose question may not be filed yet. B1098: a question stored with no item id is a
+    chat's own (B1076: its Needs you card is read from the chat, never filed in the plan), so no DECIDE ever asks it:
+    it is kept for CHAT_QUESTION_KEEP, as a tap on its card queues its option's tasks from it.
+    How many questions' tasks went."""
     from agent_runner import option_tasks
     import time
     try:
@@ -236,8 +240,10 @@ def drop_option_tasks(c, now: float | None = None) -> int:
     now, n = now or time.time(), 0
     for p in sorted(d.glob('*.json')) if d.is_dir() else []:
         try:
-            q = json.loads(p.read_text(encoding='utf-8')).get('question', '')
-            young = now - p.stat().st_mtime < OPTION_TASKS_GRACE
+            data = json.loads(p.read_text(encoding='utf-8'))
+            q = data.get('question', '')
+            age = now - p.stat().st_mtime
+            young = age < (OPTION_TASKS_GRACE if data.get('item') else CHAT_QUESTION_KEEP)
         except (OSError, ValueError, AttributeError):
             continue
         k = option_tasks._key(q)
@@ -512,3 +518,23 @@ def answer_goal_held(tid: str, text: str) -> str:
     """F609: a person's answer to a held goal task's card (`goal_loop.answer_held`)."""
     from agent_runner import goal_loop
     return goal_loop.answer_held(C.notes(), tid, text)
+
+
+def write_flags(tid: str, where: str | None, steps: list[str], c=None) -> Path | None:
+    """F724: `done --blocked --device X --step Y`: X and the steps go in the ask file's `where` and `steps`, kept
+    beside whatever else it holds; None when neither was given."""
+    if not where and not steps:
+        return None
+    f = ask_file(tid, c)
+    try:
+        d = json.loads(f.read_text(encoding='utf-8')) if f.is_file() else {}
+    except (OSError, ValueError):
+        d = {}
+    d = d if isinstance(d, dict) else {}
+    if where:
+        d['where'] = where
+    if steps:
+        d['steps'] = list(steps)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(d, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
+    return f

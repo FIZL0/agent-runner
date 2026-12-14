@@ -1,6 +1,6 @@
 """Goal mode (F606, concept K35 option B): a Goal is an outcome a person states once; a goal agent queues the
 tasks toward it and checks devices until it is met. This module holds the goal's own data and words: the goals
-file under .runner, the review setting read from the goal's wording, the first tasks of a parity goal (be like an
+file under .runner, the review setting passed as `--review show|merge`, the first tasks of a parity goal (be like an
 original), the `/goal <text>` chat command and the control session's suggestion on goal-shaped asks. The loop,
 Runner Home's Goal button and the chat wiring call into it."""
 from __future__ import annotations
@@ -13,17 +13,18 @@ from pathlib import Path
 GOALS_FILE = 'goals.json'
 SUGGEST_OPTIONS = ['Make it a goal', 'Just queue tasks']
 
-_SHOW_FIRST = re.compile(r"\b(show me (it |them |that )?(first|before)|before merg|let me (see|check|review)|"
-                         r"(i|i'll|i will) review|ask (me )?before merg|don'?t merge)", re.I)
+_REVIEW_FLAG = re.compile(r'^\s*--review[ =](show|merge)\b\s*', re.I)  # F676: the setting is passed, never guessed
 # a whole app or product to match, not 'make the button look like the other one'
 _PARITY = re.compile(r"\b(?:(?:this|it|ours|the app) (?:to )?be like|work(?:s)? (?:just )?like|same as|parity with|"
                      r"clone of)\s+(?P<ref>[\w./:-][\w ./:-]{0,60})"
                      r"|\breverse[- ]engineer(?:ing)?\s+(?P<ref2>[\w./:-][\w ./:-]{0,60})", re.I)
 
 
-def review_from_wording(text: str) -> str | None:
-    """'show' when the wording asks to see the work before it merges, else None: the project's merge settings."""
-    return 'show' if _SHOW_FIRST.search(text or '') else None
+def review_flag(text: str) -> tuple[str | None, str]:
+    """F676: (the review setting a leading `--review show|merge` passes, the text without it); (None, text) with
+    none: the project's merge setting. The goal's wording ('show me first') is never read for it."""
+    m = _REVIEW_FLAG.match(text or '')
+    return (m[1].lower(), (text or '')[m.end():]) if m else (None, text or '')
 
 
 def parity_reference(text: str) -> str | None:
@@ -96,8 +97,10 @@ def save(runner_dir: Path, goals: list[dict]) -> None:
 
 
 def new_goal(runner_dir: Path, text: str, *, review: str | None = None, now: float | None = None) -> dict:
-    """Starts a goal: kept in the goals file with its review setting (set, else read from its wording, else the
-    project's) and, for a parity goal, its first tasks to queue."""
+    """Starts a goal: kept in the goals file with its review setting (passed, or a leading `--review show|merge`
+    in `text`, else the project's) and, for a parity goal, its first tasks to queue."""
+    flag, text = review_flag(text)
+    review = review or flag
     text = ' '.join((text or '').split())
     if not text:
         raise ValueError('a goal needs its text')
@@ -105,7 +108,7 @@ def new_goal(runner_dir: Path, text: str, *, review: str | None = None, now: flo
     gid = f'G{1 + max((int(g["id"][1:]) for g in goals if str(g.get("id", ""))[1:].isdigit()), default=0)}'
     ref = parity_reference(text)
     goal = {'id': gid, 'text': text, 'started': now if now is not None else time.time(), 'state': 'open',
-            'review': review or review_from_wording(text), 'reference': ref,
+            'review': review, 'reference': ref,
             'steps': [{'kind': k, 'text': t, 'task': None} for k, t in parity_steps(ref)] if ref else [],
             'tasks': []}
     goals.append(goal)

@@ -13,6 +13,7 @@ import tomllib
 from pathlib import Path
 
 from agent_runner import config as CF
+from agent_runner import config_settings as CFS
 from agent_runner.gitops import git
 
 
@@ -52,11 +53,11 @@ def _local_target(c, target: str | None) -> str:
 def _set_toml(root: Path, repo: str) -> None:
     f = root / 'runner.toml'
     text = f.read_text(encoding='utf-8') if f.exists() else ''
-    text = CF.toml_edit(text, 'plan', 'repo', repo)
+    text = CFS.toml_edit(text, 'plan', 'repo', repo)
     raw = tomllib.loads(text)
     d = (raw.get('agent-runner', raw).get('plan') or {}).get('dir')
     if d is not None and (root / Path(d).expanduser()).resolve().is_relative_to(root.resolve()):
-        text = CF.toml_edit(text, 'plan', 'dir', unset=True)  # the clone goes to its default place
+        text = CFS.toml_edit(text, 'plan', 'dir', unset=True)  # the clone goes to its default place
     f.write_text(text, encoding='utf-8')
 
 

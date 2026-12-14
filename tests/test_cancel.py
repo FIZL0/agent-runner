@@ -20,9 +20,10 @@ from unittest import mock
 from _check import ROOT, RUN, check, eq, git, has, report
 from _loop_patch import patched
 
-from agent_runner import cancel, loop, loop_requests, sched, state
+from agent_runner import config as CFG
+from agent_runner import brief as B, cancel, loop, loop_requests, plat, sched, slots, state, watch
 from agent_runner import plan as P
-from agent_runner import runner as R
+
 
 
 HELD = r'- \[ \] \*\*H1\*\* one thing[^\n]*held: yes'  # F480: a cancel holds the task in its place
@@ -46,15 +47,15 @@ class Proj:
         git(self.repo, 'commit', '-qm', 'start')
         git(self.repo, 'remote', 'add', 'origin', str(self.origin))
         git(self.repo, 'push', '-q', 'origin', 'main')
-        R.init(self.repo)
-        self.lock = R.plat.lock(R.C.notes('run.lock'))
+        state.init(self.repo)
+        self.lock = plat.lock(state.C.notes('run.lock'))
         self.procs, self.running, self.tried = {}, {}, set()
         self.free_at = {1: dt.datetime.max}
         self.agent = None
 
     def start(self, commits: int = 1, edits: bool = True) -> Path:
         """Slot 1 runs H1 since 14 min."""
-        d = R.worktree(1, 'main')
+        d = slots.worktree(1, 'main')
         git(d, 'checkout', '-q', '-B', 'task/H1', 'main')
         for i in range(commits):
             (d / f'a{i}.py').write_text('x\n')
@@ -68,13 +69,13 @@ class Proj:
         return d
 
     def state(self, st: dict) -> None:
-        R.C.notes('STATE').write_text(json.dumps(st), encoding='utf-8')
+        state.C.notes('STATE').write_text(json.dumps(st), encoding='utf-8')
 
     def tick(self) -> None:
         with patched(end_orphans=lambda: None):
             loop.halts(self.procs, self.running, self.free_at, self.tried, 'main', 'm', 30, 1)
-        if not self.running and R.C.notes('STATE').exists():  # a run writes STATE every tick
-            st = json.loads(R.C.notes('STATE').read_text(encoding='utf-8'))
+        if not self.running and state.C.notes('STATE').exists():  # a run writes STATE every tick
+            st = json.loads(state.C.notes('STATE').read_text(encoding='utf-8'))
             self.state({**st, 'running': {}})
 
     def cmd(self, *a: str) -> tuple[int, str, str]:
@@ -153,7 +154,7 @@ def test_kept_parked_unparked(p: Proj):
     h = sched.held({}, 'main')
     eq(sched.holds(next(t for t in sched.tasks('main') if t[0] == 'H1'), p.tried, h), None, 'in this run too')
     git(d, 'checkout', '-q', '-B', 'task/H1', 'main')  # as `start` does
-    brief = R.prompt_for('H1', 1, 1, d, 'main')
+    brief = B.prompt_for('H1', 1, 1, d, 'main')
     check('wip/H1' in brief and 'go on from there' in brief, 'its next agent is pointed at the work')
 
 
@@ -192,7 +193,7 @@ def test_uncommittable(p: Proj):
 def test_not_parked(p: Proj):
     """stopped but never parked (the command died): neither this run nor the next starts it"""
     p.start()
-    P.channel(R.C, cancel.KIND).joinpath('H1.json').write_text('{"how": "cancel"}')
+    P.channel(state.C, cancel.KIND).joinpath('H1.json').write_text('{"how": "cancel"}')
     p.tick()
     p.tried = set()  # the next run's
     p.tick()
@@ -216,7 +217,7 @@ def test_queued_resume(p: Proj):
     p.agent.kill()
     p.procs, p.running = {}, {}
     p.state({})
-    R.queue_resume('H1', 1, 'sid', 'cut off')
+    watch.queue_resume('H1', 1, 'sid', 'cut off')
     rc, out, err = p.cmd('cancel', 'H1', '--yes')
     eq((rc, state.queued(), p.branches()), (0, {}, ['wip/H1']), f'kept, and no resume ({err})')
     has(p.todo(), HELD, 'held')
@@ -236,7 +237,7 @@ def test_refused(p: Proj):
         eq(rc, 1, 'merging')
         has(err, r'H1 is landing, so it cannot be cancelled', 'said')
     p.state({**running, 'merging': []})
-    mark = R.finished_mark(1, R.C)
+    mark = CFG.finished_mark(1, state.C)
     mark.write_text('x')
     eq(p.cmd('cancel', 'H1', '--yes')[0], 1, 'its done has passed')
     mark.unlink()
@@ -269,12 +270,12 @@ def test_unanswered(p: Proj):
     has(p.todo(), HELD, 'held')
     p.tick()
     eq((p.running, p.branches()), ({}, ['wip/H1']), 'then stopped, its work kept')
-    eq(P.requests(R.C, cancel.KIND), {}, 'and the request is gone')
+    eq(P.requests(state.C, cancel.KIND), {}, 'and the request is gone')
 
 
 def taken(p: Proj) -> Path:
     """H1 taken by hand: a commit, an edit to a tracked file and an untracked file."""
-    d = R.worktree('take-H1', 'main')
+    d = slots.worktree('take-H1', 'main')
     git(d, 'checkout', '-q', '-B', 'task/H1', 'main')
     (d / 'a.py').write_text('done\n')
     git(d, 'add', '-A')
@@ -299,7 +300,7 @@ def test_taken(p: Proj):
     eq(git(p.repo, 'show', 'wip/H1:new.py').strip(), 'new', 'the untracked file is kept')
     has(git(p.repo, 'log', '--format=%s', 'wip/H1'), 'H1 part', 'the commit is kept')
     has(p.todo(), HELD + r'.*taken by hand: its work is on wip/H1', 'held, with a note')
-    p.lock = R.plat.lock(R.C.notes('run.lock'))
+    p.lock = plat.lock(state.C.notes('run.lock'))
 
 
 def test_taken_fails(p: Proj):
@@ -308,13 +309,13 @@ def test_taken_fails(p: Proj):
     real = state.git
     fails = lambda *a, **k: subprocess.CompletedProcess(a, 1, '', 'no') if a[0] == 'commit' else real(*a, **k)  # noqa: E731
     with mock.patch.object(state, 'git', fails):
-        rc, said, note = cancel.stop(R.C, 'H1', ['--yes'])
+        rc, said, note = cancel.stop(state.C, 'H1', ['--yes'])
     eq(rc, 1, 'refused')
     has(said, 'could not be committed', 'said why')
     check(d.is_dir() and (d / 'new.py').exists(), 'the worktree and its files are there')
     eq(git(d, 'status', '--porcelain').split(), ['M', 'a.py', '??', 'new.py'], 'as they were')
     git(p.repo, 'update-ref', loop_requests.TESTED + 'H1', 'task/H1')
-    rc, said, note = cancel.stop(R.C, 'H1', ['--yes'])
+    rc, said, note = cancel.stop(state.C, 'H1', ['--yes'])
     eq(rc, 1, 'finished: refused')
     has(said, 'about to land', 'said')
     check(d.is_dir(), 'still there')
@@ -323,7 +324,7 @@ def test_taken_fails(p: Proj):
     from agent_runner import control
     with mock.patch.object(cancel, 'chat_of', lambda c, d: 2), \
             mock.patch.object(control, 'control_type', lambda n, t: typed.append((n, t)) or True):
-        rc, said, note = cancel.stop(R.C, 'H1', ['--yes'])  # a run is up: this test holds run.lock
+        rc, said, note = cancel.stop(state.C, 'H1', ['--yes'])  # a run is up: this test holds run.lock
     eq((rc, d.exists(), p.branches()), (0, False, ['wip/H1']), f'with a run up, it goes through ({said})')
     has(said, 'told chat 2 to stop', 'said')
     eq([n for n, _ in typed], [2], 'the chat that took it is told to stop')

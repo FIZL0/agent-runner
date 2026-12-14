@@ -57,6 +57,10 @@ def check(tid: str, d, base: str, out: str, why: str, env: dict) -> str:
     fix = file_fix(base, out)
     if not fix or fix == tid:  # none filed (TODO.md mid-edit), or the fix itself still failing: not held
         return why
+    from agent_runner import merge_run
+    if merge_run.on():  # F767d: the fix is critical, so first in the queue; main's own failure holds nobody
+        S.log(f'{tid}: {base[:10]} fails the gate the same way without it; not its doing, it merges; {fix} fixes main')
+        return None
     HELD[tid] = fix
     S.log(f'{tid}: {base[:10]} fails the gate the same way without it; held until {fix or "a fix"} lands, not parked')
     return RED + why

@@ -44,7 +44,7 @@ const env = {S: {snap: {sessions: [], needs: []}, view: 'home', thread: null, se
   render: () => { log.draws.push([env.S.view, env.S.thread]) }};
 env.env = env;
 const known = new Proxy(env, {has: () => true, get: (t, k) => k === Symbol.unscopables ? undefined : k in t ? t[k] : k in globalThis ? globalThis[k] : () => ''});
-new Function('known', 'env', 'with (known) {' + grab('function homeHTML(') + line('function goView(') + 'function viewGo(go){go()} env.goView = goView; env.home = homeHTML;'
+new Function('known', 'env', 'with (known) {' + line('const TABS=') + line('const TASK_VIEWS=') + line('const tabOn=') + grab('function tabHTML(') + line('function goView(') + 'function viewGo(go){go()} env.goView = goView; env.home = tabHTML;'
   + page.slice(page.indexOf("document.addEventListener('click',async e=>{"), page.indexOf("  if(q('[data-home]'))")) + '})}')(known, env);
 const html = env.home();
 const b = (html.match(/<button[^>]*data-view="talk"[^>]*>[^<]*<\/button>/) || [''])[0], attrs = (b.match(/data-[a-z]+/g) || []).map(a => '[' + a + ']');
@@ -55,7 +55,8 @@ log.click({target: el, preventDefault() { log.prevented++ }}).then(() => console
 
 
 def test_home_talk_f164(tmp: Path) -> None:
-    """F164: Home's Talk button opens Talk in the page: no reload, and the mic does not start by itself."""
+    """F164: the Talk button opens Talk in the page: no reload, and the mic does not start by itself. F669: it is the
+    round mic in the middle of the phone's tab bar now (Needs you comes first, with no Talk button)."""
     if not shutil.which('node'):
         print('  (no node here: the Home Talk button test is skipped)')
         return
@@ -65,11 +66,12 @@ def test_home_talk_f164(tmp: Path) -> None:
     if r.returncode:
         return
     o = json.loads(r.stdout)
-    check('>Talk</button>' in o['b'], 'Home has one button that says Talk', o['b'])
+    check('aria-label="Talk"' in o['b'], 'the tab bar has one button for Talk', o['b'])
     eq((o['at'], o['draws']), (['talk', None], [['talk', None]]), 'one press opens Talk, in one draw')
     eq((o['heard'], o['loads']), (0, 0), 'the mic does not start and nothing is loaded again')
-    page = W.PAGE.read_text(encoding='utf-8')
-    check('class="btn acc talkbig"' in o['b'] and '.btn.talkbig{width:100%;min-height:56px' in page, 'F426a: big, full width, the accent', o['b'])
+    css = (Path(W.__file__).with_name('page') / '152-tabbar.css').read_text(encoding='utf-8')
+    check('class="tab tabmic"' in o['b'] and '.tabmic{' in css and 'background:var(--accent)' in css.split('.tabmic{', 1)[1].split('}', 1)[0],
+          'F669: a round mic in the accent', o['b'])
 
 
 MICTEST_DRIVER = r"""

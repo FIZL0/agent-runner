@@ -1,0 +1,14 @@
+  ok   outcome-B1021: no Drop (it drops plan tasks), got ['need_answer1', 'need_later', 'need_chat']
+  ok   need_later shelves the outcome item
+  ok   outcome-B1021: its task text loads, got {'ok': True, 'id': 'outcome-B1021', 'text': 'text of it', 'out': ''}
+  ok   outcome-B1021: chat and why take its id
+  ok   outcome-by-hand: no Drop (it drops plan tasks), got ['need_answer1', 'need_later', 'need_chat']
+  ok   need_later shelves the outcome item
+  ok   outcome-by-hand: its task text loads, got {'ok': True, 'id': 'outcome-by-hand', 'text': ''}
+  ok   outcome-by-hand: chat and why take its id
+  ok   the task text is its task's, got [['plan', 'B1021']]
+  ok   the real ~/.claude.json gained no trust entry from this suite
+  ok   B874: no test committed to the real checkout
+  ok   C26: nothing called tmux
+
+all checks passed

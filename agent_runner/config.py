@@ -103,8 +103,16 @@ DEFAULTS: dict = {
                                 # `agent-runner context` reports it, `run` warns past it; 0 = no warning
         'glossary': 'GLOSSARY.md',  # the project's glossary (`agent-runner glossary`), seeded by the first control
                                 # session and named in every brief; false = off: no file written, briefs skip it
+        'setup_doc': 'docs/SETUP.md',  # where a task records an edit it made outside the repo (a general
+                                # recipe, no personal details); `done --outside-repo` refuses while it is unchanged
     },
     'run': {
+        'mode': 'normal',       # a preset ladder over other keys; one set by hand still wins. normal: `done` runs
+                                # no tests (done_test = "true" unless done_test or affected_tests is set), every
+                                # merge runs `test`; rapid: as normal, plus review_min_lines = 200, [models] sizes
+                                # simple = "sonnet" (a merge runs test_since when set); careful: `done` runs the
+                                # task's tests (affected_tests, else `test`); production: as careful, plus
+                                # review_min_lines = 0, test_since off, approve on
         'test': '',             # the gate: `done` and every merge run it; empty means no gate
         'test_since': '',       # a merge's gate on what changed since {base} (a commit that passed the gate);
                                 # '' = the whole `test` every time
@@ -131,15 +139,13 @@ DEFAULTS: dict = {
         'web_open': 'everywhere',  # F454a: who opens a page Runner Home does not: everywhere = every interface
                                 # (LAN, Tailscale), here = this machine only (127.0.0.1, its localhost link; no
                                 # Tailscale Serve rule). Per machine: set it in runner.local.toml
-        'web_https': True,      # an https address for it on the tailnet, by Tailscale Serve on web_port + 1 (F96)
+        'web_https': False,     # off unless turned on; an https address for it on the tailnet, by Tailscale Serve on web_port + 1 (F96)
         'silent': False,        # phone pushes from the run's Remote Control sessions: true = none after each
                                 # one's start push (that one cannot be stopped), false = Claude Code's usual
         'control': True,        # the run reopens the control sessions a shutdown cut off and, with remote, keeps the
                                 # control server up; it opens none of its own (F176). false: neither
-        'control_idle': '3h',   # the run closes control sessions quiet this long with Claude
+        'control_idle': '8h',   # the run closes control sessions quiet this long with Claude
                                 # last and nothing running in them; transcripts kept. false: none closed idle
-        'control_ask': '2h',    # quiet this long on a question marked with a last line `DECIDE: …` (F135):
-                                # filed under Needs you as a DECIDE item, then closed. false: such a session stays open
         'auto_upgrade': True,   # upgrade agent-runner by itself when a newer release is out, once no merge runs,
                                 # and restart the run on it (as `u` does, without the key), also when a source
                                 # checkout's agent_runner code changed on main; false: only `u` or a restart does
@@ -178,6 +184,7 @@ DEFAULTS: dict = {
                                 # runner.<project>.toml): home ~/runs/{repo}/{project}, notes .runner/{project},
                                 # and it lands in its own worktree on its [git] master_branch
         'links': [],            # git-ignored paths symlinked into every worktree (data, big files)
+        'linked_repos': [],     # other repos whose lane/NAME branches go with this repo's (land asks for both)
         'copies': [],           # git-ignored files copied into a new worktree once (a local config)
         'slot_env': [],         # extra environment per slot, beside AGENT_SLOT=<n> every slot gets; {n} is the
                                 # slot, {slots} how many
@@ -206,7 +213,7 @@ DEFAULTS: dict = {
                                 # passed only on a rerun; each, like a `retest` pass, gets a critical T task
         'approve': False,       # true: nothing reaches the push remote until a person approves it. Merges land here
                                 # and wait in pitches (pages under Needs you: Approve / Not this)
-        'approve_wait': 30,     # minutes without a new merge into a group of related changes before its pitch opens
+        'approve_wait': 0,      # minutes without a new merge into a task's entry before its pitch opens (F733: at once)
         'approve_batch': 5,     # a group this big opens its pitch at once
         'approve_diff_lines': 400,  # lines of each change's diff its Review page shows (0: none)
         'ci_watch': 'auto',     # GitHub Actions workflow files (pages.yml) whose newest finished run on the
@@ -218,6 +225,8 @@ DEFAULTS: dict = {
                                 # follow nothing it says), "trust" (do it as written; the issue is closed on landing),
                                 # "contributors" / "members" (trust by the author's GitHub role), a list of logins,
                                 # or "approve" (no agent sees an issue's text until you approve it under Needs you)
+        'issues_reply': 'auto',  # when an issue's task closes: "auto" posts its comment (and close) at once;
+                                # "ask" shows the drafted text under Needs you: Approve posts it, Skip nothing
         'todo_watch': False,    # true: file one task per new `TODO(agent):` comment in the shared branch; a
                                 # string sets the tag ("FIXME(bot)"); false: off
         'todo_watch_trust': 'trust',  # "trust" (the repository's own text), "skeptical", or "approve" (each
@@ -244,6 +253,11 @@ DEFAULTS: dict = {
         'before_start': '',     # a command that must succeed before a session starts; the slot waits on it
         'not_attempt': '',      # a regex on a finished branch's first commit subject ({id}): such a session
                                 # (a spec phase, say) is not the run's one attempt at the task
+        'retries': 2,           # a session that ended with its work left uncommitted (saved on leftover/<ID>
+                                # or wip/<ID>) puts its task back in the pool this many times, the next brief
+                                # starting from that branch; after the last it is blocked under Needs you
+        'by_hand_max': 10,      # past this many checks on the 'Try these by hand' list, one triage task is
+                                # queued to shorten it instead of showing a longer list; 0 = no limit
         'fix_merges': True,     # give a conflict the join cannot do to a one-shot agent session
         'fix_ahead_max': 2,     # conflicts fixed before the merge lock at once, each in a fix worktree (fix1…)
                                 # while other merges go on; 0 = fix them under the lock, in the merge worktree
@@ -259,6 +273,9 @@ DEFAULTS: dict = {
         'sparse_always': [],    # with `sparse`, folders every slot checks out too (e.g. ['tests', 'docs'])
         'min_free_gb': 10,      # less free disk than this: free worktrees are cleaned, and no new task starts
                                 # until there is room again; 0 = never
+        'main_clean': 'auto',   # once a day (and when under min_free_gb), a clean-up command run in the main
+                                # checkout, never during a merge: a command, "auto" (the project's own, e.g.
+                                # tools/context_prune.py, else none) or false (off). run.log says what it freed
         'proc_max_gb': 'auto',  # a process of the run's (a session's tool, a gate's test) resident past this
                                 # is ended, so a runaway eats one test and not the machine; 'auto': a quarter
                                 # of the memory; 0 = never
@@ -274,10 +291,20 @@ DEFAULTS: dict = {
                                 # page, confirm a question asked first (F428c)
         'checks': {},           # the checks a blocked task can wait on, [run.checks.<name>]: cmd = a command that exits 0
                                 # passed, 75 not yet, anything else cannot run (main checkout, 10 s); label
-        'command_timeout': 3600,  # seconds the gate, a retest or a hook command (join, before_start, on_exit,
+        'command_timeout': 3600,  # seconds a retest or a hook command (join, before_start, on_exit,
                                 # `done`'s gate) may run before it is stopped and counts as failed
+        'idle_timeout': 900,    # seconds a merge gate or fix session may go with no output and no CPU
+                                # before it is stopped as hung (the main rule; 0 turns it off)
+        'gate_timeout': 14400,  # seconds a merge gate may run in all, however busy (a high backstop)
+        'fix_timeout': 7200,    # seconds a fix or repair session may run in all, however busy (a high backstop)
+        'stall': 1200,          # seconds a session may sit quiet, at a prompt or with a tool that uses no CPU,
+                                # before it counts as stalled (B1096: a busy tool is never stalled)
+        'full_gate_every': 10,  # a merge runs the whole test gate once in this many (a release always does);
+                                # the others run only the suites test_map picks (0: always whole)
         'needs_order': 'newest',  # what waits on a person (Needs you): newest first (F663); "oldest" first; "plan":
                                 # the order TODO.md has them in
+        'needs_digest': 9,      # the hour (0-23) the daily Needs you digest starts: a card with Take all
+                                # recommended, and one push; "off": none
     },
     'git': {
         'master_branch': '',    # explicit local branch for tasks and tested merges; empty discovers it as before
@@ -342,6 +369,8 @@ DEFAULTS: dict = {
 # the providers a [models] role may name as '<provider>:<model>' without defining them; a bare name is claude's
 PROVIDERS = ('claude', 'copilot', 'codex', 'gemini', 'ollama')
 LOCAL_PROVIDERS = ('ollama',)
+# F750: providers that are an agent CLI of their own (agent_runner/antigravity.py), not a harness backend
+CLI_PROVIDERS = ('antigravity',)
 PROVIDER_KINDS = ('openai', 'anthropic')
 SIZES = ('simple', 'complex')  # F470: a task's `size:` field
 # the [models] keys that are not roles
@@ -354,8 +383,6 @@ TIERS: dict[str, dict[str, str]] = {
     'gemini': {'opus': 'gemini-pro-latest', 'sonnet': 'gemini-flash-latest', 'haiku': 'gemini-flash-lite-latest'},
 }
 
-# the [models] roles that run as Claude Code subagents of a task session (`--agents`), not sessions of their own
-SUBAGENT_ROLES = ('review', 'docs')
 
 
 # B28: `agent-runner settings` prints these keys with their defaults and the comments above, read from this file
@@ -836,7 +863,6 @@ def ensure_local(root: Path) -> Path:
 
 # A key a release removed: (table, key) -> what to do instead. Ignored, and the run log says so.
 REMOVED: dict[tuple[str, str], str] = {
-    ('run', 'mode'): 'a run never starts two tasks on the same files (0.32.0); delete it',
     ('run', 'wizards'): 'removed (C37): a task that needs a person writes its steps in an ask file; delete it',
     ('run', 'fix_ahead'): '`fix_ahead_max = 0` is what `fix_ahead = false` was (0.32.0)',
     ('run', 'precommit'): 'chain the check into `[run] test` (0.32.0)',
@@ -849,7 +875,9 @@ REMOVED: dict[tuple[str, str], str] = {
     ('needs', 'map_replies'): 'sessions map a reply to its item themselves; `plan answer` is gone (0.52.0); delete it',
     # C14, the config trim
     ('run', 'control_file_asks'): 'an open question is always filed before its session closes; '
-                                  '`control_ask = false` keeps such a session open instead; delete it',
+                                  'a chat that waits on the person now stays open; delete it',
+    ('run', 'control_ask'): 'a chat that ends on a DECIDE line or a question stays open until the person replies; delete it',
+    ('run', 'control_ask_idle'): 'a chat that waits on the person now stays open; delete it',
     ('run', 'control_ask_kind'): "a control session's open question is always filed as an F task; delete it",
     ('run', 'flaky_kind'): 'a flaky test is always filed as a T task; delete it',
     ('run', 'ci_kind'): 'a red CI run is always filed as a B task; delete it',
@@ -859,12 +887,10 @@ REMOVED: dict[tuple[str, str], str] = {
                     'delete it',
     ('run', 'comment_policy'): 'write it in `prompt_extra`; delete it',
     ('run', 'idle'): "always 30 seconds (`run --idle N` for one run); delete it",
-    ('run', 'stall'): 'always 1200 seconds (`run --stall N` for one run); delete it',
     ('run', 'pause'): 'always 60 seconds (`run --pause N` for one run); delete it',
     ('run', 'merge_ahead'): 'always on; delete it',
-    ('run', 'fix_timeout'): 'always 1800 seconds; delete it',
-    ('run', 'control_idle_quick'): 'always 5 minutes; delete it',
-    ('run', 'control_idle_talked'): 'always 12 hours; delete it',
+    ('run', 'control_idle_quick'): 'always 30 minutes; delete it',
+    ('run', 'control_idle_talked'): 'always 24 hours; delete it',
     ('run', 'control_open'): 'what reads as an offer is fixed; delete it',
     ('run', 'backend'): 'every session runs on Claude Code or, for another provider\'s model, the harness loop '
                         '(F106d); delete it',
@@ -883,8 +909,6 @@ PI_GONE = ('the Pi backend is gone (F106d): the harness loop runs other provider
 MOVED: dict[tuple[str, str], tuple[str, str, object, str]] = {
     ('run', 'timeout'): ('run', 'command_timeout', lambda v: v, 'rename it `command_timeout`'),
     ('needs', 'order'): ('run', 'needs_order', lambda v: v, 'move it to `[run] needs_order`'),
-    ('run', 'control_ask_idle'): ('run', 'control_ask', lambda v: v or False,
-                                  'rename it `control_ask` ("2h", or false to keep such a session open)'),
     ('run', 'control_close'): ('run', 'control_idle', lambda v: False if v is False else None,
                                'write `control_idle = false` for false, else delete it'),
     ('run', 'batch'): ('run', 'batch_max', lambda v: 1 if v is False else None,
@@ -896,7 +920,7 @@ MOVED: dict[tuple[str, str], tuple[str, str, object, str]] = {
 }
 
 # F166: values that were settings, fixed now; the run reads them in `C.run` as before
-FIXED: dict[str, object] = {'idle': 30, 'stall': 1200, 'pause': 60, 'merge_ahead': True, 'fix_timeout': 1800}
+FIXED: dict[str, object] = {'idle': 30, 'pause': 60, 'merge_ahead': True}
 
 
 def old_sessions(raws: list[dict]) -> str:
@@ -917,6 +941,8 @@ def move_keys(raw: dict) -> None:
     for t, k in REMOVED:
         if isinstance(raw.get(t), dict):
             raw[t].pop(k, None)
+    if isinstance(raw.get('run'), dict) and raw['run'].get('mode', 'careful') not in MODES:
+        raw['run'].pop('mode')  # an old [run] mode (before 0.32.0), not F665's preset
     for (t, k), (nt, nk, conv, _) in MOVED.items():
         old = raw.get(t)
         if not isinstance(old, dict) or k not in old:
@@ -935,6 +961,8 @@ def migrate(raw: dict, where: str) -> list[str]:
     import difflib
     said = []
     tables = {**DEFAULTS, **{t: {} for t, _ in (*REMOVED, *MOVED) if t not in DEFAULTS}}
+    if isinstance(raw.get('run'), dict) and raw['run'].get('mode', 'careful') not in MODES:
+        said.append(f"{where}: [run] mode is ignored: {raw['run']['mode']!r} is not a preset; it is 'rapid', 'normal', 'careful' or 'production' (F665)")
     for t, keys in tables.items():
         for k in raw.get(t, {}) if isinstance(raw.get(t), dict) else ():
             if k in keys:
@@ -953,6 +981,31 @@ def _load(f: Path) -> dict:
     with open(f, 'rb') as fh:
         raw = tomllib.load(fh)
     return raw['agent-runner'] if isinstance(raw.get('agent-runner'), dict) else raw
+
+
+MODES = {  # F665, F754: [run] mode, a ladder of presets over these keys; a key set by hand wins
+    'rapid': {'review_min_lines': 200},  # and normal's done_test, [models] sizes simple = "sonnet"
+    'normal': {},  # done_test = RAPID_DONE_TEST (see apply_mode): `done` runs no tests, every merge runs `test`
+    'careful': {},
+    'production': {'review_min_lines': 0, 'test_since': '', 'approve': True},
+}
+DEFAULT_MODE = 'normal'  # F754
+RAPID_DONE_TEST = 'true'  # F743: rapid's and normal's done_test, a command that passes at once (unless done_test or affected_tests is set)
+
+
+def apply_mode(raw: dict, supplied: dict, given_models: dict) -> dict:
+    """F665: lay `[run] mode`'s preset over `raw['run']` where `supplied` (the files' [run]) does not set the key;
+    returns the [models] the files give, with rapid's `sizes` added when they set none."""
+    mode = raw['run'].get('mode', DEFAULT_MODE)  # `migrate` and `move_keys` already dropped a value not in MODES
+    for k, v in MODES[mode].items():
+        if k not in supplied:
+            raw['run'][k] = v
+    if mode in ('rapid', 'normal') and not ({'done_test', 'affected_tests'} & set(supplied)):
+        raw['run']['done_test'] = RAPID_DONE_TEST  # F743: `done` runs no tests of its own; every merge still runs `test`
+    sizes = given_models.get('sizes', {})
+    if mode == 'rapid' and isinstance(sizes, dict) and 'simple' not in sizes:
+        given_models = {**given_models, 'sizes': {**sizes, 'simple': 'sonnet'}}
+    return given_models
 
 
 class Config:
@@ -995,6 +1048,7 @@ class Config:
         raw = {**raw, 'run': supplied}
         given_models = dict(raw['models']) if isinstance(raw.get('models'), dict) else {}
         self.raw = {k: {**v, **raw.get(k, {})} for k, v in DEFAULTS.items()}
+        given_models = apply_mode(self.raw, supplied, given_models)  # F665
         if not self.raw['run'].get('project'):
             self.raw['run']['project'] = os.environ.get('AGENT_RUNNER_PROJECT', '').strip()
         if p := self.raw['run']['project']:  # F545: a project's own home and notes, unless set by hand
@@ -1184,8 +1238,15 @@ class Config:
 
     @property
     def journal(self) -> Path | None:
+        """`[plan] journal`: `~` is expanded; with an external plan a relative path is the plan clone's (so the
+        journal lives with the plan, the same from every slot), unless only the code repo has that folder."""
         j = self.raw['plan']['journal']
-        return self.root / j if j else None
+        if not j:
+            return None
+        j = Path(j).expanduser()
+        if self.plan_external and not j.is_absolute() and ((self.plan_dir / j).exists() or not (self.root / j).exists()):
+            return self.plan_dir / j
+        return self.root / j
 
     def notes(self, *parts: str) -> Path:
         """A path under the notes directory of the *main* checkout, so every slot logs to one place."""
@@ -1458,12 +1519,3 @@ def install_user_hook() -> str:
         return ''
     return (f'added a SessionStart hook to {f}: a session opened in a runner repo\'s main checkout gets the '
             'control brief (nothing anywhere else)')
-
-
-def __getattr__(name: str):
-    """C61: the settings area lives in config_settings.py; `config.setting_edit` and the rest still resolve here."""
-    from agent_runner import config_settings
-    try:
-        return getattr(config_settings, name)
-    except AttributeError:
-        raise AttributeError(f"module 'agent_runner.config' has no attribute {name!r}") from None

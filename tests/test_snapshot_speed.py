@@ -51,9 +51,9 @@ def test_snapshot_reuses_why(tmp: Path) -> None:
         U.snapshot(up=False, now=time.time(), links={})
         U.snapshot(up=False, now=time.time(), links={})
     check(len(asked) == 1, f'the dry run is asked once for two snapshots: {len(asked)}')
-    with mock.patch.object(S, '_start_why', lambda: {'X1': ('lane held', '')}):
+    with mock.patch.object(S, '_start_why', lambda: {'X1': ('branch held', '')}):
         S._WHY_CACHE.clear()
-        check(S._cached_why() == {'X1': ('lane held', '')}, 'the cache hands back the dry run')
+        check(S._cached_why() == {'X1': ('branch held', '')}, 'the cache hands back the dry run')
 
 
 if __name__ == '__main__':

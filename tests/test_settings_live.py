@@ -14,7 +14,8 @@ from _check import check, eq, git, report
 
 os.environ.pop('CLAUDE_CODE_SESSION_ID', None)  # not the session running this
 
-from agent_runner import config, control as K, loop as L, runner as R, slots as SL, state as S, settings_live as SV, ui_model as U, watch as WT  # noqa: E402
+from agent_runner import config, config_settings, control as K, loop as L, slots as SL, state as S, settings_live as SV, ui_model as U, watch as WT  # noqa: E402
+from agent_runner import control as control_m, state as state_m
 
 LOGS: list[str] = []
 SV.SETTINGS_STILL = 0.01
@@ -28,7 +29,7 @@ def run_of(toml: str = '', once: bool = False, model: str | None = None) -> tupl
     (d / 'runner.toml').write_text(toml)
     git(d, 'add', '-A')
     git(d, 'commit', '-qm', 'start')
-    R.init(d)
+    state_m.init(d)
     S.share(SLOTS=S.C.run['slots'])
     SV.start()
     a = argparse.Namespace(model=model, force=False)
@@ -126,8 +127,8 @@ def test_next_run() -> None:
     check(any('waits for the next run' in x and '[run] web_port' in x and 'session_max' not in x for x in LOGS), 'said', LOGS)
     git(d, 'worktree', 'add', '-q', '--detach', str(wt := d.parent / (d.name + '-wt')))
     eq((config.cfg(wt).notes('x'), config.cfg(wt).run['session_max']), (notes, 33), 'the same in a worktree')
-    applies = {f'{t["table"]}.{k["key"]}': k['applies'] for t in config.settings_snapshot(d)['tables'] for k in t['keys']}
-    eq({k for k, v in applies.items() if v == 'next run'}, {f'{t}.{k}' for t, k in config.SETTING_NEXT}, 'applies says so')
+    applies = {f'{t["table"]}.{k["key"]}': k['applies'] for t in config_settings.settings_snapshot(d)['tables'] for k in t['keys']}
+    eq({k for k, v in applies.items() if v == 'next run'}, {f'{t}.{k}' for t, k in config_settings.SETTING_NEXT}, 'applies says so')
     eq(applies['run.slots'], 'now', 'and now for the others')
     config._cfg.cache_clear()
     for bad in ('[run\n', '[run]\ncommand_timeout = "x"\n'):
@@ -197,7 +198,7 @@ def test_remote_and_silent() -> None:
                 pids.append(server_up())
                 write(off)
                 wait(lambda: not K.SERVER_TURN[0][0].is_alive(), f'{off!r} ends its thread')
-                check(not R.plat.alive(pids[-1]) and not R.rc_records(), 'and the server and its record', LOGS)
+                check(not state_m.plat.alive(pids[-1]) and not control_m.rc_records(), 'and the server and its record', LOGS)
                 write(on)
             wait(server_up, 'and on again starts one')
             check(server_up() not in pids, 'a new one')
@@ -232,9 +233,33 @@ def test_tick() -> None:
     eq((run.slots, sorted(run.free_at)), (3, [1, 2, 3]), 'slots 2 and 3 are open')
 
 
+def test_slots_kept() -> None:
+    print('B1111: slots N on a run that is up is saved to runner.local.toml; the next run starts with it')
+    d, run = run_of('[run]\nslots = 5\n')
+    L.SLOTS = 5
+    L.KEYS.append('slots 3')
+    L.take_keys()
+    eq(L.SLOTS, 3, 'the run that is up has 3')
+    local = d / 'runner.local.toml'
+    check(local.exists() and 'slots = 3' in local.read_text(), 'runner.local.toml holds slots = 3', LOGS)
+    L.KEYS.append('-')
+    L.take_keys()
+    check('slots = 2' in local.read_text(), 'and - saves 2', LOGS)
+    config._cfg.cache_clear()  # a new run reads the files afresh
+    state_m.init(d)  # a new run on the same project
+    eq(S.C.run['slots'], 2, 'a new run starts with 2 while runner.toml says 5')
+    L.ONCE[0] = True
+    try:
+        L.KEYS.append('slots 4')
+        L.take_keys()
+        check('slots = 2' in local.read_text(), 'a run once saves nothing', LOGS)
+    finally:
+        L.ONCE[0] = False
+
+
 if __name__ == '__main__':
     for m in list(sys.modules.values()):
         if getattr(m, '__name__', '').startswith('agent_runner.') and hasattr(m, 'log') and callable(m.log):
             m.log = lambda msg, *a, **k: LOGS.append(msg)
     raise SystemExit(report([test_takes_changes, test_comments_only, test_bad_kept, test_next_run, test_running_keep,
-                             test_remote_and_silent, test_tick]))
+                             test_remote_and_silent, test_tick, test_slots_kept]))

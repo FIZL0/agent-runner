@@ -20,6 +20,7 @@ from unittest import mock
 from _check import check, eq, report
 
 from agent_runner import watch as W  # noqa: E402
+from agent_runner import watch_upgrade as WU, watch_usage as WUS  # noqa: E402
 
 UV = ['uv', 'tool', 'upgrade', 'agent-runner']
 
@@ -70,12 +71,13 @@ def test_breaking() -> None:
 
 def test_claude_login() -> None:
     """F126: an ending, ended or missing Claude login, from a fake credentials file."""
-    from agent_runner import status as R, ui_model as U
+    from agent_runner import status as R, ui_model as U, watch_usage as WU
     now, day = 1_800_000_000.0, 86400
     off = ('ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDE_CODE_OAUTH_TOKEN',
            'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY')
     with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {'CLAUDE_CONFIG_DIR': d}), \
-            mock.patch.object(sys, 'platform', 'linux'), mock.patch.object(W, 'C', mock.Mock(run={'agent': 'claude'})):
+            mock.patch.object(sys, 'platform', 'linux'), \
+            mock.patch('agent_runner.state.C', mock.Mock(run={'agent': 'claude'}, pr=None)):
         for k in off:
             os.environ.pop(k, None)
         f = Path(d) / '.credentials.json'
@@ -115,7 +117,8 @@ def test_claude_login() -> None:
         eq(W.claude_login(now), '', 'an apiKeyHelper')
         (Path(d) / 'settings.json').unlink()
 
-        with mock.patch.object(W.time, 'time', lambda: now):
+        with mock.patch.object(W.time, 'time', lambda: now), \
+                mock.patch('agent_runner.state.C', mock.Mock(run={'agent': 'claude'}, root=Path(d), notes=lambda n='': Path(d) / n)):  # watch_usage reads state.C
             line = W.claude_login_line()
             eq(line, 'Claude login has expired: log in again (claude auth login)', 'the line names the command')
             with mock.patch.object(U, 'no_settings', lambda **kw: ''), \
@@ -133,28 +136,28 @@ def test_upgrade_at_start() -> None:
     """F594: the run upgrades and restarts before its first tick when a newer release is due, and starts
     at once when the check fails (offline) or the release is not due."""
     from agent_runner import __version__
-    newer = '.'.join(map(str, W.vtuple(__version__)[:-1] + (W.vtuple(__version__)[-1] + 1,)))
+    newer = '.'.join(map(str, WU.vtuple(__version__)[:-1] + (WU.vtuple(__version__)[-1] + 1,)))
     did = []
 
     def up():
         did.append('upgrade')
-        W.UPGRADED[0] = True
+        WU.UPGRADED[0] = True
         return True
-    with mock.patch.object(W, 'upgrade', up), mock.patch.object(W, 'restart_run', lambda: did.append('restart')), \
-            mock.patch.object(W, 'installed_version', lambda: __version__), mock.patch.object(W, 'log', lambda *a: None), \
-            mock.patch.object(W.plat, 'WINDOWS', False), mock.patch.object(W, 'AUTO_TRIED', ['']), \
-            mock.patch.object(W, 'UPGRADED', [False]):
-        with mock.patch.object(W, 'latest_release', lambda: None):
-            eq(W.upgrade_at_start(True), False, 'offline: start at once')
-        with mock.patch.object(W, 'latest_release', lambda: __version__):
-            eq(W.upgrade_at_start(True), False, 'the latest already: start at once')
-        with mock.patch.object(W, 'latest_release', lambda: newer):
-            eq(W.upgrade_at_start(False), False, 'auto_upgrade off: start at once')
+    with mock.patch.object(WU, 'upgrade', up), mock.patch.object(WU, 'restart_run', lambda: did.append('restart')), \
+            mock.patch.object(WU, 'installed_version', lambda: __version__), mock.patch.object(WU, 'log', lambda *a: None), \
+            mock.patch.object(WU.plat, 'WINDOWS', False), mock.patch.object(WU, 'AUTO_TRIED', ['']), \
+            mock.patch.object(WU, 'UPGRADED', [False]):
+        with mock.patch.object(WU, 'latest_release', lambda: None):
+            eq(WU.upgrade_at_start(True), False, 'offline: start at once')
+        with mock.patch.object(WU, 'latest_release', lambda: __version__):
+            eq(WU.upgrade_at_start(True), False, 'the latest already: start at once')
+        with mock.patch.object(WU, 'latest_release', lambda: newer):
+            eq(WU.upgrade_at_start(False), False, 'auto_upgrade off: start at once')
             eq(did, [], 'nothing upgraded yet')
-            eq(W.upgrade_at_start(True), True, 'a newer release: upgraded first')
+            eq(WU.upgrade_at_start(True), True, 'a newer release: upgraded first')
             eq(did, ['upgrade', 'restart'], 'upgrade, then restart, before the first tick')
     with mock.patch('urllib.request.urlopen', side_effect=OSError('offline')):
-        eq(W.latest_release(), None, 'the check fails: no version')
+        eq(WU.latest_release(), None, 'the check fails: no version')
 
 
 def test_windows_exe_upgrade() -> None:
@@ -171,15 +174,15 @@ def test_windows_exe_upgrade() -> None:
             seen.append((exe.exists(), old.exists()))
             return subprocess.CompletedProcess(argv, run.code, '', 'os error 32')
         run.code = 1
-        with mock.patch.object(W, '_on_windows', lambda: True), mock.patch.object(W.shutil, 'which', lambda n: str(exe)), \
-                mock.patch.object(W, 'upgrade_argv', lambda: ['uv', 'tool', 'upgrade', 'agent-runner']), \
-                mock.patch.object(W, 'uv_tool_dir', lambda: None), \
-                mock.patch.object(W.sp, 'run', run), mock.patch.object(W, 'log', lambda *a: None):
-            eq(W.upgrade(), False, 'the upgrade fails')
+        with mock.patch.object(WU, '_on_windows', lambda: True), mock.patch.object(WU.shutil, 'which', lambda n: str(exe)), \
+                mock.patch.object(WU, 'upgrade_argv', lambda: ['uv', 'tool', 'upgrade', 'agent-runner']), \
+                mock.patch.object(WU, 'uv_tool_dir', lambda: None), \
+                mock.patch.object(WU.sp, 'run', run), mock.patch.object(WU, 'log', lambda *a: None):
+            eq(WU.upgrade(), False, 'the upgrade fails')
             eq(seen, [(False, True)], 'renamed to .old before the upgrade ran')
             check(exe.read_text() == 'v1' and not old.exists(), 'restored on failure')
             old.write_text('stale')
-            W.clear_old_exe()
+            WU.clear_old_exe()
             check(not old.exists() and exe.exists(), 'a stale .old is deleted on start')
 
 
@@ -203,25 +206,25 @@ def test_windows_tool_dir_upgrade() -> None:
                 tool.mkdir()
                 (tool / 'half').write_text('')
             return subprocess.CompletedProcess(argv, run.code, '', "error: failed to remove `C:\\t\\python.exe`: os error 32")
-        with mock.patch.object(W, '_on_windows', lambda: True), mock.patch.object(W, 'uv_tool_dir', lambda: tool), \
-                mock.patch.object(W, 'running_exe', lambda: None), \
-                mock.patch.object(W, 'upgrade_argv', lambda: ['uv', 'tool', 'upgrade', 'agent-runner']), \
-                mock.patch.object(W.sp, 'run', run), mock.patch.object(W, 'log', logs.append):
+        with mock.patch.object(WU, '_on_windows', lambda: True), mock.patch.object(WU, 'uv_tool_dir', lambda: tool), \
+                mock.patch.object(WU, 'running_exe', lambda: None), \
+                mock.patch.object(WU, 'upgrade_argv', lambda: ['uv', 'tool', 'upgrade', 'agent-runner']), \
+                mock.patch.object(WU.sp, 'run', run), mock.patch.object(WU, 'log', logs.append):
             run.code = 1
-            eq(W.upgrade(), False, 'the install fails')
+            eq(WU.upgrade(), False, 'the install fails')
             eq(seen[0], (['uv', 'tool', 'install', '--force', 'agent-runner @ git+https://x/a.git'], False, True),
                'moved aside before a fresh install from the receipt')
             check((tool / 'python.exe').read_text() == 'v1' and not (tool / 'half').exists() and not old.exists(),
                   'restored on failure')
             check(any('C:\\t\\python.exe' in m for m in logs), 'the locked file is logged')
-            with mock.patch.object(W.sp, 'run', side_effect=subprocess.TimeoutExpired('uv', 300)):
-                eq(W.upgrade(), False, 'the install times out')
+            with mock.patch.object(WU.sp, 'run', side_effect=subprocess.TimeoutExpired('uv', 300)):
+                eq(WU.upgrade(), False, 'the install times out')
             check((tool / 'python.exe').read_text() == 'v1' and not old.exists(), 'restored after a timeout')
             (Path(d) / 'agent-runner.old').mkdir()
             run.code = 0
-            W.upgrade()
+            WU.upgrade()
             check(old.is_dir() and tool.is_dir(), 'on success the old folder stays aside')
-            W.clear_old_tool_dir()
+            WU.clear_old_tool_dir()
             check(not old.exists() and tool.exists(), 'a stale .old folder is cleared on start')
 
 
@@ -232,19 +235,20 @@ def test_update_notice_once() -> None:
     from agent_runner import web_push
     with tempfile.TemporaryDirectory() as d:
         sent = []
+        said = [""]
         resp = mock.Mock()
         resp.read.return_value = b"__version__ = '999.0.0'\n"
         with mock.patch('urllib.request.urlopen', lambda *a, **k: resp), \
-                mock.patch.object(W, 'C', mock.Mock(notes=lambda name='': Path(d) / name)), \
-                mock.patch.object(W, 'banner', lambda *a, **k: None), \
+                mock.patch.object(WU, 'C', mock.Mock(notes=lambda name='': Path(d) / name)), \
+                mock.patch.object(WU, 'banner', lambda *a, **k: None), \
                 mock.patch.object(web_push, 'notify', lambda line, paths: sent.append(line)), \
-                mock.patch.object(W, 'stopping', lambda: False), \
-                mock.patch.object(W, 'LATEST_SAID', ['']):
-            W.update_notice()
+                mock.patch.object(W, 'stopping', lambda: False), mock.patch.object(W, 'LATEST_SAID', said), \
+                mock.patch.object(WU, 'LATEST_SAID', said):
+            WU.update_notice()
             check('agent-runner 999.0.0 is out' in W.state_line(), 'the status line says it')
-            W.update_notice()
-            W.LATEST_SAID[0] = ''  # a restarted run
-            W.update_notice()
+            WU.update_notice()
+            WU.LATEST_SAID[0] = ''  # a restarted run
+            WU.update_notice()
             eq(len(sent), 1, 'one push per version')
 
 
@@ -253,31 +257,31 @@ def test_windows_restart_hands_over() -> None:
     this one ends; the run page is handed to the page-only process (it stays up) and the control server ends."""
     import os
     from agent_runner import __version__
-    newer = '.'.join(map(str, W.vtuple(__version__)[:-1] + (W.vtuple(__version__)[-1] + 1,)))
-    eq(W.auto_upgrade_due(newer, __version__, __version__, False, ''), True, 'Windows: a due upgrade runs')
+    newer = '.'.join(map(str, WU.vtuple(__version__)[:-1] + (WU.vtuple(__version__)[-1] + 1,)))
+    eq(WU.auto_upgrade_due(newer, __version__, __version__, False, ''), True, 'Windows: a due upgrade runs')
     did = []
-    with mock.patch.object(W.plat, 'WINDOWS', True), mock.patch.object(W, 'log', lambda *a: None), \
-            mock.patch.object(W, 'restart_run', lambda: did.append('restart')), mock.patch.object(W, 'RESTART', [True]), \
-            mock.patch.object(W, 'state_line', lambda: ''):
-        W.restart_if_upgraded()
+    with mock.patch.object(WU.plat, 'WINDOWS', True), mock.patch.object(WU, 'log', lambda *a: None), \
+            mock.patch.object(WU, 'restart_run', lambda: did.append('restart')), mock.patch.object(WU, 'RESTART', [True]), \
+            mock.patch.object(WU, 'state_line', lambda: ''):
+        WU.restart_if_upgraded()
     eq(did, ['restart'], 'Windows: a restart asked of the run happens')
     started, ended, pages, left = [], [], [], []
     from agent_runner import control, teardown
     # call it straight, with a mocked Popen and exit
-    with mock.patch.object(W.plat, 'WINDOWS', True), mock.patch.object(W, 'log', lambda *a: None), \
+    with mock.patch.object(WU.plat, 'WINDOWS', True), mock.patch.object(WU, 'log', lambda *a: None), \
             mock.patch.object(control, 'control_server_live', lambda: 4321), \
-            mock.patch.object(W.plat, 'terminate', ended.append), \
+            mock.patch.object(WU.plat, 'terminate', ended.append), \
             mock.patch.object(teardown, 'close_page', lambda keep, *a: pages.append(keep)), \
-            mock.patch.object(W.plat, 'alive', lambda p: p == os.getpid()), mock.patch.dict(os.environ, {}):
-        W.hand_over_run(lambda argv, env: started.append((argv, env)), left.append)
+            mock.patch.object(WU.plat, 'alive', lambda p: p == os.getpid()), mock.patch.dict(os.environ, {}):
+        WU.hand_over_run(lambda argv, env: started.append((argv, env)), left.append)
         eq(len(started), 1, 'a new run process is started')
         eq(started[0][0], list(sys.orig_argv), 'with the same argv')
-        eq(started[0][1].get(W.HANDOVER_ENV), str(os.getpid()), 'it knows which run hands over')
+        eq(started[0][1].get(WU.HANDOVER_ENV), str(os.getpid()), 'it knows which run hands over')
         eq(ended, [4321], 'the control server ends, so the new run starts it on the new code')
         eq(pages, [True], 'the run page stays up, served by the page-only process')
         eq(left, [0], 'then this run ends, letting go of run.lock')
-        with mock.patch.dict(os.environ, {W.HANDOVER_ENV: str(os.getpid())}):
-            eq(W.handing_over(), True, 'the new process waits for run.lock while the old one is up')
+        with mock.patch.dict(os.environ, {WU.HANDOVER_ENV: str(os.getpid())}):
+            eq(WU.handing_over(), True, 'the new process waits for run.lock while the old one is up')
             calls = []
             with mock.patch.object(teardown.plat, 'lock', lambda f: calls.append(1) or (object() if len(calls) > 2 else None)), \
                     mock.patch.object(teardown.time, 'sleep', lambda s: None), \
@@ -285,16 +289,67 @@ def test_windows_restart_hands_over() -> None:
                     mock.patch.object(teardown, 'stopping', lambda: False), \
                     mock.patch.object(teardown, 'last_event_stopped', lambda: False):
                 check(teardown.wait_last_run(5) is not None, 'and takes it once the old one lets go')
-        with mock.patch.dict(os.environ, {W.HANDOVER_ENV: '999999999'}):
-            eq(W.handing_over(), False, 'no wait once the old run is gone')
+        with mock.patch.dict(os.environ, {WU.HANDOVER_ENV: '999999999'}):
+            eq(WU.handing_over(), False, 'no wait once the old run is gone')
 
         def fail(argv, env):
             raise OSError('no')
         left.clear()
-        W.hand_over_run(fail, left.append)
+        WU.hand_over_run(fail, left.append)
         eq(left, [], 'a new run that cannot start: this one goes on')
 
 
+def test_stalled_busy_tool():
+    """B1096: a tool that keeps burning CPU for 70 min (mocked clock) is not stalled; an idle one is."""
+    with tempfile.TemporaryDirectory() as d:
+        t = Path(d) / 's.jsonl'
+        t.write_text('{}\n', encoding='utf-8')
+        os.utime(t, (0, 0))
+        for name, burn, want in (('busy', 1.0, False), ('idle', 0.0, True)):
+            clock, cpu = [0.0], [0.0]
+            sid = 'sid-' + name
+            with mock.patch.object(W, 'transcript', lambda s: str(t)), \
+                    mock.patch.object(W, 'transcript_drift', lambda s: False), \
+                    mock.patch.object(W.plat, 'children', lambda p: [99]), \
+                    mock.patch.object(W, 'tree_cpu', lambda p: cpu[0], create=True), \
+                    mock.patch.object(W, 'tree_out', lambda p: None), \
+                    mock.patch.object(W.time, 'time', lambda: clock[0]):
+                why = None
+                for m in range(0, 71):
+                    clock[0] = m * 60.0
+                    cpu[0] += burn * 60
+                    why = W.stalled(1, sid, 1200)
+                    if why:
+                        break
+            eq(bool(why), want, f'a {name} tool past 70 min: stalled={want} ({why})')
+
+
+def test_stalled_output_growth():
+    """T100: a tool with no CPU but growing output (a remote build it waits on) is not stalled; one with neither is."""
+    with tempfile.TemporaryDirectory() as d:
+        t = Path(d) / 's.jsonl'
+        t.write_text('{}\n', encoding='utf-8')
+        os.utime(t, (0, 0))
+        for name, grow, want in (('writing', 100, False), ('silent', 0, True)):
+            clock, out = [0.0], [0]
+            sid = 'sid-out-' + name
+            with mock.patch.object(W, 'transcript', lambda s: str(t)), \
+                    mock.patch.object(W, 'transcript_drift', lambda s: False), \
+                    mock.patch.object(W.plat, 'children', lambda p: [99]), \
+                    mock.patch.object(W, 'tree_cpu', lambda p: 5.0), \
+                    mock.patch.object(W, 'tree_out', lambda p: out[0]), \
+                    mock.patch.object(W.time, 'time', lambda: clock[0]):
+                why = None
+                for m in range(0, 71):
+                    clock[0] = m * 60.0
+                    out[0] += grow
+                    why = W.stalled(1, sid, 1200)
+                    if why:
+                        break
+            eq(bool(why), want, f'a {name} tool past 70 min: stalled={want} ({why})')
+    eq(isinstance(W.tree_out(os.getpid()), (int, type(None))), True, 'tree_out reads this process')
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_by_file, test_breaking, test_claude_login, test_upgrade_at_start, test_windows_restart_hands_over,
+    sys.exit(report([test_stalled_busy_tool, test_stalled_output_growth, test_by_file, test_breaking, test_claude_login, test_upgrade_at_start, test_windows_restart_hands_over,
                      test_windows_exe_upgrade, test_windows_tool_dir_upgrade, test_update_notice_once]))

@@ -28,46 +28,107 @@ def _key(question: str) -> str:
     return ' '.join(q.split()).casefold()
 
 
-def _files(question: str, root=None) -> list[tuple[Path, dict]]:
-    d, k, out = _dir(root), _key(question), []
-    if not k or not d.is_dir():
-        return out
+def _loose(text: str) -> str:
+    """B1022: wording with quotes, punctuation, a trailing '(recommended)' and case left out, so a saved question or
+    option still matches the one shown when only such details differ."""
+    t = re.sub(r'\(\s*recommended\s*\)\s*$', '', _key(text))
+    return ' '.join(re.sub(r'[^\w\s]', ' ', t).split())
+
+
+def _files(question: str, root=None, item: str = '', loose: bool = True) -> list[tuple[Path, dict]]:
+    """The files stored for `question`. B1022: those saved for needs item `item` first, whatever their wording; else
+    those whose question matches the shown one exactly, else (`loose`) by normalized wording (old files have no item
+    id). A file saved for another item is never found by its wording when `item` is given."""
+    d, k = _dir(root), _key(question)
+    if not (k or item) or not d.is_dir():
+        return []
+    rows = []
     for p in sorted(d.glob('*.json')):
         try:
             data = json.loads(p.read_text())
         except (OSError, ValueError):
             continue
-        if isinstance(data, dict) and _key(data.get('question', '')) == k:
-            out.append((p, data))
-    return out
+        if isinstance(data, dict):
+            rows.append((p, data))
+    if item and (out := [r for r in rows if str(r[1].get('item') or '') == item]):
+        return out
+    if item:
+        rows = [r for r in rows if not r[1].get('item')]
+    if not k:
+        return []
+    if out := [r for r in rows if _key(r[1].get('question', '')) == k]:
+        return out
+    lk = _loose(question) if loose else ''
+    return [r for r in rows if lk and _loose(r[1].get('question', '')) == lk]
 
 
-def store(question: str, options: dict, name: str, root=None) -> Path:
+def stamp(filed, root=None) -> int:
+    """B1022: once a chat's DECIDEs are filed, `filed` [(item id, _, question)], write each item id into the files
+    stored for its question with none yet, so a tap finds them by the item whatever the wording; how many files."""
+    n = 0
+    for tid, _a, q in filed:
+        for p, data in _files(q, root):
+            if not data.get('item'):
+                try:
+                    p.write_text(json.dumps({**data, 'item': tid}, indent=1))
+                    n += 1
+                except OSError:
+                    pass
+    return n
+
+
+def store(question: str, options: dict, name: str, root=None, item: str = '') -> Path:
     """Write `options` {option: [plan add arguments, ...]} for `question` as file `name`; what was stored for the
-    question before is replaced."""
-    drop(question, root)
+    question before is replaced. B1022: `item` the needs item id it answers, when known, which finds it first."""
+    for p, _data in _files(question, root, item, loose=False):
+        p.unlink(missing_ok=True)
+        _claim(p).unlink(missing_ok=True)
     p = _dir(root) / (re.sub(r'[^\w.-]', '-', name) + '.json')
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps({'question': question, 'options': options}, indent=1))
+    p.write_text(json.dumps({'question': question, 'options': options, **({'item': item} if item else {})}, indent=1))
     return p
 
 
-def stored(question: str, root=None) -> dict[str, list[list[str]]]:
-    """{option: its tasks} stored for `question` (of several files, the newest); {} for none, or once queued."""
+def stored(question: str, root=None, item: str = '') -> dict[str, list[list[str]]]:
+    """{option: its tasks} stored for `question` (of several files, the newest); {} for none, or once queued.
+    B1022: an option saved in other wording is named as shown when `question`'s bracket shows it."""
     out: dict = {}
-    files = sorted(_files(question, root), key=lambda f: f[0].stat().st_mtime)
+    files = sorted(_files(question, root, item), key=lambda f: f[0].stat().st_mtime)
     for p, data in files[-1:]:
         if data.get('queued') or _claimed(p):
             return {}
         for opt, tasks in (data.get('options') or {}).items():
             if isinstance(tasks, list):
                 out[str(opt)] = [[str(a) for a in t] for t in tasks if isinstance(t, list) and t]
+    shown = _shown_options(question)
+    for o in list(out):
+        bare = re.sub(r'\s*\(\s*recommended\s*\)\s*$', '', o, flags=re.I)
+        if bare != o and bare not in out:  # B1022: buttons show the name without its '(recommended)'
+            out[bare] = out.pop(o)
+            o = bare
+        same = [s for s in shown if _loose(s) == _loose(o)]
+        if same and same[0] != o and same[0] not in out:
+            out[same[0]] = out.pop(o)
     return out
 
 
-def counts(question: str, root=None) -> dict[str, int]:
+def _shown_options(question: str) -> list[str]:
+    """B1022: the option names in the question's bracket, '[A (recommended) / B]', as shown on the buttons."""
+    m = re.search(r'\[([^\]]*)\]\s*$', str(question or '').strip())
+    names = [re.sub(r'\s*\(\s*recommended\s*\)\s*$', '', x.strip(), flags=re.I) for x in m.group(1).split(' / ')] if m else []
+    return [n for n in names if n]
+
+
+def _option(opts: dict, option: str):
+    """B1022: `option`'s tasks in `opts`, by its name, else by its normalized wording."""
+    if option in opts:
+        return opts[option]
+    return next((t for o, t in opts.items() if _loose(o) == _loose(option)), None)
+
+
+def counts(question: str, root=None, item: str = '') -> dict[str, int]:
     """{option: how many tasks it queues}, options with tasks only."""
-    return {o: len(t) for o, t in stored(question, root).items() if t}
+    return {o: len(t) for o, t in stored(question, root, item).items() if t}
 
 
 def _plan_add(args: list[str]) -> str:
@@ -86,7 +147,10 @@ def _plan_add(args: list[str]) -> str:
 
 def answered_note(question: str, option: str, ids: list[str]) -> str:
     q = re.sub(r'\s*\[[^\]]*\]\s*$', '', str(question or '').strip())
-    return f'Answered "{q}": {option}' + (f', queued {", ".join(i for i in ids if i)}' if any(ids) else '')
+    # B1124: worded as context only, so the session does not take it for a new instruction
+    queued = f', queued {", ".join(i for i in ids if i)}' if any(ids) else ''
+    return (f'Background, no reply or action needed: the person tapped "{option}" for "{q}"{queued}. '
+            'Do not act on this; wait for their next message.')
 
 
 def _notes_file(chat: str, root=None) -> Path:
@@ -115,24 +179,15 @@ def take_notes(chat: str, root=None) -> list[str]:
     return [str(r) for r in rows] if isinstance(rows, list) else []
 
 
-def with_notes(chat: str, text: str, root=None) -> str:
-    """`text` with chat `chat`'s kept answers before it, one line each."""
-    try:
-        notes = take_notes(chat, root) if chat else []
-    except Exception:  # noqa: BLE001 - no notes dir: the text as it is
-        notes = []
-    return '\n'.join(['(' + n + ')' for n in notes] + [text]) if notes else text
-
-
-def queue(question: str, option: str, root=None, add=_plan_add) -> list[list[str]]:
+def queue(question: str, option: str, root=None, add=_plan_add, item: str = '') -> list[list[str]]:
     """Queue `option`'s tasks of `question` once: each file is claimed first by creating its claim file, which only one
     call can, so a second call (a double tap, at once or later) adds nothing. The tasks queued; [] when none were
     stored, or they were queued already. A task `add` refuses does not stop the rest."""
-    tasks = stored(question, root).get(option) or []
+    tasks = _option(stored(question, root, item), option) or []
     if not tasks:
         return []
     claimed = False
-    for p, _data in _files(question, root):
+    for p, _data in _files(question, root, item):
         if _claim(p).exists() and not _claimed(p):  # B1008: an earlier question's claim under the same name
             _claim(p).unlink(missing_ok=True)
         try:
@@ -148,11 +203,11 @@ def queue(question: str, option: str, root=None, add=_plan_add) -> list[list[str
     return tasks
 
 
-def queued_already(question: str, root=None) -> bool:
+def queued_already(question: str, root=None, item: str = '') -> bool:
     """B925: True when an option's tasks of `question` were queued with a tap (its newest file claimed): that
     question is answered, though the chat's transcript still ends on it."""
     try:
-        files = sorted(_files(question, root), key=lambda f: f[0].stat().st_mtime)
+        files = sorted(_files(question, root, item), key=lambda f: f[0].stat().st_mtime)
     except OSError:
         return False
     return any(data.get('queued') or _claimed(p) for p, data in files[-1:])
@@ -171,10 +226,10 @@ def _claimed(p: Path) -> bool:
         return False
 
 
-def drop(question: str, root=None) -> int:
+def drop(question: str, root=None, item: str = '') -> int:
     """Remove what is stored for `question`, once it is answered or replaced; how many files went."""
     n = 0
-    for p, _data in _files(question, root):
+    for p, _data in _files(question, root, item):
         p.unlink(missing_ok=True)
         _claim(p).unlink(missing_ok=True)
         n += 1
@@ -224,11 +279,36 @@ def concept_about(question: str, todo=None, done=None) -> dict | None:
     for r in rows:
         if r['concept'].casefold() in ids:
             return r
+    for r in rows:  # B1059: by its concept page link
+        if _linked(question, r):
+            return r
     for r in rows:
         t = ' '.join(r['title'].split()).casefold()
         if len(t.split()) >= 3 and t in q:
             return r
     return None
+
+
+_PAGE = re.compile(r'/concept/([\w.-]+)')
+
+
+def _linked(question: str, r: dict) -> bool:
+    """B1059: `question` carries concept `r`'s page link (/concept/<its id or page name>)."""
+    return any(f'/concept/{p}'.casefold() in r['text'].casefold() or p.casefold() == r['concept'].casefold()
+               for p in _PAGE.findall(str(question or '')))
+
+
+_PICK = re.compile(r'(?:option\s+)?[a-h](?:\s*[:—–-]\s.*)?|yes|no|approve|go|go with it|build it')
+
+
+def concept_pick(options) -> bool:
+    """B1030: `options` ([{'name'}] or names) only restate a concept's own pick (A / Option B / Yes), or there are none:
+    the concept's item asks it. Any other option (\'A with all 8 extras\') makes it a question of its own."""
+    for o in options or ():
+        n = re.sub(r'\s*\((?:recommended|rec)\)\s*$', '', str(o.get('name', '') if isinstance(o, dict) else o), flags=re.I)
+        if not _PICK.fullmatch(n.strip(' .').casefold()):
+            return False
+    return True
 
 
 def concept_asks(chat: str, asks: list, todo=None, done=None, add_note=None, root=None) -> tuple[list, list[str]]:
@@ -240,6 +320,9 @@ def concept_asks(chat: str, asks: list, todo=None, done=None, add_note=None, roo
     keep, went = [], []
     for a, x in asks:
         r = concept_about(x, todo, done)
+        m = re.search(r'\[([^\]]*)\]', x)
+        if r and m and not _linked(x, r) and not concept_pick(m.group(1).split(' / ')):
+            r = None  # B1030: a question of its own, not the concept's pick: filed as its own item
         if not r:
             keep.append((a, x))
         elif r['waits']:
@@ -277,5 +360,63 @@ def concept_filing(n: int, have: list, asks: list) -> tuple[list, list]:
         if went and (state.C.plan_external or state.git('status', '--porcelain', '--', rel).stdout.strip()):
             state.commit_plan(f'Plan: {", ".join(went)}, control {n} asked about its concept', rel)
         return [*have, *went], keep
+    finally:
+        state.MERGE.release()
+
+
+
+_FOLLOW = re.compile(r'Control session \d+ asked the person: "(.*?)" Carry on')
+
+
+def concept_followups(todo=None, done=None) -> list[tuple[str, str]]:
+    """B1059: [(follow-up id, concept id)]: the open follow-ups a control session filed for a question about a concept
+    answered since (as `concept_asks` would now let it ride on the concept): that answer settles them."""
+    from agent_runner import plan as P
+    try:
+        todo, done = P.ensure(todo, done)
+        ls = P.lines(todo)
+    except (SystemExit, OSError):
+        return []
+    out = []
+    for l in ls:
+        m, f = P.ITEM.match(l), _FOLLOW.search(l)
+        if not (m and f and not m.group(1) and m.group(2) != 'x'):
+            continue
+        r = concept_about(q := f.group(1), todo, done)
+        b = re.search(r'\[([^\]]*)\]', q)
+        if r and r['answer'] and not r['waits'] and (not b or _linked(q, r) or concept_pick(b.group(1).split(' / '))):
+            out.append((m.group(3).rstrip('.'), r['concept']))
+    return out
+
+
+def settle_followups(todo=None, done=None, commit=None) -> list[str]:
+    """B1059: close the `concept_followups` as settled by their concept's answer; `commit(msg)` commits the plan."""
+    from agent_runner.plan_drop import drop
+    ids = []
+    for tid, k in concept_followups(todo, done):
+        try:
+            drop(tid, f'settled: its question is about concept {k}, answered on its page', todo=todo, done=done, by='')
+            ids.append(tid)
+        except (SystemExit, OSError):
+            continue
+    if ids and commit:
+        commit(f'Plan: {", ".join(ids)} settled by their concept\'s answer')
+    return ids
+
+
+def settle_now() -> list[str]:
+    """B1059: `settle_followups` on the run's plan under the merge lock (busy: the next look tries again)."""
+    from agent_runner import state
+    todo, done = state.C.todo, state.C.done  # the run's own plan, never the one the working directory finds
+    if not concept_followups(todo, done) or not state.MERGE.acquire(blocking=False):
+        return []
+    try:
+        rel = state.plan_rel('TODO.md')
+        if not state.C.plan_external and state.git('status', '--porcelain', '--', rel).stdout.strip():
+            return []  # somebody mid-edit: the next look settles them
+        return settle_followups(todo, done, commit=lambda msg: state.commit_plan(msg, rel, state.plan_rel('DONE.md')))
+    except Exception as e:  # noqa: BLE001 — settling is a tidy-up; it never stops close_controls
+        state.log(f'B1059: settling concept follow-ups failed: {e}')
+        return []
     finally:
         state.MERGE.release()

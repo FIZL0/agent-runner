@@ -18,6 +18,7 @@ from _check import check, eq, git, has, report
 from _web import fake_repo, in_tmp, logic_js
 
 from agent_runner import audit, config as CF, setting_words as SW, settings_live, setup as S, state, ui_model as U, web as W
+from agent_runner import config_settings as CFS
 
 
 ROW_DRIVER = r"""
@@ -49,11 +50,11 @@ def test_settings(tmp: Path):
     names = [SW.name(*at.split('.')) for at in SW.WORDS]
     i = names.index('Audit by itself')
     eq(names[i:i + 3], ['Audit by itself', 'Audit model', 'Token cap per audit'], 'in one place')
-    eq({SW.group(*at) for at in (('run', 'auto_audit'), ('models', 'audit'), ('run', 'audit_tokens'))}, {'work'}, 'one group')
+    eq({SW.group(*at) for at in (('run', 'auto_audit'), ('models', 'audit'), ('run', 'audit_tokens'))}, {'upkeep'}, 'one group')
     eq({SW.home(*at) for at in (('run', 'auto_audit'), ('models', 'audit'))}, {SW.EVERYONE}, 'for everyone')
     eq(SW.parent('models', 'audit'), '', 'the model shows with the switch off: an audit added by hand uses it')
     repo = fake_repo(tmp)
-    snap = CF.settings_snapshot(repo)
+    snap = CFS.settings_snapshot(repo)
     rows = {(t['table'], k['key']): k for t in snap['tables'] for k in t['keys']}
     k = rows['run', 'auto_audit']
     eq((k['parts'], rows['models', 'audit']['value']), (on, 'opus'), 'the Settings route carries them')

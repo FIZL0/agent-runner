@@ -1,7 +1,24 @@
 """C45: the run page's web.py, the page file, the token and the page's addresses.
 
-Part of `web`: `web` runs this file in its own namespace (see its PARTS), so these names are `web`'s, and a test that sets
-`web.X` reaches the code here. Not imported on its own."""
+A module of its own; `web` re-exports its names."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import secrets
+import shutil
+import socket
+import subprocess as sp
+import tempfile
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from agent_runner import page_https, trust
+from agent_runner import state as S
+
 
 PAGE_DIR = Path(__file__).with_name('page')  # C41a: the page's CSS and scripts, one file per area
 
@@ -218,10 +235,16 @@ def page_line(site=None) -> str:
             us = shown_links((site or site_urls)(), own_links(us))
             if not us:
                 return f'run page: {closed_line()}'
-            more = us[1:2] + [u for u in us[2:] if fell_back() or urlsplit(u).hostname == 'localhost']
+            more = us[1:2] + [u for u in us[2:] if _web().fell_back() or urlsplit(u).hostname == 'localhost']
             return f'run page: {us[0]}' + (f' (or {" or ".join(more)})' if more else '')
     except (OSError, ValueError):
         pass
     return ''
 
 
+
+
+def _web():
+    """The `web` module, for the few names still defined in its parts (imported late: `web` imports this file)."""
+    from agent_runner import web
+    return web

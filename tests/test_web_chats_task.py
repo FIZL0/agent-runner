@@ -59,8 +59,8 @@ def test_html() -> None:
     check('aria-expanded="true"' in whole and 'aria-label="Minimize tasks"' in whole and 'Fix &lt;the&gt; merge' in whole,
           'named, and the title escaped', whole)
     check('Waits for you' in whole, "a row says the task's Plan words", whole)
-    check('tcard tmin' in line and 'data-tshow="c3"' in line and 'aria-expanded="false"' in line, 'minimized: the header', line)
-    check('data-task=' not in line and '>2<' in line, 'the whole card minimizes to its header with the count', line)
+    check('class="chip tchip"' in line and 'data-tshow="c3"' in line and 'aria-expanded="false"' in line, 'minimized: a chip (F685)', line)
+    check('data-task=' not in line and '>2<' in line and 'tcard' not in line, 'the whole card minimizes to a chip with the count', line)
     eq(none, '', 'no tasks, no card')
 
 
@@ -129,7 +129,8 @@ def test_open_in_place_f584b() -> None:
 
 def test_page() -> None:
     page = (Path(__file__).resolve().parents[1] / 'agent_runner' / 'page' / '090-chats.js').read_text(encoding='utf-8')
-    check("chatTaskCard(n):'')+questionCard(n)" in page, 'the card stands over the question card in the dock')
+    check("ask=(tchip?'':tc)+questionCard(n)" in page and 'aria-label="The session">${tchip}' in page, 'the card stands over the question card in the dock')
+    check(".join('')}${tchip}" not in page and '">${tchip}${sessionChips(' in page, 'B1080: the minimized Tasks chip leads the session row, so a busy row at 390px never scrolls it out of view')
 
 
 
@@ -139,7 +140,7 @@ def test_one_motion_f593() -> None:
     chats, q, dismiss, css = ((d / f).read_text(encoding='utf-8') for f in
                               ('090-chats.js', '095-question.js', '096-dismiss.js', '050-chats.css'))
     card = chats[chats.index('function chatTaskCard'):chats.index('const taskWhen')]
-    check(card.count('dockDraw()') == 3 and 'render();' not in card, 'task card: auto-minimize, minimize, grow and hide draw through dockDraw')
+    check(card.count('dockDraw()') == 2 and 'render();' not in card, 'task card: minimize, grow and hide draw through dockDraw (B1077: it never minimizes itself in view)')
     check('.animate(' not in card and '.animate(' not in q, 'no popup animates on its own')
     check('return dockMove(still)' in q, 'the question card moves through the same dockMove')
     for f in ('function questionDismiss', 'function questionGrowSoon'):

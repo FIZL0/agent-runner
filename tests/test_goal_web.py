@@ -62,23 +62,22 @@ chats = (page / '090-chats.js').read_text()
 chips = chats[chats.index('function homeChips'):]
 chips = chips[:chips.index('\n}')]
 check('data-about="new"' in chips and 'data-goal="open"' in chips, 'Home chips: Add a task and + Goal')
+full = chats[chats.index('function homeHTML'):]
+full = full[:full.index('\n}')]
 home = chats[chats.index('${homeChips()}'):]
 home = home[:home.index('</div>`')]
-check(home.index('goalFormHTML') < home.index('needsSec'), 'goal box under the chips')
-check(home.index('needsSec') < home.index('goalHTML'), 'goals listed after Needs you')
+check(home.index('goalFormHTML') < home.index('goalHTML'), 'goal box under the chips')
+check(full.index('needsSec') < full.index('goalHTML'), 'goals listed after Needs you (F669: Needs you first)')
 check('data-goal="open"' not in js[js.index('function goalHTML'):js.index('function goalsHTML')], 'no big Goal button in the list')
 work = (page / '145-work.js').read_text()
-head = work[work.index('const workAddBtns'):]
+head = work[work.index('const workAddRow'):]
 head = head[:head.index('\n')]
-check('data-about="new"' in head and 'data-goal="open"' in head and 'data-workfold' not in head, 'Up next head: + Task, + Goal, outside the fold')
-fold = work[work.index('function workFold'):]
-fold = fold[:fold.index('\n}')]
-check(fold.index('</button>') < fold.index('workAddBtns()') and "k==='upnext'" in fold, 'buttons after the fold button, Up next only')
+check('data-about="new"' in head and 'data-goal="open"' in head and 'data-workfold' not in head and "goalFormHTML('work')" in head, 'F691: the Work add row: + Task, + Goal, outside any fold, the goal box under it')
 check('goals:1' in work and "['goals','Goals',gs.length,card(gs.map(goalRow)" in work, 'Work: Goals section, open by default, rows by goalRow')
 GOAL_DRIVER = r"""<script>(async()=>{const out={},wait=ms=>new Promise(r=>setTimeout(r,ms||50));try{
 takeSnap(JSON.parse(JSON.stringify(FAKE)));
 for(const v of ['home','plan']){S.thread=null;S.view=v;render(true);await wait(200);
-  const b=v==='home'?document.querySelector('.homechips [data-goal="open"]'):document.querySelector('.secadd [data-goal="open"]');
+  const b=v==='home'?document.querySelector('.homechips [data-goal="open"]'):document.querySelector('.workadds [data-goal="open"]');
   if(!b){out[v]={missing:true};continue}
   const fold=document.querySelector('[data-workfold="upnext"]'), was=fold&&fold.getAttribute('aria-expanded');
   b.click();await wait();let t=document.querySelector('[data-goaltext]');
@@ -108,7 +107,7 @@ def goal_page_check():
     html = re.sub(r'<link rel="stylesheet" href="https[^>]*>', '', W.page_html().decode())
     snap = json.dumps(L.snapshot()).replace('&', '&amp;').replace('"', '&quot;')
     html = html.replace('<head>', '<head>' + L.STUB.replace('<script>', f'<script data-snap="{snap}">', 1), 1).replace('</body>', GOAL_DRIVER + '</body>', 1)
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         f = Path(tmp) / 'goal.html'
         f.write_text(html, encoding='utf-8')
         r = subprocess.run([chrome, '--headless', '--no-sandbox', '--disable-gpu', '--window-size=1280,800', f'--user-data-dir={tmp}/chrome',
@@ -125,5 +124,5 @@ def goal_page_check():
 
 
 goal_page_check()
-check('Goals' in (Path(__file__).resolve().parent.parent / 'docs' / 'STYLE.md').read_text(), 'STYLE rule')
+check('Goals' in (Path(__file__).resolve().parent.parent / 'docs' / 'style' / 'parts.md').read_text(), 'STYLE rule')
 sys.exit(1 if FAILED else 0)

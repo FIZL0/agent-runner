@@ -149,6 +149,8 @@ def test_remove() -> None:
     elsewhere = TMP / 'elsewhere'
     git(root, 'worktree', 'add', '-q', '-b', 'task/F4', str(elsewhere))
     (runs / 'tmp').mkdir()
+    git(root, 'worktree', 'add', '-q', '--detach', str(runs / 'gates' / 'gate1'))  # B1155: the run's gate
+    git(root, 'worktree', 'add', '-q', '--detach', str(runs / 'repair'))  # and its repair worktree
     notes = root / '.runner'
     notes.mkdir()
     lock = plat.lock(notes / 'run.lock')
@@ -190,6 +192,22 @@ def test_cli() -> None:
     check('agent-runner demo' in run(TMP, '--help').stdout, 'it is in the usage')
 
 
+def test_remove_after_stop() -> None:
+    print('B1133: the page a stopped run keeps up does not stop demo --remove; it is ended with it')
+    root = D.make(TMP / 'stopped')
+    (root / '.runner').mkdir()
+    page = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])
+    try:
+        (root / '.runner' / 'page.live').write_text(str(page.pid), encoding='utf-8')
+        eq(refused(D.remove, root), '', 'removed although the page-only process was up')
+        check(not root.exists(), 'it is gone')
+        check(page.wait(timeout=10) is not None, 'and the page-only process ended')
+    finally:
+        if page.poll() is None:
+            page.kill()
+            page.wait()
+
+
 @contextlib.contextmanager
 def in_dir(d: Path):
     was = Path.cwd()
@@ -227,7 +245,7 @@ def test_hint() -> None:
                 mock.patch.object(cli, 'skill'), mock.patch.object(cli, 'user_hook'), \
                 mock.patch.object(cmds, 'picker_wanted', lambda: tty), \
                 mock.patch.object(cmds, 'cmd_pick', lambda here, **k: got.append(k.get('hint')) or 0), \
-                mock.patch('agent_runner.runner.cmd_background', lambda a: got.append('run') or 0):
+                mock.patch.object(cmds, 'cmd_background', lambda a: got.append('run') or 0):
             cli.main([])
         eq((got, out.getvalue().count(line)), ([line], 0) if tty else (['run'], 1), f'bare agent-runner (terminal {tty})')
     (repo / '.runner').mkdir()
@@ -277,4 +295,4 @@ def test_wheel() -> None:
 
 
 if __name__ == '__main__':
-    sys.exit(report([test_make, test_never_over, test_git_env, test_no_identity, test_remove, test_cli, test_hint, test_wheel]))
+    sys.exit(report([test_make, test_never_over, test_git_env, test_no_identity, test_remove, test_remove_after_stop, test_cli, test_hint, test_wheel]))

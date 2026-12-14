@@ -1,0 +1,50 @@
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from agent_runner.merge_queue import MergeQueue
+
+fails = 0
+def check(name, ok):
+    global fails
+    print(("ok   " if ok else "FAIL ") + name)
+    fails += 0 if ok else 1
+
+q = MergeQueue()
+q.add("A", 3); q.add("B", 1); q.add("C", 2, urgent=True)
+check("order: urgent first, then finish time", q.order() == ["C", "B", "A"])
+t = dict(q.to_test())
+check("stacks", t == {"C": (), "B": ("C",), "A": ("C", "B")})
+
+q.passed("A", t["A"])
+check("no land before ahead", q.land() == [])
+q.passed("C", t["C"])
+check("head lands", q.land() == ["C"])
+check("base drops landed", q._get("B").base == ())
+q.passed("B", ())
+check("rest lands in order", q.land() == ["B", "A"])
+
+q = MergeQueue()
+for i, n in enumerate("ABCD"):
+    q.add(n, i)
+t = dict(q.to_test())
+q.passed("A", t["A"])
+q.failed("B", t["B"])
+check("evicted", q.order() == ["A", "C", "D"] and q.evicted == ["B"])
+check("A keeps gate", q._get("A").state == "passed")
+check("behind rebuilt", [q._get(x).state for x in "CD"] == ["pending"] * 2)
+t2 = dict(q.to_test())
+check("rebuilt without B", t2 == {"C": ("A",), "D": ("A", "C")})
+check("stale result ignored", not q.passed("C", t["C"]))
+q.requeue("B")
+check("requeue at back", q.order() == ["A", "C", "D", "B"])
+check("requeue stack", dict(q.to_test()) == {"B": ("A", "C", "D")})
+for x in q.order():
+    check("no mutual wait " + x,
+          all(x not in q.waits_on(y) for y in q.waits_on(x)))
+q.passed("D", t2["D"]); q.passed("C", t2["C"]); q.passed("B", ("A", "C", "D"))
+check("all land", q.land() == ["A", "C", "D", "B"])
+
+q = MergeQueue()
+q.add("A", 1); q.to_test(); q.add("X", 0, urgent=True)
+check("urgent never jumps a running gate", q.order() == ["A", "X"])
+
+sys.exit(1 if fails else 0)

@@ -26,9 +26,12 @@ from _check import check, eq, git, report
 from _trust import asked, trusted_checks
 
 from agent_runner import config as CF  # noqa: E402
+from agent_runner import config_settings as CFS
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from agent_runner import web as W  # noqa: E402
+from _webpatch import WP  # noqa: E402
 from test_web_sheet import DOM  # noqa: E402
 from _web import TODO, fake_repo, get, post, LOGIC_DRIVER, logic_js, in_tmp  # noqa: E402
 
@@ -103,13 +106,13 @@ def test_https_link_b130(tmp: Path) -> None:
     W.url_file().parent.mkdir(parents=True, exist_ok=True)
     W.url_file().write_text('http://box:8770/?t=TK\nhttp://10.0.0.5:8770/?t=TK\n', encoding='utf-8')
     with mock.patch.object(S, 'run_up', return_value=True), \
-            mock.patch.object(W, 'tailscale_https_urls', lambda port, t: W.serve_https_urls(serve, port, t)):
+            WP(W, 'tailscale_https_urls', lambda port, t: W.serve_https_urls(serve, port, t)):
         eq(W.page_line(), 'run page: https://box.tail.ts.net:8771/?t=TK (or http://box:8770/?t=TK or http://localhost:8770/?t=TK)',
            'status prints the https link first')
     # B129: the run log's address line at the start names the https link first too; web.url keeps the http ones
-    with mock.patch.dict(W.os.environ, {'AGENT_RUNNER_NO_WEB': ''}), mock.patch.object(W, 'lan_ip', lambda: ''), \
+    with mock.patch.dict(W.os.environ, {'AGENT_RUNNER_NO_WEB': ''}), WP(W, 'lan_ip', lambda: ''), \
             mock.patch.dict(S.C.run, {'web': True, 'web_port': 0}), mock.patch.object(S, 'log') as lg, \
-            mock.patch.object(W, 'tailscale_https_urls', lambda port, t: [f'https://box.tail.ts.net:8771/?t={t}']):
+            WP(W, 'tailscale_https_urls', lambda port, t: [f'https://box.tail.ts.net:8771/?t={t}']):
         srv = W.start_web()
     try:
         line = next(str(c.args[0]) for c in lg.call_args_list if 'run page:' in str(c.args[0]))
@@ -153,7 +156,7 @@ def test_tailnet_https_f96(tmp: Path) -> None:
     if os.name == 'nt':
         return  # the fake is a script on PATH
     fake_repo(tmp)
-    eq(CF.DEFAULTS['run']['web_https'], True, '[run] web_https is on by default')
+    eq(CF.DEFAULTS['run']['web_https'], False, 'F671: [run] web_https is off by default')
     real = os.environ['PATH']
     bin_ = tmp / 'bin'
     bin_.mkdir()
@@ -198,12 +201,12 @@ def test_tailnet_https_f96(tmp: Path) -> None:
     def start(home=0, site=(), path='', **settings):
         log.clear()
         env = {'AGENT_RUNNER_NO_WEB': '', 'AGENT_RUNNER_NO_SERVE': '', 'PATH': path or f'{bin_}{os.pathsep}{real}'}
-        with mock.patch.dict(os.environ, env), mock.patch.object(W, 'home_port', lambda: home), \
-                mock.patch.dict(S.C.run, {'web': True, 'web_port': port, **settings}), \
-                mock.patch.object(W, 'site_urls', lambda root=None, https=None: list(site)):
+        with mock.patch.dict(os.environ, env), WP(W, 'home_port', lambda: home), \
+                mock.patch.dict(S.C.run, {'web': True, 'web_port': port, 'web_https': True, **settings}), \
+                WP(W, 'site_urls', lambda root=None, https=None: list(site)):
             return W.start_web()
 
-    with mock.patch.object(S, 'log', log.append), mock.patch.object(W, 'lan_ip', lambda: ''), \
+    with mock.patch.object(S, 'log', log.append), WP(W, 'lan_ip', lambda: ''), \
             mock.patch.object(S, 'run_up', return_value=True), \
             mock.patch.object(W, 'HOME_LOOK', 999), \
             mock.patch.dict(os.environ, {'PATH': f'{bin_}{os.pathsep}{real}', 'AGENT_RUNNER_NO_SERVE': ''}):
@@ -217,9 +220,9 @@ def test_tailnet_https_f96(tmp: Path) -> None:
         srv = start()
         eq(changes(), [on], 'the run makes the rule')
         check(log[-1].startswith(f'run page: {own} or http://'), 'the run log has the https address first', log)
-        with mock.patch.object(W, 'site_urls', lambda: []):
+        with WP(W, 'site_urls', lambda: []):
             check(W.page_line().startswith(f'run page: {own} (or http://'), 'and so has status', W.page_line())
-        with mock.patch.object(W, 'site_urls', lambda: ['http://box:1/p/a/?t=H']):
+        with WP(W, 'site_urls', lambda: ['http://box:1/p/a/?t=H']):
             eq(W.page_line(), f'run page: {own} (or http://box:1/p/a/?t=H or http://localhost:1/p/a/?t=H)', "ahead of Runner Home's http one")
         check(W.url_file().read_text(encoding='utf-8').startswith('http://'), 'web.url stays http')
         srv.stop()
@@ -363,7 +366,7 @@ def test_manage_releases_f193(tmp: Path) -> None:
     (repo / 'runner.toml').write_text('[run]\nslots = 4\nauto_release = { every = 10 }\n', encoding='utf-8')
     if not shutil.which('node'):
         return
-    snap = CF.settings_snapshot(repo)
+    snap = CFS.settings_snapshot(repo)
     (tmp / 'set.json').write_text(json.dumps(snap), encoding='utf-8')
     (tmp / 'releases.js').write_text(RELEASES_DRIVER, encoding='utf-8')
     r = subprocess.run(['node', str(tmp / 'releases.js'), str(W.PAGE), str(tmp / 'set.json')], capture_output=True, text=True, timeout=60)
@@ -425,7 +428,7 @@ def test_search_clear_f204a(tmp: Path) -> None:
     if not shutil.which('node'):
         return
     repo = fake_repo(tmp)
-    (tmp / 'set.json').write_text(json.dumps(CF.settings_snapshot(repo)), encoding='utf-8')
+    (tmp / 'set.json').write_text(json.dumps(CFS.settings_snapshot(repo)), encoding='utf-8')
     (tmp / 'clear.js').write_text(CLEAR_DRIVER, encoding='utf-8')
     r = subprocess.run(['node', str(tmp / 'clear.js'), str(W.PAGE), str(tmp / 'set.json')], capture_output=True, text=True, timeout=60)
     check(r.returncode == 0, 'node types in the search', r.stderr[-1500:])
@@ -480,8 +483,8 @@ def test_settings_f97(tmp: Path) -> None:
         check('did you mean' in d['unknown'][0]['why'], 'and says why', d['unknown'])
         every = {(t, k) for t, keys in CF.DEFAULTS.items() for k in keys}
         eq({(t['table'], k['key']) for t in d['tables'] for k in t['keys']}, every, 'every key `settings` lists')
-        eq([f'[{t}] {k}' for t, k in sorted(every) if CF.setting_problem(t, k, CF.DEFAULTS[t][k])], [], 'every default is valid')
-        with mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, 'added C9 it'))[1]]), \
+        eq([f'[{t}] {k}' for t, k in sorted(every) if CFS.setting_problem(t, k, CF.DEFAULTS[t][k])], [], 'every default is valid')
+        with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, 'added C9 it'))[1]]), \
                 mock.patch.object(S, 'run_up', lambda: True):
             eq(act_('setting_device', table='run', key='slots', value=5)['ok'], True, 'a device save')
             eq(key('run', 'slots')[1]['waits'], [], 'slots applies now: nothing waits')
@@ -530,14 +533,14 @@ def test_settings_f97(tmp: Path) -> None:
         srv.stop()
     for text, v in (('[run]\nslots = 1\n[run.join]\na = "b"\n', 9), ('', 3), ('# only comments\n', 3),
                     ('[agent-runner.run]\nslots = 1\n', 2), ('[run]\nprompt_extra = """\n[run]\nslots = 7\n"""\nslots = 1\n', 2)):
-        raw = CF.tomllib.loads(CF.toml_edit(text, 'run', 'slots', v))
+        raw = CF.tomllib.loads(CFS.toml_edit(text, 'run', 'slots', v))
         eq((raw.get('agent-runner') or raw)['run']['slots'], v, f'set in {text!r}')
-    eq(CF.setting_problem('ui', 'chat_quiet', False), '', 'chat_quiet = false is off')
-    check(CF.setting_problem('ui', 'chat_quiet', 5), 'a bare number is refused')
-    key_parts = next(x['parts'] for t in CF.settings_snapshot(repo)['tables'] if t['table'] == 'run' for x in t['keys'] if x['key'] == 'auto_release')
+    eq(CFS.setting_problem('ui', 'chat_quiet', False), '', 'chat_quiet = false is off')
+    check(CFS.setting_problem('ui', 'chat_quiet', 5), 'a bare number is refused')
+    key_parts = next(x['parts'] for t in CFS.settings_snapshot(repo)['tables'] if t['table'] == 'run' for x in t['keys'] if x['key'] == 'auto_release')
     page = W.page_html().decode()
     for part in ('settingsHTML', 'data-setsave="${other}"', 'data-setreset=', 'data-setmore=', 'data-setstep=', 'Find a setting',
-                 "'Advanced'", "'Project file'", 'Ask a chat to change it', 'Restart the run', "outbox('settings_save'"):
+                 "'Upkeep'", "'Project file'", 'Ask a chat to change it', 'Restart the run', "outbox('settings_save'"):
         check(part in page, f'the Settings view has {part}')
     if not shutil.which('node'):
         return
@@ -812,11 +815,11 @@ def test_working_branch_f447a(tmp: Path) -> None:
     """F447a: the working branch is in Landing work under its own name, picked from the snapshot's branches, and the row
     says what Save does, that it waits for a restart, and why a pick cannot be saved."""
     from agent_runner import setting_words as SW
-    eq((SW.group('git', 'master_branch'), SW.name('git', 'master_branch')), ('landing', 'Working branch'), 'its group and name')
+    eq((SW.group('git', 'master_branch'), SW.name('git', 'master_branch')), ('shipping', 'Working branch'), 'its group and name (F681: Shipping)')
     if not shutil.which('node'):
         return
     repo = fake_repo(tmp)
-    snap = CF.settings_snapshot(repo)
+    snap = CFS.settings_snapshot(repo)
     k = next(k for t in snap['tables'] if t['table'] == 'git' for k in t['keys'] if k['key'] == 'master_branch')
     k.update(picks=[{'value': '', 'branch': 'main', 'auto': True, 'bad': ''}, {'value': 'main', 'branch': 'main', 'auto': False, 'bad': ''},
                     {'value': 'dev', 'branch': 'dev', 'auto': False, 'bad': ''},
@@ -940,7 +943,7 @@ def test_project_file_f448b(tmp: Path) -> None:
         srv.shutdown()
     if not shutil.which('node'):
         return
-    (tmp / 'set.json').write_text(json.dumps(CF.settings_snapshot(repo)), encoding='utf-8')
+    (tmp / 'set.json').write_text(json.dumps(CFS.settings_snapshot(repo)), encoding='utf-8')
     (tmp / 'file.js').write_text(FILE_DRIVER, encoding='utf-8')
     r = subprocess.run(['node', str(tmp / 'file.js'), str(W.PAGE), str(tmp / 'set.json')], capture_output=True, text=True, timeout=60)
     check(r.returncode == 0, 'node draws the page', r.stderr[-1500:])
@@ -948,7 +951,7 @@ def test_project_file_f448b(tmp: Path) -> None:
         return
     d = json.loads(r.stdout)
     check('read only' not in d['page'] and 'Commands' in d['page'], 'Project file opens, not read only')
-    bare = [id_ for id_, h in d['rows'].items() if not re.search(r'data-f="set|data-setstep|data-setagent|data-setpart|setlock', h)]
+    bare = [id_ for id_, h in d['rows'].items() if not re.search(r'data-f="set|data-setstep|data-setagent|data-setpart|data-sizes|setlock', h)]
     eq(bare, [], 'every key has a control or a stated reason')
     asks = [id_ for id_, h in d['rows'].items() if 'data-about="setting:' not in h or 'data-setmore=' not in h]
     eq(asks, [], 'every open row has More… and Ask a chat to change it')

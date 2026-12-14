@@ -166,6 +166,22 @@ def _shell_argv(cwd: Path) -> list[str]:
     return [os.environ.get('SHELL') or '/bin/sh', '-i']
 
 
+# F679: the Tools terminal draws in JetBrains Mono Nerd Font when this device has it (prompt icons), else as sessions do
+# F711 (concept K50): no quotes in the list (they reached ttyd broken, and xterm fell back to a serif), and it ends in
+# monospace; the session's ar-box face is not on this page, so it is left out
+NERD_FONT = "JetBrainsMono Nerd Font Mono,JetBrainsMono Nerd Font,JetBrains Mono,"
+
+
+def tool_options(opts: list[str]) -> list[str]:
+    """ttyd's options for a Tools terminal: the session's, with the Nerd Font first in its font list."""
+    def font(v: str) -> str:
+        rest = [f for f in v.split(',') if f.strip() and f.strip() != 'ar-box']
+        if not rest or rest[-1].strip() != 'monospace':
+            rest.append('monospace')
+        return NERD_FONT + ','.join(rest)
+    return ['fontFamily=' + font(o[len('fontFamily='):]) if o.startswith('fontFamily=') else o for o in opts]
+
+
 def _spawn_ttyd(exe: str, cwd: Path, tid: str):
     """ttyd on a free loopback port, with a login of its own only the run app sends (another process on this
     machine, an agent's too, cannot reach the shell by its port): (proc, port, its Basic login)."""
@@ -179,7 +195,7 @@ def _spawn_ttyd(exe: str, cwd: Path, tid: str):
     env = {k: v for k, v in os.environ.items() if not k.startswith(('AGENT_RUNNER', 'CLAUDE'))}
     env.update(PWD=str(cwd), HISTFILE=os.devnull)  # what is typed is kept nowhere
     argv = [exe, '-W', '-p', str(port), '-i', '127.0.0.1', '-b', f'/tool-{tid}', '-w', str(cwd),
-            '-c', cred, *session_frame.ttyd_options(session_frame.session_look()), *_shell_argv(cwd)]
+            '-c', cred, *tool_options(session_frame.ttyd_options(session_frame.session_look())), *_shell_argv(cwd)]
     kw = {'creationflags': plat.CREATE_NO_WINDOW} if plat.WINDOWS else {'start_new_session': True}
     proc = sp.Popen(argv, cwd=cwd, stdin=sp.DEVNULL, stdout=sp.DEVNULL, stderr=sp.DEVNULL, env=env, **kw)
     end = time.monotonic() + 5
@@ -197,6 +213,31 @@ def _spawn_ttyd(exe: str, cwd: Path, tid: str):
     return proc, port, base64.b64encode(cred.encode()).decode()
 
 
+# B1017: ttyd fits its rows once, before the line height and font settle, and again only on a window resize, so its
+# rows can be taller than the frame and the cursor line sits below it. Refit whenever the drawn rows outgrow the
+# viewport, when fonts load, and when the frame changes size (a resize, a phone's keyboard).
+FIT_HEAD = b"""<script>(function(){var due=0,tried='';
+function fit(){due=0;var t=window.term;if(t&&t.fit&&t.element&&t.element.offsetWidth){var was=t.rows+'x'+t.cols;t.fit();
+if(t.rows+'x'+t.cols!==was&&t.rows)t.refresh(0,t.rows-1)}}
+function soon(){if(!due)due=setTimeout(fit,30)}
+function remeasure(){var t=window.term;if(t&&t.options){var f=t.options.fontFamily;t.options.fontFamily=f+',serif';t.options.fontFamily=f}soon()}
+function over(){var t=window.term,e=t&&t.element;if(!e)return;var s=e.querySelector('.xterm-screen'),v=e.querySelector('.xterm-viewport');
+if(s&&v&&s.offsetHeight>v.clientHeight+1&&tried!==t.rows+'x'+t.cols+'@'+v.clientHeight){tried=t.rows+'x'+t.cols+'@'+v.clientHeight;soon()}}
+var hooked=null;function hook(){var t=window.term;if(!t||t===hooked)return;hooked=t;if(t.onRender)t.onRender(over);soon()}
+addEventListener('load',function(){setInterval(function(){hook();over()},250);
+if(document.fonts)document.fonts.ready.then(remeasure);var c=document.getElementById('terminal-container');
+if(c&&window.ResizeObserver)new ResizeObserver(soon).observe(c)});
+if(document.fonts&&document.fonts.addEventListener)document.fonts.addEventListener('loadingdone',soon);
+addEventListener('resize',soon)})()</script>"""
+
+
+def with_fit(page: bytes) -> bytes:
+    """ttyd's page with FIT_HEAD after its <head>, so its rows always fit the frame."""
+    i = page.find(b'<head>')
+    at = i + len(b'<head>') if i >= 0 else 0
+    return page[:at] + FIT_HEAD + page[at:]
+
+
 def _page(handler, t: 'TtydTerm', target: str) -> None:
     """ttyd's page or a call of it, as ttyd answers, with no referrer sent on."""
     import http.client
@@ -210,7 +251,7 @@ def _page(handler, t: 'TtydTerm', target: str) -> None:
     finally:
         conn.close()
     if ctype.startswith('text/html'):
-        data = data.replace(b'<head>', b'<head><meta name="referrer" content="no-referrer">', 1)
+        data = with_fit(data.replace(b'<head>', b'<head><meta name="referrer" content="no-referrer">', 1))
     handler.send(code, data, ctype)
 
 
@@ -252,7 +293,30 @@ def _reap(pid: int) -> None:
         pass
 
 
+def task_places(c) -> dict[str, Path]:
+    """F679: the task worktrees a tab can open in: 'task:ID' -> its folder, read from git (a task/ID branch out)."""
+    import subprocess
+    from agent_runner import config
+    try:
+        r = subprocess.run(['git', 'worktree', 'list', '--porcelain'], cwd=str(config.main_checkout(c.root)),
+                           capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    got, at = {}, None
+    for line in r.stdout.splitlines():
+        if line.startswith('worktree '):
+            at = Path(line[9:])
+        elif line.startswith('branch refs/heads/task/') and at and at.is_dir():
+            got[f'task:{line[len("branch refs/heads/task/"):]}'] = at
+    return got
+
+
 def _folder(where: str, c) -> Path:
+    if where.startswith('task:'):
+        d = task_places(c).get(where)
+        if not d:
+            raise Refused(f'{where[5:]} has no worktree here now')
+        return d
     if where == 'project':
         from agent_runner import config
         return config.main_checkout(c.root)
@@ -313,7 +377,8 @@ def op_open(a: dict, c) -> dict:
     if os.name != 'posix' and not exe:
         raise Refused('the terminal is not offered on Windows without ttyd: ' + (_install() or 'install ttyd'))
     sweep()
-    where = 'project' if a.get('where') == 'project' else 'home'
+    w = a.get('where') if isinstance(a.get('where'), str) else ''
+    where = w if w == 'project' or w.startswith('task:') else 'home'
     cwd = _folder(where, c)
     if not cwd.is_dir():
         raise Refused(f'{cwd} is not a folder here')
@@ -335,7 +400,7 @@ def op_open(a: dict, c) -> dict:
         if _sweeper is None:
             _sweeper = threading.Thread(target=_sweeping, daemon=True)
             _sweeper.start()
-    got = {'out': f'a terminal is open in {cwd}', 'id': tid, 'cwd': str(cwd)}
+    got = {'out': f'a terminal is open in {cwd}', 'id': tid, 'cwd': str(cwd), 'where': where}
     if exe:
         got['frame'] = f'tool-{tid}'  # the page shows t/KEY/tool-ID/
     elif cmd := _install():
@@ -398,10 +463,17 @@ def op_close_all(a: dict, c) -> dict:
     return {'out': f'{len(ts)} terminal{"" if len(ts) == 1 else "s"} ended'}
 
 
+def op_places(a: dict, c) -> dict:
+    """F679: where a new tab can open: the project, home, and each task worktree."""
+    tasks = sorted(task_places(c))
+    return {'out': '', 'places': [{'where': 'project', 'label': 'Project'}, {'where': 'home', 'label': 'Home'},
+                                  *({'where': w, 'label': w[5:]} for w in tasks)]}
+
+
 def count() -> int:
     with _lock:
         return len(_terms)
 
 
 OPS = {'term_open': op_open, 'term_send': op_send, 'term_read': op_read, 'term_close': op_close,
-       'term_close_all': op_close_all}
+       'term_close_all': op_close_all, 'term_places': op_places}

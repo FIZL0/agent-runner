@@ -25,10 +25,14 @@ const PAGE_PRINT='/*PAGE_PRINT*/';
 .feed .feedpast.armed::-webkit-scrollbar-track{background:transparent}
 .feed .feedpast.armed::-webkit-scrollbar-thumb{background:var(--line2);border-radius:var(--r-xs)}
 .feed .feedpast.armed::-webkit-scrollbar-thumb:hover{background:var(--faint)}
-/* F557: a concept's options page over the whole screen, an X in the top corner closes it */
-.cfpage{position:fixed;inset:0;z-index:90;background:var(--bg)}
-.cfpage iframe{width:100%;height:100dvh;border:0;display:block}
-.cfpage .cfclose{position:absolute;top:calc(env(safe-area-inset-top) + var(--s2));right:var(--s2);background:var(--bg);border:1px solid var(--line);border-radius:var(--r-m)}
+/* F557: a concept's options page over the whole screen, an X in the top corner closes it.
+   F682: an inset frame (.cfbox) over a dimmed backdrop (.cfback) that lets the page behind show; a tap on it closes */
+.cfpage{position:fixed;inset:0;z-index:2147483000;width:auto;height:auto;max-width:none;max-height:none;margin:0;border:0;background:none;color:inherit;overflow:hidden;display:flex;padding:calc(env(safe-area-inset-top) + var(--s5)) calc(env(safe-area-inset-right) + var(--s3)) calc(env(safe-area-inset-bottom) + var(--s3)) calc(env(safe-area-inset-left) + var(--s3))}
+@media (min-width:700px){.cfpage{padding:var(--s6)}} .cfpage::backdrop{background:none}
+.cfpage .cfback{position:absolute;inset:0;background:var(--scrim);cursor:pointer}
+.cfpage .cfbox{position:relative;flex:1;min-width:0;max-width:1400px;margin:0 auto;background:var(--bg);border-radius:var(--r-l);overflow:hidden;box-shadow:0 8px 40px var(--shadow)}
+.cfpage iframe{width:100%;height:100%;border:0;display:block}
+.cfpage .cfclose{position:absolute;top:var(--s2);right:var(--s2);background:var(--bg);border:1px solid var(--line);border-radius:var(--r-m)}
 </style>
 <style id="uithemes">/*UI_THEMES*/</style>
 </head>
@@ -48,6 +52,7 @@ const PAGE_PRINT='/*PAGE_PRINT*/';
       <div class="setbar" id="waitbar" role="region" aria-label="What a task waits for" hidden></div>
       <div class="feed" id="feed" hidden><div id="feedframe"></div><div class="feedstand" id="feedstand" hidden></div><div class="feedtouch" id="feedtouch"></div><div class="feedpast" id="feedpast" role="region" aria-label="The session's history" aria-hidden="true" hidden><style id="pastcss"></style><div id="pastterm"><div id="pastrows"></div></div></div><div class="feedline" id="feedline" hidden></div><div class="pastjump" id="pastjump" inert><button type="button" aria-label="Jump to bottom" title="Jump to bottom"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg><span class="bdot"></span></button></div><div class="feedsay" id="feedsay" role="status" hidden></div></div>
       <div class="dockwrap"><div class="slimground" aria-hidden="true"></div><div class="slimskin" aria-hidden="true"><div><i></i><i></i><i></i></div><div class="foot slimfoot" id="slimfoot"></div></div><div class="dockclip"><div class="dock" id="dock"></div></div><div class="slimbox" id="slimbox" hidden></div></div>
+      <nav class="tabbar" id="tabbar" aria-label="Tabs" hidden></nav>
     </section>
     <div class="scrim sheetscrim" id="sheetscrim"></div>
     <div class="sheet" id="sheet" role="dialog" aria-modal="true" tabindex="-1"></div>

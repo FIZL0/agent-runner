@@ -26,7 +26,7 @@ const innerWidth = 400, innerHeight = 800, document = {querySelectorAll: () => s
 const esc = s => String(s), render = () => { draws++ }, bar = {}, $ = () => bar, toast = m => { said.push(m); bar.textContent = m; bar.hidden = false }, atAll = () => all, goDown = () => gone.push('down');
 const PGROUPS = [['running', 'Running'], ['off', 'Off']], projectGroup = p => p.state, projectState = p => p.state, projectWords = p => '2 queued', projectMain = p => p.state === 'off' ? null : {open: 1};
 const rowsNow = () => H.projects.map(p => ({key: p.key, name: p.name, href: '/p/' + p.key, on: p.key === HKEY, group: p.state, said: p.state, needs: 0}));
-const homeNeeds = () => 0, meRow = () => '', projectHref = k => '/p/' + k, dotsBtn = () => '', landedLine = () => '', projectWarn = () => '', hobOf = () => '';
+const homeNeeds = () => 0, meRow = () => '', projectHref = k => '/p/' + k, dotsBtn = () => '', landedLine = () => '', projectWarn = () => '', hobOf = () => '', pinBtn = () => '';  // F699: the pin
 const card = (h, c, a) => `<div class="card ${c}" ${a}>${h}</div>`, oneProject = () => false, needsOf = () => 0, brand = () => '';
 const projectOf = k => H.projects.find(p => p.key === k);
 H.alerts = []; H.projects = [{key: 'one', name: 'One', state: 'running'}, {key: 'two', name: 'Two', state: 'running', left: 2}, {key: 'off', name: 'Off', state: 'off', left: 0}];

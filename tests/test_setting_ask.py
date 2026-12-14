@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _check import check, eq, report  # noqa: E402
 from agent_runner import config as CF  # noqa: E402
+from agent_runner import config_settings as CFS
 from agent_runner import web as W  # noqa: E402
 from _web import fake_repo, in_tmp  # noqa: E402
 
@@ -44,7 +45,7 @@ def test_ask(tmp: Path) -> None:
     check('data-setask' in page and '.setask' in page, 'the page has the question')
     if not shutil.which('node'):
         return
-    (tmp / 'set.json').write_text(json.dumps(CF.settings_snapshot(repo)), encoding='utf-8')
+    (tmp / 'set.json').write_text(json.dumps(CFS.settings_snapshot(repo)), encoding='utf-8')
     (tmp / 'ask.js').write_text(DRIVER, encoding='utf-8')
     r = subprocess.run(['node', str(tmp / 'ask.js'), str(W.PAGE), str(tmp / 'set.json')], capture_output=True, text=True, timeout=60)
     check(r.returncode == 0, 'node draws the question', r.stderr[-1500:])

@@ -62,5 +62,59 @@ def test_concept_opened_f197a(tmp: Path) -> None:
     eq(U.act('concept_opened', concept='../x', version='1')['ok'], False, 'a bad id is refused')
 
 
+def test_page_frame_any_label_b1018(tmp: Path) -> None:
+    """B1018, B1029: any Needs you item whose url (or words) points at a page with a local copy frames that copy:
+    a CONFIRM with a claude.ai url, a BLOCKED 'waiting for your OK on .../concept/<ID>?t=…' whose <ID>.url is relative."""
+    fake_run(tmp)
+    d = S.C.notes('concepts', 'x').parent
+    d.mkdir(parents=True, exist_ok=True)
+    (d / 'chat1600bbdd7.html').write_text('<h1>Work</h1><h2>A · One</h2><h2>B · Two</h2>', encoding='utf-8')
+    (d / 'chat1600bbdd7.url').write_text('/concept/chat1600bbdd7', encoding='utf-8')
+    (d / 'chat99.html').write_text('<h1>Before/after</h1>', encoding='utf-8')
+    (d / 'chat99.url').write_text('https://claude.ai/public/artifacts/abc', encoding='utf-8')
+    eq(U.concept_frame({'label': 'CONFIRM', 'id': 'B967', 'url': 'https://claude.ai/public/artifacts/abc'}),
+       'concept/chat99', 'CONFIRM with a published page: framed')
+    eq(U.concept_frame({'label': 'BLOCKED', 'id': 'F686', 'url': 'https://h.ts.net:8771/p/agent-runner/concept/chat1600bbdd7?t=x'}),
+       'concept/chat1600bbdd7', 'a run page url: matched by its path tail')
+    eq(U.concept_frame({'label': 'BLOCKED', 'id': 'F686', 'url': '',
+                        'what': 'waiting for your OK on https://h.ts.net:8771/p/agent-runner/concept/chat1600bbdd7?t=x'}),
+       'concept/chat1600bbdd7', 'a url in its words')
+    css = (Path(U.__file__).parent / 'page' / '189-lazy.css').read_text(encoding='utf-8')
+    check('.need [role="group"]::before{content:none}' in css, 'no [h/l] key hint inside a Needs you card (B979)')
+    eq(U.concept_frame({'label': 'CONFIRM', 'id': 'B1', 'url': 'https://claude.ai/public/artifacts/zzz'}), '', 'no copy: no frame')
+    eq(U.concept_frame({'label': 'BLOCKED', 'id': 'B2', 'url': 'https://x/concept/nothere'}), '', 'no such copy: no frame')
+
+
+def test_caption_options_b1032(tmp: Path) -> None:
+    """B1032: K45's page names its options in captions (A ·, B ·, C ·) and has h2 headings ('What each does', 'Pick
+    one'): the options are the captions only, never a page heading."""
+    html = (Path(__file__).parent / 'data' / 'k45_concept_page.html').read_text(encoding='utf-8')
+    opts = U.concept_page(html)['options']
+    eq([U.option_letter(o['name']) for o in opts], ['A', 'B', 'C'], 'options A, B, C only')
+    eq([o['rec'] for o in opts], [True, False, False], 'A is the recommended one')
+    check(not any('o=A' in t or 'Build A' in t for t in opts[2]['body']), "C's body stops at the page's headings", opts[2]['body'])
+    bare = '<h1>X</h1><h2>What each does</h2><p>a</p><h2>In every option</h2><h2>Pick one</h2>'
+    eq(U.concept_page(bare)['options'], [], 'no captions: page headings are still no options')
+
+
+def test_concept_copy_by_url_b1040(tmp: Path) -> None:
+    """B1040: a CONCEPT item whose K id has no copy (filed from a chat with its run page link) frames the copy its
+    url points at, and its option rows carry that page's option names."""
+    fake_run(tmp)
+    d = S.C.notes('concepts', 'x').parent
+    d.mkdir(parents=True, exist_ok=True)
+    (d / 'chat1814aef45.html').write_text('<h1>Needs you</h1><h2>A · The old expand</h2><p>one</p>'
+                                          '<h2>B · Expand plus page (recommended)</h2><p>two</p><h2>C · Two columns</h2><p>three</p>',
+                                          encoding='utf-8')
+    (d / 'chat1814aef45.url').write_text('/concept/chat1814aef45\n', encoding='utf-8')
+    url = 'https://h.ts.net:8771/p/agent-runner/concept/chat1814aef45?t=x'
+    eq(U.concept_frame({'label': 'CONCEPT', 'id': 'F702', 'concept': 'K48', 'url': url}), 'concept/chat1814aef45',
+       'no K48 copy: the url\'s copy is framed')
+    rows, _ = U.needs_rows([('CONCEPT', 'F702', 'K48', f'waiting for your OK on {url}', url, 'T', False)], dt.datetime.now())
+    eq(rows[0].get('frame'), 'concept/chat1814aef45', 'the snapshot row frames it')
+    names = [r['name'] for r in rows[0].get('rows') or []]
+    check(len(names) == 3 and 'old expand' in names[0], 'the option rows carry names', rows[0])
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_concept_frame_f463), in_tmp(test_concept_opened_f197a)]))
+    raise SystemExit(report([in_tmp(test_concept_copy_by_url_b1040), in_tmp(test_caption_options_b1032), in_tmp(test_page_frame_any_label_b1018), in_tmp(test_concept_frame_f463), in_tmp(test_concept_opened_f197a)]))

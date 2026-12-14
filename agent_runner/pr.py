@@ -22,6 +22,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import quote
 
+from agent_runner import plan_concepts
 from agent_runner import ci, pitch, plan as P, plansync
 from agent_runner import state as S
 from agent_runner.gitops import _net, drop_remote, git, shared_name
@@ -284,7 +285,7 @@ def done_problem(tid: str, message: str, c) -> str:
     if why := pitch.part_problem(tid, c):
         return f'{why}: its pull request says them'
     got = REVIEW.findall(message)
-    if not got and c.run['review'] and not P.concept(tid):
+    if not got and c.run['review'] and not plan_concepts.concept(tid):
         return 'the message needs its last line `review: …`: PR mode opens a pull request only for a reviewed task'
     write_whole(said_file(tid, c), json.dumps({'review': got[-1].strip() if got else ''}).encode())
     return ''
@@ -322,7 +323,7 @@ def take_in(tid: str, branch: str):
         return park_blocked(tid)
     if not (plansync.ticks(S.C) / tid).exists():
         return 'its `done` has not passed, and PR mode opens a pull request only for a task whose gate and spec review did'
-    if S.C.run['review'] and not P.concept(tid) and not reviewed(tid):
+    if S.C.run['review'] and not plan_concepts.concept(tid) and not reviewed(tid):
         return 'it has no spec review, and PR mode opens no pull request without one'
     if M.research_task(tid) and not M.research_code(tid, branch):
         M.drop_strays(tid, branch)
@@ -439,7 +440,7 @@ def _fence(text: str) -> str:
 def title(rec: dict, ls: list[str]) -> str:
     tid = rec['key'] if any(t == rec['key'] for _, _, t, _, _ in P.iter_tasks(ls)) else rec['ids'][0]
     i = next((i for _, _, t, _, i in P.iter_tasks(ls) if t == tid), None)
-    name = P.title_of(ls[i]) if i is not None else tid
+    name = plan_concepts.title_of(ls[i]) if i is not None else tid
     head = f'{rec["key"]}: ' if S.C.run['include_task_id_in_commit'] else ''
     return (head + _words(name))[:240]
 

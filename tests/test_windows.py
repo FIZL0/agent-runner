@@ -19,12 +19,12 @@ from pathlib import Path
 from unittest import mock
 
 from _check import ROOT, check, eq, git, has, report
+from agent_runner import control as CONTROL, join as JOIN, slots as SLOTS, state as RS  # noqa: E402
 
 from agent_runner import ci  # noqa: E402
 from agent_runner import cmds  # noqa: E402
 from agent_runner import conpty  # noqa: E402
 from agent_runner import plat  # noqa: E402
-from agent_runner import runner as R  # noqa: E402
 
 
 def make_repo(tmp: Path) -> Path:
@@ -56,9 +56,9 @@ def test_utf8_merge(tmp: Path):
     git(d, 'checkout', '-q', 'main')
     (d / 'plan/TODO.md').write_text(head + '- [ ] **A1** one → a.py\n- [ ] **A3** three … c.py\n', encoding='utf-8')
     git(d, 'commit', '-qam', 'A3')
-    R.init(d)
+    RS.init(d)
     base = git(d, 'rev-parse', 'HEAD')
-    eq(R.merge_into(d, 'task/A2', 'm'), [], 'the task-list merge driver joins both added lines')
+    eq(JOIN.merge_into(d, 'task/A2', 'm'), [], 'the task-list merge driver joins both added lines')
     text = (d / 'plan/TODO.md').read_text(encoding='utf-8')
     check('“open”' in text and '**A2** two ·' in text and '**A3** three …' in text,
           'with both lines and non-ASCII text unchanged', text)
@@ -70,34 +70,34 @@ def test_utf8_merge(tmp: Path):
                                     encoding='utf-8')
     git(d, 'commit', '-qam', 'A4 files A3')
     git(d, 'checkout', '-q', 'main')
-    ref = R.renumber_doubles('task/A4', 'main', 'A4', d)
+    ref = JOIN.renumber_doubles('task/A4', 'main', 'A4', d)
     check(ref != 'task/A4', 'the branch gets a renumbering commit')
-    shown = R.git('show', f'{ref}:plan/TODO.md', cwd=d).stdout
+    shown = RS.git('show', f'{ref}:plan/TODO.md', cwd=d).stdout
     check('**A4** other “thing” → d.py' in shown or '**A5** other “thing” → d.py' in shown,
           'its A3 has a new id and its text is unchanged', shown)
 
 
 def test_shim_once(repo: Path, tmp: Path):
     print('windows: a slot tab runs its job once and exits 0, so it closes and Enter cannot restart it')
-    R.init(repo)
-    marker, job, count = R.C.notes('slot8.live'), R.C.notes('slot8.job'), tmp / 'count'
+    RS.init(repo)
+    marker, job, count = RS.C.notes('slot8.live'), RS.C.notes('slot8.job'), tmp / 'count'
     argv = [sys.executable, '-c', 'import sys; open(sys.argv[1], "a").write("x"); sys.exit(1)', str(count)]
     job.write_text(json.dumps({'argv': argv, 'cwd': str(repo), 'env': {}, 'marker': str(marker)}), encoding='utf-8')
-    eq(R.slot_shim(str(job)), 0, 'exit 0 even when the agent was killed (taskkill leaves exit code 1)')
-    eq(R.slot_shim(str(job)), 0, 'a restarted tab exits at once')
+    eq(SLOTS.slot_shim(str(job)), 0, 'exit 0 even when the agent was killed (taskkill leaves exit code 1)')
+    eq(SLOTS.slot_shim(str(job)), 0, 'a restarted tab exits at once')
     eq(count.read_text(), 'x', 'and the session ran only once')
     has(marker.with_suffix('.exit').read_text(), r'^exit code 1 \(pid \d+\)$', 'how the agent ended (and its pid) is left for the runner')
     job.write_text(json.dumps({'argv': [str(tmp / 'no-such-agent.exe')], 'cwd': str(repo), 'env': {},
                                'marker': str(marker)}), encoding='utf-8')
-    eq(R.slot_shim(str(job)), 0, 'an agent that cannot start still ends the tab cleanly')
+    eq(SLOTS.slot_shim(str(job)), 0, 'an agent that cannot start still ends the tab cleanly')
     check(marker.with_suffix('.exit').read_text().startswith('could not start'), 'and says it could not start')
 
 
 def test_run_log_utf8(repo: Path):
     print('windows: run.log is UTF-8 whatever the console code page (B100: a Remote Control name\'s "·")')
-    R.init(repo)
-    R.log('control: control server up as "hello · control" — “quoted”')
-    raw = R.C.notes('run.log').read_bytes()
+    RS.init(repo)
+    RS.log('control: control server up as "hello · control" — “quoted”')
+    raw = RS.C.notes('run.log').read_bytes()
     check('hello · control'.encode('utf-8') in raw, 'the "·" is written as UTF-8 (C2 B7), not as cp1252 or cp437')
     check(not raw.startswith(b'\xef\xbb\xbf'), 'no BOM: readers take the first line as a run.log line')
 
@@ -259,7 +259,7 @@ def test_conpty(tmp: Path):
 
     def start(mode: str):
         marker, log, got = d / f'{mode}.live', d / f'{mode}.log', []
-        t = threading.Thread(target=lambda: got.append(R.slots.run_conpty(
+        t = threading.Thread(target=lambda: got.append(SLOTS.run_conpty(
             [sys.executable, str(child), mode], str(d), {'F145': 'an env value'}, marker, log)), daemon=True)
         t.start()
         text = lambda: plain(log)
@@ -269,7 +269,7 @@ def test_conpty(tmp: Path):
     marker, text, got, t = start('line')
     inbox = marker.with_suffix('.in')
     check(until(inbox.exists), 'its inbox is there')
-    pid = R.marker_pid(marker)
+    pid = SLOTS.marker_pid(marker)
     check(plat.alive(pid), 'the marker holds the pid while it runs')
     has(text(), r'TTY True True an env value conpty', 'it has a terminal, its environment and its directory')
     has(text(), r'MARKER line\.live', 'and is told its marker')
@@ -280,9 +280,9 @@ def test_conpty(tmp: Path):
     sid = re.search(r'S-1-[\d-]+', sid)[0]
     has(access, r'^D:P\(A;;[A-Z0-9x]+;;;[^()]+\)$', 'the pipe has one entry in its access list')
     check(access.endswith(f';{sid})') or access.endswith(';LA)'), 'and it is this user', f'{access} {sid}')
-    check(R.send_fifo_raw(inbox, b'typed '), 'raw text is sent')
-    check(R.send_fifo_raw(inbox, 'as two sends, naïve'.encode('utf-8')), 'by one sender after another')
-    check(R.send_fifo_raw(inbox, b'\r'), 'then Enter')
+    check(SLOTS.send_fifo_raw(inbox, b'typed '), 'raw text is sent')
+    check(SLOTS.send_fifo_raw(inbox, 'as two sends, naïve'.encode('utf-8')), 'by one sender after another')
+    check(SLOTS.send_fifo_raw(inbox, b'\r'), 'then Enter')
     t.join(60)
     check(not t.is_alive(), 'a child of the child that keeps running does not hang the drain')
     if kid and plat.alive(kid):
@@ -290,19 +290,19 @@ def test_conpty(tmp: Path):
     eq(got, [(7, pid)], 'its exit code and pid come back')
     has(text(), r'GOT typed as two sends, naïve END', 'the typed text reached it, and its last output the log')
     check(not marker.exists() and not inbox.exists(), 'the marker and the inbox go when it ends')
-    check(not R.send_fifo(inbox, 'late') and not R.send_fifo_raw(inbox, b'late'), 'nothing is sent to an ended one')
+    check(not SLOTS.send_fifo(inbox, 'late') and not SLOTS.send_fifo_raw(inbox, b'late'), 'nothing is sent to an ended one')
     inbox.write_text(r'\\.\pipe\agent-runner-none', encoding='utf-8')
-    check(not R.send_fifo(inbox, 'late'), 'nor to an inbox a killed shim left')
+    check(not SLOTS.send_fifo(inbox, 'late'), 'nor to an inbox a killed shim left')
 
     marker, text, got, t = start('keys')
     until(marker.with_suffix('.in').exists)
-    check(R.send_fifo(marker.with_suffix('.in'), 'two\nlines'), 'a message is sent')
+    check(SLOTS.send_fifo(marker.with_suffix('.in'), 'two\nlines'), 'a message is sent')
     t.join(60)
     has(text(), 'KEYS ' + b'\x1b[200~two\nlines\x1b[201~\r'.hex(),
         'a program that reads keys gets the bracketed paste, then Enter')
     eq([g[0] for g in got], [0], 'and ends')
     try:
-        R.slots.run_conpty([str(d / 'no-such-agent.exe')], str(d), {}, d / 'none.live', None)
+        SLOTS.run_conpty([str(d / 'no-such-agent.exe')], str(d), {}, d / 'none.live', None)
         check(False, 'an agent that cannot start is an OSError')
     except OSError:
         check(not (d / 'none.live').exists(), 'an agent that cannot start is an OSError, with no marker')
@@ -319,7 +319,7 @@ def test_conpty_attach(tmp: Path):
     child = d / 'child.py'
     child.write_text(CONPTY_CHILD, encoding='utf-8')
     marker, log, got = d / 'slot1.live', d / 'slot1.log', []
-    t = threading.Thread(target=lambda: got.append(R.slots.run_conpty(
+    t = threading.Thread(target=lambda: got.append(SLOTS.run_conpty(
         [sys.executable, str(child), 'line'], str(d), {'F145': 'x'}, marker, log)), daemon=True)
     t.start()
     check(until(lambda: 'READY' in plain(log)), 'the session is up', plain(log))
@@ -420,14 +420,14 @@ def test_conpty_slot(repo: Path, tmp: Path):
     print('windows: HiddenMux and hidden_control run through the detached shim, in a pseudo-console (F145)')
     if not plat.has_conpty():
         return
-    R.init(repo)
+    RS.init(repo)
     child = tmp / 'slot-child.py'
     child.write_text(CONPTY_CHILD, encoding='utf-8')
-    argv, log = [sys.executable, str(child), 'line'], R.C.notes('slot6.log')
-    mux = R.HiddenMux()
-    with mock.patch.object(R.slots, 'agent_argv', lambda *a, **k: argv), \
-            mock.patch.object(R.slots, 'stream_engine', lambda: False), \
-            mock.patch.object(R.slots, 'env_vars', lambda env: {'F145': 'x'}):
+    argv, log = [sys.executable, str(child), 'line'], RS.C.notes('slot6.log')
+    mux = SLOTS.HiddenMux()
+    with mock.patch.object(SLOTS, 'agent_argv', lambda *a, **k: argv), \
+            mock.patch.object(SLOTS, 'stream_engine', lambda: False), \
+            mock.patch.object(SLOTS, 'env_vars', lambda env: {'F145': 'x'}):
         pid = mux.open(6, repo, 'p', 'sid-6', 'm', 1, [], log)
     check(pid and plat.alive(pid), 'the slot is up')
     check(mux.typed, 'and takes typed text')
@@ -445,25 +445,25 @@ def test_conpty_slot(repo: Path, tmp: Path):
     check(bool(c.recv(100)), 'and a client that came gets the screen drawn again')
     c.close()
     check(mux.send(mux.panes()['s6'], 'hello slot'), 'a tell is typed in')
-    ended = R.C.notes('slot6.exit')
+    ended = RS.C.notes('slot6.exit')
     check(until(ended.exists), 'it ends', plain(log))
     has(plain(ended), rf'^exit code 7 \(pid {pid}\)$', 'and how is left for the runner')
     has(plain(log), r'GOT .*hello slot', 'the tell reached it')
 
     with mock.patch.dict(os.environ, {'F145': 'y'}):
-        pid, why = R.control.hidden_control(5, argv)
+        pid, why = CONTROL.hidden_control(5, argv)
     check(pid, 'a control session is up in a pseudo-console', why)
-    log = R.control.hidden_control_log(5)
+    log = CONTROL.hidden_control_log(5)
     check(until(lambda: 'READY' in plain(log)), 'its output is in its log', plain(log))
-    check(R.control.control_type(5, '/rename x'), 'text is typed into it')
-    check(until(R.C.notes('control5.exit').exists), 'it ends')
+    check(CONTROL.control_type(5, '/rename x'), 'text is typed into it')
+    check(until(RS.C.notes('control5.exit').exists), 'it ends')
     has(plain(log), r'GOT .*/rename x', 'the text reached it')
 
 
 def test_attach_logged(repo: Path):
     print('windows: attach shows a hidden console, and names the log of a session that has none (F145)')
-    R.init(repo)
-    notes = R.C.notes
+    RS.init(repo)
+    notes = RS.C.notes
     for stem, spec in (('slot3', {}), ('slot4', {'conpty': True}), ('slot5', {'stream': True}),
                        ('control4', {'conpty': True})):
         notes(f'{stem}.live').write_text('4242', encoding='utf-8')
@@ -488,16 +488,16 @@ def test_attach_logged(repo: Path):
 
 def test_no_conpty(repo: Path, tmp: Path):
     print('windows: with no ConPTY a slot keeps the hidden console, which takes no typed text (F145)')
-    R.init(repo)
-    opened, mux = [], R.HiddenMux()
+    RS.init(repo)
+    opened, mux = [], SLOTS.HiddenMux()
     for has_it, stream, want in ((False, False, 'console'), (True, False, 'detached'), (True, True, 'console')):
         with mock.patch.object(plat, 'WINDOWS', True), mock.patch.object(plat, 'has_conpty', lambda: has_it), \
                 mock.patch.object(plat, 'spawn_console', lambda *a, **k: opened.append('console')), \
                 mock.patch.object(plat, 'spawn_detached', lambda *a, **k: opened.append('detached')), \
-                mock.patch.object(R.slots, 'agent_argv', lambda *a, **k: ['x']), \
-                mock.patch.object(R.slots, 'stream_engine', lambda: stream), \
-                mock.patch.object(R.slots, 'SHIM_WAIT', 0.0):
-            mux.open(9, repo, 'p', 'sid-9', 'm', 1, [], R.C.notes('slot9.log'))
+                mock.patch.object(SLOTS, 'agent_argv', lambda *a, **k: ['x']), \
+                mock.patch.object(SLOTS, 'stream_engine', lambda: stream), \
+                mock.patch.object(SLOTS, 'SHIM_WAIT', 0.0):
+            mux.open(9, repo, 'p', 'sid-9', 'm', 1, [], RS.C.notes('slot9.log'))
             eq((opened.pop(), mux.typed), (want, has_it), f'ConPTY {has_it}, headless {stream}: {want}')
     check(not plat.has_conpty() or os.name == 'nt', 'no ConPTY off Windows')
     check(os.name == 'nt' or not conpty.pipe_send(tmp / 'none.in', [b'x']), 'nothing to send to')

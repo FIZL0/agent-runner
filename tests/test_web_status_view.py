@@ -29,9 +29,17 @@ def test_merge_rows(tmp: Path) -> None:
         '=== 2026-11-25T10:00:03 F10: merged, ticked\nnot a line\n', encoding='utf-8')
     st = {'merging': ['F1', 'B2'], 'running': {'1': 'B2'}, 'slots': 1}
     got = M.rows(st, {'F1': 'Board page'}, lambda sid: '', {})
-    eq(got[0], {'id': 'F1', 'title': 'Board page', 'step': 'Conflicts in a.py need reading, handing them to a fix session', 'link': ''}, 'its step')
+    eq(got[0], {'id': 'F1', 'title': 'Board page', 'step': 'Conflicts in a.py need reading, handing them to a fix session', 'link': '', 'batch': '', 'after': []}, 'its step')
     eq(got[1]['step'], 'Not merged yet', 'nothing said since its slot, no gate running: the run cannot tell')
     lines = ['slot 1: F2 finished: x', 'F1: merging together with F2, F20 (one gate run)', 'F1: the gate passed']
+    eq([M.batch_of(t, lines + ['F9: finished; it lands after F1, F2, on whose merge it was started']) for t in ('F1', 'F2', 'F9', 'F3')],
+       [('F1', []), ('F1', []), ('', ['F1', 'F2']), ('', [])], 'F766: its batch, and what it waits on')
+    live = ['F6: merging together with A1, A2, A3 (one gate run)', 'F6: the batch fails the gate; F6 again alone, the others in their own turns',
+            'F6: merged, ticked', 'A1: reusing the merge already built and gated (ahead, or by an earlier run) with A2, A3',
+            'A4: waits for A2 to merge first: its conflicts are in the same files']  # T98: as a live run said it
+    eq([M.batch_of(t, live) for t in ('A1', 'A2', 'A4', 'F6')], [('A1', []), ('A1', []), ('', ['A2']), ('', [])], 'T98: the batch led anew')
+    eq([M.step(t, live[:3]) for t in ('A2', 'F6')], ['', 'Merged, ticked'], 'T98: a split batch is no longer named')
+    eq(M.step('A2', live), 'Merging together with A1 (one gate run)', 'T98: its new lead')
     eq([M.step(t, lines) for t in ('F1', 'F2')], ['The gate passed', 'Merging together with F1 (one gate run)'], 'a batch: its riders too')
     asked = []
     M.LINKS.clear()
@@ -115,7 +123,7 @@ const env = {S, MO: {}, I: new Proxy({}, {get: () => ''}), lastWords: n => n ===
   meterHTML: m => `[${m.name} ${m.said}]`, emptyCard: t => `[${t}]`, controlsCard: () => '[run card]', foldIn: (k, h) => `<fold>${h}</fold>`, oldRunHTML: t => t, taskNote: t => t, taskInView: () => {}, render: () => {},
   plainOut: (j, t) => t, oldRun: () => false, tq: p => p, fetch: async u => { asked.push(u); return {json: async () => ({ok: true, text: 'the whole text'})} }, document: {addEventListener: (k, f) => clicks.push(f)}};
 const src = ['const esc=', 'const card=', 'const controlsOf=', 'const controlOf=', 'const ctlBusy=', 'const sureHTML=', 'const ctlSure=', 'const slots=', 'const working_=', 'const sessionOf=',
-  'const taskControlsOn=', 'const taskIsOpen=', 'const chatBtn='].map(line).join('') + grab('function cutsOff(') + grab('async function openTask(')
+  'const taskControlsOn=', 'const taskIsOpen=', 'const chatBtn='].map(line).join('') + grab('function cutsOff(') + grab('async function openTask(') + grab('function mergeGroups(')
   + LOGIC + STATUS;
 const draw = new Function('env', 'with(env){' + src.replace(/^const /gm, 'var ') + '; return {html: statusHTML, openTask}}')(env);
 const read = k => clicks.forEach(f => f({target: {closest: s => s === '[data-readtask]' ? {dataset: {readtask: k}} : null}}));
@@ -127,10 +135,17 @@ const read = k => clicks.forEach(f => f({target: {closest: s => s === '[data-rea
   await draw.openTask('s3', 'working'); out.idle = draw.html();
   await draw.openTask('F9', 'merging'); out.merge = draw.html();
   await draw.openTask('F9', 'merging'); await draw.openTask('F8', 'merging'); out.slot = draw.html();
+  const keep = S.snap; S.snap = BATCH; out.batch = draw.html(); S.snap = keep;
   S.snap = {...S.snap, up: false, sessions: [], merging: [], usage: []}; out.down = draw.html();
   console.log(JSON.stringify({...out, asked}));
 })();
 """
+
+
+BATCH = {'up': True, 'run': {}, 'slots': 1, 'controls': [], 'queue': [], 'usage': [], 'sessions': [], 'merging': [
+    {'id': 'F7', 'title': 'Alone', 'step': '', 'link': ''},
+    {'id': 'F5', 'title': 'Waiter', 'step': '', 'link': '', 'batch': '', 'after': ['T2']},
+    *[{'id': t, 'title': t, 'step': '', 'link': '', 'batch': 'T1', 'after': []} for t in ('T1', 'T2', 'T3')]]}
 
 
 def test_view(tmp: Path) -> None:
@@ -149,7 +164,7 @@ def test_view(tmp: Path) -> None:
             'merging': [{'id': 'F9', 'title': 'Nine', 'step': 'Conflicts in a.py', 'link': 'https://x/9'}]}
     logic = (W.PAGE_DIR / '032-status.logic.js').read_text(encoding='utf-8')
     status = (W.PAGE_DIR / '076-status.js').read_text(encoding='utf-8')
-    (tmp / 'driver.js').write_text(DRIVER.replace('LOGIC', json.dumps(logic)).replace('STATUS', json.dumps(status)), encoding='utf-8')
+    (tmp / 'driver.js').write_text(DRIVER.replace('BATCH', json.dumps(BATCH)).replace('LOGIC', json.dumps(logic)).replace('STATUS', json.dumps(status)), encoding='utf-8')
     (tmp / 'snap.json').write_text(json.dumps(snap), encoding='utf-8')
     r = subprocess.run(['node', str(tmp / 'driver.js'), str(W.PAGE), str(tmp / 'snap.json')], capture_output=True, text=True, encoding='utf-8', timeout=60)
     check(r.returncode == 0, 'node runs the page script', r.stderr[-800:])
@@ -159,7 +174,7 @@ def test_view(tmp: Path) -> None:
     def order(h: str, *xs: str) -> None:
         at = [h.find(x) for x in xs]
         check(all(i >= 0 for i in at) and at == sorted(at), ', '.join(xs), (at, h))
-    order(shut, '>Run<', '[run card]', '>Working<', 'data-task="F1"', '>Idle<', 'data-task="F2"', '>Merging<', 'data-task="F9"', 'data-task="F8"', '>Usage<', '[session 40%]')
+    order(shut, '>Run<', '[run card]', '>Working<', 'data-task="F1"', '>Idle<', 'data-task="F2"', '>Finishing up<', 'data-task="F9"', 'data-task="F8"', '>Usage<', '[session 40%]')
     for gone in ('Landed', 'Release', 'Run log', 'data-quick', 'Needs you', '<fold>', 'data-task="c1"', 'class="btns"', 'aria-expanded="true"'):
         check(gone not in shut, f'shut: no {gone}', shut)
     order(shut, 'data-task="F1"', 'Testing · 5 min', 'data-task="F2"', 'Waiting to test')  # B852
@@ -177,16 +192,20 @@ def test_view(tmp: Path) -> None:
     m = o['merge']
     order(m, 'data-task="F9"', 'Conflicts in a.py', 'href="https://x/9"', '>Read task<', 'data-about="plan:F9"')
     eq(m.count('<fold>'), 2, 'one open row in each list')
-    last = m.split('>Merging<', 1)[1]
+    last = m.split('>Finishing up<', 1)[1]
     check('task_cancel' not in last and 'task_drop' not in last, 'no Cancel or Drop while it merges', last)
     order(o['slot'], 'data-task="F8"', 'Not merged yet', 'data-thread="s2"', 'data-about="plan:F8"')
-    eq(o['slot'].split('>Merging<', 1)[1].count('<fold>'), 1, 'one open row per list')
-    order(o['down'], '[No agent is working.]', '[Nothing is merging.]', '[No usage read yet.]')
+    eq(o['slot'].split('>Finishing up<', 1)[1].count('<fold>'), 1, 'one open row per list')
+    b = o['batch']  # F766: a batch of 3 framed together, the waiter after it, the lone row on its own
+    order(b, 'data-task="F7"', 'class="mgroup"', 'Merging together · one gate run · 3 tasks', 'data-task="T1"', '>Merging<',
+          'data-task="T2"', 'data-task="T3"', '</div></div><div class="srow"', 'data-task="F5"', 'Waits for the merge above')
+    eq((b.count('>Merging<'), b.count('Finishing up</span>'), b.count('class="mgroup"')), (3, 1, 1), 'labels')
+    order(o['down'], '[No agent is working.]', '[Nothing is finishing up.]', '[No usage read yet.]')
     eq(o['asked'], ['task/F1', 'task/F9', 'task/F8'], 'the text of a task, not of an idle slot')
 
 
-def test_held_lane() -> None:
-    """B908: tasks kept back by a held lane name their blocker, not 'can start now'."""
+def test_held_branch() -> None:
+    """B908: tasks kept back by a held branch name their blocker, not 'can start now'."""
     from agent_runner import status as R
     ls = ['## Open', '', '- [ ] **B514b** stalled', '- [ ] **B517** waits | after: B514b',
           '- [ ] **F1** one', '- [ ] **F2** two', '- [ ] **F3** three']
@@ -198,6 +217,41 @@ def test_held_lane() -> None:
     check('can start now' not in line and '2 wait on B514b' in line, 'nothing can start', line)
 
 
+def test_batch_shot(tmp: Path) -> None:
+    """T109: the batch group as the real page draws it, screenshotted from the lab with a batch in its snapshot, since a
+    live batch merge comes rarely. Writes build/status-batch-shots/<width>.png to look at; skips with no chromium."""
+    import contextlib
+    import io
+    import sys
+    from agent_runner import shot
+    if not shot.browser():
+        print('  (no chromium here: the batch screenshot is not taken)')
+        return
+    root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(root / 'tools'))
+    import lab
+    fake_repo(tmp)  # the page server reads a project's notes: a fresh one, not the folder of a test before
+    snap = json.loads(lab.FIXTURE.read_text(encoding='utf-8'))
+    titles = {'T1': 'Merge queue reads the batch', 'T2': 'Status rows for riders', 'T3': 'Docs for batches'}
+    snap['merging'] = [{**r, 'title': titles.get(r['id'], r['title'])} for r in BATCH['merging']]
+    (tmp / 'batch.json').write_text(json.dumps(snap), encoding='utf-8')
+    out = root / 'build' / 'status-batch-shots'
+    out.mkdir(parents=True, exist_ok=True)
+    srv, _state = lab.serve(fixture=tmp / 'batch.json', port=0)
+    try:
+        url = f'http://127.0.0.1:{srv.server_address[1]}/?t={lab.TOKEN}#status'
+        for width in (390, 1280):
+            png = out / f'{width}.png'
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+                code = shot.cmd_shot([url, '--width', str(width), '--dark', '--height', '2400', '--out', str(png)])
+            text = said.getvalue()
+            check(code in (0, 1) and png.exists() and png.stat().st_size > 0, f'{width}: batch screenshot written', text)
+            check('overflow: none' in text or 'overflow' not in text, f'{width}: no sideways overflow', text[-600:])
+    finally:
+        srv.stop()
+
+
 if __name__ == '__main__':
     raise SystemExit(report([in_tmp(test_merge_rows), in_tmp(test_stage), test_logic, in_tmp(test_view),
-                             test_held_lane]))
+                             test_held_branch, in_tmp(test_batch_shot)]))

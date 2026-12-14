@@ -21,7 +21,7 @@ from unittest import mock
 from _check import check, eq, git, has, report, TMP_ROOT
 
 from agent_runner import agent_hold, claude_use, config as CF, control as K, feed, loop, page_copy as PC, \
-    plan as P, plat, review, runner as R, sched, setup as SU, setup_models as SM, state as S, status, \
+    plan as P, plat, review, sched, setup as SU, setup_models as SM, state as S, status, \
     ui_model as U, vitals as V, watch as W
 from agent_runner.config import Config, runner_cmd
 
@@ -83,7 +83,7 @@ def repo_at(root: Path, models: str = ROLES + KINDS, run: str = '') -> Path:
 def load(root: Path) -> Config:
     CF._LIVE.clear()
     CF._cfg.cache_clear()
-    R.init(root)
+    S.init(root)
     S.share(C=Config(root))
     return S.C
 
@@ -356,6 +356,7 @@ def test_setup(tmp: Path) -> None:
     CF._cfg.cache_clear()
     with mock.patch.object(SU, 'offer_ttyd', lambda: None), mock.patch.object(SU, 'at_terminal', lambda: True), \
             mock.patch.object(SU, 'offer_web_open', lambda root: None), mock.patch.object(SU, 'offer_home', lambda root: []), \
+            mock.patch.object(SU, 'offer_mode', lambda root: []), \
             mock.patch('builtins.input', lambda q='': answers.pop(0)), mock.patch.object(SU.subprocess, 'run', run), \
             contextlib.redirect_stdout(out):
         eq(SU.main([], cwd=root), 0, 'setup ends well')
@@ -372,7 +373,10 @@ def test_setup(tmp: Path) -> None:
 
 def test_run(tmp: Path) -> None:
     print('a run: a task, a conflict for a fix session, the merge')
-    root = repo_at(tmp / 'repo')
+    # T114: no merge health check here. Due by the machine-wide stamp (so mostly when other suites ran runs beside this
+    # one), it read their run.logs and filed a Needs you task into plan/TODO.md while F1 waited to land: the merge then
+    # met uncommitted edits in the main checkout and stopped the run until its timeout.
+    root = repo_at(tmp / 'repo', run='health_every = "0"\n')
     git(root, 'config', 'core.autocrlf', 'false')
     main = tmp / 'main_moves.py'  # what makes the conflict: main changes a.txt while the task works
     # The run's own `git status` there holds the index lock for a moment; a commit that meets it fails at once and would

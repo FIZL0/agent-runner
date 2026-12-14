@@ -174,5 +174,18 @@ def test_called(tmp: Path) -> None:
     check('questionMove(n,first)' in load[:load.index('\n}\n')], '/live brings it and takes it')
 
 
+def test_restated_b1015(tmp: Path) -> None:
+    """B1076 (was B1015): a DECIDE line in a reply is no popup: only an option-tasks file asks; the popup shows no key hint."""
+    from agent_runner import chat_question as Q
+    at = '2026-11-24T10:00:00.000Z'
+    you = lambda t: {'type': 'user', 'timestamp': at, 'message': {'role': 'user', 'content': t}}
+    say = lambda t, u: {'type': 'assistant', 'uuid': u, 'timestamp': at, 'message': {'role': 'assistant', 'content': [{'type': 'text', 'text': t}]}}
+    other = 'Done.\n\nDECIDE: Which court colour for the tennis page? [Clay (recommended) / Grass]'
+    eq(Q.ask([you('hi'), say(other, 'u3')]), None, 'a DECIDE line alone shows no popup')
+    page = W.PAGE.read_text(encoding='utf-8')
+    hint = next(x for x in page.splitlines() if "content:'[h/l]'" in x)
+    check(':not(.qcard)' in hint and ':not(.optrows)' in hint, 'no [h/l] above the question or its options', hint)
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(f) for f in (test_drawing, test_select, test_send, test_undo, test_gone_in_hold, test_typed, test_slept, test_row_steps, test_called)]))
+    raise SystemExit(report([in_tmp(f) for f in (test_drawing, test_select, test_send, test_undo, test_gone_in_hold, test_typed, test_slept, test_row_steps, test_called, test_restated_b1015)]))

@@ -21,6 +21,7 @@ from _check import check, eq, git, report, RUN
 from _web import TODO, get, post
 
 from agent_runner import cmds as M, config as CF, home as H, page_https, page_only as P, plat, state as S, teardown, web as W  # noqa: E402
+from _webpatch import WP  # noqa: E402
 
 CLAUDE = r"""#!%s
 import os, sys
@@ -258,7 +259,7 @@ def test_hand_over(tmp: Path) -> None:
             lock = until(lambda: plat.lock(S.C.notes('run.lock')))
             said.clear()
             off.reset_mock()
-            with mock.patch.object(W, 'home_only', lambda: private):
+            with WP(W, 'home_only', lambda: private):
                 srv = W.start_web()
             p = srv.server_address[1]
             if https:
@@ -290,7 +291,7 @@ def test_hand_over(tmp: Path) -> None:
                 srv = serve_web()
                 S.C.notes('page.stop').write_text(str(os.getpid()), encoding='utf-8')
                 return srv
-            with mock.patch.object(W, 'start_web', slow):
+            with WP(W, 'start_web', slow):
                 p, page = stop()
             check(until(lambda: not plat.alive(pids[0])) and pids[0] != pids[1], 'the next run ended the first')
             eq((p, get_code(page)), (port, 200), 'had its port, and handed it over again')
@@ -398,7 +399,7 @@ def test_ends(tmp: Path) -> None:
             eq((th.is_alive(), home.called), (True, False), 'with a page open it stays past the idle time')
             check(held.called, 'the messages chats hold are looked at')
             # the page is gone: its stream's next write fails, as after the keep-alive
-            with mock.patch.object(W, 'PING', 0.2):
+            with WP(W, 'PING', 0.2):
                 stream.close()
                 check(until(lambda: home.call_count >= 2), 'with none open, idle')
                 eq((th.is_alive(), P.serving(root)), (True, True), 'it stays where Home cannot start it again, and looks again')
@@ -421,9 +422,9 @@ def test_ends(tmp: Path) -> None:
 def test_home_starts(tmp: Path) -> None:
     print('F402b3b: Home can start it again only when Home opens the page, answers and lists the project')
     for only, links, want in ((True, ['http://h/p/proj/'], True), (True, [], False), (False, ['http://h/p/proj/'], False)):
-        with mock.patch.object(W, 'home_only', lambda: only), mock.patch.object(H, 'site_links', lambda *a, **k: links):
+        with WP(W, 'home_only', lambda: only), mock.patch.object(H, 'site_links', lambda *a, **k: links):
             eq(P.home_starts(), want, f'Home alone opens it: {only}, it routes the project: {bool(links)}')
-    with mock.patch.object(W, 'home_only', lambda: True), mock.patch.object(H, 'site_links', side_effect=TypeError('x')), \
+    with WP(W, 'home_only', lambda: True), mock.patch.object(H, 'site_links', side_effect=TypeError('x')), \
             mock.patch.object(S, 'log'):
         eq(P.home_starts(), False, 'cannot be told: it stays')
     env: dict = {}
@@ -457,7 +458,9 @@ def test_stop_command(tmp: Path) -> None:
             r = cmd('stop')
             check(r.returncode == 0 and 'ended' in r.stdout, 'it is ended', r.stdout + r.stderr)
             check(ended(root, pid), 'the process is gone')
-            eq((get_code(f'http://127.0.0.1:{port}/?t={W.web_token()}'), P.urls(root), S.C.notes('page.stop').exists()), (0, [], False),
+            gone = lambda: (get_code(f'http://127.0.0.1:{port}/?t={W.web_token()}'), P.urls(root), S.C.notes('page.stop').exists())  # noqa: E731
+            until(lambda: gone() == (0, [], False))  # its socket, web.url and the ask go after the lock: wait for them
+            eq(gone(), (0, [], False),
                'its page, web.url and the ask too')
         finally:
             if plat.alive(pid):
@@ -567,7 +570,7 @@ def test_private(tmp: Path) -> None:
                   'its own address, on this machine', got)
             eq(P.open_page(root, lambda u: f'opened {u}'), (f'opened {got[0]}', got[0]), 'w opens it')
             # the person sees Home's address once Home routes the project
-            with mock.patch.object(W, 'site_urls', lambda *a, **k: ['http://h:1/p/proj/?t=k']):
+            with WP(W, 'site_urls', lambda *a, **k: ['http://h:1/p/proj/?t=k']):
                 eq(P.links(root), ['http://h:1/p/proj/?t=k', 'http://localhost:1/p/proj/?t=k'], "Home's address when it routes the project")
             lock = until(lambda: plat.lock(S.C.notes('run.lock')))
             try:

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from _check import check, eq, report  # noqa: F401 (sets the suite's own environment first)
 from _ui_model import in_tmp
-from test_chat_question import say
+from test_chat_question import asks, say
 from test_chat_question_need import World, home
 
 from agent_runner import chat_question as CQ, need_detail as ND, option_tasks as O, plan as P, state as S
@@ -32,7 +32,7 @@ def world(f):
             (d / 'starter-sizes.json').write_text(json.dumps({'question': f'{Q} {OPTS}', 'options': {
                 NAMES[0]: [['D', 'Guide and one example per size', '--files', 'MAKE-A-MOD.md']],
                 NAMES[1]: [['D', 'Guide only', '--files', 'MAKE-A-MOD.md']]}}))
-            w.rows[:] = [say(ANSWER)]
+            w.rows[:] = [*asks(ANSWER)]
             f(w)
     go.__name__ = f.__name__
     return in_tmp(go)
@@ -52,6 +52,8 @@ def test_filed(w: World) -> None:
     line = next((x[3] for x in P.asks(S.C.todo) if x[1] == tid), '')
     opts, q = ND.decide_options('', line, f'DECIDE: {line}')
     eq([o['name'] if isinstance(o, dict) else o for o in opts], NAMES, f'both buttons: {line}')
+    data = json.loads((S.C.notes(O.DIR, 'x').parent / 'starter-sizes.json').read_text())
+    eq(data.get('item'), tid, 'B1022: the stored option tasks carry the filed item id')
 
 
 def test_old_claim(w: World) -> None:
@@ -71,5 +73,16 @@ def test_old_claim(w: World) -> None:
     eq((CQ.tapped(a['question']), O.queue(Q, NAMES[1], add=added.append)), (True, []), 'then it is tapped, once only')
 
 
+def test_other_wording(w: World) -> None:
+    """B1022: the session saved its question and options in other wording than the DECIDE shows: a tap still queues."""
+    d = S.C.notes(O.DIR, 'x').parent
+    (d / 'starter-sizes.json').write_text(json.dumps({'question': Q.replace('Ashley-sized,', '“Ashley-sized” —').upper(),
+                                                      'options': {NAMES[0] + ' (recommended)': [['D', 'Guide']]}}))
+    a = CQ.ask(w.rows)
+    eq(O.counts(a['question']), {NAMES[0]: 1}, 'counted under the shown option name')
+    added = []
+    eq(len(O.queue(a['question'], NAMES[0], add=added.append)), 1, 'a tap on the shown option queues its task')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([world(f) for f in (test_card, test_filed, test_old_claim)]))
+    raise SystemExit(report([world(f) for f in (test_card, test_filed, test_old_claim, test_other_wording)]))

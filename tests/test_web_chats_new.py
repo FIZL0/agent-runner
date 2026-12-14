@@ -26,6 +26,7 @@ from _trust import asked, trusted_checks
 from agent_runner import config as CF  # noqa: E402
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from agent_runner import web as W  # noqa: E402
 from _web import TODO, fake_repo, get, post, LOGIC_DRIVER, logic_js, in_tmp  # noqa: E402
 
@@ -47,7 +48,7 @@ def test_new_chat(tmp: Path) -> None:
     calls = []
     try:
         link = 'https://claude.ai/code/session_abc'
-        with mock.patch.object(U, 'RUN', [lambda argv: (calls.append(argv), (0, f'started c7: {link}'))[1]]):
+        with mock.patch.object(UA, 'RUN', [lambda argv: (calls.append(argv), (0, f'started c7: {link}'))[1]]):
             code, out = post(f'http://127.0.0.1:{srv.server_address[1]}/act?t={token}',
                              {'name': 'new_control', 'args': {}})
         eq((code, out.get('ok'), out.get('link')), (200, True, link), 'new_control answers with the new link')

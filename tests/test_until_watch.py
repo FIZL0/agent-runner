@@ -11,7 +11,8 @@ from pathlib import Path
 
 from _check import check, eq, git, has, report
 
-from agent_runner import plan as P, runner as R, until as U, until_watch as W  # noqa: E402
+from agent_runner import plan as P, until as U, until_watch as W  # noqa: E402
+from agent_runner import state as state_m
 from agent_runner import land, state as S  # noqa: E402
 
 PLAN = '''# TODO
@@ -181,7 +182,7 @@ def test_scheduled(repo: Path) -> None:
 def main() -> int:
     tmp = Path(tempfile.mkdtemp())
     repo = make_repo(tmp)
-    R.init(repo)
+    state_m.init(repo)
     return report([lambda: test_round(repo), lambda: test_reopen(repo), lambda: test_asks(repo),
                    lambda: test_tick(repo), lambda: test_none(repo), lambda: test_scheduled(repo)])
 

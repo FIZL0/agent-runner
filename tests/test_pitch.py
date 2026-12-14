@@ -19,12 +19,13 @@ from unittest import mock
 
 from _check import check, eq, git, has, report, run
 
-from agent_runner import config as CF, runner as R  # noqa: E402
+from agent_runner import config as CF  # noqa: E402
+from agent_runner import brief as brief_m, state as state_m
 from agent_runner import land, merge as M, pitch, plan as P, sched, status, ui_model as U, undo  # noqa: E402
 
 CF.FIXED['merge_ahead'] = False  # F166: no merge built beside a gate here
 
-TASKS = {'F1': ('one', 'ui/menu.py', ''), 'F2': ('two', 'ui/menu.py', ''), 'F3': ('three', 'net/send.py', ''),
+TASKS = {'F1': ('one', 'ui/menu.py', ''), 'F2': ('two', 'ui/menu.py', ' | after: F1'), 'F3': ('three', 'net/send.py', ''),
          'F4': ('four', 'other/x.py', ''), 'F5': ('five', 'far/y.py', ' | after: F4')}
 
 
@@ -43,7 +44,8 @@ def make(tmp: Path, name: str, extra: str = 'approve = true\n') -> tuple[Path, P
     for _, f, _ in TASKS.values():
         (repo / f).parent.mkdir(exist_ok=True)
         (repo / f).write_text('top\n\n\n\n\nend\n', encoding='utf-8')
-    (repo / 'runner.toml').write_text('[run]\ntest = "true"\nmin_free_gb = 0\nremote = false\n'
+    # B1115: the batch merge: approve's remote catch-up and undo are not yet on the merge queue (B1118)
+    (repo / 'runner.toml').write_text('[run]\ntest = "true"\nmin_free_gb = 0\nremote = false\nmerge_queue = false\n'
                                       f'fix_merges = false\n{extra}',
                                       encoding='utf-8')
     (repo / '.gitignore').write_text('.runner/\nrunner.local.toml\n', encoding='utf-8')
@@ -51,7 +53,7 @@ def make(tmp: Path, name: str, extra: str = 'approve = true\n') -> tuple[Path, P
     git(repo, 'commit', '-qm', 'start')
     git(repo, 'remote', 'add', 'origin', str(origin))
     git(repo, 'push', '-q', '-u', 'origin', 'main')
-    R.init(repo)
+    state_m.init(repo)
     pitch.PUSHED_AT[0] = time.time()
     land.UNPUSHED.clear()
     return repo, origin
@@ -120,7 +122,7 @@ def test_held(tmp: Path):
     eq(gitops.push(repo, 'task/F2'), '', 'a task branch is not pushed')
     eq(git(origin, 'for-each-ref', '--format=%(refname)'), 'refs/heads/main', 'the remote has main only')
     from agent_runner import plansync
-    check(not plansync.enabled(R.C), 'nor a claim')
+    check(not plansync.enabled(state_m.C), 'nor a claim')
     git(repo, 'branch', '-D', 'task/F2')
     eq(P._push(repo), '', 'a plan edit is not pushed either')
     eq(remote(origin), start, 'the remote is as it was')
@@ -156,27 +158,28 @@ def test_held(tmp: Path):
 
 def test_groups(tmp: Path):
     print('grouping and what opens a pitch')
-    repo, _ = make(tmp, 'groups', 'approve = true\napprove_batch = 3\n')
+    repo, _ = make(tmp, 'groups', 'approve = true\napprove_batch = 3\napprove_wait = 30\n')
     for t in ('F1', 'F2', 'F3', 'F4', 'F5'):
         work(repo, t)
     got = [[x['id'] for x in g] for g in pitch.groups(pitch.read()['changes'])]
-    eq(got, [['F1', 'F2'], ['F3'], ['F4', 'F5']], 'one file together, unrelated apart, a follower with what it follows')
-    ch = lambda i, *f: {'id': i, 'files': list(f), 'waits': []}
-    eq(len(pitch.groups([ch('A1', 'src/a.py'), ch('A2', 'tests/test_a.py')])), 1, 'a module and its tests')
-    eq(len(pitch.groups([ch('A1', 'x/util.py'), ch('A2', 'y/util.py')])), 2, 'not two files of one name')
-    eq(len(pitch.groups([ch('A1', 'src/a.py'), ch('A2', 'src/b.py')])), 1, 'one directory')
-    eq(len(pitch.groups([ch('A1', 'tests/test_a.py'), ch('A2', 'tests/test_b.py')])), 2, 'but not tests/')
-    eq(len(pitch.groups([ch('A1', 'CHANGELOG.md', 'x/a.py'), ch('A2', 'CHANGELOG.md', 'y/b.py')], {'CHANGELOG.md'})),
-       2, 'nor a shared file')
+    eq(got, [['F1', 'F2'], ['F3'], ['F4', 'F5']], 'a follower with what it follows, others apart')
+    ch = lambda i, *w: {'id': i, 'files': ['src/a.py'], 'waits': list(w)}
+    eq(len(pitch.groups([ch('A1'), ch('A2')])), 2, 'one file no longer groups')
+    eq(len(pitch.groups([ch('F9a'), ch('F9b')])), 1, 'parts of one task go together')
+    eq(len(pitch.groups([ch('F9'), ch('F9a')])), 1, 'and with the task itself')
+    eq(len(pitch.groups([ch('F9a'), ch('F10', 'F9')])), 1, 'after: a part chains to the task')
+    eq(len(pitch.groups([ch('F9'), ch('F91')])), 2, 'not another number')
     now = time.time()
     eq(pitch.open_due(now), [], 'nothing opens: not quiet, none of 3 tasks')
     eq(pitch.open_due(now + 29 * 60), [], 'nor after 29 minutes')
-    eq(len(pitch.open_due(now + 31 * 60)), 3, 'after 31 quiet minutes each group opens')
-    repo, _ = make(tmp, 'batch', 'approve = true\napprove_batch = 2\n')
-    for t in ('F1', 'F3', 'F2'):
-        work(repo, t)
-    eq(len(pitch.open_due()), 1, 'two related tasks open theirs at once with approve_batch = 2')
-    eq((of('F1'), of('F2'), of('F3')), ('pitch1', 'pitch1', ''), 'and not the unrelated one')
+    eq(len(pitch.open_due(now + 31 * 60)), 3, 'after 31 quiet minutes each entry opens')
+    repo, _ = make(tmp, 'batch', 'approve = true\n')
+    work(repo, 'F4')
+    eq(len(pitch.open_due()), 1, 'by default an entry opens as soon as it lands')
+    eq(of('F4'), 'pitch1', 'its own')
+    work(repo, 'F5')
+    eq(pitch.open_due(), [], 'a later part opens no new entry')
+    eq(of('F5'), 'pitch1', 'it joins the open one')
 
 
 def test_order(tmp: Path):
@@ -189,7 +192,7 @@ def test_order(tmp: Path):
     rc, said = pitch.approve(of('F3'))
     eq((rc, remote(origin)), (0, start), 'the second is held: the first waits')
     has(said, rf'not pushed yet.*{of("F1")} landed before it', 'and says which to approve')
-    has(pitch.ask_of(of('F1'), pitch.read()), rf'{of("F3")} is approved and waits for this one', 'so does its item')
+    has(pitch.ask_of(of('F1'), pitch.read()), r'\(three is approved and waits for this one\)', 'so does its item, by title')
     rc, said = pitch.approve(of('F1'))
     eq((rc, remote(origin)), (0, h3), 'approving the first pushes both, and not the third')
     eq((state('F1'), state('F3'), state('F4')), ('pushed', 'pushed', 'waiting'), 'the third still waits')
@@ -287,13 +290,13 @@ def test_not_undone(tmp: Path):
     eq(state('F1'), 'waiting', 'it waits again')
     has(pitch.rows()[0][3], r'F1 could not be undone: it conflicts with later work in ui/menu.py', 'with why')
     eq(git(repo, 'status', '--porcelain'), '', 'the main checkout is clean')
-    R.C.run['test'] = 'false'
+    state_m.C.run['test'] = 'false'
     pitch.refuse('pitch1', {'F2': 'reopen'})
     # on Windows the gate reads `test` from the merge's own runner.toml, so it is failed here instead
     fails = mock.patch.object(M, 'merge_gate', lambda *a: (1, 'no')) if os.name == 'nt' else nullcontext()
     with fails:
         undo.undo_changes('main')
-    R.C.run['test'] = 'true'
+    state_m.C.run['test'] = 'true'
     has(pitch.rows()[0][3], r'F2 could not be undone: the tests fail', 'an undo that fails the gate does not land')
     check('bbb' in (repo / 'ui/menu.py').read_text(), 'F2 is still in')
 
@@ -311,14 +314,65 @@ def test_done(tmp: Path):
     eq(r.returncode, 0, 'taken with it: ' + r.stderr)
     has(r.stdout, 'task/F1 not pushed: .run. approve', 'and says the branch stays here')
     eq(git(origin, 'for-each-ref', '--format=%(refname)'), 'refs/heads/main', 'it did')
-    p = R.prompt_for('F1', 1, 1, repo, 'main')
+    p = brief_m.prompt_for('F1', 1, 1, repo, 'main')
     check('pitches/F1.json' in p.replace('\\', '/') and 'pushes task/' not in p, 'the brief asks for it')
+
+
+def test_entries(tmp: Path):
+    print('F733f: entries answered one by one, Approve all, an approved entry held behind an older one')
+    repo, origin = make(tmp, 'entries')
+    start = remote(origin)
+    work(repo, 'F4')
+    h5 = work(repo, 'F5')
+    eq(open_all(), ['pitch1'], 'F4 and F5 are one pitch')
+    rc, said = pitch.approve('pitch1', ['F5'])
+    eq((rc, remote(origin), state('F4'), state('F5')), (0, start, 'waiting', 'approved'), 'F5 alone is held')
+    has(said, 'F5: approved, goes up after four', 'and says what it goes up after')
+    page = pitch.page_html('pitch1', pitch.read())
+    for w in ('Approve all', 'approved, goes up after four', 'pitch approve pitch1 F4@', 'pitch no pitch1 F4'):
+        check(w in page, f'the page has {w!r}', page)
+    rc, said = pitch.approve('pitch1')
+    eq((rc, remote(origin), state('F4'), state('F5')), (0, h5, 'pushed', 'pushed'), 'Approve all pushes both')
+
+
+def test_keys(tmp: Path):
+    print('F733e: an answer covers only the changes the page showed')
+    repo, origin = make(tmp, 'keys')
+    h4 = work(repo, 'F4')
+    eq(open_all(), ['pitch1'], 'F4 opens a pitch')
+    shown = [x['key'] for x in pitch.changes_of('pitch1', state='waiting')]
+    work(repo, 'F5')
+    open_all()
+    eq(of('F5'), 'pitch1', 'F5 joins it after the page was drawn')
+    r = run(repo, 'pitch', 'approve', 'pitch1', *shown)
+    eq(r.returncode, 0, 'approved by key: ' + r.stdout + r.stderr)
+    eq((state('F4'), state('F5'), remote(origin)), ('pushed', 'waiting', h4), 'F5 was not shown: it waits')
+
+
+def test_titles(tmp: Path):
+    print('F734: a short title from the part, no pitch id on the page, the diff folded per file')
+    repo, _ = make(tmp, 'titles')
+    say = {k: k for k in pitch.PARTS}
+    pitch.part_file('F3').write_text(json.dumps({**say, 'title': 'x' * 61}), encoding='utf-8')
+    has(pitch.part_problem('F3'), 'over 60 characters', 'a title over 60 characters is refused')
+    pitch.part_file('F3').write_text(json.dumps({**say, 'title': 'Faster send'}), encoding='utf-8')
+    eq(pitch.part_problem('F3'), '', 'a short one is taken')
+    work(repo, 'F3')
+    open_all()
+    page = (repo / '.runner/concepts/pitch1.html').read_text(encoding='utf-8')
+    has(page, r'<h2>Faster send</h2>', 'the entry is named by its short title')
+    check('pitch1</title>' not in page and 'review: Faster send</title>' in page, 'the page title has no pitch id', page[:200])
+    has(page, r'<summary>net/send.py \(', 'the diff is folded per file')
+    has(page, r'article\{[^}]*grid-template-columns:minmax\(0,1fr\)', 'T82: an opened wide diff scrolls in its box, not the page')
+    has(pitch.rows()[0][3], r'to push: Faster send$', 'Needs you says the short title')
+    eq(pitch.short_title({'title': 'y' * 80}), 'y' * 59 + '…', 'a long task title is cut to 60')
 
 
 def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         t = Path(tmp)
         return report([lambda: test_off(t), lambda: test_held(t), lambda: test_groups(t), lambda: test_order(t),
+                       lambda: test_entries(t), lambda: test_keys(t), lambda: test_titles(t),
                        lambda: test_died(t), lambda: test_moved(t), lambda: test_not_this(t), lambda: test_not_undone(t),
                        lambda: test_done(t)])
 

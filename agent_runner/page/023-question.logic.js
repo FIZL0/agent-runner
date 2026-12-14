@@ -28,7 +28,7 @@ const questionFar=(was,o)=>!!o.jump||Math.max(o.up||0,o.off||0)>(was?1:QUESTION_
 const questionPill=(lines,cols,lit)=>lines.some((l,y)=>[...l.matchAll(FEED_PILL)].some(m=>{
   const at=feedCells(l.slice(0,m.index));return Math.abs(at-(cols-feedCells(m[0].trim())-2)/2)<1&&lit(y,at+2)}));
 const questionIcon=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-const questionLabel=(o,ask)=>o.name+(o.rec?' (recommended)':'')+(questionTasks(ask,o)?` · queues ${questionTasksSay(questionTasks(ask,o))}`:'');
+const questionLabel=(o,ask)=>o.name+(questionTasks(ask,o)?` · queues ${questionTasksSay(questionTasks(ask,o))}`:'');
 /* F192d2: how many stored tasks a tap on option o queues at once (/live's ask.tasks, F192d1); 0: it sends the answer */
 const questionTasks=(ask,o)=>+(((ask||{}).tasks||{})[(o||{}).name])||0;
 const questionTasksSay=k=>`${k} task${k===1?'':'s'}`;

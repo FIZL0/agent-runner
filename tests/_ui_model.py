@@ -7,6 +7,7 @@ from unittest import mock
 from _check import git
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 
 TODO = """# TODO
 
@@ -49,7 +50,7 @@ def fake_run(tmp: Path) -> Path:
 
 
 def ran_by(out: list, text: str = 'ok'):
-    return mock.patch.object(U, 'RUN', [lambda argv: (out.append(argv), (0, text))[1]])
+    return mock.patch.object(UA, 'RUN', [lambda argv: (out.append(argv), (0, text))[1]])
 
 
 def chat(n: int, sid: str, rows: list) -> str:

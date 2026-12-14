@@ -12,7 +12,7 @@ from unittest import mock
 
 from _check import check, git, report, run
 
-from agent_runner import runner as R  # noqa: E402
+from agent_runner import brief as B, slots, state as S  # noqa: E402
 
 READS = ('Read only the ranges you need', '`grep -n`', 'Do not read a big file whole',
          'read again a range you already have', 'Read all the task needs')
@@ -21,7 +21,7 @@ SEARCH = ('Hand a broad search over several files', 'read-only search subagent',
 
 
 def brief(root: Path, model: str, want: bool, what: str) -> None:
-    p = R.prompt_for('F1', 1, 1, root, 'main', model)
+    p = B.prompt_for('F1', 1, 1, root, 'main', model)
     for text in READS:
         check(text in p, f'{what}: {text!r}', p)
     for text in SEARCH:
@@ -40,19 +40,19 @@ def test_brief() -> None:
         env = {**os.environ, 'AGENT_RUNNER_REPO': str(root)}
         env.pop('AGENT_RUNNER', None)
         check(run(root, 'plan', 'add', 'F', 'add a thing | files: a.py', env=env).returncode == 0, 'added F1')
-        R.init(root)
+        S.init(root)
 
         print('a Claude session: the reading lines and the search subagent')
         brief(root, 'opus', True, 'claude')
         print('a harness session: the reading lines, no subagent')
         brief(root, 'codex:gpt-test', False, 'harness')
         print('no Agent tool in a lean session: no subagent line')
-        with mock.patch.dict(R.C.run, {'review': False, 'lean': True}), \
-                mock.patch.dict(R.C.raw['models'], {'docs': False}):
-            check('Agent' not in R.lean()[R.lean().index('--tools') + 1], 'lean gives no Agent tool')
+        with mock.patch.dict(S.C.run, {'review': False, 'lean': True}), \
+                mock.patch.dict(S.C.raw['models'], {'docs': False}):
+            check('Agent' not in slots.lean()[slots.lean().index('--tools') + 1], 'lean gives no Agent tool')
             brief(root, 'opus', False, 'no Agent tool')
             print('not lean: every tool, so the subagent line')
-            with mock.patch.dict(R.C.run, {'lean': False}):
+            with mock.patch.dict(S.C.run, {'lean': False}):
                 brief(root, 'opus', True, 'not lean')
 
 

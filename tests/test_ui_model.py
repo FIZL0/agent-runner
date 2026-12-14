@@ -211,6 +211,21 @@ def test_status_f124(tmp: Path) -> None:
                      ({'stopping': True, 'paused': True}, 'Stopping')):
         eq(U.run_state(True, st), want, f'{st}: {want}')
     eq(U.run_state(False, {'paused': True}), 'Not up', 'no run: Not up')
+    eq(U.run_say('Running', 4, 0, 0, 'usage cap holds new tasks', 3), ('At cap · 0/4 working', 'warn'), 'F787: at cap')
+    eq(U.run_say('Running', 4, 0, 0, '', 3), ('Stalled', 'warn'), 'F787: stalled')
+    eq(U.run_say('Running', 4, 2, 1, '', 3), ('2/4 working · 1 merging', 'ok'), 'F787: normal')
+    eq(U.run_say('Paused', 4, 0, 0, '', 3), ('Paused', 'warn'), 'F787: paused keeps its word')
+    import subprocess
+    js = (Path(__file__).resolve().parent.parent / 'agent_runner/page/030-shared.logic.js').read_text(encoding='utf-8')
+    fn = js[js.index('function runPill'):js.index('\n}\n', js.index('function runPill')) + 2]
+    out = subprocess.run(['node', '-e', fn + "const PLAIN_SAY={};console.log(JSON.stringify(runPill({up:true,run:{state:'Running',say:'At cap · 0/4 working',tone:'warn'}})))"],
+                         capture_output=True, text=True).stdout
+    eq(json.loads(out), {'text': 'At cap · 0/4 working', 'cls': 'warn'}, 'F787: the badge shows the real state')
+    long = U.status_rows(True, {'paused': True, 'paused_since': time.time() - 45 * 60}, '', login='')
+    check(any(x.startswith('paused for 45 min') for x in long), 'F717: a pause over 30 min says how long', long)
+    alone = U.status_rows(True, {'alone': True}, '', login='')
+    check(any('runs alone' in x for x in alone), 'F717: the run-alone hold is on the status lines', alone)
+    check(not any('runs alone' in x for x in U.status_rows(False, {'alone': True}, '', login='')), 'F717: no run, no hold')
     S.C.notes('events.jsonl').write_text(json.dumps({'time': '2026-11-21T10:00:00', 'kind': 'landed', 'id': 'F1'}) + '\n',
                                          encoding='utf-8')
     snap = U.snapshot(up=True, now=NOW, links={})
@@ -256,7 +271,7 @@ def test_chat_rows_f128(tmp: Path) -> None:
             mock.patch.object(K, 'control_live', lambda n: n in (2, 3, 4, 5)):
         rows = {r['name']: r for r in U.control_rows({2: 'two', 3: 'three', 4: 'four', 5: 'five'})}
         eq([(rows[n]['last'], rows[n]['needs_reply']) for n in ('c2', 'c3', 'c4')],
-           [('claude', True), ('claude', False), ('person', False)], 'who spoke last; an open question needs a reply')
+           [('claude', False), ('claude', False), ('person', False)], 'who spoke last; B1094: a question in prose needs no reply')
         eq(rows['c3']['at'] - rows['c2']['at'], 300, 'the last activity, in seconds')
         eq((rows['c5']['title'], rows['c5']['renamed'], rows['c3']['title']), ('Mine', True, 'three'),
            "a chat the person renamed shows their name; another keeps the runner's")
@@ -311,5 +326,24 @@ def test_pin_list_f133(tmp: Path) -> None:
     eq(W.pin_list(names, {'order': 'junk', 'pins': [3, 'c3', 'c3']}), ['c3'], 'junk in the file is skipped')
 
 
+def test_needs_order_b1068(tmp: Path) -> None:
+    """B1068: the page's Needs you rows follow [run] needs_order: newest first by default, 'oldest' reverses it."""
+    fake_run(tmp)
+    old = ('CONFIRM', 'R1', '', 'check the old one', '', 'Old ask', False, '2026-11-01 10:00')
+    new = ('CONFIRM', 'R2', '', 'check the new one', '', 'New ask', False, '2026-11-20 10:00')
+    now = dt.datetime(2026, 11, 21)
+    with mock.patch('agent_runner.edits_held.cards', return_value=[]):
+        ids = [n['id'] for n in U.needs_rows([old, new], now)[0]]
+        eq(ids[:2], ['R2', 'R1'], 'newest first by default')
+        with mock.patch.object(U.P, 'needs_cfg', return_value={'order': 'oldest'}):
+            ids = [n['id'] for n in U.needs_rows([new, old], now)[0]]
+        eq(ids[:2], ['R1', 'R2'], "'oldest' puts the older one first")
+        bare = ('CONFIRM', 'R3', '', 'check the bare one', '', 'Bare ask', False)
+        f = S.C.notes('asks', 'R3.json')
+        f.write_text('{}', encoding='utf-8')
+        ids = [n['id'] for n in U.needs_rows([old, bare, new], now)[0]]
+        eq(ids[:3], ['R3', 'R2', 'R1'], 'an unstamped item takes its ask file time, not last')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_plan_facts_f150), in_tmp(test_snapshot), in_tmp(test_idle_slots), in_tmp(test_version_f90), in_tmp(test_control_titles), in_tmp(test_queue_rows), in_tmp(test_pin_list_f133), in_tmp(test_status_f124), in_tmp(test_chat_rows_f128)]))
+    raise SystemExit(report([in_tmp(test_plan_facts_f150), in_tmp(test_snapshot), in_tmp(test_idle_slots), in_tmp(test_version_f90), in_tmp(test_control_titles), in_tmp(test_queue_rows), in_tmp(test_pin_list_f133), in_tmp(test_status_f124), in_tmp(test_chat_rows_f128), in_tmp(test_needs_order_b1068)]))

@@ -132,12 +132,12 @@ check("The person's wording" in b and 'Learned' not in b, 'voice_learn = "off" i
 r = run(d2, 'voice', 'forget', 'task ids')
 check('removed from' in r.stdout, '`voice forget` removes it', r.stdout)
 
-from agent_runner import runner as R  # noqa: E402
-R.init(d2)
+from agent_runner import brief as brief_m, state as state_m  # noqa: E402
+state_m.init(d2)
 env = {**os.environ, 'AGENT_RUNNER_REPO': str(d2)}
 env.pop('AGENT_RUNNER', None)
 check(run(d2, 'plan', 'add', 'F', 'add a thing | files: a.py', env=env).returncode == 0, 'a task to brief')
-p = R.prompt_for('F1', 1, 1, d2, 'main')
+p = brief_m.prompt_for('F1', 1, 1, d2, 'main')
 check('- say agent, not slot' in p and 'commit message' in p, "the task agent's prompt carries the wording", p[-300:])
 
 raise SystemExit(1 if FAILED else print('\nall checks passed'))

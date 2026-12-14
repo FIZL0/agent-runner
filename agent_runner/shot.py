@@ -171,7 +171,8 @@ def devtools_port(prof: str, proc: subprocess.Popen, wait: float = 20) -> int:
 
 
 def capture(url: str, out: str | None, width: int, height: int, dark: bool = False,
-            exe: str | None = None, settle: float = SETTLE) -> tuple[int, int, list[str]] | None:
+            exe: str | None = None, settle: float = SETTLE, clicks: list[str] | None = None,
+            wait: str | None = None) -> tuple[int, int, list[str]] | None:
     """Load the page, let it settle, write the screenshot to `out` (when given) and return
     (the page's scroll width, the window width, the elements past the right edge), or None if unread."""
     exe = exe or browser()
@@ -203,6 +204,15 @@ def capture(url: str, out: str | None, width: int, height: int, dark: bool = Fal
             if not loaded:
                 raise OSError(f'the page did not load in {LOAD_WAIT} s')
             time.sleep(settle)
+            for sel in clicks or []:  # F467b: open a dialog or menu before the shot
+                if not wait_for(tab, sel, 'present'):
+                    raise OSError(f'nothing to click: no {sel} on the page')
+                tab.eval(f'document.querySelector({json.dumps(sel)}).click()')
+                time.sleep(0.3)
+            if wait and not wait_for(tab, wait, 'shown'):
+                raise OSError(f'{wait} did not show in {LOAD_WAIT} s')
+            if clicks or wait:
+                time.sleep(0.5)  # for its opening fade
             got = parse(str(tab.eval(OVERFLOW_JS) or ''))
             if out:
                 png = tab.call('Page.captureScreenshot', format='png').get('data', '')
@@ -216,6 +226,21 @@ def capture(url: str, out: str | None, width: int, height: int, dark: bool = Fal
             proc.wait(timeout=10)
 
 
+def wait_for(tab: Tab, sel: str, how: str, limit: float | None = None) -> bool:
+    """F467b: whether an element matching `sel` is on the page ('present') or also takes room ('shown') in time."""
+    q = f'document.querySelector({json.dumps(sel)})'
+    expr = f'!!{q}' if how == 'present' else f'(function(e){{return !!e && e.getClientRects().length > 0}})({q})'
+    end = time.monotonic() + (LOAD_WAIT if limit is None else limit)
+    while time.monotonic() < end:
+        try:
+            if tab.eval(expr):
+                return True
+        except OSError:
+            pass
+        time.sleep(0.2)
+    return False
+
+
 def screenshot(url: str, out: str, width: int, height: int, dark: bool = False, exe: str | None = None) -> bool:
     capture(url, out, width, height, dark, exe)
     return os.path.exists(out)
@@ -226,12 +251,13 @@ def measure(url: str, width: int, dark: bool = False, exe: str | None = None) ->
     return capture(url, None, width, 900, dark, exe)
 
 
-USAGE = 'run shot <url-or-file> [--width 390] [--height 900] [--dark] [--out FILE]'
+USAGE = 'run shot <url-or-file> [--width 390] [--height 900] [--dark] [--out FILE] [--click SELECTOR]... [--wait SELECTOR]'
 
 
 def cmd_shot(argv: list[str]) -> int:
     """Prints where the screenshot is and `overflow: none` or what sticks out; exit 1 on overflow."""
     where, width, height, dark, out = None, 390, 900, False, None
+    clicks, wait = [], None
     it = iter(argv)
     try:
         for a in it:
@@ -241,6 +267,10 @@ def cmd_shot(argv: list[str]) -> int:
                 height = int(next(it))
             elif a == '--dark':
                 dark = True
+            elif a == '--click':
+                clicks.append(next(it))
+            elif a == '--wait':
+                wait = next(it)
             elif a == '--out':
                 out = next(it)
             elif a in ('-h', '--help'):
@@ -265,7 +295,7 @@ def cmd_shot(argv: list[str]) -> int:
     try:
         if os.path.exists(out):
             os.remove(out)  # a file left by an earlier run is no screenshot of this one
-        got = capture(url, out, width, height, dark, exe)
+        got = capture(url, out, width, height, dark, exe, clicks=clicks, wait=wait)
     except (OSError, ValueError, subprocess.SubprocessError) as e:
         print(f'screenshot: not taken ({e})', file=sys.stderr)
         return 1

@@ -13,6 +13,8 @@ from _check import check, eq, report
 
 from agent_runner import ui_model as U
 from agent_runner import web as W
+from _webpatch import WP  # noqa: E402
+from agent_runner import config_settings as CFS
 from _web import fake_repo, in_tmp
 
 DRIVER = r"""
@@ -48,7 +50,7 @@ def test_home_start_f402c(tmp: Path) -> None:
     if r.returncode:
         return
     off, busy, bad, up, old, late, acked = json.loads(r.stdout)
-    check(0 <= off.find('data-k="start"') < off.find('class="greet"'), 'the Start card is at the top', off)
+    check(0 <= off.find('data-k="start"') < off.find('data-form'), 'the Start card is at the top', off)
     check('<b>Not running</b>' in off, 'Not running')
     eq((off.count('data-ctl="start"'), off.count('btn acc')), (1, 1), 'one Start button, the one accent')
     check('data-form' in off, 'the message box is there')
@@ -59,7 +61,7 @@ def test_home_start_f402c(tmp: Path) -> None:
     check('Not started: port &lt;8000&gt; is taken' in bad and 'data-obretry="x1"' in bad and 'data-obdrop="x1"' in bad, 'a failure, in place, with Retry', bad)
     check('data-ctl="start"' not in bad, 'Retry stands in for Start')
     for h, what in ((up, 'a run is up'), (old, 'a kept snapshot'), (late, 'a run that came up after a failed start')):
-        check('data-k="start"' not in h and 'btn acc talkbig' in h, f'{what}: no Start card, Talk is the accent', h)
+        check('data-k="start"' not in h and 'btn acc talkbig' in h, f'{what}: no Start card, Talk is the accent (F689: Home as before)', h)
 
 
 def test_off_page_f402c(tmp: Path) -> None:
@@ -77,10 +79,10 @@ def opened(where: str, home: int = 0, port: int = 0):
     from agent_runner import state as S
     log: list[str] = []
     served: list[int] = []
-    with mock.patch.dict(os.environ, {'AGENT_RUNNER_NO_WEB': ''}), mock.patch.object(W, 'lan_ip', lambda: '10.0.0.5'), \
+    with mock.patch.dict(os.environ, {'AGENT_RUNNER_NO_WEB': ''}), WP(W, 'lan_ip', lambda: '10.0.0.5'), \
             mock.patch.dict(S.C.run, {'web': True, 'web_port': port, 'web_https': True, 'web_open': where}), \
-            mock.patch.object(W, 'home_port', lambda: home), mock.patch.object(W, 'home_installed', lambda: bool(home)), \
-            mock.patch.object(W, 'site_urls', lambda *a, **k: []), mock.patch.object(W, 'tailscale_https_urls', lambda p, t: []), \
+            WP(W, 'home_port', lambda: home), WP(W, 'home_installed', lambda: bool(home)), \
+            WP(W, 'site_urls', lambda *a, **k: []), WP(W, 'tailscale_https_urls', lambda p, t: []), \
             mock.patch.object(page_https, 'https_on', lambda port: served.append(port) or None), \
             mock.patch.object(page_https, 'left_over', lambda: None), mock.patch.object(S, 'log', log.append):
         return W.start_web(), log, served
@@ -122,8 +124,8 @@ def test_web_open_f454a(tmp: Path) -> None:
             eq((srv.server_address[0], srv.server_address[1] != asked), ('127.0.0.1', True), "B844's fallback port: on 127.0.0.1 too")
             eq(W.url_file().read_text(encoding='utf-8').split(), [f'http://localhost:{srv.server_address[1]}/?t={W.web_token()}'],
                'with its localhost link')
-            with mock.patch.object(P, 'serving', lambda root=None: True), mock.patch.object(W, 'site_urls', lambda *a, **k: []), \
-                    mock.patch.object(W, 'tailscale_https_urls', lambda p, t: []):
+            with mock.patch.object(P, 'serving', lambda root=None: True), WP(W, 'site_urls', lambda *a, **k: []), \
+                    WP(W, 'tailscale_https_urls', lambda p, t: []):
                 eq(P.links(S_C().root), [f'http://localhost:{srv.server_address[1]}/?t={W.web_token()}'],
                    'the page-only process lists the same link')
         finally:
@@ -136,8 +138,8 @@ def test_web_open_f454a(tmp: Path) -> None:
            "with Runner Home: Home's page, as before")
     finally:
         srv.stop()
-    check('web_open' in CF.setting_problem('run', 'web_open', 'lan'), 'a bad value is refused')
-    eq(CF.setting_problem('run', 'web_open', 'here'), '', 'here is a value')
+    check('web_open' in CFS.setting_problem('run', 'web_open', 'lan'), 'a bad value is refused')
+    eq(CFS.setting_problem('run', 'web_open', 'here'), '', 'here is a value')
     (tmp / 'proj' / 'runner.local.toml').write_text("[run]\nweb_open = 'lan'\n", encoding='utf-8')
     try:
         CF.Config(tmp / 'proj')

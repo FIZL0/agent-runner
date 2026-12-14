@@ -19,16 +19,16 @@ import uuid
 from pathlib import Path
 from contextlib import ExitStack
 
-from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, lessons_ask, pitch, plan as P, plan_guard as PG, plat, plansync, pr, red_main, sched, stack
+from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, branch_queue as bq, lessons_ask, merge_fixable, merge_run, pause_hold, pitch, plan as P, plan_concepts, plan_guard as PG, plan_merge, plat, plansync, pr, quiet, red_main, research_queue, sched, stack
 from agent_runner.brief import findings_globs, research_task
 from agent_runner.done import DOCS_SKIP, PARTIAL, TESTED, docs_only, gate, gate_passed_on
 from agent_runner.gitops import _net
+from agent_runner.merge_wait import fixing_ahead_of, on_release
 from agent_runner.sched import agent_held, AgentHeld
 from agent_runner.strays import drop_strays, new_empty
 from agent_runner.state import (C, clean, commit_plan, EV_LANDED, EV_LEFT, EV_PART, git, hook, LANDING, log, MERGE, note, plan_rel, plan_text, ROOT, SLOTS_DIR)
 from agent_runner.slots import (backend, entries, env_vars, merge_env, MUX, slot_env, trim, worktree)
-from agent_runner.join import (joined, LANDED, merge_into, renumber_doubles, renumber_upstream, task_env, TASK_SID,
-                               WAITING)
+from agent_runner.join import (joined, LANDED, merge_into, renumber_doubles, renumber_upstream, task_env, TASK_SID, WAITING)
 from agent_runner.land import (announce_release, BROKEN, flaky, land, land_tick, published, push_landed,
     keep_landed, record_landed, reopen_landed, UNPUSHED)
 
@@ -148,8 +148,10 @@ def fix_session(prompt: str, cwd: Path, fh, keep: dict | None = None, fork: str 
     timeout = C.run['fix_timeout']
     more = backend().fork_flags(fork) if fork else []
     env = {**os.environ, **env_vars(slot_env(None))}
+    idle, out = C.run['idle_timeout'], getattr(fh, 'name', None)  # B1097: a hung session stops early
     return freeze.run(fix_cmd(prompt) + more, cwd=str(cwd), stdout=fh, stderr=sp.STDOUT, stdin=sp.DEVNULL,
-                      env=env, timeout=timeout).returncode
+                      env=env, timeout=timeout,
+                      communicate=lambda p, t: quiet.communicate(p, t, out, idle)).returncode
 
 
 def wait_session(pid: int, until: float) -> bool:
@@ -269,8 +271,15 @@ def gate_runs() -> list[dict]:
 
 def wait_gate(s: dict) -> tuple[int, str] | None:
     """Wait for the gate run `s` (another thread's or an earlier run's) to end: `gate_done`'s answer."""
+    idle, last = C.run['idle_timeout'], time.time()
+    seen = (quiet.out_size(s.get('out')), quiet.session_cpu(s['pid']))
     while gate_alive(s) and time.time() < s['until']:
         time.sleep(5)
+        if idle and (look := (quiet.out_size(s.get('out')), quiet.session_cpu(s['pid']))) != seen:
+            seen, last = look, time.time()
+        elif idle and time.time() >= last + idle:  # B1097: hung, as `merge_gate`'s own wait
+            log(f'{s.get("tid", "")}: the gate was stopped: {quiet.said("idle", idle, 0)}')
+            break
     if gate_alive(s):
         end_group(s['pid'])
     r = gate_done(s)
@@ -465,26 +474,29 @@ def merge_gate(tid: str, d: Path, env: dict, batch: dict | None = None) -> tuple
                     log(f'{tid}: the gate on this exact merge ended with exit {r[0]}; that result counts')
                 return r
     out = gates / f'{key}.out'
-    timeout = C.run['command_timeout']
+    timeout = C.run['gate_timeout']  # B1097: the backstop; inactivity is the main rule
     cmd, full = gate_cmd((batch or {}).get('base', ''))
     if not full:
         log(f'{tid}: the gate tests what changed since {batch["base"][:9]} ([run] test_since)')
     out.with_suffix('.rc').unlink(missing_ok=True)  # a gate killed before its end must not read as an old one's
     with GATE_DONE:
         GATE_RESULTS.pop(str(out), None)
-    with freeze.held(), open(out, 'w', encoding='utf-8') as fh:  # B827: never started and not yet in its record
+    with pause_hold.go_on(), freeze.held(), open(out, 'w', encoding='utf-8') as fh:  # B1066: none starts while paused  # B827: never started and not yet in its record
         p = sp.Popen(f'({cmd}\n); echo $? > {shlex.quote(str(out.with_suffix(".rc")))}', shell=True, cwd=str(d),
                      env=env, stdout=fh, stderr=sp.STDOUT, stdin=sp.DEVNULL, start_new_session=True)
         s = {'tid': tid, 'pid': p.pid, 'start': plat.started(p.pid), 'out': str(out), 'until': time.time() + timeout, 'cwd': str(d), 'rec': str(rec),
              'full': full, **(batch or {}), 'head': git('rev-parse', 'HEAD', cwd=d).stdout.strip()}
         rec.write_text(json.dumps(s), encoding='utf-8')
+    idle = C.run['idle_timeout']
     try:
-        p.wait(timeout=timeout)
-    except sp.TimeoutExpired:
+        quiet.communicate(p, timeout, out, idle)  # B1066: a pause's held time is not counted; B1097: nor a hang
+    except quiet.Quiet as e:
         os.killpg(p.pid, signal.SIGTERM)
         p.wait()
         gate_done(s)
-        return 124, f'`{cmd}` ran past [run] command_timeout ({timeout}s): counted as failing'
+        why = quiet.said(e.rule, idle, timeout)
+        log(f'{tid}: the gate was stopped: {why}')
+        return 124, f'`{cmd}` was stopped, {why}: counted as failing'
     finally:
         freeze.point()  # B827: ended by a stop now, which is no result
         rec.unlink(missing_ok=True)
@@ -504,8 +516,10 @@ def fixer(head: str, prompt: str, cwd: Path, kind: str, to: str, keep: dict | No
             return fix_session(prompt, cwd, fh, keep, fork), ''
         except FileNotFoundError:
             return 0, f'no agent command to {to} with ([run] agent = {C.run["agent"]!r})'
-        except sp.TimeoutExpired:
-            return None, f'the {kind} session ran past {C.run["fix_timeout"]}s'
+        except sp.TimeoutExpired as e:
+            why = quiet.said(getattr(e, 'rule', 'total'), C.run['idle_timeout'], C.run['fix_timeout'])
+            log(f'the {kind} session was stopped: {why}')
+            return None, f'the {kind} session was stopped: {why}'
 
 
 def fix_cmd(prompt: str) -> list[str]:
@@ -537,7 +551,7 @@ def fix_merge(tid: str, branch: str, files: list[str], cwd: Path, start: str = '
     code, why = fixer(f'{tid} {", ".join(files)}', prompt, cwd, 'fix', 'fix the conflicts', keep)
     if why:
         if code is None:
-            note(f'{tid}: the fix session timed out after {C.run["fix_timeout"]}s')
+            note(f'{tid}: {why}')
         return why
     if git('rev-parse', '--verify', '-q', 'MERGE_HEAD', cwd=cwd).returncode == 0:
         return f'the fix session did not finish the merge (exit {code}); see {logfile}'
@@ -754,7 +768,7 @@ def merge(tid: str, branch: str) -> str | bool | None:
     if s := stack.stacked(tid, branch):  # F198: after `stack.settle`; its branch holds what has not landed
         return f'it was started on the merge of {", ".join(s["tids"])}, which has not landed'
     try:
-        return merge_tries(tid, branch)
+        return bq.landed(tid, to := bq.landing(tid, branch), merge_run.tries(tid, to) if merge_run.on() else merge_tries(tid, to))  # F732: onto lane/NAME, blocked on main
     finally:
         with FIX_DIRS_LOCK:  # its fixed-ahead files are free for the next fix, which now sees this merge
             if FIXING.pop(tid, None) is not None:
@@ -789,16 +803,18 @@ def merge_tries(tid: str, branch: str) -> str | None:
     if research_task(tid) and tid not in LANDED and tid not in WAITING and not research_code(tid, branch):
         # not one waiting since the start: a merge of it as it is may be gated already
         drop_strays(tid, branch)
+    queued = merge_run.on()  # F767d: the merge queue holds nothing: no release or red-main wait
     while (tries := tries + 1) < 3:
-        if tid not in LANDED and (why := fix_ahead(tid, branch)):
-            return why
-        hold_for_release(tid, branch)
-        tries -= red_main.hold(tid, branch)  # B1003: held for main's own failure until its fix lands: not a try
+        if tid not in LANDED and (why := fix_ahead(tid, branch)):  # a conflict: a fix session outside the lock
+            return merge_fixable.conflict_redo(tid, why)  # B1126: a first conflict starts again fresh
+        if not queued:
+            hold_for_release(tid, branch)
+            tries -= red_main.hold(tid, branch)  # B1003: held for main's own failure until its fix lands: not a try
         WAITING.add(tid)
         crit = critical(tid, branch)
         with MERGE.turn(lambda: merge_rank(tid, crit)):
             WAITING.discard(tid)
-            if tid not in LANDED and release_first(tid, branch):  # F99: a release started (B849b: or is about to) while it waited
+            if not queued and tid not in LANDED and release_first(tid, branch):  # F99: a release started (B849b: or is about to) while it waited
                 tries -= 1  # not a try: it waits for the release, then queues again
                 continue
             if tid not in LANDED and UNPUSHED:  # a batch whose last task has not taken the lock yet: its
@@ -862,14 +878,15 @@ def hold_for_release(tid: str, branch: str) -> None:
     release then holds exactly what was on the shared branch when it started (F99). The task's work is kept; it
     merges once the release has landed (or was parked)."""
     said = ''
-    while v := release_first(tid, branch):
-        if v != said:
-            said = v
-            busy = releasing(tid, branch)
-            note(f'{tid}: waits to merge: {v} ' + ('is releasing' if busy else 'starts first'))
-            log(f'{tid}: waits to merge: {v} ' + (f'is releasing; it merges once {v} has landed' if busy else
-                                                  'starts first; it merges once it has landed, or cannot start'))
-        time.sleep(RELEASE_POLL)
+    with on_release(tid, FIX_DIRS_LOCK):  # B1088
+        while v := release_first(tid, branch):
+            if v != said:
+                said = v
+                busy = releasing(tid, branch)
+                note(f'{tid}: waits to merge: {v} ' + ('is releasing' if busy else 'starts first'))
+                log(f'{tid}: waits to merge: {v} ' + (f'is releasing; it merges once {v} has landed' if busy else
+                                                      'starts first; it merges once it has landed, or cannot start'))
+            time.sleep(RELEASE_POLL)
     if said:
         log(f'{tid}: {said} is no longer releasing; merging task/{tid} now')
 
@@ -889,7 +906,7 @@ def research_code(tid: str, branch: str) -> list[str]:
         return own or []
     globs = findings_globs()
     files = git('diff', '--name-only', '--no-renames', '-z', f'{branch}...task/{tid}').stdout.split('\0')
-    code = [f for f in files if f and not docs_only([f], globs)]
+    code = [f for f in files if f and not f.endswith('.md') and not docs_only([f], globs)]  # F755: Markdown is no code
     return code if set(code) - set(new_empty(tid, branch)) else []
 
 
@@ -912,17 +929,17 @@ def research_says(tid: str, branch: str, title: str) -> str:
 
 
 def research_asked(tid: str, branch: str, item: str) -> str:
-    """B221: the person's own words that asked for `tid`'s code, as its commits quote them (`P.asked_for`); ''."""
+    """B221: the person's own words that asked for `tid`'s code, as its commits quote them (`plan_concepts.asked_for`); ''."""
     try:
         long = P.long_form(C.plan_dir, tid).read_text(encoding='utf-8')
     except OSError:
         long = ''
     try:
-        told = P.told_file(C, tid).read_text(encoding='utf-8')
+        told = plan_concepts.told_file(C, tid).read_text(encoding='utf-8')
     except OSError:
         told = ''
     messages = git('log', '--format=%B', f'{branch}..task/{tid}').stdout
-    return P.asked_for(messages, P.person_words(item, tid, long, told))
+    return plan_concepts.asked_for(messages, plan_concepts.person_words(item, tid, long, told))
 
 
 def plan_item(tid: str, branch: str) -> str:
@@ -935,7 +952,7 @@ def plan_item(tid: str, branch: str) -> str:
 def research_ok(tid: str, branch: str, item: str) -> str:
     """How the person let `tid`'s code land with its findings, for "as the person …": their answer ships it, or
     their own words asked for it; '' when they did not."""
-    if P.research_ships(item, tid):
+    if plan_concepts.research_ships(item, tid):
         return 'answered'
     quote = research_asked(tid, branch, item)
     return f'asked for it: "{quote}"' if quote else ''
@@ -951,7 +968,7 @@ def research_held(tid: str, branch: str) -> str | None:
     """F36: why task/<tid> does not merge: a research task whose diff touches code. It is blocked on a person
     (`DECIDE:`, B221) to ship the code or queue it as its own task; the branch is parked on wip/ by the caller.
     None when it may merge: no research task, findings only, the person's own words asked for the code
-    (`research_asked`), or their answer ships it (`P.research_ships`)."""
+    (`research_asked`), or their answer ships it (`plan_concepts.research_ships`)."""
     if not (code := research_code(tid, branch)):
         return None
     item = plan_item(tid, branch)
@@ -959,40 +976,18 @@ def research_held(tid: str, branch: str) -> str | None:
     if ok := research_ok(tid, branch, item):
         log(f'{tid}: research that changes code ({shown}); merged, as the person {ok}')
         return None
+    if not research_queue.asks() and research_queue.landing(tid, branch, code, item, shown):  # F744: no card
+        return None
     why = f'research changes no product, and this diff changes code: {shown}'
-    ask = (f'DECIDE: {research_says(tid, branch, P.title_of(item) if item else tid)}. This is finished, but held '
-           f'because {tid} was research, which changes no product. "{P.SHIP}" merges it with the findings. '
-           f'"{P.QUEUE}" keeps only the findings now and queues the rest. Ship these changes? {P.RESEARCH_BUTTONS}'
+    ask = (f'DECIDE: {research_says(tid, branch, plan_concepts.title_of(item) if item else tid)}. This is finished, but held '
+           f'because {tid} was research, which changes no product. "{plan_concepts.SHIP}" merges it with the findings. '
+           f'"{plan_concepts.QUEUE}" keeps only the findings now and queues the rest. Ship these changes? {plan_concepts.RESEARCH_BUTTONS}'
            f' — it changes {shown}; the work is kept on wip/{tid}')
-    if block_research(tid, branch, ask):
+    if research_queue.block(tid, branch, ask):
         note(f'{tid}: LEFT FOR A HUMAN — {why}')
         log(f'{tid}: LEFT FOR A HUMAN — {why}; blocked on a person', EV_LEFT, tid, why=why)
         return f'{why}; blocked on a person to ship it or queue it as its own task'
     return f'{why}; it could not be blocked now (TODO.md busy), so it starts again'
-
-
-def block_research(tid: str, branch: str, ask: str) -> bool:
-    """Block `tid` with `ask` in the main checkout's plan and commit it, as `block_parked` does (the caller holds
-    the MERGE turn). False when TODO.md has edits or the main checkout is on another branch."""
-    hold = ExitStack()
-    try:
-        if C.plan_external:
-            hold.enter_context(plansync.locked(C))
-            plansync.pull(C, force=True)
-        rel = plan_rel('TODO.md')
-        if not C.plan_external and (git('status', '--porcelain', '--', rel).stdout.strip() or branch and
-                                    git('branch', '--show-current').stdout.strip() != branch):
-            return False
-        if tid not in P.open_ids(P.lines(ROOT / rel)):
-            return False
-        P.block(tid, ask, todo=ROOT / rel, after=[])
-        if not commit_plan(f'Plan: block {tid}, research whose diff changes code', rel):
-            if not C.plan_external:
-                git('checkout', '-q', '--', rel)
-            return False
-        return True
-    finally:
-        hold.close()
 
 
 def refix(tid: str, branch: str, ref: str, files: list[str], d: Path, undo: bool = False, msg: str = '') -> str | None:
@@ -1056,8 +1051,7 @@ def fix_ahead(tid: str, branch: str) -> str | None:
             return None
         files = {f for f in r.stdout.splitlines()[1:] if f}
         with FIX_DIRS_LOCK:
-            def ahead() -> list[str]:
-                return sorted(t for t, fs in FIXING.items() if t != tid and fs & files)
+            ahead = lambda: [] if merge_run.on() else fixing_ahead_of(tid, files, FIXING)  # noqa: E731 F767d: no wait
             if before := ahead():
                 if not said:
                     said = True
@@ -1172,7 +1166,7 @@ def merge_message(tid: str, ref: str) -> str:
 
 
 def carry_notes(base: str, d: Path) -> None:
-    """Each merge since `base` in `d`: notes go onto ticked tasks in DONE.md (`plan.carry_notes`); dropped tasks come back (B999b)."""
+    """Each merge since `base` in `d`: notes go onto ticked tasks in DONE.md (`plan_merge.carry_notes`); dropped tasks come back (B999b)."""
     PG.restore_dropped(d, base, plan_rel('TODO.md'), plan_rel('DONE.md'))
     show = lambda rev: git('show', f'{rev}:{plan_rel("TODO.md")}', cwd=d).stdout.splitlines()
     path = d / plan_rel('DONE.md')
@@ -1184,7 +1178,7 @@ def carry_notes(base: str, d: Path) -> None:
         parents = git('rev-parse', f'{m}^1', f'{m}^2', cwd=d).stdout.split()
         mb = git('merge-base', *parents, cwd=d).stdout.strip()
         if len(parents) == 2 and mb:
-            got = P.carry_notes(got, show(mb), [show(p) for p in parents])
+            got = plan_merge.carry_notes(got, show(mb), [show(p) for p in parents])
     if got != have:
         path.write_text('\n'.join(got) + '\n', encoding='utf-8')
 

@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest import mock
 from _check import check, eq, report
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from agent_runner import stop_now, control_speed  # noqa: E402
 from agent_runner import state as S  # noqa: E402
 from _ui_model import in_tmp, fake_run  # noqa: E402
@@ -33,7 +34,7 @@ def test_each_control_acts_under_a_second(tmp: Path) -> None:
     S.WAKE.clear()
     t = threading.Thread(target=fake_loop, daemon=True)
     t.start()
-    with mock.patch.object(U, 'RUN', [lambda argv: (0, 'ok')]), \
+    with mock.patch.object(UA, 'RUN', [lambda argv: (0, 'ok')]), \
             mock.patch.object(stop_now, 'ON_KEYS', [S.WAKE.set]):  # the run's take-keys, which ends by waking the loop
         for key in KEYS:
             tapped[0] = time.monotonic()
@@ -74,7 +75,7 @@ def test_slow_control_is_logged(tmp: Path) -> None:
     fake_run(tmp)
     said = []
     clock = iter([0.0, 2.5])
-    with mock.patch.object(U, 'RUN', [lambda argv: (0, 'ok')]), mock.patch.object(stop_now, 'ON_KEYS', []), \
+    with mock.patch.object(UA, 'RUN', [lambda argv: (0, 'ok')]), mock.patch.object(stop_now, 'ON_KEYS', []), \
             mock.patch.object(S, 'log', lambda m, *a, **k: said.append(m)), \
             mock.patch.object(U.time, 'monotonic', lambda: next(clock, 2.5)):
         U.run_control('pause')

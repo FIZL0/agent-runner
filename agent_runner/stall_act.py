@@ -1,5 +1,5 @@
 """B907: a session that stays stalled past a limit is ended and its task blocked with a Needs-you reason,
-so an in-order lane and the tasks that wait on it are never held silently. Each step is logged."""
+so an in-order branch and the tasks that wait on it are never held silently. Each step is logged."""
 from __future__ import annotations
 
 import time

@@ -27,7 +27,7 @@ function plusBtn(){
   const b=(attr,word,title,off)=>`<button class="btn plus" ${attr} title="${title}"${off?' disabled':''}>${I.plus}${word}</button>`;
   if(HOME_PAGE?S.thread||!atAll():S.thread&&(isNew(S.thread)||S.thread[0]==='@'))return '';
   if(S.thread)return b('data-new','Chat','New chat',!!PLUS_HOLD);  // B762: a chat or a slot's session; not one still empty or starting
-  return{projects:()=>b('data-addproject','Project','Add a project'),home:()=>b('data-about="new"','Task','Add a task',!!PLUS_HOLD),plan:()=>b('data-about="new"','Task','Add a task',!!PLUS_HOLD),
+  return{projects:()=>b('data-addproject','Project','Add a project'),home:()=>b('data-about="new"','Task','Add a task',!!PLUS_HOLD),needs:()=>b('data-about="new"','Task','Add a task',!!PLUS_HOLD),plan:()=>b('data-about="new"','Task','Add a task',!!PLUS_HOLD),
     concepts:()=>b('data-about="newconcept"','Concept','New concept'),
     goals:()=>b('data-goal="open"','Goal','Add a goal'),  // F629
     tools:()=>S.tools&&S.tools.secure?b('data-tool="add"','Tool','Add an SSH machine, login or custom tool'):'',talk:()=>b('data-newtalk','New talk','New Talk chat',!!PLUS_HOLD)}[S.view]?.()||'';
@@ -35,7 +35,7 @@ function plusBtn(){
 /* the top bar: the menu (with its dot, F128), back, the title, Talk's settings, the state pill, the session, and the view's + (F150) */
 function topHTML(){
   const n=S.thread, p=runPill(S.snap), x=n&&sessionOf(n);
-  return `<button class="icon menu" data-menu aria-label="Menu${S.menuDot?': something needs you':''}">${I.menu}${S.menuDot?'<span class="bdot"></span>':''}</button>${n?`<button class="icon" data-home aria-label="Back">${I.back}</button>`:devBackBtn()}${x&&!isAgent(n)?`<button type="button" class="title" data-chats aria-haspopup="dialog" title="Switch chat"><span class="tt">${esc(threadTitle(n))}</span>${I.chev}</button>`:`<div class="title">${n?`<span class="tt">${esc(threadTitle(n))}</span>`:{talk:'Talk',home:'',status:'Status',plan:'Plan',history:'History',concepts:'Concepts',goals:'Goals',tools:'Tools',settings:'Settings',projects:allTitle()}[S.view]}</div>`}${p.text&&!atAll()?`<button class="pill ${p.cls}" data-view="status" data-k="pill" data-roll data-v="${esc(p.text)}" title="The run: open Status">${esc(p.text)}</button>`:''}${!n&&S.view==='talk'?`<button class="icon" data-sheet="talk" aria-label="Talk settings" title="Talk settings">${I.settings}</button>`:''}${x&&x.link?`<a class="icon" href="${esc(x.link)}" target="_blank" rel="noopener" aria-label="Open its session" title="Open its session">${I.ext}</a>`:''}${plusBtn()}`;
+  return `<button class="icon menu" data-menu aria-label="Menu${S.menuDot?': something needs you':''}">${I.menu}${S.menuDot?'<span class="bdot"></span>':''}</button>${n?`<button class="icon" data-home aria-label="Back">${I.back}</button>`:devBackBtn()}${x&&!isAgent(n)?`<button type="button" class="title" data-chats aria-haspopup="dialog" title="Switch chat"><span class="tt">${esc(threadTitle(n))}</span>${I.chev}</button>`:`<div class="title">${n?`<span class="tt">${esc(threadTitle(n))}</span>`:{talk:'Talk',home:'Home',needs:'Needs you',review:'Review',status:'Running now',plan:'Work',history:'Done',concepts:'Concepts',goals:'Goals',tools:'Tools',settings:'Settings',projects:allTitle()}[S.view]}</div>`}${p.text&&!atAll()?`<button class="pill ${p.cls}" data-view="status" data-k="pill" data-roll data-v="${esc(p.text)}" title="The run: open Running now">${esc(p.text)}</button>`:''}${!n&&S.view==='talk'?`<button class="icon" data-sheet="talk" aria-label="Talk settings" title="Talk settings">${I.settings}</button>`:''}${x&&x.link?`<a class="icon" href="${esc(x.link)}" target="_blank" rel="noopener" aria-label="Open its session" title="Open its session">${I.ext}</a>`:''}${plusBtn()}`;
 }
 function render(force){
   keepPlace();  // B177
@@ -61,6 +61,7 @@ function render(force){
   setBarDraw();  // F202b
   waitBarDraw();  // F442
   rowSettle();side();sheetDraw();
+  if(typeof tabDraw==='function')tabDraw();  // F669: the phone's tab bar
   if(HOME_PAGE){  // F134: Home's own page: All projects, and F150 a project with no run up
     setHTML($('top'),`<button class="icon menu" data-menu aria-label="Menu${S.menuDot?': something needs you':''}">${I.menu}${S.menuDot?'<span class="bdot"></span>':''}</button>${devBackBtn()}<div class="title">${atAll()?allTitle():esc((projectOf(HKEY)||{}).name||HKEY)}</div>${plusBtn()||'<span class="icon"></span>'}`);
     if(moved)body._h=null;
@@ -76,13 +77,14 @@ function render(force){
     dock=(isNew(n)?'':feedEnd(n)+sessRow(n)+keysRow())+box(agent?`Message ${threadTitle(n)}`:isNew(n)?newPh(S.ctx):`Reply to ${threadTitle(n)}`,'')}  // B895: no hint line under a chat's box
   if(n&&typeof LIM!=='undefined'&&LIM&&typeof FD!=='undefined'&&FD.n===n)dock=chatLimitDock(LIM.screen,dock);  // B900
   else if(S.view==='talk')h=talkHTML();
-  else h={home:homeHTML,status:statusHTML,plan:planHTML,history:historyHTML,concepts:conceptsHTML,goals:()=>goalsHTML(),tools:toolsHTML,settings:settingsHTML,projects:projectsHTML}[S.view]();
+  else h={home:homeHTML,needs:()=>needsHTML(),review:()=>reviewHTML(),status:statusHTML,plan:planHTML,history:historyHTML,concepts:conceptsHTML,goals:()=>goalsHTML(),tools:toolsHTML,settings:settingsHTML,projects:projectsHTML}[S.view]();
   const ta=document.querySelector('[data-in]'), focused=ta&&document.activeElement===ta, sel=ta?[ta.selectionStart,ta.selectionEnd]:null;
   const main=document.querySelector('.main');  // F115: a chat looks like the terminal
   main.classList.toggle('term',chatOn);main.style.colorScheme=chatOn&&TERM.mode?TERM.mode:'';main.classList.toggle('see',chatShown());pageColor(chatOn);
+  if(typeof needSplit==='function')needSplit();
   if(moved){body._h=null;dockEl._h=null}
   const spot=moved||body._h===h?null:glideSpot(body);
-  const drew=!n&&S.view==='settings'?settingsDraw(body,h):!n&&S.view==='plan'?planDraw(body,h):!n&&S.view==='history'?histDraw(body,h):setHTML(body,h);
+  const drew=!n&&S.view==='settings'?settingsDraw(body,h):!n&&S.view==='plan'?planDraw(body,h):!n&&S.view==='history'?histDraw(body,h):!n&&S.view==='needs'&&S.sheet==='need'&&typeof needBodyHTML==='function'?needBodyHTML(body,h):setHTML(body,h);
   let drewDock=false;
   if(!n&&S.view==='talk'){  // F124: the mic and the box cross-fade: both stay in the dock
     drewDock=setHTML(dockEl,'<div class="talkdock"><div class="talkmic" id="talkmic"></div><div class="talkbox" id="talkbox"></div></div>');
@@ -175,3 +177,45 @@ function termLimit(){
   if(on!==LIM.on){LIM.on=on;render(true)}
 }
 setInterval(termLimit,1000);
+/* F702 (concept K48 B, in place of F692's list and detail): in the Needs you view a tapped card opens in place, on every
+   screen: the card itself shows the item's details (needSheet's markup), a concept's page framed with its pick buttons,
+   and Close folds it back. The need sheet stays closed there (hidden by CSS, .needinline); Home keeps the sheet */
+const needInline=()=>!S.thread&&S.view==='needs';
+const needExpanded=n=>needInline()&&S.sheet==='need'&&S.sheetArg===n.id;
+function needExpandHTML(n){return card(needSheet(),'need needexp',`data-k="need:${esc(n.id)}"`)}
+let needWas='';
+function needSplit(){
+  const app=$('app'), on=needInline(), open=on&&S.sheet==='need'?S.sheetArg:'';
+  app.classList.toggle('needinline',on);app.classList.toggle('needopen',!!open);
+  if(typeof talkSplit==='function'&&typeof chats==='function')talkSplit();  // F695
+  if(open&&open!==needWas)queueMicrotask(()=>{const c=[...document.querySelectorAll('#body .card.needexp')].find(x=>x.dataset.k==='need:'+open);if(c&&c.scrollIntoView)c.scrollIntoView({block:'nearest'})});  // the opened card comes into view
+  needWas=open;
+}
+/* F702: a card opened in place with a field in use is patched around that field (B222a's fieldHTML), as the sheet was */
+function needBodyHTML(el,h){const a=document.activeElement, f=a&&a!==el&&el.contains(a)&&a.dataset&&a.dataset.f;return f?fieldHTML(el,h,f):setHTML(el,h)}
+/* F695: a chat on a wide screen is list and detail too: the chats' list in a column of its own on the left of the main
+   column, the open chat on the right. The main column itself gets narrower, so the session frame (feedPlace, feedRoom)
+   follows it with no change of its own. A phone keeps one column: the width is CSS's (@container), as in needSplit */
+function talkSplitHTML(){
+  const rows=chats().map(s=>`<button class="thread ${S.thread===s.name?'on':''}" data-thread="${esc(s.name)}"><span class="t"><span class="tt">${esc(chatTitle(s))}</span></span></button>`).join('');
+  return `<div class="shead">Chats</div>${rows||'<div class="none">No chats yet</div>'}`;
+}
+function talkSplit(){
+  // F705: off: the sidebar already lists the chats, so a second Chats column only repeated it
+  const app=$('app'), on=false;
+  let el=$('talklist');
+  if(!el){el=document.createElement('nav');el.id='talklist';el.className='talklist';el.setAttribute('aria-label','Chats');document.querySelector('.shell').appendChild(el)}
+  app.classList.toggle('talksplit',on);
+  if(on){const h=talkSplitHTML();if(el._h!==h){el._h=h;el.innerHTML=h}}
+}
+/* F709: the lab chat (agent-runner's own dev tool) through this run page, on Devices; only where the project has it */
+S.lab=false;
+async function loadLab(){try{const j=await (await fetch(tq('lab/here'))).json();S.lab=!!(j&&j.lab);if(S.lab&&S.view==='tools')render()}catch(e){}}
+if(!HOME_PAGE)loadLab();
+const labHTML=()=>S.lab?card(`<div class="row setline"><span class="grow"><b>Lab</b><div class="small">Try changes to this page live and ask for them in a chat.</div></span><a class="btn" href="${esc(tq('lab'))}" target="_blank" rel="noopener">Open</a></div>`,'','data-k="lab"'):'';
+/* B1065: a Needs you card opened in place closes at a click outside it (in the main column), as the sheet did at its
+   scrim; a tap on another card opens that one instead (needOpen) */
+if(typeof document!=='undefined')document.addEventListener('click',e=>{
+  const t=e.target;if(!(S.sheet==='need'&&needInline()&&t&&t.closest)||!t.closest('#body')||t.closest('.card.needexp,[data-needopen],#sheet'))return;
+  closeSheet();
+});

@@ -1,0 +1,8 @@
+  ok   fixed with --next: no card
+  ok   its Landed line
+  ok   not reproduced, nothing left: no card
+  ok   titled with what is left
+  ok   no Fix it on a not-reproduced card
+  ok   no Fix Fix
+  ok   title not repeated
+  FAIL short plain summary: '**Done.** Rendered the report. **What changed** - the card shows a `short` summary - the rest is behind <details> More words about the change. More words about the change. More words about the change. More words about the change. More words about the change. More words about the change. More words about the change. More words about the change. More words about the change. More words about the change. More words about the change. More words about the change. More words about the change. More words about the change. More words about the change. More words about the change. More words about the change. More words about the change. More words about the change. More words about the change. More words about the change. More words about the change. More words about the change. More words about the change. More words about the change. More words about the change. More words about the change. More words about the change. More words about the change. More words about the change.'

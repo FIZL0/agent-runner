@@ -138,7 +138,16 @@ def call(method, path, body=None, cookie='', origin=WEB):
     return r.status, data, r.getheader('Set-Cookie') or ''
 
 
+from agent_runner import passkey as PK  # noqa: E402
+
 try:
+    PK.PASSKEYS_ON = False  # F729a: off, the default
+    check(call('POST', '/passkeys/invite?t=HOMETOKEN', {'name': 'x', 'projects': []})[1].get('path') is None,
+          'off: no invite made')
+    check(call('GET', '/invite/abc')[0] != 200 or 'Make a passkey' not in str(call('GET', '/invite/abc')[1]),
+          'off: no passkey page')
+    eq(call('GET', '/projects?t=HOMETOKEN')[0], 200, 'off: the token address opens Runner Home')
+    PK.PASSKEYS_ON = True
     eq(call('POST', '/passkeys/invite', {'name': 'phone', 'projects': ['alpha']})[0], 403, 'no invite without the key')
     st, got, _ = call('POST', '/passkeys/invite?t=HOMETOKEN', {'name': 'phone', 'projects': ['alpha', 'nope']})
     eq(st, 200, 'the key makes an invite')

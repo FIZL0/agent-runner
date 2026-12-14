@@ -27,8 +27,10 @@ from _trust import asked, trusted_checks
 from agent_runner import config as CF  # noqa: E402
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from agent_runner import web as W  # noqa: E402
 from _web import TODO, fake_repo, get, post, LOGIC_DRIVER, logic_js, in_tmp  # noqa: E402
+from _webpatch import WP  # noqa: E402
 
 
 LOGIN_DRIVER = r"""
@@ -121,7 +123,7 @@ const env = {S: {snap: {needs, controls: JSON.parse(process.argv[4])}, f: {}, sh
   render: () => env.sheetDraw(), outbox: (n, a, o) => { sent.push([n, a]); env.S.snap.needs = env.S.snap.needs.filter(x => x.id !== o.need); env.sheetDraw() }};
 const known = new Proxy(env, {has: () => true, get: (t, k) => k === Symbol.unscopables ? undefined : k in t ? t[k] : k in globalThis ? globalThis[k] : () => ''});
 env.env = env;
-new Function('known', 'env', 'with (known) {' + logic + 'env.E=E_;' + line('const controlOf=') + line('const ctlBusy=') + slice('const actBtns=', 'const actSure=') + slice('function needBtns(', '/* F85: a task') + slice('function conceptQuestionHTML(', '/* F83') + 'env.needOf=needOf;'
+new Function('known', 'env', 'with (known) {' + logic + 'env.E=E_;' + line('const controlOf=') + line('const ctlBusy=') + line('const reviewRows=') + line('const needAt=') + slice('const actBtns=', 'const actSure=') + slice('function needBtns(', '/* F85: a task') + slice('function conceptQuestionHTML(', '/* F83') + 'env.needOf=needOf;' + slice('function md(', '\nconst taskChip=') + line('const taskIds=')
   + line('SHEETS.need=') + line('function openSheet(') + slice('function sheetOpener(', 'function sheetDraw(') + slice('function sheetDraw(', '/* --- F97') + 'env.sheetDraw=sheetDraw;env.card0=needCard;env.closeSheet=closeSheet;'
   + slice("document.addEventListener('click',async e=>{", "document.addEventListener('submit'")
   + slice("document.addEventListener('keydown',e=>{\n", "document.addEventListener('input',") + '}')(known, env);
@@ -156,7 +158,7 @@ const S = env.S, out = {}, ans = (ctl, tid, inSheet) => press('[data-ctl]', {ctl
   handlers.click.forEach(f => f({target: {closest: s => s === '[data-pitchno]' ? {dataset: no, closest: () => true, hasAttribute: () => true} : null}}));
   out.pitch = sent.slice(-2); sent.length -= 2; S.snap.needs = needs.slice(-1);
   press('[data-needopen]', {needopen: 'tool-x'}, false); out.tool = el.h; S.snap.needs = []; env.render(); out.left = S.sheet;
-  console.log(JSON.stringify(out)); process.exit(0);
+  process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));  // exit once the pipe took it all (T44)
 })();
 """
 
@@ -305,12 +307,14 @@ def test_need_popup_f162(tmp: Path) -> None:
     eq(o['fetched'], ['task/B160?t=T', 'why/B160?t=T'], 'which asks for why it waits and the whole task')
     h = o['html']
     parts = ['<h2>Run <code>x</code> &lt;i&gt;</h2><div class="small">Keyboard &lt;b&gt;</div>', 'Check this', '20m', 'On an iPhone', '<ol><li>Tap &lt;script&gt;</li><li>Close it</li></ol>',
-             '<ul><li>No grey &quot;band&quot;</li></ul>', 'src="shot/uploads/a%20b.png?t=T"', 'Its page', 'Why it waits',
+             '<ul><li>No grey &quot;band&quot;</li></ul>', 'src="shot/uploads/a%20b.png?t=T"', 'Why it waits',
              'Full task', 'data-f="askre:B160"', 'class="btn pri" data-ctl="need_yes" data-tid="B160">Yes<', 'class="btn" data-ctl="need_no" data-tid="B160">No<', '>Later<', '>Open ']
     at = [h.find(x) for x in parts]
     check(-1 not in at and at == sorted(at), 'the popup, in order', list(zip(parts, at)))
+    check('Its page' not in h and h.count('>Open ') == 1, 'F708: one Open for its page, no Its page link', h)
+    check('Its page' not in card and card.count('>Open ') <= 1, 'F708: the card has one Open at most, no Its page link', card)
     check('<script>' not in h and '<img onerror' not in h and '&quot;&gt;&lt;img onerror=1&gt;' in h, 'all of it escaped', h)
-    check('<p>| files: &lt;a&gt;</p><p>BLOCKED: CONFIRM</p>' in o['text'] and '<pre' not in o['text'], 'the task text in paragraphs', o['text'])
+    check('<p>A task | files: &lt;a&gt;<br>BLOCKED: CONFIRM</p>' in o['text'] and '<pre' not in o['text'], 'the task text in paragraphs', o['text'])
     check('data-shotclose' in o['big'] and 'What to do' not in o['big'] and 'data-ctl="need_yes"' in o['big'], 'a picture opens in it, the answers stay', o['big'])
     eq((o['esc1'], o['esc2']), (['need', -1], ''), 'Esc closes the picture, then the popup')
     eq(o['buttons'], ['', 1], 'a button of the card answers and opens nothing')
@@ -332,10 +336,10 @@ def test_need_popup_f162(tmp: Path) -> None:
                    ['run_control', {'key': 'need_no', 'tid': 'B160', 'text': 'No', 'note': 'still grey'}],
                    ['toast', 'Write your reply first'], ['answer', {'tid': 'D7', 'text': '8770'}]],
        "what is sent: the reply box's words go with the answer")
-    want = 'class="btn pri" data-ctl="need_answer1" data-tid="D8">Full (recommended)</button><button class="btn" data-ctl="need_answer2" data-tid="D8">No &lt;change&gt;</button>'
+    want = 'class="btn pri" data-ctl="need_answer1" data-tid="D8">Full</button><button class="btn" data-ctl="need_answer2" data-tid="D8">No &lt;change&gt;</button>'
     check(want in o['opts'] and want in o['optsCard'] and 'data-reply="D8"' in o['opts'], "F181c: a DECIDE's options are buttons, the recommended marked, Reply stays", o['opts'])
     eq(o['opt'], [['run_control', {'key': 'need_answer1', 'tid': 'D8', 'text': 'Full', 'note': 'dark too'}]], 'one sends the bare name and the note')
-    want = 'class="btn pri" data-ctl="need_answer1" data-tid="D9">Go with the recommended picks</button><button class="btn" data-ctl="need_answer2" data-tid="D9">Tabs (recommended)</button>'
+    want = 'class="btn pri" data-ctl="need_answer1" data-tid="D9">Go with the recommended picks</button><button class="btn" data-ctl="need_answer2" data-tid="D9">Tabs</button>'
     check(want in o['sheet'] and want in o['sheetCard'] and 'data-reply="D9"' in o['sheet'], "F181b: a pick sheet's easy answers are buttons", o['sheet'])
     eq(o['go'], [['run_control', {'key': 'need_answer1', 'tid': 'D9', 'text': 'Go with the recommended picks'}]], 'a press opens no chat')
     check('>Approve<' in o['pitchHtml'] and 'need_answer2' not in o['pitchHtml'] and '>Chat<' in o['pitchHtml'], 'a pitch draws Approve alone', o['pitchHtml'])
@@ -367,7 +371,7 @@ GIVE_DRIVER = NEED_DRIVER.split("  out.card = env.card0")[0].replace("  + slice(
   out.posts = posts; out.acts = sent;
   S.snap.needs = needs; nodes[1].value = 'x'; press('[data-needopen]', {needopen: 'F399'}, false);
   type('give:F399:link', 'kept'); type('givesec:F399:tok', 'hunter2'); env.closeSheet(); out.closed = [{...S.f}, nodes[1].value];
-  console.log(JSON.stringify(out)); process.exit(0);
+  process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));  // exit once the pipe took it all (T44)
 })();
 """
 
@@ -518,7 +522,7 @@ def test_need_note_f162(tmp: Path) -> None:
     P.block('F1', 'CONFIRM: check the board loads', todo=S.C.todo)
     P.block('B2', 'DECIDE: ship it, yes or no?', todo=S.C.todo)
     ran = []
-    with mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, ''))[1]]):
+    with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, ''))[1]]):
         U.act('answer', tid='F1', text='Yes', button=True, note='on  wifi')
         U.act('answer', tid='F1', text='No', button=True, note='still grey')
         U.act('answer', tid='F1', text='No', button=True, note=' ')
@@ -533,8 +537,8 @@ def test_pitch_note_f162a(tmp: Path) -> None:
     fake_repo(tmp)
     ran, sent, code, ok = [], [], [0], [True]
     send = lambda t: (sent.append(t), {'ok': ok[0], 'code': 0, 'out': 'no session', 'argv': []})[1]  # noqa: E731
-    with mock.patch.object(U, 'need_label', lambda tid: 'PITCH'), mock.patch.object(U, 'SEND', [send]), \
-            mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (code[0], 'pushed'))[1]]):
+    with mock.patch.object(U, 'need_label', lambda tid: 'PITCH'), mock.patch.object(UA, 'SEND', [send]), \
+            mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (code[0], 'pushed'))[1]]):
         r = U.act('answer', tid='pitch1', text='Approve', button=True, note='- watch  the menu')
         U.act('answer', tid='pitch1', text='Not F1: drop', button=True, note='too slow')
         U.act('pitch_no', pid='pitch1', how='reopen', tid='F1', confirm=True, why='too  slow')
@@ -649,7 +653,7 @@ def test_home_switcher_f134(tmp: Path) -> None:
     eq([(a['key'], a['id'], a['what']) for a in got[19]], [('a', 'K1', 'Pick one'), ('z', 'F2', 'Check - it')], 'what needs you, over all projects')
     eq(got[20], {'queue': [1]}, 'the snapshot kept for the next visit holds no token and nothing of one run or version')
     eq(got[21], '/', "Home's page at /p/KEY/ (a project that is off) knows where Home is")
-    eq((got[22], got[23]['link']), ({'v': 'home', 't': '', 'link': True, 'need': 'F162a2'}, False), 'a link to an item of Needs you')
+    eq((got[22], got[23]['link']), ({'v': 'needs', 't': '', 'link': True, 'need': 'F162a2'}, False), 'a link to an item of Needs you (F689: on the Needs you view)')
 
 
 SWITCH_DRIVER = r"""
@@ -788,13 +792,13 @@ def test_project_name_b153(tmp: Path) -> None:
           'the top-left is the project name (brand), not agent-runner')
     check('class="logo">ar<' not in run_page and "'agent-runner')}</div>" not in run_page,
           'no ar logo, no agent-runner lead label')
-    with mock.patch.object(W, 'home_port', lambda: 0):
+    with WP(W, 'home_port', lambda: 0):
         eq(W.home_address(), {}, 'Home not installed: no Home link')
     cfg = tmp / 'cfg'
     cfg.mkdir()
     (cfg / 'home.token').write_text('HT\n')
     from agent_runner import home as HM
-    with mock.patch.object(W, 'home_port', lambda: 8770), mock.patch.object(HM, 'config_dir', lambda: cfg):
+    with WP(W, 'home_port', lambda: 8770), mock.patch.object(HM, 'config_dir', lambda: cfg):
         eq(W.home_address(), {'port': 8770, 't': 'HT'}, "Home's port and token for the link")
         eq(W.with_extras({})['home'], {'port': 8770, 't': 'HT'}, 'in the run page snapshot')
     if not shutil.which('node'):
@@ -821,11 +825,13 @@ const S = {ob: [], atts: {}, f: {}, view: 'home', thread: null, snap: null};
 const no = () => '', env = {S, I: {}, DK: {}, LOGO: no, greeting: no, keysLine: no, ttydLine: no, needsSec: () => '[needs]', dictWhy: no, micWhy: no,
   shownSession: no, busy: no, sessWorks: no, modelOf: no, keysShown: no, enterHint: no, boxKey: () => 'home', obCards: f => S.ob.filter(f).map(x => `[ob ${x.ctl}]`).join('')};
 const names = ['const esc=', 'const card=', 'const controlOf=', 'const ctlBusy=', 'const CTL_ICON=', 'const chatPins=', 'const chats=', 'const chatTitle=', 'const slots=', 'const working_=', 'const homeSums='];
-const src = logic + names.map(line).join('') + ['box', 'homeHTML', 'homeStart', 'homeChips', 'homeStatus', 'homePlan'].map(f => grab(`function ${f}(`)).join('');
-const at = new Function('env', 'with(env){' + src.replace(/^const /gm, 'var ') + '; return {home: homeHTML, box: () => box("x")}}')(env);
-const out = JSON.parse(require('fs').readFileSync(0, 'utf8')).map(([snap, ob]) => { S.snap = snap; S.ob = ob || []; return at.home() });
+const src = logic + names.map(line).join('') + ['box', 'homeHTML', 'needsHTML', 'homeStart', 'homeChips', 'homeStatus', 'homePlan'].map(f => grab(`function ${f}(`)).join('');
+const at = new Function('env', 'with(env){' + src.replace(/^const /gm, 'var ') + '; return {home: homeHTML, needs: needsHTML, box: () => box("x")}}')(env);
+const cases = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const out = cases.map(([snap, ob]) => { S.snap = snap; S.ob = ob || []; return at.home() });
+S.snap = cases[0][0]; S.ob = []; const need = at.needs();
 const boxes = [['home', null], ['home', 'c1'], ['home', '+new']].map(([v, t]) => { S.view = v; S.thread = t; return at.box() });
-console.log(JSON.stringify([out, boxes]));
+console.log(JSON.stringify([out, boxes, need]));
 """
 
 
@@ -853,19 +859,22 @@ def test_home_f426a(tmp: Path) -> None:
     check(r.returncode == 0, 'node draws Home', r.stderr[-1500:])
     if r.returncode:
         return
-    (up, pa, dn, free, sent), boxes = json.loads(r.stdout)
+    (up, pa, dn, free, sent), boxes, need = json.loads(r.stdout)
     at = [up.find(x) for x in ('btn acc talkbig" data-view="talk"', 'data-form', 'Last chat', 'Add a task', 'data-ctl="pause"',
-                               'Since my last look', '[needs]', 'data-view="status"', 'data-view="plan"')]
-    check(all(i >= 0 for i in at) and at == sorted(at), 'Talk, the box, the shortcuts, Needs you, Status, Plan', at)
-    eq(up.count('btn acc'), 1, 'Talk is the one accent button')
+                               'What changed', '[needs]', 'data-view="status"', 'data-view="plan"')]
+    check(all(i >= 0 for i in at) and at == sorted(at), 'F689: Home as before F669: Talk, the box, the shortcuts, Needs you, Running now, Up next', at)
+    eq(up.count('btn acc'), 1, 'F689: Talk is the one accent button')
+    na = [need.find(x) for x in ('[needs]', 'data-view="status"', 'data-view="plan"')]
+    check(all(i >= 0 for i in na) and na == sorted(na) and 'talkbig' not in need and 'data-form' not in need,
+          'F689: Needs you keeps its own view: the list, then Running now and Up next; no Talk button, no box', need)
     check('data-thread="c3"' in up and up.count('data-thread=') == 1, 'Last chat is the newest, not the pinned or one with nothing said yet; no agent cards', up)
-    for gone in ('What needs me', 'New concept', 'Working now', 'Up next', 'New release', 'data-k="task:'):
+    for gone in ('What needs me', 'New concept', 'Working now', 'class="sec">Up next', 'New release', 'data-k="task:'):
         check(gone not in up, f'no {gone}')
     words = lambda h: re.findall(r'class="grow ell">([^<]*)<', h)  # noqa: E731
-    eq(words(up), ['2 working, 1 merging', '2 left, next release waits for 2'], 'parked tasks and the release are not counted')
+    eq(words(up), ['2 working, 1 finishing up', '2 left, next release waits for 2'], 'parked tasks and the release are not counted')
     eq(words(pa), ['Paused · No agent is working', 'The queue is empty'], 'paused, and nothing left')
     eq(words(dn), ['No run is up', '2 left'], 'no run; with releases off nothing is said of them')
-    eq(words(free), ['2 working, 1 merging', 'The queue is empty, release next'], 'a release with nothing before it')
+    eq(words(free), ['2 working, 1 finishing up', 'The queue is empty, release next'], 'a release with nothing before it')
     check('data-ctl="go_on"' in pa and 'data-ctl="pause"' not in pa and 'Last chat' not in pa, 'Go on while paused; no Last chat with no chat', pa)
     check('data-ctl=' not in dn, 'no run: neither Pause nor Go on', dn)
     check('[ob pause:]' in sent and '[ob stop:]' not in sent and 'chip busy' in sent, 'a Pause being sent shows on Home', sent)
@@ -879,7 +888,7 @@ def test_status_view_f124(tmp: Path) -> None:
     page = W.page_html().decode()
     body = page.split('function statusHTML(){', 1)[1].split('\n}\n', 1)[0]
     check('needsSec' not in body, 'C50: Status has no Needs you section')
-    check('needsSec()' in page.split('function homeHTML(){', 1)[1].split('\n}\n', 1)[0], 'C50: Home still has it')
+    check('needsSec(' in page.split('function homeHTML(){', 1)[1].split('\n}\n', 1)[0], 'C50: Home still has it')
     for gone in ('agentsHTML', 'activityHTML', "['agents','Agents']", "['activity','Activity']"):
         check(gone not in page, f'no {gone}: one Status view')
     for part in ('data-sheet="run"', 'id="sheet"', 'role="dialog"', 'data-k="pill"', 'cardControls(S.snap)',
@@ -920,8 +929,8 @@ def test_status_view_f124(tmp: Path) -> None:
                     ['swipeOpens', -60, 0, 280, True], ['atEnd', {'scrollHeight': 500, 'scrollTop': 400, 'clientHeight': 100}],
                     ['atEnd', {'scrollHeight': 500, 'scrollTop': 300, 'clientHeight': 100}],
                     ['controlGroups', winup]])
-    eq(got[:3], ['plan', 'plan', 'plan'], 'the old views land on Work (F476)')
-    eq(got[3:5], [{'text': 'Caps forced', 'cls': 'warn'}, {'text': 'Not up', 'cls': ''}], "the pill's words")
+    eq(got[:3], ['status', 'status', 'plan'], 'the old views land on Running now (F669)')
+    eq(got[3:5], [{'text': 'Running past usage limit', 'cls': 'warn'}, {'text': 'Not up', 'cls': ''}], "the pill's words (F669: plainer)")
     eq(got[5], ['slot_remove', 'slot_add', 'pause', 'stop', 'stop_now'], "the card's everyday buttons")
     eq(got[6], ['slot_remove', 'slot_add', 'go_on', 'stop_undo', 'stop_now'], 'paused and stopping: what undoes it')
     eq(got[7], ['start'], 'no run: Start the run')
@@ -946,9 +955,10 @@ const on = {}, els = {}, S = {}, PD = {}, HB = '', render = () => {}, atAll = ()
 let DR = null, noClick = false, inside = ['#body'], refreshes = 0, reduced = false, wide = false, ran = [];
 const calm = () => reduced, TOUCH = () => false, shiftOf = () => ({m41: 0, m42: 0}), dragEnd = () => { DR = null }, closeSheet = () => { S.sheet = '' };
 let said = [];
+const requestAnimationFrame = f => f();  // B1013: the reload waits for the spinner to be drawn
 const TK = {}, DK = {}, devTyped = () => false, keepTyped = () => true, toast = t => said.push(t), location = {reload() { refreshes++ }};
 const elem = () => ({style: {}, offsetWidth: 280, scrollTop: 0, set: new Set(), setAttribute(k, v) { this[k] = v }, append() {},
-  classList: {add() {}, remove() {}, toggle() {}}, firstElementChild: {style: {}}, lastElementChild: {textContent: ''},
+  classList: {add() {}, remove() {}, toggle() {}}, firstElementChild: {style: {setProperty() {}}}, lastElementChild: {textContent: ''},
   animate(f) { ran.push(f); return {cancel() {}} }, getBoundingClientRect: () => ({left: 0, top: 50, width: 400})});
 const $ = k => els[k] = els[k] || elem();
 const document = {body: {append() {}}, querySelector: () => ({offsetParent: wide ? null : {}}),
@@ -988,7 +998,7 @@ const out = {
   drawerSwipe: touch([[20, 0], [220, 90]]), drawerClose: touch([[-20, 0], [-220, 90]], {inside: ['#side'], drawer: true}), sheetSwipe: touch([[0, 20], [0, 120]], {sheet: 'run', inside: ['#sheet']}),
 };
 out.logic = [PULL_AT, pullAt(0), pullAt(-20), pullAt(70) < 70 && pullAt(200) > pullAt(70)];
-console.log(JSON.stringify(out));process.exit(0)`);
+process.stdout.write(JSON.stringify(out) + '\\n', () => process.exit(0))`);
 """
 
 
@@ -1434,7 +1444,7 @@ SHEET_FRAME_DRIVER = NEED_DRIVER.split('(async () => {')[0].replace(
     "slice('function conceptQuestionHTML(', '/* F83')", "slice('function conceptQuestionHTML(', '/* F83') + slice('function conceptFrame(', '\\nfunction ') + slice('function conceptNeedCard(', 'function conceptCard(') + 'env.conceptNeedCard=conceptNeedCard;'") + r"""
 for (const n of needs) { press('[data-needopen]', {needopen: n.id}, false); out[n.id] = el.h }
 out.needCard = env.card0(needs[0], 0); out.conceptCard = env.conceptNeedCard({id: needs[0].id}); out.sheets = Object.keys(env.SHEETS);
-console.log(JSON.stringify(out)); process.exit(0);
+process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));
 """
 
 
@@ -1458,11 +1468,247 @@ def test_sheet_frame_b955(tmp: Path) -> None:
     h = o['K5']
     check('<iframe src="concept/K5' in h and 'cframe strip' in h and 'data-framepage="K5"' in h, 'the sheet frames the page as a strip with a maximize button', h[:1500])
     check('Its page' not in h, 'and no Its page link', h[:1500])
-    check('Its page' in o['D6'] and '<iframe' not in o['D6'], 'an item with no copy keeps the link', o['D6'][:1500])
+    check('Its page' not in o['D6'] and o['D6'].count('>Open ') == 1 and 'href="https://example.com/d6"' in o['D6'] and '<iframe' not in o['D6'],
+          'F708: an item with no copy has one Open for its page, no Its page link', o['D6'][:1500])
     tap = '<button class="asktap" data-needopen="K5"'
     check(tap in o['needCard'] and tap in o['conceptCard'], 'Needs you and Concepts cards open the same sheet', o['conceptCard'][:600])
     check(not [k for k in o['sheets'] if 'concept' in k.lower()], 'no second concept sheet builder', o['sheets'])
 
 
+F698_DRIVER = r"""
+const page = require('fs').readFileSync(process.argv[2], 'utf8').replace(/\r\n/g, '\n');
+const cut = (a, b) => page.slice(page.indexOf(a), page.indexOf(b, page.indexOf(a)));
+const kept = {}, store = {get: k => kept[k], set: (k, v) => { kept[k] = v }}, timers = [], acts = [], clicks = [];
+const document = {addEventListener: (n, f) => clicks.push(f)}, setTimeout = (f, ms) => { timers.push(f); return timers.length }, clearTimeout = i => { if (i) timers[i - 1] = () => {} };
+const H = {projects: [], tab: '', alerts: []}, S = {snap: {status: []}, hob: []}, EX = {}, I = {alert: '!'};
+let HKEY = 'a', HB = '/', T = '', HOME_PAGE = true;
+const esc = s => String(s), render = () => {}, QUESTION_HOLD = 5000, homeErr = () => '', emptyCard = s => s, exampleOffer = () => '';
+const card = (h, c, a) => `<div class="card ${c}" ${a}>${h}</div>`, projectLink = (b, k) => '/p/' + k + '/', atAll = () => true;
+const homeNeeds = () => H.projects.reduce((n, p) => n + (p.needs || 0), 0), projectCard = p => `[card ${p.key}]`, projectsNow = () => H.projects;
+const projectOf = k => H.projects.find(p => p.key === k);
+const homeAct = (k, n, a, say) => acts.push([k, n, a]), agoWords = at => 'now', usageOf = () => '';
+eval([cut('const PGROUPS=', 'function projectNow'), cut('function projectAsks', '/* the words under'),
+  cut('function landedLine', '\n'), cut('/* --- F687', '/* a project with no run up, on its own')].join('\n').replace(/^const /gm, 'var '));
+const press = ds => { const el = {dataset: ds}; for (const f of clicks) f({target: {closest: () => el}, stopImmediatePropagation() {}}) };
+H.projects = [
+  {key: 'a', name: 'Alpha', state: 'running', running: ['F1'], needs: 1, asks: ['F1 - Which look?'], options: {F1: [{name: 'Full', rec: true}, {name: 'Small', rec: false}]}},
+  {key: 'b', name: 'Beta', state: 'idle', needs: 0, stuck: 'Idle with 2 tasks queued'},
+  {key: 'c', name: 'Gamma', state: 'off', needs: 1, asks: ['F7 - Say what?']}];
+const out = {};
+out.first = projectsHTML();
+press({papick: '1', pakey: 'a', paid: 'F1'}); out.held = projectsHTML(); out.early = acts.length;
+press({paundo: 'a'}); for (const f of timers) f(); out.undone = acts.length;
+press({papick: '0', pakey: 'a', paid: 'F1'}); for (const f of timers) f(); out.sent = acts.splice(0);
+press({prestart: 'b'}); out.restart = acts.splice(0);
+console.log(JSON.stringify(out));
+"""
+
+
+def test_all_projects_answer_stuck_f698(tmp: Path) -> None:
+    """F698: All projects: the newest question's options answered in place (held with Undo), and a stuck run on its
+    own card at the top with Restart."""
+    if not shutil.which('node'):
+        print('  (no node here: the All projects F698 test is skipped)')
+        return
+    (tmp / 'page.html').write_bytes(W.page_html())
+    (tmp / 'd.js').write_text(F698_DRIVER, encoding='utf-8')
+    r = subprocess.run(['node', str(tmp / 'd.js'), str(tmp / 'page.html')], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    check(r.returncode == 0, 'node runs the page script', r.stderr[-1500:])
+    if r.returncode:
+        return
+    o = json.loads(r.stdout)
+    f = o['first']
+    at = [f.find(x) for x in ('data-k="stuck:b"', 'data-k="allbar"', 'data-k="pneed:a"')]
+    check(all(i >= 0 for i in at) and at == sorted(at), 'the stuck run first, above the bar and Needs you', at)
+    check('Idle with 2 tasks queued' in f and 'data-prestart="b"' in f and '>Restart<' in f, 'its card says why, with Restart', f)
+    a = f.split('data-k="pneed:a"')[1].split('data-k="pneed:')[0]
+    check('data-papick="0"' in a and 'pri" data-papick="0"' in a and '>Full<' in a and '(recommended)' not in a and '>Small<' in a and '>Open<' in a, 'the options as buttons, Open beside them', a)
+    c = f.split('data-k="pneed:c"')[1]
+    check('data-papick' not in c and '>Answer<' in c, 'a question with no options keeps Answer', c)
+    check('Answering “Small”' in o['held'] and 'data-paundo="a"' in o['held'] and o['early'] == 0, 'a picked option waits with Undo', o['held'])
+    eq(o['undone'], 0, 'Undo sends nothing')
+    eq(o['sent'], [['a', 'answer', 'F1 Full']], 'then it answers its project in place')
+    eq(o['restart'], [['b', 'restart', '']], 'Restart restarts that run')
+F699_DRIVER = F698_DRIVER.split('H.projects = [')[0].replace(
+    "I = {alert: '!'}", "I = {alert: '!', chev: '>', pin: 'P'}").replace(
+    "const projectOf", "const posts = [], homePost = (p, b) => { posts.push([p, b]); return Promise.resolve({ok: true}) }, toast = () => {};\n"
+    "const foldIn = (k, h) => h, meterHTML = m => `<div class=\"meter\">${m.name} ${m.pct}</div>`;\nconst projectOf") + r"""
+H.usage = {pct: 91, resets: 'R'}; H.pauseAt = 90; H.pauseAll = false; H.pinned = ['c'];
+H.projects = [
+  {key: 'a', name: 'Alpha', state: 'running', today: {landed: [{id: 'F1', title: 'One'}], failed: [{id: 'F2', title: 'Two', why: 'x'}]}},
+  {key: 'c', name: 'Gamma', state: 'off'},
+  {key: 'd', name: 'Delta', state: 'off'},
+  {key: 'e', name: 'Eps', state: 'off', needs: 1, asks: ['F7 - Say?']}];
+const out = {};
+out.first = projectsHTML();
+press({ptoday: ''}); out.today = projectsHTML();
+press({pothers: ''}); out.others = projectsHTML();
+press({ppin: 'd'}); out.pinned = H.pinned.slice();
+for (const f of clicks) f({target: {checked: true, matches: () => true}, stopImmediatePropagation() {}});
+out.posts = posts; out.pauseAll = H.pauseAll;
+H.projects = [{key: 'c', name: 'Gamma', state: 'off'}]; H.usage = null; out.none = projectsHTML();
+console.log(JSON.stringify(out));
+"""
+
+
+def test_all_projects_extras_f699(tmp: Path) -> None:
+    """F699: All projects: the week's usage with Pause all at 90%, pins on top, quiet projects under Others, and
+    'Landed N today · M failed' opening the list."""
+    if not shutil.which('node'):
+        print('  (no node here: the All projects F699 test is skipped)')
+        return
+    (tmp / 'page.html').write_bytes(W.page_html())
+    (tmp / 'd.js').write_text(F699_DRIVER, encoding='utf-8')
+    r = subprocess.run(['node', str(tmp / 'd.js'), str(tmp / 'page.html')], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    check(r.returncode == 0, 'node runs the page script', r.stderr[-1500:])
+    if r.returncode:
+        return
+    o = json.loads(r.stdout)
+    f = o['first']
+    check('Week 91' in f and 'data-pauseat' in f and 'Pause all at 90%' in f, 'the week as one meter with its switch', f)
+    check('Landed 1 today' in f and '1 failed' in f and 'One' not in f, 'one line: landed and failed today, folded', f)
+    check('Failed</span> · Two' in o['today'] and 'One' in o['today'] and o['today'].find('Two') < o['today'].find('One'), 'it opens the list, failed first', o['today'])
+    check(f.find('Pinned') < f.find('[card c]') < f.find('[card a]'), 'a pinned project on top', f)
+    check('Others · 1' in f and '[card d]' not in f and '[card e]' in f, 'a quiet project folds under Others; one with a question does not', f)
+    check('[card d]' in o['others'], 'Others opens', o['others'])
+    eq(o['pinned'], ['c', 'd'], 'the pin button pins')
+    eq(o['posts'], [['pin', {'project': 'd', 'on': True}], ['pause-at', {'on': True}]], 'both are saved on Home')
+    check(o['pauseAll'], 'the switch is on at once', o)
+    check('data-k="allbar"' not in o['none'], 'no run up and no usage read: no bar', o['none'])
+
+
+F700_DRIVER = F699_DRIVER.split('H.usage = {pct')[0] + r"""
+H.pinned = []; H.snoozed = {b: Date.now() / 1000 + 3600};
+H.projects = [
+  {key: 'a', name: 'Alpha', state: 'running', needs: 1, asks: ['F1 - Say?'], release: 'V3'},
+  {key: 'b', name: 'Beta', state: 'off', needs: 2, asks: ['F2 - Pick?', 'F3 - Why?']},
+  {key: 'c', name: 'Gamma', state: 'off', release: 'V9'}];
+const out = {};
+out.first = projectsHTML();
+out.rel = [releaseLine(H.projects[0]), releaseBtn(H.projects[0]), releaseBtn(H.projects[2]), releaseLine(H.projects[1])];
+press({psnooze: 'a'}); out.snoozed = projectsHTML();
+press({pwake: 'b'}); out.woke = projectsHTML();
+press({ptask: ''}); out.form = projectsHTML();
+H.taskKey = 'c'; H.taskKind = 'B'; H.taskText = '  Fix the thing ';
+press({ptaskgo: ''}); out.acts = acts.splice(0); out.closed = projectsHTML();
+out.posts = posts;
+console.log(JSON.stringify(out));
+"""
+
+
+def test_all_projects_extras_f700(tmp: Path) -> None:
+    """F700: All projects: '+ Task' with a project picker, 'Release ready' with its button, a project's Needs you
+    snoozed for a day."""
+    if not shutil.which('node'):
+        print('  (no node here: the All projects F700 test is skipped)')
+        return
+    (tmp / 'page.html').write_bytes(W.page_html())
+    (tmp / 'd.js').write_text(F700_DRIVER, encoding='utf-8')
+    r = subprocess.run(['node', str(tmp / 'd.js'), str(tmp / 'page.html')], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    check(r.returncode == 0, 'node runs the page script', r.stderr[-1500:])
+    if r.returncode:
+        return
+    o = json.loads(r.stdout)
+    f = o['first']
+    check('data-k="pneed:a"' in f and 'data-k="pneed:b"' not in f, 'a snoozed project leaves Needs you', f)
+    check('Needs you · <span data-k="n:sec" data-roll data-v="1">' in f, 'its count leaves the total', f)
+    check('data-pwake="b"' in f and 'Beta · 2 waiting, snoozed until tomorrow' in f, 'it says so, with Wake', f)
+    check('data-psnooze="a"' in f.split('data-k="pneed:a"')[1], "a project's card has Snooze", f)
+    rl, rb, rc, rn = o['rel']
+    check('Release ready' in rl and 'V3' in rl and rn == '', "'Release ready' on a card with a ready release only", o['rel'])
+    check(rb == '' and 'data-pact="start"' in rc and '>Release<' in rc, 'its button starts a run that is off; a run going needs none', o['rel'])
+    check('data-pneed:a' not in o['snoozed'] and 'data-k="pneed:a"' not in o['snoozed'] and 'data-pwake="a"' in o['snoozed'], 'Snooze takes it off at once', o['snoozed'])
+    check('data-k="pneed:b"' in o['woke'], 'Wake brings it back', o['woke'])
+    check('data-ptaskf="key"' in o['form'] and '>Gamma<' in o['form'] and '>Bug<' in o['form'], '+ Task opens a form with a project picker', o['form'])
+    eq(o['acts'], [['c', 'task', 'B Fix the thing']], "Add adds the task to the picked project")
+    check('data-ptaskf' not in o['closed'], 'and the form shuts', o['closed'])
+    eq(o['posts'], [['snooze', {'project': 'a', 'on': True}], ['snooze', {'project': 'b', 'on': False}]], 'snoozes are saved on Home')
+
+
+F708_DRIVER = r"""
+const page = require('fs').readFileSync(process.argv[2], 'utf8').replace(/\r\n/g, '\n');
+const cut = (a, b) => page.slice(page.indexOf(a), page.indexOf(b, page.indexOf(a)));
+const sent = [], opened = [], S = {snap: {needs: [
+  {id: 'F1', label: 'DECIDE', chat_off: 7}, {id: 'F2', label: 'DECIDE', chat: 3, chat_off: 4}, {id: 'F3', label: 'DECIDE'}]}};
+const outbox = (n, a, o) => sent.push([n, a, o.res]), shotEnd = () => {}, askLoad = () => {}, conceptOpened = () => {};
+const openSheet = (k, id) => opened.push(id);
+eval([cut('const needOf=', '\n'), cut('/* F708: opening', 'askLoad(id)')].join('\n').replace(/^const /gm, 'var ') + '}');
+for (const id of ['F1', 'F2', 'F3', 'F1']) needOpen(id);
+Date.now = () => 1e15; needOpen('F1');
+console.log(JSON.stringify({sent, opened}));
+"""
+
+
+def test_need_open_resumes_chat_f708(tmp: Path) -> None:
+    """F708: opening a Needs you item whose chat is suspended resumes that chat, once; one with an open chat, or none,
+    sends nothing."""
+    if not shutil.which('node'):
+        print('  (no node here: the F708 resume test is skipped)')
+        return
+    (tmp / 'page.html').write_bytes(W.page_html())
+    (tmp / 'd.js').write_text(F708_DRIVER, encoding='utf-8')
+    r = subprocess.run(['node', str(tmp / 'd.js'), str(tmp / 'page.html')], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    check(r.returncode == 0, 'node runs the page script', r.stderr[-1500:])
+    if r.returncode:
+        return
+    o = json.loads(r.stdout)
+    eq(o['opened'], ['F1', 'F2', 'F3', 'F1', 'F1'], 'every item opens')
+    eq(o['sent'], [['resume_chat', {'chat': 'c7'}, 'c7']] * 2, 'its suspended chat resumes, once a minute at most; an open chat or none: nothing')
+    got = U.suspended_chats({'F1', 'F2'}, numbers=lambda: [1, 2, 3, 4], live=lambda n: n == 3, sid_of=lambda n: f's{n}',
+                             facts=lambda sid: {'closed': sid == 's4'}, about=lambda n, sid, f: {'F1', 'F2'} if n != 1 else {'F1'},
+                             resumable=lambda sid: sid != 's2')
+    eq(got, {'F1': 1}, 'a suspended chat is named: not a live one, one the person closed, nor one with nothing to resume')
+    eq(U.suspended_chats(set()), {}, 'no items: nothing read')
+    from agent_runner import control as K, control_held as CH, control_settled as CS, slots as SL
+    check(all(callable(f) for f in (CH.numbers, K.control_live, K.control_kept_sid, CS.facts, CS.about, SL.transcript)),
+          'what suspended_chats reads is there (its errors are swallowed)')
+
+
+def test_plain_link_no_options_page_b1041(tmp: Path) -> None:
+    """B1041: a DECIDE whose link is a plain web link (a GitHub URL) gets no options-page button on its question card:
+    only a published options page (claude.ai artifact, the run's /concept/ page, or one with a local copy) does."""
+    from agent_runner import chat_question as CQ
+    gh = 'https://github.com/x/opentennis/pull/3'
+    a = CQ.ask_of(f'DECIDE: Merge the pull request? [Yes / No] {gh}', 'u1')
+    check('page' not in a and 'frame' not in a, 'a github.com link is no options page', a)
+    check(a.get('link') == gh, 'the plain link stays a plain link on the card', a)
+    with mock.patch.object(U.need_detail, 'task_lines', lambda: {}):
+        rows, _ = U.needs_rows([('DECIDE', 'F8', '', f'Merge it? [Yes / No] {gh}', gh, 'Merge', False)], dt.datetime.now())
+    check(not rows[0].get('frame') and not rows[0].get('page') and not rows[0].get('link'),
+          'its Needs you item has no options page either: its url is a plain Open', rows[0])
+    b = CQ.ask_of('DECIDE: Which mode? [A / B] https://claude.ai/public/artifacts/abc', 'u2')
+    eq(b.get('page'), 'https://claude.ai/public/artifacts/abc', 'a published page keeps its options page')
+    check(U.options_page('https://claude.ai/public/artifacts/abc') and U.options_page('http://h:1/concept/K3')
+          and not U.options_page(gh) and not U.options_page(''), 'options_page tells the two apart')
+    if not shutil.which('node'):
+        print('  (no node here: the card render is skipped)')
+        return
+    (tmp / 'd.js').write_text(B1041_DRIVER, encoding='utf-8')
+    r = subprocess.run(['node', str(tmp / 'd.js'), str(W.PAGE), json.dumps([a, b])], capture_output=True, text=True, timeout=60)
+    check(r.returncode == 0, 'node draws the question cards', r.stderr[-1500:])
+    if r.returncode:
+        return
+    plain, page = json.loads(r.stdout)
+    check('options page' not in plain and f'href="{gh}"' in plain and 'Open the link' in plain,
+          'the github.com link card: a plain link, no options-page button', plain)
+    check('Open the options page' in page, 'a published page still gets its options-page button', page)
+
+
+B1041_DRIVER = r'''
+const text = require('fs').readFileSync(process.argv[2], 'utf8');
+const cut = (a, b) => text.slice(text.indexOf(a), text.indexOf(b, text.indexOf(a)));
+var S = {snap: {needs: []}}, I = {ext: ''}, esc = s => String(s), tq = p => p, conceptFrame = () => '';
+eval((cut('function conceptQuestionHTML(', '/* F83') + cut('const questionOptionsHTML=', '/* B957') + cut('function questionConceptItem(', '\n}') + '\n}').replace(/^const /gm, 'var '));
+console.log(JSON.stringify(JSON.parse(process.argv[3]).map(x => questionOptionsHTML(x, ''))));
+'''
+
+
+def test_step_cmd_wraps_f796(tmp: Path) -> None:
+    """F796: a step's command pre wraps (pre-wrap, break anywhere) so a long command shows whole on a phone."""
+    src = (Path(__file__).resolve().parent.parent / 'agent_runner/page/010-plan.logic.js').read_text()
+    i = src.find('data-stepcmd=')
+    check(i > 0 and 'white-space:pre-wrap;overflow-wrap:anywhere' in src[i:i + 120], 'the step pre wraps its command', src[i:i + 120])
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_sheet_frame_b955), in_tmp(test_answered_leaves_tray_b956), in_tmp(test_concept_question_frame_b957), in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569), in_tmp(test_concept_option_rows_f605)]))
+    raise SystemExit(report([in_tmp(test_sheet_frame_b955), in_tmp(test_answered_leaves_tray_b956), in_tmp(test_concept_question_frame_b957), in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569), in_tmp(test_concept_option_rows_f605), in_tmp(test_all_projects_answer_stuck_f698), in_tmp(test_all_projects_extras_f699), in_tmp(test_all_projects_extras_f700), in_tmp(test_need_open_resumes_chat_f708), in_tmp(test_plain_link_no_options_page_b1041), in_tmp(test_step_cmd_wraps_f796)]))

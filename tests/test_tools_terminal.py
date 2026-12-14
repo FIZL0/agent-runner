@@ -17,7 +17,8 @@ from pathlib import Path
 from _check import check, eq, git, report
 
 os.environ['AGENT_RUNNER_KEYRING'] = 'off'
-from agent_runner import devices as D, runner as R, state as S, tools_terminal as TT, web as W  # noqa: E402
+from agent_runner import devices as D, state as S, tools_terminal as TT, web as W  # noqa: E402
+from agent_runner import state as state_m
 
 MARK = 'zq' + 'secret466d'  # never in this file's text as one word, so a search of the disk finds only a leak
 
@@ -76,6 +77,116 @@ def test_runs(tmp: Path) -> None:
                 except OSError:
                     pass
     eq(leaks, [], 'not in run.log or any file')
+
+
+def test_places(tmp: Path) -> None:
+    print('F679: a tab opens in a task worktree, read from git; any other place is refused')
+    wt = tmp / 'wtF1'
+    git(S.C.root, 'worktree', 'add', '-q', '-b', 'task/F1', str(wt))
+    j = op('term_places')
+    eq([p['where'] for p in j.get('places', [])], ['project', 'home', 'task:F1'], 'project, home, each task')
+    t = op('term_open', where='task:F1')
+    check(t.get('ok'), 'opens', t)
+    eq((Path(t['cwd']).resolve(), t.get('where')), (wt.resolve(), 'task:F1'), 'in its worktree')
+    op('term_close', id=t['id'])
+    check(not op('term_open', where='task:F9').get('ok'), 'a task with no worktree is refused')
+    eq([o for o in TT.tool_options(['-t', 'fontFamily=mono']) if 'font' in o],
+       ['fontFamily=' + TT.NERD_FONT + 'mono,monospace'], 'JetBrains Mono Nerd Font first')
+    eq([o for o in TT.tool_options(['-t', 'fontFamily=ar-box,Menlo,monospace']) if 'font' in o],
+       ['fontFamily=' + TT.NERD_FONT + 'Menlo,monospace'], 'F711: no ar-box, no quotes, ends in monospace')
+    eq("'" in TT.NERD_FONT or '"' in TT.NERD_FONT, False, 'F711: no quotes reach ttyd')
+
+
+PAGE_STUB = """<script>
+const FAKE = JSON.parse(document.currentScript.dataset.snap); window.SENT = []; let n = 0;
+window.fetch = async (u, o) => {
+  if (String(u).includes('snapshot')) return {ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(FAKE))};
+  if (String(u).includes('tools') && o && o.body) { const b = JSON.parse(o.body); SENT.push(b); let j = {ok: true, out: ''};
+    if (b.op === 'term_open') j = {ok: true, id: 'id' + (++n), out: 'open', where: b.where};
+    if (b.op === 'term_places') j = {ok: true, places: [{where: 'project', label: 'Project'}, {where: 'home', label: 'Home'}, {where: 'task:F9', label: 'F9'}]};
+    if (b.op === 'term_read') j = {ok: true, data: '', at: 0};
+    return {ok: true, status: 200, json: async () => j} }
+  return new Promise(() => {}) };
+window.EventSource = class { addEventListener() {} close() {} };
+</script>"""
+
+PAGE_DRIVER = r"""<script>
+(async () => {
+  const out = {}, wait = ms => new Promise(r => setTimeout(r, ms || 60)), one = s => document.querySelector(s);
+  try {
+    takeSnap(JSON.parse(JSON.stringify(FAKE))); await wait();
+    await termClick({dataset: {tool: 'termopen', where: 'project'}}); await wait();
+    const sh = one('#sheet'), r = {top: sh.offsetTop, height: sh.offsetHeight, width: sh.offsetWidth};
+    out.rect = [r.top, r.height, r.width, innerHeight]; out.full = r.top <= 1 && r.height >= innerHeight - 2 && r.width >= innerWidth - 2;
+    await wait(600); const p = sh.offsetParent.getBoundingClientRect(), k = one('.termkeys');
+    out.box = [sh.offsetLeft, sh.offsetTop, sh.offsetWidth, sh.offsetHeight, Math.round(p.width), Math.round(p.height)];
+    out.keys = k ? getComputedStyle(k).display : 'none'; out.anim = getComputedStyle(sh).animationName;
+    out.round = getComputedStyle(sh).borderRadius;
+    await termClick({dataset: {tool: 'termplaces'}}); await wait();
+    out.places = [...document.querySelectorAll('#termplaces button')].map(b => b.textContent);
+    await termClick(one('#termplaces [data-where="task:F9"]')); await wait();
+    out.tabs = [...document.querySelectorAll('#termtabs .termtab')].map(b => b.textContent + (b.classList.contains('on') ? '*' : ''));
+    out.shown = [...document.querySelectorAll('#termbody > *')].map(e => !e.hidden);
+    await termClick({dataset: {tool: 'termmod', m: 'ctrl'}});
+    out.pressed = one('[data-m="ctrl"]').getAttribute('aria-pressed');
+    one('#termin').value = 'c'; await termClick({dataset: {tool: 'termenter'}}); await wait();
+    await termClick({dataset: {tool: 'termkey', i: '0'}}); await wait();
+    out.sent = SENT.filter(b => b.op === 'term_send').map(b => [b.id, b.data]);
+    out.after = one('[data-m="ctrl"]').getAttribute('aria-pressed');
+    await termClick({dataset: {tool: 'termclose'}}); await wait();
+    out.left = [...document.querySelectorAll('#termtabs .termtab')].map(b => b.textContent);
+    out.closed = SENT.filter(b => b.op === 'term_close').map(b => b.id);
+  } catch (e) { out.error = String(e.stack || e) }
+  const pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = JSON.stringify(out); document.body.appendChild(pre);
+})();
+</script>"""
+
+
+def test_page(tmp: Path) -> None:
+    print('F679: the sheet fills the screen, a + opens a tab in a task worktree, Ctrl stays down for one key')
+    import re
+    import shutil
+    import subprocess
+    chrome = next(filter(None, map(shutil.which, ('chromium', 'chromium-browser', 'google-chrome'))), None)
+    if not chrome:
+        print('  (no Chromium here: the page test is skipped)')
+        return
+    snap = {'up': True, 'project': 'p', 'boot': 'b', 'at': 1, 'status': [], 'needs': [], 'concepts': [], 'log': [],
+            'release_acts': [], 'releases': [], 'sessions': [], 'queue': [], 'shelved': []}
+    html = W.page_html().decode()
+    html = re.sub(r'<link rel="stylesheet" href="https[^>]*>', '', html)
+    q = json.dumps(snap).replace('&', '&amp;').replace('"', '&quot;')
+    html = html.replace('<head>', '<head>' + PAGE_STUB.replace('<script>', f'<script data-snap="{q}">', 1), 1)
+    html = html.replace('</body>', PAGE_DRIVER + '</body>', 1)
+    f = tmp / 'term.html'
+    f.write_text(html, encoding='utf-8')
+    def run(size: str) -> dict:
+        r = subprocess.run([chrome, '--headless', '--no-sandbox', '--disable-gpu', f'--window-size={size}',
+                            f'--user-data-dir={tmp / ("chrome" + size)}', '--virtual-time-budget=15000', '--dump-dom', f.as_uri()],
+                           capture_output=True, text=True, encoding='utf-8', timeout=120)
+        m = re.search(r'<pre id="out">(.*?)</pre>', r.stdout, re.S)
+        check(m, f'Chromium runs the page at {size}', r.stderr[-800:])
+        return json.loads(m.group(1).replace('&quot;', '"').replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&')) if m else {}
+    print('F711: on a desk the terminal is the shared popup, 92% of the app, rounded, grown in; no key bar with a mouse')
+    d = run('1280,800')
+    check('error' not in d, 'to its end on a desk', d.get('error'))
+    x, y, w, h, vw, vh = d.get('box') or [0] * 6
+    check(0 < x < vw * .1 and 0 < y < vh * .1 and vw * .85 < w < vw and vh * .85 < h < vh, 'a large popup with room around it', d.get('box'))
+    eq(d.get('anim'), 'popgrow', 'it grows in as the concept full page does')
+    check(d.get('round') not in ('0px', None), 'rounded', d.get('round'))
+    eq(d.get('keys'), 'none', 'the key bar is hidden where the pointer is a mouse')
+    o = run('390,844')
+    if not o:
+        return
+    check('error' not in o, 'to its end', o.get('error'))
+    check(o.get('full'), 'the terminal fills the screen', o.get('rect'))
+    eq(o.get('places'), ['Project', 'Home', 'F9'], '+ offers the project, home and each task worktree')
+    eq(o.get('tabs'), ['Project', 'F9*'], 'a second tab, the new one shown')
+    eq(o.get('shown'), [False, True], 'only its box shows')
+    eq(o.get('pressed'), 'true', 'Ctrl stays down')
+    eq(o.get('sent'), [['id2', '\x03\n'], ['id2', '\x1b']], 'Ctrl applies to the next key only, in the shown tab')
+    eq(o.get('after'), 'false', 'and lets go')
+    eq((o.get('left'), o.get('closed')), (['Project'], ['id2']), 'End ends the shown tab only')
 
 
 def test_idle() -> None:
@@ -185,11 +296,19 @@ def test_ttyd() -> None:
                    f'Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: tty\r\n'
                    f'Origin: http://127.0.0.1:{port}\r\n\r\n').encode())
         typed = t.typed
+        # B1100: as a browser does, type nothing before ttyd's 101 is back: a first frame that comes along with the
+        # upgrade request can reach ttyd in the same read, and it then closes the WebSocket at once.
+        got, end = b'', time.monotonic() + 60
+        while b'\r\n\r\n' not in got and time.monotonic() < end:
+            d = s.recv(65536)
+            if not d:
+                break
+            got += d
         s.sendall(ws_frame(json.dumps({'AuthToken': token, 'columns': 100, 'rows': 30}).encode()))
         # Under load the shell may not read yet when the line is typed (it can be lost
         # to its start-up): type it again every few seconds until its answer shows.
         s.settimeout(1)
-        got, end, again = b'', time.monotonic() + 60, 0.0
+        again = 0.0
 
         def shown(raw: bytes) -> bytes:
             # The shell's output, joined from ttyd's frames: under load an answer comes
@@ -257,7 +376,7 @@ def main() -> int:
         (repo / 'runner.toml').write_text('[run]\ntest = "true"\nmin_free_gb = 0\nremote = false\n', encoding='utf-8')
         git(repo, 'add', '-A')
         git(repo, 'commit', '-qm', 'start')
-        R.init(repo)
+        state_m.init(repo)
         try:
             has = TT.ttyd
 
@@ -265,11 +384,12 @@ def main() -> int:
                 TT.ttyd = lambda: ''  # the box, as without ttyd
                 try:
                     test_runs(tmp)
+                    test_places(tmp)
                     test_idle()
                     test_rules()
                 finally:
                     TT.ttyd = has
-            return report([boxed, test_frames, test_windows, test_ttyd])
+            return report([boxed, test_frames, test_windows, test_ttyd, lambda: test_page(tmp)])
         finally:
             TT.op_close_all({}, None)
 

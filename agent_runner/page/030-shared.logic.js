@@ -22,7 +22,7 @@ function controlReq(c,o){
   if(c.needs==='id'||(c.needs==='pick'&&o.tid))args.tid=o.tid||'';
   if(c.confirm&&o.sure===true)args.confirm=true;
   if(c.seen&&o.sure===true)args.text=c.seen;  // F186: the open releases the Yes was about
-  if(c.answer){args.text=o.text||'';const note=String(o.note||'').trim();if(note)args.note=note}  // F180: the label pressed, the popup's reply box
+  if(c.answer){args.text=o.text||'';const note=String(o.note||'').trim();if(note)args.note=note;if(Array.isArray(o.keys)&&o.keys.length)args.keys=o.keys}  // F180; B1107: a pitch's shown change keys: the label pressed, the popup's reply box
   return {name:'run_control',args};
 }
 /* a control's button pressed: {ask:true} for one with a confirm question not yet answered in the page (its Yes
@@ -60,16 +60,34 @@ function conceptButtons(c){
 const NO_CONCEPT='No concept waits for a pick.';
 /* F93: Talk. The sidebar's views, Talk first; its control session: the one this browser remembers while it is
    live, else a live chat titled Talk, else '' (the next send opens one) */
-const NAV=[['talk','Talk'],['home','Home'],['plan','Work'],['concepts','Concepts'],['goals','Goals'],['tools','Tools'],['settings','Settings']];
-/* F124: Agents and Activity are one view now, Status */
-const viewOf=v=>['agents','activity','status','history'].includes(v)?'plan':v;  // F476: Status and History are the Work page
+const NAV=[['home','Home'],['needs','Needs you'],['review','Review'],['status','Running now'],['plan','Work'],['history','Done'],['goals','Goals'],['concepts','Concepts'],['talk','Talk'],['tools','Tools'],['settings','Settings']];
+/* F669 (concept K41, option B): the sidebar's rows by where they stand: the top rows answer "does anything need me,
+   what runs, what is next, what got done"; Talk stands in Chats; Tools (F710: was Devices) and Settings at the foot by the machine.
+   Concepts has no row of its own: its concepts are in Needs you (the row stays for Lazyrunner's [6] key only) */
+/* F686 (concept K44, option B): Work stands for Running now, Up next and Done in the sidebar; those views stay for links */
+/* F689: Home (the overview: talk, the run, what needs you at a glance) is back as the first row, above Needs you */
+const NAV_TOP=['home','needs','review','plan','goals','concepts'], NAV_FOOT=['tools','settings'];
+const navOf=keys=>keys.map(k=>NAV.find(n=>n[0]===k)).filter(Boolean);
+/* F669 (option C): the phone's tab bar: Needs you, Tasks, the mic for Talk in the middle, Chats, Goals */
+const TABS=[['needs','Needs you'],['plan','Work'],['talk','Talk'],['chats','Chats'],['goals','Goals']];
+/* F686: a number key opens the sidebar entry at that place, in the sidebar's order */
+const NAV_KEYS=['home','needs','plan','goals','talk','tools','settings','concepts'];
+const navKey=d=>NAV_KEYS[Number(d)-1]||'';
+/* F686: the slot count on Work and on Running now: '2/4', with ' · paused' or ' · stopped'; '' with no run up */
+function slotBadge(snap,working){
+  if(!snap||snap.up===false||!snap.slots)return '';
+  const r=snap.run||{};
+  return `${working}/${snap.slots}${r.stopping?' · stopped':r.paused?' · paused':''}`;
+}
+/* F124: Agents and Activity are one view now, Status; F669: Status (Running now) and History (Done) are rows again */
+const viewOf=v=>['agents','activity'].includes(v)?'status':v;
 /* B177: what a reload opens: {v: the view, t: the chat ('' for none), link: the link named it}. hash: the link's #,
    a view (#plan) or a chat or slot (#c3, #s1), which wins over text, the place this tab kept; projects: there is an
    All projects view; starting: the stand-ins ('@cid') of chats still starting. Anything else is Home */
 function placeOf(text,hash,projects,starting){
   const known=v=>NAV.some(n=>n[0]===v)||!!projects&&v==='projects', h=String(hash||'').replace(/^#/,''), hv=viewOf(h);
   if(known(hv))return{v:hv,t:'',link:true};
-  const nd=h.match(/^need-([A-Za-z0-9][\w.-]*)$/);if(nd)return{v:'home',t:'',link:true,need:nd[1]};  // F150: an item of Needs you
+  const nd=h.match(/^need-([A-Za-z0-9][\w.-]*)$/);if(nd)return{v:'needs',t:'',link:true,need:nd[1]};  // F150: an item of Needs you
   if(/^[cs]\d+$/.test(h))return{v:'home',t:h,link:true};
   const tk=h.match(/^task-([A-Z]\d+[a-z0-9]*)$/);if(tk)return{v:'plan',t:'',link:true,task:tk[1]};  // F482: a task, its sheet open in Work
   let o;try{o=JSON.parse(text||'{}')}catch(e){}
@@ -82,8 +100,11 @@ function placeOf(text,hash,projects,starting){
 /* F124: the state pill: the run's state (ui_model.run_state) and its colour */
 function runPill(snap){
   const t=(snap&&snap.run&&snap.run.state)||(snap&&snap.up===false?'Not up':snap&&snap.run&&snap.run.stopping?'Stopping':snap&&snap.run&&snap.run.paused?'Paused':snap&&snap.up?'Running':'');
-  return{text:t,cls:{Running:'ok',Paused:'warn','Caps forced':'warn',Stopping:'bad','Not up':''}[t]||''};
+  const r=(snap&&snap.run)||{};if(r.say)return{text:PLAIN_SAY[r.say]||r.say,cls:r.tone||''};  // F787: the real state
+  return{text:PLAIN_SAY[t]||t,cls:{Running:'ok',Paused:'warn','Caps forced':'warn',Stopping:'bad','Not up':''}[t]||''};
 }
+/* F669 (concept K41's word list): a run word shown in plainer words; the glossary keeps the exact term */
+const PLAIN_SAY={'Caps forced':'Running past usage limit',Merging:'Finishing up'};
 /* F124: the Run card's everyday buttons (control keys): Start the run while none is up */
 function cardControls(snap){return(snap&&snap.card)||[]}  // C33: ui_model.controls_shown decides
 /* F124: the More… sheet: [{group, items: [{c, label, choices}]}] from the snapshot's controls, in the list's order of
@@ -152,4 +173,25 @@ const iconWords=(label,title,text,drawn)=>(drawn||text.trim())&&!/[\p{L}\p{N}]/u
 function hintSpot(r,w,h,vw,vh){
   const gap=8, top=r.top-h-gap;
   return{left:Math.round(Math.max(gap,Math.min(vw-w-gap,(r.left+r.right-w)/2))),top:Math.round(top>=gap?top:Math.min(vh-h-gap,r.bottom+gap))};
+}
+/* F766: Status's merging rows in groups: a batch (rows with the same `batch` lead, two or more) as one group, rows that
+   wait on a task of that batch (`after`) right after it as its waiters; any other row alone. [{rows, waiters}] in order */
+function mergeGroups(rows){
+  const by={}, out=[], placed=new Set();
+  rows.forEach(r=>{if(r.batch)(by[r.batch]=by[r.batch]||[]).push(r)});
+  rows.forEach(r=>{
+    if(placed.has(r.id))return;
+    const b=r.batch&&by[r.batch].length>1?by[r.batch]:null;
+    if(!b){if(!(r.after||[]).some(t=>rows.some(x=>x.id===t&&x.batch&&by[x.batch].length>1))){out.push({rows:[r],waiters:[]});placed.add(r.id)}return}
+    const ids=b.map(x=>x.id), waiters=rows.filter(x=>!x.batch&&(x.after||[]).some(t=>ids.includes(t)));
+    b.concat(waiters).forEach(x=>placed.add(x.id));out.push({rows:b,waiters});
+  });
+  rows.forEach(r=>{if(!placed.has(r.id))out.push({rows:[r],waiters:[]})});
+  return out;
+}
+/* B1156: a finished task's place in the merge queue and its gate state, as status's merge queue lines say it:
+   'Merge queue #2 · gate running 15 min'; '' when it is not in the queue */
+function mqWords(snap,id){
+  const r=(((snap&&snap.merge_queue)||{}).rows||[]).find(x=>x.id===id);
+  return r?`Merge queue #${r.place} · ${(r.words||'').charAt(0).toLowerCase()}${(r.words||'').slice(1)}`:'';
 }

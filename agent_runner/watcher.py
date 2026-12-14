@@ -162,13 +162,10 @@ def read_url(url: str) -> str:
 
 def read_ci(branch: str) -> str:
     """F641: the conclusion of the latest finished CI run on `branch` (gh run list): 'success', 'failure', … or ''."""
-    import subprocess as sp
-    p = sp.run(['gh', 'run', 'list', '--branch', branch, '--status', 'completed', '--limit', '1', '--json', 'conclusion'],
-               capture_output=True, text=True, timeout=30, check=False)
-    if p.returncode != 0:
-        raise OSError((p.stderr or p.stdout).strip()[:120] or f'gh exited {p.returncode}')
-    runs = json.loads(p.stdout or '[]')
-    return (runs[0].get('conclusion') or '') if runs else ''
+    from pathlib import Path
+
+    from agent_runner import ci
+    return ci.latest_conclusion(ci.gh_in(Path.cwd()), branch)
 
 
 def ci_words(conclusion: str) -> str:
@@ -233,9 +230,9 @@ def tick(runner_dir: Path, *, now: float | None = None, until_run=None, url_read
         if not due(w, now):
             continue
         wid = w['id']
-        if w['mode'] == 'timer':
+        if w['mode'] == 'timer' and not (w.get('check') or '').strip():
             r, words, keep = until.PASSED, 'its time', {}
-        else:
+        else:  # F795: a timer with a check looks first; nothing new files no task, merge or push
             r, words, keep = run_check(w, until_run, url_read, ci_read)
         changes = {'last': {'at': now, 'result': r, 'words': words}, **keep}
         if r == until.PASSED:
@@ -284,7 +281,18 @@ def loop_tick(c, log) -> None:
     from agent_runner import plan as P
 
     def queue(kind, text):
-        return P.add(kind, text, todo=c.todo, done=c.done)
+        tid = P.add(kind, text, todo=c.todo, done=c.done)
+        msg = f'add {tid} (watcher)'  # B1033: committed as `plan add` does, so no merge waits on the edit
+        try:
+            if getattr(c, 'plan_external', False):
+                from agent_runner import plansync
+                if out := plansync.publish(c, msg):
+                    log(out)
+            else:
+                P._commit(Path(c.root), [Path(c.todo), Path(c.done)], msg)
+        except Exception as e:  # noqa: BLE001 - a commit failure never stops the loop
+            log(f'watcher task {tid} not committed ({e})')
+        return tid
 
     def notify(line):
         log(line)

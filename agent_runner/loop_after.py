@@ -19,6 +19,9 @@ def after(run) -> None:
     from agent_runner.loop import take_keys
     branch = run.branch
     retry_reopened(run.tried, run.closed, branch)
+    from agent_runner import retry_tried
+    from agent_runner.state import log
+    retry_tried.tick(run.tried, log)  # B1136: the run page's Retry them
     if REOPENED:
         run.tried -= REOPENED  # a task reopened by a merge is a new attempt, not the one that blocked
         REOPENED.clear()
@@ -48,6 +51,8 @@ def after(run) -> None:
             {t.name.removeprefix('merge:') for t in run.merging if t.is_alive()} | {m[0] for m in run.held_merges})  # F419, F423
     keep_claims(run.running, branch)
     no_commits.tick(branch)  # B774
+    from agent_runner import leftover_retry
+    leftover_retry.tick(branch)  # F780
     block_asks(branch, run.tried)  # F102: an ask whose block could not be committed when it was parked
     take_keys()
     # an exit may have queued one

@@ -12,9 +12,13 @@ from unittest import mock
 from _check import FAILED, check, eq, git, has
 
 from agent_runner import config as CF, plat, setting_checks as SC, setting_words as W, state as S, ui_model as U
+from agent_runner import config_settings as CFS
 
 os.environ.pop('AGENT_RUNNER_HOME', None)  # it wins over [run] home, which is a folder of this test's own below
 top = Path(tempfile.mkdtemp(prefix='agent-runner-checks-')).resolve()
+# B1115: a reset of [run] home falls back to the default, ~/runs/{repo}: a real folder of this machine's (another
+# suite's leftover ~/runs/proj/s1 failed the reset), so the default lives in this test's own folder too
+CF.DEFAULTS['run']['home'] = (top / 'default-runs').as_posix() + '/{repo}'
 repo, far = top / 'proj', top / 'far'
 repo.mkdir()
 git(repo, 'init', '-q')
@@ -66,13 +70,13 @@ VALUES: dict = {
     'run.build': 'true && true', 'run.docs_check': 'X=1 true', 'run.before_start': 'true', 'run.on_exit': 'true', 'run.slot_clean': 'true',
     'run.command': 'sh', 'run.tools': {'phone': {'check': 'true', 'label': 'a'}}, 'run.checks': {'vm': {'cmd': 'true'}},
     'run.join': {'*.log': 'cat {ours} {theirs}'}, 'plan.brief_extra': 'echo {id}', 'plan.outline': 'echo {file}',
-    'run.home': str(top / 'runs2'), 'run.project': 'p', 'run.links': ['data'], 'run.copies': ['a.cfg'], 'run.slot_env': ['PORT=80{n}'], 'run.pass_env': ['HOME'],
+    'run.home': str(top / 'runs2'), 'run.project': 'p', 'run.links': ['data'], 'run.linked_repos': ['~/other'], 'run.copies': ['a.cfg'], 'run.slot_env': ['PORT=80{n}'], 'run.pass_env': ['HOME'],
     'run.shared_files': ['a.py'], 'run.joinable': ['*.log'], 'git.master_branch': 'main', 'git.push': False,
     'plan.dir': str(top / 'plan2'), 'plan.repo': str(planrepo), 'plan.journal': 'journal', 'plan.journal_layout': 'id',
     'run.untested': ['*.md', '!a.md'], 'run.docs_files': ['*.md'], 'run.findings': ['research/**'],
     'run.failures': r'^FAIL (\w+)', 'run.flaky': r'flaky: (\w+)', 'run.suspect': 'needs a human', 'run.not_attempt': '^spec {id}',
     'run.rules': 'RULES.md', 'run.prompt': 'prompt.md', 'run.prompt_extra': 'You are {tid}.', 'run.voice': 'voice.md',
-    'plan.glossary': 'WORDS.md', 'plan.lookup': ['plan/*.md'], 'plan.kinds': {'F': 'feature'},
+    'plan.glossary': 'WORDS.md', 'plan.setup_doc': 'docs/SETUP.md', 'plan.lookup': ['plan/*.md'], 'plan.kinds': {'F': 'feature'},
     'models.providers': {'acme': {'kind': 'openai', 'url': 'https://a.example', 'key_env': 'K'}},
 }
 for t, k in keys:
@@ -227,7 +231,7 @@ BASE = tomllib.loads(TEXT)['run']
 
 
 def edited(key: str, v=None, unset: bool = False) -> str:
-    out = CF.toml_edit(TEXT, 'run', key, v, unset)
+    out = CFS.toml_edit(TEXT, 'run', key, v, unset)
     eq(tomllib.loads(out)['run'].get(key), None if unset else v, f'{key} = {v!r} reads back')
     return out
 
@@ -247,7 +251,7 @@ for key in ('tools', 'join'):
     edited(key, unset=True)
     check('[git]\npush = "origin"' in edited(key, unset=True), 'the tables after it stay')
 wrapped = TEXT.replace('[run', '[agent-runner.run').replace('[[run', '[[agent-runner.run').replace('[git]', '[agent-runner.git]')
-eq(tomllib.loads(CF.toml_edit(wrapped, 'run', 'join', {'z': 'q'}))['agent-runner']['run']['join'], {'z': 'q'}, 'under [agent-runner] too')
+eq(tomllib.loads(CFS.toml_edit(wrapped, 'run', 'join', {'z': 'q'}))['agent-runner']['run']['join'], {'z': 'q'}, 'under [agent-runner] too')
 
 # F575: `settings --device` sets and lists the device file; the run page's /device-settings saves and shows the source
 import contextlib, io, json, threading, urllib.request  # noqa: E401,E402

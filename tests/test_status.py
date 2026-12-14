@@ -264,6 +264,16 @@ def test_groups_f440() -> None:
     eq('can start now' in text, False, 'B968: a tried task is not counted under can start now')
 
 
+def test_pause_line_f716() -> None:
+    from agent_runner.status import pause_line
+    now = 10_000.0
+    assert pause_line({}, now) == ''
+    assert pause_line({'paused_since': now - 600}, now) == ''
+    assert 'paused for 40 min' in pause_line({'paused_since': now - 2400}, now)
+    line = pause_line({'paused_since': now - 300, 'alone': True}, now)
+    assert 'runs alone for 5 min' in line, line
+
+
 if __name__ == '__main__':
     raise SystemExit(report([test_placeholder, test_releases, test_count_beside_f195c, test_released, test_plan_index, test_lately,
-                             test_usage_held_f468, test_login_f505, test_groups_f440]))
+                             test_usage_held_f468, test_login_f505, test_groups_f440, test_pause_line_f716]))

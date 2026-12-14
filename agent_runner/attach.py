@@ -23,7 +23,6 @@ from pathlib import Path
 
 from agent_runner import plat, state  # state.C read when called: init sets it after import
 
-DETACH_KEY = 'Ctrl-b d'  # as tmux had it
 DETACH_PREFIX = 0x02     # Ctrl-b; then 'd' detaches, Ctrl-b again sends one Ctrl-b
 TERM_RESET = b'\x1b[0m\x1b[?25h\x1b[?2004l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?1049l'
 ACTIVE = b'\x1b]7717;active\x07'  # B943: typed by the run page's frame when its viewer is in use (session_frame)
@@ -457,10 +456,18 @@ class Typed:
 
     def __init__(self):
         self.prefix, self.keys, self.active = False, not os.environ.get('AGENT_RUNNER_WEB'), False
+        self.tail, self.esc = b'', False  # B1105: the start of an ACTIVE split across reads, held until the next read
 
     def feed(self, data: bytes) -> tuple[bytes, bool]:
+        data, self.tail = self.tail + data, b''
+        if self.esc and data.startswith(ACTIVE[1:]):  # B1105: the Esc went on alone; take out the rest
+            data, self.active = data[len(ACTIVE) - 1:], True
+        self.esc = data.endswith(ACTIVE[:1])
         if ACTIVE in data:
             data, self.active = data.replace(ACTIVE, b''), True
+        start = data.rfind(ACTIVE[:1])
+        if start >= 0 and len(data) - start >= 2 and ACTIVE.startswith(data[start:]):  # a lone Esc key goes on at once
+            data, self.tail = data[:start], data[start:]
         if not self.keys:
             return data, False
         send = bytearray()

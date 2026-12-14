@@ -79,10 +79,13 @@ from agent_runner import ui_model as U
 from agent_runner import web_actions  # noqa: F401  F460a: its actions join U.ACTIONS
 from agent_runner import web_push  # F524
 from agent_runner import web_scheduled  # noqa: F401  F595: its actions join U.ACTIONS
+from agent_runner import web_lanes  # noqa: F401  F773: its action joins U.ACTIONS
 from agent_runner import speech_install  # F521
 from agent_runner import passkey  # F528
 from agent_runner import access  # F525a
 from agent_runner import embed  # F631
+from agent_runner import web_lab  # F709
+from agent_runner import in_use  # F736
 from agent_runner import web_goal  # noqa: F401  F606b: goal_new and goal_list join U.ACTIONS
 from agent_runner import web_review  # noqa: F401  F444c: pitch_ask and pitch_better join U.ACTIONS
 
@@ -92,22 +95,23 @@ from agent_runner import web_review  # noqa: F401  F444c: pitch_ask and pitch_be
 # resume), web_acts (ActsOnce, talk), web_terminal (diff, ttyd), web_snapshot (the snapshot and its extras, chat order),
 # web_commands (slash commands), web_upload; then the Handler and the server stay here; web_home (Runner Home's watch,
 # start_web) is run after them.
-PARTS = ('web_urls', 'web_pick', 'web_session', 'web_acts', 'web_terminal', 'web_snapshot', 'web_commands', 'web_upload')
-LATE_PARTS = ('web_home',)
+# C80a: web_urls, web_pick, web_session, web_acts and web_terminal are modules of their own; their names are re-exported
+# here (`web.X` still works for callers) and they import each other, not this namespace.
+from agent_runner.web_urls import *  # noqa: F401,F403,E402
+from agent_runner.web_pick import *  # noqa: F401,F403,E402
+from agent_runner.web_session import *  # noqa: F401,F403,E402
+from agent_runner.web_acts import *  # noqa: F401,F403,E402
+from agent_runner.web_terminal import *  # noqa: F401,F403,E402
+from agent_runner.web_snapshot import *  # noqa: F401,F403,E402
+from agent_runner.web_commands import *  # noqa: F401,F403,E402
+from agent_runner.web_upload import *  # noqa: F401,F403,E402
+from agent_runner.web_home import *  # noqa: F401,F403,E402
 
 
 def _run_label() -> str:
     """F555: the repo's name, with its [run] project when several runners share the repo."""
     return S.run_label()
 
-
-def _load_parts(parts) -> None:
-    for part in parts:
-        path = Path(__file__).with_name(part + '.py')
-        exec(compile(path.read_text(encoding='utf-8'), str(path), 'exec'), globals())
-
-
-_load_parts(PARTS)
 
 # B838: the keep-alive is a named event, so the page can tell a quiet stream from a dead one; its data is no snapshot
 # and an older page's onmessage never hears it (only unnamed events reach onmessage)
@@ -174,6 +178,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         path = urlsplit(self.path).path
+        in_use.touch()  # F736: the run page in use keeps the run at normal priority
         if path == '/pick':  # F138: its own one-use code, not the page's token
             q = parse_qs(urlsplit(self.path).query)
             code, said = pick(*((q.get(k) or [''])[0] for k in ('id', 'o', 'k')))
@@ -182,13 +187,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.session(path)
         if embed.route(self, 'GET', path):  # F631: its own keys; connect asks the page's key itself
             return
-        if path == '/passkey/signin':  # F528: before the token check, as it is how one gets the token
+        if web_lab.route(self, 'GET', path):  # F709: the token, or the lab's cookie
+            return
+        if passkey.PASSKEYS_ON and path == '/passkey/signin':  # F528: before the token check, as it is how one gets the token
             return self.send(200, json.dumps(self.server.passkeys().signin_options(self.rp_id())))
         if not self.allowed():
-            if path in ('/', '/index.html'):  # F528: the sign-in page
+            if passkey.PASSKEYS_ON and path in ('/', '/index.html'):  # F528: the sign-in page
                 return self.send(403, passkey.SIGNIN_HTML, 'text/html; charset=utf-8')
             return self.refuse()
-        if path == '/passkey/register':  # F528
+        if passkey.PASSKEYS_ON and path == '/passkey/register':  # F528
             return self.refuse() if self.keyless else self.send(200, json.dumps(
                 self.server.passkeys().register_options(self.rp_id(), self.run_name())))
         if path == '/access':  # F525a: the sign-in mode, and whether to ask it
@@ -212,6 +219,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, json.dumps({'ok': True, 'key': self.server.pusher().public()}))
         if path == '/goals':  # F606b: Home's Goals list, read without an action
             return self.send(200, json.dumps(web_goal.goal_list(), ensure_ascii=False))
+        if path == '/https-offer':  # F671: the quiet Tailscale note, only while there is no https link
+            from agent_runner.https_offer_actions import offer_actions  # B1047b: with its action
+            return self.send(200, json.dumps(offer_actions(self.server.server_address[1])))
+        if path == '/page-links':  # F710: the page's addresses, for the Tools page
+            from agent_runner.page_links import links
+            return self.send(200, json.dumps(links()))
         if path == '/snapshot':
             return self.send(200, self.server.snaps.get())
         if path == '/events':
@@ -309,13 +322,19 @@ class Handler(BaseHTTPRequestHandler):
             self.send(405, json.dumps({'ok': False}))
 
     def do_POST(self) -> None:
-        if urlsplit(self.path).path in ('/passkey/signin', '/passkey/register'):  # F528
+        in_use.touch()  # F736
+        if passkey.PASSKEYS_ON and urlsplit(self.path).path in ('/passkey/signin', '/passkey/register'):  # F528
             return self.passkey(urlsplit(self.path).path)
         if embed.route(self, 'POST', urlsplit(self.path).path):  # F631
+            return
+        if web_lab.route(self, 'POST', urlsplit(self.path).path):  # F709
             return
         if not self.allowed():
             self.unread()
             return self.refuse()
+        if urlsplit(self.path).path == '/https-offer/on':  # B1047b: Turn on https
+            from agent_runner.https_offer_actions import turn_on
+            return self.send(200, json.dumps(turn_on(self.server.server_address[1])))
         if urlsplit(self.path).path == '/access':  # F525a: set the sign-in mode; with the key only
             return self.access_set()
         if urlsplit(self.path).path == '/upload':
@@ -633,15 +652,6 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
 
-def ui_themes_css() -> str:
-    """F473: the themes the page's UI settings offer, as CSS (theme.py's table; omarchy read now, from this machine)."""
-    from agent_runner import theme
-    try:
-        return theme.page_css()
-    except Exception:  # noqa: BLE001 - an unreadable colors.toml: the page keeps its own look
-        return ''
-
-
 class WebServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = os.name != 'nt'  # F165: on Windows it would let two runs share one port
@@ -725,5 +735,3 @@ def serve(token: str, port: int, bind: str = '0.0.0.0', snap=run_snapshot) -> We
     return srv
 
 
-
-_load_parts(LATE_PARTS)

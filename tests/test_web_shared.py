@@ -28,7 +28,9 @@ from agent_runner import plan as P  # noqa: E402
 from agent_runner import state as S  # noqa: E402
 from agent_runner import theme as TH  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from agent_runner import web as W  # noqa: E402
+from _webpatch import WP  # noqa: E402
 from _web import TODO, fake_repo, get, post, LOGIC_DRIVER, logic_js, in_tmp  # noqa: E402
 from test_web_live import SCROLL_DRIVER  # noqa: E402
 
@@ -65,7 +67,7 @@ def test_server(tmp: Path) -> None:
         eq(code, 403, 'a POST without the token is refused')
 
         calls = []
-        with mock.patch.object(U, 'RUN', [lambda argv: (calls.append(argv), (0, 'added F3'))[1]]):
+        with mock.patch.object(UA, 'RUN', [lambda argv: (calls.append(argv), (0, 'added F3'))[1]]):
             code, out = post(f'{base}/act?t={token}', {'name': 'plan_add', 'args': {
                 'kind': 'F', 'text': 'Show usage on the board', 'files': 'a.py', 'pri': 'low'}})
         eq(code, 200, 'an action POST is answered')
@@ -74,7 +76,7 @@ def test_server(tmp: Path) -> None:
         check(out['ok'] and out['out'] == 'added F3', 'and its result comes back', out)
 
         calls = []  # F72: J/K in the queue moves the task one place past its neighbour
-        with mock.patch.object(U, 'RUN', [lambda argv: (calls.append(argv), (0, 'moved F1'))[1]]):
+        with mock.patch.object(UA, 'RUN', [lambda argv: (calls.append(argv), (0, 'moved F1'))[1]]):
             code, out = post(f'{base}/act?t={token}', {'name': 'move', 'args': {
                 'tid': 'F1', 'where': 'after', 'other': 'B2'}})
             eq(calls, [['plan', 'move', 'F1', 'after', 'B2']], 'the move action runs plan move ID after <neighbour>')
@@ -89,7 +91,7 @@ def test_server(tmp: Path) -> None:
         eq(code, 400, 'args that are not an object are a bad request')
 
         with mock.patch.object(W.shutil, 'which', return_value=None), mock.patch('agent_runner.plat.WINDOWS', False), \
-                mock.patch.object(W, 'session_live', return_value=True):
+                WP(W, 'session_live', return_value=True):
             code, body = get(f'{base}/terminal/s1?t={token}')
         r = json.loads(body)
         check(not r['ok'] and r['out'].startswith('ttyd is not installed, so a chat cannot show') and 'Until then, messages still reach s1.' in r['out'],
@@ -101,13 +103,13 @@ def test_server(tmp: Path) -> None:
             code, out = post(f'{base}/act?t={token}', {'name': 'keys', 'args': {'session': 's1', 'text': 'x'}})
         check(code == 404 and not out['ok'], 'C24: the web no longer types keys into a pane', out)
         with mock.patch.object(W.shutil, 'which', return_value='ttyd.exe'), mock.patch('agent_runner.plat.WINDOWS', True), \
-                mock.patch.object(W, 'socket_of', return_value='x'), mock.patch('agent_runner.attach.reachable', return_value=True), \
+                WP(W, 'socket_of', return_value='x'), mock.patch('agent_runner.attach.reachable', return_value=True), \
                 mock.patch.object(W.Terminals, 'ttyd', return_value={'ok': True, 'port': 1}):
             r = json.loads(get(f'{base}/terminal/s1?t={token}')[1])
         eq((r['ok'], r['port'], r['path']), (True, srv.server_address[1], f'/t/{token}/s1/'),
            "F114: Windows serves the session too, on the page's own address")
         with mock.patch.object(W.shutil, 'which', return_value='/usr/bin/ttyd'), \
-                mock.patch('agent_runner.plat.WINDOWS', False), mock.patch.object(W, 'socket_of', return_value=''):
+                mock.patch('agent_runner.plat.WINDOWS', False), WP(W, 'socket_of', return_value=''):
             r = json.loads(get(f'{base}/terminal/s1?t={token}')[1])
         check(not r['ok'] and 'is not up' in r['out'], 'a slot with no terminal says so', r)
         argv = W.Terminals(token, 8770, '0.0.0.0').argv('s2', '/x/slot2.sock', 8771)
@@ -127,12 +129,12 @@ def test_page(tmp: Path) -> None:
         page = get(f'http://127.0.0.1:{srv.server_address[1]}/?t={token}')[1].decode()
     finally:
         srv.stop()
-    for part in ('New chat', "['home','Home'],['plan','Work'],['concepts','Concepts'],['goals','Goals'],['tools','Tools'],['settings','Settings']",
+    for part in ('New chat', "['home','Home'],['needs','Needs you'],['review','Review'],['status','Running now'],['plan','Work'],['history','Done'],['goals','Goals']", "const NAV_KEYS=['home','needs','plan','goals','talk','tools','settings','concepts']", "const NAV_TOP=['home','needs','review','plan','goals','concepts']", "const TABS=[['needs','Needs you']", "home:homeHTML,needs:()=>needsHTML()", "home:'Home',needs:'Needs you'", "['tools','Tools'],['settings','Settings']",
                  'Style rules: docs/STYLE.md',
                  '<div class="shead row"><span>Chats</span>', '<div class="shead">Agents working</div>', 'class="livedot"',
                  'S.snap.machine', 'usage ${esc(use)}',  # the sidebar
                  'side.open', 'class="scrim"', 'data-menu',  # a drawer on a phone
-                 'greeting()', 'How can I help with the run?', 'data-quick="since">', 'Since my last look',
+                 'How can I help with the run?', 'data-quick="since">', 'What changed',
                  'Last chat', 'data-about="new">', 'Add a task',  # Home
                  '>Needs you<', 'ansBtns(n)', 'restBtns(n)', 'homeStatus(', 'homePlan(',
                  'data-about="plan:', 'S.snap.release_acts',
@@ -606,7 +608,7 @@ def test_style_f83(tmp: Path) -> None:
     """F83: the run app keeps to docs/STYLE.md where a machine can tell: colours, sizes, corners and durations are
     tokens, motion is transform and opacity only, and one rule turns it off under prefers-reduced-motion."""
     root = Path(__file__).resolve().parent.parent
-    doc = (root / 'docs' / 'STYLE.md').read_text(encoding='utf-8')
+    doc = ''.join(p.read_text(encoding='utf-8') for p in [root / 'docs' / 'STYLE.md', *sorted((root / 'docs' / 'style').glob('*.md'))])
     page = W.PAGE.read_text(encoding='utf-8')
     css = page.split('<style>', 1)[1].split('</style>', 1)[0]
     check('docs/STYLE.md' in css[:200], 'the top of the stylesheet names docs/STYLE.md')
@@ -746,7 +748,7 @@ def test_small_fixes_f426f(tmp: Path) -> None:
     page = W.PAGE.read_text(encoding='utf-8')
     check('toolAgo' not in page, 'one age helper')
     check('noneed' not in page and '<b>Nothing needs you' not in page, 'no card of its own for Nothing needs you')
-    eq(page.count("emptyCard('Nothing needs you.')"), 3, 'the plain empty line: Home, all projects and a project with no run up')
+    eq(page.count("emptyCard('Nothing needs you.')"), 3, 'the plain empty line: Home, all projects, a project with no run up (F714: not on Work)')
     check("emptyCard('No devices.')" in page, 'No devices has its full stop')
     if not shutil.which('node'):
         return
@@ -826,5 +828,17 @@ def test_chat_terminal_b895(tmp: Path) -> None:
     check("addEventListener('resize'" in js, 'and again on each resize')
 
 
+def test_home_row_f689(tmp: Path) -> None:
+    """F689: Home is back as the sidebar's first row, Needs you its own row under it; #home and a reload land on Home."""
+    got = logic_js([['placeOf', '{}', '#home', False, []], ['placeOf', '{"v":"home"}', '', False, []], ['placeOf', '{}', '', False, []],
+                    ['placeOf', '{}', '#needs', False, []], ['placeOf', '{"v":"needs"}', '', False, []]])
+    eq([g['v'] for g in got], ['home', 'home', 'home', 'needs', 'needs'],
+       '#home, a reload of Home and no place open Home; #needs and a reload of Needs you open Needs you')
+    page = W.page_html().decode()
+    check("const NAV_TOP=['home','needs'," in page and "['home','Home'],['needs','Needs you']" in page, 'the sidebar: Home first, then Needs you')
+    check('count={needs:needsCount()' in page, "Needs you's row carries the count, Home's none")
+    check('home:homeHTML,needs:()=>needsHTML()' in page, 'Home draws the overview, Needs you its list')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_windows_terminal_f146a), in_tmp(test_server), in_tmp(test_small_fixes_f426f), in_tmp(test_page), in_tmp(test_logic), in_tmp(test_under_way_b824a), in_tmp(test_extras), in_tmp(test_views), in_tmp(test_page_copy_options), in_tmp(test_page_copy_publish), in_tmp(test_motion_f147), in_tmp(test_jumps_f189a), in_tmp(test_folds_f189b), in_tmp(test_style_f83), in_tmp(test_kinds_f195b), in_tmp(test_icon_hints_f195b), in_tmp(test_hold_selects_b814), in_tmp(test_page_parts_c41a), in_tmp(test_chat_terminal_b895)]))
+    raise SystemExit(report([in_tmp(test_home_row_f689), in_tmp(test_windows_terminal_f146a), in_tmp(test_server), in_tmp(test_small_fixes_f426f), in_tmp(test_page), in_tmp(test_logic), in_tmp(test_under_way_b824a), in_tmp(test_extras), in_tmp(test_views), in_tmp(test_page_copy_options), in_tmp(test_page_copy_publish), in_tmp(test_motion_f147), in_tmp(test_jumps_f189a), in_tmp(test_folds_f189b), in_tmp(test_style_f83), in_tmp(test_kinds_f195b), in_tmp(test_icon_hints_f195b), in_tmp(test_hold_selects_b814), in_tmp(test_page_parts_c41a), in_tmp(test_chat_terminal_b895)]))

@@ -12,7 +12,7 @@ from pathlib import Path
 
 from _check import check, git, report
 
-from agent_runner import runner as R  # noqa: E402
+from agent_runner import state as state_m  # noqa: E402
 
 ASK = 'BLOCKED: DECIDE: Want me to queue the change? [Yes / No] (asked 2026-11-21 19:46)'
 
@@ -35,7 +35,7 @@ def make(t: Path) -> Path:
         f'# DONE\n\n- [x] **F81** queue the change {ASK} — dropped: dropped from Needs you\n', encoding='utf-8')
     git(root, 'add', '-A')
     git(root, 'commit', '-qm', 'start')
-    R.init(root)
+    state_m.init(root)
     return root
 
 

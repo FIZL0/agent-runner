@@ -4,7 +4,7 @@ const LAZY_BAR={
   page:[['j/k','move'],['h/l','tab'],['enter','press'],['i','type'],['esc','leave'],['?','all keys']],
   typing:[['esc','stop typing']],
   insert:[['esc','normal'],['enter','send'],['↑/↓','history'],['ctrl+c','interrupt']],
-  list:[['j/k','move'],['J/K','reorder'],['enter','open'],['D','delete'],['1-7','panel'],['?','all keys']],
+  list:[['j/k','move'],['enter','open'],['D','delete'],['1-7','panel'],['?','all keys']],
   chat:[['i','type'],['h','back'],['j/k','scroll'],['?','all keys']],
   main:[['j/k','scroll'],['h/l','tab'],['i','type'],['1-7','panel'],['?','all keys']]};
 function lazyBarContext(){

@@ -125,7 +125,7 @@ function conceptSeen(id,concepts){const c=(concepts||[]).find(x=>x.id===id||(x.c
 /* F175a: a step's link to open and its command to copy */
 function stepMore(m,j){if(!m)return '';
   return (/^https?:/i.test(m.link||'')?`<div class="btns"><a class="btn" href="${E_(m.link)}" target="_blank" rel="noopener noreferrer">Open</a></div>`:'')
-    +(m.cmd?`<div class="small">Run on ${E_(m.on||'this machine')}</div><pre class="out" data-stepcmd="${j}"><code>${E_(m.cmd)}</code></pre><div class="btns"><button class="btn" data-stepcopy="${j}">Copy</button></div>`:'')}
+    +(m.cmd?`<div class="small">Run on ${E_(m.on||'this machine')}</div><pre class="out" data-stepcmd="${j}" style="white-space:pre-wrap;overflow-wrap:anywhere"><code>${E_(m.cmd)}</code></pre><div class="btns"><button class="btn" data-stepcopy="${j}">Copy</button></div>`:'')}
 /* F175a: the inputs of a Needs you item, a field each; o: secure (a secret may be sent from this page), field and out
    (the input that was refused, and why). No value is in the markup: keepFields() puts it back */
 const needInputs=n=>needD(n).inputs||[];
@@ -139,7 +139,7 @@ function giveHTML(n,o){const xs=needInputs(n);
 /* the popup's lists and pictures; url: a picture's address; give: its inputs' fields; on: the explanation's fold is open */
 function needBody(n,url,give='',on=false,chev=''){const d=needD(n), more=d.step_more||[], list=(t,h,xs)=>xs.length?`<section><h3>${h}</h3><${t}>${xs.map((x,j)=>`<li>${askWords(x)}${t==='ol'?stepMore(more[j],j):''}</li>`).join('')}</${t}></section>`:'';
   const why=(d.why||[]).filter(x=>needSame(x)!==needSame(needAsk(n)));  // B794: why a BLOCKED stopped; a run without it has none
-  return needExplain(n,on,chev)+(why.length?`<section><h3>Why</h3>${why.map(x=>`<p>${askWords(x)}</p>`).join('')}</section>`:'')+d.lead.map(x=>`<p>${askWords(x)}</p>`).join('')+list('ol','What to do',d.steps)+list('ul','What you should see',d.expect)+give
+  return needExplain(n,on,chev)+(why.length?`<section><h3>Why</h3>${why.map(x=>`<p>${askWords(x)}</p>`).join('')}</section>`:'')+d.lead.map(x=>`<p>${askWords(x)}</p>`).join('')+(d.report?`<section class="report"><h3>Report</h3>${d.report}</section>`:'')+((d.groups||[]).length?d.groups.map(g=>list('ul',E_(g.heading),g.checks)).join(''):list('ol','What to do',d.steps))+list('ul','What you should see',d.expect)+give
     +d.notes.filter(x=>!needInputs(n).length||!/^Reply (done once it is|yes\/no)$/i.test(x)).map(x=>`<p class="small">${askWords(x)}</p>`).join('')
     +needVideos(d.shots,url)
     +(d.shots.some(s=>!s.video)?`<section><h3>Pictures</h3><div class="shots">${d.shots.map((s,j)=>s.video?'':`<button class="shot" data-shot="${j}" aria-label="Open the picture: ${E_(s.caption||'no caption')}"><img src="${E_(url(s))}" alt="${E_(s.caption||'Picture')}" loading="lazy"></button>`).join('')}</div></section>`:'')}

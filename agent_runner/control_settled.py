@@ -532,19 +532,19 @@ def look_left(d: Path, now: float) -> None:
 
 def concept_builds(ids) -> dict[str, str]:
     """{a concept: its build task} of those of `ids` that both are in it: a chat can be about both (F209a)."""
-    from agent_runner import plan as P, state
+    from agent_runner import plan as P, plan_concepts, state
     out = {}
     for path in (state.C.todo, state.C.done):
         for l in P.lines(path):
             if (m := P.ITEM.match(l)) and (b := m.group(3).rstrip('.')) in ids:
-                if 'Build the option a person approves on concept ' in l and (k := P.FROM_CONCEPT.search(l)) and k[1] in ids:
+                if 'Build the option a person approves on concept ' in l and (k := plan_concepts.FROM_CONCEPT.search(l)) and k[1] in ids:
                     out[k[1]] = b
     return out
 
 
 def outcome(tid: str) -> tuple[str, str]:
     """(what became of item `tid` that left Needs you, the reason), from the plan's files."""
-    from agent_runner import plan as P, state
+    from agent_runner import plan as P, plan_drop, state
     for path in (state.C.todo, state.C.done):
         ls = P.lines(path)
         for i, l in enumerate(ls):
@@ -552,7 +552,7 @@ def outcome(tid: str) -> tuple[str, str]:
                 continue
             block = ' '.join(P._item_block(ls, i))
             if m.group(2) == 'x':
-                return ('was dropped', block.rsplit(P.DROPPED, 1)[1]) if P.DROPPED in block else ('landed', '')
+                return ('was dropped', block.rsplit(plan_drop.DROPPED, 1)[1]) if plan_drop.DROPPED in block else ('landed', '')
             if m.group(2) == ' ':
                 return 'was reopened', ''
             return ('was shelved', '') if any(tid in (a[1], a[2]) for a in P.asks(state.C.todo, all=True)) else \
@@ -560,26 +560,27 @@ def outcome(tid: str) -> tuple[str, str]:
     return 'no longer waits on the person', ''
 
 
-def several_questions(rows: list, ask: dict | None) -> list[tuple[dict, str]]:
-    """F192b1b: (its `chat_question.asks_of` entry, its DECIDE question as written) of each question the answer that
-    holds open question `ask` ends on, when it ends on more than one; [] otherwise."""
+def question_line(a: dict) -> str:
+    """B1076: question `a` (`chat_question.ask_of`) as its DECIDE item words it: 'question [A (recommended) / B] page'."""
     from agent_runner import chat_question
-    from agent_runner.control import message_text
-    said = ask and next((d for d in reversed(rows) if isinstance(d, dict) and d.get('type') == 'assistant'
-                         and d.get('uuid') == ask['id']), None)
-    if not said:
-        return []
-    text = message_text(said)
-    qs, asks = chat_question.decide_questions(text), chat_question.asks_of(text, ask['id'], bare=True)
-    return list(zip(asks, qs)) if len(qs) > 1 and len(asks) == len(qs) else []
+    line = chat_question.need_lines([{'chat': '', **a}])[0][len(' - '):]
+    return f'{line} {a["page"]}' if a.get('page') else line
+
+
+def several_questions(rows: list, ask: dict | None) -> list[tuple[dict, str]]:
+    """F192b1b: (its `chat_question.file_asks` entry, its question as its item words it) of each question open in
+    `rows`, when there is more than one (B1076: each an option-tasks file); [] otherwise."""
+    from agent_runner import chat_question
+    asks = chat_question.file_asks(rows, bare=True) if ask else []
+    return [(a, question_line(a)) for a in asks] if len(asks) > 1 else []
 
 
 def to_file(rows: list, sid: str, q: str) -> tuple[list[str], list[tuple[dict | None, str]]]:
     """F192b1b: (the items that still ask them, the (ask, question) left to file) of the questions open in transcript
-    entries `rows` of session `sid`; `q` the question as `control_verdict` read it, for an answer with one."""
+    entries `rows` of session `sid`; `q` the question as the caller read it, for one no option-tasks file asks."""
     from agent_runner import chat_question
     ask = chat_question.ask(rows)
-    asks = several_questions(rows, ask or chat_question.ask(rows, bare=True)) or [(ask, q)]
+    asks = several_questions(rows, ask or chat_question.ask(rows, bare=True)) or [(ask, q or (question_line(ask) if ask else ''))]
     asks = [(a, x) for a, x in asks if a or x]
     for a in chat_question.passed_by(rows):  # B965: a question the person passed by with a new topic stays open
         if all(not b or b['id'] != a['id'] for b, _ in asks):
@@ -599,3 +600,5 @@ def questions_filed(c, todo, new: list, sid: str, n: int, rows: list) -> None:
         filed(c, [tid], {'n': n, 'sid': sid})  # F209a: reopened, it is about its question
         if a and (what := waiting.get(tid, '')):
             filed_question(c, sid, tid, a['id'], what)
+    from agent_runner import option_tasks
+    option_tasks.stamp(new)  # B1022: their stored option tasks are found by item id (control.py is at its line cap)

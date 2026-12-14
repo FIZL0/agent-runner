@@ -13,6 +13,7 @@ import tempfile
 from pathlib import Path
 
 from agent_runner import config as CF
+from agent_runner import config_settings as CFS
 from agent_runner import plat
 
 PLAN_AT = (('plan', 'dir'), ('plan', 'repo'), ('run', 'home'))  # where the plan and the worktrees are
@@ -66,13 +67,13 @@ def reset_problem(root: Path, side: str, table: str, key: str) -> str:
     at = table, key
     if at not in PLAN_AT and at not in (('run', 'notes'), ('models', 'providers')):
         return ''
-    row = next(k for t in CF.settings_snapshot(root)['tables'] if t['table'] == table for k in t['keys'] if k['key'] == key)
+    row = next(k for t in CFS.settings_snapshot(root)['tables'] if t['table'] == table for k in t['keys'] if k['key'] == key)
     other = 'device' if side == 'project' else 'project'
     if not row[f'has_{side}'] or (side == 'project' and row['has_device']):  # nothing changes here
         return ''
     v = row[other] if row[f'has_{other}'] else row['default']
     if at == ('models', 'providers'):
-        return CF.setting_check(root, table, key, v)
+        return CFS.setting_check(root, table, key, v)
     try:
         return _moved(root, table, key, v, given=row[f'has_{other}'])
     except SystemExit as e:

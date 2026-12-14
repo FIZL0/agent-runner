@@ -16,6 +16,7 @@ import time
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
+from agent_runner import pause_hold, plan_concepts
 from agent_runner import chat_question, control_harness, control_held, no_push, page_only, picker_known as PK, picker_reads as PR, plan as P, plansync, plat, push_left, shared_tools, stop_where as SW, stack, stop_now, taken_by
 from agent_runner.config import RUNNER, runner_cmd, shown_cmd
 from agent_runner.state import (ask_stop, C, clear_stop, default_branch, edited, git, init, queued, ROOT, run_up,
@@ -285,7 +286,7 @@ def cmd_key(argv: list[str], prog: str = f'{RUNNER} key') -> int:
         return 1
     keys = {'slots': lambda: [f'slots {a.count}'], 'key': lambda: a.keys}.get(
         cmd, lambda: [f'{cmd[0]} {"off" if a.off else "on"}'])()
-    send_key(*keys)
+    send_key(*pause_hold.own_key(keys))  # B1054: an agent that pauses the run is never stopped by it
     print(f'sent to the run: {", ".join(keys)} (it acts within a second; `{C.command} status` shows it)')
     return 0
 
@@ -330,11 +331,11 @@ def cmd_status(argv: list[str], prog: str = f'{RUNNER} status') -> int:
         lines = []
     from agent_runner.ui_model import agent_problem
     from agent_runner.watch import claude_login_line
-    print(status_text(up, st, read_events(), P.titles(C.done, C.todo),time.time(), waiting=waiting_ok(), wips=wip_main_info(),
+    print(status_text(up, st, read_events(), plan_concepts.titles(C.done, C.todo),time.time(), waiting=waiting_ok(), wips=wip_main_info(),
                       login=claude_login_line(), agent=agent_problem(st=st),
                       progress='\n'.join(x for x in (progress_line(a.window), release_line(P.lines(C.todo))) if x)))
     from agent_runner.web import page_line
-    for said in filter(None, (page_line(), plansync.share_hint(C), push_left.unpushed_line(ROOT, default_branch()))):  # F66, F460, B841
+    for said in filter(None, (__import__('agent_runner.tried_why').tried_why.status_block(st, P.lines(C.todo)), page_line(), plansync.share_hint(C), push_left.unpushed_line(ROOT, default_branch()))):  # F66, F460, B841, F781
         print(said)
     if lines and a.n:
         print('\nrun.log:\n' + '\n'.join(f'  {l}' for l in lines[-a.n:]))
@@ -370,7 +371,7 @@ def cmd_since(argv: list[str], prog: str = f'{RUNNER} since') -> int:
         mark = None
     now = dt.datetime.now().replace(microsecond=0)
     start = since_start(a.when, mark, now)
-    text, last = since_text(read_events(), start, P.titles(C.done, C.todo), now, since_mark=not a.when and bool(mark),
+    text, last = since_text(read_events(), start, plan_concepts.titles(C.done, C.todo), now, since_mark=not a.when and bool(mark),
                             waiting=waiting_ok(), wips=wip_main_info(), digest=not a.all)
     print(text)
     move_since_mark(last or now.isoformat())

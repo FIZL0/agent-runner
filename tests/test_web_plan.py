@@ -26,7 +26,9 @@ from _trust import asked, trusted_checks
 from agent_runner import config as CF  # noqa: E402
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from agent_runner import web as W  # noqa: E402
+from _webpatch import WP  # noqa: E402
 from test_web_sheet import DOM  # noqa: E402
 from _web import TODO, fake_repo, get, post, LOGIC_DRIVER, logic_js, in_tmp  # noqa: E402
 
@@ -101,7 +103,7 @@ def test_split_b811b(tmp: Path) -> None:
     eq((off['state'], 'waits_run' in off), ('split', False), 'with no run up too')
     (repo / 'plan' / 'TODO.md').write_text(SPLIT_TODO, encoding='utf-8')
     ran = []
-    with mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]):
+    with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]):
         r = U.run_control('queue_drop', tid='B763')
         eq((r['ok'], r['confirm'], ran), (False, ask, []), "and the page's")
         U.run_control('queue_drop', tid='B763', confirm=True)
@@ -110,7 +112,7 @@ def test_split_b811b(tmp: Path) -> None:
         print('  (no node here: the split row script test is skipped)')
         return
     eq(logic_js([['planWords', b, []], ['planWords', parked, []], ['idleWhy', {'queue': [b]}, []], ['idleWhy', {'queue': [b, b]}, []]]),
-       [words, "Parked: a run won't start it", 'Of 1 queued task, 1 waits for its parts.', 'Of 2 queued tasks, 2 wait for their parts.'],
+       [words, "On hold: a run won't start it", 'Of 1 queued task, 1 waits for its parts.', 'Of 2 queued tasks, 2 wait for their parts.'],
        "the run page's words")
 
 
@@ -163,8 +165,8 @@ def test_run_controls(tmp: Path) -> None:
     srv = W.serve(token, 0, '127.0.0.1', snap=lambda: {})
     url = f'http://127.0.0.1:{srv.server_address[1]}/act?t={token}'
     try:
-        with mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, 'sent to the run'))[1]]), \
-                mock.patch.object(U, 'SEND', [lambda text: (sent.append(text), {'ok': True, 'code': 0,
+        with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, 'sent to the run'))[1]]), \
+                mock.patch.object(UA, 'SEND', [lambda text: (sent.append(text), {'ok': True, 'code': 0,
                                                                                  'out': 'sent', 'argv': []})[1]]):
             for c, rq in zip(cs, reqs):
                 ran.clear()
@@ -194,7 +196,7 @@ def test_row_actions(tmp: Path) -> None:
     cs = [c for c in U.controls() if c['where'] in ('queue', 'shelved', 'release', 'need', 'concept')]
     opts = [f'Option {j}' for j in range(1, U.ANSWER_MAX + 1)]
     text = lambda c: c['label'].replace('Answer', 'Option') if c['answer'] else ''  # noqa: E731
-    eq(len(cs), 16 + U.ANSWER_MAX, 'the row actions the page draws (C35: Needs you and Concepts too)')
+    eq(len(cs), 17 + U.ANSWER_MAX, 'the row actions the page draws (C35: Needs you and Concepts too)')
     if shutil.which('node'):
         reqs = logic_js([['controlReq', c, {'tid': 'F83', 'sure': True, 'text': text(c), 'note': ' '}] for c in cs])
     else:
@@ -207,7 +209,7 @@ def test_row_actions(tmp: Path) -> None:
     url = f'http://127.0.0.1:{srv.server_address[1]}/act?t={token}'
     try:
         chat = lambda tid, wait: U.call(['control', '--new', tid])  # noqa: E731
-        with mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]), \
+        with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]), \
                 mock.patch.dict(U.ROW_FNS, {'need_chat': chat, 'concept_chat': chat}), \
                 mock.patch.object(U, 'need_label', lambda tid: 'CONFIRM'), \
                 mock.patch.object(U, 'row_of', lambda where, tid: {'id': tid, 'pri': 'normal', 'state': 'parked', 'ask': 'Look',
@@ -216,7 +218,7 @@ def test_row_actions(tmp: Path) -> None:
                 ran.clear()
                 code, out = post(url, rq)
                 # the stand-in row is parked: priority does not fit; its answers are options: not Yes and No
-                fits = c['key'] not in ('queue_priority', 'need_yes', 'need_no', 'queue_cancel')  # F455b: not taken by hand
+                fits = c['key'] not in ('queue_priority', 'need_yes', 'need_no', 'queue_cancel', 'queue_retry')  # F455b: not taken by hand; F781: not tried
                 eq((code, out.get('ok')), (200, fits), f'{c["label"]} sent from the page: {"runs" if fits else "refused"}')
                 eq(bool(ran), fits, f'{c["label"]}: its command ran or not, as the row allows')
     finally:
@@ -230,7 +232,7 @@ def test_start(tmp: Path) -> None:
     with mock.patch.dict(W.os.environ, {'AGENT_RUNNER_NO_WEB': ''}), mock.patch.dict(S.C.run, {'web': False}):
         eq(W.start_web(), None, '[run] web = false serves nothing')
     eq(W.page_line(), '', 'and status prints no address')
-    with mock.patch.dict(W.os.environ, {'AGENT_RUNNER_NO_WEB': ''}), mock.patch.object(W, 'lan_ip', lambda: '10.0.0.5'), \
+    with mock.patch.dict(W.os.environ, {'AGENT_RUNNER_NO_WEB': ''}), WP(W, 'lan_ip', lambda: '10.0.0.5'), \
             mock.patch.dict(S.C.run, {'web': True, 'web_port': 0}), mock.patch.object(S, 'log') as lg:
         srv = W.start_web()
     try:
@@ -247,9 +249,9 @@ def test_start(tmp: Path) -> None:
     finally:
         srv.stop()
     # F165: with Home installed it is on 127.0.0.1, and nothing shown names its port
-    with mock.patch.dict(W.os.environ, {'AGENT_RUNNER_NO_WEB': ''}), mock.patch.object(W, 'home_port', lambda: 8770), \
-            mock.patch.object(W, 'site_urls', lambda root=None: ['http://box:8770/p/proj/?t=HT']), \
-            mock.patch.object(W, 'tailscale_https_urls', lambda port, t: []), mock.patch.object(S, 'log') as lg:
+    with mock.patch.dict(W.os.environ, {'AGENT_RUNNER_NO_WEB': ''}), WP(W, 'home_port', lambda: 8770), \
+            WP(W, 'site_urls', lambda root=None: ['http://box:8770/p/proj/?t=HT']), \
+            WP(W, 'tailscale_https_urls', lambda port, t: []), mock.patch.object(S, 'log') as lg:
         srv = W.start_web()
         try:
             own = srv.server_address[1]
@@ -304,7 +306,7 @@ def test_parked(tmp: Path) -> None:
     q = {t['id']: t for t in U.queue_rows(todo.read_text(encoding='utf-8').splitlines())}
     eq(q['F83']['state'], 'parked', 'the model gives a task under Parked state parked')
     app = W.page_html().decode()
-    for part in ('<div class="sec">Parked<span class="ln"></span></div>', "Parked: a run won't start it",
+    for part in ('<div class="sec">Parked<span class="ln"></span></div>', "On hold: a run won't start it",
                  '${actBtns(acts,q.id)}${chatBtn(q)}</div>'):
         check(part in app, f'the run app has {part}')
     token = W.web_token()
@@ -327,7 +329,7 @@ def test_parked(tmp: Path) -> None:
         return
     rows = [{'id': 'F83', 'state': 'parked'}, {'id': 'F1', 'state': 'ready'}, {'id': 'B2', 'state': 'after'}]
     got = logic_js([['planWords', {'id': 'F83', 'state': 'parked'}, []], ['queueGroups', rows]])
-    eq(got[0], "Parked: a run won't start it", 'a parked row says so on the run app')
+    eq(got[0], "On hold: a run won't start it", 'a parked row says so on the run app')
     check('Ready' not in got[0], 'and never Ready')
     eq([[r['id'] for r in g] for g in got[1]], [['F1', 'B2'], ['F83']], 'the Queue, then the Parked group')
 
@@ -345,7 +347,7 @@ def test_shelved_f184(tmp: Path) -> None:
         print('  (no node here: the shelved script test is skipped)')
         return
     got = logic_js([['planWords', {'id': 'D3', 'state': 'shelved'}, []]])
-    eq(got, ['Shelved until you bring it back'], 'a shelved row says so')
+    eq(got, ['Set aside until you bring it back'], 'a shelved row says so (F669: in plainer words)')
 
 
 def test_concepts_view(tmp: Path) -> None:
@@ -354,7 +356,7 @@ def test_concepts_view(tmp: Path) -> None:
     opens a new chat (F183); the Plan view no longer lists concepts."""
     fake_repo(tmp)
     app = W.page_html().decode()
-    for part in ("['plan','Work'],['concepts','Concepts']", 'count={home:needs,concepts:cn}',
+    for part in ("['history','Done'],['goals','Goals'],['concepts','Concepts']", 'count={needs:needsCount(),concepts:cn,',
                  'concepts:conceptsHTML', "concepts:'Concepts'", 'cs.map(conceptCard)'):
         check(part in app, f'the run app has {part}')
     for gone in ('data-kadd', 'kform', '[data-kin]', 'newConceptReq', 'growKin', 'S.kOpen', 'S.kText', 'S.kSaid', 'x.kq'):
@@ -918,6 +920,29 @@ def test_concept_full_page_f557(tmp: Path) -> None:
     check('.cfpage{position:fixed;inset:0' in text, 'it fills the screen')
 
 
+def test_concept_page_overlay_f682(tmp: Path) -> None:
+    """F682: the full options page is an inset frame over a dimmed backdrop; a click on the backdrop closes it as the X does,
+    and Esc too."""
+    text = W.PAGE.read_text(encoding='utf-8')
+    fn = 'function conceptFrame(' + text.split('function conceptFrame(', 1)[1].split('\n/*', 1)[0]
+    click = text.split("if(x=q('[data-framepageclose]'))", 1)[1].split('\n', 1)[0].split('  //', 1)[0]
+    js = ("const S={framePage:'F1'},I={ext:'',x:'X'},esc=s=>String(s),tq=p=>p;let renders=0;const render=()=>renders++;" + fn +
+          ";const n={id:'F1',title:'M',frame:'concept/K1'};const h=conceptFrame(n);"
+          # a click lands on the backdrop: the page's closest() finds its data-framepageclose, as the browser would
+          "const back=h.match(/<div class=\"cfback\"[^>]*>/)[0];const q=sel=>sel==='[data-framepageclose]'&&back.includes('data-framepageclose')?{}:null;let x;"
+          "(()=>{if(x=q('[data-framepageclose]'))" + click + "})();console.log(JSON.stringify([h,S.framePage,renders]))")
+    r = subprocess.run(['node', '-e', js], capture_output=True, text=True, timeout=60)
+    check(r.returncode == 0, 'node runs the backdrop click', r.stderr[-500:])
+    h, after, renders = json.loads(r.stdout)
+    check(h.index('class="cfback"') < h.index('class="cfbox"') and h.index('<iframe', h.index('cfbox')) > h.index('cfbox'), 'a backdrop, then the framed page above it', h)
+    check('cfback" data-framepageclose' in h and 'class="cfbox"' in h and h.count('data-framepageclose') == 2, 'the backdrop closes as the X does', h)
+    eq([after, renders], [None, 1], 'a click on the backdrop closes the full page, redrawn in place')
+    check('.cfpage .cfback{position:absolute;inset:0;background:var(--scrim)' in text, 'the backdrop is dimmed and lets the page show')
+    check(".cfpage .cfbox{position:relative" in text and 'border-radius:var(--r-l)' in text, 'an inset frame')
+    check("e.target.matches('dialog.cfpage')){e.preventDefault();cfpageClose()}" in text, 'Esc closes it')
+    check('<dialog class="cfpage"' in h and 'showModal()' in text, 'a modal dialog in the top layer: the whole window, over chat and side list')
+
+
 def test_decide_page_framed_f670(tmp: Path) -> None:
     """F670: a DECIDE item with a published options page shows in its Needs you card as the concept strip (maximize,
     then the full page with Download and X), not as a plain Open tab; one with no local copy keeps its Open link."""
@@ -971,5 +996,68 @@ def test_concept_as_need_f197b(tmp: Path) -> None:
     eq(got[2], '', 'a concept with no Needs you item keeps its old row')
 
 
+SPIN_DRIVER = r"""
+const fs = require('fs'), out = [];
+const el = () => { const e = {cls: new Set(), style: {setProperty(k, v) { this[k] = v }}, kids: [], textContent: '', attrs: {},
+  classList: {add: (...c) => c.forEach(x => e.cls.add(x)), remove: (...c) => c.forEach(x => e.cls.delete(x)),
+    toggle: (c, on) => on ? e.cls.add(c) : e.cls.delete(c), contains: c => e.cls.has(c)},
+  setAttribute(k, v) { e.attrs[k] = v }, getBoundingClientRect: () => ({left: 0, top: 0, width: 300, height: 600}),
+  set innerHTML(h) { e.kids = [el(), el()] }, get firstElementChild() { return e.kids[0] }, get lastElementChild() { return e.kids[1] },
+  remove() { e.gone = true }, offsetWidth: 36}; return e };
+let later = [], refreshes = 0, held = false;
+global.document = {addEventListener() {}, createElement: el, body: {append() {}}, querySelector: () => null};
+global.window = global; global.S = {}; global.PD = {}; global.noClick = false; global.DR = null;
+const els = {cview: Object.assign(el(), {hidden: true}), body: el()}; els.body.closest = () => els.body;
+global.$ = id => els[id] || (els[id] = el());
+global.setTimeout = f => later.push(f); global.requestAnimationFrame = f => later.push(f);
+global.calm = () => false; global.getComputedStyle = () => ({transform: 'none', opacity: '1'});
+global.newsRefresh = () => { refreshes++; return !held };
+global.springFrames = (a, b) => [a, b]; global.shiftOf = () => ({m42: 0});
+const PULL_AT = 70, pullAt = dy => dy;
+eval(fs.readFileSync(process.argv[2], 'utf8') + ';global.T={pullPane,pullStart,pullMove,pullEnd,refreshSpin:typeof refreshSpin==="function"?refreshSpin:null,get PULL(){return PULL},set PULL(v){PULL=v}}');
+const flush = () => { for (let i = 0; i < 5 && later.length; i++) { const l = later; later = []; l.forEach(f => f()) } };
+// a pull past PULL_AT, let go
+T.pullPane(els.body, []); const w = {pull: els.body, d: 0}; T.pullStart(w); T.pullMove(w, 100);
+const i = T.PULL.firstElementChild, inl = i.style.transform;
+T.pullEnd(w, true);
+out.push({path: 'pull', moved: inl || '', go: T.PULL.cls.has('go'), inline: i.style.transform || '', at: i.style['--at'] || '', before: refreshes});
+flush(); out.push({path: 'pull', after: refreshes, go: T.PULL.cls.has('go')});
+// the Refresh button
+T.PULL = null; refreshes = 0;
+if (T.refreshSpin) { T.refreshSpin(); const p = T.PULL;
+  out.push({path: 'button', go: !!p && p.cls.has('go'), before: refreshes, inline: p ? p.firstElementChild.style.transform || '' : 'none'});
+  flush(); out.push({path: 'button', after: refreshes});
+  held = true; T.PULL = null; T.refreshSpin(); const q = T.PULL; flush(); out.push({path: 'held', go: q.cls.has('go')}) }
+else out.push({path: 'button', missing: true});
+console.log(JSON.stringify(out));
+"""
+
+
+def test_refresh_spin_b1013(tmp: Path):
+    print('B1013: pull to refresh and the Refresh button show one spinner that spins until the reload')
+    page = Path(__file__).resolve().parent.parent / 'agent_runner' / 'page'
+    drv = tmp / 'spin.js'
+    drv.write_text(SPIN_DRIVER)
+    r = subprocess.run(['node', str(drv), str(page / '186-swipe.js')], capture_output=True, text=True, timeout=60)
+    check(r.returncode == 0, 'the driver runs', r.stderr[-800:])
+    if r.returncode:
+        return
+    o = json.loads(r.stdout)
+    check(o[0]['moved'].startswith('rotate'), 'the ring turns with the finger', o[0])
+    check(o[0]['go'] and o[0]['inline'] == '', 'let go: it spins, with no inline rotate left to fight the keyframes', o[0])
+    check(o[0]['at'] == '40deg', 'the spin goes on from the angle the finger left', o[0])
+    check(o[0]['before'] == 0 and o[1]['after'] == 1 and o[1]['go'], 'the reload starts once the spinner is drawn, and it spins on', o)
+    check(not o[2].get('missing'), 'the Refresh button has the same spinner (refreshSpin)', o[2])
+    if o[2].get('missing'):
+        return
+    check(o[2]['go'] and o[2]['before'] == 0 and o[3]['after'] == 1, 'the button: spins, then reloads', o[2:4])
+    check(not o[4]['go'], 'a held refresh does not leave the spinner spinning', o[4])
+    css = (page / '010-shared.css').read_text()
+    check('.pull.go i{' in css and 'border-top-color:currentColor' in css.split('.pull.go i{')[1].split('}')[0], 'spinning, the ring has one clear coloured arc', css[-900:])
+    check('animation:none!important' in (page / '150-shared.css').read_text(), 'reduced motion: a still ring')
+    click = (page / '183-click.js').read_text()
+    check("q('[data-newsrefresh]')){refreshSpin()" in click, 'Refresh/Reload buttons use refreshSpin')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_real_action), in_tmp(test_no_run_f402c1), in_tmp(test_split_b811b), in_tmp(test_run_controls), in_tmp(test_row_actions), in_tmp(test_start), in_tmp(test_diff), in_tmp(test_parked), in_tmp(test_shelved_f184), in_tmp(test_concepts_view), in_tmp(test_release_row_f131), in_tmp(test_new_drop_release_f186), in_tmp(test_manage_releases_f193), in_tmp(test_task_text_f85), in_tmp(test_need_heading_b793a), in_tmp(test_run_card_b763a), in_tmp(test_search_f212), in_tmp(test_plan_lists_f426b), in_tmp(test_release_waits_b825), in_tmp(test_release_height_b825), in_tmp(test_concept_as_need_f197b), in_tmp(test_concept_full_page_f557), in_tmp(test_decide_page_framed_f670)]))
+    raise SystemExit(report([in_tmp(test_real_action), in_tmp(test_no_run_f402c1), in_tmp(test_split_b811b), in_tmp(test_run_controls), in_tmp(test_row_actions), in_tmp(test_start), in_tmp(test_diff), in_tmp(test_parked), in_tmp(test_shelved_f184), in_tmp(test_concepts_view), in_tmp(test_release_row_f131), in_tmp(test_new_drop_release_f186), in_tmp(test_manage_releases_f193), in_tmp(test_task_text_f85), in_tmp(test_need_heading_b793a), in_tmp(test_run_card_b763a), in_tmp(test_search_f212), in_tmp(test_plan_lists_f426b), in_tmp(test_release_waits_b825), in_tmp(test_release_height_b825), in_tmp(test_concept_as_need_f197b), in_tmp(test_concept_full_page_f557), in_tmp(test_decide_page_framed_f670), in_tmp(test_concept_page_overlay_f682), in_tmp(test_refresh_spin_b1013)]))

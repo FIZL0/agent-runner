@@ -16,6 +16,7 @@ from pathlib import Path
 
 from agent_runner import web_push as P
 
+PASSKEYS_ON = False  # F729a: passkeys are off; the token address signs in. The code stays for later.
 FILE = 'passkeys.json'
 TTL = 300.0  # a challenge's life, seconds
 

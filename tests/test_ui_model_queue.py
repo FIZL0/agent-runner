@@ -118,9 +118,13 @@ def test_outcome_history():
         with mock.patch.object(U.S, 'C', Fake(d)):
             rows = U.with_outcomes([{'id': 'F1'}, {'id': 'B3'}, {'id': 'F9'}])
         eq(rows[0].get('outcome'), 'Ended partial: the rest is filed as F2.', 'partial with its follow-up')
-        eq(rows[1].get('outcome'), 'Check skipped: tap it on the iPhone: the skipped check is a by-hand device check.',
+        eq(rows[1].get('outcome'), 'Not checked: tap it on the iPhone: the skipped check is a by-hand device check.',
            'skipped by-hand check')
         check('outcome' not in rows[2], 'no outcome kept: none shown', rows[2])
+        (d / 'notes' / 'outcome-landed').mkdir(parents=True)
+        (d / 'notes' / 'outcome-landed' / 'F9.json').write_text(json.dumps({'did': 'added it'}), encoding='utf-8')
+        with mock.patch.object(U.S, 'C', Fake(d)):
+            eq(U.with_outcomes([{'id': 'F9'}])[0].get('did'), 'added it', 'F720: the Landed line carries its result')
 
 
 if __name__ == '__main__':

@@ -14,18 +14,19 @@ from unittest import mock
 from _check import eq, report
 
 from agent_runner import loop, loop_upgrade as LU, state as S  # noqa: E402
-from agent_runner import runner as R  # noqa: E402
+from agent_runner import state as state_m  # noqa: E402
 
 
 def test_held_merge_after_restart() -> None:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
         subprocess.run(['git', 'init', '-q', d], check=True)
-        R.init(d)
+        state_m.init(d)
         S.C.notes('x').parent.mkdir(parents=True, exist_ok=True)
         done = []
         with mock.patch.multiple(LU, log=lambda *a: None, git=lambda *a, **k: mock.Mock(stdout='abc'),
                                  stack=mock.Mock(**{'fork.return_value': 'main'})), \
                 mock.patch.object(LU.P, 'release', lambda t: False), \
+                mock.patch('agent_runner.merge_run.on', lambda: False), \
                 mock.patch.object(loop, 'finish', lambda tid, n, sid, branch: done.append((tid, n, sid))):
             before = loop.Run(mock.Mock(), 2, False, 'main', '', 30, 20, 5)
             before.restart_due = True

@@ -9,13 +9,17 @@ turn state it leaves for the next step, in a throwaway repo with the gate, repai
 from __future__ import annotations
 
 import os
+import shlex
 import sys
+import time
 import tempfile
 from pathlib import Path
 
 from _check import check, eq, git, report
 
-from agent_runner import config as CF, runner as R  # noqa: E402
+from agent_runner import config as CF, join, land, merge, sched, slots, state  # noqa: E402
+from agent_runner import state as m_state  # noqa: E402
+from _names import N, share, value  # noqa: E402
 from agent_runner import merge as M  # noqa: E402
 from agent_runner import gated_moves as GM  # noqa: E402
 
@@ -50,16 +54,15 @@ def turn(d: Path, tid: str = 'B1', solo: bool = True) -> M.BatchTurn:
 
 def patched(**vals):
     """Set runner names (in every module that holds them) for a block; give back a function that restores."""
-    saved = {k: getattr(R, k) for k in vals}
-    for k, v in vals.items():
-        setattr(R, k, v)
-    return lambda: [setattr(R, k, v) for k, v in saved.items()]
+    saved = {k: value(k) for k in vals}
+    share(**vals)
+    return lambda: share(**saved)
 
 
 def test_build(repo: Path):
     print('batch_build: the merge of task/<tid>, with riders unless solo, on the branch head')
-    R.init(repo)
-    d = R.worktree('merge', 'main')
+    state.init(repo)
+    d = slots.worktree('merge', 'main')
     head = git(repo, 'rev-parse', 'main')
     restore = patched(log=lambda *a, **k: None)
     try:
@@ -70,7 +73,7 @@ def test_build(repo: Path):
         eq(git(d, 'rev-parse', 'HEAD'), t.merged, 't.merged is the merge commit in the merge worktree')
         files = git(d, 'ls-tree', '--name-only', t.merged).split()
         check('b1.py' in files and 'b2.py' not in files, 'task/B1 is in it, task/B2 is not', files)
-        R.WAITING.add('B2')
+        join.WAITING.add('B2')
         try:
             t = turn(d, solo=False)
             eq(M.batch_build(t), None, 'a batch builds too')
@@ -78,7 +81,7 @@ def test_build(repo: Path):
             files = git(d, 'ls-tree', '--name-only', t.merged).split()
             check('b1.py' in files and 'b2.py' in files, 'both tasks are in the merge', files)
         finally:
-            R.WAITING.discard('B2')
+            join.WAITING.discard('B2')
         t = turn(d)
         t.repairs = ['0' * 40]
         eq(M.batch_build(t), None, 'a repair that no longer applies does not stop the build')
@@ -90,8 +93,8 @@ def test_build(repo: Path):
 
 def test_test(repo: Path):
     print('batch_test: the gate, the split of a failing batch and one repair per base')
-    R.init(repo)
-    d = R.worktree('merge', 'main')
+    state.init(repo)
+    d = slots.worktree('merge', 'main')
     gates, repairs = [], []
     t = turn(d)
     assert M.batch_build(t) is None
@@ -99,11 +102,11 @@ def test_test(repo: Path):
                       tested=lambda tid, d, base, tids: (gates.append(tids), 'the tests fail')[1],
                       repair_retest=lambda *a, **k: (repairs.append(a), None, None, [])[1:])
     try:
-        R.untestable = lambda f: True  # what B1's own `done` tested is the merged code: no gate again
+        N.untestable = lambda f: True  # what B1's own `done` tested is the merged code: no gate again
         eq(M.batch_test(t), None, 'gated by `done` on the same code: it may land')
         eq(gates, [], 'and the gate did not run')
-        R.untestable = UNTESTABLE
-        R.gated = lambda tid: False
+        N.untestable = UNTESTABLE
+        N.gated = lambda tid: False
         merged = t.merged
         eq(M.batch_test(t), None, 'the gate fails, the repair session fixes it: it may land')
         eq((len(gates), len(repairs)), (1, 1), 'one gate run, one repair session')
@@ -112,36 +115,36 @@ def test_test(repo: Path):
         eq(M.batch_test(t), 'the tests fail', 'failing again on the same base: no second repair, the why')
         eq(len(repairs), 1, 'still one repair session')
 
-        R.FAILED['B1'] = ['test_x']
-        R.blame = lambda tids, d, base, names: ['B2']
+        merge.FAILED['B1'] = ['test_x']
+        N.blame = lambda tids, d, base, names: ['B2']
         t = turn(d, solo=False)
         t.base, t.merged, t.riders = git(d, 'rev-parse', 'HEAD'), git(d, 'rev-parse', 'HEAD'), ['B2']
         try:
             eq(M.batch_test(t) is M.BATCH_RETRY, True, 'a batch that blame splits: build again')
-            check('B2' in R.ALONE and not t.solo, 'B2 merges in a turn of its own; B1 may still batch')
+            check('B2' in merge.ALONE and not t.solo, 'B2 merges in a turn of its own; B1 may still batch')
         finally:
-            R.ALONE.discard('B2')
+            merge.ALONE.discard('B2')
         blamed = []
-        R.blame = lambda tids, d, base, names: (blamed.append(names), [])[1]
-        R.FAILED['B1'] = ['test_x']
-        repair_merges, R.C.run['repair_merges'] = R.C.run['repair_merges'], False
+        N.blame = lambda tids, d, base, names: (blamed.append(names), [])[1]
+        merge.FAILED['B1'] = ['test_x']
+        repair_merges, state.C.run['repair_merges'] = state.C.run['repair_merges'], False
         t = turn(d, solo=False)
         t.base, t.merged, t.riders = git(d, 'rev-parse', 'HEAD'), git(d, 'rev-parse', 'HEAD'), ['B2']
         eq(M.batch_test(t) is M.BATCH_RETRY, True, 'a failing batch nobody is blamed for: build again')
         eq(blamed, [['test_x']], 'blame ran on the failing tests and named nobody')
         check(t.solo and t.repairs == [], 'B1 again alone, without repairs')
-        R.C.run['repair_merges'] = repair_merges
+        state.C.run['repair_merges'] = repair_merges
     finally:
         restore()
-        R.untestable, R.blame = UNTESTABLE, BLAME
-        R.FAILED.pop('B1', None)
+        N.untestable, N.blame = UNTESTABLE, BLAME
+        merge.FAILED.pop('B1', None)
         git(d, 'checkout', '-q', '--detach')
 
 
 def test_land(repo: Path):
     print('batch_land: catch up, land, record every task of the turn in LANDED')
-    R.init(repo)
-    d = R.worktree('merge', 'main')
+    state.init(repo)
+    d = slots.worktree('merge', 'main')
     lands = []
     restore = patched(caught_up=lambda tid, branch, d, base, merged, tids: None,
                       land=lambda tid, branch, merged: (lands.append(merged), 'conflict')[1])
@@ -150,28 +153,32 @@ def test_land(repo: Path):
         t.base, t.merged, t.riders = 'b0', 'm0', ['B2']
         eq(M.batch_land(t) is M.BATCH_RETRY, True, 'not caught up with the branch: build again')
         eq(lands, [], 'and nothing landed')
-        R.caught_up = lambda tid, branch, d, base, merged, tids: ('b1', 'm1')
+        N.caught_up = lambda tid, branch, d, base, merged, tids: ('b1', 'm1')
         eq(M.batch_land(t) is M.BATCH_RETRY, True, 'lost a race to land: build again')
         eq((t.base, t.merged, lands), ('b1', 'm1', ['m1']), 'it landed the caught-up merge')
         eq(M.batch_land(t, last=True), 'conflict', 'on the last try the race is the why')
-        R.land = lambda tid, branch, merged: None
+        N.land = lambda tid, branch, merged: None
         eq(M.batch_land(t), None, 'landed')
-        eq((R.LANDED.get('B1'), R.LANDED.get('B2')), (('b1', 'm1'), ('b1', 'm1')), 'B1 and its rider in LANDED')
+        eq((join.LANDED.get('B1'), join.LANDED.get('B2')), (('b1', 'm1'), ('b1', 'm1')), 'B1 and its rider in LANDED')
     finally:
         restore()
-        R.LANDED.pop('B1', None)
-        R.LANDED.pop('B2', None)
+        join.LANDED.pop('B1', None)
+        join.LANDED.pop('B2', None)
 
 
 def test_release_holds(repo: Path):
     print('F99: while a release is busy every other merge waits, and goes through once it has landed')
     import threading
-    R.init(repo)
+    state.init(repo)
     todo = repo / 'plan/TODO.md'
     text = todo.read_text(encoding='utf-8')
     todo.write_text(text + '- [ ] **V1** Release | after: all\n', encoding='utf-8')
     git(repo, 'commit', '-qam', 'plan: V1')
     git(repo, 'branch', 'task/V1')  # V1 started in a slot
+    from unittest import mock
+    from agent_runner import merge_run
+    old_path = mock.patch.object(merge_run, 'on', lambda: False)  # F767d: the hold is the old path's
+    old_path.start()
     built, said = [], []
     restore = patched(log=lambda msg, *a, **k: said.append(msg), note=lambda *a, **k: None,
                       fix_ahead=lambda tid, branch: None, research_held=lambda tid, branch: None,
@@ -192,6 +199,7 @@ def test_release_holds(repo: Path):
         eq((th.is_alive(), built, out), (False, ['B1'], ['stubbed']), 'once V1 landed, B1 merges')
         eq(M.releases({'B1', 'V1', 'V12'}), {'V1', 'V12'}, 'releases never ride in a batch, nor take riders')
     finally:
+        old_path.stop()
         restore()
         if git(repo, 'branch', '--list', 'task/V1'):
             git(repo, 'branch', '-D', 'task/V1')
@@ -205,7 +213,7 @@ UNTESTABLE, BLAME = M.untestable, M.blame
 def test_foreign_folder(repo: Path, tmp: Path):
     print('BUG2: a merge folder made from a second clone is added again from this repo, and its merge lands')
     from agent_runner import join as J, state as S
-    R.init(repo)
+    state.init(repo)
     clone = tmp / 'clone'
     git(tmp, 'clone', '-q', str(repo), str(clone))
     d = S.SLOTS_DIR / 'merge3'
@@ -215,7 +223,7 @@ def test_foreign_folder(repo: Path, tmp: Path):
     check(J.common_dir(d) != J.common_dir(repo), 'the folder belongs to the clone first')
     restore = patched(log=lambda *a, **k: None)
     try:
-        d = R.worktree('merge3', 'main')
+        d = slots.worktree('merge3', 'main')
         eq(J.common_dir(d), J.common_dir(repo), 'now it belongs to this repo')
         check(str(d) not in git(clone, 'worktree', 'list'), 'dropped from the clone\'s worktree list')
         eq(J.merge_into(d, 'task/B1', 'merge B1', 'B1'), [], 'task/B1 merges there')
@@ -292,7 +300,7 @@ def test_file_misses(tmp: Path):
     git(repo, 'commit', '-qm', 'B3: three')
     git(repo, 'checkout', '-q', 'main')
     git(repo, 'merge', '-q', '--no-ff', '-m', 'B3 merged', 'task/B3')
-    R.init(repo)
+    state.init(repo)
     restore = patched(log=lambda *a, **k: None)
     try:
         L.record_landed('B3', 'main', base, git(repo, 'rev-parse', 'main'), M)
@@ -320,7 +328,8 @@ def test_red_main(tmp: Path):
                                   'echo "error: could not compile"; exit 1; fi\n', encoding='utf-8')
     (repo / 'bad.rs').write_text('fn unused() {}\n', encoding='utf-8')
     (repo / 'runner.toml').write_text('[run]\ntest = "sh lint.sh"\nmin_free_gb = 0\nremote = false\n'
-                                      'repair_merges = false\nfix_merges = false\nbatch_max = 1\n', encoding='utf-8')
+                                      'repair_merges = false\nfix_merges = false\nbatch_max = 1\n'
+                                      'merge_queue = false\n', encoding='utf-8')  # F767d: the old path's hold
     (repo / '.gitignore').write_text('.runner/\n', encoding='utf-8')
     git(repo, 'add', '-A')
     git(repo, 'commit', '-qm', 'start, with main red')
@@ -330,7 +339,7 @@ def test_red_main(tmp: Path):
     git(repo, 'add', '-A')
     git(repo, 'commit', '-qm', 'B1: b1')
     git(repo, 'checkout', '-q', 'main')
-    R.init(repo)
+    state.init(repo)
     restore = patched(note=lambda *a, **k: None, published=lambda *a, **k: None)
     poll, RM.POLL = RM.POLL, 0.1
     out = []
@@ -359,6 +368,184 @@ def test_red_main(tmp: Path):
         restore()
 
 
+def test_edits_held(tmp: Path):
+    print('B1034: a merge held by the main checkout\'s edits past 30 min raises one Needs you ask')
+    import json
+    import time
+    from agent_runner import asks, edits_held as EH, loop
+    from agent_runner import state as S
+    repo = tmp / 'dirty'
+    repo.mkdir()
+    git(repo, 'init', '-q', '-b', 'main')
+    (repo / 'x.py').write_text('x\n', encoding='utf-8')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '-qm', 'start')
+    (repo / 'x.py').write_text('edited by a person\n', encoding='utf-8')  # the dirty main checkout
+    state.init(repo)
+    alarms = []
+    alarm, S.alarm = S.alarm, lambda *a: alarms.append(a)
+    try:
+        why, t0 = 'uncommitted edits in the main checkout to x.py', time.time()
+        f = asks.ask_file('B7')
+        check(not EH.held('B7', why, t0, now=t0 + 29 * 60) and not f.exists(), 'no ask before 30 min')
+        check(EH.held('B7', why, t0, now=t0 + 31 * 60), 'past 30 min it asks')
+        check(not EH.held('B7', why, t0, now=t0 + 61 * 60), 'and only once')
+        d = json.loads(f.read_text(encoding='utf-8'))
+        check('Commit' in d['summary'] and d['steps'], 'the ask file says what to do', d)
+        eq(len(alarms), 1, 'one alarm says it needs a person')
+        check('edits_held.held(' in Path(loop.__file__).read_text(encoding='utf-8'), 'the merge wait calls it')
+        EH.forget('B7')
+        check(not f.exists(), 'once the edits are gone the ask goes')
+    finally:
+        S.alarm = alarm
+
+
+def test_research_queues(tmp: Path):
+    print('F744: research whose diff changes code: approve off lands the findings and queues the rest; on, it asks')
+    repo = tmp / 'research'
+    repo.mkdir()
+    git(repo, 'init', '-q', '-b', 'main')
+    (repo / 'plan').mkdir()
+    (repo / 'plan/TODO.md').write_text('# TODO\n\n### Next\n\n- [ ] **R1** research one | files: plan/r1.md\n'
+                                       '- [ ] **R2** research two | files: plan/r2.md\n'
+                                       '- [ ] **R3** research three | files: plan/r3.md\n', encoding='utf-8')
+    (repo / 'plan/DONE.md').write_text('# DONE\n', encoding='utf-8')
+    (repo / 'a.py').write_text('# a\n', encoding='utf-8')
+    (repo / 'runner.toml').write_text('[run]\ntest = "true"\nmin_free_gb = 0\nremote = false\n', encoding='utf-8')
+    (repo / '.gitignore').write_text('.runner/\n', encoding='utf-8')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '-qm', 'start')
+    for tid in ('R1', 'R2'):
+        git(repo, 'checkout', '-q', '-b', f'task/{tid}')
+        (repo / f'plan/{tid.lower()}.md').write_text('findings\n', encoding='utf-8')
+        (repo / 'a.py').write_text(f'# a by {tid}\n', encoding='utf-8')
+        (repo / f'{tid.lower()}.py').write_text('x = 1\n', encoding='utf-8')
+        (repo / 'docs').mkdir(exist_ok=True)
+        (repo / f'docs/{tid.lower()}.md').write_text('a doc note\n', encoding='utf-8')
+        git(repo, 'add', '-A')
+        git(repo, 'commit', '-qm', f'{tid}: findings and code')
+        git(repo, 'checkout', '-q', 'main')
+    m_state.init(repo)
+    said = []
+    from agent_runner import research_queue as RQ
+    asks = RQ.asks
+    eq(asks(), False, 'approve is off here')
+    restore = patched(log=lambda msg, *a, **k: said.append(msg))
+    try:
+        eq(sorted(M.research_code('R1', 'main')), ['a.py', 'r1.py'], 'R1 changes code')
+        eq(M.research_held('R1', 'main'), None, 'approve off: R1 is not held')
+        eq(sorted(git(repo, 'diff', '--name-only', 'main...task/R1').split()), ['docs/r1.md', 'plan/r1.md'], 'task/R1 keeps its findings and Markdown (F755)')
+        eq(sorted(git(repo, 'diff', '--name-only', 'main...wip/R1').split()), ['a.py', 'docs/r1.md', 'plan/r1.md', 'r1.py'],
+           'the whole work is kept on wip/R1')
+        todo = (repo / 'plan/TODO.md').read_text(encoding='utf-8')
+        line = next((l for l in todo.splitlines() if 'wip/R1' in l), '')
+        check('files: a.py,r1.py' in line and '[ ] **R1**' in todo, 'a follow-up names the other files; R1 stays open', todo)
+        check(any('landing only its findings, the rest queued as' in m for m in said), 'one run-log line says so', said)
+        eq(git(repo, 'status', '--porcelain'), '', 'the plan change is committed')
+        RQ.asks = lambda: True
+        try:
+            why = M.research_held('R2', 'main') or ''
+        finally:
+            RQ.asks = asks
+        check('blocked on a person' in why, 'approve on: R2 is held', why)
+        check('Ship these changes?' in (repo / 'plan/TODO.md').read_text(encoding='utf-8'), 'with the card', why)
+        eq(git(repo, 'diff', '--name-only', 'main...task/R2').split(), ['a.py', 'docs/r2.md', 'plan/r2.md', 'r2.py'], 'task/R2 untouched')
+        print('F755: a research diff that changes only Markdown beyond its findings is not held')
+        git(repo, 'checkout', '-q', '-b', 'task/R3', 'main')
+        (repo / 'docs').mkdir(exist_ok=True)
+        (repo / 'docs/r3.md').write_text('note\n', encoding='utf-8')
+        git(repo, 'add', '-A')
+        git(repo, 'commit', '-qm', 'R3: a doc note')
+        git(repo, 'checkout', '-q', 'main')
+        eq(M.research_code('R3', 'main'), [], 'Markdown only is no code')
+    finally:
+        restore()
+
+
+def test_gate_hang(repo: Path):
+    print('B1097: the merge gate stops on hanging (no output, no CPU), not on being slow and busy')
+    from agent_runner import quiet, state
+    m_state.init(repo)
+    run, poll = state.C.run, quiet.POLL
+    saved = {k: run[k] for k in ('test', 'idle_timeout', 'gate_timeout', 'test_since')}
+    said = []
+    restore = patched(log=lambda msg, *a, **k: said.append(msg))
+    quiet.POLL = 0.2
+    try:
+        run.update(idle_timeout=1, gate_timeout=30, test_since='')
+        py = shlex.quote(sys.executable)
+        run['test'] = f"{py} -c 'import time\nt=time.time()\nwhile time.time()-t<3: pass'"
+        rc, out = M.merge_gate('B1', repo, dict(os.environ))
+        eq(rc, 0, 'a busy gate (CPU only, past the idle limit) passes')
+        run['test'] = f"{py} -c 'import time; time.sleep(60)'"
+        t0 = time.time()
+        rc, out = M.merge_gate('B1', repo, dict(os.environ))
+        eq(rc, 124, 'a silent hung gate is stopped and counts as failing')
+        check(time.time() - t0 < 15 and 'no output and no CPU' in out, 'by the idle rule, soon', out)
+        check(any('the gate was stopped: no output and no CPU' in m for m in said), 'the run log says which rule', said)
+        run['gate_timeout'] = 2
+        run['test'] = f"{py} -c 'import time\nwhile True: print(1, flush=True); time.sleep(0.1)'"
+        rc, out = M.merge_gate('B1', repo, dict(os.environ))
+        check(rc == 124 and 'total limit of 2s' in out, 'the total limit is the backstop', out)
+    finally:
+        quiet.POLL = poll
+        run.update(saved)
+        restore()
+
+
+class FakeQueue:
+    """What merge_run._queue_repair calls on its QueueRun: its outcome only."""
+    def __init__(self, tid: str, out: str):
+        self.out, self.why, self.got = {tid: out}, {tid: 'its gate failed: ' + out}, []
+
+    def requeue(self, tid):
+        self.got.append(('requeue', tid))
+
+    def give_up(self, tid, why):
+        self.got.append(('give_up', why))
+
+
+def test_fixable_fails(tmp: Path):
+    print('B1126: a red shared branch waits for its fix, a first conflict starts again fresh; nobody is asked')
+    from agent_runner import merge_fixable as MF, merge_run, red_queue
+    (tmp / 'b1126').mkdir()
+    repo = make_repo(tmp / 'b1126')
+    state.init(repo)
+    repairs = []
+    saved = (M.repair_merge, M.agent_held, red_queue.check, red_queue.wait_fix, M.fix_ahead)
+    M.repair_merge = lambda *a, **k: repairs.append(a[0]) or 'the repair session committed nothing'
+    M.agent_held = lambda: ''
+    red_queue.check = lambda tid, branch, d, out: 'B9'
+    red_queue.wait_fix = lambda tid, fix, branch: None
+    restore = patched(log=lambda *a, **k: None)
+    try:
+        q = FakeQueue('B1', 'FAILED tests/test_x.py')
+        merge_run._queue_repair(q, 'B1', 'main')
+        eq(q.got, [('requeue', 'B1')], 'a gate failing as main fails alone: queued again once the fix landed')
+        eq(repairs, [], 'and no repair session was spent on it')
+
+        git(repo, 'checkout', '-q', '-b', 'task/B3')
+        (repo / 'a.py').write_text('# theirs\n', encoding='utf-8')
+        git(repo, 'commit', '-qam', 'B3: a')
+        git(repo, 'checkout', '-q', 'main')
+        (repo / 'a.py').write_text('# ours\n', encoding='utf-8')
+        git(repo, 'commit', '-qam', 'main moves a')
+        q = FakeQueue('B3', 'x')
+        merge_run._queue_repair(q, 'B3', 'main')
+        why = q.got[0][1] if q.got and q.got[0][0] == 'give_up' else ''
+        check(why.startswith(MF.FRESH), 'a conflict the repair cannot merge: its why says it starts again fresh', q.got)
+        git(repo, 'branch', 'wip/B3', 'task/B3')
+        check(MF.fresh_park('B3', 'wip/B3', why), 'that park is forgiven')
+        check('B3' not in sched.parked_attempts(), 'and does not count toward asking a person')
+        check(not MF.conflict_redo('B3', 'conflict').startswith(MF.FRESH), 'a second conflict asks as before')
+
+        M.fix_ahead = lambda tid, branch: 'the fix session committed nothing'
+        check(merge_run.tries('B2', 'main').startswith(MF.FRESH), 'a conflict fix ahead that fails: starts again fresh')
+    finally:
+        (M.repair_merge, M.agent_held, red_queue.check, red_queue.wait_fix, M.fix_ahead) = saved
+        restore()
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         os.environ['CLAUDE_CONFIG_DIR'] = tmp
@@ -366,7 +553,9 @@ def main() -> int:
         return report([lambda: test_build(repo), lambda: test_test(repo), lambda: test_land(repo),
                        lambda: test_release_holds(repo), lambda: test_foreign_folder(repo, Path(tmp)),
                        lambda: test_gated_moves(Path(tmp)), lambda: test_file_misses(Path(tmp)),
-                       lambda: test_red_main(Path(tmp))])
+                       lambda: test_red_main(Path(tmp)), lambda: test_edits_held(Path(tmp)),
+                       lambda: test_research_queues(Path(tmp)), lambda: test_gate_hang(repo),
+                       lambda: test_fixable_fails(Path(tmp))])
 
 
 if __name__ == '__main__':

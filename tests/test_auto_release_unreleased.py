@@ -13,7 +13,8 @@ from unittest import mock
 
 from _check import check, eq, git, report
 
-from agent_runner import autorelease as A, runner as R  # noqa: E402
+from agent_runner import autorelease as A  # noqa: E402
+from agent_runner import state as state_m
 
 TODO = "# TODO\n\n### Next\n\n### Parked\n\n### Stretch\n"
 TOML = '[run]\ntest = "true"\nremote = false\nmin_free_gb = 0\nauto_release = { every = 2, idle = true }\n'
@@ -22,8 +23,8 @@ FULL = "# Changelog\n\n## Unreleased\n\n- Fixed: y (B2)\n\n## 0.1.0 (2026-01-01)
 
 
 def _changelog(text: str) -> None:
-    (R.ROOT / 'CHANGELOG.md').write_text(text, encoding='utf-8')
-    git(R.ROOT, 'commit', '-qam', 'changelog')
+    (state_m.ROOT / 'CHANGELOG.md').write_text(text, encoding='utf-8')
+    git(state_m.ROOT, 'commit', '-qam', 'changelog')
 
 
 def test_parse():
@@ -62,7 +63,7 @@ def main() -> int:
     git(repo, 'add', '-A')
     git(repo, 'commit', '-qm', 'start')
     os.environ['AGENT_RUNNER_REPO'] = str(repo)
-    R.init(repo)
+    state_m.init(repo)
     return report([test_parse, test_empty_skips, test_entries_queue])
 
 

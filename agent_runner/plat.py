@@ -531,3 +531,139 @@ def power_off() -> int:
         return sp.run(cmd).returncode
     except OSError:
         return 127
+
+
+# --- scheduling (B1067)
+
+_PRIO_SAID = [False]
+
+
+def _set_idle(pid: int, on: bool) -> None:
+    if hasattr(os, 'SCHED_IDLE'):  # Linux
+        if on:
+            os.sched_setscheduler(pid, os.SCHED_IDLE, os.sched_param(0))
+        else:
+            os.sched_setscheduler(pid, os.SCHED_OTHER, os.sched_param(0))
+    elif hasattr(os, 'setpriority'):  # macOS and other POSIX: nice 19, back to 0 (raising needs root: may fail)
+        os.setpriority(os.PRIO_PROCESS, pid, 19 if on else 0)
+    # Windows: left out; the run keeps its normal priority there
+
+
+def _tree_pids(root: int) -> list[int]:
+    """`root` and every process below it."""
+    if not Path('/proc/self/task').is_dir():
+        out, todo = [root], [root]
+        while todo:
+            kids = children(todo.pop())
+            out += kids
+            todo += kids
+        return out
+    parent: dict[int, int] = {}
+    for d in Path('/proc').iterdir():
+        if d.name.isdigit():
+            try:
+                parent[int(d.name)] = int((d / 'stat').read_text().rsplit(')', 1)[1].split()[1])
+            except (OSError, IndexError, ValueError):
+                pass
+    procs, todo = [root], [root]
+    while todo:
+        at = todo.pop()
+        kids = [p for p, pp in parent.items() if pp == at]
+        procs += kids
+        todo += kids
+    return procs
+
+
+def _tree_tids(root: int) -> list[int]:
+    """`root` and every process below it; on Linux every thread of each (the policy is per thread)."""
+    procs = _tree_pids(root)
+    if not Path('/proc/self/task').is_dir():
+        return procs
+    tids = []
+    for p in procs:
+        try:
+            tids += [int(t.name) for t in Path(f'/proc/{p}/task').iterdir()]
+        except OSError:
+            pass
+    return tids
+
+
+def low_priority(on: bool, pid: int | None = None) -> None:
+    """Switch the run's whole process tree (it and every descendant) to idle priority, or back to normal.
+    Never fails: an error is logged once to stderr."""
+    if WINDOWS:
+        return
+    root = pid or os.getpid()
+    try:
+        if _cgroup_idle(root, on):
+            return
+    except (OSError, ValueError, sp.SubprocessError) as e:
+        if not _PRIO_SAID[0]:
+            _PRIO_SAID[0] = True
+            print(f'low priority (cgroup): {e}', file=sys.stderr)
+    for p in _tree_tids(root):
+        try:
+            _set_idle(p, on)
+        except (OSError, ValueError) as e:
+            if not _PRIO_SAID[0]:
+                _PRIO_SAID[0] = True
+                print(f'low priority: {e}', file=sys.stderr)
+
+
+CGROUP = Path('/sys/fs/cgroup')
+
+
+def _cgroup_of(pid: int) -> Path | None:
+    for line in Path(f'/proc/{pid}/cgroup').read_text().splitlines():
+        if line.startswith('0::'):
+            return CGROUP / line[3:].lstrip('/')
+    return None
+
+
+def _cgroup_idle(root: int, on: bool) -> bool:
+    """Linux, cgroup v2 under systemd: the run's tree in a cgroup of its own whose cpu.idle is set. Unlike a
+    process's SCHED_IDLE, which an unprivileged process cannot leave (RLIMIT_NICE is 0), this goes back to
+    normal, and sessions started later inherit it. False when there is no such way here."""
+    if not sys.platform.startswith('linux') or not (CGROUP / 'cgroup.controllers').exists():
+        return False
+    tree = set(_tree_pids(root))
+    cg = _cgroup_of(root)
+    if cg is None:
+        return False
+    mine = {int(p) for p in (cg / 'cgroup.procs').read_text().split()}
+    if not mine <= tree:  # shared (a terminal's scope): move the tree into a scope of its own
+        unit = f'agent-runner-{root}.scope'
+        pids = ' '.join(str(p) for p in sorted(tree))
+        r = sp.run(['busctl', '--user', 'call', 'org.freedesktop.systemd1', '/org/freedesktop/systemd1',
+                    'org.freedesktop.systemd1.Manager', 'StartTransientUnit', 'ssa(sv)a(sa(sv))', unit, 'fail',
+                    '1', 'PIDs', 'au', str(len(tree)), *pids.split(), '0'],
+                   capture_output=True, text=True, timeout=10)
+        if r.returncode:
+            return False
+        for _ in range(50):  # the job moves the pids a moment later
+            cg = _cgroup_of(root)
+            if cg is not None and cg.name == unit:
+                break
+            time.sleep(0.1)
+        else:
+            return False
+    knob = cg / 'cpu.idle'
+    if not knob.exists():
+        return False
+    knob.write_text('1' if on else '0')
+    return True
+
+
+def is_low_priority(pid: int) -> bool:
+    """Whether `pid` runs at idle priority, by either way `low_priority` sets it."""
+    if hasattr(os, 'SCHED_IDLE') and os.sched_getscheduler(pid) == os.SCHED_IDLE:
+        return True
+    try:
+        cg = _cgroup_of(pid)
+        while cg is not None and cg != CGROUP and CGROUP in cg.parents:
+            if (cg / 'cpu.idle').exists() and (cg / 'cpu.idle').read_text().strip() == '1':
+                return True
+            cg = cg.parent
+    except OSError:
+        pass
+    return False

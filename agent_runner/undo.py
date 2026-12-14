@@ -7,6 +7,7 @@ import os
 import threading
 from pathlib import Path
 
+from agent_runner import plan_drop
 from agent_runner import freeze, merge as M, pitch, plan as P, plansync
 from agent_runner import state as S
 from agent_runner.land import REOPENED
@@ -62,12 +63,12 @@ def _undo_plan(x: dict, todo: Path, done: Path) -> None:
     said = 'not approved, its merge was undone' + (f': {x["why"]}' if x['why'] else '')
     if x['how'] == 'drop':
         if tid in live:
-            P.drop(tid, said, todo=todo, done=done)
+            plan_drop.drop(tid, said, todo=todo, done=done)
         elif tid in {t for _, _, t, _, _ in P.iter_tasks(P.lines(done))}:
             P.note(tid, f'dropped: {said}', todo=done)
         return
     if tid not in live:
-        P.restore(tid, todo=todo, done=done)
+        plan_drop.restore(tid, todo=todo, done=done)
         P.note(tid, said, todo=todo)
     else:
         P.unblock(tid, said, todo=todo)

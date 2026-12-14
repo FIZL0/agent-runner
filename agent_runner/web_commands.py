@@ -1,7 +1,17 @@
 """C45: the run page's web.py, the slash commands the composer menu offers.
 
-Part of `web`: `web` runs this file in its own namespace (see its PARTS), so these names are `web`'s, and a test that sets
-`web.X` reaches the code here. Not imported on its own."""
+A module of its own; `web` re-exports its names."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from agent_runner import session_now
+from agent_runner import state as S
+from agent_runner import ui_model as U
+
+
 
 # B119: the agent CLI's own slash commands the run app's composer menu offers after the session's skills
 BUILTIN_COMMANDS = (  # F170: Claude Code's own, as its 2.1.330 lists them (it keeps them in no file the page can read)

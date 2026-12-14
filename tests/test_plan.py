@@ -17,6 +17,11 @@ from pathlib import Path
 
 from _check import ROOT, check, eq, git, has, report, run
 
+from agent_runner import plan_brief
+from agent_runner import plan_concepts
+from agent_runner import plan_drop
+from agent_runner import plan_merge
+from agent_runner import plan_question
 from agent_runner import plan  # noqa: E402
 
 
@@ -657,16 +662,16 @@ def test_carry_notes():
     noted = ['### A', '- [ ] **A1** a — old — a person\'s note', '- [ ] **A2** b — another']
     ticked = ['### A', '- [ ] **A2** b']
     done = ['# DONE', '', '### A', '- [x] **A1** a — old — landed abc', '- [x] **Z1** z']
-    eq(plan.carry_notes(done, base, [ticked, noted]),
+    eq(plan_merge.carry_notes(done, base, [ticked, noted]),
        ['# DONE', '', '### A', "- [x] **A1** a — old — landed abc — a person's note", '- [x] **Z1** z'],
        'the new note only, not one the base had, nor one on a task still open')
-    eq(plan.carry_notes(plan.carry_notes(done, base, [ticked, noted]), base, [ticked, noted]),
-       plan.carry_notes(done, base, [ticked, noted]), 'and carried once')
+    eq(plan_merge.carry_notes(plan_merge.carry_notes(done, base, [ticked, noted]), base, [ticked, noted]),
+       plan_merge.carry_notes(done, base, [ticked, noted]), 'and carried once')
 
 
 def test_merge3():
     print('plan: a task list merges by section and task, each part against the base')
-    m = lambda o, b, t, own=None: plan.merge3(o.split('\n'), b.split('\n'), t.split('\n'), own)
+    m = lambda o, b, t, own=None: plan_merge.merge3(o.split('\n'), b.split('\n'), t.split('\n'), own)
     base = '### Critical\n\n### Next (in order)\n- [ ] **M1** first\n- [ ] **M2** then\n- [ ] **K2** another\n'
     main = '### Critical\n- [ ] **K2** another\n\n### Next (in order)\n- [ ] **M1** first\n- [ ] **M2** then\n'
     branch = '### Critical\n\n### Next (in order)\n- [ ] **M1** first — a note\n- [ ] **M2** then\n- [ ] **K2** another\n'
@@ -836,8 +841,8 @@ def test_merge_driver():
         git(r, 'checkout', '-q', 'main')
         todo.write_text('### Critical\n- [ ] **K2** another\n\n### Next\n- [ ] **M1** first\n', encoding='utf-8')
         git(r, 'commit', '-qam', 'move')
-        plan.install_driver(r, ['plan/TODO.md'])
-        plan.install_driver(r, ['plan/TODO.md'])
+        plan_merge.install_driver(r, ['plan/TODO.md'])
+        plan_merge.install_driver(r, ['plan/TODO.md'])
         att = (r / '.git' / 'info' / 'attributes').read_text(encoding='utf-8')
         eq(att.count('merge=agent-runner-plan'), 1, 'installed twice, listed once')
         p = subprocess.run(['git', 'merge', '-q', '--no-edit', 'task/M1'], cwd=r, capture_output=True, text=True,
@@ -960,8 +965,8 @@ def test_after_all():
         eq(plan.last_waits(todo), [(rel, ['C1'])], 'once the person answers and it reopens, it holds it again')
         plan.block('C1', 'needs a tool first', todo=todo, after=[])
         eq(plan.last_waits(todo), [(rel, ['C1'])], 'a task blocked on something other than a person still holds it')
-        plan.drop('C1', 'not wanted', **kw)
-        plan.drop('B1', 'not wanted', **kw)
+        plan_drop.drop('C1', 'not wanted', **kw)
+        plan_drop.drop('B1', 'not wanted', **kw)
         eq(plan.last_lines(todo), [f'{rel} waits for everything before it: nothing left'], 'and then nothing')
         # on a block: `(after all)`, freed by reopen only once nothing is left before it
         plan.add('F', 'another | files: a.py', **kw)
@@ -1134,7 +1139,7 @@ def test_release_kind():
         eq((r.returncode, r.stderr), (0, ''), 'plan add V needs no text, no --after and no --files')
         line = plan.section(todo, 'V1')[0]
         has(line, r'\*\*V1\*\* Release: bump the version .* \| after: all$', 'the default brief, `after: all`')
-        has(line, r'docs/SETUP\.md#versions.*CHANGELOG.*gh release view', 'the brief says what a release does')
+        has(line, r'versioning rules.*CHANGELOG.*gh release view', 'the brief says what a release does')
         eq(plan.index(todo)[2:5], ['[ ] F1', '[ ] F2', '[ ] V1'], 'at the end of Next, not a follow-up, even from an agent')
         eq(plan.last_waits(todo), [('V1', ['F1', 'F2'])], 'it waits on the earlier open tasks')
         r = run(root, 'plan', 'add', 'V', 'Release: cut the next version | files: CHANGELOG.md', env=env)
@@ -1194,6 +1199,29 @@ def test_alone_tag():
         check('release_alone' not in Config(root).raw['plan'], 'and the key is dropped')
 
 
+def test_release_brief_names_own_docs():
+    print('plan: B1031 the default release brief names agent-runner\'s SETUP.md only in agent-runner itself')
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        git(root, 'init', '-q')
+        (root / 'plan').mkdir()
+        todo = root / 'plan' / 'TODO.md'
+        todo.write_text('# TODO\n\n### Next\n\n', encoding='utf-8')
+        env = {**os.environ, 'AGENT_RUNNER_REPO': str(root), 'AGENT_RUNNER': '1'}
+        r = run(root, 'plan', 'add', 'V', env=env)
+        eq(r.returncode, 0, 'plan add V in another project: ' + r.stderr)
+        line = plan.section(todo, 'V1')[0]
+        check('SETUP.md' not in line and 'agent-runner' not in line, 'another project\'s brief names no '
+              'agent-runner docs', line)
+        check('Release: bump the version' in line and plan.RELEASE_BRIEF in line, 'it is the default brief', line)
+        eq(plan.waiting_default(plan.lines(todo), {'V1'}), 'V1', 'and is read back as the default')
+        old = line.replace(plan.RELEASE_BRIEF, plan.OLD_RELEASE_BRIEF)
+        eq(plan.waiting_default([old], {'V1'}), 'V1', 'an older version\'s brief still counts as the default')
+    own = plan.release_brief(ROOT / 'plan' / 'TODO.md')
+    check('docs/SETUP.md#versions' in own and own.startswith(plan.RELEASE_BRIEF), 'agent-runner\'s own still '
+          'names its versioning rules', own)
+
+
 def test_release_beside():
     print('plan: add V without [plan] release_alone writes `after: all` too: it waits for what is ahead (F99)')
     with tempfile.TemporaryDirectory() as tmp:
@@ -1217,7 +1245,7 @@ def test_release_beside():
 
 def test_unlabelled_block():
     print('plan: B35 a block with no caps label and no task to wait on lists under Needs you, and the watch says so')
-    from agent_runner import runner as R
+    from agent_runner import status as status_m
     with tempfile.TemporaryDirectory() as tmp:
         todo, done = plan.ensure(Path(tmp) / 'plan' / 'TODO.md', Path(tmp) / 'plan' / 'DONE.md')
         for text in ('flaky tests | files: a.py', 'waits on F1 | files: b.py', 'stale wait | files: c.py'):
@@ -1236,7 +1264,7 @@ def test_unlabelled_block():
            'Stuck: tests flake, unclear why (holds F2 too) - reply with what to do', 'in plain words, no caps label')
         now = __import__('datetime').datetime(2026, 11, 20, 15, 0)
         line = '=== 2026-11-20T14:35:00 F1: merged, blocked'
-        nl = R.needs_you_line(line, {}, now, [(*x, '') for x in plan.asks(todo, all=True)])
+        nl = status_m.needs_you_line(line, {}, now, [(*x, '') for x in plan.asks(todo, all=True)])
         eq(nl, '14:35  needs you: Stuck: tests flake, unclear why (holds F2 too) - reply with what to do [F1]',
            'since --follow --needs-you prints a line for the unlabelled block')
         plan.shelve('F3', todo=todo)
@@ -1376,10 +1404,10 @@ def test_iter_tasks_and_titles():
         todo.write_text('### Next\n- [ ] **B1** (follow-up, normal) Fix the menu flicker | files: a.py\n'
                         '- [ ] **B2** Keep the cache warm. Then more words\n', encoding='utf-8')
         done.write_text('- [x] **B1** an older wording\n- [x] **B0** Landed long ago — note\n', encoding='utf-8')
-        eq(plan.titles(done, todo), {'B1': 'Fix the menu flicker', 'B0': 'Landed long ago', 'B2': 'Keep the cache warm'},
+        eq(plan_concepts.titles(done, todo), {'B1': 'Fix the menu flicker', 'B0': 'Landed long ago', 'B2': 'Keep the cache warm'},
            'DONE.md then TODO.md: the later file wins; short titles drop tags, fields, notes and later sentences')
-        eq(plan.titles(todo, width=12)['B2'], 'Keep the…', 'width cuts at a word')
-        eq(plan.titles(Path(tmp) / 'missing.md'), {}, 'a missing file adds nothing')
+        eq(plan_concepts.titles(todo, width=12)['B2'], 'Keep the…', 'width cuts at a word')
+        eq(plan_concepts.titles(Path(tmp) / 'missing.md'), {}, 'a missing file adds nothing')
 
 
 def test_hook():
@@ -1425,7 +1453,7 @@ def test_refusals():
         (['edit', 'R1', '@'], (2, './run plan: edit takes no @ (`./run plan move ID WHERE` moves a task)\n')),
         (['edit', 'R1', '--files'], (2, './run plan: not edited: --files needs a value\n' + quote)),
         (['edit', 'R1', ''], (2, './run plan edit <ID> "new text" [--files A,B] [--after X,Y] [--test T] [--journal D] '
-                                 '[--model M] [--needs TOOL] [--pri LEVEL] [--alone | --no-alone] [--kind LETTER]\n')),
+                                 '[--model M] [--needs TOOL] [--pri LEVEL] [--alone | --no-alone] [--ui | --no-ui] [--kind LETTER]\n')),
         (['goal'], (1, './run plan: no `Goal:` paragraph above the first heading in TODO.md; '
                        '`./run plan goal "TEXT"` writes one\n')),
         (['unclaim', 'Z9'], (1, './run plan: no claim on Z9\n')),
@@ -1564,11 +1592,11 @@ def test_slot_writes_own_plan():
 def test_wrapped_decide():
     print('plan: a DECIDE line wrapped over two lines is read whole (B871)')
     msg = 'Here it is.\n\nDECIDE: Which layout for K26? [A: list / B: grid /\nC: tabs] (/concept/K26)'
-    q = plan.decide_question(msg)
+    q = plan_question.decide_question(msg)
     assert q == 'Which layout for K26? [A: list / B: grid / C: tabs] (/concept/K26)', q
-    assert plan.decide_question('DECIDE: Pick one? [A / B]\nThen I went on with other work.') == ''
-    assert plan.decide_question('DECIDE: Pick one? [A /\n\nB]') == ''
-    assert plan.decide_question('x\nDECIDE: Pick one? [A / B]') == 'Pick one? [A / B]'
+    assert plan_question.decide_question('DECIDE: Pick one? [A / B]\nThen I went on with other work.') == ''
+    assert plan_question.decide_question('DECIDE: Pick one? [A /\n\nB]') == ''
+    assert plan_question.decide_question('x\nDECIDE: Pick one? [A / B]') == 'Pick one? [A / B]'
 
 
 def test_multi_line_text():
@@ -1595,7 +1623,7 @@ def test_multi_line_text():
             made += 1
         plan.change('F1', said, **kw)
         back('F1', 'a change to an open task')
-        has('\n'.join(plan.brief('F1', root=Path(tmp), plan_dir=d)), re.escape(whole), 'and the brief has all of it')
+        has('\n'.join(plan_brief.brief('F1', root=Path(tmp), plan_dir=d)), re.escape(whole), 'and the brief has all of it')
         plan.block('F2', 'CONFIRM: does it work?', todo=todo, after=[])
         plan.change('F2', said, **kw)
         back('F2', 'a change to an ask')
@@ -1626,7 +1654,7 @@ def test_multi_line_text():
 
 
 if __name__ == '__main__':
-    sys.exit(report([test_wrapped_decide, test_multi_line_text, test_refusals, test_iter_tasks_and_titles, test_hook, test_done_gate, test_channel,test_edit, test_unlabelled_block, test_plan_last, test_after_all, test_after_all_added_last, test_after_all_skips_stuck, test_after_all_skips_never_started, test_release_kind, test_alone_tag, test_release_beside,test_goal,test_plan_roundtrip, test_plan_reopen, test_plan_index_and_sections, 
+    sys.exit(report([test_wrapped_decide, test_multi_line_text, test_refusals, test_iter_tasks_and_titles, test_hook, test_done_gate, test_channel,test_edit, test_unlabelled_block, test_plan_last, test_after_all, test_after_all_added_last, test_after_all_skips_stuck, test_after_all_skips_never_started, test_release_kind, test_alone_tag, test_release_brief_names_own_docs, test_release_beside,test_goal,test_plan_roundtrip, test_plan_reopen, test_plan_index_and_sections, 
                      test_split_parents, test_add_bottom, test_add_pri, test_add_subtask, test_kinds, test_need_files, test_add_stray_args, test_hand_edits_commit, test_hand_edits_push, test_similar, test_add_refuses_a_duplicate, test_add_refuses_the_same_text, test_concurrent_same_add, test_carry_notes,
                      test_merge3, test_concurrent_add, test_merge_driver, test_needs_you,
                      test_needs_own_project, test_needs_config, test_slot_writes_own_plan]))

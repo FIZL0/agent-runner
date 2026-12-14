@@ -1,9 +1,10 @@
 document.addEventListener('click',async e=>{
   const q=s=>e.target.closest(s);let x;
   if(q('[aria-expanded],#sheet button'))MO.folded=Date.now();  // F189b
+  if(q('[data-framepage],[data-tool=termopen]')){const r=e.target.getBoundingClientRect();POP_AT={x:e.detail?e.clientX:r.left+r.width/2,y:e.detail?e.clientY:r.top+r.height/2}}  // F711: the popup grows from here
   if(S.undo&&!q('[data-undo]'))finalDelete();  // F118: any other click makes the delete final
   if(x=q('[data-feedkey]')){feedKey(x.dataset.feedkey);return}  // F114
-  if(q('[data-newsrefresh]')){newsRefresh();return}  // F149
+  if(q('[data-newsrefresh]')){refreshSpin();return}  // F149; B1013: with the pull's spinner
   if(x=q('[data-newslater]')){newsLater(x.dataset.newslater);return}
   if(q('[data-feedkeys]')){keysToggle();return}
   if(q('[data-login]')){loginOpen();return}  // F126b
@@ -12,6 +13,7 @@ document.addEventListener('click',async e=>{
     try{await navigator.clipboard.writeText(S.feedText||'');toast('Copied')}catch(err){pick();toast('Selected: copy it with your own Copy')}return}
   if(x=q('[data-resume]')){const n=x.dataset.resume;outbox('resume_chat',{chat:n},{res:n,say:`Resume ${threadTitle(n)}`});return}
   if(q('#sheetscrim')||q('[data-closesheet]')){closeSheet();return}
+  if(q('[data-needfold]')&&!q('button,a,input,textarea,select,label')&&!String(getSelection()||'')){closeSheet();return}  // B1051: a tap on an open Needs you card's top
   if(S.planMenu&&!q('.qacts,[data-planmenu]'))setTimeout(rowMenuShut);  // F429b: what was pressed goes on
   if(x=q('[data-planmenu]')){rowMenuOpen(x.dataset.planmenu);return}
   if(x=q('[data-menuact]')){menuAct(x.dataset.menuact,x.dataset.tid);return}
@@ -97,7 +99,8 @@ document.addEventListener('click',async e=>{
     const n=c.needs==='n'?String(S.f.slotsn||'').trim():'', tid=x.dataset.tid||'';
     const need=c.answer?needOf(tid):null;if(c.answer&&!need)return;
     const text=need?(need.labels||{})[c.key]||c.label:'', note=need&&x.closest('#sheet')?S.f[askField(tid)]:'';  // F180
-    const rq=controlClick(c,{n,tid,sure:x.hasAttribute('data-sure'),text,note});
+    const keys=need&&need.label==='PITCH'?(need.changes||[]).map(y=>y.key).filter(Boolean):undefined;  // B1107
+    const rq=controlClick(c,{n,tid,sure:x.hasAttribute('data-sure'),text,note,keys});
     if(rq.ask){S.sure=c.key+(tid?':'+tid:'');render(true);return}  // F82: asked in the page, no browser dialog
     if(c.needs==='n'&&!/^\d+$/.test(n))return toast('Type how many slots first',true);
     S.sure=null;S.f.slotsn='';
@@ -114,16 +117,16 @@ document.addEventListener('click',async e=>{
   if(x=q('[data-framepage]')){S.framePage=x.dataset.framepage;render(true);return}  // F557
   if(x=q('[data-framepageclose]')){S.framePage=null;render(true);return}  // F557
   if(x=q('[data-framefull]')){const k=x.dataset.framefull;S.frameFull={...(S.frameFull||{}),[k]:!(S.frameFull||{})[k]};render(true);return}  // F463
-  if(x=q('[data-pitchopen]')){const n=S.snap.needs[+x.dataset.pitchopen];if(!n)return;  // F98
+  if(x=q('[data-pitchopen]')){const n=needAt(+x.dataset.pitchopen);if(!n)return;  // F98
     S.pitchOpen={...(S.pitchOpen||{}),[n.id]:!(S.pitchOpen||{})[n.id]};S.sure=null;render(true);return}
-  if(x=q('[data-pitchno]')){const n=S.snap.needs[+x.dataset.pitchno];if(!n)return;
+  if(x=q('[data-pitchno]')){const n=needAt(+x.dataset.pitchno);if(!n)return;
     const how=x.dataset.how, tid=x.dataset.tid||'';
     if(!x.hasAttribute('data-sure')){S.sure=`pitch:${n.id}:${how}:${tid}`;render(true);return}
     const why=x.closest('#sheet')?String(S.f[askField(n.id)]||'').trim():'';
     S.sure=null;outbox('pitch_no',{pid:n.id,how,tid,confirm:true,...(why?{why}:{})},{need:n.id,say:`${n.id} · Not this${tid?': '+tid:''}`});return}
-  if(x=q('[data-reviewopen]')){const n=S.snap.needs[+x.dataset.reviewopen];if(!n)return;  // F444c
+  if(x=q('[data-reviewopen]')){const n=needAt(+x.dataset.reviewopen);if(!n)return;  // F444c
     S.reviewOpen={...(S.reviewOpen||{}),[n.id]:!(S.reviewOpen||{})[n.id]};S.sure=null;render(true);return}
-  if(x=q('[data-review]')){const n=S.snap.needs[+x.dataset.review];if(!n)return;
+  if(x=q('[data-review]')){const n=needAt(+x.dataset.review);if(!n)return;
     const tid=x.dataset.tid, k=`${n.id}:${tid}`, f=reviewField(n.id,tid), said=String(S.f[f]||'').trim();
     if(!said)return toast(x.dataset.how==='ask'?'Type your question first':'Say what you want instead first',true);
     if(x.dataset.how==='ask'){S.reviewAns={...(S.reviewAns||{}),[k]:{wait:said}};delete S.f[f];
@@ -135,6 +138,8 @@ document.addEventListener('click',async e=>{
   if(x=q('[data-setopen]')){const id=x.dataset.setopen;S.setOpen[id]=!S.setOpen[id];render(true);return}  // F97
   if(q('[data-setload]')){loadSettings();return}
   if(x=q('[data-setask]')){answerAsk(x.dataset.id,x.dataset.setask);return}  // C55b
+  if(q('[data-modeoffer]')){S.modeOffer=null;render(true);return}  // F667
+  if(x=q('[data-setmode]')){saveMode(x.dataset.setmode);return}  // F666
   if(x=q('[data-setsave]')){saveSetting(x.dataset.id,x.dataset.setsave);return}
   if(x=q('[data-setreset]')){resetSetting(x.dataset.id,x.dataset.setreset);return}
   if(x=q('[data-setstep]')){stepSetting(x.dataset.id,+x.dataset.setstep);return}

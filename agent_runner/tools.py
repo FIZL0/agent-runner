@@ -195,8 +195,38 @@ def _git_calls(cmd: str, cwd: Path):
         i += 1
 
 
+def _rm_on_variable(command: str) -> str | None:
+    """B1110: the first `rm`/`mv` in a shell command whose path holds a `$VAR`, or None."""
+    try:
+        lex = shlex.shlex(command, posix=False, punctuation_chars=';&|')
+        lex.whitespace_split = True
+        words = list(lex)
+    except ValueError:
+        return None
+    seg: list[str] = []
+    for w in words + [';']:
+        if w and set(w) <= set(';&|'):
+            if seg and seg[0] in ('rm', 'mv', 'sudo') and any('$' in a and not a.startswith("'") for a in seg[1:]):
+                return ' '.join(seg)
+            seg = []
+        else:
+            seg.append(w)
+    return None
+
+
+def own_journal(f: Path, journal: Path | None, task: str) -> bool:
+    """B1112: `f` is in the slot's own task journal folder: <journal>/<date>-<ID>-<slug>/ (or <journal>/<ID>/)."""
+    if not task or not _within(f, journal) or f == journal:
+        return False
+    top = f.relative_to(journal).parts[0]
+    # B1127: `task` may list a combined session's tasks, comma-separated: each one's folder is its own
+    return any(top == t or re.fullmatch(rf'\d{{4}}-\d{{2}}-\d{{2}}-{re.escape(t)}(-.*)?', top) is not None
+               for t in task.split(',') if t)
+
+
 def fence(tool: str, tool_input: dict, cwd: str | Path, worktree: str | Path | None, root: str | Path,
-          slots_dir: str | Path, notes: str | Path, push: bool) -> str | None:
+          slots_dir: str | Path, notes: str | Path, push: bool, journal: str | Path | None = None,
+          task: str = '') -> str | None:
     """Why the git fence denies this tool call, or None to let it run.
 
     Denied: `git push` in this project (its main checkout or any slot; elsewhere too while `[git] push` is off),
@@ -213,7 +243,7 @@ def fence(tool: str, tool_input: dict, cwd: str | Path, worktree: str | Path | N
         if not p:
             return None
         f = _real(p, cwd)
-        if _within(f, own):
+        if _within(f, own) or (journal and own_journal(f, _real(journal, cwd), task)):
             return None
         if _within(f, slots) or (_within(f, root) and not _within(f, notes_dir)):
             return (f'the git fence: {f} is outside your worktree ({own or "none"}). Change files only in your '
@@ -221,6 +251,10 @@ def fence(tool: str, tool_input: dict, cwd: str | Path, worktree: str | Path | N
         return None
     if tool != 'Bash':
         return None
+    var_path = _rm_on_variable((tool_input or {}).get('command', ''))
+    if var_path:
+        return (f'the shell fence: `{var_path}` removes or moves a path built from a shell variable, which stops on '
+                'a "dangerous rm" prompt nobody answers. Write it again with a literal absolute path, one plain command.')
     for where, sub, args in _git_calls((tool_input or {}).get('command', ''), cwd):
         if sub == 'push' and (not push or any(_within(where, r) for r in (own, root, slots))):
             from agent_runner import no_push
@@ -250,8 +284,19 @@ def fence_hook(argv: list[str]) -> int:
             why = control_fence(ev.get('tool_name', ''), ev.get('tool_input') or {}, ev.get('cwd') or os.getcwd(),
                                 argv[0], argv[1], argv[2], argv[3] == '1')
         else:
+            wt = os.environ.get('AGENT_RUNNER_WORKTREE')
+            journal, task = None, ''
+            if ev.get('tool_name') in EDIT_TOOLS:  # B1112: the slot's own task journal may live in the plan
+                try:
+                    from agent_runner.config import cfg
+                    journal = cfg(argv[0]).journal
+                    task = os.environ.get('AGENT_RUNNER_TASK') or task_here(wt or ev.get('cwd'))
+                    if task and (mates := os.environ.get('AGENT_RUNNER_TASKS')):  # B1127: a combined session's
+                        task = ','.join([task, *mates.split(',')])
+                except (Exception, SystemExit):
+                    journal = None
             why = fence(ev.get('tool_name', ''), ev.get('tool_input') or {}, ev.get('cwd') or os.getcwd(),
-                        os.environ.get('AGENT_RUNNER_WORKTREE'), argv[0], argv[1], argv[2], argv[3] == '1')
+                        wt, argv[0], argv[1], argv[2], argv[3] == '1', journal, task)
     except Exception:
         return 0
     if why:

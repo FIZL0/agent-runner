@@ -1,7 +1,18 @@
 """C45: the run page's web.py, a session's socket, live state and resume.
 
-Part of `web`: `web` runs this file in its own namespace (see its PARTS), so these names are `web`'s, and a test that sets
-`web.X` reaches the code here. Not imported on its own."""
+A module of its own; `web` re-exports its names."""
+
+from __future__ import annotations
+
+import json
+import re
+import socket
+
+from agent_runner import plat, provider_login, session_frame, watch
+from agent_runner import state as S
+from agent_runner import ui_model as U
+from agent_runner.web_urls import TTYD_INSTALL
+
 
 # --- the sessions' terminals ---------------------------------------------------------------------------------------
 
@@ -19,7 +30,7 @@ def terminal_fallback(name: str) -> dict:
     """F74: a chat without ttyd: how to install it (`mode` 'install'); the message box works meanwhile. B761: `cmd` is
     this machine's command, once in `out` (the page shows it as code); with none found, `out` lists them all. F126b:
     the login names its command, to be run by hand."""
-    cmd = ttyd_install_cmd()
+    cmd = _web().ttyd_install_cmd()
     if provider_login.is_login(name):  # F406a: a name already checked
         from agent_runner.config import RUNNER
         provider, _, domain = name.removeprefix(provider_login.PREFIX).partition('~')
@@ -122,3 +133,9 @@ def resume_chat(chat: str) -> dict:
 U.ACTIONS['resume_chat'] = resume_chat
 
 
+
+
+def _web():
+    """The `web` module, for the few names still defined in its parts (imported late: `web` imports this file)."""
+    from agent_runner import web
+    return web

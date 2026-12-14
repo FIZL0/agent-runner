@@ -17,3 +17,4 @@
 .meter .bar i.w{background:var(--warn)} .meter .bar i.b{background:var(--bad)} .meter .r{color:var(--muted)}
 .v-ok{color:var(--ok)} .v-warn{color:var(--warn)} .v-bad{color:var(--bad)}
 .card[data-k^="ask:"]>.row .ell2{display:-webkit-box;-webkit-line-clamp:3;line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}  /* B840a: a whole question, up to 2000 characters, is read by Open; a row with no Open has it whole */
+.pcard .ppin{color:var(--muted)} .pcard .ppin.on{color:var(--accent)} .pcard .ppin svg{width:16px;height:16px} .allbar .pauseat{min-height:var(--tap);cursor:pointer} .card.today .fold{all:unset;cursor:pointer;display:flex;align-items:center;gap:6px;min-height:var(--tap)} .card.today .fold .chev{display:inline-flex;transition:transform var(--dur) var(--ease)} .card.today .fold[aria-expanded="true"] .chev{transform:rotate(90deg)} .card.today .lrow{color:inherit;text-decoration:none;gap:var(--s2)}  /* F699 */

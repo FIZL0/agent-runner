@@ -13,7 +13,7 @@ from pathlib import Path
 from _check import check, eq, git, has, report, run
 
 from agent_runner import asks as A  # noqa: E402
-from agent_runner import runner as R  # noqa: E402
+from agent_runner import brief as brief_m, state as state_m  # noqa: E402
 
 LONG = 'press the button ' * 15
 
@@ -33,7 +33,7 @@ def make(t: Path) -> tuple[Path, dict]:
                                                              'F8')), encoding='utf-8')
     git(root, 'add', '-A')
     git(root, 'commit', '-qm', 'start')
-    R.init(root)
+    state_m.init(root)
     return root, {**os.environ, 'AGENT_RUNNER_REPO': str(root)}
 
 
@@ -199,7 +199,7 @@ def test_ready(root: Path, env: dict) -> None:
 
 def test_prompt(root: Path) -> None:
     print('the brief says it')
-    p = R.prompt_for('F3', 1, 1, root, 'main')
+    p = brief_m.prompt_for('F3', 1, 1, root, 'main')
     check('`--ready "<what is ready: what to do>"`' in p, 'the brief says when to use --ready', p)
     for k in ('It starts with what the person does, in words a person who never saw the task understands, and the reason '
               'comes second; it names no task id without that task\'s title.',

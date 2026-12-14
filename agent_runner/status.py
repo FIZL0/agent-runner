@@ -8,6 +8,8 @@ import os
 import re
 import time
 
+from agent_runner import plan_concepts
+from agent_runner import plan_split
 from agent_runner import pitch, plan as P, pr_rows, ready, shared_tools, theme, until_watch
 from agent_runner.config import shown_cmd
 from agent_runner.state import C, default_branch, git, project
@@ -387,6 +389,8 @@ def since_event(item, titles: dict[str, str]) -> tuple[str, str, str] | None:
         return stamp, tid, str(ev.get('text', '')).strip()
     if kind == pitch.EV_PITCH:  # F98: 'needs you: Approve 2 changes to push: … [pitch1]'
         return stamp, '', f'{SAID[EV_LEFT]}: {str(ev.get("text", "")).strip()}'
+    if kind == 'main_clean':  # F688: main_clean.EV_MAIN_CLEAN, what the daily clean-up of the main checkout freed
+        return stamp, '', str(ev.get('text', '')).strip()
     if kind == EV_CONTEXT and tid:  # F25: 'B32 peaked 168k (over 150k): runner.py 61k, test_runner.py 22k'
         top = str(ev.get('top') or '')
         return stamp, tid, f'{tid} peaked {ev.get("peak")}k (over {ev.get("warn")}k)' + (f': {top}' if top else '')
@@ -697,7 +701,7 @@ def follow(poll: float = 2.0, until: float | None = None, needs_you: bool = Fals
                 buf += data.decode('utf-8', errors='replace')
                 chunk, _, buf = buf.rpartition('\n')
                 landed = any((e := as_event(l)) and e['kind'] in (EV_LANDED, EV_PART) for l in chunk.splitlines())
-                lines, last = follow_lines(chunk, P.titles(C.done, C.todo), dt.datetime.now(), needs_you,
+                lines, last = follow_lines(chunk, plan_concepts.titles(C.done, C.todo), dt.datetime.now(), needs_you,
                                            waiting_ok() if landed else None, stop)
                 for l in lines:
                     print(l, flush=True)
@@ -757,14 +761,16 @@ def waiting_text(waiting, width: int = 60, now: dt.datetime | None = None, wips=
     now = now or dt.datetime.now()
     stamps = {w[1]: w[7] for w in waiting if len(w) > 7 and w[7]}
     out, shelved = [], 0
-    for label, tid, k, what, url, title, sh, *_ in P.in_order(waiting, stamps, cf['order']):
-        if sh:
-            shelved += 1
-            continue
+    from agent_runner.plan_wait import fold_same  # T128: tasks asking the same are one line with a count (B1145)
+    ordered = P.in_order(waiting, stamps, cf['order'])
+    shelved = sum(1 for w in ordered if w[6])
+    ordered, many = fold_same([w for w in ordered if not w[6]])
+    for label, tid, k, what, url, title, sh, *_ in ordered:
         title = title if len(title) <= width else title[:width - 1].rstrip() + '…'
         old = P.age(stamps.get(tid, ''), now) if cf['ages'] else ''
         out.append('  ' + (f'{old:>3}  ' if old else '') +
-                   f'{P.plain_ask(label, what, title, label == "DECIDE" and has_sheet(tid))} [{k or tid}]')
+                   f'{P.plain_ask(label, what, title, label == "DECIDE" and has_sheet(tid))} [{k or tid}]' +
+                   (f' ({many[tid]} tasks)' if tid in many else ''))
         if url:
             out.append(f'    {url}')
     out += wip_lines(wips or [], now)  # F23: a person's edits moved aside, never deleted by the run
@@ -797,7 +803,7 @@ def tool_lines(st: dict) -> list[str]:
     """F168: the Tools line and a line per task a shared tool, or memory (B184), keeps waiting."""
     from agent_runner.sched import taken  # here, not at the top: as merge and land do
     try:
-        split = [f'  {t} {said}' for t, said in P.split_waits(
+        split = [f'  {t} {said}' for t, said in plan_split.split_waits(
             P.lines(C.todo), busy={*taken(), *(st.get('running') or {}).values()}).items()]  # B196
     except (OSError, AttributeError):  # no plan, or no init
         split = []
@@ -807,6 +813,15 @@ def tool_lines(st: dict) -> list[str]:
             ([f'  {t} {said}' for t, said in shared_tools.wait_words(st=st).items()]) + split
     except (OSError, SystemExit, ValueError, KeyError, AttributeError):  # no plan, or no init: the lines, not status
         return split
+
+
+def _hosts_line() -> str:
+    """F726: 'Projects elsewhere: iFizBox on ryha (ssh omarchy-desktop)', the projects on other machines."""
+    try:
+        from agent_runner import project_hosts
+        return project_hosts.line()
+    except (OSError, ImportError, ValueError):
+        return ''
 
 
 def until_lines() -> list[str]:
@@ -894,6 +909,17 @@ def cap_held_line(st: dict, now: float) -> str:
     return held_line(st, caps, now)
 
 
+def pause_line(st: dict, now: float) -> str:
+    """F716: a pause held over 30 min (STATE `paused_since`) or a run-alone hold (STATE `alone`), as one line; ''."""
+    since = st.get('paused_since')
+    if st.get('alone'):
+        mins = f' for {int((now - since) // 60)} min' if since and now else ''
+        return f'  held for a task that runs alone{mins}: the other tasks wait until it ends'
+    if since and now and now - since >= 30 * 60:
+        return f'  paused for {int((now - since) // 60)} min: everything is still held; p (or `pause --off`) goes on'
+    return ''
+
+
 def chat_need_lines() -> list[str]:
     """F486: Needs you's lines of the live chats' DECIDE questions the run has not filed yet (`chat_question.live_needs`)."""
     from agent_runner import chat_question
@@ -930,6 +956,8 @@ def status_text(up: bool, st: dict, log_lines: list[str], titles: dict[str, str]
     if up and (held := cap_held_line(st, now)):  # F468: first, plainly
         out.insert(0, held)
     out.append(f'run up: {st.get("state", "starting")}' if up else 'no run is up')
+    if up and (paused := pause_line(st, now)):  # F716
+        out.append(paused)
     if nogate := no_gate_line():  # up or not: the next run merges untested too
         out.append(nogate)
     if agent:  # B764b: `ui_model.agent_problem`
@@ -954,7 +982,11 @@ def status_text(up: bool, st: dict, log_lines: list[str], titles: dict[str, str]
     if up:
         out += tool_lines(st)  # F168
     out += until_lines()
-    if st.get('merging'):
+    out += [x for x in (_hosts_line(),) if x]  # F726
+    from agent_runner.ui_model_mqueue import merge_queue_lines
+    mq = merge_queue_lines(st, titles)  # F767f: the merge queue in order, in place of merging
+    out += mq
+    if st.get('merging') and not mq:
         out.append('merging: ' + ', '.join(task_words(t, titles.get(t, ''), kinds) for t in st['merging']))
     events = lately_events(log_lines[-2000:], titles)
     if events:

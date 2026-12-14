@@ -23,7 +23,8 @@ from pathlib import Path
 from _check import ROOT, check, eq, git, report
 
 os.environ['AGENT_RUNNER_KEYRING'] = 'off'
-from agent_runner import devices as D, home as H, plan as P, runner as R, sched, shared_tools as T, ui_model as U  # noqa: E402
+from agent_runner import devices as D, home as H, plan as P, sched, shared_tools as T, ui_model as U  # noqa: E402
+from agent_runner import state as state_m
 from agent_runner import brief, config as CF, web as W  # noqa: E402
 
 CF.FIXED['merge_ahead'] = False
@@ -611,7 +612,7 @@ def main() -> int:
         os.environ['AGENT_RUNNER_HOME_CONFIG'] = str(tmp / 'homecfg')
         os.environ['AGENT_RUNNER_SSH_CONFIG'] = str(tmp / 'none')
         repo, other = make_repo(tmp, 'proj'), make_repo(tmp, 'other')
-        R.init(repo)
+        state_m.init(repo)
         seen = []
         have = shutil.which('ssh-agent') and shutil.which('ssh-keygen')
         tests = [test_hostile, lambda: test_folder(tmp), test_channel, test_redactor, test_other_kind,

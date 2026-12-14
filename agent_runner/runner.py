@@ -68,34 +68,20 @@ C3 split this file by responsibility; each module imports only the ones before i
              finished outside the slots is loop_sweep, its upgrade and restart step loop_upgrade), re-exported by loop
     cmds     the other commands: take, resume, key, upgrade, status, since, needs, sheet, stop,
              control, background and attach
-This module re-exports every name of theirs, so `runner.X` reads as before; `runner.X = v` reaches every
-module that uses X (`state.share`).
+This module re-exports only the library API below (C100); every other name lives in its module.
 """
 from __future__ import annotations
 
-import sys
-import types
-
-from agent_runner import (state, brief, sched, slots, watch, join, land, merge, control, status, feed, loop,
-                          cmds)
-from agent_runner.state import share
-
-for _m in (state, brief, sched, slots, watch, join, land, merge, control, status, feed, loop, cmds):
-    globals().update({k: v for k, v in vars(_m).items() if not (k.startswith('__') and k.endswith('__'))})
-del _m
+from agent_runner.loop import cmd_run
+from agent_runner.cmds import cmd_stop, cmd_resume
+from agent_runner.state import init, ask_stop, stopping
+from agent_runner.sched import pick, tasks
+from agent_runner.brief import prompt_for, PROMPT, OTHERS
+from agent_runner.land import reopen_landed, retry_reopened
+from agent_runner.merge import FIXER
 
 # The library API a wrapping project may call; these change only in a major version. `cmd_run(argv)` and
 # `cmd_stop(argv)` are the commands; `PROMPT`, `FIXER` and `OTHERS` may be replaced before `cmd_run`.
 __all__ = ['init', 'cmd_run', 'cmd_stop', 'pick', 'tasks', 'prompt_for', 'reopen_landed', 'retry_reopened',
            'ask_stop', 'stopping', 'cmd_resume', 'PROMPT', 'FIXER', 'OTHERS']
 
-
-class _Runner(types.ModuleType):
-    """`runner.X = v` sets X in every runner module that holds it, as one module's global did before C3."""
-
-    def __setattr__(self, name: str, value) -> None:
-        share(**{name: value})
-        super().__setattr__(name, value)
-
-
-sys.modules[__name__].__class__ = _Runner

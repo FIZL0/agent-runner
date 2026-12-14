@@ -15,13 +15,16 @@ re-reads it on every turn pays again. So the backlog is a command instead:
     ./run plan block <ID> --until CHECK[,CHECK] WHY   the same, waiting on what this machine checks by itself (below)
     ./run plan unblock <ID> [NOTE]   reopen: [ ], drop "BLOCKED: …", append NOTE (what unblocked it)
     ./run plan move <ID> WHERE   WHERE = top | before ID | after ID | in SECTION (its end); sub-items follow
-    ./run plan add PREFIX TEXT [--files A,B] [--after X,Y] [--test T] [--journal D] [--model M] [--size simple|complex] [--needs TOOL] [--pri LEVEL] [--alone] [--last] [--force] [@ WHERE]
+    ./run plan add PREFIX TEXT [--files A,B] [--after X,Y] [--test T] [--journal D] [--model M] [--size simple|complex] [--needs TOOL] [--pri LEVEL] [--alone] [--ui] [--branch lane/NAME] [--last] [--force] [@ WHERE]
                                  new "- [ ] **<next free id>** TEXT | files: A, B | after: X, Y …"; prints
                                  the id (warns without --files or --test). Refused (exit 3, nothing written) when an open task looks like the
                                  same work: `plan note` it there, or --force when it is different work.
                                  The very text and fields of one not done are refused with --force too.
                                  --last: at the end of Next, with `after: all above` (below)
                                  add V [TEXT] [--now]: a release (below); --alone: it runs alone (below)
+                                 --ui: the task changes the interface (a restyle holds it; words never count)
+                                 --branch lane/NAME: it lands on branch lane/NAME, made from the main branch if
+                                 new; on the main plan it stays blocked until that branch merges into main
     ./run plan drop <ID> WHY     not done but not wanted (a duplicate, overtaken): archived with "dropped: WHY";
                                  a slot running it is stopped, its branch deleted unmerged (B19). The last open
                                  part of a split task: that ticks if a part landed, else is one whole task again
@@ -37,11 +40,13 @@ re-reads it on every turn pays again. So the backlog is a command instead:
     ./run plan kinds             what each id letter means ([plan] kinds): an id's prefix says the kind of work
     ./run plan note <ID> TEXT    append " — TEXT" to the task (user details, priority reasons); a
                                  slot running it is told the note in its pane, as `tell` does
-    ./run plan edit <ID> [TEXT] [--files A,B] [--after X,Y] [--test T] [--journal D] [--model M] [--size simple|complex] [--needs TOOL] [--pri LEVEL] [--alone | --no-alone]
+    ./run plan retry <ID> [TEXT] note a task tried this run with why it stopped and the next step (F781),
+                                 so the run starts it again now, its brief carrying that note
+    ./run plan edit <ID> [TEXT] [--files A,B] [--after X,Y] [--test T] [--journal D] [--model M] [--size simple|complex] [--needs TOOL] [--pri LEVEL] [--alone | --no-alone] [--ui | --no-ui]
                                  rewrite the task in place: TEXT replaces its whole description, notes included;
                                  id, checkbox, BLOCKED, tags and fields kept, but each flag replaces its field,
                                  --pri retags it and moves it as `add` files that level, --alone/--no-alone sets
-                                 or clears its `(alone)` tag. A corrected instruction
+                                 or clears its `(alone)` tag, --ui/--no-ui its interface mark. A corrected instruction
                                  goes here, not in a note. A slot running it is told "Your task changed: …"
     ./run plan edit <ID> --wait-for X,Y|none   what a queued task waits for, exactly: replaces its `after:`, or the
                                  (after …) it is blocked on; none clears it. Refused for a release, a task that has
@@ -215,7 +220,7 @@ __all__ = ['PROG', 'HELP', 'lines', 'index', 'section', 'ensure', 'archive', 'ti
 
 ITEM = re.compile(r'^(\s*)- \[(.)\] \*\*([^\s*]+)')
 HEAD = re.compile(r'(#+) ')
-KEYS = ('files', 'ahead', 'after', 'test', 'journal', 'model', 'size', 'needs', 'split-by', 'held', 'moved')  # F435: ahead, written by auto release alone (release_ahead); F429a: moved, written by `move` alone (release_moves); F429: held, written by `hold` alone (row_hold); B196: split-by, written by `add` alone; F105: model, the task's own session model; F168: needs, shared tools
+KEYS = ('files', 'ahead', 'after', 'test', 'journal', 'model', 'size', 'needs', 'split-by', 'held', 'moved', 'ui')  # F677: ui, written by `add --ui`/`edit --ui` alone; F435: ahead, written by auto release alone (release_ahead); F429a: moved, written by `move` alone (release_moves); F429: held, written by `hold` alone (row_hold); B196: split-by, written by `add` alone; F105: model, the task's own session model; F168: needs, shared tools
 # ` | key: value` on a task's first line; a value ends at the next field, a note (` — `) or a BLOCKED
 FIELD = re.compile(r' \| (' + '|'.join(KEYS) + r'): (.*?)(?= \| (?:' + '|'.join(KEYS) + r'): | — | BLOCKED: |$)')
 JOURNAL_MAX = 12000  # chars of the newest journal file pasted into a brief; the rest is a Read away
@@ -930,7 +935,7 @@ def move(tid: str, where: str, ref: str | None = None, todo=None) -> None:
         del ls[i:i + len(got)]
         blk += got
     if where == 'top':  # B196: a person wants it now
-        blk[0] = _unheld(blk[0])
+        blk[0] = _ps._unheld(blk[0])
     j = _place(ls, where, ref)
     ls[j:j] = blk
     _write(todo, ls)
@@ -1014,7 +1019,9 @@ SKIPPED = ('Stretch', PARKED)
 # The id letters when a repo names none in [plan] kinds: kinds of work any project has
 KINDS = {'B': 'bug: something that worked, or should, is broken', 'F': 'feature: new behaviour',
          'T': 'tests and tooling: the gate, scripts, CI, the build', 'D': 'docs',
-         'R': 'research: find out, measure or check; no product change', 'C': 'cleanup: refactor, remove, tidy',
+         'R': 'research: find out, measure or check; no product change; it files its follow-ups and lands '
+              'quietly, unless the result needs a person\'s pick: then it ends on one findings page '
+              '(done --ready, fix tasks parked --pri later)', 'C': 'cleanup: refactor, remove, tidy',
          'K': 'concept: nothing is built yet; research the repo and publish an Artifact page of 2-3 options and a '
               'recommendation; the build waits for a person\'s OK',
          'V': 'release: waits for everything ahead of it, then starts beside running tasks; other merges wait '
@@ -1024,10 +1031,31 @@ KINDS = {'B': 'bug: something that worked, or should, is broken', 'F': 'feature:
 # duplicate of another release. Other tasks run beside it, but their merges wait while it is busy
 # (`merge.hold_for_release`, F99); tagged `(alone)` a run starts no other task beside one (`sched.clash`)
 RELEASE = 'V'
-RELEASE_BRIEF = ('Release: bump the version where the project keeps it, per its versioning rules (agent-runner\'s: '
-                 'docs/SETUP.md#versions), move CHANGELOG.md\'s Unreleased entries under the new version heading, '
-                 'commit to main so the release workflow tags and publishes it. Check: the release workflow '
+# B1031: the brief names no agent-runner docs, as every project's release gets it (another project's agent went
+# looking for agent-runner's SETUP.md across the whole disk); `release_brief` adds them in agent-runner itself.
+RELEASE_BRIEF = ('Release: bump the version where the project keeps it, per the project\'s versioning rules (e.g. '
+                 'its README, CHANGELOG.md or AGENTS.md), move CHANGELOG.md\'s Unreleased entries under the new version '
+                 'heading, commit to main so the release workflow tags and publishes it. Check: the release workflow '
                  'passed (gh run list) and gh release view shows the new tag')
+OLD_RELEASE_BRIEF = ('Release: bump the version where the project keeps it, per its versioning rules (agent-runner\'s: '
+                     'docs/SETUP.md#versions), move CHANGELOG.md\'s Unreleased entries under the new version heading, '
+                     'commit to main so the release workflow tags and publishes it. Check: the release workflow '
+                     'passed (gh run list) and gh release view shows the new tag')  # before B1031, still queued
+OWN_VERSIONS = ' Versioning rules: docs/SETUP.md#versions.'  # agent-runner's own, added after the brief
+
+
+def release_brief(todo=None) -> str:
+    """The default release brief for the project whose task list is `todo`: RELEASE_BRIEF, plus where agent-runner's
+    versioning rules are when that project is agent-runner itself (B1031)."""
+    todo, _ = ensure(todo)
+    own = any((d / 'agent_runner' / 'plan.py').is_file() and (d / 'docs' / 'SETUP.md').is_file()
+              for d in Path(todo).resolve().parents[:2])  # the plan folder and the repo it sits in, never above
+    return RELEASE_BRIEF + (OWN_VERSIONS if own else '')
+
+
+def default_brief(line: str) -> bool:
+    """Does the task line carry the default release brief, this version's or an older one (B1031)."""
+    return RELEASE_BRIEF in line or OLD_RELEASE_BRIEF in line
 
 
 def release(tid: str) -> bool:
@@ -1063,6 +1091,36 @@ def alone_flag(rest: list[str]) -> tuple[list[str], bool | None]:
     return [a for a in rest if a not in ('--alone', '--no-alone')], flag
 
 
+def ui_flag(rest: list[str]) -> tuple[list[str], bool | None]:
+    """F677: `plan add`/`edit` arguments without `--ui`/`--no-ui`, and what they asked: True, False or None.
+    `--ui` marks a task that changes the interface (a restyle holds it): ` | ui: yes` on its line."""
+    flag = None
+    for a in rest:
+        if a in ('--ui', '--no-ui'):
+            flag = a == '--ui'
+    return [a for a in rest if a not in ('--ui', '--no-ui')], flag
+
+
+def branch_flag(rest: list[str]) -> tuple[list[str], str | None]:
+    """F732: `plan add` arguments without `--branch lane/NAME` (`--branch NAME` and the hidden alias `--lane NAME`), and the
+    NAME given ('' for a bad one, None when not given). The task lands on branch lane/NAME, not the main branch
+    (concept K51): ` | branch: lane/NAME` on its line."""
+    from agent_runner import branch_queue as bq
+    out, branch, i = [], None, 0
+    while i < len(rest):
+        if rest[i] in ('--branch', '--lane'):
+            branch = rest[i + 1] if i + 1 < len(rest) else ''
+            i += 2
+            continue
+        if rest[i].startswith(('--branch=', '--lane=')):
+            branch = rest[i].split('=', 1)[1]
+        else:
+            out.append(rest[i])
+        i += 1
+    branch = branch if branch is None else branch.removeprefix(bq.PREFIX)
+    return out, (branch if branch is None or bq.valid(branch) else '')
+
+
 def open_release(ls: list[str]) -> str:
     """The id of a release task in TODO.md's lines `ls` not done yet (open or blocked), else ''."""
     return next((t for t in sorted(open_ids(ls)) if release(t)), '')
@@ -1073,7 +1131,7 @@ def add_release(todo=None) -> str:
     everything ahead of it now (F435: not what is queued above it later), at the end of the leading section. Its id."""
     from agent_runner import release_ahead  # here: it imports this module
     todo, _ = ensure(todo)
-    tid = add(RELEASE, RELEASE_BRIEF + f' | after: {ALL}', 'bottom', todo=todo)
+    tid = add(RELEASE, release_brief(todo) + f' | after: {ALL}', 'bottom', todo=todo)
     release_ahead.record(tid, todo)
     return tid
 
@@ -1082,7 +1140,7 @@ def cut_release(tid: str = '', todo=None) -> str:
     """File a release that starts at once, as `plan add V --now` does (F195a, `[run] auto_release` by count): or,
     with `tid`, make that waiting release one (critical, at the top, no `after:`). Its id."""
     if not tid:
-        return add(RELEASE, RELEASE_BRIEF, pri='critical', todo=todo)
+        return add(RELEASE, release_brief(todo), pri='critical', todo=todo)
     todo, _ = ensure(todo)
     ls = list(lines(todo))
     i = _find(ls, tid)
@@ -1097,7 +1155,7 @@ def waiting_default(ls: list[str], ids, queued=()) -> str:
     and has the default brief, as `plan add V` with no text files it, or is one auto release `queued` (an older
     version's brief). '' for none."""
     return next((tid for _, box, tid, _, i in iter_tasks(ls) if tid in ids and box == ' '
-                 and (RELEASE_BRIEF in ls[i] or tid in queued) and fields(ls[i]).get('after') == [ALL]), '')
+                 and (default_brief(ls[i]) or tid in queued) and fields(ls[i]).get('after') == [ALL]), '')
 
 
 def kinds() -> tuple[dict[str, str], bool]:
@@ -1153,7 +1211,7 @@ def add_args(rest: list[str]) -> tuple[str, str, str, bool, bool]:
             force = True
         elif a == '--last':  # F43: at the end of the leading section, `after: all above`
             last, after_flag, in_where = True, False, False
-        elif a == '--pri' or a.lstrip('-') in KEYS and a.startswith('--') and a not in (f'--{SPLIT_BY}', '--held', '--moved', '--ahead'):
+        elif a == '--pri' or a.lstrip('-') in KEYS and a.startswith('--') and a not in (f'--{_ps.SPLIT_BY}', '--held', '--moved', '--ahead'):
             if k + 1 >= len(rest) or rest[k + 1].startswith('--'):
                 no(f'{a} needs a value')
             if a in vals or (a == '--pri' and pri):
@@ -1367,6 +1425,8 @@ def add(prefix: str, text: str, where: str | None = None, ref: str | None = None
         raise SystemExit(f'{PROG}: --pri must be one of {" | ".join(PRI)}, not {pri!r}')
     todo, done = ensure(todo, done)
     text = one_line(text)
+    from agent_runner import bug_evidence  # F784: a repeat of a ticked bug names it
+    text = bug_evidence.linked(prefix, text, done)
     tid = next_id(prefix, [todo, done, *_other_checkouts(todo, done)], reserved(todo))
     reserve(todo, tid)
     ls = list(lines(todo))
@@ -1378,9 +1438,9 @@ def add(prefix: str, text: str, where: str | None = None, ref: str | None = None
         where = 'bottom'  # B926: `after: all` waits for what is above it; at the top it would wait for nothing
     j = _place_pri(ls, pri) if pri and not where else _place(ls, where or 'top', ref)
     from agent_runner import release_ahead, release_moves, row_hold  # here: they import this module
-    line = release_ahead.cleared(release_moves.cleared(row_hold.cleared(_unheld(f'- [ ] **{tid}** {text}'))))  # only this sets a split hold, `hold` a held task
-    if split_c and _big([line], tid, split_c):  # in the same write: no run reads the task without it
-        line += f' | {SPLIT_BY}: {split_stamp()}'
+    line = release_ahead.cleared(release_moves.cleared(row_hold.cleared(_ps._unheld(f'- [ ] **{tid}** {text}'))))  # only this sets a split hold, `hold` a held task
+    if split_c and _ps._big([line], tid, split_c):  # in the same write: no run reads the task without it
+        line += f' | {_ps.SPLIT_BY}: {_ps.split_stamp()}'
     ls[j:j] = [line]
     _write(todo, ls)
     return tid
@@ -1508,7 +1568,7 @@ def note(tid: str, text: str, todo=None) -> None:
 
 
 def edit(tid: str, text: str = '', keyed: str = '', pri: str | None = None, todo=None,
-         alone_: bool | None = None) -> str:
+         alone_: bool | None = None, ui_: bool | None = None) -> str:
     """F45: rewrite a task in place. `text` replaces its whole description, notes (` — …`) included, so a
     corrected instruction does not sit after the stale one; '' keeps them. The id, the checkbox, the
     `BLOCKED: …` tail, the `(follow-up, LEVEL)` tag and the keyed fields stay, except that fields given in
@@ -1535,7 +1595,7 @@ def edit(tid: str, text: str = '', keyed: str = '', pri: str | None = None, todo
     if text.strip():
         desc = prose(text).strip()
         new = dict(FIELD.findall(text))
-        new.pop(SPLIT_BY, None)
+        new.pop(_ps.SPLIT_BY, None)
         new.pop('held', None)  # F429: `hold` alone writes it
         new.pop('moved', None)  # F429a: `move` alone writes it
         new.pop('ahead', None)  # F435: auto release alone writes it
@@ -1553,6 +1613,10 @@ def edit(tid: str, text: str = '', keyed: str = '', pri: str | None = None, todo
     vals = {**old, **new, **dict(FIELD.findall(keyed))}
     if 'after' in {**new, **dict(FIELD.findall(keyed))}:  # F435: it waits for what the person says now
         vals.pop('ahead', None)
+    if ui_ is not None:  # F677: --ui marks it, --no-ui clears the mark
+        vals.pop('ui', None)
+        if ui_:
+            vals['ui'] = 'yes'
     fieldtext = ''.join(f' | {k}: {vals[k]}' for k in KEYS if k in vals)
     line = ' '.join(x for x in (head, tag, flag, desc) if x) + fieldtext + tail
     blk = [line] + rest_blk
@@ -1642,8 +1706,6 @@ UI_FILES = ('*.html', '*.htm', '*.css', '*.scss', '*.sass', '*.less', '*.vue', '
             '*.astro', '*.erb', '*.hbs', '*.jinja', '*.j2', '*.twig', '*.liquid', '*.qml', '*.xib',
             '*.storyboard', 'templates/**', 'static/**', 'public/**', 'assets/**', 'web/**', 'ui/**', 'site/**',
             'frontend/**', 'components/**', 'styles/**', 'pages/**', 'screens/**', 'views/**')
-UI_WORDS = re.compile(r'\b(ui|interface|screens?|pages?|buttons?|layouts?|styles?|styling|css|themes?|menus?|'
-                      r'dialogs?|icons?|fonts?|colou?rs?|dark mode|front[- ]?end|look and feel)\b', re.I)
 RESTYLE_HELD = 'held for restyle '
 HELD = re.compile(r'BLOCKED: (?:shelved: )?held for restyle ([A-Za-z]+\d+[a-z0-9]*) \(style: (.*)\): reopens ')
 LANDED_OLD = 'landed in the old style while the restyle waits: '
@@ -1652,13 +1714,12 @@ FREED: list[str] = []  # the held tasks the last `approve` reopened, for its mes
 
 
 def ui_task(line: str, globs=None) -> bool:
-    """Does the task line touch the interface: its `files:` meet `globs` (UI_FILES), or, naming no files, its
-    words do (a page, a screen, a button, the style)."""
-    from agent_runner.plan_concepts import title_of  # C52: the module imports this one
-    files = fields(line).get('files', [])
-    if files:
-        return bool(overlap(set(files), set(globs or UI_FILES)))
-    return bool(UI_WORDS.search(title_of(line)))
+    """Does the task line touch the interface: it is marked `| ui: yes` (`--ui`, F677), or its `files:` meet
+    `globs` (UI_FILES). Its words are never guessed at (F677)."""
+    f = fields(line)
+    if 'yes' in f.get('ui', []):
+        return True
+    return bool(overlap(set(f.get('files', [])), set(globs or UI_FILES)))
 
 
 def restyle_targets(globs=None, ids=None, todo=None) -> list[tuple[str, str]]:
@@ -2113,6 +2174,8 @@ def needs_lines(items: list, sheet=lambda tid: False) -> list[str]:
     are asks tuples in the order to show; `sheet(tid)` says a DECIDE has a pick sheet. No links, bodies or notes.
     B223a: a DECIDE shows its question, not the first sentence."""
     from agent_runner import need_detail
+    from agent_runner.plan_wait import fold_same
+    items, many = fold_same([a for a in items if not a[6]])  # B1145: one line for the tasks asking the same
     out = []
     for label, tid, k, what, _url, title, sh, *_ in items:
         if sh:
@@ -2136,7 +2199,7 @@ def needs_lines(items: list, sheet=lambda tid: False) -> list[str]:
                 cut = said[:end + 1]
             said = cut if cut == said else cut.rstrip(' :,;-(') + '…'
         said = what.strip()[:1] + said[1:] if what and said[:1].lower() == what.strip()[:1].lower() else _lower_first(said)
-        out.append(f'{k or tid} - {said}' + (f', {hint}' if hint else ''))
+        out.append(f'{k or tid} - {said}' + (f', {hint}' if hint else '') + (f' ({many[tid]} tasks)' if tid in many else ''))
     n = len(out)
     return out + ['Nothing needs you' if not n else '1 thing needs you' if n == 1 else f'{n} things need you']
 
@@ -2526,7 +2589,7 @@ def _push(root: Path) -> str:
 
 EDITS = ('tick', 'block', 'reopen', 'unblock', 'move', 'add', 'note', 'archive', 'drop', 'approve', 'revise',
          'confirm', 'change', 'shelve', 'unshelve', 'restore', 'edit', 'restyle', 'concept',
-         'hold', 'unhold', 'cancel')
+         'hold', 'unhold', 'cancel', 'retry')
 
 
 WORKTREE_ENV = 'AGENT_RUNNER_WORKTREE'  # B103: a slot's own worktree, set in its pane (slots.slot_env)
@@ -2794,7 +2857,7 @@ def _p_move(a, x):
 def _p_approve(a, x):
     from agent_runner.plan_concepts import approve  # C52: the module imports this one
     bid = approve(a.id, _text(a))
-    return x.say(f'approved: {bid} is open now, and a run starts it' + freed_line() + big_note(bid, x))
+    return x.say(f'approved: {bid} is open now, and a run starts it' + freed_line() + _ps.big_note(bid, x))
 
 
 def _filed_here(c, *ids):
@@ -2832,11 +2895,11 @@ def concept_copy_backfill(c, done) -> list[str]:
 
 
 def _p_concept(a, x):
-    """`plan concept "TITLE" --page URL [--files A,B]` (F108): file a concept page shown inline, waiting for an OK."""
+    """`plan concept "TITLE" --page URL [--file PAGE] [--files A,B]` (F108; --file F719): file a concept page shown inline, waiting for an OK."""
     from agent_runner.plan_concepts import concept_shown  # C52: the module imports this one
     words, opts, it = [], {}, iter(a.rest)
     for w in it:
-        if w in ('--page', '--files'):
+        if w in ('--page', '--files', '--file'):
             opts[w[2:]] = next(it, '')
         else:
             words.append(w)
@@ -2848,12 +2911,27 @@ def _p_concept(a, x):
             x.c.notes('concepts', f'{tid}.html').write_bytes(src.read_bytes())
             x.c.notes('concepts', f'{tid}.url').write_text(f'/concept/{tid}\n', encoding='utf-8')
             return f'/concept/{tid}'
+    src_file = Path(opts['file']).expanduser() if opts.get('file') else None
+    if x.c and not page and not local and src_file and src_file.is_file():  # B1093: kept on the run page alone
+        def local(tid):
+            from agent_runner.page_copy import inline_images
+            x.c.notes('concepts', f'{tid}.html').write_bytes(inline_images(src_file))
+            x.c.notes('concepts', f'{tid}.url').write_text(f'/concept/{tid}\n', encoding='utf-8')
+            return f'/concept/{tid}'
     if not title or not (local or re.match(r'https?://\S+$', page)):
-        print(f'{PROG} concept "<what the page shows options for>" --page <the page\'s URL> [--files A,B]',
+        print(f'{PROG} concept "<what the page shows options for>" (--file <the page> | --page <the page\'s URL>) [--files A,B]',
               file=sys.stderr)
         return 2
     files = [f for f in re.split(r'[,\s]+', opts.get('files') or '') if f] or None
+    if src_file and not src_file.is_file():
+        print(f'{PROG} concept: --file {src_file}: no such file', file=sys.stderr)
+        return 2
+    _warn_missing_pictures(src_file)
     kid, bid = concept_shown(title, page, files, todo=x.todo, done=x.done, local=local)
+    if x.c and src_file and not local:  # F719: the session's own copy of the page it published (claude.ai cannot be fetched)
+        from agent_runner.page_copy import inline_images  # B1060: its pictures go inside the copy
+        x.c.notes('concepts', f'{kid}.html').write_bytes(inline_images(src_file))
+        x.c.notes('concepts', f'{kid}.url').write_text(page + '\n', encoding='utf-8')
     if x.c and not local:
         concept_copy(x.c, page, kid)  # B882: the copy publish-page kept of this claude.ai page
         concept_copy_backfill(x.c, x.done)
@@ -2952,14 +3030,24 @@ def _p_confirm(a, x):
     if ready.task_of(a.id):  # F445b: Looks good
         return x.say(ready.good(a.id, x.c))
     t = _ask_or_parked(a.id, x.todo)[1]  # a concept's build: approving it says when it is too big (F177)
-    return x.say(confirm(a.id, _text(a)) + big_note(t, x))
+    from agent_runner.plan_wait import settle_same  # B1145: the tasks asking the same are answered too
+    return x.say(settle_same(a.id, lambda i: confirm(i, _text(a))) + _ps.big_note(t, x))
 
 
 def _p_change(a, x):
     from agent_runner import ready
     if ready.task_of(a.id):  # F445b: Change it
         return x.say(ready.change(a.id, _text(a), x.c, x.todo, x.done))
-    return x.say(change(a.id, _text(a)) + big_note(a.id, x))
+    from agent_runner.plan_wait import settle_same  # B1145
+    return x.say(settle_same(a.id, lambda i: change(i, _text(a))) + _ps.big_note(a.id, x))
+
+
+def _warn_missing_pictures(src) -> None:
+    """B1119: say loudly which pictures a concept page names that are not beside it (the copy cannot show them)."""
+    from agent_runner.page_copy import missing_images
+    if src and (gone := missing_images(src)):
+        print(f'WARNING: {src} names pictures with no file beside it, so the run\'s copy cannot show them: '
+              + ', '.join(gone), file=sys.stderr)
 
 
 def _p_concept_updated(a, x):
@@ -2976,6 +3064,7 @@ def _p_concept_updated(a, x):
     if not x.c or not re.fullmatch(r'[A-Za-z]+\d+\w*', a.id) or not what or (page and not Path(page).is_file()):
         print(f'{PROG} concept-updated <concept id> "<what changed>" [--file <the updated page>]', file=sys.stderr)
         return 2
+    _warn_missing_pictures(Path(page) if page else None)
     return x.say(f'concept {a.id} updated (version {concept_news.updated(x.c, a.id, what, page)}): '
                  'the run shows it as Updated until its details are opened')
 
@@ -2997,7 +3086,8 @@ def _p_shelve(a, x):
         return x.say(f'shelved {outcome.shelve(a.id, True, x.c)}: off {needs_cfg()["heading"]}')
     if ready.task_of(a.id):  # F445b: Not now
         return x.say(f'shelved {ready.shelve(a.id, True, x.c)}: off {needs_cfg()["heading"]} (`{PROG} unshelve` brings it back)')
-    return x.say(f'shelved {shelve(a.id)}: still blocked, off {needs_cfg()["heading"]} (`{PROG} unshelve` brings it back)')
+    from agent_runner.plan_wait import settle_same  # B1145
+    return x.say(settle_same(a.id, lambda i: f'shelved {shelve(i)}: still blocked, off {needs_cfg()["heading"]} (`{PROG} unshelve` brings it back)'))
 
 
 def _p_unshelve(a, x):
@@ -3095,7 +3185,7 @@ def _releases(c, todo) -> tuple[list[str], set[str]]:
 def _split_waits(c, todo) -> dict[str, str]:
     """`split_waits` of the plan, without the tasks running or taken by hand here, or claimed."""
     ls = lines(todo)
-    if not split_waits(ls):  # nearly always: nothing more is read
+    if not _ps.split_waits(ls):  # nearly always: nothing more is read
         return {}
     from agent_runner import sched, state
     try:
@@ -3104,7 +3194,7 @@ def _split_waits(c, todo) -> dict[str, str]:
         busy = {*sched.taken(), *plansync.claims(c)}
     except (OSError, SystemExit, ValueError):
         busy = ()
-    return split_waits(ls, busy=busy)
+    return _ps.split_waits(ls, busy=busy)
 
 
 def _p_add(a, x):
@@ -3114,6 +3204,12 @@ def _p_add(a, x):
     rel = kind == RELEASE  # F38: a release (module doc)
     now = rel and '--now' in a.rest
     rest, solo = alone_flag(a.rest)  # F130: --alone tags it `(alone)`
+    rest, ui = ui_flag(rest)  # F677: --ui marks a task that changes the interface
+    rest, br = branch_flag(rest)  # F732: --branch lane/NAME lands it on that branch
+    if br == '':
+        print(f'{PROG}: not added: --branch takes lane/NAME, NAME in lower case letters, digits, ".", "_", "-"',
+              file=sys.stderr)
+        return 2
     try:
         text, where, keyed, pri, force = add_args([r for r in rest if not (rel and r == '--now')])
     except SystemExit as e:
@@ -3129,12 +3225,12 @@ def _p_add(a, x):
         print(why, file=sys.stderr)
         return 2
     if rel:
-        text = text or RELEASE_BRIEF
+        text = text or release_brief(x.todo)
         if pri != 'critical' and 'after' not in fields(text + keyed):  # F99
             keyed += f' | after: {ALL}'  # it waits for everything ahead of it
         if not where and not given:
             where = 'bottom'  # the end of the leading section: behind the work queued there
-    text += keyed
+    text += keyed + (' | ui: yes' if ui else '') + (f' | branch: lane/{br}' if br else '')
     if why := _needs_wrong(text):  # F168
         print(f'{PROG}: not added: {why}', file=sys.stderr)
         return 2
@@ -3169,7 +3265,7 @@ def _p_add(a, x):
     control_settled.queued(x.c, [tid])
     msg = f'added {tid}' + (f' ({pri})' if pri else '') + (' (alone: nothing starts beside it)' if solo else '')
     if fam and family_end(kind):  # B196: the parent is split now
-        end_split_hold(kind)
+        _ps.end_split_hold(kind)
     if fam:  # a subtask waits for its parent, and for the other parts it shares files with or that name none (F199)
         print(f'{PROG}: note: {tid} never runs beside {kind}, and beside its other subtasks only when both name '
               f'`files:` that do not meet; if it is not part of {kind}, add it '
@@ -3177,14 +3273,34 @@ def _p_add(a, x):
               file=sys.stderr)
     if pri == 'critical' and os.environ.get('AGENT_RUNNER') == '1':
         msg += '\ncritical goes ahead of the queued work: its text must say what it breaks or blocks'
-    return x.say(msg + big_note(tid, x))
+    return x.say(msg + _ps.big_note(tid, x))
 
 
 def _p_note(a, x):
     text = _text(a)
     note(a.id, text)
     told, said = tell(x.c, a.id, text)  # F512: a slot running it reads the note too
-    return x.say(f'noted {a.id}' + (f'; {said}' if told is not False and said else '') + big_note(a.id, x))
+    return x.say(f'noted {a.id}' + (f'; {said}' if told is not False and said else '') + _ps.big_note(a.id, x))
+
+
+def _p_retry(a, x):
+    """F781: note an open task with why its last attempt stopped and the next step: its line changes, so the up
+    run starts it again (`land.retry_reopened`) with the note in its brief."""
+    from agent_runner import tried_why
+    ls = lines(x.todo)
+    box = next((b for _, b, tid, _, _ in iter_tasks(ls) if tid == a.id), None)
+    if box not in (' ', '~'):
+        print(f'{PROG}: {a.id} is not an open task; only an open or blocked one is retried', file=sys.stderr)
+        return 1
+    info = tried_why.tried_rows([a.id], tried_why.read(x.c))[a.id]
+    text = tried_why.retry_note(info, _text(a))
+    if x.c:
+        tried_why.forgive_parks(a.id, x.c)  # B1153: the Retry is the person's go-ahead past the park limit
+    if box == '~':  # e.g. landed part done and blocked for the rest: retrying it opens it again
+        unblock(a.id, text)
+    else:
+        note(a.id, text)
+    return x.say(f'{a.id} queued again: {info["next"]}')
 
 
 def _p_edit(a, x):
@@ -3195,6 +3311,7 @@ def _p_edit(a, x):
         print(f'{PROG}: edit takes no {refused[0]} (`{PROG} move ID WHERE` moves a task)', file=sys.stderr)
         return 2
     rest, solo = alone_flag(a.rest)  # F130: --alone sets the `(alone)` tag, --no-alone clears it
+    rest, ui = ui_flag(rest)  # F677: --ui marks it, --no-ui clears the mark
     kind = None
     if '--kind' in rest:  # B935: a wrong kind is fixed in place, under a fresh id
         k = rest.index('--kind')
@@ -3211,9 +3328,9 @@ def _p_edit(a, x):
     except SystemExit as e:
         print(str(e).replace('not added', 'not edited'), file=sys.stderr)
         return 2
-    if kind is None and not (text.strip() or keyed or pri or solo is not None):
+    if kind is None and not (text.strip() or keyed or pri or solo is not None or ui is not None):
         print(f'{PROG} edit <ID> "new text" [--files A,B] [--after X,Y] [--test T] [--journal D] [--model M] '
-              '[--needs TOOL] [--pri LEVEL] [--alone | --no-alone] [--kind LETTER]',
+              '[--needs TOOL] [--pri LEVEL] [--alone | --no-alone] [--ui | --no-ui] [--kind LETTER]',
               file=sys.stderr)
         return 2
     if why := _needs_wrong(text + keyed):  # F168
@@ -3227,13 +3344,13 @@ def _p_edit(a, x):
             print(e, file=sys.stderr)
             return 2
         said, a.id = f'{a.id} is now {new}', new
-        if not (text.strip() or keyed or pri or solo is not None):
+        if not (text.strip() or keyed or pri or solo is not None or ui is not None):
             return x.say(said)
         print(said)
-    edit(a.id, text, keyed, pri or None, alone_=solo)
-    if not too_big(a.id, x.c, x.todo):  # B196
-        end_split_hold(a.id)
-    return x.say(f'edited {a.id}' + big_note(a.id, x))
+    edit(a.id, text, keyed, pri or None, alone_=solo, ui_=ui)
+    if not _ps.too_big(a.id, x.c, x.todo):  # B196
+        _ps.end_split_hold(a.id)
+    return x.say(f'edited {a.id}' + _ps.big_note(a.id, x))
 
 
 def _p_goal(a, x):
@@ -3254,7 +3371,15 @@ def _p_newid(a, x):
 
 def _p_brief(a, x):
     from agent_runner.plan_brief import brief  # C52: the module imports this one
-    return x.say('\n'.join(brief(a.id)))
+    try:
+        return x.say('\n'.join(brief(a.id)))
+    except SystemExit:
+        # B1038: in a task worktree whose plan predates the task, the main checkout's plan has its line.
+        c = cfg()
+        main = main_checkout(c.root)
+        if c.plan_external or main.resolve() == Path(c.root).resolve():
+            raise
+        return x.say('\n'.join(brief(a.id, plan_dir=main / os.path.relpath(c.plan_dir, c.root))))
 
 
 def _p_lesson(a, x):  # F413
@@ -3312,6 +3437,7 @@ SUBCOMMANDS = {
     'kinds': ((), None, _p_kinds),
     'add': (('kind',), 1, _p_add),
     'note': (('id',), 1, _p_note),
+    'retry': (('id',), 0, _p_retry),
     'edit': (('id',), 1, _p_edit),
     'goal': ((), 0, _p_goal),
     'newid': (('kind',), None, _p_newid),
@@ -3376,23 +3502,8 @@ def _parse_command(argv: list[str]):
     return a
 
 
-# --- C52: the areas moved to modules of their own. Each imports this module, so this one reaches them only when a
-# name is asked for (`plan.drop`, `from agent_runner.plan import short_title`), never at import (no import cycle).
-MOVED = ('plan_drop', 'plan_concepts', 'plan_brief', 'plan_merge', 'plan_question', 'plan_split')
-
-
-def __getattr__(name: str):
-    import importlib
-    if not name.startswith('__'):
-        for mod in MOVED:
-            if name in vars(m := importlib.import_module(f'agent_runner.{mod}')):
-                return vars(m)[name]
-    raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
-
-
-# C73: the too-big-task area lives in plan_split.py; its names join this module's, so the code above finds them.
-import agent_runner.plan_split as _split  # noqa: E402
-globals().update({k: v for k, v in vars(_split).items() if not k.startswith('__') and k not in globals()})
+# plan_split imports this module, so plan.py reads its names off the module when it runs them.
+import agent_runner.plan_split as _ps  # noqa: E402
 
 
 if __name__ == '__main__':

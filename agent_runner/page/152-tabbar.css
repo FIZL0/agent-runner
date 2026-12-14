@@ -1,0 +1,12 @@
+/* F669 (concept K41, option C): the phone's tab bar, under the page; a wide screen has the sidebar instead */
+.tabbar{flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;border-top:1px solid var(--line);background:var(--bg);padding:var(--s1) var(--s1) max(var(--s1),env(safe-area-inset-bottom,0px))}
+.tabbar[hidden]{display:none}
+.tab{position:relative;display:grid;justify-items:center;gap:2px;min-height:var(--tap);border:0;background:none;color:var(--muted);font:500 var(--fs-xs) var(--sans);cursor:pointer;padding:var(--s1) 0}
+.tab svg{width:22px;height:22px} .tab.on{color:var(--fg)} .tab span:not(.n){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.tab .n{position:absolute;top:0;left:calc(50% + 6px);font-size:var(--fs-xs);background:var(--accent);color:var(--onaccent);border-radius:var(--r-full);padding:0 6px}
+.tabmic{justify-self:center;width:52px;height:52px;border-radius:50%;background:var(--accent);color:var(--onaccent);place-items:center;margin-top:-14px;box-shadow:0 2px 10px var(--shadow)}
+.tabmic svg{width:24px;height:24px}
+.navfoot{margin-top:var(--s1)}
+/* F669: Concepts has no row in the sidebar (its concepts are in Needs you); Lazyrunner keeps it for its [6] key */
+:root:not(.lazy) .sidein .ni[data-view="concepts"]{display:none}
+@container (min-width:760px){.tabbar{display:none}}

@@ -728,12 +728,23 @@ def _page_dir(dev: dict) -> Path:
     return state_dir() / 'pages' / dev['page_id']
 
 
+IN_USE = 'in use'  # F762: its page port answers, served by something the runner did not start
+
+
+def _outside(dev: dict) -> bool:
+    from agent_runner import page_port
+    port = page_port.port_of(dev.get('page') or '')
+    return bool(port) and page_port.answers(port)
+
+
 def page_state(dev: dict) -> dict | None:
     """{'state': running, stopped or failed, 'lines': what a failed one printed last}; None with no start command."""
     from agent_runner import device_page
     if not dev.get('page_id'):
         return None
     s = device_page.state(d := _page_dir(dev))
+    if s != 'running' and _outside(dev):
+        return {'state': IN_USE, 'lines': []}
     return {'state': s, 'lines': _page_lines(d) if s == 'failed' else []}
 
 
@@ -814,7 +825,7 @@ def tool_page(c, name: str, t: dict | None = None) -> dict:
     from agent_runner import device_page
     t, root = _toml_tools(c).get(name) if t is None else t, project(c)
     try:
-        from agent_runner.config import tools_problem
+        from agent_runner.config_settings import tools_problem
         dev = {} if not t or tools_problem({name: t}) else tool_fields(t)
     except Refused:
         dev = {}
@@ -851,6 +862,10 @@ def page_start(name: str, source: str = '', c=None) -> dict:
     from agent_runner import device_page
     with _locked():
         dev = _page_command(name, source, c, 'start')
+        if device_page.state(_page_dir(dev)) != 'running' and _outside(dev):
+            from agent_runner import page_port
+            busy = page_port.busy_words(page_port.port_of(dev['page']))
+            return {'ok': False, 'out': f'{name} did not start: {busy}', 'state': IN_USE, 'lines': []}
         try:
             cwd = Path(dev.get('folder') or '~').expanduser()
             fresh = device_page.start(_folder('pages', dev['page_id']), dev['start'], cwd)
@@ -1063,7 +1078,8 @@ def page(c, why: str = '') -> dict:
         r = states.get(t['name']) if t['used'] and not (t['source'] == 'device' and t['name'] in toml) else None
         t.update(state=r['state'] if r else '', words=r['words'] if r else '' if t['used'] else 'not used by this project',
                  at=r['at'] if r else 0)
-    return {'ok': True, 'tools': out, 'aliases': aliases(), 'secure': not why,
+    from agent_runner import web_tools
+    return {'ok': True, 'tools': out, 'machines': web_tools.machines(out), 'aliases': aliases(), 'secure': not why,
             'https': https_link() if why else '', 'windows': plat.WINDOWS,
             'stored': str(state_dir()), 'logins': tool_forms.logins(), 'terminals': _terminals()}
 

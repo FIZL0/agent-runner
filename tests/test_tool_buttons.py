@@ -18,7 +18,9 @@ from pathlib import Path
 from _check import check, eq, git, report
 
 os.environ['AGENT_RUNNER_KEYRING'] = 'off'
-from agent_runner import config as CF, devices as D, plat, runner as R, shared_tools as T, tool_buttons as B, web as W  # noqa: E402
+from agent_runner import config as CF, devices as D, plat, shared_tools as T, tool_buttons as B, web as W  # noqa: E402
+from agent_runner import state as state_m
+from agent_runner import config_settings as CFS
 
 BASE = '[run]\ntest = "true"\nmin_free_gb = 0\nremote = false\n'
 
@@ -66,10 +68,10 @@ def test_config() -> None:
                 [btn('A', ' ')], [btn('A', 'a\nb')], [btn('A\tb', 'x')], [btn('A', 'x' * 1001)], [btn('x' * 61, 'x')],
                 [btn('A', 'x', confirm='x' * 301)], [btn('A', 'x', confirm=True)], [btn('A', 5)], [btn('A', 'x', sort='y')],
                 [ok, btn('a', 'false')]):
-        check('[run.tools.p]' in CF.tools_problem({'p': {'check': 'true', 'buttons': bad}}), f'refused: {str(bad)[:60]}')
+        check('[run.tools.p]' in CFS.tools_problem({'p': {'check': 'true', 'buttons': bad}}), f'refused: {str(bad)[:60]}')
     for good in ([], [ok], [btn(f'B{i}', 'true') for i in range(40)], [btn('A', 'x | y', confirm='Sure?')]):
-        eq(CF.tools_problem({'p': {'check': 'true', 'buttons': good}}), '', f'taken: {len(good)}')
-    eq(CF.tools_problem({'p': {'check': 'true'}}), '', 'none, as before')
+        eq(CFS.tools_problem({'p': {'check': 'true', 'buttons': good}}), '', f'taken: {len(good)}')
+    eq(CFS.tools_problem({'p': {'check': 'true'}}), '', 'none, as before')
     toml()
     check('buttons' not in shown(), 'none: GET /tools is as before')
     toml(btn('Go', 'true'), btn('Wipe', 'true', confirm='Wipe it?'))
@@ -246,7 +248,7 @@ def main() -> int:
         (repo / 'runner.toml').write_text(BASE, encoding='utf-8')
         git(repo, 'add', '-A')
         git(repo, 'commit', '-qm', 'start')
-        R.init(repo)
+        state_m.init(repo)
         return report([test_config, test_run, test_secret, test_timeout, test_once, test_busy, lambda: test_device(tmp), test_rules])
 
 

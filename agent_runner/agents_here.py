@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from agent_runner import config as CF
+from agent_runner import config_settings as CFS
 from agent_runner import login
 
 # where an installer puts Claude Code when PATH does not name it (a run started by a service has a short PATH)
@@ -67,7 +68,7 @@ def picks(root: Path, row: dict) -> list[dict]:
             continue
         real = os.path.realpath(v) if os.path.isabs(v) else ''
         same = next((p for p in out if p['found'] and real and os.path.realpath(p['path']) == real), None)
-        bad = CF.agent_problem(root, v)
+        bad = CFS.agent_problem(root, v)
         out.append({'value': v, 'path': v if real else shutil.which(v) or '', 'version': same['version'] if same and not bad else '',
                     'found': not bad, 'bad': bad})
     return out

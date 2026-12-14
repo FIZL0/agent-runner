@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime as dt
 
+from agent_runner import plan_concepts
 from agent_runner import plan as P, pr
 from agent_runner import state as S
 
@@ -56,7 +57,7 @@ def rows(c=None, titles: dict[str, str] | None = None) -> list[dict]:
     try:
         xs = open_prs(c)
         if xs and titles is None:
-            titles = P.titles(c.done, c.todo, width=200)
+            titles = plan_concepts.titles(c.done, c.todo, width=200)
         return [{'id': f'pr-{x["number"]}', 'number': x['number'], 'url': x['url'], 'ids': list(x['ids']),
                  'title': (titles or {}).get(x['key']) or (titles or {}).get(x['ids'][0]) or x['key'],
                  'state': state_of(x), 'at': x.get('at') or 0} for x in xs]

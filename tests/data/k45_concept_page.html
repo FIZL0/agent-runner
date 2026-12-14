@@ -1,0 +1,105 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>All projects page: rework concept</title>
+<style>
+:root{--bg:#1e1e1c;--card:#272725;--ln:#3a3a37;--tx:#e8e6e1;--mu:#9a978f;--acc:#e0a04a;--ok:#8fb878}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,sans-serif;padding:20px}
+h1{font-size:22px;margin:0 0 6px}h2{font-size:18px;margin:34px 0 8px}p{color:var(--mu);max-width:820px}
+.opts{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-start}
+.ph{width:360px;border:1px solid var(--ln);border-radius:22px;padding:14px;background:var(--bg)}
+.cap{font-size:12px;color:var(--mu);margin:0 0 6px;text-transform:uppercase;letter-spacing:.05em}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.top b{font-size:16px}
+.btn{display:inline-block;border:1px solid var(--ln);background:#2f2f2c;color:var(--tx);border-radius:10px;padding:6px 11px;font-size:13px;text-decoration:none}
+.pri{background:var(--tx);color:#1e1e1c;border-color:var(--tx)}.warn{border-color:var(--acc);color:var(--acc)}
+.sec{font-size:12px;color:var(--mu);margin:14px 0 6px;display:flex;gap:6px;align-items:center}.sec:after{content:"";flex:1;border-top:1px solid var(--ln)}
+.c{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:11px 12px;margin-bottom:8px}.need{border-color:#7a5c2c}
+.row{display:flex;align-items:center;gap:8px}.grow{flex:1;min-width:0}.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sm{font-size:12px;color:var(--mu)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:var(--ok)}.dot.i{background:var(--acc)}.dot.o{background:none;border:1px solid var(--mu)}
+.n{background:var(--acc);color:#1e1e1c;border-radius:10px;padding:1px 7px;font-size:12px;font-weight:600}
+.bar{display:flex;gap:6px;background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:8px;margin-bottom:10px;align-items:center}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.chip{border:1px solid var(--ln);border-radius:20px;padding:4px 10px;font-size:13px}.chip.on{border-color:var(--acc);color:var(--acc)}
+.tabs{display:flex;border:1px solid var(--ln);border-radius:12px;overflow:hidden;margin-bottom:10px}.tabs span{flex:1;text-align:center;padding:7px;font-size:13px}.tabs .on{background:#34342f}
+.meter{height:4px;background:#34342f;border-radius:3px;margin-top:4px}.meter i{display:block;height:4px;border-radius:3px;background:var(--ok)}
+.rec{border:2px solid var(--acc)}
+ul{color:var(--mu);max-width:820px}li{margin:3px 0}
+</style></head><body>
+<h1>All projects page: rework</h1>
+<p>Today the page opens on 47 "Needs you" cards from every project (3 shown, then "Show 44 more"), there is no way to pause or stop every run at once, and each project card repeats its running and landed task titles. Below: today, then three options. Drawn at phone width, dark.</p>
+<div class="opts">
+<div><div class="cap">Before (today, from a live screenshot)</div><div class="ph">
+ <div class="top"><span>≡</span><b>Overview</b><span class="btn">+ Project</span></div>
+ <div class="sec">Needs you · 47</div>
+ <div class="c need"><div class="row"><div class="grow"><b>Check skipped: screenshot of a live chat…</b><div class="sm">agent-runner · outcome-F685</div></div><span class="btn">Open</span></div></div>
+ <div class="c need"><div class="row"><div class="grow"><b>Check skipped: a real live session…</b><div class="sm">agent-runner · outcome-B1021</div></div><span class="btn">Open</span></div></div>
+ <div class="c need"><div class="row"><div class="grow"><b>What now?</b><div class="sm">agent-runner · B1023</div></div><span class="btn">Open</span></div></div>
+ <span class="btn">Show 44 more, by project</span>
+ <div class="sec">Running</div>
+ <div class="c"><div class="row"><span class="dot"></span><b class="grow">agent-runner</b><span class="btn">Open</span><span class="btn">…</span></div><div class="ell">Build the option a person approves…</div><div class="ell">Concept full-page view as an overlay…</div><div class="sm">2 of 3 slots · 36 queued</div><div class="sm">Landed today · 21<br>Chat composer: the Tasks panel…<br>Split docs/STYLE.md…</div></div>
+ <div class="c"><div class="row"><span class="dot"></span><b class="grow">openmx</b><span class="btn">Open</span><span class="btn">…</span></div><div class="sm">3 of 3 slots · 24 queued · Landed today · 26 …</div></div>
+ <div class="sm">… Idle, Off below</div>
+</div></div>
+<div><div class="cap">A · Needs folded into each project (recommended)</div><div class="ph rec">
+ <div class="top"><span>≡</span><b>All projects</b><span class="btn">+ Project</span></div>
+ <div class="bar"><div class="grow sm">3 runs up · 5 of 8 slots<div class="meter"><i style="width:62%"></i></div>week 62%</div><span class="btn">Pause all</span><span class="btn warn">Stop all</span></div>
+ <div class="sec">Needs you · 3 projects</div>
+ <div class="c need"><div class="row"><span class="dot"></span><b class="grow">agent-runner</b><span class="n">41</span><span class="btn pri">Answer</span></div><div class="sm ell">Oldest 8d · newest: Check skipped: screenshot of a live chat…</div></div>
+ <div class="c need"><div class="row"><span class="dot"></span><b class="grow">openmx</b><span class="n">4</span><span class="btn pri">Answer</span></div><div class="sm ell">Newest: Which parked-car tire sort to keep?</div></div>
+ <div class="c need"><div class="row"><span class="dot i"></span><b class="grow">sa-local-runner</b><span class="n">2</span><span class="btn pri">Answer</span></div><div class="sm ell">Newest: Release blocked by a failing test</div></div>
+ <div class="sec">Running</div>
+ <div class="c"><div class="row"><span class="dot"></span><b class="grow">agent-runner</b><span class="sm">2/3 · 36 queued</span><span class="btn">…</span></div><div class="sm ell">Now: Build the option… · Concept overlay…</div><div class="sm">Landed today 21</div></div>
+ <div class="c"><div class="row"><span class="dot"></span><b class="grow">openmx</b><span class="sm">3/3 · 24 queued</span><span class="btn">…</span></div><div class="sm">Landed today 26</div></div>
+ <div class="sec">Idle · Off</div>
+ <div class="c"><div class="row"><span class="dot i"></span><b class="grow">sa-local-runner</b><span class="sm">0/2 · 9 queued</span><span class="btn">…</span></div></div>
+ <div class="c"><div class="row"><span class="dot o"></span><b class="grow sm">agent-runner-demo</b><span class="sm">7 queued</span><span class="btn">Start run</span></div></div>
+</div></div>
+<div><div class="cap">B · Two tabs: Needs you / Runs</div><div class="ph">
+ <div class="top"><span>≡</span><b>All projects</b><span class="btn">+ Project</span></div>
+ <div class="tabs"><span class="on">Needs you · 47</span><span>Runs · 3 up</span></div>
+ <div class="chips"><span class="chip on">All</span><span class="chip">agent-runner 41</span><span class="chip">openmx 4</span><span class="chip">sa-local 2</span></div>
+ <div class="c need"><div class="row"><div class="grow"><b class="ell">B1023 landed part of its work. What now?</b><div class="sm">agent-runner · 1h</div></div></div><div class="row" style="margin-top:6px;gap:6px"><span class="btn pri">File the rest</span><span class="btn">Start again</span><span class="btn">Done</span></div></div>
+ <div class="c need"><div class="row"><div class="grow"><b class="ell">Check skipped: a real live session…</b><div class="sm">agent-runner · 55m</div></div><span class="btn">Open</span></div></div>
+ <div class="sm">… quick answers in place, filter by project</div>
+ <div class="sec">Runs tab</div>
+ <div class="bar"><span class="grow sm">3 up · 5/8 slots</span><span class="btn">Pause all</span><span class="btn warn">Stop all</span></div>
+ <div class="c"><div class="row"><span class="dot"></span><b class="grow">openmx</b><span class="sm">3/3</span><span class="btn">Pause</span></div></div>
+</div></div>
+<div><div class="cap">C · Dense table, roomy screens</div><div class="ph" style="width:520px">
+ <div class="top"><b>All projects</b><span><span class="btn">Pause all</span> <span class="btn warn">Stop all</span></span></div>
+ <div class="c" style="padding:0"><table style="width:100%;border-collapse:collapse;font-size:13px">
+ <tr class="sm"><td style="padding:8px">Project</td><td>Run</td><td>Slots</td><td>Queue</td><td>Needs you</td><td></td></tr>
+ <tr style="border-top:1px solid var(--ln)"><td style="padding:8px"><span class="dot"></span> agent-runner</td><td>running</td><td>2/3</td><td>36</td><td><span class="n">41</span></td><td><span class="btn">⏸</span></td></tr>
+ <tr style="border-top:1px solid var(--ln)"><td style="padding:8px"><span class="dot"></span> openmx</td><td>running</td><td>3/3</td><td>24</td><td><span class="n">4</span></td><td><span class="btn">⏸</span></td></tr>
+ <tr style="border-top:1px solid var(--ln)"><td style="padding:8px"><span class="dot i"></span> sa-local-runner</td><td>idle</td><td>0/2</td><td>9</td><td><span class="n">2</span></td><td><span class="btn">⏸</span></td></tr>
+ <tr style="border-top:1px solid var(--ln)"><td style="padding:8px"><span class="dot o"></span> demo</td><td>off</td><td>–</td><td>7</td><td></td><td><span class="btn">▶</span></td></tr>
+ </table></div>
+ <div class="sm">Tap a Needs you count: that project's items open in a side panel. Phones fall back to A.</div>
+</div></div>
+</div>
+<h2>What each does</h2>
+<ul>
+<li><b>A (recommended):</b> "Needs you" becomes one card per project with its count, oldest age and newest question; Answer opens that project's items. Nothing from other projects is dumped on the page. A top bar holds Pause all / Stop all (Resume all while paused), the run total and usage. Project cards shrink to one line plus what is running; landed titles become a count.</li>
+<li><b>B:</b> keeps every item, behind a tab with project filter chips, and answers short questions in place. Good if you answer from here a lot; one more tap to see runs.</li>
+<li><b>C:</b> a table for wide screens with per-row pause and needs counts; phones fall back to A.</li>
+</ul>
+<h2>In every option</h2>
+<ul>
+<li><b>Stop all</b> asks once: "Let running tasks finish" (default) or "Stop now", with an Undo toast. Pause all only stops new tasks starting.</li>
+<li>Projects sorted by what needs you most, then running.</li>
+<li>Each project's "…" keeps Pause, Stop, Slots ±1, Start.</li>
+<li>A paused run shows a "Paused" tag and a Resume button on its card.</li>
+</ul>
+<h2>More that could go into A</h2>
+<ul>
+<li><b>1 · Quick answer on the card:</b> the project's newest question shows its buttons right on its card; the rest open in the project.</li>
+<li><b>2 · Stuck runs first:</b> a red "Stuck" card for a run that is down, failing its gate, or idle with tasks queued, with Restart.</li>
+<li><b>3 · Usage caps across projects:</b> one weekly bar shared by all runs, with "Pause all at 90%".</li>
+<li><b>4 · Pin and hide:</b> pin projects to the top; hide quiet or old ones under "Others".</li>
+<li><b>5 · Today across projects:</b> one line "Landed 95 today · 2 failed" opening a merged feed.</li>
+<li><b>6 · Quick add:</b> "+ Task" with a project picker, so a task goes in without opening the project.</li>
+<li><b>7 · Releases:</b> a project with a release ready shows "Release ready" and its button.</li>
+<li><b>8 · Snooze a project:</b> mute its needs for a day so it leaves the Needs you list.</li>
+</ul>
+<h2>Pick one</h2>
+<p><a class="btn pri" target="_blank" href="https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K45&k=XglH0B8hyBDvkdIM9mD7RZVQ&o=A">Build A (recommended)</a> <a class="btn" target="_blank" href="https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K45&k=XglH0B8hyBDvkdIM9mD7RZVQ&o=B">Build B</a> <a class="btn" target="_blank" href="https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K45&k=XglH0B8hyBDvkdIM9mD7RZVQ&o=C">Build C</a></p>
+<p class="sm" style="user-select:all">A: https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K45&amp;k=XglH0B8hyBDvkdIM9mD7RZVQ&amp;o=A<br>B: https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K45&amp;k=XglH0B8hyBDvkdIM9mD7RZVQ&amp;o=B<br>C: https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K45&amp;k=XglH0B8hyBDvkdIM9mD7RZVQ&amp;o=C</p>
+</body></html>

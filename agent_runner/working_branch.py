@@ -16,6 +16,7 @@ import tomllib
 from pathlib import Path
 
 from agent_runner import config as CF
+from agent_runner import config_settings as CFS
 
 NOTE = 'working-branch.json'
 RUNNERS = ('task/', 'wip/', 'pr/', 'leftover/')  # branches the runner makes and removes
@@ -132,7 +133,7 @@ def saved(root: Path, side: str = '', value=None, unset: bool = False) -> str:
 
 
 def _row(root: Path) -> dict:
-    return next(k for t in CF.settings_snapshot(root)['tables'] if t['table'] == 'git' for k in t['keys']
+    return next(k for t in CFS.settings_snapshot(root)['tables'] if t['table'] == 'git' for k in t['keys']
                 if k['key'] == 'master_branch')
 
 
@@ -371,7 +372,7 @@ def _carry(root: Path, to: str) -> str:
     import subprocess
     old = subprocess.run(['git', 'show', f'{ref}:{rel}'], cwd=root, capture_output=True).stdout
     try:
-        new = CF.setting_edit(old, 'git', 'master_branch', row.get('project', ''), not row['has_project'], f.name)
+        new = CFS.setting_edit(old, 'git', 'master_branch', row.get('project', ''), not row['has_project'], f.name)
     except ValueError as e:
         return f'{f.name} on {to} could not take the setting: {e}'
     if new == old:

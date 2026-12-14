@@ -12,6 +12,7 @@ import subprocess as sp
 import sys
 import time
 
+from agent_runner import plan_concepts
 from agent_runner import ci, freeze, gitops, plan as P, plansync
 from agent_runner.config import land_dir, RUNNER
 from agent_runner.gitops import drop_if_merged, push
@@ -237,6 +238,9 @@ def land(tid: str, branch: str, merged: str) -> str | None:
                   f'{tid} lands on {branch}.')
         freeze.pause(10)
     cur = git('branch', '--show-current').stdout.strip()
+    from agent_runner import branch_queue as lanes
+    if cur != branch and lanes.name_of(branch):  # T79: a lane's branch is landed by its ref, the checkout kept
+        return lanes.move_out(branch, merged, git)
     if cur != branch:
         return f'{ELSEWHERE} ({cur or "a detached HEAD"}, not {branch})'
     msg = ['-m', f'{tid}: the tested merge, onto commits {branch} got during the tests']
@@ -289,7 +293,7 @@ def record_landed(tid: str, branch: str, base: str, merged: str, M) -> None:
     git('update-ref', '-d', M.PARTIAL + tid)
     for h in git('for-each-ref', '--format=%(refname)', f'{M.HELD}{tid}/', f'{M.FIXED}{tid}/').stdout.split():
         git('update-ref', '-d', h)
-    title = P.titles(C.done, C.todo, width=200).get(tid, '')  # B918: the event keeps it once the plan line is gone
+    title = plan_concepts.titles(C.done, C.todo, width=200).get(tid, '')  # B918: the event keeps it once the plan line is gone
     land_tick(tid, merged)
     line = next((l for l in plan_text(branch) if f'**{tid}**' in l), '')
     state = 'blocked' if line.startswith('- [~]') else 'part' if line else 'ticked'
@@ -663,3 +667,36 @@ def announce_release(base: str, merged: str) -> None:
     if line and (v := line.split(' ')[1]) not in RELEASES_SAID:
         RELEASES_SAID.add(v)
         log(line, EV_RELEASED)
+
+
+def linked_repos() -> list[str]:
+    """F732: the other repos whose branches of the same name are linked to this repo's (`[run] linked_repos`)."""
+    return [str(p) for p in (C.raw.get('run', {}).get('linked_repos') or [])] if C else []
+
+
+def land_linked(branch: str, repos: list[str], todo=None) -> list[str]:
+    """F732 (F731e's linked branches): branch `branch` (lane/NAME) has just merged into this repo's main branch;
+    each other repo in `repos` that has a branch of that name not merged into its own checked-out branch yet is
+    asked to land it too: a task blocked on a person, filed once. The ids filed."""
+    from pathlib import Path
+    todo = todo or ROOT / plan_rel('TODO.md')
+    have = '\n'.join(P.lines(todo))
+    out = []
+    for repo in repos:
+        path = Path(repo).expanduser()
+        name = path.name
+        if not path.is_dir() or gitops.git('rev-parse', '--verify', '-q', f'refs/heads/{branch}', cwd=path).returncode:
+            continue  # no branch of that name there: nothing linked
+        into = next((b for b in ('main', 'master') if not gitops.git(
+            'rev-parse', '--verify', '-q', f'refs/heads/{b}', cwd=path).returncode), 'HEAD')  # its main branch
+        if not gitops.git('merge-base', '--is-ancestor', branch, into, cwd=path).returncode:
+            continue  # already landed there
+        what = f'land branch {branch} in {name} too'
+        if what in have:
+            continue
+        tid = P.add('T', f'{what}: it merged into the main branch here', todo=todo)
+        P.block(tid, f'CONFIRM: merge branch {branch} into the main branch of {name} ({path}); '
+                f'the same branch landed here', todo=todo, after=[])
+        log(f'{tid}: branch {branch} landed here; asked to land it in {name} too')
+        out.append(tid)
+    return out

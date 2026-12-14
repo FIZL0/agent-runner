@@ -1,2 +1,5 @@
 /* F420: an open pull request in Status, a link to GitHub */
 .prlink{color:inherit;text-decoration:none;align-content:center;min-height:var(--tap)} .prlink .grow{min-width:0} .prlink svg{flex:none;color:var(--muted)}
+/* F766: a batch merge in Status: its tasks framed together under one small head; Merging and the waiter's words calm, not the accent */
+.mgroup{border:1px solid var(--line2);border-radius:var(--r-m);margin:6px 0;padding:0 8px} .mghead{padding:8px 0 0;color:var(--muted)}
+.status.calm{color:var(--muted)} .status.calm .livedot{background:var(--muted)}

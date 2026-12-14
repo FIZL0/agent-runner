@@ -49,7 +49,7 @@ def checked(v) -> list[dict]:
 
 def of_tool(t: dict) -> list[dict]:
     """The buttons of a [run.tools.<name>] table as the file has it; none when it is not a good one."""
-    from agent_runner.config import tools_problem
+    from agent_runner.config_settings import tools_problem
     return [] if tools_problem({'x': t}) else checked(t.get('buttons', []))
 
 

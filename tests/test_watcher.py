@@ -65,6 +65,24 @@ def test_timer_and_url(tmp: Path) -> None:
     eq(WA.run_check({**w, **keep}, url_read=lambda u: 'b')[0], until.PASSED, 'a change fires')
 
 
+def test_timer_nothing_new(tmp: Path) -> None:
+    """F795: a timer watcher with a check looks first and files a task only when there is something new."""
+    WA.add(tmp, 'Read the page', mode='timer', check='url:http://x', cap=5)
+    q, page = [], ['a']
+    def go(now):
+        WA.tick(tmp, now=now, url_read=lambda u: page[0], queue=lambda k, t: q.append(t) or 'R1', notify=None,
+                open_ids=lambda: set(), log=lambda s: None)
+    go(1000)
+    go(2000)
+    eq(q, [], 'nothing new: no task queued')
+    page[0] = 'b'
+    go(3000)
+    eq(len(q), 1, 'something new: one task')
+    go(4000)
+    eq(len(q), 1, 'then nothing new again: no task')
+    eq(WA.load(tmp)[0]['state'], WA.OPEN, 'a timer stays open')
+
+
 def test_ci_and_step(tmp: Path) -> None:
     """F641: ci:BRANCH fires when the latest run's result changes; then step:NAME runs the named check's command."""
     w = {'check': 'ci:main'}
@@ -83,6 +101,30 @@ def test_ci_and_step(tmp: Path) -> None:
     check(told and 'step deploy done' in told[0], 'its result is told')
     w = WA.load(tmp)[0]
     eq((w['state'], w['every']), (WA.OPEN, 5), 'keep and every are kept')
+
+
+def test_loop_tick_commits(tmp: Path) -> None:
+    """B1033: a task the watcher files is committed through the plan, not left as an edit in the main checkout."""
+    import subprocess
+    g = lambda *a: subprocess.run(['git', *a], cwd=tmp, capture_output=True, text=True)
+    g('init', '-q')
+    g('config', 'user.email', 't@t')
+    g('config', 'user.name', 't')
+    (tmp / 'plan').mkdir()
+    todo, done = tmp / 'plan' / 'TODO.md', tmp / 'plan' / 'DONE.md'
+    todo.write_text('# TODO\n\n- [ ] **F1** first\n', encoding='utf-8')
+    done.write_text('# Done\n', encoding='utf-8')
+    notes = tmp / '.runner'
+    notes.mkdir()
+    (tmp / '.gitignore').write_text('.runner/\n', encoding='utf-8')
+    g('add', '-A')
+    g('commit', '-qm', 'init')
+    WA.add(notes, 'Look into it', mode='timer', check='', cap=3)
+    c = SimpleNamespace(todo=todo, done=done, root=tmp, plan_external=False, plan_dir=tmp / 'plan',
+                        notes=lambda *p: notes.joinpath(*p))
+    WA.loop_tick(c, log=lambda s: None)
+    eq(g('status', '--porcelain').stdout, '', 'the main checkout is clean after the watcher files a task')
+    check('W1' in g('show', 'HEAD:plan/TODO.md').stdout, 'the new task is committed')
 
 
 def test_web(tmp: Path) -> None:
@@ -107,4 +149,4 @@ def test_web(tmp: Path) -> None:
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(f) for f in (test_check_only, test_agent_cap, test_timer_and_url, test_ci_and_step, test_web)]))
+    raise SystemExit(report([in_tmp(f) for f in (test_check_only, test_agent_cap, test_timer_and_url, test_timer_nothing_new, test_ci_and_step, test_loop_tick_commits, test_web)]))

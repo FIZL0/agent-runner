@@ -17,7 +17,7 @@ from contextlib import ExitStack
 from pathlib import Path
 
 from agent_runner import control_harness, control_settled, no_push, option_tasks, plan as P, plansync, plat, session_theme
-from agent_runner.plan import decide_question  # F135: a control session's last line `DECIDE: …`
+from agent_runner.plan_question import decide_question  # F135: a control session's last line `DECIDE: …`
 from agent_runner.control_settled import LEAD  # F160: how the runner's own typed line starts
 from agent_runner.config import RUNNER, runner_cmd
 from agent_runner.state import C, commit_plan, git, init, log, MERGE, note, plan_rel, ROOT, run_label
@@ -54,6 +54,7 @@ def control_brief(harness: bool = False) -> str:
     from agent_runner import voice  # F21: the person's wording, read fresh by every session's brief
     core = grill_fit(glossary.brief_fit(CONTROL.format(repo=ROOT.name, cmd=cmd, log=logf,
                                                        needs=cf['heading'], answer=answer), cmd, C), cmd, C)
+    core = option_tasks_place(core, notes)
     if harness:  # F406f: the system text of one on the harness loop, any length
         return voice.brief_fit(harness_fit(core, cmd), cmd, C)
     out = voice.brief_fit(core, cmd, C)
@@ -62,6 +63,12 @@ def control_brief(harness: bool = False) -> str:
         out = voice.brief_fit(core, cmd, C)
     # B98: a long voice file would push the brief past what Claude Code shows: point at its lines instead
     return out if len(out) < BRIEF_MAX else voice.brief_fit(core, cmd, C, inline=False)
+
+
+def option_tasks_place(core: str, notes: Path, place: str = '`.runner/option-tasks/` of the main checkout') -> str:
+    """B1093: the brief's option-tasks folder as this run keeps it (`[run] notes`), and other projects' too."""
+    where = f'`{notes.as_posix()}/option-tasks/`'
+    return core.replace(place, where + ' here, even for another project')
 
 
 def bare_commands(core: str, cmd: str) -> str:
@@ -713,10 +720,9 @@ def person_turn(d: dict) -> bool:
 #
 # Every CONTROL_CLOSE_EVERY s the run reads the transcript of each live control session N
 # and closes it (ends its process, removes controlN.pid; the transcript stays, resumable) when Claude
-# spoke last, nothing runs in it, and it has been quiet `[run] control_idle`; or, when its last line is
-# `DECIDE: <question>` (F135; an offer is not filed), quiet `[run] control_ask`: then the question is filed under
-# Needs you as a DECIDE item (an F task) first. `control_idle = false` closes none for idleness, `control_ask =
-# false` keeps one waiting on its question open; both false turn it off.
+# spoke last, nothing runs in it, and it has been quiet `[run] control_idle` (8h). F706: one whose last turn
+# ends in a `DECIDE:` line or any open question to the person stays open until the person replies (never
+# closed nor filed for idleness). `control_idle = false` closes none for idleness.
 
 CONTROL_CLOSE_EVERY = 300  # s between looks
 CONTROL_CLOSE_AT = [0.0]
@@ -847,18 +853,18 @@ def control_state(rows) -> dict:
     return st
 
 
-QUICK_IDLE, TALKED_IDLE = 300.0, 43200.0  # F166: s; a one-ask session that queued, and a talked one, close after it
+QUICK_IDLE, TALKED_IDLE = 1800.0, 86400.0  # F166: s; a one-ask session that queued, and a talked one, close after it
 # an offer or unmarked question: not filed (F135), only named in the log; punctuation must end it, words may stand anywhere
 OPEN_PHRASES = ('?', 'want me to', 'should i', 'shall i', 'would you like', 'do you want')
 
 
 def control_cfg() -> dict:
-    """`[run] control_idle` (idle), QUICK_IDLE (quick), TALKED_IDLE (talked), `[run] control_ask` (ask_idle), in
+    """`[run] control_idle` (idle), QUICK_IDLE (quick), TALKED_IDLE (talked), in
     seconds, 0 off (control_idle off turns the quick and talked tiers off too), and OPEN_PHRASES (open)."""
     r = C.run
-    idle = duration(r.get('control_idle', '3h'), 10800.0)
+    idle = duration(r.get('control_idle', '8h'), 28800.0)
     return {'idle': idle, 'quick': QUICK_IDLE if idle else 0.0, 'talked': TALKED_IDLE if idle else 0.0,
-            'ask_idle': duration(r.get('control_ask', '2h'), 7200.0), 'open': list(OPEN_PHRASES)}
+            'open': list(OPEN_PHRASES)}
 
 
 def open_question(text: str, phrases: list[str]) -> str:
@@ -894,36 +900,35 @@ def control_renamed(st: dict, n: int = 0) -> bool:
 
 
 def control_verdict(st: dict, cf: dict, now: float, n: int = 0, one_ask: bool = False) -> tuple[str, str]:
-    """('close' | 'ask' | 'keep', why or the question) for control session `n`'s state `st` (`control_state`).
+    """('close' | 'keep', why) for control session `n`'s state `st` (`control_state`).
     One the person renamed is kept (B41): they named it to keep it. F56, which idle time applies: a session the
     person sent more than one message in, TALKED_IDLE; one opened for one ask (`one_ask`: the runner gave it its first message) that the person
     sent nothing more to and that queued a task, with no open question, QUICK_IDLE; else (or with that
-    tier off) `control_idle`. F57: an open question is filed after `control_ask`, or in a talked session after the
-    longer of that and TALKED_IDLE. F135: only a `decide_question` is; an offer (`open_question`) closes
-    when idle (never quick), its why naming it."""
+    tier off) `control_idle`. F706: a chat whose last turn ends in a DECIDE line or
+    an open question (`open_question`, a trailing '?') is kept until the person replies."""
     if control_renamed(st, n):
         return 'keep', 'renamed by the person'
+    from agent_runner import control_focus
+    if n and control_focus.on_page(n, cf.get('idle') or 0, now):  # B1045: never close a chat on the person's screen
+        return 'keep', 'open on the run page'
     if st['last'] != 'claude':
         return 'keep', {'person': 'the person spoke last', 'tool': 'a turn is under way'}.get(st['last'], 'no turn yet')
     if st['running']:
         return 'keep', f'{len(st["running"])} background task(s) still running'
     quiet = now - st['at'] if st['at'] else 0
     talked = st.get('said', 0) > 1 and cf.get('talked')
-    if q := decide_question(st['text']):
-        # F57: a talked session's question waits TALKED_IDLE too, so it stays open as long as any talk
-        ask = max(cf['ask_idle'], cf['talked']) if talked and cf['ask_idle'] else cf['ask_idle']
-        if ask and quiet >= ask:
-            return 'ask', q
-        return 'keep', 'its DECIDE question is not old enough' if cf['ask_idle'] else 'a DECIDE question (control_ask = false)'
-    offer = open_question(st['text'], cf['open'])  # F135: not filed, only named in the close's run.log line
+    if decide_question(st['text']):
+        return 'keep', 'it waits on the person: a DECIDE question'  # F706: never closed or filed until they reply
+    if open_question(st['text'], cf['open']) or (st['text'] or '').rstrip(' *_`)"\'\n').endswith('?'):
+        return 'keep', 'it waits on the person: an open question'  # F706
     if talked:
         idle, tier = cf['talked'], ' (talked)'
-    elif one_ask and st.get('said', 0) == 1 and st.get('queued') and cf.get('quick') and not offer:
+    elif one_ask and st.get('said', 0) == 1 and st.get('queued') and cf.get('quick'):
         idle, tier = cf['quick'], ' (one ask, queued)'
     else:
         idle, tier = cf['idle'], ''
     if idle and quiet >= idle:
-        return 'close', f'idle {int(quiet // 60)} min{tier}' + (f', "{offer}" not filed (no DECIDE line)' * bool(offer))
+        return 'close', f'idle {int(quiet // 60)} min{tier}'
     return 'keep', 'active lately'
 
 
@@ -1014,9 +1019,10 @@ def close_controls(branch: str = '', force: bool = False, now: float | None = No
     from agent_runner import control_misc, control_ask, control_held, control_unused
     control_ask.fill()  # B809b
     cf = control_cfg()
-    if not (cf['idle'] or cf['ask_idle']) or (not force and time.time() - CONTROL_CLOSE_AT[0] < CONTROL_CLOSE_EVERY):
+    if not (cf['idle']) or (not force and time.time() - CONTROL_CLOSE_AT[0] < CONTROL_CLOSE_EVERY):
         return []
     CONTROL_CLOSE_AT[0] = time.time()
+    option_tasks.settle_now()  # B1059
     now = time.time() if now is None else now
     out = []
     for n in control_live_numbers():
@@ -1032,18 +1038,11 @@ def close_controls(branch: str = '', force: bool = False, now: float | None = No
         verdict, why = control_verdict(st, cf, now, n, control_one_ask(n, sid))
         if verdict == 'keep' or control_held.holds(sid):  # B170
             continue
-        link = control_link(st['bridge'])
-        if verdict == 'ask':
-            if not (tid := file_control_ask(n, sid, why, link, branch)):
-                continue  # TODO.md busy: the next look files it
-            log(f'{tid}: filed, control {n} asked "{why}" (DECIDE, under {P.needs_cfg()["heading"]})')
-            note(f'{tid}: filed, an open question of control {n}')
-            why = tid
         plat.terminate(pid)
         pidf.unlink(missing_ok=True)
         control_misc.idle_closed(n, sid, st['at'] or now)  # B859: listed in Quiet until chat_quiet passes
-        log(f'control {n}: closed, ' + (f'its question filed as {why}' if verdict == 'ask' else why) + f' (transcript kept: {control_harness.resume_hint(sid)})')
-        out.append((n, 'asked' if verdict == 'ask' else 'closed', why))
+        log(f'control {n}: closed, {why} (transcript kept: {control_harness.resume_hint(sid)})')
+        out.append((n, 'closed', why))
     return out
 
 

@@ -1,7 +1,25 @@
 """C45: the run page's web.py, a slot's diff and the ttyd terminals.
 
-Part of `web`: `web` runs this file in its own namespace (see its PARTS), so these names are `web`'s, and a test that sets
-`web.X` reaches the code here. Not imported on its own."""
+A module of its own; `web` re-exports its names."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import socket
+import subprocess as sp
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+from agent_runner import login_hold, plat, provider_login, session_frame, session_theme
+from agent_runner import state as S
+from agent_runner import ui_model as U
+from agent_runner.web_session import headless, no_session, session_live, socket_of, terminal_fallback
+from agent_runner.web_urls import LOCAL
+
 
 DIFF_BYTES = 200_000  # the most of a slot's diff the diff tab shows
 

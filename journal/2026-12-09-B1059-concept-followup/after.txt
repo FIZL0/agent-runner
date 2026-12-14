@@ -1,0 +1,11 @@
+a closed session whose last question names an answered concept files nothing
+  ok   rides on the concept by its id: [] ['K48']
+  ok   and by its concept page link alone: [] ['K48']
+  ok   a question of its own about the concept is still filed (B1030)
+answering the concept settles an open follow-up that asks it
+  ok   the follow-up is found
+  ok   settled
+  ok   and closed
+  ok   archived, noted
+  ok   nothing left to settle
+  ok   the real ~/.claude.json gained no trust entry from this suite

@@ -64,7 +64,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from agent_runner import devices, home_screen, passkeys, trust
+from agent_runner import devices, home_screen, passkey, passkeys, trust
 from agent_runner.session_frame import send_app, tunnel
 from agent_runner.whole_write import one_change, write_whole
 
@@ -109,6 +109,15 @@ def load_registry() -> dict:
             'peers': [str(p) for p in data.get('peers') or [] if isinstance(p, str)],  # F95: other Homes' links
             'trusted_networks': ([n for n in nets if isinstance(n, str)]
                                  if isinstance(nets := data.get('trusted_networks'), list) else []),
+            'pinned': [str(k) for k in data.get('pinned') or [] if isinstance(k, str)],  # F699: All projects' pins
+            'pause_all_at': data.get('pause_all_at') is True,  # F699: pause every run at 90% of the week
+            'paused_week': str(data.get('paused_week') or ''),  # F699: the week it last paused for
+            'snoozed': {str(k): float(t) for k, t in (data.get('snoozed') or {}).items()  # F700: key -> until
+                        if isinstance(t, (int, float)) and not isinstance(t, bool)}
+            if isinstance(data.get('snoozed'), dict) else {},
+            'restart': {str(k): str(v) for k, v in (data.get('restart') or {}).items()}  # F728: path -> policy
+            if isinstance(data.get('restart'), dict) else {},
+            'https': data.get('https') is True,  # F671: `home install` sets up Tailscale Serve only when on
             'tailscale': data.get('tailscale') is not False}  # F95: look for Homes on the tailnet too
 
 
@@ -166,6 +175,15 @@ def projects(reg: dict | None = None) -> list[Path]:
         if str(r) not in hidden and str(r) not in seen:
             seen[str(r)] = r
     return sorted(seen.values(), key=lambda p: (p.name.lower(), str(p)))
+
+
+@one_change(_registry_lock)
+def change_registry(change) -> dict:
+    """F699: load the registry, `change(reg)` it in place, save it; under the registry's lock."""
+    reg = load_registry()
+    change(reg)
+    save_registry(reg)
+    return reg
 
 
 @one_change(_registry_lock)
@@ -374,13 +392,81 @@ def plan_said(root: Path) -> dict:
         return {}
 
 
-def project_row(key: str, root: Path, info=None, facts=None, needs=needs_said, plan=plan_said) -> dict:
+ASK_ID = re.compile(r'([A-Z]+\d+[a-z0-9.]*) - ')
+
+
+def ask_options(root: Path, ids: list[str]) -> dict[str, list[dict]]:
+    """F698: the option buttons of the DECIDEs `ids` of the project at `root`, {id: [{name, rec}]}: its ask file's
+    `options`, else the bracket ending the question on its plan line ('… [Yes (recommended) / No] URL (asked …)').
+    A DECIDE with inputs, or no well-formed options, has none."""
+    from agent_runner import need_detail as N
+    from agent_runner import plan as P
+    want, out = set(ids), {}
+    try:
+        from agent_runner.config import Config
+        c = Config(root)
+        ls = P.lines(c.todo)
+    except (OSError, SystemExit, ValueError, KeyError, TypeError):
+        return {}
+    for _, box, tid, rest, _ in P.iter_tasks(ls):
+        if tid not in want or box == 'x' or 'DECIDE: ' not in rest:
+            continue
+        try:
+            d = json.loads(c.notes('asks', f'{tid}.json').read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            d = {}
+        d = d if isinstance(d, dict) else {}
+        if d.get('inputs'):
+            continue
+        said = rest.rsplit('DECIDE: ', 1)[1]
+        said = re.sub(r'\s*\(asked [^()]*\)\s*$', '', said)
+        said = re.sub(r'(?:\s+https?://\S+)+\s*$', '', said)
+        m = N.BRACKET.fullmatch(said.strip())
+        found = N._options([{'name': N.short_option(n)} for n in re.split(r'\s+/\s+', f' {m[2]} ')]) if m else []
+        if opts := N._options(d.get('options')) or found:
+            out[tid] = opts
+    return out
+
+
+def stuck_said(root: Path, run: dict, queued: int) -> str:
+    """F698: why the run of the project at `root` is stuck, '' when it is not: it went down with tasks on it (off, its
+    last STATE still naming running tasks), its shared branch fails the gate (an open task `red_main` filed), or it
+    is up and idle (not paused or stopping, nothing running or merging) with `queued` tasks."""
+    from agent_runner import plan as P
+    from agent_runner.red_main import MARK
+    try:
+        from agent_runner.config import Config
+        c = Config(root)
+        ls = P.lines(c.todo)
+    except (OSError, SystemExit, ValueError, KeyError, TypeError):
+        return ''
+    if any(box != 'x' and MARK in rest for _, box, _, rest, _ in P.iter_tasks(ls)):
+        return 'Its main branch fails the test gate'
+    if not run.get('up'):
+        try:
+            st = json.loads(c.notes('STATE').read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            st = {}
+        st = st if isinstance(st, dict) else {}
+        left = [v for v in (st.get('running') or {}).values() if v] if isinstance(st.get('running'), dict) else []
+        return f'Its run went down with {len(left)} task{"s" * (len(left) != 1)} on it' if left and not st.get('stopping') else ''
+    words = str(run.get('state') or '')
+    if queued and run.get('idle') and not run.get('running') and not run.get('merging') and 'paused' not in words \
+            and not run.get('paused') and not run.get('stopping'):
+        return f'Idle with {queued} task{"s" * (queued != 1)} queued'
+    return ''
+
+
+def project_row(key: str, root: Path, info=None, facts=None, needs=needs_said, plan=plan_said,
+                opts=ask_options, stuck=stuck_said, today=None) -> dict:
     """What Home shows of one project: {'key', 'name', 'root', 'state' (running|idle|off), 'paused',
     'stopping', 'slots', 'running' (task ids), 'titles' (F150: the running tasks' titles by id), 'queue' (the next
     tasks, [{'id', 'title'}]), 'landed' (the last 3 titles that landed today) and 'landed_n' (how many did), 'left', 'needs' (how many), 'asks'
     (their 'ID - what to do' lines), 'no_settings' (F178: its warning or ''), 'agent_problem' (B764b: the same), 'example' (F194b: the example project),
     'page' (its run app through Home, its run's or F402b2 its page-only process's, or '')}."""
     from agent_runner.demo import is_demo
+    from agent_runner.home_extras import project_today, release_ready
+    today = today or project_today
     n, asks = needs(root)
     from agent_runner import cmds, page_only
     run = (info or cmds.run_info)(root) or {}
@@ -393,13 +479,19 @@ def project_row(key: str, root: Path, info=None, facts=None, needs=needs_said, p
     words = str(run.get('state') or '')
     said = plan(root)
     titles = said.get('titles') or {}
-    return {'key': key, 'name': root.name, 'root': str(root),
+    queue = [q for q in said.get('queue') or [] if q['id'] not in running]
+    ids = [m[1] for a in asks[:ASKS] if (m := ASK_ID.match(a))]
+    return {'options': opts(root, ids) if ids else {},  # F698: the DECIDEs' option buttons, by id
+            'stuck': stuck(root, run, len(queue)),  # F698: why its run is stuck, or ''
+            'key': key, 'name': root.name, 'root': str(root),
             'state': 'off' if not up else 'running' if running else 'idle',
             'paused': up and 'paused' in words, 'stopping': bool(f.get('stopping')),
             'slots': run.get('slots') if up and isinstance(run.get('slots'), int) else None,
             'running': running, 'titles': {t: titles[t] for t in running if t in titles},
             'queue': [q for q in said.get('queue') or [] if q['id'] not in running], 'landed': (said.get('landed') or [])[:3], 'landed_n': len(said.get('landed') or []),
             'left': f.get('left'), 'needs': n, 'asks': asks[:ASKS],
+            'release': release_ready(said.get('queue') or []),  # F700: its release ready to start ('' while a task ahead runs)
+            'today': today(root),  # F699: what landed and failed today, for 'Landed N today · M failed'
             'no_settings': f.get('no_settings') or '',  # F178
             'agent_problem': f.get('agent_problem') or '',  # B764b
             'example': is_demo(root),  # F194b: its page shows the walkthrough
@@ -420,7 +512,10 @@ def row_group(r: dict) -> int:
     return 2 if (r.get('state') or 'off') == 'off' else 0 if r['state'] == 'running' and not r.get('paused') else 1
 
 
-ACTIONS = {'start': [], 'stop': ['stop'], 'pause': ['pause'], 'resume': ['pause', '--off'], 'slots': ['slots']}
+ACTIONS = {'start': [], 'stop': ['stop'], 'pause': ['pause'], 'resume': ['pause', '--off'], 'slots': ['slots'],
+           'stop_now': ['stop', '--force'], 'stop_undo': ['stop', '--undo'],  # F687: All projects' Stop all
+           'answer': ['plan', 'confirm'], 'restart': [],  # F698: a Needs you card's option; a stuck run's Restart
+           'task': ['plan', 'add']}  # F700: All projects' '+ Task'
 
 
 def action_argv(name: str, arg: str = '') -> list[str] | None:
@@ -433,6 +528,13 @@ def action_argv(name: str, arg: str = '') -> list[str] | None:
         if not re.fullmatch(r'[+-]1|[1-9]\d?', arg):
             return None
         return ['slots', arg]
+    if name == 'answer':  # F698: arg is 'ID the answer'
+        m = re.fullmatch(r'([A-Z]+\d+[a-z0-9.]*) (\S.{0,499})', str(arg).strip(), re.S)
+        return ['plan', 'confirm', m[1], ' '.join(m[2].split())] if m else None
+    if name == 'task':  # F700: arg is 'KIND the task's words'
+        from agent_runner.home_extras import TASK_KINDS
+        m = re.fullmatch(rf'([{TASK_KINDS}]) +(\S.{{0,1999}})', str(arg).strip(), re.S)
+        return ['plan', 'add', m[1], m[2].strip()] if m else None
     return list(ACTIONS[name])
 
 
@@ -441,6 +543,8 @@ def run_action(root: Path, name: str, arg: str = '', call=runner) -> dict:
     argv = action_argv(name, arg)
     if argv is None:
         return {'ok': False, 'out': f'no such action: {name} {arg}'.strip()}
+    if name == 'restart':
+        return restart_run(root, call)
     try:
         r = call(root, argv, 120.0 if name == 'start' else 60.0)
     except (OSError, sp.SubprocessError) as e:
@@ -448,6 +552,31 @@ def run_action(root: Path, name: str, arg: str = '', call=runner) -> dict:
     _NEEDS.pop(str(root), None)
     out = (r.stdout + ('\n' + r.stderr if r.stderr.strip() else '')).strip()
     return {'ok': r.returncode == 0, 'out': out[-2000:] or f'{name}: done'}
+
+
+RESTART_WAIT = 60.0  # s a restart waits for the run to go down before it starts it again
+
+
+def restart_run(root: Path, call=runner, info=None, wait: float = RESTART_WAIT) -> dict:
+    """F698: a stuck run's Restart: stop it now when it is up, wait for it to go down, then start it."""
+    from agent_runner import cmds
+    info = info or cmds.run_info
+    try:
+        if (info(root) or {}).get('up'):
+            st = call(root, ['stop', '--force'], 60.0)
+            if st.returncode:
+                return {'ok': False, 'out': ('restart: ' + (st.stderr or st.stdout).strip())[-2000:]}
+            end = time.monotonic() + wait
+            while (info(root) or {}).get('up'):
+                if time.monotonic() > end:
+                    return {'ok': False, 'out': 'restart: the run did not stop in time'}
+                time.sleep(0.5)
+        r = call(root, [], 120.0)
+    except (OSError, sp.SubprocessError) as e:
+        return {'ok': False, 'out': f'restart: {e}'}
+    _NEEDS.pop(str(root), None)
+    out = (r.stdout + ('\n' + r.stderr if r.stderr.strip() else '')).strip()
+    return {'ok': r.returncode == 0, 'out': out[-2000:] or 'restart: done'}
 
 
 # --- the page ---------------------------------------------------------------------------------------------------
@@ -482,7 +611,7 @@ class HomeHandler(BaseHTTPRequestHandler):
         self.keyless = not key and trust.lets_in(load_registry()['trusted_networks'] + self.project_trusted(),
                                                  self.command, self.client_address[0], self.headers)
         self.signed_in = None  # F525b: a device signed in by its passkey, when no key or trusted network let it in
-        if not (key or self.keyless):
+        if not (key or self.keyless) and passkey.PASSKEYS_ON:  # F729a: off, no passkey cookie signs in
             self.signed_in = self.server.passkeys.device(passkeys.cookie_of(self.headers.get('Cookie')))
         return key or self.keyless or bool(self.signed_in)
 
@@ -590,6 +719,17 @@ class HomeHandler(BaseHTTPRequestHandler):
             return parts[2]
         return parts[4] if len(parts) > 5 and parts[1] == 'p' and parts[3] == 't' else ''
 
+    def extras(self, rows: list[dict]) -> dict:
+        """F699: the week's usage, the 'Pause all at 90%' switch and the pins for All projects; with the switch on and
+        the week at 90%, every run up is paused once that week."""
+        from agent_runner import home_extras as X, home_boot
+        reg, use = load_registry(), X.week_usage()
+        X.pause_all_check(rows, use, lambda root, name: self.server.act(root, name, ''), load_registry,
+                          lambda r: change_registry(lambda g: g.update(paused_week=r['paused_week'])))
+        return {'usage': use, 'pause_all_at': reg['pause_all_at'], 'pause_at': X.PAUSE_AT, 'pinned': reg['pinned'],
+                'snoozed': X.snoozed_now(reg, time.time()),  # F700
+                'restart': {k: home_boot.policy_of(reg, p) for k, p in keys(projects(reg)).items()}}  # F728
+
     def send(self, code: int, body: bytes | str | dict, ctype: str = 'application/json; charset=utf-8') -> None:
         if isinstance(body, dict):
             body = json.dumps(body, ensure_ascii=False)
@@ -616,7 +756,7 @@ class HomeHandler(BaseHTTPRequestHandler):
             return self.pick(m[1])
         if self.embed_route(method, path):  # F631: a site's Add task button, before the token check
             return
-        if self.passkey_route(method, path):  # F525b
+        if passkey.PASSKEYS_ON and self.passkey_route(method, path):  # F525b; F729a: off
             return
         if not self.allowed():
             return self.send(403, {'ok': False, 'out': 'Runner Home needs its token: open the link '
@@ -629,7 +769,8 @@ class HomeHandler(BaseHTTPRequestHandler):
                 return self.send(403, {'ok': False, 'out': 'This device was not given this page'})
             if path == '/projects':
                 rows = [r for r in self.server.rows() if passkeys.sees(self.signed_in, r.get('key', ''))]
-                return self.send(200, {'ok': True, 'machine': socket.gethostname(), 'projects': rows})
+                return self.send(200, {'ok': True, 'machine': socket.gethostname(), 'projects': rows,
+                                       **self.extras(rows)})  # F699
         if method == 'GET' and path.endswith('/' + home_screen.MANIFEST):  # B179
             return self.manifest(path)
         if login := re.fullmatch(r'(?:/p/([^/]+))?/+(?:(?:terminal/+|t/[^/]*/+)(login(?:-[^/]*)?)(/.*)?|logins)',
@@ -645,6 +786,15 @@ class HomeHandler(BaseHTTPRequestHandler):
             return self.proxy(method)
         if self.server.push_route(self, method, path):  # F524
             return
+        from agent_runner.home_page import trusted_route
+        if trusted_route(self, method, path):  # F693
+            return
+        if method == 'GET' and path == '/https-offer':  # F671
+            from agent_runner.https_offer_actions import offer_actions  # B1047b: with its action
+            return self.send(200, offer_actions(load_registry()['port']))
+        if method == 'POST' and path == '/https-offer/on':  # B1047b: Turn on https
+            from agent_runner.https_offer_actions import turn_on
+            return self.send(200, turn_on(load_registry()['port']))
         if method == 'GET' and (png := home_screen.icon_at(path)):
             return self.send(200, png, 'image/png')
         if method == 'GET' and path in ('/', '/index.html'):
@@ -664,9 +814,40 @@ class HomeHandler(BaseHTTPRequestHandler):
             return self.send(code, out, ctype)
         if method == 'GET' and path == '/projects':
             from agent_runner.web import PAGE_PRINT
-            return self.send(200, {'ok': True, 'machine': socket.gethostname(), 'projects': self.server.rows(),
+            rows = self.server.rows()
+            return self.send(200, {'ok': True, 'machine': socket.gethostname(), 'projects': rows,
                                    'page': PAGE_PRINT, 'restart_needed': self.server.restart_needed(),  # F149
-                                   'claude_login': self.server.claude_login()})  # F126a
+                                   'claude_login': self.server.claude_login(),  # F126a
+                                   **self.extras(rows)})  # F699
+        if method == 'POST' and path == '/restart-policy':  # F728
+            from agent_runner import home_boot
+            try:
+                req = json.loads(self.body() or b'{}')
+                root = self.server.project(str(req.get('project') or '')) if isinstance(req, dict) else None
+                if root is None:
+                    return self.send(404, {'ok': False, 'out': 'no such project'})
+                pol = str(req.get('policy') or '')
+                home_boot.set_policy({}, root, pol)  # refuses a policy it does not know
+            except ValueError as e:
+                return self.send(400, {'ok': False, 'out': f'bad request: {e}'})
+            change_registry(lambda reg: home_boot.set_policy(reg, root, pol))
+            return self.send(200, {'ok': True, 'out': 'saved'})
+        if method == 'POST' and path in ('/pin', '/pause-at', '/snooze'):  # F699, F700
+            from agent_runner import home_extras as X
+            try:
+                req = json.loads(self.body() or b'{}')
+                if not isinstance(req, dict):
+                    raise ValueError('the body must be an object')
+            except ValueError as e:
+                return self.send(400, {'ok': False, 'out': f'bad request: {e}'})
+            if path in ('/pin', '/snooze') and self.server.project(str(req.get('project') or '')) is None:
+                return self.send(404, {'ok': False, 'out': f'no such project: {req.get("project")}'})
+            if path == '/snooze':  # F700
+                change_registry(lambda reg: X.set_snooze(reg, str(req.get('project')), bool(req.get('on')), time.time()))
+            else:
+                change_registry(lambda reg: X.set_pin(reg, str(req.get('project')), bool(req.get('on'))) if path == '/pin'
+                                else reg.update(pause_all_at=bool(req.get('on'))))
+            return self.send(200, {'ok': True, 'out': 'saved'})
         if method == 'POST' and path in ('/act', '/add', '/remove', '/example'):
             try:
                 req = json.loads(self.body() or b'{}')
@@ -1553,10 +1734,11 @@ def install(kind: str | None = None, call=sh, out=print, check=wait_serving, htt
     if not check(reg['port']):
         out(f'It does not answer on port {reg["port"]} yet: a run may hold that port (one on an older '
             f'version gives it up when it next starts; Home keeps trying meanwhile), or see {log}.')
-    urls = offer_https(reg['port'], urls, call=call, out=out)
-    ask_tailnet(out=out, ask=ask)
+    if reg['https']:  # F671: Tailscale only when the person turned it on ("https": true in the registry)
+        urls = offer_https(reg['port'], urls, call=call, out=out)
+        ask_tailnet(out=out, ask=ask)
     urls = shown(urls)
-    out('Open it on your phone (same network or Tailscale):\n  ' + '\n  '.join(urls))
+    out('Open it on your phone (same network):\n  ' + '\n  '.join(urls))
     # F134: the QR code holds the https link when there is one (the mic needs it), else the LAN address
     if q := qr_text(urls[0] if urls[0].startswith('https://') else urls[-1]):
         out(q)
@@ -1628,6 +1810,10 @@ def serve(port: int | None = None) -> int:
         return 1
     print(f'Runner Home: {" or ".join(shown(home_urls(srv.server_address[1])))}', flush=True)
     srv.vitals.start()  # F95: the day of samples builds up while Home runs, page open or not
+    from agent_runner import cmds, home_boot  # F728: each project's restart policy
+    threading.Thread(target=home_boot.start_on_boot, name='home-boot', daemon=True,
+                     args=(reg, projects(reg), cmds.run_info, lambda root, name: run_action(root, name)),
+                     kwargs={'log': lambda s: print(s, flush=True)}).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

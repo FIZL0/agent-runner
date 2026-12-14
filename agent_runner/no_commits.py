@@ -11,6 +11,7 @@ import threading
 from contextlib import ExitStack
 from pathlib import Path
 
+from agent_runner import plan_concepts
 from agent_runner import plan as P, plansync
 from agent_runner import state as S
 from agent_runner.state import commit_plan, EV_LEFT, git, log, MERGE, note, plan_rel, plan_text
@@ -50,7 +51,7 @@ def _open_marks(branch: str) -> dict[str, str]:
         if box != ' ':
             continue
         text = '\n'.join(P._item_block(ls, i)).strip()
-        for f in (P.long_form(S.C.plan_dir, tid), P.told_file(S.C, tid)):
+        for f in (P.long_form(S.C.plan_dir, tid), plan_concepts.told_file(S.C, tid)):
             try:
                 text += '\0' + f.read_text(encoding='utf-8', errors='replace')
             except OSError:
@@ -62,6 +63,10 @@ def _open_marks(branch: str) -> dict[str, str]:
 def ended(tid: str, said: str, branch: str) -> None:
     """A slot's session on `tid` ended with no commits, its last words `said`. One that closed or blocked its task
     (a plan outside the repo) did its work."""
+    from agent_runner import leftover_retry
+    if leftover_retry.retrying(tid):  # B1117: it saved work and goes back on a retry; that module asks after
+        forget(tid)
+        return
     mark = _open_marks(branch).get(tid)
     with _LOCK:
         d = _read()
@@ -69,6 +74,8 @@ def ended(tid: str, said: str, branch: str) -> None:
         if mark:
             runs = old['runs'] + 1 if old and old.get('plan') == mark and isinstance(old.get('runs'), int) else 1
             d[tid] = {'runs': runs, 'plan': mark, 'said': plain(said)}
+            if (plansync.ticks(S.C) / tid).exists():  # B1020: its `done` passed, its tick waits for a merge
+                d[tid]['done'] = True
         if old or mark:
             _write(d)
 
@@ -98,7 +105,8 @@ def reopened(tid: str, c) -> None:
 
 def stuck(branch: str) -> dict[str, dict]:
     """The open tasks that LIMIT runs in a row ended with no commits, unchanged in the plan since: none may start."""
-    d = {t: r for t, r in _read().items() if isinstance(r.get('runs'), int) and r['runs'] >= LIMIT}
+    d = {t: r for t, r in _read().items()
+         if r.get('done') or isinstance(r.get('runs'), int) and r['runs'] >= LIMIT}
     if not d:
         return {}
     marks = _open_marks(branch)
@@ -129,6 +137,12 @@ def tick(branch: str) -> None:
         _block(tid, r, branch)
 
 
+def landed(tid: str, branch: str) -> bool:
+    """B1020: a commit of `tid`'s own (its subject starts with its id) is already on `branch`."""
+    pat = re.compile(rf'^{re.escape(tid)}\b(?![.\w])')
+    return any(pat.match(s) for s in git('log', '--format=%s', f'--grep=^{tid}', branch).stdout.splitlines())
+
+
 def _block(tid: str, r: dict, branch: str) -> bool:
     if not MERGE.acquire(blocking=False):
         return False
@@ -147,6 +161,16 @@ def _block(tid: str, r: dict, branch: str) -> bool:
         if tid not in P.open_ids(P.lines(S.ROOT / rel)):
             return False  # the main checkout is behind the remote
         said = str(r.get('said') or '')
+        if r.get('done') or landed(tid, branch):  # B1020: its work is there already: tick it, ask nobody
+            P.tick(tid, todo=S.ROOT / rel, done=S.ROOT / plan_rel('DONE.md'))
+            if not commit_plan(f'Plan: tick {tid}, its work already on {branch}', rel, plan_rel('DONE.md')):
+                if not S.C.plan_external:
+                    git('checkout', '-q', '--', rel, plan_rel('DONE.md'))
+                return False
+            (plansync.ticks(S.C) / tid).unlink(missing_ok=True)
+            forget(tid)
+            log(f'{tid}: its work is already on {branch} and its sessions end with no commits: ticked', tid=tid)
+            return True
         P.block(tid, f'DECIDE: {tid} ended {r["runs"]} times in a row with no commits: change it, start it again or '
                 'drop it? ' + (f'Its last session said: "{said}"' if said else 'Its last session left no words.'),
                 todo=S.ROOT / rel, after=[])

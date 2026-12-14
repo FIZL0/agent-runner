@@ -1,0 +1,41 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>K53: an answered DECIDE in the chat view</title>
+<style>
+:root{--bg:#faf9f5;--surface:#fff;--bubble:#f0eee6;--fg:#141413;--muted:#73726c;--line:#e8e6dc;--accent:#c96442;--ok:#4f7a43;--feed:#1f1e1d}
+@media(prefers-color-scheme:dark){:root{--bg:#262624;--surface:#30302e;--bubble:#3a3936;--fg:#f3f1ea;--muted:#a3a199;--line:#3b3a37;--accent:#d97757;--ok:#8fb07c}}
+body{margin:0;padding:16px;background:var(--bg);color:var(--fg);font:14px/1.45 Inter,system-ui,sans-serif;max-width:720px}
+h1{font-size:19px;margin:0 0 6px}h2{font-size:16px;margin:22px 0 6px}p{margin:6px 0}.m{color:var(--muted);font-size:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.col{flex:1 1 300px}
+.feed{background:var(--feed);color:#e8e6dc;border-radius:10px;padding:10px;font:12px/1.5 ui-monospace,Menlo,monospace}
+.card{background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px;margin:6px 0;font:13px/1.4 Inter,system-ui,sans-serif}
+.b{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:3px 10px;margin:4px 4px 0 0;font-size:12px}
+.tick{color:var(--ok);font-weight:600}.st{text-decoration:line-through;opacity:.55}
+.tag{background:var(--ok);color:#fff;border-radius:99px;padding:1px 8px;font-size:11px}
+.pick{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;border-radius:99px;padding:8px 18px;font-weight:600;margin-top:8px}
+code{font-size:11px;word-break:break-all;color:var(--muted)}
+</style></head><body>
+<h1>Chat view: a DECIDE answered elsewhere</h1>
+<p>A control session asks <i>DECIDE: … [A / B]</i>. You answer it under Needs you, or in another chat, or with a plan command. Today the chat still shows the raw question, and nothing says it was answered.</p>
+<p class="m">Hand mock-ups in the run page's dark colours at phone width. The chat feed is a live session, which the lab snapshot does not hold, so there was no real screenshot to take.</p>
+<h2>Today</h2>
+<div class="feed">● DECIDE: Should tasks added after a release is queued go in the next release? [Yes (recommended) / No]</div>
+
+<h2>A. Closed card, no message to the chat (recommended)</h2>
+<div class="feed">● I need one answer before going on.
+<div class="card"><b>Should tasks added after a release is queued go in the next release?</b><br><span class="tick">✓ Yes (recommended)</span> <span class="m">· answered in Needs you, 14:02</span></div></div>
+<p>The buttons are gone, your pick is ticked, and the card says when and where you answered. The session gets nothing new. Files: <code>090-chats.js</code>, <code>090-chats.css</code>, <code>chat_settled.py</code> (keeps the pick and time), lab fixture <code>busy.json</code>. Trade-off: the session itself learns the answer only from the plan. That is already how it works today.</p>
+<a class="pick" href="https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K53&k=xkspQZkDYKyM2boKgNZN_y3v&o=A" target="_blank">Pick A</a><br><code>https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K53&amp;k=xkspQZkDYKyM2boKgNZN_y3v&amp;o=A</code>
+
+<h2>B. Same card, plus one line posted into the chat</h2>
+<div class="feed"><div class="card"><b>Should tasks added after a release is queued go in the next release?</b><br><span class="tick">✓ Yes</span> <span class="m">· 14:02</span></div>&gt; Answered elsewhere: Yes<br>● Got it, queuing them for the next release.</div>
+<p>As in A, and the session is also told, so it carries on without waiting. Files: as in A, plus the chat's send path (<code>chat_question.py</code>). Trade-off: it types into a live session that may be busy. If you answered in this same chat, the line comes twice.</p>
+<a class="pick" href="https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K53&k=xkspQZkDYKyM2boKgNZN_y3v&o=B" target="_blank">Pick B</a><br><code>https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K53&amp;k=xkspQZkDYKyM2boKgNZN_y3v&amp;o=B</code>
+
+<h2>C. Struck-through text with a tag</h2>
+<div class="feed"><span class="st">DECIDE: Should tasks added after a release is queued go in the next release? [Yes / No]</span> <span class="tag">Answered: Yes</span></div>
+<p>The smallest change: no card, just marks on the text. Files: <code>090-chats.js</code>, <code>chat_settled.py</code>. Trade-off: struck-through text is hard to read on a phone, and the question gets no card like the one Needs you has.</p>
+<a class="pick" href="https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K53&k=xkspQZkDYKyM2boKgNZN_y3v&o=C" target="_blank">Pick C</a><br><code>https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K53&amp;k=xkspQZkDYKyM2boKgNZN_y3v&amp;o=C</code>
+
+<h2>Recommendation: A</h2>
+<p>It makes clear the question is closed and what you chose. It sends nothing into a live session, so nothing gets typed twice. B's extra line can come later, as a setting, if sessions are found waiting.</p>
+</body></html>

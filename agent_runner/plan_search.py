@@ -7,6 +7,7 @@ end of the archive. Reads only.
 """
 from __future__ import annotations
 
+from agent_runner import plan_concepts
 from agent_runner import plan as P
 from agent_runner import state as S
 from agent_runner import ui_model as U
@@ -42,7 +43,7 @@ def rows(ls: list[str]) -> list[dict]:
             group = state = 'parked'
         else:
             group = state = 'open'
-        out.append({'id': tid, 'title': P.short_title(rest, 200), 'group': group, 'state': state,
+        out.append({'id': tid, 'title': plan_concepts.short_title(rest, 200), 'group': group, 'state': state,
                     'text': '\n'.join([rest, *P._item_block(ls, i)[1:]])})
     return out
 

@@ -1,4 +1,30 @@
-/* F466d: the Tools page's terminal */
-.termout{height:50vh;max-height:28rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
-.termkeys .btn{min-width:var(--tap);min-height:var(--tap);justify-content:center}
-.termframe{display:block;width:100%;height:55vh;max-height:32rem;border:0;border-radius:var(--r-m)}
+/* F466d: the Tools page's terminal. F679: it fills the screen, with tabs above and a key bar below */
+#sheet:has(.termsheet){max-width:none;max-height:none;top:0;border-radius:0;padding:4px 8px;padding-bottom:max(8px,env(safe-area-inset-bottom,0px));grid-template-rows:auto minmax(0,1fr)}
+#sheet:has(.termsheet)>.grab{display:none}
+.termsheet{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto auto auto;gap:6px;min-height:0;height:100%}
+.termbar{display:flex;gap:6px;align-items:center;min-width:0}
+.termtabs{display:flex;gap:4px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:none}
+.termbar .btn,.termtab{min-height:var(--tap);min-width:var(--tap);justify-content:center;flex:none}
+.termtab.on{background:var(--bubble);border-color:var(--fg)}
+.termplaces{flex-wrap:wrap}
+.termbody{min-height:0;display:grid}
+.termbody>*{grid-area:1/1;min-height:0}
+.termout{height:100%;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.termframe{display:block;width:100%;height:100%;border:0;border-radius:var(--r-s)}
+.termbody>[hidden]{display:none}
+.termkeys{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.termkeys .btn{min-width:var(--tap);min-height:var(--tap);justify-content:center;flex:none}
+.termmod.on{background:var(--fg);color:var(--bg)}
+.termline{display:flex;gap:6px} .termline .fld{flex:1;min-width:0}
+.termsheet [hidden]{display:none}
+/* F711 (concept K50 A): one popup with the concept's full page (.cfpage .cfbox): on a desk it is a large rounded box,
+   92% of the window over the dimmed page, and grows from the button that opened it (popFrom); on a phone it stays the
+   full-screen sheet that slides up. The key bar is for touch only: a mouse and keyboard have the keys */
+@keyframes popgrow{from{opacity:0;transform:scale(.92)}}
+.cfpage .cfbox{animation:popgrow var(--dur-spring) var(--spring-soft) both}
+@container (min-width:760px){
+  #sheet:has(.termsheet){inset:4%;max-width:1400px;max-height:none;margin:auto;border:1px solid var(--line2);border-radius:var(--r-l);padding:var(--s2);box-shadow:0 8px 40px var(--shadow)}
+  #sheet.open:has(.termsheet){transition:none;animation:popgrow var(--dur-spring) var(--spring-soft) both}
+  #sheet:not(.open):has(.termsheet){transition:none;opacity:0}
+}
+@media not (any-pointer:coarse){.termkeys{display:none}}

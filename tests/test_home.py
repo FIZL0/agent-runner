@@ -176,6 +176,153 @@ eq(H.ask_tailnet(out=print, ask=lambda q: asked.append(q) or True), True, 'a yes
 eq(H.load_registry()['trusted_networks'], ['tailnet'], 'tailnet is trusted')
 has(asked[0], 'Anyone on the tailnet can then do everything', 'the question warns')
 eq(H.ask_tailnet(out=print, ask=lambda q: 1 / 0), False, 'trusted already: not asked again')
+
+print("F693: Home's page reads and edits the trusted networks, through the same code as `home trust`")
+import http.client  # noqa: E402
+import json  # noqa: E402
+import threading  # noqa: E402
+from agent_runner.home_page import save_trusted  # noqa: E402
+ok, out, nets = save_trusted(['tailnet', 'not a/net', '10.0.0.0/8'])
+check(not ok and 'not a/net' in out, 'a bad entry is refused, and named')
+eq(nets, ['tailnet'], 'and nothing is saved')
+ok, out, nets = save_trusted([' 10.0.0.0/8 ', '', '10.0.0.0/8'])
+check(ok, f'a good list saves: {out}')
+eq(H.load_registry()['trusted_networks'], ['10.0.0.0/8'], 'the list is what was given: trimmed, once, tailnet gone')
+srv = H.HomeServer('HOMETOKEN', 0, '127.0.0.1', roots=lambda: [], rows=lambda: [], link=lambda r: None)
+threading.Thread(target=srv.serve_forever, kwargs={'poll_interval': 0.05}, daemon=True).start()
+
+
+def tcall(method, path, body=None):
+    c = http.client.HTTPConnection('127.0.0.1', srv.server_address[1], timeout=10)
+    c.request(method, path, json.dumps(body).encode() if body is not None else None,
+              {'Content-Type': 'application/json'})
+    r = c.getresponse()
+    data = json.loads(r.read())
+    c.close()
+    return r.status, data
+
+
+st, d = tcall('GET', '/trusted?t=HOMETOKEN')
+eq((st, [n['name'] for n in d['networks']]), (200, ['10.0.0.0/8']), 'GET /trusted lists them')
+eq(tcall('GET', '/trusted')[0], 403, 'not without the key')
+st, d = tcall('POST', '/trusted?t=HOMETOKEN', {'networks': ['tailnet', '192.168.1.0/24']})
+check(d['ok'], 'POST /trusted saves')
+eq(H.load_registry()['trusted_networks'], ['tailnet', '192.168.1.0/24'], 'into the registry')
+st, d = tcall('POST', '/trusted?t=HOMETOKEN', {'networks': ['999.1.1.1/40']})
+check(not d['ok'] and d['networks'][0]['name'] == 'tailnet', 'a bad network: refused, the list as it was')
+srv.shutdown()
+srv.server_close()
+os.environ.pop('AGENT_RUNNER_HOME_CONFIG')
+
+print('F698: All projects reads the newest question\'s options and a stuck run')
+import json as _json  # noqa: E402
+import subprocess as _sp  # noqa: E402
+from agent_runner import red_main  # noqa: E402
+p7 = tmp / 'p698'
+p7.mkdir()
+git(p7, 'init', '-q')
+(p7 / 'runner.toml').write_text('', encoding='utf-8')
+(p7 / 'plan').mkdir()
+(p7 / 'plan' / 'TODO.md').write_text(
+    '# Tasks\n\n'
+    '- [ ] **F1** look BLOCKED: DECIDE: Which look for the page? [Full (recommended) / Small] https://x.invalid/c1 (asked 2026-12-05 17:08)\n'
+    '- [ ] **F2** pick BLOCKED: DECIDE: Pick one? (from its file)\n'
+    '- [ ] **F3** words BLOCKED: DECIDE: What should it say?\n'
+    '- [ ] **F4** more work\n', encoding='utf-8')
+(p7 / '.runner' / 'asks').mkdir(parents=True)
+(p7 / '.runner' / 'asks' / 'F2.json').write_text(_json.dumps({'options': [{'name': 'Red'}, {'name': 'Blue', 'rec': True}]}), encoding='utf-8')
+eq(H.ask_options(p7, ['F1', 'F2', 'F3']),
+   {'F1': [{'name': 'Full', 'rec': True}, {'name': 'Small', 'rec': False}],
+    'F2': [{'name': 'Blue', 'rec': True}, {'name': 'Red', 'rec': False}]},
+   "a bracket on the plan line, the ask file's options; none for a question without")
+eq(H.ask_options(p7, ['F3']), {}, 'only the ids asked for')
+eq(H.stuck_said(p7, {'up': True, 'idle': True, 'running': {}, 'state': 'idle'}, 2), 'Idle with 2 tasks queued', 'idle with tasks queued')
+eq(H.stuck_said(p7, {'up': True, 'idle': True, 'running': {}, 'state': 'paused'}, 2), '', 'not when paused')
+eq(H.stuck_said(p7, {'up': True, 'idle': False, 'running': {'1': 'F4'}}, 2), '', 'not while a task runs')
+eq(H.stuck_said(p7, {'up': True, 'idle': True}, 0), '', 'not with nothing queued')
+eq(H.stuck_said(p7, {'up': False}, 3), '', 'off and stopped cleanly: not stuck')
+(p7 / '.runner' / 'STATE').write_text(_json.dumps({'running': {'1': 'F4'}, 'stopping': False}), encoding='utf-8')
+eq(H.stuck_said(p7, {'up': False}, 3), 'Its run went down with 1 task on it', 'down with a task on it')
+with open(p7 / 'plan' / 'TODO.md', 'a', encoding='utf-8') as f:
+    f.write(f'- [ ] **B9** (critical) main {red_main.MARK}: fix it\n')
+eq(H.stuck_said(p7, {'up': True, 'running': {'1': 'F4'}}, 1), 'Its main branch fails the test gate', 'its main branch fails the gate')
+eq(H.stuck_said(p7, {'up': False}, 1), 'Its main branch fails the test gate', 'its main branch fails the gate, run off too')
+eq(H.action_argv('answer', 'F1 Full'), ['plan', 'confirm', 'F1', 'Full'], 'an option answers with plan confirm')
+eq((H.action_argv('answer', 'F1'), H.action_argv('answer', 'rm -rf x')), (None, None), 'no answer, no id: refused')
+calls, ups = [], [True, True, False, False]
+r = H.restart_run(p7, call=lambda root, argv, t: calls.append(argv) or _sp.CompletedProcess(argv, 0, 'started', ''),
+                  info=lambda root: {'up': ups.pop(0)})
+eq((calls, r['ok']), ([['stop', '--force'], []], True), 'Restart: stop now, wait for it to go down, start')
+calls.clear()
+H.restart_run(p7, call=lambda root, argv, t: calls.append(argv) or _sp.CompletedProcess(argv, 0, '', ''), info=lambda root: {'up': False})
+eq(calls, [[]], 'a run that is down only starts')
+row = H.project_row('k', p7, info=lambda r: {'up': True}, facts=lambda r, run: {}, needs=lambda r: (1, ['F1 - Which look?']),
+                    plan=lambda r: {}, opts=lambda r, ids: {i: ['o'] for i in ids}, stuck=lambda r, run, n: 'why')
+eq((row['options'], row['stuck']), ({'F1': ['o']}, 'why'), "a project's row carries its options and why it is stuck")
+
+print('F699: the week\'s usage with Pause all at 90%, pins, what landed and failed today')
+from agent_runner import home_extras as X  # noqa: E402
+eq(X.week_usage(lambda: {'seven_day': {'utilization': 91.6, 'resets_at': 'R1'}}), {'pct': 92, 'resets': 'R1'}, 'the week from the kept reading')
+eq((X.week_usage(lambda: None), X.week_usage(lambda: {'seven_day': None})), (None, None), 'no reading: none')
+rows = [{'key': 'a', 'root': '/a', 'state': 'running'}, {'key': 'b', 'root': '/b', 'state': 'idle', 'paused': True},
+        {'key': 'c', 'root': '/c', 'state': 'off'}]
+use = {'pct': 90, 'resets': 'R1'}
+eq([r['key'] for r in X.pause_due(rows, use, {'pause_all_at': True})], ['a'], 'at 90%: every run up and not paused')
+eq(X.pause_due(rows, use, {'pause_all_at': False}), [], 'switch off: none')
+eq(X.pause_due(rows, {'pct': 89, 'resets': 'R1'}, {'pause_all_at': True}), [], 'under 90%: none')
+eq(X.pause_due(rows, use, {'pause_all_at': True, 'paused_week': 'R1'}), [], 'once a week: a run resumed by hand stays on')
+eq(X.set_pin({'pinned': ['a']}, 'b', True)['pinned'], ['a', 'b'], 'pin')
+import time as _t  # noqa: E402
+for res, want in (({'ok': False}, None), ({'ok': True}, 'R1')):
+    saved, did = [], []
+    X.pause_all_check(rows, use, lambda root, n, res=res: did.append(str(root)) or res, lambda: {'pause_all_at': True},
+                      lambda reg: saved.append(reg['paused_week']))
+    end = _t.monotonic() + 5
+    while not did and _t.monotonic() < end:
+        _t.sleep(0.02)
+    with X._PAUSING:  # the check's thread holds it until it is through
+        pass
+    eq((did, saved[-1] if saved else None), (['/a'], want), f'pause all: the week is kept only when every pause worked ({want})')
+eq(X.set_pin({'pinned': ['a', 'b']}, 'a', False)['pinned'], ['b'], 'unpin')
+ev = tmp / 'ev699.jsonl'
+day = '2026-12-08'
+ev.write_text('\n'.join(_json.dumps(e) for e in [
+    {'at': '2026-12-07T10:00:00', 'kind': 'landed', 'id': 'F0'},
+    {'at': f'{day}T09:00:00', 'kind': 'parked', 'id': 'F1', 'why': 'merge conflict'},
+    {'at': f'{day}T10:00:00', 'kind': 'landed', 'id': 'F2'},
+    {'at': f'{day}T11:00:00', 'kind': 'no commits', 'id': 'F3'},
+    {'at': f'{day}T12:00:00', 'kind': 'landed', 'id': 'F1'}]) + '\n', encoding='utf-8')
+t = X.today_said(ev, day, {'F2': 'Two'})
+eq(t['landed'], [{'id': 'F1', 'title': 'F1'}, {'id': 'F2', 'title': 'Two'}], 'landed today, newest first, with titles')
+eq(t['failed'], [{'id': 'F3', 'title': 'F3', 'why': 'no commits'}], 'failed today; one that landed after failing is landed')
+eq(X.today_said(tmp / 'none.jsonl', day), {'landed': [], 'failed': []}, 'no event log: nothing')
+os.environ['AGENT_RUNNER_HOME_CONFIG'] = str(tmp / 'cfg699')
+H.change_registry(lambda reg: X.set_pin(reg, 'a', True))
+H.change_registry(lambda reg: reg.update(pause_all_at=True, paused_week='R1'))
+r9 = H.load_registry()
+eq((r9['pinned'], r9['pause_all_at'], r9['paused_week']), (['a'], True, 'R1'), 'pins and the switch are kept in the registry')
+os.environ.pop('AGENT_RUNNER_HOME_CONFIG')
+
+print("F700: '+ Task', 'Release ready', a project's Needs you snoozed for a day")
+eq(H.action_argv('task', 'B  Fix the thing '), ['plan', 'add', 'B', 'Fix the thing'], '+ Task: plan add KIND TEXT')
+eq([H.action_argv('task', a) for a in ('Z words', 'F ', '')], [None, None, None], 'a bad kind or no words: refused')
+eq((X.release_ready([{'id': 'V3'}, {'id': 'F1'}]), X.release_ready([{'id': 'F1'}, {'id': 'V3'}]), X.release_ready([])),
+   ('V3', '', ''), 'a release is ready when it is the first open task')
+row = H.project_row('k', p7, info=lambda r: {'up': False}, facts=lambda r, run: {}, needs=lambda r: (0, []),
+                    plan=lambda r: {'queue': [{'id': 'V2', 'title': 'Release'}]}, opts=lambda r, ids: {}, stuck=lambda r, run, n: '',
+                    today=lambda r: {'landed': [], 'failed': []})
+eq(row['release'], 'V2', "a project's row carries its ready release")
+row = H.project_row('k', p7, info=lambda r: {'up': True, 'running': {'s1': 'F1'}}, facts=lambda r, run: {}, needs=lambda r: (0, []),
+                    plan=lambda r: {'queue': [{'id': 'F1', 'title': 'One'}, {'id': 'V2', 'title': 'Release'}]},
+                    opts=lambda r, ids: {}, stuck=lambda r, run, n: '', today=lambda r: {'landed': [], 'failed': []})
+eq(row['release'], '', 'a task ahead of the release still running: not ready')
+reg = X.set_snooze({'snoozed': {'old': 5.0}}, 'a', True, 100.0)
+eq(reg['snoozed'], {'a': 100.0 + X.SNOOZE_FOR}, 'snooze: a day from now; one past due goes')
+eq((X.snoozed_now(reg, 200.0), X.snoozed_now(reg, 100.0 + X.SNOOZE_FOR + 1)), ({'a': 100.0 + X.SNOOZE_FOR}, {}), 'it comes back after a day')
+eq(X.set_snooze(reg, 'a', False, 200.0)['snoozed'], {}, 'Wake')
+os.environ['AGENT_RUNNER_HOME_CONFIG'] = str(tmp / 'cfg700')
+H.change_registry(lambda g: X.set_snooze(g, 'a', True, _t.time()))
+eq(list(H.load_registry()['snoozed']), ['a'], 'a snooze is kept in the registry')
 os.environ.pop('AGENT_RUNNER_HOME_CONFIG')
 
 os.environ['AGENT_RUNNER_HOME'] = env

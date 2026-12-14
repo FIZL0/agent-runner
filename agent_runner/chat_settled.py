@@ -63,7 +63,51 @@ def settled_question(question: str, at: float = 0.0, c=None) -> bool:
     if not at or not (ids := named(question)):
         return False
     done = settled_ids(c)
-    return any(i in done and done[i] >= at for i in ids)
+    return any(i in done and done[i] >= at for i in ids) or all_gone(ids, c)
+
+
+def all_gone(ids, c=None) -> bool:
+    """B1026: every id in `ids` has left the plan however it went (ticked in TODO.md, or only in DONE.md); an id
+    the plan never had (not a task, e.g. a codec name) or one still open keeps the question."""
+    try:
+        if c is None:
+            from agent_runner import state
+            c = state.C
+        from agent_runner import plan as P
+        box = {t: b for _, b, t, _, _ in P.iter_tasks(P.lines(c.done))}
+        box.update({t: b for _, b, t, _, _ in P.iter_tasks(P.lines(c.todo))})
+        # B1150: a ticked concept whose build task is still open (waits on the pick) is not gone
+        builds = {}
+        from agent_runner import option_tasks
+        for r in option_tasks._concepts(c.todo, c.done):
+            builds.setdefault(r['concept'], []).append(r['build'])
+    except (OSError, AttributeError, TypeError):
+        return False
+
+    def gone(i):
+        return box.get(i) == 'x' and all(box.get(b) == 'x' for b in builds.get(i, ()) if b in box)
+    return bool(ids) and all(gone(i) for i in ids)
+
+
+_GO = re.compile(r'(?:go with|pick|choose|build)\s+(?:option\s+)?([a-h])\b.*', re.I)
+
+
+def concept_confirmed(question: str, options=None, at: float = 0.0, c=None) -> bool:
+    """B1085: `question` is about a filed concept (`option_tasks.concept_about`, by id, link or title) that was
+    confirmed: its build item says approved, or the concept or its build task was settled since `at`. Its `options`
+    only restate the concept's pick ('A', 'Go with B'); a question with options of its own keeps its card."""
+    try:
+        from agent_runner import option_tasks
+        names = [str(o.get('name', '') if isinstance(o, dict) else o) for o in options or ()]
+        picks = [n for n in names if not _GO.fullmatch(re.sub(r'\s*\((?:recommended|rec)\)\s*$', '', n, flags=re.I).strip(' .'))]
+        if not option_tasks.concept_pick(picks) or not (r := option_tasks.concept_about(question)):
+            return False
+    except Exception:  # noqa: BLE001 - no plan: the card stays
+        return False
+    if r.get('answer'):
+        return True
+    done = settled_ids(c) if at else {}
+    return any(done.get(i, 0) >= at for i in (r['concept'], r['build']) if i in done)
 
 
 def answer_chat(cmd: str, chat: str, rows=None, said: str = '', send=None) -> str | None:
@@ -93,3 +137,30 @@ def answer_chat(cmd: str, chat: str, rows=None, said: str = '', send=None) -> st
         chat_question.drop_need(chat, r['id'])
     what = {'confirm': 'answered', 'shelve': 'shelved'}.get(cmd, 'settled')
     return f'{chat}: its question {what}{sent}, and it left Needs you'
+
+
+def filed_concept_settled(question: str, options=None, sid: str = '', at: float = 0.0, c=None) -> bool:
+    """F779 (issue #11): `question`, a chat's concept pick ('which concept should be built? [A / B / C]') that names
+    no concept by id, link or title, is about the concept its own session `sid` filed (`control_settled.filed`). Once
+    every concept that session filed was answered (approved, changed or shelved: its build item says so) or settled
+    since `at`, the question is settled with it. Options of its own ('A with all 8 extras') keep the card."""
+    if not sid:
+        return False
+    try:
+        from agent_runner import control_settled, option_tasks
+        if c is None:
+            from agent_runner import state
+            c = state.C
+        names = [str(o.get('name', '') if isinstance(o, dict) else o) for o in options or ()]
+        if not names and 'concept' not in (question or '').casefold():
+            return False
+        if not option_tasks.concept_pick(names):
+            return False
+        mine = set(control_settled.filed_ids(c, sid))
+        rows = [r for r in option_tasks._concepts(c.todo, c.done) if r['concept'] in mine or r['build'] in mine]
+    except Exception:  # noqa: BLE001 - no plan or notes: the card stays
+        return False
+    if not rows:
+        return False
+    when = settled_ids(c) if at else {}
+    return all(r['answer'] or any(when.get(i, 0) >= at for i in (r['concept'], r['build']) if i in when) for r in rows)

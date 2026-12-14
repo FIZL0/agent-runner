@@ -1,0 +1,12 @@
+  ok   the configured notes folder is named
+  ok   not the default .runner one
+  ok   a question about another project still goes there
+  ok   an absolute notes folder as it is
+  ok   files the page as a run page copy
+  ok   the Artifact tool only when asked
+  ok   filed
+  ok   its run page address printed
+  ok   its copy kept
+  ok   the real ~/.claude.json gained no trust entry from this suite
+  ok   B874: no test committed to the real checkout
+  ok   C26: nothing called tmux

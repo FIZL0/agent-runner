@@ -18,9 +18,10 @@ import tempfile
 from pathlib import Path
 
 from _check import check, eq, git, has, report, run
+from agent_runner import brief as BRIEF, control as CONTROL, plat as PLAT, state as RS, status as STATUS  # noqa: E402
 
+from agent_runner import plan_drop
 from agent_runner import plan as P  # noqa: E402
-from agent_runner import runner as R  # noqa: E402
 from agent_runner import sheet as S  # noqa: E402
 
 URL = 'https://claude.ai/code/artifact/0000-pick'
@@ -113,48 +114,48 @@ def test_db():
     has(G.topic('needs'), r'ArtifactData tool \(`get`, the\s+sheet\'s url, collection `picks`',
         'the needs guide (C2: the control brief points at it) reads the db')
     has(G.CONTROL, r'`\{cmd\} guide needs`', 'and the control brief points at it')
-    has(R.SHEET_PROMPT, r'\{runner\} sheet \{tid\} --publish', 'F411: the slot brief says to let the runner publish it')
-    check('Artifact' not in R.SHEET_PROMPT, 'and names no Artifact tool')
+    has(BRIEF.SHEET_PROMPT, r'\{runner\} sheet \{tid\} --publish', 'F411: the slot brief says to let the runner publish it')
+    check('Artifact' not in BRIEF.SHEET_PROMPT, 'and names no Artifact tool')
 
 
 def test_needs_you():
     print('a DECIDE with a sheet: one line and its link in status and the feed')
     with tempfile.TemporaryDirectory() as t:
         root, env = make(Path(t))
-        R.init(root)
-        todo = R.C.todo
+        RS.init(root)
+        todo = RS.C.todo
         P.block('F2', f'DECIDE: 2 config cleanups ready, 1 optional {URL}', todo=todo)
-        text = R.status_text(False, {}, [], {}, 0.0, waiting=R.waiting_ok())
+        text = STATUS.status_text(False, {}, [], {}, 0.0, waiting=STATUS.waiting_ok())
         has(text, r'reply with your answer \[F2\]', 'no sheet yet: the plain DECIDE line')
-        f = R.C.notes('sheets', 'F2.json')
+        f = RS.C.notes('sheets', 'F2.json')
         f.write_text(json.dumps(SPEC), encoding='utf-8')
-        check(R.has_sheet('F2'), 'has_sheet finds <notes>/sheets/F2.json')
-        text = R.status_text(False, {}, [], {}, 0.0, waiting=R.waiting_ok())
+        check(BRIEF.has_sheet('F2'), 'has_sheet finds <notes>/sheets/F2.json')
+        text = STATUS.status_text(False, {}, [], {}, 0.0, waiting=STATUS.waiting_ok())
         lines = text.splitlines()
         i = next((n for n, l in enumerate(lines) if '[F2]' in l), -1)
         check(i >= 0 and lines[i].endswith('2 config cleanups ready, 1 optional. Pick on the sheet or reply go [F2]'),
               'status: one line, the summary and what to do', text)
         eq(lines[i + 1:i + 2], [f'    {URL}'], 'and the sheet\'s link under it')
         line = '=== 2026-11-20T14:35:00 F2: merged, blocked'
-        nl = R.needs_you_line(line, {}, dt.datetime(2026, 11, 20, 15, 0), R.waiting_ok())
-        eq(nl, f'14:35  {R.ROOT.name} needs you: 2 config cleanups ready, 1 optional. Pick on the sheet or reply go [F2]  {URL}',
+        nl = STATUS.needs_you_line(line, {}, dt.datetime(2026, 11, 20, 15, 0), STATUS.waiting_ok())
+        eq(nl, f'14:35  {RS.ROOT.name} needs you: 2 config cleanups ready, 1 optional. Pick on the sheet or reply go [F2]  {URL}',
            'the feed line links the sheet')
-        check('runner-waiting' not in R.control_ask('F2: go') and URL not in R.control_ask('F2: go'),
+        check('runner-waiting' not in CONTROL.control_ask('F2: go') and URL not in CONTROL.control_ask('F2: go'),
               'B790: a control session\'s first message carries neither the line nor the link')
 
-        p = R.prompt_for('F2', 1, 1, root, 'main')
+        p = BRIEF.prompt_for('F2', 1, 1, root, 'main')
         has(p, r'When you block with `DECIDE:` on a choice', 'the slot brief says when to write a sheet')
         has(p, re.escape(str(f)), 'and where')
-        has(p, re.escape(f'{R.C.command} sheet F2 --publish'), 'and how to publish it')
+        has(p, re.escape(f'{RS.C.command} sheet F2 --publish'), 'and how to publish it')
         has(p, r'no option numbers anywhere', 'questions with answers, not a numbered list')
 
-        R.C.run['questionnaires'] = False
+        RS.C.run['questionnaires'] = False
         try:
-            check('sheet' not in R.prompt_for('F2', 1, 1, root, 'main'), 'questionnaires = false: not in the brief')
-            text = R.status_text(False, {}, [], {}, 0.0, waiting=R.waiting_ok())
+            check('sheet' not in BRIEF.prompt_for('F2', 1, 1, root, 'main'), 'questionnaires = false: not in the brief')
+            text = STATUS.status_text(False, {}, [], {}, 0.0, waiting=STATUS.waiting_ok())
             has(text, r'reply with your answer \[F2\]', 'and status words it as a plain DECIDE')
         finally:
-            R.C.run['questionnaires'] = True
+            RS.C.run['questionnaires'] = True
 
 
 def test_answer():
@@ -209,7 +210,7 @@ def test_pick_links_f138():
     check('"pick": ""' in S.render(SPEC, 'F2'), 'no link: Send keeps today\'s flow')
     check('"pick": ""' in S.render(SPEC, 'F2', pick='http://box:8770/?t=TOKEN'), 'only an https link is kept')
     from unittest import mock
-    from agent_runner import state as ST, ui_model as U, web as W
+    from agent_runner import state as ST, ui_model as U, ui_model_actions as UA, web as W
     with tempfile.TemporaryDirectory() as t:
         root, env = make(Path(t))
         run(root, 'done', 'F2', 'F2: audit', '--no-test', '--blocked', f'DECIDE: cleanups ready {URL}', env=env)
@@ -218,7 +219,7 @@ def test_pick_links_f138():
         f.write_text(json.dumps(SPEC), encoding='utf-8')
         ST.init(root)
         ran = []
-        with mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]):
+        with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]):
             code = W.pick_code('F2')
             got = W.pick('F2', 'F2 picks: backend=b silent=a', code)
             eq(got[0], 200, 'a good code answers the sheet')
@@ -232,8 +233,8 @@ def test_clear_b204():
     print('B204: the sheet goes once its item is answered, dropped or blocks again; one written for its own block stays')
     with tempfile.TemporaryDirectory() as t:
         root, env = make(Path(t))
-        R.init(root)
-        todo = R.C.todo
+        RS.init(root)
+        todo = RS.C.todo
         f = root / '.runner' / 'sheets' / 'F2.json'
         other = f.with_name('F1.json')
 
@@ -296,7 +297,7 @@ def test_clear_b204():
         P.block('F2', 'DECIDE: failed its merge', todo=todo, after=[])
         gone('the run blocks it')
         put()
-        P.drop('F2', 'no', todo=todo)
+        plan_drop.drop('F2', 'no', todo=todo)
         gone('drop')
 
 
@@ -312,7 +313,7 @@ print('https://claude.ai/code/artifact/f2-sheet')
 
 def test_publish_f411():
     print('F411: sheet ID --publish: the runner publishes the sheet with its db, and prints and keeps the URL')
-    if R.plat.WINDOWS:
+    if PLAT.WINDOWS:
         print('  (skipped on Windows: the fake one-shot is a POSIX script)')
         return
     with tempfile.TemporaryDirectory() as t:
@@ -358,9 +359,9 @@ def test_publish_f411():
               'the copy has the head claude.ai would add')
         check('target="_blank"' not in copy.read_text(encoding='utf-8'), "its link opens in place (the copy's sandbox opens no tab)")
         run(root, 'done', 'F1', 'F1: audit', '--no-test', '--blocked', 'DECIDE: cleanups ready', env=env)
-        R.init(root)
+        RS.init(root)
         from agent_runner import ui_model as U
-        row = next(n for n in U.needs_rows(R.waiting_ok(), dt.datetime.now())[0] if n['id'] == 'F1')
+        row = next(n for n in U.needs_rows(STATUS.waiting_ok(), dt.datetime.now())[0] if n['id'] == 'F1')
         eq((row.get('page'), row.get('copy')), ('concept/F1_sheet', str(copy)), 'its Needs you item opens that copy')
         check(U.SHEET_GO_LABEL in [o['name'] for o in row.get('options') or []], 'and has the recommended picks button', row)
         run(root, 'sheet', 'F1', '--go', env=env)

@@ -13,6 +13,7 @@ from pathlib import Path
 
 from _check import check, git, has, report, run
 
+from agent_runner import plan_brief
 from agent_runner import plan  # noqa: E402
 
 def test_brief():
@@ -34,7 +35,7 @@ def test_brief():
         (j / '1-FIRST.md').write_text('# first pass\n', encoding='utf-8')
         (j / '2-SECOND.md').write_text('# needs the human\n\nthe newest word.\n', encoding='utf-8')
         git(root, 'add', '-A')
-        out = '\n'.join(plan.brief('D3', root=root))
+        out = '\n'.join(plan_brief.brief('D3', root=root))
         has(out, r'## Task D3', 'brief leads with the task')
         has(out, r'\*\*D3\*\* the printer', 'brief pastes the task line')
         has(out, r'The long form\.', 'brief pastes the long form')
@@ -45,7 +46,7 @@ def test_brief():
         has(out, r'`src/new\.py` \(missing — this task creates it\)', 'brief says when a file does not exist yet')
         cut = plan.JOURNAL_MAX
         (j / '3-LONG.md').write_text('x' * (cut + 500), encoding='utf-8')
-        out = '\n'.join(plan.brief('D3', root=root))
+        out = '\n'.join(plan_brief.brief('D3', root=root))
         has(out, rf'first {cut} chars', 'a huge journal entry is capped, and says so')
         check(len(out) < cut + 4000, 'and the whole brief stays bounded')
         k = root / 'journal/K4'  # the `id` layout: notes.md, then a repeat attempt one folder down
@@ -54,7 +55,7 @@ def test_brief():
         (k / '2026-03-04-retry/notes.md').write_text('the retry word\n', encoding='utf-8')
         with open(root / 'plan/TODO.md', 'a', encoding='utf-8') as f:
             f.write('- [ ] **K4** another\n')
-        out = '\n'.join(plan.brief('K4', root=root))
+        out = '\n'.join(plan_brief.brief('K4', root=root))
         has(out, r'Journal journal/K4/: 2026-03-04-retry/notes\.md · notes\.md', 'a journal/<ID>/ folder is found')
         has(out, r'the retry word', 'and its newest (dated) attempt is pasted')
         check('first attempt' not in out, 'not the first one')
@@ -81,25 +82,25 @@ def test_brief_outline():
         (root / 'src/ab.py').write_text('def one():\n    pass\n\ndef two():\n' + '    pass\n' * 297, encoding='utf-8')
         (root / 'src/at.py').write_text('def short():\n' + '    pass\n' * 299, encoding='utf-8')
         git(root, 'add', '-A')
-        out = '\n'.join(plan.brief('D1', root=root))
+        out = '\n'.join(plan_brief.brief('D1', root=root))
         has(out, r'`src/ab\.py` \(301 lines\)\n  outline:\n    def one\(\):\n    def two\(\):',
             "a file over 300 lines has its outline under it")
         check(out.count('outline') == 1, 'a file of 300 lines, and one the task creates, get none')
-        has('\n'.join(plan.outline('echo no {file} >&2; exit 3', 'src/ab.py', root)), r'failed: no src/ab\.py',
+        has('\n'.join(plan_brief.outline('echo no {file} >&2; exit 3', 'src/ab.py', root)), r'failed: no src/ab\.py',
             'a command that fails says so')
 
 
 def outlines(texts):
-    blocks, note = plan.fit_outlines(texts, 'python3 tools/outline.py {file}')
-    return blocks, note, plan.outline_bytes([l for b in blocks.values() for l in b] + note)
+    blocks, note = plan_brief.fit_outlines(texts, 'python3 tools/outline.py {file}')
+    return blocks, note, plan_brief.outline_bytes([l for b in blocks.values() for l in b] + note)
 
 
 def test_outline_cap():
     print('plan: the outlines of a brief stay within the cap')
     big = [f'{i} def función_{i}' for i in range(500)]  # ñ, ó: bytes, not chars
     blocks, note, size = outlines({'a': big, 'b': ['1 def only'], 'c': big})
-    check(plan.OUTLINE_MAX == 2048, 'the cap is 2 KB')
-    check(1800 < size <= plan.OUTLINE_MAX, 'two big files and a small one fill it and stay within', str(size))
+    check(plan_brief.OUTLINE_MAX == 2048, 'the cap is 2 KB')
+    check(1800 < size <= plan_brief.OUTLINE_MAX, 'two big files and a small one fill it and stay within', str(size))
     check(blocks['b'] == ['  outline:', '    1 def only'], 'the small one is whole')
     has(blocks['a'][0], r'trimmed evenly: \d+ of 500 lines', 'a trimmed one says so')
     check(abs(len(blocks['a']) - len(blocks['c'])) <= 1, 'the big ones share the rest evenly')
@@ -108,7 +109,7 @@ def test_outline_cap():
     check(at[0] == 0 and max(gaps) - min(gaps) <= 1 and at[-1] + max(gaps) >= 500, 'lines from the whole file', str(at))
     has(note[0], r'trimmed to 2048 bytes in all; a whole one: `python3 tools/outline\.py \{file\}`', 'the note')
     blocks, note, size = outlines({f'f{i}': big for i in range(100)})
-    check(size <= plan.OUTLINE_MAX, 'a hundred big files stay within it too', str(size))
+    check(size <= plan_brief.OUTLINE_MAX, 'a hundred big files stay within it too', str(size))
     has(note[0], r'; \d+ files have none here', 'and it says which many have none')
     blocks, note, size = outlines({'a': big[:20]})
     check(not note and len(blocks['a']) == 21, 'what fits is whole, with no note')

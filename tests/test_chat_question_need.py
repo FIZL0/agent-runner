@@ -12,10 +12,12 @@ from unittest import mock
 
 from _check import check, eq, git, report  # noqa: F401 (sets the suite's own environment first)
 from _ui_model import chat, fake_run, in_tmp
-from test_chat_question import ASK, LINK, LONG, LONG_Q, say, you
+from test_chat_question import ASK, LINK, LONG, LONG_Q, asks, say, you
 
 import test_web_question as Q
 from test_web_question_chat import run as chat_run
+from agent_runner import plan_drop
+from agent_runner import plan_question
 from agent_runner import control as K, control_ask, control_settled as Z, need_detail, plan as P, session_now as N, state as S, ui_model as U
 
 LATER = 'DECIDE: Which size? [Big / Little]'
@@ -26,7 +28,7 @@ class World:
 
     def __init__(self, tmp: Path, env: ExitStack):
         fake_run(tmp)
-        self.rows = [say(ASK)]
+        self.rows = [*asks(ASK)]
         self.path = chat(6, 'sid-6', self.rows)
         for name, get in (('record', lambda n: {'status': 'idle', 'sessionId': 'sid-6'}),
                           ('transcript', lambda n, r: self.path)):
@@ -38,8 +40,13 @@ class World:
         with open(self.path, 'a', encoding='utf-8') as f:
             f.writelines(json.dumps(r) + '\n' for r in rows)
 
+    def clear(self) -> None:
+        """B1076: a fresh transcript: no question an earlier file asked stays open."""
+        self.rows[:] = []
+        Path(self.path).write_text('', encoding='utf-8')
+
     def file(self, text: str = ASK) -> str:
-        return K.file_control_ask(6, 'sid-6', P.decide_question(text), 'https://claude.ai/code/session_01AbC')
+        return K.file_control_ask(6, 'sid-6', plan_question.decide_question(text), 'https://claude.ai/code/session_01AbC')
 
     def ask(self) -> dict:
         return N.live('c6')['ask']
@@ -86,7 +93,7 @@ def test_closed_chat(w: World) -> None:
     S.C.notes('control6.pid').unlink()
     eq(U.question_answer('c5', 'u1', 'Full')['ok'], False, 'another chat number has no such question')
     eq(U.question_answer('c6', 'u1', 'Full').get('gone'), tid, 'filing ended the chat in the hold: its option still settles the item')
-    P.block(tid, P.decide_question(ASK) and 'DECIDE: ' + P.decide_question(ASK), todo=S.C.todo, after=[])
+    P.block(tid, plan_question.decide_question(ASK) and 'DECIDE: ' + plan_question.decide_question(ASK), todo=S.C.todo, after=[])
     check(tid in w.waits(), 'asked again in the same words')
     eq(U.question_answer('c6', 'u1', 'Small')['ok'], False, 'the old card does not settle it')
 
@@ -95,20 +102,20 @@ def test_dropped_and_shelved(w: World) -> None:
     tid = w.file()
     P.shelve(tid, todo=S.C.todo)
     eq(w.ask()['need'], tid, 'shelved: still asked')
-    P.drop(tid, 'not needed', todo=S.C.todo)
+    plan_drop.drop(tid, 'not needed', todo=S.C.todo)
     eq(w.ask(), None, 'dropped: closed')
 
 
 def test_only_its_own(w: World) -> None:
     first = w.file()
-    w.add(you('tell me more'), say(LATER, 'u2'))
+    w.add(you('tell me more'), *asks(LATER, 'u2'))
     check('need' not in w.ask(), 'a question asked after it is not filed yet')
     eq(U.question_answer('c6', 'u2', 'Big')['ok'], False, 'so its options settle nothing')
     second = w.file(LATER).split(', ')[-1]  # B965: the first, passed by, still waits and is named too
     eq((w.ask()['need'], len({first, second})), (second, 2), 'filed: an item of its own')
     eq(U.question_answer('c6', 'u2', 'Big')['ok'], True, 'its option settles it')
     check({first, 'D3'} <= w.waits() and second not in w.waits(), 'the chat\'s other item, and another\'s, still wait', w.waits())
-    w.add(you('again'), say(ASK, 'u3'))
+    w.add(you('again'), *asks(ASK, 'u3'))
     check(w.ask() and 'need' not in w.ask(), 'the same words asked anew are a new question')
     P.unblock(first, 'yes', todo=S.C.todo)
     check(w.ask(), 'which an answer to the old one does not close')
@@ -127,7 +134,7 @@ def test_filed_once(w: World) -> None:
 
 def test_long_b840(w: World) -> None:
     w.rows[:] = []
-    w.add(say(LONG))
+    w.add(*asks(LONG))
     tid = w.file(LONG)
     what, url = next((a[3], a[4]) for a in P.asks(S.C.todo) if a[1] == tid)
     line = next(x for x in S.C.todo.read_text(encoding='utf-8').splitlines() if f'**{tid}**' in x)
@@ -142,7 +149,7 @@ def test_long_b840(w: World) -> None:
 def test_marks_b840(w: World) -> None:
     text = 'Both work.\n\nDECIDE: Keep it — as a BLOCKED: line — or not? [Keep — as it is / Drop] https://example.com/a'
     w.rows[:] = []
-    w.add(say(text))
+    w.add(*asks(text))
     tid = w.file(text)
     what, url = next((a[3], a[4]) for a in P.asks(S.C.todo) if a[1] == tid)
     opts, question = need_detail.decide_options(tid, what, '')
@@ -155,8 +162,8 @@ def test_marks_b840(w: World) -> None:
 
 def test_filed_cut_b840(w: World) -> None:
     w.rows[:] = []
-    w.add(say(LONG))
-    cut = P.cut_question(P.decide_question(LONG))
+    w.add(*asks(LONG))
+    cut = plan_question.cut_question(plan_question.decide_question(LONG))
     with mock.patch.object(control_ask, 'filed'):
         tid = K.file_control_ask(6, 'sid-6', cut, 'https://claude.ai/code/session_01AbC')
     check(cut in S.C.todo.read_text(encoding='utf-8'), 'filed by the version before, cut', cut)
@@ -219,13 +226,13 @@ def test_home_b832(w: World) -> None:
     eq([o['name'] for o in rows[0]['options']], ['Full', 'Small', 'No change'], 'and its options, the recommended first')
     check(rows[0]['at'] > 0, 'and when it was asked', rows[0])
     w.rows[:] = []
-    w.add(say('Done.\n\nDECIDE: Ship it now, or wait for the review?', 'u2'))
+    w.add(*asks('Done.\n\nDECIDE: Ship it now, or wait for the review?', 'u2'))
     eq([(r['id'], r['options']) for r in home(w)], [('u2', [])], 'one with no options is a row too')
     w.add(you('wait'))
     eq(home(w), [], 'answered, it goes')
     w.add(say('Waiting. Anything else?', 'u3'))
     eq(home(w), [], 'an offer without a DECIDE line is no row')
-    w.add(you('no'), say(ASK, 'u4'), you('About your question “Which look?” (not my answer): why?'), say('Because.', 'u5'))
+    w.add(you('no'), *asks(ASK, 'u4'), you('About your question “Which look?” (not my answer): why?'), say('Because.', 'u5'))
     eq([r['id'] for r in home(w)], ['u4'], 'a message about the question (F430) keeps it')
     S.C.notes('control6.name').write_text(json.dumps({'name': 'Re-sign', 'was': ''}), encoding='utf-8')
     eq([r['title'] for r in home(w)], ['Re-sign'], 'a renamed chat: its name')
@@ -266,11 +273,11 @@ const out = [], say = (...a) => out.push(a), draw = () => chatNeedsShown().map(c
 PAGE
 say(draw(), chatNeedsShown().length);
 on.click.forEach(f => f(ev('click', {cnpick: '1', cnchat: 'c9', cnid: 'u1'}))); say(draw().includes('data-cnundo'), sent.length);
-on.click.forEach(f => f(ev('click', {cnundo: 'c9'}))); pass(6000); say(draw().includes('data-cnpick'), sent.length);
+on.click.forEach(f => f(ev('click', {cnundo: 'c9', cnid: 'u1'}))); pass(6000); say(draw().includes('data-cnpick'), sent.length);
 on.click.forEach(f => f(ev('click', {cnpick: '0', cnchat: 'c9', cnid: 'u1'}))); pass(5100); say(sent.slice(), chatNeedsShown().length);
 S.ob[0].state = 'failed'; say(chatNeedsShown().length); S.ob = [];
 S.snap.chat_needs = []; chatNeedsShown(); S.snap.chat_needs = [{chat: 'c9', id: 'u2', title: 'x', question: 'Why?', at: 0, options: []}];
-S.f['cnsay:c9'] = ' because '; on.submit.forEach(f => f(ev('submit', {cnform: 'c9'}))); say(sent[1], chatNeedsShown().length);
+S.f['cnsay:c9 u2'] = ' because '; on.submit.forEach(f => f(ev('submit', {cnform: 'c9', cnid: 'u2'}))); say(sent[1], chatNeedsShown().length);
 S.ob = []; S.snap.chat_needs = [{chat: 'c9', id: 'u3', title: 'x', question: 'Who?', at: 0, options: []}]; say(draw().includes('data-cndrop="c9"'));
 on.click.forEach(f => f(ev('click', {cndrop: 'c9', cnid: 'u3'}))); say(sent[sent.length - 1], chatNeedsShown().length, draw());
 S.ob[S.ob.length - 1].state = 'failed'; say(chatNeedsShown().length);
@@ -286,7 +293,7 @@ console.log(JSON.stringify(out));
     html, n = out[0]
     eq(n, 1, 'the row counts')
     check('Ship it?' in html and 'Re-sign' in html and 'data-thread="c9">Chat<' in html, 'question, chat name, and Chat opens it', html)
-    check('class="btn pri" data-cnpick="0"' in html and 'Yes (recommended)' in html, 'option buttons, the recommended marked', html)
+    check('class="btn pri" data-cnpick="0"' in html and '(recommended)' not in html, 'option buttons, the recommended marked', html)
     eq(out[1], [True, 0], 'an option waits with Undo')
     eq(out[2], [True, 0], 'Undo sends nothing')
     eq(out[3], [[['chat_to', {'text': 'Yes', 'to': 'c9'}]], 0], 'after the hold it goes to the chat, and the row goes')
@@ -322,6 +329,36 @@ def test_cli_f486(w: World) -> None:
         eq(CQ.live_needs(), [], 'once filed, only the filed item')
 
 
+def test_badge_b1094(w: World) -> None:
+    """B1094: the chats badge follows Needs you: only a filed question still open there sets it."""
+    from agent_runner import slots, ui_model_snapshot as M
+    with mock.patch.object(slots, 'transcript', lambda sid: w.path), \
+            mock.patch.object(slots, 'entries', lambda sid, skip_bad=False: list(w.rows)):
+        def badge() -> bool:
+            M._CHAT_STATE.clear()
+            return M.chat_state(6, 'sid-6')['needs_reply']
+        bare = {'type': 'assistant', 'message': {'role': 'assistant', 'content': [{'type': 'text', 'text': LATER}]}}
+        saved = list(w.rows)
+        w.clear()
+        w.add(you('hi'), bare)
+        eq(badge(), False, 'a DECIDE line with no option-tasks file: no badge')
+        w.clear()
+        w.add(*saved)
+        eq(badge(), True, 'its option-tasks question is on Needs you: the badge')
+        tid = w.file()
+        eq(badge(), True, 'filed and open under Needs you: the badge')
+        eq(U.answer(tid, 'Small', button=True)['ok'], True, 'answered under Needs you')
+        eq(badge(), False, 'answered: the badge clears')
+        w.clear()
+        w.add(*asks(LATER, 'u2'))
+        tid = w.file(LATER).split(', ')[-1]
+        eq(badge(), True, 'a new filed question')
+        P.shelve(tid, todo=S.C.todo)
+        eq(badge(), False, 'shelved: the badge clears')
+        w.add(you('so?'), {'type': 'assistant', 'message': {'role': 'assistant', 'content': [{'type': 'text', 'text': 'Shall I go on?'}]}})
+        eq(badge(), False, 'plain prose never sets it')
+
+
 def test_long_option_b945():
     """B945: one option over 80 characters keeps the card: its parenthetical goes, else it is cut at a word break."""
     from agent_runner import chat_question
@@ -336,4 +373,4 @@ def test_long_option_b945():
 if __name__ == '__main__':
     test_long_option_b945()
     raise SystemExit(report([*(world(f) for f in (test_card_settles, test_needs_you_closes, test_closed_chat, test_dropped_and_shelved, test_only_its_own,
-                                                  test_filed_once, test_long_b840, test_marks_b840, test_filed_cut_b840, test_home_b832, test_home_filed_once_b832, test_cli_f486, test_drop_feature1)), in_tmp(test_page_sends), in_tmp(test_page_needs_you), in_tmp(test_page_b832)]))
+                                                  test_filed_once, test_long_b840, test_marks_b840, test_filed_cut_b840, test_home_b832, test_home_filed_once_b832, test_cli_f486, test_drop_feature1, test_badge_b1094)), in_tmp(test_page_sends), in_tmp(test_page_needs_you), in_tmp(test_page_b832)]))

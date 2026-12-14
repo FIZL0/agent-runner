@@ -14,6 +14,7 @@ import subprocess
 from pathlib import Path
 
 from agent_runner import config as CF
+from agent_runner import config_settings as CFS
 from agent_runner import login, provider_login
 from agent_runner.config import RUNNER
 from agent_runner.watch import LOGIN_CMD
@@ -36,7 +37,7 @@ def claude_program(root: Path) -> str:
     """The Claude Code program setup starts ([run] agent, else `claude`), as a path; '' when this machine has none."""
     c = config(root)
     agent = c.run['agent'] if c else 'claude'
-    if not isinstance(agent, str) or CF.agent_problem(root, agent):
+    if not isinstance(agent, str) or CFS.agent_problem(root, agent):
         return ''
     if found := shutil.which(agent):
         return found
@@ -159,13 +160,13 @@ def write(root: Path, provider: str, code: str, fix: str, models: dict, provider
           base.get(k, code) if provider == 'claude' else code for k, v in kinds.items()}
     try:
         if provider in CF.LOCAL_PROVIDERS:
-            CF.save_local_setting(root, 'models', 'local', True)
+            CFS.save_local_setting(root, 'models', 'local', True)
         if to != kinds:  # a kind wins over `code`, and the defaults name Claude's; first, as it may be refused
-            CF.save_local_setting(root, 'models', 'kinds', to)
-        CF.save_local_setting(root, 'models', 'code', code)
-        CF.save_local_setting(root, 'models', 'fix', fix)
+            CFS.save_local_setting(root, 'models', 'kinds', to)
+        CFS.save_local_setting(root, 'models', 'code', code)
+        CFS.save_local_setting(root, 'models', 'fix', fix)
         for role, m in (more := other_roles(root, provider, code, models, providers)).items():
-            CF.save_local_setting(root, 'models', role, m)
+            CFS.save_local_setting(root, 'models', role, m)
     except (OSError, ValueError, SystemExit) as e:
         return f'[models] code and fix are not written to {CF.LOCAL}: {e}'
     CF._cfg.cache_clear()  # the setup session starts on them

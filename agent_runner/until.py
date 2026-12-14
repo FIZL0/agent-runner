@@ -9,6 +9,7 @@ A check is one of four kinds, written `kind:value`; nothing else is taken, so ne
     check:NAME       [run.checks.NAME] in runner.toml: `cmd` exits 0 passed, 75 not yet, anything else cannot run
     date:YYYY-MM-DD  that day has come, on this machine's clock (F491: a task that only waits for a date)
     reply:O/R#N      someone else replied on that GitHub issue or pull request, or merged it (F597, until_reply)
+    host:NAME        that machine answers ssh (F792: a sleeping laptop, an offline test bench); NAME as ~/.ssh/config knows it
 
 `problem` says why a check is refused, `label` what the screens call it, and `run` answers it once: (PASSED, NOT_YET or
 CANNOT, words).
@@ -30,7 +31,7 @@ from agent_runner import state as S
 
 PASSED, NOT_YET, CANNOT = 'passed', 'not yet', 'cannot run'
 EXITS = {0: PASSED, 75: NOT_YET}  # sysexits' TEMPFAIL, as a shared tool's busy
-KINDS = ('version', 'login', 'tool', 'check', 'date', 'reply')  # F597 reply:OWNER/REPO#N (until_reply)
+KINDS = ('version', 'login', 'tool', 'check', 'date', 'reply', 'host')  # F792 host:NAME  # F597 reply:OWNER/REPO#N (until_reply)
 DATE = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}')
 
 
@@ -42,6 +43,8 @@ CLAUDE_KEYS = ('CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_T
 CHECK_TIMEOUT = 10.0  # s a named check may take, as shared_tools.CHECK_TIMEOUT
 VERSION = re.compile(r'[0-9]+\.[0-9]+\.[0-9]+')
 NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.-]*')
+HOST = re.compile(r'(?:[A-Za-z0-9_][A-Za-z0-9_.-]*@)?[A-Za-z0-9][A-Za-z0-9_.:-]*')  # F792: [user@]host, never an option
+SSH = ['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', '-o', 'StrictHostKeyChecking=accept-new']  # tests replace it
 
 
 class Refused(ValueError):
@@ -61,11 +64,15 @@ def read(text: str, c=None) -> tuple[str, str]:
     kind, sep, value = text.partition(':')
     if not sep or kind not in KINDS:
         raise Refused(f'no such check: {text!r}; use version:X.Y.Z, login:PROVIDER, tool:NAME, check:NAME or '
-                      'date:YYYY-MM-DD or reply:OWNER/REPO#N (a command goes in [run.checks.NAME] in runner.toml)')
+                      'date:YYYY-MM-DD, reply:OWNER/REPO#N or host:NAME (a command goes in [run.checks.NAME] in runner.toml)')
     if kind == 'reply':
         from agent_runner.until_reply import REF
         if not REF.fullmatch(value):
             raise Refused(f'{text!r}: a reply wait names a GitHub issue or pull request, reply:owner/repo#4')
+        return kind, value
+    if kind == 'host':
+        if not HOST.fullmatch(value):
+            raise Refused(f'{text!r}: a host is a name ssh knows, host:macbook or host:me@10.0.0.5')
         return kind, value
     if kind == 'date':
         if not DATE.fullmatch(value) or not _day(value):
@@ -111,7 +118,7 @@ def label(text: str, c=None) -> str:
     if kind == 'check':
         return (checks(c).get(value) or {}).get('label', value)
     return {'version': f'version {value}', 'login': f'{value} login', 'date': value,
-            'reply': f'a reply on {value}'}.get(kind, text)
+            'reply': f'a reply on {value}', 'host': f'{value} to answer'}.get(kind, text)
 
 
 def run(text: str, c=None) -> tuple[str, str]:
@@ -124,7 +131,24 @@ def run(text: str, c=None) -> tuple[str, str]:
     if kind == 'reply':
         from agent_runner import until_reply
         return until_reply.run(value, c)
-    return {'version': _version, 'login': _login, 'tool': _tool, 'check': _named, 'date': _date}[kind](value, c)
+    return {'version': _version, 'login': _login, 'tool': _tool, 'check': _named, 'date': _date, 'host': _host}[kind](value, c)
+
+
+def _host(name: str, c) -> tuple[str, str]:
+    """F792: ssh NAME true, keys only; it answers (any exit but ssh's own 255) passed, no answer not yet."""
+    try:
+        p = sp.run([*SSH, name, 'true'], stdin=sp.DEVNULL, stdout=sp.DEVNULL, stderr=sp.PIPE,
+                   timeout=CHECK_TIMEOUT + 5)
+    except FileNotFoundError:
+        return CANNOT, 'ssh is not on this machine'
+    except OSError as e:
+        return CANNOT, f'ssh does not start ({e})'[:120]
+    except sp.TimeoutExpired:
+        return NOT_YET, f'{name} did not answer'
+    if p.returncode != 255:
+        return PASSED, f'{name} answers'
+    why = next((x.strip() for x in p.stderr.decode('utf-8', 'replace').splitlines() if x.strip()), '')
+    return NOT_YET, (f'{name} does not answer: {why}' if why else f'{name} does not answer')[:120]
 
 
 def _day(value: str):

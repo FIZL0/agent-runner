@@ -38,6 +38,7 @@ from agent_runner.slots import (adopt, backend, DISK_AT, DISK_SAID, du, free_bra
 from agent_runner import slot_prep  # noqa: E402  (F500)
 from agent_runner import stall_act  # noqa: E402  (B907)
 from agent_runner import pause_hold  # noqa: E402  (B1001)
+from agent_runner import merge_run  # noqa: E402  (F767f)
 from agent_runner.slots import worktree  # noqa: E402  (F500)
 from agent_runner.teardown import close_page, end_own, PAGE, RUN_LOCK, wait_last_run
 from agent_runner.watch import (_account, known_usage, api_down, auto_upgrade, code_start, context_over, cut_off, drop_session_tmp,
@@ -113,6 +114,19 @@ def take_keys() -> None:
         KEYS.extend(cli_keys())
         while KEYS:
             k, _, want = KEYS.pop(0).partition(' ')
+            alone = k == 'p' and want.split(' ')[0] == 'alone'  # F715: `p alone <pids>`: hold the others only
+            if k == 'p' and (want.startswith('on ') or alone):  # B1054: `p on <sid>`: the session that paused keeps going
+                want, _, pids = want.partition(' ')  # the pids above the `pause` command
+                want = 'on' if alone else want
+                pause_hold.KEEP.update(int(p) for p in pids.split(',') if p.isdigit() and int(p) > 1)
+                if alone and not pause_hold.KEEP:  # F715: no session to keep: it would end at once
+                    log('p alone: sent from no agent session (use `agent-runner key "p alone"` inside a task); ignored')
+                    continue
+                if alone and PAUSED[0]:  # F715: already held: never a toggle off; the asker goes on, alone
+                    pause_hold.let_go()
+                    pause_hold.ALONE[0] = True
+                    log('running alone: the other agents stay held; this one goes on, and the rest carry on when it ends')
+                    continue
             if not k or k == 'remote':  # Enter here, or in the run view (C26: it posts 'remote')
                 if remote_any():
                     open_remote()
@@ -135,6 +149,7 @@ def take_keys() -> None:
                     continue
                 was, SLOTS = SLOTS, n
                 share(SLOTS=SLOTS)
+                keep_slots(SLOTS)
                 log(f'slots: {SLOTS}' + (f' (slots past {SLOTS} close once their tasks end)' if n < was else ''))
                 continue
             if k == 's' and stopping():
@@ -150,6 +165,14 @@ def take_keys() -> None:
                     'next run makes them again)')
             elif k == 'p':
                 PAUSED[0] = not PAUSED[0]
+                if PAUSED[0]:  # F715
+                    pause_hold.started(time.time(), alone)
+                else:
+                    pause_hold.ended()
+                pause_hold.share(PAUSED[0])  # B1066: every run of the project, a --force one too
+                if PAUSED[0] and alone:
+                    log('running alone: the other agents are held; this one goes on, and the rest carry on when it ends')
+                    continue
                 log('paused: everything held where it is; the run stays up (p again: go on)' if PAUSED[0] else
                     'pause taken back: everything carries on')
             elif k == 'f' and (said := cap_hold.force_key(want)):  # F468: `force ID`, just that task
@@ -166,6 +189,7 @@ def take_keys() -> None:
                     continue
                 SLOTS += 1 if k == '+' else -1
                 share(SLOTS=SLOTS)
+                keep_slots(SLOTS)
                 log(f'slots: {SLOTS}' + (f' (slot {SLOTS + 1} closes once its task ends)' if k == '-' else ''))
             elif k in ('z', 'x'):
                 want = 'suspend' if k == 'z' else 'shutdown'
@@ -177,6 +201,21 @@ def take_keys() -> None:
                 print(keys_help(), flush=True)
             else:
                 print(f'unknown key {k!r}\n{keys_help()}', flush=True)
+
+
+ONCE = [False]  # B1111: a `run once` keeps its slot count to itself
+
+
+def keep_slots(n: int) -> None:
+    """B1111: a slot count set on a run that is up is saved to runner.local.toml, so the next fresh run starts
+    with it too (and settings_live, reading it back, finds it already so)."""
+    if ONCE[0]:
+        return
+    from agent_runner import config_settings, state
+    try:
+        config_settings.save_local_setting(state.ROOT, 'run', 'slots', n)
+    except (OSError, ValueError) as e:
+        log(f'slots: {n} for this run only; not saved to runner.local.toml ({e})')
 
 
 def cli_keys() -> list[str]:
@@ -237,7 +276,9 @@ def write_state(running: dict, held=()) -> None:
                                    'resets': resets, 'force_ids': sorted(cap_hold.FORCE_IDS),  # F468
                                    'spend': {n: SPENT[n] for n in work if n in SPENT},  # F103
                                    'tried': sorted(TRIED[0]),  # B968
-                                   'idle': IDLE[0], 'paused': PAUSED[0], 'stopping': stopping(),
+                                   'merge_queue': merge_run.run_state(),  # F767f
+                                   'idle': IDLE[0], 'paused': PAUSED[0], 'paused_since': pause_hold.paused_since(),
+                                   'alone': pause_hold.ALONE[0], 'stopping': stopping(),
                                    'forced': FORCED[0], 'power': POWER, 'suspend_failed': SUSPEND_FAILED[0], 'version': run_version(), 'latest': LATEST_SAID[0],  # F635
                                    'agent_problem': agent_problem(C), 'no_settings': bool(no_settings(C))}),  # B764b, F178
                        encoding='utf-8')
@@ -288,6 +329,32 @@ def power_now() -> None:
     log(f'run stopped: {"suspending" if POWER == "suspend" else "shutting down"} the computer', EV_STOPPED)
     if rc := (plat.suspend if POWER == 'suspend' else plat.power_off)():
         log(f'the {POWER} command failed (exit {rc})')
+
+
+def main_clean_tick() -> None:
+    """F688: `[run] main_clean` in the main checkout, once a day or when the disk is low; never stops the run."""
+    from agent_runner import main_clean
+    from agent_runner.config import main_checkout
+    try:
+        want = C.run['min_free_gb']
+        main_clean.tick(C.run.get('main_clean', 'auto'), main_checkout(C.root), C.notes('main_clean.json'), log, MERGE,
+                        low=bool(want) and free_gb() < want)
+    except Exception as e:  # noqa: BLE001
+        log(f'main clean-up ([run] main_clean): {e}; the run goes on')
+
+
+HOSTS_SCAN_AT = [0.0]
+
+
+def hosts_scan_tick() -> None:
+    """F770: scan each known ssh host for projects once a day, in a thread so a slow ssh never holds the run."""
+    if time.time() - HOSTS_SCAN_AT[0] < 3600:
+        return
+    HOSTS_SCAN_AT[0] = time.time()
+    import threading
+    from agent_runner import hosts
+    from agent_runner.home import config_dir
+    threading.Thread(target=hosts.daily_tick, args=(config_dir() / 'hosts_scan.json', log), daemon=True).start()
 
 
 def low_disk(free_slots) -> bool:
@@ -469,11 +536,15 @@ def _finish(tid: str, n: int, sid: str, branch: str) -> bool:
               f'{why}. task/{tid} stays, tested, and merges again once ' +
               ('they are committed (or moved to a branch).' if why.startswith(EDITED) else
                f'{branch} is checked out in {ROOT} again.'))
-        since = time.time()
+        since = held_at = time.time()
         ON_EDITS.add(tid)
+        from agent_runner import edits_held  # B1034: past 30 min, one Needs you ask
         while blocked_by_edits(tid, branch):
+            if why.startswith(EDITED):
+                edits_held.held(tid, why, held_at)
             if stopping():
                 ON_EDITS.discard(tid)
+                edits_held.forget(tid)
                 log(f'{tid}: the run stops; task/{tid} waits for the next run to merge it', EV_DEFERRED, tid)
                 return False
             if time.time() - since > REMIND_EVERY:  # still nobody: say it again, as loud
@@ -482,6 +553,7 @@ def _finish(tid: str, n: int, sid: str, branch: str) -> bool:
                       f'{dt.datetime.fromtimestamp(since - REMIND_EVERY):%H:%M} or earlier.')
             time.sleep(EDITS_POLL)
         ON_EDITS.discard(tid)
+        edits_held.forget(tid)
         log(f'{tid}: the main checkout is clear again; merging task/{tid} now')
     if why is False:  # B764c: it needed a fix session, and the wait for one ended
         return halted() and _finish(tid, n, sid, branch)  # dropped meanwhile: it goes as one dropped before its merge
@@ -504,11 +576,18 @@ def _finish(tid: str, n: int, sid: str, branch: str) -> bool:
     for h in git('for-each-ref', '--format=%(refname)', f'{HELD}{tid}/', f'{FIXED}{tid}/').stdout.split():
         git('update-ref', '-d', h)
     note(f'{tid}: not merged, parked as {wip} — {why}')
+    from agent_runner import red_queue  # F790: a follow-up filed on the parked branch still reaches the plan
+    try:
+        red_queue.carry_filed(tid, wip, branch)
+    except Exception as e:  # noqa: BLE001 - the park stands whatever the copy does
+        log(f'{tid}: could not copy the tasks filed on {wip} to the plan: {e!r}')
     log(f'{tid}: not merged, parked as {wip} — {why}. Its {len(commits)} commits are kept there. The task stays '
         f'open and starts again by itself in the next run (in this one once its line is edited: '
         f'`{C.command} plan note {tid} "..."`), its next attempt pointed at {wip}', EV_PARKED, tid, why=why, wip=wip)
     if out := push(ROOT, wip):  # the one copy of that work: get it off this disk
         log(f'{tid}: {out}')
+    from agent_runner import merge_fixable  # B1126: a first conflict's park asks nobody
+    merge_fixable.fresh_park(tid, wip, why)
     if len(parked_attempts().get(tid, [])) >= PARK_LIMIT:
         log(f'{tid}: parked {PARK_LIMIT} times now; the next pick blocks it on a person instead of starting it again')
     return True
@@ -675,6 +754,24 @@ SESSION_ENV = ('CLAUDECODE', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_SESSION_I
                'CLAUDE_CODE_CHILD_NOTES_DIR', 'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN')
 
 
+def lane_pick(running: dict, tried: set, branch: str, claim: bool = False):
+    """F732a: when the main queue gives nothing, the next task of each lane's queue (as `branch`'s plan lists
+    them), picked with the lane's own branch (`sched.pick(..., 'lane/NAME')`). A lane with no branch yet is made
+    from `branch` first, so its plan copy holds the task. None from a run that is itself on a lane."""
+    from agent_runner import branch_queue as lanes
+    if lanes.name_of(branch):
+        return None
+    for name in sorted(n for n in lanes.queues(plan_text(branch)) if n):
+        try:
+            b = lanes.create(ROOT, name, branch)
+        except (RuntimeError, ValueError) as e:
+            log(f'branch lane/{name}: could not be made from {branch}: {e}')
+            continue
+        if task := pick(running, tried, b, claim=claim):
+            return task
+    return None
+
+
 def drop_session_env() -> None:
     """Out of this process, so no session it starts inherits them."""
     for k in SESSION_ENV:
@@ -761,6 +858,7 @@ def run(argv: list[str], prog: str) -> int:
     if a.model:  # F125: another provider is refused here, not run as a claude model name; F443: a bare one is [models] provider's
         a.model = C.settle(a.model, 'run --model')
     once = a.slots == 'once'
+    ONCE[0] = once
     global POWER
     POWER = '' if once else 'shutdown' if a.shutdown else 'suspend' if a.suspend else ''
     try:
@@ -939,9 +1037,27 @@ class Run:
     def tick(self) -> int | None:
         """One pass of the loop: None to go on after a nap, else the run's exit code."""
         take_keys()
+        from agent_runner import in_use
+        in_use.apply(log)  # B1067: a run nobody uses yields the CPU
+        if (got := pause_hold.shared()) and got[0] != PAUSED[0]:  # B1066: p or Go on typed in another run
+            PAUSED[0] = got[0]
+            if got[0]:
+                pause_hold.KEEP.update(got[1])
+                pause_hold.started(time.time())
+            else:
+                pause_hold.ended()
+            log('paused from another run: everything held here too' if got[0] else 'go on from another run')
         if PAUSED[0] and not forced():  # B1001: everything held where it is: agents stopped, no step runs
+            if pause_hold.alone_over(self.procs):  # F715: the task that asked to run alone has ended
+                PAUSED[0] = False
+                pause_hold.ended()
+                pause_hold.share(False)
+                log('run alone over: its session ended; everything carries on')
+                return None
             if pause_hold.freeze(self.procs):
                 log('paused: everything held; the agents are stopped where they are (p again: go on)')
+            if said := pause_hold.stale(time.time()):  # F715: a pause left on for long is said once
+                log(said)
             write_state(self.running, [m[0] for m in self.held_merges])
             return None
         if pause_hold.thaw(self.procs):
@@ -1057,9 +1173,11 @@ class Run:
                 log(f'slot {n}: {task[0]} was cut off again ({why}) after {RESUMES_MAX} resumes; '
                     f'taken as ended')
             drop_session_tmp(sid)  # ended for good: a resume (above) keeps its scratchpad
-            if save_leftovers(d := SLOTS_DIR / f's{n}', task[0], branch):
+            if saved := save_leftovers(d := SLOTS_DIR / f's{n}', task[0], branch):
                 clean(d)  # saved: the next start finds the slot clean
-            if not not_attempt(task[0], branch) and not size_retry(task[0], branch):
+            from agent_runner import leftover_retry
+            if not not_attempt(task[0], branch) and not size_retry(task[0], branch) and \
+                    not leftover_retry.again(task[0], saved):  # F780
                 self.tried.add(task[0])  # one attempt per run: ticked, blocked or failed, a human looks next
             git('checkout', '-q', '--detach', cwd=SLOTS_DIR / f's{n}')
             self.merge_in(task[0], n, sid)
@@ -1178,6 +1296,8 @@ class Run:
         self.stall_said.discard('before_start')
         passed, no_api = claude_use.passed_over(self, own, held)
         task = pick(running, self.tried | passed | no_api | skip, self.branch, claim=True) or (None if skip else file_split.no_task(self, held and not own))  # F200b
+        if not task and not skip:  # F732a: then each lane's queue, on its own branch
+            task = lane_pick(running, self.tried | passed | no_api, self.branch, claim=True)
         if skip and not task:  # F468: no forced task may start now: the caps hold the rest
             self.say_cap(w)
             return
@@ -1254,6 +1374,11 @@ class Run:
             if POWER:
                 power_now()
             return 0
+        if not PAUSED[0]:  # B1001: a pause holds every step
+            main_clean_tick()  # F688: a cap or the API being down holds new tasks back, not the clean-up
+            hosts_scan_tick()  # F770
+            from agent_runner import merge_health
+            merge_health.tick(log)  # F768
         quiet = not procs and not waiting and not merging and not exit_hook.busy() and all(dt.datetime.now() >= t for t in self.free_at.values())
         # Idle, never exit: tasks a human or a session commits later start without anyone restarting the
         # run. Logged once, and only with nothing running or merging, so no slot or finished branch is left

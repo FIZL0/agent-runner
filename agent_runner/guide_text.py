@@ -9,7 +9,8 @@ SAFE_SHELL = ('Change files with your file-editing tool, never with `sed -i`, `p
               'to decode, and in an unattended session nobody is there, so it is refused and the minutes are lost. '
               'Delete only paths you name in full (never `rm -rf` on a variable or a glob), and never `git reset '
               '--hard`, `git clean`, `git checkout -- .`, `git stash` or `git push --force`: they destroy work you '
-              'cannot get back.')
+              'cannot get back. Use absolute paths and no shell variables (`rm $S/x` stops on a "dangerous rm" '
+              'prompt nobody answers), and put this rule in every subagent (Task tool) prompt you write.')
 
 # B880: control sessions (and the concepts they write) hit the same safety prompt, with nobody to answer it.
 CONTROL_SHELL = ('**Shell commands:** edit files with the edit/write tools, never a python or sed heredoc; one plain '
@@ -23,6 +24,13 @@ VERIFY = ('Verify before asking: before you turn a check into an F task for a pe
           '`## Tools` section of the repo\'s CLAUDE.md (its reach: ssh hosts, preview servers, headless checks). '
           'Hand a person only what truly needs one: a physical device, a judgment call.')
 
+# F777: an unknown name (host, device, project, login) is looked up and tried before saying it cannot be reached.
+LOOKUP_NAMES = ('Look names up before you say you cannot: a name you do not know in the ask (a host, device, project, '
+                'login) or any need to reach another machine is looked up first in ~/.claude/ACCESS.md, ~/.ssh/config '
+                '(and its Include files) and `agent-runner hosts`, then tried (`ssh NAME`) before you ask or settle for '
+                'a workaround. Asked to change another project: find where its runner lives (`agent-runner hosts`, '
+                'ssh to the machines listed) and file it there with `plan add`, not as an issue elsewhere.')
+
 # F200a: one text for the slot brief and the queue guides, in every project: work in different files runs at once.
 OWN_FILES = ('Put a new area in a module and a test file of its own, not in a big file other tasks also change, unless '
              'the project\'s rules or layout say otherwise: tasks on the same file wait for each other.')
@@ -31,7 +39,8 @@ SPLIT_FILES = ('When you split work, make parts that name different files (`--fi
 # B767: an answer given in a chat while a task's `run ask` was being parked was lost
 DECIDED = ('When the person decides something in a chat, re-read the tasks it is about (`{cmd} plan ID`, `{cmd} plan '
            'waiting`): one may\nhave asked just then. Settle any that asks exactly that (`{cmd} plan confirm ID "<their words>"`, '
-           'or `{cmd} plan\nchange ID "<what to do>"`); leave one that asks anything else.')
+           'or `{cmd} plan\nchange ID "<what to do>"`); leave one that asks anything else. Then act on their answer: never '
+           'ask it again as a new DECIDE.')
 
 # B82: the person may be on Remote Control or the apps, where a `! <cmd>` line fails ("Shell commands are only
 # available in local sessions"). Claude Code's own system prompt suggests the ! prefix; this overrides it.
@@ -60,8 +69,8 @@ laid over it key by key) holds this machine's own values. A run that is up takes
 within seconds (`{cmd} settings` names those that apply on the next run); `{cmd} slots N` changes it without a
 file. When what the person says fits a setting, recommend the one change in one line, `[table] key = value`: what it does, and ask. Name only keys
 `{cmd} settings` lists; when none fits, say so and offer a task instead. For example:
-  - "too many control sessions", "close them faster": `[run] control_idle = "1h"` (idle ones close sooner;
-    `[run] control_idle = false` keeps them open)
+  - "too many control sessions", "close them faster": `[run] control_idle = "1h"` (idle ones close sooner
+    than the 8h default; one waiting on the person's answer stays open; `[run] control_idle = false` keeps them open)
   - "too many agents", "fewer sessions": `[run] slots = 2` (or `{cmd} slots 2` for the run that is up)
   - "stop pushing to my phone": `[run] silent = true` (each session's start push still comes; nothing stops
     it); "not on my phone at all": `[run] remote = false`

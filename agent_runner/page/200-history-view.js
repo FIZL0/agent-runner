@@ -8,6 +8,11 @@ function histLanded(snap){
   const past=new Set((snap.past_releases||[]).map(r=>r.id)), seen=new Set();
   return (snap.lately||[]).filter(l=>l.id&&(l.kind==='landed'||l.kind==='part')&&!past.has(l.id)&&!seen.has(l.id)&&seen.add(l.id));
 }
+/* F739: Work's Done list: what landed and the past releases in one list, newest first */
+function histDone(snap){
+  const rel=(snap.past_releases||[]).filter(r=>r.id).map(r=>({...r,kind:'landed'}));
+  return [...histLanded(snap),...rel].sort((a,b)=>String(b.at||'').localeCompare(String(a.at||'')));
+}
 function histMatch(words,...texts){const t=texts.join(' ').toLowerCase();return words.every(w=>t.includes(w))}
 /* asked again when the words, or what has landed, change; an answer to an older ask is dropped */
 function histAsk(){
@@ -34,7 +39,7 @@ function histRow(l,list){
   const open=taskIsOpen(list,l.id), t=S.tasks[l.id], when=histWhen(l.at), rel=list==='pastrel', part=l.kind==='part';
   let text=t&&t.text?taskBodyHTML(t,list+':'+l.id,!rel):t&&t.err?(t.old?oldRunHTML(t.err):`<div class="small v-bad">${esc(t.err)}</div>`):'<div class="small">Loading…</div>';
   const b=(act,word)=>`<button class="btn${act==='changed'?' pri':''}" data-hist="${act}" data-id="${esc(l.id)}">${word}</button>`;
-  const small=[part?'part landed':'',l.at?agoWords(l.at):''].filter(Boolean).join(' · ');
+  const small=[part?'part landed':'',l.at?agoWords(l.at):'',l.did||''].filter(Boolean).join(' · ');  // F720: its one-line result
   const sum=list==='landed'?histSumHTML(l.id):'';  // asked while the row is shut, so it does not move once opened
   if(open&&sum)text=sum+`<details class="asked"><summary>The task as planned</summary>${text}</details>`;
   return `<div class="srow" data-k="${esc(list+':'+l.id)}"><button class="fold" data-task="${esc(l.id)}" data-list="${list}" aria-expanded="${open}">${taskChip(l.id)}<span class="grow"><b class="ell">${esc(l.title||l.id)}</b><span class="small">${esc(small)}</span></span><span class="chev">${I.chev}</span></button>${open?foldIn(list+':'+l.id,`${when?`<div class="small">${rel?'Released':part?'Part landed':'Landed'} at ${esc(when)}.</div>`:''}${l.outcome?`<div class="small">${esc(l.outcome)}</div>`:''}${text}<div class="btns">${b('changed','What changed')}${list==='landed'?b('review','Review'):''}${b('report','Report a problem')}${b('chat','Chat')}</div>`):''}</div>`;
@@ -56,7 +61,7 @@ function historyHTML(){
   if(q)return `${histField()}<div class="col">${histFound(q,land,past,log)}</div>`;
   return `${histField()}<div class="col">${histSec('Landed',rows(land,'landed'),'Nothing has landed yet.','landed')}
     ${releasesOn(S.snap)?histSec('Releases',rows(past,'pastrel'),'Nothing has been released yet.','pastrel'):''}
-    <div class="sec">Run log<span class="ln"></span></div><div class="chips" style="justify-content:flex-start"><button class="chip" data-quick="since">${I.clock}Since my last look</button><button class="chip" data-quick="yesterday">${I.clock}Since yesterday</button></div>
+    <div class="sec">Run log<span class="ln"></span></div><div class="chips" style="justify-content:flex-start"><button class="chip" data-quick="since">${I.clock}What changed</button><button class="chip" data-quick="yesterday">${I.clock}Since yesterday</button></div>
     ${log.length?histLog(log):emptyCard('Nothing in the run log yet.')}</div>`;
 }
 /* the page's own rows at once, and the server's for what landed before them */

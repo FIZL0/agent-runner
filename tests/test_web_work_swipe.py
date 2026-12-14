@@ -28,7 +28,7 @@ DRIVER = """<script>
 (async () => {
   const wait = ms => new Promise(r => setTimeout(r, ms || 50));
   takeSnap(JSON.parse(JSON.stringify(FAKE))); goView('plan'); await wait(200);
-  S.workOpen = {parked: 1}; render(true); await wait(200);
+  S.workOpen = {parked: 1}; S.workJump = 'now'; render(true); await wait(200);  // F691: two pills now (Running, Up next): start on the first
   window.B1006READY = 1;
 })();
 </script>"""
@@ -42,8 +42,8 @@ MEASURE = """(() => {
 })()"""
 
 ON = "(document.querySelector('.workjump .chip.on')||{}).dataset?.workjump||''"
-# a point on the work list as it shows now (a jump scrolls it): the screen's middle, under the chip bar
-PLACE = """(()=>{for(let y=420;y<800;y+=20){const e=document.elementFromPoint(195,y);
+# a point on the work list as it shows now (a jump scrolls it): under the chip bar (F691: a short section can end high up)
+PLACE = """(()=>{for(let y=120;y<800;y+=20){const e=document.elementFromPoint(195,y);
   if(e&&e.closest('.worksecs')&&!e.closest('.workjump,.grip'))return JSON.stringify([195,y])}return '[195,500]'})()"""
 
 
@@ -63,7 +63,10 @@ def test_phone(tmp: Path) -> None:
         print('  (no Chromium here: the page test is skipped)')
         return
     html = W.page_html().decode()
-    snap = json.dumps(snapshot()).replace('&', '&amp;').replace('"', '&quot;')
+    s = snapshot()  # F669: Up next alone (Now and Landed have rows of their own): more rows, so the list scrolls past each head
+    s['queue'] = [{**s['queue'][0], 'id': f'B{20 + i}'} for i in range(10)] + s['queue']
+    s['scheduled'] = [{**s['scheduled'][0], 'id': f'R{30 + i}'} for i in range(6)]
+    snap = json.dumps(s).replace('&', '&amp;').replace('"', '&quot;')
     html = re.sub(r'<link rel="stylesheet" href="https[^>]*>', '', html)
     html = html.replace('<head>', '<head>' + STUB.replace('<script>', f'<script data-snap="{snap}">', 1), 1).replace('</body>', DRIVER + '</body>', 1)
     f = tmp / 'work.html'
@@ -95,7 +98,7 @@ def test_phone(tmp: Path) -> None:
         check(0 <= o['left'] <= 1, 'no left gutter before the page column', o['left'])
         eq(o['wide'], [], 'no element reaches past the right edge')
         x, y = json.loads(tab.eval(PLACE))
-        first = tab.eval(ON) or 'now'
+        first = tab.eval(ON) or 'upnext'  # F686: Up next shows first when no agent works
         swipe(tab, x + 100, y, -200)
         nxt = tab.eval(ON)
         check(nxt and nxt != first, 'a swipe left on the work list marks the next chip', (first, nxt))
@@ -109,6 +112,29 @@ def test_phone(tmp: Path) -> None:
         eq(tab.eval('WSN'), 0, 'an up-and-down drag is a scroll, it moves no chip')
         o = json.loads(tab.eval(MEASURE))
         eq(o['doc'][0], o['doc'][1], 'after the swipes the page still fits')
+        # B1014: on the first section a swipe right opens the sidebar; from the left edge it does on any section
+        chips = tab.eval("[...document.querySelectorAll('.workjump [data-workjump]')].map(c=>c.dataset.workjump).join()").split(',')
+        tab.eval("document.querySelector('.workjump [data-workjump]').click();1")
+        time.sleep(1.2)
+        x, y = json.loads(tab.eval(PLACE))
+        swipe(tab, x - 100, y, 200)
+        eq(tab.eval('!!S.drawer'), True, 'a swipe right on the first section opens the sidebar')
+        tab.eval('S.drawer=false;render(true);1')
+        time.sleep(0.8)
+        x, y = json.loads(tab.eval(PLACE))
+        swipe(tab, x + 100, y, -200)
+        later = tab.eval(ON)
+        eq(later, chips[1], 'a swipe left moves to the next section')
+        x, y = json.loads(tab.eval(PLACE))
+        swipe(tab, 15, y, 220)
+        eq(tab.eval('!!S.drawer'), True, 'a swipe right from the left edge on a later section opens the sidebar')
+        eq(tab.eval(ON), later, 'and moves no chip')
+        tab.eval('S.drawer=false;render(true);1')
+        time.sleep(0.8)
+        x, y = json.loads(tab.eval(PLACE))
+        swipe(tab, x - 100, y, 200)
+        eq(tab.eval('!!S.drawer'), False, 'a mid-screen swipe right on a later section opens no sidebar')
+        eq(tab.eval(ON), chips[0], 'it moves the chips back one section')
     finally:
         if tab:
             tab.close()

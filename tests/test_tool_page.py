@@ -17,7 +17,9 @@ from pathlib import Path
 from _check import ROOT, check, eq, git, report
 
 os.environ['AGENT_RUNNER_KEYRING'] = 'off'
-from agent_runner import config as CF, device_page as DP, devices as D, runner as R, shared_tools as T, web as W  # noqa: E402
+from agent_runner import config as CF, device_page as DP, devices as D, shared_tools as T, web as W  # noqa: E402
+from agent_runner import state as state_m
+from agent_runner import config_settings as CFS
 
 URL = 'http://127.0.0.1:8123/remote'
 BASE = '[run]\ntest = "true"\nmin_free_gb = 0\nremote = false\n'
@@ -58,11 +60,11 @@ def test_config() -> None:
                 {'page': ':80@evil.example'}, {'page': ':x'}, {'page': 8080}, {'start': 'true'}, {'start': ' true', 'page': ' '},
                 {'page': URL, 'start': 'a\nb'}, {'page': ':80', 'start': 'x' * 1001}, {'page': ':80', 'start': ['a']},
                 {'page': ':80', 'folder': '/x'}):
-        check('[run.tools.p]' in CF.tools_problem({'p': {'check': 'true', **bad}}), f'refused: {str(bad)[:60]}')
+        check('[run.tools.p]' in CFS.tools_problem({'p': {'check': 'true', **bad}}), f'refused: {str(bad)[:60]}')
     for good in ({}, {'page': URL}, {'page': ':8080'}, {'page': 'HTTPS://b.ts.net:8443/a?b=c', 'start': 'x'},
                  {'page': ':1', 'start': 'x | y'}, {'page': '', 'start': ''}):
-        eq(CF.tools_problem({'p': {'check': 'true', **good}}), '', f'taken: {good}')
-    eq(CF.setting_problem('run', 'tools', {'p': {'check': 'true', 'page': ':8080'}}), '', 'as a setting')
+        eq(CFS.tools_problem({'p': {'check': 'true', **good}}), '', f'taken: {good}')
+    eq(CFS.setting_problem('run', 'tools', {'p': {'check': 'true', 'page': ':8080'}}), '', 'as a setting')
     toml('page = "javascript:x"')
     try:
         CF.Config(T.S.C.root)
@@ -183,6 +185,22 @@ def test_rules() -> None:
         op('stop', source='runner.toml')
 
 
+def test_in_use() -> None:
+    print('F762: a page port held by something else: shown in use, and Start says the port is taken')
+    import socket
+    with socket.socket() as held:
+        held.bind(('127.0.0.1', 0))
+        held.listen(64)  # never accepted: room for every probe
+        port = held.getsockname()[1]
+        toml(f'page = ":{port}"', 'start = "sleep 600"')
+        before = rec()
+        eq(shown()['run'], {'state': 'in use', 'lines': []}, 'GET /tools shows it in use')
+        r = op('start')
+        check(not r['ok'] and r['state'] == 'in use' and f'port {port} is already in use' in r['out'], 'Start reports the busy port', r)
+        check(state() == 'in use' and rec() == before, 'nothing started', (state(), rec(), before))
+    eq(state(), 'stopped', 'stopped once the port is free')
+
+
 def main() -> int:
     if os.name == 'nt':
         print('skipped: process groups are POSIX')
@@ -199,9 +217,9 @@ def main() -> int:
         (repo / 'runner.toml').write_text(BASE, encoding='utf-8')
         git(repo, 'add', '-A')
         git(repo, 'commit', '-qm', 'start')
-        R.init(repo)
+        state_m.init(repo)
         try:
-            return report([test_config, test_none, lambda: test_run(tmp), test_changed, test_one_name, test_rules])
+            return report([test_config, test_none, lambda: test_run(tmp), test_changed, test_one_name, test_rules, test_in_use])
         finally:
             for d in (tmp / 'state/pages').glob('*'):  # a failed check leaves no process behind
                 with contextlib.suppress(Exception):

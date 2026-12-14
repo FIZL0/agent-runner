@@ -18,7 +18,7 @@ import urllib.parse
 import uuid
 from pathlib import Path
 
-from agent_runner import audit, build_clean, inbox_lock, slot_prep, join, no_push, plan as P, plan_guard, plat, pr, pr_feedback, sched, session_theme, shared_tools, stack, stranded, task_size
+from agent_runner import audit, build_clean, inbox_lock, slot_prep, join, no_push, plan as P, plan_concepts, plan_guard, plat, pr, pr_feedback, sched, session_theme, shared_tools, stack, stranded, task_size
 from agent_runner.attach import UnloggedFile, Viewers, pty_resize, pty_write
 pipe_send = lambda *a: __import__('agent_runner.conpty', fromlist=['x']).pipe_send(*a)  # C68: ConPTY loads on Windows only
 from agent_runner.config import finished_mark, pinned_login, runner_cmd, shown_cmd
@@ -26,7 +26,7 @@ from agent_runner.gitops import push
 from agent_runner.state import C, clean, git, hook, log, note, ROOT, SLOTS_DIR
 from agent_runner.state import EV_STARTED
 from agent_runner.state import EV_DRIFT
-from agent_runner.brief import combined_brief, concept_at, prompt_for, review_on, subagents
+from agent_runner.brief import brief_missing, combined_brief, concept_at, prompt_for, review_on, subagents
 from agent_runner.brief_arrives import MARKER, with_brief
 from agent_runner.sched import ahead, blocked_tasks, open_tasks, tasks
 from agent_runner.stream import run_stream, stream_message, StreamInput  # noqa: F401 (StreamInput: runner.X)
@@ -499,7 +499,7 @@ def remote_flags(name: str, cwd: Path | None) -> list[str]:
 def slot_session_name(name: str, cwd: Path | None) -> str:
     """A slot's name in claude.ai/code and the apps: "<task title> · <repo> s2 · B646"."""
     tid = git('branch', '--show-current', cwd=cwd).stdout.strip().removeprefix('task/') if cwd else ''
-    title = P.titles(C.done, C.todo, width=50).get(tid, '') if tid else ''
+    title = plan_concepts.titles(C.done, C.todo, width=50).get(tid, '') if tid else ''
     return ' · '.join(x for x in (title, f"{ROOT.name} {name.replace('slot', 's')}", tid) if x)
 
 
@@ -868,10 +868,10 @@ def start(n: int, task, branch: str, model: str, idle: int, slots: int, held: fr
     P._clear_ask(tid, C.todo)  # F156: open again, so an ask file still there is an old ask's
     sid = str(uuid.uuid4())
     prompt = prompt_for(tid, n, slots, d, branch, model) + stack.told(tid, branch)  # F132: the harness loop's brief has no subagents
-    prompt += combined_brief(tid, list(mates), d)  # F531: '' with no tasks combined
+    if brief_missing(prompt := prompt + combined_brief(tid, list(mates), d), tid, n): return None  # F531; F701
     logfile, since = slot_header(n, f'{tid} session {sid}')
     note_model(sid, model)
-    if not (pid := MUX.open(n, d, prompt, sid, model, idle, [*slot_env(n), *session_env(tid, sid, model, held)], logfile)):
+    if not (pid := MUX.open(n, d, prompt, sid, model, idle, [*slot_env(n), *session_env(tid, sid, model, held), *[f'AGENT_RUNNER_TASKS={",".join([tid, *(m[0] for m in mates)])}'][:bool(mates)]], logfile)):  # B1127
         log(f'slot {n}: the session for {tid} did not start in {MUX.where(n)}')
         shared_tools.not_started(tid, d, wait)
         return None

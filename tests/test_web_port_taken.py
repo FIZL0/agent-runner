@@ -20,6 +20,7 @@ from agent_runner import page_only as P
 from agent_runner import plat
 from agent_runner import state as S
 from agent_runner import web as W
+from _webpatch import WP  # noqa: E402
 from test_page_only import until
 
 BOX = 'box.tail.ts.net'
@@ -80,14 +81,14 @@ def with_run(f):
 
         def start(**settings):
             log.clear()
-            with mock.patch.dict(S.C.run, {'web': True, 'web_port': port, **settings}):
+            with mock.patch.dict(S.C.run, {'web': True, 'web_port': port, 'web_https': True, **settings}):
                 return W.start_web()
         env = {'AGENT_RUNNER_NO_WEB': '', 'AGENT_RUNNER_NO_SERVE': '', 'AGENT_RUNNER_HOME_CONFIG': str(tmp / 'cfg')}
         with mock.patch.dict(os.environ, env), mock.patch.object(T, 'tailscale', tail), \
                 mock.patch.object(T.shutil, 'which', lambda n, *a, **k: '/bin/true'), \
-                mock.patch.object(W, 'tailscale_https_urls', lambda p, t: W.serve_https_urls(tail.status, p, t)), \
-                mock.patch.object(W, 'lan_ip', lambda: '10.0.0.5'), mock.patch.object(W, 'HOME_LOOK', 999), \
-                mock.patch.object(W, 'site_urls', lambda *a, **k: []), mock.patch.object(S, 'log', log.append), \
+                WP(W, 'tailscale_https_urls', lambda p, t: W.serve_https_urls(tail.status, p, t)), \
+                WP(W, 'lan_ip', lambda: '10.0.0.5'), mock.patch.object(W, 'HOME_LOOK', 999), \
+                WP(W, 'site_urls', lambda *a, **k: []), mock.patch.object(S, 'log', log.append), \
                 mock.patch.object(P, 'held_messages', lambda: None):
             try:
                 f(tmp, port, tail, log, start)
@@ -168,7 +169,7 @@ def test_home_installed(tmp: Path, port, tail, log, start) -> None:
         check(srv.private(), 'F165: 127.0.0.1 behind Home')
     finally:
         srv.stop()
-    with mock.patch.dict(S.C.given, {'run': {'web_port': port}}), mock.patch.object(W, 'home_port', lambda: 1):
+    with mock.patch.dict(S.C.given, {'run': {'web_port': port}}), WP(W, 'home_port', lambda: 1):
         srv = start()
         try:
             check(srv.private() and any('is taken' in x and 'only Runner Home opens it' in x for x in log),
@@ -176,7 +177,7 @@ def test_home_installed(tmp: Path, port, tail, log, start) -> None:
         finally:
             srv.stop()
         H.mark_installed(False)
-        with mock.patch.object(W, 'home_port', lambda: 0):
+        with WP(W, 'home_port', lambda: 0):
             srv = start()
         try:
             check(not srv.private(), 'no Home: open')

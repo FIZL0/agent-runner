@@ -15,10 +15,11 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+from agent_runner import plan_merge
 from agent_runner import gitops, plan as P, plansync, plat
 from agent_runner.config import Config, cfg, main_checkout
 from agent_runner.gitops import _net, shared_name
-from agent_runner.plan import short_title  # noqa: F401  (C13: now in plan.py; `runner.short_title` reads as before)
+from agent_runner.plan_concepts import short_title  # noqa: F401  (C13: now in plan.py; `runner.short_title` reads as before)
 
 
 HIDDEN = [False]  # Windows: slot and control consoles start hidden (C26: every run's do)
@@ -32,9 +33,10 @@ C: Config
 # C3: the modules runner.py was split into. Each imports the settings above by name (`from agent_runner.state
 # import ROOT`), so a module-level setting one of them changes (ROOT, SLOTS, POWER, MUX, …) goes to all through
 # `share`; runner.py sends its own attribute writes (a test's stand-in, a wrapping project's PROMPT) the same way.
-FAMILY = ('runner', 'state', 'brief', 'sched', 'slots', 'watch', 'join', 'land', 'merge', 'control', 'status',
+FAMILY = ('runner', 'state', 'brief', 'sched', 'slots', 'watch', 'watch_usage', 'watch_upgrade', 'watch_temp', 'join', 'land', 'merge', 'control', 'status',
           'feed', 'loop', 'loop_requests', 'loop_watch', 'loop_after',
-          'loop_sweep', 'loop_upgrade', 'cmds')
+          'loop_sweep', 'loop_upgrade', 'cmds',
+          'watch_usage', 'watch_stop')  # T57: split out of watch (C93), and `from state import C` like it
 
 
 def share(**values) -> None:
@@ -55,7 +57,7 @@ def init(root=None) -> Config:
     SLOTS_DIR = C.slots_dir
     share(ROOT=ROOT, C=C, SLOTS_DIR=SLOTS_DIR)
     if not C.plan_external:  # the task list merges by task, in every merge of this repository
-        P.install_driver(ROOT, [plan_rel('TODO.md'), plan_rel('DONE.md')])
+        plan_merge.install_driver(ROOT, [plan_rel('TODO.md'), plan_rel('DONE.md')])
     from agent_runner import runner_files  # B1007: git ignores [run] notes from the start of a run
     runner_files.keep_notes_ignored(ROOT, runner_files.notes_prefix(C))
     return C

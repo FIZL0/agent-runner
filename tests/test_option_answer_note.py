@@ -13,6 +13,7 @@ from _check import check, eq, report
 from _web import fake_repo, get, post, in_tmp  # noqa: E402
 
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from agent_runner import web as W  # noqa: E402
 
 UC = U  # ui_model_chat runs in ui_model's namespace
@@ -39,7 +40,7 @@ def test_tap_queues_and_notes_f535(tmp: Path) -> None:
     base = f'http://127.0.0.1:{srv.server_address[1]}'
     try:
         with mock.patch.object(session_now, 'live', lambda n: {'ok': True, 'ask': ask, 'asks': [ask]}), \
-                mock.patch.object(P, 'main', fake_add), mock.patch.object(U, 'SEND', [no_send]), \
+                mock.patch.object(P, 'main', fake_add), mock.patch.object(UA, 'SEND', [no_send]), \
                 mock.patch.object(UC, 'send', no_send):
             code, one = post(f'{base}/queue?t={token}', {'chat': 'c3', 'question': q + ' [Yes / No]', 'option': 'Yes'})
     finally:
@@ -52,7 +53,7 @@ def test_tap_queues_and_notes_f535(tmp: Path) -> None:
         UC.chat_to('go on', to='c3')
         UC.chat_to('and more', to='c3')
     sent = sent[2:]  # the first send of the answer failed, so it was kept for the next message
-    eq(sent[0], ('c3', f'(Answered "{q}": Yes, queued F901, F902)'), 'bug1: the answer goes as its own turn')
+    eq(sent[0], ('c3', f'(Background, no reply or action needed: the person tapped "Yes" for "{q}", queued F901, F902. Do not act on this; wait for their next message.)'), 'bug1: the answer goes as its own turn')
     eq(sent[1], ('c3', 'go on'), 'bug1: the typed words go as they are, not glued onto the answer')
     eq(sent[2], ('c3', 'and more'), 'once only')
     eq(len(sent), 3, 'no other turn')

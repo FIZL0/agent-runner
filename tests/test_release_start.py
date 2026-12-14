@@ -15,7 +15,8 @@ from pathlib import Path
 
 from _check import check, eq, git, report
 
-from agent_runner import merge as M, row_hold, runner as R, sched  # noqa: E402
+from agent_runner import merge as M, row_hold, sched  # noqa: E402
+from agent_runner import state as state_m
 from agent_runner.state import MERGE  # noqa: E402
 
 TODO = """# TODO
@@ -25,7 +26,7 @@ TODO = """# TODO
 - [ ] **F2** a feature | files: a.py
 - [ ] **V1** Release
 """
-TOML = '[run]\ntest = "true"\nremote = false\nmin_free_gb = 0\n'
+TOML = '[run]\ntest = "true"\nremote = false\nmin_free_gb = 0\nmerge_queue = false\n'  # F767e: the old path
 
 
 def pick() -> str | None:
@@ -76,16 +77,16 @@ def test_dropped():
     try:
         pick()
         eq(M.release_first('F3', 'main'), 'V1', 'marked')
-        R.C.todo.write_text(TODO.replace('- [ ] **V1** Release', '- [~] **V1** Release BLOCKED: DECIDE: now?'), encoding='utf-8')
-        git(R.ROOT, 'commit', '-qam', 'block V1')
+        state_m.C.todo.write_text(TODO.replace('- [ ] **V1** Release', '- [~] **V1** Release BLOCKED: DECIDE: now?'), encoding='utf-8')
+        git(state_m.ROOT, 'commit', '-qam', 'block V1')
         eq(M.release_first('F3', 'main'), '', 'blocked: merges go on')
-        R.C.todo.write_text(TODO.replace('- [ ] **V1** Release\n', ''), encoding='utf-8')
-        git(R.ROOT, 'commit', '-qam', 'drop V1')
+        state_m.C.todo.write_text(TODO.replace('- [ ] **V1** Release\n', ''), encoding='utf-8')
+        git(state_m.ROOT, 'commit', '-qam', 'drop V1')
         eq(M.release_first('F3', 'main'), '', 'dropped: merges go on')
     finally:
         MERGE.release()
-        R.C.todo.write_text(TODO, encoding='utf-8')
-        git(R.ROOT, 'commit', '-qam', 'V1 back')
+        state_m.C.todo.write_text(TODO, encoding='utf-8')
+        git(state_m.ROOT, 'commit', '-qam', 'V1 back')
         sched.RELEASE_READY.clear()
 
 
@@ -123,7 +124,7 @@ def main() -> int:
     git(repo, 'add', '-A')
     git(repo, 'commit', '-qm', 'start')
     os.environ['AGENT_RUNNER_REPO'] = str(repo)
-    R.init(repo)
+    state_m.init(repo)
     return report([test_ready, test_held_otherwise, test_dropped, test_paused])
 
 

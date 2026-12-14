@@ -1584,6 +1584,8 @@ class Vitals:
                                  timeout=30 if method == 'POST' else PEER_TIMEOUT * 2)
             if isinstance(d, dict) and rest == '/vitals/device':
                 d['id'] = pid
+            if isinstance(d, dict) and rest == '/projects' and method == 'GET':  # B1089: rows open on the peer's Home
+                d['home'], d['t'] = base.rstrip('/') + '/', tok
             return code or 502, d, json_t
         if method == 'GET' and path == '/vitals/device':
             return 200, self.device(detail=not query.get('card')), json_t

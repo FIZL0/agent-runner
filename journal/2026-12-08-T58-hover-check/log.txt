@@ -1,0 +1,5 @@
+media hover:hover=false
+idle [{"tt":"whole","hover":false,"pin":"0","del":"matrix(1, 0, 0, 1, 8, -14)"},{"tt":"whole","hover":false,"pin":"0","del":"matrix(1, 0, 0, 1, 8, -14)"},{"tt":"cut","hover":false,"pin":"1","del":"matrix(1, 0, 0, 1, 8, -14)"}]
+40ms [{"tt":"whole","hover":true,"pin":"0.723952","del":"matrix(1, 0, 0, 1, 2.20838, -14)"},{"tt":"whole","hover":false,"pin":"0","del":"matrix(1, 0, 0, 1, 8, -14)"},{"tt":"cut","hover":false,"pin":"1","del":"matrix(1, 0, 0, 1, 8, -14)"}]
+340ms [{"tt":"whole","hover":true,"pin":"1","del":"matrix(1, 0, 0, 1, 0, -14)"},{"tt":"whole","hover":false,"pin":"0","del":"matrix(1, 0, 0, 1, 8, -14)"},{"tt":"cut","hover":false,"pin":"1","del":"matrix(1, 0, 0, 1, 8, -14)"}]
+left [{"tt":"whole","hover":false,"pin":"0","del":"matrix(1, 0, 0, 1, 8, -14)"},{"tt":"whole","hover":false,"pin":"0","del":"matrix(1, 0, 0, 1, 8, -14)"},{"tt":"cut","hover":false,"pin":"1","del":"matrix(1, 0, 0, 1, 8, -14)"}]

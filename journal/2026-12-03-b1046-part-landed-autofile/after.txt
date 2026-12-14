@@ -1,0 +1,28 @@
+part landed: an open task with nothing filed gets the rest filed as a task, and is ticked (B1046)
+=== 2026-12-09T02:18:45 T2: landed as part with nothing filed for the rest; filed T2a for the rest and ticked T2
+  ok   the rest is filed as a split of the task
+  ok   the follow-up says it is the rest of the task
+  ok   with the session's last summary
+  ok   and the task's files
+  ok   the original is ticked, nobody asked
+  ok   committed
+part landed: no text for the rest: the card says what landed and offers File the rest / Start again / Tick
+=== 2026-12-09T02:18:45 T2: LEFT FOR A HUMAN — landed as part with nothing filed for the rest; blocked on a person instead of starting it again
+  ok   an open task with nothing filed for the rest asks a person
+  ok   plain words: the task by its title, what landed and what was left
+  ok   it names no command
+  ok   a choice under Needs you
+  ok   its three fixes as buttons
+  ok   filing the rest is the recommended one
+  ok   the bracket is off the question
+  ok   committed
+part landed: a complete SPEC.md with no open questions is the spec step done, not a Needs you card
+=== 2026-12-09T02:18:45 T2: landed a complete SPEC.md with no open questions; the build session starts next
+  ok   the task continues to its build
+  ok   still open, not blocked
+  ok   a listed question is open
+  ok   the real ~/.claude.json gained no trust entry from this suite
+  ok   B874: no test committed to the real checkout
+  ok   C26: nothing called tmux
+
+all checks passed

@@ -23,9 +23,11 @@ from unittest import mock
 from _check import check, eq, git, report
 from _trust import asked, trusted_checks
 
+from agent_runner import plan_concepts
 from agent_runner import config as CF  # noqa: E402
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from agent_runner import web as W  # noqa: E402
 from _web import TODO, fake_repo, get, post, LOGIC_DRIVER, logic_js, in_tmp  # noqa: E402
 
@@ -46,8 +48,8 @@ def test_answer_button_b138(tmp: Path) -> None:
     srv = W.serve(token, 0, '127.0.0.1', snap=lambda: {})
     url = f'http://127.0.0.1:{srv.server_address[1]}/act?t={token}'
     try:
-        with mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, 'confirmed and ticked F1'))[1]]), \
-                mock.patch.object(U, 'SEND', [no_send]):
+        with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, 'confirmed and ticked F1'))[1]]), \
+                mock.patch.object(UA, 'SEND', [no_send]):
             code, yes = post(url, {'name': 'run_control', 'args': {'key': 'need_yes', 'tid': 'F1', 'text': 'Yes'}})
             code, no = post(url, {'name': 'run_control', 'args': {'key': 'need_no', 'tid': 'F1', 'text': 'No'}})
     finally:
@@ -90,7 +92,7 @@ def test_pick_f138(tmp: Path) -> None:
     off = mock.patch.dict(os.environ, {'AGENT_RUNNER_HOME_CONFIG': str(tmp / 'no-home')})  # F167: not this machine's Home
     off.start()
     https = lambda port, t: [f'https://box.tail.ts.net:8771/?t={t}']
-    cid, build = P.concept_shown('tabs or a drawer', 'https://claude.ai/artifact/k1', ['a.py'],
+    cid, build = plan_concepts.concept_shown('tabs or a drawer', 'https://claude.ai/artifact/k1', ['a.py'],
                                  todo=S.C.todo, done=S.C.done)
     copy = S.C.notes('concepts', f'{cid}.html')
     copy.parent.mkdir(parents=True, exist_ok=True)
@@ -105,7 +107,7 @@ def test_pick_f138(tmp: Path) -> None:
         ran.append(argv)
         return 0, 'approved'
     try:
-        with mock.patch.object(U, 'RUN', [fake_run]):
+        with mock.patch.object(UA, 'RUN', [fake_run]):
             c1, wrong = get(f'{base}/pick?id={cid}&o=B&k=nope')
             c2, tok = get(f'{base}/pick?id={cid}&o=B&k={token}')
             c3, ok = get(f'{base}{link[link.index("/pick"):]}')
@@ -142,7 +144,7 @@ def test_option_queue_f192d1(tmp: Path) -> None:
     try:
         with mock.patch.object(session_now, 'live', lambda n: {'ok': True, 'ask': ask, 'asks': [ask]}), \
                 mock.patch.object(P, 'main', lambda a: added.append(a) or 0), \
-                mock.patch.object(U, 'SEND', [no_send]):
+                mock.patch.object(UA, 'SEND', [no_send]):
             code, live = get(f'{base}/live/c3?t={token}')
             live = json.loads(live)
             body = {'chat': 'c3', 'question': q, 'option': 'Wide'}
@@ -185,7 +187,7 @@ def test_queue_answer_harness_b983(tmp: Path) -> None:
         os.utime(tr, (time.time() - 60, time.time() - 60))
         after = U.chat_state(5, 'h1')
         f = U.feed('c5')
-    eq(before.get('needs_reply'), True, 'the DECIDE needs a reply before the tap')
+    eq(before.get('needs_reply'), False, 'B1094: a DECIDE line with no option-tasks file sets no badge')
     eq(r['ok'], True, f'the tap queues: {r}')
     check(any('queued 1 task' in e['text'] for e in f['entries']), "the feed has the 'queued 1 task' line", f)
     eq((after['needs_reply'], 'question' in after), (False, False), 'the badge and question are cleared')

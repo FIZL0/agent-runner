@@ -9,7 +9,7 @@ from pathlib import Path
 
 from _check import check, eq, report  # noqa: F401 (sets the suite's own environment first)
 from _ui_model import in_tmp
-from test_chat_question import ASK, say, you
+from test_chat_question import ASK, asks, say, you
 from test_chat_question_need import World
 
 from agent_runner import session_now as N
@@ -32,8 +32,8 @@ def test_one(w: World) -> None:
 
 
 def test_several(w: World) -> None:
-    w.rows[:] = []
-    w.add(say(TWO, 'u7'))
+    w.clear()
+    w.add(*asks(TWO, 'u7'))
     live = N.live('c6')
     eq([(a['id'], a['question']) for a in live['asks']], [('u7', 'Which look?'), ('u7#2', 'Which size?')], 'both, in order')
     eq([o['name'] for o in live['asks'][1]['options']], ['Big', 'Little'], 'each with its options')

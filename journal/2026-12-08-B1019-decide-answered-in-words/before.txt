@@ -1,0 +1,106 @@
+test_options
+  ok   the question, and its options with the recommended one first and marked
+  ok   none recommended: as written
+  ok   a link after the bracket is not in the question: it is the page (F582)
+  ok   thinking, or the standing watch set again, after it: the same question
+  ok   with no uuid the id is the question's own
+test_whole_b840
+  ok   the whole question
+  ok   over 240, with no bracket
+  ok   as it was cut before
+  ok   with no uuid, it has the id it had then
+test_none
+  ok   nothing said
+  ok   no DECIDE line
+  ok   the DECIDE is not the last line
+  ok   no options
+  ok   one option
+  ok   two recommended
+  ok   a bracket after a link
+  ok   the person has spoken since
+  ok   the turn goes on
+  ok   it goes on in the same entry
+  ok   a later answer ends on something else
+test_subagent
+  ok   a subagent's words are not the chat's
+test_live
+  ok   on every read
+  ok   while it works too
+  ok   an answer that is queued
+  ok   answered
+  ok   a slot is no chat
+  ok   no such session
+test_about
+  ok   still asked after the message
+  ok   still asked after the reply under way
+  ok   still asked after the reply
+  ok   still asked after more of them
+  ok   still asked after typed in as a paste
+  ok   still asked after typed during the reply
+  ok   still asked after a reply that was stopped
+  ok   still asked after a slash command
+  ok   no longer asked after an answer in other words
+  ok   no longer asked after one typed during the reply
+  ok   no longer asked after an answer, then words about it
+  ok   no longer asked after a paste beside other words
+  ok   no longer asked after the words later in a message
+  ok   no longer asked after only the first half of them
+  ok   no longer asked after a question with no options
+  ok   another question takes its place
+  ok   and stays in it
+test_about_live
+  ok   words about it that are queued leave it open
+  ok   an answer queued after them does not
+  ok   the queue is empty: still asked
+  ok   the harness loop does not say what is queued: taken as an answer
+  ok   the reply leaves it open
+  ok   answered in the terminal
+test_about_words
+  ok   the page words it as /live reads it
+test_after_named_b891
+  ok   an earlier named answer closes no later question
+  ok   its own named answer closes it
+test_option_tap_b925
+  ok   open before the tap
+  ok   queued
+  ok   a second tap adds nothing
+  ok   queued once
+  ok   answered in /live
+  ok   not under Needs you
+  ok   the answer note waits for the next turn
+test_passed_by_b965
+  ok   the last question is the open one
+  ok   the first is passed by, still open
+  ok   none filed yet
+  ok   both are filed
+  ok   a later pick of its option settles it (the court one it passed by stays)
+  ok   an answer is no pass-by
+  ok   a yes answers it
+test_concept_page_b1010
+  ok   the filed page, linked
+  ok   an unknown K item: no page
+test_answered_in_words_b1019
+  ok   no card
+  FAIL answered in words: not passed by
+         got [{'id': 'u1', 'question': 'Where should the Windows install checks run?', 'options': [{'name': 'On this desktop', 'rec': True}, {'name': 'Skip them', 'rec': False}]}]
+         want []
+  FAIL nothing filed under Needs you
+         got [({'id': 'u1', 'question': 'Where should the Windows install checks run?', 'options': [{'name': 'On this desktop', 'rec': True}, {'name': 'Skip them', 'rec': False}]}, 'Where should the Windows install checks run? [On this desktop (recommended) / Skip them]')]
+         want []
+  ok   a new topic still passes it by
+  FAIL an answer typed as About your question closes the card
+         got {'id': 'u1', 'question': 'Should the release wait for the long build?', 'options': [{'name': 'Keep waiting', 'rec': True}, {'name': 'Release now', 'rec': False}]}
+         want None
+  FAIL and files nothing
+         got [({'id': 'u1', 'question': 'Should the release wait for the long build?', 'options': [{'name': 'Keep waiting', 'rec': True}, {'name': 'Release now', 'rec': False}]}, '')]
+         want []
+  ok   a question about it keeps it open
+  ok   the real ~/.claude.json gained no trust entry from this suite
+  ok   B874: no test committed to the real checkout
+  ok   C26: nothing called tmux
+
+4 FAILED:
+  - answered in words: not passed by
+  - nothing filed under Needs you
+  - an answer typed as About your question closes the card
+  - and files nothing

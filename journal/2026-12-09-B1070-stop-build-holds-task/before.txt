@@ -1,0 +1,90 @@
+the control brief overrides the ! prefix
+  ok   NO_BANG is in the formatted control brief
+  ok   says never to offer the ! prefix
+  ok   quotes the error the person would see
+  ok   names where it fails
+  ok   runs it itself when it can
+  ok   names the machine for a command that needs a secret
+  ok   gives the plain command
+  ok   offers the non-interactive form
+C22: the person gets the run page link to watch the run, never an attach line
+  ok   the brief gives the run page link
+  ok   the brief names no attach sN line
+B108: a page never reaches the person as a bare local path
+  ok   the output page carries the no-Artifact fallback
+  ok   the concepts page carries it
+  ok   the hint skills carry it
+  ok   says so plainly when neither works
+  ok   never a bare local path
+  ok   says why
+  ok   the old SendUserFile-only fallback is gone
+B108: runner-started control sessions get the Artifact tool
+  ok   control_env turns the Artifact tool on
+  ok   a value the person set is kept
+F614: the guide and the K brief give a concept page pick links, with a copyable fallback
+  ok   the K brief names pick-links
+  ok   a plain new-tab link, also shown as copyable text
+  ok   the guide names pick-links
+F200a: the brief and the queue guide say own modules, and parts in different files
+  ok   a new area gets its own module and test file
+  ok   parts name different files
+  ok   the guide carries both rules
+  ok   guide queue carries both rules
+  ok   a session told to split its task gets the rule
+  ok   the built-in prompt carries both rules with 1 slot(s)
+  ok   the built-in prompt carries both rules with 2 slot(s)
+  ok   a concept, which builds nothing, does not
+  ok   a project's own prompt carries both rules with 1 slot(s)
+  ok   a project's own prompt carries both rules with 2 slot(s)
+  ok   a concept, which builds nothing, does not
+F440: the headline names how the tasks left divide
+  ok   the summary headline
+  ok   the how-much-is-left answer
+F192d: the brief names the option-tasks store
+  ok   names where option tasks go
+  ok   its shape, braces kept by format
+F613: a question about a filed concept goes on that concept's item
+  ok   names the concept id
+  ok   an answered concept is not asked again
+B1070: 'stop the build' holds that task (plan cancel); stopping the run is only for 'stop the run'
+  FAIL 'stop the build' maps to plan cancel
+         no /"stop the build", "stop that task"[^\n]*plan cancel ID --yes/ in:
+ form where there is one (an environment variable, `--password-stdin`).
+
+**Shell commands:** edit files with the edit/write tools, never a python or sed heredoc; one plain command per bash call, with absolute paths, no shell variables (`$S`), no `&&` chains and no `| tail`: a command Claude Code cannot parse safely stops on a "can't rule out a dangerous removal" prompt, and an unattended session waits on it for ever.
+
+**Keys, passwords:** never in chat: a device or Login goes in its Tools page form; a task's secret in its item's field.
+
+**Settings.** When what the person says fits a runner.toml setting, read `guide settings` first, then recommend the one change in one line and ask.
+Never `git reset --hard`, `git clean`, `git checkout -- .`, `git stash` or `git push --force`: work is lost.
+
+  FAIL stop --force is only for stopping the whole run
+         no /only for "stop the run"/ in:
+ form where there is one (an environment variable, `--password-stdin`).
+
+**Shell commands:** edit files with the edit/write tools, never a python or sed heredoc; one plain command per bash call, with absolute paths, no shell variables (`$S`), no `&&` chains and no `| tail`: a command Claude Code cannot parse safely stops on a "can't rule out a dangerous removal" prompt, and an unattended session waits on it for ever.
+
+**Keys, passwords:** never in chat: a device or Login goes in its Tools page form; a task's secret in its item's field.
+
+**Settings.** When what the person says fits a runner.toml setting, read `guide settings` first, then recommend the one change in one line and ask.
+Never `git reset --hard`, `git clean`, `git checkout -- .`, `git stash` or `git push --force`: work is lost.
+
+  FAIL a cut task is said to stay queued
+         no /stays queued and starts again on the next run/ in:
+ form where there is one (an environment variable, `--password-stdin`).
+
+**Shell commands:** edit files with the edit/write tools, never a python or sed heredoc; one plain command per bash call, with absolute paths, no shell variables (`$S`), no `&&` chains and no `| tail`: a command Claude Code cannot parse safely stops on a "can't rule out a dangerous removal" prompt, and an unattended session waits on it for ever.
+
+**Keys, passwords:** never in chat: a device or Login goes in its Tools page form; a task's secret in its item's field.
+
+**Settings.** When what the person says fits a runner.toml setting, read `guide settings` first, then recommend the one change in one line and ask.
+Never `git reset --hard`, `git clean`, `git checkout -- .`, `git stash` or `git push --force`: work is lost.
+
+  ok   the release is next before the cancel
+  ok   a cancelled task is not picked up by a new run
+Traceback (most recent call last):
+  File "/home/rycs/runs/agent-runner/s1/tests/test_guide_control.py", line 112, in <module>
+    has(stop_now.cut_line(['V11']), r'V11 stays queued and starts again on the next run[^\n]*plan cancel V11',
+        ^^^^^^^^^^^^^^^^^
+AttributeError: module 'agent_runner.stop_now' has no attribute 'cut_line'
+  ok   the real ~/.claude.json gained no trust entry from this suite

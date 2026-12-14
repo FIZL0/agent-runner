@@ -12,6 +12,7 @@ import re
 from difflib import SequenceMatcher
 from pathlib import Path
 
+from agent_runner import plan_concepts
 from agent_runner import audit, plan as P, stale, state as S
 from agent_runner.gitops import git, shared_name
 
@@ -255,7 +256,7 @@ def refusal(tid: str, blocked: str | None, c, tree, prog: str) -> str | None:
     plans = [_at(c, r) for r in (base, shared_name(c.root, c.push_remote or 'origin', default=None)) if r]
     if not any(audit.is_audit(tid, ls) for ls in plans):
         return None
-    ships = any(P.research_ships('\n'.join(P._item_block(ls, i)), tid) for ls in plans  # the person took the merge's question
+    ships = any(plan_concepts.research_ships('\n'.join(P._item_block(ls, i)), tid) for ls in plans  # the person took the merge's question
                 for _, _, t, _, i in P.iter_tasks(ls) if t.rstrip('.') == tid)
     answered = any(audit.answered(tid, ls) for ls in plans)
     asks = bool(blocked) and bool(re.match(r'\s*DECIDE:', blocked))

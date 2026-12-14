@@ -35,7 +35,7 @@ def _items(todo: str, done: str) -> tuple[dict[str, str], set[str]]:
 def _check_text(g: dict) -> str:
     return (f'{prefix(g["id"])} check on the devices that the goal is met: "{g["text"]}". Run the app on each '
             f'device the project has, compare with the goal, and file what is still missing as tasks starting '
-            f'"{prefix(g["id"])}"; result: fixed only when nothing is missing')
+            f'"{prefix(g["id"])}"; done --result fixed only when nothing is missing')
 
 
 def _first_text(g: dict) -> str:

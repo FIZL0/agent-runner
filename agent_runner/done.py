@@ -58,10 +58,12 @@ import tempfile
 from functools import partial
 from pathlib import Path
 
+from agent_runner import plan_concepts
 from agent_runner import asks, audit_fix, lessons_ask, plan, plansync, shared_tools, stale
 from agent_runner.config import cfg, finished_mark
 from agent_runner.done_docs import DOCS_SKIP, changed, docs_only  # noqa: F401  (moved; kept importable here)
-from agent_runner.done_refusals import artifact_refusal, concept_link_refusal, until_refusal  # noqa: F401
+from agent_runner.done_refusals import artifact_refusal, concept_link_refusal, outcome_refusal, until_refusal  # noqa: F401
+from agent_runner.done_refusals import review_line, review_refusal
 from agent_runner.done_writeup import (journal_entry, journal_link, keep_page, keep_writeup,  # noqa: F401
                                        logged_writeup, writeup, writeup_file)
 from agent_runner.gitops import git, missing_remote, push, shared_branch, shared_name, shell
@@ -100,6 +102,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument('id', metavar='ID')
     ap.add_argument('message', metavar='MSG', help='the commit message')
     ap.add_argument('--blocked', metavar='WHY', help='mark it [~] instead of done: why, and what unblocks it')
+    ap.add_argument('--device', metavar='WHERE', default=None,
+                    help="F724: with --blocked: the device or place, written as the ask file's where")
+    ap.add_argument('--step', metavar='STEP', action='append', default=[],
+                    help="F724: with --blocked, repeatable: one step for the person, written as the ask file's steps")
+    ap.add_argument('--same-as', metavar='ID', default='',
+                    help='B1145: with --blocked: this task waits on what task ID asks under Needs you; it joins that item')
     ap.add_argument('--after', metavar='IDS', default=None,
                     help='with --blocked: the tasks it waits on, comma-separated (default: read off WHY)')
     ap.add_argument('--until', metavar='CHECKS', default=None,
@@ -115,23 +123,66 @@ def main(argv: list[str] | None = None) -> int:
                     help='F445b: what the task made for a person to look at or use outside the code, as Needs you '
                          'says it once the task lands ("Showcase video is ready: watch it")')
     ap.add_argument('--ready-link', metavar='URL', default='', help='with --ready: where it is')
-    ap.add_argument('--result', metavar='RESULT', default=None,
-                    help='F570: fixed / partial / not possible / check skipped: <check> (else the message\'s result: line)')
+    ap.add_argument('--result', metavar='RESULT', default=None, help='F674: fixed|partial|not-possible')
+    ap.add_argument('--skipped-check', metavar='CHECK', action='append', default=[],
+                    help='F674: a check you could not run; each with its own --by (repeatable)')
+    ap.add_argument('--by', metavar='WHO', action='append', default=[],
+                    help='F674: who can run the --skipped-check before it: person|device|runner')
     ap.add_argument('--leftover', metavar='STATE', default=None,
-                    help='F570: state left behind, e.g. "phone keeps the experiment build" (else a leftover: line)')
+                    help='F570: state left behind, e.g. "phone keeps the experiment build"')
+    ap.add_argument('--filed', metavar='IDS', default=None, help='F674: follow-up tasks you filed, comma-separated')
+    ap.add_argument('--next', metavar='IDEA', default=None, help='F674: the next idea to try')
+    ap.add_argument('--did', metavar='LINE', default=None, help='F674: one line of what was done')
+    ap.add_argument('--reproduced', metavar='YES|NO|OBVIOUS', default=None, help='F674/F776: a bug (B) task, required: was the bug shown failing before the fix (obvious: a plain code fix)')
     ap.add_argument('--named', metavar='ANSWERS',
                     help='answers the removal check\'s list of what still names what this diff removes, e.g. '
                          '"1 filed B12; 2-3 kept because <why>"')
+    ap.add_argument('--changelog', metavar='LINE', default=None,
+                    help='F683: the CHANGELOG.md line ("Added/Changed/Fixed: ..."); done writes it under Unreleased')
+    ap.add_argument('--review', metavar='OUTCOME', default=None,
+                    help='F675: how the spec review ended: nothing|skipped|fixed:<what>|filed:<IDs>')
+    ap.add_argument('--outside-repo', metavar='WHAT', default=None,
+                    help='F782: what the task edited outside the repo; refused while [plan] setup_doc is unchanged')
     a = ap.parse_args(argv)
     c = cfg()
     cwd = c.root
+    from agent_runner import outside_repo
+    if not a.blocked and a.outside_repo is not None:  # F782
+        if why := outside_repo.refusal(a.outside_repo, cwd, outside_repo.setup_doc(c), c.master_branch or 'main', PROG):
+            print(why, file=sys.stderr)
+            return 2
+    elif not a.blocked:  # F782: the question, asked on every finish
+        print(f'{PROG}: edited anything outside the repo? Then record it in {outside_repo.setup_doc(c)} '
+              f'and pass --outside-repo "<what>".', file=sys.stderr)
+    if why := outcome_refusal(a, c):  # F674
+        print(why, file=sys.stderr)
+        return 2
+    if why := review_refusal(a):  # F675
+        print(why, file=sys.stderr)
+        return 2
+    if why := skipped_check_refusal(getattr(a, 'skipped_check', None) or [], PROG):  # F467a
+        print(why, file=sys.stderr)
+        return 2
+    if a.review:  # F675: the line PR mode and History read, written by done
+        a.message = re.sub(r'(?m)^review:.*\n?', '', a.message).rstrip() + '\n\n' + review_line(a.review)
+    from agent_runner import device_wait
+    if dev := device_wait.fill_until(a, c):  # B1146: a device wait reopens by itself, not under Needs you
+        print(f'{PROG}: waits for {dev}: reopens by itself once its check sees it (--until tool:{dev})')
     if why := until_refusal(a, c):  # F427b
         print(why, file=sys.stderr)
         return 2
-    if a.ready and (a.blocked or a.artifact or plan.concept(a.id)):  # F445b: never twice with a concept or an ask
+    if a.ready and (a.blocked or a.artifact or plan_concepts.concept(a.id)):  # F445b: never twice with a concept or an ask
         print(f'{PROG}: --ready goes with a task that ticks, not with --blocked or a concept page, which ask the '
               f'person already. Nothing ticked.', file=sys.stderr)
         return 2
+    if (a.device or a.step) and not a.blocked:
+        print(f'{PROG}: --device and --step go with --blocked', file=sys.stderr)
+        return 2
+    if a.blocked:
+        if a.same_as:  # B1145: join the Needs you item that task asks, word for word
+            from agent_runner.plan_wait import same_as_why
+            a.blocked = same_as_why(a.same_as, a.blocked)
+        asks.write_flags(a.id, a.device, a.step, c)  # F724: before the line's check, which reads the ask file
     if why := asks.line_refusal(a.id, a.blocked, a.after, a.until, c, PROG):  # B795
         print(why, file=sys.stderr)
         return 2
@@ -142,7 +193,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f'{a.id} is already ticked and committed, and its gate passed on this commit: nothing to do again')
         push_task(c)  # a `done` cut off before its push
         return finished(c, a)  # B172: the mark may be gone
-    if not a.artifact and not a.blocked and plan.concept(a.id):  # F106f: the page `run publish-page` published
+    if not a.artifact and not a.blocked and plan_concepts.concept(a.id):  # F106f: the page `run publish-page` published
         from agent_runner.page_copy import concept_url
         a.artifact = concept_url(a.id, c) or None
         if a.artifact:
@@ -171,6 +222,9 @@ def main(argv: list[str] | None = None) -> int:
     if why := audit_fix.refusal(a.id, a.blocked, c, lambda: content_hash(cwd), PROG):  # F418
         print(why, file=sys.stderr)
         return 2
+    if a.changelog and not a.blocked:  # F683: after the refusals, before the gate hashes what it tests
+        print('CHANGELOG.md: ' + {True: 'line written under Unreleased', False: 'line already there',
+                                  None: 'none in this project, line not written'}[changelog_line(cwd, a.changelog, a.id)])
     a.docs = docs = bool(not a.no_test and c.run['test'] and docs_only(changed(cwd), c.run['docs_files']))
     own = c.run['done_test']  # F178: in place of `test`, whatever the diff is
     affected = '' if own else c.run.get('affected_tests', '')  # F549
@@ -241,6 +295,28 @@ def main(argv: list[str] | None = None) -> int:
         return record(a, c)
 
 
+# F467a: a skipped check whose reason is a missing tool or a click must say what was tried first.
+_MISSING_TOOL = re.compile(r'\b(no|not|missing|without|lacks?|lacking|unavailable|cannot|can\'t|couldn\'t|could not)\b'
+                           r'.{0,40}\b(tool|librar(?:y|ies)|browser|chromium|playwright|selenium|screenshot|harness|'
+                           r'fixture|headless|emulator|simulator)'
+                           r'|\bnot installed\b|\b(click|tap|by hand|manual(?:ly)?|visual(?:ly)?|eyeball)\b', re.I)
+_TRIED = re.compile(r'\b(tried|attempted)\b|\b(added|built|ran) (a|an|the|it)\b'
+                    r'|\b(another|other) os\b|real (hardware|device|phone)|\b(login|log in|2fa|iphone|android|'
+                    r'windows|macos|a person)\b', re.I)
+
+
+def skipped_check_refusal(skipped: list, prog: str = 'done') -> str | None:
+    """Why `done` refuses a --skipped-check, or None: one that blames a missing tool or a click names what was tried."""
+    for s in skipped:
+        if _MISSING_TOOL.search(s or '') and not _TRIED.search(s):
+            return (f'{prog}: --skipped-check {s!r} blames a missing tool or a click. First add or install what checks '
+                    f'it here (screenshot steps in the browser tests, a test library, a fixture that opens the state, '
+                    f'`run shot`), look at the result and note it in the journal; skip only what nothing on this '
+                    f'machine can check (another OS, real hardware, a login), and say what you tried: '
+                    f'--skipped-check "<check>: tried <what>, needs <what this machine lacks>". Nothing ticked.')
+    return None
+
+
 def lesson_ask(tid: str, c) -> None:
     """F414: print the lesson question when something went wrong in `tid`; never stops `done`."""
     try:
@@ -252,6 +328,32 @@ def lesson_ask(tid: str, c) -> None:
         print(q, file=sys.stderr)
 
 
+def changelog_line(root: Path, line: str, tid: str) -> bool | None:
+    """F683: put `- <line> (<tid>)` first under `## Unreleased` in root/CHANGELOG.md (made when missing);
+    False when the line is there already, None when the project has no CHANGELOG.md."""
+    line = line.strip().removeprefix('- ').strip()
+    if f'({tid})' not in line:
+        line = f'{line} ({tid})'
+    entry = f'- {line}'
+    f = Path(root) / 'CHANGELOG.md'
+    if not f.is_file():
+        return None
+    text = f.read_text(encoding='utf-8')
+    if entry in text.splitlines():
+        return False
+    m = re.search(r'^## Unreleased[^\n]*\n', text, re.M)
+    if not m:
+        h = re.search(r'^## ', text, re.M)
+        at = h.start() if h else len(text)
+        head = text[:at].rstrip('\n') + '\n\n'
+        text = head + '## Unreleased\n\n' + entry + '\n\n' + text[at:].lstrip('\n')
+    else:
+        rest = text[m.end():]
+        text = text[:m.end()] + '\n' + entry + '\n' + (rest[1:] if rest.startswith('\n') else rest)
+    f.write_text(text.rstrip('\n') + '\n', encoding='utf-8')
+    return True
+
+
 def record(a, c) -> int:
     """Tick (or block) the task, commit, push the branch. A plan outside the repo is published on its own,
     after the code commit; in a runner's slot its tick waits for the merge to land (`runner.land_tick`)."""
@@ -261,10 +363,10 @@ def record(a, c) -> int:
     again = not a.blocked and ticked(a.id, c)  # B172: `done` ran before; more work on top, or its mark is gone
     if a.artifact and not a.blocked and not again:
         journal_link(c, a.id, a.artifact)
-        if plan.concept(a.id) and (kept_copy := keep_page(c, a.id, getattr(a, 'page', None))):
+        if plan_concepts.concept(a.id) and (kept_copy := keep_page(c, a.id, getattr(a, 'page', None))):
             print(f'kept a copy of the page: {kept_copy}')
-        if plan.concept(a.id):
-            bid = plan.concept_done(a.id, a.artifact)
+        if plan_concepts.concept(a.id):
+            bid = plan_concepts.concept_done(a.id, a.artifact)
             print(f'{bid} filed to build it, blocked until a person approves an option '
                   f'(`plan approve {a.id} "option B: …"`)')
         else:
@@ -289,7 +391,10 @@ def record(a, c) -> int:
         print(f'{ready.item_id(a.id)} lists under Needs you once {a.id} lands: {a.ready}')
     if not a.blocked:  # F570: partial, not possible, a skipped check or leftover state asks the person
         from agent_runner import outcome
-        if said := outcome.on_done(c, a.id, a.message, getattr(a, 'result', None), getattr(a, 'leftover', None)):
+        o = outcome.from_flags(getattr(a, 'result', None), getattr(a, 'skipped_check', []), getattr(a, 'by', []),
+                               getattr(a, 'leftover', None), getattr(a, 'filed', None), getattr(a, 'next', None),
+                               getattr(a, 'did', None), getattr(a, 'reproduced', None))
+        if said := outcome.on_done(c, a.id, a.message, o):
             print(said)
 
     g = partial(git, cwd=cwd)

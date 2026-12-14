@@ -1,7 +1,22 @@
 """C44: the queue, the releases, Needs you and the shelved rows of a snapshot.
 
-Part of `ui_model`: `ui_model` runs this file in its own namespace (see its end), so these names are `ui_model`'s, and a
-test that sets `ui_model.X` reaches the code here. Not imported on its own."""
+A module of its own: what it needs of the other `ui_model` parts it reads as `U.name` (`ui_model` re-exports
+this one's names)."""
+
+from __future__ import annotations
+
+from agent_runner.ui_model_lazy import U
+
+from agent_runner import need_detail
+from agent_runner import plan as P
+from agent_runner import plan_concepts
+from agent_runner import plan_split
+from agent_runner import state as S
+import datetime as dt
+import json
+import re
+import time
+
 
 # --- the snapshot -------------------------------------------------------------------------------------------
 
@@ -85,7 +100,7 @@ def queue_rows(ls: list[str], st: dict | None = None, now: float | None = None) 
     from agent_runner import plan_wait, row_hold
     names, out = _kind_names(), []
     tasks = list(P.iter_tasks(ls))
-    titles = {tid: P.short_title(rest, 200) for _, _, tid, rest, _ in tasks}
+    titles = {tid: plan_concepts.short_title(rest, 200) for _, _, tid, rest, _ in tasks}
     names_of = {tid: after_name(rest) for _, _, tid, rest, _ in tasks}
     live = {tid for _, box, tid, _, _ in tasks if box in ' ~'}
     landed = {tid for _, box, tid, _, _ in tasks if box not in ' ~'} | done_ids()
@@ -139,6 +154,13 @@ def queue_rows(ls: list[str], st: dict | None = None, now: float | None = None) 
         for q in out:
             if q['state'] in ('ready', 'critical') and q['id'] in waits:
                 q['sched_wait'] = waits[q['id']]
+    if tried := {str(t) for t in (st or {}).get('tried') or ()}:  # F781: why a tried one stopped, and what next
+        from agent_runner import tried_why
+        rows = [q for q in out if q['id'] in tried and not q.get('under_way')
+                and not str(q['state']).startswith('running')]
+        info = tried_why.tried_rows([q['id'] for q in rows])
+        for q in rows:
+            q['tried'] = info[q['id']]
     return out
 
 
@@ -171,7 +193,7 @@ def under_way_rows(st: dict) -> dict[str, dict]:
     from agent_runner.sched import taken
     out = {q[0]: {'words': 'Waits to resume'} for q in S.queued().values()}
     by_hand = taken()
-    live = control_titles() if by_hand else {}
+    live = U.control_titles() if by_hand else {}
     for tid, d in by_hand.items():
         n = taken_by.chat(S.C, d, live)
         out[tid] = {'words': 'Taken by hand' if n is None else 'Taken by a chat that has ended'}
@@ -183,7 +205,7 @@ def under_way_rows(st: dict) -> dict[str, dict]:
 def chat_name(n: int, title: str) -> str:
     """B846: control session `n`'s name as the run page's Chats list says it (its chatName); `title`: `control_titles`'."""
     from agent_runner.control_settled import pid_sid
-    st = chat_row(n, pid_sid(S.C, n))
+    st = U.chat_row(n, pid_sid(S.C, n))
     title = st.get('title') or title
     return title if title and (st['renamed'] or title != 'control session') else f'Chat {n}'
 
@@ -230,9 +252,9 @@ def slot_of(st: dict, now: float) -> dict[str, str]:
 def after_name(rest: str, width: int = 40) -> str:
     """B115: a task as an `after` names it: its short title up to its first ': ' ('Release: bump the version…'
     -> 'Release'), cut at a word to about `width`."""
-    t = P.short_title(rest, 200)
+    t = plan_concepts.short_title(rest, 200)
     head = t.split(': ', 1)[0].strip()
-    return P.short_title(head or t, width)
+    return plan_concepts.short_title(head or t, width)
 
 
 def after_words(after: list[str], titles: dict[str, str], live: set[str], everything: bool = False,
@@ -292,7 +314,7 @@ def split_wait_words(ls: list[str], st: dict | None, now: float | None = None) -
     """B196: {task: 'waits to be split, starts in 4 min if it is not'}; not one running or taken by hand."""
     from agent_runner import sched
     try:
-        return P.split_waits(ls, now, {*sched.taken(), *((st or {}).get('running') or {}).values()})
+        return plan_split.split_waits(ls, now, {*sched.taken(), *((st or {}).get('running') or {}).values()})
     except Exception:  # noqa: BLE001 - costs the words, not the snapshot
         return {}
 
@@ -404,17 +426,17 @@ def new_release(argv: list[str], seen: str = '', confirm: bool = False) -> dict:
     (`seen`), so neither a second press nor a second Yes queues one more unasked. One at a time looks at the plan
     and adds to it, across the pages and TUIs (a file lock of its own: the `plan add` it runs takes the plan's)."""
     if not S.C:  # before `state.init`
-        return call(argv)
-    end = time.monotonic() + RELEASE_WAIT
-    while not (f := _plat().lock(S.C.notes('release.lock'))):
+        return U.call(argv)
+    end = time.monotonic() + U.RELEASE_WAIT
+    while not (f := U._plat().lock(S.C.notes('release.lock'))):
         if time.monotonic() >= end:
             return {'ok': False, 'code': 1, 'out': 'another release is being queued: look again', 'argv': argv}
         time.sleep(0.05)
     with f:
-        ask = release_ask(release_tasks(P.lines(S.C.todo), _state(S.run_up())))
+        ask = release_ask(release_tasks(P.lines(S.C.todo), U._state(S.run_up())))
         if ask and not (confirm is True and seen == ask['seen']):
             return {'ok': False, 'code': 3, 'out': ask['ask'], 'confirm': ask['ask'], 'seen': ask['seen'], 'argv': argv}
-        return call(argv)
+        return U.call(argv)
 
 
 def _no_tag(rest: str) -> str:
@@ -545,8 +567,8 @@ def pin_releases(queue: list[dict], rows: list[dict]) -> list[dict]:
             tasks = [q['id'] for q in queue if q['id'] not in by and q['state'] not in ('parked', 'blocked', 'held')]
             r['before'] = tasks[r['left']] if r['left'] < len(tasks) else ''
         if r.get('state') == 'auto':
-            r.update(menu=row_acts('queuemenu', r), grip=True)
-    queue = [dict(q, menu=row_acts('queuemenu', q), grip=grip_on(q)) for q in queue]
+            r.update(menu=U.row_acts('queuemenu', r), grip=True)
+    queue = [dict(q, menu=U.row_acts('queuemenu', q), grip=grip_on(q)) for q in queue]
     return [dict(q, release=by[q['id']]) if q['id'] in by else q for q in queue]
 
 
@@ -581,46 +603,52 @@ def needs_rows(waiting, now: dt.datetime) -> tuple[list[dict], list[dict]]:
         opts, what = need_detail.decide_options(tid, what, texts.get(tid, '')) if label == 'DECIDE' else ([], what)  # F181c
         if label == 'CONCEPT':
             url = '' if url.startswith('/concept/') else url  # F406e: no claude.ai page: `copy` is the page
-            concepts.append({'id': tid, 'concept': k, 'title': title, 'url': url, 'copy': concept_copy(k)})
-            concepts[-1]['lead'] = concept_chat_text(concepts[-1])  # B219a: the run page's first message opens with it
-            concepts[-1].update(concept_row_news(k, concepts[-1]['copy']))  # F197a: New / Updated
+            concepts.append({'id': tid, 'concept': k, 'title': title, 'url': url, 'copy': U.concept_copy(k)})
+            concepts[-1]['lead'] = U.concept_chat_text(concepts[-1])  # B219a: the run page's first message opens with it
+            concepts[-1].update(U.concept_row_news(k, concepts[-1]['copy']))  # F197a: New / Updated
         needs.append({'label': label, 'id': tid, 'concept': k, 'title': title, 'what': what, 'url': url,
-                      'ask': (ask := P.plain_ask(label, what, title)), 'ask_short': ask_short(ask),
+                      'ask': (ask := P.plain_ask(label, what, title)), 'ask_short': U.ask_short(ask),
                       'age': P.age(stamps.get(tid, ''), now),
                       'detail': need_detail.detail(label, tid, ask, title, texts.get(tid, ''))})  # F162
         if devs := _need_devices(texts.get(tid, '')):  # F408
             needs[-1]['devices'] = devs
         if label == 'DECIDE' and not url:
-            needs[-1].update(sheet_copy(tid))  # F411
+            needs[-1].update(U.sheet_copy(tid))  # F411
         if opts:
             needs[-1]['options'] = opts
         elif label == 'OUTCOME':  # B941: the outcome card's answers
             from agent_runner import outcome
-            needs[-1]['options'] = list(outcome.ANSWERS)
-        elif label == 'DECIDE' and (url or needs[-1].get('page')) and (easy := sheet_options(tid, texts.get(tid, ''))):  # F181b
+            needs[-1]['options'] = (outcome.card(S.C, outcome.task_of(tid)) or {}).get('options') or [outcome.CLOSE]  # F673
+        elif label == 'DECIDE' and (url or needs[-1].get('page')) and (easy := U.sheet_options(tid, texts.get(tid, ''))):  # F181b
             needs[-1].update(options=easy, picks={o['name']: o.pop('send') for o in easy})
         if label == 'PITCH':  # F98
             from agent_runner import pitch
-            xs = [{'id': x['id'], 'title': x['title']} for x in pitch.changes_of(tid, state='waiting')]
-            needs[-1].update(copy=concept_copy(tid), changes=xs, options=['Approve'] + [
+            xs = [{'id': x['id'], 'title': x['title'], 'key': x.get('key', '')}  # B1107: Approve sends the keys shown
+                  for x in pitch.changes_of(tid, state='waiting')]
+            needs[-1].update(copy=U.concept_copy(tid), changes=xs, options=['Approve'] + [
                 f'Not {w}: {how}' for w in ['this'] + ([x['id'] for x in xs] if len(xs) > 1 else [])
                 for how in ('reopen', 'drop')])
-        needs[-1]['answers'] = need_answers(needs[-1])  # C33: both pages draw these
-        if label == 'CONCEPT' and (os_ := concept_options(concepts[-1]['copy'])) and len(os_) == len(needs[-1]['answers']):
+        needs[-1]['answers'] = U.need_answers(needs[-1])  # C33: both pages draw these
+        frame = U.concept_frame(needs[-1])
+        if label == 'CONCEPT' and not concepts[-1]['copy'] and frame.startswith('concept/'):
+            concepts[-1]['copy'] = U.concept_copy(frame.split('/', 1)[1])  # B1040: the copy its url points at
+        if label == 'CONCEPT' and (os_ := U.concept_options(concepts[-1]['copy'])) and len(os_) == len(needs[-1]['answers']):
             needs[-1]['rows'] = [{'name': o['name'], 'line': o.get('line', ''), 'rec': o['rec']} for o in os_]  # F605
-        if frame := concept_frame(needs[-1]):
+        if frame:
             needs[-1]['frame'] = frame  # F463: its card shows the options page framed
+        from agent_runner.ui_model_concept import concept_page_link
+        needs[-1].update(concept_page_link(needs[-1]))  # B1062: no copy: its link, or the republish offer
     shown_ids = {c['concept'] or c['id'] for c in concepts} | {c['id'] for c in concepts}
     framed = {n['frame'].split('/', 1)[1] for n in needs if n['id'] in shown_ids and str(n.get('frame', '')).startswith('concept/')}
-    concepts += page_rows(shown_ids | framed,  # F582: a page framed in a concept's card is not a card again
+    concepts += U.page_rows(shown_ids | framed,  # F582: a page framed in a concept's card is not a card again
                           {n['id'] for n in needs})
     by_id = {n['id']: n for n in needs}
     for c in concepts:  # F197b1: one item shape in needs and concepts; the news on the Needs you item too
         need = by_id.get(c['id']) or (by_id.get(c.get('build', '')) if c.get('waits') else None)
         if need and 'news' in c:
             need.update(news=c['news'], news_words=c['news_words'])
-        c['item'] = concept_item(c, need)
-    name_chats(needs, concepts)  # F209c: Chat opens the open chat about it
+        c['item'] = U.concept_item(c, need)
+    U.name_chats(needs, concepts)  # F209c: Chat opens the open chat about it
     return needs, concepts
 
 
@@ -640,7 +668,7 @@ def page_rows(shown: set[str], waits: set[str]) -> list[dict]:
         tid = f.stem
         if tid in shown or tid not in tasks or tasks[tid][0] in 'x-':
             continue
-        out.append({'id': tid, 'concept': tid, 'title': P.short_title(tasks[tid][1], 200), 'url': '',
+        out.append({'id': tid, 'concept': tid, 'title': plan_concepts.short_title(tasks[tid][1], 200), 'url': '',
                     'copy': str(f), 'page': True, 'waits': tid in waits})
     done = done_lines()
     owner = concept_chat_pages(ls + [''] + done)  # B934: chat<id> -> the concept whose page it is
@@ -677,7 +705,7 @@ def history_rows(files: list, ls: list[str], done: list[str], shown: set[str]) -
             at = f.stat().st_mtime
         except OSError:
             continue
-        rows.append((at, {'id': f.stem, 'concept': f.stem, 'title': P.short_title(past[f.stem], 200), 'url': '',
+        rows.append((at, {'id': f.stem, 'concept': f.stem, 'title': plan_concepts.short_title(past[f.stem], 200), 'url': '',
                           'copy': str(f), 'page': True, 'waits': False, 'history': True}))
     return [r for _, r in sorted(rows, key=lambda x: -x[0])]
 
@@ -741,7 +769,7 @@ def approved_rows(ls: list[str], shown: set[str]) -> list[dict]:
         if box == '~' and P.WAIT_OK in ''.join(P._item_block(ls, i)):
             continue  # not approved yet: the concept row shows it
         parked = box == '~' or P._shelved(ls, i)
-        title = P.short_title(rest.lstrip('* ')[m.end():], 200)
+        title = plan_concepts.short_title(rest.lstrip('* ')[m.end():], 200)
         mark = f"approved: {'parked' if parked else 'building'} {bid}"
         out.append({'id': k, 'concept': k, 'title': f'{title} ({mark})', 'url': '', 'page': True, 'waits': False,
                     'build': bid, 'building': 'parked' if parked else 'building', 'approved': mark})
@@ -760,7 +788,7 @@ def shelved_rows(ls: list[str], waiting) -> list[dict]:
         if not P._shelved(ls, i):
             continue
         w = by.get(tid)
-        out.append({'id': tid, 'kind': task_kind(tid, names), 'title': P.short_title(w[5] if w else rest, 200),
+        out.append({'id': tid, 'kind': task_kind(tid, names), 'title': plan_concepts.short_title(w[5] if w else rest, 200),
                     'section': section, 'ask': P.plain_ask(w[0], w[3], w[5]) if w else '', 'state': 'shelved'})
     return out
 
@@ -784,4 +812,18 @@ def with_outcomes(rows: list[dict]) -> list[dict]:
     for r in rows:
         if r.get('id') and (w := outcome_words(r['id'])):
             r['outcome'] = w
+        if r.get('id'):  # F720: the Landed list's one-line result
+            from agent_runner import outcome
+            if d := outcome.landed_did(S.C, r['id']):
+                r['did'] = d
     return rows
+
+
+def stalled_why(queue: list[dict], st: dict | None, say: str) -> dict:
+    """B1136: why a run the pill calls Stalled starts nothing, when the scheduler's own tried set says it (see
+    retry_tried.stalled_why); {} for any other run."""
+    if say != 'Stalled':
+        return {}
+    from agent_runner import retry_tried
+    return retry_tried.stalled_why(queue, st)
+

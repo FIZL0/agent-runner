@@ -20,7 +20,7 @@ const WALK_STEPS=
  {"id": "needs", "title": "Needs you",
   "text": "What only you can decide or check waits here, and the rest of the run goes on.",
   "some": "An answer sends its task back to the queue.",
-  "pageOff": "You can answer it once the run is up.",
+  "pageOff": "You can answer it on the project's page with no run up; nothing starts until you press Start work.",
   "none": "Nothing does right now.",
   "keys": "It is Needs you [4]; Enter there opens one, with a key for each answer."},
  {"id": "land", "title": "A merge landing",
@@ -32,7 +32,7 @@ const WALK_STEPS=
  {"id": "chat", "title": "Talk to a control session",
   "text": "Write in your own words: ask how it goes, add a task, change one.",
   "page": "Each message here opens a chat with a control session, which knows the run and uses your own Claude usage.",
-  "pageOff": "The message box is on Home once the run is up.",
+  "pageOff": "The message box is on the project's page, with no run up too.",
   "keys": "c starts a chat with a control session, which knows the run and uses your own Claude usage. It lists in Sessions [2]."},
  {"id": "own", "title": "Your own project",
   "text": "That is how a run goes.",
@@ -101,4 +101,28 @@ function playHTML(p){
   const asks=p.needs.map(k=>`<div class="card need" data-playat="needs" data-k="playask:${k.id}"><div class="small">${k.id} asks you</div><div>${E_(k.q)}</div><div class="btns">${k.answers.map((a,i)=>`<button class="btn${i?'':' pri'}" data-playanswer="${E_(a)}">${E_(a)}</button>`).join('')}</div></div>`).join('');
   const end=p.over?`<div class="small" data-k="playend">That was a recording: no agent ran. Start run now starts a real run, on your own Claude usage.</div>`:'';
   return `<div class="card walkplay" data-k="play" data-playat="start"><div class="row"><div class="grow"><b>Example run</b> <span class="small">playback · no usage · ${mm(p.t)}</span></div><button class="btn" data-play="${p.over?'close':'stop'}">${p.over?'Close':'Stop'}</button></div>${rows}${asks}${end}</div>`;
+}
+/* F667: the mode a repo is for, asked once at its first setup (walk.py asks it in a terminal) and again when the
+   Behaviour tab's mode changes: what each mode is for, and the settings it recommends, each with a one-line why. Plain
+   JSON (walk.py reads it too). A key set by hand keeps its own value over these */
+const WALK_MODES=
+[
+ {"mode": "rapid", "name": "Rapid", "for": "prototyping",
+  "keys": [{"key": "run.review_min_lines", "value": 200, "why": "Small changes land without a review, so ideas move fast."},
+           {"key": "models.sizes", "value": {"simple": "sonnet"}, "why": "Simple tasks run on a cheaper, faster model."}]},
+ {"mode": "normal", "name": "Normal", "for": "everyday work",
+  "keys": []},
+ {"mode": "careful", "name": "Careful", "for": "tests before each finish",
+  "keys": []},
+ {"mode": "production", "name": "Production", "for": "shipped code",
+  "keys": [{"key": "run.approve", "value": true, "why": "You review changes by hand before any push."},
+           {"key": "run.review_min_lines", "value": 0, "why": "Every change gets a review, however small."},
+           {"key": "run.test_since", "value": "", "why": "Every merge runs the whole test gate, not just what changed."}]}
+]
+;
+/* the recommended settings of mode m: [{key, value, why, own}], own when the key is set by hand (it stays). hand: the
+   keys set by hand */
+function modeOffer(m,hand){
+  const x=WALK_MODES.find(o=>o.mode===m);if(!x)return [];
+  return x.keys.map(k=>({...k,own:(hand||[]).includes(k.key)}));
 }

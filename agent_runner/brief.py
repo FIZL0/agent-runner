@@ -7,17 +7,25 @@ import os
 import re
 from pathlib import Path
 
+from agent_runner import plan_brief
+from agent_runner import plan_concepts
+from agent_runner import plan_split
 from agent_runner import audit, pitch, plan as P, shared_tools
 from agent_runner.gitops import missing_remote
 from agent_runner.guide import GLOSSARY, OWN_FILES, SAFE_SHELL, SPLIT_FILES, VERIFY
-from agent_runner.state import C, default_branch, git, ROOT
+from agent_runner.guide_text import LOOKUP_NAMES  # F777
+from agent_runner.state import C, default_branch, git, log, ROOT
 
 # F643: checks get run, not skipped; and a task's Check is one this machine can run.
 RUN_CHECKS = ('Run the checks, do not skip them: before you write `check skipped`, build or use a way to run the check '
               'here: `{runner} shot <url-or-file> --width 390 [--dark]` takes a headless chromium screenshot of a page '
               '(the demo project, the live run page, a built file) at that width and reports sideways overflow (1280 '
-              'for a desk); or a test harness, a simulated sandbox, a local server. Skip only a check that needs what '
-              'this machine truly lacks (a login, a device, a person), and name that on the `check skipped:` line. '
+              'for a desk); or a test harness, a simulated sandbox, a local server. When a look cannot be checked with '
+              'the tools here, first add or install what checks it in the project (screenshot steps in its browser '
+              'tests, a missing test library, a fixture that opens the state), look at the pictures and record the '
+              'check in the journal. Skip only a check that needs what this machine truly lacks (a login, a device, a person), '
+              'or another OS, real hardware, and name that and what you tried on the `check skipped:` line: `done` '
+              'refuses a skipped check that blames a missing tool or a click without saying what was tried. '
               'When you file or plan a task (`plan add`, a goal, a concept\'s build), give it a Check the runner can '
               'run on this machine; one that needs a login, a device or a person only when the person said so.')
 
@@ -34,7 +42,9 @@ Rules: {rules}. {test} """ + GLOSSARY + """
 Finish with `{runner} done <ID> "<commit message>"`. It runs the test gate, ticks the task, commits and \
 pushes, and it refuses to tick when the gate fails. Run it, and any whole test suite, as a background command \
 and wait for it to end: beside the other slots a gate can outlast your own command time limit, and one cut \
-off there commits nothing. Run one at a time: start another only once the first has ended.
+off there commits nothing. Run one at a time: start another only once the first has ended. When the project \
+keeps a CHANGELOG.md, give `done` its line as `--changelog "Added/Changed/Fixed: ..."`: it writes the line under \
+Unreleased itself, so never read CHANGELOG.md.
 
 A command stopped for low memory ("the system is running low on memory ... start it again only when asked") is \
 never a reason to `ask` or to block, and never a decision for the person: this is their standing go-ahead to run it \
@@ -58,12 +68,14 @@ When the task's deliverable is itself for a person's eyes outside the code (a vi
 to `done`: the task still ticks, and once it lands the person answers it under Needs you; its pictures or video go in \
 the ask file named `ready-<ID>.json`. Not for a check's screenshots, nor beside a concept page or a `CONFIRM:`.
 
-Say honestly how the task ended: the `done` commit message has a line `result: fixed`, `result: partial`, \
-`result: not possible` or `result: check skipped: <the check>` (one per check you could not run; or `--result`). \
-Put a device or other state back as it was before `done`; what you leave behind goes on a `leftover:` line \
-(e.g. `leftover: phone keeps the experiment build`). Anything but fixed, and any leftover, asks the person under \
-Needs you with your journal's first lines (`partial` means work left undone, not 'not verified by hand': name \
-the follow-up you filed on a `filed:` line, or what is left on a `missing:` line), so write the journal's next idea as a `Next:` line. A release (V) task \
+Say honestly how the task ended, with `done`'s flags (lines in the commit message are not read): \
+`--result fixed|partial|not-possible`; for each check you could not run, `--skipped-check "<the check>" --by \
+person|device|runner` (who can run it: `person` or `device` go on one 'try these by hand' list, `runner` asks the \
+person why it was skipped); `--did "<one line of what was done>"`. Put a device or other state back as it was \
+before `done`; what you leave behind goes in `--leftover "<state>"` (e.g. `--leftover "phone keeps the experiment \
+build"`). Anything but fixed, and any leftover, asks the person under Needs you with your journal's first lines \
+(`partial` means work left undone, not 'not verified by hand': `done` refuses a partial without `--filed <the \
+follow-up ids you filed>` or `--next "<the next idea>"`); give the next idea as `--next` whenever you have one. A release (V) task \
 does not report the release workflow or `gh release view` as a skipped check: that runs after the merge, and the \
 runner checks it by itself.
 
@@ -76,6 +88,7 @@ the person a page (a concept's options, a report), run `{runner} publish-page <t
 shows it, and it prints the page's claude.ai URL.
 
 """ + VERIFY + """ What you do hand over, write in short steps (under "What you ask of a person").
+""" + LOOKUP_NAMES + """
 
 """ + RUN_CHECKS + """
 
@@ -153,7 +166,8 @@ PR_PROMPT = ('Before `done`, write `{path}` for the person who reviews the pull 
              '"why": why; "try": how to try it; "risk": what it might break. `done` refuses without all four, or without '
              'the `review: …` line that ends its message.')
 PITCH_PROMPT = ('Before `done`, write `{path}` for the person who approves the push: they use the product, and do not '
-                'review code. JSON, plain words, no code talk; `backticks` show as code. "what": what it changes for '
+                'review code. JSON, plain words, no code talk; `backticks` show as code. "title": a short name for the '
+                'change, 60 characters at most; "what": what it changes for '
                 'them; "why": why they would want it; "try": how to try it now (the page or command to open); "risk": '
                 'what it might break; and for a change to a screen "before" and "after": words, or the name of an '
                 'image you put beside that file. `done` refuses without the first four.')
@@ -176,16 +190,34 @@ def plan_at(cwd: Path) -> Path:
 
 def brief_for(tid: str, cwd: Path) -> str:
     try:
-        return '\n'.join(P.brief(tid, root=cwd, plan_dir=plan_at(cwd)))
+        return '\n'.join(plan_brief.brief(tid, root=cwd, plan_dir=plan_at(cwd)))
     except SystemExit as e:
         # B869: a worktree started on a base older than the task (a merge ahead, a task filed on main since) has no
         # line for it in its own plan; the main checkout's plan has, so the session still gets its brief.
         if not C.plan_external and Path(cwd).resolve() != Path(C.root).resolve():
             try:
-                return '\n'.join(P.brief(tid, root=cwd, plan_dir=C.plan_dir))
+                return '\n'.join(plan_brief.brief(tid, root=cwd, plan_dir=C.plan_dir))
             except SystemExit:
                 pass
-        return f'({C.command} plan brief {tid} produced nothing: {e})'
+        return f'({C.command} plan brief {tid} {NO_BRIEF}: {e})'
+
+
+NO_BRIEF = 'produced nothing'
+
+
+def brief_missing(prompt: str, tid: str, slot: int | None = None) -> bool:
+    """F701: True when a session's prompt carries no brief for `tid` (its plan line was not found anywhere); with a
+    `slot`, the run log says that slot does not start it."""
+    gone = f'plan brief {tid} {NO_BRIEF}' in prompt
+    if gone and slot is not None:
+        log(f'slot {slot}: {tid} not started: its brief came back empty (no plan line for it)')
+    return gone
+
+
+def _leftover_line(tid: str) -> str:
+    """F780: where an earlier session's uncommitted work was saved (leftover/<tid>), for the brief to start from."""
+    from agent_runner.leftover_retry import brief_line
+    return brief_line(tid)
 
 
 def prompt_for(tid: str, n: int, slots: int, cwd: Path, branch: str, model: str = '') -> str:
@@ -204,7 +236,8 @@ def prompt_for(tid: str, n: int, slots: int, cwd: Path, branch: str, model: str 
     """
     r = C.run
     loop = harness_session(model)
-    journal = os.path.relpath(C.journal, C.root).replace(os.sep, '/') if C.journal else ''
+    journal = (os.path.relpath(C.journal, C.root) if C.journal.is_relative_to(C.root) else str(C.journal)
+               ).replace(os.sep, '/') if C.journal else ''
 
     def journal_text(t: str) -> str:
         at = (f'{journal}/{t}/notes.md (if it exists, an earlier attempt wrote it: then '
@@ -226,8 +259,8 @@ def prompt_for(tid: str, n: int, slots: int, cwd: Path, branch: str, model: str 
         others=OTHERS if slots > 1 else '',
         earlier=(f'An earlier attempt that did not land is on wip/{tid} (or the newest wip/{tid}-N; `git log {branch}..wip/{tid}`, '
                  f'and the ledger line in {r["notes"]}/ledger.md says why). Read it before starting over.\n'
-                 if wip else ''),
-        rules=f'read {r["rules"]} first' if r['rules'] else 'the README, and AGENTS.md or CLAUDE.md if there is one',
+                 if wip else '') + _leftover_line(tid),
+        rules=rules_text(r['rules'], cwd),
         test=(f'Before its commit, `done` runs `{r["done_test"]}`, and it must pass.' +
               (f' The test gate, `{r["test"]}`, is for the merge.' if r['test'] else '')
               if r['done_test'] else f'The test gate is `{r["test"]}`. `done` runs it, and it must pass.' if r['test'] else
@@ -257,15 +290,17 @@ def prompt_for(tid: str, n: int, slots: int, cwd: Path, branch: str, model: str 
         policies.append(f'Include task ID `{tid}` at the start of the commit subject.')
     else:
         policies.append(f'Do not include task ID `{tid}` in the commit subject; task tracking is separate.')
-    if not P.concept(tid):  # F200a: a policy, so a project's own prompt template carries it too
+    if not plan_concepts.concept(tid):  # F200a: a policy, so a project's own prompt template carries it too
         policies.append(f'{OWN_FILES} {SPLIT_FILES}')
+        from agent_runner import outside_repo  # F782: an edit outside the repo is recorded in its setup doc
+        policies.append(outside_repo.brief_rule(C).strip())
     if pitch.on(C):  # F98
         policies.append(PITCH_PROMPT.format(path=C.notes('pitches', f'{tid}.json')) + DECISIONS)
-    elif not C.pr and not P.concept(tid):  # F634: the pitch file on every run, for the Landed card
+    elif not C.pr and not plan_concepts.concept(tid):  # F634: the pitch file on every run, for the Landed card
         policies.append(SUMMARY_PROMPT.format(path=C.notes('pitches', f'{tid}.json')))
     if C.pr:  # F419
         policies.append(PR_PROMPT.format(path=C.notes('pitches', f'{tid}.json')) + DECISIONS)
-    if P.concept(tid):
+    if plan_concepts.concept(tid):
         prompt = f'{prompt.rstrip()}\n\n' + CONCEPT_PROMPT.format(runner=C.command, tid=tid)
     elif audit.is_audit(tid, P.lines(plan_at(cwd) / 'TODO.md')):  # F417
         prompt = f'{prompt.rstrip()}\n\n' + audit.prompt(tid, branch, cwd)
@@ -276,17 +311,17 @@ def prompt_for(tid: str, n: int, slots: int, cwd: Path, branch: str, model: str 
         prompt = f'{prompt.rstrip()}\n\n' + BUG_PROMPT.format(runner=C.command, tid=tid)
     prompt = f'{prompt.rstrip()}\n\n' + ASKS_PROMPT.format(path=C.notes('asks', f'{tid}.json'), shots=C.notes('asks', tid),
                                                         env=C.notes('asks', f'{tid}.env'), cmd=C.command)  # F156, F175, F466c
-    if questionnaires_on() and not P.concept(tid):  # F18
+    if questionnaires_on() and not plan_concepts.concept(tid):  # F18
         prompt = f'{prompt.rstrip()}\n\n' + SHEET_PROMPT.format(
             runner=C.command, tid=tid, path=C.notes('sheets', f'{tid}.json'))
-    if review_on() and not P.concept(tid):  # a concept task changes no product code: nothing to review
+    if review_on() and not plan_concepts.concept(tid):  # a concept task changes no product code: nothing to review
         prompt = f'{prompt.rstrip()}\n\n' + review_prompt(tid, cwd, harness=loop)
     if 'docs' in subagents() and not loop:  # F101; F132: the harness loop has no subagents
         prompt = f'{prompt.rstrip()}\n\n' + DOCS_PROMPT.format(runner=C.command, tid=tid)
     prompt = f'{prompt.rstrip()}\n\n{READS_PROMPT}'  # F451
     if agent_tool() and not loop:
         prompt = f'{prompt} {SEARCH_PROMPT}'
-    if big := P.too_big(tid, C, plan_at(cwd) / 'TODO.md'):  # F177
+    if big := plan_split.too_big(tid, C, plan_at(cwd) / 'TODO.md'):  # F177
         prompt = f'{prompt.rstrip()}\n\n' + SPLIT_PROMPT.format(runner=C.command, tid=tid, why=big)
     if tools := shared_tools.brief(C.command, tid):  # F168
         prompt = f'{prompt.rstrip()}\n\n{tools}'
@@ -338,6 +373,24 @@ copy at .runner/concepts/{tid}.html, which the run page shows inline (a page pub
 publish-page records the run page's copy, and `done` takes that. It is refused without a published page, and it files the build task, blocked until the person approves an option."""
 
 
+RULES_INLINE = 4096  # F684: a rules file under this many bytes goes into the brief whole
+
+
+def rules_text(name: str, cwd: Path | str | None = None) -> str:
+    """F684: what the brief's `Rules:` says: a small rules file's own text (saves the session a read),
+    else a pointer to read it first."""
+    if not name:
+        return 'the README, and AGENTS.md or CLAUDE.md if there is one'
+    for base in (cwd, C.root):
+        f = Path(base) / name if base else None
+        if f and f.is_file():
+            if f.stat().st_size < RULES_INLINE:
+                text = f.read_text(encoding='utf-8', errors='replace').strip()
+                return f'{name} follows in full, so you need not read it:\n\n{text}\n\n(end of {name})'
+            break
+    return f'read {name} first'
+
+
 def bug_task(tid: str) -> bool:
     """F648: `tid` is a bug (B) task, which must show its bug before it fixes it."""
     return bool(re.match(r'B\d', tid or ''))
@@ -347,9 +400,20 @@ BUG_PROMPT = """\
 {tid} is a bug task: reproduce first. Before you change any code, show the bug on the main branch's code: a test \
 that fails on it, or a before capture (a screenshot, a log, a command's output) of what the person reported. Then \
 fix it and show the same check passing, or an after capture, so the pair proves the fix. A cause you guessed and \
-fixed is not the bug fixed. If you cannot reproduce the bug, say so: put a line `reproduced: no` in the commit \
-message you pass to `{runner} done` and write it in your journal; the code still lands, but the task goes to \
-Needs you for the person to try the fix instead of closing as done."""
+fixed is not the bug fixed. Which check counts: (1) an obvious code fix (a wrong line you can point to, nothing the \
+person saw to recreate): fix it with a test, and pass `--reproduced obvious`; (2) anything the person saw (a page, a \
+device, timing, a report that it is still broken): first a check that fails on the main branch the way they saw it, \
+on the target they named (their device, browser, width), written in your journal; then the fix and the same check \
+passing, and `--reproduced yes`. A test that also passes on the old code proves nothing. (3) a bug on a device you \
+cannot run here: pass `--reproduced no` with `--skipped-check "<what to try and see>" --by device`; it stays under \
+Needs you until the person says it is gone, and their 'still broken' brings it back. If no check fails the way they \
+saw it, block and ask rather than guess. A report that repeats a ticked task (still, again, did not fix) names that \
+task and says in your journal why its check missed the bug. `{runner} done` refuses a bug task with no \
+`--reproduced`, a `--reproduced yes` whose journal has no line showing the check failing on main (before the \
+fix), and a `--reproduced obvious` whose journal does not say why it is obvious. If you cannot reproduce the bug \
+and nothing but the person's device shows it, `--reproduced no` needs that `--skipped-check ... --by device`; \
+otherwise you couldn't reproduce it: block with `--blocked "DECIDE: Couldn't reproduce ...; what am I missing?"` \
+rather than tick a guess."""
 
 
 RESEARCH_PROMPT = """\
@@ -362,12 +426,22 @@ in the commit message you pass to `done`, above its last line: the merge finds t
 does not ask them again. If its note says a person answered `Queue them as their own task` (or `follow-up`), file \
 the earlier attempt's code (on wip/{tid}) as its own task with `{runner} plan add` and commit only the findings; \
 if it says `Ship them` (or `merge anyway`, or a plain yes), they accepted that code: bring it over from wip/{tid} \
-with the findings."""
+with the findings.
+
+F783: how a research task ends. Most research only finds out how something works or should be built: file its \
+follow-up tasks yourself and land quietly, with no page and nothing under Needs you. When the result needs a \
+person's taste or priorities (an audit with many possible fixes, a choice between directions), end on one \
+findings page: a single HTML file with pictures, each finding beside its reference and the proposed fix. File \
+the fix tasks with `--pri later` (parked until the person picks), publish the page with `{runner} publish-page`, \
+and finish with `done --ready "<what to pick>" --ready-link <the page's URL>`, so it is listed under Needs you. \
+When you cannot publish, keep the page at `journal/{tid}/findings.html` and pass that path as `--ready-link`: the \
+control session publishes it when the task lands. Never a new kind for this: K covers options a person approves \
+before anything is built."""
 
 
 def research_task(tid: str) -> bool:
     """F36: `tid` is research by the run's own kinds (`[plan] kinds`, else plan.KINDS)."""
-    return P.research(tid, C.raw['plan'].get('kinds') or P.KINDS)
+    return plan_concepts.research(tid, C.raw['plan'].get('kinds') or P.KINDS)
 
 
 def findings_globs() -> list[str]:
@@ -435,9 +509,9 @@ if the extra is worth keeping, file it as a follow-up (`{runner} plan add <KIND>
 --files … --pri normal`), and file the same way anything broken outside this task's files or already broken \
 before it. Skip the review when the diff is under {min_lines} changed lines (`git diff --shortstat \
 {base}...HEAD`, insertions plus deletions) and the task has no long-form brief (plan/tasks/{tid}.md); {long}. \
-The commit message passed to `done` ends with exactly one line: `review: nothing`, `review: fixed <what>`, \
-`review: filed <IDs>` (with what was fixed too, if any: `review: fixed <what>; filed <IDs>`) or `review: \
-skipped (small)`."""
+Say how it ended with `done`'s flag: `--review nothing`, `--review "fixed:<what>"`, `--review filed:<IDs>` \
+(with what was fixed too, if any: `--review "fixed:<what>;filed:<IDs>"`) or `--review skipped` (small); `done` \
+refuses without it."""
 
 
 ONCE_REVIEW = """\
@@ -589,7 +663,7 @@ def concept_at(cwd: Path | None) -> bool:
         head = (git('rev-parse', '--abbrev-ref', 'HEAD', cwd=cwd).stdout or '').strip()
     except Exception:
         return False
-    return head.startswith('task/') and P.concept(head[5:])
+    return head.startswith('task/') and plan_concepts.concept(head[5:])
 
 
 def combined_brief(tid: str, mates: list[tuple], cwd: Path) -> str:

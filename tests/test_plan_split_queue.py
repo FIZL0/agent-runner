@@ -13,7 +13,8 @@ from pathlib import Path
 
 from _check import RUN, check, eq, git, has, report
 
-from agent_runner import guide, plan as P, runner as R, sched, ui_model as U  # noqa: E402
+from agent_runner import guide, plan as P, sched, ui_model as U  # noqa: E402
+from agent_runner import state as state_m
 
 SPLIT = '(split into F427a, F427b, F427c, F427d)'
 PARENT = f'- [ ] **F427** (follow-up, later) Self-unblocking checks {SPLIT} | files: until.py'
@@ -71,7 +72,7 @@ def test_guide() -> None:
         git(root, 'add', '-A')
         git(root, 'commit', '-qm', 'start')
         env = {**os.environ, 'AGENT_RUNNER_REPO': str(root)}
-        R.init(root)
+        state_m.init(root)
 
         def plan(*args: str) -> None:
             r = subprocess.run([sys.executable, str(RUN), 'plan', *args], cwd=root, env=env, capture_output=True,
@@ -79,14 +80,14 @@ def test_guide() -> None:
             eq(r.returncode, 0, f'plan {args[0]}: {r.stderr.strip()}')
 
         def of(tid: str) -> str:
-            return rows(P.lines(R.C.todo))[tid]['state']
+            return rows(P.lines(state_m.C.todo))[tid]['state']
 
         plan('add', 'F', 'Checks (split into parts)', '--files', 'a.js', '--pri', 'later')
         eq(of('F1'), 'parked', 'parked until a part is filed')
         plan('add', 'F1', 'the first', '--files', 'a.js', '--pri', 'normal')
         eq(of('F1'), 'split', 'a part is queued')
         plan('edit', 'F1', '--pri', 'normal')
-        eq({tid: s for s, _, tid, _, _ in P.iter_tasks(P.lines(R.C.todo))}, {'F1a': 'Follow-ups', 'F1': 'Follow-ups'},
+        eq({tid: s for s, _, tid, _, _ in P.iter_tasks(P.lines(state_m.C.todo))}, {'F1a': 'Follow-ups', 'F1': 'Follow-ups'},
            'both stand in Follow-ups')
         git(root, 'add', '-A')
         git(root, 'commit', '-qm', 'plan', '--allow-empty')  # B1007: .runner/ is ignored now, so maybe nothing to commit

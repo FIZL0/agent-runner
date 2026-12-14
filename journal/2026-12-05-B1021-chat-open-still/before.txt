@@ -1,0 +1,27 @@
+  ok   Chromium runs the page (390px)
+  ok   to its end (390px)
+  ok   the task card came (390px)
+    390 [{'t': 0, 'y': None, 'dk': 548, 'fd': '', 'card': False}, {'t': 160, 'y': 536, 'dk': 548, 'fd': '153px', 'card': False}, {'t': 800, 'y': 342, 'dk': 354, 'fd': '347px', 'card': True}]
+  ok   the chat's words show (390px)
+  FAIL the chat's last line stays where it first showed (390px)
+         [{'t': 0, 'y': None, 'dk': 548, 'fd': '', 'card': False}, {'t': 160, 'y': 536, 'dk': 548, 'fd': '153px', 'card': False}, {'t': 800, 'y': 342, 'dk': 354, 'fd': '347px', 'card': True}]
+  FAIL the dock under the words is whole when they first show: no part comes later (390px)
+         [{'t': 0, 'y': None, 'dk': 548, 'fd': '', 'card': False}, {'t': 160, 'y': 536, 'dk': 548, 'fd': '153px', 'card': False}, {'t': 800, 'y': 342, 'dk': 354, 'fd': '347px', 'card': True}]
+  ok   Chromium runs the page (1280px)
+  ok   to its end (1280px)
+  ok   the task card came (1280px)
+    1280 [{'t': 0, 'y': None, 'dk': 604, 'fd': '', 'card': False}, {'t': 160, 'y': 745, 'dk': 604, 'fd': '', 'card': False}, {'t': 256, 'y': 592, 'dk': 604, 'fd': '153px', 'card': False}, {'t': 800, 'y': 592, 'dk': 410, 'fd': '153px', 'card': True}]
+  ok   the chat's words show (1280px)
+  FAIL the chat's last line stays where it first showed (1280px)
+         [{'t': 0, 'y': None, 'dk': 604, 'fd': '', 'card': False}, {'t': 160, 'y': 745, 'dk': 604, 'fd': '', 'card': False}, {'t': 256, 'y': 592, 'dk': 604, 'fd': '153px', 'card': False}, {'t': 800, 'y': 592, 'dk': 410, 'fd': '153px', 'card': True}]
+  FAIL the dock under the words is whole when they first show: no part comes later (1280px)
+         [{'t': 0, 'y': None, 'dk': 604, 'fd': '', 'card': False}, {'t': 160, 'y': 745, 'dk': 604, 'fd': '', 'card': False}, {'t': 256, 'y': 592, 'dk': 604, 'fd': '153px', 'card': False}, {'t': 800, 'y': 592, 'dk': 410, 'fd': '153px', 'card': True}]
+  ok   the real ~/.claude.json gained no trust entry from this suite
+  ok   B874: no test committed to the real checkout
+  ok   C26: nothing called tmux
+
+4 FAILED:
+  - the chat's last line stays where it first showed (390px)
+  - the dock under the words is whole when they first show: no part comes later (390px)
+  - the chat's last line stays where it first showed (1280px)
+  - the dock under the words is whole when they first show: no part comes later (1280px)

@@ -65,7 +65,7 @@ def browser() -> None:
     try:
         for name, want in (('raw', 0), ('static', 1), ('drawn', 1)):
             hits.clear()
-            with tempfile.TemporaryDirectory() as tmp:
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
                 subprocess.run([chrome, '--headless', '--no-sandbox', '--disable-gpu', f'--user-data-dir={tmp}/chrome',
                                 '--virtual-time-budget=3000', '--dump-dom', f'{base}/{name}'],
                                capture_output=True, text=True, timeout=120)

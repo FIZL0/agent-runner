@@ -13,6 +13,7 @@ from unittest import mock
 from _check import check, eq, report
 from agent_runner import control_settled, pitch, sent_responses as R  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from _ui_model import in_tmp, TODO, NOW, fake_run, ran_by  # noqa: E402
 
 PLAN = TODO.replace('- [ ] **B2** Fix the merge retry | files: b.py | after: F1',
@@ -28,7 +29,7 @@ def plan(tmp: Path) -> Path:
 
 
 def sends(out: list, ok: bool = True):
-    return mock.patch.object(U, 'SEND', [lambda t: (out.append(t), {'ok': ok, 'code': 0 if ok else 1, 'out': 'no room', 'argv': []})[1]])
+    return mock.patch.object(UA, 'SEND', [lambda t: (out.append(t), {'ok': ok, 'code': 0 if ok else 1, 'out': 'no room', 'argv': []})[1]])
 
 
 def said() -> list:
@@ -106,7 +107,7 @@ def test_give(tmp: Path) -> None:
     (asks / 'D3.json').write_text(json.dumps({'summary': 'Give the token', 'inputs': [
         {'key': 'name', 'label': 'Name'}, {'key': 'tok', 'label': 'Token', 'kind': 'secret', 'env': 'MY_TOKEN'}]}), encoding='utf-8')
     vals = {'name': 'shop', 'tok': 's3cr3t'}
-    with mock.patch.object(U, 'RUN', [lambda argv: (1, 'no')]):
+    with mock.patch.object(UA, 'RUN', [lambda argv: (1, 'no')]):
         U.need_give('D3', vals, secure=True)
     U.need_give('D3', vals)
     eq(said(), [], 'a failed or refused one leaves none')
@@ -123,7 +124,7 @@ def test_not_kept(tmp: Path) -> None:
     """A failed answer and one whose words went to a chat leave none; a record that fails leaves the answer as it is."""
     plan(tmp)
     sent: list = []
-    with mock.patch.object(U, 'RUN', [lambda argv: (1, 'no')]):
+    with mock.patch.object(UA, 'RUN', [lambda argv: (1, 'no')]):
         check(not U.answer('B2', 'Yes', True)['ok'], 'failed')
     with ran_by([]), sends(sent):
         U.answer('B2', 'looks odd')
@@ -169,7 +170,7 @@ def test_chat(tmp: Path) -> None:
                  'Settle or change nothing unless my words'):
         check(part in msg, f'it says {part!r}', msg)
     eq([x['item'] for x in R.recent()], ['D3'], 'its response went')
-    with mock.patch.object(U, 'RUN', [lambda argv: (1, 'no room')]):
+    with mock.patch.object(UA, 'RUN', [lambda argv: (1, 'no room')]):
         check(not U.response_chat(rid['D3'], 'hm')['ok'], 'a chat that does not start')
     eq([x['id'] for x in R.recent()], [rid['D3']], 'leaves the response')
 
@@ -200,7 +201,7 @@ def test_note_chat(tmp: Path) -> None:
         for note in ('', '  '):
             U.answer('B2', 'Yes', True, note)
         eq((sent, said()), ([], [('B2', 'Yes', '')] * 2), 'no note: no chat, kept as ever')
-    with mock.patch.object(U, 'RUN', [lambda argv: (1, 'no')]), sends(sent):
+    with mock.patch.object(UA, 'RUN', [lambda argv: (1, 'no')]), sends(sent):
         check(not U.answer('B2', 'Yes', True, 'on wifi')['ok'], 'an answer that failed')
     eq((sent, len(said())), ([], 2), 'starts none')
     for f in R.folder().iterdir():
@@ -223,7 +224,7 @@ def test_note_chat_fails(tmp: Path) -> None:
         raise OSError('no python')
 
     for send, why in ((lambda t: {'ok': False, 'code': 1, 'out': 'no room\nmore', 'argv': []}, 'no room'), (broken, 'no python')):
-        with ran_by([], closed), mock.patch.object(U, 'SEND', [send]):
+        with ran_by([], closed), mock.patch.object(UA, 'SEND', [send]):
             r = U.answer('B2', 'Yes', True, 'on wifi')
         eq((r['ok'], r['gone'], said()), (True, 'B2', [('B2', 'Yes', 'on wifi')]), f'{why}: answered, and kept')
         check(r['said'].startswith(f'B2 ticked. The chat with your note did not start ({why})'), 'the toast says so', r)
@@ -234,7 +235,7 @@ def test_note_chat_fails(tmp: Path) -> None:
         go.wait(60)
         return {'ok': False, 'code': 1, 'out': 'too late', 'argv': []}
 
-    with ran_by([], closed), mock.patch.object(U, 'SEND', [slow]), mock.patch.object(U, 'NOTE_CHAT_WAIT', 0.01), \
+    with ran_by([], closed), mock.patch.object(UA, 'SEND', [slow]), mock.patch.object(U, 'NOTE_CHAT_WAIT', 0.01), \
             mock.patch.object(U.S, 'log', lambda *a: logged.set()):
         r = U.answer('B2', 'Yes', True, 'on wifi')
         eq((r['ok'], r['said'], said()), (True, 'B2 ticked. A chat with your note is starting', [('B2', 'Yes', 'on wifi')]), 'a slow one is not waited for')

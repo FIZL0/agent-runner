@@ -1,8 +1,8 @@
 """F98: approve to push (`[run] approve`). Tasks merge and pass the gate here as ever, but nothing reaches the push
 remote until a person approves it.
 
-Each task that lands is a change in <notes>/pitches.json (`landed`). Changes that touch the same component wait in
-one pitch (`groups`); a group opens as a pitch once it has been quiet for `[run] approve_wait` minutes or holds
+Each task that lands is a change in <notes>/pitches.json (`landed`). Parts of one task and tasks chained with
+`after:` wait in one pitch, one entry per task (`groups`, F733); a group opens as a pitch once it has been quiet for `[run] approve_wait` minutes or holds
 `[run] approve_batch` tasks (`open_due`). A pitch is a page for the person (`page_html`), an item under Needs you
 (`rows`) and an event `since` shows. Approve pushes the shared branch up to the pitch's last
 merge, in merge order (`approve`, `target`); Not this marks changes to be undone (`refuse`), which the run does
@@ -26,6 +26,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+from agent_runner import plan_concepts
 from agent_runner import plan as P, plat
 from agent_runner import state as S
 from agent_runner.gitops import drop_if_merged, missing_remote, push_sha
@@ -103,6 +104,8 @@ def part_problem(tid: str, c=None) -> str:
     """Why `tid`'s part of the pitch is not ready; '' when it is."""
     d = part(tid, c)
     gone = [k for k in PARTS if not str(d.get(k) or '').strip()]
+    if not gone and len(str(d.get('title') or '').strip()) > TITLE_MAX:  # F734
+        return f'{part_file(tid, c)}: its "title" is over {TITLE_MAX} characters'
     return f'{part_file(tid, c)} needs {", ".join(gone)}' if gone else ''
 
 
@@ -148,7 +151,7 @@ def landing(tids: list[str], base: str, merged: str) -> None:
         files = S.git('diff', '--name-only', '--no-renames', before, after).stdout.split('\n') if before else []
         line = _line_of(tid, base)
         new.append({'key': f'{tid}@{merged[:12]}', 'id': tid, 'at': time.time(), 'base': base, 'merged': merged,
-                    'title': P.title_of(line) if line else tid, 'before': before, 'after': after,
+                    'title': plan_concepts.title_of(line) if line else tid, 'before': before, 'after': after,
                     'files': [f for f in files if f and not (plan and f.startswith(plan))],
                     'waits': P.fields(line).get('after', []) if line else [], 'say': part(tid),
                     'subject': S.git('log', '-1', '--format=%s', after).stdout.strip() if after else '',
@@ -192,35 +195,44 @@ def waiting_line() -> str:
 
 # --- grouping ------------------------------------------------------------------------------------------------
 
-def _related(a: dict, b: dict, shared: set[str]) -> bool:
-    """Do two changes touch the same component: one follows the other, or they share a file, a module (its tests
-    count as it) or a directory that is not everybody's."""
-    if a['id'] == b['id'] or a['id'] in b['waits'] or b['id'] in a['waits']:
-        return True
-    fa, fb = ({f for f in x['files'] if f not in shared} for x in (a, b))
-    tests = lambda fs: {m[1] or m[2] for f in fs if (m := re.fullmatch(r'test_(.+)|(.+)_test', Path(f).stem))}
-    code = lambda fs: {Path(f).stem for f in fs}
-    where = lambda fs: {d for f in fs if (d := str(Path(f).parent).replace('\\', '/')).split('/')[0] not in COMMON_DIRS}
-    return bool(fa & fb or tests(fa) & code(fb) or code(fa) & tests(fb) or where(fa) & where(fb))
+def task_root(tid: str) -> str:
+    """F733: the task a part belongs to: F729a and F729b are parts of F729."""
+    return re.sub(r'(?<=\d)[a-z]+$', '', tid)
+
+
+def _related(a: dict, b: dict, shared=()) -> bool:
+    """F733: one Review entry per task: two changes go together when they are parts of one task, or one is chained
+    to the other with `after:` (like a stacked PR). Shared files no longer group them."""
+    ra, rb = task_root(a['id']), task_root(b['id'])
+    return (ra == rb or a['id'] in b.get('waits', ()) or b['id'] in a.get('waits', ())
+            or ra in {task_root(w) for w in b.get('waits', ())} or rb in {task_root(w) for w in a.get('waits', ())})
 
 
 def groups(changes: list[dict], shared=()) -> list[list[dict]]:
-    """`changes` in their components, each in merge order."""
+    """`changes` in their entries, each in merge order."""
     out: list[list[dict]] = []
     for x in changes:
-        mine = [g for g in out if any(_related(x, y, set(shared)) for y in g)]
+        mine = [g for g in out if any(_related(x, y) for y in g)]
         out = [g for g in out if g not in mine] + [[y for g in mine for y in g] + [x]]
     at = {id(x): i for i, x in enumerate(changes)}
     return [sorted(g, key=lambda x: at[id(x)]) for g in out]
 
 
 def open_due(now: float | None = None) -> list[dict]:
-    """Open a pitch for each group that has been quiet for `approve_wait` minutes or holds `approve_batch` tasks."""
+    """Open a pitch for each group that has been quiet for `approve_wait` minutes or holds `approve_batch` tasks.
+    F733: a change that belongs with an entry still open joins it, so the entry grows when another part lands."""
     now = time.time() if now is None else now
     opened = []
     with edit() as d:
         loose = [x for x in d['changes'] if x['state'] == 'waiting' and not x['pitch']]
-        for g in groups(loose, S.C.run['shared_files']):
+        live = [x for x in d['changes'] if x['state'] == 'waiting' and x['pitch']]
+        for x in list(loose):
+            y = next((y for y in live if _related(x, y)), None)
+            if y:
+                x['pitch'] = y['pitch']
+                live.append(x)
+                loose.remove(x)
+        for g in groups(loose):
             full = len({x['id'] for x in g}) >= max(1, S.C.run['approve_batch'])
             if not full and now - max(x['at'] for x in g) < S.C.run['approve_wait'] * 60:
                 continue
@@ -246,11 +258,12 @@ def changes_of(pid: str, d: dict | None = None, state: str = '') -> list[dict]:
 
 def ask_of(pid: str, d: dict) -> str:
     xs = changes_of(pid, d, 'waiting')
-    said = f'Approve {len(xs)} change{"s" * (len(xs) != 1)} to push: ' + '; '.join(x['title'][:80] for x in xs)
+    said = f'Approve {len(xs)} change{"s" * (len(xs) != 1)} to push: ' + '; '.join(short_title(x) for x in xs)
     held = [p for p in dict.fromkeys(x['pitch'] for x in d['changes'] if x['state'] == 'approved')
             if any(b['pitch'] == pid for b in target(d, p)[1])]
     if held:
-        said += f' ({", ".join(held)} is approved and waits for this one)'
+        names = [short_title(changes_of(p, d, 'approved')[0]) for p in held]  # F734: titles, not pitch ids
+        said += f' ({", ".join(names)} {"is" if len(names) == 1 else "are"} approved and wait{"s" * (len(names) == 1)} for this one)'
     return said + ''.join(f'. {x["id"]} could not be undone: {x["err"]}' for x in xs if x['err'])
 
 
@@ -261,7 +274,7 @@ def rows(c=None) -> list[tuple]:
     try:
         d = read(c)
         return [(LABEL, p['id'], '', ask_of(p['id'], d), p['url'],
-                 '; '.join(x['title'] for x in changes_of(p['id'], d, 'waiting')), False,
+                 '; '.join(short_title(x) for x in changes_of(p['id'], d, 'waiting')), False,
                  dt.datetime.fromtimestamp(p['at']).strftime('%Y-%m-%d %H:%M')) for p in open_pitches(d)]
     except (OSError, ValueError, KeyError):
         return []
@@ -271,6 +284,28 @@ def rows(c=None) -> list[tuple]:
 
 def _rich(s) -> str:
     return re.sub(r'`([^`]+)`', r'<code>\1</code>', html.escape(str(s or '').strip())).replace('\n', '<br>')
+
+
+TITLE_MAX = 60  # F734: the short title an agent writes in its part ('title'), and the most of it shown
+
+
+def short_title(x: dict) -> str:
+    """F734: a change's short title: the one its agent wrote in its part, else its task's title; at most 60 chars."""
+    t = ' '.join(str((x.get('say') or {}).get('title') or x.get('title') or x.get('id') or '').split())
+    return t if len(t) <= TITLE_MAX else t[:TITLE_MAX - 1].rstrip() + '…'
+
+
+def _answers(pid: str, x: dict, cmd: str) -> str:
+    """F733f: an entry's own answers, as commands (the page is a copy, with no buttons). F733e: Approve names the
+    change by its key, so it covers only the change this page showed."""
+    c = html.escape(cmd)
+    k, t = html.escape(x['key']), html.escape(x['id'])
+    return ('<section><h3>Answer it</h3><ul>'
+            f'<li>Approve: <code>{c} pitch approve {pid} {k}</code></li>'
+            f'<li>Not this: <code>{c} pitch no {pid} {t}</code></li>'
+            f'<li>Ask about it: <code>{c} pitch ask {pid} {t} "your question"</code></li>'
+            f'<li>Ask for a better way: <code>{c} pitch better {pid} {t} --why "what you want instead"</code></li>'
+            '</ul></section>')
 
 
 def _shown(v, word: str) -> str:
@@ -299,7 +334,8 @@ body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,sa
 .wrap{max-width:680px;margin:0 auto;padding-block:20px 60px;padding-left:max(16px,env(safe-area-inset-left,0px));
 padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:18px}
 h1{font-size:1.35rem;margin:0}h2{font-size:1.1rem;margin:0}p{margin:0}.m{color:var(--muted)}
-article{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:10px;min-width:0}
+article{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:10px;min-width:0;
+grid-template-columns:minmax(0,1fr)}
 h3{font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 2px;font-weight:600}
 code{font-family:ui-monospace,monospace;font-size:.85em;overflow-wrap:anywhere}
 .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px}
@@ -330,6 +366,7 @@ def page_html(pid: str, d: dict, project: str = '') -> str:
     from agent_runner import review as R  # review imports brief, which imports this
     cards, files = [], []
     xs = changes_of(pid, d)
+    cmd = getattr(S.C, 'command', '') or 'agent-runner'
     for x in xs:
         say = x.get('say') or {}
         what = say.get('what') or x.get('subject') or x['title']
@@ -337,20 +374,26 @@ def page_html(pid: str, d: dict, project: str = '') -> str:
             ('What changes for you', what), ('Why you would want it', say.get('why')),
             ('Try it now', say.get('try')), ('What it might break', say.get('risk'))) if v)
         pair = _shown(say.get('before'), 'Before') + _shown(say.get('after'), 'After')
-        cards.append(f'<article><h2>{_rich(x["title"])}</h2><p class="m">{html.escape(x["id"])}</p>{body}'
+        where = held_after(d, x) or {'waiting': 'waits for your answer', 'approved': 'approved',
+                                     'pushed': 'pushed', 'undoing': 'being undone', 'undone': 'undone'}.get(x['state'], '')
+        cards.append(f'<article><h2>{_rich(short_title(x))}</h2><p class="m">{html.escape(x["id"])} · {where}</p>{body}'
                      + (f'<div class="pair">{pair}</div>' if pair else '')
-                     + R.diff_html(x) + R.asked_html(x['key'])  # F444: the Review page
-                     + (R.answers_html(pid, x['id']) if x['state'] == 'waiting' else '') + '</article>')
+                     + R.files_diff_html(x) + R.asked_html(x['key'])  # F734: one fold per file  # F444: the Review page
+                     + (_answers(pid, x, cmd) if x['state'] == 'waiting' else '') + '</article>')
         files.append(f'<p>{html.escape(x["id"])}</p><ul>'
                      + ''.join(f'<li><code>{html.escape(f)}</code></li>' for f in x['files']) + '</ul>')
     if also := also_going(pid, d):
         files.append('<h3>Also goes out with them</h3><ul>' + ''.join(f'<li>{html.escape(l)}</li>' for l in also)
                      + '</ul>')
     n = len(xs)
-    return (f'<title>{html.escape(project)} {pid}</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n'
+    wait = [x for x in xs if x['state'] == 'waiting']
+    every = (f'<article><h3>Approve all</h3><p><code>{html.escape(cmd)} pitch approve {pid} '
+             + ' '.join(html.escape(x['key']) for x in wait) + '</code></p></article>') if wait else ''
+    return (f'<title>{html.escape(project)} review: {html.escape(short_title(xs[0]) if xs else "")}</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n'
             f'{STYLE}{R.REVIEW_STYLE}<div class="wrap"><div><h1>{n} change{"s" * (n != 1)} ready to push</h1>'
             f'<p class="m">They are merged and tested here, and not pushed. Approve them, or say Not this to all or '
-            f'one of them, under Needs you. Read each one\'s diff, ask about it, or ask for a better way.</p></div>' + ''.join(cards)
+            f'one of them, under Needs you. Read each one\'s diff, ask about it, or ask for a better way. They go up '
+            f'in merge order.</p></div>' + every + ''.join(cards)
             + '<article><h3>Files changed</h3>' + ''.join(files) + '</article></div>\n')
 
 
@@ -496,11 +539,26 @@ def push_approved() -> list[str]:
     return out
 
 
-def approve(pid: str) -> tuple[int, str]:
-    """The person's yes to pitch `pid`: pushed up to its last merge, or held until the earlier ones are approved."""
+def held_after(d: dict, x: dict) -> str:
+    """F733f: an approved change held behind an older one nobody answered: 'approved, goes up after <title>'; ''
+    when nothing older holds it. Pushes go in merge order."""
+    if x['state'] != 'approved':
+        return ''
+    older = next((y for y in d['changes'] if y is not x and y['state'] in ('waiting', 'undoing', 'landing')
+                  and y['merged'] != x['merged'] and _anc(y['merged'], x['merged'])), None)
+    return f'approved, goes up after {short_title(older)}' if older else ''
+
+
+def approve(pid: str, only: list[str] | None = None) -> tuple[int, str]:
+    """The person's yes to pitch `pid`: pushed up to its last merge, or held until the earlier ones are approved.
+    F733f: `only`, the task ids or change keys of the entries approved (default: all of it, Approve all). F733e: a
+    key names the change the page showed, so a change that joined the pitch after the page was drawn stays waiting."""
     settle()
     with edit() as d:
         xs = changes_of(pid, d, 'waiting')
+        if only:
+            want = set(only)
+            xs = [x for x in xs if x['key'] in want or x['id'] in want]
         if not xs:
             return 1, f'{pid}: nothing in it waits for an answer'
         for x in xs:
@@ -511,8 +569,9 @@ def approve(pid: str) -> tuple[int, str]:
         return 0, f'{pid} approved. ' + '; '.join(said)
     to, left = target(d, pid)
     if left:
+        held = ''.join(f' {x["id"]}: {h}.' for x in changes_of(pid, d, 'approved') if (h := held_after(d, x)))
         return 0, (f'{pid} is approved, and not pushed yet: it goes out in merge order, and {_blockers(left, pid)} '
-                   f'landed before it or with it. Approve that too, and both are pushed.')
+                   f'landed before it or with it. Approve that too, and both are pushed.{held}')
     return 1, f'{pid} is approved, and not pushed: {"; ".join(said)}. The run tries again.'
 
 
@@ -592,7 +651,8 @@ def cmd_pitch(argv: list[str]) -> int:
     ap.add_argument('what', nargs='?', choices=('list', 'approve', 'no', 'ask', 'better'), default='list')
     ap.add_argument('pitch', nargs='?', help='the pitch (pitch1)')
     ap.add_argument('ids', nargs='*', metavar='ID', help='no: only these changes of it (default: all), reopened; '
-                    'ask: the change, then your question; better: the change')
+                    'ask: the change, then your question; better: the change; approve: only these changes (task ids '
+                    'or the keys the page shows; default: all)')
     ap.add_argument('--reopen', default='', metavar='ID,ID', help='no: undo these and put their tasks back')
     ap.add_argument('--drop', default='', metavar='ID,ID', help='no: undo these and drop their tasks (all: every one)')
     ap.add_argument('--why', default='', help='no: what is wrong with it, noted on the tasks')
@@ -613,7 +673,7 @@ def cmd_pitch(argv: list[str]) -> int:
     if not PITCH_ID.fullmatch(a.pitch or ''):
         ap.error(f'{a.what} needs a pitch, as `pitch` lists them (pitch1)')
     if a.what == 'approve':
-        rc, said = approve(a.pitch)
+        rc, said = approve(a.pitch, a.ids)
     elif a.what == 'ask':
         return review_answer(a.pitch, a.ids)
     else:

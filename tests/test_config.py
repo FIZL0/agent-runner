@@ -16,10 +16,12 @@ from unittest import mock
 from _check import check, eq, git, report
 
 from agent_runner import config as CF  # noqa: E402
+from agent_runner import config_settings as CFS
 from agent_runner import plan as P  # noqa: E402
 from agent_runner import plansync  # noqa: E402
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 
 TOML = '# ours\n[run]\ntest = "true"\nweekly_max = 90   # a cap\nslots = 2\n\n# the end\n[git]\nland_edited = "wait"\n'
 
@@ -65,7 +67,7 @@ def test_one_key(tmp: Path) -> None:
     (repo / 'mine.py').write_text('x\n')
     (repo / '.gitignore').write_text('.runner/\nrunner.local.toml\n# staged\n')
     git(repo, 'add', '.gitignore')
-    with mock.patch.object(U, 'RUN', [lambda argv: (1, f'ran {argv}')]):
+    with mock.patch.object(UA, 'RUN', [lambda argv: (1, f'ran {argv}')]):
         r = save()
     check(r['ok'] and 'not pushed' not in r['out'], 'saved and pushed', r)
     eq((repo / 'runner.toml').read_text(encoding='utf-8'), TOML.replace('= 90', '= 80'), 'that key only, its comment kept')
@@ -176,7 +178,7 @@ def test_push_fails(tmp: Path) -> None:
     with mock.patch.object(P, '_push', side_effect=OSError('boom')):
         r = save(value=70)
     check(r['ok'] and 'not pushed' in r['out'] and 'boom' in r['out'], 'a push that breaks too', r)
-    with mock.patch.dict('os.environ', AGENT_RUNNER_CONFIG=str(tmp / 'none.toml')), mock.patch.object(CF, 'setting_check', lambda *a: ''):
+    with mock.patch.dict('os.environ', AGENT_RUNNER_CONFIG=str(tmp / 'none.toml')), mock.patch.object(CFS, 'setting_check', lambda *a: ''):
         r = save(value=60)
     check(not r['ok'] and 'does not exist' in r['out'], 'a settings file that is gone', r)
     eq((U._SETTING_QUEUE, S.LANDING.locked()), ([], False), 'leaves nothing behind')
@@ -187,7 +189,7 @@ def test_device_over_it(tmp: Path) -> None:
     repo = project(tmp)
     (repo / 'runner.local.toml').write_text('[run]\nslots = 5\n', encoding='utf-8')
     ran: list = []
-    with mock.patch.object(U, 'RUN', [lambda argv: (ran.append(argv), (0, ''))[1]]), mock.patch.object(S, 'run_up', lambda: True):
+    with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, ''))[1]]), mock.patch.object(S, 'run_up', lambda: True):
         r = save(key='slots', value=3)
         check(r['ok'] and 'This device keeps its own (5)' in r['out'], 'said', r)
         eq(ran, [], 'the run keeps its count')
@@ -250,7 +252,7 @@ def test_trusted_networks(tmp: Path) -> None:
     import time
     from agent_runner import trust
     trust._names['omarchy-desktop.beetal-ling.ts.net'] = (time.monotonic(), ['100.101.1.2'])
-    eq(CF.setting_problem('ui', 'trusted_networks', ['omarchy-desktop.beetal-ling.ts.net', 'all']), '',
+    eq(CFS.setting_problem('ui', 'trusted_networks', ['omarchy-desktop.beetal-ling.ts.net', 'all']), '',
        'the Settings page saves a host name and all')
     trust._names.clear()
 
@@ -259,7 +261,7 @@ def test_releases_f193(tmp: Path) -> None:
     from agent_runner import setting_words as W
     repo = project(tmp)
     eq(CF.Config(repo).run['releases'], True, 'on by default')
-    eq((CF.setting_type('run', 'releases'), W.name('run', 'releases')), ('switch', 'Manage releases'), 'a switch')
+    eq((CFS.setting_type('run', 'releases'), W.name('run', 'releases')), ('switch', 'Manage releases'), 'a switch')
     eq(W.order('run', 'releases') + 1, W.order('run', 'auto_release'), 'right above Release by itself')
     (repo / 'runner.toml').write_text('[run]\nreleases = "no"\n')
     try:
@@ -356,9 +358,9 @@ def test_global_provider_f443(tmp: Path) -> None:
         except SystemExit as e:
             check(said in str(e), f'{bad!r} is refused', e)
     (repo / 'runner.local.toml').write_text('', encoding='utf-8')
-    eq(CF.setting_check(repo, 'models', 'provider', 'gemini'), '', 'the page saves a provider')
-    check('must be one of' in CF.setting_check(repo, 'models', 'provider', 'nope'), 'not one it does not know')
-    eq(CF.setting_type('models', 'provider'), 'text', 'a pick of named providers, a custom one typed in the file')
+    eq(CFS.setting_check(repo, 'models', 'provider', 'gemini'), '', 'the page saves a provider')
+    check('must be one of' in CFS.setting_check(repo, 'models', 'provider', 'nope'), 'not one it does not know')
+    eq(CFS.setting_type('models', 'provider'), 'text', 'a pick of named providers, a custom one typed in the file')
 
 
 def test_sizes_f470(tmp: Path) -> None:
@@ -374,7 +376,7 @@ def test_sizes_f470(tmp: Path) -> None:
     eq((c.task_model('F9', 'haiku', 'simple'), c.task_model('F9', '', 'simple'), c.task_model('F9', '', 'complex'),
         c.task_model('Q9', '', 'complex'), c.task_model('F9')),
        ('haiku', 'sonnet', 'opus', 'haiku', 'opus'), 'own model > size > kind > code; complex keeps its kind')
-    eq(CF.setting_check(repo, 'models', 'sizes', {'simple': 'haiku'}), '', 'the Settings page saves it')
+    eq(CFS.setting_check(repo, 'models', 'sizes', {'simple': 'haiku'}), '', 'the Settings page saves it')
     (repo / 'runner.local.toml').write_text('[models]\nsizes = { tiny = "sonnet" }\n', encoding='utf-8')
     try:
         CF.Config(repo)
@@ -474,6 +476,21 @@ def test_journal_default_f644(tmp: Path) -> None:
     eq(CF.Config(repo).journal, None, 'journal = "" turns it off')
 
 
+def test_journal_in_external_plan_t97(tmp: Path) -> None:
+    """T97: with an external plan a relative journal is the plan clone's and ~ is expanded; the brief prints it there."""
+    repo = project(tmp)
+    clone = tmp / 'clone'
+    (repo / 'runner.local.toml').write_text(f'[plan]\nrepo = "{(tmp / "plan.git").as_posix()}"\ndir = "{clone.as_posix()}"\njournal = "journal"\n',
+                                           encoding='utf-8')
+    c = CF.Config(repo)
+    eq(c.journal, clone / 'journal', 'relative to the plan clone')
+    (repo / 'journal').mkdir()
+    eq(CF.Config(repo).journal, repo / 'journal', 'a journal only the code repo has stays there')
+    (repo / 'runner.local.toml').write_text(f'[plan]\nrepo = "{(tmp / "plan.git").as_posix()}"\ndir = "{clone.as_posix()}"\njournal = "~/j"\n',
+                                           encoding='utf-8')
+    eq(CF.Config(repo).journal, Path('~/j').expanduser(), '~ expanded')
+
+
 def test_kept_git_answers_f653(tmp: Path) -> None:
     """F653: the top folder and main checkout are kept on disk, so a new run asks git nothing for them."""
     repo = project(tmp)
@@ -494,6 +511,55 @@ def test_kept_git_answers_f653(tmp: Path) -> None:
     CF.clear_git_cache()
 
 
+def test_modes_f665(tmp: Path) -> None:
+    """F665: [run] mode is a preset over other keys, and a key set by hand wins."""
+    repo = project(tmp)
+    loc = repo / 'runner.local.toml'
+
+    def mode(text: str) -> CF.Config:
+        loc.write_text(text, encoding='utf-8')
+        return CF.Config(repo)
+    c = mode('[run]\ntest_since = "x {base}"\n')
+    eq((c.run['mode'], c.run['review_min_lines'], c.run['test_since'], c.run['approve'], c.sizes),
+       ('normal', 50, 'x {base}', False, {}), 'F754 normal is the default')
+    c = mode('[run]\ntest = "make test"\n')
+    eq((c.run['mode'], c.run['done_test'], c.run['test'], c.run['test_since'], c.run['review_min_lines'], c.sizes),
+       ('normal', 'true', 'make test', '', 50, {}), 'F754 normal: done runs no tests, every merge runs the whole test')
+    c = mode('[run]\nmode = "careful"\ntest = "make test"\naffected_tests = "t {files}"\n')
+    eq((c.run['mode'], c.run['done_test'], c.run['affected_tests'], c.run['review_min_lines'], c.run['approve']),
+       ('careful', '', 't {files}', 50, False), 'F754 careful set by hand stays careful: done runs the task\'s tests')
+    c = mode('[run]\nmode = "rapid"\ntest_since = "x {base}"\n')
+    eq((c.run['done_test'], c.run['test_since'], c.run['review_min_lines'], c.sizes),
+       ('true', 'x {base}', 200, {'simple': 'sonnet'}), 'F754 rapid: as normal, a merge runs test_since')
+    c = mode('[run]\nmode = "production"\naffected_tests = "t {files}"\ntest_since = ""\n')
+    eq((c.run['done_test'], c.run['test_since'], c.run['review_min_lines'], c.run['approve']),
+       ('', '', 0, True), 'F754 production: as careful, every change reviewed, test_since off, approve on')
+    c = mode('[run]\nmode = "rapid"\n')
+    eq((c.run['review_min_lines'], c.sizes, c.run['approve']), (200, {'simple': 'sonnet'}, False), 'rapid')
+    c = mode('[run]\nmode = "production"\ntest_since = "x {base}"\n')
+    eq((c.run['review_min_lines'], c.run['test_since'], c.run['approve']), (0, 'x {base}', True),
+       'production; test_since set by hand wins')
+    c = mode('[run]\nmode = "production"\n')
+    eq(c.run['test_since'], '', 'production: test_since off')
+    c = mode('[run]\nmode = "rapid"\nreview_min_lines = 10\n[models]\nsizes = { simple = "haiku" }\n')
+    eq((c.run['review_min_lines'], c.sizes), (10, {'simple': 'haiku'}), 'keys set by hand win')
+    c = mode('[run]\nmode = "production"\napprove = false\n')
+    eq((c.run['approve'], c.run['review_min_lines']), (False, 0), 'production: approve set by hand wins')
+    c = mode('[run]\nmode = "rapid"\n[models]\nsizes = { complex = "opus" }\n')
+    eq(c.sizes, {'simple': 'sonnet', 'complex': 'opus'}, 'rapid fills in only the size not set')
+    c = mode('[run]\nmode = "rapid"\ntest = "make test"\n')
+    eq((c.run['done_test'], c.run['test']), ('true', 'make test'), 'F743 rapid: done runs no tests; the merge gate stays')
+    c = mode('[run]\nmode = "rapid"\ndone_test = "make quick"\n')
+    eq(c.run['done_test'], 'make quick', 'F743 rapid: done_test set by hand wins')
+    c = mode('[run]\nmode = "rapid"\naffected_tests = "t {files}"\n')
+    eq((c.run['done_test'], c.run['affected_tests']), ('', 't {files}'), 'F743 rapid: affected_tests set by hand wins')
+    c = mode('[run]\nmode = "careful"\n')
+    eq(c.run['done_test'], '', 'F743 careful: done runs the gate')
+    c = mode('[run]\nmode = "fast"\n')
+    eq(c.run['mode'], 'normal', 'an unknown (or pre-0.32 old) mode is ignored')
+    check(any('[run] mode' in w for w in c.warnings), 'and the run log says so', c.warnings)
+
+
 def in_tmp(f):
     def go():
         print(f.__name__)
@@ -506,5 +572,5 @@ if __name__ == '__main__':
     raise SystemExit(report([in_tmp(f) for f in (test_one_key, test_line_ends, test_waits_for_a_merge, test_refused, test_push_fails,
                                                  test_device_over_it, test_other_files, test_external_plan, test_trusted_networks,
                                                  test_releases_f193, test_wrong_agent_b764b, test_global_provider_f443, test_sizes_f470,
-                                                 test_two_projects_f545, test_device_file_f574, test_journal_default_f644,
-                                                 test_kept_git_answers_f653)]))
+                                                 test_two_projects_f545, test_device_file_f574, test_journal_default_f644, test_journal_in_external_plan_t97,
+                                                 test_kept_git_answers_f653, test_modes_f665)]))

@@ -17,7 +17,7 @@ from types import SimpleNamespace
 from _check import check, eq, report
 
 from agent_runner import loop, state as S, stop_now  # noqa: E402
-from agent_runner import runner as R  # noqa: E402
+from agent_runner import state as state_m  # noqa: E402
 
 
 def state() -> dict:
@@ -39,7 +39,7 @@ def until(test, limit: float = 1.0) -> float | None:
 def test_keys() -> None:
   with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     subprocess.run(['git', 'init', '-q', d], check=True)
-    R.init(d)
+    state_m.init(d)
     S.C.notes('x').parent.mkdir(parents=True, exist_ok=True)
     run = SimpleNamespace(running={}, held_merges=[])
     stop_now.ON_KEYS[:] = [lambda: (loop.take_keys(), loop.write_state(dict(run.running), []), loop.WAKE.set())]

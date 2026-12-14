@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 import sys
 
+from agent_runner import plan_concepts
 from agent_runner import asks, plan
 
 
@@ -27,11 +28,48 @@ def until_refusal(a, c) -> str | None:
     return None
 
 
+def outcome_refusal(a, c=None) -> str | None:
+    """F674: why `done` refuses its outcome flags (--result, --skipped-check/--by, --filed/--next, --reproduced)."""
+    from agent_runner import outcome
+    known = None
+    if c is not None and getattr(a, 'filed', None):
+        try:
+            known = set(plan_concepts.titles(c.done, c.todo, width=200))
+        except (OSError, SystemExit, AttributeError):
+            known = None
+    why = outcome.refusal(a.id, getattr(a, 'result', None), getattr(a, 'skipped_check', None) or [],
+                          getattr(a, 'by', None) or [], getattr(a, 'filed', None), getattr(a, 'next', None),
+                          getattr(a, 'reproduced', None), _prog(), known, bool(getattr(a, 'blocked', None)))
+    if why or getattr(a, 'blocked', None):
+        return why
+    if why := _evidence_refusal(a, c):  # F784
+        return why
+    tools = {}
+    try:  # F747: a by-hand check a configured shared tool can run is the agent's to run
+        from agent_runner import state as S
+        tools = S.C.run.get('tools') or {}
+    except Exception:  # noqa: BLE001 - no config: no tools to check against
+        tools = {}
+    return outcome.tool_refusal(getattr(a, 'skipped_check', None) or [], getattr(a, 'by', None) or [], tools, _prog())
+
+
+def _kept(tid: str) -> bool:
+    """B1062: whether concept `tid`'s page has a kept copy (<notes>/concepts/<tid>.html); True when no run is known."""
+    from agent_runner import state as S
+    try:
+        return S.C.notes('concepts', f'{tid}.html').is_file()
+    except Exception:  # noqa: BLE001 - no config: nothing to check against
+        return True
+
+
 def artifact_refusal(a) -> str | None:
     """Why `done` refuses these arguments, or None: a concept task finishes only with the page it published."""
     if a.artifact and not re.match(r'https?://\S+$', a.artifact) and a.artifact != f'/concept/{a.id}':  # F406e: local page
         return f'{_prog()}: --artifact takes the page\'s URL (https://…), not {a.artifact!r}'
-    if plan.concept(a.id) and not a.artifact and not a.blocked:
+    if a.artifact == f'/concept/{a.id}' and not a.blocked and not _kept(a.id):  # B1062: a local page with no copy shows nothing
+        return (f'{_prog()}: --artifact /concept/{a.id} needs the page kept: publish it with `{_prog()} publish-page '
+                f'<the page>` first, or give its https URL. Nothing ticked.')
+    if plan_concepts.concept(a.id) and not a.artifact and not a.blocked:
         return (f'{_prog()}: {a.id} is a concept task: it builds nothing, it publishes a page of options. Publish it '
                 f'(the Artifact tool), then\n    {_prog()} {a.id} "<msg>" --artifact <its url>\nNothing ticked.')
     return None
@@ -49,10 +87,62 @@ def concept_link_refusal(tid: str, why: str | None, c) -> str | None:
             text += '\n' + f.read_text(encoding='utf-8')
     except OSError:
         pass
-    bad = sorted({i for i in re.findall(r'/concepts?/([A-Za-z]+\d+[a-z]*)', text) if not plan.concept(i)})
+    bad = sorted({i for i in re.findall(r'/concepts?/([A-Za-z]+\d+[a-z]*)', text) if not plan_concepts.concept(i)})
     if not bad:
         return None
     return (f'{_prog()}: the CONFIRM names /concept/{bad[0]}, but no concept is filed for {", ".join(bad)}: the person '
             f'has no such page to open. Put what they watch or look at in the ask file\'s "shots" (pictures, or .mp4 '
             f'and .webm videos under {asks.ask_file(tid, c).with_suffix("")}/, 50 MB each), or give a link they can '
             f'open. Nothing blocked.')
+
+
+REVIEW_FORMS = 'nothing|skipped|fixed:<what>|filed:<IDs>|fixed:<what>;filed:<IDs>'
+
+
+def review_line(value: str | None) -> str | None:
+    """F675: the `review: …` line `done --review VALUE` writes at the end of the commit message, or None when
+    VALUE is not one of REVIEW_FORMS."""
+    v = (value or '').strip()
+    if v == 'nothing':
+        return 'review: nothing'
+    if v == 'skipped':
+        return 'review: skipped (small)'
+    m = re.fullmatch(r'(?:fixed:\s*(?P<fx>[^;]*[^;\s])\s*)?(?:;?\s*filed:\s*(?P<fl>[A-Za-z]+\d+[a-z]*(?:\s*,\s*[A-Za-z]+\d+[a-z]*)*))?', v)
+    if not v or not m or v.startswith(';') or not (m['fx'] or m['fl']) or (m['fx'] and m['fl'] and ';' not in v):
+        return None
+    parts = ([f'fixed {m["fx"]}'] if m['fx'] else []) + ([f'filed {m["fl"]}'] if m['fl'] else [])
+    return 'review: ' + '; '.join(parts)
+
+
+def review_needed(a) -> bool:
+    """F675: a task that ticks owes its review outcome when the spec review is on, unless it is a concept."""
+    from agent_runner import brief
+    return not a.blocked and brief.review_on() and not plan_concepts.concept(a.id)
+
+
+def review_refusal(a, needed: bool | None = None) -> str | None:
+    """F675: why `done` refuses its `--review` (missing where the spec review is owed, or malformed), or None."""
+    val = getattr(a, 'review', None)
+    if val is None:
+        if not (review_needed(a) if needed is None else needed):
+            return None
+        return (f'{_prog()}: say how the spec review ended: add --review {REVIEW_FORMS}, e.g.\n'
+                f'    {_prog()} {a.id} "<msg>" --review nothing\nNothing ticked.')
+    if review_line(val) is None:
+        return (f'{_prog()}: --review {val!r} is not one of {REVIEW_FORMS}, e.g. --review "fixed:the empty case" '
+                f'or --review filed:B12,F13. Nothing ticked.')
+    return None
+
+
+def _evidence_refusal(a, c=None) -> str | None:
+    """F784: a bug task's --reproduced is backed by its journal, and an unreproduced one leaves a check by hand."""
+    from agent_runner import bug_evidence
+    journal = None
+    try:
+        if c is not None and c.journal:
+            from agent_runner.done_writeup import journal_entry
+            journal = journal_entry(c, a.id) or None  # no entry written (or not notes.md): nothing to read
+    except Exception:  # noqa: BLE001 - no config: no journal to read
+        journal = None
+    return bug_evidence.refusal(a.id, getattr(a, 'reproduced', None), getattr(a, 'by', None) or [], journal, _prog(),
+                                bool(getattr(a, 'blocked', None)))

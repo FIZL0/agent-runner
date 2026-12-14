@@ -36,11 +36,13 @@ def test_tap_in_artifact_sandbox_approves_once():
         print('  (no Chromium here: the tap check is skipped)')
         return
     from _web import fake_repo
-    from agent_runner import plan as P, state as S, ui_model as U, web as W
+    from agent_runner import plan_concepts
+    from agent_runner import plan as P, state as S, ui_model as U, ui_model_actions as UA, web as W
+    from _webpatch import WP
     with tempfile.TemporaryDirectory() as d, \
             mock.patch.dict(os.environ, {'AGENT_RUNNER_HOME_CONFIG': str(Path(d) / 'no-home')}):
         fake_repo(Path(d))
-        cid, build = P.concept_shown('tabs or a drawer', 'https://claude.ai/artifact/k1', ['a.py'],
+        cid, build = plan_concepts.concept_shown('tabs or a drawer', 'https://claude.ai/artifact/k1', ['a.py'],
                                      todo=S.C.todo, done=S.C.done)
         copy = S.C.notes('concepts', f'{cid}.html')
         copy.parent.mkdir(parents=True, exist_ok=True)
@@ -50,7 +52,7 @@ def test_tap_in_artifact_sandbox_approves_once():
 
         def real_run(argv):
             approves.append(argv)
-            P.approve(argv[2], argv[3], todo=S.C.todo)
+            plan_concepts.approve(argv[2], argv[3], todo=S.C.todo)
             return 0, 'approved'
 
         class Run(BaseHTTPRequestHandler):  # the run page: only /pick
@@ -92,13 +94,13 @@ def test_tap_in_artifact_sandbox_approves_once():
             threading.Thread(target=s.serve_forever, daemon=True).start()
         try:
             port = run_srv.server_address[1]
-            with mock.patch.object(W, 'https_base', lambda https=None: f'http://127.0.0.1:{port}'):
+            with WP(W, 'https_base', lambda https=None: f'http://127.0.0.1:{port}'):
                 link = W.pick_links(cid, ['A', 'B'])[1]
             art = f'http://127.0.0.2:{art_srv.server_address[1]}'
             pages['/artifact'] = ARTIFACT.format(link=link)
             pages['/claude'] = FRAME.format(sandbox=CLAUDE, src=f'{art}/artifact')
             pages['/closed'] = FRAME.format(sandbox='allow-scripts', src=f'{art}/artifact')
-            with mock.patch.object(U, 'RUN', [real_run]):
+            with mock.patch.object(UA, 'RUN', [real_run]):
                 for name, want in (('closed', []), ('claude', [200, 409])):
                     answers.clear()
                     with tempfile.TemporaryDirectory() as tmp:

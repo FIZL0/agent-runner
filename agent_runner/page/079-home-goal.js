@@ -36,7 +36,7 @@ document.addEventListener("click",e=>goalClick(e));
 async function goalClick(e){
   const b=e.target.closest('[data-goal]');if(!b||GL.busy)return;
   const how=b.dataset.goal;
-  if(how==='open'){GL.open=b.closest('.secadd')?'work':S.view==='goals'&&!S.thread?'tab':'home';S.f.goaltext=GL.text;render(true);const t=document.querySelector('[data-goaltext]');if(t)t.focus();return}
+  if(how==='open'){GL.open=b.closest('.secadd,.workadds')?'work':S.view==='goals'&&!S.thread?'tab':'home';S.f.goaltext=GL.text;render(true);const t=document.querySelector('[data-goaltext]');if(t)t.focus();return}
   if(how==='close'){GL.open=false;render(true);return}
   if(how==='chat'){goalChat(b.dataset.gid);return}  // F629
   if(how==='sure'){S.sure='goal:'+b.dataset.gid;render(true);return}
@@ -126,4 +126,12 @@ async function watcherClick(e){
     WA.acting=null;if(j&&j.ok)toast(j.out||'Done');
     watcherLoad();render(true);
   }
+}
+/* F690: Work's side panel: Goals, then Watchers, each shown only when it has rows; at the top right of Work on wide
+   screens, at the top (after the run bar) on a phone's single column */
+function workSideHTML(){
+  const gs=goalRows(), ws=watcherRows();
+  const g=gs.length?`<div class="sec" id="workside-goals">Goals · ${gs.length}<span class="ln"></span></div>${card(gs.map(goalRow).join(''),'','data-k="goals"')}`:'';
+  const w=ws.length?`<div class="sec" id="workside-watchers">Watchers · ${ws.length}<span class="ln"></span></div>${card(ws.map(watcherRow).join(''),'','data-k="watchers"')}`:'';
+  return g||w?`<aside class="workside" aria-label="Goals and watchers">${g}${w}</aside>`:'';
 }

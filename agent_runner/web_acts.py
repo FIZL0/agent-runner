@@ -1,7 +1,17 @@
 """C45: the run page's web.py, ActsOnce (an action sent twice runs once) and Talk's words.
 
-Part of `web`: `web` runs this file in its own namespace (see its PARTS), so these names are `web`'s, and a test that sets
-`web.X` reaches the code here. Not imported on its own."""
+A module of its own; `web` re-exports its names."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import threading
+from pathlib import Path
+
+from agent_runner import ui_model as U
+
 
 WEB_REFUSED = {'keys'}  # C24: actions the web does not take (typing into a pane went with the built-in view)
 

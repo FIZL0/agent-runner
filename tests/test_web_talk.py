@@ -26,6 +26,7 @@ from _trust import asked, trusted_checks
 from agent_runner import config as CF  # noqa: E402
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
+from agent_runner import ui_model_actions as UA  # noqa: E402
 from agent_runner import web as W  # noqa: E402
 from test_web_live import SCROLL_DRIVER  # noqa: E402
 from _web import TODO, fake_repo, get, post, LOGIC_DRIVER, logic_js, in_tmp  # noqa: E402
@@ -38,8 +39,8 @@ def test_talk_f93(tmp: Path) -> None:
     from agent_runner import control as CT
     fake_repo(tmp)
     page = W.page_html().decode()
-    check('const nav=NAV;' in page.split('function side(){', 1)[1].split('\nfunction ', 1)[0],
-          'the sidebar draws its views from NAV')
+    check('navOf(NAV_TOP)' in page.split('function side(){', 1)[1].split('\nfunction ', 1)[0],
+          'the sidebar draws its views from NAV (F669: by NAV_TOP and NAV_FOOT)')
     check("act('talk',{text:msg,to})" in page and 'data-mic' in page and 'webkitSpeechRecognition' in page
           and 'speechSynthesis.speak' in page, 'the Talk view: a mic, Web Speech, the talk action, read aloud')
     ask = CT.talk_ask('what is going on?')
@@ -54,7 +55,7 @@ def test_talk_f93(tmp: Path) -> None:
     url = f'http://127.0.0.1:{srv.server_address[1]}/act?t={token}'
     calls, typed = [], []
     try:
-        with mock.patch.object(U, 'RUN', [lambda argv: (calls.append(argv), (0, 'control 7 is up in a hidden terminal'))[1]]):
+        with mock.patch.object(UA, 'RUN', [lambda argv: (calls.append(argv), (0, 'control 7 is up in a hidden terminal'))[1]]):
             code, out = post(url, {'name': 'talk', 'args': {'text': ' what is going on? ', 'to': ''}})
             eq((code, out.get('ok'), out.get('session')), (200, True, 'c7'), 'the first Talk send opens c7')
             eq(calls, [['control', '--new', '--ask', ask, '--no-feed']], 'with the spoken-reply instruction as its first message')
@@ -100,7 +101,8 @@ def test_talk_f93(tmp: Path) -> None:
         r = subprocess.run(['node', '-e', 'process.stdout.write(JSON.stringify(require(process.argv[1]).NAV))',
                             str(Path(d) / 'logic.js')], capture_output=True, text=True, timeout=60)
     nav = json.loads(r.stdout or '[]')
-    eq([k for k, _ in nav][:2], ['talk', 'home'], 'Talk is the top view in the sidebar, above Home')
+    eq([k for k, _ in nav][:4], ['home', 'needs', 'review', 'status'], 'F689: Home is the top view in the sidebar, then Needs you, then Review (F733d), then Running now')
+    check(['talk', 'Talk'] in nav, 'F669: Talk is still a view (its row stands in Chats)')
 
 
 LISTEN_DRIVER = r"""
