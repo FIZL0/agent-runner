@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: T110 checked the merge queue on the live run page (T110)
 - Fixed: T129 checked the merge queue on the live run page (T129)
 - Changed: the merge queue rows moved to ui_model_mqueue.py (C107)
 - Fixed: a merge's first conflict starts the task again fresh on main instead of counting toward asking a person (B1126)
