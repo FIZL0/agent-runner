@@ -22,7 +22,7 @@ def test_stale_todo_keeps_other_task():
 def stale_run(tmp: Path):
     import test_runner as TR
     from _check import git, run
-    R = TR.R
+    R = TR.m_state
     repo = TR.make_repo(tmp)
     R.init(repo)
     todo = repo / 'plan/TODO.md'
