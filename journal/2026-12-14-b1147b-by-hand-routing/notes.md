@@ -39,3 +39,18 @@ as the brief quotes it.
   already closes a chain after 2 tries.
 
 **Not verified**: none for the check path.
+
+## B1147b looser [run.tools] matching
+- Before (code at B1142's commit), tests/test_outcome.py test_loose_tool_match with iFizBox's tools (iphone15
+  "iPhone 15 Pro", iphone7, simulator "iOS Simulator") failed: `FAIL 'tap Play on the 15 Pro' -> iPhone 15 Pro`
+  (got ''), same for 'iOS WebKit', 'Lite app', 'rotate the phone'; `FAIL each check is an agent task` got 3 want
+  7; `FAIL none on the by-hand list` listed those 4.
+- Fix in `tool_for`: a label's tail is a tool word too ('15 Pro', 'Simulator'); and a check naming phone, iPhone,
+  iOS, WebKit, Safari or the Lite app (not Android/iPad) goes to the first tool whose name or label has iPhone.
+  No iPhone tool: unchanged (phone stays by hand; tested).
+- After: passes; outcome, task_outcome and done suites pass.
+- Side effect, intended: `done` now refuses a --by device check like "rotate the phone" in a project with an
+  iPhone tool (tool_refusal), telling the agent to run it there or say what it tried.
+
+**Not verified**: not replayed against iFizBox's real by-hand list (another project's state); the test uses its
+tool names and the brief's wording.

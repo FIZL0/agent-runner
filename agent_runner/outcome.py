@@ -294,16 +294,29 @@ BY_EYE = 'Anywhere'
 
 
 def _tool_words(name: str, t: dict) -> list[str]:
-    words = [name, re.sub(r'\d+$', '', name), str((t or {}).get('label') or '')]
+    label = str((t or {}).get('label') or '')
+    words = [name, re.sub(r'\d+$', '', name), label]
+    parts = label.split()  # B1147b: a label's tail names it too ('15 Pro' of 'iPhone 15 Pro', 'Simulator')
+    words += [' '.join(parts[i:]) for i in range(1, len(parts))
+              if re.search(r'\d', ' '.join(parts[i:])) or len(' '.join(parts[i:])) >= 6]
     return [w.strip().lower() for w in words if len(w.strip()) >= 3]
 
 
+IPHONE_WORDS = re.compile(r'\b(?:i?phone|ios|webkit|safari|lite app)\b', re.I)  # B1147b
+
+
 def tool_for(check: str, tools: dict | None) -> str:
-    """F747: the [run.tools] entry (its label, else its name) whose name or label the check names; '' when none."""
+    """F747: the [run.tools] entry (its label, else its name) whose name or label the check names; '' when none.
+    B1147b: else a check on a phone, iOS, iOS WebKit or the Lite app goes to the configured iPhone tool, if any."""
     low = (check or '').lower()
     for name, t in (tools or {}).items():
         if any(re.search(rf'(?<!\w){re.escape(w)}(?!\w)', low) for w in _tool_words(name, t if isinstance(t, dict) else {})):
             return str((t or {}).get('label') or name) if isinstance(t, dict) else name
+    if IPHONE_WORDS.search(low) and not re.search(r'\b(?:android|ipad)\b', low):
+        for name, t in (tools or {}).items():
+            label = str((t or {}).get('label') or '') if isinstance(t, dict) else ''
+            if re.search(r'iphone', f'{name} {label}', re.I):
+                return label or name
     return ''
 
 

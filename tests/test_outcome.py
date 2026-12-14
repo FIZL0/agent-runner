@@ -81,5 +81,30 @@ def test_forbidden_by_hand():
             outcome_triage._plan_add, option_tasks._dir = old, olddir
 
 
+def test_loose_tool_match():
+    """B1147b: iFizBox's checks name its tools loosely (15 Pro, Simulator, iOS WebKit, Lite app, phone); they go to
+    agent tasks on the configured tool, not the by-hand list."""
+    from agent_runner import outcome_triage
+    tools = {'iphone15': {'label': 'iPhone 15 Pro'}, 'iphone7': {}, 'simulator': {'label': 'iOS Simulator'}}
+    want = {'tap Play on the 15 Pro': 'iPhone 15 Pro', 'the menu in Simulator': 'iOS Simulator',
+            'the page in iOS WebKit': 'iPhone 15 Pro', 'open the Lite app and load a disc': 'iPhone 15 Pro',
+            'rotate the phone': 'iPhone 15 Pro', 'swipe on iPhone': 'iPhone 15 Pro', 'boot on iphone7': 'iphone7'}
+    for ch, tool in want.items():
+        eq(outcome.tool_for(ch, tools), tool, f'{ch!r} -> {tool}')
+    eq(outcome.tool_for('the colours look right', tools), '', 'a plain look names no tool')
+    eq(outcome.tool_for('rotate the phone', {'pi': {'label': 'Raspberry Pi'}}), '', 'no iPhone tool: the phone is by hand')
+    with tempfile.TemporaryDirectory() as t:
+        c = Conf(Path(t))
+        c.run = {'rules': '', 'tools': tools}
+        added, old = [], outcome_triage._plan_add
+        outcome_triage._plan_add = lambda argv: (added.append(argv), f'T{90 + len(added)}')[1]
+        try:
+            outcome.keep_by_hand(c, 'F5', list(want), 'x')
+            eq(len(added), len(want), 'each check is an agent task')
+            eq(outcome.by_hand(c, {'F5'}), [], 'none on the by-hand list')
+        finally:
+            outcome_triage._plan_add = old
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_whole_title, test_rollup, test_forbidden_by_hand]))
+    sys.exit(report([test_whole_title, test_rollup, test_forbidden_by_hand, test_loose_tool_match]))
