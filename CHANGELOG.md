@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a partial or not-possible outcome an agent can act on is queued again, and closes after 2 tries, instead of a Fix it card (B1147a)
 - Changed: the by-hand list collapses duplicate checks and queues checks a shared tool can run as tasks (F794)
 - Added: by-hand checks waiting on a landed task drop off; past [run] by_hand_max one triage task is queued (F799)
 - Changed: the Needs-you fold code moved out of outcome_triage into its own file (C106)
