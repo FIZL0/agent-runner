@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a chat's question about a ticked concept whose build still waits keeps its card under Needs you (B1150)
 - Fixed: [run] retries runs every leftover retry before asking, and the retry brief names saved work on wip/<ID> (B1117)
 - Changed: lanes checked live on the Claude subscription (a lane task ran through an agent session and landed on its lane) (T112)
 - Fixed: a control chat answer ending on several questions shows a Needs you card for each (B1129)
