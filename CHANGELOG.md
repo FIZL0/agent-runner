@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the by-hand list shows a repeated check once, and a check a shared tool can run becomes a task (F794)
 - Fixed: a check follow-up that skips its check again puts it on the by-hand list instead of filing another Run the check task (B1142)
 - Changed: T124 live check of the research rule waits for the next research task (none yet) (T124)
 - Changed: T123 checked the F783 research rule again; no research task has run since it, so nothing to check yet (T123)
