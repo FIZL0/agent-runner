@@ -222,6 +222,12 @@ def test_same_ask():
     eq(len(disc), 1, f'one Discord line: {lines}')
     has(disc[0] if disc else '', r'\(3 tasks\)', 'with its count')
     check(any('Unlock the phone' in x and 'tasks)' not in x for x in lines), f'the other ask is its own line: {lines}')
+    from agent_runner import status  # T128: status's Needs you folds them too
+    st = status.waiting_text(P.asks(state.C.todo))
+    sd = [x for x in st if 'Discord' in x]
+    eq(len(sd), 1, f'status: one Discord line: {st}')
+    has(sd[0] if sd else '', r'\(3 tasks\)', 'status: with its count')
+    check(any('Unlock the phone' in x and 'tasks)' not in x for x in st), f'status: the other ask is its own line: {st}')
     first = disc[0].split(' - ')[0] if disc else 'T2'
     W.settle_same(first, lambda t: P.confirm(t, 'logged in'))
     for t in ('T2', 'T4', 'T7'):
