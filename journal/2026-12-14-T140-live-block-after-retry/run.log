@@ -1,0 +1,14 @@
+=== 2026-12-14T15:49:04 slot 1: F11 (Next; c.txt)
+=== 2026-12-14T15:49:45 slot 1: F11 exited (0 min, 5 calls, context 24k first, 25k peak)
+=== 2026-12-14T15:49:45 F11: the session left 1 file uncommitted (c.txt); saved on wip/F11
+=== 2026-12-14T15:49:45 pushed wip/F11 -> origin
+=== 2026-12-14T15:49:45 F11: its session left work on wip/F11; back in the pool (retry 1 of 1), the next session starts from there
+=== 2026-12-14T15:49:45 F11: no commits — nothing to merge
+=== 2026-12-14T15:50:45 slot 1: F11 (Next; c.txt)
+=== 2026-12-14T15:51:26 slot 1: F11 exited (0 min, 6 calls, context 22k first, 25k peak)
+=== 2026-12-14T15:51:26 F11: the session left 1 file uncommitted (c.txt); saved on leftover/F11
+=== 2026-12-14T15:51:26 pushed leftover/F11 -> origin
+=== 2026-12-14T15:51:26 F11: no commits — nothing to merge
+=== 2026-12-14T15:51:26 F11: LEFT FOR A HUMAN — its sessions left work uncommitted 2 times (on leftover/F11); blocked on a person
+=== 2026-12-14T15:52:26 tried this run: F11
+=== 2026-12-14T15:53:24 run stopped (/home/rycs/runs/agent-runner/s1/run stop --force); tried this run: F11
