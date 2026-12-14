@@ -142,4 +142,28 @@ def run() -> None:
     eq('open item: a ticked one is not', MH.open_item(plan.replace('[~]', '[x]')), '')
 
 
-sys.exit(report([run]))
+def committed():
+    """B1157: file_item in a main checkout leaves no uncommitted plan edit (it held every merge)."""
+    import os
+    import subprocess
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        g = lambda *a: subprocess.run(['git', *a], cwd=root, capture_output=True, text=True)
+        g('init', '-q')
+        g('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'start')
+        g('config', 'user.name', 't')
+        g('config', 'user.email', 't@t')
+        cwd = os.getcwd()
+        try:
+            os.chdir(root)
+            tid = MH.file_item([{'run': 'a', 'option': 'Raise gates_max', 'task': None}], 'L',
+                               store=lambda q, opts, name: None)
+        finally:
+            os.chdir(cwd)
+        check('file (real repo): a task was filed', bool(tid), tid)
+        check('file (real repo): it is blocked', 'BLOCKED: DECIDE' in (root / 'plan/TODO.md').read_text(), tid)
+        st = g('status', '--porcelain', '--', 'plan').stdout
+        eq('file (real repo): git status is clean after (B1157)', st, '')
+
+
+sys.exit(report([run, committed]))

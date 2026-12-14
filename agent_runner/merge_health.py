@@ -304,6 +304,7 @@ def file_item(found: list[dict], link: str, add=None, block=None, store=None) ->
     """File the Needs you item: a research task blocked on the DECIDE, its options stored as option tasks."""
     from agent_runner import option_tasks as ot, plan as P
     add = add or ot._plan_add
+    real = block is None
     block = block or P.block
     store = store or ot.store
     tid = add(['R', 'Merge health: answer which recommended change to queue (the run filed this; its report '
@@ -315,6 +316,9 @@ def file_item(found: list[dict], link: str, add=None, block=None, store=None) ->
     store(q.removeprefix('DECIDE: ').rsplit(' [', 1)[0],
           {f['option']: [f['task']] if f['task'] else [] for f in found[:11]}, f'merge-health-{tid}')
     block(tid, q, after=[])
+    if real:  # B1157: commit the block as plan add commits its line, or the main checkout holds every merge
+        c = P.cfg()
+        P._commit(c.root, [Path(c.todo), Path(c.done)], f'block {tid} (merge health)')
     return tid
 
 
