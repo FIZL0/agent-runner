@@ -189,3 +189,9 @@ function mergeGroups(rows){
   rows.forEach(r=>{if(!placed.has(r.id))out.push({rows:[r],waiters:[]})});
   return out;
 }
+/* B1156: a finished task's place in the merge queue and its gate state, as status's merge queue lines say it:
+   'Merge queue #2 · gate running 15 min'; '' when it is not in the queue */
+function mqWords(snap,id){
+  const r=(((snap&&snap.merge_queue)||{}).rows||[]).find(x=>x.id===id);
+  return r?`Merge queue #${r.place} · ${(r.words||'').charAt(0).toLowerCase()}${(r.words||'').slice(1)}`:'';
+}
