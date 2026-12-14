@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: checked the page's mode offer (Normal beside the others) in a browser (T137)
 - Fixed: the fence lets a combined session write its partner tasks' journals in the plan clone (B1127)
 - Changed: the first-run mode question offers Normal (the default) beside Rapid, Careful and Production, and Enter keeps Normal (F785)
 - Changed: the merge queue rows moved to ui_model_mqueue.py (C107)
