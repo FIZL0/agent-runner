@@ -19,8 +19,8 @@ from agent_runner import sudo_steps as SS  # noqa: E402
 PW = 'hunter2-sekrit'
 # A stand-in sudo: `-S -p ''` read the password from stdin, refuse a wrong one, then run the rest.
 FAKE_SUDO = f"""#!/bin/sh
-[ "$1" = -S ] || {{ echo "no -S" >&2; exit 9; }}
-shift 3
+[ "$1 $2" = '-k -S' ] || {{ echo "no -k -S" >&2; exit 9; }}
+shift 4
 IFS= read -r pw
 [ "$pw" = '{PW}' ] || {{ echo "sudo: wrong password" >&2; exit 1; }}
 exec "$@"
@@ -43,7 +43,7 @@ def test_only_listed_run() -> None:
     r = SS.run_steps(d, PW, run=run)
     check(r['ok'], 'both steps ran', r)
     eq(len(seen), 2, 'exactly the two listed commands ran')
-    eq(seen[0][0], ['bash', '-c', "sudo -S -p '' systemctl restart x"], 'step 1 runs here with sudo -S')
+    eq(seen[0][0], ['bash', '-c', "sudo -k -S -p '' systemctl restart x"], 'step 1 runs here with sudo -S')
     eq(seen[0][1], PW + '\n', 'the password goes once to its one sudo, on stdin')
     eq(seen[1][0][:4], ['ssh', '-o', 'BatchMode=yes', 'mini'], 'step 3 runs on the host it names')
     eq(seen[1][1], (PW + '\n') * 2, 'once per sudo of the step')
@@ -51,6 +51,9 @@ def test_only_listed_run() -> None:
     eq(r['expect'], [{'text': 'ok', 'seen': True}], "'What you should see' is checked against the output")
     eq(SS.sudo_steps(detail('echo plain')), [], 'an item with no sudo gets no button')
     eq(SS.sudo_steps(detail('pseudo x')), [], "'pseudo' is not sudo")
+    eq(SS.argv('echo sudo; grep sudo f | sudo tee x', ''), (['bash', '-c', 'echo sudo; grep sudo f | sudo tee x'], 0),
+       'a sudo that is an argument or reads a pipe gets no password')
+    eq(SS.argv('a && sudo b || sudo c', '')[1], 2, 'a sudo after && or || gets it')
     eq(SS.run_steps(detail('echo x'), PW, run=run)['ok'], False, 'nothing runs for an item without sudo')
     eq(len(seen), 2, '... and no command ran')
 

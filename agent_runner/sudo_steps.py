@@ -11,7 +11,9 @@ import subprocess as sp
 TIMEOUT = 600  # seconds one step may take
 OUT_MAX = 20000  # characters of a step's output kept
 HERE = ('', 'this machine', 'here', 'localhost', 'local')
-SUDO = re.compile(r'(?<![\w./-])sudo(?![\w.-])')
+# sudo where a command starts (line start, after ; & && || or a subshell's '('): an argument named sudo ('echo sudo')
+# or a sudo reading a pipe never gets the password
+SUDO = re.compile(r'(?:^|(?<=[;&(\n])|(?<=\|\|))(\s*)sudo(?=\s)')
 
 
 def sudo_steps(detail: dict) -> list[dict]:
@@ -24,9 +26,9 @@ def sudo_steps(detail: dict) -> list[dict]:
 
 
 def argv(cmd: str, on: str) -> tuple[list[str], int]:
-    """The argv a step runs and how many times sudo reads the password: each `sudo` becomes `sudo -S -p ''`."""
+    """The argv a step runs and how many times sudo reads the password: each `sudo` that starts a command becomes `sudo -k -S -p ''`."""
     n = len(SUDO.findall(cmd))
-    line = SUDO.sub("sudo -S -p ''", cmd)
+    line = SUDO.sub(r"\1sudo -k -S -p ''", cmd)  # -k: it always reads its line, never a cached sign-in
     if on.lower() in HERE:
         return ['bash', '-c', line], n
     return ['ssh', '-o', 'BatchMode=yes', on, 'bash -c ' + shlex.quote(line)], n

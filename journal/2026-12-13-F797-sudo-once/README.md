@@ -13,3 +13,5 @@ Tried and failed: first test drafts had my own mistakes (an "echo no sudo here" 
 **Not verified**
 - A real `sudo` on this machine and over ssh to another host: running real sudo needs the person's password; covered by a stand-in sudo script.
 - A screenshot of the popup: the button uses existing classes (give, fld, btn, out); no live Needs you item with sudo steps was set up to shoot.
+
+Review (run review): fixed: only a sudo that starts a command (line start, after ; & && || or '(') is rewritten and fed the password, so `echo sudo` or `x | sudo tee` never gets it; `-k` makes each sudo read its line even with a cached sign-in, so no password line is left on stdin. Kept by decision: non-sudo commands of the same item run too, in order, with no password (the item's listed steps). Not done: wiping the string from Python/browser memory (not possible in Python; the field is emptied and nothing keeps a reference); no test drives the /sudo-steps route over HTTP (the handler only calls run_steps and does not log).
