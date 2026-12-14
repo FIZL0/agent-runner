@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: Work's Running card showed merge-queue tasks as a bare 1, 2 instead of their place and gate state (T143)
 - Fixed: tasks in the merge queue show their place and gate state on Running now and in status, not 'Finishing up' or 'stopped this run' (B1156)
 - Fixed: status's Needs you shows tasks blocked on the same ask as one line with a count (T128)
 - Fixed: checked done --outside-repo end to end (refusals and pass path) (T142)
