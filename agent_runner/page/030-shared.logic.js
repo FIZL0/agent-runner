@@ -60,13 +60,13 @@ function conceptButtons(c){
 const NO_CONCEPT='No concept waits for a pick.';
 /* F93: Talk. The sidebar's views, Talk first; its control session: the one this browser remembers while it is
    live, else a live chat titled Talk, else '' (the next send opens one) */
-const NAV=[['home','Home'],['needs','Needs you'],['status','Running now'],['plan','Work'],['history','Done'],['goals','Goals'],['concepts','Concepts'],['talk','Talk'],['tools','Tools'],['settings','Settings']];
+const NAV=[['home','Home'],['needs','Needs you'],['review','Review'],['status','Running now'],['plan','Work'],['history','Done'],['goals','Goals'],['concepts','Concepts'],['talk','Talk'],['tools','Tools'],['settings','Settings']];
 /* F669 (concept K41, option B): the sidebar's rows by where they stand: the top rows answer "does anything need me,
    what runs, what is next, what got done"; Talk stands in Chats; Tools (F710: was Devices) and Settings at the foot by the machine.
    Concepts has no row of its own: its concepts are in Needs you (the row stays for Lazyrunner's [6] key only) */
 /* F686 (concept K44, option B): Work stands for Running now, Up next and Done in the sidebar; those views stay for links */
 /* F689: Home (the overview: talk, the run, what needs you at a glance) is back as the first row, above Needs you */
-const NAV_TOP=['home','needs','plan','goals','concepts'], NAV_FOOT=['tools','settings'];
+const NAV_TOP=['home','needs','review','plan','goals','concepts'], NAV_FOOT=['tools','settings'];
 const navOf=keys=>keys.map(k=>NAV.find(n=>n[0]===k)).filter(Boolean);
 /* F669 (option C): the phone's tab bar: Needs you, Tasks, the mic for Talk in the middle, Chats, Goals */
 const TABS=[['needs','Needs you'],['plan','Work'],['talk','Talk'],['chats','Chats'],['goals','Goals']];
