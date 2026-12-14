@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a skipped check naming a resource the project's rules forbid goes on the by-hand list, not a follow-up task (B1143)
 - Fixed: a check a Run the check task skips again goes on the by-hand list, not another follow-up (B1142)
 - Changed: T124 live check of the research rule waits for the next research task (none yet) (T124)
 - Changed: T123 checked the F783 research rule again; no research task has run since it, so nothing to check yet (T123)
