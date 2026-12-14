@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: T127 checked F790 red-main handling (fixture only; opentennis main already green) (T127)
 - Fixed: a control chat answer ending on several questions shows a Needs you card for each (B1129)
 - Fixed: a test failing on main no longer parks every merge; one critical fix is filed on main, a push sent, and the merges wait for it (F790)
 - Fixed: a task blocked for a missing shared device waits on it and reopens by itself once the device is seen, instead of staying under Needs you (B1146)
