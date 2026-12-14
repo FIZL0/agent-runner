@@ -44,7 +44,7 @@ def test_backlog():
             outcome.on_done(c, 'F5', 'F5 x', F('fixed', skipped=['chromium screenshot', 'tap Save on the iPhone (F5)'],
                                                by=['person', 'device']))
             ids = [r[1] for r in outcome.asks(c)]
-            eq(sorted(ids), ['outcome-F4', 'outcome-by-hand'], 'only the leftover and real by-hand steps are left')
+            eq(sorted(ids), ['outcome-by-hand'], 'only real by-hand steps are left (F791: a leftover alone is a log line)')
             eq(len(added), 3, f'a check task for F1 and F5, the next try for F2; got {added}')
             check(added[0][0] == 'T' and '--after' in added[0], 'a check task after its task')
             card = outcome.card(c, outcome.HAND)
@@ -66,6 +66,23 @@ def test_settled_not_card_again():
         outcome_triage._plan_add, old = (lambda argv: ''), outcome_triage._plan_add
         try:
             eq([r[1] for r in outcome.asks(c)], ['outcome-F7'], 'not possible with nothing to try: the person decides')
+        finally:
+            outcome_triage._plan_add = old
+
+
+def test_left_behind():
+    """F791: an outcome whose only item is something left behind files no Needs-you item; it is kept in history."""
+    with tempfile.TemporaryDirectory() as t:
+        c = Conf(Path(t))
+        c.done.write_text('# Done\n- [x] **F8** t\n', encoding='utf-8')
+        outcome_triage._plan_add, old = (lambda argv: ''), outcome_triage._plan_add
+        try:
+            outcome.on_done(c, 'F8', 'F8 x', F('fixed', leftover='a caffeinate that ends by itself in an hour'))
+            eq([r[1] for r in outcome.asks(c)], [], 'no Needs-you card for a left-behind outcome')
+            h = json.loads(c.notes('outcome-history', 'F8.json').read_text())
+            check('caffeinate' in h.get('left_behind', ''), f'kept in history, got {h}')
+            check(outcome_triage.left_behind_only({'result': 'fixed', 'leftover': 'x'}), 'leftover alone')
+            check(not outcome_triage.left_behind_only({'result': 'partial', 'leftover': 'x'}), 'partial still asks')
         finally:
             outcome_triage._plan_add = old
 
@@ -92,4 +109,4 @@ def test_by_device():
 
 
 if __name__ == '__main__':
-    sys.exit(report([test_rule, test_backlog, test_settled_not_card_again, test_by_device]))
+    sys.exit(report([test_rule, test_backlog, test_settled_not_card_again, test_left_behind, test_by_device]))

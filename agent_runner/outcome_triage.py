@@ -65,6 +65,20 @@ def _add(c, argv: list[str]) -> str:
     return m.group(1) if m else ''
 
 
+def left_behind_only(o: dict) -> bool:
+    """F791: the outcome's only item is something left behind; nothing failed, nothing to check or try next."""
+    return bool(o.get('leftover')) and str(o.get('result') or 'fixed').lower() == 'fixed' and not (
+        o.get('checks') or o.get('by_hand') or o.get('next'))
+
+
+def _log(msg: str) -> None:
+    try:
+        from agent_runner import state as S
+        S.log(msg)
+    except Exception:  # noqa: BLE001 - a log line never stops settling
+        pass
+
+
 def _files(o: dict) -> list[str]:
     return ['--files', ','.join(o['files'])] if o.get('files') else []
 
@@ -100,6 +114,10 @@ def settle(c, tid: str, o: dict, title: str = '') -> dict:
     if o.get('result') in ('partial', 'not possible') and (filed or outcome.follow_ups(c, tid, filed)):
         o['result'] = 'fixed'  # what is left is queued or filed: nothing to decide
     o['filed'] = list(dict.fromkeys(filed))
+    if left_behind_only(o):  # F791: a cache, an install, a caffeinate that ends: a log line, not a card
+        o['left_behind'] = o.pop('leftover')
+        o['handled'] = True
+        _log(f'{tid} ({title}) left behind: {o["left_behind"]} (handled for you, no card)')
     if hand:
         try:
             got = (outcome._read(c, outcome.HAND).get('items') or {}).get(tid, {}).get('checks') or []
