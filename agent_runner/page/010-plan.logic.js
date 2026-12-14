@@ -126,6 +126,16 @@ function conceptSeen(id,concepts){const c=(concepts||[]).find(x=>x.id===id||(x.c
 function stepMore(m,j){if(!m)return '';
   return (/^https?:/i.test(m.link||'')?`<div class="btns"><a class="btn" href="${E_(m.link)}" target="_blank" rel="noopener noreferrer">Open</a></div>`:'')
     +(m.cmd?`<div class="small">Run on ${E_(m.on||'this machine')}</div><pre class="out" data-stepcmd="${j}"><code>${E_(m.cmd)}</code></pre><div class="btns"><button class="btn" data-stepcopy="${j}">Copy</button></div>`:'')}
+/* F797: 'Run them for me' on an item whose steps' commands hold sudo: the password field, the button and, once run
+   (o.res: {ok,out,steps:[{n,cmd,on,code,out}],expect:[{text,seen}]}), each step's output and what was seen */
+const SUDO_RE=/(^|[^\w./-])sudo(?![\w.-])/;
+const hasSudo=n=>(needD(n).step_more||[]).some(m=>m&&SUDO_RE.test(m.cmd||''));
+function sudoHTML(n,o={}){if(!hasSudo(n))return '';
+  const r=o.res, f=`givesec:${n.id}:sudo`;
+  const field=o.secure?`<label class="give"><span>Sudo password (used once for these steps, never kept)</span><input class="fld" data-f="${E_(f)}" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label><div class="btns"><button class="btn" data-sudorun="${E_(n.id)}"${o.busy?' disabled':''}>${o.busy?'Running…':'Run them for me'}</button></div>`
+    :`<div class="small v-bad">${GIVE_HTTP}</div>`;
+  const out=r?`<p class="small${r.ok?'':' v-bad'}" role="status">${E_(r.out||'')}</p>${(r.steps||[]).map(s=>`<div class="small">Step ${s.n}${s.code?` failed (exit ${s.code})`:' done'}</div><pre class="out"><code>${E_(s.out||'(no output)')}</code></pre>`).join('')}${(r.expect||[]).length?`<ul>${r.expect.map(e=>`<li>${e.seen?'Seen':'Not seen in the output'}: ${E_(e.text)}</li>`).join('')}</ul>`:''}`:'';
+  return `<section class="sudo"><h3>Run them for me</h3>${field}${out}</section>`}
 /* F175a: the inputs of a Needs you item, a field each; o: secure (a secret may be sent from this page), field and out
    (the input that was refused, and why). No value is in the markup: keepFields() puts it back */
 const needInputs=n=>needD(n).inputs||[];

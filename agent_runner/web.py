@@ -85,6 +85,7 @@ from agent_runner import access  # F525a
 from agent_runner import embed  # F631
 from agent_runner import web_lab  # F709
 from agent_runner import in_use  # F736
+from agent_runner import sudo_steps  # F797
 from agent_runner import web_goal  # noqa: F401  F606b: goal_new and goal_list join U.ACTIONS
 from agent_runner import web_review  # noqa: F401  F444c: pitch_ask and pitch_better join U.ACTIONS
 
@@ -348,6 +349,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.tools()
         if urlsplit(self.path).path == '/give':
             return self.give()
+        if urlsplit(self.path).path == '/sudo-steps':  # F797
+            return self.sudo_steps()
         if urlsplit(self.path).path in ('/push/subscribe', '/push/seen'):  # F524
             return self.push(urlsplit(self.path).path)
         if urlsplit(self.path).path == '/queue':
@@ -522,6 +525,33 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:  # noqa: BLE001 - the type alone: an error's text may hold what was sent
             r = {'ok': False, 'code': 1, 'out': f'that failed on the machine ({type(e).__name__})', 'argv': []}
         self.server.snaps.at = 0.0
+        self.send(200, json.dumps(r, ensure_ascii=False))
+
+    def sudo_steps(self) -> None:
+        """F797: 'Run them for me' on a Needs you item whose steps hold sudo: {tid, password}. Only over a secure
+        connection; the password goes to sudo_steps.run_steps alone and is in no answer, error or log."""
+        try:
+            size = int(self.headers.get('Content-Length') or 0)
+        except ValueError:
+            size = 0
+        why = devices.channel(self.client_address[0], self.headers, behind=True)
+        if why or not 0 < size <= devices.BODY_MAX or \
+                (self.headers.get('Content-Type') or '').split(';')[0].strip().lower() != 'application/json':
+            self.unread()
+            return self.send(403 if why else 400, json.dumps(
+                devices.refusal(why) if why else {'ok': False, 'out': 'bad request'}))
+        try:
+            body = json.loads(self.rfile.read(size))
+            tid, pw = body['tid'], body['password']
+            if not isinstance(tid, str) or not isinstance(pw, str):
+                raise ValueError('tid or password')
+        except (ValueError, KeyError, TypeError, RecursionError):
+            return self.send(400, json.dumps({'ok': False, 'out': 'bad request'}))
+        try:
+            r = sudo_steps.run_steps(need_detail.asks_file(tid), pw)
+        except Exception as e:  # noqa: BLE001 - the type alone: an error's text may hold the password
+            r = {'ok': False, 'out': f'that failed on the machine ({type(e).__name__})', 'steps': [], 'expect': []}
+        pw = body = ''  # noqa: F841
         self.send(200, json.dumps(r, ensure_ascii=False))
 
     def speech(self) -> None:

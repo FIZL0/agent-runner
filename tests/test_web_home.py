@@ -1694,6 +1694,24 @@ def test_plain_link_no_options_page_b1041(tmp: Path) -> None:
     check('Open the options page' in page, 'a published page still gets its options-page button', page)
 
 
+def test_sudo_steps_page_f797(tmp: Path) -> None:
+    """F797: an item whose steps hold sudo gets a password field and 'Run them for me'; its run's outputs show; no
+    field over plain http; an item without sudo gets none."""
+    if not shutil.which('node'):
+        print('  (no node here: the sudo steps script test is skipped)')
+        return
+    n = give_row()
+    n['detail']['step_more'][2] = {'cmd': 'sudo systemctl restart x', 'on': 'mini'}
+    res = {'ok': False, 'out': 'Step 1 failed', 'steps': [{'n': 1, 'cmd': 'c', 'on': '', 'code': 3, 'out': 'it <broke>'}],
+           'expect': [{'text': 'It is listed', 'seen': False}]}
+    on, off, ran, none = logic_js([['sudoHTML', n, {'secure': True}], ['sudoHTML', n, {'secure': False}],
+                                   ['sudoHTML', n, {'secure': True, 'res': res}], ['sudoHTML', give_row(), {'secure': True}]])
+    check('data-sudorun="F399"' in on and 'type="password"' in on and 'givesec:F399:sudo' in on, 'a sudo item gets the field and button', on)
+    check('type="password"' not in off and 'data-sudorun' not in off, 'no field over plain http', off)
+    check('it &lt;broke&gt;' in ran and 'failed (exit 3)' in ran and 'Not seen' in ran, 'the failed step shows its output', ran)
+    eq(none, '', 'an item without sudo gets nothing')
+
+
 B1041_DRIVER = r'''
 const text = require('fs').readFileSync(process.argv[2], 'utf8');
 const cut = (a, b) => text.slice(text.indexOf(a), text.indexOf(b, text.indexOf(a)));
@@ -1704,4 +1722,4 @@ console.log(JSON.stringify(JSON.parse(process.argv[3]).map(x => questionOptionsH
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_sheet_frame_b955), in_tmp(test_answered_leaves_tray_b956), in_tmp(test_concept_question_frame_b957), in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569), in_tmp(test_concept_option_rows_f605), in_tmp(test_all_projects_answer_stuck_f698), in_tmp(test_all_projects_extras_f699), in_tmp(test_all_projects_extras_f700), in_tmp(test_need_open_resumes_chat_f708), in_tmp(test_plain_link_no_options_page_b1041)]))
+    raise SystemExit(report([in_tmp(test_sheet_frame_b955), in_tmp(test_answered_leaves_tray_b956), in_tmp(test_concept_question_frame_b957), in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569), in_tmp(test_concept_option_rows_f605), in_tmp(test_all_projects_answer_stuck_f698), in_tmp(test_all_projects_extras_f699), in_tmp(test_all_projects_extras_f700), in_tmp(test_need_open_resumes_chat_f708), in_tmp(test_plain_link_no_options_page_b1041), in_tmp(test_sudo_steps_page_f797)]))

@@ -160,6 +160,7 @@ document.addEventListener('click',async e=>{
   if(q('[data-askload]')){S.askWhy={};S.askText={};render(true);askLoad(S.sheetArg);return}
   if(x=q('[data-shot]')){shotGo(+x.dataset.shot);return}
   if(q('[data-shotclose]')){shotGo(-1);return}
+  if(x=q('[data-sudorun]')){sudoRun(x.dataset.sudorun);return}  // F797
   if(x=q('[data-give]')){giveSend(x.dataset.give,x.hasAttribute('data-sure'));return}  // F175a
   if(x=q('[data-stepcopy]')){const pre=$('sheet').querySelector(`[data-stepcmd="${x.dataset.stepcopy}"]`);if(!pre)return;
     try{await navigator.clipboard.writeText(pre.textContent);toast('Copied')}catch(err){const r=document.createRange();r.selectNodeContents(pre);const g=getSelection();g.removeAllRanges();g.addRange(r);toast('Selected: copy it with your own Copy')}return}
