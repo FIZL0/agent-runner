@@ -76,3 +76,33 @@ def cards(c=None) -> list[dict]:
                     'url': '', 'ask': s, 'ask_short': s, 'age': '', 'detail': _detail(f.stem, s, title, c),
                     'edits_held': True, 'options': [], 'answers': []})
     return out
+
+
+_STALL: set[str] = set()  # F800: the edited files a stall notify was sent for, during this run
+
+
+def plan_only(files, c=None) -> bool:
+    """F800: every one of `files` (paths from the checkout's root) is the plan's own file (plan/TODO.md, …):
+    runner or control bookkeeping the runner may commit itself."""
+    c = c or S.C
+    try:
+        rel = c.plan_dir.resolve().relative_to(c.root.resolve()).as_posix()
+    except (ValueError, OSError, AttributeError):
+        rel = 'plan'
+    files = list(files)
+    return bool(files) and all(f == rel or f.startswith(rel.rstrip('/') + '/') for f in files)
+
+
+def notify_once(files, title: str, body: str) -> bool:
+    """F800: one notify per stall (the same edited files), not one per task every few minutes. True when sent."""
+    key = '\n'.join(sorted(files)) or '?'
+    if key in _STALL:
+        return False
+    _STALL.add(key)
+    S.alarm(title, body)
+    return True
+
+
+def stall_over() -> None:
+    """The main checkout is clear again: the next stall notifies anew."""
+    _STALL.clear()

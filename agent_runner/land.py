@@ -243,6 +243,14 @@ def land(tid: str, branch: str, merged: str) -> str | None:
         return lanes.move_out(branch, merged, git)
     if cur != branch:
         return f'{ELSEWHERE} ({cur or "a detached HEAD"}, not {branch})'
+    from agent_runner import edits_held as EH
+    if str(at) == str(ROOT) and (dirty := sorted(edited())) and EH.plan_only(dirty, C):  # F800: the plan's own bookkeeping, committed first
+        git('add', '-A', '--', *dirty)
+        if git('commit', '-qm', f'plan: commit the plan edits left in the main checkout before {tid} lands',
+               '--', *dirty).returncode:
+            log(f'{tid}: could not commit the plan edits in the main checkout ({", ".join(dirty[:6])})', tid=tid)
+        else:
+            log(f'{tid}: committed the plan edits left in the main checkout ({", ".join(dirty[:6])})', tid=tid)
     msg = ['-m', f'{tid}: the tested merge, onto commits {branch} got during the tests']
     ref = renumber_doubles(merged, 'HEAD', tid, at)
     from agent_runner import runner_files as RF  # B1007: the runner's own notes files are nobody's edits
@@ -268,7 +276,7 @@ def land(tid: str, branch: str, merged: str) -> str | None:
             files = sorted(mine & set(git('diff', '--name-only', 'HEAD', ref).stdout.split())) or sorted(mine)
             more = f' and {len(files) - 6} more' if len(files) > 6 else ''
             said = True
-            alarm(f'{tid} cannot land: uncommitted edits in {ROOT.name}',
+            EH.notify_once(files, f'{ROOT.name}: uncommitted edits hold the merges',
                   f'{tid} is tested and waits to land on {branch}, but the main checkout ({ROOT}) has uncommitted '
                   f'edits to {", ".join(files[:6])}{more}, which the merge changes. Commit them, or move them to a '
                   f'branch, and it lands within a minute. {here_hint()}' + RF.named(at, ref, files, pre))
