@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a test already failing on the main branch no longer parks every finished task: the merge queue files one critical fix (one per test), pushes a notification, and the tasks wait for it; follow-ups filed on a parked branch are copied to the main plan (F790)
 - Changed: T124 live check of the research rule waits for the next research task (none yet) (T124)
 - Changed: T123 checked the F783 research rule again; no research task has run since it, so nothing to check yet (T123)
 - Changed: closed the repeated F783 live check; the next research task is the check (T122)
