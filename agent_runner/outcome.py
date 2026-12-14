@@ -21,6 +21,7 @@ from pathlib import Path
 from agent_runner import plan_concepts
 from agent_runner import plan as P
 from agent_runner import state as S
+from agent_runner import outcome_limits
 
 LABEL = 'OUTCOME'
 PREFIX = 'outcome-'
@@ -238,6 +239,9 @@ def keep_by_hand(c, tid: str, checks: list[str], title: str = '') -> None:
     if not checks:
         return
     r.setdefault('items', {})[tid] = {'title': title or tid, 'checks': list(checks), 'at': time.time()}
+    from agent_runner import outcome_limits, outcome_triage
+    r = outcome_limits.rollup(c, r, _tools(c), lambda argv: outcome_triage._add(c, argv),  # F798
+                              skip=lambda ch, b=outcome_limits.forbidden(c): bool(outcome_limits.names_forbidden(ch, b)))
     _file(c, HAND).write_text(json.dumps(r), encoding='utf-8')
 
 
@@ -250,11 +254,12 @@ def _same(check: str) -> str:
 def by_tool(c, tid: str, title: str, checks: list[str]) -> list[str]:
     """F794: a by-hand check a configured shared tool ([run.tools]) can run is queued as a check task for an agent on
     that tool; the checks left are returned."""
-    from agent_runner import outcome_triage
+    from agent_runner import outcome_limits, outcome_triage
     tools, left = _tools(c), []
+    banned = outcome_limits.forbidden(c)  # B1143
     for ch in checks:
-        tool = tool_for(ch, tools)
-        if tool and not re.search(r'\btried\b', ch, re.I) and outcome_triage._add(
+        tool = '' if outcome_limits.names_forbidden(ch, banned) else tool_for(ch, tools)
+        if tool and not re.search(r'\btried\b', ch, re.I) and not outcome_limits.is_check_follow_up(title) and outcome_triage._add(
                 c, ['T', f'Run the check {tid} ({outcome_triage.plain(title or tid)}) left by hand on {tool}: {ch}. '
                          f'Check: {ch}, on {tool}', '--after', tid, '--pri', 'low']):
             continue
@@ -289,16 +294,29 @@ BY_EYE = 'Anywhere'
 
 
 def _tool_words(name: str, t: dict) -> list[str]:
-    words = [name, re.sub(r'\d+$', '', name), str((t or {}).get('label') or '')]
+    label = str((t or {}).get('label') or '')
+    words = [name, re.sub(r'\d+$', '', name), label]
+    parts = label.split()  # B1147b: a label's tail names it too ('15 Pro' of 'iPhone 15 Pro', 'Simulator')
+    words += [' '.join(parts[i:]) for i in range(1, len(parts))
+              if re.search(r'\d', ' '.join(parts[i:])) or len(' '.join(parts[i:])) >= 6]
     return [w.strip().lower() for w in words if len(w.strip()) >= 3]
 
 
+IPHONE_WORDS = re.compile(r'\b(?:i?phone|ios|webkit|safari|lite app)\b', re.I)  # B1147b
+
+
 def tool_for(check: str, tools: dict | None) -> str:
-    """F747: the [run.tools] entry (its label, else its name) whose name or label the check names; '' when none."""
+    """F747: the [run.tools] entry (its label, else its name) whose name or label the check names; '' when none.
+    B1147b: else a check on a phone, iOS, iOS WebKit or the Lite app goes to the configured iPhone tool, if any."""
     low = (check or '').lower()
     for name, t in (tools or {}).items():
         if any(re.search(rf'(?<!\w){re.escape(w)}(?!\w)', low) for w in _tool_words(name, t if isinstance(t, dict) else {})):
             return str((t or {}).get('label') or name) if isinstance(t, dict) else name
+    if IPHONE_WORDS.search(low) and not re.search(r'\b(?:android|ipad)\b', low):
+        for name, t in (tools or {}).items():
+            label = str((t or {}).get('label') or '') if isinstance(t, dict) else ''
+            if re.search(r'iphone', f'{name} {label}', re.I):
+                return label or name
     return ''
 
 
@@ -621,8 +639,14 @@ def route_runner_checks(c, tid: str, o: dict) -> tuple[dict, list[str]]:
     that is CI on GitHub is left to [run] ci_watch after the merge; a check that needs later work goes onto the
     follow-up this `done` files (--filed: noted on the first, else written into --next). Only the rest asks."""
     o, said, left = dict(o), [], []
+    from agent_runner import outcome_limits
+    banned = outcome_limits.forbidden(c)  # B1143
     filed = list(o.get('filed') or [])
     for ch in o.get('checks') or []:
+        if res := outcome_limits.names_forbidden(ch, banned):
+            o['by_hand'] = [*(o.get('by_hand') or []), ch]
+            said.append(f'by hand, as the project rules forbid {res}: {ch}')
+            continue
         if CI.search(ch):
             said.append(f'left to CI after the merge: {ch}')
             continue
@@ -663,6 +687,8 @@ def on_done(c, tid: str, message: str = '', o: dict | None = None) -> str:
             pass
     if is_bug(tid) and o.get('reproduced') == 'no' and o['result'] in ('fixed', 'check skipped'):  # F648
         o['result'] = NOT_REPRODUCED
+    if outcome_limits.is_check_follow_up(title):  # B1142: a check gets one follow-up; skipped again, it goes by hand
+        o = outcome_limits.checks_by_hand(o)
     o, routed = route_runner_checks(c, tid, o)  # F745
     land(c, tid, o, message)
     said_hand = '; '.join(routed)
