@@ -21,6 +21,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: tests no longer import runner as R; they use the modules that own each name (C105)
 - Changed: checked the git fence lets an agent-lab slot write its own journal in the external plan clone (T101)
 - Added: a Review tab on the run page lists changes waiting for approval; Needs you shows one 'N changes to review' line (F733d)
+- Changed: live check of the leftover/<ID> path after an uncommitted session end (T113)
 - Fixed: a control chat answer ending on several questions shows a Needs you card for each (B1129)
 - Fixed: a test failing on main no longer parks every merge; one critical fix is filed on main, a push sent, and the merges wait for it (F790)
 - Fixed: a task blocked for a missing shared device waits on it and reopens by itself once the device is seen, instead of staying under Needs you (B1146)
