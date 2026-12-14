@@ -286,8 +286,9 @@ def chat_needs(sessions: list[dict]) -> list[dict]:
     cached transcript read (`ui_model.chat_state`); one the run filed shows only as its item, so is left out here."""
     from agent_runner import chat_settled
     out, gone = [], set(dropped_needs())
-    for r in sessions:
-        q, sid = r.get('question'), r.get('sid') or ''
+    each = [(r, q) for r in sessions for q in (r.get('questions') or [r.get('question')])]  # B1129: every one it ends on
+    for r, q in each:
+        sid = r.get('sid') or ''
         if not (q and str(r.get('name', '')).startswith('c')) or f"{r['name']} {q['id']}" in gone:  # FEATURE1: dropped with its ✕
             continue
         if q['id'] in needs(sid):  # filed: its item asks it (or asked it, and it was answered there)
