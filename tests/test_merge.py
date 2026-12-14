@@ -17,7 +17,7 @@ from pathlib import Path
 
 from _check import check, eq, git, report
 
-from agent_runner import config as CF, join, land, merge, slots, state  # noqa: E402
+from agent_runner import config as CF, join, land, merge, sched, slots, state  # noqa: E402
 from agent_runner import state as m_state  # noqa: E402
 from _names import N, share, value  # noqa: E402
 from agent_runner import merge as M  # noqa: E402
@@ -493,6 +493,59 @@ def test_gate_hang(repo: Path):
         restore()
 
 
+class FakeQueue:
+    """What merge_run._queue_repair calls on its QueueRun: its outcome only."""
+    def __init__(self, tid: str, out: str):
+        self.out, self.why, self.got = {tid: out}, {tid: 'its gate failed: ' + out}, []
+
+    def requeue(self, tid):
+        self.got.append(('requeue', tid))
+
+    def give_up(self, tid, why):
+        self.got.append(('give_up', why))
+
+
+def test_fixable_fails(tmp: Path):
+    print('B1126: a red shared branch waits for its fix, a first conflict starts again fresh; nobody is asked')
+    from agent_runner import merge_fixable as MF, merge_run, red_queue
+    (tmp / 'b1126').mkdir()
+    repo = make_repo(tmp / 'b1126')
+    state.init(repo)
+    repairs = []
+    saved = (M.repair_merge, M.agent_held, red_queue.check, red_queue.wait_fix, M.fix_ahead)
+    M.repair_merge = lambda *a, **k: repairs.append(a[0]) or 'the repair session committed nothing'
+    M.agent_held = lambda: ''
+    red_queue.check = lambda tid, branch, d, out: 'B9'
+    red_queue.wait_fix = lambda tid, fix, branch: None
+    restore = patched(log=lambda *a, **k: None)
+    try:
+        q = FakeQueue('B1', 'FAILED tests/test_x.py')
+        merge_run._queue_repair(q, 'B1', 'main')
+        eq(q.got, [('requeue', 'B1')], 'a gate failing as main fails alone: queued again once the fix landed')
+        eq(repairs, [], 'and no repair session was spent on it')
+
+        git(repo, 'checkout', '-q', '-b', 'task/B3')
+        (repo / 'a.py').write_text('# theirs\n', encoding='utf-8')
+        git(repo, 'commit', '-qam', 'B3: a')
+        git(repo, 'checkout', '-q', 'main')
+        (repo / 'a.py').write_text('# ours\n', encoding='utf-8')
+        git(repo, 'commit', '-qam', 'main moves a')
+        q = FakeQueue('B3', 'x')
+        merge_run._queue_repair(q, 'B3', 'main')
+        why = q.got[0][1] if q.got and q.got[0][0] == 'give_up' else ''
+        check(why.startswith(MF.FRESH), 'a conflict the repair cannot merge: its why says it starts again fresh', q.got)
+        git(repo, 'branch', 'wip/B3', 'task/B3')
+        check(MF.fresh_park('B3', 'wip/B3', why), 'that park is forgiven')
+        check('B3' not in sched.parked_attempts(), 'and does not count toward asking a person')
+        check(not MF.conflict_redo('B3', 'conflict').startswith(MF.FRESH), 'a second conflict asks as before')
+
+        M.fix_ahead = lambda tid, branch: 'the fix session committed nothing'
+        check(merge_run.tries('B2', 'main').startswith(MF.FRESH), 'a conflict fix ahead that fails: starts again fresh')
+    finally:
+        (M.repair_merge, M.agent_held, red_queue.check, red_queue.wait_fix, M.fix_ahead) = saved
+        restore()
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         os.environ['CLAUDE_CONFIG_DIR'] = tmp
@@ -501,7 +554,8 @@ def main() -> int:
                        lambda: test_release_holds(repo), lambda: test_foreign_folder(repo, Path(tmp)),
                        lambda: test_gated_moves(Path(tmp)), lambda: test_file_misses(Path(tmp)),
                        lambda: test_red_main(Path(tmp)), lambda: test_edits_held(Path(tmp)),
-                       lambda: test_research_queues(Path(tmp)), lambda: test_gate_hang(repo)])
+                       lambda: test_research_queues(Path(tmp)), lambda: test_gate_hang(repo),
+                       lambda: test_fixable_fails(Path(tmp))])
 
 
 if __name__ == '__main__':
