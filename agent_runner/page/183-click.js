@@ -117,16 +117,16 @@ document.addEventListener('click',async e=>{
   if(x=q('[data-framepage]')){S.framePage=x.dataset.framepage;render(true);return}  // F557
   if(x=q('[data-framepageclose]')){S.framePage=null;render(true);return}  // F557
   if(x=q('[data-framefull]')){const k=x.dataset.framefull;S.frameFull={...(S.frameFull||{}),[k]:!(S.frameFull||{})[k]};render(true);return}  // F463
-  if(x=q('[data-pitchopen]')){const n=S.snap.needs[+x.dataset.pitchopen];if(!n)return;  // F98
+  if(x=q('[data-pitchopen]')){const n=needAt(+x.dataset.pitchopen);if(!n)return;  // F98
     S.pitchOpen={...(S.pitchOpen||{}),[n.id]:!(S.pitchOpen||{})[n.id]};S.sure=null;render(true);return}
-  if(x=q('[data-pitchno]')){const n=S.snap.needs[+x.dataset.pitchno];if(!n)return;
+  if(x=q('[data-pitchno]')){const n=needAt(+x.dataset.pitchno);if(!n)return;
     const how=x.dataset.how, tid=x.dataset.tid||'';
     if(!x.hasAttribute('data-sure')){S.sure=`pitch:${n.id}:${how}:${tid}`;render(true);return}
     const why=x.closest('#sheet')?String(S.f[askField(n.id)]||'').trim():'';
     S.sure=null;outbox('pitch_no',{pid:n.id,how,tid,confirm:true,...(why?{why}:{})},{need:n.id,say:`${n.id} · Not this${tid?': '+tid:''}`});return}
-  if(x=q('[data-reviewopen]')){const n=S.snap.needs[+x.dataset.reviewopen];if(!n)return;  // F444c
+  if(x=q('[data-reviewopen]')){const n=needAt(+x.dataset.reviewopen);if(!n)return;  // F444c
     S.reviewOpen={...(S.reviewOpen||{}),[n.id]:!(S.reviewOpen||{})[n.id]};S.sure=null;render(true);return}
-  if(x=q('[data-review]')){const n=S.snap.needs[+x.dataset.review];if(!n)return;
+  if(x=q('[data-review]')){const n=needAt(+x.dataset.review);if(!n)return;
     const tid=x.dataset.tid, k=`${n.id}:${tid}`, f=reviewField(n.id,tid), said=String(S.f[f]||'').trim();
     if(!said)return toast(x.dataset.how==='ask'?'Type your question first':'Say what you want instead first',true);
     if(x.dataset.how==='ask'){S.reviewAns={...(S.reviewAns||{}),[k]:{wait:said}};delete S.f[f];
