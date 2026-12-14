@@ -84,3 +84,22 @@ def names_forbidden(check: str, names) -> str:
     """B1143: the forbidden resource `check` names; '' when none."""
     low = (check or '').lower()
     return next((n for n in names if re.search(rf'(?<![\w-]){re.escape(n)}(?![\w-])', low)), '')
+
+
+# --- B1142: a skipped check gets one follow-up at most ---
+FOLLOW_UP = re.compile(r'^\s*(?:Next try at\s+)*Run the checks?\b', re.I)
+
+
+def is_check_follow_up(title: str) -> bool:
+    """B1142: the task is itself a follow-up that runs a check another task skipped ('Run the check F23 …')."""
+    return bool(FOLLOW_UP.match(title or ''))
+
+
+def checks_by_hand(o: dict) -> dict:
+    """B1142: `o` with a check follow-up's skipped checks on the by-hand list, so no further task is filed."""
+    if not o.get('checks'):
+        return o
+    o = {**o, 'by_hand': list(dict.fromkeys([*(o.get('by_hand') or []), *o['checks']])), 'checks': []}
+    if o.get('result') == 'check skipped':
+        o['result'] = 'fixed'
+    return o

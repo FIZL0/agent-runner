@@ -23,3 +23,19 @@
 
 **Not verified**: lumen's own AGENTS.md wording not read (other project); the test uses "Never start windows-vm"
 as the brief quotes it.
+
+## B1142 one follow-up per skipped check
+- Why B1016's check missed it: B1016 was dropped (replaced by F674) and its tests in test_task_outcome.py each
+  replayed one task's own outcome; none ran a follow-up's outcome, so the chain (Run the check of Run the check
+  of …) was never exercised. The chain comes from two places: the card's "Queue a task to check it"
+  (check_argv) and F794's `by_tool` ("Run the check X … on <tool>").
+- Fix: `on_done` sees the task's title is a check follow-up ("Run the check(s) …", also after "Next try at") and
+  moves its skipped checks to the by-hand list; `by_tool` files no new task for one.
+- Before (code at B1143's commit), tests/test_outcome_route.py test_follow_up_skips_again failed:
+  `FAIL no card offering to run the check yet again` (got a card with "Queue a task to check it"),
+  `FAIL no new Run the check task` (got "Run the check T39 (Run the check T26 (x) …)"), `FAIL both checks on the
+  by-hand list` (got []). After: passes; outcome, task_outcome and done suites pass.
+- Not covered: the R12 -> T9 -> T12 "Next try at" chain retrying one fenced edit (not a skipped check); B1147a
+  already closes a chain after 2 tries.
+
+**Not verified**: none for the check path.

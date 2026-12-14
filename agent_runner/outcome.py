@@ -21,6 +21,7 @@ from pathlib import Path
 from agent_runner import plan_concepts
 from agent_runner import plan as P
 from agent_runner import state as S
+from agent_runner import outcome_limits
 
 LABEL = 'OUTCOME'
 PREFIX = 'outcome-'
@@ -258,7 +259,7 @@ def by_tool(c, tid: str, title: str, checks: list[str]) -> list[str]:
     banned = outcome_limits.forbidden(c)  # B1143
     for ch in checks:
         tool = '' if outcome_limits.names_forbidden(ch, banned) else tool_for(ch, tools)
-        if tool and not re.search(r'\btried\b', ch, re.I) and outcome_triage._add(
+        if tool and not re.search(r'\btried\b', ch, re.I) and not outcome_limits.is_check_follow_up(title) and outcome_triage._add(
                 c, ['T', f'Run the check {tid} ({outcome_triage.plain(title or tid)}) left by hand on {tool}: {ch}. '
                          f'Check: {ch}, on {tool}', '--after', tid, '--pri', 'low']):
             continue
@@ -673,6 +674,8 @@ def on_done(c, tid: str, message: str = '', o: dict | None = None) -> str:
             pass
     if is_bug(tid) and o.get('reproduced') == 'no' and o['result'] in ('fixed', 'check skipped'):  # F648
         o['result'] = NOT_REPRODUCED
+    if outcome_limits.is_check_follow_up(title):  # B1142: a check gets one follow-up; skipped again, it goes by hand
+        o = outcome_limits.checks_by_hand(o)
     o, routed = route_runner_checks(c, tid, o)  # F745
     land(c, tid, o, message)
     said_hand = '; '.join(routed)
