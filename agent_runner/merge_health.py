@@ -361,7 +361,7 @@ def run_check(stamp: Path, log: Callable[[str], None] = print, logs: dict[str, s
         _, link = publish(PAGE_ID, src)
         rec.update(runs=len(all_stats), found=len(found), page=link or str(src))
         if found and not _open(prev.get('item', '')):
-            rec['item'] = file(found, link) or ''
+            rec['item'] = (open_item() if file is file_item else '') or file(found, link) or ''
         log(f'merge health: {len(all_stats)} run(s) checked, {len(found)} thing(s) off'
             + (f'; asked under Needs you ({rec["item"]})' if found and rec['item'] else '') + f'; report {link or src}')
         stamp.write_text(json.dumps(rec))
@@ -380,6 +380,20 @@ def _open(tid: str) -> bool:
     except Exception:  # noqa: BLE001
         return False
     return bool(re.search(rf'^- \[[ ~]\] \*\*{re.escape(tid)}\*\*', text, re.M))
+
+
+def open_item(text: str | None = None) -> str:
+    """T103: the id of a Merge health item still open in the plan ('' when none). A stamp that lost its item (another
+    config dir filed it, or the stamp was rewritten) adopts it, so no second item is tried: `plan add` refuses the
+    word-for-word twin, and the check then said nothing about it."""
+    try:
+        if text is None:
+            from agent_runner.state import C
+            text = (Path(C.root) / 'plan' / 'TODO.md').read_text()
+    except Exception:  # noqa: BLE001
+        return ''
+    m = re.search(r'^- \[[ ~]\] \*\*([A-Z]+\d+\w*)\*\*.*? Merge health: answer which recommended change', text, re.M)
+    return m[1] if m else ''
 
 
 AT = [0.0]
