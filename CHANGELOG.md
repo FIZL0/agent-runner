@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Needs you items with sudo steps get 'Run them for me': the sudo password typed once runs exactly those steps and shows each output (F797)
 - Fixed: a long command in a Needs you step wraps instead of being cut off (F796)
 - Changed: the Needs-you fold code moved out of outcome_triage into its own file (C106)
 - Added: Needs you items that wait on the same cause are folded into one card, and its answer reopens them all (F793)
