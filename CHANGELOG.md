@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: checked B1127's journal fence on agent-lab's plan clone (no code change) (T136)
 - Fixed: the fence lets a combined session write its partner tasks' journals in the plan clone (B1127)
 - Changed: the first-run mode question offers Normal (the default) beside Rapid, Careful and Production, and Enter keeps Normal (F785)
 - Changed: the merge queue rows moved to ui_model_mqueue.py (C107)
