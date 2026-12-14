@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: web_lanes import of renamed lane modules checked after F773 landed (no run start crash) (B1113)
 - Fixed: the fence lets a combined session write its partner tasks' journals in the plan clone (B1127)
 - Changed: the first-run mode question offers Normal (the default) beside Rapid, Careful and Production, and Enter keeps Normal (F785)
 - Changed: F790's red-main handling checked on real red mains (iFizBox) (T131)
