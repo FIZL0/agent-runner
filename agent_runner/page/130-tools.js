@@ -1,9 +1,11 @@
 /* --- F169: Tools ---------------------------------------------------------------------------------------------- */
-async function loadTools(){
+async function loadTools(again){
   try{const r=await fetch(tq('tools')), j=await r.json();S.toolOld=false;
     if(r.ok&&j&&Array.isArray(j.tools)){S.tools=j;S.toolErr=''}
     else{S.toolOld=oldRun(j);S.toolErr=plainOut(j,'The tools could not be read.')}}
-  catch(e){S.toolErr='Could not reach the run page to read the tools.'}
+  catch(e){  // B1152: a read made while the page starts can be dropped before it is sent (headless chromium): ask once more
+    if(again!==true){await new Promise(ok=>setTimeout(ok,700));return loadTools(true)}
+    S.toolErr='Could not reach the run page to read the tools.'}
   if(S.view==='tools')render();
   toolSpot();
 }
