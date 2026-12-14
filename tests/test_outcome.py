@@ -30,5 +30,31 @@ def test_whole_title():
     eq(outcome.whole_title('**Fix** the `x` thing. More | files: a'), 'Fix the x thing. More', 'whole_title')
 
 
+def test_rollup():
+    """F798: three by-hand checks waiting on one missing thing file one setup task, not three by-hand lines."""
+    from agent_runner import outcome_triage
+    with tempfile.TemporaryDirectory() as t:
+        c = Conf(Path(t))
+        c.done.write_text('# Done\n- [x] **F1** a\n- [x] **F2** b\n- [x] **F3** c\n- [x] **F4** d\n', encoding='utf-8')
+        added, old = [], outcome_triage._plan_add
+        outcome_triage._plan_add = lambda argv: (added.append(argv), f'T{len(added)}')[1]
+        try:
+            outcome.keep_by_hand(c, 'F1', ['stream a game from the windows-vm'], 'a')
+            outcome.keep_by_hand(c, 'F2', ['pair the controller in the windows-vm', 'look at the colours'], 'b')
+            eq(added, [], 'two checks on one missing machine: still listed')
+            outcome.keep_by_hand(c, 'F3', ['Apollo login on windows-vm'], 'c')
+            eq(len(added), 1, 'the third files one setup task')
+            has(added[0][1], 'Set up windows-vm', 'the task sets the machine up')
+            has(added[0][1], 'Apollo login on windows-vm', 'it carries the checks')
+            rows = outcome.by_hand(c, {'F1', 'F2', 'F3', 'F4'})
+            eq([r[2] for r in rows], ['look at the colours'], 'only the other check stays on the list')
+            outcome.keep_by_hand(c, 'F4', ['windows-vm once more', 'tap it on the phone', 'and on the phone again',
+                                           'the phone a third time'], 'd')
+            eq(len(added), 1, 'a later check for it joins the filed task; a phone in hand files no setup task')
+            check('windows-vm once more' not in [r[2] for r in outcome.by_hand(c, {'F4'})], 'and leaves the list')
+        finally:
+            outcome_triage._plan_add = old
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_whole_title]))
+    sys.exit(report([test_whole_title, test_rollup]))

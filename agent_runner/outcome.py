@@ -238,6 +238,8 @@ def keep_by_hand(c, tid: str, checks: list[str], title: str = '') -> None:
     if not checks:
         return
     r.setdefault('items', {})[tid] = {'title': title or tid, 'checks': list(checks), 'at': time.time()}
+    from agent_runner import outcome_limits, outcome_triage
+    r = outcome_limits.rollup(c, r, _tools(c), lambda argv: outcome_triage._add(c, argv))  # F798
     _file(c, HAND).write_text(json.dumps(r), encoding='utf-8')
 
 

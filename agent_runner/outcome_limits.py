@@ -1,0 +1,57 @@
+"""Limits on where a skipped check goes (the by-hand list, a follow-up task):
+
+- F798: 3 or more by-hand checks waiting on one missing machine (a test host, a VM) file one task to set that
+  machine up, instead of listing each check.
+"""
+from __future__ import annotations
+
+import re
+import time
+
+ROLLUP_MIN = 3
+HOSTS = re.compile(r'\b([\w-]*-vm|vm|test host|[\w-]+ host)\b', re.I)
+
+
+def resource_of(check: str, tools: dict | None = None) -> str:
+    """F798: the missing machine a by-hand check waits on (a VM, a test host); '' when none. A device in a person's
+    hand (a phone, a watch) is not one: its checks already show as one group under that device's heading."""
+    from agent_runner.outcome import tool_for
+    if tool_for(check, tools):
+        return ''  # a configured tool is not missing
+    m = HOSTS.search(check or '')
+    return m.group(1).lower() if m else ''
+
+
+def setup_argv(res: str, checks: list[tuple[str, str]]) -> list[str]:
+    """F798: `plan add` arguments of the one task that sets `res` up for the checks waiting on it."""
+    listed = '; '.join(f'{t}: {ch}' for t, ch in checks[:8]) + ('; …' if len(checks) > 8 else '')
+    return ['T', f'Set up {res} so agents can run checks on it: {len(checks)} by-hand checks wait on it ({listed}). '
+                 f'Register it under [run.tools] (or build a test host on a spare machine); if only a person can '
+                 f'(plug in a device), block asking for that one step. Then run the checks. '
+                 f'Check: `agent-runner hosts` or [run.tools] lists {res}', '--pri', 'low']
+
+
+def rollup(c, r: dict, tools: dict | None, add, skip=lambda ch: False) -> dict:
+    """F798: `r` (the by-hand list) with the checks of any missing thing named by ROLLUP_MIN or more checks moved
+    into one setup task (`add(argv)` -> its id; when it files nothing the checks stay listed). `skip(check)`: a
+    check never rolled up (a resource the project forbids, B1143)."""
+    groups: dict[str, list[tuple[str, str]]] = {}
+    for tid, v in (r.get('items') or {}).items():
+        for ch in v.get('checks') or []:
+            if not skip(ch) and (res := resource_of(ch, tools)):
+                groups.setdefault(res, []).append((tid, ch))
+    rolled = r.setdefault('rolled', {})
+    for res, chs in groups.items():
+        if len(chs) < ROLLUP_MIN and res not in rolled:
+            continue
+        got = (rolled.get(res) or {}).get('task') or add(setup_argv(res, chs))
+        if not got:
+            continue
+        gone = {(t, ch) for t, ch in chs}
+        rolled[res] = {'task': got, 'checks': [*((rolled.get(res) or {}).get('checks') or []), *[ch for _t, ch in chs]],
+                       'at': time.time()}
+        for tid, v in list(r['items'].items()):
+            v['checks'] = [ch for ch in v.get('checks') or [] if (tid, ch) not in gone]
+            if not v['checks']:
+                del r['items'][tid]
+    return r
