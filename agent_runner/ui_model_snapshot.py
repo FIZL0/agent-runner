@@ -270,8 +270,8 @@ def session_rows(st: dict, ls: list[str], titles: dict[str, str], now: float, li
 
 
 def _merge_queue(st: dict, titles: dict) -> dict:
-    """F767f: the merge queue's rows for the run page (ui_model_queue.merge_queue_rows)."""
-    from agent_runner.ui_model_queue import merge_queue_rows
+    """F767f: the merge queue's rows for the run page (ui_model_mqueue.merge_queue_rows)."""
+    from agent_runner.ui_model_mqueue import merge_queue_rows
     return merge_queue_rows(st, titles)
 
 

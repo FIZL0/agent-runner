@@ -210,7 +210,7 @@ class QueueRun:
 
     def state(self) -> dict:
         """F767f: the queue for the run state's `merge_queue`: entries in order (an entry out for repair last,
-        as 'repair') and how many gates run at once; ui_model_queue.merge_queue_rows reads it."""
+        as 'repair') and how many gates run at once; ui_model_mqueue.merge_queue_rows reads it."""
         with self.lock:
             started = getattr(self, 'started', {})
             ent = [{'id': e.task, 'state': e.state, 'since': started.get(e.task) if e.state == MQ.TESTING else None}

@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from _check import check, eq, report, ROOT  # noqa: E402
 
-from agent_runner import merge_queue as MQ, ui_model_queue as Q  # noqa: E402
+from agent_runner import merge_queue as MQ, ui_model_mqueue as Q  # noqa: E402
 
 NOW = 1_800_000_000.0
 FIVE = {'gates': 3, 'entries': [

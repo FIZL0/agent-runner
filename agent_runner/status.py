@@ -981,7 +981,7 @@ def status_text(up: bool, st: dict, log_lines: list[str], titles: dict[str, str]
         out += tool_lines(st)  # F168
     out += until_lines()
     out += [x for x in (_hosts_line(),) if x]  # F726
-    from agent_runner.ui_model_queue import merge_queue_lines
+    from agent_runner.ui_model_mqueue import merge_queue_lines
     mq = merge_queue_lines(st, titles)  # F767f: the merge queue in order, in place of merging
     out += mq
     if st.get('merging') and not mq:
