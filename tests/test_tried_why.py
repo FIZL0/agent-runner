@@ -57,6 +57,9 @@ def test_words():
     eq(T.recommend('left', 'tests'), 'needs you: read why, then answer it under Needs you or retry', 'left')
     eq(T.log_of('the fix session aborted the merge; its reason is in /x/notes/fix-T1.log'), '/x/notes/fix-T1.log', 'log')
     has(T.retry_note(rows['T1'], 'look at main.rs'), r'^retry: last attempt stopped at build: .*; next: retry from wip/T1.*; look at main.rs$', 'note')
+    eq(T.step_of('parked', 'gate failed: FAILED (failures=1)'), 'tests', 'B1154: a unittest failure is tests')
+    eq(T.about({'kind': 'parked', 'why': 'FAILED (errors=2)'})['next'], 'retry and fix the failing tests', 'B1154: next')
+    eq(T.step_of('parked', 'tests/test_x.py: AssertionError'), 'tests', 'B1154: an assertion is tests')
     eq(T.step_of('parked', 'clippy: warning; see the latest room'), 'clippy', 'no step in latest or room')
 
 
@@ -84,6 +87,14 @@ def test_retry():
     has(git(state.ROOT, 'log', '-1', '--format=%s'), 'retry T1', 'committed')
     land.retry_reopened(tried, closed, 'main')
     eq(tried, set(), 'back in the pool')
+    print('B1153: a task parked PARK_LIMIT times: a Retry is the go-ahead, the parks no longer block it')
+    from agent_runner import sched
+    for w in ('wip/T1', 'wip/T1-2'):
+        git(state.ROOT, 'branch', w)
+    eq(len(sched.parked_attempts().get('T1', [])), sched.PARK_LIMIT, 'parked twice: would block on a person')
+    r = cmd('plan', 'retry', 'T1')
+    eq(r.returncode, 0, f'second retry ran {r.stderr}')
+    eq(sched.parked_attempts().get('T1', []), [], 'after Retry the earlier parks are forgiven')
     r = cmd('plan', 'retry', 'Z9')
     check(r.returncode != 0, 'no such task is refused', r.stdout)
     P.block('T2', 'needs the rest', todo=state.C.todo)
