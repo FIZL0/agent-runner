@@ -57,6 +57,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: the Status view's merging-together group is screenshotted from a lab fixture in its test suite (T109)
 - Changed: T108 batch merge group live check retried; no batch merge to see (T108)
 - Changed: T107 live batch-group check tried; no batch merge happened to watch (T107)
+- Added: the main-has-moved notice shows in a branch's own section of Tasks in the run app (F773)
 - Added: bug tasks need journal evidence of a failing-before check (or why it is obvious); couldn't reproduce blocks unless a by-hand check is left; a still-broken bug report names the ticked task and its old check (F784)
 - Fixed: the merge queue holds tasks while main fails its own tests, files one critical fix and merges them after, instead of parking them (B1125)
 - Fixed: the question card no longer scrolls sideways on a phone (B1131)
