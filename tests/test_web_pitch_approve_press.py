@@ -24,7 +24,7 @@ from agent_runner.config import _cfg  # noqa: E402
 FIND = """(() => { const b = [...document.querySelectorAll('button')].find(b => b.textContent.trim() == %s
   && b.offsetParent); if (!b) return false; b.click(); return true })()"""
 SHOWN = """[...document.querySelectorAll('button')].some(b => b.textContent.trim() == %s && b.offsetParent)"""
-OPEN = """(() => { const c = document.querySelector('[data-needopen="pitch1"]'); if (!c) return false; c.click();
+OPEN = """(() => { const c = document.querySelector('[data-k="reviewline"]'); if (!c) return false; c.click();
   return true })()"""
 
 
@@ -83,7 +83,7 @@ def test_press_approve(tmp: Path) -> None:
     S.init(repo)
     watch_usage.C = S.C
     drawn = web_snapshot.run_snapshot()  # the page as drawn: F1 alone in the pitch
-    eq([n['id'] for n in drawn.get('needs', []) if n.get('label') == 'PITCH'], ['pitch1'], 'the pitch is under Needs you')
+    eq([n['id'] for n in drawn.get('review', [])], ['pitch1'], 'the pitch is under Review (F733d)')
     store['changes'].append(_change('F2', f2, f1))  # F2 joins the pitch after the page was drawn
     pitch.store_file().write_text(json.dumps(store), encoding='utf-8')
     token = W.web_token()
@@ -101,7 +101,7 @@ def test_press_approve(tmp: Path) -> None:
                 page = [t for t in json.load(r) if t.get('type') == 'page'][0]
             tab = shot.Tab(page['webSocketDebuggerUrl'])
             tab.call('Page.navigate', url=url)
-            check(_until(lambda: tab.eval(OPEN)), 'the pitch card is on the page and opens')
+            check(_until(lambda: tab.eval(OPEN)), 'the review line is on the page and opens Review')
             check(_until(lambda: tab.eval(SHOWN % name)), 'the page shows the Approve button')
             check(tab.eval(FIND % name), 'Approve is pressed')
             states = lambda: {x['id']: x['state'] for x in pitch.read()['changes']}  # noqa: E731
