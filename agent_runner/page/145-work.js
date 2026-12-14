@@ -66,7 +66,7 @@ function workHTML(qs,pk,sh,shOb){
   histAsk();
   const use=S.snap.usage||[], ms=mergeRows(S.snap), ws=slots().filter(s=>s.state!=='merging'&&s.task), now=workNowIds();
   const up=workUpNext(qs,now), land=histDone(S.snap), badge=slotBadge(S.snap,ws.length);
-  const nowRows=ws.map(slotRow).join('')+(ms.length?`<div class="mghead small" data-k="mq:now">Merge queue · finished, no slot busy</div>`+ms.map(mergeRow).join(''):'');  // B1156
+  const nowRows=ws.map(slotRow).join('')+(ms.length?`<div class="mghead small" data-k="mq:now">Merge queue · finished, no slot busy</div>`+ms.map(m=>mergeRow(m)).join(''):'');  // B1156; T143: not map's index as the word
   const meters=use.length?card(use.map(u=>meterHTML({name:u.name,pct:u.pct,said:u.pct+'%'})).join(''),'','data-k="usage"'):'';
   const parked=pk.length||sh.length||shOb?shOb+workList('parked',[...pk.map(q=>parkedCard(q)),...sh.map(q=>shelvedCard(q))]):'';  // F696: 5 rows, then Show all
   const prs=S.snap.prs||[];  // BUG3: no Releases section: release cards stand in Up next, in queue order

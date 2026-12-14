@@ -74,6 +74,14 @@ def test_row_and_button():
     eq(logic_js([['planWords', rows['T1'], [], []]])[0][:18], 'Stopped this run: ', 'the row says it stopped')
 
 
+def test_merge_row_word():
+    """T143: rows.map(mergeRow) handed map's index to mergeRow as its word: Work's merge rows read '1', '2'"""
+    import re
+    pages = Path(__file__).resolve().parent.parent / 'agent_runner' / 'page'
+    bad = [p.name for p in pages.glob('*.js') if re.search(r'\.map\(mergeRow\)', p.read_text())]
+    eq(bad, [], 'no page file maps mergeRow directly (the index would be its word)')
+
+
 def test_merge_queue():
     print('B1156: a tried task that finished and waits in the merge queue says so, with its place and gate')
     import time
@@ -138,7 +146,7 @@ def main() -> int:
     git(repo, 'commit', '-qm', 'start')
     os.environ['AGENT_RUNNER_REPO'] = str(repo)
     state.init(repo)
-    return report([test_words, test_row_and_button, test_merge_queue, test_retry])
+    return report([test_words, test_row_and_button, test_merge_queue, test_merge_row_word, test_retry])
 
 
 if __name__ == '__main__':
