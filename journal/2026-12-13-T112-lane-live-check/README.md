@@ -10,3 +10,7 @@
 - Result: the check passes; no code change.
 
 **Not verified**: none.
+
+## Retry (after B1148)
+
+The live check passed on the earlier attempt (above); its merge failed the gate twice on tests/test_no_claude.py, which this task does not touch. Re-landed the journal only; test_no_claude.py passes alone on this branch. The live run was not repeated: it already passed and nothing in lanes changed.
