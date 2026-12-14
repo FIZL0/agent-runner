@@ -239,6 +239,8 @@ def keep_by_hand(c, tid: str, checks: list[str], title: str = '') -> None:
 def by_hand(c, done=None) -> list[tuple[str, str, str]]:
     """The 'Try these by hand' list: (task id, its title, the check) for each landed task's by-hand check."""
     items = (_read(c, HAND).get('items') or {})
+    if _read(c, HAND).get('triage'):
+        return []  # F799: past [run] by_hand_max a triage task shortens the list; until it lands, no longer list
     if done is None:
         try:
             from agent_runner.ready import _ticked

@@ -136,7 +136,14 @@ def settle_hand(c, done: set) -> None:
     r = outcome._read(c, outcome.HAND)
     items = r.get('items') or {}
     changed = False
-    for t, v in list(items.items()):
+    for t, v in list(items.items()):  # F799: a check waiting on a task that has landed since is stale
+        fresh = [ch for ch in v.get('checks') or [] if not stale(ch, t, done)]
+        if fresh != list(v.get('checks') or []):
+            v['checks'] = fresh
+            changed = True
+            if not fresh:
+                del items[t]
+                continue
         if t not in done or v.get('settled'):
             continue
         keep = []
@@ -149,8 +156,38 @@ def settle_hand(c, done: set) -> None:
         if not keep:
             del items[t]
         changed = True
+    if r.get('triage') and r['triage'] in done:
+        r.pop('triage')  # the triage task landed: the list shows again (and may queue another)
+        changed = True
+    n = sum(len(v.get('checks') or []) for t, v in items.items() if t in done)
+    most = by_hand_max(c)
+    if most and n > most and not r.get('triage'):
+        got = _add(c, ['T', f'Triage the Try these by hand list: {n} checks, more than [run] by_hand_max ({most}). '
+                            'Drop duplicates and stale ones, run what a shared tool here can run, and keep at most '
+                            f'{most} for a person. Check: the list holds at most {most} checks', '--pri', 'low'])
+        if got:
+            r['triage'] = got
+            changed = True
     if changed:
         outcome._file(c, outcome.HAND).write_text(json.dumps({**r, 'items': items}), encoding='utf-8')
+
+
+WAITS = re.compile(r'\b(?:until|till|after|once|when|waits?|waiting|blocked|lands?|landed|needs?)\b', re.I)
+
+
+def stale(check: str, tid: str, done: set) -> bool:
+    """F799: a by-hand check whose reason waits on another task that is done now ('no APK until F31 lands')."""
+    if not WAITS.search(check or ''):
+        return False
+    return any(i != tid and i in done for i in re.findall(r'\b[A-Z]{1,2}\d+[a-z]?\b', check or ''))
+
+
+def by_hand_max(c) -> int:
+    """F799: [run] by_hand_max, the most by-hand checks shown before one triage task is queued; 0 = no limit."""
+    try:
+        return max(0, int((c.run or {}).get('by_hand_max', 10)))
+    except (AttributeError, TypeError, ValueError):
+        return 10
 
 
 def settle_backlog(c, files, done: set) -> None:
