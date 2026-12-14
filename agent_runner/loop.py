@@ -574,6 +574,11 @@ def _finish(tid: str, n: int, sid: str, branch: str) -> bool:
     for h in git('for-each-ref', '--format=%(refname)', f'{HELD}{tid}/', f'{FIXED}{tid}/').stdout.split():
         git('update-ref', '-d', h)
     note(f'{tid}: not merged, parked as {wip} — {why}')
+    from agent_runner import red_queue  # F790: a follow-up filed on the parked branch still reaches the plan
+    try:
+        red_queue.carry_filed(tid, wip, branch)
+    except Exception as e:  # noqa: BLE001 - the park stands whatever the copy does
+        log(f'{tid}: could not copy the tasks filed on {wip} to the plan: {e!r}')
     log(f'{tid}: not merged, parked as {wip} — {why}. Its {len(commits)} commits are kept there. The task stays '
         f'open and starts again by itself in the next run (in this one once its line is edited: '
         f'`{C.command} plan note {tid} "..."`), its next attempt pointed at {wip}', EV_PARKED, tid, why=why, wip=wip)
