@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.128.0 (2026-12-15)
+
 - Added: Runner Home sends one push naming the project and the cause when a run died and it restarts it (B1161c)
 - Changed: checked by hand that Runner Home reads a real oom-kill as a run's cause of death (T150)
 - Fixed: the runner's own task marks left uncommitted in the main checkout no longer hold merges; edits that do hold show as one Needs you item (B1162)
@@ -125,6 +127,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: T119 rechecked the research-task rule; no research task since F783 yet (T119)
 - Changed: T118 checked for a research task following the research landing rule; none yet (T118)
 - Fixed: the Stalled card says why a run is idle for waits other than tried tasks (from the scheduler's dry run) (B1137)
+## 0.128.0 (2026-12-13)
+
 - Changed: T117 checked for a research task landed under the F783 rule; none yet (T117)
 - Changed: T115 checked for a live research task under the F783 rule; none has run yet (T115)
 - Fixed: the stall check counts a tool whose output keeps growing as working, even with little CPU (T100)
