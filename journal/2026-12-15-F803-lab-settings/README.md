@@ -8,3 +8,4 @@ The patch had two parts that do not depend on each other: lab settings and a sid
 **Not verified**: I did not click Save in the lab to watch the example snapshot redraw, because the shot tool takes one picture and does not interact. The pure logic (labSaved/labShown) has no unit test of its own.
 
 The Save logic checked with node: labSaved keeps slots=5 and releases=false. labShown then adds slots s2 and s3 from the queue and empties releases. The click itself in the browser was not done.
+- Session 2: brought the five files over from wip/F803, kept main's newer selfBusy line in 180-live.js; page tests pass again.
