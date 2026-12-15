@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: [run] slot_memory_share caps each slot's memory; a slot killed for memory resumes, and blocks after 2 kills with its peak (F810)
 - Changed: a merge that fails its gate gets repair sessions until one commits a fix (up to 4), not one then a park (F813)
 - Added: Runner Home sends one push naming the project and the cause when a run died and it restarts it (B1161c)
 - Changed: checked by hand that Runner Home reads a real oom-kill as a run's cause of death (T150)
