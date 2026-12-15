@@ -18,7 +18,7 @@ import urllib.parse
 import uuid
 from pathlib import Path
 
-from agent_runner import audit, build_clean, inbox_lock, slot_prep, join, no_push, plan as P, plan_concepts, plan_guard, plat, pr, pr_feedback, sched, session_theme, shared_tools, stack, stranded, task_size
+from agent_runner import audit, build_clean, inbox_lock, slot_prep, join, no_push, plan as P, plan_concepts, plan_guard, plat, pr, slot_oom, pr_feedback, sched, session_theme, shared_tools, stack, stranded, task_size
 from agent_runner.attach import UnloggedFile, Viewers, pty_resize, pty_write
 pipe_send = lambda *a: __import__('agent_runner.conpty', fromlist=['x']).pipe_send(*a)  # C68: ConPTY loads on Windows only
 from agent_runner.config import finished_mark, pinned_login, runner_cmd, shown_cmd
@@ -1037,7 +1037,7 @@ class HiddenMux:
         # F106b: a headless session gets its brief (or resume message) as the first stream-json message
         stream = {'stream': True, 'brief': prompt, 'sid': sid, 'events': str(stream_file(sid))} \
             if stream_engine() and backend_for(model) is not HARNESS else {}
-        job.write_text(json.dumps({'argv': agent_argv(prompt, sid, model, idle, f'slot{n}', resume, cwd=cwd), 'cwd': str(cwd),
+        job.write_text(json.dumps({'argv': slot_oom.scoped(n, agent_argv(prompt, sid, model, idle, f'slot{n}', resume, cwd=cwd)), 'cwd': str(cwd),
                                    'env': envd, 'marker': str(marker), 'log': str(logfile), **stream}), encoding='utf-8')
         shim = [*runner_cmd(), 'run', '--slot-shim', str(job)]
         if plat.WINDOWS and (stream or not plat.has_conpty()):

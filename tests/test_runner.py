@@ -7330,7 +7330,8 @@ def test_stream_engine_f106b(repo: Path, tmp: Path):
     git(d, 'checkout', '-q', '-B', 'task/Z8', 'main')
     saved, old = m_slots.MUX, dict(m_state.C.run)
     N.MUX = m_slots.HiddenMux()
-    m_state.C.run.update({'agent': str(agent), 'engine': 'stream', 'remote_slots': 'always'})
+    m_state.C.run.update({'agent': str(agent), 'engine': 'stream', 'remote_slots': 'always',
+                     'slot_memory_share': 0})  # F810's scope would prefix argv
     m_state.C.notes('slot7.end').unlink(missing_ok=True)
     pid = 0
     try:

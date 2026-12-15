@@ -38,15 +38,16 @@ else:
     hog_unit, calm_unit = f'ar-test-hog-{pid}', f'ar-test-calm-{pid}'
     hog = sp.Popen([*plat.slot_scope(hog_unit, memory_max=64 << 20), sys.executable, '-c',
                     'b=[]\nwhile True: b.append(bytearray(8<<20))'], stdout=sp.DEVNULL, stderr=sp.DEVNULL)
-    calm = sp.Popen([*plat.slot_scope(calm_unit, memory_max=64 << 20), 'sleep', '30'],
+    calm = sp.Popen([*plat.slot_scope(calm_unit, memory_max=64 << 20), 'sleep', '900'],  # outlives the hog: MemoryHigh throttles it, so its kill can take a minute
+
                     stdout=sp.DEVNULL, stderr=sp.DEVNULL)
     try:
-        hog.wait(timeout=60)
+        hog.wait(timeout=300)
         res = plat.scope_result(hog_unit)
         check(res.get('Result') == 'oom-kill', f'hog scope Result=oom-kill (got {res})')
         check(bool(plat.oom_reason(res)), 'hog gives an oom reason: %s' % plat.oom_reason(res))
         time.sleep(0.5)
-        check(calm.poll() is None, 'the other slot goes on')
+        check(calm.poll() is None, f'the other slot goes on (rc {calm.poll()})')
         check(True, 'the run (this process) goes on')
     finally:
         calm.kill()
