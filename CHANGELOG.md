@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a merge repair session that says the failure is main's own now holds the task for the critical fix instead of parking it (B1170)
 - Fixed: the Tools page's status line under a tool's name wraps, so nothing overflows at 390px (B1166)
 - Added: the run page's lab (/lab) for every project with a lab adapter or a concept page, started through agent-lab (F811)
 - Fixed: a critical fix for a red main no longer waits for a finished task on its files that is merging or in repair (B1169)
