@@ -810,13 +810,22 @@ TOML = 'runner.toml'  # the `source` of a shared tool of the project's, as GET /
 
 
 def _toml_tools(c) -> dict[str, dict]:
-    """[run.tools] as the main checkout's runner.toml has it now: no worktree's, no other file's."""
-    from agent_runner.config import _load
-    try:
-        tools = (_load(Path(project(c), TOML)).get('run') or {}).get('tools')
-    except (OSError, ValueError, AttributeError):
-        return {}
-    return {n: t for n, t in tools.items() if isinstance(t, dict)} if isinstance(tools, dict) else {}
+    """[run.tools] as the main checkout's runner.toml has it now, with its runner.local.toml laid over it tool by
+    tool (B1165: a tool set only there has its page and start too); no worktree's."""
+    from agent_runner.config import LOCAL, _load
+    out: dict[str, dict] = {}
+    for f in (TOML, LOCAL):
+        p = Path(project(c), f)
+        if not p.is_file():
+            continue
+        try:
+            tools = (_load(p).get('run') or {}).get('tools')
+        except (OSError, ValueError, AttributeError):
+            continue
+        for n, t in (tools.items() if isinstance(tools, dict) else ()):
+            if isinstance(t, dict):
+                out[n] = {**out.get(n, {}), **t}
+    return out
 
 
 def tool_page(c, name: str, t: dict | None = None) -> dict:
