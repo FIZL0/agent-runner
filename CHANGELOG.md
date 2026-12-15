@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: checked by screenshot that a real parked merge's Needs you popup lists its attempts readably (F806's skipped check) (T148)
 - Added: `plan ask` stores a DECIDE's option tasks, refusing at once any task `plan add` would refuse (F802)
 - Fixed: checked by lab screenshot that a concept question card shows Open concept and Preview (T147)
 - Fixed: the lab chat's Keep offers 'Add to <task> as a note' or 'File as new task' when the change looks like an open task, instead of an error with commands (B1160)
