@@ -45,7 +45,7 @@ def shots() -> None:
     if not shot.browser():
         print('no chromium here: Tools shots skipped')
         return
-    import lab
+    from agent_runner import web as W
     out = ROOT / 'build' / 'tools-shots'
     out.mkdir(parents=True, exist_ok=True)
     page = {'ok': True, 'tools': [], 'aliases': [], 'secure': True, 'https': '', 'windows': False, 'stored': '',
@@ -54,9 +54,9 @@ def shots() -> None:
                                                  'launches': [{'label': 'Released version (installed)', 'cmd': 'agent-runner'},
                                                               {'label': 'Work in progress: task/F771', 'cmd': '/home/me/runs/agent-runner/s1/run'}]}), \
             mock.patch('agent_runner.devices.page', lambda *a, **k: page):
-        srv, _ = lab.serve(port=0)
+        srv = W.serve('shottok', 0, '127.0.0.1', snap=lambda: {})
         try:
-            url = f'http://127.0.0.1:{srv.server_address[1]}/?t={lab.TOKEN}#tools'
+            url = f'http://127.0.0.1:{srv.server_address[1]}/?t=shottok#tools'
             for w in (390, 1280):
                 said = io.StringIO()
                 with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
