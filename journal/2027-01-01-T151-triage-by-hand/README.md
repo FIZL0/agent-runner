@@ -1,0 +1,13 @@
+# T151 Triage the Try these by hand list
+
+The list (.runner/outcome/by-hand.json in the main checkout's runner state, not in git) showed 11 checks; it now holds 11 entries of which 8 belong to landed tasks and so are listed (B1144, B1165, T150 are still open and not shown). Backup: .runner/outcome/by-hand.before-T151.json.
+
+- Dropped B1161b's oom-kill check: same as T150's (T150 is the task that runs it).
+- Dropped B1167 "on Windows/macOS check leftover ttyds": the runner here is Linux; no such device to hand anyone.
+- Merged B1164 (Lab from the https run page on a phone) into F752's phone lab check.
+- Merged F807 (Run and Stop in a live terminal popup) into B1144's terminal check.
+- Merged B1131 (phone cards, pick list, dropdown) into B1130's iPhone check.
+- Tried filing B1165's sa-local-runner look as a runner task: refused, B1165 is still open and holds that check itself.
+- No shared tool fits the rest (iphone15 is iFizBox's phone; t490 covers none of these).
+
+**Not verified**: none of the remaining checks were run (phone, mic, passkey, reboot, Google sign-in, sudo).
