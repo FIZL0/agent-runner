@@ -12,6 +12,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: the run page's lab (/lab) for every project with a lab adapter or a concept page, started through agent-lab (F811)
 - Fixed: a critical fix for a red main no longer waits for a finished task on its files that is merging or in repair (B1169)
 - Fixed: with no [run] failures/retest set, a merge failing a test that also fails on main now waits for one fix instead of being parked (B1168)
+- Added: a chat's question answered elsewhere shows as a closed card with the pick ticked and no buttons (F758)
 - Added: the lab's Tools page shows example tools and answers their presses (F804a1)
 - Changed: the Try these by hand list is triaged down to 10 checks (T149)
 - Added: the lab's Review tab shows example changes with their code, to try Approve and See the code (F804a)
