@@ -400,6 +400,42 @@ def test_edits_held(tmp: Path):
         S.alarm = alarm
 
 
+def test_dirty_land(tmp: Path):
+    print('F800: plan edits in the main checkout are committed before the land; code edits it touches stop it once')
+    from agent_runner import edits_held as EH, freeze
+    from agent_runner import state as S
+    (tmp / 'f800a').mkdir()
+    (tmp / 'f800b').mkdir()
+    repo = make_repo(tmp / 'f800a')
+    state.init(repo)
+    (repo / 'plan/TODO.md').write_text('# TODO\n\nleft by the runner\n', encoding='utf-8')
+    merged = git(repo, 'rev-parse', 'task/B1').strip()
+    eq(land.land('B1', 'main', merged), None, 'the merge lands over a dirty plan/TODO.md')
+    eq(git(repo, 'status', '--porcelain').strip(), '', 'the plan edit is committed')
+    check('left by the runner' in git(repo, 'show', 'HEAD^1:plan/TODO.md')
+          or 'left by the runner' in git(repo, 'show', 'HEAD:plan/TODO.md').strip(), 'with its text')
+    repo2 = make_repo(tmp / 'f800b')
+    state.init(repo2)
+    (repo2 / 'b2.py').write_text('a person edits it\n', encoding='utf-8')
+    merged = git(repo2, 'rev-parse', 'task/B2').strip()
+    alarms = []
+    saved = (S.alarm, land.LAND_WAIT, freeze.pause, land.alarm)
+    S.alarm = land.alarm = lambda *a: alarms.append(a)
+    land.LAND_WAIT, freeze.pause = 0.5, lambda s: time.sleep(0.2)
+    EH.stall_over()
+    try:
+        why = land.land('B2', 'main', merged)
+        check(why and why.startswith(join.EDITED), 'a code edit the merge changes stops it', why)
+        why = land.land('B2', 'main', merged)
+        check(why and why.startswith(join.EDITED), 'again, for the next try', why)
+        eq(len(alarms), 1, 'one notify for the stall, not one per try')
+        eq((repo2 / 'b2.py').read_text(encoding='utf-8'), 'a person edits it\n', 'the edit is untouched')
+        eq(git(repo2, 'log', '-1', '--format=%s').strip(), 'start', 'nothing landed, no repair commit')
+    finally:
+        S.alarm, land.LAND_WAIT, freeze.pause, land.alarm = saved
+        EH.stall_over()
+
+
 def test_research_queues(tmp: Path):
     print('F744: research whose diff changes code: approve off lands the findings and queues the rest; on, it asks')
     repo = tmp / 'research'
@@ -553,7 +589,7 @@ def main() -> int:
         return report([lambda: test_build(repo), lambda: test_test(repo), lambda: test_land(repo),
                        lambda: test_release_holds(repo), lambda: test_foreign_folder(repo, Path(tmp)),
                        lambda: test_gated_moves(Path(tmp)), lambda: test_file_misses(Path(tmp)),
-                       lambda: test_red_main(Path(tmp)), lambda: test_edits_held(Path(tmp)),
+                       lambda: test_red_main(Path(tmp)), lambda: test_edits_held(Path(tmp)), lambda: test_dirty_land(Path(tmp)),
                        lambda: test_research_queues(Path(tmp)), lambda: test_gate_hang(repo),
                        lambda: test_fixable_fails(Path(tmp))])
 

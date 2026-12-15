@@ -531,7 +531,10 @@ def _finish(tid: str, n: int, sid: str, branch: str) -> bool:
     while (why := over or unsettled or agent_hold.once_right(tid, lambda: merge(tid, branch), halted)) and why.startswith((EDITED, ELSEWHERE)):
         # Tested and only waiting on somebody's edits: parking it would throw the work away for a fresh
         # attempt. The branch stays task/<ID> (`pick` leaves it alone, the next run's `unmerged` takes it).
-        alarm(f'{tid} is not merging: ' + ('uncommitted edits in the main checkout' if why.startswith(EDITED)
+        from agent_runner import edits_held  # B1034: past 30 min, one Needs you ask
+        from agent_runner.state import edited as S_edited
+        say = (lambda t, b: edits_held.notify_once(sorted(S_edited()), t, b)) if why.startswith(EDITED) else alarm  # F800
+        say(f'{tid} is not merging: ' + ('uncommitted edits in the main checkout' if why.startswith(EDITED)
                                            else f'{branch} is not checked out'),
               f'{why}. task/{tid} stays, tested, and merges again once ' +
               ('they are committed (or moved to a branch).' if why.startswith(EDITED) else
@@ -547,13 +550,14 @@ def _finish(tid: str, n: int, sid: str, branch: str) -> bool:
                 edits_held.forget(tid)
                 log(f'{tid}: the run stops; task/{tid} waits for the next run to merge it', EV_DEFERRED, tid)
                 return False
-            if time.time() - since > REMIND_EVERY:  # still nobody: say it again, as loud
+            if time.time() - since > REMIND_EVERY and not why.startswith(EDITED):  # still nobody (F800: edits notify once): say it again, as loud
                 since = time.time()
                 alarm(f'{tid} is still not merging', f'{why}. task/{tid} has waited since '
                       f'{dt.datetime.fromtimestamp(since - REMIND_EVERY):%H:%M} or earlier.')
             time.sleep(EDITS_POLL)
         ON_EDITS.discard(tid)
         edits_held.forget(tid)
+        edits_held.stall_over()
         log(f'{tid}: the main checkout is clear again; merging task/{tid} now')
     if why is False:  # B764c: it needed a fix session, and the wait for one ended
         return halted() and _finish(tid, n, sid, branch)  # dropped meanwhile: it goes as one dropped before its merge
