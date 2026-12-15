@@ -1,0 +1,18 @@
+# Merge health (R34)
+
+Cause: every task's `done --changelog` inserts its line FIRST under `## Unreleased` in CHANGELOG.md
+(`done.py changelog_line`). Two tasks landing close together both edit the same lines, so the merge
+into main always conflicts on CHANGELOG.md; the merge then counts as a failed gate and goes to a repair session.
+
+Evidence (.runner/run.log, 2026-12-10..14): 244 "the merge fails the gate — handing it to a repair session"
+(102 on 12-12, 62 on 12-13), each followed by "its gate failed; out of the queue for a repair".
+.runner/fixer.log has 204 repair sections: 105 hold "Automatic merge failed", 98 of those
+"CONFLICT (content): Merge conflict in CHANGELOG.md" (only 7 conflict elsewhere). The rest are real test failures
+(test_control.py 19x, ImportError after a re-export dropped, etc.).
+Worst result: 146 "not merged, parked as wip/..." lines, "no repair: the repair session committed nothing" 121x and
+"rewrote the merge instead of committing on top" 25x, i.e. the repair session cannot fix a conflict it is not given the way to resolve.
+
+Fix queued: make CHANGELOG.md merge with the union driver (`CHANGELOG.md merge=union` in .gitattributes), or have
+the merge resolve CHANGELOG.md conflicts by keeping both sides. Test failures are a separate, smaller share.
+
+**Not verified**: the fix itself (not built); counts are from grep of run.log/fixer.log, repair sections split by header.
