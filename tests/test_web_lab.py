@@ -59,4 +59,66 @@ check(ok, {'kept': {'B94': 'approve'}, 'answer': {'ok': True, 'out': ''}}, 'Appr
 check(gone['answer']['ok'], False, 'an answered change waits no more')
 check(other, None, 'other actions are not the lab review\'s')
 check(parsed, {'F91': 'approve'}, 'only known changes are kept')
+
+# F811: a project with only a concept page has the lab, and /lab starts agent-lab (faked) on that page
+import os  # noqa: E402
+
+FAKE = r'''import http.server, sys, json
+args = sys.argv[1:]
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        b = json.dumps(args).encode(); self.send_response(200); self.send_header('Content-Length', str(len(b)))
+        self.end_headers(); self.wfile.write(b)
+    def log_message(self, *a): pass
+s = http.server.HTTPServer(('127.0.0.1', 0), H)
+print('lab chat: http://127.0.0.1:%d/lab/chat?t=lab' % s.server_address[1], flush=True)
+s.serve_forever()
+'''
+
+
+class FakeH:
+    """Just enough of the run page's handler for web_lab.route."""
+    def __init__(self, path):
+        self.path, self.out, self.status, self.sent = path, [], None, None
+        self.headers = {}
+        self.server = type('S', (), {'token': 'tok'})()
+        self.wfile = type('W', (), {'write': lambda s, b: self.out.append(b), 'flush': lambda s: None})()
+
+    def allowed(self):
+        return True
+
+    def send(self, code, body):
+        self.status, self.sent = code, body
+
+    def send_response(self, code):
+        self.status = code
+
+    def send_header(self, *a):
+        pass
+
+    def end_headers(self):
+        pass
+
+
+with tempfile.TemporaryDirectory() as d:
+    proj = Path(d) / 'lumen'
+    (proj / '.runner' / 'concepts').mkdir(parents=True)
+    page = proj / '.runner' / 'concepts' / 'K5.html'
+    page.write_text('<h1>concept</h1>', encoding='utf-8')
+    (Path(d) / 'fake.py').write_text(FAKE, encoding='utf-8')
+    os.environ['AGENT_LAB'] = f'{sys.executable} {Path(d) / "fake.py"}'
+    web_lab.LAB_HOME = Path(d) / 'no-lab'
+    web_lab.root = lambda: proj
+    check(web_lab.own(proj), False, 'not agent-runner\'s own checkout')
+    h = FakeH('/lab/here')
+    web_lab.route(h, 'GET', '/lab/here')
+    check((h.status, h.sent), (200, '{"lab": true}'), '/lab/here says true with only a concept page')
+    h = FakeH('/lab')
+    web_lab.route(h, 'GET', '/lab')
+    args = json.loads(b''.join(h.out) or b'null')
+    check(h.status, 200, '/lab answers')
+    check(args, ['--page', str(page), '--chat', '--port', '0', '--no-update'], '/lab starts agent-lab on the page')
+    web_lab.stop_all()
+    page.unlink()
+    check(web_lab.here(proj), False, 'no page, no adapter: no lab')
 sys.exit(1 if bad else 0)

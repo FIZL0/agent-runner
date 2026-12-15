@@ -1,7 +1,8 @@
 """F709: the lab chat (tools/lab_chat.py) through the run page, at <run page>/lab.
 
 The lab only listens on 127.0.0.1, so a phone never reaches it. The run page starts it on demand (agent-runner's own
-checkout only: the one that has tools/lab_chat.py) and passes requests on to it, behind the run page's own token:
+checkout runs tools/lab_chat.py; F811: any other project runs the installed agent-lab on its adapter or its newest
+concept page) and passes requests on to it, behind the run page's own token:
 
     /lab            the lab chat's page; opened with the token, it sets a cookie that lets in the lab's own requests
     /lab/here       {"lab": true|false}: whether this project has the lab (the Devices page shows its link then)
@@ -15,6 +16,9 @@ from __future__ import annotations
 import atexit
 import hmac
 import http.client
+import os
+import shlex
+import shutil
 import subprocess as sp
 import sys
 import threading
@@ -38,10 +42,84 @@ def root() -> Path | None:
     return Path(r) if r else None
 
 
+def own(r: Path) -> bool:
+    """agent-runner's own checkout: it has tools/lab_chat.py and the package."""
+    return (r / SCRIPT).is_file() and (r / 'agent_runner' / 'web.py').is_file()
+
+
+LAB_HOME = Path.home() / 'repos' / 'agent-lab'  # agent-lab's checkout, where its adapters live
+
+
+def adapter(r: Path) -> Path | None:
+    """F811: the project's lab adapter: its own (lab/adapter.py, adapter.py), else agent-lab's adapters/<name>."""
+    names = {r.name, r.name.replace('-', '_')}
+    for p in (r / 'lab' / 'adapter.py', r / 'adapter.py',
+              *(LAB_HOME / 'adapters' / n / 'adapter.py' for n in sorted(names))):
+        if p.is_file():
+            return p
+    return None
+
+
+def notes_dir(r: Path) -> Path:
+    try:
+        if S.C and Path(getattr(S.C, 'root', '')) == r:
+            return S.C.notes('concepts', 'x').parent
+    except Exception:  # noqa: BLE001 - no config: the default notes place
+        pass
+    return r / '.runner' / 'concepts'
+
+
+def concept_page(r: Path) -> Path | None:
+    """F811: the newest concept page this project keeps (<notes>/concepts/<ID>.html); a lab concept's comes first."""
+    d = notes_dir(r)
+    if not d.is_dir():
+        return None
+    pages = [p for p in d.glob('*.html') if not p.name.endswith('_sheet.html')]
+    lab = [p for p in pages if p.with_suffix('.lab').is_file()]
+    pick = lab or pages
+    return max(pick, key=lambda p: p.stat().st_mtime) if pick else None
+
+
 def here(r: Path | None = None) -> bool:
-    """The lab is there for agent-runner's own checkout only: it has tools/lab_chat.py and the package."""
+    """F811: every project has the lab when it has an adapter or a concept page; agent-runner's own checkout too."""
     r = r or root()
-    return bool(r) and (r / SCRIPT).is_file() and (r / 'agent_runner' / 'web.py').is_file()
+    return bool(r) and (own(r) or adapter(r) is not None or concept_page(r) is not None)
+
+
+def agent_lab() -> list[str] | None:
+    """The installed agent-lab command, installed from its checkout on first use; None when there is none."""
+    env = os.environ.get('AGENT_LAB')
+    if env:
+        return shlex.split(env)
+    if exe := shutil.which('agent-lab'):
+        return [exe]
+    if (LAB_HOME / 'pyproject.toml').is_file():
+        for cmd in (['uv', 'tool', 'install', str(LAB_HOME)], [sys.executable, '-m', 'pip', 'install', '--user', str(LAB_HOME)]):
+            if shutil.which(cmd[0]):
+                try:
+                    sp.run(cmd, stdout=sp.DEVNULL, stderr=sp.DEVNULL, stdin=sp.DEVNULL, timeout=300, check=False)
+                except (OSError, sp.SubprocessError):
+                    continue
+                if exe := shutil.which('agent-lab') or next(
+                        (str(p) for p in (Path.home() / '.local' / 'bin' / 'agent-lab',) if p.is_file()), None):
+                    return [exe]
+        return [sys.executable, '-m', 'lab']  # run from the checkout (cwd below)
+    return None
+
+
+def command(r: Path) -> tuple[list[str], Path] | None:
+    """F811: the lab's command and its folder: the own lab chat, else agent-lab on the adapter or concept page."""
+    if own(r):
+        return [sys.executable, str(r / SCRIPT), '--port', '0'], r
+    base = agent_lab()
+    if not base:
+        return None
+    cwd = LAB_HOME if base[1:] == ['-m', 'lab'] else r
+    if a := adapter(r):
+        return [*base, '--adapter', str(a), '--chat', '--port', '0', '--no-update'], cwd
+    if p := concept_page(r):
+        return [*base, '--page', str(p), '--chat', '--port', '0', '--no-update'], cwd
+    return None
 
 
 def start(r: Path) -> int:
@@ -50,8 +128,13 @@ def start(r: Path) -> int:
         p, port = _lab.get(r, (None, 0))
         if p is not None and p.poll() is None:
             return port
-        p = sp.Popen([sys.executable, str(r / SCRIPT), '--port', '0'], cwd=r, stdout=sp.PIPE,
-                     stderr=sp.DEVNULL, stdin=sp.DEVNULL, text=True)
+        cmd = command(r)
+        if not cmd:
+            return 0
+        try:
+            p = sp.Popen(cmd[0], cwd=cmd[1], stdout=sp.PIPE, stderr=sp.DEVNULL, stdin=sp.DEVNULL, text=True)
+        except OSError:
+            return 0
         got: list[str] = []
         t = threading.Thread(target=lambda: got.append(p.stdout.readline()), daemon=True)
         t.start()
