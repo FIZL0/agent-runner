@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: Tools page: a tool set in runner.local.toml gets its web page and start button (B1165)
 - Added: the lab's Tools page shows example tools and answers their presses (F804a1)
 - Changed: the Try these by hand list is triaged down to 10 checks (T149)
 - Added: the lab's Review tab shows example changes with their code, to try Approve and See the code (F804a)
