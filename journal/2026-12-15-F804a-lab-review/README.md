@@ -10,4 +10,7 @@ Split first: the Tools page's lab part went to F804a1 (064-lab-tools.logic.js, 1
   are lost; the test joins the two lab files itself instead.
 - Shots of tools/lab.py at /?t=lab#review, 390 and 1280: four example changes, See the code and Approve, no overflow.
 
-**Not verified**: pressing Approve / See the code in a real browser (the logic is tested in node; the shot is static).
+- Clicks in headless chromium (run shot --click): See the code at 390 opens the code window with F91's diff; Approve
+  at 1280 takes F91 off (Review 3) and shows "Put the examples back".
+
+**Not verified**: none.
