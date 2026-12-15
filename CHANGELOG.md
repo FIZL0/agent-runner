@@ -5,6 +5,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Changed: the Try these by hand list is triaged from 12 checks to 10 (T144)
+- Fixed: CHANGELOG.md merge conflicts confirmed gone (union merge from B1148) (B1158)
 - Fixed: in a chat on a phone the top bar and message box now go away while reading back up also while the agent writes or runs a command (whole screen) (B1130)
 - Fixed: T139 checked the main-has-moved branch notice on the live run page (T139)
 - Fixed: merge health no longer leaves its BLOCKED mark uncommitted in the main checkout, which held every merge (B1157)
