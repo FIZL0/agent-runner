@@ -439,7 +439,7 @@ new Function('env', 'with(env){' + src.replace(/const /g, 'var ') + `
   S.sure = null; S.ob = [{cid: 'a'}];
   obDone({cid: 'a', ctl: 'release_now:', name: 'run_control', args: {}}, {ok: false, confirm: 'V7 is already queued. Queue another release?', seen: 'V7'});
   out.stale = [S.ob, S.sure, newReleaseCard(), controlClick(controlOf('release_now'), {sure: true})];
-  console.log(JSON.stringify(out))}`)({S, I: {}, taskChip: id => `<kind ${id}>`, working_, cutsOff, taskRow, obCards, toast, obChange, obDrop, v5, v6, tq: p => p, takeSnap: () => {}});
+  console.log(JSON.stringify(out))}`)({S, taskChip: id => `<kind ${id}>`, working_, cutsOff, taskRow, obCards, toast, obChange, obDrop, v5, v6, tq: p => p, I: {dots: '', wait: ''}, takeSnap: () => {}});
 """
 
 
@@ -451,7 +451,7 @@ def test_new_drop_release_f186(tmp: Path) -> None:
         return
     ask, drop = 'V6 is already queued. Queue another release?', 'Drop V6? It leaves the plan, and nothing is released.'
     row = lambda t, w: {'id': t, 'title': 'Release', 'words': w, 'placeholder': False}  # noqa: E731
-    v5 = {'id': 'V5', 'acts': ['queue_take'], 'release': row('V5', 'releasing now')}
+    v5 = {'id': 'V5', 'acts': ['queue_take'], 'state': 'running s2 6m', 'release': row('V5', 'releasing now')}
     v6 = {'id': 'V6', 'acts': ['queue_take', 'queue_drop'], 'asks': {'queue_drop': drop}, 'release': row('V6', 'next')}
     (tmp / 'driver.js').write_text(RELEASE_DRIVER, encoding='utf-8')
     r = subprocess.run(['node', str(tmp / 'driver.js'), str(W.PAGE), json.dumps([U.controls({'ask': ask, 'seen': 'V6'}), v5, v6])],

@@ -20,7 +20,7 @@ function menuRows(rows){
   for(const d of PM.did){
     const i=out.findIndex(q=>menuId(q)===d.id), q=out[i];
     if(d.k==='menu_remove'){
-      if(d.back){if(!q)put({...d.q,menu:[]},d);continue}
+      if(d.back){if(!q)put({...d.q,menu:[],restoring:true},d);continue}
       if(q)out.splice(i,1);
       put({...d.q,removed:true},d);
     }else if(!q)continue;
@@ -35,7 +35,7 @@ function menuRows(rows){
 }
 function rowMenu(q,list='queue'){
   const id=menuId(q), acts=q.menu||[];
-  if(list!=='queue'||!acts.length)return '';
+  if(list!=='queue'||!acts.length&&!waitMay(q))return '';  // F808: Wait for… alone still opens a menu
   const name=menuName(id);
   if(S.planMenu!==id)return `<button class="qmenu${q.saving?' saving':''}" data-planmenu="${esc(id)}" aria-expanded="false" aria-label="More for ${esc(name)}${q.saving?' (saving)':''}">${I.dots}</button>`;
   const waits=waitMay(q)?`<button data-waitset="${esc(id)}" aria-label="Wait for…">${I.wait}</button>`:'';
@@ -43,8 +43,11 @@ function rowMenu(q,list='queue'){
   return `<span class="qacts${q.saving?' saving':''}" role="group" aria-label="${esc(name)}">${keys.map(k=>`<button data-menuact="${k}" data-tid="${esc(id)}" aria-label="${esc(controlOf(k).label)}">${I[MENU_ICON[k]]}</button>${k.endsWith('hold')?waits:''}`).join('')}${keys.some(k=>k.endsWith('hold'))?'':waits}</span>`;
 }
 const removedCard=q=>card(`<div class="row">${q.id?taskChip(q.id):''}<div class="grow"><b class="ell">${esc(q.title||q.id)}</b><span class="small">Removed</span></div><button class="btn" data-menuundo="${esc(menuId(q))}">Undo</button></div>`,'',`data-k="${q.placeholder?'rel:next':'task:'+esc(q.id)}"`);
-/* F442: can what row q waits for be set: a task no run has started, not parked, and not one that waits on a person or a check */
-const waitMay=q=>!!q.id&&(!q.release||['waits','next'].includes(q.release.state))&&!q.removed&&(q.menu||[]).length>0&&!(q.blocked&&['blocked','tool'].includes(q.state));
+/* F442: can what row q waits for be set: a task no run has started, not parked, and not one that waits on a person or a check.
+   F808: a release in any state (held, queued) and a row that already waits on tasks have it too */
+const waitMay=q=>!!q.id&&!q.removed&&!q.restoring&&!q.started&&!q.under_way&&!/^running/.test(q.state||'')&&q.state!=='parked'
+  &&!(q.release&&/^(releasing|blocked)$/.test(q.release.state||''))
+  &&!(q.blocked&&q.state==='blocked');  // 'blocked' only when no task it waits on is open: it waits on a person
 /* where a row stands in its section, for Undo */
 function menuPlace(q){
   const xs=(S.snap.queue||[]).filter(x=>x.section===q.section), i=xs.findIndex(x=>x.id===q.id), ids=l=>l.map(x=>x.id);
