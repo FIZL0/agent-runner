@@ -92,8 +92,8 @@ def test_steps(tmp: Path) -> None:
                    ['walkMove', {'at': 'queue', 'off': False}, 'back']])
     first = {'at': 'queue', 'off': False}
     eq(mv[:4], [first, first, first, {'at': 'land', 'off': True}], 'nothing kept, or nothing of use: the first step; else where they were')
-    eq(mv[4:], [{'at': 'land', 'off': False}, {'at': 'session', 'off': False}, {'at': 'needs', 'off': True}, st,
-                {'at': 'queue', 'off': True}, first], 'Next, Back, Skip, shown again where it was, Done, and Back on the first')
+    eq(mv[4:], [{'at': 'land', 'off': False}, {'at': 'session', 'off': False}, {'at': 'needs', 'off': True}, {**st, 'off': True},
+                {'at': 'queue', 'off': True}, first], 'Next, Back, Skip, no more again (F803a), Done, and Back on the first')
     offer, failed = logic_js([['exampleOffer', {}], ['exampleOffer', {'err': 'no git'}]])
     check('Try the example project' in offer and 'data-example' in offer and 'data-addproject' in offer,
           'Home with no projects: the example beside adding your own', offer)
@@ -114,21 +114,20 @@ const open = (o) => {
     homePost: async () => o.answer, location: {}, projectLink: (b, k) => b + 'p/' + k, addEventListener() {}, innerWidth: 400, getComputedStyle: () => ({}),
     document: {querySelector: () => null, querySelectorAll: () => [], addEventListener: (t, f) => { (on[t] = on[t] || []).push(f) }},
     setInterval: () => 1, clearInterval() {}};
-  new Function('env', 'with (env) {' + logic + src + ';env.draw=walkDraw;env.row=walkRow;env.make=tryExample}')(env);
+  new Function('env', 'with (env) {' + logic + src + ';env.draw=walkDraw;env.make=tryExample}')(env);
   env.draw();
   const at = () => el.hidden ? '' : (el.h.match(/data-k="walk:(\w+)"/) || [])[1];
   const click = t => { const e = {detail: 1, target: t, stopped: false, preventDefault() {}, stopPropagation() { e.stopped = true }};
     for (const f of on.click) { f(e); if (e.stopped) break } return e.stopped };
   const press = w => { click({closest: s => s === '[data-walk]' ? {dataset: {walk: w}} : null}); return at() };
   const start = () => click({closest: s => s.includes('[data-ctl="start"]') ? {dataset: {ctl: 'start'}} : null});
-  return {at, press, start, click, said, went, el, row: () => env.row(), env};
+  return {at, press, start, click, said, went, el, env};
 };
 const out = {}, demo = {project: 'demo', example: true};
 let p = open(demo);
 out.first = p.at(); out.next = p.press('next'); out.went = p.went; out.kept = open(demo).at();
-out.skip = p.press('skip'); out.said = p.said; out.stays = open(demo).at(); out.row = p.row().includes('data-walk="again"');
-out.again = p.press('again');
-out.others = [open({project: 'mine', example: false}).at(), open({project: 'mine'}).at(), open({project: 'mine'}).row(), open({home: 'b', rows: [{key: 'b', state: 'off'}]}).at()];
+out.skip = p.press('skip'); out.said = p.said; out.stays = open(demo).at();
+out.others = [open({project: 'mine', example: false}).at(), open({project: 'mine'}).at(), open({home: 'b', rows: [{key: 'b', state: 'off'}]}).at()];
 out.chats = [open({...demo, thread: 'c1'}).at(), open({...demo, view: 'talk'}).at(), open({...demo, all: true}).at()];
 out.off = open({home: 'ex', rows: [{key: 'ex', state: 'off', example: true}]}).at();
 kept['ar-walk:ex'] = JSON.stringify({at: 'land', off: true});
@@ -152,8 +151,7 @@ out.mine = open({project: 'mine2', example: false, up: false}).start();
 def test_page(tmp: Path) -> None:
     print('the page: only in the example project; where they are is kept; skip stays; the menu brings it back')
     page = W.PAGE.read_text(encoding='utf-8')
-    for fn in ('side', 'offSide'):
-        check('walkRow()' in page.split(f'function {fn}(')[1].split('\nfunction ')[0], f'{fn}() has the menu\'s row')
+    check('walkRow' not in page and 'data-walk="again"' not in page, 'F803a: no Walkthrough row in the menu')
     check('exampleOffer(' in page.split('function projectsHTML(')[1].split('\nfunction ')[0], 'Home draws the offer')
     if not shutil.which('node'):
         print('  (no node here: skipped)')
@@ -165,9 +163,8 @@ def test_page(tmp: Path) -> None:
         return
     o = json.loads(r.stdout)
     eq((o['first'], o['next'], o['went'], o['kept']), ('queue', 'start', ['plan'], 'start'), 'Next goes on, to its view; a reload is where they were')
-    eq((o['skip'], o['stays'], o['said']), ('', '', ['The walkthrough stays in the menu']), 'skipped, and still after a reload')
-    eq((o['row'], o['again']), (True, 'start'), 'the menu shows it again, where it was')
-    eq(o['others'], ['', '', '', ''], 'never in another project, nor its menu row')
+    eq((o['skip'], o['stays'], o['said']), ('', '', []), 'skipped, and still after a reload')
+    eq(o['others'], ['', '', ''], 'never in another project')
     eq(o['chats'], ['', '', ''], 'nor over a chat, Talk or All projects')
     eq(o['off'], 'queue', 'on the example project\'s page with no run up too')
     eq((o['was'], o['made'], o['failed']), (['/p/ex/?t=t#home', True], ['/p/ex/?t=t#home', False], ''),
