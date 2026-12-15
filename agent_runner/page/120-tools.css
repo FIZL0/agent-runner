@@ -9,7 +9,7 @@
 .toollist{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-l);min-width:0} .tooluse{padding-right:var(--s4)}
 .toollist>.card{border:0;border-radius:0;background:none;padding:var(--s1) var(--s4);gap:var(--s1)} .toollist>.card+.card{border-top:1px solid var(--line)}
 .toolrow{flex-wrap:nowrap;min-height:var(--tap)} .toolrow>.btn{flex:none} .toolrow>.grow{overflow-wrap:anywhere}
-.toolhead{min-height:var(--tap)} .toolhead b{font-weight:600} .toolhead .grow>.small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toolhead{min-height:var(--tap)} .toolhead b{font-weight:600} .toolhead .grow>.small{display:block;overflow-wrap:anywhere}  /* B1166: wraps, so a long state is read whole and nothing runs past 390px */
 .toolhead::before{content:'';flex:none;width:7px;height:7px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg)} .toolhead[aria-expanded="true"]::before{transform:rotate(45deg)}
 /* what a row holds looks the same outside .toollist too: while it closes it is a copy there */
 .foldin.toolin{gap:var(--s2);padding:0 0 var(--s3) 19px} .foldin.toolin[hidden]{display:none} .toollist>.card>:is(.small,.untiltasks){margin-bottom:var(--s2)}
