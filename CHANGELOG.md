@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: a merge that fails the gate gets repair rounds until it passes (repair_rounds, 8), changelog clashes in the merge queue are joined, and a release in conflict starts again fresh (F813)
 - Added: Runner Home sends one push naming the project and the cause when a run died and it restarts it (B1161c)
 - Changed: checked by hand that Runner Home reads a real oom-kill as a run's cause of death (T150)
 - Fixed: the runner's own task marks left uncommitted in the main checkout no longer hold merges; edits that do hold show as one Needs you item (B1162)
