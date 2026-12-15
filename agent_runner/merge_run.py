@@ -389,21 +389,52 @@ def _repair_in(q: QueueRun, tid: str, branch: str) -> str:
     d = GP.ensure_worktree(M.ROOT, Path(state.SLOTS_DIR) / 'repair')
     git('merge', '--abort', cwd=d)
     git('checkout', '-q', '-f', '--detach', branch, cwd=d)
-    if git('merge', '-q', '--no-edit', '-m', f'{tid}: merge into {branch}', M.fixed(tid), cwd=d).returncode:
+    msg = f'{tid}: merge into {branch}'
+    files = M.merge_into(d, M.fixed(tid), msg, tid)
+    clashed = bool(files)
+    if files and not M.joined(files, tid, d):  # F813: a changelog is joined; a real clash goes to a fix session
         git('merge', '--abort', cwd=d)
-        from agent_runner import merge_fixable as MF  # B1126: a first conflict starts again fresh, nobody asked
+        git('merge', '--no-edit', '-m', msg, M.fixed(tid), cwd=d)
+        if not (M.C.run['fix_merges'] and not M.fix_merge(tid, branch, files, d)):
+            git('merge', '--abort', cwd=d)
+            from agent_runner import merge_fixable as MF  # B1126: a first conflict starts again fresh, nobody asked
+            q.give_up(tid, MF.conflict_redo(tid, q.why.get(tid, 'it conflicts with ' + branch)))
+            return ''
+    if files is None:
+        from agent_runner import merge_fixable as MF
+        git('merge', '--abort', cwd=d)
         q.give_up(tid, MF.conflict_redo(tid, q.why.get(tid, 'it conflicts with ' + branch)))
         return ''
     out = q.out.pop(tid, '')
+    why0 = q.why.get(tid, '')
+    if clashed and (not out or 'Automatic merge failed' in out or why0.startswith('conflict')):
+        # F813: what failed was the clash, now merged: back in the queue, a repair only if its gate fails again
+        git('branch', '-f', f'task/{tid}', 'HEAD', cwd=d)
+        q.requeue(tid)
+        return ''
     if out and (fix := red_queue.check(tid, branch, d, out)):  # F790: the shared branch fails it on its own
         return fix
     if not M.C.run['repair_merges'] or M.agent_held():
         q.give_up(tid, q.why.get(tid, 'its gate failed'))
         return ''
     M.C.notes('merge-gate.log').write_text(out or q.why.get(tid, ''), encoding='utf-8')
-    why = M.repair_merge(tid, branch, d)
-    if why and (fix := red_queue.said_mains_own(tid, branch, out or q.why.get(tid, ''), why)):
-        return fix  # B1170: the repair session says the failure is the shared branch's own: held, not parked
+    top = git('rev-parse', 'HEAD', cwd=d).stdout.strip()
+    held = []
+
+    def one(n: int, prev: str) -> str | None:  # F813: a rewritten merge or loose edits are redone on top
+        if git('rev-parse', 'HEAD', cwd=d).stdout.strip() != top or \
+                git('status', '--porcelain', '--untracked-files=no', cwd=d).stdout.strip():
+            git('checkout', '-q', '-f', '--detach', top, cwd=d)
+        w = M.repair_merge(tid, branch, d)
+        if w and (f := red_queue.said_mains_own(tid, branch, out or q.why.get(tid, ''), w)):
+            held.append(f)
+        return GP.ASK + w if w and (held or w.startswith(M.FLAKE) or M.agent_held()
+                                    or 'repair_merges)' in w) else w
+
+    why, _ = GP.until_green(one, log=lambda s: M.log(f'{tid}: {s}'))
+    why = why and why.removeprefix(GP.ASK)
+    if held:
+        return held[0]  # B1170: the repair session says the failure is the shared branch's own: held, not parked
     if why and not why.startswith(M.FLAKE):
         q.give_up(tid, f'{q.why.get(tid, "its gate failed")}; no repair: {why}')
         return ''

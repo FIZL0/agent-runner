@@ -242,3 +242,37 @@ def _file_flake(name: str, entry: str) -> None:
         land.flaky(entry, [name])
     except Exception:  # noqa: BLE001
         pass
+
+
+def repair_rounds_max() -> int:
+    """F813: how many repair sessions a merge that fails the gate gets in a row (`[run] repair_rounds`, 8)."""
+    try:
+        from . import config as C
+        v = C.run.get('repair_rounds')
+    except Exception:  # noqa: BLE001
+        v = None
+    try:
+        return max(1, int(v)) if v is not None else 8
+    except (TypeError, ValueError):
+        return 8
+
+
+ASK = 'needs a person: '  # a repair's why that starts so stops the rounds: a decision, not a test failure
+
+
+def until_green(attempt: Callable[[int, str], str | None], rounds: int | None = None,
+                log: Callable[[str], object] = lambda s: None) -> tuple[str | None, int]:
+    """F813: repair a failing gate round after round until it passes: `attempt(n, why_before)` runs one
+    repair and the gate again, None when green, else why it still fails (the next round gets that why, and
+    the gate's new output). It stops early only on a why that starts with ASK. (None or the last why, rounds run)."""
+    rounds = rounds or repair_rounds_max()
+    why = ''
+    for n in range(1, rounds + 1):
+        why = attempt(n, why)
+        if why is None:
+            return None, n
+        if why.startswith(ASK):
+            return why, n
+        if n < rounds:
+            log(f'repair round {n} of {rounds} did not make the gate pass ({why[:200]}); trying again')
+    return why, rounds

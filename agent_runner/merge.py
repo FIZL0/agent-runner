@@ -19,7 +19,7 @@ import uuid
 from pathlib import Path
 from contextlib import ExitStack
 
-from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, branch_queue as bq, lessons_ask, merge_fixable, merge_run, pause_hold, pitch, plan as P, plan_concepts, plan_guard as PG, plan_merge, plat, plansync, pr, quiet, red_main, research_queue, sched, stack
+from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gate_pool, gated_moves as GM, branch_queue as bq, lessons_ask, merge_fixable, merge_run, pause_hold, pitch, plan as P, plan_concepts, plan_guard as PG, plan_merge, plat, plansync, pr, quiet, red_main, research_queue, sched, stack
 from agent_runner.brief import findings_globs, research_task
 from agent_runner.done import DOCS_SKIP, PARTIAL, TESTED, docs_only, gate, gate_passed_on
 from agent_runner.gitops import _net
@@ -1418,13 +1418,26 @@ def batch_test(t: BatchTurn):
         log(f'{tid}: {branch} moved since the repair ({t.repaired_on[:10]}..{base[:10]}) and the merge '
             f'fails again: a new failure, so a new repair session')
     t.repaired_on, t.solo = base, True  # a rebuild replays the repairs onto this task alone
-    not_fixed, still, fixes = repair_retest(tid, branch, d, base, t.merged)
-    t.repairs = t.repairs + fixes
-    if not_fixed:
-        note(f'{tid}: no repair: {not_fixed}')
-        return why
-    if still:
-        return still + ' (after a repair session)'
+    top = [t.merged]  # F813: each round repairs on top of the last round's commits
+
+    def one(n: int, prev: str) -> str | None:
+        if git('rev-parse', 'HEAD', cwd=d).stdout.strip() != top[0] or \
+                git('status', '--porcelain', '--untracked-files=no', cwd=d).stdout.strip():
+            git('checkout', '-q', '-f', '--detach', top[0], cwd=d)  # a rewritten merge or loose edits: redo on top
+        not_fixed, still, fixes = repair_retest(tid, branch, d, base, top[0])
+        if fixes:
+            t.repairs = t.repairs + fixes
+            top[0] = git('rev-parse', 'HEAD', cwd=d).stdout.strip()
+        if not_fixed:
+            note(f'{tid}: no repair in round {n}: {not_fixed}')
+            return gate_pool.ASK + not_fixed if 'repair_merges)' in not_fixed or agent_held() else not_fixed
+        return still
+
+    left, rounds = gate_pool.until_green(one, log=lambda s: log(f'{tid}: {s}'))
+    if left is not None:
+        git('checkout', '-q', '-f', '--detach', top[0], cwd=d)
+        return why if left.startswith(gate_pool.ASK) and not t.repairs else \
+            left.removeprefix(gate_pool.ASK) + f' (after {rounds} repair round(s))'
     t.merged = git('rev-parse', 'HEAD', cwd=d).stdout.strip()
     note(f'{tid}: the merge failed the gate; ' + ('a repair session fixed it' if t.repairs else
                                                   'a flake, by the repair session: it passed on a rerun'))

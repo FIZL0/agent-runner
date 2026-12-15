@@ -191,7 +191,7 @@ def t_repair_says_mains_own_holds():
     check('q2.txt' in git(d, 'ls-files').split(), 'Q2 landed once back in the queue')
 
 
-def run_project(repair: bool, name: str = '') -> Path:
+def run_project(repair: bool, name: str = '', changelog: bool = False) -> Path:
     from unittest import mock
     from agent_runner import loop, state as RR
     top = Path(tempfile.mkdtemp())
@@ -206,12 +206,16 @@ def run_project(repair: bool, name: str = '') -> Path:
     (d / 'runner.toml').write_text(
         f'[run]\ntest = "python3 check.py"\nmin_free_gb = 0\nremote = false\n'
         f'repair_merges = {"true" if repair else "false"}\n'
+        + ('joinable = ["CHANGELOG.md"]\n' if changelog else '') +
         f'merge_queue = true\nhome = "{(top / "home").as_posix()}"\n', encoding='utf-8')
     (d / '.gitignore').write_text('.runner/\n', encoding='utf-8')
+    if changelog:
+        (d / 'CHANGELOG.md').write_text('# Changes\n\n## Unreleased\n\n', encoding='utf-8')
     git(d, 'add', '-A')
     git(d, 'commit', '-q', '-m', 'start')
-    task(d, 'Q1', {'q1.txt': 'ok\n'})
-    task(d, 'Q2', {'BROKEN': 'x\n', 'q2.txt': 'ok\n'})
+    cl = lambda t: {'CHANGELOG.md': f'# Changes\n\n## Unreleased\n\n- {t} work\n'} if changelog else {}  # noqa: E731
+    task(d, 'Q1', {'q1.txt': 'ok\n', **cl('Q1')})
+    task(d, 'Q2', {'BROKEN': 'x\n', 'q2.txt': 'ok\n', **cl('Q2')})
     task(d, 'Q3', {'q3.txt': 'ok\n'})
     RR.init(d)
     run = loop.Run(mock.Mock(), 1, False, 'main', '', 30, 20, 5)
@@ -223,5 +227,36 @@ def run_project(repair: bool, name: str = '') -> Path:
     return d
 
 
-sys.exit(report([t_five_in_order, t_failing_middle_repaired, t_red_main_and_release, t_restart_and_flag,
+def t_repair_until_green():
+    """F813: a task whose gate fails a test and whose changelog line conflicts ends merged, not parked: the
+    changelog is joined, and a repair round that rewrote the merge is redone on top until the gate passes."""
+    from agent_runner import merge as M
+    calls = []
+
+    def fake_repair(tid, branch, cwd, riders=(), base=''):
+        calls.append(tid)
+        if calls.count('Q2') == 1 and tid == 'Q2':  # the first round rewrites the merge: given up on before F813
+            git(cwd, 'checkout', '-q', '--detach', 'HEAD~1')
+            git(cwd, 'commit', '-q', '--allow-empty', '-m', 'rewritten')
+            return 'the repair session rewrote the merge instead of committing on top; see fixer.log'
+        if (Path(cwd) / 'BROKEN').exists():
+            git(cwd, 'rm', '-q', 'BROKEN')
+        git(cwd, 'commit', '-q', '--allow-empty', '-m', f'{tid}: repair')
+        return None
+
+    real, M.repair_merge = M.repair_merge, fake_repair
+    real_held, M.agent_held = M.agent_held, lambda: ''
+    try:
+        d = run_project(repair=True, name='untilgreen', changelog=True)
+    finally:
+        M.repair_merge, M.agent_held = real, real_held
+    check(calls.count('Q2') >= 2, 'Q2 got a second repair round after the first rewrote the merge', calls)
+    files = git(d, 'ls-files').split()
+    check('q1.txt' in files and 'q2.txt' in files and 'BROKEN' not in files, 'Q1 and Q2 landed, Q2 with its repair')
+    check(not any(b.startswith('wip/') for b in git(d, 'branch', '--list').split()), 'nothing parked')
+    cl = git(d, 'show', 'main:CHANGELOG.md')
+    check('- Q1 work' in cl and '- Q2 work' in cl, 'both changelog lines kept', cl)
+
+
+sys.exit(report([t_repair_until_green, t_five_in_order, t_failing_middle_repaired, t_red_main_and_release, t_restart_and_flag,
                  t_run_drives_queue, t_run_repair_requeues, t_repair_says_mains_own_holds]))

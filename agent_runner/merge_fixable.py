@@ -29,7 +29,7 @@ def conflict_redo(tid: str, why: str) -> str:
     """The why of a merge left in conflict: FRESH + why the first time, so its park is not counted (`fresh_park`)
     and the next attempt starts on the shared branch as it is now; a second conflict is asked about as before."""
     seen = fresh_done()
-    if why.startswith(FRESH) or seen.get(tid):
+    if why.startswith(FRESH) or seen.get(tid) and not tid.startswith('V'):  # F813: a release always redoes fresh
         return why
     seen[tid] = time.time()
     try:

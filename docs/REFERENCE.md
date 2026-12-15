@@ -1771,10 +1771,14 @@ set, the fix session runs it before it commits and fixes what the two sides brok
 merges the files it did not stop on without reading them, so a function both sides added under one name
 builds on neither side's branch and breaks only the merge.
 
-A merge that fails the gate (and not because of load, or a failure its base has too) gets one repair
-session before it is parked: the same kind of session, in the merge worktree on the committed merge, with
+A merge that fails the gate (and not because of load, or a failure its base has too) goes to repair
+sessions until the gate passes: the same kind of session, in the merge worktree on the committed merge, with
 the gate's output (`.runner/merge-gate.log`). It commits a fix on top, or nothing and says why. The gate
-then runs once more; a second failure parks the branch as before. A repair is replayed onto the merge when
+then runs again, and a merge still failing gets another round with the new output, on top of the last
+round's fixes (a round that rewrote the merge or left edits is redone on top), up to `repair_rounds`
+(8) rounds; only then, or when a round needs a person's decision, is the branch parked. In the merge queue
+a conflict in a joinable file (a changelog) is joined, and another goes to a fix session, before any
+repair; a release (V) left in conflict always starts again fresh on the shared branch. A repair is replayed onto the merge when
 the shared branch moves during the tests and the merge is built again. `repair_merges = false` parks at
 the first failure. When the runner still has the session that did the task, the repair session starts as a
 copy of it (Claude's `--resume <id> --fork-session`), so it knows the change it is repairing; otherwise it
@@ -2277,6 +2281,7 @@ fix_merges = true
 fix_ahead_max = 2         # fixes ahead at once (and so fix worktrees, fix1…): the rest wait their turn; 0 = under the lock
 build = ""                # a quick build a fix or repair session runs before it commits (not the gate)
 repair_merges = true      # a merge failing the gate gets one repair session before it is parked
+repair_rounds = 8         # repair sessions in a row, each on the gate's new output, before it is parked
 home = "~/runs/{repo}"    # the worktrees (s1…, merge) and a [plan] repo clone (plan/), outside your
                           # repos folder; {repo} = the checkout's folder name. AGENT_RUNNER_HOME overrides
                           # it on one machine

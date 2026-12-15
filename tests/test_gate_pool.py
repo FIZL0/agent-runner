@@ -58,4 +58,18 @@ def t_flake():
     eq((r.status, r.failed), ('fail', ['test_y']), 'a test failing alone too fails the entry')
 
 
-sys.exit(report([t_side_by_side, t_cancel, t_flake]))
+def t_until_green():
+    """F813: repair rounds go on until the gate passes, each told why the last one failed; a decision stops them."""
+    seen = []
+
+    def attempt(n, why):
+        seen.append(why)
+        return None if n == 3 else f'still red {n}'
+    eq(G.until_green(attempt, rounds=8), (None, 3), 'green on the third round: not parked after one')
+    eq(seen, ['', 'still red 1', 'still red 2'], 'each round gets the last failure')
+    eq(G.until_green(lambda n, w: 'red', rounds=2), ('red', 2), 'the cap ends it with the last why')
+    eq(G.until_green(lambda n, w: G.ASK + 'pick one', rounds=5), (G.ASK + 'pick one', 1), 'a decision stops at once')
+    check(G.repair_rounds_max() >= 1, 'repair_rounds has a default')
+
+
+sys.exit(report([t_side_by_side, t_cancel, t_flake, t_until_green]))

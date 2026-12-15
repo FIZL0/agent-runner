@@ -263,7 +263,9 @@ DEFAULTS: dict = {
                                 # while other merges go on; 0 = fix them under the lock, in the merge worktree
         'build': '',            # a quick build, not the gate: a fix session runs it before it commits, so a
                                 # clash git merged without a conflict (one name defined twice) is caught there
-        'repair_merges': True,  # a merge (or a batch) that fails the gate gets one session to repair it first
+        'repair_merges': True,  # a merge (or a batch) that fails the gate gets repair sessions first (`repair_rounds`)
+        'repair_rounds': 8,     # F813: repair sessions in a row for a merge alone that fails the gate, each on top
+                                # of the last with the gate's new output, before it is parked
         'home': '~/runs/{repo}',  # the runner's own files for this project, outside the repos folder: the
                                 # worktrees (s1, s2, …, merge) and a `[plan] repo` clone (plan/). {repo} is
                                 # the main checkout's folder name; AGENT_RUNNER_HOME overrides it on one machine

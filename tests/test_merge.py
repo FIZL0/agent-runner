@@ -574,6 +574,8 @@ def test_fixable_fails(tmp: Path):
         check(MF.fresh_park('B3', 'wip/B3', why), 'that park is forgiven')
         check('B3' not in sched.parked_attempts(), 'and does not count toward asking a person')
         check(not MF.conflict_redo('B3', 'conflict').startswith(MF.FRESH), 'a second conflict asks as before')
+        MF.conflict_redo('V3', 'conflict')
+        check(MF.conflict_redo('V3', 'conflict').startswith(MF.FRESH), 'F813: a release always starts again fresh')
 
         M.fix_ahead = lambda tid, branch: 'the fix session committed nothing'
         check(merge_run.tries('B2', 'main').startswith(MF.FRESH), 'a conflict fix ahead that fails: starts again fresh')
