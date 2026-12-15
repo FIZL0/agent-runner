@@ -19,6 +19,7 @@ from __future__ import annotations
 import os
 import secrets
 import signal
+import sys
 import threading
 import time
 from pathlib import Path
@@ -77,14 +78,19 @@ class Term:
 class TtydTerm:
     """F538: a shell under its own ttyd; `conns` WebSockets open to it now."""
 
-    def __init__(self, proc, port: int, where: str, auth: str = ''):
+    def __init__(self, proc, port: int, where: str, auth: str = '', err=None):
         self.proc, self.port, self.where, self.auth = proc, port, where, auth
+        self.err = err  # B1144: ttyd's stderr, an unnamed file, for why it ended
         self.typed = self.seen = time.monotonic()
         self.conns = 0
 
     @property
     def ended(self) -> bool:
         return self.proc.poll() is not None
+
+    def why(self) -> str:
+        """B1144: why ttyd ended, in a line: its exit code and the last thing it wrote."""
+        return ended_why(self.proc.poll(), self.err)
 
     def close(self) -> None:
         p = self.proc
@@ -97,6 +103,8 @@ class TtydTerm:
                 except Exception:  # noqa: BLE001 - it would not go
                     p.kill()
                     p.wait()
+            if self.err is not None:
+                self.err.close()
         threading.Thread(target=end, daemon=True).start()
 
 
@@ -182,12 +190,47 @@ def tool_options(opts: list[str]) -> list[str]:
     return ['fontFamily=' + font(o[len('fontFamily='):]) if o.startswith('fontFamily=') else o for o in opts]
 
 
+def ended_why(code, err) -> str:
+    """B1144: 'ttyd ended (exit N): <its last stderr line>' ('' while it runs). ttyd writes connections and errors
+    there, never what is typed; the file has no name and goes with the terminal."""
+    if code is None:
+        return ''
+    last = ''
+    if err is not None:
+        try:
+            err.seek(0, 2)
+            n = err.tell()
+            err.seek(max(0, n - 2048))
+            lines = [ln.strip() for ln in err.read().decode('utf-8', 'replace').splitlines() if ln.strip()]
+            last = lines[-1] if lines else ''
+        except (OSError, ValueError):
+            pass
+    return f'ttyd ended (exit {code})' + (f': {last[-200:]}' if last else '')
+
+
+def _answers(port: int, tid: str, auth: str) -> bool:
+    """B1144: does ttyd serve its page (not only take a connection)?"""
+    import http.client
+    conn = http.client.HTTPConnection('127.0.0.1', port, timeout=2)
+    try:
+        conn.request('GET', f'/tool-{tid}/', headers={'Authorization': f'Basic {auth}'})
+        r = conn.getresponse()
+        r.read()
+        return r.status == 200
+    except (OSError, http.client.HTTPException):
+        return False
+    finally:
+        conn.close()
+
+
 def _spawn_ttyd(exe: str, cwd: Path, tid: str):
     """ttyd on a free loopback port, with a login of its own only the run app sends (another process on this
-    machine, an agent's too, cannot reach the shell by its port): (proc, port, its Basic login)."""
+    machine, an agent's too, cannot reach the shell by its port): (proc, port, its Basic login, its stderr).
+    B1144: it is open only once ttyd serves its page; when it ends first, the error says why."""
     import base64
     import socket
     import subprocess as sp
+    import tempfile
     from agent_runner import plat, session_frame
     cred = f'ar:{secrets.token_urlsafe(24)}'
     with socket.create_server(('127.0.0.1', 0)) as s:
@@ -197,20 +240,21 @@ def _spawn_ttyd(exe: str, cwd: Path, tid: str):
     argv = [exe, '-W', '-p', str(port), '-i', '127.0.0.1', '-b', f'/tool-{tid}', '-w', str(cwd),
             '-c', cred, *tool_options(session_frame.ttyd_options(session_frame.session_look())), *_shell_argv(cwd)]
     kw = {'creationflags': plat.CREATE_NO_WINDOW} if plat.WINDOWS else {'start_new_session': True}
-    proc = sp.Popen(argv, cwd=cwd, stdin=sp.DEVNULL, stdout=sp.DEVNULL, stderr=sp.DEVNULL, env=env, **kw)
+    err = tempfile.TemporaryFile()
+    proc = sp.Popen(argv, cwd=cwd, stdin=sp.DEVNULL, stdout=sp.DEVNULL, stderr=err, env=env, **kw)
+    auth = base64.b64encode(cred.encode()).decode()
     end = time.monotonic() + 5
     while True:
         if proc.poll() is not None:
-            raise Refused('ttyd ended at once: the terminal could not open')
-        try:
-            socket.create_connection(('127.0.0.1', port), timeout=0.5).close()
+            raise Refused(f'the terminal could not open: {ended_why(proc.returncode, err)}')
+        if _answers(port, tid, auth):
             break
-        except OSError:
-            if time.monotonic() > end:
-                proc.kill()
-                raise Refused('ttyd did not answer: the terminal could not open') from None
-            time.sleep(0.05)
-    return proc, port, base64.b64encode(cred.encode()).decode()
+        if time.monotonic() > end:
+            proc.kill()
+            proc.wait()
+            raise Refused(f'the terminal could not open: ttyd did not answer in 5 s; {ended_why(proc.returncode, err)}')
+        time.sleep(0.05)
+    return proc, port, auth, err
 
 
 # B1017: ttyd fits its rows once, before the line height and font settle, and again only on a window resize, so its
@@ -266,7 +310,10 @@ def serve(handler, rest: str, name: str) -> None:
     with _lock:
         t = _terms.get(name[5:])
     if not isinstance(t, TtydTerm) or t.ended:
-        return handler.send(404, '<pre>That terminal has ended.</pre>', 'text/html; charset=utf-8')
+        import html
+        why = gone_why(name[5:])
+        return handler.send(404, f'<pre>That terminal has ended{": " + html.escape(why) if why else "."}</pre>',
+                            'text/html; charset=utf-8')
     from urllib.parse import urlsplit
     query = urlsplit(handler.path).query
     target = f'/{name}/{rest}' + (f'?{query}' if query else '')
@@ -347,9 +394,37 @@ def sweep(now: float | None = None) -> list[str]:
         out = [i for i, t in _terms.items() if now - t.typed > IDLE or
                (now - t.seen > GONE and not getattr(t, 'conns', 0)) or (t.ended and now - t.seen > 5)]
         gone = [_terms.pop(i) for i in out]
+        for i, t in zip(out, gone):
+            _note_gone(i, _swept_why(t, now))
+    for i in out:  # B1144: in the runner's log too, so the reason outlives the short list above
+        print(f'tools terminal {i} ended: {_gone.get(i, "")}', file=sys.stderr, flush=True)
     for t in gone:
         t.close()
     return out
+
+
+_gone: dict[str, str] = {}  # B1144: why a terminal ended, by id, so its page says so instead of a bare reconnect
+
+
+def _note_gone(tid: str, why: str) -> None:
+    _gone[tid] = why
+    while len(_gone) > 50:
+        _gone.pop(next(iter(_gone)))
+
+
+def _swept_why(t, now: float) -> str:
+    if t.ended:
+        return t.why() if isinstance(t, TtydTerm) else 'the shell has ended'
+    if now - t.typed > IDLE:
+        return f'it ended after {IDLE // 60} min with nothing typed'
+    return f'it ended: no page was connected to it for {GONE} s'
+
+
+def gone_why(tid: str) -> str:
+    """B1144: why terminal `tid` ended ('' when unknown)."""
+    with _lock:
+        t = _terms.get(tid)
+        return (t.why() if isinstance(t, TtydTerm) and t.ended else '') or _gone.get(tid, '')
 
 
 def _sweeping() -> None:
@@ -361,7 +436,9 @@ def _sweeping() -> None:
 def _get(a: dict) -> Term:
     t = _terms.get(a.get('id') if isinstance(a.get('id'), str) else '')
     if not t:
-        raise Refused('that terminal has ended')
+        with _lock:
+            why = _gone.get(a.get('id')) if isinstance(a.get('id'), str) else ''
+        raise Refused(f'that terminal has ended: {why}' if why else 'that terminal has ended')
     return t
 
 
@@ -388,10 +465,10 @@ def op_open(a: dict, c) -> dict:
     tid = secrets.token_urlsafe(12)
     if exe:
         try:
-            proc, port, auth = _spawn_ttyd(exe, cwd, tid)
+            proc, port, auth, err = _spawn_ttyd(exe, cwd, tid)
         except OSError as e:
             raise Refused(f'ttyd did not start: {e}') from None
-        t = TtydTerm(proc, port, where, auth)
+        t = TtydTerm(proc, port, where, auth, err)
     else:
         pid, fd = _spawn(cwd)
         t = Term(pid, fd, where)
@@ -435,7 +512,7 @@ def op_read(a: dict, c) -> dict:
     sweep()
     t = _get(a)
     if isinstance(t, TtydTerm):  # it draws itself
-        return {'out': '', 'data': '', 'at': 0, 'ended': t.ended, 'idle': int(IDLE - (time.monotonic() - t.typed))}
+        return {'out': t.why(), 'data': '', 'at': 0, 'ended': t.ended, 'idle': int(IDLE - (time.monotonic() - t.typed))}
     at = a.get('at') if isinstance(a.get('at'), int) and a.get('at') >= 0 else 0
     with _lock:
         t.seen = time.monotonic()

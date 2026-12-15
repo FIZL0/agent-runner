@@ -360,6 +360,48 @@ def test_ttyd() -> None:
         op('term_close_all')
 
 
+def test_why(tmp: Path) -> None:
+    print('B1144: a terminal that could not open or has ended says why, not a bare reconnect')
+    if not TT.ttyd():
+        print('  skipped: no ttyd here')
+        return
+    has = TT.ttyd
+    bad = tmp / 'badttyd'
+    bad.write_text('#!/bin/sh\necho "ERROR on_lws: bind failed on port" >&2\nexit 3\n', encoding='utf-8')
+    bad.chmod(0o755)
+    TT.ttyd = lambda: str(bad)
+    try:
+        j = op('term_open', where='project')
+    finally:
+        TT.ttyd = has
+    check(not j.get('ok') and 'exit 3' in j.get('out', '') and 'bind failed' in j.get('out', ''),
+          'ttyd that ends at once: its exit code and error are said', j)
+    srv = W.serve('tok', 0, '127.0.0.1')
+    port = srv.server_address[1]
+    try:
+        j = op('term_open', where='project')
+        check(j.get('ok'), 'opens', j)
+        t = TT._terms[j['id']]
+        eq(TT._answers(t.port, j['id'], t.auth), True, "said open only once ttyd serves its page")
+        eq(TT.sweep(time.monotonic() + TT.GONE + 5), [j['id']], 'no page connected: swept')
+        r = op('term_read', id=j['id'])
+        check(not r.get('ok') and 'no page was connected' in r.get('out', ''), 'the panel is told why', r)
+        c = http.client.HTTPConnection('127.0.0.1', port, timeout=10)
+        c.request('GET', f"/t/tok/{j['frame']}/")
+        resp = c.getresponse()
+        body = resp.read()
+        check(resp.status == 404 and b'no page was connected' in body, 'its frame says why too', body)
+        j = op('term_open', where='project')
+        t = TT._terms[j['id']]
+        t.proc.kill()
+        t.proc.wait()
+        r = op('term_read', id=j['id'])
+        check(r.get('ok') and r.get('ended') and 'ttyd ended (exit' in r.get('out', ''), 'ttyd killed: said', r)
+        op('term_close', id=j['id'])
+    finally:
+        srv.stop()
+
+
 def main() -> int:
     if os.name != 'posix':
         print('the box and the shell checks are POSIX only (a Windows shell speaks cmd)')
@@ -389,7 +431,7 @@ def main() -> int:
                     test_rules()
                 finally:
                     TT.ttyd = has
-            return report([boxed, test_frames, test_windows, test_ttyd, lambda: test_page(tmp)])
+            return report([boxed, test_frames, test_windows, test_ttyd, lambda: test_why(tmp), lambda: test_page(tmp)])
         finally:
             TT.op_close_all({}, None)
 
