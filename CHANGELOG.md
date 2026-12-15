@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a parked merge's reason names the failing suite and its first FAIL line, not the gate's last output line (B1171)
 - Fixed: the Tools page's status line under a tool's name wraps, so nothing overflows at 390px (B1166)
 - Added: the run page's lab (/lab) for every project with a lab adapter or a concept page, started through agent-lab (F811)
 - Fixed: a critical fix for a red main no longer waits for a finished task on its files that is merging or in repair (B1169)
