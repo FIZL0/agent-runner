@@ -160,6 +160,9 @@ def chat_talk(s: dict) -> tuple[list[dict], str]:
             {'kind': 'out', 'text': '742 lines'},
             {'kind': 'say', 'text': 'Found it: the page asks for it on every refresh, so it shows twice. '
                                     'A small change in one place fixes it.'}]
+    for n in range(int(s.get('lab_long') or 0)):  # B1130: a long chat, for a page test that scrolls one
+        rows += [{'kind': 'tool', 'text': f'Read agent_runner/page/{n:03d}-part.js'}, {'kind': 'out', 'text': f'{100 + n} lines'},
+                 {'kind': 'say', 'text': f'Step {n + 1}: this part reads fine, so on to the next one.'}]
     if how == 'waiting':
         rows.append({'kind': 'say', 'text': 'Shall I make the change and add a test for it? (yes / no)'})
     elif how == 'working':
