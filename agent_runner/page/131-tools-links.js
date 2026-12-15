@@ -11,14 +11,14 @@ function linksHTML(){
   const ls=((PLINKS.d||{}).links||[]).slice(), home=typeof homeHref==='function'?homeHref(typeof HB!=='undefined'?HB:'',T,(S.snap||{}).home,location):'';
   if(home)ls.push({label:'Runner Home',url:home,home:true});
   if(!ls.length)return launchHTML();
-  return launchHTML()+`<div class="sec">Links<span class="ln"></span></div>`+card(ls.map((l,i)=>`<div class="row setline" data-k="plink:${i}"><span class="grow"><b>${esc(l.label)}</b><div class="small tooltext" data-plinkurl="${i}">${esc(l.url)}</div></span><button class="btn" data-plinkcopy="${i}">Copy</button>${l.home?`<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener">Open</a>`:''}</div>`).join(''),'','data-k="plinks"');
+  return card(toolRow(toolHead('page:links','<b>Links</b>','Addresses that open this page'))+(toolOpen('page:links')?`<div class="foldin toolin" data-k="fold:tool:page:links">${ls.map((l,i)=>`<div class="row toolrow" data-k="plink:${i}"><div class="grow">${esc(l.label)}<div class="small tooltext" data-plinkurl="${i}">${esc(l.url)}</div></div><button class="btn" data-plinkcopy="${i}">Copy</button>${l.home?`<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener">Open</a>`:''}</div>`).join('')}</div>`:''),'','data-k="plinks"')+launchHTML();
 }
 /* F771: Launch: a command per way to start agent-runner (released, main checkout, each task branch's worktree), with
    the Links' Copy button (its keys are 'l<i>', the links' are '<i>') */
 function launchHTML(){
   const ls=(PLINKS.d||{}).launches||[];
   if(!ls.length)return '';
-  return `<div class="sec">Launch<span class="ln"></span></div>`+card(`<div class="small">Run one in your project's folder to start that version.</div>`+ls.map((l,i)=>`<div class="row setline" data-k="plaunch:${i}"><span class="grow"><b>${esc(l.label)}</b><div class="small tooltext" data-plinkurl="l${i}">${esc(l.cmd)}</div></span><button class="btn" data-plinkcopy="l${i}">Copy</button></div>`).join(''),'','data-k="plaunches"');
+  return card(toolRow(toolHead('page:launch','<b>Launch</b>','Commands that start agent-runner'))+(toolOpen('page:launch')?`<div class="foldin toolin" data-k="fold:tool:page:launch"><div class="small">Run one in your project's folder to start that version.</div>${ls.map((l,i)=>`<div class="row toolrow" data-k="plaunch:${i}"><div class="grow">${esc(l.label)}<div class="small tooltext" data-plinkurl="l${i}">${esc(l.cmd)}</div></div><button class="btn" data-plinkcopy="l${i}">Copy</button>${runBtn(l.cmd)}</div>`).join('')}</div>`:''),'','data-k="plaunches"');
 }
 /* its own listener, written unlike the main one (183-click.js), which tests find by its first line */
 document.addEventListener('click',async function plinkCopy(e){

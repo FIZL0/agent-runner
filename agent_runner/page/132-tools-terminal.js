@@ -7,11 +7,11 @@
 const TERM_KEYS=[['Esc','\x1b'],['Tab','\t'],['↑','\x1b[A'],['↓','\x1b[B'],['←','\x1b[D'],['→','\x1b[C'],['^C','\x03'],['^D','\x04'],['|','|'],['~','~'],['/','/'],['-','-']];
 function terminalHTML(){
   const d=S.tools||{}, off=d.secure?'':'disabled', n=d.terminals||0;
-  return `<div class="sec">Terminal<span class="ln"></span></div>${card(`<b>Terminal</b><div class="small">A shell on this machine as the runner's user, for a command you would type here. Agents cannot open or read it, and nothing typed is kept. It ends when you close it, close the tab, or after 15 min with nothing typed.</div>
-    <div class="btns"><button class="btn pri" data-tool="termopen" data-where="project" ${off}>Open in the project</button><button class="btn" data-tool="termopen" data-where="home" ${off}>Open in home</button>${n?`<button class="btn bad" data-tool="termendall">End every terminal (${n})</button>`:''}</div>`)}`;
+  return card(`${toolRow(toolHead('page:terminal','<b>Terminal</b>',n?`${n} open`:'A shell in the project'),`<button class="btn" data-tool="termopen" data-where="project" aria-label="Open a terminal in the project" ${off}>Open</button>`)}${toolOpen('page:terminal')?`<div class="foldin toolin" data-k="fold:tool:page:terminal"><div class="small">It runs as the runner's user. Agents cannot open or read it, and nothing typed is kept. It ends when you close it, close the tab, or after 15 min with nothing typed.</div>
+    <div class="btns tight"><button class="btn" data-tool="termopen" data-where="home" ${off}>Open in home</button>${n?`<button class="btn bad" data-tool="termendall">End every terminal (${n})</button>`:''}</div></div>`:''}`,'','data-k="terminal"');
 }
 /* the sheet's markup is fixed: tabs, frames and words are put in by termDraw() */
-SHEETS.terminal=()=>`<div class="termsheet"><div class="termbar"><div class="termtabs" id="termtabs" role="tablist" aria-label="Terminals"></div><button class="btn termadd" data-tool="termplaces" aria-label="New terminal">+</button><button class="btn" data-tool="termclose" aria-label="End this terminal">End</button><button class="btn" data-tool="termhide" aria-label="Close the terminal">✕</button></div>
+SHEETS.terminal=()=>`<div class="termsheet"><div class="termbar"><div class="termtabs" id="termtabs" role="tablist" aria-label="Terminals"></div><button class="btn termadd" data-tool="termplaces" aria-label="New terminal">+</button><button class="btn bad" id="termstop" data-tool="termstop" aria-label="Stop the command" hidden>Stop</button><button class="btn" data-tool="termclose" aria-label="End this terminal">End</button><button class="btn" data-tool="termhide" aria-label="Close the terminal">✕</button></div>
   <div class="btns termplaces" id="termplaces" hidden></div>
   <div class="termbody" id="termbody"></div>
   <div class="termkeys" role="group" aria-label="Keys"><button class="btn termmod" data-tool="termmod" data-m="ctrl" aria-pressed="false">Ctrl</button><button class="btn termmod" data-tool="termmod" data-m="alt" aria-pressed="false">Alt</button>${TERM_KEYS.map(([l],i)=>`<button class="btn" data-tool="termkey" data-i="${i}">${esc(l)}</button>`).join('')}<button class="btn" data-tool="termcopy">Copy</button><button class="btn" data-tool="termpaste">Paste</button></div>
@@ -30,7 +30,7 @@ function termDraw(){
     body.appendChild(t.el)}
   a.tabs.forEach((t,i)=>{t.el.hidden=i!==a.on});
   const t=termOn();
-  $('termline').hidden=!t||!!t.frame;
+  $('termline').hidden=!t||!!t.frame;$('termstop').hidden=!(t&&t.cmd);
   const ins=$('terminstall');ins.hidden=!(t&&t.install);if(t&&t.install)ins.innerHTML=`For a full terminal (colours, vim, htop), install ttyd: <code>${esc(t.install)}</code>`;
   termModDraw();
 }
@@ -84,7 +84,7 @@ async function termPoll(t){
   t.at=j.at;if(j.data){t.text=(t.text+termPlain(j.data)).slice(-100000);if(t.el&&!t.frame){t.el.textContent=t.text;t.el.scrollTop=t.el.scrollHeight}}
   if(j.ended){if(t===termOn())termSaid(t.label+': the shell has ended.');termStop(t)}
 }
-function termStop(t){clearInterval(t.timer);t.timer=0}
+function termStop(t){clearInterval(t.timer);t.timer=0;t.cmd='';const b=$('termstop');if(b&&t===termOn())b.hidden=true}
 async function termSend(data,t){t=t||termOn();if(!t)return;if(t.frame)return termType(data,t);const j=await termPost({op:'term_send',id:t.id,data});if(!j.ok)termSaid(plainOut(j,'That did not reach the terminal.'));termPoll(t)}
 /* end one tab's shell and take its tab away */
 function termEnd(t){const a=termAll(), i=a.tabs.indexOf(t);if(i<0)return;t.gone=true;termStop(t);termPost({op:'term_close',id:t.id});if(t.el)t.el.remove();a.tabs.splice(i,1);a.on=Math.min(a.on,a.tabs.length-1)}
@@ -99,19 +99,48 @@ async function termOpen(where,label){
   const a=termAll(), t={id:j.id,at:0,text:'',busy:false,frame:j.frame||'',install:j.install||'',where,label:label||(where==='project'?'Project':where==='home'?'Home':where.slice(5))};
   a.tabs.push(t);a.on=a.tabs.length-1;t.timer=setInterval(()=>termPoll(t),j.frame?5000:700);
   if(S.sheet!=='terminal'){openSheet('terminal');popFrom($('sheet'))}  // F711: grows from the button on a desk
-  termDraw();termSaid(j.out);termPoll(t);
+  termDraw();termSaid(j.out);termPoll(t);return t;
 }
+/* Run beside a command's Copy: a terminal in the project types it, and the bar has Stop (Ctrl+C) for it. A command of
+   a Needs you item goes back to that item when its terminal closes (back). Runner Home has no terminal, so no Run */
+const runBtn=cmd=>HOME_PAGE?'':`<button class="btn" data-tool="termrun" data-cmd="${esc(cmd)}" ${S.tools&&!S.tools.secure?'disabled title="Runs over https or on this machine only"':''}>Run</button>`;
+/* a step's command may be for another machine: Run only where it is for this one */
+const hostOf=h=>String(h||'').split('.')[0].toLowerCase();
+const stepRun=m=>!m.on||hostOf(m.on)===hostOf((S.snap||{}).machine)?runBtn(m.cmd):'';
+async function termRun(cmd){
+  const back=S.sheet==='need'?S.sheetArg:'';
+  if(S.sheet!=='terminal')termEndAll();
+  const t=await termOpen('project','Run');if(!t)return;
+  termAll().back=back;t.cmd=cmd;t.wait=!!t.frame;termDraw();
+  if(!t.frame)return termSend(cmd+'\n',t);
+  for(let i=0;i<100;i++){  // ttyd's shell is ready once it has drawn its prompt
+    const x=termX(t), b=x&&x.buffer&&x.buffer.active;
+    if(b&&(b.cursorX||b.cursorY)){t.wait=false;termType(cmd.replace(/\r?\n/g,'\r')+'\r',t);return}
+    await new Promise(ok=>setTimeout(ok,100));
+    if(t.gone||!t.wait)return;  // closed or stopped before it began
+  }
+  t.wait=false;t.cmd='';termDraw();if(t===termOn())termSaid('The terminal did not get ready, so nothing was run.');
+}
+async function termStopRun(){
+  const t=termOn();if(!t||!t.cmd)return;
+  if(t.wait){t.wait=false;t.cmd='';termDraw();termSaid('Stopped before it ran.');return}
+  await termSend('\x03',t);termSaid('Stop sent. If it keeps going, press End.');
+}
+/* close the terminal's sheet: back to the Needs you item whose command ran, when there is one */
+function termLeave(){const a=termAll(), id=a.back;a.back='';if(id&&needOf(id))openSheet('need',id);else closeSheet();return loadTools()}
 async function termClick(x){
   const {tool,where}=x.dataset, a=termAll();
-  if(tool==='termopen'){if(S.sheet!=='terminal')termEndAll();return termOpen(where)}
+  if(tool==='termopen'){if(S.sheet!=='terminal'){termEndAll();a.back=''}return termOpen(where)}
+  if(tool==='termrun')return termRun(x.dataset.cmd);
+  if(tool==='termstop')return termStopRun();
   if(tool==='termplaces'){const el=$('termplaces');if(!el)return;if(!el.hidden){el.hidden=true;return}
     const j=await termPost({op:'term_places'});if(!j.ok){termSaid(plainOut(j,'That failed.'));return}
     el.innerHTML=j.places.map(p=>`<button class="btn" data-tool="termnew" data-where="${esc(p.where)}" data-label="${esc(p.label)}">${esc(p.label)}</button>`).join('');el.hidden=false;return}
   if(tool==='termnew'){$('termplaces').hidden=true;return termOpen(where,x.dataset.label)}
   if(tool==='termtab'){a.on=+x.dataset.i;termDraw();const X=termX();if(X)X.focus();return}
   if(tool==='termendall'){termEndAll();const j=await termPost({op:'term_close_all'});toast(plainOut(j,'That failed.'));return loadTools()}
-  if(tool==='termclose'){const t=termOn();if(t)termEnd(t);if(a.tabs.length){termDraw();return}closeSheet();return loadTools()}
-  if(tool==='termhide'){termEndAll();closeSheet();return loadTools()}
+  if(tool==='termclose'){const t=termOn();if(t)termEnd(t);if(a.tabs.length){termDraw();return}return termLeave()}
+  if(tool==='termhide'){termEndAll();return termLeave()}
   if(tool==='termmod'){a.mod=a.mod===x.dataset.m?'':x.dataset.m;termModDraw();const X=termX();if(X)X.focus();else{const el=$('termin');if(el)el.focus({preventScroll:true})}return}
   if(tool==='termkey')return termSend(termMod(TERM_KEYS[+x.dataset.i][1]));
   if(tool==='termenter'){const el=$('termin');const v=el?el.value:'';if(el)el.value='';return termSend((v.length===1?termMod(v):v)+'\n')}

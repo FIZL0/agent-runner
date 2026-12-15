@@ -176,10 +176,11 @@ for(const t of ['pointerdown','touchstart','wheel'])document.addEventListener(t,
 /* the lists: where each thing was on screen before a redraw, then each glides from there; what left collapses */
 const GLIDES='[data-k],.col>.sec,#sheet>:not(.askbody,.gone0),.askbody>*', LEAVES='.card,.srow,.lrow,.ev,.crow,.qline,.foldin';
 const glideKey=el=>el.dataset.k||'sec:'+el.textContent.replace(/\d+/g,'');
+/* what is hidden has no place, so it is left out: once shown it comes in with what holds it, not from the corner */
 function glideSpot(box){
   if(!S.live||!box.animate||calm()||!folding()&&box.contains(document.activeElement)&&document.activeElement.matches('[data-f]'))return null;
   const e=box.getBoundingClientRect(), m=new Map();
-  for(const el of box.querySelectorAll(GLIDES)){const k=glideKey(el), r=el.getBoundingClientRect();if(!m.has(k))m.set(k,{el,r,h:el._edge?shotSeen(el).bottom-r.top:r.height,on:r.bottom>e.top&&r.top<e.bottom})}
+  for(const el of box.querySelectorAll(GLIDES)){const k=glideKey(el), r=el.getBoundingClientRect();if(!r.width&&!r.height)continue;if(!m.has(k))m.set(k,{el,r,h:el._edge?shotSeen(el).bottom-r.top:r.height,on:r.bottom>e.top&&r.top<e.bottom})}
   return m;
 }
 function glide(scroller,root,was){
@@ -194,7 +195,7 @@ function glide(scroller,root,was){
     const x=d[0]-up[0], y=d[1]-up[1], far=Math.abs(y)>e.height||Math.abs(x)>e.width;
     by.set(n.el,far?up:d);
     if(!far&&(Math.abs(x)>=1||Math.abs(y)>=1))glideTo(n.el,x,y,o);
-    if(o&&w&&n.el.matches('.card'))foldEdge(n.el,w.h,n.r.height);
+    if(o&&w&&n.el.matches('.card,.toollist'))foldEdge(n.el,w.h,n.r.height);
   }
   const left=[...was].filter(([k,w])=>w.on&&!now.has(k)&&w.el.matches(LEAVES)&&!w.el.closest('.msgs')).map(x=>x[1]);
   const tops=left.filter(w=>!left.some(o=>o!==w&&o.el.contains(w.el)));

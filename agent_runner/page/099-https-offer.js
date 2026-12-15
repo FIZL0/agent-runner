@@ -20,7 +20,7 @@ function httpsOfferHTML(){
   const a=HTSO.d.action||{};
   const btn=a.kind==='serve'?`<button data-hoon ${HTSO.busy?'disabled':''}>${HTSO.busy?'Turning on…':esc(a.label)}</button>`
     :a.link?`<a class="btn" href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.label)}</a>`:'';
-  const cmd=a.cmd?`<div class="small"><code>${esc(a.cmd)}</code> <button class="ghost" data-hocopy>Copy</button></div>`:'';
+  const cmd=a.cmd?`<div class="small"><code>${esc(a.cmd)}</code> <button class="ghost" data-hocopy>Copy</button> ${runBtn(a.cmd)}</div>`:'';
   const err=HTSO.err?`<div class="small err">${esc(HTSO.err)}: run the command instead.</div>`:'';
   return card(`<b>View it from anywhere with Tailscale</b><div class="small">${esc(a.text||'')}</div>${err}<div>${btn}</div>${cmd}`,'','data-k="httpsoffer"');
 }
