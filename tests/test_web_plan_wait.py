@@ -90,7 +90,7 @@ DRIVER = r"""<script>
     const V = () => FAKE.queue.find(q => q.id === 'V9'), rq = FAKE.queue.filter(q => q.id !== 'V9');
     out.drag = [gripWaits(V(), rq.slice(0, 1)).release.waits.map(w => w.id), gripWaits(V(), rq.slice(0, 2)).release.waits.map(w => w.id)];
     out.rel = start('V9') ? [ticks(), bar()] : []; tap('B2'); done(); out.relNow = words('V9'); await wait(); out.relSent = sets().pop();
-    start('F1'); FAKE.queue[0].menu = []; fresh(); await wait(); out.started = [bar(), $$('[data-waitpick]').length, one('#toast').textContent];
+    start('F1'); FAKE.queue[0].menu = []; FAKE.queue[0].state = 'running s1 1m'; fresh(); await wait(); out.started = [bar(), $$('[data-waitpick]').length, one('#toast').textContent];
   } catch (e) { out.error = String(e.stack || e) }
   const pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = JSON.stringify(out); document.body.appendChild(pre);
 })();
