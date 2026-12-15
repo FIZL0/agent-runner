@@ -402,6 +402,8 @@ def _repair_in(q: QueueRun, tid: str, branch: str) -> str:
         return ''
     M.C.notes('merge-gate.log').write_text(out or q.why.get(tid, ''), encoding='utf-8')
     why = M.repair_merge(tid, branch, d)
+    if why and (fix := red_queue.said_mains_own(tid, branch, out or q.why.get(tid, ''), why)):
+        return fix  # B1170: the repair session says the failure is the shared branch's own: held, not parked
     if why and not why.startswith(M.FLAKE):
         q.give_up(tid, f'{q.why.get(tid, "its gate failed")}; no repair: {why}')
         return ''

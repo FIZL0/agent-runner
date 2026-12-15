@@ -108,7 +108,7 @@ change: the merge[[|s]] stay[[s|]] as committed (no amend or reset), no push, no
 `git stash`, and the other worktrees under {slots_dir} left as they are. The runner runs the whole gate again \
 when you are done.
 4. If you cannot fix it honestly (the failure is {branch}'s own, [[the two sides contradict|one branch is broken by \
-itself, two branches contradict]] each other and picking needs a human), commit nothing and say why in one line. [[|The runner then merges each branch on its own. ]]That is a real answer.
+itself, two branches contradict]] each other and picking needs a human), commit nothing and say why in one line; when it fails on {branch} without [[the merge|these merges]] too, make your last line `MAIN: <test name>[, <test name>…]` and the runner holds the merge for one fix on {branch}. [[|The runner then merges each branch on its own. ]]That is a real answer.
 5. If it is a flaky test (it passes when you rerun it, and nothing [[the merge|these merges]] changed touches what it checks), commit nothing and make your last line `FLAKE: <test name>[, <test name>…]`: one name per test, commas only between tests, and a name that has spaces or commas in double quotes (`FLAKE: LogPanelTest, "the watch, restarted"`). The runner runs the gate once more and files the flake to be fixed.
 """  # [[one merge|a batch]]: `repair_prompt` keeps one side
 

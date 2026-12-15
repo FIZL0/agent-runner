@@ -159,11 +159,43 @@ def t_run_repair_requeues():
     eq(landed[-1:], ['Q2'], 'and landed last')
 
 
-def run_project(repair: bool) -> Path:
+def t_repair_says_mains_own_holds():
+    """B1170: a repair session that commits nothing and says the failure is main's own holds the entry for the
+    critical fix (filed on main's plan), like a red main: not parked, no failed try."""
+    from agent_runner import merge as M, red_queue
+
+    calls = []
+
+    def fake_repair(tid, branch, cwd, riders=(), base=''):
+        calls.append(tid)
+        if len(calls) == 1:
+            M.C.notes('fixer.log').write_text('=== repair\nit fails on main too.\nMAIN: check.py\n', encoding='utf-8')
+            return f'the repair session committed nothing; its reason is in {M.C.notes("fixer.log")}'
+        git(cwd, 'rm', '-q', 'BROKEN')
+        git(cwd, 'commit', '-q', '-m', f'{tid}: repair')
+        return None
+
+    held = []
+    real, M.repair_merge = M.repair_merge, fake_repair
+    real_held, M.agent_held = M.agent_held, lambda: ''
+    real_wait, red_queue.wait_fix = red_queue.wait_fix, lambda tid, fix, branch, poll=None: held.append((tid, fix))
+    try:
+        d = run_project(repair=True, name='mainsown')
+    finally:
+        M.repair_merge, M.agent_held, red_queue.wait_fix = real, real_held, real_wait
+    eq([t for t, _ in held], ['Q2'], 'Q2 was held for a fix')
+    branches = git(d, 'branch', '--list').split()
+    check(not any(b.startswith('wip/Q2') for b in branches), 'Q2 not parked')
+    todo = git(d, 'show', 'main:plan/TODO.md')
+    check(held and f'**{held[0][1]}**' in todo and '`check.py`' in todo, 'the critical fix is filed on main', todo)
+    check('q2.txt' in git(d, 'ls-files').split(), 'Q2 landed once back in the queue')
+
+
+def run_project(repair: bool, name: str = '') -> Path:
     from unittest import mock
     from agent_runner import loop, state as RR
     top = Path(tempfile.mkdtemp())
-    d = top / ('repaired' if repair else 'parked')  # the test's run home is by repo name: one each
+    d = top / (name or ('repaired' if repair else 'parked'))  # the test's run home is by repo name: one each
     d.mkdir()
     git(d, 'init', '-q', '-b', 'main')
     (d / 'plan').mkdir()
@@ -192,4 +224,4 @@ def run_project(repair: bool) -> Path:
 
 
 sys.exit(report([t_five_in_order, t_failing_middle_repaired, t_red_main_and_release, t_restart_and_flag,
-                 t_run_drives_queue, t_run_repair_requeues]))
+                 t_run_drives_queue, t_run_repair_requeues, t_repair_says_mains_own_holds]))
