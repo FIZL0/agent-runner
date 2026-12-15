@@ -31,6 +31,16 @@ web_urls = L.web_urls
 ROOT = L.ROOT
 AGENT = ['claude', '-p', '--permission-mode', 'acceptEdits']  # the agent; the prompt goes last
 PLAN = [str(ROOT / 'run'), 'plan', 'add', 'F']  # files a task: text, then --files
+NOTE = [str(ROOT / 'run'), 'plan', 'note']  # B1160: adds a note to a task: ID, then text
+
+
+def same_work(said: str) -> list[str]:
+    """The open task ids plan add named when it refused the text as maybe the same work, best first."""
+    import re
+    if 'may be the same work' not in said and 'is this task, word for word' not in said:
+        return []
+    ids = re.findall(r'^\s+([A-Z]+\d+[a-z]*):', said, re.M)
+    return ids or re.findall(r'not added: ([A-Z]+\d+[a-z]*) is this task', said)
 
 
 def tap_line(t: dict) -> str:
@@ -59,6 +69,8 @@ class Chat:
         self.waiting: list[str] = []
         self.agent = agent if agent is not None else AGENT
         self.plan = plan if plan is not None else PLAN
+        self.note = NOTE
+        self.held: dict | None = None  # B1160: a kept change plan add refused as a near-duplicate, waiting on a button
         self.worktree = worktree
         self.branch = ''
 
@@ -132,8 +144,12 @@ class Chat:
                              capture_output=True, text=True).stdout
         return [ln.strip() for ln in out.splitlines() if ln.strip()]
 
-    def keep(self, title: str = '') -> dict:
-        """Keep it: commit the lab change, save its patch, file a task that applies it."""
+    def keep(self, title: str = '', how: str = '', task: str = '') -> dict:
+        """Keep it: commit the lab change, save its patch, file a task that applies it. B1160: when plan add
+        refuses it as maybe the same work as an open task, the chat offers two buttons (`how`): 'note' adds it to
+        that task as a note, 'new' files it anyway (--force)."""
+        if how:
+            return self.keep_held(how, task)
         files = self.changed()
         if not files:
             self.add('lab', 'Nothing to keep: the page files are unchanged.')
@@ -153,8 +169,37 @@ class Chat:
         r = subprocess.run(self.plan + [text, '--files', ','.join(files), '--pri', 'normal'], cwd=ROOT,
                            capture_output=True, text=True)
         said_back = (r.stdout or r.stderr).strip()
+        got = {'ok': r.returncode == 0, 'files': files, 'patch': str(out), 'said': said_back}
+        twins = same_work(said_back) if r.returncode else []
+        if twins:
+            self.held = {**got, 'text': text, 'twin': twins[0]}
+            choices = [{'label': f'Add to {twins[0]} as a note', 'body': {'how': 'note', 'task': twins[0]}}]
+            if 'word for word' not in said_back:  # plan add never adds a word-for-word twin, even with --force
+                choices.append({'label': 'File as new task', 'body': {'how': 'new'}})
+            with self.lock:
+                self.lines.append({'who': 'lab', 'at': int(time.time()), 'choices': choices,
+                                   'text': f'This change looks like the open task {", ".join(twins)}. '
+                                           f'Add it there as a note, or file it as a new task?'})
+            return {**got, 'choices': choices}
         self.add('lab', f'Kept: {said_back}' if r.returncode == 0 else f'Filing the task failed: {said_back}')
-        return {'ok': r.returncode == 0, 'files': files, 'patch': str(out), 'said': said_back}
+        return got
+
+    def keep_held(self, how: str, task: str = '') -> dict:
+        """B1160: the person's button on a kept change plan add held back as maybe the same work."""
+        h, self.held = self.held, None
+        if not h:
+            self.add('lab', 'Nothing waiting to be filed.')
+            return {'ok': False, 'files': []}
+        if how == 'note':
+            r = subprocess.run(self.note + [task or h['twin'], h['text']], cwd=ROOT, capture_output=True, text=True)
+            ok_said, bad = f'Added to {task or h["twin"]} as a note.', 'Adding the note failed'
+        else:
+            r = subprocess.run(self.plan + [h['text'], '--files', ','.join(h['files']), '--pri', 'normal',
+                                            '--force'], cwd=ROOT, capture_output=True, text=True)
+            ok_said, bad = '', 'Filing the task failed'
+        said_back = (r.stdout or r.stderr).strip()
+        self.add('lab', (ok_said or f'Kept: {said_back}') if r.returncode == 0 else f'{bad}: {said_back}')
+        return {'ok': r.returncode == 0, 'files': h['files'], 'patch': h['patch'], 'said': said_back}
 
 
 def point(wt: Path) -> None:
@@ -206,6 +251,7 @@ body{overflow-x:hidden}
 #lines .person{align-self:flex-end;max-width:85%;background:var(--bubble);padding:var(--s2) var(--s3);border-radius:var(--r-l)}
 #lines .agent{font-family:var(--serif);font-size:var(--fs-b)}
 #lines .tap,#lines .lab{color:var(--muted);font-size:var(--fs-s)}
+#lines .choices{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s2)}
 #say{padding:var(--s2) var(--s3) var(--s3)}
 #say .box{background:var(--surface);border:1px solid var(--line2);border-radius:var(--r-xl);padding:var(--s2) var(--s3)}
 #say textarea{width:100%;border:0;background:none;color:var(--fg);font:inherit;font-size:var(--fs-b);resize:none;outline:none}
@@ -259,7 +305,11 @@ document.getElementById('text').onkeydown=ev=>{if(ev.key==='Enter'&&!ev.shiftKey
 document.getElementById('keep').onclick=()=>post('/lab/chat/keep',{});
 let n=-1;async function lines(){try{const l=await (await fetch('/lab/chat/lines')).json();if(l.length!==n){n=l.length;
  const box=document.getElementById('lines');box.replaceChildren(...l.map(x=>{const p=document.createElement('p');
- p.className=x.who;p.textContent=(x.who==='person'?'You: ':x.who==='agent'?'Agent: ':'')+x.text;return p;}));
+ p.className=x.who;p.textContent=(x.who==='person'?'You: ':x.who==='agent'?'Agent: ':'')+x.text;
+ if(x.choices&&x===l[l.length-1]){const r=document.createElement('span');r.className='choices';
+  for(const c of x.choices){const b=document.createElement('button');b.type='button';b.className='btn';
+   b.textContent=c.label;b.onclick=()=>{r.remove();post('/lab/chat/keep',c.body);};r.append(b);}p.append(r);}
+ return p;}));
  box.scrollTop=box.scrollHeight;}}catch(e){}setTimeout(lines,700);}lines();
 </script>"""
 
@@ -318,7 +368,8 @@ def serve(fixture: Path = L.FIXTURE, port: int = 0, bind: str = '127.0.0.1', cha
             chat.say(str(body.get('text', '')))
             return self.send(200, '{"ok": true}')
         if path == '/lab/chat/keep':
-            return self.send(200, json.dumps(chat.keep(str(body.get('title', '')))))
+            return self.send(200, json.dumps(chat.keep(str(body.get('title', '')), str(body.get('how', '')),
+                                                       str(body.get('task', '')))))
         return self.send(404, '{"error": "no such lab route"}')
 
     W.Handler.do_GET = do_get

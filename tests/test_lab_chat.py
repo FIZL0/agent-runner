@@ -82,6 +82,38 @@ try:
     eq(chat.changed(), [], 'the change is committed on the lab branch')
     Path(kept['patch']).unlink()
     eq(post(f'{base}/lab/chat/keep', {})['ok'], False, 'nothing left to keep')
+    # B1160: plan add refuses a near-duplicate; Keep offers two buttons, never a command
+    log = tmp / 'plan.log'
+    chat.plan = [sys.executable, '-c',
+                 'import sys\n'
+                 f'open({str(log)!r}, "a").write(" ".join(sys.argv[1:]) + "\\n")\n'
+                 'if "--force" in sys.argv: print("Added F1000"); sys.exit(0)\n'
+                 'sys.stderr.write("./run plan: not added: already open, and may be the same work:\\n'
+                 '  F804: Lab page tweak\\n`./run plan note <ID> TEXT` it there; if it is different work, '
+                 'add it again with --force\\n"); sys.exit(3)']
+    chat.note = [sys.executable, '-c',
+                 f'import sys; open({str(log)!r}, "a").write("NOTE " + " ".join(sys.argv[1:]) + "\\n"); '
+                 'print("noted on " + sys.argv[1])']
+    with open(css, 'a') as f:
+        f.write('/* lab 2 */\n')
+    dup = post(f'{base}/lab/chat/keep', {})
+    eq(dup['ok'], False, 'a near-duplicate is not filed yet')
+    last = json.loads(get(f'{base}/lab/chat/lines'))[-1]
+    check('./run' not in last['text'] and '--force' not in last['text'] and 'note <ID>' not in last['text'],
+          'the chat shows no command')
+    eq([c['label'] for c in last.get('choices', [])], ['Add to F804 as a note', 'File as new task'],
+       'two buttons are offered')
+    check('choices' in page or 'choices' in get(f'{base}/lab/chat'), 'the page draws the buttons')
+    noted = post(f'{base}/lab/chat/keep', last['choices'][0]['body'])
+    check(noted['ok'] and 'NOTE F804' in log.read_text(), 'Add as a note runs plan note on F804')
+    check(Path(noted['patch']).name in log.read_text().split('NOTE')[-1], 'the note names the patch')
+    with open(css, 'a') as f:
+        f.write('/* lab 3 */\n')
+    post(f'{base}/lab/chat/keep', {})
+    last = json.loads(get(f'{base}/lab/chat/lines'))[-1]
+    new = post(f'{base}/lab/chat/keep', last['choices'][1]['body'])
+    check(new['ok'] and '--force' in log.read_text().splitlines()[-1], 'File as new task adds with --force')
+    eq(post(f'{base}/lab/chat/keep', last['choices'][1]['body'])['ok'], False, 'a choice works once')
 finally:
     srv.stop()
     shutil.rmtree(tmp, ignore_errors=True)
