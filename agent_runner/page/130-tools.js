@@ -58,7 +58,8 @@ function toolEdits(t){
 /* F428b: a device's name, or a runner.toml tool's with its source: the two may have one name, and a device's has no ':' */
 const toolKey=t=>t.source==='device'?t.name:`${t.source}:${t.name}`;
 /* a page of ':PORT' is on this machine: at the host this page was opened on (a file copy has none) */
-const pageAt=page=>/^:\d+$/.test(page||'')?(location.hostname?`http://${location.hostname}${page}`:''):page||'';
+/* B1164: from an https run page, a ':PORT' page opens through the run page's own origin (web_toolpage.py) */
+const pageAt=page=>/^:\d+$/.test(page||'')?(location.protocol==='https:'&&location.href?new URL(tq(`toolpage/${page.slice(1)}/`),location.href).href:location.hostname?`http://${location.hostname}${page}`:''):page||'';
 /* F408, F428b: the web page of a device or a runner.toml tool: Start or Use beside its name (toolMain); under its row the
    address with its state in words, what a failed start command printed last, and Stop (toolPage) */
 const useLink=(page,label,cls='')=>/^https?:\/\//i.test(pageAt(page))?`<a class="btn${cls}" href="${esc(pageAt(page))}" target="_blank" rel="noopener noreferrer">${esc(label)} ${I.ext}</a>`:'';
