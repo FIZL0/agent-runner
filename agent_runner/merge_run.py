@@ -401,7 +401,8 @@ def _repair_in(q: QueueRun, tid: str, branch: str) -> str:
         q.give_up(tid, q.why.get(tid, 'its gate failed'))
         return ''
     M.C.notes('merge-gate.log').write_text(out or q.why.get(tid, ''), encoding='utf-8')
-    why = M.repair_merge(tid, branch, d)
+    from agent_runner import merge_retry  # F813: retried until a session commits a fix, not parked after one
+    why = merge_retry.repair(tid, branch, d, M.C.notes('merge-gate.log'), repair_merge=M.repair_merge, git=git, log=M.log)
     if why and (fix := red_queue.said_mains_own(tid, branch, out or q.why.get(tid, ''), why)):
         return fix  # B1170: the repair session says the failure is the shared branch's own: held, not parked
     if why and not why.startswith(M.FLAKE):
