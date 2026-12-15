@@ -131,6 +131,40 @@ def check(tid: str, branch: str, d, out: str) -> str:
     return fix
 
 
+def mains_own_said(text: str, branch: str) -> list[str] | None:
+    """B1170: the tests a repair session's answer names as the shared branch's own failure: its last `MAIN:` line
+    (names, maybe none), or [] for a last line saying '<branch>'s own'; None when it says neither."""
+    from agent_runner.merge import flake_names
+    tail = [l for l in text.rstrip().splitlines()[-5:] if l.strip()]
+    for l in reversed(tail):
+        if m := re.match(r'\W*MAIN:\s*(.*)', l):
+            return flake_names(m[1]) if m[1].strip() else []
+    if tail and re.search(rf"\b(?:{re.escape(branch)}|main)['’]s own\b", tail[-1], re.I):
+        return []
+    return None
+
+
+def said_mains_own(tid: str, branch: str, out: str, why: str) -> str:
+    """The fix `tid` waits for when its repair session committed nothing and said the failure is `branch`'s own
+    (fixer.log ends with its answer), filed or reused as a red main's; else ''."""
+    if 'committed nothing' not in why:
+        return ''
+    try:
+        text = S.C.notes('fixer.log').read_text(encoding='utf-8', errors='replace').rsplit('\n=== ', 1)[-1]
+    except OSError:
+        return ''
+    names = mains_own_said(text, branch)
+    if names is None:
+        return ''
+    fix = file_fix(names or failing_names(out), branch, out, tid)
+    if not fix or fix == tid:
+        return ''
+    S.log(f'{tid}: its repair session says the failure is {branch}\'s own; it waits for {fix} and goes back in '
+          f'the merge queue once that lands, not parked')
+    S.note(f'{tid}: held for {fix} (its repair session says {branch} fails on its own)')
+    return fix
+
+
 def is_open(fix: str, branch: str) -> bool:
     return any(t == fix and box != 'x' for _, box, t, _, _ in P.iter_tasks(S.plan_text(branch)))
 
