@@ -315,6 +315,82 @@ def service_scope() -> list[str]:
         return []
 
 
+# --- memory containment (B1161a): a slot in its own scope, so an OOM kills that slot, not the run
+
+SLOT_OOM_SCORE = 500  # slots go before the run (default 0) when the kernel must kill something
+
+
+def slot_memory_max(share: float = 0.5, total: int | None = None) -> int | None:
+    """A slot's memory cap in bytes: `share` of RAM. None for no cap (share 0, or RAM unknown)."""
+    if not share or share <= 0:
+        return None
+    if total is None:
+        try:
+            m = re.search(r'^MemTotal:\s+(\d+)\s+kB', Path('/proc/meminfo').read_text(), re.M)
+            total = int(m.group(1)) * 1024 if m else None
+        except OSError:
+            total = None
+    return int(total * share) if total else None
+
+
+def slot_scope(unit: str, memory_max: int | None = None, probe: bool = True) -> list[str]:
+    """The argv prefix that starts a slot (and all it spawns) in its own systemd user scope `unit`.scope, with
+    MemoryMax (and MemoryHigh at 90% of it) and an OOM score above the run's. [] off Linux or with no user
+    systemd (probe checks that once). The scope is not collected, so scope_result can read how it ended."""
+    if not sys.platform.startswith('linux'):
+        return []
+    argv = ['systemd-run', '--user', '--scope', '--quiet', f'--unit={unit}']
+    if memory_max:
+        argv += ['-p', f'MemoryMax={int(memory_max)}', '-p', f'MemoryHigh={int(memory_max * 0.9)}',
+                 '-p', 'MemorySwapMax=0']
+    # Unprivileged, only a raise works: so the slot raises its own score, leaving the run lower.
+    argv += ['--', 'sh', '-c', f'echo {SLOT_OOM_SCORE} > /proc/self/oom_score_adj 2>/dev/null; exec "$@"', 'slot']
+    if probe:
+        global _scope_ok
+        if _scope_ok is None:
+            try:
+                r = sp.run(['systemd-run', '--user', '--scope', '--quiet', '--collect', '--', 'true'],
+                           stdin=sp.DEVNULL, capture_output=True, timeout=5)
+                _scope_ok = r.returncode == 0
+            except (OSError, sp.SubprocessError):
+                _scope_ok = False
+        if not _scope_ok:
+            return []
+    return argv
+
+
+_scope_ok: bool | None = None
+
+
+def scope_result(unit: str) -> dict:
+    """How a slot scope ended: {'Result': 'oom-kill'|'success'|..., 'MemoryPeak': bytes}; then lets systemd
+    forget it. {} when it is unknown."""
+    name = unit if unit.endswith('.scope') else unit + '.scope'
+    out = {}
+    try:
+        r = sp.run(['systemctl', '--user', 'show', name, '-p', 'Result', '-p', 'MemoryPeak', '-p', 'ActiveState'],
+                   stdin=sp.DEVNULL, capture_output=True, text=True, timeout=5)
+        for line in r.stdout.splitlines():
+            k, _, v = line.partition('=')
+            if v and v != '[not set]':
+                out[k] = v
+        sp.run(['systemctl', '--user', 'reset-failed', name], stdin=sp.DEVNULL, capture_output=True, timeout=5)
+    except (OSError, sp.SubprocessError):
+        return {}
+    return out
+
+
+def oom_reason(result: dict) -> str | None:
+    """A plain line for a slot the kernel killed for memory, with its peak; None when it was not."""
+    if result.get('Result') != 'oom-kill':
+        return None
+    try:
+        peak = int(result.get('MemoryPeak', ''))
+        return f'killed for memory (peak {peak >> 20} MB)'
+    except ValueError:
+        return 'killed for memory'
+
+
 STARTF_USESHOWWINDOW = 0x00000001
 SW_HIDE, SW_RESTORE = 0, 9
 
