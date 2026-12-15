@@ -75,3 +75,20 @@ def ledger_reasons(tid: str, ledger: str) -> dict[str, str]:
     """wip branch -> the whole reason the ledger gives for `tid`'s parked attempt (the plan's line cuts it)."""
     rx = re.compile(rf'{re.escape(tid)}: not merged, parked as (\S+) — (.*)')
     return {m[1]: m[2].strip() for l in ledger.splitlines() if (m := rx.search(l))}
+
+
+def gate_reason(output: str) -> str:
+    """B1171: a failed gate's reason: the failing suite and its first FAIL line ('tests/test_x.py: FAIL ...'), not the
+    output's last line (often an 'ok' line that hides the failure). Falls back to the last line."""
+    lines = (output or '').strip().splitlines()
+    suites = [m.rstrip('.;,') for m in re.findall(GATE_FAILED, output or '')]
+    if not suites:
+        return lines[-1].strip()[:200] if lines else ''
+    suite, part = suites[0], []
+    for l in lines:  # the suite's own section: from its '== suite' line to the next '== '
+        if l.startswith('== '):
+            part = [] if l[3:].strip() != suite else ['']
+        elif part:
+            part.append(l)
+    fail = next((l.strip() for l in part if re.search(r'\bFAIL', l) and not re.search(GATE_FAILED, l)), '')
+    return f'{suite}: {fail}'[:200] if fail else f'{suite} failed'

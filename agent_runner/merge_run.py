@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 from typing import Callable
 
-from agent_runner import gate_pool as GP, merge_queue as MQ, test_map
+from agent_runner import gate_pool as GP, merge_queue as MQ, park_why, test_map
 
 RESTART_WAIT = 30 * 60  # s: default for [run] restart_wait
 
@@ -156,8 +156,8 @@ class QueueRun:
             if not self.queue.failed(r.entry, base):
                 continue  # a stale gate's result
             self.out[r.entry] = r.output
-            last = r.output.strip().splitlines()[-1:]
-            self.why[r.entry] = 'its gate failed' + (f': {last[0].strip()[:200]}' if last else '')
+            said = park_why.gate_reason(r.output)  # B1171: the failing suite and its first FAIL line
+            self.why[r.entry] = 'its gate failed' + (f': {said}' if said else '')
             self.log(f'{r.entry}: its gate failed; out of the queue for a repair, the others go on')
             for e in self.queue.entries:  # restacked behind it: their old gates are worthless
                 if e.state == MQ.PENDING and e.task in self.pool.running():
