@@ -10,6 +10,7 @@ PARKED = re.compile(r'\bfailed its merge \d+ times\b')
 WHY = re.compile(r'\s*\bWhy:\s*(.*?)(?=\s+\(asked \d{4}-|\s+—\s|$)', re.S)
 ATTEMPT = re.compile(r'(?:^|;\s*)(wip/[A-Za-z]+\d+[a-z0-9]*(?:-\d+)?):\s*')
 PATH = re.compile(r'(?<![\w.])/[^\s;,)]*')
+GATE_FAILED = r'FAILED or timed out:\s*(\S+)'  # the test gate's line for a failing suite
 TAIL = re.compile(r'[;,]?\s*(?:its reason is in|see)\s+/\S*\s*$|[;,]?\s*(?:its reason is in|see)\s*/?\s*$')
 
 
@@ -17,7 +18,7 @@ def cause_of(text: str) -> tuple[str, str]:
     """(kind, words) of one attempt's gate failure: 'conflict', 'test' (with the test file) or 'other'."""
     if re.search(r'Automatic merge failed|CONFLICT|merge conflict', text):
         return 'conflict', 'merge conflict'
-    if m := re.search(r'FAILED or timed out:\s*(\S+)', text):
+    if m := re.search(GATE_FAILED, text):
         return 'test', f'{m[1].rstrip(".;,")} failed'
     t = re.sub(r'^its gate failed:\s*', '', text).strip(' -;.')
     return 'other', t or 'the gate failed'

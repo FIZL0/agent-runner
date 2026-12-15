@@ -11,10 +11,12 @@ branch's plan, so it is not lost with the branch.
 from __future__ import annotations
 
 import re
+import sys
 import time
+from pathlib import Path
 
 from agent_runner import plan as P, plat
-from agent_runner import red_main
+from agent_runner import park_why, red_main
 from agent_runner import state as S
 
 POLL = 30  # s: how often a held entry looks whether its fix has closed
@@ -25,6 +27,23 @@ def failing_names(out: str) -> list[str]:
     """The test names `[run] failures` finds in a gate's output, else []."""
     rx = S.C.run['failures']
     return sorted(set(re.findall(rx, out, re.M))) if rx else []
+
+
+def gate_names(out: str) -> list[str]:
+    """B1168: the suites the gate's own loop names 'FAILED or timed out: X' (park_why reads the same), else []."""
+    return sorted(set(m.rstrip('.;,') for m in re.findall(park_why.GATE_FAILED, out)))
+
+
+def rerun_alone(names: list[str], branch: str, d, env: dict) -> bool:
+    """Each named suite run alone on `branch` (checked out in `d`): True when every one fails there too."""
+    for n in names:
+        if not (Path(d) / n).is_file():
+            return False
+        cmd = f'{plat.quote(sys.executable)} {plat.quote(n)}'
+        rc, _ = S.hook(f'{n} on {branch} alone', cmd, d, env)
+        if not rc:
+            return False
+    return True
 
 
 def fails_on_branch(d, branch: str, out: str, env: dict) -> tuple[bool, list[str]]:
@@ -41,6 +60,9 @@ def fails_on_branch(d, branch: str, out: str, env: dict) -> tuple[bool, list[str
             cmd = S.C.run['retest'].replace('{names}', ' '.join(map(plat.quote, names)))
             rc, said = S.hook(f'the retest of {", ".join(names)} on {branch} alone', cmd, d, env)
             return bool(rc) and set(names) <= set(failing_names(said)), names
+        suites = gate_names(out)
+        if not S.C.run['failures'] and suites and all(n.endswith('.py') for n in suites):
+            return rerun_alone(suites, branch, d, env), suites
         if not S.C.run['test']:
             return False, names
         rc, said = S.hook(f'the gate on {branch} alone', S.C.run['test'], d, env)
