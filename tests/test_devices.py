@@ -601,6 +601,20 @@ def test_need_pages(repo: Path) -> None:
             op('remove', name=n)
 
 
+def test_local_tool(tmp: Path) -> None:
+    print('B1165: a tool set only in runner.local.toml has its web page and start command')
+    import types
+    root = tmp / 'localtool'
+    root.mkdir()
+    (root / 'runner.toml').write_text('[run.tools.rig]\nnote = "shared"\n', encoding='utf-8')
+    (root / 'runner.local.toml').write_text(
+        '[run.tools.lab]\ncheck = "true"\npage = ":8791"\nstart = "python3 -m http.server 8791"\n', encoding='utf-8')
+    c = types.SimpleNamespace(root=root)
+    check({'rig', 'lab'} <= set(D._toml_tools(c)), 'both files\' tools are read', D._toml_tools(c))
+    dev = D.tool_page(c, 'lab')
+    check(dev.get('start') and dev.get('page'), 'the local tool has its page and start', dev)
+
+
 def main() -> int:
     if not POSIX:
         print('skipped: a stored secret is not used on Windows')
@@ -616,7 +630,7 @@ def main() -> int:
         seen = []
         have = shutil.which('ssh-agent') and shutil.which('ssh-keygen')
         tests = [test_hostile, lambda: test_folder(tmp), test_channel, test_redactor, test_other_kind,
-                 lambda: test_page_buttons(tmp), lambda: test_need_pages(repo)]
+                 lambda: test_page_buttons(tmp), lambda: test_need_pages(repo), lambda: test_local_tool(tmp)]
         if have:
             tests += [lambda: test_secrets(tmp), lambda: seen.append(test_server()), lambda: seen.append(test_connect(tmp)),
                       lambda: test_needs(repo, other, tmp), lambda: test_lease(repo, tmp), lambda: test_keyring(tmp),
