@@ -509,7 +509,7 @@ def test_need_heading_b793a(tmp: Path) -> None:
         check(head + foot in g, f'{why}: the ask alone', g)
     css = W.PAGE.read_text(encoding='utf-8')
     rules = [m for m in re.findall(r'[^{}]*\{[^{}]*\}', css) if re.search(r'ellipsis|line-clamp', m)]
-    cut = [m for m in rules if re.search(r'\.asktap|\.asktop|\.askbody|\bh2\b|\.q(?![\w-])|\.small(?![\w-])|(?<!\.card>)\.askdo', m.split('{')[0])]
+    cut = [m for m in rules if re.search(r'\.asktap|\.asktop|\.askbody|\bh2\b|\.q(?![\w-])|(?<!\.toolhead \.grow>)\.small(?![\w-])|(?<!\.card>)\.askdo', m.split('{')[0])]
     eq(cut, [], 'no rule cuts the heading, the title or what to do')
 
 

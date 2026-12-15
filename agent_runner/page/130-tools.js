@@ -19,7 +19,7 @@ async function toolPost(body,name){
   try{const r=await fetch(tq('tools'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});j=await r.json()}
   catch(e){j={ok:false,out:'Could not reach the run page. Nothing is known to be saved; try again.'}}
   S.toolBusy='';S.toolSaid={[name||'']:{ok:!!j.ok,out:plainOut(j,'That failed.'),https:j.https||'',hostkey:j.hostkey||null}};
-  await loadTools();render(true);return j;
+  toolMoves();await loadTools();render(true);return j;
 }
 const toolOf=n=>S.tools&&S.tools.tools.find(t=>t.name===n&&t.source==='device');
 const toolField=k=>`dev:${k}`, toolVal=k=>S.f[toolField(k)]||'';
@@ -27,38 +27,51 @@ const SECRET_FIELDS=['key','passphrase','password'].map(k=>'dev:'+k);
 /* what is typed in a device's sheet goes when it closes, a secret first of all; emptied fields are drawn again (B222b) */
 function toolForget(){for(const k of Object.keys(S.f))if(k.startsWith('dev:'))delete S.f[k];for(const el of $('sheet').querySelectorAll('[data-f^="dev:"]')){if(el.type!=='checkbox')el.value='';$('sheet')._h=''}S.secretOpen=''}
 const SECRET_NAME={key:'Private key',passphrase:'Key passphrase',password:'Password'};
-const toolSaid=n=>{const s=(S.toolSaid||{})[n];return s?`<div class="small ${s.ok?'':'v-bad'}" role="status">${esc(s.out)}${s.https?` <a href="${esc(s.https)}">${esc(s.https.split('?')[0])}</a>`:''}</div>`:''};
+const toolSaid=n=>{const s=(S.toolSaid||{})[n];return s?`<div class="small toolswap ${s.ok?'':'v-bad'}" data-k="toolsaid:${esc(n)}" role="status">${esc(s.out)}${s.https?` <a href="${esc(s.https)}">${esc(s.https.split('?')[0])}</a>`:''}</div>`:''};
 const toolBusy=(op,n,what)=>S.toolBusy===`${op}:${n||''}:${what||''}`?' busy':'';
 const toolWords=t=>(t.words||'not checked yet')+(t.at?` · checked ${agoWords(t.at*1000,' ago')}`:'');
 const toolWhere=t=>t.source==='runner.toml'?`[run.tools.${t.name}] in runner.toml, edited there`:t.kind==='other'?t.reach:t.alias?`SSH, ${t.alias} in ~/.ssh/config`:`SSH, ${t.user?t.user+'@':''}${t.host}${t.port===22?'':':'+t.port}`;
-/* F759: a device this project does not use is one row (name, not used here, Used here) until its name is pressed */
-const toolFolded=t=>t.source==='device'&&!t.used&&!(S.toolOpen||{})[t.name];
+/* every thing on the Tools page is one row of its section's box: a head that folds open in place (S.toolOpen[key]), and
+   beside it the one control used most. label and sub are markup */
+const toolOpen=key=>!!(S.toolOpen||{})[key];
+const toolHead=(key,label,sub)=>`<button class="fold grow toolhead" data-tool="fold" data-name="${esc(key)}" aria-expanded="${toolOpen(key)}"><span class="grow">${label}<span class="small">${sub}</span></span></button>`;
+const toolRow=(head,side='')=>`<div class="row toolrow">${head}${side}</div>`;
+const toolSec=(name,rows,side='')=>rows?`<div class="sec">${name}<span class="ln"></span>${side}</div><div class="toollist" data-k="toollist:${name}">${rows}</div>`:'';
+/* F759: a device this project does not use has nothing under its row until its name is pressed */
 function toolCard(t){
-  const dev=t.source==='device', cls={free:'ok',busy:'warn',missing:'bad',unknown:'warn'}[t.state]||'', n=esc(t.name);
-  const use=`<label class="row small">Used here <input type="checkbox" role="switch" class="sw" data-tooluse="${n}" aria-label="This project uses ${n}" ${t.used?'checked':''} ${S.tools.secure?'':'disabled'}></label>`;
-  const name=dev&&!t.used?`<button class="btn" data-tool="fold" data-name="${n}" aria-expanded="${toolFolded(t)?'false':'true'}"><b>${esc(t.label)}</b></button>`:`<b>${esc(t.label)}</b>`;
-  if(toolFolded(t))return card(`<div class="row setline"><span class="grow">${name} <span class="small">not used here</span></span>${use}</div>`,'',`data-k="tool:device:${n}"`);
-  return card(`<div class="row setline"><span class="grow">${name}</span>${dev?use:''}</div>
-    <div data-k="toolstate:${n}" data-v="${esc(t.state)}"><span class="${cls?'v-'+cls:'small'}">${esc(toolWords(t))}</span></div>
+  const dev=t.source==='device', cls={free:'ok',busy:'warn',missing:'bad',unknown:'warn'}[t.state]||'', n=esc(t.name), key=toolKey(t), open=toolOpen(key);
+  const use=dev?`<input type="checkbox" role="switch" class="sw" data-tooluse="${n}" aria-label="This project uses ${n}" ${t.used?'checked':''} ${S.tools.secure?'':'disabled'}>`:'';
+  const sub=dev&&!t.used?'not used here':`<span data-k="toolstate:${esc(key)}" data-v="${esc(t.state)}" class="${cls?'v-'+cls:''}">${esc(toolWords(t))}</span>${t.run&&t.run.state==='failed'?' · <span class="v-bad">web page failed</span>':''}`;
+  const body=dev&&!t.used&&!open?'':`<div class="foldin toolin" ${open?`data-k="fold:tool:${esc(key)}"`:'hidden'}>
     ${t.description?`<div class="tooltext">${esc(t.description)}</div>`:''}
     <div class="small tooltext">${esc(toolWhere(t))}${dev&&t.exclusive?' · one task at a time':''}</div>
-    ${dev?`${t.kind==='ssh'?toolHostKey(t):''}${toolPage(t)}${pressHTML(t)}${toolSaid(t.name)}
-    ${S.sure==='tool:'+t.name?`<div class="small">Remove ${n} for every project, its keys and password too?</div><div class="btns"><button class="btn bad" data-tool="remove" data-name="${n}">Yes, remove</button><button class="btn" data-unsure>No</button></div>`
-    :`<div class="btns"><button class="btn${toolBusy('test',t.name)}" data-tool="test" data-name="${n}" ${S.tools.secure?'':'disabled'}>Test connection</button><button class="btn" data-tool="edit" data-name="${n}">Edit…</button>${t.kind==='ssh'&&!t.alias?`<button class="btn" data-tool="secrets" data-name="${n}">Keys and password…</button>`:''}<button class="btn" data-tool="ask" data-name="${n}" ${S.tools.secure?'':'disabled'}>Remove</button></div>`}`:toolPage(t)+pressHTML(t)+(t.page?toolSaid(toolKey(t)):'')}${pressSaid(t)}`,'',`data-k="tool:${esc(t.source)}:${n}"`);
+    ${dev&&t.kind==='ssh'?toolHostKey(t):''}${toolPage(t)}${pressHTML(t)}${dev?toolEdits(t):''}</div>`;
+  return card(`${toolRow(toolHead(key,`<b>${esc(t.label)}</b>`,sub),toolMain(t)+use)}${body}${dev||t.page?toolSaid(key):''}${pressSaid(t)}`,'',`data-k="tool:${esc(t.source)}:${n}"`);
+}
+/* what is done to a device itself, last under its row */
+function toolEdits(t){
+  const n=esc(t.name), off=S.tools.secure?'':'disabled';
+  if(S.sure==='tool:'+t.name)return `<div class="sure toolswap" data-k="toolsure:${n}"><div class="small">Remove ${n} for every project, its keys and password too?</div><div class="btns"><button class="btn bad" data-tool="remove" data-name="${n}">Yes, remove</button><button class="btn" data-unsure>No</button></div></div>`;
+  return `<div class="btns tight toolswap" data-k="tooledits:${n}"><button class="btn${toolBusy('test',t.name)}" data-tool="test" data-name="${n}" ${off}>Test connection</button><button class="btn" data-tool="edit" data-name="${n}">Edit…</button>${t.kind==='ssh'&&!t.alias?`<button class="btn" data-tool="secrets" data-name="${n}">Keys and password…</button>`:''}<button class="btn" data-tool="ask" data-name="${n}" ${off}>Remove</button></div>`;
 }
 /* F428b: a device's name, or a runner.toml tool's with its source: the two may have one name, and a device's has no ':' */
 const toolKey=t=>t.source==='device'?t.name:`${t.source}:${t.name}`;
 /* a page of ':PORT' is on this machine: at the host this page was opened on (a file copy has none) */
 const pageAt=page=>/^:\d+$/.test(page||'')?(location.hostname?`http://${location.hostname}${page}`:''):page||'';
-/* F408, F428b: the web page of a device or a runner.toml tool: its state in words, what a failed start command printed last, and its buttons */
+/* F408, F428b: the web page of a device or a runner.toml tool: Start or Use beside its name (toolMain); under its row the
+   address with its state in words, what a failed start command printed last, and Stop (toolPage) */
 const useLink=(page,label,cls='')=>/^https?:\/\//i.test(pageAt(page))?`<a class="btn${cls}" href="${esc(pageAt(page))}" target="_blank" rel="noopener noreferrer">${esc(label)} ${I.ext}</a>`:'';
+const pageBtn=(t,op,label,cls)=>`<button class="btn${cls}${toolBusy(op,toolKey(t))}" data-tool="${op}" data-name="${esc(t.name)}" data-source="${esc(t.source)}" ${S.tools.secure?'':'disabled'}>${label}</button>`;
+function toolMain(t){
+  const s=t.run&&t.run.state;
+  return !t.page?'':s&&s!=='running'&&s!=='in use'?pageBtn(t,'start','Start',' pri'):useLink(t.page,'Use',' pri');
+}
 function toolPage(t){
   if(!t.page)return '';
-  const s=t.run&&t.run.state, k=toolKey(t), n=esc(t.name), off=S.tools.secure?'':'disabled', lines=s==='failed'?t.run.lines||[]:[];
-  const b=(op,label,cls)=>`<button class="btn${cls}${toolBusy(op,k)}" data-tool="${op}" data-name="${n}" data-source="${esc(t.source)}" ${off}>${label}</button>`;
+  const s=t.run&&t.run.state, k=toolKey(t), lines=s==='failed'?t.run.lines||[]:[];
   return `<div class="small tooltext" data-k="pagestate:${esc(k)}" data-v="${esc(s||'')}">Web page ${esc(pageAt(t.page)||t.page)}${s?` · <span class="${{running:'v-ok','in use':'v-ok',failed:'v-bad'}[s]||''}">${esc(s==='in use'?'in use, started outside the runner':s)}</span>`:''}</div>
     ${lines.length?`<pre class="tasktext">${esc(lines.join('\n'))}</pre>`:''}
-    <div class="btns">${s==='in use'?useLink(t.page,'Use',' pri'):s&&s!=='running'?b('start','Start',' pri'):useLink(t.page,'Use',' pri')+(s?b('stop','Stop',''):'')}</div>`;
+    ${s==='running'?`<div class="btns tight">${pageBtn(t,'stop','Stop','')}</div>`:''}`;
 }
 /* F428d: a tool's own buttons (GLOSSARY: tool button). S.press[toolKey]: {busy: the label that is sent, ask: the question
    in the buttons' place, said: what the last press answered}; its own, as one tool's press may take a while */
@@ -66,12 +79,12 @@ const pressOf=t=>(S.press||{})[toolKey(t)]||{};
 function pressHTML(t){
   const bs=t.buttons||[], p=pressOf(t), n=esc(t.name), at=`data-name="${n}" data-source="${esc(t.source)}"`, k=esc(toolKey(t)), off=S.tools.secure?'':'disabled';
   if(!bs.length)return '';
-  if(p.ask&&bs.some(b=>b.label===p.ask.label))return `<div class="sure toolbtns" data-k="pressask:${k}" role="group"><div class="small tooltext" role="status">${esc(p.ask.q)}</div><div class="btns"><button class="btn bad" data-tool="pressyes" ${at} ${off}>${p.ask.busy?'Use it anyway':`Yes, ${esc(p.ask.label)}`}</button><button class="btn" data-tool="pressno" ${at}>No</button></div></div>`;
-  return `<div class="btns toolbtns" data-k="press:${k}">${bs.map(b=>`<button class="btn${p.busy===b.label?' busy':''}" data-tool="press" ${at} data-label="${esc(b.label)}" ${off||(p.busy&&p.busy!==b.label?'disabled':'')}>${esc(b.label)}</button>`).join('')}</div>`;
+  if(p.ask&&bs.some(b=>b.label===p.ask.label))return `<div class="sure toolbtns toolswap" data-k="pressask:${k}" role="group"><div class="small tooltext" role="status">${esc(p.ask.q)}</div><div class="btns"><button class="btn bad" data-tool="pressyes" ${at} ${off}>${p.ask.busy?'Use it anyway':`Yes, ${esc(p.ask.label)}`}</button><button class="btn" data-tool="pressno" ${at}>No</button></div></div>`;
+  return `<div class="btns toolbtns toolswap" data-k="press:${k}">${bs.map(b=>`<button class="btn${p.busy===b.label?' busy':''}" data-tool="press" ${at} data-label="${esc(b.label)}" ${off||(p.busy&&p.busy!==b.label?'disabled':'')}>${esc(b.label)}</button>`).join('')}</div>`;
 }
 function pressSaid(t){
   const s=pressOf(t).said;
-  return s?`<div class="pressed" data-k="pressed:${esc(toolKey(t))}" role="status"><div class="small tooltext${s.ok?'':' v-bad'}">${esc(s.out)}${s.https?` <a href="${esc(s.https)}">${esc(s.https.split('?')[0])}</a>`:''}</div>${s.lines.length?`<pre class="tasktext">${esc(s.lines.join('\n'))}</pre>`:''}</div>`:'';
+  return s?`<div class="pressed foldin toolin" data-k="pressed:${esc(toolKey(t))}" role="status"><div class="small tooltext${s.ok?'':' v-bad'}">${esc(s.out)}${s.https?` <a href="${esc(s.https)}">${esc(s.https.split('?')[0])}</a>`:''}</div>${s.lines.length?`<pre class="tasktext">${esc(s.lines.join('\n'))}</pre>`:''}</div>`:'';
 }
 /* the web pages of the devices and tools a Needs you item's task needs: Use, or the way to the card while it is not running */
 function needDevices(n){
@@ -97,12 +110,11 @@ function toolHostKey(t){
 const UNTIL_STATE={'passed':'v-ok','cannot run':'v-bad'};
 function untilsHTML(rows){
   if(!rows||!rows.length)return '';
-  return `<div class="sec">Tasks wait on<span class="ln"></span></div>${rows.map(r=>{
+  return `<div class="sec">Tasks wait on<span class="ln"></span></div><div class="toollist" data-k="toollist:untils">${rows.map(r=>{
     const busy=S.untilBusy===r.check, ago=r.at?agoWords(r.at,' ago'):'';
-    return card(`<b>${esc(r.label)}</b>
-    <div class="small tooltext" data-k="untilstate:${esc(r.check)}">${r.state?`<span class="${UNTIL_STATE[r.state]||''}">${esc(r.state[0].toUpperCase()+r.state.slice(1))}</span>${ago?` · ${esc(ago)}`:''}${r.said?`: ${esc(r.said)}`:''}`:'Not checked yet'}</div>
-    <ul class="untiltasks small">${r.tasks.map(t=>`<li><b>${esc(t.id)}</b> ${esc(t.title)}</li>`).join('')}</ul>
-    <div class="btns"><button class="btn${busy?' busy':''}" data-tool="untilcheck" data-check="${esc(r.check)}" ${S.untilBusy?'disabled':''}>Check now</button></div>`,'',`data-k="until:${esc(r.check)}"`)}).join('')}`;
+    return card(`<div class="row toolrow"><div class="grow"><b>${esc(r.label)}</b>
+    <div class="small tooltext" data-k="untilstate:${esc(r.check)}">${r.state?`<span class="${UNTIL_STATE[r.state]||''}">${esc(r.state[0].toUpperCase()+r.state.slice(1))}</span>${ago?` · ${esc(ago)}`:''}${r.said?`: ${esc(r.said)}`:''}`:'Not checked yet'}</div></div><button class="btn${busy?' busy':''}" data-tool="untilcheck" data-check="${esc(r.check)}" ${S.untilBusy?'disabled':''}>Check now</button></div>
+    <ul class="untiltasks small">${r.tasks.map(t=>`<li><b>${esc(t.id)}</b> ${esc(t.title)}</li>`).join('')}</ul>`,'',`data-k="until:${esc(r.check)}"`)}).join('')}</div>`;
 }
 async function untilCheck(check){
   if(S.untilBusy)return;
@@ -111,15 +123,17 @@ async function untilCheck(check){
   S.untilBusy='';if(j&&j.ok)toast(j.out);render(true);
 }
 /* F725: each machine and the ssh host that reaches it, so projects on another machine can be found */
-const machinesHTML=ms=>(ms||[]).length>1?card(`<b>Machines</b><div class="small">This machine and the SSH machines in Devices</div>${ms.map(m=>`<div class="small tooltext" data-k="machine:${esc(m.name)}">${esc(m.name)}${m.here?' · this machine':` · as <code>ssh ${esc(m.ssh)}</code>`}</div>`).join('')}`):'';
+const machinesHTML=ms=>(ms||[]).length>1?card(`${toolRow(toolHead('page:machines','<b>Machines</b>',`${ms.length}, and how to reach each over SSH`))}${toolOpen('page:machines')?`<div class="foldin toolin" data-k="fold:tool:page:machines">${ms.map(m=>`<div class="small tooltext" data-k="machine:${esc(m.name)}">${esc(m.name)}${m.here?' · this machine':` · as <code>ssh ${esc(m.ssh)}</code>`}</div>`).join('')}</div>`:''}`,'','data-k="machines"'):'';
 function toolsHTML(){
   const d=S.tools, err=S.toolErr?(S.toolOld?oldRunHTML(S.toolErr):`<div class="small v-bad">${esc(S.toolErr)}</div>`)+'<div class="btns"><button class="btn" data-tool="load">Try again</button></div>':'';
   if(!d)return `<div class="col">${err||emptyCard('Loading…')}</div>`;
   const toml=d.tools.filter(t=>t.source!=='device'), devs=d.tools.filter(t=>t.source==='device');
   return `<div class="col">${d.secure?'':card(`<b>Read only here</b><div class="small">Devices and secrets are saved only over https or on the machine itself.</div>${d.https?`<div class="btns"><a class="btn pri" href="${esc(d.https)}">Open the https link</a></div>`:''}`)}
-    ${err}${untilsHTML((S.snap||{}).untils)}<div class="sec">Devices<span class="ln"></span></div>${machinesHTML(d.machines)}${devs.length?[...devs.filter(t=>t.used),...devs.filter(t=>!t.used)].map(toolCard).join(''):emptyCard('No device yet. Add a machine or test rig for agents to reach.')}${linksHTML()}${httpsOfferHTML()}${labHTML()}${loginsHTML()}${terminalHTML()}
-    ${toml.length?`<div class="sec">From runner.toml<span class="ln"></span></div>${toml.map(toolCard).join('')}`:''}
-    <div class="small">Devices belong to this machine and its projects share them. Keys and passwords stay out of every chat, but agents run as the same user here, so this is no wall against an agent that goes looking.</div></div>`;
+    ${err}${untilsHTML((S.snap||{}).untils)}
+    ${toolSec('Devices',[...devs.filter(t=>t.used),...devs.filter(t=>!t.used)].map(toolCard).join(''),'<span class="tooluse">Used here</span>')||`<div class="sec">Devices<span class="ln"></span></div>${emptyCard('No device yet. Add a machine or test rig for agents to reach.')}`}
+    ${toolSec('From runner.toml',toml.map(toolCard).join(''))}${loginsHTML()}
+    ${toolSec('This machine',`${terminalHTML()}${linksHTML()}${machinesHTML(d.machines)}${labHTML()}${httpsOfferHTML()}`)}
+    <div class="small">Every project on this machine shares its devices. Keys and passwords stay out of chats, but agents run as the same user here, so one that goes looking could find them.</div></div>`;
 }
 /* B222b: no typed word is in a device sheet's markup: keepFields() puts it back */
 const devText=(k,label,o={})=>`<label class="small">${label}${o.area?`<textarea class="fld" rows="${o.area}" data-f="${toolField(k)}" ${o.hint?`placeholder="${o.hint}"`:''}></textarea>`:`<input class="fld" data-f="${toolField(k)}" ${o.num?'inputmode="numeric"':''} ${o.hint?`placeholder="${o.hint}"`:''} autocomplete="off" autocapitalize="off" spellcheck="false">`}</label>`;
@@ -177,7 +191,7 @@ async function toolPress(name,source,label,a={}){
   const t=S.tools&&S.tools.tools.find(t=>t.name===name&&t.source===source), ask=o=>({ask:{...a,label,at:Date.now(),...o}});
   all[key]=j.ask?ask({q:j.ask,confirm:j.ask}):j.busy?ask({q:`${t?t.label:name} is held by ${j.busy.holder}.`,holder:j.busy.key,busy:true})
     :{said:{ok:!!j.ok,out:plainOut(j,'That failed.'),lines:j.lines||[],https:j.https||''}};
-  render(true);await loadTools();
+  toolMoves();render(true);await loadTools();
 }
 function pressClick(tool,name,source,label){
   const key=toolKey({source,name}), all=S.press=S.press||{}, {ask}=all[key]||{};
@@ -199,12 +213,20 @@ function btnClick(x){
   const i=+x.dataset.i;S.devBtns=S.devBtns.filter(b=>b!==i);for(const k of BTN_FIELDS)delete S.f[toolField(btnField(i,k))];
   render(true);const el=$('sheet').querySelector('[data-tool="btnadd"]');if(el)el.focus({preventScroll:true});
 }
+/* the answer to a press on this page comes in as a fold does, though later than the press (a test driver has no MO) */
+function toolMoves(){if(typeof MO!=='undefined')MO.folded=Date.now()}
+/* a row's arrow turns in step with its fold: the redraw made the arrow anew, so no CSS transition can */
+function toolTurn(key){
+  if(typeof MO==='undefined')return;
+  const el=[...$('body').querySelectorAll('.toolhead')].find(x=>x.dataset.name===key), at=open=>({transform:`rotate(${open?45:-45}deg)`});
+  if(el)moAnim(el,[at(!toolOpen(key)),at(toolOpen(key))],{...FOLD_MO,pseudoElement:'::before'});
+}
 async function toolClick(x){
   const {tool,name,what,fp,source}=x.dataset, key=source?toolKey({source,name}):name;
   if(tool==='load')return loadTools();
-  if(tool==='fold'){S.toolOpen={...S.toolOpen,[name]:!(S.toolOpen||{})[name]};render(true);return}
+  if(tool==='fold'){S.toolOpen={...S.toolOpen,[name]:!(S.toolOpen||{})[name]};render(true);if(typeof toolTurn==='function')toolTurn(name);return}
   if(tool==='untilcheck')return untilCheck(x.dataset.check);
-  if(tool==='show'){if(S.sheet)closeSheet();viewGo(()=>{S.toolGo=key;goView('tools')},S.thread);return}
+  if(tool==='show'){S.toolOpen={...S.toolOpen,[key]:true};if(S.sheet)closeSheet();viewGo(()=>{S.toolGo=key;goView('tools')},S.thread);return}
   if(tool.startsWith('press'))return pressClick(tool,name,source,x.dataset.label);
   if(tool==='btnadd'||tool==='btndel')return btnClick(x);
   if(tool==='add'){S.devCustom=false;openSheet('tooladd');return}  // F466b

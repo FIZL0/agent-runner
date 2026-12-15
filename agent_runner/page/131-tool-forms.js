@@ -17,14 +17,13 @@ SHEETS.devlogin=()=>{
     ${toolSaid('login:'+n)}<div class="btns"><button class="btn pri${toolBusy('login_save','login:'+n)}" data-tool="loginsave" data-name="${esc(n)}" ${off}>Save</button><button class="btn" data-closesheet>Cancel</button></div>`;
 };
 function loginCard(l){
-  const n=esc(l.name), off=S.tools.secure?'':'disabled';
-  return card(`<b>${n}</b>${l.purpose?`<div class="tooltext">${esc(l.purpose)}</div>`:''}
-    <div class="small tooltext">${l.user?`${esc(l.user)} · `:''}password ${l.set?`set${l.changed?`, updated ${esc(l.changed)}`:''}`:'not set'}${l.twofa?` · 2FA goes to ${esc(l.twofa)}`:''}</div>
-    <div class="small">Projects: ${esc((l.projects||[]).join(', ')||'none')}</div>${toolSaid('login:'+l.name)}
-    ${S.sure==='login:'+l.name?`<div class="small">Remove the login ${n}, its password too?</div><div class="btns"><button class="btn bad" data-tool="loginremove" data-name="${n}">Yes, remove</button><button class="btn" data-unsure>No</button></div>`
-    :`<div class="btns"><button class="btn" data-tool="loginedit" data-name="${n}" ${off}>Replace…</button><button class="btn" data-tool="loginask" data-name="${n}" ${off}>Remove</button></div>`}`,'',`data-k="login:${n}"`);
+  const n=esc(l.name), off=S.tools.secure?'':'disabled', key='login:'+l.name;
+  return card(`${toolRow(toolHead(key,`<b>${n}</b>`,`password ${l.set?`set${l.changed?`, updated ${esc(l.changed)}`:''}`:'not set'}${l.user?` · ${esc(l.user)}`:''}`))}${toolSaid(key)}${toolOpen(key)?`<div class="foldin toolin" data-k="fold:tool:${esc(key)}">${l.purpose?`<div class="tooltext">${esc(l.purpose)}</div>`:''}
+    <div class="small tooltext">Projects: ${esc((l.projects||[]).join(', ')||'none')}${l.twofa?` · 2FA goes to ${esc(l.twofa)}`:''}</div>
+    ${S.sure===key?`<div class="sure toolswap" data-k="toolsure:${esc(key)}"><div class="small">Remove the login ${n}, its password too?</div><div class="btns"><button class="btn bad" data-tool="loginremove" data-name="${n}">Yes, remove</button><button class="btn" data-unsure>No</button></div></div>`
+    :`<div class="btns tight toolswap" data-k="tooledits:${esc(key)}"><button class="btn" data-tool="loginedit" data-name="${n}" ${off}>Replace…</button><button class="btn" data-tool="loginask" data-name="${n}" ${off}>Remove</button></div>`}</div>`:''}`,'',`data-k="login:${n}"`);
 }
-const loginsHTML=()=>{const ls=(S.tools||{}).logins||[];return ls.length?`<div class="sec">Logins<span class="ln"></span></div>${ls.map(loginCard).join('')}`:''};
+const loginsHTML=()=>toolSec('Logins',((S.tools||{}).logins||[]).map(loginCard).join(''));
 /* the Custom tool form is the device sheet's 'Another way' with Describe it under it (customDescribe(), 130-tools.js) */
 async function formClick(x){
   const {tool,name}=x.dataset;

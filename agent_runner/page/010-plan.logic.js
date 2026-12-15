@@ -125,7 +125,7 @@ function conceptSeen(id,concepts){const c=(concepts||[]).find(x=>x.id===id||(x.c
 /* F175a: a step's link to open and its command to copy */
 function stepMore(m,j){if(!m)return '';
   return (/^https?:/i.test(m.link||'')?`<div class="btns"><a class="btn" href="${E_(m.link)}" target="_blank" rel="noopener noreferrer">Open</a></div>`:'')
-    +(m.cmd?`<div class="small">Run on ${E_(m.on||'this machine')}</div><pre class="out" data-stepcmd="${j}" style="white-space:pre-wrap;overflow-wrap:anywhere"><code>${E_(m.cmd)}</code></pre><div class="btns"><button class="btn" data-stepcopy="${j}">Copy</button></div>`:'')}
+    +(m.cmd?`<div class="small">Run on ${E_(m.on||'this machine')}</div><pre class="out" data-stepcmd="${j}" style="white-space:pre-wrap;overflow-wrap:anywhere"><code>${E_(m.cmd)}</code></pre><div class="btns"><button class="btn" data-stepcopy="${j}">Copy</button>${typeof stepRun==='function'?stepRun(m):''}</div>`:'')}
 /* F175a: the inputs of a Needs you item, a field each; o: secure (a secret may be sent from this page), field and out
    (the input that was refused, and why). No value is in the markup: keepFields() puts it back */
 const needInputs=n=>needD(n).inputs||[];
