@@ -181,7 +181,8 @@ def test_restated_b1015(tmp: Path) -> None:
     you = lambda t: {'type': 'user', 'timestamp': at, 'message': {'role': 'user', 'content': t}}
     say = lambda t, u: {'type': 'assistant', 'uuid': u, 'timestamp': at, 'message': {'role': 'assistant', 'content': [{'type': 'text', 'text': t}]}}
     other = 'Done.\n\nDECIDE: Which court colour for the tennis page? [Clay (recommended) / Grass]'
-    eq(Q.ask([you('hi'), say(other, 'u3')]), None, 'a DECIDE line alone shows no popup')
+    eq((Q.ask([you('hi'), say(other, 'u3')]) or {}).get('question'), 'Which court colour for the tennis page?',
+       'B1157: a DECIDE line with no option-tasks file still shows its popup')
     page = W.PAGE.read_text(encoding='utf-8')
     hint = next(x for x in page.splitlines() if "content:'[h/l]'" in x)
     check(':not(.qcard)' in hint and ':not(.optrows)' in hint, 'no [h/l] above the question or its options', hint)

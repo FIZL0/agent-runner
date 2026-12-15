@@ -341,7 +341,7 @@ def test_badge_b1094(w: World) -> None:
         saved = list(w.rows)
         w.clear()
         w.add(you('hi'), bare)
-        eq(badge(), False, 'a DECIDE line with no option-tasks file: no badge')
+        eq(badge(), True, 'B1157: a DECIDE line with no option-tasks file still asks: the badge')
         w.clear()
         w.add(*saved)
         eq(badge(), True, 'its option-tasks question is on Needs you: the badge')
