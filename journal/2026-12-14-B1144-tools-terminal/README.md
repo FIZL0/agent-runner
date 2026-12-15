@@ -30,3 +30,26 @@ opens a project terminal through the proxy and reads a prompt back, and passes.
 - The person's own device/browser: unknown which; the iPhone here is iFizBox's test phone, not theirs.
 
 Blocked with DECIDE: couldn't reproduce.
+
+## 2026-12-15: reopened (reproduced by the person on agent-runner itself, desktop browser)
+Tried again on this machine's live run app (127.0.0.1, `live_probe.py` and a new `page_direct.py`: the run page
+itself in headless chromium, Tools > terminal > Project): both got a working shell (`xterm-256color 42`). So the
+failure still does not reproduce here. Reading the code, the person's two facts fit one path: the frame's page is
+served by ttyd (so ttyd was alive then), its WebSocket closed ('Press Enter to Reconnect'), and 45 s with no page
+connected later the sweep ended ttyd (so pgrep found none). Why the WebSocket closed in their browser is not found.
+
+Fix, as the brief asks: make it say why.
+- ttyd's stderr goes to an unnamed temp file; its exit code and last line are said when it ends at once, when the
+  panel polls an ended one, and in the frame's 404.
+- 'open' only once ttyd serves its page (HTTP 200 with its login), not on a bare TCP connect.
+- A swept terminal leaves its reason (no page connected for 45 s / 15 min idle / ttyd's exit) for 50 ids; term_read
+  and the frame say it, and the panel shows it within one poll (5 s).
+- The attach ttyd leak (c225 x5) is another area: filed as B1163.
+
+Check: tests/test_tools_terminal.py test_why. On main's code: `FAIL ttyd that ends at once: its exit code and error
+are said  {'ok': False, 'out': 'ttyd ended at once: the terminal could not open'}` (then a traceback: no _answers).
+With the fix: all checks passed.
+
+## Not verified
+- The root cause of the WebSocket closing in the person's desktop browser: not reproduced here (headless chromium,
+  direct and through Home, both work). With this change the panel now names the reason the next time it happens.

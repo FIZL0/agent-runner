@@ -82,7 +82,7 @@ async function termPoll(t){
   if(S.sheet!=='terminal')return termEndAll();  // closed some other way (Esc, Back)
   if(!j.ok){if(t===termOn())termSaid(t.label+': '+plainOut(j,'The terminal has ended.'));return termStop(t)}
   t.at=j.at;if(j.data){t.text=(t.text+termPlain(j.data)).slice(-100000);if(t.el&&!t.frame){t.el.textContent=t.text;t.el.scrollTop=t.el.scrollHeight}}
-  if(j.ended){if(t===termOn())termSaid(t.label+': the shell has ended.');termStop(t)}
+  if(j.ended){if(t===termOn())termSaid(t.label+': '+(j.out||'the shell has ended.'));termStop(t)}
 }
 function termStop(t){clearInterval(t.timer);t.timer=0;t.cmd='';const b=$('termstop');if(b&&t===termOn())b.hidden=true}
 async function termSend(data,t){t=t||termOn();if(!t)return;if(t.frame)return termType(data,t);const j=await termPost({op:'term_send',id:t.id,data});if(!j.ok)termSaid(plainOut(j,'That did not reach the terminal.'));termPoll(t)}
