@@ -150,6 +150,7 @@ class Terminals:
                 port = s.getsockname()[1]
             err = tempfile.TemporaryFile()  # not a pipe: nobody reads it while ttyd runs
             kw = {'creationflags': plat.CREATE_NO_WINDOW} if plat.WINDOWS else {'start_new_session': True}
+            session_frame.end_kept_ttyd(f'/t/{self.token}/{name}', name)  # B1167: one a page before this left
             try:
                 proc = sp.Popen(self.argv(name, sock, port), cwd=self.cwd(name), stdin=sp.DEVNULL, stdout=sp.DEVNULL,
                                 stderr=err, env={**self.env(name), 'AGENT_RUNNER_WEB': '1'}, **kw)
@@ -172,6 +173,7 @@ class Terminals:
                     time.sleep(0.05)
             err.close()  # ttyd has its own copy
             self.procs[name] = (proc, port, sock)
+            session_frame.keep_ttyd(f'/t/{self.token}/{name}', name, proc.pid)
             return {'ok': True, 'port': port}
 
     def close(self) -> None:

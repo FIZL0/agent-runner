@@ -39,6 +39,36 @@ run_page = W.PAGE.read_text(encoding='utf-8')
 for want in ('function feedResized(){', 'new ResizeObserver(feedResized)', 'if(FD.shown&&FD.drawn)feedSee()'):
     if want not in run_page:
         fails.append(f'missing in the run page: {want}')
+# B1167: a new start for the same session ends the ttyd an earlier run page left; one for another session runs on
+import subprocess as _sp  # noqa: E402
+import tempfile as _tf  # noqa: E402
+import time  # noqa: E402
+from agent_runner import session_frame as SF  # noqa: E402
+if Path('/proc/self/cmdline').exists():
+    with _tf.TemporaryDirectory() as kd:
+        kh = Path(kd)
+        code = 'import time; time.sleep(60)'
+        old = _sp.Popen([sys.executable, '-c', code, '-b', '/t/TOK/c22'])
+        other = _sp.Popen([sys.executable, '-c', code, '-b', '/t/TOK/c225x'])
+        try:
+            time.sleep(0.2)
+            SF.keep_ttyd('/t/TOK/c22', 'c22', old.pid, kh)
+            SF.keep_ttyd('/t/TOK/c2', 'c2', other.pid, kh)  # its command line names /t/TOK/c225x, not /t/TOK/c2
+            if SF.end_kept_ttyd('/t/TOK/c22', 'c22', kh) != old.pid:
+                fails.append('the kept ttyd of the same session is not ended')
+            try:
+                old.wait(5)
+            except _sp.TimeoutExpired:
+                fails.append('the kept ttyd still runs')
+            if SF.end_kept_ttyd('/t/TOK/c2', 'c2', kh) or other.poll() is not None:
+                fails.append('a ttyd whose address only starts the same was ended')
+            if SF.end_kept_ttyd('/t/TOK/c9', 'c9', kh):
+                fails.append('a session with nothing kept ended something')
+        finally:
+            for p in (old, other):
+                if p.poll() is None:
+                    p.kill()
+                p.wait()
 for f in fails:
     print('FAIL', f)
 print('ok' if not fails else f'{len(fails)} failed')
