@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: slot sessions run under a memory cap ([run] slot_memory_share, default half of RAM); one killed for memory resumes, and is blocked with its peak after the second kill (F810)
 - Fixed: the runner's own task marks left uncommitted in the main checkout no longer hold merges; edits that do hold show as one Needs you item (B1162)
 - Added: Runner Home restarts a run that died without a stop and writes why in run.log (B1161b)
 - Added: slot memory scope (systemd scope with a memory cap) that reports an out-of-memory kill and its peak (B1161a)
