@@ -49,6 +49,8 @@ class H(BaseHTTPRequestHandler):
         if self.path.startswith('/lab/chat'):
             body = ("<div id=\"chat\"></div><iframe src=\"/?t=lab\"></iframe><script>fetch('/lab/print')</script>"
                     "<i id=\"co\">" + os.environ.get('AGENT_RUNNER_CHECKOUT', '') + "</i>").encode()
+        elif self.path == '/cookies':
+            body = (self.headers.get('Cookie') or '').encode()
         elif self.path == '/lab/print':
             body = b'abcdef123'
         elif self.path.startswith('/?t='):
@@ -103,6 +105,9 @@ try:
         check((r.status, b), (200, b'abcdef123'), 'the reload print passes through')
         r, b = get(f'/lab/x/?t={TOKEN}', {'Cookie': cookie})
         check((r.status, b), (200, b'<html>/?t=lab</html>'), 'the framed page gets the lab\'s token')
+        r, b = get('/lab/x/cookies', {'Cookie': f'{cookie}; lab_frame=1; other=x'})
+        check(b, b'lab_t=lab; lab_frame=1', 'the lab gets its own cookies only, never the run page\'s')
+        check(get('/lab/x/lab/print', {'Cookie': f'{web_lab.COOKIE}=wrong'})[0].status, 403, 'a wrong cookie is refused')
         web_lab.stop_all()
 
     S.C = SimpleNamespace(root=ROOT, raw={'ui': {}})
