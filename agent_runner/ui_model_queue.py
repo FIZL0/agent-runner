@@ -8,6 +8,7 @@ from __future__ import annotations
 from agent_runner.ui_model_lazy import U
 
 from agent_runner import need_detail
+from agent_runner import park_why
 from agent_runner import plan as P
 from agent_runner import plan_concepts
 from agent_runner import plan_split
@@ -607,7 +608,7 @@ def needs_rows(waiting, now: dt.datetime) -> tuple[list[dict], list[dict]]:
             concepts[-1]['lead'] = U.concept_chat_text(concepts[-1])  # B219a: the run page's first message opens with it
             concepts[-1].update(U.concept_row_news(k, concepts[-1]['copy']))  # F197a: New / Updated
         needs.append({'label': label, 'id': tid, 'concept': k, 'title': title, 'what': what, 'url': url,
-                      'ask': (ask := P.plain_ask(label, what, title)), 'ask_short': U.ask_short(ask),
+                      'ask': (card := park_why.card_line(ask := P.plain_ask(label, what, title))), 'ask_short': U.ask_short(card),
                       'age': P.age(stamps.get(tid, ''), now),
                       'detail': need_detail.detail(label, tid, ask, title, texts.get(tid, ''))})  # F162
         if devs := _need_devices(texts.get(tid, '')):  # F408

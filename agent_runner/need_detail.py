@@ -15,6 +15,7 @@ import shlex
 import sys
 from pathlib import Path
 
+from agent_runner import park_why
 from agent_runner import plan_concepts
 from agent_runner import plan as P
 from agent_runner import state as S
@@ -626,6 +627,8 @@ def detail(label: str, tid: str, ask: str, title: str, text: str) -> dict:
     F175: `step_more` (each step's link, cmd and on) and `inputs` (what the person gives, `ui_model.need_give`). `text` is its task's text. B809b: 'text', the message that explains a control session's
     question, and that session's name and project ('' for the others). B793b: the title and the summary are whole; a view with one line shortens them itself."""
     d = asks_file(tid)
+    tries = parked_tries(tid, ask)  # F806: a parked merge's attempts, a line each
+    ask = park_why.without_why(ask) if tries else ask
     pieces = split_ask(ask, label in ('CONFIRM', 'BLOCKED'))
     of = lambda kind: [s for k, p in pieces if k == kind and (s := shown(p))]  # noqa: E731
     old = old_script_steps(tid) if label == 'BLOCKED' and not d.get('steps') else ([], [])
@@ -642,10 +645,10 @@ def detail(label: str, tid: str, ask: str, title: str, text: str) -> dict:
         question, lead, notes = decide_words(ask, d.get('summary') or '')
         summary, steps = question, d.get('steps') or []
         lead = [] if steps else lead
-    why: list[str] = []
+    why: list[str] = [f'Failed {len(tries)} times: {park_why.counted(tries)}.'] if tries else []
     if label == 'BLOCKED' and not d.get('steps'):
         w = blocked_words(ask)
-        why, lead, steps, expect, notes = w['why'], w['lead'] + w['steps'], [], d.get('expect') or w['expect'], w['notes']
+        why, lead, steps, expect, notes = why + w['why'], w['lead'] + w['steps'], [], d.get('expect') or w['expect'], w['notes']
         summary = d.get('summary') or (lead or why or expect or [ask])[0]
     shots, report, groups = d.get('shots') or [], '', []
     if label == 'OUTCOME' and S.C:  # B941: the agent's line, its answers as choices
@@ -665,4 +668,18 @@ def detail(label: str, tid: str, ask: str, title: str, text: str) -> dict:
             'why': why, 'lead': lead, 'steps': steps, 'expect': expect, 'notes': notes,
             'text': d.get('text') or '', 'session': d.get('session') or '', 'project': d.get('project') or '',
             'shots': shots, 'step_more': d.get('step_more') or [],
-            'inputs': (d.get('inputs') or []) if label in INPUT_LABELS else [], 'report': report, 'groups': groups}
+            'inputs': (d.get('inputs') or []) if label in INPUT_LABELS else [], 'report': report, 'groups': groups,
+            'attempts': tries}
+
+
+def parked_tries(tid: str, ask: str) -> list[dict]:
+    """F806: the attempts of a parked merge's ask (`park_why.attempts`), their whole reasons read from the ledger."""
+    if not park_why.PARKED.search(ask or ''):
+        return []
+    full: dict[str, str] = {}
+    try:
+        if S.C:
+            full = park_why.ledger_reasons(tid, S.C.notes('ledger.md').read_text(encoding='utf-8', errors='replace'))
+    except (OSError, AttributeError):
+        pass
+    return park_why.attempts(ask, full)

@@ -7,6 +7,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: a tapped DECIDE answer whose stored task names no task kind is no longer taken as queued; the session hears it was NOT queued (B1159)
 - Fixed: CHANGELOG.md conflicts no longer fail merges (confirmed union merge from B1148) (T146)
 - Added: a Needs you question about a concept shows Open concept and an expandable preview of its page (F805)
+- Fixed: a parked merge's Needs you item lists one short line per attempt with the causes counted, full paths behind Details; 'Also waits on this' reads as body text with Show more (F806)
 - Fixed: a chat reply ending on a DECIDE line with no options and no option-tasks file now still shows under Needs you (B1157a)
 - Changed: the Try these by hand list is triaged from 12 checks to 10 (T144)
 - Fixed: CHANGELOG.md merge conflicts confirmed gone (union merge from B1148) (B1158)
