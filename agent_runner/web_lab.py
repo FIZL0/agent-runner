@@ -1,7 +1,9 @@
-"""F709: the lab chat (tools/lab_chat.py) through the run page, at <run page>/lab.
+"""F709: the lab chat through the run page, at <run page>/lab.
 
+F764: the lab is agent-lab (~/repos/agent-lab, or [lab] path), started with its agent-runner adapter as
+`python3 -m lab --adapter adapters/agent_runner --chat --port 0`, the run's checkout passed as AGENT_RUNNER_CHECKOUT.
 The lab only listens on 127.0.0.1, so a phone never reaches it. The run page starts it on demand (agent-runner's own
-checkout only: the one that has tools/lab_chat.py) and passes requests on to it, behind the run page's own token:
+checkout only, when agent-lab is there) and passes requests on to it, behind the run page's own token:
 
     /lab            the lab chat's page; opened with the token, it sets a cookie that lets in the lab's own requests
     /lab/here       {"lab": true|false}: whether this project has the lab (the Devices page shows its link then)
@@ -15,6 +17,7 @@ from __future__ import annotations
 import atexit
 import hmac
 import http.client
+import os
 import subprocess as sp
 import sys
 import threading
@@ -24,9 +27,12 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 from agent_runner import state as S
 
-LAB_TOKEN = 'lab'  # tools/lab.py's TOKEN
+LAB_TOKEN = 'lab'  # agent-lab's lab/server.py TOKEN
+LAB_COOKIE = 'lab_t'  # agent-lab's lab/server.py COOKIE: its token
+LAB_OWN = {'lab_frame'}  # agent-lab's other cookies, passed on (lab/sleep.py FRAME_COOKIE)
 COOKIE = 'ar_lab'
-SCRIPT = Path('tools') / 'lab_chat.py'
+LAB_PATH = '~/repos/agent-lab'  # where agent-lab is, unless [lab] path says
+ADAPTER = Path('adapters') / 'agent_runner'
 HOP = {'connection', 'keep-alive', 'transfer-encoding', 'te', 'trailer', 'upgrade', 'proxy-authorization',
        'proxy-authenticate', 'host', 'cookie', 'x-token', 'authorization'}
 _lock = threading.Lock()
@@ -38,10 +44,19 @@ def root() -> Path | None:
     return Path(r) if r else None
 
 
+def lab_dir() -> Path:
+    """agent-lab's folder: [lab] path in the run's settings, else ~/repos/agent-lab."""
+    raw = getattr(S.C, 'raw', None) if S.C else None
+    got = (raw.get('lab') or {}).get('path') if isinstance(raw, dict) else None
+    return Path(str(got or LAB_PATH)).expanduser()
+
+
 def here(r: Path | None = None) -> bool:
-    """The lab is there for agent-runner's own checkout only: it has tools/lab_chat.py and the package."""
+    """The lab is there for agent-runner's own checkout only, and only when agent-lab and its adapter are found."""
     r = r or root()
-    return bool(r) and (r / SCRIPT).is_file() and (r / 'agent_runner' / 'web.py').is_file()
+    lab = lab_dir()
+    return (bool(r) and (r / 'agent_runner' / 'web.py').is_file() and (lab / 'lab' / '__main__.py').is_file()
+            and (lab / ADAPTER / 'adapter.py').is_file())
 
 
 def start(r: Path) -> int:
@@ -50,7 +65,9 @@ def start(r: Path) -> int:
         p, port = _lab.get(r, (None, 0))
         if p is not None and p.poll() is None:
             return port
-        p = sp.Popen([sys.executable, str(r / SCRIPT), '--port', '0'], cwd=r, stdout=sp.PIPE,
+        lab = lab_dir()
+        p = sp.Popen([sys.executable, '-m', 'lab', '--adapter', str(lab / ADAPTER), '--chat', '--port', '0'],
+                     cwd=lab, env={**os.environ, 'AGENT_RUNNER_CHECKOUT': str(r)}, stdout=sp.PIPE,
                      stderr=sp.DEVNULL, stdin=sp.DEVNULL, text=True)
         got: list[str] = []
         t = threading.Thread(target=lambda: got.append(p.stdout.readline()), daemon=True)
@@ -139,10 +156,17 @@ def target(path: str, query: str) -> str:
     return '/' + path[len('/lab/x/'):] + (('?' + urlencode(q)) if q else '')
 
 
+def lab_cookies(given: str) -> str:
+    """F764: the cookies the lab gets: its own token cookie (this relay has already let the request in), and the
+    lab's own cookies the page holds (its sleep fake), never the run page's."""
+    keep = [p.strip() for p in given.split(';') if p.strip().split('=', 1)[0] in LAB_OWN]
+    return '; '.join([f'{LAB_COOKIE}={LAB_TOKEN}', *keep])
+
+
 def _page(h, port: int) -> bool:
     conn = http.client.HTTPConnection('127.0.0.1', port, timeout=30)
     try:
-        conn.request('GET', '/lab/chat')
+        conn.request('GET', f'/lab/chat?t={LAB_TOKEN}')
         body = conn.getresponse().read().decode('utf-8')
     except OSError as e:
         h.send(502, '{"ok": false, "out": "the lab did not answer: %s"}' % type(e).__name__)
@@ -164,6 +188,7 @@ def _forward(h, method: str, port: int, target: str) -> None:
     n = int(h.headers.get('Content-Length') or 0)
     data = h.rfile.read(n) if n else None
     headers = {k: v for k, v in h.headers.items() if k.lower() not in HOP}
+    headers['Cookie'] = lab_cookies(h.headers.get('Cookie') or '')
     conn = http.client.HTTPConnection('127.0.0.1', port, timeout=60)
     try:
         conn.request(method, target, body=data, headers=headers)

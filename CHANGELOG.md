@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the Lab on the Tools page opens agent-lab (~/repos/agent-lab, or [lab] path) instead of the old built-in lab (F764)
 - Fixed: a chat reply ending on a DECIDE line with no options and no option-tasks file now still shows under Needs you (B1157a)
 - Changed: the Try these by hand list is triaged from 12 checks to 10 (T144)
 - Fixed: CHANGELOG.md merge conflicts confirmed gone (union merge from B1148) (B1158)
