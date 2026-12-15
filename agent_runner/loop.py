@@ -1177,6 +1177,9 @@ class Run:
                     return True
                 if slot_oom.block(task[0], oom[1], branch):
                     log(f'slot {n}: {task[0]} blocked: {oom[1]} {slot_oom.OOM_MAX} times')
+                else:  # the plan is busy now: it resumes, and its next kill tries the block again
+                    queue_resume(task[0], n, sid, oom[1])
+                    return True
             if (why := cut_off(sid) or cap_hold.suspended_why(task[0])) and n <= self.slots:
                 if resumes(n, sid) < RESUMES_MAX:
                     # its worktree stays as the session left it, on task/<ID>: the resume goes on there

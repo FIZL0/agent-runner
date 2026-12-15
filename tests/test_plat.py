@@ -39,7 +39,6 @@ else:
     hog = sp.Popen([*plat.slot_scope(hog_unit, memory_max=64 << 20), sys.executable, '-c',
                     'b=[]\nwhile True: b.append(bytearray(8<<20))'], stdout=sp.DEVNULL, stderr=sp.DEVNULL)
     calm = sp.Popen([*plat.slot_scope(calm_unit, memory_max=64 << 20), 'sleep', '900'],  # outlives the hog: MemoryHigh throttles it, so its kill can take a minute
-
                     stdout=sp.DEVNULL, stderr=sp.DEVNULL)
     try:
         hog.wait(timeout=300)

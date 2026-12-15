@@ -9,3 +9,9 @@ Did:
 - tests/test_slot_oom.py runs a real Python memory hog under a 96 MB scope twice: killed, run goes on, first resumes, second blocks, TODO gets the peak.
 
 **Not verified**: a whole run loop with a real agent killed for memory (the test drives slot_oom directly, not loop.reap); the stream (headless) path with the scope prefix was not started for real.
+
+Reopened (after the merge gate failed): brought slot_oom and its wiring over from wip/F810-2 (only F810's own
+files; its other diffs were stale reverts of main). tests/test_plat.py failed "the other slot goes on" because
+the hog, throttled by MemoryHigh, took ~57 s to be killed while the calm slot slept only 30 s: the calm slot now
+sleeps 900 s (killed in finally) and the hog gets 300 s. tests/test_tools_page.py passed here as it is.
+Review fix: a block that cannot be written now (plan busy) resumes the task; its next kill tries the block again.
