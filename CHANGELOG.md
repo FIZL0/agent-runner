@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a control chat's reply ending on DECIDE: lines with options, but with no option-tasks file written, still shows its questions under Needs you with buttons (B1157)
 - Fixed: in a chat on a phone the top bar and message box now go away while reading back up also while the agent writes or runs a command (whole screen) (B1130)
 - Fixed: T139 checked the main-has-moved branch notice on the live run page (T139)
 - Fixed: merge health no longer leaves its BLOCKED mark uncommitted in the main checkout, which held every merge (B1157)
