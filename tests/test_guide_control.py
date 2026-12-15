@@ -88,7 +88,8 @@ has(topics, r'tasks left: …` line \(how many can start\s+now, wait on another 
 
 print('F192d: the brief names the option-tasks store')
 has(text, r'`\.runner/option-tasks/`', 'names where option tasks go')
-has(text, r'\{"question": <the question>, "options"', 'its shape, braces kept by format')
+has(text, r'plan ask "<the question>"\s+--option', 'F802: stored with plan ask, not a hand-written file')
+has(text, r'K concept', 'F802: the kinds listed next to it')
 
 print("F613: a question about a filed concept goes on that concept's item")
 topic = guide.topic('concepts')

@@ -38,6 +38,8 @@ re-reads it on every turn pays again. So the backlog is a command instead:
                                  and fields kept, "dropped: WHY" removed; WHERE as `move` (default: top)
                                  a dropped blocked task comes back blocked, with its ask file if this machine still has it
     ./run plan kinds             what each id letter means ([plan] kinds): an id's prefix says the kind of work
+    ./run plan ask "QUESTION" --option NAME KIND "text" --files … [--option NAME …] [--project DIR]
+                                 F802: store a DECIDE's option tasks, each checked as `add` would at once
     ./run plan note <ID> TEXT    append " — TEXT" to the task (user details, priority reasons); a
                                  slot running it is told the note in its pane, as `tell` does
     ./run plan retry <ID> [TEXT] note a task tried this run with why it stopped and the next step (F781),
@@ -2622,6 +2624,9 @@ def main(argv: list[str] | None = None) -> int:
     if argv and argv[0] in ('-h', '--help', 'help'):
         print(HELP)
         return 0
+    if argv[:1] == ['ask']:  # F802: a DECIDE's option tasks, checked and stored; no plan edit, so no lock
+        from agent_runner import option_tasks
+        return option_tasks.ask_command(argv[1:])
     c = cfg()
     if argv[:1] and (argv[0] in EDITS or argv[0] == 'goal' and len(argv) > 1) and (why := other_project(c, '', argv[0])):
         print(why, file=sys.stderr)
