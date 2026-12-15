@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the lab chat's Keep offers 'Add to <task> as a note' or 'File as new task' when the change looks like an open task, instead of an error with commands (B1160)
 - Fixed: a tapped DECIDE answer whose stored task names no task kind is no longer taken as queued; the session hears it was NOT queued (B1159)
 - Fixed: CHANGELOG.md conflicts no longer fail merges (confirmed union merge from B1148) (T146)
 - Added: a Needs you question about a concept shows Open concept and an expandable preview of its page (F805)
