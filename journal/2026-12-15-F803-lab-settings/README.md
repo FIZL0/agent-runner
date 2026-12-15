@@ -6,3 +6,5 @@ The patch had two parts that do not depend on each other: lab settings and a sid
 - Ran the lab (tools/lab.py) and took a shot of `/?t=lab#settings` at 390 and 1280 widths. The page shows "For this lab only…" and the six lab settings. At 390 the jump chips row runs past the edge, but that row scrolls sideways and already did before this change.
 
 **Not verified**: I did not click Save in the lab to watch the example snapshot redraw, because the shot tool takes one picture and does not interact. The pure logic (labSaved/labShown) has no unit test of its own.
+
+The Save logic checked with node: labSaved keeps slots=5 and releases=false. labShown then adds slots s2 and s3 from the queue and empties releases. The click itself in the browser was not done.
