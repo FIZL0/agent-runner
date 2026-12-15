@@ -362,8 +362,14 @@ function chatNeedCard(c){
   const top=`<div class="row"><div class="grow"><b class="ell2">${esc(c.question)}</b><div class="small">${esc(c.title)}${c.at?` · ${esc(agoWords(c.at*1000,' ago'))}`:''}</div></div><button class="btn" data-thread="${esc(c.chat)}">Chat</button><button type="button" class="icon" data-cndrop="${esc(c.chat)}" data-cnid="${esc(c.id)}" aria-label="Dismiss question" title="Dismiss question">✕</button></div>`;
   const body=held?`<div class="row" role="status"><span class="grow">Sending “${esc(h.name)}”</span><button type="button" class="btn" data-cnundo="${esc(c.chat)}" data-cnid="${esc(c.id)}">Undo</button></div>`
     :`${c.options.length?`<div class="btns">${c.options.map((o,i)=>`<button type="button" class="btn${o.rec?' pri':''}" data-cnpick="${i}" data-cnchat="${esc(c.chat)}" data-cnid="${esc(c.id)}">${esc(questionLabel(o))}</button>`).join('')}</div>`:''}<form class="row" data-cnform="${esc(c.chat)}" data-cnid="${esc(c.id)}"><input class="fld grow" data-f="${esc(f)}" value="${esc(S.f[f]||'')}" placeholder="Answer in your words" aria-label="Answer in your words" enterkeyhint="send"><button class="btn">Send</button></form>`;
-  return card(top+body,'need',`data-k="chatneed:${esc(k)}" data-v="${held?'held':''}"`);
+  return card(top+chatNeedConcept(c,k)+body,'need',`data-k="chatneed:${esc(k)}" data-v="${held?'held':''}"`);
 }
+/* F805: a question about a concept (its id as '(K53)', or its /concept/ link) shows 'Open concept' and a preview that
+   expands in the card (CN.prev: question keys whose preview is open), so its options can be judged right there */
+CN.prev=new Set();
+function chatNeedConceptId(c){const t=String(c.question||'')+' '+(c.options||[]).map(o=>o.name||'').join(' '), m=t.match(/\/concept\/([A-Za-z0-9_-]+)/)||t.match(/\b(K\d+[a-z]?)\b/);return m?m[1]:''}
+function chatNeedConcept(c,k){const id=chatNeedConceptId(c);if(!id)return '';const u=tq('concept/'+encodeURIComponent(id)), on=CN.prev.has(k);
+  return `<div class="row"><a class="btn" href="${esc(u)}" target="_blank" rel="noopener" data-cnconcept="${esc(id)}">Open concept</a><button type="button" class="btn" data-cnprev="${esc(k)}" aria-expanded="${on}">${on?'Hide preview':'Preview'}</button></div>${on?`<iframe class="cnprev" src="${esc(u)}" title="Concept ${esc(id)}" loading="lazy" style="width:100%;height:60vh;border:0;border-radius:8px"></iframe>`:''}`}
 function chatNeedSend(n,text,say){
   const it=outbox('chat_to',{text,to:n},{text,key:n,say:`To ${threadTitle(n)}: ${text}`});
   CN.sent.set(say,{cid:it&&it.cid,out:0});
@@ -377,6 +383,7 @@ function chatNeedPick(n,id,i){
 function chatNeedDrop(n,id){const it=outbox('chat_need_drop',{chat:n,id},{say:'Question dismissed'});CN.drop.set(n+' '+id,it&&it.cid);render(true)}
 function chatNeedUndo(n,id){const k=n+' '+id, h=CN.held.get(k);if(!h)return;clearTimeout(h.timer);CN.held.delete(k);render(true)}
 const chatNeedOn=(k,f)=>document.addEventListener(k,f);  // before 183-click.js's, so it can stop them
+chatNeedOn('click',e=>{const p=e.target.closest('[data-cnprev]');if(!p)return;e.stopImmediatePropagation();const k=p.dataset.cnprev;CN.prev.has(k)?CN.prev.delete(k):CN.prev.add(k);render(true)});
 chatNeedOn('click',e=>{const x=e.target.closest('[data-cnpick],[data-cnundo],[data-cndrop]');if(!x)return;e.stopImmediatePropagation();
   if(x.dataset.cndrop)chatNeedDrop(x.dataset.cndrop,x.dataset.cnid);else if(x.dataset.cnundo)chatNeedUndo(x.dataset.cnundo,x.dataset.cnid);else chatNeedPick(x.dataset.cnchat,x.dataset.cnid,+x.dataset.cnpick)});
 chatNeedOn('submit',e=>{const n=e.target.dataset&&e.target.dataset.cnform;if(!n)return;e.preventDefault();e.stopImmediatePropagation();
