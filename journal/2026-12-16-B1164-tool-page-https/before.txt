@@ -1,0 +1,25 @@
+  ok   node runs pageAt 
+  ok   an http run page opens the port itself
+  FAIL an https run page opens it through its own origin
+         got 'http://box.ts.net:8851'
+         want 'https://box.ts.net:8771/toolpage/8851/?t=tok'
+  FAIL under Runner Home too
+         got 'http://box.ts.net:8851'
+         want 'https://home.ts.net/p/proj/toolpage/8851/?t=tok'
+  ok   a whole address stays
+  ok   a bad port stays (and is no link)
+  ok   the token opens the tool page
+  ok   passed on as /, without the run page token
+  ok   it sets the tool page cookie
+  ok   no cookie is passed on
+  ok   the cookie lets the page's own requests in
+  ok   no token, no cookie: refused
+  ok   a wrong cookie: refused
+  ok   a port no tool has a page on is not passed on
+  ok   the real ~/.claude.json gained no trust entry from this suite
+  ok   B874: no test committed to the real checkout
+  ok   C26: nothing called tmux
+
+2 FAILED:
+  - an https run page opens it through its own origin
+  - under Runner Home too
