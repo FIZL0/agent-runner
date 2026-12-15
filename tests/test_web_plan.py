@@ -439,7 +439,7 @@ new Function('env', 'with(env){' + src.replace(/const /g, 'var ') + `
   S.sure = null; S.ob = [{cid: 'a'}];
   obDone({cid: 'a', ctl: 'release_now:', name: 'run_control', args: {}}, {ok: false, confirm: 'V7 is already queued. Queue another release?', seen: 'V7'});
   out.stale = [S.ob, S.sure, newReleaseCard(), controlClick(controlOf('release_now'), {sure: true})];
-  console.log(JSON.stringify(out))}`)({S, taskChip: id => `<kind ${id}>`, working_, cutsOff, taskRow, obCards, toast, obChange, obDrop, v5, v6, tq: p => p, takeSnap: () => {}});
+  console.log(JSON.stringify(out))}`)({S, I: {}, taskChip: id => `<kind ${id}>`, working_, cutsOff, taskRow, obCards, toast, obChange, obDrop, v5, v6, tq: p => p, takeSnap: () => {}});
 """
 
 

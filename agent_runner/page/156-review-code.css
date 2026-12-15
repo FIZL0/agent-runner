@@ -1,0 +1,38 @@
+/* A change's code (156-review-code.js): its files on the Review tab, and the code in a large window over the page */
+.revnum{flex:none;font:500 12px/1.4 var(--mono);white-space:nowrap} .revnum .add{color:var(--ok)} .revnum .del{color:var(--bad)}
+.revlist{display:grid;grid-template-columns:minmax(0,1fr);border:1px solid var(--line);border-radius:var(--r-m);overflow:hidden}
+.revfile{display:flex;align-items:center;gap:var(--s2);width:100%;min-width:0;min-height:var(--tap);padding:var(--s1) var(--s3);border:0;background:none;color:var(--fg);text-align:left;font-size:var(--fs-m);cursor:pointer}
+.revlist .revfile+.revfile{border-top:1px solid var(--line)} .revfile[aria-current]{background:var(--bubble)} .revfile .small{font-size:var(--fs-s)}
+@media (hover:hover){.revfile:hover{background:var(--bubble)}}
+/* the buttons: See the code and Approve side by side, Approve all across the card, then the quiet ones in a row under a line */
+:is(.reviewchg,.revall,.pitchbtns,.revfoot) .btn svg{width:16px;height:16px;flex:none}
+:is(.reviewchg>.btns,.revall) .btn{flex:1 1 0;justify-content:center;min-height:var(--tap);white-space:nowrap}
+.review>.pitchbtns{gap:var(--s1);border-top:1px solid var(--line);padding-top:var(--s2)}
+.review>.pitchbtns .btn{flex:1 1 auto;justify-content:center;min-height:var(--tap);padding-inline:var(--s2);border-color:transparent;background:none;color:var(--muted)}
+.review>.pitchbtns .btn[aria-expanded="true"]{background:var(--bubble);color:var(--fg)}
+@media (hover:hover){.review>.pitchbtns .btn:hover{background:var(--bubble);color:var(--fg)}}
+@keyframes revdim{from{opacity:0}}
+.revpage .cfback{animation:revdim var(--dur) var(--ease) both} .revpage[data-going]{pointer-events:none}
+.cfpage.revpage{padding:calc(env(safe-area-inset-top) + 8vh) calc(env(safe-area-inset-right) + var(--s3)) calc(env(safe-area-inset-bottom) + 6vh) calc(env(safe-area-inset-left) + var(--s3))}
+.cfpage .cfbox.revbox{display:flex;flex-direction:column;max-width:1120px}
+.revbox>iframe{flex:1;min-height:0}
+.revhead,.revbar,.revfoot{display:flex;align-items:center;gap:var(--s2);flex:none;min-width:0;padding:var(--s2) var(--s3)}
+.revhead{padding-bottom:0} .revbar,.revbox>.revhead:has(+iframe){border-bottom:1px solid var(--line);padding-bottom:var(--s2)} .revfoot{border-top:1px solid var(--line)}
+.revbar .btn,.revfoot .btn{min-height:var(--tap)} .revfoot .btn{flex:none;padding-inline:var(--s5)} .revhead .icon,.revbar .icon{width:var(--tap);height:var(--tap)}
+.revbar .btn[aria-pressed="true"]{background:var(--bubble);border-color:var(--fg)} .revbar .next svg{transform:scaleX(-1)} .revbar .icon:disabled{opacity:.35;cursor:default}
+.revmain{flex:1;min-height:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);position:relative}
+.revfiles{display:none;overflow-y:auto;overscroll-behavior:contain;background:var(--bg)} .revfiles.on{display:block;position:absolute;inset:0;z-index:2}
+.revdiff{position:relative;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;min-width:0} .revdiff:focus-visible{outline-offset:-2px}
+.revwhy{margin:0;padding:var(--s3);color:var(--muted);font-size:var(--fs-n)}
+.revpath{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:var(--s2);padding:var(--s2) var(--s3);background:var(--side);border-block:1px solid var(--line);font:600 12px/1.5 var(--mono)} .revpath .grow{overflow-wrap:anywhere}
+.revsec{padding-bottom:var(--s4)} .revcode{overflow-x:auto;overscroll-behavior-x:contain} .revcode>div{width:max-content;min-width:100%} .revdiff.wrap .revcode>div{width:auto}
+.revl{display:flex;font:12px/1.6 var(--mono)} .revl code{flex:1;min-width:0;font:inherit;white-space:pre;padding-right:var(--s3);tab-size:4} .revdiff.wrap .revl code{white-space:pre-wrap;overflow-wrap:anywhere}
+.revl i,.revl b{flex:none;font-style:normal;font-weight:400;-webkit-user-select:none;user-select:none} .revl i{width:4ch;margin-right:1ch;text-align:right;color:var(--muted)} .revl b{width:2ch}
+.revl.a{background:color-mix(in srgb,var(--ok) 16%,transparent)} .revl.d{background:color-mix(in srgb,var(--bad) 14%,transparent)} .revl.a b{color:var(--ok)} .revl.d b{color:var(--bad)}
+.revl.h,.revl.n{padding:var(--s1) var(--s3);color:var(--muted);background:var(--surface)}
+@container (max-width:759px){.revl:not(.d) .old,.revl.d i:not(.old){display:none}}
+@container (min-width:760px){
+  .cfpage.revpage{padding:7vh 7vw}
+  .reviewchg>.btns{justify-content:flex-end} .reviewchg>.btns .btn{flex:none;padding-inline:var(--s4)} .review>.pitchbtns .btn{flex:none;padding-inline:var(--s3)}
+  .revmain{grid-template-columns:minmax(200px,280px) minmax(0,1fr)} .revfiles,.revfiles.on{display:block;position:static;border-right:1px solid var(--line)} .revtoggle{display:none}
+}

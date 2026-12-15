@@ -17,14 +17,14 @@ const ctlSure=(c,tid)=>sureHTML(cutsOff(c,tid)+((((S.snap.queue||[]).find(q=>tid
    keys ui_model allowed on it), each through the one data-ctl handler, and the confirm one asks in place */
 const obActs=(x,where)=>{const w=x.ctl?(controlOf(x.ctl.split(':')[0])||{}).where:'';return w==='queuemenu'?where==='queue'&&x.state==='failed':!!x.ctl&&w===where};  // F429b: the row itself shows a row menu's act
 const obRun=x=>!!x.ctl&&!['queue','queuemenu','shelved','release','need','concept'].includes((controlOf(x.ctl.split(':')[0])||{}).where);
-const actBtns=(acts,tid,labels={},pri='')=>(acts||[]).map(controlOf).filter(Boolean).map(c=>`<button class="btn${c.key===pri?' pri':''}${ctlBusy(c.key,tid)?' busy':''}" data-ctl="${esc(c.key)}" data-tid="${esc(tid)}">${esc(labels[c.key]||c.label)}</button>`).join('');
+const actBtns=(acts,tid,labels={},pri='',icons={})=>(acts||[]).map(controlOf).filter(Boolean).map(c=>`<button class="btn${c.key===pri?' pri':''}${ctlBusy(c.key,tid)?' busy':''}" data-ctl="${esc(c.key)}" data-tid="${esc(tid)}">${I[icons[c.key]]||''}${esc(labels[c.key]||c.label)}</button>`).join('');
 /* F180: a Needs you row's fixed answers among its actions (the first is the main button; a pitch draws only that one,
    Not this… has the rest), and its other actions */
 const isAnswer=k=>!!(controlOf(k)||{}).answer;
 /* F181c: what its answer buttons say ('Full (recommended)'); what is sent is the row's labels ('Full') */
 const ansWords=(n,ks)=>Object.fromEntries(ks.map((k,j)=>[k,((n.answers||[])[j]||{}).label]).filter(x=>x[1]));
 const ansBtns=n=>{const ks=(n.acts||[]).filter(isAnswer);return actBtns(n.label==='PITCH'?ks.slice(0,1):ks,n.id,{...n.labels,...ansWords(n,ks)},ks[0])};
-const restBtns=n=>actBtns((n.acts||[]).filter(k=>!isAnswer(k)),n.id,n.labels);
+const restBtns=(n,icons)=>actBtns((n.acts||[]).filter(k=>!isAnswer(k)),n.id,n.labels,'',icons);
 const actSure=(acts,tid)=>(acts||[]).map(controlOf).filter(c=>c&&S.sure===c.key+':'+tid).map(c=>ctlSure(c,tid)).join('');
 /* F168: the shared tools in words, the same as status says */
 const toolsWords=ts=>'Tools: '+ts.map(t=>`${t.label}: ${t.words}`).join(' · ');
@@ -57,7 +57,7 @@ function pitchNo(n,i){
 function needBtns(n,i,more=''){
   const open=a=>a?`<a class="btn" href="${esc(a)}" target="_blank" rel="noopener" data-needres="${esc(n.id)}">Open ${I.ext}</a>`:'';  // F708: it resumes a suspended chat too
   if(n.label==='PITCH'){const on=!!(S.pitchOpen||{})[n.id], ask=!!(S.reviewOpen||{})[n.id];  // F444c: Ask…
-    return `<div class="btns">${ansBtns(n)}<button class="btn" data-pitchopen="${i}" aria-expanded="${on}">Not this…</button><button class="btn" data-reviewopen="${i}" aria-expanded="${ask}">Ask…</button>${more}${restBtns(n)}${open(n.url||(n.copy?tq('concept/'+encodeURIComponent(n.id)):''))}</div>${on?foldIn('pitch:'+n.id,pitchNo(n,i)):''}${ask?foldIn('review:'+n.id,reviewAskHTML(n,i,S.reviewAns,S.sure)):''}`}
+    return `<div class="btns pitchbtns">${ansBtns(n)}<button class="btn" data-pitchopen="${i}" aria-expanded="${on}">${I.undo}Not this…</button><button class="btn" data-reviewopen="${i}" aria-expanded="${ask}">${I.ask}Ask…</button>${more}${restBtns(n,{need_chat:'chat'})}${open(n.url||(n.copy?tq('concept/'+encodeURIComponent(n.id)):''))}</div>${on?foldIn('pitch:'+n.id,pitchNo(n,i)):''}${ask?foldIn('review:'+n.id,reviewAskHTML(n,i,S.reviewAns,S.sure)):''}`}
   if(n.label==='PR')return `<div class="btns">${open(n.url)}</div>`;  // F420: a person merges it on GitHub, and then it clears
   if(n.label==='TOOL')return '';  // F168: nothing to answer, it clears once the tool is back
   if(n.label==='CONCEPT'&&!needInputs(n).length&&(n.acts||[]).filter(isAnswer).length)return conceptPickHTML(n,i,more);  // F605
