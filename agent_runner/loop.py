@@ -1168,6 +1168,18 @@ class Run:
                 log(f'slot {n}: {task[0]} stopped because {fb[1]}; it goes on in this slot with {fb[0]}, '
                     f'the next in [models] fallback')
                 return True
+            from agent_runner import slot_oom
+            if (oom := slot_oom.ended(n, task[0])) and n <= self.slots:  # F810: killed for memory
+                log(f'slot {n}: {task[0]} {oom[1]}', tid=task[0])
+                if oom[0] == 'resume':
+                    queue_resume(task[0], n, sid, oom[1])
+                    log(f'slot {n}: {task[0]} resumes in this slot')
+                    return True
+                if slot_oom.block(task[0], oom[1], branch):
+                    log(f'slot {n}: {task[0]} blocked: {oom[1]} {slot_oom.OOM_MAX} times')
+                else:  # the plan is busy now: it resumes, and its next kill tries the block again
+                    queue_resume(task[0], n, sid, oom[1])
+                    return True
             if (why := cut_off(sid) or cap_hold.suspended_why(task[0])) and n <= self.slots:
                 if resumes(n, sid) < RESUMES_MAX:
                     # its worktree stays as the session left it, on task/<ID>: the resume goes on there

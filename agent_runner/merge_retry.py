@@ -1,0 +1,44 @@
+"""F813: a merge whose gate fails is repaired until it passes, not parked after one repair session.
+
+`repair` calls `merge.repair_merge` again when a session ends without a usable fix (it committed nothing,
+rewrote the merge, or left edits uncommitted): the worktree goes back to the merge as it was, and the next
+session reads what the last one got wrong beside the gate's output. A repair that commits a fix goes back to
+the queue, where the gate runs again (and a new failure gets a new repair). Only a why that no new session
+can change (repairs off, no agent can run) ends the repair, and REPAIR_TRIES bounds the sessions per failure
+so a session that never manages it cannot run for ever."""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Callable
+
+REPAIR_TRIES = 4  # repair sessions on one gate failure before it gives up
+RETRY = ('the repair session committed nothing', 'the repair session rewrote the merge',
+         'the repair session left edits uncommitted')
+
+
+def retryable(why: str | None) -> bool:
+    """A repair's why that another session may fix: it did not commit a usable fix on top."""
+    return bool(why) and why.startswith(RETRY)
+
+
+def repair(tid: str, branch: str, d: Path, gate_log: Path, *, repair_merge: Callable, git: Callable,
+           log: Callable = lambda s: None, tries: int = REPAIR_TRIES,
+           final: Callable = lambda why: False) -> str | None:
+    """`repair_merge(tid, branch, d)` until it commits a fix on top (None) or says why no session can (that
+    why); a retryable why resets `d` to the merge and tries again, with the last why added to `gate_log`."""
+    start = git('rev-parse', 'HEAD', cwd=d).stdout.strip()
+    try:
+        out = gate_log.read_text(encoding='utf-8')
+    except OSError:
+        out = ''
+    why = None
+    for n in range(1, tries + 1):
+        why = repair_merge(tid, branch, d)
+        if not retryable(why) or final(why):  # an answer (MAIN: ...) is not a failed session
+            return why
+        log(f'{tid}: repair {n} of {tries} did not fix it ({why[:160]}); another repair session starts on the merge')
+        git('checkout', '-q', '-f', '--detach', start, cwd=d)  # the repair worktree only: back to the merge
+        gate_log.write_text(out + f'\n\nThe last repair session did not fix it: {why}\n'
+                            'Commit a fix on top of the merge (never rewrite it) that makes the failing tests pass; '
+                            'when a test itself is wrong (flaky, racing), fix the test.\n', encoding='utf-8')
+    return why
