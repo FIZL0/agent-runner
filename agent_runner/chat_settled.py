@@ -164,3 +164,29 @@ def filed_concept_settled(question: str, options=None, sid: str = '', at: float 
         return False
     when = settled_ids(c) if at else {}
     return all(r['answer'] or any(when.get(i, 0) >= at for i in (r['concept'], r['build']) if i in when) for r in rows)
+
+
+def closed_card(ask: dict | None, at: float = 0.0, sid: str = '', c=None) -> dict | None:
+    """F758 (concept K53, option A): a chat's open DECIDE `ask` that was answered elsewhere (Needs you, a plan
+    command, a concept approved) as a closed card: {'id', 'question', 'options', 'pick' (the option picked, '' when
+    not known), 'at' (when it was settled, 0 when not known)}. None while it is still open. Nothing is sent to the chat."""
+    if not ask or not ask.get('question'):
+        return None
+    q, opts = ask['question'], ask.get('options') or []
+    if not (settled_question(q, at, c) or concept_confirmed(q, opts, at, c) or filed_concept_settled(q, opts, sid, at, c)):
+        return None
+    when = settled_ids(c)
+    t = max([when[i] for i in named(q) if i in when] or [0.0])
+    pick = ''
+    try:
+        from agent_runner import option_tasks
+        r = option_tasks.concept_about(q)
+        said = str((r or {}).get('answer') or '').casefold()
+    except Exception:  # noqa: BLE001 - no plan: the pick is not known
+        said = ''
+    for o in opts:
+        n = str(o.get('name', '') if isinstance(o, dict) else o)
+        if said and re.sub(r'\s*\((?:recommended|rec)\)\s*$', '', n, flags=re.I).strip().casefold() in said:
+            pick = n
+            break
+    return {'id': ask.get('id', ''), 'question': q, 'options': opts, 'pick': pick, 'at': t}

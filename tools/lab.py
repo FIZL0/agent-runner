@@ -278,6 +278,11 @@ def serve(fixture: Path = FIXTURE, port: int = 0, bind: str = '127.0.0.1'):
             return self.refuse()
         if path.startswith('/feed/'):  # B1102: the example chat's lines
             return self.send(200, json.dumps(lab_feed(lab.snap, path.split('/')[2]), ensure_ascii=False))
+        if path.startswith('/live/'):  # F758: an example chat's /live, from the fixture's 'lab_live' (a closed question)
+            got = (lab.snap.get('lab_live') or {}).get(path.split('/')[2])
+            if got:
+                return self.send(200, json.dumps({'ok': True, 'status': 'idle', 'since': 0, 'mode': '', 'queued': 0,
+                                                  'ask': None, 'asks': [], 'tasks': [], **got}, ensure_ascii=False))
         if path.startswith('/terminal/'):  # B1102: where its live-looking terminal is
             name = path.split('/')[2]
             if chat_of(lab.snap, name) and terms.port(name):
