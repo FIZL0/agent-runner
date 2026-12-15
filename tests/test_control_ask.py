@@ -51,4 +51,17 @@ check(all('**F703**' not in l for l in P.lines(todo)), 'and closed')
 check(any('**F703**' in l and 'concept K48' in l for l in P.lines(done)), 'archived, noted')
 check(O.concept_followups(todo, done) == [], 'nothing left to settle')
 
+print("F805: a Needs you card about a concept links its page and previews it")
+import json, re, subprocess  # noqa: E401,E402
+home = (Path(__file__).resolve().parent.parent / 'agent_runner/page/050-home.js').read_text(encoding='utf-8')
+fn = re.search(r'^function chatNeedConceptId\(c\)\{.*\}$', home, re.M)
+check(bool(fn), 'chatNeedConceptId is there')
+check('Open concept' in home and 'data-cnprev' in home and '<iframe class="cnprev"' in home, 'link and preview')
+if fn:
+    cases = [{'question': 'Queue the build of the option? (K53)', 'options': [{'name': 'A'}]},
+             {'question': Q, 'options': []}, {'question': 'Which colour? [Red / Blue]', 'options': []}]
+    js = fn.group(0) + f'\nprocess.stdout.write(JSON.stringify({json.dumps(cases)}.map(chatNeedConceptId)))'
+    r = subprocess.run(['node', '-e', js], capture_output=True, text=True, timeout=60)
+    check(r.returncode == 0 and json.loads(r.stdout) == ['K53', 'chat1814aef45', ''], f'concept ids: {r.stdout} {r.stderr[-300:]}')
+
 raise SystemExit(1 if FAILED else 0)
