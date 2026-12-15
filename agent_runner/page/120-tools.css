@@ -5,3 +5,14 @@
 .dockwrap{position:relative;will-change:transform}
 .toolbtns .btn{max-width:100%;min-width:0;text-align:left;overflow-wrap:anywhere} .devbtn{display:grid;gap:var(--s2);margin-bottom:var(--s3)} .pressed{display:grid;gap:var(--s1)} .pressed .v-bad{color:var(--bad)}  /* F428d */
 .untiltasks{margin:0;padding-left:var(--s4);display:grid;gap:var(--s1);overflow-wrap:anywhere}  /* F427d */
+/* the Tools page's sections: one box each, a row per thing, what a row holds folded under its name */
+.toollist{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-l);min-width:0} .tooluse{padding-right:var(--s4)}
+.toollist>.card{border:0;border-radius:0;background:none;padding:var(--s1) var(--s4);gap:var(--s1)} .toollist>.card+.card{border-top:1px solid var(--line)}
+.toolrow{flex-wrap:nowrap;min-height:var(--tap)} .toolrow>.btn{flex:none} .toolrow>.grow{overflow-wrap:anywhere}
+.toolhead{min-height:var(--tap)} .toolhead b{font-weight:600} .toolhead .grow>.small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toolhead::before{content:'';flex:none;width:7px;height:7px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg)} .toolhead[aria-expanded="true"]::before{transform:rotate(45deg)}
+/* what a row holds looks the same outside .toollist too: while it closes it is a copy there */
+.foldin.toolin{gap:var(--s2);padding:0 0 var(--s3) 19px} .foldin.toolin[hidden]{display:none} .toollist>.card>:is(.small,.untiltasks){margin-bottom:var(--s2)}
+/* what takes another's place in a row (a question for its buttons, and back) opens there, in step with what moves under it */
+.toolswap.enter{animation:toolswap var(--dur-spring) var(--spring-soft) backwards} @keyframes toolswap{from{opacity:0;clip-path:inset(0 0 60% 0)}to{clip-path:inset(0 0 0 0)}}
+@media (any-pointer:coarse){:is(.toollist,.toolin) .btn{min-height:var(--tap)}}
