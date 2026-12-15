@@ -358,7 +358,7 @@ def test_option_tasks_f192d3(tmp: Path) -> None:
     added: list = []
     from agent_runner import plan
     real = plan.main
-    with mock.patch.object(plan, 'main', lambda a: added.append(a[1:]) or 0 if a[:1] == ['add'] else real(a)), \
+    with mock.patch.object(plan, 'main', lambda a: added.append(a[1:]) or print(f'added F{len(added)}') or 0 if a[:1] == ['add'] else real(a)), \
             mock.patch.object(UA, 'SEND', [lambda t: check(False, 'no session starts', t)]):
         r = U.act('run_control', key='need_answer1', tid='D3', text='Full')
     eq((r['ok'], r.get('queued'), added), (True, 2, [['F', 'a'], ['F', 'b']]), 'a press queues the tasks')
