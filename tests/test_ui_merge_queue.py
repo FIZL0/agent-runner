@@ -71,7 +71,7 @@ def test_page():
 
 
 def fixture(out: Path) -> None:
-    snap = json.loads((ROOT / 'tests' / 'fixtures' / 'lab' / 'busy.json').read_text())
+    snap = json.loads((Path.home() / 'repos' / 'agent-lab' / 'adapters' / 'agent_runner' / 'busy.json').read_text())
     now = time.time()
     mq = json.loads(json.dumps(FIVE))
     for e in mq['entries']:
