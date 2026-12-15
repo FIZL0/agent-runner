@@ -61,6 +61,7 @@ function settingsUndo(){
 function setUndoClose(){draftChange(()=>{S.setUndo=[]});render(true)}
 /* the run answered a Save or an Undo: what it did not take is in the bar again, with why. An older run's refusal is the outbox's */
 function settingsDone(it,j){
+  if(typeof labRan==='function'&&labRan(j))j=labSave(it.args.changes);
   const ok=!!(j&&j.ok), sent=it.args.changes, bad=(j&&j.bad)||(ok?[]:sent.map(c=>({...c,why:String((j&&j.out)||'it did not work').split('\n')[0]})));
   const at=c=>setField(`${c.table}.${c.key}`,c.side), lost=new Map(bad.map(b=>[at(b),b]));
   if(!ok)obChange(b=>obDrop(b,it.cid));
