@@ -63,6 +63,7 @@ async function drain(){
       catch(e){OB.offline=true;OB.timer=setTimeout(drain,OB.wait);OB.wait=Math.min(OB.wait*2,30000);obDraw();return}
       OB.offline=false;OB.wait=2000;obLoad();
       if(!S.ob.some(x=>x.cid===it.cid))continue;  // discarded while it went
+      if(typeof labRan==='function'&&labRan(j)&&typeof labReviewRan==='function')j=labReviewRan(it.name,it.args)||j;  // the lab's own reviews
       if(j&&j.hold){obChange(b=>obHold(b,it.cid,j,Date.now()));if(S.ob.some(x=>x.cid===it.cid&&x.state==='failed'))obDone(it,j);render(true);continue}  // B158
       obChange(b=>obSettle(b,it.cid,j,S.snap.boot));
       obDone(it,j);render(true);
