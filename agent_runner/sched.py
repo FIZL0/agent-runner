@@ -314,6 +314,7 @@ class Held(NamedTuple):
     high: frozenset = frozenset()  # F438: open tasks tagged `(follow-up, high)`
     unchecked: dict = {}  # F415: {open bug task: the CONFIRM task under Needs you whose files it meets}
     off_branch: dict = {}  # F732: {open task: its branch ('' for main)} for those whose queue is not this branch's
+    red_fixes: frozenset = frozenset()  # B1169: open critical fixes for a red shared branch (red_main.MARK)
 
 
 def held(running: dict, branch: str) -> Held:
@@ -352,6 +353,7 @@ def held(running: dict, branch: str) -> Held:
                 high=high_tasks(branch) if todo else frozenset(),
                 unchecked=unchecked_holds(plan_text(branch), todo, shared) if todo else {},
                 splits=split_holds(branch) if todo else {}, off_branch=off_branch(branch) if todo else {},
+                red_fixes=red_fixes(branch) if todo else frozenset(),
                 **tool_fields(todo, live, branch))
 
 
@@ -596,11 +598,27 @@ def unpushed() -> int:
     return len(pitch.unpushed()) if pitch.on() else 0
 
 
+def red_fixes(branch: str) -> frozenset:
+    """B1169: ids of the open critical tasks that fix a red shared branch (their text has `red_main.MARK`)."""
+    from agent_runner.red_main import MARK
+    crit = critical_tasks(branch)
+    return frozenset(tid for _, box, tid, rest, _ in P.iter_tasks(plan_text(branch))
+                     if box == ' ' and tid in crit and MARK in rest)
+
+
+def red_fix_passes(t: tuple, b: tuple, h: Held) -> bool:
+    """B1169: a fix for a red shared branch does not wait for a finished task of this run (in the merge queue, or in
+    a repair that fails on that same red branch): that merge cannot pass until the fix lands."""
+    return t[0] in h.red_fixes and b[0] in h.mine and b[0] not in h.live | h.busy_ids | h.away and b[0] not in h.alone
+
+
 def passes(t: tuple, b: tuple, h: Held) -> bool:
     """Release `t` passes over busy task `b`, taken by hand or claimed by another runner (B107): a release waits only
     for this run's running and merge-waiting tasks, and `b`'s work lands after, in the next release. A task
     tagged `(alone)` (F130) passes over such a `b` too, as a release did under the old release_alone. A busy `b`
-    tagged `(alone)` still holds everything (it runs alone)."""
+    tagged `(alone)` still holds everything (it runs alone). B1169: a red-branch fix passes a finished task."""
+    if red_fix_passes(t, b, h):
+        return True
     if b[0] not in h.away or b[0] in h.alone:
         return False
     return P.release(t[0]) and not P.release(b[0]) or t[0] in h.alone
