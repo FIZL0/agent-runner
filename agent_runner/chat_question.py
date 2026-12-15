@@ -1,5 +1,6 @@
 """F192a: the question a chat waits on, for the question card. B1076: the option-tasks file the chat wrote asks it
-(`file_asks`); a reply's words, a DECIDE line included, are never read for a question.
+(`file_asks`); a reply's words are read for a question only when its turn wrote no such file and it ends on DECIDE
+lines with options (B1157).
 
 `ask_of` words a file's question as its DECIDE item under Needs you, so the card and Needs you ask the same words."""
 
@@ -234,6 +235,7 @@ def file_asks(rows, bare: bool = False) -> list[dict]:
     from agent_runner.feed import queued_message
     found: dict[str, tuple[dict, str]] = {}
     asking = False  # the turn that wrote them is the last one
+    said: tuple[str, str] = ('', '')  # B1157: the last reply's words and uuid since the person last spoke
     for d in rows:
         if not isinstance(d, dict) or d.get('isSidechain'):
             continue
@@ -243,7 +245,10 @@ def file_asks(rows, bare: bool = False) -> list[dict]:
             if not (_about(d) and not _names_option(found, text, bare) or text.startswith('[Request interrupted')):
                 found = {}
             asking = False  # F430: a reply to words about it under way leaves it open
+            said = ('', '')
         elif d.get('type') == 'assistant':
+            if (t := message_text(d)).strip():
+                said = (t, str(d.get('uuid') or ''))
             paths: list[str] = []
             for x in (d.get('message') or {}).get('content') or ():
                 if isinstance(x, dict) and x.get('type') == 'tool_use' and str(x.get('name')).lower() in ('write', 'edit', 'multiedit'):  # the harness's own are lower case
@@ -254,6 +259,9 @@ def file_asks(rows, bare: bool = False) -> list[dict]:
                         found.pop(data['path'], None)
                         found[data['path']] = (data, f'{uuid}#{i}' if uuid and i > 1 else uuid)
                         asking = True
+    if not found and said[0] and control_state(rows)['last'] != 'tool':
+        # B1157: a turn that ends on DECIDE lines but wrote no option-tasks file still asks them (with options only)
+        return asks_of(*said)
     if not found or asking and control_state(rows)['last'] == 'tool':
         return []
     return [a for data, uuid in found.values() if (a := _file_question(data, uuid, bare))]

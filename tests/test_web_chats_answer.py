@@ -187,10 +187,12 @@ def test_queue_answer_harness_b983(tmp: Path) -> None:
         os.utime(tr, (time.time() - 60, time.time() - 60))
         after = U.chat_state(5, 'h1')
         f = U.feed('c5')
-    eq(before.get('needs_reply'), False, 'B1094: a DECIDE line with no option-tasks file sets no badge')
+    eq(before.get('needs_reply'), True, 'B1157: a DECIDE line with no option-tasks file written still asks: the badge')
     eq(r['ok'], True, f'the tap queues: {r}')
     check(any('queued 1 task' in e['text'] for e in f['entries']), "the feed has the 'queued 1 task' line", f)
-    eq((after['needs_reply'], 'question' in after), (False, False), 'the badge and question are cleared')
+    eq(after['needs_reply'], False, 'the badge is cleared')
+    from agent_runner import chat_question as Q
+    eq(Q.chat_needs([{**after, 'name': 'c5'}]) if 'question' in after else [], [], 'and it is off Needs you')
     out = logic_js([['chatLast', f['entries'], False]])
     check('queued 1 task' in (out[0] or ''), "the chat's last line is the queued line", out)
 

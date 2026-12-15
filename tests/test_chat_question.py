@@ -88,7 +88,7 @@ def test_none(tmp: Path) -> None:
     fake_run(tmp)
     for why, rows in (
             ('nothing said', []),
-            ('a DECIDE line, no file (B1076)', [say('Two ways.\n\nDECIDE: Which look? [Small / Full (recommended)]')]),
+            ('a DECIDE line quoted above other words, no file', [say('DECIDE: Which look? [Small / Full (recommended)]\n\nAsked before.')]),
             ('one option', asked({'question': 'Go?', 'options': ['Yes']})),
             ('the person has spoken since', [*asked(), you('Full')]),
             ('the turn goes on', [*asked(), tool()]),
@@ -273,8 +273,8 @@ def test_passed_by_b965(tmp: Path) -> None:
        'a later pick of its option settles it (the court one it passed by stays)')
     eq(Q.passed_by([you('hi'), *asked(), you('Small'), *asked(COURT, 'u3', 'court')]), [], 'an answer is no pass-by')
     check(Q.passed_by([you('hi'), *asked(), you('yes, go')]) != [], 'F676: a yes in words is no answer: it stays waiting')
-    eq(Q.passed_by([you('hi'), say('DECIDE: Which look? [Full / Small]'), you('something else')]), [],
-       'B1076: a DECIDE line in a reply is passed by as nothing')
+    eq([a['question'] for a in Q.passed_by([you('hi'), say('DECIDE: Which look? [Full / Small]'), you('something else')])], ['Which look?'],
+       'B1157: a DECIDE line with no file is passed by too, still open')
 
 
 def test_concept_page_b1010(tmp: Path) -> None:
@@ -338,12 +338,26 @@ def test_option_file_b1061(tmp: Path) -> None:
     eq(Q.ask([you('x'), edit, done_tool(), say(inline)], bare=True)['question'], 'Which build for the phone?', 'an edit: read from disk')
 
 
-def test_no_decide_line_b1076(tmp: Path) -> None:
-    """A DECIDE line in a reply, with options and no option-tasks file, is no question: the file is the only source."""
+def test_no_file_decide_lines_b1157(tmp: Path) -> None:
+    """B1157 (was B1076's 'no file, no question'): a reply ending on DECIDE lines with options while the turn wrote no
+    option-tasks file (sa-local-runner control 24 lost 3 questions so) still asks them under Needs you, with buttons.
+    A turn that wrote a file asks only what its files ask; a DECIDE line with no bracket, or one quoted above other
+    words, asks nothing."""
     fake_run(tmp)
-    rows = [you('ship it?'), say('Ready.\n\nDECIDE: Which build for the phone? [Beta (recommended) / Keep it]', uuid='u1')]
-    eq(Q.ask(rows), None, 'a DECIDE line alone gives no question')
-    eq(Q.ask(rows, bare=True), None, 'nor bare')
+    end = ('Ready.\n\nDECIDE: Which build for the phone? [Beta (recommended) / Keep it]\n'
+           'DECIDE: Should the runner keep the old logs? [Yes / No (recommended)]')
+    rows = [you('ship it?'), tool(), done_tool(), say(end, uuid='u1')]
+    got = Q.ask(rows) and Q.open_asks(rows)
+    eq([(a['id'], a['question'], [o['name'] for o in a['options']]) for a in got or []],
+       [('u1', 'Which build for the phone?', ['Beta', 'Keep it']), ('u1#2', 'Should the runner keep the old logs?', ['No', 'Yes'])],
+       'each DECIDE line asks, with its buttons')
+    needs = Q.chat_needs([{'name': 'c24', 'sid': '', 'title': 'c24', 'questions': got, 'at': 0}])
+    eq([(r['chat'], r['question'], len(r['options'])) for r in needs],
+       [('c24', 'Which build for the phone?', 2), ('c24', 'Should the runner keep the old logs?', 2)], 'Needs you rows')
+    eq(Q.ask(rows + [you('Beta')]), None, 'answered: gone')
+    eq(Q.ask([you('x'), say('DECIDE: Which build for the phone?')]), None, 'no bracket: none')
+    eq(Q.ask([you('x'), say('DECIDE: Go? [Yes / No]\n\nI asked that earlier.')]), None, 'quoted above other words: none')
+    eq(Q.ask([you('x'), tool()]), None, 'the turn goes on: none')
 
 
 def test_live_transcript_t78(tmp: Path) -> None:
@@ -410,4 +424,4 @@ if __name__ == '__main__':
                              in_tmp(test_about), in_tmp(test_about_live), in_tmp(test_twice_in_one_entry_b1076), in_tmp(test_about_words), in_tmp(test_after_named_b891), in_tmp(test_option_tap_b925),
                              in_tmp(test_passed_by_b965), in_tmp(test_concept_page_b1010), in_tmp(test_several_files_b1076),
                              in_tmp(test_concept_other_question_b1030), in_tmp(test_option_file_b1061),
-                             in_tmp(test_no_decide_line_b1076), in_tmp(test_live_transcript_t78), in_tmp(test_two_at_once_b1129), in_tmp(test_ticked_concept_build_waits_b1150)]))
+                             in_tmp(test_no_file_decide_lines_b1157), in_tmp(test_live_transcript_t78), in_tmp(test_two_at_once_b1129), in_tmp(test_ticked_concept_build_waits_b1150)]))
