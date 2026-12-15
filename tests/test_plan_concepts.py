@@ -178,5 +178,32 @@ def test_concept_pick_links_f614():
             eq(W.pick(cid, 'A', code)[0], 409, 'a second tap changes nothing')
 
 
+def test_concept_lab_f812():
+    print('plan concept --lab: the page is a lab concept (<ID>.lab beside it) and its card links /lab')
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        git(root, 'init', '-q')
+        (root / 'runner.toml').write_text('[plan]\njournal = "journal"\n', encoding='utf-8')
+        git(root, 'add', '-A'); git(root, 'commit', '-qm', 'start')
+        env = {**os.environ, 'AGENT_RUNNER_REPO': str(root)}
+        env.pop('AGENT_RUNNER', None)
+        page = root / 'look.html'
+        page.write_text('<h1>Options</h1>', encoding='utf-8')
+        r = run(root, 'plan', 'concept', 'a new look', '--file', str(page), '--lab', env=env)
+        eq(r.returncode, 0, 'filed: ' + r.stderr)
+        has(r.stdout, r'waits for the OK on /lab', 'the build waits on the lab')
+        d = root / '.runner' / 'concepts'
+        check((d / 'K1.lab').is_file(), 'the lab marker is beside the page')
+        check((d / 'K1.html').is_file(), 'the page copy is kept')
+        eq((d / 'K1.url').read_text(encoding='utf-8').strip(), '/lab', 'its link is /lab')
+        rows = plan_concepts.waiting(root / 'plan' / 'TODO.md')
+        eq([(w[1], w[2]) for w in rows], [('K1', '/lab')], 'the Concepts card links /lab')
+        from agent_runner import web_lab
+        (d / 'K0.html').write_text('<p>newer, not lab</p>', encoding='utf-8')
+        eq(web_lab.concept_page(root), d / 'K1.html', 'the lab opens the lab concept first')
+        r = run(root, 'plan', 'concept', 'other', '--page', 'https://claude.ai/x', '--lab', env=env)
+        eq(r.returncode, 2, '--lab with only a claude.ai page is refused: the lab needs a copy')
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_concepts, test_concept_shown, test_concept_pick_links_f614]))
+    sys.exit(report([test_concepts, test_concept_shown, test_concept_pick_links_f614, test_concept_lab_f812]))

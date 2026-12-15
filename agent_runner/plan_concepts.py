@@ -289,3 +289,14 @@ def concept_shown(title: str, page: str, files=None, todo=None, done=None, local
     bid = concept_done(kid, page, todo=todo, done=done)
     tick(kid, todo=todo, done=done)
     return kid, bid
+
+
+LAB_URL = '/lab'
+
+
+def lab_mark(c, tid: str) -> str:
+    """F812: make concept `tid`'s page (<notes>/concepts/<ID>.html) a lab concept: the <ID>.lab marker beside it,
+    which web_lab.concept_page prefers, so the run page's lab chat opens it. Returns the card's link (/lab)."""
+    c.notes('concepts', f'{tid}.lab').write_text('lab concept: opened in the lab chat\n', encoding='utf-8')
+    c.notes('concepts', f'{tid}.url').write_text(LAB_URL + '\n', encoding='utf-8')
+    return LAB_URL
