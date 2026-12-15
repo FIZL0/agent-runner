@@ -1,6 +1,7 @@
 /* --- F169: Tools ---------------------------------------------------------------------------------------------- */
 async function loadTools(again){
-  try{const r=await fetch(tq('tools')), j=await r.json();S.toolOld=false;
+  try{const r=await fetch(tq('tools'));let j=await r.json();S.toolOld=false;
+    if(typeof labNo==='function'&&labNo(j))j=labToolsNow();  // the lab has its own
     if(r.ok&&j&&Array.isArray(j.tools)){S.tools=j;S.toolErr=''}
     else{S.toolOld=oldRun(j);S.toolErr=plainOut(j,'The tools could not be read.')}}
   catch(e){  // B1152: a read made while the page starts can be dropped before it is sent (headless chromium): ask once more
@@ -16,7 +17,7 @@ async function toolPost(body,name){
   if(S.toolBusy)return null;
   S.toolBusy=`${body.op}:${name||''}:${body.what||''}`;S.toolSaid={};render(true);
   let j;
-  try{const r=await fetch(tq('tools'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});j=await r.json()}
+  try{const r=await fetch(tq('tools'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});j=await r.json();if(typeof labRan==='function'&&labRan(j))j=labToolRan(body)}
   catch(e){j={ok:false,out:'Could not reach the run page. Nothing is known to be saved; try again.'}}
   S.toolBusy='';S.toolSaid={[name||'']:{ok:!!j.ok,out:plainOut(j,'That failed.'),https:j.https||'',hostkey:j.hostkey||null}};
   toolMoves();await loadTools();render(true);return j;
@@ -128,7 +129,7 @@ function toolsHTML(){
   const d=S.tools, err=S.toolErr?(S.toolOld?oldRunHTML(S.toolErr):`<div class="small v-bad">${esc(S.toolErr)}</div>`)+'<div class="btns"><button class="btn" data-tool="load">Try again</button></div>':'';
   if(!d)return `<div class="col">${err||emptyCard('Loading…')}</div>`;
   const toml=d.tools.filter(t=>t.source!=='device'), devs=d.tools.filter(t=>t.source==='device');
-  return `<div class="col">${d.secure?'':card(`<b>Read only here</b><div class="small">Devices and secrets are saved only over https or on the machine itself.</div>${d.https?`<div class="btns"><a class="btn pri" href="${esc(d.https)}">Open the https link</a></div>`:''}`)}
+  return `<div class="col">${d.lab?labToolsNote():''}${d.secure?'':card(`<b>Read only here</b><div class="small">Devices and secrets are saved only over https or on the machine itself.</div>${d.https?`<div class="btns"><a class="btn pri" href="${esc(d.https)}">Open the https link</a></div>`:''}`)}
     ${err}${untilsHTML((S.snap||{}).untils)}
     ${toolSec('Devices',[...devs.filter(t=>t.used),...devs.filter(t=>!t.used)].map(toolCard).join(''),'<span class="tooluse">Used here</span>')||`<div class="sec">Devices<span class="ln"></span></div>${emptyCard('No device yet. Add a machine or test rig for agents to reach.')}`}
     ${toolSec('From runner.toml',toml.map(toolCard).join(''))}${loginsHTML()}
@@ -185,7 +186,7 @@ async function toolPress(name,source,label,a={}){
   if((all[key]||{}).busy)return;
   const mine=all[key]={busy:label};render(true);
   let j;
-  try{const r=await fetch(tq('tools'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'press',name,button:label,source,...a})});j=await r.json()}
+  try{const r=await fetch(tq('tools'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'press',name,button:label,source,...a})});j=await r.json();if(typeof labRan==='function'&&labRan(j))j=labToolRan({op:'press',name,button:label,source,...a})}
   catch(e){j={ok:false,out:'Could not reach the run page. The command may have run; check before you press again.'}}
   if(all[key]!==mine)return;  // the device was removed or renamed meanwhile
   const t=S.tools&&S.tools.tools.find(t=>t.name===name&&t.source===source), ask=o=>({ask:{...a,label,at:Date.now(),...o}});
@@ -224,6 +225,7 @@ function toolTurn(key){
 async function toolClick(x){
   const {tool,name,what,fp,source}=x.dataset, key=source?toolKey({source,name}):name;
   if(tool==='load')return loadTools();
+  if(tool==='labreset')return labToolsReset();
   if(tool==='fold'){S.toolOpen={...S.toolOpen,[name]:!(S.toolOpen||{})[name]};render(true);if(typeof toolTurn==='function')toolTurn(name);return}
   if(tool==='untilcheck')return untilCheck(x.dataset.check);
   if(tool==='show'){S.toolOpen={...S.toolOpen,[key]:true};if(S.sheet)closeSheet();viewGo(()=>{S.toolGo=key;goView('tools')},S.thread);return}

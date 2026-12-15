@@ -3,7 +3,7 @@
 const PLINKS={d:null,loading:false};
 async function plinksLoad(){
   if(PLINKS.loading)return;PLINKS.loading=true;
-  try{const r=await fetch(tq('page-links'));PLINKS.d=await r.json()}catch(e){PLINKS.d={links:[]}}
+  try{const r=await fetch(tq('page-links'));PLINKS.d=await r.json();if(typeof labNo==='function'&&labNo(PLINKS.d))PLINKS.d=LAB_LINKS}catch(e){PLINKS.d={links:[]}}
   PLINKS.loading=false;render(true);
 }
 function linksHTML(){

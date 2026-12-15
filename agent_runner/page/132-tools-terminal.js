@@ -71,7 +71,7 @@ function termPlain(t){
   return o;
 }
 async function termPost(body){
-  try{const r=await fetch(tq('tools'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return await r.json()}
+  try{const r=await fetch(tq('tools'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();return typeof labRan==='function'&&labRan(j)?labToolRan(body):j}
   catch(e){return {ok:false,out:'Could not reach the run page.'}}
 }
 function termSaid(w){const el=$('termsaid');if(el)el.textContent=w||''}
