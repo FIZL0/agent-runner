@@ -1,7 +1,8 @@
 /* --- F97: Settings ------------------------------------------------------------------------------------------- */
 async function loadSettings(){
   // B164: only a whole answer is kept: an error (a run without this route) leaves the settings already there
-  try{const r=await fetch(tq('settings')), j=await r.json();S.setOld=false;
+  try{const r=await fetch(tq('settings'));let j=await r.json();S.setOld=false;
+    if(typeof labNo==='function'&&labNo(j))j=labSettings(labKept());  // the lab has its own
     if(r.ok&&j&&Array.isArray(j.tables)){S.set=j;S.setErr=j.out||'';draftTidy()}
     else{S.setOld=oldRun(j);S.setErr=plainOut(j,'The settings could not be read.')}}
   catch(e){S.setOld=false;S.setErr='Could not reach the run page to read the settings.'}
@@ -170,7 +171,7 @@ function setUseBar(k,side){
 }
 function settingRow(k,o={}){
   const id=settingId(k), open=!!S.setOpen[id], side=setTab(), busy=settingBusy(id), e=esc(id);
-  const where=k.source==='default'?'the default':k.source==='device'?'Local':k.source==='machine'?'This machine':'Shared';
+  const where=k.source==='default'?'the default':k.source==='device'?'Local':k.source==='machine'?'This machine':S.set&&S.set.lab?'this lab':'Shared';
   return `<div class="srow" data-k="set:${e}"><div class="row setline"><button class="fold setname" data-setopen="${e}" aria-expanded="${open}"><span class="grow"><b>${esc(k.name)}</b><span class="small">${esc(k.hint||k.desc)}</span></span></button>${settingControl(k,side)}</div>
     ${k.locked?'':hasParts(k)?partsField(k,side,true):hasPicks(k)?agentField(k,side,true):''}${setUseBar(k,side)}
     ${busy}${notSaved(k,side)}${settingWarn(k,side,open)}${isBranch(k)&&!k.locked?branchHTML(k,side):''}${settingLogins(k,side)}
@@ -190,12 +191,12 @@ function branchHTML(k,side){
 }
 function notSaved(k,side){
   return ['device','machine','project'].map(s=>{
-    const d=(S.draft||{})[setField(settingId(k),s)], where=SIDE_WHERE[s];if(!d)return '';
+    const d=(S.draft||{})[setField(settingId(k),s)], where=S.set&&S.set.lab?'in the lab':SIDE_WHERE[s];if(!d)return '';
     return `<div class="small setnew${d.err?' v-bad':''}">Not saved yet${d.unset?`: reset ${where}`:s===side?'':`: ${esc(settingSays(k,d.text))} ${where}`}${d.err?`. ${esc(d.err)}`:''}</div>`}).join('');
 }
 /* the settings with the changes of the draft and those on their way, to say which rows show */
 const draftedAll=all=>all.map(k=>{const s=settingSide(k), d=(S.draft||{})[setField(settingId(k),s)], c=!d&&setGoing(settingId(k),s), r=d?draftValue(k,d):c&&{v:c.unset?resetValue(k,s):c.value};return r&&!r.err?{...k,value:r.v}:k});
-const resetBtn=k=>(k.has_device?`<button class="btn" data-setreset="device" data-id="${esc(settingId(k))}">Reset locally</button>`:'')+(k.has_machine?`<button class="btn" data-setreset="machine" data-id="${esc(settingId(k))}">Reset on this machine</button>`:'')+(k.has_project?`<button class="btn" data-setreset="project" data-id="${esc(settingId(k))}">Reset for everyone</button>`:'');
+const resetBtn=k=>(k.has_device?`<button class="btn" data-setreset="device" data-id="${esc(settingId(k))}">Reset locally</button>`:'')+(k.has_machine?`<button class="btn" data-setreset="machine" data-id="${esc(settingId(k))}">Reset on this machine</button>`:'')+(k.has_project?`<button class="btn" data-setreset="project" data-id="${esc(settingId(k))}">${S.set&&S.set.lab?'Reset':'Reset for everyone'}</button>`:'');
 /* the two rows that pick the models of a few kinds at once: [models.kinds] */
 function kindsValue(k){
   const side=setTab(), f=setField(settingId(k),side);
@@ -271,11 +272,11 @@ function settingsHTML(){
     if(typeof behaviourOwn==='function')shown=shown.filter(k=>!behaviourOwn(settingId(k)));  // F666: in Behaviour
     const secs=[['behaviour','Behaviour',typeof behaviourHTML==='function'?behaviourHTML(all):''],...d.groups.filter(g=>g[2]==='page').map(g=>[g[0],g[1],setGroup(d,g,shown.filter(k=>k.group===g[0]),{kinds:g[0]==='models'?kr:''})]),
       ['access','Devices and access',(h=>h&&`<div class="sec">Devices and access<span class="ln"></span></div>${h}`)((typeof planShareHTML==='function'?planShareHTML():'')+(typeof pushHTML==='function'?pushHTML():'')+(typeof passkeyHTML==='function'?passkeyHTML():'')+(typeof accessHTML==='function'?accessHTML():''))],
-      ['upkeep','Upkeep',setFold('advanced','Upkeep','disk, memory, merges, audits',()=>groups(shown,{},'advanced'))],
-      ['file','Project file',tab==='project'?setFold('file','Project file','commands, folders, patterns, rules',()=>groups(shown,{},'file')):'']].filter(s=>s[2]);
+      ['upkeep','Upkeep',d.lab?'':setFold('advanced','Upkeep','disk, memory, merges, audits',()=>groups(shown,{},'advanced'))],
+      ['file','Project file',tab==='project'&&!d.lab?setFold('file','Project file','commands, folders, patterns, rules',()=>groups(shown,{},'file')):'']].filter(s=>s[2]);
     body=setJumpHTML(secs);
   }
-  const n=overCount(all), tn=tab==='machine'?'machine':'project', tabs=`<div class="row settabs" role="group" aria-label="Which settings to change">${SET_TABS.map(([t,l])=>t==='project'&&tn==='project'?setSplit(l,tab):`<button class="btn${t===tn?' pri':''}" data-settab="${t}" aria-pressed="${t===tn}"${t==='machine'&&n?` aria-label="This machine, ${n} of its own"`:''}>${l}${t==='machine'&&n?` · ${n}`:''}</button>`).join('')}</div>`
+  const n=overCount(all), tn=tab==='machine'?'machine':'project', tabs=d.lab?'<div class="small setwhere">For this lab only: Save shows the example run with them. Your real settings stay as they are.</div>':`<div class="row settabs" role="group" aria-label="Which settings to change">${SET_TABS.map(([t,l])=>t==='project'&&tn==='project'?setSplit(l,tab):`<button class="btn${t===tn?' pri':''}" data-settab="${t}" aria-pressed="${t===tn}"${t==='machine'&&n?` aria-label="This machine, ${n} of its own"`:''}>${l}${t==='machine'&&n?` · ${n}`:''}</button>`).join('')}</div>`
     +`<div class="small setwhere">${esc(tab==='machine'?`Saves in ${d.machine||'~/.config/agent-runner/runner.toml'}, for every project on this machine.`:tab==='device'?`Saves in ${d.device}, for this project on this machine only; not committed.`:`Saves in ${d.project}, committed for everyone.`)}</div>`;
   return `<div class="col"><div class="btns"><button class="btn" data-about="settings">Ask about my settings</button><button class="btn" data-sheet="ui">Look and layout</button></div>${tabs}<div class="row"><span class="setq grow"><input class="fld" type="search" data-f="setq" placeholder="Find a setting" aria-label="Find a setting"><button type="button" class="x" data-setqclear aria-label="Clear search"${S.f.setq?'':' hidden'}>${I.x}</button></span>${changed.length+unknown.length||S.setChanged?`<button class="btn${S.setChanged?' pri':''}" data-setchanged aria-pressed="${!!S.setChanged}">Changed ${changed.length}</button>`:''}</div>
     ${setErrHTML()}${obCards(x=>x.ctl==='restart:')}${q||S.setChanged?'':askHTML(all)}${body}
@@ -298,9 +299,9 @@ function settingSheet(){
   const k=settingOf(S.sheetArg||'');if(!k)return '<div class="small">That setting is gone.</div>';
   const id=settingId(k), other=setTab();
   return `<h2>${esc(k.name)}</h2><div class="small">${esc(k.desc)}</div>
-    <div class="sec">${SIDE_NAME[other]}<span class="ln"></span></div>
-    <div class="small">${other==='device'?`Goes in ${esc(S.set.device)} when you save, for this project on this machine only, and wins over the others.`:other==='machine'?`Goes in ${esc(S.set.machine||'the machine file')} when you save, for every project on this machine.${k.has_device?' Local keeps its own.':''}`:`Goes in ${esc(S.set.project)} when you save, and is committed.${k.has_device||k.has_machine?' This machine keeps its own.':''}`}</div>
-    ${settingField(k,other)}<div class="btns"><button class="btn pri" data-setsave="${other}" data-id="${esc(id)}">Change ${SIDE_WHERE[other]}</button></div>
+    <div class="sec">${S.set.lab?'This lab':SIDE_NAME[other]}<span class="ln"></span></div>
+    <div class="small">${S.set.lab?'Kept in this lab only, once you save.':other==='device'?`Goes in ${esc(S.set.device)} when you save, for this project on this machine only, and wins over the others.`:other==='machine'?`Goes in ${esc(S.set.machine||'the machine file')} when you save, for every project on this machine.${k.has_device?' Local keeps its own.':''}`:`Goes in ${esc(S.set.project)} when you save, and is committed.${k.has_device||k.has_machine?' This machine keeps its own.':''}`}</div>
+    ${settingField(k,other)}<div class="btns"><button class="btn pri" data-setsave="${other}" data-id="${esc(id)}">Change ${S.set.lab?'in the lab':SIDE_WHERE[other]}</button></div>
     ${k.has_device||k.has_machine||k.has_project?`<div class="sec">Reset<span class="ln"></span></div><div class="btns">${resetBtn(k)}</div>`:''}
     <div class="btns"><button class="btn" data-closesheet>Close</button></div>`;
 }
