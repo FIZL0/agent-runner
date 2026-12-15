@@ -5,6 +5,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Added: `plan ask` stores a DECIDE's option tasks, refusing at once any task `plan add` would refuse (F802)
+- Fixed: checked by lab screenshot that a concept question card shows Open concept and Preview (T147)
 - Fixed: a tapped DECIDE answer whose stored task names no task kind is no longer taken as queued; the session hears it was NOT queued (B1159)
 - Fixed: CHANGELOG.md conflicts no longer fail merges (confirmed union merge from B1148) (T146)
 - Added: a Needs you question about a concept shows Open concept and an expandable preview of its page (F805)
