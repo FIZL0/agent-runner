@@ -603,9 +603,11 @@ class RunWatch:
     this Home, so a run that cannot come up is not started over and over; a project whose restart policy is 'no'
     (F728) is left down."""
 
-    def __init__(self, info=None, act=None, why=death_why, events=None, roots=None, log=print, now=time.time):
+    def __init__(self, info=None, act=None, why=death_why, events=None, roots=None, log=print, now=time.time,
+                 push=None):
         from agent_runner import cmds, home_boot
         self.info, self.why, self.log, self.now = info or cmds.run_info, why, log, now
+        self.push = push or push_run_died
         self.act = act or (lambda root, name: run_action(root, name))
         self.events = events or home_boot.events_file
         self.roots = roots or (lambda: (lambda reg: [(r, home_boot.policy_of(reg, r)) for r in projects(reg)])(
@@ -628,6 +630,9 @@ class RunWatch:
             r = self.act(Path(root), 'start') or {}
             self.log(f'Runner Home: {"restarted" if r.get("ok") else "could not restart"} {root}, which died '
                      f'without a stop ({why})' + ('' if r.get('ok') else f': {r.get("out", "")}'))
+            self.push(f'{Path(root).name}: the run died without a stop ({why}); '
+                      + ('Runner Home started it again' if r.get('ok') else 'Runner Home could not start it again'),
+                      Path(root))
             if r.get('ok'):
                 started.append(root)
         return started
@@ -639,6 +644,16 @@ class RunWatch:
             except Exception as e:  # the watch never takes Home down
                 self.log(f'Runner Home: run watch: {e}')
             time.sleep(every)
+
+
+def push_run_died(line: str, root: Path) -> None:
+    """B1161c: one push to the person's devices (the run's own and Home's) that a run died; nothing when none."""
+    try:
+        from agent_runner import web_push
+        from agent_runner.config import Config
+        web_push.notify(line, [Config(root).notes(web_push.FILE), config_dir() / f'home-{web_push.FILE}'])
+    except Exception as e:  # noqa: BLE001 - a push never stops the restart
+        print(f'Runner Home: could not push "{line[:80]}": {e!r}', flush=True)
 
 
 def note_run_log(root: Path, msg: str) -> None:
