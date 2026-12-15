@@ -579,6 +579,77 @@ def restart_run(root: Path, call=runner, info=None, wait: float = RESTART_WAIT) 
     return {'ok': r.returncode == 0, 'out': out[-2000:] or 'restart: done'}
 
 
+WATCH_EVERY = 20.0  # s between two looks for a run that died without a stop (B1161b)
+
+
+def death_why(since: float, call=sp.run) -> str:
+    """B1161b: why a run's process ended, as far as systemd's user journal says since `since` (epoch s): the run's
+    scope's Result (oom-kill, signal, exit-code) or an OOM kill line; '' when it says nothing (or there is no
+    journalctl)."""
+    try:
+        r = call(['journalctl', '--user', '--no-pager', '-o', 'cat', '--since', f'@{int(since) - 5}'],
+                 stdin=sp.DEVNULL, capture_output=True, text=True, timeout=10)
+        lines = (r.stdout or '').splitlines()
+    except (OSError, sp.SubprocessError):
+        return ''
+    hits = [ln.strip() for ln in lines if ln.startswith('run-') and '.scope: ' in ln  # systemd-run's scopes
+            and ('Failed with result' in ln or 'oom' in ln.lower() or 'signal' in ln.lower() or 'code=' in ln)]
+    return '; '.join(hits[-3:])[:600]
+
+
+class RunWatch:
+    """B1161b: a run Home saw up whose process is gone (its run lock free) with no `run stopped` last in its events
+    is started again, within WATCH_EVERY, with a line in its run.log saying why it went down. Only a run seen up by
+    this Home, so a run that cannot come up is not started over and over; a project whose restart policy is 'no'
+    (F728) is left down."""
+
+    def __init__(self, info=None, act=None, why=death_why, events=None, roots=None, log=print, now=time.time):
+        from agent_runner import cmds, home_boot
+        self.info, self.why, self.log, self.now = info or cmds.run_info, why, log, now
+        self.act = act or (lambda root, name: run_action(root, name))
+        self.events = events or home_boot.events_file
+        self.roots = roots or (lambda: (lambda reg: [(r, home_boot.policy_of(reg, r)) for r in projects(reg)])(
+            load_registry()))
+        self.seen: dict[str, float] = {}  # project -> when it was last seen up
+
+    def look(self) -> list:
+        from agent_runner import home_boot
+        started = []
+        for root, pol in self.roots():
+            key = str(root)
+            if (self.info(Path(root)) or {}).get('up'):
+                self.seen[key] = self.now()
+                continue
+            last = self.seen.pop(key, None)
+            if last is None or pol == 'no' or not home_boot.was_up(Path(root), self.events):
+                continue
+            why = self.why(last) or 'no exit status found in the journal'
+            note_run_log(Path(root), f'the run died without a stop ({why}); Runner Home starts it again')
+            r = self.act(Path(root), 'start') or {}
+            self.log(f'Runner Home: {"restarted" if r.get("ok") else "could not restart"} {root}, which died '
+                     f'without a stop ({why})' + ('' if r.get('ok') else f': {r.get("out", "")}'))
+            if r.get('ok'):
+                started.append(root)
+        return started
+
+    def loop(self, every: float = WATCH_EVERY) -> None:
+        while True:
+            try:
+                self.look()
+            except Exception as e:  # the watch never takes Home down
+                self.log(f'Runner Home: run watch: {e}')
+            time.sleep(every)
+
+
+def note_run_log(root: Path, msg: str) -> None:
+    try:
+        from agent_runner.config import Config
+        with open(Config(root).notes('run.log'), 'a', encoding='utf-8') as f:
+            f.write(f'=== {time.strftime("%Y-%m-%dT%H:%M:%S")} {msg}\n')
+    except (OSError, SystemExit, ValueError, KeyError, TypeError):
+        pass
+
+
 # --- the page ---------------------------------------------------------------------------------------------------
 
 def home_page() -> bytes:
@@ -1814,6 +1885,8 @@ def serve(port: int | None = None) -> int:
     threading.Thread(target=home_boot.start_on_boot, name='home-boot', daemon=True,
                      args=(reg, projects(reg), cmds.run_info, lambda root, name: run_action(root, name)),
                      kwargs={'log': lambda s: print(s, flush=True)}).start()
+    threading.Thread(target=RunWatch(log=lambda s: print(s, flush=True)).loop, name='home-run-watch',  # B1161b
+                     daemon=True).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
