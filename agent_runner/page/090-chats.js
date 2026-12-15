@@ -465,7 +465,10 @@ function feedPlace(){
   pastPlace();
 }
 /* the bars and the box away, or back. Never while the person types, or while a menu, a question or a sheet is open */
-const slimMay=()=>!QN.held.has(FD.n)&&!FD.whole&&!!FD.foot&&(pastUp()||FD.jump&&FD.far>8)&&!S.sheet&&!slashOpen()&&!kbH&&Date.now()-FD.typed>2500&&!(document.activeElement&&document.activeElement.matches('[data-in]')&&document.activeElement.value.trim());
+const slimMay=()=>!QN.held.has(FD.n)&&(FD.whole?wholeBack():!!FD.foot&&(pastUp()||FD.jump&&FD.far>8))&&!S.sheet&&!slashOpen()&&!kbH&&Date.now()-FD.typed>2500&&!(document.activeElement&&document.activeElement.matches('[data-in]')&&document.activeElement.value.trim());
+/* B1130: a whole screen (no prompt read: a session that writes, runs a command, or draws no prompt this page knows) is
+   read back when its terminal stands off its end; a fullscreen one scrolls its own history, so any scroll up counts */
+function wholeBack(){const f=feedScreen(), b=f&&f.t.buffer.active;return !!b&&(b.type!=='normal'||b.viewportY<b.baseY)}
 function feedSlim(on){if(on&&!slimMay())return;FD.run=0;if(FD.slim!==on){slimSize();FD.slim=on;feedClass();slimDraw()}}
 /* a drag or a wheel of px (down is more): the bars go or come, and what is left of it for the session to scroll */
 function feedScroll(px){

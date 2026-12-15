@@ -48,6 +48,10 @@ Part of [the style rules](../STYLE.md).
 - **The bar goes away.** Scrolling up 8px slides only the top bar off (`.away`, `barAway()`), and a notice's row moves
   up with it. It comes back on scrolling down 8px, at the end, or when a key puts focus in it. A refresh, new words,
   the keyboard and iOS's bounce never move it.
+- **Also on a whole screen.** A session whose prompt the page does not read (its whole screen shows: the agent writes,
+  runs a command, or draws a prompt the page does not know) puts the bars and box away the same way while its
+  terminal stands off its end (`wholeBack()`), and brings them back on scrolling down. The frame keeps its size: the
+  room they leave is the terminal's colour, never a resize of the session (B1130).
 - **Fixed parts stay.** The speaker, the mic (full size), the keyboard button and the status line never change on
   scroll.
 - **Reduced transparency.** Under `prefers-reduced-transparency`, where the browser reports it, the bars, buttons and
