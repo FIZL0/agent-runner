@@ -355,7 +355,10 @@ def test_no_file_decide_lines_b1157(tmp: Path) -> None:
     eq([(r['chat'], r['question'], len(r['options'])) for r in needs],
        [('c24', 'Which build for the phone?', 2), ('c24', 'Should the runner keep the old logs?', 2)], 'Needs you rows')
     eq(Q.ask(rows + [you('Beta')]), None, 'answered: gone')
-    eq(Q.ask([you('x'), say('DECIDE: Which build for the phone?')]), None, 'no bracket: none')
+    eq(Q.ask([you('x'), say('DECIDE: Which build for the phone?')]), None, 'no bracket: no card in the chat')
+    # B1157a: Needs you (bare) still gets a DECIDE line with no bracket, as a question answered in words
+    eq((Q.ask([you('x'), say('DECIDE: Which build for the phone?', uuid='u2')], bare=True) or {}).get('question'),
+       'Which build for the phone?', 'no bracket: still asks under Needs you')
     eq(Q.ask([you('x'), say('DECIDE: Go? [Yes / No]\n\nI asked that earlier.')]), None, 'quoted above other words: none')
     eq(Q.ask([you('x'), tool()]), None, 'the turn goes on: none')
 

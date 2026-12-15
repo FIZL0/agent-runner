@@ -261,7 +261,7 @@ def file_asks(rows, bare: bool = False) -> list[dict]:
                         asking = True
     if not found and said[0] and control_state(rows)['last'] != 'tool':
         # B1157: a turn that ends on DECIDE lines but wrote no option-tasks file still asks them (with options only)
-        return asks_of(*said)
+        return asks_of(*said, bare)  # B1157a: Needs you (bare) keeps one with no options too
     if not found or asking and control_state(rows)['last'] == 'tool':
         return []
     return [a for data, uuid in found.values() if (a := _file_question(data, uuid, bare))]
