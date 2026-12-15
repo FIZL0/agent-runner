@@ -28,7 +28,7 @@ def task(d, tid, files):
     git(d, 'checkout', '-q', 'main')
 
 
-def project(name: str) -> Path:
+def project(name: str, gate: bool = False) -> Path:
     top = Path(tempfile.mkdtemp())
     d = top / name
     d.mkdir()
@@ -43,7 +43,18 @@ def project(name: str) -> Path:
     (d / 'check.py').write_text('import os, sys\nif os.path.exists("RED"):\n'
                                 '    print("FAILED: daily_doubles_picks")\n    sys.exit(1)\n')
     (d / 'RED').write_text('x\n')
-    (d / 'runner.toml').write_text(
+    if gate:  # B1168: a gate that loops over suites, with no [run] failures/retest set
+        (d / 'tests').mkdir()
+        # its failure line differs run to run (a temp path, say), as real suites' do
+        (d / 'tests/test_x.py').write_text('import os, sys, tempfile\nif os.path.exists("RED"):\n'
+                                           '    print("FAIL in", tempfile.mktemp())\n    sys.exit(1)\n')
+        (d / 'tests/test_y.py').write_text('import sys\nsys.exit(0)\n')
+        (d / 'runner.toml').write_text(
+            '[run]\ntest = \'for t in tests/test_*.py; do echo "== $t"; python3 "$t" || '
+            '{ echo "FAILED or timed out: $t"; exit 1; }; done\'\nmin_free_gb = 0\nremote = false\n'
+            f'repair_merges = false\nmerge_queue = true\nhome = "{(top / "home").as_posix()}"\n', encoding='utf-8')
+    else:
+      (d / 'runner.toml').write_text(
         f'[run]\ntest = "python3 check.py"\nmin_free_gb = 0\nremote = false\nrepair_merges = false\n'
         f'failures = \'^FAILED: (\\S+)\'\nretest = "python3 check.py"\n'
         f'merge_queue = true\nhome = "{(top / "home").as_posix()}"\n', encoding='utf-8')
@@ -53,12 +64,12 @@ def project(name: str) -> Path:
     return d
 
 
-def fixer(d: Path, found: list, stop: threading.Event):
+def fixer(d: Path, found: list, stop: threading.Event, word: str = 'daily_doubles_picks'):
     """Plays the fix task landing: once a fix task is filed on main, main is made green and the fix ticked."""
     end = time.time() + 200
     while time.time() < end and not stop.is_set():
         text = git(d, 'show', 'main:plan/TODO.md')
-        if m := re.search(r'- \[ \] \*\*(B\d+)\*\* .*daily_doubles_picks', text):
+        if m := re.search(r'- \[ \] \*\*(B\d+)\*\* .*' + re.escape(word), text):
             time.sleep(1)  # the second entry meets the same failure meanwhile
             found.append(m.group(1))
             git(d, 'rm', '-q', 'RED')
@@ -117,4 +128,29 @@ def t_carry_filed():
     eq(red_queue.carry_filed('Q1', 'wip/Q1', 'main'), [], 'not twice')
 
 
-sys.exit(report([t_carry_filed, t_red_main_holds_not_parks]))
+def t_gate_names_no_retest():
+    """B1168: with [run] failures/retest unset, the suites named 'FAILED or timed out: X' are rerun alone."""
+    from unittest import mock
+    from agent_runner import loop, red_queue, runner as RR
+    red_queue.POLL = 0.5
+    d = project('redg', gate=True)
+    task(d, 'Q1', {'q1.txt': 'ok\n'})
+    task(d, 'Q2', {'q2.txt': 'ok\n'})
+    RR.init(d)
+    found, stop = [], threading.Event()
+    th = threading.Thread(target=fixer, args=(d, found, stop, 'tests/test_x.py'), daemon=True)
+    th.start()
+    run = loop.Run(mock.Mock(), 1, False, 'main', '', 30, 20, 5)
+    for t in ('Q1', 'Q2'):
+        run.merge_in(t, 0, '(unknown)')
+    for t in run.merging:
+        t.join(300)
+    stop.set()
+    eq(len(found), 1, 'one fix task filed for tests/test_x.py')
+    branches = git(d, 'branch', '--format=%(refname:short)').split()
+    check(not any(b.startswith('wip/') for b in branches), 'nothing parked', branches)
+    files = git(d, 'ls-files').split()
+    check('q1.txt' in files and 'q2.txt' in files, 'both landed once the fix was in')
+
+
+sys.exit(report([t_carry_filed, t_red_main_holds_not_parks, t_gate_names_no_retest]))
