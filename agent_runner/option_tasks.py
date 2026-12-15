@@ -127,8 +127,36 @@ def _option(opts: dict, option: str):
 
 
 def counts(question: str, root=None, item: str = '') -> dict[str, int]:
-    """{option: how many tasks it queues}, options with tasks only."""
-    return {o: len(t) for o, t in stored(question, root, item).items() if t}
+    """{option: how many tasks it queues}, options with tasks only. B1159: an option with a task `plan add` would
+    refuse (`flagged`) is left out, so its button is not offered as if it would queue."""
+    bad = flagged(question, root, item)
+    return {o: len(t) for o, t in stored(question, root, item).items() if t and o not in bad}
+
+
+def task_problem(args: list[str]) -> str:
+    """B1159: why `plan add args` would be refused for its kind ('' when the kind is fine)."""
+    if not args or not str(args[0]).strip():
+        return 'no kind of task given'
+    try:
+        from agent_runner import plan
+        why = plan.check_kind(plan.kind_letter(str(args[0])))
+    except Exception:  # noqa: BLE001 - no plan to check against: let plan add decide
+        return ''
+    return f'{args[0]!r} is not a kind of task' if why else ''
+
+
+def flagged(question: str, root=None, item: str = '') -> dict[str, str]:
+    """B1159: {option: why} for options whose stored tasks name a kind that is not a task kind."""
+    out = {}
+    for o, tasks in stored(question, root, item).items():
+        why = next((w for w in (task_problem(t) for t in tasks) if w), '')
+        if why:
+            out[o] = why
+    return out
+
+
+# B1159: why each task the last `queue` call tried was refused ('' entries never kept)
+REFUSED: list[str] = []
 
 
 def _plan_add(args: list[str]) -> str:
@@ -145,10 +173,14 @@ def _plan_add(args: list[str]) -> str:
 
 # --- F535: the answer a tap queued, told to the session on its next turn, with no turn of its own ------------------
 
-def answered_note(question: str, option: str, ids: list[str]) -> str:
+def answered_note(question: str, option: str, ids: list[str], refused: list[str] | None = None) -> str:
     q = re.sub(r'\s*\[[^\]]*\]\s*$', '', str(question or '').strip())
     # B1124: worded as context only, so the session does not take it for a new instruction
     queued = f', queued {", ".join(i for i in ids if i)}' if any(ids) else ''
+    refused = list(REFUSED if refused is None else refused)
+    if refused:  # B1159: a refused task is said, not lost without a word
+        return (f'The person tapped "{option}" for "{q}"{queued}, but {len(refused)} of its tasks were NOT queued: '
+                f'{"; ".join(refused)}. File them again with a valid plan add, or tell the person.')
     return (f'Background, no reply or action needed: the person tapped "{option}" for "{q}"{queued}. '
             'Do not act on this; wait for their next message.')
 
@@ -198,9 +230,21 @@ def queue(question: str, option: str, root=None, add=_plan_add, item: str = '') 
             return []
     if not claimed:
         return []
+    # B1159: collect each add's result; a refused task is kept in REFUSED (for `answered_note`) and left out of what
+    # is returned, so a tap that queued nothing is not taken for settled
+    REFUSED.clear()
+    done = []
     for t in tasks:
-        add(t)
-    return tasks
+        why = task_problem(t)
+        res = '' if why else add(t)
+        if why or res == '':
+            REFUSED.append(f'{" ".join(t)[:80]} ({why or "plan add refused it"})')
+        else:
+            done.append(t)
+    if not done:  # B1159: nothing queued: the question stays open, not settled by a claim
+        for p, _data in _files(question, root, item):
+            _claim(p).unlink(missing_ok=True)
+    return done
 
 
 def queued_already(question: str, root=None, item: str = '') -> bool:

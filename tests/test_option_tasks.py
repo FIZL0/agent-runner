@@ -137,4 +137,30 @@ def answered_chat_card_b1098() -> None:
 
 
 answered_chat_card_b1098()
+
+
+def refused_kind_b1159() -> None:
+    print('B1159: an option whose task names no kind of task')
+    r = Path(tempfile.mkdtemp())
+    qq = 'Should the demo app drop its old login page?'
+    O.store(qq, {'Yes': [['fix', 'drop it', '--files', 'a.py'], ['F', 'new login']], 'No': [['F', 'keep it']]}, 'login', r)
+    check('Yes' in O.flagged(qq, r) and 'Yes' not in O.counts(qq, r), 'the option with kind fix is flagged, no button count')
+    check(O.counts(qq, r) == {'No': 1}, 'a valid option still counts')
+    got = []
+    done = O.queue(qq, 'Yes', r, lambda t: got.append(t) or 'F1')
+    check(got == [['F', 'new login']] and done == [['F', 'new login']], 'only the valid task is added and returned')
+    note = O.answered_note(qq, 'Yes', ['F1'])
+    check('NOT queued' in note and 'fix' in note, f'the note names the refusal: {note}')
+    r2 = Path(tempfile.mkdtemp())
+    O.store(qq, {'Yes': [['fix', 'drop it']]}, 'login', r2)
+    check(O.queue(qq, 'Yes', r2, got.append) == [] and not O.queued_already(qq, r2), 'all refused: not settled')
+    r3 = Path(tempfile.mkdtemp())
+    O.store(qq, {'No': [['F', 'keep it']]}, 'login', r3)
+    got3 = []
+    check(len(O.queue(qq, 'No', r3, got3.append)) == 1 and O.queue(qq, 'No', r3, got3.append) == [] and len(got3) == 1,
+          'a valid kind still queues once')
+    check('NOT queued' not in O.answered_note(qq, 'No', ['F2']), 'a clean queue says no refusal')
+
+
+refused_kind_b1159()
 raise SystemExit(1 if FAILED else 0)
