@@ -259,6 +259,35 @@ def test_critical_first(tmp: Path):
     eq(S.choose(S.held({1: b1}, 'main'), set(), 'main')[0], 'N1', 'and N1 the one after (N2 waits for B1)')
 
 
+def test_red_fix_first(tmp: Path):
+    print('B1169: a fix for a red main starts at once beside a finished task waiting to merge on the same files')
+    repo = tmp / 'redfix'
+    repo.mkdir()
+    git(repo, 'init', '-q', '-b', 'main')
+    (repo / 'plan').mkdir()
+    todo = ('# TODO\n\n### Next\n\n'
+            '- [ ] **B1166** (follow-up, critical) main fails the gate on its own | files: a.py\n'
+            '- [ ] **B1164** blocker | files: a.py\n'
+            '- [ ] **B9** plain critical (follow-up, critical) | files: a.py\n')
+    (repo / 'plan/TODO.md').write_text(todo, encoding='utf-8')
+    (repo / 'plan/DONE.md').write_text('# DONE\n', encoding='utf-8')
+    (repo / 'runner.toml').write_text('[run]\ntest = "true"\nmin_free_gb = 0\nremote = false\n', encoding='utf-8')
+    (repo / '.gitignore').write_text('.runner/\n', encoding='utf-8')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '-qm', 'start')
+    RS.init(repo)
+    b4 = ('B1164', 'Next', {'a.py'}, set())
+    eq(S.choose(S.held({1: b4}, 'main'), set(), 'main'), None, 'B1164 still running: the fix waits for its files')
+    git(repo, 'checkout', '-q', '-b', 'task/B1164')  # finished: in the merge queue (or its repair)
+    (repo / 'a.py').write_text('# a\n', encoding='utf-8')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '-qm', 'B1164: a')
+    git(repo, 'checkout', '-q', 'main')
+    h = S.held({}, 'main')
+    eq(S.choose(h, set(), 'main')[0], 'B1166', 'the red-main fix starts at once, not after B1164\'s merge')
+    eq(S.holds(next(t for t in h.todo if t[0] == 'B9'), set(), h)[0], 'clash', 'a plain critical task still waits')
+
+
 def test_alone_turn(tmp: Path):
     print('F208: a critical (alone) task gets its turn: only critical tasks start until the running ones have ended')
     repo = tmp / 'turn'
@@ -613,7 +642,7 @@ def main() -> int:
         repo = make_repo(Path(tmp))
         return report([lambda: test_explain(repo), lambda: test_parked(repo),
                        lambda: test_release_taken(Path(tmp)), lambda: test_release_beside(Path(tmp)),
-                       lambda: test_alone(Path(tmp)), lambda: test_critical_first(Path(tmp)),
+                       lambda: test_alone(Path(tmp)), lambda: test_critical_first(Path(tmp)), lambda: test_red_fix_first(Path(tmp)),
                        lambda: test_alone_turn(Path(tmp)),
                        lambda: test_split_parent_first(Path(tmp)),
                        lambda: test_split_hold(Path(tmp)), lambda: test_split_side_by_side(Path(tmp)),
