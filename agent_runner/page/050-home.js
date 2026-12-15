@@ -94,7 +94,7 @@ function allSide(){
 }
 /* a project with no run up: its name and state, the way up, and nothing of a run */
 function offSide(){const p=projectOf(HKEY);
-  return `${allRow()}<div class="nav"><button class="ni on" data-view="home">${I.home}${p?esc(projectState(p)).replace(/^./,c=>c.toUpperCase()):'Project'}</button></div>${walkRow()}${meRow(H.machine,'Runner Home')}`}
+  return `${allRow()}<div class="nav"><button class="ni on" data-view="home">${I.home}${p?esc(projectState(p)).replace(/^./,c=>c.toUpperCase()):'Project'}</button></div>${meRow(H.machine,'Runner Home')}`}
 const projectOf=key=>projectsNow().find(p=>p.key===key);
 /* up to the list, with Back to come down again (the drawer stays open), and down to the open project where it was left */
 function goUp(stay,keys){

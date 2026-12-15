@@ -23,7 +23,6 @@ function walkNow(){
   return st.off||atAll()&&st.at!=='own'?null:walkStep(st.at,walkCtx());
 }
 const walkThere=s=>!s.view||HOME_PAGE||S.view===s.view||!!PL.on&&PLAY_STEPS.includes(s.id);
-const walkRow=()=>walkIn()?`<div class="nav"><button class="ni" data-walk="again">${I.ask}Walkthrough</button></div>`:'';
 function walkDraw(){
   const el=$('walk'), s=walkNow(), had=keysIn(el), p=playNow();el.hidden=!s&&!p;
   if(p&&p.over&&PL.timer){clearInterval(PL.timer);PL.timer=0;playDone()}
@@ -71,8 +70,7 @@ document.addEventListener('click',e=>{
   const x=e.target.closest('[data-walk]');if(!x)return;
   const how=x.dataset.walk;
   if(how!=='show')walkSet(walkMove(walkState(),how));
-  if(how==='skip'||how==='done'){render(true);toast('The walkthrough stays in the menu');return}
-  if(how==='again'&&(atAll()||S.thread||S.view==='talk')){goView('home')}
+  if(how==='skip'||how==='done'){render(true);return}
   walkShow(!e.detail);
 });
 addEventListener('storage',e=>{if(e.key&&e.key===walkKey(WK.key)){WK.key=null;render(true)}});

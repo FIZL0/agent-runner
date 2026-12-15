@@ -6,7 +6,6 @@
 .tab .n{position:absolute;top:0;left:calc(50% + 6px);font-size:var(--fs-xs);background:var(--accent);color:var(--onaccent);border-radius:var(--r-full);padding:0 6px}
 .tabmic{justify-self:center;width:52px;height:52px;border-radius:50%;background:var(--accent);color:var(--onaccent);place-items:center;margin-top:-14px;box-shadow:0 2px 10px var(--shadow)}
 .tabmic svg{width:24px;height:24px}
-.navfoot{margin-top:var(--s1)}
 /* F669: Concepts has no row in the sidebar (its concepts are in Needs you); Lazyrunner keeps it for its [6] key */
 :root:not(.lazy) .sidein .ni[data-view="concepts"]{display:none}
 @container (min-width:760px){.tabbar{display:none}}

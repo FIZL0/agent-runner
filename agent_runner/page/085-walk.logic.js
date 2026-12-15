@@ -26,7 +26,7 @@ function walkParse(text){
 function walkMove(st,press){
   const i=WALK.indexOf(st.at);
   return press==='next'?{...st,at:WALK[Math.min(i+1,WALK.length-1)]}:press==='back'?{...st,at:WALK[Math.max(i-1,0)]}
-    :press==='skip'?{...st,off:true}:press==='done'?{at:WALK[0],off:true}:press==='again'?{...st,off:false}:st;
+    :press==='skip'?{...st,off:true}:press==='done'?{at:WALK[0],off:true}:st;
 }
 /* the card: Skip (Done on the last one) is always there, and so is Back. there: the page shows the step's view */
 function walkHTML(s,x,there){
