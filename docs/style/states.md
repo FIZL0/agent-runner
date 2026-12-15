@@ -18,3 +18,6 @@ Every list and view has all four, drawn the same way:
   never Loading or ended while its session comes up (F196).
 - **Failed:** what did not happen and why, in `--bad`, with Retry or the way out. Nothing the person wrote is lost.
 
+- **Repeated failures:** a thing that failed several times lists one short line per attempt (its cause, what the
+  repair did) under a count of the causes (`4 conflicts, 2 test failures`); full paths sit behind a Details fold, never cut
+  mid-word in the line (F806). Items folded into a card read as body text under their own heading, 2 lines with Show more.
