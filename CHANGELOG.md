@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the Try these by hand list is triaged down to 10 checks (T149)
 - Changed: Tools and Settings join the sidebar's top rows; the Walkthrough row is gone (F803a)
 - Fixed: checked by screenshot that a real parked merge's Needs you popup lists its attempts readably (F806's skipped check) (T148)
 - Changed: the Plan queue's Wait for… shows on held and queued releases and on tasks already waiting on others (F808)
