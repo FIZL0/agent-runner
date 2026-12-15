@@ -48,6 +48,7 @@ function takeSnap(s){
   if(!s||s.error){if(s&&s.error)toast(s.error,true);return}
   if(s.version)RUN_VERSION=s.version;
   if(typeof labShown==='function'&&typeof labKept==='function')s=labShown(s,labKept());  // the lab's own settings
+  if(typeof labReviewShown==='function'&&typeof labReviewKept==='function')s=labReviewShown(s,labReviewKept());  // and its changes to review
   const booted=!!s.boot&&s.boot!==S.snap.boot;
   if(s.queue){const said=addedWaits(S.queued,s);S.queued=[...new Set([...(S.queued||[]),...s.queue.map(q=>q.id)])];if(said)toast(said)}  // F402c1
   S.snap={...S.snap,...s};S.snapRaw={...S.snap};S.snapAt=Date.now();  // F508: as the run sent it, for a refused act's change to go back
