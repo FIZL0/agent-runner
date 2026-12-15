@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""B1144: the whole path as the person took it: the run page through Runner Home (argv: https base, Home token,
+"""B1144: the whole path as the person took it: the run page (argv: https base, Home token,
 project key) in a headless chromium, Tools > terminal > Project clicked, then the frame's xterm read for a shell.
 --width 390 for a phone's width. The terminal is ended at the end."""
 import base64

@@ -19,6 +19,7 @@ from __future__ import annotations
 import os
 import secrets
 import signal
+import sys
 import threading
 import time
 from pathlib import Path
@@ -395,6 +396,8 @@ def sweep(now: float | None = None) -> list[str]:
         gone = [_terms.pop(i) for i in out]
         for i, t in zip(out, gone):
             _note_gone(i, _swept_why(t, now))
+    for i in out:  # B1144: in the runner's log too, so the reason outlives the short list above
+        print(f'tools terminal {i} ended: {_gone.get(i, "")}', file=sys.stderr, flush=True)
     for t in gone:
         t.close()
     return out
@@ -433,7 +436,8 @@ def _sweeping() -> None:
 def _get(a: dict) -> Term:
     t = _terms.get(a.get('id') if isinstance(a.get('id'), str) else '')
     if not t:
-        why = _gone.get(a.get('id')) if isinstance(a.get('id'), str) else ''
+        with _lock:
+            why = _gone.get(a.get('id')) if isinstance(a.get('id'), str) else ''
         raise Refused(f'that terminal has ended: {why}' if why else 'that terminal has ended')
     return t
 
