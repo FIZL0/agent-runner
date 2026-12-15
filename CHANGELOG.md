@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: plan concept --lab files a concept page as a lab concept, its card opening the lab chat (F812)
 - Fixed: the Tools page's status line under a tool's name wraps, so nothing overflows at 390px (B1166)
 - Added: the run page's lab (/lab) for every project with a lab adapter or a concept page, started through agent-lab (F811)
 - Added: the lab's Tools page shows example tools and answers their presses (F804a1)
