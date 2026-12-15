@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: from an https run page, a tool's :PORT page (agent-lab's Lab) opens through the run page's own address (B1164)
 - Added: plan concept --lab files a concept page as a lab concept, its card opening the lab chat (F812)
 - Fixed: a parked merge's reason names the failing suite and its first FAIL line, not the gate's last output line (B1171)
 - Fixed: a merge repair session that says the failure is main's own now holds the task for the critical fix instead of parking it (B1170)
