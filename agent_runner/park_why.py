@@ -46,7 +46,7 @@ def attempts(ask: str, full: dict[str, str] | None = None) -> list[dict]:
         kind, cause = cause_of(whole or text)
         repair = repair_of(whole or text)
         paths = [p.rstrip('.') for p in PATH.findall(whole)] if whole else []
-        line = f'Attempt {i + 1} ({m[1]}): {cause}' + (f'; {repair}' if repair else '')
+        line = f'Attempt {i + 1}: {cause}' + (f'; {repair}' if repair else '')
         out.append({'wip': m[1], 'kind': kind, 'cause': cause, 'repair': repair, 'line': line, 'paths': paths})
     return out
 
@@ -62,6 +62,12 @@ def counted(rows: list[dict]) -> str:
 def without_why(ask: str) -> str:
     """The parked merge's ask without its 'Why: ...' run (the attempts list says it)."""
     return WHY.sub('', ask, count=1) if PARKED.search(ask or '') else ask
+
+
+def card_line(ask: str) -> str:
+    """The card's words for a parked merge: the ask without its Why run, then the causes counted (`counted`)."""
+    rows = attempts(ask)
+    return f'{without_why(ask).rstrip()} Why: {counted(rows)}.' if rows else ask
 
 
 def ledger_reasons(tid: str, ledger: str) -> dict[str, str]:

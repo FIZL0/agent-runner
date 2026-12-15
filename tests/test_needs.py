@@ -29,8 +29,10 @@ def test_attempts() -> None:
     rows = PW.attempts(ASK, PW.ledger_reasons('F767g', LEDGER))
     eq(len(rows), 6, 'six attempts, six lines')
     eq([r['kind'] for r in rows], ['conflict', 'test', 'conflict', 'test', 'conflict', 'conflict'], 'each cause')
-    eq(rows[1]['line'], 'Attempt 2 (wip/F767g-2): tests/test_control.py failed; no repair: the repair session committed nothing',
+    eq(rows[1]['line'], 'Attempt 2: tests/test_control.py failed; no repair: the repair session committed nothing',
        'one short line: attempt, cause, repair')
+    eq(PW.card_line(ASK).split(' Why: ')[1], '4 conflicts, 2 test failures.', 'the card says the causes counted')
+    check('/home' not in PW.card_line(ASK), 'no cut path on the card')
     check(not any('/home' in r['line'] for r in rows), 'no path in a line')
     eq(rows[0]['paths'], ['/home/rycs/repos/agent-runner/.runner/repair-0.log'], 'the whole path, from the ledger')
     eq(PW.counted(rows), '4 conflicts, 2 test failures', 'repeated causes counted')

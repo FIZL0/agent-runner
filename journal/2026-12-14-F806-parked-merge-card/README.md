@@ -12,7 +12,10 @@
 - Mistake: my first edit of need_detail.py hit the main checkout by a wrong `cd`; I moved the diff into the
   worktree and restored that one file in main (it had no other changes).
 
+- Review follow-ups: the card face (`ui_model_queue`: the row's `ask`) now reads the ask without the Why run plus
+  the count; lines drop the wip branch (it moved into Details, which every attempt now has); Show more only for a
+  note over 140 characters.
+
 **Not verified**
 - No screenshot of the popup with a real parked item: no parked merge exists in the demo; the markup is checked by
   the node test only.
-- The card face (the row's one-line `ask`) still comes from the plan line; only the popup/sheet's detail is reworked.
