@@ -1037,7 +1037,11 @@ class HiddenMux:
         # F106b: a headless session gets its brief (or resume message) as the first stream-json message
         stream = {'stream': True, 'brief': prompt, 'sid': sid, 'events': str(stream_file(sid))} \
             if stream_engine() and backend_for(model) is not HARNESS else {}
-        job.write_text(json.dumps({'argv': agent_argv(prompt, sid, model, idle, f'slot{n}', resume, cwd=cwd), 'cwd': str(cwd),
+        argv = agent_argv(prompt, sid, model, idle, f'slot{n}', resume, cwd=cwd)
+        if not plat.WINDOWS and isinstance(n, int):
+            from agent_runner import slot_oom
+            argv = slot_oom.scoped(n, argv)  # F810: its own memory cap, so a hog is killed alone
+        job.write_text(json.dumps({'argv': argv, 'cwd': str(cwd),
                                    'env': envd, 'marker': str(marker), 'log': str(logfile), **stream}), encoding='utf-8')
         shim = [*runner_cmd(), 'run', '--slot-shim', str(job)]
         if plat.WINDOWS and (stream or not plat.has_conpty()):
