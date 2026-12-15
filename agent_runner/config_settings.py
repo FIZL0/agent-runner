@@ -32,7 +32,7 @@ SETTING_ALSO: dict[tuple[str, str], tuple[str, ...]] = {
     ('run', 'issues_watch'): ('list',), ('run', 'issues_trust'): ('list',), ('run', 'auto_release'): ('table',), ('run', 'auto_audit'): ('table',), ('run', 'audit_tokens'): ('float',), ('run', 'proc_max_gb'): ('number',), ('run', 'main_clean'): ('off',),
     ('git', 'push'): ('off',), ('ui', 'chat_quiet'): ('off',), ('run', 'needs_digest'): ('off',),
     ('models', 'docs'): ('off',), ('run', 'task_tokens'): ('float',), ('run', 'task_usd'): ('float',),
-    ('run', 'weekly_max'): ('float',), ('run', 'session_max'): ('float',),
+    ('run', 'weekly_max'): ('float',), ('run', 'session_max'): ('float',), ('run', 'slot_memory_share'): ('float',),
 }
 SETTING_DURATIONS = {('run', 'control_idle'), ('ui', 'chat_quiet')}
 # F202a: what a run that is up cannot change: the run page's server, and where its files, plan and worktrees are and
