@@ -276,7 +276,7 @@ def land(tid: str, branch: str, merged: str) -> str | None:
             files = sorted(mine & set(git('diff', '--name-only', 'HEAD', ref).stdout.split())) or sorted(mine)
             more = f' and {len(files) - 6} more' if len(files) > 6 else ''
             said = True
-            EH.notify_once(files, f'{ROOT.name}: uncommitted edits hold the merges',
+            EH.notify_once(files, f'{tid} cannot land: uncommitted edits in {ROOT.name}',
                   f'{tid} is tested and waits to land on {branch}, but the main checkout ({ROOT}) has uncommitted '
                   f'edits to {", ".join(files[:6])}{more}, which the merge changes. Commit them, or move them to a '
                   f'branch, and it lands within a minute. {here_hint()}' + RF.named(at, ref, files, pre))
