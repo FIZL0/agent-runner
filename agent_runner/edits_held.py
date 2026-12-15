@@ -29,7 +29,7 @@ def held(tid: str, why: str, since: float, now: float | None = None, c=None) -> 
         'where': 'the main checkout of the project',
         'steps': ['Commit your edits there, or move them to a branch of their own'],
         'expect': [f'{tid} merges within a minute'],
-        'held_by_edits': why}, ensure_ascii=False), encoding='utf-8')
+        'held_by_edits': why, 'edited': sorted(S.edited())}, ensure_ascii=False), encoding='utf-8')
     os.replace(tmp, f)
     S.alarm(f'{tid} needs you: still not merging after 30 min', f'{why}. Commit those edits, or move them aside.')
     return True
@@ -63,6 +63,7 @@ def cards(c=None) -> list[dict]:
     from agent_runner import asks
     d = asks.ask_file('x', c).parent
     out = []
+    by_edits: dict[str, dict] = {}  # B1162: one item for every merge held by the same edits
     for f in sorted(d.glob('*.json')) if d.is_dir() else []:
         try:
             a = json.loads(f.read_text(encoding='utf-8'))
@@ -70,11 +71,22 @@ def cards(c=None) -> list[dict]:
             continue
         if not isinstance(a, dict) or 'held_by_edits' not in a:
             continue
+        key = '\n'.join(a.get('edited') or []) or f.stem
+        if key in by_edits:
+            row = by_edits[key]
+            row['held'].append(f.stem)
+            row['title'] = f'{", ".join(row["held"])} held by edits'
+            row['what'] = row['ask'] = row['ask_short'] = (
+                f'Commit or move aside your unsaved edits in the main checkout: {len(row["held"])} tested tasks '
+                f'cannot merge ({", ".join(row["held"])})')
+            row['detail']['title'] = row['title']
+            continue
         s = a.get('summary', '')
         title = f'{f.stem} held by edits'
         out.append({'label': 'BLOCKED', 'id': f.stem, 'concept': '', 'title': title, 'what': s,
                     'url': '', 'ask': s, 'ask_short': s, 'age': '', 'detail': _detail(f.stem, s, title, c),
-                    'edits_held': True, 'options': [], 'answers': []})
+                    'edits_held': True, 'options': [], 'answers': [], 'held': [f.stem]})
+        by_edits[key] = out[-1]
     return out
 
 
@@ -106,3 +118,36 @@ def notify_once(files, title: str, body: str) -> bool:
 def stall_over() -> None:
     """The main checkout is clear again: the next stall notifies anew."""
     _STALL.clear()
+
+
+# --- B1162: plan lines the runner itself wrote never hold a merge -------------------------------------------------
+
+import re as _re
+
+_MARK = _re.compile(r'^\s*- \[[ xX]\] \*\*[A-Z]+\d+[a-z]*\*\*')  # a task line: added, ticked or blocked
+
+
+def runner_lines_only(diff: str) -> bool:
+    """B1162: every changed line of this unified diff (of the plan's files) is a task line (the runner's add, tick or
+    BLOCKED mark) or blank; a person's prose, headings or notes make it False."""
+    seen = False
+    for ln in diff.splitlines():
+        if ln.startswith(('+++', '---')) or not ln[:1] in ('+', '-'):
+            continue
+        body = ln[1:]
+        if body.strip() and not _MARK.match(body):
+            return False
+        seen = True
+    return seen
+
+
+def commit_runner_lines(git, c=None) -> bool:
+    """B1162: the main checkout's only edits are the plan's own files and only task lines in them: commit them as
+    the runner (no merge waits on them, no Needs you item). True when committed."""
+    files = sorted(set(git('diff', '--name-only', 'HEAD').stdout.split()))
+    if not files or not plan_only(files, c) or git('ls-files', '--others', '--exclude-standard').stdout.strip():
+        return False
+    if not runner_lines_only(git('diff', 'HEAD', '--', *files).stdout):
+        return False
+    return not git('commit', '-qm', 'plan: commit the runner\'s own plan marks left in the main checkout',
+                   '--', *files).returncode

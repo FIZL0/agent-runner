@@ -1003,6 +1003,9 @@ def blocked_by_edits(tid: str, branch: str) -> bool:
                   f'they ({ROOT}) block the merge, whatever files they are; commit them or unstage them')
         return True
     STAGED_SAID.discard(tid)
+    from agent_runner import edits_held
+    if edits_held.commit_runner_lines(git, C):  # B1162: the runner's own plan marks never hold a merge
+        log(f'{tid}: committed the runner\'s own plan marks left in the main checkout')
     return bool(edited() & set(git('diff', '--name-only', f'{branch}...task/{tid}').stdout.split()))
 
 
