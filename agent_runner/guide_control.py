@@ -30,8 +30,9 @@ happens, clear without the chat, never a bare task id (say what it is, the id in
 instead of holding it up? [Yes (recommended) / No]`, any link after the bracket: about a page, always its link.
 One DECIDE per question (two choices crossed in one bracket are two): several questions may end one answer,
 one DECIDE line each, each filed under Needs you and answered on its own.
-Only a file asks (a DECIDE line alone shows nothing): for each question write one under
-`.runner/option-tasks/` of the main checkout, `{{"question": <the question>, "options": {{<option>: [[<plan add arguments>], …]}}}}`. """ + GLOSSARY + """
+Only a stored question asks (a DECIDE line alone shows nothing): store each with the runner's `plan ask "<the question>"
+--option "<name>" <plan add args>` (repeat per task; `--project DIR`; KIND: B bug, F feature, T tests, D docs,
+R research, C cleanup, K concept) into `.runner/option-tasks/` of the main checkout; refused: fix, run again. """ + GLOSSARY + """
 
 **Guide pages.** `{cmd}` is the runner: a bare runner command below (`plan …`, `status`, `guide …`) means
 `{cmd} <that command>`. The longer

@@ -464,3 +464,123 @@ def settle_now() -> list[str]:
         return []
     finally:
         state.MERGE.release()
+
+
+# --- F802: `plan ask`: a DECIDE's option tasks checked as `plan add` would check them, then stored -----------------
+
+ASK_USAGE = ('plan ask "QUESTION [A / B]" --option NAME KIND "text" --files a,b [--after ID] [--force] '
+             '[--option NAME KIND …] [--project DIR] [--item ID]\n'
+             '(--option again with the same NAME adds a second task to that option)')
+
+
+def add_problem(args: list[str]) -> str:
+    """Why `plan add args` would refuse this task in the plan of the folder this runs for ('' when it would add)."""
+    from agent_runner import plan
+    if not args or not str(args[0]).strip():
+        return 'no kind of task given'
+    kind = plan.kind_letter(str(args[0]))
+    if why := plan.check_kind(kind):
+        return why.removeprefix(f'{plan.PROG}: ')
+    if kind == plan.RELEASE:
+        return 'a release is not an option task; file it with `plan add V` once the answer comes'
+    try:
+        text, _where, keyed, _pri, force = plan.add_args(list(args[1:]))
+    except SystemExit as e:
+        return str(e).removeprefix(f'{plan.PROG}: ')
+    if not text.strip():
+        return 'no text: give the task its text after the kind'
+    line = text + keyed
+    if why := plan._needs_wrong(line):
+        return f'not added: {why}'
+    f = plan.fields(line)
+    if not {'files', 'test'} & set(f):
+        return 'no `--files a,dir/**` (or `--test name`): name the files the task will change'
+    todo, done = plan.ensure()
+    known = {tid for p in (todo, done) for _, _, tid, _, _ in plan.iter_tasks(plan.lines(p))}
+    for a in f.get('after', []):
+        if a not in (plan.ALL, plan.LAST) and re.fullmatch(r'[A-Z]+\d+\w*', a) and a not in known:
+            return f'--after {a}: no task {a} in this plan'
+    if twin := plan.same_task(line, todo, done):
+        return f'{twin} is this task, word for word, and not done: `plan note {twin} TEXT` instead of a new task'
+    fam = kind if re.search(r'\d', kind) else None
+    same = [s for s in plan.similar(line, todo) if not (fam and s.split(':')[0].startswith(fam))]
+    if same and not force:
+        return ('already open, and may be the same work:\n  ' + '\n  '.join(same)
+                + '\nlet the option `plan note` that task instead, or add --force to this task if it is different work')
+    return ''
+
+
+def _ask_args(argv: list[str]):
+    """(question, {option: [task args, …]}, project, item, name) from `plan ask`'s words; SystemExit with why."""
+    question, project, item, name = '', '', '', ''
+    options: dict[str, list[list[str]]] = {}
+    cur: list[str] | None = None
+    k = 0
+    while k < len(argv):
+        w = argv[k]
+        if w in ('--project', '--item', '--name', '--option'):  # none is a `plan add` flag: taken anywhere
+            if k + 1 >= len(argv):
+                raise SystemExit(f'{w} needs a value')
+            v = argv[k + 1]
+            if w == '--option':
+                cur = []
+                options.setdefault(v.strip(), []).append(cur)
+            elif w == '--project':
+                project = v
+            elif w == '--item':
+                item = v
+            else:
+                name = v
+            k += 2
+            continue
+        if cur is not None:
+            cur.append(w)
+        elif not question:
+            question = w
+        else:
+            raise SystemExit(f'stray argument {w!r} before the first --option')
+        k += 1
+    if not question.strip():
+        raise SystemExit('no question given')
+    if not options:
+        raise SystemExit('no --option given: each option that queues work names its tasks')
+    if empty := [o for o, ts in options.items() if not o or any(not t for t in ts)]:
+        raise SystemExit(f'--option {empty[0]!r} has no task after it (an option with no task needs no --option)')
+    return question, options, project, item, name
+
+
+def ask_command(argv: list[str]) -> int:
+    """F802: `plan ask`: check every option task as `plan add` would; refuse at once, storing nothing, when one would
+    be refused; else store them (`store`) so a tap on the option queues them."""
+    import os
+    import sys
+    try:
+        question, options, project, item, name = _ask_args(argv)
+    except SystemExit as e:
+        print(f'plan ask: {e}\n{ASK_USAGE}', file=sys.stderr)
+        return 2
+    old = os.environ.get('AGENT_RUNNER_REPO')
+    if project:
+        if not Path(project).expanduser().is_dir():
+            print(f'plan ask: --project {project}: no such folder', file=sys.stderr)
+            return 2
+        os.environ['AGENT_RUNNER_REPO'] = str(Path(project).expanduser().resolve())
+    try:
+        bad = [f'option {o!r}, task {" ".join(t)[:70]!r}: {why}'
+               for o, ts in options.items() for t in ts if (why := add_problem(t))]
+        if bad:
+            print('plan ask: nothing stored; fix these and ask again:\n' + '\n'.join(bad), file=sys.stderr)
+            return 3
+        from agent_runner import plan
+        tasks = {o: [[plan.kind_letter(t[0]), *t[1:]] for t in ts] for o, ts in options.items()}
+        from agent_runner.config import cfg
+        p = store(question, tasks, name or _key(question)[:60] or 'question', cfg().notes(DIR, 'x').parent, item)
+    finally:
+        if project:
+            if old is None:
+                os.environ.pop('AGENT_RUNNER_REPO', None)
+            else:
+                os.environ['AGENT_RUNNER_REPO'] = old
+    n = sum(len(ts) for ts in tasks.values())
+    print(f'stored {n} option task{"s" * (n != 1)} for {len(tasks)} option{"s" * (len(tasks) != 1)}: {p}')
+    return 0

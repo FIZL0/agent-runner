@@ -163,4 +163,54 @@ def refused_kind_b1159() -> None:
 
 
 refused_kind_b1159()
+
+
+def plan_ask_f802():
+    print('F802: plan ask checks each option task as plan add would, then stores it')
+    import os
+    from _check import git, run
+    proj = Path(tempfile.mkdtemp())
+    git(proj, 'init', '-q')
+    env = {**os.environ, 'AGENT_RUNNER_REPO': str(proj)}
+    env.pop('AGENT_RUNNER', None)
+    for text, files in (("the radar's map names go inside the minimap", 'src/hud.rs'),
+                        ('world tiles pop in at once; stream them nearest first', 'src/tiles.rs,src/main.rs'),
+                        ('the menu sound plays when a slider moves', 'src/menu.rs,src/main.rs')):
+        r = run(proj, 'plan', 'add', 'B', text, '--files', files, env=env)
+        check(r.returncode == 0, f'a task to clash with: {r.stderr}')
+    qq = 'Should the radar show map names? [Yes (recommended) / No]'
+    store_dir = proj / '.runner' / DIR_NAME
+    r = run(proj, 'plan', 'ask', qq, '--option', 'Yes', 'fix', 'show names', '--files', 'a.py', env=env)
+    check(r.returncode != 0 and "'FIX' is not a kind" in r.stderr.replace("'fix'", "'FIX'") and 'B  ' in r.stderr,
+          f'an unknown kind is refused with the kinds listed: {r.stderr}')
+    check(not store_dir.exists() or not list(store_dir.glob('*.json')), 'nothing stored')
+    dup = ['B', "show the map names inside the radar's minimap", '--files', 'src/hud.rs']
+    r = run(proj, 'plan', 'ask', qq, '--option', 'Yes', *dup, env=env)
+    check(r.returncode == 3 and 'B1' in r.stderr and '--force' in r.stderr, f'a near-duplicate is refused: {r.stderr}')
+    r = run(proj, 'plan', 'ask', qq, '--option', 'Yes', 'F', 'radar names', '--files', 'a.py', '--after', 'Z9', env=env)
+    check(r.returncode == 3 and 'Z9' in r.stderr, f'an unknown --after id is refused: {r.stderr}')
+    r = run(proj, 'plan', 'ask', qq, '--option', 'Yes', 'F', 'radar names', env=env)
+    check(r.returncode == 3 and 'files' in r.stderr, 'a task without files is refused')
+    r = run(proj, 'plan', 'ask', qq, '--option', 'Yes', *dup, '--force', '--option', 'Yes', 'feature',
+            'a toggle for the radar names', '--files', 'src/menu.rs', '--after', 'B1', env=env)
+    check(r.returncode == 0 and 'stored 2' in r.stdout, f'a valid ask stores: {r.stdout}{r.stderr}')
+    check(O.counts(qq, store_dir) == {'Yes': 2}, 'found by the question as shown')
+    check(O.stored(qq, store_dir)['Yes'][1][0] == 'F', 'the kind word stored as its letter')
+    os.environ['AGENT_RUNNER_REPO'] = str(proj)
+    os.environ.pop('AGENT_RUNNER', None)
+    try:
+        done = O.queue(qq, 'Yes', store_dir)
+    finally:
+        os.environ.pop('AGENT_RUNNER_REPO', None)
+    todo = (proj / 'plan' / 'TODO.md').read_text()
+    check(len(done) == 2 and 'a toggle for the radar names' in todo, f'a tap queues them: {done} {O.REFUSED}')
+    other = Path(tempfile.mkdtemp())
+    git(other, 'init', '-q')
+    r = run(other, 'plan', 'ask', 'Keep it?', '--option', 'Yes', 'C', 'tidy the radar', '--files', 'b.py',
+            '--project', str(proj), env={k: v for k, v in env.items() if k != 'AGENT_RUNNER_REPO'})
+    check(r.returncode == 0 and O.counts('Keep it?', store_dir) == {'Yes': 1}, f'--project stores there: {r.stderr}')
+
+
+DIR_NAME = O.DIR
+plan_ask_f802()
 raise SystemExit(1 if FAILED else 0)
