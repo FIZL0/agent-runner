@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the runner's own task marks left uncommitted in the main checkout no longer hold merges; edits that do hold show as one Needs you item (B1162)
 - Added: plan concept --lab files a concept page as a lab concept, its card opening the lab chat (F812)
 - Fixed: a parked merge's reason names the failing suite and its first FAIL line, not the gate's last output line (B1171)
 - Fixed: a merge repair session that says the failure is main's own now holds the task for the critical fix instead of parking it (B1170)
