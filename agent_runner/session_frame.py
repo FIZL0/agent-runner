@@ -337,3 +337,52 @@ def tunnel(handler, port: int, target: str, who: str = 'the session') -> None:
         except OSError:
             pass
         pump.join(timeout=5)
+
+
+# B1167: a session's ttyd outlives the run page that started it (its own session group), so a restarted page started a
+# second one for the same chat and the first ran on, an orphan, for days. Each started ttyd is kept in a file of its
+# own (per address and session); the next start for the same one ends the one kept there, when it is still that ttyd.
+
+def ttyd_kept_file(base: str, name: str, home: Path | None = None) -> Path:
+    """Where the pid of the ttyd serving session `name` under address `base` (/t/TOKEN/NAME) is kept."""
+    import os
+    import tempfile
+    d = home or Path(tempfile.gettempdir()) / f'agent-runner-ttyd-{getattr(os, "getuid", lambda: 0)()}'
+    return d / (hashlib.sha256(f'{base}\0{name}'.encode()).hexdigest()[:24] + '.pid')
+
+
+def _cmdline(pid: int) -> str:
+    try:
+        return Path(f'/proc/{pid}/cmdline').read_bytes().replace(b'\0', b' ').decode(errors='replace')
+    except OSError:
+        return ''
+
+
+def end_kept_ttyd(base: str, name: str, home: Path | None = None) -> int:
+    """End the ttyd kept for (`base`, `name`) when it still runs and is that ttyd (its command line names `base`, so
+    a reused pid is left alone); the pid ended, or 0."""
+    import os
+    import signal
+    f = ttyd_kept_file(base, name, home)
+    try:
+        pid = int(f.read_text().strip())
+    except (OSError, ValueError):
+        return 0
+    f.unlink(missing_ok=True)
+    if pid <= 0 or pid == os.getpid() or f' {base} ' not in f' {_cmdline(pid)} ':
+        return 0
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except OSError:
+        return 0
+    return pid
+
+
+def keep_ttyd(base: str, name: str, pid: int, home: Path | None = None) -> None:
+    """Keep `pid` as the ttyd serving (`base`, `name`), for the next start to end (`end_kept_ttyd`)."""
+    f = ttyd_kept_file(base, name, home)
+    try:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(str(pid))
+    except OSError:
+        pass
