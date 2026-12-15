@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a chat reply ending on a DECIDE line with no options and no option-tasks file now still shows under Needs you (B1157a)
 - Changed: the Try these by hand list is triaged from 12 checks to 10 (T144)
 - Fixed: CHANGELOG.md merge conflicts confirmed gone (union merge from B1148) (B1158)
 - Fixed: a control chat's reply ending on DECIDE: lines with options, but with no option-tasks file written, still shows its questions under Needs you with buttons (B1157)
