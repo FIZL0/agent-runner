@@ -5,6 +5,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Fixed: the runner's own task marks left uncommitted in the main checkout no longer hold merges; edits that do hold show as one Needs you item (B1162)
+- Added: Runner Home restarts a run that died without a stop and writes why in run.log (B1161b)
 - Added: plan concept --lab files a concept page as a lab concept, its card opening the lab chat (F812)
 - Fixed: a parked merge's reason names the failing suite and its first FAIL line, not the gate's last output line (B1171)
 - Fixed: a merge repair session that says the failure is main's own now holds the task for the critical fix instead of parking it (B1170)
@@ -13,6 +14,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: a critical fix for a red main no longer waits for a finished task on its files that is merging or in repair (B1169)
 - Fixed: with no [run] failures/retest set, a merge failing a test that also fails on main now waits for one fix instead of being parked (B1168)
 - Fixed: a merge no longer waits on plan marks the runner left uncommitted; merges held by the same edits show as one Needs you item (B1162)
+- Fixed: Runner Home starts again a run that died without a stop (within ~20 s) and says why in run.log (B1161b)
 - Added: the lab's Tools page shows example tools and answers their presses (F804a1)
 - Changed: the Try these by hand list is triaged down to 10 checks (T149)
 - Added: the lab's Review tab shows example changes with their code, to try Approve and See the code (F804a)

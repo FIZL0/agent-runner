@@ -41,5 +41,48 @@ def two_runs_on_one_page():
     check(not H.note_run(b), 'a project the person removed from Home is not listed again')
 
 
+def died_run_is_restarted():
+    """B1161b: a run whose process is killed (no `run stopped` in its events) is started again, and run.log says why."""
+    import json
+    import signal
+    import subprocess as sp
+    import time
+    from agent_runner.config import Config
+    root = TMP / 'gamma'
+    root.mkdir()
+    sp.run(['git', 'init', '-q', str(root)], check=True)
+    (root / 'runner.toml').write_text('', encoding='utf-8')
+    os.environ['AGENT_RUNNER_REPO'] = str(root)
+    notes = Config(root).notes('run.lock').parent
+    events = notes / 'events.jsonl'
+    events.write_text(json.dumps({'kind': 'run started'}) + '\n', encoding='utf-8')
+    hold = ('import fcntl,sys,time; f=open(sys.argv[1],"a+"); fcntl.flock(f, fcntl.LOCK_EX); print("up", flush=True); '
+            'time.sleep(600)')
+    proc = sp.Popen([sys.executable, '-c', hold, str(notes / 'run.lock')], stdout=sp.PIPE, text=True)
+    eq(proc.stdout.readline().strip(), 'up', 'the stand-in run holds its run lock')
+    acts, said = [], []
+    w = H.RunWatch(act=lambda r, n: acts.append((r, n)) or {'ok': True}, why=lambda since: 'Result: oom-kill',
+                   events=lambda r: events, roots=lambda: [(root, 'unless-stopped')], log=said.append)
+    eq(w.look(), [], 'a run that is up is left alone')
+    proc.send_signal(signal.SIGKILL)
+    proc.wait(10)
+    eq(w.look(), [root], 'the killed run is started again')
+    eq(acts, [(root, 'start')], "with Home's start")
+    log = Config(root).notes('run.log').read_text(encoding='utf-8')
+    check('died without a stop (Result: oom-kill)' in log, 'run.log says why', log)
+    eq(w.look(), [], 'started once, not on every look')
+    # a run a person stopped stays down
+    proc = sp.Popen([sys.executable, '-c', hold, str(notes / 'run.lock')], stdout=sp.PIPE, text=True)
+    proc.stdout.readline()
+    w.look()
+    proc.send_signal(signal.SIGKILL)
+    proc.wait(10)
+    with open(events, 'a', encoding='utf-8') as f:
+        f.write(json.dumps({'kind': 'run stopped'}) + '\n')
+    eq(w.look(), [], 'a stopped run is not started again')
+    eq(len(acts), 1, 'no second start')
+    time.sleep(0)
+
+
 if __name__ == '__main__':
-    sys.exit(report([two_runs_on_one_page]))
+    sys.exit(report([two_runs_on_one_page, died_run_is_restarted]))
