@@ -141,7 +141,7 @@ document.addEventListener('scroll',()=>{SELF.moved=Date.now()},{capture:true,pas
 function selfBusy(){
   const a=document.activeElement, sel=window.getSelection&&String(getSelection()||'');
   const anim=document.getAnimations?document.getAnimations().some(x=>x.playState==='running'&&x.effect&&x.effect.getTiming().iterations!==Infinity):false;
-  return SELF.down>0||Date.now()-SELF.moved<1500||MO.scroll.size>0||anim||!!S.sheet||!!S.drawer||!!S.sure||!!sel
+  return SELF.down>0||Date.now()-SELF.moved<1500||MO.scroll.size>0||anim||!!S.sheet||!!document.querySelector('dialog[open]')||!!S.drawer||!!S.sure||!!sel
     ||TK.state==='speaking'||!!TK.playing||!!(a&&a!==document.body&&(a.matches('input,textarea,select,[contenteditable]')))||OB.busy;
 }
 function selfLook(){
