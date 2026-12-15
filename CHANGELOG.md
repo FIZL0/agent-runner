@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: from an https run page, a tool's ':PORT' page (agent-lab's Lab) opens through the run page's own address (B1164)
 - Added: the lab's Tools page shows example tools and answers their presses (F804a1)
 - Changed: the Try these by hand list is triaged down to 10 checks (T149)
 - Added: the lab's Review tab shows example changes with their code, to try Approve and See the code (F804a)
