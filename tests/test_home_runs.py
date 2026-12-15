@@ -60,14 +60,20 @@ def died_run_is_restarted():
             'time.sleep(600)')
     proc = sp.Popen([sys.executable, '-c', hold, str(notes / 'run.lock')], stdout=sp.PIPE, text=True)
     eq(proc.stdout.readline().strip(), 'up', 'the stand-in run holds its run lock')
-    acts, said = [], []
+    acts, said, pushed = [], [], []
     w = H.RunWatch(act=lambda r, n: acts.append((r, n)) or {'ok': True}, why=lambda since: 'Result: oom-kill',
-                   events=lambda r: events, roots=lambda: [(root, 'unless-stopped')], log=said.append)
+                   events=lambda r: events, roots=lambda: [(root, 'unless-stopped')], log=said.append,
+                   push=lambda line, r: pushed.append((line, r)))
     eq(w.look(), [], 'a run that is up is left alone')
     proc.send_signal(signal.SIGKILL)
     proc.wait(10)
     eq(w.look(), [root], 'the killed run is started again')
     eq(acts, [(root, 'start')], "with Home's start")
+    eq(len(pushed), 1, 'B1161c: one push for the died run')
+    check(pushed and 'oom-kill' in pushed[0][0] and 'gamma' in pushed[0][0], 'the push names the run and the cause',
+          pushed)
+    tail = Config(root).notes('run.log').read_text(encoding='utf-8').splitlines()[-20:]  # the page's log (LOG_TAIL)
+    check(any('oom-kill' in ln for ln in tail), 'B1161c: the run page log tail shows the cause', tail)
     log = Config(root).notes('run.log').read_text(encoding='utf-8')
     check('died without a stop (Result: oom-kill)' in log, 'run.log says why', log)
     eq(w.look(), [], 'started once, not on every look')
@@ -81,6 +87,7 @@ def died_run_is_restarted():
         f.write(json.dumps({'kind': 'run stopped'}) + '\n')
     eq(w.look(), [], 'a stopped run is not started again')
     eq(len(acts), 1, 'no second start')
+    eq(len(pushed), 1, 'B1161c: no push for a run a person stopped')
     time.sleep(0)
 
 
