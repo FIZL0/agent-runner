@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: T156 checked again for a real multi-round merge repair (none yet) (T156)
 - Changed: T155 recorded that no real multi-round merge repair has happened yet (T155)
 - Changed: recorded that no real multi-round merge repair has happened yet to check (T154)
 - Added: a test runs a whole run whose session is killed for memory: it resumes once, then blocks (T152)
