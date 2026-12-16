@@ -64,4 +64,41 @@ def test_oom() -> None:
         check(not slot_oom.count_file('F1').exists(), 'the count starts over once blocked')
 
 
-report([test_oom])
+def test_run_loop() -> None:
+    """T152: a whole `run once` whose real agent session (the harness loop, on a fake provider) runs a memory hog
+    under a 300 MB slot cap: killed for memory, it resumes in its slot, and its second kill blocks the task."""
+    import json
+    import os
+    import shutil
+    if not shutil.which('node') or not plat.slot_scope('agent-runner-probe', 1 << 26):
+        print('SKIP whole run: needs node and systemd user scopes')
+        return
+    import test_no_claude as NC
+    from agent_runner.config import runner_cmd
+    tmp = Path(tempfile.mkdtemp(prefix='slot-oom-run-')).resolve()
+    # One write past the cap at once: growing by small steps crawls for minutes under MemoryHigh's throttle.
+    hog = f'{sys.executable} -c "b = b\'x\' * (600 << 20)"'
+    total = plat.slot_memory_max(1.0)
+    root = NC.repo_at(tmp / 'repo', run=f'slot_memory_share = {(300 << 20) / total!r}\n')
+    NC.logged_in(tmp)
+    step = [['bash', {'command': hog}]]
+    (tmp / 'script.json').write_text(json.dumps({'task': [step] * 6}), encoding='utf-8')
+    env = {k: v for k, v in os.environ.items() if k != 'AGENT_RUNNER_CONFIG'}
+    try:
+        p = subprocess.run([*runner_cmd(), 'run', 'once', '--pause', '1'], cwd=root, env=env, stdin=subprocess.DEVNULL,
+                           capture_output=True, text=True, timeout=600)
+        out = p.stdout + p.stderr
+    except subprocess.TimeoutExpired as e:
+        out = f'timed out: {(e.stdout or b"")[-3000:]!r}'
+    log = (root / '.runner' / 'run.log').read_text(encoding='utf-8', errors='replace')
+    kinds = [c['kind'] for c in NC.calls(tmp)]
+    check(kinds.count('task') >= 2, 'the session ran, and ran again after its kill', (kinds, out[-2000:]))
+    check(log.count('killed for memory (peak') >= 2, 'the run log says killed for memory, with the peak', log[-3000:])
+    check('resumes in this slot' in log, 'the first kill resumes in its slot', log[-3000:])
+    check('F1 blocked: killed for memory' in log, 'the second kill blocks the task', log[-3000:])
+    todo = (root / 'plan' / 'TODO.md').read_text(encoding='utf-8')
+    check('[~] **F1**' in todo and 'killed for memory' in todo, 'the plan says why', todo)
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
+report([test_oom, test_run_loop])
