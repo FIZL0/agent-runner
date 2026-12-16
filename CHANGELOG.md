@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a test runs a whole run whose session is killed for memory: it resumes once, then blocks (T152)
 ## 0.128.0 (2026-12-15)
 
 - Added: [run] slot_memory_share caps each slot's memory; a slot killed for memory resumes, and blocks after 2 kills with its peak (F810)
