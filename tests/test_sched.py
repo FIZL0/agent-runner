@@ -526,7 +526,7 @@ def test_agent_held(tmp: Path):
     print('B764c: while [run] agent is wrong the run stays up and starts nothing; fixed, it starts with no restart')
     import argparse
     import datetime as dt
-    from agent_runner import agent_hold, loop, merge, settings_live, state
+    from agent_runner import agent_hold, loop, merge, merge_health, settings_live, state
     (tmp / 'held').mkdir()
     repo = make_repo(tmp / 'held')
     good, late, local = repo / 'my-claude', repo / 'late-claude', repo / 'runner.local.toml'
@@ -559,7 +559,8 @@ def test_agent_held(tmp: Path):
         run.slot(1)
         return run.end()
 
-    with mock.patch.object(settings_live, 'SETTINGS_STILL', 0), mock.patch.object(loop, 'start', start), \
+    with mock.patch.object(merge_health, 'tick', lambda *a, **k: None), \
+            mock.patch.object(settings_live, 'SETTINGS_STILL', 0), mock.patch.object(loop, 'start', start), \
             mock.patch.object(loop, 'resume', resume), mock.patch.object(state, 'log', lambda m, *a, **k: said.append(m)), \
             mock.patch.object(loop, 'MUX', mock.Mock(panes=lambda: {})), mock.patch.object(loop, 'capped', lambda *a: None), \
             mock.patch.object(loop, 'api_down', lambda s: False), mock.patch.object(loop, 'unlogged', lambda *a: False), \
