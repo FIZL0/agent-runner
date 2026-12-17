@@ -17,6 +17,8 @@
   :root.lazy .main{grid-row:1;grid-column:2}
   :root.lazy #scrim,:root.lazy .top [data-menu]{display:none}
   :root.lazy .sidein{font-family:var(--mono);font-size:var(--fs-m);gap:2px}
+  /* B1176: nothing in the sidebar is wider than it, so it never scrolls sideways (rows lost their labels) */
+  :root.lazy .sidein{overflow-x:clip;min-width:0}
   :root.lazy .sidein .nav{display:contents}
   /* F484a: the numbered panels first, Sessions' rows below them */
   :root.lazy .sidein>*{order:8} :root.lazy .sidein>:first-child{order:0} :root.lazy .sidein .ni{order:6} :root.lazy .sidein>.me{order:9}
