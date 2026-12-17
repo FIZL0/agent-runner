@@ -1008,6 +1008,8 @@ class Run:
         for n, (proc, task) in adopt(branch).items():
             procs[n], running[n] = proc, task
             free_at.setdefault(n, dt.datetime.min)
+        for n in queued():  # T157: a session s! queued in a slot past this run's count resumes in that slot
+            free_at.setdefault(n, dt.datetime.min)
 
         exit_hook.adopt()  # B827: what a stop now left running
         shared_tools.start([n for n in range(1, slots + 1) if n not in procs])  # F168: nothing without [run.tools]
@@ -1115,7 +1117,7 @@ class Run:
         cap_hold.suspend_capped(procs, running)  # B904: no chain took it: the slot is suspended until the reset
         halts(procs, running, self.free_at, self.tried, self.branch, self.model, self.idle,
               self.slots)  # B19: plan drop / change of a running task
-        self.waiting = {n: q for n, q in queued().items() if n in self.free_at and n <= self.slots}
+        self.waiting = {n: q for n, q in queued().items() if n in self.free_at}  # T157: past the count too
         left = len(procs) + len(self.waiting) + len(self.foreign) + len(self.held_merges) + sum(t.is_alive() for t in self.merging)
         if said := stop_note(stopping(), left, stopped_by()):
             if STOP_SAID[0]:
@@ -1244,6 +1246,8 @@ class Run:
                 log(f'slot {n}: an untracked session (pid {old[1]}, {old[0]}) still runs there; slot held')
             return True
         if n > self.slots:  # an adopted slot past this run's count: watched to the end, never refilled
+            if n not in procs and n in self.waiting:
+                return False  # T157: a session queued there (s!, then fewer slots) resumes there, then ends
             if n not in procs and n not in self.waiting and n not in foreign:
                 self.free_at.pop(n)
                 drop_extra_slots(self.slots, set(procs) | set(queued()) | set(foreign) | exit_hook.busy())

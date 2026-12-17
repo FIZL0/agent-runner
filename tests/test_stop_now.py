@@ -388,6 +388,43 @@ def test_state_merging(tmp: Path) -> None:
             t.join(10)
 
 
+def test_fewer_slots(tmp: Path) -> None:
+    print('T157: s! with a task in slot 2, then a run with 1 slot: that task resumes in slot 2 all the same')
+    it = project(tmp)
+    try:
+        todo = it.root / 'plan/TODO.md'
+        todo.write_text(todo.read_text(encoding='utf-8') + '- [ ] **T3** three | files: c.py\n', encoding='utf-8')
+        git(it.root, 'commit', '-qam', 'T3')
+        it.main = git(it.root, 'rev-parse', 'main').strip()
+        p = subprocess.Popen([sys.executable, str(RUN), 'run', '2'], cwd=it.root, env=it.env, stdin=subprocess.DEVNULL,
+                             stdout=open(tmp / 'out', 'ab'), stderr=subprocess.STDOUT, start_new_session=True)
+        it.runs.append(p)
+        check(until(lambda: it.notes('slot2.live').exists()
+                    and it.said.exists() and it.said.read_text().count('--session-id') >= 2, 90),
+              'two sessions are under way', it.log()[-3000:])
+        time.sleep(2)  # their transcripts are written
+        with open(it.notes('KEYS'), 'a') as f:
+            f.write('s!\n')
+        check(until(lambda: p.poll() is not None, SOON), 'the run ends', it.log()[-2000:])
+        queued = {f.stem: json.loads(f.read_text())['slot'] for f in it.notes('').glob('*.resume')}
+        tid = next((t for t, n in queued.items() if n == 2), '')
+        check(tid, 'a session is queued to resume in slot 2', (queued, it.log()[-3000:]))
+        sid = json.loads(it.notes(f'{tid}.resume').read_text())['sid']
+        p = it.start()  # `run 1`
+        check(until(lambda: f'--resume {sid}' in it.said.read_text(), 60), 'the next run with 1 slot resumes it',
+              it.log()[-3000:])
+        check(not it.notes(f'{tid}.resume').exists(), 'and its resume is taken')
+        r, _ = it.stop('--force')
+        check(r.returncode == 0, 'and stops', r.stdout + r.stderr)
+    finally:
+        it.close()
+        for f in [it.notes('slot2.live')]:
+            try:
+                plat.terminate(int(f.read_text().split()[0]))
+            except (OSError, ValueError, IndexError):
+                pass
+
+
 def in_tmp(f):
     def go():
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
@@ -397,5 +434,6 @@ def in_tmp(f):
 
 
 if __name__ == '__main__':
-    runs = [] if plat.WINDOWS else [test_long_gate, test_key, test_hung, test_busy_loop, test_landing, test_gentle]
+    runs = [] if plat.WINDOWS else [test_long_gate, test_key, test_hung, test_busy_loop, test_landing, test_gentle,
+                                    test_fewer_slots]
     sys.exit(report([test_freeze, *map(in_tmp, [test_half_merge, test_page, test_state_merging, *runs])]))
