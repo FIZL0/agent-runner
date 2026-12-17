@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a slot that hits its memory cap is killed at once instead of stalling, which made systemd-oomd close unrelated desktop apps (B1174)
 - Changed: T156 checked again for a real multi-round merge repair (none yet) (T156)
 - Changed: T155 recorded that no real multi-round merge repair has happened yet (T155)
 - Changed: recorded that no real multi-round merge repair has happened yet to check (T154)

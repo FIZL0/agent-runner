@@ -76,7 +76,7 @@ def test_run_loop() -> None:
     import test_no_claude as NC
     from agent_runner.config import runner_cmd
     tmp = Path(tempfile.mkdtemp(prefix='slot-oom-run-')).resolve()
-    # One write past the cap at once: growing by small steps crawls for minutes under MemoryHigh's throttle.
+    # One write past the cap at once.
     hog = f'{sys.executable} -c "b = b\'x\' * (600 << 20)"'
     total = plat.slot_memory_max(1.0)
     root = NC.repo_at(tmp / 'repo', run=f'slot_memory_share = {(300 << 20) / total!r}\n')
