@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Lazyrunner's wide sidebar folds Chats (2 opens them), lists the most used views first, and gives each a letter key (H Home, W Work, …) (F814)
 - Changed: T156 checked again for a real multi-round merge repair (none yet) (T156)
 - Changed: T155 recorded that no real multi-round merge repair has happened yet (T155)
 - Changed: recorded that no real multi-round merge repair has happened yet to check (T154)
