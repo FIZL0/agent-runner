@@ -53,7 +53,8 @@ LAB_HOME = Path.home() / 'repos' / 'agent-lab'  # agent-lab's checkout, where it
 def adapter(r: Path) -> Path | None:
     """F811: the project's lab adapter: its own (lab/adapter.py, adapter.py), else agent-lab's adapters/<name>."""
     names = {r.name, r.name.replace('-', '_')}
-    for p in (r / 'lab' / 'adapter.py', r / 'adapter.py',
+    # B1172: agent-lab's own checkout keeps its adapter in adapters/agent_lab; its lab/adapter.py is the lab core
+    for p in (*(r / 'adapters' / n / 'adapter.py' for n in sorted(names)), r / 'lab' / 'adapter.py', r / 'adapter.py',
               *(LAB_HOME / 'adapters' / n / 'adapter.py' for n in sorted(names))):
         if p.is_file():
             return p
