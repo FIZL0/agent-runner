@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a merge-queue repair no longer starts a session during a usage-limit pause; it waits for the reset (B1175)
 - Fixed: merge queue gates stop while the usage limits pause the run, show 'Gate paused for limits', restart once they reset, and no gate runs past [run] gate_max_minutes (90) (B1173)
 - Changed: T156 checked again for a real multi-round merge repair (none yet) (T156)
 - Changed: T155 recorded that no real multi-round merge repair has happened yet (T155)
