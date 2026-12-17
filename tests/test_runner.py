@@ -298,17 +298,17 @@ def test_parked_twice(repo: Path, tmp: Path):
     git(repo, 'branch', 'wip/T5', saved)
     try:
         with patched('merge', lambda tid, branch: 'tests fail after the merge'):
-            for k in (1, 2):
+            for k in (1, 2, 3):
                 sha = git(repo, 'commit-tree', 'main^{tree}', '-p', 'main', '-m', f'T2 attempt {k}').strip()
                 git(repo, 'branch', 'task/T2', sha)
                 m_loop.finish('T2', 1, 'sid', 'main')
-                if k == 1:
-                    eq(m_sched.pick({}, {'T1'}, 'main')[0], 'T2', 'parked once: the task starts again')
-        eq(sorted(m_sched.parked_attempts().get('T2', [])), ['wip/T2', 'wip/T2-2'], 'parked twice, as wip/T2 and wip/T2-2')
+                if k < 3:
+                    eq(m_sched.pick({}, {'T1'}, 'main')[0], 'T2', f'parked {k} times: the task starts again')
+        eq(sorted(m_sched.parked_attempts().get('T2', [])), ['wip/T2', 'wip/T2-2', 'wip/T2-3'], 'parked three times')
         check('T5' not in m_sched.parked_attempts(), 'a wip/<ID> of saved edits is not a parked attempt')
         why = {}
         m_sched.pick({}, {'T1'}, 'main', why=why)
-        eq(why.get('T2', ('',))[0], 'parked 2 times, needs a person', 'the dry run says why it waits')
+        eq(why.get('T2', ('',))[0], 'parked 3 times, needs a person', 'the dry run says why it waits')
         got = m_sched.pick({}, {'T1'}, 'main', claim=True)
         check(got is None or got[0] != 'T2', 'the third pick skips it', got)
         check('T2' in m_sched.blocked_tasks('main'), 'and blocks it')
@@ -317,8 +317,8 @@ def test_parked_twice(repo: Path, tmp: Path):
         has(a[0][3] if a else '', r'wip/T2, wip/T2-2.*tests fail after the merge', 'with the branches and the ledger reasons')
         eq(git(repo, 'status', '--porcelain', '--', rel), '', 'committed')
         logged = (repo / '.runner/run.log').read_text(encoding='utf-8').splitlines()
-        parked = [l for l in logged if 'T2: not merged, parked as wip/T2-2' in l]
-        left = [l for l in logged if 'T2: LEFT FOR A HUMAN — parked 2 times' in l]
+        parked = [l for l in logged if 'T2: not merged, parked as wip/T2-3' in l]
+        left = [l for l in logged if 'T2: LEFT FOR A HUMAN — parked 3 times' in l]
         check(parked and left, 'run.log has the parked and the blocked lines', logged[-4:])
         now = std_datetime.datetime.now()
         check(parked and m_status.needs_you_line(parked[-1], {}, now, []) and left and m_status.needs_you_line(left[-1], {}, now, []),
@@ -328,7 +328,7 @@ def test_parked_twice(repo: Path, tmp: Path):
         eq(m_sched.pick({}, {'T1'}, 'main')[0], 'T2', 'unblocked by a person: the attempts it was blocked over no longer count')
     finally:
         m_state.C.notes('parked-seen.json').unlink(missing_ok=True)
-        for b in ('wip/T2', 'wip/T2-2', 'wip/T5', 'task/T2'):
+        for b in ('wip/T2', 'wip/T2-2', 'wip/T2-3', 'wip/T5', 'task/T2'):
             subprocess.run(['git', 'branch', '-D', b], cwd=repo, capture_output=True)
             subprocess.run(['git', 'push', '-q', 'origin', '--delete', b], cwd=repo, capture_output=True)
         if (repo / rel).read_text(encoding='utf-8') != before:
