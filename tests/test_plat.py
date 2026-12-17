@@ -32,8 +32,12 @@ check(plat.oom_reason({'Result': 'oom-kill', 'MemoryPeak': str(300 << 20)}) == '
       'oom reason names the peak')
 check(plat.oom_reason({'Result': 'success'}) is None, 'no reason when not oom')
 
-# live: needs a user systemd
-if not plat.slot_scope('ar-probe-%d' % os.getpid(), memory_max=64 << 20):
+# live: a REAL kernel OOM kill. Opt-in (T158), so the default gate never raises an OOM notification; the
+# simulated checks above and in test_slot_oom.py cover the decisions, not that systemd really kills the hog.
+#   AGENT_RUNNER_REAL_OOM=1 python3 tests/test_plat.py
+if os.environ.get('AGENT_RUNNER_REAL_OOM') != '1':
+    print('skip live scope check: real OOM kill is opt-in (set AGENT_RUNNER_REAL_OOM=1)')
+elif not plat.slot_scope('ar-probe-%d' % os.getpid(), memory_max=64 << 20):
     print('skip live scope check: no systemd user manager here')
 else:
     pid = os.getpid()
