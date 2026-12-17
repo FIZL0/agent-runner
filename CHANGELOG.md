@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a task stopped with s! resumes when the next run has fewer slots (B1177's fix had not landed) (T157)
 - Fixed: a task stopped with s! now resumes in the next run even when that run has fewer slots than the slot it waited in (B1177)
 - Fixed: merge queue gates stop while the usage limits pause the run, show 'Gate paused for limits', restart once they reset, and no gate runs past [run] gate_max_minutes (90) (B1173)
 - Fixed: the Lab button on agent-lab's own run page picked the lab core as its adapter and did not start (B1172)
