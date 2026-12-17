@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.129.0 (2026-12-17)
+
 - Fixed: a task stopped with s! now resumes in the next run even when that run has fewer slots than the slot it waited in (B1177)
 - Fixed: a merge-queue repair no longer starts a session during a usage-limit pause; it waits for the reset (B1175)
 - Fixed: merge queue gates stop while the usage limits pause the run, show 'Gate paused for limits', restart once they reset, and no gate runs past [run] gate_max_minutes (90) (B1173)
@@ -14,6 +16,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: recorded that no real multi-round merge repair has happened yet to check (T154)
 - Added: a test runs a whole run whose session is killed for memory: it resumes once, then blocks (T152)
 - Changed: T153 checked logs for a real multi-round merge repair (none yet) (T153)
+
 ## 0.128.0 (2026-12-15)
 
 - Added: [run] slot_memory_share caps each slot's memory; a slot killed for memory resumes, and blocks after 2 kills with its peak (F810)
