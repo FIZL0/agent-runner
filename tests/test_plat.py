@@ -25,7 +25,9 @@ check(plat.slot_memory_max(0.5, total=8 << 30) == 4 << 30, 'default cap is a sha
 check(plat.slot_memory_max(0, total=8 << 30) is None, 'share 0 means no cap')
 argv = plat.slot_scope('ar-test-x', memory_max=100 << 20, probe=False)
 check(argv[:3] == ['systemd-run', '--user', '--scope'] and 'MemoryMax=104857600' in argv
-      and any(a.startswith('MemoryHigh=') for a in argv), 'scope argv has MemoryMax and MemoryHigh')
+      and 'MemorySwapMax=0' in argv, 'scope argv has MemoryMax and no swap')
+check(not any(a.startswith('MemoryHigh=') for a in argv),
+      'no MemoryHigh: a stalled hog makes systemd-oomd close other apps (B1174)')
 check(plat.oom_reason({'Result': 'oom-kill', 'MemoryPeak': str(300 << 20)}) == 'killed for memory (peak 300 MB)',
       'oom reason names the peak')
 check(plat.oom_reason({'Result': 'success'}) is None, 'no reason when not oom')
@@ -38,7 +40,7 @@ else:
     hog_unit, calm_unit = f'ar-test-hog-{pid}', f'ar-test-calm-{pid}'
     hog = sp.Popen([*plat.slot_scope(hog_unit, memory_max=64 << 20), sys.executable, '-c',
                     'b=[]\nwhile True: b.append(bytearray(8<<20))'], stdout=sp.DEVNULL, stderr=sp.DEVNULL)
-    calm = sp.Popen([*plat.slot_scope(calm_unit, memory_max=64 << 20), 'sleep', '900'],  # outlives the hog: MemoryHigh throttles it, so its kill can take a minute
+    calm = sp.Popen([*plat.slot_scope(calm_unit, memory_max=64 << 20), 'sleep', '900'],  # outlives the hog, also on a busy machine
                     stdout=sp.DEVNULL, stderr=sp.DEVNULL)
     try:
         hog.wait(timeout=300)

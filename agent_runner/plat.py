@@ -335,14 +335,15 @@ def slot_memory_max(share: float = 0.5, total: int | None = None) -> int | None:
 
 def slot_scope(unit: str, memory_max: int | None = None, probe: bool = True) -> list[str]:
     """The argv prefix that starts a slot (and all it spawns) in its own systemd user scope `unit`.scope, with
-    MemoryMax (and MemoryHigh at 90% of it) and an OOM score above the run's. [] off Linux or with no user
-    systemd (probe checks that once). The scope is not collected, so scope_result can read how it ended."""
+    MemoryMax and an OOM score above the run's. [] off Linux or with no user systemd (probe checks that once).
+    The scope is not collected, so scope_result can read how it ended."""
     if not sys.platform.startswith('linux'):
         return []
     argv = ['systemd-run', '--user', '--scope', '--quiet', f'--unit={unit}']
     if memory_max:
-        argv += ['-p', f'MemoryMax={int(memory_max)}', '-p', f'MemoryHigh={int(memory_max * 0.9)}',
-                 '-p', 'MemorySwapMax=0']
+        # No MemoryHigh (B1174): it stalls a hog for a minute instead of killing it, and systemd-oomd answers that
+        # memory pressure by closing other apps of the person's.
+        argv += ['-p', f'MemoryMax={int(memory_max)}', '-p', 'MemorySwapMax=0']
     # Unprivileged, only a raise works: so the slot raises its own score, leaving the run lower.
     argv += ['--', 'sh', '-c', f'echo {SLOT_OOM_SCORE} > /proc/self/oom_score_adj 2>/dev/null; exec "$@"', 'slot']
     if probe:
