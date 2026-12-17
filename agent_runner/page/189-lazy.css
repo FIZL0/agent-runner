@@ -18,19 +18,24 @@
   :root.lazy #scrim,:root.lazy .top [data-menu]{display:none}
   :root.lazy .sidein{font-family:var(--mono);font-size:var(--fs-m);gap:2px}
   :root.lazy .sidein .nav{display:contents}
-  /* F484a: the numbered panels first, Sessions' rows below them */
-  :root.lazy .sidein>*{order:8} :root.lazy .sidein>:first-child{order:0} :root.lazy .sidein .ni{order:6} :root.lazy .sidein>.me{order:9}
-  :root.lazy .sidein .ni[data-view="home"]{order:1} :root.lazy .sidein .ni[data-view="plan"]{order:2}
-  :root.lazy .sidein .ni[data-view="tools"]{order:3} :root.lazy .sidein .ni[data-view="settings"]{order:4} :root.lazy .sidein .ni[data-view="concepts"]{order:5}
-  :root.lazy .sidein .ni[data-view="concepts"]::before{content:'[6]';color:var(--muted);margin-right:var(--s1)}
-  :root.lazy .sidein .ni.allp[data-up]::after{content:'[7]';color:var(--muted);margin-left:var(--s1)}
+  /* side() draws the rows in their order (LAZY_NAV): no order of its own here; each shows its letter (LAZY_LETTERS), Chats its 2 */
+  :root.lazy .sidein .ni[data-view="home"]::before{content:'[H]'}
+  :root.lazy .sidein .ni[data-chatsfold]::before{content:'[2]'}
+  :root.lazy .sidein .ni[data-view="plan"]::before{content:'[W]'}
+  :root.lazy .sidein .ni[data-view="needs"]::before{content:'[Y]'}
+  :root.lazy .sidein .ni[data-view="review"]::before{content:'[V]'}
+  :root.lazy .sidein .ni[data-view="concepts"]::before{content:'[C]'}
+  :root.lazy .sidein .ni[data-view="goals"]::before{content:'[O]'}
+  :root.lazy .sidein .ni[data-view="tools"]::before{content:'[T]'}
+  :root.lazy .sidein .ni[data-view="settings"]::before{content:'[,]'}
+  :root.lazy .sidein .ni:is([data-view],[data-chatsfold])::before{color:var(--muted);margin-right:var(--s1)}
+  :root.lazy .sidein .ni.allp[data-up]::after{content:'[A]';color:var(--muted);margin-left:var(--s1)}
+  :root.lazy .sidein .shead.row:has([data-chatsfold]){padding:0;gap:var(--s1)}
+  :root.lazy .sidein .ni[data-chatsfold]{flex:1;min-width:0;font-size:var(--fs-m);border:1px solid var(--line)}
+  :root.lazy .sidein [data-chatsfold] .chev{display:inline-flex;transition:transform var(--dur) var(--ease)} :root.lazy .sidein [data-chatsfold] .chev svg{width:12px;height:12px}
+  :root.lazy .sidein [data-chatsfold][aria-expanded="true"] .chev{transform:rotate(90deg)}
   :root.lazy .sidein .ni:focus::before,:root.lazy .sidein .ni.on::before{color:inherit}
-  :root.lazy .sidein .ni[data-view="home"]::before{content:'[1]';color:var(--muted);margin-right:var(--s1)}
-  :root.lazy .sidein .shead.row>span:first-child::before{content:'[2] Sessions · ';color:var(--muted)}
-  :root.lazy .sidein .ni[data-view="plan"]::before{content:'[3]';color:var(--muted);margin-right:var(--s1)}
-  :root.lazy .sidein .ni[data-view="tools"]::before{content:'[4]';color:var(--muted);margin-right:var(--s1)}
-  :root.lazy .sidein .ni[data-view="settings"]::before{content:'[5]';color:var(--muted);margin-right:var(--s1)}
-  :root.lazy .sidein .ni[data-view="home"],:root.lazy .sidein .ni[data-view="plan"],:root.lazy .sidein .ni[data-view="tools"],:root.lazy .sidein .ni[data-view="settings"],:root.lazy .sidein .ni[data-view="concepts"]{border:1px solid var(--line)}
+  :root.lazy .sidein .ni[data-view]:where(:not([data-view="talk"])){border:1px solid var(--line)}
   :root.lazy .sidein .ni.on{border-color:var(--accent)}
   /* B938: each button a lazy key presses shows that key before its label, like the sidebar's [1]: the run keys and R
      only on the Work page (lazyOnWork), c on New chat, n on the Work page's Add a task, h/l on a pressed tab group */

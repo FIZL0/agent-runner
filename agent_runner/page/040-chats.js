@@ -4,6 +4,13 @@ let DR=null;  // F133: a pinned chat's row being dragged (its pointer, where it 
 let ROWS=null;
 const sideRows=()=>chatPlaces(chatForce(shownChats(),S.snap.chat_put_quiet,S.snap.chat_put_up,chatPins()),standRows(),chatPins(),ROWS,S.ren);
 const pressHeld=()=>!!PD.row&&Date.now()-PD.row<HOLD_MS;  // a press on a chat's row
+/* Lazyrunner on a wide window: the sidebar's rows by use: Home, Chats (folded until pressed or 2; kept per browser), then
+   LAZY_NAV. A narrow window's drawer keeps the Standard order. The keys: LAZY_PANELS (189-lazy.js), in this order */
+const LAZY_NAV=['plan','needs','review','concepts','goals','tools','settings'];
+const lazySide=()=>typeof document!=='undefined'&&!!document.documentElement?.classList?.contains?.('lazy')&&$('app').clientWidth>=760;
+function chatsOpen(){return store.get('chatsOpen')==='1'}
+function chatsFlip(){store.set('chatsOpen',chatsOpen()?'':'1');render(true);$('sidein').querySelector('[data-chatsfold]')?.focus({preventScroll:true})}
+const chatsHead=(n,fold,due)=>`<button class="ni" data-chatsfold aria-expanded="${!fold}"><span class="chev">${I.chev}</span>Chats${fold&&n?` (${n})`:''}${due?'<span class="bdot" role="img" aria-label="a chat needs your reply" title="a chat needs your reply"></span>':''}</button>`;
 function side(){
   if(DR&&(DR.on||DR.ready&&DR.hold))return;  // F133: a redraw would drop the row from under the finger
   if(pressHeld()){PD.late=true;PD.since=PD.row;return}  // F201: drawn once the press ends
@@ -18,10 +25,12 @@ function side(){
   if((S.standGone||[]).length&&(S.came||[]).length)setTimeout(standLate);  // B1109
   const g=sideRows(), un=unsentOf(g), due=needsCount()||cn;S.menuDot=!!due;  // F128: the phone's menu button gets a dot
   ROWS={top:g.top.map(x=>x.name),quiet:g.quiet.map(x=>x.name)};S.rowKeys=chatKeysAdd(S.rowKeys,S.came);S.came=(S.came||[]).filter(x=>!sessionOf(x.name));
+  const lz=lazySide(), fold=lz&&!chatsOpen(), kept=x=>!fold||x.name===S.thread||x.name===S.ren;  // folded, the open chat's row stays
+  const quietRow=x=>x.response?responseRow(x):answerNewRow(unsentRow(sideRow(x,true),x,un),x,S.answerChats);
   sideShow(`${allRow()}
-   <div class="nav">${navOf(NAV_TOP).map(navBtn(count)).join('')}${navOf(NAV_FOOT).map(navBtn(count)).join('')}</div>
-   <div class="shead row"><span>Chats</span><button class="shadd" data-new title="New chat">${I.plus}Chat</button></div><div class="nav">${navOf(['talk']).map(navBtn(count)).join('')}</div>${chatBar()}${cs.length||g.quiet.length||(S.drafts||[]).length?'':'<div class="none">No chats yet</div>'}${chatDraftRows(S.drafts).map(draftRow).join('')}${g.top.map(x=>standDel(unsentRow(sideRow(x),x,un),x)).join('')}${quietHTML(g.quiet,x=>x.response?responseRow(x):answerNewRow(unsentRow(sideRow(x,true),x,un),x,S.answerChats),'qline')}
-   <div class="shead">Agents working</div>${ws.length?ws.map(s=>`<button class="thread ${S.thread===s.name?'on':''}" data-thread="${esc(s.name)}" data-k="ag:${esc(s.name)}"><span class="livedot"></span><span class="t"><span class="tt">${esc(s.title||s.task)}</span></span></button>`).join(''):'<div class="none">None right now</div>'}
+   <div class="nav">${lz?navOf(['home']).map(navBtn(count)).join(''):navOf(NAV_TOP).map(navBtn(count)).join('')+navOf(NAV_FOOT).map(navBtn(count)).join('')}</div>
+   <div class="shead row">${lz?chatsHead(g.top.length+g.quiet.length,fold,fold&&g.top.some(x=>!kept(x)&&!x.stand&&replyDue(x))):'<span>Chats</span>'}<button class="shadd" data-new title="New chat">${I.plus}Chat</button></div>${fold&&(S.view!=='talk'||S.thread)?'':`<div class="nav">${navOf(['talk']).map(navBtn(count)).join('')}</div>`}${chatBar()}${fold||cs.length||g.quiet.length||(S.drafts||[]).length?'':'<div class="none">No chats yet</div>'}${chatDraftRows(S.drafts).map(draftRow).join('')}${g.top.filter(kept).map(x=>standDel(unsentRow(sideRow(x),x,un),x)).join('')}${fold?g.quiet.filter(kept).map(quietRow).join(''):quietHTML(g.quiet,quietRow,'qline')}
+   ${lz?`<div class="nav">${navOf(LAZY_NAV).map(navBtn(count)).join('')}</div>`:''}<div class="shead">Agents working</div>${ws.length?ws.map(s=>`<button class="thread ${S.thread===s.name?'on':''}" data-thread="${esc(s.name)}" data-k="ag:${esc(s.name)}"><span class="livedot"></span><span class="t"><span class="tt">${esc(s.title||s.task)}</span></span></button>`).join(''):'<div class="none">None right now</div>'}
    <div class="me"><div class="av">${esc((S.snap.machine||'?').charAt(0).toUpperCase())}</div><div class="grow"><span class="ell">${esc(S.snap.machine||'this machine')}</span><div class="sub">${S.snap.up===false?'no run is up':`${S.snap.slots||0} at once`}${use?` · usage ${esc(use)}`:''}</div></div></div>${runnerVer()}`,'in');
 }
 /* F748: the chats whose box keeps unsent text, and a row marked Draft when its chat is one */

@@ -37,14 +37,15 @@ def lazy_panels() -> list[tuple[str, str]]:
 
 def test_panel_sets_match():
     nav, panels = nav_views(), lazy_panels()
-    eq([k for k, _ in panels], ['1', '2', '3', '4', '5', '6', '7'], 'F484a: seven panels, keys 1 to 7')
+    eq([k for k, _ in panels], ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'], 'F814: ten panels, keys 1 to 9 and 0')
     eq(dict(panels).get('6'), 'concepts', 'B913: 6 lands on Concepts')
-    eq(dict(panels).get('7'), 'projects', 'B913: 7 lands on All projects')
-    check('needs' not in dict(panels).values(), 'B913: Needs you has no number key, it is on Home [1]')
+    eq(dict(panels).get('0'), 'projects', 'F814: 0 lands on All projects')
+    eq(dict(panels).get('4'), 'needs', 'F814: Needs you has its own key, 4')
     has(JS, r"if\(p\[1\]==='projects'\)\{if\(atAll\(\)\)focusSide\('\[data-alltab\]'\);else goUp\(false,true\)",
         'B913: 7 goes up to All projects, the Overview and Devices')
-    has(CSS, r"\.ni\[data-view=\"concepts\"\]::before\{content:'\[6\]'", 'B913: Concepts shows [6]')
-    has(CSS, r"\.ni\.allp\[data-up\]::after\{content:'\[7\]'", 'B913: All projects shows [7]')
+    has(CSS, r"\.ni\[data-view=\"concepts\"\]::before\{content:'\[C\]'", 'F814: Concepts shows its letter [C]')
+    has(CSS, r"\.ni\.allp\[data-up\]::after\{content:'\[A\]'", 'F814: All projects shows its letter [A]')
+    has(JS, r"LAZY_LETTERS=\{H:'home'", 'F814: H opens Home')
     for _, v in panels:
         check(v in ('sessions', 'projects') or v in nav, f'F473: panel {v} is a view the Standard sidebar has', f'NAV: {nav}')
     # the layout only places the sidebar's rows: it hides none of them, so both layouts have the same panels
