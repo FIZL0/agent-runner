@@ -121,4 +121,15 @@ with tempfile.TemporaryDirectory() as d:
     web_lab.stop_all()
     page.unlink()
     check(web_lab.here(proj), False, 'no page, no adapter: no lab')
+# B1172: in agent-lab's own checkout lab/adapter.py is the lab core, not an adapter
+with tempfile.TemporaryDirectory() as d:
+    al = Path(d) / 'agent-lab'
+    (al / 'lab').mkdir(parents=True)
+    (al / 'lab' / 'adapter.py').write_text('class Adapter:\n    pass\n')
+    (al / 'adapters' / 'agent_lab').mkdir(parents=True)
+    (al / 'adapters' / 'agent_lab' / 'adapter.py').write_text('ADAPTER = None\n')
+    web_lab.LAB_HOME = Path(d) / 'elsewhere'
+    check(web_lab.adapter(al), al / 'adapters' / 'agent_lab' / 'adapter.py', 'agent-lab checkout picks adapters/agent_lab')
+    web_lab.LAB_HOME = al
+    check(web_lab.adapter(al), al / 'adapters' / 'agent_lab' / 'adapter.py', 'agent-lab as LAB_HOME picks adapters/agent_lab')
 sys.exit(1 if bad else 0)
