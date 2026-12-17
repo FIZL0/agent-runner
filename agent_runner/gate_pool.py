@@ -48,6 +48,42 @@ def memory_ok() -> bool:
         return True
 
 
+GATE_MAX_MINUTES = 90  # B1173: no gate runs longer than this, unless `[run] gate_max_minutes` says otherwise
+
+
+def gate_cap() -> float:
+    """B1173: the most seconds one gate may run (`[run] gate_max_minutes`, default GATE_MAX_MINUTES)."""
+    try:
+        from .state import C
+        v = C.run.get('gate_max_minutes')
+    except Exception:  # noqa: BLE001 - no config loaded
+        v = None
+    try:
+        return max(1.0, float(v)) * 60 if v else GATE_MAX_MINUTES * 60.0
+    except (TypeError, ValueError):
+        return GATE_MAX_MINUTES * 60.0
+
+
+def limits_paused() -> bool:
+    """B1173: the run is paused for the usage limits: some slot is suspended until the limit resets (cap_hold's
+    `<tid>.suspended` marks in the notes, still in the future)."""
+    import json
+    import time
+    try:
+        from . import state
+        d = state.C.notes('x').parent
+        now = time.time()
+        for f in d.glob('*.suspended'):
+            try:
+                if float(json.loads(f.read_text(encoding='utf-8'))['until']) > now:
+                    return True
+            except (OSError, ValueError, KeyError, TypeError):
+                continue
+    except Exception:  # noqa: BLE001 - no run loaded (a test, a bare import)
+        return False
+    return False
+
+
 def gate_dir(root: Path, n: int) -> Path:
     return Path(root) / f'gate{n}'
 
@@ -77,6 +113,7 @@ class _Gate:
     entry: str | None = None
     proc: subprocess.Popen | None = None
     cancelled: bool = False
+    paused: bool = False  # B1173: stopped for the usage limits; its result is 'paused'
     thread: threading.Thread | None = None
 
 
@@ -93,7 +130,10 @@ class GatePool:
         self.root, self.gate_cmd, self.repo = Path(root), gate_cmd, repo
         self.size = size or gates_max()
         self.failures, self.retest, self.prepare = failures, retest, prepare
-        self.file_flake, self.can_start, self.timeout = file_flake, can_start, timeout
+        self.file_flake, self.can_start = file_flake, can_start
+        self.timeout = timeout if timeout is not None else gate_cap()  # B1173: never a gate without a cap
+        self.paused: str = ''  # B1173: why the pool is paused ('' when it is not)
+        self.paused_entries: list[str] = []
         self.gates = [_Gate(n, gate_dir(self.root, n)) for n in range(1, self.size + 1)]
         self.results: dict[str, Result] = {}
         self.filed: set[str] = set()
@@ -109,7 +149,7 @@ class GatePool:
         """Start `entry` on a free gate: its number, or None when every gate is busy or memory is short."""
         with self.lock:
             free = next((g for g in self.gates if not g.entry), None)
-            if not free:
+            if not free or self.paused:  # B1173: no gate starts while the limits pause the pool
                 return None
             busy = any(g.entry for g in self.gates)
         if busy and not self.can_start():  # the first gate always runs; more only while memory allows
@@ -117,7 +157,7 @@ class GatePool:
         with self.lock:
             if free.entry:
                 return None
-            free.entry, free.cancelled, free.proc = entry, False, None
+            free.entry, free.cancelled, free.paused, free.proc = entry, False, False, None
             self.results.pop(entry, None)
         if self.repo:
             ensure_worktree(self.repo, free.dir)
@@ -154,7 +194,9 @@ class GatePool:
         except Exception as e:  # noqa: BLE001 - a broken gate fails its entry, never the pool
             res = Result(entry, 'fail', f'the gate could not run: {e}')
         with self.lock:
-            if g.cancelled:
+            if g.paused:
+                res = Result(entry, 'paused', res.output)
+            elif g.cancelled:
                 res = Result(entry, 'cancelled', res.output)
             self.results[entry] = res
             g.entry, g.proc = None, None
@@ -187,6 +229,28 @@ class GatePool:
         (self.file_flake or _file_flake)(name, entry)
 
     # --- cancel and collect ----------------------------------------------------
+    def pause(self, why: str) -> list[str]:
+        """B1173: the usage limits pause the run: stop every running gate (each ends 'paused', its merge stays
+        built in its gate worktree) and start none until `resume`. The entries it stopped."""
+        with self.lock:
+            self.paused = why or 'paused for limits'
+            hit = [g for g in self.gates if g.entry and not g.cancelled]
+            for g in hit:
+                g.paused = g.cancelled = True
+            procs = [g.proc for g in hit if g.proc]
+            got = [g.entry for g in hit]
+            self.paused_entries += [e for e in got if e not in self.paused_entries]
+        for p in procs:
+            _kill(p)
+        return got
+
+    def resume(self) -> list[str]:
+        """B1173: the limits lifted: gates may start again. The entries `pause` stopped, each given back once."""
+        with self.lock:
+            self.paused = ''
+            out, self.paused_entries = self.paused_entries, []
+            return out
+
     def cancel(self, entry: str) -> bool:
         """Stop `entry`'s gate (an entry ahead of it failed); its result is 'cancelled'."""
         with self.lock:

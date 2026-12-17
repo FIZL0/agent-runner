@@ -58,4 +58,62 @@ def t_flake():
     eq((r.status, r.failed), ('fail', ['test_y']), 'a test failing alone too fails the entry')
 
 
-sys.exit(report([t_side_by_side, t_cancel, t_flake]))
+def t_limit_pause():
+    """B1173: a usage-limit pause stops a running gate; lifting it runs the gate again, once."""
+    root = Path(tempfile.mkdtemp())
+    runs = root / 'runs'
+    cmd = lambda e, d: f'echo x >> {runs}; sleep 30'  # noqa: E731
+    p = G.GatePool(root, cmd, size=2, can_start=lambda: True)
+    p.start('a')
+    time.sleep(0.3)
+    t = time.time()
+    eq(p.pause('usage limit'), ['a'], 'the pause stops the running gate')
+    eq(p.result('a', 10).status, 'paused', 'its result is paused, not a fail')
+    check(time.time() - t < 5, 'it stops at once')
+    eq(p.start('b'), None, 'no gate starts while paused')
+    eq(p.resume(), ['a'], 'lifting the pause gives back the paused entry once')
+    eq(p.resume(), [], 'and only once')
+    p.start('a')
+    time.sleep(0.5)
+    eq(runs.read_text().count('x'), 2, 'the gate ran again once')
+    p.cancel('a')
+    q = G.GatePool(root, lambda e, d: 'sleep 30', size=1, can_start=lambda: True)
+    check(q.timeout and q.timeout <= 3 * 3600, 'every gate has a time cap by default')
+    q2 = G.GatePool(root, lambda e, d: 'sleep 30', size=1, can_start=lambda: True, timeout=0.5)
+    q2.start('slow')
+    eq(q2.result('slow', 10).status, 'fail', 'a gate past its cap ends as a fail')
+
+
+def t_queue_pause():
+    """B1173: the merge queue pauses its gates while the limits hold and starts them again once they lift."""
+    import subprocess
+    from agent_runner import merge_run as MR
+    repo = Path(tempfile.mkdtemp()) / 'repo'
+    repo.mkdir()
+    for c in (['init', '-q', '-b', 'main'], ['config', 'user.email', 'a@b'], ['config', 'user.name', 'a'],
+              ['commit', '-q', '--allow-empty', '-m', 'init'], ['branch', 'task/T1']):
+        subprocess.run(['git', *c], cwd=repo, check=True)
+    held = [False]
+    q = MR.QueueRun(repo, 'main', lambda t, d, s, f: 'sleep 30', size=1, can_start=lambda: True,
+                    log=lambda s: None, limits=lambda: held[0])
+    q.add('T1')
+    q.tick()
+    time.sleep(0.5)
+    eq(q.pool.running(), ['T1'], 'the gate runs')
+    held[0] = True
+    q.tick()
+    q.pool.result('T1', 10)
+    q.tick()
+    eq(q.pool.running(), [], 'a limit pause stops it')
+    ent = q.state()['entries']
+    eq((ent[0].get('paused'), ent[0].get('since')), (True, None), 'the run state says paused, no minute count')
+    from agent_runner import ui_model_mqueue as Q
+    eq(Q.merge_queue_rows({'merge_queue': q.state()}, {}, time.time() + 66000)['rows'][0]['words'],
+       'Gate paused for limits', "the run page says 'paused', not a climbing minute count")
+    held[0] = False
+    q.tick()
+    eq(q.pool.running(), ['T1'], 'lifting it runs the gate again')
+    q.pool.cancel('T1')
+
+
+sys.exit(report([t_side_by_side, t_cancel, t_flake, t_limit_pause, t_queue_pause]))
