@@ -50,7 +50,7 @@ def test_panel_sets_match():
     # the layout only places the sidebar's rows: it hides none of them, so both layouts have the same panels
     for rule in re.findall(r'([^{}]+)\{([^{}]*)\}', CSS):
         sel, body = rule
-        if re.search(r'display:none|visibility:hidden|opacity:0(?![.\d])|(max-)?height:0(?![.\d])|clip', body):
+        if re.search(r'display:none|visibility:hidden|opacity:0(?![.\d])|(max-)?height:0(?![.\d])|(?<!overflow-x:)clip', body):  # B1176: a sideways clip hides no row
             check('sidein' not in sel and '.ni' not in sel and 'data-view' not in sel and 'thread' not in sel,
                   f'F473: lazyrunner hides no panel ({sel.strip()})', body)
     for _, v in panels:
@@ -530,8 +530,43 @@ def test_work_chips():
     check(o.get('ground') not in (None, 'rgba(0, 0, 0, 0)', 'transparent'), 'B1063: the chips have a solid ground', o)
 
 
+SIDE_SCROLL_DRIVER = r"""<script>(async()=>{const out={},wait=ms=>new Promise(r=>setTimeout(r,ms||50));try{
+uiSet('layout','lazy');takeSnap(JSON.parse(JSON.stringify(FAKE)));S.view='home';S.thread=null;render(true);await wait(200);
+const side=$('side');const w=document.createElement('div');w.className='ni';w.style.width='2000px';w.textContent='wide';side.querySelector('.sidein').appendChild(w);
+const rows=[...side.querySelectorAll('.ni,.row,[data-view]')];out.n=rows.length;let worst=0;
+for(const r of rows){r.scrollIntoView({block:'nearest'});await wait(10);worst=Math.max(worst,side.scrollLeft)}
+side.scrollLeft=300;await wait(100);worst=Math.max(worst,side.scrollLeft);out.left=worst;
+}catch(e){out.error=String(e.stack||e)}const p=document.createElement('pre');p.id='out';p.textContent=JSON.stringify(out);document.body.appendChild(p)})()</script>"""
+
+
+def test_side_no_sideways_scroll():
+    """B1176: moving through the sidebar's rows never scrolls it sideways, which left rows as empty boxes."""
+    chrome = next(filter(None, map(shutil.which, ('chromium', 'chromium-browser', 'google-chrome'))), None)
+    if not chrome:
+        print('  (no Chromium here: the page check is skipped)')
+        return
+    import tempfile
+    import test_web_question_long as L
+    html = re.sub(r'<link rel="stylesheet" href="https[^>]*>', '', W.page_html().decode())
+    snap = json.dumps(L.snapshot()).replace('&', '&amp;').replace('"', '&quot;')
+    html = html.replace('<head>', '<head>' + L.STUB.replace('<script>', f'<script data-snap="{snap}">', 1), 1).replace('</body>', SIDE_SCROLL_DRIVER + '</body>', 1)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        f = Path(tmp) / 'side.html'
+        f.write_text(html, encoding='utf-8')
+        r = subprocess.run([chrome, '--headless', '--no-sandbox', '--disable-gpu', '--window-size=1280,800', f'--user-data-dir={tmp}/chrome',
+                            '--virtual-time-budget=10000', '--dump-dom', f.as_uri()], capture_output=True, text=True, encoding='utf-8', timeout=120)
+    m = re.search(r'<pre id="out">(.*?)</pre>', r.stdout, re.S)
+    check(m, 'B1176: Chromium runs the page', r.stderr[-800:])
+    if not m:
+        return
+    o = json.loads(m.group(1).replace('&quot;', '"').replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&'))
+    check('error' not in o, 'B1176: the page runs to its end', o.get('error'))
+    check(o.get('n', 0) > 3, 'B1176: the sidebar has rows', o)
+    eq(o.get('left'), 0, 'B1176: the sidebar never scrolls sideways, so every row keeps its label')
+
+
 def main() -> int:
-    return report([test_work_chips, test_concept_rows_named, test_narrow_window, test_first_letter_kept_on_decide, test_d_deletes, test_n_new_chat, test_box_kept_on_popup, test_ui_sheet_opens, test_box_kept_on_decide, test_insert_mode_kept, test_sheets_above_key_bar, test_mode_keys_on_chat, test_terminal_follows_theme, test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
+    return report([test_side_no_sideways_scroll, test_work_chips, test_concept_rows_named, test_narrow_window, test_first_letter_kept_on_decide, test_d_deletes, test_n_new_chat, test_box_kept_on_popup, test_ui_sheet_opens, test_box_kept_on_decide, test_insert_mode_kept, test_sheets_above_key_bar, test_mode_keys_on_chat, test_terminal_follows_theme, test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
 
 
 if __name__ == '__main__':

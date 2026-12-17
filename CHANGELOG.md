@@ -6,6 +6,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Fixed: a task stopped with s! now resumes in the next run even when that run has fewer slots than the slot it waited in (B1177)
 - Fixed: a merge-queue repair no longer starts a session during a usage-limit pause; it waits for the reset (B1175)
+- Fixed: Lazyrunner sidebar rows no longer turn into empty boxes when the sidebar scrolls (B1176)
 - Fixed: merge queue gates stop while the usage limits pause the run, show 'Gate paused for limits', restart once they reset, and no gate runs past [run] gate_max_minutes (90) (B1173)
 - Fixed: the Lab button on agent-lab's own run page picked the lab core as its adapter and did not start (B1172)
 - Fixed: a slot that hits its memory cap is killed at once instead of stalling, which made systemd-oomd close unrelated desktop apps (B1174)
