@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: a task parked after a failed merge starts again by itself once the run is idle, with the gate failure in its brief, up to 3 tries; then it is blocked under Needs you instead of leaving the run Stalled (F815)
 - Changed: T156 checked again for a real multi-round merge repair (none yet) (T156)
 - Changed: T155 recorded that no real multi-round merge repair has happened yet (T155)
 - Changed: recorded that no real multi-round merge repair has happened yet to check (T154)
