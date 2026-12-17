@@ -871,7 +871,7 @@ def keep_claims(running: dict, branch: str) -> None:
                 f'`{C.command} plan unclaim {t}`')
 
 
-PARK_LIMIT = 2  # B32: a task parked this many times (wip/<ID>, wip/<ID>-2, …) is blocked on a person, not retried
+PARK_LIMIT = 3  # B32, F815: a task parked this many times (wip/<ID>, wip/<ID>-2, …) is blocked on a person, not retried
 
 
 def parked_attempts() -> dict[str, list[str]]:
@@ -1014,3 +1014,59 @@ def taken() -> dict[str, Path]:
     there, the run starts nothing on the task or its files; once `take --merge` removes it, task/<ID> is
     finished work like a slot's, merged by the run (`sweep_unmerged`) or by `take --merge` itself."""
     return {d.name.removeprefix('take-'): d for d in SLOTS_DIR.glob('take-*') if (d / '.git').exists()}
+
+
+AUTO_RETRIED: set[tuple] = set()  # F815: (task, its parked branches) this run already started again by itself
+
+
+def auto_retry(tried: set, branch: str) -> str | None:
+    """F815: the run is idle; no tried task it may move is left sitting. A tried task parked after a failed merge
+    (wip/<ID>, fewer than PARK_LIMIT times) is the one to start again by itself, once per park, from a fresh
+    session told its gate failure (`<notes>/auto-retry.json`, read by `auto_retry_line`); the caller takes it out
+    of `tried`. One parked PARK_LIMIT times is blocked on a person here (`block_parked`, under Needs you) and
+    taken out of `tried`, so the run is not left Stalled on it. None when no task is started again."""
+    parked = parked_attempts()
+    try:
+        live = open_tasks(branch)
+    except (OSError, SystemExit):
+        return None
+    for tid in sorted(tried):
+        ws = parked.get(tid, [])
+        if tid not in live or not ws:
+            continue
+        if len(ws) >= PARK_LIMIT:
+            if block_parked(tid, ws, branch):
+                tried.discard(tid)
+            continue
+        key = (tid, tuple(sorted(ws)))
+        if key in AUTO_RETRIED:
+            continue
+        AUTO_RETRIED.add(key)
+        why = (parked_reasons(tid) or ['the ledger has no reason'])[-1]
+        try:
+            d = json.loads(C.notes('auto-retry.json').read_text(encoding='utf-8'))
+            d = d if isinstance(d, dict) else {}
+        except (OSError, ValueError):
+            d = {}
+        d[tid] = why
+        try:
+            C.notes('auto-retry.json').write_text(json.dumps(d, indent=1), encoding='utf-8')
+        except OSError as e:
+            log(f'{tid}: could not note why it is tried again ({e})')
+        log(f'{tid}: its merge failed and the run is idle; it starts again by itself (try {len(ws) + 1} of '
+            f'{PARK_LIMIT}) from {sorted(ws)[-1]} ({why[:200]})', tid=tid)
+        return tid
+    return None
+
+
+def auto_retry_line(tid: str) -> str:
+    """F815: the brief's line for a task the run started again by itself: why its last merge failed; '' else."""
+    try:
+        d = json.loads(C.notes('auto-retry.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return ''
+    why = d.get(tid) if isinstance(d, dict) else None
+    if not why or not parked_attempts().get(tid):
+        return ''
+    return (f'The run started this task again by itself because its last attempt failed the merge\'s test gate '
+            f'({why}). Start from that branch and fix the failure, not the whole task again.\n')

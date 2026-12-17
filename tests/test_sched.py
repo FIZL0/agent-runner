@@ -79,11 +79,11 @@ def test_parked(repo: Path):
     print('pick: a parked task is blocked by pick, the caller, never by choose or explain')
     RS.init(repo)
     blocked: list = []
-    restore = patched(parked_attempts=lambda: {'T1': ['wip/T1', 'wip/T1-2']},
+    restore = patched(parked_attempts=lambda: {'T1': ['wip/T1', 'wip/T1-2', 'wip/T1-3']},
                       block_parked=lambda tid, wips, branch: blocked.append((tid, tuple(wips))) or True)
     try:
         why = S.explain({}, set(), 'main')
-        eq(why.get('T1'), ('parked 2 times, needs a person', 'wip/T1, wip/T1-2'), 'the dry run says why')
+        eq(why.get('T1'), ('parked 3 times, needs a person', 'wip/T1, wip/T1-2, wip/T1-3'), 'the dry run says why')
         h = S.held({}, 'main')
         eq(S.parked_now(set(), h), ['T1'], 'parked_now lists it')
         eq(S.parked_now({'T1'}, h), [], 'but not once tried: the first reason wins')
@@ -91,7 +91,7 @@ def test_parked(repo: Path):
         eq(SCHED.pick({}, set(), 'main')[0], 'T2', 'so does a pick that does not claim')
         eq(blocked, [], 'and none of them blocks it')
         eq(SCHED.pick({}, set(), 'main', claim=True)[0], 'T2', 'a claiming pick takes the next')
-        eq(blocked, [('T1', ('wip/T1', 'wip/T1-2'))], 'after blocking the parked one')
+        eq(blocked, [('T1', ('wip/T1', 'wip/T1-2', 'wip/T1-3'))], 'after blocking the parked one')
     finally:
         restore()
 
@@ -322,7 +322,7 @@ def test_alone_turn(tmp: Path):
     eq(S.choose(h, {'B1'}, 'main')[0], 'C1', 'ahead of a task that waited for a shared tool')
     eq(first(one, {'B1', 'C1'}), 'T2', 'C1 tried this run holds nothing')
     h = S.held(one, 'main')
-    parked = h._replace(parked={'C1': ['wip/C1', 'wip/C1-2']})
+    parked = h._replace(parked={'C1': ['wip/C1', 'wip/C1-2', 'wip/C1-3']})
     eq(S.choose(parked, {'B1'}, 'main')[0], 'T2', 'nor one that waits for a person')
     eq(S.choose(h._replace(alone=h.alone | {'T1'}, away=frozenset({'T1'})), {'B1'}, 'main'), None,
        'T1 itself alone and taken by hand: nothing starts beside it, as before')
@@ -636,11 +636,38 @@ def test_agent_held(tmp: Path):
     CF._cfg.cache_clear()
 
 
+def test_auto_retry(repo: Path):
+    print('F815: an idle run starts a parked task again by itself, once per park, then blocks it on a person')
+    RS.init(repo)
+    parks: dict = {'T1': ['wip/T1']}
+    blocked: list = []
+    restore = patched(parked_attempts=lambda: {k: list(v) for k, v in parks.items()},
+                      block_parked=lambda tid, wips, branch: blocked.append(tid) or True,
+                      parked_reasons=lambda tid: [f'{parks[tid][-1]}: tests fail after the merge'])
+    S.AUTO_RETRIED.clear()
+    try:
+        tried = {'T1', 'T3'}
+        eq(S.auto_retry(tried, 'main'), 'T1', 'idle with a parked tried task: it starts again')
+        has = S.auto_retry_line('T1')
+        check('tests fail after the merge' in has, 'its brief carries the gate failure', has)
+        eq(S.auto_retry(tried, 'main'), None, 'not twice for the same park')
+        parks['T1'].append('wip/T1-2')
+        eq(S.auto_retry(tried, 'main'), 'T1', 'a second failure: one more try, a fresh park')
+        parks['T1'].append('wip/T1-3')
+        eq(S.auto_retry(tried, 'main'), None, 'parked PARK_LIMIT times: no more tries')
+        eq((blocked, tried), (['T1'], {'T3'}), 'blocked on a person and out of tried: the run is not Stalled on it')
+        eq(S.auto_retry({'T3'}, 'main'), None, 'a tried task never parked is not started again')
+    finally:
+        restore()
+        S.AUTO_RETRIED.clear()
+        RS.C.notes('auto-retry.json').unlink(missing_ok=True)
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         os.environ['CLAUDE_CONFIG_DIR'] = tmp
         repo = make_repo(Path(tmp))
-        return report([lambda: test_explain(repo), lambda: test_parked(repo),
+        return report([lambda: test_explain(repo), lambda: test_parked(repo), lambda: test_auto_retry(repo),
                        lambda: test_release_taken(Path(tmp)), lambda: test_release_beside(Path(tmp)),
                        lambda: test_alone(Path(tmp)), lambda: test_critical_first(Path(tmp)), lambda: test_red_fix_first(Path(tmp)),
                        lambda: test_alone_turn(Path(tmp)),

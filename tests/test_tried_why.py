@@ -115,9 +115,9 @@ def test_retry():
     eq(tried, set(), 'back in the pool')
     print('B1153: a task parked PARK_LIMIT times: a Retry is the go-ahead, the parks no longer block it')
     from agent_runner import sched
-    for w in ('wip/T1', 'wip/T1-2'):
+    for w in ('wip/T1', 'wip/T1-2', 'wip/T1-3'):
         git(state.ROOT, 'branch', w)
-    eq(len(sched.parked_attempts().get('T1', [])), sched.PARK_LIMIT, 'parked twice: would block on a person')
+    eq(len(sched.parked_attempts().get('T1', [])), sched.PARK_LIMIT, 'parked three times: would block on a person')
     r = cmd('plan', 'retry', 'T1')
     eq(r.returncode, 0, f'second retry ran {r.stderr}')
     eq(sched.parked_attempts().get('T1', []), [], 'after Retry the earlier parks are forgiven')

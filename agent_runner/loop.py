@@ -1396,6 +1396,11 @@ class Run:
             from agent_runner import merge_health
             merge_health.tick(log)  # F768
         quiet = not procs and not waiting and not merging and not exit_hook.busy() and all(dt.datetime.now() >= t for t in self.free_at.values())
+        if quiet and tried and not PAUSED[0] and not stopping():  # F815: never idle on a task it may retry itself
+            from agent_runner.sched import auto_retry
+            if again := auto_retry(tried, self.branch):
+                tried.discard(again)
+                return None
         # Idle, never exit: tasks a human or a session commits later start without anyone restarting the
         # run. Logged once, and only with nothing running or merging, so no slot or finished branch is left
         # behind. A script waiting on the run watches run.log for `run idle`; the process itself ends only on Ctrl-C or `./run stop`.

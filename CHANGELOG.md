@@ -9,6 +9,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: merge queue gates stop while the usage limits pause the run, show 'Gate paused for limits', restart once they reset, and no gate runs past [run] gate_max_minutes (90) (B1173)
 - Fixed: the Lab button on agent-lab's own run page picked the lab core as its adapter and did not start (B1172)
 - Fixed: a slot that hits its memory cap is killed at once instead of stalling, which made systemd-oomd close unrelated desktop apps (B1174)
+- Changed: a task parked after a failed merge starts again by itself once the run is idle, with the gate failure in its brief, up to 3 tries; then it is blocked under Needs you instead of leaving the run Stalled (F815)
 - Changed: T156 checked again for a real multi-round merge repair (none yet) (T156)
 - Changed: T155 recorded that no real multi-round merge repair has happened yet (T155)
 - Changed: recorded that no real multi-round merge repair has happened yet to check (T154)
