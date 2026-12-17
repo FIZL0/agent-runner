@@ -67,8 +67,9 @@ class QueueRun:
                  repair: Callable[[str, str], bool] | None = None,
                  land: Callable[[str], str | None] | None = None,
                  urgent: Callable[[str], bool] = lambda t: False, can_start=None, log=print,
-                 ref: Callable[[str], str] | None = None):
+                 ref: Callable[[str], str] | None = None, limits: Callable[[], bool] | None = None):
         self.repo, self.branch, self.log = Path(repo), branch, log
+        self.limits = limits or GP.limits_paused  # B1173: True while the usage limits pause the run
         self.queue = MQ.MergeQueue()
         self.since_full = 0  # merges tested since the last whole gate (F769)
         self.repair, self.urgent = repair, urgent
@@ -145,6 +146,8 @@ class QueueRun:
 
     def _collect(self) -> None:
         for r in self.pool.collect():
+            if r.status == 'paused':
+                continue  # B1173: `_limits` starts it again once the limits lift
             if r.status == 'cancelled':
                 continue
             base = self.stacks.get(r.entry)
@@ -215,14 +218,36 @@ class QueueRun:
             started = getattr(self, 'started', {})
             ent = [{'id': e.task, 'state': e.state, 'since': started.get(e.task) if e.state == MQ.TESTING else None}
                    for e in self.queue.entries]
+            if getattr(self.pool, 'paused', ''):  # B1173: a paused gate says so, not a climbing minute count
+                for x in ent:
+                    if x['state'] == MQ.TESTING:
+                        x['since'], x['paused'] = None, True
             ent += [{'id': t, 'state': 'repair', 'since': None} for t in self.queue.evicted]
         return {'entries': ent, 'gates': self.pool.size}
+
+    def _limits(self) -> bool:
+        """B1173: pause the gates while the usage limits pause the run, start the paused ones again once they
+        lift. True while paused (no gate starts)."""
+        try:
+            held = bool(self.limits())
+        except Exception:  # noqa: BLE001 - a broken check never stops the queue
+            held = False
+        if held and not self.pool.paused:
+            if got := self.pool.pause('paused for limits'):
+                self.log(f'{", ".join(got)}: gate paused for the usage limits; it runs again once they reset')
+        elif not held and self.pool.paused:
+            for tid in self.pool.resume():
+                if tid not in self.waiting:
+                    self.waiting.append(tid)
+                    self.log(f'{tid}: the usage limits reset; its gate runs again')
+        return held
 
     def tick(self) -> None:
         with self.lock:
             self._collect()
             self._do_land()
-            self._start()
+            if not self._limits():
+                self._start()
 
     def run_until_empty(self, timeout: float = 120, poll: float = 0.05) -> bool:
         end = time.time() + timeout
