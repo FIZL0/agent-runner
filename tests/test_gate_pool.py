@@ -116,4 +116,14 @@ def t_queue_pause():
     q.pool.cancel('T1')
 
 
-sys.exit(report([t_side_by_side, t_cancel, t_flake, t_limit_pause, t_queue_pause]))
+def t_repair_waits():
+    """B1175: a merge-queue repair waits out the usage-limit pause, polling, then goes on."""
+    held = [True, True, False]
+    sleeps = []
+    G.wait_limits(lambda: held.pop(0), sleep=sleeps.append)
+    eq(len(sleeps), 2, 'waits while paused, returns once the limits reset')
+    G.wait_limits(lambda: False, sleep=sleeps.append)
+    eq(len(sleeps), 2, 'no pause: no wait')
+
+
+sys.exit(report([t_side_by_side, t_cancel, t_flake, t_limit_pause, t_queue_pause, t_repair_waits]))

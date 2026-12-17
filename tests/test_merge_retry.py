@@ -53,4 +53,19 @@ with tempfile.TemporaryDirectory() as t:
     why = MR.repair('T3', 'main', d, glog, repair_merge=lambda *a: (calls.append(1), MR.RETRY[0])[1], git=git, tries=3)
     check(len(calls) == 3 and MR.retryable(why), 'bounded: gives up after the tries')
 
+    # B1175: no repair session starts while the usage limits pause the run; it waits for the reset
+    calls.clear()
+    paused = [True, True, False]
+    seen = []
+
+    def during(*a):
+        seen.append(paused[0])
+        return MR.RETRY[0]
+
+    def hold():
+        while paused[0]:
+            paused.pop(0)
+    why = MR.repair('T4', 'main', d, glog, repair_merge=during, git=git, tries=2, hold=hold)
+    check(seen == [False, False], 'a repair session starts only once the usage-limit pause has ended')
+
 sys.exit(1 if fails else 0)

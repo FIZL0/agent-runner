@@ -84,6 +84,20 @@ def limits_paused() -> bool:
     return False
 
 
+def wait_limits(limits=None, sleep=None, log=lambda s: None) -> None:
+    """B1175: wait while the usage limits pause the run, so a merge-queue repair session starts only after the
+    reset (a session started in the pause would stall, and its gate with it)."""
+    import time
+    limits = limits or limits_paused
+    sleep = sleep or time.sleep
+    said = False
+    while limits():
+        if not said:
+            log('a merge-queue repair waits for the usage limits to reset')
+            said = True
+        sleep(30)
+
+
 def gate_dir(root: Path, n: int) -> Path:
     return Path(root) / f'gate{n}'
 

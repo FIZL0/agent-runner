@@ -23,7 +23,7 @@ def retryable(why: str | None) -> bool:
 
 def repair(tid: str, branch: str, d: Path, gate_log: Path, *, repair_merge: Callable, git: Callable,
            log: Callable = lambda s: None, tries: int = REPAIR_TRIES,
-           final: Callable = lambda why: False) -> str | None:
+           final: Callable = lambda why: False, hold: Callable = lambda: None) -> str | None:
     """`repair_merge(tid, branch, d)` until it commits a fix on top (None) or says why no session can (that
     why); a retryable why resets `d` to the merge and tries again, with the last why added to `gate_log`."""
     start = git('rev-parse', 'HEAD', cwd=d).stdout.strip()
@@ -33,6 +33,7 @@ def repair(tid: str, branch: str, d: Path, gate_log: Path, *, repair_merge: Call
         out = ''
     why = None
     for n in range(1, tries + 1):
+        hold()  # B1175: no repair session starts while the usage limits pause the run
         why = repair_merge(tid, branch, d)
         if not retryable(why) or final(why):  # an answer (MAIN: ...) is not a failed session
             return why

@@ -428,6 +428,7 @@ def _repair_in(q: QueueRun, tid: str, branch: str) -> str:
     M.C.notes('merge-gate.log').write_text(out or q.why.get(tid, ''), encoding='utf-8')
     from agent_runner import merge_retry  # F813: retried until a session commits a fix, not parked after one
     why = merge_retry.repair(tid, branch, d, M.C.notes('merge-gate.log'), repair_merge=M.repair_merge, git=git, log=M.log,
+                              hold=lambda: GP.wait_limits(q.limits, log=M.log),
                               final=lambda w: red_queue.mains_own_said(M.C.notes('fixer.log').read_text(encoding='utf-8', errors='replace').rsplit('\n=== ', 1)[-1], branch) is not None if M.C.notes('fixer.log').exists() else False)
     if why and (fix := red_queue.said_mains_own(tid, branch, out or q.why.get(tid, ''), why)):
         return fix  # B1170: the repair session says the failure is the shared branch's own: held, not parked
