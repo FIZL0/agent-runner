@@ -1,5 +1,12 @@
 """F810: a slot whose session is a memory hog under a small cap is killed alone (the run goes on), resumes once,
-and is blocked after its second kill, with the peak in the reason."""
+and is blocked after its second kill, with the peak in the reason.
+
+T158: by default the kernel's kill is SIMULATED (scope argv built without starting it, scope results faked), so the
+gate never makes a real OOM kill (and no desktop OOM notification). Tradeoff: the default run does not prove that
+systemd really kills the hog and reports Result=oom-kill. That real-kernel coverage is opt-in:
+
+    AGENT_RUNNER_REAL_OOM=1 python3 tests/test_slot_oom.py   (and tests/test_plat.py)
+"""
 from __future__ import annotations
 
 import subprocess
@@ -9,6 +16,10 @@ from pathlib import Path
 
 from _check import check, report, git
 from agent_runner import plat, slot_oom, state as S
+
+import os
+REAL_OOM = os.environ.get('AGENT_RUNNER_REAL_OOM') == '1'
+SKIP_REAL = 'SKIP real OOM kill (simulated instead; set AGENT_RUNNER_REAL_OOM=1 to run it for real)'
 
 HOG = [sys.executable, '-c', 'b = []\nwhile True: b.append(bytearray(16 << 20))']
 
@@ -21,8 +32,9 @@ def hog_once(n: int) -> None:
 
 
 def test_oom() -> None:
-    if not plat.slot_scope('agent-runner-probe', 1 << 26):
-        print('no systemd user scopes here: only the decisions are checked')
+    real = REAL_OOM and bool(plat.slot_scope('agent-runner-probe', 1 << 26))
+    if not real:
+        print(SKIP_REAL if not REAL_OOM else 'no systemd user scopes here: only the decisions are checked')
     with tempfile.TemporaryDirectory() as d:
         tmp = Path(d)
         git(tmp, 'init', '-q')
@@ -33,7 +45,7 @@ def test_oom() -> None:
         S.init(tmp)
         total = plat.slot_memory_max(1.0)
         S.C.run['slot_memory_share'] = (96 << 20) / total  # a 96 MB cap
-        if plat.slot_scope('agent-runner-probe', 1 << 26):
+        if real:
             hog_once(1)
             first = slot_oom.ended(1, 'F1')
             check(first and first[0] == 'resume' and 'killed for memory (peak' in first[1], 'first kill resumes', first)
@@ -42,16 +54,30 @@ def test_oom() -> None:
             second = slot_oom.ended(1, 'F1')
             check(second and second[0] == 'block', 'second kill blocks', second)
         else:
-            slot_oom.unit_file(1).write_text('x', encoding='utf-8')
-            real = plat.scope_result
-            plat.scope_result = lambda u: {'Result': 'oom-kill', 'MemoryPeak': str(100 << 20)}
+            # Simulated: scoped() builds the real scope argv (no probe, nothing started); the kill is faked.
+            real_scope, real_result = plat.slot_scope, plat.scope_result
+            results = {}
+            plat.slot_scope = lambda unit, cap=None, probe=True: real_scope(unit, cap, probe=False)
+            plat.scope_result = lambda u: results.get(u, {})
             try:
-                check(slot_oom.ended(1, 'F1') == ('resume', 'killed for memory (peak 100 MB)'), 'first resumes')
-                slot_oom.unit_file(1).write_text('x', encoding='utf-8')
+                argv = slot_oom.scoped(1, HOG)
+                check(argv[0] == 'systemd-run' and argv[-len(HOG):] == HOG and any(a.startswith('MemoryMax=') for a in argv), 'the session gets a capped scope', argv)
+                unit = slot_oom.unit_file(1).read_text(encoding='utf-8')
+                results[unit] = {'Result': 'success', 'MemoryPeak': str(10 << 20)}
+                check(slot_oom.ended(1, 'F1') is None, 'a scope that ended well: no kill')
+                slot_oom.scoped(1, HOG)
+                unit = slot_oom.unit_file(1).read_text(encoding='utf-8')
+                results[unit] = {'Result': 'oom-kill', 'MemoryPeak': str(100 << 20)}
+                first = slot_oom.ended(1, 'F1')
+                check(first == ('resume', 'killed for memory (peak 100 MB)'), 'first kill resumes, with the peak', first)
+                check(slot_oom.ended(1, 'F1') is None, 'read once')
+                slot_oom.scoped(1, HOG)
+                unit = slot_oom.unit_file(1).read_text(encoding='utf-8')
+                results[unit] = {'Result': 'oom-kill', 'MemoryPeak': str(120 << 20)}
                 second = slot_oom.ended(1, 'F1')
-                check(second and second[0] == 'block', 'second blocks')
+                check(second == ('block', 'killed for memory (peak 120 MB)'), 'second kill blocks', second)
             finally:
-                plat.scope_result = real
+                plat.slot_scope, plat.scope_result = real_scope, real_result
         ok_scope = slot_oom.scoped(2, ['true'])
         S.C.run['slot_memory_share'] = 0
         check(slot_oom.scoped(2, ['true']) == ['true'], 'share 0: no scope', ok_scope)
@@ -70,6 +96,9 @@ def test_run_loop() -> None:
     import json
     import os
     import shutil
+    if not REAL_OOM:
+        print('SKIP whole run: ' + SKIP_REAL)
+        return
     if not shutil.which('node') or not plat.slot_scope('agent-runner-probe', 1 << 26):
         print('SKIP whole run: needs node and systemd user scopes')
         return
