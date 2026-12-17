@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Lazyrunner sidebar folds Chats (2 opens), letter keys like H for Home, most-used order (F814)
 - Fixed: a task stopped with s! resumes when the next run has fewer slots (B1177's fix had not landed) (T157)
 - Changed: the OOM tests simulate the kill by default; a real kernel OOM kill is opt-in with AGENT_RUNNER_REAL_OOM=1 (T158)
 - Added: a test that the merge queue sees a usage-limit pause from its pause marks (T159)
