@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a test that the merge queue sees a usage-limit pause from its pause marks (T159)
 - Fixed: a task stopped with s! now resumes in the next run even when that run has fewer slots than the slot it waited in (B1177)
 - Fixed: a merge-queue repair no longer starts a session during a usage-limit pause; it waits for the reset (B1175)
 - Fixed: Lazyrunner sidebar rows no longer turn into empty boxes when the sidebar scrolls (B1176)
