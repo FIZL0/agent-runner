@@ -126,4 +126,26 @@ def t_repair_waits():
     eq(len(sleeps), 2, 'no pause: no wait')
 
 
-sys.exit(report([t_side_by_side, t_cancel, t_flake, t_limit_pause, t_queue_pause, t_repair_waits]))
+def t_limits_marks():
+    """T159: limits_paused reads cap_hold's real `<tid>.suspended` marks: a future `until` pauses, a past or
+    broken one does not (the live run page's 'paused' hangs on this)."""
+    import json
+    from agent_runner import state
+    d = Path(tempfile.mkdtemp())
+
+    class _C:
+        def notes(self, *parts):
+            return d.joinpath(*parts)
+    old, state.C = state.C, _C()
+    try:
+        eq(G.limits_paused(), False, 'no marks: not paused')
+        (d / 'X1.suspended').write_text(json.dumps({'until': time.time() - 60}), encoding='utf-8')
+        (d / 'X2.suspended').write_text('not json', encoding='utf-8')
+        eq(G.limits_paused(), False, 'a past or broken mark: not paused')
+        (d / 'X3.suspended').write_text(json.dumps({'until': time.time() + 600}), encoding='utf-8')
+        eq(G.limits_paused(), True, 'a mark until the future: paused')
+    finally:
+        state.C = old
+
+
+sys.exit(report([t_side_by_side, t_cancel, t_flake, t_limit_pause, t_queue_pause, t_repair_waits, t_limits_marks]))
