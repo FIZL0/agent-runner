@@ -56,4 +56,4 @@ def after(run) -> None:
     block_asks(branch, run.tried)  # F102: an ask whose block could not be committed when it was parked
     take_keys()
     # an exit may have queued one
-    run.waiting = {n: q for n, q in queued().items() if n in run.free_at and n <= run.slots}
+    run.waiting = {n: q for n, q in queued().items() if n in run.free_at}  # T157: past the count too
