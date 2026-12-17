@@ -16,11 +16,11 @@ function tabDraw(){
   const off=HOME_PAGE||atAll()||!!S.thread||S.view==='talk';
   el.hidden=off;if(!off)setHTML(el,tabHTML());
 }
-/* F686: the number keys 1 to 7 open the sidebar's entries in its order (navKey), as Lazyrunner's do; not while typing,
+/* F686: the number keys 1 to 7 open the sidebar's entries in its order (navKey); Lazyrunner has its own (lazyPanel); not while typing,
    with a sheet open, with a modifier held, or on Runner Home's own page */
 addEventListener('keydown',e=>{  // the window's: tests find 184-keys.js's document listener by its text
   const m=/^(?:Digit|Numpad)([1-9])$/.exec(e.code||'');
-  if(!m||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||HOME_PAGE||S.sheet||typingIn(e.target))return;
+  if(!m||lazyOn()||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||HOME_PAGE||S.sheet||typingIn(e.target))return;
   const k=navKey(m[1]);if(!k)return;
   e.preventDefault();goView(k);
 });

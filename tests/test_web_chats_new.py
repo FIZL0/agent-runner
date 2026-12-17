@@ -36,7 +36,7 @@ def test_new_chat(tmp: Path) -> None:
     """F84: a + on the Chats heading row starts a new chat (new_control through /act, which runs control --new)."""
     fake_repo(tmp)
     page = W.page_html().decode()
-    check('<div class="shead row"><span>Chats</span><button class="shadd" data-new title="New chat">${I.plus}Chat</button>' in page,
+    check(":'<span>Chats</span>'}<button class=\"shadd\" data-new title=\"New chat\">${I.plus}Chat</button>" in page,
           'the + Chat sits at the end of the Chats heading row')
     eq(len(re.findall(r'<button[^>]* data-new[ >]', page)), 1, 'F150: and nowhere else but the top bar (plusBtn, B762)')
     check("newChat('new_control',{},'New chat')" not in page and "outbox(name,{...args,wait:false}" in page,

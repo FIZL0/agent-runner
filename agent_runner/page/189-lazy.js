@@ -4,12 +4,16 @@
    In a narrow window (under 760px) the page keeps the Standard layout with its sidebar drawer, and the keys still work (B971). */
 const UI_KEY='ui:look';
 /* the panels: the key, what it opens (a sidebar view, 'sessions': the sidebar's chats and agents, or 'projects': All
-   projects, the Overview and Devices), its name. B913: Concepts is [6], All projects [7]; Needs you is on Home [1] */
-const LAZY_PANELS=[['1','home','Home'],['2','sessions','Sessions'],['3','plan','Plans'],['4','tools','Tools'],['5','settings','Settings'],
-  ['6','concepts','Concepts'],['7','projects','All projects']];
+   projects, the Overview and Devices), its name. The numbers run down the sidebar as side() draws it (Home, Chats,
+   LAZY_NAV), the most used first; 0 is All projects */
+const LAZY_PANELS=[['1','home','Home'],['2','sessions','Chats'],['3','plan','Work'],['4','needs','Needs you'],['5','review','Review'],
+  ['6','concepts','Concepts'],['7','goals','Goals'],['8','tools','Tools'],['9','settings','Settings'],['0','projects','All projects']];
+/* a panel's letter, shown on its row; the ones other keys have (N new chat, R release, G go on, S stop) are not used */
+const LAZY_LETTERS={H:'home',W:'plan',Y:'needs',V:'review',C:'concepts',O:'goals',T:'tools',',':'settings',A:'projects'};
+const lazyPanelOf=k=>LAZY_PANELS.find(x=>x[0]===k||x[1]===LAZY_LETTERS[k]);
 const LAZY_ROW_KEYS=[['J K','move the Plans row down or up'],['e','edit the row'],['n','add a task (on Plans), else new chat'],['g','the row\'s changes'],
   ['D','delete the chat or row (with Undo)'],['r','rename the chat'],['o','open the row'],['a','approve, or answer the Needs you row'],['R','release when the running tasks land']];
-const LAZY_KEYS=[['1-7','go to a panel: 1 Home (with Needs you), 6 Concepts, 7 All projects'],['j k','move, or scroll the main pane'],['Enter l','open in the main pane'],['h l','previous or next tab; h on the first goes back'],
+const LAZY_KEYS=[['2','open the chats; again folds them'],...Object.entries(LAZY_LETTERS).map(([l,v])=>{const p=LAZY_PANELS.find(x=>x[1]===v);return [`${l} ${p[0]}`,p[2]]}),['j k','move, or scroll the main pane'],['Enter l','open in the main pane'],['h l','previous or next tab; h on the first goes back'],
   ['i','type in the box (insert mode)'],['Esc','back to normal mode'],['a d p','approve, drop or park the row'],['c n N','new chat (n on Plans adds a task)'],['?','this list of keys']];
 const LAZY_INSERT_KEYS=[['Esc','normal mode'],['Enter','send'],['↑ ↓','earlier messages'],['Ctrl+C','interrupt the chat']];
 const UI_THEMES=[['','Standard'],['ryha','ryha'],['light','light'],['terminal','terminal'],['omarchy','omarchy']];
@@ -31,8 +35,12 @@ function uiApply(){
   if(on){r.dataset.ui=u.theme;r.dataset.theme=getComputedStyle(r).colorScheme==='light'?'light':'dark'}
   else{delete r.dataset.ui;delete r.dataset.theme}
   r.classList.toggle('lazy',u.layout==='lazy');r.classList.toggle('lazybar',u.layout==='lazy'&&!!u.keybar);
-  keyBarDraw();
+  keyBarDraw();lazySideRedraw();
 }
+/* F814: the sidebar's Lazyrunner order (folded Chats, LAZY_NAV) depends on the layout and the width: redraw it when that flips */
+let LZSIDE=null;
+function lazySideRedraw(){const w=lazySide();if(w===LZSIDE)return;LZSIDE=w;if(S.snap)side()}
+addEventListener('resize',lazySideRedraw);
 /* B971: the keys work at every width; narrower than 760px the sidebar is the drawer (lazyNarrow): its rows are moved in
    only while it is open, 2 opens it, and a panel key or Esc closes it */
 const lazyOn=()=>document.documentElement.classList.contains('lazy');
@@ -65,6 +73,7 @@ function lazyPageKey(e){
     i:()=>{if(field){LZ.typing=true;keyBarDraw()}},
     Enter:()=>{if(field){LZ.typing=true;keyBarDraw()}else if(at&&at!==document.body)at.click()},
     ' ':()=>{if(at&&at!==document.body&&!field)at.click()}}[k];
+  if(lazyPanelOf(k)){LZ.page='';lazyPanel(k);keyBarDraw();return true}  // a panel key goes straight to another panel
   if(!go)return field;  // other keys never type in a field that is only highlighted
   go();return true;
 }
@@ -72,11 +81,11 @@ const lazyRunKeys=()=>LAZY_RUN_KEYS.map(k=>controlsOf('run').find(c=>c.tui===k))
 SHEETS.lazykeys=()=>`<h2>Keys</h2>${(atAll()?LAZY_ALL_KEYS:LAZY_KEYS).concat(lazyOnWork()?lazyRunKeys():[],LAZY_ROW_KEYS.filter(([k])=>k!=='R'||lazyOnWork())).map(([k,w])=>`<div class="it setrow"><span class="grow">${esc(w)}</span><span class="k">${esc(k)}</span></div>`).join('')}<div class="btns"><button class="btn" data-closesheet>Done</button></div>`;
 document.addEventListener('change',e=>{const t=e.target, k=t.dataset&&t.dataset.uiset;if(k)uiSet(k,t.type==='checkbox'?t.checked:t.value)});
 /* what j and k move between: the panels' rows in the sidebar (B971: a closed drawer's rows are left out) */
-const lazyRows=()=>(atAll()?lazyAllRows():[...$('sidein').querySelectorAll('button[data-view],[data-thread],[data-new]')]).filter(b=>b.offsetParent&&!(lazyNarrow()&&!S.drawer&&$('side').contains(b)));
+const lazyRows=()=>(atAll()?lazyAllRows():[...$('sidein').querySelectorAll('button[data-view],[data-chatsfold],[data-thread],[data-new]')]).filter(b=>b.offsetParent&&!(lazyNarrow()&&!S.drawer&&$('side').contains(b)));
 /* FIX4: on All projects (Overview and Devices) j/k walk the sidebar's Overview, projects and Devices rows, then the
    Overview's project cards; Enter or l opens the focused project, h goes back to the project */
 const lazyAllRows=()=>[...$('sidein').querySelectorAll('[data-alltab],a.prow[data-pkey]'),...$('body').querySelectorAll('.pname[data-pkey]')];
-const LAZY_ALL_KEYS=[['j k','next or previous project'],['Enter l','open the project'],['h','back to the project'],['?','this list of keys']];
+const LAZY_ALL_KEYS=[['j k','next or previous project'],['Enter l','open the project'],['h','back to the project'],['H W 2 …','a view or the chats of the project'],['?','this list of keys']];
 function lazyAllKey(k){
   const at=document.activeElement, rs=lazyRows(), on=rs.includes(at);
   if(k==='j'||k==='k'){if(!on){const f=rs.find(r=>r.classList.contains('on'))||rs[0];if(f){f.focus();f.scrollIntoView({block:'nearest'})}return true}
@@ -86,15 +95,26 @@ function lazyAllKey(k){
   return false;
 }
 function lazyPanel(k){
-  const p=LAZY_PANELS.find(x=>x[0]===k);if(!p)return;
+  const p=lazyPanelOf(k);if(!p)return;
   /* B913: All projects (the Overview and Devices) goes up a level, the way the sidebar's All projects row does */
   if(p[1]==='projects'){if(atAll())focusSide('[data-alltab]');else goUp(false,true);return}
+  /* from All projects: back into the project first, as its rows are not in the sidebar there */
+  if(atAll()){if(p[1]!=='sessions')S.below={v:p[1],t:null,c:null};goDown(false,true);if(atAll())return}
+  if(p[1]==='sessions'&&lazySide()){lazyChats();return}
   const b=p[1]==='sessions'?$('sidein').querySelector('[data-thread]')||$('sidein').querySelector('[data-new]'):$('sidein').querySelector(`[data-view="${p[1]}"]`);
   if(!b)return;
   if(p[1]==='sessions'&&lazyNarrow()&&!S.drawer){S.drawer=true;render();let n=0;
     const f=()=>{const r=$('sidein').querySelector('[data-thread]')||$('sidein').querySelector('[data-new]');if(!r||!S.drawer)return;r.focus();
       if(document.activeElement!==r&&++n<20)setTimeout(f,30)};f();return}  // B971: the row takes the focus once the drawer shows
   b.focus();if(p[1]!=='sessions')b.click();
+}
+/* 2 on a wide window: unfolds Chats and goes to the open chat's row, or the first one; pressed again there, folds them */
+function lazyChats(){
+  const side=$('sidein'), at=document.activeElement, rows=()=>[...side.querySelectorAll('[data-thread]:not([data-k^="ag:"])')];
+  if(chatsOpen()&&(rows().includes(at)||side.contains(at)&&at.matches('[data-chatsfold]'))){chatsFlip();return}
+  if(!chatsOpen())chatsFlip();
+  const rs=rows(), r=rs.find(b=>b.dataset.thread===S.thread)||rs[0]||side.querySelector('[data-chatsfold]');
+  if(r){r.focus({preventScroll:true});r.scrollIntoView({block:'nearest'})}
 }
 function lazyMove(d){
   const rs=lazyRows(), i=rs.indexOf(document.activeElement);
@@ -177,7 +197,7 @@ document.addEventListener('keydown',e=>{
     J:()=>lazyGrip(1),K:()=>lazyGrip(-1),e:()=>lazyRowAct('edit'),n:()=>lazyOnPlans()?lazyPress('[data-about="new"]','3'):lazyNewChat(),
     g:()=>lazyRowAct('changes')||lazyRowAct('diff'),r:lazyRename,o:()=>{const a=document.activeElement;if(a&&a!==document.body)a.click()},
     R:()=>!lazyOnWork()?toast('R: on the Work page'):((S.snap&&S.snap.release_acts)||[]).includes('release_wait')?lazyCtl('release_wait'):toast('R: no release to start now',true)}[k]
-    ||(/^[1-7]$/.test(k)?()=>lazyPanel(k):LAZY_RUN_KEYS.includes(k)?()=>lazyRunKey(k):null);
+    ||(lazyPanelOf(k)?()=>lazyPanel(k):LAZY_RUN_KEYS.includes(k)?()=>lazyRunKey(k):null);
   if(!go)return;
   e.preventDefault();go();
 });

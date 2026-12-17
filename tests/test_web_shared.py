@@ -131,7 +131,7 @@ def test_page(tmp: Path) -> None:
         srv.stop()
     for part in ('New chat', "['home','Home'],['needs','Needs you'],['review','Review'],['status','Running now'],['plan','Work'],['history','Done'],['goals','Goals']", "const NAV_KEYS=['home','needs','plan','goals','talk','tools','settings','concepts']", "const NAV_TOP=['home','needs','review','plan','goals','concepts']", "const TABS=[['needs','Needs you']", "home:homeHTML,needs:()=>needsHTML()", "home:'Home',needs:'Needs you'", "['tools','Tools'],['settings','Settings']",
                  'Style rules: docs/STYLE.md',
-                 '<div class="shead row"><span>Chats</span>', '<div class="shead">Agents working</div>', 'class="livedot"',
+                 '<div class="shead row">', "'<span>Chats</span>'", '<div class="shead">Agents working</div>', 'class="livedot"',
                  'S.snap.machine', 'usage ${esc(use)}',  # the sidebar
                  'side.open', 'class="scrim"', 'data-menu',  # a drawer on a phone
                  'How can I help with the run?', 'data-quick="since">', 'What changed',
