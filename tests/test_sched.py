@@ -663,11 +663,53 @@ def test_auto_retry(repo: Path):
         RS.C.notes('auto-retry.json').unlink(missing_ok=True)
 
 
+def test_auto_retry_real(repo: Path):
+    print('T160: real parked branches and ledger lines: retried by itself twice, then blocked on a person in the plan')
+    RS.init(repo)
+    S.AUTO_RETRIED.clear()
+    led = RS.C.notes('ledger.md')
+    old = led.read_text(encoding='utf-8') if led.exists() else None
+    made: list = []
+
+    def park(name: str, why: str):
+        git(repo, 'branch', name, 'main')
+        made.append(name)
+        with led.open('a', encoding='utf-8') as f:
+            f.write(f'- T3: not merged, parked as {name} — {why}\n')
+    try:
+        park('wip/T3', 'tests fail after the merge: test_c')
+        eq(S.parked_attempts().get('T3'), ['wip/T3'], 'the real wip branch counts as a failed merge')
+        tried = {'T3'}
+        eq(S.auto_retry(tried, 'main'), 'T3', 'idle: the parked task starts again by itself')
+        check('test_c' in S.auto_retry_line('T3'), 'its brief says why the merge failed', S.auto_retry_line('T3'))
+        eq(S.auto_retry({'T3'}, 'main'), None, 'not twice for the same park')
+        park('wip/T3-2', 'conflict in c.py')
+        eq(S.auto_retry({'T3'}, 'main'), 'T3', 'failed again: one more try')
+        check('c.py' in S.auto_retry_line('T3'), 'the newest failure in the brief', S.auto_retry_line('T3'))
+        park('wip/T3-3', 'tests fail again')
+        tried = {'T3'}
+        eq(S.auto_retry(tried, 'main'), None, 'third park: no more tries')
+        todo = (repo / 'plan/TODO.md').read_text(encoding='utf-8')
+        line = next(l for l in todo.splitlines() if '**T3**' in l)
+        check('DECIDE: T3 failed its merge 3 times' in line, 'the plan blocks T3 on a person, committed', line)
+        eq(git(repo, 'status', '--porcelain', '--', 'plan/TODO.md').strip(), '', 'the block is committed')
+        eq(S.parked_attempts().get('T3'), None, 'the attempts asked about no longer count')
+    finally:
+        for b in made:
+            git(repo, 'branch', '-q', '-D', b)
+        if old is None:
+            led.unlink(missing_ok=True)
+        else:
+            led.write_text(old, encoding='utf-8')
+        S.AUTO_RETRIED.clear()
+        RS.C.notes('auto-retry.json').unlink(missing_ok=True)
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         os.environ['CLAUDE_CONFIG_DIR'] = tmp
         repo = make_repo(Path(tmp))
-        return report([lambda: test_explain(repo), lambda: test_parked(repo), lambda: test_auto_retry(repo),
+        return report([lambda: test_explain(repo), lambda: test_parked(repo), lambda: test_auto_retry(repo), lambda: test_auto_retry_real(repo),
                        lambda: test_release_taken(Path(tmp)), lambda: test_release_beside(Path(tmp)),
                        lambda: test_alone(Path(tmp)), lambda: test_critical_first(Path(tmp)), lambda: test_red_fix_first(Path(tmp)),
                        lambda: test_alone_turn(Path(tmp)),
