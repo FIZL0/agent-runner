@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the OOM tests simulate the kill by default; a real kernel OOM kill is opt-in with AGENT_RUNNER_REAL_OOM=1 (T158)
 - Fixed: a task stopped with s! now resumes in the next run even when that run has fewer slots than the slot it waited in (B1177)
 - Fixed: merge queue gates stop while the usage limits pause the run, show 'Gate paused for limits', restart once they reset, and no gate runs past [run] gate_max_minutes (90) (B1173)
 - Fixed: the Lab button on agent-lab's own run page picked the lab core as its adapter and did not start (B1172)
