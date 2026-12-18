@@ -121,12 +121,12 @@ def check_releases(c, now: float | None = None, released=gh_release, add=None) -
     return filed
 
 
-_TRY_ENDS = ('landed', 'part landed', 'parked', 'dropped', 'no commits')
+_TRY_ENDS = ('landed', 'part landed', 'parked', 'left', 'dropped', 'no commits')
 
 
 def task_start(c, tid: str) -> float | None:
     """B86 (archer): when task `tid`'s current try started: its first `started` run event since its last landing,
-    parking or drop (a resumed session logs `started` again; an older try's start is not this one's). None when
+    parking, leaving for a person or drop (a resumed session logs `started` again; an older try's start is not this one's). None when
     events.jsonl has none."""
     try:
         lines = c.notes('events.jsonl').read_text(encoding='utf-8', errors='replace').splitlines()

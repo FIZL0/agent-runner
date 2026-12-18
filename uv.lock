@@ -5,3 +5,6 @@ requires-python = ">=3.11"
 [[package]]
 name = "agent-runner"
 source = { editable = "." }
+
+[package.metadata]
+provides-extras = ["windows", "voice", "devices"]
