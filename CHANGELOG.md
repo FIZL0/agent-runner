@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a push of main the remote refuses (origin not moved) now says so with the remote's reason, instead of waiting for a merge that never takes anything in (B1179)
 - Fixed: tests/test_sched.py no longer runs a real merge health check or tries to plan add a task (B1178)
 - Changed: T162 check of the Merge queue during a usage-limit pause still waits for a real pause (T162)
 ## 0.129.0 (2026-12-17)
