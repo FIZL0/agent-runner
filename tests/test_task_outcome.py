@@ -234,6 +234,37 @@ def test_release():
                                   add=lambda a: 'B100'), ['B100'], 'no release after the wait queues a fix task')
 
 
+def test_release_from_start():
+    """B86 (archer): a V task that publishes its release during its session (archer's V7 ran ios_build.sh, release
+    at 21:22Z, done at 21:29Z) is measured from the task's start, not its done/merge."""
+    import datetime as dt
+    with tempfile.TemporaryDirectory() as d:
+        c = Conf(Path(d))
+        c.done.write_text(c.done.read_text() + '- [x] **V7** Release 1.2.0\n', encoding='utf-8')
+        start = dt.datetime.now().replace(microsecond=0) - dt.timedelta(minutes=14)
+        evs = [{'time': (start - dt.timedelta(hours=2)).isoformat(), 'kind': 'started', 'id': 'V7'},
+               {'time': (start - dt.timedelta(hours=2)).isoformat(), 'kind': 'part landed', 'id': 'V7'},
+               {'time': start.isoformat(), 'kind': 'started', 'id': 'V7'},
+               {'time': (start + dt.timedelta(minutes=5)).isoformat(), 'kind': 'started', 'id': 'V7',
+                'text': 'slot 1: V7 resumed with the person\'s answer'},
+               {'time': start.isoformat(), 'kind': 'started', 'id': 'V8'}]
+        c.notes('events.jsonl').write_text(''.join(json.dumps(e) + '\n' for e in evs), encoding='utf-8')
+        outcome.on_done(c, 'V7', 'V7 release', F('fixed'))
+        published = start.timestamp() + 7 * 60  # during the session, 7 minutes before done
+        seen = []
+        got = outcome.check_releases(c, released=lambda since: seen.append(since) or (
+            ('ok', '') if published >= since - 300 else ('pending', '')), add=lambda a: 'B99')
+        eq(got, [], 'a release made during the V task counts')
+        eq(seen, [start.timestamp()], 'measured from the try\'s first start, not a resume or an older try')
+        check(not list(c.notes('outcome-release', 'x').parent.glob('*.json')), 'pending check cleared')
+    with tempfile.TemporaryDirectory() as d:
+        c = Conf(Path(d))
+        before = __import__('time').time()
+        outcome.pend_release(c, 'V9')
+        at = json.loads(c.notes('outcome-release', 'V9.json').read_text())['at']
+        check(at >= before - 1, 'no start event: falls back to done\'s time')
+
+
 def test_follow_up():
     with tempfile.TemporaryDirectory() as d:
         c = Conf(Path(d))
@@ -280,4 +311,4 @@ def test_by_hand_button():
 
 if __name__ == '__main__':
     sys.exit(report([test_flags, test_refusals, test_items, test_keep_without_state, test_card, test_fix_it, test_release,
-                     test_follow_up, test_by_hand_button]))
+                     test_release_from_start, test_follow_up, test_by_hand_button]))
