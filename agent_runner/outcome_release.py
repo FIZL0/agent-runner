@@ -121,10 +121,39 @@ def check_releases(c, now: float | None = None, released=gh_release, add=None) -
     return filed
 
 
+_TRY_ENDS = ('landed', 'part landed', 'parked', 'dropped', 'no commits')
+
+
+def task_start(c, tid: str) -> float | None:
+    """B86 (archer): when task `tid`'s current try started: its first `started` run event since its last landing,
+    parking or drop (a resumed session logs `started` again; an older try's start is not this one's). None when
+    events.jsonl has none."""
+    try:
+        lines = c.notes('events.jsonl').read_text(encoding='utf-8', errors='replace').splitlines()
+    except (OSError, AttributeError):
+        return None
+    start = None
+    for l in lines:
+        try:
+            e = json.loads(l)
+        except ValueError:
+            continue
+        if not isinstance(e, dict) or e.get('id') != tid:
+            continue
+        if e.get('kind') in _TRY_ENDS:
+            start = None
+        elif e.get('kind') == 'started' and start is None:
+            start = _ts(e.get('time', '')) or None
+    return start
+
+
 def pend_release(c, tid: str, title: str = '') -> Path:
-    """`done` of a V task: the runner checks its release once it lands (`check_releases`)."""
+    """`done` of a V task: the runner checks its release once it lands (`check_releases`), counting a release made
+    since the task's try started (B86: a V task may publish it during its session, long before done)."""
+    now = time.time()
+    start = task_start(c, tid)
     f = _pending_file(c, tid)
-    f.write_text(json.dumps({'at': time.time(), 'title': title or tid}), encoding='utf-8')
+    f.write_text(json.dumps({'at': start if start and start <= now else now, 'title': title or tid}), encoding='utf-8')
     return f
 
 
