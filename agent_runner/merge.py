@@ -1147,7 +1147,9 @@ def upstream(branch: str, d: Path) -> str:
     remote = C.push_remote
     if not (C.push_merge and remote) or git('remote', 'get-url', remote).returncode:
         return ''
-    _net(ROOT)('fetch', '-q', remote, branch)
+    if (got := _net(ROOT)('fetch', '-q', remote, branch)).returncode:  # B1179: say so, not a silent ''
+        log(f'could not fetch {remote}/{branch} to take it in before the gate: '
+            f'{(got.stderr.strip().splitlines() or ["no message"])[-1][:200]}')
     ref = f'refs/remotes/{remote}/{branch}'
     if git('rev-parse', '-q', '--verify', ref).returncode or \
             not git('merge-base', '--is-ancestor', ref, 'HEAD', cwd=d).returncode:

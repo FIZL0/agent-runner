@@ -133,6 +133,14 @@ def push(cwd: Path, branch: str, shared: bool = False) -> str:
     why = (first.stderr.strip().splitlines() or ['no message'])[-1][:200]
     if shared:
         net('fetch', '-q', remote)
+        ref = f'refs/remotes/{remote}/{branch}'
+        if not g('rev-parse', '--verify', '-q', ref).returncode and \
+                not g('merge-base', '--is-ancestor', ref, branch).returncode:
+            # B1179: nothing to take in, so no merge ever would: say what the remote said, not "moved"
+            said = [ln.removeprefix('remote:').strip() for ln in first.stderr.splitlines() if ln.startswith('remote:')]
+            why = ' '.join(s for s in said if s)[:200] or why
+            return (f'! {branch} did not push: {remote} refused it ({why}). {remote}/{branch} has not moved, '
+                    f'so the next merge cannot fix it: push it by hand once the refusal is sorted out')
         return (f'! {branch} did not push: {remote}/{branch} has moved (or refused it). Not merged here, since '
                 f'that merge would go out untested: the next merge takes it in before its gate, then pushes.')
     if g('branch', '--show-current').stdout.strip() != branch:
