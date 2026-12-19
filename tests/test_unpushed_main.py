@@ -49,6 +49,7 @@ def ids(c) -> list[str]:
 def test_rule():
     check(unpushed_main.about_unpushed({'next': "Publish main's 2 unpushed commits"}), 'the card is about unpushed')
     check(not unpushed_main.about_unpushed({'next': 'try the share sheet'}), 'another card is not')
+    check(not unpushed_main.about_unpushed({'next': 'the button is not pushed far enough'}), 'a mention in passing is not')
 
 
 def test_ahead_then_in_sync():
@@ -70,6 +71,13 @@ def test_ahead_then_in_sync():
             card(c, 'V2')
             check('outcome-V2' not in ids(c), 'ahead: the runner queues a release, no card')
             eq(queued, [1], 'ahead: one release queued')
+            check(outcome._file(c, 'V2').exists(), 'the card is only hidden while its release is open')
+            ids(c)
+            eq(queued, [1], 'the open release is not queued again')
+            with c.done.open('a', encoding='utf-8') as f:
+                f.write('- [x] **V9** Release\n')
+            ids(c)
+            check(not outcome._file(c, 'V2').exists(), 'its release done: the card is dropped')
 
             unpushed_main._add_release = lambda: ''
             card(c, 'V3')

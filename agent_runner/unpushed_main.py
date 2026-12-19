@@ -2,8 +2,8 @@
 
 A task's outcome card that only says the shared branch has unpushed commits ('Publish main's 3 unpushed
 commits') never stays under Needs you: while the branch is ahead of its remote, a release task is queued (one
-open release is enough) and the card closes; once the branch is in sync (pushed by hand, by a run, or by the
-release), the card closes too. Before this a card sat as 'Do this' for a day after main was pushed.
+open release is enough) and the card is hidden until it is done; once the branch is in sync (pushed by hand, by a
+run, or by the release) or that release is done, the card closes. The remote's copy is read as last fetched. Before this a card sat as 'Do this' for a day after main was pushed.
 """
 from __future__ import annotations
 
@@ -13,8 +13,7 @@ import subprocess
 import time
 from pathlib import Path
 
-CARD = re.compile(r'unpushed commit|commits? (?:are |is )?not pushed|(?:publish|push) (?:the )?(?:main|master|shared branch)'
-                  r'|main is ahead|ahead of (?:origin|the remote)', re.I)
+CARD = re.compile(r"unpushed commit|(?:publish|push) (?:the )?(?:main|master|shared branch)(?:'s)?\b", re.I)
 
 _add_release = None  # tests swap in a fake: () -> the release id queued ('' none)
 
@@ -25,7 +24,7 @@ def _git(root: Path, *args: str) -> subprocess.CompletedProcess:
 
 def about_unpushed(r: dict) -> bool:
     """Is the outcome `r` about unpushed commits on the shared branch alone?"""
-    text = ' '.join(str(r.get(k) or '') for k in ('question', 'next', 'leftover', 'note', 'asked'))
+    text = ' '.join(str(r.get(k) or '') for k in ('next', 'leftover'))
     return bool(CARD.search(text))
 
 
@@ -66,13 +65,14 @@ def _queue_release(c) -> str:
         return ''
 
 
-def settle(c, files, done: set, root: Path | None = None) -> list[str]:
-    """Close each landed outcome card about unpushed commits the runner handles: in sync, or a release queued.
-    The ids closed."""
+def settle(c, files, done: set, root: Path | None = None) -> tuple[list[str], set[str]]:
+    """Each landed outcome card about unpushed commits: closed when the branch is in sync or its release task is
+    done; hidden while its release task (queued here when none is open) is still open; else left as is.
+    (the task ids closed, the task ids hidden)."""
     from agent_runner import outcome
     root = root or c.root
     n = None
-    closed = []
+    closed, hidden = [], set()
     for f in files:
         tid = f.stem
         if tid == outcome.HAND or tid not in done:
@@ -83,12 +83,20 @@ def settle(c, files, done: set, root: Path | None = None) -> list[str]:
         if n is None:
             n = ahead(root, branch_of(c, root), _remote(c))
             if n is None:
-                return closed  # no remote copy to compare with: the card stays
-        if n:
-            rel = _queue_release(c)
-            if not rel:
-                continue
-            why = f'the runner publishes the {n} unpushed commit{"s" * (n != 1)} with the release {rel}'
+                return closed, hidden  # no remote copy to compare with: the cards stay
+        if n and (rel := r.get('release')) and rel in done:
+            why = f'its release {rel} is done'
+        elif n:
+            if not (rel := r.get('release')):
+                if not (rel := _queue_release(c)):
+                    continue  # nothing queued: the card stays for a person
+                r['release'] = rel
+                outcome._file(c, tid).write_text(json.dumps(r), encoding='utf-8')
+                from agent_runner import outcome_triage
+                outcome_triage._log(f'{tid}: the shared branch is {n} commit{"s" * (n != 1)} ahead of its remote; '
+                                    f'the release {rel} publishes {"them" if n != 1 else "it"} (F818)')
+            hidden.add(tid)
+            continue
         else:
             why = 'the shared branch is in sync with its remote: nothing left to publish'
         try:
@@ -98,4 +106,4 @@ def settle(c, files, done: set, root: Path | None = None) -> list[str]:
             pass
         outcome.close(outcome.item_id(tid), c)
         closed.append(tid)
-    return closed
+    return closed, hidden
