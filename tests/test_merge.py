@@ -537,6 +537,9 @@ class FakeQueue:
     def requeue(self, tid):
         self.got.append(('requeue', tid))
 
+    def _remote(self):
+        return ''  # B1180: no upstream to take in
+
     def give_up(self, tid, why):
         self.got.append(('give_up', why))
 
