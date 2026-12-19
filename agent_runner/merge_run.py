@@ -67,8 +67,17 @@ class QueueRun:
                  repair: Callable[[str, str], bool] | None = None,
                  land: Callable[[str], str | None] | None = None,
                  urgent: Callable[[str], bool] = lambda t: False, can_start=None, log=print,
-                 ref: Callable[[str], str] | None = None, limits: Callable[[], bool] | None = None):
+                 ref: Callable[[str], str] | None = None, limits: Callable[[], bool] | None = None,
+                 upstream: Callable[[], str] | None = None,
+                 take_up: Callable[[str, Path, str], None] | None = None,
+                 land_up: Callable[[str, str], str | None] | None = None):
         self.repo, self.branch, self.log = Path(repo), branch, log
+        # B1180: the remote's commits the shared branch lacks are taken in under the entry being built
+        self.upstream = upstream  # fetches and gives the remote branch's sha ('' when none)
+        self._take_up = take_up or self._merge_up
+        self._land_up = land_up or self._land_up_in
+        self.ups: dict[str, str] = {}  # entry -> the commit (branch + remote) its stack was built on
+        self._up: tuple[float, str] | None = None  # (when fetched, sha): one fetch per build round
         self.limits = limits or GP.limits_paused  # B1173: True while the usage limits pause the run
         self.queue = MQ.MergeQueue()
         self.since_full = 0  # merges tested since the last whole gate (F769)
@@ -104,11 +113,46 @@ class QueueRun:
         _git(d, 'merge', '--abort')
         if _git(d, 'checkout', '-q', '-f', '--detach', self.branch).returncode:
             raise RuntimeError(f'cannot check out {self.branch}')
+        self.ups.pop(tid, None)
+        if (up := self._remote()) and _git(d, 'merge-base', '--is-ancestor', up, 'HEAD').returncode:
+            self._take_up(tid, d, up)  # raises when it conflicts: the entry goes to a repair
+            self.ups[tid] = _git(d, 'rev-parse', 'HEAD').stdout.strip()
+            self.log(f'{tid}: the remote had commits {self.branch} did not; merged in, so the gate tests them together')
         for t in (*base, tid):
             r = _git(d, 'merge', '-q', '--no-edit', '-m', f'{t}: queued merge', self.ref(t))
             if r.returncode:
                 _git(d, 'merge', '--abort')
                 raise RuntimeError(f'task/{t} conflicts with the stack ({r.stdout.strip()[-200:]})')
+
+    UP_FRESH = 60.0  # s: a fetch serves every build started this long after it
+
+    def _remote(self) -> str:
+        """B1180: the remote branch's sha, fetched at most once per UP_FRESH (once per build round, not per tick)."""
+        if not self.upstream:
+            return ''
+        with self.lock:
+            if self._up and time.time() - self._up[0] < self.UP_FRESH:
+                return self._up[1]
+            try:
+                sha = self.upstream() or ''
+            except Exception as e:  # noqa: BLE001 - a failed fetch builds without the remote, and says so
+                self.log(f'could not fetch the remote of {self.branch}: {e!r}')
+                sha = ''
+            self._up = (time.time(), sha)
+            return sha
+
+    def _merge_up(self, tid: str, d: Path, up: str) -> None:
+        r = _git(d, 'merge', '-q', '--no-edit', '-m', f'Merge the remote into {self.branch}', up)
+        if r.returncode:
+            _git(d, 'merge', '--abort')
+            raise RuntimeError(f'the remote {self.branch} has moved and conflicts with it ({r.stdout.strip()[-200:]})')
+
+    def _land_up_in(self, tid: str, sha: str) -> str | None:
+        r = _git(self.repo, 'merge', '-q', '--no-edit', '-m', f'Merge the remote into {self.branch}', sha)
+        if r.returncode:
+            _git(self.repo, 'merge', '--abort')
+            return 'conflict'
+        return None
 
     def _cmd(self, tid: str, d: Path) -> str:
         changed = _git(self.repo, 'diff', '--name-only', f'{self.branch}...{self.ref(tid)}').stdout.split()
@@ -179,7 +223,13 @@ class QueueRun:
             for t, b in list(self.stacks.items()):  # main now holds it: as the queue drops it from bases
                 if b and b[0] == tid:
                     self.stacks[t] = b[1:]
-            if why := self._land(tid):
+            up = self.ups.pop(tid, '')
+            if up and _git(self.repo, 'merge-base', '--is-ancestor', up, self.branch).returncode and \
+                    (why := self._land_up(tid, up)):  # B1180: the remote's commits it was gated with land first
+                why = f'the remote commits it was tested with did not land ({why})'
+            else:
+                why = self._land(tid)
+            if why:
                 self.log(f'{tid}: did not land ({why}); out of the queue for a repair')
                 self.why[tid] = why
                 self.queue.evicted.append(tid)
@@ -363,8 +413,43 @@ def queue_for(branch: str) -> QueueRun:
     from agent_runner import merge as M, state
     q = QueueRun(M.ROOT, branch, run_gate_cmd, root=Path(state.SLOTS_DIR) / 'gates',
                  land=lambda t: queue_land(t, branch), urgent=lambda t: M.critical(t, branch),
-                 log=lambda s: M.log(s), ref=M.fixed, repair=lambda t, why: queue_repair(q, t, branch))
+                 log=lambda s: M.log(s), ref=M.fixed, repair=lambda t, why: queue_repair(q, t, branch),
+                 upstream=lambda: queue_upstream(branch), take_up=lambda t, d, up: queue_take_up(t, branch, d, up),
+                 land_up=lambda t, sha: queue_land_up(t, branch, sha))
     return q
+
+
+def queue_upstream(branch: str) -> str:
+    """B1180: fetch the push remote's `branch`; its sha, or '' when there is no remote to push to."""
+    from agent_runner import merge as M
+    remote = M.C.push_remote
+    if not (M.C.push_merge and remote) or M.git('remote', 'get-url', remote).returncode:
+        return ''
+    if (got := M._net(M.ROOT)('fetch', '-q', remote, branch)).returncode:
+        M.log(f'could not fetch {remote}/{branch} to take it in before the gate: '
+              f'{(got.stderr.strip().splitlines() or ["no message"])[-1][:200]}')
+    r = M.git('rev-parse', '-q', '--verify', f'refs/remotes/{remote}/{branch}')
+    return r.stdout.strip() if not r.returncode else ''
+
+
+def queue_take_up(tid: str, branch: str, d: Path, up: str) -> None:
+    """B1180: the remote's commits into the gate's build, as batch_build takes them: renumbered, joined, a
+    conflict to a fix session; raises with why when it cannot (the entry goes to a repair)."""
+    from agent_runner import merge as M
+    msg = f'Merge {M.C.push_remote}/{branch} into {branch}'
+    M.renumber_upstream(d, up, tid)
+    if (files := M.merge_into(d, up, msg)) is None:
+        raise RuntimeError(f'git refused to merge {M.C.push_remote}/{branch} into the build of task/{tid}')
+    if files and not M.joined(files, tid, d) and (why := M.refix(tid, branch, up, files, d, msg=msg)):
+        raise RuntimeError(f'{M.C.push_remote}/{branch} has moved and conflicts with it: {why}')
+
+
+def queue_land_up(tid: str, branch: str, sha: str) -> str | None:
+    """B1180: the remote's commits an entry was gated with onto the branch, before the entry itself."""
+    from agent_runner import merge as M
+    with M.freeze.held():
+        with M.LANDING:
+            return M.land(tid, branch, sha)
 
 
 def queue_land(tid: str, branch: str) -> str | None:
@@ -414,6 +499,13 @@ def _repair_in(q: QueueRun, tid: str, branch: str) -> str:
     d = GP.ensure_worktree(M.ROOT, Path(state.SLOTS_DIR) / 'repair')
     git('merge', '--abort', cwd=d)
     git('checkout', '-q', '-f', '--detach', branch, cwd=d)
+    if (up := q._remote()) and git('merge-base', '--is-ancestor', up, 'HEAD', cwd=d).returncode:
+        try:  # B1180: the repair works on what the gate built: the branch with the remote's commits
+            q._take_up(tid, d, up)
+        except RuntimeError as e:
+            git('merge', '--abort', cwd=d)
+            q.give_up(tid, str(e))
+            return ''
     if git('merge', '-q', '--no-edit', '-m', f'{tid}: merge into {branch}', M.fixed(tid), cwd=d).returncode:
         git('merge', '--abort', cwd=d)
         from agent_runner import merge_fixable as MF  # B1126: a first conflict starts again fresh, nobody asked
