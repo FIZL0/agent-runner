@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: ran the check for the merge queue taking the remote's commits in (simulated; real run unreachable) (T165)
 - Fixed: the merge queue takes in commits pushed to the remote main before it tests a task, so main pushes again instead of staying unpushed (B1180)
 - Changed: checked the Lab's agent-lab upgrade with a real reinstall on this machine (T164)
 - Changed: a Needs-you card about unpushed commits on main is handled by the runner: a release is queued and the card drops once main is in sync or that release is done (F818)
