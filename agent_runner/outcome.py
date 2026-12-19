@@ -436,6 +436,12 @@ def asks(c=None, all: bool = False) -> list[tuple]:
         files = sorted(c.notes('outcome', 'x').parent.glob('*.json'))
     except Exception:  # noqa: BLE001 - settling never breaks the listing
         pass
+    try:  # F818: unpushed commits on the shared branch are the runner's to publish, never a stale card
+        from agent_runner import unpushed_main
+        closed, hidden = unpushed_main.settle(c, files, done)
+        files = [f for f in sorted(c.notes('outcome', 'x').parent.glob('*.json')) if f.stem not in hidden]
+    except Exception:  # noqa: BLE001 - settling never breaks the listing
+        pass
     out = []
     for f in files:
         tid, r = f.stem, _read(c, f.stem)
