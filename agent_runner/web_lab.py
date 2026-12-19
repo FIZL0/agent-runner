@@ -87,12 +87,69 @@ def here(r: Path | None = None) -> bool:
     return bool(r) and (own(r) or adapter(r) is not None or concept_page(r) is not None)
 
 
+STAMP = Path.home() / '.cache' / 'agent-runner' / 'agent-lab.rev'  # the checkout commit last installed
+_tried: set = set()  # the commits an upgrade ran for in this process: once each, even when it failed
+
+
+def lab_rev() -> str:
+    """F817: agent-lab's newest version, its checkout's commit (agent-lab tags no releases); '' when unknown."""
+    if not (LAB_HOME / 'pyproject.toml').is_file():
+        return ''
+    try:
+        out = sp.run(['git', '-C', str(LAB_HOME), 'rev-parse', 'HEAD'], capture_output=True, text=True,
+                     stdin=sp.DEVNULL, timeout=20, check=False)
+    except (OSError, sp.SubprocessError):
+        return ''
+    return out.stdout.strip() if out.returncode == 0 else ''
+
+
+def upgrade_cmds() -> list[list[str]]:
+    return [['uv', 'tool', 'install', '--force', '--reinstall', str(LAB_HOME)],
+            [sys.executable, '-m', 'pip', 'install', '--user', '--upgrade', str(LAB_HOME)]]
+
+
+def upgrade() -> bool:
+    """F817: as [run] auto_upgrade does for agent-runner: reinstall agent-lab when its checkout is at a commit the
+    installed one was not made from. True when it upgraded; a failed upgrade changes nothing, the lab still starts."""
+    try:
+        from agent_runner.watch_upgrade import AUTO_UPGRADE
+        if not AUTO_UPGRADE[0]:
+            return False
+    except Exception:  # noqa: BLE001 - no setting: upgrade as by default
+        pass
+    rev = lab_rev()
+    if not rev or rev in _tried:
+        return False
+    try:
+        if STAMP.read_text(encoding='utf-8').strip() == rev:
+            return False
+    except OSError:
+        pass
+    _tried.add(rev)
+    for cmd in upgrade_cmds():
+        if not shutil.which(cmd[0]):
+            continue
+        try:
+            r = sp.run(cmd, stdout=sp.DEVNULL, stderr=sp.DEVNULL, stdin=sp.DEVNULL, timeout=300, check=False)
+        except (OSError, sp.SubprocessError):
+            continue
+        if r.returncode == 0:
+            try:
+                STAMP.parent.mkdir(parents=True, exist_ok=True)
+                STAMP.write_text(rev + '\n', encoding='utf-8')
+            except OSError:
+                pass
+            return True
+    return False
+
+
 def agent_lab() -> list[str] | None:
     """The installed agent-lab command, installed from its checkout on first use; None when there is none."""
     env = os.environ.get('AGENT_LAB')
     if env:
         return shlex.split(env)
     if exe := shutil.which('agent-lab'):
+        upgrade()
         return [exe]
     if (LAB_HOME / 'pyproject.toml').is_file():
         for cmd in (['uv', 'tool', 'install', str(LAB_HOME)], [sys.executable, '-m', 'pip', 'install', '--user', str(LAB_HOME)]):

@@ -132,4 +132,24 @@ with tempfile.TemporaryDirectory() as d:
     check(web_lab.adapter(al), al / 'adapters' / 'agent_lab' / 'adapter.py', 'agent-lab checkout picks adapters/agent_lab')
     web_lab.LAB_HOME = al
     check(web_lab.adapter(al), al / 'adapters' / 'agent_lab' / 'adapter.py', 'agent-lab as LAB_HOME picks adapters/agent_lab')
+# F817: a newer agent-lab (its checkout at a new commit) is installed before the lab starts; a failed upgrade still starts it
+with tempfile.TemporaryDirectory() as d:
+    saved = (web_lab.lab_rev, web_lab.upgrade_cmds, web_lab.STAMP, web_lab.shutil.which, os.environ.pop('AGENT_LAB', None))
+    ran = []
+    log = Path(d) / 'ran'
+    web_lab.STAMP = Path(d) / 'stamp'
+    web_lab.lab_rev = lambda: 'abc'
+    web_lab.shutil.which = lambda n: '/bin/agent-lab' if n == 'agent-lab' else saved[3](n)
+    web_lab.upgrade_cmds = lambda: [[sys.executable, '-c', f'open({str(log)!r}, "a").write("x")']]
+    check(web_lab.agent_lab(), ['/bin/agent-lab'], 'agent-lab still starts after its upgrade')
+    check(log.read_text() if log.exists() else '', 'x', 'a newer agent-lab is upgraded before launch')
+    check(web_lab.STAMP.read_text().strip(), 'abc', 'the upgraded commit is kept')
+    web_lab._tried.clear()
+    web_lab.agent_lab()
+    check(log.read_text(), 'x', 'the same commit is not upgraded again')
+    web_lab.lab_rev = lambda: 'def'
+    web_lab.upgrade_cmds = lambda: [[sys.executable, '-c', 'raise SystemExit(3)']]
+    check(web_lab.agent_lab(), ['/bin/agent-lab'], 'a failed upgrade still starts the lab')
+    check(web_lab.STAMP.read_text().strip(), 'abc', 'a failed upgrade keeps the old stamp')
+    web_lab.lab_rev, web_lab.upgrade_cmds, web_lab.STAMP, web_lab.shutil.which = saved[:4]
 sys.exit(1 if bad else 0)
