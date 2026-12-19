@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.130.0 (2026-12-19)
+
 - Changed: ran the check for the merge queue taking the remote's commits in (simulated; real run unreachable) (T165)
 - Fixed: the merge queue takes in commits pushed to the remote main before it tests a task, so main pushes again instead of staying unpushed (B1180)
 - Changed: checked the Lab's agent-lab upgrade with a real reinstall on this machine (T164)
