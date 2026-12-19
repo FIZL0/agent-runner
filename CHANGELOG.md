@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: checked the Lab's agent-lab upgrade with a real reinstall on this machine (T164)
 - Added: the Lab reinstalls agent-lab before it starts when agent-lab's checkout has a newer commit (F817)
 - Changed: checked iFizBox's run log: the refused pushes were origin moving after the 1.5.0 release (T163)
 - Fixed: a push of main the remote refuses (origin not moved) now says so with the remote's reason, instead of waiting for a merge that never takes anything in (B1179)
