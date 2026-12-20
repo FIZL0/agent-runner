@@ -585,6 +585,22 @@ def test_fixable_fails(tmp: Path):
         restore()
 
 
+def test_flake_marker_line(tmp: Path):
+    """B1181/F819: a repair answer that only mentions the FLAKE:/MAIN: markers files no flaky tests."""
+    from agent_runner import red_queue
+    log = tmp / 'fixer-b1181.log'
+    for bullet in ('- **FLAKE: / MAIN:**: I am giving neither, because no test failed and main is not broken.',
+                   "- **`FLAKE:` / `MAIN:`:** I'm giving neither, because no test failed and main isn't broken."):
+        log.write_text(f'\n=== now\nchecked it\n{bullet}\n', encoding='utf-8')
+        eq(M.flake_said(log), [], f'prose is no FLAKE line: {bullet}')
+        eq(red_queue.mains_own_said(f'checked it\n{bullet}\n', 'main'), None, f'nor a MAIN line: {bullet}')
+    log.write_text('\n=== now\n- **FLAKE:** `LogPanelTest`, TimerTest\n', encoding='utf-8')
+    eq(M.flake_said(log), ['LogPanelTest', 'TimerTest'], 'a bold marker line still counts')
+    eq(red_queue.mains_own_said('MAIN: check.py\n', 'main'), ['check.py'], 'a real MAIN line still counts')
+    eq(M.flake_names('LogPanelTest, because no test failed and main is not broken.'), ['LogPanelTest'],
+       'a sentence is never a test name')
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         os.environ['CLAUDE_CONFIG_DIR'] = tmp
@@ -594,7 +610,7 @@ def main() -> int:
                        lambda: test_gated_moves(Path(tmp)), lambda: test_file_misses(Path(tmp)),
                        lambda: test_red_main(Path(tmp)), lambda: test_edits_held(Path(tmp)), lambda: test_dirty_land(Path(tmp)),
                        lambda: test_research_queues(Path(tmp)), lambda: test_gate_hang(repo),
-                       lambda: test_fixable_fails(Path(tmp))])
+                       lambda: test_fixable_fails(Path(tmp)), lambda: test_flake_marker_line(Path(tmp))])
 
 
 if __name__ == '__main__':

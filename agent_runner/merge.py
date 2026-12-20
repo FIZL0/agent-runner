@@ -1097,6 +1097,8 @@ def fix_ahead(tid: str, branch: str) -> str | None:
             FIX_DIRS_LOCK.notify_all()  # a turn for a worktree, or for files: notify() could wake the wrong one
 
 
+from agent_runner.flake_marker import marker_line, plausible_name  # noqa: E402
+
 FLAKE = 'the repair session found a flaky test, no clash: '  # repair_merge's why when its last line is FLAKE: …
 
 
@@ -1106,8 +1108,8 @@ def flake_said(logfile: Path) -> list[str]:
         tail = logfile.read_text(encoding='utf-8', errors='replace').rsplit('\n=== ', 1)[-1].rstrip().splitlines()[-5:]
     except OSError:
         return []
-    m = next((m for l in reversed(tail) if (m := re.match(r'\W*FLAKE:\s*(.+)', l))), None)
-    return flake_names(m[1]) if m else []
+    m = next((m for l in reversed(tail) if (m := marker_line('FLAKE', l)) is not None), None)
+    return flake_names(m) if m else []
 
 
 def flake_names(said: str) -> list[str]:
@@ -1117,7 +1119,7 @@ def flake_names(said: str) -> list[str]:
         n = n.strip(' *')
         if m := re.fullmatch(r"""`([^`]*)`|"([^"]*)"|'([^']*)'""", n):  # the quotes are around the whole name
             n = next(g for g in m.groups() if g is not None)
-        if n := n.replace('`', '').strip(' *'):  # the task filed puts the name in backticks
+        if (n := n.replace('`', '').strip(' *')) and plausible_name(n):  # the task filed puts it in backticks
             out.append(n)
     return out
 

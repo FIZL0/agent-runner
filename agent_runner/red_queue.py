@@ -134,11 +134,12 @@ def check(tid: str, branch: str, d, out: str) -> str:
 def mains_own_said(text: str, branch: str) -> list[str] | None:
     """B1170: the tests a repair session's answer names as the shared branch's own failure: its last `MAIN:` line
     (names, maybe none), or [] for a last line saying '<branch>'s own'; None when it says neither."""
+    from agent_runner.flake_marker import marker_line
     from agent_runner.merge import flake_names
     tail = [l for l in text.rstrip().splitlines()[-5:] if l.strip()]
     for l in reversed(tail):
-        if m := re.match(r'\W*MAIN:\s*(.*)', l):
-            return flake_names(m[1]) if m[1].strip() else []
+        if (m := marker_line('MAIN', l)) is not None:
+            return flake_names(m) if m.strip() else []
     if tail and re.search(rf"\b(?:{re.escape(branch)}|main)['’]s own\b", tail[-1], re.I):
         return []
     return None
