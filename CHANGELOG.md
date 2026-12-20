@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a repair session's prose mentioning FLAKE: or MAIN: is no longer filed as flaky tests (B1181)
 ## 0.130.0 (2026-12-19)
 
 - Changed: ran the check for the merge queue taking the remote's commits in (simulated; real run unreachable) (T165)
