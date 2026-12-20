@@ -148,4 +148,29 @@ def t_limits_marks():
         state.C = old
 
 
-sys.exit(report([t_side_by_side, t_cancel, t_flake, t_limit_pause, t_queue_pause, t_repair_waits, t_limits_marks]))
+def t_pause_timeout():
+    """F820: a gate held by pause (SIGSTOP) longer than its timeout, then continued, still passes; one that
+    runs too long unpaused still times out."""
+    import os
+    import signal
+    from agent_runner import pause_hold as PH
+    root = Path(tempfile.mkdtemp())
+    p = G.GatePool(root, lambda e, d: 'sleep 1.5', size=1, can_start=lambda: True, timeout=3)
+    p.start('held')
+    time.sleep(0.3)
+    pid = p.gates[0].proc.pid
+    PH.started(time.time())
+    os.killpg(pid, signal.SIGSTOP)
+    time.sleep(4)  # held past the 3 s timeout
+    os.killpg(pid, signal.SIGCONT)
+    PH.ended()
+    r = p.result('held', 15)
+    eq(r and r.status, 'pass', 'a gate held past its timeout, then continued, passes')
+    q = G.GatePool(root, lambda e, d: 'sleep 30', size=1, can_start=lambda: True, timeout=1)
+    q.start('slow')
+    r = q.result('slow', 15)
+    check(r and r.status == 'fail' and 'gate timed out' in r.output, 'an unpaused gate past its timeout times out')
+
+
+sys.exit(report([t_side_by_side, t_cancel, t_flake, t_limit_pause, t_queue_pause, t_repair_waits, t_limits_marks,
+                 t_pause_timeout]))

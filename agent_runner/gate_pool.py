@@ -190,7 +190,8 @@ class GatePool:
             g.proc = p
         _listed(p, True)  # B1115: a stop, from another process too, ends this gate (freeze.RECORD)
         try:
-            out, _ = p.communicate(timeout=self.timeout)
+            from . import pause_hold  # F820: time a pause held the gate (SIGSTOP) does not count to its timeout
+            out, _ = pause_hold.communicate(p, self.timeout)
         except subprocess.TimeoutExpired:
             _kill(p)
             out, _ = p.communicate()
