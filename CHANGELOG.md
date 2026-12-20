@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a merge gate paused longer than its time cap no longer fails as timed out after Go on (F820)
 ## 0.130.0 (2026-12-19)
 
 - Changed: ran the check for the merge queue taking the remote's commits in (simulated; real run unreachable) (T165)
