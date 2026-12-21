@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a test of the conflict retry against a real git conflict and a moving main branch (T173)
 - Added: a test that a landed task's leftover branches are deleted from the remote too (T170)
 - Fixed: checked B1187 on a real release (V96 landed 3 s after queueing) (T171)
 - Changed: checked with a real fix session that a merge-queue conflict is resolved and requeued without asking (F816's check) (T172)
