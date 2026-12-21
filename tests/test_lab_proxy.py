@@ -75,6 +75,34 @@ try:
         r, _ = get(f'/lab?t={TOKEN}')
         check('nor a lab page', r.status == 404)
 
+    # B1189: a lab started on an older agent-lab commit is restarted; the same commit reuses it
+    with tempfile.TemporaryDirectory() as d:
+        proj = Path(d)
+        fake = proj / 'fakelab.py'
+        fake.write_text('import time\nprint("http://127.0.0.1:4242/", flush=True)\ntime.sleep(60)\n')
+        saved = (web_lab.command, web_lab.rev_of, web_lab.upgrade)
+        rev = ['aaa']
+        ups = []
+        web_lab.command = lambda r: ([sys.executable, str(fake)], r)
+        web_lab.rev_of = lambda r: rev[0]
+        web_lab.upgrade = lambda: ups.append(1) or True
+        try:
+            web_lab.stop_all()  # only this lab in the table
+            web_lab.start(proj)
+            p1 = web_lab._lab[proj][0]
+            web_lab.start(proj)
+            check('the same agent-lab commit reuses the running lab', web_lab._lab[proj][0] is p1 and not ups)
+            rev[0] = 'bbb'
+            web_lab.start(proj)
+            p2 = web_lab._lab[proj][0]
+            check('a new agent-lab commit restarts the lab, upgraded', p2 is not p1 and p1.wait(5) is not None and ups)
+            rev[0] = 'ccc'
+            check('the watch tick restarts a stale lab without it being opened',
+                  web_lab.refresh() == 1 and web_lab._lab[proj][0] is not p2 and p2.wait(5) is not None)
+        finally:
+            web_lab.command, web_lab.rev_of, web_lab.upgrade = saved
+            web_lab.stop_all()
+
     js = (ROOT / 'agent_runner/page/150-shared.js').read_text()
     tools = (ROOT / 'agent_runner/page/130-tools.js').read_text()
     check('the Lab link is on Devices, only when the project has it',
