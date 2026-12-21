@@ -74,7 +74,10 @@ def verdict(use, at: float | None, now: float, caps: dict, busy: str = '', propo
     if wpct >= wmax:
         return False, f'weekly usage {wpct:.0f}% is at weekly_max {wmax:.0f}%'
     smax = min(SESSION_CAP, caps.get('session_max', 90))
-    spct = _pct(use.get('five_hour')) or 0.0  # no live 5-hour window: no session use
+    sess = use.get('five_hour')
+    spct = _pct(sess) if sess is not None else 0.0  # no live 5-hour window: no session use
+    if spct is None:
+        return False, 'session usage unknown'
     if spct >= smax:
         return False, f'session usage {spct:.0f}% is at {smax:.0f}%'
     if busy:
@@ -107,13 +110,18 @@ def claims_file(who: str) -> Path:
     return usage_file(who).with_name(f'spare-{who}.json')
 
 
+def _open(ls: list[str], box: str, i: int) -> bool:
+    """Is the task at ls[i] open: queued, running, or blocked on anything but a person."""
+    return box == ' ' or (box == '~' and not P._on_person(ls, i))
+
+
 def _task_box(todo: str, tid: str) -> str:
-    """The checkbox of `tid` in the plan `todo` (' ', '~', 'x'), '' when it is not there."""
+    """' ' when `tid` is open in the plan `todo` (see `_open`), else its checkbox, '' when it is not there."""
     try:
         ls = P.lines(Path(todo))
     except OSError:
         return ''
-    return next((box for _, box, t, _, _ in P.iter_tasks(ls) if t.rstrip('.') == tid), '')
+    return next((' ' if _open(ls, box, i) else box for _, box, t, _, i in P.iter_tasks(ls) if t.rstrip('.') == tid), '')
 
 
 def _claims(f: Path) -> list[dict]:
@@ -159,7 +167,7 @@ def counts(ls: list[str]) -> tuple[str, int]:
     for _, box, t, _, i in P.iter_tasks(ls):
         if not tagged(ls[i]):
             continue
-        if box == ' ' and not mine:
+        if _open(ls, box, i) and not mine:
             mine = f'{TAG} task {t.rstrip(".")}'
         elif box == '~' and P._on_person(ls, i):
             asked += 1
@@ -221,6 +229,7 @@ def queue(branch: str, now: float | None = None) -> str:
             plansync.pull(S.C, force=True)
         elif S.git('branch', '--show-current').stdout.strip() != branch or \
                 S.git('status', '--porcelain', '--', S.plan_rel('')).stdout.strip():
+            note(False, 'the main checkout is off its branch or its plan has changes')
             return ''
         mine, asked = counts(P.lines(S.ROOT / rel))
         use, at = reading()

@@ -76,6 +76,8 @@ def test_rules(tmp: Path):
     check(ok(use(session=69), NOW, NOW, CAPS), 'session under 70%: queue')
     check(not ok(use(session=50), NOW, NOW, {'weekly_max': 90, 'session_max': 40}), 'a lower session_max holds')
     check(ok(use(session=None), NOW, NOW, CAPS), 'no live session window: no session use')
+    u = use(); u['five_hour'] = {'resets_at': iso(NOW + 60)}
+    has(SP.verdict(u, NOW, NOW, CAPS)[1], r'session usage unknown', 'a session window with no %: nothing')
     has(SP.verdict(use(), NOW, NOW, CAPS, busy='(spare) task R1 in x')[1], r'R1 in x is open', 'another open (spare): nothing')
     has(SP.verdict(use(), NOW, NOW, CAPS, proposals=3)[1], r'3 \(spare\) proposals', '3 unanswered proposals: nothing')
     check(ok(use(), NOW, NOW, CAPS, proposals=2), '2 unanswered proposals: queue')
@@ -129,6 +131,27 @@ def test_proposals(tmp: Path):
         check(queue((use(), NOW)), 'two: queue')
 
 
+def test_blocked_not_on_person(tmp: Path):
+    with mock.patch.dict(os.environ, {'XDG_STATE_HOME': str(tmp / 'state')}):
+        project(tmp, lines=[f'- [~] **R1** {SP.TAG} a proposal — BLOCKED: (after F9) waits'])
+        eq(SP.counts(P.lines(S.ROOT / 'plan/TODO.md')), (f'{SP.TAG} task R1', 0), 'blocked on a task is open, not a proposal')
+        eq(queue((use(), NOW)), '', 'so nothing is queued')
+
+
+def test_tick_idle(tmp: Path):
+    from agent_runner import audit
+    with mock.patch.dict(os.environ, {'XDG_STATE_HOME': str(tmp / 'state')}):
+        repo = project(tmp)
+        r = SimpleNamespace(idle_said=True, branch='main')
+        with mock.patch.object(SP, 'login', return_value='l'), mock.patch.object(SP, 'reading', return_value=(use(now=dt.datetime.now().timestamp()), dt.datetime.now().timestamp())):
+            with mock.patch.object(audit, 'idle', return_value=False):
+                eq(SP.tick(r), '', 'busy run: nothing')
+            SP.LOOKED[0] = 0.0
+            with mock.patch.object(audit, 'idle', return_value=True):
+                check(SP.tick(r), 'idle run: queued', spares(repo))
+                eq(SP.tick(r), '', 'looks again only after LOOK_EVERY')
+
+
 def test_off_and_idle(tmp: Path):
     project(tmp, on=False)
     eq(CF.Config(S.ROOT).run['spare_limit'], False, 'off by default in a project that sets it false')
@@ -151,5 +174,5 @@ def in_tmp(f):
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(f) for f in (test_rules, test_queue, test_reset_mid_run, test_proposals,
+    raise SystemExit(report([in_tmp(f) for f in (test_rules, test_queue, test_reset_mid_run, test_proposals, test_blocked_not_on_person, test_tick_idle,
                                                  test_off_and_idle)]))

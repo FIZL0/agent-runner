@@ -17,3 +17,7 @@ git diff/apply and restored those five files there (they had no other changes).
 Session hitting the limit: no new code; cap_hold already suspends and resumes any task.
 
 **Not verified**: a live run on a real login near a real weekly reset (needs the calendar); covered by fake-clock tests.
+
+Review fixes: a 5-hour window with no % is unknown (holds off); a (spare) task blocked on anything but a person
+counts as open; a dirty plan / wrong branch now says why in status; tests for tick with an idle and a busy run.
+Not changed: a session that hits the limit needs no code (cap_hold suspends and resumes every task the same way).
