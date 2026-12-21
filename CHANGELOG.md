@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: merge health's busy check on an ssh host crashed, so cleared looks there were never dropped (T180)
 ## 0.135.0 (2026-12-21)
 
 - Changed: the app-use brief names the states and troubles a pass must try, in order (F828)
