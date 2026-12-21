@@ -95,6 +95,11 @@ def tick(branch: str, now: float | None = None) -> bool:
 
     def go():
         try:
+            from agent_runner import tool_rematch  # B1193
+            tool_rematch.round_(branch)
+        except Exception as e:  # noqa: BLE001 - the watch never ends the run
+            S.log(f'tool rematch: {type(e).__name__}: {e}')
+        try:
             round_(branch)
         except Exception as e:  # noqa: BLE001 - the watch never ends the run
             S.log(f'until checks: {type(e).__name__}: {e}')

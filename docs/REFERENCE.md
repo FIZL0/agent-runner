@@ -1555,6 +1555,13 @@ confirm = "Reset the app on the phone?"  # optional: a question asked first, 300
   `needs` and `status`.
 - **Needs you.** A missing tool with tasks waiting for it is one Needs you item (label `TOOL`) after 3 min, and
   clears by itself when the tool is back. A busy tool never is one.
+- **A tool added later** (B1193). When a `[run.tools]` entry is added or its check, label, connect or description
+  changes, the run (every 120 s, beside the until checks) matches it against what already waits on a person: an open
+  CONFIRM task it can run reopens with `needs:` that tool and a note naming it (its Needs you card closes), and a
+  check on the Try these by hand list is queued as a check task with `--needs`, leaving the list once queued. A check
+  that says it was tried there, needs a person (a login, a purchase, by eye), or names the matched tool as one the
+  rules file forbids stays with the person; DECIDE, BLOCKED and shelved asks are left alone. A digest per entry in
+  `<notes>/tool-rematch.json` makes each entry act once per change; with no file every entry acts once.
 - **Without the setting** no tool is checked and nothing else changes; a command stopped for low memory still waits
   (### Waiting for memory). The run keeps its readings in `.runner/TOOLS.json`, so a restart goes on
   with them (a file older than 10 min is not used).

@@ -6,6 +6,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Added: merge health drops an open look when its finding has cleared (C108b)
 - Added: merge health queues a look task only after two checks in a row have the finding (C108a)
+- Fixed: a shared tool added or changed later picks up the CONFIRM tasks and by-hand checks it can run, queued with needs: that tool (B1193)
 - Changed: merge health findings carry a stable key and a look task (C108 part 1) (C108)
 - Fixed: Needs you shows one card per device for missing-tool, until-tool and turn-it-on asks (B1191)
 - Fixed: a left-behind note no longer makes a Needs you card beside by-hand checks or a next idea; old ones close into history (B1192)
