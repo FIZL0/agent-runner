@@ -315,6 +315,9 @@ def prompt_for(tid: str, n: int, slots: int, cwd: Path, branch: str, model: str 
                                                                    findings=findings_where())
     elif bug_task(tid):  # F648
         prompt = f'{prompt.rstrip()}\n\n' + BUG_PROMPT.format(runner=C.command, tid=tid)
+    from agent_runner import brief_app_user  # F824b
+    if app := brief_app_user.for_task(tid, plan_at(cwd) / 'TODO.md', C.raw):
+        prompt = f'{prompt.rstrip()}\n\n{app}'
     prompt = f'{prompt.rstrip()}\n\n' + ASKS_PROMPT.format(path=C.notes('asks', f'{tid}.json'), shots=C.notes('asks', tid),
                                                         env=C.notes('asks', f'{tid}.env'), cmd=C.command)  # F156, F175, F466c
     if questionnaires_on() and not plan_concepts.concept(tid):  # F18
