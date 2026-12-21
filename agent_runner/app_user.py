@@ -68,6 +68,10 @@ def brief(cfg: dict, text: str = '') -> str:
         'Judge whether the app is usable, not only whether it works: confusing, cut off, slow or stuck is a finding.',
         'For a finding: reproduce it, read the code for its cause, and skip what the plan already has. File at most '
         f'{FILED} tasks, parked with `--pri later` for the person to pick, unless it is a crash, data loss or a leak.',
+        'Keep going while the token cap has room: before the report, try each thing you listed as did not try. '
+        'Stop only when that list is empty, the rest cannot be done with the given commands, or the cap is near. '
+        'A thing the given commands cannot set up (real clipboard text, a window resize, a second device) is named '
+        'in the report as cannot set up, and the pass files a task for the missing command.',
         f'Stop at {cfg["tokens"]:,} tokens. The report says what you tried, what you could not try, and what the pass '
         'cost (`Tokens: <spent> of <cap>`).',
         'Delete screenshots of real accounts after the pass; never commit or quote them.',
