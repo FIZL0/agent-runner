@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: checked in a browser that a chat question ending on a concept link shows that concept's card with a link that opens (B1182) (T167)
 - Fixed: a chat question ending on a /concept/<id> path shows that concept's card and its link opens (B1182)
 - Fixed: a merge gate paused longer than its time cap no longer fails as timed out after Go on (F820)
 - Fixed: a repair session's prose mentioning FLAKE: or MAIN: is no longer filed as flaky tests (B1181)
