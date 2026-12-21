@@ -1175,3 +1175,10 @@ _Said_: review tab, PR inbox
 _On screen_: Review / N changes to review
 _In code_: reviewHTML, reviewLine, review_split, review_approve, snapshot review, needs_review
 _Avoid_: approvals page, pull request list
+
+**Mini run page**:
+A small view of the run page that the tray icon opens: running tasks, Needs you with its answers, and the quick run controls
+_Said_: tray popup
+_On screen_: the tray icon's popup
+_In code_: tray.mini_url, page/193-mini.js, ?mini=1
+_Avoid_: widget, mini app

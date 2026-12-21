@@ -2023,6 +2023,15 @@ agent-runner pitch [approve|no PITCH]  landed work that waits for a yes to be pu
 agent-runner since [WHEN] [--all|--follow]  what landed, started or got stuck since the last look (or WHEN:
                                        2h, yesterday), as a digest; --all every event; --follow each new one live
 agent-runner plan [...]                the task list as a tool (agent-runner plan help)
+agent-runner tray [--waybar|--popup]   F821: a tray icon for the run (a StatusNotifierItem: KDE, GNOME's AppIndicator
+                                       extension, Waybar's tray); its colour says running, needs you, or paused/off,
+                                       its tooltip the running tasks; left click opens (and closes) the mini run page
+                                       (the run page at ?mini=1: running tasks, Needs you with its answers, Pause,
+                                       Slot -/+, Stop, New chat, Run page) in a small Chromium app window (floating
+                                       under the bar on Hyprland), right click a plain menu. --waybar: a Waybar custom
+                                       module instead, e.g. "custom/agent-runner": {"exec": "agent-runner tray --waybar",
+                                       "return-type": "json", "on-click": "agent-runner tray --popup"} (run from the
+                                       project's folder); --popup opens or closes the mini run page once. Linux only so far
 agent-runner done ID "MSG" [--blocked WHY [--after X,Y | --until CHECK,…]] [--artifact URL] [--no-test] [--named ANSWERS]
                                        --artifact: a concept's page (a K task without it takes the URL that
                                        `publish-page` recorded; --page FILE names its copy)
