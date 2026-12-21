@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the app-use brief keeps a pass trying what it has not tried while its token cap has room, and files a task for a missing command (F827)
 - Changed: merge health no longer files a DECIDE; the first check drops an old open one (C108c)
 - Added: done --blocked takes --recheck CHECK[,CHECK], kept in the ask file; a DECIDE or a bad check is refused (B1190a)
 - Added: recheck.py, the check a BLOCKED or CONFIRM ask can carry, reopening the task once it passes (first part) (B1190)
