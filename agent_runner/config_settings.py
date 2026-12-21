@@ -488,3 +488,19 @@ def settings_snapshot(root: Path) -> dict:
             'project': files['project'].name if files['project'] else 'runner.toml',
             'device': files['device'].name if files['device'] else LOCAL}
 
+
+
+def app_user_reference() -> str:
+    """B1188: the `[app_user]` block for `agent-runner settings`. It is read straight from runner.toml by app_user.py,
+    not through DEFAULTS, so it is listed here, commented out: a project with no block gets no app-use pass."""
+    from agent_runner import app_user as A
+    rows = [('start', '""', 'command that starts the app (needed)'),
+            ('input', '""', 'command that sends input to the app (optional)'),
+            ('shot', '""', 'command that takes a screenshot (needed)'),
+            ('stop', '""', 'command that stops the app (needed)'),
+            ('off_limits', '[]', 'what the pass must not touch'),
+            ('every', str(A.EVERY), 'landed changes between two passes'),
+            ('tokens', f'{A.TOKENS:_}', "a pass's token cap")]
+    out = ['[app_user]  # optional: with start, shot and stop set, an (app use) pass uses the app like a person']
+    out += [f'# {k} = {d}  # {why}' for k, d, why in rows]
+    return '\n'.join(out) + '\n\n'
