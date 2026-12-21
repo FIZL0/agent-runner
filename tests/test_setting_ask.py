@@ -59,5 +59,16 @@ def test_ask(tmp: Path) -> None:
     eq(o['saved'], '', 'gone once saved')
 
 
+def test_spare_row(tmp: Path) -> None:
+    """F823c: [run] spare_limit is a switch in Upkeep, beside Audit by itself, saved for this machine, off by default."""
+    s = CFS.settings_snapshot(fake_repo(tmp))
+    keys = {f"{t['table']}.{k['key']}": k for t in s['tables'] for k in t.get('keys') or []}
+    k = keys.get('run.spare_limit') or {}
+    eq((k.get('type'), k.get('group'), k.get('home'), k.get('default')), ('switch', 'upkeep', 'device', False), 'a switch in Upkeep, saved for this machine')
+    check('leftover Claude usage' in k.get('desc', '') and 'yes or no' in k.get('desc', ''), 'said in plain words', k.get('desc'))
+    a = keys['run.auto_audit']
+    check(a['group'] == 'upkeep' and 0 < k['order'] - a['order'] < 10, 'beside Audit by itself', (a['order'], k['order']))
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_ask)]))
+    raise SystemExit(report([in_tmp(test_ask), in_tmp(test_spare_row)]))
