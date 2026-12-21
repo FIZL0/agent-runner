@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: agent-runner settings lists the [app_user] block, its keys and defaults (B1188)
 - Changed: measured release merge gate time after B1099 (V86 18 min, slowed by batching) (T87)
 ## 0.132.0 (2026-12-21)
 
