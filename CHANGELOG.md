@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a running lab restarts on agent-lab's new commit (when opened, every 5 minutes, and on Devices pages), so old labs no longer pile up (B1189)
 - Added: a test of the conflict retry against a real git conflict and a moving main branch (T173)
 - Added: a test that a landed task's leftover branches are deleted from the remote too (T170)
 - Fixed: checked B1187 on a real release (V96 landed 3 s after queueing) (T171)
