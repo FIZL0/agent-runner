@@ -5,6 +5,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Fixed: agent-runner settings lists the [app_user] block, its keys and defaults (B1188)
+- Fixed: a release that only bumps the version and CHANGELOG gets the short gate in the merge queue, not the whole test run (B1099's pick never ran there) (B1187)
 - Changed: measured release merge gate time after B1099 (V86 18 min, slowed by batching) (T87)
 ## 0.132.0 (2026-12-21)
 
