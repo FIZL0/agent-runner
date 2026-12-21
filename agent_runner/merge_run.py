@@ -276,21 +276,16 @@ class QueueRun:
         return {'entries': ent, 'gates': self.pool.size}
 
     def _limits(self) -> bool:
-        """B1173: pause the gates while the usage limits pause the run, start the paused ones again once they
-        lift. True while paused (no gate starts)."""
-        try:
-            held = bool(self.limits())
-        except Exception:  # noqa: BLE001 - a broken check never stops the queue
-            held = False
-        if held and not self.pool.paused:
-            if got := self.pool.pause('paused for limits'):
-                self.log(f'{", ".join(got)}: gate paused for the usage limits; it runs again once they reset')
-        elif not held and self.pool.paused:
+        """B1185: gates and landing need no model, so they go on while the usage limits hold (B1173 paused them,
+        and finished work sat for hours); only repair, fix and conflict sessions wait (`GP.wait_limits`, B1175).
+        A gate's time cap keeps one from running on for ever. A pool paused anyway starts its gates again here.
+        Always False: no gate is held back."""
+        if self.pool.paused:
             for tid in self.pool.resume():
                 if tid not in self.waiting:
                     self.waiting.append(tid)
-                    self.log(f'{tid}: the usage limits reset; its gate runs again')
-        return held
+                    self.log(f'{tid}: its gate runs again')
+        return False
 
     def tick(self) -> None:
         with self.lock:
@@ -509,6 +504,7 @@ def _repair_in(q: QueueRun, tid: str, branch: str) -> str:
     msg, fixwhy = f'{tid}: merge into {branch}', ''
     files = M.merge_into(d, M.fixed(tid), msg, tid)
     if files:  # F816: a conflict goes to a fix session first, as `queue_take_up` does
+        GP.wait_limits(q.limits, log=M.log)  # B1185: a fix session needs the model: it waits for the reset
         if M.joined(files, tid, d) or not (fixwhy := M.refix(tid, branch, M.fixed(tid), files, d, msg=msg)):
             git('branch', '-f', f'task/{tid}', 'HEAD', cwd=d)
             M.log(f'{tid}: its conflict with {branch} was fixed; back in the queue', tid=tid)
