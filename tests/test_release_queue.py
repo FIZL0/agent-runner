@@ -46,7 +46,7 @@ def landed_order(d):
 def t_release_and_two_tasks_land():
     top, d = repo()
     task(d, 'A1', {'a.txt': 'a\n'})
-    task(d, 'V9', {'CHANGELOG.md': '## 1.0\n'})
+    task(d, 'V9', {'CHANGELOG.md': '## 1.0\n', 'v.txt': '1.0\n'})
     task(d, 'B2', {'b.txt': 'b\n'})
     (top / 'on').mkdir()
     fulls = {}
@@ -67,6 +67,28 @@ def t_release_and_two_tasks_land():
     git(d, 'log', '-1')
 
 
+def t_bump_only_release_runs_no_suite():
+    """B1187: a release that only bumps the version and CHANGELOG gets B1099's short gate, not the whole one."""
+    top, d = repo()
+    (d / 'agent_runner').mkdir()
+    (d / 'agent_runner' / '__init__.py').write_text('__version__ = "1.0.0"\n')
+    git(d, 'add', '-A')
+    git(d, 'commit', '-q', '-m', 'pkg')
+    task(d, 'V7', {'CHANGELOG.md': '## 1.0.1\n', 'agent_runner/__init__.py': '__version__ = "1.0.1"\n'})
+    task(d, 'V8', {'CHANGELOG.md': '## 1.0.2\n', 'agent_runner/__init__.py': '__version__ = "1.0.2"\nX = 1\n'})
+    cmds = {}
+
+    def gate(tid, wd, suites, full):
+        cmds[tid] = full
+        return 'true'
+
+    q = R.QueueRun(d, 'main', gate, size=1, root=top / 'gates', can_start=lambda: True, log=lambda s: None)
+    eq(q._cmd('V7', d), 'true', 'a version+CHANGELOG-only release runs no suite')
+    check('V7' not in cmds, 'and the whole gate is not asked for')
+    q._cmd('V8', d)
+    check(cmds.get('V8') is True, 'a release that changes code still runs the full gate')
+
+
 def t_holds_and_cut():
     check(sched.release_queued(), 'the merge queue is on by default: a release holds no merge')
     check(autorelease.release_cut_now(), 'an auto release is cut, waiting on no open task')
@@ -79,4 +101,4 @@ def t_holds_and_cut():
     eq(sched.RELEASE_READY, {}, 'no release is marked to hold the merges behind it')
 
 
-sys.exit(report([t_release_and_two_tasks_land, t_holds_and_cut]))
+sys.exit(report([t_release_and_two_tasks_land, t_bump_only_release_runs_no_suite, t_holds_and_cut]))

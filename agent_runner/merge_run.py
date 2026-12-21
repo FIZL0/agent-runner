@@ -37,6 +37,26 @@ def release_entry(tid: str) -> bool:
     return P.release(tid)
 
 
+def bump_only(repo, span: str) -> bool:
+    """B1187: whether the diff `span` only touches files no suite needs (CHANGELOG, plan, journal, release notes)
+    and `__version__` lines: a release's bump, which needs no suite (B1099, tools/test_since.py)."""
+    import re
+    files = _git(repo, 'diff', '--name-only', span).stdout.split()
+    if not files:
+        return False
+    line = re.compile(r'^[-+]\s*__version__\s*=\s*[\'"][^\'"]*[\'"]\s*$')
+    for f in files:
+        if f == 'CHANGELOG.md' or f.startswith(('plan/', 'journal/', 'release-notes/')):
+            continue
+        if not f.endswith('.py'):
+            return False
+        r = _git(repo, 'diff', '-U0', span, '--', f)
+        lines = [x for x in r.stdout.splitlines() if x[:1] in '+-' and not x.startswith(('+++', '---'))]
+        if r.returncode or not lines or not all(line.match(x) for x in lines):
+            return False
+    return True
+
+
 def restart_wait() -> float:
     try:
         from agent_runner.state import C
@@ -157,6 +177,9 @@ class QueueRun:
     def _cmd(self, tid: str, d: Path) -> str:
         changed = _git(self.repo, 'diff', '--name-only', f'{self.branch}...{self.ref(tid)}').stdout.split()
         suites, full = test_map.pick(d, changed)
+        if release_entry(tid) and bump_only(self.repo, f'{self.branch}...{self.ref(tid)}'):
+            self.log(f'{tid}: the release only bumps the version and CHANGELOG; its gate runs no suite (B1099)')
+            return 'true'  # B1187: the queue forced the whole gate on every release, so B1099's short gate never ran
         if release_entry(tid):  # F767e: a release always runs the full gate
             suites, full = test_map.suites(d), True
         else:
