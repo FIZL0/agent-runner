@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a test that a Devices page running the lab restarts after a new agent-lab commit (T175)
 - Fixed: a running lab restarts on agent-lab's new commit (when opened, every 5 minutes, and on Devices pages), so old labs no longer pile up (B1189)
 - Added: a test of the conflict retry against a real git conflict and a moving main branch (T173)
 - Added: four draft agent-runner icon SVGs under docs/img/icon/ (F826)
