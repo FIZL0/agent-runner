@@ -116,5 +116,29 @@ def test_drop_leftovers_b1139():
         eq(len(out), 2, 'both said')
 
 
+def test_drop_leftovers_remote_t170():
+    print('T170: a landed task drops its leftover/<ID> branches from origin too, not others')
+    from agent_runner.done import drop_leftovers
+    with tempfile.TemporaryDirectory() as t:
+        cwd, bare = Path(t) / 'w', Path(t) / 'o.git'
+        subprocess.run(['git', 'init', '-q', '--bare', str(bare)], check=True, capture_output=True)
+        cwd.mkdir()
+        g = lambda *a: subprocess.run(['git', *a], cwd=cwd, check=True, capture_output=True)
+        g('init', '-q')
+        g('-c', 'user.name=x', '-c', 'user.email=x@x', 'commit', '-q', '--allow-empty', '-m', 'x')
+        g('remote', 'add', 'origin', str(bare))
+        bs = ('leftover/B1', 'leftover/B1-2', 'leftover/B12', 'leftover/B2')
+        for b in bs:
+            g('branch', b)
+        g('push', '-q', 'origin', *bs)
+        out = drop_leftovers('B1', cwd)
+        heads = subprocess.run(['git', 'for-each-ref', '--format=%(refname:short)', 'refs/heads'], cwd=bare,
+                               capture_output=True, text=True).stdout.split()
+        eq(sorted(heads), ['leftover/B12', 'leftover/B2'], 'only B1 dropped on origin')
+        check(any('deleted leftover/B1 from origin' in o for o in out), f'remote delete said: {out}')
+        eq(len(out), 4, 'local and remote, both said')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_cut_offs_then_pass_ends_done, test_affected_tests_f549, test_changelog_f683, test_drop_leftovers_b1139]))
+    raise SystemExit(report([test_cut_offs_then_pass_ends_done, test_affected_tests_f549, test_changelog_f683, test_drop_leftovers_b1139,
+                           test_drop_leftovers_remote_t170]))

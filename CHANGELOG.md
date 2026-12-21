@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a test that a landed task's leftover branches are deleted from the remote too (T170)
 ## 0.133.0 (2026-12-21)
 
 - Fixed: agent-runner settings lists the [app_user] block, its keys and defaults (B1188)
