@@ -739,6 +739,10 @@ def on_done(c, tid: str, message: str = '', o: dict | None = None) -> str:
     subject = o.get('did') or (message or '').strip().partition('\n')[0]
     subject = re.sub(rf'^\s*{re.escape(tid)}\b[:\s]*', '', subject).strip()
     keep(c, tid, o, title, journal, link, files, said=subject)
+    from agent_runner.outcome_triage import left_behind_only
+    if left_behind_only(o):  # B1192: settled into its history once it lands, no card
+        return '; '.join(x for x in (f'{tid} left behind: {o["leftover"]}; kept in its history once {tid} lands, '
+                                     'not under Needs you', said_hand) if x)
     return '; '.join(x for x in (f'{item_id(tid)} lists under Needs you once {tid} lands: {summary(o)}', said_hand) if x)
 
 

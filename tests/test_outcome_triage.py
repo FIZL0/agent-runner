@@ -133,5 +133,36 @@ def test_stale_and_triage():
             outcome_triage._plan_add = old
 
 
+def test_leftover_beside_hand_and_next():
+    """B1192: a leftover never makes a card beside by-hand checks, a next idea, or a partial whose follow-ups are filed
+    (lumen T75); an acted file with only a leftover is closed into history too."""
+    with tempfile.TemporaryDirectory() as t:
+        c = Conf(Path(t))
+        c.done.write_text('# Done\n' + ''.join(f'- [x] **{i}** t\n' for i in ('T75', 'F76', 'F77', 'T50')), encoding='utf-8')
+        c.todo.write_text('# TODO\n- [ ] **T80** follow\n', encoding='utf-8')
+        outcome_triage._plan_add, old = (lambda argv: ''), outcome_triage._plan_add
+        try:
+            line = outcome.on_done(c, 'T75', 'T75 x', F('partial', filed='T80', skipped=['open the app on the MacBook Air'],
+                                                      by=['device'], leftover='a build folder on the MacBook Air'))
+            check('T75 lists under Needs you' in line, f'a partial still says it may ask, got {line}')
+            l76 = outcome.on_done(c, 'F76', 'F76 x', F('fixed', next='maybe a cache', leftover='a temp install'))
+            check('not under Needs you' in l76 and 'lists under' not in l76, f'no card promised, got {l76}')
+            c.notes('outcome', 'F77.json').write_text(json.dumps({'result': 'fixed', 'checks': [], 'leftover': 'old dir',
+                                                                 'settled': True, 'acted': True, 'asked': 't'}))
+            ids = [r[1] for r in outcome.asks(c)]
+            eq(sorted(ids), ['outcome-by-hand'], 'no leftover card, only the by-hand list')
+            for i, w in (('T75', 'build folder'), ('F76', 'temp install'), ('F77', 'old dir')):
+                h = json.loads(c.notes('outcome-history', f'{i}.json').read_text())
+                check(w in h.get('left_behind', ''), f'{i} kept in history with left_behind, got {h}')
+            check('maybe a cache' in json.loads(c.notes('outcome-history', 'F76.json').read_text()).get('next', ''),
+                  'next stays in history')
+            check(any('MacBook' in r[2] for r in outcome.by_hand(c)), 'by-hand check listed')
+            c.notes('outcome', 'T50.json').write_text(json.dumps({'result': 'not possible', 'checks': [], 'leftover': 'x',
+                                                                 'asked': 't'}))
+            check('outcome-T50' in [r[1] for r in outcome.asks(c)], 'not possible keeps its card')
+        finally:
+            outcome_triage._plan_add = old
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_rule, test_backlog, test_settled_not_card_again, test_left_behind, test_by_device, test_stale_and_triage]))
+    sys.exit(report([test_rule, test_backlog, test_settled_not_card_again, test_left_behind, test_by_device, test_stale_and_triage, test_leftover_beside_hand_and_next]))
