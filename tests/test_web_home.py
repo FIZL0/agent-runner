@@ -1703,6 +1703,32 @@ console.log(JSON.stringify(JSON.parse(process.argv[3]).map(x => questionOptionsH
 '''
 
 
+def test_relative_concept_link_b1182(tmp: Path) -> None:
+    """B1182: a chat DECIDE ending on a bare '/concept/K55' with K55 filed: frame concept/K55 and concept K55, and its
+    card links the run page's own concept address as a full URL, not dead text."""
+    from agent_runner import chat_question as CQ, state as S
+    from _ui_model import fake_run
+    fake_run(tmp)
+    S.C.notes('concepts').mkdir(parents=True, exist_ok=True)
+    S.C.notes('concepts', 'K55.html').write_text('<h1>Tray icon</h1>', encoding='utf-8')
+    a = CQ.ask_of('DECIDE: Which tray icon should agent-runner get? [Robot (recommended) / Gear] /concept/K55', 'u1')
+    eq((a.get('frame'), a.get('concept')), ('concept/K55', 'K55'), 'the concept card')
+    if not shutil.which('node'):
+        print('  (no node here: the card render is skipped)')
+        return
+    (tmp / 'd.js').write_text(B1182_DRIVER, encoding='utf-8')
+    r = subprocess.run(['node', str(tmp / 'd.js'), str(W.PAGE), json.dumps([{**a, 'frame': ''}])], capture_output=True,
+                       text=True, timeout=60)
+    check(r.returncode == 0, 'node draws the question card', r.stderr[-1500:])
+    if r.returncode:
+        return
+    html = json.loads(r.stdout)[0]
+    check('href="https://h.example:8771/p/demo/concept/K55?t=x"' in html, 'its link is the run page concept URL', html)
+
+
+B1182_DRIVER = B1041_DRIVER.replace("tq = p => p,", "tq = p => p + '?t=x', location = {href: 'https://h.example:8771/p/demo/'},")
+
+
 def test_step_cmd_wraps_f796(tmp: Path) -> None:
     """F796: a step's command pre wraps (pre-wrap, break anywhere) so a long command shows whole on a phone."""
     src = (Path(__file__).resolve().parent.parent / 'agent_runner/page/010-plan.logic.js').read_text()
@@ -1711,4 +1737,4 @@ def test_step_cmd_wraps_f796(tmp: Path) -> None:
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_sheet_frame_b955), in_tmp(test_answered_leaves_tray_b956), in_tmp(test_concept_question_frame_b957), in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569), in_tmp(test_concept_option_rows_f605), in_tmp(test_all_projects_answer_stuck_f698), in_tmp(test_all_projects_extras_f699), in_tmp(test_all_projects_extras_f700), in_tmp(test_need_open_resumes_chat_f708), in_tmp(test_plain_link_no_options_page_b1041), in_tmp(test_step_cmd_wraps_f796)]))
+    raise SystemExit(report([in_tmp(test_sheet_frame_b955), in_tmp(test_answered_leaves_tray_b956), in_tmp(test_concept_question_frame_b957), in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569), in_tmp(test_concept_option_rows_f605), in_tmp(test_all_projects_answer_stuck_f698), in_tmp(test_all_projects_extras_f699), in_tmp(test_all_projects_extras_f700), in_tmp(test_need_open_resumes_chat_f708), in_tmp(test_plain_link_no_options_page_b1041), in_tmp(test_step_cmd_wraps_f796), in_tmp(test_relative_concept_link_b1182)]))

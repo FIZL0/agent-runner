@@ -363,6 +363,22 @@ def test_no_file_decide_lines_b1157(tmp: Path) -> None:
     eq(Q.ask([you('x'), tool()]), None, 'the turn goes on: none')
 
 
+def test_relative_concept_link_b1182(tmp: Path) -> None:
+    """B1182: a DECIDE ending on a bare '/concept/K55' (control 263) is that filed concept's card: frame concept/K55,
+    concept K55, the run-page address as its page, and the path is not left in the question's words."""
+    from agent_runner import state as S
+    fake_run(tmp)
+    S.C.notes('concepts').mkdir(parents=True, exist_ok=True)
+    S.C.notes('concepts', 'K55.html').write_text('<h1>Tray icon</h1>', encoding='utf-8')
+    a = Q.ask_of('DECIDE: Which tray icon should agent-runner get? [Robot (recommended) / Gear] /concept/K55')
+    eq((a.get('frame'), a.get('concept'), a.get('page'), a.get('question')),
+       ('concept/K55', 'K55', '/concept/K55', 'Which tray icon should agent-runner get?'), 'the concept card')
+    S.C.notes('concepts', 'K55.html').unlink()
+    S.C.todo.write_text('# TODO\n\n- [ ] **K55** concept: tray icon\n', encoding='utf-8')
+    b = Q.ask_of('DECIDE: Which tray icon? [Robot / Gear] /concept/K55')
+    eq((b.get('concept'), b.get('page')), ('K55', '/concept/K55'), 'no copy: still that concept, its run-page link')
+
+
 def test_live_transcript_t78(tmp: Path) -> None:
     """T78: a real Claude Code chat's transcript (haiku, `claude -p`, its Write of an option-tasks file and a reply
     ending with a DECIDE line): the question and options come from the file it wrote, the Write entry's uuid its id."""
@@ -427,4 +443,5 @@ if __name__ == '__main__':
                              in_tmp(test_about), in_tmp(test_about_live), in_tmp(test_twice_in_one_entry_b1076), in_tmp(test_about_words), in_tmp(test_after_named_b891), in_tmp(test_option_tap_b925),
                              in_tmp(test_passed_by_b965), in_tmp(test_concept_page_b1010), in_tmp(test_several_files_b1076),
                              in_tmp(test_concept_other_question_b1030), in_tmp(test_option_file_b1061),
-                             in_tmp(test_no_file_decide_lines_b1157), in_tmp(test_live_transcript_t78), in_tmp(test_two_at_once_b1129), in_tmp(test_ticked_concept_build_waits_b1150)]))
+                             in_tmp(test_no_file_decide_lines_b1157), in_tmp(test_live_transcript_t78), in_tmp(test_two_at_once_b1129), in_tmp(test_ticked_concept_build_waits_b1150),
+                             in_tmp(test_relative_concept_link_b1182)]))
