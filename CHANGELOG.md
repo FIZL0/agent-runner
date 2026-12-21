@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: checked with a real fix session that a merge-queue conflict is resolved and requeued without asking (F816's check) (T172)
 ## 0.133.0 (2026-12-21)
 
 - Fixed: agent-runner settings lists the [app_user] block, its keys and defaults (B1188)
