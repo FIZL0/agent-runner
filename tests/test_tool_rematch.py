@@ -22,6 +22,7 @@ PLAN = '''# TODO
 - [~] **T60** Pick a colour BLOCKED: DECIDE: Which colour, Apollo red or blue? [Red / Blue]
 - [~] **T61** Log in BLOCKED: CONFIRM: Log in to Apollo with your password and see the home page
 - [ ] **T62** open
+- [~] **T63** Apollo key BLOCKED: BLOCKED: Add the Apollo key; ssh apollo failed
 '''
 F59 = ('Run a Host command against Apollo and see it answer; the windows-vm must not be started by agents, '
        'so a person runs it')
@@ -116,6 +117,10 @@ def t_changed_and_edges():
         added.clear()
         R.round_('main', c=c, reopen=reopen, add=add, todo=todo)
         check(not any('F81' in a[1] for a in added), 'the matched tool itself forbidden: kept by hand')
+        eq(R.match(forbid, tools, {'windows-vm': 'x'}, []), 'windows-vm', 'unforbidden, F81 would match windows-vm')
+        eq(R.match(forbid, tools, {'windows-vm': 'x'}, ['windows-vm']), '', 'so the forbidding holds it')
+        eq(R.match('Log in to Apollo and see the page', tools, {'apollo': 'x'}, []), '', 'PERSON_ONLY by-hand stays')
+        check('- [~] **T63**' in todo.read_text(encoding='utf-8'), 'a BLOCKED ask is left alone')
         # T59 already reopened, now back as CONFIRM for the same digest: not again
         picks = R.confirm_picks([('CONFIRM', 'T59', '', 'Start Apollo, connect lumen', '', 'x', False)], tools,
                                 {'apollo': R.digest(tools['apollo'])}, [], R.read(c))
@@ -141,5 +146,17 @@ def t_failed_commit_retried():
         check('apollo' in R.read(c)['digests'], 'then the digest is saved')
 
 
+def t_failed_add_retried():
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d)
+        c, todo, added, add, reopen = setup(tmp, {'apollo': APOLLO}, {'F59': [F59]})
+        R.round_('main', c=c, reopen=reopen, add=lambda argv: '', todo=todo)
+        check('apollo' not in (R.read(c).get('digests') or {}), 'a check not queued: the digest is not saved')
+        check('F59' in outcome._read(c, outcome.HAND)['items'], 'and the check stays listed')
+        R.round_('main', c=c, reopen=reopen, add=add, todo=todo)
+        eq(len(added), 1, 'the next round queues it')
+        check('F59' not in outcome._read(c, outcome.HAND)['items'], 'then it leaves the list')
+
+
 if __name__ == '__main__':
-    sys.exit(report([t_replay, t_iphone_test_host_left, t_changed_and_edges, t_failed_commit_retried]))
+    sys.exit(report([t_replay, t_iphone_test_host_left, t_changed_and_edges, t_failed_commit_retried, t_failed_add_retried]))
