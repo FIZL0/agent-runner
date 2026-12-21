@@ -1473,8 +1473,7 @@ def budgets(procs: dict, running: dict, type_into) -> None:
         return
     BUDGET_AT[0] = time.time()
     from agent_runner.cost import over_budget, spend_text
-    from agent_runner import settings_live
-    from agent_runner import app_user_cost
+    from agent_runner import settings_live, app_user_cost
     for k in [k for k in SPENT if not k.isdigit() or int(k) not in procs]:
         SPENT.pop(k)
     for n, (pid, sid, _) in [(n, p) for n, p in procs.items() if n in running]:
