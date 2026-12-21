@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: an app-use pass cancels each thing it opens once and checks the screen matches the app's state (F825)
 - Changed: measured release merge gate time after B1099 (V86 18 min, slowed by batching) (T87)
 ## 0.132.0 (2026-12-21)
 
