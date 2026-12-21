@@ -15,7 +15,7 @@ from agent_runner import web as W  # noqa: E402
 # the chats script's own lines, from the key row's buttons to its state, and sessRow, on top of the card's driver
 STUBS = """const FEED_KEYS = [['up', '↑'], ['left', '←']], TOUCH = () => true, modelOf = () => model, sessionOf = () => null, feedNow = () => state;
 let model = '', state = 'session';
-const sessionChips = () => [], sessWorks = () => false, slimDraw = () => {}, I = {};
+const sessionChips = () => [], closedCard = () => '', sessWorks = () => false, slimDraw = () => {}, I = {};
 globalThis.kbFocus = () => {};
 const keys = () => (sessRow(S.thread) + keysRow()).split('class="keys"').length - 1;
 """
