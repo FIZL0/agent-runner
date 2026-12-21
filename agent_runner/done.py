@@ -222,6 +222,9 @@ def main(argv: list[str] | None = None) -> int:
     if why := audit_fix.refusal(a.id, a.blocked, c, lambda: content_hash(cwd), PROG):  # F418
         print(why, file=sys.stderr)
         return 2
+    if why := spare_refusal(a.id, c, cwd):  # F823b
+        print(why, file=sys.stderr)
+        return 2
     if a.changelog and not a.blocked:  # F683: after the refusals, before the gate hashes what it tests
         print('CHANGELOG.md: ' + {True: 'line written under Unreleased', False: 'line already there',
                                   None: 'none in this project, line not written'}[changelog_line(cwd, a.changelog, a.id)])
@@ -672,3 +675,19 @@ def finished(c=None, a=None) -> int:
     return 0
 
 
+
+
+def spare_refusal(tid: str, c, cwd) -> str | None:
+    """F823b: why `done` refuses a (spare) task whose diff (committed, staged, or new files) has product code in it."""
+    from agent_runner import spare_prompt
+    try:
+        ls = plan.lines(c.todo)
+    except OSError:
+        return None
+    if not spare_prompt.is_spare(tid, ls):
+        return None
+    base = stale.base_of(c, tid)
+    names = git('diff', '--name-only', base, cwd=cwd).stdout.splitlines()
+    names += git('ls-files', '--others', '--exclude-standard', cwd=cwd).stdout.splitlines()
+    rel = '' if c.plan_external else os.path.relpath(c.plan_dir, c.root).replace(os.sep, '/')
+    return spare_prompt.refusal(tid, names, rel, PROG, ls)

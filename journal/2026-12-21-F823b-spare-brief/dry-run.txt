@@ -1,0 +1,12 @@
+Task line it would queue (kind from audit.kind):
+- [ ] **R<n>** (spare) Use spare limit: research one proposal for a yes or no, with the Claude usage left before the weekly reset. Check: one findings page that ends in one DECIDE with a recommendation. | files: docs/spare/**
+
+Brief paragraphs:
+R<n> is a (spare) task: Claude usage left before the weekly reset would expire unused, so it is spent on one proposal for a person's yes or no. Use your normal model and effort for this kind of task; never max effort, and no parallel subagents: the usage is shared by every project on this login.
+
+First choice of work: old Needs you items, waiting more than 7 days (`./run status`, the asks under .runner/asks/ and the sheets under .runner/sheets/). Pick ones you can settle, merge or shorten from the code, the journal and the plan alone: one that is already fixed on the main branch, two that ask the same thing, one whose question can be put shorter. Never answer for the person: what is the person's own choice stays theirs; you only propose. Only when no such item is there, take one new idea: web research on an open problem of this project, a likely bug, or a security or speed risk. Before you settle on it, check it against the plan (`./run plan`), DONE.md and the dropped tasks, so nothing already planned, done or refused comes back.
+
+Result: one findings page, written to `docs/spare/R<n>.md` and published with `./run publish-page`, that ends in one DECIDE with your recommendation. The build tasks it proposes are stored as that DECIDE's options (in the ask file's "options"), not filed and not started: none starts before the person says yes. Block with `./run done R<n> "<msg>" --blocked "DECIDE: <the question> [<options>]"`.
+
+No product code changes: change only `docs/spare/`, your journal and the changelog line; `done` refuses a diff with anything else. Never publish the findings outside this repo, open issues or pull requests, or post them anywhere: many repos are public, and a security finding above all stays here.
+
