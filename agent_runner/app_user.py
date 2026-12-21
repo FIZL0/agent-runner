@@ -65,6 +65,12 @@ def brief(cfg: dict, text: str = '') -> str:
         'in each kind of place where it opens differently, and look at a screenshot before the next key: is it gone, '
         'and does what the app says about its state match what the screen shows. The report lists each opened thing '
         'and how one cancel left it, or that it was not tried.',
+        'Try these states and troubles, in this order: first start with nothing set up (no config, no data, no '
+        'pairing); the window or viewport wide, narrow or tall, and short; each action with real content (pasted real '
+        'text, long names), checked at the far end where it lands and not only the empty case; the other end '
+        'restarted or refusing, not only paused, and having forgotten this app (its pairing or session gone). '
+        'Before ruling something out as intended, try how a person would reach it without asking for it (no special '
+        'key combo or flag).',
         'Judge whether the app is usable, not only whether it works: confusing, cut off, slow or stuck is a finding.',
         'For a finding: reproduce it, read the code for its cause, and skip what the plan already has. File at most '
         f'{FILED} tasks, parked with `--pri later` for the person to pick, unless it is a crash, data loss or a leak.',
