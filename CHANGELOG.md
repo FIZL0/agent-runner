@@ -4,6 +4,12 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.132.0 (2026-12-21)
+
+The app user is in: an agent that uses a project's real app like a person would and files what it finds. A project
+turns it on by adding an `[app_user]` block to its runner.toml (how to start the app, what to try, how often); see
+the "App user" section of docs/REFERENCE.md.
+
 - Added: REFERENCE section for [app_user] app-use passes, with examples and a sample report (F824e)
 - Added: a (spare) task gets its own brief (old Needs you items first, else one researched idea, ending in one DECIDE) and done refuses it product code (F823b)
 ## 0.131.0 (2026-12-21)
