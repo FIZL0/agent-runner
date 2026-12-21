@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: recheck.py, the check a BLOCKED or CONFIRM ask can carry, reopening the task once it passes (first part) (B1190)
 - Added: merge health drops an open look when its finding has cleared (C108b)
 - Added: merge health queues a look task only after two checks in a row have the finding (C108a)
 - Fixed: a shared tool added or changed later picks up the CONFIRM tasks and by-hand checks it can run, queued with needs: that tool (B1193)
