@@ -7,6 +7,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: an (app use) task's session gets the app-use brief from the project's [app_user] settings (F824b)
 - Added: app-use privacy helpers: git-ignored screenshot folder, deletion after a pass, commit refusal of screenshots, report scrub of account text (F824d)
 - Added: the idle run queues an (app use) pass once [app_user] every changes have landed (F824a)
+- Added: an app-use pass stops at [app_user] tokens (never past the run caps) and lands its report with a Tokens: spent of cap line (F824c)
 - Added: app user settings ([app_user]) and the brief of an (app use) pass (F824)
 - Added: K56 concept page for an App user agent that uses a project's real app (K56)
 - Fixed: a resumed session was suspended again every hour, and all merges paused, because the runner took its own words about the old usage limit for a new one. (B1184)
