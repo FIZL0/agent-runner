@@ -171,4 +171,49 @@ def committed():
         eq('file (real repo): git status is clean after (B1157)', st, '')
 
 
-sys.exit(report([run, committed]))
+def looks():
+    """C108a: a finding queues its look only when two checks in a row have it."""
+    import os
+    import subprocess
+    from unittest import mock
+    from agent_runner import project_hosts as ph
+    logs = {'stall (here)': STALL}
+    pub = lambda tid, src: (src, '')
+    nofile = lambda found, link: ''
+    with tempfile.TemporaryDirectory() as d:
+        home = Path(d)
+        plan = home / 'repos' / 'agent-runner' / 'plan'
+        plan.mkdir(parents=True)
+        (plan / 'TODO.md').write_text('- [ ] **T1** x\n')
+        runner = home / 'repos' / 'agent-runner' / 'run'
+        runner.write_text('#!/bin/sh\nprintf -- "- [ ] **R9** $4\\n" >> "$PWD/plan/TODO.md"\n')
+        os.chmod(runner, 0o755)
+        stamp = home / 'cfg' / 'merge_health.json'
+        out = []
+        with mock.patch.object(ph, 'load', return_value={}):
+            go = lambda n: MH.run_check(stamp, log=out.append, logs=logs, now=NOW + n, publish=pub, file=nofile, home=home)
+            r1 = go(0)
+            eq('looks: seen once queues nothing', (plan / 'TODO.md').read_text().count('[mh:'), 0)
+            check('looks: pending, due after 30 min', r1['pending'] and MH.due(stamp, 6 * 3600, NOW + 1800)
+                  and not MH.due(stamp, 6 * 3600, NOW + 600))
+            go(1800)
+            n = (plan / 'TODO.md').read_text().count('[mh:')
+            check('looks: seen twice queues the look', n >= 1, n)
+            go(3600)
+            eq('looks: a third check adds none', (plan / 'TODO.md').read_text().count('[mh:'), n)
+            out.clear()
+            MH.queue_looks(MH.check(logs, NOW)[1], ['x'], out.append, home=home / 'none')
+            eq('looks: no agent-runner project, no key seen: nothing', out, [])
+            f = MH.check(logs, NOW)[1]
+            MH.queue_looks(f, [x['key'] for x in f], out.append, home=home / 'none')
+            check('looks: no agent-runner project gives a log line', any('no agent-runner project' in x for x in out), out)
+        remote, calls = {'/r/plan/TODO.md': ''}, []
+        def fake(h, script):
+            calls.append(script)
+            return '' if 'plan add' in script else remote['/r/plan/TODO.md']
+        with mock.patch.object(ph, 'load', return_value={'agent-runner': {'ssh': 'hh', 'path': '/r'}}):
+            MH.queue_looks(f, [x['key'] for x in f], out.append, run=fake, home=home / 'none')
+        check('looks: over ssh the add runs on the host', any(c.startswith('cd /r && ./run plan add R ') for c in calls), calls)
+
+
+sys.exit(report([run, committed, looks]))
