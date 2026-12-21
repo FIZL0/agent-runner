@@ -1473,14 +1473,14 @@ def budgets(procs: dict, running: dict, type_into) -> None:
         return
     BUDGET_AT[0] = time.time()
     from agent_runner.cost import over_budget, spend_text
-    from agent_runner import settings_live
+    from agent_runner import settings_live, app_user_cost
     for k in [k for k in SPENT if not k.isdigit() or int(k) not in procs]:
         SPENT.pop(k)
     for n, (pid, sid, _) in [(n, p) for n, p in procs.items() if n in running]:
         tid = running[n][0]
         tokens, usd = task_spend(sid)
         SPENT[str(n)] = [tokens, round(usd, 2)]
-        caps, why, stop, then = audit.budget(tid, settings_live.caps(sid), tokens, usd)  # F417
+        caps, why, stop, then = app_user_cost.budget(tid, settings_live.caps(sid), tokens, usd)  # F417, F824c
         if not why or ((m := finished_mark(n)) and m.exists()):
             continue
         mark = C.notes(f'{tid}.budget')
