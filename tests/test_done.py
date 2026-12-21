@@ -99,5 +99,22 @@ def test_changelog_f683():
            'Unreleased made above the newest release')
 
 
+def test_drop_leftovers_b1139():
+    print('B1139: a landed task drops its leftover/<ID> branches, not others')
+    from agent_runner.done import drop_leftovers
+    with tempfile.TemporaryDirectory() as t:
+        cwd = Path(t)
+        g = lambda *a: subprocess.run(['git', *a], cwd=cwd, check=True, capture_output=True)
+        g('init', '-q')
+        g('-c', 'user.name=x', '-c', 'user.email=x@x', 'commit', '-q', '--allow-empty', '-m', 'x')
+        for b in ('leftover/B1', 'leftover/B1-2', 'leftover/B12', 'leftover/B2'):
+            g('branch', b)
+        out = drop_leftovers('B1', cwd)
+        left = subprocess.run(['git', 'branch', '--format=%(refname:short)'], cwd=cwd, capture_output=True,
+                              text=True).stdout.split()
+        eq(sorted(b for b in left if b.startswith('leftover/')), ['leftover/B12', 'leftover/B2'], 'only B1 dropped')
+        eq(len(out), 2, 'both said')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_cut_offs_then_pass_ends_done, test_affected_tests_f549, test_changelog_f683]))
+    raise SystemExit(report([test_cut_offs_then_pass_ends_done, test_affected_tests_f549, test_changelog_f683, test_drop_leftovers_b1139]))

@@ -312,6 +312,10 @@ def record_landed(tid: str, branch: str, base: str, merged: str, M) -> None:
     if state == 'part':  # B969: file what its leftover holds, or ask a person, never idle on it
         from agent_runner.part_landed import after_part
         after_part(tid, branch)
+    elif state == 'ticked':  # B1139: its saved leftover work is spent now
+        from agent_runner.done import drop_leftovers
+        for l in drop_leftovers(tid, ROOT):
+            note(l)
     keep_landed()
 
 
