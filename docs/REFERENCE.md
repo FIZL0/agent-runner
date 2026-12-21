@@ -1365,6 +1365,9 @@ replaces the one-at-a-time merge lock and its holds.
 - **Whole gate.** Once every `[run] full_gate_every` merges (default 10; 0 = every merge) and before a
   release, the whole `test` runs anyway. Merge health (`agent_runner/merge_health.py`) suggests a smaller
   value when picked tests missed a failure, and a higher `gates_max` when merges wait long.
+  It asks no one: a finding queues a look task (C108a/b), the report page stays, and nothing writes a
+  DECIDE or option tasks. The first check after an upgrade drops an old open 'Merge health: answer which
+  recommended change' item from this project's own plan.
 - **No holds.** Nothing but the queue holds a merge: no merge lock to take or give back, no hold while
   another merge runs.
 

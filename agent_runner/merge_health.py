@@ -298,35 +298,6 @@ def page(all_stats: dict[str, dict], found: list[dict], now: float | None = None
             f'<th>Evictions</th><th>Waiting &gt;1h</th><th>Run</th></tr>{rows}</table></body></html>')
 
 
-def question(found: list[dict], link: str = '') -> str:
-    runs = sorted({f['run'] for f in found})
-    q = (f'DECIDE: Merge health found {len(found)} thing(s) off in {", ".join(runs[:3])}'
-         f'{" and more" if len(runs) > 3 else ""}: which recommended change should be queued?')
-    return q + ' [' + ' / '.join([f['option'] for f in found][:11] + ['Change nothing']) + ']' + (f' {link}' if link else '')
-
-
-def file_item(found: list[dict], link: str, add=None, block=None, store=None) -> str:
-    """File the Needs you item: a research task blocked on the DECIDE, its options stored as option tasks."""
-    from agent_runner import option_tasks as ot, plan as P
-    add = add or ot._plan_add
-    real = block is None
-    block = block or P.block
-    store = store or ot.store
-    tid = add(['R', 'Merge health: answer which recommended change to queue (the run filed this; its report '
-               'lists what is off). Once answered, tick it: the chosen option queued its task.',
-               '--files', 'plan/merge-health.md', '--pri', 'low', '--force'])
-    if not tid:
-        return ''
-    q = question(found, link)
-    store(q.removeprefix('DECIDE: ').rsplit(' [', 1)[0],
-          {f['option']: [f['task']] if f['task'] else [] for f in found[:11]}, f'merge-health-{tid}')
-    block(tid, q, after=[])
-    if real:  # B1157: commit the block as plan add commits its line, or the main checkout holds every merge
-        c = P.cfg()
-        P._commit(c.root, [Path(c.todo), Path(c.done)], f'block {tid} (merge health)')
-    return tid
-
-
 # --- the tick -----------------------------------------------------------------------------------------------------
 
 def every(v) -> float:
@@ -464,14 +435,14 @@ def drop_cleared(found: list[dict], logs: dict[str, str], log: Callable[[str], N
 
 
 def run_check(stamp: Path, log: Callable[[str], None] = print, logs: dict[str, str] | None = None,
-              publish=None, file=file_item, now: float | None = None, run=None, home: Path | None = None) -> dict:
-    """One check: report page, and a Needs you item when something is off; never raises."""
+              publish=None, now: float | None = None, run=None, home: Path | None = None, old_item=True) -> dict:
+    """One check: report page and a look task per finding; asks nobody; never raises."""
     now = time.time() if now is None else now
     try:
         prev = json.loads(stamp.read_text())
     except (OSError, ValueError):
         prev = {}
-    rec = {'at': now, 'item': prev.get('item', '')}
+    rec = {'at': now}
     try:
         stamp.parent.mkdir(parents=True, exist_ok=True)
         stamp.write_text(json.dumps(rec))
@@ -490,32 +461,18 @@ def run_check(stamp: Path, log: Callable[[str], None] = print, logs: dict[str, s
         rec['pending'] = [k for k in keys if k not in old]
         queue_looks(found, old, log, run, home)
         drop_cleared(found, logs, log, run, home)
-        if found and not _open(prev.get('item', '')):
-            rec['item'] = (open_item() if file is file_item else '') or file(found, link) or ''
+        if old_item:
+            (drop_old_item if old_item is True else old_item)(log)
         log(f'merge health: {len(all_stats)} run(s) checked, {len(found)} thing(s) off'
-            + (f'; asked under Needs you ({rec["item"]})' if found and rec['item'] else '') + f'; report {link or src}')
+ + f'; report {link or src}')
         stamp.write_text(json.dumps(rec))
     except Exception as e:  # noqa: BLE001
         log(f'merge health: {e}')
     return rec
 
 
-def _open(tid: str) -> bool:
-    """The item filed last time still waits for an answer: no second one."""
-    if not tid:
-        return False
-    try:
-        from agent_runner.state import C
-        text = (Path(C.root) / 'plan' / 'TODO.md').read_text()
-    except Exception:  # noqa: BLE001
-        return False
-    return bool(re.search(rf'^- \[[ ~]\] \*\*{re.escape(tid)}\*\*', text, re.M))
-
-
 def open_item(text: str | None = None) -> str:
-    """T103: the id of a Merge health item still open in the plan ('' when none). A stamp that lost its item (another
-    config dir filed it, or the stamp was rewritten) adopts it, so no second item is tried: `plan add` refuses the
-    word-for-word twin, and the check then said nothing about it."""
+    """The id of an old 'Merge health: answer which recommended change' item still open in the plan ('' when none)."""
     try:
         if text is None:
             from agent_runner.state import C
@@ -524,6 +481,28 @@ def open_item(text: str | None = None) -> str:
         return ''
     m = re.search(r'^- \[[ ~]\] \*\*([A-Z]+\d+\w*)\*\*.*? Merge health: answer which recommended change', text, re.M)
     return m[1] if m else ''
+
+
+def drop_old_item(log: Callable[[str], None] = print, root: Path | None = None) -> str:
+    """C108c: an old open answer-which-change item (filed before the check stopped asking) is dropped from this
+    project's own plan; returns the id dropped ('' when none or it failed)."""
+    import subprocess
+    try:
+        if root is None:
+            from agent_runner.state import C
+            root = Path(C.root)
+        tid = open_item((root / 'plan' / 'TODO.md').read_text())
+        if not tid:
+            return ''
+        r = subprocess.run([str(root / 'run'), 'plan', 'drop', tid, 'merge health no longer asks'], cwd=root,
+                           capture_output=True, text=True, timeout=120)
+        if r.returncode:
+            raise RuntimeError(r.stderr.strip()[:200] or f'exit {r.returncode}')
+        log(f'merge health: dropped the old question {tid}')
+        return tid
+    except Exception as e:  # noqa: BLE001
+        log(f'merge health: drop old question: {e}')
+        return ''
 
 
 AT = [0.0]

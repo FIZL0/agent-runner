@@ -108,31 +108,17 @@ def run() -> None:
         logs = {'healthy (here)': HEALTHY, 'slow (ryha)': SLOW, 'stall (here)': STALL}
         rec = MH.run_check(stamp, log=lambda s: None, logs=logs, now=NOW,
                            publish=lambda tid, src: published.append((tid, src.read_text())) or (src, 'https://x/p'),
-                           file=lambda found, link: filed.append((found, link)) or 'R9')
+                           old_item=lambda log: filed.append('old'))
         eq('check: one page, under merge-health', [p[0] for p in published], ['merge-health'])
         check('check: the page names each run', all(n in published[0][1] for n in ('healthy', 'slow', 'stall')))
-        eq('check: one Needs you item with the link', (len(filed), filed[0][1]), (1, 'https://x/p'))
-        eq('check: the stamp keeps the item', json.loads(stamp.read_text())['item'], 'R9')
+        eq('check: the old question is looked for, no item is stamped', (filed, 'item' in json.loads(stamp.read_text())), (['old'], False))
+        check('check: nothing ever writes DECIDE', not hasattr(MH, 'question') and not hasattr(MH, 'file_item'))
         check('check: not due again at once', not MH.due(stamp, 6 * 3600, NOW + 60))
         check('check: due after the period', MH.due(stamp, 6 * 3600, NOW + 6 * 3600))
         filed.clear()
         MH.run_check(stamp, log=lambda s: None, logs={'healthy (here)': HEALTHY}, now=NOW,
-                     publish=lambda tid, src: (src, ''), file=lambda found, link: filed.append(1) or 'R10')
-        eq('check: nothing off, no item', filed, [])
+                     publish=lambda tid, src: (src, ''), old_item=None)
         check('check: rec counts', rec['found'] >= 3, rec)
-
-    q = MH.question([{'run': 'a', 'option': 'Raise gates_max to 3 on a'}], 'https://x/p')
-    check('question: options as buttons, the link last',
-          q.startswith('DECIDE: ') and '[Raise gates_max to 3 on a / Change nothing] https://x/p' in q, q)
-    stored, blocked = {}, []
-    tid = MH.file_item([{'run': 'a', 'option': 'Raise gates_max to 3 on a', 'task': ['C', 'x', '--files', 'runner.toml']},
-                        {'run': 'a', 'option': 'Start the run on a again', 'task': None}], 'L',
-                       add=lambda args: 'R7', block=lambda t, why, after=None: blocked.append((t, why, after)),
-                       store=lambda q, opts, name: stored.update(q=q, opts=opts, name=name))
-    eq('file: the task is blocked on the DECIDE, waiting on no task', (tid, blocked[0][0], blocked[0][2]), ('R7', 'R7', []))
-    eq('file: option tasks stored by option', stored['opts'],
-       {'Raise gates_max to 3 on a': [['C', 'x', '--files', 'runner.toml']], 'Start the run on a again': []})
-    check('file: the stored question is the shown one without its bracket', blocked[0][1].startswith('DECIDE: ' + stored['q']))
 
     with tempfile.TemporaryDirectory() as d:
         (Path(d) / 'repos' / 'p1' / '.runner').mkdir(parents=True)
@@ -147,28 +133,21 @@ def run() -> None:
     eq('open item: a ticked one is not', MH.open_item(plan.replace('[~]', '[x]')), '')
 
 
-def committed():
-    """B1157: file_item in a main checkout leaves no uncommitted plan edit (it held every merge)."""
+def old_ask():
+    """C108c: an old open answer-which-change item is dropped in its own plan; none, nothing."""
     import os
-    import subprocess
-    with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp)
-        g = lambda *a: subprocess.run(['git', *a], cwd=root, capture_output=True, text=True)
-        g('init', '-q')
-        g('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'start')
-        g('config', 'user.name', 't')
-        g('config', 'user.email', 't@t')
-        cwd = os.getcwd()
-        try:
-            os.chdir(root)
-            tid = MH.file_item([{'run': 'a', 'option': 'Raise gates_max', 'task': None}], 'L',
-                               store=lambda q, opts, name: None)
-        finally:
-            os.chdir(cwd)
-        check('file (real repo): a task was filed', bool(tid), tid)
-        check('file (real repo): it is blocked', 'BLOCKED: DECIDE' in (root / 'plan/TODO.md').read_text(), tid)
-        st = g('status', '--porcelain', '--', 'plan').stdout
-        eq('file (real repo): git status is clean after (B1157)', st, '')
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d)
+        (root / 'plan').mkdir()
+        (root / 'plan' / 'TODO.md').write_text(
+            '- [ ] **T1** x\n- [~] **R33** (follow-up, low) Merge health: answer which recommended change to queue '
+            '| files: a BLOCKED: DECIDE: x\n')
+        (root / 'run').write_text('#!/bin/sh\necho "$3" >> "$PWD/dropped"\n')
+        os.chmod(root / 'run', 0o755)
+        out = []
+        eq('old ask: dropped', (MH.drop_old_item(out.append, root), (root / 'dropped').read_text().split()), ('R33', ['R33']))
+        (root / 'plan' / 'TODO.md').write_text('- [ ] **T1** x\n')
+        eq('old ask: none, nothing dropped', MH.drop_old_item(out.append, root), '')
 
 
 def looks():
@@ -179,7 +158,6 @@ def looks():
     from agent_runner import project_hosts as ph
     logs = {'stall (here)': STALL}
     pub = lambda tid, src: (src, '')
-    nofile = lambda found, link: ''
     with tempfile.TemporaryDirectory() as d:
         home = Path(d)
         plan = home / 'repos' / 'agent-runner' / 'plan'
@@ -191,7 +169,7 @@ def looks():
         stamp = home / 'cfg' / 'merge_health.json'
         out = []
         with mock.patch.object(ph, 'load', return_value={}):
-            go = lambda n: MH.run_check(stamp, log=out.append, logs=logs, now=NOW + n, publish=pub, file=nofile, home=home)
+            go = lambda n: MH.run_check(stamp, log=out.append, logs=logs, now=NOW + n, publish=pub, home=home, old_item=None)
             r1 = go(0)
             eq('looks: seen once queues nothing', (plan / 'TODO.md').read_text().count('[mh:'), 0)
             check('looks: pending, due after 30 min', r1['pending'] and MH.due(stamp, 6 * 3600, NOW + 1800)
@@ -238,4 +216,4 @@ def cleared():
         eq('cleared: read idle run drops; unread host and busy look stay', got, ['R1'])
 
 
-sys.exit(report([run, committed, looks, cleared]))
+sys.exit(report([run, old_ask, looks, cleared]))
