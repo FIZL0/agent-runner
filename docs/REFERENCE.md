@@ -1711,6 +1711,8 @@ there is, and a bad `[run.checks]` is named when the config loads.
 
 **Blocking on one.** `done ID "msg" --blocked WHY --until CHECK[,CHECK]` and `plan block ID --until CHECK[,CHECK] WHY` block a task on until checks. Several are comma-separated, and all must pass. It is written `BLOCKED: (until version:0.66.0, login:codex) why`, and it is kept through the plan merge and sync. A bad check is refused before anything is blocked (`done` refuses it before its gate runs). `--until` with `--after`, and `--until` without `--blocked`, are refused too.
 
+**Rechecking an ask.** When a person must act but this machine can see it was done, give `done ID "msg" --blocked "BLOCKED: …" --recheck CHECK[,CHECK]` (or a `CONFIRM:`): the same checks as `--until`. The card stays under Needs you, and the run repeats the checks by itself; once all pass, the task reopens for its agent with a note of what passed (a CONFIRM is not ticked). A `DECIDE:` takes no `--recheck` (no check can see a choice made), and `--recheck` without `--blocked` is refused. Answering the card by hand drops the recheck.
+
 Such a task is not under Needs you, and no slot takes it. Plan, `plan`, `status` and the terminal UI say `waits for version 0.66.0`. `plan unblock` frees it at any time.
 
 If the block holds a CONFIRM or DECIDE, the question is kept in the block, and the task comes back under Needs you when the checks pass. A `BLOCKED:` label is dropped, and it reopens for an agent.
