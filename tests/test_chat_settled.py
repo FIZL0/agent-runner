@@ -122,4 +122,11 @@ check(chat_question.chat_needs(rows8) == [], "shelving the concept the chat file
 check(chat_settled.named('[K8] which option should be built?') == {'K8'}, 'a DECIDE[K8] question names its item')
 P2.ensure = _ens
 
+# F758: a DECIDE settled elsewhere is a closed card: its question, its options, when; one still open is no card
+ask = {'id': 'u9', 'question': 'Which option of concept K12 do we build?', 'options': [{'name': 'A'}, {'name': 'B'}]}
+card = chat_settled.closed_card(ask, time.time() - 60)
+check(bool(card) and card['id'] == 'u9' and card['at'] > 0 and len(card['options']) == 2, 'a settled DECIDE gives a closed card')
+check(chat_settled.closed_card({**ask, 'question': 'Ship X99 now?'}, time.time() - 60) is None, 'an open DECIDE gives no closed card')
+check(chat_settled.closed_card(None) is None, 'no question, no card')
+
 sys.exit(1 if fails else 0)

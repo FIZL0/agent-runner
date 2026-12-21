@@ -39,3 +39,7 @@
 .tcard .pbar{align-items:center;min-height:var(--tap)} .tcard .pbar .icon{margin:0} .tcard .pbar .small{color:var(--muted);flex:none}
 /* F601: the row steps one card at a time, sideways on a phone too */
 .qswipe{touch-action:pan-x pan-y pinch-zoom} .qswipe>.qcard{scroll-snap-stop:always}
+/* F758: a question answered elsewhere: closed, its pick ticked, no buttons */
+.qshut .qshutopt{display:flex;gap:var(--s2);align-items:center;color:var(--muted);padding:2px 0}
+.qshut .qshutopt.on{color:inherit;font-weight:600}
+.qshut .qshuttick{width:18px;display:inline-flex}
