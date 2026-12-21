@@ -1,0 +1,53 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>K56 App user</title><style>
+:root{color-scheme:light dark;--bg:#fff;--fg:#1b1b1f;--mut:#666;--card:#f4f4f6;--acc:#3a6ff7;--bd:#ddd}
+@media(prefers-color-scheme:dark){:root{--bg:#141418;--fg:#e8e8ee;--mut:#9a9aa8;--card:#1f1f26;--acc:#6f95ff;--bd:#2e2e38}}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif;max-width:760px;margin:auto;padding:14px}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px 14px;margin:12px 0}
+h1{font-size:20px}h2{font-size:17px;margin:4px 0}.m{color:var(--mut);font-size:13px}
+a.b{display:inline-block;background:var(--acc);color:#fff;text-decoration:none;padding:8px 16px;border-radius:8px;font-weight:600;margin-top:6px}
+code,pre{font-size:12.5px;background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:1px 4px;word-break:break-all}
+pre{padding:8px;white-space:pre-wrap}.rec{border-color:var(--acc);border-width:2px}
+</style></head><body>
+<h1>App user: an agent that uses the real app and files what it finds</h1>
+<p class="m">Concept K56. Nothing built yet. Shared by all options:</p>
+<div class="c"><b>What a project gives</b>, one block in <code>runner.toml</code>:
+<pre>[app_user]
+start = "scripts/dev-linux.sh vimcord-check start"   # headless sway, own HOME, test account
+input = "… send-keys {keys}"   shot = "… shot {file}"   stop = "… stop"
+off_limits = ["send a message", "delete", "real accounts"]
+every = 10          # landed changes since the last pass; 0 landed = no pass
+tokens = 300000     # cap per pass</pre>
+A web project points at agent-lab (fake data) instead of a script.<br>
+<b>A pass</b>: one agent, tries what the landed changes touched + one everyday task, looks at its own screenshots, reproduces each finding, reads the code for the cause, skips what the plan already has, files at most 5 tasks <i>parked (later)</i> — a crash, data loss or leak goes in at normal. Never past the usage caps.<br>
+<b>Privacy</b>: screenshots go in a temp folder deleted after the pass; never committed, never quoted in a task.</div>
+
+<div class="c"><h2>A · A watcher mode "app"</h2>
+Adds a 4th mode to Watchers (<code>watcher.py</code>): the check is "N landed since last pass", the act is an agent with the app block.
+<br><b>Files</b>: watcher.py, loop_watch.py, config.py, page Watchers part.
+<br><b>Trade-off</b>: reuses timer/cap UI; but watchers count minutes, not landings, and their agent has no task, journal or gate — findings and cost are hard to show.
+<p><a class="b" href="https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K56&k=BuQ-plDNE8HIRAxvPleIipNn&o=A" target="_blank">Pick A</a><br><code>https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K56&amp;k=BuQ-plDNE8HIRAxvPleIipNn&amp;o=A</code></p></div>
+
+<div class="c rec"><h2>B · A task of its own, queued like the audit (recommended)</h2>
+Copies <code>[run] auto_audit</code> (audit.py): once <code>every</code> tasks landed, the idle run queues one <code>(app use)</code> task; also addable by hand with <code>plan add R "(app use) …"</code>. It runs in a slot with a journal, a token cap like <code>audit_tokens</code>, its cost on the task row, and its findings filed as tasks.
+<br><b>Files</b>: new app_use.py (+ tests/test_app_use.py), config.py, brief.py (the app block in the brief), docs/REFERENCE.md.
+<br><b>Trade-off</b>: most code already exists in the audit path; holds a slot (and a device lock like t490) while it runs.
+<p><a class="b" href="https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K56&k=BuQ-plDNE8HIRAxvPleIipNn&o=B" target="_blank">Pick B</a><br><code>https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K56&amp;k=BuQ-plDNE8HIRAxvPleIipNn&amp;o=B</code></p></div>
+
+<div class="c"><h2>C · Part of agent-lab</h2>
+agent-lab gets a "native app" adapter (start/keys/shot) beside its web one; a pass is a lab run, its report on the Lab page.
+<br><b>Files</b>: agent-lab repo (adapter), web_lab.py, tools/lab_chat.py.
+<br><b>Trade-off</b>: one place for "an agent drives an app"; but lab is chat-driven, by hand, and per project install — no landing trigger, filing tasks needs new glue.
+<p><a class="b" href="https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K56&k=BuQ-plDNE8HIRAxvPleIipNn&o=C" target="_blank">Pick C</a><br><code>https://omarchy-corsairai.beetal-ling.ts.net:8771/p/agent-runner/pick?id=K56&amp;k=BuQ-plDNE8HIRAxvPleIipNn&amp;o=C</code></p></div>
+
+<div class="c"><h2>What you'd see after a pass (B)</h2>
+<pre>✓ R212 (app use) vimcord · 10 changes since last pass · 41 min · 212k tokens
+  Tried: search popup, server switch (changed), send a draft (everyday)
+  Filed (parked): B301 Escape leaves search popup open while bar says NORMAL
+                  B302 Status bar keeps channel name without its server
+  Already planned: 1 · False alarms in vimcord-check: 2 → T303 compare text, not "screen changed"</pre></div>
+
+<div class="c"><h2>Beside what exists</h2>
+<b>auto_audit</b> reads code, App user uses the app: both stay, sharing the counter style. <b>By-hand list</b>: a pass tries those first and drops the ones it could do; a device-only one stays. <b>Check skipped</b> tasks with <code>--by runner</code>: a pass picks them up and closes them — that is what it can replace.</div>
+<p><b>Recommendation: B.</b> It fits how the run already works (audit trigger, slots, caps, journal, Needs you), and the person sees cost and findings where they see every task.</p>
+</body></html>
