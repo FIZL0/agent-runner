@@ -168,7 +168,7 @@ class Popup:
             self.proc.terminate()
             self.proc = None
             return True
-        if self.pid and _alive(self.pid):
+        if self.pid and _alive(self.pid, self.data_dir):
             os.kill(self.pid, 15)
             self.pid = 0
             return True
@@ -190,10 +190,17 @@ class Popup:
         return 'opened'
 
 
-def _alive(pid: int) -> bool:
+def _alive(pid: int, data_dir: str = '') -> bool:
+    """`pid` lives (and, given `data_dir`, is the browser on that profile: a stale lock's pid reused is not ours)."""
     try:
         os.kill(pid, 0)
+    except OSError:
+        return False
+    if not data_dir:
         return True
+    try:
+        with open(f'/proc/{pid}/cmdline', 'rb') as f:
+            return data_dir.encode() in f.read()
     except OSError:
         return False
 
@@ -220,7 +227,7 @@ def menu_items(lk: dict) -> list[tuple[int, str, bool]]:
     items += [(0, '', False), (2, 'Open the mini run page', True), (3, 'Open the run page', True), (0, '', False)]
     if lk['state'] != 'off':
         items += [(4, 'Go on' if lk.get('paused') else 'Pause', True), (5, 'Slot +1', True), (6, 'Slot -1', True),
-                  (7, 'New chat', True), (0, '', False)]
+                  (7, 'New chat', True), (8, 'Stop (running tasks finish)', True), (0, '', False)]
     items.append((9, 'Quit the tray icon', True))
     return items
 
@@ -230,7 +237,8 @@ def menu_do(item: int, lk: dict) -> tuple[str, dict] | str | None:
     return {2: 'mini', 3: 'page', 9: 'quit',
             4: ('run_control', {'key': 'go_on' if lk.get('paused') else 'pause'}),
             5: ('run_control', {'key': 'slot_add'}), 6: ('run_control', {'key': 'slot_remove'}),
-            7: ('new_control', {'ask': '', 'wait': False})}.get(item)
+            7: ('new_control', {'ask': '', 'wait': False}),
+            8: ('run_control', {'key': 'stop', 'confirm': True})}.get(item)  # the menu's own entry is the deliberate press
 
 
 def layout(items: list[tuple[int, str, bool]], rev: int) -> tuple:
@@ -286,12 +294,10 @@ class Tray:
         if iface == 'org.freedesktop.DBus.Introspectable' and member == 'Introspect':
             return 's', (f'<node><interface name="{MENU if on_menu else SNI}"/></node>',)
         if iface == SNI or (iface is None and not on_menu):
-            if member in ('Activate', 'SecondaryActivate'):
+            if member == 'Activate':  # a left click; a middle click (SecondaryActivate) does nothing
                 self.do('mini')
                 return '', ()
-            if member == 'ContextMenu':
-                return '', ()
-            if member == 'Scroll':
+            if member in ('SecondaryActivate', 'ContextMenu', 'Scroll'):
                 return '', ()
         if on_menu:
             if member == 'GetLayout':
@@ -403,7 +409,7 @@ def main(argv: list[str]) -> int:
 def _profile_close(data_dir: str) -> bool:
     """--popup's toggle across runs of the command: a popup still open (its profile locked by a live browser) closes."""
     pid = _profile_pid(data_dir, wait=0)
-    if pid and _alive(pid):
+    if pid and _alive(pid, data_dir):
         os.kill(pid, 15)
         return True
     return False
