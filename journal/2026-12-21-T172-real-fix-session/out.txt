@@ -1,0 +1,15 @@
+=== 2026-12-21T09:48:26 Q2: conflicts in shared.txt need reading — handing them to a fix session
+=== 2026-12-21T09:48:45 Q2: the fix session resolved shared.txt and committed the merge
+=== 2026-12-21T09:48:45 Q2: its conflict with main was fixed; back in the queue
+calls [('Q2', ['shared.txt'])]
+queue [('requeue', 'Q2')]
+task/Q2 shared.txt: 'main\ntask\n'
+task/Q2 log: *   a6bd834 Q2: merge into main
+|\  
+| * 5350a6c Q2 work
+* | 46b31ed main moves
+|/  
+* d558a0d start
+
+repo /tmp/agent-runner-test-zaj0e356/tmpt31ikvbn/realfix
+  ok   the real ~/.claude.json gained no trust entry from this suite
