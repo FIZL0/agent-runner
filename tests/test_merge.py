@@ -535,6 +535,7 @@ class FakeQueue:
     """What merge_run._queue_repair calls on its QueueRun: its outcome only."""
     def __init__(self, tid: str, out: str):
         self.out, self.why, self.got = {tid: out}, {tid: 'its gate failed: ' + out}, []
+        self.limits = lambda: False  # B1185: _queue_repair waits on q.limits; no usage limit here
 
     def requeue(self, tid):
         self.got.append(('requeue', tid))
