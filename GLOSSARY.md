@@ -1189,3 +1189,10 @@ _Said_: use spare limit
 _On screen_: Use spare limit
 _In code_: spare_limit, spare.py, (spare)
 _Avoid_: nightshift, leftover quota
+
+**Run merge queue**:
+The run's ordered line of finished tasks, each tested on main plus the ones ahead of it, landed in turn
+_Said_: merge queue
+_On screen_: Merging
+_In code_: merge_queue.MergeQueue, gate_pool.GatePool, [run] gates_max, full_gate_every
+_Avoid_: merge lock, merge hold
