@@ -367,12 +367,12 @@ def queue_looks(found: list[dict], seen: list[str], log: Callable[[str], None] =
                 continue
             try:
                 if not t[0]:
-                    r = subprocess.run([str(Path(t[1]) / 'run'), 'plan', 'add', *f['look']], cwd=t[1],
+                    r = subprocess.run([str(Path(t[1]) / 'run'), 'plan', 'add', *f['look'], '--force'], cwd=t[1],
                                        capture_output=True, text=True, timeout=120)
                     if r.returncode:
                         raise RuntimeError(r.stderr.strip()[:200] or f'exit {r.returncode}')
                 else:
-                    run(t[0], f'cd {shlex.quote(t[1])} && ./run plan add ' + ' '.join(shlex.quote(a) for a in f['look']))
+                    run(t[0], f'cd {shlex.quote(t[1])} && ./run plan add ' + ' '.join(shlex.quote(a) for a in f['look']) + ' --force')
                 log(f'merge health: queued a look for {f["key"]}')
                 break
             except Exception as e:  # noqa: BLE001
@@ -391,8 +391,8 @@ def _busy(t: tuple[str, str], tid: str, run) -> bool:
             from agent_runner import plan
             from agent_runner.config import Config
             return bool(plan.run_on(Config(Path(t[1])), tid))
-        code = ('from agent_runner import plan; from agent_runner.config import Config; '
-                f'print(plan.run_on(Config("{t[1]}"), "{tid}") or "-")')
+        code = ('from pathlib import Path; from agent_runner import plan; from agent_runner.config import Config; '
+                f'print(plan.run_on(Config(Path("{t[1]}")), "{tid}") or "-")')
         return run(t[0], f'cd {shlex.quote(t[1])} && python3 -c {shlex.quote(code)}').strip() != '-'
     except Exception:  # noqa: BLE001
         return True

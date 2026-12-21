@@ -216,4 +216,17 @@ def cleared():
         eq('cleared: read idle run drops; unread host and busy look stay', got, ['R1'])
 
 
-sys.exit(report([run, old_ask, looks, cleared]))
+def busy_remote():
+    """T180: the ssh busy check's command runs on a real agent-runner checkout (bash stands in for ssh)."""
+    import subprocess
+    seen = []
+
+    def run(host, cmd):
+        r = subprocess.run(['bash', '-c', cmd], capture_output=True, text=True, timeout=120)
+        seen.append(r.stdout.strip() or r.stderr.strip()[-200:])
+        return r.stdout
+    eq('remote busy: idle task answers "-"', MH._busy(('h', str(ROOT)), 'ZZ999', run), False)
+    eq('remote busy: the command ran cleanly', seen, ['-'])
+
+
+sys.exit(report([run, old_ask, looks, cleared, busy_remote]))
