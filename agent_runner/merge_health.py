@@ -391,8 +391,8 @@ def _busy(t: tuple[str, str], tid: str, run) -> bool:
             from agent_runner import plan
             from agent_runner.config import Config
             return bool(plan.run_on(Config(Path(t[1])), tid))
-        code = ('from agent_runner import plan; from agent_runner.config import Config; '
-                f'print(plan.run_on(Config("{t[1]}"), "{tid}") or "-")')
+        code = ('from pathlib import Path; from agent_runner import plan; from agent_runner.config import Config; '
+                f'print(plan.run_on(Config(Path("{t[1]}")), "{tid}") or "-")')
         return run(t[0], f'cd {shlex.quote(t[1])} && python3 -c {shlex.quote(code)}').strip() != '-'
     except Exception:  # noqa: BLE001
         return True
