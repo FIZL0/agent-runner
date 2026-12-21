@@ -17,6 +17,7 @@ ok(A.commit_of('(app use) at commit abc1234') == 'abc1234' and A.commit_of('x') 
 b = A.brief(c, '(app use) commit abc1234')
 for w in ('s.sh', 'shot.sh', 'stop.sh', 'sending', 'abc1234', 'expected', 'the screen changed', 'usable',
           'reproduce', 'at most 5', 'crash', 'could not try', 'Tokens:', 'Delete screenshots',
-          'cancel it once', 'empty and with something typed', 'how one cancel left it'):
+          'cancel it once', 'empty and with something typed', 'how one cancel left it',
+          'did not try', 'cannot set up', 'files a task'):
     ok(w in b, f'brief has {w!r}')
 sys.exit(1 if bad else 0)

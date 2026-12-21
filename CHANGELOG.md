@@ -5,6 +5,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Changed: the brief and reference tell agents to add --recheck to a BLOCKED or CONFIRM ask this machine can see done (B1190c)
+- Changed: the app-use brief keeps a pass trying what it has not tried while its token cap has room, and files a task for a missing command (F827)
 - Changed: merge health no longer files a DECIDE; the first check drops an old open one (C108c)
 - Added: done --blocked takes --recheck CHECK[,CHECK], kept in the ask file; a DECIDE or a bad check is refused (B1190a)
 - Fixed: an ask's recheck is now run by the run and reopens the task once it passes (B1190b)
