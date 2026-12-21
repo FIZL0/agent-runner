@@ -60,6 +60,11 @@ def brief(cfg: dict, text: str = '') -> str:
         f'- Off limits: {off}.',
         'Open and look at every screenshot yourself. For each step write what you expected and what you saw; '
         '"the screen changed" is no result.',
+        'Back out of everything you open, one cancel at a time: for each thing you open (a search, a popup, a dialog, '
+        'a menu, a draft), cancel it once with the one key or click a person would use, empty and with something typed, '
+        'in each kind of place where it opens differently, and look at a screenshot before the next key: is it gone, '
+        'and does what the app says about its state match what the screen shows. The report lists each opened thing '
+        'and how one cancel left it, or that it was not tried.',
         'Judge whether the app is usable, not only whether it works: confusing, cut off, slow or stuck is a finding.',
         'For a finding: reproduce it, read the code for its cause, and skip what the plan already has. File at most '
         f'{FILED} tasks, parked with `--pri later` for the person to pick, unless it is a crash, data loss or a leak.',

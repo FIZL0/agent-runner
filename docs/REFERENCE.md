@@ -1011,7 +1011,10 @@ stop  = "fuser -k 8790/tcp"
   a commit named in the text is checked out first.
 - **The brief** (`brief_app_user.py`): the session gets the start, input, shot and stop commands and the off limits,
   must open every screenshot itself, writes for each step what it expected and what it saw, and judges whether the
-  app is usable (confusing, cut off, slow or stuck is a finding), not only whether it works.
+  app is usable (confusing, cut off, slow or stuck is a finding), not only whether it works. It backs out of
+  everything it opens (a search, a popup, a dialog, a menu, a draft) with one cancel, empty and with text typed, and
+  checks on a screenshot that it is gone and that the app's own state (a mode in the status bar) matches the screen;
+  the report lists each opened thing and how one cancel left it, or that it was not tried.
 - **What it files**: each finding is reproduced and its cause read in the code; what the plan already has is skipped.
   At most 5 tasks, parked `--pri later` for the person to pick, except a crash, data loss or a leak, which is filed
   at normal level.
