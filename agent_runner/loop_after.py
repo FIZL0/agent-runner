@@ -40,6 +40,8 @@ def after(run) -> None:
         spare.tick(run)  # F823a
         from agent_runner import until_watch
         until_watch.tick(branch)  # F427c: until checks, on a thread of their own
+        from agent_runner import app_user_queue
+        app_user_queue.tick(run)  # F824a
     if not stopping():
         from agent_runner.control_held import controls_tick
         controls_tick(branch)  # B26, B53, B170

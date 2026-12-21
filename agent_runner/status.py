@@ -23,6 +23,7 @@ from agent_runner.brief import has_sheet
 from agent_runner.land import wip_lines
 from agent_runner.land import no_gate_line
 from agent_runner.whole_write import write_whole
+from agent_runner.state import EV_APP_USE  # F824a
 
 
 def tasks_left(ls: list[str]) -> tuple[int, int]:
@@ -283,6 +284,7 @@ SAID = {  # event kind -> the phrase since, follow and status start its line wit
     EV_STALLED: 'looks stuck', EV_STARTED: 'started', EV_HELD: 'run held, needs you',
     EV_IDLE: 'run idle: nothing left it may start', EV_STOPPED: 'run stopped', EV_STOP_ASKED: 'stop requested',
     EV_STOP_BACK: 'stop taken back'}
+LATELY += (EV_APP_USE,)  # F824a: what `status` lists under "lately"
 
 SINCE_LINE = re.compile(r'^=== (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)\S* (.*)$')
 _ID = r'([A-Za-z]+\d+[a-z0-9]*)'
@@ -383,6 +385,8 @@ def since_event(item, titles: dict[str, str]) -> tuple[str, str, str] | None:
         return stamp, tid, f'queued {tid} (spare_limit: {ev.get("why") or "?"})'
     if kind == EV_FILE_SPLIT and tid:  # F200b: 'queued C9 to split a.py: 3 ready tasks wait for it'
         return stamp, tid, f'queued {tid} to split {ev.get("file") or "?"}: {ev.get("waiters", 0)} ready tasks wait for it'
+    if kind == EV_APP_USE and tid:  # F824a: 'queued R6 (app use: 20 landed)'
+        return stamp, tid, f'queued {tid} (app use: {ev.get("why") or "?"})'
     if kind in (EV_DRIFT, EV_DEVICE):  # B45: 'needs you: Claude Code X changed Y; Z no longer works'; C27: 'needs you: box: CPU at 95°C'
         return stamp, '', f'{SAID[EV_LEFT]}: {str(ev.get("text", "")).strip()}'
     if kind == shared_tools.EV_TOOL:  # F168: 'needs you: Connect the iPhone 15 by USB: 2 tasks wait [tool-iphone15]'

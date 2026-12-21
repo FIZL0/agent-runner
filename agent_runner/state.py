@@ -123,6 +123,7 @@ EV_SPARE = 'spare limit'        # F823a: [run] spare_limit queued (spare) task `
 KIND_TONES = {EV_STARTED: '34', EV_LANDED: '32', EV_PART: '33', EV_PARKED: '31', EV_LEFT: '31', EV_HELD: '31',
               EV_STALLED: '31', EV_IDLE: '90', EV_DROPPED: '90', EV_NO_COMMITS: '90', EV_DEFERRED: '33',
               EV_STOP_ASKED: '33', EV_RELEASED: '32', EV_STOPPED: '31', EV_STOP_BACK: '0', EV_RUN_UP: '0'}
+EV_APP_USE = 'app use queued'   # F824a: the idle run queued app-use pass `id` (why: '20 landed')
 
 
 def log(msg: str, kind: str | None = None, tid: str = '', **fields) -> None:
