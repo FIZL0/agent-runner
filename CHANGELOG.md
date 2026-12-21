@@ -10,6 +10,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: the idle run queues an (app use) pass once [app_user] every changes have landed (F824a)
 - Fixed: the merge queue keeps testing and landing finished tasks while a slot waits for the usage limit; only repair and fix sessions wait (B1185)
 - Added: an app-use pass stops at [app_user] tokens (never past the run caps) and lands its report with a Tokens: spent of cap line (F824c)
+- Added: REFERENCE.md documents the merge queue (order, parallel gates, picked tests, full_gate_every, gates_max) and [run] gates_max is a listed setting (F767g)
 - Added: app user settings ([app_user]) and the brief of an (app use) pass (F824)
 - Added: K56 concept page for an App user agent that uses a project's real app (K56)
 - Fixed: a resumed session was suspended again every hour, and all merges paused, because the runner took its own words about the old usage limit for a new one. (B1184)
