@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a release that only bumps the version and CHANGELOG gets the short gate in the merge queue, not the whole test run (B1099's pick never ran there) (B1187)
 - Changed: measured release merge gate time after B1099 (V86 18 min, slowed by batching) (T87)
 - Added: REFERENCE section for [app_user] app-use passes, with examples and a sample report (F824e)
 - Added: a (spare) task gets its own brief (old Needs you items first, else one researched idea, ending in one DECIDE) and done refuses it product code (F823b)
