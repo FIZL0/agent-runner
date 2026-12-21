@@ -386,15 +386,17 @@ def test_edits_held(tmp: Path):
     alarm, S.alarm = S.alarm, lambda *a: alarms.append(a)
     try:
         why, t0 = 'uncommitted edits in the main checkout to x.py', time.time()
-        f = asks.ask_file('B7')
-        check(not EH.held('B7', why, t0, now=t0 + 29 * 60) and not f.exists(), 'no ask before 30 min')
-        check(EH.held('B7', why, t0, now=t0 + 31 * 60), 'past 30 min it asks')
-        check(not EH.held('B7', why, t0, now=t0 + 61 * 60), 'and only once')
+        c = S.C  # B1186: the test project's notes, never the real checkout's (concurrent gates raced on its asks/)
+        f = asks.ask_file('B7', c)
+        check(str(f).startswith(str(repo)), 'the ask file is in the test project', f)
+        check(not EH.held('B7', why, t0, now=t0 + 29 * 60, c=c) and not f.exists(), 'no ask before 30 min')
+        check(EH.held('B7', why, t0, now=t0 + 31 * 60, c=c), 'past 30 min it asks')
+        check(not EH.held('B7', why, t0, now=t0 + 61 * 60, c=c), 'and only once')
         d = json.loads(f.read_text(encoding='utf-8'))
         check('Commit' in d['summary'] and d['steps'], 'the ask file says what to do', d)
         eq(len(alarms), 1, 'one alarm says it needs a person')
         check('edits_held.held(' in Path(loop.__file__).read_text(encoding='utf-8'), 'the merge wait calls it')
-        EH.forget('B7')
+        EH.forget('B7', c)
         check(not f.exists(), 'once the edits are gone the ask goes')
     finally:
         S.alarm = alarm
