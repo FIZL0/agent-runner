@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: four draft agent-runner icon SVGs under docs/img/icon/ (F826)
 - Added: a test that a landed task's leftover branches are deleted from the remote too (T170)
 ## 0.133.0 (2026-12-21)
 
