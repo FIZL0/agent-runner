@@ -85,7 +85,7 @@ def t_limit_pause():
 
 
 def t_queue_pause():
-    """B1173: the merge queue pauses its gates while the limits hold and starts them again once they lift."""
+    """B1185 (was B1173): the merge queue's gates go on while the limits hold: a gate needs no model."""
     import subprocess
     from agent_runner import merge_run as MR
     repo = Path(tempfile.mkdtemp()) / 'repo'
@@ -102,17 +102,9 @@ def t_queue_pause():
     eq(q.pool.running(), ['T1'], 'the gate runs')
     held[0] = True
     q.tick()
-    q.pool.result('T1', 10)
     q.tick()
-    eq(q.pool.running(), [], 'a limit pause stops it')
-    ent = q.state()['entries']
-    eq((ent[0].get('paused'), ent[0].get('since')), (True, None), 'the run state says paused, no minute count')
-    from agent_runner import ui_model_mqueue as Q
-    eq(Q.merge_queue_rows({'merge_queue': q.state()}, {}, time.time() + 66000)['rows'][0]['words'],
-       'Gate paused for limits', "the run page says 'paused', not a climbing minute count")
-    held[0] = False
-    q.tick()
-    eq(q.pool.running(), ['T1'], 'lifting it runs the gate again')
+    eq(q.pool.running(), ['T1'], 'a usage limit does not stop it')
+    check(not q.state()['entries'][0].get('paused'), 'the run state does not say paused')
     q.pool.cancel('T1')
 
 

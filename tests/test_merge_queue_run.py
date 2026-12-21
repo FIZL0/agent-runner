@@ -227,6 +227,7 @@ class FakeQ:
     """F816: what `_repair_in` uses of a QueueRun."""
     def __init__(self):
         self.why, self.out, self.done = {}, {}, []
+        self.limits = lambda: False
 
     def _remote(self):
         return ''
@@ -292,6 +293,46 @@ def t_failed_fix_redoes_fresh():
           and 'its fix session did not fix it: it committed nothing' in q.done[0][1], 'then Q2 starts again fresh', q.done)
 
 
+def t_gates_run_through_limits():
+    """B1185: a suspended slot (usage limits) does not stop the gates: a passing entry lands; a failing one
+    waits for its repair session until the limits reset."""
+    import threading
+    import time
+    from agent_runner import gate_pool as GP
+    top, d = repo()
+    task(d, 'L1', {'L1.txt': 'ok\n'})
+    task(d, 'L2', {'L2.txt': 'bug\n'})
+    held, waited = [True], []
+
+    def repair(tid, why):
+        def run():
+            GP.wait_limits(q.limits, sleep=lambda s: (waited.append(tid), time.sleep(0.05)))
+            wt = top / f'fix-{tid}'  # its own worktree: the queue keeps using the repo meanwhile
+            git(d, 'worktree', 'add', '-q', str(wt), f'task/{tid}')
+            (wt / f'{tid}.txt').write_text('fine\n')
+            git(wt, 'commit', '-q', '-am', f'{tid} repair')
+            q.requeue(tid)
+        threading.Thread(target=run, daemon=True).start()
+        return None
+
+    q = R.QueueRun(d, 'main', gate(top), size=2, root=top / 'gates', repair=repair, can_start=lambda: True,
+                   log=lambda s: None, limits=lambda: held[0])
+    q.add('L1')
+    q.add('L2')
+    end = time.time() + 30
+    while time.time() < end and not ('L1' in q.landed and waited):
+        q.tick()
+        time.sleep(0.05)
+    eq(q.landed, ['L1'], 'a passing gate lands during the usage limits')
+    check(waited and 'L2' not in q.landed, 'the failing one waits for its repair until the reset', waited)
+    held[0] = False
+    end = time.time() + 30
+    while time.time() < end and 'L2' not in q.landed:  # the repair thread requeues it, then its gate runs
+        q.tick()
+        time.sleep(0.05)
+    eq(q.landed, ['L1', 'L2'], 'the repaired one lands after the reset')
+
+
 sys.exit(report([t_five_in_order, t_failing_middle_repaired, t_red_main_and_release, t_restart_and_flag,
                  t_run_drives_queue, t_run_repair_requeues, t_repair_says_mains_own_holds,
-                 t_conflict_goes_to_fix_session, t_failed_fix_redoes_fresh]))
+                 t_conflict_goes_to_fix_session, t_failed_fix_redoes_fresh, t_gates_run_through_limits]))
