@@ -66,9 +66,9 @@ def _add(c, argv: list[str]) -> str:
 
 
 def left_behind_only(o: dict) -> bool:
-    """F791: the outcome's only item is something left behind; nothing failed, nothing to check or try next."""
-    return bool(o.get('leftover')) and str(o.get('result') or 'fixed').lower() == 'fixed' and not (
-        o.get('checks') or o.get('by_hand') or o.get('next'))
+    """F791: the outcome's only item for a person is something left behind; nothing failed, no check left for the
+    runner. B1192: by-hand checks (on their own list) and a next idea (kept in history) do not make it a card."""
+    return bool(o.get('leftover')) and str(o.get('result') or 'fixed').lower() == 'fixed' and not o.get('checks')
 
 
 def _log(msg: str) -> None:
@@ -202,8 +202,12 @@ def settle_backlog(c, files, done: set) -> None:
         if tid == outcome.HAND or tid not in done:
             continue
         r = outcome._read(c, tid)
-        if not r or (r.get('settled') and r.get('acted')):
+        if not r:
             continue
+        if r.get('settled') and r.get('acted'):
+            if not left_behind_only(r):
+                continue
+            r = dict(r, left_behind=r.pop('leftover'), handled=True)  # B1192: an old leftover-only card closes
         if not r.get('settled'):
             r = settle(c, tid, r, r.get('asked') or tid)
         r = act(c, tid, r)
@@ -212,7 +216,7 @@ def settle_backlog(c, files, done: set) -> None:
             continue
         try:
             c.notes('outcome-history', f'{tid}.json').write_text(
-                json.dumps({**r, 'why': r.get('note') or 'the runner handled it: ' + (', '.join(r['filed']) or 'nothing left'),
+                json.dumps({**r, 'why': r.get('note') or 'the runner handled it: ' + (', '.join(r.get('filed') or []) or 'nothing left'),
                             'at': time.time()}), encoding='utf-8')
         except (OSError, AttributeError):
             pass

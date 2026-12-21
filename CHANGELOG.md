@@ -6,6 +6,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Changed: merge health findings carry a stable key and a look task (C108 part 1) (C108)
 - Fixed: Needs you shows one card per device for missing-tool, until-tool and turn-it-on asks (B1191)
+- Fixed: a left-behind note no longer makes a Needs you card beside by-hand checks or a next idea; old ones close into history (B1192)
 ## 0.134.0 (2026-12-21)
 
 - Added: a test that a Devices page running the lab restarts after a new agent-lab commit (T175)
