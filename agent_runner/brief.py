@@ -10,6 +10,7 @@ from pathlib import Path
 from agent_runner import plan_brief
 from agent_runner import plan_concepts
 from agent_runner import plan_split
+from agent_runner import spare_prompt
 from agent_runner import audit, pitch, plan as P, shared_tools
 from agent_runner.gitops import missing_remote
 from agent_runner.guide import GLOSSARY, OWN_FILES, SAFE_SHELL, SPLIT_FILES, VERIFY
@@ -310,6 +311,8 @@ def prompt_for(tid: str, n: int, slots: int, cwd: Path, branch: str, model: str 
         prompt = f'{prompt.rstrip()}\n\n' + CONCEPT_PROMPT.format(runner=C.command, tid=tid)
     elif audit.is_audit(tid, P.lines(plan_at(cwd) / 'TODO.md')):  # F417
         prompt = f'{prompt.rstrip()}\n\n' + audit.prompt(tid, branch, cwd)
+    elif spare_prompt.is_spare(tid, P.lines(plan_at(cwd) / 'TODO.md')):  # F823b
+        prompt = f'{prompt.rstrip()}\n\n' + spare_prompt.prompt(tid, C.command)
     elif research_task(tid):  # F36
         prompt = f'{prompt.rstrip()}\n\n' + RESEARCH_PROMPT.format(runner=C.command, tid=tid,
                                                                    findings=findings_where())
