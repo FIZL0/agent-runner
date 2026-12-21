@@ -223,5 +223,75 @@ def run_project(repair: bool, name: str = '') -> Path:
     return d
 
 
+class FakeQ:
+    """F816: what `_repair_in` uses of a QueueRun."""
+    def __init__(self):
+        self.why, self.out, self.done = {}, {}, []
+
+    def _remote(self):
+        return ''
+
+    def requeue(self, tid):
+        self.done.append(('requeue', tid))
+
+    def give_up(self, tid, why):
+        self.done.append(('give_up', why))
+
+
+def conflict_repair(name, refix):
+    """F816: task/Q2 changes shared.txt, and so does main after it: `_repair_in`'s merge of Q2 conflicts.
+    M.refix (the fix session) is faked."""
+    from agent_runner import merge as M, state as RR
+    top = Path(tempfile.mkdtemp())
+    d = top / name
+    d.mkdir()
+    git(d, 'init', '-q', '-b', 'main')
+    (d / 'runner.toml').write_text(f'[run]\ntest = "true"\nremote = false\nhome = "{(top / "home").as_posix()}"\n')
+    (d / '.gitignore').write_text('.runner/\n')
+    (d / 'shared.txt').write_text('start\n')
+    git(d, 'add', '-A')
+    git(d, 'commit', '-q', '-m', 'start')
+    task(d, 'Q2', {'shared.txt': 'task\n'})
+    (d / 'shared.txt').write_text('main\n')
+    git(d, 'commit', '-q', '-am', 'main moves')
+    RR.init(d)
+    calls, q = [], FakeQ()
+    q.why['Q2'] = 'task/Q2 conflicts with the stack'
+
+    def fake(tid, branch, ref, files, wt, undo=False, msg=''):
+        calls.append((tid, files))
+        return refix(wt)
+
+    real, M.refix = M.refix, fake
+    try:
+        R._repair_in(q, 'Q2', 'main')
+    finally:
+        M.refix = real
+    return d, calls, q
+
+
+def t_conflict_goes_to_fix_session():
+    """F816: a conflict in the repair goes to a fix session first; once it commits the merge, the entry requeues."""
+    def refix(wt):
+        (wt / 'shared.txt').write_text('main\ntask\n')
+        git(wt, 'add', '-A')
+        git(wt, 'commit', '-q', '--no-edit')
+        return None
+    d, calls, q = conflict_repair('conflictfix', refix)
+    eq([(t, f) for t, f in calls], [('Q2', ['shared.txt'])], 'the fix session was given Q2\'s conflict')
+    eq(q.done, [('requeue', 'Q2')], 'Q2 went back in the queue')
+    eq(git(d, 'show', 'task/Q2:shared.txt'), 'main\ntask\n', 'task/Q2 holds the fixed merge')
+
+
+def t_failed_fix_redoes_fresh():
+    """F816: a fix session that does not fix the conflict reaches the fresh redo (conflict_redo), not a person."""
+    from agent_runner import merge_fixable as MF
+    d, calls, q = conflict_repair('conflictredo', lambda wt: 'it committed nothing')
+    eq([t for t, _ in calls], ['Q2'], 'the fix session was tried first')
+    check(len(q.done) == 1 and q.done[0][0] == 'give_up' and q.done[0][1].startswith(MF.FRESH)
+          and 'its fix session did not fix it: it committed nothing' in q.done[0][1], 'then Q2 starts again fresh', q.done)
+
+
 sys.exit(report([t_five_in_order, t_failing_middle_repaired, t_red_main_and_release, t_restart_and_flag,
-                 t_run_drives_queue, t_run_repair_requeues, t_repair_says_mains_own_holds]))
+                 t_run_drives_queue, t_run_repair_requeues, t_repair_says_mains_own_holds,
+                 t_conflict_goes_to_fix_session, t_failed_fix_redoes_fresh]))
