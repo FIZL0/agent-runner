@@ -34,7 +34,7 @@ SCRIPT = Path('tools') / 'lab_chat.py'
 HOP = {'connection', 'keep-alive', 'transfer-encoding', 'te', 'trailer', 'upgrade', 'proxy-authorization',
        'proxy-authenticate', 'host', 'cookie', 'x-token', 'authorization'}
 _lock = threading.Lock()
-_lab: dict = {}  # root -> (Popen, port)
+_lab: dict = {}  # root -> (Popen, port, the code's rev it started on)
 
 
 def root() -> Path | None:
@@ -180,12 +180,42 @@ def command(r: Path) -> tuple[list[str], Path] | None:
     return None
 
 
+def rev_of(r: Path) -> str:
+    """B1189: the code a lab for `r` runs: the own lab chat's files (their sizes and times), else agent-lab's commit."""
+    if own(r):
+        parts = []
+        for f in (r / SCRIPT, r / 'tools' / 'lab.py'):
+            try:
+                st = f.stat()
+                parts.append(f'{f.name}:{st.st_size}:{st.st_mtime_ns}')
+            except OSError:
+                pass
+        return ' '.join(parts)
+    return lab_rev()
+
+
+def _kill(p) -> None:
+    if p.poll() is None:
+        p.kill()
+        try:
+            p.wait(5)
+        except sp.TimeoutExpired:
+            pass
+
+
 def start(r: Path) -> int:
-    """The lab's port, started now when it is not running; 0 when it does not start."""
+    """The lab's port, started now when it is not running; 0 when it does not start. B1189: a lab started on older
+    code (another agent-lab commit, changed lab chat files) is upgraded and restarted, so an old one never piles up."""
     with _lock:
-        p, port = _lab.get(r, (None, 0))
+        p, port, was = _lab.get(r, (None, 0, ''))
+        rev = rev_of(r)
         if p is not None and p.poll() is None:
-            return port
+            if rev == was or not rev:
+                return port
+            _kill(p)
+            if not own(r):
+                upgrade()
+        _lab.pop(r, None)
         cmd = command(r)
         if not cmd:
             return 0
@@ -205,13 +235,22 @@ def start(r: Path) -> int:
             return 0
         if not _lab:
             atexit.register(stop_all)  # the lab ends with the run page
-        _lab[r] = (p, port)
+        _lab[r] = (p, port, rev)
         return port
+
+
+def refresh() -> int:
+    """B1189: the watch tick's look: restart each running lab whose code changed. The number restarted."""
+    with _lock:
+        stale = [r for r, (p, _, was) in _lab.items() if p.poll() is None and (rev := rev_of(r)) and rev != was]
+    for r in stale:
+        start(r)
+    return len(stale)
 
 
 def stop_all() -> None:
     with _lock:
-        for p, _ in _lab.values():
+        for p, _, _ in _lab.values():
             if p.poll() is None:
                 p.kill()
         _lab.clear()

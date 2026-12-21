@@ -339,10 +339,37 @@ def auto_upgrade_due(latest: str, current: str, installed: str | None, merging: 
         and not breaking(current, latest)
 
 
+LAB_EVERY = 300  # s between B1189's looks for labs on old code
+LAB_LOOKED = [0.0]
+LAB_BUSY = [False]
+
+
+def lab_tick() -> None:
+    """B1189: every LAB_EVERY s, in a thread: restart the run page's labs and the device pages running the lab
+    whose agent-lab commit (or own lab chat files) changed, so a lab updates without being opened."""
+    if not AUTO_UPGRADE[0] or LAB_BUSY[0] or time.time() - LAB_LOOKED[0] < LAB_EVERY:
+        return
+    LAB_LOOKED[0] = time.time()
+    LAB_BUSY[0] = True
+
+    def look() -> None:
+        try:
+            from agent_runner import device_page, devices, web_lab
+            n = web_lab.refresh() + device_page.restart_stale_labs(devices.state_dir() / 'pages')
+            if n:
+                log(f'agent-lab changed: restarted {n} lab(s) on its new code')
+        except Exception as e:  # noqa: BLE001 - a lab look never stops the run
+            log(f'lab look failed: {e}')
+        finally:
+            LAB_BUSY[0] = False
+    threading.Thread(target=look, daemon=True).start()
+
+
 def auto_upgrade(merging: bool) -> threading.Thread | None:
     """The run loop's tick: start `upgrade` in a thread when `auto_upgrade_due`. The loop's own
     `restart_if_upgraded` then restarts on what it installed, keeping the keys (AGENT_RUNNER_KEEP)."""
     from agent_runner import __version__
+    lab_tick()
     latest = LATEST_SAID[0]
     if not AUTO_UPGRADE[0] or not auto_upgrade_due(latest, __version__, installed_version(), merging,
                                                    AUTO_TRIED[0]):

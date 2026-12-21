@@ -114,13 +114,47 @@ def tail(d: Path) -> bytes:
 
 # --- start and stop ------------------------------------------------------------------------------------------------
 
+def _lab_rev(cmd: str) -> str:
+    """B1189: agent-lab's checkout commit when `cmd` runs the lab (agent-lab, or python -m lab); else ''."""
+    if 'agent-lab' not in cmd and '-m lab' not in cmd:
+        return ''
+    from agent_runner import web_lab
+    return web_lab.lab_rev()
+
+
+def lab_stale(d: Path) -> bool:
+    """B1189: a running page command that is the lab, started on another agent-lab commit than the checkout's now."""
+    rec = _record(d)
+    if not rec.get('lab_rev') or state(d) != 'running':
+        return False
+    now = _lab_rev(rec.get('cmd', ''))
+    return bool(now) and now != rec['lab_rev']
+
+
+def restart_stale_labs(pages: Path) -> int:
+    """B1189: restart each device page under `pages` running the lab on an old agent-lab commit; the number done."""
+    n = 0
+    for d in sorted(pages.iterdir()) if pages.is_dir() else ():
+        if d.is_dir() and lab_stale(d):
+            rec = _record(d)
+            from agent_runner import web_lab
+            web_lab.upgrade()
+            stop(d)
+            try:
+                start(d, rec['cmd'], Path(rec.get('cwd') or Path.home()))
+                n += 1
+            except OSError:
+                pass
+    return n
+
+
 def start(d: Path, cmd: str, cwd: Path) -> bool:
     """Start `cmd`, once: False when it is running already. Raises OSError when the keeper does not come up."""
     if state(d) == 'running':
         return False
     (d / 'stop').unlink(missing_ok=True)
     (d / 'log').unlink(missing_ok=True)
-    _write(d, {'cmd': cmd, 'cwd': str(cwd), 'boot': _boot(), 'mark': os.urandom(8).hex()})
+    _write(d, {'cmd': cmd, 'cwd': str(cwd), 'boot': _boot(), 'mark': os.urandom(8).hex(), 'lab_rev': _lab_rev(cmd)})
     p = plat.spawn_detached([*plat.service_scope(), sys.executable, '-c', KEEPER,
                              str(Path(__file__).resolve().parents[1]), str(d)], cwd=Path.home())
     end = time.monotonic() + UP
