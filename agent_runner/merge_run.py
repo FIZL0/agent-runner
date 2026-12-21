@@ -506,10 +506,20 @@ def _repair_in(q: QueueRun, tid: str, branch: str) -> str:
             git('merge', '--abort', cwd=d)
             q.give_up(tid, str(e))
             return ''
-    if git('merge', '-q', '--no-edit', '-m', f'{tid}: merge into {branch}', M.fixed(tid), cwd=d).returncode:
+    msg, fixwhy = f'{tid}: merge into {branch}', ''
+    files = M.merge_into(d, M.fixed(tid), msg, tid)
+    if files:  # F816: a conflict goes to a fix session first, as `queue_take_up` does
+        if M.joined(files, tid, d) or not (fixwhy := M.refix(tid, branch, M.fixed(tid), files, d, msg=msg)):
+            git('branch', '-f', f'task/{tid}', 'HEAD', cwd=d)
+            M.log(f'{tid}: its conflict with {branch} was fixed; back in the queue', tid=tid)
+            q.requeue(tid)
+            return ''
+        files = None
+    if files is None:
         git('merge', '--abort', cwd=d)
-        from agent_runner import merge_fixable as MF  # B1126: a first conflict starts again fresh, nobody asked
-        q.give_up(tid, MF.conflict_redo(tid, q.why.get(tid, 'it conflicts with ' + branch)))
+        from agent_runner import merge_fixable as MF  # B1126: then the task starts again fresh, nobody asked
+        why = q.why.get(tid, 'it conflicts with ' + branch)
+        q.give_up(tid, MF.conflict_redo(tid, why + (f'; its fix session did not fix it: {fixwhy}' if fixwhy else '')))
         return ''
     out = q.out.pop(tid, '')
     if out and (fix := red_queue.check(tid, branch, d, out)):  # F790: the shared branch fails it on its own
