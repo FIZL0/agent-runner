@@ -578,6 +578,44 @@ def reopen_until(branch: str, ids: list[str]) -> list[str]:
         MERGE.release()
 
 
+def reopen_for_tool(branch: str, picks: list[tuple[str, str, str]]) -> list[str]:
+    """B1193: reopen each CONFIRM task of `picks` (id, [run.tools] name, note) with `needs:` that tool, committed in
+    the main checkout as `reopen_until` commits. The ids reopened; [] when it could not commit (tried again later)."""
+    from agent_runner.state import MERGE
+    if not picks or not MERGE.acquire(blocking=False):
+        return []
+    try:
+        if not C.plan_external:
+            return _reopen_for_tool(branch, picks)
+        with plansync.locked(C):
+            plansync.pull(C, force=True)
+            return _reopen_for_tool(branch, picks)
+    finally:
+        MERGE.release()
+
+
+def _reopen_for_tool(branch: str, picks: list[tuple[str, str, str]]) -> list[str]:
+    from agent_runner import tool_rematch
+    rel = plan_rel('TODO.md')
+    if git('branch', '--show-current').stdout.strip() != branch or git('status', '--porcelain', '--', rel).stdout.strip():
+        return []
+    todo = ROOT / rel
+    confirms = {a[1] for a in P.asks(todo) if a[0] == 'CONFIRM'}
+    done = []
+    for tid, name, why in picks:
+        if tid in confirms:
+            tool_rematch.apply_confirm(tid, name, why, todo=todo)
+            done.append(tid)
+    if not done:
+        return []
+    if not commit_plan(f'Plan: reopen {", ".join(done)} (a [run.tools] entry can run the check)', rel):
+        git('checkout', '-q', '--', rel)
+        return []
+    for t in done:
+        note(f'{t}: reopened, a configured tool can run its CONFIRM')
+    return done
+
+
 def _reopen_until(branch: str, ids: list[str]) -> list[str]:
     rel = plan_rel('TODO.md')
     if git('branch', '--show-current').stdout.strip() != branch or git('status', '--porcelain', '--', rel).stdout.strip():
