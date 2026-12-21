@@ -532,7 +532,7 @@ const sessUp=n=>{const st=feedNow(n);return st==='session'||st==='loading'&&sess
 function sessRow(n){
   if(!sessUp(n))return QN.mark.has(n)?questionCard(n):'';  // F192a2: what is sent is still about it; F206a: there from the first frame, so what stands over it does not move
   const tc=typeof chatTaskCard==='function'?chatTaskCard(n):'', tchip=tc.startsWith('<button')?tc:'';  // F685: minimized, the task card is a chip on this row
-  const model=modelOf(n), ask=(tchip?'':tc)+questionCard(n);  // F450: the task card stands over the question; a test's slice may leave it out
+  const model=modelOf(n), q=questionCard(n), ask=(tchip?'':tc)+(q||closedCard(n));  // F758: a closed card only with none open; F450: the task card stands over the question; a test's slice may leave it out
   if(!model&&FD.foot===null&&FD.whole)return ask+(tchip?`<div class="schips" role="group" aria-label="The session">${tchip}</div>`:'')+(TOUCH()&&!keysShown()&&!keysCard()?keyButtons():'');
   const w=sessWorks(n), icon={work:'<span class="livedot"></span>',update:'<span class="bdot"></span>'};
   setTimeout(slimDraw,0);
@@ -724,3 +724,18 @@ function chatFocusPing(){if(typeof tq!=='function')return;
   fetch(tq('act'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'chat_focus',args:{viewer:chatViewer(),chat:chatFocusOf(FD.n),visible:!document.hidden}})}).catch(()=>{})}
 setInterval(chatFocusPing,30000);  // control_focus.FOCUS_PING
 document.addEventListener('visibilitychange',chatFocusPing);
+/* F758 (concept K53, option A): a DECIDE answered elsewhere (Needs you, a plan command, a concept approved) closes in
+   the chat: the card stays, its pick ticked, when it was answered, no buttons; nothing is sent to the chat. Its ✕ puts it away */
+function closedCard(n){
+  const l=(FD.n===n&&FD.live&&FD.live.closed)||[], k=l.filter(c=>!QN.gone.has(questionKey(n,c.id))).slice(-1)[0];
+  if(!k)return '';
+  const ago=k.at?agoWords(k.at*1000,' ago'):'', opts=(k.options||[]).map(o=>typeof o==='string'?o:o.name||'');
+  const row=o=>{const on=!!k.pick&&o===k.pick;return `<div class="qshutopt${on?' on':''}">${on?`<span class="qshuttick" aria-label="picked">${I.check}</span>`:'<span class="qshuttick" aria-hidden="true"></span>'}<span class="grow">${esc(o)}</span></div>`};
+  return `<div class="card qcard qshut" role="group" aria-label="Question, answered" data-k="qshut:${esc(n)}" data-v="${esc(k.id)}"><div class="row"><span class="grow small">${esc(k.pick?'Answered':'Answered elsewhere')}${ago?` · ${esc(ago)}`:''}</span><button type="button" class="btn" data-qshut="${esc(k.id)}" aria-label="Put away">✕</button></div><div class="q said">${esc(k.question)}</div>${opts.map(row).join('')}</div>`;
+}
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-qshut]');if(!el)return;
+  QN.gone.add(questionKey(S.thread,el.dataset.qshut));
+  try{store.set(QGONE_KEY,JSON.stringify([...QN.gone].slice(-100)))}catch(e){}
+  render(true);
+});

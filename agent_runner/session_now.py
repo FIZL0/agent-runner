@@ -235,12 +235,23 @@ def live(name: str) -> dict:
     if ask and chat_question.tapped(ask['question']):  # B925: answered by a tap that queued its tasks
         ask = several[0] if several else None
     sid = U.session_sid(name) if name[0] == 'c' and U.S.C else ''
+    closed = []  # F758: the questions answered elsewhere, drawn as closed cards
+    if name[0] == 'c' and U.S.C:
+        from agent_runner import chat_settled
+        at = (rec.get('statusUpdatedAt') or 0) / 1000
+        for a in several or ([ask] if ask else []):
+            if (k := chat_settled.closed_card(a, at, sid)):
+                closed.append(k)
+        shut = {k['id'] for k in closed}
+        several = [a for a in several if a['id'] not in shut]
+        if ask and ask['id'] in shut:
+            ask = several[0] if several else None
     said = chat_question.joined(ask, sid)
     asks = joined_asks(several, sid) if len(several) > 1 else ([said['ask']] if said['ask'] else [])
     if len(several) > 1:
         said['ask'] = asks[0] if asks else None  # F192b1a: the first one still open
     return {'ok': True, 'about': chat_about(name, sid), **({'harness': True} if rec.get('harness') else {}), 'status': str(rec.get('status') or ''), 'since': (rec.get('statusUpdatedAt') or 0) / 1000,
-            'mode': mode, **said, 'asks': asks, 'queued': waits, 'tasks': [{**{k: v for k, v in t.items() if k != 'out'},
+            'mode': mode, **said, 'asks': asks, **({'closed': closed} if closed else {}), 'queued': waits, 'tasks': [{**{k: v for k, v in t.items() if k != 'out'},
                                      **({'tail': output_tail(t['out'])} if t.get('out') else {})} for t in run + done]}
 
 

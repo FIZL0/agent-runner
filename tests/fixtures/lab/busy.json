@@ -1,4 +1,17 @@
 {
+ "lab_live": {
+  "c1": {
+   "closed": [
+    {
+     "id": "lab-closed-1",
+     "question": "Which option of concept K53 should be built? https://example/concept/K53",
+     "options": [{"name": "A (recommended)", "rec": true}, {"name": "B"}, {"name": "C"}],
+     "pick": "A (recommended)",
+     "at": 1765700000
+    }
+   ]
+  }
+ },
  "shown": [
   "start"
  ],
