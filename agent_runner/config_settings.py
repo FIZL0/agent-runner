@@ -24,6 +24,7 @@ SETTING_CHOICES: dict[tuple[str, str], tuple] = {
     ('run', 'issues_trust'): ('skeptical', 'trust', 'contributors', 'members', 'approve'),
     ('run', 'needs_order'): ('newest', 'oldest', 'plan'),
     ('git', 'land_edited'): ('wait', 'wip'),
+    ('run', 'spare_limit'): (False, True, 'now'),  # F829a
 }
 # keys that take more than their default's type: the other types ('off': false, 'bool', 'number', 'text', 'list',
 # 'table')
