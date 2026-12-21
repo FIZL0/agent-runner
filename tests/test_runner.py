@@ -5913,7 +5913,8 @@ def test_end_orphans(repo: Path):
         check(orphan.wait(10) is not None, 'the ended session\'s process is ended')
         check(kept.poll() is None and mine.poll() is None, 'a live session\'s and a non-runner process are left')
     finally:
-        for p in (agent, orphan, kept, mine):
+        # kept before its agent: another gate's end_orphans running now must never see kept without it
+        for p in (kept, mine, orphan, agent):
             p.kill()
             p.wait()
 
