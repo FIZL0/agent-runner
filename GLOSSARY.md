@@ -1182,3 +1182,10 @@ _Said_: tray popup
 _On screen_: the tray icon's popup
 _In code_: tray.mini_url, page/193-mini.js, ?mini=1
 _Avoid_: widget, mini app
+
+**Spare limit**:
+Claude usage left near the weekly reset, which an idle run spends on one research proposal at a time
+_Said_: use spare limit
+_On screen_: Use spare limit
+_In code_: spare_limit, spare.py, (spare)
+_Avoid_: nightshift, leftover quota
