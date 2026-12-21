@@ -410,6 +410,59 @@ def queue_looks(found: list[dict], seen: list[str], log: Callable[[str], None] =
             log(f'merge health: no agent-runner plan reachable for {f["key"]}')
 
 
+def _busy(t: tuple[str, str], tid: str, run) -> bool:
+    """A slot works on the task or a merge lands it (plan.run_on); unknown counts as busy."""
+    import shlex
+    try:
+        if not t[0]:
+            import sys
+            sys.path.insert(0, t[1]) if t[1] not in sys.path else None
+            from agent_runner import plan
+            from agent_runner.config import Config
+            return bool(plan.run_on(Config(Path(t[1])), tid))
+        code = ('from agent_runner import plan; from agent_runner.config import Config; '
+                f'print(plan.run_on(Config("{t[1]}"), "{tid}") or "-")')
+        return run(t[0], f'cd {shlex.quote(t[1])} && python3 -c {shlex.quote(code)}').strip() != '-'
+    except Exception:  # noqa: BLE001
+        return True
+
+
+def drop_cleared(found: list[dict], logs: dict[str, str], log: Callable[[str], None] = print, run=None,
+                 home: Path | None = None, busy=None) -> None:
+    """C108b: plan drop an open look whose finding is gone, when its run's log was read in this check;
+    a look a slot works on or merges stays."""
+    import shlex
+    import subprocess
+    from agent_runner import hosts
+    run = run or hosts.ssh_run
+    busy = busy or (lambda t, tid: _busy(t, tid, run))
+    live = {f.get('key') for f in found}
+    for t in _plan_targets(home):
+        try:
+            if not t[0]:
+                text = (Path(t[1]) / 'plan' / 'TODO.md').read_text()
+            else:
+                text = run(t[0], f'cat {shlex.quote(t[1] + "/plan/TODO.md")}')
+        except Exception:  # noqa: BLE001
+            continue
+        for m in re.finditer(r'^- \[[ ~]\] \*\*([A-Z]+\d+[a-z0-9]*)\*\*.*?\[(mh:(.+):[a-z]+)\]', text or '', re.M):
+            tid, key, name = m[1], m[2], m[3]
+            if name not in logs or key in live or busy(t, tid):
+                continue
+            why = f'the finding cleared ({key})'
+            try:
+                if not t[0]:
+                    r = subprocess.run([str(Path(t[1]) / 'run'), 'plan', 'drop', tid, why], cwd=t[1],
+                                       capture_output=True, text=True, timeout=120)
+                    if r.returncode:
+                        raise RuntimeError(r.stderr.strip()[:200] or f'exit {r.returncode}')
+                else:
+                    run(t[0], f'cd {shlex.quote(t[1])} && ./run plan drop {tid} {shlex.quote(why)}')
+                log(f'merge health: dropped {tid}, {why}')
+            except Exception as e:  # noqa: BLE001
+                log(f'merge health: drop {tid}: {e}')
+
+
 def run_check(stamp: Path, log: Callable[[str], None] = print, logs: dict[str, str] | None = None,
               publish=None, file=file_item, now: float | None = None, run=None, home: Path | None = None) -> dict:
     """One check: report page, and a Needs you item when something is off; never raises."""
@@ -436,6 +489,7 @@ def run_check(stamp: Path, log: Callable[[str], None] = print, logs: dict[str, s
         rec['seen'] = keys
         rec['pending'] = [k for k in keys if k not in old]
         queue_looks(found, old, log, run, home)
+        drop_cleared(found, logs, log, run, home)
         if found and not _open(prev.get('item', '')):
             rec['item'] = (open_item() if file is file_item else '') or file(found, link) or ''
         log(f'merge health: {len(all_stats)} run(s) checked, {len(found)} thing(s) off'

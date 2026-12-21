@@ -216,4 +216,26 @@ def looks():
         check('looks: over ssh the add runs on the host', any(c.startswith('cd /r && ./run plan add R ') for c in calls), calls)
 
 
-sys.exit(report([run, committed, looks]))
+def cleared():
+    """C108b: a look whose finding cleared is dropped, when its run's log was read and no slot has it."""
+    import os
+    from unittest import mock
+    from agent_runner import project_hosts as ph
+    with tempfile.TemporaryDirectory() as d:
+        home = Path(d)
+        plan = home / 'repos' / 'agent-runner' / 'plan'
+        plan.mkdir(parents=True)
+        (plan / 'TODO.md').write_text('- [ ] **R1** Merge health [mh:a (h):stall]: x\n'
+                                      '- [ ] **R2** Merge health [mh:b (h):stall]: x\n'
+                                      '- [ ] **R3** Merge health [mh:a (h):repairs]: x\n')
+        runner = home / 'repos' / 'agent-runner' / 'run'
+        runner.write_text('#!/bin/sh\necho "$3" >> "$PWD/dropped"\n')
+        os.chmod(runner, 0o755)
+        out = []
+        with mock.patch.object(ph, 'load', return_value={}):
+            MH.drop_cleared([], {'a (h)': ''}, out.append, home=home, busy=lambda t, tid: tid == 'R3')
+        got = (home / 'repos' / 'agent-runner' / 'dropped').read_text().split()
+        eq('cleared: read idle run drops; unread host and busy look stay', got, ['R1'])
+
+
+sys.exit(report([run, committed, looks, cleared]))
