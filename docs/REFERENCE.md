@@ -974,6 +974,74 @@ top takes it off the branch before the merge, so the findings land without it an
 diff has real code too, the empty files count with it and the question is asked as before; an existing file emptied is
 still code. Tasks that are not research are unchanged.
 
+### App user
+
+An app-use pass (F824) is a task of its own, tagged `(app use)`, whose agent uses the project's real app like a person
+would (starts it, types, clicks, looks at screenshots) and files what it finds. A project opts in with an `[app_user]`
+block in runner.toml; with no block, or one missing `start`, `shot` or `stop`, no pass is queued and an `(app use)`
+task added by hand is told the block is missing.
+
+```toml
+[app_user]
+start = "scripts/dev-linux.sh vimcord-check"   # starts the app closed off from the person's desktop (required)
+input = "scripts/dev-linux.sh type"            # sends keys or clicks (optional)
+shot  = "scripts/dev-linux.sh shot"            # writes a screenshot (required)
+stop  = "scripts/dev-linux.sh stop"            # stops it and puts things back (required)
+off_limits = ["sending messages", "deleting", "real accounts"]  # default: sending, deleting, real accounts
+every  = 20        # landed changes between two passes the run queues by itself
+tokens = 400000    # a pass's token cap
+```
+
+That is sunbird's example: `scripts/dev-linux.sh vimcord-check` starts the desktop app in a nested, headless session of
+its own. A web page works the same through agent-lab (`~/repos/agent-lab`), which serves the page on example data,
+so nothing real is reached:
+
+```toml
+[app_user]
+start = "python3 -m lab --adapter tools/lab --port 8790 &"
+input = "python3 -m lab.view http://127.0.0.1:8790/ shot --tap '#open-settings' --out .runner/app-use-shots/tap.png"
+shot  = "python3 -m lab.view http://127.0.0.1:8790/ shot --out .runner/app-use-shots/now.png"
+stop  = "fuser -k 8790/tcp"
+```
+
+- **Queued by itself** (`app_user_queue.py`): once `every` changes have landed since the last pass, and the run is
+  idle and no `(app use)` task is open, the run adds a normal-level pass that names the files those changes touched
+  (at most 40, without plan and journal files) plus one everyday task. The run log says `queued R7 (app use: 20 landed)`.
+  One can be added by hand: `plan add R "(app use) try the new settings page at commit abc1234" --files 'plan/audits/**'`;
+  a commit named in the text is checked out first.
+- **The brief** (`brief_app_user.py`): the session gets the start, input, shot and stop commands and the off limits,
+  must open every screenshot itself, writes for each step what it expected and what it saw, and judges whether the
+  app is usable (confusing, cut off, slow or stuck is a finding), not only whether it works.
+- **What it files**: each finding is reproduced and its cause read in the code; what the plan already has is skipped.
+  At most 5 tasks, parked `--pri later` for the person to pick, except a crash, data loss or a leak, which is filed
+  at normal level.
+- **Cost** (`app_user_cost.py`): one agent, no subagents; the session stops at `tokens` (or `[run] task_tokens` when
+  that is lower), and the report ends with `Tokens: <spent> of <cap>`.
+- **Privacy** (`app_user_privacy.py`): screenshots go to the git-ignored `.runner/app-use-shots/` of the worktree and
+  are deleted when the pass ends; `done` refuses a commit holding one, and the report never quotes account content
+  (names, mail subjects) seen on screen.
+
+A sample pass report:
+
+```
+App use, commit 3f9c2ab, 20 landed changes (settings page, tray menu, compose box)
+1. Open settings from the tray menu: expected the settings window; saw it, 0.4 s.
+2. Change the theme to dark: expected every panel dark; the side list stayed light (filed F902, later).
+3. Type a 300-character message in the compose box: expected it to wrap; it was cut off at the right edge (filed F903, later).
+4. Everyday task, open a chat and scroll back a day: worked, no stutter.
+Could not try: sending (off limits), the phone layout (no phone width in the start script).
+Filed: F902, F903. Already in the plan: F880 (slow first start).
+Tokens: 212,400 of 400,000
+```
+
+**Beside the other checks.** Auto audit (`[run] auto_audit`, see Auto audit) reads what changed in the code, docs and
+plan; an app-use pass uses the running app and never reads the diff for its own sake. They queue the same way (idle,
+every N landed, one open at a time) and can both be on. The by-hand list ("try these by hand", from `done
+--skipped-check ... --by person|device`) and the 'Check skipped' tasks hold checks a task could not run; with
+`[app_user]` set, those that only need someone to use the app (open a screen, type, look) can be left to the next
+pass instead: its report says what it tried, so the person is handed only what needs a device, a login or a judgment.
+A check that needs real hardware or a real account stays on the by-hand list.
+
 ## The task list
 
 `plan/TODO.md` is ordinary markdown. The runner only looks at task lines under `###` headings:
