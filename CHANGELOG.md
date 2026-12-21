@@ -5,6 +5,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Changed: merge health no longer files a DECIDE; the first check drops an old open one (C108c)
+- Added: done --blocked takes --recheck CHECK[,CHECK], kept in the ask file; a DECIDE or a bad check is refused (B1190a)
 - Added: recheck.py, the check a BLOCKED or CONFIRM ask can carry, reopening the task once it passes (first part) (B1190)
 - Added: merge health drops an open look when its finding has cleared (C108b)
 - Added: merge health queues a look task only after two checks in a row have the finding (C108a)

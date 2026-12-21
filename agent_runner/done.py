@@ -63,6 +63,7 @@ from agent_runner import asks, audit_fix, lessons_ask, plan, plansync, shared_to
 from agent_runner.config import cfg, finished_mark
 from agent_runner.done_docs import DOCS_SKIP, changed, docs_only  # noqa: F401  (moved; kept importable here)
 from agent_runner.done_refusals import artifact_refusal, concept_link_refusal, outcome_refusal, until_refusal  # noqa: F401
+from agent_runner.done_refusals import recheck_list, recheck_refusal  # B1190a
 from agent_runner.done_refusals import review_line, review_refusal
 from agent_runner.done_writeup import (journal_entry, journal_link, keep_page, keep_writeup,  # noqa: F401
                                        logged_writeup, writeup, writeup_file)
@@ -106,6 +107,9 @@ def main(argv: list[str] | None = None) -> int:
                     help="F724: with --blocked: the device or place, written as the ask file's where")
     ap.add_argument('--step', metavar='STEP', action='append', default=[],
                     help="F724: with --blocked, repeatable: one step for the person, written as the ask file's steps")
+    ap.add_argument('--recheck', metavar='CHECKS', default=None,
+                    help='B1190a: with a BLOCKED: or CONFIRM: --blocked, checks (as --until takes) the runner repeats '
+                         'by itself; the task reopens once all pass, the ask stays under Needs you meanwhile')
     ap.add_argument('--same-as', metavar='ID', default='',
                     help='B1145: with --blocked: this task waits on what task ID asks under Needs you; it joins that item')
     ap.add_argument('--after', metavar='IDS', default=None,
@@ -171,6 +175,9 @@ def main(argv: list[str] | None = None) -> int:
     if why := until_refusal(a, c):  # F427b
         print(why, file=sys.stderr)
         return 2
+    if why := recheck_refusal(a, c):  # B1190a
+        print(why, file=sys.stderr)
+        return 2
     if a.ready and (a.blocked or a.artifact or plan_concepts.concept(a.id)):  # F445b: never twice with a concept or an ask
         print(f'{PROG}: --ready goes with a task that ticks, not with --blocked or a concept page, which ask the '
               f'person already. Nothing ticked.', file=sys.stderr)
@@ -183,6 +190,9 @@ def main(argv: list[str] | None = None) -> int:
             from agent_runner.plan_wait import same_as_why
             a.blocked = same_as_why(a.same_as, a.blocked)
         asks.write_flags(a.id, a.device, a.step, c)  # F724: before the line's check, which reads the ask file
+        if a.recheck is not None:  # B1190a
+            from agent_runner import recheck
+            recheck.keep(a.id, recheck_list(a.recheck), c)
     if why := asks.line_refusal(a.id, a.blocked, a.after, a.until, c, PROG):  # B795
         print(why, file=sys.stderr)
         return 2

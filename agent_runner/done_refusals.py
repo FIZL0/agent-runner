@@ -146,3 +146,19 @@ def _evidence_refusal(a, c=None) -> str | None:
         journal = None
     return bug_evidence.refusal(a.id, getattr(a, 'reproduced', None), getattr(a, 'by', None) or [], journal, _prog(),
                                 bool(getattr(a, 'blocked', None)))
+
+
+def recheck_refusal(a, c) -> str | None:
+    """B1190a: why `done` refuses its `--recheck`, or None."""
+    if getattr(a, 'recheck', None) is None:
+        return None
+    if not a.blocked:
+        return f'{_prog()}: --recheck goes with --blocked WHY. Nothing ticked.'
+    from agent_runner import recheck
+    why = recheck.refusal(a.blocked, recheck_list(a.recheck), c)
+    return f'{_prog()}: {why}. Nothing ticked.' if why else None
+
+
+def recheck_list(text: str) -> list[str]:
+    """The checks of `--recheck a,b`."""
+    return [x.strip() for x in (text or '').split(',') if x.strip()]
