@@ -613,6 +613,12 @@ concept pages, and takes one of three answers (a control session maps what the p
 says to the item's id, a reply that names no item, "yes", "B", "later", included, and asks which one when it
 cannot tell):
 
+Items that wait on one device are one card (B1191): a missing tool (`tool-NAME`), an until check on it
+(`until-tool:NAME`), and a `BLOCKED:` ask that names the device (its name or label) with a word for getting it
+back (turn on, connect, plug in, wake, unlock) before its reason. A task's own ask leads the card, else the tool
+item; an answer reaches the folded tasks, while tool and until items clear by themselves. A `CONFIRM:` or
+`DECIDE:` that names the device, or a `BLOCKED:` for something else on it (a login), stays its own card.
+
 - `plan confirm R1 "the push came"`: a CONFIRM is ticked with that noted; a DECIDE or BLOCKED reopens with
   the answer noted; a concept is approved.
 - `plan change R1 "do X instead"`: noted and reopened (a concept: `revise`).

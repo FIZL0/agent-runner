@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: Needs you shows one card per device for missing-tool, until-tool and turn-it-on asks (B1191)
 ## 0.134.0 (2026-12-21)
 
 - Added: a test that a Devices page running the lab restarts after a new agent-lab commit (T175)

@@ -541,7 +541,12 @@ _needs_rows_unfolded = needs_rows
 def needs_rows(waiting, now: dt.datetime) -> tuple[list[dict], list[dict]]:  # noqa: F811
     from agent_runner import outcome_triage
     needs, concepts = _needs_rows_unfolded(waiting, now)
-    return outcome_triage.fold_same_cause(needs), concepts
+    try:  # B1191: one card per device
+        from agent_runner import shared_tools
+        devs = {k: v.get('label') or k for k, v in shared_tools.specs().items()}
+    except Exception:  # noqa: BLE001 - no project config: fold by cause only
+        devs = {}
+    return outcome_triage.fold_same_cause(needs, devs), concepts
 
 
 _answer_unfolded = answer
