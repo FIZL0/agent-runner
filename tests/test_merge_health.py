@@ -90,6 +90,11 @@ def run() -> None:
     check('stall: a crash bug is recommended', any(x['task'] and x['task'][0] == 'B' for x in f), f)
     check('stall: start it again is an option with no task', any(x['task'] is None for x in f), f)
     eq('stall: the open gate counts until the crash', s['gates'], 1)
+    keys = [x['key'] for x in f]
+    check('stall: every finding has a stable key and a look', len(set(keys)) == len(keys) and all(
+        k.startswith('mh:stall:') and x['look'][0] == 'R' and k in x['look'][1] and 'DECIDE' not in x['look'][1]
+        for k, x in zip(keys, f)), f)
+    check('stall: start again has a look too', any(x['task'] is None and x['look'] for x in f), f)
 
     s = MH.stats(MH.parse(WAIT), NOW)
     eq('wait: only the entry over an hour waits', [t for t, _ in s['waiting']], ['W1', 'W2'][:1 + (NOW - (T0 + dt.timedelta(minutes=500)).timestamp() > 3600)])

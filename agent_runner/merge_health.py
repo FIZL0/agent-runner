@@ -151,25 +151,30 @@ def findings(name: str, s: dict) -> list[dict]:
     out = []
     where = name
 
-    def add(what: str, change: str, option: str, task: list[str] | None) -> None:
-        out.append({'run': name, 'what': what, 'change': change, 'option': option, 'task': task})
+    def add(what: str, change: str, option: str, task: list[str] | None, kind: str = '') -> None:
+        key = f'mh:{name}:{kind}'
+        look = ['R', f'Merge health [{key}]: {what}. Find the cause from the run log and fix it, or file the fix; '
+                'never ask the person. The run drops this task when the finding clears.',
+                '--files', 'agent_runner/merge_health.py', '--pri', 'normal']
+        out.append({'run': name, 'what': what, 'change': change, 'option': option, 'task': task, 'key': key,
+                    'look': look})
 
     if s['waiting']:
         ids = ', '.join(f'{t} ({_mins(w)})' for t, w in s['waiting'][:6])
         if s['life'] in ('stopped', 'crashed'):
             add(f'{where}: the run {s["life"]} with finished work waiting to merge: {ids}',
-                f'start the run on {where} again', f'Start the run on {where} again', None)
+                f'start the run on {where} again', f'Start the run on {where} again', None, 'restart')
         else:
             add(f'{where}: finished work waits over an hour to land: {ids}',
                 'queue a check of why these entries wait', f'Look into the wait on {where}',
                 ['R', f'Merge health on {where}: {ids} waited over an hour after finishing without landing; find why '
                  'from its run.log and fix the cause or file it', '--files', 'agent_runner/merge_queue.py',
-                 '--pri', 'normal'])
+                 '--pri', 'normal'], 'waiting')
     if s['life'] == 'crashed':
         add(f'{where}: the run crashed ({s["life_line"][:120]})', 'queue a bug for the crash',
             f'Queue a fix for the crash on {where}',
             ['B', f'Merge health on {where}: the run crashed: {s["life_line"][:200]}; find the traceback in its '
-             'run.log and fix it', '--files', 'agent_runner/loop.py', '--pri', 'high'])
+             'run.log and fix it', '--files', 'agent_runner/loop.py', '--pri', 'high'], 'crash')
     slow = s['landed'] and (s['wait_median'] > 45 * 60 or s['wait_worst'] > 3 * HOUR)
     if slow and s['gates_at_once'] <= 1:
         add(f'{where}: merges are slow (median {_mins(s["wait_median"])}, worst {_mins(s["wait_worst"])} from '
@@ -177,30 +182,30 @@ def findings(name: str, s: dict) -> list[dict]:
             'raise [run] gates_max to 3, so gates run side by side', f'Raise gates_max to 3 on {where}',
             ['C', f'Merge health on {where}: set [run] gates_max = 3 in its runner.toml (merges took median '
              f'{_mins(s["wait_median"])}, worst {_mins(s["wait_worst"])}, one gate at a time)', '--files',
-             'runner.toml', '--pri', 'normal'])
+             'runner.toml', '--pri', 'normal'], 'slow-gates1')
     elif slow:
         add(f'{where}: merges are slow (median {_mins(s["wait_median"])}, worst {_mins(s["wait_worst"])}) though '
             f'up to {s["gates_at_once"]} gates ran at once (median gate {s["gate_minutes"]:.0f} min)',
             'queue a look at what makes the gate slow', f'Look into the slow gate on {where}',
             ['R', f'Merge health on {where}: gates take median {s["gate_minutes"]:.0f} min, worst '
              f'{s["gate_worst"]:.0f} min; find the slowest suites and what to cut', '--files', 'tests/test_gate_time.py',
-             '--pri', 'normal'])
+             '--pri', 'normal'], 'slow-gate')
     if s['missed']:
         add(f'{where}: {len(s["missed"])} time(s) a test failed after the picked tests let a merge through '
             f'(e.g. "{s["missed"][0][:120]}")', 'run the whole gate more often: [run] full_gate_every = 5',
             f'Run the whole gate every 5 merges on {where}',
             ['C', f'Merge health on {where}: set [run] full_gate_every = 5 in its runner.toml; the picked tests '
-             f'missed {len(s["missed"])} failing test(s) in a day', '--files', 'runner.toml', '--pri', 'normal'])
+             f'missed {len(s["missed"])} failing test(s) in a day', '--files', 'runner.toml', '--pri', 'normal'], 'missed')
     if len(s['flakes']) >= 2:
         add(f'{where}: {len(s["flakes"])} flaky test runs in a day', 'queue a task to make the flaky tests robust',
             f'Fix the flaky tests on {where}',
             ['T', f'Merge health on {where}: {len(s["flakes"])} flaky test runs in a day ({s["flakes"][0][:150]}); '
-             'make those tests robust against load', '--files', 'tests/_check.py', '--pri', 'normal'])
+             'make those tests robust against load', '--files', 'tests/_check.py', '--pri', 'normal'], 'flaky')
     if s['repairs'] + s['evictions'] >= 4:
         add(f'{where}: {s["repairs"]} repair(s) and {s["evictions"]} eviction(s) from the queue in a day',
             'queue a look at why so many merges fail the gate', f'Look into the failed merges on {where}',
             ['R', f'Merge health on {where}: {s["repairs"]} repairs and {s["evictions"]} evictions in a day; find '
-             'the common cause in its run.log', '--files', 'agent_runner/merge_queue.py', '--pri', 'normal'])
+             'the common cause in its run.log', '--files', 'agent_runner/merge_queue.py', '--pri', 'normal'], 'repairs')
     return out
 
 
