@@ -618,6 +618,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('Cache-Control', 'no-store')
             self.send_header('Referrer-Policy', 'no-referrer')
             self.send_header('X-Content-Type-Options', 'nosniff')
+            self.send_header('Content-Security-Policy', 'sandbox')  # B1194: an SVG opened by itself runs nothing
             self.end_headers()
             h.seek(start)
             left = end - start

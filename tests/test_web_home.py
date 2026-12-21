@@ -580,8 +580,9 @@ def test_shot_f162(tmp: Path) -> None:
         for f in ('uploads/a%20b.png', 'asks/b.png'):
             eq(get(f'{base}/shot/{f}?t={token}'), (200, png), f'{f} is served')
             eq(get(f'{base}/shot/{f}')[0], 403, 'only with the token')
+        eq(get(f'{base}/shot/uploads/x.svg?t={token}')[0], 200, 'B1194: an SVG is served (sandboxed)')
         bad = ['uploads/../secret.png', 'uploads/%2e%2e/secret.png', 'uploads/..%2fsecret.png', 'asks/..%5csecret.png',
-               'secret.png', 'uploads/', 'uploads/no.png', 'uploads/fake.png', 'uploads/x.svg', 'asks/B1.json', 'concepts/a.png',
+               'secret.png', 'uploads/', 'uploads/no.png', 'uploads/fake.png', 'asks/B1.json', 'concepts/a.png',
                'uploads/%2fetc/passwd', 'uploads/%00.png', 'uploads/..%2fasks/b.png']
         for f in bad + (['uploads/out.png', 'asks/dir/secret.png'] if linked else []):
             eq(get(f'{base}/shot/{f}?t={token}')[0], 404, f'{f} is refused')

@@ -211,6 +211,10 @@ def main(argv: list[str] | None = None) -> int:
     if why := artifact_refusal(a):
         print(why, file=sys.stderr)
         return 2
+    from agent_runner import page_asked
+    if why := page_asked.refusal(a, c, prog=PROG):  # B1194: a page asked for and none filed
+        print(why, file=sys.stderr)
+        return 2
 
     if os.environ.get('AGENT_RUNNER_SLOT') and not a.blocked:  # F98: the page the person approves the push on
         from agent_runner import pitch
@@ -401,6 +405,9 @@ def record(a, c) -> int:
     if not a.blocked and getattr(a, 'ready', None):  # F445b: listed under Needs you once it lands
         from agent_runner import ready
         ready.keep(c, a.id, a.ready, getattr(a, 'ready_link', ''))
+        from agent_runner import page_asked
+        if shots := page_asked.ready_shots(c, a.id, cwd):  # B1194: the pictures it added show on its card
+            print(f'{ready.item_id(a.id)} shows the {len(shots)} pictures {a.id} added')
         print(f'{ready.item_id(a.id)} lists under Needs you once {a.id} lands: {a.ready}')
     if not a.blocked:  # F570: partial, not possible, a skipped check or leftover state asks the person
         from agent_runner import outcome

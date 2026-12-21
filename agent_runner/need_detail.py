@@ -32,7 +32,7 @@ SHOT_MAX = 50 * 1024 * 1024
 SHOTS_MAX = 20
 SHOT_DIRS = ('uploads', 'asks')  # under the notes dir, the only folders pictures are shown from
 SHOT_TYPES = {'.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif',
-              '.webp': 'image/webp'}
+              '.webp': 'image/webp', '.svg': 'image/svg+xml'}  # B1194: served sandboxed (web.shot)
 VIDEO_TYPES = {'.mp4': 'video/mp4', '.webm': 'video/webm'}  # F445a: what an ask file's shots may be too
 HEAD = 64  # bytes `shot_type` reads
 
@@ -191,7 +191,10 @@ def image_type(head: bytes) -> str:
         return 'image/jpeg'
     if head[:6] in (b'GIF87a', b'GIF89a'):
         return 'image/gif'
-    return 'image/webp' if head[:4] == b'RIFF' and head[8:12] == b'WEBP' else ''
+    if head[:4] == b'RIFF' and head[8:12] == b'WEBP':
+        return 'image/webp'
+    h = head.lstrip(b'\xef\xbb\xbf \t\r\n')  # B1194: an SVG starts with its tag, an XML line or a comment
+    return 'image/svg+xml' if h.startswith((b'<svg', b'<?xml', b'<!--')) else ''
 
 
 def _shot(file: str, caption: str) -> dict | None:
