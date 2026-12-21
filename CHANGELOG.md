@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: measured release merge gate time after B1099 (V86 18 min, slowed by batching) (T87)
 - Added: REFERENCE section for [app_user] app-use passes, with examples and a sample report (F824e)
 - Added: a (spare) task gets its own brief (old Needs you items first, else one researched idea, ending in one DECIDE) and done refuses it product code (F823b)
 ## 0.131.0 (2026-12-21)
