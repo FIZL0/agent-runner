@@ -1511,12 +1511,12 @@ def test_done_gate():
         git(root, 'init', '-q')
         py = sys.executable.replace('\\', '/')
         (root / 'runner.toml').write_text(
-            f'[run]\ncommand_timeout = 0.5\ntest = \'"{py}" -c "print(1); print(2); raise SystemExit(4)"\'\n'
-            f'slow = \'"{py}" -c "import time; time.sleep(5)"\'\n', encoding='utf-8')
+            f'[run]\ncommand_timeout = 3\ntest = \'"{py}" -c "print(1); print(2); raise SystemExit(4)"\'\n'
+            f'slow = \'"{py}" -c "import time; time.sleep(30)"\'\n', encoding='utf-8')
         eq(done.gate(root), (4, '1\n2'), 'its exit code and output, stripped')
         rc, out = done.gate(root, 'slow')
         eq(rc, 124, 'one that runs past fails')
-        has(out, re.escape('ran past [run] command_timeout (0.5s): counted as failing'), 'and says so')
+        has(out, re.escape('ran past [run] command_timeout (3s): counted as failing'), 'and says so')
 
 
 def test_channel():
