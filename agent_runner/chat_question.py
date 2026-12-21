@@ -23,6 +23,10 @@ def ask_of(text: str, uuid: str = '', bare: bool = False) -> dict | None:
     None when it ends on no DECIDE line, or on one with no options (a malformed bracket is part of the question, as in Needs you);
     B832: `bare`, one with no options is that question with `options` [] (Home's Needs you lists it)."""
     q = decide_question(text)
+    rel = []  # B1182: a bare run-page path '/concept/K55' after the bracket: that filed concept
+    if q and (m := re.search(r'(?:\s+/concept/K\d+[a-z0-9]*[.,;)]*)+\s*$', q)):
+        rel = re.findall(r'/concept/(K\d+[a-z0-9]*)', m[0])
+        q = q[:m.start()]
     options, question = need_detail.decide_options('', q, f'DECIDE: {q}') if q else ([], '')
     if not options and not (bare and q):
         return None
@@ -46,6 +50,11 @@ def ask_of(text: str, uuid: str = '', bare: bool = False) -> dict | None:
                 _log_no_copy(out['page'])
         except ImportError:  # no run state: the link alone
             pass
+    elif rel:  # B1182: its frame when the run keeps the concept's copy; its run-page address either way
+        from agent_runner.ui_model import concept_copy
+        out['page'], out['concept'] = f'/concept/{rel[0]}', rel[0]
+        if concept_copy(rel[0]):
+            out['frame'] = f'concept/{rel[0]}'
     else:  # F582: no link, but it names a concept (K task) whose page the run has: that page, framed
         from agent_runner.ui_model import concept_copy
         if k := next((k for k in re.findall(r'\bK\d+[a-z0-9]*\b', q or '') if concept_copy(k)), ''):
