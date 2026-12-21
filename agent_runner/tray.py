@@ -7,7 +7,7 @@ New chat, Run page) in a small window, a second click closes it; a right click o
 (`3▶ 2!`), and `agent-runner tray --popup` opens the mini run page (the module's on-click).
 
 It reads the same snapshot the run page draws (GET /snapshot) and acts through the same /act, so it counts nothing
-of its own. Windows' notification area is not drawn yet: there `tray` says so."""
+of its own. On Windows the notification area's icon is agent_runner/tray_windows.py (F822)."""
 from __future__ import annotations
 
 import argparse
@@ -393,7 +393,16 @@ def main(argv: list[str]) -> int:
                 return 0
             time.sleep(POLL)
     from agent_runner import plat
-    if plat.WINDOWS or sys.platform == 'darwin':
+    if plat.WINDOWS:  # F822: the notification area
+        from agent_runner import tray_windows
+        try:
+            return tray_windows.serve()
+        except OSError as e:
+            print(f'agent-runner tray: no tray here: {e}', file=sys.stderr)
+            return 1
+        except KeyboardInterrupt:
+            return 0
+    if sys.platform == 'darwin':
         print("agent-runner tray: the tray icon is drawn on Linux desktops only so far; open the run page's "
               '?mini=1 view in a small window meanwhile', file=sys.stderr)
         return 2
