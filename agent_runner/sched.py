@@ -1019,6 +1019,27 @@ def taken() -> dict[str, Path]:
 AUTO_RETRIED: set[tuple] = set()  # F815: (task, its parked branches) this run already started again by itself
 
 
+MAIN_SEEN: dict[str, tuple[str, int]] = {}  # F816a: {conflict-parked task: (main's head last seen, turns waited)}
+
+
+def conflicted(tid: str) -> bool:
+    """F816a: the task's last park was a failed merge (conflict), not a red gate."""
+    return 'conflict' in ((parked_reasons(tid) or [''])[-1]).lower()
+
+
+def main_moved(tid: str, branch: str) -> str | None:
+    """F816a: main's new head when `tid` is parked for a conflict and `branch` moved since this run last looked
+    (once per move); None else. The first look only records the head."""
+    if not conflicted(tid):
+        return None
+    head = git('rev-parse', '-q', '--verify', branch).stdout.strip()
+    if not head:
+        return None
+    old = MAIN_SEEN.get(tid)
+    MAIN_SEEN[tid] = (head, old[1] if old and old[0] == head else 0)
+    return head if old and old[0] != head else None
+
+
 def auto_retry(tried: set, branch: str) -> str | None:
     """F815: the run is idle; no tried task it may move is left sitting. A tried task parked after a failed merge
     (wip/<ID>, fewer than PARK_LIMIT times) is the one to start again by itself, once per park, from a fresh
@@ -1034,7 +1055,17 @@ def auto_retry(tried: set, branch: str) -> str | None:
         ws = parked.get(tid, [])
         if tid not in live or not ws:
             continue
+        if (head := main_moved(tid, branch)) is not None:
+            key = (tid, tuple(sorted(ws)), head)
+            if key not in AUTO_RETRIED:
+                AUTO_RETRIED.add(key)
+                log(f'{tid}: its merge conflicted and {branch} has moved since; it starts again by itself before '
+                    f'asking the person', tid=tid)
+                return tid
         if len(ws) >= PARK_LIMIT:
+            if tid in MAIN_SEEN and MAIN_SEEN[tid][1] == 0 and conflicted(tid):
+                MAIN_SEEN[tid] = (MAIN_SEEN[tid][0], 1)  # F816a: first look at the limit: wait one turn for main to move
+                continue
             if block_parked(tid, ws, branch):
                 tried.discard(tid)
             continue
