@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a shared tool added or changed later picks up the CONFIRM tasks and by-hand checks it can run, queued with needs: that tool (B1193)
 - Changed: merge health findings carry a stable key and a look task (C108 part 1) (C108)
 - Fixed: Needs you shows one card per device for missing-tool, until-tool and turn-it-on asks (B1191)
 ## 0.134.0 (2026-12-21)
