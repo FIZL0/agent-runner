@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a task parked for a merge conflict starts again by itself when the main branch moves, before asking the person (F816a)
 - Added: an (app use) task's session gets the app-use brief from the project's [app_user] settings (F824b)
 - Added: app-use privacy helpers: git-ignored screenshot folder, deletion after a pass, commit refusal of screenshots, report scrub of account text (F824d)
 - Added: the idle run queues an (app use) pass once [app_user] every changes have landed (F824a)
