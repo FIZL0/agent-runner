@@ -11,7 +11,7 @@ function miniHTML(snap){
   const head=`<div class="mhead"><b>${esc(snap.project||'agent-runner')}</b><span><span class="mdot ${esc(r.tone||'')}"></span>${esc(r.state||'Not running')}${r.say?' · '+esc(r.say):''}</span></div>`;
   const run=`<div class="msec">Running</div>`+(rows.length?rows.map(x=>`<div class="mrow"><span>${esc(x.text)}</span><span>${esc(x.when)}</span></div>`).join(''):'<div class="mnone">No task is running</div>');
   const need=needs.length?`<div class="msec">Needs you (${needs.length})</div>`+needs.slice(0,4).map((n,i)=>`<div class="mneed"><div>${esc(n.ask_short||n.ask||n.title||n.id)}</div>`+
-    `<div class="macts">${(n.answers||[]).length?n.answers.slice(0,4).map((a,j)=>`<button class="btn${j===0?' acc':''}" data-need="${i}" data-ans="${j}">${esc(a.label)}</button>`).join(''):`<a class="btn" href="${esc(tq(ROOT))}" target="_blank" rel="noopener">Answer on the run page</a>`}</div></div>`).join('')+
+    `<div class="macts">${(n.answers||[]).length?n.answers.slice(0,4).map((a,j)=>`<button class="btn${j===0?' acc':''}" data-need="${i}" data-mans="${j}">${esc(a.label)}</button>`).join(''):`<a class="btn" href="${esc(tq(ROOT))}" target="_blank" rel="noopener">Answer on the run page</a>`}</div></div>`).join('')+
     (needs.length>4?`<div class="mnone">${needs.length-4} more on the run page</div>`:''):'';
   const acts=`<div class="macts mfoot">`+
     `<button class="btn" data-ctl="${r.paused?'go_on':'pause'}">${r.paused?'Go on':'Pause'}</button>`+
@@ -26,7 +26,7 @@ async function miniDraw(){
 }
 function miniClick(e){
   const b=e.target.closest('button');if(!b)return;const snap=miniDraw.snap||{};
-  if(b.dataset.need!=null){const n=(snap.needs||[])[+b.dataset.need],a=n&&(n.answers||[])[+b.dataset.ans];
+  if(b.dataset.need!=null){const n=(snap.needs||[])[+b.dataset.need],a=n&&(n.answers||[])[+b.dataset.mans];
     if(a)act('answer',{tid:n.id,text:a.value,button:true}).then(j=>{if(j&&j.ok)toast(`Answered ${n.id}: ${a.label}`);miniDraw()});return}
   if(b.dataset.new){act('new_control',{ask:'',wait:false}).then(j=>{if(j&&j.ok)toast('New chat started: open it on the run page')});return}
   const key=b.dataset.ctl;if(!key)return;const args={key};
