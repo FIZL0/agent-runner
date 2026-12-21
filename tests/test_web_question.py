@@ -169,7 +169,7 @@ def test_called(tmp: Path) -> None:
     page = W.PAGE.read_text(encoding='utf-8')
     row = page[page.index('function sessRow('):]
     row = row[:row.index('\n}\n')]
-    check(re.search(r"ask=[^;\n]*questionCard\(n\)", row) and row.count('return ask+') == 2, 'the card stands over the chips, in the dock with the message box', row)  # F450: the task card leads it
+    check(re.search(r"q=questionCard\(n\), ask=[^;\n]*\bq\b", row) and row.count('return ask+') == 2, 'the card stands over the chips, in the dock with the message box', row)  # F450: the task card leads it
     load = page[page.index('async function liveLoad('):]
     check('questionMove(n,first)' in load[:load.index('\n}\n')], '/live brings it and takes it')
 
