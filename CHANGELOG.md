@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Settings > Upkeep's Use spare limit switch says in plain words what it does, and REFERENCE.md documents [run] spare_limit and its rules (F823c)
 - Added: REFERENCE section for [app_user] app-use passes, with examples and a sample report (F824e)
 - Added: a (spare) task gets its own brief (old Needs you items first, else one researched idea, ending in one DECIDE) and done refuses it product code (F823b)
 - Fixed: a task's leftover/<ID> branches are dropped once it lands (B1139)
