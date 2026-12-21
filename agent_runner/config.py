@@ -594,7 +594,8 @@ def settings_reference(cmd: str | None = None) -> str:
             doc = docs.get(table, {}).get(k, '')
             out.append(f'{k} = {_toml_value(v)}' + (f'  # {doc}' if doc else ''))
         out.append('')
-    return '\n'.join(out)
+    from agent_runner.config_settings import app_user_reference  # B1188
+    return '\n'.join(out) + app_user_reference()
 
 
 def toplevel(cwd: Path | str | None = None) -> Path:
