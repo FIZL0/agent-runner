@@ -51,7 +51,7 @@ _GROUP_OF: dict[str, str] = {k: g for g, ks in (
     ('upkeep', 'run.slot_max_gb run.min_free_gb run.main_clean run.proc_max_gb run.min_free_mem_gb run.sparse run.sparse_always '
                'run.batch_max run.max_unmerged run.fix_merges run.fix_ahead_max run.repair_merges run.retries run.command_timeout '
                'run.idle_timeout run.gate_timeout run.fix_timeout run.stall '
-               'run.split_files run.auto_audit models.audit run.audit_tokens run.audit_lenses run.context_warn run.lean '
+               'run.split_files run.auto_audit models.audit run.audit_tokens run.audit_lenses run.spare_limit run.context_warn run.lean '
                'run.slot_memory run.slot_memory_share plan.lessons run.include_task_id_in_commit run.rules_pointer plan.need_files plan.context_kb '
                'models.kinds'),  # the kinds' rows pick it in Models; its whole table is here
 ) for k in ks.split()}
@@ -146,6 +146,7 @@ HINTS: dict[str, str] = {
     'run.auto_audit': 'Look for what is stale',
     'models.audit': 'A cheaper one finds less',
     'run.audit_tokens': 'Stops a long audit',
+    'run.spare_limit': 'Use usage that would expire',
     'run.audit_lenses': 'What else an audit checks',
     'run.context_warn': 'Tell big sessions to finish',
     'run.lean': 'Only the tools a task needs',
@@ -240,6 +241,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'run.auto_audit': ('work', 'Audit by itself', 'When the run is idle and so many tasks have landed, one looks for what is stale, unused or wasted. Off: none.'),
     'models.audit': ('work', 'Audit model', 'The model that audits what changed, also in an audit you add. A cheaper one finds less.'),
     'run.audit_tokens': ('work', 'Token cap per audit', 'An audit that uses more tokens than this stops and keeps what it found. 0: no cap.'),
+    'run.spare_limit': ('work', 'Use spare limit', 'Near the weekly reset, an idle run researches one proposal for your yes or no. Off: none.'),
     'run.audit_lenses': ('work', 'What an audit also looks for', 'Lenses: assumptions, bad calls, clashes, slop. Empty: the usual audit.'),
     'run.slot_memory': ('work', 'Slots keep memories', 'Slot sessions keep Claude Code\'s memories. Off: they start with none (after memories moved into lessons).'),
     'run.slot_memory_share': ('work', 'Memory per slot', 'Share of memory one slot may use (0.5: half). Past it that task stops and resumes; twice, it waits for you. 0: no cap.'),
@@ -314,7 +316,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
 }
 
 # not its group's home
-_HOMES: dict[str, str] = {'git.land_edited': DEVICE, 'run.questionnaires': EVERYONE, 'run.grill': EVERYONE, 'run.web_open': DEVICE}
+_HOMES: dict[str, str] = {'run.spare_limit': DEVICE, 'git.land_edited': DEVICE, 'run.questionnaires': EVERYONE, 'run.grill': EVERYONE, 'run.web_open': DEVICE}
 # shown only while its parent is on
 _PARENTS: dict[str, str] = {
     'run.approve_wait': 'run.approve', 'run.approve_batch': 'run.approve', 'run.approve_diff_lines': 'run.approve', 'run.issues_trust': 'run.issues_watch', 'run.issues_reply': 'run.issues_watch',

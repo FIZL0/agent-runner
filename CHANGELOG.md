@@ -10,6 +10,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: a merge-queue conflict goes to a fix session before the task is redone fresh, and only then to Needs you (F816)
 - Fixed: tests/test_merge.py failed when several merge gates ran at once (it wrote an ask file into the real checkout) (B1186)
 - Fixed: the Windows POSIX scan test fails no more on the tray's D-Bus module (B1183)
+- Added: [run] spare_limit (off by default): near the weekly usage reset an idle run queues one (spare) research task, with status saying why or why not (F823a)
 - Added: agent-runner tray draws its icon in the Windows notification area: left click the mini run page, right click the same menu as Linux (F822)
 - Fixed: checked in a browser that a chat question ending on a concept link shows that concept's card with a link that opens (B1182) (T167)
 - Fixed: a chat question ending on a /concept/<id> path shows that concept's card and its link opens (B1182)
