@@ -1,0 +1,17 @@
+/* F821: the mini run page (?mini=1), what the tray icon's popup shows: running tasks, Needs you, the quick run controls */
+body.mini>*:not(#mini):not(#toast){display:none!important}
+#mini{display:none}
+body.mini #mini{display:grid;gap:var(--s2);padding:var(--s3);background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:var(--fs-m);min-height:100vh;box-sizing:border-box;align-content:start}
+#mini .mhead{display:flex;justify-content:space-between;align-items:center;gap:var(--s2);font-size:var(--fs-n)}
+#mini .mhead b{font-size:var(--fs-b)}
+#mini .msec{font-size:var(--fs-xs);color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-top:var(--s2)}
+#mini .mrow{display:flex;justify-content:space-between;align-items:center;gap:var(--s2);min-width:0}
+#mini .mrow>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#mini .mrow>span:last-child{color:var(--muted);flex:none}
+#mini .mneed{display:grid;gap:var(--s1);padding:var(--s2);border:1px solid color-mix(in srgb,var(--warn) 45%,var(--line));border-radius:var(--r-m);background:var(--surface)}
+#mini .macts{display:flex;flex-wrap:wrap;gap:var(--s1)}
+#mini .macts .btn{padding:4px 10px;font-size:var(--fs-s);min-height:32px}
+#mini .mdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:var(--s1);background:var(--muted)}
+#mini .mdot.ok{background:var(--ok)} #mini .mdot.warn{background:var(--warn)} #mini .mdot.bad{background:var(--bad)}
+#mini .mnone{color:var(--faint)}
+#mini .mfoot{margin-top:var(--s2)}

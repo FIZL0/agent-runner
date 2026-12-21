@@ -241,6 +241,7 @@ COMMANDS = {
     'login': ('login', 'main'),  # F106e: the provider logins the harness loop runs on
     'shot': ('shot', 'cmd_shot'),  # F643: a headless screenshot at a width, and its sideways overflow
     'watch': ('watcher', 'main'),  # F640: watchers, what a chat files for "wait for X and do Y"
+    'tray': ('tray', 'main'),  # F821: the tray icon, its mini run page popup, Waybar's module
 }
 
 
