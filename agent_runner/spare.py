@@ -34,7 +34,8 @@ TEXT = (f'{TAG} Use spare limit: research one proposal for a yes or no, with the
 
 
 def on() -> bool:
-    return S.C.run.get('spare_limit') is True
+    v = S.C.run.get('spare_limit')
+    return v is True or v == 'now'
 
 
 def tagged(line: str) -> bool:
@@ -56,7 +57,8 @@ def _pct(w) -> float | None:
 def verdict(use, at: float | None, now: float, caps: dict, busy: str = '', proposals: int = 0) -> tuple[bool, str]:
     """(may a (spare) task be queued, why) from the usage reading `use` read at `at`, the settings `caps`
     (weekly_max, session_max), `busy` (the open (spare) task of this login, '' for none) and this project's unanswered
-    (spare) proposals. Unknown or stale usage queues nothing."""
+    (spare) proposals. Unknown or stale usage queues nothing. With caps['spare_limit'] == 'now' the 24 h window
+    is not asked; every other rule still holds."""
     if not isinstance(use, dict) or not at:
         return False, 'usage unknown'
     if now - at > STALE:
@@ -68,7 +70,7 @@ def verdict(use, at: float | None, now: float, caps: dict, busy: str = '', propo
     if reset <= now:
         return False, 'the weekly window has reset'
     left = (reset - now) / 3600
-    if reset - now > WINDOW:
+    if caps.get('spare_limit') != 'now' and reset - now > WINDOW:  # F829a: "now" queues whatever the reset
         return False, f'weekly resets in {left:.0f} h, more than {WINDOW // 3600} h'
     wmax = caps.get('weekly_max', 90)
     if wpct >= wmax:

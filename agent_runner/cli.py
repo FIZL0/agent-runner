@@ -28,6 +28,7 @@ What you type
     agent-runner guide                how an agent you start in this repo should work with the runner (take|concepts|needs: one case)
     agent-runner login [copilot]      each provider [models] names and its login; with one: add its login
     agent-runner settings             every runner.toml key, its default and what it does; how to change one
+    agent-runner spare now|on|off     use spare Claude usage: now (whenever idle), on (near the weekly reset), off
     agent-runner settings --device    this device's settings file (every project); `--device set run.home <path>` writes one
     agent-runner sheet ID --go        answer a pick sheet with its recommended picks (--picks "<Send's line>")
     agent-runner plan                 every task id, one line each
@@ -166,6 +167,25 @@ def user_brief() -> int:
             sys.stdout.flush()
     except BaseException:  # noqa: B036 (SystemExit from git or a bad runner.toml too): the session starts plain
         pass
+    return 0
+
+
+def cmd_spare(rest: list[str]) -> int:
+    """F829a: `spare now` (queue (spare) tasks whenever idle, no 24 h window), `spare on` (near the weekly reset),
+    `spare off`: saved for this machine in runner.local.toml, which the run that is up reads live."""
+    val = {'now': 'now', 'on': True, 'off': False}.get(rest[0] if len(rest) == 1 else '')
+    if val is None:
+        print('usage: agent-runner spare now|on|off', file=sys.stderr)
+        return 2
+    from agent_runner.config import toplevel
+    from agent_runner.config_settings import save_local_setting
+    try:
+        f = save_local_setting(toplevel(), 'run', 'spare_limit', val)
+    except ValueError as e:
+        print(f'agent-runner: {e}', file=sys.stderr)
+        return 1
+    shown = '"now"' if val == 'now' else str(val).lower()
+    print(f'spare_limit = {shown} in {f}')
     return 0
 
 
@@ -330,6 +350,8 @@ def main(argv: list[str] | None = None) -> int:
     if cmd == 'guide':
         from agent_runner.guide import cmd_guide  # C2: `guide <topic>` prints one branch's page
         return cmd_guide(rest)
+    if cmd == 'spare':  # F829a: `spare now|on|off` sets [run] spare_limit for this machine; the run reads it live
+        return cmd_spare(rest)
     if cmd == 'settings' and rest[:1] == ['--device']:  # F575: this device's settings file
         from agent_runner.device_settings import cmd_device
         try:
