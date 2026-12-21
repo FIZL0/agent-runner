@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: checked B1187 on a real release (V96 landed 3 s after queueing) (T171)
 ## 0.133.0 (2026-12-21)
 
 - Fixed: agent-runner settings lists the [app_user] block, its keys and defaults (B1188)
