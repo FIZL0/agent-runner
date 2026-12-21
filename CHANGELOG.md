@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: app user settings ([app_user]) and the brief of an (app use) pass (F824)
 - Added: K56 concept page for an App user agent that uses a project's real app (K56)
 - Fixed: a resumed session was suspended again every hour, and all merges paused, because the runner took its own words about the old usage limit for a new one. (B1184)
 - Changed: a merge-queue conflict goes to a fix session before the task is redone fresh, and only then to Needs you (F816)
