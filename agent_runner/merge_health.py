@@ -342,14 +342,76 @@ def due(stamp: Path, period: float, now: float) -> bool:
     if period <= 0:
         return False
     try:
-        last = json.loads(stamp.read_text()).get('at', 0)
+        d = json.loads(stamp.read_text())
+        last = d.get('at', 0)
+        if d.get('pending'):  # C108a: a finding seen once is checked again soon
+            period = min(period, PENDING_EVERY)
     except (OSError, ValueError, AttributeError):
         last = 0
     return now - last >= period
 
 
+PENDING_EVERY = 30 * 60
+
+
+def _plan_targets(home: Path | None = None) -> list[tuple[str, str]]:
+    """Where the agent-runner plan is: [('', local root)] or [(ssh host, remote root)], local first."""
+    from agent_runner import project_hosts as ph
+    local = (home or Path.home()) / 'repos' / 'agent-runner'
+    out = [('', str(local))] if (local / 'run').exists() else []
+    for k, v in sorted(ph.load().items()):
+        if k.lower() == 'agent-runner' and v.get('ssh') and str(v.get('path', '')).startswith('/'):
+            out.append((v['ssh'], v['path']))
+    return out
+
+
+def queue_looks(found: list[dict], seen: list[str], log: Callable[[str], None] = print, run=None,
+                home: Path | None = None) -> None:
+    """C108a: queue the look of each finding whose key the last check saw too, unless an open look has the key."""
+    import shlex
+    import subprocess
+    from agent_runner import hosts
+    run = run or hosts.ssh_run
+    todo = [f for f in found if f.get('key') in seen and f.get('look')]
+    if not todo:
+        return
+    targets = _plan_targets(home)
+    if not targets:
+        log('merge health: no agent-runner project reachable; looks not queued')
+        return
+
+    def plan_text(t):
+        try:
+            if not t[0]:
+                return (Path(t[1]) / 'plan' / 'TODO.md').read_text()
+            return run(t[0], f'cat {shlex.quote(t[1] + "/plan/TODO.md")}')
+        except Exception:  # noqa: BLE001
+            return None
+    texts = [plan_text(t) for t in targets]
+    for f in todo:
+        if any(x and re.search(rf'^- \[[ ~]\] .*\[{re.escape(f["key"])}\]', x, re.M) for x in texts):
+            continue
+        for t, x in zip(targets, texts):
+            if x is None:
+                continue
+            try:
+                if not t[0]:
+                    r = subprocess.run([str(Path(t[1]) / 'run'), 'plan', 'add', *f['look']], cwd=t[1],
+                                       capture_output=True, text=True, timeout=120)
+                    if r.returncode:
+                        raise RuntimeError(r.stderr.strip()[:200] or f'exit {r.returncode}')
+                else:
+                    run(t[0], f'cd {shlex.quote(t[1])} && ./run plan add ' + ' '.join(shlex.quote(a) for a in f['look']))
+                log(f'merge health: queued a look for {f["key"]}')
+                break
+            except Exception as e:  # noqa: BLE001
+                log(f'merge health: look for {f["key"]}: {e}')
+        else:
+            log(f'merge health: no agent-runner plan reachable for {f["key"]}')
+
+
 def run_check(stamp: Path, log: Callable[[str], None] = print, logs: dict[str, str] | None = None,
-              publish=None, file=file_item, now: float | None = None) -> dict:
+              publish=None, file=file_item, now: float | None = None, run=None, home: Path | None = None) -> dict:
     """One check: report page, and a Needs you item when something is off; never raises."""
     now = time.time() if now is None else now
     try:
@@ -369,6 +431,11 @@ def run_check(stamp: Path, log: Callable[[str], None] = print, logs: dict[str, s
             publish = page_copy.publish_page
         _, link = publish(PAGE_ID, src)
         rec.update(runs=len(all_stats), found=len(found), page=link or str(src))
+        old = prev.get('seen', [])
+        keys = [f['key'] for f in found if f.get('key')]
+        rec['seen'] = keys
+        rec['pending'] = [k for k in keys if k not in old]
+        queue_looks(found, old, log, run, home)
         if found and not _open(prev.get('item', '')):
             rec['item'] = (open_item() if file is file_item else '') or file(found, link) or ''
         log(f'merge health: {len(all_stats)} run(s) checked, {len(found)} thing(s) off'
