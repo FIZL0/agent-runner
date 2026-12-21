@@ -86,6 +86,18 @@ def round_(branch: str, now: float | None = None, run=None, reopen=None) -> list
     return reopen(branch, ready) if ready else []
 
 
+def recheck_round(branch: str, run=None, reopen=None) -> list[str]:
+    """B1190b: one round of the asks' rechecks (recheck.round_ on the main checkout's plan); the tasks whose checks all
+    passed are reopened together by `reopen(branch, [(id, note)])` (`land.reopen_recheck`). The ids reopened."""
+    from agent_runner import recheck
+    if reopen is None:
+        from agent_runner.land import reopen_recheck as reopen
+    picks: list[tuple[str, str]] = []
+    recheck.round_(todo=S.ROOT / S.plan_rel('TODO.md'), run=run,
+                   reopen=lambda t, n: picks.append((t, n)))
+    return reopen(branch, picks) if picks else []
+
+
 def tick(branch: str, now: float | None = None) -> bool:
     """Each tick of the run: start a round on a thread of its own when one is due and none is going. True when started."""
     now = time.time() if now is None else now
@@ -99,6 +111,10 @@ def tick(branch: str, now: float | None = None) -> bool:
             tool_rematch.round_(branch)
         except Exception as e:  # noqa: BLE001 - the watch never ends the run
             S.log(f'tool rematch: {type(e).__name__}: {e}')
+        try:
+            recheck_round(branch)  # B1190b
+        except Exception as e:  # noqa: BLE001 - the watch never ends the run
+            S.log(f'rechecks: {type(e).__name__}: {e}')
         try:
             round_(branch)
         except Exception as e:  # noqa: BLE001 - the watch never ends the run

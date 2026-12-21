@@ -616,6 +616,48 @@ def _reopen_for_tool(branch: str, picks: list[tuple[str, str, str]]) -> list[str
     return done
 
 
+def reopen_recheck(branch: str, picks: list[tuple[str, str]]) -> list[str]:
+    """B1190b: reopen each still-asked task of `picks` (id, note of what its recheck passed), committed in the main
+    checkout as `reopen_until` commits (holding MERGE; left alone with uncommitted TODO.md edits). The ids reopened;
+    [] when it could not commit (the next round tries again)."""
+    from agent_runner.state import MERGE
+    if not picks or not MERGE.acquire(blocking=False):
+        return []
+    try:
+        if not C.plan_external:
+            return _reopen_recheck(branch, picks)
+        with plansync.locked(C):
+            plansync.pull(C, force=True)
+            return _reopen_recheck(branch, picks)
+    finally:
+        MERGE.release()
+
+
+def _reopen_recheck(branch: str, picks: list[tuple[str, str]]) -> list[str]:
+    from agent_runner import recheck
+    rel = plan_rel('TODO.md')
+    if git('branch', '--show-current').stdout.strip() != branch or git('status', '--porcelain', '--', rel).stdout.strip():
+        return []
+    todo = ROOT / rel
+    asked = {a[1] for a in P.asks(todo) if a[0] in recheck.TAKES}
+    done = []
+    for tid, why in picks:
+        if tid in asked:
+            P.unblock(tid, why, todo=todo)
+            done.append((tid, why))
+    if not done:
+        return []
+    ids = [t for t, _ in done]
+    if not commit_plan(f'Plan: reopen {", ".join(ids)} (recheck passed)', rel):
+        git('checkout', '-q', '--', rel)
+        return []
+    REOPENED.update(ids)
+    for t, why in done:
+        note(f'{t}: {why}')
+        log(f'{t}: {why}')
+    return ids
+
+
 def _reopen_until(branch: str, ids: list[str]) -> list[str]:
     rel = plan_rel('TODO.md')
     if git('branch', '--show-current').stdout.strip() != branch or git('status', '--porcelain', '--', rel).stdout.strip():
