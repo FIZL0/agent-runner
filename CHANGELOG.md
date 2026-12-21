@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.135.0 (2026-12-21)
+
 - Changed: the brief and reference tell agents to add --recheck to a BLOCKED or CONFIRM ask this machine can see done (B1190c)
 - Changed: the app-use brief keeps a pass trying what it has not tried while its token cap has room, and files a task for a missing command (F827)
 - Changed: merge health no longer files a DECIDE; the first check drops an old open one (C108c)
