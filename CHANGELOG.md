@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: merge health's look was refused when an open task looked similar; a real plan add now leaves git status clean (T179)
 - Fixed: merge health's busy check on an ssh host crashed, so cleared looks there were never dropped (T180)
 ## 0.135.0 (2026-12-21)
 
