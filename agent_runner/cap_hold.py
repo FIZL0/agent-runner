@@ -117,6 +117,17 @@ def reset_of(sid: str, text: str, now: float) -> float:
     return at if at and at > now else now + SUSPEND_FALLBACK
 
 
+def reset_passed(sid: str, now: float) -> bool:
+    """B1184: the last usage limit session `sid` met names a reset that has passed: a resumed session still ends on
+    that old error until its resume prompt is written, and is no reason to suspend it again."""
+    from agent_runner import fallback as FB
+    from agent_runner.slots import entries
+    lim = None
+    for d in entries(sid, skip_bad=True):
+        lim = FB.limit_of(d) or lim
+    return bool(lim and lim[1] and lim[1] <= now)
+
+
 def release_devices(tid: str) -> list[str]:
     """The one-task devices task `tid` took in this project, made free for other tasks: their names."""
     from agent_runner import devices, state
@@ -166,7 +177,10 @@ def suspend_capped(procs: dict, running: dict, now: float | None = None) -> list
         tid = running[n][0]
         if suspended_mark(tid).exists() or ((m := finished_mark(n)) and m.exists()):
             continue
-        if not (text := FB.cap_text(sid) or FB.pane_cap(n)):  # B906: or the limit menu sits in its pane
+        text = FB.cap_text(sid)
+        if text and reset_passed(sid, now):
+            text = ''
+        if not (text := text or FB.pane_cap(n)):  # B906: or the limit menu sits in its pane
             continue
         suspend(n, tid, sid, pid, text, now)
         out.append(tid)

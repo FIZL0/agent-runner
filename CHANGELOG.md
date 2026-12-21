@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a resumed session was suspended again every hour, and all merges paused, because the runner took its own words about the old usage limit for a new one. (B1184)
 - Fixed: the Windows POSIX scan test fails no more on the tray's D-Bus module (B1183)
 - Added: agent-runner tray draws its icon in the Windows notification area: left click the mini run page, right click the same menu as Linux (F822)
 - Fixed: checked in a browser that a chat question ending on a concept link shows that concept's card with a link that opens (B1182) (T167)

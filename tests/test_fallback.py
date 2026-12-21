@@ -203,6 +203,8 @@ def test_pane_limit_menu():
         with open(log, 'a') as f:
             f.write("\x1b[2K\x1b[31mYou've hit your limit · resets 4am\x1b[0m\r\n What do you want to do?\r\n"
                     " \x1b[36m❯ 1. Stop and wait for limit to reset\x1b[0m\r\n   2. Upgrade your plan\r\n")
+        eq(FB.pane_cap(1), '', 'B1184: a pane still being written to is a session at work')
+        os.utime(log, (time.time() - 60,) * 2)
         eq(FB.pane_cap(1), "You've hit your limit · resets 4am", 'the menu is read from the pane')
         eq(FB.pane_cap(2), '', 'a slot with no log shows none')
         with mock.patch.object(FB, 'cap_text', lambda sid: ''), \
@@ -223,7 +225,39 @@ def test_pane_limit_menu():
         state.C = old
 
 
+def test_old_limit_words():
+    """B1184: words about a limit that has reset, in a working session's pane, never suspend it again."""
+    import datetime as dt
+    from agent_runner import cap_hold
+    notes = Path(tempfile.mkdtemp())
+    log = notes / 'slot1.log'
+    old_err = "You've hit your 5-hour limit · resets 11:40pm (America/New_York)"
+    log.write_text(f'\n=== B1 session\nThe runner resumed this session: it was cut off ({old_err}). Whatever you had '
+                   'running in the background ended with it\r\n● Bash(git status)\r\n', encoding='utf-8')
+    os.utime(log, (time.time() - 60,) * 2)
+    now = dt.datetime(2026, 12, 21, 0, 40).timestamp()
+    at = dt.datetime(2026, 12, 20, 23, 40).timestamp()
+    err = {'type': 'assistant', 'isApiErrorMessage': True, 'error': 'rate_limit', 'quotaLimits': {'resetsAt': at},
+           'message': {'content': old_err}}
+    ended, old = [], state.C
+    try:
+        state.C = SimpleNamespace(notes=lambda n='': notes / n, root='/proj', run={})
+        eq(FB.pane_cap(1), '', 'the resume prompt quoting the old limit is no menu')
+        for said, rows, held in (('a session back at work', [err, {'type': 'user', 'message': {'content': 'go on'}}], []),
+                                 ('one whose resume prompt is not written yet', [err], []),
+                                 ('one that met a limit still on', [{**err, 'quotaLimits': {'resetsAt': now + 60}}], ['B1'])):
+            with mock.patch('agent_runner.slots.entries', lambda sid, skip_bad=True, rows=rows: rows), \
+                    mock.patch('agent_runner.plat.alive', lambda pid: True), \
+                    mock.patch('agent_runner.plat.terminate', ended.append), \
+                    mock.patch('agent_runner.config.finished_mark', lambda n: None), \
+                    mock.patch.object(cap_hold, 'release_devices', lambda tid: []), \
+                    mock.patch.object(state, 'log', lambda *a, **k: None):
+                eq(cap_hold.suspend_capped({1: (77, 's1', 0)}, {1: ('B1', '', set(), set())}, now), held, said)
+    finally:
+        state.C = old
+
+
 if __name__ == '__main__':
     sys.exit(report([test_keys, test_same_provider_first, test_then_chain_local_last, test_new_task_free_login,
                      test_all_capped_waits, test_one_login_unchanged, test_other_login_usage, test_login_usage_kept,
-                     test_pinned_login, test_pane_limit_menu]))
+                     test_pinned_login, test_pane_limit_menu, test_old_limit_words]))

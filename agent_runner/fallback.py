@@ -279,14 +279,21 @@ def cap_text(sid: str) -> str:
 PANE_CAP = re.compile(r"(?:you'?ve hit your (?:\S+ )?limit|usage limit reached)[^\n]*"
                       r"|stop and wait for (?:the )?limit to reset", re.I)
 ANSI = re.compile(r'\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][0-9A-Za-z]|\x1b[=>]')
+PANE_MENU = re.compile(r'stop and wait for (?:the )?limit to reset', re.I)
 PANE_TAIL = 16384  # bytes of the slot log read for the menu
+PANE_QUIET = 15  # s the pane must have been still: the menu waits, a session at work redraws all the time
 
 
 def pane_cap(n: int) -> str:
     """The usage-limit menu slot n's pane shows now: its limit line ('usage limit' when only the menu's choice
-    shows); '' otherwise. Only the current session's part of the log counts (after its last `===` header line)."""
+    shows); '' otherwise. Only the current session's part of the log counts (after its last `===` header line).
+    B1184: the limit's words alone are no menu (the resume prompt quotes them, a task or a file read may), nor is
+    a menu in a pane still being written to."""
     try:
-        with open(state.C.notes(f'slot{n}.log'), 'rb') as f:
+        log = state.C.notes(f'slot{n}.log')
+        if time.time() - log.stat().st_mtime < PANE_QUIET:
+            return ''
+        with open(log, 'rb') as f:
             f.seek(0, 2)
             f.seek(max(0, f.tell() - PANE_TAIL))
             raw = f.read().decode('utf-8', 'replace')
@@ -294,9 +301,9 @@ def pane_cap(n: int) -> str:
         return ''
     raw = raw[raw.rfind('\n=== ') + 1:] if '\n=== ' in raw else raw
     text = ANSI.sub(' ', raw).replace('\r', '\n')
-    hits = [m[0] for m in PANE_CAP.finditer(text)]
-    if not hits:
+    if not PANE_MENU.search(text):
         return ''
+    hits = [m[0] for m in PANE_CAP.finditer(text)]
     line = next((h for h in reversed(hits) if 'wait for' not in h.lower()), '')
     return ' '.join(line.split())[:200] or 'usage limit'
 
