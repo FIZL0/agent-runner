@@ -50,7 +50,7 @@ _GROUP_OF: dict[str, str] = {k: g for g, ks in (
              'run.agent run.engine'),
     ('upkeep', 'run.slot_max_gb run.min_free_gb run.main_clean run.proc_max_gb run.min_free_mem_gb run.sparse run.sparse_always '
                'run.batch_max run.max_unmerged run.fix_merges run.fix_ahead_max run.repair_merges run.retries run.command_timeout '
-               'run.idle_timeout run.gate_timeout run.fix_timeout run.stall '
+               'run.idle_timeout run.gate_timeout run.fix_timeout run.stall run.gates_max '
                'run.split_files run.auto_audit models.audit run.audit_tokens run.audit_lenses run.spare_limit run.context_warn run.lean '
                'run.slot_memory run.slot_memory_share plan.lessons run.include_task_id_in_commit run.rules_pointer plan.need_files plan.context_kb '
                'models.kinds'),  # the kinds' rows pick it in Models; its whole table is here
@@ -142,6 +142,7 @@ HINTS: dict[str, str] = {
     'run.gate_timeout': 'Backstop for slow tests',
     'run.fix_timeout': 'Backstop for fix sessions',
     'run.stall': 'Quiet session counts as stalled',
+    'run.gates_max': 'Merges tested side by side',
     'run.split_files': 'Split files tasks wait on',
     'run.auto_audit': 'Look for what is stale',
     'models.audit': 'A cheaper one finds less',
@@ -229,6 +230,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'run.gate_timeout': ('merge', 'Longest merge test', 'Seconds a merge test may run in all, even while busy. Too low fails slow tests.'),
     'run.fix_timeout': ('merge', 'Longest fix session', 'Seconds a session fixing a merge may run in all, even while busy. Then it gives up.'),
     'run.stall': ('merge', 'Stalled session after', 'Seconds a task session may sit quiet with no work before it counts as stalled. Then it is ended and its task blocked.'),
+    'run.gates_max': ('merge', 'Gates at once', 'How many merges are tested side by side, each in its own kept worktree. 0: half the cores.'),
     'git.no_push': ('merge', 'Never push', 'Nothing is pushed, and sessions are refused git push everywhere. Applies from the next run.'),
     'git.pr': ('merge', 'Pull requests', 'Each finished task is a pull request you merge on GitHub; the run merges nothing. Applies from the next run.'),
     'git.pr_reviewer': ('merge', 'Reviewer', 'The GitHub login asked to review each pull request. Empty: nobody.'),
