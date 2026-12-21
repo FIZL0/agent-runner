@@ -103,6 +103,35 @@ try:
             web_lab.command, web_lab.rev_of, web_lab.upgrade = saved
             web_lab.stop_all()
 
+    # T175: a real device page running the lab (a real keeper, a real git checkout) restarts on a new commit
+    import subprocess as sp
+    from agent_runner import device_page as DP
+    home = Path(tempfile.mkdtemp(prefix='lab-home-'))
+    pages = Path(tempfile.mkdtemp(prefix='lab-pages-'))
+    git = ['git', '-C', str(home), '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false']
+    sp.run(['git', 'init', '-q', str(home)], check=True)
+    (home / 'pyproject.toml').write_text('[project]\nname = "x"\n')
+    sp.run([*git, 'add', '-A'], check=True)
+    sp.run([*git, 'commit', '-qm', 'one'], check=True)
+    saved_home, saved_up = web_lab.LAB_HOME, web_lab.upgrade
+    web_lab.LAB_HOME, web_lab.upgrade = home, lambda: False
+    d = pages / 'lab'
+    d.mkdir()
+    try:
+        DP.start(d, 'sleep 60 # agent-lab --chat', home)
+        pid1 = DP._record(d).get('pid')
+        check('a device page running the lab is not stale on the same commit',
+              DP.state(d) == 'running' and not DP.lab_stale(d) and DP.restart_stale_labs(pages) == 0)
+        sp.run([*git, 'commit', '-q', '--allow-empty', '-m', 'two'], check=True)
+        n = DP.restart_stale_labs(pages)
+        rec = DP._record(d)
+        check('a device page running the lab restarts after a new agent-lab commit',
+              n == 1 and DP.state(d) == 'running' and rec.get('pid') != pid1
+              and rec.get('lab_rev') == web_lab.lab_rev() and not DP.lab_stale(d))
+    finally:
+        DP.stop(d)
+        web_lab.LAB_HOME, web_lab.upgrade = saved_home, saved_up
+
     js = (ROOT / 'agent_runner/page/150-shared.js').read_text()
     tools = (ROOT / 'agent_runner/page/130-tools.js').read_text()
     check('the Lab link is on Devices, only when the project has it',
