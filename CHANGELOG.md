@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: agent-runner tray draws its icon in the Windows notification area: left click the mini run page, right click the same menu as Linux (F822)
 - Fixed: checked in a browser that a chat question ending on a concept link shows that concept's card with a link that opens (B1182) (T167)
 - Fixed: a chat question ending on a /concept/<id> path shows that concept's card and its link opens (B1182)
 - Added: agent-runner tray: a tray icon (Linux StatusNotifierItem, Waybar's tray) whose left click opens the mini run page (running tasks, Needs you with answers, Pause/Slots/Stop/New chat), a right-click menu, and a --waybar count (F821)
