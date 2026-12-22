@@ -211,6 +211,21 @@ def test_done_mark(repo: Path) -> None:
     check(not (state.plansync.ticks(state_m.C) / tid).exists(), 'its mark is used up')
 
 
+def test_covered(repo: Path) -> None:
+    print('B1195: its fix already on main under another task, the session says so: closed as covered, no Needs you')
+    tid = P.add('R', 'character select fix | files: d.py', todo=repo / TODO, done=repo / 'plan/DONE.md')
+    git(repo, 'commit', '-qm', 'add', '--', TODO)
+    (repo / 'd.py').write_text('fixed = True\n', encoding='utf-8')
+    git(repo, 'add', 'd.py')
+    git(repo, 'commit', '-qm', 'R99 another task fixed it')
+    empty_run(repo, 'The fix is already on main (it landed with R99); nothing left to change.', tid)
+    check(not blocked(tid), 'not blocked')
+    check(ticked(repo, tid), 'closed after one run')
+    eq([x for x in P.asks(repo / TODO) if x[1] == tid], [], 'nothing under Needs you')
+    check(not N.covered('I could not find the brief.') and not N.covered('The fix is not on main yet.'),
+          'other words are no cover')
+
+
 def test_plain() -> None:
     eq(N.plain('a  b\nc'), 'a b c', 'one line')
     eq(len(N.plain('x' * 999)), N.SAID_MAX + 1, 'cut')
@@ -222,7 +237,7 @@ def main() -> int:
         state_m.init(repo)
         return report([test_plain, *(lambda t=t: t(repo) for t in (
             test_blocks, test_reopened, test_reopened_between, test_changed, test_edited_before_block,
-            test_not_in_a_row, test_api_error, test_landed, test_done_mark))])
+            test_not_in_a_row, test_api_error, test_landed, test_done_mark, test_covered))])
 
 
 if __name__ == '__main__':
