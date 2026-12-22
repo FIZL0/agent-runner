@@ -1397,7 +1397,7 @@ class Run:
         if not PAUSED[0]:  # B1001: a pause holds every step
             main_clean_tick()  # F688: a cap or the API being down holds new tasks back, not the clean-up
             hosts_scan_tick()  # F770
-            from agent_runner import merge_health
+            from agent_runner import merge_health_tick as merge_health
             merge_health.tick(log)  # F768
         quiet = not procs and not waiting and not merging and not exit_hook.busy() and all(dt.datetime.now() >= t for t in self.free_at.values())
         if quiet and tried and not PAUSED[0] and not stopping():  # F815: never idle on a task it may retry itself

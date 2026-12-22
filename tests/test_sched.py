@@ -526,7 +526,7 @@ def test_agent_held(tmp: Path):
     print('B764c: while [run] agent is wrong the run stays up and starts nothing; fixed, it starts with no restart')
     import argparse
     import datetime as dt
-    from agent_runner import agent_hold, loop, merge, merge_health, settings_live, state
+    from agent_runner import agent_hold, loop, merge, merge_health_tick as merge_health, settings_live, state
     (tmp / 'held').mkdir()
     repo = make_repo(tmp / 'held')
     good, late, local = repo / 'my-claude', repo / 'late-claude', repo / 'runner.local.toml'
