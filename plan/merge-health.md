@@ -22,3 +22,5 @@ Update (R61): partyboard (omarchy-desktop) flaky: 2 runs in a day. This worktree
 Update (R62): partyboard (omarchy-desktop) 6 repairs, 4 evictions in a day. The run log (.runner/run.log) holds no partyboard repair or eviction lines, only the "queued a look" notes; no failing output exists to read. The old CHANGELOG conflict cause is fixed (union driver, B1148), and the repairs here are most likely real test failures in that project. Nothing filed: no evidence for a guessable fix.
 
 Update (R65): openmx (omarchy-corsairai) 2 flaky test runs in a day. This worktree's .runner holds no openmx mention and no failing test output, so no cause could be found here. Nothing filed: same as R61, the check reopens by itself if it recurs.
+
+Update (R66): openmx (omarchy-corsairai) 6 repairs, 3 evictions in a day. This worktree's run log holds only "queued a look" notes for openmx and no repair or failing-test output. The sibling look R64 (openmx-mods) traced its repairs to a missing data-link fix in check.sh and overlapping appended lines (T13/T14), already repaired in the project. Nothing filed: no evidence of a runner-side cause; the check reopens if it recurs.
