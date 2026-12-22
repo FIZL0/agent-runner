@@ -16,3 +16,5 @@ Fix queued: make CHANGELOG.md merge with the union driver (`CHANGELOG.md merge=u
 the merge resolve CHANGELOG.md conflicts by keeping both sides. Test failures are a separate, smaller share.
 
 Update (R60): the fix landed (B1148: `CHANGELOG.md merge=union` in .gitattributes). The slow-merge median of 1 min with a worst case of 8 h on lumen is the old CHANGELOG conflict/repair path. Nothing more to file.
+
+Update (R61): partyboard (omarchy-desktop) flaky: 2 runs in a day. This worktree has no run log or partyboard output (.runner holds no partyboard mention), so no cause could be found here. Nothing filed: two flakes in a day is below the point where a fix is guessable without the failing test's output; the check reopens by itself if it recurs.
