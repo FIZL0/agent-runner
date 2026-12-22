@@ -52,3 +52,5 @@ Update (R78): agent-runner (omarchy-corsairai) 109 repairs, 34 evictions in a da
 Update (R79): openmx (omarchy-corsairai) 2 flaky test runs in a day. Same as R65: the run log holds only the "queued a look" note and R65 note, no failing test output; openmx is not reachable by ssh from here (host key check fails). Nothing filed; the check reopens if it recurs.
 
 Update (R80): openmx (omarchy-corsairai) 6 repairs, 3 evictions in a day. Same counts as R66; the run log holds only "queued a look" notes for openmx, no repair output, and R64 already traced the openmx repairs to project-side causes (missing data-link fix in check.sh, overlapping appended lines). Nothing filed; the check reopens if it recurs.
+
+Update (R81): openmx-mods (omarchy-corsairai) 7 repairs, 7 evictions in a day. Same counts as R67; this worktree has no openmx-mods repair output, and R64/R67 traced them to project-side causes (check.sh data-link, overlapping appended lines) and the CHANGELOG conflict (fixed, B1148). Nothing filed; the check reopens if it recurs.
