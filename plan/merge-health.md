@@ -80,3 +80,5 @@ Update (R92): openmx (omarchy-corsairai) 2 flaky test runs in a day. Same as R65
 Update (R93): openmx (omarchy-corsairai) 6 repairs, 3 evictions in a day. Same counts as R66/R80; the run log holds only "queued a look" notes for openmx, no repair output, and R64 traced these to project-side causes (check.sh data-link, overlapping appended lines). Nothing filed; the check reopens if it recurs.
 
 Update (R94): openmx-mods (omarchy-corsairai) 7 repairs, 7 evictions in a day. Same counts as R67/R81; this worktree has no openmx-mods repair output, and R64/R67 traced them to project-side causes (check.sh data-link, overlapping appended lines) and the CHANGELOG conflict (fixed, B1148). Nothing new filed; the check reopens if it recurs.
+
+Update (R95): Clay (ryha) 4 repairs, 2 evictions in a day. Same counts as R68/R73/R82/R86, traced to project-side causes (binary audio conflicts, a stale sheet test, csharpier format) and the CHANGELOG conflict (fixed, B1148). This worktree holds no Clay repair output. Nothing new filed; the check reopens if it recurs.
