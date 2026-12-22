@@ -645,3 +645,26 @@ def needs_rows(waiting, now: dt.datetime) -> tuple[list[dict], list[dict]]:  # n
     except Exception:  # noqa: BLE001 - no project notes: unfolded
         pass
     return needs, concepts
+
+
+# --- F831: what the Needs-you review closed or reworded (need_review_sweep.filtered), a fold on the run page ---------
+
+_snapshot_unfiltered = snapshot
+
+
+def review_filtered_rows(root=None) -> list[dict]:
+    """The review's closes and rewordings, newest first: id, what ('Closed'/'Reworded'), reason, before, after."""
+    try:
+        from agent_runner import asks, need_review_sweep
+        got = need_review_sweep.filtered(root if root is not None else asks.C.root)
+    except Exception:  # noqa: BLE001 - no notes or log: nothing filtered
+        return []
+    return [{'id': str(v.get('id', '')), 'what': 'Closed' if v.get('action') == 'close' else 'Reworded',
+             'reason': str(v.get('reason') or ''), 'before': str(v.get('before') or ''),
+             'after': str(v.get('after') or '') if v.get('action') == 'rewrite' else ''} for v in got]
+
+
+def snapshot(*a, **kw) -> dict:  # noqa: F811
+    out = _snapshot_unfiltered(*a, **kw)
+    out['need_filtered'] = review_filtered_rows()
+    return out
