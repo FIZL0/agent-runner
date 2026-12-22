@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note for lumen slow merges (R75)
 ## 0.139.0 (2026-12-22)
 
 - Fixed: a merge that bumps a submodule is gated and repaired on the new submodule commit, not a stale one (B1206)
