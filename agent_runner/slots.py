@@ -819,11 +819,8 @@ def task_model(tid: str, model: str, branch: str, ls: list[str] | None = None, k
         own = next((P.fields(rest).get('model', [''])[0] for _, _, t, rest, _ in P.iter_tasks(ls) if t == tid), '')
     except (OSError, IndexError):
         own = ''
-    if model_check.bad(own):  # B1201: no model name: the default, never a session that fails on it
-        own = ''
-    if not own and (flag := kept or C.run.get('model_flag')):
-        return flag
-    return not own and audit.model(tid, ls or []) or C.task_model(tid, own, task_size.size_of(C, tid, ls or [])) or model  # F470
+    own = '' if model_check.bad(own) else own  # B1201: no model name: the default, never a session that fails on it
+    return not own and (kept or C.run.get('model_flag')) or not own and audit.model(tid, ls or []) or C.task_model(tid, own, task_size.size_of(C, tid, ls or [])) or model  # F470
 
 
 def start(n: int, task, branch: str, model: str, idle: int, slots: int, held: frozenset = frozenset(), mates=()):
