@@ -78,5 +78,47 @@ def test_fast_forward() -> None:
         check(out.startswith('pushed main'), 'a remote that has not moved: pushed as it is', out)
 
 
+def _flaky_net(real, refuse: int, push_first: bool = False):
+    """B1208: a remote that refuses the first `refuse` pushes (after taking main in itself, when push_first)."""
+    left = [refuse]
+
+    def wrap(root):
+        net = real(root)
+
+        def g(*a):
+            if a and a[0] == 'push' and left[0] > 0:
+                left[0] -= 1
+                if push_first:
+                    net(*a)
+                import subprocess
+                return subprocess.CompletedProcess(['git', *a], 1, '', 'error: failed to push some refs')
+            return net(*a)
+        return g
+    return wrap
+
+
+def test_refused_once() -> None:
+    """B1208: a push refused once then taken, or refused while the remote already holds main: no alarm line."""
+    from agent_runner import push_left as PL
+    real = PL._net
+    try:
+        for push_first, what in ((False, 'refused once, taken on the retry'), (True, 'the remote already had main')):
+            with tempfile.TemporaryDirectory() as t:
+                repo, bare, _ = make(Path(t))
+                commit(repo, 'mine.txt')
+                PL._net = _flaky_net(real, 1, push_first)
+                out = push_left(repo, 'main')
+                check(not out.startswith('!'), f'{what}: no alarm', out)
+                eq(git(repo, 'rev-parse', 'main'), git(bare, 'rev-parse', 'main'), f'{what}: the remote holds main')
+        with tempfile.TemporaryDirectory() as t:
+            repo, bare, _ = make(Path(t))
+            commit(repo, 'mine.txt')
+            PL._net = _flaky_net(real, 99)
+            out = push_left(repo, 'main')
+            check(out.startswith('! main is not pushed: origin refused it'), 'a lasting refusal still alarms', out)
+    finally:
+        PL._net = real
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_moved_remote, test_gate_fails, test_fast_forward]))
+    sys.exit(report([test_moved_remote, test_gate_fails, test_fast_forward, test_refused_once]))
