@@ -6,6 +6,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## 0.138.0 (2026-12-22)
 
+- Added: a test that drives POST /sudo-steps over HTTP and checks the password is in no answer, output or file (T186)
 - Changed: B1201's model-unavailable retry checked against a live session's error (T191)
 - Fixed: Runner Home's Needs-you review failed on every item (no runner config); it now runs (T190)
 - Fixed: an approved concept's build no longer asks again which option to build (F834a)
