@@ -40,10 +40,11 @@ def refusal(tid: str, reproduced: str | None, by=(), journal: str | None = None,
     if blocked or not is_bug(tid) or reproduced is None:
         return None
     if reproduced == 'no' and not any(b in ('person', 'device') for b in by or ()):
-        return (f"{prog}: {tid} couldn't reproduce the bug and leaves no check by hand, so it is not ticked. Block "
-                f'instead: {prog} {tid} "<msg>" --blocked "DECIDE: Couldn\'t reproduce <the bug>; what do I miss '
-                f'(device, settings, steps)?", or, when only the person\'s device shows it, --skipped-check "<what to '
-                f'try and see>" --by device. Nothing ticked.')
+        return (f"{prog}: {tid} couldn't reproduce the bug and leaves no check by hand, so it is not ticked. Retest "
+                f'on the current build (the test device, the Simulator or here) and never ask which build the person '
+                f'runs: when it is gone there, tick it with --skipped-check "<what to try and see on your own device>" '
+                f'--by device and a journal note naming the build you tried; when unsure, re-queue it with {prog} '
+                f'plan add. Nothing ticked.')
     if journal is None:
         return None
     if reproduced == 'yes' and not failed_before(journal):

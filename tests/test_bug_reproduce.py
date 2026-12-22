@@ -77,6 +77,8 @@ def test_still_broken_reopens():
 def test_brief_text():
     has(brief.BUG_PROMPT, 'reproduce first', 'the B brief says reproduce first')
     has(brief.BUG_PROMPT, '--reproduced no', 'and names the flag')
+    has(brief.BUG_PROMPT, 'never ask the person which build', "F833: can't-reproduce never asks which build")
+    check('DECIDE: Couldn' not in brief.BUG_PROMPT, 'F833: no DECIDE on a bug the agent cannot reproduce')
     check(brief.bug_task('B860') and not brief.bug_task('F5'), 'only B tasks get it')
     check(not hasattr(outcome, 'not_reproduced'), 'the text match is gone')
 

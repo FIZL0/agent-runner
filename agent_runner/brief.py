@@ -424,8 +424,10 @@ task and says in your journal why its check missed the bug. `{runner} done` refu
 `--reproduced`, a `--reproduced yes` whose journal has no line showing the check failing on main (before the \
 fix), and a `--reproduced obvious` whose journal does not say why it is obvious. If you cannot reproduce the bug \
 and nothing but the person's device shows it, `--reproduced no` needs that `--skipped-check ... --by device`; \
-otherwise you couldn't reproduce it: block with `--blocked "DECIDE: Couldn't reproduce ...; what am I missing?"` \
-rather than tick a guess."""
+otherwise you couldn't reproduce it. Then never ask the person which build or version they run (no DECIDE for \
+it): retest on the current build (the test device, the Simulator, or here); when the bug is gone there, it was \
+fixed: tick it with `--reproduced no`, that `--skipped-check ... --by device`, and a journal note naming the build \
+and the check you ran; when you cannot tell, re-queue it with `{runner} plan add` and a note of what you tried."""
 
 
 RESEARCH_PROMPT = """\
