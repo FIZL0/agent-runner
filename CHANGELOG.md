@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: scrolling back in a chat, the transcript fills the room the top bar and reply box leave, with no empty bands (B1210)
 ## 0.140.3 (2026-12-22)
 
 - Changed: merge health note for openmx-mods repairs (R94)
