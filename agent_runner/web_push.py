@@ -345,10 +345,13 @@ class Pusher:
         """A new look at the run: a push for each thing that is new since the last look (none the first time, and
         none while the page is visible). How many pushes went."""
         now = items(snap)
+        from agent_runner.need_device_card import device_hashes
+        devs = device_hashes(snap)  # F836: one push per missing device, not one per task or lead change
         was, self.known = self.known, set(now)
+        had, self.known_devices = getattr(self, 'known_devices', set()), set(devs.values())
         if was is None or not self.data['subs'] or self.visible():
             return 0
-        return sum(1 for h in now if h not in was and self.send({'title': self.title, 'body': now[h], 'hash': h, 'need': h[5:]}))
+        return sum(1 for h in now if h not in was and (h not in devs or devs[h] not in had) and self.send({'title': self.title, 'body': now[h], 'hash': h, 'need': h[5:]}))
 
 
 def notice_projects(pusher: Pusher, snaps: dict[str, dict]) -> int:

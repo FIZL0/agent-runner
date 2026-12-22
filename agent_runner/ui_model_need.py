@@ -644,6 +644,12 @@ def needs_rows(waiting, now: dt.datetime) -> tuple[list[dict], list[dict]]:  # n
         needs = need_device_fold.fold_by_device(needs, label=until.label, folded=outcome_fold.folded)
     except Exception:  # noqa: BLE001 - no project notes: unfolded
         pass
+    try:  # F836: one 'Connect <device>: N tasks wait' card per device
+        from agent_runner import need_device_card, shared_tools
+        devs = {k: v.get('label') or k for k, v in shared_tools.specs().items()}
+        needs = need_device_card.device_cards(needs, devs, outcome_fold.folded)
+    except Exception:  # noqa: BLE001 - no project config: as folded so far
+        pass
     return needs, concepts
 
 
