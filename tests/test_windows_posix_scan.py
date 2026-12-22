@@ -22,7 +22,7 @@ BASELINE = {
     'attach.py': 3, 'config.py': 2, 'control_misc.py': 1, 'device_page.py': 2,
     'devices.py': 1, 'merge.py': 2, 'slots.py': 4, 'tools_terminal.py': 3,
     'vitals.py': 1, 'watch.py': 2,
-    'merge_health.py': 1,  # B1115: a shell line for the remote host over ssh, not this machine's
+    'merge_health_runs.py': 1,  # B1115: a shell line for the remote host over ssh, not this machine's
     'dbus_wire.py': 1,  # B1183: D-Bus session bus auth (Linux-only tray), never run on Windows
     'spare.py': 1,  # F823a: fcntl import behind an ImportError fallback (no lock on Windows)
 }

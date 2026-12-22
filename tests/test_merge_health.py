@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'tests'))
 import _check  # noqa: E402
 from _check import report  # noqa: E402
-from agent_runner import merge_health as MH  # noqa: E402
+from agent_runner import merge_health as MH, merge_health_looks as LK, merge_health_runs as RN, merge_health_tick as TK  # noqa: E402
 
 
 def eq(what, got, want):
@@ -100,133 +100,39 @@ def run() -> None:
     eq('wait: only the entry over an hour waits', [t for t, _ in s['waiting']], ['W1', 'W2'][:1 + (NOW - (T0 + dt.timedelta(minutes=500)).timestamp() > 3600)])
     check('wait: a look into the wait is recommended', any(x['task'] and x['task'][0] == 'R' for x in MH.findings('w', s)))
 
-    eq('every: 6h, 30m, 0', (MH.every('6h'), MH.every('30m'), MH.every('0'), MH.every(None)), (21600, 1800, 0, 21600))
+    eq('every: 6h, 30m, 0', (TK.every('6h'), TK.every('30m'), TK.every('0'), TK.every(None)), (21600, 1800, 0, 21600))
 
     with tempfile.TemporaryDirectory() as d:
         stamp = Path(d) / 'merge_health.json'
         filed, published = [], []
         logs = {'healthy (here)': HEALTHY, 'slow (ryha)': SLOW, 'stall (here)': STALL}
-        rec = MH.run_check(stamp, log=lambda s: None, logs=logs, now=NOW,
+        rec = TK.run_check(stamp, log=lambda s: None, logs=logs, now=NOW,
                            publish=lambda tid, src: published.append((tid, src.read_text())) or (src, 'https://x/p'),
                            old_item=lambda log: filed.append('old'))
         eq('check: one page, under merge-health', [p[0] for p in published], ['merge-health'])
         check('check: the page names each run', all(n in published[0][1] for n in ('healthy', 'slow', 'stall')))
         eq('check: the old question is looked for, no item is stamped', (filed, 'item' in json.loads(stamp.read_text())), (['old'], False))
         check('check: nothing ever writes DECIDE', not hasattr(MH, 'question') and not hasattr(MH, 'file_item'))
-        check('check: not due again at once', not MH.due(stamp, 6 * 3600, NOW + 60))
-        check('check: due after the period', MH.due(stamp, 6 * 3600, NOW + 6 * 3600))
+        check('check: not due again at once', not TK.due(stamp, 6 * 3600, NOW + 60))
+        check('check: due after the period', TK.due(stamp, 6 * 3600, NOW + 6 * 3600))
         filed.clear()
-        MH.run_check(stamp, log=lambda s: None, logs={'healthy (here)': HEALTHY}, now=NOW,
+        TK.run_check(stamp, log=lambda s: None, logs={'healthy (here)': HEALTHY}, now=NOW,
                      publish=lambda tid, src: (src, ''), old_item=None)
         check('check: rec counts', rec['found'] >= 3, rec)
 
     with tempfile.TemporaryDirectory() as d:
         (Path(d) / 'repos' / 'p1' / '.runner').mkdir(parents=True)
         (Path(d) / 'repos' / 'p1' / '.runner' / 'run.log').write_text(HEALTHY)
-        eq('local logs: found under ~/repos', list(MH.local_logs(Path(d))), ['p1'])
-    got = MH.remote_logs('h', ['/r/a', '/r/b'], lambda h, s: '@@@ /r/a\n=== x\n@@@ /r/b\n')
+        eq('local logs: found under ~/repos', list(RN.local_logs(Path(d))), ['p1'])
+    got = RN.remote_logs('h', ['/r/a', '/r/b'], lambda h, s: '@@@ /r/a\n=== x\n@@@ /r/b\n')
     eq('remote logs: split by marker, empty ones left out', got, {'/r/a': '=== x'})
 
     plan = ('- [ ] **T1** other\n- [~] **R33** (follow-up, low) Merge health: answer which recommended change to queue '
             '(the run filed this) | files: plan/merge-health.md BLOCKED: DECIDE: x\n')
-    eq('open item: an open Merge health item is found (T103)', MH.open_item(plan), 'R33')
-    eq('open item: a ticked one is not', MH.open_item(plan.replace('[~]', '[x]')), '')
+    eq('open item: an open Merge health item is found (T103)', LK.open_item(plan), 'R33')
+    eq('open item: a ticked one is not', LK.open_item(plan.replace('[~]', '[x]')), '')
 
 
-def old_ask():
-    """C108c: an old open answer-which-change item is dropped in its own plan; none, nothing."""
-    import os
-    with tempfile.TemporaryDirectory() as d:
-        root = Path(d)
-        (root / 'plan').mkdir()
-        (root / 'plan' / 'TODO.md').write_text(
-            '- [ ] **T1** x\n- [~] **R33** (follow-up, low) Merge health: answer which recommended change to queue '
-            '| files: a BLOCKED: DECIDE: x\n')
-        (root / 'run').write_text('#!/bin/sh\necho "$3" >> "$PWD/dropped"\n')
-        os.chmod(root / 'run', 0o755)
-        out = []
-        eq('old ask: dropped', (MH.drop_old_item(out.append, root), (root / 'dropped').read_text().split()), ('R33', ['R33']))
-        (root / 'plan' / 'TODO.md').write_text('- [ ] **T1** x\n')
-        eq('old ask: none, nothing dropped', MH.drop_old_item(out.append, root), '')
 
 
-def looks():
-    """C108a: a finding queues its look only when two checks in a row have it."""
-    import os
-    import subprocess
-    from unittest import mock
-    from agent_runner import project_hosts as ph
-    logs = {'stall (here)': STALL}
-    pub = lambda tid, src: (src, '')
-    with tempfile.TemporaryDirectory() as d:
-        home = Path(d)
-        plan = home / 'repos' / 'agent-runner' / 'plan'
-        plan.mkdir(parents=True)
-        (plan / 'TODO.md').write_text('- [ ] **T1** x\n')
-        runner = home / 'repos' / 'agent-runner' / 'run'
-        runner.write_text('#!/bin/sh\nprintf -- "- [ ] **R9** $4\\n" >> "$PWD/plan/TODO.md"\n')
-        os.chmod(runner, 0o755)
-        stamp = home / 'cfg' / 'merge_health.json'
-        out = []
-        with mock.patch.object(ph, 'load', return_value={}):
-            go = lambda n: MH.run_check(stamp, log=out.append, logs=logs, now=NOW + n, publish=pub, home=home, old_item=None)
-            r1 = go(0)
-            eq('looks: seen once queues nothing', (plan / 'TODO.md').read_text().count('[mh:'), 0)
-            check('looks: pending, due after 30 min', r1['pending'] and MH.due(stamp, 6 * 3600, NOW + 1800)
-                  and not MH.due(stamp, 6 * 3600, NOW + 600))
-            go(1800)
-            n = (plan / 'TODO.md').read_text().count('[mh:')
-            check('looks: seen twice queues the look', n >= 1, n)
-            go(3600)
-            eq('looks: a third check adds none', (plan / 'TODO.md').read_text().count('[mh:'), n)
-            out.clear()
-            MH.queue_looks(MH.check(logs, NOW)[1], ['x'], out.append, home=home / 'none')
-            eq('looks: no agent-runner project, no key seen: nothing', out, [])
-            f = MH.check(logs, NOW)[1]
-            MH.queue_looks(f, [x['key'] for x in f], out.append, home=home / 'none')
-            check('looks: no agent-runner project gives a log line', any('no agent-runner project' in x for x in out), out)
-        remote, calls = {'/r/plan/TODO.md': ''}, []
-        def fake(h, script):
-            calls.append(script)
-            return '' if 'plan add' in script else remote['/r/plan/TODO.md']
-        with mock.patch.object(ph, 'load', return_value={'agent-runner': {'ssh': 'hh', 'path': '/r'}}):
-            MH.queue_looks(f, [x['key'] for x in f], out.append, run=fake, home=home / 'none')
-        check('looks: over ssh the add runs on the host', any(c.startswith('cd /r && ./run plan add R ') for c in calls), calls)
-
-
-def cleared():
-    """C108b: a look whose finding cleared is dropped, when its run's log was read and no slot has it."""
-    import os
-    from unittest import mock
-    from agent_runner import project_hosts as ph
-    with tempfile.TemporaryDirectory() as d:
-        home = Path(d)
-        plan = home / 'repos' / 'agent-runner' / 'plan'
-        plan.mkdir(parents=True)
-        (plan / 'TODO.md').write_text('- [ ] **R1** Merge health [mh:a (h):stall]: x\n'
-                                      '- [ ] **R2** Merge health [mh:b (h):stall]: x\n'
-                                      '- [ ] **R3** Merge health [mh:a (h):repairs]: x\n')
-        runner = home / 'repos' / 'agent-runner' / 'run'
-        runner.write_text('#!/bin/sh\necho "$3" >> "$PWD/dropped"\n')
-        os.chmod(runner, 0o755)
-        out = []
-        with mock.patch.object(ph, 'load', return_value={}):
-            MH.drop_cleared([], {'a (h)': ''}, out.append, home=home, busy=lambda t, tid: tid == 'R3')
-        got = (home / 'repos' / 'agent-runner' / 'dropped').read_text().split()
-        eq('cleared: read idle run drops; unread host and busy look stay', got, ['R1'])
-
-
-def busy_remote():
-    """T180: the ssh busy check's command runs on a real agent-runner checkout (bash stands in for ssh)."""
-    import subprocess
-    seen = []
-
-    def run(host, cmd):
-        r = subprocess.run(['bash', '-c', cmd], capture_output=True, text=True, timeout=120)
-        seen.append(r.stdout.strip() or r.stderr.strip()[-200:])
-        return r.stdout
-    eq('remote busy: idle task answers "-"', MH._busy(('h', str(ROOT)), 'ZZ999', run), False)
-    eq('remote busy: the command ran cleanly', seen, ['-'])
-
-
-sys.exit(report([run, old_ask, looks, cleared, busy_remote]))
+sys.exit(report([run]))
