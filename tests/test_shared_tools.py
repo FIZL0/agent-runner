@@ -9,6 +9,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import sys
 import tempfile
 import time
@@ -250,6 +251,18 @@ def test_wait_for(repo: Path, tmp: Path):
     git(d, 'commit', '-qam', 'T2: half')
     (d / 'new.py').write_text('# not committed\n', encoding='utf-8')
     eq(agent(d, 'nope')[0], 2, 'an unknown tool is refused')
+    eq(agent(d, 'iPhone 15')[0], 0, 'B1201: the tool named by its label is found')
+    eq(agent(d, 'PHONE')[0], 0, 'B1201: and by its name in any case')
+    inner = d / 'vendor/lib'  # B1201: a clone of another repo inside the worktree, where the agent ran it
+    inner.mkdir(parents=True)
+    git(inner, 'init', '-q', '-b', 'main')
+    os.environ['AGENT_RUNNER_WORKTREE'] = str(d)
+    try:
+        eq(agent(inner, 'phone'), (0, 'iPhone 15 is free: take its lock and go on. This session keeps its slot.\n'),
+           'B1201: run from a nested repo, the slot still finds its project and its tool')
+    finally:
+        os.environ.pop('AGENT_RUNNER_WORKTREE')
+        shutil.rmtree(d / 'vendor')
     rc, said = agent(d, 'phone')
     eq((rc, tools.ended(1, RS.C)), (0, False), 'free: the session goes on')
     lock('busy T2')

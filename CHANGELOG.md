@@ -12,6 +12,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: the built-in Lab reinstalls and restarts on new agent-lab commits, and device stop ends a Lab tool started in an earlier run (B1198)
 - Fixed: a project's Needs you no longer keeps the old merge-health question about another project (each run drops its own) (B1203)
 - Added: Needs you shows one item for tasks that wait on the same device or host (their recheck), and they all reopen once it is back (F832)
+- Fixed: a task on a model it cannot use goes on with the default model, and wait-for finds a tool from a nested repo or by its label, instead of reaching Needs you (B1201)
 - Changed: merge health code and its test split into smaller files (C110)
 ## 0.136.0 (2026-12-21)
 
