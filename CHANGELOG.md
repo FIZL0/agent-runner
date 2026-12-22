@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note for openmx flaky runs (R79)
 - Changed: merge health note for agent-runner repairs (R78)
 ## 0.140.0 (2026-12-22)
 
