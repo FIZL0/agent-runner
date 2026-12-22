@@ -28,3 +28,5 @@ Update (R66): openmx (omarchy-corsairai) 6 repairs, 3 evictions in a day. This w
 Update (R67): openmx-mods (omarchy-corsairai) 7 repairs, 7 evictions in a day. This worktree has no .runner run log or openmx-mods output, so no cause could be found. The CHANGELOG conflict cause is fixed (B1148) and R64 traced the sibling openmx repairs to project-side causes. Nothing filed; the check reopens if it recurs.
 
 Update (R68): Clay (ryha) 4 repairs, 2 evictions in a day. Read Clay's run.log over ssh (omarchy-desktop): all in 2026-12-21, project-side. T111 had conflicts in binary audio refs (assets-studio/refs/audio/*.ogg), resolved by the fix session; F381e failed the merged gate because a test read a sheet another task rebuilt (4-bit vs 8-bit PNG); F379 failed because PlayerBuilder.cs was not csharpier-formatted. Each was repaired in one session. No CHANGELOG conflict, no runner cause. Nothing filed.
+
+Update (R69): lumen (ryha) T102 waited 7 h 46 min. T102 is a check task that waited on a person's DECIDE (spend a real agent session on a repair?), then a retry after B1148; the wait was the person's answer, not a merge fault. Nothing filed.
