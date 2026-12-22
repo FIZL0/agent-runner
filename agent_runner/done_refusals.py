@@ -162,3 +162,14 @@ def recheck_refusal(a, c) -> str | None:
 def recheck_list(text: str) -> list[str]:
     """The checks of `--recheck a,b`."""
     return [x.strip() for x in (text or '').split(',') if x.strip()]
+
+
+def parked_notice(why: str | None, after: str | None = None, until: str | None = None) -> str | None:
+    """F837: what `done --blocked` tells an agent whose WHY asks the person nothing (no CONFIRM/DECIDE/BLOCKED label)
+    and waits on no task or check: such a block is parked, off Needs you and with no push, so say so."""
+    t = (why or '').strip()
+    if not t or after or until or re.match(r'(?:CONFIRM|DECIDE|BLOCKED):', t) or re.match(r'\((?:after|until) ', t):
+        return None
+    return (f'{_prog()}: note: "{t[:80]}" asks the person nothing, so it is parked: off Needs you, no push. If a person '
+            f'can unblock it, block again starting with CONFIRM:, DECIDE: or BLOCKED: and the one thing they do; '
+            f'a wait on a task or an outside check takes --after ID or --until CHECK.')
