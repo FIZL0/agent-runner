@@ -1170,6 +1170,11 @@ class Run:
                 log(f'slot {n}: {task[0]} stopped because {fb[1]}; it goes on in this slot with {fb[0]}, '
                     f'the next in [models] fallback')
                 return True
+            from agent_runner import model_check  # B1201: a model it cannot use: on the default, not Needs you
+            if n <= self.slots and (mr := model_check.retry_due(task[0], sid, FB.session_model(sid), C)):
+                FB.queue_fallback(task[0], n, sid, mr[1], mr[0])
+                log(f'slot {n}: {task[0]} stopped because {mr[1]}; it goes on in this slot with {mr[0]}')
+                return True
             from agent_runner import slot_oom
             if (oom := slot_oom.ended(n, task[0])) and n <= self.slots:  # F810: killed for memory
                 log(f'slot {n}: {task[0]} {oom[1]}', tid=task[0])
