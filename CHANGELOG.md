@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health code and its test split into smaller files (C110)
 ## 0.136.0 (2026-12-21)
 
 - Changed: merge health findings for R57 written up in the journal (R57)
