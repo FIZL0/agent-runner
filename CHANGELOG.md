@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the built-in Lab reinstalls on a new agent-lab commit even with no lab open, and device stop ends a tool's leftover processes (B1198)
 - Added: spare limit paces several (spare) tasks open at once per login (up to 4), scaled to unused weekly usage per hour before the reset, each on an idle slot (F829b)
 - Added: a real-process test that the stall check leaves an I/O-bound tool alone (T116)
 - Fixed: R54 merge health finding: waits and repairs came from a racy gate test, already fixed (R54)
