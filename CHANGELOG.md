@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.140.1 (2026-12-22)
+
 - Changed: merge health note for partyboard repairs (R85)
 - Changed: merge health note for partyboard flakes (R84)
 - Changed: merge health note for lumen slow merges (R83)
