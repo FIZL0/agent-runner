@@ -14,8 +14,7 @@ import signal
 import subprocess as sp
 import sys
 import threading
-import time
-import uuid
+import time, uuid
 from pathlib import Path
 from contextlib import ExitStack
 
@@ -29,8 +28,7 @@ from agent_runner.strays import drop_strays, new_empty
 from agent_runner.state import (C, clean, commit_plan, EV_LANDED, EV_LEFT, EV_PART, git, hook, LANDING, log, MERGE, note, plan_rel, plan_text, ROOT, SLOTS_DIR)
 from agent_runner.slots import (backend, entries, env_vars, merge_env, MUX, slot_env, trim, worktree)
 from agent_runner.join import (joined, LANDED, merge_into, renumber_doubles, renumber_upstream, task_env, TASK_SID, WAITING)
-from agent_runner.land import (announce_release, BROKEN, flaky, land, land_tick, published, push_landed,
-    keep_landed, record_landed, reopen_landed, UNPUSHED)
+from agent_runner.land import (announce_release, BROKEN, flaky, land, land_tick, published, push_landed, keep_landed, record_landed, reopen_landed, UNPUSHED)
 
 
 def left_merging() -> set[str]:
@@ -449,8 +447,7 @@ def merge_gate(tid: str, d: Path, env: dict, batch: dict | None = None) -> tuple
     `adopt_merge`), and one a tree it already passed on skips: a gate can take an hour."""
     if not (cmd := C.run['test']):
         return 0, ''
-    if err := sync_submodules(d):  # B1206: a merge that bumps a submodule is tested on the new commit
-        log(f'{tid}: could not update the submodules before the gate: {err.splitlines()[-1]}')
+    if err := sync_submodules(d): log(f'{tid}: could not update the submodules before the gate: {err.splitlines()[-1]}')  # B1206: test a submodule bump on the new commit
     if plat.WINDOWS:
         return gate(d, full=True, env=env)
     gates = C.notes(GATES)
