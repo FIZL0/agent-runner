@@ -76,6 +76,8 @@ def ended(tid: str, said: str, branch: str) -> None:
             d[tid] = {'runs': runs, 'plan': mark, 'said': plain(said)}
             if (plansync.ticks(S.C) / tid).exists():  # B1020: its `done` passed, its tick waits for a merge
                 d[tid]['done'] = True
+            elif covered(said):  # B1195: its fix is on main already (another task's): close it, ask nobody
+                d[tid]['done'] = d[tid]['covered'] = True
         if old or mark:
             _write(d)
 
@@ -143,6 +145,20 @@ def landed(tid: str, branch: str) -> bool:
     return any(pat.match(s) for s in git('log', '--format=%s', f'--grep=^{tid}', branch).stdout.splitlines())
 
 
+_COVERED = re.compile(
+    r"\b(?:already|was)\s+(?:on|in|landed\s+on|merged\s+(?:in)?to|fixed\s+on)\s+(?:the\s+)?main\b"
+    r"|\b(?:already|was)\s+(?:landed|merged|fixed|done|covered)\b"
+    r"|\bcovered\s+(?:by|on)\b", re.I)
+_NOT = re.compile(r"\b(?:not|isn't|wasn't|never|no longer)\b[^.;]{0,20}\b(?:on|in|landed|merged|fixed|covered)\b",
+                  re.I)
+
+
+def covered(said: str) -> bool:
+    """B1195: a session ended with no commits saying its task's change is already on main (landed with another
+    task): the task is closed as covered, not asked about."""
+    return bool(said and _COVERED.search(said) and not _NOT.search(said))
+
+
 def _block(tid: str, r: dict, branch: str) -> bool:
     if not MERGE.acquire(blocking=False):
         return False
@@ -163,7 +179,8 @@ def _block(tid: str, r: dict, branch: str) -> bool:
         said = str(r.get('said') or '')
         if r.get('done') or landed(tid, branch):  # B1020: its work is there already: tick it, ask nobody
             P.tick(tid, todo=S.ROOT / rel, done=S.ROOT / plan_rel('DONE.md'))
-            if not commit_plan(f'Plan: tick {tid}, its work already on {branch}', rel, plan_rel('DONE.md')):
+            how = 'covered: its fix already' if r.get('covered') else 'its work already'
+            if not commit_plan(f'Plan: tick {tid}, {how} on {branch}', rel, plan_rel('DONE.md')):
                 if not S.C.plan_external:
                     git('checkout', '-q', '--', rel, plan_rel('DONE.md'))
                 return False
