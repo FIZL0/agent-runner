@@ -350,6 +350,41 @@ def test_stalled_output_growth():
     eq(isinstance(W.tree_out(os.getpid()), (int, type(None))), True, 'tree_out reads this process')
 
 
+def test_stalled_real_io_tool():
+    """T116: real processes, real /proc: a session whose tool sleeps between writes (I/O-bound, ~no CPU) is not
+    stalled past the limit; one whose tool only sleeps is. Linux only (tree_out reads /proc/<pid>/io)."""
+    import subprocess
+    import time as _t
+    if not os.path.exists(f'/proc/{os.getpid()}/io'):
+        print('  (skipped: no /proc/<pid>/io here)')
+        return
+    loop = 'import sys,time\nfor i in range(400):\n    sys.stdout.write("x"*200+"\\n"); sys.stdout.flush(); time.sleep(0.25)\n'
+    with tempfile.TemporaryDirectory() as d:
+        t = Path(d) / 's.jsonl'
+        t.write_text('{}\n', encoding='utf-8')
+        os.utime(t, (0, 0))
+        for name, code, want in (('writing', loop, False), ('silent', 'import time; time.sleep(100)', True)):
+            # the session: a shell whose child is the long tool, its output going to a file
+            sess = subprocess.Popen(['sh', '-c', f'{sys.executable} -c \'{code}\' > {d}/{name}.out; sleep 100'])
+            try:
+                _t.sleep(0.5)
+                with mock.patch.object(W, 'transcript', lambda s: str(t)), \
+                        mock.patch.object(W, 'transcript_drift', lambda s: False):
+                    why, end = None, _t.time() + 8
+                    while _t.time() < end and not why:
+                        why = W.stalled(sess.pid, 'sid-real-' + name, 3)
+                        _t.sleep(1)
+                eq(bool(why), want, f'a real {name} tool past the 3 s limit: stalled={want} ({why})')
+            finally:
+                for c in W.plat.children(sess.pid):
+                    try:
+                        os.kill(c, 9)
+                    except OSError:
+                        pass
+                sess.kill()
+                sess.wait()
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_stalled_busy_tool, test_stalled_output_growth, test_by_file, test_breaking, test_claude_login, test_upgrade_at_start, test_windows_restart_hands_over,
+    sys.exit(report([test_stalled_real_io_tool, test_stalled_busy_tool, test_stalled_output_growth, test_by_file, test_breaking, test_claude_login, test_upgrade_at_start, test_windows_restart_hands_over,
                      test_windows_exe_upgrade, test_windows_tool_dir_upgrade, test_update_notice_once]))

@@ -5,6 +5,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Added: spare limit paces several (spare) tasks open at once per login (up to 4), scaled to unused weekly usage per hour before the reset, each on an idle slot (F829b)
+- Added: a real-process test that the stall check leaves an I/O-bound tool alone (T116)
 - Fixed: R54 merge health finding: waits and repairs came from a racy gate test, already fixed (R54)
 - Fixed: R55 merge health finding: waits and repairs came from a racy gate test, already fixed (R55)
 - Changed: R53 merge health finding journal (racy gate tests caused the repairs) (R53)
@@ -231,6 +232,7 @@ the "App user" section of docs/REFERENCE.md.
 - Changed: T120 checked again for a research task to test the F783 rule on; none has run yet (T120)
 - Changed: T119 rechecked the research-task rule; no research task since F783 yet (T119)
 - Changed: T118 checked for a research task following the research landing rule; none yet (T118)
+- Added: a test with real processes that the stall check leaves an I/O-bound tool alone (T116)
 - Fixed: the Stalled card says why a run is idle for waits other than tried tasks (from the scheduler's dry run) (B1137)
 ## 0.128.0 (2026-12-13)
 
