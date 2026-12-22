@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.140.2 (2026-12-22)
+
 - Fixed: a restart no longer raises a false 'landed work on main is not pushed' alarm when main was already pushed (B1208)
 - Changed: merge health note for partyboard flaky runs (R89)
 - Changed: merge health note for iFizBox repairs (R87)
