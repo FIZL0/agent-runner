@@ -1,6 +1,7 @@
-"""F834: a DECIDE whose recommended answer only closes or re-queues work takes that answer by itself once it has
-waited TAKE_AFTER (3 days) under Needs you, with a note that says how to undo it (`plan undo-taken ID`).
-An answer that builds, ships or deletes something always waits for the person."""
+"""F834, F838: a DECIDE with a recommended answer takes that answer by itself once it has waited `[run]
+decide_default_after` hours (48; 0 = off) under Needs you, with a note that says how to undo it (`plan undo-taken
+ID`), and once in `since` ("went with the recommendation on ..."). A question about releases, money, secrets,
+deletes, a tool or a login always waits for the person (`STAYS`)."""
 from __future__ import annotations
 
 import datetime as dt
@@ -11,11 +12,35 @@ from pathlib import Path
 from agent_runner import plan as P
 
 TAKE_AFTER = 3 * 24 * 3600
+EV_DECIDED = 'decided by default'  # F838: the run went with task `id`'s recommended `answer`
 FILE = 'taken-decides.json'
 # words of an answer that only closes (drop, skip, shelve, no change) or re-queues (retry, later) the work
 SAFE = re.compile(r'\b(no|not now|drop|close|skip|shelve|leave|keep|later|re-?queue|retry|try again|as is|'
                   r'no change|nothing|ignore)\b', re.I)
 RISKY = re.compile(r'\b(build|ship|release|publish|push|delete|remove|merge|deploy|rewrite|rework|plan it|add|implement|create|make|write|start|fix|change|but|then|instead)\b', re.I)
+
+
+# F838: what a question or answer touches that always waits for the person, whatever the wait
+STAYS = re.compile(r'\b(releases?|released|version|tag|publish\w*|money|pay\w*|price\w*|cost\w*|budget|billing|'
+                   r'invoice|subscription|secrets?|tokens?|passwords?|api ?keys?|credentials?|signing|certificates?|'
+                   r'delet\w*|remov\w*|wipe\w*|eras\w*|purg\w*|destroy\w*|logins?|log ?in|sign ?in|tool:|devices?|'
+                   r'iphone|phone|connect)\b', re.I)
+
+
+def after_hours() -> float:
+    """[run] decide_default_after in hours (0 = off); 72 when no config is loaded."""
+    from agent_runner import state as S
+    try:
+        v = S.C.run.get('decide_default_after', 48)
+    except AttributeError:
+        return TAKE_AFTER / 3600
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else 0.0
+
+
+def may_take(tid: str, why: str, rec: str) -> bool:
+    """F838: whether the run may go with `rec` for task `tid`'s DECIDE `why`: never a release (V) task, and never
+    one whose question or answer is about releases, money, secrets, deletes, a tool or a login."""
+    return not tid.startswith('V') and not STAYS.search(f'{why} {rec}')
 
 
 def only_closes(option: str) -> bool:
@@ -57,9 +82,12 @@ def recommended(tid: str, what: str, why: str) -> str:
     return str(rec[0].get('name') or '') if len(rec) == 1 else ''
 
 
-def due(todo, now: float | None = None) -> list[tuple[str, str, str]]:
+def due(todo, now: float | None = None, wait: float | None = None) -> list[tuple[str, str, str]]:
     """(task id, its recommended answer, its whole why) of each DECIDE that may take its answer now."""
     now = dt.datetime.now().timestamp() if now is None else now
+    hours = after_hours() if wait is None else wait
+    if hours <= 0:
+        return []
     ls, undone = P.lines(todo), _load(todo).get('undone', [])
     out = []
     for a in P.asks(todo):
@@ -67,16 +95,22 @@ def due(todo, now: float | None = None) -> list[tuple[str, str, str]]:
             continue
         why = _why(ls, a[1])
         m = P.ASKED.search(why)
-        if not m or now - dt.datetime.strptime(m.group(1), '%Y-%m-%d %H:%M').timestamp() < TAKE_AFTER:
+        if not m or now - dt.datetime.strptime(m.group(1), '%Y-%m-%d %H:%M').timestamp() < hours * 3600:
             continue
         rec = recommended(a[1], a[3], why[len('DECIDE: '):])
-        if rec and only_closes(rec):
+        if rec and may_take(a[1], why, rec):
             out.append((a[1], rec, why))
     return out
 
 
+def waited(hours: float | None = None) -> str:
+    """'48 h', or '3 days' for whole days past two."""
+    h = after_hours() if hours is None else hours
+    return f'{h / 24:g} days' if h > 48 and h % 24 == 0 else f'{h:g} h'
+
+
 def note_for(tid: str, rec: str) -> str:
-    return (f'your answer (DECIDE, taken by the runner after 3 days unanswered): {rec} — undo with '
+    return (f'your answer (DECIDE, taken by the runner after {waited()} unanswered): {rec} — undo with '
             f'`{P.PROG} plan undo-taken {tid}`, which asks it again')
 
 
@@ -137,11 +171,12 @@ def _run_round(branch: str) -> list[str]:
     ids = round_(todo)
     if not ids:
         return []
-    if not S.commit_plan(f'Plan: take the recommended answer of {", ".join(ids)} (3 days unanswered)', rel):
+    if not S.commit_plan(f'Plan: take the recommended answer of {", ".join(ids)} ({waited()} unanswered)', rel):
         S.git('checkout', '-q', '--', rel)
         _save(todo, before)
         return []
     for t in ids:
-        S.note(f'{t}: took its recommended answer after 3 days; undo: plan undo-taken {t}')
-        S.log(f'{t}: took its recommended answer after 3 days')
+        got = _load(todo).get('taken', {}).get(t, {})
+        S.note(f'{t}: went with the recommendation after {waited()}; undo: plan undo-taken {t}')
+        S.log(f'{t}: went with the recommendation after {waited()}', EV_DECIDED, t, answer=got.get('answer', ''))
     return ids

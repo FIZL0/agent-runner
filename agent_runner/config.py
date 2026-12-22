@@ -249,6 +249,9 @@ DEFAULTS: dict = {
                                 # what it found; 0 = no cap
         'spare_limit': False,   # near the weekly usage reset, an idle run queues one (spare) research task at a
                                 # time to use Claude usage that would expire; false: off
+        'decide_default_after': 48,  # F838: hours a DECIDE with a recommended answer waits under Needs you before the
+                                # run goes with that answer (undo: plan undo-taken ID); never releases, money,
+                                # secrets, deletes, tools or logins; 0 = off
         'audit_lenses': [],     # what an audit also looks for: "assumptions", "bad calls", "clashes", "slop"; [] = today's audit
         'batch_max': 16,        # finished branches waiting for the merge go in together under one gate run, at
                                 # most this many (the rest take the next one); 0 = no cap, 1 = no batching

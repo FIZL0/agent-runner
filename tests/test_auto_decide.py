@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""F834: a 3-day-old DECIDE whose recommended answer only closes or re-queues work takes it, and can be undone.
+"""F834, F838: a DECIDE past `decide_default_after` takes its recommended answer (never a release, a delete), and
+can be undone; same-text questions show as one.
 
     python3 tests/test_auto_decide.py        (a temp repo, a second)
 """
@@ -22,6 +23,11 @@ PLAN = '''# TODO
 - [~] **T2** new BLOCKED: DECIDE: Drop the old page? [Yes / No, keep it (recommended)] (asked 2999-01-01 10:00)
 - [~] **T3** builds BLOCKED: DECIDE: Which look? [Build the full one (recommended) / Small] (asked 2020-01-01 10:00)
 - [~] **T4** none BLOCKED: DECIDE: Which colour? [Red / Blue] (asked 2020-01-01 10:00)
+- [~] **T5** rel BLOCKED: DECIDE: Cut the release now? [Yes (recommended) / Later] (asked 2020-01-01 10:00)
+- [~] **V6** ship BLOCKED: DECIDE: Go ahead? [Yes (recommended) / No] (asked 2020-01-01 10:00)
+- [~] **T7** gone BLOCKED: DECIDE: Old logs? [Delete them (recommended) / Keep] (asked 2020-01-01 10:00)
+- [~] **T8** twin BLOCKED: DECIDE: Which PS2 game first? [Jak (recommended) / Ratchet] (asked 2999-01-01 10:00)
+- [~] **T9** twin2 BLOCKED: DECIDE: Which PS2 game first?? [Jak / Ratchet] (asked 2999-01-02 10:00)
 '''
 
 
@@ -53,11 +59,14 @@ def test_words():
 
 
 def test_round(repo: Path):
-    print('a 3-day-old recommended DECIDE is taken with an undoable note; undo asks it again, once')
+    print('F838: a recommended DECIDE past the wait is taken with an undoable note; a release, a delete, never')
     todo = repo / 'plan/TODO.md'
-    eq(AD.round_(todo), ['T1'], 'only the old safe one')
+    eq(AD.round_(todo), ['T1', 'T3'], 'the old recommended ones, a build too')
     b = boxes(todo)
-    eq((b['T1'], b['T2'], b['T3'], b['T4']), (' ', '~', '~', '~'), 'T1 open, the rest still ask')
+    eq((b['T1'], b['T2'], b['T3'], b['T4']), (' ', '~', ' ', '~'), 'T1, T3 open; new and no-pick ones still ask')
+    eq((b['T5'], b['V6'], b['T7']), ('~', '~', '~'), 'a release question, a release task and a delete stay')
+    has(todo.read_text(encoding='utf-8'), 'Build the full one', 'reopened with its recommended answer')
+    eq(AD.due(todo, wait=0), [], 'decide_default_after = 0 is off')
     text = todo.read_text(encoding='utf-8')
     has(text, 'No, drop the idea', 'the answer is noted')
     has(text, 'undo-taken T1', 'the note says how to undo')
@@ -68,11 +77,33 @@ def test_round(repo: Path):
     eq(AD.round_(todo), [], 'an undone one is never taken again')
 
 
+def test_same(repo: Path):
+    print('F838: two same-text questions show as one, and one answer answers both')
+    from agent_runner import same_asks
+    todo = repo / 'plan/TODO.md'
+    rows = same_asks.fold(P.asks(todo))
+    ids = [r[1] for r in rows]
+    check('T8' in ids and 'T9' not in ids, 'T9 folded into T8')
+    has(next(r[3] for r in rows if r[1] == 'T8'), 'also asked by T9', 'the kept one names the other')
+    eq(same_asks.twins('T8', todo), ['T9'], 'twins')
+    P._answer('T8', 'Jak', todo)
+    b = boxes(todo)
+    eq((b['T8'], b['T9']), (' ', ' '), 'both reopened')
+
+
+def test_since():
+    print('F838: since tells once that the run went with the recommendation')
+    from agent_runner import status
+    got = status.since_event({'time': '2020-01-01T10:00:00', 'kind': AD.EV_DECIDED, 'id': 'T3',
+                              'answer': 'Build the full one'}, {'T3': 'builds'})
+    check('went with the recommendation on builds: Build the full one (undo: plan undo-taken T3)' in got[2], 'line')
+
+
 def main() -> int:
     tmp = Path(tempfile.mkdtemp())
     repo = make_repo(tmp)
     state_m.init(repo)
-    return report([test_words, lambda: test_round(repo)])
+    return report([test_words, lambda: test_round(repo), lambda: test_same(repo), test_since])
 
 
 if __name__ == '__main__':
