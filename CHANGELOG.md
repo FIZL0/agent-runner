@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the Needs-you reviewer took its config from the wrong module, so live model reviews always failed (T185)
 - Changed: T184 re-ran the stall check tests; the full-length real run is left out (T184)
 - Fixed: a task whose fix is already on main closes as covered instead of asking under Needs you (B1195)
 - Fixed: the projects overview no longer shows the lab's example projects after visiting the lab (B1197)
