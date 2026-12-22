@@ -92,3 +92,5 @@ Update (R98): partyboard (ryha) 10 repairs, 6 evictions in a day. Identical coun
 Update (R99): Clay (omarchy-desktop) 4 repairs, 2 evictions in a day. Same counts as R68/R73/R82/R86/R95, traced to project-side causes (binary audio conflicts, a stale sheet test, csharpier format) and the CHANGELOG conflict (fixed, B1148). This worktree holds no Clay repair output. Nothing new filed.
 
 Update (R100): iFizBox (omarchy-desktop) 15 repairs, 5 evictions in a day. Identical counts to R74/R87, whose ssh read found the cause (F600b gated before its `after` task F600a reached main; the rest were one project-side repair each). The runner fix was filed then. This worktree holds no new iFizBox repair output. Nothing new filed.
+
+Update (R101): lumen (omarchy-desktop) slow merges, median 1 min, worst 8 h 4 min with one gate at a time. Same as R60/R69/R70/R75/R83/R88/R96: the worst case is the wait on a person's answer plus the old CHANGELOG conflict path (fixed by B1148); a 1 min median is healthy. Nothing new filed.
