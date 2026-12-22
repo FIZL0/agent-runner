@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the Try these by hand list was triaged down to 10 checks (T151)
 - Fixed: R54 merge health finding: waits and repairs came from a racy gate test, already fixed (R54)
 - Fixed: R55 merge health finding: waits and repairs came from a racy gate test, already fixed (R55)
 - Changed: R53 merge health finding journal (racy gate tests caused the repairs) (R53)
