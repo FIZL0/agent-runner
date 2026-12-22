@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: merge repair requeues a stack-only conflict and keeps a rewritten merge's fix on top (B1196)
 - Changed: B1180's merge-queue upstream fix checked on a real run on iFizBox: main stays pushed (T166)
 - Changed: merge health code and its test split into smaller files (C110)
 ## 0.136.0 (2026-12-21)
