@@ -7,6 +7,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: a merge repair that gives the same reason twice stops and parks with it (C109)
 - Fixed: the merge queue holds a task whose --after task is not on main yet, not only one whose box is unticked (B1199)
 - Added: a DECIDE whose recommended answer only closes or re-queues work takes it after 3 days unanswered, undoable with plan undo-taken (F834)
+- Fixed: merge repair requeues a stack-only conflict and keeps a rewritten merge's fix on top (B1196)
+- Changed: B1180's merge-queue upstream fix checked on a real run on iFizBox: main stays pushed (T166)
 - Changed: merge health code and its test split into smaller files (C110)
 ## 0.136.0 (2026-12-21)
 
@@ -22,6 +24,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: a real-process test that the stall check leaves an I/O-bound tool alone (T116)
 - Added: Needs-you reviewer core: a cheap model reviews each new item once (close needless, rewrite jargon, one recommended option), verdicts logged (F830a)
 - Fixed: a still-broken link no longer lands in a task's model: field, and a bad model: blocks the task under Needs you instead of a silent resume loop (B1141)
+- Fixed: the merge queue's repair no longer parks a task that only clashed with another queued task, and keeps a repair session's fix when it rewrote the merge (B1196)
 - Fixed: R54 merge health finding: waits and repairs came from a racy gate test, already fixed (R54)
 - Fixed: R55 merge health finding: waits and repairs came from a racy gate test, already fixed (R55)
 - Changed: R53 merge health finding journal (racy gate tests caused the repairs) (R53)

@@ -293,6 +293,37 @@ def t_failed_fix_redoes_fresh():
           and 'its fix session did not fix it: it committed nothing' in q.done[0][1], 'then Q2 starts again fresh', q.done)
 
 
+def t_stack_conflict_requeues():
+    """B1196: a gate that could not run because the task conflicts with the stack (another queued task) gives
+    the repair worktree a clean merge onto main: no repair session (it had nothing to fix and committed
+    nothing, T116 and F797 parked so), the entry goes back in the queue on the stack as it is now."""
+    from agent_runner import merge as M, state as RR
+    top = Path(tempfile.mkdtemp())
+    d = top / 'stackconflict'
+    d.mkdir()
+    git(d, 'init', '-q', '-b', 'main')
+    (d / 'runner.toml').write_text(f'[run]\ntest = "true"\nremote = false\nhome = "{(top / "home").as_posix()}"\n')
+    (d / '.gitignore').write_text('.runner/\n')
+    git(d, 'add', '-A')
+    git(d, 'commit', '-q', '-m', 'start')
+    task(d, 'Q3', {'own.txt': 'task\n'})
+    RR.init(d)
+    q, sessions = FakeQ(), []
+    q.why['Q3'] = 'its gate failed'
+    q.out['Q3'] = ('the gate could not run: task/Q3 conflicts with the stack (CONFLICT (content): Merge conflict '
+                   'in CHANGELOG.md\nAutomatic merge failed; fix conflicts and then commit the result.)')
+    real, M.repair_merge = M.repair_merge, lambda *a, **k: (sessions.append(a), 'the repair session committed nothing')[1]
+    keep = M.C.run['repair_merges']
+    M.C.run['repair_merges'] = True
+    try:
+        R._repair_in(q, 'Q3', 'main')
+    finally:
+        M.repair_merge = real
+        M.C.run['repair_merges'] = keep
+    eq(sessions, [], 'no repair session for a conflict with the stack that main does not have')
+    eq(q.done, [('requeue', 'Q3')], 'Q3 went back in the queue')
+
+
 def t_gates_run_through_limits():
     """B1185: a suspended slot (usage limits) does not stop the gates: a passing entry lands; a failing one
     waits for its repair session until the limits reset."""
@@ -335,4 +366,4 @@ def t_gates_run_through_limits():
 
 sys.exit(report([t_five_in_order, t_failing_middle_repaired, t_red_main_and_release, t_restart_and_flag,
                  t_run_drives_queue, t_run_repair_requeues, t_repair_says_mains_own_holds,
-                 t_conflict_goes_to_fix_session, t_failed_fix_redoes_fresh, t_gates_run_through_limits]))
+                 t_conflict_goes_to_fix_session, t_failed_fix_redoes_fresh, t_stack_conflict_requeues, t_gates_run_through_limits]))

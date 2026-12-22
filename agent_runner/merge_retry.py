@@ -21,6 +21,23 @@ def retryable(why: str | None) -> bool:
     return bool(why) and why.startswith(RETRY)
 
 
+def on_top(start: str, d: Path, git: Callable) -> bool:
+    """B1196: a session that rewrote the merge (amended it, or reset and merged again) with a clean tree that
+    differs from the merge's: that tree becomes one commit on top of the merge `start`, checked out in `d`."""
+    if git('status', '--porcelain', '--untracked-files=no', cwd=d).stdout.strip():
+        return False
+    tree = git('rev-parse', 'HEAD^{tree}', cwd=d).stdout.strip()
+    if not tree or tree == git('rev-parse', f'{start}^{{tree}}', cwd=d).stdout.strip():
+        return False
+    msg = git('log', '-1', '--format=%B', 'HEAD', cwd=d).stdout.strip() or 'repair the merge'
+    new = git('commit-tree', tree, '-p', start, '-m', msg + '\n\n(B1196: the repair session rewrote the merge; '
+              'its tree is kept as a commit on top)', cwd=d).stdout.strip()
+    if not new:
+        return False
+    git('checkout', '-q', '-f', '--detach', new, cwd=d)
+    return True
+
+
 def repair(tid: str, branch: str, d: Path, gate_log: Path, *, repair_merge: Callable, git: Callable,
            log: Callable = lambda s: None, tries: int = REPAIR_TRIES,
            final: Callable = lambda why: False, hold: Callable = lambda: None) -> str | None:
@@ -35,6 +52,9 @@ def repair(tid: str, branch: str, d: Path, gate_log: Path, *, repair_merge: Call
     for n in range(1, tries + 1):
         hold()  # B1175: no repair session starts while the usage limits pause the run
         why = repair_merge(tid, branch, d)
+        if why and why.startswith(RETRY[1]) and on_top(start, d, git):
+            log(f'{tid}: repair {n} rewrote the merge; its fix is kept as a commit on top of the merge')
+            return None
         if not retryable(why) or final(why):  # an answer (MAIN: ...) is not a failed session
             return why
         if why == prev:  # C109: the same reason twice (not a clash, nothing to repair): a 3rd session says the same

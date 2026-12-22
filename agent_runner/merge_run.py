@@ -495,6 +495,7 @@ def queue_repair(q: QueueRun, tid: str, branch: str):
 
 
 REPAIR_DIR = threading.Lock()  # F790: one user of the repair worktree at a time
+STACK = 'conflicts with the stack'  # B1196: the gate's why when another queued task's merge clashed
 
 
 def _queue_repair(q: QueueRun, tid: str, branch: str) -> None:
@@ -541,6 +542,10 @@ def _repair_in(q: QueueRun, tid: str, branch: str) -> str:
         q.give_up(tid, MF.conflict_redo(tid, why + (f'; its fix session did not fix it: {fixwhy}' if fixwhy else '')))
         return ''
     out = q.out.pop(tid, '')
+    if STACK in out or STACK in q.why.get(tid, ''):  # B1196: it merges cleanly on main: its gate runs again
+        M.log(f'{tid}: it conflicted with the stack, not with {branch}; back in the queue', tid=tid)
+        q.requeue(tid)
+        return ''
     if out and (fix := red_queue.check(tid, branch, d, out)):  # F790: the shared branch fails it on its own
         return fix
     if not M.C.run['repair_merges'] or M.agent_held():

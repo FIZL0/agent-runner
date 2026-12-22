@@ -56,6 +56,22 @@ with tempfile.TemporaryDirectory() as t:
     why = MR.repair('T3', 'main', d, glog, repair_merge=lambda *a: (calls.append(1), MR.RETRY[0])[1], git=git)
     check(len(calls) == 2 and MR.retryable(why), 'C109: the same reason twice stops after the 2nd session')
 
+    # B1196: a session that amended its fix into the merge (B1141 parked so) keeps its fix, as a commit on top
+    git('checkout', '-q', '-f', '--detach', start, cwd=d)
+    calls.clear()
+
+    def amend(tid, branch, cwd):
+        calls.append(1)
+        (cwd / 'fix.txt').write_text('fixed\n')
+        git('add', 'fix.txt', cwd=cwd)
+        git('-c', 'user.email=a@b', '-c', 'user.name=a', 'commit', '-q', '--amend', '-m', 'merge+fix', cwd=cwd)
+        return 'the repair session rewrote the merge instead of committing on top; see log'
+    why = MR.repair('T5', 'main', d, glog, repair_merge=amend, git=git)
+    head = git('rev-parse', 'HEAD', cwd=d).stdout.strip()
+    check(why is None and len(calls) == 1, 'a rewritten merge with a fix in it is taken, no new session')
+    check(git('rev-parse', 'HEAD^', cwd=d).stdout.strip() == start, 'the fix is one commit on top of the merge')
+    check(git('show', f'{head}:fix.txt', cwd=d).stdout == 'fixed\n', 'and holds the session\'s fix')
+
     # B1175: no repair session starts while the usage limits pause the run; it waits for the reset
     calls.clear()
     paused = [True, True, False]
