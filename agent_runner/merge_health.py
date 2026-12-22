@@ -46,6 +46,7 @@ REPAIR = re.compile(r'handing it to a repair session|handing it back to the task
 EVICT = re.compile(r'out of the queue for a repair|not merged, parked as wip|did not land')
 STARTS = re.compile(rf'^slot \d+: ({TID}) \(')
 LIFE = re.compile(r'^run (started|stopped|crashed)')
+LIMIT_HOLD = re.compile(r'waits for the usage limits to reset')  # B1200: the merge queue is held by the limits
 
 
 def parse(text: str) -> list[tuple[float, str]]:
@@ -75,7 +76,14 @@ def stats(events: list[tuple[float, str]], now: float | None = None, window: flo
     gates: dict[str, float] = {}
     spans: list[tuple[float, float]] = []
     s = {'missed': [], 'flakes': [], 'repairs': 0, 'evictions': 0, 'life': '', 'life_at': 0.0, 'life_line': ''}
+    held = False  # B1200: the merge queue waits for the usage limits to reset: its entries are not stuck
     for t, msg in events:
+        if LIMIT_HOLD.search(msg):
+            held = True
+            continue
+        if held and (LIFE.match(msg) or LANDED.search(msg) or GATE_START.search(msg) or REPAIR.search(msg)
+                     or GONE.search(msg)):
+            held = False
         if m := LIFE.match(msg):
             s['life'], s['life_at'], s['life_line'] = m[1], t, msg
             if m[1] != 'started':
@@ -126,7 +134,7 @@ def stats(events: list[tuple[float, str]], now: float | None = None, window: flo
     s['gate_minutes'] = statistics.median([(b - a) / 60 for a, b in spans]) if spans else 0.0
     s['gate_worst'] = max([(b - a) / 60 for a, b in spans]) if spans else 0.0
     s['gates_at_once'] = _most_at_once(spans)
-    s['waiting'] = sorted((tid, now - t) for tid, t in finished.items() if now - t > HOUR and t >= since)
+    s['waiting'] = sorted((tid, now - t) for tid, t in finished.items() if now - t > HOUR and t >= since and not held)
     s['events'] = sum(1 for t, _ in events if t >= since)
     return s
 

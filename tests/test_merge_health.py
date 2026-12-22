@@ -100,6 +100,13 @@ def run() -> None:
     eq('wait: only the entry over an hour waits', [t for t, _ in s['waiting']], ['W1', 'W2'][:1 + (NOW - (T0 + dt.timedelta(minutes=500)).timestamp() > 3600)])
     check('wait: a look into the wait is recommended', any(x['task'] and x['task'][0] == 'R' for x in MH.findings('w', s)))
 
+    held = log((0, 'run started'), (10, 'L1: finished; in the merge queue (1 of 1)'),
+               (12, 'L1: the gate tests what changed since abc ([run] test_since)'),
+               (20, 'a merge-queue repair waits for the usage limits to reset'))
+    eq('B1200: an entry waiting on the usage limits is not waiting', MH.stats(MH.parse(held), NOW)['waiting'], [])
+    later = held + '\n' + log((400, 'L1: the repair session committed a fix'))
+    eq('B1200: once the queue moves again the wait counts', [t for t, _ in MH.stats(MH.parse(later), NOW)['waiting']], ['L1'])
+
     eq('every: 6h, 30m, 0', (TK.every('6h'), TK.every('30m'), TK.every('0'), TK.every(None)), (21600, 1800, 0, 21600))
 
     with tempfile.TemporaryDirectory() as d:
