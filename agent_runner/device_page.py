@@ -123,12 +123,14 @@ def _lab_rev(cmd: str) -> str:
 
 
 def lab_stale(d: Path) -> bool:
-    """B1189: a running page command that is the lab, started on another agent-lab commit than the checkout's now."""
+    """B1189: a running page command that is the lab, started on another agent-lab commit than the checkout's now.
+    B1198: one started before its commit was kept (no lab_rev) counts as old, and so does one whose command left
+    its group (strays) though the page reads as not running."""
     rec = _record(d)
-    if not rec.get('lab_rev') or state(d) != 'running':
-        return False
     now = _lab_rev(rec.get('cmd', ''))
-    return bool(now) and now != rec['lab_rev']
+    if not now or now == rec.get('lab_rev'):
+        return False
+    return state(d) == 'running' or bool(strays(d))
 
 
 def restart_stale_labs(pages: Path) -> int:
@@ -202,10 +204,47 @@ def _end(pid: int, left) -> None:
             time.sleep(0.05)
 
 
+def strays(d: Path) -> list[int]:
+    """B1198: processes an earlier start's command left outside its group (a lab that restarts itself in a session of
+    its own), found by that start's mark in their environment; the page reads as not running while they go on. Only
+    once its keeper wrote that the command ended, in this boot: else the pid and its start time say what is ours."""
+    rec = _record(d)
+    mark = rec.get('mark') or '' if 'end' in rec and rec.get('boot') == _boot() else ''
+    found = []
+    for p in Path('/proc').iterdir() if mark and not plat.WINDOWS else ():
+        with contextlib.suppress(OSError, ValueError):
+            if p.name.isdigit() and int(p.name) != os.getpid() \
+                    and f'{MARK}={mark}'.encode() in (p / 'environ').read_bytes().split(b'\0'):
+                found.append(int(p.name))
+    return found
+
+
+def _end_strays(d: Path) -> None:
+    pids = strays(d)
+    for sig, wait in ((signal.SIGTERM, TERM), (signal.SIGKILL, 2)):
+        if not (pids := [p for p in pids if plat.alive(p)]):
+            return
+        for p in pids:
+            with contextlib.suppress(OSError):
+                if plat.WINDOWS:
+                    plat.terminate(p)
+                else:
+                    os.kill(p, sig)
+        end = time.monotonic() + wait
+        while any(plat.alive(p) for p in pids) and time.monotonic() < end:
+            time.sleep(0.05)
+
+
 def stop(d: Path) -> bool:
-    """Stop the command; False when it is still running."""
+    """Stop the command; False when it is still running. B1198: what it left outside its group is ended too."""
     if not d.is_dir():
         return True
+    _stop_kept(d)
+    _end_strays(d)
+    return state(d) != 'running'
+
+
+def _stop_kept(d: Path) -> None:
     if _held(d):
         (d / 'stop').touch()
         end = time.monotonic() + TERM + 4
@@ -215,7 +254,6 @@ def stop(d: Path) -> bool:
         _end(pid, lambda: _group(pid))
         if not _group(pid):
             _write(d, {**rec, 'end': 0, 'stopped': True})
-    return state(d) != 'running'
 
 
 # --- the keeper ------------------------------------------------------------------------------------------------------

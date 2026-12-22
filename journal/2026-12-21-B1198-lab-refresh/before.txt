@@ -1,0 +1,17 @@
+  ok   the stray child runs on
+  ok   the page reads as not running
+  FAIL the page finds the stray child by its mark
+         
+  FAIL B1198: device stop ends the stray child its start command left
+         
+  FAIL B1198: the tick upgrades agent-lab with no lab running here
+         got []
+         want ['upgrade']
+  ok   the real ~/.claude.json gained no trust entry from this suite
+  ok   B874: no test committed to the real checkout
+  ok   C26: nothing called tmux
+
+3 FAILED:
+  - the page finds the stray child by its mark
+  - B1198: device stop ends the stray child its start command left
+  - B1198: the tick upgrades agent-lab with no lab running here

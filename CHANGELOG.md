@@ -9,6 +9,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: a DECIDE whose recommended answer only closes or re-queues work takes it after 3 days unanswered, undoable with plan undo-taken (F834)
 - Fixed: merge repair requeues a stack-only conflict and keeps a rewritten merge's fix on top (B1196)
 - Changed: B1180's merge-queue upstream fix checked on a real run on iFizBox: main stays pushed (T166)
+- Fixed: the built-in Lab reinstalls and restarts on new agent-lab commits, and device stop ends a Lab tool started in an earlier run (B1198)
 - Changed: merge health code and its test split into smaller files (C110)
 ## 0.136.0 (2026-12-21)
 
@@ -20,6 +21,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: a task whose fix is already on main closes as covered instead of asking under Needs you (B1195)
 - Fixed: the projects overview no longer shows the lab's example projects after visiting the lab (B1197)
 - Added: Runner Home has the Needs-you review look over every project's waiting items, old ones too: needless ones go back to an agent, jargon is reworded, each with its reason in the run log (F830b)
+- Fixed: the built-in Lab reinstalls on a new agent-lab commit even with no lab open, and device stop ends a tool's leftover processes (B1198)
 - Added: spare limit paces several (spare) tasks open at once per login (up to 4), scaled to unused weekly usage per hour before the reset, each on an idle slot (F829b)
 - Added: a real-process test that the stall check leaves an I/O-bound tool alone (T116)
 - Added: Needs-you reviewer core: a cheap model reviews each new item once (close needless, rewrite jargon, one recommended option), verdicts logged (F830a)
