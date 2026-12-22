@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: openmx flaky finding noted in merge health (R65)
 - Changed: B1201's model-unavailable retry checked against a live session's error (T191)
 - Fixed: Runner Home's Needs-you review failed on every item (no runner config); it now runs (T190)
 - Fixed: an approved concept's build no longer asks again which option to build (F834a)
