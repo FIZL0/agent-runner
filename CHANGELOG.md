@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: merge health findings: repair sessions without FLAKE line retry 4 times (B1204 filed) (R63)
 - Added: a DECIDE whose recommended answer only closes or re-queues work takes it after 3 days unanswered, undoable with plan undo-taken (F834)
 - Changed: merge health code and its test split into smaller files (C110)
 ## 0.136.0 (2026-12-21)
