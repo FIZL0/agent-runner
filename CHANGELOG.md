@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: T189 live check of the Needs-you review sweep recorded as not yet possible (T189)
 ## 0.137.0 (2026-12-22)
 
 - Changed: a skipped check that cannot run unattended (an hour-long wait) goes on the by-hand list, not Needs you (F834b)
