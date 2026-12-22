@@ -355,6 +355,8 @@ def lab_tick() -> None:
     def look() -> None:
         try:
             from agent_runner import device_page, devices, web_lab
+            if shutil.which('agent-lab') and web_lab.upgrade():  # B1198: even when no lab runs in this process
+                log('agent-lab changed: reinstalled it from its checkout')
             n = web_lab.refresh() + device_page.restart_stale_labs(devices.state_dir() / 'pages')
             if n:
                 log(f'agent-lab changed: restarted {n} lab(s) on its new code')

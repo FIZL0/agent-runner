@@ -893,7 +893,7 @@ def page_stop(name: str, source: str = '', c=None) -> dict:
     from agent_runner import device_page
     with _locked():
         dev = _page_command(name, source, c, 'page_id')
-        was = device_page.state(_page_dir(dev)) == 'running'
+        was = device_page.state(_page_dir(dev)) == 'running' or bool(device_page.strays(_page_dir(dev)))
         if not device_page.stop(_page_dir(dev)):
             raise Refused(f'{name} did not stop; try again')
     return {'ok': True, 'out': f'{name} is stopped' if was else f'{name} is not running', **page_state(dev)}
