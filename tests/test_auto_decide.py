@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""F834: a 3-day-old DECIDE whose recommended answer only closes or re-queues work takes it, and can be undone.
+
+    python3 tests/test_auto_decide.py        (a temp repo, a second)
+"""
+from __future__ import annotations
+
+import sys
+import tempfile
+from pathlib import Path
+
+from _check import check, eq, git, has, report
+
+from agent_runner import plan as P, state as state_m  # noqa: E402
+from agent_runner import auto_decide as AD  # noqa: E402
+
+PLAN = '''# TODO
+
+### Next
+
+- [~] **T1** old BLOCKED: DECIDE: Rework how ticks work? [Yes, plan it as its own task / No, drop the idea (recommended)] (asked 2020-01-01 10:00)
+- [~] **T2** new BLOCKED: DECIDE: Drop the old page? [Yes / No, keep it (recommended)] (asked 2999-01-01 10:00)
+- [~] **T3** builds BLOCKED: DECIDE: Which look? [Build the full one (recommended) / Small] (asked 2020-01-01 10:00)
+- [~] **T4** none BLOCKED: DECIDE: Which colour? [Red / Blue] (asked 2020-01-01 10:00)
+'''
+
+
+def make_repo(tmp: Path) -> Path:
+    repo = tmp / 'proj'
+    (repo / 'plan').mkdir(parents=True)
+    git(repo, 'init', '-q', '-b', 'main')
+    (repo / 'plan/TODO.md').write_text(PLAN, encoding='utf-8')
+    (repo / 'plan/DONE.md').write_text('# DONE\n', encoding='utf-8')
+    (repo / 'runner.toml').write_text('[run]\ntest = "true"\nremote = false\n', encoding='utf-8')
+    (repo / '.gitignore').write_text('.runner/\n', encoding='utf-8')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '-qm', 'start')
+    return repo
+
+
+def boxes(todo) -> dict[str, str]:
+    return {t: b for _, b, t, _, _ in P.iter_tasks(P.lines(todo))}
+
+
+def test_words():
+    print('only an answer that closes or re-queues is taken')
+    check(AD.only_closes('No, drop the idea (recommended)'), 'drop')
+    check(AD.only_closes('Not now, try again later'), 're-queue')
+    check(not AD.only_closes('Build the full one'), 'build waits')
+    check(not AD.only_closes('Yes, plan it as its own task'), 'new work waits')
+
+
+def test_round(repo: Path):
+    print('a 3-day-old recommended DECIDE is taken with an undoable note; undo asks it again, once')
+    todo = repo / 'plan/TODO.md'
+    eq(AD.round_(todo), ['T1'], 'only the old safe one')
+    b = boxes(todo)
+    eq((b['T1'], b['T2'], b['T3'], b['T4']), (' ', '~', '~', '~'), 'T1 open, the rest still ask')
+    text = todo.read_text(encoding='utf-8')
+    has(text, 'No, drop the idea', 'the answer is noted')
+    has(text, 'undo-taken T1', 'the note says how to undo')
+    has(AD.undo('T1', todo), 'asks again', 'undo')
+    eq(boxes(todo)['T1'], '~', 'asked again')
+    check('T1' in {a[1] for a in P.asks(todo)}, 'back under Needs you')
+    has(todo.read_text(encoding='utf-8'), '(asked 2020-01-01 10:00)', 'with its first date')
+    eq(AD.round_(todo), [], 'an undone one is never taken again')
+
+
+def main() -> int:
+    tmp = Path(tempfile.mkdtemp())
+    repo = make_repo(tmp)
+    state_m.init(repo)
+    return report([test_words, lambda: test_round(repo)])
+
+
+if __name__ == '__main__':
+    sys.exit(main())
