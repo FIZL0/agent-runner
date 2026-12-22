@@ -152,7 +152,7 @@ def test_shown(tmp: Path) -> None:
     eq(snap['pr_limit'], '', 'under the limit')
     check(f'#3 F1: CI red · {url}3' in snap['status'], 'a status line each, which the terminal UI lists', snap['status'])
     need = next(n for n in snap['needs'] if n['id'] == 'pr-3')
-    eq((need['label'], need['url'], need['title'], need['acts'], need['answers']), ('PR', url + '3', 'one', [], []),
+    eq((need['label'], need['url'], need['title'], need['acts'], need['answers']), ('PR', url + '3', 'One', [], []),
        'Needs you: its link, and nothing to answer')
     eq((need['detail']['said'], need['detail']['summary'], need['age']), ('Review this', 'Pull request #3: CI red', 'now'), 'its card')
     eq((U.need_label('pr-3'), U.need_label('pr-9')), ('PR', ''), 'its label while it is open')

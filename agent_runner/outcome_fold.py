@@ -121,3 +121,65 @@ def fold_same_cause(needs: list[dict], devices: dict[str, str] | None = None) ->
             lead['detail'] = {**lead['detail'], 'notes': [*(lead['detail'].get('notes') or []),
                               f"Also waits on {devices[d]}; those clear by themselves once it is back."]}
     return [n for n in out if id(n) not in drop] if drop else out
+
+
+# --- B1202: a Next try task and the outcome card it came from are one item; titles in plain words ------------------
+
+_ID = r'[A-Z]{1,2}\d+[a-z]?'
+
+
+def plain_title(t: str) -> str:
+    """A Needs you title as the plain thing: nested 'Next try at ... (ID): ' heads, 'Run the check X skipped'
+    wrappers, a leading task id and bracketed ids or commit hashes dropped; '' stays ''."""
+    s = ' '.join(str(t or '').split())
+    s = re.sub(rf'^{_ID}\b[:\s]+', '', s)
+    if re.match(r'Next try at\b', s, re.I):
+        s = re.sub(r'\bNext try at\s+', '', s, flags=re.I)
+        s = re.split(rf'\s*\({_ID}\)', s, maxsplit=1)[0]
+    for _ in range(5):
+        m = re.match(r'^Run the checks?\s+(.*?)\s+skipped\b(.*)$', s, re.I)
+        if not m:
+            break
+        s = (m.group(1) + m.group(2)).strip()
+    s = re.sub(r'\s+skipped$', '', s)
+    s = re.sub(r'\b[0-9a-f]{7,40}\b', '', s)
+    s = re.sub(rf'\s*\((?:{_ID}(?:,\s*{_ID})*)?\)', '', s)
+    s = re.sub(r'^[\s:;,-]+|[\s:;,-]+$', '', ' '.join(s.split()))
+    return s[:1].upper() + s[1:]
+
+
+def next_try_of(n: dict) -> list[str]:
+    """The task ids a Next try item came from ('Next try at <title> (<ID>): ...', nested ones too), or []."""
+    for k in ('title', 'what', 'ask'):
+        t = str(n.get(k) or '')
+        if re.search(r'Next try at\b', t):
+            return re.findall(rf'\(({_ID})\)', t)
+    return []
+
+
+_fold_by_device = fold_same_cause
+
+
+def fold_same_cause(needs: list[dict], devices: dict[str, str] | None = None) -> list[dict]:  # noqa: F811
+    """The device fold, then an outcome card (outcome-<ID>) folds into the Next try task queued from <ID>: the task
+    leads, its answer closes the outcome card too. Every title is then made plain (`plain_title`)."""
+    out = _fold_by_device(needs, devices)
+    by_id = {str(n.get('id')): n for n in out}
+    drop: set[int] = set()
+    for n in out:
+        o, src = next(((by_id[f'outcome-{i}'], i) for i in next_try_of(n) if f'outcome-{i}' in by_id), (None, ''))
+        if o is None or o is n or id(n) in drop or id(o) in drop:
+            continue
+        n.setdefault('folded', []).append({'id': o['id'], 'title': plain_title(o.get('title', ''))})
+        n['folded'].extend(o.get('folded') or [])
+        folded.setdefault(n['id'], []).append(o['id'])
+        folded[n['id']].extend(folded.pop(o['id'], []))
+        if isinstance(n.get('detail'), dict):
+            n['detail'] = {**n['detail'], 'notes': [*(n['detail'].get('notes') or []),
+                           f'Also closes the outcome of {src}, which asked for the same thing.']}
+        drop.add(id(o))
+    out = [n for n in out if id(n) not in drop]
+    for n in out:
+        if n.get('title'):
+            n['title'] = plain_title(n['title']) or n['title']
+    return out

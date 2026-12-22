@@ -55,5 +55,22 @@ def test_device_fold():
     eq([n['id'] for n in outcome_fold.fold_same_cause(keep, DEVS)], ['tool-mac', 'C1', 'D1', 'L1'], 'edges stay apart')
 
 
+def test_next_try_fold():
+    """B1202: iFizBox's B698 (a Next try of B695) and outcome-B695 ask the same check: one item, a short title."""
+    outcome_fold.folded.clear()
+    o = {'id': 'outcome-B695', 'label': 'OUTCOME', 'what': 'Ended with a check skipped',
+         'title': 'Check: Add Tweaks Chromium check'}
+    t = {'id': 'B698', 'label': 'CONFIRM', 'what': 'CONFIRM: run the Add Tweaks Chromium check',
+         'title': 'Next try at Next try at Run the check Add Tweaks Chromium check skipped (B690) skipped (B695): '
+                  'run it on Chromium. Check: Add Tweaks Chromium check'}
+    out = outcome_fold.fold_same_cause([o, t], DEVS)
+    eq([n['id'] for n in out], ['B698'], 'shows once')
+    eq(out[0]['title'], 'Add Tweaks Chromium check', 'short plain title')
+    eq(outcome_fold.folded, {'B698': ['outcome-B695']}, 'its answer closes the outcome card too')
+    eq(outcome_fold.plain_title('B695 Fix: tweaks list in Chromium (3fa9c21)'), 'Fix: tweaks list in Chromium',
+       'commit-style title loses id and hash')
+    eq(outcome_fold.plain_title('Next try at Run the check T167 boots skipped (T169): idea'), 'T167 boots', 'nested')
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_fold, test_device_fold]))
+    sys.exit(report([test_fold, test_device_fold, test_next_try_fold]))
