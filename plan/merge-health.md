@@ -68,3 +68,5 @@ Update (R86): Clay (omarchy-desktop) 4 repairs, 2 evictions in a day. Same count
 Update (R87): iFizBox (omarchy-desktop) 15 repairs, 5 evictions in a day. Identical counts to R74, whose ssh read found the cause (F600b gated before its `after` task F600a reached main; the rest were one project-side repair each). The runner fix was filed then. This worktree has no new iFizBox repair output. Nothing new filed.
 
 Update (R88): lumen (omarchy-desktop) slow merges, median 1 min, worst 8 h 4 min with one gate at a time. Same as R60/R69/R70/R75/R83: the worst case is the wait on a person's answer plus the old CHANGELOG conflict path (fixed by B1148); a 1 min median is healthy. No new cause found, nothing filed.
+
+Update (R89): partyboard (omarchy-desktop) 2 flaky test runs in a day. This worktree holds no partyboard failing output. The only known flake in partyboard is the lobby_c.rs timing race (R72). Nothing new to file; the check reopens if it recurs.
