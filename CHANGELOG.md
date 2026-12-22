@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.137.0 (2026-12-22)
+
 - Changed: a skipped check that cannot run unattended (an hour-long wait) goes on the by-hand list, not Needs you (F834b)
 - Changed: a merge repair that gives the same reason twice stops and parks with it (C109)
 - Added: screenshots of the three-way Use spare limit choice in Settings (T181)
