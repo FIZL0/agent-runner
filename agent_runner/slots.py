@@ -18,7 +18,7 @@ import urllib.parse
 import uuid
 from pathlib import Path
 
-from agent_runner import audit, build_clean, inbox_lock, slot_prep, join, no_push, plan as P, plan_concepts, plan_guard, plat, pr, slot_oom, pr_feedback, sched, session_theme, shared_tools, stack, stranded, task_size
+from agent_runner import audit, build_clean, inbox_lock, slot_prep, join, no_push, plan as P, plan_concepts, plan_guard, plat, model_check, pr, slot_oom, pr_feedback, sched, session_theme, shared_tools, stack, stranded, task_size
 from agent_runner.attach import UnloggedFile, Viewers, pty_resize, pty_write
 pipe_send = lambda *a: __import__('agent_runner.conpty', fromlist=['x']).pipe_send(*a)  # C68: ConPTY loads on Windows only
 from agent_runner.config import finished_mark, pinned_login, runner_cmd, shown_cmd
@@ -827,14 +827,7 @@ def task_model(tid: str, model: str, branch: str, ls: list[str] | None = None, k
 def start(n: int, task, branch: str, model: str, idle: int, slots: int, held: frozenset = frozenset(), mates=()):
     """Start `task` in slot n. `held` (F142): the providers past a usage cap, not to start it on; `mates` (F531)."""
     from agent_runner.fallback import note_model, session_env, start_model
-    tid = task[0]
-    from agent_runner import model_check  # B1141: a bad model: blocks under Needs you, never a resume loop
-    try:
-        if model_check.stop_bad(tid, P.lines(C.todo), todo=C.todo):
-            log(f'slot {n}: {tid} not started: its model: field is no model name; blocked')
-            return None
-    except (OSError, SystemExit):
-        pass
+    if model_check.refuse(n, tid := task[0], C.todo, P.lines, log): return None  # B1141: a bad model: blocks, no resume loop
     model = start_model(task_model(tid, model, branch), held)  # F106g: a capped provider's task starts on the chain
     finished_mark(n, C).unlink(missing_ok=True)  # the last task's `done`, not this one's
     C.notes(f'{tid}.budget').unlink(missing_ok=True)  # F103: an earlier attempt's budget stop, not this one's

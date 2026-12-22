@@ -32,3 +32,14 @@ def stop_bad(tid: str, ls: list[str], todo=None) -> bool:
         from agent_runner import plan as P
         P.block(tid, why, todo=todo, after=[])
     return bool(why)
+
+
+def refuse(n: int, tid: str, todo, lines, log) -> bool:
+    """slots.start's guard: True (logged) when `tid` was blocked for its model and must not start."""
+    try:
+        if stop_bad(tid, lines(todo), todo=todo):
+            log(f'slot {n}: {tid} not started: its model: field is no model name; blocked')
+            return True
+    except (OSError, SystemExit):
+        pass
+    return False
