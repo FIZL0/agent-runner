@@ -56,3 +56,5 @@ Update (R80): openmx (omarchy-corsairai) 6 repairs, 3 evictions in a day. Same c
 Update (R81): openmx-mods (omarchy-corsairai) 7 repairs, 7 evictions in a day. Same counts as R67; this worktree has no openmx-mods repair output, and R64/R67 traced them to project-side causes (check.sh data-link, overlapping appended lines) and the CHANGELOG conflict (fixed, B1148). Nothing filed; the check reopens if it recurs.
 
 Update (R82): Clay (ryha) 4 repairs, 2 evictions in a day. Same counts as R68/R73, which traced them to project-side causes (binary audio conflicts, a stale sheet test, csharpier format) and the CHANGELOG conflict (fixed, B1148). This worktree holds no Clay repair output. Nothing filed; the check reopens if it recurs.
+
+Update (R83): lumen (ryha) slow merges, median 1 min, worst 8 h with one gate at a time. Same as R60/R69/R70/R75: the worst case is the wait on a person's answer plus the old CHANGELOG conflict path (fixed by B1148); a 1 min median is healthy. No new cause found, nothing filed.
