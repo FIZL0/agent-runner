@@ -121,13 +121,16 @@ def waybar_line(lk: dict) -> str:
 # ---- the icon ------------------------------------------------------------------------------------------------
 
 def pixmap(size: int, tint: tuple[int, int, int]) -> bytes:
-    """A placeholder icon until the app has one: a ring with a dot, in `tint`, as ARGB32 in network byte order."""
+    """F835: the app's loop icon (docs/img/icon/loop.svg): an open ring with a dot, in `tint`, as ARGB32 in network
+    byte order. The ring's gap runs from 215 to 290 degrees (clockwise from the right), as in the SVG."""
+    import math
     out = bytearray()
-    c, r_out, r_in, r_dot = (size - 1) / 2, size * 0.46, size * 0.34, size * 0.2
+    c, r_out, r_in, r_dot = (size - 1) / 2, size * 13 / 32, size * 9 / 32, size * 4 / 32
     for y in range(size):
         for x in range(size):
             d = ((x - c) ** 2 + (y - c) ** 2) ** 0.5
-            on = d <= r_dot or r_in <= d <= r_out
+            ang = math.degrees(math.atan2(y - c, x - c)) % 360
+            on = d <= r_dot or (r_in <= d <= r_out and not 215 <= ang <= 290)
             edge = min(abs(d - r_dot), abs(d - r_in), abs(d - r_out))
             a = 255 if on and edge > 0.5 else 150 if on or edge < 0.5 else 0
             out += bytes((a, *tint)) if a else b'\0\0\0\0'
