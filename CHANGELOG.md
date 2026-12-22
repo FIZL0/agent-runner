@@ -16,6 +16,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: a task whose fix is already on main closes as covered instead of asking under Needs you (B1195)
 - Fixed: the projects overview no longer shows the lab's example projects after visiting the lab (B1197)
 - Added: Runner Home has the Needs-you review look over every project's waiting items, old ones too: needless ones go back to an agent, jargon is reworded, each with its reason in the run log (F830b)
+- Fixed: the built-in Lab reinstalls on a new agent-lab commit even with no lab open, and device stop ends a tool's leftover processes (B1198)
 - Added: spare limit paces several (spare) tasks open at once per login (up to 4), scaled to unused weekly usage per hour before the reset, each on an idle slot (F829b)
 - Added: a real-process test that the stall check leaves an I/O-bound tool alone (T116)
 - Added: Needs-you reviewer core: a cheap model reviews each new item once (close needless, rewrite jargon, one recommended option), verdicts logged (F830a)
