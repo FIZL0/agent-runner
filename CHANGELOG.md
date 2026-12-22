@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: a merge repair that gives the same reason twice stops and parks with it (C109)
 - Fixed: the merge queue holds a task whose --after task is not on main yet, not only one whose box is unticked (B1199)
 - Added: a DECIDE whose recommended answer only closes or re-queues work takes it after 3 days unanswered, undoable with plan undo-taken (F834)
 - Changed: merge health code and its test split into smaller files (C110)

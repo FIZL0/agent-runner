@@ -31,12 +31,16 @@ def repair(tid: str, branch: str, d: Path, gate_log: Path, *, repair_merge: Call
         out = gate_log.read_text(encoding='utf-8')
     except OSError:
         out = ''
-    why = None
+    why = prev = None
     for n in range(1, tries + 1):
         hold()  # B1175: no repair session starts while the usage limits pause the run
         why = repair_merge(tid, branch, d)
         if not retryable(why) or final(why):  # an answer (MAIN: ...) is not a failed session
             return why
+        if why == prev:  # C109: the same reason twice (not a clash, nothing to repair): a 3rd session says the same
+            log(f'{tid}: repair {n} gave the same reason as the one before; parked with it')
+            return why
+        prev = why
         log(f'{tid}: repair {n} of {tries} did not fix it ({why[:160]}); another repair session starts on the merge')
         git('checkout', '-q', '-f', '--detach', start, cwd=d)  # the repair worktree only: back to the merge
         gate_log.write_text(out + f'\n\nThe last repair session did not fix it: {why}\n'
