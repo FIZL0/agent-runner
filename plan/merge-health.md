@@ -84,3 +84,5 @@ Update (R94): openmx-mods (omarchy-corsairai) 7 repairs, 7 evictions in a day. S
 Update (R95): Clay (ryha) 4 repairs, 2 evictions in a day. Same counts as R68/R73/R82/R86, traced to project-side causes (binary audio conflicts, a stale sheet test, csharpier format) and the CHANGELOG conflict (fixed, B1148). This worktree holds no Clay repair output. Nothing new filed; the check reopens if it recurs.
 
 Update (R96): lumen (ryha) slow merges, median 1 min, worst 8 h 4 min with one gate at a time. Same as R60/R69/R70/R75/R83/R88: the worst case is the T102 wait on a person's answer plus the old CHANGELOG conflict path (fixed by B1148). Nothing new to file; the check reopens if it recurs.
+
+Update (R97): partyboard (ryha) 2 flaky test runs in a day. This worktree holds no partyboard failing output. The only known flake in partyboard is the lobby_c.rs timing race (R72), which the task's session repaired. Nothing new to file; the check reopens if it recurs.
