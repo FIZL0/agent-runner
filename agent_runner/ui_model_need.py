@@ -630,3 +630,18 @@ def review_approve(pid: str = '', keys=None) -> dict:
 
 
 ACTIONS['review_approve'] = review_approve
+
+
+# --- F832: asks waiting on the same device or host (their --recheck host:/tool:) are one card -----------------------
+
+_needs_rows_devicewise = needs_rows
+
+
+def needs_rows(waiting, now: dt.datetime) -> tuple[list[dict], list[dict]]:  # noqa: F811
+    from agent_runner import need_device_fold, outcome_fold, until
+    needs, concepts = _needs_rows_devicewise(waiting, now)
+    try:
+        needs = need_device_fold.fold_by_device(needs, label=until.label, folded=outcome_fold.folded)
+    except Exception:  # noqa: BLE001 - no project notes: unfolded
+        pass
+    return needs, concepts
