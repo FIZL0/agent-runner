@@ -161,4 +161,21 @@ def busy_remote():
     eq('remote busy: the command ran cleanly', seen, ['-'])
 
 
-sys.exit(report([old_ask, looks, cleared, busy_remote]))
+def old_ask_every_run():
+    """B1203: each project's run drops its own old merge-health ask, even when another run did the check (the
+    stamp is shared, so this run's check is not due): iFizBox kept an ask about lumen in its Needs you."""
+    import threading
+    dropped = threading.Event()
+    saved = TK.drop_old_item, TK.due, TK.AT[0]
+    TK.drop_old_item = lambda log=print, root=None: dropped.set() or 'R144'
+    TK.due = lambda *a: False
+    TK.AT[0] = 0.0
+    TK.OLD_DROPPED[0] = False
+    try:
+        TK.tick(lambda s: None)
+        check('old ask: a run whose check is not due still drops its own old ask', dropped.wait(5))
+    finally:
+        TK.drop_old_item, TK.due, TK.AT[0] = saved
+
+
+sys.exit(report([old_ask, looks, cleared, busy_remote, old_ask_every_run]))

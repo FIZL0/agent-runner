@@ -10,6 +10,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: merge repair requeues a stack-only conflict and keeps a rewritten merge's fix on top (B1196)
 - Changed: B1180's merge-queue upstream fix checked on a real run on iFizBox: main stays pushed (T166)
 - Fixed: the built-in Lab reinstalls and restarts on new agent-lab commits, and device stop ends a Lab tool started in an earlier run (B1198)
+- Fixed: a project's Needs you no longer keeps the old merge-health question about another project (each run drops its own) (B1203)
 - Changed: merge health code and its test split into smaller files (C110)
 ## 0.136.0 (2026-12-21)
 

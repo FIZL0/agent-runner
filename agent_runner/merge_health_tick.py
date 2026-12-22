@@ -74,6 +74,7 @@ def run_check(stamp: Path, log: Callable[[str], None] = print, logs: dict[str, s
 
 
 AT = [0.0]
+OLD_DROPPED = [False]  # B1203: once per run process
 
 
 def tick(log: Callable[[str], None] = print) -> None:
@@ -81,6 +82,10 @@ def tick(log: Callable[[str], None] = print) -> None:
     if time.time() - AT[0] < 60:
         return
     AT[0] = time.time()
+    import threading
+    if not OLD_DROPPED[0]:  # B1203: the stamp is shared, so the check may never run here: drop this plan's old ask
+        OLD_DROPPED[0] = True
+        threading.Thread(target=drop_old_item, args=(log,), daemon=True).start()
     try:
         from agent_runner.home import config_dir
         from agent_runner.state import C
