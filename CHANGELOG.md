@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note for partyboard repairs (R62)
 ## 0.137.0 (2026-12-22)
 
 - Changed: a skipped check that cannot run unattended (an hour-long wait) goes on the by-hand list, not Needs you (F834b)
