@@ -62,3 +62,5 @@ Update (R83): lumen (ryha) slow merges, median 1 min, worst 8 h with one gate at
 Update (R84): partyboard (ryha) 2 flaky test runs in a day. This worktree holds no partyboard failing output. The only known flake in partyboard is the lobby_c.rs timing race (R72). Nothing new to file; the check reopens if it recurs.
 
 Update (R85): partyboard (ryha) 10 repairs, 6 evictions in a day. Identical counts to R72/R77, whose ssh read found the cause (submodule checkout in gate/repair worktrees, plus the lobby_c.rs timing race); the runner fix was filed then. This worktree has no new partyboard repair output. Nothing new filed.
+
+Update (R86): Clay (omarchy-desktop) 4 repairs, 2 evictions in a day. Same counts as R68/R73/R82, traced to project-side causes (binary audio conflicts, a stale sheet test, csharpier format) and the CHANGELOG conflict (fixed, B1148). This worktree holds no Clay repair output. Nothing new filed.
