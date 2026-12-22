@@ -14,17 +14,14 @@ TAKE_AFTER = 3 * 24 * 3600
 FILE = 'taken-decides.json'
 # words of an answer that only closes (drop, skip, shelve, no change) or re-queues (retry, later) the work
 SAFE = re.compile(r'\b(no|not now|drop|close|skip|shelve|leave|keep|later|re-?queue|retry|try again|as is|'
-                  r'no change|nothing|ignore|wait)\b', re.I)
-RISKY = re.compile(r'\b(build|ship|release|publish|push|delete|remove|merge|deploy|rewrite|rework|plan it|add)\b', re.I)
+                  r'no change|nothing|ignore)\b', re.I)
+RISKY = re.compile(r'\b(build|ship|release|publish|push|delete|remove|merge|deploy|rewrite|rework|plan it|add|implement|create|make|write|start|fix|change|but|then|instead)\b', re.I)
 
 
 def only_closes(option: str) -> bool:
     """True when answer `option` only closes or re-queues work."""
     o = re.sub(r'\(recommended\)', '', option, flags=re.I)
-    if not SAFE.search(o):
-        return False
-    head = o.split(',')[0]  # 'No, drop the idea': its first words say what happens
-    return not RISKY.search(o) or bool(re.match(r'\s*(no|not now|drop|skip|keep|leave)\b', head, re.I))
+    return bool(SAFE.search(o)) and not RISKY.search(o)
 
 
 def _file(todo) -> Path:

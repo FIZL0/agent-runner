@@ -48,6 +48,8 @@ def test_words():
     check(AD.only_closes('Not now, try again later'), 're-queue')
     check(not AD.only_closes('Build the full one'), 'build waits')
     check(not AD.only_closes('Yes, plan it as its own task'), 'new work waits')
+    check(not AD.only_closes('Keep it, but delete the old page'), 'a delete after a keep waits')
+    check(not AD.only_closes('No, rewrite it instead'), 'a rewrite waits')
 
 
 def test_round(repo: Path):
