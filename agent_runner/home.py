@@ -656,6 +656,36 @@ def push_run_died(line: str, root: Path) -> None:
         print(f'Runner Home: could not push "{line[:80]}": {e!r}', flush=True)
 
 
+SWEEP_EVERY = 600.0  # s between two Needs-you reviews of every project (F830b)
+
+
+class NeedSweep:
+    """F830b: the Needs-you review (`need_review_sweep.sweep`) on every project Home lists, every SWEEP_EVERY. Each
+    item is reviewed once, so a sweep after the first costs a model call only for new items."""
+
+    def __init__(self, roots=None, sweep=None, log=print):
+        self.roots = roots or (lambda: list(projects(load_registry())))
+        self.sweep = sweep or (lambda root: __import__('agent_runner.need_review_sweep',
+                                                       fromlist=['sweep']).sweep(Path(root)))
+        self.log = log
+
+    def look(self) -> int:
+        done = 0
+        for root in self.roots():
+            try:
+                for line in self.sweep(root) or []:
+                    self.log(f'Runner Home: {Path(root).name}: {line}')
+                done += 1
+            except (Exception, SystemExit) as e:  # noqa: BLE001 - one project's failure never stops the others
+                self.log(f'Runner Home: Needs-you review of {root}: {e}')
+        return done
+
+    def loop(self, every: float = SWEEP_EVERY) -> None:
+        while True:
+            self.look()
+            time.sleep(every)
+
+
 def note_run_log(root: Path, msg: str) -> None:
     try:
         from agent_runner.config import Config
@@ -1901,6 +1931,8 @@ def serve(port: int | None = None) -> int:
                      args=(reg, projects(reg), cmds.run_info, lambda root, name: run_action(root, name)),
                      kwargs={'log': lambda s: print(s, flush=True)}).start()
     threading.Thread(target=RunWatch(log=lambda s: print(s, flush=True)).loop, name='home-run-watch',  # B1161b
+                     daemon=True).start()
+    threading.Thread(target=NeedSweep(log=lambda s: print(s, flush=True)).loop, name='home-need-sweep',  # F830b
                      daemon=True).start()
     try:
         srv.serve_forever()
