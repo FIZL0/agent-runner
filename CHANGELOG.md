@@ -10,6 +10,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: T184 re-ran the stall check tests; the full-length real run is left out (T184)
 - Fixed: a task whose fix is already on main closes as covered instead of asking under Needs you (B1195)
 - Fixed: the projects overview no longer shows the lab's example projects after visiting the lab (B1197)
+- Added: Runner Home has the Needs-you review look over every project's waiting items, old ones too: needless ones go back to an agent, jargon is reworded, each with its reason in the run log (F830b)
 - Added: spare limit paces several (spare) tasks open at once per login (up to 4), scaled to unused weekly usage per hour before the reset, each on an idle slot (F829b)
 - Added: a real-process test that the stall check leaves an I/O-bound tool alone (T116)
 - Added: Needs-you reviewer core: a cheap model reviews each new item once (close needless, rewrite jargon, one recommended option), verdicts logged (F830a)
