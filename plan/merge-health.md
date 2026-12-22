@@ -74,3 +74,5 @@ Update (R89): partyboard (omarchy-desktop) 2 flaky test runs in a day. This work
 Update (R90): partyboard (omarchy-desktop) 10 repairs, 6 evictions in a day. Identical counts to R72/R77/R85, whose ssh read found the cause (submodule checkout in gate/repair worktrees, plus the lobby_c.rs timing race); the runner fix was filed then. This worktree holds no new partyboard repair output. Nothing new filed.
 
 Update (R91): agent-runner (omarchy-corsairai) 107 repairs, 33 evictions in a day. Same as R78: the counts come from stack-test fixture output and the old CHANGELOG conflicts (fixed by B1148), plus the R74 "repair committed nothing" case. No new cause found, nothing filed.
+
+Update (R92): openmx (omarchy-corsairai) 2 flaky test runs in a day. Same as R65/R79: the run log holds only "queued a look" notes for openmx, no failing test output. Nothing filed; the check reopens if it recurs.
