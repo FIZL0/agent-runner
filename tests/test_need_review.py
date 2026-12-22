@@ -61,8 +61,12 @@ def test_bad_answer_kept():
     log = TMP / 'd.jsonl'
     out = review_item({'id': 'X4', 'question': 'q?'}, lambda p: 'not json', log)
     eq(out, {'id': 'X4', 'question': 'q?'}, 'no usable verdict keeps the item')
-    eq(reviewed(log)['X4']['action'], 'keep', 'and is logged as keep')
+    check('X4' not in reviewed(log), 'and is not logged, so it is tried again')
     check(parse_verdict('{"action": "delete"}') is None, 'an unknown action is no verdict')
+    eq(parse_verdict('{"action": "keep"} and {x}')['action'], 'keep', 'braces after the JSON do no harm')
+    ask, _ = answer({'action': 'rewrite', 'reason': 'r', 'options': [{'name': 'Later', 'rec': True}]})
+    out = review_item({'id': 'X5', 'question': 'Now? [Yes / No]'}, ask, log)
+    eq(out['question'], 'Now? [Yes / No / Later (recommended)]', 'only the added option sent keeps the old ones')
 
 
 def test_options_roundtrip():

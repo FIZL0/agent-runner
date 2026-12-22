@@ -52,11 +52,13 @@ def reviewed(log: Path) -> dict[str, dict]:
 
 def parse_verdict(text: str) -> dict | None:
     """The model's answer `text` as a verdict, None when it holds no usable one (then the item is kept untouched)."""
-    m = re.search(r'\{.*\}', text or '', re.S)
-    try:
-        v = json.loads(m[0]) if m else None
-    except ValueError:
-        return None
+    v, text = None, text or ''
+    for m in re.finditer(r'\{', text):  # the first whole JSON object, whatever follows it
+        try:
+            v = json.JSONDecoder().raw_decode(text, m.start())[0]
+            break
+        except ValueError:
+            continue
     if not isinstance(v, dict) or v.get('action') not in ACTIONS:
         return None
     opts = [{'name': ' '.join(str(o.get('name', '')).split()), 'rec': bool(o.get('rec'))}
@@ -81,7 +83,9 @@ def apply_verdict(item: dict, v: dict) -> dict:
         out.update(closed=True, close_reason=v['reason'] or 'no person needed')
     elif v['action'] == 'rewrite':
         words, old, links = question_options(item.get('question', ''))
-        opts = fix_options(v['options'] or old)
+        new = {o['name'].lower() for o in v['options']}
+        kept = [o for o in old if o['name'].lower() not in new]  # a model that sends only the added option drops none
+        opts = fix_options(kept + v['options'] if v['options'] else old)
         out['question'] = with_options(v['question'] or words, opts, links)
     return out
 
@@ -107,8 +111,8 @@ def model_ask(prompt: str) -> str:
 def review_item(item: dict, ask: Callable[[str], str] = model_ask, log: Path | None = None,
                 now: float | None = None) -> dict:
     """Review `item` once ({'id', 'question', 'kind'?, 'detail'?}) and return it after the verdict (`apply_verdict`).
-    An item already in the log is returned as it is, with no model call. Each verdict, and a failed review as
-    'keep', is logged."""
+    An item already in the log is returned as it is, with no model call.
+    Each verdict is logged; a failed review is not, so the item is looked at again next time."""
     log = log or log_file()
     if item['id'] in reviewed(log):
         return item
@@ -120,7 +124,11 @@ def review_item(item: dict, ask: Callable[[str], str] = model_ask, log: Path | N
         said, why = '', str(e)
     else:
         why = ''
-    v = parse_verdict(said) or {'action': 'keep', 'reason': why or 'no usable verdict', 'question': '', 'options': []}
+    v = parse_verdict(said)
+    if v is None:  # a failed review is not logged, so the next look tries again
+        import sys
+        print(f'need review: no usable verdict for {item["id"]}' + (f' ({why})' if why else ''), file=sys.stderr)
+        return item
     out = apply_verdict(item, v)
     entry = {'id': item['id'], 'at': round(now if now is not None else time.time()), 'action': v['action'],
              'reason': v['reason'], 'before': item.get('question', ''), 'after': out.get('question', '')}
