@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a Needs you item whose steps hold sudo gets 'Run them for me': type the sudo password once and the listed steps run in order, each output shown (F797)
 - Fixed: R54 merge health finding: waits and repairs came from a racy gate test, already fixed (R54)
 - Fixed: R55 merge health finding: waits and repairs came from a racy gate test, already fixed (R55)
 - Changed: R53 merge health finding journal (racy gate tests caused the repairs) (R53)
