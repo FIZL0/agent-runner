@@ -76,3 +76,5 @@ Update (R90): partyboard (omarchy-desktop) 10 repairs, 6 evictions in a day. Ide
 Update (R91): agent-runner (omarchy-corsairai) 107 repairs, 33 evictions in a day. Same as R78: the counts come from stack-test fixture output and the old CHANGELOG conflicts (fixed by B1148), plus the R74 "repair committed nothing" case. No new cause found, nothing filed.
 
 Update (R92): openmx (omarchy-corsairai) 2 flaky test runs in a day. Same as R65/R79: the run log holds only "queued a look" notes for openmx, no failing test output. Nothing filed; the check reopens if it recurs.
+
+Update (R93): openmx (omarchy-corsairai) 6 repairs, 3 evictions in a day. Same counts as R66/R80; the run log holds only "queued a look" notes for openmx, no repair output, and R64 traced these to project-side causes (check.sh data-link, overlapping appended lines). Nothing filed; the check reopens if it recurs.
