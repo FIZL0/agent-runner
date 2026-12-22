@@ -12,6 +12,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: Needs you shows one 'Connect <device>: N tasks wait' card and sends one push per missing device (F836)
 - Changed: a blocked task that asks nothing (bare stuck note) is parked with the shelved ones, off Needs you and push (F837)
 - Changed: Needs you closes 'couldn't reproduce' questions unanswered for 7 days (a later reply reopens them), folds lone skipped checks into the one by-hand card, and keeps only the newest agent-runner upgrade ask (F839)
+- Fixed: scrolling back in a chat, the transcript fills the room the top bar and reply box leave, with no empty bands (B1210)
 ## 0.140.3 (2026-12-22)
 
 - Changed: merge health note for openmx-mods repairs (R94)

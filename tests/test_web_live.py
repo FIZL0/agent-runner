@@ -542,7 +542,7 @@ def test_keyboard_feed_b214(tmp: Path) -> None:
     r = subprocess.run(['node', str(tmp / 'driver.js'), str(W.PAGE)], capture_output=True, text=True, timeout=60)
     check(r.returncode == 0, 'node runs kbFit() over a session', r.stderr[-900:])
     got = json.loads(r.stdout or '{}')
-    for k, high, gap in (('rest', 812, 0), ('short', 812, 0), ('whole', 545, 0), ('asked', 545, 0), ('up', 812, -80)):
+    for k, high, gap in (('rest', 812, 0), ('short', 812, 0), ('whole', 710, 0), ('asked', 710, 0), ('up', 812, -80)):
         here, opened, grown, back, taller, closed = got.get(k) or [None] * 6
         eq([here, grown, back, taller], [[high, gap]] * 4, f'{k}: one size, the last line as far from the box, keyboard open, box grown')
         eq((opened, closed), ([[high, gap], [['dock', 340, 250, 'ease-out'], ['frame', 340, 250, 'ease-out']]],
@@ -1203,7 +1203,7 @@ def test_bars_over_text_b192(tmp: Path) -> None:
     check('.main.sess.slim .slimbox>div{pointer-events:auto}' in page, 'B789: a press beside the slim box is the text\'s')
     check("classList.toggle('pulled',at.off>0)" in page, 'B789: the frame pulled down counts as scrolled up')
     check('.main.sess.still :is(' in page and "toggle('still',calm())" in page, 'B218: at once under calm()')
-    check('d.inert=FD.shown&&FD.slim;row.inert=!FD.slim' in page and 'slimSize();FD.slim=on' in page, 'B218: only the one that shows takes a tap; measured before it moves')
+    check('d.inert=FD.shown&&FD.slim;row.inert=!FD.slim' in page and 'slimSize();const was=FD.whole?feedTop():null;FD.slim=on' in page, 'B218: only the one that shows takes a tap; measured before it moves')
     row = page[page.index('function slimDraw('):]
     row = row.split('function workDraw')[0]
     check(all(x in row for x in ('data-slimbox', 'data-halt', 'data-sheet="sesswork"')) and 'schips' not in row and 'data-clip' not in row,
