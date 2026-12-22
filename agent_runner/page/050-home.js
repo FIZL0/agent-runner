@@ -307,7 +307,7 @@ function turnIntoApp(){
   if(!p||!p.page||S.sheet||Date.now()-Number(tabStore.get('ar-turned'))<8000)return;
   tabStore.set('ar-turned',String(Date.now()));location.reload();
 }
-const PCACHE='ar-projects';
+const PCACHE='ar-projects'+(/\/lab\/x\//.test(location.pathname)?':lab':'');  // B1197: the lab (same origin) keeps its example projects apart
 function projectsKept(){let o;try{o=JSON.parse(store.get(PCACHE)||'null')}catch(e){}
   if(HB&&o&&Array.isArray(o.projects)){H.projects=o.projects.filter(p=>p&&typeof p.key==='string');H.machine=String(o.machine||'')}}
 async function loadProjects(){
