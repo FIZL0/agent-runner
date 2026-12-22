@@ -74,6 +74,17 @@ def test_options_roundtrip():
     eq(with_options(*question_options(q)), q, 'split and joined back the same')
 
 
+def test_log_file_uses_run_config():
+    """T185: the default log and the real model take the run's config from state (config has no C)."""
+    from agent_runner import need_review, state
+    old = state.C
+    state.C = type('Cfg', (), {'notes': staticmethod(lambda *p: TMP.joinpath('notes', *p))})()
+    try:
+        eq(need_review.log_file(), TMP / 'notes' / 'need-review.jsonl', 'log file under the run notes')
+    finally:
+        state.C = old
+
+
 if __name__ == '__main__':
     sys.exit(report([test_needless_closed, test_jargon_rewritten, test_option_added, test_bad_answer_kept,
-                     test_options_roundtrip]))
+                     test_options_roundtrip, test_log_file_uses_run_config]))
