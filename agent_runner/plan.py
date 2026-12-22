@@ -2591,7 +2591,7 @@ def _push(root: Path) -> str:
 
 EDITS = ('tick', 'block', 'reopen', 'unblock', 'move', 'add', 'note', 'archive', 'drop', 'approve', 'revise',
          'confirm', 'change', 'shelve', 'unshelve', 'restore', 'edit', 'restyle', 'concept',
-         'hold', 'unhold', 'cancel', 'retry')
+         'hold', 'unhold', 'cancel', 'retry', 'undo-taken')
 
 
 WORKTREE_ENV = 'AGENT_RUNNER_WORKTREE'  # B103: a slot's own worktree, set in its pane (slots.slot_env)
@@ -2838,6 +2838,11 @@ def _p_reopen(a, x):
 def _p_unblock(a, x):
     unblock(a.id, _text(a))
     return x.say(f'unblocked {a.id}')
+
+
+def _p_undo_taken(a, x):
+    from agent_runner import auto_decide  # F834
+    return x.say(auto_decide.undo(a.id, x.todo))
 
 
 def _p_move(a, x):
@@ -3435,6 +3440,7 @@ SUBCOMMANDS = {
     'block': (('id',), 1, _p_block),
     'reopen': ((), None, _p_reopen),
     'unblock': (('id',), 0, _p_unblock),
+    'undo-taken': (('id',), None, _p_undo_taken),
     'move': (('id',), 1, _p_move),
     'approve': (('id',), 0, _p_approve),
     'revise': (('id',), 1, _p_revise),

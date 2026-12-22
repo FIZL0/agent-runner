@@ -112,6 +112,11 @@ def tick(branch: str, now: float | None = None) -> bool:
         except Exception as e:  # noqa: BLE001 - the watch never ends the run
             S.log(f'tool rematch: {type(e).__name__}: {e}')
         try:
+            from agent_runner import auto_decide  # F834
+            auto_decide.run_round(branch)
+        except Exception as e:  # noqa: BLE001 - the watch never ends the run
+            S.log(f'taken decides: {type(e).__name__}: {e}')
+        try:
             recheck_round(branch)  # B1190b
         except Exception as e:  # noqa: BLE001 - the watch never ends the run
             S.log(f'rechecks: {type(e).__name__}: {e}')
