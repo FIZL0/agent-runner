@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.140.0 (2026-12-22)
+
 - Changed: merge health note for partyboard flaky runs (R76)
 - Changed: merge health note for lumen slow merges (R75)
 - Fixed: a task with an after: dependency is not merged while the dependency's work is not on main (old merge path) (B1207)
