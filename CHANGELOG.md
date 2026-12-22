@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: Needs you closes 'couldn't reproduce' questions unanswered for 7 days (a later reply reopens them), folds lone skipped checks into the one by-hand card, and keeps only the newest agent-runner upgrade ask (F839)
 ## 0.140.3 (2026-12-22)
 
 - Changed: merge health note for openmx-mods repairs (R94)
