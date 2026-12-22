@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Needs you shows one 'Connect <device>: N tasks wait' card and sends one push per missing device (F836)
 ## 0.140.3 (2026-12-22)
 
 - Changed: merge health note for openmx-mods repairs (R94)
