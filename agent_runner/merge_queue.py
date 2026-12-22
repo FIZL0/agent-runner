@@ -13,8 +13,9 @@ PENDING, TESTING, PASSED = "pending", "testing", "passed"
 
 
 class Entry:
-    def __init__(self, task, finished, urgent=False):
+    def __init__(self, task, finished, urgent=False, after=()):
         self.task = task
+        self.after = tuple(after)     # B1199: its --after tasks; held until on main or ahead
         self.finished = finished
         self.urgent = urgent          # fix for a red main, or critical
         self.state = PENDING
@@ -25,20 +26,23 @@ class Entry:
 
 
 class MergeQueue:
-    def __init__(self):
+    def __init__(self, on_main=None):
+        self.on_main = on_main or (lambda t: False)  # B1199: is the task's work on main?
+        self._on = set()              # after ids seen on main (they stay there)
         self.entries = []             # ordered, never yet landed
         self.landed = []              # task ids, in land order
         self.evicted = []             # task ids out for repair
         self._seq = 0
+        self._after = {}              # evicted task -> its after ids, for requeue
 
     # --- order -------------------------------------------------------
-    def add(self, task, finished=None, urgent=False):
+    def add(self, task, finished=None, urgent=False, after=()):
         if any(e.task == task for e in self.entries):
             raise ValueError(f"{task} already queued")
         if task in self.evicted:
             self.evicted.remove(task)
         self._seq += 1
-        e = Entry(task, self._seq if finished is None else finished, urgent)
+        e = Entry(task, self._seq if finished is None else finished, urgent, after)
         # Insert keeping urgent first, then by finish time; never ahead of
         # an entry already testing or passed (that would drop its gate),
         # so a requeue or late arrival goes behind the running stack.
@@ -54,24 +58,49 @@ class MergeQueue:
         self._restack(pos)
         return e
 
-    def requeue(self, task, finished=None, urgent=False):
+    def requeue(self, task, finished=None, urgent=False, after=None):
         """A repaired task comes back at the back of its class."""
+        if after is None:
+            after = self._after.get(task, ())
         return self.add(task, finished=self._seq + 1 if finished is None
-                        else finished, urgent=urgent)
+                        else finished, urgent=urgent, after=after)
+
+    # --- holds (B1199) -----------------------------------------------
+    def held(self, task):
+        """The --after tasks that keep `task` out of the stacks: neither
+        landed, on main, nor an unheld entry ahead of it. A ticked box is
+        not enough: the dependency's work must be where the gate tests."""
+        e = self._get(task)
+        ahead = set()
+        for o in self.entries:
+            if o is e:
+                break
+            if not self.held(o.task):
+                ahead.add(o.task)
+        out = []
+        for a in e.after:
+            if a in self.landed or a in self._on or a in ahead:
+                continue
+            if self.on_main(a):
+                self._on.add(a)
+                continue
+            out.append(a)
+        return out
 
     def order(self):
         return [e.task for e in self.entries]
 
     def ahead(self, task):
         ids = self.order()
-        return tuple(ids[:ids.index(task)])
+        return tuple(t for t in ids[:ids.index(task)]
+                     if not self._get(t).after or not self.held(t))
 
     # --- testing -----------------------------------------------------
     def to_test(self):
         """Entries whose gate should start now, each with its stack."""
         out = []
         for e in self.entries:
-            if e.state == PENDING:
+            if e.state == PENDING and not (e.after and self.held(e.task)):
                 e.state = TESTING
                 e.base = self.ahead(e.task)
                 out.append((e.task, e.base))
@@ -96,6 +125,7 @@ class MergeQueue:
         i = self.entries.index(e)
         del self.entries[i]
         self.evicted.append(task)
+        self._after[task] = e.after
         self._restack(i)
         return True
 
@@ -109,13 +139,22 @@ class MergeQueue:
     def land(self):
         """Land every passed entry at the head, in order."""
         out = []
-        while self.entries and self.entries[0].state == PASSED:
-            e = self.entries.pop(0)
+        i = 0
+        while i < len(self.entries):
+            e = self.entries[i]
+            if e.state != PASSED:
+                if e.state == PENDING and e.after and self.held(e.task):
+                    i += 1            # a held entry is out of the stacks
+                    continue
+                break
+            self.entries.pop(i)
             self.landed.append(e.task)
             out.append(e.task)
             for o in self.entries:   # main now holds e: drop it from bases
                 if o.base and o.base[0] == e.task:
                     o.base = o.base[1:]
+        if out:
+            self._restack(0)          # a held entry may be free now
         return out
 
     def waits_on(self, task):
