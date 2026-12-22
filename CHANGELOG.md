@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: Lazyrunner: c opens Chats, Chats moves to the bottom of the sidebar, number keys follow the new order, Concepts is X (F841)
 - Changed: Clay merge health note (R99)
 - Changed: the tray icon and the run page favicon use the loop design (F835)
 - Fixed: decision cards letter each option as its concept page does ('B. Loop' shows B), not by position (B1209)
