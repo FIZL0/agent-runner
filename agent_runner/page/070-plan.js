@@ -190,7 +190,7 @@ function needSheet(){
   const n=needOf(S.sheetArg);if(!n)return '';
   const i=S.snap.needs.indexOf(n), d=needD(n), big=d.shots[S.askShot], rep=needReplies(n), f=askField(n.id), said=S.giveSaid&&S.giveSaid.id===n.id?S.giveSaid:{}, secure=window.isSecureContext!==false;
   const body=big?`<button class="shotbig" data-shotclose aria-label="Back to the details"><img src="${esc(shotUrl(big))}" alt="${esc(big.caption||'Picture')}"></button>${big.caption?`<p class="small">${esc(big.caption)}</p>`:''}`
-    :`${needBody(n,shotUrl,giveHTML(n,{secure,...said,done:giveDone(n,said,secure)}),S.askFold.text,I.chev)}${n.frame&&typeof conceptQuestionHTML==='function'?conceptQuestionHTML(n,''):''}${askTask(n.id)?askWhyFold(n.id)+(needText(n)?'':askFold('task','Full task',(S.askText||{})[n.id])):''}`;
+    :`${needBody(n,shotUrl,giveHTML(n,{secure,...said,done:giveDone(n,said,secure)})+sudoHTML(n,{secure,...(S.sudo&&S.sudo.id===n.id?S.sudo:{})}),S.askFold.text,I.chev)}${n.frame&&typeof conceptQuestionHTML==='function'?conceptQuestionHTML(n,''):''}${askTask(n.id)?askWhyFold(n.id)+(needText(n)?'':askFold('task','Full task',(S.askText||{})[n.id])):''}`;
   const foot=needInputs(n).length?`<div class="askfoot end" data-k="askfoot">${needBtns(n,i)}</div>`:n.label==='TOOL'||n.label==='PR'?'':`<div class="askfoot" data-k="askfoot"><input class="fld" data-f="${esc(f)}" aria-label="${rep?'Your reply':'A note with your answer'}" placeholder="${rep?'Your reply':'Add a note (optional)'}" autocomplete="off">${needBtns(n,i,rep?`<button class="btn ${answerOpts(n).length?'':'pri'}" data-reply="${esc(n.id)}">Reply</button>`:'')}</div>`;
   const fold=typeof needInline==='function'&&needInline()?' data-needfold':'';  // B1051: an open card's top folds it, as a decision card's does
   return `<div class="asktop"${fold}><div class="grow"><h2>${needHead(n)}</h2>${needTitle(n)?`<div class="small">${esc(needTitle(n))}</div>`:''}</div>${big?'<button class="btn" data-shotclose>Back</button>':'<button class="btn" data-closesheet>Close</button>'}</div>
@@ -231,6 +231,16 @@ async function giveSend(id,confirm){
   const el=j.confirm?$('sheet').querySelector('[data-give][data-sure]'):[...$('sheet').querySelectorAll('[aria-invalid]')][0];
   if(el){kbReveal(el,true);el.focus({preventScroll:true})}
 }
+/* F797: 'Run them for me': the password goes once, then its field is emptied; the answer stays on the item */
+async function sudoRun(id){
+  if(S.sudo&&S.sudo.busy)return;
+  const k=`givesec:${id}:sudo`, password=S.f[k]||'';
+  S.sudo={id,busy:true};render(true);
+  let j;
+  try{const r=await fetch(tq('sudo-steps'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tid:id,password})});j=await r.json()}
+  catch(e){j={ok:false,out:'Could not reach the run page. Nothing is known to have run.'}}
+  delete S.f[k];const el=$('sheet').querySelector(`[data-f="${k}"]`);if(el)el.value='';
+  S.sudo={id,busy:false,res:j};render(true)}
 async function askLoad(id){
   if(!askTask(id))return;
   const one=async(path,key)=>{let got;
