@@ -2,7 +2,6 @@
 
 ### Next
 
-- [ ] **F834a** An approved concept queues its build at once instead of asking again (iFizBox F539). Check: approving a concept leaves its build open with no new DECIDE under Needs you. | files: agent_runner/plan_concepts.py, tests/test_plan_concepts.py — also check what F834 skipped: the live run loop commits a taken answer on the main checkout
 - [ ] **F834b** Checks that cannot run unattended (hour-long waits, iFizBox T195) go to the by-hand list, not Needs you. Check: a done --skipped-check of an hour-long wait lands on the by-hand list and adds no Needs you card. | files: agent_runner/done.py, tests/test_done_skipped.py
 - [ ] **B1202** Needs you shows one item per thing: a Next try task and the outcome card it came from that ask the same check merge into one (iFizBox: B698 and outcome-B695 both ask for the Add Tweaks Chromium check); nested 'Next try at ... (Run the check X skipped) skipped' titles flatten to the plain thing; outcome cards get a plain-words title, not the commit summary. Check: the B695/B698 shape shows once with a short title.
 - [ ] **F833** Slot brief: on can't-reproduce, never ask the person which build they run; retest on the current build (test device or Simulator) and close as fixed with a note, or re-queue. Seen in iFizBox: B698, B669, B667 all asked 'which build?'. Check: a can't-reproduce task ends without a DECIDE.
