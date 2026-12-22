@@ -804,6 +804,8 @@ def merge_tries(tid: str, branch: str) -> str | None:
         # not one waiting since the start: a merge of it as it is may be gated already
         drop_strays(tid, branch)
     queued = merge_run.on()  # F767d: the merge queue holds nothing: no release or red-main wait
+    if not queued and tid not in LANDED and (why := __import__('agent_runner.merge_after').merge_after.hold(tid, branch, landed=LANDED, log=log)):
+        return why  # B1207: its after: task's work is not on the branch yet
     while (tries := tries + 1) < 3:
         if tid not in LANDED and (why := fix_ahead(tid, branch)):  # a conflict: a fix session outside the lock
             return merge_fixable.conflict_redo(tid, why)  # B1126: a first conflict starts again fresh
