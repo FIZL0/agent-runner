@@ -14,23 +14,21 @@ import signal
 import subprocess as sp
 import sys
 import threading
-import time
-import uuid
+import time, uuid
 from pathlib import Path
 from contextlib import ExitStack
 
 from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, branch_queue as bq, lessons_ask, merge_fixable, merge_run, pause_hold, pitch, plan as P, plan_concepts, plan_guard as PG, plan_merge, plat, plansync, pr, quiet, red_main, research_queue, sched, stack
 from agent_runner.brief import findings_globs, research_task
 from agent_runner.done import DOCS_SKIP, PARTIAL, TESTED, docs_only, gate, gate_passed_on
-from agent_runner.gitops import _net
+from agent_runner.gitops import _net, sync_submodules
 from agent_runner.merge_wait import fixing_ahead_of, on_release
 from agent_runner.sched import agent_held, AgentHeld
 from agent_runner.strays import drop_strays, new_empty
 from agent_runner.state import (C, clean, commit_plan, EV_LANDED, EV_LEFT, EV_PART, git, hook, LANDING, log, MERGE, note, plan_rel, plan_text, ROOT, SLOTS_DIR)
 from agent_runner.slots import (backend, entries, env_vars, merge_env, MUX, slot_env, trim, worktree)
 from agent_runner.join import (joined, LANDED, merge_into, renumber_doubles, renumber_upstream, task_env, TASK_SID, WAITING)
-from agent_runner.land import (announce_release, BROKEN, flaky, land, land_tick, published, push_landed,
-    keep_landed, record_landed, reopen_landed, UNPUSHED)
+from agent_runner.land import (announce_release, BROKEN, flaky, land, land_tick, published, push_landed, keep_landed, record_landed, reopen_landed, UNPUSHED)
 
 
 def left_merging() -> set[str]:
@@ -449,6 +447,7 @@ def merge_gate(tid: str, d: Path, env: dict, batch: dict | None = None) -> tuple
     `adopt_merge`), and one a tree it already passed on skips: a gate can take an hour."""
     if not (cmd := C.run['test']):
         return 0, ''
+    if err := sync_submodules(d): log(f'{tid}: could not update the submodules before the gate: {err.splitlines()[-1]}')  # B1206: test a submodule bump on the new commit
     if plat.WINDOWS:
         return gate(d, full=True, env=env)
     gates = C.notes(GATES)
@@ -597,6 +596,7 @@ def repair_merge(tid: str, branch: str, cwd: Path, riders: list[str] = (), base:
         else:
             own = ''
             log(f'{tid}: the merge fails the gate — handing it to a repair session')
+    sync_submodules(cwd)  # B1206: the repair session sees the merge's submodule commits
     before = git('rev-parse', 'HEAD', cwd=cwd).stdout.strip()
     if kept(tid, before, '', cwd, 'repair'):
         return None

@@ -12,7 +12,7 @@ from _check import check, eq, git, report
 
 from agent_runner import config as CF  # noqa: E402
 from agent_runner import state as state_m
-from agent_runner.gitops import push  # noqa: E402
+from agent_runner.gitops import push, sync_submodules  # noqa: E402
 
 
 def commit(d: Path, name: str, text: str) -> None:
@@ -49,6 +49,32 @@ def test_stale_attempt() -> None:
         eq(git(bare, 'rev-parse', f'task/X1-prev-{old[:7]}'), old, 'the old attempt is kept on the remote')
 
 
+def test_submodule_bump() -> None:
+    """B1206: a worktree whose merge bumps a submodule ends on the new submodule commit."""
+    with tempfile.TemporaryDirectory() as t:
+        tmp = Path(t)
+        sub, repo, wt = tmp / 'sub', tmp / 'repo', tmp / 'wt'
+        sub.mkdir(); repo.mkdir()
+        git(sub, 'init', '-q', '-b', 'main')
+        commit(sub, 's.txt', 'one')
+        git(repo, 'init', '-q', '-b', 'main')
+        git(repo, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', str(sub), 'extern/sub')
+        git(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'add sub')
+        git(repo, 'worktree', 'add', '-q', str(wt), '-b', 'gate')
+        git(wt, '-c', 'protocol.file.allow=always', 'submodule', 'update', '--init')
+        commit(sub, 's.txt', 'two')
+        new = git(sub, 'rev-parse', 'HEAD')
+        git(repo, 'checkout', '-q', '-b', 'task/X2')
+        git(repo / 'extern/sub', 'fetch', '-q', 'origin')
+        git(repo / 'extern/sub', 'checkout', '-q', new)
+        git(repo, 'add', 'extern/sub')
+        git(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'bump')
+        git(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'merge', '-q', '--no-edit', 'task/X2')
+        check(git(wt / 'extern/sub', 'rev-parse', 'HEAD') != new, 'a plain merge leaves the submodule stale')
+        eq(sync_submodules(wt), '', 'the update runs clean')
+        eq(git(wt / 'extern/sub', 'rev-parse', 'HEAD'), new, 'the gate worktree ends on the new submodule commit')
+
+
 if __name__ == '__main__':
     import sys
-    sys.exit(report([test_stale_attempt]))
+    sys.exit(report([test_stale_attempt, test_submodule_bump]))
