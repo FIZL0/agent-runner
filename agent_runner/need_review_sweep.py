@@ -53,18 +53,37 @@ def plan_cmd(root: Path, *args: str) -> tuple[bool, str]:
     return r.returncode == 0, (r.stdout + r.stderr).strip()
 
 
-def _keep_ask(root: Path, tid: str):
-    """Copy task `tid`'s ask file and pictures aside; the returned call puts them back (a re-block clears them)."""
+def _keep_ask(root: Path, tid: str, question: str = ''):
+    """Copy task `tid`'s ask file and pictures aside; the returned call puts them back (a re-block clears them),
+    with the reworded `question`'s words as its summary and its options in place of the old ones, which the card
+    reads before the question's bracket."""
     from .config import Config
+    from .plan_question import question_options
     c = Config(root)
     f, d = c.notes('asks', f'{tid}.json'), c.notes('asks', tid)
     keep = Path(tempfile.mkdtemp(prefix='need-sweep-'))
-    had_f = f.exists() and shutil.copy2(f, keep / 'ask.json')
-    had_d = d.is_dir() and shutil.copytree(d, keep / 'shots')
+    had_f, had_d = f.exists(), d.is_dir()
+    if had_f:
+        shutil.copy2(f, keep / 'ask.json')
+    if had_d:
+        shutil.copytree(d, keep / 'shots')
 
     def back():
         if had_f:
-            shutil.copy2(keep / 'ask.json', f)
+            try:
+                data = json.loads((keep / 'ask.json').read_text(encoding='utf-8'))
+            except (OSError, ValueError):
+                data = None
+            if isinstance(data, dict) and question:
+                words, opts, _ = question_options(question)
+                if data.get('summary'):
+                    data['summary'] = words
+                if data.get('options') and opts:
+                    data['options'] = opts
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_text(json.dumps(data), encoding='utf-8')
+            else:
+                shutil.copy2(keep / 'ask.json', f)
         if had_d and not d.exists():
             shutil.copytree(keep / 'shots', d)
         shutil.rmtree(keep, ignore_errors=True)
@@ -79,7 +98,7 @@ def apply(root: Path, item: dict, out: dict, cmd=plan_cmd) -> str:
         return (f'Needs-you review: closed {tid} ({item["label"]}): {out["close_reason"]}' if ok else
                 f'Needs-you review: could not close {tid}: {said[:200]}')
     if out.get('question') and out['question'] != item['question']:
-        back = _keep_ask(root, tid)
+        back = _keep_ask(root, tid, out['question'])
         try:
             ok, said = cmd(root, 'block', tid, f'{item["label"]}: {out["question"]}' +
                            (f' {item["link"]}' if item.get('link') else ''))
