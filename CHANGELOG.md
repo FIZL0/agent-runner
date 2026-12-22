@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a still-broken link no longer lands in a task's model: field, and a bad model: blocks the task under Needs you instead of a silent resume loop (B1141)
 - Fixed: R54 merge health finding: waits and repairs came from a racy gate test, already fixed (R54)
 - Fixed: R55 merge health finding: waits and repairs came from a racy gate test, already fixed (R55)
 - Changed: R53 merge health finding journal (racy gate tests caused the repairs) (R53)
