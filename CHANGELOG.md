@@ -7,6 +7,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: merge health findings for R57 written up in the journal (R57)
 - Changed: merge health findings for R59 written up in the journal (R59)
 - Changed: merge health findings for R58 written up in the journal (R58)
+- Fixed: the Needs-you reviewer took its config from the wrong module, so live model reviews always failed (T185)
 - Changed: T184 re-ran the stall check tests; the full-length real run is left out (T184)
 - Fixed: a task whose fix is already on main closes as covered instead of asking under Needs you (B1195)
 - Fixed: the projects overview no longer shows the lab's example projects after visiting the lab (B1197)

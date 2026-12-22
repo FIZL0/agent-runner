@@ -32,7 +32,7 @@ none recommended, or miss a better one (add it). Exactly one option is recommend
 
 
 def log_file() -> Path:
-    from .config import C
+    from .state import C
     return C.notes('need-review.jsonl')
 
 
@@ -93,7 +93,7 @@ def apply_verdict(item: dict, v: dict) -> dict:
 def model_ask(prompt: str) -> str:
     """The real model: `[models] feed` (Haiku by default), one answer, no tools. '' when it cannot run."""
     import subprocess as sp
-    from .config import C
+    from .state import C
     from .feed import feed_model, feed_on_harness, harness_once
     if feed_on_harness():
         said, _ = harness_once(feed_model(), prompt, C.notes(), REVIEW_TIMEOUT, tools='')
