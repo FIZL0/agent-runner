@@ -47,11 +47,11 @@ def actions(asks: list[tuple], asked: dict[str, str], have: str | None, now: dt.
     if ups:
         newest = max(ups)
         for v, s, tid in ups:
-            if have and _v(have) >= v:
-                out.append(('unblock', tid, f'agent-runner {have} is installed now (asked for {s}): go on'))
-            elif v < newest[0]:
+            if v < newest[0]:
                 out.append(('drop', tid, f'overtaken by {newest[2]}: its ask for agent-runner {newest[1]} replaces '
                                          f'this one for {s}'))
+            elif have and _v(have) >= v:
+                out.append(('unblock', tid, f'agent-runner {have} is installed now (asked for {s}): go on'))
     return out
 
 

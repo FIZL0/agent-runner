@@ -52,7 +52,7 @@ def test_upgrade_asks():
     eq([(v, t) for v, t, _ in got], [('drop', 'T188')], 'the older upgrade ask drops, the newest stays')
     check('T193' in got[0][2], 'named as overtaken by the newest')
     got = need_stale.actions(asks, {}, '0.138.0', NOW)
-    eq(sorted((v, t) for v, t, _ in got), [('unblock', 'T188'), ('unblock', 'T193')],
+    eq(sorted((v, t) for v, t, _ in got), [('drop', 'T188'), ('unblock', 'T193')],
        'installed version caught up: they clear themselves')
 
 
