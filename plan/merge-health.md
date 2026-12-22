@@ -14,3 +14,5 @@ Worst result: 146 "not merged, parked as wip/..." lines, "no repair: the repair 
 
 Fix queued: make CHANGELOG.md merge with the union driver (`CHANGELOG.md merge=union` in .gitattributes), or have
 the merge resolve CHANGELOG.md conflicts by keeping both sides. Test failures are a separate, smaller share.
+
+Update (R60): the fix landed (B1148: `CHANGELOG.md merge=union` in .gitattributes). The slow-merge median of 1 min with a worst case of 8 h on lumen is the old CHANGELOG conflict/repair path. Nothing more to file.
