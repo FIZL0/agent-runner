@@ -7,6 +7,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: B1201's model-unavailable retry checked against a live session's error (T191)
 - Fixed: Runner Home's Needs-you review failed on every item (no runner config); it now runs (T190)
 - Changed: T189 live check of the Needs-you review sweep recorded as not yet possible (T189)
+- Changed: merge health note for partyboard repairs (R62)
 ## 0.137.0 (2026-12-22)
 
 - Changed: a skipped check that cannot run unattended (an hour-long wait) goes on the by-hand list, not Needs you (F834b)
