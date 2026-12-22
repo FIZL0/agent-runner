@@ -115,6 +115,9 @@ def sweep(root: Path, ask: Callable[[str], str] = model_ask, cmd=plan_cmd, log: 
     Returns the lines written to the project's run.log."""
     from .config import Config
     c = Config(root)
+    if ask is model_ask:  # T190: the real model reads the runner's config (state.C), unset in Runner Home
+        from . import state
+        state.init(root)
     log = log or c.notes('need-review.jsonl')
     say = say or (lambda line: _run_log(c, line))
     lines = []

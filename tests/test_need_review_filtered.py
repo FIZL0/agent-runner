@@ -57,5 +57,18 @@ def test_rows_and_fold():
                       text=True, check=True).stdout, '', 'nothing filtered: no fold')
 
 
+def test_sweep_binds_config():
+    """T190: Runner Home's sweep uses the real model, which reads state.C; the sweep points it at the project."""
+    from agent_runner import need_review_sweep as S, state
+    repo = make_repo() if not (TMP / 'proj').exists() else TMP / 'proj'
+    items, S.items = S.items, lambda root: []
+    try:
+        S.sweep(repo)
+    finally:
+        S.items = items
+    check(state.C is not None and Path(state.C.root).resolve() == repo.resolve(), 'sweep binds the project config',
+          getattr(state.C, 'root', None))
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_rows_and_fold]))
+    sys.exit(report([test_rows_and_fold, test_sweep_binds_config]))
