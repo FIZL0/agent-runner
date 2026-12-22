@@ -71,6 +71,18 @@ def unknown_names(names, c=None) -> str:
             (f'the project has: {", ".join(known)}' if known else 'this project names none ([run.tools] in runner.toml, or a device on the Tools page)'))
 
 
+def resolve_name(name: str, c=None) -> str:
+    """B1201: the shared tool `name` means: its name as given, else the one whose name or label matches it in any
+    case, spaces and dashes left out (`iPhone 15 Pro`, `iphone-15`); `name` unchanged when none or several match."""
+    known = specs(c)
+    if name in known:
+        return name
+    flat = lambda s: re.sub(r'[^0-9a-z]', '', s.lower())  # noqa: E731
+    want = flat(name)
+    hits = {n for n, s in known.items() if want and want in (flat(n), flat(s.get('label') or ''))}
+    return hits.pop() if len(hits) == 1 else name
+
+
 def label(name: str, c=None) -> str:
     """What the screens call tool `name`, or the built-in `memory`."""
     return (specs(c).get(name) or {}).get('label', name)
@@ -872,14 +884,20 @@ def cmd_wait_for(argv: list[str]) -> int:
     a = ap.parse_args(argv)
     from agent_runner.config import cfg, main_checkout
     from agent_runner.tools import _write_end, task_here
-    c = cfg(main_checkout())
+    # B1201: the slot's own worktree, not the folder the agent stands in (a clone of another repo inside it)
+    here = os.environ.get('AGENT_RUNNER_WORKTREE') or None
+    if here and not Path(here).is_dir():
+        here = None
+    c = cfg(main_checkout(here))
+    if a.tool != MEMORY:
+        a.tool = resolve_name(a.tool, c)
     if a.tool != MEMORY and (why := unknown_names([a.tool], c)):
         print(f'run wait-for: {why}', file=sys.stderr)
         return 2
     if not os.environ.get('AGENT_RUNNER_SLOT'):
         print('run wait-for: not in a runner slot, so there is no slot to give up', file=sys.stderr)
         return 2
-    if not (tid := task_here()):
+    if not (tid := task_here(here)):
         print('run wait-for: this worktree is not on a task/<ID> branch, so there is no task to keep', file=sys.stderr)
         return 2
     if S.C is None:

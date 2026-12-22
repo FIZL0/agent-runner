@@ -819,15 +819,14 @@ def task_model(tid: str, model: str, branch: str, ls: list[str] | None = None, k
         own = next((P.fields(rest).get('model', [''])[0] for _, _, t, rest, _ in P.iter_tasks(ls) if t == tid), '')
     except (OSError, IndexError):
         own = ''
-    if not own and (flag := kept or C.run.get('model_flag')):
-        return flag
-    return not own and audit.model(tid, ls or []) or C.task_model(tid, own, task_size.size_of(C, tid, ls or [])) or model  # F470
+    own = '' if model_check.bad(own) else own  # B1201: no model name: the default, never a session that fails on it
+    return not own and (kept or C.run.get('model_flag')) or not own and audit.model(tid, ls or []) or C.task_model(tid, own, task_size.size_of(C, tid, ls or [])) or model  # F470
 
 
 def start(n: int, task, branch: str, model: str, idle: int, slots: int, held: frozenset = frozenset(), mates=()):
     """Start `task` in slot n. `held` (F142): the providers past a usage cap, not to start it on; `mates` (F531)."""
     from agent_runner.fallback import note_model, session_env, start_model
-    if model_check.refuse(n, tid := task[0], C.todo, P.lines, log): return None  # B1141: a bad model: blocks, no resume loop
+    if model_check.refuse(n, tid := task[0], C.todo, P.lines, log): return None  # B1141, B1201: a bad model is logged, never blocks
     model = start_model(task_model(tid, model, branch), held)  # F106g: a capped provider's task starts on the chain
     finished_mark(n, C).unlink(missing_ok=True)  # the last task's `done`, not this one's
     C.notes(f'{tid}.budget').unlink(missing_ok=True)  # F103: an earlier attempt's budget stop, not this one's
