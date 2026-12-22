@@ -24,3 +24,5 @@ Update (R62): partyboard (omarchy-desktop) 6 repairs, 4 evictions in a day. The 
 Update (R65): openmx (omarchy-corsairai) 2 flaky test runs in a day. This worktree's .runner holds no openmx mention and no failing test output, so no cause could be found here. Nothing filed: same as R61, the check reopens by itself if it recurs.
 
 Update (R66): openmx (omarchy-corsairai) 6 repairs, 3 evictions in a day. This worktree's run log holds only "queued a look" notes for openmx and no repair or failing-test output. The sibling look R64 (openmx-mods) traced its repairs to a missing data-link fix in check.sh and overlapping appended lines (T13/T14), already repaired in the project. Nothing filed: no evidence of a runner-side cause; the check reopens if it recurs.
+
+Update (R67): openmx-mods (omarchy-corsairai) 7 repairs, 7 evictions in a day. This worktree has no .runner run log or openmx-mods output, so no cause could be found. The CHANGELOG conflict cause is fixed (B1148) and R64 traced the sibling openmx repairs to project-side causes. Nothing filed; the check reopens if it recurs.
