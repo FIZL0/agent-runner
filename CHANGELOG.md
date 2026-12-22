@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Needs you items with sudo steps get 'Run them for me': the password is typed once, the listed steps run in order, each output shows, a failed step stops the rest (F797)
 - Added: a DECIDE whose recommended answer only closes or re-queues work takes it after 3 days unanswered, undoable with plan undo-taken (F834)
 - Changed: merge health code and its test split into smaller files (C110)
 ## 0.136.0 (2026-12-21)
