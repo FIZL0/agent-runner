@@ -104,6 +104,7 @@ def fold_same_cause(needs: list[dict], devices: dict[str, str] | None = None) ->
             continue
         lead = (next((n for n in ns if not _is_auto(n)), None)
                 or next((n for n in ns if str(n.get('id')).startswith('tool-')), ns[0]))
+        lead['device'] = devices[d]  # F836: the card is 'Connect <device>'
         for n in ns:
             if n is lead:
                 continue
