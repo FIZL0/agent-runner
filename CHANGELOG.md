@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.139.0 (2026-12-22)
+
 - Changed: merge health note for partyboard flaky runs (R71)
 - Changed: merge health note for Clay repairs (R68)
 - Changed: merge-health note for openmx-mods repairs (R67)
