@@ -237,12 +237,17 @@ def _waiter(tid: str, todo) -> tuple[str, str, str, str]:
     raise SystemExit(f'{PROG}: nothing waits for an OK on {tid!r}: `{PROG} waiting` lists what does')
 
 
+SETTLED = ('the person already chose: build that option now; do not ask again which option to build '
+           '(a DECIDE only for a new question the page did not answer)')
+
+
 def approve(tid: str, choice: str = '', todo=None) -> str:
     """A person's OK: unblock the build task of concept `tid` (or the build task `tid`) with the choice noted, so
     a run starts it. Returns the build task's id."""
     todo, _ = ensure(todo)
     w = _waiter(tid, todo)
     unblock(w[0], f'approved ({w[2]}): {choice}' if choice else f'approved as recommended on {w[2]}', todo=todo)
+    note(w[0], SETTLED, todo=todo)  # F834a: the build session builds the pick, never a new DECIDE on it
     FREED[:] = release_held({x for x in w[:2] if x}, choice, todo=todo)  # F19: a restyle frees what it held
     return w[0]
 

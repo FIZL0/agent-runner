@@ -72,8 +72,13 @@ def test_concepts():
         r = run(root, 'plan', 'approve', 'K1', 'option B: tabs', env=env)
         has(r.stdout, r'approved: F2 is open', 'approve names the build task it opened')
         has(todo.read_text(encoding='utf-8'),
-            r'^- \[ \] \*\*F2\*\* .*\| files: src/settings\.py — approved \(' + re.escape(url2) + r'\): option B: tabs$',
+            r'^- \[ \] \*\*F2\*\* .*\| files: src/settings\.py — approved \(' + re.escape(url2) + r'\): option B: tabs — the person already chose: build',
             'approve unblocks the build with the choice noted')
+        t = todo.read_text(encoding='utf-8')
+        check('BLOCKED' not in t.split('**F2**')[1].split('\n')[0], 'F834a: the build is open, no new DECIDE', t)
+        from agent_runner.option_tasks import _APPROVED
+        m = _APPROVED.search(t.split('**F2**')[1].split('\n')[0])
+        eq(m and m.group(1), 'option B: tabs', 'F834a: the choice still reads back alone')
         eq(run(root, 'plan', 'approve', 'K1', env=env).returncode, 1, 'nothing waits any more: refused')
         eq(git(root, 'status', '--porcelain'), '', 'approve and revise commit themselves in the main checkout')
 
@@ -136,7 +141,7 @@ def test_concept_shown():
         r = run(root, 'plan', 'approve', 'K1', 'option B: muted', env=env)
         has(r.stdout, r'approved: F1 is open', 'approve on the concept id opens its build')
         has(todo.read_text(encoding='utf-8'), r'^- \[ \] \*\*F1\*\* .* — approved \(' + re.escape(url)
-            + r'\): option B: muted$', 'the build is queued with the choice noted')
+            + r'\): option B: muted — the person already chose', 'the build is queued with the choice noted')
 
         (root / 'runner.toml').write_text('[plan.kinds]\nF = "feature"\nB = "bug"\n', encoding='utf-8')
         r = run(root, 'plan', 'concept', 'Menu', '--page', url, env=env)
