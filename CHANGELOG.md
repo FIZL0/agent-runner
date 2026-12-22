@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: Runner Home's Needs-you review failed on every item (no runner config); it now runs (T190)
 - Changed: T189 live check of the Needs-you review sweep recorded as not yet possible (T189)
 ## 0.137.0 (2026-12-22)
 
