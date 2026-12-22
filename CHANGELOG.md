@@ -21,6 +21,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: a real-process test that the stall check leaves an I/O-bound tool alone (T116)
 - Added: Needs-you reviewer core: a cheap model reviews each new item once (close needless, rewrite jargon, one recommended option), verdicts logged (F830a)
 - Fixed: a still-broken link no longer lands in a task's model: field, and a bad model: blocks the task under Needs you instead of a silent resume loop (B1141)
+- Added: a Needs you item whose steps hold sudo gets 'Run them for me': type the sudo password once and the listed steps run in order, each output shown (F797)
 - Fixed: R54 merge health finding: waits and repairs came from a racy gate test, already fixed (R54)
 - Fixed: R55 merge health finding: waits and repairs came from a racy gate test, already fixed (R55)
 - Changed: R53 merge health finding journal (racy gate tests caused the repairs) (R53)

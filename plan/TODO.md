@@ -55,5 +55,6 @@ What it shows: one recognizer, no retry, no cancel, no lost touch; it started at
 - [ ] **T186** (follow-up, low) F797 follow-up: a test that drives POST /sudo-steps over HTTP and checks the password is in no runner log, answer or file afterwards | files: tests/test_sudo_steps_route.py (filed as T182 on task/F797, parked)
 - [ ] **C109** (follow-up, low) When a repair session says the failure is not a clash, nothing to repair (same reason twice), stop after the 2nd identical answer instead of running all 4 repairs, and park the entry with that reason | files: agent_runner/merge_repair.py
 - [ ] **B1200** (follow-up, low) Merge health counts a merge-queue repair that waits for the usage limits to reset (lumen T102, 5 h 43 min) as finished work waiting over an hour; leave entries waiting on a usage limit out of the waiting finding | files: agent_runner/merge_health.py
+- [ ] **T182** (follow-up, low) F797 follow-up: a test that drives POST /sudo-steps over HTTP and checks the password is in no runner log, answer or file afterwards | files: tests/test_sudo_steps_route.py
 
 ### Parked
