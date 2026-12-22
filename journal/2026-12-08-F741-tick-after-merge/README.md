@@ -16,3 +16,6 @@ mis-ticks all of them. Third attempt in this chain (F701, F740) found the same. 
 with a DECIDE on whether to schedule it as a planned piece of work.
 
 **Not verified**: none (no code change).
+
+## Outcome
+The answer to the DECIDE was "No, drop the idea" (the runner took it after 3 days with no reply). Closed without a code change.
