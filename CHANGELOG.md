@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the chat box keeps its caret, selection and newest text when a reply or question redraws it (B1214)
 - Changed: Clay merge health note (R99)
 - Changed: the tray icon and the run page favicon use the loop design (F835)
 - Fixed: decision cards letter each option as its concept page does ('B. Loop' shows B), not by position (B1209)
