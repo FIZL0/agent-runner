@@ -99,7 +99,7 @@ class QueueRun:
         self.ups: dict[str, str] = {}  # entry -> the commit (branch + remote) its stack was built on
         self._up: tuple[float, str] | None = None  # (when fetched, sha): one fetch per build round
         self.limits = limits or GP.limits_paused  # B1173: True while the usage limits pause the run
-        self.queue = MQ.MergeQueue()
+        self.queue = MQ.MergeQueue(on_main=self._on_main)  # B1199: hold an entry whose --after is not on main
         self.since_full = 0  # merges tested since the last whole gate (F769)
         self.repair, self.urgent = repair, urgent
         self._land = land or self._merge_in
@@ -117,11 +117,19 @@ class QueueRun:
         self.pool = GP.GatePool(root or self.repo.parent / 'gates', self._cmd, size=size, repo=self.repo,
                                 prepare=self._prepare, **kw)
 
+    def _on_main(self, tid: str) -> bool:
+        """B1199: a commit of `tid`'s own is on the branch (a ticked box alone is not enough)."""
+        try:
+            from agent_runner import no_commits
+            return no_commits.landed(tid, self.branch)
+        except Exception:  # noqa: BLE001 - unknown counts as not there: the entry waits
+            return False
+
     # --- in --------------------------------------------------------------------
     def add(self, tid: str) -> None:
         with self.lock:
             self.results.pop(tid, None)
-            self.queue.add(tid, urgent=self.urgent(tid))
+            self.queue.add(tid, urgent=self.urgent(tid), after=after_ids(tid))
         self.log(f'{tid}: finished; in the merge queue ({self.queue.order().index(tid) + 1} of {len(self.queue.order())})')
 
     def empty(self) -> bool:
@@ -562,3 +570,17 @@ def _repair_in(q: QueueRun, tid: str, branch: str) -> str:
         git('branch', '-f', f'task/{tid}', 'HEAD', cwd=d)
     q.requeue(tid)
     return ''
+
+
+def after_ids(tid: str) -> tuple:
+    """B1199: the ids `tid` names in its plan `after:` field ('all' kinds left out: releases go on either way)."""
+    try:
+        from agent_runner import plan as P, state as S
+        ls = P.lines(S.C.todo)
+        for i, line in enumerate(ls):
+            m = P.ITEM.match(line)
+            if m and m.group(3).rstrip('.') == tid:
+                return tuple(a for a in P.fields(line).get('after', []) if a not in (P.ALL, P.LAST) and a != tid)
+    except Exception:  # noqa: BLE001 - no plan here (a test): no holds
+        pass
+    return ()

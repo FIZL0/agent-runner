@@ -47,4 +47,28 @@ q = MergeQueue()
 q.add("A", 1); q.to_test(); q.add("X", 0, urgent=True)
 check("urgent never jumps a running gate", q.order() == ["A", "X"])
 
+# B1199: an entry whose --after task is ticked but not on main is held
+main = set()
+q = MergeQueue(on_main=main.__contains__)
+q.add("F600b", 1, after=("F600a",)); q.add("C", 2)
+t = dict(q.to_test())
+check("held entry not tested", t == {"C": ()})
+q.passed("C", ())
+check("held entry does not block landing", q.land() == ["C"])
+check("still held", q.to_test() == [])
+q.add("F600a", 3)
+check("dependency queued behind: held until it is ahead",
+      dict(q.to_test()) == {"F600a": ()})
+q.passed("F600a", ())
+check("dependency lands", q.land() == ["F600a"])
+check("released after it lands", q.to_test() == [("F600b", ())])
+q = MergeQueue(on_main=main.__contains__)
+q.add("X", 1); q.add("Y", 2, after=("X",))
+check("dependency ahead in the stack: tested on it",
+      dict(q.to_test()) == {"X": (), "Y": ("X",)})
+main.add("Z")
+q = MergeQueue(on_main=main.__contains__)
+q.add("W", 1, after=("Z",))
+check("dependency on main: not held", q.to_test() == [("W", ())])
+
 sys.exit(1 if fails else 0)
