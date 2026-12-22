@@ -128,7 +128,7 @@ function stepMore(m,j){if(!m)return '';
     +(m.cmd?`<div class="small">Run on ${E_(m.on||'this machine')}</div><pre class="out" data-stepcmd="${j}" style="white-space:pre-wrap;overflow-wrap:anywhere"><code>${E_(m.cmd)}</code></pre><div class="btns"><button class="btn" data-stepcopy="${j}">Copy</button>${typeof stepRun==='function'?stepRun(m):''}</div>`:'')}
 /* F797: 'Run them for me' on an item whose steps' commands hold sudo: the password field, the button and, once run
    (o.res: {ok,out,steps:[{n,cmd,on,code,out}],expect:[{text,seen}]}), each step's output and what was seen */
-const SUDO_RE=/(^|[;&(\n]|\|\|)\s*sudo\s/;  // as sudo_steps.SUDO: sudo where a command starts
+const SUDO_RE=/(^|[;&(\n|!])\s*sudo\s/;  // as sudo_steps.SUDO: sudo where a command starts
 const hasSudo=n=>(needD(n).step_more||[]).some(m=>m&&SUDO_RE.test(m.cmd||''));
 function sudoHTML(n,o={}){if(!hasSudo(n))return '';
   const r=o.res, f=`givesec:${n.id}:sudo`;

@@ -14,7 +14,7 @@ OUT_MAX = 20000  # characters of a step's output kept
 HERE = ('', 'this machine', 'here', 'localhost', 'local')
 # sudo where a command starts (line start, after ; & && || or a subshell's '('): an argument named sudo ('echo sudo')
 # or a sudo reading a pipe never gets the password
-SUDO = re.compile(r'(?:^|(?<=[;&(\n])|(?<=\|\|))(\s*)sudo(?=\s)')
+SUDO = re.compile(r'(?:^|(?<=[;&(\n|!]))(\s*)sudo(?=\s)')  # also after a pipe: askpass reads fd 3, not the pipe
 # Put before a step with sudo: a throw-away askpass helper (it holds no password) that reads one line from fd 3.
 ASKPASS = """h=$(mktemp) || exit 1
 trap 'rm -f "$h"' EXIT

@@ -53,8 +53,9 @@ def test_only_listed_run() -> None:
     eq(r['expect'], [{'text': 'ok', 'seen': True}], "'What you should see' is checked against the output")
     eq(SS.sudo_steps(detail('echo plain')), [], 'an item with no sudo gets no button')
     eq(SS.sudo_steps(detail('pseudo x')), [], "'pseudo' is not sudo")
-    eq(SS.argv('echo sudo; grep sudo f | sudo tee x', ''), (['bash', '-c', 'echo sudo; grep sudo f | sudo tee x'], 0),
-       'a sudo that is an argument or reads a pipe gets no password')
+    eq(SS.argv('echo sudo; grep sudo f', ''), (['bash', '-c', 'echo sudo; grep sudo f'], 0),
+       'a sudo that is an argument gets no password')
+    eq(SS.argv('grep a f | sudo tee x', '')[1], 1, 'a sudo reading a pipe gets it (through askpass, not stdin)')
     eq(SS.argv('a && sudo b || sudo c', '')[1], 2, 'a sudo after && or || gets it')
     eq(SS.run_steps(detail('echo x'), PW, run=run)['ok'], False, 'nothing runs for an item without sudo')
     eq(len(seen), 2, '... and no command ran')

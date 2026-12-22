@@ -1,7 +1,7 @@
 # F797 Sudo once for Needs you steps
 
 Done:
-- `agent_runner/sudo_steps.py`: picks the steps of an item's asks file that have commands (only when one holds `sudo`), runs them in order (`bash -c` here, `ssh -o BatchMode=yes HOST bash -c …` for another `on`), every `sudo` rewritten to `sudo -S -p ''` with the password fed on stdin once per sudo. A non-zero exit stops the rest. Output masks the password. "What you should see" lines are reported as seen / not seen in the output (they are not tied to a step in the asks file, so they are checked against all output, not used to fail a step).
+- `agent_runner/sudo_steps.py`: picks the steps of an item's asks file that have commands (only when one holds `sudo`), runs them in order (`bash -c` here, `ssh -o BatchMode=yes HOST bash -c …` for another `on`), every `sudo` rewritten to `sudo -k -A` with an askpass helper reading the password from fd 3 (not `sudo -S`: stdin would let other commands read it). A non-zero exit stops the rest. Output masks the password. "What you should see" lines are reported as seen / not seen in the output (they are not tied to a step in the asks file, so they are checked against all output, not used to fail a step).
 - `web.py`: POST `/sudo-steps` {tid, password}, refused unless the connection is secure (https or loopback, same `devices.channel` as secrets). Password not logged, not in any answer.
 - Page: `sudoHTML` (010-plan.logic.js) draws a password field (`givesec:` key, so it is never saved with the page's kept fields and is cleared like other secrets) and a "Run them for me" button; `sudoRun` (070-plan.js) posts and empties the field; results show each step's output.
 - Tests: `tests/test_sudo_steps.py` (only the listed commands, real bash run with a stand-in sudo: failed step stops the rest and shows its output, password in no file afterwards, masking, wrong password); `test_sudo_steps_page_f797` in test_web_home.py.
@@ -22,3 +22,4 @@ Third attempt: wip/F797-2 ported onto current main (conflicts with F807 stepRun 
 **Not verified**: a real sudo and a real ssh host (needs the person's password); covered by a stand-in sudo.
 
 Fourth attempt (s2): brought the F797 files and hunks of wip/F797-4 onto current main (that wip also held stale reversions of other tasks, left out); sudo_steps, web_home, page_js, page_logic pass.
+- Review (4th): a sudo after a pipe or ! now gets the password too (askpass reads fd 3, so this is safe); journal fixed to say -k -A, not -S.
