@@ -205,12 +205,16 @@ def settle_backlog(c, files, done: set) -> None:
         if not r:
             continue
         if r.get('settled') and r.get('acted'):
+            if fold_checks(c, tid, r):
+                continue
             if not left_behind_only(r):
                 continue
             r = dict(r, left_behind=r.pop('leftover'), handled=True)  # B1192: an old leftover-only card closes
         if not r.get('settled'):
             r = settle(c, tid, r, r.get('asked') or tid)
         r = act(c, tid, r)
+        if fold_checks(c, tid, r):
+            continue
         if outcome.needs_person(r):
             f.write_text(json.dumps(r), encoding='utf-8')
             continue
@@ -221,6 +225,22 @@ def settle_backlog(c, files, done: set) -> None:
         except (OSError, AttributeError):
             pass
         outcome.close(outcome.item_id(tid), c)
+
+
+def fold_checks(c, tid: str, r: dict) -> bool:
+    """F839: an outcome whose only news is a skipped check goes on the one 'Try these by hand' card, not a card of its
+    own; its own card closes (kept in its history). True when folded."""
+    from agent_runner import outcome
+    if not outcome.check_only(r) or r.get('shelved'):
+        return False
+    try:
+        outcome.keep_by_hand(c, tid, list(r.get('checks') or []), r.get('asked') or tid)
+        c.notes('outcome-history', f'{tid}.json').write_text(json.dumps(
+            {**r, 'why': 'its skipped checks went on the try-by-hand list', 'at': time.time()}), encoding='utf-8')
+        outcome.close(outcome.item_id(tid), c)
+    except (OSError, AttributeError, SystemExit):
+        return False
+    return True
 
 
 # --- B1147a: an outcome whose blocker an agent can act on is queued again; after 2 tries in a chain it closes ------

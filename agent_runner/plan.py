@@ -2007,6 +2007,10 @@ def _answer(tid: str, text: str, todo) -> None:
     """Reopen `tid` with the person's answer noted. B767: an ask the run has not blocked yet is settled with it, so
     `block_asks` never files it after."""
     from agent_runner.asks import settle_ask
+    from agent_runner import need_stale  # F839: a reply to a question closed for want of an answer brings it back
+    if tid not in open_ids(lines(ensure(todo)[0])) and need_stale.reopen_on_reply(tid, *ensure(todo)):
+        note(tid, text, todo=todo)
+        return
     if _parked_ask(tid, todo):
         note(tid, text, todo=todo)
         _clear_ask(tid, todo)
