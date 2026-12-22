@@ -291,5 +291,19 @@ def test_fetched_copy_b1056(tmp: Path) -> None:
     check('fetching a local copy failed' in S.C.notes('run.log').read_text(encoding='utf-8'), 'and run.log says so')
 
 
+def test_page_letters_b1209(tmp: Path) -> None:
+    """B1209: an option the page labels 'B. Loop' shows B on the card, wherever it stands; plain letters only when none is given."""
+    out = run(tmp, """const h = questionRowsHTML({id: 'u9', question: 'Which icon?', options: [{name: 'B. Loop', rec: true}, {name: 'A. Ring'}, {name: 'Option C: Dot'}]});
+      say([...h.matchAll(/class="olt">([^<]*)<[^]*?oname">([^<]*)</g)].map(m => m[1] + ' ' + m[2]), (h.match(/Go with ([A-Z]+)</) || [])[1]);
+      const p = questionRowsHTML({id: 'u8', question: 'Which?', options: [{name: 'Loop'}, {name: 'Ring'}]});
+      say([...p.matchAll(/class="olt">([^<]*)</g)].map(m => m[1]));""")
+    if out is None:
+        return
+    eq(out[0], [['B Loop', 'A Ring', 'C Dot'], 'B'], "the page's own letters on the rows and on Go with")
+    eq(out[1], [['A', 'B']], 'no letters given: by position')
+    plan = (W.PAGE_DIR / '070-plan.js').read_text(encoding='utf-8')
+    check('optLabelAt(' in plan[plan.index('function conceptPickHTML'):plan.index('const needPage')], 'Needs you draws the same letters')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(f) for f in (test_mark, test_send, test_other_question, test_typed, test_command, test_reload, test_talked_about, test_called, test_options_page, test_one_builder, test_need_card, test_concept_pick, test_popup_bar, test_own_letters, test_concept_frame_b1044a, test_fetched_copy_b1056)]))
+    raise SystemExit(report([in_tmp(f) for f in (test_page_letters_b1209, test_mark, test_send, test_other_question, test_typed, test_command, test_reload, test_talked_about, test_called, test_options_page, test_one_builder, test_need_card, test_concept_pick, test_popup_bar, test_own_letters, test_concept_frame_b1044a, test_fetched_copy_b1056)]))
