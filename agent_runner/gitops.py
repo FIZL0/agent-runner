@@ -272,3 +272,14 @@ def shell(cmd: str, cwd, env: dict | None, timeout: float) -> tuple[int | None, 
     except subprocess.TimeoutExpired:
         return None, ''
     return r.returncode, (r.stdout or '') + (r.stderr or '')
+
+
+def sync_submodules(cwd: Path) -> str:
+    """B1206: put every submodule of the worktree `cwd` on the commit its HEAD records (`git submodule update
+    --init --force --recursive`), so a gate or repair run after a merge that bumps a submodule builds the new
+    one, not what the worktree had checked out before. '' when done or there are none, else git's error."""
+    if not (Path(cwd) / '.gitmodules').exists():
+        return ''
+    r = git('-c', 'protocol.file.allow=always', 'submodule', 'update', '--init', '--force', '--recursive',
+            cwd=cwd, stdin=subprocess.DEVNULL, env={**os.environ, 'GIT_TERMINAL_PROMPT': '0'}, timeout=NET_TIMEOUT)
+    return '' if not r.returncode else (r.stderr.strip() or r.stdout.strip() or f'exit {r.returncode}')

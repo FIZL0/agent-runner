@@ -22,7 +22,7 @@ from contextlib import ExitStack
 from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, branch_queue as bq, lessons_ask, merge_fixable, merge_run, pause_hold, pitch, plan as P, plan_concepts, plan_guard as PG, plan_merge, plat, plansync, pr, quiet, red_main, research_queue, sched, stack
 from agent_runner.brief import findings_globs, research_task
 from agent_runner.done import DOCS_SKIP, PARTIAL, TESTED, docs_only, gate, gate_passed_on
-from agent_runner.gitops import _net
+from agent_runner.gitops import _net, sync_submodules
 from agent_runner.merge_wait import fixing_ahead_of, on_release
 from agent_runner.sched import agent_held, AgentHeld
 from agent_runner.strays import drop_strays, new_empty
@@ -449,6 +449,8 @@ def merge_gate(tid: str, d: Path, env: dict, batch: dict | None = None) -> tuple
     `adopt_merge`), and one a tree it already passed on skips: a gate can take an hour."""
     if not (cmd := C.run['test']):
         return 0, ''
+    if err := sync_submodules(d):  # B1206: a merge that bumps a submodule is tested on the new commit
+        log(f'{tid}: could not update the submodules before the gate: {err.splitlines()[-1]}')
     if plat.WINDOWS:
         return gate(d, full=True, env=env)
     gates = C.notes(GATES)
@@ -597,6 +599,7 @@ def repair_merge(tid: str, branch: str, cwd: Path, riders: list[str] = (), base:
         else:
             own = ''
             log(f'{tid}: the merge fails the gate — handing it to a repair session')
+    sync_submodules(cwd)  # B1206: the repair session sees the merge's submodule commits
     before = git('rev-parse', 'HEAD', cwd=cwd).stdout.strip()
     if kept(tid, before, '', cwd, 'repair'):
         return None
