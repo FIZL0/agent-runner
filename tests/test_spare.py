@@ -81,6 +81,11 @@ def test_rules(tmp: Path):
     has(SP.verdict(use(), NOW, NOW, CAPS, busy='(spare) task R1 in x')[1], r'R1 in x is open', 'another open (spare): nothing')
     has(SP.verdict(use(), NOW, NOW, CAPS, proposals=3)[1], r'3 \(spare\) proposals', '3 unanswered proposals: nothing')
     check(ok(use(), NOW, NOW, CAPS, proposals=2), '2 unanswered proposals: queue')
+    now = {**CAPS, 'spare_limit': 'now'}  # F829a: no 24 h window
+    check(ok(use(left_h=6 * 24), NOW, NOW, now), 'now: 6 days out still queues', SP.verdict(use(left_h=6 * 24), NOW, NOW, now))
+    has(SP.verdict(use(left_h=6 * 24, session=70), NOW, NOW, now)[1], r'session usage 70%', 'now: session 70% holds')
+    has(SP.verdict(use(left_h=6 * 24, week=90), NOW, NOW, now)[1], r'weekly_max', 'now: weekly_max holds')
+    has(SP.verdict(use(left_h=6 * 24), NOW, NOW, now, busy='(spare) task R1 in x')[1], r'is open', 'now: one at a time')
 
 
 def test_queue(tmp: Path):
@@ -157,7 +162,8 @@ def test_off_and_idle(tmp: Path):
     eq(CF.Config(S.ROOT).run['spare_limit'], False, 'off by default in a project that sets it false')
     eq(queue((use(), NOW)), '', 'off: nothing')
     eq(status.spare_line(), '', 'off: status says nothing')
-    has(CFS.setting_problem('run', 'spare_limit', 'yes'), r'true or false', 'a switch')
+    has(CFS.setting_problem('run', 'spare_limit', 'yes'), r'must be one of', 'off, on or now')
+    eq(CFS.setting_problem('run', 'spare_limit', 'now'), '', 'now is a value')
     eq(SP.tick(SimpleNamespace(idle_said=False, branch='main')), '', 'not idle: no look')
     repo = Path(tempfile.mkdtemp(dir=tmp))
     git(repo, 'init', '-q', '-b', 'main')

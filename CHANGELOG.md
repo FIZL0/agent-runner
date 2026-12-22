@@ -7,6 +7,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: R54 merge health finding: waits and repairs came from a racy gate test, already fixed (R54)
 - Fixed: R55 merge health finding: waits and repairs came from a racy gate test, already fixed (R55)
 - Changed: R53 merge health finding journal (racy gate tests caused the repairs) (R53)
+- Added: [run] spare_limit = "now" queues (spare) tasks whenever a run is idle, under weekly_max and 70% session use; agent-runner spare now|on|off sets it (F829a)
 ## 0.135.1 (2026-12-21)
 
 - Fixed: merge health's look was refused when an open task looked similar; a real plan add now leaves git status clean (T179)

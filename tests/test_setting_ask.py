@@ -64,7 +64,7 @@ def test_spare_row(tmp: Path) -> None:
     s = CFS.settings_snapshot(fake_repo(tmp))
     keys = {f"{t['table']}.{k['key']}": k for t in s['tables'] for k in t.get('keys') or []}
     k = keys.get('run.spare_limit') or {}
-    eq((k.get('type'), k.get('group'), k.get('home'), k.get('default')), ('switch', 'upkeep', 'device', False), 'a switch in Upkeep, saved for this machine')
+    eq((k.get('type'), k.get('group'), k.get('home'), k.get('default')), ('choice', 'upkeep', 'device', False), 'a choice in Upkeep, saved for this machine')
     check('leftover Claude usage' in k.get('desc', '') and 'yes or no' in k.get('desc', ''), 'said in plain words', k.get('desc'))
     a = keys['run.auto_audit']
     check(a['group'] == 'upkeep' and 0 < k['order'] - a['order'] < 10, 'beside Audit by itself', (a['order'], k['order']))

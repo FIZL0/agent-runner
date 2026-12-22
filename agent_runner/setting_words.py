@@ -336,6 +336,7 @@ _CHOICES: dict[str, dict[str, str]] = {
     'run.grill': {'ask': 'When I ask', 'big': 'Also big asks', 'off': 'Off'},
     'run.voice_learn': {'ask': 'Offer', 'off': 'Off'},
     'run.needs_order': {'oldest': 'Oldest first', 'newest': 'Newest first', 'plan': "The plan's"},
+    'run.spare_limit': {'false': 'Off', 'true': 'Near the weekly reset', 'now': 'Now'},
     'run.engine': {'terminal': 'Terminal', 'stream': 'Stream'},
     'run.ci_watch': {'auto': 'On', 'false': 'Off'},
     'run.issues_watch': {'true': 'On', 'false': 'Off'},
