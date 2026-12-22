@@ -2,7 +2,6 @@
 
 ### Next
 
-- [ ] **V100** (follow-up, critical) Release: bump the version where the project keeps it, per the project's versioning rules (e.g. its README, CHANGELOG.md or AGENTS.md), move CHANGELOG.md's Unreleased entries under the new version heading, commit to main so the release workflow tags and publishes it. Check: the release workflow passed (gh run list) and gh release view shows the new tag Versioning rules: docs/SETUP.md#versions.
 - [ ] **F834** DECIDEs with a recommended answer that only close or re-queue work take it after 3 days with an undoable note; an approved concept queues its build at once instead of asking (iFizBox F539); checks that cannot run unattended (hour-long waits, iFizBox T195) go to the by-hand list, not Needs you. Check: a 3-day-old recommended DECIDE is auto-confirmed and can be undone.
 - [ ] **B1203** A project's Needs you shows only that project: iFizBox showed R144, a merge-health item about lumen (omarchy-desktop), and runner-meta questions (re-sort cards, usage %). Check: a project's needs shows no other project's item.
 - [ ] **B1202** Needs you shows one item per thing: a Next try task and the outcome card it came from that ask the same check merge into one (iFizBox: B698 and outcome-B695 both ask for the Add Tweaks Chromium check); nested 'Next try at ... (Run the check X skipped) skipped' titles flatten to the plain thing; outcome cards get a plain-words title, not the commit summary. Check: the B695/B698 shape shows once with a short title.
