@@ -121,6 +121,10 @@ def sweep(root: Path, ask: Callable[[str], str] = model_ask, cmd=plan_cmd, log: 
     log = log or c.notes('need-review.jsonl')
     say = say or (lambda line: _run_log(c, line))
     lines = []
+    from . import need_stale  # F839: stale and superseded asks go first, before the model looks
+    for line in need_stale.settle(root, cmd):
+        say(line)
+        lines.append(line)
     for item in items(root):
         out = review_item(item, ask, log)
         if out is item:
