@@ -13,6 +13,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: an approved concept's build no longer asks again which option to build (F834a)
 - Changed: dropped the plan to leave plan/ out of task worktrees (F741)
 - Added: Needs you items whose steps hold sudo get a 'Run them for me' button that runs exactly those steps once with a typed sudo password, never kept (F797)
+- Fixed: the old merge-health question is dropped also in projects whose plan lives in its own repo (T187)
 - Changed: T189 live check of the Needs-you review sweep recorded as not yet possible (T189)
 - Changed: merge health note for partyboard repairs (R62)
 ## 0.137.0 (2026-12-22)

@@ -119,7 +119,7 @@ def open_item(text: str | None = None) -> str:
     try:
         if text is None:
             from agent_runner.state import C
-            text = (Path(C.root) / 'plan' / 'TODO.md').read_text()
+            text = Path(C.todo).read_text()
     except Exception:  # noqa: BLE001
         return ''
     m = re.search(r'^- \[[ ~]\] \*\*([A-Z]+\d+\w*)\*\*.*? Merge health: answer which recommended change', text, re.M)
@@ -131,13 +131,16 @@ def drop_old_item(log: Callable[[str], None] = print, root: Path | None = None) 
     project's own plan; returns the id dropped ('' when none or it failed)."""
     import subprocess
     try:
-        if root is None:
+        if root is None:  # T187: the plan may live in its own repo (`[plan] repo`), and an installed run has no ./run
+            from agent_runner.config import runner_cmd
             from agent_runner.state import C
-            root = Path(C.root)
-        tid = open_item((root / 'plan' / 'TODO.md').read_text())
+            root, todo, cmd = Path(C.root), Path(C.todo), runner_cmd()
+        else:
+            todo, cmd = root / 'plan' / 'TODO.md', [str(root / 'run')]
+        tid = open_item(todo.read_text())
         if not tid:
             return ''
-        r = subprocess.run([str(root / 'run'), 'plan', 'drop', tid, 'merge health no longer asks'], cwd=root,
+        r = subprocess.run([*cmd, 'plan', 'drop', tid, 'merge health no longer asks'], cwd=root,
                            capture_output=True, text=True, timeout=120)
         if r.returncode:
             raise RuntimeError(r.stderr.strip()[:200] or f'exit {r.returncode}')
