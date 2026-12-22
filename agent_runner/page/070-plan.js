@@ -71,9 +71,9 @@ const optLetter=j=>(j>=26?optLetter(Math.floor(j/26)-1):'')+String.fromCharCode(
 const optShort=s=>String(s||'').replace(/^\s*(?:option\s+)?[A-Z]{1,2}\s*[·:.)\-–—]\s*/i,'').replace(/\s*[(\[—–-]*\s*recommended\s*[)\]]?\s*$/i,'').replace(/\s*★\s*/g,' ').trim()||String(s||'');
 function optRows(n){
   const ks=(n.acts||[]).filter(isAnswer), as=n.answers||[];
-  return ks.map((k,j)=>{const r=(n.rows||[])[j]||{}, a=as[j]||{}, nm=optShort(r.name||a.label||(n.labels||{})[k]||'');
-    /* B979: a bare letter ('A', the fallback answer) is no name: the row shows its letter once */
-    return {key:k,name:nm.replace(/\s*\(recommended\)$/i,'').trim().toUpperCase()===optLetter(j)?'':nm,line:r.line||'',rec:r.rec!=null?!!r.rec:a.rec!=null?!!a.rec:/recommended/i.test(a.label||'')}});
+  return ks.map((k,j)=>{const r=(n.rows||[])[j]||{}, a=as[j]||{}, raw=r.name||a.label||(n.labels||{})[k]||'', nm=optShort(raw), lt=typeof optLabelAt==='function'?optLabelAt(raw,j):optLetter(j);
+    /* B979: a bare letter ('A', the fallback answer) is no name: the row shows its letter once; B1209: the page's own letter */
+    return {key:k,lt,name:nm.replace(/\s*\(recommended\)$/i,'').trim().toUpperCase()===lt?'':nm,line:r.line||'',rec:r.rec!=null?!!r.rec:a.rec!=null?!!a.rec:/recommended/i.test(a.label||'')}});
 }
 function conceptPickHTML(n,i,more=''){
   const rs=optRows(n), id=esc(n.id), rec=rs.findIndex(r=>r.rec), got=(S.optSel||{})[n.id], sel=got!=null&&got<rs.length?got:rec>=0?rec:0;
@@ -88,7 +88,7 @@ function conceptPickHTML(n,i,more=''){
   const menu=other.length||page?`<button class="icon" data-optmenu="${id}" aria-expanded="${menuOn}" aria-label="More" title="More">${I.dots}</button>`:'';
   const fold=menuOn?`<div class="btns tight" data-k="optmenu:${id}">${actBtns(other,n.id,n.labels)}${page?`<a class="btn" href="${esc(page)}" target="_blank" rel="noopener">Open ${I.ext}</a>`:''}</div>`:'';
   return `<div class="optrows" role="group" aria-label="Its options">${shown.map(row).join('')}${left>0?`<button class="optrow optmore" data-optmore="${id}">Show ${left} more</button>`:''}</div>
-    <div class="btns optgo"><button class="btn pri${ctlBusy(s.key,n.id)?' busy':''}" data-ctl="${esc(s.key||'')}" data-tid="${id}">Go with ${optLetter(sel)}</button>${more}<span class="grow"></span>${icons}${menu}</div>${fold}${actSure(n.acts,n.id)}`;
+    <div class="btns optgo"><button class="btn pri${ctlBusy(s.key,n.id)?' busy':''}" data-ctl="${esc(s.key||'')}" data-tid="${id}">Go with ${s.lt||optLabelAt('',sel)}</button>${more}<span class="grow"></span>${icons}${menu}</div>${fold}${actSure(n.acts,n.id)}`;
 }
 /* F411: an item's page: its link, or the run page's own copy of a pick sheet with no claude.ai page */
 const needPage=n=>n.url||(n.page?tq(n.page):'');
