@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: an approved concept's build no longer asks again which option to build (F834a)
 - Changed: T189 live check of the Needs-you review sweep recorded as not yet possible (T189)
 ## 0.137.0 (2026-12-22)
 
