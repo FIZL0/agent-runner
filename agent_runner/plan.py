@@ -1965,7 +1965,9 @@ def asks(todo=None, all: bool = False) -> list[tuple[str, str, str, str, str, st
         elif s := _stuck_why(tail):
             held = [h for h, ids in _waiters(ls).items() if tid in ids]
             what = s[0] + (f' (holds {", ".join(held)} too)' if held else '')  # answering it frees those
-            item = (STUCK, tid, '', what, s[1], title_of(l), s[2])
+            # F837: it asks the person nothing, so it is parked: listed with the shelved ones (on request, and on the
+            # run page's Plan), never under Needs you, and no push
+            item = (STUCK, tid, '', what, s[1], title_of(l), True)
         else:
             continue
         if all or not item[6]:

@@ -63,6 +63,7 @@ from agent_runner import asks, audit_fix, lessons_ask, plan, plansync, shared_to
 from agent_runner.config import cfg, finished_mark
 from agent_runner.done_docs import DOCS_SKIP, changed, docs_only  # noqa: F401  (moved; kept importable here)
 from agent_runner.done_refusals import artifact_refusal, concept_link_refusal, outcome_refusal, until_refusal  # noqa: F401
+from agent_runner.done_refusals import parked_notice  # F837
 from agent_runner.done_refusals import recheck_list, recheck_refusal  # B1190a
 from agent_runner.done_refusals import review_line, review_refusal
 from agent_runner.done_writeup import (journal_entry, journal_link, keep_page, keep_writeup,  # noqa: F401
@@ -196,6 +197,8 @@ def main(argv: list[str] | None = None) -> int:
     if why := asks.line_refusal(a.id, a.blocked, a.after, a.until, c, PROG):  # B795
         print(why, file=sys.stderr)
         return 2
+    if a.blocked and (n := parked_notice(a.blocked, a.after, a.until)):  # F837
+        print(n, file=sys.stderr)
     if why := concept_link_refusal(a.id, a.blocked, c):  # B839
         print(why, file=sys.stderr)
         return 2
