@@ -24,10 +24,13 @@ const scrolled=a=>a.some(s=>{const [el,top,h]=s;if(el.scrollHeight===h)return el
 const drawerOn=()=>{const m=document.querySelector('.top .menu');return !!(m&&m.offsetParent)};
 /* B813: the drawer opens without the keyboard; before render, which would hand the focus on. The draft stays */
 function drawerBlur(){if(TOUCH()&&typingIn(document.activeElement))document.activeElement.blur()}
+/* B1212: a text box keeps its touches only while it is being typed in (or a slider): Settings is mostly boxes, and a
+   swipe right that starts on one that is not in use opens the drawer as anywhere else */
+const fieldOwns=el=>{const f=el.closest('input,textarea,select');return !!f&&(f===document.activeElement||f.type==='range')};
 document.addEventListener('touchstart',e=>{
   if(SW&&SW.on&&!SW.sheet){if(e.touches.length>1&&!SW.pl)return;swipeEnd(false)}  // B167: a second finger does not end the lock
   SW=null;const t=e.touches[0], el=e.target;
-  if(e.touches.length!==1||!el.closest||el.closest('input,textarea,select,video,[contenteditable],iframe,dialog,.obpop,.cview,.mic.hold')||DR&&DR.on)return;
+  if(e.touches.length!==1||!el.closest||el.closest('video,[contenteditable],iframe,dialog,.obpop,.cview,.mic.hold')||fieldOwns(el)||DR&&DR.on)return;
   if(S.sheet){if(el.closest('#sheet')&&$('sheet').scrollTop<=0)SW={sheet:true,x:t.clientX,y:t.clientY,at:e.timeStamp,d:0,on:false,ly:t.clientY,lt:e.timeStamp,v:0,base:0};return}
   const scr=scrollers(el), dr=drawerOn()&&!(el.closest('#body,#dock')&&sideways(el))&&(typeof workDrawerSwipe!=='function'||workDrawerSwipe(el,t.clientX)), pull=pullPane(el,scr);
   if(!dr&&!pull)return;
