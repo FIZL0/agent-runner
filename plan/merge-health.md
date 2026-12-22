@@ -72,3 +72,5 @@ Update (R88): lumen (omarchy-desktop) slow merges, median 1 min, worst 8 h 4 min
 Update (R89): partyboard (omarchy-desktop) 2 flaky test runs in a day. This worktree holds no partyboard failing output. The only known flake in partyboard is the lobby_c.rs timing race (R72). Nothing new to file; the check reopens if it recurs.
 
 Update (R90): partyboard (omarchy-desktop) 10 repairs, 6 evictions in a day. Identical counts to R72/R77/R85, whose ssh read found the cause (submodule checkout in gate/repair worktrees, plus the lobby_c.rs timing race); the runner fix was filed then. This worktree holds no new partyboard repair output. Nothing new filed.
+
+Update (R91): agent-runner (omarchy-corsairai) 107 repairs, 33 evictions in a day. Same as R78: the counts come from stack-test fixture output and the old CHANGELOG conflicts (fixed by B1148), plus the R74 "repair committed nothing" case. No new cause found, nothing filed.
