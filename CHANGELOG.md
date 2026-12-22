@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.136.0 (2026-12-21)
+
 - Changed: merge health findings for R57 written up in the journal (R57)
 - Changed: merge health findings for R59 written up in the journal (R59)
 - Changed: merge health findings for R58 written up in the journal (R58)
