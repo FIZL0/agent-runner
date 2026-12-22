@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: R53 merge health finding journal (racy gate tests caused the repairs) (R53)
 ## 0.135.1 (2026-12-21)
 
 - Fixed: merge health's look was refused when an open task looked similar; a real plan add now leaves git status clean (T179)
