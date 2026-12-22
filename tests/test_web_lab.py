@@ -152,4 +152,39 @@ with tempfile.TemporaryDirectory() as d:
     check(web_lab.agent_lab(), ['/bin/agent-lab'], 'a failed upgrade still starts the lab')
     check(web_lab.STAMP.read_text().strip(), 'abc', 'a failed upgrade keeps the old stamp')
     web_lab.lab_rev, web_lab.upgrade_cmds, web_lab.STAMP, web_lab.shutil.which = saved[:4]
+# B1213: the own lab chat imports the checkout's agent_runner, so a new commit there is new lab code
+with tempfile.TemporaryDirectory() as d:
+    r = Path(d)
+    (r / 'tools').mkdir()
+    (r / 'agent_runner').mkdir()
+    (r / 'tools' / 'lab_chat.py').write_text('x\n')
+    (r / 'tools' / 'lab.py').write_text('x\n')
+    (r / 'agent_runner' / 'web.py').write_text('a = 1\n')
+    git = ['git', '-C', d, '-c', 'user.name=t', '-c', 'user.email=t@t']
+    subprocess.run([*git, 'init', '-q'], check=True)
+    subprocess.run([*git, 'add', '.'], check=True)
+    subprocess.run([*git, 'commit', '-qm', 'one'], check=True)
+    before = web_lab.rev_of(r)
+    (r / 'agent_runner' / 'web.py').write_text('a = 2\n')
+    subprocess.run([*git, 'commit', '-qam', 'two'], check=True)
+    check(web_lab.rev_of(r) != before, True, 'a new commit of the checkout\'s agent_runner is a new lab rev')
+# B1213: a lab that never says its port is killed and reaped, not left behind as a process
+saved = web_lab.command
+web_lab.command = lambda r: ([sys.executable, '-c', 'print("no port", flush=True); import time; time.sleep(60)'], Path('.'))
+procs = []
+real = web_lab.sp.Popen
+
+
+def spy(*a, **k):
+    p = real(*a, **k)
+    procs.append(p)
+    return p
+
+
+web_lab.sp.Popen = spy
+try:
+    check(web_lab.start(Path('/nonexistent-b1213')), 0, 'a lab with no port line does not start')
+    check(bool(procs) and procs[0].returncode is not None, True, 'the failed lab is reaped')
+finally:
+    web_lab.sp.Popen, web_lab.command = real, saved
 sys.exit(1 if bad else 0)

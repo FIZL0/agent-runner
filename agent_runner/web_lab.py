@@ -190,6 +190,14 @@ def rev_of(r: Path) -> str:
                 parts.append(f'{f.name}:{st.st_size}:{st.st_mtime_ns}')
             except OSError:
                 pass
+        # B1213: the lab chat imports the checkout's agent_runner, so a new commit there is new lab code too
+        try:
+            out = sp.run(['git', '-C', str(r), 'rev-parse', 'HEAD'], capture_output=True, text=True,
+                         stdin=sp.DEVNULL, timeout=20, check=False)
+            if out.returncode == 0:
+                parts.append(out.stdout.strip())
+        except (OSError, sp.SubprocessError):
+            pass
         return ' '.join(parts)
     return lab_rev()
 
@@ -231,7 +239,7 @@ def start(r: Path) -> int:
         try:
             port = int(line.strip().rsplit(':', 1)[1].split('/')[0])
         except (IndexError, ValueError):
-            p.kill()
+            _kill(p)  # B1213: reaped too, or it stays behind as a dead lab_chat process
             return 0
         if not _lab:
             atexit.register(stop_all)  # the lab ends with the run page
@@ -251,8 +259,7 @@ def refresh() -> int:
 def stop_all() -> None:
     with _lock:
         for p, _, _ in _lab.values():
-            if p.poll() is None:
-                p.kill()
+            _kill(p)
         _lab.clear()
 
 
