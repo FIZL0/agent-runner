@@ -86,3 +86,5 @@ Update (R95): Clay (ryha) 4 repairs, 2 evictions in a day. Same counts as R68/R7
 Update (R96): lumen (ryha) slow merges, median 1 min, worst 8 h 4 min with one gate at a time. Same as R60/R69/R70/R75/R83/R88: the worst case is the T102 wait on a person's answer plus the old CHANGELOG conflict path (fixed by B1148). Nothing new to file; the check reopens if it recurs.
 
 Update (R97): partyboard (ryha) 2 flaky test runs in a day. This worktree holds no partyboard failing output. The only known flake in partyboard is the lobby_c.rs timing race (R72), which the task's session repaired. Nothing new to file; the check reopens if it recurs.
+
+Update (R98): partyboard (ryha) 10 repairs, 6 evictions in a day. Identical counts to R72/R77/R85/R90, whose ssh read found the cause (submodule checkout in gate/repair worktrees, plus the lobby_c.rs timing race); the runner fix was filed then. This worktree holds no new partyboard repair output. Nothing new filed.
