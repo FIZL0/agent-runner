@@ -30,3 +30,5 @@ Update (R67): openmx-mods (omarchy-corsairai) 7 repairs, 7 evictions in a day. T
 Update (R68): Clay (ryha) 4 repairs, 2 evictions in a day. Read Clay's run.log over ssh (omarchy-desktop): all in 2026-12-21, project-side. T111 had conflicts in binary audio refs (assets-studio/refs/audio/*.ogg), resolved by the fix session; F381e failed the merged gate because a test read a sheet another task rebuilt (4-bit vs 8-bit PNG); F379 failed because PlayerBuilder.cs was not csharpier-formatted. Each was repaired in one session. No CHANGELOG conflict, no runner cause. Nothing filed.
 
 Update (R69): lumen (ryha) T102 waited 7 h 46 min. T102 is a check task that waited on a person's DECIDE (spend a real agent session on a repair?), then a retry after B1148; the wait was the person's answer, not a merge fault. Nothing filed.
+
+Update (R70): lumen (ryha) slow merges, median 1 min, worst 8 h 0 min with one gate at a time. Same as R60/R69: the 8 h worst case is the T102 wait on a person's DECIDE plus the old CHANGELOG conflict path (fixed by B1148); a median of 1 min is healthy. No new cause found, nothing filed.
