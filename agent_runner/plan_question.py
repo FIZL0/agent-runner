@@ -51,3 +51,27 @@ def cut_question(q: str, most: int = 240) -> str:
     end = m[0] if (m := re.search(r' \[[^\[\]]+ / [^\[\]]+\]\.?(?: https?://\S+)*$', q)) else ''
     head, room = q[:len(q) - len(end)], max(most - 1 - len(end), 100)  # a long bracket still leaves the question 100
     return q if len(head) <= room else head[:room].rsplit(' ', 1)[0] + '…' + end
+
+
+OPTIONS_END = re.compile(r'\s*\[([^\[\]]+ / [^\[\]]+)\]\.?((?: https?://\S+)*)$')  # F830a: the bracket of options
+
+
+def question_options(q: str) -> tuple[str, list[dict], str]:
+    """F830a: question `q` split into (its words, its options as {'name', 'rec'}, the links after the bracket). An
+    option marked '(recommended)' has rec True, its name without the mark. No bracket: (q, [], '')."""
+    m = OPTIONS_END.search(q)
+    if not m:
+        return q, [], ''
+    opts = []
+    for o in m[1].split(' / '):
+        rec = bool(re.search(r'\(recommended\)', o, re.I))
+        opts.append({'name': ' '.join(re.sub(r'\(recommended\)', '', o, flags=re.I).split()), 'rec': rec})
+    return q[:m.start()].rstrip(), opts, m[2].strip()
+
+
+def with_options(words: str, opts: list[dict], links: str = '') -> str:
+    """F830a: a question back from `question_options`' parts; the recommended option keeps its mark."""
+    if not opts:
+        return ' '.join(x for x in (words, links) if x)
+    names = ' / '.join(o['name'] + (' (recommended)' if o.get('rec') else '') for o in opts)
+    return ' '.join(x for x in (f'{words} [{names}]', links) if x)
