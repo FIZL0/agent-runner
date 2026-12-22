@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: decision cards letter each option as its concept page does ('B. Loop' shows B), not by position (B1209)
 ## 0.140.3 (2026-12-22)
 
 - Changed: merge health note for openmx-mods repairs (R94)
