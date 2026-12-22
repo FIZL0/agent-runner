@@ -17,13 +17,13 @@ from _check import check, eq, report  # noqa: E402
 from agent_runner import sudo_steps as SS  # noqa: E402
 
 PW = 'hunter2-sekrit'
-# A stand-in sudo: `-S -p ''` read the password from stdin, refuse a wrong one, then run the rest.
+# A stand-in sudo: `-k -A` asks the askpass helper, refuses a wrong password, then runs the rest.
 FAKE_SUDO = f"""#!/bin/sh
-[ "$1 $2" = '-k -S' ] || {{ echo "no -k -S" >&2; exit 9; }}
-shift 4
-IFS= read -r pw
+[ "$1 $2" = '-k -A' ] || {{ echo "no -k -A" >&2; exit 9; }}
+shift 2
+pw=$("$SUDO_ASKPASS")
 [ "$pw" = '{PW}' ] || {{ echo "sudo: wrong password" >&2; exit 1; }}
-exec "$@"
+exec "$@" 3<&-
 """
 
 
@@ -43,7 +43,9 @@ def test_only_listed_run() -> None:
     r = SS.run_steps(d, PW, run=run)
     check(r['ok'], 'both steps ran', r)
     eq(len(seen), 2, 'exactly the two listed commands ran')
-    eq(seen[0][0], ['bash', '-c', "sudo -k -S -p '' systemctl restart x"], 'step 1 runs here with sudo -S')
+    eq(seen[0][0][:2], ['bash', '-c'], 'step 1 runs here')
+    check(seen[0][0][2].endswith('sudo -k -A systemctl restart x') and seen[0][0][2].startswith(SS.ASKPASS),
+          'step 1 asks through the askpass helper', seen[0][0])
     eq(seen[0][1], PW + '\n', 'the password goes once to its one sudo, on stdin')
     eq(seen[1][0][:4], ['ssh', '-o', 'BatchMode=yes', 'mini'], 'step 3 runs on the host it names')
     eq(seen[1][1], (PW + '\n') * 2, 'once per sudo of the step')
@@ -78,6 +80,10 @@ def test_real_run() -> None:
             check(w['ok'] and PW not in w['steps'][0]['out'] and '***' in w['steps'][0]['out'], 'an output that echoes it is masked', w)
             bad = SS.run_steps(detail('sudo true'), 'nope')
             check(not bad['ok'] and 'wrong password' in bad['steps'][0]['out'], 'a wrong password shows sudo saying so')
+            got = Path(t) / 'got'
+            s = SS.run_steps(detail(f'cat > {got}; sudo true; cat >> {got}', f'sudo tee {got}2'), PW)
+            check(s['ok'] and got.read_text() == '' and (Path(t) / 'got2').read_text() == '',
+                  'a command beside sudo, or run by it, reads nothing of the password', s)
         left = [p for p in Path(t).rglob('*') if p.is_file() and PW.encode() in p.read_bytes() and p.name != 'sudo']
         eq(left, [], 'the password is in no file afterwards')
 

@@ -1,6 +1,7 @@
 """F797: sudo once for a Needs you item's steps. Its steps' commands that hold `sudo` run, in order, on the machine each
-step names (ssh for another host), each `sudo` given the password the person typed through `sudo -S`. Only the
-listed commands run; a failed one stops the rest. The password goes to sudo's stdin alone: it is never stored,
+step names (ssh for another host), each `sudo` given the password the person typed through `sudo -A` (an askpass
+helper that reads it from fd 3). Only the
+listed commands run; a failed one stops the rest. The password goes to sudo alone: it is never stored,
 logged, put on a command line or handed to an agent, and every output has it masked before it leaves."""
 from __future__ import annotations
 
@@ -14,6 +15,17 @@ HERE = ('', 'this machine', 'here', 'localhost', 'local')
 # sudo where a command starts (line start, after ; & && || or a subshell's '('): an argument named sudo ('echo sudo')
 # or a sudo reading a pipe never gets the password
 SUDO = re.compile(r'(?:^|(?<=[;&(\n])|(?<=\|\|))(\s*)sudo(?=\s)')
+# Put before a step with sudo: a throw-away askpass helper (it holds no password) that reads one line from fd 3.
+ASKPASS = """h=$(mktemp) || exit 1
+trap 'rm -f "$h"' EXIT
+cat >"$h" <<'ASKPASS_END'
+#!/bin/sh
+IFS= read -r p <&3 && printf '%s\\n' "$p"
+ASKPASS_END
+chmod 700 "$h"
+export SUDO_ASKPASS="$h"
+exec 3<&0 </dev/null
+"""
 
 
 def sudo_steps(detail: dict) -> list[dict]:
@@ -26,9 +38,14 @@ def sudo_steps(detail: dict) -> list[dict]:
 
 
 def argv(cmd: str, on: str) -> tuple[list[str], int]:
-    """The argv a step runs and how many times sudo reads the password: each `sudo` that starts a command becomes `sudo -k -S -p ''`."""
+    """The argv a step runs and how many times sudo reads the password: each `sudo` that starts a command becomes
+    `sudo -k -A`. The password lines come on the step's stdin, which the wrapper moves to fd 3 for the askpass
+    helper alone: the step's commands read /dev/null, so none but sudo can take a password line by accident, and
+    sudo closes fd 3 for the command it runs."""
     n = len(SUDO.findall(cmd))
-    line = SUDO.sub(r"\1sudo -k -S -p ''", cmd)  # -k: it always reads its line, never a cached sign-in
+    line = SUDO.sub(r"\1sudo -k -A", cmd)  # -k: it always asks, never a cached sign-in
+    if n:
+        line = ASKPASS + line
     if on.lower() in HERE:
         return ['bash', '-c', line], n
     return ['ssh', '-o', 'BatchMode=yes', on, 'bash -c ' + shlex.quote(line)], n
