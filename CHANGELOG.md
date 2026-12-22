@@ -5,6 +5,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Changed: merge-health note for openmx-mods repairs (R67)
+- Changed: T196 re-checked F834a live; no concept approved yet to observe (T196)
 ## 0.138.0 (2026-12-22)
 
 - Added: a test that drives POST /sudo-steps over HTTP and checks the password is in no answer, output or file (T186)
