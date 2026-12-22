@@ -6,6 +6,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Changed: a merge repair that gives the same reason twice stops and parks with it (C109)
 - Added: screenshots of the three-way Use spare limit choice in Settings (T181)
+- Fixed: merge health no longer counts a merge queue waiting for the usage limits to reset as finished work waiting over an hour (B1200)
 - Fixed: the merge queue holds a task whose --after task is not on main yet, not only one whose box is unticked (B1199)
 - Fixed: merge health findings: repair sessions without FLAKE line retry 4 times (B1204 filed) (R63)
 - Changed: Try these by hand list trimmed back to 10 checks (T151)
