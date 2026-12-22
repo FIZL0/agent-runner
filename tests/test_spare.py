@@ -78,18 +78,59 @@ def test_rules(tmp: Path):
     check(ok(use(session=None), NOW, NOW, CAPS), 'no live session window: no session use')
     u = use(); u['five_hour'] = {'resets_at': iso(NOW + 60)}
     has(SP.verdict(u, NOW, NOW, CAPS)[1], r'session usage unknown', 'a session window with no %: nothing')
-    has(SP.verdict(use(), NOW, NOW, CAPS, busy='(spare) task R1 in x')[1], r'R1 in x is open', 'another open (spare): nothing')
+    has(SP.verdict(use(week=89, left_h=23), NOW, NOW, CAPS, busy=['a', '(spare) task R1 in x'])[1], r'2 \(spare\) tasks are open', 'open (spare) tasks at the pace: nothing')
     has(SP.verdict(use(), NOW, NOW, CAPS, proposals=3)[1], r'3 \(spare\) proposals', '3 unanswered proposals: nothing')
     check(ok(use(), NOW, NOW, CAPS, proposals=2), '2 unanswered proposals: queue')
     now = {**CAPS, 'spare_limit': 'now'}  # F829a: no 24 h window
     check(ok(use(left_h=6 * 24), NOW, NOW, now), 'now: 6 days out still queues', SP.verdict(use(left_h=6 * 24), NOW, NOW, now))
     has(SP.verdict(use(left_h=6 * 24, session=70), NOW, NOW, now)[1], r'session usage 70%', 'now: session 70% holds')
     has(SP.verdict(use(left_h=6 * 24, week=90), NOW, NOW, now)[1], r'weekly_max', 'now: weekly_max holds')
-    has(SP.verdict(use(left_h=6 * 24), NOW, NOW, now, busy='(spare) task R1 in x')[1], r'is open', 'now: one at a time')
+    has(SP.verdict(use(week=89, left_h=6 * 24), NOW, NOW, now, busy='(spare) task R1 in x')[1], r'R1 in x is open', 'now, slow pace: one at a time')
+
+
+def test_pacing(tmp: Path):
+    eq(SP.pace(30, 6 * 24), 2, '30% used, 6 days left: 2')
+    eq(SP.pace(40, 2), 4, '60% left, 2 h: 4')
+    eq(SP.pace(95, 100), 1, 'little left, long to go: 1')
+    eq(SP.pace(50, 20), 3, '50% left, 20 h: 3')
+    eq(SP.pace(0, 0.01), SP.MAX_OPEN, 'never past MAX_OPEN')
+    now = {**CAPS, 'spare_limit': 'now'}
+    u = use(week=30, left_h=6 * 24)
+    check(SP.verdict(u, NOW, NOW, now, busy=['(spare) task R1'])[0], 'pace 2, one open: queue')
+    has(SP.verdict(u, NOW, NOW, now, busy=['a', 'b'])[1], r'2 \(spare\) tasks are open.*allows 2', 'pace 2, two open: hold')
+    u = use(week=40, left_h=2)
+    check(SP.verdict(u, NOW, NOW, CAPS, busy=['a', 'b', 'c'])[0], 'pace 4, three open: queue')
+    check(not SP.verdict(u, NOW, NOW, CAPS, busy=['a', 'b', 'c', 'd'])[0], 'pace 4, four open: hold')
+    has(SP.verdict(use(week=40, left_h=2, session=70), NOW, NOW, CAPS)[1], r'session usage 70%', 'session cap holds at any pace')
+    with mock.patch.dict(os.environ, {'XDG_STATE_HOME': str(tmp / 'state')}):
+        a = project(tmp)
+        got = [queue((u, NOW)) for _ in range(5)]
+        eq(len([t for t in got if t]), 4, f'four queued at pace 4, not a fifth {got}')
+        eq(len(spares(a)), 4, 'four in the plan')
+        b = project(tmp)
+        eq(queue((u, NOW)), '', 'another project on the login counts the four')
+
+
+def test_room(tmp: Path):
+    from agent_runner import exit_hook, loop, sched, shared_tools
+    project(tmp)
+    with mock.patch.object(exit_hook, 'busy', return_value=False), mock.patch.object(shared_tools, 'pending', return_value=False):
+        room(tmp)
+
+
+def room(tmp: Path):
+    from agent_runner import loop, sched
+    r = SimpleNamespace(idle_said=True, once=False, procs={1: 'x'}, waiting=[], running={}, tried=set(), branch='main')
+    with mock.patch.object(loop, 'SLOTS', 2), mock.patch.object(sched, 'pick', return_value=None):
+        check(SP.room(r), 'a running session and an idle slot: room')
+    with mock.patch.object(loop, 'SLOTS', 1), mock.patch.object(sched, 'pick', return_value=None):
+        check(not SP.room(r), 'every slot busy: no room')
+    with mock.patch.object(loop, 'SLOTS', 2), mock.patch.object(sched, 'pick', return_value='F1'):
+        check(not SP.room(r), 'queued work it may start: no room, never preempted')
 
 
 def test_queue(tmp: Path):
-    with mock.patch.dict(os.environ, {'XDG_STATE_HOME': str(tmp / 'state')}):
+    with mock.patch.dict(os.environ, {'XDG_STATE_HOME': str(tmp / 'state')}), mock.patch.object(SP, 'pace', return_value=1):
         a = project(tmp)
         eq(queue((None, None)), '', 'unknown usage: nothing queued')
         has(status.spare_line(), r'holds off: usage unknown', 'status says why it holds off')
@@ -103,7 +144,7 @@ def test_queue(tmp: Path):
         eq(queue((use(), NOW)), '', 'not a second while the first is open')
         has(status.spare_line(), r'is open for this login', 'and status says so')
 
-        print('two idle projects on one login queue only one task between them')
+        print('two idle projects on one login queue only one task between them (at pace 1)')
         b = project(tmp)
         eq(queue((use(), NOW)), '', 'the other project holds off')
         has(status.spare_line(), rf'{tid} in {a.name}', 'naming the first one')
@@ -126,7 +167,8 @@ def test_reset_mid_run(tmp: Path):
         has(status.spare_line(), r'more than 24 h', 'says when')
 
 
-def test_proposals(tmp: Path):
+@mock.patch.object(SP, 'pace', return_value=1)
+def test_proposals(tmp: Path, _p=None):
     asked = [f'- [~] **R{i}** {SP.TAG} a proposal — BLOCKED: DECIDE: build it? [Yes / No]' for i in range(1, 4)]
     with mock.patch.dict(os.environ, {'XDG_STATE_HOME': str(tmp / 'state')}):
         project(tmp, lines=asked)
@@ -136,7 +178,8 @@ def test_proposals(tmp: Path):
         check(queue((use(), NOW)), 'two: queue')
 
 
-def test_blocked_not_on_person(tmp: Path):
+@mock.patch.object(SP, 'pace', return_value=1)
+def test_blocked_not_on_person(tmp: Path, _p=None):
     with mock.patch.dict(os.environ, {'XDG_STATE_HOME': str(tmp / 'state')}):
         project(tmp, lines=[f'- [~] **R1** {SP.TAG} a proposal — BLOCKED: (after F9) waits'])
         eq(SP.counts(P.lines(S.ROOT / 'plan/TODO.md')), (f'{SP.TAG} task R1', 0), 'blocked on a task is open, not a proposal')
@@ -180,5 +223,5 @@ def in_tmp(f):
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(f) for f in (test_rules, test_queue, test_reset_mid_run, test_proposals, test_blocked_not_on_person, test_tick_idle,
+    raise SystemExit(report([in_tmp(f) for f in (test_rules, test_pacing, test_room, test_queue, test_reset_mid_run, test_proposals, test_blocked_not_on_person, test_tick_idle,
                                                  test_off_and_idle)]))
