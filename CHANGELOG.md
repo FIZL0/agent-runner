@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.137.0 (2026-12-22)
+
 - Changed: a skipped check that cannot run unattended (an hour-long wait) goes on the by-hand list, not Needs you (F834b)
 - Added: Needs you on the run page has a 'Filtered by the review' fold listing what the Needs-you review closed or reworded, with reasons (F831)
 - Changed: merge health note for partyboard flakes (R61)
