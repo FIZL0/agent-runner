@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note for agent-runner repairs (R91)
 ## 0.140.2 (2026-12-22)
 
 - Fixed: a restart no longer raises a false 'landed work on main is not pushed' alarm when main was already pushed (B1208)
