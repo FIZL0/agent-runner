@@ -2005,6 +2005,9 @@ def _answer(tid: str, text: str, todo) -> None:
     """Reopen `tid` with the person's answer noted. B767: an ask the run has not blocked yet is settled with it, so
     `block_asks` never files it after."""
     from agent_runner.asks import settle_ask
+    from agent_runner.same_asks import twins  # F838: a question asked twice is answered once
+    for t in twins(tid, todo) if not _parked_ask(tid, todo) else []:
+        unblock(t, text, todo=todo)
     if _parked_ask(tid, todo):
         note(tid, text, todo=todo)
         _clear_ask(tid, todo)

@@ -387,6 +387,10 @@ def since_event(item, titles: dict[str, str]) -> tuple[str, str, str] | None:
         return stamp, tid, f'queued {tid} to split {ev.get("file") or "?"}: {ev.get("waiters", 0)} ready tasks wait for it'
     if kind == EV_APP_USE and tid:  # F824a: 'queued R6 (app use: 20 landed)'
         return stamp, tid, f'queued {tid} (app use: {ev.get("why") or "?"})'
+    if kind == 'decided by default' and tid:  # F838: auto_decide.EV_DECIDED
+        answer = f': {ev["answer"]}' if ev.get('answer') else ''
+        return stamp, tid, (f'went with the recommendation on {titles.get(tid) or tid}{answer} '
+                            f'(undo: plan undo-taken {tid}) [{tid}]')
     if kind in (EV_DRIFT, EV_DEVICE):  # B45: 'needs you: Claude Code X changed Y; Z no longer works'; C27: 'needs you: box: CPU at 95°C'
         return stamp, '', f'{SAID[EV_LEFT]}: {str(ev.get("text", "")).strip()}'
     if kind == shared_tools.EV_TOOL:  # F168: 'needs you: Connect the iPhone 15 by USB: 2 tasks wait [tool-iphone15]'
@@ -735,7 +739,8 @@ def waiting_ok() -> list[tuple]:
             pr_rows.asks(C) + shared_tools.asks(C) + until_watch.asks(C) + ready.asks(C, all=True) + _outcome_asks()  # F427c, F445b, F570
     except (OSError, SystemExit):
         return []
-    return unsettled(out)
+    from agent_runner import same_asks  # F838: one item for questions asked twice
+    return same_asks.fold(unsettled(out))
 
 
 def unsettled(waiting: list) -> list:
