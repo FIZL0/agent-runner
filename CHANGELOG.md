@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a merge that bumps a submodule is gated and repaired on the new submodule commit, not a stale one (B1206)
 - Changed: merge health note for partyboard flaky runs (R71)
 - Changed: merge health note for Clay repairs (R68)
 - Changed: merge-health note for openmx-mods repairs (R67)
