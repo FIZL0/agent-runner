@@ -44,3 +44,5 @@ Update (R74): iFizBox (omarchy-desktop) 15 repairs, 5 evictions in a day. Read i
 Update (R75): lumen (omarchy-desktop) slow merges, median 1 min, worst 8 h 4 min with one gate at a time. Same as R60/R69/R70: the worst case is the T102 wait on a person's answer plus the old CHANGELOG conflict path (fixed by B1148); a 1 min median is healthy. No new cause found, nothing filed.
 
 Update (R76): partyboard (omarchy-desktop) 2 flaky test runs in a day. This worktree's run log holds no partyboard failing output. The only flake R72 found in partyboard's own logs was B1's lobby_c.rs test waiting on two lobby endpoints (a timing race under load), which the task's session repaired. Nothing new to file; the check reopens if it recurs.
+
+Update (R77): partyboard (omarchy-desktop) 10 repairs, 6 evictions in a day. Identical counts to R72, whose ssh read found the cause (submodule checkout in gate/repair worktrees, plus the lobby_c.rs timing race); the runner fix was filed there. This worktree has no partyboard repair output. Nothing new filed.
