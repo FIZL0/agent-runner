@@ -14,6 +14,8 @@ from typing import Callable
 REPAIR_TRIES = 4  # repair sessions on one gate failure before it gives up
 RETRY = ('the repair session committed nothing', 'the repair session rewrote the merge',
          'the repair session left edits uncommitted')
+RERUN_WHY = 'the repair session found a flaky test, no clash: '  # == merge.FLAKE: the gate runs once more
+RERUN: set = set()  # B1204: tasks whose silent no-commit repair already had its one gate rerun
 
 
 def retryable(why: str | None) -> bool:
@@ -40,7 +42,7 @@ def on_top(start: str, d: Path, git: Callable) -> bool:
 
 def repair(tid: str, branch: str, d: Path, gate_log: Path, *, repair_merge: Callable, git: Callable,
            log: Callable = lambda s: None, tries: int = REPAIR_TRIES,
-           final: Callable = lambda why: False, hold: Callable = lambda: None) -> str | None:
+           final: Callable = lambda why: False, hold: Callable = lambda: None, rerun: bool = False) -> str | None:
     """`repair_merge(tid, branch, d)` until it commits a fix on top (None) or says why no session can (that
     why); a retryable why resets `d` to the merge and tries again, with the last why added to `gate_log`."""
     start = git('rev-parse', 'HEAD', cwd=d).stdout.strip()
@@ -57,6 +59,11 @@ def repair(tid: str, branch: str, d: Path, gate_log: Path, *, repair_merge: Call
             return None
         if not retryable(why) or final(why):  # an answer (MAIN: ...) is not a failed session
             return why
+        if rerun and n == 1 and why.startswith(RETRY[0]) and tid not in RERUN:
+            # B1204: committed nothing and no FLAKE:/MAIN: last line (prose): most often a flake; one gate rerun
+            RERUN.add(tid)
+            log(f'{tid}: the repair session committed nothing and gave no FLAKE:/MAIN: line; the gate runs once more')
+            return RERUN_WHY
         if why == prev:  # C109: the same reason twice (not a clash, nothing to repair): a 3rd session says the same
             log(f'{tid}: repair {n} gave the same reason as the one before; parked with it')
             return why

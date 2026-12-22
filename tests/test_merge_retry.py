@@ -87,4 +87,15 @@ with tempfile.TemporaryDirectory() as t:
     why = MR.repair('T4', 'main', d, glog, repair_merge=during, git=git, tries=2, hold=hold)
     check(seen == [False, False], 'a repair session starts only once the usage-limit pause has ended')
 
+    # B1204: a session that commits nothing and ends in prose (no FLAKE:/MAIN: line) is one gate rerun, not 4 repairs
+    calls.clear()
+    nothing = lambda *a: (calls.append(1), MR.RETRY[0] + '; its reason is in log')[1]
+    why = MR.repair('T5', 'main', d, glog, repair_merge=nothing, git=git, rerun=True)
+    check(len(calls) == 1 and why.startswith(MR.RERUN_WHY), 'B1204: committed nothing, no marker: one gate rerun')
+    from agent_runner import merge as M
+    check(MR.RERUN_WHY == M.FLAKE, 'B1204: the rerun why is the one merge_run reads as a flake')
+    calls.clear()
+    why = MR.repair('T5', 'main', d, glog, repair_merge=nothing, git=git, rerun=True)
+    check(len(calls) == 2 and MR.retryable(why), 'B1204: the rerun is once per task; the next failure gets repairs')
+
 sys.exit(1 if fails else 0)
