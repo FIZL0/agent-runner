@@ -2,6 +2,7 @@
 
 ### Next
 
+- [ ] **V101** (follow-up, critical) Release: bump the version where the project keeps it, per the project's versioning rules (e.g. its README, CHANGELOG.md or AGENTS.md), move CHANGELOG.md's Unreleased entries under the new version heading, commit to main so the release workflow tags and publishes it. Check: the release workflow passed (gh run list) and gh release view shows the new tag Versioning rules: docs/SETUP.md#versions.
 - [ ] **F834a** An approved concept queues its build at once instead of asking again (iFizBox F539). Check: approving a concept leaves its build open with no new DECIDE under Needs you. | files: agent_runner/plan_concepts.py, tests/test_plan_concepts.py — also check what F834 skipped: the live run loop commits a taken answer on the main checkout
 - [ ] **F834b** Checks that cannot run unattended (hour-long waits, iFizBox T195) go to the by-hand list, not Needs you. Check: a done --skipped-check of an hour-long wait lands on the by-hand list and adds no Needs you card. | files: agent_runner/done.py, tests/test_done_skipped.py
 - [ ] **B1202** Needs you shows one item per thing: a Next try task and the outcome card it came from that ask the same check merge into one (iFizBox: B698 and outcome-B695 both ask for the Add Tweaks Chromium check); nested 'Next try at ... (Run the check X skipped) skipped' titles flatten to the plain thing; outcome cards get a plain-words title, not the commit summary. Check: the B695/B698 shape shows once with a short title.
