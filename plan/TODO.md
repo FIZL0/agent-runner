@@ -2,6 +2,7 @@
 
 ### Next
 
+- [ ] **B1203** A project's Needs you shows only that project: iFizBox showed R144, a merge-health item about lumen (omarchy-desktop), and runner-meta questions (re-sort cards, usage %). Check: a project's needs shows no other project's item.
 - [ ] **B1202** Needs you shows one item per thing: a Next try task and the outcome card it came from that ask the same check merge into one (iFizBox: B698 and outcome-B695 both ask for the Add Tweaks Chromium check); nested 'Next try at ... (Run the check X skipped) skipped' titles flatten to the plain thing; outcome cards get a plain-words title, not the commit summary. Check: the B695/B698 shape shows once with a short title.
 - [ ] **F833** Slot brief: on can't-reproduce, never ask the person which build they run; retest on the current build (test device or Simulator) and close as fixed with a note, or re-queue. Seen in iFizBox: B698, B669, B667 all asked 'which build?'. Check: a can't-reproduce task ends without a DECIDE.
 - [ ] **B1201** A task that fails on a runner or tool error (model not available, wait-for unknown device name) must not reach Needs you: retry on the default model or the right lock name first. Seen in iFizBox: B663 (sonnet unavailable, and the Next try rewrite garbled its error text into 'sonnet still broken after R43: first say why R43's check missed it'), F593 (wait-for knew no iphone15). Check: a slot with a broken --model reruns on the default; wait-for resolves the device name.
