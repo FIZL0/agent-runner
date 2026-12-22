@@ -334,6 +334,17 @@ def skipped_check_refusal(skipped: list, prog: str = 'done') -> str | None:
     return None
 
 
+# F834b: a check that cannot run unattended (an hour-long wait, a soak, a real device) goes by hand, not Needs you.
+_UNATTENDED = re.compile(r'\b(hours?[- ]long|an? hours?|\d+\s*(h|hrs?|hours?)\b|overnight|all[- ]day|days?[- ]long|'
+                         r'soak|long[- ]running|wait(s|ing)? (for )?(an? )?hours?|T195)', re.I)
+
+
+def unattended_by(skipped: list, by: list) -> list:
+    """F834b: `by` with each `runner` check that cannot run unattended (hour-long waits) turned to `person`."""
+    return [('person' if b == 'runner' and _UNATTENDED.search(s or '') else b) for s, b in zip(skipped or [], by or [])] \
+        + list(by or [])[len(skipped or []):]
+
+
 def lesson_ask(tid: str, c) -> None:
     """F414: print the lesson question when something went wrong in `tid`; never stops `done`."""
     try:
@@ -411,7 +422,8 @@ def record(a, c) -> int:
         print(f'{ready.item_id(a.id)} lists under Needs you once {a.id} lands: {a.ready}')
     if not a.blocked:  # F570: partial, not possible, a skipped check or leftover state asks the person
         from agent_runner import outcome
-        o = outcome.from_flags(getattr(a, 'result', None), getattr(a, 'skipped_check', []), getattr(a, 'by', []),
+        o = outcome.from_flags(getattr(a, 'result', None), getattr(a, 'skipped_check', []),
+                               unattended_by(getattr(a, 'skipped_check', []), getattr(a, 'by', [])),
                                getattr(a, 'leftover', None), getattr(a, 'filed', None), getattr(a, 'next', None),
                                getattr(a, 'did', None), getattr(a, 'reproduced', None))
         if said := outcome.on_done(c, a.id, a.message, o):
