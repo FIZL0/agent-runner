@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note for partyboard flakes (R84)
 - Changed: merge health note for lumen slow merges (R83)
 - Changed: merge health note for openmx-mods repairs (R81)
 - Changed: merge health note for openmx repairs (R80)
