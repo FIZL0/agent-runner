@@ -6,6 +6,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Changed: B1201's model-unavailable retry checked against a live session's error (T191)
 - Fixed: Runner Home's Needs-you review failed on every item (no runner config); it now runs (T190)
+- Fixed: an approved concept's build no longer asks again which option to build (F834a)
 - Changed: T189 live check of the Needs-you review sweep recorded as not yet possible (T189)
 - Changed: merge health note for partyboard repairs (R62)
 ## 0.137.0 (2026-12-22)
@@ -14,6 +15,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: Needs you on the run page has a 'Filtered by the review' fold listing what the Needs-you review closed or reworded, with reasons (F831)
 - Changed: merge health note for partyboard flakes (R61)
 - Fixed: a repair session that commits nothing and ends without a FLAKE:/MAIN: line now gets one gate rerun instead of up to 4 repair sessions (B1204)
+- Fixed: an approved concept's build is noted as settled, so its session builds the pick instead of asking again (F834a)
 - Changed: a merge repair that gives the same reason twice stops and parks with it (C109)
 - Added: screenshots of the three-way Use spare limit choice in Settings (T181)
 - Fixed: merge health no longer counts a merge queue waiting for the usage limits to reset as finished work waiting over an hour (B1200)
