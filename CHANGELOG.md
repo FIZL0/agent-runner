@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: spare limit paces several (spare) tasks open at once per login (up to 4), scaled to unused weekly usage per hour before the reset, each on an idle slot (F829b)
 - Fixed: R54 merge health finding: waits and repairs came from a racy gate test, already fixed (R54)
 - Fixed: R55 merge health finding: waits and repairs came from a racy gate test, already fixed (R55)
 - Changed: R53 merge health finding journal (racy gate tests caused the repairs) (R53)

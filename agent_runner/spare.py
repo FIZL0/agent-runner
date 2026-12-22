@@ -3,8 +3,9 @@ task tagged `(spare)`, so Claude usage that would expire finds useful work. Mode
 
 It queues only when every rule in `verdict` holds: the 7-day window resets within WINDOW, weekly use is under
 `weekly_max`, session use under SESSION_CAP (or `session_max` when lower), the usage reading is known and fresh, no other
-(spare) task is open or running for this Claude login on this machine in any project (`claims`), and fewer than
-PROPOSALS (spare) proposals of this project wait for an answer. Usage is read again before each queue, since other
+fewer (spare) tasks are open or running for this Claude login on this machine in any project (`claims`) than
+`pace` allows (F829b: 1 to MAX_OPEN, from the unused weekly % per hour left), and fewer than
+PROPOSALS (spare) proposals of this project wait for an answer. A run queues one only on an idle slot with nothing it may start (`room`). Usage is read again before each queue, since other
 machines may share the login. A (spare) session that reaches a limit is held and resumed as cap_hold does for any task,
 never counted as a failure. `status` and the run log say why one was queued or why it holds off."""
 from __future__ import annotations
@@ -54,7 +55,17 @@ def _pct(w) -> float | None:
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
 
-def verdict(use, at: float | None, now: float, caps: dict, busy: str = '', proposals: int = 0) -> tuple[bool, str]:
+MAX_OPEN = 4         # (spare) tasks open at once per login, at most (F829b)
+
+
+def pace(wpct: float, hours_left: float) -> int:
+    """F829b: how many (spare) tasks may be open at once for one login, from the unused weekly % per hour left before
+    the reset: under 0.3 %/h 1, under 1 %/h 2, under 5 %/h 3, else MAX_OPEN (30% used, 6 days left: 2; 60% left, 2 h: 4)."""
+    rate = max(0.0, 100.0 - wpct) / max(hours_left, 0.1)
+    return 1 if rate < 0.3 else 2 if rate < 1 else 3 if rate < 5 else MAX_OPEN
+
+
+def verdict(use, at: float | None, now: float, caps: dict, busy=(), proposals: int = 0) -> tuple[bool, str]:
     """(may a (spare) task be queued, why) from the usage reading `use` read at `at`, the settings `caps`
     (weekly_max, session_max), `busy` (the open (spare) task of this login, '' for none) and this project's unanswered
     (spare) proposals. Unknown or stale usage queues nothing. With caps['spare_limit'] == 'now' the 24 h window
@@ -82,11 +93,16 @@ def verdict(use, at: float | None, now: float, caps: dict, busy: str = '', propo
         return False, 'session usage unknown'
     if spct >= smax:
         return False, f'session usage {spct:.0f}% is at {smax:.0f}%'
-    if busy:
-        return False, f'{busy} is open for this login'
+    open_ = [busy] if isinstance(busy, str) else list(busy)
+    open_ = [b for b in open_ if b]
+    most = pace(wpct, left)
+    if len(open_) >= most:
+        return False, (f'{open_[0]} is open for this login' if most == 1 else
+                       f'{len(open_)} (spare) tasks are open for this login, the pace allows {most}')
     if proposals >= PROPOSALS:
         return False, f'{proposals} (spare) proposals wait for an answer'
-    return True, f'weekly resets in {left:.0f} h, weekly {wpct:.0f}%, session {spct:.0f}%'
+    return True, (f'weekly resets in {left:.0f} h, weekly {wpct:.0f}%, session {spct:.0f}%, '
+                  f'{len(open_) + 1} of {most} open')
 
 
 # --- the reading and the claims: what other projects on this machine queued for the same login
@@ -136,10 +152,18 @@ def _claims(f: Path) -> list[dict]:
 
 def busy(f: Path) -> str:
     """The (spare) task still open (queued or running, not blocked or done) that a claim in `f` names, '' for none."""
-    for c in _claims(f):
-        if _task_box(str(c.get('todo', '')), str(c.get('tid', ''))) == ' ':
-            return f'{TAG} task {c["tid"]} in {Path(str(c.get("root", "?"))).name}'
-    return ''
+    return next(iter(busy_all(f)), '')
+
+
+def busy_all(f: Path) -> dict:
+    """Every open (spare) task the claims in `f` name: {(root, tid): its name}."""
+    return {(str(c.get('root', '')), str(c['tid'])): f'{TAG} task {c["tid"]} in {Path(str(c.get("root", "?"))).name}'
+            for c in _claims(f) if c.get('tid') and _task_box(str(c.get('todo', '')), str(c.get('tid', ''))) == ' '}
+
+
+def mine_all(ls: list[str]) -> list[str]:
+    """The ids of this plan's open (spare) tasks."""
+    return [t.rstrip('.') for _, box, t, _, i in P.iter_tasks(ls) if tagged(ls[i]) and _open(ls, box, i)]
 
 
 def claim(f: Path, tid: str) -> None:
@@ -207,8 +231,21 @@ def tick(run) -> str:
     if not on() or not run.idle_said or time.time() - LOOKED[0] < LOOK_EVERY:
         return ''
     LOOKED[0] = time.time()
-    from agent_runner.audit import idle
-    return queue(run.branch) if idle(run) else ''
+    return queue(run.branch) if room(run) else ''
+
+
+def room(run) -> bool:
+    """F829b: `run` has an idle slot and nothing it may start, so a (spare) task preempts no queued work. Unlike
+    audit.idle, sessions may be running (other (spare) tasks among them)."""
+    from agent_runner import audit, exit_hook, loop, shared_tools
+    from agent_runner.sched import pick
+    if not getattr(run, 'procs', None):
+        return audit.idle(run)
+    if not run.idle_said or run.once or loop.PAUSED[0] or S.stopping() or run.waiting or exit_hook.busy():
+        return False
+    if len(run.procs) >= (getattr(loop, 'SLOTS', 1) or 1):
+        return False
+    return not shared_tools.pending(run.tried) and not pick(run.running, run.tried, run.branch)
 
 
 def queue(branch: str, now: float | None = None) -> str:
@@ -233,9 +270,13 @@ def queue(branch: str, now: float | None = None) -> str:
                 S.git('status', '--porcelain', '--', S.plan_rel('')).stdout.strip():
             note(False, 'the main checkout is off its branch or its plan has changes')
             return ''
-        mine, asked = counts(P.lines(S.ROOT / rel))
+        ls = P.lines(S.ROOT / rel)
+        _, asked = counts(ls)
+        open_ = busy_all(f)
+        for t in mine_all(ls):
+            open_.setdefault((str(S.ROOT), t), f'{TAG} task {t}')
         use, at = reading()
-        ok, why = verdict(use, at, time.time() if now is None else now, S.C.run, mine or busy(f), asked)
+        ok, why = verdict(use, at, time.time() if now is None else now, S.C.run, list(open_.values()), asked)
         if not ok:
             note(False, why)
             return ''
