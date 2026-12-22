@@ -6,6 +6,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Changed: a merge repair that gives the same reason twice stops and parks with it (C109)
 - Fixed: the merge queue holds a task whose --after task is not on main yet, not only one whose box is unticked (B1199)
+- Fixed: merge health findings: repair sessions without FLAKE line retry 4 times (B1204 filed) (R63)
 - Added: a DECIDE whose recommended answer only closes or re-queues work takes it after 3 days unanswered, undoable with plan undo-taken (F834)
 - Fixed: merge repair requeues a stack-only conflict and keeps a rewritten merge's fix on top (B1196)
 - Changed: B1180's merge-queue upstream fix checked on a real run on iFizBox: main stays pushed (T166)
