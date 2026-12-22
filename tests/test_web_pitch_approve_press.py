@@ -105,7 +105,7 @@ def test_press_approve(tmp: Path) -> None:
             check(_until(lambda: tab.eval(SHOWN % name)), 'the page shows the Approve button')
             check(tab.eval(FIND % name), 'Approve is pressed')
             states = lambda: {x['id']: x['state'] for x in pitch.read()['changes']}  # noqa: E731
-            check(_until(lambda: states()['F1'] != 'waiting', 30), 'the press settles F1', states())
+            check(_until(lambda: states()['F1'] not in ('waiting', 'approved'), 30), 'the press settles F1', states())
             eq(states(), {'F1': 'pushed', 'F2': 'waiting'}, 'the change the page showed is pushed, the later one waits')
             eq(git(repo, 'rev-parse', 'refs/remotes/origin/' + S.default_branch()).strip(),
                f1, 'the remote is at F1, not F2')
