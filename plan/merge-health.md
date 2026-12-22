@@ -32,3 +32,5 @@ Update (R68): Clay (ryha) 4 repairs, 2 evictions in a day. Read Clay's run.log o
 Update (R69): lumen (ryha) T102 waited 7 h 46 min. T102 is a check task that waited on a person's DECIDE (spend a real agent session on a repair?), then a retry after B1148; the wait was the person's answer, not a merge fault. Nothing filed.
 
 Update (R70): lumen (ryha) slow merges, median 1 min, worst 8 h 0 min with one gate at a time. Same as R60/R69: the 8 h worst case is the T102 wait on a person's DECIDE plus the old CHANGELOG conflict path (fixed by B1148); a median of 1 min is healthy. No new cause found, nothing filed.
+
+Update (R71): partyboard (ryha) 2 flaky test runs in a day. The run log holds only the "queued a look" notes for partyboard, no failing test output, so no cause is findable here. Nothing filed; same as R61/R65, the check reopens if it recurs.
