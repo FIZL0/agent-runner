@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: a blocked task that asks nothing (bare stuck note) is parked with the shelved ones, off Needs you and push (F837)
 ## 0.140.3 (2026-12-22)
 
 - Changed: merge health note for openmx-mods repairs (R94)
