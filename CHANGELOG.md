@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: a bug task that cannot be reproduced is retested on the current build and closed or re-queued, never asking which build the person runs (F833)
 - Changed: merge health code and its test split into smaller files (C110)
 ## 0.136.0 (2026-12-21)
 
