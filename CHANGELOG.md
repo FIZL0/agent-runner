@@ -11,6 +11,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: a skipped check that cannot run unattended (an hour-long wait) goes on the by-hand list, not Needs you (F834b)
 - Added: Needs you on the run page has a 'Filtered by the review' fold listing what the Needs-you review closed or reworded, with reasons (F831)
 - Changed: merge health note for partyboard flakes (R61)
+- Fixed: an approved concept's build is noted as settled, so its session builds the pick instead of asking again (F834a)
 - Changed: a merge repair that gives the same reason twice stops and parks with it (C109)
 - Added: screenshots of the three-way Use spare limit choice in Settings (T181)
 - Fixed: merge health no longer counts a merge queue waiting for the usage limits to reset as finished work waiting over an hour (B1200)
