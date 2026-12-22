@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: [run] decide_default_after (48 h): an unanswered DECIDE with a recommended answer is settled with it (never releases, money, secrets, deletes, tools or logins), shown once in since with its undo; same-text questions show as one (F838)
 ## 0.140.3 (2026-12-22)
 
 - Changed: merge health note for openmx-mods repairs (R94)
