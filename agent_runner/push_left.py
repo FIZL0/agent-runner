@@ -81,6 +81,7 @@ def push_left(root: Path, branch: str, tries: int = TRIES) -> str:
         return ''
     net = _net(root)
     up = f'refs/remotes/{remote}/{branch}'
+    refused = False
     for _ in range(tries):
         if net('fetch', '-q', remote).returncode:
             return f'! {branch} is not pushed: {remote} cannot be reached' if unpushed(root, branch) else ''
@@ -97,7 +98,11 @@ def push_left(root: Path, branch: str, tries: int = TRIES) -> str:
         if not (p := net('push', '-q', remote, branch)).returncode:
             return f'pushed {branch} -> {remote}: landed work a refused push had left on this disk'
         net('fetch', '-q', remote)
+        if not unpushed(root, branch):  # B1208: the remote already holds it (pushed a moment ago): nothing to say
+            return ''
         if not git('merge-base', '--is-ancestor', up, f'refs/heads/{branch}', cwd=root).returncode:
-            return f'! {branch} is not pushed: {remote} refused it: ' + \
-                (p.stderr.strip().splitlines() or ['no message'])[-1][:200]  # refused, not moved: no retry helps
+            if refused:  # B1208: refused twice with the remote not moved: a lasting refusal
+                return f'! {branch} is not pushed: {remote} refused it: ' + \
+                    (p.stderr.strip().splitlines() or ['no message'])[-1][:200]
+            refused = True  # one refusal may be passing (a push racing ours): retry once after the fetch
     return f'! {branch} is not pushed: {remote}/{branch} kept moving ({tries} tries); the next run or merge pushes it'
