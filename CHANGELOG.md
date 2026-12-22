@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: dropped the plan to leave plan/ out of task worktrees (F741)
 - Changed: T189 live check of the Needs-you review sweep recorded as not yet possible (T189)
 ## 0.137.0 (2026-12-22)
 
