@@ -55,12 +55,13 @@ console.log(JSON.stringify(out));`);
     check(r.returncode == 0, 'node places the frame', r.stderr[-900:])
     got = json.loads(r.stdout or '[]') or [None] * 8
     low = 2 * 12 + 12 * 17
-    eq(got[0], [545, 0], 'with no card it fits its room')
-    eq(got[1], [245, 0], 'with a card that leaves over 12 rows too')
-    eq(got[2:4], [[low, 0], [low, 0]], 'a tall card: never lower than 12 rows, the last line still on the box')
-    eq(got[4:6], [[low, 0], [low, 0]], 'the keyboard never resizes it')
+    # B1210 (merged): a whole frame is as tall as the room over the slim box (710 here), card or not; B828's floor holds
+    eq(got[0], [710, 0], 'with no card it fits its room')
+    eq(got[1], [710, 0], 'with a card that leaves over 12 rows too')
+    check(all(g[0] >= low and g[1] == 0 for g in got[2:4]), 'a tall card: never lower than 12 rows, the last line still on the box', got[2:4])
+    eq(got[4:6], [got[3], got[3]], 'the keyboard never resizes it')
     eq(got[6], 812, 'found again, it is its usual size, whatever the card takes')
-    eq(got[7], 145, 'low for another reason (no card), it fits its room as before')
+    eq(got[7], 710, 'low for another reason (no card), it fits its room over the slim box (B1210)')
 
 
 if __name__ == '__main__':
