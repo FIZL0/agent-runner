@@ -497,6 +497,7 @@ function wholeSinkMore(place){
   const add=Math.max(0,Math.min(b.baseY-b.viewportY-1,Math.floor((d.getBoundingClientRect().bottom-slimRow()-$('feedframe').getBoundingClientRect().top-f.el.getBoundingClientRect().bottom)/f.cell)));
   if(add){FD.sink=(FD.sink||0)+add;f.t.scrollLines(add)}
   if(add||place)feedPlace();
+  const over=FD.t>0?Math.min(FD.sink||0,Math.ceil(FD.t/f.cell)):0;if(over){FD.sink-=over;f.t.scrollLines(-over);feedPlace()}  // never so far its top is left bare (B1210)
 }
 /* a drag or a wheel of px (down is more): the bars go or come, and what is left of it for the session to scroll */
 function feedScroll(px){
