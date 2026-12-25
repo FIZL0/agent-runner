@@ -311,7 +311,8 @@ def _save_project(batch: list[dict]) -> None:
     the commit in as it does any other the branch gets meanwhile."""
     from agent_runner import config as CF
     if not (free := S.LANDING.acquire(timeout=U.SETTING_WAIT)):
-        why = 'a merge is landing and has not finished. Nothing was changed'
+        from agent_runner import hooks
+        why = f'{"a project hook runs" if hooks.busy() else "a merge is landing"} and has not finished. Nothing was changed'
     with _SETTING_LOCK:
         batch[:] = _SETTING_QUEUE
         _SETTING_QUEUE.clear()

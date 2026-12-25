@@ -1196,3 +1196,10 @@ _Said_: merge queue
 _On screen_: Merging
 _In code_: merge_queue.MergeQueue, gate_pool.GatePool, [run] gates_max, full_gate_every
 _Avoid_: merge lock, merge hold
+
+**Project hook**:
+A project's own command that the run starts in the main checkout on an event: when it goes idle with new landed tasks, or after each landing
+_Said_: idle hook, merge hook
+_On screen_: When the run goes idle; After each landing
+_In code_: hooks.py, [hooks] idle, merge, [run] hooks_timeout
+_Avoid_: trigger, plugin, callback

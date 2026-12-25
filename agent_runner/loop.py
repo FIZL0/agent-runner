@@ -18,7 +18,7 @@ import webbrowser
 from contextlib import ExitStack
 from pathlib import Path
 
-from agent_runner import agent_hold, brief_arrives, cap_hold, claude_use, exit_hook, fallback as FB, freeze, settings_live, ci, file_split, gitops, loop_upgrade, no_commits, no_push, plan as P, plansync, plat, pr, shared_tools, stack, stop_now, undo, working_branch
+from agent_runner import agent_hold, brief_arrives, cap_hold, claude_use, exit_hook, fallback as FB, freeze, hooks, settings_live, ci, file_split, gitops, loop_upgrade, no_commits, no_push, plan as P, plansync, plat, pr, shared_tools, stack, stop_now, undo, working_branch
 from agent_runner.config import RUNNER, ensure_local, finished_mark, shown_cmd
 from agent_runner.done import TESTED
 from agent_runner.gitops import missing_remote, push
@@ -1391,7 +1391,7 @@ class Run:
         """Stop the run once a stop has drained it; end `once`, say idle, or power off when nothing may start."""
         procs, waiting, merging, tried = self.procs, self.waiting, self.merging, self.tried
         # a slot asleep until a usage reset does not hold the stop; a session waiting to resume does
-        if stopping() and not procs and not waiting and not merging and not exit_hook.busy():  # B801; `s!`: stop_now
+        if stopping() and not procs and not waiting and not merging and not exit_hook.busy() and not hooks.busy():  # B801, F847; `s!`: stop_now
             how = stopped_by()
             end_own(rc_sweep_stop, log, keep_page=not POWER)  # B144, F402b3a: its own are gone, or its page handed over, before it says so
             clear_stop()
@@ -1404,7 +1404,7 @@ class Run:
             hosts_scan_tick()  # F770
             from agent_runner import merge_health_tick as merge_health
             merge_health.tick(log)  # F768
-        quiet = not procs and not waiting and not merging and not exit_hook.busy() and all(dt.datetime.now() >= t for t in self.free_at.values())
+        quiet = not procs and not waiting and not merging and not exit_hook.busy() and not hooks.busy() and all(dt.datetime.now() >= t for t in self.free_at.values())
         if quiet and tried and not PAUSED[0] and not stopping():  # F815: never idle on a task it may retry itself
             from agent_runner.sched import auto_retry
             if again := auto_retry(tried, self.branch):

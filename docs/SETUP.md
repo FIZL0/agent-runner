@@ -338,6 +338,7 @@ first, a custom conflict join, a program per slot) is a setting now: see the hoo
 | `[plan] kinds` | id prefix -> kind of work; listed in the prompt, and `plan add` refuses any other prefix |
 | `[plan] glossary` | the project's glossary file (`GLOSSARY.md`): the first control session seeds it, sessions add terms with `agent-runner glossary add`, every brief names it; `false` = off (no file written, briefs skip it) |
 | `[plan] need_files` | `plan add` refuses a line with no `files:` and no `test:` field (without it, a warning), so the run can keep it apart from the running tasks |
+| `[hooks] idle`, `merge` | a command run in the main checkout when the run goes idle with new landed tasks, or after each landing (build and publish the app, say). See [Project hooks](REFERENCE.md#project-hooks) |
 | `[run] before_start` | a check that must pass before any session starts |
 | `[run] command_timeout` | seconds the gate, a retest, a `[run.join]` command, or `before_start` may run before it is stopped and counts as failed (3600) |
 | `[run.tools.<name>]` | a shared tool, one task at a time (a test phone, a device): `check` exits 0 free, 75 busy (first line: the holder), 69 missing; optional `label`, `connect`, `description`, `page`, `start` and `buttons`. See [Shared tools](REFERENCE.md#shared-tools) |
