@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: ending ended sessions' leftover processes no longer ends a process of a session that just started, which failed the gate now and then (B1225)
 ## 0.142.0 (2026-12-25)
 
 - Changed: checked F838's recommended-answer round on real projects' plans (T203)
