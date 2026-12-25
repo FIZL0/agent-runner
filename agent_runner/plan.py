@@ -2011,6 +2011,9 @@ def _answer(tid: str, text: str, todo) -> None:
     if tid not in open_ids(lines(ensure(todo)[0])) and need_stale.reopen_on_reply(tid, *ensure(todo)):
         note(tid, text, todo=todo)
         return
+    from agent_runner.same_asks import twins  # F838: a question asked twice is answered once
+    for t in twins(tid, todo) if not _parked_ask(tid, todo) else []:
+        unblock(t, text, todo=todo)
     if _parked_ask(tid, todo):
         note(tid, text, todo=todo)
         _clear_ask(tid, todo)

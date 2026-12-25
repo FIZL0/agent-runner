@@ -2390,6 +2390,7 @@ auto_audit = false        # { every = 50 } queues an audit once 50 tasks landed 
 audit_tokens = 1000000    # an audit's token cap, counted as task_tokens: past it the audit lands what it found; 0 = none
 audit_lenses = []         # what an audit also looks for: "assumptions", "bad calls", "clashes", "slop"; [] = the usual audit
 spare_limit = false       # near the weekly usage reset, an idle run queues one research task at a time to use usage that would expire; "now": whenever idle
+decide_default_after = 48 # hours an unanswered DECIDE with a recommended answer waits before the run goes with it (shown in `since`; undo: `plan undo-taken ID`); never releases, money, secrets, deletes, tools or logins; 0 = off. Same-text questions show as one item and one answer answers both
 batch_max = 16            # finished branches waiting for the merge go in together under one gate run, and one push,
                           # at most this many (the rest take the next one); 0 = no cap, 1 = no batching
 max_unmerged = 32         # past this many finished tasks waiting for the merge, each half batch more holds a slot; 0 = off

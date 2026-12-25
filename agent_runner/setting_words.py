@@ -45,7 +45,7 @@ _GROUP_OF: dict[str, str] = {k: g for g, ks in (
                'models.tiers models.local'),
     ('chats', 'run.remote run.remote_slots run.silent run.control run.control_idle ui.chat_quiet run.grill '
               'run.questionnaires run.voice_learn'),
-    ('inbox', 'run.ci_watch run.issues_watch run.issues_trust run.issues_reply run.linear_watch run.todo_watch run.todo_watch_trust run.needs_order run.needs_digest'),
+    ('inbox', 'run.ci_watch run.issues_watch run.issues_trust run.issues_reply run.linear_watch run.todo_watch run.todo_watch_trust run.needs_order run.needs_digest run.decide_default_after'),
     ('look', 'run.web run.web_port run.web_open run.web_https ui.trusted_networks ui.theme run.auto_upgrade run.install_skill '
              'run.agent run.engine'),
     ('upkeep', 'run.slot_max_gb run.min_free_gb run.main_clean run.proc_max_gb run.min_free_mem_gb run.sparse run.sparse_always '
@@ -243,6 +243,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'run.auto_audit': ('work', 'Audit by itself', 'When the run is idle and so many tasks have landed, one looks for what is stale, unused or wasted. Off: none.'),
     'models.audit': ('work', 'Audit model', 'The model that audits what changed, also in an audit you add. A cheaper one finds less.'),
     'run.audit_tokens': ('work', 'Token cap per audit', 'An audit that uses more tokens than this stops and keeps what it found. 0: no cap.'),
+    'run.decide_default_after': ('work', 'Go with my recommendation after', 'Hours a question with a recommended answer waits under Needs you before the run takes that answer; never for releases, money, secrets, deletes, tools or logins. 0: never.'),
     'run.spare_limit': ('work', 'Use spare limit', 'Near the weekly reset, idle runs use leftover Claude usage on one proposal for your yes or no. Saved for this machine. Off: none.'),
     'run.audit_lenses': ('work', 'What an audit also looks for', 'Lenses: assumptions, bad calls, clashes, slop. Empty: the usual audit.'),
     'run.slot_memory': ('work', 'Slots keep memories', 'Slot sessions keep Claude Code\'s memories. Off: they start with none (after memories moved into lessons).'),
