@@ -512,7 +512,9 @@ and not guessed, and put no secret in the file. Never tell the person to run a s
 reopening note gives you their values, and a secret is in {env} as NAME='value'. A Login's 2FA code is no such \
 block: `{cmd} login code NAME "why"` asks for it under Needs you and waits, then prints it once. A Login you need that \
 does not exist: the same command prints the block line, whose link opens the Login form with its name and purpose \
-filled in; never send the person to the Tools page for a secret it has no field for."""
+filled in; never send the person to the Tools page for a secret it has no field for. An API key or token saved as a \
+Login on the Tools page (a name only, never its value) is used as `{cmd} login use NAME --env VAR -- CMD` (e.g. \
+`--env CLOUDFLARE_API_TOKEN`); `{cmd} login list` names the saved ones."""
 
 
 REVIEW_PROMPT = """\

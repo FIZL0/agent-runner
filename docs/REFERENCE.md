@@ -1678,7 +1678,10 @@ command on this machine. A person adds it on the run app's Tools page. Each proj
   - `run login use NAME [--askpass] -- CMD` runs CMD with the username in `$LOGIN_USER` and the password on its stdin,
     or with `--askpass` through the askpass helper over the same 0700 socket ssh uses (`$LOGIN_ASKPASS`, also set as
     SSH_ASKPASS, SUDO_ASKPASS and GIT_ASKPASS). Never on argv or in the environment. What CMD prints passes the same
-    redactor, so the password shows as `[secret hidden]`.
+    redactor, so the password shows as `[secret hidden]`. With `--env VAR` (F850) it is given instead in that one
+    environment variable of CMD, for an API key or token a CLI reads there: `run login use cloudflare --env
+    CLOUDFLARE_API_TOKEN -- wrangler whoami`. Save such a key on the Tools page (Add…, Login, its key in the password
+    field); the card shows its name and, for a key of 12 characters or more, its last 4 characters only.
   - `run login type NAME --field password|username` types it into the focused field (xdotool, wtype, or System
     Events on macOS) for UI rigs, printing nothing.
   - `run login list` and `run login show NAME` give the name, purpose, password set or not, and the username at most;

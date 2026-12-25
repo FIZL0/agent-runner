@@ -20,7 +20,8 @@ CONTROL_SHELL = ('**Shell commands:** edit files with the edit/write tools, neve
 
 # B80: slots try what the machine and the repo already reach before handing a check to a person.
 VERIFY = ('Verify before asking: before you turn a check into an F task for a person, try it '
-          'yourself with what is already here: ~/.claude/ACCESS.md if it exists (this machine\'s logins) and the '
+          'yourself with what is already here: ~/.claude/ACCESS.md if it exists (this machine\'s logins), the saved Logins (API keys, tokens: `run login list`, '
+          'used as `run login use NAME --env VAR -- CMD`) and the '
           '`## Tools` section of the repo\'s CLAUDE.md (its reach: ssh hosts, preview servers, headless checks). '
           'Hand a person only what truly needs one: a physical device, a judgment call.')
 

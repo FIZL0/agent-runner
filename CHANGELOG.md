@@ -16,6 +16,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Fixed: a (spare) proposal's Needs you card shows its findings with headings and lists (B1222)
 - Fixed: on the phone, a chat read back up shows its lines down to the slim box, and the message box, chips, model pill and Tasks panel are see-through with a blur (B1219)
+- Added: API keys and tokens saved as Logins on the Tools page; agents read one with `run login use NAME --env VAR -- CMD`, the card shows its last 4 characters (F850)
 - Changed: checked that merge repairs per day dropped after B1204 (T194)
 - Fixed: a (spare) proposal no longer publishes a page, so Needs you shows a plain decision card (B1216)
 - Fixed: hidden slots no longer hang on Claude Code's trust dialog: the main checkout is trusted too, and a slot showing the dialog is logged, notified and ended (B1217)
