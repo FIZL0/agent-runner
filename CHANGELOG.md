@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a merge gate that fails only on a flaky test reruns that file alone and lands in its place, the flake noted in .runner/flakes.jsonl, instead of going to a repair (B1227)
 ## 0.142.2 (2026-12-25)
 
 - Fixed: a question a control session stores with plan ask reaches Needs you whatever its DECIDE wording; plan ask --replace rewords it (B1220)
