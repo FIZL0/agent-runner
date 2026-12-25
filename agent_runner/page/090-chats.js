@@ -452,7 +452,7 @@ function feedPlace(){
   const dock=document.querySelector('.dockwrap').offsetHeight, f=feedScreen(true);
   const cell=f?f.cell:17, pad=f?f.el.getBoundingClientRect().top:12;
   const card=document.querySelector('#dock .qcard');
-  const row=slimRow(), full=feedRoom(main), high=FD.whole?feedWholeHigh(full-row,pad,cell,card?card.offsetHeight:0):Math.round(full-row+FOOT_ROWS*cell);
+  const row=slimRow(), full=feedRoom(main), high=FD.whole?Math.max(feedWholeHigh(full-row,pad,cell,card?card.offsetHeight:0),wholeTall(f)?Math.round(full-row+2*cell):0):Math.round(full-row+FOOT_ROWS*cell);
   const size=[full,cell].join(), above=main.clientHeight-dock+dockRest(dock), hold=(FD.jump||FD.off>0)&&FD.held===size?FD.t+above-FD.above:null;  // scrolled up: where it was over the box; a chip or a file that comes moves nothing
   /* B1210: a whole screen is as tall as the room over the slim box: at rest its first rows lie under the top bar and its
      last stands over the box; with the bars away it stands on the slim box, so its lines fill where the bars were */
@@ -474,7 +474,12 @@ const slimMay=()=>!QN.held.has(FD.n)&&(FD.whole?wholeBack():!!FD.foot&&(pastUp()
 /* B1130: a whole screen (no prompt read: a session that writes, runs a command, or draws no prompt this page knows) is
    read back when its terminal stands off its end; a fullscreen one scrolls its own history, so any scroll up counts */
 function wholeBack(){const f=feedScreen(), b=f&&f.t.buffer.active;return !!b&&(b.type!=='normal'||b.viewportY<b.baseY)}
-function feedSlim(on){if(on&&!slimMay())return;FD.run=0;if(FD.slim!==on){slimSize();const was=FD.whole?feedTop():null;FD.slim=on;feedClass();slimDraw();if(was!=null)feedGlide(was)}}  // B1210: a whole screen glides into the room the bars leave
+function feedSlim(on){if(on&&!slimMay())return;FD.run=0;if(FD.slim!==on){slimSize();const was=FD.whole?feedTop():null;FD.slim=on;feedClass();slimDraw();wholeSink(on);wholeKeep(was)}}  // B1210: a whole screen glides into the room the bars leave
+/* B1219 over B1210: read back, its terminal goes by the lines the frame went, so no line moves; at its end, it glides */
+function wholeKeep(was){
+  const f=feedScreen(), b=f&&f.t.buffer.active;if(was==null||!FD.whole||!b||b.type!=='normal'||b.viewportY>=b.baseY)return feedGlide(was);
+  feedPlace();const n=Math.max(-b.viewportY,Math.min(b.baseY-b.viewportY,Math.round((feedTop()-was)/f.cell)));if(n)f.t.scrollLines(n);feedGlide(was+n*f.cell);
+}
 /* B1219: a whole screen in the normal buffer is as tall as the room over the slim row (its top rows under the top bar),
    so when the bars go away no blank is left where the box was: the frame goes down by as many lines as the box leaves,
    and its terminal down by as many, so no line moves; back, both go up again */
