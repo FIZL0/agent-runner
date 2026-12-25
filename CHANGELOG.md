@@ -11,6 +11,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: ending ended sessions' leftover processes no longer ends a process of a session that just started, which failed the gate now and then (B1225)
 ## 0.142.0 (2026-12-25)
 
+- Changed: merge health note for slow merges (R114)
 - Changed: checked F838's recommended-answer round on real projects' plans (T203)
 - Changed: Lazyrunner: c opens Chats, N new chat, Concepts on X, Chats at the bottom of the sidebar with keys renumbered (F841)
 - Fixed: a model-API refusal (e.g. an oversized screenshot) in one session no longer pauses the run; only that task counts it and asks under Needs you if it repeats (B1223)
