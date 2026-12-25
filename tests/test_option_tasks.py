@@ -209,6 +209,15 @@ def plan_ask_f802():
     r = run(other, 'plan', 'ask', 'Keep it?', '--option', 'Yes', 'C', 'tidy the radar', '--files', 'b.py',
             '--project', str(proj), env={k: v for k, v in env.items() if k != 'AGENT_RUNNER_REPO'})
     check(r.returncode == 0 and O.counts('Keep it?', store_dir) == {'Yes': 1}, f'--project stores there: {r.stderr}')
+    # B1220: it names the ask, and --replace rewords it in place
+    r = run(proj, 'plan', 'ask', 'Which dump?', '--option', 'Retail', 'T', 'bench retail', '--files', 'c.py', '--name', 'dump', env=env)
+    check(r.returncode == 0 and 'asked as dump' in r.stdout and '--replace dump' in r.stdout, f'named: {r.stdout}{r.stderr}')
+    r = run(proj, 'plan', 'ask', 'Retail or demo dump for the bench?', '--option', 'Demo', 'T', 'bench demo', '--files', 'c.py',
+            '--replace', 'dump', env=env)
+    check(r.returncode == 0 and r.stdout.startswith('replaced 1') and O.counts('Which dump?', store_dir) == {}
+          and O.counts('Retail or demo dump for the bench?', store_dir) == {'Demo': 1}, f'replaced: {r.stdout}{r.stderr}')
+    r = run(proj, 'plan', 'ask', 'Go?', '--option', 'Yes', 'T', 'x y', '--files', 'c.py', '--replace', 'nope', env=env)
+    check(r.returncode == 2 and 'nope' in r.stderr, 'an unknown --replace name is refused')
 
 
 DIR_NAME = O.DIR
