@@ -232,7 +232,7 @@ function feedScreen(any){  // any: also while the terminal does not show this ch
 /* wheel steps on the session, as a mouse's: its own scrolling (a fullscreen session's history) or the terminal's */
 function feedWheel(n,x,y){
   const f=feedScreen();if(!f||!n)return;
-  if(f.t.modes.mouseTrackingMode==='none'&&f.t.buffer.active.type==='normal'){f.t.scrollLines(n);return}
+  if(f.t.modes.mouseTrackingMode==='none'&&f.t.buffer.active.type==='normal'){f.t.scrollLines(n);if(FD.slim)wholeSinkMore();return}
   [x,y]=feedAt(x,y);
   for(let i=Math.min(Math.abs(n),20);i>0;i--)f.el.dispatchEvent(new f.win.WheelEvent('wheel',{deltaY:Math.sign(n)*f.cell,deltaMode:0,clientX:x,clientY:y,bubbles:true,cancelable:true}));
 }
@@ -303,7 +303,7 @@ function feedClass(){const m=document.querySelector('.main'), row=$('slimbox');i
   m.classList.toggle('still',calm());m.classList.toggle('sess',FD.shown);m.classList.toggle('slim',FD.shown&&FD.slim);m.classList.toggle('pulled',FD.shown&&FD.off>0);row.hidden=!FD.shown;
   const d=$('dock');if(d)d.inert=FD.shown&&FD.slim;row.inert=!FD.slim;
   if(!FD.shown){const a=feedFly;feedFly=null;if(a)a.cancel();$('feed').style.bottom=''}}
-function feedShown(on){if(FD.shown!==on){FD.shown=on;if(!on){FD.slim=false;FD.off=0}}feedClass();if(on)requestAnimationFrame(feedPlace)}
+function feedShown(on){if(FD.shown!==on){FD.shown=on;if(!on){FD.slim=false;FD.off=0;FD.sink=0}}feedClass();if(on)requestAnimationFrame(feedPlace)}
 /* its socket is open: its screen is read at each draw, in the very frame it shows: one frame later, a row more or less is a jump (F206a) */
 function feedUp(){
   let t;try{t=FD.frame.contentWindow.term}catch(e){}
@@ -384,7 +384,7 @@ function feedStillLook(left,cell){
 }
 /* a sent message: the session is at its end, the frame with it */
 function feedRest(){pastDown(true);if(FD.lead){FD.lead=0;feedPlace()}if(FD.off&&!FD.jump){FD.off=0;feedPlace()}}
-function feedWhole(on){FD.whole=on;if(on){FD.slim=false;FD.off=0}feedClass();feedPlace();render()}
+function feedWhole(on){if(FD.sink){const f=feedScreen();if(f)f.t.scrollLines(-FD.sink)}FD.whole=on;FD.sink=0;if(on){FD.slim=false;FD.off=0}feedClass();feedPlace();render()}
 /* B214: the view's height with the keyboard closed: the session's size comes from it, so a keyboard never resizes it.
    A width that changed (rotation) counts again, with the keyboard open too; the bottom inset is off .app then */
 function feedRoom(main){
@@ -438,6 +438,8 @@ function slimSize(){
   set('--slimtop',$('top').offsetHeight+document.querySelector('.notices').offsetHeight+'px');
   if(rest){for(const e of [d,b,$('top'),document.querySelector('.notices'),$('slimbox'),...document.querySelectorAll('.slimground,.slimskin i')])getComputedStyle(e).translate;m.classList.remove('still')}
 }
+/* B1219: a whole screen in the normal buffer is as tall as the room over the slim row (wholeSink) */
+const wholeTall=f=>{const b=f&&f.t.buffer.active;return !!b&&b.type==='normal'};
 /* what the frame's place is made of; null while there is none */
 function feedPlace(){
   const main=document.querySelector('.main'), box=$('feedframe');if(!FD.shown||!main||!main.clientHeight)return;
@@ -456,6 +458,7 @@ function feedPlace(){
      last stands over the box; with the bars away it stands on the slim box, so its lines fill where the bars were */
   const o={main:main.clientHeight,bar:FD.bar,dock:FD.whole&&FD.slim?row:dock,row,high,pad,cell,foot:FD.foot,short:FD.short,whole:FD.whole,last:FD.last,off:FD.off,top:FD.top,hold};
   let at=feedSpot(o);if(!FD.jump&&hold!=null&&!at.off)at=feedSpot({...o,off:0,hold:null});
+  if(FD.whole&&FD.sink)at.t+=FD.sink*cell;  // B1219: slim, the frame sits lower by the lines its terminal went down
   if(FD.lead&&!FD.whole)at.t+=FD.lead;  // B1077a: where the stand-in's last line stood
   if(!FD.whole&&FD.foot===undefined)at.t=Math.min(FD.bar,main.clientHeight-dock-high+FOOT_ROWS*cell);  // not read yet
   main.classList.toggle('pulled',at.off>0);
@@ -472,6 +475,23 @@ const slimMay=()=>!QN.held.has(FD.n)&&(FD.whole?wholeBack():!!FD.foot&&(pastUp()
    read back when its terminal stands off its end; a fullscreen one scrolls its own history, so any scroll up counts */
 function wholeBack(){const f=feedScreen(), b=f&&f.t.buffer.active;return !!b&&(b.type!=='normal'||b.viewportY<b.baseY)}
 function feedSlim(on){if(on&&!slimMay())return;FD.run=0;if(FD.slim!==on){slimSize();const was=FD.whole?feedTop():null;FD.slim=on;feedClass();slimDraw();if(was!=null)feedGlide(was)}}  // B1210: a whole screen glides into the room the bars leave
+/* B1219: a whole screen in the normal buffer is as tall as the room over the slim row (its top rows under the top bar),
+   so when the bars go away no blank is left where the box was: the frame goes down by as many lines as the box leaves,
+   and its terminal down by as many, so no line moves; back, both go up again */
+function wholeSink(on){
+  const f=feedScreen(), b=f&&f.t.buffer.active, was=FD.sink||0;FD.sink=0;
+  if(!FD.whole||!b||b.type!=='normal'){if(was)feedPlace();return}
+  if(on)wholeSinkMore(true);
+  else if(was&&b.viewportY<b.baseY){f.t.scrollLines(-was);feedPlace()}
+  else if(was)feedGlide(feedTop());  // at its end (read down, or a jump to it): the lines go up to their rest
+}
+/* the box's room the frame may still go down into, as far as its terminal can go down with it (read further up, more) */
+function wholeSinkMore(place){
+  const f=feedScreen(), b=f&&f.t.buffer.active, d=document.querySelector('.dockwrap');if(!FD.whole||!FD.slim||!b||b.type!=='normal'||!d)return;
+  const add=Math.max(0,Math.min(b.baseY-b.viewportY-1,Math.floor((d.getBoundingClientRect().bottom-slimRow()-$('feedframe').getBoundingClientRect().top-f.el.getBoundingClientRect().bottom)/f.cell)));
+  if(add){FD.sink=(FD.sink||0)+add;f.t.scrollLines(add)}
+  if(add||place)feedPlace();
+}
 /* a drag or a wheel of px (down is more): the bars go or come, and what is left of it for the session to scroll */
 function feedScroll(px){
   if(!px||!FD.shown)return px;
