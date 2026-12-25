@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: New project chat on the run page: plan a new project with Claude, pick a name at the end, and `agent-runner new-project` makes the folder, git repo and plan with the tasks queued, listed on Runner Home (F844)
 - Changed: checked that decision cards' option letters come from option names; no concept page uses data-option (T197)
 - Fixed: Lab restarts on any new agent-runner commit (it runs the checkout's code), and a lab that fails to start is reaped instead of left as a dead process (B1213)
 - Changed: Clay merge health note (R99)
