@@ -95,7 +95,7 @@ function render(force){
   if(moved)seeBar();
   if(!force&&!drew&&!drewDock){lastPlace=place;return}
   const nta=document.querySelector('[data-in]');
-  if(nta){const v=focused&&nta!==ta?ta.value:HI.i!==null&&HI.key===boxKey()?histGet(HI.key)[HI.i]||'':store.get(DRAFT_KEY(boxKey()));if(nta.value!==v&&!(focused&&nta===ta))nta.value=v;grow(nta,true);if(focused){if(nta!==ta)nta.focus({preventScroll:true});if(sel&&(nta.selectionStart!==sel[0]||nta.selectionEnd!==sel[1]))try{nta.setSelectionRange(sel[0],sel[1])}catch(x){}}if(focused)slashShow(nta)}  /* B1214: a box drawn again while typed in takes the typed text (the stored draft may lag a key behind), and its caret after the focus: WebKit puts a script-focused box's caret at the start */  // B119: the menu stays open; B120: so does a recalled message
+  if(nta){const v=focused&&nta!==ta?ta.value:HI.i!==null&&HI.key===boxKey()?histGet(HI.key)[HI.i]||'':store.get(DRAFT_KEY(boxKey()));if(nta.value!==v&&!(focused&&nta===ta))nta.value=v;grow(nta,true);if(focused){if(sel)try{nta.setSelectionRange(sel[0],sel[1])}catch(x){}if(nta!==ta)nta.focus({preventScroll:true});if(sel&&(nta.selectionStart!==sel[0]||nta.selectionEnd!==sel[1]))try{nta.setSelectionRange(sel[0],sel[1])}catch(x){}}if(focused)slashShow(nta)}  /* B1214: a box drawn again while typed in takes the typed text (the stored draft may lag a key behind), and its caret after the focus: WebKit puts a script-focused box's caret at the start */  // B119: the menu stays open; B120: so does a recalled message
   if(drew)keep();
   if(moved){
     const follow=lastPlace&&(lastPlace.startsWith('t:@')&&n||lastPlace.startsWith('t:+')&&n&&n[0]==='@');  // a starting chat got its name, a new one started: the same chat
