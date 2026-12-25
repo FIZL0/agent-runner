@@ -41,18 +41,61 @@ def _lock_path(c) -> Path:
     return c.plan_dir / '.git' / 'agent-runner.lock' if c.plan_repo else c.notes('plan.lock')
 
 
+class PlanLocked(SystemExit):
+    """B1235: the plan stayed locked LOCK_WAIT s; `holder` is who holds it ('<pid> <command>', or '')."""
+    def __init__(self, msg: str, holder: str = ''):
+        super().__init__(msg)
+        self.holder = holder
+
+
+_AFTER: list = []  # B1235: what runs once this process lets go of the plan lock (a push, say)
+
+
+def after_unlock(fn) -> None:
+    """Run `fn` once this process no longer holds the plan lock: at once when it does not."""
+    with _TL:
+        if _HELD:
+            _AFTER.append(fn)
+            return
+    fn()
+
+
+def holder(c) -> str:
+    """'<pid> <command>' the lock holder wrote in the lock file, or ''."""
+    try:
+        return _lock_path(c).read_text(encoding='utf-8', errors='replace').strip()[:300]
+    except OSError:
+        return ''
+
+
+def _mark(f) -> None:
+    """B1235: say in the lock file who holds it, so a run kept waiting can log it."""
+    import sys
+    try:
+        f.seek(0)
+        f.truncate()
+        f.write(f"{os.getpid()} {' '.join(sys.argv)[:240]}\n")
+        f.flush()
+    except OSError:
+        pass
+
+
 @contextmanager
 def locked(c):
     """One plan edit at a time across the slots, the runner and people: pull, edit, publish inside it.
     Re-entrant within a process; the file lock goes with the process however it ends."""
+    later: list = []
     with _TL:
         if not _HELD:
             ensure_clone(c)
             t0 = time.time()
             while not (f := plat.lock(_lock_path(c))):
                 if time.time() - t0 > LOCK_WAIT:
-                    raise SystemExit(f'agent-runner: the plan in {c.plan_dir} stayed locked {LOCK_WAIT}s')
+                    who = holder(c)
+                    raise PlanLocked(f'agent-runner: the plan in {c.plan_dir} stayed locked {LOCK_WAIT}s'
+                                     + (f' (held by pid {who})' if who else ''), who)
                 time.sleep(0.2)
+            _mark(f)
             _HELD[:] = [f, 0]
         _HELD[1] += 1
         try:
@@ -62,6 +105,9 @@ def locked(c):
             if not _HELD[1]:
                 _HELD.pop(0).close()
                 _HELD.clear()
+                later[:], _AFTER[:] = list(_AFTER), []
+    for fn in later:  # outside _TL too: another thread waits on neither
+        fn()
 
 
 def ensure_clone(c) -> None:
