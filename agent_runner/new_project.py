@@ -27,12 +27,13 @@ CHAT_TEXT = (  # the first message of a New project chat (ui_model_chat.QUICK_AS
 
 
 def default_parent() -> Path:
-    """Where a new project's folder goes: beside this project (the folder that holds the current repo's root),
-    else the current folder."""
+    """Where a new project's folder goes: beside this project's main checkout (the parent of its shared git dir's
+    folder, so a slot worktree gives the same place), else the current folder."""
     try:
-        r = subprocess.run(['git', 'rev-parse', '--show-toplevel'], capture_output=True, text=True)
+        r = subprocess.run(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'],
+                           capture_output=True, text=True)
         if r.returncode == 0 and r.stdout.strip():
-            return Path(r.stdout.strip()).resolve().parent
+            return Path(r.stdout.strip()).resolve().parent.parent
     except OSError:
         pass
     return Path.cwd()
@@ -96,12 +97,13 @@ def make(name: str, tasks: list[str], summary: str = '', parent: Path | None = N
         from agent_runner.config import runner_cmd
         runner = runner_cmd()
     queued = []
-    for kind, text, files in parsed:
+    for kind, text, files in parsed:  # --force: the agreed tasks of a fresh plan, never "the same work" as each other
         r = subprocess.run([*runner, 'plan', 'add', kind, text, *(['--files', files] if files else []), '--force'],
                            cwd=str(root), capture_output=True, text=True, env=clean_env())
         m = re.search(r'\badded (\w+)', r.stdout)
         if r.returncode or not m:
-            return {'ok': False, 'out': f'the task {kind}: {text} was not queued: {(r.stderr or r.stdout).strip()}',
+            return {'ok': False, 'out': f'{root} was made, but the task {kind}: {text} was not queued (queue it '
+                                        f'there with plan add): {(r.stderr or r.stdout).strip()}',
                     'root': str(root), 'queued': queued}
         queued.append(m.group(1))
     listed = ''
