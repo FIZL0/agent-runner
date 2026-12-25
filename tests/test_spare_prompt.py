@@ -32,3 +32,8 @@ check('plan at the root: TODO.md passes, README not',
       SP.product_files(['TODO.md', 'README.md'], '') == ['README.md'])
 check('not a (spare) task: no refusal', SP.refusal('F1', ['agent_runner/x.py'], 'plan', 'done', LS) is None)
 sys.exit(1 if FAIL else 0)
+
+# B1216: a (spare) proposal is a plain decision card, never a published page (concept card with an embed)
+from agent_runner import spare_prompt as _sp
+assert 'Never publish it with' in _sp.PROMPT and 'ask file\'s "summary"' in _sp.PROMPT, 'B1216 prompt'
+print('ok B1216')

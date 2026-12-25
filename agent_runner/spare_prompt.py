@@ -24,8 +24,9 @@ propose. Only when no such item is there, take one new idea: web research on an 
 likely bug, or a security or speed risk. Before you settle on it, check it against the plan (`{runner} plan`), \
 DONE.md and the dropped tasks, so nothing already planned, done or refused comes back.
 
-Result: one findings page, written to `{folder}/{tid}.md` and published with `{runner} publish-page`, that ends in \
-one DECIDE with your recommendation. The build tasks it proposes are stored as that DECIDE's options (in the ask \
+Result: one findings file, written to `{folder}/{tid}.md`, that ends in one DECIDE with your recommendation. Never \
+publish it with `{runner} publish-page`: that makes a concept card with an embed. Put the same markdown text (headings \
+and lists) in the ask file's "summary", so Needs you shows it inline as a plain decision card. The build tasks it proposes are stored as that DECIDE's options (in the ask \
 file's "options"), not filed and not started: none starts before the person says yes. Block with `{runner} done \
 {tid} "<msg>" --blocked "DECIDE: <the question> [<options>]"`.
 
