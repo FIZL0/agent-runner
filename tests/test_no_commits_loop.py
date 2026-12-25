@@ -161,20 +161,19 @@ def test_not_in_a_row(repo: Path) -> None:
 
 
 def test_api_error(repo: Path) -> None:
-    print('B858: a 400 from the model API: not counted, the run pauses, one setup item')
+    print('B858/B1223: a 400 from the model API: only the task counts it, the run never pauses')
     err = ('API Error: 400 {"type":"error","error":{"type":"invalid_request_error",'
            '"message":"thinking must be between_tools"}}')
     state.PAUSED[0] = False
     N.SETUP_SAID.clear()
-    ev = repo / '.runner/events.jsonl'
-    before = ev.read_text(encoding='utf-8').count(f'"kind": "{state.EV_HELD}"') if ev.exists() else 0
     with mock.patch.object(state, 'NOTIFY', False):
         empty_run(repo, err)
+        check(not blocked() and starts(), 'after one it may start again')
         empty_run(repo, err)
-    check(not blocked() and 'R1' not in N._read(), 'not counted, not blocked')
-    check(state.PAUSED[0], 'the run is paused')
-    eq(ev.read_text(encoding='utf-8').count(f'"kind": "{state.EV_HELD}"') - before, 1, 'one setup item')
-    has(ev.read_text(encoding='utf-8'), 'between_tools', "it names the API's message")
+    check(not state.PAUSED[0], 'the run is not paused')
+    check(blocked(), 'kept happening: under Needs you')
+    has(str([x for x in P.asks(repo / TODO) if x[1] == 'R1']), 'between_tools', "it names the API's message")
+    fresh(repo)
     check(N.api_error(err) and not N.api_error('I could not find the brief.'), 'spotted')
     check(not N.api_error('API Error: 429 rate_limit') and not N.api_error('API Error: 529 overloaded'),
           'a passing limit or outage is no setup problem')

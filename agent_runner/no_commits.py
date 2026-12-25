@@ -203,7 +203,8 @@ def _block(tid: str, r: dict, branch: str) -> bool:
 
 
 # B858: a session the model API turned away (an HTTP 400, invalid_request_error) did no work on its task: the setup
-# (provider, agent version) is wrong, not the task. It does not count, and the run pauses for a person.
+# (provider, agent version) or the session's own request (B1223: an oversized screenshot) is wrong. B1223: it fails
+# only that task, counted like a run with no commits; the run never pauses for it.
 _API_ERR = re.compile(r'API Error:\s*4(?!29)\d\d|invalid_request_error', re.I)
 SETUP_SAID: list[str] = []  # the setup problems already put under Needs you by this run
 
@@ -229,25 +230,35 @@ def session_setup(sid: str) -> tuple[str, str]:
     return version, model
 
 
-def setup_problem(tid: str, said: str, sid: str = '') -> None:
-    """`tid`'s session ended on an API error: forget any count, pause the run (no new tasks) and say once under
-    Needs you what the setup problem is, in plain words."""
+_IMAGE_ERR = re.compile(r'image_dimensions_too_large|image[^"]{0,40}(too large|exceeds|dimensions)', re.I)
+
+
+def image_too_large(said: str) -> bool:
+    """`said` is the model API refusing an image in the session (a screenshot over its pixel limit)."""
+    return bool(said and _IMAGE_ERR.search(said))
+
+
+def setup_problem(tid: str, said: str, sid: str = '', branch: str = '') -> None:
+    """`tid`'s session ended on an API refusal. B1223: that fails only `tid`, never the run: it counts as one of its
+    runs with no commits (the next run is a fresh session, so an oversized image is not sent again), and when it
+    keeps happening the usual no-commits block asks under Needs you with the API's words. The run never pauses."""
     from agent_runner import fallback as FB
-    forget(tid)
-    S.PAUSED[0] = True
+    if image_too_large(said):
+        said = ('the model API refused an image over its size limit (a screenshot too big); take screenshots '
+                'smaller (under 8000 px a side) or leave them out. The API said: ' + said)
+    try:
+        ended(tid, said, branch or S.default_branch())
+    except (Exception, SystemExit) as e:  # noqa: BLE001 - counting must never stop the loop
+        log(f'{tid}: could not count the API refusal: {e}')
     version, model = session_setup(sid)
     try:
         provider = FB.provider(model) if model else ''
     except Exception:  # noqa: BLE001
         provider = ''
     msg = plain(said)
-    title = 'the model API turned the agent away: fix the setup, then press p'
     detail = '; '.join(x for x in (
         f'provider {provider}' if provider else '', f'model {model}' if model else '',
         f'agent version {version}' if version else '', f'the API said: "{msg}"') if x)
-    detail += f'. {tid} is not counted against and stays ready; the run is paused, everything held until p.'
-    log(f'{tid}: the model API refused the session: a setup problem, not the task\'s ({detail})')
-    if msg in SETUP_SAID:
-        return
+    detail += f'. Only {tid} is affected; the run goes on, and {tid} goes under Needs you if it keeps happening.'
+    log(f'{tid}: the model API refused the session ({detail})', tid=tid)
     SETUP_SAID.append(msg)
-    S.alarm(title, detail)
