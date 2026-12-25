@@ -5917,6 +5917,21 @@ def test_end_orphans(repo: Path):
         for p in (kept, mine, orphan, agent):
             p.kill()
             p.wait()
+    # B1225: the live sessions were read just before a session's agent started, and its first process is in
+    # /proc by the scan (another gate's end_orphans racing this test did it): that process must be left
+    live = str(__import__('uuid').uuid4())
+    saved, calls = m_watch_temp.live_sessions, []
+    agent = sleep({}, '--session-id', live)
+    kept = sleep({'AGENT_RUNNER': '1', 'CLAUDE_CODE_SESSION_ID': live})
+    m_watch_temp.live_sessions = lambda: set() if not calls.append(1) and len(calls) == 1 else saved()
+    try:
+        m_watch_temp.end_orphans()
+        check(kept.poll() is None, "a process of a session whose agent started just after the live read is left")
+    finally:
+        m_watch_temp.live_sessions = saved
+        for p in (kept, agent):
+            p.kill()
+            p.wait()
 
 
 def test_memory_watch(repo: Path):

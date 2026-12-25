@@ -66,6 +66,9 @@ def end_orphans() -> None:
         if env.get('AGENT_RUNNER') == '1' and (s := env.get('CLAUDE_CODE_SESSION_ID')) and s not in live \
                 and pid != os.getpid():
             found.append((pid, s, ' '.join(plat.cmdline(pid) or [])[:80]))
+    if found:  # a session whose agent started after the first read is live: read again before ending any
+        live = live_sessions()
+        found = [f for f in found if f[1] not in live]
     for pid, s, what in found:
         log(f'ending pid {pid} left by session {s}: {what}')
         try:
