@@ -966,7 +966,8 @@ const document = {body: {append() {}}, querySelector: () => ({offsetParent: wide
   createElement() { const p = elem(), c = p.set; p.classList = {add: x => c.add(x), remove: x => c.delete(x), toggle: (x, y) => y ? c.add(x) : c.delete(x)}; return p },
   addEventListener(t, f) { (on[t] = on[t] || []).push(f) }};
 const box = {scrollTop: 0, scrollHeight: 3000, clientHeight: 600, scrollWidth: 400, clientWidth: 400, parentElement: document.body};
-const el = {scrollHeight: 20, clientHeight: 20, parentElement: box, closest: s => s.split(',').some(x => inside.includes(x)) ? elem() : null};
+const el = {scrollHeight: 20, clientHeight: 20, parentElement: box, closest: s => s.split(',').some(x => inside.includes(x)) ? FLD : null};
+const FLD = elem(); document.activeElement = FLD;  // B1212: only a box being typed in keeps its touches
 let now = 0;
 const fire = (t, x, y, n, o = {}) => { let kept = 0;
   on[t].forEach(f => f({target: el, touches: Array(n).fill().map((_, i) => ({identifier: i, clientX: x, clientY: y})), timeStamp: now += 100,
