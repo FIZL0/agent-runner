@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a plan edit's push runs after the plan lock is let go (a hung remote no longer stops the run), a timed-out network git kills its whole process group, and the run skips a tick instead of exiting when the plan stays locked, naming the holder (B1235)
 - Fixed: a question a control session stores with plan ask reaches Needs you whatever its DECIDE wording; plan ask --replace rewords it (B1220)
 - Fixed: the run page's chat could stay stuck, unable to scroll up, after a reply landed (B1228)
 - Fixed: tests/test_lazy_hints.py expects New chat's [N] key hint (F841 moved it off c) (B1226)
