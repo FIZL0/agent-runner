@@ -27,6 +27,21 @@ def test_rule():
     check(not outcome_triage.machine_checkable('the logic of the magic menu on the phone'), 'no CI in logic')
 
 
+def test_reachable():
+    """F846: checks on a NAS, a Mac, a boot option, a simulator or a wip/ branch are the agent's."""
+    m = outcome_triage.machine_checkable
+    for ch in ('Rate limits answer 429 behind the NAS\'s Nginx Proxy Manager',
+               'Compare the signed shortcut on the Mac with the one built here',
+               'Boot with ipv6.disable=1 and see the app still connects',
+               'Swipe-delete a row with the server unreachable in the iPhone simulator',
+               'Land the code R1 left on wip/R1'):
+        check(m(ch), f'agent: {ch}')
+    for ch in ('Send the shortcut from the iPhone and see it arrive', 'The iMessage link preview shows the picture'):
+        check(not m(ch), f'person: {ch}')
+    check('Land the code' in outcome_triage.check_text('R1', 'x', 'wip/R1'), 'wip/ is landed as a task')
+    check('every machine' in outcome_triage.check_text('F1', 'x', 'on the Mac'), 'reachable hosts tried')
+
+
 def test_backlog():
     with tempfile.TemporaryDirectory() as t:
         c = Conf(Path(t))
@@ -165,4 +180,4 @@ def test_leftover_beside_hand_and_next():
 
 
 if __name__ == '__main__':
-    sys.exit(report([test_rule, test_backlog, test_settled_not_card_again, test_left_behind, test_by_device, test_stale_and_triage, test_leftover_beside_hand_and_next]))
+    sys.exit(report([test_rule, test_reachable, test_backlog, test_settled_not_card_again, test_left_behind, test_by_device, test_stale_and_triage, test_leftover_beside_hand_and_next]))

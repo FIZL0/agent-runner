@@ -25,9 +25,36 @@ PERSON = re.compile(r'phone|iphone|ipad|android|device|hardware|by eye|by hand|r
 _plan_add = None  # tests swap in a fake: argv -> the id added ('' refused)
 
 
+# F846: a check on a machine an agent can reach (a NAS, a Mac, a simulator, a VM, a boot option, a wip/ branch to
+# land) is the agent's: it tries it with every host it can reach before anything goes to a person.
+REACHABLE = re.compile(r'\bNAS\b|nginx|proxy manager|\bmac\b|macos|mac ?mini|macbook|simulator|emulator|\bVM\b|'
+                       r'virtual machine|\bqemu\b|\bssh\b|server|\bboot\b|kernel|ipv6\.disable|\bwip/|rate.?limit', re.I)
+HANDS = re.compile(r'real (?:device|phone|iphone|hardware)|on the (?:i?phone|ipad)\b|from the (?:i?phone|ipad)\b|'
+                   r'imessage|by eye|by hand|\bears?\b|listen|feel|smart ?watch|\btv\b|\bcar\b|printer|speaker', re.I)
+SIM = re.compile(r'simulator|emulator', re.I)
+
+
+def reachable(check: str) -> bool:
+    """F846: a check an agent runs on a machine it can reach, unless it needs hands or eyes on a real device."""
+    t = check or ''
+    return bool(REACHABLE.search(t)) and (bool(SIM.search(t)) or not HANDS.search(t))
+
+
 def machine_checkable(check: str) -> bool:
-    """A check the runner can run on this machine: it names a machine tool and no device or person."""
-    return bool(MACHINE.search(check or '')) and not PERSON.search(check or '')
+    """A check the runner can run on this machine: it names a machine tool and no device or person, or (F846) it
+    runs on a machine an agent can reach."""
+    return (bool(MACHINE.search(check or '')) and not PERSON.search(check or '')) or reachable(check)
+
+
+def check_text(tid: str, title: str, ch: str) -> str:
+    """The queued check task's text; F846: a wip/ branch is landed as a task, a reachable host is tried first."""
+    if re.search(r'\bwip/', ch or '', re.I):
+        return f'Land the code {tid} ({title}) left: {ch}. Check: the code is on the main branch and the gate passes'
+    t = f'Run the check {tid} ({title}) skipped: {ch}.'
+    if reachable(ch):
+        t += (' Try it with every machine you can reach (~/.claude/ACCESS.md, ~/.ssh/config, agent-runner hosts:'
+              ' NAS, Mac, simulator, VM); only what needs hands on a real device goes to a person, with why.')
+    return f'{t} Check: {ch}'
 
 
 JARGON = ((r'\bttyd\b', 'terminal'), (r'\bheadless\s+', ''), (r'\bchromium\b', 'the browser'),
@@ -148,8 +175,7 @@ def settle_hand(c, done: set) -> None:
             continue
         keep = []
         for ch in v.get('checks') or []:
-            if machine_checkable(ch) and _add(c, ['T', f'Run the check {t} ({plain(v.get("title") or t)}) skipped: {ch}. '
-                                               f'Check: {ch}', '--after', t, '--pri', 'low']):
+            if machine_checkable(ch) and _add(c, ['T', check_text(t, plain(v.get("title") or t), ch), '--after', t, '--pri', 'low']):
                 continue
             keep.append(plain(ch))
         v.update(checks=keep, settled=True)
