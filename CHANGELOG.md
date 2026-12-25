@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: checked F838's recommended-answer round on real projects' plans (T203)
 ## 0.141.0 (2026-12-25)
 
 - Fixed: a (spare) proposal's Needs you card shows its findings with headings and lists (B1222)
