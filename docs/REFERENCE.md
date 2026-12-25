@@ -279,7 +279,8 @@ at the run's start. Loopback is never trusted; a bad network is an error that na
 when every address their host resolves to is trusted. Anyone on a trusted network can do everything the page does (one exception: with no key, opening an off project's page starts no page-only process; it shows the off page with Start run),
 including type into sessions, so with no key a request must come from the page itself (another site's page is refused),
 at an IP address, a `*.ts.net` name or a local one (a bare name, .local, .lan, .home, .home.arpa, .internal,
-.localdomain); at any other name the key is needed. Behind a proxy on this machine (Tailscale Serve) the client is the
+.localdomain), or a name listed in Home's `own_names` in `home.json` (F658: e.g. `["runner.example.com"]`, a DNS name of
+your own that leads to this machine, so the passkey prompt works there too); at any other name the key is needed. Behind a proxy on this machine (Tailscale Serve) the client is the
 last address in `X-Forwarded-For`, read from a loopback peer only, so another program on this machine can fake it.
 
 Home's links put the https address first, and only while `tailscale status --json` says BackendState Running; otherwise the plain http links are given, with no error. `home status`, `home install` (and its QR code, which holds the https
