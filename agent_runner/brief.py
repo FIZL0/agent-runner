@@ -337,6 +337,9 @@ def prompt_for(tid: str, n: int, slots: int, cwd: Path, branch: str, model: str 
         prompt = f'{prompt.rstrip()}\n\n' + SPLIT_PROMPT.format(runner=C.command, tid=tid, why=big)
     if tools := shared_tools.brief(C.command, tid):  # F168
         prompt = f'{prompt.rstrip()}\n\n{tools}'
+    from agent_runner.off_limits import brief_line, names as off_names  # F854
+    if off := brief_line(off_names(C.root)):
+        prompt = f'{prompt.rstrip()}\n\n{off}'
     prompt = f'{prompt.rstrip()}\n\nProject policies:\n' + '\n'.join(f'- {policy}' for policy in policies)
     if not own:  # F103: the task's own text last
         prompt = f'{prompt}\n\n' + BRIEF_LAST.format_map(_Keep(vals))

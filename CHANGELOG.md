@@ -9,6 +9,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: a question a control session stores with plan ask reaches Needs you whatever its DECIDE wording; plan ask --replace rewords it (B1220)
 ## 0.142.1 (2026-12-25)
 
+- Added: off-limits devices ([devices] off_limits, Runner Home's Devices > Off limits): every brief names them and sessions' ssh, scp, rsync and device ssh to them are refused (F854)
 - Fixed: the run page's chat could stay stuck, unable to scroll up, after a reply landed (B1228)
 - Fixed: tests/test_lazy_hints.py expects New chat's [N] key hint (F841 moved it off c) (B1226)
 - Fixed: merge-queue tests no longer share task ids across tests, and wait on conditions instead of sleeps (T206)

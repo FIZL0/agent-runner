@@ -162,7 +162,16 @@ function deviceCard(d){const v=d.verdict||{};
 const ASKS_SHOWN=3;
 const homeErr=()=>H.err?card(`<div class="small"><span class="v-bad">${esc(H.err)}</span></div><div class="btns"><button class="btn" data-pload>Retry</button></div>`):'';
 function devicesHTML(){const ds=H.devices;
-  return `<div class="col">${homeErr()}${ds===null?emptyCard('Loading…'):ds.length?ds.map(deviceCard).join(''):emptyCard('No devices.')}${typeof signInHTML==='function'?signInHTML():''}${typeof trustHTML==='function'?trustHTML():''}${typeof httpsOfferHTML==='function'?httpsOfferHTML():''}</div>`}  // F543, F693, F671
+  return `<div class="col">${homeErr()}${ds===null?emptyCard('Loading…'):ds.length?ds.map(deviceCard).join('')+offLimitsHTML(ds):emptyCard('No devices.')}${typeof signInHTML==='function'?signInHTML():''}${typeof trustHTML==='function'?trustHTML():''}${typeof httpsOfferHTML==='function'?httpsOfferHTML():''}</div>`}  // F543, F693, F671
+/* F854: devices a person marks off limits: no agent on any machine Home reaches may ssh to, copy to or launch on them */
+const offOn=n=>(H.offLimits||[]).some(x=>x.toLowerCase()===String(n).toLowerCase());
+function offLimitsHTML(ds){
+  return card(`<b>Off limits</b><div class="small">Agents never ssh to, copy to or launch on these machines; a check only one can do waits for you.</div>${ds.map(d=>
+    `<label class="it setrow"><span class="grow">${esc(d.host)}</span><input type="checkbox" role="switch" class="sw" data-offlimits="${esc(d.host)}" aria-label="${esc(d.host)} is off limits" ${offOn(d.host)?'checked':''}></label>`).join('')}`)}
+function offLimitsSet(name,on){H.offLimits=(H.offLimits||[]).filter(x=>x.toLowerCase()!==name.toLowerCase()).concat(on?[name]:[]);render(true);
+  const peers=(H.devices||[]).filter(d=>!d.here&&d.id&&d.id!=='local');
+  Promise.all([homePost('off-limits',{name,on}),...peers.map(d=>homePost('dev/'+encodeURIComponent(d.id)+'/off-limits',{name,on}))])
+    .then(rs=>{const bad=rs.filter(r=>!r.ok).length;if(bad)toast(`Not saved on ${bad} machine${bad>1?'s':''}`,true)})}
 /* --- F687: All projects (option A of K45's page): a bar for every run (Pause all, Stop all), one Needs you card per
    project, projects with the most waiting first. `needs` says no ages, so an ask's age is from when this device first saw it */
 const ASK_SEEN_KEY='ar-ask-seen', askKey=a=>a.key+' '+(a.id||a.what);
@@ -315,7 +324,7 @@ async function loadProjects(){
   try{const d=await (await fetch(tq(HB+'projects'))).json();
     if(d.ok){if(HOME_PAGE){S.snap.page=d.page;S.snap.restart_needed=d.restart_needed}  // F149
       H.err='';H.login=d.claude_login||'';  // F126a
-      H.usage=d.usage||null;H.pauseAll=!!d.pause_all_at;H.pauseAt=d.pause_at||90;H.pinned=d.pinned||[];H.snoozed=d.snoozed||{};H.restart=d.restart||{};  // F699, F700, F728
+      H.usage=d.usage||null;H.pauseAll=!!d.pause_all_at;H.pauseAt=d.pause_at||90;H.pinned=d.pinned||[];H.snoozed=d.snoozed||{};H.restart=d.restart||{};H.offLimits=d.off_limits||[];  // F699, F700, F728, F854
       if(turn===H.turn){H.projects=d.projects||[];H.machine=d.machine||'';store.set(PCACHE,JSON.stringify({projects:H.projects,machine:H.machine}))
         for(const p of H.projects)if((p.state||'off')!=='off')delete H.begun[p.key]}
       if(HOME_PAGE)document.title=HKEY?pageTitle((projectOf(HKEY)||{}).name||HKEY):(H.machine?H.machine+' · ':'')+'Runner Home'}else H.err=d.out||'The projects could not be read.'}

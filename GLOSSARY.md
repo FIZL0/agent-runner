@@ -1203,3 +1203,10 @@ _Said_: new project mode
 _On screen_: New project
 _In code_: new_project, new-project, quick ask newproject
 _Avoid_: project wizard
+
+**Off-limits device**:
+A machine a person marks so no agent session reaches it: no ssh, copy, launch or screenshot; its checks wait for the person.
+_Said_: off limits
+_On screen_: Off limits
+_In code_: off_limits, [devices] off_limits
+_Avoid_: blocked device, banned host

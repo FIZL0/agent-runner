@@ -297,6 +297,9 @@ def fence_hook(argv: list[str]) -> int:
                     journal = None
             why = fence(ev.get('tool_name', ''), ev.get('tool_input') or {}, ev.get('cwd') or os.getcwd(),
                         wt, argv[0], argv[1], argv[2], argv[3] == '1', journal, task)
+        if not why:  # F854: no ssh, scp or rsync to an off-limits device
+            from agent_runner.off_limits import guard
+            why = guard(ev.get('tool_name', ''), ev.get('tool_input') or {}, argv[0])
     except Exception:
         return 0
     if why:
