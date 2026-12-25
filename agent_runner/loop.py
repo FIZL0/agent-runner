@@ -971,9 +971,10 @@ class Run:
 
     def go(self) -> int:
         STOP_SAID[0] = False
-        self.open()
         from agent_runner.plan_lock_wait import Guard  # B1235: a held plan lock skips a tick, never ends the run
         guard = Guard(log, alarm)
+        while guard.tick(lambda: self.open() or 0) is None:
+            nap(10)
         while (code := guard.tick(self.tick)) is None:
             nap(10)
         return code

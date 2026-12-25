@@ -2,7 +2,7 @@
 
 `plan._commit` commits under the plan lock; the push goes out here, once the lock is free, so a remote that
 hangs (a credential helper calling `gh auth status`, say) never holds every other plan edit and the run. The
-push runs detached in its own session, its output in `<notes>/plan-push.log`, its pid in `plan-push.pid`; the
+push runs detached in its own session, its output in `<notes>/plan-push-<pid>.log`, its pid in `plan-push.pid`; the
 command waits up to WAIT s for it, says what it said, and otherwise leaves it going in the background (each
 network step of it ends at `gitops.NET_TIMEOUT`, its whole process group killed).
 
@@ -49,7 +49,7 @@ def start(root: Path) -> None:
         return
     notes = cfg(root).notes('plan-push.log').parent
     notes.mkdir(parents=True, exist_ok=True)
-    log = notes / 'plan-push.log'
+    log = notes / f'plan-push-{os.getpid()}.log'  # one a command: two pushes at once never share one
     pkg = str(Path(__file__).resolve().parent.parent)
     env = {**os.environ, 'PYTHONPATH': os.pathsep.join(filter(None, (pkg, os.environ.get('PYTHONPATH'))))}
     with open(log, 'w', encoding='utf-8') as out:
@@ -60,7 +60,8 @@ def start(root: Path) -> None:
         except OSError as e:
             print(f'! plan edit committed here but not pushed: {e}', file=sys.stderr)
             return
-    (notes / 'plan-push.pid').write_text(f'{p.pid}\n', encoding='utf-8')
+    with open(notes / 'plan-push.pid', 'a', encoding='utf-8') as pf:  # one line a push: two at once keep both
+        pf.write(f'{p.pid}\n')
     deadline = time.time() + _wait()
     while p.poll() is None and time.time() < deadline:
         time.sleep(0.1)
@@ -70,6 +71,7 @@ def start(root: Path) -> None:
         return
     if said := log.read_text(encoding='utf-8', errors='replace').strip():
         print(said, file=sys.stderr)
+    log.unlink(missing_ok=True)  # said: a log is kept only for a push still going
 
 
 def main(argv: list[str]) -> int:

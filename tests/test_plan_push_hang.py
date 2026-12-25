@@ -66,7 +66,8 @@ def test_hung_push_frees_the_lock() -> None:
         check('background' in err, 'it says the push goes on in the background', err)
         pid = root / '.runner/plan-push.pid'
         if pid.exists():
-            _kill_group(int(pid.read_text().split()[0]))
+            for ln in pid.read_text().split():
+                _kill_group(int(ln))
 
 
 def test_held_lock_keeps_the_run() -> None:

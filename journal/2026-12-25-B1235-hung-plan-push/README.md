@@ -30,8 +30,13 @@ plan add: a push that never answers leaves the lock free, and add returns (B1235
 All checks in tests/test_plan_push_hang.py pass (add returns in ~2 s, lock free, holder logged, run goes on).
 
 ## About "still broken after T134"
-T134 is lumen's slot that was orphaned, not a task of this repo; the check quoted (Review tab screenshots)
-looked at page code and never ran a plan edit against a remote that hangs, so it could not see this.
+T134 (checked with `run plan T134`) is this repo's ticked check of F733d, fresh screenshots of the Review tab.
+It only looked at page code and never ran a plan edit against a remote that hangs, nor a run waiting on a held
+plan lock, so it could not see this bug; the orphaned slot in the report merely carried that id in lumen.
+
+## Review follow-up
+- `go()`'s `open()` is guarded too (a PlanLocked there retries instead of ending the run).
+- each push writes its own log (`plan-push-<pid>.log`, removed once read); pids are appended, not overwritten.
 
 ## Not verified
 - Windows: the process-group kill and detached push use POSIX sessions; on Windows only git itself is killed.
