@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: verified the slot trust pre-accept on a Claude Code version that shows the trust dialog (T204)
 ## 0.141.0 (2026-12-25)
 
 - Changed: checked that merge repairs per day dropped after B1204 (T194)
