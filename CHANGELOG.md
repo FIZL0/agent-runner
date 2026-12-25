@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.142.2 (2026-12-25)
+
 - Fixed: a question a control session stores with plan ask reaches Needs you whatever its DECIDE wording; plan ask --replace rewords it (B1220)
 ## 0.142.1 (2026-12-25)
 
