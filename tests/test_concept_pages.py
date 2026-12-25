@@ -50,8 +50,25 @@ def test_pages_are_listed():
             snap = W.with_extras({'concepts': cs})
             eq(snap['concepts'][1]['options'], [], 'no Pick/OK on a page row')
             waiting.append(('CONFIRM', 'F1', '', 'watch them', '', 'Film', False, ''))
-            _, cs = U.needs_rows(waiting, dt.datetime.now())
-            check(cs[1]['waits'], 'a page whose task has a Needs you item says so', cs)
+            needs, cs = U.needs_rows(waiting, dt.datetime.now())
+            eq([c['id'] for c in cs], ['K3'], 'B1218: a page whose task has a Needs you item stays on that item')
+            check('F1' in [n['id'] for n in needs], 'its Needs you item is still there', needs)
+
+
+def test_research_page_is_no_concept():
+    """B1218: an R task's kept findings page with a DECIDE is a Needs you item, not a concept; a K concept still is."""
+    with tempfile.TemporaryDirectory() as t:
+        d = Path(t)
+        (d / 'TODO.md').write_text(TODO + '- [ ] **R147** Spare research\n', encoding='utf-8')
+        (d / 'notes' / 'concepts').mkdir(parents=True)
+        for tid in ('K3', 'R147'):
+            (d / 'notes' / 'concepts' / f'{tid}.html').write_text('<h2>Option A</h2>', encoding='utf-8')
+        waiting = [('CONCEPT', 'K3', 'K3', 'waiting for your OK', '/concept/K3', 'Pick a layout', False, ''),
+                   ('DECIDE', 'R147', '', 'DECIDE: which fix? [A / B]', '', 'Spare research', False, '')]
+        with mock.patch.object(U.S, 'C', Fake(d)), mock.patch.object(U.need_detail, 'task_lines', lambda: {}):
+            needs, cs = U.needs_rows(waiting, dt.datetime.now())
+        eq([c['id'] for c in cs], ['K3'], 'only the real concept is in Concepts')
+        check('R147' in [n['id'] for n in needs], 'the research DECIDE is in Needs you', needs)
 
 
 def test_chat_pages_are_listed():
@@ -102,4 +119,4 @@ def test_concepts_use_the_real_thing():
 
 if __name__ == '__main__':
     raise SystemExit(report([test_pages_are_listed, test_chat_pages_are_listed, test_local_page_link,
-                             test_concepts_use_the_real_thing]))
+                             test_concepts_use_the_real_thing, test_research_page_is_no_concept]))

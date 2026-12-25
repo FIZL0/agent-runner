@@ -669,6 +669,8 @@ def page_rows(shown: set[str], waits: set[str]) -> list[dict]:
         tid = f.stem
         if tid in shown or tid not in tasks or tasks[tid][0] in 'x-':
             continue
+        if tid in waits and not tid.startswith('K'):  # B1218: a kept findings page stays on its Needs you item
+            continue
         out.append({'id': tid, 'concept': tid, 'title': plan_concepts.short_title(tasks[tid][1], 200), 'url': '',
                     'copy': str(f), 'page': True, 'waits': tid in waits})
     done = done_lines()
