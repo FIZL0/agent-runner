@@ -6,6 +6,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## 0.141.0 (2026-12-25)
 
+- Fixed: on the phone, a chat read back up shows its lines down to the slim box, and the message box, chips, model pill and Tasks panel are see-through with a blur (B1219)
 - Changed: checked that merge repairs per day dropped after B1204 (T194)
 - Fixed: a (spare) proposal no longer publishes a page, so Needs you shows a plain decision card (B1216)
 - Changed: checked that decision cards' option letters come from option names; no concept page uses data-option (T197)
