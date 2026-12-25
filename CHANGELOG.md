@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: merge-queue tests no longer share task ids across tests, and wait on conditions instead of sleeps (T206)
 ## 0.142.0 (2026-12-25)
 
 - Changed: checked F838's recommended-answer round on real projects' plans (T203)
