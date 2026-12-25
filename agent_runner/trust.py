@@ -95,6 +95,20 @@ def client(peer: str, headers):
     return ip
 
 
+OWN_NAMES: list = []  # F658: tests (or a caller) may add names here; Home's `own_names` adds to them
+
+
+def own_names() -> list:
+    """F658: extra DNS names the person set as this machine's (Home's `own_names` in home.json), e.g. a name of their
+    own domain that leads to this machine; with them the page's passkey prompt and keyless requests work there too."""
+    try:
+        from agent_runner.home import load_registry
+        reg = load_registry().get('own_names') or []
+    except Exception:  # noqa: BLE001 - no registry: no extra names
+        reg = []
+    return [n.lower().rstrip('.') for n in OWN_NAMES] + list(reg)
+
+
 def _own_name(host: str) -> bool:
     """Is `host` (a Host header) a name only this machine has? Another site's name may be made to lead here (DNS
     rebinding), and its page would then count as this one."""
@@ -103,6 +117,8 @@ def _own_name(host: str) -> bool:
     except ValueError:
         return False
     if _address(name) or name == 'localhost' or name.endswith('.ts.net'):
+        return True
+    if name and name.lower() in own_names():
         return True
     me = socket.gethostname().lower()
     return bool(name) and (name == me or name == me.split('.')[0]

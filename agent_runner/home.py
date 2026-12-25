@@ -117,6 +117,8 @@ def load_registry() -> dict:
             if isinstance(data.get('snoozed'), dict) else {},
             'restart': {str(k): str(v) for k, v in (data.get('restart') or {}).items()}  # F728: path -> policy
             if isinstance(data.get('restart'), dict) else {},
+            'own_names': [n.strip().lower().rstrip('.') for n in data.get('own_names') or []  # F658: own DNS names
+                          if isinstance(n, str) and n.strip()] if isinstance(data.get('own_names'), list) else [],
             'https': data.get('https') is True,  # F671: `home install` sets up Tailscale Serve only when on
             'tailscale': data.get('tailscale') is not False}  # F95: look for Homes on the tailnet too
 
