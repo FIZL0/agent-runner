@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: items about agent-runner's own upgrade, restart, version or run log close by themselves instead of reaching Needs you (B1230)
 - Fixed: the run page's chat could stay stuck, unable to scroll up, after a reply landed (B1228)
 - Fixed: tests/test_lazy_hints.py expects New chat's [N] key hint (F841 moved it off c) (B1226)
 - Fixed: merge-queue tests no longer share task ids across tests, and wait on conditions instead of sleeps (T206)
