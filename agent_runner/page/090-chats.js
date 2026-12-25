@@ -384,7 +384,7 @@ function feedStillLook(left,cell){
 }
 /* a sent message: the session is at its end, the frame with it */
 function feedRest(){pastDown(true);if(FD.lead){FD.lead=0;feedPlace()}if(FD.off&&!FD.jump){FD.off=0;feedPlace()}}
-function feedWhole(on){FD.whole=on;FD.sink=0;if(on){FD.slim=false;FD.off=0}feedClass();feedPlace();render()}
+function feedWhole(on){if(FD.sink){const f=feedScreen();if(f)f.t.scrollLines(-FD.sink)}FD.whole=on;FD.sink=0;if(on){FD.slim=false;FD.off=0}feedClass();feedPlace();render()}
 /* B214: the view's height with the keyboard closed: the session's size comes from it, so a keyboard never resizes it.
    A width that changed (rotation) counts again, with the keyboard open too; the bottom inset is off .app then */
 function feedRoom(main){
@@ -480,13 +480,13 @@ function wholeSink(on){
   const f=feedScreen(), b=f&&f.t.buffer.active, was=FD.sink||0;FD.sink=0;
   if(!FD.whole||!b||b.type!=='normal'){if(was)feedPlace();return}
   if(on)wholeSinkMore(true);
-  else if(was)f.t.scrollLines(-was);
-  if(!on&&was)feedPlace();
+  else if(was&&b.viewportY<b.baseY){f.t.scrollLines(-was);feedPlace()}
+  else if(was)feedGlide(feedTop());  // at its end (read down, or a jump to it): the lines go up to their rest
 }
 /* the box's room the frame may still go down into, as far as its terminal can go down with it (read further up, more) */
 function wholeSinkMore(place){
   const f=feedScreen(), b=f&&f.t.buffer.active, d=document.querySelector('.dockwrap');if(!FD.whole||!FD.slim||!b||b.type!=='normal'||!d)return;
-  const add=Math.max(0,Math.min(b.baseY-b.viewportY,Math.floor((d.getBoundingClientRect().bottom-slimRow()-$('feedframe').getBoundingClientRect().top-f.el.getBoundingClientRect().bottom)/f.cell)));
+  const add=Math.max(0,Math.min(b.baseY-b.viewportY-1,Math.floor((d.getBoundingClientRect().bottom-slimRow()-$('feedframe').getBoundingClientRect().top-f.el.getBoundingClientRect().bottom)/f.cell)));
   if(add){FD.sink=(FD.sink||0)+add;f.t.scrollLines(add)}
   if(add||place)feedPlace();
 }

@@ -6,3 +6,5 @@
 .main.sess .dockwrap .dock:not(#_){background-color:transparent}
 .main.sess #dock :is(.box,.tcard,.qcard,.schips .chip,.keys .tool){background-color:color-mix(in srgb,var(--surface) 72%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .main.sess .slimground{background:transparent}
+/* B1219: the slim box's copy of the placeholder never stays over the box once it is typed in or focused (no fade) */
+.main.sess:not(.slim):has(#dock [data-in]:is(:focus,:not(:placeholder-shown))) .slimbox{visibility:hidden;transition:none}

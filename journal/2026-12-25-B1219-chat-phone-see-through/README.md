@@ -35,3 +35,15 @@ After: the same test passes in this worktree, every check (screenshots looked at
   a tap on the slim box (its fading copy of the placeholder is gone 1.5s later; test checks it). Likely WebKit (iPhone
   Safari) only; no iPhone with the run page here to try. Left for a check on the phone.
 - Light theme of the chat: the lab chat uses the terminal's dark colours; light not looked at.
+
+## After the spec review
+
+- Back at the session's end (or a jump to it) the frame glides up instead of scrolling the terminal back; the sink keeps
+  the terminal at least one line off its end, so going slim never puts it at its end (that unslimmed it at once:
+  test_web_chat_bars_scroll caught it). feedWhole scrolls a sunk terminal back.
+- (3) placeholder: a defensive rule hides the slim box's copy of the placeholder at once when the box is focused or has
+  words (it fades over the box's first line otherwise). Not seen failing here, so not proven: left for the phone.
+- The model pill is a `.schips .chip`, covered by the rule; the Tasks panel check uses an injected `.card.tcard` (the
+  lab chat has no tasks), the same classes the real one has.
+- A prompt-read chat (not whole) already had its frame reach the slim row (FOOT_ROWS, history overlay inset 0); only
+  the whole screen had the band. If c281 still shows it, it is another path.
