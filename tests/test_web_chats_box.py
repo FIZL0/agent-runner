@@ -484,7 +484,8 @@ out.kb = {
 coarse = false; out.kb.mouse = focused(menu(false)); out.kb.mouseSwipe = focused(() => touch(false, [[20, 0], [220, 0]])); coarse = true;
 const from = k => { skip = k; S.drawer = false; S.sheet = ''; DR = null; fire('touchstart', 100, 300);
   const r = fire('touchmove', 200, 300); fire('touchend'); return r };
-out.box = from('textarea'); out.mic = from('.mic.hold');
+const fld = {}; el.closest = s => skip && s.includes(skip) ? fld : null; document.activeElement = fld;  // B1212: only a box in use keeps its touches
+out.box = from('textarea'); document.activeElement = null; out.mic = from('.mic.hold');
 box.scrollWidth = 900; out.sideways = from('#body'); box.scrollWidth = 400;
 skip = '#sheet'; S.sheet = 'run'; fire('touchstart', 100, 300); out.sheet = [fire('touchmove', 100, 420), $('sheet').style.transform]; fire('touchend'); out.sheet.push(S.sheet);
 console.log(JSON.stringify(out));process.exit(0)`);
