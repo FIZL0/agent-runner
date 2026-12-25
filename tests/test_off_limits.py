@@ -31,7 +31,7 @@ def test_aliases():
 def test_refuse():
     reach = O.aliases(['mba'], tail=TAIL)
     for cmd in ('ssh mba echo hi', 'ssh -p 22 me@macbook "open x.app"', 'scp build.zip mba:/tmp/', 'cd x && rsync -a d/ me@100.64.0.7:/d',
-                '/usr/bin/ssh mba.tail1.ts.net', './run device ssh mba -- ls', 'run device copy a mba:/b', 'tailscale ssh mba'):
+                '/usr/bin/ssh mba.tail1.ts.net', 'h=mba; ssh $h ls', './run device ssh mba -- ls', 'run device copy a mba:/b', 'tailscale ssh mba'):
         check(O.refuse(cmd, reach), f'refused: {cmd}')
     for cmd in ('ssh tp ls', 'echo mba', 'git log', 'scp a tp:/b', './run device ssh t490 -- ls'):
         check(not O.refuse(cmd, reach), f'allowed: {cmd}')

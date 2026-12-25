@@ -178,6 +178,14 @@ def refuse(command: str, reach: set[str]) -> str | None:
                     return (f'off-limits device: {h} is marked off limits ([devices] off_limits): a person is using '
                             'it. Never ssh to, copy to, launch on or screenshot it; leave a check only it can do in '
                             'Needs you for the person.')
+    # a host kept in a variable (`h=mba; ssh $h`): a remote tool anywhere with an off-limits name anywhere
+    toks = re.findall(r'[\w.@:\[\]/-]+', command.lower())
+    if any(os.path.basename(t) in REMOTE for t in toks):
+        for t in toks:
+            h = _host(t.split('=', 1)[-1])
+            if h in reach:
+                return (f'off-limits device: {h} is marked off limits ([devices] off_limits): a person is using '
+                        'it. Never ssh to, copy to, launch on or screenshot it.')
     return None
 
 
