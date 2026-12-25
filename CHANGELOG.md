@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the run page and chats stay connected while the run restarts on changed code (B1231)
 - Fixed: the run page's chat could stay stuck, unable to scroll up, after a reply landed (B1228)
 - Fixed: tests/test_lazy_hints.py expects New chat's [N] key hint (F841 moved it off c) (B1226)
 - Fixed: merge-queue tests no longer share task ids across tests, and wait on conditions instead of sleeps (T206)
