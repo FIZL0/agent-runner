@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: Needs you sheds 'Upgrade the installed agent-runner' asks and more unanswered couldn't-reproduce questions (T199)
 ## 0.141.0 (2026-12-25)
 
 - Changed: checked that merge repairs per day dropped after B1204 (T194)
