@@ -104,9 +104,9 @@ def test_needs(repo: Path) -> None:
 
     def devs(tid: str = 'T4'):
         return next(n for n in U.snapshot(up=False, links={}, terminal_base='.')['needs'] if n['id'] == tid).get('devices')
-    (repo / 'plan/TODO.md').write_text(TODO + '- [~] **T4** x | files: d.py | needs: rig, bare, phone\n  more words BLOCKED: CONFIRM: ok?\n'
-                                       '- [~] **T5** y | files: e.py BLOCKED: CONFIRM: ok?\n'
-                                       '- [~] **T6** z | files: f.py | needs: bare BLOCKED: CONFIRM: ok?\n', encoding='utf-8')
+    (repo / 'plan/TODO.md').write_text(TODO + '- [~] **T4** x | files: d.py | needs: rig, bare, phone\n  more words BLOCKED: CONFIRM: ok four?\n'
+                                       '- [~] **T5** y | files: e.py BLOCKED: CONFIRM: ok five?\n'
+                                       '- [~] **T6** z | files: f.py | needs: bare BLOCKED: CONFIRM: ok six?\n', encoding='utf-8')
     toml('page = ":8123"', 'start = "sleep 600"')
     phone = {'name': 'phone', 'label': 'The phone', 'source': 'runner.toml', 'page': ':8123', 'state': 'stopped'}
     eq((devs(), devs('T5'), devs('T6')), ([phone], None, None), 'the one with a page')
