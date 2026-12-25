@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.141.0 (2026-12-25)
+
 - Changed: checked that merge repairs per day dropped after B1204 (T194)
 - Fixed: a (spare) proposal no longer publishes a page, so Needs you shows a plain decision card (B1216)
 - Changed: checked that decision cards' option letters come from option names; no concept page uses data-option (T197)
