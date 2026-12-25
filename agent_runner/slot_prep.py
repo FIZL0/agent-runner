@@ -79,6 +79,8 @@ def trust(d: Path, agent, t0: float) -> None:
     """The agent's trust of `d` (one shared settings file, so one at a time), and the time since `t0` logged."""
     with REGISTER:
         agent.trust(d)
+        if S.ROOT:  # B1217: Claude Code asks "Trust this repository? <main checkout>, opened from <worktree>"
+            agent.trust(Path(S.ROOT))
     timed(f'worktree {d.name}', 'its copies, links and trust', t0)
 
 

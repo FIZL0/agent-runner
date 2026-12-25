@@ -1210,6 +1210,15 @@ class Run:
     def watch_stall(self, n: int) -> None:
         """Say once that the slot's session looks stalled; end it if its `done` already succeeded."""
         procs, running = self.procs, self.running
+        from agent_runner import trust_prompt  # B1217: a trust dialog writes no transcript, so no stall clock runs
+        if n in procs and f'trust{procs[n][1]}' not in self.stall_said and trust_prompt.waiting(n, procs[n][1]):
+            self.stall_said.add(f'trust{procs[n][1]}')
+            log(f'slot {n}: {running[n][0]} is stuck on Claude Code\'s "trust this folder?" dialog, which nobody can '
+                f'answer in a hidden slot; ending it (accept it once in {MUX.where(n)} if it comes back)',
+                EV_STALLED, running[n][0])
+            print('\a', end='', flush=True)
+            plat.terminate(procs[n][0])
+            return
         if n in procs and procs[n][1] in self.stall_said and not ((m := finished_mark(n)) and m.exists()):
             if why := stalled(procs[n][0], procs[n][1], self.stall):  # B907: stalled on, past a limit: acted on
                 stall_act.watch(self, n, why)
