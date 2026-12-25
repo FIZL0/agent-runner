@@ -93,8 +93,10 @@ def test_idle(tmp: Path) -> None:
     eq((tick(), len(ran(repo))), ('', 1), 'nor again after a restart')
     S.log('F2: merged, ticked', S.EV_LANDED, 'F2')
     eq(tick(), 'idle', 'the commit is another one since (the plan commit)')
-    S.log('F2: merged, ticked', S.EV_LANDED, 'F2')
+    S.log('F2: merged, ticked', S.EV_LANDED, 'F2', title='Title from the log')
     eq((tick(), len(ran(repo))), ('', 2), 'never twice at one commit')
+    land(repo, 'F3', 'Third')
+    eq((tick(), ran(repo)[2][4:]), ('idle', ['title=Title from the log', 'title=Third']), 'and what it was not told then comes with the next')
 
 
 def test_failure(tmp: Path) -> None:

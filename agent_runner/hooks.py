@@ -128,11 +128,11 @@ def start(event: str, cmd: str, branch: str) -> bool:
         WAITS.clear()
         note, head = noted(), git(d, 'rev-parse', 'HEAD')
         prev = note[event]['head']
+        if head == prev:
+            return False  # it ran at this commit; what landed is told at the next one
         titles, at = landed(note[event].get('at', 0))
         note[event] = {'head': head, 'at': at}
         keep(note)
-        if head == prev:
-            return False  # it ran at this commit
         env = {**os.environ, 'AGENT_RUNNER_HEAD': head, 'AGENT_RUNNER_PREV': prev,
                'AGENT_RUNNER_LANDED': '\n'.join(titles.values()), 'AGENT_RUNNER_HOME': str(S.C.home)}
         t = threading.Thread(target=_go, args=(event, cmd, d, env), daemon=True, name=f'hook:{event}')
