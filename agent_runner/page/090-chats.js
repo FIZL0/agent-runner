@@ -450,9 +450,11 @@ function feedPlace(){
   const dock=document.querySelector('.dockwrap').offsetHeight, f=feedScreen(true);
   const cell=f?f.cell:17, pad=f?f.el.getBoundingClientRect().top:12;
   const card=document.querySelector('#dock .qcard');
-  const row=slimRow(), full=feedRoom(main), high=FD.whole?feedWholeHigh(full-FD.bar-dockRest(dock),pad,cell,card?card.offsetHeight:0):Math.round(full-row+FOOT_ROWS*cell);
+  const row=slimRow(), full=feedRoom(main), high=FD.whole?feedWholeHigh(full-row,pad,cell,card?card.offsetHeight:0):Math.round(full-row+FOOT_ROWS*cell);
   const size=[full,cell].join(), above=main.clientHeight-dock+dockRest(dock), hold=(FD.jump||FD.off>0)&&FD.held===size?FD.t+above-FD.above:null;  // scrolled up: where it was over the box; a chip or a file that comes moves nothing
-  const o={main:main.clientHeight,bar:FD.bar,dock,row,high,pad,cell,foot:FD.foot,short:FD.short,whole:FD.whole,last:FD.last,off:FD.off,top:FD.top,hold};
+  /* B1210: a whole screen is as tall as the room over the slim box: at rest its first rows lie under the top bar and its
+     last stands over the box; with the bars away it stands on the slim box, so its lines fill where the bars were */
+  const o={main:main.clientHeight,bar:FD.bar,dock:FD.whole&&FD.slim?row:dock,row,high,pad,cell,foot:FD.foot,short:FD.short,whole:FD.whole,last:FD.last,off:FD.off,top:FD.top,hold};
   let at=feedSpot(o);if(!FD.jump&&hold!=null&&!at.off)at=feedSpot({...o,off:0,hold:null});
   if(FD.lead&&!FD.whole)at.t+=FD.lead;  // B1077a: where the stand-in's last line stood
   if(!FD.whole&&FD.foot===undefined)at.t=Math.min(FD.bar,main.clientHeight-dock-high+FOOT_ROWS*cell);  // not read yet
@@ -469,7 +471,7 @@ const slimMay=()=>!QN.held.has(FD.n)&&(FD.whole?wholeBack():!!FD.foot&&(pastUp()
 /* B1130: a whole screen (no prompt read: a session that writes, runs a command, or draws no prompt this page knows) is
    read back when its terminal stands off its end; a fullscreen one scrolls its own history, so any scroll up counts */
 function wholeBack(){const f=feedScreen(), b=f&&f.t.buffer.active;return !!b&&(b.type!=='normal'||b.viewportY<b.baseY)}
-function feedSlim(on){if(on&&!slimMay())return;FD.run=0;if(FD.slim!==on){slimSize();FD.slim=on;feedClass();slimDraw()}}
+function feedSlim(on){if(on&&!slimMay())return;FD.run=0;if(FD.slim!==on){slimSize();const was=FD.whole?feedTop():null;FD.slim=on;feedClass();slimDraw();if(was!=null)feedGlide(was)}}  // B1210: a whole screen glides into the room the bars leave
 /* a drag or a wheel of px (down is more): the bars go or come, and what is left of it for the session to scroll */
 function feedScroll(px){
   if(!px||!FD.shown)return px;
