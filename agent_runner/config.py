@@ -249,7 +249,7 @@ DEFAULTS: dict = {
                                 # what it found; 0 = no cap
         'spare_limit': False,   # near the weekly usage reset, an idle run queues one (spare) research task at a
                                 # time to use Claude usage that would expire; false: off
-        'decide_default_after': 48,  # F838: hours a DECIDE with a recommended answer waits under Needs you before the
+        'decide_default_after': 48,  # hours a DECIDE with a recommended answer waits under Needs you before the
                                 # run goes with that answer (undo: plan undo-taken ID); never releases, money,
                                 # secrets, deletes, tools or logins; 0 = off
         'audit_lenses': [],     # what an audit also looks for: "assumptions", "bad calls", "clashes", "slop"; [] = today's audit
