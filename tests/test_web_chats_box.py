@@ -553,5 +553,61 @@ def test_quiet_pick_b1011(tmp: Path) -> None:
     eq([out['ok'], out['closed']], [True, ['1-2']], 'B1011: close_responses takes the task window off the list')
 
 
+CARET_STUB = """<script>
+window.fetch = async u => {
+  if (String(u).includes('snapshot')) return {ok: true, status: 200, json: async () => ({up: true, project: 'p', boot: 'b', status: [], needs: [], concepts: [], log: [], sessions: [], queue: [], shelved: []})};
+  if (String(u).includes('feed/')) return {ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(window.FEED || {ok: true, entries: []}))};
+  return new Promise(() => {}) };
+window.EventSource = class { addEventListener() {} close() {} };
+</script>"""
+
+CARET_DRIVER = r"""<script>
+(async () => {
+  const out = {}, wait = ms => new Promise(r => setTimeout(r, ms || 60)), box = () => document.querySelector('[data-in]');
+  const look = () => { const t = box(); return t && {text: t.value, focus: document.activeElement === t, at: [t.selectionStart, t.selectionEnd]} };
+  try {
+    window.FEED = {ok: true, entries: [{kind: 'say', text: 'first reply', id: 'e1'}]};
+    open('c1'); await wait(200);
+    const t = box(); t.focus(); t.value = 'hello world'; t.dispatchEvent(new Event('input', {bubbles: true}));
+    t.setSelectionRange(5, 5); out.before = look();
+    window.FEED = {ok: true, entries: [...FEED.entries, {kind: 'say', text: 'a new reply', id: 'e2'}]};
+    await loadFeed('c1'); await wait(); out.reply = look();
+    box().setSelectionRange(3, 8);
+    document.getElementById('dock')._h = null; render(true); await wait(); out.redraw = look();
+    box().value = 'hello world!'; box().setSelectionRange(4, 4);  // typed, the input event not yet handled
+    document.getElementById('dock')._h = null; render(true); await wait(); out.late = look();
+  } catch (e) { out.error = String(e.stack || e) }
+  const pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = JSON.stringify(out); document.body.appendChild(pre);
+})();
+</script>"""
+
+
+def test_caret_kept_b1214(tmp: Path) -> None:
+    """B1214: a new reply or a redraw of the chat's dock while typing keeps the box's focus, caret, selection and text."""
+    chrome = next(filter(None, map(shutil.which, ('chromium', 'chromium-browser', 'google-chrome'))), None)
+    if not chrome:
+        print('  (no Chromium here: the caret test is skipped)')
+        return
+    html = re.sub(r'<link rel="stylesheet" href="https[^>]*>', '', W.page_html().decode())
+    html = html.replace('<head>', '<head>' + CARET_STUB, 1).replace('</body>', CARET_DRIVER + '</body>', 1)
+    f = tmp / 'caret.html'
+    f.write_text(html, encoding='utf-8')
+    cmd = [chrome, '--headless', '--no-sandbox', '--disable-gpu', '--window-size=390,844', f'--user-data-dir={tmp / "chrome"}',
+           '--virtual-time-budget=15000', '--dump-dom', f.as_uri()]
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', timeout=120)
+    m = re.search(r'<pre id="out">(.*?)</pre>', r.stdout, re.S)
+    check(m, 'B1214: Chromium runs the page', r.stderr[-800:])
+    if not m:
+        return
+    o = json.loads(m.group(1).replace('&quot;', '"').replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&'))
+    check('error' not in o, 'B1214: to its end', o.get('error'))
+    if 'error' in o:
+        return
+    eq(o['before'], {'text': 'hello world', 'focus': True, 'at': [5, 5]}, 'B1214: typed, caret mid-text')
+    eq(o['reply'], {'text': 'hello world', 'focus': True, 'at': [5, 5]}, 'B1214: a new reply keeps focus, caret and text')
+    eq(o['redraw'], {'text': 'hello world', 'focus': True, 'at': [3, 8]}, 'B1214: a redrawn box keeps focus, selection and text')
+    eq(o['late'], {'text': 'hello world!', 'focus': True, 'at': [4, 4]}, 'B1214: a redraw before the input event keeps the newest text')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_quiet_pick_b1011), in_tmp(test_esc_ctrl_c), in_tmp(test_slash_menu_b119), in_tmp(test_chat_keys_b200), in_tmp(test_composer_keys_b120), in_tmp(test_enter_b181), in_tmp(test_interrupt_c1_b141), in_tmp(test_swipe_or_scroll_b167)]))
+    raise SystemExit(report([in_tmp(test_caret_kept_b1214), in_tmp(test_quiet_pick_b1011), in_tmp(test_esc_ctrl_c), in_tmp(test_slash_menu_b119), in_tmp(test_chat_keys_b200), in_tmp(test_composer_keys_b120), in_tmp(test_enter_b181), in_tmp(test_interrupt_c1_b141), in_tmp(test_swipe_or_scroll_b167)]))
