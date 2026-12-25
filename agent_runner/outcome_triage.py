@@ -297,10 +297,12 @@ def act(c, tid: str, o: dict) -> dict:
         return o
     words = ' '.join(str(o.get(k) or '') for k in ('did', 'next', 'idea', 'leftover', 'said'))
     words += ' ' + ' '.join(o.get('checks') or [])
+    title = plain(o.get('asked') or tid)
+    if (s := _runner_self(tid, o, words + ' ' + str(o.get('asked') or ''))) is not None:
+        return s
     if PERSON_ONLY.search(words):
         return o
     from agent_runner.outcome import tool_for, _tools
-    title = plain(o.get('asked') or tid)
     n = tries(tid, o)
     if n < MAX_TRIES:
         if not (AGENT_FIX.search(words) or tool_for(words, _tools(c))):
@@ -329,3 +331,25 @@ def act(c, tid: str, o: dict) -> dict:
 
 # F793 moved to outcome_fold.py; re-exported so callers keep working.
 from agent_runner.outcome_fold import FOLD_LABELS, _cause_words, fold_same_cause, folded, same_cause  # noqa: E402,F401
+
+
+def _runner_self(tid: str, o: dict, words: str) -> dict | None:
+    """B1230: an item about agent-runner's own upgrade, restart, version or run log closes with a history note: the
+    runner upgrades itself (auto_upgrade) and reads its own log; a version item says when the installed one passed it."""
+    from agent_runner import outcome_limits as L
+    if not L.runner_self(words):
+        return None
+    try:
+        from agent_runner.watch_upgrade import installed_version
+        have = installed_version()
+    except Exception:  # noqa: BLE001 - no version: still the runner's own item
+        have = None
+    if L.version_passed(words, have):
+        note = f'closed: agent-runner {have} is installed, at or past {L.version_of(words)}'
+    else:
+        note = 'closed: the runner upgrades, restarts and reads its own run log itself (auto_upgrade, [run.checks])'
+    o = dict(o, note=note, result='fixed', checks=[], handled=True)
+    if o.get('leftover'):
+        o['left_behind'] = o.pop('leftover')
+    _log(f'{tid} ({plain(o.get("asked") or tid)}) {note} (no card)')
+    return o
