@@ -45,6 +45,17 @@ def test_reply_reopens():
         check('build 412' in todo.read_text(encoding='utf-8'), 'with the reply noted')
 
 
+def test_live_wordings():
+    """T199: the wordings live Needs you held that F839's first patterns missed."""
+    for q in ["Couldn't reproduce YouMod sources showing 0 apps; how exactly were they added? [A / B]",
+              "Couldn't reproduce AirBeep's warning; was it a plain Install or an older iFizBox build? [A / B]"]:
+        check(need_stale.no_repro_question(q), f'no-repro question: {q[:40]}')
+    asks = [ask('T188', 'Update agent-runner to 0.137.0 on omarchy-desktop', 'BLOCKED'),
+            ask('T193', 'Upgrade the installed agent-runner to 0.138.0 and restart Runner Home', 'BLOCKED')]
+    got = need_stale.actions(asks, {}, '0.136.0', NOW)
+    eq([(v, t) for v, t, _ in got], [('drop', 'T188')], 'Upgrade the installed … counts as the newest ask')
+
+
 def test_upgrade_asks():
     asks = [ask('T188', 'Update agent-runner to 0.137.0 on the desktop', 'BLOCKED'),
             ask('T193', 'Update agent-runner to 0.138.0 on the desktop', 'BLOCKED')]
