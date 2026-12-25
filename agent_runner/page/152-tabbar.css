@@ -9,3 +9,6 @@
 /* F669: Concepts has no row in the sidebar (its concepts are in Needs you); Lazyrunner keeps it for its [6] key */
 :root:not(.lazy) .sidein .ni[data-view="concepts"]{display:none}
 @container (min-width:760px){.tabbar{display:none}}
+/* F849: the tab bar's Chats opens the sidebar as the whole page, above the scrim but under the tab bar, which stays on */
+.side.wholechats{width:100%;max-width:none;bottom:var(--tabbar-h,64px);border-right:0;box-shadow:none}
+.scrim.wholechats{bottom:var(--tabbar-h,64px)}
