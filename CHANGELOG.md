@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: T207 tried a live oversized-image 400 for B1223; the CLI now resizes images, so none occurs (T207)
 - Fixed: the run page's chat could stay stuck, unable to scroll up, after a reply landed (B1228)
 - Fixed: tests/test_lazy_hints.py expects New chat's [N] key hint (F841 moved it off c) (B1226)
 ## 0.142.0 (2026-12-25)
