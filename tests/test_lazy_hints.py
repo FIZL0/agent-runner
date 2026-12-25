@@ -40,7 +40,7 @@ for k in re.findall(r"'(.)'", keys):
     check(all('.worksecs' in s for s in sel), f'B938: [{k}] shows only on the Work page, where the key works')
 check('release_wait' in LAZY_JS and any('release_wait' in s and h == 'R' for s, h in hints.items()),
       'B938: the Release button shows [R]')
-check(any('[data-new]' in s and h == 'c' for s, h in hints.items()), 'B938: New chat shows [c]')
+check(any('[data-new]' in s and h == 'N' for s, h in hints.items()), 'B938: New chat shows [N] (F841 moved it off c)')
 check(any('data-about="new"' in s and h == 'n' for s, h in hints.items()), 'B938: Add a task shows [n]')
 for s in hints:
     if '::before' in s and ('data-ctl' in s or 'data-new' in s or 'data-about' in s or 'aria-pressed' in s):
