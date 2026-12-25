@@ -1196,3 +1196,10 @@ _Said_: merge queue
 _On screen_: Merging
 _In code_: merge_queue.MergeQueue, gate_pool.GatePool, [run] gates_max, full_gate_every
 _Avoid_: merge lock, merge hold
+
+**New project chat**:
+A chat with Claude that plans a brand new project with no name, offers names at the end, and makes the project with its tasks queued
+_Said_: new project mode
+_On screen_: New project
+_In code_: new_project, new-project, quick ask newproject
+_Avoid_: project wizard

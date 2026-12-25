@@ -216,7 +216,7 @@ def test_chat_and_terminal(tmp: Path) -> None:
            'B139: each quick ask starts a new control session with it (control --new --ask), not c1')
         eq(U.act('quick_ask', key='nope')['ok'], False, 'an unknown quick ask is refused')
         eq([a['key'] for a in U.snapshot(up=False, now=NOW, links={})['quick_asks']],
-           ['since', 'yesterday', 'needs', 'usage'], 'the snapshot lists them')
+           ['since', 'yesterday', 'needs', 'usage', 'newproject'], 'the snapshot lists them')
     finally:
         U.SEND[0], U.RUN[0] = real
 

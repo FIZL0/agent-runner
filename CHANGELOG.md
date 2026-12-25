@@ -27,6 +27,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: checked the Settings row for the spare limit's three-way choice by screenshot (T201)
 - Changed: Review tab screenshots re-taken at 390 and 1280 px (check from F733d) (T200)
 - Changed: the phone tab bar's Chats opens the whole-page chats list instead of the switcher popup (F849)
+- Added: New project chat on the run page: plan a new project with Claude, pick a name at the end, and `agent-runner new-project` makes the folder, git repo and plan with the tasks queued, listed on Runner Home (F844)
 - Changed: checked that decision cards' option letters come from option names; no concept page uses data-option (T197)
 - Fixed: Lab restarts on any new agent-runner commit (it runs the checkout's code), and a lab that fails to start is reaped instead of left as a dead process (B1213)
 - Fixed: the chat box keeps its caret, selection and newest text when a reply or question redraws it (B1214)

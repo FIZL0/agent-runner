@@ -9,6 +9,7 @@ from agent_runner.ui_model_controls import ACTIONS
 from agent_runner.ui_model_lazy import U
 
 from agent_runner import state as S
+from agent_runner.new_project import CHAT_TEXT as NEW_PROJECT_TEXT  # F844
 from pathlib import Path
 import datetime as dt
 import json
@@ -34,6 +35,7 @@ QUICK_ASKS = (  # F74: the Status chat's quick asks, each a new control session'
     ('yesterday', 'since yesterday', 'what happened since yesterday?'),
     ('needs', 'what needs me', 'what needs me?'),
     ('usage', 'usage', 'where are the tokens going?'),
+    ('newproject', 'new project', NEW_PROJECT_TEXT),  # F844
 )
 KEYS = ('Enter', 'Escape', 'Tab', 'BSpace', 'Up', 'Down', 'Left', 'Right', 'C-c')  # named keys `keys` may send
 LINK = re.compile(r'https://claude\.ai/code\S*')
