@@ -12,6 +12,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: Lazyrunner: c opens Chats, N new chat, Concepts on X, Chats at the bottom of the sidebar with keys renumbered (F841)
 - Fixed: a model-API refusal (e.g. an oversized screenshot) in one session no longer pauses the run; only that task counts it and asks under Needs you if it repeats (B1223)
 - Added: Home's own_names in home.json lists extra DNS names counted as this machine, so the page (and its passkey prompt) works at a name of your own (F658)
+- Fixed: checked in a browser that a blocked (spare) proposal's Needs you card renders its findings markdown (T205)
 ## 0.141.0 (2026-12-25)
 
 - Fixed: a (spare) proposal's Needs you card shows its findings with headings and lists (B1222)
