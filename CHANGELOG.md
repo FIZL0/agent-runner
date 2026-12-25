@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the phone tab bar's Chats opens the whole-page chats list instead of the switcher popup (F849)
 - Changed: checked that decision cards' option letters come from option names; no concept page uses data-option (T197)
 - Fixed: Lab restarts on any new agent-runner commit (it runs the checkout's code), and a lab that fails to start is reaped instead of left as a dead process (B1213)
 - Changed: Clay merge health note (R99)
