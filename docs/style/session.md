@@ -70,8 +70,8 @@ A chat or slot shows the real Claude Code session through ttyd, in place of a th
   empty new chat view over the view pressed in, with its box focused. Nothing is sent or started until the first message.
 - **A chat on the harness loop.** Its terminal has no prompt lines to hide, so the frame is whole. Its chips are only Working and the model (`Codex · gpt-5.6-sol`, from `modelOf()`, sheet `sessmodel`), also on touch, where the key row otherwise stands in place of the chips. It has no mode, shells, agents or update chip. Its box has no slash menu and no / button, and no "/ commands" in the box's keys line.
 
-- **The chat shows through what lies over it.** Over a session, the dock is never solid: the message box, its chips and
-  keys, and the Tasks and question cards are the surface colour at 72% with a 12px blurred backdrop, so the lines behind
-  them show and their own words stay readable (`140-chats.css`). A whole screen in the normal buffer is as tall as the
+- **The chat shows through what lies over it.** Over a session, only the dock's own background is see-through, so
+  the lines show in the gaps between its panels; the message box, its chips and keys, and the Tasks and question cards
+  stay solid surface with no blur, since lines behind them made their words unreadable (`140-chats.css`). A whole screen in the normal buffer is as tall as the
   room over the slim row; when the bars go away its frame goes down by the lines the box leaves and its terminal down by
   as many (`wholeSink`), so no blank band is left where the box was and no line moves.

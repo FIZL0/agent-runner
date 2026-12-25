@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """B1219: a chat on a phone. Read back up, the bars go away and the session's lines fill the screen down to the slim
-box (no blank band where the message box was), and no line moves when they go or come back; the panels over the chat
-(the message box, its chips, the Tasks panel) let the lines show through them, blurred; typed words hide the
+box (no blank band where the message box was), and no line moves when they go or come back; the dock is see-through
+between its panels, but the panels (the message box, its chips, the Tasks panel) are solid so their words read (B1236); typed words hide the
 placeholder.
 
     python3 tests/test_web_chat_see_through.py   (the lab's run page, a long example chat, in headless Chromium at
@@ -106,11 +106,13 @@ def test_phone_chat(tmp: Path) -> None:
             o = see_through(tab, sel)
             if o is None:
                 continue
-            check(o['alpha'] < 1, f'{what} is not solid (B1219)', o)
-            check(sel == '.main.sess .dockwrap .dock' or 'blur' in o['blur'], f'{what} blurs what is behind it', o)
+            if sel == '.main.sess .dockwrap .dock':
+                check(o['alpha'] < 1, f'{what} is not solid (B1219)', o)
+            else:
+                check(o['alpha'] == 1 and 'blur' not in o['blur'], f'{what} is solid, no blur, so its words read over the chat (B1236)', o)
         tab.eval("""(()=>{const d=document.createElement('div');d.className='card tcard';d.id='b1219t';d.textContent='Tasks';$('dock').prepend(d);return 1})()""")
         o = see_through(tab, '#b1219t')
-        check(o['alpha'] < 1 and 'blur' in o['blur'], 'the Tasks panel is not solid, and blurs what is behind it (B1219)', o)
+        check(o['alpha'] == 1 and 'blur' not in o['blur'], 'the Tasks panel is solid, no blur, so its text reads over the chat (B1236)', o)
         tab.eval("$('b1219t').remove();1")
         # (1) scrolled up mid-way, the lines reach down to the slim box, and none moved
         drag(tab, 250)
