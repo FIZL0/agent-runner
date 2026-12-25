@@ -38,12 +38,17 @@ def lazy_panels() -> list[tuple[str, str]]:
 def test_panel_sets_match():
     nav, panels = nav_views(), lazy_panels()
     eq([k for k, _ in panels], ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'], 'F814: ten panels, keys 1 to 9 and 0')
-    eq(dict(panels).get('6'), 'concepts', 'B913: 6 lands on Concepts')
+    eq(dict(panels).get('5'), 'concepts', 'F841: 5 lands on Concepts')
+    eq([v for _, v in panels][:9], ['home', 'plan', 'needs', 'review', 'concepts', 'goals', 'tools', 'settings', 'sessions'], 'F841: the numbers follow the sidebar, Chats last')
+    has(JS, r"c:'sessions'\}", 'F841: c opens the Chats panel')
+    has(CSS, r"\[data-chatsfold\]::before\{content:'\[c\]'", 'F841: Chats shows its letter [c]')
+    side = (PAGE / '040-chats.js').read_text(encoding='utf-8')
+    has(side, r"navOf\(LAZY_NAV\)[^\n]*\$\{chatsPart\}<div class=\"shead\">Agents working", 'F841: Chats sits after the Lazyrunner nav (Settings), at the bottom')
     eq(dict(panels).get('0'), 'projects', 'F814: 0 lands on All projects')
-    eq(dict(panels).get('4'), 'needs', 'F814: Needs you has its own key, 4')
+    eq(dict(panels).get('3'), 'needs', 'F841: Needs you has its own key, 3')
     has(JS, r"if\(p\[1\]==='projects'\)\{if\(atAll\(\)\)focusSide\('\[data-alltab\]'\);else goUp\(false,true\)",
         'B913: 7 goes up to All projects, the Overview and Devices')
-    has(CSS, r"\.ni\[data-view=\"concepts\"\]::before\{content:'\[C\]'", 'F814: Concepts shows its letter [C]')
+    has(CSS, r"\.ni\[data-view=\"concepts\"\]::before\{content:'\[X\]'", 'F841: Concepts shows its letter [X]')
     has(CSS, r"\.ni\.allp\[data-up\]::after\{content:'\[A\]'", 'F814: All projects shows its letter [A]')
     has(JS, r"LAZY_LETTERS=\{H:'home'", 'F814: H opens Home')
     for _, v in panels:
@@ -261,7 +266,7 @@ def test_insert_mode_kept():
     """B909: the + chat button opens the new chat in insert mode; an image pasted in the box keeps insert mode."""
     has(JS, r"if\(Date\.now\(\)<LZ\.wantUntil\)return;\n  t\.blur\(\)", 'B909: a wanted box focus is not handed back')
     has(JS, r"closest\('\[data-new\]'\)\)lazyWantBox\(\)", 'B909: the + chat button wants the box (new chat starts in insert mode)')
-    has(JS, r"e\.key==='c'[^\n]*lazyWantBox\(\)", 'B909: c (new chat) wants the box too')
+    has(JS, r"e\.key==='N'[^\n]*lazyWantBox\(\)", 'B909: N (new chat) wants the box too')
     has(JS, r"addEventListener\('paste'[^\n]*\n[^\n]*files[^\n]*\n  lazyWantBox\(\);[\s\S]{0,200}b\.focus\(", 'B909: an image paste keeps insert mode')
 
 
@@ -367,11 +372,12 @@ def sheets_in_window(chrome: str, html: str, size: str, tall: int):
 
 def test_n_new_chat():
     """B914: N opens a new chat on every panel, n everywhere but Plans (where it adds a task); both in insert mode."""
-    has(JS, r"c:lazyNewChat,N:lazyNewChat", 'B914: c and N open a new chat')
-    has(JS, r"n:\(\)=>lazyOnPlans\(\)\?lazyPress\('\[data-about=\"new\"\]','3'\):lazyNewChat\(\)", 'B914: n adds a task on Plans, else opens a new chat')
+    has(JS, r"    N:lazyNewChat,", 'F841: N opens a new chat')
+    check('c:lazyNewChat' not in JS, 'F841: c no longer starts a new chat (it opens Chats)')
+    has(JS, r"n:\(\)=>lazyOnPlans\(\)\?lazyPress\('\[data-about=\"new\"\]','2'\):lazyNewChat\(\)", 'B914: n adds a task on Plans, else opens a new chat')
     has(JS, r"lazyOnPlans=\(\)=>'plan'===S\.view&&!S\.thread", 'B914: Plans is the plan view')
     has(JS, r"e\.key==='N'\|\|\(e\.key==='n'&&!lazyOnPlans\(\)\)\)[^\n]*lazyWantBox\(\)", 'B914: n and N want the box (insert mode)')
-    has(JS, r"\['c n N','new chat", 'B914: the keys list names n and N')
+    has(JS, r"\['n N','new chat", 'F841: the keys list names n and N')
 
 
 def test_d_deletes():
@@ -425,8 +431,8 @@ NARROW_DRIVER = r"""<script>(async()=>{const out={},wait=ms=>new Promise(r=>setT
 key=(k,t)=>(t||document.activeElement||document.body).dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}));try{
 uiSet('layout','lazy');takeSnap(JSON.parse(JSON.stringify(FAKE)));S.view='home';S.thread=null;render(true);await wait(200);
 out.w=$('app').clientWidth;out.on=lazyOn();
-document.body.focus();key('3');await wait(200);out.view3=S.view;
-key('2');await wait(300);out.drawer2=S.drawer;const a=document.activeElement;out.side2=$('side').contains(a);
+document.body.focus();key('2');await wait(200);out.view3=S.view;
+key('9');await wait(300);out.drawer2=S.drawer;const a=document.activeElement;out.side2=$('side').contains(a);
 document.getAnimations().forEach(x=>x.finish());  // headless virtual time holds the drawer's slide at its start
 const r=a&&a.getBoundingClientRect();const hit=r&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);out.top2=!!(hit&&$('side').contains(hit));out.hit=hit&&hit.outerHTML.slice(0,80);
 const a0=document.activeElement;key('k');await wait(300);out.j=S.drawer&&$('side').contains(document.activeElement)&&document.activeElement!==a0;
@@ -461,8 +467,8 @@ def test_narrow_window():
     o = json.loads(m.group(1).replace('&quot;', '"').replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&'))
     check('error' not in o, 'B971: the page runs to its end', o.get('error'))
     check(o.get('w', 999) < 760 and o.get('on'), 'B971: the window is narrow and the keys are on', o)
-    eq(o.get('view3'), 'plan', 'B971: 3 opens Plans in a narrow window')
-    check(o.get('drawer2') and o.get('side2') and o.get('top2'), 'B971: 2 opens the drawer on a chat row that is on top', o)
+    eq(o.get('view3'), 'plan', 'F841: 2 opens Plans in a narrow window')
+    check(o.get('drawer2') and o.get('side2') and o.get('top2'), 'F841: 9 opens the drawer on a chat row that is on top', o)
     check(o.get('j'), 'B971: j moves in the open drawer', o)
     eq(o.get('lclose'), False, 'B971: l on a drawer row opens it and closes the drawer')
     eq(o.get('esc'), False, 'B971: Esc closes the drawer')

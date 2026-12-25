@@ -4,17 +4,17 @@
    In a narrow window (under 760px) the page keeps the Standard layout with its sidebar drawer, and the keys still work (B971). */
 const UI_KEY='ui:look';
 /* the panels: the key, what it opens (a sidebar view, 'sessions': the sidebar's chats and agents, or 'projects': All
-   projects, the Overview and Devices), its name. The numbers run down the sidebar as side() draws it (Home, Chats,
-   LAZY_NAV), the most used first; 0 is All projects */
-const LAZY_PANELS=[['1','home','Home'],['2','sessions','Chats'],['3','plan','Work'],['4','needs','Needs you'],['5','review','Review'],
-  ['6','concepts','Concepts'],['7','goals','Goals'],['8','tools','Tools'],['9','settings','Settings'],['0','projects','All projects']];
-/* a panel's letter, shown on its row; the ones other keys have (N new chat, R release, G go on, S stop) are not used */
-const LAZY_LETTERS={H:'home',W:'plan',Y:'needs',V:'review',C:'concepts',O:'goals',T:'tools',',':'settings',A:'projects'};
+   projects, the Overview and Devices), its name. The numbers run down the sidebar as side() draws it (Home,
+   LAZY_NAV, then Chats at the bottom: F841); 0 is All projects */
+const LAZY_PANELS=[['1','home','Home'],['2','plan','Work'],['3','needs','Needs you'],['4','review','Review'],
+  ['5','concepts','Concepts'],['6','goals','Goals'],['7','tools','Tools'],['8','settings','Settings'],['9','sessions','Chats'],['0','projects','All projects']];
+/* a panel's letter, shown on its row; the ones other keys have (n N new chat, R release, G go on, S stop) are not used */
+const LAZY_LETTERS={H:'home',W:'plan',Y:'needs',V:'review',X:'concepts',O:'goals',T:'tools',',':'settings',A:'projects',c:'sessions'};
 const lazyPanelOf=k=>LAZY_PANELS.find(x=>x[0]===k||x[1]===LAZY_LETTERS[k]);
 const LAZY_ROW_KEYS=[['J K','move the Plans row down or up'],['e','edit the row'],['n','add a task (on Plans), else new chat'],['g','the row\'s changes'],
   ['D','delete the chat or row (with Undo)'],['r','rename the chat'],['o','open the row'],['a','approve, or answer the Needs you row'],['R','release when the running tasks land']];
-const LAZY_KEYS=[['2','open the chats; again folds them'],...Object.entries(LAZY_LETTERS).map(([l,v])=>{const p=LAZY_PANELS.find(x=>x[1]===v);return [`${l} ${p[0]}`,p[2]]}),['j k','move, or scroll the main pane'],['Enter l','open in the main pane'],['h l','previous or next tab; h on the first goes back'],
-  ['i','type in the box (insert mode)'],['Esc','back to normal mode'],['a d p','approve, drop or park the row'],['c n N','new chat (n on Plans adds a task)'],['?','this list of keys']];
+const LAZY_KEYS=[['c 9','open the chats; again folds them'],...Object.entries(LAZY_LETTERS).filter(([,v])=>v!=='sessions').map(([l,v])=>{const p=LAZY_PANELS.find(x=>x[1]===v);return [`${l} ${p[0]}`,p[2]]}),['j k','move, or scroll the main pane'],['Enter l','open in the main pane'],['h l','previous or next tab; h on the first goes back'],
+  ['i','type in the box (insert mode)'],['Esc','back to normal mode'],['a d p','approve, drop or park the row'],['n N','new chat (n on Plans adds a task)'],['?','this list of keys']];
 const LAZY_INSERT_KEYS=[['Esc','normal mode'],['Enter','send'],['↑ ↓','earlier messages'],['Ctrl+C','interrupt the chat']];
 const UI_THEMES=[['','Standard'],['ryha','ryha'],['light','light'],['terminal','terminal'],['omarchy','omarchy']];
 function uiLook(){
@@ -192,9 +192,9 @@ document.addEventListener('keydown',e=>{
   if(k==='Enter'&&LAZY_PAGES.includes(pv)){e.preventDefault();if(S.view!==pv||S.thread)document.activeElement.click();lazyPageEnter(pv);return}
   const go={j:()=>lazyMove(1),k:()=>lazyMove(-1),i:()=>{const b=document.querySelector('[data-in]');if(b){b.focus();keyBarDraw()}},
     l:()=>{if(inSide)document.activeElement.click();else lazyTab(1)},h:()=>{if(!lazyTab(-1)){const r=lazyRows().find(b=>b.classList.contains('on'));if(r)r.focus()}},
-    c:lazyNewChat,N:lazyNewChat,'?':()=>S.sheet==='lazykeys'?closeSheet():openSheet('lazykeys'),
+    N:lazyNewChat,'?':()=>S.sheet==='lazykeys'?closeSheet():openSheet('lazykeys'),
     a:lazyAnswer,d:()=>lazyRowAct('drop'),p:()=>lazyRowAct('park'),D:lazyDelete,
-    J:()=>lazyGrip(1),K:()=>lazyGrip(-1),e:()=>lazyRowAct('edit'),n:()=>lazyOnPlans()?lazyPress('[data-about="new"]','3'):lazyNewChat(),
+    J:()=>lazyGrip(1),K:()=>lazyGrip(-1),e:()=>lazyRowAct('edit'),n:()=>lazyOnPlans()?lazyPress('[data-about="new"]','2'):lazyNewChat(),
     g:()=>lazyRowAct('changes')||lazyRowAct('diff'),r:lazyRename,o:()=>{const a=document.activeElement;if(a&&a!==document.body)a.click()},
     R:()=>!lazyOnWork()?toast('R: on the Work page'):((S.snap&&S.snap.release_acts)||[]).includes('release_wait')?lazyCtl('release_wait'):toast('R: no release to start now',true)}[k]
     ||(lazyPanelOf(k)?()=>lazyPanel(k):LAZY_RUN_KEYS.includes(k)?()=>lazyRunKey(k):null);
@@ -233,7 +233,7 @@ document.addEventListener('focusout',e=>{if(!LZ.inBox||e.relatedTarget||!e.targe
 LZ.wantUntil=0;
 const lazyWantBox=()=>{LZ.wantUntil=Date.now()+1500};
 document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('[data-new]'))lazyWantBox()},true);
-document.addEventListener('keydown',e=>{if((e.key==='c'||e.key==='N'||(e.key==='n'&&!lazyOnPlans()))&&lazyOn()&&!lazyInsert()&&!S.sheet&&!LZ.page)lazyWantBox()},true);
+document.addEventListener('keydown',e=>{if((e.key==='N'||(e.key==='n'&&!lazyOnPlans()))&&lazyOn()&&!lazyInsert()&&!S.sheet&&!LZ.page)lazyWantBox()},true);
 document.addEventListener('paste',e=>{
   if(!lazyOn()||!e.target.matches||!e.target.matches('[data-in]')||!(e.clipboardData?.files||[]).length)return;
   lazyWantBox();

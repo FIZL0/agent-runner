@@ -80,9 +80,12 @@ Part of [the style rules](../STYLE.md).
   a select or a sheet has the keyboard (Esc leaves insert mode as it always did).
 - A theme picked in UI settings sets `data-ui` (colours from theme.py's table) and `data-theme` (light or dark) on the
   root; Standard leaves both off and follows the device. UI settings are kept per browser.
-- The numbered panels ([1] Home, [3] Plans, [4] Tools, [5] Settings, [7] Concepts) sit at the top of the sidebar, the
-  [2] Sessions rows below them; a focused or open row keeps its number readable. [6] Needs you has no sidebar row: its
-  key opens Home's Needs you rows.
+- The numbered panels run down the wide sidebar in order: [1] Home, [2] Work, [3] Needs you, [4] Review, [5] Concepts,
+  [6] Goals, [7] Tools, [8] Settings, then [9] Chats at the bottom; [0] is All projects. The numbers always follow the
+  row order: a row that moves takes the number of its new place. Each row also shows its letter (H W Y V X O T , and
+  c for Chats); a focused or open row keeps it readable.
+- `c` opens the Chats panel (like 9; again folds it). `n` starts a new chat everywhere but Plans, where it adds a
+  task; `N` starts a new chat everywhere. The + Chat button shows [N].
 - Its run keys (`+ - P G S`) are the terminal UI's, read from the run controls list (`ui_model.RUN_CONTROLS` `tui`),
   and the keys sheet lists them from that list; a key whose button is not in view opens the panel that draws it
   (Home's Run card, Plans) and presses it there (`lazyPress`).
