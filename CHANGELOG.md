@@ -11,6 +11,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: a (spare) proposal no longer publishes a page, so Needs you shows a plain decision card (B1216)
 - Fixed: hidden slots no longer hang on Claude Code's trust dialog: the main checkout is trusted too, and a slot showing the dialog is logged, notified and ended (B1217)
 - Fixed: the chat message box on phones gets autocorrect, capitals and keyboard suggestions (B1221)
+- Changed: checked the Settings row for the spare limit's three-way choice by screenshot (T201)
 - Changed: checked that decision cards' option letters come from option names; no concept page uses data-option (T197)
 - Fixed: Lab restarts on any new agent-runner commit (it runs the checkout's code), and a lab that fails to start is reaped instead of left as a dead process (B1213)
 - Fixed: the chat box keeps its caret, selection and newest text when a reply or question redraws it (B1214)
