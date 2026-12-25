@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.142.0 (2026-12-25)
+
 - Changed: checked F838's recommended-answer round on real projects' plans (T203)
 - Changed: Lazyrunner: c opens Chats, N new chat, Concepts on X, Chats at the bottom of the sidebar with keys renumbered (F841)
 ## 0.141.0 (2026-12-25)
