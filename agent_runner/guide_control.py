@@ -86,7 +86,7 @@ What the person asks, and what you run:
 
 """ + CONTROL_SHELL + """
 
-**Keys, passwords:** never in chat: a device or Login goes in its Tools page form; a task's secret in its item's field.
+**Keys, tokens:** never in chat: a device or Login goes in its Tools form (`guide keys`); a task's in its item's field.
 
 **Settings.** When what the person says fits a runner.toml setting, read `guide settings`, then recommend the one change in one line and ask.
 Never `git reset --hard`, `git clean`, `git checkout -- .`, `git stash` or `git push --force`: work is lost.
@@ -239,6 +239,18 @@ you, to act on a task or when the person asks which one.
 - """ + DECIDED.replace('\n', '\n  ') + """
 """,
     'settings': '# Settings\n\n' + SETTINGS,
+    'keys': """\
+# Keys, tokens, passwords
+
+Never in chat. A website login, an API key or a token (a Cloudflare API token, say) is saved as a Login on the
+Tools page (Add…, Login, the key in its password field): kept outside git in this machine's runner state, a 0600
+file or the OS keyring, never shown back but its name and last 4 characters. Ask the person to save one there
+when a task needs it; never ask them to paste it in chat.
+- `{cmd} login list` names the saved ones; `{cmd} login show NAME` its facts, never the value.
+- `{cmd} login use NAME --env CLOUDFLARE_API_TOKEN -- wrangler whoami` runs a command with it in that one
+  variable (without `--env`, on stdin; `--askpass` through an askpass helper). What it prints is redacted.
+- A Login is for the projects named on it (`*` for all); another project is refused.
+""",
 }
 
 

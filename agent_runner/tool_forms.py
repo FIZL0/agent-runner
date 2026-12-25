@@ -25,7 +25,14 @@ def shown(name: str, lg: dict) -> dict:
     """A Login's card: never the password."""
     pw = lg.get('password') or {}
     return {'name': name, 'purpose': lg.get('purpose', ''), 'user': lg.get('user', ''), 'twofa': lg.get('twofa', ''),
-            'projects': lg.get('projects') or [], 'set': bool(pw), 'changed': lg.get('changed', '')}
+            'projects': lg.get('projects') or [], 'set': bool(pw), 'changed': lg.get('changed', ''),
+            'tail': lg.get('tail', '') if pw else ''}
+
+
+def tail(pw: str) -> str:
+    """F850: the last 4 characters the card shows to tell keys apart; none for a short password (it would give
+    away too much of it)."""
+    return pw[-4:] if len(pw) >= 12 else ''
 
 
 def logins() -> list[dict]:
@@ -52,6 +59,7 @@ def op_login_save(a: dict, c) -> dict:
     d = L.load()
     if pw:
         d[name]['changed'] = devices.today()
+        d[name]['tail'] = tail(pw)
     L._save(d)
     return {'out': f'login {name} is saved', 'login': shown(name, d[name])}
 

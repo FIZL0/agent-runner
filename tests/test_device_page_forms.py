@@ -64,6 +64,38 @@ def test_login() -> None:
     check(not (D.state_dir() / 'secrets' / 'login-apple-id.password').exists(), 'its password too')
 
 
+TOKEN = 'cf-dummy-token-sentinel-8e2Wxyz9'
+
+
+def test_api_token() -> None:
+    print('F850: an API token saved as a Login: the card shows its last 4 only, an agent reads it in one variable')
+    check(op('login_save', name='cloudflare', purpose='Cloudflare API', password=TOKEN, projects='*')['ok'], 'saved')
+    page = D.page(C)
+    lg = next(x for x in page['logins'] if x['name'] == 'cloudflare')
+    eq(lg['tail'], 'xyz9', 'the card: its last 4 characters')
+    check(TOKEN not in json.dumps(page) and TOKEN[:-4] not in json.dumps(page), 'the page holds no more of it')
+    f = D.state_dir() / 'secrets' / 'login-cloudflare.password'
+    eq(f.stat().st_mode & 0o777, 0o600, 'kept 0600')
+    for p in D.state_dir().rglob('*'):
+        if p.is_file() and p != f:
+            check(TOKEN not in p.read_text(errors='replace'), f'not in {p.name}')
+    dump = D.state_dir().parent / 'env.txt'
+    L.run_with('cloudflare', [sys.executable, '-c', 'import os,sys; open(sys.argv[1],"w").write(os.environ.get('
+               '"CLOUDFLARE_API_TOKEN",""))', str(dump)], project='x', out=open(os.devnull, 'wb'),
+               env_var='CLOUDFLARE_API_TOKEN')
+    eq(dump.read_text(), TOKEN, 'login use --env: the command reads it in its variable')
+    dump.unlink()
+    check(op('login_save', name='short', password='abcdef', projects='*')['ok'], 'a short password')
+    eq(next(x for x in D.page(C)['logins'] if x['name'] == 'short')['tail'], '', 'a short one shows no tail')
+    try:
+        L.run_with('cloudflare', ['true'], project='x', env_var='BAD-NAME')
+        check(False, 'a bad variable name is refused')
+    except D.Refused:
+        pass
+    op('login_remove', name='cloudflare')
+    op('login_remove', name='short')
+
+
 def test_custom() -> None:
     print('Custom tool: another way, and Describe it queues a task')
     queued = []
@@ -129,7 +161,7 @@ def main() -> int:
         git(repo, 'commit', '-qm', 'start')
         state_m.init(repo)
         C = CF.cfg(repo)
-        return report([test_ssh, test_login, test_custom, test_http_refused, test_page_parts])
+        return report([test_ssh, test_login, test_api_token, test_custom, test_http_refused, test_page_parts])
 
 
 if __name__ == '__main__':

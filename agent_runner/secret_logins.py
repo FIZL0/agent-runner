@@ -3,8 +3,8 @@
 A login is kept like a device's secrets (devices.py): its facts (name, what it is for, username, where 2FA codes go,
 the projects that may use it) in logins.json in `devices.state_dir()`, never in devices.json; its password in the OS
 keyring when an unattended run can read it, else one 0600 file in state_dir()/secrets. Never in a repo, a worktree or
-a synced folder (`devices.unsafe_dir`). The password never goes on argv or into an environment: `run login use` gives
-it on stdin or through the askpass helper over a socket in a 0700 folder, and what the command prints passes
+a synced folder (`devices.unsafe_dir`). The password never goes on argv, nor into an environment unless asked
+(`--env VAR`, F850: an API token a CLI reads there): `run login use` gives it on stdin or through the askpass helper over a socket in a 0700 folder, and what the command prints passes
 `devices.Redactor`. Agents run as the same OS user, so this keeps secrets out of chats; it is no wall against an agent
 that goes looking (docs/REFERENCE.md, ### Devices and logins).
 """
@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import getpass
 import json
+import re
 import os
 import shutil
 import subprocess as sp
@@ -25,6 +26,7 @@ from agent_runner.devices import Refused
 RUNNER = 'run'
 SUBCOMMANDS = ('set', 'use', 'type', 'list', 'show', 'code')
 ALL = '*'
+ENV_NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_]{0,99}')
 
 
 def _file() -> Path:
@@ -111,13 +113,19 @@ def lines(name: str, lg: dict) -> list[str]:
 
 
 def run_with(name: str, cmd: list[str], *, askpass: bool = False, project: str | None = None,
-             out=None) -> int:
-    """CMD with $LOGIN_USER, the password on stdin (or through the askpass helper), its output redacted."""
+             out=None, env_var: str = '') -> int:
+    """CMD with $LOGIN_USER, the password on stdin (or through the askpass helper), its output redacted.
+    F850: `env_var` gives it instead in that one variable of CMD's environment (an API token a CLI reads, such as
+    CLOUDFLARE_API_TOKEN); stdin is then empty."""
+    if env_var and not ENV_NAME.fullmatch(env_var):
+        raise Refused(f'not a variable name: {env_var!r}')
     lg = get(name)
     project = project_here() if project is None else project
     pw = password(name, lg, project)
     out = out or sys.stdout.buffer
     env = {**os.environ, 'LOGIN_USER': lg.get('user') or '', 'LOGIN_NAME': name}
+    if env_var:
+        env[env_var] = pw
     red = devices.Redactor([pw])
     with devices._tmp() as tmp:
         asker = None
@@ -127,11 +135,11 @@ def run_with(name: str, cmd: list[str], *, askpass: bool = False, project: str |
             env.update(SSH_ASKPASS=str(asker.script), SSH_ASKPASS_REQUIRE='force', SUDO_ASKPASS=str(asker.script),
                        GIT_ASKPASS=str(asker.script), LOGIN_ASKPASS=str(asker.script))
         try:
-            p = sp.Popen(cmd, stdin=sp.DEVNULL if askpass else sp.PIPE, stdout=sp.PIPE, stderr=sp.STDOUT, env=env)
+            p = sp.Popen(cmd, stdin=sp.DEVNULL if askpass or env_var else sp.PIPE, stdout=sp.PIPE, stderr=sp.STDOUT, env=env)
         except OSError as e:
             raise Refused(f'cannot run {cmd[0]}: {e.strerror}') from None
         try:
-            if not askpass:
+            if not askpass and not env_var:
                 try:
                     p.stdin.write(pw.encode() + b'\n')
                     p.stdin.close()
@@ -194,6 +202,8 @@ def main(argv: list[str]) -> int:
     u.add_argument('--askpass', action='store_true',
                    help='give the password through an askpass helper (SSH_ASKPASS, SUDO_ASKPASS, GIT_ASKPASS, '
                         'LOGIN_ASKPASS) instead of stdin')
+    u.add_argument('--env', default='', metavar='VAR',
+                   help='F850: give it in environment variable VAR instead (an API token, e.g. CLOUDFLARE_API_TOKEN)')
     u.add_argument('cmd', nargs=argparse.REMAINDER)
     t = sub.add_parser('type', help='type a field into the focused field, printing nothing')
     t.add_argument('name')
@@ -227,7 +237,7 @@ def main(argv: list[str]) -> int:
             cmd = a.cmd[1:] if a.cmd[:1] == ['--'] else a.cmd
             if not cmd:
                 ap.error('login use NAME -- CMD: no command')
-            return run_with(a.name, cmd, askpass=a.askpass)
+            return run_with(a.name, cmd, askpass=a.askpass, env_var=a.env)
         elif a.op == 'type':
             type_field(a.name, a.field)
         elif a.op == 'list':
