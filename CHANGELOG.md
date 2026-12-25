@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: API keys and tokens saved as Logins on the Tools page; agents read one with `run login use NAME --env VAR -- CMD`, the card shows its last 4 characters (F850)
 - Changed: checked that merge repairs per day dropped after B1204 (T194)
 - Fixed: a (spare) proposal no longer publishes a page, so Needs you shows a plain decision card (B1216)
 - Changed: checked that decision cards' option letters come from option names; no concept page uses data-option (T197)
