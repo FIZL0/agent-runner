@@ -98,7 +98,7 @@ def test_done(root: Path, env: dict) -> None:
     blocked('F1', f'CONFIRM: {LONG}')
     refused('F1', f'CONFIRM: {LONG}', 'no ask file')  # the file is the last ask's
     blocked('F2', f'BLOCKED: {LONG}', '--after', 'F4')  # asks the person nothing
-    blocked('F3', f'DECIDE: {LONG}')  # noted, as before
+    blocked('F3', f'DECIDE: Which button? [Press it / Leave it] {LONG}')  # noted, as before
 
     print('a CONFIRM or BLOCKED that waits on an open task or release')
     refused('R17', 'BLOCKED: the run is 0.62.0; release V5 and upgrade, then this reruns',
@@ -172,7 +172,7 @@ def test_ready(root: Path, env: dict) -> None:
     needs, _ = ui_model.needs_rows(status.waiting_ok(), __import__('datetime').datetime.now())
     row = next((x for x in needs if x['id'] == 'ready-F6'), {})
     eq(row.get('label'), 'READY', 'the run page has the item')
-    eq([a['label'] for a in ui_model.need_answers(row)], ['Looks good', 'Change it', 'Not now'], 'its answers')
+    eq([a['label'] for a in ui_model.need_answers(row)], ['Looks good', 'Change it'], 'its answers (F840a: two)')
     check(not any(x['id'] in ('F7', 'ready-F7') for x in needs), 'and not the ordinary task')
     eq(UA.answer_argv('ready-F6', 'Looks good', True)[0], ['plan', 'confirm', 'ready-F6'], 'Looks good confirms')
     eq(UA.answer_argv('ready-F6', 'Not now', True)[0], ['plan', 'shelve', 'ready-F6'], 'Not now shelves')
