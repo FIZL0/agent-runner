@@ -321,9 +321,11 @@ function pastWheel(px){
    the history stands in from its end, scrolled up by the steps, so the whole history is above. pastSee goes on */
 const PAST_PILL=1500;
 function pastPill(px){
+  if(!FD.foot||!FD.foot.jump)HX.pillSent=0;
   if(!(px<0)||HX.st||!FD.foot||!FD.foot.jump||HX.n!==FD.n||HX.none)return false;
   const f=feedScreen(), now=Date.now();if(!f)return false;
-  if(!HX.pill||now-HX.pillAt>PAST_PILL){HX.pill=0;f.t.input(FEED_TO_END,true)}
+  if(HX.pillSent&&now-HX.pillSent>PAST_PILL){HX.pill=0;return false}  // B1228: Ctrl+End left it there (words that read as a pill): the steps scroll
+  if(!HX.pill||now-HX.pillAt>PAST_PILL){HX.pill=0;if(!HX.pillSent)HX.pillSent=now;f.t.input(FEED_TO_END,true)}
   HX.pill+=px;HX.pillAt=now;return true;
 }
 /* the session is at its end after a pastPill: the steps waiting go to the history */
