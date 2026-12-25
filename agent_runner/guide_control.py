@@ -32,7 +32,8 @@ One DECIDE per question (two choices crossed in one bracket are two): several qu
 one DECIDE line each, each filed under Needs you and answered on its own.
 Only a stored question asks (a DECIDE line alone shows nothing): store each with the runner's `plan ask "<the question>"
 --option "<name>" <plan add args>` (repeat per task; `--project DIR`; KIND: B bug, F feature, T tests, D docs,
-R research, C cleanup, K concept) into `.runner/option-tasks/` of the main checkout; refused: fix, run again. """ + GLOSSARY + """
+R research, C cleanup, K concept) into `.runner/option-tasks/` of the main checkout; refused: fix, run again.
+It prints the name it asked as; to reword it, `plan ask --replace <that name> …` (never delete its file). """ + GLOSSARY + """
 
 **Guide pages.** `{cmd}` is the runner: a bare runner command below (`plan …`, `status`, `guide …`) means
 `{cmd} <that command>`. The longer
