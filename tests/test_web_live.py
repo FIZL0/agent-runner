@@ -1203,7 +1203,7 @@ def test_bars_over_text_b192(tmp: Path) -> None:
     check('.main.sess.slim .slimbox>div{pointer-events:auto}' in page, 'B789: a press beside the slim box is the text\'s')
     check("classList.toggle('pulled',at.off>0)" in page, 'B789: the frame pulled down counts as scrolled up')
     check('.main.sess.still :is(' in page and "toggle('still',calm())" in page, 'B218: at once under calm()')
-    check('d.inert=FD.shown&&FD.slim;row.inert=!FD.slim' in page and 'slimSize();const was=FD.whole?feedTop():null;FD.slim=on' in page, 'B218: only the one that shows takes a tap; measured before it moves')
+    check('d.inert=FD.shown&&FD.slim;row.inert=!FD.slim' in page and 'slimSize();const was=FD.whole?feedTop():null, s0=FD.sink||0;FD.slim=on' in page, 'B218: only the one that shows takes a tap; measured before it moves')
     row = page[page.index('function slimDraw('):]
     row = row.split('function workDraw')[0]
     check(all(x in row for x in ('data-slimbox', 'data-halt', 'data-sheet="sesswork"')) and 'schips' not in row and 'data-clip' not in row,
