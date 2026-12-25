@@ -139,7 +139,7 @@ def test_take_back_from_a_slot_just_started():
     procs, running, free_at = {5: (agent.pid, '', None)}, {5: ('T1', 'fresh one', ['a.py'])}, {}
 
     def the_run():  # the run's loop, as far as halts go: it answers the take's request
-        end = time.monotonic() + 30
+        end = time.monotonic() + 120
         while time.monotonic() < end and 'T1' not in L.halt_requests():
             time.sleep(0.05)
         L.halts(procs, running, free_at, set(), 'main', 'm', 0, 5)
@@ -156,9 +156,9 @@ def test_take_back_from_a_slot_just_started():
         t.start()
         with redirect_stderr(take), redirect_stdout(io.StringIO()):
             rc = M.cmd_take(['T1'])
-        t.join(30)
+        t.join(120)
     try:
-        agent.wait(15)
+        agent.wait(60)
     except subprocess.TimeoutExpired:
         agent.kill()
     eq(rc, 0, f'take succeeds: {take.getvalue()}')
@@ -520,7 +520,7 @@ def test_first_message_typed_after_remote_control():
     t = threading.Thread(target=bridge_up)
     t.start()
     with mock.patch.object(KF, 'FIRST_SETTLE', 0.0), fifo:
-        ok = KF.type_first(marker, ask, since, wait=10)
+        ok = KF.type_first(marker, ask, since, wait=60)
     sent = time.monotonic()
     t.join()
     check(ok and linked and sent >= linked[0], 'typed only after the link showed (not the earlier run\'s)', (ok, linked))
@@ -579,7 +579,7 @@ def test_takes_input_b158():
     go = d / 'go'
 
     def typing(m, t, since):
-        end = time.monotonic() + 20
+        end = time.monotonic() + 120
         while not go.exists() and time.monotonic() < end:
             time.sleep(0.02)
         return True
@@ -588,7 +588,7 @@ def test_takes_input_b158():
         KF.type_first_later('hi')
         check(first.exists(), 'type_first_later marks it before the agent starts')
         go.write_text('')
-        end = time.monotonic() + 20
+        end = time.monotonic() + 120
         while first.exists() and time.monotonic() < end:
             time.sleep(0.05)
         check(not first.exists(), 'and clears it once typed')

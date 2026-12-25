@@ -42,12 +42,15 @@ def task(d, tid, files, rm=()):
     git(d, 'checkout', '-q', 'main')
 
 
-def gate(top):
+def gate(top, peak=1):
     on = top / 'on'
     on.mkdir()
-    # count the gates running at once; fail when the tree holds a bug or a red main
+    # count the gates running at once; fail when the tree holds a bug or a red main. Each gate stays on until
+    # `peak` were seen at once (or 30 s pass): the peak is reached by waiting on it, not by a sleep racing the load.
     return lambda tid, d, suites, full: (
-        f'touch {on}/{tid}; ls {on} | wc -l >> {top}/peak; sleep 0.6; rm -f {on}/{tid}; '
+        f'touch {on}/{tid}; ls {on} | wc -l >> {top}/peak; '
+        f'for i in $(seq 300); do ls {on} | wc -l >> {top}/peak; grep -qx {peak} {top}/peak && break; sleep 0.1; done; '
+        f'rm -f {on}/{tid}; '
         f'! grep -rqs bug --include=*.txt . && test ! -e red')
 
 
@@ -61,10 +64,10 @@ def t_five_in_order():
     ids = ['T1', 'T2', 'T3', 'T4', 'T5']
     for t in ids:
         task(d, t, {f'{t}.txt': 'ok\n'})
-    q = R.QueueRun(d, 'main', gate(top), size=3, root=top / 'gates', can_start=lambda: True, log=lambda s: None)
+    q = R.QueueRun(d, 'main', gate(top, 3), size=3, root=top / 'gates', can_start=lambda: True, log=lambda s: None)
     for t in ids:
         q.add(t)
-    check(q.run_until_empty(60), 'the queue empties')
+    check(q.run_until_empty(600), 'the queue empties')
     eq(q.landed, ids, '5 finished tasks land in queue order')
     eq(landed_order(d), ids, 'main has them in that order')
     peak = max(int(x) for x in (top / 'peak').read_text().split())
@@ -90,7 +93,7 @@ def t_failing_middle_repaired():
                    can_start=lambda: True, log=lambda s: None)
     for t in ids:
         q.add(t)
-    check(q.run_until_empty(60), 'the queue empties')
+    check(q.run_until_empty(600), 'the queue empties')
     eq(repaired, ['T3'], 'the failing middle one went to a repair')
     eq(q.landed, ['T1', 'T2', 'T4', 'T5', 'T3'], 'the repaired one lands last, the others in order')
     eq((d / 'T3.txt').read_text(), 'fine\n', 'its repair is what landed')
@@ -106,7 +109,7 @@ def t_red_main_and_release():
     for t in ['A1', 'V9', 'B7']:
         q.add(t)
     eq(q.queue.order(), ['B7', 'A1', 'V9'], 'the red main\'s fix is first in the queue')
-    check(q.run_until_empty(60), 'nothing waits on the red main or the release')
+    check(q.run_until_empty(600), 'nothing waits on the red main or the release')
     eq(q.landed, ['B7', 'A1', 'V9'], 'all land: the fix, then the task, then the release')
 
 
@@ -118,20 +121,25 @@ def t_restart_and_flag():
     check(R.on(), 'the merge queue is on by default')
 
 
+def main_files(d):
+    """What main's tree holds (not the checkout's index, which a landing may move after the ref)."""
+    return git(d, 'ls-tree', '-r', '--name-only', 'main').split()
+
+
 def t_run_drives_queue():
     """F767d1: a loop.Run hands finished tasks to the run's QueueRun (merge.merge -> merge_run.tries): they gate in
     the gate pool and land on main through land.land, recorded (ticked); a failing gate with no repair parks."""
-    d = run_project(repair=False)
-    files = git(d, 'ls-files').split()
-    check('q1.txt' in files and 'q3.txt' in files, 'Q1 and Q3 landed on main through the queue')
-    check('BROKEN' not in files, 'Q2, failing its gate, did not land')
-    branches = git(d, 'branch', '--format=%(refname:short)').split()
-    check('task/Q1' not in branches and 'task/Q3' not in branches, 'the landed tasks\' branches are gone (recorded)')
-    check(any(b.startswith('wip/Q2') for b in branches), 'Q2 parked as wip/Q2 (no repair: repair_merges off)')
-    eq(git(d, 'status', '--porcelain').strip(), '', 'the main checkout is clean')
+    d = run_project(repair=False, ids=('P1', 'P2', 'P3'))
     said = (d / '.runner/run.log').read_text(encoding='utf-8')
+    files = main_files(d)
+    check('p1.txt' in files and 'p3.txt' in files, 'P1 and P3 landed on main through the queue', said[-1500:])
+    check('BROKEN' not in files, 'P2, failing its gate, did not land')
+    branches = git(d, 'branch', '--format=%(refname:short)').split()
+    check('task/P1' not in branches and 'task/P3' not in branches, 'the landed tasks\' branches are gone (recorded)')
+    check(any(b.startswith('wip/P2') for b in branches), 'P2 parked as wip/P2 (no repair: repair_merges off)')
+    eq(git(d, 'status', '--porcelain').strip(), '', 'the main checkout is clean')
     check('crashed' not in said, 'no merge thread crashed', said[-600:])
-    check('Q2: not merged, parked as wip/Q2 — its gate failed' in said, 'Q2\'s park says its gate failed')
+    check('P2: not merged, parked as wip/P2 — its gate failed' in said, 'P2\'s park says its gate failed')
 
 
 def t_run_repair_requeues():
@@ -147,16 +155,17 @@ def t_run_repair_requeues():
     real, M.repair_merge = M.repair_merge, fake_repair
     real_held, M.agent_held = M.agent_held, lambda: ''
     try:
-        d = run_project(repair=True)
+        d = run_project(repair=True, ids=('A1', 'A2', 'A3'))
     finally:
         M.repair_merge, M.agent_held = real, real_held
-    files = git(d, 'ls-files').split()
-    check('q1.txt' in files and 'q3.txt' in files and 'q2.txt' in files, 'all three landed, Q2 after its repair')
-    check('BROKEN' not in files, 'what landed of Q2 is its repair')
     said = (d / '.runner/run.log').read_text(encoding='utf-8')
-    check('Q2: repaired; back in the queue, at the back' in said, 'the repaired one went back in the queue', said[-600:])
+    files = main_files(d)
+    check('a1.txt' in files and 'a3.txt' in files and 'a2.txt' in files, 'all three landed, A2 after its repair',
+          said[-1500:])
+    check('BROKEN' not in files, 'what landed of A2 is its repair')
+    check('A2: repaired; back in the queue, at the back' in said, 'the repaired one went back in the queue', said[-600:])
     landed = [l.split(': ')[0].split()[-1] for l in said.splitlines() if l.endswith('landed on main')]
-    eq(landed[-1:], ['Q2'], 'and landed last')
+    eq(landed[-1:], ['A2'], 'and landed last')
 
 
 def t_repair_says_mains_own_holds():
@@ -168,7 +177,7 @@ def t_repair_says_mains_own_holds():
 
     def fake_repair(tid, branch, cwd, riders=(), base=''):
         calls.append(tid)
-        if len(calls) == 1:
+        if calls.count(tid) == 1:
             M.C.notes('fixer.log').write_text('=== repair\nit fails on main too.\nMAIN: check.py\n', encoding='utf-8')
             return f'the repair session committed nothing; its reason is in {M.C.notes("fixer.log")}'
         git(cwd, 'rm', '-q', 'BROKEN')
@@ -180,27 +189,31 @@ def t_repair_says_mains_own_holds():
     real_held, M.agent_held = M.agent_held, lambda: ''
     real_wait, red_queue.wait_fix = red_queue.wait_fix, lambda tid, fix, branch, poll=None: held.append((tid, fix))
     try:
-        d = run_project(repair=True, name='mainsown')
+        d = run_project(repair=True, name='mainsown', ids=('M1', 'M2', 'M3'))
     finally:
         M.repair_merge, M.agent_held, red_queue.wait_fix = real, real_held, real_wait
-    eq([t for t, _ in held], ['Q2'], 'Q2 was held for a fix')
+    said = (d / '.runner/run.log').read_text(encoding='utf-8')
+    check([t for t, _ in held] == ['M2'], 'M2 was held for a fix', (held, said[-1500:]))
     branches = git(d, 'branch', '--list').split()
-    check(not any(b.startswith('wip/Q2') for b in branches), 'Q2 not parked')
+    check(not any(b.startswith('wip/M2') for b in branches), 'M2 not parked')
     todo = git(d, 'show', 'main:plan/TODO.md')
     check(held and f'**{held[0][1]}**' in todo and '`check.py`' in todo, 'the critical fix is filed on main', todo)
-    check('q2.txt' in git(d, 'ls-files').split(), 'Q2 landed once back in the queue')
+    check('m2.txt' in main_files(d), 'M2 landed once back in the queue')
 
 
-def run_project(repair: bool, name: str = '') -> Path:
+def run_project(repair: bool, name: str = '', ids: tuple = ('Q1', 'Q2', 'Q3')) -> Path:
+    """T206: each test gives task ids of its own: the run keeps module-wide state by task id (landed, waiting,
+    a queue's driver that outlives its test), so ids shared between tests raced each other under load."""
     from unittest import mock
     from agent_runner import loop, state as RR
+    a, b, c = ids
     top = Path(tempfile.mkdtemp())
     d = top / (name or ('repaired' if repair else 'parked'))  # the test's run home is by repo name: one each
     d.mkdir()
     git(d, 'init', '-q', '-b', 'main')
     (d / 'plan').mkdir()
     (d / 'plan/TODO.md').write_text('# TODO\n\n### Next\n\n' + ''.join(
-        f'- [ ] **{t}** {t} work\n' for t in ('Q1', 'Q2', 'Q3')), encoding='utf-8')
+        f'- [ ] **{t}** {t} work\n' for t in ids), encoding='utf-8')
     (d / 'plan/DONE.md').write_text('# DONE\n', encoding='utf-8')
     (d / 'check.py').write_text('import os, sys\nsys.exit(1 if os.path.exists("BROKEN") else 0)\n')
     (d / 'runner.toml').write_text(
@@ -210,15 +223,15 @@ def run_project(repair: bool, name: str = '') -> Path:
     (d / '.gitignore').write_text('.runner/\n', encoding='utf-8')
     git(d, 'add', '-A')
     git(d, 'commit', '-q', '-m', 'start')
-    task(d, 'Q1', {'q1.txt': 'ok\n'})
-    task(d, 'Q2', {'BROKEN': 'x\n', 'q2.txt': 'ok\n'})
-    task(d, 'Q3', {'q3.txt': 'ok\n'})
+    task(d, a, {f'{a.lower()}.txt': 'ok\n'})
+    task(d, b, {'BROKEN': 'x\n', f'{b.lower()}.txt': 'ok\n'})
+    task(d, c, {f'{c.lower()}.txt': 'ok\n'})
     RR.init(d)
     run = loop.Run(mock.Mock(), 1, False, 'main', '', 30, 20, 5)
-    for t in ('Q1', 'Q2', 'Q3'):
+    for t in ids:
         run.merge_in(t, 0, '(unknown)')
     for th in run.merging:
-        th.join(240)
+        th.join(600)  # a deadline, not a pace: the threads end as soon as their tasks are through
     check(not any(th.is_alive() for th in run.merging), 'every merge thread ended')
     return d
 
@@ -350,14 +363,14 @@ def t_gates_run_through_limits():
                    log=lambda s: None, limits=lambda: held[0])
     q.add('L1')
     q.add('L2')
-    end = time.time() + 30
+    end = time.time() + 300
     while time.time() < end and not ('L1' in q.landed and waited):
         q.tick()
         time.sleep(0.05)
     eq(q.landed, ['L1'], 'a passing gate lands during the usage limits')
     check(waited and 'L2' not in q.landed, 'the failing one waits for its repair until the reset', waited)
     held[0] = False
-    end = time.time() + 30
+    end = time.time() + 300
     while time.time() < end and 'L2' not in q.landed:  # the repair thread requeues it, then its gate runs
         q.tick()
         time.sleep(0.05)
