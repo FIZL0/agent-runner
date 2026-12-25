@@ -6,6 +6,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## 0.141.0 (2026-12-25)
 
+- Fixed: a (spare) proposal's Needs you card shows its findings with headings and lists (B1222)
 - Changed: checked that merge repairs per day dropped after B1204 (T194)
 - Fixed: a (spare) proposal no longer publishes a page, so Needs you shows a plain decision card (B1216)
 - Fixed: hidden slots no longer hang on Claude Code's trust dialog: the main checkout is trusted too, and a slot showing the dialog is logged, notified and ended (B1217)

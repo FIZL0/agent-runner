@@ -31,9 +31,32 @@ check('findings, journal, plan, changelog pass',
 check('plan at the root: TODO.md passes, README not',
       SP.product_files(['TODO.md', 'README.md'], '') == ['README.md'])
 check('not a (spare) task: no refusal', SP.refusal('F1', ['agent_runner/x.py'], 'plan', 'done', LS) is None)
-sys.exit(1 if FAIL else 0)
+# B1216, B1222: a (spare) proposal is a plain decision card whose markdown (headings, lists) the card renders
+import json  # noqa: E402
+import tempfile  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
+from agent_runner import need_detail as N, state as S  # noqa: E402
 
-# B1216: a (spare) proposal is a plain decision card, never a published page (concept card with an embed)
-from agent_runner import spare_prompt as _sp
-assert 'Never publish it with' in _sp.PROMPT and 'ask file\'s "summary"' in _sp.PROMPT, 'B1216 prompt'
-print('ok B1216')
+check('B1216: brief says never publish-page', 'Never publish it with' in b)
+check('B1222: brief puts the markdown in the ask file\'s "text"', 'ask file\'s "text"' in b)
+MD = '# Proposal\n\nWhy it matters.\n\n## Options\n\n- Do A\n- Do B\n'
+with tempfile.TemporaryDirectory() as t:
+    root = Path(t)
+    (root / 'docs/spare').mkdir(parents=True)
+    (root / 'docs/spare/R9.md').write_text(MD, encoding='utf-8')
+    notes = root / 'notes'
+    (notes / 'asks').mkdir(parents=True)
+    (notes / 'asks/R9.json').write_text(json.dumps({'summary': 'Pick one.'}), encoding='utf-8')
+    old = S.C
+    S.C = SimpleNamespace(notes=lambda *a: notes.joinpath(*a))
+    try:
+        SP.card_text('R9', root, notes / 'asks/R9.json', LS)
+        d = N.asks_file('R9')
+        SP.card_text('F1', root, notes / 'asks/F1.json', LS)
+    finally:
+        S.C = old
+    check('B1222: the card text keeps the findings\' headings and lists',
+          '## Options' in d.get('text', '') and '\n- Do A' in d.get('text', ''))
+    check('B1222: the summary stays', d.get('summary') == 'Pick one.')
+    check('B1222: not a (spare) task: no ask file written', not (notes / 'asks/F1.json').exists())
+sys.exit(1 if FAIL else 0)

@@ -3,6 +3,8 @@ code in it. A (spare) task, queued by spare.py near the weekly reset, first sett
 journal, else researches one new idea; it lands one findings page ending in one DECIDE, and builds nothing."""
 from __future__ import annotations
 
+import json
+
 from agent_runner import plan as P, state as S
 from agent_runner.spare import tagged
 
@@ -25,8 +27,9 @@ likely bug, or a security or speed risk. Before you settle on it, check it again
 DONE.md and the dropped tasks, so nothing already planned, done or refused comes back.
 
 Result: one findings file, written to `{folder}/{tid}.md`, that ends in one DECIDE with your recommendation. Never \
-publish it with `{runner} publish-page`: that makes a concept card with an embed. Put the same markdown text (headings \
-and lists) in the ask file's "summary", so Needs you shows it inline as a plain decision card. The build tasks it proposes are stored as that DECIDE's options (in the ask \
+publish it with `{runner} publish-page`: that makes a concept card with an embed. In the ask file, "summary" is one \
+plain sentence of what is proposed; `done --blocked` puts the findings file's markdown (headings and lists) in the \
+ask file's "text" itself, which Needs you shows rendered on a plain decision card. The build tasks it proposes are stored as that DECIDE's options (in the ask \
 file's "options"), not filed and not started: none starts before the person says yes. Block with `{runner} done \
 {tid} "<msg>" --blocked "DECIDE: <the question> [<options>]"`.
 
@@ -48,6 +51,29 @@ def is_spare(tid: str, ls: list[str] | None = None) -> bool:
 def prompt(tid: str, runner: str = '') -> str:
     """The (spare) paragraphs of `tid`'s brief."""
     return PROMPT.format(tid=tid, runner=runner or S.C.command, days=OLD_DAYS, folder=FOLDER)
+
+
+def card_text(tid: str, cwd, ask, ls: list[str] | None = None) -> bool:
+    """B1222: put (spare) task `tid`'s findings file (`FOLDER`/<tid>.md under `cwd`) in its ask file `ask` as "text",
+    the markdown the Needs you card renders with its headings and lists (an ask's "summary" is one line, its
+    whitespace folded). A "text" the agent wrote stays. True when it wrote it."""
+    from pathlib import Path
+    if not is_spare(tid, ls):
+        return False
+    try:
+        md = (Path(cwd) / FOLDER / f'{tid}.md').read_text(encoding='utf-8').strip()
+        if not md:
+            return False
+        ask = Path(ask)
+        d = json.loads(ask.read_text(encoding='utf-8')) if ask.is_file() else {}
+        if not isinstance(d, dict) or (isinstance(d.get('text'), str) and d['text'].strip()):
+            return False
+        d['text'] = md
+        ask.parent.mkdir(parents=True, exist_ok=True)
+        ask.write_text(json.dumps(d, indent=1), encoding='utf-8')
+        return True
+    except (OSError, ValueError):
+        return False
 
 
 def product_files(names: list[str], plan_dir: str = '') -> list[str]:
