@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: checked in a browser that a blocked (spare) proposal's Needs you card renders its findings markdown (T205)
 ## 0.141.0 (2026-12-25)
 
 - Fixed: a (spare) proposal's Needs you card shows its findings with headings and lists (B1222)
