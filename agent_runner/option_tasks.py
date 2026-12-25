@@ -469,7 +469,9 @@ def settle_now() -> list[str]:
 # --- F802: `plan ask`: a DECIDE's option tasks checked as `plan add` would check them, then stored -----------------
 
 ASK_USAGE = ('plan ask "QUESTION [A / B]" --option NAME KIND "text" --files a,b [--after ID] [--force] '
-             '[--option NAME KIND …] [--project DIR] [--item ID]\n'
+             '[--option NAME KIND …] [--project DIR] [--item ID] [--replace NAME]\n'
+             '(it asks the person by itself, under Needs you: no matching DECIDE line is needed; '
+             '--replace NAME rewords the ask stored as NAME, never delete its file)\n'
              '(--option again with the same NAME adds a second task to that option)')
 
 
@@ -554,6 +556,14 @@ def ask_command(argv: list[str]) -> int:
     be refused; else store them (`store`) so a tap on the option queues them."""
     import os
     import sys
+    argv, replace = list(argv), ''
+    if '--replace' in argv:  # B1220: reword a stored ask in place, never by deleting its file
+        k = argv.index('--replace')
+        if k + 1 >= len(argv):
+            print(f'plan ask: --replace needs the NAME it printed\n{ASK_USAGE}', file=sys.stderr)
+            return 2
+        replace = re.sub(r'\.json$', '', argv[k + 1])
+        del argv[k:k + 2]
     try:
         question, options, project, item, name = _ask_args(argv)
     except SystemExit as e:
@@ -574,7 +584,15 @@ def ask_command(argv: list[str]) -> int:
         from agent_runner import plan
         tasks = {o: [[plan.kind_letter(t[0]), *t[1:]] for t in ts] for o, ts in options.items()}
         from agent_runner.config import cfg
-        p = store(question, tasks, name or _key(question)[:60] or 'question', cfg().notes(DIR, 'x').parent, item)
+        d = cfg().notes(DIR, 'x').parent
+        if replace:
+            old_file = d / (re.sub(r'[^\w.-]', '-', replace) + '.json')
+            if not old_file.is_file():
+                print(f'plan ask: --replace {replace}: no ask stored by that name in {d}', file=sys.stderr)
+                return 2
+            old_file.unlink()
+            _claim(old_file).unlink(missing_ok=True)
+        p = store(question, tasks, name or replace or _key(question)[:60] or 'question', d, item)
     finally:
         if project:
             if old is None:
@@ -582,5 +600,7 @@ def ask_command(argv: list[str]) -> int:
             else:
                 os.environ['AGENT_RUNNER_REPO'] = old
     n = sum(len(ts) for ts in tasks.values())
-    print(f'stored {n} option task{"s" * (n != 1)} for {len(tasks)} option{"s" * (len(tasks) != 1)}: {p}')
+    print(f'{"replaced" if replace else "stored"} {n} option task{"s" * (n != 1)} for {len(tasks)} option{"s" * (len(tasks) != 1)}: {p}')
+    print(f'asked as {p.stem}: it shows under Needs you once your turn ends, whatever words you end on; '
+          f'to reword it, `plan ask --replace {p.stem} …`')
     return 0

@@ -245,6 +245,7 @@ def file_asks(rows, bare: bool = False) -> list[dict]:
     found: dict[str, tuple[dict, str]] = {}
     asking = False  # the turn that wrote them is the last one
     said: tuple[str, str] = ('', '')  # B1157: the last reply's words and uuid since the person last spoke
+    asks_run: dict[str, str] = {}  # B1220: the Bash calls that ran `plan ask`: tool_use id -> the entry's uuid
     for d in rows:
         if not isinstance(d, dict) or d.get('isSidechain'):
             continue
@@ -255,11 +256,18 @@ def file_asks(rows, bare: bool = False) -> list[dict]:
                 found = {}
             asking = False  # F430: a reply to words about it under way leaves it open
             said = ('', '')
+        elif d.get('type') == 'user' and asks_run:
+            for data, uuid in _plan_ask_results(d, asks_run):  # B1220: `plan ask` stored it from a Bash call
+                found.pop(data['path'], None)
+                found[data['path']] = (data, uuid)
+                asking = True
         elif d.get('type') == 'assistant':
             if (t := message_text(d)).strip():
                 said = (t, str(d.get('uuid') or ''))
             paths: list[str] = []
             for x in (d.get('message') or {}).get('content') or ():
+                if isinstance(x, dict) and x.get('type') == 'tool_use' and re.search(r'\bplan ask\b', str((x.get('input') or {}).get('command') or '')):
+                    asks_run[str(x.get('id') or '')] = str(d.get('uuid') or '')
                 if isinstance(x, dict) and x.get('type') == 'tool_use' and str(x.get('name')).lower() in ('write', 'edit', 'multiedit'):  # the harness's own are lower case
                     if data := _option_file(x):
                         paths += [] if data['path'] in paths else [data['path']]
@@ -274,6 +282,23 @@ def file_asks(rows, bare: bool = False) -> list[dict]:
     if not found or asking and control_state(rows)['last'] == 'tool':
         return []
     return [a for data, uuid in found.values() if (a := _file_question(data, uuid, bare))]
+
+
+def _plan_ask_results(d: dict, runs: dict[str, str]) -> list[tuple[dict, str]]:
+    """B1220: the option-tasks files a `plan ask` Bash call of `runs` {tool_use id: uuid} stored, read from the
+    'stored …: <path>' line of its result in entry `d`, each with that call's uuid."""
+    out = []
+    c = (d.get('message') or {}).get('content')
+    for x in c if isinstance(c, list) else ():
+        if not isinstance(x, dict) or x.get('type') != 'tool_result' or str(x.get('tool_use_id') or '') not in runs:
+            continue
+        body = x.get('content')
+        text = body if isinstance(body, str) else ' '.join(str(i.get('text') or '') for i in body or () if isinstance(i, dict))
+        for path in re.findall(r'^(?:stored|replaced)\b.*?: (\S+\.json)\s*$', text, re.M):
+            fake = {'type': 'tool_use', 'name': 'Edit', 'input': {'file_path': path}}
+            if data := _option_file(fake):
+                out.append((data, runs[str(x.get('tool_use_id'))]))
+    return out
 
 
 def _names_option(found: dict, text: str, bare: bool) -> bool:

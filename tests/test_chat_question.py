@@ -438,10 +438,30 @@ def test_ticked_concept_build_waits_b1150(tmp: Path) -> None:
     eq(chat_settled.all_gone({'K54'}, S.C), True, 'settled once the build left too')
 
 
+def test_plan_ask_bash_b1220(tmp: Path) -> None:
+    """B1220: a control session that stores its question with `plan ask` (a Bash call, no Write) asks it, whatever
+    words its reply ends on (iFizBox control 106 worded the DECIDE differently, with words after it, and nothing
+    reached Needs you); asked again after a delete, the newest file asks."""
+    fake_run(tmp)
+    f = tmp / 'option-tasks' / 'disc.json'
+    f.parent.mkdir(parents=True)
+    f.write_text(json.dumps({'question': 'Which disc dump should the bench use?',
+                             'options': {'Retail (recommended)': [['T', 'bench retail']], 'Demo': [['T', 'bench demo']]}}))
+    run = {'type': 'assistant', 'uuid': 'b1', 'timestamp': AT, 'message': {'role': 'assistant', 'content': [
+        {'type': 'tool_use', 'id': 'tb', 'name': 'Bash', 'input': {'command': 'agent-runner plan ask "Which disc dump?" --option Retail T x'}}]}}
+    res = {'type': 'user', 'timestamp': AT, 'message': {'role': 'user', 'content': [
+        {'type': 'tool_result', 'tool_use_id': 'tb', 'content': f'stored 2 option tasks for 2 options: {f}'}]}}
+    end = 'Stored.\n\nDECIDE: Retail or demo for the bench? [Retail / Demo]\n\nTell me which.'
+    a = Q.ask([you('bench?'), run, res, say(end, uuid='u5')], bare=True)
+    eq(a and (a['question'], [o['name'] for o in a['options']]),
+       ('Which disc dump should the bench use?', ['Retail', 'Demo']), 'the stored question asks, as stored')
+    eq(Q.ask([you('bench?'), run, res, say(end, uuid='u5'), you('Retail')]), None, 'answered: gone')
+
+
 if __name__ == '__main__':
     raise SystemExit(report([in_tmp(test_options), in_tmp(test_whole_b840), in_tmp(test_none), in_tmp(test_subagent), in_tmp(test_live),
                              in_tmp(test_about), in_tmp(test_about_live), in_tmp(test_twice_in_one_entry_b1076), in_tmp(test_about_words), in_tmp(test_after_named_b891), in_tmp(test_option_tap_b925),
                              in_tmp(test_passed_by_b965), in_tmp(test_concept_page_b1010), in_tmp(test_several_files_b1076),
                              in_tmp(test_concept_other_question_b1030), in_tmp(test_option_file_b1061),
                              in_tmp(test_no_file_decide_lines_b1157), in_tmp(test_live_transcript_t78), in_tmp(test_two_at_once_b1129), in_tmp(test_ticked_concept_build_waits_b1150),
-                             in_tmp(test_relative_concept_link_b1182)]))
+                             in_tmp(test_relative_concept_link_b1182), in_tmp(test_plan_ask_bash_b1220)]))
