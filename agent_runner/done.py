@@ -242,6 +242,12 @@ def main(argv: list[str] | None = None) -> int:
     if why := spare_refusal(a.id, c, cwd):  # F823b
         print(why, file=sys.stderr)
         return 2
+    if a.blocked:  # B1222: a (spare) proposal's findings, rendered on its Needs you card
+        from agent_runner import spare_prompt
+        try:
+            spare_prompt.card_text(a.id, cwd, c.notes('asks', f'{a.id}.json'), plan.lines(c.todo))
+        except OSError:
+            pass
     if a.changelog and not a.blocked:  # F683: after the refusals, before the gate hashes what it tests
         print('CHANGELOG.md: ' + {True: 'line written under Unreleased', False: 'line already there',
                                   None: 'none in this project, line not written'}[changelog_line(cwd, a.changelog, a.id)])
