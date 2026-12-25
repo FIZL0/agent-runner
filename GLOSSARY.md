@@ -1196,3 +1196,10 @@ _Said_: merge queue
 _On screen_: Merging
 _In code_: merge_queue.MergeQueue, gate_pool.GatePool, [run] gates_max, full_gate_every
 _Avoid_: merge lock, merge hold
+
+**Off-limits device**:
+A machine a person marks so no agent session reaches it: no ssh, copy, launch or screenshot; its checks wait for the person.
+_Said_: off limits
+_On screen_: Off limits
+_In code_: off_limits, [devices] off_limits
+_Avoid_: blocked device, banned host

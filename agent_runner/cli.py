@@ -274,6 +274,9 @@ def main(argv: list[str] | None = None) -> int:
     if cmd == 'fence':  # F102: the git fence, a PreToolUse hook on every tool call of a slot: nothing else first
         from agent_runner.tools import fence_hook
         return fence_hook(rest)
+    if cmd == 'fence-devices':  # F854: control sessions' hook: no ssh to an off-limits device
+        from agent_runner.off_limits import hook_main
+        return hook_main(rest)
     if cmd != 'merge-plan' and not os.environ.get('AGENT_RUNNER_SLOT'):  # not git's driver, not a slot's agent
         skill()
         user_hook()

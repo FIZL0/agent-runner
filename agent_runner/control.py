@@ -55,6 +55,9 @@ def control_brief(harness: bool = False) -> str:
     core = grill_fit(glossary.brief_fit(CONTROL.format(repo=ROOT.name, cmd=cmd, log=logf,
                                                        needs=cf['heading'], answer=answer), cmd, C), cmd, C)
     core = option_tasks_place(core, notes)
+    from agent_runner.off_limits import brief_line, names as off_names  # F854
+    if off := brief_line(off_names(ROOT)):
+        core = f'{core.rstrip()}\n\n{off}\n'
     if harness:  # F406f: the system text of one on the harness loop, any length
         return voice.brief_fit(harness_fit(core, cmd), cmd, C)
     out = voice.brief_fit(core, cmd, C)
@@ -96,7 +99,9 @@ def control_settings_data() -> dict:
     phone never waits on a permission question; the bypass dialog is skipped here for the same reason. No Stop
     hook: a control session is never ended on idle."""
     hook = plat.command_text([*runner_cmd(), 'control', '--brief'])
-    return {'hooks': {'SessionStart': [{'hooks': [{'type': 'command', 'command': hook}]}]},
+    guard = plat.command_text([*runner_cmd(), 'fence-devices', str(ROOT)])  # F854: off-limits devices
+    return {'hooks': {'SessionStart': [{'hooks': [{'type': 'command', 'command': hook}]}],
+                      'PreToolUse': [{'matcher': 'Bash', 'hooks': [{'type': 'command', 'command': guard}]}]},
             'skipDangerousModePermissionPrompt': True, **session_theme.settings(),  # F170: the run page's look
             'permissions': {'additionalDirectories': [str(control_skills_dir())]}}
 

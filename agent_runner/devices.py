@@ -1374,6 +1374,10 @@ def brief(runner: str, c) -> str:
     """The slot brief's paragraph; '' when the project uses no device."""
     if not (devs := used(c)):
         return ''
+    from agent_runner.off_limits import blocked  # F854: an off-limits device is not offered
+    devs = {n: d for n, d in devs.items() if not blocked(n, d, getattr(c, 'root', None))}
+    if not devs:
+        return ''
     lines = [f'- `{n}`{" (one task at a time)" if d.get("exclusive") else ""}: {d.get("description") or "no description"} '
              f'Reach it with: `{how(n, d, runner)}`' for n, d in devs.items()]
     return ('Devices you may use:\n' + '\n'.join(lines) + '\nThe runner signs in to an SSH device itself: '
@@ -1519,6 +1523,9 @@ def cmd_device(argv: list[str]) -> int:
         return 0
     if a.cmd == 'ssh' and not words:
         return fail('say the command: run device ssh NAME -- CMD')
+    from agent_runner.off_limits import blocked  # F854
+    if why := blocked(name, dev, c.root):
+        return fail(why, 1)
     try:
         if who := take(name, dev, c):
             return fail(f'{name} is held by {who}: `{RUNNER} wait-for {name}` gives up your slot until it is free', 75)

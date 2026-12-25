@@ -46,7 +46,7 @@ _GROUP_OF: dict[str, str] = {k: g for g, ks in (
     ('chats', 'run.remote run.remote_slots run.silent run.control run.control_idle ui.chat_quiet run.grill '
               'run.questionnaires run.voice_learn'),
     ('inbox', 'run.ci_watch run.issues_watch run.issues_trust run.issues_reply run.linear_watch run.todo_watch run.todo_watch_trust run.needs_order run.needs_digest run.decide_default_after'),
-    ('look', 'run.web run.web_port run.web_open run.web_https ui.trusted_networks ui.theme run.auto_upgrade run.install_skill '
+    ('look', 'run.web run.web_port run.web_open run.web_https ui.trusted_networks devices.off_limits ui.theme run.auto_upgrade run.install_skill '
              'run.agent run.engine'),
     ('upkeep', 'run.slot_max_gb run.min_free_gb run.main_clean run.proc_max_gb run.min_free_mem_gb run.sparse run.sparse_always '
                'run.batch_max run.max_unmerged run.fix_merges run.fix_ahead_max run.repair_merges run.retries run.command_timeout '
@@ -119,6 +119,7 @@ HINTS: dict[str, str] = {
     'run.web_open': 'Who can reach the page',
     'run.web_https': 'An https address',
     'ui.trusted_networks': 'Where no key is needed',
+    'devices.off_limits': 'Machines agents never reach',
     'ui.theme': 'Light or dark terminal',
     'run.auto_upgrade': 'Install new versions, restart',
     'run.install_skill': 'Your sessions know the run',
@@ -212,6 +213,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'run.web_open': ('look', 'Run page opens on', 'Everywhere: your other devices open this page too. Here: only this computer, by its localhost link. Applies from the next run.'),
     'run.web_https': ('look', 'Run page over https', 'An https address for this page on your tailnet, by Tailscale Serve on the next port. Talk needs https for the mic.'),
     'ui.trusted_networks': ('look', 'Networks with no key', 'No key needed from, one per line: all (no key anywhere), tailnet, a CIDR, or a host name. Empty: key needed.'),
+    'devices.off_limits': ('look', 'Off-limits devices', 'Machines no agent may reach, one per line: a name, ssh alias or Tailscale name. Their checks wait for you.'),
     'ui.theme': ('look', 'Terminal colors', 'The colors of the terminal page and of a session on this page. Light suits a bright terminal.'),
     'run.auto_upgrade': ('look', 'Update by itself', 'A newer agent-runner is installed, and the run restarts on new code, between merges. Off: only when you press upgrade or restart.'),
     'run.install_skill': ('look', 'Guide for your own sessions', 'Keeps the agent-runner guide where sessions you start find it. Off: they do not know the run.'),
