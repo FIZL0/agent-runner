@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: hidden slots no longer hang on Claude Code's trust dialog: the main checkout is trusted too, and a slot showing the dialog is logged, notified and ended (B1217)
 - Changed: checked that decision cards' option letters come from option names; no concept page uses data-option (T197)
 - Fixed: Lab restarts on any new agent-runner commit (it runs the checkout's code), and a lab that fails to start is reaped instead of left as a dead process (B1213)
 - Changed: Clay merge health note (R99)
