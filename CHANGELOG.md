@@ -8,6 +8,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: a (spare) proposal no longer publishes a page, so Needs you shows a plain decision card (B1216)
 - Changed: checked that decision cards' option letters come from option names; no concept page uses data-option (T197)
 - Fixed: Lab restarts on any new agent-runner commit (it runs the checkout's code), and a lab that fails to start is reaped instead of left as a dead process (B1213)
+- Fixed: on a phone, a swipe right on Settings opens the left bar even when it starts on a text box (B1212)
 - Changed: Clay merge health note (R99)
 - Changed: the tray icon and the run page favicon use the loop design (F835)
 - Fixed: decision cards letter each option as its concept page does ('B. Loop' shows B), not by position (B1209)
