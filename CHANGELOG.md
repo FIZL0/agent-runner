@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: checked F838's recommended-answer round on real projects' plans (T203)
 ## 0.141.0 (2026-12-25)
 
 - Changed: checked that merge repairs per day dropped after B1204 (T194)
