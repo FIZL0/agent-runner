@@ -25,6 +25,8 @@ What you type
     agent-runner pause                start no new tasks and freeze running agents where they are
                                       (on Windows only the run's steps hold), stay up
     agent-runner unpause              the run goes on (the same as pause --off)
+    agent-runner pause --all          every run on this device (unpause --all: each paused one goes on)
+    agent-runner pause --all          every run on this device (unpause --all: every paused one goes on)
     agent-runner stop                 let running tasks finish, start no new ones (--force: now)
     agent-runner slots +1             one slot more (-1 fewer, 4: exactly four)
     agent-runner guide                how an agent you start in this repo should work with the runner (take|concepts|needs: one case)
@@ -360,6 +362,9 @@ def main(argv: list[str] | None = None) -> int:
     if cmd == 'force' and rest and not rest[0].startswith('-'):  # F468: `force ID`, just that task
         from agent_runner import cap_hold
         return cap_hold.cmd_force_id(rest[0])
+    if cmd in ('pause', 'unpause') and rest == ['--all']:  # F858b: every run on this device, any folder
+        from agent_runner.pause_all import pause_all
+        return pause_all(cmd == 'pause')
     if cmd == 'unpause':  # F858a
         return cmd_unpause(rest)
     if cmd in ('pause', 'force', 'slots', 'key'):
