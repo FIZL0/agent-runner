@@ -70,7 +70,7 @@ def t_replay():
         tools = {'iphone15': IPHONE_TOOL}
         c, todo, added, add, reopen = setup(tmp, tools, {'F59': [F59], 'F70': [IPHONE]})
         R.round_('main', c=c, reopen=reopen, add=add, todo=todo)  # the iPhone tool, seen first: queues the iPhone check
-        eq([a[a.index('--needs') + 1] for a in added], ['iphone15'], 'the first round covers older tools')
+        eq([a[a.index('--needs') + 1] for a in added], [], 'F855: a phone check is not queued with needs: iphone15')
         added.clear()
         tools['apollo'] = APOLLO  # apollo added later
         got = R.round_('main', c=c, reopen=reopen, add=add, todo=todo)

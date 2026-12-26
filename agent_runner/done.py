@@ -168,6 +168,10 @@ def main(argv: list[str] | None = None) -> int:
     if why := skipped_check_refusal(getattr(a, 'skipped_check', None) or [], PROG):  # F467a
         print(why, file=sys.stderr)
         return 2
+    from agent_runner import prompts
+    if why := prompts.confirm_refusal(getattr(a, 'blocked', None) or '', PROG):  # F855
+        print(why, file=sys.stderr)
+        return 2
     if a.review:  # F675: the line PR mode and History read, written by done
         a.message = re.sub(r'(?m)^review:.*\n?', '', a.message).rstrip() + '\n\n' + review_line(a.review)
     from agent_runner import device_wait
