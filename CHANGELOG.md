@@ -19,6 +19,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: merge queue helpers live in merge_run_util.py (C112)
 - Changed: checked the Needs-you review sweep runs cleanly after T193 (T208)
 - Changed: verified test_shot.py holds under parallel gate load (T229)
+- Fixed: the merge queue honours [run] gates_max and before_start (they were silently ignored) (B1258)
 - Added: saved 'Try these by hand' lists are re-sorted once by F846's rule; checks an agent can do become queued tasks (F851)
 - Fixed: a fix landing while the runner checks a red main no longer files a needless critical fix task (B1255)
 - Fixed: pause also holds a slot's children that left its process group (setsid, background builds) by freezing the slot scope's cgroup (B1248b)
