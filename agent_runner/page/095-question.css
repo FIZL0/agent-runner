@@ -43,3 +43,6 @@
 .qshut .qshutopt{display:flex;gap:var(--s2);align-items:center;color:var(--muted);padding:2px 0}
 .qshut .qshutopt.on{color:inherit;font-weight:600}
 .qshut .qshuttick{width:18px;display:inline-flex}
+/* B1242: its head minimizes it to a chip on the session's chip row: the question, shortened, and the pick */
+.qshut .qshuthead{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:var(--tap)}
+.qschip{max-width:100%;min-width:0} .qschip .ell{min-width:0}

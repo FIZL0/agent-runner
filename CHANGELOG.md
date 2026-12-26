@@ -5,6 +5,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Fixed: a session the model API refused for its content (an image over 8000 px) is started fresh, not resumed into the same refusal (B1215)
+- Changed: Chat page: a question answered elsewhere now minimizes after a few seconds to a chip (the question, shortened, and the pick) that opens it again (B1242)
 - Changed: the chat page script is split into three files by area, no behaviour change (C111)
 - Fixed: a due restart no longer deadlocks merges: critical fixes merge at once, held merges go in after restart_wait (B1229)
 - Fixed: the automatic file-split task no longer runs alone and holds every other task (B1243)
