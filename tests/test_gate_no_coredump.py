@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import _check  # noqa: E402,F401  (B1253: gate must not wait for the real machine's pressure)
 from agent_runner.done import gate  # noqa: E402
 
 fails = 0
