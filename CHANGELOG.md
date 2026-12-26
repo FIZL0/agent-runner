@@ -8,6 +8,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: over a session the message box, chips, keys and Tasks/question cards are solid again so their text reads; only the dock is see-through (B1236)
 ## 0.142.2 (2026-12-25)
 
+- Changed: merge health note for slow merges (R115)
 - Fixed: a question a control session stores with plan ask reaches Needs you whatever its DECIDE wording; plan ask --replace rewords it (B1220)
 ## 0.142.1 (2026-12-25)
 
