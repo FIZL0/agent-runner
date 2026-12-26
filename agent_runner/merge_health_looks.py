@@ -8,7 +8,10 @@ from typing import Callable
 
 def _plan_targets(home: Path | None = None) -> list[tuple[str, str]]:
     """Where the agent-runner plan is: [('', local root)] or [(ssh host, remote root)], local first."""
+    import os
     from agent_runner import project_hosts as ph
+    if home is None and os.environ.get('AGENT_RUNNER_NO_PLAN_TARGETS'):
+        return []  # B1259: under the tests no plan command or ssh reaches a real project unless a home is given
     local = (home or Path.home()) / 'repos' / 'agent-runner'
     out = [('', str(local))] if (local / 'run').exists() else []
     for k, v in sorted(ph.load().items()):
