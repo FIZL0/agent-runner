@@ -112,3 +112,5 @@ Update (R120): agent-runner (omarchy-corsairai) 104 repairs, 161 evictions in a 
 Update (R121): Clay (omarchy-desktop) 3 repairs, 2 evictions in a day. Below the R68/R73/R82/R86/R95/R99 counts (4 and 2), traced to project-side causes (binary audio conflicts, a stale sheet test, csharpier format) and the CHANGELOG conflict (fixed, B1148). This worktree holds no Clay repair output. Nothing filed.
 
 Update (R122): iFizBox (omarchy-desktop) 2 flaky test runs in a day. Read iFizBox run.log over ssh (2026-12-26): the flake was the odd names test hitting its time limit under a pause (T269/T271); T269 landed a pause-proof limit at 01:40 and T271 found it passing. Later B740 gate failures were project-side, not flakes. Nothing filed.
+
+Update (R123): iFizBox (omarchy-desktop) 8 repairs, 5 evictions in a day. Below the R100 count (15, 5), whose ssh read found the cause (a task gated before its `after` task reached main; the rest one project-side repair each). The runner fix was filed then. No new iFizBox repair output in this worktree. Nothing new filed.
