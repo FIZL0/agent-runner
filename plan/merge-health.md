@@ -134,3 +134,5 @@ Update (R131): sunbird (ryha) B111 waited 5 h 17 min. Same cause as R125 (run.lo
 Update (R132): Clay (omarchy-desktop) 3 repairs, 2 evictions in a day. Same counts as R121/R128 (project-side test drift and one-commit repairs, CHANGELOG conflict path fixed by B1148). This worktree holds no Clay run log or repair output to show a new cause. Nothing new filed.
 
 Update (R133): iFizBox (omarchy-desktop) 2 flaky test runs in a day. Same as R122: the odd names test hit its time limit under a pause, fixed by T269 (pause-proof limit) and confirmed by T271. No new failing output here. Nothing filed.
+
+Update (R134): iFizBox (omarchy-desktop) 8 repairs, 5 evictions in a day. Read iFizBox run.log over ssh (2026-12-26): D45 gate failed twice (00:26 repair committed nothing, gate ran again, passed: flake-like); B735 one gate failure, repaired in 17 min; B740 failed twice (03:30, 03:43), each repaired with one commit fixing a test that drifted (My IPAs queue test, B739 sign-in wait test). Project-side test drift from tasks landing close together, plus one flake; no conflict loop, no runner cause. Same as R100/R123. Nothing filed.
