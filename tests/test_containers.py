@@ -58,18 +58,25 @@ with tempfile.TemporaryDirectory() as tmp:
     got = through('-H', 'unix:///x', 'container', 'create', '--memory-swap=-1', 'img')
     check('container create too, swap kept', '--memory-swap=-1' in got and got.count('--memory-swap=-1') == 1
           and 'agent-runner.slot=3' in got, got)
+    got = through('run', '--rm', '-it', '-v', '/a:/b', 'img', 'stress', '--memory', '9g', '--cpus', '8')
+    check('a command\'s own --memory/--cpus does not hide the limits (F861)',
+          cpus in got and f'--memory={2 * 1024 ** 3}' in got and got[-5:] == ['stress', '--memory', '9g', '--cpus', '8']
+          and got.index(cpus) < got.index('img'), got)
     check('other commands untouched', through('ps', '-a') == ['ps', '-a'])
 
     # the run's side: pause, resume, stop (the run's own PATH, no shims)
     old = os.environ['PATH']
     os.environ['PATH'] = path
     os.environ['FAKE_LOG'] = str(log)
+    K.STATE = str(t / 'paused.json')
     try:
         log.write_text('')
         check('pause pauses the labelled running ones', K.pause('RUN1') == ['c1', 'c2'])
         check('docker pause called', 'pause c1 c2' in log.read_text(), log.read_text())
         check('a second look pauses nothing new', K.pause('RUN1') == [])
         check('other runs untouched', K.pause('RUN2') == [])
+        check('paused list kept on disk', Path(K.STATE).exists())
+        K.PAUSED.clear()  # F861: a run restart forgets memory; the file brings the list back
         log.write_text('')
         check('resume unpauses only those', K.resume() == ['c1', 'c2'] and 'unpause c1 c2' in log.read_text(),
               log.read_text())
