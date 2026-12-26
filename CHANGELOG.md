@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a merge repair that fails twice with the same kind of reason (left edits uncommitted) stops there instead of running all 4 (B1265)
 - Changed: merge health note for partyboard repairs (R155)
 - Changed: merge health note for lumen repairs (R154)
 - Changed: release 0.148.0 (V123)
