@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a test file that flakes 3 times in 7 days queues one T task to make it deterministic (F853)
 ## 0.142.3 (2026-12-25)
 
 - Fixed: the run page's pill says Starting… in the short gap between workers, and Stalled only after a minute (B1238)
