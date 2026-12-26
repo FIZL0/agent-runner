@@ -24,7 +24,7 @@ class FakeRun:
         self.restart_due = True
         self.restart_since = since
         self.held_merges = []
-        self.merging = ['a merge waiting on the held fix']
+        self.merging = [type('T', (), {'name': 'merge:X1', 'is_alive': lambda s: True})()]  # a merge thread waiting on the held fix (B1239 reads threads)
         self.merged = []
 
     def merge_in(self, tid, n, sid):

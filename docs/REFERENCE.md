@@ -1356,7 +1356,9 @@ replaces the one-at-a-time merge lock and its holds.
 - **Parallel gates.** Each entry is tested on main plus every entry ahead of it (a speculative stack), so
   several gates run at once: up to `[run] gates_max` (0, the default, is half the cores, at least one), each
   in a kept worktree `gate1..N` whose builds stay warm (`agent_runner/gate_pool.py`). A gate starts only
-  while memory allows.
+  while memory allows, and no more test runs at once than `[run] test_runs` (0, the default, is a quarter of
+  the cores, fewer while the load average is high, at least one); an entry held by that says "Waits for a free
+  test run".
 - **Landing.** An entry lands only when its gate passed and every entry ahead of it has landed, so main
   moves in queue order. A failed entry leaves the queue for repair and is requeued at the back once fixed;
   every entry stacked on it is rebuilt without it, the others keep their gates.
@@ -2336,6 +2338,7 @@ affected_tests = ""       # what `done` runs in place of `test`, given the chang
 done_test = ""            # what `done` runs before its commit in place of `test`, on a docs-only diff too, e.g. "make build && make audit"; a merge still runs `test`; "" = `test`
 full_every_hours = 24     # with test_since: the whole `test` once none has passed for this long; 0 = never
 gates_max = 0             # merge queue gates at once, each in a kept worktree gate1..N; 0 = half the cores
+test_runs = 0             # merge queue test runs at once; 0 = a quarter of the cores, fewer under load
 full_gate_every = 10      # a merge runs the whole test gate once in this many (a release always does); the others run only the suites test_map picks; 0 = always whole
 slots = 3
 include_task_id_in_commit = true

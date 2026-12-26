@@ -53,6 +53,7 @@ def test_queue_run_state():
     r = MR.QueueRun.__new__(MR.QueueRun)
     import threading
     r.queue, r.pool, r.started, r.lock = MQ.MergeQueue(), Pool(), {'A': NOW}, threading.RLock()
+    r.waiting = []  # F852: entries waiting for a free gate
     r.queue.add('A')
     r.queue.add('B')
     r.queue.to_test()
