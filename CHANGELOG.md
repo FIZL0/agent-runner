@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: tests/test_stop_now.py no longer races a fixed sleep for session transcripts or short reap deadlines under load (T227)
 - Fixed: a finished or stopped merge gate ends every process its tests started, setsid children too (B1251)
 - Fixed: test_key_wake no longer fails under load (waits on the watcher's passes) (T222)
 - Fixed: tests/test_audit.py no longer fails under load: its landing stamps no longer race the wall clock (T220)

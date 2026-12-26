@@ -119,8 +119,8 @@ class Project:
         return r, time.monotonic() - t0
 
     def stopped(self, p, gate: int, agent: int) -> None:
-        check(until(lambda: p.poll() is not None, 5), 'the process is gone')
-        check(until(lambda: not plat.alive(gate) and not plat.alive(agent), 5), 'the gate and the session too',
+        check(until(lambda: p.poll() is not None, SOON), 'the process is gone')
+        check(until(lambda: not plat.alive(gate) and not plat.alive(agent), SOON), 'the gate and the session too',
               (plat.alive(gate), plat.alive(agent)))
         eq(git(self.root, 'rev-parse', 'main').strip(), self.main, 'main did not move')
         eq(git(self.root, 'status', '--porcelain').strip(), '', 'its checkout is clean')
@@ -142,7 +142,7 @@ class Project:
         check(until(lambda: f'--resume {sid}' in self.said.read_text(), 60), 'and resumes the session', self.log()[-3000:])
         r, took = self.stop('--force')
         check(r.returncode == 0 and 'run stopped' in r.stdout and took < SOON, 'and stops', r.stdout + r.stderr)
-        check(until(lambda: p.poll() is not None, 5) and (self.root / 'a.py').exists(), 'with T1 on main')
+        check(until(lambda: p.poll() is not None, SOON) and (self.root / 'a.py').exists(), 'with T1 on main')
 
     def close(self) -> None:
         for p in self.runs:
@@ -173,7 +173,7 @@ def test_long_gate(tmp: Path) -> None:
         check('T2 stays queued and starts again on the next run' in r.stdout and 'plan cancel T2 --yes' in r.stdout,
               'T56: it says the running task it cut stays queued, and how to hold it', r.stdout)
         it.stopped(p, gate, agent)
-        check(until((tmp / 'hooked').exists, 10), 'on_exit runs')
+        check(until((tmp / 'hooked').exists, SOON), 'on_exit runs')
         left = json.loads(it.notes('on_exit.json').read_text())
         check(plat.alive(left[0]['pid']), 'detached: it outlives the run')
         r, _ = it.stop('--force')
@@ -228,8 +228,8 @@ def test_busy_loop(tmp: Path) -> None:
         time.sleep(1)
         r, took = it.stop('--force')
         check(r.returncode == 0 and 'run stopped' in r.stdout and took < SOON, 'run stopped', (r, took, it.log()[-2000:]))
-        check(until(lambda: p.poll() is not None, 5), 'gone')
-        check(until(lambda: not plat.alive(int(it.gated.read_text().split()[-1])), 5), 'its gate too')
+        check(until(lambda: p.poll() is not None, SOON), 'gone')
+        check(until(lambda: not plat.alive(int(it.gated.read_text().split()[-1])), SOON), 'its gate too')
         check('merge' not in git(it.root, 'status').lower() and git(it.root, 'branch', '--list', 'task/T1').strip(), 'main is as it was')
     finally:
         it.close()
@@ -247,7 +247,7 @@ def test_landing(tmp: Path) -> None:
         check(until((tmp / 'landing').exists), 'it is landing', it.log())
         r, took = it.stop('--force')
         check(r.returncode == 0 and 'run stopped' in r.stdout and took < SOON, 'run stopped', (r, took))
-        check(until(lambda: p.poll() is not None, 5) and (it.root / 'a.py').exists(), 'landed')
+        check(until(lambda: p.poll() is not None, SOON) and (it.root / 'a.py').exists(), 'landed')
         eq(git(it.root, 'status', '--porcelain').strip(), '', 'the checkout is clean')
         check('T1: merged' in it.log() and not git(it.root, 'branch', '--list', 'task/T1').strip()
               and not it.notes('landed.json').exists(), 'and recorded', it.log()[-2000:])
@@ -402,7 +402,8 @@ def test_fewer_slots(tmp: Path) -> None:
         check(until(lambda: it.notes('slot2.live').exists()
                     and it.said.exists() and it.said.read_text().count('--session-id') >= 2, 90),
               'two sessions are under way', it.log()[-3000:])
-        time.sleep(2)  # their transcripts are written
+        check(until(lambda: len(list((tmp / 'home').rglob('*.jsonl'))) >= 2), 'their transcripts are written',
+              it.log()[-3000:])
         with open(it.notes('KEYS'), 'a') as f:
             f.write('s!\n')
         check(until(lambda: p.poll() is not None, SOON), 'the run ends', it.log()[-2000:])
