@@ -104,3 +104,5 @@ Update (R115): agent-runner (omarchy-corsairai) merges median 66 h 51 min, worst
 Update (R116): agent-runner (omarchy-corsairai) 18 repairs, 5 evictions in a day. Same pattern as R91/R114: repairs from page/* conflicts in a long merge queue and stack-test fixture output; the CHANGELOG conflict path is fixed (B1148). No new cause in this worktree. Nothing filed.
 
 Update (R117): partyboard (omarchy-desktop) 7 repairs, 2 evictions in a day. Below the R72/R77/R85/R90/R98 counts (10 and 6), whose ssh read found the cause (submodule checkout in gate/repair worktrees, plus the lobby_c.rs timing race); the runner fix was filed then. This worktree holds no new partyboard repair output. Nothing new filed.
+
+Update (R119): agent-runner (omarchy-corsairai) merges median 2 h 15 min, worst 69 h 48 min. Same as R115: the worst is a task held for a person counted from first finish; the median fits a gate queue of one at a time. This worktree has no run log to confirm. Nothing filed.
