@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: checked that full test gates pass beside 5 task slots on a live run (T233 follow-up) (T240)
 - Changed: release 0.144.0 (V118)
 ## 0.144.0 (2026-12-27)
 
