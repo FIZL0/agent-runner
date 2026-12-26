@@ -4,8 +4,8 @@ const modelOf=n=>/^c\d+$/.test(n||'')?(sessionOf(n)||{}).model||(FD.n===n&&FD.li
 const sessUp=n=>{const st=feedNow(n);return st==='session'||st==='loading'&&sessionOf(n)};
 function sessRow(n){
   if(!sessUp(n))return QN.mark.has(n)?questionCard(n):'';  // F192a2: what is sent is still about it; F206a: there from the first frame, so what stands over it does not move
-  const tc=typeof chatTaskCard==='function'?chatTaskCard(n):'', tchip=tc.startsWith('<button')?tc:'';  // F685: minimized, the task card is a chip on this row
-  const model=modelOf(n), q=questionCard(n), ask=(tchip?'':tc)+(q||closedCard(n));  // F758: a closed card only with none open; F450: the task card stands over the question; a test's slice may leave it out
+  const tc=typeof chatTaskCard==='function'?chatTaskCard(n):'', tchip0=tc.startsWith('<button')?tc:'';  // F685: minimized, the task card is a chip on this row
+  const model=modelOf(n), q=questionCard(n), cc=q?'':closedCard(n), cchip=cc.startsWith('<button')?cc:'', tchip=tchip0+cchip, ask=(tchip0?'':tc)+(q||(cchip?'':cc));  // F758: a closed card only with none open; B1242: minimized, it is a chip on this row; F450: the task card stands over the question; a test's slice may leave it out
   if(!model&&FD.foot===null&&FD.whole)return ask+(tchip?`<div class="schips" role="group" aria-label="The session">${tchip}</div>`:'')+(TOUCH()&&!keysShown()&&!keysCard()?keyButtons():'');
   const w=sessWorks(n), icon={work:'<span class="livedot"></span>',update:'<span class="bdot"></span>'};
   setTimeout(slimDraw,0);

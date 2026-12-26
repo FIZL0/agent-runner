@@ -104,13 +104,28 @@ setInterval(chatFocusPing,30000);  // control_focus.FOCUS_PING
 document.addEventListener('visibilitychange',chatFocusPing);
 /* F758 (concept K53, option A): a DECIDE answered elsewhere (Needs you, a plan command, a concept approved) closes in
    the chat: the card stays, its pick ticked, when it was answered, no buttons; nothing is sent to the chat. Its ✕ puts it away */
+/* B1242: like the task card (F584a, F685), it shows open, then QSHUT_AUTO ms later minimizes to a chip on the session's chip
+   row: the question, shortened, and the pick; the chip's tap opens it again (data-qsopen), its head's tap minimizes it (data-qsmin) */
+const QSHUT_AUTO=4000, QSHUT={seen:new Map(),open:new Set(),min:new Set()};
+const qshutShort=(s,max=40)=>{s=String(s||'').replace(/\s+/g,' ').trim();return s.length>max?s.slice(0,max-1).trimEnd()+'…':s};
 function closedCard(n){
   const l=(FD.n===n&&FD.live&&FD.live.closed)||[], k=l.filter(c=>!QN.gone.has(questionKey(n,c.id))).slice(-1)[0];
   if(!k)return '';
+  const key=questionKey(n,k.id);
+  if(!QSHUT.seen.has(key)){QSHUT.seen.set(key,Date.now());setTimeout(()=>render(true),QSHUT_AUTO+50)}
+  const min=QSHUT.min.has(key)||!QSHUT.open.has(key)&&Date.now()-QSHUT.seen.get(key)>=QSHUT_AUTO;
+  const pick=k.pick||'answered elsewhere';
+  if(min)return `<button type="button" class="chip qschip" data-qsopen="${esc(k.id)}" aria-expanded="false" aria-label="Show question, answered: ${esc(pick)}" data-k="qshut:${esc(n)}" data-v="min"><span class="ell">${esc(qshutShort(k.question))}</span> · <b>${esc(pick)}</b></button>`;
   const ago=k.at?agoWords(k.at*1000,' ago'):'', opts=(k.options||[]).map(o=>typeof o==='string'?o:o.name||'');
   const row=o=>{const on=!!k.pick&&o===k.pick;return `<div class="qshutopt${on?' on':''}">${on?`<span class="qshuttick" aria-label="picked">${I.check}</span>`:'<span class="qshuttick" aria-hidden="true"></span>'}<span class="grow">${esc(o)}</span></div>`};
-  return `<div class="card qcard qshut" role="group" aria-label="Question, answered" data-k="qshut:${esc(n)}" data-v="${esc(k.id)}"><div class="row"><span class="grow small">${esc(k.pick?'Answered':'Answered elsewhere')}${ago?` · ${esc(ago)}`:''}</span><button type="button" class="btn" data-qshut="${esc(k.id)}" aria-label="Put away">✕</button></div><div class="q said">${esc(k.question)}</div>${opts.map(row).join('')}</div>`;
+  return `<div class="card qcard qshut" role="group" aria-label="Question, answered" data-k="qshut:${esc(n)}" data-v="${esc(k.id)}"><div class="row"><button type="button" class="grow small qshuthead" data-qsmin="${esc(k.id)}" aria-expanded="true" aria-label="Minimize question">${esc(k.pick?'Answered':'Answered elsewhere')}${ago?` · ${esc(ago)}`:''}</button><button type="button" class="btn" data-qshut="${esc(k.id)}" aria-label="Put away">✕</button></div><div class="q said">${esc(k.question)}</div>${opts.map(row).join('')}</div>`;
 }
+document.addEventListener('click',e=>{
+  const o=e.target.closest('[data-qsopen]'), m=o?null:e.target.closest('[data-qsmin]');if(!o&&!m)return;
+  const key=questionKey(S.thread,o?o.dataset.qsopen:m.dataset.qsmin);
+  if(o){QSHUT.open.add(key);QSHUT.min.delete(key)}else{QSHUT.min.add(key);QSHUT.open.delete(key)}
+  render(true);
+});
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-qshut]');if(!el)return;
   QN.gone.add(questionKey(S.thread,el.dataset.qshut));
