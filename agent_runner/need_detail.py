@@ -313,7 +313,8 @@ def _options(v) -> list[dict]:
         if not re.search(r'[^\W_]', name) or name.startswith('-') or len(name) > OPTION_LEN or not name.isprintable() or \
                 name.casefold() in {o['name'].casefold() for o in out}:
             return []
-        out.append({'name': name, 'rec': x.get('rec', False) or name != said})
+        out.append({'name': name, 'rec': x.get('rec', False) or name != said,
+                    **{k: ' '.join(x[k].split())[:200] for k in ('plus', 'minus') if isinstance(x.get(k), str) and x[k].strip()}})  # F840b
     if not 2 <= len(out) <= OPTIONS_MAX or sum(o['rec'] for o in out) > 1:
         return []
     own = [m[1] for o in out if (m := OWN_LETTER.match(o['name']))]
