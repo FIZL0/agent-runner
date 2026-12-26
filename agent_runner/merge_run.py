@@ -57,6 +57,8 @@ class QueueRun:
         self.landed: list[str] = []
         self.started: dict[str, float] = {}  # F767f: entry -> when its gate started, for the run page
         self.results: dict[str, str | None] = {}  # entry -> None (landed) or why it is out for good
+        self.stack_tips: dict[str, str] = {}  # B1261: entry -> its branch tip when last requeued for a stack conflict
+        self.stack_held: dict[str, set] = {}  # B1261: entry -> the entries it waits to leave the queue
         self.lock = threading.RLock()
         self.ref = ref or (lambda t: f'task/{t}')
         self.test_runs = test_runs  # F852: test runs at once (None: only the pool's size and memory)
@@ -94,7 +96,26 @@ class QueueRun:
         self.log(f'{tid}: finished; in the merge queue ({self.queue.order().index(tid) + 1} of {len(self.queue.order())})')
 
     def empty(self) -> bool:
-        return not self.queue.entries
+        return not self.queue.entries and not getattr(self, 'stack_held', None)
+
+    def hold_for_stack(self, tid: str) -> None:
+        """B1261: an entry that conflicted with the stack again with no new commit waits, out of the queue, until
+        the entries now in the queue have left it (landed or out); requeued at once when there are none."""
+        with self.lock:
+            ahead = {e.task for e in self.queue.entries if not (e.after and self.queue.held(e.task))}
+            if not ahead:
+                self.requeue(tid)
+                return
+            self.stack_held[tid] = ahead
+            self.log(f'{tid}: it conflicts with the stack again; waits for {", ".join(sorted(ahead))} to leave the queue')
+
+    def _free_stack_held(self) -> None:
+        """B1261: entries held by `hold_for_stack` whose stack has left the queue go back in."""
+        held = getattr(self, 'stack_held', {})
+        now = {e.task for e in self.queue.entries}
+        for tid in [t for t, a in held.items() if not a & now]:
+            del held[tid]
+            self.requeue(tid)
 
     # --- gates -----------------------------------------------------------------
     def _prepare(self, tid: str, d: Path) -> None:
@@ -291,6 +312,7 @@ class QueueRun:
         with self.lock:
             self._collect()
             self._do_land()
+            self._free_stack_held()
             if not self._limits():
                 self._start()
 
@@ -524,6 +546,12 @@ def _repair_in(q: QueueRun, tid: str, branch: str) -> str:
         return ''
     out = q.out.pop(tid, '')
     if STACK in out or STACK in q.why.get(tid, ''):  # B1196: it merges cleanly on main: its gate runs again
+        tip = git('rev-parse', '-q', '--verify', q.ref(tid) if hasattr(q, 'ref') else f'task/{tid}', cwd=d).stdout.strip()
+        tips = q.__dict__.setdefault('stack_tips', {})
+        if tip and tips.get(tid) == tip and hasattr(q, 'hold_for_stack'):  # B1261: same commit, same clash: no loop
+            q.hold_for_stack(tid)
+            return ''
+        tips[tid] = tip
         M.log(f'{tid}: it conflicted with the stack, not with {branch}; back in the queue', tid=tid)
         q.requeue(tid)
         return ''
