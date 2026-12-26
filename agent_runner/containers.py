@@ -140,7 +140,7 @@ def run_id(root: str) -> str:
 def limits(slots: int, memory_max: int | None) -> tuple[str, str]:
     """(--cpus, --memory) for one slot's share: the cores split between the slots, and its memory cap in bytes."""
     n = os.cpu_count() or 1
-    cpus = max(1.0, round(n / max(1, slots), 2))
+    cpus = max(0.1, round(n / max(1, slots), 2))  # never more than the slot's share, even with more slots than cores
     return (f'{cpus:g}', str(int(memory_max)) if memory_max else '')
 
 
@@ -194,7 +194,7 @@ def resume() -> list[str]:
         if ids and (exe := real(eng, shims='')):
             _call([exe, 'unpause', *ids])
             done += ids
-    PAUSED.clear()
+            PAUSED.pop(eng, None)  # an engine gone from PATH keeps its list for a later look
     return done
 
 
