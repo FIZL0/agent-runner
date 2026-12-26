@@ -2454,6 +2454,7 @@ main_clean = "auto"       # daily clean-up command in the main checkout; "auto" 
 proc_max_gb = "auto"      # a process of the run's resident past this is killed; "auto": a quarter of RAM; 0 = never
 min_free_mem_gb = 4       # under this much memory available: the run's biggest process is killed, no new session starts; 0 = never
 slot_clean = ""           # a project's own clean, run instead of the trim and the full git clean -ffdXq
+release_check = ""        # B1240: says a V task's release is out: exit 0 released, 75 not yet, else failed; {since} = epoch; unset = GitHub
 command_timeout = 3600    # s a retest, a hook (join, before_start, on_exit) or `done`'s gate may run: past it, failed
 hooks_timeout = 1800      # s a [hooks] command may run: past it, stopped and failed; 0 = no limit
 idle_timeout = 900        # s a merge gate or fix session may go with no output and no CPU before it is stopped as hung (0: off)
