@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: test_key_wake no longer fails under load (waits on the watcher's passes) (T222)
 - Fixed: tests/test_audit.py no longer fails under load: its landing stamps no longer race the wall clock (T220)
 - Changed: release 0.143.1 (V114)
 ## 0.143.1 (2026-12-25)
