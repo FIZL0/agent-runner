@@ -254,7 +254,7 @@ function projectsHTML(){
   const pins=byNeeds(ps).filter(projectPinned), quiet=byNeeds(ps).filter(p=>!projectPinned(p)&&projectQuiet(p)), rest=p=>!projectPinned(p)&&!projectQuiet(p);
   const groups=(pins.length?`<div class="sec">Pinned<span class="ln"></span></div>${pins.map(projectCard).join('')}`:'')+PGROUPS.map(([g,label])=>{const l=byNeeds(ps).filter(p=>rest(p)&&projectGroup(p)===g);return l.length?`<div class="sec">${label}<span class="ln"></span></div>${l.map(projectCard).join('')}`:''}).join('')+othersHTML(quiet);
   const stuck=ps.filter(p=>p.stuck).map(stuckCard).join('');
-  return `<div class="col">${homeErr()}${H.projects===null?(H.err?'':emptyCard('Loading…')):stuck+allBar(ps)+todayHTML(ps)+needs+(ps.length?groups+bootHTML(ps):exampleOffer({busy:EX.busy,err:esc(EX.err)}))}</div>`;
+  return `<div class="col">${homeErr()}${H.projects===null?(H.err?'':emptyCard('Loading…')):stuck+allBar(ps)+todayHTML(ps)+needs+(ps.length?groups+bootHTML(ps)+(typeof spareHTML==='function'?spareHTML(ps):''):exampleOffer({busy:EX.busy,err:esc(EX.err)}))}</div>`;
 }
 /* --- F728: this device's start: each project's restart policy (Docker's no / always / unless-stopped), folded */
 const BOOT=[['unless-stopped','If it was up'],['always','Always'],['no','Never']];
@@ -324,7 +324,7 @@ async function loadProjects(){
   try{const d=await (await fetch(tq(HB+'projects'))).json();
     if(d.ok){if(HOME_PAGE){S.snap.page=d.page;S.snap.restart_needed=d.restart_needed}  // F149
       H.err='';H.login=d.claude_login||'';  // F126a
-      H.usage=d.usage||null;H.pauseAll=!!d.pause_all_at;H.pauseAt=d.pause_at||90;H.pinned=d.pinned||[];H.snoozed=d.snoozed||{};H.restart=d.restart||{};H.offLimits=d.off_limits||[];  // F699, F700, F728, F854
+      H.usage=d.usage||null;H.pauseAll=!!d.pause_all_at;H.pauseAt=d.pause_at||90;H.pinned=d.pinned||[];H.snoozed=d.snoozed||{};H.restart=d.restart||{};H.offLimits=d.off_limits||[];H.spare=d.spare||null;  // F699, F700, F728, F854
       if(turn===H.turn){H.projects=d.projects||[];H.machine=d.machine||'';store.set(PCACHE,JSON.stringify({projects:H.projects,machine:H.machine}))
         for(const p of H.projects)if((p.state||'off')!=='off')delete H.begun[p.key]}
       if(HOME_PAGE)document.title=HKEY?pageTitle((projectOf(HKEY)||{}).name||HKEY):(H.machine?H.machine+' · ':'')+'Runner Home'}else H.err=d.out||'The projects could not be read.'}

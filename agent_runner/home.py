@@ -837,6 +837,10 @@ class HomeHandler(BaseHTTPRequestHandler):
             return parts[2]
         return parts[4] if len(parts) > 5 and parts[1] == 'p' and parts[3] == 't' else ''
 
+    def spare_state(self) -> dict:
+        from agent_runner import spare_all
+        return spare_all.state(keys(projects(load_registry())))
+
     def extras(self, rows: list[dict]) -> dict:
         """F699: the week's usage, the 'Pause all at 90%' switch and the pins for All projects; with the switch on and
         the week at 90%, every run up is paused once that week."""
@@ -937,7 +941,16 @@ class HomeHandler(BaseHTTPRequestHandler):
                                    'page': PAGE_PRINT, 'restart_needed': self.server.restart_needed(),  # F149
                                    'claude_login': self.server.claude_login(),  # F126a
                                    'off_limits': off_limits.device_names(),  # F854
+                                   'spare': self.spare_state(),  # F843
                                    **self.extras(rows)})  # F699
+        if method == 'POST' and path == '/spare-limit':  # F843: Use spare limit for every project on this machine
+            from agent_runner import spare_all
+            try:
+                req = json.loads(self.body() or b'{}')
+                spare_all.set_device(str(req.get('choice') or ''))
+            except (ValueError, AttributeError, OSError) as e:
+                return self.send(400, {'ok': False, 'out': f'not saved: {e}'})
+            return self.send(200, {'ok': True, 'spare': self.spare_state()})
         if method == 'POST' and path == '/off-limits':  # F854: mark a device off limits on this machine
             try:
                 req = json.loads(self.body() or b'{}')
