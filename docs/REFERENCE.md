@@ -2418,6 +2418,7 @@ auto_release = false      # queue a release by itself: { every = 10 } once 10 ta
                           # { idle = true } when the run goes idle with landed work (`plan add V`); both may be set; idle never while a release is open
 slot_memory = true        # false (after a person OKed the audit's move of memories into lessons): Claude Code's memories off for slot, fix and repair sessions
 slot_memory_share = 0.5   # a slot session's memory cap, as a share of RAM (Linux, a systemd user scope); past it that slot is killed alone, resumes, and blocks after 2 kills; 0 = no cap
+pressure_limit = 40       # no new task or gate starts while io or memory pressure (some avg60, %) on the machine is past this and other work is live; 0 = off
 auto_audit = false        # { every = 50 } queues an audit once 50 tasks landed since the last one and the run is idle; true = every 50 (see Auto audit)
 audit_tokens = 1000000    # an audit's token cap, counted as task_tokens: past it the audit lands what it found; 0 = none
 audit_lenses = []         # what an audit also looks for: "assumptions", "bad calls", "clashes", "slop"; [] = the usual audit

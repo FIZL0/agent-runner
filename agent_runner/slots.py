@@ -590,9 +590,8 @@ def slot_env(n: int | None) -> list[str]:
         env.append(f'AGENT_RUNNER_CONFIG={C.file}')
     env += [f'{k}={os.environ[k]}' for k in C.run['pass_env'] if k in os.environ]
     env += shared_env() if n is None else [e.format(n=n, slots=SLOTS) for e in C.run['slot_env']]
-    from agent_runner import machine_budget  # F859: build jobs from the cores over all runs' live slots and gates
-    env += [f'{k}={v}' for k, v in machine_budget.jobs_env(str(C.root), 1, {**os.environ, **env_vars(env)},
-                                                            SLOTS_DIR / f's{n}' if n is not None else None).items()]
+    from agent_runner import machine_budget as mb  # F859: build jobs from the cores over all runs' live slots and gates
+    env += [f'{k}={v}' for k, v in mb.jobs_env(str(C.root), 1, {**os.environ, **env_vars(env)}, SLOTS_DIR / f's{n}' if n is not None else None).items()]
     env += [f'{k}={v}' for k, v in no_push.env({**os.environ, **env_vars(env)}).items()] if C.no_push else []  # F400
     return env + ([f'{PRESENCE_ENV}={quiet_file("slots")}'] if n is not None and remote_slots_on()
                   else [])  # F564: a slot never pushes; [run] silent is for control sessions
@@ -1422,7 +1421,6 @@ def session_tmp() -> Path:
 def claude_json() -> Path:
     cfg_dir = os.environ.get('CLAUDE_CONFIG_DIR')
     return Path(cfg_dir) / '.claude.json' if cfg_dir else Path.home() / '.claude.json'
-
 
 
 # --- per-task budgets (F103: [run] task_tokens / task_usd) ------------------------------------------------------
