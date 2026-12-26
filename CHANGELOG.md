@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: T219 noted that Runner decides' journal line awaits its first live use (T219)
 - Changed: release 0.143.1 (V114)
 ## 0.143.1 (2026-12-25)
 
