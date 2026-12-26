@@ -12,6 +12,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: a test that pushes for a Needs you item and for a run that died reach a stand-in push service, encrypted (T176)
 - Fixed: after a forced stop and a start, the run page showed 'Not up' and a lost connection for a while, even after a refresh; it now shows the new run as up within seconds (B1241)
 - Changed: checked on the iOS simulator that chat bars hide while scrolling (B1130) (T178)
+- Fixed: Work page said Stalled while merge-queue gates ran, and called every repair-waiting task Being repaired (B1224)
 ## 0.142.2 (2026-12-25)
 
 - Changed: merge health note for slow merges (R115)
@@ -28,6 +29,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: tests/test_lazy_hints.py expects New chat's [N] key hint (F841 moved it off c) (B1226)
 - Fixed: merge-queue tests no longer share task ids across tests, and wait on conditions instead of sleeps (T206)
 - Fixed: ending ended sessions' leftover processes no longer ends a process of a session that just started, which failed the gate now and then (B1225)
+- Fixed: the run no longer says Stalled while merge-queue gates or a repair run, and only the task in the repair session says 'Being repaired' (B1224)
 ## 0.142.0 (2026-12-25)
 
 - Changed: merge health note for slow merges (R114)

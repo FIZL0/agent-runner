@@ -385,6 +385,12 @@ def idle_for(key: str, idle: bool, now: float) -> float:
     return now - since
 
 
+def _mq_busy(st: dict) -> int:
+    """B1224: merge-queue gates and a repair session running count as merging work."""
+    from agent_runner import ui_model_mqueue
+    return ui_model_mqueue.queue_busy(st)
+
+
 def run_say(state: str, slots: int, working: int, merging: int, held: str, ready: int,
             idle: float = STALL_AFTER) -> tuple[str, str]:
     """F787: the state pill's words and tone from what the run really does: at its usage cap, stalled (slots free,
@@ -611,7 +617,7 @@ def snapshot(up: bool | None = None, now: float | None = None, log_n: int | None
     prs = pr_rows.rows(titles=titles)  # F420
     queue = pr_rows.mark(queue, prs, bool(up))
     busy = [r for r in sessions if r.get('state') in ('running', 'merging')]
-    n_work, n_merge = sum(r['state'] == 'running' for r in busy), sum(r['state'] == 'merging' for r in busy)
+    n_work, n_merge = sum(r['state'] == 'running' for r in busy), sum(r['state'] == 'merging' for r in busy) + _mq_busy(st if up else {})  # B1224
     n_ready = sum(q.get('state') in ('ready', 'critical') for q in queue)
     gap = idle_for(str(S.C.notes('STATE')), bool(up and not n_work and not n_merge and n_ready and slots), now)
     run['say'], run['tone'] = run_say(run['state'], slots, n_work, n_merge, _usage_held(st) if up else '',
