@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Needs you cards put Later (a clock) and Runner decides (hands a DECIDE or concept choice back to the agent, who goes with its recommended option) as icons in the card's corner; a DECIDE's options show their +/- lines (F840b)
 - Changed: the chat page script is split into three files by area, no behaviour change (C111)
 ## 0.142.3 (2026-12-25)
 
