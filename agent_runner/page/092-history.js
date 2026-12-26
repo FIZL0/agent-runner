@@ -233,7 +233,7 @@ function pastScrolled(){
   HX.y=y;pastDraw();if(HX.late.length)pastIdle();
   if(y>=pastEnd()-1){if(pastUp())pastLive();return}
   if(!pastUp()){HX.st='up';pastClass()}
-  if(px){const b=feedBars(px,FD);FD.run=b.run;if(b.slim!==FD.slim)feedSlim(b.slim)}
+  if(px){const b=feedBars(px,FD,true);FD.run=b.run;if(b.slim!==FD.slim)feedSlim(b.slim)}
   pastJumpDraw();questionOn.scroll();
   if(y<el.clientHeight*3)pastOlder();
 }
