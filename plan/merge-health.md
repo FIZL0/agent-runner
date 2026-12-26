@@ -158,3 +158,5 @@ Update (R143): lumen (ryha) 4 repairs, 2 evictions in a day. Same counts and cau
 Update (R144): partyboard (ryha) 7 repairs, 2 evictions in a day. Same counts and cause as R130/R136: T9 did not land because the main checkout held uncommitted edits; repairs committed nothing, the run parked it and named the reason. Person-side state, no runner cause. Nothing new filed.
 
 Update (R145): sunbird (ryha) B111 waited 11 h 17 min. Same cause as R125/R131/R137: B111 queued for merge, run down, restarts stopped by weekly usage 99 percent with the merge unrun. Already filed as B1260. Nothing new filed.
+
+Update (R146): agent-lab (omarchy-corsairai) T39 waited 3 h 51 min. agent-lab run.log 2026-12-26: T39 finished 10:08 and was queued "1 of 1"; then T37 queued "2 of 2", T38, B20, B21 queued and all landed by 10:13, but T39 was never merged, repaired or logged again; task/T39 is still unmerged. No gate failure, no stop: the queue lost it. Filed as a B task (queued task lost from the merge queue).
