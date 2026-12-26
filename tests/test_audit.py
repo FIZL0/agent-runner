@@ -40,9 +40,10 @@ def project(tmp: Path, every: str = '{ every = 3 }', toml: str = '', lines=()) -
 
 
 def land(*ids, kind=None):
-    """Landings, each batch a minute later than the last."""
+    """Landings, each batch a day later than the last (T220: a day, not a minute, so a slow run under load, whose
+    plan commits come minutes after its landings, still has every batch stamped after the commits made before it)."""
     AT[0] += 1
-    when = (dt.datetime.now() + dt.timedelta(minutes=AT[0])).isoformat(timespec='seconds')
+    when = (dt.datetime.now() + dt.timedelta(days=AT[0])).isoformat(timespec='seconds')
     with open(S.C.notes('events.jsonl'), 'a', encoding='utf-8') as f:
         for t in ids:
             f.write(json.dumps({'time': when, 'kind': kind or S.EV_LANDED, 'id': t, 'text': f'{t}: merged, ticked'}) + '\n')
@@ -126,7 +127,7 @@ def test_dropped(tmp: Path):
     f = S.C.notes('events.jsonl')  # it was queued after they landed, not before as this test's stamps have it
     evs = [json.loads(x) for x in f.read_text().splitlines()]
     for e in evs[-4:]:
-        e['time'] = (dt.datetime.now() + dt.timedelta(minutes=1, seconds=1)).isoformat(timespec='seconds')
+        e['time'] = (dt.datetime.now() + dt.timedelta(days=1, seconds=1)).isoformat(timespec='seconds')
     f.write_text(''.join(json.dumps(e) + '\n' for e in evs), encoding='utf-8')
     eq((tick(), A.landed('main')), ('', ['F1', 'F2', 'F3']), 'not queued; the next one still covers them')
     land(tid, 'F4', 'F5')
@@ -206,7 +207,7 @@ def test_scope(tmp: Path):
     eq(A.last('main'), until[:12], 'the next one starts where it read up to')
     close(repo, tid)
     land('F4')
-    # the events' stamps are minutes ahead of the commit: the first three count as later here
+    # the events' stamps are days ahead of the commit: the first three count as later here
     eq(A.landed('main')[-1], 'F4', 'a task landed since')
     said = A.prompt('R2', 'main', repo)
     has(said, r'Not reached` is in scope too', 'what the last one did not reach is in it')
