@@ -126,6 +126,7 @@ class QueueRun:
         self.log(f'{tid}: {name} failed in the gate and passed alone; a flake, the task keeps its place')
         if self.repair:  # the run's queue (not a bare test queue) also hands it to the flake list
             GP._file_flake(name, tid)
+            FM.queue_fixes(self.repo / '.runner' / 'flakes.jsonl', *FM.plan_hooks(self.repo), log=self.log)  # F853
 
     def _on_main(self, tid: str) -> bool:
         """B1199: a commit of `tid`'s own is on the branch (a ticked box alone is not enough)."""
