@@ -14,7 +14,7 @@ import os
 import time
 from pathlib import Path
 
-PRESSURE = Path('/proc/pressure')
+PRESSURE = Path(os.environ.get('AGENT_RUNNER_PRESSURE_DIR') or '/proc/pressure')  # B1253: tests point it elsewhere
 DEFAULT_LIMIT = 40.0  # percent of the last minute some task stalled; a healthy busy machine stays under it
 STALE = 600  # s: a note older than this, or whose run is gone, counts for nothing
 SAID: list[str] = ['']

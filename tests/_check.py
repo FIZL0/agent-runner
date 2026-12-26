@@ -57,6 +57,7 @@ _mem = TMP_ROOT / 'meminfo'  # B184: no suite waits for the real machine's memor
 _mem.mkdir()
 (_mem / 'meminfo').write_text('MemTotal: 33554432 kB\nMemAvailable: 16777216 kB\n')
 os.environ['AGENT_RUNNER_MEMINFO_DIR'] = str(_mem)
+os.environ['AGENT_RUNNER_PRESSURE_DIR'] = str(_mem)  # B1253: nor for its disk or memory pressure (no io file here: none)
 if not shutil.which('claude'):  # B764c: a machine without Claude Code (CI): the default [run] agent must be there
     _bin = TMP_ROOT / 'claude-bin'
     _bin.mkdir()
