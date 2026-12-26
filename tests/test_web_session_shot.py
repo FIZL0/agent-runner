@@ -6,6 +6,7 @@ in headless Chromium, at 390 and 1280, and measures where its end stands against
 """
 from __future__ import annotations
 
+import os
 import shutil
 import sys
 import tempfile
@@ -24,7 +25,9 @@ def test_script() -> None:
 
 
 def test_shots() -> None:
-    tmp = Path(tempfile.mkdtemp(prefix='t218-'))
+    # SESSION_SHOT_DIR=<folder> keeps the pictures there to look at; else they go with a temporary folder
+    keep = os.environ.get('SESSION_SHOT_DIR')
+    tmp = Path(keep) if keep else Path(tempfile.mkdtemp(prefix='t218-'))
     try:
         for width in (390, 1280):
             got = SS.shoot(width, SS.claude_end(), tmp / f'end-{width}.png')
@@ -37,10 +40,12 @@ def test_shots() -> None:
             check(done, f'at {width} the session\'s end line is drawn', got.get('rows'))
             check(got.get('chipsTop') is not None, f'at {width} the dock has its chips row', got)
             if done and got.get('chipsTop') is not None:
+                # the end line, not the agent CLI's prompt and footer under it: the page puts those under the dock on purpose
                 check(done[-1][2] <= got['chipsTop'] + 1, f'at {width} the end line stands above the chips (B1244)', (done, got['chipsTop']))
             check(got.get('shot') and Path(got['shot']).stat().st_size > 1000, f'at {width} a screenshot was taken')
     finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+        if not keep:
+            shutil.rmtree(tmp, ignore_errors=True)
 
 
 if __name__ == '__main__':
