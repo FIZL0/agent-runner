@@ -14,6 +14,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: tests/test_lazy_hints.py expects New chat's [N] key hint (F841 moved it off c) (B1226)
 - Fixed: merge-queue tests no longer share task ids across tests, and wait on conditions instead of sleeps (T206)
 - Fixed: ending ended sessions' leftover processes no longer ends a process of a session that just started, which failed the gate now and then (B1225)
+- Fixed: the run no longer says Stalled while merge-queue gates or a repair run, and only the task in the repair session says 'Being repaired' (B1224)
 ## 0.142.0 (2026-12-25)
 
 - Changed: merge health note for slow merges (R114)
