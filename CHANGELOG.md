@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: done --blocked refuses a phone, Windows or run-behaviour CONFIRM until the simulator, Chromium, Wine or a scratch run was tried; phone checks no longer queue needs: iphone15 (F855)
 - Changed: the chat page script is split into three files by area, no behaviour change (C111)
 ## 0.142.3 (2026-12-25)
 
