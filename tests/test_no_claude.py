@@ -74,7 +74,7 @@ def repo_at(root: Path, models: str = ROLES + KINDS, run: str = '') -> Path:
     (root / 'plan' / 'TODO.md').write_text('# TODO\n\n- [ ] **F1** write a.txt | files: a.txt\n', encoding='utf-8')
     (root / 'plan' / 'DONE.md').write_text('# DONE\n', encoding='utf-8')
     (root / 'a.txt').write_text('start\n', encoding='utf-8')
-    (root / 'runner.toml').write_text(f'[run]\ntest = "true"\nmin_free_gb = 0\n{run}\n[models]\n{models}', encoding='utf-8')
+    (root / 'runner.toml').write_text(f'[run]\ntest = "true"\nmin_free_gb = 0\npressure_limit = 0\n{run}\n[models]\n{models}', encoding='utf-8')
     git(root, 'add', '-A')
     git(root, 'commit', '-qm', 'start')
     return root
