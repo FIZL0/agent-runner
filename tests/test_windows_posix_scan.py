@@ -25,6 +25,7 @@ BASELINE = {
     'merge_health_runs.py': 1,  # B1115: a shell line for the remote host over ssh, not this machine's
     'dbus_wire.py': 1,  # B1183: D-Bus session bus auth (Linux-only tray), never run on Windows
     'sudo_steps.py': 1,  # B1205: F797's askpass shell text ('</dev/null'), run by sh for sudo, never on Windows
+    'outcome_limits.py': 1,  # B1247: T211's version check, a shell line run on the remote host over ssh
     'spare.py': 1,  # F823a: fcntl import behind an ImportError fallback (no lock on Windows)
 }
 
