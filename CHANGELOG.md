@@ -5,6 +5,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Changed: merge health note for sunbird (R125)
+- Changed: Settings: Use spare limit's description names Now (any idle time) (F842)
 - Fixed: containers and detached children a slot starts obey its limits and Pause (via B1248a, B1248b) (B1248)
 - Fixed: a container command's own --memory/--cpus no longer hides the slot's limits, and Go on unpauses containers paused before a run restart (F861)
 - Fixed: a test suite could edit the real plan through the merge health check; B874 now blames only the suite that committed (B1259)
@@ -94,6 +95,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: checked the chat message box placeholder on the iOS simulator (B1219 check) (T202)
 - Changed: checked live that the run page keeps its connection across a run restart (B1231) (T209)
 - Changed: checked live that repeat flakes file one fix task via real plan add (no code change) (T215)
+- Changed: Settings: Use spare limit description names the Now choice (F842)
 - Changed: the chat page script is split into three files by area, no behaviour change (C111)
 - Fixed: a due restart no longer deadlocks merges: critical fixes merge at once, held merges go in after restart_wait (B1229)
 - Fixed: the automatic file-split task no longer runs alone and holds every other task (B1243)
