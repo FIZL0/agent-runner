@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note for agent-runner repairs (R150)
 - Changed: merge health note for flaky runs (R149)
 - Changed: merge health note for slow gates (R148)
 - Changed: merge health note for partyboard repairs (R144)
