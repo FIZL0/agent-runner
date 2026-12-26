@@ -5,6 +5,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Changed: merge queue helpers live in merge_run_util.py (C112)
+- Changed: checked the Needs-you review sweep runs cleanly after T193 (T208)
 - Added: saved 'Try these by hand' lists are re-sorted once by F846's rule; checks an agent can do become queued tasks (F851)
 - Fixed: a fix landing while the runner checks a red main no longer files a needless critical fix task (B1255)
 - Fixed: pause also holds a slot's children that left its process group (setsid, background builds) by freezing the slot scope's cgroup (B1248b)
@@ -33,6 +34,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: checked on the iOS simulator that tapping the empty slim chat box and typing shows only the words (T202's skipped check) (T221)
 - Changed: T219 noted that Runner decides' journal line awaits its first live use (T219)
 - Added: runs hold new tasks and gates while the machine's io or memory pressure is past [run] pressure_limit, and builds share the cores over all runs (CARGO_BUILD_JOBS, MAKEFLAGS) (F859)
+- Changed: checked that the Needs-you review sweep runs without the missing run-script error (T193) (T208)
 - Changed: release 0.143.1 (V114)
 ## 0.143.1 (2026-12-25)
 
