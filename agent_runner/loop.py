@@ -1297,6 +1297,9 @@ class Run:
     def fill(self, n: int) -> None:
         """Start the next task in the free slot, unless one of the holds below stops it."""
         procs, running, slots, r = self.procs, self.running, self.slots, self.r
+        from agent_runner import machine_budget as MB  # F859: the machine's io and memory pressure, over all runs
+        live = len(procs) + sum(t.is_alive() for t in self.merging)
+        MB.note(str(C.root), live)  # before any hold below, so other runs see this run's count fresh
         if stopping():  # said once, with how many are left, by stop_note at the top of the tick
             return
         if PAUSED[0] or agent_held():  # B764c: never another agent instead
@@ -1325,6 +1328,8 @@ class Run:
             return
         if low_disk([m for m in range(1, slots + 1) if m not in procs and m not in self.waiting
                      and m not in self.foreign]) or shared_tools.low_memory():
+            return
+        if MB.hold(str(C.root), live, float(C.run.get('pressure_limit', MB.DEFAULT_LIMIT) or 0), say=log):
             return
         if r['before_start'] and before_start_fails():
             if 'before_start' not in self.stall_said:

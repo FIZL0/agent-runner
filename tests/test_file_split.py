@@ -184,7 +184,8 @@ def test_fill(tmp: Path):
     run.procs, run.running = {1: mock.Mock()}, {1: {t[0]: t for t in sched_m.tasks('main')}['T1']}
     F.LOOKED[0] = 0.0
     with mock.patch.object(loop, 'capped', lambda *_: None), mock.patch.object(loop, 'api_down', lambda *_: False), \
-            mock.patch.object(loop, 'low_disk', lambda *_: False):
+            mock.patch.object(loop, 'low_disk', lambda *_: False), \
+            mock.patch('agent_runner.machine_budget.hold', lambda *_a, **_k: False):  # F859: not the host's pressure
         run.fill(2)
         splits = [t for t in sched_m.open_tasks('main') if t.startswith('C')]
         eq(splits, ['C1'], 'queued from fill')

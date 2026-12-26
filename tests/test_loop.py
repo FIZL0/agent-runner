@@ -53,6 +53,9 @@ def stubs(st: ExitStack, said: list, **over) -> dict:
             if hasattr(mod, k):
                 mp = st.enter_context(mock.patch.object(mod, k, m))
         got[k] = m
+    from agent_runner import machine_budget as MB  # F859: the real machine's pressure and runs are not this test's
+    st.enter_context(mock.patch.object(MB, 'hold', lambda *a, **k: False))
+    st.enter_context(mock.patch.object(MB, 'note', lambda *a, **k: None))
     st.enter_context(mock.patch.object(loop, 'backend', lambda: argparse.Namespace(report_exit=False)))
     return got
 

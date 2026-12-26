@@ -55,6 +55,7 @@ import shutil
 import stat
 import sys
 import tempfile
+import time
 from functools import partial
 from pathlib import Path
 
@@ -84,6 +85,15 @@ def gate(cwd: Path, key: str = 'test', full: bool = False, env: dict | None = No
     cmd = cmd if cmd is not None else cfg(cwd).run[key]
     if not cmd:
         return 0, ''
+    from agent_runner import machine_budget as MB  # F859: wait (10 min at most) while the machine is under pressure
+    limit, until = float(cfg(cwd).run.get('pressure_limit', MB.DEFAULT_LIMIT) or 0), time.time() + 600
+    said = False
+    while time.time() < until and (why := MB.pressed(limit)) and sum(MB.live_counts().values()) > 1:
+        said or print(f'machine busy: {why}: the gate waits for it to ease (10 min at most)', flush=True)
+        said = True
+        time.sleep(15)
+    env = {**os.environ, **(env or {})}
+    env.update(MB.jobs_env(str(cwd), 1, env, Path(cwd)))
     rc, out = shell(cmd, cwd, env, cfg(cwd).run['command_timeout'])
     if rc is None:
         return 124, f'`{cmd}` ran past [run] command_timeout ({cfg(cwd).run["command_timeout"]}s): counted as failing'
