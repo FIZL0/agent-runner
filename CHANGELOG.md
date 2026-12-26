@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a test runs B1229's live check, red main and a restart due at once, on a real run and merge queue (T214)
 - Added: Runner Home overview has a Use spare limit switch for every project, saved for the device, showing projects with their own setting (F843)
 - Changed: release 0.145.0 (V120)
 ## 0.145.0 (2026-12-28)
