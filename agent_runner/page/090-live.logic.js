@@ -211,7 +211,7 @@ function projectMore(p){
 }
 /* F150: the last snapshot as it is kept for the next time the project opens: what it shows, not what tells one run or
    one version from another, and no token */
-function snapKept(s){const{home,boot,at,page,restart_needed,version,...keep}=s||{};return keep}
+function snapKept(s){const{home,boot,at,page,restart_needed,version,up,run,...keep}=s||{};return keep}  // B1241: nor whether it was up: a refresh after a restart drew the old 'Not up'
 /* F149: the popup for an answer of the run (or Home): {kind: 'refresh', key}, the page it serves is not this one;
    {kind: 'restart', key}, newer code waits for a person to restart the run; else null. later: the keys put off. A
    refresh the page may take by itself (selfReload, F207). */

@@ -28,8 +28,9 @@ from agent_runner.web_urls import BOOT, TICK
 class Snapshots:
     """The snapshot, made at most once per TICK however many pages watch it."""
 
-    def __init__(self, make):
+    def __init__(self, make, glance=None):
         self.make, self.lock, self.at, self.last = make, threading.Lock(), 0.0, ''
+        self.glance = glance  # B1241: what a stream says first while no snapshot is built yet (run_glance)
         self.gen, self.state_at = 0, None  # B850b: bumped when the cache is dropped; STATE's last stamp
 
     def fresh(self) -> None:
@@ -229,6 +230,17 @@ def with_chat_order(snap):
 
 def run_snapshot() -> dict:
     return with_extras(U.snapshot(terminal_base='.'))
+
+
+def run_glance() -> dict:
+    """B1241: whether the run is up and its state pill, read at once: what a fresh events stream says first, while the
+    first full snapshot is built (many seconds when merges load the machine), so the page does not keep 'Not up'."""
+    from agent_runner.ui_model_queue import _state
+    from agent_runner.ui_model_snapshot import run_state
+    up = S.run_up()
+    state = run_state(up, _state(up))
+    return {'up': up, 'run': {'state': state, 'say': state, 'tone': {'Running': 'ok', 'Paused': 'warn', 'Caps forced': 'warn',
+                                                                      'Stopping': 'bad'}.get(state, '')}}
 
 
 
