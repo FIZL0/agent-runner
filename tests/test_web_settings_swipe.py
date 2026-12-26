@@ -35,6 +35,25 @@ WHY = """(x,y)=>{const e=document.elementFromPoint(x,y);return JSON.stringify({e
   drawerOn:drawerOn(),side:sideways(e),closest:!!(e&&e.closest('input,textarea,select,video,[contenteditable],iframe,dialog,.obpop,.cview,.mic.hold'))})}"""
 
 
+# T235: still means no scroll glide running, no finite animation (the drawer's spring) and the scroll box not moving
+STILL = """(()=>{const b=document.querySelector('#body');const busy=(typeof MO!=='undefined'&&MO.scroll&&MO.scroll.size>0)
+  ||document.getAnimations().some(a=>a.playState==='running'&&a.effect&&a.effect.getTiming().iterations!==Infinity);
+  return JSON.stringify([busy,b?b.scrollTop:0,S.drawer?1:0])})()"""
+
+
+def settle(tab: SH.Tab, limit: float = 30) -> None:
+    """T235: wait until the page is still (seen the same and not busy on three polls running), not a fixed time:
+    under load a glide or a spring outlasts any sleep, and the next swipe or measure then lands mid-move."""
+    end, last, same = time.monotonic() + limit, None, 0
+    while time.monotonic() < end:
+        now = tab.eval(STILL)
+        same = same + 1 if now == last and not json.loads(now)[0] else 0
+        if same >= 3:
+            return
+        last = now
+        time.sleep(0.05)
+
+
 def test_phone(tmp: Path) -> None:
     exe = SH.browser()
     if not exe:
@@ -66,23 +85,23 @@ def test_phone(tmp: Path) -> None:
         while time.monotonic() < end and not tab.eval('!!window.B1212READY'):
             time.sleep(0.2)
         check(tab.eval('!!window.B1212READY'), 'the page draws the Settings page')
-        time.sleep(0.5)
+        settle(tab)
         check(tab.eval("S.view==='settings'"), 'Settings is the page shown')
         for y in (300, 500, 700):
             why = tab.eval(f'({WHY})(20,{y})')
             swipe(tab, 15, y, 220)
             check(tab.eval('!!S.drawer'), f'a swipe right from the left edge at y={y} on Settings opens the sidebar', why)
             tab.eval('S.drawer=false;render(true);1')
-            time.sleep(0.8)
+            settle(tab)
             why = tab.eval(f'({WHY})(120,{y})')
             swipe(tab, 100, y, 220)
             check(tab.eval('!!S.drawer'), f'a mid-screen swipe right at y={y} on Settings opens the sidebar', why)
             tab.eval('S.drawer=false;render(true);1')
-            time.sleep(0.8)
+            settle(tab)
         chips = tab.eval("[...document.querySelectorAll('#body .workjump [data-workjump]')].map(c=>c.dataset.workjump).join()").split(',')
         for k in chips[1:]:
             tab.eval(f"document.querySelector('#body .workjump [data-workjump=\"{k}\"]').click();1")
-            time.sleep(1.2)
+            settle(tab)
             for y in (300, 600):
                 while y < 800 and tab.eval(f"[...document.querySelectorAll('#body input[type=range]')].some(f=>{{const r=f.getBoundingClientRect();return r.height&&r.top<{y}+40&&r.bottom>{y}-40}})"):
                     y += 30  # a slider keeps its own drag
@@ -90,23 +109,23 @@ def test_phone(tmp: Path) -> None:
                 swipe(tab, 25, y, 220)
                 check(tab.eval('!!S.drawer'), f'on the {k} section a swipe right from the left edge at y={y} opens the sidebar', why)
                 tab.eval('S.drawer=false;render(true);1')
-                time.sleep(0.8)
+                settle(tab)
         # the cause: a touch that starts on a text box was never a swipe, and Settings is mostly boxes
         tab.eval("document.querySelector('#body .workjump [data-workjump=access]').click();1")
-        time.sleep(1.2)
+        settle(tab)
         box = json.loads(tab.eval("""(()=>{const f=[...document.querySelectorAll('#body input.setlimit:not([type=range]),#body input.fld')]
           .find(f=>{const r=f.getBoundingClientRect();return r.width>40});
           if(!f)return 'null';f.scrollIntoView({block:'center'});const r=f.getBoundingClientRect();return JSON.stringify([r.left+10,r.top+r.height/2])})()"""))
         check(box, 'Settings shows a text box to swipe on')
         if box:
-            time.sleep(0.5)
+            settle(tab)
             box = json.loads(tab.eval("""(()=>{const f=[...document.querySelectorAll('#body input.setlimit:not([type=range]),#body input.fld')]
               .find(f=>{const r=f.getBoundingClientRect();return r.top>120&&r.bottom<800&&r.width>40});const r=f.getBoundingClientRect();return JSON.stringify([r.left+10,r.top+r.height/2])})()"""))
             tab.eval('document.activeElement&&document.activeElement.blur();1')
             swipe(tab, int(box[0]), int(box[1]), 200)
             check(tab.eval('!!S.drawer'), 'a swipe right that starts on a text box not in use opens the sidebar', box)
             tab.eval('S.drawer=false;render(true);1')
-            time.sleep(0.8)
+            settle(tab)
     finally:
         if tab:
             tab.close()
