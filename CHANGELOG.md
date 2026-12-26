@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a test suite could edit the real plan through the merge health check; B874 now blames only the suite that committed (B1259)
 - Changed: release 0.144.0 (V118)
 ## 0.144.0 (2026-12-27)
 
