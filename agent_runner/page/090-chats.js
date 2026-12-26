@@ -91,7 +91,15 @@ function feedSkin(){
   if(l)l.show(FD.drawn?null:FD.old);
   if(FD.frame)FD.frame.className=FD.drawn||FD.old&&l?'':'blank';
   const stand=$('feedstand');stand.hidden=!FD.shown||FD.drawn||!!(FD.old&&l);if(!stand.hidden){setHTML(stand,standHTML(FD.n));queueMicrotask(feedPlace)}  // B1021: on the dock this draw makes, before it is painted
-  $('feedline').hidden=!wait;feedSay(wait);
+  $('feedline').hidden=!wait;feedSay(wait);feedQueued();
+}
+/* B1211: the messages queued in the session while it works, over it just above the dock (feedQueuedHTML) */
+function feedQueued(){
+  const f=$('feed');if(!f)return;let el=$('feedqueued');
+  if(!el){el=document.createElement('div');el.id='feedqueued';el.className='feedqueued';f.appendChild(el)}
+  const n=FD.n, h=FD.shown&&n?feedQueuedHTML(((S.sent||{})[n]||{}).pending,(S.ob||[]).filter(x=>x.name==='chat_to'&&obTo(x)===n&&x.state!=='failed').map(x=>x.args.text),sessWorks(n)):'';
+  el.hidden=!h;setHTML(el,h);
+  if(h){const d=document.querySelector('.dockwrap');el.style.bottom=`calc(${d?d.offsetHeight:0}px + var(--s2))`}
 }
 function feedSay(wait){
   const el=$('feedsay'), left=FD.muted?0:FD.since+FEED_SAY-Date.now(), on=wait&&left<=0;clearTimeout(FD.sayT);

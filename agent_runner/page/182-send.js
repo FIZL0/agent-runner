@@ -28,7 +28,7 @@ async function send(by){
   // F137: out of the box at once, a pending message until chat_to answers (obDone), red with Retry if it fails
   // F190a: never with force: while it works, the session queues the message; F190c: a second press forces, after a delay
   sendHold(key,SEND_HOLD);
-  if(FD.shown){feedRest();sendFly()}  // the session draws it itself
+  if(FD.shown){feedRest();sendFly()}  // the session draws it itself; while it works, feedQueued shows it queued (B1211)
   questionOn.send(to,msg,(msg,more)=>outbox('chat_to',{text:msg,to,...(FD.n===to&&FD.foot&&FD.foot.text?{unsent:true}:{})},{text,key,say:`To ${threadTitle(to)}: ${text||paths.length+' attachment(s)'}`,...more}));  // F192a2
 }
 /* F137: a new chat opens at once as a stand-in ('@cid') that takes messages; new_control starts it without
