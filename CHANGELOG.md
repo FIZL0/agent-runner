@@ -12,6 +12,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: a merge whose after: field has words behind the id no longer waits for ever; status says which task it waits for (B1257)
 - Fixed: the merge queue's repair test no longer fails when tasks queue in another order on a busy machine (T233)
 - Fixed: B1244 checked a session's last line stands above the dock's chips (session shot at 390 and 1280) (B1244)
+- Fixed: the machine build budget removes notes of runs that have ended (T228)
 - Changed: merge queue helpers live in merge_run_util.py (C112)
 - Changed: checked the Needs-you review sweep runs cleanly after T193 (T208)
 - Changed: verified test_shot.py holds under parallel gate load (T229)
@@ -29,6 +30,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Fixed: tests no longer write machine-budget notes into the real ~/.cache (B1252)
 - Added: test harness that shoots a scripted agent session on the run page through ttyd in headless Chromium at 390 and 1280 (tests/_session_shot.py) (T218)
+- Fixed: the machine build budget folder no longer keeps a note for every run ever started (T228)
 - Fixed: tests/test_shot.py no longer fails under load (element wait split from page-load wait) (T225)
 - Fixed: tests/test_page_only.py no longer picks a port from the ephemeral range that other processes can take (T226)
 - Fixed: tests/test_stop_now.py no longer races a fixed sleep for session transcripts or short reap deadlines under load (T227)
