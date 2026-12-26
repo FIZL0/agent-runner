@@ -8,6 +8,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: a fix landing while the runner checks a red main no longer files a needless critical fix task (B1255)
 - Fixed: pause also holds a slot's children that left its process group (setsid, background builds) by freezing the slot scope's cgroup (B1248b)
 - Added: agent-runner unpause (same as pause --off); pause help says it freezes running agents (F858a)
+- Fixed: a task whose failure is main's own is held, not parked, when another task lands at the same time (T223)
 - Fixed: tests/test_runner.py passes again (slots.py size cap, pressure_limit documented) (B1254)
 - Fixed: tests/test_login_again.py no longer races the login hold's leaving browser or the fake ttyd's client list (T230)
 - Changed: release 0.143.3 (V117)
@@ -23,6 +24,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Fixed: test_key_wake no longer fails under load (waits on the watcher's passes) (T222)
 - Fixed: test_audit's idle audit check no longer fails under load (a background thread held the merge lock) (B1250)
+- Fixed: a merge held for main's own failure could be parked when another task landed at the same moment (T223)
 - Fixed: tests/test_audit.py no longer fails under load: its landing stamps no longer race the wall clock (T220)
 - Fixed: tests/test_off_limits.py failed in the runner's gate when node is a mise shim (B1249)
 - Changed: checked on the iOS simulator that tapping the empty slim chat box and typing shows only the words (T202's skipped check) (T221)

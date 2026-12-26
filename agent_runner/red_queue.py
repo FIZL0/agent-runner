@@ -79,6 +79,14 @@ def open_tasks() -> list[tuple[str, str]]:
 
 
 def file_fix(names: list[str], branch: str, out: str, tid: str) -> str:
+    """`_file_fix` holding LANDING (T223): it commits in the main checkout, and a merge landing there at the same
+    time (another queued task) left the plan looking mid-edit or held git's index lock, so the fix was not filed
+    and the entry was parked instead of held."""
+    with S.LANDING:
+        return _file_fix(names, branch, out, tid)
+
+
+def _file_fix(names: list[str], branch: str, out: str, tid: str) -> str:
     """The open critical task that fixes these failing tests on the shared branch: an open one that names one of
     them (or, with no names, `red_main`'s), else a new one filed and committed on the shared branch's plan."""
     if not names:
