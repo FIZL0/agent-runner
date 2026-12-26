@@ -73,6 +73,30 @@ def restart_holds(due_since: float | None, queue_empty: bool, now: float | None 
     return (time.time() if now is None else now) - due_since >= restart_wait()
 
 
+def test_runs_cap(cpus: int | None = None, load: float | None = None, setting=None) -> int:
+    """F852: how many merge-queue test runs may run at once: `[run] test_runs` when set (> 0), else a quarter of
+    the cores, fewer while the load average leaves less room (a quarter of the idle cores), at least 1."""
+    import os
+    if setting is None:
+        try:
+            from agent_runner.state import C
+            setting = C.run.get('test_runs', 0)
+        except Exception:  # noqa: BLE001 - no config loaded
+            setting = 0
+    try:
+        if int(setting) > 0:
+            return int(setting)
+    except (TypeError, ValueError):
+        pass
+    cpus = cpus or os.cpu_count() or 4
+    if load is None:
+        try:
+            load = os.getloadavg()[0]
+        except OSError:
+            load = 0.0
+    return max(1, min(cpus // 4, int(max(0.0, cpus - load) // 4)))
+
+
 def _git(d, *a) -> subprocess.CompletedProcess:
     return subprocess.run(['git', *a], cwd=str(d), capture_output=True, text=True)
 
@@ -90,7 +114,8 @@ class QueueRun:
                  ref: Callable[[str], str] | None = None, limits: Callable[[], bool] | None = None,
                  upstream: Callable[[], str] | None = None,
                  take_up: Callable[[str, Path, str], None] | None = None,
-                 land_up: Callable[[str, str], str | None] | None = None):
+                 land_up: Callable[[str, str], str | None] | None = None,
+                 test_runs: Callable[[], int] | None = None):
         self.repo, self.branch, self.log = Path(repo), branch, log
         # B1180: the remote's commits the shared branch lacks are taken in under the entry being built
         self.upstream = upstream  # fetches and gives the remote branch's sha ('' when none)
@@ -113,6 +138,10 @@ class QueueRun:
         self.results: dict[str, str | None] = {}  # entry -> None (landed) or why it is out for good
         self.lock = threading.RLock()
         self.ref = ref or (lambda t: f'task/{t}')
+        self.test_runs = test_runs  # F852: test runs at once (None: only the pool's size and memory)
+        if test_runs:
+            more = can_start or GP.memory_ok
+            can_start = lambda: len(self.pool.running()) < max(1, self.test_runs()) and more()  # noqa: E731
         kw = {'can_start': can_start} if can_start else {}
         from agent_runner import flake_marker as FM  # B1227: failed test files rerun alone before a repair
         self.pool = GP.GatePool(root or self.repo.parent / 'gates', self._cmd, size=size, repo=self.repo,
@@ -314,6 +343,9 @@ class QueueRun:
                 for x in ent:
                     if x['state'] == MQ.TESTING:
                         x['since'], x['paused'] = None, True
+            for x in ent:  # F852: started by the queue, held back by the cap on test runs at once
+                if x['state'] == MQ.TESTING and x['id'] in self.waiting and x['id'] not in self.pool.running():
+                    x['wait'] = True
             fixing = getattr(self, 'repairing', '')  # B1224
             ent += [{'id': t, 'state': 'repair', 'since': None, **({'repairing': True} if t == fixing else {})}
                     for t in self.queue.evicted]
@@ -454,7 +486,7 @@ def queue_for(branch: str) -> QueueRun:
                  land=lambda t: queue_land(t, branch), urgent=lambda t: M.critical(t, branch),
                  log=lambda s: M.log(s), ref=M.fixed, repair=lambda t, why: queue_repair(q, t, branch),
                  upstream=lambda: queue_upstream(branch), take_up=lambda t, d, up: queue_take_up(t, branch, d, up),
-                 land_up=lambda t, sha: queue_land_up(t, branch, sha))
+                 land_up=lambda t, sha: queue_land_up(t, branch, sha), test_runs=test_runs_cap)
     return q
 
 
@@ -606,3 +638,22 @@ def after_ids(tid: str) -> tuple:
     except Exception:  # noqa: BLE001 - no plan here (a test): no holds
         pass
     return ()
+
+
+def stale_repairs() -> set[str]:
+    """B1239: the entries out of a queue for a repair with no repair session running for them: waiting for the
+    repair worktree, for a fix task to land, or left by a repair thread that ended. Nothing of theirs runs, so a
+    restart loses nothing: the restarted run finds them finished and not merged, and merges them again."""
+    out = set()
+    for q in list(_RUNS.values()):
+        with q.lock:
+            fixing = getattr(q, 'repairing', '')
+            out |= {t for t in q.queue.evicted if t != fixing}
+    return out
+
+
+def restart_holders(merging) -> list:
+    """B1239: the merge threads of `merging` a due restart waits for: alive, and not merely waiting on a stale
+    repair (`stale_repairs`). Those used to hold the restart for ever, and with it every merge held for it."""
+    stale = stale_repairs()
+    return [t for t in merging if t.is_alive() and t.name.removeprefix('merge:') not in stale]
