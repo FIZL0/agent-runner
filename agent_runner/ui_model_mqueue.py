@@ -23,14 +23,21 @@ def merge_queue_rows(st: dict, titles: dict | None = None, now: float | None = N
             words = 'Gate running' + (f' {mins} min' if mins is not None else '')
         elif state == 'passed':
             words = 'Passed, landing' if i == 0 else 'Passed, waits for the one ahead'
-        elif state == 'repair':
-            words = 'Being repaired'
+        elif state == 'repair':  # B1224: repair sessions run one at a time; the rest wait for one
+            words = 'Being repaired' if e.get('repairing') else 'Waits for a repair'
         else:
             words = 'Waiting for a gate'
         rows.append({'id': tid, 'title': titles.get(tid, '') or str(e.get('title') or ''), 'state': state,
                      'words': words, 'place': i + 1, 'minutes': mins})
     return {'rows': rows, 'gates': int(mq.get('gates') or 0),
             'running': sum(1 for r in rows if r['state'] == 'testing')}
+
+
+def queue_busy(st: dict) -> int:
+    """B1224: how much of the merge queue runs now (gates running, a repair session): the run is not Stalled
+    while any does, even with no task slot busy."""
+    entries = ((st or {}).get('merge_queue') or {}).get('entries') or []
+    return sum(1 for e in entries if e.get('state') == 'testing' or e.get('repairing'))
 
 
 def merge_queue_lines(st: dict, titles: dict | None = None, now: float | None = None) -> list[str]:
