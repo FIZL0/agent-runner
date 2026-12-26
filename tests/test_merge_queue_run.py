@@ -148,8 +148,9 @@ def t_run_repair_requeues():
     from agent_runner import merge as M
 
     def fake_repair(tid, branch, cwd, riders=(), base=''):
-        git(cwd, 'rm', '-q', 'BROKEN')
-        git(cwd, 'commit', '-q', '-m', f'{tid}: repair')
+        # T233: under load A1 can queue behind A2 and fail on A2's stack; its repair then has no BROKEN to remove
+        git(cwd, 'rm', '-q', '--ignore-unmatch', 'BROKEN')
+        git(cwd, 'commit', '-q', '--allow-empty', '-m', f'{tid}: repair')
         return None
 
     real, M.repair_merge = M.repair_merge, fake_repair
@@ -165,7 +166,10 @@ def t_run_repair_requeues():
     check('BROKEN' not in files, 'what landed of A2 is its repair')
     check('A2: repaired; back in the queue, at the back' in said, 'the repaired one went back in the queue', said[-600:])
     landed = [l.split(': ')[0].split()[-1] for l in said.splitlines() if l.endswith('landed on main')]
-    eq(landed[-1:], ['A2'], 'and landed last')
+    repaired = {t for t in ('A1', 'A2') if f'{t}: repaired; back in the queue' in said}  # T233: A1 too, under load
+    check(bool(landed) and landed[-1] in repaired and 'A2' in landed and 'A3' in landed
+          and landed.index('A3') < landed.index('A2'), 'and landed last',
+          landed)
 
 
 def t_repair_says_mains_own_holds():
