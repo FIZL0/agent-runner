@@ -637,3 +637,22 @@ def after_ids(tid: str) -> tuple:
     except Exception:  # noqa: BLE001 - no plan here (a test): no holds
         pass
     return ()
+
+
+def stale_repairs() -> set[str]:
+    """B1239: the entries out of a queue for a repair with no repair session running for them: waiting for the
+    repair worktree, for a fix task to land, or left by a repair thread that ended. Nothing of theirs runs, so a
+    restart loses nothing: the restarted run finds them finished and not merged, and merges them again."""
+    out = set()
+    for q in list(_RUNS.values()):
+        with q.lock:
+            fixing = getattr(q, 'repairing', '')
+            out |= {t for t in q.queue.evicted if t != fixing}
+    return out
+
+
+def restart_holders(merging) -> list:
+    """B1239: the merge threads of `merging` a due restart waits for: alive, and not merely waiting on a stale
+    repair (`stale_repairs`). Those used to hold the restart for ever, and with it every merge held for it."""
+    stale = stale_repairs()
+    return [t for t in merging if t.is_alive() and t.name.removeprefix('merge:') not in stale]

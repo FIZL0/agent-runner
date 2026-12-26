@@ -26,7 +26,9 @@ def upgrade_tick(run) -> None:
         run.restart_since = None
     if not run.restart_due:
         start_held(run)
-    if not run.merging and not stopping() and not exit_hook.busy() and not hooks.busy():  # B801: a restart forgets which slot it holds
+    from agent_runner import merge_run  # B1239: a merge waiting on a repair nobody runs does not hold the restart
+    merging = merge_run.restart_holders(run.merging) if run.restart_due else run.merging
+    if not merging and not stopping() and not exit_hook.busy() and not hooks.busy():  # B801: a restart forgets which slot it holds
         restart_if_upgraded()
 
 
