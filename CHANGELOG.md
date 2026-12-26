@@ -9,6 +9,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: T241 checked B1257's after-id fix on sunbird's real B111 line (T241)
 - Changed: merge health note for the day's repairs (R120)
 - Changed: B1224 checked on the live run page with a real running merge queue (T212)
+- Added: done tries the work merged with the latest main before the merge queue and sends a failure back to the session (F856)
+- Changed: checked a live merge-queue repair lands (run log evidence) (T169)
 - Changed: release 0.144.0 (V118)
 ## 0.144.0 (2026-12-27)
 - Changed: release 0.144.1 (V119)

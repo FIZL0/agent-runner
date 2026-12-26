@@ -331,6 +331,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f'gate passed on {a.id} after its failed gates: marked done, not blocked')
     if a.blocked or not a.no_test:  # a pass, or a block: the next session on it starts its count afresh
         fails(cwd, a.id, reset=True)
+    if not a.blocked and not a.no_test and not docs:  # F856: fail now, with context, not in the merge queue
+        from agent_runner import done_premerge
+        if done_premerge.run(cwd, a.id):
+            return 1
 
     if not a.blocked:
         lesson_ask(a.id, c)
