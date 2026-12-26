@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: checked live that a restarted run merges again a task left waiting on a repair (T232)
 - Changed: release 0.144.0 (V118)
 ## 0.144.0 (2026-12-27)
 
