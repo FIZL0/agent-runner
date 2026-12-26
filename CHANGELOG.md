@@ -13,6 +13,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: the iFizBox iOS simulator as a shared tool (simulator) in runner.toml (T213)
 - Fixed: a chat whose session was stopped before it answered stays a chat view, its message shown as not sent with Send again, instead of the whole terminal (B1233)
 - Fixed: a message sent while a chat works shows as a queued bubble above the box until the session takes it, on every provider (B1211)
+- Fixed: merge-queue gate worktrees are held to [run] slot_max_gb, cleaned when the disk is low, and gates above gates_max are cleaned (B1245)
 - Fixed: a session the model API refused for its content (an image over 8000 px) is started fresh, not resumed into the same refusal (B1215)
 - Changed: T210 checked the B1241 restart fix by its test; live restart watch left to the person (T210)
 - Changed: a version item on Needs you checks agent-runner's version on every known host over ssh (T211)

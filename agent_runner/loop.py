@@ -377,6 +377,8 @@ def low_disk(free_slots) -> bool:
                 MERGE.release()
         if (d := SLOTS_DIR / 'merge2').is_dir() and not AHEAD_BUSY.locked() and not AHEADS:
             trim(d, 'merge-ahead worktree', why)
+        from agent_runner import gate_pool  # B1245: the idle merge-queue gate worktrees too
+        gate_pool.clean_gates(SLOTS_DIR / 'gates', why, trim)
         with FIX_DIRS_LOCK:
             idle = [d for d in SLOTS_DIR.glob('fix*') if re.fullmatch(r'fix\d+', d.name) and int(d.name[3:]) not in FIX_DIRS]
             FIX_DIRS.update(int(d.name[3:]) for d in idle)  # held while cleaned, so no fix starts in one
