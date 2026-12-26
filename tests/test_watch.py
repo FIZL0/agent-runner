@@ -299,6 +299,19 @@ def test_windows_restart_hands_over() -> None:
         eq(left, [], 'a new run that cannot start: this one goes on')
 
 
+def test_linux_restart_keeps_page() -> None:
+    """B1231: a restart on changed code (exec, not Windows) hands the run page to the page-only process first, so the
+    page and its chats stay connected while the new code starts, instead of losing them until the new run serves."""
+    from agent_runner import teardown
+    order = []
+    with mock.patch.object(WU.plat, 'WINDOWS', False), mock.patch.object(WU, 'log', lambda *a: None), \
+            mock.patch.object(teardown, 'close_page', lambda keep, *a: order.append(('page', keep))), \
+            mock.patch.object(WU.os, 'execv', lambda *a: order.append(('exec',))), \
+            mock.patch.object(WU, 'stopping', lambda: False), mock.patch.dict(WU.os.environ, {}):
+        WU.restart_run()
+    eq(order, [('page', True), ('exec',)], 'the page is handed over before the exec')
+
+
 def test_stalled_busy_tool():
     """B1096: a tool that keeps burning CPU for 70 min (mocked clock) is not stalled; an idle one is."""
     with tempfile.TemporaryDirectory() as d:
@@ -386,5 +399,5 @@ def test_stalled_real_io_tool():
 
 
 if __name__ == '__main__':
-    sys.exit(report([test_stalled_real_io_tool, test_stalled_busy_tool, test_stalled_output_growth, test_by_file, test_breaking, test_claude_login, test_upgrade_at_start, test_windows_restart_hands_over,
+    sys.exit(report([test_stalled_real_io_tool, test_stalled_busy_tool, test_stalled_output_growth, test_by_file, test_breaking, test_claude_login, test_upgrade_at_start, test_windows_restart_hands_over, test_linux_restart_keeps_page,
                      test_windows_exe_upgrade, test_windows_tool_dir_upgrade, test_update_notice_once]))

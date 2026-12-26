@@ -541,6 +541,10 @@ def restart_run() -> None:
                                                   'stop': stopping(), 'forced': FORCED[0], **({'kept': KEPT} if KEPT else {})})
     if plat.WINDOWS:
         return hand_over_run()
+    # B1231: the page-only process serves the page (and its chats) until the new code takes it over at its start
+    from agent_runner.teardown import close_page
+    close_page(True)
+    sys.stdout.flush()
     os.execv(sys.executable, sys.orig_argv)  # run.lock's fd closes on exec; the new process takes it again
 
 
