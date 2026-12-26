@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the automatic file-split task no longer runs alone and holds every other task (B1243)
 ## 0.142.3 (2026-12-25)
 
 - Fixed: the run page's pill says Starting… in the short gap between workers, and Stalled only after a minute (B1238)
