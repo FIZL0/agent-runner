@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: release 0.143.2 (V116)
 ## 0.143.2 (2026-12-26)
 
 - Fixed: test_key_wake no longer fails under load (waits on the watcher's passes) (T222)
