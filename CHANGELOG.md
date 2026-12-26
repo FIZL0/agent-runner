@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a message sent while a chat works shows as a queued bubble above the box until the session takes it, on every provider (B1211)
 - Fixed: a session the model API refused for its content (an image over 8000 px) is started fresh, not resumed into the same refusal (B1215)
 - Changed: T210 checked the B1241 restart fix by its test; live restart watch left to the person (T210)
 - Changed: a version item on Needs you checks agent-runner's version on every known host over ssh (T211)
