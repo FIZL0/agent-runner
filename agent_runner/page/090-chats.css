@@ -53,3 +53,6 @@
 .top button.title{display:flex;align-items:center;justify-content:center;gap:var(--s1)} .top button.title .tt{min-width:0;overflow:hidden;text-overflow:ellipsis} .top button.title svg{width:14px;height:14px;transform:rotate(90deg);color:var(--muted)}
 @container (min-width:760px){.top button.title{justify-content:flex-start}}
 .swc .grow{min-width:0;display:grid} .swc[aria-current] .ell:first-child{font-weight:500}
+/* B1211: the queued messages, over the session just above the dock */
+.feedqueued{position:absolute;left:var(--s3);right:var(--s3);bottom:calc(var(--feeddock,0px) + var(--s2));display:grid;gap:var(--s2);pointer-events:none}
+.feedqueued .btn{pointer-events:auto}

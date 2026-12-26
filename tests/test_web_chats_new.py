@@ -352,7 +352,7 @@ const slice = (a, b) => page.slice(page.indexOf(a), page.indexOf(b, page.indexOf
 const ROWS = 46, TOP = 40, RULE = '─'.repeat(40);
 let lines = [], moves = [], up = false;
 const term = {rows: ROWS, modes: {mouseTrackingMode: 'any'}, buffer: {active: {baseY: 0, viewportY: 0, getLine: y => ({translateToString: () => lines[y] || '', getCell: () => null})}}};
-const feedTerm = () => term, feedTop = () => 0, feedKeep = () => {}, liveLoad = () => {}, render = () => {}, pastSee = () => {}, feedSlim = () => {}, pastUp = () => up, feedWhole = on => { FD.whole = on };
+const feedTerm = () => term, feedOf = () => [], feedTop = () => 0, feedKeep = () => {}, liveLoad = () => {}, render = () => {}, pastSee = () => {}, feedSlim = () => {}, pastUp = () => up, feedWhole = on => { FD.whole = on };
 const KEPT = new Map(), FEED_KEEP = 2000, FOOT_WAIT = 400, TEXT_WAIT = 1200, setTimeout = f => 1, clearTimeout = () => {};
 const FD = {n: 'c1', shown: true, drawn: true, foot: undefined, whole: false, wait: 0, off: 0, jump: false, top: false, gap: 0, short: 0, still: '', run: 0, slim: false, keptAt: Infinity, fresh: true};
 const feedPlace = () => { FD.at = feedSpot({main: 800, bar: 60, dock: 180, row: 56, high: 900, pad: 12, cell: 20, foot: FD.foot, short: FD.short, whole: FD.whole, off: FD.off, top: FD.top}) };
