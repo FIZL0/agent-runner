@@ -6,6 +6,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## 0.142.2 (2026-12-25)
 
+- Added: done --blocked and plan ask refuse questions with code words, long headlines or padded options; ready items and by-hand checks show two buttons (F840a)
 - Fixed: a question a control session stores with plan ask reaches Needs you whatever its DECIDE wording; plan ask --replace rewords it (B1220)
 ## 0.142.1 (2026-12-25)
 
