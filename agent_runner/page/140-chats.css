@@ -2,9 +2,9 @@
 @media (pointer:coarse){.keysl{display:none} .btn,.chip,.icon{min-height:var(--tap)} .icon{min-width:var(--tap)}}
 .limitline{padding:12px 16px;border:1px solid var(--line2);border-radius:var(--r-xl);color:var(--faint);font:15px/1.4 var(--sans);text-align:center}
 /* B1219: over a session, the dock and the panels in it (the message box, its chips and keys, the Tasks and question cards)
-   are never solid: its lines show through them, blurred so their own words stay readable */
+   are see-through only between the panels; the panels themselves are solid so their words read (B1236) */
 .main.sess .dockwrap .dock:not(#_){background-color:transparent}
-.main.sess #dock :is(.box,.tcard,.qcard,.schips .chip,.keys .tool){background-color:color-mix(in srgb,var(--surface) 72%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.main.sess #dock :is(.box,.tcard,.qcard,.schips .chip,.keys .tool){background-color:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}
 .main.sess .slimground{background:transparent}
 /* B1219: the slim box's copy of the placeholder never stays over the box once it is typed in or focused (no fade) */
 .main.sess:not(.slim):has(#dock [data-in]:is(:focus,:not(:placeholder-shown))) .slimbox{visibility:hidden;transition:none}
