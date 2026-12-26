@@ -10,6 +10,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: release 0.143.3 (V117)
 ## 0.143.3 (2026-12-26)
 
+- Added: test harness that shoots a scripted agent session on the run page through ttyd in headless Chromium at 390 and 1280 (tests/_session_shot.py) (T218)
 - Fixed: tests/test_shot.py no longer fails under load (element wait split from page-load wait) (T225)
 - Fixed: tests/test_page_only.py no longer picks a port from the ephemeral range that other processes can take (T226)
 - Fixed: tests/test_stop_now.py no longer races a fixed sleep for session transcripts or short reap deadlines under load (T227)
