@@ -1705,5 +1705,31 @@ def test_self_reload_f207(tmp: Path) -> None:
     eq(out['end'], [3], 'once per print: no loop')
 
 
+def test_stuck_pill_b1228():
+    print('B1228: a jump pill that Ctrl+End does not clear never keeps the chat from scrolling up')
+    if not shutil.which('node'):
+        print('  (no node: skipped)')
+        return
+    hist = (Path(__file__).resolve().parent.parent / 'agent_runner/page/092-history.js').read_text(encoding='utf-8')
+    m = re.search(r'const PAST_PILL=.*?\nfunction pastPillGo\(\)\{.*?\n\}\n', hist, re.S)
+    check(bool(m), 'the parts are found')
+    fake = r"""
+let now=1000;Date.now=()=>now;
+const FEED_TO_END='\x1b[1;5F';
+const HX={n:'a',st:'',none:false};const FD={n:'a',foot:{jump:true}};
+const sent=[];const feedScreen=()=>({t:{input:s=>sent.push(s)}});
+const takes=[];for(let i=0;i<40;i++){takes.push(pastPill(-30));now+=200}
+const once=sent.length;FD.foot={jump:false};pastPill(-30);FD.foot={jump:true};const again=pastPill(-30);
+console.log(JSON.stringify({first:takes[0],late:takes.slice(-5),sent:once,again}));
+"""
+    r = subprocess.run(['node', '-e', m.group(0) + fake], capture_output=True, text=True, timeout=60)
+    eq(r.returncode, 0, r.stderr)
+    out = json.loads(r.stdout or '{}')
+    eq(out.get('first'), True, 'the first step up goes to the end (Ctrl+End)')
+    eq(out.get('late'), [False] * 5, 'the pill stays after Ctrl+End: later steps up scroll the chat')
+    eq(out.get('sent'), 1, 'Ctrl+End is sent once, not again and again')
+    eq(out.get('again'), True, 'a new pill, once the old one went, takes a step again')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_feed_pane_concept), in_tmp(test_control_rows), in_tmp(test_news_f149), in_tmp(test_scroll_f83), in_tmp(test_keyboard_b160), in_tmp(test_keyboard_feed_b214), in_tmp(test_reload_b177), in_tmp(test_older_run_b164), in_tmp(test_session_feed_f114), in_tmp(test_switcher_f206), in_tmp(test_session_proxy_f114), in_tmp(test_session_controls_f170), in_tmp(test_bars_over_text_b192), in_tmp(test_phone_screen_b194), in_tmp(test_frame_typing_b190), in_tmp(test_frame_copy_b845), in_tmp(test_session_run_side_f170), in_tmp(test_send_waits_f205), in_tmp(test_banner_f402c), in_tmp(test_copilot_jump_b863), in_tmp(test_task_links_f482), in_tmp(test_self_reload_f207)]))
+    raise SystemExit(report([in_tmp(test_feed_pane_concept), in_tmp(test_control_rows), in_tmp(test_news_f149), in_tmp(test_scroll_f83), in_tmp(test_keyboard_b160), in_tmp(test_keyboard_feed_b214), in_tmp(test_reload_b177), in_tmp(test_older_run_b164), in_tmp(test_session_feed_f114), in_tmp(test_switcher_f206), in_tmp(test_session_proxy_f114), in_tmp(test_session_controls_f170), in_tmp(test_bars_over_text_b192), in_tmp(test_phone_screen_b194), in_tmp(test_frame_typing_b190), in_tmp(test_frame_copy_b845), in_tmp(test_session_run_side_f170), in_tmp(test_send_waits_f205), in_tmp(test_banner_f402c), in_tmp(test_copilot_jump_b863), in_tmp(test_task_links_f482), in_tmp(test_self_reload_f207), test_stuck_pill_b1228]))
