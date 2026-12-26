@@ -19,6 +19,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Fixed: test_key_wake no longer fails under load (waits on the watcher's passes) (T222)
 - Fixed: test_audit's idle audit check no longer fails under load (a background thread held the merge lock) (B1250)
+- Fixed: a merge held for main's own failure could be parked when another task landed at the same moment (T223)
 - Fixed: tests/test_audit.py no longer fails under load: its landing stamps no longer race the wall clock (T220)
 - Fixed: tests/test_off_limits.py failed in the runner's gate when node is a mise shim (B1249)
 - Changed: checked on the iOS simulator that tapping the empty slim chat box and typing shows only the words (T202's skipped check) (T221)
