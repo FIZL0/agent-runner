@@ -1065,6 +1065,9 @@ class Run:
                 pause_hold.share(False)
                 log('run alone over: its session ended; everything carries on')
                 return None
+            from agent_runner import containers
+            if containers.pause_run():  # B1248a: the run's containers are held too
+                log('paused: the run\'s containers are paused')
             if pause_hold.freeze(self.procs):
                 log('paused: everything held; the agents are stopped where they are (p again: go on)')
             if said := pause_hold.stale(time.time()):  # F715: a pause left on for long is said once
@@ -1073,6 +1076,8 @@ class Run:
             return None
         if pause_hold.thaw(self.procs):
             log('go on: the agents carry on where they were')
+        from agent_runner import containers
+        containers.resume()  # B1248a: only the containers the pause paused
         if not forced():
             self.top()
         if forced():  # B827: with no session left too: merges are ended as well
@@ -1158,6 +1163,8 @@ class Run:
             end_orphans()
             if backend().report_exit and (said := last_words(sid)):
                 log(f'slot {n}: {task[0]} {r["backend"]}: {said[:500]}')
+            from agent_runner import containers
+            containers.stop_run(n)  # B1248a: the slot's containers end with it
             exit_hook.start(n)  # B801: the slot is held until it has ended
             end = take_end(n, C)  # F102: the agent's `run finish` or `run ask`
             if end.get('how') == 'finish':

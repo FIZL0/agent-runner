@@ -41,6 +41,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: a task whose failure is main's own is held, not parked, when another task lands at the same time (T223)
 - Added: test harness that shoots a scripted session in the run page at 390 and 1280 and checks the end line stands above the dock's chips (T218)
 - Fixed: tests/test_runner.py no longer fails when several gates run it at once (T224)
+- Fixed: docker and podman containers a slot starts get the slot's CPU and memory limits and a label; Pause holds them and a slot's end stops them (B1248a)
 - Fixed: tests/test_runner.py passes again (slots.py size cap, pressure_limit documented) (B1254)
 - Fixed: tests/test_login_again.py no longer races the login hold's leaving browser or the fake ttyd's client list (T230)
 - Changed: release 0.143.3 (V117)
