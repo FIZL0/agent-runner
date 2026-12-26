@@ -8,6 +8,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## 0.146.0 (2026-12-28)
 
 - Changed: merge health note for sunbird B111 wait (cause already filed as B1260) (R131)
+- Fixed: a run whose merge never ends still auto-upgrades once merges ran past [run] restart_wait (B1262)
 - Changed: merge health note for lumen repairs (R129)
 - Fixed: T244 checked B1240 against comeover: no false Fix the release task (T244)
 - Changed: checked the look of Runner Home's Use spare limit card at phone and desk widths (no code change) (T242)
