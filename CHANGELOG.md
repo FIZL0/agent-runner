@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: release 0.147.0 (V122)
 ## 0.147.0 (2026-12-28)
 
 - Changed: merge health note for Clay repairs (R142)
