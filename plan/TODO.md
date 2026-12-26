@@ -61,6 +61,5 @@ What it shows: one recognizer, no retry, no cancel, no lost touch; it started at
 - [ ] **T214** (follow-up, low) Run the check B1229 (Deadlock: a fix to main's broken tests waits for a restart that never comes.: main's gate went red at 14:45) skipped: live run with red main and a code change at once. Check: live run with red main and a code change at once | files: agent_runner/loop_upgrade.py, agent_runner/loop.py, tests/test_loop_upgrade.py | after: B1229
 - [ ] **T228** (follow-up, low) Run the check F859 (One build budget for the whole machine, across every run on it) skipped: a real many-run machine under load. Check: a real many-run machine under load | files: agent_runner/machine_budget.py, tests/test_machine_budget.py | after: F859
 - [ ] **T229** (follow-up, low) Run the check T225 (make the test tests/test_shot.py robust: it failed under load in T216's merge gate and passed alone) skipped: reproduce the failure under the full parallel gate. Check: reproduce the failure under the full parallel gate | after: T225
-- [ ] **B1252** (follow-up, low) Loop tests write machine-budget notes into the real ~/.cache folder, so a real run counts a running test as another run; point tests at a temp folder (e.g. XDG_CACHE_HOME in tests/_check.py) | files: tests/_check.py
 
 ### Parked

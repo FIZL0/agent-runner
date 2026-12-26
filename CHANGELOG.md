@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: tests no longer write machine-budget notes into the real ~/.cache (B1252)
 - Fixed: tests/test_shot.py no longer fails under load (element wait split from page-load wait) (T225)
 - Fixed: tests/test_page_only.py no longer picks a port from the ephemeral range that other processes can take (T226)
 - Fixed: a finished or stopped merge gate ends every process its tests started, setsid children too (B1251)
