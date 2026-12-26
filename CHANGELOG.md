@@ -9,6 +9,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: a test runs the Windows tray's real ctypes code through a fake windll: left click opens the mini run page, right click the Linux menu (T168)
 - Added: a test that pushes for a Needs you item and for a run that died reach a stand-in push service, encrypted (T176)
 - Fixed: after a forced stop and a start, the run page showed 'Not up' and a lost connection for a while, even after a refresh; it now shows the new run as up within seconds (B1241)
+- Changed: checked on the iOS simulator that chat bars hide while scrolling (B1130) (T178)
 ## 0.142.2 (2026-12-25)
 
 - Changed: merge health note for slow merges (R115)
