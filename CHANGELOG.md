@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a merge-queue test that an after: id followed by a note in brackets does not hold a finished task (B1260)
 - Added: a test runs B1229's live check, red main and a restart due at once, on a real run and merge queue (T214)
 - Added: Runner Home overview has a Use spare limit switch for every project, saved for the device, showing projects with their own setting (F843)
 - Changed: release 0.145.0 (V120)
