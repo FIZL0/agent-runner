@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: checked live that repeat flakes file one fix task via real plan add (no code change) (T215)
 - Changed: the chat page script is split into three files by area, no behaviour change (C111)
 - Fixed: a due restart no longer deadlocks merges: critical fixes merge at once, held merges go in after restart_wait (B1229)
 - Fixed: the automatic file-split task no longer runs alone and holds every other task (B1243)
