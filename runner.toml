@@ -33,6 +33,12 @@ check = 's="$HOME/repos/iFizBox/tools/ui-15.sh"; [ -x "$s" ] || { echo "no iFizB
 label = "iPhone 15 Pro"
 description = "iFizBox's test phone, on this desktop's USB; drive it only through ~/repos/iFizBox/tools/ui-15.sh (lock it first, unlock it after)."
 
+# iFizBox's iOS simulator, the same way: its tools/ui-sim.sh state exits 0 free, 75 busy, 69 missing.
+[run.tools.simulator]
+check = 's="$HOME/repos/iFizBox/tools/ui-sim.sh"; [ -x "$s" ] || { echo "no iFizBox tools/ui-sim.sh in ~/repos on this machine"; exit 69; }; "$s" state'
+label = "iOS simulator"
+description = "iFizBox's iOS simulator on this desktop; drive it only through ~/repos/iFizBox/tools/ui-sim.sh (lock it first, unlock it after)."
+
 [run.join]
 "CHANGELOG.md" = "python3 tools/changelog_join.py {ours} {base} {theirs} {out}"
 
