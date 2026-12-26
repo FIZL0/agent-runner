@@ -134,3 +134,27 @@ def version_passed(text: str, installed: str | None) -> bool:
         return tuple(int(x) for x in installed.split('.')[:3]) >= tuple(int(x) for x in want.split('.'))
     except ValueError:
         return False
+
+
+# --- T211: a version item checks every known host's installed version over ssh, not just this machine's ---
+
+HOST_VERSION_SH = 'agent-runner --version 2>/dev/null || ~/.local/bin/agent-runner --version 2>/dev/null'
+
+
+def host_versions(hosts, run=None) -> dict:
+    """T211: {host: installed version or None (unreachable, not installed)}, read over ssh on each host."""
+    if run is None:
+        from agent_runner.hosts import ssh_run as run
+    out = {}
+    for h in hosts:
+        try:
+            m = re.search(r'(\d+\.\d+(?:\.\d+)?)', run(h, HOST_VERSION_SH) or '')
+            out[h] = m[1] if m else None
+        except Exception:  # noqa: BLE001 - an unreachable host is reported, never raised
+            out[h] = None
+    return out
+
+
+def hosts_behind(text: str, versions: dict) -> list[str]:
+    """T211: the hosts whose version did not reach the item's version (or could not be read)."""
+    return sorted(h for h, v in versions.items() if not version_passed(text, v))
