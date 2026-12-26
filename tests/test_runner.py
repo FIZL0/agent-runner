@@ -4901,6 +4901,7 @@ def test_usage_cap_falls_back_f142(repo: Path):
         started.clear(), alarms.clear(), said.clear()
         run = loop.Run(mock.Mock(force=force), 1, False, 'main', 'opus', 30, 20, 0)
         with mock.patch.object(m_state.C, 'fallback', chain, create=True), \
+                mock.patch.object(loop, 'FORCED', [force]), \
                 mock.patch.object(slots, 'task_model', lambda *a: own or 'opus'):
             run.fill(1), run.fill(1)
             eq(FB.start_model('opus'), 'opus', 'the cap is no mark in capped.json: an uncapped start keeps its model')
