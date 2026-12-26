@@ -178,5 +178,3 @@ Update (R153): iFizBox (omarchy-desktop) 8 repairs, 5 evictions in a day. The iF
 Update (R154): lumen (omarchy-desktop) 4 repairs, 2 evictions in a day. Same counts and cause as R129/R135/R143: project-side test drift, one flake, one-commit repairs, no repair-less conflict loop (R127 pattern), no runner cause. No new log output read here. Nothing new filed.
 
 Update (R155): partyboard (omarchy-desktop) 7 repairs, 2 evictions in a day. The partyboard run.log is not on this machine (no checkout), so no new output to read. Counts match R130/R136/R144: small, one-commit or no-commit repairs, no repair-less conflict loop (R127 pattern), no runner cause found. Nothing new filed.
-
-Update (R156): sunbird (omarchy-desktop) B111 waited 14 h 42 min after a run restart. Same cause as R125/R131/R137/R145: B111 queued for merge while the run was down, restarts held by weekly usage limit with the merge unrun. Already filed as B1260. Nothing new filed.
