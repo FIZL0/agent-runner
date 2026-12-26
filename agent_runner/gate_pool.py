@@ -14,6 +14,7 @@ import re
 import signal
 import subprocess
 import threading
+import weakref
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
@@ -140,7 +141,8 @@ class GatePool:
                  repo: Path | None = None, failures: str = '', retest: Callable[[list[str]], str] | None = None,
                  prepare: Callable[[str, Path], None] | None = None,
                  file_flake: Callable[[str, str], None] | None = None,
-                 can_start: Callable[[], bool] = memory_ok, timeout: float | None = None):
+                 can_start: Callable[[], bool] = memory_ok, timeout: float | None = None,
+                 trim: Callable[[Path, str, str], bool] | None = None):
         self.root, self.gate_cmd, self.repo = Path(root), gate_cmd, repo
         self.size = size or gates_max()
         self.failures, self.retest, self.prepare = failures, retest, prepare
@@ -153,11 +155,17 @@ class GatePool:
         self.filed: set[str] = set()
         self.lock = threading.Lock()
         self.done = threading.Condition(self.lock)
+        # B1245: `trim(dir, what, why)` shrinks an idle gate worktree (slots.trim: over `[run] slot_max_gb`, or
+        # whole with a why); by default the run's own when the pool has a repo (a real run), else none.
+        self.trim = trim if trim is not None else (_slots_trim if repo else None)
+        self.extras_done = False
+        with _POOLS_LOCK:
+            _POOLS.add(self)
 
     # --- start -----------------------------------------------------------------
     def running(self) -> list[str]:
         with self.lock:
-            return [g.entry for g in self.gates if g.entry]
+            return [g.entry for g in self.gates if g.entry and g.entry != CLEANING]
 
     def start(self, entry: str) -> int | None:
         """Start `entry` on a free gate: its number, or None when every gate is busy or memory is short."""
@@ -200,7 +208,47 @@ class GatePool:
             _listed(p, False)
         return p.returncode, out or ''
 
+    def _trim(self, g: _Gate) -> None:
+        """B1245: before a gate, its worktree (claimed by this gate, so nothing runs in it) is held to the cap;
+        once per pool, the gates numbered above its size are cleaned whole (nothing ever runs in them)."""
+        if not self.trim:
+            return
+        try:
+            if (g.dir / '.git').exists():
+                self.trim(g.dir, f'gate {g.n}', '')
+            if not self.extras_done:
+                self.extras_done = True
+                for d in extra_gates(self.root, self.size):
+                    self.trim(d, f'gate {d.name[4:]} (above gates_max)', f'numbered above gates_max ({self.size})')
+        except Exception:  # noqa: BLE001 - a failed trim never fails the gate
+            pass
+
+    def clean_idle(self, why: str) -> list[int]:
+        """B1245: clean every idle gate worktree whole (the disk is low): each is claimed while cleaned, so no gate
+        starts in it; a running gate is left alone. The gate numbers cleaned."""
+        if not self.trim:
+            return []
+        with self.lock:
+            idle = [g for g in self.gates if not g.entry and (g.dir / '.git').exists()]
+            for g in idle:
+                g.entry = CLEANING
+        done = []
+        try:
+            for g in idle:
+                try:
+                    self.trim(g.dir, f'gate {g.n}', why)
+                    done.append(g.n)
+                except Exception:  # noqa: BLE001
+                    pass
+        finally:
+            with self.lock:
+                for g in idle:
+                    g.entry = None
+                self.done.notify_all()
+        return done
+
     def _run(self, g: _Gate, entry: str) -> None:
+        self._trim(g)
         try:
             if self.prepare:
                 self.prepare(entry, g.dir)
@@ -290,6 +338,47 @@ class GatePool:
             out = list(self.results.values())
             self.results.clear()
             return out
+
+
+CLEANING = '\0cleaning'  # B1245: the entry of a gate held while its worktree is cleaned
+_POOLS: 'weakref.WeakSet[GatePool]' = weakref.WeakSet()
+_POOLS_LOCK = threading.Lock()
+
+
+def _slots_trim(d: Path, what: str, why: str = '') -> bool:
+    from . import slots
+    return slots.trim(d, what, why)
+
+
+def extra_gates(root: Path, size: int) -> list[Path]:
+    """B1245: the gate worktrees under `root` numbered above `size` (left from a larger gates_max)."""
+    root = Path(root)
+    if not root.is_dir():
+        return []
+    return sorted((d for d in root.iterdir() if re.fullmatch(r'gate\d+', d.name) and int(d.name[4:]) > size
+                   and (d / '.git').exists()), key=lambda d: int(d.name[4:]))
+
+
+def clean_gates(root: Path, why: str, trim: Callable[[Path, str, str], bool] | None = None) -> list[str]:
+    """B1245: the low-disk clean of the gate worktrees under `root`: the idle gates of the live pools there, and
+    every gate no live pool can run in (above its size, or with no pool at all). A running gate is left alone."""
+    root = Path(root)
+    with _POOLS_LOCK:
+        pools = [p for p in _POOLS if p.root == root]
+    out, owned = [], set()
+    for p in pools:
+        owned |= {g.n for g in p.gates}
+        out += [f'gate{n}' for n in p.clean_idle(why)]
+    trim = trim or _slots_trim
+    if root.is_dir():
+        for d in sorted(root.iterdir()):
+            if re.fullmatch(r'gate\d+', d.name) and int(d.name[4:]) not in owned and (d / '.git').exists():
+                try:
+                    trim(d, f'gate {d.name[4:]}', why)
+                    out.append(d.name)
+                except Exception:  # noqa: BLE001
+                    pass
+    return out
 
 
 def _listed(p: subprocess.Popen, on: bool) -> None:
