@@ -34,11 +34,12 @@ def lifts_words(at: str, now: float) -> str:
 
 def held_line(st: dict, caps: dict, now: float = 0) -> str:
     """The status headline when the usage caps hold new tasks, '' when they do not (or force is on)."""
-    if st.get('forced'):
-        return ''
     hit = held_caps(st.get('usage') or {}, caps)
     if not hit:
         return ''
+    if st.get('forced'):  # B1256: say plainly the caps do not protect usage now
+        return ('caps ignored: ' + '; '.join(f'{name} usage {u:.0f}% (cap {cap:.0f}%)' for name, u, cap, _ in hit)
+                + '. New tasks still start (forced, or started with --force); `force --off` holds them')
     resets = st.get('resets') or {}
     parts = []
     for name, u, cap, key in hit:
@@ -47,6 +48,12 @@ def held_line(st: dict, caps: dict, now: float = 0) -> str:
     ids = st.get('force_ids') or []
     return ('HELD by usage caps: ' + '; '.join(parts) + '. New tasks wait; `force` starts them all, `force ID` one'
             + (f' (forced: {", ".join(ids)})' if ids else ''))
+
+
+def start_forced(flag: bool, keep: dict | None) -> bool:
+    """B1256: whether the run starts past the caps: `run --force` turns force on (so STATE, status and
+    `force --off` all see it), unless a restart carries what was set before (`force --off` stays off)."""
+    return bool(keep.get('forced', False)) if keep else bool(flag)
 
 
 def force_key(want: str) -> str:
