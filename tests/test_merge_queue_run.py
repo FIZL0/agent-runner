@@ -181,11 +181,13 @@ def t_repair_says_mains_own_holds():
 
     def fake_repair(tid, branch, cwd, riders=(), base=''):
         calls.append(tid)
-        if calls.count(tid) == 1:
+        # B1264: under load M1 or M3 can gate on a stack holding M2 and fail on its BROKEN; only M2's first repair
+        # says the failure is main's own, every other repair removes BROKEN if it is there (as in T233)
+        if tid == 'M2' and calls.count(tid) == 1:
             M.C.notes('fixer.log').write_text('=== repair\nit fails on main too.\nMAIN: check.py\n', encoding='utf-8')
             return f'the repair session committed nothing; its reason is in {M.C.notes("fixer.log")}'
-        git(cwd, 'rm', '-q', 'BROKEN')
-        git(cwd, 'commit', '-q', '-m', f'{tid}: repair')
+        git(cwd, 'rm', '-q', '--ignore-unmatch', 'BROKEN')
+        git(cwd, 'commit', '-q', '--allow-empty', '-m', f'{tid}: repair')
         return None
 
     held = []
