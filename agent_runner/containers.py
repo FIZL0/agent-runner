@@ -29,6 +29,73 @@ _GLOBAL_VAL = {'-H', '--host', '-c', '--context', '--config', '-l', '--log-level
                '--events-backend', '--network-cmd-path', '--runtime', '--tmpdir', '--identity', '--module'}
 PAUSED: dict[str, list[str]] = {}  # engine -> the container ids this run paused, so Go on unpauses only those
 TIMEOUT = 30
+STATE: str | None = None  # F861: where PAUSED is kept across a run restart (None: the run's notes folder)
+# F861: options of `run`/`create` that take no value; any other option takes the next word unless it has `=`
+_RUN_BOOL = {'-d', '--detach', '-i', '--interactive', '-t', '--tty', '--rm', '--privileged', '--init', '-P',
+             '--publish-all', '--read-only', '--no-healthcheck', '--oom-kill-disable', '--disable-content-trust',
+             '-q', '--quiet', '--help', '--replace', '--tls-verify', '--sig-proxy', '--use-api-socket',
+             '--no-hosts', '--http-proxy', '--env-host', '--rootfs', '--systemd', '--read-only-tmpfs'}
+
+
+def _opts_end(rest: list[str]) -> int:
+    """The index of the image name in a `run`/`create`'s words (len: none): options stop there."""
+    i = 0
+    while i < len(rest):
+        a = rest[i]
+        if a == '--':
+            return i + 1
+        if not a.startswith('-') or a == '-':
+            return i
+        if '=' in a or a in _RUN_BOOL or (not a.startswith('--') and len(a) > 2 and set(a[1:]) <= set('dit')):
+            i += 1
+        elif not a.startswith('--') and len(a) > 2:  # -m4g
+            i += 1
+        else:
+            i += 2
+    return len(rest)
+
+
+def state_path() -> str | None:
+    if STATE is not None:
+        return STATE or None
+    try:
+        from agent_runner.state import C
+        return str(C.notes('containers-paused.json'))
+    except Exception:  # noqa: BLE001  (no config: a test)
+        return None
+
+
+def _load() -> None:
+    """Adds the ids a run before a restart paused (kept in `state_path`) to PAUSED."""
+    p = state_path()
+    if not p:
+        return
+    try:
+        import json
+        with open(p, encoding='utf-8') as h:
+            for eng, ids in (json.load(h) or {}).items():
+                have = PAUSED.setdefault(eng, [])
+                have += [i for i in ids if isinstance(i, str) and i not in have]
+    except (OSError, ValueError, AttributeError):
+        pass
+
+
+def _save() -> None:
+    p = state_path()
+    if not p:
+        return
+    try:
+        import json
+        keep = {e: ids for e, ids in PAUSED.items() if ids}
+        if not keep:
+            if os.path.exists(p):
+                os.remove(p)
+            return
+        with open(p + '.tmp', 'w', encoding='utf-8') as h:
+            json.dump(keep, h)
+        os.replace(p + '.tmp', p)
+    except OSError:
+        pass
 
 
 def real(engine: str, path: str | None = None, shims: str | None = None) -> str | None:
@@ -76,7 +143,9 @@ def add_flags(args: list[str], cpus: str = '', memory: str = '', run: str = '', 
         end += 1
     elif args[at] not in ('run', 'create'):
         return list(args)
-    rest = args[end:]
+    words = args[end:]
+    cut = _opts_end(words)
+    rest, tail = words[:cut], words[cut:]
     extra: list[str] = []
     if cpus and _has(rest, '--cpus') is None:
         extra.append(f'--cpus={cpus}')
@@ -90,7 +159,7 @@ def add_flags(args: list[str], cpus: str = '', memory: str = '', run: str = '', 
         extra += ['--label', f'{LABEL_RUN}={run}']
     if slot:
         extra += ['--label', f'{LABEL_SLOT}={slot}']
-    return [*args[:end], *extra, *rest]
+    return [*args[:end], *extra, *rest, *tail]
 
 
 def wrap(engine: str, args: list[str]) -> int:
@@ -176,6 +245,7 @@ def _ids(exe: str, run: str, slot=None, running: bool = True) -> list[str]:
 def pause(run: str) -> list[str]:
     """Pause the run's labelled running containers; the ids newly paused."""
     done = []
+    _load()
     for eng in ENGINES:
         if not (exe := real(eng, shims='')) or not run:
             continue
@@ -184,23 +254,27 @@ def pause(run: str) -> list[str]:
             _call([exe, 'pause', *ids])
             PAUSED.setdefault(eng, []).extend(ids)
             done += ids
+    _save()
     return done
 
 
 def resume() -> list[str]:
     """Unpause only the containers `pause` paused; their ids."""
     done = []
+    _load()
     for eng, ids in list(PAUSED.items()):
         if ids and (exe := real(eng, shims='')):
             _call([exe, 'unpause', *ids])
             done += ids
             PAUSED.pop(eng, None)  # an engine gone from PATH keeps its list for a later look
+    _save()
     return done
 
 
 def stop(run: str, slot=None) -> list[str]:
     """Stop the run's labelled containers (one slot's, when given); their ids. A paused one is unpaused first."""
     done = []
+    _load()
     for eng in ENGINES:
         if not (exe := real(eng, shims='')) or not run:
             continue
@@ -211,6 +285,7 @@ def stop(run: str, slot=None) -> list[str]:
                 PAUSED[eng] = [i for i in PAUSED[eng] if i not in held]
             _call([exe, 'stop', '-t', '5', *ids])
             done += ids
+    _save()
     return done
 
 
