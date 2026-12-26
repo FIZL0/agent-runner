@@ -60,7 +60,7 @@ def buttons(tid: str, r: dict) -> list[str]:
     bug (B) task only."""
     idea = ' '.join((r.get('idea') or '').split())
     if check_only(r):  # F746
-        return [FINE, CHECK_TASK] + ([QUEUE + idea] if idea else [])
+        return [FINE, CHECK_TASK]  # F840a: a by-hand check carries two options; the next idea stays in the text
     fix = [] if r.get('result') == NOT_REPRODUCED else [FIX]  # F720: no 'Fix it' where nothing was found wrong
     still = [STILL_BROKEN] if r.get('result') == NOT_REPRODUCED else []  # F776: the person tried it: still there
     return fix + still + [CLOSE] + ([QUEUE + idea] if idea else []) + ([DROP] if is_bug(tid) else [])

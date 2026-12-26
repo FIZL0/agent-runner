@@ -22,7 +22,7 @@ from agent_runner import state as S
 
 LABEL = 'READY'
 PREFIX = 'ready-'
-ANSWERS = ('Looks good', 'Change it', 'Not now')
+ANSWERS = ('Looks good', 'Change it')  # F840a: the buttons; 'Not now' (`plan shelve`) only puts it off, so no button
 
 
 def item_id(tid: str) -> str:

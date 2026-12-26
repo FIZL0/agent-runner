@@ -58,7 +58,7 @@ def need_answers(row: dict) -> list[dict]:
     elif label == 'BLOCKED':
         names = ['Done']
     elif label == 'READY':  # F445b
-        names = ['Looks good', 'Change it', 'Not now']
+        names = ['Looks good', 'Change it']  # F840a: no padding 'Not now' button
     else:
         names = []
     return [{'label': n[:1].upper() + n[1:], 'value': n[:1].upper() + n[1:]} for n in names]
