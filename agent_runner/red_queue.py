@@ -119,7 +119,11 @@ def check(tid: str, branch: str, d, out: str) -> str:
     """The fix `tid`'s failed gate waits for, when what failed in `out` fails on `branch` alone too, else ''.
     Not when `tid` is that fix itself (its own gate failing goes to a repair as any other)."""
     from agent_runner.slots import merge_env
-    red, names = fails_on_branch(d, branch, out, merge_env())
+    for _ in range(3):  # B1255: a branch that moved while it ran (a fix landing) is checked again on its new tip
+        tip = S.git('rev-parse', branch).stdout.strip()
+        red, names = fails_on_branch(d, branch, out, merge_env())
+        if not red or S.git('rev-parse', branch).stdout.strip() == tip:
+            break
     if not red:
         return ''
     fix = file_fix(names, branch, out, tid)
