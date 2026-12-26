@@ -23,6 +23,7 @@ def idle_tried(tried: list) -> None:
 def test_stalled_says_why(tmp: Path) -> None:
     fake_run(tmp)
     idle_tried(['F1', 'R8', 'T7'])  # F1 the one ready task (B2 waits on it)
+    U.snapshot(up=True, now=NOW - 120, links={})  # B1238: the gap began two minutes ago
     snap = U.snapshot(up=True, now=NOW, links={})
     eq(snap['run']['say'], 'Stalled', 'the pill says Stalled')
     why = snap.get('stalled') or {}
@@ -30,6 +31,18 @@ def test_stalled_says_why(tmp: Path) -> None:
     check('tried once this run' in why.get('words', ''), f'the reason in words: {why!r}')
     eq(why.get('act'), 'retry_tried', 'with the control that retries them')
     check(any(c['key'] == 'retry_tried' for c in snap['controls']), 'retry_tried is a run control')
+
+
+@in_tmp
+def test_gap_starting(tmp: Path) -> None:
+    """B1238: a few seconds between workers ending and new ones starting is a handoff, not a stall."""
+    fake_run(tmp)
+    idle_tried([])
+    U.snapshot(up=True, now=NOW - 5, links={})
+    run = U.snapshot(up=True, now=NOW, links={})['run']
+    eq((run['say'], run['tone']), ('Starting…', 'ok'), 'a short gap says Starting…')
+    run = U.snapshot(up=True, now=NOW + 70, links={})['run']
+    eq((run['say'], run['tone']), ('Stalled', 'warn'), 'past the delay it says Stalled')
 
 
 @in_tmp
@@ -56,4 +69,4 @@ def test_retry_tick(tmp: Path) -> None:
 
 
 import sys
-sys.exit(report((test_stalled_says_why, test_not_stalled_by_tried, test_retry_tick)))
+sys.exit(report((test_stalled_says_why, test_gap_starting, test_not_stalled_by_tried, test_retry_tick)))

@@ -370,7 +370,23 @@ def run_state(up: bool, st: dict) -> str:
             'Caps forced' if st.get('forced') else 'Running')
 
 
-def run_say(state: str, slots: int, working: int, merging: int, held: str, ready: int) -> tuple[str, str]:
+STALL_AFTER = 60.0  # B1238: seconds of no work with tasks ready and slots free before the pill says Stalled
+_idle_since: dict[str, float] = {}  # B1238: per run (its STATE path), when that idle gap began
+
+
+def idle_for(key: str, idle: bool, now: float) -> float:
+    """B1238: how long the run has been idle (slots free, tasks ready, none working), held across snapshots."""
+    if not idle:
+        _idle_since.pop(key, None)
+        return 0.0
+    since = _idle_since.setdefault(key, now)
+    if since > now:  # a clock gone back: start the gap again
+        since = _idle_since[key] = now
+    return now - since
+
+
+def run_say(state: str, slots: int, working: int, merging: int, held: str, ready: int,
+            idle: float = STALL_AFTER) -> tuple[str, str]:
     """F787: the state pill's words and tone from what the run really does: at its usage cap, stalled (slots free,
     tasks ready, none working), or how many slots work and merge; a paused, stopping or down run keeps its word."""
     if state not in ('Running', 'Caps forced'):
@@ -379,7 +395,7 @@ def run_say(state: str, slots: int, working: int, merging: int, held: str, ready
     if held and state == 'Running':
         return f'At cap · {counts}', 'warn'
     if not working and not merging and ready and slots:
-        return 'Stalled', 'warn'
+        return ('Stalled', 'warn') if idle >= STALL_AFTER else ('Starting…', 'ok')  # B1238: a handoff first
     return counts, 'warn' if state == 'Caps forced' else 'ok'
 
 
@@ -595,9 +611,11 @@ def snapshot(up: bool | None = None, now: float | None = None, log_n: int | None
     prs = pr_rows.rows(titles=titles)  # F420
     queue = pr_rows.mark(queue, prs, bool(up))
     busy = [r for r in sessions if r.get('state') in ('running', 'merging')]
-    run['say'], run['tone'] = run_say(run['state'], slots, sum(r['state'] == 'running' for r in busy),
-                                      sum(r['state'] == 'merging' for r in busy), _usage_held(st) if up else '',
-                                      sum(q.get('state') in ('ready', 'critical') for q in queue))  # F787
+    n_work, n_merge = sum(r['state'] == 'running' for r in busy), sum(r['state'] == 'merging' for r in busy)
+    n_ready = sum(q.get('state') in ('ready', 'critical') for q in queue)
+    gap = idle_for(str(S.C.notes('STATE')), bool(up and not n_work and not n_merge and n_ready and slots), now)
+    run['say'], run['tone'] = run_say(run['state'], slots, n_work, n_merge, _usage_held(st) if up else '',
+                                      n_ready, gap)  # F787, B1238
     if not up:
         queue = wait_for_run(queue)  # F402c1
     tools = U.tool_rows(bool(up), ls, st, now)  # F168
