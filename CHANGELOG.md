@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a due restart no longer waits for merge-queue entries out for a repair that no session runs; the restarted run merges them again (B1239)
 - Changed: merge-queue test runs at once are capped by the cores and load ([run] test_runs); a held entry says Waits for a free test run (F852)
 ## 0.142.3 (2026-12-25)
 
