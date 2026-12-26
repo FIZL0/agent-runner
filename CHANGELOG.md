@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: release 0.143.3 (V117)
 ## 0.143.3 (2026-12-26)
 
 - Fixed: tests/test_shot.py no longer fails under load (element wait split from page-load wait) (T225)
