@@ -94,7 +94,7 @@ function feedGap(lines,top,work){
    down all of it before the session, so at the session's end the frame is at rest again */
 function feedShare(px,o){return px<0?o.top||o.jump&&o.slim?-Math.min(Math.max(0,o.far-o.off),-px):0:Math.min(o.off,px)}
 /* B192: the bars after a scroll of px. o: slim (they are away), run (how far it went one way). Away 8px up, back 8px down */
-function feedBars(px,o){const run=px*o.run<0?px:o.run+px;return{run,slim:run<=-8?true:run>=8?false:o.slim}}
+function feedBars(px,o,back){const run=px*o.run<0?px:o.run+px;return{run,slim:run<=-8?true:run>=8&&!(back||o.jump)?false:o.slim}}  // B1237: read back, a down scroll keeps the slim row; the end brings the dock
 /* which chips a session has: only what there is to say. o: foot, live (the run's /live), working, model (F406g: the
    provider's name and model of a chat on the harness loop, which has no modes, shells, agents or updates) */
 function sessionChips(o){
