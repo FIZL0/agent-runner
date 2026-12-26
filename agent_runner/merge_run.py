@@ -84,9 +84,22 @@ class QueueRun:
         """B1199: a commit of `tid`'s own is on the branch (a ticked box alone is not enough)."""
         try:
             from agent_runner import no_commits
-            return no_commits.landed(tid, self.branch)
+            if no_commits.landed(tid, self.branch):
+                return True
         except Exception:  # noqa: BLE001 - unknown counts as not there: the entry waits
+            pass
+        return self._never_coming(tid)
+
+    def _never_coming(self, tid: str) -> bool:
+        """B1263: an after: task with no task branch and no place in this queue (ticked with no commits of its own,
+        or landed under another id) can never arrive: waiting on it held the entry for ever, silently."""
+        if any(e.task == tid for e in self.queue.entries) or tid in self.queue.evicted \
+                or tid in getattr(self, 'stack_held', {}):
             return False
+        if _git(self.repo, 'rev-parse', '--verify', '--quiet', f'refs/heads/{self.ref(tid)}').returncode == 0:
+            return False
+        self.log(f'{tid}: has no task branch and is not in the merge queue; the tasks after it do not wait for it')
+        return True
 
     # --- in --------------------------------------------------------------------
     def add(self, tid: str) -> None:

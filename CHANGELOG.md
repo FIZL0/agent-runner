@@ -7,6 +7,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: merge health note for agent-runner repairs (R150)
 - Changed: merge health note for flaky runs (R149)
 - Changed: merge health note for slow gates (R148)
+- Fixed: a finished task whose after: task was closed with no commits of its own no longer waits in the merge queue for ever (B1263)
 - Changed: merge health note for partyboard repairs (R144)
 - Changed: release 0.147.0 (V122)
 ## 0.147.0 (2026-12-28)
