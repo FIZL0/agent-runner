@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: test_audit's idle audit check no longer fails under load (a background thread held the merge lock) (B1250)
 - Fixed: tests/test_audit.py no longer fails under load: its landing stamps no longer race the wall clock (T220)
 - Fixed: tests/test_off_limits.py failed in the runner's gate when node is a mise shim (B1249)
 - Changed: release 0.143.1 (V114)
