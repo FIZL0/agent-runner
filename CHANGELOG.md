@@ -5,6 +5,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Changed: the chat page script is split into three files by area, no behaviour change (C111)
+- Fixed: a due restart no longer deadlocks merges: critical fixes merge at once, held merges go in after restart_wait (B1229)
 ## 0.142.3 (2026-12-25)
 
 - Fixed: the run page's pill says Starting… in the short gap between workers, and Stalled only after a minute (B1238)
