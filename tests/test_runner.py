@@ -3871,9 +3871,12 @@ def test_resume(repo: Path, tmp: Path):
         return {'type': 'assistant', 'isApiErrorMessage': True, 'error': kind,
                 'message': {'stop_reason': 'stop_sequence', 'content': [{'type': 'text', 'text': text}]}}
 
+    # T224: the held check finds a live `--resume <id>` among all processes, and other gates run this suite beside
+    # this one: a session id of this process's own keeps their sessions apart
+    net = f'net-{os.getpid()}'
     dns = "API Error: Can't reach the API server — check your internet or DNS (EAI_AGAIN)"
     try:
-        has(m_watch.cut_off(said('net', ask, tool, result, error(dns))) or '', 'EAI_AGAIN',
+        has(m_watch.cut_off(said(net, ask, tool, result, error(dns))) or '', 'EAI_AGAIN',
             'an API error that ended the turn is a cut-off, and says what the API said')
         eq(m_watch.cut_off(said('fin', ask, tool, result, end)), None, 'a turn that ended is not')
         has(m_watch.cut_off(said('lim', ask, error("You've hit your limit · resets 3pm", 'rate_limit'))) or '',
@@ -3882,14 +3885,14 @@ def test_resume(repo: Path, tmp: Path):
            'nor a request the API refused, which would fail again')
         eq(m_watch.cut_off(said('mid', ask, tool, result)), None, 'a transcript that stops mid-turn is no cut-off ...')
         has(m_watch.cut_off('mid', mid_turn=True) or '', 'mid-turn', '... but at startup it is: the machine went down')
-        flags = m_slots.agent_flags('net', 'opus', 90, resume=True)
-        check(flags[:2] == ['--resume', 'net'] and '--session-id' not in flags,
+        flags = m_slots.agent_flags(net, 'opus', 90, resume=True)
+        check(flags[:2] == ['--resume', net] and '--session-id' not in flags,
               'a resume passes --resume <id> and no --session-id, which Claude Code refuses beside it', flags)
 
         # T2 was cut off in slot 2, and the run then saved its edits on wip/T2 and gave the slot to T5
         d = task_branch(repo, 2, 'T2')
-        (C := m_state.C.notes('slot2.log')).write_text('\n=== 2026-10-23T08:00:00 T2 session net\n', encoding='utf-8')
-        eq(m_watch.last_session('T2'), (2, 'net'), 'the slot logs name the session and its slot')
+        (C := m_state.C.notes('slot2.log')).write_text(f'\n=== 2026-10-23T08:00:00 T2 session {net}\n', encoding='utf-8')
+        eq(m_watch.last_session('T2'), (2, net), 'the slot logs name the session and its slot')
         (d / 'b.py').write_text('# b, half done\n', encoding='utf-8')
         (d / 'new.py').write_text('# new\n', encoding='utf-8')
         eq(m_slots.save_leftovers(d, 'T2', 'main'), 'wip/T2', '(the old runner saved them on wip/T2)')
@@ -3897,8 +3900,8 @@ def test_resume(repo: Path, tmp: Path):
         git(d, 'clean', '-fdq')
         git(d, 'checkout', '-q', '-B', 'task/T5', 'main')
         git(repo, 'branch', '-D', 'task/T2')
-        m_watch.queue_resume('T2', 2, 'net', 'resumed by hand')
-        eq(m_state.queued(), {2: ('T2', 'net', 'resumed by hand')}, 'a queued resume is kept in the notes')
+        m_watch.queue_resume('T2', 2, net, 'resumed by hand')
+        eq(m_state.queued(), {2: ('T2', net, 'resumed by hand')}, 'a queued resume is kept in the notes')
         check('T2' not in [t[0] for t in [m_sched.pick({}, set(), 'main')] if t], 'and no slot starts that task afresh')
         opened = []
 
@@ -3914,10 +3917,10 @@ def test_resume(repo: Path, tmp: Path):
 
         mux, N.MUX = m_slots.MUX, Mux()
         try:
-            got = m_slots.resume(2, 'T2', 'net', 'resumed by hand', 'main', 'opus', 90)
+            got = m_slots.resume(2, 'T2', net, 'resumed by hand', 'main', 'opus', 90)
         finally:
             N.MUX = mux
-        eq(got[:2], (4242, 'net'), 'resume opens the session in its own slot')
+        eq(got[:2], (4242, net), 'resume opens the session in its own slot')
         check(opened and opened[0][1].get('resume') is True and opened[0][0][1] == d,
               'with --resume, in the worktree the transcript names', opened)
         has(opened[0][0][2], r'cut off \(resumed by hand\).*task T2', 'and a first turn that says what happened')
@@ -3927,23 +3930,23 @@ def test_resume(repo: Path, tmp: Path):
            'with the saved edits uncommitted again, as the session left them')
         check(git(repo, 'branch', '--list', 'wip/T2') == '' and git(repo, 'branch', '--list', 'resumed/T2') != '',
               'wip/T2 is kept as resumed/T2, so no later attempt reads it as a failed one')
-        has(C.read_text(), r'=== \S+ T2 resume net \(resumed by hand\)', 'the slot log has a resume header')
-        eq(m_watch.resumes(2, 'net'), 1, 'which counts the resumes, against RESUMES_MAX')
-        eq(m_watch.last_session('T2'), (2, 'net'), 'and the session is still the one a later resume finds')
+        has(C.read_text(), rf'=== \S+ T2 resume {net} \(resumed by hand\)', 'the slot log has a resume header')
+        eq(m_watch.resumes(2, net), 1, 'which counts the resumes, against RESUMES_MAX')
+        eq(m_watch.last_session('T2'), (2, net), 'and the session is still the one a later resume finds')
 
         # a reboot: the session in slot 2 stopped mid-turn and no run saw it end
         m_state.C.notes('T2.resume').unlink()
-        said('net', ask, tool, result)
+        said(net, ask, tool, result)
         m_watch.queue_cut_off('main', [1, 2, 3])
-        eq(m_state.queued(), {2: ('T2', 'net', 'its transcript stops mid-turn')}, 'at startup a slot cut off mid-turn is queued')
+        eq(m_state.queued(), {2: ('T2', net, 'its transcript stops mid-turn')}, 'at startup a slot cut off mid-turn is queued')
         has((repo / '.runner/run.log').read_text(), r'slot 2: T2 was cut off while no run was up', 'and logged')
         m_state.C.notes('T2.resume').unlink()
         if m_plat.WINDOWS:
-            said('net', ask, tool, result, end)
+            said(net, ask, tool, result, end)
             m_watch.queue_cut_off('main', [2])
             eq(m_state.queued(), {}, 'a completed session is not resumed on Windows')
         else:
-            alive = subprocess.Popen([sys.executable, '-c', 'import sys; sys.stdin.read()', '--resume', 'net'],
+            alive = subprocess.Popen([sys.executable, '-c', 'import sys; sys.stdin.read()', '--resume', net],
                                      stdin=subprocess.PIPE)
             try:
                 eq(m_watch.queue_cut_off('main', [2]), {2: alive.pid},
@@ -3952,11 +3955,11 @@ def test_resume(repo: Path, tmp: Path):
                 has((repo / '.runner/run.log').read_text(), r'slot 2: T2.s session still runs \(pid \d+\)', 'logged')
             finally:
                 alive.communicate(b'')
-            said('net', ask, tool, result, end)
+            said(net, ask, tool, result, end)
             m_watch.queue_cut_off('main', [2])
             eq(m_state.queued(), {}, 'one that ended its turn is left to the merge')
         eq(run(repo, 'resume', 'T9').returncode, 1, '`resume` refuses a task that is not open')
-        has(run(repo, 'resume', 'T2').stderr, 'transcript of its session net is gone',
+        has(run(repo, 'resume', 'T2').stderr, f'transcript of its session {net} is gone',
             '`resume` refuses a session whose transcript is gone (this process alone has the fakes)')
         here = os.getcwd()
         os.chdir(repo)
@@ -3964,7 +3967,7 @@ def test_resume(repo: Path, tmp: Path):
             eq(m_cmds.cmd_resume(['T2']), 0, '`resume T2` queues it')
         finally:
             os.chdir(here)
-        eq(m_state.queued(), {2: ('T2', 'net', 'resumed by hand')}, 'for slot 2, where it ran')
+        eq(m_state.queued(), {2: ('T2', net, 'resumed by hand')}, 'for slot 2, where it ran')
         m_state.C.notes('T2.resume').unlink()
     finally:
         N.transcript = transcript
