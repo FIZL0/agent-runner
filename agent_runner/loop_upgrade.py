@@ -26,6 +26,10 @@ def upgrade_tick(run) -> None:
         run.restart_since = None
     if not run.restart_due:
         start_held(run)
+    elif run.held_merges and held_too_long(run):
+        log(f'restart due for over {int(restart_wait_s())}s and not under way: merging the held '
+            f'{", ".join(m[0] for m in run.held_merges)} now')  # B1229: a held merge never waits for ever
+        start_held(run)
     if not run.merging and not stopping() and not exit_hook.busy() and not hooks.busy():  # B801: a restart forgets which slot it holds
         restart_if_upgraded()
 
@@ -41,7 +45,7 @@ def hold_merge(run, tid: str, n: int, sid: str) -> bool:
     """Keep finished `tid` for the restarted run, which merges task/<tid> as any finished branch. Not one with no
     commits, which nothing of it would find, and whose end takes a moment; nor a release, which a merge under way
     may wait for (`merge.hold_for_release`): each would wait for the other."""
-    if not run.restart_due or P.release(tid) or not git('rev-list', '-n1', f'{stack.fork(tid, run.branch)}..task/{tid}').stdout.strip():
+    if not run.restart_due or P.release(tid) or main_fix(run, tid) or held_too_long(run) or not git('rev-list', '-n1', f'{stack.fork(tid, run.branch)}..task/{tid}').stdout.strip():
         return False
     from agent_runner import merge_run
     if merge_run.on() and not merge_run.restart_holds(getattr(run, 'restart_since', None), not run.merging):
@@ -50,6 +54,27 @@ def hold_merge(run, tid: str, n: int, sid: str) -> bool:
     keep_held(run.held_merges)
     log(f'{tid}: finished; its merge waits for the restart on the changed code')
     return True
+
+
+def restart_wait_s() -> float:
+    from agent_runner import merge_run
+    return merge_run.restart_wait()
+
+
+def held_too_long(run, now: float | None = None) -> bool:
+    """B1229: the due restart has waited past `[run] restart_wait` (merges under way keep putting it off): held
+    merges go in anyway, so a merge waiting on a held one cannot keep the restart away for ever."""
+    since = getattr(run, 'restart_since', None)
+    return since is not None and (time.time() if now is None else now) - since >= restart_wait_s()
+
+
+def main_fix(run, tid: str) -> bool:
+    """B1229: a critical task (a fix for main's own gate, say) never waits for a restart: other merges may wait on it."""
+    from agent_runner.sched import critical_tasks
+    try:
+        return tid in critical_tasks(run.branch)
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def start_held(run, only=None) -> None:
