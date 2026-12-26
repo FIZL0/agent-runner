@@ -1,3 +1,4 @@
 # DONE — the archive (`./run plan tick <ID>` puts them here)
 ### Next
 - [x] **T220** (follow-up, critical) make the test `tests/test_audit.py` robust: it failed under load in T219's merge gate and passed alone. Find what it races (wall-clock time, shared ports or files, other processes) and remove that, rather than widening a timeout (filed 2026-12-26) | test: tests/test_audit.py
+- [x] **B1249** (follow-up, critical) make `tests/test_off_limits.py` pass again: it fails on the shared branch itself (6d4b32956a, fails the gate on its own), so every merge fails its gate; found by B1246's gate. Fix the code or the test on main (it may depend on the date); the merges waiting for it go in once this lands (still broken after B1183: first say why B1183's check missed it) | test: tests/test_off_limits.py
