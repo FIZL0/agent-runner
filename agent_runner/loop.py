@@ -875,7 +875,8 @@ def run(argv: list[str], prog: str) -> int:
     SLOTS = slots
     if keep := settings_live.restore(kept_keys()):  # restarted on an upgrade: the slot count, pause, power and stop typed before it hold
         SLOTS = slots = keep['slots']
-        POWER, PAUSED[0], FORCED[0] = keep['power'], keep['paused'], keep.get('forced', False)
+        POWER, PAUSED[0] = keep['power'], keep['paused']
+    FORCED[0] = cap_hold.start_forced(a.force, keep)  # B1256: --force is plain force, shown and undone by force --off
     share(POWER=POWER, SLOTS=SLOTS)
     idle, stall, pause = a.idle or r['idle'], a.stall or r['stall'], a.pause or r['pause']
     model = a.model or r['model']
@@ -998,7 +999,7 @@ class Run:
         reserve_branch_ids()
         log(f'run: {slots} slots in {MUX.name}, merging into {branch}' +
             (''.join(f', {what} usage {p}%' for what, p in (('session', usage_pct('five_hour')), ('weekly', weekly()))
-                     if p is not None) if not a.force and claude_use.account(C) and cap_hold.limits_on(C.run) else ''),
+                     if p is not None) if not FORCED[0] and claude_use.account(C) and cap_hold.limits_on(C.run) else ''),
             EV_RUN_UP, slots=slots)
         if nogate := no_gate_line():
             log(nogate)
@@ -1306,7 +1307,7 @@ class Run:
             return
         self.tried.difference_update(retry_held())  # F106e: held back for a login, not blocked yet: again
         own = claude_use.own_waiting(self)  # B791: these alone are held
-        w, held = capped(self.a.force or FORCED[0], bool(own)), frozenset()
+        w, held = capped(FORCED[0], bool(own)), frozenset()
         skip = set()  # F468: while the caps hold, every task but those `force ID` lets through
         if w is None:
             self.cap_said = self.cap_fell = False
