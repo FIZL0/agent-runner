@@ -4,6 +4,9 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: release 0.148.0 (V123)
+## 0.148.0 (2026-12-28)
+
 - Changed: merge health note for repeat flaky finding (R152)
 - Changed: merge health note for Clay repairs (R151)
 - Fixed: test_merge_queue_run's main's-own hold test no longer flakes under load (B1264)
