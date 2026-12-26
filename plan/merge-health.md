@@ -156,3 +156,5 @@ Update (R142): Clay (ryha) 3 repairs, 2 evictions in a day. Same counts as R121/
 Update (R143): lumen (ryha) 4 repairs, 2 evictions in a day. Same counts and cause as R129/R135: project-side test drift, one flake, one-commit repairs, no conflict loop, no runner cause. No new log output here. Nothing new filed.
 
 Update (R144): partyboard (ryha) 7 repairs, 2 evictions in a day. Same counts and cause as R130/R136: T9 did not land because the main checkout held uncommitted edits; repairs committed nothing, the run parked it and named the reason. Person-side state, no runner cause. Nothing new filed.
+
+Update (R145): sunbird (ryha) B111 waited 11 h 17 min. Same cause as R125/R131/R137: B111 queued for merge, run down, restarts stopped by weekly usage 99
