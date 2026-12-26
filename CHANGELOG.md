@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: runs hold new tasks and gates while the machine's io or memory pressure is past [run] pressure_limit, and builds share the cores over all runs (CARGO_BUILD_JOBS, MAKEFLAGS) (F859)
 - Changed: release 0.143.1 (V114)
 ## 0.143.1 (2026-12-25)
 
