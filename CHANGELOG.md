@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a merge whose after: field has words behind the id no longer waits for ever; status says which task it waits for (B1257)
 - Fixed: the merge queue's repair test no longer fails when tasks queue in another order on a busy machine (T233)
 - Changed: merge queue helpers live in merge_run_util.py (C112)
 - Changed: checked the Needs-you review sweep runs cleanly after T193 (T208)
