@@ -114,8 +114,18 @@ class QueueRun:
         self.lock = threading.RLock()
         self.ref = ref or (lambda t: f'task/{t}')
         kw = {'can_start': can_start} if can_start else {}
+        from agent_runner import flake_marker as FM  # B1227: failed test files rerun alone before a repair
         self.pool = GP.GatePool(root or self.repo.parent / 'gates', self._cmd, size=size, repo=self.repo,
-                                prepare=self._prepare, **kw)
+                                prepare=self._prepare, failures=FM.GATE_FAILURES, retest=FM.retest_cmd,
+                                file_flake=self._flake, **kw)
+
+    def _flake(self, name: str, tid: str) -> None:
+        """B1227: a test file that failed in `tid`'s gate and passed alone: noted, and the entry keeps its place."""
+        from agent_runner import flake_marker as FM
+        FM.record(self.repo / '.runner' / 'flakes.jsonl', name, tid)
+        self.log(f'{tid}: {name} failed in the gate and passed alone; a flake, the task keeps its place')
+        if self.repair:  # the run's queue (not a bare test queue) also hands it to the flake list
+            GP._file_flake(name, tid)
 
     def _on_main(self, tid: str) -> bool:
         """B1199: a commit of `tid`'s own is on the branch (a ticked box alone is not enough)."""

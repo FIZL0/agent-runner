@@ -13,6 +13,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: after a forced stop and a start, the run page showed 'Not up' and a lost connection for a while, even after a refresh; it now shows the new run as up within seconds (B1241)
 - Changed: checked on the iOS simulator that chat bars hide while scrolling (B1130) (T178)
 - Fixed: Work page said Stalled while merge-queue gates ran, and called every repair-waiting task Being repaired (B1224)
+- Fixed: a merge gate that fails only on a flaky test reruns that file alone and lands in its place, the flake noted in .runner/flakes.jsonl, instead of going to a repair (B1227)
 ## 0.142.2 (2026-12-25)
 
 - Changed: merge health note for slow merges (R115)
