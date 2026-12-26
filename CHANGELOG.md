@@ -13,6 +13,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Fixed: on the phone, scrolling up in a chat showing its whole screen jumped back to its end (test_web_chat_bars_scroll failed) (B1232)
 - Fixed: the run page and chats stay connected while the run restarts on changed code (B1231)
+- Fixed: Runner Home's Needs-you review could not close or reword items when agent-runner is installed (it looked for a run script) (T193)
 - Fixed: the run page's chat could stay stuck, unable to scroll up, after a reply landed (B1228)
 - Fixed: tests/test_lazy_hints.py expects New chat's [N] key hint (F841 moved it off c) (B1226)
 - Fixed: merge-queue tests no longer share task ids across tests, and wait on conditions instead of sleeps (T206)

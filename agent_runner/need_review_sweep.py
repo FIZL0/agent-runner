@@ -44,9 +44,9 @@ def items(root: Path) -> list[dict]:
 
 def plan_cmd(root: Path, *args: str) -> tuple[bool, str]:
     """`run plan ARGS` in project `root`."""
-    exe = Path(__file__).resolve().parent.parent / 'run'
+    from .config import runner_cmd  # T193: an installed package has no `run` beside it; use -m agent_runner
     try:
-        r = sp.run([sys.executable, str(exe), 'plan', *args], cwd=root, capture_output=True, text=True,
+        r = sp.run([*runner_cmd(), 'plan', *args], cwd=root, capture_output=True, text=True,
                    encoding='utf-8', errors='replace', timeout=120, stdin=sp.DEVNULL)
     except (OSError, sp.SubprocessError) as e:
         return False, str(e)
