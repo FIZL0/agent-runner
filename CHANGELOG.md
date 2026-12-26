@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge-queue test runs at once are capped by the cores and load ([run] test_runs); a held entry says Waits for a free test run (F852)
 ## 0.142.3 (2026-12-25)
 
 - Fixed: the run page's pill says Starting… in the short gap between workers, and Stalled only after a minute (B1238)
