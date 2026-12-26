@@ -237,6 +237,24 @@ def test_resume(page: Page) -> None:
     check('keep me' in page.env.calls()[-1]['said'], 'with what was said in it')
 
 
+def test_queued_bubble() -> None:
+    """B1211: a message sent while the chat works shows as a queued bubble over the session until the session takes it."""
+    print('a message sent while it works shows queued')
+    if not shutil.which('node'):
+        print('  (node missing: skipped)')
+        return
+    sent = [{'id': 's1', 'text': 'and the <tests> too', 'state': 'sent'}]
+    r = logic_js([['feedQueuedHTML', sent, [], True], ['feedQueuedHTML', [], ['still sending'], True],
+                  ['feedQueuedHTML', sent, [], False], ['feedQueuedHTML', [], [], True],
+                  ['feedQueuedHTML', [{'id': 's2', 'text': 'lost', 'state': 'failed'}], [], True]])
+    check('class="u pending queued"' in r[0] and 'and the &lt;tests&gt; too' in r[0] and 'Queued' in r[0],
+          'sent while it works: a pending bubble marked queued', r[0])
+    check('still sending' in r[1] and 'Queued' in r[1], 'one still in the outbox shows queued too', r[1])
+    eq(r[2], '', 'the session is free: no queued bubble (it took the message, which the session draws as a normal one)')
+    eq(r[3], '', 'taken (dropped from the pending list once in the feed): no bubble left')
+    eq(r[4], '', 'a failed one is not queued (it shows with Retry elsewhere)')
+
+
 def test_model_words(env: Env) -> None:
     print('its provider and model in words')
     eq(U.new_chat_model(), WORDS, 'of a new chat')
@@ -306,7 +324,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix='ar-web-harness-', ignore_cleanup_errors=True) as d:
         env = Env(Path(d).resolve())
         page = None
-        tests = [lambda: test_model_words(env), lambda: test_page(env), lambda: test_tally_open(env)]
+        tests = [test_queued_bubble, lambda: test_model_words(env), lambda: test_page(env), lambda: test_tally_open(env)]
         try:
             if shutil.which('node') and not plat.WINDOWS:
                 page = Page(env)
