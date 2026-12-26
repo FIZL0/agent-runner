@@ -259,8 +259,12 @@ def test_task_held(tmp: Path) -> None:
                 mock.patch.object(loop, 'ask_stop', lambda *a: None), mock.patch.object(loop, 'low_disk', lambda *a: False), \
                 mock.patch.object(loop.shared_tools, 'low_memory', lambda: False), \
                 mock.patch('agent_runner.login.missing', lambda m, c: ''):
-            r.fill(1)
-            r.fill(2)
+            loop.FORCED[0] = force  # B1256: the loop reads only FORCED, which --force turns on at start
+            try:
+                r.fill(1)
+                r.fill(2)
+            finally:
+                loop.FORCED[0] = False
         W._api[:] = [-1e9, True]
         return started, alarms, set(reads), ' '.join(logs)
     with mock.patch.dict(os.environ, env, clear=True):
