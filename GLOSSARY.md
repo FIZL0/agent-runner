@@ -1210,3 +1210,10 @@ _Said_: idle hook, merge hook
 _On screen_: When the run goes idle; After each landing
 _In code_: hooks.py, [hooks] idle, merge, [run] hooks_timeout
 _Avoid_: trigger, plugin, callback
+
+**Runner decides**:
+Handing a choice under Needs you back to the agent: it goes with its recommended option, or its best pick when none is marked, and says so in its journal and summary
+_Said_: runner decides
+_On screen_: Runner decides (an icon on the card)
+_In code_: need_runner, runner_decides.py, needCornerHTML
+_Avoid_: auto-answer, skip

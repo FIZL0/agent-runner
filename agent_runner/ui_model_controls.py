@@ -155,6 +155,9 @@ RUN_CONTROLS = (
                      help_keys='a b c' if j == 1 else '') for j in range(1, ANSWER_MAX + 1)),
     {'key': 'need_later', 'label': 'Later', 'argv': ('plan', 'shelve', '{id}'), 'tui': 'L', 'where': 'need',
      'said': '{id} is set aside until you bring it back', 'fits': lambda r: r.get('label') not in ('PITCH', 'TOOL', 'PR')},
+    {'key': 'need_runner', 'label': 'Runner decides', 'fn': 'need_runner', 'tui': '', 'where': 'need',
+     'said': 'The runner decides {id}: it goes with its recommended option',
+     'fits': lambda r: __import__('agent_runner.runner_decides', fromlist=['fits']).fits(r)},  # F840b
     {'key': 'need_chat', 'label': 'Chat', 'fn': 'need_chat', 'chat': True, 'tui': 'N', 'where': 'need',
      'fits': lambda r: r.get('label') not in ('TOOL', 'PR')},
     {'key': 'need_drop', 'label': 'Drop', 'argv': ('plan', 'drop', '{id}', '{why}'), 'tui': 'D', 'tui_also': 'd',

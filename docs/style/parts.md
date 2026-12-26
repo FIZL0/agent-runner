@@ -43,6 +43,12 @@ Part of [the style rules](../STYLE.md).
   the sheet; an explanation shows only its first sentence here, the rest in the sheet. Its answer buttons sit below it. A DECIDE's options are its answer buttons, the recommended first, marked "(recommended)" and `.pri`. A pick
   sheet's start with "Go with the recommended picks" (`.pri`), then, for one question, its answers the same way. A
   device's or tool's Use or Open NAME in Tools (`needDevices()`) is a plain button, not `.pri`.
+- **Needs you corner icons** (F840b, `needCornerHTML()`, `.needcorner`, page/071-needcorner.*): Later (the clock; it
+  shelves the item) and, on a DECIDE or concept card, Runner decides (the agent-runner mark; the agent goes with its
+  recommended option, or its best pick) are `--tap` icons at the card's top right, `--muted`, never buttons in its rows;
+  each has a tooltip and an aria-label that say what it does, and no text row of its own. In the open card and the
+  sheet they stand before Close. A DECIDE whose options carry +/- lines draws them as the lettered option rows, each
+  row's grey line "+ … · − …".
 - **Links** (Tools page, `linksHTML()`, `page/131-tools-links.js`, F710): after Devices, a Links `.sec` and one card of
   `.setline` rows: the address's use in bold (From anywhere (Tailscale, https), On the local network, On this machine,
   Runner Home), the address under it, and a plain Copy (Runner Home adds Open); no section when no address is known.

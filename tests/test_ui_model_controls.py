@@ -36,7 +36,7 @@ def test_run_controls(tmp: Path) -> None:
         for windows in (False, True):  # B163: no re-exec on Windows, so no restart there
             want = {*RUN_CONTROL_ARGV, 'queue_take', 'queue_drop', 'queue_priority', 'queue_cancel', 'queue_unpark',
                     'menu_hold', 'menu_unhold', 'menu_top', 'menu_bottom', 'menu_remove', 'menu_restore',  # F429b, B939
-                    'shelved_back', 'shelved_drop', 'release_wait', 'release_now', 'need_later', 'need_chat', 'need_drop', 'concept_chat',
+                    'shelved_back', 'shelved_drop', 'release_wait', 'release_now', 'need_later', 'need_runner', 'need_chat', 'need_drop', 'concept_chat',
                     'need_yes', 'need_no', *(f'need_answer{j}' for j in range(1, U.ANSWER_MAX + 1)),  # F180
                     'concept_drop', 'session_close', 'retry_tried', 'queue_retry'} - ({'restart'} if windows else set())
             on = ' (Windows)' if windows else ''
@@ -98,8 +98,8 @@ def test_row_actions(tmp: Path) -> None:
     eq(acts['F1'], ['queue_priority', 'queue_take', 'queue_drop'], 'a queued task: priority, do it here, drop')
     eq(acts['R8'], ['queue_unpark', 'queue_take', 'queue_drop'], 'a parked task: unpark, not priority')
     eq(snap['release_acts'], ['release_wait', 'release_now'], 'the release tab\'s actions')
-    eq({n['id']: n['acts'] for n in snap['needs']}, {'D3': ['need_later', 'need_chat', 'need_drop'],
-                                                     'F4': ['need_answer1', 'need_answer2', 'need_answer3', 'need_later', 'need_chat',
+    eq({n['id']: n['acts'] for n in snap['needs']}, {'D3': ['need_later', 'need_runner', 'need_chat', 'need_drop'],
+                                                     'F4': ['need_answer1', 'need_answer2', 'need_answer3', 'need_later', 'need_runner', 'need_chat',
                                                             'need_drop']}, 'C35: a Needs you item; F180: its fixed answers first')
     eq([(n['id'], n.get('labels')) for n in snap['needs']],
        [('D3', None), ('F4', {'need_answer1': 'A', 'need_answer2': 'B', 'need_answer3': 'C'})], "F180: the row's own labels")

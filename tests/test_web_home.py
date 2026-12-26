@@ -1353,7 +1353,7 @@ const I = {ext: '', dots: '…', clock: 'L', ask: 'C'}, esc = s => String(s), tq
 const keys = [...Array(30)].map((_, j) => ({key: 'need_answer' + (j + 1), label: 'A' + j, answer: true}));
 S.snap.controls = [...keys, {key: 'need_later', label: 'Later'}, {key: 'need_chat', label: 'Chat'}, {key: 'need_drop', label: 'Drop'}];
 eval((cut('const controlOf=', '\n') + cut('const ctlBusy=', '\n') + cut('const actBtns=', '\n') + cut('const isAnswer=', '\n')
-  + 'const actSure=()=>"";const needPage=n=>n.url||"";' + cut('const optLetterAt=', '\n') + cut('const optRowHTML=', '\n')
+  + 'const actSure=()=>"";const needPage=n=>n.url||"";' + cut('const NEED_CORNER=', '\n') + cut('const needCorner=', '\n') + cut('const optLetterAt=', '\n') + cut('const optRowHTML=', '\n')
   + cut('const OPT_SHOWN=', '/* F411')).replace(/^const /gm, 'var '));
 const out = {};
 for (const m of [3, 4, 5, 9, 30]) {
@@ -1396,8 +1396,8 @@ def test_concept_option_rows_f605(tmp: Path) -> None:
         h = o[str(m)]
         check(f'data-o="{m - 1}"' in h and 'optrow on rec' in h and '★' in h, f'{m}: the recommended row shows, selected, starred', h)
         check(f'Go with {"ABCDEFGHI"[m - 1]}<' in h, f'{m}: the main button follows it', h)
-        check('aria-label="Later"' in h and 'aria-label="Chat"' in h and 'data-optmenu="F1"' in h and '>Drop<' not in h,
-              f'{m}: Later, Chat and More as icons, Drop under More', h)
+        check('aria-label="Later"' not in h and 'aria-label="Chat"' in h and 'data-optmenu="F1"' in h and '>Drop<' not in h,
+              f'{m}: Chat and More as icons, Drop under More; F840b: Later is in the card corner, not here', h)
         check('>Go with B<' in o[f'{m}sel'], f'{m}: a tap selects B', o[f'{m}sel'])
         check('>Drop<' in o[f'{m}menu'] and 'Open' in o[f'{m}menu'], f'{m}: More holds Drop and Open', o[f'{m}menu'])
     eq(rows(o['9all']), 9, 'Show more draws them all')
