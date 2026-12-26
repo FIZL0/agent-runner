@@ -33,13 +33,36 @@ def split_release_checks(tid: str, o: dict) -> tuple[dict, list[str]]:
     return {**o, 'checks': left, 'result': res}, rel
 
 
-def _gh(args: list[str], cwd=None) -> str:
+def _gh_run(args: list[str], cwd=None) -> tuple[int, str, str]:
     import subprocess
     try:
         p = subprocess.run(['gh', *args], capture_output=True, text=True, timeout=60, cwd=cwd)
-        return p.stdout if p.returncode == 0 else ''
-    except (OSError, subprocess.SubprocessError):
-        return ''
+        return p.returncode, p.stdout, p.stderr
+    except (OSError, subprocess.SubprocessError) as e:
+        return 1, '', str(e)
+
+
+def _gh(args: list[str], cwd=None) -> str:
+    rc, out, _ = _gh_run(args, cwd)
+    return out if rc == 0 else ''
+
+
+_NO_REPO = re.compile(r'Could not resolve to a Repository|HTTP 404|not a git repository|no git remotes', re.I)
+
+
+def release_cmd(cmd: str, since: float, cwd=None) -> tuple[str, str]:
+    """B1240: `[run] release_check`: exit 0 released, 75 not yet, other failed (its output the log)."""
+    import subprocess
+    try:
+        p = subprocess.run(cmd.replace('{since}', str(int(since))), shell=True, capture_output=True, text=True,
+                           timeout=300, cwd=cwd)
+    except (OSError, subprocess.SubprocessError) as e:
+        return 'failed', f'release_check failed:\n{e}'
+    if p.returncode == 0:
+        return 'ok', ''
+    if p.returncode == 75:
+        return 'pending', ''
+    return 'failed', f'release_check exited {p.returncode}:\n' + (p.stdout + p.stderr)[-4000:]
 
 
 def _ts(s: str) -> float:
@@ -51,9 +74,16 @@ def _ts(s: str) -> float:
 
 def gh_release(since: float, cwd=None) -> tuple[str, str]:
     """('ok', '') when a GitHub release was published since `since`; ('failed', <log>) when a workflow run started
-    since then failed; else ('pending', '')."""
+    since then failed; ('none', <why>) when there is no GitHub repo gh can see, or it has no release and no workflow
+    run (B1240); else ('pending', '')."""
+    rc, out, err = _gh_run(['release', 'view', '--json', 'publishedAt'], cwd)
+    if rc != 0 and _NO_REPO.search(err or ''):
+        return 'none', f'no GitHub repo gh can see: {(err or "").strip()[:200]}'
+    if rc != 0 and re.search(r'release not found', err or '', re.I) \
+            and _gh(['run', 'list', '--limit', '1', '--json', 'databaseId'], cwd).strip() in ('', '[]'):
+        return 'none', 'the GitHub repo has no release and no workflow run'
     try:
-        rel = json.loads(_gh(['release', 'view', '--json', 'publishedAt'], cwd) or '{}')
+        rel = json.loads(out if rc == 0 else '{}')
     except ValueError:
         rel = {}
     if _ts(rel.get('publishedAt', '')) >= since - 300:
@@ -72,7 +102,8 @@ def gh_release(since: float, cwd=None) -> tuple[str, str]:
 
 
 def release_fix_text(tid: str, title: str, log: str) -> str:
-    first = next((l.strip() for l in (log or '').splitlines()[1:] if 'error' in l.lower()), '')
+    rest = [l.strip() for l in (log or '').splitlines()[1:] if l.strip()]
+    first = next((l for l in rest if 'error' in l.lower()), rest[-1] if rest else '')
     why = (log or '').splitlines()[0] if log else 'no release appeared after the merge'
     return (f'Fix the release of {title} ({tid}): {why}' + (f' ({first[:200]})' if first else '')
             + '. Read the workflow\'s failure log (gh run view --log-failed), fix it and publish the release.')
@@ -92,6 +123,14 @@ def check_releases(c, now: float | None = None, released=gh_release, add=None) -
         done = _ticked(c)
     except (OSError, SystemExit, AttributeError):
         return []
+    if released is gh_release:
+        cmd = str((getattr(c, 'run', None) or {}).get('release_check') or '')
+        try:
+            from agent_runner.config import main_checkout
+            cwd = main_checkout(c.root)
+        except (Exception, SystemExit):  # noqa: BLE001
+            cwd = None
+        released = (lambda s: release_cmd(cmd, s, cwd)) if cmd else (lambda s: gh_release(s, cwd))
     filed = []
     for f in files:
         tid = f.stem
@@ -104,7 +143,13 @@ def check_releases(c, now: float | None = None, released=gh_release, add=None) -
             continue
         landed = r.setdefault('landed', now)
         state, log = released(r.get('at') or landed)
-        if state == 'ok':
+        if state in ('ok', 'none'):
+            if state == 'none':
+                try:
+                    from agent_runner.state import log as _log
+                    _log(f'{tid}: post-release check skipped, nothing filed: {log}', tid=tid)
+                except Exception:  # noqa: BLE001
+                    pass
             f.unlink(missing_ok=True)
             continue
         if state != 'failed' and now - landed < RELEASE_WAIT:

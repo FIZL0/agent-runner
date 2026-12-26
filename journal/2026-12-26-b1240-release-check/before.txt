@@ -1,0 +1,8 @@
+  File "/home/rycs/runs/agent-runner/s5/tests/_check.py", line 198, in report
+    t()
+    ~^^
+  File "/home/rycs/runs/agent-runner/s5/tests/test_task_outcome.py", line 299, in test_release_check
+    has(added[0][1], 'boom', 'the fix task carries the output')
+        ~~~~~^^^
+IndexError: list index out of range
+  ok   the real ~/.claude.json gained no trust entry from this suite
