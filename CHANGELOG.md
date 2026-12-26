@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: release 0.143.1 (V114)
 ## 0.143.1 (2026-12-25)
 
 - Fixed: a session the model API refused for its content (an image over 8000 px) is started fresh, not resumed into the same refusal (B1215)
