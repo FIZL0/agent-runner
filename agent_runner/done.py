@@ -87,8 +87,10 @@ def gate(cwd: Path, key: str = 'test', full: bool = False, env: dict | None = No
         return 0, ''
     from agent_runner import machine_budget as MB  # F859: wait (10 min at most) while the machine is under pressure
     limit, until = float(cfg(cwd).run.get('pressure_limit', MB.DEFAULT_LIMIT) or 0), time.time() + 600
-    while time.time() < until and (why := MB.hold(str(cwd), 0, limit)):
-        print(f'machine busy: {why}: the gate waits for it to ease', flush=True)
+    said = False
+    while time.time() < until and (why := MB.pressed(limit)) and sum(MB.live_counts().values()) > 1:
+        said or print(f'machine busy: {why}: the gate waits for it to ease (10 min at most)', flush=True)
+        said = True
         time.sleep(15)
     env = {**os.environ, **(env or {})}
     env.update(MB.jobs_env(str(cwd), 1, env, Path(cwd)))
