@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: T169 checked a real merge-queue repair session landing a task, from the live run log (T169)
 - Changed: release 0.144.0 (V118)
 ## 0.144.0 (2026-12-27)
 
