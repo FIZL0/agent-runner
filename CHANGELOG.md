@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: release 0.144.0 (V118)
 ## 0.144.0 (2026-12-27)
 
 - Changed: merge queue helpers live in merge_run_util.py (C112)
