@@ -19,6 +19,8 @@ def merge_queue_rows(st: dict, titles: dict | None = None, now: float | None = N
         mins = int(max(0, now - float(e['since'])) // 60) if e.get('since') else None
         if state == 'testing' and e.get('paused'):
             words = 'Gate paused for limits'  # B1173: stopped until the usage limits reset
+        elif state == 'testing' and e.get('wait'):
+            words = 'Waits for a free test run'  # F852: the cap on test runs at once holds it
         elif state == 'testing':
             words = 'Gate running' + (f' {mins} min' if mins is not None else '')
         elif state == 'passed':

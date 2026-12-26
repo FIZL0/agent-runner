@@ -50,6 +50,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: a due restart no longer deadlocks merges: critical fixes merge at once, held merges go in after restart_wait (B1229)
 - Fixed: the automatic file-split task no longer runs alone and holds every other task (B1243)
 - Added: a test file that flakes 3 times in 7 days queues one T task to make it deterministic (F853)
+- Fixed: a due restart no longer waits for merge-queue entries out for a repair that no session runs; the restarted run merges them again (B1239)
+- Changed: merge-queue test runs at once are capped by the cores and load ([run] test_runs); a held entry says Waits for a free test run (F852)
 ## 0.142.3 (2026-12-25)
 
 - Fixed: the run page's pill says Starting… in the short gap between workers, and Stalled only after a minute (B1238)
