@@ -14,7 +14,7 @@ import os
 import time
 from pathlib import Path
 
-PRESSURE = Path(os.environ.get('AGENT_RUNNER_PRESSURE_DIR') or '/proc/pressure')  # B1253: tests point it elsewhere
+PRESSURE = Path('/proc/pressure')
 DEFAULT_LIMIT = 40.0  # percent of the last minute some task stalled; a healthy busy machine stays under it
 STALE = 600  # s: a note older than this, or whose run is gone, counts for nothing
 SAID: list[str] = ['']
@@ -87,6 +87,11 @@ def live_counts(d: Path | None = None, now: float | None = None) -> dict[str, in
             continue
         if now - n.get('at', 0) < STALE and _alive(int(n.get('pid', 0))):
             out[n.get('project', f.stem)] = int(n.get('live', 0))
+        elif now - n.get('at', 0) >= STALE or not _alive(int(n.get('pid', 0))):
+            try:  # T228: a gone run's note is removed, so the folder does not grow with every run ever started
+                f.unlink()
+            except OSError:
+                pass
     return out
 
 

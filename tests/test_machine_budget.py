@@ -44,6 +44,7 @@ with tempfile.TemporaryDirectory() as t:
     # a dead run's note counts for nothing
     (d / 'dead.json').write_text(json.dumps({'pid': 999999999, 'live': 50, 'at': time.time(), 'project': '/p/dead'}))
     check('dead run not counted', MB.live_counts(d).get('/p/dead') is None)
+    check("dead run's note removed", not (d / 'dead.json').exists())
     # two runs share the cores: /p/b has 3 live, /p/a 1 → 16 // 4
     e = MB.jobs_env('/p/a', 1, {}, t, d, cores=16, home=t)
     check('two runs share the cores', e == {'CARGO_BUILD_JOBS': '4', 'MAKEFLAGS': '-j4'})
