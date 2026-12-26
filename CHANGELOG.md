@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: tests/test_shot.py no longer fails under load (element wait split from page-load wait) (T225)
 - Fixed: a finished or stopped merge gate ends every process its tests started, setsid children too (B1251)
 - Changed: release 0.143.2 (V116)
 ## 0.143.2 (2026-12-26)
