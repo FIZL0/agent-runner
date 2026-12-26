@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: REFERENCE.md describes unpause, pause --all, unpause --all, and that pause freezes running agents (F858c)
 - Added: Runner Home overview has a Use spare limit switch for every project, saved for the device, showing projects with their own setting (F843)
 - Changed: release 0.145.0 (V120)
 ## 0.145.0 (2026-12-28)
