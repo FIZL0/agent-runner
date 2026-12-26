@@ -1217,3 +1217,10 @@ _Said_: off limits
 _On screen_: Off limits
 _In code_: off_limits, [devices] off_limits
 _Avoid_: blocked device, banned host
+
+**Runner decides**:
+Handing a choice under Needs you back to the agent: it goes with its recommended option, or its best pick when none is marked, and says so in its journal and summary
+_Said_: runner decides
+_On screen_: Runner decides (an icon on the card)
+_In code_: need_runner, runner_decides.py, needCornerHTML
+_Avoid_: auto-answer, skip

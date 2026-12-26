@@ -15,6 +15,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## 0.143.0 (2026-12-25)
 
 - Changed: Chat page: a question answered elsewhere now minimizes after a few seconds to a chip (the question, shortened, and the pick) that opens it again (B1242)
+- Added: Needs you cards put Later (a clock) and Runner decides (hands a DECIDE or concept choice back to the agent, who goes with its recommended option) as icons in the card's corner; a DECIDE's options show their +/- lines (F840b)
 - Changed: the chat page script is split into three files by area, no behaviour change (C111)
 - Fixed: a due restart no longer deadlocks merges: critical fixes merge at once, held merges go in after restart_wait (B1229)
 - Fixed: the automatic file-split task no longer runs alone and holds every other task (B1243)
