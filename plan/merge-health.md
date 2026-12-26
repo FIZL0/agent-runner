@@ -132,3 +132,5 @@ Update (R130): partyboard (ryha) 7 repairs, 2 evictions in a day. Read partyboar
 Update (R131): sunbird (ryha) B111 waited 5 h 17 min. Same cause as R125 (run.log 2026-12-26): B111 was in the merge queue (1 of 1) at 02:13, run down until 06:40, three restarts each stopped by weekly usage 99% with the merge unrun, then idle until 10:11. Already filed as B1260 (finished task stays unmerged when the run restarts under a usage stop). Nothing new filed.
 
 Update (R132): Clay (omarchy-desktop) 3 repairs, 2 evictions in a day. Same counts as R121/R128 (project-side test drift and one-commit repairs, CHANGELOG conflict path fixed by B1148). This worktree holds no Clay run log or repair output to show a new cause. Nothing new filed.
+
+Update (R133): iFizBox (omarchy-desktop) 2 flaky test runs in a day. Same as R122: the odd names test hit its time limit under a pause, fixed by T269 (pause-proof limit) and confirmed by T271. No new failing output here. Nothing filed.
