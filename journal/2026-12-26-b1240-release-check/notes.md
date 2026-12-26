@@ -10,3 +10,4 @@ Before (main code, new test_release_check): before.txt — IndexError: the exit-
 (gh was used, no fix task with the output). After: after.txt, all checks passed.
 
 **Not verified**: a real run against comeover's private repo (needs that project's runner); covered by stubbed gh answers.
+fails on main: python3 tests/test_task_outcome.py (test_release_check) raised IndexError, a release_check exiting 1 filed no fix task.
