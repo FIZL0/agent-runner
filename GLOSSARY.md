@@ -1210,3 +1210,10 @@ _Said_: idle hook, merge hook
 _On screen_: When the run goes idle; After each landing
 _In code_: hooks.py, [hooks] idle, merge, [run] hooks_timeout
 _Avoid_: trigger, plugin, callback
+
+**Off-limits device**:
+A machine a person marks so no agent session reaches it: no ssh, copy, launch or screenshot; its checks wait for the person.
+_Said_: off limits
+_On screen_: Off limits
+_In code_: off_limits, [devices] off_limits
+_Avoid_: blocked device, banned host
