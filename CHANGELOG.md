@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a test runs the Windows tray's real ctypes code through a fake windll: left click opens the mini run page, right click the Linux menu (T168)
 ## 0.142.2 (2026-12-25)
 
 - Fixed: a question a control session stores with plan ask reaches Needs you whatever its DECIDE wording; plan ask --replace rewords it (B1220)
