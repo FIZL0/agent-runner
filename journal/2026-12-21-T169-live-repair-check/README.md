@@ -1,11 +1,19 @@
-# T169: live run with real agent fix and repair sessions
+# T169 (+T232): live checks from the run log
 
-Carried in the B1185 session. The check is a live run of the merge queue where a finished task's gate
-fails or conflicts and real agent fix/repair sessions run, then the task lands.
+## T169: real repair session in the merge queue, then landed
+Found in /home/rycs/repos/agent-runner/.runner/run.log (live run, real sessions):
 
-Not done here: this session is itself a slot in the live run; starting a second live run with
-real model sessions on purpose (a task made to fail) would spend the person's usage and push to
-the shared branch. The fake-gate suites (tests/test_merge_queue_run.py) cover the paths.
+    2026-12-26T04:59:54 B1239: the merge fails the gate — handing it to a repair session
+    2026-12-26T05:01:17 B1239: repair 1 of 4 did not fix it (the repair session left edits uncommitted ...); another repair session starts on the merge
+    2026-12-26T05:02:27 B1239: the repair session committed 1 fix(es) on the merge: B1239: repair the merge into main: F852's load-based test_runs cap ...
+    2026-12-26T05:02:27 B1239: repaired; back in the queue, at the back
+    2026-12-26T07:02:00 B1239: landed on main
 
-**Not verified**: the live run itself (needs the person's go-ahead to spend sessions on a staged failure,
-or watching the next real repair in History).
+Result: the check passes. No code changed.
+
+## T232: stale repairs restart and re-merge
+Searched run.log for a restart held by a merge marked Being repaired with no session ("waits for the
+restart" / "restarting between merges" near repairs). Last restart between merges was 2026-12-25T23:46,
+before B1239 landed (07:02 on 12-26); none since. So no live case yet: blocked until a later date.
+
+**Not verified**: T232's live case (has not happened in the live run since B1239 landed).
