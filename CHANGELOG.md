@@ -29,6 +29,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: Home's own_names in home.json lists extra DNS names counted as this machine, so the page (and its passkey prompt) works at a name of your own (F658)
 - Fixed: checked in a browser that a blocked (spare) proposal's Needs you card renders its findings markdown (T205)
 - Changed: verified the slot trust pre-accept on a Claude Code version that shows the trust dialog (T204)
+- Fixed: Needs you sheds 'Upgrade the installed agent-runner' asks and more unanswered couldn't-reproduce questions (T199)
 ## 0.141.0 (2026-12-25)
 
 - Fixed: a (spare) proposal's Needs you card shows its findings with headings and lists (B1222)

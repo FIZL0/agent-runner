@@ -15,9 +15,10 @@ from typing import Callable
 
 NO_REPRO_DAYS = 7
 NO_REPRO = re.compile(r"\b(?:couldn'?t|could not|can'?t|cannot|did not|didn'?t|unable to) reproduce\b", re.I)
-NO_REPRO_ASK = re.compile(r'\bwhich (?:build|version)\b|\bhow did you\b|\bwhat (?:build|steps)\b', re.I)
+NO_REPRO_ASK = re.compile(r'\bwhich (?:build|version)\b|\bhow (?:exactly )?(?:did you|were|was)\b|'
+                          r'\bwhat (?:build|steps)\b|\bolder \S+ build\b', re.I)  # T199: live wordings too
 CLOSED_WHY = f'not reproduced: no answer in {NO_REPRO_DAYS} days'
-UPGRADE = re.compile(r'\bupdate agent-runner to v?(\d+(?:\.\d+)+)', re.I)
+UPGRADE = re.compile(r'\b(?:update|upgrade) (?:the installed )?agent-runner to v?(\d+(?:\.\d+)+)', re.I)
 
 
 def _v(s: str) -> tuple[int, ...]:
