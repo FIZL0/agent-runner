@@ -27,6 +27,8 @@ def merge_queue_rows(st: dict, titles: dict | None = None, now: float | None = N
             words = 'Passed, landing' if i == 0 else 'Passed, waits for the one ahead'
         elif state == 'repair':  # B1224: repair sessions run one at a time; the rest wait for one
             words = 'Being repaired' if e.get('repairing') else 'Waits for a repair'
+        elif e.get('waits'):  # B1257: held by its after: tasks, not yet on main
+            words = 'Waits for ' + ', '.join(str(w) for w in e['waits'])
         else:
             words = 'Waiting for a gate'
         rows.append({'id': tid, 'title': titles.get(tid, '') or str(e.get('title') or ''), 'state': state,

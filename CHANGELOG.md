@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the merge queue's repair test no longer fails when tasks queue in another order on a busy machine (T233)
 - Changed: merge queue helpers live in merge_run_util.py (C112)
 - Changed: checked the Needs-you review sweep runs cleanly after T193 (T208)
 - Changed: verified test_shot.py holds under parallel gate load (T229)

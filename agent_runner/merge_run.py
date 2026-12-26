@@ -260,6 +260,9 @@ class QueueRun:
             started = getattr(self, 'started', {})
             ent = [{'id': e.task, 'state': e.state, 'since': started.get(e.task) if e.state == MQ.TESTING else None}
                    for e in self.queue.entries]
+            for x, e in zip(ent, self.queue.entries):  # B1257: status names what a held entry waits for
+                if e.state == MQ.PENDING and e.after and (w := self.queue.held(e.task)):
+                    x['waits'] = list(w)
             if getattr(self.pool, 'paused', ''):  # B1173: a paused gate says so, not a climbing minute count
                 for x in ent:
                     if x['state'] == MQ.TESTING:
