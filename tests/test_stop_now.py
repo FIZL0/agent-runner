@@ -64,7 +64,7 @@ class Project:
         gate.write_text('import os, sys, time\nopen(sys.argv[1], "a").write(str(os.getpid()) + "\\n")\n'
                         'while os.path.exists(sys.argv[2]):\n    time.sleep(0.1)\n', encoding='utf-8')
         (self.root / 'runner.toml').write_text(
-            f"[run]\ntest = '{sys.executable} {gate} {self.gated} {self.slow}'\nremote = false\nweb = false\ncontrol = false\n"
+            f"[run]\ntest = '{sys.executable} {gate} {self.gated} {self.slow}'\nremote = false\nweb = false\ncontrol = false\npressure_limit = 0\n"
             f'install_skill = false\nmin_free_gb = 0\nauto_upgrade = false\nslots = 1\nrepair_merges = false\n{more}', encoding='utf-8')
         (self.root / '.gitignore').write_text('.runner/\n', encoding='utf-8')
         git(self.root, 'init', '-q', '-b', 'main')
