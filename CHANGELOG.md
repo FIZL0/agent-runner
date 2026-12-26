@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note for Clay repairs (R142)
 - Changed: merge health note for openscrap repairs (R141)
 - Changed: merge health note for flaky agent-runner runs (R139)
 - Fixed: merge health note for slow gates (R138)
