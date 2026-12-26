@@ -223,6 +223,9 @@ def cut_off(sid: str, mid_turn: bool = False) -> str | None:
         text = ' '.join(text.split())
         if last.get('error') in NOT_RESUMED:
             return None
+        from agent_runner.no_commits import api_error  # B1215: a 4xx refusal (not 429) fails again on resume
+        if api_error(text):
+            return None
         return text[:160] or f'API error {last.get("error")}'
     if mid_turn and (last['type'] == 'user' or m.get('stop_reason') in (None, 'tool_use')):
         return 'its transcript stops mid-turn'

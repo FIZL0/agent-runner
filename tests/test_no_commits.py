@@ -43,11 +43,33 @@ def test_image_refusal(repo: Path) -> None:
     T.fresh(repo)
 
 
+def test_refusal_not_resumed() -> None:
+    print('B1215: a session ended on that 400 is not a cut-off: it is never resumed, the task starts fresh')
+    import json
+    from agent_runner import watch as W
+    ask = {'type': 'user', 'message': {'role': 'user', 'content': 'do R1'}}
+
+    def err(text: str, kind: str | None) -> dict:
+        d = {'type': 'assistant', 'isApiErrorMessage': True,
+             'message': {'stop_reason': 'stop_sequence', 'content': [{'type': 'text', 'text': text}]}}
+        if kind:
+            d['error'] = kind
+        return d
+    rows = {'img': [ask, err(IMG, 'unknown')], 'bare': [ask, err(IMG, None)],
+            'net': [ask, err("API Error: Can't reach the API server (EAI_AGAIN)", 'server_error')],
+            'lim': [ask, err('API Error: 429 rate_limit_error', 'rate_limit')]}
+    with mock.patch.object(W, 'entries', lambda sid, skip_bad=False: iter(json.loads(json.dumps(rows[sid])))):
+        eq(W.cut_off('img'), None, 'an oversized image (error kind unknown) is no cut-off')
+        eq(W.cut_off('bare'), None, 'nor with no error kind')
+        check(bool(W.cut_off('net')), 'a network drop still resumes')
+        check(bool(W.cut_off('lim')), 'a usage limit still resumes')
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as td:
         repo = T.make_repo(Path(td).resolve())
         state.init(repo)
-        return report([lambda: test_image_refusal(repo)])
+        return report([lambda: test_image_refusal(repo), test_refusal_not_resumed])
 
 
 if __name__ == '__main__':
