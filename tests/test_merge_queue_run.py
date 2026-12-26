@@ -341,6 +341,37 @@ def t_stack_conflict_requeues():
     eq(q.done, [('requeue', 'Q3')], 'Q3 went back in the queue')
 
 
+def t_stack_conflict_again_holds():
+    """B1261: the same commit conflicting with the stack a second time is not requeued (that looped ~100 times a
+    minute): it waits out of the queue until the entries now in it have left, then goes back in."""
+    from agent_runner import merge as M, state as RR
+    top = Path(tempfile.mkdtemp())
+    d = top / 'stackagain'
+    d.mkdir()
+    git(d, 'init', '-q', '-b', 'main')
+    (d / 'runner.toml').write_text(f'[run]\ntest = "true"\nremote = false\nhome = "{(top / "home").as_posix()}"\n')
+    (d / '.gitignore').write_text('.runner/\n')
+    git(d, 'add', '-A')
+    git(d, 'commit', '-q', '-m', 'start')
+    task(d, 'Q3', {'own.txt': 'task\n'})
+    RR.init(d)
+    q = R.QueueRun(d, 'main', lambda *a: 'true', size=1, root=top / 'gates', can_start=lambda: True, log=lambda s: None)
+    q.queue.add('Q1')
+    back = []
+    q.requeue = back.append
+    for _ in range(3):
+        q.why['Q3'] = 'its gate failed'
+        q.out['Q3'] = 'the gate could not run: task/Q3 conflicts with the stack (CONFLICT)'
+        R._repair_in(q, 'Q3', 'main')
+    eq(back, ['Q3'], 'requeued once, then held while the same commit clashes with the same stack')
+    eq(q.stack_held, {'Q3': {'Q1'}}, 'Q3 waits for Q1 to leave the queue')
+    q._free_stack_held()
+    eq(back, ['Q3'], 'still held while Q1 is in the queue')
+    q.queue.entries.clear()
+    q._free_stack_held()
+    eq((back, q.stack_held), (['Q3', 'Q3'], {}), 'back in the queue once Q1 left it')
+
+
 def t_gates_run_through_limits():
     """B1185: a suspended slot (usage limits) does not stop the gates: a passing entry lands; a failing one
     waits for its repair session until the limits reset."""
@@ -437,4 +468,4 @@ def t_after_note_does_not_hold():
 
 sys.exit(report([t_after_note_does_not_hold, t_five_in_order, t_failing_middle_repaired, t_red_main_and_release, t_restart_and_flag,
                  t_run_drives_queue, t_run_repair_requeues, t_repair_says_mains_own_holds,
-                 t_conflict_goes_to_fix_session, t_failed_fix_redoes_fresh, t_stack_conflict_requeues, t_gates_run_through_limits, t_test_runs_cap]))
+                 t_conflict_goes_to_fix_session, t_failed_fix_redoes_fresh, t_stack_conflict_requeues, t_stack_conflict_again_holds, t_gates_run_through_limits, t_test_runs_cap]))
