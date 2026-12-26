@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note for the day's repairs (R120)
 - Changed: release 0.144.0 (V118)
 ## 0.144.0 (2026-12-27)
 
