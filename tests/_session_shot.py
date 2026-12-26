@@ -50,7 +50,7 @@ window.EventSource = class { addEventListener() {} close() {} };
 # opens the chat, waits for the frame's first whole draw, then writes what it measured in <pre id="shotout">
 PROBE = r"""<script>(async()=>{const out={},wait=ms=>new Promise(r=>setTimeout(r,ms));try{
 takeSnap(JSON.parse(JSON.stringify(FAKE)));render(true);await wait(300);open('__NAME__');
-for(let i=0;i<__WAIT__&&!FD.drawn;i++)await wait(100);await wait(800);
+for(let i=0;i<__WAIT__&&!FD.drawn;i++)await wait(100);await wait(__SETTLE__);
 out.drawn=FD.drawn;out.up=FD.up;out.winH=innerHeight;out.winW=innerWidth;
 const f=FD.frame, fr=f&&f.getBoundingClientRect(), d=f&&f.contentDocument;
 const rows=d?[...d.querySelectorAll('.xterm-rows>div')]:[], vis=rows.filter(r=>r.textContent.trim());
@@ -82,19 +82,19 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
-def page(wait_ms: int) -> bytes:
+def page(wait_ms: int, settle_ms: int = 800) -> bytes:
     html = re.sub(r'<link rel="stylesheet" href="https[^>]*>', '', web_snapshot.page_html().decode())
     snap = json.dumps(snapshot()).replace('&', '&amp;').replace('"', '&quot;')
     stub = STUB.replace('<script>', f'<script data-snap="{snap}">', 1)
-    probe = PROBE.replace('__NAME__', NAME).replace('__WAIT__', str(wait_ms // 100))
+    probe = PROBE.replace('__NAME__', NAME).replace('__WAIT__', str(wait_ms // 100)).replace('__SETTLE__', str(settle_ms))
     return html.replace('<head>', '<head>' + stub, 1).replace('</body>', probe + '</body>', 1).encode()
 
 
 class Serve:
     """The run page's part of the chain, on a free port of its own; ttyd behind it on another."""
 
-    def __init__(self, ttyd_port: int, wait_ms: int):
-        app = page(wait_ms)
+    def __init__(self, ttyd_port: int, wait_ms: int, settle_ms: int = 800):
+        app = page(wait_ms, settle_ms)
 
         class H(BaseHTTPRequestHandler):
             def log_message(self, *a):
@@ -188,8 +188,22 @@ def claude_end(n: int = 40) -> list[str]:
             '  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← 2 agents'])
 
 
-def shoot(width: int, lines: list[str], png: Path, height: int = 800, wait_ms: int = 8000) -> dict:
-    """The run page at `width` x `height` with the chat on a session that printed `lines` and now waits."""
+def claude_cmd(prompt: str = 'Reply with exactly the word: ready') -> list[str] | None:
+    """A real Claude Code session (T237): interactive, one short prompt, run in this repo's folder (a scratch folder
+    would stop on Claude Code's 'Trust this folder?' screen); None with no claude."""
+    exe = shutil.which('claude')
+    if not exe:
+        return None
+    work = str(Path(__file__).resolve().parent.parent)
+    # the tests' own CLAUDE_CONFIG_DIR is a bare scratch one (onboarding, no login): the real session takes the person's
+    return ['env', '-u', 'CLAUDE_CONFIG_DIR', 'sh', '-c', f'cd {shlex.quote(work)} && exec {shlex.quote(exe)} {shlex.quote(prompt)}']
+
+
+def shoot(width: int, lines: list[str], png: Path, height: int = 800, wait_ms: int = 8000,
+          cmd: list[str] | None = None, settle_ms: int = 800) -> dict:
+    """The run page at `width` x `height` with the chat on a session that printed `lines` and now waits.
+    `cmd` (T237): run that command in ttyd instead (a real agent CLI, e.g. `claude_cmd()`), and give it `settle_ms`
+    after the frame's first draw to reach its screen before the probe measures."""
     ttyd, chromium = shutil.which('ttyd'), chrome()
     if not ttyd or not chromium:
         return {'skip': 'needs ttyd and chromium'}
@@ -198,7 +212,7 @@ def shoot(width: int, lines: list[str], png: Path, height: int = 800, wait_ms: i
     script.write_text(session_script(lines), encoding='utf-8')
     tport = free_port()
     proc = subprocess.Popen([ttyd, '-W', '-p', str(tport), '-i', '127.0.0.1', '-b', f'/t/{TOKEN}/{NAME}',
-                             *session_frame.ttyd_options('dark'), 'sh', str(script)],
+                             *session_frame.ttyd_options('dark'), *(cmd or ['sh', str(script)])],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     srv = None
     try:
@@ -208,7 +222,7 @@ def shoot(width: int, lines: list[str], png: Path, height: int = 800, wait_ms: i
                 break
             except OSError:
                 time.sleep(0.1)
-        srv = Serve(tport, wait_ms)
+        srv = Serve(tport, wait_ms, settle_ms)
         url = f'http://127.0.0.1:{srv.port}/?t={TOKEN}'
         return _drive(chromium, url, width, height, png, tmp, wait_ms)
     finally:
