@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a container command's own --memory/--cpus no longer hides the slot's limits, and Go on unpauses containers paused before a run restart (F861)
 - Fixed: a test suite could edit the real plan through the merge health check; B874 now blames only the suite that committed (B1259)
 - Changed: checked that full test gates pass beside 5 task slots on a live run (T233 follow-up) (T240)
 - Fixed: T241 checked B1257's after-id fix on sunbird's real B111 line (T241)
