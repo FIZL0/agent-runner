@@ -51,11 +51,11 @@ def project(name: str, gate: bool = False) -> Path:
         (d / 'tests/test_y.py').write_text('import sys\nsys.exit(0)\n')
         (d / 'runner.toml').write_text(
             '[run]\ntest = \'for t in tests/test_*.py; do echo "== $t"; python3 "$t" || '
-            '{ echo "FAILED or timed out: $t"; exit 1; }; done\'\nmin_free_gb = 0\nremote = false\n'
+            '{ echo "FAILED or timed out: $t"; exit 1; }; done\'\nmin_free_gb = 0\ntest_runs = 2\nremote = false\n'
             f'repair_merges = false\nmerge_queue = true\nhome = "{(top / "home").as_posix()}"\n', encoding='utf-8')
     else:
       (d / 'runner.toml').write_text(
-        f'[run]\ntest = "python3 check.py"\nmin_free_gb = 0\nremote = false\nrepair_merges = false\n'
+        f'[run]\ntest = "python3 check.py"\nmin_free_gb = 0\ntest_runs = 2\nremote = false\nrepair_merges = false\n'
         f'failures = \'^FAILED: (\\S+)\'\nretest = "python3 check.py"\n'
         f'merge_queue = true\nhome = "{(top / "home").as_posix()}"\n', encoding='utf-8')
     (d / '.gitignore').write_text('.runner/\n', encoding='utf-8')
