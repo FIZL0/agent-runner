@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note for sunbird B111 wait (cause already filed as B1260) (R131)
 - Changed: merge health note for lumen repairs (R129)
 - Changed: checked the look of Runner Home's Use spare limit card at phone and desk widths (no code change) (T242)
 - Changed: T243 checked the caps-ignored status line of a forced run at 95% weekly usage (T243)
