@@ -346,6 +346,10 @@ DEFAULTS: dict = {
         'trusted_networks': [],  # CIDRs (or 'tailnet') whose clients open the run's own page without its key;
                                 # [] = the key always. Through Runner Home its own list counts (`home trust`)
     },
+    'devices': {
+        'off_limits': [],       # machines no session may reach (ssh, scp, rsync, `device ssh`), by name, ssh
+                                # alias, Tailscale name or IP: their people use them. Runner Home's Devices toggles it
+    },
     'models': {
         'provider': 'claude',   # the provider of every model below written as a bare name (opus, sonnet, haiku
                                 # or the provider's own id): claude, copilot, codex, gemini, ollama or one of

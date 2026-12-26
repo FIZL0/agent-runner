@@ -48,6 +48,7 @@ document.addEventListener('click',async e=>{
   if(q('[data-up]')){goUp(false,!e.detail);return}
   if(x=q('[data-alltab]')){H.tab=x.dataset.alltab;tabStore.set('ar-alltab',H.tab);devLeave();S.drawer=false;render(true);loadDevices();return}
   if(q('[data-pmore]')){H.more=!H.more;render(true);return}
+  if(x=q('[data-offlimits]')){offLimitsSet(x.dataset.offlimits,x.checked);return}  // F854
   if(x=q('[data-devopen]')){devOpen(x.dataset.devopen);return}  // B818a: a device's page, and what is on it
   if(q('[data-devback]')){devBack();return}
   if(q('[data-devload]')){devLoad();render(true);return}
