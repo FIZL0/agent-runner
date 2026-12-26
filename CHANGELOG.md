@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note for agent-runner flakes (R126)
 - Changed: merge health note for sunbird (R125)
 - Fixed: containers and detached children a slot starts obey its limits and Pause (via B1248a, B1248b) (B1248)
 - Fixed: a test suite could edit the real plan through the merge health check; B874 now blames only the suite that committed (B1259)
