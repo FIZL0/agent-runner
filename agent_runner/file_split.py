@@ -1,5 +1,5 @@
 """File split (F200b, `[run] split_files`): when free slots start nothing because ready tasks wait for one file, the run
-queues a critical (alone) task that splits that file, and its test, by area.
+queues a critical task (not alone: B1243) that splits that file, and its test, by area.
 
 The run's settings (ROOT, C) are read from `state` when used, not imported, so `init` reaches this module too."""
 from __future__ import annotations
@@ -143,7 +143,7 @@ def queue_file_split(running: dict, tried: set, branch: str, force: bool = False
             if seen(f):
                 continue
             ids = waits[f]
-            tid = P.add(kind(), task_text(f, ids, tests_of(f, tracked)), todo=S.ROOT / rel, pri='critical', alone_=True)
+            tid = P.add(kind(), task_text(f, ids, tests_of(f, tracked)), todo=S.ROOT / rel, pri='critical')  # B1243: not (alone); it holds only tasks on its files
             if not S.commit_plan(f'Plan: {tid}, split {f}', rel):
                 S.git('checkout', '-q', '--', rel)
                 return ''

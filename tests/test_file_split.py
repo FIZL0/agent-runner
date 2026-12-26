@@ -59,11 +59,11 @@ def test_trigger(tmp: Path):
     repo = project(tmp, on('src/a.py'))
     eq(go(), 'C1', 'queued')
     l = line(repo, 'C1')
-    check('(follow-up, critical) (alone) Split `src/a.py` by area: 3 ready tasks waited for it (T2, T3, T4)' in l,
-          'critical, alone, and it says who waited', l)
+    check('(follow-up, critical) Split `src/a.py` by area: 3 ready tasks waited for it (T2, T3, T4)' in l,
+          'critical, not alone (B1243), and it says who waited', l)
     check('no behaviour change' in l and "narrow the open tasks' files" in l, 'what it asks', l)
     eq(P.fields(l)['files'], ['src/a.py', 'tests/test_a.py'], 'it names the file and its test')
-    check(P.alone(l), 'the run reads it as alone')
+    check(not P.alone(l), 'the run does not read it as alone (B1243)')
     eq(plan_split.too_big('C1', state_m.C, repo / 'plan/TODO.md'), '', 'not over [run] task_size')
     eq(git(repo, 'status', '--porcelain'), '', 'committed')
     eq(git(repo, 'log', '-1', '--format=%s'), 'Plan: C1, split src/a.py', 'as a plan commit')
@@ -73,6 +73,11 @@ def test_trigger(tmp: Path):
     check(ev['kind'] in status.LATELY, 'status lists it')
     eq(status.since_event(ev, {})[1:], ('C1', 'queued C1 to split src/a.py: 3 ready tasks wait for it'), 'and says it')
     eq(sched_m.pick({}, set(), 'main')[0], 'C1', 'it goes first once nothing runs')
+    P.add('T', 'other work | files: src/b.py', todo=repo / 'plan/TODO.md')
+    tid = next(l for l in P.lines(repo / 'plan/TODO.md') if 'other work' in l).split('**')[1]
+    git(repo, 'commit', '-qam', 'other work')
+    c1 = {t[0]: t for t in sched_m.tasks('main')}['C1']
+    eq(sched_m.pick({1: c1}, {'C1'}, 'main')[0], tid, 'a task on another file starts while C1 runs (B1243)')
 
 
 def test_no_trigger(tmp: Path):
