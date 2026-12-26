@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: pause also holds a slot's children that left its process group (setsid, background builds) by freezing the slot's scope (B1248b)
 - Changed: release 0.143.1 (V114)
 ## 0.143.1 (2026-12-25)
 
