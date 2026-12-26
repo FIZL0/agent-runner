@@ -128,6 +128,8 @@ def stop(run) -> int:
             procs.setdefault(n, p)
             running.setdefault(n, task)
     loop.end_sessions(procs, running)
+    from agent_runner import containers
+    containers.stop_run()  # B1248a: the run's containers end with it
     run.procs.clear()
     run.running.clear()
     ending.join(QUIET + 4)

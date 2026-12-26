@@ -18,7 +18,7 @@ import urllib.parse
 import uuid
 from pathlib import Path
 
-from agent_runner import audit, build_clean, inbox_lock, slot_prep, join, no_push, plan as P, plan_concepts, plan_guard, plat, model_check, pr, slot_oom, pr_feedback, sched, session_theme, shared_tools, stack, stranded, task_size
+from agent_runner import audit, build_clean, containers, inbox_lock, slot_prep, join, no_push, plan as P, plan_concepts, plan_guard, plat, model_check, pr, slot_oom, pr_feedback, sched, session_theme, shared_tools, stack, stranded, task_size
 from agent_runner.attach import UnloggedFile, Viewers, pty_resize, pty_write
 pipe_send = lambda *a: __import__('agent_runner.conpty', fromlist=['x']).pipe_send(*a)  # C68: ConPTY loads on Windows only
 from agent_runner.config import finished_mark, pinned_login, runner_cmd, shown_cmd
@@ -573,7 +573,7 @@ def shared_env() -> list[str]:
 
 def merge_env() -> dict:
     """The merge worktree's gate environment: ours and `shared_env`, so the merge builds the way the slots do."""
-    return {**os.environ, **env_vars(shared_env())}
+    return {**os.environ, **env_vars(shared_env() + containers.session_env('merge', SLOTS))}  # B1248a: gates' containers too
 
 
 def slot_env(n: int | None) -> list[str]:
@@ -593,8 +593,8 @@ def slot_env(n: int | None) -> list[str]:
     from agent_runner import machine_budget as mb  # F859: build jobs from the cores over all runs' live slots and gates
     env += [f'{k}={v}' for k, v in mb.jobs_env(str(C.root), 1, {**os.environ, **env_vars(env)}, SLOTS_DIR / f's{n}' if n is not None else None).items()]
     env += [f'{k}={v}' for k, v in no_push.env({**os.environ, **env_vars(env)}).items()] if C.no_push else []  # F400
-    return env + ([f'{PRESENCE_ENV}={quiet_file("slots")}'] if n is not None and remote_slots_on()
-                  else [])  # F564: a slot never pushes; [run] silent is for control sessions
+    return env + containers.session_env('merge' if n is None else n, SLOTS) + ([f'{PRESENCE_ENV}={quiet_file("slots")}'] if n is not None and remote_slots_on()
+                  else [])  # F564: a slot never pushes; [run] silent is for control sessions; B1248a: containers' limits
 
 
 # While the file it names exists, Claude Code pulses "client present" just before each push-triggering state
