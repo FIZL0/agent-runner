@@ -30,6 +30,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: done --blocked refuses a phone, Windows or run-behaviour CONFIRM until the simulator, Chromium, Wine or a scratch run was tried; phone checks no longer queue needs: iphone15 (F855)
 - Changed: checked the chat message box placeholder on the iOS simulator (B1219 check) (T202)
 - Changed: checked live that the run page keeps its connection across a run restart (B1231) (T209)
+- Changed: checked live that repeat flakes file one fix task via real plan add (no code change) (T215)
 - Changed: the chat page script is split into three files by area, no behaviour change (C111)
 - Fixed: a due restart no longer deadlocks merges: critical fixes merge at once, held merges go in after restart_wait (B1229)
 - Fixed: the automatic file-split task no longer runs alone and holds every other task (B1243)
