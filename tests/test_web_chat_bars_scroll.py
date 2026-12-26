@@ -99,7 +99,10 @@ def test_phone_chat(tmp: Path) -> None:
         shot('older')
         drag(tab, -150)
         o = json.loads(tab.eval(STATE))
-        eq(o['slim'], False, 'scrolling down again, they come back')
+        eq(o['slim'], True, 'scrolling down while still read back keeps the slim row (B1237)')
+        drag(tab, -5000)
+        o = json.loads(tab.eval(STATE))
+        eq(o['slim'], False, 'scrolling down to the end, they come back')
         check(o['top'] > 40, 'the top bar shows again', o)
         shot('newer')
     finally:

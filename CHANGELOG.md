@@ -7,6 +7,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: a session the model API refused for its content (an image over 8000 px) is started fresh, not resumed into the same refusal (B1215)
 - Changed: T210 checked the B1241 restart fix by its test; live restart watch left to the person (T210)
 - Changed: a version item on Needs you checks agent-runner's version on every known host over ssh (T211)
+- Fixed: a session read back no longer brings the full dock up on a small down scroll; the end, a hover or a tap on the slim row does (B1237)
 - Changed: the chat page script is split into three files by area, no behaviour change (C111)
 - Fixed: a due restart no longer deadlocks merges: critical fixes merge at once, held merges go in after restart_wait (B1229)
 - Fixed: the automatic file-split task no longer runs alone and holds every other task (B1243)

@@ -554,3 +554,6 @@ function workDraw(){for(const e of document.querySelectorAll('[data-workfor]')){
 setInterval(()=>{if(!FD.shown||document.hidden)return;workDraw();if(feedMute()!==FD.muted){feedSkin();feedPlace()}if(Date.now()-FD.liveAt>=LIVE_EVERY)liveLoad()},1000);
 addEventListener('input',e=>{if(e.target.matches&&e.target.matches('[data-in]')){FD.typed=Date.now();if(FD.slim)feedSlim(false)}});
 addEventListener('keydown',e=>{if(FD.slim&&e.target.matches&&e.target.matches('[data-in]')&&e.key!=='Escape')feedSlim(false)});
+/* B1237: a mouse resting on the slim row brings the whole dock back (a tap does it in 183-click.js) */
+function slimHover(e){if(FD.slim&&e.pointerType==='mouse'&&e.target.closest&&e.target.closest('[data-slimbox]'))feedSlim(false)}
+$('slimbox').addEventListener('pointerover',slimHover);

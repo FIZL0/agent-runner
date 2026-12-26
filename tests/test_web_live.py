@@ -1235,7 +1235,7 @@ function scroll(px) {
   finger += px;
   const b = feedBars(px, FD); FD.run = b.run; if (b.slim !== FD.slim && (!b.slim || FD.jump)) FD.slim = b.slim;
   const take = feedShare(px, FD); FD.off -= take; frame -= take;
-  const [n, left] = feedSteps(rest + px - take, ROW); rest = left; hist -= n * ROW; FD.jump = hist > 0;
+  const [n, left] = feedSteps(rest + px - take, ROW); rest = left; hist -= n * ROW; if (FD.jump && hist <= 0) FD.slim = false; FD.jump = hist > 0;  // B1237: reaching the end brings the dock (feedSee's ended)
   if (Math.abs(-finger - (hist + frame)) >= ROW) bad++;
 }
 for (let i = 0; i < 100; i++) scroll(-4);
