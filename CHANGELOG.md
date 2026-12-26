@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: Settings: Use spare limit description names the Now choice (F842)
 - Changed: the chat page script is split into three files by area, no behaviour change (C111)
 ## 0.142.3 (2026-12-25)
 
