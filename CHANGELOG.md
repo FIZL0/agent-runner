@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: docker and podman containers a slot or gate starts get the slot's CPU and memory share and labels; Pause pauses them and a slot's end or stop --force stops them (B1248a)
 - Changed: release 0.143.1 (V114)
 ## 0.143.1 (2026-12-25)
 
