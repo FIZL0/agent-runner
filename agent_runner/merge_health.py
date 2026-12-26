@@ -115,6 +115,8 @@ def stats(events: list[tuple[float, str]], now: float | None = None, window: flo
             s['flakes'].append(msg)
         if REPAIR.search(msg):
             s['repairs'] += 1
+        if 'caught before the merge queue' in msg:  # F856: done sent it back to its own session instead
+            s['caught'] = s.get('caught', 0) + 1
         if EVICT.search(msg):
             s['evictions'] += 1
         if ids and LANDED.search(msg):
@@ -236,7 +238,7 @@ def page(all_stats: dict[str, dict], found: list[dict], now: float | None = None
     rows = ''.join(
         f'<tr><td>{e(n)}</td><td>{s["landed"]}</td><td>{_mins(s["wait_median"])}</td><td>{_mins(s["wait_worst"])}</td>'
         f'<td>{s["gates"]}</td><td>{s["gates_at_once"]}</td><td>{s["gate_minutes"]:.0f} / {s["gate_worst"]:.0f}</td>'
-        f'<td>{len(s["missed"])}</td><td>{len(s["flakes"])}</td><td>{s["repairs"]}</td><td>{s["evictions"]}</td>'
+        f'<td>{len(s["missed"])}</td><td>{len(s["flakes"])}</td><td>{s["repairs"]}{" (+%d caught at done)" % s["caught"] if s.get("caught") else ""}</td><td>{s["evictions"]}</td>'
         f'<td>{len(s["waiting"])}</td><td>{e(s["life"] or "-")}</td></tr>' for n, s in sorted(all_stats.items()))
     items = ''.join(f'<li><b>{e(f["what"])}</b><br>Recommended: {e(f["change"])}</li>' for f in found)
     return ('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">'

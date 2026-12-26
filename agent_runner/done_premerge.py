@@ -65,12 +65,15 @@ def premerge(cwd: Path, tid: str) -> tuple[bool, str]:
         return True, ''  # main has not moved since the branch left it: done's own gate covered it
     m = git('merge-tree', '--write-tree', '--name-only', work, tip, cwd=cwd)
     if m.returncode:
-        lines = m.stdout.strip().splitlines()
-        files = [l for l in lines[1:] if l and not l.startswith(('Auto-merging', 'CONFLICT'))]
-        files = [l for l in files if not re.match(r'^\s', l)][:10]
+        lines = m.stdout.splitlines()
+        names = []
+        for l in lines[1:]:  # --name-only: the tree, the conflicted files, a blank line, then messages
+            if not l.strip():
+                break
+            names.append(l.strip())
         return False, (f'{tid} conflicts with the latest {main}: merge it into your branch '
                        f'(`git merge {main}`), resolve, and run done again. Conflicting files: '
-                       f'{", ".join(f for f in files if f) or "see git merge"}')
+                       f'{", ".join(names[:10]) or "see git merge"}')
     tree = m.stdout.strip().splitlines()[0]
     merged = git('commit-tree', tree, '-p', work, '-p', tip, '-m', f'{tid}: premerge with {main}', cwd=cwd).stdout.strip()
     files = git('diff', '--name-only', f'{tip}...{work}', cwd=cwd).stdout.split()
@@ -81,13 +84,15 @@ def premerge(cwd: Path, tid: str) -> tuple[bool, str]:
     wt = scratch / 'wt'
     try:
         if git('worktree', 'add', '--detach', str(wt), merged, cwd=cwd).returncode:
-            return True, ''  # no scratch worktree: the merge queue's gate still runs
+            return True, 'could not make a scratch worktree to try it on the latest main; the merge queue tests it'
         rc, out = shell(cmd, wt, {**os.environ, 'AGENT_RUNNER_CHANGED': '\n'.join(files)}, c.run['command_timeout'])
     finally:
         git('worktree', 'remove', '--force', str(wt), cwd=cwd)
         shutil.rmtree(scratch, ignore_errors=True)
-    if rc is None or rc == 0:
-        return True, CLEAN if rc == 0 else ''
+    if rc is None:
+        return True, f'trying it on the latest main ran past [run] command_timeout; the merge queue tests it'
+    if rc == 0:
+        return True, CLEAN
     tail = '\n'.join((out or '').strip().splitlines()[-15:])
     return False, (f'{tail}\n\n{tid} passes on its own base but fails merged with the latest {main} (`{cmd}`). '
                    f'Merge {main} into your branch (`git merge {main}`), fix it, and run done again.')
@@ -101,7 +106,7 @@ def run(cwd: Path, tid: str) -> int:
     ok, said = premerge(cwd, tid)
     if not said:
         return 0
-    line = f'{tid}: {CLEAN}' if ok else f'{tid}: {CAUGHT}; sent back to its session'
+    line = f'{tid}: {said.splitlines()[0]}' if ok else f'{tid}: {CAUGHT}; sent back to its session'
     try:  # the run's log (done runs outside the run's process, so straight to the file)
         import datetime as dt
         with open(cfg(cwd).notes('run.log'), 'a', encoding='utf-8') as f:

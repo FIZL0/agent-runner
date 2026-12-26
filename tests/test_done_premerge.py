@@ -71,6 +71,24 @@ def test_main_pushes_over_cap():
         eq(done_premerge.counts(log)['caught'], 1, 'the run log counts one failure caught before the queue')
 
 
+def test_conflict_goes_back():
+    print('F856: a conflict with main goes back to the session, naming the file')
+    with tempfile.TemporaryDirectory() as t:
+        root, env = make(Path(t))
+        git(root, 'checkout', '-q', '-b', 'task/B2')
+        a = root / 'a.py'
+        a.write_text('x0 = "task"\n' + ''.join(a.read_text().splitlines(True)[1:]), encoding='utf-8')
+        git(root, 'commit', '-qam', 'B2: x0')
+        git(root, 'checkout', '-q', 'main')
+        a.write_text('x0 = "main"\n' + ''.join(a.read_text().splitlines(True)[1:]), encoding='utf-8')
+        git(root, 'commit', '-qam', 'main x0')
+        git(root, 'checkout', '-q', 'task/B2')
+        r = run(root, 'done', 'B2', 'B2: x0', '--reproduced', 'obvious', env=env)
+        out = r.stdout + r.stderr
+        check(r.returncode == 1, 'done refuses', out)
+        has(out, r'conflicts with the latest main.*Conflicting files: a\.py$', 'and names the file')
+
+
 def test_clean_merge_goes_on():
     print('F856: work that still passes merged with main finishes as before')
     with tempfile.TemporaryDirectory() as t:
@@ -98,4 +116,4 @@ def test_counts():
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([test_counts, test_main_pushes_over_cap, test_clean_merge_goes_on]))
+    raise SystemExit(report([test_counts, test_main_pushes_over_cap, test_conflict_goes_back, test_clean_merge_goes_on]))
