@@ -55,10 +55,10 @@ check(all(a in U.ACTIONS and a not in W.WEB_REFUSED for a in ('goal_pause', 'goa
 
 page = Path(__file__).resolve().parent.parent / 'agent_runner' / 'page'
 js = (page / '079-home-goal.js').read_text()
-check('goalHTML' in (page / '090-chats.js').read_text(), 'Home draws Goals')
+check('goalHTML' in (page / '090-chats_tail.js').read_text(), 'Home draws Goals')
 check("'goal_new'" in js and "tq('goals')" in js, 'page uses goal_new and GET /goals')
 # F621: + Goal stands where work is added, not low on Home
-chats = (page / '090-chats.js').read_text()
+chats = (page / '090-chats_tail.js').read_text()
 chips = chats[chats.index('function homeChips'):]
 chips = chips[:chips.index('\n}')]
 check('data-about="new"' in chips and 'data-goal="open"' in chips, 'Home chips: Add a task and + Goal')

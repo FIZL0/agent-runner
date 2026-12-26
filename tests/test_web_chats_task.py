@@ -73,7 +73,7 @@ def test_auto_min() -> None:
 
 
 def test_toggle() -> None:
-    page = (Path(__file__).resolve().parents[1] / 'agent_runner' / 'page' / '090-chats.js').read_text(encoding='utf-8')
+    page = (Path(__file__).resolve().parents[1] / 'agent_runner' / 'page' / '090-chats_sess.js').read_text(encoding='utf-8')
     check("closest('[data-tmin],[data-tshow]')" in page and 'else TOPEN.add(n)' in page,
           'a tap on the header minimizes or shows the card, and showing it keeps it open')
 
@@ -123,12 +123,12 @@ def test_open_in_place_f584b() -> None:
     click = (d / '183-click.js').read_text(encoding='utf-8')
     line = next(x for x in click.splitlines() if "q('[data-task]')" in x)
     check('openTask(' in line and 'taskGo' not in line, 'a row tap opens the task in place: no navigation to Work')
-    chats = (d / '090-chats.js').read_text(encoding='utf-8')
+    chats = (d / '090-chats_sess.js').read_text(encoding='utf-8')
     check('S.taskOpen.chat)' in chats, 'the card draws the task open on the chat list')
 
 
 def test_page() -> None:
-    page = (Path(__file__).resolve().parents[1] / 'agent_runner' / 'page' / '090-chats.js').read_text(encoding='utf-8')
+    page = (Path(__file__).resolve().parents[1] / 'agent_runner' / 'page' / '090-chats_sess.js').read_text(encoding='utf-8')
     check("ask=(tchip?'':tc)+(q||closedCard(n))" in page and 'aria-label="The session">${tchip}' in page, 'the card stands over the question card in the dock')
     check(".join('')}${tchip}" not in page and '">${tchip}${sessionChips(' in page, 'B1080: the minimized Tasks chip leads the session row, so a busy row at 390px never scrolls it out of view')
 
@@ -138,7 +138,7 @@ def test_page() -> None:
 def test_one_motion_f593() -> None:
     d = Path(__file__).resolve().parents[1] / 'agent_runner' / 'page'
     chats, q, dismiss, css = ((d / f).read_text(encoding='utf-8') for f in
-                              ('090-chats.js', '095-question.js', '096-dismiss.js', '050-chats.css'))
+                              ('090-chats_sess.js', '095-question.js', '096-dismiss.js', '050-chats.css'))
     card = chats[chats.index('function chatTaskCard'):chats.index('const taskWhen')]
     check(card.count('dockDraw()') == 2 and 'render();' not in card, 'task card: minimize, grow and hide draw through dockDraw (B1077: it never minimizes itself in view)')
     check('.animate(' not in card and '.animate(' not in q, 'no popup animates on its own')

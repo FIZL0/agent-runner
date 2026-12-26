@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory() as d:
 
 page = (Path(__file__).resolve().parents[1] / 'agent_runner/page/099-digest.js').read_text()
 check('digest_take' in page and 'digest_close' in page, 'the page card sends both actions')
-chats = (Path(__file__).resolve().parents[1] / 'agent_runner/page/090-chats.js').read_text()
+chats = (Path(__file__).resolve().parents[1] / 'agent_runner/page/090-chats_tail.js').read_text()
 check('digestCard()' in chats, 'Needs you draws the digest card')
 
 # B1049: the card follows the items shown: none listed (or none with a recommended answer), no Close-only card

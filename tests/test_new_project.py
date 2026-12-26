@@ -52,7 +52,7 @@ qa = {q['key']: q for q in ui_model_chat.quick_asks()}
 check('newproject' in qa, 'quick ask listed')
 has(qa['newproject']['text'], r'agent-runner new-project', 'it tells Claude the command')
 has(qa['newproject']['text'], r'name options', 'names come at the end')
-js = (ROOT / 'agent_runner/page/090-chats.js').read_text()
+js = (ROOT / 'agent_runner/page/090-chats_tail.js').read_text()
 has(js, r'data-quick="newproject"', 'the chip is on the page')
 
 raise SystemExit(1 if FAILED else print('\nall checks passed'))

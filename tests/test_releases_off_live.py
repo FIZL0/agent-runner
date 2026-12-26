@@ -31,7 +31,7 @@ def test_work_no_new_release() -> None:
     if not shutil.which('node'):
         print('  (no node here: not run)')
         return
-    chats = (ROOT / 'agent_runner' / 'page' / '090-chats.js').read_text(encoding='utf-8')
+    chats = (ROOT / 'agent_runner' / 'page' / '090-chats_tail.js').read_text(encoding='utf-8')
     shared = (ROOT / 'agent_runner' / 'page' / '030-shared.logic.js').read_text(encoding='utf-8')
     fn = chats[chats.index('function newReleaseCard('):chats.index('/* F426f')]
     on = re.search(r'const releasesOn=.*?;\n', shared).group(0)

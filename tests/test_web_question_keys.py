@@ -22,7 +22,7 @@ const keys = () => (sessRow(S.thread) + keysRow()).split('class="keys"').length 
 
 
 def run(tmp: Path, steps: str) -> list | None:
-    js = (W.PAGE_DIR / '090-chats.js').read_text(encoding='utf-8')
+    js = (W.PAGE_DIR / '090-chats.js').read_text(encoding='utf-8') + (W.PAGE_DIR / '090-chats_sess.js').read_text(encoding='utf-8')
     row = js[js.index('const keyButtons='):js.index('/* the screen\'s text in a sheet')]
     sess = js[js.index('const sessUp='):]
     return M.run(tmp, STUBS + row + sess[:sess.index('\n}\n') + 3] + steps)
