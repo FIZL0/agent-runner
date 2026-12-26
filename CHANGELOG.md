@@ -9,6 +9,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: tests/test_audit.py no longer fails under load: its landing stamps no longer race the wall clock (T220)
 - Fixed: tests/test_off_limits.py failed in the runner's gate when node is a mise shim (B1249)
 - Changed: checked on the iOS simulator that tapping the empty slim chat box and typing shows only the words (T202's skipped check) (T221)
+- Changed: T219 noted that Runner decides' journal line awaits its first live use (T219)
 - Changed: release 0.143.1 (V114)
 ## 0.143.1 (2026-12-25)
 
