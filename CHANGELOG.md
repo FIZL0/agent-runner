@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: checked that the Needs-you review sweep runs without the missing run-script error (T193) (T208)
 - Changed: release 0.143.1 (V114)
 ## 0.143.1 (2026-12-25)
 
