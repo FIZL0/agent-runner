@@ -48,5 +48,29 @@ def test_shots() -> None:
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+def test_real_claude() -> None:
+    # T237: a real Claude Code session through the harness; it spends a Claude turn, so only with SESSION_SHOT_CLAUDE=1
+    cmd = SS.claude_cmd()
+    if os.environ.get('SESSION_SHOT_CLAUDE') != '1' or not cmd:
+        print('  skip: set SESSION_SHOT_CLAUDE=1 (and have claude) for the real session')
+        return
+    keep = os.environ.get('SESSION_SHOT_DIR')
+    tmp = Path(keep) if keep else Path(tempfile.mkdtemp(prefix='t237-'))
+    try:
+        for width in (390, 1280):
+            got = SS.shoot(width, [], tmp / f'claude-{width}.png', wait_ms=15000, cmd=SS.claude_cmd(), settle_ms=30000)
+            if 'skip' in got:
+                print(f'  skip: {got["skip"]}')
+                return
+            eq((got.get('up'), got.get('drawn')), (True, True), f'at {width} the real session is connected and drawn')
+            done = [r for r in got.get('rows') or [] if ' · done' in r[0] or r[0].startswith('● ready')]
+            check(done, f'at {width} the real session answered', got.get('rows'))
+            if done and got.get('chipsTop') is not None:
+                check(done[-1][2] <= got['chipsTop'] + 1, f'at {width} the real end line stands above the chips', (done, got['chipsTop']))
+    finally:
+        if not keep:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_script, test_shots]))
+    sys.exit(report([test_script, test_shots, test_real_claude]))
