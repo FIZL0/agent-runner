@@ -269,7 +269,7 @@ def cmd_key(argv: list[str], prog: str = f'{RUNNER} key') -> int:
     Unlike a typed key, `pause` and `force` say which way (on, or off with --off), so saying it twice is safe."""
     cmd = prog.split()[-1]
     ap = argparse.ArgumentParser(prog=prog, description={
-        'pause': 'Start no new tasks; the run stays up (--off: start them again).',
+        'pause': 'Start no new tasks and freeze the running agents where they are (on Windows only the run\'s steps hold); the run stays up (--off, or `unpause`: go on).',
         'force': 'Start tasks past the session and weekly usage caps (--off: the caps hold again).',
         'slots': 'Change the running slot count: N, +N or -N (a slot past the count finishes its task first).',
         'key': 'Send keys to the run as if typed in the run view (? lists them).'}[cmd])

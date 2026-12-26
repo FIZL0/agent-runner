@@ -22,7 +22,9 @@ What you type
     agent-runner since [2h|yesterday] what landed, started or got stuck since you last looked (--follow: live)
     agent-runner needs                only what waits on you, one 'ID - what to do' line each
     agent-runner notify "<line>"      push one line to your home screen app
-    agent-runner pause                start no new tasks, stay up (--off: go on)
+    agent-runner pause                start no new tasks and freeze running agents where they are
+                                      (on Windows only the run's steps hold), stay up
+    agent-runner unpause              the run goes on (the same as pause --off)
     agent-runner stop                 let running tasks finish, start no new ones (--force: now)
     agent-runner slots +1             one slot more (-1 fewer, 4: exactly four)
     agent-runner guide                how an agent you start in this repo should work with the runner (take|concepts|needs: one case)
@@ -168,6 +170,16 @@ def user_brief() -> int:
     except BaseException:  # noqa: B036 (SystemExit from git or a bad runner.toml too): the session starts plain
         pass
     return 0
+
+
+def cmd_unpause(argv: list[str]) -> int:
+    """F858a: `unpause`, the same as `pause --off`: this repo's run goes on."""
+    from agent_runner import cmds
+    if any(x in ('-h', '--help') for x in argv):
+        print('usage: agent-runner unpause\n\nThe paused run goes on: it starts tasks again and its frozen agents '
+              'resume (the same as `pause --off`).')
+        return 0
+    return cmds.cmd_key(['--off'], f'{cmds.RUNNER} pause')
 
 
 def cmd_spare(rest: list[str]) -> int:
@@ -348,6 +360,8 @@ def main(argv: list[str] | None = None) -> int:
     if cmd == 'force' and rest and not rest[0].startswith('-'):  # F468: `force ID`, just that task
         from agent_runner import cap_hold
         return cap_hold.cmd_force_id(rest[0])
+    if cmd == 'unpause':  # F858a
+        return cmd_unpause(rest)
     if cmd in ('pause', 'force', 'slots', 'key'):
         from agent_runner import cmds
         return cmds.cmd_key(rest, f'{cmds.RUNNER} {cmd}')
