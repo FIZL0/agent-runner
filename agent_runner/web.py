@@ -670,6 +670,14 @@ class Handler(BaseHTTPRequestHandler):
         self.close_connection = True
         last, quiet, gen, looked = '', time.monotonic(), -1, 0.0
         try:
+            if not self.server.snaps.last and self.server.snaps.glance:  # B1241: up or not, before the first snapshot
+                try:
+                    glance = json.dumps(self.server.snaps.glance())
+                except Exception:  # noqa: BLE001 - the full snapshot follows anyway
+                    glance = ''
+                if glance:
+                    self.wfile.write(f'data: {glance}\n\n'.encode('utf-8'))
+                    self.wfile.flush()
             while not self.server.stopped.is_set():
                 now_gen = self.server.snaps.changed()
                 if now_gen == gen and time.monotonic() - looked < TICK / 2:
@@ -693,7 +701,7 @@ class WebServer(ThreadingHTTPServer):
     allow_reuse_address = os.name != 'nt'  # F165: on Windows it would let two runs share one port
 
     def __init__(self, token: str, port: int, bind: str = '0.0.0.0', snap=run_snapshot):
-        self.token, self.snaps, self.stopped = token, Snapshots(snap), threading.Event()
+        self.token, self.snaps, self.stopped = token, Snapshots(snap, run_glance if snap is run_snapshot else None), threading.Event()
         self.once = ActsOnce(S.C.notes('acts-once.jsonl') if S.C else None)  # F137
         self.speaker = speech.Speaker()  # F158
         self.listener = recorded.Listener()  # F161a

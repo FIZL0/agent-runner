@@ -8,6 +8,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: over a session the message box, chips, keys and Tasks/question cards are solid again so their text reads; only the dock is see-through (B1236)
 - Added: a test runs the Windows tray's real ctypes code through a fake windll: left click opens the mini run page, right click the Linux menu (T168)
 - Added: a test that pushes for a Needs you item and for a run that died reach a stand-in push service, encrypted (T176)
+- Fixed: after a forced stop and a start, the run page showed 'Not up' and a lost connection for a while, even after a refresh; it now shows the new run as up within seconds (B1241)
 ## 0.142.2 (2026-12-25)
 
 - Changed: merge health note for slow merges (R115)
