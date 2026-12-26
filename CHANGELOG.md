@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a session the model API refused for its content (an image over 8000 px) is started fresh, not resumed into the same refusal (B1215)
 - Changed: the chat page script is split into three files by area, no behaviour change (C111)
 ## 0.142.3 (2026-12-25)
 
