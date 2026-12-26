@@ -48,9 +48,42 @@ def is_spare(tid: str, ls: list[str] | None = None) -> bool:
     return any(t.rstrip('.') == tid and tagged(ls[i]) for _, _, t, _, i in P.iter_tasks(ls))
 
 
-def prompt(tid: str, runner: str = '') -> str:
-    """The (spare) paragraphs of `tid`'s brief."""
-    return PROMPT.format(tid=tid, runner=runner or S.C.command, days=OLD_DAYS, folder=FOLDER)
+DEEP = """\
+{tid} is a (spare) task: Claude usage left before the weekly reset would expire unused, so it is spent on one deep \
+audit of the project. Use your normal model and effort for this kind of task; never max effort, and no parallel \
+subagents: the usage is shared by every project on this login.
+
+Pick one area of the project that no open task covers (`{runner} plan`): the least recently changed one (`git log`), \
+or the one with the most bugs in DONE.md. Check it against the plan, DONE.md and the dropped tasks, so nothing \
+already planned, done or refused comes back. Audit it end to end: read its code, run its tests, try it as a person \
+would.
+
+Result: a findings file, written to `{folder}/{tid}.md`, and 3 to 8 concrete follow-up tasks filed with \
+`{runner} plan add <KIND> "<text>" --files <the files it changes> --pri normal`, each with a Check this machine can \
+run; the run then builds them. Then finish with `{runner} done {tid} "<msg>"`. Anything that needs a person's pick \
+is not filed: it ends on the findings file with one DECIDE instead (the build tasks as that DECIDE's options in the \
+ask file's "options"), blocked with `{runner} done {tid} "<msg>" --blocked "DECIDE: <the question> [<options>]"`. \
+Never publish the findings with `{runner} publish-page`.
+
+No product code changes: change only `{folder}/`, your journal and the changelog line; `done` refuses a diff with \
+anything else. Never publish the findings outside this repo, open issues or pull requests, or post them anywhere: \
+many repos are public, and a security finding above all stays here.
+"""
+
+
+def brief_kind() -> str:
+    """F857: [run] spare_brief, 'proposal' (also when unset or unknown) or 'deep'."""
+    try:
+        v = (getattr(S.C, 'run', None) or {}).get('spare_brief', 'proposal')
+    except AttributeError:
+        v = 'proposal'
+    return 'deep' if v == 'deep' else 'proposal'
+
+
+def prompt(tid: str, runner: str = '', kind: str | None = None) -> str:
+    """The (spare) paragraphs of `tid`'s brief: the proposal one, or the deep audit one by [run] spare_brief."""
+    text = DEEP if (kind or brief_kind()) == 'deep' else PROMPT
+    return text.format(tid=tid, runner=runner or S.C.command, days=OLD_DAYS, folder=FOLDER)
 
 
 def card_text(tid: str, cwd, ask, ls: list[str] | None = None) -> bool:

@@ -214,6 +214,28 @@ def test_off_and_idle(tmp: Path):
     eq(CF.Config(repo).run['spare_limit'], False, 'the default is off')
 
 
+def test_spare_brief(tmp: Path):
+    """F857: [run] spare_brief picks the (spare) brief; an unknown value is refused."""
+    from agent_runner import spare_prompt as SPP
+    repo = Path(tempfile.mkdtemp(dir=tmp))
+    git(repo, 'init', '-q', '-b', 'main')
+    (repo / 'runner.toml').write_text('[run]\ntest = "true"\n')
+    eq(CF.Config(repo).run['spare_brief'], 'proposal', 'unset: proposal')
+    for v, want in ((None, 'one proposal'), ('proposal', 'one proposal'), ('deep', 'deep audit')):
+        with mock.patch.object(S, 'C', SimpleNamespace(command='ar', run={} if v is None else {'spare_brief': v}), create=True):
+            text = SPP.prompt('R1')
+        has(text, want, f'{v}: its brief')
+        check(('3 to 8' in text) == (v == 'deep'), f'{v}: files follow-ups only when deep')
+    has(CFS.setting_problem('run', 'spare_brief', 'wide'), r'must be one of', 'unknown value refused')
+    eq(CFS.setting_problem('run', 'spare_brief', 'deep'), '', 'deep is a value')
+    (repo / 'runner.toml').write_text('[run]\ntest = "true"\nspare_brief = "wide"\n')
+    try:
+        CF.Config(repo)
+        check(False, 'config refuses an unknown spare_brief')
+    except SystemExit as e:
+        has(str(e), 'spare_brief', 'config refuses an unknown spare_brief')
+
+
 def in_tmp(f):
     def go():
         with tempfile.TemporaryDirectory() as d:
@@ -224,4 +246,4 @@ def in_tmp(f):
 
 if __name__ == '__main__':
     raise SystemExit(report([in_tmp(f) for f in (test_rules, test_pacing, test_room, test_queue, test_reset_mid_run, test_proposals, test_blocked_not_on_person, test_tick_idle,
-                                                 test_off_and_idle)]))
+                                                 test_off_and_idle, test_spare_brief)]))

@@ -51,7 +51,7 @@ _GROUP_OF: dict[str, str] = {k: g for g, ks in (
     ('upkeep', 'run.slot_max_gb run.min_free_gb run.main_clean run.proc_max_gb run.min_free_mem_gb run.sparse run.sparse_always '
                'run.batch_max run.max_unmerged run.fix_merges run.fix_ahead_max run.repair_merges run.retries run.command_timeout run.hooks_timeout '
                'run.idle_timeout run.gate_timeout run.fix_timeout run.stall run.gates_max run.test_runs '
-               'run.split_files run.auto_audit models.audit run.audit_tokens run.audit_lenses run.spare_limit run.context_warn run.lean '
+               'run.split_files run.auto_audit models.audit run.audit_tokens run.audit_lenses run.spare_limit run.spare_brief run.context_warn run.lean '
                'run.slot_memory run.slot_memory_share run.pressure_limit plan.lessons run.include_task_id_in_commit run.rules_pointer plan.need_files plan.context_kb '
                'models.kinds'),  # the kinds' rows pick it in Models; its whole table is here
 ) for k in ks.split()}
@@ -152,6 +152,7 @@ HINTS: dict[str, str] = {
     'models.audit': 'A cheaper one finds less',
     'run.audit_tokens': 'Stops a long audit',
     'run.spare_limit': 'Use usage that would expire',
+    'run.spare_brief': 'Proposal, or audit filing tasks',
     'run.audit_lenses': 'What else an audit checks',
     'run.context_warn': 'Tell big sessions to finish',
     'run.lean': 'Only the tools a task needs',
@@ -253,6 +254,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'run.audit_tokens': ('work', 'Token cap per audit', 'An audit that uses more tokens than this stops and keeps what it found. 0: no cap.'),
     'run.decide_default_after': ('work', 'Go with my recommendation after', 'Hours a question with a recommended answer waits before the run takes it; never for releases, money, secrets or logins. 0: never.'),
     'run.spare_limit': ('work', 'Use spare limit', 'Near the weekly reset, idle runs use leftover Claude usage on one proposal for your yes or no. Saved for this machine. Off: none.'),
+    'run.spare_brief': ('work', 'Spare work', 'What a spare task does. Deep: audits one area and files tasks the run builds.'),
     'run.audit_lenses': ('work', 'What an audit also looks for', 'Lenses: assumptions, bad calls, clashes, slop. Empty: the usual audit.'),
     'run.slot_memory': ('work', 'Slots keep memories', 'Slot sessions keep Claude Code\'s memories. Off: they start with none (after memories moved into lessons).'),
     'run.pressure_limit': ('work', 'Machine busy limit', 'No new task or gate starts while disk or memory pressure over all runs is past this % (last minute). 0: off.'),
@@ -330,9 +332,10 @@ WORDS: dict[str, tuple[str, str, str]] = {
 }
 
 # not its group's home
-_HOMES: dict[str, str] = {'run.spare_limit': DEVICE, 'git.land_edited': DEVICE, 'run.questionnaires': EVERYONE, 'run.grill': EVERYONE, 'run.web_open': DEVICE}
+_HOMES: dict[str, str] = {'run.spare_limit': DEVICE, 'run.spare_brief': DEVICE, 'git.land_edited': DEVICE, 'run.questionnaires': EVERYONE, 'run.grill': EVERYONE, 'run.web_open': DEVICE}
 # shown only while its parent is on
 _PARENTS: dict[str, str] = {
+    'run.spare_brief': 'run.spare_limit',
     'run.approve_wait': 'run.approve', 'run.approve_batch': 'run.approve', 'run.approve_diff_lines': 'run.approve', 'run.issues_trust': 'run.issues_watch', 'run.issues_reply': 'run.issues_watch',
     'git.pr_max': 'git.pr', 'git.pr_reviewer': 'git.pr', 'git.pr_queue': 'git.pr',
     'run.review_min_lines': 'run.review', 'run.web_port': 'run.web', 'run.web_https': 'run.web', 'run.web_open': 'run.web',
@@ -349,6 +352,7 @@ _CHOICES: dict[str, dict[str, str]] = {
     'run.voice_learn': {'ask': 'Offer', 'off': 'Off'},
     'run.needs_order': {'oldest': 'Oldest first', 'newest': 'Newest first', 'plan': "The plan's"},
     'run.spare_limit': {'false': 'Off', 'true': 'Near the weekly reset', 'now': 'Now'},
+    'run.spare_brief': {'proposal': 'One proposal', 'deep': 'Deep audit'},
     'run.engine': {'terminal': 'Terminal', 'stream': 'Stream'},
     'run.ci_watch': {'auto': 'On', 'false': 'Off'},
     'run.issues_watch': {'true': 'On', 'false': 'Off'},

@@ -251,6 +251,7 @@ DEFAULTS: dict = {
                                 # what it found; 0 = no cap
         'spare_limit': False,   # near the weekly usage reset, an idle run queues one (spare) research task at a
                                 # time to use Claude usage that would expire; false: off
+        'spare_brief': 'proposal',  # what a (spare) task does: "proposal" (one findings page) or "deep"
         'decide_default_after': 48,  # hours a DECIDE with a recommended answer waits under Needs you before the
                                 # run goes with that answer (undo: plan undo-taken ID); never releases, money,
                                 # secrets, deletes, tools or logins; 0 = off
@@ -1099,7 +1100,7 @@ class Config:
         if problem := setting_problem('git', 'pr', self.raw['git']['pr']) or both_problem(self.raw) or \
                 setting_problem('git', 'pr_max', self.raw['git']['pr_max']):  # F419, F420
             raise SystemExit(f'agent-runner: {problem}')
-        for k in ('approve', 'approve_wait', 'approve_batch', 'approve_diff_lines', 'releases', 'split_files', 'auto_audit', 'audit_tokens', 'audit_lenses', 'spare_limit'):  # F98, F193, F200b, F417
+        for k in ('approve', 'approve_wait', 'approve_batch', 'approve_diff_lines', 'releases', 'split_files', 'auto_audit', 'audit_tokens', 'audit_lenses', 'spare_limit', 'spare_brief'):  # F98, F193, F200b, F417
             if problem := setting_problem('run', k, self.run[k]):
                 raise SystemExit(f'agent-runner: {problem}')
         if not (isinstance(self.run['remote'], bool) or self.run['remote'] == 'auto'):
