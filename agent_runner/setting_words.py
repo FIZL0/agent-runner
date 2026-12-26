@@ -253,7 +253,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'models.audit': ('work', 'Audit model', 'The model that audits what changed, also in an audit you add. A cheaper one finds less.'),
     'run.audit_tokens': ('work', 'Token cap per audit', 'An audit that uses more tokens than this stops and keeps what it found. 0: no cap.'),
     'run.decide_default_after': ('work', 'Go with my recommendation after', 'Hours a question with a recommended answer waits before the run takes it; never for releases, money, secrets or logins. 0: never.'),
-    'run.spare_limit': ('work', 'Use spare limit', 'Near the weekly reset (last 24 h) or Now (any idle time): idle runs use leftover usage on one proposal. Off: none.'),
+    'run.spare_limit': ('work', 'Use spare limit', 'Near the weekly reset (last 24 h): idle runs use leftover usage on one proposal. Now: any idle time. Off: none.'),
     'run.spare_brief': ('work', 'Spare work', 'What a spare task does. Deep: audits one area and files tasks the run builds.'),
     'run.audit_lenses': ('work', 'What an audit also looks for', 'Lenses: assumptions, bad calls, clashes, slop. Empty: the usual audit.'),
     'run.slot_memory': ('work', 'Slots keep memories', 'Slot sessions keep Claude Code\'s memories. Off: they start with none (after memories moved into lessons).'),
