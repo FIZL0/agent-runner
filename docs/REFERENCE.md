@@ -1858,7 +1858,7 @@ The other keys, listed by `?` + Enter (and printed when the run starts), ruled o
 
 | key | what it does |
 |---|---|
-| `p` | pause: no new tasks, and the run stays up; `p` again goes on |
+| `p` | pause: start no new tasks and freeze the running agents where they are (since B1001; on Windows only the run's steps hold), and the run stays up; `p` again goes on: tasks start again and the frozen agents resume |
 | `u` | upgrade agent-runner now (`uv tool upgrade`, `pipx upgrade`, or a pull in a clone); the run restarts on the new version as with any upgrade. `[run] auto_upgrade` (on by default) presses it for you: when the update check (at the start, then every 6 h) sees a newer release, the run upgrades once no merge is under way, logs it, and restarts on the new version keeping what the keys set; never across a major version, nor on Windows, and with it off nothing restarts by itself. It works the same in a run started in a terminal (`agent-runner run`) and in the background (bare `agent-runner`) |
 | `f` | force: start tasks past the session and weekly usage caps, as `--force`; `f` again: the caps hold |
 | `+` / `-` | one slot more / fewer; a slot taken away finishes its running task first |
@@ -1873,7 +1873,9 @@ the same from anywhere, through `.runner/POWER`. A line the runner does not know
 the key list. Each key is acted on as it is typed; ending sessions and adding a slot wake the loop at once.
 
 **The same from any terminal, or a remote session.** Each key has a command, so nothing needs the run view:
-`agent-runner pause` (`--off` goes on), `force` (`--off`), `slots 4` (or `+1`, `-1`), `stop --undo` (takes a
+`agent-runner pause` (start no new tasks and freeze the running agents; `--off`, or `agent-runner unpause`, goes on and
+the frozen agents resume), `pause --all` (every run up on this device, from any folder: one line per run, exit 1
+when any failed; `unpause --all`: each paused one goes on), `force` (`--off`), `slots 4` (or `+1`, `-1`), `stop --undo` (takes a
 gentle stop back), and `key <k>` for any other (`key z`, `key u`). Unlike a typed key, `pause`, `force` and
 `stop` say which way they go, so asking twice does not undo them. They append to `.runner/KEYS`, which the
 run reads every quarter second, also in a long pass, so it acts and rewrites `.runner/STATE` within a second; with no run up they say so and exit 1.
@@ -2188,6 +2190,9 @@ agent-runner review [ID] [--base BRANCH]
                                        the spec review before `done`, a fresh one-shot on [models] review
                                        (**Spec review one-shot** above); its findings print
 agent-runner run [N|once] [--dry-run] [--model M] [--idle S] [--stall S] [--pause S] [--force] [--shutdown|--suspend]
+agent-runner pause [--off|--all]     start no new tasks and freeze the running agents; --off (or
+                                       unpause) goes on; --all: every run up on this device
+agent-runner unpause [--all]         the paused run goes on (--all: every paused run on this device)
 agent-runner stop [--force] [--suspend|--shutdown]
                                        finish what's running, start nothing new, exit (or s + Enter in the
                                        run view); --force ends the whole run now (sessions and merges
