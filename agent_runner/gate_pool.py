@@ -25,12 +25,16 @@ def gates_max_default() -> int:
     return max(1, (os.cpu_count() or 2) // 2)
 
 
+def _run_setting(key: str):
+    """B1258: `[run] <key>` from the run's loaded Config (state.C), or None when no Config is loaded (a test, a
+    bare import). Anything else wrong is raised, never swallowed."""
+    from . import state
+    C = state.C
+    return None if C is None else C.run.get(key)
+
+
 def gates_max() -> int:
-    try:
-        from . import config as C
-        v = C.run.get('gates_max')
-    except Exception:  # noqa: BLE001 - no config loaded (a test, a bare import)
-        v = None
+    v = _run_setting('gates_max')
     try:
         return max(1, int(v)) if v else gates_max_default()
     except (TypeError, ValueError):
@@ -39,14 +43,10 @@ def gates_max() -> int:
 
 def memory_ok() -> bool:
     """`[run] before_start` passes (it is the run's memory check), or there is none."""
-    try:
-        from . import config as C
-        if not C.run.get('before_start'):
-            return True
-        from . import merge
-        return not merge.before_start_fails()
-    except Exception:  # noqa: BLE001
+    if not _run_setting('before_start'):
         return True
+    from . import merge
+    return not merge.before_start_fails()
 
 
 GATE_MAX_MINUTES = 90  # B1173: no gate runs longer than this, unless `[run] gate_max_minutes` says otherwise
@@ -144,6 +144,7 @@ class GatePool:
                  can_start: Callable[[], bool] = memory_ok, timeout: float | None = None,
                  trim: Callable[[Path, str, str], bool] | None = None):
         self.root, self.gate_cmd, self.repo = Path(root), gate_cmd, repo
+        self.fixed_size = size  # B1258: None follows `[run] gates_max`, read again at each start
         self.size = size or gates_max()
         self.failures, self.retest, self.prepare = failures, retest, prepare
         self.file_flake, self.can_start = file_flake, can_start
@@ -170,7 +171,10 @@ class GatePool:
     def start(self, entry: str) -> int | None:
         """Start `entry` on a free gate: its number, or None when every gate is busy or memory is short."""
         with self.lock:
-            free = next((g for g in self.gates if not g.entry), None)
+            if not self.fixed_size:  # B1258: a changed gates_max applies to a pool that is up
+                self.size = gates_max()
+                self.gates += [_Gate(n, gate_dir(self.root, n)) for n in range(len(self.gates) + 1, self.size + 1)]
+            free = next((g for g in self.gates[:self.size] if not g.entry), None)
             if not free or self.paused:  # B1173: no gate starts while the limits pause the pool
                 return None
             busy = any(g.entry for g in self.gates)
