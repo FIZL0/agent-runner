@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: T244 checked B1240 against comeover: no false Fix the release task (T244)
 - Changed: checked the look of Runner Home's Use spare limit card at phone and desk widths (no code change) (T242)
 - Added: Runner Home overview has a Use spare limit switch for every project, saved for the device, showing projects with their own setting (F843)
 - Changed: release 0.145.0 (V120)
