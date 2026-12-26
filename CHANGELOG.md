@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note for partyboard read from its run log (T246)
 - Changed: merge health note for partyboard repairs (R155)
 - Changed: merge health note for lumen repairs (R154)
 - Changed: release 0.148.0 (V123)
