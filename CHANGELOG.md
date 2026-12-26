@@ -20,6 +20,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: merge-queue gate worktrees are held to [run] slot_max_gb, cleaned when the disk is low, and gates above gates_max are cleaned (B1245)
 - Added: B1246 page test that a long working chat's last line stays above the reply box on a phone (B1246)
 - Changed: checked the look of a chat's answered-elsewhere card and chip at phone width (T217)
+- Changed: T216 journal of the live restart check (left for a person) (T216)
 - Fixed: a session the model API refused for its content (an image over 8000 px) is started fresh, not resumed into the same refusal (B1215)
 - Changed: T210 checked the B1241 restart fix by its test; live restart watch left to the person (T210)
 - Changed: a version item on Needs you checks agent-runner's version on every known host over ssh (T211)
