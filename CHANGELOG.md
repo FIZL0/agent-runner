@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: verified test_shot.py holds under parallel gate load (T229)
 - Added: saved 'Try these by hand' lists are re-sorted once by F846's rule; checks an agent can do become queued tasks (F851)
 - Fixed: tests/test_runner.py passes again (slots.py size cap, pressure_limit documented) (B1254)
 - Fixed: tests/test_login_again.py no longer races the login hold's leaving browser or the fake ttyd's client list (T230)
