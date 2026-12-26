@@ -377,6 +377,36 @@ def t_gates_run_through_limits():
     eq(q.landed, ['L1', 'L2'], 'the repaired one lands after the reset')
 
 
+def t_test_runs_cap():
+    """F852: test runs at once from the cores and load; a setting wins; a queue of 6 with a cap of 2 runs 2."""
+    import time
+    eq(R.test_runs_cap(32, 0.0, 0), 8, 'a quarter of 32 idle cores')
+    eq(R.test_runs_cap(32, 24.0, 0), 2, 'a high load leaves room for fewer')
+    eq(R.test_runs_cap(32, 40.0, 0), 1, 'an overloaded machine still runs one')
+    eq(R.test_runs_cap(2, 0.0, 0), 1, 'at least one on a small machine')
+    eq(R.test_runs_cap(32, 40.0, 5), 5, 'the setting sets it by hand')
+    top, d = repo()
+    ids = [f'C{i}' for i in range(6)]
+    for t in ids:
+        task(d, t, {f'{t}.py': 'ok\n'})
+    q = R.QueueRun(d, 'main', gate(top, peak=2), size=6, root=top / 'gates', can_start=lambda: True,
+                   log=lambda s: None, test_runs=lambda: 2)
+    for t in ids:
+        q.add(t)
+    seen = False
+    end = time.time() + 300
+    while time.time() < end and len(q.landed) < 6:
+        q.tick()
+        seen = seen or any(e.get('wait') for e in q.state()['entries'])
+        time.sleep(0.05)
+    eq(sorted(q.landed), ids, 'all six land')
+    eq(max(int(x) for x in (top / 'peak').read_text().split()), 2, 'never more than 2 test runs at once')
+    check(seen, 'a held entry says it waits for a free test run')
+    from agent_runner import ui_model_mqueue as U
+    rows = U.merge_queue_rows({'merge_queue': {'entries': [{'id': 'X', 'state': 'testing', 'wait': True}]}})
+    eq(rows['rows'][0]['words'], 'Waits for a free test run', 'the row says so')
+
+
 sys.exit(report([t_five_in_order, t_failing_middle_repaired, t_red_main_and_release, t_restart_and_flag,
                  t_run_drives_queue, t_run_repair_requeues, t_repair_says_mains_own_holds,
-                 t_conflict_goes_to_fix_session, t_failed_fix_redoes_fresh, t_stack_conflict_requeues, t_gates_run_through_limits]))
+                 t_conflict_goes_to_fix_session, t_failed_fix_redoes_fresh, t_stack_conflict_requeues, t_gates_run_through_limits, t_test_runs_cap]))
