@@ -11,6 +11,8 @@ from pathlib import Path
 from _check import FAILED, check, eq  # noqa: F401  (sets sys.path)
 
 TMP = Path(tempfile.mkdtemp(prefix='ar-offlimits-'))
+# B1249: node may be a version manager's shim (mise) that reads its config under the real HOME: run it with that
+REAL_ENV = dict(os.environ)
 os.environ['XDG_CONFIG_HOME'] = str(TMP / 'cfg')
 os.environ['HOME'] = str(TMP / 'home')
 (TMP / 'home' / '.ssh').mkdir(parents=True)
@@ -92,7 +94,7 @@ def test_home_toggle():
             'const homePost=(p,b)=>{posts.push(p);return Promise.resolve({ok:true})};' + part +
             ';const h=offLimitsHTML(H.devices);offLimitsSet("desk",true);'
             'console.log(JSON.stringify({h,posts,off:H.offLimits}))')
-    r = subprocess.run(['node', '-e', prog], capture_output=True, text=True, timeout=60)
+    r = subprocess.run(['node', '-e', prog], capture_output=True, text=True, timeout=60, env=REAL_ENV)
     try:
         d = json.loads(r.stdout)
     except ValueError:
