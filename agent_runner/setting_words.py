@@ -249,7 +249,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'models.audit': ('work', 'Audit model', 'The model that audits what changed, also in an audit you add. A cheaper one finds less.'),
     'run.audit_tokens': ('work', 'Token cap per audit', 'An audit that uses more tokens than this stops and keeps what it found. 0: no cap.'),
     'run.decide_default_after': ('work', 'Go with my recommendation after', 'Hours a question with a recommended answer waits before the run takes it; never for releases, money, secrets or logins. 0: never.'),
-    'run.spare_limit': ('work', 'Use spare limit', 'Near the weekly reset: in the last 24 h, an idle run uses leftover Claude usage on one proposal for your yes or no. Now: an idle run can start a spare task at any time, not only near the reset. Off: none. Saved for this machine.'),
+    'run.spare_limit': ('work', 'Use spare limit', 'Near the weekly reset: in its last 24 h, idle runs use leftover usage on one proposal. Now: any idle time. Off: none. Per machine.'),
     'run.audit_lenses': ('work', 'What an audit also looks for', 'Lenses: assumptions, bad calls, clashes, slop. Empty: the usual audit.'),
     'run.slot_memory': ('work', 'Slots keep memories', 'Slot sessions keep Claude Code\'s memories. Off: they start with none (after memories moved into lessons).'),
     'run.slot_memory_share': ('work', 'Memory per slot', 'Share of memory one slot may use (0.5: half). Past it that task stops and resumes; twice, it waits for you. 0: no cap.'),
