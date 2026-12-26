@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note for Clay repairs (R151)
 - Fixed: test_merge_queue_run's main's-own hold test no longer flakes under load (B1264)
 - Changed: merge health note for agent-runner repairs (R150)
 - Changed: merge health note for flaky runs (R149)
