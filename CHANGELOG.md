@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: B1224 checked on the live run page with a real running merge queue (T212)
 - Changed: release 0.144.0 (V118)
 ## 0.144.0 (2026-12-27)
 
