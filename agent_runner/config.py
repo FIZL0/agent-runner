@@ -300,6 +300,9 @@ DEFAULTS: dict = {
                                 # page, confirm a question asked first (F428c)
         'checks': {},           # the checks a blocked task can wait on, [run.checks.<name>]: cmd = a command that exits 0
                                 # passed, 75 not yet, anything else cannot run (main checkout, 10 s); label
+        'release_check': '',    # B1240: the command that says a release (V) task's release is out (main checkout):
+                                # exit 0 released, 75 not yet, other failed (output = log); {since} = epoch the V
+                                # task finished. Unset: GitHub (gh release view / gh run list); no repo files nothing
         'command_timeout': 3600,  # seconds a retest or a hook command (join, before_start, on_exit,
                                 # `done`'s gate) may run before it is stopped and counts as failed
         'hooks_timeout': 1800,  # seconds a [hooks] command may run before it is stopped and counts as failed; 0 = no limit

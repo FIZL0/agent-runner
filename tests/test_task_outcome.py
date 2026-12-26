@@ -278,6 +278,40 @@ def test_by_hand_button():
         A.U.need_label = old
 
 
+def test_release_check():
+    """B1240: [run] release_check replaces the GitHub check; no GitHub repo or no releases files nothing."""
+    from agent_runner import outcome_release as R
+    with tempfile.TemporaryDirectory() as d:
+        c = Conf(Path(d))
+        c.root = Path(d)
+        c.done.write_text(c.done.read_text() + '- [x] **V3** Release\n', encoding='utf-8')
+        added = []
+        add = lambda a: added.append(a) or 'B77'  # noqa: E731
+        for cmd, now, want, left in (('exit 0', 1e12, [], False), ('exit 75', 1e12, [], True),
+                                     ('echo boom; exit 1', 1e12, ['B77'], False)):
+            outcome.pend_release(c, 'V3')
+            c.run = {'release_check': cmd}
+            eq(R.check_releases(c, now=now, add=add), want, f'release_check {cmd!r}')
+            eq(bool(list(c.notes('outcome-release', 'x').parent.glob('*.json'))), left, f'pending after {cmd!r}')
+            for f in c.notes('outcome-release', 'x').parent.glob('*.json'):
+                f.unlink()
+        eq(len(added), 1, 'only exit 1 filed')
+        has(added[0][1], 'boom', 'the fix task carries the output')
+        c.run = {}
+        old = R._gh_run
+        try:
+            for ans in ((1, '', 'GraphQL: Could not resolve to a Repository with the name'), (1, '', 'HTTP 404'),
+                        None):
+                R._gh_run = (lambda a, cwd=None, ans=ans: ans) if ans else \
+                    (lambda a, cwd=None: (1, '', 'release not found') if a[0] == 'release' else (0, '[]', ''))
+                outcome.pend_release(c, 'V3')
+                eq(R.check_releases(c, now=1e12 + R.RELEASE_WAIT, add=add), [], f'no repo or no releases: {ans}')
+                check(not list(c.notes('outcome-release', 'x').parent.glob('*.json')), 'pending cleared')
+        finally:
+            R._gh_run = old
+        eq(len(added), 1, 'nothing more filed')
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_flags, test_refusals, test_items, test_keep_without_state, test_card, test_fix_it, test_release,
+    sys.exit(report([test_release_check, test_flags, test_refusals, test_items, test_keep_without_state, test_card, test_fix_it, test_release,
                      test_follow_up, test_by_hand_button]))
