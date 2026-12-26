@@ -78,6 +78,9 @@ def match(words: str, tools: dict, new: dict, banned) -> str:
     name = name_of(label, tools) if label else ''
     if not name or name not in new or held(words, name, label, banned):
         return ''
+    from agent_runner import prompts
+    if prompts.phone_tool(name, label):  # F855: phone checks run on the simulator, no needs: iphone15 follow-up
+        return ''
     return name
 
 
