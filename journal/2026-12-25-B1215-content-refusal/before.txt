@@ -1,0 +1,12 @@
+  FAIL nor with no error kind
+         got 'API Error: 400 {"type":"error","error":{"type":"invalid_request_error","message":"messages.12.content.3.image.source.base64.data: At least one of the image dime'
+         want None
+  ok   a network drop still resumes
+  ok   a usage limit still resumes
+  ok   the real ~/.claude.json gained no trust entry from this suite
+  ok   B874: no test committed to the real checkout
+  ok   C26: nothing called tmux
+
+2 FAILED:
+  - an oversized image (error kind unknown) is no cut-off
+  - nor with no error kind
