@@ -140,3 +140,5 @@ Update (R134): iFizBox (omarchy-desktop) 8 repairs, 5 evictions in a day. Read i
 Update (R135): lumen (omarchy-desktop) 4 repairs, 2 evictions in a day. Same counts as R124/R129 (project-side test drift, one flake, one-commit repairs; no conflict loop). This worktree holds no new lumen run log output. Nothing new filed.
 
 Update (R136): partyboard (omarchy-desktop) 7 repairs, 2 evictions in a day. Read partyboard run.log over ssh: same event as R130. T9 (2025-12-25 18:15-19:08) did not land because the main checkout held uncommitted edits to plan/TODO.md; repair sessions committed nothing (twice the same reason), the run parked it and stopped "needs you". It landed 12-26 07:28 once the checkout was clear. Person-side state, already named by the run; no runner cause. Nothing filed.
+
+Update (R137): sunbird (omarchy-desktop) B111 waited 8 h 42 min. Same cause as R125/R131 (run.log 2026-12-26): B111 queued for merge 02:13, run down until 06:40, restarts stopped by weekly usage 99% with the merge unrun. Already filed as B1260. Nothing new filed.
