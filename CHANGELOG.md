@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a merge held for main's own failure could be parked when another task landed at the same moment (T223)
 - Fixed: tests/test_audit.py no longer fails under load: its landing stamps no longer race the wall clock (T220)
 - Changed: release 0.143.1 (V114)
 ## 0.143.1 (2026-12-25)
