@@ -13,6 +13,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: the merge queue's repair test no longer fails when tasks queue in another order on a busy machine (T233)
 - Fixed: B1244 checked a session's last line stands above the dock's chips (session shot at 390 and 1280) (B1244)
 - Fixed: the machine build budget removes notes of runs that have ended (T228)
+- Fixed: a test check keeps the loop tests' machine-budget notes out of the real ~/.cache (T238)
 - Changed: merge queue helpers live in merge_run_util.py (C112)
 - Changed: checked the Needs-you review sweep runs cleanly after T193 (T208)
 - Changed: verified test_shot.py holds under parallel gate load (T229)
