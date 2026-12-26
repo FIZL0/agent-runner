@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: checked the chat message box placeholder on the iOS simulator (B1219 check) (T202)
 - Changed: the chat page script is split into three files by area, no behaviour change (C111)
 ## 0.142.3 (2026-12-25)
 
