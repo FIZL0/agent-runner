@@ -15,7 +15,7 @@ from test_done_asks import make
 from agent_runner import need_detail as N
 from agent_runner import state as S
 
-WHY = 'CONFIRM: Open the list on the phone and check the rows fit'
+WHY = 'CONFIRM: Open the list on the phone and check the rows fit; tried the simulator: it cannot show the real fit'
 
 
 def main() -> int:
