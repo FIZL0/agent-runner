@@ -128,4 +128,18 @@ check('held merge past restart_wait merges', r.merged == ['F2'] and not r.held_m
 check('one log line', len(LOGS) == 1 and 'F2' in LOGS[0])
 check('a new finish past restart_wait is not held', not U.hold_merge(r, 'F3', 3, 's'))
 
+# B1262: a merge that never ends does not hold auto_upgrade past restart_wait
+seen = []
+U.auto_upgrade = lambda m: seen.append(m)
+r = FakeRun(None)
+U.CODE['held'] = False
+U.upgrade_tick(r)
+check('auto_upgrade waits while a merge is fresh', seen == [True])
+r.merging_since = time.time() - merge_run.restart_wait() - 1
+U.upgrade_tick(r)
+check('auto_upgrade goes ahead once merges ran past restart_wait', seen[-1] is False)
+r.merging = []
+U.upgrade_tick(r)
+check('no merge: the clock is reset', r.merging_since is None and seen[-1] is False)
+
 sys.exit(1 if FAILED else 0)

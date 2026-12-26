@@ -16,7 +16,7 @@ def upgrade_tick(run) -> None:
     for that moment no new merge starts (`hold_merge`), so overlapping merges cannot put it off for ever."""
     stop = stopping()
     if not stop:
-        auto_upgrade(bool(run.merging))
+        auto_upgrade(merges_hold_upgrade(run))
         watch_code(bool(run.merging or exit_hook.busy() or hooks.busy()))  # F149; B801, as below
     run.restart_due = not stop and CODE['held'] and not on_person(run)
     if run.restart_due:
@@ -34,6 +34,18 @@ def upgrade_tick(run) -> None:
     merging = merge_run.restart_holders(run.merging) if run.restart_due else run.merging
     if not merging and not stopping() and not exit_hook.busy() and not hooks.busy():  # B801: a restart forgets which slot it holds
         restart_if_upgraded()
+
+
+def merges_hold_upgrade(run, now: float | None = None) -> bool:
+    """B1262: merges under way hold auto_upgrade, but only up to `[run] restart_wait` since they began: a merge
+    that never ends (a queue entry held for ever) must not keep out the release that fixes it."""
+    now = time.time() if now is None else now
+    if not run.merging:
+        run.merging_since = None
+        return False
+    if getattr(run, 'merging_since', None) is None:
+        run.merging_since = now
+    return now - run.merging_since < restart_wait_s()
 
 
 def on_person(run) -> bool:
