@@ -41,6 +41,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: checks on a NAS, Mac, simulator, VM or boot option, and landing a wip/ branch, are queued for an agent instead of the Try these by hand list (F846)
 - Added: New project chat on the run page: plan a new project with Claude, pick a name at the end, and `agent-runner new-project` makes the folder, git repo and plan with the tasks queued, listed on Runner Home (F844)
 - Fixed: a question a control session stores with plan ask shows under Needs you whatever its DECIDE line says; plan ask --replace NAME rewords it (B1220)
+- Fixed: the run page's Concepts no longer lists a research task's findings page that waits on a Needs you item (B1218)
 - Changed: checked that decision cards' option letters come from option names; no concept page uses data-option (T197)
 - Fixed: Lab restarts on any new agent-runner commit (it runs the checkout's code), and a lab that fails to start is reaped instead of left as a dead process (B1213)
 - Fixed: the chat box keeps its caret, selection and newest text when a reply or question redraws it (B1214)
