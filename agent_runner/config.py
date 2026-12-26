@@ -241,6 +241,8 @@ DEFAULTS: dict = {
                                 # landed work; both may be set; false: off
         'slot_memory_share': 0.5,  # a slot session's memory cap, as a share of RAM (Linux, a systemd user
                                 # scope); past it the kernel kills that slot, not the run; 0 = no cap
+        'pressure_limit': 40,   # no new task or gate starts while io or memory pressure (some avg60, %) on the
+                                # machine is past this and other work is live; 0 = off
         'slot_memory': True,    # slot, fix and repair sessions keep Claude Code's memories; false (after a person OKed the
                                 # move of a project's memories into lessons): autoMemoryEnabled off for them; control sessions keep theirs
         'auto_audit': False,    # queue an audit task by itself: { every = 50 } once that many tasks landed since the last

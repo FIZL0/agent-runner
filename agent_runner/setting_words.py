@@ -52,7 +52,7 @@ _GROUP_OF: dict[str, str] = {k: g for g, ks in (
                'run.batch_max run.max_unmerged run.fix_merges run.fix_ahead_max run.repair_merges run.retries run.command_timeout run.hooks_timeout '
                'run.idle_timeout run.gate_timeout run.fix_timeout run.stall run.gates_max '
                'run.split_files run.auto_audit models.audit run.audit_tokens run.audit_lenses run.spare_limit run.context_warn run.lean '
-               'run.slot_memory run.slot_memory_share plan.lessons run.include_task_id_in_commit run.rules_pointer plan.need_files plan.context_kb '
+               'run.slot_memory run.slot_memory_share run.pressure_limit plan.lessons run.include_task_id_in_commit run.rules_pointer plan.need_files plan.context_kb '
                'models.kinds'),  # the kinds' rows pick it in Models; its whole table is here
 ) for k in ks.split()}
 # F681: the hint on a row, at most 6 words; the description shows once the row is open. A key not named shows its description
@@ -156,6 +156,7 @@ HINTS: dict[str, str] = {
     'run.lean': 'Only the tools a task needs',
     'run.slot_memory': "Keep Claude Code's memories",
     'run.slot_memory_share': 'A memory hog stops alone',
+    'run.pressure_limit': 'A busy machine starts no more',
     'plan.lessons': 'Notes for the next task',
     'run.include_task_id_in_commit': 'Commit titles start with it',
     'run.rules_pointer': 'One line to the guide',
@@ -252,6 +253,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'run.spare_limit': ('work', 'Use spare limit', 'Near the weekly reset, idle runs use leftover Claude usage on one proposal for your yes or no. Saved for this machine. Off: none.'),
     'run.audit_lenses': ('work', 'What an audit also looks for', 'Lenses: assumptions, bad calls, clashes, slop. Empty: the usual audit.'),
     'run.slot_memory': ('work', 'Slots keep memories', 'Slot sessions keep Claude Code\'s memories. Off: they start with none (after memories moved into lessons).'),
+    'run.pressure_limit': ('work', 'Machine busy limit', 'No new task or gate starts while disk or memory pressure over all runs is past this % (last minute). 0: off.'),
     'run.slot_memory_share': ('work', 'Memory per slot', 'Share of memory one slot may use (0.5: half). Past it that task stops and resumes; twice, it waits for you. 0: no cap.'),
     'run.task_tokens': ('work', 'Token cap per task', 'A task that uses more tokens than this stops and is parked. 0: no cap.'),
     'run.task_usd': ('work', 'Dollar cap per task', 'A task that costs more than this at list price stops and is parked. 0: no cap.'),
