@@ -1324,6 +1324,11 @@ class Run:
         if low_disk([m for m in range(1, slots + 1) if m not in procs and m not in self.waiting
                      and m not in self.foreign]) or shared_tools.low_memory():
             return
+        from agent_runner import machine_budget as MB  # F859: the machine's io and memory pressure, over all runs
+        live = len(procs) + sum(t.is_alive() for t in self.merging)
+        MB.note(str(C.root), live)
+        if MB.hold(str(C.root), live, float(C.run.get('pressure_limit', MB.DEFAULT_LIMIT) or 0), say=log):
+            return
         if r['before_start'] and before_start_fails():
             if 'before_start' not in self.stall_said:
                 self.stall_said.add('before_start')
