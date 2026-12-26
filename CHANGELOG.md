@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: Work page said Stalled while merge-queue gates ran, and called every repair-waiting task Being repaired (B1224)
 ## 0.142.2 (2026-12-25)
 
 - Fixed: a question a control session stores with plan ask reaches Needs you whatever its DECIDE wording; plan ask --replace rewords it (B1220)
