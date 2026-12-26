@@ -74,7 +74,8 @@ def test_guard_and_hook():
 
 def test_control_settings():
     src = (Path(__file__).resolve().parents[1] / 'agent_runner' / 'control.py').read_text()
-    check("'fence-devices'" in src and "'PreToolUse'" in src, 'control sessions get the guard hook')
+    fence = (Path(__file__).resolve().parents[1] / 'agent_runner' / 'off_limits.py').read_text()
+    check("'fence-devices'" in fence and "'PreToolUse': off_limits.pre_tool_use" in src, 'control sessions get the guard hook')
 
 
 def test_home_toggle():

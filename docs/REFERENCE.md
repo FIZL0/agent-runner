@@ -2304,6 +2304,9 @@ chat_quiet = "6h"         # a chat that needs no reply, with nothing said in it 
                           # of the run app's Chats (a pinned or a renamed one is left alone); false: off
 trusted_networks = []     # CIDRs, or `tailnet`, whose devices open the run's page without its key (?t=); [] (default): the key is always needed
 
+[devices]
+off_limits = []           # machines no session may reach (ssh, scp, rsync, `device ssh`), by name, ssh alias, Tailscale name or IP
+
 [models]                  # the model each type of work runs on (see Models per role below)
 provider = "claude"       # the provider of every model here written as a bare name; see Model providers
 code = "opus"             # a task's own session when its kind has no model below

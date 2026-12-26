@@ -233,3 +233,13 @@ def hook_main(argv: list[str]) -> int:
         print(json.dumps({'hookSpecificOutput': {'hookEventName': 'PreToolUse', 'permissionDecision': 'deny',
                                                  'permissionDecisionReason': why}}))
     return 0
+
+
+def add_brief(core: str, root) -> str:
+    """F854: the control brief with the off-limits line, when any device is off limits."""
+    return f'{core.rstrip()}\n\n{off}\n' if (off := brief_line(names(root))) else core
+
+
+def pre_tool_use(command_text, cmd: list[str], root) -> list[dict]:
+    """F854: the PreToolUse hook that fences off-limits devices."""
+    return [{'matcher': 'Bash', 'hooks': [{'type': 'command', 'command': command_text([*cmd, 'fence-devices', str(root)])}]}]

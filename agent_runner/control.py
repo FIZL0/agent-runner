@@ -16,7 +16,7 @@ import uuid
 from contextlib import ExitStack
 from pathlib import Path
 
-from agent_runner import control_harness, control_settled, no_push, option_tasks, plan as P, plansync, plat, session_theme
+from agent_runner import control_harness, control_settled, no_push, off_limits, option_tasks, plan as P, plansync, plat, session_theme
 from agent_runner.plan_question import decide_question  # F135: a control session's last line `DECIDE: …`
 from agent_runner.control_settled import LEAD  # F160: how the runner's own typed line starts
 from agent_runner.config import RUNNER, runner_cmd
@@ -54,10 +54,7 @@ def control_brief(harness: bool = False) -> str:
     from agent_runner import voice  # F21: the person's wording, read fresh by every session's brief
     core = grill_fit(glossary.brief_fit(CONTROL.format(repo=ROOT.name, cmd=cmd, log=logf,
                                                        needs=cf['heading'], answer=answer), cmd, C), cmd, C)
-    core = option_tasks_place(core, notes)
-    from agent_runner.off_limits import brief_line, names as off_names  # F854
-    if off := brief_line(off_names(ROOT)):
-        core = f'{core.rstrip()}\n\n{off}\n'
+    core = off_limits.add_brief(option_tasks_place(core, notes), ROOT)  # F854: the off-limits line
     if harness:  # F406f: the system text of one on the harness loop, any length
         return voice.brief_fit(harness_fit(core, cmd), cmd, C)
     out = voice.brief_fit(core, cmd, C)
@@ -99,9 +96,8 @@ def control_settings_data() -> dict:
     phone never waits on a permission question; the bypass dialog is skipped here for the same reason. No Stop
     hook: a control session is never ended on idle."""
     hook = plat.command_text([*runner_cmd(), 'control', '--brief'])
-    guard = plat.command_text([*runner_cmd(), 'fence-devices', str(ROOT)])  # F854: off-limits devices
     return {'hooks': {'SessionStart': [{'hooks': [{'type': 'command', 'command': hook}]}],
-                      'PreToolUse': [{'matcher': 'Bash', 'hooks': [{'type': 'command', 'command': guard}]}]},
+                      'PreToolUse': off_limits.pre_tool_use(plat.command_text, runner_cmd(), ROOT)},
             'skipDangerousModePermissionPrompt': True, **session_theme.settings(),  # F170: the run page's look
             'permissions': {'additionalDirectories': [str(control_skills_dir())]}}
 
