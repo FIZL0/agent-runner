@@ -17,6 +17,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## 0.142.2 (2026-12-25)
 
 - Changed: merge health note for slow merges (R115)
+- Fixed: a plan edit's push runs after the plan lock is let go (a hung remote no longer stops the run), a timed-out network git kills its whole process group, and the run skips a tick instead of exiting when the plan stays locked, naming the holder (B1235)
 - Fixed: a question a control session stores with plan ask reaches Needs you whatever its DECIDE wording; plan ask --replace rewords it (B1220)
 ## 0.142.1 (2026-12-25)
 

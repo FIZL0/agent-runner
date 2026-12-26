@@ -2520,8 +2520,9 @@ def _commit(root: Path, paths: list[Path], msg: str) -> None:
               f'finish it (git rebase --continue) or drop it (git rebase --abort)', file=sys.stderr)
         return
     g('add', '--', *map(str, paths))  # a fresh plan/ is untracked, and commit -- PATH skips those
-    if not g('commit', '-q', '-m', f'plan: {msg}', '--', *map(str, paths)).returncode and (why := _push(root)):
-        print(f'! plan edit committed here but not pushed: {why}', file=sys.stderr)
+    if not g('commit', '-q', '-m', f'plan: {msg}', '--', *map(str, paths)).returncode:
+        from agent_runner import plan_push, plansync
+        plansync.after_unlock(lambda: plan_push.start(root))  # B1235: never on the network under the lock
 
 
 def _run_up(c) -> bool:
@@ -2571,6 +2572,17 @@ def _push(root: Path) -> str:
         return f'{remote} refused it ({why}); a run is up here, and its next merge publishes {branch}'
     if (f := net('fetch', '-q', remote, branch)).returncode:
         return f'offline? ({(f.stderr.strip().splitlines() or [why])[-1][:200]})'
+    from agent_runner import plansync
+    with plansync.locked(c):  # B1235: the catch-up edits the plan; the network steps stay outside the lock
+        if why := _catch_up(root, c, g, remote, branch):
+            return why
+    if (r := net('push', '-q', remote, branch)).returncode:
+        return (r.stderr.strip().splitlines() or ['no message'])[-1][:200]
+    return ''
+
+
+def _catch_up(root: Path, c, g, remote: str, branch: str) -> str:
+    """Take in what `remote` fetched for `branch` (rebase, or merge when ids were renumbered); why not, or ''."""
     if g('status', '--porcelain', '--untracked-files=no').stdout.strip():
         return f'{remote}/{branch} has moved, and uncommitted changes here stop a rebase onto it'
     if not c.plan_external:
@@ -2593,8 +2605,6 @@ def _push(root: Path) -> str:
     elif g('rebase', '-q', 'FETCH_HEAD').returncode:
         g('rebase', '--abort')
         return f'{branch} and {remote}/{branch} have diverged and do not rebase cleanly; pull and push by hand'
-    if (r := net('push', '-q', remote, branch)).returncode:
-        return (r.stderr.strip().splitlines() or ['no message'])[-1][:200]
     return ''
 
 

@@ -58,11 +58,34 @@ def _net(cwd: Path):
     urls = local_urls(cwd)
 
     def g(*a: str):
-        try:
-            return git(*urls, *a, cwd=cwd, stdin=subprocess.DEVNULL, env=env, timeout=NET_TIMEOUT)
-        except subprocess.TimeoutExpired:
-            return subprocess.CompletedProcess(['git', *a], 124, '', f'timed out after {NET_TIMEOUT}s')
+        with freeze.git_step(a):
+            return run_group(['git', *urls, *a], cwd, env, NET_TIMEOUT)
     return g
+
+
+def run_group(args: list[str], cwd, env, timeout: float) -> subprocess.CompletedProcess:
+    """B1235: run `args` in a process group of its own, and on `timeout` kill the whole group: a child git
+    started (a credential helper calling `gh auth status`, a hook) would otherwise keep the output pipes open,
+    and waiting on them would never end."""
+    p = subprocess.Popen(args, cwd=str(cwd), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                         stderr=subprocess.PIPE, text=True, encoding='utf-8', errors='replace', env=env,
+                         start_new_session=os.name != 'nt')
+    try:
+        out, err = p.communicate(timeout=timeout)
+        return subprocess.CompletedProcess(args, p.returncode, out, err)
+    except subprocess.TimeoutExpired:
+        if os.name != 'nt':
+            import signal
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except OSError:
+                pass
+        p.kill()
+        try:
+            p.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+        return subprocess.CompletedProcess(args, 124, '', f'timed out after {timeout}s')
 
 
 def missing_remote(cwd: Path) -> str | None:
