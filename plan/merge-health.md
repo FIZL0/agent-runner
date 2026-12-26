@@ -176,3 +176,5 @@ Update (R152): iFizBox (omarchy-desktop) 2 flaky test runs in a day. Same as R12
 Update (R153): iFizBox (omarchy-desktop) 8 repairs, 5 evictions in a day. The iFizBox run.log is not on this machine (no checkout under the runs folder), so no new output to read. Counts are small and match the project-side test drift / one-commit repair pattern of R121/R128/R132/R142/R151; no sign of a repair-less conflict loop (R127 pattern), which would show in hundreds of evictions. Nothing new filed.
 
 Update (R154): lumen (omarchy-desktop) 4 repairs, 2 evictions in a day. Same counts and cause as R129/R135/R143: project-side test drift, one flake, one-commit repairs, no repair-less conflict loop (R127 pattern), no runner cause. No new log output read here. Nothing new filed.
+
+Update (R155): partyboard (omarchy-desktop) 7 repairs, 2 evictions in a day. The partyboard run.log is not on this machine (no checkout), so no new output to read. Counts match R130/R136/R144: small, one-commit or no-commit repairs, no repair-less conflict loop (R127 pattern), no runner cause found. Nothing new filed.
