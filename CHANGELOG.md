@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note for partyboard repairs (R136)
 - Changed: merge health note for lumen repairs (R135)
 - Changed: merge health note for iFizBox flaky runs (R133)
 - Changed: release 0.146.0 (V121)
