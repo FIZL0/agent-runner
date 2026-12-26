@@ -24,7 +24,7 @@ const isAnswer=k=>!!(controlOf(k)||{}).answer;
 /* F181c: what its answer buttons say ('Full (recommended)'); what is sent is the row's labels ('Full') */
 const ansWords=(n,ks)=>Object.fromEntries(ks.map((k,j)=>[k,((n.answers||[])[j]||{}).label]).filter(x=>x[1]));
 const ansBtns=n=>{const ks=(n.acts||[]).filter(isAnswer);return actBtns(n.label==='PITCH'?ks.slice(0,1):ks,n.id,{...n.labels,...ansWords(n,ks)},ks[0])};
-const restBtns=(n,icons)=>actBtns((n.acts||[]).filter(k=>!isAnswer(k)),n.id,n.labels,'',icons);
+const restBtns=(n,icons)=>actBtns((n.acts||[]).filter(k=>!isAnswer(k)&&!needCorner(k)),n.id,n.labels,'',icons);
 const actSure=(acts,tid)=>(acts||[]).map(controlOf).filter(c=>c&&S.sure===c.key+':'+tid).map(c=>ctlSure(c,tid)).join('');
 /* F168: the shared tools in words, the same as status says */
 const toolsWords=ts=>'Tools: '+ts.map(t=>`${t.label}: ${t.words}`).join(' · ');
@@ -60,7 +60,7 @@ function needBtns(n,i,more=''){
     return `<div class="btns pitchbtns">${ansBtns(n)}<button class="btn" data-pitchopen="${i}" aria-expanded="${on}">${I.undo}Not this…</button><button class="btn" data-reviewopen="${i}" aria-expanded="${ask}">${I.ask}Ask…</button>${more}${restBtns(n,{need_chat:'chat'})}${open(n.url||(n.copy?tq('concept/'+encodeURIComponent(n.id)):''))}</div>${on?foldIn('pitch:'+n.id,pitchNo(n,i)):''}${ask?foldIn('review:'+n.id,reviewAskHTML(n,i,S.reviewAns,S.sure)):''}`}
   if(n.label==='PR')return `<div class="btns">${open(n.url)}</div>`;  // F420: a person merges it on GitHub, and then it clears
   if(n.label==='TOOL')return '';  // F168: nothing to answer, it clears once the tool is back
-  if(n.label==='CONCEPT'&&!needInputs(n).length&&(n.acts||[]).filter(isAnswer).length)return conceptPickHTML(n,i,more);  // F605
+  if((n.label==='CONCEPT'||n.label==='DECIDE'&&!n.picks&&(n.answers||[]).some(a=>a.plus||a.minus))&&!needInputs(n).length&&(n.acts||[]).filter(isAnswer).length)return conceptPickHTML(n,i,more);  // F605; F840b: a DECIDE's options with their +/- lines
   return `<div class="btns">${needInputs(n).length?'':ansBtns(n)}${more}${restBtns(n)}${n.frame?'':open(needPage(n))}${n.devices?needDevices(n):''}</div>${actSure(n.acts,n.id)}`;
 }
 /* F605: a concept's options as lettered rows (letter, short name, one grey line; ★ on the recommended one): a tap
@@ -73,7 +73,7 @@ function optRows(n){
   const ks=(n.acts||[]).filter(isAnswer), as=n.answers||[];
   return ks.map((k,j)=>{const r=(n.rows||[])[j]||{}, a=as[j]||{}, raw=r.name||a.label||(n.labels||{})[k]||'', nm=optShort(raw), lt=typeof optLabelAt==='function'?optLabelAt(raw,j):optLetter(j);
     /* B979: a bare letter ('A', the fallback answer) is no name: the row shows its letter once; B1209: the page's own letter */
-    return {key:k,lt,name:nm.replace(/\s*\(recommended\)$/i,'').trim().toUpperCase()===lt?'':nm,line:r.line||'',rec:r.rec!=null?!!r.rec:a.rec!=null?!!a.rec:/recommended/i.test(a.label||'')}});
+    return {key:k,lt,name:nm.replace(/\s*\(recommended\)$/i,'').trim().toUpperCase()===lt?'':nm,line:r.line||[a.plus?'+ '+a.plus:'',a.minus?'− '+a.minus:''].filter(Boolean).join(' · '),rec:r.rec!=null?!!r.rec:a.rec!=null?!!a.rec:/recommended/i.test(a.label||'')}});
 }
 function conceptPickHTML(n,i,more=''){
   const rs=optRows(n), id=esc(n.id), rec=rs.findIndex(r=>r.rec), got=(S.optSel||{})[n.id], sel=got!=null&&got<rs.length?got:rec>=0?rec:0;
@@ -82,7 +82,7 @@ function conceptPickHTML(n,i,more=''){
   if(!all){shown=shown.slice(0,OPT_SHOWN);for(const w of must)if(!shown.includes(w)){const at=shown.map((x,p)=>p).reverse().find(p=>!must.includes(shown[p]));shown[at]=w}shown.sort((a,b)=>a-b)}
   const row=j=>optRowHTML('data-optsel',id,j,rs[j],sel);  // F633: the row a chat's question card draws too
   const left=rs.length-shown.length, s=rs[sel]||{};
-  const rest=(n.acts||[]).filter(k=>!isAnswer(k)), ic={need_later:['clock','Later'],need_chat:['ask','Chat']};
+  const rest=(n.acts||[]).filter(k=>!isAnswer(k)&&!needCorner(k)), ic={need_chat:['ask','Chat']};  // F840b: Later is in the card's corner
   const icons=rest.filter(k=>ic[k]&&controlOf(k)).map(k=>`<button class="icon${ctlBusy(k,n.id)?' busy':''}" data-ctl="${esc(k)}" data-tid="${id}" aria-label="${esc(ic[k][1])}" title="${esc(ic[k][1])}">${I[ic[k][0]]||''}</button>`).join('');
   const page=needPage(n), menuOn=!!(S.optMenu||{})[n.id], other=rest.filter(k=>!ic[k]);
   const menu=other.length||page?`<button class="icon" data-optmenu="${id}" aria-expanded="${menuOn}" aria-label="More" title="More">${I.dots}</button>`:'';
@@ -92,7 +92,7 @@ function conceptPickHTML(n,i,more=''){
 }
 /* F411: an item's page: its link, or the run page's own copy of a pick sheet with no claude.ai page */
 const needPage=n=>n.url||(n.page?tq(n.page):'');
-const needCard=(n,i)=>typeof needExpanded==='function'&&needExpanded(n)?needExpandHTML(n):card(needTap(n,S.snap.kinds)+conceptQuestionHTML(n,needBtns(n,i)),'need',`data-k="need:${esc(n.id)}"`);
+const needCard=(n,i)=>typeof needExpanded==='function'&&needExpanded(n)?needExpandHTML(n):(c=>card(c+needTap(n,S.snap.kinds)+conceptQuestionHTML(n,needBtns(n,i)),c?'need hascorner':'need',`data-k="need:${esc(n.id)}"`))(needCornerHTML(n));  // F840b: Later and Runner decides in its corner
 /* F162: the popup of one Needs you item: everything about it, its answers always on screen at the foot */
 const needOf=id=>((S.snap&&S.snap.needs)||[]).find(n=>n.id===id);
 const shotUrl=s=>tq('shot/'+s.src.split('/').map(encodeURIComponent).join('/'));
@@ -193,7 +193,7 @@ function needSheet(){
     :`${needBody(n,shotUrl,giveHTML(n,{secure,...said,done:giveDone(n,said,secure)})+sudoHTML(n,{secure,...(S.sudo&&S.sudo.id===n.id?S.sudo:{})}),S.askFold.text,I.chev)}${n.frame&&typeof conceptQuestionHTML==='function'?conceptQuestionHTML(n,''):''}${askTask(n.id)?askWhyFold(n.id)+(needText(n)?'':askFold('task','Full task',(S.askText||{})[n.id])):''}`;
   const foot=needInputs(n).length?`<div class="askfoot end" data-k="askfoot">${needBtns(n,i)}</div>`:n.label==='TOOL'||n.label==='PR'?'':`<div class="askfoot" data-k="askfoot"><input class="fld" data-f="${esc(f)}" aria-label="${rep?'Your reply':'A note with your answer'}" placeholder="${rep?'Your reply':'Add a note (optional)'}" autocomplete="off">${needBtns(n,i,rep?`<button class="btn ${answerOpts(n).length?'':'pri'}" data-reply="${esc(n.id)}">Reply</button>`:'')}</div>`;
   const fold=typeof needInline==='function'&&needInline()?' data-needfold':'';  // B1051: an open card's top folds it, as a decision card's does
-  return `<div class="asktop"${fold}><div class="grow"><h2>${needHead(n)}</h2>${needTitle(n)?`<div class="small">${esc(needTitle(n))}</div>`:''}</div>${big?'<button class="btn" data-shotclose>Back</button>':'<button class="btn" data-closesheet>Close</button>'}</div>
+  return `<div class="asktop"${fold}><div class="grow"><h2>${needHead(n)}</h2>${needTitle(n)?`<div class="small">${esc(needTitle(n))}</div>`:''}</div>${big?'<button class="btn" data-shotclose>Back</button>':needCornerHTML(n)+'<button class="btn" data-closesheet>Close</button>'}</div>
     <div class="small"${fold}>${askChip(n,S.snap.kinds)?askChip(n,S.snap.kinds)+' ':''}<span class="asklab">${esc(needLab(n))}</span>${n.age?` · ${esc(n.age)}`:''}${askChip(n)?'':` · ${esc(n.id)}`}</div><div class="askbody">${body}</div>${foot}`;
 }
 /* F175a: Done on an item with inputs, under its fields. A field may be gone meanwhile (the item changed): its words show here */

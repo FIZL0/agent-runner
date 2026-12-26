@@ -46,7 +46,8 @@ def need_answers(row: dict) -> list[dict]:
     name; F181b: its pick sheet's easy answers too), Done for a blocked item; [] when only a reply fits."""
     label, said = row.get('label', ''), f'{row.get("ask", "")} {row.get("what", "")}'
     if label == 'DECIDE' and any(isinstance(o, dict) for o in row.get('options') or []):
-        return [{'label': o['name'], 'value': o['name'], 'rec': bool(o.get('rec'))}  # F713: the highlight marks it
+        return [{'label': o['name'], 'value': o['name'], 'rec': bool(o.get('rec')),  # F713: the highlight marks it
+                 **{k: str(o[k]) for k in ('plus', 'minus') if o.get(k)}}  # F840b: its +/- line on the card
                 for o in row['options']]
     if row.get('options'):
         names = [str(o) for o in row['options']]
@@ -233,7 +234,8 @@ def close_session(tid: str, wait: bool = True) -> dict:
 
 # what a run control with an 'fn' runs, given the row's id and `wait` (C35)
 ROW_FNS = {'need_chat': need_chat, 'concept_chat': lambda tid, wait: U.concept_chat(tid, wait=wait),
-           'close_session': close_session}
+           'close_session': close_session,
+           'need_runner': lambda tid, wait: __import__('agent_runner.runner_decides', fromlist=['x']).runner_decides(tid, wait)}
 
 
 def rename_chat(chat: str, title: str) -> dict:
