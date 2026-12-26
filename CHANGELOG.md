@@ -11,6 +11,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: B1224 checked on the live run page with a real running merge queue (T212)
 - Changed: release 0.144.0 (V118)
 ## 0.144.0 (2026-12-27)
+- Changed: release 0.144.1 (V119)
+## 0.144.1 (2026-12-28)
 
 - Fixed: the Settings swipe page test waits for the page to be still instead of fixed sleeps, so it no longer fails under load (T235)
 - Fixed: tests/test_web_chat_see_through.py waits for the page to settle instead of fixed sleeps, so it no longer fails under load (T234)
@@ -21,10 +23,14 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: a test check keeps the loop tests' machine-budget notes out of the real ~/.cache (T238)
 - Added: the session shot test can drive a real Claude Code session (SESSION_SHOT_CLAUDE=1) (T237)
 - Changed: T239 live chat chip check handed to a person (T239)
+- Fixed: the merge queue honours [run] gates_max and before_start (they were silently ignored) (B1258)
+- Changed: release 0.144.0 (V118)
+
+## 0.144.0 (2026-12-27)
+
 - Changed: merge queue helpers live in merge_run_util.py (C112)
 - Changed: checked the Needs-you review sweep runs cleanly after T193 (T208)
 - Changed: verified test_shot.py holds under parallel gate load (T229)
-- Fixed: the merge queue honours [run] gates_max and before_start (they were silently ignored) (B1258)
 - Added: saved 'Try these by hand' lists are re-sorted once by F846's rule; checks an agent can do become queued tasks (F851)
 - Fixed: a fix landing while the runner checks a red main no longer files a needless critical fix task (B1255)
 - Fixed: pause also holds a slot's children that left its process group (setsid, background builds) by freezing the slot scope's cgroup (B1248b)
@@ -39,7 +45,6 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Fixed: tests no longer write machine-budget notes into the real ~/.cache (B1252)
 - Added: test harness that shoots a scripted agent session on the run page through ttyd in headless Chromium at 390 and 1280 (tests/_session_shot.py) (T218)
-- Fixed: the machine build budget folder no longer keeps a note for every run ever started (T228)
 - Fixed: tests/test_shot.py no longer fails under load (element wait split from page-load wait) (T225)
 - Fixed: tests/test_page_only.py no longer picks a port from the ephemeral range that other processes can take (T226)
 - Fixed: tests/test_stop_now.py no longer races a fixed sleep for session transcripts or short reap deadlines under load (T227)
