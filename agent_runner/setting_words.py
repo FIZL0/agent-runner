@@ -295,6 +295,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'run.command': ('commands', 'Runner command', 'What sessions type to reach the runner. Empty: this runner.'),
     'run.tools': ('commands', 'Shared tools', 'Things only one task can use at a time, like a test phone: how to check each, its web page and buttons. Empty: none.'),
     'run.checks': ('commands', 'Until checks', 'Commands that say whether what a blocked task waits on has come. Empty: none.'),
+    'run.release_check': ('commands', 'Release check', 'A command that says whether a release task\'s release is out: exit 0 out, 75 not yet. Empty: GitHub.'),
     'run.join': ('commands', 'Join a file', 'Commands that join a conflict in a kind of file by themselves. Empty: a fix session does it.'),
     'plan.brief_extra': ('commands', 'Added to a brief', "A command whose output ends each task's brief. Empty: nothing is added."),
     'plan.outline': ('commands', 'File outline', "A command that lists a file's parts, shown in the brief. Empty: none is shown."),
