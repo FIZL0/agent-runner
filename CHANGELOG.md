@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.142.3 (2026-12-25)
+
 - Fixed: the run page's pill says Starting… in the short gap between workers, and Stalled only after a minute (B1238)
 - Fixed: over a session the message box, chips, keys and Tasks/question cards are solid again so their text reads; only the dock is see-through (B1236)
 - Added: a test runs the Windows tray's real ctypes code through a fake windll: left click opens the mini run page, right click the Linux menu (T168)
