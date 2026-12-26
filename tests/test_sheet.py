@@ -259,7 +259,7 @@ def test_clear_b204():
             r = run(root, *argv, env=env)
             check(r.returncode == 0, f'{what}: answered', r.stdout + r.stderr)
             gone(what)
-        done('DECIDE: a later ask')
+        done('DECIDE: a later ask [Ask it (recommended) / Drop it]')
         r = run(root, 'sheet', 'F2', '--go', env=env)
         check(r.returncode == 1, 'a later ask with no sheet: go has none to run', r.stdout + r.stderr)
         run(root, 'plan', 'unblock', 'F2', env=env)
@@ -267,16 +267,16 @@ def test_clear_b204():
         ask = root / '.runner' / 'asks' / 'F2.json'
         for new, old in ((f, ask), (ask, f)):
             put(f), put(ask)
-            done('DECIDE: one')
+            done('DECIDE: one [Keep (recommended) / Drop]')
             new.unlink()
-            done('DECIDE: two, only the old one left')
+            done('DECIDE: two, only the old one left [Keep (recommended) / Drop]')
             check(not old.exists(), f'{old.parent.name}: the last block\'s own file, not written since: gone')
             put(f), put(ask)
-            done('DECIDE: three')
+            done('DECIDE: three [Keep (recommended) / Drop]')
             check(f.is_file() and ask.is_file(), 'both written since: kept')
             at = new.stat().st_mtime_ns + 10**9
             os.utime(new, ns=(at, at))
-            done('DECIDE: four')
+            done('DECIDE: four [Keep (recommended) / Drop]')
             eq((new.is_file(), old.is_file()), (True, False), f'{new.parent.name} written since stays, the old other one goes')
             P.unblock('F2', todo=todo)
             gone('unblock')
@@ -358,7 +358,7 @@ def test_publish_f411():
         check('[hidden]{display:none!important}' in copy.read_text(encoding='utf-8') and 'name="viewport"' in copy.read_text(encoding='utf-8'),
               'the copy has the head claude.ai would add')
         check('target="_blank"' not in copy.read_text(encoding='utf-8'), "its link opens in place (the copy's sandbox opens no tab)")
-        run(root, 'done', 'F1', 'F1: audit', '--no-test', '--blocked', 'DECIDE: cleanups ready', env=env)
+        run(root, 'done', 'F1', 'F1: audit', '--no-test', '--blocked', 'DECIDE: cleanups ready /concept/F1_sheet', env=env)
         RS.init(root)
         from agent_runner import ui_model as U
         row = next(n for n in U.needs_rows(STATUS.waiting_ok(), dt.datetime.now())[0] if n['id'] == 'F1')

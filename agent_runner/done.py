@@ -197,6 +197,12 @@ def main(argv: list[str] | None = None) -> int:
     if why := asks.line_refusal(a.id, a.blocked, a.after, a.until, c, PROG):  # B795
         print(why, file=sys.stderr)
         return 2
+    if a.blocked:  # F840a: the question rules
+        from agent_runner import ask_rules
+        from agent_runner.brief import has_sheet
+        if why := ask_rules.refusal(PROG, ask_rules.line_problems(a.blocked, asks.ask_file(a.id, c), has_sheet(a.id))):
+            print(why, file=sys.stderr)
+            return 2
     if a.blocked and (n := parked_notice(a.blocked, a.after, a.until)):  # F837
         print(n, file=sys.stderr)
     if why := concept_link_refusal(a.id, a.blocked, c):  # B839

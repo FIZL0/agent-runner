@@ -569,6 +569,11 @@ def ask_command(argv: list[str]) -> int:
     except SystemExit as e:
         print(f'plan ask: {e}\n{ASK_USAGE}', file=sys.stderr)
         return 2
+    from agent_runner import ask_rules  # F840a
+    if why := ask_rules.refusal('plan ask', ask_rules.headline_problems(ask_rules.headline(question)) +
+                                ask_rules.option_problems(list(options)), 'Nothing stored'):
+        print(why, file=sys.stderr)
+        return 3
     old = os.environ.get('AGENT_RUNNER_REPO')
     if project:
         if not Path(project).expanduser().is_dir():

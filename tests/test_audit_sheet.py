@@ -157,7 +157,7 @@ def test_sheet(tmp: Path):
     except ValueError as e:
         has(str(e), '11 questions: an audit asks at most 10', '11 are refused')
     check(run(wt, 'sheet', 'R7', env=env).returncode == 1, 'by the command too')
-    ask = ('--blocked', 'DECIDE: 11 findings to decide')
+    ask = ('--blocked', 'DECIDE: 11 findings to decide [Pick on the sheet (recommended) / Drop them all]')
     has(refused(wt, env, *ask), 'at most 10', 'and by done')
     for k in ('recommended', 'keep', 'why'):
         write_sheet(questions(2, **{k: None}))
@@ -206,7 +206,7 @@ def test_answer(tmp: Path):
     edit(wt, 'src/lexer.py', 'pass', 'return')
     has(refused(wt, env), r'src/lexer\.py', 'code is still a task')
     edit(wt, 'src/lexer.py', 'return', 'pass')
-    has(refused(wt, env, '--blocked', 'DECIDE: more?'), 'had its one pick sheet', 'no second sheet')
+    has(refused(wt, env, '--blocked', 'DECIDE: more? [Ask more (recommended) / Stop]'), 'had its one pick sheet', 'no second sheet')
     r = run(wt, 'done', 'R7', 'R7 carried out', env=env)
     eq(r.returncode, 0, 'done' + r.stderr)
     eq(merge.research_code('R7', 'main'), [], 'the drop, the edit and the task merge')
