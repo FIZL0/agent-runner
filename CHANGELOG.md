@@ -5,6 +5,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Changed: merge health note for lumen repairs (R129)
+- Fixed: T244 checked B1240 against comeover: no false Fix the release task (T244)
 - Changed: checked the look of Runner Home's Use spare limit card at phone and desk widths (no code change) (T242)
 - Changed: T243 checked the caps-ignored status line of a forced run at 95% weekly usage (T243)
 - Changed: REFERENCE.md describes unpause, pause --all, unpause --all, and that pause freezes running agents (F858c)
