@@ -370,6 +370,12 @@ def run_state(up: bool, st: dict) -> str:
             'Caps forced' if st.get('forced') else 'Running')
 
 
+def _mq_busy(st: dict) -> int:
+    """B1224: merge-queue gates and a repair session running count as merging work."""
+    from agent_runner import ui_model_mqueue
+    return ui_model_mqueue.queue_busy(st)
+
+
 def run_say(state: str, slots: int, working: int, merging: int, held: str, ready: int) -> tuple[str, str]:
     """F787: the state pill's words and tone from what the run really does: at its usage cap, stalled (slots free,
     tasks ready, none working), or how many slots work and merge; a paused, stopping or down run keeps its word."""
@@ -596,7 +602,8 @@ def snapshot(up: bool | None = None, now: float | None = None, log_n: int | None
     queue = pr_rows.mark(queue, prs, bool(up))
     busy = [r for r in sessions if r.get('state') in ('running', 'merging')]
     run['say'], run['tone'] = run_say(run['state'], slots, sum(r['state'] == 'running' for r in busy),
-                                      sum(r['state'] == 'merging' for r in busy), _usage_held(st) if up else '',
+                                      sum(r['state'] == 'merging' for r in busy) + _mq_busy(st if up else {}),  # B1224
+                                      _usage_held(st) if up else '',
                                       sum(q.get('state') in ('ready', 'critical') for q in queue))  # F787
     if not up:
         queue = wait_for_run(queue)  # F402c1

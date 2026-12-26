@@ -23,7 +23,7 @@ FIVE = {'gates': 3, 'entries': [
     {'id': 'F2', 'state': 'testing', 'since': NOW - 4 * 60},
     {'id': 'F3', 'state': 'passed', 'since': None},
     {'id': 'C4', 'state': 'testing', 'since': NOW - 30},
-    {'id': 'B5', 'state': 'repair', 'since': None}]}
+    {'id': 'B5', 'state': 'repair', 'since': None, 'repairing': True}]}
 TITLES = {'B1': 'Fix the red main', 'F2': 'Show the queue', 'F3': 'A third', 'C4': 'Tidy', 'B5': 'Broken one'}
 
 

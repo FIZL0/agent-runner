@@ -303,7 +303,9 @@ class QueueRun:
                 for x in ent:
                     if x['state'] == MQ.TESTING:
                         x['since'], x['paused'] = None, True
-            ent += [{'id': t, 'state': 'repair', 'since': None} for t in self.queue.evicted]
+            fixing = getattr(self, 'repairing', '')  # B1224
+            ent += [{'id': t, 'state': 'repair', 'since': None, **({'repairing': True} if t == fixing else {})}
+                    for t in self.queue.evicted]
         return {'entries': ent, 'gates': self.pool.size}
 
     def _limits(self) -> bool:
@@ -510,7 +512,11 @@ def _queue_repair(q: QueueRun, tid: str, branch: str) -> None:
     from agent_runner import red_queue
     try:
         with REPAIR_DIR:
-            fix = _repair_in(q, tid, branch)
+            q.repairing = tid  # B1224: the one entry in a repair session; the rest wait for the worktree
+            try:
+                fix = _repair_in(q, tid, branch)
+            finally:
+                q.repairing = ''
         if fix:  # F790: waits outside the worktree's lock
             red_queue.wait_fix(tid, fix, branch)
             q.requeue(tid)
