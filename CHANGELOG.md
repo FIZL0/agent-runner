@@ -8,6 +8,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: checked that full test gates pass beside 5 task slots on a live run (T233 follow-up) (T240)
 - Fixed: T241 checked B1257's after-id fix on sunbird's real B111 line (T241)
 - Changed: merge health note for the day's repairs (R120)
+- Changed: B1224 checked on the live run page with a real running merge queue (T212)
 - Changed: release 0.144.0 (V118)
 ## 0.144.0 (2026-12-27)
 
