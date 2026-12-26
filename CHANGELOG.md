@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the machine build budget folder no longer keeps a note for every run ever started (T228)
 - Fixed: tests/test_shot.py no longer fails under load (element wait split from page-load wait) (T225)
 - Fixed: tests/test_page_only.py no longer picks a port from the ephemeral range that other processes can take (T226)
 - Fixed: a finished or stopped merge gate ends every process its tests started, setsid children too (B1251)
