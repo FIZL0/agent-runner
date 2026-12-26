@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the Settings swipe page test waits for the page to be still instead of fixed sleeps, so it no longer fails under load (T235)
 - Changed: merge queue helpers live in merge_run_util.py (C112)
 - Changed: checked the Needs-you review sweep runs cleanly after T193 (T208)
 - Changed: verified test_shot.py holds under parallel gate load (T229)
