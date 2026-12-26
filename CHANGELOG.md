@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: release 0.144.1 (V119)
 ## 0.144.1 (2026-12-28)
 
 - Fixed: the Settings swipe page test waits for the page to be still instead of fixed sleeps, so it no longer fails under load (T235)
