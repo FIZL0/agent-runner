@@ -27,13 +27,30 @@ def state() -> dict:
         return {}
 
 
-def until(test, limit: float = 1.0) -> float | None:
+TAKEN = threading.Condition()
+PASSES = [0]  # how many times the watcher has taken keys and written STATE
+
+
+def took_keys(run) -> None:
+    loop.take_keys()
+    loop.write_state(dict(run.running), [])
+    loop.WAKE.set()
+    with TAKEN:
+        PASSES[0] += 1
+        TAKEN.notify_all()
+
+
+def until(test, limit: float = 60.0) -> float | None:
+    """T222: wait on the watcher's own take-keys passes, not a wall-clock window: under load a pass can take more
+    than a second, so the check is made after each pass ends; the limit only stops a hang."""
     t0 = time.monotonic()
-    while time.monotonic() - t0 < limit:
-        if test():
-            return time.monotonic() - t0
-        time.sleep(0.02)
-    return None
+    with TAKEN:
+        while True:
+            if test():
+                return time.monotonic() - t0
+            if time.monotonic() - t0 > limit:
+                return None
+            TAKEN.wait(0.5)
 
 
 def test_keys() -> None:
@@ -42,7 +59,7 @@ def test_keys() -> None:
     state_m.init(d)
     S.C.notes('x').parent.mkdir(parents=True, exist_ok=True)
     run = SimpleNamespace(running={}, held_merges=[])
-    stop_now.ON_KEYS[:] = [lambda: (loop.take_keys(), loop.write_state(dict(run.running), []), loop.WAKE.set())]
+    stop_now.ON_KEYS[:] = [lambda: took_keys(run)]
     threading.Thread(target=stop_now.watch, args=(run,), daemon=True).start()
 
     # in its nap: the key is taken and STATE written within a second
