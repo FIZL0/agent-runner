@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: T241 checked B1257's after-id fix on sunbird's real B111 line (T241)
 - Changed: release 0.144.0 (V118)
 ## 0.144.0 (2026-12-27)
 
