@@ -103,3 +103,34 @@ def checks_by_hand(o: dict) -> dict:
     if o.get('result') == 'check skipped':
         o['result'] = 'fixed'
     return o
+
+
+# --- B1230: the runner's own state (upgrade, restart, version, run-log evidence) is never a person's item ---
+RUNNER = re.compile(r'agent[- ]runner|\bthe runner\b|\brun log\b|runner\.log', re.I)
+SELF_ACT = re.compile(r'\bupgrade|\bupdate|\brestart|\bversion\b|\binstall|\brun log\b|runner\.log|\brepair(?:ed)?\b'
+                      r'|\blands?\b|\blanded\b|\bmerge', re.I)
+MERGE_LOG = re.compile(r'failing merge.*repair|repair session', re.I)
+VERSION = re.compile(r'\b(\d+\.\d+\.\d+)\b')
+
+
+def runner_self(text: str) -> bool:
+    """B1230: an item about agent-runner's own upgrade, restart, version or run-log evidence: the runner does it
+    (auto_upgrade, ssh to its hosts) or reads it from its log, so no person is asked."""
+    t = text or ''
+    return bool((RUNNER.search(t) and SELF_ACT.search(t)) or MERGE_LOG.search(t))
+
+
+def version_of(text: str) -> str:
+    m = VERSION.search(text or '')
+    return m[1] if m else ''
+
+
+def version_passed(text: str, installed: str | None) -> bool:
+    """B1230: the item names a version the installed one has reached or passed."""
+    want = version_of(text)
+    if not want or not installed:
+        return False
+    try:
+        return tuple(int(x) for x in installed.split('.')[:3]) >= tuple(int(x) for x in want.split('.'))
+    except ValueError:
+        return False
