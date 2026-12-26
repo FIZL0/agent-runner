@@ -116,7 +116,8 @@ AGENT_RUNNER_SLOT set you are one of the runner's agents: follow your brief, not
    in the pool, even in the same run.
 5. **Is it running, and what next?** `tail -20 .runner/run.log` (the `[run] notes` dir), and
    `agent-runner run --dry-run 3` for what would start and why the rest wait. The run is the person's: start
-   or stop it only when they ask (`agent-runner stop` lets running tasks finish first).
+   or stop it only when they ask (`agent-runner stop` lets running tasks finish first); start it with
+   `agent-runner run N`, not bare `agent-runner`, which runs past the usage caps (`force --off` holds them).
    To act once the run is done, wait in the background until run.log's last line is `run idle`:
    `timeout 4h bash -c 'until tail -n1 .runner/run.log | grep -q "run idle"; do sleep 60; done'`. That poll
    ends; `tail -f run.log | grep -m1 'run idle'` does not (tail dies only when it next writes, and an idle run
