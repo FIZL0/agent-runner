@@ -23,6 +23,7 @@ PERSON = re.compile(r'phone|iphone|ipad|android|device|hardware|by eye|by hand|r
                     r'speaker|login|log in|sign in|person|ears?\b|listen|feel', re.I)
 
 _plan_add = None  # tests swap in a fake: argv -> the id added ('' refused)
+_host_run = None  # T211: tests swap in a fake ssh: (host, script) -> stdout
 
 
 # F846: a check on a machine an agent can reach (a NAS, a Mac, a simulator, a VM, a boot option, a wip/ branch to
@@ -344,8 +345,18 @@ def _runner_self(tid: str, o: dict, words: str) -> dict | None:
         have = installed_version()
     except Exception:  # noqa: BLE001 - no version: still the runner's own item
         have = None
-    if L.version_passed(words, have):
-        note = f'closed: agent-runner {have} is installed, at or past {L.version_of(words)}'
+    behind = []
+    if L.version_of(words):  # T211: every known ssh host, not just this machine
+        try:
+            from agent_runner import hosts as H, project_hosts as ph
+            behind = L.hosts_behind(words, L.host_versions(H.known_hosts(ph.load()), _host_run))
+        except Exception:  # noqa: BLE001 - no hosts list: this machine alone
+            behind = []
+    if L.version_passed(words, have) and behind:
+        note = (f'closed: agent-runner {have} is installed here; behind {L.version_of(words)} or unreachable: '
+                f'{", ".join(behind)} (auto_upgrade upgrades them)')
+    elif L.version_passed(words, have):
+        note = f'closed: agent-runner {have} is installed, at or past {L.version_of(words)} on every host'
     else:
         note = 'closed: the runner upgrades, restarts and reads its own run log itself (auto_upgrade, [run.checks])'
     o = dict(o, note=note, result='fixed', checks=[], handled=True)
