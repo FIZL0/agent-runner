@@ -5,6 +5,9 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Fixed: a finished or stopped merge gate ends every process its tests started, setsid children too (B1251)
+- Changed: release 0.143.2 (V116)
+## 0.143.2 (2026-12-26)
+
 - Fixed: test_key_wake no longer fails under load (waits on the watcher's passes) (T222)
 - Fixed: test_audit's idle audit check no longer fails under load (a background thread held the merge lock) (B1250)
 - Fixed: tests/test_audit.py no longer fails under load: its landing stamps no longer race the wall clock (T220)
