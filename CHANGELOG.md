@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: T239 live chat chip check handed to a person (T239)
 - Changed: merge queue helpers live in merge_run_util.py (C112)
 - Changed: checked the Needs-you review sweep runs cleanly after T193 (T208)
 - Changed: verified test_shot.py holds under parallel gate load (T229)
