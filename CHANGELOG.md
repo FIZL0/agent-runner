@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a fix landing while the runner checks a red main no longer files a needless critical fix task (B1255)
 - Fixed: tests/test_runner.py passes again (slots.py size cap, pressure_limit documented) (B1254)
 - Fixed: tests/test_login_again.py no longer races the login hold's leaving browser or the fake ttyd's client list (T230)
 - Changed: release 0.143.3 (V117)
