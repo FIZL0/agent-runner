@@ -10,6 +10,32 @@ from agent_runner import runner_decides as R
 from agent_runner import ui_model
 from agent_runner import ui_model_controls as C
 
+
+def real_reopen() -> None:
+    """Through the real run control and answer path, on a fake run: the plan command that reopens the task names its
+    recommended option."""
+    import tempfile
+    from pathlib import Path
+    from unittest import mock
+    from _ui_model import fake_run
+    from agent_runner import ui_model_actions as UA
+    with tempfile.TemporaryDirectory() as d:
+        repo = fake_run(Path(d))
+        todo = repo / 'plan' / 'TODO.md'
+        todo.write_text(todo.read_text(encoding='utf-8') + '- [~] **F9** Pick a layout | files: z.py BLOCKED: DECIDE: '
+                        'Which layout should the board use? [Small / Full (recommended)]\n', encoding='utf-8')
+        ran = []
+        with mock.patch.object(UA, 'RUN', [lambda argv: (ran.append(argv), (0, 'ok'))[1]]):
+            out = ui_model.run_control('need_runner', tid='F9')
+        check(out.get('ok'), 'Runner decides runs on a DECIDE card', out)
+        words = ' '.join(' '.join(a) for a in ran)
+        check(any('F9' in a for a in ran) and 'Full' in words and 'Runner decides' in words,
+              'the task reopens with its recommended answer and the runner-decides note', ran)
+        check('Small' not in words, 'not with the other option', ran)
+
+
+real_reopen()
+
 sent = []
 ROWS = {}
 ui_model.need_row = lambda tid: ROWS.get(tid, {})
