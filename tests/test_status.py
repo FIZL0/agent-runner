@@ -202,7 +202,7 @@ def test_usage_held_f468() -> None:
         first = out.splitlines()[0]
         check(first.startswith('HELD by usage caps: weekly usage 85% (cap 80%), lifts '), 'the held headline first', out)
         check('5-hour' not in first, 'only the cap reached', first)
-        eq(R.cap_held_line({**st, 'forced': True}, 0), '', 'forced: no headline')
+        check(R.cap_held_line({**st, 'forced': True}, 0).startswith('caps ignored: '), 'forced: the caps-ignored headline', '')
         eq(R.cap_held_line({**st, 'usage': {'seven_day': 50.0}}, 0), '', 'under the caps: none')
         check('HELD' not in R.status_text(False, st, [], {}, now=0), 'no run up: no headline', '')
         # `force F2`: while the caps hold, the pick takes F2 and only F2
