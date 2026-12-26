@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: agent-runner unpause (same as pause --off); pause help says it freezes running agents (F858a)
 - Fixed: tests/test_runner.py passes again (slots.py size cap, pressure_limit documented) (B1254)
 - Fixed: tests/test_login_again.py no longer races the login hold's leaving browser or the fake ttyd's client list (T230)
 - Changed: release 0.143.3 (V117)
