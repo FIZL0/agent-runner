@@ -479,7 +479,7 @@ function feedSlim(on){if(on&&!slimMay())return;FD.run=0;if(FD.slim!==on){slimSiz
 function wholeKeep(was,s0){
   const f=feedScreen(), b=f&&f.t.buffer.active;if(was==null||!FD.whole||!b||b.type!=='normal'||b.viewportY>=b.baseY)return feedGlide(was);
   feedPlace();was+=((FD.sink||0)-(s0||0))*f.cell;  // the lines wholeSink already scrolled
-  const n=Math.max(-b.viewportY,Math.min(b.baseY-b.viewportY,Math.round((feedTop()-was)/f.cell)));if(n)f.t.scrollLines(n);feedGlide(was+n*f.cell);
+  const n=Math.max(-b.viewportY,Math.min(b.baseY-b.viewportY-1,Math.round((feedTop()-was)/f.cell)));if(n)f.t.scrollLines(n);feedGlide(was+n*f.cell);  // B1232: -1, never back to its end, which undid the read back
 }
 /* B1219: a whole screen in the normal buffer is as tall as the room over the slim row (its top rows under the top bar),
    so when the bars go away no blank is left where the box was: the frame goes down by as many lines as the box leaves,
