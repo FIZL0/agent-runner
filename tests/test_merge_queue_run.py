@@ -466,6 +466,28 @@ def t_after_note_does_not_hold():
         R.after_ids = old
 
 
-sys.exit(report([t_after_note_does_not_hold, t_five_in_order, t_failing_middle_repaired, t_red_main_and_release, t_restart_and_flag,
+def t_after_with_no_commits_does_not_hold():
+    """B1263: agent-lab T39 (after: T27) and agent-runner T169 (after: B1135) were queued, later tasks queued and
+    landed past them, and they never merged or logged again: their dependency was ticked with no commits of its
+    own on main and no task branch left, so nothing could ever bring it and the queue held the entry for ever.
+    A dependency with no branch and no place in the queue is not waited on: the entry lands, and the log says why."""
+    top, d = repo()
+    task(d, 'H2', {'H2.txt': 'ok\n'})
+    task(d, 'H3', {'H3.txt': 'ok\n'})
+    old = R.after_ids
+    R.after_ids = lambda tid: ('H2a',) if tid == 'H2' else ()
+    said = []
+    try:
+        q = R.QueueRun(d, 'main', gate(top), size=1, root=top / 'gates', can_start=lambda: True, log=said.append)
+        q.add('H2')
+        q.add('H3')
+        check(q.run_until_empty(120), 'the queue emptied', q.state())
+        eq(sorted(q.landed), ['H2', 'H3'], 'both landed, the one queued first too')
+        check(any('H2a' in s and 'no task branch' in s for s in said), 'the log says why it did not wait', said)
+    finally:
+        R.after_ids = old
+
+
+sys.exit(report([t_after_with_no_commits_does_not_hold, t_after_note_does_not_hold, t_five_in_order, t_failing_middle_repaired, t_red_main_and_release, t_restart_and_flag,
                  t_run_drives_queue, t_run_repair_requeues, t_repair_says_mains_own_holds,
                  t_conflict_goes_to_fix_session, t_failed_fix_redoes_fresh, t_stack_conflict_requeues, t_stack_conflict_again_holds, t_gates_run_through_limits, t_test_runs_cap]))
