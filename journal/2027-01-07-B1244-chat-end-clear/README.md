@@ -14,3 +14,13 @@ without a failing check is not allowed for a bug task, so blocked.
 
 **Not verified**: both bugs not reproduced: no way here to drive a real session in a headless browser (needs a ttyd
 session harness, which is its own tooling task).
+
+## Reopened after T218 (session shot harness)
+Ran `SESSION_SHOT_DIR=/tmp/b1244 python3 tests/test_web_session_shot.py` on main (0664ad723, nothing changed on this
+branch): a scripted session through real ttyd in headless Chromium at 390 and 1280. At both widths the end line
+'✻ Sautéed for 54s · done' stands above the chips (check "the end line stands above the chips (B1244)" passes); the
+390 shot shows the line, then Bypass/2 agents chips, then the box. So the bug does not reproduce on the current build:
+likely fixed by B1237/B1236 work that landed meanwhile. No code change; T218's test already guards it, so no new test
+file.
+
+**Not verified**: the person's own phone/browser with a real Claude session (scripted session here); left to them.
