@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: `agent-runner unpause`, the same as `pause --off`; pause help says it freezes running agents (F858a)
 - Changed: release 0.143.1 (V114)
 ## 0.143.1 (2026-12-25)
 
