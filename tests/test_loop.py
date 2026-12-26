@@ -60,6 +60,15 @@ def stubs(st: ExitStack, said: list, **over) -> dict:
     return got
 
 
+def test_budget_dir_is_temp_t238():
+    """T238: a loop under test writes its machine-budget notes to a temp folder, never ~/.cache."""
+    from agent_runner import machine_budget
+    d = machine_budget.budget_dir().resolve()
+    check(not str(d).startswith(str((Path.home() / '.cache').resolve())), 'budget dir is not under ~/.cache')
+    check(str(d).startswith(str(Path(tempfile.gettempdir()).resolve())) or 'agent-runner-test-cache-' in str(d),
+          'budget dir is under the temp folder')
+
+
 def test_state():
     print('Run: the loop state is the object\'s, one slot free per count')
     run = new_run(3)
@@ -344,7 +353,7 @@ def test_suspend_retry_b970():
 def main() -> int:
     with tempfile.TemporaryDirectory() as t:
         state_m.init(make(Path(t)))
-        return report([test_state, test_reap, test_answered_ask_and_tell, test_reap_finish_and_ask, test_fill, test_end, test_stop_now_tick, test_stop_ends_own_b144, test_stall_acted_b907, test_suspend_retry_b970])
+        return report([test_budget_dir_is_temp_t238, test_state, test_reap, test_answered_ask_and_tell, test_reap_finish_and_ask, test_fill, test_end, test_stop_now_tick, test_stop_ends_own_b144, test_stall_acted_b907, test_suspend_retry_b970])
 
 
 if __name__ == '__main__':
