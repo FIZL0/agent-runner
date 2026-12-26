@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: after a forced stop and a start, the run page showed 'Not up' and a lost connection for a while, even after a refresh; it now shows the new run as up within seconds (B1241)
 ## 0.142.2 (2026-12-25)
 
 - Fixed: a question a control session stores with plan ask reaches Needs you whatever its DECIDE wording; plan ask --replace rewords it (B1220)
