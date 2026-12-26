@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a task conflicting with the merge queue's stack again (same commit) waits for the stack to leave the queue instead of requeueing in a loop (B1261)
 - Changed: merge health note for lumen repairs (R129)
 - Fixed: T244 checked B1240 against comeover: no false Fix the release task (T244)
 - Changed: checked the look of Runner Home's Use spare limit card at phone and desk widths (no code change) (T242)
