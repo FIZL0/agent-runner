@@ -64,7 +64,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from agent_runner import devices, home_screen, passkey, passkeys, trust
+from agent_runner import devices, home_screen, off_limits, passkey, passkeys, trust
 from agent_runner.session_frame import send_app, tunnel
 from agent_runner.whole_write import one_change, write_whole
 
@@ -936,7 +936,15 @@ class HomeHandler(BaseHTTPRequestHandler):
             return self.send(200, {'ok': True, 'machine': socket.gethostname(), 'projects': rows,
                                    'page': PAGE_PRINT, 'restart_needed': self.server.restart_needed(),  # F149
                                    'claude_login': self.server.claude_login(),  # F126a
+                                   'off_limits': off_limits.device_names(),  # F854
                                    **self.extras(rows)})  # F699
+        if method == 'POST' and path == '/off-limits':  # F854: mark a device off limits on this machine
+            try:
+                req = json.loads(self.body() or b'{}')
+                now = off_limits.set_device(str(req.get('name') or ''), bool(req.get('on')))
+            except (ValueError, AttributeError, OSError) as e:
+                return self.send(400, {'ok': False, 'out': f'not saved: {e}'})
+            return self.send(200, {'ok': True, 'off_limits': now})
         if method == 'POST' and path == '/restart-policy':  # F728
             from agent_runner import home_boot
             try:
