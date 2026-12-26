@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.145.0 (2026-12-28)
+
 - Changed: merge health note for sunbird (R125)
 - Changed: Settings: Use spare limit's description names Now (any idle time) (F842)
 - Fixed: containers and detached children a slot starts obey its limits and Pause (via B1248a, B1248b) (B1248)
