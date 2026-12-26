@@ -87,6 +87,11 @@ def live_counts(d: Path | None = None, now: float | None = None) -> dict[str, in
             continue
         if now - n.get('at', 0) < STALE and _alive(int(n.get('pid', 0))):
             out[n.get('project', f.stem)] = int(n.get('live', 0))
+        elif now - n.get('at', 0) >= STALE or not _alive(int(n.get('pid', 0))):
+            try:  # T228: a gone run's note is removed, so the folder does not grow with every run ever started
+                f.unlink()
+            except OSError:
+                pass
     return out
 
 
