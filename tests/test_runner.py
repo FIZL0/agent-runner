@@ -1818,7 +1818,7 @@ def test_person_waiting(repo: Path):
                      'other work | files: d.py'):
             check(run(root, 'plan', 'add', 'F', text, env=env).returncode == 0, f'added {text}')
         r = run(root, 'done', 'F1', 'F1: pushes', '--no-test', '--blocked',
-                'CONFIRM: watch a phone for a push when a task lands, see https://x.invalid/howto', env=env)
+                'CONFIRM: watch a pager for a push when a task lands, see https://x.invalid/howto', env=env)
         check(r.returncode == 0, 'done --blocked with a CONFIRM label goes through', r.stdout + r.stderr)
         P.block('F2', 'DECIDE: Postgres or SQLite? F4 does not care', todo=todo)
         P.block('F3', 'BLOCKED: needs a deploy key on the server', todo=todo)
@@ -1828,7 +1828,7 @@ def test_person_waiting(repo: Path):
         a = sorted(P.asks(todo), key=lambda x: x[1])
         eq([(x[0], x[1]) for x in a], [('CONFIRM', 'F1'), ('DECIDE', 'F2'), ('BLOCKED', 'F3')],
            'asks lists the person-blocked tasks with their labels, not a plain block')
-        eq((a[0][3], a[0][4]), ('watch a phone for a push when a task lands, see', 'https://x.invalid/howto'),
+        eq((a[0][3], a[0][4]), ('watch a pager for a push when a task lands, see', 'https://x.invalid/howto'),
            'what to do, and its link apart')
         with mock.patch.object(type(m_state.C), 'todo', property(lambda self: todo)):
             w = m_status.waiting_ok()
@@ -1845,7 +1845,7 @@ def test_person_waiting(repo: Path):
         eq(text.splitlines(), [f'{m_state.ROOT.name} needs you:',
                                '  30m  Postgres or SQLite? F4 does not care - reply with your answer [F2]',
                                '   3h  Needs a deploy key on the server - reply done once it is [F3]',
-                               '   5h  Watch a phone for a push when a task lands - reply yes/no [F1]',
+                               '   5h  Watch a pager for a push when a task lands - reply yes/no [F1]',
                                '    https://x.invalid/howto',
                                'no run is up'],
            'B27 status: Needs you, newest first (F663) with its age, what is asked and what to reply, no caps label, '
@@ -1860,10 +1860,10 @@ def test_person_waiting(repo: Path):
             eq(got, ids, f'B27: [needs] order = "{order}"')
         with mock.patch.object(P, 'needs_cfg', lambda: {**nc, 'ages': False, 'heading': 'Your turn'}):
             got = m_status.waiting_text(w, now=now)
-        eq(got[:2], [f'Your turn ({m_state.ROOT.name}):', '  Watch a phone for a push when a task lands - reply yes/no [F1]'],
+        eq(got[:2], [f'Your turn ({m_state.ROOT.name}):', '  Watch a pager for a push when a task lands - reply yes/no [F1]'],
            'B27: [needs] heading and ages = false')
         out = run(root, 'plan', 'waiting', env=env).stdout
-        has(out, r'^CONFIRM  F1  push notices  watch a phone .* https://x\.invalid/howto$', 'plan waiting lists it')
+        has(out, r'^CONFIRM  F1  push notices  watch a pager .* https://x\.invalid/howto$', 'plan waiting lists it')
         has(out, r'^DECIDE  F2  pick a database', 'and the decision')
 
         r = run(root, 'plan', 'shelve', 'F3', env=env)
