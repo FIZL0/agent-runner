@@ -18,7 +18,7 @@ from agent_runner import plat
 
 PLAN_AT = (('plan', 'dir'), ('plan', 'repo'), ('run', 'home'))  # where the plan and the worktrees are
 COMMANDS = {('run', k) for k in ('test', 'done_test', 'test_since', 'retest', 'build', 'docs_check', 'before_start', 'on_exit',
-                                 'slot_clean', 'command')} | {('plan', 'brief_extra'), ('plan', 'outline')}
+                                 'slot_clean', 'command')} | {('plan', 'brief_extra'), ('plan', 'outline'), ('hooks', 'idle'), ('hooks', 'merge')}
 REGEXES = {('run', k) for k in ('failures', 'flaky', 'suspect', 'not_attempt')}
 GLOBS = {('run', k) for k in ('untested', 'docs_files', 'findings', 'shared_files', 'joinable')}
 FILLED = {('plan', 'brief_extra'): {'id': 'F1'}, ('plan', 'outline'): {'file': 'a.py'}}  # the placeholders of a command

@@ -3,7 +3,7 @@ claims, and the sweep of branches that finished outside the slots."""
 
 from __future__ import annotations
 
-from agent_runner import audit, no_commits, pr, undo
+from agent_runner import audit, hooks, no_commits, pr, undo
 from agent_runner.state import queued, stopping
 from agent_runner.autorelease import auto_release
 from agent_runner.sched import keep_claims, taken
@@ -42,6 +42,7 @@ def after(run) -> None:
         until_watch.tick(branch)  # F427c: until checks, on a thread of their own
         from agent_runner import app_user_queue
         app_user_queue.tick(run)  # F824a
+    hooks.tick(run)  # F847: also while stopping: what lands then has its merge hook too
     if not stopping():
         from agent_runner.control_held import controls_tick
         controls_tick(branch)  # B26, B53, B170

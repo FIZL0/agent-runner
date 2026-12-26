@@ -1203,3 +1203,10 @@ _Said_: new project mode
 _On screen_: New project
 _In code_: new_project, new-project, quick ask newproject
 _Avoid_: project wizard
+
+**Project hook**:
+A project's own command that the run starts in the main checkout on an event: when it goes idle with new landed tasks, or after each landing
+_Said_: idle hook, merge hook
+_On screen_: When the run goes idle; After each landing
+_In code_: hooks.py, [hooks] idle, merge, [run] hooks_timeout
+_Avoid_: trigger, plugin, callback
