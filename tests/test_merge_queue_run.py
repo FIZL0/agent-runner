@@ -411,6 +411,30 @@ def t_test_runs_cap():
     eq(rows['rows'][0]['words'], 'Waits for a free test run', 'the row says so')
 
 
-sys.exit(report([t_five_in_order, t_failing_middle_repaired, t_red_main_and_release, t_restart_and_flag,
+def t_after_note_does_not_hold():
+    """B1260: sunbird's B111 sat 'in the merge queue' for hours (through 3 restarts, the weekly cap's STOPPED
+    beside it): its plan line's `after:` had a note in brackets behind the id, read as one long id that is never
+    on main, so the queue held the entry for ever. Its dependency on main, the entry gates and lands."""
+    from agent_runner import plan as P
+    top, d = repo()
+    git(d, 'commit', '-q', '--allow-empty', '-m', 'H1a: the dependency, on main')
+    task(d, 'H1', {'H1.txt': 'ok\n'})
+    line = ('- [ ] **H1** next try | files: a.rs | after: H1a (still broken after T57: first say why T57\'s check '
+            '("held-k rate of 3 moves in 4 repeats in a long channel: Ctrl+K Return opened a 6-message channel '
+            'in both runs and the check picks no other (filed T56)") missed it) — your answer: Yes')
+    old = R.after_ids
+    R.after_ids = lambda tid: tuple(P.fields(line).get('after', []))
+    try:
+        q = R.QueueRun(d, 'main', gate(top), size=1, root=top / 'gates', can_start=lambda: True, log=lambda s: None)
+        q._on_main = lambda t: t in git(d, 'log', '--format=%s', 'main')
+        q.queue.on_main = q._on_main
+        q.add('H1')
+        check(q.run_until_empty(120), 'the entry left the queue', q.state())
+        eq(q.landed, ['H1'], 'it landed')
+    finally:
+        R.after_ids = old
+
+
+sys.exit(report([t_after_note_does_not_hold, t_five_in_order, t_failing_middle_repaired, t_red_main_and_release, t_restart_and_flag,
                  t_run_drives_queue, t_run_repair_requeues, t_repair_says_mains_own_holds,
                  t_conflict_goes_to_fix_session, t_failed_fix_redoes_fresh, t_stack_conflict_requeues, t_gates_run_through_limits, t_test_runs_cap]))
