@@ -50,8 +50,11 @@ with tempfile.TemporaryDirectory() as t:
     check(why == 'no agent can run' and len(calls) == 1, 'a why no session can change is not retried')
 
     calls.clear()
-    why = MR.repair('T3', 'main', d, glog, repair_merge=lambda *a: (calls.append(1), MR.RETRY[0] + str(len(calls)))[1], git=git, tries=3)
+    why = MR.repair('T3', 'main', d, glog, repair_merge=lambda *a: (calls.append(1), MR.RETRY[2 * (len(calls) % 2)] + str(len(calls)))[1], git=git, tries=3)
     check(len(calls) == 3 and MR.retryable(why), 'bounded: gives up after the tries')
+    calls.clear()  # B1265: 'left edits uncommitted' twice, its details apart (a submodule's edits), stops at the 2nd
+    why = MR.repair('T3', 'main', d, glog, repair_merge=lambda *a: (calls.append(1), MR.RETRY[2] + f'; see log{len(calls)} (extern/aurora)')[1], git=git)
+    check(len(calls) == 2 and MR.retryable(why), 'B1265: the same kind of reason twice stops after the 2nd session')
     calls.clear()
     why = MR.repair('T3', 'main', d, glog, repair_merge=lambda *a: (calls.append(1), MR.RETRY[0])[1], git=git)
     check(len(calls) == 2 and MR.retryable(why), 'C109: the same reason twice stops after the 2nd session')
