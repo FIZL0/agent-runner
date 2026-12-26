@@ -1689,6 +1689,31 @@ command on this machine. A person adds it on the run app's Tools page. Each proj
   A project not on a login's list is refused. As with devices, this keeps secrets out of chats; it is no wall against an
   agent running as the same OS user.
 
+### Project hooks
+
+`[hooks]` runs a project's own command on an event of the run (F847), such as one that builds and publishes the app:
+
+```toml
+[hooks]
+idle = "tools/publish.sh"    # once the run is idle and tasks have landed since it last ran
+merge = "tools/on-merge.sh"  # after each landing
+```
+
+- **Where.** In the main checkout (a `[run] project`'s own landing worktree), with the shared branch out and no
+  uncommitted edits to tracked files; until then it waits, and the run log says why once. One hook runs at a time, in
+  the background. Tasks and gates go on, but a tested merge waits to land until the hook ends, so the files never
+  change under it. Keep a `merge` hook short, or use `idle`.
+- **When.** A hook goes by what lands after it is set. It never runs twice at one commit, also across restarts, and a
+  failed one is not tried again until something else lands. Tasks that land together, or while it could not start, get
+  one `merge` run with all their titles. A stop waits for a hook that runs; a stop now ends it, and it is not run again.
+- **Its environment.** `AGENT_RUNNER_HEAD` (the commit it runs at), `AGENT_RUNNER_PREV` (the commit it last ran at; the
+  first time, the one that was out when it was set), `AGENT_RUNNER_LANDED` (the titles of the tasks landed since, one a
+  line) and `AGENT_RUNNER_HOME` (the runner's folder for this project).
+- **What it says.** The whole output of its last run is in `<notes>/hook-idle.log` or `hook-merge.log`, and the last 20
+  lines go to the run log. When it exits 0 and its last line starts with `notify: `, the rest of that line is pushed to
+  the phone, as `agent-runner notify` does. A failure is one line in the run log and one push; the run goes on.
+- **Time limit.** `[run] hooks_timeout`, 1800 s; past it the hook is stopped and counts as failed. 0: no limit.
+
 ### Until checks
 
 An until check is something this machine can read by itself, with no agent session and no model call, that a blocked
@@ -2421,12 +2446,17 @@ proc_max_gb = "auto"      # a process of the run's resident past this is killed;
 min_free_mem_gb = 4       # under this much memory available: the run's biggest process is killed, no new session starts; 0 = never
 slot_clean = ""           # a project's own clean, run instead of the trim and the full git clean -ffdXq
 command_timeout = 3600    # s a retest, a hook (join, before_start, on_exit) or `done`'s gate may run: past it, failed
+hooks_timeout = 1800      # s a [hooks] command may run: past it, stopped and failed; 0 = no limit
 idle_timeout = 900        # s a merge gate or fix session may go with no output and no CPU before it is stopped as hung (0: off)
 gate_timeout = 14400      # s a merge gate may run in all, however busy (backstop)
 fix_timeout = 7200        # s a fix or repair session may run in all, however busy (backstop)
 stall = 1200              # s a task session may sit at a prompt, or with a tool using no CPU, before it is stalled
 needs_order = "newest"    # what waits on a person (Needs you): newest first; "oldest" first; "plan": TODO.md's order
 needs_digest = 9          # the hour the daily Needs you digest starts (a card with Take all recommended, one push); "off"
+
+[hooks]                   # the project's own commands on run events (### Project hooks)
+idle = ""                 # in the main checkout once the run is idle and tasks have landed since it last ran
+merge = ""                # in the main checkout after each landing
 
 [run.join]                # glob = a command that joins a conflict in that file itself:
 # "data/addresses.txt" = "./tools/join {union} {out}"   # also {ours} {base} {theirs} {file}; exit 0 keeps {out}

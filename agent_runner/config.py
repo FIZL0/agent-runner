@@ -300,6 +300,7 @@ DEFAULTS: dict = {
                                 # passed, 75 not yet, anything else cannot run (main checkout, 10 s); label
         'command_timeout': 3600,  # seconds a retest or a hook command (join, before_start, on_exit,
                                 # `done`'s gate) may run before it is stopped and counts as failed
+        'hooks_timeout': 1800,  # seconds a [hooks] command may run before it is stopped and counts as failed; 0 = no limit
         'idle_timeout': 900,    # seconds a merge gate or fix session may go with no output and no CPU
                                 # before it is stopped as hung (the main rule; 0 turns it off)
         'gate_timeout': 14400,  # seconds a merge gate may run in all, however busy (a high backstop)
@@ -313,6 +314,13 @@ DEFAULTS: dict = {
                                 # the order TODO.md has them in
         'needs_digest': 9,      # the hour (0-23) the daily Needs you digest starts: a card with Take all
                                 # recommended, and one push; "off": none
+    },
+    'hooks': {
+        'idle': '',             # a command run in the main checkout once the run is idle and tasks have landed since
+                                # it last ran, with $AGENT_RUNNER_HEAD, _PREV (the commit it last ran at), _LANDED (the
+                                # titles landed since, one a line) and _HOME; a last output line "notify: TEXT" is
+                                # pushed to the phone, a failure too. Tested merges wait to land while it runs
+        'merge': '',            # the same after each landing (several at once: one run with all their titles)
     },
     'git': {
         'master_branch': '',    # explicit local branch for tasks and tested merges; empty discovers it as before
@@ -1070,6 +1078,9 @@ class Config:
         if self.raw['plan']['repo'] and 'dir' not in raw.get('plan', {}):
             self.raw['plan']['dir'] = str(self.home / 'plan')
         self.run = self.raw['run']
+        for t, k in (('hooks', 'idle'), ('hooks', 'merge'), ('run', 'hooks_timeout')):
+            if problem := setting_problem(t, k, self.raw[t][k]):
+                raise SystemExit(f'agent-runner: {problem}')
         self.run.update(FIXED)
         from agent_runner import working_branch  # F447b: a saved one waits for the run's next start
         self.raw['git']['master_branch'] = working_branch.in_force(root, self.run['notes'], self.raw['git']['master_branch'])

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import time
 
-from agent_runner import exit_hook, plan as P, stack
+from agent_runner import exit_hook, hooks, plan as P, stack
 from agent_runner.sched import agent_held, ahead
 from agent_runner.state import C, git, log, stopping
 from agent_runner.watch import auto_upgrade, CODE, restart_if_upgraded, watch_code
@@ -17,7 +17,7 @@ def upgrade_tick(run) -> None:
     stop = stopping()
     if not stop:
         auto_upgrade(bool(run.merging))
-        watch_code(bool(run.merging or exit_hook.busy()))  # F149; B801, as below
+        watch_code(bool(run.merging or exit_hook.busy() or hooks.busy()))  # F149; B801, as below
     run.restart_due = not stop and CODE['held'] and not on_person(run)
     if run.restart_due:
         if getattr(run, 'restart_since', None) is None:
@@ -26,7 +26,7 @@ def upgrade_tick(run) -> None:
         run.restart_since = None
     if not run.restart_due:
         start_held(run)
-    if not run.merging and not stopping() and not exit_hook.busy():  # B801: a restart forgets which slot it holds
+    if not run.merging and not stopping() and not exit_hook.busy() and not hooks.busy():  # B801: a restart forgets which slot it holds
         restart_if_upgraded()
 
 

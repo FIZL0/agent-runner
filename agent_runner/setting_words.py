@@ -49,7 +49,7 @@ _GROUP_OF: dict[str, str] = {k: g for g, ks in (
     ('look', 'run.web run.web_port run.web_open run.web_https ui.trusted_networks ui.theme run.auto_upgrade run.install_skill '
              'run.agent run.engine'),
     ('upkeep', 'run.slot_max_gb run.min_free_gb run.main_clean run.proc_max_gb run.min_free_mem_gb run.sparse run.sparse_always '
-               'run.batch_max run.max_unmerged run.fix_merges run.fix_ahead_max run.repair_merges run.retries run.command_timeout '
+               'run.batch_max run.max_unmerged run.fix_merges run.fix_ahead_max run.repair_merges run.retries run.command_timeout run.hooks_timeout '
                'run.idle_timeout run.gate_timeout run.fix_timeout run.stall run.gates_max '
                'run.split_files run.auto_audit models.audit run.audit_tokens run.audit_lenses run.spare_limit run.context_warn run.lean '
                'run.slot_memory run.slot_memory_share plan.lessons run.include_task_id_in_commit run.rules_pointer plan.need_files plan.context_kb '
@@ -139,6 +139,7 @@ HINTS: dict[str, str] = {
     'run.retries': 'Tries after unsaved work',
     'run.by_hand_max': 'Longer by-hand list: triaged',
     'run.command_timeout': 'Then a command has failed',
+    'run.hooks_timeout': 'Then a hook has failed',
     'run.idle_timeout': 'No output, no work: stopped',
     'run.gate_timeout': 'Backstop for slow tests',
     'run.fix_timeout': 'Backstop for fix sessions',
@@ -227,6 +228,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'run.by_hand_max': ('work', 'Most checks to try by hand', 'Past this many checks to try by hand, one task is queued to shorten the list instead. 0: no limit.'),
     'run.repair_merges': ('merge', 'Repair failed merges', 'A merge that fails its test gets one session to repair it. Off: it goes back at once.'),
     'run.command_timeout': ('merge', 'Longest command', 'Seconds a test or command may take before it counts as failed. Too low fails slow tests.'),
+    'run.hooks_timeout': ('merge', 'Longest project hook', 'Seconds a command under When the run goes idle or After each landing may run before it is stopped. 0: no limit.'),
     'run.idle_timeout': ('merge', 'Stop a hung test after', 'Seconds a merge test or fix session may go with no output and no work before it is stopped. 0: never.'),
     'run.gate_timeout': ('merge', 'Longest merge test', 'Seconds a merge test may run in all, even while busy. Too low fails slow tests.'),
     'run.fix_timeout': ('merge', 'Longest fix session', 'Seconds a session fixing a merge may run in all, even while busy. Then it gives up.'),
@@ -279,6 +281,8 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'run.docs_check': ('commands', 'Docs check', 'Runs in place of the test when only docs changed. Empty: nothing runs.'),
     'run.before_start': ('commands', 'Before a task', 'Must succeed before a task starts. The slot waits for it.'),
     'run.on_exit': ('commands', 'After a session', "Runs in the slot's folder when its session ends. Empty: nothing runs."),
+    'hooks.idle': ('commands', 'When the run goes idle', 'Runs in the main checkout once new tasks have landed and nothing is left to do. Empty: nothing runs.'),
+    'hooks.merge': ('commands', 'After each landing', 'Runs in the main checkout after a task lands. Empty: nothing runs.'),
     'run.slot_clean': ('commands', 'Clean a worktree', 'Runs in place of the built-in cleaning when disk is short. Empty: the built-in one runs.'),
     'run.command': ('commands', 'Runner command', 'What sessions type to reach the runner. Empty: this runner.'),
     'run.tools': ('commands', 'Shared tools', 'Things only one task can use at a time, like a test phone: how to check each, its web page and buttons. Empty: none.'),
@@ -358,7 +362,7 @@ _PARTS: dict[str, dict] = {
 _UNITS: dict[str, str] = {
     'run.weekly_max': '%', 'run.session_max': '%', 'run.approve_wait': 'min', 'run.slot_max_gb': 'GB',
     'run.min_free_gb': 'GB', 'run.proc_max_gb': 'GB', 'run.min_free_mem_gb': 'GB', 'run.full_every_hours': 'h',
-    'run.command_timeout': 's', 'run.idle_timeout': 's', 'run.gate_timeout': 's', 'run.fix_timeout': 's', 'run.stall': 's', 'run.task_usd': '$', 'run.context_warn': 'k tokens', 'plan.context_kb': 'KB',
+    'run.command_timeout': 's', 'run.hooks_timeout': 's', 'run.idle_timeout': 's', 'run.gate_timeout': 's', 'run.fix_timeout': 's', 'run.stall': 's', 'run.task_usd': '$', 'run.context_warn': 'k tokens', 'plan.context_kb': 'KB',
 }
 
 # F448a: a sentence on what a risky change of a 'file' group setting does
@@ -371,6 +375,8 @@ _WARNS: dict[str, str] = {
     'run.docs_check': 'A command that always fails holds back every docs change.',
     'run.before_start': 'While it fails, no task starts.',
     'run.on_exit': 'It runs in the worktree after every session, and what it deletes there is gone.',
+    'hooks.idle': 'Finished work waits to land while it runs.',
+    'hooks.merge': 'Finished work waits to land while it runs, after every task.',
     'run.slot_clean': 'It runs in worktrees when disk is short, and what it deletes there is gone.',
     'run.command': 'Every session reaches the runner by it: a wrong one lets no task finish.',
     'run.tools': 'A check that always fails keeps the tasks that need the tool waiting.',
