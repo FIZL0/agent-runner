@@ -573,7 +573,8 @@ def shared_env() -> list[str]:
 
 def merge_env() -> dict:
     """The merge worktree's gate environment: ours and `shared_env`, so the merge builds the way the slots do."""
-    return {**os.environ, **env_vars(shared_env())}
+    from agent_runner import containers  # B1248a: a gate's containers get a slot's limits too
+    return {**os.environ, **env_vars(shared_env() + containers.session_env('merge', SLOTS))}
 
 
 def slot_env(n: int | None) -> list[str]:
@@ -591,6 +592,8 @@ def slot_env(n: int | None) -> list[str]:
     env += [f'{k}={os.environ[k]}' for k in C.run['pass_env'] if k in os.environ]
     env += shared_env() if n is None else [e.format(n=n, slots=SLOTS) for e in C.run['slot_env']]
     env += [f'{k}={v}' for k, v in no_push.env({**os.environ, **env_vars(env)}).items()] if C.no_push else []  # F400
+    from agent_runner import containers  # B1248a: docker/podman run within the slot's limits, labelled
+    env += containers.session_env('merge' if n is None else n, SLOTS)
     return env + ([f'{PRESENCE_ENV}={quiet_file("slots")}'] if n is not None and remote_slots_on()
                   else [])  # F564: a slot never pushes; [run] silent is for control sessions
 
