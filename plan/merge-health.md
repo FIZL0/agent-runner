@@ -160,3 +160,5 @@ Update (R144): partyboard (ryha) 7 repairs, 2 evictions in a day. Same counts an
 Update (R145): sunbird (ryha) B111 waited 11 h 17 min. Same cause as R125/R131/R137: B111 queued for merge, run down, restarts stopped by weekly usage 99 percent with the merge unrun. Already filed as B1260. Nothing new filed.
 
 Update (R146): agent-lab (omarchy-corsairai) T39 waited 3 h 51 min. agent-lab run.log 2026-12-26: T39 finished 10:08 and was queued "1 of 1"; then T37 queued "2 of 2", T38, B20, B21 queued and all landed by 10:13, but T39 was never merged, repaired or logged again; task/T39 is still unmerged. No gate failure, no stop: the queue lost it. Filed as a B task (queued task lost from the merge queue).
+
+Update (R147): agent-runner (omarchy-corsairai) T169 waited 6 h 10 min. run.log 2026-12-26: T169 finished 07:49:14 and was queued "9 of 9"; T232 queued 10 of 10, B1259 (07:50), T240, T241 and others landed after, but T169 was never merged, repaired or logged again (task/T169 is not merged into main). No gate failure, no stop: same loss as R146 (agent-lab T39). Added to B1263 as a note; nothing else filed.
