@@ -37,6 +37,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: checked the Needs-you review sweep runs cleanly after T193 (T208)
 - Changed: verified test_shot.py holds under parallel gate load (T229)
 - Added: [run] spare_brief = "deep" has (spare) tasks audit one area and file 3-8 follow-up tasks; shown in Settings beside Use spare limit (F857)
+- Fixed: the post-release check follows [run] release_check, and files nothing when gh sees no GitHub repo or no releases (B1240)
 - Added: saved 'Try these by hand' lists are re-sorted once by F846's rule; checks an agent can do become queued tasks (F851)
 - Fixed: a fix landing while the runner checks a red main no longer files a needless critical fix task (B1255)
 - Fixed: pause also holds a slot's children that left its process group (setsid, background builds) by freezing the slot scope's cgroup (B1248b)
