@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.153.0 (2026-12-27)
+
 - Changed: merge health note confirming R173 from run.log (T249)
 - Changed: R174 merge health note for agent-runner repairs. (R174)
 - Changed: merge health note for agent-lab T39 wait (R172)
