@@ -220,3 +220,5 @@ Update (R173): agent-runner (omarchy-corsairai) slow merges. Same as R138/R148/R
 Update (R174): agent-runner (omarchy-corsairai) 16 repairs, 4 evictions in a day. Same as R140/R150/R161/R168: run.log has no "merge fails the gate" line on 2026-12-27 (last ones 12-26 10:01, B1240/B1256), so the day's repairs are the tail of the gate failures from slot-load flakes and test drift, each repaired and re-queued; no repair-less loop (B1261 pattern). Nothing new filed.
 
 Update (T249): re-read run.log for R173. 2026-12-27 lands come about 22 min apart (R165 02:22, R166 02:34, R167 02:56, R169 03:18, R170 03:40, R171 04:02): one serial gate each, as R173 said. The gap 04:03 to 08:30 is no merge wait: the run was idle, held by spare_limit at weekly usage 100%. R173 confirmed; nothing new filed.
+
+Update (R175): agent-runner (omarchy-corsairai) slow merges, median 21 min, worst 13 h 31 min. Same as R138/R148/R159/R166/R173: one serial gate of about 20 min per merge; the tail is the already-filed down run (B1260) and lost queue entry (B1263). No new cause; nothing new filed.
