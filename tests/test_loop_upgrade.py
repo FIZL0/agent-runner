@@ -142,4 +142,16 @@ r.merging = []
 U.upgrade_tick(r)
 check('no merge: the clock is reset', r.merging_since is None and seen[-1] is False)
 
+# B1266: the upgraded code's restart is not held for ever by a merge that never ends
+restarts = []
+U.restart_if_upgraded = lambda: restarts.append(1)
+U.CODE['held'] = True
+r = FakeRun(time.time())
+U.upgrade_tick(r)
+check('a fresh due restart waits for the merge under way', not restarts)
+r.restart_since = time.time() - 2 * merge_run.restart_wait() - 1
+U.upgrade_tick(r)
+check('a stuck merge no longer holds the restart past twice restart_wait', restarts == [1])
+U.CODE['held'] = False
+
 sys.exit(1 if FAILED else 0)
