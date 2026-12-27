@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: R161 merge health note for repairs. (R161)
 - Changed: merge health note for partyboard read from its run log (T246)
 - Fixed: a merge repair that fails twice with the same kind of reason (left edits uncommitted) stops there instead of running all 4 (B1265)
 - Changed: merge health note for partyboard repairs (R155)
