@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.152.0 (2026-12-27)
+
 - Changed: merge health note on openmx slow merges (cargo gate under slot load) (R171)
 - Changed: merge health note for agent-lab T39 (R170)
 - Changed: merge health note for agent-runner repairs (R168)
