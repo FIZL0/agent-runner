@@ -14,3 +14,9 @@
 - Blocked again: needs agent-lab's run restarted on 0.148.0 or later.
 
 **Not verified**: T39 landing — agent-lab's run has not restarted on B1263's code.
+
+## Reopened (0.148.0)
+- agent-lab run still 0.143.3 (log 17:13); T39 unmerged, main at B21.
+- auto_upgrade waits for no merge; the stuck T39 merge holds it: filed B1266.
+
+**Not verified**: T39 landing; needs agent-lab run restarted.
