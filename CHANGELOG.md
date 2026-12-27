@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note for agent-runner repairs (R168)
 - Fixed: test_slot_prep_race no longer fails under load (git ignores the unsettable ctime in its repo) (T248)
 - Changed: merge health note for flaky runs (R167)
 - Changed: merge health note for slow agent-runner merges (R166)
