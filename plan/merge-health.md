@@ -208,3 +208,5 @@ Update (R167): agent-runner (omarchy-corsairai) 9 flaky test runs in a day. Same
 Update (R168): agent-runner (omarchy-corsairai) 101 repairs, 57 evictions in a day. Same as R140/R150/R161: run.log shows the last "merge fails the gate" lines on 2026-12-25 (39) and 12-26 (61), none on 12-27, spread over many tasks, each repaired and re-queued; gate failures from the ~20 min gate under slot load (flakes, T248) and test drift. No repair-less loop (R127/B1261 pattern). Nothing new filed.
 
 Update (R169): openscrap (omarchy-corsairai) 6 repairs, 102 evictions in a day. Same event as R127/R141/R162 (F30 stack-conflict loop of about 100 evictions with no commit, 6 real F39/F40 clippy repairs). Fixed by B1261, landed. No new loop in run.log since. Nothing new filed.
+
+Update (R170): agent-lab (omarchy-corsairai) T39 waited 16 h 21 min. Same T39 as R146/R157/R165. agent-lab run.log: T39 queued "1 of 1" 2026-12-26 10:08, nothing since; run still on 0.143.3 (0.150.0 out), blocked from auto-upgrade by the stuck merge (B1266). Fix is a restart of that run; B1263 and B1266 already filed. Nothing new filed.
