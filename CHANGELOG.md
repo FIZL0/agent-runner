@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a test that a run with a stuck merge restarts onto the upgrade (T247)
 - Added: R161 merge health note for repairs. (R161)
 - Fixed: a merge that never ends no longer holds the restart onto an upgraded version for ever (B1266)
 - Changed: merge health note for partyboard read from its run log (T246)
