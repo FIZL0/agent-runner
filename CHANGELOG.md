@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: T183 checked spare pacing with live usage near a weekly reset (T183)
 - Changed: release 0.150.0 (V125)
 ## 0.150.0 (2026-12-26)
 
