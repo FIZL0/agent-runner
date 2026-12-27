@@ -188,3 +188,5 @@ Update (R157): agent-lab (omarchy-corsairai) T39 waited 9 h 51 min. Same T39 as 
 Update (R158): agent-runner (omarchy-corsairai) T169 waited 12 h 10 min. Same T169 as R147: queued "9 of 9" 2026-12-26 07:49, never merged while later tasks landed; the queue lost it. Already filed as B1263. Nothing new filed.
 
 Update (R159): agent-runner (omarchy-corsairai) slow merges, median 23 min, worst 9 h 49 min. Same as R138/R148: one serial gate of about 20 min per merge, so the wait is queue depth x gate time (median 23 min fits one gate). The tail is a queued task lost from the queue (B1263, T169/T39) or a run down (B1260). Both already filed. Nothing new filed.
+
+Update (R160): agent-runner (omarchy-corsairai) 10 flaky test runs in a day. Same as R126/R139/R149: each is a timing race under parallel-slot load in a different suite, each already fixed by its own task. No suite repeats beyond merge_queue_run; nothing new to file.
