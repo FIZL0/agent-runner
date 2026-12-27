@@ -196,5 +196,3 @@ Update (R161): agent-runner (omarchy-corsairai) 146 repairs, 144 evictions in a 
 Update (R162): openscrap (omarchy-corsairai) 6 repairs, 102 evictions in a day. Same event as R127/R141 (F30 looped 100 times at 2026-12-26 03:30 in about a minute: stack conflict, gate fails at once, "repaired" with no commit). The loop is fixed by B1261 (a stack conflict with no new commit holds the entry until the stack leaves the queue), landed since; the 6 real repairs are F39/F40 clippy. Nothing new filed.
 
 Update (R163): lumen (ryha) 4 repairs, 2 evictions in a day. Same counts and cause as R129/R135/R143/R154: project-side test drift, one-commit repairs, no repair-less conflict loop (R127 pattern), no runner cause. The lumen run.log is not on this machine, so no new output read. Nothing new filed.
-
-Update (R164): sunbird (ryha) B111 waited 17 h 47 min after a run restart. Same cause as R125/R131/R137/R145/R156: B111 queued for merge while the run was down, restarts held by weekly usage limit with the merge unrun. Already filed as B1260. Nothing new filed.
