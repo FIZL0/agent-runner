@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.150.0 (2026-12-26)
+
 - Fixed: merge health note for sunbird B111 wait (R164)
 - Changed: merge health note for lumen repairs (R163)
 - Added: a test that a run with a stuck merge restarts onto the upgrade (T247)
