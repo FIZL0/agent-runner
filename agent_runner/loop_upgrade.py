@@ -32,6 +32,10 @@ def upgrade_tick(run) -> None:
         start_held(run)
     from agent_runner import merge_run  # B1239: a merge waiting on a repair nobody runs does not hold the restart
     merging = merge_run.restart_holders(run.merging) if run.restart_due else run.merging
+    if merging and run.restart_due and restart_stuck(run):
+        log(f'restart due for over {int(2 * restart_wait_s())}s; merges {", ".join(t.name for t in merging)} '
+            f'made no end: restarting anyway, the restarted run merges their finished branches')  # B1266
+        merging = []
     if not merging and not stopping() and not exit_hook.busy() and not hooks.busy():  # B801: a restart forgets which slot it holds
         restart_if_upgraded()
 
@@ -80,6 +84,13 @@ def held_too_long(run, now: float | None = None) -> bool:
     merges go in anyway, so a merge waiting on a held one cannot keep the restart away for ever."""
     since = getattr(run, 'restart_since', None)
     return since is not None and (time.time() if now is None else now) - since >= restart_wait_s()
+
+
+def restart_stuck(run, now: float | None = None) -> bool:
+    """B1266: the due restart has waited twice `[run] restart_wait`: past the first, held merges went in
+    (`held_too_long`); a merge still under way after the second is stuck and no longer holds the restart."""
+    since = getattr(run, 'restart_since', None)
+    return since is not None and (time.time() if now is None else now) - since >= 2 * restart_wait_s()
 
 
 def main_fix(run, tid: str) -> bool:
