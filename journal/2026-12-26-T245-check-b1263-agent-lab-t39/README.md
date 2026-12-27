@@ -6,3 +6,11 @@
 - No code change. Blocked until a release with B1263 is out; auto_upgrade then restarts agent-lab's run and T39 should land.
 
 **Not verified**: the check itself (T39 landing): needs a release carrying B1263 and agent-lab's run restarted on it.
+
+## Reopened (after 0.147.1 passed)
+- B1263 is now in v0.148.0 (released 22:40). Installed agent-runner here: 0.147.0.
+- agent-lab's run.log: still "this run is 0.143.3" at 17:13; it never auto-upgraded since 11:13 (auto_upgrade waits for no merge running; the stuck T39 merge may be what holds it).
+- T39 still open, task/T39 unmerged; agent-lab main ends at B21.
+- Blocked again: needs agent-lab's run restarted on 0.148.0 or later.
+
+**Not verified**: T39 landing — agent-lab's run has not restarted on B1263's code.
