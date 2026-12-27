@@ -206,3 +206,5 @@ Update (R166): agent-runner (omarchy-corsairai) slow merges, median 22 min, wors
 Update (R167): agent-runner (omarchy-corsairai) 9 flaky test runs in a day. Same as R126/R139/R149/R160: timing races under parallel-slot load, one suite each. Latest in the run.log is tests/test_slot_prep_race.py (R166 merge), already filed as T248 (critical). Earlier ones (merge_queue_run, web_chat_see_through, web_settings_swipe) were fixed by their own tasks. Nothing new filed.
 
 Update (R168): agent-runner (omarchy-corsairai) 101 repairs, 57 evictions in a day. Same as R140/R150/R161: run.log shows the last "merge fails the gate" lines on 2026-12-25 (39) and 12-26 (61), none on 12-27, spread over many tasks, each repaired and re-queued; gate failures from the ~20 min gate under slot load (flakes, T248) and test drift. No repair-less loop (R127/B1261 pattern). Nothing new filed.
+
+Update (R169): openscrap (omarchy-corsairai) 6 repairs, 102 evictions in a day. Same event as R127/R141/R162 (F30 stack-conflict loop of about 100 evictions with no commit, 6 real F39/F40 clippy repairs). Fixed by B1261, landed. No new loop in run.log since. Nothing new filed.
