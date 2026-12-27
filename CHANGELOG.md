@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note for lumen repairs (R163)
 - Added: a test that a run with a stuck merge restarts onto the upgrade (T247)
 - Changed: release 0.149.0 (V124)
 ## 0.149.0 (2026-12-28)
