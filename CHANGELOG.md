@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note for slow agent-runner merges (R166)
 - Changed: release 0.151.0 (V126)
 ## 0.151.0 (2026-12-27)
 

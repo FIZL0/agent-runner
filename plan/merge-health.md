@@ -200,3 +200,5 @@ Update (R163): lumen (ryha) 4 repairs, 2 evictions in a day. Same counts and cau
 Update (R164): sunbird (ryha) B111 waited 17 h 47 min after a run restart. Same cause as R125/R131/R137/R145/R156: B111 queued for merge while the run was down, restarts held by weekly usage limit with the merge unrun. Already filed as B1260. Nothing new filed.
 
 Update (R165): agent-lab (omarchy-corsairai) T39 waited 15 h 51 min. Same T39 as R146/R157. B1263 (fix: an after: task with no commits no longer holds the queue) landed in v0.148.0, but agent-lab run is still on 0.143.3, and the stuck T39 merge blocks its own auto-upgrade (filed B1266, T245 waits on it). Needs a restart of that run on the new version; nothing new filed.
+
+Update (R166): agent-runner (omarchy-corsairai) slow merges, median 22 min, worst 13 h 31 min. Same as R138/R148/R159: one serial gate of about 20 min per merge (median fits one gate). Run.log since 2026-12-26 shows merges landing normally (T174, T183, R165 within minutes of finishing); the tail is a run that was down or a queued task lost (B1260, B1263, both filed). Nothing new filed.
