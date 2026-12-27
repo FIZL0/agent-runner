@@ -216,3 +216,5 @@ Update (R171): openmx (omarchy-corsairai) merges slow (median 1 h 1 min, worst 1
 Update (R172): agent-lab (omarchy-corsairai) T39 waited 22 h 21 min. Same T39 as R146/R157/R165/R170: queued "1 of 1" 2026-12-26 10:08, never merged; run still on old version, blocked from auto-upgrade by the stuck merge. Fix is a restart of that run (B1263, B1266 filed). Nothing new filed.
 
 Update (R173): agent-runner (omarchy-corsairai) slow merges. Same as R138/R148/R159/R166: one serial gate of about 20 min per merge, so the median is queue depth x gate time. The tail is a run that was down (B1260) or a queued task lost (B1263), both filed and landed. No new cause found; nothing new filed.
+
+Update (R174): agent-runner (omarchy-corsairai) 16 repairs, 4 evictions in a day. Same as R140/R150/R161/R168: run.log has no "merge fails the gate" line on 2026-12-27 (last ones 12-26 10:01, B1240/B1256), so the day's repairs are the tail of the gate failures from slot-load flakes and test drift, each repaired and re-queued; no repair-less loop (B1261 pattern). Nothing new filed.
