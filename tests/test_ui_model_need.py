@@ -449,5 +449,14 @@ def test_review_tab_f733d():
         rest, review, n = N.review_split([{'label': 'PITCH', 'id': 'pitch2'}])
     eq(([r['id'] for r in rest], review, n), (['pitch2'], [], 0), 'a pitch with no waiting change stays on Needs you')
 
+def test_ready_text_b1280() -> None:
+    """B1280: Full task on a ready item shows its task's text, not 'a task id (F83)'."""
+    with mock.patch.object(U, 'call', side_effect=lambda argv: {'ok': True, 'out': 'text of ' + argv[1]}) as c:
+        r = U.task_text('ready-F1')
+        eq((r.get('ok'), r.get('id'), r.get('text')), (True, 'ready-F1', 'text of F1'), 'a ready item shows its task')
+        eq(U.task_text('ready-; rm').get('ok'), False, 'a bad ready id is refused')
+        eq(U.task_text('nope!').get('ok'), False, 'an unknown id is still refused')
+        eq(c.call_count, 1, 'and runs nothing for them')
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_review_tab_f733d, test_why_open_f751, in_tmp(test_edits_held_f697), in_tmp(test_chat_outcome_b989), in_tmp(test_chat_settles_item_bug5), in_tmp(test_option_tasks_f192d3), in_tmp(test_open_chat_f209c), in_tmp(test_concept_item_f197b1), in_tmp(test_frame_kept_b860), in_tmp(test_decide_options_f181c), in_tmp(test_decide_question_b223a), in_tmp(test_part_of_part_b199), in_tmp(test_whole_b793b), in_tmp(test_old_script_c37a), in_tmp(test_need_detail_f162), in_tmp(test_need_answers_c33)]))
+    raise SystemExit(report([test_ready_text_b1280, test_review_tab_f733d, test_why_open_f751, in_tmp(test_edits_held_f697), in_tmp(test_chat_outcome_b989), in_tmp(test_chat_settles_item_bug5), in_tmp(test_option_tasks_f192d3), in_tmp(test_open_chat_f209c), in_tmp(test_concept_item_f197b1), in_tmp(test_frame_kept_b860), in_tmp(test_decide_options_f181c), in_tmp(test_decide_question_b223a), in_tmp(test_part_of_part_b199), in_tmp(test_whole_b793b), in_tmp(test_old_script_c37a), in_tmp(test_need_detail_f162), in_tmp(test_need_answers_c33)]))

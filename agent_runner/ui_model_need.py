@@ -258,6 +258,11 @@ def task_text(tid: str) -> dict:
             return {'ok': True, 'id': tid, 'text': ''}
         r = U.call(['plan', own])
         return {'ok': r['ok'], 'id': tid, 'text': r['out'] if r['ok'] else '', 'out': '' if r['ok'] else r['out']}
+    from agent_runner import ready  # B1280: a ready item's is its task's too
+    own = ready.task_of(tid)
+    if own and U.TASK_ID.fullmatch(own):
+        r = U.call(['plan', own])
+        return {'ok': r['ok'], 'id': tid, 'text': r['out'] if r['ok'] else '', 'out': '' if r['ok'] else r['out']}
     if not U.TASK_ID.fullmatch(tid or ''):
         return {'ok': False, 'id': tid, 'out': f'a task id (F83), not {tid!r}'}
     r = U.call(['plan', tid])
