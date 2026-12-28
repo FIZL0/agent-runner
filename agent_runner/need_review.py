@@ -25,10 +25,12 @@ Answer with one JSON object and nothing else:
 {{"action": "close" | "keep" | "rewrite",
   "reason": "<one short plain sentence: why>",
   "question": "<for rewrite: the question in plain words, no task ids, file names, code or jargon>",
-  "options": [{{"name": "<short answer>", "rec": true|false}}]}}
+  "options": [{{"name": "<short answer>", "rec": true|false, "add": true|false}}]}}
 Close it only when no person is needed: the runner or a coding agent can settle it (already fixed, housekeeping,
 a check that can run on this machine). Rewrite when the wording is not plain, or when the options are unclear, have
-none recommended, or miss a better one (add it). Exactly one option is recommended when there are options."""
+none recommended, or miss a better one (add it). Exactly one option is recommended when there are options.
+The options you send replace the old ones, so send the whole set; only when you send just new options to add to the
+old ones, mark each with "add": true."""
 
 
 def log_file() -> Path:
@@ -61,7 +63,8 @@ def parse_verdict(text: str) -> dict | None:
             continue
     if not isinstance(v, dict) or v.get('action') not in ACTIONS:
         return None
-    opts = [{'name': ' '.join(str(o.get('name', '')).split()), 'rec': bool(o.get('rec'))}
+    opts = [{'name': ' '.join(str(o.get('name', '')).split()), 'rec': bool(o.get('rec')),
+             'add': bool(o.get('add'))}
             for o in v.get('options') or [] if isinstance(o, dict) and str(o.get('name', '')).strip()]
     return {'action': v['action'], 'reason': ' '.join(str(v.get('reason') or '').split()),
             'question': ' '.join(str(v.get('question') or '').split()), 'options': opts}
@@ -84,7 +87,9 @@ def apply_verdict(item: dict, v: dict) -> dict:
     elif v['action'] == 'rewrite':
         words, old, links = question_options(item.get('question', ''))
         new = {o['name'].lower() for o in v['options']}
-        kept = [o for o in old if o['name'].lower() not in new]  # a model that sends only the added option drops none
+        # B1276: a reworded set replaces the old one; old options stay only when every sent one is marked as added
+        adding = v['options'] and all(o.get('add') for o in v['options'])
+        kept = [o for o in old if o['name'].lower() not in new] if adding else []
         opts = fix_options(kept + v['options'] if v['options'] else old)
         out['question'] = with_options(v['question'] or words, opts, links)
     return out

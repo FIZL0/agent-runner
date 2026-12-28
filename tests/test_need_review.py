@@ -64,9 +64,25 @@ def test_bad_answer_kept():
     check('X4' not in reviewed(log), 'and is not logged, so it is tried again')
     check(parse_verdict('{"action": "delete"}') is None, 'an unknown action is no verdict')
     eq(parse_verdict('{"action": "keep"} and {x}')['action'], 'keep', 'braces after the JSON do no harm')
-    ask, _ = answer({'action': 'rewrite', 'reason': 'r', 'options': [{'name': 'Later', 'rec': True}]})
+    ask, _ = answer({'action': 'rewrite', 'reason': 'r', 'options': [{'name': 'Later', 'rec': True, 'add': True}]})
     out = review_item({'id': 'X5', 'question': 'Now? [Yes / No]'}, ask, log)
     eq(out['question'], 'Now? [Yes / No / Later (recommended)]', 'only the added option sent keeps the old ones')
+
+
+def test_reworded_options_replace():
+    """B1276: reworded options replace the old ones; an old one stays only beside options marked as added."""
+    log = TMP / 'e.jsonl'
+    q = 'Restart both checks? [Yes, restart both checks / No, drop both checks]'
+    ask, _ = answer({'action': 'rewrite', 'reason': 'plain', 'options': [
+        {'name': 'Restart both checks', 'rec': True}, {'name': 'Drop both checks'}]})
+    _, opts, _ = question_options(review_item({'id': 'R1', 'question': q}, ask, log)['question'])
+    eq([o['name'] for o in opts], ['Restart both checks', 'Drop both checks'], 'two reworded give two')
+    eq(sum(o['rec'] for o in opts), 1, 'one recommended')
+    ask, _ = answer({'action': 'rewrite', 'reason': 'better one', 'options': [
+        {'name': 'Restart one check', 'rec': True, 'add': True}]})
+    _, opts, _ = question_options(review_item({'id': 'R2', 'question': q}, ask, log)['question'])
+    eq(len(opts), 3, 'one option marked as added to two gives three')
+    eq(sum(o['rec'] for o in opts), 1, 'one recommended')
 
 
 def test_options_roundtrip():
@@ -87,4 +103,4 @@ def test_log_file_uses_run_config():
 
 if __name__ == '__main__':
     sys.exit(report([test_needless_closed, test_jargon_rewritten, test_option_added, test_bad_answer_kept,
-                     test_options_roundtrip, test_log_file_uses_run_config]))
+                     test_reworded_options_replace, test_options_roundtrip, test_log_file_uses_run_config]))
