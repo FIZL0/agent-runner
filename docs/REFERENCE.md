@@ -1529,6 +1529,8 @@ check = "tools/ui-15.sh state"   # exit 0 free, 75 busy (first line: the holder)
 label = "iPhone 15"              # what the screens say; default: the name
 connect = "Connect iPhone 15"    # the Needs you wording while it is missing; default: "Connect <label>"
 description = "the phone on the shelf, for app tests"  # what it is, for agents; default: none
+host = "lab-desktop"             # optional (B1268): an ssh host the tool lives on; the check runs there
+                                 # (ssh -o BatchMode=yes), and ssh itself failing reads as unknown, not missing
 page = ":8080"                   # optional: its web page (A web page, below)
 start = "tools/serve.sh"         # optional: the command that serves it
 

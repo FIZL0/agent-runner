@@ -525,6 +525,25 @@ def test_memory(tmp: Path):
         meminfo(16)
 
 
+def test_on_host(tmp: Path):
+    print('B1268: a tool on a host reached by ssh counts as present when the check there says so')
+    eq(T.on_host('x', None), 'x', 'no host: the check as written')
+    bin_ = tmp / 'fakessh'
+    bin_.mkdir()
+    (bin_ / 'ssh').write_text('#!/bin/sh\nfor a; do last="$a"; done\n'
+                              '[ "$3" = "-o" ] && [ "$5" = desk ] || exit 255\nexec sh -c "$last"\n')
+    (bin_ / 'ssh').chmod(0o755)
+    old = os.environ['PATH']
+    os.environ['PATH'] = f'{bin_}{os.pathsep}{old}'
+    try:
+        c = type('C', (), {'root': Path(__file__).resolve().parents[1]})()
+        eq(T.run_check(T.on_host('echo "a b"; exit 0', 'desk'), c), (T.FREE, ''), 'free there is free here')
+        eq(T.run_check(T.on_host("echo 'held by F9'; exit 75", 'desk'), c), (T.BUSY, 'held by F9'), 'busy, quoted')
+        eq(T.run_check(T.on_host('exit 0', 'other'), c)[0], T.UNKNOWN, 'ssh failing is unknown, never missing')
+    finally:
+        os.environ['PATH'] = old
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as tmp_:
         tmp = Path(tmp_)
@@ -532,7 +551,7 @@ def main() -> int:
         return report([lambda: test_config(repo), lambda: test_busy_and_together(repo), lambda: test_stale(repo),
                        lambda: test_missing(repo), lambda: test_unknown(repo), lambda: test_wait_for(repo, tmp),
                        lambda: test_order_and_drop(repo), lambda: test_background(repo), lambda: test_after_and_release(repo),
-                       lambda: test_without(tmp), lambda: test_quoted(tmp), lambda: test_memory(tmp)])
+                       lambda: test_without(tmp), lambda: test_quoted(tmp), lambda: test_memory(tmp), lambda: test_on_host(tmp)])
 
 
 if __name__ == '__main__':
