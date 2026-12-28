@@ -68,6 +68,18 @@ def test_disk(tmp: Path):
     has(said[-1], r'removed the least recently written build output \(build/old/', 'and says what went')
     (d / 'build/warm/lib.o').unlink()
 
+    print('T250: incrementals go first, dependency builds only while over the cap')
+    (d / 'build/incremental').mkdir(parents=True)
+    (d / 'build/incremental/i.o').write_bytes(b'i' * 1_200_000)
+    (d / 'build/deps').mkdir()
+    (d / 'build/deps/dep.o').write_bytes(b'd' * 1_200_000)
+    for f in (d / 'build/deps/dep.o',):
+        os.utime(f, (week, week))  # older than the incrementals: age alone would take it first
+    check(slots.trim(d, 'slot 1'), 'over the cap: trimmed')
+    check(not (d / 'build/incremental').exists(), 'the incrementals go')
+    check((d / 'build/deps/dep.o').exists(), 'the dependency build stays once under the cap')
+    (d / 'build/deps/dep.o').unlink()
+
     print('min_free_gb')
     build(d, 1)
     real = loop.free_gb
