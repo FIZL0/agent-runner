@@ -224,3 +224,5 @@ Update (T249): re-read run.log for R173. 2026-12-27 lands come about 22 min apar
 Update (R175): agent-runner (omarchy-corsairai) slow merges, median 21 min, worst 13 h 31 min. Same as R138/R148/R159/R166/R173: one serial gate of about 20 min per merge; the tail is the already-filed down run (B1260) and lost queue entry (B1263). No new cause; nothing new filed.
 
 Update (R176): agent-runner (omarchy-corsairai) slow merges, median 21 min, worst 13 h 31 min. Same as R173/R175: one serial gate of about 20 min per merge (latest lands 08:52, 09:15, 09:16 on 12-27); the tail is the already-filed down run (B1260) and lost queue entry (B1263). No new cause; nothing new filed.
+
+Update (R177): agent-runner (omarchy-corsairai) 4 repairs, 2 evictions in a day. run.log 2026-12-27 evening: B1267 gate failed 22:14, one-commit repair (toast short-label overflow, test drift), requeued; B1270 gate failed 23:12, repair committed nothing, gate rerun once. Two entries, no repair-less loop (B1261/B1270 hold the stack case). Small counts, known flake/test-drift tail. Nothing new filed.
