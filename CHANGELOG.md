@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: Full task on a ready item's Needs you card shows the task's text, not an error (B1280)
 - Fixed: a task can wait for its own project's release with --until release:X.Y.Z; version: above agent-runner's own is refused with a hint (B1273)
 - Changed: merge health note for openscrap repairs (R186)
 - Fixed: checked the no-change issue comment on a real GitHub issue (B1271) (T252)
