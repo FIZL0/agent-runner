@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the queued-message bubble in a chat is opaque, so the conversation behind it no longer shows through (B1269)
 - Changed: release 0.153.1 (V129)
 ## 0.153.1 (2026-12-27)
 
