@@ -43,7 +43,9 @@ def project(root: Path, d: Path) -> V.Project:
 
 
 def run(root: Path, d: Path, off=lambda p: True, cwds=lambda: ELSEWHERE, rm=shutil.rmtree) -> list:
-    return C.clean_builds([project(root, d)], off, cwds, time.time(), V.du, rm)
+    p = project(root, d)
+    p.busy = {d.name}  # B1285: with its run up, only a busy worktree keeps its build (test_running)
+    return C.clean_builds([p], off, cwds, time.time(), V.du, rm)
 
 
 def built(aged: bool = True) -> tuple[Path, Path, Path]:
@@ -244,6 +246,7 @@ def test_walk():
     v = V.Vitals(lambda: [], None, tailscale=False, sampler=s, usage=lambda: {}, registry=d.parent / 'none',
                  info=lambda r: up, log=said.append)
     p = project(root, d)
+    p.busy = {d.name}  # B1285: a slot at work; an idle one is cleaned even with the run up
     v.refresh_footprint([p])
     check(b.exists() and not said, 'a run up since the projects were read: kept')
     up.clear()
@@ -309,5 +312,28 @@ def test_trim():
     shutil.rmtree(root.parent)
 
 
+def test_running():
+    print('B1285: a run that is up still loses the old build output of its idle worktrees, busy ones keep theirs')
+    root, d, b = built()
+    p = project(root, d)
+    got = C.clean_builds([p], lambda p: False, lambda: ELSEWHERE, time.time(), V.du)
+    check(not b.exists() and len(got) == 1, 'idle slot of a running project: cleaned', got)
+    root, d, b = built()
+    p = project(root, d)
+    p.busy = {'s1'}
+    eq(C.clean_builds([p], lambda p: False, lambda: ELSEWHERE, time.time(), V.du), [], 'a busy slot keeps it')
+    check(b.exists(), 'still there')
+
+    print('B1285: repair/, .spare-* and gates/gate* are walked too; other folders are not')
+    root, d = fixture()
+    home = d.parent
+    for rel in ('repair', '.spare-3', 'gates/gate2', 'gates/other', 'misc'):
+        (home / rel).parent.mkdir(parents=True, exist_ok=True)
+        git(root, 'worktree', 'add', '-q', '--detach', str(home / rel), 'main')
+    got = sorted(x.relative_to(home).as_posix() for x in C.trees_of(project(root, d)))
+    eq(got, ['.spare-3', 'gates/gate2', 'repair', 's1'], 'the trees walked')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_removed, test_when, test_kept, test_fetched, test_walk, test_sweep, test_trim]))
+    raise SystemExit(report([test_removed, test_when, test_kept, test_fetched, test_walk, test_sweep, test_trim,
+                             test_running]))

@@ -160,22 +160,36 @@ def worked_in(d: Path, cwds: list[str]) -> bool:
 
 
 def trees_of(p) -> list[Path]:
+    """The runner worktrees of `p`: slots, merge and fix trees, repair/, .spare-* and gates/gate* (B1285)."""
     try:
-        return sorted(d for d in p.home.iterdir() if RUNNER_TREE.fullmatch(d.name) and _plain(d))
+        out = [d for d in p.home.iterdir() if (RUNNER_TREE.fullmatch(d.name) or d.name == 'repair'
+                                               or d.name.startswith('.spare-')) and _plain(d)]
     except OSError:
         return []
+    try:
+        out += [d for d in (p.home / 'gates').iterdir() if re.fullmatch(r'gate\d*', d.name) and _plain(d)]
+    except OSError:
+        pass
+    return sorted(out)
+
+
+def _may_clean(p, d: Path, off) -> bool:
+    """B1285: a worktree's build output may go when its run is off, or, with the run up, when no slot of it
+    runs a task in it (a gate or repair at work is told by its process, `worked_in`)."""
+    return off(p) or d.name not in getattr(p, 'busy', set())
 
 
 def clean_builds(projects: list, off, cwds, now: float, size, rm=shutil.rmtree, said=None) -> list[tuple]:
-    """Remove the old build output of each runner worktree of `projects` whose run is off: `off(project)` and
+    """Remove the old build output of each runner worktree of `projects` that is idle: its run off, or (B1285) its
+    run up with no task in it (`_may_clean`): `off(project)` and
     `cwds()` (every process's working folder) say how things are now. Each folder is looked at again just before
     it goes. [(the worktree, folders removed, bytes freed)], those that lost something; `said` is called with each
     as soon as it is known."""
     out = []
     for p in projects:
         for d in trees_of(p):
-            if not off(p):
-                break
+            if not _may_clean(p, d, off):
+                continue
             if worked_in(d, cwds()) or not worktree_of(p.root, d):
                 continue
             count, freed = 0, 0
@@ -188,7 +202,7 @@ def clean_builds(projects: list, off, cwds, now: float, size, rm=shutil.rmtree, 
                     if f.resolve() != d.resolve() / f.relative_to(d) or not git_lets_go(d, f) or holds_own(f):
                         continue
                     n = size(f)
-                    if not quiet([f], now) or worked_in(d, cwds()) or not off(p):
+                    if not quiet([f], now) or worked_in(d, cwds()) or not _may_clean(p, d, off):
                         break
                     try:
                         rm(f)
