@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a merge-queue gate failure on a stack no longer sends the entry behind to repair before the entries ahead have passed (B1270)
 - Fixed: a shared tool's check can run on the host that has it (host = over ssh); the iOS simulator no longer shows as missing (B1268)
 - Fixed: the queued-message bubble in a chat is opaque, so the conversation behind it no longer shows through (B1269)
 - Changed: release 0.153.1 (V129)
