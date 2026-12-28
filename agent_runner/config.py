@@ -93,7 +93,7 @@ DEFAULTS: dict = {
         'brief_extra': '',      # a command whose output ends the brief; {id} is the task id
         'outline': '',          # a command printing one file's outline (its symbols, sections); {file} is
                                 # the path. The brief shows it under each file over 300 lines the task line names.
-                                # Unset: the runner's own tools/outline.py; 'off': none
+                                # Unset: the runner's own agent_runner/outline.py; 'off': none
         'lessons': True,        # <dir>/LESSONS.md, what agents learned per file, shown in briefs (`plan lesson`)
         'kinds': {},            # id prefix -> the kind of work it marks (`plan kinds`); empty = plan.KINDS
         'need_files': False,    # `plan add` refuses a line with no files: or test: field

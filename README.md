@@ -179,7 +179,7 @@ them off):
 
 - **Maps.** For each file over 300 lines that a task line names, the brief shows an outline (classes, functions,
   headings, with line numbers), so an agent reads the ranges it needs instead of the whole file. Unset,
-  `[plan] outline` uses the runner's own `tools/outline.py`; set it to your own command to replace that.
+  `[plan] outline` uses the runner's own `agent_runner/outline.py`; set it to your own command to replace that.
 - **Lessons.** What agents learned about a file (`plan lesson add "TEXT" --files A,B`) is kept in `LESSONS.md`
   and shown in the brief of any task that names that file.
 

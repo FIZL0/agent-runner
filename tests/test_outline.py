@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tools/outline.py: the outline of one file of each kind.
+"""agent_runner/outline.py: the outline of one file of each kind.
 
     python3 tests/test_outline.py          (no network, no agent, under a second)
 """
@@ -12,7 +12,7 @@ from pathlib import Path
 
 from _check import check, report
 
-TOOL = Path(__file__).resolve().parent.parent / 'tools/outline.py'
+TOOL = Path(__file__).resolve().parent.parent / 'agent_runner/outline.py'
 
 PY = '''"""Words.
 # --- not a section ---

@@ -106,11 +106,11 @@ def brief(tid: str, root=None, plan_dir=None, journal=None) -> list[str]:
 
 DATE = re.compile(r'\d{4}-\d{2}-\d{2}')
 def outline_command(c) -> str:
-    """`[plan] outline`; unset, the runner's own tools/outline.py (maps are on by default); 'off' turns them off."""
+    """`[plan] outline`; unset, the runner's own outline.py (maps are on by default); 'off' turns them off."""
     v = c.raw['plan']['outline']
     if v == 'off':
         return ''
-    return v or f"python3 {shlex.quote(str(Path(__file__).resolve().parent.parent / 'tools/outline.py'))} {{file}}"
+    return v or f"python3 {shlex.quote(str(Path(__file__).resolve().with_name('outline.py')))} {{file}}"
 
 
 OUTLINE_LINES = 300  # a file this long or shorter gets no outline: it is read whole
