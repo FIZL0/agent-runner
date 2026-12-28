@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: Needs-you asks whose cause a later note or landed task settled now reopen by themselves, with the reason noted (B1277a)
 - Fixed: a task can wait for its own project's release with --until release:X.Y.Z; version: above agent-runner's own is refused with a hint (B1273)
 - Fixed: the Needs-you review replaces reworded answers instead of adding them beside the old ones (B1276)
 - Changed: merge health note for openscrap repairs (R186)
