@@ -97,7 +97,7 @@ function feedSkin(){
 function feedQueued(){
   const f=$('feed');if(!f)return;let el=$('feedqueued');
   if(!el){el=document.createElement('div');el.id='feedqueued';el.className='feedqueued';f.appendChild(el)}
-  const n=FD.n, h=FD.shown&&n?(FD.drawn&&!FD.whole?feedPutBackHTML(FD.foot,feedOf(n)):'')+feedQueuedHTML(((S.sent||{})[n]||{}).pending,(S.ob||[]).filter(x=>x.name==='chat_to'&&obTo(x)===n&&x.state!=='failed').map(x=>x.args.text),sessWorks(n)):'';  // B1233: put-back words first
+  const n=FD.n, h=FD.shown&&n?(FD.drawn&&!FD.whole?feedPutBackHTML(FD.foot,feedOf(n)):'')+feedQueuedHTML(((S.sent||{})[n]||{}).pending,(S.ob||[]).filter(x=>x.name==='chat_to'&&obTo(x)===n&&x.state!=='failed').map(x=>x.args.text),sessWorks(n),queuedLeft(FD.live,FD.liveAt,((S.sent||{})[n]||{}).at)):'';  // B1283: none once the session took them  // B1233: put-back words first
   el.hidden=!h;setHTML(el,h);
   if(h){const d=document.querySelector('.dockwrap');el.style.bottom=`calc(${d?d.offsetHeight:0}px + var(--s2))`}
 }

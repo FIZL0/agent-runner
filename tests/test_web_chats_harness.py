@@ -253,6 +253,14 @@ def test_queued_bubble() -> None:
     eq(r[2], '', 'the session is free: no queued bubble (it took the message, which the session draws as a normal one)')
     eq(r[3], '', 'taken (dropped from the pending list once in the feed): no bubble left')
     eq(r[4], '', 'a failed one is not queued (it shows with Retry elsewhere)')
+    two = [{'id': 'a', 'text': 'first', 'state': 'sent'}, {'id': 'b', 'text': 'second', 'state': 'sent'}]
+    r = logic_js([['feedQueuedHTML', two, [], True, 0], ['feedQueuedHTML', two, [], True, 1],
+                  ['feedQueuedHTML', two, [], True, None], ['queuedLeft', {'queued': 0}, 2000, 1000],
+                  ['queuedLeft', {'queued': 0}, 500, 1000], ['queuedLeft', None, 2000, 1000]])
+    eq(r[0], '', 'B1283: the session took them (none queued in it): no bubble, though the feed lags')
+    check('second' in r[1] and 'first' not in r[1], 'one still queued: only the newest stays', r[1])
+    check('first' in r[2] and 'second' in r[2], 'not known: all stay', r[2])
+    eq([r[3], r[4], r[5]], [0, None, None], 'the count counts only when read after the last send')
 
 
 def test_model_words(env: Env) -> None:
