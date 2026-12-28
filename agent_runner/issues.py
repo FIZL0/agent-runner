@@ -213,8 +213,12 @@ def closed_text(tid: str, commit: str, line: str) -> str:
     code change (then its ticked `line` says why). Shared by every task source."""
     if commit:
         return f'Task {tid} landed in {commit}.'
-    why = re.sub(r'^- \[x\] \*\*[^*]+\*\*\s*', '', line).strip()
-    return f'Task {tid} closed with no code change.' + (f' Its line: {why[:1500]}' if why else '')
+    # B1271: the task text is our own instruction to the agent; only the note appended at close (after ' — ')
+    # is the reason, and it never carries the task's instructions.
+    why = line.rsplit(' — ', 1)[1].strip() if ' — ' in line else ''
+    if any(s in why for s in (SKEPTICAL[:40], TRUSTED[:30], 'long form;')):
+        why = ''
+    return f'Task {tid} closed with no code change.' + (f' Why: {why[:1500]}' if why else '')
 
 
 def answer(gh: Gh, number: int, tid: str, trust: str, commit: str, line: str, msg: str = '') -> bool:

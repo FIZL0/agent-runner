@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: an issue closed with no code change got the task's internal agent instructions as its comment; it now gets the close reason. (B1271)
 - Changed: release 0.154.0 (V131)
 ## 0.154.0 (2026-12-28)
 

@@ -86,7 +86,7 @@ def main():
     check('pending: unseen and not named', S.pending([a, b], {'APP-1'}, '') == [b]
           and S.pending([a, b], set(), '- [ ] **F9** Jira issue APP-2: "x"') == [a])
     check('landed text', S.landed_text('F9', 'abc1', '') == 'Task F9 landed in abc1.'
-          and 'no code change. Its line: why' in S.landed_text('F9', '', '- [x] **F9** why'))
+          and 'no code change. Why: why' in S.landed_text('F9', '', '- [x] **F9** task — why'))
     f = Fake({('POST', '/rest/api/3/issue/APP-7/comment'): (201, {})})
     src = S.JiraIssues(CFG, 'a@b.c', 'tok', f)
     book = {'seen': ['APP-7', 'APP-8'], 'filed': {'F9': {'key': 'APP-7', 'trust': 'skeptical'},
