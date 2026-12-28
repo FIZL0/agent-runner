@@ -23,6 +23,10 @@ for want in ('Needs you', 'more than 7 days', 'Never answer for the person', 'DO
              'one DECIDE', 'none starts before', 'docs/spare/R9.md', 'never max', 'No product code',
              'open issues or pull requests', 'security'):
     check(f'brief says {want!r}', want in b)
+for kind in ('proposal', 'deep'):
+    bb = SP.prompt('R9', './run', kind)
+    check(f'B1277b: {kind} brief: never a second question about an item under Needs you',
+          'Never ask about an item already under Needs you' in bb and './run plan note' in bb)
 check('refuses product code', 'agent_runner/x.py' in (SP.refusal('R9', ['agent_runner/x.py', 'docs/spare/R9.md'],
                                                                  'plan', 'done', LS) or ''))
 check('findings, journal, plan, changelog pass',
