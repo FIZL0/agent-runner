@@ -254,7 +254,30 @@ def queued_already(question: str, root=None, item: str = '') -> bool:
         files = sorted(_files(question, root, item), key=lambda f: f[0].stat().st_mtime)
     except OSError:
         return False
-    return any(data.get('queued') or _claimed(p) for p, data in files[-1:])
+    if files:
+        return any(data.get('queued') or _claimed(p) for p, data in files[-1:])
+    return _key(question) in _answered(root)  # B1274: its file was swept; the answer is remembered apart
+
+
+ANSWERED = 'answered.txt'  # B1274: one answered question's key per line, kept once its option file is dropped
+
+
+def _answered(root=None) -> set[str]:
+    try:
+        return {x for x in (_dir(root) / ANSWERED).read_text(encoding='utf-8').splitlines() if x}
+    except OSError:
+        return set()
+
+
+def _remember_answered(question: str, root=None) -> None:
+    k = _key(question)
+    if not k or k in _answered(root):
+        return
+    try:
+        with open(_dir(root) / ANSWERED, 'a', encoding='utf-8') as f:
+            f.write(k + '\n')
+    except OSError:
+        pass
 
 
 def _claim(p: Path) -> Path:
@@ -273,7 +296,9 @@ def _claimed(p: Path) -> bool:
 def drop(question: str, root=None, item: str = '') -> int:
     """Remove what is stored for `question`, once it is answered or replaced; how many files went."""
     n = 0
-    for p, _data in _files(question, root, item):
+    for p, data in _files(question, root, item):
+        if data.get('queued') or _claimed(p):
+            _remember_answered(data.get('question') or question, root)
         p.unlink(missing_ok=True)
         _claim(p).unlink(missing_ok=True)
         n += 1
