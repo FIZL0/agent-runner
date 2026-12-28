@@ -125,6 +125,8 @@ def sweep(root: Path, ask: Callable[[str], str] = model_ask, cmd=plan_cmd, log: 
     for line in need_stale.settle(root, cmd):
         say(line)
         lines.append(line)
+    from .need_review import reviewed
+    before = set(reviewed(log))
     for item in items(root):
         out = review_item(item, ask, log)
         if out is item:
@@ -136,7 +138,125 @@ def sweep(root: Path, ask: Callable[[str], str] = model_ask, cmd=plan_cmd, log: 
             with log.open('a', encoding='utf-8') as f:  # the reworded item is not reviewed again
                 f.write(json.dumps({'id': item_id(tid := item['tid'], out['question']), 'at': round(time.time()),
                                     'action': 'keep', 'reason': f'reworded by the review of {tid}'}) + '\n')
+    after = set(reviewed(log))  # B1277a: then a second look at the ones with news
+    for line in relook(root, ask, cmd, c.notes('need-relook.json'), reviewed_ids=after, fresh=after - before):
+        say(line)
+        lines.append(line)
     return lines
+
+
+RELOOK_PROMPT = """A task in a task runner waits for a person under "Needs you". Since it was asked, there is news.
+Task {tid} ({label}), title: {title}
+It asks: {question}
+Notes on the task (the newest last):
+{notes}
+Tasks that landed since (newest first):
+{landed}
+Do the notes or the landed tasks show that the cause of the ask is gone or the question is answered?
+Answer with one JSON object and nothing else:
+{{"action": "reopen" | "keep", "reason": "<one short plain sentence naming the note or landed task that settles it>"}}
+Say "reopen" only when you are sure; when unsure, say "keep"."""
+RELOOK_EVERY = 24 * 3600  # B1277a: landed tasks alone bring a second look at most once a day
+LANDED_MOST = 40
+
+
+def _task_notes(root: Path) -> dict[str, list[str]]:
+    """The notes (` — …` parts after the block reason) of each blocked task in project `root`, by task id."""
+    from . import plan as P
+    from .config import Config
+    ls, out = P.lines(Config(root).todo), {}
+    for i, line in enumerate(ls):
+        m = P.ITEM.match(line)
+        if m and not m.group(1) and m.group(2) == '~':
+            tail = ls[i + len(P._item_block(ls, i)) - 1]
+            at = tail.find('BLOCKED')
+            parts = (tail[at:] if at >= 0 else tail).split(' — ')
+            out[m.group(3).rstrip('.')] = [p.strip() for p in parts[1:] if p.strip()]
+    return out
+
+
+def _landed(root: Path) -> list[tuple[str, str]]:
+    """Every landed task of project `root` as (id, its line's words), newest first (DONE.md keeps the newest on top
+    of each section, in file order)."""
+    from . import plan as P
+    from .config import Config
+    out = []
+    for line in P.lines(Config(root).done):
+        m = P.ITEM.match(line)
+        if m and not m.group(1) and m.group(2).lower() == 'x':
+            out.append((m.group(3).rstrip('.'), ' '.join(line[m.end():].strip(' *').split())[:300]))
+    return out
+
+
+def relook(root: Path, ask: Callable[[str], str], cmd=plan_cmd, state: Path | None = None,
+           now: float | None = None, reviewed_ids=None, fresh=()) -> list[str]:
+    """B1277a: look again at each DECIDE, CONFIRM or BLOCKED item already reviewed once, when there is news: its
+    task got a new note, or tasks landed since its last look and a day has passed. When the notes or those landed
+    tasks show the cause is gone or the question answered, reopen the task with the reason noted (never tick it);
+    when unsure, or on a broken answer, change nothing. Returns the run.log lines."""
+    from .config import Config
+    from .need_review import reviewed
+    c = Config(root)
+    state = state or c.notes('need-relook.json')
+    now = time.time() if now is None else now
+    try:
+        seen = json.loads(state.read_text(encoding='utf-8'))
+        seen = seen if isinstance(seen, dict) else {}
+    except (OSError, ValueError):
+        seen = {}
+    looked = reviewed_ids if reviewed_ids is not None else set(reviewed(c.notes('need-review.jsonl')))
+    notes, landed, lines = _task_notes(root), _landed(root), []
+    landed_ids = [t for t, _ in landed]
+    for item in items(root):
+        if item['label'] not in ('DECIDE', 'BLOCKED') or item['id'] not in looked:
+            continue
+        tid, last = item['tid'], seen.get(item['id']) or {}
+        mine = notes.get(tid, [])
+        nh = hashlib.sha1('\n'.join(mine).encode('utf-8')).hexdigest()[:10]
+        known = set(last.get('landed') or [])
+        new = [(t, w) for t, w in landed if t not in known and t != tid]
+        noted = bool(mine) and nh != last.get('notes')
+        if item['id'] in fresh:  # just looked at by the first review: what is there now is no news
+            seen[item['id']] = {'notes': nh, 'landed': landed_ids, 'at': round(now), 'action': 'first'}
+            continue
+        due = new and now - last.get('at', 0) >= RELOOK_EVERY
+        if not (noted or due):
+            continue
+        prompt = RELOOK_PROMPT.format(tid=tid, label=item['label'], title=item['detail'].replace('Task title: ', ''),
+                                      question=item['question'], notes='\n'.join(f'- {n}' for n in mine) or '(none)',
+                                      landed='\n'.join(f'- {t}: {w}' for t, w in new[:LANDED_MOST]) or '(none)')
+        try:
+            said = ask(prompt)
+        except Exception:  # noqa: BLE001 - a broken look changes nothing and is tried again
+            said = ''
+        v = _relook_verdict(said)
+        if v is None:
+            continue
+        seen[item['id']] = {'notes': nh, 'landed': landed_ids, 'at': round(now), 'action': v['action']}
+        if v['action'] == 'reopen':
+            ok, out = cmd(root, 'unblock', tid, f'reopened by the Needs-you second look: {v["reason"]}')
+            lines.append(f'Needs-you review: reopened {tid} ({item["label"]}): {v["reason"]}' if ok else
+                         f'Needs-you review: could not reopen {tid}: {out[:200]}')
+    state.parent.mkdir(parents=True, exist_ok=True)
+    state.write_text(json.dumps(seen), encoding='utf-8')
+    return lines
+
+
+def _relook_verdict(text: str) -> dict | None:
+    for i, ch in enumerate(text or ''):
+        if ch != '{':
+            continue
+        try:
+            v = json.JSONDecoder().raw_decode(text, i)[0]
+        except ValueError:
+            continue
+        if isinstance(v, dict) and v.get('action') in ('reopen', 'keep'):
+            reason = ' '.join(str(v.get('reason') or '').split())
+            if v['action'] == 'reopen' and not reason:
+                return None  # a reopen must say why
+            return {'action': v['action'], 'reason': reason}
+        return None
+    return None
 
 
 def _run_log(c, line: str) -> None:
