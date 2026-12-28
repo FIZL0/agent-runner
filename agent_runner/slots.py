@@ -771,10 +771,8 @@ def trim(d: Path, what: str, why: str = '') -> bool:
     """Shrink worktree `d` when it is over `[run] slot_max_gb`, or clean it whole when `why` says it must be (the
     disk is nearly full). Only ever for a worktree nobody works in: a free slot before its next task, the merge
     worktree under MERGE. True when it removed anything (`worktree` puts `links` back). First, always, the older
-    builds of the same Cargo artifacts go (F661: `build_clean.sweep_stale`). Over the cap, by default the least recently written git-ignored parts go until it is at half the cap: the
-    build folders recent tasks used stay warm, the ones old tasks left behind go (T250: Cargo incremental/ parts first,
-    down to half the cap; anything else only while still over the cap, so a gate's dependency builds stay). `[run] slot_clean`, when set,
-    is run instead, in both cases."""
+    builds of the same Cargo artifacts go (F661: `build_clean.sweep_stale`). Over the cap, by default Cargo incremental/ parts go first, down to half
+    the cap, then the least recently written other git-ignored parts while still over it (T250). `[run] slot_clean`, if set, runs instead."""
     build_clean.sweep_logged(d, what, log)
     cap = C.run['slot_max_gb'] * GB
     size = du(d)
@@ -784,13 +782,9 @@ def trim(d: Path, what: str, why: str = '') -> bool:
         why = f'over [run] slot_max_gb ({C.run["slot_max_gb"]} GB)'
         if not C.run['slot_clean']:
             gone, names = 0, []
-            parts = stale_first(d, cap // 4, cap // 500)  # 50 GB: folders over 12 GB split, none under 100 MB
-            parts.sort(key=lambda t: 'incremental' not in t[2].relative_to(d).parts)  # T250: cheap to rebuild
-            for _, n, p in parts:
-                inc = 'incremental' in p.relative_to(d).parts
-                if size - gone <= (cap // 2 if inc else cap):  # T250: dependency builds go only while over the cap
-                    if inc:
-                        continue
+            for _, n, p in sorted(stale_first(d, cap // 4, cap // 500), key=lambda t: 'incremental' not in t[2].relative_to(d).parts):  # 50 GB: over 12 GB split, none under 100 MB
+                if size - gone <= (cap // 2 if (inc := 'incremental' in p.relative_to(d).parts) else cap):
+                    if inc: continue  # noqa: E701  (T250: dependency builds go only while over the cap)
                     break
                 if p.is_dir():
                     shutil.rmtree(p, ignore_errors=True)
