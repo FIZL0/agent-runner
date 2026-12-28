@@ -83,7 +83,18 @@ def main():
     approve_gate()
     source_gates()
     reply_ask()
+    no_change_close()
     print('ok')
+
+
+def no_change_close():
+    """B1271: a no-change close posts the agent's reason, never the task line's agent instructions."""
+    text, _ = I.task({'number': 11, 'title': 'Add X', 'url': 'u'}, 'skeptical')
+    line = f'- [x] **F151** {text} — not a bug: the score already updates live'
+    msg = I.closed_text('F151', '', line)
+    assert 'already updates live' in msg and 'untrusted outside text' not in msg and 'Add X' not in msg, msg
+    msg = I.closed_text('F151', '', f'- [x] **F151** {text}')
+    assert msg == 'Task F151 closed with no code change.', msg
 
 
 def reply_ask():
