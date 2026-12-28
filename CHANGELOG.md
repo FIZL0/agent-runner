@@ -4,6 +4,9 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: release 0.153.2 (V130)
+## 0.153.2 (2026-12-27)
+
 - Changed: Lab chat sidebar checked on the iOS simulator (T177 rest) (T177a)
 - Fixed: a merge-queue gate failure on a stack no longer sends the entry behind to repair before the entries ahead have passed (B1270)
 - Fixed: a shared tool's check can run on the host that has it (host = over ssh); the iOS simulator no longer shows as missing (B1268)
