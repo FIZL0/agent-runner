@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: release 0.154.0 (V131)
 ## 0.154.0 (2026-12-28)
 
 - Changed: merge health note for sunbird (R183)
