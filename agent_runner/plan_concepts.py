@@ -188,7 +188,7 @@ def short_title(rest: str, width: int = 60) -> str:
     t = re.sub(r' ([,.;:])', r'\1', ' '.join(t.split()))
     # B1267: a short label before a colon ("Lite: Installed ...") is not a sentence of its own
     lead = re.match(r'(?:\S+ ){0,2}?\S+?:\s+(?=[A-Z(\d])', t)
-    lead = lead.group(0) if lead and not re.search(r'[.!?;]', lead.group(0)) else ''
+    lead = lead.group(0) if lead and len(t) <= width and not re.search(r'[.!?;]', lead.group(0)) else ''  # too long: the label is the title
     t = lead + re.split(r'(?<=[.!?;:])\s+(?=[A-Z(\d])|\s+—\s+|\s+--\s+', t[len(lead):], maxsplit=1)[0]
     t = t.strip(' .,;:—-')
     if len(t) > width:
