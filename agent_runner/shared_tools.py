@@ -57,9 +57,19 @@ def specs(c=None) -> dict[str, dict]:
     out = devices.specs(c) if c else {}
     for name, t in ((c.run.get('tools') if c else None) or {}).items():
         label = t.get('label') or name
-        out[name] = {'check': t['check'], 'label': label, 'connect': t.get('connect') or f'Connect {label}',
+        out[name] = {'check': on_host(t['check'], t.get('host')), 'label': label, 'connect': t.get('connect') or f'Connect {label}',
                      'description': t.get('description', ''), 'exclusive': True, 'device': False}
     return out
+
+
+def on_host(cmd: str, host: str | None) -> str:
+    """B1268: a tool whose `host` names an ssh host (one that holds the tool, not this machine) runs its check there,
+    with ssh's own exit passed on; ssh itself failing (255) reads as unknown, never missing."""
+    if not host:
+        return cmd
+    import shlex
+    return (f'ssh -o BatchMode=yes -o ConnectTimeout={int(CHECK_TIMEOUT) - 2} {shlex.quote(host)} '
+            f'{shlex.quote(cmd)}')
 
 
 def unknown_names(names, c=None) -> str:
