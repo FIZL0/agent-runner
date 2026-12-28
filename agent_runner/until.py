@@ -4,6 +4,7 @@ no model call.
 A check is one of four kinds, written `kind:value`; nothing else is taken, so never a command of its own:
 
     version:X.Y.Z    the agent-runner serving this run is at least that
+    release:X.Y.Z    this project has released that version or a newer one: a git tag vX.Y.Z or X.Y.Z (B1273)
     login:PROVIDER   that login works, as far as this machine's files say
     tool:NAME        a shared tool or device is free
     check:NAME       [run.checks.NAME] in runner.toml: `cmd` exits 0 passed, 75 not yet, anything else cannot run
@@ -31,7 +32,7 @@ from agent_runner import state as S
 
 PASSED, NOT_YET, CANNOT = 'passed', 'not yet', 'cannot run'
 EXITS = {0: PASSED, 75: NOT_YET}  # sysexits' TEMPFAIL, as a shared tool's busy
-KINDS = ('version', 'login', 'tool', 'check', 'date', 'reply', 'host')  # F792 host:NAME  # F597 reply:OWNER/REPO#N (until_reply)
+KINDS = ('version', 'release', 'login', 'tool', 'check', 'date', 'reply', 'host')  # F792 host:NAME  # F597 reply:OWNER/REPO#N (until_reply)
 DATE = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}')
 
 
@@ -63,7 +64,7 @@ def read(text: str, c=None) -> tuple[str, str]:
     text = text.strip()
     kind, sep, value = text.partition(':')
     if not sep or kind not in KINDS:
-        raise Refused(f'no such check: {text!r}; use version:X.Y.Z, login:PROVIDER, tool:NAME, check:NAME or '
+        raise Refused(f'no such check: {text!r}; use version:X.Y.Z (agent-runner), release:X.Y.Z (this project), login:PROVIDER, tool:NAME, check:NAME or '
                       'date:YYYY-MM-DD, reply:OWNER/REPO#N or host:NAME (a command goes in [run.checks.NAME] in runner.toml)')
     if kind == 'reply':
         from agent_runner.until_reply import REF
@@ -78,9 +79,9 @@ def read(text: str, c=None) -> tuple[str, str]:
         if not DATE.fullmatch(value) or not _day(value):
             raise Refused(f'{text!r}: a date is a real day written date:2026-12-03')
         return kind, value
-    if kind == 'version':
+    if kind in ('version', 'release'):
         if not VERSION.fullmatch(value):
-            raise Refused(f'{text!r}: a version is three numbers, version:0.66.0')
+            raise Refused(f'{text!r}: a version is three numbers, {kind}:0.66.0')
         return kind, value
     known = _known(kind, c)
     if not NAME.fullmatch(value) or value not in known:
@@ -105,7 +106,41 @@ def problem(text: str, c=None) -> str:
         read(text, c)
     except Refused as e:
         return str(e)
+    kind, _, value = text.strip().partition(':')
+    if kind == 'version' and not _own(c or S.C):
+        from agent_runner import __version__
+        if VERSION.match(__version__) and _num(value) > _num(__version__):
+            return (f'{text.strip()!r} waits for agent-runner {value}, above its newest ({__version__}); '
+                    f'for this project\'s own release use release:{value}')
     return ''
+
+
+def _num(v: str) -> tuple:
+    return tuple(int(x) for x in VERSION.match(v).group().split('.'))
+
+
+def _own(c) -> bool:
+    """Is this project agent-runner itself."""
+    root = Path(getattr(c, 'root', '') or '.')
+    return (root / 'agent_runner' / 'until.py').is_file()
+
+
+def _release(want: str, c) -> tuple[str, str]:
+    """B1273: the newest of this project's git tags vX.Y.Z or X.Y.Z is at least `want`."""
+    from agent_runner.config import main_checkout
+    try:
+        p = sp.run(['git', 'tag', '--list'], cwd=str(main_checkout(c.root)), capture_output=True, text=True,
+                   timeout=CHECK_TIMEOUT)
+    except (OSError, sp.TimeoutExpired) as e:
+        return CANNOT, f'git tag does not run ({e})'[:120]
+    if p.returncode:
+        return CANNOT, 'git tag failed'
+    tags = [t.strip().removeprefix('v') for t in p.stdout.splitlines()]
+    have = max((_num(t) for t in tags if VERSION.fullmatch(t)), default=None)
+    if have is None:
+        return NOT_YET, 'this project has no release yet'
+    words = 'the newest release is ' + '.'.join(map(str, have))
+    return PASSED if have >= _num(want) else NOT_YET, words
 
 
 def label(text: str, c=None) -> str:
@@ -117,7 +152,7 @@ def label(text: str, c=None) -> str:
         return shared_tools.label(value, c)
     if kind == 'check':
         return (checks(c).get(value) or {}).get('label', value)
-    return {'version': f'version {value}', 'login': f'{value} login', 'date': value,
+    return {'version': f'version {value}', 'release': f'release {value}', 'login': f'{value} login', 'date': value,
             'reply': f'a reply on {value}', 'host': f'{value} to answer'}.get(kind, text)
 
 
@@ -131,7 +166,7 @@ def run(text: str, c=None) -> tuple[str, str]:
     if kind == 'reply':
         from agent_runner import until_reply
         return until_reply.run(value, c)
-    return {'version': _version, 'login': _login, 'tool': _tool, 'check': _named, 'date': _date, 'host': _host}[kind](value, c)
+    return {'version': _version, 'release': _release, 'login': _login, 'tool': _tool, 'check': _named, 'date': _date, 'host': _host}[kind](value, c)
 
 
 def _host(name: str, c) -> tuple[str, str]:
