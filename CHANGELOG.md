@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.153.1 (2026-12-27)
+
 - Changed: release 0.153.0 (V128)
 ## 0.153.0 (2026-12-27)
 
