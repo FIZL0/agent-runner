@@ -772,7 +772,8 @@ def trim(d: Path, what: str, why: str = '') -> bool:
     disk is nearly full). Only ever for a worktree nobody works in: a free slot before its next task, the merge
     worktree under MERGE. True when it removed anything (`worktree` puts `links` back). First, always, the older
     builds of the same Cargo artifacts go (F661: `build_clean.sweep_stale`). Over the cap, by default the least recently written git-ignored parts go until it is at half the cap: the
-    build folders recent tasks used stay warm, the ones old tasks left behind go. `[run] slot_clean`, when set,
+    build folders recent tasks used stay warm, the ones old tasks left behind go (T250: Cargo incremental/ parts first,
+    down to half the cap; anything else only while still over the cap, so a gate's dependency builds stay). `[run] slot_clean`, when set,
     is run instead, in both cases."""
     build_clean.sweep_logged(d, what, log)
     cap = C.run['slot_max_gb'] * GB
@@ -783,8 +784,13 @@ def trim(d: Path, what: str, why: str = '') -> bool:
         why = f'over [run] slot_max_gb ({C.run["slot_max_gb"]} GB)'
         if not C.run['slot_clean']:
             gone, names = 0, []
-            for _, n, p in stale_first(d, cap // 4, cap // 500):  # 50 GB: folders over 12 GB split, none under 100 MB
-                if size - gone <= cap // 2:
+            parts = stale_first(d, cap // 4, cap // 500)  # 50 GB: folders over 12 GB split, none under 100 MB
+            parts.sort(key=lambda t: 'incremental' not in t[2].relative_to(d).parts)  # T250: cheap to rebuild
+            for _, n, p in parts:
+                inc = 'incremental' in p.relative_to(d).parts
+                if size - gone <= (cap // 2 if inc else cap):  # T250: dependency builds go only while over the cap
+                    if inc:
+                        continue
                     break
                 if p.is_dir():
                     shutil.rmtree(p, ignore_errors=True)
