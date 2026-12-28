@@ -190,7 +190,7 @@ def _landed(root: Path) -> list[tuple[str, str]]:
 
 def relook(root: Path, ask: Callable[[str], str], cmd=plan_cmd, state: Path | None = None,
            now: float | None = None, reviewed_ids=None, fresh=()) -> list[str]:
-    """B1277a: look again at each DECIDE, CONFIRM or BLOCKED item already reviewed once, when there is news: its
+    """B1277a: look again at each DECIDE or BLOCKED item already reviewed once, when there is news: its
     task got a new note, or tasks landed since its last look and a day has passed. When the notes or those landed
     tasks show the cause is gone or the question answered, reopen the task with the reason noted (never tick it);
     when unsure, or on a broken answer, change nothing. Returns the run.log lines."""
@@ -232,11 +232,13 @@ def relook(root: Path, ask: Callable[[str], str], cmd=plan_cmd, state: Path | No
         v = _relook_verdict(said)
         if v is None:
             continue
-        seen[item['id']] = {'notes': nh, 'landed': landed_ids, 'at': round(now), 'action': v['action']}
         if v['action'] == 'reopen':
             ok, out = cmd(root, 'unblock', tid, f'reopened by the Needs-you second look: {v["reason"]}')
             lines.append(f'Needs-you review: reopened {tid} ({item["label"]}): {v["reason"]}' if ok else
                          f'Needs-you review: could not reopen {tid}: {out[:200]}')
+            if not ok:
+                continue  # not recorded, so the next sweep tries again
+        seen[item['id']] = {'notes': nh, 'landed': landed_ids, 'at': round(now), 'action': v['action']}
     state.parent.mkdir(parents=True, exist_ok=True)
     state.write_text(json.dumps(seen), encoding='utf-8')
     return lines
