@@ -7,6 +7,9 @@ Split out of tests/test_plan.py (C52), with the same checks.
 """
 from __future__ import annotations
 
+import os
+import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -90,6 +93,22 @@ def test_brief_outline():
             'a command that fails says so')
 
 
+def test_default_outline():
+    print('plan: the default outline in an installed runner, which has the package and no tools/ (B1272)')
+    with tempfile.TemporaryDirectory() as tmp:
+        site, root = Path(tmp) / 'site-packages', Path(tmp) / 'project'
+        shutil.copytree(Path(plan_brief.__file__).parent, site / 'agent_runner',
+                        ignore=shutil.ignore_patterns('__pycache__'))
+        root.mkdir()
+        (root / 'big.py').write_text('def one():\n' + '    pass\n' * 300, encoding='utf-8')
+        code = ('from types import SimpleNamespace as N\nfrom agent_runner import plan, plan_brief as b\n'
+                'print(b.__file__)\n'
+                'print(b.outline(b.outline_command(N(raw={"plan": {"outline": ""}})), "big.py", "."))\n')
+        r = subprocess.run([sys.executable, '-c', code], cwd=root, capture_output=True, text=True,
+                           env={**os.environ, 'PYTHONPATH': str(site)})
+        check(str(site) in r.stdout and "['1 def one']" in r.stdout, 'it outlines a file', r.stdout + r.stderr)
+
+
 def outlines(texts):
     blocks, note = plan_brief.fit_outlines(texts, 'python3 tools/outline.py {file}')
     return blocks, note, plan_brief.outline_bytes([l for b in blocks.values() for l in b] + note)
@@ -115,4 +134,4 @@ def test_outline_cap():
     check(not note and len(blocks['a']) == 21, 'what fits is whole, with no note')
 
 if __name__ == '__main__':
-    sys.exit(report([test_brief, test_brief_outline, test_outline_cap]))
+    sys.exit(report([test_brief, test_brief_outline, test_default_outline, test_outline_cap]))
