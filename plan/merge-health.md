@@ -250,3 +250,5 @@ Update (R186): openscrap (omarchy-corsairai) 18 repairs, 20 evictions in a day. 
 Update (R187): sunbird (ryha) slow merges, median 0 min, worst 42 h 36 min. Same as R180/R183: median 0 means the gate is not slow; the 42 h tail is a hold or down-run (B1260 pattern, filed). No new output read. No runner defect; nothing new filed.
 
 Update (R188): iFizBox (omarchy-desktop) 6 repairs, 9 evictions in a day. The iFizBox run.log is not on this machine (no checkout or log under ~/repos/iFizBox), so no new output to read. Counts are small and match the earlier pattern (R134/R153): project-side test drift from tasks landing close together, one-commit repairs; no repair-less conflict loop. Nothing filed.
+
+Update (R189): sunbird (omarchy-desktop) slow merges, median 0 min, worst 42 h 36 min. Same as R183/R187: median 0 means the gate is not slow (merges land seconds after the queue); the 42 h tail is a hold or a down run (B1260 pattern, filed). No new output read. No runner defect; nothing new filed.
