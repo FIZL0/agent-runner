@@ -226,16 +226,27 @@ class QueueRun:
             if r.status == 'pass':
                 self.queue.passed(r.entry, base)
                 continue
-            if not self.queue.failed(r.entry, base):
+            got = self.queue.failed(r.entry, base)
+            if got == 'wait':  # B1270: failed on entries ahead not passed yet: blamed only once they pass
+                self.out[r.entry] = r.output
+                self.log(f'{r.entry}: its gate failed on {", ".join(base)}, not yet passed; it keeps its place '
+                         'and is tested again without any of them that fails')
+                continue
+            if not got:
                 continue  # a stale gate's result
-            self.out[r.entry] = r.output
-            said = park_why.gate_reason(r.output)  # B1171: the failing suite and its first FAIL line
-            self.why[r.entry] = 'its gate failed' + (f': {said}' if said else '')
-            self.log(f'{r.entry}: its gate failed; out of the queue for a repair, the others go on')
-            for e in self.queue.entries:  # restacked behind it: their old gates are worthless
-                if e.state == MQ.PENDING and e.task in self.pool.running():
-                    self.pool.cancel(e.task)
-            self._repair(r.entry)
+            self._evicted(r.entry, r.output)
+        for tid in self.queue.confirm():  # B1270: every entry ahead passed: the failure was its own
+            self._evicted(tid, self.out.get(tid, ''))
+
+    def _evicted(self, tid: str, output: str) -> None:
+        self.out[tid] = output
+        said = park_why.gate_reason(output)  # B1171: the failing suite and its first FAIL line
+        self.why[tid] = 'its gate failed' + (f': {said}' if said else '')
+        self.log(f'{tid}: its gate failed; out of the queue for a repair, the others go on')
+        for e in self.queue.entries:  # restacked behind it: their old gates are worthless
+            if e.state == MQ.PENDING and e.task in self.pool.running():
+                self.pool.cancel(e.task)
+        self._repair(tid)
 
     def _merge_in(self, tid: str) -> str | None:
         r = _git(self.repo, 'merge', '-q', '--no-ff', '--no-edit', '-m', f'{tid}: merged by the queue', self.ref(tid))
@@ -295,6 +306,8 @@ class QueueRun:
             ent = [{'id': e.task, 'state': e.state, 'since': started.get(e.task) if e.state == MQ.TESTING else None}
                    for e in self.queue.entries]
             for x, e in zip(ent, self.queue.entries):  # B1257: status names what a held entry waits for
+                if e.state == MQ.DOUBT:  # B1270: a stacked failure waits for the entries ahead to pass
+                    x['state'], x['waits'] = MQ.PENDING, [t for t in e.base if t in self.queue.order()]
                 if e.state == MQ.PENDING and e.after and (w := self.queue.held(e.task)):
                     x['waits'] = list(w)
             if getattr(self.pool, 'paused', ''):  # B1173: a paused gate says so, not a climbing minute count

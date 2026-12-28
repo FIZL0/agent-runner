@@ -71,4 +71,28 @@ q = MergeQueue(on_main=main.__contains__)
 q.add("W", 1, after=("Z",))
 check("dependency on main: not held", q.to_test() == [("W", ())])
 
+# B1270: B (good) stacked on A (bad) fails first: only A is repaired, B is
+# tested again without A and keeps its place
+q = MergeQueue()
+q.add("A", 1); q.add("B", 2); q.add("C", 3)
+t = dict(q.to_test())
+q.failed("B", t["B"])
+check("B1270: B failing on an untested A is not out", "B" not in q.evicted
+      and q.order() == ["A", "B", "C"])
+check("B1270: nothing confirmed while A tests", q.confirm() == [])
+q.failed("A", t["A"])
+check("B1270: A is out", q.evicted == ["A"] and q.order() == ["B", "C"])
+t2 = dict(q.to_test())
+check("B1270: B tested again without A", t2.get("B") == ())
+q.passed("B", ()); q.passed("C", t2["C"])
+check("B1270: B lands first", q.land() == ["B", "C"])
+# a failure on a stack that then passes is the entry's own
+q = MergeQueue()
+q.add("A", 1); q.add("B", 2)
+t = dict(q.to_test())
+q.failed("B", t["B"])
+q.passed("A", t["A"])
+check("B1270: confirmed once A passed", q.confirm() == ["B"] and q.evicted == ["B"])
+check("B1270: A lands", q.land() == ["A"])
+
 sys.exit(1 if fails else 0)
