@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: merge health note for iFizBox repairs (R182)
 - Changed: the over-cap worktree prune removes Cargo incremental output first and keeps dependency builds once under the cap, so gates stop rebuilding them (T250)
 - Changed: merge health note for sunbird slow merges (R180)
 - Changed: release 0.153.2 (V130)
