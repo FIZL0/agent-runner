@@ -10,6 +10,7 @@ their gates. Nothing but this queue holds a merge.
 """
 
 PENDING, TESTING, PASSED = "pending", "testing", "passed"
+DOUBT = "doubt"  # B1270: failed on a stack whose entries ahead have not passed yet
 
 
 class Entry:
@@ -122,12 +123,34 @@ class MergeQueue:
         e = self._get(task)
         if e.state != TESTING or e.base != tuple(base):
             return False              # a stale gate's result: ignore
+        if any(self._get(t).state != PASSED for t in e.base
+               if any(o.task == t for o in self.entries)):
+            # B1270: failed on entries ahead not yet passed: the blame waits
+            # for them (a failed one restacks it; all passed: confirm()).
+            e.state = DOUBT
+            return 'wait'
+        self._evict(e)
+        return True
+
+    def confirm(self):
+        """B1270: entries whose stacked failure is now their own (every entry
+        ahead in their stack passed) leave the queue; their ids."""
+        out = []
+        for e in list(self.entries):
+            if e.state == DOUBT and all(
+                    self._get(t).state == PASSED for t in e.base
+                    if any(o.task == t for o in self.entries)):
+                self._evict(e)
+                out.append(e.task)
+        return out
+
+    def _evict(self, e):
+        task = e.task
         i = self.entries.index(e)
         del self.entries[i]
         self.evicted.append(task)
         self._after[task] = e.after
         self._restack(i)
-        return True
 
     def _restack(self, i):
         """Entries at or behind i whose stack changed are rebuilt."""
