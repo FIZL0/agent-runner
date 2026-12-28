@@ -210,5 +210,12 @@ def test_concept_lab_f812():
         eq(r.returncode, 2, '--lab with only a claude.ai page is refused: the lab needs a copy')
 
 
+def test_short_label_b1267():
+    from agent_runner.plan_concepts import short_title
+    eq(short_title('Lite: Installed sometimes shows only the size'), 'Lite: Installed sometimes shows only the size', 'short label kept')
+    eq(short_title('Run page status: Foo bar'), 'Run page status: Foo bar', 'three-word label kept')
+    eq(short_title('The run page is slow when loading many rows: Fix it now'), 'The run page is slow when loading many rows', 'long lead still splits')
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_concepts, test_concept_shown, test_concept_pick_links_f614, test_concept_lab_f812]))
+    sys.exit(report([test_concepts, test_concept_shown, test_concept_pick_links_f614, test_concept_lab_f812, test_short_label_b1267]))
