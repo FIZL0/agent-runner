@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: Needs you closes an outcome card, and the by-hand list drops a check, once a follow-up task is its next try or replaces it (B1278)
 - Changed: merge health note for openscrap repairs (R186)
 - Fixed: checked the no-change issue comment on a real GitHub issue (B1271) (T252)
 - Fixed: an issue closed with no code change got the task's internal agent instructions as its comment; it now gets the close reason. (B1271)
