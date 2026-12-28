@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a shared tool's check can run on the host that has it (host = over ssh); the iOS simulator no longer shows as missing (B1268)
 - Changed: release 0.153.1 (V129)
 ## 0.153.1 (2026-12-27)
 
