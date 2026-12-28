@@ -224,12 +224,23 @@ def _option_file(x: dict) -> dict | None:
 def _file_question(data: dict, uuid: str, bare: bool) -> dict | None:
     """B1076: `ask_of` of the question option-tasks file `data` holds, worded as its DECIDE item is (the options in
     a bracket, the recommended one marked; its 'page' or 'link' after), so the card frames its page as Needs you does."""
-    names = []
-    for name in data['options']:  # a dict of option -> tasks, or a plain list of option names
-        name = ' '.join(str(name.get('name', '') if isinstance(name, dict) else name).split()).replace(' / ', ', ')
-        if name:
-            names.append(name.replace('[', '(').replace(']', ')'))
-    q = re.sub(r'\s*\[[^\]]*\]\s*$', '', ' '.join(str(data['question']).split()))
+    whole = ' '.join(str(data['question']).split())
+    m = re.search(r'\s*\[([^\]]*)\]\s*$', whole)
+    # B1275: the bracket's answers first, in its order (one with no tasks is a plain reply), then stored extras
+    raw = [n for n in (m.group(1).split(' / ') if m else []) if n.strip()]
+    raw += [str(n.get('name', '') if isinstance(n, dict) else n).replace(' / ', ', ') for n in data['options']]
+    names: list[str] = []
+    key = lambda n: re.sub(r'\s*\(recommended\)', '', n, flags=re.I).strip().lower()
+    for name in raw:  # options: a dict of option -> tasks, or a plain list of option names
+        name = ' '.join(name.split()).replace('[', '(').replace(']', ')')
+        if not name:
+            continue
+        same = [i for i, n in enumerate(names) if key(n) == key(name)]
+        if not same:
+            names.append(name)
+        elif key(name) != name.lower() and key(names[same[0]]) == names[same[0]].lower():
+            names[same[0]] = name  # the stored option carries the recommended mark
+    q = whole[:m.start()] if m else whole
     link = str(data.get('page') or data.get('link') or '').strip()
     line = f'DECIDE: {q}' + (f' [{" / ".join(names)}]' if names else '') + (f' {link}' if link.startswith('http') else '')
     return ask_of(line, uuid, bare)
