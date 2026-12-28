@@ -56,3 +56,5 @@
 /* B1211: the queued messages, over the session just above the dock */
 .feedqueued{position:absolute;left:var(--s3);right:var(--s3);bottom:calc(var(--feeddock,0px) + var(--s2));display:grid;gap:var(--s2);pointer-events:none}
 .feedqueued .btn{pointer-events:auto}
+/* B1269: a queued bubble floats over the feed, so it stays opaque (no .pending fade); its words are muted instead */
+.feedqueued .u.pending{opacity:1;background:var(--bubble);color:var(--muted)}
