@@ -34,7 +34,8 @@ def merge_queue_rows(st: dict, titles: dict | None = None, now: float | None = N
         rows.append({'id': tid, 'title': titles.get(tid, '') or str(e.get('title') or ''), 'state': state,
                      'words': words, 'place': i + 1, 'minutes': mins})
     return {'rows': rows, 'gates': int(mq.get('gates') or 0),
-            'running': sum(1 for r in rows if r['state'] == 'testing')}
+            'running': sum(1 for e in entries if e.get('state') == 'testing'
+                           and not e.get('wait') and not e.get('paused'))}  # B1267: held ones do not run
 
 
 def queue_busy(st: dict) -> int:

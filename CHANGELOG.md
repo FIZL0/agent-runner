@@ -7,6 +7,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: Lab chat sidebar checked on the iOS simulator (T177 rest) (T177a)
 - Fixed: a shared tool's check can run on the host that has it (host = over ssh); the iOS simulator no longer shows as missing (B1268)
 - Fixed: the queued-message bubble in a chat is opaque, so the conversation behind it no longer shows through (B1269)
+- Fixed: titles with a short label before a colon kept whole; merge queue counts only gates really running (B1267)
 - Changed: release 0.153.1 (V129)
 ## 0.153.1 (2026-12-27)
 

@@ -185,7 +185,11 @@ def short_title(rest: str, width: int = 60) -> str:
     t = re.sub(r"(?<!\w)(['\"`])\1(?!\w)", 'empty', t)  # `''` read aloud
     t = re.sub(r"[*`\"“”‘’]|(?<!\w)'|'(?!\w)", '', t)
     t = re.sub(r'[\w./-]*\w::(?:\w+::)*(\w+)', r'\1', t)  # a Rust/pytest path a::b::c reads as its name, c
-    t = re.split(r'(?<=[.!?;:])\s+(?=[A-Z(\d])|\s+—\s+|\s+--\s+', re.sub(r' ([,.;:])', r'\1', ' '.join(t.split())), maxsplit=1)[0]
+    t = re.sub(r' ([,.;:])', r'\1', ' '.join(t.split()))
+    # B1267: a short label before a colon ("Lite: Installed ...") is not a sentence of its own
+    lead = re.match(r'(?:\S+ ){0,2}?\S+?:\s+(?=[A-Z(\d])', t)
+    lead = lead.group(0) if lead and len(t) <= width and not re.search(r'[.!?;]', lead.group(0)) else ''  # too long: the label is the title
+    t = lead + re.split(r'(?<=[.!?;:])\s+(?=[A-Z(\d])|\s+—\s+|\s+--\s+', t[len(lead):], maxsplit=1)[0]
     t = t.strip(' .,;:—-')
     if len(t) > width:
         cut = t[:width - 1].rsplit(' ', 1)[0].rstrip(' ,;:—-')

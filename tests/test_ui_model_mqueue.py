@@ -35,4 +35,11 @@ eq(MQ.queue_busy(rep), 1, 'a repair session counts as busy')
 js = (PAGE / '145-work.js').read_text()
 check('finished, no slot busy' not in js, "Work page's merge header does not say 'finished, no slot busy'")
 
+# B1267: entries held by the test run cap or paused are not gates running
+held = {'merge_queue': {'gates': 8, 'entries': [{'id': 'A', 'state': 'testing', 'since': None},
+                                                {'id': 'B', 'state': 'testing', 'since': None, 'wait': True},
+                                                {'id': 'C', 'state': 'testing', 'since': None, 'wait': True},
+                                                {'id': 'D', 'state': 'testing', 'since': None, 'paused': True}]}}
+eq(MQ.merge_queue_rows(held)['running'], 1, 'only the gate really running counts')
+
 sys.exit(report([]))
