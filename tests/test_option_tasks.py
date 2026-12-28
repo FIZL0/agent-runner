@@ -27,7 +27,7 @@ O.store(q, {'Yes': [['F', 'old']]}, 'first', root)
 O.store(q, {'Yes': [['F', 'new']], 'No': [['C', 'drop it']]}, 'second', root)
 check(O.stored(q, root)['Yes'] == [['F', 'new']] and len(list(root.glob('*.json'))) == 1, 'storing again replaces')
 check(O.drop(q, root) == 1 and O.counts(q, root) == {}, 'dropped once replaced by the answer')
-check(not list(root.iterdir()), 'nothing left behind, claim files too')
+check(not [p for p in root.iterdir() if p.name != O.ANSWERED], 'nothing left behind, claim files too')
 
 print('F613: a DECIDE about a filed concept')
 d = Path(tempfile.mkdtemp())
@@ -222,4 +222,31 @@ def plan_ask_f802():
 
 DIR_NAME = O.DIR
 plan_ask_f802()
+
+
+def answered_kept_b1274():
+    """B1274: a chat question answered with a tap stays answered once drop_option_tasks has swept its file."""
+    import time
+    from agent_runner import asks
+    print('B1274: an answered chat question stays answered after its option file is swept')
+    d = Path(tempfile.mkdtemp())
+    od = d / 'option-tasks'
+    od.mkdir()
+    (d / 'TODO.md').write_text('# TODO\n')
+
+    class C:
+        todo = str(d / 'TODO.md')
+
+        def notes(self, name, f):
+            return d / name / f
+    cq = 'Should the chat keep its button answers?'
+    O.store(cq, {'Yes': [['F', 'keep them']]}, 'chat', od)
+    check(len(O.queue(cq, 'Yes', od, lambda t: 'F1')) == 1, 'the tap queues the task')
+    check(O.queued_already(cq, od), 'answered at once')
+    check(asks.drop_option_tasks(C(), time.time() + 8 * 86400) == 1, 'swept 8 days later')
+    check(O.queued_already(cq + ' [Yes / No]', od), 'still answered after the sweep')
+    check(not O.queued_already('Another chat question?', od), 'another question is not')
+
+
+answered_kept_b1274()
 raise SystemExit(1 if FAILED else 0)
