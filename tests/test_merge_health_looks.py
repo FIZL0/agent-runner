@@ -178,4 +178,33 @@ def old_ask_every_run():
         TK.drop_old_item, TK.due, TK.AT[0] = saved
 
 
-sys.exit(report([old_ask, looks, cleared, busy_remote, old_ask_every_run]))
+def no_real_plan():
+    """B1259: under the tests, a check with no home given reaches no project outside the suite's temp root (a
+    suite once dropped R118 from the real plan this way); a fake ssh host is not reached either."""
+    import os
+    import shutil
+    from unittest import mock
+    from agent_runner import project_hosts as ph
+    from _check import SYS_TMP
+    real = Path(tempfile.mkdtemp(prefix='b1259-real-home-', dir=SYS_TMP))  # outside the suite temp root
+    try:
+        proj = real / 'repos' / 'agent-runner'
+        (proj / 'plan').mkdir(parents=True)
+        todo = '- [ ] **R9** Merge health [mh:a (h):stall]: x\n'
+        (proj / 'plan' / 'TODO.md').write_text(todo)
+        (proj / 'run').write_text('#!/bin/sh\necho "$@" >> "$PWD/ran"\n')
+        os.chmod(proj / 'run', 0o755)
+        calls = []
+        hosts = {'agent-runner': {'ssh': 'h', 'path': '/srv/agent-runner'}}
+        with mock.patch.dict(os.environ, {'HOME': str(real)}), mock.patch.object(ph, 'load', return_value=hosts):
+            LK.drop_cleared([], {'a (h)': ''}, lambda s: None, run=lambda h, c: calls.append(c) or todo,
+                            busy=lambda t, tid: False)
+            LK.queue_looks([{'key': 'k', 'look': ['R', 'x']}], ['k'], lambda s: None,
+                           run=lambda h, c: calls.append(c) or '')
+        check('no real plan: the project outside the temp root ran no plan command', not (proj / 'ran').exists())
+        eq('no real plan: no ssh host was reached', calls, [])
+    finally:
+        shutil.rmtree(real, ignore_errors=True)
+
+
+sys.exit(report([old_ask, looks, cleared, busy_remote, old_ask_every_run, no_real_plan]))

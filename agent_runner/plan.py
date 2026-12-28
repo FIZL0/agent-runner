@@ -2457,8 +2457,24 @@ def next_task(todo=None) -> str | None:
 def fields(line: str) -> dict[str, list[str]]:
     """A task line's keyed fields (`| files: a, b | after: X`), comma lists, read off its first line only (a
     brief appends the long form, whose prose is no field)."""
-    return {k: [x for v in re.split(r',\s*', val) if (x := v.strip().strip('`'))]
+    return {k: [x for v in re.split(r',\s*', _after_val(val) if k == 'after' else val)
+                if (x := _after_id(v) if k == 'after' else v.strip().strip('`'))]
             for k, val in FIELD.findall(_unblocked(line.split('\n')[0]))}
+
+
+_AFTER_ID = re.compile(r'[A-Z]+\d+[a-z]*\b')
+
+
+def _after_val(val: str) -> str:
+    """B1257: an `after:` value without the text in brackets behind an id ('B1a (still broken after T5: …)')."""
+    return re.sub(r'\s*\([^)]*(\)|$)', '', val)
+
+
+def _after_id(v: str) -> str:
+    """B1257: one `after:` item as a bare id ('T2 later' -> 'T2'); `all`, `all above` and odd values as they are."""
+    v = v.strip().strip('`')
+    m = _AFTER_ID.match(v)
+    return m.group(0) if m else v
 
 
 FIELD_START = re.compile(r' \| (?:' + '|'.join(KEYS) + r'): ')

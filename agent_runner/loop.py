@@ -377,6 +377,8 @@ def low_disk(free_slots) -> bool:
                 MERGE.release()
         if (d := SLOTS_DIR / 'merge2').is_dir() and not AHEAD_BUSY.locked() and not AHEADS:
             trim(d, 'merge-ahead worktree', why)
+        from agent_runner import gate_pool  # B1245: the idle merge-queue gate worktrees too
+        gate_pool.clean_gates(SLOTS_DIR / 'gates', why, trim)
         with FIX_DIRS_LOCK:
             idle = [d for d in SLOTS_DIR.glob('fix*') if re.fullmatch(r'fix\d+', d.name) and int(d.name[3:]) not in FIX_DIRS]
             FIX_DIRS.update(int(d.name[3:]) for d in idle)  # held while cleaned, so no fix starts in one
@@ -873,7 +875,8 @@ def run(argv: list[str], prog: str) -> int:
     SLOTS = slots
     if keep := settings_live.restore(kept_keys()):  # restarted on an upgrade: the slot count, pause, power and stop typed before it hold
         SLOTS = slots = keep['slots']
-        POWER, PAUSED[0], FORCED[0] = keep['power'], keep['paused'], keep.get('forced', False)
+        POWER, PAUSED[0] = keep['power'], keep['paused']
+    FORCED[0] = cap_hold.start_forced(a.force, keep)  # B1256: --force is plain force, shown and undone by force --off
     share(POWER=POWER, SLOTS=SLOTS)
     idle, stall, pause = a.idle or r['idle'], a.stall or r['stall'], a.pause or r['pause']
     model = a.model or r['model']
@@ -996,7 +999,7 @@ class Run:
         reserve_branch_ids()
         log(f'run: {slots} slots in {MUX.name}, merging into {branch}' +
             (''.join(f', {what} usage {p}%' for what, p in (('session', usage_pct('five_hour')), ('weekly', weekly()))
-                     if p is not None) if not a.force and claude_use.account(C) and cap_hold.limits_on(C.run) else ''),
+                     if p is not None) if not FORCED[0] and claude_use.account(C) and cap_hold.limits_on(C.run) else ''),
             EV_RUN_UP, slots=slots)
         if nogate := no_gate_line():
             log(nogate)
@@ -1063,6 +1066,9 @@ class Run:
                 pause_hold.share(False)
                 log('run alone over: its session ended; everything carries on')
                 return None
+            from agent_runner import containers
+            if containers.pause_run():  # B1248a: the run's containers are held too
+                log('paused: the run\'s containers are paused')
             if pause_hold.freeze(self.procs):
                 log('paused: everything held; the agents are stopped where they are (p again: go on)')
             if said := pause_hold.stale(time.time()):  # F715: a pause left on for long is said once
@@ -1071,6 +1077,8 @@ class Run:
             return None
         if pause_hold.thaw(self.procs):
             log('go on: the agents carry on where they were')
+        from agent_runner import containers
+        containers.resume()  # B1248a: only the containers the pause paused
         if not forced():
             self.top()
         if forced():  # B827: with no session left too: merges are ended as well
@@ -1156,6 +1164,8 @@ class Run:
             end_orphans()
             if backend().report_exit and (said := last_words(sid)):
                 log(f'slot {n}: {task[0]} {r["backend"]}: {said[:500]}')
+            from agent_runner import containers
+            containers.stop_run(n)  # B1248a: the slot's containers end with it
             exit_hook.start(n)  # B801: the slot is held until it has ended
             end = take_end(n, C)  # F102: the agent's `run finish` or `run ask`
             if end.get('how') == 'finish':
@@ -1295,13 +1305,16 @@ class Run:
     def fill(self, n: int) -> None:
         """Start the next task in the free slot, unless one of the holds below stops it."""
         procs, running, slots, r = self.procs, self.running, self.slots, self.r
+        from agent_runner import machine_budget as MB  # F859: the machine's io and memory pressure, over all runs
+        live = len(procs) + sum(t.is_alive() for t in self.merging)
+        MB.note(str(C.root), live)  # before any hold below, so other runs see this run's count fresh
         if stopping():  # said once, with how many are left, by stop_note at the top of the tick
             return
         if PAUSED[0] or agent_held():  # B764c: never another agent instead
             return
         self.tried.difference_update(retry_held())  # F106e: held back for a login, not blocked yet: again
         own = claude_use.own_waiting(self)  # B791: these alone are held
-        w, held = capped(self.a.force or FORCED[0], bool(own)), frozenset()
+        w, held = capped(FORCED[0], bool(own)), frozenset()
         skip = set()  # F468: while the caps hold, every task but those `force ID` lets through
         if w is None:
             self.cap_said = self.cap_fell = False
@@ -1323,6 +1336,8 @@ class Run:
             return
         if low_disk([m for m in range(1, slots + 1) if m not in procs and m not in self.waiting
                      and m not in self.foreign]) or shared_tools.low_memory():
+            return
+        if MB.hold(str(C.root), live, float(C.run.get('pressure_limit', MB.DEFAULT_LIMIT) or 0), say=log):
             return
         if r['before_start'] and before_start_fails():
             if 'before_start' not in self.stall_said:

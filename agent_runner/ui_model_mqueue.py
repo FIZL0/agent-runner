@@ -19,12 +19,16 @@ def merge_queue_rows(st: dict, titles: dict | None = None, now: float | None = N
         mins = int(max(0, now - float(e['since'])) // 60) if e.get('since') else None
         if state == 'testing' and e.get('paused'):
             words = 'Gate paused for limits'  # B1173: stopped until the usage limits reset
+        elif state == 'testing' and e.get('wait'):
+            words = 'Waits for a free test run'  # F852: the cap on test runs at once holds it
         elif state == 'testing':
             words = 'Gate running' + (f' {mins} min' if mins is not None else '')
         elif state == 'passed':
             words = 'Passed, landing' if i == 0 else 'Passed, waits for the one ahead'
         elif state == 'repair':  # B1224: repair sessions run one at a time; the rest wait for one
             words = 'Being repaired' if e.get('repairing') else 'Waits for a repair'
+        elif e.get('waits'):  # B1257: held by its after: tasks, not yet on main
+            words = 'Waits for ' + ', '.join(str(w) for w in e['waits'])
         else:
             words = 'Waiting for a gate'
         rows.append({'id': tid, 'title': titles.get(tid, '') or str(e.get('title') or ''), 'state': state,

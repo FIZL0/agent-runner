@@ -28,6 +28,10 @@ tmp = Path(tempfile.mkdtemp(prefix='b999c-'))
 main = tmp / 'main'
 main.mkdir()
 git('init', '-q', cwd=main)
+# T248: the test forces the file's mtime back with utime, but ctime cannot be set; under load the rewrite lands in
+# a later second than the index's ctime and git calls it modified. Ignore ctime, so only the forced stat counts.
+git('config', 'core.trustctime', 'false', cwd=main)
+git('config', 'core.checkStat', 'minimal', cwd=main)
 (main / 'plan').mkdir()
 todo = main / 'plan' / 'TODO.md'
 todo.write_text('- [ ] **B934** a task\n- [ ] **V5** rel\n')

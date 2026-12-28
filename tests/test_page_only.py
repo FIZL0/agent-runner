@@ -39,9 +39,18 @@ while True:
 
 
 def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(('0.0.0.0', 0))
-        return s.getsockname()[1]
+    """A free port below the kernel's ephemeral range (T226): a port 0 picks is one any other process's outgoing
+    connection or `bind(0)` may take before the page binds it, and this suite binds it again and again."""
+    import random
+    for _ in range(200):
+        p = random.randrange(20000, 32000)
+        with socket.socket() as s:
+            try:
+                s.bind(('0.0.0.0', p))
+            except OSError:
+                continue
+            return p
+    raise RuntimeError('no free port in 20000-32000')
 
 
 def until(f, limit: float = 30.0):

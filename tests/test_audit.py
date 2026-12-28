@@ -163,7 +163,8 @@ def test_busy(tmp: Path):
     names = ('retry_reopened', 'upgrade_tick', 'watch_ci', 'watch_issues', 'auto_release', 'sweep_unmerged', 'keep_claims', 'block_asks')
     with mock.patch.multiple(loop_after, **{n: lambda *a, **k: None for n in names}), \
             mock.patch('agent_runner.control_held.controls_tick', lambda b: None), \
-            mock.patch('agent_runner.page_copy.page_copy_tick', lambda: None), mock.patch.object(loop, 'take_keys', lambda: None):
+            mock.patch('agent_runner.page_copy.page_copy_tick', lambda: None), mock.patch.object(loop, 'take_keys', lambda: None), \
+            mock.patch('agent_runner.until_watch.tick', lambda *a, **k: None):  # B1250: its thread holds MERGE a while
         loop_after.after(run(closed=set(), free_at={}, slots=1, idle_said=False))
         check('(audit)' not in (repo / 'plan/TODO.md').read_text(), 'busy: none')
         loop_after.after(run(closed=set(), free_at={}, slots=1))

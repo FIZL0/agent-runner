@@ -20,7 +20,9 @@ FAILED: list[str] = []
 
 # git that ignores the user's config (signing, hooks, a default branch name) and needs no identity
 _gitconfig = tempfile.NamedTemporaryFile('w', prefix='agent-runner-test-gitconfig', delete=False)
-_gitconfig.write('[user]\n\tname = test\n\temail = test@example.invalid\n[init]\n\tdefaultBranch = main\n')
+# B1259: the name says which suite made a commit, so B874 blames only that suite, not every one running then
+SUITE_NAME = Path(sys.argv[0]).stem or 'test'
+_gitconfig.write(f'[user]\n\tname = test {SUITE_NAME}\n\temail = test@example.invalid\n[init]\n\tdefaultBranch = main\n')
 _gitconfig.close()
 os.environ.update(GIT_CONFIG_GLOBAL=_gitconfig.name, GIT_CONFIG_NOSYSTEM='1')
 # B874: a gate started from a git hook or a merge carries the real checkout's GIT_DIR: a temp repo's git would write there
@@ -30,9 +32,12 @@ for _k in ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_
 
 def _test_commits() -> set[str]:
     """B874: the commits a test's git identity made in this checkout's repository (all its branches)."""
-    r = subprocess.run(['git', 'log', '--all', '--author=test@example.invalid', '--format=%H', '-n', '200'],
+    r = subprocess.run(['git', 'log', '--all', '--author=test@example.invalid', '--format=%H %an', '-n', '200'],
                        cwd=str(ROOT), capture_output=True, text=True)
-    return set(r.stdout.split()) if not r.returncode else set()
+    if r.returncode:
+        return set()
+    # B1259: only this suite's own (a commit named for another suite is that suite's failure, not ours)
+    return {ln.split(' ', 1)[0] for ln in r.stdout.splitlines() if ln.partition(' ')[2] in ('test', f'test {SUITE_NAME}')}
 
 
 _TEST_COMMITS = _test_commits()
@@ -42,6 +47,7 @@ os.environ.pop('AGENT_RUNNER_REPO', None)
 os.environ.pop('AGENT_RUNNER_SLOT', None)
 os.environ.pop('AGENT_RUNNER', None)
 os.environ.pop('AGENT_RUNNER_WORKTREE', None)  # B103: else `done` in a test project refuses it as another project
+os.environ['AGENT_RUNNER_NO_PLAN_TARGETS'] = '1'  # B1259: merge health edits no real project's plan
 os.environ['AGENT_RUNNER_NO_NOTIFY'] = '1'  # an alarm in a test rings no desktop notification
 os.environ['AGENT_RUNNER_NO_WEB'] = '1'  # a run under test serves no run page (it would take the real port 8770)
 os.environ['AGENT_RUNNER_NO_SERVE'] = '1'  # F96: one that does makes no rule in this machine's Tailscale
@@ -57,6 +63,7 @@ _mem = TMP_ROOT / 'meminfo'  # B184: no suite waits for the real machine's memor
 _mem.mkdir()
 (_mem / 'meminfo').write_text('MemTotal: 33554432 kB\nMemAvailable: 16777216 kB\n')
 os.environ['AGENT_RUNNER_MEMINFO_DIR'] = str(_mem)
+os.environ['AGENT_RUNNER_PRESSURE_DIR'] = str(_mem)  # B1253: nor for its disk or memory pressure (no io file here: none)
 if not shutil.which('claude'):  # B764c: a machine without Claude Code (CI): the default [run] agent must be there
     _bin = TMP_ROOT / 'claude-bin'
     _bin.mkdir()
@@ -115,6 +122,8 @@ _REAL_BEFORE = {f: _projects(f) for f in REAL_CLAUDE_JSON}
 os.environ['CLAUDE_CONFIG_DIR'] = tempfile.mkdtemp(prefix='agent-runner-test-claude-')  # never the real ~/.claude
 # T15: nor the person's ~/.config/agent-runner (voice.md goes into every control brief and changes its length)
 os.environ['XDG_CONFIG_HOME'] = tempfile.mkdtemp(prefix='agent-runner-test-config-')
+# B1252: machine-budget notes (and other caches) go to a temp folder, never the real ~/.cache
+os.environ['XDG_CACHE_HOME'] = tempfile.mkdtemp(prefix='agent-runner-test-cache-')
 # worktrees and plan clones go under a temp folder, never the real ~/runs
 os.environ['AGENT_RUNNER_HOME'] = str(Path(tempfile.mkdtemp(prefix='agent-runner-test-runs-')) / '{repo}')
 

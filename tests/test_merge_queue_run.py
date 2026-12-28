@@ -148,8 +148,9 @@ def t_run_repair_requeues():
     from agent_runner import merge as M
 
     def fake_repair(tid, branch, cwd, riders=(), base=''):
-        git(cwd, 'rm', '-q', 'BROKEN')
-        git(cwd, 'commit', '-q', '-m', f'{tid}: repair')
+        # T233: under load A1 can queue behind A2 and fail on A2's stack; its repair then has no BROKEN to remove
+        git(cwd, 'rm', '-q', '--ignore-unmatch', 'BROKEN')
+        git(cwd, 'commit', '-q', '--allow-empty', '-m', f'{tid}: repair')
         return None
 
     real, M.repair_merge = M.repair_merge, fake_repair
@@ -165,7 +166,10 @@ def t_run_repair_requeues():
     check('BROKEN' not in files, 'what landed of A2 is its repair')
     check('A2: repaired; back in the queue, at the back' in said, 'the repaired one went back in the queue', said[-600:])
     landed = [l.split(': ')[0].split()[-1] for l in said.splitlines() if l.endswith('landed on main')]
-    eq(landed[-1:], ['A2'], 'and landed last')
+    repaired = {t for t in ('A1', 'A2') if f'{t}: repaired; back in the queue' in said}  # T233: A1 too, under load
+    check(bool(landed) and landed[-1] in repaired and 'A2' in landed and 'A3' in landed
+          and landed.index('A3') < landed.index('A2'), 'and landed last',
+          landed)
 
 
 def t_repair_says_mains_own_holds():
@@ -177,11 +181,13 @@ def t_repair_says_mains_own_holds():
 
     def fake_repair(tid, branch, cwd, riders=(), base=''):
         calls.append(tid)
-        if calls.count(tid) == 1:
+        # B1264: under load M1 or M3 can gate on a stack holding M2 and fail on its BROKEN; only M2's first repair
+        # says the failure is main's own, every other repair removes BROKEN if it is there (as in T233)
+        if tid == 'M2' and calls.count(tid) == 1:
             M.C.notes('fixer.log').write_text('=== repair\nit fails on main too.\nMAIN: check.py\n', encoding='utf-8')
             return f'the repair session committed nothing; its reason is in {M.C.notes("fixer.log")}'
-        git(cwd, 'rm', '-q', 'BROKEN')
-        git(cwd, 'commit', '-q', '-m', f'{tid}: repair')
+        git(cwd, 'rm', '-q', '--ignore-unmatch', 'BROKEN')
+        git(cwd, 'commit', '-q', '--allow-empty', '-m', f'{tid}: repair')
         return None
 
     held = []
@@ -337,6 +343,37 @@ def t_stack_conflict_requeues():
     eq(q.done, [('requeue', 'Q3')], 'Q3 went back in the queue')
 
 
+def t_stack_conflict_again_holds():
+    """B1261: the same commit conflicting with the stack a second time is not requeued (that looped ~100 times a
+    minute): it waits out of the queue until the entries now in it have left, then goes back in."""
+    from agent_runner import merge as M, state as RR
+    top = Path(tempfile.mkdtemp())
+    d = top / 'stackagain'
+    d.mkdir()
+    git(d, 'init', '-q', '-b', 'main')
+    (d / 'runner.toml').write_text(f'[run]\ntest = "true"\nremote = false\nhome = "{(top / "home").as_posix()}"\n')
+    (d / '.gitignore').write_text('.runner/\n')
+    git(d, 'add', '-A')
+    git(d, 'commit', '-q', '-m', 'start')
+    task(d, 'Q3', {'own.txt': 'task\n'})
+    RR.init(d)
+    q = R.QueueRun(d, 'main', lambda *a: 'true', size=1, root=top / 'gates', can_start=lambda: True, log=lambda s: None)
+    q.queue.add('Q1')
+    back = []
+    q.requeue = back.append
+    for _ in range(3):
+        q.why['Q3'] = 'its gate failed'
+        q.out['Q3'] = 'the gate could not run: task/Q3 conflicts with the stack (CONFLICT)'
+        R._repair_in(q, 'Q3', 'main')
+    eq(back, ['Q3'], 'requeued once, then held while the same commit clashes with the same stack')
+    eq(q.stack_held, {'Q3': {'Q1'}}, 'Q3 waits for Q1 to leave the queue')
+    q._free_stack_held()
+    eq(back, ['Q3'], 'still held while Q1 is in the queue')
+    q.queue.entries.clear()
+    q._free_stack_held()
+    eq((back, q.stack_held), (['Q3', 'Q3'], {}), 'back in the queue once Q1 left it')
+
+
 def t_gates_run_through_limits():
     """B1185: a suspended slot (usage limits) does not stop the gates: a passing entry lands; a failing one
     waits for its repair session until the limits reset."""
@@ -377,6 +414,82 @@ def t_gates_run_through_limits():
     eq(q.landed, ['L1', 'L2'], 'the repaired one lands after the reset')
 
 
-sys.exit(report([t_five_in_order, t_failing_middle_repaired, t_red_main_and_release, t_restart_and_flag,
+def t_test_runs_cap():
+    """F852: test runs at once from the cores and load; a setting wins; a queue of 6 with a cap of 2 runs 2."""
+    import time
+    eq(R.test_runs_cap(32, 0.0, 0), 8, 'a quarter of 32 idle cores')
+    eq(R.test_runs_cap(32, 24.0, 0), 2, 'a high load leaves room for fewer')
+    eq(R.test_runs_cap(32, 40.0, 0), 1, 'an overloaded machine still runs one')
+    eq(R.test_runs_cap(2, 0.0, 0), 1, 'at least one on a small machine')
+    eq(R.test_runs_cap(32, 40.0, 5), 5, 'the setting sets it by hand')
+    top, d = repo()
+    ids = [f'C{i}' for i in range(6)]
+    for t in ids:
+        task(d, t, {f'{t}.py': 'ok\n'})
+    q = R.QueueRun(d, 'main', gate(top, peak=2), size=6, root=top / 'gates', can_start=lambda: True,
+                   log=lambda s: None, test_runs=lambda: 2)
+    for t in ids:
+        q.add(t)
+    seen = False
+    end = time.time() + 300
+    while time.time() < end and len(q.landed) < 6:
+        q.tick()
+        seen = seen or any(e.get('wait') for e in q.state()['entries'])
+        time.sleep(0.05)
+    eq(sorted(q.landed), ids, 'all six land')
+    eq(max(int(x) for x in (top / 'peak').read_text().split()), 2, 'never more than 2 test runs at once')
+    check(seen, 'a held entry says it waits for a free test run')
+    from agent_runner import ui_model_mqueue as U
+    rows = U.merge_queue_rows({'merge_queue': {'entries': [{'id': 'X', 'state': 'testing', 'wait': True}]}})
+    eq(rows['rows'][0]['words'], 'Waits for a free test run', 'the row says so')
+
+
+def t_after_note_does_not_hold():
+    """B1260: sunbird's B111 sat 'in the merge queue' for hours (through 3 restarts, the weekly cap's STOPPED
+    beside it): its plan line's `after:` had a note in brackets behind the id, read as one long id that is never
+    on main, so the queue held the entry for ever. Its dependency on main, the entry gates and lands."""
+    from agent_runner import plan as P
+    top, d = repo()
+    git(d, 'commit', '-q', '--allow-empty', '-m', 'H1a: the dependency, on main')
+    task(d, 'H1', {'H1.txt': 'ok\n'})
+    line = ('- [ ] **H1** next try | files: a.rs | after: H1a (still broken after T57: first say why T57\'s check '
+            '("held-k rate of 3 moves in 4 repeats in a long channel: Ctrl+K Return opened a 6-message channel '
+            'in both runs and the check picks no other (filed T56)") missed it) — your answer: Yes')
+    old = R.after_ids
+    R.after_ids = lambda tid: tuple(P.fields(line).get('after', []))
+    try:
+        q = R.QueueRun(d, 'main', gate(top), size=1, root=top / 'gates', can_start=lambda: True, log=lambda s: None)
+        q._on_main = lambda t: t in git(d, 'log', '--format=%s', 'main')
+        q.queue.on_main = q._on_main
+        q.add('H1')
+        check(q.run_until_empty(120), 'the entry left the queue', q.state())
+        eq(q.landed, ['H1'], 'it landed')
+    finally:
+        R.after_ids = old
+
+
+def t_after_with_no_commits_does_not_hold():
+    """B1263: agent-lab T39 (after: T27) and agent-runner T169 (after: B1135) were queued, later tasks queued and
+    landed past them, and they never merged or logged again: their dependency was ticked with no commits of its
+    own on main and no task branch left, so nothing could ever bring it and the queue held the entry for ever.
+    A dependency with no branch and no place in the queue is not waited on: the entry lands, and the log says why."""
+    top, d = repo()
+    task(d, 'H2', {'H2.txt': 'ok\n'})
+    task(d, 'H3', {'H3.txt': 'ok\n'})
+    old = R.after_ids
+    R.after_ids = lambda tid: ('H2a',) if tid == 'H2' else ()
+    said = []
+    try:
+        q = R.QueueRun(d, 'main', gate(top), size=1, root=top / 'gates', can_start=lambda: True, log=said.append)
+        q.add('H2')
+        q.add('H3')
+        check(q.run_until_empty(120), 'the queue emptied', q.state())
+        eq(sorted(q.landed), ['H2', 'H3'], 'both landed, the one queued first too')
+        check(any('H2a' in s and 'no task branch' in s for s in said), 'the log says why it did not wait', said)
+    finally:
+        R.after_ids = old
+
+
+sys.exit(report([t_after_with_no_commits_does_not_hold, t_after_note_does_not_hold, t_five_in_order, t_failing_middle_repaired, t_red_main_and_release, t_restart_and_flag,
                  t_run_drives_queue, t_run_repair_requeues, t_repair_says_mains_own_holds,
-                 t_conflict_goes_to_fix_session, t_failed_fix_redoes_fresh, t_stack_conflict_requeues, t_gates_run_through_limits]))
+                 t_conflict_goes_to_fix_session, t_failed_fix_redoes_fresh, t_stack_conflict_requeues, t_stack_conflict_again_holds, t_gates_run_through_limits, t_test_runs_cap]))

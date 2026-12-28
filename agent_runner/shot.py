@@ -25,6 +25,7 @@ import urllib.request
 BROWSERS = ('chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable', 'chrome')
 SETTLE = 2.5     # seconds of real time after load, for the page's first reads and fades
 LOAD_WAIT = 20   # seconds at most for the page to load
+SHOW_WAIT = 20   # seconds at most for a --click or --wait element to appear (apart from the load, T225)
 # Evaluated in the page: "<scroll width>|<window width>|<elements past the right edge>".
 OVERFLOW_JS = """(function () {
   var w = innerWidth, d = document.documentElement, out = [];
@@ -210,7 +211,7 @@ def capture(url: str, out: str | None, width: int, height: int, dark: bool = Fal
                 tab.eval(f'document.querySelector({json.dumps(sel)}).click()')
                 time.sleep(0.3)
             if wait and not wait_for(tab, wait, 'shown'):
-                raise OSError(f'{wait} did not show in {LOAD_WAIT} s')
+                raise OSError(f'{wait} did not show in {SHOW_WAIT} s')
             if clicks or wait:
                 time.sleep(0.5)  # for its opening fade
             got = parse(str(tab.eval(OVERFLOW_JS) or ''))
@@ -230,7 +231,7 @@ def wait_for(tab: Tab, sel: str, how: str, limit: float | None = None) -> bool:
     """F467b: whether an element matching `sel` is on the page ('present') or also takes room ('shown') in time."""
     q = f'document.querySelector({json.dumps(sel)})'
     expr = f'!!{q}' if how == 'present' else f'(function(e){{return !!e && e.getClientRects().length > 0}})({q})'
-    end = time.monotonic() + (LOAD_WAIT if limit is None else limit)
+    end = time.monotonic() + (SHOW_WAIT if limit is None else limit)
     while time.monotonic() < end:
         try:
             if tab.eval(expr):

@@ -1,0 +1,1087 @@
+<!doctype html><html><head><meta name=viewport content="width=device-width"><style>/* Style rules: docs/STYLE.md. Read it before you change how this page looks, moves or speaks, and follow it;
+   tests/test_web.py (test_style_f83) checks the parts a machine can. */
+/* F79: the run app, a calm chat app over F74's model (the snapshot, the feeds, the actions). Warm off-white
+   (dark: warm grey), serif for headings and replies, a rust accent, thin line icons, one big rounded message
+   box. It switches layout by its own width (container query): a sidebar on a desktop, a drawer on a phone. */
+:root{
+  --page:var(--bg); --bg:#faf9f5; --side:#f5f4ee; --surface:#ffffff; --bubble:#f0eee6; --fg:#141413; --muted:#73726c; --faint:#a3a199;
+  --line:#e8e6dc; --line2:#dcd9cd; --accent:#c96442; --accent2:#b5573a; --onaccent:#ffffff; --ok:#4f7a43;
+  --warn:#a8711a; --bad:#b0412e; --onbad:#ffffff; --scrim:rgba(0,0,0,.25); --shadow:rgba(0,0,0,.15); --lift:rgba(0,0,0,.04); --feed:#1f1e1d;
+  --kred:#b0412e; --kblue:#2f66b5; --kpurple:#7b3fa8; --kteal:#0b7285; --kgreen:#3f7a3a; --kgold:#8a6100; --kindigo:#5b5f9e; --kgray:#6b6a64;
+  --sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif; --serif:"Source Serif 4",Georgia,"Times New Roman",serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --fs-xs:11px; --fs-s:12px; --fs-m:13px; --fs-n:14px; --fs-b:15px; --fs-l:17px; --fs-xl:30px;
+  --r-xs:4px; --r-s:8px; --r-m:10px; --r-l:16px; --r-xl:20px; --r-full:99px;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --tap:44px;
+  --dur-fast:150ms; --dur:200ms; --dur-slow:250ms; --dur-bars:400ms; --ease:cubic-bezier(.2,.8,.2,1); --pulse:1.6s;
+  --dur-spring:450ms; --spring:cubic-bezier(.3,1.35,.5,1); --spring-soft:cubic-bezier(.2,.9,.25,1);
+}
+@supports (transition-timing-function:linear(0,1)){:root{  /* damping .7 (overshoots 4%) and 1 */
+  --spring:linear(0,.069,.226,.412,.591,.744,.862,.946,1,1.03,1.044,1.046,1.041,1.033,1.025,1.017,1.01,1.005,1.002,.999,.998,.998,.998,.998,1);
+  --spring-soft:linear(0,.057,.179,.319,.453,.571,.669,.748,.811,.859,.895,.923,.944,.959,.97,.979,.985,.989,.992,.994,.996,.997,.998,.999,1)}}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#262624; --side:#1f1e1d; --surface:#30302e; --bubble:#3a3936; --fg:#f3f1ea; --muted:#a3a199; --faint:#7d7b74;
+  --line:#3b3a37; --line2:#4a4945; --accent:#d97757; --accent2:#e08868; --onaccent:#ffffff; --ok:#8fb07c;
+  --warn:#d9a54a; --bad:#e07a66; --onbad:#262624; --kred:#ee8a76; --kblue:#82b1f2; --kpurple:#cd9df0; --kteal:#5fcadb; --kgreen:#93c785; --kgold:#e0b04f; --kindigo:#aeb2f0; --kgray:#aeaca4;
+  --scrim:rgba(0,0,0,.45); --shadow:rgba(0,0,0,.4); --lift:rgba(0,0,0,.12); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#262624; --side:#1f1e1d; --surface:#30302e; --bubble:#3a3936; --fg:#f3f1ea; --muted:#a3a199; --faint:#7d7b74;
+  --line:#3b3a37; --line2:#4a4945; --accent:#d97757; --accent2:#e08868; --onaccent:#ffffff; --ok:#8fb07c;
+  --warn:#d9a54a; --bad:#e07a66; --onbad:#262624; --kred:#ee8a76; --kblue:#82b1f2; --kpurple:#cd9df0; --kteal:#5fcadb; --kgreen:#93c785; --kgold:#e0b04f; --kindigo:#aeb2f0; --kgray:#aeaca4;
+  --scrim:rgba(0,0,0,.45); --shadow:rgba(0,0,0,.4); --lift:rgba(0,0,0,.12); color-scheme:dark}
+*{box-sizing:border-box;scrollbar-width:none} *::-webkit-scrollbar{display:none}
+[hidden]{display:none!important}
+/* B160: --page is what shows outside .app (behind Safari's bar, round the keyboard): the colour of the view, a chat's too */
+:root.term{--page:var(--t-bg)} :root.lightfeed{--feed:#ffffff} :root.pagefeed{--feed:var(--bg)}  /* session_frame.THEMES' grounds; a themed session's is the page's */
+html,body{height:100%;overscroll-behavior:none;overflow:hidden;background:var(--page)}
+body{position:fixed;inset:0;margin:0;color:var(--fg);font:15px/1.5 var(--sans)}
+svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+button{font:inherit;color:inherit}
+button:focus-visible,[tabindex]:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+a{color:var(--accent)}
+
+.edge{position:fixed;left:0;right:0;height:8px;background:var(--page);z-index:3;pointer-events:none} .edge-top{top:0} .edge-bottom{bottom:0}
+.app{--sab:env(safe-area-inset-bottom,0px);position:relative;container-type:inline-size;height:100vh;height:100dvh;display:flex;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+/* B160: the keyboard is open: kbFit() sets .app's top and height from visualViewport, and nothing pans the page */
+.app.kb{position:fixed;left:0;right:0;container-type:size;padding-bottom:0}
+.app.kb .dock{padding-bottom:8px} .app.kb .sheet{padding-bottom:12px;box-shadow:0 100px 0 var(--surface)} .app.kb .slash{max-height:min(320px,50cqh)}
+.app.kb .top,.app.kb .dock,.app.kb .scrim{touch-action:pinch-zoom}
+.shell{flex:1;min-height:0;min-width:0;position:relative;display:grid;grid-template-columns:minmax(0,1fr)}
+/* F401: the spinner of a pull to refresh, over the top of the view the finger is in; pullStart() places it */
+.pull{position:fixed;z-index:7;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:var(--surface);box-shadow:0 2px 10px var(--shadow);color:var(--muted);transform:translate(-50%,0);opacity:0;pointer-events:none}
+.pull i{width:18px;height:18px;border-radius:50%;border:2px solid var(--line2);border-top-color:currentColor}
+.pull.ready{color:var(--accent)} .pull.ready i{border-color:currentColor;border-top-color:transparent} .pull.go i{border-color:var(--line2);border-top-color:currentColor;animation:pullspin calc(var(--pulse)/2) linear infinite}  /* B1013: one clear arc goes round, from where the pull left it */
+.pull span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@keyframes pullspin{from{transform:rotate(var(--at,0deg))}to{transform:rotate(calc(var(--at,0deg) + 360deg))}}
+/* F806: a parked merge's attempts, a line each; full paths folded */
+.tries{margin:6px 0;padding-left:20px}
+.tries li{overflow-wrap:anywhere}
+.trypaths summary{color:var(--muted);cursor:pointer;font-size:var(--fs-m)}
+.trypaths code{display:block;overflow-wrap:anywhere;font-size:var(--fs-s)}
+/* F806: 'Also waits on this' reads as body text, cut to 2 lines until opened */
+.waitson .waitmore{color:var(--fg)}
+.waitson .waitmore summary{list-style:none;cursor:pointer;color:var(--fg)}
+.waitson .waitmore summary::-webkit-details-marker{display:none}
+.waitson .clamp2{display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.waitson .waitmore[open] .clamp2{display:block;-webkit-line-clamp:unset;line-clamp:unset}
+.waitson .more{color:var(--muted);font-size:var(--fs-m)}
+.waitson .waitmore[open] .more{display:none}
+/* F831: 'Filtered by the review' fold under Needs you */
+.needfiltered{margin:6px 0}
+.needfiltered summary{color:var(--muted);cursor:pointer;font-size:var(--fs-m)}
+.needfiltered ul{margin:6px 0;padding-left:20px}
+.needfiltered li{overflow-wrap:anywhere;margin:4px 0}
+/* the sidebar: a drawer on a phone */
+.side{position:absolute;inset:0 auto 0 0;width:280px;max-width:85%;background:var(--side);border-right:1px solid var(--line);z-index:6;
+  transform:translateX(-102%);transition:transform var(--dur-spring) var(--spring-soft),visibility var(--dur-spring);display:flex;flex-direction:column;overflow:hidden auto;touch-action:pan-y pinch-zoom}
+/* F150: the sidebar's two levels: a project's own, and All projects, which slides in over it from the left and back out.
+   .sghost: the level that was there, for the length of the slide */
+.sidein{position:relative;flex:1 0 auto;display:flex;flex-direction:column;background:var(--side);padding:12px 10px;padding-left:max(10px,env(safe-area-inset-left,0px))}
+.sghost{position:absolute;left:0;right:0;min-height:100%;pointer-events:none}
+.side.up #sidein,.sghost.out{z-index:1}
+.side.up #sidein{animation:listin var(--dur-slow) var(--ease)} .sghost.out{animation:listout var(--dur-slow) var(--ease) forwards}
+.side.open{transform:none;box-shadow:8px 0 30px var(--shadow)}
+.side:not(.open):not(.drag){visibility:hidden}
+.scrim{position:absolute;inset:0;background:var(--scrim);z-index:5;opacity:0;visibility:hidden;touch-action:pan-y pinch-zoom;transition:opacity var(--dur-slow) var(--ease),visibility var(--dur-slow)}
+.scrim.on{opacity:1;visibility:visible}
+.side.drag,.sheet.drag,.scrim.drag{transition:none} .sheet.drag,.scrim.drag{visibility:visible}  /* also while it settles (springRun) */
+.brand{display:flex;align-items:center;gap:10px;padding:6px 8px 14px;color:inherit;text-decoration:none}
+.logo{width:28px;height:28px;border-radius:var(--r-s);background:var(--accent);color:var(--onaccent);display:grid;place-items:center;font:600 13px var(--serif);flex:none}
+.brand b{font:500 17px var(--serif)}
+.nav{display:grid;gap:1px;margin-top:6px}
+.ni{display:flex;align-items:center;gap:10px;border:0;background:none;border-radius:var(--r-m);padding:8px 10px;cursor:pointer;text-align:left;color:var(--fg)}
+.ni:hover{background:var(--bubble)} .ni.on{background:var(--bubble);font-weight:500}
+.ni .n{margin-left:auto;font-size:var(--fs-s);background:var(--accent);color:var(--onaccent);border-radius:var(--r-full);padding:0 7px}
+.shead{font-size:var(--fs-s);color:var(--muted);padding:14px 10px 4px}
+.shead.row{display:flex;align-items:center;justify-content:space-between;padding-block:8px 0}
+.shadd{height:28px;border:0;border-radius:var(--r-s);padding:0 8px;background:none;color:var(--accent);font-size:var(--fs-m);font-weight:500;display:flex;align-items:center;gap:4px;cursor:pointer;flex:none}
+.shadd:hover{background:var(--bubble)} .shadd svg{width:14px;height:14px;stroke-width:2.2}
+.thread{display:flex;align-items:center;gap:8px;border:0;background:none;border-radius:var(--r-m);padding:7px 10px;cursor:pointer;text-align:left;width:100%;color:var(--fg);font-size:var(--fs-n)}
+.newlabel{flex:none;font-size:var(--fs-xs);color:var(--muted);opacity:.75} .crow.response .thread{padding-right:10px} .said{white-space:pre-wrap;overflow-wrap:anywhere}  /* F425b */
+.thread:hover{background:var(--bubble)} .thread.on{background:var(--bubble)}
+.thread .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thread .off{width:7px;height:7px;border-radius:50%;border:1px solid var(--faint);flex:none}
+/* F118: a chat row's delete button (on hover; always on touch), its Undo, the selection and its Delete N bar */
+.crow{position:relative} .crow .thread{padding-right:38px}
+.crow .del{position:absolute;right:4px;top:50%;transform:translateY(-50%);height:28px;min-width:28px;border:0;border-radius:var(--r-s);background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer;opacity:0;font-size:var(--fs-s);font-weight:500}
+.crow:hover .del,.crow:focus-within .del,.crow .del.undo{opacity:1} .crow .del:hover{background:var(--line2);color:var(--fg)}
+.crow .del svg{width:15px;height:15px} .crow .del.undo{padding:0 8px;color:var(--accent)}
+@media (hover:none){.crow .del{opacity:1}}
+/* F133: the pin button beside delete (always shown on a pinned chat), and a row being dragged */
+.crow[data-crow] .thread{padding-right:68px}
+.crow .pin{position:absolute;right:34px;top:50%;transform:translateY(-50%);height:28px;width:28px;border:0;border-radius:var(--r-s);background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer;opacity:0}
+.crow:hover .pin,.crow:focus-within .pin,.crow .pin.on{opacity:1} .crow .pin.on{color:var(--accent)} .crow .pin:hover{background:var(--line2);color:var(--fg)}
+.crow .pin svg{width:15px;height:15px}
+@media (hover:none){.crow .pin{opacity:1}}
+/* F596: the rename button beside pin, shown like it */
+.crow[data-crow] .thread{padding-right:96px}
+.crow .ren{position:absolute;right:62px;top:50%;transform:translateY(-50%);height:28px;width:28px;border:0;border-radius:var(--r-s);background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer;opacity:0}
+.crow:hover .ren,.crow:focus-within .ren{opacity:1} .crow .ren:hover{background:var(--line2);color:var(--fg)} .crow .ren svg{width:15px;height:15px}
+@media (hover:none){.crow .ren{opacity:1}}
+.crow[data-crow]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.crow.lift,.crow.drag{background:var(--line2);border-radius:var(--r-m)} .crow.drag{position:relative;z-index:5;box-shadow:0 4px 14px var(--shadow);opacity:.95}
+.thread.sel{background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.thread.gone{opacity:.5;cursor:default} .thread.gone .t{text-decoration:line-through}
+.selbar{display:flex;align-items:center;gap:8px;padding:4px 10px;font-size:var(--fs-m);color:var(--muted)} .selbar span{flex:1}
+.selbar .btn{padding:4px 10px;font-size:var(--fs-m)}
+.none{font-size:var(--fs-m);color:var(--faint);padding:4px 10px}
+.livedot{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none;animation:pulse var(--pulse) infinite}
+@keyframes pulse{50%{opacity:.35}}
+.me{margin-top:auto;display:flex;align-items:center;gap:10px;padding:10px 8px 4px;border-top:1px solid var(--line);font-size:var(--fs-m);color:var(--muted)}
+.me .av{width:28px;height:28px;border-radius:50%;background:var(--fg);color:var(--bg);display:grid;place-items:center;font:600 12px var(--sans);flex:none}
+.me .sub{font-size:var(--fs-xs)}
+/* B991: a popup card in a chat (the task card and the question card, not minimized) is never taller than the room between
+   the header and the message box: it scrolls inside itself, and its scroll does not move the page */
+.dock .tcard:not(.tmin){max-height:min(60dvh,calc(100dvh - 220px));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.qcard{-webkit-overflow-scrolling:touch}  /* the question card has its own bound (095-question.css) */
+.app.kb .dock .tcard:not(.tmin){max-height:40cqh}
+/* F668: on a pointer, the hidden row buttons take no width: the title fills the row, and on hover the buttons slide in over its end on a fade of the hover background */
+@media (hover:hover){
+  .crow .thread,.crow[data-crow] .thread{padding-right:10px} .crow:has(.pin.on) .thread{padding-right:66px} .crow:has(.del.undo) .thread{padding-right:70px}
+  .crow::after{content:"";position:absolute;right:0;top:0;bottom:0;width:120px;border-radius:0 var(--r-m) var(--r-m) 0;pointer-events:none;opacity:0;
+    background:linear-gradient(to right,transparent,var(--bubble) 28px);transition:opacity var(--dur-fast,.15s) var(--ease)}
+  .crow:hover::after,.crow:focus-within::after{opacity:1}
+  .crow .del,.crow .pin,.crow .ren{z-index:1;transition:opacity var(--dur-fast,.15s) var(--ease),transform var(--dur-fast,.15s) var(--ease);transform:translate(8px,-50%)}
+  .crow:hover :is(.del,.pin,.ren),.crow:focus-within :is(.del,.pin,.ren),.crow .pin.on,.crow .del.undo{transform:translate(0,-50%)}
+}
+/* B1109: a chat still starting keeps its delete on a touch screen too: its row has no dots menu */
+@media (hover:none){.crow .del.stand:not(.undo){display:grid}}
+/* F150: All projects at the top of the sidebar (through Runner Home), and its list: one row per project */
+.slevel{font:500 17px var(--serif);padding:8px 10px 2px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ni.allp{width:100%} .ni.allp svg{color:var(--muted)} .plist{display:grid;gap:1px} .plist .qline{padding-inline:10px}
+.prow{display:flex;align-items:center;gap:8px;border-radius:var(--r-m);padding:7px 10px;text-decoration:none;color:var(--fg);font-size:var(--fs-n)}
+.prow:is(:hover,.opening){background:var(--bubble)} .prow.on{background:var(--bubble);font-weight:500}
+.prow.off{color:var(--muted)} .prow .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .prow .st{font-size:var(--fs-s);color:var(--muted)}
+.prow .n{font-size:var(--fs-s);background:var(--accent);color:var(--onaccent);border-radius:var(--r-full);padding:0 7px}
+.pdot{width:8px;height:8px;border-radius:50%;flex:none;background:none;border:1.5px solid var(--muted)} .pdot.running{background:var(--ok);border-color:var(--ok)} .pdot.idle{background:var(--warn);border-color:var(--warn)}
+.pcard .row{gap:var(--s2)} .pcard .btn{flex:none} .pcard a.pname{color:inherit;text-decoration:none;font-weight:600} .pcard.off{padding-block:8px} .pcard.off a.pname{font-weight:500;color:var(--muted)}
+.pcard.opening{border-color:var(--accent)} .opening .livedot{display:inline-block;vertical-align:middle}
+.pcard .ell{min-width:0} .ptasks{display:grid;gap:2px;min-width:0}
+.top button.title{min-width:32px} .top [data-home]~.pill{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis} .top .plus{flex:none;white-space:nowrap;padding:6px 12px} .top .plus svg{width:15px;height:15px;stroke-width:2.2}
+.btn.talkbig{width:100%;min-height:56px;justify-content:center;font-size:var(--fs-l)} .talkbig svg{width:22px;height:22px} .btn.acc.talkbig:hover{background:var(--accent2)}  /* F426a: Home */
+.chip.busy{opacity:.7;cursor:progress} .card.sums{gap:0;padding-block:var(--s1)} .fold.sumrow{min-height:var(--tap)} .sumrow+.sumrow{border-top:1px solid var(--line)}
+.meter{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:var(--fs-m)}
+.meter .bar{height:6px;background:var(--line);border-radius:var(--r-xs);overflow:hidden} .meter .bar i{display:block;height:100%;background:var(--ok)}
+.meter .bar i.w{background:var(--warn)} .meter .bar i.b{background:var(--bad)} .meter .r{color:var(--muted)}
+.v-ok{color:var(--ok)} .v-warn{color:var(--warn)} .v-bad{color:var(--bad)}
+.card[data-k^="ask:"]>.row .ell2{display:-webkit-box;-webkit-line-clamp:3;line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}  /* B840a: a whole question, up to 2000 characters, is read by Open; a row with no Open has it whole */
+.pcard .ppin{color:var(--muted)} .pcard .ppin.on{color:var(--accent)} .pcard .ppin svg{width:16px;height:16px} .allbar .pauseat{min-height:var(--tap);cursor:pointer} .card.today .fold{all:unset;cursor:pointer;display:flex;align-items:center;gap:6px;min-height:var(--tap)} .card.today .fold .chev{display:inline-flex;transition:transform var(--dur) var(--ease)} .card.today .fold[aria-expanded="true"] .chev{transform:rotate(90deg)} .card.today .lrow{color:inherit;text-decoration:none;gap:var(--s2)}  /* F699 */
+/* the main column */
+.main{position:relative;display:flex;flex-direction:column;min-height:0;min-width:0;touch-action:pan-y pinch-zoom}
+.top{position:relative;z-index:3;background:var(--bg);display:flex;align-items:center;gap:6px;padding:10px 10px 6px;padding-right:max(10px,env(safe-area-inset-right,0px))}
+.icon{width:36px;height:36px;border-radius:var(--r-m);border:0;background:none;display:grid;place-items:center;cursor:pointer;color:var(--fg);flex:none}
+.icon:hover{background:var(--bubble)}
+.top .title{flex:1;min-width:0;text-align:center;font-weight:500;font-size:var(--fs-b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.body{position:relative;flex:1;overflow:auto;min-height:0;overflow-anchor:none;overscroll-behavior:contain}
+.col{max-width:720px;margin:0 auto;padding:6px 16px 24px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}  /* B944: the one column never grows past the screen for a wide child */
+.greet{font:400 30px/1.2 var(--serif);text-align:center;margin:18px 0 6px;display:flex;align-items:center;justify-content:center;gap:10px}
+.greet .logo{width:30px;height:30px;font-size:var(--fs-b)}
+.sec{font-size:var(--fs-m);color:var(--muted);margin-top:10px;display:flex;align-items:center;gap:8px}
+.sec .ln{flex:1;height:1px;background:var(--line)}
+.sec .secfold{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:var(--tap)}  /* F476: Work's folded sections (Parked, Run log) */
+.sec .secfold .chev{display:inline-flex;transition:transform var(--dur) var(--ease)}.sec .secfold[aria-expanded="true"] .chev{transform:rotate(90deg)}
+/* F487: Work's sections in one block (a sticky grid item would stay in its own row), the jump bar sticks under the search */
+.worksecs{display:block}.worksecs>*+*{margin-top:12px}
+/* F696 (concept K47, option A): every section is drawn; a phone shows the picked one (its pill), a wide screen all of them */
+.workpart>*+*{margin-top:12px}.workpart>.sec:first-child{margin-top:0}
+.workoff{display:none}
+/* B1043: one column at every width, capped and centred: Running, Needs you, Up next, Done, On hold, Scheduled, Goals,
+   Watchers, each full width (the side and rail boxes give their sections to the one column) */
+.col:has(>.workmain){max-width:900px}
+.workmain{display:flex;flex-direction:column;gap:12px}
+.workmain>.worksecs,.workmain>.workside,.workmain>.workrail{display:contents}
+.workmain .workpart{margin-top:0;min-width:0}
+.workmain [data-part="now"]{order:1}.workmain [data-part="needs"]{order:2}.workmain [data-part="upnext"]{order:3}
+.workmain [data-part="landed"]{order:4}.workmain [data-part="parked"]{order:5}.workmain [data-part="scheduled"]{order:6}
+.workmain [data-part="goals"]{order:7}.workmain [data-part="watchers"]{order:8}
+.workbar{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}  /* F696: the run's card and usage */
+.worksearch{width:100%;box-sizing:border-box;font:16px/1.35 var(--sans);color:var(--fg);background:var(--surface);border:1px solid var(--line2);border-radius:var(--r-m);padding:7px 10px}
+[data-worklist]>.workrow+.workrow{margin-top:12px}
+.workprog{margin-bottom:var(--s2)}
+/* F696: the dashboard: the page widens, the run bar is one slim row, then Running and Up next | Goals | Watchers, and
+   under them a row of Done, Needs you, On hold and Scheduled */
+@container (min-width:1100px){
+  .col>.workbar{display:flex;gap:var(--s3);align-items:stretch}
+  .col>.workbar>.card{flex:1 1 auto;padding:8px 12px}
+  .col>.workbar>[data-k="usage"]{flex:0 1 360px}
+}
+.workjump{position:sticky;top:var(--workjump-top,56px);z-index:1;background:transparent;display:flex;gap:var(--s1);overflow-x:auto;padding:0;scrollbar-width:none}
+.workjump .chip{flex:none;min-height:32px;padding:3px 10px;font-size:var(--fs-s);background:var(--bg);border:1px solid var(--line);border-radius:var(--r-full);color:var(--muted)}
+.workjump .chip:hover{background:var(--bubble)}
+.workjump .chip.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+@container (min-width:760px){
+  .worksecs>.workoff{display:block}
+  .worksecs>.workjump{display:none}  /* every section shows: no pill to pick one */
+}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-l);padding:14px 16px;display:grid;gap:10px;min-width:0}
+.card.tap{cursor:pointer} .card.tap:hover{border-color:var(--line2)}
+.card.need{border-color:color-mix(in srgb,var(--warn) 45%,var(--line))}
+.q{font:500 17px/1.35 var(--serif);overflow-wrap:anywhere}
+/* F162: a Needs you card's words: one button, what is wanted, what is asked, the title, a DECIDE's background; nothing cut (B793a) */
+.asktap{display:grid;gap:var(--s1);width:100%;min-width:0;min-height:var(--tap);border:0;background:none;padding:0;text-align:left;color:inherit;cursor:pointer}
+.asktap b{font:500 17px/1.35 var(--serif)} .asklab{color:var(--warn);font-weight:600;font-size:var(--fs-m)}
+.askdo,.asktap .small,.asktop .small{overflow-wrap:anywhere}
+.card>.askdo{display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden} /* a shelved task's */
+.small{font-size:var(--fs-m);color:var(--muted)}
+.row{display:flex;align-items:center;gap:12px;min-width:0}
+.grow{flex:1;min-width:0}
+.ell{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who{width:34px;height:34px;border-radius:var(--r-m);background:var(--bubble);display:inline-flex;align-items:center;justify-content:center;font:600 12px/1 var(--sans);color:var(--fg);-webkit-text-fill-color:currentColor;white-space:nowrap;overflow:visible;flex:none}  /* BUG4: the slot's name (s1) shows in its square: the text drawn in the page's own colour, not a button's fill */
+.status{font-size:var(--fs-s);color:var(--accent);display:inline-flex;align-items:center;gap:6px}
+.quote{font:400 15px/1.45 var(--serif);color:var(--fg);border-left:2px solid var(--line2);padding-left:10px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--line2);background:var(--surface);border-radius:var(--r-m);padding:7px 14px;font-weight:500;font-size:var(--fs-n);cursor:pointer;text-decoration:none;color:var(--fg);display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:var(--bubble)}
+.btns.tight .btn svg{width:15px;height:15px}  /* B763a: a run control's icon */
+.btn.pri{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.btn.acc{background:var(--accent);color:var(--onaccent);border-color:var(--accent)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.busy{opacity:.7;cursor:progress}
+.btn.bad{background:var(--bad);color:var(--onbad);border-color:var(--bad)}
+.sure{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px}
+.slotsn{display:inline-flex;gap:6px;align-items:center}
+.slotsn input{width:64px;border:1px solid var(--line2);background:var(--surface);color:var(--fg);border-radius:var(--r-m);padding:7px 8px;font:16px/1.35 var(--sans)}
+.chev{color:var(--faint);display:grid}
+.chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:var(--r-m);padding:7px 12px;font-size:var(--fs-m);cursor:pointer;display:inline-flex;align-items:center;gap:7px;color:var(--fg)}
+.chip svg{width:15px;height:15px;color:var(--muted)}
+.chip:hover{background:var(--bubble)}
+.ev{display:flex;gap:12px;align-items:flex-start;padding:4px 2px;min-width:0}
+.ev .ic{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--bubble);color:var(--muted)}
+.ev .ic svg{width:14px;height:14px}
+.ev .ic.ok{color:var(--ok)} .ev .ic.bad{color:var(--bad)} .ev .ic.go{color:var(--accent)}
+.ev .txt{min-width:0;overflow-wrap:anywhere}
+
+.sec .secadd{display:inline-flex;gap:6px}  /* F621: Up next head add buttons */
+/* B1006: on a phone the Work page never pans sideways (a sideways swipe on it moves between the chips instead) */
+.body:has(.worksecs){overflow-x:hidden;touch-action:pan-y pinch-zoom}
+.worksecs{touch-action:pan-y pinch-zoom}
+/* the message box */
+.box{background:var(--surface);border:1px solid var(--line2);border-radius:var(--r-xl);padding:12px 12px 10px 16px;display:grid;gap:8px;box-shadow:0 2px 10px var(--lift);margin:0}
+.box:focus-within{border-color:var(--faint)}
+.box textarea{border:0;outline:0;resize:none;background:none;font:16px/1.45 var(--sans);color:var(--fg);min-height:26px;max-height:160px;padding:2px 0;width:100%}
+.box textarea::placeholder{color:var(--faint)}
+.boxrow{display:flex;align-items:center;gap:6px}
+.tool{height:32px;min-width:32px;border-radius:var(--r-s);border:1px solid var(--line2);background:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 8px;cursor:pointer;color:var(--muted);font-size:var(--fs-m)}
+.tool:hover{background:var(--bubble);color:var(--fg)}
+.to{font-size:var(--fs-m);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.send{margin-left:auto;width:32px;height:32px;border-radius:var(--r-s);border:0;background:var(--accent);color:var(--onaccent);display:grid;place-items:center;cursor:pointer;flex:none}
+.send.stop{background:var(--fg);color:var(--bg)} .send.stop+.send{margin-left:0}
+.send:disabled{opacity:.4;cursor:default}
+.send svg{stroke-width:2.2}
+.x{border:0;background:none;cursor:pointer;color:var(--faint);padding:0 4px}
+.atts{display:flex;gap:8px;flex-wrap:wrap}
+.att{position:relative;display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:var(--r-m);padding:6px 10px 6px 6px;font-size:var(--fs-s);background:var(--bg);max-width:220px}
+.att span.nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.att img,.att .fi{width:34px;height:34px;border-radius:var(--r-s);object-fit:cover;background:var(--bubble);display:grid;place-items:center;flex:none}
+.att.up{opacity:.55} .att.err{border-color:var(--bad)}
+.att .x{position:absolute;top:-7px;right:-7px;width:18px;height:18px;border-radius:50%;background:var(--fg);color:var(--bg);font-size:var(--fs-xs);line-height:1;padding:0}
+.dock{padding:8px 12px 14px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px));background:linear-gradient(transparent,var(--bg) 30%)}
+.dock .box{max-width:720px;margin:0 auto}
+/* F114: a chat or slot: the real session (ttyd's page, #feed) fills the space above the message box. On a touch device
+   #feedtouch lies over it: a drag scrolls the session, a tap clicks in it, a long press does nothing */
+.feed{flex:1;min-height:0;position:relative;background:var(--feed)}
+.feed iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+/* F170: the session fills the view behind the top bar and the message box (feedPlace sets #feedframe's place), the lines at
+   its bottom past the edge; the page has their controls: the chips above the box. B192: .slim while the reader is scrolled up: the bars are away and
+   one row (.slimbox) stands for the message box; the bars only go over the text, they never move it */
+#feedframe{position:absolute;inset:0}
+.main.sess .feed{position:absolute;inset:0;overflow:hidden}
+.main.sess .top,.main.sess .notices,.main.sess .dockwrap{position:absolute;left:0;right:0}
+.main.sess .top{top:0} .main.sess .notices{top:var(--seebar,0px)} .main.sess .dockwrap{bottom:0;z-index:2}
+/* B218: the bars' one motion, all on --dur-bars and --ease, from where each is on screen. Away, the top bar and a notice's row
+   slide off as one and fade. The message box shrinks into the slim one: .slimskin is its card in three parts (its top, its
+   sides, its bottom, which stays), .dockclip keeps what rides down with the top inside it, and the words ride to the slim
+   row's place as that fades in. .slimground is the ground under its foot line, which fades with
+   .slimfoot, that line, where it is. slimSize() measures; .still: at once, under calm().
+   At rest the box's own card and the dock's own ground show, after the motion (0s, --dur-bars later).
+   B789: scrolled up (the history is up, or .pulled: the frame is) the dock has no ground: the rows show around the chips
+   and the box, and a press between them is the session's. Only .slimground stays, from the box's bottom corners down */
+.main.sess{--edgel:max(12px,env(safe-area-inset-left,0px));--edger:max(12px,env(safe-area-inset-right,0px));--slimgap:14px}
+.main.sess .top{transition:transform var(--dur-bars) var(--ease),opacity var(--dur-bars) var(--ease)} .main.sess .notices{transition:transform var(--dur-bars) var(--ease),opacity var(--dur-bars) var(--ease),visibility var(--dur-bars)}
+.main.sess .top>*{transition:visibility var(--dur-bars),opacity var(--dur-fast) var(--ease),transform var(--dur-spring) var(--spring)}
+/* B215: the menu goes with the bar; it alone stays focusable, and keyboard focus on it shows the bar */
+.main.sess.slim .top:not(:has(:focus-visible)){transform:translateY(calc(-1*var(--slimtop,100%) - env(safe-area-inset-top,0px)));opacity:0;pointer-events:none}
+.main.sess.slim .top:not(:has(:focus-visible))>:not(.menu){visibility:hidden}
+.main.sess.slim .notices{transform:translateY(calc(-1*var(--slimtop,100%) - env(safe-area-inset-top,0px)));opacity:0;visibility:hidden;pointer-events:none}
+.main.sess .dockwrap .dock{background:none;background-color:var(--bg);transition:translate var(--dur-bars) var(--ease),opacity var(--dur-bars) var(--ease),background-color 0s linear var(--dur-bars)}
+.main.sess.slim .dockwrap .dock{translate:0 var(--slimride,48px);opacity:0;background-color:transparent;pointer-events:none;transition-delay:0s}
+.main.sess .dock .box:not(:focus-within){transition:background-color 0s linear var(--dur-bars),border-color 0s linear var(--dur-bars),box-shadow 0s linear var(--dur-bars)}
+.main.sess.slim .dock .box:not(#_){background-color:transparent;border-color:transparent;box-shadow:none;transition-delay:0s}
+.slimbox button:not([data-slimbox]){opacity:0;transition:opacity calc(var(--dur-bars)*.6) var(--ease)} .main.sess.slim .slimbox button:not([data-slimbox]){opacity:1;transition-delay:calc(var(--dur-bars)*.4)}
+.main.sess .dockclip{clip-path:inset(-100vh -100vw -100vh -100vw round 0 0 var(--r-m) var(--r-m));transition:clip-path 0s linear var(--dur-bars)}
+.main.sess.slim .dockclip{--in:max(0px,(100% - 720px - var(--edgel) - var(--edger))/2);clip-path:inset(-100vh calc(var(--in) + var(--edger)) calc(var(--slimgap) + 1px) calc(var(--in) + var(--edgel)) round 0 0 var(--r-m) var(--r-m));transition-delay:0s}
+.main.sess.slim .dockwrap{pointer-events:none}
+.main.sess:is(.pulled,:has(.feedpast.up)) .dockwrap .dock{background-color:transparent;transition-delay:0s}
+.main.sess:is(.pulled,:has(.feedpast.up)) .dockwrap{pointer-events:none}
+.main.sess:not(.slim):is(.pulled,:has(.feedpast.up)) :is(.dock>:not(.schips,.keys,.gone0),:is(.schips,.keys)>*,.slimground){pointer-events:auto}
+.main:not(.sess) :is(.slimground,.slimskin){display:none}
+.slimskin{position:absolute;left:0;right:0;bottom:0;pointer-events:none;visibility:hidden;transition:visibility 0s linear var(--dur-bars)} .main.sess.slim .slimskin{visibility:visible;transition-delay:0s}
+.slimground{position:absolute;z-index:-1;left:0;right:0;bottom:0;height:calc(var(--slimgap,14px) + var(--r-xl));background:var(--bg);opacity:1;transition:opacity var(--dur-bars) var(--ease)} .main.sess.slim .slimground{opacity:0}
+.slimskin{bottom:var(--slimgap);padding-left:var(--edgel);padding-right:var(--edger)} .slimskin>div:first-child{position:relative;max-width:720px;height:var(--tap);margin:0 auto}
+.slimfoot{position:absolute;left:var(--edgel);right:var(--edger);top:100%;opacity:1;transition:opacity var(--dur-bars) var(--ease)} .main.sess.slim .slimfoot{opacity:0}
+.slimskin i{position:absolute;left:0;right:0;height:50%;background:var(--surface);border:1px solid var(--line2);transition:transform var(--dur-bars) var(--ease)}
+.slimskin i:nth-child(1){bottom:0;border-top:0;border-radius:0 0 var(--r-m) var(--r-m);box-shadow:0 2px 10px var(--lift)}
+.slimskin i:nth-child(2){bottom:calc(50% - 1px);height:1px;border-block:0;transform-origin:50% 100%;transform:scaleY(calc(var(--slimd,48) + 2))}
+.slimskin i:nth-child(3){top:0;border-bottom:0;border-radius:var(--r-m) var(--r-m) 0 0;transform:translateY(calc(-1px*var(--slimd,48)))}
+.main.sess.slim .slimskin i:nth-child(n){transform:none}
+.slimbox{position:absolute;left:0;right:0;bottom:0;height:calc(var(--slimgap,14px) + 48px);padding:4px 0 var(--slimgap,14px);padding-left:var(--edgel);padding-right:var(--edger);display:flex;align-items:center;justify-content:center;opacity:0;visibility:hidden;pointer-events:none;translate:0 calc(-1*var(--slimride,48px));transition:translate var(--dur-bars) var(--ease),opacity var(--dur-bars) var(--ease),visibility var(--dur-bars)}
+.main.sess.slim .slimbox{translate:none;opacity:1;visibility:visible} .main.sess.slim .slimbox>div{pointer-events:auto}
+.main.sess.still :is(.top,.top>*,.notices,.dock,.dockclip,.slimground,.slimskin,.slimskin i,.slimfoot,.slimbox,.slimbox button,.box:not(#_)){transition:none}
+.slimbox>div{display:flex;align-items:center;width:100%;max-width:720px;min-width:0;height:var(--tap)}
+.slimbox button{flex:none;height:100%;min-width:var(--tap);border:0;background:none;color:var(--muted);font-size:var(--fs-m);padding:0 10px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer} .slimbox svg{width:14px;height:14px}
+.slimbox [data-slimbox]{flex:1;min-width:0;padding-left:13px;gap:8px;font:16px/1.45 var(--mono);color:var(--faint)} .slimbox [data-slimbox] span{overflow:hidden;text-overflow:ellipsis} .slimbox .draft{color:var(--fg)}
+.schips{display:flex;gap:6px;overflow-x:auto;max-width:720px;margin:0 auto 8px} .schips .chip{flex:none;background:var(--surface);white-space:nowrap} .schips .chip.up{border-color:var(--warn)}
+.box .act{height:32px;border-radius:var(--r-s);border:1px solid var(--line2);background:none;color:var(--fg);font-size:var(--fs-m);padding:0 8px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;flex:none} .boxrow:has(.act){gap:4px}
+.box .act.halt{margin-left:auto} .box .act.halt+.send{margin-left:0} .send:not(.force) .forcemark{display:none} .send.force svg{stroke-width:3.2}.box .act svg{width:14px;height:14px}
+.top button.title{border:0;background:none;padding:0;font-family:inherit;color:inherit;cursor:pointer;min-height:var(--tap)}
+.feedtouch{display:none;position:absolute;inset:0;touch-action:pinch-zoom;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.feedsay{position:absolute;left:50%;top:var(--s3);transform:translateX(-50%);background:var(--surface);border:1px solid var(--line2);border-radius:var(--r-full);padding:2px 12px;font-size:var(--fs-s);color:var(--muted);display:flex;gap:8px;align-items:center;white-space:nowrap}
+.feeds{padding-top:var(--s4)} .feeds .row{align-items:flex-start}
+.keys{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;max-width:720px;margin:0 auto 8px} .keys .tool{min-height:var(--tap);min-width:var(--tap);font-size:var(--fs-n);color:var(--fg);background:var(--surface);touch-action:manipulation}
+.keyb,.keys{display:none}
+.foot{font-size:var(--fs-xs);color:var(--faint);text-align:center;margin-top:6px}
+
+/* F471: the runner version under the chats list */
+.runver{font-size:var(--fs-xs);color:var(--muted);padding:8px 12px}
+/* F450: a chat's task card over its question: each task a row that opens it in the Plan queue; − makes it one line */
+.tcard{max-width:720px;margin:0 auto var(--s2);padding:var(--s1) var(--s1) var(--s1) var(--s3);gap:0}
+.tcard .row{display:flex;align-items:center;gap:var(--s2);flex-wrap:nowrap;min-width:0}
+.tcard .tgo{flex:1;min-width:0;min-height:var(--tap);display:flex;align-items:center;gap:var(--s2);border:0;background:none;padding:0;color:var(--fg);text-align:left;font:inherit;cursor:pointer}
+.tcard .tgo>.grow{display:grid;min-width:0} .tcard .tgo svg{width:18px;height:18px;flex:none;fill:none;stroke:var(--muted);stroke-width:2}
+.tcard .icon{width:var(--tap);height:var(--tap)} .tcard .icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
+.tcard .thead{display:flex;align-items:center;gap:var(--s2);width:100%;min-height:var(--tap);border:0;background:none;padding:0;color:var(--fg);text-align:left;font:inherit;cursor:pointer}
+.tcard .thead .small{color:var(--muted)} .tcard .thead .icon{display:inline-flex;align-items:center;justify-content:center;flex:none}
+/* B818a: a device's page: a sparkline's height, and room for the meters' longer names; B818b: Clean's tick list */
+.devtick{display:flex;gap:var(--s3);align-items:center;min-height:var(--tap);cursor:pointer} .devtick input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--accent)} .devtick span{min-width:0;overflow-wrap:anywhere} .devsaid{white-space:pre-line}
+.spark{display:block;width:100%;height:28px;color:var(--muted)} .spark polyline{fill:none;stroke:currentColor;stroke-width:1.5;vector-effect:non-scaling-stroke}
+/* B818c: a card's meters share their columns, so the bars start and end together */
+.devcard{grid-template-columns:max-content minmax(0,1fr) max-content} .devcard>*{grid-column:1/-1} .devcard>.meter,.devpart,.devpart>.meter{grid-column:1/-1;grid-template-columns:subgrid} .devpart>*{grid-column:1/-1}
+.devpart{display:grid;row-gap:var(--s1)} .devpart+.devpart{margin-top:var(--s1)} .devcard .meter .r{text-align:right} .devcard>.foldin .meter{grid-template-columns:68px minmax(0,1fr) 44px} .devcard .small{overflow-wrap:anywhere}
+.devverdict{font-weight:500}
+/* F194b: the example project's walkthrough: a card in a row of its own under the view, so it covers nothing, and a ring
+   on what it points at */
+.walk{flex:none;padding:var(--s2) var(--s4);padding-left:max(var(--s4),env(safe-area-inset-left,0px));padding-right:max(var(--s4),env(safe-area-inset-right,0px));border-top:1px solid var(--line)}
+.walkcard{max-width:688px;margin:0 auto;gap:var(--s2);border-color:var(--accent)} .walkcard .btn{min-height:var(--tap)} .walkcard .end{margin-left:auto}
+.app.kb .walk{display:none}
+[data-walkat]{outline:2px solid var(--accent);outline-offset:2px} .sec[data-walkat]{border-radius:var(--r-s)}
+/* F628: the example project's played-back run, over the walkthrough's card: a row per task with a state dot and word */
+.walkplay{max-width:688px;margin:0 auto var(--s2);gap:var(--s1)} .walkplay .card.need{margin:0}
+.playrow{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s2);padding:var(--s1) 0;border-top:1px solid var(--line)}
+.playline{flex-basis:100%;font-family:var(--mono);overflow-wrap:anywhere}
+.playdot{width:8px;height:8px;border-radius:50%;background:var(--faint)} .playdot.working,.playdot.merging,.playdot.landed{background:var(--ok)} .playdot.asking{background:var(--warn)}
+/* a conversation */
+.msgs{display:grid;gap:18px;padding:8px 0 10px}
+.u{justify-self:end;max-width:80%;background:var(--bubble);border-radius:var(--r-xl);padding:9px 14px;display:grid;gap:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.u.pending{opacity:.7}
+.u.pending.sent{opacity:1}  /* B878: the run took it: shown sent at once, not faded until the feed has it */
+.u img{max-width:200px;border-radius:var(--r-m)}
+.u .file{font-size:var(--fs-s);color:var(--muted);display:inline-flex;gap:6px;align-items:center}
+.a{display:grid;gap:8px;font:400 16.5px/1.6 var(--serif);max-width:100%;min-width:0;overflow-wrap:anywhere}
+.a .lead{display:flex;align-items:center;gap:8px;font:500 13px var(--sans);color:var(--muted)}
+.a .lead .logo{width:22px;height:22px;font-size:var(--fs-xs);border-radius:var(--r-s)}
+.a p{margin:0} .a ul,.a ol{margin:0;padding-left:1.3em}
+.a code{font:13.5px var(--mono);background:var(--bubble);border-radius:var(--r-s);padding:1px 5px}
+.a pre{font:12.5px/1.55 var(--mono);background:var(--side);border:1px solid var(--line);border-radius:var(--r-m);padding:8px 10px;overflow:auto;margin:0;white-space:pre}
+.a pre code{background:none;padding:0}
+.a h1,.a h2,.a h3,.a h4{font:600 16.5px/1.4 var(--serif);margin:0}
+.think{display:flex;align-items:center;gap:8px;font:13px var(--sans);color:var(--muted)}
+.think .logo{width:20px;height:20px;font-size:var(--fs-xs);border-radius:var(--r-s);animation:pulse var(--pulse) infinite}
+
+/* B809c: what explains a control session's question, in its popup */
+.explain{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2);font-size:var(--fs-b);line-height:1.5;overflow-wrap:anywhere}
+.explain a{color:var(--accent)} .explain .deep1{margin-left:var(--s4)} .explain .deep2{margin-left:var(--s6)}
+.explain code{font-family:var(--mono);font-size:var(--fs-m);background:var(--bubble);border-radius:var(--r-s);padding:1px 5px} .explain pre{font:12.5px/1.55 var(--mono);background:var(--side);border:1px solid var(--line);border-radius:var(--r-m);padding:var(--s2) var(--s3);overflow:auto;margin:0} .explain pre code{background:none;padding:0}
+.explaintab{overflow-x:auto} .explaintab table{border-collapse:collapse;font-size:var(--fs-m)} .explaintab :is(th,td){border:1px solid var(--line);padding:var(--s1) var(--s2);text-align:left;vertical-align:top;overflow-wrap:normal}
+
+.toast{position:fixed;left:50%;top:calc(56px + env(safe-area-inset-top,0px));transform:translateX(-50%);background:var(--surface);color:var(--fg);border:9px solid var(--surface);border-left:3px solid var(--accent);border-radius:var(--r-m);padding:0 14px 0 11px;font-size:var(--fs-m);z-index:20;width:max-content;max-width:min(560px,90vw);box-shadow:0 0 0 1px var(--line),0 6px 24px var(--shadow);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-overflow:ellipsis;overflow-wrap:anywhere}
+.toast[hidden]{display:none} .toast.bad{border-left-color:var(--bad)}
+/* notices float over the view: they never push it down */
+.notices{position:relative;z-index:4} .over{height:0;display:grid;justify-items:center} .over>*{position:relative}
+/* B160: in a chat they have a row of their own, off the text (noticeRoom keeps the text where it is) */
+.main.term .over{height:auto} .main.term .notices{background:var(--bg)} .main.term .notices .obbar{padding-bottom:4px}
+/* F126a: the login banner: it stays until a new login, so it has its own row and covers nothing */
+.login{justify-self:stretch;display:flex;justify-content:center;align-items:center;gap:var(--s2);padding:var(--s2) var(--s4);padding-left:max(var(--s4),env(safe-area-inset-left,0px));padding-right:max(var(--s4),env(safe-area-inset-right,0px));font-size:var(--fs-m);color:var(--fg);background:color-mix(in srgb,var(--warn) 14%,var(--bg));border-block:1px solid color-mix(in srgb,var(--warn) 45%,var(--line))}
+.login svg{width:16px;height:16px;flex:none;color:var(--warn)} .login span{min-width:0;overflow-wrap:anywhere} .login .btn{flex:none}
+.loginghe{display:grid;gap:var(--s2)} .loginterm{height:180px;border-radius:var(--r-m);overflow:hidden;background:var(--feed);margin-top:var(--s2)} .loginterm iframe{width:100%;height:100%;border:0;display:block} #logincode{display:grid;gap:var(--s2)} #logincode[hidden],.loginterm[hidden]{display:none}
+.offline{font-size:var(--fs-s);color:var(--warn);background:var(--surface);border:1px solid var(--line2);border-radius:var(--r-full);padding:2px 12px;box-shadow:0 2px 10px var(--lift)}
+.offline:has(.btn){display:flex;align-items:center;gap:var(--s2);color:var(--fg);border-radius:var(--r-l);padding:var(--s1) var(--s2) var(--s1) var(--s3)}  /* F432 */
+/* F149: a new version of the page, or newer code a person must restart the run for */
+.news{display:grid;gap:var(--s2);justify-items:center;margin:var(--s1) var(--s3) 0;max-width:min(420px,calc(100% - 24px));background:var(--surface);border:1px solid var(--line2);border-radius:var(--r-l);padding:var(--s2) var(--s3);font-size:var(--fs-m);box-shadow:0 2px 10px var(--lift)}
+.news .btns{justify-content:center}
+/* F137: the outbox's pill, its popup and the stand-ins */
+.obbar{display:flex;justify-content:center;padding:4px 12px 0;max-width:100%}
+.obpill{display:inline-flex;align-items:center;gap:8px;border:1px dashed var(--line2);background:var(--surface);color:var(--muted);border-radius:var(--r-full);padding:4px 12px;font:inherit;font-size:var(--fs-s);cursor:pointer;max-width:100%}
+.obpill.bad{border:1px solid var(--bad);color:var(--bad)}
+/* F543: Sign-in devices: the invite's QR code stays white with a quiet edge in dark mode too, so a camera reads it */
+.pkqr{display:flex;justify-content:center} .pkqr .qr{width:min(240px,100%);height:auto;border-radius:var(--r-s)}
+.pklink{overflow-wrap:anywhere;user-select:all}
+/* B179: a concept's page over the Home Screen app */
+.cview{position:fixed;inset:0;z-index:31;background:var(--bg);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.cview .top{padding-left:max(10px,env(safe-area-inset-left,0px))} .cview iframe{flex:1;min-height:0;width:100%;border:0}
+.obpop{position:fixed;inset:0;background:var(--scrim);z-index:30;display:grid;place-items:center;padding:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.obcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-l);padding:14px 16px;display:grid;gap:10px;width:min(520px,100%);max-height:80vh;overflow:auto;box-shadow:0 6px 24px var(--shadow)}
+.obrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}
+.obrow .grow,.obstand .grow{min-width:0}
+.ell2{overflow-wrap:anywhere}
+.obrow.failed .small,.obstand.failed .small,.u.failed .small{color:var(--bad)}
+.obstand.sending{opacity:.7}
+.u.pending.failed{opacity:1;border:1px solid var(--bad)}
+.thread.ob.sending{opacity:.75}
+.thread.ob.failed .t{color:var(--bad)}
+/* F426b: Plan's search stays in view while the queue scrolls; outside .col: a grid item sticks only in its own row */
+.planq{position:sticky;top:0;z-index:2;background:var(--bg);padding:var(--s1) var(--s4) var(--s2)} .planq>.row{max-width:688px;margin:0 auto}
+.body:has(>.planq){scroll-padding-top:60px} .card.relph{opacity:.6;border:1px dashed var(--line2)}
+.waits{display:grid;gap:var(--s3);border-left:2px solid var(--line2);padding-left:var(--s3);min-width:0} .waits>.srow{grid-template-columns:minmax(0,1fr)}
+
+@container (min-width:760px){
+  .shell{grid-template-columns:260px minmax(0,1fr)}
+  .side,.side:not(.open):not(.drag){position:relative;transform:none;box-shadow:none;width:auto;max-width:none;visibility:visible}
+  .scrim:not(.sheetscrim),.top .menu{display:none!important}
+  .top{padding:12px 18px 6px}
+  .top .title{text-align:left}
+}
+/* B846: 'Taken by the chat …' under a row's head: it opens that chat */
+.waychat{display:flex;align-items:center;gap:var(--s1);justify-self:start;max-width:100%;min-width:0;min-height:var(--tap);margin:calc(-1*var(--s3)) 0;padding:0;border:0;background:none;color:var(--muted);text-align:left;cursor:pointer;touch-action:manipulation}
+.waychat .ell{min-width:0;text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px} .waychat svg{width:14px;height:14px;flex:none}
+.waychat:hover{color:var(--fg)}
+/* F463: a concept item's options page framed in its Needs you card: the card's width, about 60vh, Expand to the screen */
+.cframe{display:grid;gap:var(--s2);min-width:0} .cframe iframe{width:100%;height:60vh;border:1px solid var(--line);border-radius:var(--r-m);background:var(--bg)}
+.cframe.full iframe{height:calc(100dvh - 120px)}
+/* F605: the page as a small strip, its maximize icon at the top right; options as lettered rows */
+.cframe.strip{position:relative;display:block} .cframe.strip>iframe{height:64px;pointer-events:none}
+.cframe.strip .cfmax{position:absolute;top:var(--s1,4px);right:var(--s1,4px);background:var(--bg);border:1px solid var(--line)}
+/* F651: the full page's Download icon, just left of its X (.cfclose) */
+.cfpage .cfdl{position:absolute;top:var(--s2);right:calc(var(--s2) + 44px + var(--s1,4px));background:var(--bg);border:1px solid var(--line);border-radius:var(--r-m)}
+.cfpage .cfdl svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
+.cfpage .cfext{position:absolute;bottom:var(--s2);right:var(--s2);background:var(--bg)}
+.optrows{display:grid;gap:var(--s1,4px);margin-top:var(--s2)}
+.optrow{display:flex;align-items:center;gap:var(--s2);min-height:var(--tap);padding:var(--s1,4px) var(--s2);border:1px solid var(--line);border-left-width:3px;border-radius:var(--r-m);background:none;color:var(--fg);text-align:left;cursor:pointer;min-width:0;font:inherit}
+.optrow .grow{display:grid;min-width:0} .optrow .olt{flex:none;width:2.2em}
+.optrow.rec{border-left-color:var(--warn)} .optrow.on{background:var(--bubble);border-color:var(--fg)} .optrow.rec.on{border-left-color:var(--warn)}
+.optrow .ostar{color:var(--warn);flex:none} .optrow.optmore{justify-content:center;color:var(--muted)}
+#sheet .optrow .ell{white-space:normal;overflow:visible}
+.optgo{align-items:center}
+/* F516: Concepts' History fold, its rows grayed */
+.chist>summary{cursor:pointer;list-style:none} .chist>summary::-webkit-details-marker{display:none} .card.past{opacity:.6}
+/* F552: a task's or landing's text, formatted (taskNote) */
+.tasknote{overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--line);border-radius:var(--r-m);padding:4px 12px}
+.tasknote h3{font-size:inherit;margin:10px 0 4px} .tasknote ul,.tasknote ol{margin:4px 0;padding-left:20px} .tasknote p{margin:6px 0}
+.notetags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.notetag{border:1px solid var(--line);border-radius:var(--r-full);padding:1px 9px;font-size:var(--fs-s);color:var(--muted)}
+.notefiles{margin:6px 0 8px} .notefiles code{display:inline-block;margin:2px 4px 2px 0}
+.tasknote{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+/* F429b: a Plan queue row's menu: three dots beside the row's head, then its icons in their place */
+.card:has(>.qmenu),.card:has(>.qacts){grid-template-columns:minmax(0,1fr) auto;column-gap:var(--s1)}
+.card:has(>.qmenu)>*,.card:has(>.qacts)>*{grid-column:1/-1}
+.card:has(>.qmenu)>:is(.fold,.row),.card:has(>.qacts)>:is(.fold,.row){grid-column:1;grid-row:1}
+.card>.qmenu,.card>.qacts{grid-column:2;grid-row:1;align-self:center;margin:-6px calc(-1*var(--s3)) -6px 0} .qacts{display:flex}
+.qmenu,.qacts button{width:var(--tap);height:var(--tap);border:0;border-radius:var(--r-s);background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer;touch-action:manipulation}
+.qmenu:hover,.qacts button:hover{background:var(--bubble)} .qmenu:active,.qacts button:active{background:var(--line2)}
+.qacts svg,.qmenu svg{width:18px;height:18px} .qacts [data-menuact="menu_remove"]{color:var(--bad)}
+.card:has(>.qacts)>.fold>.chev{display:none}
+.card.relph:has(>.qmenu),.card.relph:has(>.qacts){opacity:1} .card.relph:has(>.qmenu)>.row,.card.relph:has(>.qacts)>.row{opacity:.6}
+.qmenu.saving,.qacts.saving{animation:pulse var(--pulse) infinite}
+/* F429c: the grip of a Plan queue row, in the card's room left of the row's head (its padding) */
+.card:has(>.grip){position:relative;grid-template-rows:auto}
+.card>.grip{position:absolute;grid-column:1/-1;grid-row:1/2;left:-16px;top:-14px;bottom:-14px;width:16px;padding:0;border:0;border-radius:var(--r-s);background:none;color:var(--muted);display:grid;place-items:center;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.grip svg{width:16px;height:16px;stroke-width:2.6} .grip:hover{background:var(--bubble)}
+@media not all and (any-pointer:fine){.card>.grip{pointer-events:none}}
+.gripping,.gripping *{cursor:grabbing!important} .gripping .card{transition:transform var(--dur) var(--ease)}
+.gripping .card.gripped{transition:none;z-index:1;box-shadow:0 4px 14px var(--shadow)}
+/* F429d: a finger's hold on a Plan queue row lifts it, so it selects no words there; the opened details' words still can be */
+@media (any-pointer:coarse){.card:has(>.grip)>:is(.fold,.row){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
+/* F420: an open pull request in Status, a link to GitHub */
+.prlink{color:inherit;text-decoration:none;align-content:center;min-height:var(--tap)} .prlink .grow{min-width:0} .prlink svg{flex:none;color:var(--muted)}
+/* F766: a batch merge in Status: its tasks framed together under one small head; Merging and the waiter's words calm, not the accent */
+.mgroup{border:1px solid var(--line2);border-radius:var(--r-m);margin:6px 0;padding:0 8px} .mghead{padding:8px 0 0;color:var(--muted)}
+.status.calm{color:var(--muted)} .status.calm .livedot{background:var(--muted)}
+/* F595: the Scheduled list: a row per task that waits for a date, its buttons under it */
+.card.sched{display:flex;flex-direction:column;gap:var(--s3)}
+.schedrow+.schedrow{border-top:1px solid var(--line);padding-top:var(--s3)}
+.schedrow .btns{margin-top:var(--s2)}
+.schedrow .btn{min-height:var(--tap)}
+.schedpick{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-top:var(--s2)}
+.schedpick input[type=date]{min-height:var(--tap);font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line2);border-radius:var(--r-s);padding:0 var(--s3)}
+.schedpick .btns{margin-top:0}
+/* F442: Wait for…: the Queue's rows as ticks, the row being set marked */
+.card.waitset{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)} .waitme{cursor:default;outline:none}
+.card.waitoff{opacity:.5} .waitoff>.fold{cursor:default}
+.waittick{flex:none;width:22px;height:22px;border:1.5px solid var(--line2);border-radius:var(--r-xs);display:grid;place-items:center;color:var(--onaccent)}
+.waittick svg{width:16px;height:16px;stroke-width:2.6} [aria-checked="true"]>.waittick{background:var(--accent);border-color:var(--accent)}
+/* F606b: Home's Goals: each open goal, its tasks under it; the Goal button's text box */
+.goalrow{display:flex;flex-direction:column;gap:var(--s2)}
+.goalrow+.goalrow{border-top:1px solid var(--line);padding-top:var(--s3);margin-top:var(--s3)}
+[data-goaltext]{width:100%;box-sizing:border-box;font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line2);border-radius:var(--r-s);padding:var(--s2) var(--s3);margin:var(--s2) 0}
+[data-goal]{min-height:var(--tap)}
+/* B978: long task titles shrink with an ellipsis so the goal card never widens Home on a phone */
+[data-k="goals"]{min-width:0;max-width:100%;overflow:hidden}
+.goalrow,.goalrow>*{min-width:0;max-width:100%}
+.goalrow>b{overflow-wrap:anywhere}
+.goalrow .lrow{display:flex;min-width:0;overflow:hidden}
+.goalrow .lrow .ell{min-width:0;flex:1 1 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* F690: Work's Goals and Watchers panel: on top on a phone; on wide screens a column at the top right beside the sections */
+
+/* B1043: Work is one column at every width: no side or rail grid (040-plan.css orders the sections) */
+/* F453: a split task's parts, indented under its card in the Plan queue */
+.card.part{margin-left:calc(var(--s3) * var(--depth,1));border-left:2px solid var(--line2)}
+.partsbar{display:flex;align-items:center;gap:var(--s1);min-height:var(--tap);margin:-6px 0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;touch-action:manipulation;width:100%}
+.partsbar .chev svg{transition:transform var(--dur-fast) var(--ease)} .partsbar[aria-expanded="true"] .chev svg{transform:rotate(90deg)}
+.partsdone{display:grid;gap:var(--s2);border-left:2px solid var(--line2);padding-left:var(--s3);min-width:0}
+.partdone{display:flex;align-items:center;gap:var(--s1);min-width:0;opacity:.55} .partdone .tick{display:grid;color:var(--ok)} .partdone .tick svg{width:16px;height:16px}
+/* F124: Talk: the speaker and the mic (64px each) with the keyboard beside them; the box cross-fades in its place */
+.talkdock{display:grid;max-width:720px;margin:0 auto;align-items:end}
+.talkdock>*{grid-area:1/1;min-width:0;transition:opacity var(--dur) var(--ease),visibility var(--dur)}
+.dock .talkbox,.dock.typing .talkmic{opacity:0;visibility:hidden}
+.dock.typing .talkbox{opacity:1;visibility:visible}
+.talkmic{display:grid;gap:6px;justify-items:center;padding-bottom:4px}
+.talkrow{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:center;width:100%}
+.mic,.spk{width:64px;height:64px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.mic.hold{touch-action:none} .mic svg{pointer-events:none}
+.mic{background:var(--accent);color:var(--onaccent)}
+ .mic svg{width:28px;height:28px;stroke-width:1.8}
+.spk{justify-self:end;background:var(--surface);border:1px solid var(--line2);color:var(--fg)} .spk svg{width:26px;height:26px}
+.spk.off{color:var(--muted)} .spk.on,.tool.spkbox{color:var(--accent)}
+.spk[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}  /* B166a: read aloud on is plain to see */
+.kbd{justify-self:start;width:var(--tap);height:var(--tap);border-radius:50%;border:1px solid var(--line2);background:var(--surface);color:var(--muted);display:grid;place-items:center;cursor:pointer}
+.mic.on{background:var(--bad);color:var(--onbad);animation:pulse var(--pulse) infinite}
+.mic{position:relative} .mic.open::after{content:"";position:absolute;top:2px;right:2px;width:14px;height:14px;box-sizing:border-box;border-radius:50%;background:var(--bad);border:2px solid var(--bg)}  /* F161c: the mic is open */
+.mic:disabled{background:var(--line2);color:var(--muted);cursor:default}
+.talkline{font-size:var(--fs-m);line-height:1.45;color:var(--muted);text-align:center;min-height:1.45em;max-width:34em;overflow-wrap:anywhere}
+.speakb{justify-self:start;display:inline-grid;place-items:center;width:32px;height:32px;border:0;background:none;border-radius:var(--r-s);color:var(--muted);cursor:pointer;margin-left:-6px}
+.speakb:hover{background:var(--bubble);color:var(--fg)} .speakb.on{color:var(--accent)}
+/* F523: the mic alert: large, in the middle of the screen, taps go through it */
+/* F636: the mic note: a small line by the mic, once per cause; a tap or MIC_NOTE_MS takes it away */
+.micalert{display:block;max-width:34em;margin:0 auto;padding:4px 10px;border:0;border-radius:var(--r-s);background:none;font:inherit;font-size:var(--fs-s);line-height:1.4;text-align:center;cursor:pointer;overflow-wrap:anywhere}
+.micalert[hidden]{display:none}
+.mic.denied::before{content:"";position:absolute;left:50%;top:14px;bottom:14px;width:2px;border-radius:var(--r-full);background:currentColor;transform:rotate(45deg);opacity:.8}  /* F636: the mic is not allowed */
+/* B119: the slash command menu, above the message box */
+.box{position:relative}
+.slash{position:absolute;left:0;right:0;bottom:calc(100% + 6px);max-height:min(320px,50vh);max-height:min(320px,50dvh);overflow-y:auto;background:var(--surface);border:1px solid var(--line2);border-radius:var(--r-l);padding:4px;box-shadow:0 6px 24px var(--shadow);z-index:5}
+.slash button{display:flex;gap:10px;align-items:baseline;width:100%;border:0;background:none;color:var(--fg);text-align:left;padding:7px 10px;border-radius:var(--r-s);cursor:pointer;font:14px/1.35 var(--sans);min-width:0}
+.slash button.on{background:var(--bubble)}
+.slash b{font-weight:500;white-space:nowrap}
+.slash span{color:var(--muted);font-size:var(--fs-m);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* F115: the message box's dictation mic (beside attach), listening; one that cannot listen stays tappable and says why */
+.tool.dict.on{background:var(--bad);border-color:var(--bad);color:var(--onaccent);animation:pulse var(--pulse) infinite}
+.tool.dict.off{opacity:.55}
+.inrow{display:flex;align-items:flex-start;gap:8px;min-width:0}
+.inrow textarea{flex:1;min-width:0}
+.pr{display:none}
+@media (pointer:coarse){.tool{height:40px;min-width:40px}.send{width:40px;height:40px}.box .act{height:40px}}
+@media (pointer:coarse){.feedtouch{display:block} .keyb{display:inline-flex} .keys{display:grid}}
+/* F115: a chat (and Talk) looks like the terminal: monospace, the app's own colours (--t-*), a '>' prompt, tool lines as the agent's terminal draws them */
+:root{--t-bg:var(--bg);--t-fg:var(--fg);--t-dim:var(--muted);--t-line:var(--line2);--t-raise:var(--side);--t-cur:var(--bubble);
+  --t-accent:var(--accent);--t-red:var(--bad);--t-green:var(--ok);--t-yellow:var(--warn);--t-blue:var(--accent)}
+.main.term{--bg:var(--t-bg);--fg:var(--t-fg);--muted:var(--t-dim);--faint:var(--t-dim);--line:var(--t-line);--line2:var(--t-line);
+  --surface:var(--t-raise);--side:var(--t-raise);--bubble:var(--t-cur);--accent:var(--t-accent);--accent2:var(--t-accent);
+  --ok:var(--t-green);--bad:var(--t-red);--warn:var(--t-yellow);background:var(--bg);color:var(--fg)}
+.main.term .msgs{font:14px/1.55 var(--mono);gap:14px}
+.main.term .u{justify-self:stretch;max-width:100%;background:var(--bubble);border-radius:var(--r-s);padding:6px 10px 6px 2em;position:relative;font:inherit}
+.main.term .u::before{content:'>';position:absolute;left:.75em;top:6px;color:var(--muted)}
+.main.term .a,.main.term .a h1,.main.term .a h2,.main.term .a h3,.main.term .a h4{font:inherit}
+.main.term .a h1,.main.term .a h2,.main.term .a h3,.main.term .a h4{font-weight:700}
+.main.term .a .lead{font:500 12.5px var(--mono)}
+.main.term .a .say{position:relative;padding-left:1.6em;min-width:0}
+.main.term .a .say::before{content:'●';position:absolute;left:0;color:var(--fg)}
+.main.term .a code{font:inherit;color:var(--t-blue)}
+.main.term .a pre{font:13px/1.5 var(--mono)}
+.main.term .think{font:13px var(--mono)}
+.main.term .box{border-radius:var(--r-m);padding:10px 10px 8px 12px}
+.main.term .box textarea{font:16px/1.45 var(--mono)}  /* 16px: a phone does not zoom into it */
+.main.term .pr{display:block;font:16px/1.45 var(--mono);color:var(--muted);padding:2px 0}
+.main.term .dock{background:linear-gradient(transparent,var(--bg) 30%)}
+
+/* F206: the frame stays loaded out of sight; until a chat's terminal is drawn its last screen (in the frame) or its latest
+   messages stand there, under a thin moving line */
+.feed[hidden]{display:block!important;position:absolute;inset:0;visibility:hidden;pointer-events:none}
+.feed iframe.blank{opacity:0}
+.feedstand{position:absolute;left:0;right:0;top:var(--feedbar,0px);bottom:var(--feeddock,0px);overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;background:var(--bg);pointer-events:none;padding-bottom:var(--s3)}
+.feedstand .col{flex:none;width:100%}
+/* B819: as the terminal draws them (standCells(): its size, its columns, its rows); 14px is session_frame.PAD's */
+.main .feedstand{font-family:ar-box,var(--mono);--hmuted:var(--muted);--hcode:var(--t-blue);--hlink:var(--t-accent);--hminebg:var(--bubble);--hmine:var(--fg);--hmmuted:var(--muted)}
+.standrows{flex:none;padding:0 14px} .standrows>div{height:var(--hcell);line-height:var(--hcell);white-space:pre}
+.standrows .hy{display:inline-block;height:100%;vertical-align:top} .standrows b{display:inline-block;width:calc(var(--w)*var(--hw));font-weight:inherit;letter-spacing:0}
+.feedline{position:absolute;left:0;right:0;top:var(--feedbar,0px);height:2px;overflow:hidden;pointer-events:none}
+.feedline::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,var(--accent),transparent);animation:feedline var(--pulse) linear infinite}
+@keyframes feedline{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.feedsay{top:calc(var(--feedbar,0px) + var(--s3))}
+.feedend{max-width:720px;margin:0 auto 8px}
+.top button.title{display:flex;align-items:center;justify-content:center;gap:var(--s1)} .top button.title .tt{min-width:0;overflow:hidden;text-overflow:ellipsis} .top button.title svg{width:14px;height:14px;transform:rotate(90deg);color:var(--muted)}
+@container (min-width:760px){.top button.title{justify-content:flex-start}}
+.swc .grow{min-width:0;display:grid} .swc[aria-current] .ell:first-child{font-weight:500}
+/* F191b: the session history, a native scroller over the session's frame; see-through until it is armed (092-history.js) */
+.feedpast{position:absolute;inset:0;overflow:hidden scroll;overscroll-behavior:none;overflow-anchor:none;opacity:0;background:var(--feed);scrollbar-width:none;pointer-events:none;touch-action:pan-y pinch-zoom;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;outline:0}
+.feedpast::-webkit-scrollbar{display:none}
+.feedpast.armed{opacity:1;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+.feedpast.up{pointer-events:auto}
+.feedpast.up:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media (pointer:coarse){.feedpast{pointer-events:auto}}
+#pastterm{position:static;padding:0;cursor:text} .feedpast:not(.armed) #pastterm{pointer-events:none} #pastrows{position:relative;overflow:hidden}
+.hchunk{position:absolute;left:var(--hleft,14px);right:0;margin-top:var(--hpad,0)} .hchunk>div{height:var(--hcell);line-height:var(--hcell);white-space:pre;overflow:hidden}
+.feedpast.armed .hchunk *{-webkit-user-select:text;user-select:text}
+.hchunk b{display:inline-block;width:calc(var(--w)*var(--hw));font-weight:inherit;letter-spacing:0;overflow:visible}
+.hfold{cursor:pointer} .hm{color:var(--hmuted)} .hb{font-weight:bold} .hi{font-style:italic} .hu{text-decoration:underline} .hx{text-decoration:line-through} .hd{opacity:.5}
+.hc{color:var(--hcode)} .hl{color:var(--hlink)} .hr{color:var(--hbad)} .hk{color:var(--hok)} .hw{color:var(--hwarn)}
+.hy{background:var(--hminebg);color:var(--hmine)} .hy .hm{color:var(--hmmuted)}
+.hp{background:var(--haddbg);color:var(--hadd)} .hg{background:var(--hgonebg);color:var(--hgone)} .hpn{color:var(--haddn)} .hgn{color:var(--hgonen)}
+/* its button back to the live session floats over the lines just above the box; nothing is drawn beside it, and a press there is the text's (B788) */
+.pastjump{position:absolute;left:0;right:0;bottom:56px;height:56px;display:grid;place-items:center;opacity:0;visibility:hidden;pointer-events:none;translate:0 calc(-1*var(--up,0px));transition:opacity var(--dur-fast) var(--ease),visibility var(--dur-fast),translate var(--dur-bars) var(--ease)}
+.pastjump.on{opacity:1;visibility:visible} .main.slim .pastjump{translate:0 0} .main.still .pastjump{transition:none}
+.pastjump button{pointer-events:auto;position:relative;width:var(--tap);height:var(--tap);border-radius:50%;border:1px solid var(--line2);background:var(--surface);color:var(--fg);display:grid;place-items:center;cursor:pointer}
+.pastjump svg{width:18px;height:18px} .pastjump .bdot{display:none} .pastjump.fresh .bdot{display:block;position:absolute;top:2px;right:2px}
+/* F578: a landed task's Review page, over the History view */
+.landedrev{position:fixed;inset:0;z-index:50;overflow:auto;background:var(--bg);padding:12px}
+.landedrev .landedbar{display:flex;justify-content:flex-end}
+.landedrev details.diff{margin:6px 0}
+/* F192a1: the question card, above a chat's message box */
+.qcard{max-width:720px;margin:0 auto var(--s2);padding:var(--s3);gap:var(--s2);max-height:min(400px,45dvh);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+.app.kb .qcard{max-height:40cqh}
+.qcard .btn{min-height:var(--tap);text-align:left;overflow-wrap:anywhere;min-width:0} .qcard>.btn{width:100%}
+.qheld .grow{min-width:0;overflow-wrap:anywhere} .qheld .row{flex-wrap:nowrap} .qheld .btn{flex:none}
+/* B956: the Undo strip of an answer held to one of several questions: one line above the box */
+.qundo{max-width:720px;margin:0 auto var(--s2);padding:0 var(--s3);gap:var(--s2);flex-wrap:nowrap;align-items:center;color:var(--muted)} .qundo .grow{min-width:0} .qundo .btn{flex:none;min-height:var(--tap)}
+/* F192a2: Chat about this, and the question marked above the box */
+.qcard .qchat{background:none;border-color:transparent;color:var(--muted)}
+.qcard.qabout{flex:none;max-height:min(140px,25dvh)} .app.kb .qcard.qabout{max-height:min(140px,25cqh)} .qabout .row{flex-wrap:nowrap;align-items:flex-start} .qabout .grow{min-width:0} .qabout .small,.qabout .q{display:block}
+.qabout .q{overflow-wrap:anywhere} .qabout .icon{flex:none;min-width:var(--tap);min-height:var(--tap)}
+/* F437a: Minimize, at the card's top right; minimized: one line */
+.qtop{flex-wrap:nowrap;align-items:flex-start} .qtop .grow{min-width:0} .qtop .icon{flex:none;width:var(--tap);height:var(--tap);margin:calc(-1*var(--s2)) calc(-1*var(--s2)) 0 0}
+.qcard.qmin{flex:none;padding:0 var(--s1) 0 var(--s3)} .qmin .row{flex-wrap:nowrap} .qmin .ell{min-width:0;font-size:var(--fs-m);color:var(--muted)} .qmin .icon{width:var(--tap);height:var(--tap)}
+/* F437c: scrolled up, the card hides; a held answer and the mark stay.
+   B854b: it keeps no room, so the chat's text shows down to the message box */
+.main.sess .qcard{transition:opacity var(--dur) var(--ease),visibility var(--dur)} .main.sess.still .qcard{transition:none}
+.main.sess.qaway .qcard:not(.qheld,.qabout,.qmin){display:none}  /* F511: the Decide pill stays while scrolled up */
+.main.sess.qaway .dockwrap{pointer-events:none} .main.sess.qaway .dockwrap .dock{background-color:transparent;transition-delay:0s}
+.main.sess.qaway:not(.slim) :is(.dock>:not(.schips,.keys,.gone0),:is(.schips,.keys)>*,.slimground){pointer-events:auto}
+@media (pointer:coarse){.main.sess.qkeys .dock:has(>.keys) .qcard:not(.qheld,.qabout){margin-bottom:calc(var(--s2) - 2*var(--tap) - 14px)}}  /* the key row: two rows, 6px, 8px */
+.qrow{cursor:pointer}  /* F496: a tap on the top row minimizes or shows the question */
+/* F192b2: several questions: one card each in a sideways swipe row, the next card's edge showing, and the count */
+.qmany{max-width:720px;min-width:0;margin:0 auto var(--s2)}
+.qswipe{display:flex;gap:var(--s2);overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}
+.qswipe::-webkit-scrollbar{display:none}
+.qswipe>.qcard{flex:0 0 calc(100% - 2*var(--s4));min-width:0;margin:0;scroll-snap-align:start}
+.qone .qtop .icon{flex:none;width:var(--tap);height:var(--tap);margin:calc(-1*var(--s2)) calc(-1*var(--s2)) 0 0}
+.qcount{text-align:center;color:var(--muted);padding-top:var(--s1)}
+/* B1000: ‹ › beside the count; a card hands a sideways swipe or trackpad scroll on to the row (its own contain is up and down only) */
+.qnavrow{display:flex;justify-content:center} .qnav{display:inline-flex;align-items:center;gap:var(--s1)} .qnav .qcount{padding-top:0}
+.qstep{flex:none;width:var(--tap);height:var(--tap)} .qstep:disabled{opacity:.35;cursor:default}
+.qstep svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
+.qmin .qnav{flex:none} .qswipe>.qcard{overflow-x:hidden;overscroll-behavior-x:auto;overscroll-behavior-y:contain}
+.main.sess.qaway .qmany{display:none}
+.qmin .qcount{padding-top:0;flex:none}  /* F192c1: the count on the minimized line */
+/* F585: the popup bar (popupBar): title, minimise and ✕ on every popup card; on the task card it sits flush */
+.pbar{flex-wrap:nowrap} .pbar .icon{flex:none} .pbar .pclose svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
+.tcard .pbar{align-items:center;min-height:var(--tap)} .tcard .pbar .icon{margin:0} .tcard .pbar .small{color:var(--muted);flex:none}
+/* F601: the row steps one card at a time, sideways on a phone too */
+.qswipe{touch-action:pan-x pan-y pinch-zoom} .qswipe>.qcard{scroll-snap-stop:always}
+/* F758: a question answered elsewhere: closed, its pick ticked, no buttons */
+.qshut .qshutopt{display:flex;gap:var(--s2);align-items:center;color:var(--muted);padding:2px 0}
+.qshut .qshutopt.on{color:inherit;font-weight:600}
+.qshut .qshuttick{width:18px;display:inline-flex}
+/* B1242: its head minimizes it to a chip on the session's chip row: the question, shortened, and the pick */
+.qshut .qshuthead{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:var(--tap)}
+.qschip{max-width:100%;min-width:0} .qschip .ell{min-width:0}
+/* F444c: an answer to Ask about it, under its change in a pitch's Ask… fold */
+.review-ans{border-left:3px solid var(--line);padding:2px 0 2px 10px;margin:6px 0}
+.review-ans p{margin:4px 0}
+/* F607: a Draft row's second line (Draft · its model) */
+.crow.draft .t{display:flex;flex-direction:column;min-width:0} .crow.draft .dsub{font-size:var(--fs-s);color:var(--muted)}
+/* F748: a chat whose box keeps unsent text: a small Draft line under its name */
+.crow .t:has(.unsent){display:flex;flex-direction:column;min-width:0} .crow .dsub.unsent{font-size:var(--fs-s);color:var(--muted)}
+/* F83: the state pill, badges and dots */
+.pill{font-size:var(--fs-s);font-weight:600;border:1px solid currentColor;border-radius:var(--r-full);padding:2px 9px;white-space:nowrap;flex:none;background:none;cursor:pointer;color:var(--muted)}
+.pill.ok{color:var(--ok)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--bad)}
+.btns.tight{gap:6px} .btns.tight .btn{padding-inline:9px;font-size:var(--fs-m)}
+.bdot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
+.icon.menu{position:relative} .icon.menu .bdot{position:absolute;top:calc(50% - 15px);right:calc(50% - 15px);width:9px;height:9px;border:2px solid var(--bg);box-sizing:content-box}
+.tag{font-size:var(--fs-s);border-radius:var(--r-full);padding:1px 8px;background:var(--bubble);color:var(--muted);white-space:nowrap} .tag.warn{color:var(--warn)} .tag.acc{color:var(--accent)}
+/* F128: quiet chats; F129: a chat's name being edited, a touch row's menu */
+.qline{display:flex;align-items:center;gap:8px;font-size:var(--fs-xs);color:var(--muted);padding:10px 10px 4px} .qline::after{content:'';flex:1;height:1px;background:var(--line2)}
+button.qfold{all:unset;box-sizing:border-box;width:100%;cursor:pointer;min-height:var(--tap)} .qline.qfold{display:flex;align-items:center;gap:8px;font-size:var(--fs-xs);color:var(--muted);padding:10px 10px 4px} .sec.qfold{display:flex;align-items:center;gap:8px;font-size:var(--fs-m);color:var(--muted);margin-top:10px}  /* F664: the Quiet heading folds */
+.qfold .chev{display:inline-flex;transition:transform var(--dur) var(--ease)} .qfold .chev svg{width:12px;height:12px} .qfold[aria-expanded="true"] .chev{transform:rotate(90deg)}
+.crow.quiet .thread{color:var(--muted)} .crow.quiet .t{opacity:.75}
+.renform{margin:0;padding:2px 4px;display:flex;align-items:center;gap:var(--s1)} .renform .icon{color:var(--muted)} .renform input{flex:1;min-width:0;border:1px solid var(--accent);border-radius:var(--r-s);background:var(--bg);color:var(--fg);padding:6px 8px;font:16px/1.3 var(--sans)}
+.rowmenu,.rowacts{display:none}
+@media (hover:none){
+  .crow .rowmenu,.rowacts button{touch-action:manipulation}
+  .rowacts{position:absolute;right:0;top:0;bottom:0;display:flex;align-items:center}  /* F187: Delete stands where the dots were */
+  .rowacts button{width:var(--tap);height:var(--tap);border:0;border-radius:var(--r-s);background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer}
+  .rowacts button:active{background:var(--line2)} .rowacts [data-pin].on{color:var(--accent)} .rowacts [data-del]{color:var(--bad)} .rowacts svg{width:18px;height:18px}
+  .app:has(.crow.open) .main,.app:has(.crow.open) .main *{pointer-events:none!important}  /* a tap there only closes the row: no keyboard, no mic */
+  .crow .del:not(.undo),.crow .pin:not(.on),.crow .ren{display:none}
+  .crow .rowmenu{position:absolute;right:0;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;border-radius:var(--r-s);background:none;color:var(--muted);display:grid;place-items:center}
+  .crow .pin.on{right:38px} .crow[data-crow] .thread{padding-right:44px} .crow.pinned .thread{padding-right:74px!important}
+  .crow.open .pin.on{display:none} .crow.open .thread{padding-right:calc(3*var(--tap) + 4px)!important}
+  .thread,.ni,.prow,.shadd{min-height:var(--tap)}
+}
+/* a row that folds open in place (a slot, a task, a setting), and what it shows (.foldin) */
+.foldin{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0} .srow>.foldin{gap:var(--s2)} .col>.foldin{gap:12px} .sheet>.foldin{gap:var(--s1)}
+.srow{display:grid;gap:var(--s2);border-top:1px solid var(--line);padding-top:var(--s3)} .srow:first-child{border-top:0;padding-top:0}
+.tap{cursor:pointer} .fold{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;padding:0;text-align:left;color:inherit;cursor:pointer;min-width:0;min-height:32px}
+.fold .chev svg{transition:transform var(--dur-fast) var(--ease)} .fold[aria-expanded="true"] .chev svg{transform:rotate(90deg)}
+.tasktext{font:13px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--line);border-radius:var(--r-m);padding:10px 12px;margin:0}
+.lrow{display:flex;gap:12px;justify-content:space-between;align-items:baseline;min-width:0} .lrow span:first-child{min-width:0;overflow-wrap:anywhere} .lrow .small{white-space:nowrap}
+/* F124: the sheet */
+.sheetscrim{z-index:11}
+.sheet{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;max-height:85%;overflow:auto;overscroll-behavior:contain;z-index:12;background:var(--surface);border:1px solid var(--line2);border-bottom:0;border-radius:var(--r-l) var(--r-l) 0 0;padding:8px 16px 20px;padding-bottom:max(20px,env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s1);align-content:start;box-shadow:0 -8px 24px var(--shadow);transform:translateY(103%);visibility:hidden;transition:transform var(--dur-spring) var(--spring-soft),visibility var(--dur-spring);outline:0}
+.sheet.open{transform:none;visibility:visible}
+.sheet.open:not(.drag){transition:transform var(--dur-spring) var(--spring-soft)}  /* F162a2: visible at once, so it can take focus */
+#sheet:focus-visible{outline:none}
+.grab{width:36px;height:4px;border-radius:var(--r-xs);background:var(--line2);justify-self:center;margin-bottom:var(--s1)}
+.sheet h2{font:500 17px/1.3 var(--serif);margin:0 0 var(--s1)}
+.sheet .sec{margin-top:var(--s2)}
+.it{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:var(--tap);border:0;border-bottom:1px solid var(--line);background:none;padding:6px 2px;text-align:left;cursor:pointer;color:var(--fg);text-decoration:none}
+.it:hover{background:var(--bubble)} .it.bad{color:var(--bad)} .it .k{font:12px var(--mono);color:var(--muted);flex:none} .it:last-child{border-bottom:0}
+.it.setrow{cursor:default} .it.setrow:hover{background:none}
+.it .lab{display:flex;align-items:center;gap:10px;min-width:0} .it .ico{flex:none;width:20px;display:flex;color:var(--muted)} .it .ico svg{width:18px;height:18px}  /* B763b: the run sheet's icon column */
+.sheet pre.out{font:12.5px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+/* F162: a Needs you item's popup: the sheet on a phone, a centred dialog on a wide screen; its answers stay on screen */
+.sheet.dlg{padding-bottom:0} .app.kb .sheet.dlg{padding-bottom:0}
+.asktop{display:flex;gap:var(--s3);justify-content:space-between;align-items:flex-start} .asktop h2{min-width:0;overflow-wrap:anywhere} .asktop .btn{flex:none}
+.askbody{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s3);padding-block:var(--s3);overflow-wrap:anywhere} .askbody p,.askbody h3{margin:0} .askbody h3{font-size:var(--fs-m);color:var(--muted);font-weight:600}
+.askbody ol,.askbody ul{margin:var(--s1) 0 0;padding-left:22px;display:grid;gap:var(--s2)} .asktext{display:grid;gap:var(--s2);font-size:var(--fs-n)} .asklink{color:var(--accent);min-height:var(--tap);display:flex;align-items:center;gap:var(--s1)}
+.askbody .fold{min-height:var(--tap)} .shots{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s1)}
+.shot{width:92px;height:120px;border:1px solid var(--line2);border-radius:var(--r-m);background:var(--bubble);padding:0;overflow:hidden;cursor:pointer} .shot img{width:100%;height:100%;object-fit:cover;display:block}
+.shotbig{border:0;background:none;padding:0;cursor:zoom-out;min-width:0} .shotbig img{display:block;max-width:100%;margin:0 auto;border-radius:var(--r-m)}
+.shotvideo{display:block;width:100%;max-height:70vh;margin-top:var(--s2);border-radius:var(--r-m);background:var(--bubble)} .shotvideo+.small{margin-top:var(--s1)}
+.give{display:grid;gap:var(--s1)} .give+.give{margin-top:var(--s3)} .askbody h3+.give{margin-top:var(--s1)} .give .v-bad{color:var(--bad)} .askbody li .btns,.askbody li pre{margin-top:var(--s1)}
+.shotfly{position:fixed;left:0;top:0;max-width:none;z-index:13;pointer-events:none}
+/* not over the fields */ .askfoot.end{position:static}
+.askfoot{position:sticky;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding-block:var(--s3) max(var(--s3),env(safe-area-inset-bottom,0px));display:grid;gap:var(--s2)} .app.kb .askfoot{padding-bottom:var(--s3)}
+@container (min-width:760px){
+  .sheet.dlg{top:0;bottom:0;margin:auto;height:fit-content;max-width:600px;border-bottom:1px solid var(--line2);border-radius:var(--r-l);padding-top:var(--s4);opacity:0;transform:translateY(var(--s4));transition:transform var(--dur-slow) var(--ease),opacity var(--dur-slow) var(--ease),visibility var(--dur-slow)}
+  .sheet.dlg.open{opacity:1;transform:none} .sheet.dlg.open:not(.drag){transition:transform var(--dur-slow) var(--ease),opacity var(--dur-slow) var(--ease)} .sheet.dlg .grab{display:none}
+}
+/* form controls: a switch, a select, a text field */
+.sw{appearance:none;-webkit-appearance:none;width:44px;height:26px;border-radius:var(--r-full);border:1px solid var(--line2);background:var(--bubble);position:relative;cursor:pointer;flex:none;margin:0;transition:background-color var(--dur-fast) var(--ease)}
+.sw::after{content:'';position:absolute;left:2px;top:2px;width:20px;height:20px;border-radius:50%;background:var(--surface);box-shadow:0 1px 3px var(--shadow);transition:transform var(--dur-fast) var(--ease)}
+.sw:checked{background:var(--accent);border-color:var(--accent)} .sw:checked::after{transform:translateX(18px)}
+.sw:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.fld{width:100%;min-width:0;border:1px solid var(--line2);border-radius:var(--r-m);background:var(--bg);color:var(--fg);padding:8px 10px;font:16px/1.35 var(--sans)} textarea.fld{font-family:var(--mono);resize:vertical}
+.it .fld{width:auto;max-width:60%}
+/* F650: words wider than their box slide sideways on their own (marqSweep, by the box's scroll place); tapped, or
+   under reduced motion, they wrap */
+.marq{white-space:nowrap;overflow:hidden;text-overflow:clip;overflow-wrap:normal}
+.marqstop{white-space:normal;overflow-wrap:anywhere;text-overflow:clip}
+/* F97: Settings */
+.setline{justify-content:space-between;flex-wrap:nowrap} .setname{flex:1;min-width:0;display:flex;overflow-wrap:anywhere} .setname b{display:block;font-weight:600} .setname .small{display:block} .fold.setname{min-height:var(--tap)}
+.setpick{width:auto;max-width:50%;flex:none} .setkey{font:var(--fs-s) var(--mono);overflow-wrap:anywhere} .setval{font-size:var(--fs-m);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40%;flex:none}
+.setpath{overflow-wrap:anywhere} .setpath.v-bad{color:var(--bad)}
+.setq{position:relative;display:flex;min-width:0} .setq .fld{padding-right:var(--tap);-webkit-appearance:none;appearance:none} .setq .fld::-webkit-search-cancel-button{display:none}
+.setq .x{position:absolute;right:0;top:50%;width:var(--tap);height:var(--tap);transform:translateY(-50%);display:grid;place-items:center;padding:0;color:var(--muted)} .setq .x svg{width:18px;height:18px}
+.setlogin{flex-wrap:nowrap;align-items:center;gap:var(--s2)} .setlogin .grow{min-width:0;overflow-wrap:anywhere} .setlogin .btn{flex:none;min-height:var(--tap)} .setlogin .v-bad{color:var(--bad)}
+/* F462: Settings' two tabs, and on Project the marker of a row this device overrides */
+.settabs{gap:var(--s2);flex-wrap:nowrap} .settabs .btn{flex:1;min-height:var(--tap)}
+/* F603: This project's split pill, with the Save scope toggle inside */
+.setsplit{display:flex;align-items:center;gap:var(--s2);padding-top:0;padding-bottom:0} .setsplit button{background:none;border:0;color:inherit;font:inherit;cursor:pointer;min-height:var(--tap)}
+.setsplitname{flex:1;text-align:left} .setdiv{align-self:stretch;width:1px;margin:var(--s2) 0;background:currentColor;opacity:.4}
+.setscope{display:flex;gap:2px} .setsc{font-size:var(--fs-s)!important;padding:0 var(--s2);border-radius:var(--r-full);opacity:.75} .setsc.on{opacity:1;font-weight:600;background:var(--bg)!important;color:var(--fg)!important}
+.setover{display:block;min-height:var(--tap);padding:0;background:none;border:0;color:var(--warn);font-size:var(--fs-s);text-align:left;cursor:pointer} .setsame{color:var(--muted)}
+.setown{flex-wrap:nowrap;align-items:center;gap:var(--s2)} .setown .btn{flex:none;min-height:var(--tap)}
+/* F448b: Project file rows: a long list or table fills the row's width; what a change risks, or why it cannot change now */
+textarea.setlong{width:100%;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere} .setwarn{color:var(--warn)} .setlock{color:var(--muted)}
+/* C55b: a setting asked as a question */
+.setask{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)} .setask .btn{min-height:var(--tap)}
+/* F471: the runner version at the foot of Settings */
+.setver{color:var(--muted);text-align:center}
+/* F202b: the Settings page's bar, a row of its own under the view, so it covers nothing */
+.setbar{flex:none;padding:var(--s2) var(--s4);padding-left:max(var(--s4),env(safe-area-inset-left,0px));padding-right:max(var(--s4),env(safe-area-inset-right,0px));border-top:1px solid var(--line);background:var(--surface)}
+.setbar .row{max-width:688px;margin:0 auto;flex-wrap:nowrap;min-height:var(--tap)} .setbar .btn{min-height:var(--tap);flex:none} .setbar .btns{margin:0;flex-wrap:nowrap} .setbar .grow{min-width:0;overflow-wrap:anywhere}
+.setnew.v-bad{color:var(--bad)}
+/* F680: the default view's sections under Work's sticky jump bar (.workjump, 040-plan.css); a section's head mark takes no room */
+.setsecs{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;touch-action:pan-y pinch-zoom} .setjumphead{display:block;height:0;margin-bottom:-12px}
+/* F681: a value that can change looks like a control: a bordered box with its unit; plain grey text is read only */
+.setval.setbox{color:var(--fg);border:1px solid var(--line);border-radius:var(--r-s);padding:4px var(--s2);background:var(--bg)}
+.setnum{display:inline-flex;align-items:center;gap:var(--s1);border:1px solid var(--line);border-radius:var(--r-s);padding:0 var(--s2) 0 0;background:var(--bg);flex:none;color:var(--muted)} .setnum .fld{border:0;background:none}
+.card.setbasics{border-color:var(--accent)}
+/* F681: a usage limit's bar: what is used, and the limit as a mark to drag */
+.setuse{display:grid;gap:var(--s1);padding:var(--s1) 0} .setusebar{position:relative;height:var(--tap);display:flex;align-items:center}
+.setusebar::before{content:'';position:absolute;left:0;right:0;height:8px;border-radius:var(--r-full);background:var(--bubble)}
+.setused{position:absolute;left:0;height:8px;border-radius:var(--r-full);background:var(--accent);opacity:.6} .setusebar.over .setused{background:var(--warn);opacity:1}
+.setlimit{position:relative;width:100%;margin:0;background:transparent;-webkit-appearance:none;appearance:none;height:var(--tap)}
+.setlimit::-webkit-slider-runnable-track{background:transparent;height:8px} .setlimit::-moz-range-track{background:transparent}
+.setlimit::-webkit-slider-thumb{-webkit-appearance:none;width:6px;height:24px;margin-top:-8px;border-radius:var(--r-xs);background:var(--fg);cursor:ew-resize}
+.setlimit::-moz-range-thumb{width:6px;height:24px;border:0;border-radius:var(--r-xs);background:var(--fg);cursor:ew-resize}
+/* T69: [models] sizes, its two pickers one under the other, each beside its label and as wide as its model name */
+.setsizes{display:flex;flex-direction:column;align-items:flex-end;gap:var(--s1);flex:none} .setsizes label.small{display:flex;align-items:center;gap:var(--s2);color:var(--muted)} .setsizes .setpick{max-width:none}
+/* F169: Tools */
+.tooltext{overflow-wrap:anywhere;white-space:pre-line} label.small{display:grid;gap:var(--s1)} label.row.small{display:flex;flex:none;min-height:var(--tap)} .masked{-webkit-text-security:disc}
+.setparts{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s5)} .setparts label{display:flex;align-items:center;gap:var(--s2);min-height:var(--tap);color:var(--muted)} .setparts .fld{width:auto}
+.step{display:flex;align-items:center;gap:var(--s2);flex:none} .step .btn{min-width:var(--tap);min-height:var(--tap);justify-content:center;padding-inline:0} .step b{min-width:1.5em;text-align:center}
+.dockwrap{position:relative;will-change:transform}
+.toolbtns .btn{max-width:100%;min-width:0;text-align:left;overflow-wrap:anywhere} .devbtn{display:grid;gap:var(--s2);margin-bottom:var(--s3)} .pressed{display:grid;gap:var(--s1)} .pressed .v-bad{color:var(--bad)}  /* F428d */
+.untiltasks{margin:0;padding-left:var(--s4);display:grid;gap:var(--s1);overflow-wrap:anywhere}  /* F427d */
+/* the Tools page's sections: one box each, a row per thing, what a row holds folded under its name */
+.toollist{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-l);min-width:0} .tooluse{padding-right:var(--s4)}
+.toollist>.card{border:0;border-radius:0;background:none;padding:var(--s1) var(--s4);gap:var(--s1)} .toollist>.card+.card{border-top:1px solid var(--line)}
+.toolrow{flex-wrap:nowrap;min-height:var(--tap)} .toolrow>.btn{flex:none} .toolrow>.grow{overflow-wrap:anywhere}
+.toolhead{min-height:var(--tap)} .toolhead b{font-weight:600} .toolhead .grow>.small{display:block;overflow-wrap:anywhere}  /* B1166: wraps, so a long state is read whole and nothing runs past 390px */
+.toolhead::before{content:'';flex:none;width:7px;height:7px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg)} .toolhead[aria-expanded="true"]::before{transform:rotate(45deg)}
+/* what a row holds looks the same outside .toollist too: while it closes it is a copy there */
+.foldin.toolin{gap:var(--s2);padding:0 0 var(--s3) 19px} .foldin.toolin[hidden]{display:none} .toollist>.card>:is(.small,.untiltasks){margin-bottom:var(--s2)}
+/* what takes another's place in a row (a question for its buttons, and back) opens there, in step with what moves under it */
+.toolswap.enter{animation:toolswap var(--dur-spring) var(--spring-soft) backwards} @keyframes toolswap{from{opacity:0;transform:translateY(-4px)}}
+@media (any-pointer:coarse){:is(.toollist,.toolin) .btn{min-height:var(--tap)}}
+/* F171: Talk's chat runs behind the top bar, the buttons and the message box. seeRoom() measures the room they take, so at
+   rest the newest words are clear of them; nothing lies behind the buttons, so a touch between them is the chat's */
+.main.see .top,.main.see .dockwrap,.main.see .notices{position:absolute;left:0;right:0}
+.main.see .top{top:0;transition:transform var(--dur-slow) var(--ease)} .main.see .dockwrap{bottom:0;z-index:2;pointer-events:none}
+.main.see .notices{top:var(--seebar,0px);transition:transform var(--dur-slow) var(--ease)}
+.main.see .body{padding:var(--seetop,0px) 0 var(--seedock,0px);scroll-padding:var(--seetop,0px) 0 var(--seedock,0px)}
+.main.see .dock{background:none} .app:not(.kb) .main.see{margin-bottom:calc(-1*env(safe-area-inset-bottom,0px))}
+.app:not(.kb) .main.see .dock{padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+.main.see .talkline,.main.see .foot{justify-self:center;width:fit-content;margin-inline:auto;border-radius:var(--r-xl);padding:2px 12px} .main.see .foot{color:var(--muted)} @media (pointer:coarse){.main.see .foot:has(.keysl){display:none}}
+.main.see :is(.talkline,.foot,.box,.talkrow button,.talkmic .btn){pointer-events:auto}
+.main.see :is(.top,.notices){background:color-mix(in srgb,var(--bg) 62%,transparent)}
+.main.see :is(.talkline,.foot,.box,.spk,.kbd,.talkmic .btn){background:color-mix(in srgb,var(--surface) 72%,transparent)}
+.main.see :is(.top,.notices,.talkline,.foot,.box,.spk,.kbd,.talkmic .btn){-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3)}
+.main.see .mic{box-shadow:0 2px 14px var(--shadow)}
+.main.see.away .top:not(:has(:focus-visible)){transform:translateY(calc(-100% - env(safe-area-inset-top,0px)))} .main.see.away .top:not(:has(:focus-visible))+.notices{transform:translateY(calc(-1*var(--seebar,0px)))}
+@media (prefers-reduced-transparency:reduce){.main.see :is(.top,.notices,.dock){background:var(--bg)} .main.see .dock{pointer-events:auto} .main.see :is(.talkline,.foot,.box,.spk,.kbd,.talkmic .btn){background:var(--surface)} .main.see :is(.top,.notices,.talkline,.foot,.box,.spk,.kbd,.talkmic .btn){-webkit-backdrop-filter:none;backdrop-filter:none}}
+/* F466d: the Tools page's terminal. F679: it fills the screen, with tabs above and a key bar below */
+#sheet:has(.termsheet){max-width:none;max-height:none;top:0;border-radius:0;padding:4px 8px;padding-bottom:max(8px,env(safe-area-inset-bottom,0px));grid-template-rows:auto minmax(0,1fr)}
+#sheet:has(.termsheet)>.grab{display:none}
+.termsheet{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto auto auto;gap:6px;min-height:0;height:100%}
+.termbar{display:flex;gap:6px;align-items:center;min-width:0}
+.termtabs{display:flex;gap:4px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:none}
+.termbar .btn,.termtab{min-height:var(--tap);min-width:var(--tap);justify-content:center;flex:none}
+.termtab.on{background:var(--bubble);border-color:var(--fg)}
+.termplaces{flex-wrap:wrap}
+.termbody{min-height:0;display:grid}
+.termbody>*{grid-area:1/1;min-height:0}
+.termout{height:100%;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.termframe{display:block;width:100%;height:100%;border:0;border-radius:var(--r-s)}
+.termbody>[hidden]{display:none}
+.termkeys{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.termkeys .btn{min-width:var(--tap);min-height:var(--tap);justify-content:center;flex:none}
+.termmod.on{background:var(--fg);color:var(--bg)}
+.termline{display:flex;gap:6px} .termline .fld{flex:1;min-width:0}
+.termsheet [hidden]{display:none}
+/* F711 (concept K50 A): one popup with the concept's full page (.cfpage .cfbox): on a desk it is a large rounded box,
+   92% of the window over the dimmed page, and grows from the button that opened it (popFrom); on a phone it stays the
+   full-screen sheet that slides up. The key bar is for touch only: a mouse and keyboard have the keys */
+@keyframes popgrow{from{opacity:0;transform:scale(.92)}}
+.cfpage .cfbox{animation:popgrow var(--dur-spring) var(--spring-soft) both}
+@container (min-width:760px){
+  #sheet:has(.termsheet){inset:4%;max-width:1400px;max-height:none;margin:auto;border:1px solid var(--line2);border-radius:var(--r-l);padding:var(--s2);box-shadow:0 8px 40px var(--shadow)}
+  #sheet.open:has(.termsheet){transition:none;animation:popgrow var(--dur-spring) var(--spring-soft) both}
+  #sheet:not(.open):has(.termsheet){transition:none;opacity:0}
+}
+@media not (any-pointer:coarse){.termkeys{display:none}}
+/* the composer: the send button fills once there is something to send */
+@media (pointer:coarse){.keysl{display:none} .btn,.chip,.icon{min-height:var(--tap)} .icon{min-width:var(--tap)}}
+.limitline{padding:12px 16px;border:1px solid var(--line2);border-radius:var(--r-xl);color:var(--faint);font:15px/1.4 var(--sans);text-align:center}
+/* B1219: over a session, the dock and the panels in it (the message box, its chips and keys, the Tasks and question cards)
+   are see-through only between the panels; the panels themselves are solid so their words read (B1236) */
+.main.sess .dockwrap .dock:not(#_){background-color:transparent}
+.main.sess #dock :is(.box,.tcard,.qcard,.schips .chip,.keys .tool){background-color:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}
+.main.sess .slimground{background:transparent}
+/* B1219: the slim box's copy of the placeholder never stays over the box once it is typed in or focused (no fade) */
+.main.sess:not(.slim):has(#dock [data-in]:is(:focus,:not(:placeholder-shown))) .slimbox{visibility:hidden;transition:none}
+/* motion (docs/STYLE.md, Motion): enter() sets these on what is new or changed, never the markup */
+@keyframes enter{from{opacity:0;transform:translateY(14px) scale(.97)}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+@keyframes fadein{from{opacity:0}}
+@keyframes listin{from{transform:translateX(-100%)}}
+@keyframes listout{to{transform:translateX(-100%)}}
+@keyframes wave{0%,60%,100%{transform:none;opacity:.45}30%{transform:translateY(-4px);opacity:1}}
+.enter{animation:enter var(--dur-spring) var(--spring) backwards} .changed{animation:fadein var(--dur) var(--ease)} .viewin{animation:rise var(--dur-spring) var(--spring-soft)}
+.fresh{animation:rise var(--dur-spring) var(--spring-soft) backwards} span.fresh{animation-name:fadein}
+.obpop:not([hidden]){animation:fadein var(--dur-fast) var(--ease)} .toast:not([hidden]){animation:toastdown var(--dur) var(--ease)} @keyframes toastdown{from{opacity:0;transform:translate(-50%,-12px)}}
+.wave{display:inline-flex;gap:3px;align-items:center;flex:none} .wave i{width:5px;height:5px;border-radius:50%;background:var(--accent);animation:wave var(--pulse) infinite} .wave i:nth-child(2){animation-delay:calc(var(--pulse)*.12)} .wave i:nth-child(3){animation-delay:calc(var(--pulse)*.24)}
+/* a press, and the spring back; a wide row gives less */
+.btn,.icon,.tool,.chip,.act,.mic,.spk,.kbd,.pill,.shadd,.card.tap,.asktap,.ni,.thread,.prow,.it,.fold{transition:transform var(--dur-spring) var(--spring)}
+.send{transition:transform var(--dur-spring) var(--spring),opacity var(--dur-fast) var(--ease)} .box:not(.has) .send:not(.stop,.force){opacity:.45}
+/* F205: an attachment uploads: .send:disabled's opacity, and gray; :not(#_) so it wins over the empty box's dimming above */
+.box .send[data-send][aria-disabled=true]:not(#_){opacity:.4;filter:grayscale(1);cursor:default}
+:is(.btn,.icon,.tool,.chip,.act,.mic,.spk,.kbd,.send,.pill,.shadd):active:not(:disabled,.send[aria-disabled=true]){transform:scale(.94);transition-duration:var(--dur-fast)}
+:is(.card.tap,.asktap,.ni,.thread,.prow,.it:not(.setrow),.fold):active{transform:scale(.98);transition-duration:var(--dur-fast)}
+/* a count that rolls; what left, while it collapses; your words on their way to a session */
+.roll{position:relative;overflow:clip} .rolls{display:inline-block} .rolls.out{position:absolute;inset:0;padding:inherit;white-space:nowrap}
+.gone0{position:absolute!important;margin:0!important;pointer-events:none;transform-origin:50% 0}
+.main .u.flybub{position:absolute;justify-self:auto;width:max-content;max-width:80%;z-index:4;pointer-events:none;max-height:160px;overflow:hidden}
+.tt{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+/* a chat opening and closing (viewGo): the main part slides, the drawer goes, the chat's title is carried over */
+html.vt .main{view-transition-name:main} html.vt .side{view-transition-name:side} html.vt .scrim:not(.sheetscrim){view-transition-name:scrim}
+html.vt :is(.side,.scrim){transition:none}
+::view-transition-group(*){animation-duration:var(--dur-spring);animation-timing-function:var(--spring-soft)}
+::view-transition-group(main){overflow:clip}
+::view-transition-old(*),::view-transition-new(*){animation-duration:var(--dur-spring);animation-timing-function:var(--ease)}
+::view-transition-old(root),::view-transition-new(side){display:none} ::view-transition-new(root),::view-transition-old(side){animation:none;mix-blend-mode:normal}
+html:not(.vt-drawer)::view-transition-old(side){display:none} html:not(.vt-drawer)::view-transition-new(side){display:block;animation:none}
+@keyframes fromright{from{transform:translateX(100%)}} @keyframes toright{to{transform:translateX(100%)}}
+@keyframes fromback{from{transform:translateX(-25%);opacity:.4}} @keyframes toback{to{transform:translateX(-25%);opacity:.4}}
+::view-transition-old(main),::view-transition-new(main){mix-blend-mode:normal}
+html.vt-in::view-transition-old(main){animation:toback var(--dur-spring) var(--spring-soft) both} html.vt-in::view-transition-new(main){animation:fromright var(--dur-spring) var(--spring-soft) both}
+html.vt-out::view-transition-old(main){z-index:1;animation:toright var(--dur-spring) var(--spring-soft) both} html.vt-out::view-transition-new(main){animation:fromback var(--dur-spring) var(--spring-soft) both}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* F702 (concept K48 B): in the Needs you view the open item is its card, opened in place: no sheet, no scrim */
+.app.needinline.needopen #sheet.dlg,.app.needinline.needopen #sheetscrim{display:none}
+.card.needexp{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s1)}
+.card.needexp .askfoot{position:static}
+/* B1051: an open card's description is whole at the text's colour; its top (title, description, meta line) folds it */
+.card.needexp .asktop .small{color:var(--fg);white-space:normal;overflow:visible;display:block} .card.needexp [data-needfold]{cursor:pointer}
+/* F695: a chat on a wide screen: the chats' list in a column between the sidebar and the chat, which gets narrower */
+.talklist{display:none}
+@container (min-width:1100px){
+  .app.talksplit .shell{grid-template-columns:260px 280px minmax(0,1fr)}
+  :root.lazy .app.talksplit .shell{grid-template-columns:300px 280px minmax(0,1fr)}
+  .app.talksplit .talklist{display:flex;flex-direction:column;gap:2px;grid-row:1;grid-column:2;overflow-y:auto;min-height:0;padding:var(--s3,12px) var(--s2,8px);border-right:1px solid var(--line);background:var(--side)}
+  .app.talksplit .side{grid-row:1;grid-column:1} .app.talksplit .main{grid-row:1;grid-column:3}
+  :root.lazy .app.talksplit .main{grid-column:3}  /* B1035: beats 189-lazy's column 2, which squeezed the chat into the list's 280px */
+}
+/* F669 (concept K41, option C): the phone's tab bar, under the page; a wide screen has the sidebar instead */
+.tabbar{flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;border-top:1px solid var(--line);background:var(--bg);padding:var(--s1) var(--s1) max(var(--s1),env(safe-area-inset-bottom,0px))}
+.tabbar[hidden]{display:none}
+.tab{position:relative;display:grid;justify-items:center;gap:2px;min-height:var(--tap);border:0;background:none;color:var(--muted);font:500 var(--fs-xs) var(--sans);cursor:pointer;padding:var(--s1) 0}
+.tab svg{width:22px;height:22px} .tab.on{color:var(--fg)} .tab span:not(.n){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.tab .n{position:absolute;top:0;left:calc(50% + 6px);font-size:var(--fs-xs);background:var(--accent);color:var(--onaccent);border-radius:var(--r-full);padding:0 6px}
+.tabmic{justify-self:center;width:52px;height:52px;border-radius:50%;background:var(--accent);color:var(--onaccent);place-items:center;margin-top:-14px;box-shadow:0 2px 10px var(--shadow)}
+.tabmic svg{width:24px;height:24px}
+/* F669: Concepts has no row in the sidebar (its concepts are in Needs you); Lazyrunner keeps it for its [6] key */
+:root:not(.lazy) .sidein .ni[data-view="concepts"]{display:none}
+@container (min-width:760px){.tabbar{display:none}}
+/* F849: the tab bar's Chats opens the sidebar as the whole page, above the scrim but under the tab bar, which stays on */
+.side.wholechats{width:100%;max-width:none;bottom:var(--tabbar-h,64px);border-right:0;box-shadow:none}
+.scrim.wholechats{bottom:var(--tabbar-h,64px)}
+/* A change's code (156-review-code.js): its files on the Review tab, and the code in a large window over the page */
+.revnum{flex:none;font:500 12px/1.4 var(--mono);white-space:nowrap} .revnum .add{color:var(--ok)} .revnum .del{color:var(--bad)}
+.revlist{display:grid;grid-template-columns:minmax(0,1fr);border:1px solid var(--line);border-radius:var(--r-m);overflow:hidden}
+.revfile{display:flex;align-items:center;gap:var(--s2);width:100%;min-width:0;min-height:var(--tap);padding:var(--s1) var(--s3);border:0;background:none;color:var(--fg);text-align:left;font-size:var(--fs-m);cursor:pointer}
+.revlist .revfile+.revfile{border-top:1px solid var(--line)} .revfile[aria-current]{background:var(--bubble)} .revfile .small{font-size:var(--fs-s)}
+@media (hover:hover){.revfile:hover{background:var(--bubble)}}
+/* the buttons: See the code and Approve side by side, Approve all across the card, then the quiet ones in a row under a line */
+:is(.reviewchg,.revall,.pitchbtns,.revfoot) .btn svg{width:16px;height:16px;flex:none}
+:is(.reviewchg>.btns,.revall) .btn{flex:1 1 0;justify-content:center;min-height:var(--tap);white-space:nowrap}
+.review>.pitchbtns{gap:var(--s1);border-top:1px solid var(--line);padding-top:var(--s2)}
+.review>.pitchbtns .btn{flex:1 1 auto;justify-content:center;min-height:var(--tap);padding-inline:var(--s2);border-color:transparent;background:none;color:var(--muted)}
+.review>.pitchbtns .btn[aria-expanded="true"]{background:var(--bubble);color:var(--fg)}
+@media (hover:hover){.review>.pitchbtns .btn:hover{background:var(--bubble);color:var(--fg)}}
+@keyframes revdim{from{opacity:0}}
+.revpage .cfback{animation:revdim var(--dur) var(--ease) both} .revpage[data-going]{pointer-events:none}
+.cfpage.revpage{padding:calc(env(safe-area-inset-top) + 8vh) calc(env(safe-area-inset-right) + var(--s3)) calc(env(safe-area-inset-bottom) + 6vh) calc(env(safe-area-inset-left) + var(--s3))}
+.cfpage .cfbox.revbox{display:flex;flex-direction:column;max-width:1120px}
+.revbox>iframe{flex:1;min-height:0}
+.revhead,.revbar,.revfoot{display:flex;align-items:center;gap:var(--s2);flex:none;min-width:0;padding:var(--s2) var(--s3)}
+.revhead{padding-bottom:0} .revbar,.revbox>.revhead:has(+iframe){border-bottom:1px solid var(--line);padding-bottom:var(--s2)} .revfoot{border-top:1px solid var(--line)}
+.revbar .btn,.revfoot .btn{min-height:var(--tap)} .revfoot .btn{flex:none;padding-inline:var(--s5)} .revhead .icon,.revbar .icon{width:var(--tap);height:var(--tap)}
+.revbar .btn[aria-pressed="true"]{background:var(--bubble);border-color:var(--fg)} .revbar .next svg{transform:scaleX(-1)} .revbar .icon:disabled{opacity:.35;cursor:default}
+.revmain{flex:1;min-height:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);position:relative}
+.revfiles{display:none;overflow-y:auto;overscroll-behavior:contain;background:var(--bg)} .revfiles.on{display:block;position:absolute;inset:0;z-index:2}
+.revdiff{position:relative;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;min-width:0} .revdiff:focus-visible{outline-offset:-2px}
+.revwhy{margin:0;padding:var(--s3);color:var(--muted);font-size:var(--fs-n)}
+.revpath{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:var(--s2);padding:var(--s2) var(--s3);background:var(--side);border-block:1px solid var(--line);font:600 12px/1.5 var(--mono)} .revpath .grow{overflow-wrap:anywhere}
+.revsec{padding-bottom:var(--s4)} .revcode{overflow-x:auto;overscroll-behavior-x:contain} .revcode>div{width:max-content;min-width:100%} .revdiff.wrap .revcode>div{width:auto}
+.revl{display:flex;font:12px/1.6 var(--mono)} .revl code{flex:1;min-width:0;font:inherit;white-space:pre;padding-right:var(--s3);tab-size:4} .revdiff.wrap .revl code{white-space:pre-wrap;overflow-wrap:anywhere}
+.revl i,.revl b{flex:none;font-style:normal;font-weight:400;-webkit-user-select:none;user-select:none} .revl i{width:4ch;margin-right:1ch;text-align:right;color:var(--muted)} .revl b{width:2ch}
+.revl.a{background:color-mix(in srgb,var(--ok) 16%,transparent)} .revl.d{background:color-mix(in srgb,var(--bad) 14%,transparent)} .revl.a b{color:var(--ok)} .revl.d b{color:var(--bad)}
+.revl.h,.revl.n{padding:var(--s1) var(--s3);color:var(--muted);background:var(--surface)}
+@container (max-width:759px){.revl:not(.d) .old,.revl.d i:not(.old){display:none}}
+@container (min-width:760px){
+  .cfpage.revpage{padding:7vh 7vw}
+  .reviewchg>.btns{justify-content:flex-end} .reviewchg>.btns .btn{flex:none;padding-inline:var(--s4)} .review>.pitchbtns .btn{flex:none;padding-inline:var(--s3)}
+  .revmain{grid-template-columns:minmax(200px,280px) minmax(0,1fr)} .revfiles,.revfiles.on{display:block;position:static;border-right:1px solid var(--line)} .revtoggle{display:none}
+}
+/* F588: a message box attachment's picture, full size over the page; a tap closes it */
+.atts .att img{cursor:zoom-in}
+.attview{position:fixed;inset:0;z-index:30;background:var(--scrim);display:grid;place-items:center;padding:16px;cursor:zoom-out}
+.attview img{max-width:100%;max-height:100%;object-fit:contain;border-radius:var(--r-m);box-shadow:0 6px 24px var(--shadow)}
+/* F473: lazyrunner (189-lazy.js): the sidebar stays on the left as five numbered panels, the view is the main pane on
+   the right, a key bar below. Only a layout of the page's own parts: it hides none of the sidebar's rows. A phone keeps
+   Standard (the container query). */
+.keybar{position:fixed;left:0;right:0;bottom:0;z-index:4;min-height:24px;padding:3px var(--s3) 0;border-top:1px solid var(--line);background:var(--side);color:var(--muted);font:var(--fs-s)/1.5 var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* FIX5: the bar is one line; what does not fit is clipped (the ? sheet lists every key); the page keeps room (--kbh) */
+.keybar span{white-space:nowrap;margin-right:var(--s2)}
+.keybar b{color:var(--fg);font-weight:600} .keybar .mode{background:var(--accent);color:var(--onaccent);padding:0 var(--s1);border-radius:var(--r-xs)} .keybar .mode.ins{background:var(--ok)}
+:root.lazybar .app{padding-bottom:var(--kbh,24px)}
+/* F484a: the terminal theme looks like a terminal: monospace, square corners */
+:root[data-ui="terminal"]{--sans:var(--mono);--serif:var(--mono);--r-xs:0;--r-s:0;--r-m:0;--r-l:0;--r-xl:0}
+/* B971: in a narrow window the sidebar is the drawer; open, it shows at once, so a key can focus its rows (it still
+   slides, and slides out as before) */
+:root.lazy .side.open{visibility:visible;transition:transform var(--dur-spring) var(--spring-soft)}
+@container (min-width:760px){
+  :root.lazy .shell{grid-template-columns:300px minmax(0,1fr)}
+  :root.lazy .side{position:relative;inset:auto;grid-row:1;grid-column:1;width:auto;max-width:none;transform:none;visibility:visible;box-shadow:none;transition:none}
+  :root.lazy .main{grid-row:1;grid-column:2}
+  :root.lazy #scrim,:root.lazy .top [data-menu]{display:none}
+  :root.lazy .sidein{font-family:var(--mono);font-size:var(--fs-m);gap:2px}
+  /* B1176: nothing in the sidebar is wider than it, so it never scrolls sideways (rows lost their labels) */
+  :root.lazy .sidein{overflow-x:clip;min-width:0}
+  :root.lazy .sidein .nav{display:contents}
+  /* side() draws the rows in their order (LAZY_NAV): no order of its own here; each shows its letter (LAZY_LETTERS), Chats its 2 */
+  :root.lazy .sidein .ni[data-view="home"]::before{content:'[H]'}
+  :root.lazy .sidein .ni[data-chatsfold]::before{content:'[c]'}
+  :root.lazy .sidein .ni[data-view="plan"]::before{content:'[W]'}
+  :root.lazy .sidein .ni[data-view="needs"]::before{content:'[Y]'}
+  :root.lazy .sidein .ni[data-view="review"]::before{content:'[V]'}
+  :root.lazy .sidein .ni[data-view="concepts"]::before{content:'[X]'}
+  :root.lazy .sidein .ni[data-view="goals"]::before{content:'[O]'}
+  :root.lazy .sidein .ni[data-view="tools"]::before{content:'[T]'}
+  :root.lazy .sidein .ni[data-view="settings"]::before{content:'[,]'}
+  :root.lazy .sidein .ni:is([data-view],[data-chatsfold])::before{color:var(--muted);margin-right:var(--s1)}
+  :root.lazy .sidein .ni.allp[data-up]::after{content:'[A]';color:var(--muted);margin-left:var(--s1)}
+  :root.lazy .sidein .shead.row:has([data-chatsfold]){padding:0;gap:var(--s1)}
+  :root.lazy .sidein .ni[data-chatsfold]{flex:1;min-width:0;font-size:var(--fs-m);border:1px solid var(--line)}
+  :root.lazy .sidein [data-chatsfold] .chev{display:inline-flex;transition:transform var(--dur) var(--ease)} :root.lazy .sidein [data-chatsfold] .chev svg{width:12px;height:12px}
+  :root.lazy .sidein [data-chatsfold][aria-expanded="true"] .chev{transform:rotate(90deg)}
+  :root.lazy .sidein .ni:focus::before,:root.lazy .sidein .ni.on::before{color:inherit}
+  :root.lazy .sidein .ni[data-view]:where(:not([data-view="talk"])){border:1px solid var(--line)}
+  :root.lazy .sidein .ni.on{border-color:var(--accent)}
+  /* B938: each button a lazy key presses shows that key before its label, like the sidebar's [1]: the run keys and R
+     only on the Work page (lazyOnWork), c on New chat, n on the Work page's Add a task, h/l on a pressed tab group */
+  :root.lazy .main:has(.worksecs) .card:has([data-k="runsaid"]) [data-ctl="slot_remove"]::before{content:'[-]';color:var(--muted);margin-right:var(--s1)}
+  :root.lazy .main:has(.worksecs) .card:has([data-k="runsaid"]) [data-ctl="slot_add"]::before{content:'[+]';color:var(--muted);margin-right:var(--s1)}
+  :root.lazy .main:has(.worksecs) .card:has([data-k="runsaid"]) [data-ctl="pause"]::before{content:'[P]';color:var(--muted);margin-right:var(--s1)}
+  :root.lazy .main:has(.worksecs) .card:has([data-k="runsaid"]) [data-ctl="go_on"]::before{content:'[G]';color:var(--muted);margin-right:var(--s1)}
+  :root.lazy .main:has(.worksecs) .card:has([data-k="runsaid"]) [data-ctl="stop"]::before{content:'[S]';color:var(--muted);margin-right:var(--s1)}
+  :root.lazy .main:has(.worksecs) [data-ctl="release_wait"]:not([data-tid])::before{content:'[R]';color:var(--muted);margin-right:var(--s1)}
+  :root.lazy .main:has(.worksecs) .top [data-about="new"]::before{content:'[n]';color:var(--muted);margin-right:var(--s1)}
+  :root.lazy [data-new]::before{content:'[N]';color:var(--muted);margin-right:var(--s1)}
+  :root.lazy .main [role="group"]:not(.qcard):not(.optrows):has([aria-pressed="true"])::before{content:'[h/l]';color:var(--muted);margin-right:var(--s1);align-self:center}
+  /* B1063: Work's section chips show under Find a task (Standard hides them on a wide screen); a solid ground, so the
+     list scrolls under them, not through them */
+  :root.lazy .worksecs>.workjump{display:flex;background:var(--bg);padding:var(--s1) 0}
+  /* B1029: no key hint inside a Needs you card's option group (B979: no key hints in a card) */
+  :root.lazy .main .need [role="group"]::before{content:none}
+}
+/* F195b: a task's kind: its chip (kindChip), one colour and word per kind; a release's is the only filled one */
+.kind{--kc:var(--kgray);display:inline-block;flex:none;font:600 12px/1 var(--mono);color:var(--kc);background:color-mix(in srgb,var(--kc) 13%,transparent);border-radius:var(--r-s);padding:5px 7px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kind i{font:500 11px/1 var(--sans)}
+.k-red{--kc:var(--kred)} .k-blue{--kc:var(--kblue)} .k-purple{--kc:var(--kpurple)} .k-teal{--kc:var(--kteal)} .k-green{--kc:var(--kgreen)} .k-gold{--kc:var(--kgold)} .k-indigo{--kc:var(--kindigo)} .k-gray{--kc:var(--kgray)}
+.kind.k-purple{background:var(--kpurple);color:var(--surface)}
+.askkind{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);min-width:0}
+/* F195b: what an icon-only control does, while it is hovered or held (188-shared.js) */
+.hint{position:fixed;z-index:40;max-width:min(280px,90vw);background:var(--fg);color:var(--bg);border-radius:var(--r-s);padding:var(--s1) var(--s2);font-size:var(--fs-s);pointer-events:none;overflow-wrap:anywhere}
+.hint:not([hidden]){animation:fadein var(--dur-fast) var(--ease)}
+:is(button,a)[aria-label]:is(:has(>svg),.x,.btn,.tool){-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+/* B814: a finger's hold selects no part of the app: where there were no words (the scrim) iOS took the whole page (seen on an iPhone 15, iOS 27). What people read and copy is turned back on here, leaf by leaf (never a whole list or card); :where() keeps it weaker than a control's own rule. .feedpast.armed has its own (092) */
+@media (any-pointer:coarse){
+  html{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  :where(input,textarea,select,[contenteditable],pre,code,.u,.a .lead,.a .say,.a:not(:has(>.say)),.said,.tasktext,.quote,.askdo,.asktext>:not(.btns),.askbody :is(p,li),.asktop :is(h2,.small),.tooltext,.foldin>.small,.qcard .q,[data-k^="concept:"]>:is(.q,.small),.ev .txt){-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+  :where(button,button *,[role="button"],a.btn,a.btn *,a.icon,.kind,.kind *){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  :where(a[href]:not(.icon,.prow,.brand,.pname)){-webkit-touch-callout:default}
+}
+/* F525a: the first-setup sign-in question floats over the page until it is answered */
+#access-ask{position:fixed;left:var(--s4);right:var(--s4);bottom:var(--s4);z-index:50;box-shadow:0 4px 16px var(--shadow)}
+/* F821: the mini run page (?mini=1), what the tray icon's popup shows: running tasks, Needs you, the quick run controls */
+body.mini>*:not(#mini):not(#toast){display:none!important}
+#mini{display:none}
+body.mini #mini{display:grid;gap:var(--s2);padding:var(--s3);background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:var(--fs-m);min-height:100vh;box-sizing:border-box;align-content:start}
+#mini .mhead{display:flex;justify-content:space-between;align-items:center;gap:var(--s2);font-size:var(--fs-n)}
+#mini .mhead b{font-size:var(--fs-b)}
+#mini .msec{font-size:var(--fs-xs);color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-top:var(--s2)}
+#mini .mrow{display:flex;justify-content:space-between;align-items:center;gap:var(--s2);min-width:0}
+#mini .mrow>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#mini .mrow>span:last-child{color:var(--muted);flex:none}
+#mini .mneed{display:grid;gap:var(--s1);padding:var(--s2);border:1px solid color-mix(in srgb,var(--warn) 45%,var(--line));border-radius:var(--r-m);background:var(--surface)}
+#mini .macts{display:flex;flex-wrap:wrap;gap:var(--s1)}
+#mini .macts .btn{padding:4px 10px;font-size:var(--fs-s);min-height:32px}
+#mini .mdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:var(--s1);background:var(--muted)}
+#mini .mdot.ok{background:var(--ok)} #mini .mdot.warn{background:var(--warn)} #mini .mdot.bad{background:var(--bad)}
+#mini .mnone{color:var(--faint)}
+#mini .mfoot{margin-top:var(--s2)}
+</style></head>
+<body><main style="padding:12px"><div class="sec">Picked under Needs you, open</div><div class="card qcard qshut" role="group" aria-label="Question, answered" data-k="qshut:c1" data-v="u1"><div class="row"><button type="button" class="grow small qshuthead" data-qsmin="u1" aria-expanded="true" aria-label="Minimize question">Answered · 1 min ago</button><button type="button" class="btn" data-qshut="u1" aria-label="Put away">✕</button></div><div class="q said">Should the release wait for the long migration to land first?</div><div class="qshutopt"><span class="qshuttick" aria-hidden="true"></span><span class="grow">Yes</span></div><div class="qshutopt on"><span class="qshuttick" aria-label="picked">V</span><span class="grow">No</span></div></div>
+<div class="sec">No pick known (Answered elsewhere)</div><div class="card qcard qshut" role="group" aria-label="Question, answered" data-k="qshut:c1" data-v="u2"><div class="row"><button type="button" class="grow small qshuthead" data-qsmin="u2" aria-expanded="true" aria-label="Minimize question">Answered elsewhere · 1 min ago</button><button type="button" class="btn" data-qshut="u2" aria-label="Put away">✕</button></div><div class="q said">Ship the new chip row to phones now?</div><div class="qshutopt"><span class="qshuttick" aria-hidden="true"></span><span class="grow">Ship</span></div><div class="qshutopt"><span class="qshuttick" aria-hidden="true"></span><span class="grow">Wait</span></div></div>
+<div class="sec">Later: the chip</div><div class="chips" style="justify-content:flex-start"><button type="button" class="chip qschip" data-qsopen="u1" aria-expanded="false" aria-label="Show question, answered: No" data-k="qshut:c1" data-v="min"><span class="ell">Should the release wait for the long mi…</span> · <b>No</b></button><button class="chip">Other chip</button></div></main></body></html>

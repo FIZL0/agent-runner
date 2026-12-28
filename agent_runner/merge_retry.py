@@ -64,10 +64,11 @@ def repair(tid: str, branch: str, d: Path, gate_log: Path, *, repair_merge: Call
             RERUN.add(tid)
             log(f'{tid}: the repair session committed nothing and gave no FLAKE:/MAIN: line; the gate runs once more')
             return RERUN_WHY
-        if why == prev:  # C109: the same reason twice (not a clash, nothing to repair): a 3rd session says the same
+        kind = next((r for r in RETRY if why.startswith(r)), why)
+        if kind == prev:  # C109/B1265: the same kind of reason twice (its details may differ): a 3rd says the same
             log(f'{tid}: repair {n} gave the same reason as the one before; parked with it')
             return why
-        prev = why
+        prev = kind
         log(f'{tid}: repair {n} of {tries} did not fix it ({why[:160]}); another repair session starts on the merge')
         git('checkout', '-q', '-f', '--detach', start, cwd=d)  # the repair worktree only: back to the merge
         gate_log.write_text(out + f'\n\nThe last repair session did not fix it: {why}\n'

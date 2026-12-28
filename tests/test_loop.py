@@ -53,8 +53,20 @@ def stubs(st: ExitStack, said: list, **over) -> dict:
             if hasattr(mod, k):
                 mp = st.enter_context(mock.patch.object(mod, k, m))
         got[k] = m
+    from agent_runner import machine_budget as MB  # F859: the real machine's pressure and runs are not this test's
+    st.enter_context(mock.patch.object(MB, 'hold', lambda *a, **k: False))
+    st.enter_context(mock.patch.object(MB, 'note', lambda *a, **k: None))
     st.enter_context(mock.patch.object(loop, 'backend', lambda: argparse.Namespace(report_exit=False)))
     return got
+
+
+def test_budget_dir_is_temp_t238():
+    """T238: a loop under test writes its machine-budget notes to a temp folder, never ~/.cache."""
+    from agent_runner import machine_budget
+    d = machine_budget.budget_dir().resolve()
+    check(not str(d).startswith(str((Path.home() / '.cache').resolve())), 'budget dir is not under ~/.cache')
+    check(str(d).startswith(str(Path(tempfile.gettempdir()).resolve())) or 'agent-runner-test-cache-' in str(d),
+          'budget dir is under the temp folder')
 
 
 def test_state():
@@ -338,10 +350,42 @@ def test_suspend_retry_b970():
         check(loop.plat.slept_since(gap, wait=0), 'a 30 s jump of the sleep gap is a sleep')
 
 
+def test_stuck_merge_restart_t247():
+    """T247 (B1266's check): a live Run whose merge thread never ends still restarts onto upgraded code, once the
+    due restart has waited twice `[run] restart_wait`; before that the merge holds it."""
+    import threading
+    import time as time_m
+    from agent_runner import merge_run
+    said: list = []
+    hang = threading.Event()
+    t = threading.Thread(target=hang.wait, name='merge:T1', daemon=True)
+    t.start()
+    restarts: list = []
+    with ExitStack() as st:
+        stubs(st, said)
+        st.enter_context(mock.patch.object(loop_upgrade, 'auto_upgrade', lambda held: None))
+        st.enter_context(mock.patch.object(loop_upgrade, 'watch_code', lambda busy: None))
+        st.enter_context(mock.patch.object(loop_upgrade, 'restart_if_upgraded', lambda: restarts.append(1)))
+        st.enter_context(mock.patch.dict(loop_upgrade.CODE, {'held': True}))
+        st.enter_context(mock.patch.object(merge_run, 'stale_repairs', lambda: set()))
+        r = new_run()
+        r.merging.append(t)
+        loop_upgrade.upgrade_tick(r)
+        check(r.restart_due and not restarts, 'a fresh due restart waits for the merge under way')
+        r.restart_since = time_m.time() - loop_upgrade.restart_wait_s() - 1
+        loop_upgrade.upgrade_tick(r)
+        check(not restarts, 'past one restart_wait the stuck merge still holds the restart')
+        r.restart_since = time_m.time() - 2 * loop_upgrade.restart_wait_s() - 1
+        loop_upgrade.upgrade_tick(r)
+        eq(restarts, [1], 'past twice restart_wait the run restarts onto the upgrade, the merge still stuck')
+        check(t.is_alive() and any('made no end' in m for m in said), 'the restart past the stuck merge is logged')
+    hang.set()
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as t:
         state_m.init(make(Path(t)))
-        return report([test_state, test_reap, test_answered_ask_and_tell, test_reap_finish_and_ask, test_fill, test_end, test_stop_now_tick, test_stop_ends_own_b144, test_stall_acted_b907, test_suspend_retry_b970])
+        return report([test_budget_dir_is_temp_t238, test_state, test_reap, test_answered_ask_and_tell, test_reap_finish_and_ask, test_fill, test_end, test_stop_now_tick, test_stop_ends_own_b144, test_stall_acted_b907, test_suspend_retry_b970, test_stuck_merge_restart_t247])
 
 
 if __name__ == '__main__':

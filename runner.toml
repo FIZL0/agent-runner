@@ -35,7 +35,9 @@ description = "iFizBox's test phone, on this desktop's USB; drive it only throug
 
 # iFizBox's iOS simulator, the same way: its tools/ui-sim.sh state exits 0 free, 75 busy, 69 missing.
 [run.tools.simulator]
-check = 's="$HOME/repos/iFizBox/tools/ui-sim.sh"; [ -x "$s" ] || { echo "no iFizBox tools/ui-sim.sh in ~/repos on this machine"; exit 69; }; "$s" state'
+check = '''ssh -o BatchMode=yes -o ConnectTimeout=8 omarchy-desktop 's="$HOME/repos/iFizBox/tools/ui-sim.sh"; [ -x "$s" ] || { echo "no iFizBox tools/ui-sim.sh in ~/repos on omarchy-desktop"; exit 69; }; "$s" state' '''
+# B1268: the simulator lives on omarchy-desktop; the check runs there over ssh (a `host = "omarchy-desktop"` key does
+# the same once the runner on main knows that key)
 label = "iOS simulator"
 description = "iFizBox's iOS simulator on this desktop; drive it only through ~/repos/iFizBox/tools/ui-sim.sh (lock it first, unlock it after)."
 

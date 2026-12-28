@@ -164,5 +164,32 @@ def t_pause_timeout():
     check(r and r.status == 'fail' and 'gate timed out' in r.output, 'an unpaused gate past its timeout times out')
 
 
+def t_gate_trim():
+    """B1245: an over-cap idle gate is trimmed before its next gate and in the low-disk clean; a running gate is
+    left alone; gates above the pool's size are cleaned."""
+    root = Path(tempfile.mkdtemp())
+    for n in (1, 2, 4, 5):
+        (root / f'gate{n}').mkdir()
+        (root / f'gate{n}' / '.git').write_text('gitdir: x')
+    hits = []
+    trim = lambda d, what, why: hits.append((d.name, bool(why))) or True  # noqa: E731
+    p = G.GatePool(root, lambda e, d: 'sleep 30' if e == 'slow' else 'exit 0', size=3, can_start=lambda: True,
+                   trim=trim)
+    p.start('fast')
+    eq(p.result('fast', 10).status, 'pass', 'the gate ran')
+    check(('gate1', False) in hits, 'gate1 is held to the cap before its gate')
+    check(('gate4', True) in hits and ('gate5', True) in hits, 'gates above gates_max are cleaned')
+    hits.clear()
+    p.start('slow')  # on gate1 again
+    time.sleep(0.3)
+    hits.clear()
+    got = G.clean_gates(root, 'low disk', trim)
+    check(('gate2', True) in hits, 'the idle gate2 is cleaned when the disk is low')
+    check(not any(h[0] == 'gate1' for h in hits), 'the running gate1 is left alone')
+    check('gate4' in got and 'gate5' in got, 'the extra gates are cleaned too')
+    eq(p.running(), ['slow'], 'the cleaned gates are free again')
+    p.cancel('slow')
+
+
 sys.exit(report([t_side_by_side, t_cancel, t_flake, t_limit_pause, t_queue_pause, t_repair_waits, t_limits_marks,
-                 t_pause_timeout]))
+                 t_pause_timeout, t_gate_trim]))

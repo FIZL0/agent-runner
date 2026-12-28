@@ -79,6 +79,14 @@ def open_tasks() -> list[tuple[str, str]]:
 
 
 def file_fix(names: list[str], branch: str, out: str, tid: str) -> str:
+    """`_file_fix` holding LANDING (T223): it commits in the main checkout, and a merge landing there at the same
+    time (another queued task) left the plan looking mid-edit or held git's index lock, so the fix was not filed
+    and the entry was parked instead of held."""
+    with S.LANDING:
+        return _file_fix(names, branch, out, tid)
+
+
+def _file_fix(names: list[str], branch: str, out: str, tid: str) -> str:
     """The open critical task that fixes these failing tests on the shared branch: an open one that names one of
     them (or, with no names, `red_main`'s), else a new one filed and committed on the shared branch's plan."""
     if not names:
@@ -119,7 +127,11 @@ def check(tid: str, branch: str, d, out: str) -> str:
     """The fix `tid`'s failed gate waits for, when what failed in `out` fails on `branch` alone too, else ''.
     Not when `tid` is that fix itself (its own gate failing goes to a repair as any other)."""
     from agent_runner.slots import merge_env
-    red, names = fails_on_branch(d, branch, out, merge_env())
+    for _ in range(3):  # B1255: a branch that moved while it ran (a fix landing) is checked again on its new tip
+        tip = S.git('rev-parse', branch).stdout.strip()
+        red, names = fails_on_branch(d, branch, out, merge_env())
+        if not red or S.git('rev-parse', branch).stdout.strip() == tip:
+            break
     if not red:
         return ''
     fix = file_fix(names, branch, out, tid)

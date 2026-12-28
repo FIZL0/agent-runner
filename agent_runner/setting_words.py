@@ -50,9 +50,9 @@ _GROUP_OF: dict[str, str] = {k: g for g, ks in (
              'run.agent run.engine'),
     ('upkeep', 'run.slot_max_gb run.min_free_gb run.main_clean run.proc_max_gb run.min_free_mem_gb run.sparse run.sparse_always '
                'run.batch_max run.max_unmerged run.fix_merges run.fix_ahead_max run.repair_merges run.retries run.command_timeout run.hooks_timeout '
-               'run.idle_timeout run.gate_timeout run.fix_timeout run.stall run.gates_max '
-               'run.split_files run.auto_audit models.audit run.audit_tokens run.audit_lenses run.spare_limit run.context_warn run.lean '
-               'run.slot_memory run.slot_memory_share plan.lessons run.include_task_id_in_commit run.rules_pointer plan.need_files plan.context_kb '
+               'run.idle_timeout run.gate_timeout run.fix_timeout run.stall run.gates_max run.test_runs '
+               'run.split_files run.auto_audit models.audit run.audit_tokens run.audit_lenses run.spare_limit run.spare_brief run.context_warn run.lean '
+               'run.slot_memory run.slot_memory_share run.pressure_limit plan.lessons run.include_task_id_in_commit run.rules_pointer plan.need_files plan.context_kb '
                'models.kinds'),  # the kinds' rows pick it in Models; its whole table is here
 ) for k in ks.split()}
 # F681: the hint on a row, at most 6 words; the description shows once the row is open. A key not named shows its description
@@ -146,16 +146,19 @@ HINTS: dict[str, str] = {
     'run.fix_timeout': 'Backstop for fix sessions',
     'run.stall': 'Quiet session counts as stalled',
     'run.gates_max': 'Merges tested side by side',
+    'run.test_runs': 'Test runs side by side',
     'run.split_files': 'Split files tasks wait on',
     'run.auto_audit': 'Look for what is stale',
     'models.audit': 'A cheaper one finds less',
     'run.audit_tokens': 'Stops a long audit',
     'run.spare_limit': 'Use usage that would expire',
+    'run.spare_brief': 'Proposal, or audit filing tasks',
     'run.audit_lenses': 'What else an audit checks',
     'run.context_warn': 'Tell big sessions to finish',
     'run.lean': 'Only the tools a task needs',
     'run.slot_memory': "Keep Claude Code's memories",
     'run.slot_memory_share': 'A memory hog stops alone',
+    'run.pressure_limit': 'A busy machine starts no more',
     'plan.lessons': 'Notes for the next task',
     'run.include_task_id_in_commit': 'Commit titles start with it',
     'run.rules_pointer': 'One line to the guide',
@@ -236,6 +239,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'run.fix_timeout': ('merge', 'Longest fix session', 'Seconds a session fixing a merge may run in all, even while busy. Then it gives up.'),
     'run.stall': ('merge', 'Stalled session after', 'Seconds a task session may sit quiet with no work before it counts as stalled. Then it is ended and its task blocked.'),
     'run.gates_max': ('merge', 'Gates at once', 'How many merges are tested side by side, each in its own kept worktree. 0: half the cores.'),
+    'run.test_runs': ('merge', 'Test runs at once', 'How many merge test runs go at once. 0: a quarter of the cores, fewer under load.'),
     'git.no_push': ('merge', 'Never push', 'Nothing is pushed, and sessions are refused git push everywhere. Applies from the next run.'),
     'git.pr': ('merge', 'Pull requests', 'Each finished task is a pull request you merge on GitHub; the run merges nothing. Applies from the next run.'),
     'git.pr_reviewer': ('merge', 'Reviewer', 'The GitHub login asked to review each pull request. Empty: nobody.'),
@@ -249,9 +253,11 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'models.audit': ('work', 'Audit model', 'The model that audits what changed, also in an audit you add. A cheaper one finds less.'),
     'run.audit_tokens': ('work', 'Token cap per audit', 'An audit that uses more tokens than this stops and keeps what it found. 0: no cap.'),
     'run.decide_default_after': ('work', 'Go with my recommendation after', 'Hours a question with a recommended answer waits before the run takes it; never for releases, money, secrets or logins. 0: never.'),
-    'run.spare_limit': ('work', 'Use spare limit', 'Near the weekly reset, idle runs use leftover Claude usage on one proposal for your yes or no. Saved for this machine. Off: none.'),
+    'run.spare_limit': ('work', 'Use spare limit', 'Near the weekly reset (last 24 h): idle runs use leftover usage on one proposal. Now: any idle time. Off: none.'),
+    'run.spare_brief': ('work', 'Spare work', 'What a spare task does. Deep: audits one area and files tasks the run builds.'),
     'run.audit_lenses': ('work', 'What an audit also looks for', 'Lenses: assumptions, bad calls, clashes, slop. Empty: the usual audit.'),
     'run.slot_memory': ('work', 'Slots keep memories', 'Slot sessions keep Claude Code\'s memories. Off: they start with none (after memories moved into lessons).'),
+    'run.pressure_limit': ('work', 'Machine busy limit', 'No new task or gate starts while disk or memory pressure over all runs is past this % (last minute). 0: off.'),
     'run.slot_memory_share': ('work', 'Memory per slot', 'Share of memory one slot may use (0.5: half). Past it that task stops and resumes; twice, it waits for you. 0: no cap.'),
     'run.task_tokens': ('work', 'Token cap per task', 'A task that uses more tokens than this stops and is parked. 0: no cap.'),
     'run.task_usd': ('work', 'Dollar cap per task', 'A task that costs more than this at list price stops and is parked. 0: no cap.'),
@@ -289,6 +295,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'run.command': ('commands', 'Runner command', 'What sessions type to reach the runner. Empty: this runner.'),
     'run.tools': ('commands', 'Shared tools', 'Things only one task can use at a time, like a test phone: how to check each, its web page and buttons. Empty: none.'),
     'run.checks': ('commands', 'Until checks', 'Commands that say whether what a blocked task waits on has come. Empty: none.'),
+    'run.release_check': ('commands', 'Release check', 'A command that says whether a release task\'s release is out: exit 0 out, 75 not yet. Empty: GitHub.'),
     'run.join': ('commands', 'Join a file', 'Commands that join a conflict in a kind of file by themselves. Empty: a fix session does it.'),
     'plan.brief_extra': ('commands', 'Added to a brief', "A command whose output ends each task's brief. Empty: nothing is added."),
     'plan.outline': ('commands', 'File outline', "A command that lists a file's parts, shown in the brief. Empty: none is shown."),
@@ -326,9 +333,10 @@ WORDS: dict[str, tuple[str, str, str]] = {
 }
 
 # not its group's home
-_HOMES: dict[str, str] = {'run.spare_limit': DEVICE, 'git.land_edited': DEVICE, 'run.questionnaires': EVERYONE, 'run.grill': EVERYONE, 'run.web_open': DEVICE}
+_HOMES: dict[str, str] = {'run.spare_limit': DEVICE, 'run.spare_brief': DEVICE, 'git.land_edited': DEVICE, 'run.questionnaires': EVERYONE, 'run.grill': EVERYONE, 'run.web_open': DEVICE}
 # shown only while its parent is on
 _PARENTS: dict[str, str] = {
+    'run.spare_brief': 'run.spare_limit',
     'run.approve_wait': 'run.approve', 'run.approve_batch': 'run.approve', 'run.approve_diff_lines': 'run.approve', 'run.issues_trust': 'run.issues_watch', 'run.issues_reply': 'run.issues_watch',
     'git.pr_max': 'git.pr', 'git.pr_reviewer': 'git.pr', 'git.pr_queue': 'git.pr',
     'run.review_min_lines': 'run.review', 'run.web_port': 'run.web', 'run.web_https': 'run.web', 'run.web_open': 'run.web',
@@ -345,6 +353,7 @@ _CHOICES: dict[str, dict[str, str]] = {
     'run.voice_learn': {'ask': 'Offer', 'off': 'Off'},
     'run.needs_order': {'oldest': 'Oldest first', 'newest': 'Newest first', 'plan': "The plan's"},
     'run.spare_limit': {'false': 'Off', 'true': 'Near the weekly reset', 'now': 'Now'},
+    'run.spare_brief': {'proposal': 'One proposal', 'deep': 'Deep audit'},
     'run.engine': {'terminal': 'Terminal', 'stream': 'Stream'},
     'run.ci_watch': {'auto': 'On', 'false': 'Off'},
     'run.issues_watch': {'true': 'On', 'false': 'Off'},

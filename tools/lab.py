@@ -15,6 +15,7 @@ import copy
 import hashlib
 import json
 import re
+import shutil
 import sys
 import tempfile
 import threading
@@ -200,6 +201,14 @@ def chat_screen(fixture: Path, name: str) -> int:
             print(f'  ⎿  {dim}{r["text"]}{off}\n')
     if how == 'working':
         print(f'{mark}✻ Working… (42s · esc to interrupt){off}\n')
+    if s.get('lab_box'):  # B1246: the agent CLI's own prompt box and mode line under it, as a real session draws them
+        rule = '─' * shutil.get_terminal_size((60, 20)).columns
+        print(f'{dim}{rule}{off}\n❯ \n{dim}{rule}{off}\n  ⏵⏵ bypass permissions on (shift+tab to cycle)', end='', flush=True)
+        try:
+            while True:
+                time.sleep(60)
+        except KeyboardInterrupt:
+            return 0
     while True:
         try:
             said = input('> ')

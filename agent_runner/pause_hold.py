@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import signal
 from contextlib import contextmanager
+from pathlib import Path
 
 FROZEN: set[int] = set()  # the process groups this run stopped, so Go on continues just those
 _FIRST = [False]
@@ -53,10 +54,42 @@ def freeze(procs: dict, extra: list[int] | None = None) -> list[int]:
         return []
     done = []
     for pid in [*(p[0] for p in procs.values()), *(owned() if extra is None else extra)]:
-        if pid not in FROZEN and pid not in KEEP and _signal(pid, signal.SIGSTOP):
-            FROZEN.add(pid)
-            done.append(pid)
+        if pid not in FROZEN and pid not in KEEP:
+            cg = _scope_cgroup(pid)  # B1248b: freeze the slot's whole scope first, setsid children too
+            if _signal(pid, signal.SIGSTOP):
+                FROZEN.add(pid)
+                done.append(pid)
+                if cg and _cg_freeze(cg, True):
+                    CGROUPS[pid] = cg
     return done
+
+
+CGROUPS: dict[int, str] = {}  # B1248b: pid -> the slot scope's cgroup dir this run froze
+
+
+def _scope_cgroup(pid: int) -> str | None:
+    """B1248b: the cgroup v2 dir of `pid`'s own systemd scope, when it has one apart from this run's: freezing it
+    holds every process in it, those that left the process group (setsid, a background build) too."""
+    try:
+        mine = Path('/proc/self/cgroup').read_text().splitlines()
+        theirs = Path(f'/proc/{pid}/cgroup').read_text().splitlines()
+    except OSError:
+        return None
+    rel = next((ln[3:] for ln in theirs if ln.startswith('0::')), '')
+    own = next((ln[3:] for ln in mine if ln.startswith('0::')), '')
+    if not rel.endswith('.scope') or rel == own or own.startswith(rel + '/'):
+        return None
+    d = '/sys/fs/cgroup' + rel
+    return d if os.path.exists(d + '/cgroup.freeze') else None
+
+
+def _cg_freeze(d: str, on: bool) -> bool:
+    try:
+        with open(d + '/cgroup.freeze', 'w', encoding='utf-8') as f:
+            f.write('1' if on else '0')
+        return True
+    except OSError:
+        return False
 
 
 def owned() -> list[int]:
@@ -131,8 +164,12 @@ def thaw(procs: dict | None = None) -> list[int]:
         _FIRST[0] = True
         for p in (procs or {}).values():
             if p[0] not in FROZEN:
+                if (cg := _scope_cgroup(p[0])):
+                    _cg_freeze(cg, False)  # B1248b: a scope an earlier, paused run froze
                 _signal(p[0], signal.SIGCONT)
     for pid in done:
+        if (cg := CGROUPS.pop(pid, None)):
+            _cg_freeze(cg, False)
         _signal(pid, signal.SIGCONT)
     if done:
         from agent_runner import watch
@@ -165,6 +202,8 @@ def let_go() -> list[int]:
     """F715: continue the stopped process groups now in KEEP (a task that asks to run alone while already held)."""
     done = sorted(FROZEN & KEEP)
     for pid in done:
+        if (cg := CGROUPS.pop(pid, None)):
+            _cg_freeze(cg, False)
         _signal(pid, signal.SIGCONT)
         FROZEN.discard(pid)
     return done

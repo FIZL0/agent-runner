@@ -163,7 +163,7 @@ def settle_hand(c, done: set) -> None:
     from agent_runner import outcome
     r = outcome._read(c, outcome.HAND)
     items = r.get('items') or {}
-    changed = False
+    changed = resort(c, r, items, done)
     for t, v in list(items.items()):  # F799: a check waiting on a task that has landed since is stale
         fresh = [ch for ch in v.get('checks') or [] if not stale(ch, t, done)]
         if fresh != list(v.get('checks') or []):
@@ -197,6 +197,39 @@ def settle_hand(c, done: set) -> None:
             changed = True
     if changed:
         outcome._file(c, outcome.HAND).write_text(json.dumps({**r, 'items': items}), encoding='utf-8')
+
+
+RESORT = 'F846'  # F851: the rule the saved list was last re-sorted by; a new rule re-sorts it once more
+
+
+def needs_hands(check: str) -> bool:
+    """F851: a check only a person can do: hands or eyes on a real device (an iPhone, a TV...), or a login."""
+    from agent_runner import outcome
+    if reachable(check):
+        return False
+    return outcome.device_of(check) != outcome.BY_EYE or bool(HANDS.search(check or '')) or bool(PERSON.search(check or ''))
+
+
+def resort(c, r: dict, items: dict, done: set) -> bool:
+    """F851: once per rule, the saved 'Try these by hand' list (settled before F846) is sorted again: each landed
+    task's check an agent can do becomes a queued task and leaves the list; checks that need a person stay.
+    True when the list changed."""
+    if r.get('resorted') == RESORT:
+        return False
+    for t, v in list(items.items()):
+        if t not in done:
+            continue
+        keep = []
+        for ch in v.get('checks') or []:
+            if not needs_hands(ch) and _add(c, ['T', check_text(t, plain(v.get('title') or t), ch), '--after', t, '--pri', 'low']):
+                continue
+            keep.append(ch)
+        v['checks'] = keep
+        if not keep:
+            del items[t]
+    r['resorted'] = RESORT
+    _log(f'by-hand list re-sorted by the {RESORT} rule')
+    return True
 
 
 WAITS = re.compile(r'\b(?:until|till|after|once|when|waits?|waiting|blocked|lands?|landed|needs?)\b', re.I)

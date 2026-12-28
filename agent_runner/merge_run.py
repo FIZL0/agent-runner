@@ -18,63 +18,8 @@ from typing import Callable
 
 from agent_runner import gate_pool as GP, merge_queue as MQ, park_why, test_map
 
-RESTART_WAIT = 30 * 60  # s: default for [run] restart_wait
+from agent_runner.merge_run_util import RESTART_WAIT, after_ids, _git, bump_only, on, release_entry, restart_holds, restart_wait, test_runs_cap  # noqa: E402,F401 C112
 
-
-def on() -> bool:
-    """The merge queue runs the merges ([run] merge_queue, on by default)."""
-    try:
-        from agent_runner.state import C
-        v = C.run.get('merge_queue', True)
-    except Exception:  # noqa: BLE001 - no config loaded (a test, a bare import)
-        return True
-    return v is not False and str(v).lower() not in ('false', '0', 'no', 'off')
-
-
-def release_entry(tid: str) -> bool:
-    """F767e: is queue entry `tid` a release (kind V)?"""
-    from agent_runner import plan as P
-    return P.release(tid)
-
-
-def bump_only(repo, span: str) -> bool:
-    """B1187: whether the diff `span` only touches files no suite needs (CHANGELOG, plan, journal, release notes)
-    and `__version__` lines: a release's bump, which needs no suite (B1099, tools/test_since.py)."""
-    import re
-    files = _git(repo, 'diff', '--name-only', span).stdout.split()
-    if not files:
-        return False
-    line = re.compile(r'^[-+]\s*__version__\s*=\s*[\'"][^\'"]*[\'"]\s*$')
-    for f in files:
-        if f == 'CHANGELOG.md' or f.startswith(('plan/', 'journal/', 'release-notes/')):
-            continue
-        if not f.endswith('.py'):
-            return False
-        r = _git(repo, 'diff', '-U0', span, '--', f)
-        lines = [x for x in r.stdout.splitlines() if x[:1] in '+-' and not x.startswith(('+++', '---'))]
-        if r.returncode or not lines or not all(line.match(x) for x in lines):
-            return False
-    return True
-
-
-def restart_wait() -> float:
-    try:
-        from agent_runner.state import C
-        return float(C.run.get('restart_wait', RESTART_WAIT))
-    except Exception:  # noqa: BLE001
-        return RESTART_WAIT
-
-
-def restart_holds(due_since: float | None, queue_empty: bool, now: float | None = None) -> bool:
-    """Whether a due restart may stop new merges: never while it waits for the queue to empty, only once it has
-    waited `[run] restart_wait`; an empty queue restarts at once and holds nothing."""
-    if due_since is None or queue_empty:
-        return False
-    return (time.time() if now is None else now) - due_since >= restart_wait()
-
-
-def _git(d, *a) -> subprocess.CompletedProcess:
-    return subprocess.run(['git', *a], cwd=str(d), capture_output=True, text=True)
 
 
 class QueueRun:
@@ -90,7 +35,8 @@ class QueueRun:
                  ref: Callable[[str], str] | None = None, limits: Callable[[], bool] | None = None,
                  upstream: Callable[[], str] | None = None,
                  take_up: Callable[[str, Path, str], None] | None = None,
-                 land_up: Callable[[str, str], str | None] | None = None):
+                 land_up: Callable[[str, str], str | None] | None = None,
+                 test_runs: Callable[[], int] | None = None):
         self.repo, self.branch, self.log = Path(repo), branch, log
         # B1180: the remote's commits the shared branch lacks are taken in under the entry being built
         self.upstream = upstream  # fetches and gives the remote branch's sha ('' when none)
@@ -111,8 +57,14 @@ class QueueRun:
         self.landed: list[str] = []
         self.started: dict[str, float] = {}  # F767f: entry -> when its gate started, for the run page
         self.results: dict[str, str | None] = {}  # entry -> None (landed) or why it is out for good
+        self.stack_tips: dict[str, str] = {}  # B1261: entry -> its branch tip when last requeued for a stack conflict
+        self.stack_held: dict[str, set] = {}  # B1261: entry -> the entries it waits to leave the queue
         self.lock = threading.RLock()
         self.ref = ref or (lambda t: f'task/{t}')
+        self.test_runs = test_runs  # F852: test runs at once (None: only the pool's size and memory)
+        if test_runs:
+            more = can_start or GP.memory_ok
+            can_start = lambda: len(self.pool.running()) < max(1, self.test_runs()) and more()  # noqa: E731
         kw = {'can_start': can_start} if can_start else {}
         from agent_runner import flake_marker as FM  # B1227: failed test files rerun alone before a repair
         self.pool = GP.GatePool(root or self.repo.parent / 'gates', self._cmd, size=size, repo=self.repo,
@@ -132,9 +84,22 @@ class QueueRun:
         """B1199: a commit of `tid`'s own is on the branch (a ticked box alone is not enough)."""
         try:
             from agent_runner import no_commits
-            return no_commits.landed(tid, self.branch)
+            if no_commits.landed(tid, self.branch):
+                return True
         except Exception:  # noqa: BLE001 - unknown counts as not there: the entry waits
+            pass
+        return self._never_coming(tid)
+
+    def _never_coming(self, tid: str) -> bool:
+        """B1263: an after: task with no task branch and no place in this queue (ticked with no commits of its own,
+        or landed under another id) can never arrive: waiting on it held the entry for ever, silently."""
+        if any(e.task == tid for e in self.queue.entries) or tid in self.queue.evicted \
+                or tid in getattr(self, 'stack_held', {}):
             return False
+        if _git(self.repo, 'rev-parse', '--verify', '--quiet', f'refs/heads/{self.ref(tid)}').returncode == 0:
+            return False
+        self.log(f'{tid}: has no task branch and is not in the merge queue; the tasks after it do not wait for it')
+        return True
 
     # --- in --------------------------------------------------------------------
     def add(self, tid: str) -> None:
@@ -144,7 +109,26 @@ class QueueRun:
         self.log(f'{tid}: finished; in the merge queue ({self.queue.order().index(tid) + 1} of {len(self.queue.order())})')
 
     def empty(self) -> bool:
-        return not self.queue.entries
+        return not self.queue.entries and not getattr(self, 'stack_held', None)
+
+    def hold_for_stack(self, tid: str) -> None:
+        """B1261: an entry that conflicted with the stack again with no new commit waits, out of the queue, until
+        the entries now in the queue have left it (landed or out); requeued at once when there are none."""
+        with self.lock:
+            ahead = {e.task for e in self.queue.entries if not (e.after and self.queue.held(e.task))}
+            if not ahead:
+                self.requeue(tid)
+                return
+            self.stack_held[tid] = ahead
+            self.log(f'{tid}: it conflicts with the stack again; waits for {", ".join(sorted(ahead))} to leave the queue')
+
+    def _free_stack_held(self) -> None:
+        """B1261: entries held by `hold_for_stack` whose stack has left the queue go back in."""
+        held = getattr(self, 'stack_held', {})
+        now = {e.task for e in self.queue.entries}
+        for tid in [t for t, a in held.items() if not a & now]:
+            del held[tid]
+            self.requeue(tid)
 
     # --- gates -----------------------------------------------------------------
     def _prepare(self, tid: str, d: Path) -> None:
@@ -310,10 +294,16 @@ class QueueRun:
             started = getattr(self, 'started', {})
             ent = [{'id': e.task, 'state': e.state, 'since': started.get(e.task) if e.state == MQ.TESTING else None}
                    for e in self.queue.entries]
+            for x, e in zip(ent, self.queue.entries):  # B1257: status names what a held entry waits for
+                if e.state == MQ.PENDING and e.after and (w := self.queue.held(e.task)):
+                    x['waits'] = list(w)
             if getattr(self.pool, 'paused', ''):  # B1173: a paused gate says so, not a climbing minute count
                 for x in ent:
                     if x['state'] == MQ.TESTING:
                         x['since'], x['paused'] = None, True
+            for x in ent:  # F852: started by the queue, held back by the cap on test runs at once
+                if x['state'] == MQ.TESTING and x['id'] in self.waiting and x['id'] not in self.pool.running():
+                    x['wait'] = True
             fixing = getattr(self, 'repairing', '')  # B1224
             ent += [{'id': t, 'state': 'repair', 'since': None, **({'repairing': True} if t == fixing else {})}
                     for t in self.queue.evicted]
@@ -335,6 +325,7 @@ class QueueRun:
         with self.lock:
             self._collect()
             self._do_land()
+            self._free_stack_held()
             if not self._limits():
                 self._start()
 
@@ -454,7 +445,7 @@ def queue_for(branch: str) -> QueueRun:
                  land=lambda t: queue_land(t, branch), urgent=lambda t: M.critical(t, branch),
                  log=lambda s: M.log(s), ref=M.fixed, repair=lambda t, why: queue_repair(q, t, branch),
                  upstream=lambda: queue_upstream(branch), take_up=lambda t, d, up: queue_take_up(t, branch, d, up),
-                 land_up=lambda t, sha: queue_land_up(t, branch, sha))
+                 land_up=lambda t, sha: queue_land_up(t, branch, sha), test_runs=test_runs_cap)
     return q
 
 
@@ -568,6 +559,12 @@ def _repair_in(q: QueueRun, tid: str, branch: str) -> str:
         return ''
     out = q.out.pop(tid, '')
     if STACK in out or STACK in q.why.get(tid, ''):  # B1196: it merges cleanly on main: its gate runs again
+        tip = git('rev-parse', '-q', '--verify', q.ref(tid) if hasattr(q, 'ref') else f'task/{tid}', cwd=d).stdout.strip()
+        tips = q.__dict__.setdefault('stack_tips', {})
+        if tip and tips.get(tid) == tip and hasattr(q, 'hold_for_stack'):  # B1261: same commit, same clash: no loop
+            q.hold_for_stack(tid)
+            return ''
+        tips[tid] = tip
         M.log(f'{tid}: it conflicted with the stack, not with {branch}; back in the queue', tid=tid)
         q.requeue(tid)
         return ''
@@ -594,15 +591,20 @@ def _repair_in(q: QueueRun, tid: str, branch: str) -> str:
     return ''
 
 
-def after_ids(tid: str) -> tuple:
-    """B1199: the ids `tid` names in its plan `after:` field ('all' kinds left out: releases go on either way)."""
-    try:
-        from agent_runner import plan as P, state as S
-        ls = P.lines(S.C.todo)
-        for i, line in enumerate(ls):
-            m = P.ITEM.match(line)
-            if m and m.group(3).rstrip('.') == tid:
-                return tuple(a for a in P.fields(line).get('after', []) if a not in (P.ALL, P.LAST) and a != tid)
-    except Exception:  # noqa: BLE001 - no plan here (a test): no holds
-        pass
-    return ()
+def stale_repairs() -> set[str]:
+    """B1239: the entries out of a queue for a repair with no repair session running for them: waiting for the
+    repair worktree, for a fix task to land, or left by a repair thread that ended. Nothing of theirs runs, so a
+    restart loses nothing: the restarted run finds them finished and not merged, and merges them again."""
+    out = set()
+    for q in list(_RUNS.values()):
+        with q.lock:
+            fixing = getattr(q, 'repairing', '')
+            out |= {t for t in q.queue.evicted if t != fixing}
+    return out
+
+
+def restart_holders(merging) -> list:
+    """B1239: the merge threads of `merging` a due restart waits for: alive, and not merely waiting on a stale
+    repair (`stale_repairs`). Those used to hold the restart for ever, and with it every merge held for it."""
+    stale = stale_repairs()
+    return [t for t in merging if t.is_alive() and t.name.removeprefix('merge:') not in stale]

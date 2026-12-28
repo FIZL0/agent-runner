@@ -43,7 +43,33 @@ def drag(tab: SH.Tab, dy: int, y0: int = 400) -> None:
         tab.call('Input.dispatchTouchEvent', type='touchMove', touchPoints=[{'x': 200, 'y': y0 + dy * i // 10}])
         time.sleep(0.02)
     tab.call('Input.dispatchTouchEvent', type='touchEnd', touchPoints=[])
-    time.sleep(1.5)  # the glide and the bars' motion end
+    settle(tab)  # the glide and the bars' motion end
+
+
+# what moves on the page: the view's line, the bars, the frame, the slim box and any running animation
+MOTION = """(()=>{const f=feedScreen(), r=e=>{const x=e&&e.getBoundingClientRect();return x?[Math.round(x.top),Math.round(x.bottom)]:0};
+  return JSON.stringify([f&&f.t.buffer.active.viewportY, FD.slim, r($('feedframe')), r($('slimbox')), r(document.querySelector('.dockwrap .dock')),
+    getComputedStyle($('slimbox')).opacity, document.getAnimations().filter(a=>a.playState==='running'&&isFinite(a.effect&&a.effect.getComputedTiming().endTime)).length])})()"""
+
+
+def settle(tab: SH.Tab, limit: float = 30) -> bool:
+    """Wait until nothing on the page moves for a while (rather than a fixed sleep, which a loaded machine outruns)."""
+    end = time.monotonic() + limit
+    last, same = None, 0
+    time.sleep(0.2)
+    while time.monotonic() < end:
+        try:
+            now = tab.eval(MOTION)
+        except OSError:
+            now = None
+        same = same + 1 if now is not None and now == last and json.loads(now)[-1] == 0 else 0
+        if os.environ.get('T234DBG'):
+            print('   settle', now, flush=True)
+        if same >= 3:
+            return True
+        last = now
+        time.sleep(0.25)
+    return False
 
 
 def until(tab: SH.Tab, expr: str, limit: float = 20) -> bool:
@@ -99,7 +125,7 @@ def test_phone_chat(tmp: Path) -> None:
         check(until(tab, "typeof open==='function'&&!!S.snap"), 'the lab draws the run page')
         tab.eval("open('c2');1")
         check(until(tab, "!!(FD.drawn&&feedScreen()&&feedScreen().t.buffer.active.baseY>20)"), 'the long chat\'s terminal draws')
-        time.sleep(1.5)
+        settle(tab)
         shot('open')
         # (2) the panels over the chat let its lines show through, blurred
         for sel, what in (('.main.sess .dockwrap .dock', 'the dock'), ('#dock .box', 'the message box'), ('#dock .schips .chip, #dock .keys button', 'a chip or key over the chat')):
@@ -125,19 +151,19 @@ def test_phone_chat(tmp: Path) -> None:
         check(o['bottom'] >= o['slimtop'] - o['cell'], 'the lines go down to the slim box: no blank band where the box was (B1219)', o)
         check(o['top'] <= o['cell'], 'and up to the top of the screen', o)
         tab.eval("feedSlim(false);1")
-        time.sleep(1)
+        settle(tab)
         n = frame(mid)
         shot('back')
         eq(n['slim'], False, 'the bars come back')
         check(abs(n['y'] - o['y']) <= 1, 'and no line moved when they did', [o['y'], n['y']])
         # (3) typed words hide the placeholder
         tab.eval("""(()=>{const b=document.querySelector('#dock [data-in]');b.focus();b.value='hello there';b.dispatchEvent(new InputEvent('input',{bubbles:true,data:'hello there',inputType:'insertText'}));return 1})()""")
-        time.sleep(0.6)
+        until(tab, "!document.querySelector('#dock [data-in]').matches(':placeholder-shown')")
         shot('typed')
         eq(tab.eval("document.querySelector('#dock [data-in]').matches(':placeholder-shown')"), False, 'typed words hide the placeholder')
         # the slim box, which shows the placeholder too, is gone once the person types in the box it gave way to
         tab.eval("""(()=>{const b=document.querySelector('#dock [data-in]');b.value='';b.dispatchEvent(new InputEvent('input',{bubbles:true}));b.blur();return 1})()""")
-        time.sleep(3)
+        settle(tab)
         drag(tab, 250)
         drag(tab, 200)
         eq(tab.eval('FD.slim'), True, 'read back up again, the slim box stands for the message box')
@@ -149,7 +175,8 @@ def test_phone_chat(tmp: Path) -> None:
         tab.call('Input.insertText', text='hello there')
         time.sleep(0.15)
         shot('slimtyped-early')
-        time.sleep(1.5)
+        until(tab, "document.querySelector('#dock [data-in]').value==='hello there'")
+        settle(tab)
         shot('slimtyped')
         o = json.loads(tab.eval("""JSON.stringify({value:document.querySelector('#dock [data-in]').value,
           slim:getComputedStyle($('slimbox')).opacity, vis:getComputedStyle($('slimbox')).visibility})"""))

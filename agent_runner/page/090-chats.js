@@ -91,7 +91,15 @@ function feedSkin(){
   if(l)l.show(FD.drawn?null:FD.old);
   if(FD.frame)FD.frame.className=FD.drawn||FD.old&&l?'':'blank';
   const stand=$('feedstand');stand.hidden=!FD.shown||FD.drawn||!!(FD.old&&l);if(!stand.hidden){setHTML(stand,standHTML(FD.n));queueMicrotask(feedPlace)}  // B1021: on the dock this draw makes, before it is painted
-  $('feedline').hidden=!wait;feedSay(wait);
+  $('feedline').hidden=!wait;feedSay(wait);feedQueued();
+}
+/* B1211: the messages queued in the session while it works, over it just above the dock (feedQueuedHTML) */
+function feedQueued(){
+  const f=$('feed');if(!f)return;let el=$('feedqueued');
+  if(!el){el=document.createElement('div');el.id='feedqueued';el.className='feedqueued';f.appendChild(el)}
+  const n=FD.n, h=FD.shown&&n?(FD.drawn&&!FD.whole?feedPutBackHTML(FD.foot,feedOf(n)):'')+feedQueuedHTML(((S.sent||{})[n]||{}).pending,(S.ob||[]).filter(x=>x.name==='chat_to'&&obTo(x)===n&&x.state!=='failed').map(x=>x.args.text),sessWorks(n)):'';  // B1233: put-back words first
+  el.hidden=!h;setHTML(el,h);
+  if(h){const d=document.querySelector('.dockwrap');el.style.bottom=`calc(${d?d.offsetHeight:0}px + var(--s2))`}
 }
 function feedSay(wait){
   const el=$('feedsay'), left=FD.muted?0:FD.since+FEED_SAY-Date.now(), on=wait&&left<=0;clearTimeout(FD.sayT);
@@ -346,9 +354,9 @@ function feedSee(){
   // B786: the working lines stand right above the prompt, with the gap over them: its words end over the gap
   FD.gap=!FD.short&&foot&&!foot.jump&&!foot.rate&&feedOldest(t)?feedGap(lines,foot.top,true):0;
   if(FD.gap)FD.short=FD.gap;
-  const all=!foot||!!foot.text||foot.bash;
+  const all=feedAll(foot,feedOf(FD.n));  // B1233: words put back in its input keep the chat view
   if(all!==FD.whole&&FD.fresh)feedWhole(all);
-  else if(all!==FD.whole){if(!FD.wait)FD.wait=setTimeout(()=>{FD.wait=0;const f=FD.foot;if(f===undefined)return;const now=!f||!!f.text||f.bash;if(now!==FD.whole)feedWhole(now)},foot&&foot.text?TEXT_WAIT:FOOT_WAIT)}
+  else if(all!==FD.whole){if(!FD.wait)FD.wait=setTimeout(()=>{FD.wait=0;const f=FD.foot;if(f===undefined)return;const now=feedAll(f,feedOf(FD.n));if(now!==FD.whole)feedWhole(now)},foot&&foot.text?TEXT_WAIT:FOOT_WAIT)}
   else{clearTimeout(FD.wait);FD.wait=0}
   const jump=b.viewportY<b.baseY||!!(foot&&foot.jump);
   const ended=FD.jump&&!jump, left=!FD.jump&&jump;
@@ -360,7 +368,7 @@ function feedSee(){
   if(still&&foot&&!FD.whole&&!jump&&FD.short!==wasShort&&!pastUp())feedGlide(feedTop());else feedPlace();
   if(left&&FD.run<=-8)feedSlim(true);
   pastSee();
-  const key=f=>f?[f.mode,f.shells,f.tasks,f.agents,f.update,f.status.join('|'),f.work].join():String(f);
+  const key=f=>f?[f.mode,f.shells,f.tasks,f.agents,f.update,f.status.join('|'),f.work,!!f.text].join():String(f);  // B1233: words in its input or not
   if(foot&&Date.now()-FD.keptAt>FEED_KEEP)feedKeep();
   if(key(was)!==key(foot)){if(!was||!foot||was.work!==foot.work||was.shells!==foot.shells)liveLoad();render()}
 }

@@ -102,3 +102,125 @@ Update (R114): agent-runner (omarchy-corsairai) six finished tasks waited 1-2 h 
 Update (R115): agent-runner (omarchy-corsairai) merges median 66 h 51 min, worst 68 h 31 min. A median that close to the worst is a clock artefact, not a queue: the R114 queue (1-2 h, page/* conflicts) drained, and a 66 h median across all tasks fits finished-time stamps of tasks held for a person (blocked, answered later) counted from first finish. No run-log evidence of a gate-order cause in this worktree. Nothing filed; the check reopens if it recurs.
 
 Update (R116): agent-runner (omarchy-corsairai) 18 repairs, 5 evictions in a day. Same pattern as R91/R114: repairs from page/* conflicts in a long merge queue and stack-test fixture output; the CHANGELOG conflict path is fixed (B1148). No new cause in this worktree. Nothing filed.
+
+Update (R117): partyboard (omarchy-desktop) 7 repairs, 2 evictions in a day. Below the R72/R77/R85/R90/R98 counts (10 and 6), whose ssh read found the cause (submodule checkout in gate/repair worktrees, plus the lobby_c.rs timing race); the runner fix was filed then. This worktree holds no new partyboard repair output. Nothing new filed.
+
+Update (R119): agent-runner (omarchy-corsairai) merges median 2 h 15 min, worst 69 h 48 min. Same as R115: the worst is a task held for a person counted from first finish; the median fits a gate queue of one at a time. This worktree has no run log to confirm. Nothing filed.
+
+Update (R120): agent-runner (omarchy-corsairai) 104 repairs, 161 evictions in a day. Run log 2026-12-26: 52 gate failures. Cause: main itself was red, not the tasks: the gate test "REFERENCE.md runner.toml documents every [run] key" failed for the new key `pressure_limit` (undocumented), so every merge failed it (T228, T218, T229...) and repair sessions committed nothing (a doc gap on main is not the task's code). docs/REFERENCE.md now documents pressure_limit and the last gate failure is 07:25; the rest were flakes (test_merge_queue_run.py) and the page/* queue (R114). Nothing filed.
+
+Update (R121): Clay (omarchy-desktop) 3 repairs, 2 evictions in a day. Below the R68/R73/R82/R86/R95/R99 counts (4 and 2), traced to project-side causes (binary audio conflicts, a stale sheet test, csharpier format) and the CHANGELOG conflict (fixed, B1148). This worktree holds no Clay repair output. Nothing filed.
+
+Update (R122): iFizBox (omarchy-desktop) 2 flaky test runs in a day. Read iFizBox run.log over ssh (2026-12-26): the flake was the odd names test hitting its time limit under a pause (T269/T271); T269 landed a pause-proof limit at 01:40 and T271 found it passing. Later B740 gate failures were project-side, not flakes. Nothing filed.
+
+Update (R123): iFizBox (omarchy-desktop) 8 repairs, 5 evictions in a day. Below the R100 count (15, 5), whose ssh read found the cause (a task gated before its `after` task reached main; the rest one project-side repair each). The runner fix was filed then. No new iFizBox repair output in this worktree. Nothing new filed.
+
+Update (R124): lumen (omarchy-desktop) 4 repairs, 2 evictions in a day. Same counts as the earlier lumen and Clay notes (R99/R121 pattern: project-side repairs plus the CHANGELOG conflict path, fixed by B1148). This worktree holds no lumen run log or repair output. Nothing new filed.
+
+Update (R125): sunbird (omarchy-desktop) B111 waited 2 h 12 min. sunbird run.log: B111 finished and joined the merge queue (1 of 1) at 2026-12-26 02:13 after its conflict fix; no log line until 06:40 (run was down). Then three restarts (06:40-06:43, each ended by `stop --force`) each logged "B111: finished, not merged yet; merging it now", "in the merge queue", then STOPPED at weekly usage 99% >= 90%, and B111 was still unmerged. Cause: the run was not up for 4 h, then the weekly-usage stop kept the one queued merge from landing though the stop text promises that finished tasks merge. Filed a check of that.
+
+Update (R126): agent-runner (omarchy-corsairai) 8 flaky test runs in a day. run.log (2026-12-26) shows 12 "failed in the gate and passed alone" lines over 11 different suites (merge_queue_run twice; audit, key_wake, lab_shots, login_again, page_only, runner, shot, stop_now, web_chat_see_through, web_settings_swipe once each). No single test: each is a timing race under the load of parallel slots, and each got its own critical fix task (T230 login_again, T234/T235 web tests) which landed. Nothing new to file: a fix per test is already the path, and the check reopens if one suite repeats.
+
+Update (R127): openscrap (omarchy-corsairai) 6 repairs, 102 evictions in a day. openscrap run.log 2026-12-26 03:30-03:31: F30 looped ~100 times in a minute: "it conflicted with the stack, not with main; back in the queue", then "its gate failed; out of the queue for a repair", "repaired; back in the queue, at the back", over and over with no repair session between. Cause: a stack conflict (not main) re-queues the task, the gate fails at once and the repair step counts as repaired without a commit, with no cap on the cycle. The real repairs were 6 (F39, F40 clippy fix). Filed a cap/fix for the loop.
+
+Update (R128): Clay (ryha) 3 repairs, 2 evictions in a day. Read Clay run.log over ssh (omarchy-desktop), 2026-12-25: B646 failed the merged gate because test_model_preview expected root /page/ addresses that B646 made relative (one repair commit); B663 failed its gate and was repaired in one session (3 min). Both were repaired once, back in the queue at once; project-side test drift, no conflict, no runner cause. Nothing filed.
+
+Update (R129): lumen (ryha) 4 repairs, 2 evictions in a day. Read lumen run.log over ssh (omarchy-desktop), 2026-12-25/26: T147 gate failed, repair committed nothing and gave no FLAKE:/MAIN: line, gate ran once more (flake-like, 30 min); F81a gate failed on a unit test that still expected Direct touch to know no pointer, one repair commit, back in queue. Project-side test drift and one flake; no conflict loop, no runner cause. Nothing filed.
+
+Update (R130): partyboard (ryha) 7 repairs, 2 evictions in a day. Read partyboard run.log over ssh (omarchy-desktop), 2026-12-25 18:25-19:08: T9 did not land twice because the main checkout held uncommitted edits to files the merge changes; the repair session committed nothing (a dirty main checkout is not the task's code, so a repair cannot fix it), two repairs gave the same reason, and the run parked T9 and then stopped "needs you". Earlier (12-21) repairs were the known submodule checkout failures (extern/musyx, extern/aurora) already filed in R72/R77/R85/R90/R98. Cause: edits left in the project's main checkout, a person-side state; the run already stops and names it. Nothing new filed.
+
+Update (R131): sunbird (ryha) B111 waited 5 h 17 min. Same cause as R125 (run.log 2026-12-26): B111 was in the merge queue (1 of 1) at 02:13, run down until 06:40, three restarts each stopped by weekly usage 99% with the merge unrun, then idle until 10:11. Already filed as B1260 (finished task stays unmerged when the run restarts under a usage stop). Nothing new filed.
+
+Update (R132): Clay (omarchy-desktop) 3 repairs, 2 evictions in a day. Same counts as R121/R128 (project-side test drift and one-commit repairs, CHANGELOG conflict path fixed by B1148). This worktree holds no Clay run log or repair output to show a new cause. Nothing new filed.
+
+Update (R133): iFizBox (omarchy-desktop) 2 flaky test runs in a day. Same as R122: the odd names test hit its time limit under a pause, fixed by T269 (pause-proof limit) and confirmed by T271. No new failing output here. Nothing filed.
+
+Update (R134): iFizBox (omarchy-desktop) 8 repairs, 5 evictions in a day. Read iFizBox run.log over ssh (2026-12-26): D45 gate failed twice (00:26 repair committed nothing, gate ran again, passed: flake-like); B735 one gate failure, repaired in 17 min; B740 failed twice (03:30, 03:43), each repaired with one commit fixing a test that drifted (My IPAs queue test, B739 sign-in wait test). Project-side test drift from tasks landing close together, plus one flake; no conflict loop, no runner cause. Same as R100/R123. Nothing filed.
+
+Update (R135): lumen (omarchy-desktop) 4 repairs, 2 evictions in a day. Same counts as R124/R129 (project-side test drift, one flake, one-commit repairs; no conflict loop). This worktree holds no new lumen run log output. Nothing new filed.
+
+Update (R136): partyboard (omarchy-desktop) 7 repairs, 2 evictions in a day. Read partyboard run.log over ssh: same event as R130. T9 (2025-12-25 18:15-19:08) did not land because the main checkout held uncommitted edits to plan/TODO.md; repair sessions committed nothing (twice the same reason), the run parked it and stopped "needs you". It landed 12-26 07:28 once the checkout was clear. Person-side state, already named by the run; no runner cause. Nothing filed.
+
+Update (R137): sunbird (omarchy-desktop) B111 waited 8 h 42 min. Same cause as R125/R131 (run.log 2026-12-26): B111 queued for merge 02:13, run down until 06:40, restarts stopped by weekly usage 99% with the merge unrun. Already filed as B1260. Nothing new filed.
+
+Update (R138): agent-runner (omarchy-corsairai) slow merges, median 49 min, worst 69 h 48 min. run.log 2026-12-26: each merge takes about 20-22 min of gate (R131/B1262 11:13, R132 11:35, R134 11:57, R135 12:19, R137 12:42), and the queue held 2-6 tasks, so a task waits depth x gate time; the median is queue depth, not a fault. The 69 h worst is a run that was down or stopped (usage stop, see B1260), not a gate. Short gates need no fix here: gate time is already tried before the queue. Nothing new filed.
+
+Update (R139): agent-runner (omarchy-corsairai) 10 flaky test runs in a day. Same as R126: run.log (2026-12-26) shows 12 "failed in the gate and passed alone" lines over 10 suites (merge_queue_run twice, the rest once). No single test; each is a timing race under parallel-slot load, already fixed per test by its own task. Nothing new to file; the check reopens if one suite repeats.
+
+Update (R140): agent-runner (omarchy-corsairai) 197 repairs, 219 evictions in a day. run.log 2026-12-26: gate failures are spread over many tasks, at most 3-5 each (B1239 5, B1248a 4, then T208, R117, F858a, F842, B1256 3 each); each was repaired and went back to the back of the queue, and B1239 landed after a committed repair (T169 checked it). No loop with no repair between (the R127 pattern) and no single cause: failures come from the ~20 min gate under parallel-slot load (flakes, see R126/R139) and tasks landing close together. Counts are repairs per gate try, not distinct tasks. Nothing new filed.
+
+Update (R141): openscrap (omarchy-corsairai) 6 repairs, 102 evictions in a day. Same day and event as R127 (F30 looped ~100 times in a minute: stack conflict, gate fails at once, "repaired" with no commit, back in the queue; real repairs were 6). The cap/fix was filed under R127; no new log shows another cause. Nothing new filed.
+
+Update (R142): Clay (ryha) 3 repairs, 2 evictions in a day. Same counts as R121/R128/R132: project-side test drift (B646, B663), one-commit repairs, no conflict loop, no runner cause. Nothing new filed.
+
+Update (R143): lumen (ryha) 4 repairs, 2 evictions in a day. Same counts and cause as R129/R135: project-side test drift, one flake, one-commit repairs, no conflict loop, no runner cause. No new log output here. Nothing new filed.
+
+Update (R144): partyboard (ryha) 7 repairs, 2 evictions in a day. Same counts and cause as R130/R136: T9 did not land because the main checkout held uncommitted edits; repairs committed nothing, the run parked it and named the reason. Person-side state, no runner cause. Nothing new filed.
+
+Update (R145): sunbird (ryha) B111 waited 11 h 17 min. Same cause as R125/R131/R137: B111 queued for merge, run down, restarts stopped by weekly usage 99 percent with the merge unrun. Already filed as B1260. Nothing new filed.
+
+Update (R146): agent-lab (omarchy-corsairai) T39 waited 3 h 51 min. agent-lab run.log 2026-12-26: T39 finished 10:08 and was queued "1 of 1"; then T37 queued "2 of 2", T38, B20, B21 queued and all landed by 10:13, but T39 was never merged, repaired or logged again; task/T39 is still unmerged. No gate failure, no stop: the queue lost it. Filed as a B task (queued task lost from the merge queue).
+
+Update (R147): agent-runner (omarchy-corsairai) T169 waited 6 h 10 min. run.log 2026-12-26: T169 finished 07:49:14 and was queued "9 of 9"; T232 queued 10 of 10, B1259 (07:50), T240, T241 and others landed after, but T169 was never merged, repaired or logged again (task/T169 is not merged into main). No gate failure, no stop: same loss as R146 (agent-lab T39). Added to B1263 as a note; nothing else filed.
+
+Update (R148): agent-runner (omarchy-corsairai) slow merges, median 43 min, worst 69 h 48 min. Same as R138: each merge is one gate of about 20 min and the queue holds several tasks, so the wait is queue depth x gate time; not a fault. The long tail is a run that was down or stopped (B1260) or a queued task lost from the queue (B1263, R146/R147). Both already filed. Nothing new filed.
+
+Update (R149): agent-runner (omarchy-corsairai) 10 flaky test runs in a day. Same as R126/R139: run.log (2026-12-26) holds the same 12 "failed in the gate and passed alone" lines over 11 suites (merge_queue_run twice, the rest once). Each is a timing race under parallel-slot load, with its own fix task already landed. No suite repeats beyond merge_queue_run; nothing new to file.
+
+Update (R150): agent-runner (omarchy-corsairai) 192 repairs, 210 evictions in a day. Same as R140: gate failures spread over many tasks, each repaired and re-queued, from the ~20 min gate under parallel-slot load (flakes, R126/R139) and tasks landing close together. No repair-less loop (R127 pattern), no single cause. Nothing new filed.
+
+Update (R151): Clay (omarchy-desktop) 3 repairs, 2 evictions in a day. Same counts and cause as R121/R128/R132/R142: project-side test drift (B646, B663), one-commit repairs, no conflict loop, no runner cause. No new log output here. Nothing new filed.
+
+Update (R152): iFizBox (omarchy-desktop) 2 flaky test runs in a day. Same as R122/R133: the odd names test hit its time limit under a pause, fixed by T269 and confirmed by T271. No new output in this worktree. Nothing filed.
+
+Update (R153): iFizBox (omarchy-desktop) 8 repairs, 5 evictions in a day. The iFizBox run.log is not on this machine (no checkout under the runs folder), so no new output to read. Counts are small and match the project-side test drift / one-commit repair pattern of R121/R128/R132/R142/R151; no sign of a repair-less conflict loop (R127 pattern), which would show in hundreds of evictions. Nothing new filed.
+
+Update (R154): lumen (omarchy-desktop) 4 repairs, 2 evictions in a day. Same counts and cause as R129/R135/R143: project-side test drift, one flake, one-commit repairs, no repair-less conflict loop (R127 pattern), no runner cause. No new log output read here. Nothing new filed.
+
+Update (R155): partyboard (omarchy-desktop) 7 repairs, 2 evictions in a day. The partyboard run.log is not on this machine (no checkout), so no new output to read. Counts match R130/R136/R144: small, one-commit or no-commit repairs, no repair-less conflict loop (R127 pattern), no runner cause found. Nothing new filed.
+
+Update (R156): sunbird (omarchy-desktop) B111 waited 14 h 42 min after a run restart. Same cause as R125/R131/R137/R145: B111 queued for merge while the run was down, restarts held by weekly usage limit with the merge unrun. Already filed as B1260. Nothing new filed.
+
+Update (T246): read partyboard run.log over ssh omarchy-desktop (/home/ryha/repos/partyboard/.runner/run.log; the R155 note missed that it is reachable). Repairs: N152 (2026-12-21, gate `ninja: rebuilding build.ninja` failed) and N153 (submodule extern/musyx checkout failed) each ran 4 of 4 repairs that all ended "the repair session left edits uncommitted" (edits inside the submodule extern/aurora), then parked as wip; T9 (2026-12-25) stopped on uncommitted edits in the main checkout, which correctly stopped at the second same reason. Runner cause: the same-reason stop does not cover "left edits uncommitted"; filed B1265.
+
+Update (R157): agent-lab (omarchy-corsairai) T39 waited 9 h 51 min. Same T39 as R146: queued "1 of 1" 2026-12-26 10:08, never merged while later tasks landed; the queue lost it. Already filed as B1263 (with R147 T169). Nothing new filed.
+
+Update (R158): agent-runner (omarchy-corsairai) T169 waited 12 h 10 min. Same T169 as R147: queued "9 of 9" 2026-12-26 07:49, never merged while later tasks landed; the queue lost it. Already filed as B1263. Nothing new filed.
+
+Update (R159): agent-runner (omarchy-corsairai) slow merges, median 23 min, worst 9 h 49 min. Same as R138/R148: one serial gate of about 20 min per merge, so the wait is queue depth x gate time (median 23 min fits one gate). The tail is a queued task lost from the queue (B1263, T169/T39) or a run down (B1260). Both already filed. Nothing new filed.
+
+Update (R160): agent-runner (omarchy-corsairai) 10 flaky test runs in a day. Same as R126/R139/R149: each is a timing race under parallel-slot load in a different suite, each already fixed by its own task. No suite repeats beyond merge_queue_run; nothing new to file.
+
+Update (R161): agent-runner (omarchy-corsairai) 146 repairs, 144 evictions in a day. Read .runner/run.log and fixer.log: 61 "merge fails the gate" lines on 12-26, spread over many tasks (B1248a 5x, F858a/F842/B1239 4x, a dozen at 3x). No CHANGELOG conflict cause (union driver, B1148, holds; the 98 old CONFLICT lines are from before). Failures are test failures in the merged gate: repeat offenders in fixer.log are test_control, test_merge_queue_run (flake, already critical-filed 10x today), test_runner, test_settings; B1240/T232 looped on a settings/docs consistency check (release_check key needed words and a comment without a task id) and "repair committed nothing" once. Each repaired in one or two sessions; no single runner-side cause beyond known flakes under slot load. Nothing new filed.
+
+Update (R162): openscrap (omarchy-corsairai) 6 repairs, 102 evictions in a day. Same event as R127/R141 (F30 looped 100 times at 2026-12-26 03:30 in about a minute: stack conflict, gate fails at once, "repaired" with no commit). The loop is fixed by B1261 (a stack conflict with no new commit holds the entry until the stack leaves the queue), landed since; the 6 real repairs are F39/F40 clippy. Nothing new filed.
+
+Update (R163): lumen (ryha) 4 repairs, 2 evictions in a day. Same counts and cause as R129/R135/R143/R154: project-side test drift, one-commit repairs, no repair-less conflict loop (R127 pattern), no runner cause. The lumen run.log is not on this machine, so no new output read. Nothing new filed.
+
+Update (R164): sunbird (ryha) B111 waited 17 h 47 min after a run restart. Same cause as R125/R131/R137/R145/R156: B111 queued for merge while the run was down, restarts held by weekly usage limit with the merge unrun. Already filed as B1260. Nothing new filed.
+
+Update (R165): agent-lab (omarchy-corsairai) T39 waited 15 h 51 min. Same T39 as R146/R157. B1263 (fix: an after: task with no commits no longer holds the queue) landed in v0.148.0, but agent-lab run is still on 0.143.3, and the stuck T39 merge blocks its own auto-upgrade (filed B1266, T245 waits on it). Needs a restart of that run on the new version; nothing new filed.
+
+Update (R166): agent-runner (omarchy-corsairai) slow merges, median 22 min, worst 13 h 31 min. Same as R138/R148/R159: one serial gate of about 20 min per merge (median fits one gate). Run.log since 2026-12-26 shows merges landing normally (T174, T183, R165 within minutes of finishing); the tail is a run that was down or a queued task lost (B1260, B1263, both filed). Nothing new filed.
+
+Update (R167): agent-runner (omarchy-corsairai) 9 flaky test runs in a day. Same as R126/R139/R149/R160: timing races under parallel-slot load, one suite each. Latest in the run.log is tests/test_slot_prep_race.py (R166 merge), already filed as T248 (critical). Earlier ones (merge_queue_run, web_chat_see_through, web_settings_swipe) were fixed by their own tasks. Nothing new filed.
+
+Update (R168): agent-runner (omarchy-corsairai) 101 repairs, 57 evictions in a day. Same as R140/R150/R161: run.log shows the last "merge fails the gate" lines on 2026-12-25 (39) and 12-26 (61), none on 12-27, spread over many tasks, each repaired and re-queued; gate failures from the ~20 min gate under slot load (flakes, T248) and test drift. No repair-less loop (R127/B1261 pattern). Nothing new filed.
+
+Update (R169): openscrap (omarchy-corsairai) 6 repairs, 102 evictions in a day. Same event as R127/R141/R162 (F30 stack-conflict loop of about 100 evictions with no commit, 6 real F39/F40 clippy repairs). Fixed by B1261, landed. No new loop in run.log since. Nothing new filed.
+
+Update (R170): agent-lab (omarchy-corsairai) T39 waited 16 h 21 min. Same T39 as R146/R157/R165. agent-lab run.log: T39 queued "1 of 1" 2026-12-26 10:08, nothing since; run still on 0.143.3 (0.150.0 out), blocked from auto-upgrade by the stuck merge (B1266). Fix is a restart of that run; B1263 and B1266 already filed. Nothing new filed.
+
+Update (R171): openmx (omarchy-corsairai) merges slow (median 1 h 1 min, worst 1 h 14 min). Read openmx .runner/run.log: the slowness is one night, 2026-12-26 01:29-03:30 (MD253 queued 01:46, landed 03:01 = 75 min; S509 24 min; B181 15 min). Before that, 12-25 merges landed in 3-6 min (R95, T103, F127, T104). The gate is `./kit display cargo test` (whole Rust workspace) run serially in the merge queue while the 3 slots also run cargo builds on the same machine, and the weekly-usage stop (02:27) was in that window. So gate time varies 4-66 min with slot build load, not a queue or conflict fault; entries landed in order with no repair loop (the one gate failure, F126, was repaired in 20 min). No runner-side defect found; nothing filed. A project-side lever is fewer slots or a lighter gate in openmx's runner.toml, a person's call.
+
+Update (R172): agent-lab (omarchy-corsairai) T39 waited 22 h 21 min. Same T39 as R146/R157/R165/R170: queued "1 of 1" 2026-12-26 10:08, never merged; run still on old version, blocked from auto-upgrade by the stuck merge. Fix is a restart of that run (B1263, B1266 filed). Nothing new filed.
+
+Update (R173): agent-runner (omarchy-corsairai) slow merges. Same as R138/R148/R159/R166: one serial gate of about 20 min per merge, so the median is queue depth x gate time. The tail is a run that was down (B1260) or a queued task lost (B1263), both filed and landed. No new cause found; nothing new filed.
+
+Update (R174): agent-runner (omarchy-corsairai) 16 repairs, 4 evictions in a day. Same as R140/R150/R161/R168: run.log has no "merge fails the gate" line on 2026-12-27 (last ones 12-26 10:01, B1240/B1256), so the day's repairs are the tail of the gate failures from slot-load flakes and test drift, each repaired and re-queued; no repair-less loop (B1261 pattern). Nothing new filed.
+
+Update (T249): re-read run.log for R173. 2026-12-27 lands come about 22 min apart (R165 02:22, R166 02:34, R167 02:56, R169 03:18, R170 03:40, R171 04:02): one serial gate each, as R173 said. The gap 04:03 to 08:30 is no merge wait: the run was idle, held by spare_limit at weekly usage 100%. R173 confirmed; nothing new filed.
+
+Update (R175): agent-runner (omarchy-corsairai) slow merges, median 21 min, worst 13 h 31 min. Same as R138/R148/R159/R166/R173: one serial gate of about 20 min per merge; the tail is the already-filed down run (B1260) and lost queue entry (B1263). No new cause; nothing new filed.
+
+Update (R176): agent-runner (omarchy-corsairai) slow merges, median 21 min, worst 13 h 31 min. Same as R173/R175: one serial gate of about 20 min per merge (latest lands 08:52, 09:15, 09:16 on 12-27); the tail is the already-filed down run (B1260) and lost queue entry (B1263). No new cause; nothing new filed.

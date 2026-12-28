@@ -69,15 +69,15 @@ def test_click_wait() -> None:
         png = Path(t) / 'd.png'
         code, said = run_shot([str(page), '--click', '#open', '--wait', 'dialog[open]', '--out', str(png)])
         check(code == 0 and png.exists(), 'F467b: dialog shot after the click', said)
-        orig = shot.LOAD_WAIT
-        shot.LOAD_WAIT = 2
+        orig = shot.SHOW_WAIT
+        shot.SHOW_WAIT = 2  # T225: only the element wait, so a slow load under load is not cut short
         try:
             code, said = run_shot([str(page), '--wait', 'dialog[open]', '--out', str(png)])
             check(code == 1 and 'did not show' in said, 'F467b: no click, no dialog', said)
             code, said = run_shot([str(page), '--click', '#nope', '--out', str(png)])
             check(code == 1 and 'nothing to click' in said, 'F467b: missing click target', said)
         finally:
-            shot.LOAD_WAIT = orig
+            shot.SHOW_WAIT = orig
 
 
 class Live(http.server.BaseHTTPRequestHandler):
@@ -88,7 +88,7 @@ class Live(http.server.BaseHTTPRequestHandler):
             self.send_header('Content-Type', 'text/event-stream')
             self.end_headers()
             try:
-                for _ in range(120):
+                while True:  # T225: open until the server stops, so finishing at all proves no wait for its end
                     self.wfile.write(b': ping\n\n')
                     self.wfile.flush()
                     time.sleep(0.5)
@@ -116,11 +116,8 @@ def test_live_stream() -> None:
     try:
         with tempfile.TemporaryDirectory() as t:
             png = Path(t) / 'live.png'
-            start = time.monotonic()
             code, said = run_shot([f'http://127.0.0.1:{srv.server_address[1]}/', '--out', str(png)])
-            took = time.monotonic() - start
             check(code == 0 and png.exists() and png.stat().st_size > 0, 'B993: page with an open stream shot', said)
-            check(took < 60, f'B993: no wait for the stream to end ({took:.0f}s)')
     finally:
         srv.shutdown()
 

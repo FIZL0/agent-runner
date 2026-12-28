@@ -286,5 +286,41 @@ def test_words() -> None:
     check('Paused: everything held' in (ROOT / 'agent_runner/page/070-plan.js').read_text(encoding='utf-8'), 'the new words')
 
 
+def test_setsid_child() -> None:
+    print('B1248b: a setsid child in a slot scope stops on pause and goes on after')
+    import shutil
+    import tempfile
+    if not sys.platform.startswith('linux') or not shutil.which('systemd-run'):
+        print('  skipped: no systemd-run here')
+        return
+    unit = f'agent-runner-test-b1248b-{os.getpid()}'
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / 'ticks'
+        loop = f'while :; do echo x >> {f}; sleep 0.05; done'
+        p = subprocess.Popen(['systemd-run', '--user', '--scope', '--quiet', f'--unit={unit}', '--', 'sh', '-c',
+                              f"setsid sh -c '{loop}' & sleep 60"], start_new_session=True,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            end = time.monotonic() + 5
+            while (not f.exists() or f.stat().st_size < 4) and time.monotonic() < end:
+                time.sleep(0.05)
+            if not f.exists():
+                print('  skipped: no user systemd scope here')
+                return
+            pause_hold.FROZEN.clear()
+            pause_hold.freeze({'B1': (p.pid, None)}, extra=[])
+            time.sleep(0.3)
+            n = f.stat().st_size
+            time.sleep(0.5)
+            eq(f.stat().st_size, n, 'the setsid child is held while paused')
+            pause_hold.thaw({})
+            time.sleep(0.5)
+            check(f.stat().st_size > n, 'the setsid child goes on after')
+        finally:
+            pause_hold.thaw({})
+            subprocess.run(['systemctl', '--user', 'kill', '-s', 'KILL', f'{unit}.scope'], capture_output=True)
+            p.wait(timeout=10)
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_tick, test_keeper, test_alone, test_gate_and_merge_thread, test_held_time, test_forced_run, test_words]))
+    raise SystemExit(report([test_setsid_child, test_tick, test_keeper, test_alone, test_gate_and_merge_thread, test_held_time, test_forced_run, test_words]))

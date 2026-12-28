@@ -25,6 +25,7 @@ SETTING_CHOICES: dict[tuple[str, str], tuple] = {
     ('run', 'needs_order'): ('newest', 'oldest', 'plan'),
     ('git', 'land_edited'): ('wait', 'wip'),
     ('run', 'spare_limit'): (False, True, 'now'),  # F829a
+    ('run', 'spare_brief'): ('proposal', 'deep'),  # F857
 }
 # keys that take more than their default's type: the other types ('off': false, 'bool', 'number', 'text', 'list',
 # 'table')
@@ -161,8 +162,9 @@ def tools_problem(v) -> str:
             return f'{where}: memory is built in (`run wait-for memory`); name the tool otherwise'
         if not isinstance(t, dict) or not isinstance(t.get('check'), str) or not t['check'].strip():
             return f'{where} needs check, the command that says whether it is free'
-        if bad := [k for k in t if k not in ('check', 'label', 'connect', 'description', 'page', 'start', 'buttons')]:
-            return f'{where}: {bad[0]} is not one of check, label, connect, description, page, start, buttons'
+        if bad := [k for k in t if k not in ('check', 'label', 'connect', 'description', 'page', 'start', 'buttons',
+                                             'host')]:
+            return f'{where}: {bad[0]} is not one of check, label, connect, description, page, start, buttons, host'
         if bad := [k for k, x in t.items() if k != 'buttons' and not isinstance(x, str)]:
             return f'{where}: {bad[0]} must be text'
         try:

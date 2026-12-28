@@ -241,6 +241,8 @@ DEFAULTS: dict = {
                                 # landed work; both may be set; false: off
         'slot_memory_share': 0.5,  # a slot session's memory cap, as a share of RAM (Linux, a systemd user
                                 # scope); past it the kernel kills that slot, not the run; 0 = no cap
+        'pressure_limit': 40,   # no new task or gate starts while io or memory pressure (some avg60, %) on the
+                                # machine is past this and other work is live; 0 = off
         'slot_memory': True,    # slot, fix and repair sessions keep Claude Code's memories; false (after a person OKed the
                                 # move of a project's memories into lessons): autoMemoryEnabled off for them; control sessions keep theirs
         'auto_audit': False,    # queue an audit task by itself: { every = 50 } once that many tasks landed since the last
@@ -249,6 +251,7 @@ DEFAULTS: dict = {
                                 # what it found; 0 = no cap
         'spare_limit': False,   # near the weekly usage reset, an idle run queues one (spare) research task at a
                                 # time to use Claude usage that would expire; false: off
+        'spare_brief': 'proposal',  # what a (spare) task does: "proposal" (one findings page) or "deep"
         'decide_default_after': 48,  # hours a DECIDE with a recommended answer waits under Needs you before the
                                 # run goes with that answer (undo: plan undo-taken ID); never releases, money,
                                 # secrets, deletes, tools or logins; 0 = off
@@ -298,6 +301,9 @@ DEFAULTS: dict = {
                                 # page, confirm a question asked first (F428c)
         'checks': {},           # the checks a blocked task can wait on, [run.checks.<name>]: cmd = a command that exits 0
                                 # passed, 75 not yet, anything else cannot run (main checkout, 10 s); label
+        'release_check': '',    # the command that says a release (V) task's release is out (main checkout):
+                                # exit 0 released, 75 not yet, other failed (output = log); {since} = epoch the V
+                                # task finished. Unset: GitHub (gh release view / gh run list); no repo files nothing
         'command_timeout': 3600,  # seconds a retest or a hook command (join, before_start, on_exit,
                                 # `done`'s gate) may run before it is stopped and counts as failed
         'hooks_timeout': 1800,  # seconds a [hooks] command may run before it is stopped and counts as failed; 0 = no limit
@@ -308,6 +314,7 @@ DEFAULTS: dict = {
         'stall': 1200,          # seconds a session may sit quiet, at a prompt or with a tool that uses no CPU,
                                 # before it counts as stalled (B1096: a busy tool is never stalled)
         'gates_max': 0,         # merge queue gates at once, each in a kept worktree gate1..N; 0 = half the cores (F767g)
+        'test_runs': 0,         # merge queue test runs at once; 0 = a quarter of the cores, fewer under load (F852)
         'full_gate_every': 10,  # a merge runs the whole test gate once in this many (a release always does);
                                 # the others run only the suites test_map picks (0: always whole)
         'needs_order': 'newest',  # what waits on a person (Needs you): newest first (F663); "oldest" first; "plan":
@@ -1096,7 +1103,7 @@ class Config:
         if problem := setting_problem('git', 'pr', self.raw['git']['pr']) or both_problem(self.raw) or \
                 setting_problem('git', 'pr_max', self.raw['git']['pr_max']):  # F419, F420
             raise SystemExit(f'agent-runner: {problem}')
-        for k in ('approve', 'approve_wait', 'approve_batch', 'approve_diff_lines', 'releases', 'split_files', 'auto_audit', 'audit_tokens', 'audit_lenses', 'spare_limit'):  # F98, F193, F200b, F417
+        for k in ('approve', 'approve_wait', 'approve_batch', 'approve_diff_lines', 'releases', 'split_files', 'auto_audit', 'audit_tokens', 'audit_lenses', 'spare_limit', 'spare_brief'):  # F98, F193, F200b, F417
             if problem := setting_problem('run', k, self.run[k]):
                 raise SystemExit(f'agent-runner: {problem}')
         if not (isinstance(self.run['remote'], bool) or self.run['remote'] == 'auto'):

@@ -62,8 +62,8 @@ class Ttyd:
         self.targets.append(f.readline().split()[1].decode())
         while f.readline() != b'\r\n':
             pass
+        self.clients.append(c)  # before the greeting: whoever reads 'link' finds this client as the last one
         c.sendall(b'HTTP/1.1 101 x\r\n\r\n' + L.frame(2, b'link') + L.frame(9, b'p'))
-        self.clients.append(c)
         try:
             while True:
                 op, _, body = L.read_frame(f)
@@ -174,13 +174,15 @@ try:
         home.restart_due = lambda: True
         home.service_actions()
         check(hold.live() and not home.restart, 'Home does not restart under it')
-        hold.left -= L.HOLD + 1
+        with hold.lock:  # the leaving browser drops itself and stamps `left` under this lock: both done now
+            hold.left -= L.HOLD + 1
         ttyd.clients[-1].sendall(L.frame(9, b'p'))
         check(until(lambda: not hold.live()), 'nobody came back for HOLD: ended')
         home.restart_due = lambda: False
     with mock.patch.object(W.Terminals, 'ttyd', lambda self, n, sock='': {'ok': True, 'port': ttyd.port}), \
             mock.patch.object(L, 'QUIET', 0.3):
         c, f, *_ = browser(run.server_address[1], f'/t/{token}/login/ws')
+        until(lambda: run.terms.login.viewers)  # the 101 is sent just before it is listed
         check(until(lambda: run.terms.login.viewers == [] and run.terms.login.left), 'a silent browser is dropped')
         check(run.terms.login.live(), 'and the login waits')
         f.close()

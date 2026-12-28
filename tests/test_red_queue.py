@@ -51,11 +51,11 @@ def project(name: str, gate: bool = False) -> Path:
         (d / 'tests/test_y.py').write_text('import sys\nsys.exit(0)\n')
         (d / 'runner.toml').write_text(
             '[run]\ntest = \'for t in tests/test_*.py; do echo "== $t"; python3 "$t" || '
-            '{ echo "FAILED or timed out: $t"; exit 1; }; done\'\nmin_free_gb = 0\nremote = false\n'
+            '{ echo "FAILED or timed out: $t"; exit 1; }; done\'\nmin_free_gb = 0\ntest_runs = 2\nremote = false\n'
             f'repair_merges = false\nmerge_queue = true\nhome = "{(top / "home").as_posix()}"\n', encoding='utf-8')
     else:
       (d / 'runner.toml').write_text(
-        f'[run]\ntest = "python3 check.py"\nmin_free_gb = 0\nremote = false\nrepair_merges = false\n'
+        f'[run]\ntest = "python3 check.py"\nmin_free_gb = 0\ntest_runs = 2\nremote = false\nrepair_merges = false\n'
         f'failures = \'^FAILED: (\\S+)\'\nretest = "python3 check.py"\n'
         f'merge_queue = true\nhome = "{(top / "home").as_posix()}"\n', encoding='utf-8')
     (d / '.gitignore').write_text('.runner/\n', encoding='utf-8')
@@ -153,4 +153,31 @@ def t_gate_names_no_retest():
     check('q1.txt' in files and 'q2.txt' in files, 'both landed once the fix was in')
 
 
-sys.exit(report([t_carry_filed, t_red_main_holds_not_parks, t_gate_names_no_retest]))
+def t_branch_moved_during_check():
+    """B1255: the shared branch fixed while its check ran (a fix landing then) files no new fix on the new tip."""
+    from agent_runner import red_queue, runner as RR
+    d = project('redm')
+    RR.init(d)
+    w = d.parent / 'wt'
+    git(d, 'worktree', 'add', '-q', '--detach', str(w), 'main')
+    real = red_queue.fails_on_branch
+    calls = []
+
+    def moving(dd, branch, out, env):
+        r = real(dd, branch, out, env)
+        if not calls:  # the fix lands on main while this check ran on the old tip
+            git(d, 'rm', '-q', 'RED')
+            git(d, 'commit', '-q', '-m', 'fix lands')
+        calls.append(r)
+        return r
+    red_queue.fails_on_branch = moving
+    try:
+        fix = red_queue.check('Q1', 'main', w, 'FAILED: daily_doubles_picks\n')
+    finally:
+        red_queue.fails_on_branch = real
+    eq(fix, '', 'nothing held: main passes once the fix landed')
+    todo = git(d, 'show', 'main:plan/TODO.md')
+    check('daily_doubles_picks' not in todo, 'no fix filed against the new tip', todo)
+
+
+sys.exit(report([t_carry_filed, t_red_main_holds_not_parks, t_gate_names_no_retest, t_branch_moved_during_check]))

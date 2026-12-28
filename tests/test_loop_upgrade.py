@@ -24,12 +24,80 @@ class FakeRun:
         self.restart_due = True
         self.restart_since = since
         self.held_merges = []
-        self.merging = ['a merge waiting on the held fix']
+        self.merging = [type('T', (), {'name': 'merge:X1', 'is_alive': lambda s: True})()]  # a merge thread waiting on the held fix (B1239 reads threads)
         self.merged = []
 
     def merge_in(self, tid, n, sid):
         self.merged.append(tid)
 
+
+def live_red_main_and_code_change():
+    """T214: B1229's live check, on a real loop.Run and merge queue in a temp project: main's gate is red, changed
+    code waits for a restart past restart_wait, and two tasks finish: the critical fix lands at once, the other is
+    held, then goes in (past restart_wait) and lands on the now green main; the restart is let through at the end."""
+    import subprocess
+    import tempfile
+    from unittest import mock
+    from agent_runner import loop, state as RR
+
+    def g(d, *a):
+        r = subprocess.run(['git', *a], cwd=str(d), capture_output=True, text=True)
+        assert r.returncode == 0, (a, r.stdout, r.stderr)
+        return r.stdout
+
+    d = Path(tempfile.mkdtemp()) / 'redlive'
+    d.mkdir()
+    g(d, 'init', '-q', '-b', 'main')
+    (d / 'plan').mkdir()
+    (d / 'plan/TODO.md').write_text('# TODO\n\n### Next\n\n- [ ] **C1** (follow-up, critical) fix main\n'
+                                    '- [ ] **N1** other work\n', encoding='utf-8')
+    (d / 'plan/DONE.md').write_text('# DONE\n', encoding='utf-8')
+    (d / 'check.py').write_text('import os, sys\nsys.exit(1 if os.path.exists("BROKEN") else 0)\n')
+    (d / 'BROKEN').write_text('red\n')
+    (d / 'runner.toml').write_text(f'[run]\ntest = "python3 check.py"\nmin_free_gb = 0\nremote = false\n'
+                                   f'repair_merges = false\nmerge_queue = true\nrestart_wait = 60\n'
+                                   f'home = "{(d.parent / "home").as_posix()}"\n', encoding='utf-8')
+    (d / '.gitignore').write_text('.runner/\n', encoding='utf-8')
+    g(d, 'add', '-A')
+    g(d, 'commit', '-q', '-m', 'start')
+    for tid, how in (('C1', 'rm'), ('N1', 'add')):
+        g(d, 'checkout', '-q', '-b', f'task/{tid}')
+        if how == 'rm':
+            g(d, 'rm', '-q', 'BROKEN')
+        else:
+            (d / 'n1.txt').write_text('ok\n')
+            g(d, 'add', '-A')
+        g(d, 'commit', '-q', '-m', f'{tid} work')
+        g(d, 'checkout', '-q', 'main')
+    RR.init(d)
+    run = loop.Run(mock.Mock(), 1, False, 'main', '', 30, 20, 5)
+    run.restart_due, run.restart_since = True, time.time()  # changed code waits for the restart
+    busy = type('T', (), {'name': 'merge:X9', 'is_alive': lambda s: True})()
+    run.merging.append(busy)  # a merge under way keeps putting the restart off
+    run.merge_in('N1', 0, '(unknown)')
+    run.merge_in('C1', 0, '(unknown)')
+    check('live: with the merge queue no finished task waits for the restart', not run.held_merges)
+    restarted = []
+    with mock.patch.object(U, 'auto_upgrade', lambda m: None), mock.patch.object(U, 'watch_code', lambda m: None), \
+            mock.patch.object(U, 'restart_if_upgraded', lambda: restarted.append(1)), \
+            mock.patch.dict(U.CODE, {'held': True}), mock.patch.object(U, 'on_person', lambda r: False):
+        run.restart_since = time.time() - 61  # the restart has waited past restart_wait meanwhile
+        U.upgrade_tick(run)
+        check('live: no restart while merges run', not restarted)
+        for th in [t for t in run.merging if t is not busy]:
+            th.join(600)
+        files = g(d, 'ls-tree', '-r', '--name-only', 'main').split()
+        check('live: the fix landed on red main', 'BROKEN' not in files)
+        check('live: the other task landed on the green main', 'n1.txt' in files)
+        subjects = [s for s in g(d, 'log', '--first-parent', '--reverse', '--format=%s', 'main').splitlines()
+                    if s.startswith(('C1', 'N1'))]
+        check('live: the critical fix landed first', bool(subjects) and subjects[0].startswith('C1'))
+        run.merging[:] = [t for t in run.merging if t is not busy and t.is_alive()]
+        U.upgrade_tick(run)
+        check('live: the restart goes ahead once no merge runs', restarted)
+
+
+live_red_main_and_code_change()
 
 U.git = lambda *a, **k: type('R', (), {'stdout': 'abc\n', 'returncode': 0})()
 U.stack.fork = lambda tid, b: 'main'
@@ -59,5 +127,31 @@ U.upgrade_tick(r)
 check('held merge past restart_wait merges', r.merged == ['F2'] and not r.held_merges)
 check('one log line', len(LOGS) == 1 and 'F2' in LOGS[0])
 check('a new finish past restart_wait is not held', not U.hold_merge(r, 'F3', 3, 's'))
+
+# B1262: a merge that never ends does not hold auto_upgrade past restart_wait
+seen = []
+U.auto_upgrade = lambda m: seen.append(m)
+r = FakeRun(None)
+U.CODE['held'] = False
+U.upgrade_tick(r)
+check('auto_upgrade waits while a merge is fresh', seen == [True])
+r.merging_since = time.time() - merge_run.restart_wait() - 1
+U.upgrade_tick(r)
+check('auto_upgrade goes ahead once merges ran past restart_wait', seen[-1] is False)
+r.merging = []
+U.upgrade_tick(r)
+check('no merge: the clock is reset', r.merging_since is None and seen[-1] is False)
+
+# B1266: the upgraded code's restart is not held for ever by a merge that never ends
+restarts = []
+U.restart_if_upgraded = lambda: restarts.append(1)
+U.CODE['held'] = True
+r = FakeRun(time.time())
+U.upgrade_tick(r)
+check('a fresh due restart waits for the merge under way', not restarts)
+r.restart_since = time.time() - 2 * merge_run.restart_wait() - 1
+U.upgrade_tick(r)
+check('a stuck merge no longer holds the restart past twice restart_wait', restarts == [1])
+U.CODE['held'] = False
 
 sys.exit(1 if FAILED else 0)
