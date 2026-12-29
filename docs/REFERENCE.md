@@ -1366,7 +1366,19 @@ replaces the one-at-a-time merge lock and its holds.
 - **Picked tests.** A gate runs only the suites that cover the entry's changed files (`agent_runner/test_map.py`):
   a suite covers a module it imports, directly or through other modules; page parts pick the `test_web_*`
   suites; docs, the plan, journals and CHANGELOG pick none. A change to config, `runner.toml`, the test
-  helpers or a file it cannot place runs the whole gate.
+  helpers or a file it cannot place runs the whole gate. This import map applies only to agent-runner's own
+  layout (an `agent_runner/` folder): in any other project no Python suite is ever run on its own.
+- **Other projects (B1295).** Any project, any language, supplies its own selection as `[run] test_since`: a
+  command with `{base}`, e.g. `make test-since REV={base}` or `./tools/affected.sh {base}`. The queue runs it
+  on the entry's stack with `{base}` the shared branch's tip (it only moves on a passed gate); the command
+  must run every check it wants (format, lint) itself and fall back to the whole suite when it cannot tell
+  what a change reaches. Whole `test` still runs every `full_gate_every` merges, before a release, and once
+  none passed for `full_every_hours` (the first merge of a run counts as none). With no `test_since`, the
+  built-in fallback: in a Cargo project a change only to integration test files of one crate
+  (`<crate>/tests/<name>.rs`) narrows the one bare `cargo test` in `test` to `-p <crate> --test <name>`, every
+  other step of `test` (fmt, clippy) runs as it is; sources, `Cargo.toml`/`Cargo.lock`, shared test modules,
+  tests in several crates, a `test` with no single bare `cargo test`, and any unknown path run `test` whole.
+  Docs (`docs/`, `*.md`, the plan, journals) pick nothing, and then `test` runs whole too.
 - **Whole gate.** Once every `[run] full_gate_every` merges (default 10; 0 = every merge) and before a
   release, the whole `test` runs anyway. Merge health (`agent_runner/merge_health*.py`) suggests a smaller
   value when picked tests missed a failure, and a higher `gates_max` when merges wait long.

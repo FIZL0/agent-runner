@@ -490,6 +490,99 @@ def t_after_with_no_commits_does_not_hold():
         R.after_ids = old
 
 
-sys.exit(report([t_after_with_no_commits_does_not_hold, t_after_note_does_not_hold, t_five_in_order, t_failing_middle_repaired, t_red_main_and_release, t_restart_and_flag,
+def put(d, files):
+    for f, s in files.items():
+        (d / f).parent.mkdir(parents=True, exist_ok=True)
+        (d / f).write_text(s)
+
+
+def cargo_task(d, tid, files):
+    git(d, 'branch', f'task/{tid}', 'main')
+    git(d, 'checkout', '-q', f'task/{tid}')
+    put(d, files)
+    git(d, 'add', '-A')
+    git(d, 'commit', '-q', '-m', f'{tid} work')
+    git(d, 'checkout', '-q', 'main')
+
+
+def cargo_repo():
+    top, d = repo()
+    put(d, {'Cargo.toml': '[package]\nname = "demo"\nversion = "0.1.0"\n', 'src/lib.rs': 'pub fn a() {}\n',
+            'tests/a.rs': '#[test] fn a() {}\n'})
+    git(d, 'add', '-A')
+    git(d, 'commit', '-q', '-m', 'cargo')
+    return top, d
+
+
+def t_selection_and_test_since():
+    """B1295: the queue honours [run] test_since on the shared branch's tip, keeps its whole-gate cadence, and in a
+    Cargo project narrows only `cargo test` for an integration-test-only change; sources, unknown paths and no
+    settings run the whole gate."""
+    seen = []
+
+    def gate_cmd(tid, d, suites, full):
+        seen.append((tid, list(suites), full))
+        return 'true'
+
+    def run(d, top, ids, settings):
+        said = []
+        q = R.QueueRun(d, 'main', gate_cmd, size=1, root=top / 'gates', can_start=lambda: True, log=said.append,
+                       settings=lambda: settings)
+        for t in ids:
+            q.add(t)
+            check(q.run_until_empty(120), f'{t} landed', q.state())
+        return said
+
+    top, d = cargo_repo()
+    cargo_task(d, 'C1', {'tests/a.rs': '#[test] fn a2() {}\n'})
+    cargo_task(d, 'C2', {'src/lib.rs': 'pub fn b() {}\n'})
+    cargo_task(d, 'C3', {'odd/thing.bin': 'x\n'})
+    cargo_task(d, 'C4', {'docs/x.md': 'x\n'})
+    seen.clear()
+    run(d, top, ['C1', 'C2', 'C3', 'C4'], {'full_gate_every': 10})
+    eq(seen[0], ('C1', ['cargo:demo:a'], False), 'a Rust integration test change picks that test alone')
+    eq(seen[1][2], True, 'a Rust source change is the whole gate')
+    eq(seen[2][2], True, 'an unknown path is the whole gate')
+    eq(seen[3], ('C4', [], False), 'docs pick no suite (the run gate then runs `test` whole)')
+
+    top, d = cargo_repo()
+    for t in ('N1', 'N2'):
+        cargo_task(d, t, {f'tests/{t.lower()}.rs': '#[test] fn n() {}\n'})
+    seen.clear()
+    run(d, top, ['N1', 'N2'], {})
+    eq([s[2] for s in seen], [False, False], 'no settings: the default cadence, not every merge whole')
+
+    top, d = cargo_repo()
+    ids = [f'S{i}' for i in range(5)]
+    for t in ids:
+        cargo_task(d, t, {f'{t}.txt': 'ok\n'})
+    seen.clear()
+    mark = top / 'since'
+    said = run(d, top, ids, {'test_since': f'echo {{base}} >> {mark}', 'full_gate_every': 3, 'full_every_hours': 0})
+    ran = mark.read_text().split() if mark.exists() else []
+    eq([s[0] for s in seen], ['S2'], 'the 3rd merge runs the whole gate; the others run test_since')
+    check(len(ran) == 4, 'test_since ran for the other four', (ran, said))
+    tips = git(d, 'log', '--first-parent', '--format=%H', 'main').split()
+    check(all(b in tips for b in ran), 'test_since ran on a tip of main, which only moves on a passed gate', ran)
+    check(any('[run] test_since' in s for s in said), 'the log says the gate used test_since', said)
+
+    top, d = cargo_repo()
+    for t in ('H1', 'H2'):
+        cargo_task(d, t, {f'{t}.txt': 'ok\n'})
+    seen.clear()
+    run(d, top, ['H1', 'H2'], {'test_since': 'true {base}', 'full_gate_every': 10, 'full_every_hours': 24})
+    eq([s[0] for s in seen], ['H1'], 'full_every_hours: the first merge of a run is whole, then test_since')
+
+    # another Python project (tests/test_*.py, no agent_runner/) and a JS one: no AgentRunner assumption
+    for files in ({'tests/test_x.py': 'x\n'}, {'package.json': '{}\n', 'src/a.js': 'x\n'}):
+        top, d = repo()
+        cargo_task(d, 'P1', files)
+        seen.clear()
+        run(d, top, ['P1'], {'full_gate_every': 10})
+        eq(seen[0][1:], (seen[0][1], True), f'{list(files)}: the whole gate, no suite of its own run')
+        check(not any(x.endswith('.py') for x in seen[0][1]) or seen[0][2], 'no Python suite picked alone')
+
+
+sys.exit(report([t_selection_and_test_since, t_after_with_no_commits_does_not_hold, t_after_note_does_not_hold, t_five_in_order, t_failing_middle_repaired, t_red_main_and_release, t_restart_and_flag,
                  t_run_drives_queue, t_run_repair_requeues, t_repair_says_mains_own_holds,
                  t_conflict_goes_to_fix_session, t_failed_fix_redoes_fresh, t_stack_conflict_requeues, t_stack_conflict_again_holds, t_gates_run_through_limits, t_test_runs_cap]))

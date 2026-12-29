@@ -8,6 +8,8 @@ full gate. full_gate_due says when a run should run the whole gate anyway.
 from __future__ import annotations
 
 import ast
+import re
+import shlex
 from pathlib import Path
 
 PKG = 'agent_runner'
@@ -79,6 +81,8 @@ def coverage(root: Path) -> dict[str, set[str]]:
 def pick(root: Path | str, changed: list[str]) -> tuple[list[str], bool]:
     """(suites to run, full gate?) for the changed paths (relative to root)."""
     root = Path(root)
+    if not (root / PKG).is_dir():  # B1295: another project: its tests/ suites are not placed by imports
+        return _pick_other(root, [f.replace('\\', '/').removeprefix('./') for f in changed])
     every = suites(root)
     cov = coverage(root)
     picked: set[str] = set()
@@ -117,3 +121,71 @@ def full_gate_due(merges_since_full: int, every: int | None = FULL_GATE_EVERY,
     if release or not every or every <= 1:
         return True
     return merges_since_full + 1 >= every
+
+
+# --- B1295: other projects (Rust/Cargo) ---------------------------------------
+CARGO = 'cargo:'  # a picked Rust entry: 'cargo:<package>:<integration test name>'
+# The one bare `cargo test` in a gate command that a selection may narrow: nothing after it but the command's end
+# or a shell separator, so the rest of the command (fmt, clippy, other steps) always runs whole.
+_BARE_CARGO_TEST = re.compile(r'(^|&&|;|\|\||\n)(\s*)cargo test(?=\s*($|&&|;|\|\||\n))')
+
+
+def _cargo_package(crate: Path) -> str:
+    """The [package] name in crate/Cargo.toml, '' when there is none (a virtual workspace, no file)."""
+    try:
+        text = (crate / 'Cargo.toml').read_text(encoding='utf-8')
+    except OSError:
+        return ''
+    sect = ''
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith('['):
+            sect = s
+            continue
+        m = re.match(r'name\s*=\s*["\']([^"\']+)["\']', s)
+        if sect == '[package]' and m:
+            return m.group(1)
+    return ''
+
+
+def _cargo_entry(root: Path, f: str) -> str | None:
+    """'cargo:<pkg>:<name>' when f is one integration test file (<crate>/tests/<name>.rs) whose change can only
+    reach that test; None when it is anything else (a source file, a shared tests/ module, a crate we cannot name)."""
+    parts = f.split('/')
+    if len(parts) < 2 or parts[-2] != 'tests' or not parts[-1].endswith('.rs'):
+        return None
+    crate = root.joinpath(*parts[:-2]) if len(parts) > 2 else root
+    if not (root / f).is_file():
+        return None  # deleted or moved: its target may be gone, run everything
+    pkg = _cargo_package(crate)
+    return f'{CARGO}{pkg}:{parts[-1][:-3]}' if pkg else None
+
+
+def _pick_other(root: Path, changed: list[str]) -> tuple[list[str], bool]:
+    """pick() for a project that is not agent-runner's own layout: only Cargo integration tests are placed;
+    any other change but plain docs is the full gate."""
+    picked: set[str] = set()
+    cargo = (root / 'Cargo.toml').is_file()
+    for f in changed:
+        if f in NO_TESTS_FILES or f.startswith(NO_TESTS_PREFIXES) or f.endswith('.md'):
+            continue
+        hit = _cargo_entry(root, f) if cargo else None
+        if not hit:
+            return [], True
+        picked.add(hit)
+    pkgs = {p.split(':')[1] for p in picked}
+    if len(pkgs) > 1:
+        return [], True  # one `cargo test -p` per gate: tests in several crates run everything
+    return sorted(picked), False
+
+
+def cargo_narrow(test: str, picked: list[str]) -> str | None:
+    """The gate command `test` with its one bare `cargo test` narrowed to the picked integration tests; every
+    other step of `test` stays as it is. None when it cannot be narrowed safely (run `test` whole)."""
+    if not picked or not all(p.startswith(CARGO) for p in picked):
+        return None
+    pkgs = {p.split(':')[1] for p in picked}
+    if len(pkgs) != 1 or len(_BARE_CARGO_TEST.findall(test)) != 1:
+        return None
+    args = f'-p {shlex.quote(pkgs.pop())} ' + ' '.join(f'--test {shlex.quote(p.split(":", 2)[2])}' for p in picked)
+    return _BARE_CARGO_TEST.sub(lambda m: f'{m.group(1)}{m.group(2)}cargo test {args}', test, count=1)
