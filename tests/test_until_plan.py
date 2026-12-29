@@ -41,7 +41,7 @@ label = "the test VM"
 check = "exit 0"
 label = "iPhone 15"
 """
-V = 'version:999.0.0'
+V = 'release:999.0.0'
 
 
 def make_repo(tmp: Path) -> Path:
@@ -84,7 +84,7 @@ def test_block():
     print('block: written as waiting on the checks; unblock frees it')
     todo = fresh()
     P.block('T1', 'needs the new release', todo=todo, until=[V, ' login:codex ', V])
-    has(line('T1'), r'- \[~\] .* BLOCKED: \(until version:999\.0\.0, login:codex\) needs the new release$', 'each check once, no stamp')
+    has(line('T1'), r'- \[~\] .* BLOCKED: \(until release:999\.0\.0, login:codex\) needs the new release$', 'each check once, no stamp')
     eq(P.asks(todo, all=True), [], 'not under Needs you')
     eq(P.reopen(todo), [], 'a merge does not reopen it')
     git(state_m.C.root, 'commit', '-qam', 'blocked')
@@ -138,7 +138,7 @@ def test_question():
     eq([(a[0], a[1], a[3]) for a in P.asks(todo)], [('CONFIRM', 'T1', 'run it on Windows'), ('DECIDE', 'T2', 'zip or dmg?')],
        'the questions are back')
     has(line('T1'), 'back for you: the test VM passed', 'and say why')
-    has(line('T3'), r'- \[ \] .* — reopened: version 999\.0\.0 passed$', 'a BLOCKED reopens for an agent')
+    has(line('T3'), r'- \[ \] .* — reopened: release 999\.0\.0 passed$', 'a BLOCKED reopens for an agent')
     P.block('T1', 'again', todo=todo, until=['check:vm'])
     P.until_passed('T1', todo)
     eq(line('T1').split(' BLOCKED: ')[-1].count('back for you'), 1, 'one such note, not a pile')
@@ -152,7 +152,7 @@ def test_release():
     ls = P.lines(todo)
     i = P._find(ls, 'V1')
     eq(P.before_all(ls, i), ['T3'], 'only T3 holds it')
-    eq(P.not_waiting(P.not_waiting_on(ls, i)), '; not waiting on: T1 (after version 999.0.0), T2 (after T1)', 'and it says so')
+    eq(P.not_waiting(P.not_waiting_on(ls, i)), '; not waiting on: T1 (after release 999.0.0), T2 (after T1)', 'and it says so')
     P.unblock('T1', todo=todo)
     ls = P.lines(todo)
     eq(P.before_all(ls, i), ['T1', 'T2', 'T3'], 'reopened, it holds it again')
@@ -198,9 +198,9 @@ def test_commands(repo: Path):
     todo = fresh()
     git(repo, 'commit', '-qam', 'fresh', '--allow-empty')
     r = cmd(repo, 'plan', 'block', 'T1', '--until', f'{V},check:vm', 'the', 'release')
-    has(line('T1'), r'BLOCKED: \(until version:999\.0\.0, check:vm\) the release$', f'before the why {r.stderr}')
+    has(line('T1'), r'BLOCKED: \(until release:999\.0\.0, check:vm\) the release$', f'before the why {r.stderr}')
     cmd(repo, 'plan', 'block', 'T2', 'the release', '--until', V)
-    has(line('T2'), r'BLOCKED: \(until version:999\.0\.0\) the release$', 'or after it')
+    has(line('T2'), r'BLOCKED: \(until release:999\.0\.0\) the release$', 'or after it')
     before = todo.read_text(encoding='utf-8')
     for words in (['--until', 'uptime', 'why'], ['--until', V], ['--until', V, '--after', 'T1', 'why'],
                   ['--after', 'T1', '--until', V, 'why'], ['why', '--until'],
@@ -220,7 +220,7 @@ def test_commands(repo: Path):
     check('[ ] **T3**' in line('T3'), 'nothing blocked')
     r = cmd(repo, 'done', 'T3', 'T3: part', '--blocked', 'the release', '--until', f'{V}, tool:phone')
     eq(r.returncode, 0, f'done blocks it {r.stderr}')
-    has(git(repo, 'show', 'HEAD:plan/TODO.md'), r'- \[~\] \*\*T3\*\* .*BLOCKED: \(until version:999\.0\.0, tool:phone\) the release',
+    has(git(repo, 'show', 'HEAD:plan/TODO.md'), r'- \[~\] \*\*T3\*\* .*BLOCKED: \(until release:999\.0\.0, tool:phone\) the release',
         'and commits it')
 
 
@@ -246,7 +246,7 @@ def test_external(tmp: Path):
     git(other, 'push', '-q')
     r = cmd(repo, 'plan', 'block', 'T1', '--until', V, 'the release')
     git(other, 'pull', '-q')
-    has(f.read_text(encoding='utf-8'), r'\*\*T1\*\* .*— theirs BLOCKED: \(until version:999\.0\.0\) the release', f'both edits {r.stderr}')
+    has(f.read_text(encoding='utf-8'), r'\*\*T1\*\* .*— theirs BLOCKED: \(until release:999\.0\.0\) the release', f'both edits {r.stderr}')
 
 
 def main() -> int:

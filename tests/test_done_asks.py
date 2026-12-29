@@ -106,7 +106,7 @@ def test_done(root: Path, env: dict) -> None:
     refused('R17', 'CONFIRM: once F4 lands, look at the list', r'the same CONFIRM with --after F4')
     refused('R17', 'CONFIRM: once F4 lands, look at the list', 'waits for F4', more=('--after', ''))
     blocked('R17', 'CONFIRM: once F4 lands, look at the list', '--after', 'F4')
-    blocked('R17', 'BLOCKED: waits for V5', '--until', 'version:9.9.9')
+    blocked('R17', 'BLOCKED: waits for V5', '--until', 'release:9.9.9')
     blocked('R17', 'release V5 lands')  # no label: the wait is read off the words
     has(todo.read_text(encoding='utf-8'), r'R17.*BLOCKED: \(after V5\) .*release V5 lands', 'and waits on it')
 
@@ -126,7 +126,7 @@ def test_done(root: Path, env: dict) -> None:
                 'BLOCKED: retry when the simulator is not in use', 'BLOCKED: check state returns 0 then go on'):
         check(A.machine_wait(why), f'a machine wait: {why[:60]}')
     refused('R17', r17, 'no person is needed', r'file a task that adds one', 'block --after it')
-    blocked('R17', r17, '--until', 'version:9.9.9')
+    blocked('R17', r17, '--until', 'release:9.9.9')
     blocked('R17', r17, '--after', 'F4')
     refused('R17', 'BLOCKED: reopen once `make probe` passes', 'no person is needed')
     refused('R17', 'BLOCKED: lock held; restart when `x` state exits 0', 'no person is needed')
@@ -204,7 +204,8 @@ def test_prompt(root: Path) -> None:
     for k in ('It starts with what the person does, in words a person who never saw the task understands, and the reason '
               'comes second; it names no task id without that task\'s title.',
               'A wait on a task or a release is `--after <ID>`, and a wait a check can read is `--until <CHECK>` '
-              '(`version:X.Y.Z`, `login:PROVIDER`, `tool:NAME`, `check:NAME`, or `date:YYYY-MM-DD` when all it waits '
+              '(`release:X.Y.Z` for this project\'s own release, `version:X.Y.Z` for agent-runner\'s, `login:PROVIDER`, '
+              '`tool:NAME`, `check:NAME`, or `date:YYYY-MM-DD` when all it waits '
               'for is a day, and it reopens by itself then): never `BLOCKED:`',
               f'over {A.LINE_MAX} characters with no ask file', 'names, after what the person does, the exact command'):
         check(k in p, k[:60], p)

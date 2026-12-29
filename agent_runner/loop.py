@@ -1059,6 +1059,9 @@ class Run:
             else:
                 pause_hold.ended()
             log('paused from another run: everything held here too' if got[0] else 'go on from another run')
+        if PAUSED[0] and stopping() and not forced():  # B1290: a paused run never drains, so its stop never ended
+            ask_stop(stopped_by(), force=True)  # the agents are already held: end them now; each resumes next run
+            log('stop on a paused run: ending it now; each held task resumes where it was in the next run')
         if PAUSED[0] and not forced():  # B1001: everything held where it is: agents stopped, no step runs
             if pause_hold.alone_over(self.procs):  # F715: the task that asked to run alone has ended
                 PAUSED[0] = False

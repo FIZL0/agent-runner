@@ -166,6 +166,7 @@ def settle_hand(c, done: set) -> None:
     items = r.get('items') or {}
     changed = resort(c, r, items, done)
     changed = drop_replaced_hand(c, items, done) or changed  # B1278
+    changed = tool_pass(c, items, done) or changed  # B1281
     for t, v in list(items.items()):  # F799: a check waiting on a task that has landed since is stale
         fresh = [ch for ch in v.get('checks') or [] if not stale(ch, t, done)]
         if fresh != list(v.get('checks') or []):
@@ -201,15 +202,37 @@ def settle_hand(c, done: set) -> None:
         outcome._file(c, outcome.HAND).write_text(json.dumps({**r, 'items': items}), encoding='utf-8')
 
 
-RESORT = 'F846'  # F851: the rule the saved list was last re-sorted by; a new rule re-sorts it once more
+RESORT = 'B1281'  # F851: the rule the saved list was last re-sorted by; a new rule re-sorts it once more
 
 
-def needs_hands(check: str) -> bool:
-    """F851: a check only a person can do: hands or eyes on a real device (an iPhone, a TV...), or a login."""
+def needs_hands(check: str, tools: dict | None = None) -> bool:
+    """F851: a check only a person can do: hands or eyes on a real device (an iPhone, a TV...), or a login.
+    B1281: never one a configured [run.tools] entry can run (an iPhone with an iPhone tool here)."""
     from agent_runner import outcome
-    if reachable(check):
+    if reachable(check) or (outcome.tool_for(check, tools) and not outcome.TRIED.search(check or '')):
         return False
     return outcome.device_of(check) != outcome.BY_EYE or bool(HANDS.search(check or '')) or bool(PERSON.search(check or ''))
+
+
+def tool_pass(c, items: dict, done: set) -> bool:
+    """B1281: at every settle, each landed task's by-hand check a configured [run.tools] entry can run is queued for an
+    agent on that tool (`outcome.by_tool`) and leaves the list; one whose plan add failed stays and is tried again
+    next time, one that says what was tried stays with its reason. True when the list changed."""
+    from agent_runner import outcome
+    tools, changed = outcome._tools(c), False
+    if not tools:
+        return False
+    for t, v in list(items.items()):
+        old = list(v.get('checks') or [])
+        if t not in done or not any(outcome.tool_for(ch, tools) and not outcome.TRIED.search(ch) for ch in old):
+            continue
+        left = outcome.by_tool(c, t, plain(v.get('title') or t), old)
+        if left != old:
+            changed = True
+            v['checks'] = left
+            if not left:
+                del items[t]
+    return changed
 
 
 def resort(c, r: dict, items: dict, done: set) -> bool:
@@ -218,12 +241,14 @@ def resort(c, r: dict, items: dict, done: set) -> bool:
     True when the list changed."""
     if r.get('resorted') == RESORT:
         return False
+    from agent_runner import outcome
+    tools = outcome._tools(c)
     for t, v in list(items.items()):
         if t not in done:
             continue
         keep = []
         for ch in v.get('checks') or []:
-            if not needs_hands(ch) and _add(c, ['T', check_text(t, plain(v.get('title') or t), ch), '--after', t, '--pri', 'low']):
+            if not needs_hands(ch, tools) and _add(c, ['T', check_text(t, plain(v.get('title') or t), ch), '--after', t, '--pri', 'low']):
                 continue
             keep.append(ch)
         v['checks'] = keep
