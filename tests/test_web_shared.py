@@ -840,5 +840,13 @@ def test_home_row_f689(tmp: Path) -> None:
     check('home:homeHTML,needs:()=>needsHTML()' in page, 'Home draws the overview, Needs you its list')
 
 
+def test_concepts_row_b1289a(tmp: Path) -> None:
+    """B1289a: Concepts' sidebar row shows (with its count) while a concept waits for a pick, hidden when none waits."""
+    page = W.page_html().decode()
+    check(':root:not(.lazy) .sidein .ni[data-view="concepts"]{display:none}' not in page, 'Concepts is not always hidden outside Lazyrunner')
+    check(':root:not(.lazy) .sidein .ni[data-view="concepts"]:not(:has(.n)){display:none}' in page, 'Concepts hides only with no count')
+    check("count[k]?`<span class=\"n\"" in page and 'concepts:cn' in page, 'a waiting concept gives the row its count badge')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_home_row_f689), in_tmp(test_windows_terminal_f146a), in_tmp(test_server), in_tmp(test_small_fixes_f426f), in_tmp(test_page), in_tmp(test_logic), in_tmp(test_under_way_b824a), in_tmp(test_extras), in_tmp(test_views), in_tmp(test_page_copy_options), in_tmp(test_page_copy_publish), in_tmp(test_motion_f147), in_tmp(test_jumps_f189a), in_tmp(test_folds_f189b), in_tmp(test_style_f83), in_tmp(test_kinds_f195b), in_tmp(test_icon_hints_f195b), in_tmp(test_hold_selects_b814), in_tmp(test_page_parts_c41a), in_tmp(test_chat_terminal_b895)]))
+    raise SystemExit(report([in_tmp(test_concepts_row_b1289a), in_tmp(test_home_row_f689), in_tmp(test_windows_terminal_f146a), in_tmp(test_server), in_tmp(test_small_fixes_f426f), in_tmp(test_page), in_tmp(test_logic), in_tmp(test_under_way_b824a), in_tmp(test_extras), in_tmp(test_views), in_tmp(test_page_copy_options), in_tmp(test_page_copy_publish), in_tmp(test_motion_f147), in_tmp(test_jumps_f189a), in_tmp(test_folds_f189b), in_tmp(test_style_f83), in_tmp(test_kinds_f195b), in_tmp(test_icon_hints_f195b), in_tmp(test_hold_selects_b814), in_tmp(test_page_parts_c41a), in_tmp(test_chat_terminal_b895)]))
