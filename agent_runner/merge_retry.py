@@ -8,6 +8,8 @@ can change (repairs off, no agent can run) ends the repair, and REPAIR_TRIES bou
 so a session that never manages it cannot run for ever."""
 from __future__ import annotations
 
+import re
+import time
 from pathlib import Path
 from typing import Callable
 
@@ -16,6 +18,23 @@ RETRY = ('the repair session committed nothing', 'the repair session rewrote the
          'the repair session left edits uncommitted')
 RERUN_WHY = 'the repair session found a flaky test, no clash: '  # == merge.FLAKE: the gate runs once more
 RERUN: set = set()  # B1204: tasks whose silent no-commit repair already had its one gate rerun
+KILLED = re.compile(r'signal 9\b|\bsigkill\b|killed by signal|exit (?:code|status) 137\b|\breturned -9\b|'
+                    r'running low on memory|out of memory|\boom[- ]kill', re.I)
+MEMORY_WAIT = 1800  # B1304b: the most seconds a killed gate waits for memory before it runs again
+
+
+def killed(out: str) -> bool:
+    """B1304b: the gate's output shows a process ended by the memory guard or by signal 9: no code fault."""
+    return bool(KILLED.search(out or ''))
+
+
+def wait_memory(ok: Callable[[], bool] | None = None, limit: float = MEMORY_WAIT, step: float = 15) -> None:
+    """Wait (at most `limit` seconds) until the run's memory check passes."""
+    if ok is None:
+        from .gate_pool import memory_ok as ok
+    end = time.monotonic() + limit
+    while not ok() and time.monotonic() < end:
+        time.sleep(step)
 
 
 def retryable(why: str | None) -> bool:
@@ -42,14 +61,22 @@ def on_top(start: str, d: Path, git: Callable) -> bool:
 
 def repair(tid: str, branch: str, d: Path, gate_log: Path, *, repair_merge: Callable, git: Callable,
            log: Callable = lambda s: None, tries: int = REPAIR_TRIES,
-           final: Callable = lambda why: False, hold: Callable = lambda: None, rerun: bool = False) -> str | None:
+           final: Callable = lambda why: False, hold: Callable = lambda: None, rerun: bool = False,
+           memory: Callable = wait_memory) -> str | None:
     """`repair_merge(tid, branch, d)` until it commits a fix on top (None) or says why no session can (that
-    why); a retryable why resets `d` to the merge and tries again, with the last why added to `gate_log`."""
-    start = git('rev-parse', 'HEAD', cwd=d).stdout.strip()
+    why); a retryable why resets `d` to the merge and tries again, with the last why added to `gate_log`.
+    A gate whose process was killed (signal 9, the memory guard) gets no session: once memory is back it is
+    RERUN_WHY, which the caller takes as one more gate run, with no strike on the task."""
     try:
         out = gate_log.read_text(encoding='utf-8')
     except OSError:
         out = ''
+    if killed(out):
+        log(f'{tid}: the gate had a process killed (signal 9 or low memory), no fault of the code; '
+            'the gate runs again once memory is back, with no repair session')
+        memory()
+        return RERUN_WHY
+    start = git('rev-parse', 'HEAD', cwd=d).stdout.strip()
     why = prev = None
     for n in range(1, tries + 1):
         hold()  # B1175: no repair session starts while the usage limits pause the run

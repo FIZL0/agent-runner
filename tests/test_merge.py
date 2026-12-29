@@ -387,16 +387,16 @@ def test_edits_held(tmp: Path):
     try:
         why, t0 = 'uncommitted edits in the main checkout to x.py', time.time()
         c = S.C  # B1186: the test project's notes, never the real checkout's (concurrent gates raced on its asks/)
-        f = asks.ask_file('B7', c)
+        f = asks.ask_file('B1', c)
         check(str(f).startswith(str(repo)), 'the ask file is in the test project', f)
-        check(not EH.held('B7', why, t0, now=t0 + 29 * 60, c=c) and not f.exists(), 'no ask before 30 min')
-        check(EH.held('B7', why, t0, now=t0 + 31 * 60, c=c), 'past 30 min it asks')
-        check(not EH.held('B7', why, t0, now=t0 + 61 * 60, c=c), 'and only once')
+        check(not EH.held('B1', why, t0, now=t0 + 29 * 60, c=c) and not f.exists(), 'no ask before 30 min')
+        check(EH.held('B1', why, t0, now=t0 + 31 * 60, c=c), 'past 30 min it asks')
+        check(not EH.held('B1', why, t0, now=t0 + 61 * 60, c=c), 'and only once')
         d = json.loads(f.read_text(encoding='utf-8'))
         check('Commit' in d['summary'] and d['steps'], 'the ask file says what to do', d)
         eq(len(alarms), 1, 'one alarm says it needs a person')
         check('edits_held.held(' in Path(loop.__file__).read_text(encoding='utf-8'), 'the merge wait calls it')
-        EH.forget('B7', c)
+        EH.forget('B1', c)
         check(not f.exists(), 'once the edits are gone the ask goes')
     finally:
         S.alarm = alarm
@@ -604,6 +604,31 @@ def test_flake_marker_line(tmp: Path):
        'a sentence is never a test name')
 
 
+def test_killed_gate_reruns(tmp: Path):
+    print('B1304b: a gate with a process killed by signal 9 runs again once memory is back: no repair, no strike')
+    from agent_runner import merge_run, merge_retry, red_queue
+    (tmp / 'b1304b').mkdir()
+    repo = make_repo(tmp / 'b1304b')
+    state.init(repo)
+    repairs = []
+    saved = (M.repair_merge, M.agent_held, red_queue.check, merge_retry.wait_memory.__defaults__)
+    M.repair_merge = lambda *a, **k: repairs.append(a[0]) or 'the repair session committed nothing'
+    M.agent_held = lambda: ''
+    red_queue.check = lambda tid, branch, d, out: None
+    merge_retry.wait_memory.__defaults__ = (lambda: True, 1, 0)
+    restore = patched(log=lambda *a, **k: None)
+    try:
+        q = FakeQueue('B1', 'error: compile command failed due to signal 9 (use -v to see invocation)')
+        merge_run._queue_repair(q, 'B1', 'main')
+        eq(repairs, [], 'no repair session is spent on a killed gate')
+        eq(q.got, [('requeue', 'B1')], 'the gate runs again, and the task is not parked')
+        check(merge_retry.killed('the system is running low on memory'), 'the memory guard counts too')
+        check(not merge_retry.killed('FAILED tests/test_x.py'), 'a plain failure does not')
+    finally:
+        (M.repair_merge, M.agent_held, red_queue.check, merge_retry.wait_memory.__defaults__) = saved
+        restore()
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         os.environ['CLAUDE_CONFIG_DIR'] = tmp
@@ -613,7 +638,8 @@ def main() -> int:
                        lambda: test_gated_moves(Path(tmp)), lambda: test_file_misses(Path(tmp)),
                        lambda: test_red_main(Path(tmp)), lambda: test_edits_held(Path(tmp)), lambda: test_dirty_land(Path(tmp)),
                        lambda: test_research_queues(Path(tmp)), lambda: test_gate_hang(repo),
-                       lambda: test_fixable_fails(Path(tmp)), lambda: test_flake_marker_line(Path(tmp))])
+                       lambda: test_fixable_fails(Path(tmp)), lambda: test_flake_marker_line(Path(tmp)),
+                       lambda: test_killed_gate_reruns(Path(tmp))])
 
 
 if __name__ == '__main__':
