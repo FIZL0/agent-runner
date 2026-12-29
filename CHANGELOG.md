@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: release 0.154.2 (V133)
 ## 0.154.2 (2026-12-29)
 
 - Fixed: the uncommitted-work question is no longer asked about work that landed (first part) (B1298)
