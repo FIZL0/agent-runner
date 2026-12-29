@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.154.2 (2026-12-29)
+
 - Fixed: the uncommitted-work question is no longer asked about work that landed (first part) (B1298)
 - Fixed: no 'left work uncommitted' question for a task in the merge queue or landed; saved work beyond it becomes a follow-up (B1298a)
 - Fixed: a stop now no longer hangs on the container shims calling themselves, which failed the gate (B1294)
