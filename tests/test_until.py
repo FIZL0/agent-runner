@@ -237,12 +237,29 @@ def test_host():
         U.SSH = keep
 
 
+def test_release(repo: Path):
+    print('B1273 release: this project has released that version or a newer one (its git tags)')
+    eq(U.problem('release:1.5.2'), '', 'taken')
+    check(U.problem('release:v1.5'), 'a bad one is refused')
+    eq(U.label('release:1.5.2'), 'release 1.5.2', 'what the screens call it')
+    git(repo, 'tag', 'v1.5.1')
+    git(repo, 'tag', 'notes')
+    eq(U.run('release:1.5.2'), (U.NOT_YET, 'the newest release is 1.5.1'), 'v1.5.1: not yet')
+    git(repo, 'tag', 'v1.5.2')
+    eq(U.run('release:1.5.2')[0], U.PASSED, 'v1.5.2 passes')
+    git(repo, 'tag', '-d', 'v1.5.2')
+    git(repo, 'tag', '1.6.0')
+    eq(U.run('release:1.5.2'), (U.PASSED, 'the newest release is 1.6.0'), '1.6.0 passes too')
+    has(U.problem('version:999.0.0'), 'release:999.0.0', 'a version: wait above agent-runner points to release:')
+    eq(U.problem(f'version:{__version__}'), '', 'one agent-runner has is taken')
+
+
 def main() -> int:
     tmp = Path(tempfile.mkdtemp())
     os.environ['AGENT_RUNNER_DEVICES'] = str(tmp / 'devices')
     repo = make_repo(tmp)
     state_m.init(repo)
-    return report([test_read, test_version, lambda: test_login(tmp), test_tool, test_named, test_date, test_host, lambda: test_config(repo)])
+    return report([test_read, test_version, lambda: test_login(tmp), test_tool, test_named, test_date, test_host, lambda: test_release(repo), lambda: test_config(repo)])
 
 
 if __name__ == '__main__':
