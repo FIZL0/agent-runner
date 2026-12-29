@@ -36,7 +36,8 @@ class QueueRun:
                  upstream: Callable[[], str] | None = None,
                  take_up: Callable[[str, Path, str], None] | None = None,
                  land_up: Callable[[str, str], str | None] | None = None,
-                 test_runs: Callable[[], int] | None = None):
+                 test_runs: Callable[[], int] | None = None,
+                 settings: Callable[[], dict] | None = None):
         self.repo, self.branch, self.log = Path(repo), branch, log
         # B1180: the remote's commits the shared branch lacks are taken in under the entry being built
         self.upstream = upstream  # fetches and gives the remote branch's sha ('' when none)
@@ -47,6 +48,10 @@ class QueueRun:
         self.limits = limits or GP.limits_paused  # B1173: True while the usage limits pause the run
         self.queue = MQ.MergeQueue(on_main=self._on_main)  # B1199: hold an entry whose --after is not on main
         self.since_full = 0  # merges tested since the last whole gate (F769)
+        self.settings = settings or _run_settings  # B1295: [run] test_since, full_gate_every, full_every_hours
+        self.bases: dict[str, str] = {}  # B1295: entry -> the shared branch's tip its stack was built on
+        self.full_at = 0.0  # B1295: when a whole gate last passed (0: not in this run yet)
+        self.full_gates: set[str] = set()  # entries whose running gate is the whole one
         self.repair, self.urgent = repair, urgent
         self._land = land or self._merge_in
         self._gate_cmd = gate_cmd
@@ -136,6 +141,7 @@ class QueueRun:
         _git(d, 'merge', '--abort')
         if _git(d, 'checkout', '-q', '-f', '--detach', self.branch).returncode:
             raise RuntimeError(f'cannot check out {self.branch}')
+        self.bases[tid] = _git(d, 'rev-parse', 'HEAD').stdout.strip()  # B1295: passed its gate to land there
         self.ups.pop(tid, None)
         if (up := self._remote()) and _git(d, 'merge-base', '--is-ancestor', up, 'HEAD').returncode:
             self._take_up(tid, d, up)  # raises when it conflicts: the entry goes to a repair
@@ -179,21 +185,38 @@ class QueueRun:
 
     def _cmd(self, tid: str, d: Path) -> str:
         changed = _git(self.repo, 'diff', '--name-only', f'{self.branch}...{self.ref(tid)}').stdout.split()
-        suites, full = test_map.pick(d, changed)
         if release_entry(tid) and bump_only(self.repo, f'{self.branch}...{self.ref(tid)}'):
             self.log(f'{tid}: the release only bumps the version and CHANGELOG; its gate runs no suite (B1099)')
             return 'true'  # B1187: the queue forced the whole gate on every release, so B1099's short gate never ran
-        if release_entry(tid):  # F767e: a release always runs the full gate
+        cfg = self.settings() or {}
+        try:
+            every = int(cfg.get('full_gate_every', test_map.FULL_GATE_EVERY))
+        except (TypeError, ValueError):
+            every = test_map.FULL_GATE_EVERY
+        try:
+            hours = float(cfg.get('full_every_hours', 0) or 0)
+        except (TypeError, ValueError):
+            hours = 0.0
+        since = str(cfg.get('test_since') or '')
+        due = release_entry(tid) or test_map.full_gate_due(self.since_full, every)  # F767e: a release is whole
+        if since and hours and (not self.full_at or time.time() - self.full_at > hours * 3600):
+            due = True  # B1295: test_since's daily whole run, for what a selection misses
+        base = self.bases.get(tid, '')
+        if since and not due and base and tid not in self.ups and not _git(d, 'cat-file', '-e', base + '^{commit}').returncode:
+            # B1295: the queue honours [run] test_since, on the shared branch's tip (it only moves on a passed gate)
+            self.since_full += 1
+            self.full_gates.discard(tid)
+            self.log(f'{tid}: the gate tests what changed since {base[:9]} ([run] test_since replaces [run] test here: it runs the '
+                     'checks it names)')
+            return since.replace('{base}', base)
+        suites, full = test_map.pick(d, changed)
+        if due:
             suites, full = test_map.suites(d), True
-        else:
-            from agent_runner.state import C
-            try:
-                every = int(C.run['full_gate_every'])
-            except Exception:  # noqa: BLE001 - no settings loaded: the default
-                every = test_map.FULL_GATE_EVERY
-            if not full and test_map.full_gate_due(self.since_full, every):
-                suites, full = test_map.suites(d), True
         self.since_full = 0 if full else self.since_full + 1
+        (self.full_gates.add if full else self.full_gates.discard)(tid)
+        if not full and suites and suites[0].startswith(test_map.CARGO):
+            self.log(f'{tid}: only Rust integration tests changed; the gate narrows `cargo test` to '
+                     f'{", ".join(s.split(":", 2)[2] for s in suites)} and runs the rest of [run] test whole')
         return self._gate_cmd(tid, d, suites, full)
 
     def _start(self) -> None:
@@ -224,6 +247,8 @@ class QueueRun:
             if base is None:
                 continue
             if r.status == 'pass':
+                if r.entry in self.full_gates:
+                    self.full_at = time.time()  # B1295: test_since's whole-run clock
                 self.queue.passed(r.entry, base)
                 continue
             got = self.queue.failed(r.entry, base)
@@ -373,10 +398,21 @@ def run_state() -> dict:
     return {'entries': ent, 'gates': gates} if ent else {}
 
 
+def _run_settings() -> dict:
+    """[run] as loaded, {} when no settings are (a test's bare queue)."""
+    try:
+        from agent_runner.state import C
+        return dict(C.run)
+    except Exception:  # noqa: BLE001 - no settings loaded: the defaults
+        return {}
+
+
 def run_gate_cmd(tid: str, d: Path, suites: list, full: bool) -> str:
     """The run's gate: `[run] test` whole, or the picked suites alone when test_map could place every change."""
     import shlex
     from agent_runner.state import C
+    if not full and suites and suites[0].startswith(test_map.CARGO):  # B1295: narrow `cargo test`, nothing else
+        return test_map.cargo_narrow(C.run['test'] or '', suites) or C.run['test'] or 'true'
     if full or not suites or not all((Path(d) / 'tests' / s).is_file() for s in suites):
         return C.run['test'] or 'true'
     return 'set -e; ' + '; '.join(f'echo "== tests/{s}"; python3 {shlex.quote("tests/" + s)}' for s in suites)
