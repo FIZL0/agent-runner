@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the run picker leaves out known projects whose folder no longer exists (F865d)
 - Fixed: a task can wait for its own project's release with --until release:X.Y.Z; version: above agent-runner's own is refused with a hint (B1273)
 - Fixed: the Needs-you review replaces reworded answers instead of adding them beside the old ones (B1276)
 - Fixed: a chat question answered with a button no longer comes back under Needs you a week later (B1274)
