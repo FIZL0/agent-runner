@@ -202,11 +202,12 @@ class QueueRun:
         if since and hours and (not self.full_at or time.time() - self.full_at > hours * 3600):
             due = True  # B1295: test_since's daily whole run, for what a selection misses
         base = self.bases.get(tid, '')
-        if since and not due and base and not _git(d, 'cat-file', '-e', base + '^{commit}').returncode:
+        if since and not due and base and tid not in self.ups and not _git(d, 'cat-file', '-e', base + '^{commit}').returncode:
             # B1295: the queue honours [run] test_since, on the shared branch's tip (it only moves on a passed gate)
             self.since_full += 1
             self.full_gates.discard(tid)
-            self.log(f'{tid}: the gate tests what changed since {base[:9]} ([run] test_since)')
+            self.log(f'{tid}: the gate tests what changed since {base[:9]} ([run] test_since replaces [run] test here: it runs the '
+                     'checks it names)')
             return since.replace('{base}', base)
         suites, full = test_map.pick(d, changed)
         if due:

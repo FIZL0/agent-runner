@@ -579,8 +579,7 @@ def t_selection_and_test_since():
         cargo_task(d, 'P1', files)
         seen.clear()
         run(d, top, ['P1'], {'full_gate_every': 10})
-        eq(seen[0][1:], (seen[0][1], True), f'{list(files)}: the whole gate, no suite of its own run')
-        check(not any(x.endswith('.py') for x in seen[0][1]) or seen[0][2], 'no Python suite picked alone')
+        check(seen[0][2], f'{list(files)}: the whole gate, no suite of its own run', seen)
 
 
 sys.exit(report([t_selection_and_test_since, t_after_with_no_commits_does_not_hold, t_after_note_does_not_hold, t_five_in_order, t_failing_middle_repaired, t_red_main_and_release, t_restart_and_flag,

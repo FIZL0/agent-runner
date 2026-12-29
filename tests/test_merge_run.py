@@ -54,4 +54,20 @@ def t_stale_repair_does_not_hold_restart():
         R._RUNS.pop(('b1239-test', 'main'), None)
 
 
-sys.exit(report([t_stale_repair_does_not_hold_restart]))
+def t_run_gate_cmd_narrows_cargo_only():
+    """B1295: the run's gate narrows only the bare `cargo test`; fmt and clippy stay; never a Python suite alone."""
+    from agent_runner import state
+    import types
+    keep = state.C
+    C = state.C = types.SimpleNamespace(run={'test': 'cargo fmt --check && cargo clippy && cargo test'})
+    try:
+        d = Path(tempfile.mkdtemp())
+        eq(R.run_gate_cmd('X', d, ['cargo:app:a'], False),
+           'cargo fmt --check && cargo clippy && cargo test -p app --test a', 'only cargo test narrowed')
+        eq(R.run_gate_cmd('X', d, ['cargo:app:a'], True), C.run['test'], 'a whole gate is `test`')
+        eq(R.run_gate_cmd('X', d, ['test_x.py'], False), C.run['test'], 'a suite not in this tree: `test` whole')
+    finally:
+        state.C = keep
+
+
+sys.exit(report([t_run_gate_cmd_narrows_cargo_only, t_stale_repair_does_not_hold_restart]))
