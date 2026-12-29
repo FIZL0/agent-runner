@@ -365,6 +365,9 @@ def main(argv: list[str] | None = None) -> int:
     if cmd in ('pause', 'unpause') and rest == ['--all']:  # F858b: every run on this device, any folder
         from agent_runner.pause_all import pause_all
         return pause_all(cmd == 'pause')
+    if cmd == 'stop' and '--all' in rest:  # F862: every run up on this device
+        from agent_runner.stop_where import stop_all
+        return stop_all([x for x in rest if x != '--all'])
     if cmd == 'unpause':  # F858a
         return cmd_unpause(rest)
     if cmd in ('pause', 'force', 'slots', 'key'):

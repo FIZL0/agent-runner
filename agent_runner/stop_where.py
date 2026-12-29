@@ -22,7 +22,8 @@ def pick_run_up(projects: list[dict], name: str = '') -> tuple[dict | None, str]
         return None, 'no run is up on this device'
     if len(up) > 1:
         names = '\n'.join(f'  {p["name"]}  ({p["root"]})' for p in up)
-        return None, (f'{len(up)} runs are up; name the one to stop: {shown_cmd()} stop <project>\n{names}')
+        return None, (f'{len(up)} runs are up; name the one to stop: {shown_cmd()} stop <project>'
+                           f', or stop them all: {shown_cmd()} stop --all\n{names}')
     return up[0], ''
 
 
@@ -44,3 +45,33 @@ def enter(name: str, sessions) -> bool:
         return False
     init()
     return True
+
+
+def stop_one(root, flags: list[str]) -> tuple[bool, str]:
+    """Run `agent-runner stop <flags>` in the project at `root` (a process of its own: each project's config)."""
+    import subprocess
+    try:
+        r = subprocess.run([sys.executable, '-m', 'agent_runner', 'stop', *flags], cwd=str(root),
+                           capture_output=True, text=True, timeout=900)
+    except Exception as e:  # noqa: BLE001 - one run failing never stops the others
+        return False, str(e)
+    return r.returncode == 0, (r.stdout + r.stderr).strip()
+
+
+def stop_all(flags: list[str], projects=None, act=stop_one, out=sys.stdout) -> int:
+    """F862: `stop --all [--force|--undo|...]`: stop every run up on this device; one line per run."""
+    if projects is None:
+        from agent_runner.cmds import device_sessions
+        projects = device_sessions()
+    up = runs_up(projects)
+    if not up:
+        print('no run is up on this device', file=out)
+        return 0
+    bad = 0
+    for p in up:
+        ok, said = act(p['root'], flags)
+        what = 'stop taken back' if '--undo' in flags else 'stopped now' if '--force' in flags else 'asked to stop'
+        tail = ' '.join(said.split())[-200:]
+        print(f'{p["name"]}: {what} ({p["root"]})' if ok else f'{p["name"]}: failed ({p["root"]}): {tail}', file=out)
+        bad |= not ok
+    return 1 if bad else 0
