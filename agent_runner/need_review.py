@@ -25,12 +25,19 @@ Answer with one JSON object and nothing else:
 {{"action": "close" | "keep" | "rewrite",
   "reason": "<one short plain sentence: why>",
   "question": "<for rewrite: the question in plain words, no task ids, file names, code or jargon>",
-  "options": [{{"name": "<short answer>", "rec": true|false, "add": true|false}}]}}
+  "options": [{{"name": "<short answer>", "rec": true|false, "add": true|false}}],
+  "open": true|false}}
 Close it only when no person is needed: the runner or a coding agent can settle it (already fixed, housekeeping,
 a check that can run on this machine). Rewrite when the wording is not plain, or when the options are unclear, have
 none recommended, or miss a better one (add it). Exactly one option is recommended when there are options.
 The options you send replace the old ones, so send the whole set; only when you send just new options to add to the
-old ones, mark each with "add": true."""
+old ones, mark each with "add": true.
+A DECIDE or question with no answer options is never kept as it is: rewrite it with 2 to 4 options, one recommended,
+unless only the person's own words can answer it (a name, a text): then keep it with "open": true.
+No two options may mean the same."""
+
+AGAIN = """
+Your answer was refused: {why}. Answer once more, with the whole JSON object."""
 
 
 def log_file() -> Path:
@@ -67,7 +74,51 @@ def parse_verdict(text: str) -> dict | None:
              'add': bool(o.get('add'))}
             for o in v.get('options') or [] if isinstance(o, dict) and str(o.get('name', '')).strip()]
     return {'action': v['action'], 'reason': ' '.join(str(v.get('reason') or '').split()),
-            'question': ' '.join(str(v.get('question') or '').split()), 'options': opts}
+            'question': ' '.join(str(v.get('question') or '').split()), 'options': opts,
+            'open': bool(v.get('open'))}
+
+
+STOP = {'a', 'an', 'the', 'it', 'this', 'that', 'them', 'one', 'please', 'recommended'}
+
+
+def option_key(name: str) -> str:
+    """B1297c: what option `name` means, for telling apart two that say the same ('Drop it' and 'Drop')."""
+    words = re.findall(r'[a-z0-9]+', name.lower())
+    return ' '.join(w for w in words if w not in STOP) or ' '.join(words)
+
+
+def fold_same(opts: list[dict]) -> list[dict]:
+    """Options `opts` with each meaning once (the first kept; a recommended one passes its mark on)."""
+    out, seen = [], {}
+    for o in opts:
+        k = option_key(o['name'])
+        if k in seen:
+            seen[k]['rec'] = seen[k].get('rec') or o.get('rec')
+            continue
+        seen[k] = dict(o)
+        out.append(seen[k])
+    return out
+
+
+def needs_options(item: dict) -> bool:
+    """B1297c: whether `item` is a choice (a DECIDE or plain question), so it must not stay without options."""
+    q = (item.get('question') or '').lstrip()
+    if (item.get('kind') or 'question').lower() in ('confirm', 'blocked') or re.match(r'(CONFIRM|BLOCKED):', q):
+        return False
+    return True
+
+
+def refusal(item: dict, v: dict) -> str:
+    """Why verdict `v` on `item` is refused ('' when it is fine): a choice left without options, or same options."""
+    if v['action'] == 'close':
+        return ''
+    if len({option_key(o['name']) for o in v['options']}) < len(v['options']):
+        return 'two of its options mean the same; send each answer once'
+    if needs_options(item) and not v['open'] and not question_options(item.get('question', ''))[1]:
+        if v['action'] == 'keep' or not 2 <= len(v['options']) <= 4:
+            return ('this question has no answer options; rewrite it with 2 to 4 answer options, one recommended, '
+                    'or keep it with "open": true when only the person\'s own words can answer it')
+    return ''
 
 
 def fix_options(opts: list[dict]) -> list[dict]:
@@ -90,7 +141,7 @@ def apply_verdict(item: dict, v: dict) -> dict:
         # B1276: a reworded set replaces the old one; old options stay only when every sent one is marked as added
         adding = v['options'] and all(o.get('add') for o in v['options'])
         kept = [o for o in old if o['name'].lower() not in new] if adding else []
-        opts = fix_options(kept + v['options'] if v['options'] else old)
+        opts = fix_options(fold_same(kept + v['options'] if v['options'] else old))
         out['question'] = with_options(v['question'] or words, opts, links)
     return out
 
@@ -130,6 +181,12 @@ def review_item(item: dict, ask: Callable[[str], str] = model_ask, log: Path | N
     else:
         why = ''
     v = parse_verdict(said)
+    why_again = refusal(item, v) if v else ''
+    if why_again:  # B1297c: asked once more; a second answer is taken as it is (same options folded)
+        try:
+            v = parse_verdict(ask(prompt + AGAIN.format(why=why_again))) or v
+        except Exception:  # noqa: BLE001 - the first verdict stands
+            pass
     if v is None:  # a failed review is not logged, so the next look tries again
         import sys
         print(f'need review: no usable verdict for {item["id"]}' + (f' ({why})' if why else ''), file=sys.stderr)
