@@ -5,6 +5,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Fixed: a stop asked of a paused run ends it now; it stayed on Stopping for ever, with tasks and gates shown running (B1290)
+- Fixed: (spare) research no longer files a second question about an item already under Needs you; it notes the item's task instead (B1277b)
 - Fixed: a task can wait for its own project's release with --until release:X.Y.Z; version: above agent-runner's own is refused with a hint (B1273)
 - Fixed: the Needs-you review replaces reworded answers instead of adding them beside the old ones (B1276)
 - Fixed: a chat question answered with a button no longer comes back under Needs you a week later (B1274)

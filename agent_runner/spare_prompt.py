@@ -33,6 +33,10 @@ ask file's "text" itself, which Needs you shows rendered on a plain decision car
 file's "options"), not filed and not started: none starts before the person says yes. Block with `{runner} done \
 {tid} "<msg>" --blocked "DECIDE: <the question> [<options>]"`.
 
+Never ask about an item already under Needs you (an ask, a sheet, a blocked task, a wait on a version \
+or a task): it has its own question there. When your research finds one settled, note that on the item's own task \
+with `{runner} plan note <ID> "<what settles it>"` and end with no question about it.
+
 No product code changes: change only `{folder}/`, your journal and the changelog line; `done` refuses a diff with \
 anything else. Never publish the findings outside this repo, open issues or pull requests, or post them anywhere: \
 many repos are public, and a security finding above all stays here.
@@ -64,6 +68,10 @@ run; the run then builds them. Then finish with `{runner} done {tid} "<msg>"`. A
 is not filed: it ends on the findings file with one DECIDE instead (the build tasks as that DECIDE's options in the \
 ask file's "options"), blocked with `{runner} done {tid} "<msg>" --blocked "DECIDE: <the question> [<options>]"`. \
 Never publish the findings with `{runner} publish-page`.
+
+Never ask about an item already under Needs you (an ask, a sheet, a blocked task, a wait on a version \
+or a task): it has its own question there. When your research finds one settled, note that on the item's own task \
+with `{runner} plan note <ID> "<what settles it>"` and end with no question about it.
 
 No product code changes: change only `{folder}/`, your journal and the changelog line; `done` refuses a diff with \
 anything else. Never publish the findings outside this repo, open issues or pull requests, or post them anywhere: \
