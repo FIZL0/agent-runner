@@ -92,11 +92,12 @@ def shortage_turn(d: Path | None = None, now: float | None = None) -> bool:
     except OSError:
         return True
     try:
-        try:
-            import fcntl
-            fcntl.flock(fd, fcntl.LOCK_EX)
-        except (ImportError, OSError):
-            pass
+        if not plat.WINDOWS:
+            try:
+                import fcntl
+                fcntl.flock(fd, fcntl.LOCK_EX)
+            except (ImportError, OSError):
+                pass
         try:
             last = float(os.read(fd, 64).decode() or 0)
         except ValueError:

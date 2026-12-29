@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the memory guard no longer ends a merge gate's build for low memory, nor another project's work; one run acts per shortage (B1304a)
 - Fixed: the uncommitted-work question is no longer asked about work that landed (first part) (B1298)
 - Fixed: no 'left work uncommitted' question for a task in the merge queue or landed; saved work beyond it becomes a follow-up (B1298a)
 - Fixed: a stop asked of a paused run ends it now; it stayed on Stopping for ever, with tasks and gates shown running (B1290)
