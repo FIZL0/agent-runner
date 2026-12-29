@@ -7,3 +7,11 @@
 - So the check still cannot be read; blocked until a later date so a new card can show up.
 
 **Not verified**: a sweep after the restart writing a close/rewrite line with no "can't open file" error; no new card came up yet.
+
+## Rerun 2026-12-29
+
+- need-review.jsonl gained a T245 rewrite line at 1798338381 (after the Dec 26 restart).
+- journalctl since 2026-12-26: 0 "can't open file" lines.
+- Check passes.
+
+**Not verified**: none
