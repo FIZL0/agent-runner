@@ -498,8 +498,7 @@ def _finish(tid: str, n: int, sid: str, branch: str) -> bool:
     if (unsettled := agent_hold.once_right(tid, lambda: stack.settle(tid, branch, halted), halted)) is False and not halted():
         return False  # F198, B764c
     if halted():  # B19: dropped or changed before its merge: never lands
-        did = discard_task(tid, None)
-        DISCARDED[tid] = 'its finished branch never merged' + (f' ({", ".join(did)})' if did else '')
+        DISCARDED[tid] = unmerged_halt(tid, branch)  # B1306: a changed one keeps its commits on wip/<ID>
         return True
     landed_for = ''
     if rs := restyle_mark(tid):  # F19: a restyle held it while it ran
