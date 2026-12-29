@@ -261,6 +261,12 @@ def test_queued_bubble() -> None:
     check('second' in r[1] and 'first' not in r[1], 'one still queued: only the newest stays', r[1])
     check('first' in r[2] and 'second' in r[2], 'not known: all stay', r[2])
     eq([r[3], r[4], r[5]], [0, None, None], 'the count counts only when read after the last send')
+    # B1293: the queued bubbles dock flush on the box as an opaque band, and the session's place ends above them, so no
+    # line of it is ever under a bubble (B1269 only made the bubble opaque; text still passed under it, cut in half)
+    page = W.page_html().decode()
+    check('.feedqueued{position:absolute;left:0;right:0;' in page and 'background:var(--bg)' in page.split('.feedqueued{', 1)[1].split('}', 1)[0],
+          'B1293: the queued band is full width and opaque')
+    check("dockwrap').offsetHeight+(FD.qh||0)" in page, 'B1293: the session stands above the queued band')
 
 
 def test_model_words(env: Env) -> None:

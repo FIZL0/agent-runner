@@ -1,0 +1,9 @@
+  ok   plan add failed: the checks stay for now
+  FAIL the failed plan add is retried; tool checks leave, got {'B745': {'title': 't', 'settled': True, 'checks': ['Tap Start on the iPhone and see the timer count down']}, 'B764': {'title': 't', 'settled': True, 'checks': ['On the phone, open the Lite app and see the list load']}, 'B766': {'title': 't', 'settled': True, 'checks': ['Tap Pair on the iPhone: tried iPhone 15 Pro, it cannot reach the Bluetooth scale']}, 'B768': {'title': 't', 'settled': True, 'checks': ['See the alert ring on the iPhone when the timer ends']}, 'B757': {'title': 't', 'settled': True, 'checks': ['The iPad layout shows two columns side by side']}, 'B770': {'title': 't', 'settled': True, 'checks': ['Listen to the speaker and hear the beep']}}
+  ok   a tried check stays with its reason
+  FAIL four check tasks for an agent on a tool, got []
+  FAIL the iPad check goes to the simulator
+  FAIL not queued again
+  ok   kept while it cannot be queued
+  FAIL queued at the next settle
+  ok   the real ~/.claude.json gained no trust entry from this suite
