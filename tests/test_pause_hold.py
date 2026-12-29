@@ -58,7 +58,7 @@ def test_tick() -> None:
     try:
         run = FakeRun(p.pid)
         S.PAUSED[0] = True
-        quiet = mock.patch.multiple(L, take_keys=lambda: None, forced=lambda: False, write_state=lambda *a: None)
+        quiet = mock.patch.multiple(L, stopping=lambda: False, take_keys=lambda: None, forced=lambda: False, write_state=lambda *a: None)
         with quiet:
             L.Run.tick(run)
         eq(wait_state(p.pid, 'T'), 'T', 'the agent is stopped where it is')
@@ -73,6 +73,30 @@ def test_tick() -> None:
         S.PAUSED[0] = False
         os.killpg(p.pid, 9)
         p.wait()
+
+
+def test_stop_while_paused() -> None:
+    print('B1290: a stop asked of a paused run ends it now: a paused run never drains, so it said Stopping for ever')
+    asked: list = []
+    flags = {'force': False}
+    stopped: list = []
+    run = FakeRun(os.getpid())
+    S.PAUSED[0] = True
+    try:
+        quiet = mock.patch.multiple(
+            L, take_keys=lambda: None, write_state=lambda *a: None, log=lambda *a, **k: None,
+            stopping=lambda: True, stopped_by=lambda: 'run page',
+            forced=lambda: flags['force'],
+            ask_stop=lambda how, force=False: (asked.append((how, force)), flags.update(force=force or flags['force'])))
+        with quiet, mock.patch.object(pause_hold, 'freeze', lambda *a: []), \
+                mock.patch.object(pause_hold, 'thaw', lambda *a: []), \
+                mock.patch.object(L.stop_now, 'stop', lambda r: stopped.append(r) or 0):
+            L.Run.tick(run)
+        eq(asked, [('run page', True)], 'the gentle stop becomes a stop now, by the same asker')
+        eq(len(stopped), 1, 'and the run ends this tick, not held by the pause')
+    finally:
+        S.PAUSED[0] = False
+        pause_hold.ended()
 
 
 def test_keeper() -> None:
@@ -91,7 +115,7 @@ def test_keeper() -> None:
     try:
         run = FakeRun(ps[0].pid)
         run.procs[2] = (ps[1].pid, 'sid2', 0.0)
-        quiet = mock.patch.multiple(L, forced=lambda: False, write_state=lambda *a: None, cli_keys=lambda: [],
+        quiet = mock.patch.multiple(L, stopping=lambda: False, forced=lambda: False, write_state=lambda *a: None, cli_keys=lambda: [],
                                     P=mock.Mock(take=lambda *a: []), log=lambda *a, **k: None)
         with quiet:
             pids = ps[1].stdout.readline().strip()
@@ -125,7 +149,7 @@ def test_alone() -> None:
     try:
         run = FakeRun(ps[0].pid)
         run.procs[2] = (ps[1].pid, 'sid2', 0.0)
-        quiet = mock.patch.multiple(L, forced=lambda: False, write_state=lambda *a: None, cli_keys=lambda: [],
+        quiet = mock.patch.multiple(L, stopping=lambda: False, forced=lambda: False, write_state=lambda *a: None, cli_keys=lambda: [],
                                     P=mock.Mock(take=lambda *a: []), log=lambda m, *a, **k: logs.append(m))
         eq(pause_hold.own_key(['p alone'])[0].startswith('p alone '), True, '`p alone` carries the pids above it')
         with quiet:
@@ -195,7 +219,7 @@ def test_gate_and_merge_thread() -> None:
             time.sleep(0.05)
         run = FakeRun(agent.pid)
         S.PAUSED[0] = True
-        quiet = mock.patch.multiple(L, take_keys=lambda: None, forced=lambda: False, write_state=lambda *a: None,
+        quiet = mock.patch.multiple(L, stopping=lambda: False, take_keys=lambda: None, forced=lambda: False, write_state=lambda *a: None,
                                     log=lambda *a, **k: None)
         gates = mock.patch.object(merge, 'gate_runs', lambda: [{'pid': gate.pid, 'rec': 'x'}])
         with quiet, gates:
@@ -249,7 +273,7 @@ def test_forced_run() -> None:
     agent = subprocess.Popen([sys.executable, '-c', 'import time\nwhile True: time.sleep(0.05)'], start_new_session=True)
     f = Path(os.environ.get('TMPDIR', '/tmp')) / f'b1066-pause-{os.getpid()}'
     try:
-        quiet = mock.patch.multiple(L, forced=lambda: False, write_state=lambda *a: None, cli_keys=lambda: [],
+        quiet = mock.patch.multiple(L, stopping=lambda: False, forced=lambda: False, write_state=lambda *a: None, cli_keys=lambda: [],
                                     P=mock.Mock(take=lambda *a: []), log=lambda *a, **k: None)
         with quiet, mock.patch.object(pause_hold, 'path', lambda: f):
             pause_hold.SEEN[0] = None
@@ -323,4 +347,4 @@ def test_setsid_child() -> None:
 
 
 if __name__ == '__main__':
-    raise SystemExit(report([test_setsid_child, test_tick, test_keeper, test_alone, test_gate_and_merge_thread, test_held_time, test_forced_run, test_words]))
+    raise SystemExit(report([test_setsid_child, test_tick, test_stop_while_paused, test_keeper, test_alone, test_gate_and_merge_thread, test_held_time, test_forced_run, test_words]))
