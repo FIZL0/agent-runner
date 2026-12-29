@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: release 0.154.1 (V132)
 ## 0.154.1 (2026-12-29)
 
 - Fixed: a stop asked of a paused run ends it now; it stayed on Stopping for ever, with tasks and gates shown running (B1290)
