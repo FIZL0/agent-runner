@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the Tools page shows one Lab when the project's runner.toml has its own lab tool, and finds tools/lab/adapter.py (B1296a)
 - Fixed: a stop asked of a paused run ends it now; it stayed on Stopping for ever, with tasks and gates shown running (B1290)
 - Fixed: (spare) research no longer files a second question about an item already under Needs you; it notes the item's task instead (B1277b)
 - Fixed: Full task on a ready item's Needs you card shows the task's text, not an error (B1280)
