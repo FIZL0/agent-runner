@@ -12,6 +12,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## 0.154.1 (2026-12-29)
 
 - Fixed: by-hand checks, CONFIRM and BLOCKED asks that a shared tool here can run go to an agent first; a failed queueing is retried at every settle and saved lists are re-sorted once (B1281)
+- Fixed: the queued-message bubble no longer floats over the chat's text; it docks on the message box (B1293)
 - Fixed: a stop asked of a paused run ends it now; it stayed on Stopping for ever, with tasks and gates shown running (B1290)
 - Fixed: (spare) research no longer files a second question about an item already under Needs you; it notes the item's task instead (B1277b)
 - Fixed: Full task on a ready item's Needs you card shows the task's text, not an error (B1280)
