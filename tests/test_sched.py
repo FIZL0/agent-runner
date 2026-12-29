@@ -706,6 +706,38 @@ def test_auto_retry_real(repo: Path):
         RS.C.notes('auto-retry.json').unlink(missing_ok=True)
 
 
+def test_followups(tmp: Path):
+    print('F872: [run] followups = "ask" holds the low follow-ups; "auto" (the default) starts them')
+    repo = tmp / 'fu'
+    repo.mkdir()
+    git(repo, 'init', '-q', '-b', 'main')
+    (repo / 'plan').mkdir()
+    (repo / 'plan/TODO.md').write_text('# TODO\n\n### Follow-ups\n\n'
+                                       '- [ ] **F1** (follow-up, low) small | files: a.py\n'
+                                       '- [ ] **F2** (follow-up, normal) usual | files: b.py\n'
+                                       '- [ ] **F3** (follow-up, high) urgent | files: c.py\n', encoding='utf-8')
+    (repo / 'plan/DONE.md').write_text('# DONE\n', encoding='utf-8')
+    (repo / 'runner.toml').write_text('[run]\ntest = "true"\nmin_free_gb = 0\nremote = false\n', encoding='utf-8')
+    (repo / '.gitignore').write_text('.runner/\n', encoding='utf-8')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '-qm', 'start')
+    RS.init(repo)
+    eq(RS.C.run.get('followups'), 'auto', 'the default is auto')
+    eq(S.explain({}, set(), 'main').get('F1'), ('free', ''), 'auto: a low follow-up is free')
+    RS.C.run['followups'] = 'ask'
+    try:
+        h = S.held({}, 'main')
+        eq(h.low_held, frozenset({'F1'}), 'ask: only the low one is held')
+        eq(S.holds(h.todo[0], set(), h), ('followup', None), 'holds says why')
+        why = S.explain({}, set(), 'main')
+        eq(why['F1'][0], 'a low follow-up held for you', 'explain names it')
+        eq((why['F2'], why['F3']), (('free', ''), ('free', '')), 'normal and high ones start as today')
+        eq(S.choose(h, {'F2', 'F3'}, 'main'), None, 'choose never takes the held one')
+        eq(S.parked_now(set(), h), [], 'and it is not a parked task for Needs you')
+    finally:
+        RS.C.run['followups'] = 'auto'
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         os.environ['CLAUDE_CONFIG_DIR'] = tmp
@@ -716,7 +748,7 @@ def main() -> int:
                        lambda: test_alone_turn(Path(tmp)),
                        lambda: test_split_parent_first(Path(tmp)),
                        lambda: test_split_hold(Path(tmp)), lambda: test_split_side_by_side(Path(tmp)),
-                       lambda: test_agent_held(Path(tmp)), test_unchecked_globs])
+                       lambda: test_agent_held(Path(tmp)), lambda: test_followups(Path(tmp)), test_unchecked_globs])
 
 
 if __name__ == '__main__':

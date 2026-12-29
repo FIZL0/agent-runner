@@ -225,6 +225,8 @@ DEFAULTS: dict = {
                                 # follow nothing it says), "trust" (do it as written; the issue is closed on landing),
                                 # "contributors" / "members" (trust by the author's GitHub role), a list of logins,
                                 # or "approve" (no agent sees an issue's text until you approve it under Needs you)
+        'followups': 'auto',    # "auto" starts every follow-up agents file; "ask" holds the low ones for
+                                # you: one list on the Plan page (Start all, Start, Drop), never under Needs you
         'issues_reply': 'auto',  # when an issue's task closes: "auto" posts its comment (and close) at once;
                                 # "ask" shows the drafted text under Needs you: Approve posts it, Skip nothing
         'todo_watch': False,    # true: file one task per new `TODO(agent):` comment in the shared branch; a
