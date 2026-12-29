@@ -44,5 +44,15 @@ def test_registry_running_and_stopped():
         eq(M.launcher_keys(rows[2])[0][0], 's', 'and its launcher offers s to start it')
 
 
+def test_missing_folder_left_out():
+    print('F865d: a known project whose folder no longer exists is left out')
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        kept, gone = d / 'kept', d / 'gone'
+        kept.mkdir()
+        rows = M.PK.with_known([], [kept, gone], None, lambda r: {'up': False})
+        eq([r['name'] for r in rows], ['kept'], 'only the folder that exists')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_registry_running_and_stopped]))
+    raise SystemExit(report([test_registry_running_and_stopped, test_missing_folder_left_out]))
