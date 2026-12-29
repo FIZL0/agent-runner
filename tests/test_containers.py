@@ -64,6 +64,17 @@ with tempfile.TemporaryDirectory() as tmp:
           and got.index(cpus) < got.index('img'), got)
     check('other commands untouched', through('ps', '-a') == ['ps', '-a'])
 
+    # B1294: a process that has the shims on PATH but not their env (a test, a stop, a nested run) gets the real engine
+    real_path = f'{t / "shims"}{os.pathsep}{path}'
+    check('the shims are not the real engine, with no shims folder named',
+          K.real('docker', path=real_path, shims='') == str(bin_ / 'docker'), K.real('docker', path=real_path, shims=''))
+    lost = {k: v for k, v in e.items() if k != K.E_SHIMS}
+    try:
+        r = sp.run(['docker', 'ps', '-a'], env={**lost, 'FAKE_LOG': str(log)}, timeout=20, capture_output=True)
+        check('a shim run without its env does not call itself', r.returncode == 0, r)
+    except sp.TimeoutExpired:
+        check('a shim run without its env does not call itself', False, 'it ran on for 20 s')
+
     # the run's side: pause, resume, stop (the run's own PATH, no shims)
     old = os.environ['PATH']
     os.environ['PATH'] = path

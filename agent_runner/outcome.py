@@ -317,7 +317,28 @@ def tool_for(check: str, tools: dict | None) -> str:
             label = str((t or {}).get('label') or '') if isinstance(t, dict) else ''
             if re.search(r'iphone', f'{name} {label}', re.I):
                 return label or name
+    if IPHONE_WORDS.search(low) or re.search(r'\bipad\b', low):  # B1281: an iPad (or an iPhone with no phone tool)
+        for name, t in (tools or {}).items():                    # is tried on the simulator first
+            label = str((t or {}).get('label') or '') if isinstance(t, dict) else ''
+            if re.search(r'simulator|ipad', f'{name} {label}', re.I) and not re.search(r'\bandroid\b', low):
+                return label or name
     return ''
+
+
+TRIED = re.compile(r'\btried\b', re.I)
+
+
+def blocked_tool_refusal(why: str | None, tools: dict | None, prog: str = 'done') -> str | None:
+    """B1281: why `done --blocked` refuses a CONFIRM or BLOCKED a configured [run.tools] entry can settle, unless it
+    says what was tried there and why it could not work. A DECIDE is the person's choice: never refused here."""
+    t = (why or '').strip()
+    if not re.match(r'(?:CONFIRM|BLOCKED):', t) or TRIED.search(t):
+        return None
+    if tool := tool_for(t, tools):
+        return (f'{prog}: --blocked {t[:60]!r}: this machine has the shared tool {tool} ([run.tools]), which can do '
+                f'this. Try it there yourself (a busy tool: `run wait-for` it); if it truly cannot, say so on the line: '
+                f'"<ask>: tried {tool}, <why it could not>". Nothing ticked.')
+    return None
 
 
 def device_of(check: str, tools: dict | None = None) -> str:
