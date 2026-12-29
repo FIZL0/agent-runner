@@ -71,7 +71,7 @@ def retrying(tid: str) -> bool:
     """B1117: `tid` is back in the pool on a leftover retry (its last session saved work): no_commits does not
     count that run, so the retries run in full and this module's own block asks the person."""
     r = _read().get(tid) or {}
-    return bool(r.get('runs')) and not r.get('ask')
+    return bool(r.get('runs')) and not r.get('ask') and not r.get('asked')
 
 
 def _saved(tid: str) -> list[str]:
@@ -104,14 +104,89 @@ def tick(branch: str) -> None:
     ids = P.open_ids(plan_text(branch))
     with _LOCK:
         d = _read()
-        gone = [t for t in d if t not in ids]
-        for t in gone:
-            d.pop(t)
+        gone = {t: d.pop(t) for t in list(d) if t not in ids}
         if gone:
             _write(d)
+    for tid, r in gone.items():  # B1298a: closed by its landing: work saved beyond it becomes a follow-up
+        if _landed(tid, branch):
+            _settle(tid, r, branch, tick_it=False)
     for tid, r in list(d.items()):
-        if r.get('ask'):
+        if _landed(tid, branch):  # B1298a: its work landed: no question, and one already asked is settled
+            if r.get('ask') or r.get('asked'):
+                _settle(tid, r, branch, tick_it=True)
+        elif r.get('ask') and not _queued(tid):  # B1298a: one in the merge queue waits for its landing
             _block(tid, r, branch)
+
+
+def _queued(tid: str) -> bool:
+    """B1298a: `tid`'s `done` passed and its work waits in the merge queue (its tick waits for the merge)."""
+    return (plansync.ticks(S.C) / tid).exists()
+
+
+def _landed(tid: str, branch: str) -> bool:
+    from agent_runner.no_commits import landed
+    try:
+        return landed(tid, branch)
+    except Exception:  # noqa: BLE001  (a tick never fails on this)
+        return False
+
+
+def beyond(tid: str, branch: str) -> list[str]:
+    """B1298a: the saved leftover/wip branches of `tid` holding a file that differs from `branch` (work not on it)."""
+    out = []
+    for ref in _saved(tid):
+        base = git('merge-base', branch, ref).stdout.strip()
+        files = [f for f in git('diff', '--name-only', '--no-renames', '-z', base, ref).stdout.split('\0') if f] \
+            if base else ['?']
+        if base and not files:
+            continue
+        if not base or git('diff', '--quiet', branch, ref, '--', *files).returncode:
+            out.append(ref)
+    return out
+
+
+def _settle(tid: str, r: dict, branch: str, tick_it: bool) -> bool:
+    """B1298a: `tid`'s work landed on `branch`: tick it if still open (an ask of ours is settled with it), and file
+    the saved work not on `branch` as a follow-up naming its branch, so it is never lost and never a question."""
+    if not MERGE.acquire(blocking=False):
+        return False
+    hold = ExitStack()
+    hold.callback(MERGE.release)
+    with hold:
+        if S.C.plan_external:
+            hold.enter_context(plansync.locked(S.C))
+            plansync.pull(S.C, force=True)
+        rel, drel = plan_rel('TODO.md'), plan_rel('DONE.md')
+        if not S.C.plan_external and (git('status', '--porcelain', '--', rel, drel).stdout.strip() or
+                                      git('branch', '--show-current').stdout.strip() != branch):
+            return False
+        todo = S.ROOT / rel
+        ticked = tick_it and tid in P.open_ids(P.lines(todo))
+        if ticked:
+            P.tick(tid, todo=todo, done=S.ROOT / drel)
+        try:
+            refs = beyond(tid, branch)
+        except Exception:  # noqa: BLE001
+            refs = []
+        new = ''
+        if refs:
+            kind = tid[:1].upper() if tid[:1].isalpha() else 'B'
+            new = P.add(kind, f'Bring in the rest of {tid}: its sessions saved work that is not on {branch}, on '
+                        f'{", ".join(refs)} (`git diff {branch} {refs[0]}`); check it and land what is still wanted',
+                        todo=todo, done=S.ROOT / drel, pri='normal')
+        if ticked or new:
+            what = ' and '.join(x for x in (f'tick {tid}, its work landed' if ticked else '',
+                                            f'file {new} for its saved work' if new else '') if x)
+            if not commit_plan(f'Plan: {what}', rel, drel):
+                if not S.C.plan_external:
+                    git('checkout', '-q', '--', rel, drel)
+                return False
+        if ticked:
+            (plansync.ticks(S.C) / tid).unlink(missing_ok=True)
+        _forget(tid)
+        log(f'{tid}: its work landed on {branch}; no question about its saved work'
+            + (f', filed as {new}' if new else ''), tid=tid)
+        return True
 
 
 def _forget(tid: str) -> None:
@@ -137,6 +212,8 @@ def _block(tid: str, r: dict, branch: str) -> bool:
         if tid not in P.open_ids(P.lines(S.ROOT / rel)):
             _forget(tid)
             return False
+        if _queued(tid) or _landed(tid, branch):  # B1298a: its work is in the merge queue or landed
+            return False
         saved = str(r.get('saved') or f'leftover/{tid}')
         tries = int(r.get('runs') or 0) + 1
         P.block(tid, f'DECIDE: Finish {tid} from its saved work on {saved}? Its sessions ended {tries} times '
@@ -145,7 +222,10 @@ def _block(tid: str, r: dict, branch: str) -> bool:
             if not S.C.plan_external:
                 git('checkout', '-q', '--', rel)
             return False
-        _forget(tid)
+        with _LOCK:  # B1298a: kept as asked, so a landing afterwards settles the ask
+            d = _read()
+            d[tid] = {'runs': r.get('runs') or 0, 'saved': saved, 'asked': True}
+            _write(d)
         why = f'its sessions left work uncommitted {tries} times (on {saved})'
         note(f'{tid}: LEFT FOR A HUMAN — {why}; blocked on a person')
         log(f'{tid}: LEFT FOR A HUMAN — {why}; blocked on a person', EV_LEFT, tid, why=why)
