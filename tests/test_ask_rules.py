@@ -43,4 +43,14 @@ r = outcome.from_flags('fixed', ['the dark theme screenshot'], ['runner'])
 r['idea'] = 'try it again'
 b = outcome.buttons('F9', r)
 check(1 <= len(b) <= 2, f'a by-hand check has one or two options: {b}')
+# B1282: a CONFIRM/BLOCKED that asks a yes/no question is filed as a DECIDE with Yes/No buttons
+q = R.yes_no_decide('CONFIRM: Should I use your link?')
+check(q == 'DECIDE: Should I use your link? [Yes / No]', f'a question becomes a Yes/No DECIDE: {q}')
+from agent_runner import need_detail as _nd
+opts, _w = _nd.decide_options('B1282-none', R.headline(q) + ' [Yes / No]', q)
+check([o.get('name') for o in opts] == ['Yes', 'No'], f'its card shows Yes and No: {opts}')
+check(R.yes_no_decide('BLOCKED: Should I deploy it; the key expired').startswith('DECIDE: Should I deploy it? [Yes / No]; the'),
+      'detail kept after the bracket')
+check(R.yes_no_decide('CONFIRM: Check the dark page') == 'CONFIRM: Check the dark page', 'a check stays a CONFIRM')
+check(R.yes_no_decide('DECIDE: Keep it? [A / B]') == 'DECIDE: Keep it? [A / B]', 'a DECIDE stays')
 sys.exit(1 if fails else 0)

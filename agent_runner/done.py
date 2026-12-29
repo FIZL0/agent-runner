@@ -204,6 +204,10 @@ def main(argv: list[str] | None = None) -> int:
         if a.same_as:  # B1145: join the Needs you item that task asks, word for word
             from agent_runner.plan_wait import same_as_why
             a.blocked = same_as_why(a.same_as, a.blocked)
+        from agent_runner.ask_rules import yes_no_decide
+        if (q := yes_no_decide(a.blocked)) != a.blocked:  # B1282: a question gets Yes/No buttons
+            print(f'{PROG}: the block asks a yes/no question, filed as a DECIDE: {q}', file=sys.stderr)
+            a.blocked = q
         asks.write_flags(a.id, a.device, a.step, c)  # F724: before the line's check, which reads the ask file
         if a.recheck is not None:  # B1190a
             from agent_runner import recheck

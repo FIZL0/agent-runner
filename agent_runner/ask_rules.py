@@ -115,3 +115,21 @@ def refusal(prog: str, problems: list[str], what: str = 'Nothing blocked') -> st
         return None
     return (f'{prog}: the question breaks the question rules:\n' + '\n'.join(f'- {p}' for p in problems) +
             f'\nA good one: {GOOD}\nA bad one: {BAD}\n{what}.')
+
+
+def yes_no_decide(why: str) -> str:
+    """B1282: a CONFIRM or BLOCKED line whose headline is a yes/no question ('Should I use your link?') becomes a
+    DECIDE with [Yes / No], so its Needs you card offers answer buttons, not Done/Chat/Drop. Others are kept."""
+    m = re.match(r'\s*(CONFIRM|BLOCKED):\s*', why or '')
+    if not m:
+        return why
+    h = headline(why)
+    if not (h.rstrip().endswith('?') or re.match(r'(?i)(?:should|shall|can|may|do|does|is|are|will|would)\s+(?:i|we)\b', h)):
+        return why
+    rest = why[m.end():]
+    if bracket_options(rest):
+        return 'DECIDE: ' + rest
+    q = h.rstrip()
+    q = q if q.endswith('?') else q.rstrip('.') + '?'
+    tail = rest.strip()[len(h.strip()):] if rest.strip().startswith(h.strip()) else ''
+    return f'DECIDE: {q} [Yes / No]{tail}'
