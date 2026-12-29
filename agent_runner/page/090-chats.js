@@ -99,7 +99,8 @@ function feedQueued(){
   if(!el){el=document.createElement('div');el.id='feedqueued';el.className='feedqueued';f.appendChild(el)}
   const n=FD.n, h=FD.shown&&n?(FD.drawn&&!FD.whole?feedPutBackHTML(FD.foot,feedOf(n)):'')+feedQueuedHTML(((S.sent||{})[n]||{}).pending,(S.ob||[]).filter(x=>x.name==='chat_to'&&obTo(x)===n&&x.state!=='failed').map(x=>x.args.text),sessWorks(n),queuedLeft(FD.live,FD.liveAt,((S.sent||{})[n]||{}).at)):'';  // B1283: none once the session took them  // B1233: put-back words first
   el.hidden=!h;setHTML(el,h);
-  if(h){const d=document.querySelector('.dockwrap');el.style.bottom=`calc(${d?d.offsetHeight:0}px + var(--s2))`}
+  if(h){const d=document.querySelector('.dockwrap');el.style.bottom=`${d?d.offsetHeight:0}px`}
+  const qh=h?el.offsetHeight:0;if(qh!==(FD.qh||0)){FD.qh=qh;feedPlace()}  // B1293: the session stands above the band
 }
 function feedSay(wait){
   const el=$('feedsay'), left=FD.muted?0:FD.since+FEED_SAY-Date.now(), on=wait&&left<=0;clearTimeout(FD.sayT);
@@ -451,13 +452,13 @@ const wholeTall=f=>{const b=f&&f.t.buffer.active;return !!b&&b.type==='normal'};
 /* what the frame's place is made of; null while there is none */
 function feedPlace(){
   const main=document.querySelector('.main'), box=$('feedframe');if(!FD.shown||!main||!main.clientHeight)return;
-  if(!FD.drawn||FD.muted){main.style.setProperty('--feeddock',document.querySelector('.dockwrap').offsetHeight+(FD.give||0)+'px');main.style.setProperty('--feedbar',$('top').offsetHeight+document.querySelector('.notices').offsetHeight+'px')}
+  if(!FD.drawn||FD.muted){main.style.setProperty('--feeddock',document.querySelector('.dockwrap').offsetHeight+(FD.qh||0)+(FD.give||0)+'px');main.style.setProperty('--feedbar',$('top').offsetHeight+document.querySelector('.notices').offsetHeight+'px')}
   const gap=slimGap();if(gap)main.style.setProperty('--slimgap',gap+'px');
   if(!FD.frame){main.style.setProperty('--seebar',$('top').offsetHeight+'px');return}
   const top=$('top').offsetHeight, say=document.querySelector('.notices').offsetHeight;
   main.style.setProperty('--seebar',top+'px');
   if(!FD.slim||!FD.bar)FD.bar=top+say;
-  const dock=document.querySelector('.dockwrap').offsetHeight, f=feedScreen(true);
+  const dock=document.querySelector('.dockwrap').offsetHeight+(FD.qh||0), f=feedScreen(true);
   const cell=f?f.cell:17, pad=f?f.el.getBoundingClientRect().top:12;
   const card=document.querySelector('#dock .qcard');
   const row=slimRow(), full=feedRoom(main), high=FD.whole?Math.max(feedWholeHigh(full-row,pad,cell,card?card.offsetHeight:0),wholeTall(f)?Math.round(full-row+2*cell):0):Math.round(full-row+FOOT_ROWS*cell);
