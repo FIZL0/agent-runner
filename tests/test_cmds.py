@@ -258,6 +258,31 @@ def test_launcher_no_tui_f402a():
     check('import tui' not in open(M.__file__).read(), 'cmds.py imports no tui helper')
 
 
+def test_launcher_local_first_f865a():
+    print('F865a: the launcher shows the localhost link first, the other-devices link under it; l copies the localhost one')
+    from agent_runner import theme as TH
+    p = M.PickerPaint(TH.get('terminal'), 256, 120)
+    local, other = 'http://localhost:8100/?t=k', 'https://box.ts.net/?t=k'
+    for paint in (None, p):
+        row = {'name': 'alpha', 'root': A, 'here': False, 'run': {'up': True}, 'link': other, 'local': local}
+        copied, shown = [], []
+        eq(M.launch(row, keys('c', 'l', 'q'), shown.append, {'c': lambda u: copied.append(u) or 'copied'}, paint), 'back', 'q back')
+        lines = [M.re.sub(r'\x1b\[[0-9;]*[mK]', '', x) for x in shown[0].splitlines()]
+        i = next(n for n, x in enumerate(lines) if x == local)
+        eq(lines[i + 1], 'other devices: ' + other, f'other devices under localhost (paint={paint is not None})')
+        eq('copy the other-devices link' in shown[0] and 'copy the localhost link' in shown[0], True, 'c and l labels')
+        eq(copied, [other, local], 'c copies the other-devices link, l the localhost one')
+        row = {'name': 'alpha', 'root': A, 'here': False, 'run': {'up': True}, 'link': other, 'local': ''}
+        text = M.launcher_text(row, '', paint)
+        eq(('other devices' in text, 'copy the link' in text), (False, True), 'no localhost link: as before')
+    print('F865a: a run not up that Home routes gets its localhost link too')
+    row = {'name': 'alpha', 'root': A, 'here': False, 'run': {}, 'link': '', 'local': ''}
+    shown = []
+    with mock.patch.object(M, 'home_link', lambda r: other):
+        M.launch(row, keys('q'), shown.append, {'local': lambda r: local})
+    eq(local in shown[0] and 'other devices: ' + other in shown[0], True, 'Home-routed: both links')
+
+
 def test_picker_colours():
     print('F109: the run picker and the launcher in the run page\'s colours; none with NO_COLOR or no terminal')
     from agent_runner import theme as TH
@@ -536,4 +561,4 @@ if __name__ == '__main__':
                              test_copy_link_daemon_b153, test_launcher_back_b153,
                              test_run_facts_https_link, test_bare_not_a_tty, test_started_by_logged,
                              test_started_by_tty_b760, test_redraw_b890, test_ctrl_c_b889,
-                             test_stop_outside_repo_b966]))
+                             test_stop_outside_repo_b966, test_launcher_local_first_f865a]))

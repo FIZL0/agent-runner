@@ -1184,8 +1184,10 @@ def launcher_text_painted(row: dict, said: str, p: PickerPaint) -> str:
     status = ' · '.join([p.c('green', '● run up') if up else p.c('dim', 'not running')]
                         + ([p.c('green', slots)] if slots else [])
                         + ([p.c('yellow' if row.get('stopping') else 'dim', left)] if left else []))
-    link = f'\x1b[4;{p.code("bblue")}m{row["link"]}{RESET}' if row['link'] else \
-        p.c('dim', no_link_words(row))
+    blue = lambda u: f'\x1b[4;{p.code("bblue")}m{u}{RESET}'  # noqa: E731
+    local = local_of(row)
+    link = '\n'.join([blue(local), p.c('dim', 'other devices: ') + blue(row['link'])]) if local else \
+        blue(row['link']) if row['link'] else p.c('dim', no_link_words(row))
     button = lambda k, label: p.c('dim', '[') + p.key(k) + f' {label}' + p.c('dim', ']')  # noqa: E731
     out = [p.c('accent', row['name'], True) + ' ' + button('0', 'all runs') + '  ' + p.c('dim', str(row['root'])),
            status, *(p.c('yellow', w) for w in warnings_of(row)), link, '',
@@ -1219,9 +1221,17 @@ def no_link_words(row: dict) -> str:
     return 'no run page link (`status` says why)' if (row['run'] or {}).get('up') else 'no run page yet'
 
 
+def local_of(row: dict) -> str:
+    """F865a: the localhost link shown first, when the row has one beside its other-devices link (and not the same)."""
+    local = row.get('local') or ''
+    return local if local and row.get('link') and local != row['link'] else ''
+
+
 def launcher_keys(row: dict) -> list[tuple[str, str]]:
-    """The launcher's keys and labels: F402a s while the run is not up; Enter opens the run page."""
-    return ([] if (row['run'] or {}).get('up') else [('s', 'start the run')]) + [('c', 'copy the link')]
+    """The launcher's keys and labels: F402a s while the run is not up; Enter opens the run page; F865a: with a
+    localhost link, c copies the other-devices link and l the localhost one."""
+    copies = [('c', 'copy the other-devices link'), ('l', 'copy the localhost link')] if local_of(row) else [('c', 'copy the link')]
+    return ([] if (row['run'] or {}).get('up') else [('s', 'start the run')]) + copies
 
 
 TITLE_BACK = '\x1b[23;0t'  # B153: the terminal's window title as it was (the title stack's top, popped)
@@ -1243,7 +1253,8 @@ def launcher_text(row: dict, said: str = '', paint: PickerPaint | None = None) -
     status = ' · '.join(x for x in ('● run up' if up else 'not running', slots_words(row['run']) if up else '',
                                     left_words(row)) if x)
     out = [f'{BOLD}{row["name"]}{RESET} [0 all runs]  {row["root"]}', status, *warnings_of(row),
-           row['link'] or f'{DIM}{no_link_words(row)}{RESET}', '',
+           *([local_of(row), f'other devices: {row["link"]}'] if local_of(row) else
+             [row['link'] or f'{DIM}{no_link_words(row)}{RESET}']), '',
            *(f'  {k}  {label}' for k, label in launcher_keys(row)),
            '  q  back · ⏎ open the run page', '']
     out += [said, ''] if said else []
@@ -1390,6 +1401,13 @@ def home_link(root: Path) -> str:
     return (site_links(root) or page_only.links(root) or [''])[0]
 
 
+def home_local(root: Path) -> str:
+    """F865a: the localhost form of `home_link`'s addresses (Home's /p/KEY/, or the page-only process's); '' for none."""
+    from agent_runner.home import site_links
+    from agent_runner.web_urls import local_link
+    return local_link(site_links(root) or page_only.links(root))
+
+
 def start_row(root: Path) -> str:
     """F402a: the launcher's s: start the run of the project at `root` (`cmd_background`, from its own checkout); ''
     once it is up, else why not. Only stderr is kept for that: a question `remote_ready` asks stays on screen."""
@@ -1419,7 +1437,7 @@ def started_row(row: dict, since: str) -> None:
     row.update({'run': run, **run_facts(root, run)})
 
 
-LAUNCHER_ACTIONS = {'w': open_link, 'c': copy_link, 's': start_row, 'page': lambda root: page_only.open_page(root, open_link)}
+LAUNCHER_ACTIONS = {'w': open_link, 'c': copy_link, 's': start_row, 'local': home_local, 'page': lambda root: page_only.open_page(root, open_link)}
 
 
 def launch(row: dict, key=ticking_key, show=None, actions=None, paint: PickerPaint | None = None, refresh=None) -> str:
@@ -1438,6 +1456,7 @@ def launch(row: dict, key=ticking_key, show=None, actions=None, paint: PickerPai
             up = (row['run'] or {}).get('up')
             if not up and not row.get('link'):
                 row['link'] = home_link(Path(row['root']))
+                row['local'] = row.get('local') or (acts['local'](Path(row['root'])) if row['link'] else '')
             show(launcher_text(row, said, paint))
             k = key()
             if k in ('q', 'esc', '0'):
@@ -1459,6 +1478,8 @@ def launch(row: dict, key=ticking_key, show=None, actions=None, paint: PickerPai
             elif k == 'w' and not up:
                 show(launcher_text(row, 'opening the run page…', paint))
                 said, row['link'] = (got := acts['page'](Path(row['root'])))[0], got[1] or row['link']
+            elif k == 'l':  # F865a: the localhost link
+                said = acts['c'](local_of(row)) if local_of(row) else 'no localhost link to copy'
             elif k in ('w', 'c'):
                 said = (page_only.open_here(acts[k], row['link'], row.get('local', '')) if k == 'w' else acts[k](row['link'])) if row['link'] else 'no run page link to use' if up else no_link_words(row)
     finally:
