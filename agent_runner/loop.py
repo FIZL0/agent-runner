@@ -321,7 +321,7 @@ def end_sessions(procs: dict, running: dict) -> None:
     running.clear()
 
 
-from agent_runner.loop_requests import (DISCARDED, halt_requests, halt_answer, discard_task, halts, tell_requests, tell_answer, tells, restyle_requests, restyle_mark, type_into, park_for_restyle, restyle_landed, restyles)  # noqa: F401
+from agent_runner.loop_requests import (DISCARDED, halt_requests, halt_answer, discard_task, halts, tell_requests, tell_answer, tells, restyle_requests, restyle_mark, type_into, park_for_restyle, restyle_landed, restyles, unmerged_halt)  # noqa: F401
 
 
 def power_now() -> None:
