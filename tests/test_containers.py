@@ -90,6 +90,32 @@ with tempfile.TemporaryDirectory() as tmp:
     finally:
         os.environ['PATH'] = old
 
+    # B1286: shim folders on PATH (one or more, E_SHIMS unset or wrong) never resolve to a shim, never loop
+    s1, s2 = str(t / 'shims'), K.shims(str(t / 'other' / 'shims'))
+    multi = os.pathsep.join([s2, s1, str(bin_), '/usr/bin', '/bin'])
+    old_e = os.environ.pop(K.E_SHIMS, None)
+    try:
+        check('real skips shims with E_SHIMS unset', K.real('docker', multi) == str(bin_ / 'docker'),
+              K.real('docker', multi))
+        check('real skips shims with E_SHIMS mismatched', K.real('docker', multi, '/elsewhere') == str(bin_ / 'docker'))
+        check('real with only shims finds none', K.real('docker', os.pathsep.join([s2, s1])) is None)
+        env2 = {**os.environ, 'PATH': os.pathsep.join([s2, s1])}
+        env2.pop(K.E_SHIMS, None)
+        r = sp.run([str(Path(s2) / 'docker'), 'ps'], env=env2, capture_output=True, text=True, timeout=20)
+        check('shim with no real engine exits, no loop', r.returncode != 0, r.returncode)
+        os.environ['PATH'] = multi
+        os.environ['FAKE_LOG'] = str(log)
+        K.PAUSED.clear()
+        log.write_text('')
+        check('pause with shims first on PATH reaches the real docker', K.pause('RUN1') == ['c1', 'c2'])
+        check('resume with shims first on PATH', K.resume() == ['c1', 'c2'])
+        log.write_text('')
+        check('stop with shims first on PATH', K.stop('RUN1') == ['c1', 'c2', 'c3'], log.read_text())
+    finally:
+        os.environ['PATH'] = old
+        if old_e is not None:
+            os.environ[K.E_SHIMS] = old_e
+
 if FAILS:
     print(f'{len(FAILS)} failed')
     sys.exit(1)
