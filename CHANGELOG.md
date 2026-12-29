@@ -8,6 +8,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: (spare) research no longer files a second question about an item already under Needs you; it notes the item's task instead (B1277b)
 - Fixed: Full task on a ready item's Needs you card shows the task's text, not an error (B1280)
 - Fixed: a blocked item asking a yes/no question shows Yes/No buttons in Needs you (B1282)
+- Fixed: a message queued in a busy chat no longer shows twice once the session takes it (B1283)
 - Fixed: a task can wait for its own project's release with --until release:X.Y.Z; version: above agent-runner's own is refused with a hint (B1273)
 - Fixed: the Needs-you review replaces reworded answers instead of adding them beside the old ones (B1276)
 - Fixed: a chat question answered with a button no longer comes back under Needs you a week later (B1274)
