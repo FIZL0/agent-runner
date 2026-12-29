@@ -62,6 +62,7 @@ TMP_ALERT_SHARE = 0.05   # session temp folders past this share of the disk, aft
 ENDED_AFTER = 3600.0     # s with no write before a session temp folder no process names counts as ended
 ANY_SID = '*'            # among the waiting sessions: one that cannot be named waits, so none counts as ended
 MAIN_ENDED_AFTER = 24 * 3600.0  # the same for a session in a main checkout
+STALE_AFTER = 3 * 24 * 3600.0  # B1288: s with no write after which a folder counts as ended even while an unreadable wait (ANY_SID) is around
 FOOTPRINT_EVERY = 600.0  # s between footprint walks
 PEER_TIMEOUT = 3.0
 SESSION_DIR = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
@@ -879,6 +880,15 @@ def session_folders(projects: list[Project], roots: list[Path], main: bool = Fal
     return out
 
 
+def tmpdir_leftovers(root: str | None = None) -> list[Path]:
+    """The folders right under CLAUDE_CODE_TMPDIR that are not Claude Code's `claude-<uid>` trees: leftovers
+    the session temp folder walk never sees, still part of the tmp footprint."""
+    root = os.environ.get('CLAUDE_CODE_TMPDIR') if root is None else root
+    if not root:
+        return []
+    return [d for d in _dirs(Path(root)) if not re.fullmatch(r'claude-\d+', d.name)]
+
+
 def inside(root: Path, d: Path) -> bool:
     """Is `d` really where its path says under `root`: no symlink on the way?"""
     try:
@@ -924,6 +934,10 @@ def footprint(projects: list[Project], live: set[str] | None, now: float | None 
             out['tmp'] += n
             out['tmps'].append({'path': str(d), 'size': n})
             temps.append((p, d, n, main))
+    for d in tmpdir_leftovers():  # B1288: counted and named, never removed by itself
+        n = size(d)
+        out['tmp'] += n
+        out['tmps'].append({'path': str(d), 'size': n})
     waits = set().union(*(waiting_sids(p) for p in projects))
     rank(out)
     out['total'] = out['worktrees'] + out['tmp'] + out['logs']
@@ -980,9 +994,12 @@ def session_ended(d: Path, main: bool, live: set[str] | None, registry: bool, wa
     nothing wrote to it in ENDED_AFTER (`main`, one in a main checkout: MAIN_ENDED_AFTER)? Never where /proc
     cannot tell (`live` None), nor, in a main checkout, when Claude Code's registry could not be read in full
     (`registry`): a person's own session names no id on its command line."""
-    if live is None or (main and not registry) or d.name in live or d.name in waits or ANY_SID in waits:
+    if live is None or (main and not registry) or d.name in live or d.name in waits:
         return False
-    return now - written(d) >= (MAIN_ENDED_AFTER if main else ENDED_AFTER)
+    idle = now - written(d)
+    if ANY_SID in waits:  # B1288: an unreadable wait no longer keeps every folder for ever, only recent ones
+        return idle >= STALE_AFTER
+    return idle >= (MAIN_ENDED_AFTER if main else ENDED_AFTER)
 
 
 def auto_clean(foot: dict, projects: list[Project], look, now: float, size=du, written=newest_write,
