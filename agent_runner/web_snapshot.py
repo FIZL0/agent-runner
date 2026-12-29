@@ -77,7 +77,7 @@ class Snapshots:
                     if body != self.__dict__.get('body') or not self.last:  # a new number only for a new state
                         self.body, self.seq = body, self.__dict__.get('seq', 0) + 1  # B1299a: rises within one boot
                         if isinstance(snap, dict):
-                            snap['seq'] = self.seq
+                            snap = {**snap, 'seq': self.seq}  # a copy: a maker may hand back the same dict
                         self.last = json.dumps(snap, ensure_ascii=False)
                     last = self.last
                     self.at = time.monotonic() if self.gen == began else 0.0
