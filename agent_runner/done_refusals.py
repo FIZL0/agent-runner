@@ -28,6 +28,16 @@ def until_refusal(a, c) -> str | None:
     return None
 
 
+def _tools_here() -> dict:
+    """B1281: this project's [run.tools], {} when no config is loaded."""
+    try:
+        from agent_runner import state as S
+        t = S.C.run.get('tools') or {}
+    except Exception:  # noqa: BLE001 - no config: no tools to check against
+        t = {}
+    return t if isinstance(t, dict) else {}
+
+
 def outcome_refusal(a, c=None) -> str | None:
     """F674: why `done` refuses its outcome flags (--result, --skipped-check/--by, --filed/--next, --reproduced)."""
     from agent_runner import outcome
@@ -41,7 +51,7 @@ def outcome_refusal(a, c=None) -> str | None:
                           getattr(a, 'by', None) or [], getattr(a, 'filed', None), getattr(a, 'next', None),
                           getattr(a, 'reproduced', None), _prog(), known, bool(getattr(a, 'blocked', None)))
     if why or getattr(a, 'blocked', None):
-        return why
+        return why or outcome.blocked_tool_refusal(getattr(a, 'blocked', None), _tools_here(), _prog())  # B1281
     if why := _evidence_refusal(a, c):  # F784
         return why
     tools = {}
