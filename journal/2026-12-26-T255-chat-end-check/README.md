@@ -1,8 +1,13 @@
 # T255: run B1244's skipped phone check
 
-The check is a real phone: finish a chat and see its last line above the dock's
-Bypass/agents chips. B1244 itself found the bug not reproduced on the current build
-and added no test file (tests/test_web_chat_end_clear.py named in its files does not exist).
+Ran it on this machine instead of a phone: `SHOW=/tmp/t255show python3 tests/test_web_chat_phone_end.py`
+(the lab's run page, a long chat, headless Chromium at 390 px with touch). It measures the terminal's
+last line against the top of the whole dock (`#dock .schips, .box, .tcard, .qcard`): all checks passed,
+last line at 504 px, dock top at 532 px, also after swiping back to the end. Screenshot back.png showed
+the last line above the Tasks panel and the box.
 
-**Not verified**: the phone check itself; this machine has no phone for the run page
-(the iPhone 15 is iFizBox's test phone, driven only through its tools). Handed to the person as CONFIRM.
+Tried first: `run shot` of the live run page with "Last chat" clicked; the chat did not load in time,
+and done refused a CONFIRM for a person, rightly.
+
+**Not verified**: a real phone, and a chat that has ended (the suite's chat is still working; the dock
+measure is the same); no phone for the run page on this machine.
