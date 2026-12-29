@@ -343,6 +343,8 @@ def controls(rel_ask: dict | None = None) -> list[dict]:
     count, 'id': a task) and its confirm question ('' none). F186: with a release open (`rel_ask`:
     `release_ask`), New release's actions ask, and carry the open ones as `seen`."""
     from agent_runner import plat
+    from agent_runner.control_misc import prune_notes
+    prune_notes()  # C113: old per-session .login/.model notes, once an hour
 
     def needs(c):
         if c.get('fix'):

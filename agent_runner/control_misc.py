@@ -114,7 +114,7 @@ def control_rename(number: str, name: str) -> int:
         sid = state.C.notes(f'control{n}.pid').read_text(encoding='utf-8').strip().partition(' ')[2]
     except OSError:
         sid = ''
-    was = K.control_state(K.entries(sid, skip_bad=True))['title'] if sid and K.transcript(sid) else ''
+    was = cached_state(sid).get('title', '')
     try:
         person_name_file(n).write_text(json.dumps({'name': name, 'was': was}) + '\n', encoding='utf-8')
     except OSError:
@@ -258,3 +258,53 @@ def may_add(wt: str, mine: Path, here: Path) -> bool:
         return allowed(' '.join(l.strip() for l in P.section(cfg(mine).todo, branch[len('task/'):])), here.name)
     except (SystemExit, OSError):
         return False
+
+
+# ---- C113: a parsed transcript is kept by (size, mtime); dead per-session notes are pruned
+
+_STATE_CACHE: dict[str, tuple[tuple[int, int], dict]] = {}
+_PRUNED_AT = 0.0
+NOTE_KEEP_DAYS = 14
+
+
+def cached_state(sid: str) -> dict:
+    """`control_state` of session `sid`'s transcript, parsed again only when the file's size or mtime changed."""
+    path = K.transcript(sid) if sid else None
+    if not path:
+        return {}
+    try:
+        s = os.stat(path)
+    except OSError:
+        return {}
+    mark = (s.st_size, s.st_mtime_ns)
+    hit = _STATE_CACHE.get(path)
+    if hit and hit[0] == mark:
+        return hit[1]
+    st = K.control_state(K.entries(sid, skip_bad=True))
+    if len(_STATE_CACHE) > 200:
+        _STATE_CACHE.clear()
+    _STATE_CACHE[path] = (mark, st)
+    return st
+
+
+def prune_notes(now: float | None = None, every: float = 3600.0, days: int = NOTE_KEEP_DAYS) -> int:
+    """Delete `<sid>.login` and `<sid>.model` notes of sessions untouched for `days` days; at most once per
+    `every` seconds. Returns how many it removed."""
+    global _PRUNED_AT
+    now = time.time() if now is None else now
+    if now - _PRUNED_AT < every:
+        return 0
+    _PRUNED_AT = now
+    gone = 0
+    try:
+        files = [f for pat in ('*.login', '*.model') for f in state.C.notes('').glob(pat)]
+    except OSError:
+        return 0
+    for f in files:
+        try:
+            if now - f.stat().st_mtime > days * 86400:
+                f.unlink()
+                gone += 1
+        except OSError:
+            pass
+    return gone
