@@ -45,4 +45,12 @@ with tempfile.TemporaryDirectory() as d:
         FM.record(old, 'tests/test_y.py', t)
     ok(FM.repeat_flakes(old, now=time.time() + 8 * 86400) == {}, 'flakes older than 7 days do not count')
 
+# B1305: a name wholly in quotes or backticks is taken as it is, however many words; prose is still refused
+from agent_runner.merge import flake_names  # noqa: E402
+ok(flake_names('"make -C native package"') == ['make -C native package'], 'a quoted 4-word name is kept')
+ok(flake_names('`make -C native package`') == ['make -C native package'], 'a backticked 4-word name is kept')
+ok(flake_names('I could not tell which test failed here') == [], 'prose is still refused')
+ok(flake_names('tests/test_a.py, "make -C native package"') == ['tests/test_a.py', 'make -C native package'],
+   'a list keeps both names')
+
 sys.exit(1 if fails else 0)
