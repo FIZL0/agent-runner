@@ -54,7 +54,8 @@ def adapter(r: Path) -> Path | None:
     """F811: the project's lab adapter: its own (lab/adapter.py, adapter.py), else agent-lab's adapters/<name>."""
     names = {r.name, r.name.replace('-', '_')}
     # B1172: agent-lab's own checkout keeps its adapter in adapters/agent_lab; its lab/adapter.py is the lab core
-    for p in (*(r / 'adapters' / n / 'adapter.py' for n in sorted(names)), r / 'lab' / 'adapter.py', r / 'adapter.py',
+    for p in (*(r / 'adapters' / n / 'adapter.py' for n in sorted(names)), r / 'lab' / 'adapter.py',
+              r / 'tools' / 'lab' / 'adapter.py', r / 'adapter.py',  # B1296a: iFizBox keeps it in tools/lab
               *(LAB_HOME / 'adapters' / n / 'adapter.py' for n in sorted(names))):
         if p.is_file():
             return p
@@ -81,10 +82,22 @@ def concept_page(r: Path) -> Path | None:
     return max(pick, key=lambda p: p.stat().st_mtime) if pick else None
 
 
+def own_tool(r: Path) -> bool:
+    """B1296a: runner.toml has a [run.tools.lab] entry with a page: the project serves its own lab, so the built-in
+    one stays hidden (its app uses root addresses like /api, which the /lab/x/ relay would break)."""
+    try:
+        if not S.C or Path(getattr(S.C, 'root', '')) != r:
+            return False
+        t = (S.C.run.get('tools') or {}).get('lab')
+        return isinstance(t, dict) and bool(t.get('page'))
+    except Exception:  # noqa: BLE001 - no config: no own lab tool
+        return False
+
+
 def here(r: Path | None = None) -> bool:
     """F811: every project has the lab when it has an adapter or a concept page; agent-runner's own checkout too."""
     r = r or root()
-    return bool(r) and (own(r) or adapter(r) is not None or concept_page(r) is not None)
+    return bool(r) and not own_tool(r) and (own(r) or adapter(r) is not None or concept_page(r) is not None)
 
 
 STAMP = Path.home() / '.cache' / 'agent-runner' / 'agent-lab.rev'  # the checkout commit last installed

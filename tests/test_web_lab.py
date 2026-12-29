@@ -187,4 +187,27 @@ try:
     check(bool(procs) and procs[0].returncode is not None, True, 'the failed lab is reaped')
 finally:
     web_lab.sp.Popen, web_lab.command = real, saved
+# B1296a: a project's own tools/lab/adapter.py is its adapter; a [run.tools.lab] entry with a page hides the built-in Lab
+with tempfile.TemporaryDirectory() as d:
+    p = Path(d) / 'iFizBox'
+    (p / 'tools' / 'lab').mkdir(parents=True)
+    (p / 'tools' / 'lab' / 'adapter.py').write_text('ADAPTER = None\n')
+    web_lab.LAB_HOME = Path(d) / 'elsewhere'
+    check(web_lab.adapter(p), p / 'tools' / 'lab' / 'adapter.py', 'tools/lab/adapter.py is the adapter')
+    check(web_lab.here(p), True, 'an adapter alone: the built-in Lab shows')
+
+    class Cfg:
+        root = p
+        run = {'tools': {'lab': {'page': ':8765', 'start': 'x'}}}
+    saved_c, saved_root = web_lab.S.C, web_lab.root
+    web_lab.S.C, web_lab.root = Cfg(), lambda: p
+    try:
+        check(web_lab.here(p), False, '[run.tools.lab] with a page: no built-in Lab')
+        h = FakeH('/lab/here')
+        web_lab.route(h, 'GET', '/lab/here')
+        check((h.status, h.sent), (200, '{"lab": false}'), '/lab/here says false beside the own lab tool')
+        Cfg.run = {'tools': {'lab': {'check': 'true'}}}
+        check(web_lab.here(p), True, 'a lab tool with no page keeps the built-in Lab')
+    finally:
+        web_lab.S.C, web_lab.root = saved_c, saved_root
 sys.exit(1 if bad else 0)
