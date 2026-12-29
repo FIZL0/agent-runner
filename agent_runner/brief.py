@@ -488,8 +488,8 @@ ASKS_PROMPT = """\
 What you ask of a person (a CONFIRM, DECIDE or BLOCKED, or `ask`) is read in Needs you, often on a phone. The line is \
 one short sentence, at most about 100 characters. It starts with what the person does, in words a person who never saw \
 the task understands, and the reason comes second; it names no task id without that task's title. \
-A wait on a task or a release is `--after <ID>`, and a wait a check can read is `--until <CHECK>` (`version:X.Y.Z`, \
-`login:PROVIDER`, `tool:NAME`, `check:NAME`, or `date:YYYY-MM-DD` when all it waits for is a day, and it reopens by \
+A wait on a task or a release is `--after <ID>`, and a wait a check can read is `--until <CHECK>` (`release:X.Y.Z` for this project's own release, `version:X.Y.Z` for \
+agent-runner's, `login:PROVIDER`, `tool:NAME`, `check:NAME`, or `date:YYYY-MM-DD` when all it waits for is a day, and it reopens by \
 itself then): never `BLOCKED:`, as no person is needed. When this machine can see a `BLOCKED:` or `CONFIRM:` ask \
 was done (a login, a tool, a version, a check), add `--recheck <CHECK>` (the same checks as `--until`; a `DECIDE:` \
 takes none): the card stays under Needs you, and the run reopens the task by itself once the checks pass. \
