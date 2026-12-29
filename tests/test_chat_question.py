@@ -458,10 +458,23 @@ def test_plan_ask_bash_b1220(tmp: Path) -> None:
     eq(Q.ask([you('bench?'), run, res, say(end, uuid='u5'), you('Retail')]), None, 'answered: gone')
 
 
+def test_bracket_answers_b1275(tmp: Path) -> None:
+    """B1275: a stored question whose bracket has an answer with no tasks (No) keeps it as a button."""
+    fake_run(tmp)
+    data = {'question': 'Build the test pack? [Yes, build and test it (recommended) / No]',
+            'options': {'Yes, build and test it': [['F', 'build']]}}
+    a = Q.ask([you('x'), write('/r/.runner/option-tasks/c121.json', data), done_tool(), say('ok')], bare=True)
+    eq(a and (a['question'], a['options']), ('Build the test pack?',
+       [{'name': 'Yes, build and test it', 'rec': True}, {'name': 'No', 'rec': False}]), 'both answers, once each')
+    data = {'question': 'Go? [A / B]', 'options': {'B': [], 'C (recommended)': []}}
+    a = Q.ask([you('x'), write('/r/.runner/option-tasks/g.json', data), done_tool(), say('ok')], bare=True)
+    eq([o['name'] for o in a['options']], ['A', 'B', 'C'], 'bracket order, then stored extras')
+
+
 if __name__ == '__main__':
     raise SystemExit(report([in_tmp(test_options), in_tmp(test_whole_b840), in_tmp(test_none), in_tmp(test_subagent), in_tmp(test_live),
                              in_tmp(test_about), in_tmp(test_about_live), in_tmp(test_twice_in_one_entry_b1076), in_tmp(test_about_words), in_tmp(test_after_named_b891), in_tmp(test_option_tap_b925),
                              in_tmp(test_passed_by_b965), in_tmp(test_concept_page_b1010), in_tmp(test_several_files_b1076),
                              in_tmp(test_concept_other_question_b1030), in_tmp(test_option_file_b1061),
                              in_tmp(test_no_file_decide_lines_b1157), in_tmp(test_live_transcript_t78), in_tmp(test_two_at_once_b1129), in_tmp(test_ticked_concept_build_waits_b1150),
-                             in_tmp(test_relative_concept_link_b1182), in_tmp(test_plan_ask_bash_b1220)]))
+                             in_tmp(test_relative_concept_link_b1182), in_tmp(test_plan_ask_bash_b1220), in_tmp(test_bracket_answers_b1275)]))

@@ -8,6 +8,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: a task can wait for its own project's release with --until release:X.Y.Z; version: above agent-runner's own is refused with a hint (B1273)
 - Fixed: the Needs-you review replaces reworded answers instead of adding them beside the old ones (B1276)
 - Fixed: a chat question answered with a button no longer comes back under Needs you a week later (B1274)
+- Fixed: a chat question under Needs you keeps the answers that queue no task (such as No) (B1275)
 - Changed: merge health note for openscrap repairs (R186)
 - Fixed: checked the no-change issue comment on a real GitHub issue (B1271) (T252)
 - Fixed: an issue closed with no code change got the task's internal agent instructions as its comment; it now gets the close reason. (B1271)
