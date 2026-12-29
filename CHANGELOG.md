@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: [run] followups = "ask" holds low-priority follow-ups agents file until you start them (F872)
 - Changed: checked the machine-wide build budget across four real live runs (T254)
 - Fixed: the uncommitted-work question is no longer asked about work that landed (first part) (B1298)
 - Fixed: no 'left work uncommitted' question for a task in the merge queue or landed; saved work beyond it becomes a follow-up (B1298a)
