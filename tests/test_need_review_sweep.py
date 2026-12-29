@@ -95,5 +95,85 @@ def test_home_sweeps_every_project():
     check(any('closed F2' in s for s in said), 'Home logs what it filtered', said)
 
 
+
+
+def _age(repo: Path, days: float = 2) -> None:
+    """Move every second-look time back `days` days, as if the last look was that long ago."""
+    f = Config(repo).notes('need-relook.json')
+    data = json.loads(f.read_text(encoding='utf-8')) if f.exists() else {}
+    for v in data.values():
+        v['at'] -= days * 86400
+    f.write_text(json.dumps(data), encoding='utf-8')
+
+
+def _land(repo: Path, line: str) -> None:
+    done = repo / 'plan/DONE.md'
+    done.write_text(done.read_text(encoding='utf-8') + line + '\n', encoding='utf-8')
+
+
+def relook_model(calls: list, verdict: dict):
+    def ask(prompt: str) -> str:
+        if 'there is news' in prompt:
+            calls.append(prompt)
+            return json.dumps(verdict if 'Task F4' in prompt else {'action': 'keep', 'reason': 'unsure'})
+        return json.dumps({'action': 'keep', 'reason': 'plain already'})
+    return ask
+
+
+def test_second_look_on_landed_fix():
+    """B1277a: a fix that lands after the ask reopens the task, with the reason noted, and does not tick it."""
+    repo = make_repo('landed')
+    calls = []
+    ask = relook_model(calls, {'action': 'reopen', 'reason': 'F9 fixed the signing'})
+    sweep(repo, ask, say=lambda s: None)
+    eq(calls, [], 'no second look right after the first review')
+    sweep(repo, ask, say=lambda s: None)
+    eq(calls, [], 'no second look without news')
+    _land(repo, '- [x] **F9** Re-sign the test app so the checks run again')
+    sweep(repo, ask, say=lambda s: None)
+    eq(calls, [], 'landed tasks bring no look before a day has passed')
+    _age(repo)
+    lines = sweep(repo, ask, say=lambda s: None)
+    check(calls and 'F9' in calls[0], 'the landed task is in the second look', calls)
+    check(any('reopened F4' in s for s in lines), 'the item is reopened', lines)
+    eq(sorted(waiting(repo)), ['F2', 'F3'], 'F4 no longer waits on a person')
+    todo = (repo / 'plan/TODO.md').read_text(encoding='utf-8')
+    check('- [ ] **F4**' in todo and 'F9 fixed the signing' in todo, 'reopened, not ticked, with the reason', todo)
+    n = len(calls)
+    _age(repo)
+    sweep(repo, ask, say=lambda s: None)
+    eq(len(calls), n, 'no further look once nothing new landed')
+
+
+def test_second_look_on_answering_note():
+    """B1277a: a note added to the task brings a look at once; it answers the ask, so the task reopens."""
+    repo = make_repo('noted')
+    calls = []
+    ask = relook_model(calls, {'action': 'reopen', 'reason': 'a note says it is signed in'})
+    sweep(repo, ask, say=lambda s: None)
+    r = run(repo, 'plan', 'note', 'F4', 'the person: blue is fine, go')
+    check(r.returncode == 0, 'note added', r.stderr)
+    sweep(repo, ask, say=lambda s: None)
+    eq(len(calls), 1, 'the new note brings one second look')
+    check('blue is fine' in calls[0], 'the note is in the second look', calls)
+    eq(sorted(waiting(repo)), ['F2', 'F3'], 'the answered item is reopened')
+
+
+def test_second_look_unsure_changes_nothing():
+    repo = make_repo('unsure')
+    calls = []
+    ask = relook_model(calls, {'action': 'keep', 'reason': 'not sure'})
+    sweep(repo, ask, say=lambda s: None)
+    run(repo, 'plan', 'note', 'F4', 'still thinking about colours')
+    before = (repo / 'plan/TODO.md').read_text(encoding='utf-8')
+    lines = sweep(repo, ask, say=lambda s: None)
+    eq(len(calls), 1, 'the note brought a look')
+    eq(lines, [], 'unsure: nothing reported')
+    eq((repo / 'plan/TODO.md').read_text(encoding='utf-8'), before, 'unsure: the plan is unchanged')
+    sweep(repo, ask, say=lambda s: None)
+    eq(len(calls), 1, 'the same note brings no second look again')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_sweep_shrinks_and_logs, test_home_sweeps_every_project]))
+    raise SystemExit(report([test_sweep_shrinks_and_logs, test_home_sweeps_every_project, test_second_look_on_landed_fix,
+                             test_second_look_on_answering_note, test_second_look_unsure_changes_nothing]))
