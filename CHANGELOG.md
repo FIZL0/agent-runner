@@ -6,6 +6,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Fixed: the uncommitted-work question is no longer asked about work that landed (first part) (B1298)
 - Fixed: no 'left work uncommitted' question for a task in the merge queue or landed; saved work beyond it becomes a follow-up (B1298a)
+- Fixed: a stop now no longer hangs on the container shims calling themselves, which failed the gate (B1294)
 - Fixed: a stop asked of a paused run ends it now; it stayed on Stopping for ever, with tasks and gates shown running (B1290)
 - Fixed: (spare) research no longer files a second question about an item already under Needs you; it notes the item's task instead (B1277b)
 - Fixed: Full task on a ready item's Needs you card shows the task's text, not an error (B1280)

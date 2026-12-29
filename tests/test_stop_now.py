@@ -406,7 +406,7 @@ def test_fewer_slots(tmp: Path) -> None:
               it.log()[-3000:])
         with open(it.notes('KEYS'), 'a') as f:
             f.write('s!\n')
-        check(until(lambda: p.poll() is not None, SOON), 'the run ends', it.log()[-2000:])
+        check(until(lambda: p.poll() is not None, 60), 'the run ends', it.log()[-2000:])  # B1294: ends, not how soon
         queued = {f.stem: json.loads(f.read_text())['slot'] for f in it.notes('').glob('*.resume')}
         tid = next((t for t, n in queued.items() if n == 2), '')
         check(tid, 'a session is queued to resume in slot 2', (queued, it.log()[-3000:]))

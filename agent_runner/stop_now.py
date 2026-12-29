@@ -90,10 +90,12 @@ def watch(run) -> None:
         if not S.forced():
             continue
         S.WAKE.set()
+        say_pid(stopping=True)  # B1294: the run has seen it, so `stop --force` waits HANG, not BEGIN (a busy machine)
         end = time.monotonic() + TAKE
         while not freeze.STOPPER and S.forced() and time.monotonic() < end:
             time.sleep(0.1)
         if not freeze.STOPPER and not S.forced():
+            say_pid()
             continue  # taken back
         threading.Thread(target=_hung, daemon=True).start()
         if freeze.STOPPER:

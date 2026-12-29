@@ -103,7 +103,19 @@ def real(engine: str, path: str | None = None, shims: str | None = None) -> str 
     path = os.environ.get('PATH', '') if path is None else path
     shims = os.environ.get(E_SHIMS, '') if shims is None else shims
     dirs = [d for d in path.split(os.pathsep) if d and (not shims or os.path.abspath(d) != os.path.abspath(shims))]
-    return shutil.which(engine, path=os.pathsep.join(dirs))
+    for d in dirs:  # B1294: never a shim itself (its env lost, it would call itself for ever)
+        if (exe := shutil.which(engine, path=d)) and not _is_shim(exe, engine):
+            return exe
+    return None
+
+
+def _is_shim(f: str, engine: str) -> bool:
+    try:
+        with open(f, 'rb') as h:
+            head = h.read(400)
+    except OSError:
+        return False
+    return head.startswith(b'#!/bin/sh\nexec ') and f' wrap {engine} "$@"'.encode() in head
 
 
 def _sub_at(args: list[str]) -> int:
