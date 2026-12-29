@@ -63,13 +63,25 @@ class Snapshots:
             with self.lock:
                 if self.last and time.monotonic() - self.at < TICK:
                     return self.last
-            try:
-                last = json.dumps(with_chat_order(self.make()), ensure_ascii=False)
-            except Exception as e:  # noqa: BLE001 - a bad read shows on the page, it does not end the stream
-                last = json.dumps({'error': f'{type(e).__name__}: {e}'})
-            with self.lock:
-                self.last, self.at = last, time.monotonic()
-            return last
+            for _ in range(3):  # B1299a: a build begun before a press (fresh) is built again, not kept
+                with self.lock:
+                    began = self.gen
+                try:
+                    snap = with_chat_order(self.make())
+                except Exception as e:  # noqa: BLE001 - a bad read shows on the page, it does not end the stream
+                    snap = {'error': f'{type(e).__name__}: {e}'}
+                with self.lock:
+                    if self.gen != began and _ < 2:
+                        continue
+                    body = json.dumps(snap, ensure_ascii=False)
+                    if body != self.__dict__.get('body') or not self.last:  # a new number only for a new state
+                        self.body, self.seq = body, self.__dict__.get('seq', 0) + 1  # B1299a: rises within one boot
+                        if isinstance(snap, dict):
+                            snap['seq'] = self.seq
+                        self.last = json.dumps(snap, ensure_ascii=False)
+                    last = self.last
+                    self.at = time.monotonic() if self.gen == began else 0.0
+                return last
         finally:
             building.release()
 
