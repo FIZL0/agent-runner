@@ -139,6 +139,33 @@ def test_drop_leftovers_remote_t170():
         eq(len(out), 4, 'local and remote, both said')
 
 
+def test_finish_waits_for_done_b1309():
+    print('B1309: finish run while a done of the slot is still running is refused, not accepted')
+    import os
+    import sys
+    from unittest import mock
+    from agent_runner import tools
+    with tempfile.TemporaryDirectory() as t:
+        mark = Path(t) / 'slot9.doing'
+        p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'])
+        try:
+            mark.write_text(str(p.pid))
+            end = Path(t) / 'slot9.end'
+            with mock.patch.dict(os.environ, {'AGENT_RUNNER_SLOT': '9', 'AGENT_RUNNER_FINISH_WAIT': '0.5'}), \
+                    mock.patch.object(tools, 'done_running_mark', lambda *a, **k: mark, create=True), \
+                    mock.patch.object(tools, 'end_mark', lambda *a, **k: end), \
+                    mock.patch('agent_runner.config.finished_mark', lambda *a, **k: Path(t) / 'slot9.finished'), \
+                    mock.patch.object(tools, 'task_here', lambda *a, **k: ''), \
+                    mock.patch('agent_runner.gitops.git', lambda *a, **k: SimpleNamespace(stdout='')):
+                rc = tools.cmd_finish(['summary'])
+            eq(rc, 1, 'finish refused while done runs')
+            check(not end.exists(), 'no end mark left: the session goes on')
+        finally:
+            p.kill()
+            p.wait()
+        check(not tools.done_running_pid(mark), 'a dead done no longer holds finish')
+
+
 if __name__ == '__main__':
     raise SystemExit(report([test_cut_offs_then_pass_ends_done, test_affected_tests_f549, test_changelog_f683, test_drop_leftovers_b1139,
-                           test_drop_leftovers_remote_t170]))
+                           test_drop_leftovers_remote_t170, test_finish_waits_for_done_b1309]))

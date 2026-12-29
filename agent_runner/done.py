@@ -161,6 +161,9 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     c = cfg()
     cwd = c.root
+    if os.environ.get('AGENT_RUNNER_SLOT'):  # B1309: `finish` waits while this runs
+        from agent_runner.tools import mark_done_running
+        mark_done_running()
     from agent_runner import outside_repo
     if not a.blocked and a.outside_repo is not None:  # F782
         if why := outside_repo.refusal(a.outside_repo, cwd, outside_repo.setup_doc(c), c.master_branch or 'main', PROG):
