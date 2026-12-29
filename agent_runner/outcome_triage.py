@@ -16,6 +16,7 @@ import io
 import json
 import re
 import time
+from pathlib import Path
 
 MACHINE = re.compile(r'headless|screenshot|chromium|chrome|run shot|\bshot\b|browser|\btests?\b|test suite|\bgate\b|'
                      r'ttyd|curl|pytest|playwright|\blint|log file|\blogs?\b|\bgrep\b|harness|\bCI\b', re.I)
@@ -164,6 +165,7 @@ def settle_hand(c, done: set) -> None:
     r = outcome._read(c, outcome.HAND)
     items = r.get('items') or {}
     changed = resort(c, r, items, done)
+    changed = drop_replaced_hand(c, items, done) or changed  # B1278
     for t, v in list(items.items()):  # F799: a check waiting on a task that has landed since is stale
         fresh = [ch for ch in v.get('checks') or [] if not stale(ch, t, done)]
         if fresh != list(v.get('checks') or []):
@@ -257,12 +259,16 @@ def settle_backlog(c, files, done: set) -> None:
     if _plan_add is None and c is not S.C:
         return  # another project's: its own runner settles it, where its plan can take the queued tasks
     settle_hand(c, done)
+    ids = None
     for f in files:
         tid = f.stem
         if tid == outcome.HAND or tid not in done:
             continue
         r = outcome._read(c, tid)
         if not r:
+            continue
+        ids = _plan_lines(c) if ids is None else ids
+        if not r.get('shelved') and _close_covered(c, tid, r, ids):  # B1278: a follow-up covers it
             continue
         if r.get('settled') and r.get('acted'):
             if fold_checks(c, tid, r):
@@ -285,6 +291,64 @@ def settle_backlog(c, files, done: set) -> None:
         except (OSError, AttributeError):
             pass
         outcome.close(outcome.item_id(tid), c)
+
+
+def _plan_lines(c) -> dict:
+    """B1278: each queued, blocked or landed plan item's id and its line."""
+    from agent_runner import plan as P
+    lines = []
+    for p in (getattr(c, 'todo', None), getattr(c, 'done', None)):
+        try:
+            lines += Path(p).read_text(encoding='utf-8').splitlines()
+        except (OSError, TypeError):
+            pass
+    return {m.group(3).rstrip('.'): l for l in lines if (m := P.ITEM.match(l))}
+
+
+def covered_by(c, tid: str, ids: dict | None = None) -> str:
+    """B1278: the task that takes over `tid`'s work: its next try ('Next try at ... (tid)') or one that says it
+    replaces or drops `tid` ("drop B711's own alert"); '' when none. A mere mention of `tid` is not enough."""
+    ids = _plan_lines(c) if ids is None else ids
+    t = re.escape(tid)
+    pats = (rf'Next try at .*\({t}\)', rf'\b(?:drop|dropp\w*|replac\w*|remov\w*|supersed\w*|instead of)\b[^.|;]{{0,40}}?\b{t}\b',
+            rf'\b{t}\b[^.|;]{{0,20}}?\b(?:is|was|gets?|now)\s+(?:replaced|dropped|removed|superseded)\b')
+    for i, l in ids.items():
+        if i != tid and any(re.search(p, l.split('**', 2)[-1], re.I) for p in pats):
+            return i
+    return ''
+
+
+def _close_covered(c, tid: str, r: dict, ids: dict) -> bool:
+    """B1278: close `tid`'s card when a follow-up covers it, with a history note naming the follow-up."""
+    from agent_runner import outcome
+    by = covered_by(c, tid, ids)
+    if not by:
+        return False
+    try:
+        c.notes('outcome-history', f'{tid}.json').write_text(json.dumps(
+            {**r, 'why': f'{by} takes it over (its next try, or it replaces or drops it)', 'at': time.time()}),
+            encoding='utf-8')
+    except (OSError, AttributeError):
+        pass
+    outcome.close(outcome.item_id(tid), c)
+    _log(f'{tid} card closed: {by} covers it')
+    return True
+
+
+def drop_replaced_hand(c, items: dict, done: set) -> bool:
+    """B1278: a landed follow-up's by-hand checks replace those of the task it was filed from (its split `tid`+letter,
+    its next try, or a task that replaces it). True when the list changed."""
+    ids = _plan_lines(c)
+    gone = set()
+    for u in items:
+        if u not in done:
+            continue
+        for t in items:
+            if t != u and (re.fullmatch(re.escape(t) + r'[a-z]', u) or covered_by(c, t, {u: ids.get(u, '')}) == u):
+                gone.add(t)
+    for t in gone:
+        del items[t]
+    return bool(gone)
 
 
 def fold_checks(c, tid: str, r: dict) -> bool:

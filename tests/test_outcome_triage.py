@@ -179,5 +179,32 @@ def test_leftover_beside_hand_and_next():
             outcome_triage._plan_add = old
 
 
+def test_follow_up_covers():
+    """B1278: a card or by-hand check that a queued, blocked or landed follow-up covers closes; a mention does not."""
+    with tempfile.TemporaryDirectory() as t:
+        c = Conf(Path(t))
+        c.todo.write_text('# TODO\n- [ ] **B698** Next try at Fix the timer (B695): another way | files: a.py\n'
+                          '- [ ] **F900** Look at B700 again for context\n', encoding='utf-8')
+        c.done.write_text('# Done\n' + ''.join(f'- [x] **{i}** t\n' for i in ('B695', 'B711', 'B700', 'B768')) +
+                          "- [x] **B716** Use the system alert and drop B711's own expiry alert\n"
+                          '- [x] **B768a** Check the replacement on the phone\n', encoding='utf-8')
+        outcome_triage._plan_add, old = (lambda argv: ''), outcome_triage._plan_add
+        try:
+            for i in ('B695', 'B711', 'B700'):
+                c.notes('outcome', f'{i}.json').write_text(json.dumps(
+                    {'result': 'not possible', 'checks': [], 'asked': 't', 'settled': True, 'acted': True}))
+            outcome.keep_by_hand(c, 'B768', ['tap the timer on the iPhone and see it ring'], 't')
+            outcome.keep_by_hand(c, 'B768a', ['on the iPhone the timer rings when tapped'], 't')
+            ids = [r[1] for r in outcome.asks(c)]
+            check('outcome-B695' not in ids, f'a queued next try closes the card, got {ids}')
+            check('outcome-B711' not in ids, f'a landed task that drops it closes the card, got {ids}')
+            check('outcome-B700' in ids, f'a mere mention keeps the card, got {ids}')
+            h = json.loads(c.notes('outcome-history', 'B695.json').read_text())
+            check('B698' in h.get('why', ''), f'history names the follow-up, got {h}')
+            eq([r[0] for r in outcome.by_hand(c)], ['B768a'], "the landed follow-up's checks replace the first task's")
+        finally:
+            outcome_triage._plan_add = old
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_rule, test_reachable, test_backlog, test_settled_not_card_again, test_left_behind, test_by_device, test_stale_and_triage, test_leftover_beside_hand_and_next]))
+    sys.exit(report([test_rule, test_reachable, test_backlog, test_settled_not_card_again, test_left_behind, test_by_device, test_stale_and_triage, test_leftover_beside_hand_and_next, test_follow_up_covers]))
