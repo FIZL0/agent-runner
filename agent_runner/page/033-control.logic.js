@@ -35,6 +35,7 @@ function ctlHold(snap,held){
   for(const p of held)for(const k of Object.keys(p.want))if(k==='slots')out.slots=p.want.slots;else run[k]=p.want[k];
   run.state=run.stopping?'Stopping':run.paused?'Paused':run.forced?'Caps forced':'Running';
   run.mark=CTL_MARK[held[held.length-1].key]||'';run._held=true;
+  if(out.slots!==raw.slots&&/^slot/.test(held[held.length-1].key))run.mark=`${raw.slots} to ${out.slots} slots…`;  // B1301
   const heldCard=(raw.card||[]).map(k=>k==='pause'||k==='go_on'?(run.paused?'go_on':'pause'):k==='stop'||k==='stop_undo'?(run.stopping?'stop_undo':'stop'):k);
   const heldShown=(raw.shown||[]).map(k=>k==='force'||k==='caps_on'?(run.forced?'caps_on':'force'):k);
   return Object.assign(snap,{_raw:raw,run,slots:out.slots,card:heldCard,shown:heldShown});

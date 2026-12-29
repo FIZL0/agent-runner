@@ -85,6 +85,7 @@ function obDone(it,j){
     obChange(b=>obDrop(b,it.cid));for(const c of controlsOf('release'))Object.assign(c,{confirm:j.confirm,seen:j.seen});
     S.sure=it.ctl.split(':')[0];toast(j.confirm,true);snapNow();return}
   if(it.review){const a=j&&j.ok?{q:it.args.q,a:j.answer||j.out||''}:{err:plainOut(j,'No answer came: ask again')};S.reviewAns={...(S.reviewAns||{}),[it.review]:a};return}  // F444c: the answer shows under its change
+  if((!j||!j.ok)&&!oldRun(j)&&typeof obRun==='function'&&obRun(it))return;  // B1301: the Run card's failure line says it, under its buttons
   if(!j||!j.ok){toast(oldRun(j)?OLD_RUN:it.ctl?ctlSaid(it.say,j,false):`Not sent: ${it.say}`,true);S.obOpen=true;if(it.need||it.concept||it.shelved)snapNow();return}
   if(it.name==='response_chat')S.responseGone=[...(S.responseGone||[]),it.args.rid];  // F425b
   if(it.newchat&&!j.name&&S.waitNew)S.waitNew.sent={j,ask:it.ask};  // B154: takeSnap finds its name
@@ -124,7 +125,10 @@ function oldRunHTML(msg){const rc=controlOf('restart');
 const obBtns=x=>`${x.state==='failed'&&!obOld(x)?`<button class="btn pri" data-obretry="${esc(x.cid)}">Retry</button>`:''}${x.state==='failed'&&x.name==='chat_to'?`<button class="btn" data-obedit="${esc(x.cid)}">Edit</button>`:''}<button class="btn" data-obdrop="${esc(x.cid)}">Discard</button>`;
 const obState=x=>obOld(x)?OLD_WAIT:x.state==='failed'?`Not sent: ${obRefused(x)?OLD_RUN:x.err||'it did not work'}`:OB.offline?'waiting for the connection':x.heldAt?'waiting for the chat to start':'sending…';
 function obDraw(){
-  const all=S.ob.concat(S.hob||[]), c=obCounts(all), old=S.ob.filter(obOld).length;c.failed-=old;
+  /* B1301: a run control's press shows on the Run card (its button, the state line, a failure line), so the pill
+     leaves it out until it has waited 5 s */
+  const all=S.ob.concat(S.hob||[]), quiet=all.filter(x=>typeof obRun==='function'&&obRun(x)&&(x.state==='failed'||Date.now()-(x.at||0)<5000)), c=obCounts(all.filter(x=>!quiet.includes(x))), old=S.ob.filter(obOld).length;c.failed-=old;
+  clearTimeout(OB.quiet);if(quiet.some(x=>x.state==='sending'))OB.quiet=setTimeout(obDraw,5100);
   const lost=notDelivered();
   const parts=[...obPill(c,OB.offline),...(old?[`${old} waiting for a restart`]:[]),...(lost.length?[`${lost.length} not delivered · tap to see`]:[])], bar=$('obbar'), pop=$('obpop');
   bar.hidden=!parts.length;

@@ -1,0 +1,12 @@
+  FAIL every button keeps its box: pause sending
+         got [[33, 249, 63, 36], [102, 249, 63, 36], [172, 249, 76, 36], [254, 249, 68, 36], [328, 249, 102, 36], [33, 290, 84, 36]]
+--
+  FAIL no outbox card on the Run card: pause sending
+         got 1
+--
+  FAIL no sending pill for a run control: pause sending
+         {'name': 'pause sending', 'boxes': [[33, 249, 63, 36], [102, 249, 63, 36], [172, 249, 76, 36], [254, 249, 68, 36], [328, 249, 102, 36], [33, 290, 84, 36]], 'ob': 1, 'said': 'Paused: everything held · Pausing…Running', 'slots': '0 of 5 slots', 'fail': 0, 'pill': True, 'busy': 0}
+  FAIL every button keeps its box: paused
+         got [[33, 167, 63, 36], [102, 167, 63, 36], [172, 167, 76, 36], [254, 167, 68, 36], [328, 167, 102, 36], [33, 208, 84, 36]]
+--
+  FAIL every button keeps its box: go on sending
