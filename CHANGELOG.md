@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: finish no longer ends the session while that slot's done still runs in the background (B1309)
 - Fixed: the uncommitted-work question is no longer asked about work that landed (first part) (B1298)
 - Fixed: no 'left work uncommitted' question for a task in the merge queue or landed; saved work beyond it becomes a follow-up (B1298a)
 - Fixed: a stop asked of a paused run ends it now; it stayed on Stopping for ever, with tasks and gates shown running (B1290)
