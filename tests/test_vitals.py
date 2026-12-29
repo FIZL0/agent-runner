@@ -850,7 +850,22 @@ def test_stale_with_unreadable_wait():
     eq([p.name for p in V.tmpdir_leftovers(str(t / 'root'))], ['leftover', 'other'], 'claude-<uid> trees are not leftovers')
 
 
+def test_io_swap_alerts():
+    print('F864: sustained disk I/O stalls and a nearly full swap are alerts')
+    t = tmpdir()
+    write(t / 'pressure' / 'io', 'some avg10=1.00 avg60=70.00 avg300=5.00 total=1\nfull avg10=0.00 avg60=20.00 avg300=30.50 total=1\n')
+    write(t / 'meminfo', 'MemTotal: 1000 kB\nMemAvailable: 500 kB\nSwapTotal: 1000 kB\nSwapFree: 100 kB\n')
+    io, mem = V.linux_io_pressure(t), V.linux_mem(t)
+    eq(io, {'some60': 70.0, 'full300': 30.5}, 'PSI read')
+    eq(mem['swap_total'] - mem['swap_free'], 900 * 1024, 'swap read')
+    ids = [a['id'] for a in V.alerts({'host': 'h', 'io': io, 'mem': mem}, min_free_gb=0)]
+    check('h:io' in ids and 'h:swap' in ids, f'both alerts: {ids}')
+    calm = {'host': 'h', 'io': {'some60': 5.0, 'full300': 1.0}, 'mem': {**mem, 'swap_free': 900 * 1024}}
+    eq([a['id'] for a in V.alerts(calm, min_free_gb=0) if a['id'] in ('h:io', 'h:swap')], [], 'calm: none')
+    check(V.linux_io_pressure(t / 'none') is None, 'no PSI: nothing')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_stale_with_unreadable_wait, test_headroom, test_fallback_room, test_linux_collectors, test_other_collectors,
+    raise SystemExit(report([test_io_swap_alerts, test_stale_with_unreadable_wait, test_headroom, test_fallback_room, test_linux_collectors, test_other_collectors,
                              test_history, test_clean, test_open_sessions, test_auto_clean, test_alerts, test_push, test_push_login,
                              test_home_calls, test_tailscale, test_sessions]))

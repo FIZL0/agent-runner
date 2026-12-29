@@ -58,6 +58,9 @@ DISK_GB = 2.0            # disk one more agent's worktree and temp folder take
 ROOM_MAX = 6             # the most "room for N more" ever says
 HOT_C = 90.0             # a CPU or GPU this hot is an alert
 MEM_LOW = 0.10           # less memory free than this share of it is an alert
+IO_FULL_300 = 25.0       # F864: % of the last 5 minutes every task stalled on disk I/O (PSI full avg300): an alert
+IO_SOME_60 = 60.0        # F864: % of the last minute some task stalled on disk I/O (PSI some avg60): an alert
+SWAP_FULL = 0.85         # F864: more swap used than this share of it is an alert
 TMP_ALERT_SHARE = 0.05   # session temp folders past this share of the disk, after the auto-clean, are an alert
 ENDED_AFTER = 3600.0     # s with no write before a session temp folder no process names counts as ended
 ANY_SID = '*'            # among the waiting sessions: one that cannot be named waits, so none counts as ended
@@ -126,7 +129,25 @@ def linux_mem(proc: Path = Path('/proc')) -> dict | None:
             kb[k.strip()] = n * 1024
     if 'MemTotal' not in kb or 'MemAvailable' not in kb:
         return None
-    return {'total': int(kb['MemTotal']), 'avail': int(kb['MemAvailable'])}
+    out = {'total': int(kb['MemTotal']), 'avail': int(kb['MemAvailable'])}
+    if kb.get('SwapTotal'):  # F864
+        out['swap_total'], out['swap_free'] = int(kb['SwapTotal']), int(kb.get('SwapFree', 0))
+    return out
+
+
+def linux_io_pressure(proc: Path = Path('/proc')) -> dict | None:
+    """F864: /proc/pressure/io as {'some60', 'full300'} (% of time stalled), None when unreadable."""
+    text = _read(proc / 'pressure' / 'io')
+    if not text:
+        return None
+    out = {}
+    for line in text.splitlines():
+        kind, *fields = line.split()
+        vals = dict(f.split('=', 1) for f in fields if '=' in f)
+        want = {'some': 'avg60', 'full': 'avg300'}.get(kind)
+        if want and (n := _num(vals.get(want, ''))) is not None:
+            out[kind + want[3:]] = float(n)
+    return out or None
 
 
 def linux_load(proc: Path = Path('/proc')) -> float | None:
@@ -381,6 +402,8 @@ class Sampler:
                 cpu['load'] = l
             if mem := linux_mem(self.proc):
                 snap['mem'] = mem
+            if io := linux_io_pressure(self.proc):
+                snap['io'] = io
             sensors = hwmon_sensors(self.sysfs)
             if sensors:
                 snap['sensors'] = sensors
@@ -524,6 +547,16 @@ def alerts(snap: dict, min_free_gb: float = 10, foot: dict | None = None) -> lis
     if (m := snap.get('mem')) and m['total'] and m['avail'] / m['total'] < MEM_LOW:
         out.append({'id': f'{host}:memory', 'clean': False,
                     'what': f'{host}: memory nearly full, {m["avail"] / GB:.1f} GB free of {m["total"] / GB:.0f} GB'})
+    if m and m.get('swap_total') and 1 - m.get('swap_free', 0) / m['swap_total'] > SWAP_FULL:  # F864
+        used = m['swap_total'] - m.get('swap_free', 0)
+        out.append({'id': f'{host}:swap', 'clean': False,
+                    'what': f'{host}: swap nearly full, {size_words(used)} used of {size_words(m["swap_total"])}: '
+                            f'the desktop may freeze'})
+    io = snap.get('io') or {}
+    if io.get('full300', 0) > IO_FULL_300 or io.get('some60', 0) > IO_SOME_60:  # F864
+        said = (f'all tasks stalled on disk {io["full300"]:.0f}% of the last 5 minutes'
+                if io.get('full300', 0) > IO_FULL_300 else f'tasks stalled on disk {io["some60"]:.0f}% of the last minute')
+        out.append({'id': f'{host}:io', 'clean': False, 'what': f'{host}: disk I/O pressure, {said}'})
     tmp = (foot or {}).get('tmp')
     if tmp is not None and (d := snap.get('disk')) and d.get('total') and tmp > TMP_ALERT_SHARE * d['total']:
         said = (f'{host}: session temp folders use {size_words(tmp)} '
