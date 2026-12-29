@@ -359,7 +359,7 @@ def option_counts(row: dict) -> dict[str, int]:
         return {}
     try:
         from agent_runner import option_tasks
-        return option_tasks.counts(row['what'], item=str(row.get('id') or ''))  # B1022: by item id first
+        return option_tasks.counts(row.get('what_filed') or row['what'], item=str(row.get('id') or ''))  # B1022: by item id first
     except Exception:  # noqa: BLE001 - no notes readable: plain answers
         return {}
 
@@ -388,7 +388,7 @@ def answer(tid: str, text: str, button: bool = False, note: str = '', keys=None)
     however often it is pressed) and settles the item with that said, instead of leaving the work to a session; every
     other answer as `_answer_sends`."""
     row = U.need_row(tid) if button and U.TASK_ID.fullmatch(tid or '') and U.need_label(tid) == 'DECIDE' else None
-    q = (row or {}).get('what') or ''
+    q = (row or {}).get('what_filed') or (row or {}).get('what') or ''
     if not q or not option_counts(row).get(text):
         return _answer_sends(tid, text, button, note, keys)  # B1107: a pitch's shown change keys
     from agent_runner import option_tasks
@@ -681,3 +681,69 @@ def snapshot(*a, **kw) -> dict:  # noqa: F811
     out = _snapshot_unfiltered(*a, **kw)
     out['need_filtered'] = review_filtered_rows()
     return out
+
+
+# --- B1297b: items filed without options get Yes / No, repeated options fold, the shown question loses run's notes --
+
+_YESNO_HEAD = re.compile(r'^\s*(?:DECIDE:\s*)?(should|may|can|could|do|does|did|is|are|will|would|shall|'
+                         r'publish|merge|keep|delete|drop|ship|release|land|allow|use|add|remove)\b', re.I)
+_OPEN_HEAD = re.compile(r'^\s*(?:DECIDE:\s*)?(which|what|how|when|where|who|why)\b', re.I)
+_RUN_NOTES = re.compile(r'\s*(?:\(asked with run ask:[^)]*\)|I recommend (?:yes|no)\.?)', re.I)
+_DROP_WORDS = {'drop', 'drop it', 'drop the task', 'drop this', 'drop this task'}
+_REC = re.compile(r'\s*\(recommended\)\s*$', re.I)
+
+
+def shown_question(text: str) -> str:
+    """B1297b: the question as a card shows it, without 'I recommend yes.' and '(asked with run ask: ...)'."""
+    return ' '.join(_RUN_NOTES.sub('', text or '').split())
+
+
+def yes_no_question(text: str) -> bool:
+    """B1297b: a plain yes-or-no question (Should, May, Can, 'Publish X?'); never Which, What, How."""
+    q = shown_question(text)
+    return q.endswith('?') and bool(_YESNO_HEAD.match(q)) and not _OPEN_HEAD.match(q)
+
+
+def fold_answers(answers: list[dict]) -> list[dict]:
+    """B1297b: options that repeat one another or the card's own Drop become one; 4 at most, the recommended kept."""
+    seen, out = set(), []
+    for a in answers:
+        key = ' '.join(_REC.sub('', a['value']).lower().strip(' .!').split())
+        if key in _DROP_WORDS or key in seen:
+            continue
+        seen.add(key)
+        out.append(a)
+    if len(out) > 4:
+        rec = [a for a in out if a.get('rec')]
+        out = (rec + [a for a in out if not a.get('rec')])[:4]
+        out.sort(key=answers.index)
+    return out
+
+
+_need_answers_unfolded = need_answers
+
+
+def need_answers(row: dict) -> list[dict]:  # noqa: F811
+    out = _need_answers_unfolded(row)
+    if out:
+        for a in out:  # a plain-string '(recommended)' option: the highlight, the value as filed
+            if _REC.search(a['label']):
+                a['label'], a['rec'] = _REC.sub('', a['label']), True
+        return fold_answers(out)
+    if row.get('label') == 'DECIDE' and yes_no_question(row.get('what') or ''):
+        rec = re.search(r'\bI recommend yes\b', row.get('what') or '', re.I) is not None
+        return [{'label': 'Yes', 'value': 'Yes', 'rec': rec}, {'label': 'No', 'value': 'No', 'rec': False}]
+    return []
+
+
+_needs_rows_noisy = needs_rows
+
+
+def needs_rows(waiting, now: dt.datetime) -> tuple[list[dict], list[dict]]:  # noqa: F811
+    needs, concepts = _needs_rows_noisy(waiting, now)
+    for r in needs:
+        if r.get('label') == 'DECIDE' and r.get('what'):
+            r['answers'] = need_answers(r)  # read from the words as filed, then the shown question
+            if (shown := shown_question(r['what'])) != r['what']:
+                r['what_filed'], r['what'] = r['what'], shown
+    return needs, concepts

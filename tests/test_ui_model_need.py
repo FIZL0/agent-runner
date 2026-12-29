@@ -458,5 +458,28 @@ def test_ready_text_b1280() -> None:
         eq(U.task_text('nope!').get('ok'), False, 'an unknown id is still refused')
         eq(c.call_count, 1, 'and runs nothing for them')
 
+def test_filed_options_b1297b() -> None:
+    """B1297b: a yes-or-no DECIDE filed without options gets Yes / No; repeated options and Drop fold; 4 at most."""
+    from agent_runner import ui_model_need as N
+    b808 = ('Publish the new computer setup command, so free installs finish setup by themselves? I recommend yes. '
+            '(asked with run ask: your answer resumes its session)')
+    got = U.need_answers({'label': 'DECIDE', 'id': 'B808', 'what': b808})
+    eq([(a['value'], a.get('rec')) for a in got], [('Yes', True), ('No', False)], 'B808 gets Yes (recommended) / No')
+    eq(N.shown_question(b808), 'Publish the new computer setup command, so free installs finish setup by themselves?',
+       'the run notes leave the shown question')
+    got = U.need_answers({'label': 'DECIDE', 'id': 'B1', 'what': 'Should the run keep old branches?'})
+    eq([(a['value'], a.get('rec')) for a in got], [('Yes', False), ('No', False)], 'no recommendation of its own')
+    eq(U.need_answers({'label': 'DECIDE', 'id': 'B2', 'what': 'Which colour should the button be?'}), [],
+       'an open question keeps only its reply box')
+    opts = ['Start it again', 'Drop it', 'Look at the saved work first (recommended)', 'Pick up from it and finish',
+            'Throw the saved work away', 'Start it again']
+    got = U.need_answers({'label': 'DECIDE', 'id': 'B803a', 'what': 'What to do with B803a?', 'options': opts})
+    eq([a['label'] for a in got], ['Start it again', 'Look at the saved work first', 'Pick up from it and finish',
+                                   'Throw the saved work away'], 'B803a: Drop and the repeat fold, 4 left')
+    eq(got[1]['value'], 'Look at the saved work first (recommended)', 'the answer keeps the words it was filed with')
+    check(got[1].get('rec'), 'the recommended one is marked', got)
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_ready_text_b1280, test_review_tab_f733d, test_why_open_f751, in_tmp(test_edits_held_f697), in_tmp(test_chat_outcome_b989), in_tmp(test_chat_settles_item_bug5), in_tmp(test_option_tasks_f192d3), in_tmp(test_open_chat_f209c), in_tmp(test_concept_item_f197b1), in_tmp(test_frame_kept_b860), in_tmp(test_decide_options_f181c), in_tmp(test_decide_question_b223a), in_tmp(test_part_of_part_b199), in_tmp(test_whole_b793b), in_tmp(test_old_script_c37a), in_tmp(test_need_detail_f162), in_tmp(test_need_answers_c33)]))
+    raise SystemExit(report([test_filed_options_b1297b, test_ready_text_b1280, test_review_tab_f733d, test_why_open_f751, in_tmp(test_edits_held_f697), in_tmp(test_chat_outcome_b989), in_tmp(test_chat_settles_item_bug5), in_tmp(test_option_tasks_f192d3), in_tmp(test_open_chat_f209c), in_tmp(test_concept_item_f197b1), in_tmp(test_frame_kept_b860), in_tmp(test_decide_options_f181c), in_tmp(test_decide_question_b223a), in_tmp(test_part_of_part_b199), in_tmp(test_whole_b793b), in_tmp(test_old_script_c37a), in_tmp(test_need_detail_f162), in_tmp(test_need_answers_c33)]))
+
