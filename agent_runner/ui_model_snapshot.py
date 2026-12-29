@@ -260,8 +260,10 @@ def session_rows(st: dict, ls: list[str], titles: dict[str, str], now: float, li
             out.append(idle_row(name))
             continue
         since = (st.get('since') or {}).get(n)
+        held = bool(st.get('paused'))  # B1292: a paused run's slot says paused, its minutes stop at the pause
+        at = min(now, float(st['paused_since'])) if held and st.get('paused_since') else now
         out.append({'name': name, 'task': tid, 'title': titles.get(tid, ''),
-                    'minutes': int((now - since) // 60) if since else None,
+                    'minutes': int(max(0, at - since) // 60) if since else None, 'paused': held,
                     'state': 'merging' if tid in merging else 'running',
                     'gate': gate_phase(tid, n, gates), 'files': files.get(tid, []),
                     'link': links.get(name, '') if links is not None else slot_link(name),

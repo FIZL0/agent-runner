@@ -13,6 +13,9 @@ def merge_queue_rows(st: dict, titles: dict | None = None, now: float | None = N
     mq = (st or {}).get('merge_queue') or {}
     entries, titles = mq.get('entries') or [], titles or {}
     now = time.time() if now is None else now
+    held = bool((st or {}).get('paused'))  # B1292: the run is paused: its clock stops at the pause
+    if held and (st or {}).get('paused_since'):
+        now = min(now, float(st['paused_since']))
     rows = []
     for i, e in enumerate(entries):
         tid, state = str(e.get('id') or ''), str(e.get('state') or 'pending')
@@ -21,6 +24,8 @@ def merge_queue_rows(st: dict, titles: dict | None = None, now: float | None = N
             words = 'Gate paused for limits'  # B1173: stopped until the usage limits reset
         elif state == 'testing' and e.get('wait'):
             words = 'Waits for a free test run'  # F852: the cap on test runs at once holds it
+        elif state == 'testing' and held:
+            words = 'Gate paused' + (f' {mins} min' if mins is not None else '')
         elif state == 'testing':
             words = 'Gate running' + (f' {mins} min' if mins is not None else '')
         elif state == 'passed':

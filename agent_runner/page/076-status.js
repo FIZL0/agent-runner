@@ -13,7 +13,7 @@ function slotRow(s){
 function slotWord(s){
   const min=s.minutes!=null?` · ${s.minutes} min`:'';
   if(s.suspended)return s.suspended; /* B904: the agent met the usage limit; it resumes after the reset */
-  return s.gate==='waiting'?'Waiting to test':s.gate==='testing'?'Testing'+min:'Working'+min;
+  return s.gate==='waiting'?'Waiting to test':s.gate==='testing'?(s.paused?'Gate paused':'Testing')+min:(s.paused?'Paused':'Working')+min;  // B1292
 }
 /* an idle slot: why, and Remove a slot (the run takes the last one) */
 function idleBody(s){

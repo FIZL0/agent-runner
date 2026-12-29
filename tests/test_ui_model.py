@@ -345,5 +345,20 @@ def test_needs_order_b1068(tmp: Path) -> None:
         eq(ids[:3], ['R3', 'R2', 'R1'], 'an unstamped item takes its ask file time, not last')
 
 
+def test_paused_frozen_b1292(tmp: Path) -> None:
+    """B1292: while the run is paused (STATE paused, paused_since), a working slot and a running gate say paused
+    and their minutes stay at the pause. (B1267 only tested an entry's own limits pause, never the run's.)"""
+    fake_run(tmp)
+    from agent_runner.ui_model_mqueue import merge_queue_rows
+    st = {'paused': True, 'paused_since': NOW - 600, 'slots': 1, 'running': {'1': 'F1'}, 'since': {'1': NOW - 1200},
+          'merge_queue': {'gates': 1, 'entries': [{'id': 'B2', 'state': 'testing', 'since': NOW - 900}]}}
+    for later in (0, 3600):
+        r = merge_queue_rows(st, now=NOW + later)['rows'][0]
+        eq((r['words'], r['minutes']), ('Gate paused 5 min', 5), f'gate paused, frozen at the pause (+{later}s)')
+        S.C.notes('STATE').write_text(json.dumps(st), encoding='utf-8')
+        s1 = U.snapshot(up=True, now=NOW + later, links={})['sessions'][0]
+        eq((s1['minutes'], s1.get('paused')), (10, True), f'slot paused, minutes frozen (+{later}s)')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_plan_facts_f150), in_tmp(test_snapshot), in_tmp(test_idle_slots), in_tmp(test_version_f90), in_tmp(test_control_titles), in_tmp(test_queue_rows), in_tmp(test_pin_list_f133), in_tmp(test_status_f124), in_tmp(test_chat_rows_f128), in_tmp(test_needs_order_b1068)]))
+    raise SystemExit(report([in_tmp(test_plan_facts_f150), in_tmp(test_snapshot), in_tmp(test_idle_slots), in_tmp(test_version_f90), in_tmp(test_control_titles), in_tmp(test_queue_rows), in_tmp(test_pin_list_f133), in_tmp(test_status_f124), in_tmp(test_chat_rows_f128), in_tmp(test_needs_order_b1068), in_tmp(test_paused_frozen_b1292)]))
