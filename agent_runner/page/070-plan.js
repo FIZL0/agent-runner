@@ -88,11 +88,11 @@ function conceptPickHTML(n,i,more=''){
   const menu=other.length||page?`<button class="icon" data-optmenu="${id}" aria-expanded="${menuOn}" aria-label="More" title="More">${I.dots}</button>`:'';
   const fold=menuOn?`<div class="btns tight" data-k="optmenu:${id}">${actBtns(other,n.id,n.labels)}${page?`<a class="btn" href="${esc(page)}" target="_blank" rel="noopener">Open ${I.ext}</a>`:''}</div>`:'';
   return `<div class="optrows" role="group" aria-label="Its options">${shown.map(row).join('')}${left>0?`<button class="optrow optmore" data-optmore="${id}">Show ${left} more</button>`:''}</div>
-    <div class="btns optgo"><button class="btn pri${ctlBusy(s.key,n.id)?' busy':''}" data-ctl="${esc(s.key||'')}" data-tid="${id}">Go with ${s.lt||optLabelAt('',sel)}</button>${more}<span class="grow"></span>${icons}${menu}</div>${fold}${actSure(n.acts,n.id)}`;
+    <div class="btns optgo"><button class="btn pri${ctlBusy(s.key,n.id)?' busy':''}" data-ctl="${esc(s.key||'')}" data-tid="${id}">Go with ${s.lt||optLabelAt('',sel)}</button>${more}<span class="grow"></span>${icons}${menu}</div>${actSure(n.acts,n.id)}`;
 }
 /* F411: an item's page: its link, or the run page's own copy of a pick sheet with no claude.ai page */
 const needPage=n=>n.url||(n.page?tq(n.page):'');
-const needCard=(n,i)=>typeof needExpanded==='function'&&needExpanded(n)?needExpandHTML(n):(c=>card(c+needTap(n,S.snap.kinds)+conceptQuestionHTML(n,needBtns(n,i)),c?'need hascorner':'need',`data-k="need:${esc(n.id)}"`))(needCornerHTML(n));  // F840b: Later and Runner decides in its corner
+const needCard=(n,i)=>(c=>card(c+needTap(n,S.snap.kinds)+conceptQuestionHTML(n,needBtns(n,i)),c?'need hascorner':'need',`data-k="need:${esc(n.id)}"`))(needCornerHTML(n));  // F840b: Later and Runner decides in its corner
 /* F162: the popup of one Needs you item: everything about it, its answers always on screen at the foot */
 const needOf=id=>((S.snap&&S.snap.needs)||[]).find(n=>n.id===id);
 const shotUrl=s=>tq('shot/'+s.src.split('/').map(encodeURIComponent).join('/'));
@@ -192,9 +192,8 @@ function needSheet(){
   const body=big?`<button class="shotbig" data-shotclose aria-label="Back to the details"><img src="${esc(shotUrl(big))}" alt="${esc(big.caption||'Picture')}"></button>${big.caption?`<p class="small">${esc(big.caption)}</p>`:''}`
     :`${needBody(n,shotUrl,giveHTML(n,{secure,...said,done:giveDone(n,said,secure)})+sudoHTML(n,{secure,...(S.sudo&&S.sudo.id===n.id?S.sudo:{})}),S.askFold.text,I.chev)}${n.frame&&typeof conceptQuestionHTML==='function'?conceptQuestionHTML(n,''):''}${askTask(n.id)?askWhyFold(n.id)+(needText(n)?'':askFold('task','Full task',(S.askText||{})[n.id])):''}`;
   const foot=needInputs(n).length?`<div class="askfoot end" data-k="askfoot">${needBtns(n,i)}</div>`:n.label==='TOOL'||n.label==='PR'?'':`<div class="askfoot" data-k="askfoot"><input class="fld" data-f="${esc(f)}" aria-label="${rep?'Your reply':'A note with your answer'}" placeholder="${rep?'Your reply':'Add a note (optional)'}" autocomplete="off">${needBtns(n,i,rep?`<button class="btn ${answerOpts(n).length?'':'pri'}" data-reply="${esc(n.id)}">Reply</button>`:'')}</div>`;
-  const fold=typeof needInline==='function'&&needInline()?' data-needfold':'';  // B1051: an open card's top folds it, as a decision card's does
-  return `<div class="asktop"${fold}><div class="grow"><h2>${needHead(n)}</h2>${needTitle(n)?`<div class="small">${esc(needTitle(n))}</div>`:''}</div>${big?'<button class="btn" data-shotclose>Back</button>':needCornerHTML(n)+'<button class="btn" data-closesheet>Close</button>'}</div>
-    <div class="small"${fold}>${askChip(n,S.snap.kinds)?askChip(n,S.snap.kinds)+' ':''}<span class="asklab">${esc(needLab(n))}</span>${n.age?` · ${esc(n.age)}`:''}${askChip(n)?'':` · ${esc(n.id)}`}</div><div class="askbody">${body}</div>${foot}`;
+  return `<div class="asktop"><div class="grow"><h2>${needHead(n)}</h2>${needTitle(n)?`<div class="small">${esc(needTitle(n))}</div>`:''}</div>${big?'<button class="btn" data-shotclose>Back</button>':needCornerHTML(n)+'<button class="btn" data-closesheet>Close</button>'}</div>
+    <div class="small">${askChip(n,S.snap.kinds)?askChip(n,S.snap.kinds)+' ':''}<span class="asklab">${esc(needLab(n))}</span>${n.age?` · ${esc(n.age)}`:''}${askChip(n)?'':` · ${esc(n.id)}`}</div><div class="askbody">${body}</div>${foot}`;
 }
 /* F175a: Done on an item with inputs, under its fields. A field may be gone meanwhile (the item changed): its words show here */
 function giveDone(n,said,secure){

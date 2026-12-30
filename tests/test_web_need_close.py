@@ -1,5 +1,5 @@
-"""B1065: a Needs you card opened in place closes once and for good by Esc, by its Close button and by a click outside
-it, also after an Esc, and stays closed.
+"""B1065, F870a: a Needs you card opens the same need sheet in the Needs you view as on Home, at 390px and 1000px+, and
+the sheet closes once and for good by Esc, by its Close button and by a click on its scrim, and stays closed.
 
     python3 tests/test_web_need_close.py   (the real page in headless Chromium; skipped without it)
 """
@@ -24,7 +24,7 @@ def snapshot() -> dict:
     needs = [{'id': 'F1', 'title': LONG.strip(), 'kind': 'F', 'ask': 'Pick a colour for thing 1', 'what': 'Pick a colour for thing 1',
               'options': [{'name': 'Red'}, {'name': 'Blue'}]}]
     return {'up': True, 'project': 'p', 'boot': 'b', 'at': 1, 'status': [], 'needs': needs, 'concepts': [], 'log': [], 'release_acts': [], 'releases': [],
-            'sessions': [], 'controls': U.controls(), 'queue': [], 'shelved': []}
+            'sessions': [], 'controls': [], 'queue': [], 'shelved': []}
 
 
 STUB = """<script>
@@ -36,15 +36,20 @@ window.EventSource = class { addEventListener() {} close() {} };
 DRIVER = r"""<script>
 (async () => {
   const out = {}, wait = ms => new Promise(r => setTimeout(r, ms || 30));
-  const exp = () => document.querySelector('#body .card.needexp');
+  const exp = () => { const s = document.querySelector('#sheet'); return s && !s.hidden && s.classList.contains('open') && s.querySelector('[data-closesheet]') ? s : null };
   try {
     takeSnap(JSON.parse(JSON.stringify(FAKE)));
     S.view = 'needs'; render(true); await wait(200);
     const tap = el => { el.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true})); el.dispatchEvent(new MouseEvent('mousedown', {bubbles: true})); if (el.focus) el.focus(); el.dispatchEvent(new PointerEvent('pointerup', {bubbles: true})); el.dispatchEvent(new MouseEvent('mouseup', {bubbles: true})); el.click() };
     const open = async () => { tap(document.querySelector('#body [data-needopen="F1"]')); await wait(400); return !!exp() };
     const esc = async () => { const t = document.activeElement || document.body; t.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true})); await wait(300) };
-    const outside = () => { const o = [...document.querySelectorAll('#body > *, #body .sec, #body h2, #body h3')].find(x => !x.closest('.needexp') && !x.contains(exp())); return o || document.querySelector('header,.top,#app') };
-    out.opened = await open();
+    const outside = () => document.querySelector('#sheetscrim');
+    const drawn = () => { const s = exp(); return s ? s.innerHTML.replace(/\s+/g, ' ') : '' };
+    S.view = 'home'; render(true); await wait(200);
+    out.homeOpened = await open(); out.home = drawn(); await esc();
+    out.inlineGone = !document.querySelector('.needexp,.app.needinline');
+    S.view = 'needs'; render(true); await wait(200);
+    out.opened = await open(); out.same = !!out.home && drawn() === out.home; out.noInline = !document.querySelector('#body .needexp,.app.needinline');
     await esc(); out.escCloses = !exp();
     await wait(600); out.escStays = !exp();
     out.reopened = await open();
@@ -74,7 +79,7 @@ def test_need_close(tmp: Path) -> None:
     html = html.replace('</body>', DRIVER + '</body>', 1)
     f = tmp / 'needclose.html'
     f.write_text(html, encoding='utf-8')
-    for width, height in ((390, 844), (1280, 900)):
+    for width, height in ((390, 844), (1000, 900), (1280, 900)):
         cmd = [chrome, '--headless', '--no-sandbox', '--disable-gpu', f'--window-size={width},{height}', f'--user-data-dir={tmp / f"chrome{width}"}']
         r = subprocess.run([*cmd, '--virtual-time-budget=8000', '--dump-dom', f.as_uri()], capture_output=True, text=True, encoding='utf-8', timeout=120)
         m = re.search(r'<pre id="out">(.*?)</pre>', r.stdout, re.S)
@@ -82,10 +87,10 @@ def test_need_close(tmp: Path) -> None:
         if not m:
             continue
         o = json.loads(m.group(1).replace('&quot;', '"').replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&'))
-        print(f'  {width}px: {o}')
+        print(f'  {width}px: ' + str({k: v for k, v in o.items() if k != 'home'}))
         check('error' not in o, f'to its end ({width}px)', o.get('error'))
-        for k in ('opened', 'reopened', 'reopened2'):
-            check(o.get(k), f'a tap opens the card in place: {k} ({width}px)', o)
+        for k in ('homeOpened', 'opened', 'reopened', 'reopened2', 'same', 'noInline', 'inlineGone'):
+            check(o.get(k), f'a tap opens the same popup as Home: {k} ({width}px)', o)
         for k in ('escCloses', 'escStays', 'xCloses', 'xStays', 'outsideCloses', 'outsideStays', 'escAfter'):
             check(o.get(k), f'the card closes and stays closed: {k} ({width}px)', o)
 

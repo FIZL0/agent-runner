@@ -81,10 +81,10 @@ function render(force){
   const ta=document.querySelector('[data-in]'), focused=ta&&document.activeElement===ta, sel=ta?[ta.selectionStart,ta.selectionEnd]:null;
   const main=document.querySelector('.main');  // F115: a chat looks like the terminal
   main.classList.toggle('term',chatOn);main.style.colorScheme=chatOn&&TERM.mode?TERM.mode:'';main.classList.toggle('see',chatShown());pageColor(chatOn);
-  if(typeof needSplit==='function')needSplit();
+  if(typeof talkSplit==='function'&&typeof chats==='function')talkSplit();  // F695
   if(moved){body._h=null;dockEl._h=null}
   const spot=moved||body._h===h?null:glideSpot(body);
-  const drew=!n&&S.view==='settings'?settingsDraw(body,h):!n&&S.view==='plan'?planDraw(body,h):!n&&S.view==='history'?histDraw(body,h):!n&&S.view==='needs'&&S.sheet==='need'&&typeof needBodyHTML==='function'?needBodyHTML(body,h):setHTML(body,h);
+  const drew=!n&&S.view==='settings'?settingsDraw(body,h):!n&&S.view==='plan'?planDraw(body,h):!n&&S.view==='history'?histDraw(body,h):setHTML(body,h);
   let drewDock=false;
   if(!n&&S.view==='talk'){  // F124: the mic and the box cross-fade: both stay in the dock
     drewDock=setHTML(dockEl,'<div class="talkdock"><div class="talkmic" id="talkmic"></div><div class="talkbox" id="talkbox"></div></div>');
@@ -177,25 +177,10 @@ function termLimit(){
   if(on!==LIM.on){LIM.on=on;render(true)}
 }
 setInterval(termLimit,1000);
-/* F702 (concept K48 B, in place of F692's list and detail): in the Needs you view a tapped card opens in place, on every
-   screen: the card itself shows the item's details (needSheet's markup), a concept's page framed with its pick buttons,
-   and Close folds it back. The need sheet stays closed there (hidden by CSS, .needinline); Home keeps the sheet */
-const needInline=()=>!S.thread&&S.view==='needs';
-const needExpanded=n=>needInline()&&S.sheet==='need'&&S.sheetArg===n.id;
-function needExpandHTML(n){return card(needSheet(),'need needexp',`data-k="need:${esc(n.id)}"`)}
-let needWas='';
-function needSplit(){
-  const app=$('app'), on=needInline(), open=on&&S.sheet==='need'?S.sheetArg:'';
-  app.classList.toggle('needinline',on);app.classList.toggle('needopen',!!open);
-  if(typeof talkSplit==='function'&&typeof chats==='function')talkSplit();  // F695
-  if(open&&open!==needWas)queueMicrotask(()=>{const c=[...document.querySelectorAll('#body .card.needexp')].find(x=>x.dataset.k==='need:'+open);if(c&&c.scrollIntoView)c.scrollIntoView({block:'nearest'})});  // the opened card comes into view
-  needWas=open;
-}
-/* F702: a card opened in place with a field in use is patched around that field (B222a's fieldHTML), as the sheet was */
-function needBodyHTML(el,h){const a=document.activeElement, f=a&&a!==el&&el.contains(a)&&a.dataset&&a.dataset.f;return f?fieldHTML(el,h,f):setHTML(el,h)}
+/* F870a: the Needs you view opens a tapped card in the same need sheet as Home (F702's opening in place is gone) */
 /* F695: a chat on a wide screen is list and detail too: the chats' list in a column of its own on the left of the main
    column, the open chat on the right. The main column itself gets narrower, so the session frame (feedPlace, feedRoom)
-   follows it with no change of its own. A phone keeps one column: the width is CSS's (@container), as in needSplit */
+   follows it with no change of its own. A phone keeps one column: the width is CSS's (@container) */
 function talkSplitHTML(){
   const rows=chats().map(s=>`<button class="thread ${S.thread===s.name?'on':''}" data-thread="${esc(s.name)}"><span class="t"><span class="tt">${esc(chatTitle(s))}</span></span></button>`).join('');
   return `<div class="shead">Chats</div>${rows||'<div class="none">No chats yet</div>'}`;
@@ -213,9 +198,3 @@ S.lab=false;
 async function loadLab(){try{const j=await (await fetch(tq('lab/here'))).json();S.lab=!!(j&&j.lab);if(S.lab&&S.view==='tools')render()}catch(e){}}
 if(!HOME_PAGE)loadLab();
 const labHTML=()=>S.lab?card(`<div class="row setline"><span class="grow"><b>Lab</b><div class="small">Try changes to this page live and ask for them in a chat.</div></span><a class="btn" href="${esc(tq('lab'))}" target="_blank" rel="noopener">Open</a></div>`,'','data-k="lab"'):'';
-/* B1065: a Needs you card opened in place closes at a click outside it (in the main column), as the sheet did at its
-   scrim; a tap on another card opens that one instead (needOpen) */
-if(typeof document!=='undefined')document.addEventListener('click',e=>{
-  const t=e.target;if(!(S.sheet==='need'&&needInline()&&t&&t.closest)||!t.closest('#body')||t.closest('.card.needexp,[data-needopen],#sheet'))return;
-  closeSheet();
-});
