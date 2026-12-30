@@ -34,7 +34,7 @@ def tasks_left(ls: list[str]) -> tuple[int, int]:
     return len(rows), sum(box == '~' for box, _, _ in rows)
 
 
-GROUP_WORDS = (('start', 'can start now'), ('running', 'running now'),
+GROUP_WORDS = (('start', 'can start now'), ('running', 'running now'), ('taken', 'taken by hand'),
                ('tried', 'tried this run, wait for their line to change'), ('wait', 'wait on another task'),
                ('check', 'wait on a check'), ('needs', 'need you'), ('held', 'held for another reason'))
 
@@ -61,17 +61,20 @@ def kept_group(kind: str, detail: str) -> str:
     return f'on:{m[0]}' if m else f'kept:{kind}'
 
 
-def task_groups(ls: list[str], running=(), why: dict | None = None, tried=()) -> dict[str, int]:
+def task_groups(ls: list[str], running=(), why: dict | None = None, tried=(), taken=()) -> dict[str, int]:
     """F440: how the tasks left divide, each task counted once: `start` (open, nothing it waits on still open),
     `running` (a slot or a taken session has it: ids in `running`), `wait` (an `after:` or `(after …)` task
     still open), `check` (blocked on an --until check), `needs` (blocked on a person, as Needs you has it) and
     `held` (blocked for any other reason). B968: `tried` (open, but the up run already tried it: ids in `tried`;
-    it waits for its line to change). Zero groups are left out."""
+    it waits for its line to change). B1328c: `taken` (a person's session took it by hand: ids in `taken`, not
+    in `running`). Zero groups are left out."""
     open_ = P.open_ids(ls)
     out: dict[str, int] = {}
     for box, tid, i in _counted(ls):
         if tid in running:
             g = 'running'
+        elif tid in taken:
+            g = 'taken'
         elif box == '~' and P._on_person(ls, i):
             g = 'needs'
         elif box == '~' and P.until_of(ls, i):
@@ -100,17 +103,41 @@ def groups_text(groups: dict[str, int]) -> str:
     return f'{left} task{"" if left == 1 else "s"} left' + (': ' + ', '.join(parts) if parts else '')
 
 
-def _running_ids() -> set[str]:
-    """The ids a slot runs (STATE) or a person's session has taken."""
+def _taken_ids() -> set[str]:
+    """B1328c: the ids a person's session has taken by hand."""
     from agent_runner.sched import taken  # here, not at the top: as merge and land do
+    try:
+        return set(taken())
+    except (OSError, SystemExit):
+        return set()
+
+
+def taken_lines(titles: dict[str, str], width: int = 60) -> list[str]:
+    """B1328c: '  taken by hand: B721  title  since 09:05' for each task a person's session took, so status
+    names what holds a task when no slot runs it."""
+    from agent_runner.sched import taken  # here, not at the top: as merge and land do
+    try:
+        got = taken()
+    except (OSError, SystemExit):
+        return []
+    out = []
+    for tid, wt in sorted(got.items()):
+        title = titles.get(tid, '')
+        title = title if len(title) <= width else title[:width - 1].rstrip() + '…'
+        try:
+            since = 'since ' + dt.datetime.fromtimestamp(wt.stat().st_mtime).strftime('%H:%M')
+        except OSError:
+            since = ''
+        out.append('  ' + '  '.join(x for x in (f'taken by hand: {tid}', title, since) if x))
+    return out
+
+
+def _running_ids() -> set[str]:
+    """The ids a slot runs (STATE); B1328c: tasks taken by hand are `_taken_ids`, not these."""
     ids: set[str] = set()
     try:
         ids |= {str(v) for v in (json.loads(C.notes('STATE').read_text(encoding='utf-8')).get('running') or {}).values() if v}
     except (OSError, ValueError, AttributeError):
-        pass
-    try:
-        ids |= set(taken())
-    except (OSError, SystemExit):
         pass
     return ids
 
@@ -151,7 +178,8 @@ def progress_line(window: str = '24h', now: dt.datetime | None = None, dry: bool
     span = f'in the last {w}' if re.fullmatch(r'\d+(?:\.\d+)?\s*[a-zA-Z]+', w) else \
         'today' if w.lower() == 'today' else f'since {w}'
     return f'merged {merges_since(start)} {span} · ' + groups_text(task_groups(P.lines(C.todo), _running_ids(),
-                                                                                 _dry_why(dry), _tried_ids()))
+                                                                                 _dry_why(dry), _tried_ids(),
+                                                                                 _taken_ids() - _running_ids()))
 
 
 def _tried_ids() -> set[str]:
@@ -1001,6 +1029,7 @@ def status_text(up: bool, st: dict, log_lines: list[str], titles: dict[str, str]
                                                  mins, spend_shown(st, n), slot_login(n)) if x))
     if up and not st.get('running'):
         out.append('  no task running')
+    out += taken_lines(titles, width)  # B1328c
     if up:
         out += tool_lines(st)  # F168
     out += until_lines()
