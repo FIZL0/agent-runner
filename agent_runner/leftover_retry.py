@@ -151,6 +151,26 @@ def beyond(tid: str, branch: str) -> list[str]:
     return out
 
 
+def later_landings(tid: str, refs: list[str], branch: str) -> list[tuple[str, str]]:
+    """B1311: the (task, short commit) of other tasks that landed on `branch` after each saved ref's merge base,
+    touching a file that ref changed: their work may cover what the ref holds."""
+    out: list[tuple[str, str]] = []
+    for ref in refs:
+        base = git('merge-base', branch, ref).stdout.strip()
+        if not base:
+            continue
+        files = [f for f in git('diff', '--name-only', '--no-renames', '-z', base, ref).stdout.split('\0') if f]
+        if not files:
+            continue
+        log_ = git('log', '--no-merges', '--format=%h %s', f'{base}..{branch}', '--', *files).stdout
+        for ln in log_.splitlines():
+            sha, _, subj = ln.partition(' ')
+            m = re.match(r'([A-Z]+\d+[a-z]?)\b', subj)
+            if m and m.group(1) != tid and m.group(1) not in (t for t, _ in out):
+                out.append((m.group(1), sha))
+    return out
+
+
 def _settle(tid: str, r: dict, branch: str, tick_it: bool) -> bool:
     """B1298a: `tid`'s work landed on `branch`: tick it if still open (an ask of ours is settled with it), and file
     the saved work not on `branch` as a follow-up naming its branch, so it is never lost and never a question."""
@@ -177,9 +197,17 @@ def _settle(tid: str, r: dict, branch: str, tick_it: bool) -> bool:
         new = ''
         if refs:
             kind = tid[:1].upper() if tid[:1].isalpha() else 'B'
-            new = P.add(kind, f'Bring in the rest of {tid}: its sessions saved work that is not on {branch}, on '
-                        f'{", ".join(refs)} (`git diff {branch} {refs[0]}`); check it and land what is still wanted',
-                        todo=todo, done=S.ROOT / drel, pri='normal')
+            try:
+                others = later_landings(tid, refs, branch)
+            except Exception:  # noqa: BLE001
+                others = []
+            text = (f'Bring in the rest of {tid}: its sessions saved work that is not on {branch}, on '
+                    f'{", ".join(refs)} (`git diff {branch} {refs[0]}`); check it and land what is still wanted')
+            if others:  # B1311: another task may have done that work its own way: compare first
+                text += (f'. Other tasks landed on the same files after it was saved: '
+                         f'{", ".join(f"{t} ({c})" for t, c in others)}; compare with them first, and when they '
+                         f'cover it, end as done with no change (do not redo or half-revert their work)')
+            new = P.add(kind, text, todo=todo, done=S.ROOT / drel, pri='low' if others else 'normal')
         if ticked or new:
             what = ' and '.join(x for x in (f'tick {tid}, its work landed' if ticked else '',
                                             f'file {new} for its saved work' if new else '') if x)
