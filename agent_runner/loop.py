@@ -321,7 +321,7 @@ def end_sessions(procs: dict, running: dict) -> None:
     running.clear()
 
 
-from agent_runner.loop_requests import (DISCARDED, halt_requests, halt_answer, discard_task, halts, tell_requests, tell_answer, tells, restyle_requests, restyle_mark, type_into, park_for_restyle, restyle_landed, restyles)  # noqa: F401
+from agent_runner.loop_requests import (DISCARDED, halt_requests, halt_answer, discard_task, halts, tell_requests, tell_answer, tells, restyle_requests, restyle_mark, type_into, park_for_restyle, restyle_landed, restyles, unmerged_halt)  # noqa: F401
 
 
 def power_now() -> None:
@@ -498,8 +498,7 @@ def _finish(tid: str, n: int, sid: str, branch: str) -> bool:
     if (unsettled := agent_hold.once_right(tid, lambda: stack.settle(tid, branch, halted), halted)) is False and not halted():
         return False  # F198, B764c
     if halted():  # B19: dropped or changed before its merge: never lands
-        did = discard_task(tid, None)
-        DISCARDED[tid] = 'its finished branch never merged' + (f' ({", ".join(did)})' if did else '')
+        DISCARDED[tid] = unmerged_halt(tid, branch)  # B1306: a changed one keeps its commits on wip/<ID>
         return True
     landed_for = ''
     if rs := restyle_mark(tid):  # F19: a restyle held it while it ran
@@ -944,7 +943,11 @@ def run(argv: list[str], prog: str) -> int:
             RUN_LOCK.pop().close()
 
 
-class Run:
+from agent_runner.loop_fill import FillMixin  # noqa: E402  (C116)
+from agent_runner.loop_reap import ReapMixin  # noqa: E402  (C116)
+
+
+class Run(FillMixin, ReapMixin):
     """The parallel run once it is set up (C9): its state, and one method per step of its loop. `go` opens it
     (adopts what an earlier run left) and ticks every 10 s until it stops; `tick` returns the exit code then."""
 
@@ -1152,77 +1155,6 @@ class Run:
         if n not in self.procs and dt.datetime.now() >= self.free_at[n]:
             self.fill(n)
 
-    def reap(self, n: int) -> bool:
-        """The slot's session ended: queue its resume if it was cut off (True: nothing more this tick), else
-        save what it left and merge its task."""
-        procs, r, branch = self.procs, self.r, self.branch
-        if n in procs and not plat.alive(procs[n][0]):
-            brief_arrives.check(procs, self.running)  # B775: it may have ended since `top` looked
-            (pid, sid, since), task = procs.pop(n), self.running.pop(n)
-            if over := context_over(sid, r.get('context_warn')):  # F25: soft only, the exit line says it
-                log(f'slot {n}: {task[0]} exited ({stats(sid)}); {task[0]} {over[0]}', kind=EV_CONTEXT,
-                    tid=task[0], **over[1])
-            else:
-                log(f'slot {n}: {task[0]} exited ({stats(sid)})')
-            end_orphans()
-            if backend().report_exit and (said := last_words(sid)):
-                log(f'slot {n}: {task[0]} {r["backend"]}: {said[:500]}')
-            from agent_runner import containers
-            containers.stop_run(n)  # B1248a: the slot's containers end with it
-            exit_hook.start(n)  # B801: the slot is held until it has ended
-            end = take_end(n, C)  # F102: the agent's `run finish` or `run ask`
-            if end.get('how') == 'finish':
-                log(f'slot {n}: {task[0]} finished: {end.get("text", "")[:300]}', EV_FINISHED, task[0],
-                    summary=end.get('text', ''))
-            waits = shared_tools.park_end(n, task[0], sid, end)  # F168: not tried: it goes on by itself
-            if waits or end.get('how') == 'ask' and end.get('tid') == task[0] and \
-                    park_asked(n, task[0], sid, end.get('text', ''), branch):
-                self.tried |= set() if waits else {task[0]}
-                self.free_at[n] = dt.datetime.now() + dt.timedelta(seconds=self.pause)
-                return False
-            if n <= self.slots and not ((m := finished_mark(n)) and m.exists()) and \
-                    (fb := FB.fallback_due(task[0], sid)):  # F106g: it hit a cap; the chain names where it goes on
-                FB.queue_fallback(task[0], n, sid, fb[1], fb[0])
-                log(f'slot {n}: {task[0]} stopped because {fb[1]}; it goes on in this slot with {fb[0]}, '
-                    f'the next in [models] fallback')
-                return True
-            from agent_runner import model_check  # B1201: a model it cannot use: on the default, not Needs you
-            if n <= self.slots and (mr := model_check.retry_due(task[0], sid, FB.session_model(sid), C)):
-                FB.queue_fallback(task[0], n, sid, mr[1], mr[0])
-                log(f'slot {n}: {task[0]} stopped because {mr[1]}; it goes on in this slot with {mr[0]}')
-                return True
-            from agent_runner import slot_oom
-            if (oom := slot_oom.ended(n, task[0])) and n <= self.slots:  # F810: killed for memory
-                log(f'slot {n}: {task[0]} {oom[1]}', tid=task[0])
-                if oom[0] == 'resume':
-                    queue_resume(task[0], n, sid, oom[1])
-                    log(f'slot {n}: {task[0]} resumes in this slot')
-                    return True
-                if slot_oom.block(task[0], oom[1], branch):
-                    log(f'slot {n}: {task[0]} blocked: {oom[1]} {slot_oom.OOM_MAX} times')
-                else:  # the plan is busy now: it resumes, and its next kill tries the block again
-                    queue_resume(task[0], n, sid, oom[1])
-                    return True
-            if (why := cut_off(sid) or cap_hold.suspended_why(task[0])) and n <= self.slots:
-                if resumes(n, sid) < RESUMES_MAX:
-                    # its worktree stays as the session left it, on task/<ID>: the resume goes on there
-                    queue_resume(task[0], n, sid, why)
-                    log(f'slot {n}: {task[0]} was cut off ({why}); it resumes in this slot once the API answers')
-                    return True
-                log(f'slot {n}: {task[0]} was cut off again ({why}) after {RESUMES_MAX} resumes; '
-                    f'taken as ended')
-            drop_session_tmp(sid)  # ended for good: a resume (above) keeps its scratchpad
-            if saved := save_leftovers(d := SLOTS_DIR / f's{n}', task[0], branch):
-                clean(d)  # saved: the next start finds the slot clean
-            from agent_runner import leftover_retry
-            if not not_attempt(task[0], branch) and not size_retry(task[0], branch) and \
-                    not leftover_retry.again(task[0], saved):  # F780
-                self.tried.add(task[0])  # one attempt per run: ticked, blocked or failed, a human looks next
-            git('checkout', '-q', '--detach', cwd=SLOTS_DIR / f's{n}')
-            self.merge_in(task[0], n, sid)
-            self.free_at[n] = dt.datetime.now() + dt.timedelta(seconds=self.pause)
-        return False
-
     def watch_stall(self, n: int) -> None:
         """Say once that the slot's session looks stalled; end it if its `done` already succeeded."""
         procs, running = self.procs, self.running
@@ -1298,98 +1230,6 @@ class Run:
             self.running[n] = next((t for t in tasks(self.branch) if t[0] == tid), (tid, '', set(), set()))
             self.tried.add(tid)
             self.idle_said = False
-
-    def say_cap(self, w: str, own: str = '') -> None:
-        """The usage-cap alarm, once each time a cap is reached. `own`: the tasks it holds alone (B791)."""
-        if not self.cap_said:
-            alarm(*claude_use.cap_alarm(w, own, cap_stop_detail()))
-            self.cap_said = True
-
-    def fill(self, n: int) -> None:
-        """Start the next task in the free slot, unless one of the holds below stops it."""
-        procs, running, slots, r = self.procs, self.running, self.slots, self.r
-        from agent_runner import machine_budget as MB  # F859: the machine's io and memory pressure, over all runs
-        live = len(procs) + sum(t.is_alive() for t in self.merging)
-        MB.note(str(C.root), live)  # before any hold below, so other runs see this run's count fresh
-        if stopping():  # said once, with how many are left, by stop_note at the top of the tick
-            return
-        if PAUSED[0] or agent_held():  # B764c: never another agent instead
-            return
-        self.tried.difference_update(retry_held())  # F106e: held back for a login, not blocked yet: again
-        own = claude_use.own_waiting(self)  # B791: these alone are held
-        w, held = capped(FORCED[0], bool(own)), frozenset()
-        skip = set()  # F468: while the caps hold, every task but those `force ID` lets through
-        if w is None:
-            self.cap_said = self.cap_fell = False
-        elif C.fallback or own or FB.multi():  # F503: another login takes them
-            held = FB.USAGE_HELD  # F142: new tasks start down the chain instead
-        elif cap_hold.FORCE_IDS:
-            skip = cap_hold.only_forced(open_tasks(self.branch), cap_hold.FORCE_IDS)
-        else:
-            self.say_cap(w)
-            return
-        behind = len(self.held_merges) + sum(t.is_alive() for t in self.merging)
-        allowed = backlog_slots(slots, behind)
-        if allowed != self.held_said:
-            log(backlog_line(slots, allowed, behind))
-            self.held_said = allowed
-        if allowed < slots and sum(m <= slots for m in procs) >= allowed:
-            return
-        if api_down(self.stall_said):
-            return
-        if low_disk([m for m in range(1, slots + 1) if m not in procs and m not in self.waiting
-                     and m not in self.foreign]) or shared_tools.low_memory():
-            return
-        if MB.hold(str(C.root), live, float(C.run.get('pressure_limit', MB.DEFAULT_LIMIT) or 0), say=log):
-            return
-        if r['before_start'] and before_start_fails():
-            if 'before_start' not in self.stall_said:
-                self.stall_said.add('before_start')
-                log(f'`{r["before_start"]}` fails: no new session starts until it passes')
-                print('\a', end='', flush=True)
-            return
-        self.stall_said.discard('before_start')
-        passed, no_api = claude_use.passed_over(self, own, held)
-        task = pick(running, self.tried | passed | no_api | skip, self.branch, claim=True) or (None if skip else file_split.no_task(self, held and not own))  # F200b
-        if not task and not skip:  # F732a: then each lane's queue, on its own branch
-            task = lane_pick(running, self.tried | passed | no_api, self.branch, claim=True)
-        if skip and not task:  # F468: no forced task may start now: the caps hold the rest
-            self.say_cap(w)
-            return
-        if not task and passed and not self.cap_said and \
-                (t := pick(running, self.tried, self.branch)) and t[0] in passed:
-            self.say_cap(w, t[0] if own else '')  # F142: only the cap holds it: no provider in the chain is free for it
-        if task:
-            if unlogged(task[0], self.branch, self.model):  # F106e: its provider has no login: Needs you
-                plansync.release(C, task[0])
-                self.tried.add(task[0])  # the next pick takes another; an unblock or retry_held puts it back
-                return
-            if held and not self.cap_fell and (not own or task[0] in own):
-                log(f'{w}: {"tasks on a claude model" if own else "new tasks"} start on the first free provider in [models] fallback until the reset')
-                self.cap_fell = True
-            from agent_runner import combine  # F531
-            mates = [] if self.once else combine.partners(task, running, self.tried | passed | no_api | skip, self.branch)
-            if p := start(n, task, self.branch, self.model, self.idle, slots, held=held, **({'mates': mates} if mates else {})):
-                procs[n], running[n] = p, task
-                if mates:  # F531
-                    log(f'slot {n}: {task[0]} combined with {", ".join(t[0] for t in mates)}: they edit the same '
-                        f'files, so one session does them in turn, each done under its own id')
-                cap_hold.FORCE_IDS.discard(task[0])  # F468: forced once, for this start
-                if self.once:  # one task: nothing new starts, and the run exits once it has merged
-                    ask_stop('once')
-                if self.idle_said:
-                    log(f'run busy: new work ({task[0]})')
-                    self.idle_said = False
-            else:
-                self.failed_starts[task[0]] = self.failed_starts.get(task[0], 0) + 1
-                plansync.release(C, task[0])  # this start failed; another attempt can claim it
-                for t in mates:  # F531
-                    plansync.release(C, t[0])
-                if self.failed_starts[task[0]] >= START_TRIES:
-                    self.tried.add(task[0])
-                else:  # a terminal that was slow to open, or an agent that failed once: again later
-                    log(f'slot {n}: {task[0]} will be tried again in {self.pause} s')
-                    self.free_at[n] = dt.datetime.now() + dt.timedelta(seconds=self.pause)
 
     def after(self) -> None:
         """The end of a tick: reopened tasks, finished merges, upgrades, CI, control sessions, claims."""

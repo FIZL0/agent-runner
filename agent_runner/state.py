@@ -35,7 +35,7 @@ C: Config
 # `share`; runner.py sends its own attribute writes (a test's stand-in, a wrapping project's PROMPT) the same way.
 FAMILY = ('runner', 'state', 'brief', 'sched', 'slots', 'watch', 'watch_usage', 'watch_upgrade', 'watch_temp', 'join', 'land', 'merge', 'control', 'status',
           'feed', 'loop', 'loop_requests', 'loop_watch', 'loop_after',
-          'loop_sweep', 'loop_upgrade', 'cmds',
+          'loop_sweep', 'loop_upgrade', 'loop_fill', 'loop_reap', 'cmds',
           'watch_usage', 'watch_stop')  # T57: split out of watch (C93), and `from state import C` like it
 
 

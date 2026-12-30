@@ -138,10 +138,33 @@ def test_tell_ending_ask():
         c.notes('told', f'{tid}.txt').unlink()
 
 
+def test_changed_finished_keeps_commits():
+    print('B1306: a finished task whose text changed before its merge keeps its commits on wip/<ID>; a drop discards')
+    c = state_m.C
+    for tid, how in (('F901', 'change'), ('F902', 'drop')):
+        git(c.root, 'checkout', '-q', '-b', f'task/{tid}')
+        (Path(c.root) / f'{tid}.txt').write_text('work', encoding='utf-8')
+        git(c.root, 'add', f'{tid}.txt')
+        git(c.root, 'commit', '-qm', f'{tid} the work')
+        git(c.root, 'checkout', '-q', '-')
+        with patched(log=lambda *a, **k: None), \
+                mock.patch.object(loop_requests, 'halt_requests', lambda: {tid: how}), \
+                mock.patch.object(loop_requests, 'push', lambda *a, **k: ''):
+            said = loop_requests.unmerged_halt(tid, 'main')
+        heads = git(c.root, 'branch', '--format=%(refname:short)')
+        check(f'task/{tid}' not in heads.split(), f'{how}: task/{tid} is gone, so no run merges it', heads)
+        if how == 'change':
+            check(f'wip/{tid}' in heads.split() and f'wip/{tid}' in said, 'its commits are kept on wip/<ID>', said)
+            has_work = git(c.root, 'log', '-1', '--format=%s', f'wip/{tid}').strip()
+            eq(has_work, f'{tid} the work', 'with the commit')
+        else:
+            check(f'wip/{tid}' not in heads.split(), 'a drop keeps nothing', said)
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as t:
         state_m.init(make(Path(t)))
-        return report([test_tell_ending_ask])
+        return report([test_tell_ending_ask, test_changed_finished_keeps_commits])
 
 
 if __name__ == '__main__':

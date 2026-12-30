@@ -655,6 +655,25 @@ def test_outlives_service(tmp: Path) -> None:
             check(until(lambda: not P.held(root)) and (not pid or ended(root, pid)), 'it ends when asked')
 
 
+def test_project_gone(tmp: Path) -> None:
+    print('B1308: it ends once its project is gone (a test project removed with the page-only process still up)')
+    env: dict = {}
+    root, port = project(tmp, env)
+    with mock.patch.dict(os.environ, env), mock.patch.object(S, 'log'), mock.patch.object(P, 'held_messages'), \
+            mock.patch.object(P, 'LOOK', 0.1), mock.patch.object(P, 'home_starts', mock.Mock(return_value=False)):
+        CF._cfg.cache_clear()
+        S.init(root)
+        go, code = threading.Event(), []
+        th = threading.Thread(target=lambda: code.append(P.serve(go)), daemon=True)
+        th.start()
+        check(until(lambda: P.serving(root)), 'it serves')
+        shutil.rmtree(root, ignore_errors=True)
+        th.join(15)
+        alive = th.is_alive()
+        go.set()
+        eq((alive, code), (False, [0]), 'with its project removed it ends by itself')
+
+
 def in_tmp(f):
     def go():
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
@@ -665,4 +684,4 @@ def in_tmp(f):
 
 if __name__ == '__main__':
     sys.exit(report([in_tmp(test_serves), in_tmp(test_start_from_page), in_tmp(test_ends), in_tmp(test_home_starts), in_tmp(test_stop_command), in_tmp(test_open_page), in_tmp(test_private),
-                     in_tmp(test_hand_over), in_tmp(test_lock_look), test_service_scope, in_tmp(test_outlives_service), in_tmp(test_power)]))
+                     in_tmp(test_hand_over), in_tmp(test_lock_look), test_service_scope, in_tmp(test_outlives_service), in_tmp(test_power), in_tmp(test_project_gone)]))

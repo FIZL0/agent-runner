@@ -1390,6 +1390,32 @@ def test_edit():
            'a multi-line task loses its old continuation lines and the note on them; sub-items and BLOCKED stay')
 
 
+def test_edit_fields_never_halt():
+    print('B1306: `plan edit ID --pri X` of a task waiting to merge never halts it; a text edit still does')
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        git(root, 'init', '-q')
+        git(root, 'commit', '-q', '--allow-empty', '-m', 'start')
+        run(root, 'plan', 'add', 'B', 'the parser on arm', '--files', 'p.py')
+        halted, cwd, real = [], os.getcwd(), (plan.tell, plan.halt, plan.run_on)
+        plan.tell = lambda c, tid, text, how='tell', wait=None: (False, '')
+        plan.halt = lambda c, tid, how, wait=None: halted.append((tid, how)) or f'halted {tid}'
+        plan.run_on = lambda c, tid: 'merging'
+        try:
+            os.chdir(root)
+            for flags in (['--pri', 'high'], ['--after', 'B9'], ['--model', 'sonnet'], ['--size', 'simple'],
+                          ['--files', 'q.py'], ['--alone']):
+                eq(plan.main(['edit', 'B1', *flags]), 0, f'edit {" ".join(flags)}')
+            eq(halted, [], 'no field-only edit halts the merging task (its branch is never deleted)')
+            eq(plan.main(['edit', 'B1', 'the parser, not on arm', '--pri', 'low']), 0, 'a text edit')
+            eq(halted, [('B1', 'change')], 'a text edit still changes it')
+        finally:
+            os.chdir(cwd)
+            plan.tell, plan.halt, plan.run_on = real
+        check(plan.edit_changes_text(['new words']) and not plan.edit_changes_text(['--pri', 'high', '--no-ui']),
+              'edit_changes_text tells text from fields')
+
+
 def test_iter_tasks_and_titles():
     print('plan: iter_tasks reads top-level task lines with their section; titles maps ids to short titles')
     ls = ['# TODO', '- [ ] **A1** before any section', '### Next (in this order)  ', '',
@@ -1657,7 +1683,7 @@ def test_multi_line_text():
 
 
 if __name__ == '__main__':
-    sys.exit(report([test_wrapped_decide, test_multi_line_text, test_refusals, test_iter_tasks_and_titles, test_hook, test_done_gate, test_channel,test_edit, test_unlabelled_block, test_plan_last, test_after_all, test_after_all_added_last, test_after_all_skips_stuck, test_after_all_skips_never_started, test_release_kind, test_alone_tag, test_release_brief_names_own_docs, test_release_beside,test_goal,test_plan_roundtrip, test_plan_reopen, test_plan_index_and_sections, 
+    sys.exit(report([test_wrapped_decide, test_multi_line_text, test_refusals, test_iter_tasks_and_titles, test_hook, test_done_gate, test_channel,test_edit, test_edit_fields_never_halt, test_unlabelled_block, test_plan_last, test_after_all, test_after_all_added_last, test_after_all_skips_stuck, test_after_all_skips_never_started, test_release_kind, test_alone_tag, test_release_brief_names_own_docs, test_release_beside,test_goal,test_plan_roundtrip, test_plan_reopen, test_plan_index_and_sections, 
                      test_split_parents, test_add_bottom, test_add_pri, test_add_subtask, test_kinds, test_need_files, test_add_stray_args, test_hand_edits_commit, test_hand_edits_push, test_similar, test_add_refuses_a_duplicate, test_add_refuses_the_same_text, test_concurrent_same_add, test_carry_notes,
                      test_merge3, test_concurrent_add, test_merge_driver, test_needs_you,
                      test_needs_own_project, test_needs_config, test_slot_writes_own_plan]))
