@@ -6,6 +6,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Changed: confirmed the Dec 14 kept Lab sidebar change is already in the app (F877 follow-up) (T268)
 - Changed: closed the kept Dec 14 Lab sidebar change as superseded (no code change) (F877)
+- Changed: checked B1260's fix on sunbird: B111 merged (T262)
 - Fixed: the merge queue no longer hangs (one core at 100%, nothing merged) once a few dozen finished tasks wait (B1315)
 - Fixed: browsers and other detached processes a session or merge gate started no longer live on after it (B1314)
 - Fixed: a due restart no longer waits on a merge whose repair session has not started yet (B1312)
