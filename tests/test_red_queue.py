@@ -66,18 +66,28 @@ def project(name: str, gate: bool = False) -> Path:
 
 def fixer(d: Path, found: list, stop: threading.Event, word: str = 'daily_doubles_picks'):
     """Plays the fix task landing: once a fix task is filed on main, main is made green and the fix ticked."""
-    end = time.time() + 200
-    while time.time() < end and not stop.is_set():
-        text = git(d, 'show', 'main:plan/TODO.md')
-        if m := re.search(r'- \[ \] \*\*(B\d+)\*\* .*' + re.escape(word), text):
-            time.sleep(1)  # the second entry meets the same failure meanwhile
-            found.append(m.group(1))
-            git(d, 'rm', '-q', 'RED')
-            p = d / 'plan/TODO.md'
-            p.write_text(p.read_text(encoding='utf-8').replace(f'- [ ] **{m.group(1)}**', f'- [x] **{m.group(1)}**'),
-                         encoding='utf-8')
-            git(d, 'commit', '-q', '-am', f'{m.group(1)}: main green again')
-            return
+    # No wall-clock deadline (a loaded machine is slow to file the fix): it runs until the test sets stop.
+    # The runner commits to the same checkout meanwhile, so a git step that meets its index.lock or a
+    # changed TODO.md is tried again from the top rather than killing this thread (T278).
+    waited = False
+    while not stop.is_set():
+        try:
+            text = git(d, 'show', 'main:plan/TODO.md')
+            if m := re.search(r'- \[ \] \*\*(B\d+)\*\* .*' + re.escape(word), text):
+                if not waited:
+                    time.sleep(1)  # the second entry meets the same failure meanwhile
+                    waited = True
+                if (d / 'RED').exists():
+                    git(d, 'rm', '-q', '--cached', '--ignore-unmatch', 'RED')
+                    (d / 'RED').unlink()
+                p = d / 'plan/TODO.md'
+                p.write_text(git(d, 'show', 'main:plan/TODO.md').replace(
+                    f'- [ ] **{m.group(1)}**', f'- [x] **{m.group(1)}**'), encoding='utf-8')
+                git(d, 'commit', '-q', '-am', f'{m.group(1)}: main green again')
+                found.append(m.group(1))
+                return
+        except (AssertionError, OSError):
+            pass
         time.sleep(0.3)
 
 
