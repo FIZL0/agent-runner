@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: merge health can read an ssh host's memory records (wired in by F884) (T276)
 - Changed: merge health advises one slot fewer instead of gates_max = 3 when the machine was short of memory (F871b)
 - Changed: confirmed the Dec 14 kept Lab sidebar change is already in the app (F877 follow-up) (T268)
 - Fixed: a device's web page stops again when a slot or gate adopts its processes (B1314), which failed the gate on main (B1316)
