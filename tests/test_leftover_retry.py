@@ -200,12 +200,48 @@ def test_explains(repo: Path) -> None:
     eq(git(repo, 'status', '--porcelain', '--', TODO), '', 'committed')
 
 
+def test_other_landing(repo: Path) -> None:
+    print('B1311: saved work on files another task landed on later: the follow-up names that task, filed low')
+    _task(repo, 'R7')
+    _task(repo, 'R8')
+    _saved_branch(repo, 'leftover/R7-2', {'r7.py': 'a\n', 'shared.py': 'limits mine\n'})
+    _past_retries('R7', 'leftover/R7-2')
+    R.tick('main')
+    _land(repo, 'R8', {'shared.py': 'limits its own way\n'})
+    sha = git(repo, 'rev-parse', '--short', 'HEAD')
+    _land(repo, 'R7', {'r7.py': 'a\n'})
+    R.tick('main')
+    line = [x for x in (repo / TODO).read_text(encoding='utf-8').splitlines() if 'the rest of R7' in x]
+    eq(len(line), 1, 'one follow-up for R7')
+    has(line[0], 'R8', 'it names the task that landed on the same files')
+    has(line[0], sha, 'and its commit')
+    has(line[0], 'no change', 'and says to end with no change when that covers it')
+    has(line[0], '(follow-up, low)', 'filed low')
+    has(line[0], 'leftover/R7-2', 'the branch is named, never deleted')
+    check(git(repo, 'rev-parse', '--verify', '-q', 'leftover/R7-2') != '', 'branch kept')
+
+
+def test_no_other_landing(repo: Path) -> None:
+    print('B1311: no later landing on its files: the follow-up is as before, normal')
+    _task(repo, 'R9')
+    _saved_branch(repo, 'leftover/R9', {'r9.py': 'b\n', 'r9x.py': 'more\n'})
+    _past_retries('R9', 'leftover/R9')
+    R.tick('main')
+    _land(repo, 'R9', {'r9.py': 'b\n'})
+    R.tick('main')
+    line = [x for x in (repo / TODO).read_text(encoding='utf-8').splitlines() if 'the rest of R9' in x]
+    eq(len(line), 1, 'one follow-up for R9')
+    has(line[0], '(follow-up, normal)', 'filed normal')
+    check('landed on' not in line[0], 'names no other task')
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as td:
         repo = make_repo(Path(td).resolve())
         state_m.init(repo)
         return report([lambda: test_retries(repo), lambda: test_with_no_commits(repo), lambda: test_queued(repo),
-                       lambda: test_lands_after_ask(repo), lambda: test_beyond(repo), lambda: test_explains(repo)])
+                       lambda: test_lands_after_ask(repo), lambda: test_beyond(repo), lambda: test_explains(repo),
+                       lambda: test_other_landing(repo), lambda: test_no_other_landing(repo)])
 
 
 if __name__ == '__main__':
