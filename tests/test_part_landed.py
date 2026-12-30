@@ -34,6 +34,25 @@ def test_part_files_rest(tmp: Path):
     eq(git(repo, 'status', '--porcelain', '--', 'plan'), '', 'committed')
 
 
+def test_rest_whole_title(tmp: Path):
+    print('part landed: the rest keeps the whole first sentence of a long title, and says what is left (B1298c)')
+    from agent_runner import part_landed, state as S
+    from agent_runner.done_writeup import writeup_file
+    (tmp / 'long').mkdir()
+    repo = make_repo(tmp / 'long')
+    state_m.init(repo)
+    todo = repo / 'plan/TODO.md'
+    first = ('One registration following 20 very large sources can take the push lock for minutes '
+             'while it copies every object over')
+    todo.write_text(todo.read_text(encoding='utf-8').replace('**T2** the printer |', f'**T2** {first}. Then more words here. |'),
+                    encoding='utf-8')
+    writeup_file(S.C, 'T2').write_text('split the copy; the lock release is left\n', encoding='utf-8')
+    text = part_landed.rest_text('T2', S.C.todo)
+    has(text, rf'^{first}: the rest of T2', 'the whole first sentence, not cut mid-way')
+    check('…' not in text and 'Then more words' not in text, 'no cut, no second sentence')
+    has(text, r'left to do, from its last session: split the copy; the lock release is left', 'what is left in plain words')
+
+
 def test_part_card(tmp: Path):
     print('part landed: no text for the rest: the card says what landed and offers File the rest / Start again / Tick')
     from agent_runner import part_landed, need_detail
@@ -81,7 +100,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
         tmp = Path(t)
         os.environ['CLAUDE_CONFIG_DIR'] = str(tmp)
-        return report([lambda: test_part_files_rest(tmp), lambda: test_part_card(tmp), lambda: test_spec_only(tmp)])
+        return report([lambda: test_part_files_rest(tmp), lambda: test_rest_whole_title(tmp), lambda: test_part_card(tmp), lambda: test_spec_only(tmp)])
 
 
 if __name__ == '__main__':
