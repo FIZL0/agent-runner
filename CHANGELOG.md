@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: release 0.154.4 (V135)
 ## 0.154.4 (2026-12-30)
 
 - Fixed: tests/test_red_queue.py no longer fails under load (fixer thread retries git, no wall-clock deadline) (T278)
