@@ -65,11 +65,38 @@ def test_refusal_not_resumed() -> None:
         check(bool(W.cut_off('lim')), 'a usage limit still resumes')
 
 
+SAFE = ('API Error: Claude Code is unable to respond to this request, which appears to violate our Usage Policy. '
+        'Our safeguards flagged this message.')
+
+
+def test_safeguards_refusal(repo: Path) -> None:
+    print('B1313: "safeguards flagged this message" (no HTTP code) is an API refusal, never a cut-off to resume')
+    import json
+    from agent_runner import watch as W
+    check(N.api_error(SAFE), 'api_error spots the safeguards wording')
+    check(not N.api_error('I think our safeguards are fine'), 'the agent\'s own words are not')
+    rows = [{'type': 'user', 'message': {'role': 'user', 'content': 'do R1'}},
+            {'type': 'assistant', 'isApiErrorMessage': True,
+             'message': {'stop_reason': 'stop_sequence', 'content': [{'type': 'text', 'text': SAFE}]}}]
+    with mock.patch.object(W, 'entries', lambda sid, skip_bad=False: iter(json.loads(json.dumps(rows)))):
+        eq(W.cut_off('x'), None, 'not resumed: the session ends')
+    state.PAUSED[0] = False
+    with mock.patch.object(state, 'NOTIFY', False):
+        T.empty_run(repo, SAFE)
+        check(not state.PAUSED[0], 'the run is not paused')
+        T.empty_run(repo, SAFE)
+    check(T.blocked('R1'), 'the task goes under Needs you when it keeps happening')
+    a = [x for x in P.asks(repo / T.TODO) if x[1] == 'R1']
+    has(str(a), 'safeguards', 'its ask carries the API\'s words')
+    T.fresh(repo)
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as td:
         repo = T.make_repo(Path(td).resolve())
         state.init(repo)
-        return report([lambda: test_image_refusal(repo), test_refusal_not_resumed])
+        return report([lambda: test_image_refusal(repo), test_refusal_not_resumed,
+                       lambda: test_safeguards_refusal(repo)])
 
 
 if __name__ == '__main__':
