@@ -7,6 +7,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: confirmed the Dec 14 kept Lab sidebar change is already in the app (F877 follow-up) (T268)
 - Fixed: a device's web page stops again when a slot or gate adopts its processes (B1314), which failed the gate on main (B1316)
 - Fixed: verified live that merge health keeps a host's logs when one project lacks run.log (T270)
+- Added: vitals slot advice: a machine short of memory over hours names the one change that helps (F871a)
 - Changed: closed the kept Dec 14 Lab sidebar change as superseded (no code change) (F877)
 - Changed: checked B1260's fix on sunbird: B111 merged (T262)
 - Fixed: T261 checked that comeover's releases file no false release-fix task (T261)

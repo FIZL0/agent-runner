@@ -1662,3 +1662,42 @@ class Vitals:
             self.refresh_footprint()
             return 200, res, json_t
         return 404, {'ok': False, 'out': f'no such page: {path}'}, json_t
+
+
+# --- F871a: advice on slots from what held work over hours
+SHORT_SECS = 15 * 60  # s held by memory or pressure in the window that makes a machine short
+ADVICE_HOURS = 6
+
+
+def slot_advice(held: list[dict], live: dict[str, int], host: str = 'this machine',
+                hours: float = ADVICE_HOURS) -> dict:
+    """One line per machine from machine_budget.held() records and the live slots of all runs:
+    {'level': 'short' | 'room' | 'ok', 'said'}. Short (work held 15+ minutes, or any guard kill or swap use):
+    name the one change that helps most. Room: only when nothing was held and ready tasks waited. Else '' (clears)."""
+    secs = sum(r.get('secs', 0) for r in held if r.get('kind') in ('memory', 'pressure'))
+    kills = sum(1 for r in held if r.get('kind') == 'guard_kill')
+    swap = any(r.get('kind') == 'swap' for r in held)
+    if secs >= SHORT_SECS or kills or swap:
+        why = (f'{kills} session{"" if kills == 1 else "s"} stopped by the memory guard' if kills
+               else 'swap in use' if swap and secs < SHORT_SECS
+               else f'work held {secs / 60:.0f} min by memory or pressure')
+        waits: dict[str, float] = {}
+        for r in held:
+            if r.get('kind') in ('memory', 'pressure', 'guard_kill') and r.get('project'):
+                waits[r['project']] = waits.get(r['project'], 0) + (r.get('secs') or 60)
+        idle = {r.get('project') for r in held if r.get('kind') == 'idle'}
+        quiet = [p for p in live if p in idle and live[p] > 0]
+        busy = [p for p in live if live[p] > 1]
+        if quiet:
+            fix = f'pause {quiet[0]}, which runs nothing but holds memory'
+        elif busy:
+            top = max(busy, key=lambda p: (waits.get(p, 0), live[p]))
+            fix = f'set slots on {top} to {live[top] - 1}'
+        else:
+            fix = 'lower control_idle so idle control sessions close sooner'
+        return {'level': 'short', 'said': f'{host} is short of memory ({why} in {hours:g} h): {fix}'}
+    if not held or any(r.get('kind') in ('memory', 'pressure', 'guard_kill', 'swap') for r in held):
+        return {'level': 'ok', 'said': ''}
+    if any(r.get('kind') == 'waited' for r in held):
+        return {'level': 'room', 'said': f'{host} had room to spare while ready tasks waited: one more slot fits'}
+    return {'level': 'ok', 'said': ''}
