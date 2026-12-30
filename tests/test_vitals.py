@@ -865,7 +865,29 @@ def test_io_swap_alerts():
     check(V.linux_io_pressure(t / 'none') is None, 'no PSI: nothing')
 
 
+def test_slot_advice():
+    from agent_runner import machine_budget as MB
+    d = tmpdir()
+    MB.record('memory', 'big', 1200, d, now=1000)
+    MB.record('waited', 'small', 0, d, now=1000)
+    MB.record('memory', 'old', 9999, d, now=1000 - 7 * 3600)
+    rs = MB.held(6 * 3600, d, now=1010)
+    eq(len(rs), 2, 'old records fall out of the window')
+    a = V.slot_advice(rs, {'big': 3, 'small': 2}, 'desk')
+    eq(a['level'], 'short', 'short machine')
+    check('set slots on big to 2' in a['said'], a['said'])
+    a = V.slot_advice(rs + [{'kind': 'idle', 'project': 'small'}], {'big': 3, 'small': 2}, 'desk')
+    check('pause small' in a['said'], a['said'])
+    a = V.slot_advice([{'kind': 'guard_kill', 'project': 'x'}], {'x': 1}, 'desk')
+    check('control_idle' in a['said'], a['said'])
+    healthy = V.slot_advice([{'kind': 'waited', 'project': 'a'}], {'a': 2})
+    eq(healthy['level'], 'room', 'healthy with waiting tasks: room')
+    eq(V.slot_advice([], {'a': 1}), {'level': 'ok', 'said': ''}, 'idle machine: nothing said')
+    eq(V.slot_advice([{'kind': 'pressure', 'secs': 60}, {'kind': 'waited'}], {})['level'], 'ok',
+       'a short hold: neither short nor room')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_io_swap_alerts, test_stale_with_unreadable_wait, test_headroom, test_fallback_room, test_linux_collectors, test_other_collectors,
+    raise SystemExit(report([test_slot_advice, test_io_swap_alerts, test_stale_with_unreadable_wait, test_headroom, test_fallback_room, test_linux_collectors, test_other_collectors,
                              test_history, test_clean, test_open_sessions, test_auto_clean, test_alerts, test_push, test_push_login,
                              test_home_calls, test_tailscale, test_sessions]))

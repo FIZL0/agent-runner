@@ -18,6 +18,7 @@ PRESSURE = Path('/proc/pressure')
 DEFAULT_LIMIT = 40.0  # percent of the last minute some task stalled; a healthy busy machine stays under it
 STALE = 600  # s: a note older than this, or whose run is gone, counts for nothing
 SAID: list[str] = ['']
+SINCE: list[float] = [0.0]  # F871a: when the current hold began
 
 
 def budget_dir() -> Path:
@@ -108,6 +109,12 @@ def hold(project: str, own_live: int, limit: float = DEFAULT_LIMIT, root: Path |
         why = ''  # the lone-run case: something must run, or it waits for ever
     if why and why.split(' ', 1)[0] != SAID[0].split(' ', 1)[0] and say:
         say(f'machine busy: {why}: no new task or gate starts until it eases')
+    if why and not SAID[0]:
+        SINCE[0] = time.time()
+    elif SAID[0] and not why and SINCE[0]:
+        kind = 'memory' if SAID[0].startswith('memory') else 'pressure'
+        record(kind, project, time.time() - SINCE[0], d)
+        SINCE[0] = 0.0
     SAID[0] = why
     return why
 
@@ -144,4 +151,40 @@ def jobs_env(project: str, own_live: int, env: dict | None = None, cwd: Path | N
     mf = env.get('MAKEFLAGS', '')
     if '-j' not in mf and '--jobs' not in mf:
         out['MAKEFLAGS'] = f'{mf} -j{j}'.strip()
+    return out
+
+
+# --- F871a: a log of what held work on this machine, for vitals' slot advice
+HELD_LOG = 'held.jsonl'
+HELD_KEEP = 24 * 3600  # s: older lines are dropped when the log is written
+
+
+def record(kind: str, project: str = '', secs: float = 0, d: Path | None = None, now: float | None = None) -> None:
+    """Note one thing that held work: kind 'memory' | 'pressure' | 'guard_kill' | 'swap' | 'waited' (ready tasks
+    waited for a free slot) | 'idle' (a project ran nothing), with how many seconds it lasted."""
+    d = d or budget_dir()
+    now = time.time() if now is None else now
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+        with (d / HELD_LOG).open('a') as f:
+            f.write(json.dumps({'t': now, 'kind': kind, 'project': project, 'secs': secs}) + '\n')
+    except OSError:
+        pass
+
+
+def held(window: float = 6 * 3600, d: Path | None = None, now: float | None = None) -> list[dict]:
+    """The records of the last `window` seconds, oldest first."""
+    now = time.time() if now is None else now
+    out = []
+    try:
+        lines = ((d or budget_dir()) / HELD_LOG).read_text().splitlines()
+    except OSError:
+        return []
+    for ln in lines:
+        try:
+            r = json.loads(ln)
+        except ValueError:
+            continue
+        if isinstance(r, dict) and now - r.get('t', 0) <= window:
+            out.append(r)
     return out
