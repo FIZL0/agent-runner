@@ -197,7 +197,9 @@ class GatePool:
         with self.lock:
             if g.cancelled:
                 return None, ''
-            p = subprocess.Popen(cmd, shell=True, cwd=str(g.dir), stdout=subprocess.PIPE,
+            from .reaper import gate_argv  # B1314: what it leaves running ends with it
+            argv = gate_argv(cmd)
+            p = subprocess.Popen(argv or cmd, shell=not argv, cwd=str(g.dir), stdout=subprocess.PIPE,
                                  stderr=subprocess.STDOUT, text=True, start_new_session=True)
             g.proc = p
         _listed(p, True)  # B1115: a stop, from another process too, ends this gate (freeze.RECORD)

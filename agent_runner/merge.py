@@ -18,7 +18,7 @@ import time, uuid
 from pathlib import Path
 from contextlib import ExitStack
 
-from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, branch_queue as bq, lessons_ask, merge_fixable, merge_run, pause_hold, pitch, plan as P, plan_concepts, plan_guard as PG, plan_merge, plat, plansync, pr, quiet, red_main, research_queue, sched, stack
+from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, branch_queue as bq, lessons_ask, merge_fixable, merge_run, pause_hold, pitch, plan as P, plan_concepts, plan_guard as PG, plan_merge, plat, plansync, pr, quiet, reaper, red_main, research_queue, sched, stack
 from agent_runner.brief import findings_globs, research_task
 from agent_runner.done import DOCS_SKIP, PARTIAL, TESTED, docs_only, gate, gate_passed_on
 from agent_runner.gitops import _net, sync_submodules
@@ -481,8 +481,8 @@ def merge_gate(tid: str, d: Path, env: dict, batch: dict | None = None) -> tuple
     with GATE_DONE:
         GATE_RESULTS.pop(str(out), None)
     with pause_hold.go_on(), freeze.held(), open(out, 'w', encoding='utf-8') as fh:  # B1066: none starts while paused  # B827: never started and not yet in its record
-        p = sp.Popen(f'({cmd}\n); echo $? > {shlex.quote(str(out.with_suffix(".rc")))}', shell=True, cwd=str(d),
-                     env=env, stdout=fh, stderr=sp.STDOUT, stdin=sp.DEVNULL, start_new_session=True)
+        argv = reaper.gate_argv(sh := f'({cmd}\n); echo $? > {shlex.quote(str(out.with_suffix(".rc")))}')  # B1314: what it leaves running ends with it
+        p = sp.Popen(argv or sh, shell=not argv, cwd=str(d), env=env, stdout=fh, stderr=sp.STDOUT, stdin=sp.DEVNULL, start_new_session=True)
         s = {'tid': tid, 'pid': p.pid, 'start': plat.started(p.pid), 'out': str(out), 'until': time.time() + timeout, 'cwd': str(d), 'rec': str(rec),
              'full': full, **(batch or {}), 'head': git('rev-parse', 'HEAD', cwd=d).stdout.strip()}
         rec.write_text(json.dumps(s), encoding='utf-8')

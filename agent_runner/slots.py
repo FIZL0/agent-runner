@@ -18,7 +18,7 @@ import urllib.parse
 import uuid
 from pathlib import Path
 
-from agent_runner import audit, build_clean, containers, inbox_lock, slot_prep, join, no_push, plan as P, plan_concepts, plan_guard, plat, model_check, pr, slot_oom, pr_feedback, sched, session_theme, shared_tools, stack, stranded, task_size
+from agent_runner import audit, build_clean, containers, inbox_lock, slot_prep, join, no_push, plan as P, plan_concepts, plan_guard, plat, model_check, reaper, pr, slot_oom, pr_feedback, sched, session_theme, shared_tools, stack, stranded, task_size
 from agent_runner.attach import UnloggedFile, Viewers, pty_resize, pty_write
 pipe_send = lambda *a: __import__('agent_runner.conpty', fromlist=['x']).pipe_send(*a)  # C68: ConPTY loads on Windows only
 from agent_runner.config import finished_mark, pinned_login, runner_cmd, shown_cmd
@@ -1343,7 +1343,7 @@ def slot_shim(job: str) -> int:
         return 0
     conpty = not spec.get('stream') and plat.has_conpty()
     f.write_text(json.dumps({**spec, 'started': True, **({'conpty': True} if conpty else {})}), encoding='utf-8')
-    ended = Path(spec['marker']).with_suffix('.exit')
+    ended, adopted = (marker := Path(spec['marker'])).with_suffix('.exit'), reaper.shim_start(lambda: marker_pid(marker), spec.get('log'))  # B1314: what it leaves running is given to this process
     try:
         if spec.get('stream'):  # F106b: headless, stream-json in and out
             code, pid = run_stream(spec['argv'], spec['cwd'], spec['env'], Path(spec['marker']),
@@ -1361,7 +1361,7 @@ def slot_shim(job: str) -> int:
     except OSError as e:
         ended.write_text(f'could not start {spec["argv"][0]}: {e}', encoding='utf-8')
         print(f'could not start the agent: {e}')
-    return 0
+    return reaper.shim_end(adopted, marker)  # B1314: what it left running ends with it; 0
 
 
 MUX: HiddenMux = HiddenMux()  # every slot runs hidden (C26: on every OS)

@@ -5,6 +5,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Fixed: the merge queue no longer hangs (one core at 100%, nothing merged) once a few dozen finished tasks wait (B1315)
+- Fixed: browsers and other detached processes a session or merge gate started no longer live on after it (B1314)
 - Fixed: T259 live check of restarts with a stale repair waiting; the hour-long hold is filed as B1312 (T259)
 - Changed: checked the machine-wide build budget across four real live runs (T254)
 - Fixed: the uncommitted-work question is no longer asked about work that landed (first part) (B1298)
