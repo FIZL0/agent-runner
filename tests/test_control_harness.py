@@ -112,10 +112,20 @@ def tell(p, text: str):
     p.stdin.flush()
 
 
-def escape(p):
+def interrupts(sid: str) -> int:
+    return sum('[Request interrupted' in K.message_text(d) for d in K.entries(sid, skip_bad=True))
+
+
+def escape(p, sid: str = ''):
+    """An Escape with nothing after it, as a key is: with `sid`, wait until the session wrote its interrupt
+    (not a fixed sleep, which a loaded machine outlasts)."""
+    was = interrupts(sid) if sid else 0
     p.stdin.write('\x1b')
     p.stdin.flush()
-    time.sleep(0.3)  # an Escape with nothing after it, as a key is
+    if sid:
+        until(lambda: interrupts(sid) > was)
+    else:
+        time.sleep(0.3)
 
 
 def state(sid: str) -> dict:
@@ -158,7 +168,7 @@ def test_chat(env: Env):
     until(lambda: state(sid)['last'] == 'tool')
     time.sleep(0.5)
     t0 = time.monotonic()
-    escape(p)
+    escape(p, sid)
     tell(p, 'after')
     check(answered(sid, 'answer to after') and time.monotonic() - t0 < 20, 'Escape stops a tool too', state(sid))
     eq(K.transcript(sid), str(K.C.notes('harness-sessions') / f'{sid}.jsonl'), 'its transcript is where a control chat\'s is read')
@@ -179,7 +189,7 @@ def test_stopped_tool(env: Env, p, sid: str):
         check(until(lambda: len(msys_pids() - before) == 1 + ('cat' in cmd)), f'it runs: {cmd}')
         time.sleep(0.5)
         mine = msys_pids() - before
-        escape(p)
+        escape(p, sid)
         tell(p, f'stopped {i}')
         check(answered(sid, f'answer to stopped {i}'), 'Escape stops it', state(sid))
         check(until(lambda: not mine & msys_pids(), 10), 'and no child of it is left', mine & msys_pids())

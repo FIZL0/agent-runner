@@ -291,6 +291,8 @@ class Tells {
   }
 
   feed(data) {
+    // a held lone Escape followed by another Escape (its 50 ms timer late, under load) was a key press after all
+    if (this.chat && !this.paste && this.held === '\x1b' && data.startsWith('\x1b')) { this.held = ''; this.key('\x1b'); }
     data = this.held + data;
     this.held = '';
     clearTimeout(this.lone);
