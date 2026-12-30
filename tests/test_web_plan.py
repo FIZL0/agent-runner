@@ -219,6 +219,8 @@ def test_row_actions(tmp: Path) -> None:
                 code, out = post(url, rq)
                 # the stand-in row is parked: priority does not fit; its answers are options: not Yes and No
                 fits = c['key'] not in ('queue_priority', 'need_yes', 'need_no', 'queue_cancel', 'queue_retry', 'need_runner')  # F455b: not taken by hand; F781: not tried; F840b: CONFIRM is no choice
+                if c['key'].startswith('need_answer'):  # B1327: B1297b folds a row's answers to 4 at most
+                    fits = int(c['key'][len('need_answer'):]) <= len(U.need_answers({'label': 'CONFIRM', 'options': opts}))
                 eq((code, out.get('ok')), (200, fits), f'{c["label"]} sent from the page: {"runs" if fits else "refused"}')
                 eq(bool(ran), fits, f'{c["label"]}: its command ran or not, as the row allows')
     finally:
