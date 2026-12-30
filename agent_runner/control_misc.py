@@ -296,6 +296,8 @@ def prune_notes(now: float | None = None, every: float = 3600.0, days: int = NOT
         return 0
     _PRUNED_AT = now
     gone = 0
+    if state.C is None:  # no config loaded (tests, bare imports): nothing to prune
+        return 0
     try:
         files = [f for pat in ('*.login', '*.model') for f in state.C.notes('').glob(pat)]
     except OSError:
