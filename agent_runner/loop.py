@@ -943,11 +943,17 @@ def run(argv: list[str], prog: str) -> int:
             RUN_LOCK.pop().close()
 
 
+import types  # noqa: E402
 from agent_runner.loop_fill import FillMixin  # noqa: E402  (C116)
 from agent_runner.loop_reap import ReapMixin  # noqa: E402  (C116)
 
 
-class Run(FillMixin, ReapMixin):
+def in_loop(f):
+    """C116: `f` (a function of a split-out file, with no imports of its own) with this module's names as its globals."""
+    return types.FunctionType(f.__code__, globals(), f.__name__, f.__defaults__, f.__closure__)
+
+
+class Run:
     """The parallel run once it is set up (C9): its state, and one method per step of its loop. `go` opens it
     (adopts what an earlier run left) and ticks every 10 s until it stops; `tick` returns the exit code then."""
 
@@ -1302,3 +1308,7 @@ class Run(FillMixin, ReapMixin):
             if shut_down(self.idle_at):
                 return 0
         return None
+
+
+# C116: the methods kept in loop_fill.py and loop_reap.py, bound into Run
+Run.fill, Run.say_cap, Run.reap = in_loop(FillMixin.fill), in_loop(FillMixin.say_cap), in_loop(ReapMixin.reap)
