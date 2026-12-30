@@ -298,7 +298,7 @@ def prune_notes(now: float | None = None, every: float = 3600.0, days: int = NOT
     gone = 0
     try:
         files = [f for pat in ('*.login', '*.model') for f in state.C.notes('').glob(pat)]
-    except OSError:
+    except (OSError, AttributeError):  # B1323: no run loaded (a page test's snapshot): nothing to tidy
         return 0
     for f in files:
         try:
