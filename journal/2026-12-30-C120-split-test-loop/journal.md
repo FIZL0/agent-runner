@@ -1,0 +1,1 @@
+Moved test_reap, test_reap_finish_and_ask, test_fill from tests/test_loop.py into tests/test_loop_slots.py (imports helpers from test_loop). Both pass. loop.py left alone (task files named it; C116 already split fill/reap). **Not verified**: none
