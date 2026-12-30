@@ -259,6 +259,9 @@ eq(calls, [[]], 'a run that is down only starts')
 row = H.project_row('k', p7, info=lambda r: {'up': True}, facts=lambda r, run: {}, needs=lambda r: (1, ['F1 - Which look?']),
                     plan=lambda r: {}, opts=lambda r, ids: {i: ['o'] for i in ids}, stuck=lambda r, run, n: 'why')
 eq((row['options'], row['stuck']), ({'F1': ['o']}, 'why'), "a project's row carries its options and why it is stuck")
+row = H.project_row('k', p7, info=lambda r: {'up': True, 'running': {}, 'merging': ['B9']}, facts=lambda r, run: {},
+                    needs=lambda r: (0, []), plan=lambda r: {}, opts=lambda r, ids: {}, stuck=lambda r, run, n: '')
+eq((row['state'], H.row_group(row)), ('running', 0), 'B1317: a run merging with no task running is busy, not idle')
 
 print('F699: the week\'s usage with Pause all at 90%, pins, what landed and failed today')
 from agent_runner import home_extras as X  # noqa: E402

@@ -486,7 +486,7 @@ def project_row(key: str, root: Path, info=None, facts=None, needs=needs_said, p
     return {'options': opts(root, ids) if ids else {},  # F698: the DECIDEs' option buttons, by id
             'stuck': stuck(root, run, len(queue)),  # F698: why its run is stuck, or ''
             'key': key, 'name': root.name, 'root': str(root),
-            'state': 'off' if not up else 'running' if running else 'idle',
+            'state': 'off' if not up else 'running' if running or run.get('merging') else 'idle',  # B1317: merging is busy
             'paused': up and 'paused' in words, 'stopping': bool(f.get('stopping')),
             'slots': run.get('slots') if up and isinstance(run.get('slots'), int) else None,
             'running': running, 'titles': {t: titles[t] for t in running if t in titles},
