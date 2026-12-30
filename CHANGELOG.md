@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Chats has a Find a chat field that searches every chat of the project, closed ones too (title and what was said) (F873)
 - Changed: confirmed the Dec 14 kept Lab sidebar change is already in the app (F877 follow-up) (T268)
 - Changed: closed the kept Dec 14 Lab sidebar change as superseded (no code change) (F877)
 - Changed: checked B1260's fix on sunbird: B111 merged (T262)
