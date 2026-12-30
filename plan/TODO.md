@@ -112,6 +112,5 @@ What it shows: one recognizer, no retry, no cancel, no lost touch; it started at
 - [ ] **T279** (follow-up, low) Run the check T278 (make the test tests/test_red_queue.py robust: it failed under load in B1324's merge gate and passed alone) skipped: reproduce the original under-load failure. Check: reproduce the original under-load failure | after: T278
 - [ ] **T280** (follow-up, low) Run the check B1304a (The memory guard never ends a merge gate's process (compiler, linker) for low memory, only one past proc_max_gb; with little memory it holds new sessions and gates first) skipped: a real low-memory spell with two runs live. Check: a real low-memory spell with two runs live | files: agent_runner/watch_mem.py, agent_runner/watch.py, tests/test_watch.py | after: B1304a
 - [ ] **T281** (follow-up, low) Run the check B1308 (Gates leave run page servers behind) skipped: count page-only processes after a full gate. Check: count page-only processes after a full gate | files: agent_runner/page_only.py, agent_runner/gate_pool.py, tests/test_page_only.py | after: B1308
-- [ ] **T282** (follow-up, low) Run the check F880 (Decision cards are missed) skipped: plan ask --host against a real second machine. Check: plan ask --host against a real second machine | files: agent_runner/control_ask.py | after: F880
 
 ### Parked
