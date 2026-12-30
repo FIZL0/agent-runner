@@ -231,7 +231,7 @@ def test_home_b832(w: World) -> None:
     w.add(you('wait'))
     eq(home(w), [], 'answered, it goes')
     w.add(say('Waiting. Anything else?', 'u3'))
-    eq(home(w), [], 'an offer without a DECIDE line is no row')
+    eq([(r['id'], r['question']) for r in home(w)], [('u3', 'Anything else?')], 'F880: a question without a DECIDE line is a row (Yes / No)')
     w.add(you('no'), *asks(ASK, 'u4'), you('About your question “Which look?” (not my answer): why?'), say('Because.', 'u5'))
     eq([r['id'] for r in home(w)], ['u4'], 'a message about the question (F430) keeps it')
     S.C.notes('control6.name').write_text(json.dumps({'name': 'Re-sign', 'was': ''}), encoding='utf-8')
@@ -355,7 +355,7 @@ def test_badge_b1094(w: World) -> None:
         eq(badge(), True, 'a new filed question')
         P.shelve(tid, todo=S.C.todo)
         eq(badge(), False, 'shelved: the badge clears')
-        w.add(you('so?'), {'type': 'assistant', 'message': {'role': 'assistant', 'content': [{'type': 'text', 'text': 'Shall I go on?'}]}})
+        w.add(you('so?'), {'type': 'assistant', 'message': {'role': 'assistant', 'content': [{'type': 'text', 'text': 'All done for now.'}]}})
         eq(badge(), False, 'plain prose never sets it')
 
 

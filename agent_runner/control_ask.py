@@ -171,3 +171,97 @@ def fill() -> list[str]:
     if out:
         S.log(f'{", ".join(out)}: what explains the question was filled in from its session')
     return out
+
+
+# --- F880: a question the chat asked but never stored still gets its card; `plan ask --host` asks on another machine --
+
+MISSED: set[str] = set()  # the questions this process has logged as missed (each once)
+QUESTION_END = re.compile(r'((?:[^.!?\n]|[.!?](?!\s))*\?)[\s*_`)"\']*$')  # the last sentence of a message, when it asks
+
+
+def yes_no(q: str) -> bool:
+    """Whether question `q` (with no DECIDE line) is answered by Yes or No: not a which/what/how question, nor a choice
+    of two ('… or …?'), whose buttons would not answer it."""
+    return not re.match(r"(?i)(?:\W*)(?:which|what|how|why|where|when|who)\b", q) and not re.search(r'(?i)\bor\b', q)
+
+
+def missed_question(text: str) -> str:
+    """The question a chat's last message `text` asks with no stored `plan ask`, as a DECIDE line's words with its
+    options: its DECIDE line (Yes / No added when it has no bracket of options), else the question it ends on
+    (Yes / No). '' when it asks nothing."""
+    from agent_runner.plan_question import OPTIONS_END
+    q = decide_question(text)
+    if not q:
+        lines = [x for x in text.strip().splitlines() if x.strip()]
+        m = QUESTION_END.search(lines[-1].strip()) if lines else None
+        q = ' '.join(m[1].strip(' *_`>-').split()) if m else ''
+        if not re.search(r'\w', q) or not yes_no(q):
+            return ''
+    if OPTIONS_END.search(q):
+        return q
+    if not yes_no(q):
+        return ''  # Yes / No would not answer it: Needs you still lists it with no buttons (`ask_of`'s bare)
+    links = re.search(r'(?:\s+https?://\S+)+\s*$', q)
+    head, tail = (q[:links.start()], links[0].strip()) if links else (q, '')
+    return f'{head.rstrip()} [Yes / No]' + (f' {tail}' if tail else '')
+
+
+def missed_ask(text: str, uuid: str = '', bare: bool = False) -> list[dict]:
+    """F880: the card of the question `text` (a chat's last message) asks when no `plan ask` stored it: [ask] or [].
+    The miss is logged, once per question."""
+    from agent_runner.chat_question import ask_of
+    q = missed_question(text)
+    a = ask_of(f'DECIDE: {q}', uuid, bare) if q else None
+    if not a:
+        return []
+    if a['id'] not in MISSED:
+        MISSED.add(a['id'])
+        try:
+            S.log(f'a chat asked "{cut_question(q, 120)}" with no stored question (plan ask): its card was made from its words')
+        except Exception:  # noqa: BLE001 - no run state: the card alone
+            pass
+    return [a]
+
+
+def host_target(name: str) -> tuple[str, str]:
+    """(ssh host, project folder there) for `plan ask --host NAME`: a project the hosts list knows by that name, else
+    NAME is the ssh host itself (folder '')."""
+    from agent_runner import project_hosts
+    try:
+        v = project_hosts.load().get(name) or {}
+    except Exception:  # noqa: BLE001
+        v = {}
+    return (str(v['ssh']), str(v.get('path') or '')) if v.get('ssh') else (name, '')
+
+
+def remote_ask(argv: list[str], run=None) -> int:
+    """F880: `plan ask … --host NAME [--project DIR]`: store the question in that machine's runner, over ssh, so a
+    chat for another project asks it there. `run(host, script)` returns its output (tests); exit as the remote's."""
+    import shlex
+    import subprocess
+    import sys
+    argv = list(argv)
+    k = argv.index('--host')
+    if k + 1 >= len(argv):
+        print('plan ask: --host needs a NAME (a project in `hosts`, or an ssh host with --project DIR)', file=sys.stderr)
+        return 2
+    host, folder = host_target(argv[k + 1])
+    del argv[k:k + 2]
+    if '--project' in argv and (j := argv.index('--project')) + 1 < len(argv):
+        folder = argv[j + 1]
+        del argv[j:j + 2]
+    if not folder:
+        print(f'plan ask: --host {host}: no project known by that name; add --project DIR (its folder there)', file=sys.stderr)
+        return 2
+    words = ' '.join(shlex.quote(a) for a in ['plan', 'ask', *argv])
+    script = (f'cd {shlex.quote(folder) if not folder.startswith("~/") else "~/" + shlex.quote(folder[2:])} && '
+              f'if [ -x ./run ]; then ./run {words}; else agent-runner {words}; fi')
+    if run:
+        return run(host, script)
+    r = subprocess.run(['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', host, script],
+                       capture_output=True, text=True, timeout=120)
+    sys.stdout.write(r.stdout)
+    sys.stderr.write(r.stderr)
+    if r.returncode == 0:
+        print(f'(stored on {host}, in {folder})')
+    return r.returncode
