@@ -72,6 +72,65 @@ def _write_end(how: str, tid: str, text: str) -> Path | None:
     return m
 
 
+def done_running_mark(slot: str | int | None = None, c=None) -> Path | None:
+    """B1309: the file a slot's `done` holds while it runs ({pid}); `finish` waits for it to go."""
+    from agent_runner.config import cfg
+    slot = slot if slot is not None else os.environ.get('AGENT_RUNNER_SLOT')
+    return (c or cfg()).notes(f'slot{slot}.doing') if slot not in (None, '') else None
+
+
+def mark_done_running(m: Path | None = None) -> None:
+    """B1309: called at the start of `done` in a slot: leaves its pid in the mark, removed when it exits."""
+    import atexit
+    try:
+        m = m or done_running_mark()
+    except SystemExit:
+        return
+    if m is None:
+        return
+    m.parent.mkdir(parents=True, exist_ok=True)
+    pid = os.getpid()
+    m.write_text(str(pid), encoding='utf-8')
+
+    def clear():
+        try:
+            if m.read_text(encoding='utf-8').strip() == str(pid):
+                m.unlink()
+        except OSError:
+            pass
+    atexit.register(clear)
+
+
+def done_running_pid(m: Path | None) -> int:
+    """B1309: the pid of this slot's `done` still running, or 0 (no mark, or its process is gone)."""
+    try:
+        pid = int(m.read_text(encoding='utf-8').strip()) if m and m.exists() else 0
+    except (OSError, ValueError):
+        return 0
+    if pid <= 0:
+        return 0
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return 0
+    except PermissionError:
+        pass
+    return pid
+
+
+def wait_done(m: Path | None, limit: float, poll: float = 2.0) -> int:
+    """B1309: wait up to `limit` seconds for this slot's running `done` to end; its pid when it still runs, else 0."""
+    import time
+    end = time.monotonic() + limit
+    pid = done_running_pid(m)
+    if pid:
+        print(f'run finish: `done` of this slot is still running (pid {pid}): waiting for it to end.', file=sys.stderr)
+    while pid and time.monotonic() < end:
+        time.sleep(poll)
+        pid = done_running_pid(m)
+    return pid
+
+
 def cmd_finish(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog='run finish', description='End this session now: the task is done (run it '
                                  'after `done`, or `done --blocked`). The summary goes to the run log.')
@@ -83,6 +142,14 @@ def cmd_finish(argv: list[str]) -> int:
         return 0
     from agent_runner.config import RUNNER, finished_mark
     from agent_runner.gitops import git
+    try:
+        running = done_running_mark()
+    except SystemExit:
+        running = None
+    if pid := wait_done(running, float(os.environ.get('AGENT_RUNNER_FINISH_WAIT', '540'))):
+        print(f'run finish: refused: `done` of this slot is still running (pid {pid}); ending the session now would '
+              'lose its commit. Wait for that background command to end, then run finish again.', file=sys.stderr)
+        return 1
     tid = ''
     done = (m := finished_mark()) and m.exists()  # this slot's `done` succeeded
     if not done and (tid := task_here()):
