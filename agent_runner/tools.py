@@ -181,6 +181,8 @@ def cmd_ask(argv: list[str]) -> int:
                                  'task is parked under Needs you, and their answer resumes this session.')
     ap.add_argument('question', help='the question, one short sentence in plain words, with what '
                     'you recommend; longer goes in <notes>/asks/ID.json')
+    ap.add_argument('--own-words', action='store_true',
+                    help='B1297a: the answer is the person\'s own words (a name, a value), so no answer options')
     a = ap.parse_args(argv)
     q = ' '.join(a.question.split())
     if not q:
@@ -192,6 +194,11 @@ def cmd_ask(argv: list[str]) -> int:
         return 2
     if not (tid := task_here()):
         print('run ask: this worktree is not on a task/<ID> branch, so there is no task to park', file=sys.stderr)
+        return 2
+    from agent_runner import asks  # B1297a: 2 to 4 answer options, one recommended, or --own-words
+    from agent_runner.config import cfg
+    if why := asks.options_refusal(q, asks.ask_file(tid, cfg()), 'run ask', a.own_words, decide_only=False):
+        print(why, file=sys.stderr)
         return 2
     _write_end('ask', tid, q)
     print(f'asked: {q}\nStop now. The session ends, {tid} is parked under Needs you with your worktree as it is, and '

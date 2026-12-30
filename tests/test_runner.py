@@ -3626,7 +3626,7 @@ def test_ask_parks_and_resumes(repo: Path, tmp: Path):
     cwd = os.getcwd()
     try:
         os.chdir(d)
-        eq(tools.cmd_ask(['Plain  or coloured output?  I recommend plain.']), 0, '`run ask` takes the question')
+        eq(tools.cmd_ask(['Plain  or coloured output?  I recommend plain.', '--own-words']), 0, '`run ask` takes the question')
     finally:
         os.chdir(cwd)
         if keep is None:
