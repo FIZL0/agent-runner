@@ -12,6 +12,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: T259 live check of restarts with a stale repair waiting; the hour-long hold is filed as B1312 (T259)
 - Changed: checked that a chat's last line stands above the dock on a phone (T255)
 - Changed: checked pause --all on live runs (no code change) (T256)
+- Fixed: verified sunbird's stuck B111 queue entry landed after the after: field fix (T257)
 - Changed: checked the machine-wide build budget across four real live runs (T254)
 - Changed: release 0.154.2 (V133)
 ## 0.154.2 (2026-12-29)
