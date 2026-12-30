@@ -1119,8 +1119,7 @@ def flake_names(said: str) -> list[str]:
     out = []
     for n in re.findall(r"""(?:`[^`]*`|"[^"]*"|(?<!\w)'[^']*'(?!\w)|[^,])+""", said):
         n = n.strip(' *')
-        quoted = re.fullmatch(r"""`([^`]*)`|"([^"]*)"|'([^']*)'""", n)  # the quotes are around the whole name
-        if quoted:  # B1305: a name wholly in quotes is taken as it is, however many words
+        if quoted := re.fullmatch(r"""`([^`]*)`|"([^"]*)"|'([^']*)'""", n):  # B1305: wholly quoted is taken as it is
             n = next(g for g in quoted.groups() if g is not None)
         if (n := n.replace('`', '').strip(' *')) and (quoted or plausible_name(n)):  # the task filed puts it in backticks
             out.append(n)
