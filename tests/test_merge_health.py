@@ -134,6 +134,18 @@ def run() -> None:
     got = RN.remote_logs('h', ['/r/a', '/r/b'], lambda h, s: '@@@ /r/a\n=== x\n@@@ /r/b\n')
     eq('remote logs: split by marker, empty ones left out', got, {'/r/a': '=== x'})
 
+    def sh(_h, script):  # like hosts.ssh_run: a nonzero exit raises
+        import subprocess
+        r = subprocess.run(['sh', '-c', script], capture_output=True, text=True)
+        if r.returncode:
+            raise RuntimeError(f'exit {r.returncode}')
+        return r.stdout
+    with tempfile.TemporaryDirectory() as d:
+        (Path(d) / 'a' / '.runner').mkdir(parents=True)
+        (Path(d) / 'a' / '.runner' / 'run.log').write_text('=== x\n')
+        got = RN.remote_logs('h', [f'{d}/a', f'{d}/missing'], sh)
+        eq('remote logs (B1307): a missing last run.log keeps the others', got, {f'{d}/a': '=== x'})
+
     plan = ('- [ ] **T1** other\n- [~] **R33** (follow-up, low) Merge health: answer which recommended change to queue '
             '(the run filed this) | files: plan/merge-health.md BLOCKED: DECIDE: x\n')
     eq('open item: an open Merge health item is found (T103)', LK.open_item(plan), 'R33')

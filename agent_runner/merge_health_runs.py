@@ -20,7 +20,8 @@ def remote_logs(host: str, paths: list[str], run: Callable[[str, str], str]) -> 
     """{project folder: the tail of its run.log} read over one ssh call."""
     if not paths:
         return {}
-    script = '; '.join(f'echo "@@@ {p}"; tail -n {TAIL} "{p}/.runner/run.log" 2>/dev/null' for p in paths)
+    script = '; '.join(f'echo "@@@ {p}"; tail -n {TAIL} "{p}/.runner/run.log" 2>/dev/null' for p in paths) + '; true'
+    # B1307: a missing last log must not make the whole script exit 1 (ssh_run raises and every log is lost)
     out: dict[str, list[str]] = {}
     cur = None
     for ln in run(host, script).splitlines():
