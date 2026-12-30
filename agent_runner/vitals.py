@@ -816,15 +816,11 @@ def waiting_sids(p: 'Project') -> set[str]:
 
 def slot_session(log: Path, tid: str) -> str:
     """Task `tid`'s latest session in a slot's log, by its header lines; '' for none."""
-    from agent_runner.watch import HEADER
+    from agent_runner.slot_headers import headers
     sid = ''
-    try:
-        with open(log, encoding='utf-8', errors='replace') as fh:
-            for line in fh:
-                if (m := HEADER.match(line)) and m.group(2) == tid:
-                    sid = m.group(3)
-    except OSError:
-        pass
+    for _, t, s, _ in headers(log):
+        if t == tid:
+            sid = s
     return sid
 
 
