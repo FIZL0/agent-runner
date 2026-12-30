@@ -1,0 +1,4 @@
+/* F873: the Chats search field and its hits */
+.chatq{padding:0 var(--s2) var(--s1)} .chatq .setq{width:100%}
+.thread.chathit .t{display:flex;flex-direction:column;gap:2px} .thread.chathit .t>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.thread.chathit .small{font-size:var(--fs-xs)}
