@@ -182,6 +182,7 @@ def test_explains(repo: Path) -> None:
         check(all(o.get('plus') and o.get('minus') for o in d['options']) and d['options'][0].get('rec'),
               f'{tid}: each has a plus and a minus; the first is recommended')
         txt = json.dumps(d)
+        has(txt, 'What the job is for: Make the export button work', f'{tid}: what the job is for')
         has(txt, 'ran 3 times', f'{tid}: how many tries')
         has(txt, 'ran out of time 2', f'{tid}: why each session ended')
         has(txt, '1 file changed, 3 lines added', f'{tid}: how much is saved')
@@ -193,6 +194,9 @@ def test_explains(repo: Path) -> None:
     has(R.brief_line('R17'), 'do not use it', 'Start over: the brief leaves the saved work aside')
     check('R17' in P.open_ids(P.lines(repo / TODO)) and 'R16' in P.open_ids(P.lines(repo / TODO)), 'both open again')
     check('R18' not in P.open_ids(P.lines(repo / TODO)), 'Drop the job: dropped')
+    eq(R.chosen('x — you said: don\'t drop it'), '', 'a negated drop is not a drop')
+    eq(R.chosen('x — you said: Start over'), R.FRESH, 'an answer by its name')
+    eq(R._plain('Finish B803a from leftover/B803a-2'), 'Finish from the saved work', 'no ids or branches')
     eq(git(repo, 'status', '--porcelain', '--', TODO), '', 'committed')
 
 

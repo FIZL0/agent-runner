@@ -223,7 +223,7 @@ def _block(tid: str, r: dict, branch: str) -> bool:
         saved = str(r.get('saved') or f'leftover/{tid}')
         tries = int(r.get('runs') or 0) + 1
         title = _job_title(tid, P.lines(S.ROOT / rel))
-        write_ask(tid, title, saved, tries, branch)  # B1298b: the card explains itself
+        write_ask(tid, title, saved, tries, branch, _purpose(tid, P.lines(S.ROOT / rel)))  # B1298b
         P.block(tid, f'DECIDE: {question(title)} [{" / ".join(ANSWERS)}]', todo=S.ROOT / rel, after=[],
                 keep_ask=True)
         if not commit_plan(f'Plan: block {tid}, its work left uncommitted {tries} times', rel):
@@ -260,7 +260,26 @@ def _job_title(tid: str, ls: list[str]) -> str:
     m = P.ITEM.match(ls[i])
     rest = ls[i][m.end():] if m else ls[i]
     rest = re.sub(r'^\s*\*\*[^*]+\*\*\s*', '', rest)
-    return short_title(rest, 70) or 'this job'
+    return _plain(short_title(rest, 70)) or 'this job'
+
+
+def _plain(t: str) -> str:
+    """`t` without task ids or branch names, for a person."""
+    t = re.sub(r'\b(?:leftover|wip|task)/\S+', 'the saved work', t)
+    t = re.sub(r'\(?\b[A-Z]\d+[a-z]*\b\)?:?\s*', '', t)
+    return ' '.join(t.split()).strip(' ,;:')
+
+
+def _purpose(tid: str, ls: list[str]) -> str:
+    """What the job is for: its plan line's text, plain, in a few sentences."""
+    try:
+        i = P._find(ls, tid)
+    except SystemExit:
+        return ''
+    m = P.ITEM.match(ls[i])
+    rest = re.sub(r'^\s*\*\*[^*]+\*\*\s*', '', ls[i][m.end():] if m else ls[i]).split(' | ')[0]
+    rest = _plain(re.sub(r'[*`]', '', rest))
+    return rest if len(rest) <= 400 else rest[:400].rsplit(' ', 1)[0] + '…'
 
 
 def endings(tid: str, n: int) -> list[str]:
@@ -280,7 +299,7 @@ def endings(tid: str, n: int) -> list[str]:
                 k = e.get('kind')
                 if k == 'started':
                     out.append('')
-                elif out is not None and k in ('finished', 'stalled', 'parked', 'no commits'):
+                elif k in ('finished', 'stalled', 'parked', 'no commits'):
                     why = str(e.get('summary') or e.get('why') or e.get('text') or '').strip()
                     if out and not out[-1]:
                         out[-1] = why
@@ -303,7 +322,7 @@ def how_much(saved: str, branch: str) -> str:
     return f'{f} file{"s" * (f != 1)} changed, {a} line{"s" * (a != 1)} added, {d} removed'
 
 
-def write_ask(tid: str, title: str, saved: str, tries: int, branch: str) -> dict:
+def write_ask(tid: str, title: str, saved: str, tries: int, branch: str, purpose: str = '') -> dict:
     """The ask file under Needs you: what the job is for, what happened, what is saved, and the three answers."""
     from agent_runner.asks import ask_file
     try:
@@ -311,7 +330,8 @@ def write_ask(tid: str, title: str, saved: str, tries: int, branch: str) -> dict
     except Exception:  # noqa: BLE001  (the card never fails on this)
         amount = 'some changed files'
     ends = endings(tid, tries)
-    details = [f'Each of its last {tries} sessions ended with work left uncommitted; the run saved that work.']
+    details = ([f'What the job is for: {purpose}'] if purpose else []) + \
+        [f'Each of its last {tries} sessions ended with work left uncommitted; the run saved that work.']
     details += [f'Session {i}: {w}' for i, w in enumerate(ends, 1)]
     details.append(f'Saved: {amount}.')
     d = {
@@ -339,15 +359,15 @@ def write_ask(tid: str, title: str, saved: str, tries: int, branch: str) -> dict
 
 
 def chosen(text: str) -> str:
-    """Which of the three answers the person's reply in `text` (a task's block) is: PICK, FRESH, DROP or ''."""
+    """Which of the three answers the person's reply in `text` (a task's block) is: PICK, FRESH, DROP or ''. An
+    answer's own words win; else one plain word that names only one of them; an unclear reply is ''."""
     said = text.rsplit(' — ', 1)[-1].lower() if ' — ' in text else ''
-    if 'drop' in said:
-        return DROP
-    if 'start over' in said or 'over' in said.split() or 'fresh' in said:
-        return FRESH
-    if 'pick up' in said or 'saved work' in said or 'go' == said.strip(' .') or 'finish' in said:
-        return PICK
-    return ''
+    named = [a for a in ANSWERS if a.lower() in said]
+    if len(named) == 1:
+        return named[0]
+    hits = {a for a, words in ((PICK, ('pick up', 'saved work', 'finish')), (FRESH, ('start over', 'fresh', 'scratch')),
+                               (DROP, ('drop',))) if any(w in said for w in words)}
+    return hits.pop() if len(hits) == 1 and not re.search(r"\b(don'?t|do not|never|not)\b", said) else ''
 
 
 def answered(tid: str, r: dict, branch: str) -> str:
