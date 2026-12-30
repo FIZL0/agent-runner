@@ -5,6 +5,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Added: plan move ID top on a task waiting in the merge queue gates it alone and lands it next (F888)
+- Fixed: control chats that end on an unstored question now get a decision card; plan ask --host (F880 close) (F880)
 - Fixed: tests/test_red_queue.py no longer fails under load (fixer thread retries git, no wall-clock deadline) (T278)
 - Fixed: tests/test_goal_web.py crashed in prune_notes when no runner was loaded (B1324)
 - Fixed: the cleanup of old chat notes no longer crashes page snapshots (and merge tests) when no project is loaded (B1318)
