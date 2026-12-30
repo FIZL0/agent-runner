@@ -34,12 +34,21 @@ REACHABLE = re.compile(r'\bNAS\b|nginx|proxy manager|\bmac\b|macos|mac ?mini|mac
 HANDS = re.compile(r'real (?:device|phone|iphone|hardware)|on the (?:i?phone|ipad)\b|from the (?:i?phone|ipad)\b|'
                    r'imessage|by eye|by hand|\bears?\b|listen|feel|smart ?watch|\btv\b|\bcar\b|printer|speaker', re.I)
 SIM = re.compile(r'simulator|emulator', re.I)
+# B1320: the Simulator named only as what was already tried or what it cannot do ('tried the simulator',
+# 'the simulator has no VoiceOver speech') makes no check an agent can run.
+SIM_TRIED = re.compile(r'\b(?:tried|attempted|already)\b[^.;]{0,40}\b(?:simulator|emulator)|'
+                       r'\b(?:simulator|emulator)s?\b[^.;]{0,30}\b(?:has no|have no|lacks?|cannot|can\'t|does ?n[o\']t|'
+                       r'is not enough|won\'t|no \w+ speech)', re.I)
 
 
 def reachable(check: str) -> bool:
     """F846: a check an agent runs on a machine it can reach, unless it needs hands or eyes on a real device."""
     t = check or ''
-    return bool(REACHABLE.search(t)) and (bool(SIM.search(t)) or not HANDS.search(t))
+    sim = bool(SIM.search(t)) and not SIM_TRIED.search(t)
+    if SIM.search(t) and not sim:
+        t = SIM.sub('', t)  # B1320: only the rest of the text counts
+        return bool(REACHABLE.search(t)) and not HANDS.search(t) and not re.search(r'i?phone|ipad|\bios\b', t, re.I)
+    return bool(REACHABLE.search(t)) and (sim or not HANDS.search(t))
 
 
 def machine_checkable(check: str) -> bool:
@@ -112,6 +121,12 @@ def _files(o: dict) -> list[str]:
     return ['--files', ','.join(o['files'])] if o.get('files') else []
 
 
+# B1320: a next step that waits on an outside event ('Look again if Apple gives keyboards a call') is no task.
+OUTSIDE = re.compile(r'\b(?:look|check|try|revisit)\b[^.;]{0,15}\bagain (?:if|when|once|after)\b|'
+                     r'\b(?:if|when|once|until)\s+(?:apple|google|microsoft|mozilla|android|ios|the os|upstream|the vendor|'
+                     r'the maintainers?)\b', re.I)
+
+
 def settle(c, tid: str, o: dict, title: str = '') -> dict:
     """`o` with what the runner handles itself taken out of it (queued checks and next tries go into 'filed'), and
     'settled' set; the by-hand steps that truly need a person go on the 'Try these by hand' list."""
@@ -134,6 +149,11 @@ def settle(c, tid: str, o: dict, title: str = '') -> dict:
         o['result'] = 'fixed'
     if o.get('result') in ('partial', 'not possible') and not outcome.follow_ups(c, tid, filed):
         idea = o.get('next') or o.get('idea') or ''
+        if idea and o.get('result') == 'not possible' and OUTSIDE.search(idea):
+            o['note'] = f'not queued: it waits on something outside the project: {idea}'  # B1320: history only
+            o['result'], o['handled'] = 'fixed', True
+            _log(f'{tid} ({title}) {o["note"]} (no card)')
+            idea = ''
         if idea:
             kind = (re.match(r'[A-Z]+', tid) or [''])[0]
             got = _add(c, [kind if kind in ('B', 'F', 'C', 'T', 'D') else 'F', outcome.next_try(title, tid) + idea,
@@ -178,8 +198,10 @@ def settle_hand(c, done: set) -> None:
         if t not in done or v.get('settled'):
             continue
         keep = []
+        from agent_runner.outcome_limits import is_check_follow_up
+        follow_up = is_check_follow_up(v.get('title') or '')  # B1320: B1142's one follow-up limit
         for ch in v.get('checks') or []:
-            if machine_checkable(ch) and _add(c, ['T', check_text(t, plain(v.get("title") or t), ch), '--after', t, '--pri', 'low']):
+            if machine_checkable(ch) and not follow_up and _add(c, ['T', check_text(t, plain(v.get("title") or t), ch), '--after', t, '--pri', 'low']):
                 continue
             keep.append(plain(ch))
         v.update(checks=keep, settled=True)
@@ -192,9 +214,10 @@ def settle_hand(c, done: set) -> None:
     n = sum(len(v.get('checks') or []) for t, v in items.items() if t in done)
     most = by_hand_max(c)
     if most and n > most and not r.get('triage'):
+        half = max(1, most // 2)  # B1320: trimmed to half, so the next check does not start another triage
         got = _add(c, ['T', f'Triage the Try these by hand list: {n} checks, more than [run] by_hand_max ({most}). '
                             'Drop duplicates and stale ones, run what a shared tool here can run, and keep at most '
-                            f'{most} for a person. Check: the list holds at most {most} checks', '--pri', 'low'])
+                            f'{half} for a person. Check: the list holds at most {half} checks', '--pri', 'low'])
         if got:
             r['triage'] = got
             changed = True
@@ -247,8 +270,10 @@ def resort(c, r: dict, items: dict, done: set) -> bool:
         if t not in done:
             continue
         keep = []
+        from agent_runner.outcome_limits import is_check_follow_up
+        follow_up = is_check_follow_up(v.get('title') or '')  # B1320: B1142's one follow-up limit
         for ch in v.get('checks') or []:
-            if not needs_hands(ch, tools) and _add(c, ['T', check_text(t, plain(v.get('title') or t), ch), '--after', t, '--pri', 'low']):
+            if not follow_up and not needs_hands(ch, tools) and _add(c, ['T', check_text(t, plain(v.get('title') or t), ch), '--after', t, '--pri', 'low']):
                 continue
             keep.append(ch)
         v['checks'] = keep
