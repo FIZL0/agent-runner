@@ -402,8 +402,8 @@ def serve(end: threading.Event, handed: bool = False) -> int:
         why, idle = '', Idle(use)
         while not why:
             held_messages()
-            why = 'a run or a command asked' if asked_to_end() else f'no page was open for {IDLE:g} s' if idle.ends() \
-                else 'ended' if end.wait(LOOK) else ''
+            why = 'its project is gone' if not Path(S.C.root).is_dir() else 'a run or a command asked' if asked_to_end() \
+                else f'no page was open for {IDLE:g} s' if idle.ends() else 'ended' if end.wait(LOOK) else ''
         S.log(f'run page: the page-only process ends ({why}); chats go on')
     finally:
         live.unlink(missing_ok=True)
