@@ -95,4 +95,21 @@ q.passed("A", t["A"])
 check("B1270: confirmed once A passed", q.confirm() == ["B"] and q.evicted == ["B"])
 check("B1270: A lands", q.land() == ["A"])
 
+# B1315: the holds of a long queue are worked out in one pass (35 entries
+# took over an hour when each asked every one ahead again)
+import time
+q = MergeQueue()
+for i in range(200):
+    q.add(f"T{i}", i, after=(f"T{i - 1}",) if i % 3 == 1 else ("GONE",) if i % 50 == 49 else ())
+t0 = time.monotonic()
+t = dict(q.to_test())
+check("B1315: a queue of 200 is quick", time.monotonic() - t0 < 5)
+held = [f"T{i}" for i in range(200) if q.held(f"T{i}")]
+check("B1315: held on what never comes, or on a held entry ahead",
+      held == [f"T{i}" for i in range(200) if (i % 3 != 1 and i % 50 == 49)
+               or (i % 3 == 1 and (i - 1) % 50 == 49 and (i - 1) % 3 != 1)])
+check("B1315: a stack leaves the held ones out",
+      t["T199" if "T199" in t else "T198"] == tuple(f"T{i}" for i in range(199 if "T199" in t else 198)
+                                                       if f"T{i}" not in held))
+
 sys.exit(1 if fails else 0)
