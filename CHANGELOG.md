@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: tests/test_red_queue.py no longer fails under load (fixer thread retries git, no wall-clock deadline) (T278)
 - Fixed: tests/test_goal_web.py crashed in prune_notes when no runner was loaded (B1324)
 - Changed: the run page shows the loop logo by the greeting, at the sidebar's top and in chats, in either theme (F883)
 - Changed: merge health advises one slot fewer instead of gates_max = 3 when the machine was short of memory (F871b)
