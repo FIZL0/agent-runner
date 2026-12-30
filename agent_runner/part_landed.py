@@ -172,10 +172,21 @@ def _last_summary(tid: str) -> str:
     return said if len(said) <= 300 else said[:299].rsplit(' ', 1)[0] + '…'
 
 
+def _first_sentence(tid: str, todo) -> str:
+    """B1298c: the task's whole first sentence, its `| files:` tail and tags off, never cut mid-way."""
+    for l in P.lines(todo):
+        m = P.ITEM.match(l)
+        if m and m.group(3) == tid:
+            text = P.one_line(l.split('**', 2)[-1]).split(' | ')[0]
+            text = re.sub(r'^\s*\([^()]*\)\s*', '', text).strip()
+            return re.split(r'(?<=[.!?])\s+(?=[A-Z`\'"(])', text, maxsplit=1)[0].strip().rstrip('.')
+    return ''
+
+
 def rest_text(tid: str, todo) -> str:
     """B1046: the text of a task for what `tid` left undone: its title, 'the rest of <tid>', the session's last
     summary and the task's files; '' when the task has no text to make one from."""
-    title = _title(tid, todo)
+    title = _first_sentence(tid, todo)
     if not title:
         return ''
     files = ''
@@ -183,7 +194,7 @@ def rest_text(tid: str, todo) -> str:
         if (m := P.ITEM.match(l)) and m.group(3) == tid and (f := re.search(r'\|\s*files:\s*([^|]+)', l)):
             files = f' | files: {f.group(1).strip()}'
     said = _last_summary(tid)
-    said = f' (its session said: {said})' if said else ''
+    said = f' (left to do, from its last session: {said})' if said else ''
     return f'{title}: the rest of {tid}{said}{files}'
 
 
