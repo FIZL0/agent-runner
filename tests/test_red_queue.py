@@ -69,23 +69,39 @@ def fixer(d: Path, found: list, stop: threading.Event, word: str = 'daily_double
     # No wall-clock deadline (a loaded machine is slow to file the fix): it runs until the test sets stop.
     # The runner commits to the same checkout meanwhile, so a git step that meets its index.lock or a
     # changed TODO.md is tried again from the top rather than killing this thread (T278).
-    waited = False
+    # T283: the fix lands holding state.LANDING, as a real landing does, so the runner never commits or merges in
+    # the checkout halfway through it (its F800 step once committed the half-written tick, and the retry then found
+    # no open fix and never said so). Each step is idempotent, and it ends only once main itself is green and ticked.
+    from agent_runner import red_queue, state as S
+    fix, waited = None, False
     while not stop.is_set():
         try:
-            text = git(d, 'show', 'main:plan/TODO.md')
-            if m := re.search(r'- \[ \] \*\*(B\d+)\*\* .*' + re.escape(word), text):
+            if fix is None:
+                if m := re.search(r'- \[ \] \*\*(B\d+)\*\* .*' + re.escape(word), git(d, 'show', 'main:plan/TODO.md')):
+                    fix = m.group(1)
+            if fix is not None:
                 if not waited:
-                    time.sleep(1)  # the second entry meets the same failure meanwhile
+                    # T283: every entry is held for the fix before it lands. A gate that ran on the red tip and
+                    # is checked after the fix landed sees main green and parks the entry (a race in the
+                    # product, filed apart), so a fixed sleep here made 'nothing parked' fail under load.
+                    if len(red_queue.WAITING) < 2:
+                        time.sleep(0.2)
+                        continue
                     waited = True
-                if (d / 'RED').exists():
+                with S.LANDING:
+                    if (d / 'RED').exists():
+                        (d / 'RED').unlink()
                     git(d, 'rm', '-q', '--cached', '--ignore-unmatch', 'RED')
-                    (d / 'RED').unlink()
-                p = d / 'plan/TODO.md'
-                p.write_text(git(d, 'show', 'main:plan/TODO.md').replace(
-                    f'- [ ] **{m.group(1)}**', f'- [x] **{m.group(1)}**'), encoding='utf-8')
-                git(d, 'commit', '-q', '-am', f'{m.group(1)}: main green again')
-                found.append(m.group(1))
-                return
+                    p = d / 'plan/TODO.md'
+                    p.write_text(git(d, 'show', 'HEAD:plan/TODO.md').replace(
+                        f'- [ ] **{fix}**', f'- [x] **{fix}**'), encoding='utf-8')
+                    git(d, 'add', 'plan/TODO.md')
+                    if git(d, 'diff', '--cached', '--name-only').strip():
+                        git(d, 'commit', '-q', '-m', f'{fix}: main green again')
+                tree = git(d, 'ls-tree', '--name-only', 'main').split()
+                if 'RED' not in tree and f'- [x] **{fix}**' in git(d, 'show', 'main:plan/TODO.md'):
+                    found.append(fix)
+                    return
         except (AssertionError, OSError):
             pass
         time.sleep(0.3)
