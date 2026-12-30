@@ -75,6 +75,7 @@ class QueueRun:
         self.pool = GP.GatePool(root or self.repo.parent / 'gates', self._cmd, size=size, repo=self.repo,
                                 prepare=self._prepare, failures=FM.GATE_FAILURES, retest=FM.retest_cmd,
                                 file_flake=self._flake, **kw)
+        self.queue.depth = max(2, self.pool.size or 0) or None  # B1330: a failure re-gates at most this many
 
     def _flake(self, name: str, tid: str) -> None:
         """B1227: a test file that failed in `tid`'s gate and passed alone: noted, and the entry keeps its place."""
@@ -206,6 +207,7 @@ class QueueRun:
             # B1295: the queue honours [run] test_since, on the shared branch's tip (it only moves on a passed gate)
             self.since_full += 1
             self.full_gates.discard(tid)
+            self._note_suites(tid, changed, None)
             self.log(f'{tid}: the gate tests what changed since {base[:9]} ([run] test_since replaces [run] test here: it runs the '
                      'checks it names)')
             return since.replace('{base}', base)
@@ -214,10 +216,19 @@ class QueueRun:
             suites, full = test_map.suites(d), True
         self.since_full = 0 if full else self.since_full + 1
         (self.full_gates.add if full else self.full_gates.discard)(tid)
+        self._note_suites(tid, changed, None if full else suites)
         if not full and suites and suites[0].startswith(test_map.CARGO):
             self.log(f'{tid}: only Rust integration tests changed; the gate narrows `cargo test` to '
                      f'{", ".join(s.split(":", 2)[2] for s in suites)} and runs the rest of [run] test whole')
         return self._gate_cmd(tid, d, suites, full)
+
+    def _note_suites(self, tid: str, changed: list, suites) -> None:
+        """B1330: what the entry's gate covers, so a failure ahead keeps a disjoint pass."""
+        try:
+            e = self.queue._get(tid)
+        except KeyError:
+            return
+        e.files, e.suites = tuple(changed), (tuple(suites) if suites is not None else None)
 
     def _start(self) -> None:
         self.waiting += [t for t, _ in self.queue.to_test()]

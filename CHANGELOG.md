@@ -6,6 +6,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Changed: loop tests split by area (C120)
 - Changed: loop.py's slot start and reap moved to loop_fill.py and loop_reap.py (C116)
+- Fixed: one failed task in the merge queue no longer re-gates the whole stack: the stack is capped at the gate count and unrelated passes are kept (B1330)
 - Fixed: control chats that end on an unstored question now get a decision card; plan ask --host (F880 close) (F880)
 - Changed: release 0.154.4 (V135)
 ## 0.154.4 (2026-12-30)

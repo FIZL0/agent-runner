@@ -21,13 +21,17 @@ class Entry:
         self.urgent = urgent          # fix for a red main, or critical
         self.state = PENDING
         self.base = None              # tuple of task ids it was tested on
+        self.files = ()               # B1330: its own changed files
+        self.suites = None            # B1330: suites its gate ran (None: unknown or whole)
+        self.failed_suites = ()       # B1330: suites that failed in its gate
 
     def __repr__(self):
         return f"Entry({self.task!r}, {self.state}, base={self.base})"
 
 
 class MergeQueue:
-    def __init__(self, on_main=None):
+    def __init__(self, on_main=None, depth=None):
+        self.depth = depth            # B1330: at most this many entries stacked at once (None: no cap)
         self.on_main = on_main or (lambda t: False)  # B1199: is the task's work on main?
         self._on = set()              # after ids seen on main (they stay there)
         self.entries = []             # ordered, never yet landed
@@ -109,8 +113,14 @@ class MergeQueue:
     def to_test(self):
         """Entries whose gate should start now, each with its stack."""
         out = []
+        n = 0                         # B1330: unheld entries ahead in the window
         for e in self.entries:
-            if e.state == PENDING and not (e.after and self.held(e.task)):
+            if e.after and self.held(e.task):
+                continue
+            if self.depth and n >= self.depth:
+                break                 # waits until entries ahead land
+            n += 1
+            if e.state == PENDING:
                 e.state = TESTING
                 e.base = self.ahead(e.task)
                 out.append((e.task, e.base))
@@ -128,10 +138,12 @@ class MergeQueue:
             e.state = PASSED
         return e.state == PASSED
 
-    def failed(self, task, base):
+    def failed(self, task, base, suites=None):
         e = self._get(task)
         if e.state != TESTING or e.base != tuple(base):
             return False              # a stale gate's result: ignore
+        if suites:
+            e.failed_suites = tuple(suites)
         if any(self._get(t).state != PASSED for t in e.base
                if any(o.task == t for o in self.entries)):
             # B1270: failed on entries ahead not yet passed: the blame waits
@@ -159,7 +171,21 @@ class MergeQueue:
         del self.entries[i]
         self.evicted.append(task)
         self._after[task] = e.after
+        self._keep_passes(e, i)
         self._restack(i)
+
+    def _keep_passes(self, gone, i):
+        """B1330: a passed entry behind `gone` keeps its pass (and drops `gone`
+        from its stack) when what `gone` touches (its files, the suites it ran
+        and that failed) does not overlap the suites the entry behind ran.
+        Unknown or whole runs on either side overlap everything."""
+        if gone.suites is None:
+            return
+        hit = set(gone.files) | set(gone.suites) | set(gone.failed_suites)
+        for o in self.entries[i:]:
+            if (o.state == PASSED and o.base and gone.task in o.base
+                    and o.suites is not None and not hit & set(o.suites)):
+                o.base = tuple(t for t in o.base if t != gone.task)
 
     def _restack(self, i):
         """Entries at or behind i whose stack changed are rebuilt."""

@@ -112,4 +112,30 @@ check("B1315: a stack leaves the held ones out",
       t["T199" if "T199" in t else "T198"] == tuple(f"T{i}" for i in range(199 if "T199" in t else 198)
                                                        if f"T{i}" not in held))
 
+# B1330: 20 entries queue, entry 2 fails: at most gates_max re-gate; a
+# disjoint passed entry keeps its pass, an overlapping one re-gates
+q = MergeQueue()
+q.depth = 4
+names = [f"E{i}" for i in range(20)]
+for i, n in enumerate(names):
+    q.add(n, i)
+t = dict(q.to_test())
+check("B1330: at most depth entries gated at once", len(t) <= 4)
+suites = {"E0": ("a",), "E1": ("b",), "E2": ("c",), "E3": ("b",)}
+for n in t:
+    q._get(n).suites = suites.get(n)
+q._get("E1").files = ("x.py",)
+for n in ("E0", "E2", "E3"):
+    q.passed(n, t[n])
+before = {n: q._get(n).state for n in names}
+try:
+    q.failed("E1", t["E1"], suites=("b",))
+except TypeError:
+    q.failed("E1", t["E1"])
+regated = [n for n in names if n != "E1" and before[n] != "pending" and q._get(n).state == "pending"]
+check("B1330: at most depth entries re-gate", len(regated) <= 4)
+check("B1330: a disjoint entry keeps its pass", q._get("E2").state == "passed")
+check("B1330: an overlapping entry re-gates", q._get("E3").state == "pending")
+check("B1330: the disjoint entry lands without a new gate", q.land() == ["E0", "E2"])
+
 sys.exit(1 if fails else 0)
