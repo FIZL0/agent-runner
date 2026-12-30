@@ -98,7 +98,7 @@ def test_done(root: Path, env: dict) -> None:
     blocked('F1', f'CONFIRM: {LONG}')
     refused('F1', f'CONFIRM: {LONG}', 'no ask file')  # the file is the last ask's
     blocked('F2', f'BLOCKED: {LONG}', '--after', 'F4')  # asks the person nothing
-    blocked('F3', f'DECIDE: Which button? [Press it / Leave it] {LONG}')  # noted, as before
+    blocked('F3', f'DECIDE: Which button? [Press it (recommended) / Leave it] {LONG}')  # noted, as before
 
     print('a CONFIRM or BLOCKED that waits on an open task or release')
     refused('R17', 'BLOCKED: the run is 0.62.0; release V5 and upgrade, then this reruns',

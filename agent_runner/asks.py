@@ -450,6 +450,38 @@ def _has_ask_file(tid: str, c) -> bool:
         return False
 
 
+OPTIONS_MIN, OPTIONS_MAX = 2, 4
+OWN_WORDS = '--own-words'
+
+
+def options_refusal(question: str, path: Path | None, prog: str, own_words: bool = False,
+                    decide_only: bool = True, has_sheet: bool = False) -> str | None:
+    """B1297a: why an ask (`run ask`) or a `done --blocked "DECIDE: ..."` is refused for its answer options, or None.
+    It needs 2 to 4 options, exactly one recommended, in the bracket or the ask file's "options", so its Needs you
+    card has answer buttons. `own_words` lets through a question that needs the person's own words; a pick sheet or
+    a page (a link) holding the choice passes too."""
+    from agent_runner.ask_rules import _ask_options, _rec, bracket_options
+    q = question or ''
+    if own_words or has_sheet or (decide_only and not re.match(r'\s*DECIDE:', q)):
+        return None
+    opts = bracket_options(q) or _ask_options(path)
+    if not opts and re.search(r'https?://|/concept/', q):
+        return None
+    recs = sum(1 for o in opts if _rec(o))
+    if OPTIONS_MIN <= len(opts) <= OPTIONS_MAX and recs == 1:
+        return None
+    if not opts:
+        what = 'has no answer options, so its card under Needs you would offer only Reply, Chat and Drop'
+    elif not OPTIONS_MIN <= len(opts) <= OPTIONS_MAX:
+        what = f'has {len(opts)} answer option{"s" * (len(opts) != 1)}'
+    else:
+        what = f'has {recs} recommended options'
+    return (f'{prog}: the question {what}. Give {OPTIONS_MIN} to {OPTIONS_MAX} options, exactly one recommended: end '
+            f'the question with them in a bracket, e.g. [Keep it (recommended) / Remove it], or write them to '
+            f'{path} as "options": [{{"name": "Keep it", "rec": true}}, {{"name": "Remove it"}}]. If the answer must '
+            f'be the person\'s own words (a name, a value), add {OWN_WORDS}. Nothing asked.')
+
+
 def line_refusal(tid: str, why: str, after: str | None, until: str | None, c, prog: str) -> str | None:
     """B795: why `done --blocked` refuses this CONFIRM or BLOCKED line, or None: it waits on an open task or release
     with no `--after`, or it is over LINE_MAX characters with no ask file."""
