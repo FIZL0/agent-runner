@@ -182,6 +182,17 @@ def keep_work(tid: str, n: int | None, branch: str) -> tuple[str, str]:
     return wip, bad
 
 
+def unmerged_halt(tid: str, branch: str) -> str:
+    """B19/B1306: finished task `tid` was halted before its merge, so it never lands. A drop throws its branch away;
+    a change of its text (or a take back) keeps its commits on wip/<tid>, never deletes them. Returns what was done."""
+    if halt_requests().get(tid) == 'drop':
+        did = discard_task(tid, None)
+        return 'its finished branch never merged' + (f' ({", ".join(did)})' if did else '')
+    wip, bad = keep_work(tid, None, branch)
+    return ('its finished branch never merged' + (f'; its commits are kept on {wip}' if wip else '')
+            + (f'; {bad}' if bad else ''))
+
+
 def cancels(procs: dict, running: dict, free_at: dict, tried: set, branch: str) -> None:
     """F426d: act on `plan cancel`: the task's session is ended, its work kept (`keep_work`) and its slot freed; the
     command then parks the task. One that is finished or merging is refused, and nothing of it changes."""

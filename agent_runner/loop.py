@@ -321,7 +321,7 @@ def end_sessions(procs: dict, running: dict) -> None:
     running.clear()
 
 
-from agent_runner.loop_requests import (DISCARDED, halt_requests, halt_answer, discard_task, halts, tell_requests, tell_answer, tells, restyle_requests, restyle_mark, type_into, park_for_restyle, restyle_landed, restyles)  # noqa: F401
+from agent_runner.loop_requests import (DISCARDED, halt_requests, halt_answer, discard_task, halts, tell_requests, tell_answer, tells, restyle_requests, restyle_mark, type_into, park_for_restyle, restyle_landed, restyles, unmerged_halt)  # noqa: F401
 
 
 def power_now() -> None:
@@ -498,8 +498,7 @@ def _finish(tid: str, n: int, sid: str, branch: str) -> bool:
     if (unsettled := agent_hold.once_right(tid, lambda: stack.settle(tid, branch, halted), halted)) is False and not halted():
         return False  # F198, B764c
     if halted():  # B19: dropped or changed before its merge: never lands
-        did = discard_task(tid, None)
-        DISCARDED[tid] = 'its finished branch never merged' + (f' ({", ".join(did)})' if did else '')
+        DISCARDED[tid] = unmerged_halt(tid, branch)  # B1306: a changed one keeps its commits on wip/<ID>
         return True
     landed_for = ''
     if rs := restyle_mark(tid):  # F19: a restyle held it while it ran

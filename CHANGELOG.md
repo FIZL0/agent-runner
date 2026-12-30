@@ -39,6 +39,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: checked pause --all on live runs (no code change) (T256)
 - Fixed: verified sunbird's stuck B111 queue entry landed after the after: field fix (T257)
 - Fixed: the queued-message bubble on the Chat page no longer covers feed lines; it docks flush on the box (B1293)
+- Fixed: plan edit of only priority, waits, model or size no longer deletes a finished task's branch unmerged; a text edit keeps its commits on wip/<ID> (B1306)
 - Changed: checked the machine-wide build budget across four real live runs (T254)
 - Changed: release 0.154.2 (V133)
 ## 0.154.2 (2026-12-29)

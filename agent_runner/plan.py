@@ -2694,7 +2694,9 @@ def main(argv: list[str] | None = None) -> int:
             rc = _main(argv, c)
     if not argv:  # B821: the index, an edit of nothing
         return rc
+    fields_only = False  # B1306: an edit of fields alone (priority, waits, model, size…) never halts its work
     if not rc and argv[0] == 'edit' and len(argv) > 2:  # F45: a slot running it hears of it, as on a change
+        fields_only = not edit_changes_text(argv[2:])
         got = section(ensure()[0], argv[1])[:1]
         now = re.sub(r'^\s*- \[.\] \*\*[^*]+\*\*\s*', '', _unblocked(got[0])) if got else ''
         argv = ['change', argv[1], f'it now reads: {now}']
@@ -2707,6 +2709,8 @@ def main(argv: list[str] | None = None) -> int:
             told, said = tell(c, argv[1], ' '.join(argv[2:]), 'change')
             if told is not False:
                 print(said)
+                return rc
+            if fields_only:  # B1306: no slot to tell: the run's work on it (running or merging) goes on as it is
                 return rc
             if said and _asks_now(c, argv[1], run_on(c, argv[1])):
                 print(said + _not_told(argv[1], ' '.join(argv[2:]), c))  # B770: never halt it, its work waits too
@@ -3357,6 +3361,21 @@ def _p_retry(a, x):
     else:
         note(a.id, text)
     return x.say(f'{a.id} queued again: {info["next"]}')
+
+
+def edit_changes_text(rest: list[str]) -> bool:
+    """B1306: whether `plan edit ID <rest>` gives new text. Only then is it a change that a slot running the task
+    hears of (or that halts it); priority, files, waits, model, size, kind or tags alone never stop or discard
+    running or finished work."""
+    rest = alone_flag(ui_flag(list(rest))[0])[0]
+    if '--kind' in rest:
+        k = rest.index('--kind')
+        rest = rest[:k] + rest[k + 2:]
+    rest = [w for w in rest if w not in ('@', '--last', '--force', '--wait-for')]
+    try:
+        return bool(add_args(rest)[0].strip())
+    except SystemExit:
+        return False
 
 
 def _p_edit(a, x):
