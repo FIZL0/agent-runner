@@ -118,8 +118,8 @@ def test_run(tmp: Path) -> None:
         eq(state(), 'running', 'the process that started it is gone, and it runs')
         pid = pid_of()
         check(os.getsid(pid) == pid, 'detached')
-        group = lambda: [l.split()[0] for l in subprocess.run(['ps', '-A', '-o', 'pid=,pgid='], capture_output=True, text=True)  # noqa: E731
-                         .stdout.splitlines() if l.split()[1] == str(pid)]
+        group = lambda: [l.split()[0] for l in subprocess.run(['ps', '-A', '-o', 'pid=,pgid=,stat='], capture_output=True, text=True)  # noqa: E731
+                         .stdout.splitlines() if l.split()[1] == str(pid) and not l.split()[2].startswith('Z')]  # B1316: not an ended one
         check(wait(lambda: len(group()) >= 3), 'shell, command and its child', group())
         for r in (op('start', name='rig'), dict(ok=True, out=cmd('start', 'rig')[1])):
             check(r['ok'] and 'running' in r['out'], 'a second start says so', r)
@@ -283,7 +283,20 @@ def test_rules() -> None:
         op('remove', name='rig')
 
 
+def test_zombie_group() -> None:
+    print('B1316: a group whose last process ended but is not collected yet (a slot shim or a gate adopts it) is gone')
+    p = subprocess.Popen(['sh', '-c', 'sleep 0.2 & exec sleep 600'], start_new_session=True)
+    check(wait(lambda: len([l for l in subprocess.run(['ps', '-A', '-o', 'pgid=,stat='], capture_output=True, text=True)
+                            .stdout.splitlines() if l.split()[0] == str(p.pid) and l.split()[1].startswith('Z')]) == 1),
+          'its child ended and waits to be collected')
+    p.kill()
+    p.wait()
+    eq(DP._group(p.pid), False, 'the group reads as gone')
+
+
 def main() -> int:
+    from agent_runner import reaper
+    reaper.adopt()  # B1316: like a gate or a slot shim, which collect what they adopt only now and then
     if os.name == 'nt':
         print('skipped: process groups are POSIX')
         return 0
@@ -293,7 +306,7 @@ def main() -> int:
         os.environ['AGENT_RUNNER_HOME_CONFIG'] = str(tmp / 'homecfg')
         state_m.init(make_repo(tmp))
         try:
-            return report([test_address, test_page_only, lambda: test_run(tmp), test_once, test_ends,
+            return report([test_zombie_group, test_address, test_page_only, lambda: test_run(tmp), test_once, test_ends,
                            lambda: test_edit_remove(tmp), test_killed, lambda: test_log(tmp), test_rules])
         finally:
             for n in list(D.load()['devices']):  # a failed check leaves no process behind
