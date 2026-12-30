@@ -58,10 +58,14 @@ DISK_GB = 2.0            # disk one more agent's worktree and temp folder take
 ROOM_MAX = 6             # the most "room for N more" ever says
 HOT_C = 90.0             # a CPU or GPU this hot is an alert
 MEM_LOW = 0.10           # less memory free than this share of it is an alert
+IO_FULL_300 = 25.0       # F864: % of the last 5 minutes every task stalled on disk I/O (PSI full avg300): an alert
+IO_SOME_60 = 60.0        # F864: % of the last minute some task stalled on disk I/O (PSI some avg60): an alert
+SWAP_FULL = 0.85         # F864: more swap used than this share of it is an alert
 TMP_ALERT_SHARE = 0.05   # session temp folders past this share of the disk, after the auto-clean, are an alert
 ENDED_AFTER = 3600.0     # s with no write before a session temp folder no process names counts as ended
 ANY_SID = '*'            # among the waiting sessions: one that cannot be named waits, so none counts as ended
 MAIN_ENDED_AFTER = 24 * 3600.0  # the same for a session in a main checkout
+STALE_AFTER = 3 * 24 * 3600.0  # B1288: s with no write after which a folder counts as ended even while an unreadable wait (ANY_SID) is around
 FOOTPRINT_EVERY = 600.0  # s between footprint walks
 PEER_TIMEOUT = 3.0
 SESSION_DIR = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
@@ -125,7 +129,25 @@ def linux_mem(proc: Path = Path('/proc')) -> dict | None:
             kb[k.strip()] = n * 1024
     if 'MemTotal' not in kb or 'MemAvailable' not in kb:
         return None
-    return {'total': int(kb['MemTotal']), 'avail': int(kb['MemAvailable'])}
+    out = {'total': int(kb['MemTotal']), 'avail': int(kb['MemAvailable'])}
+    if kb.get('SwapTotal'):  # F864
+        out['swap_total'], out['swap_free'] = int(kb['SwapTotal']), int(kb.get('SwapFree', 0))
+    return out
+
+
+def linux_io_pressure(proc: Path = Path('/proc')) -> dict | None:
+    """F864: /proc/pressure/io as {'some60', 'full300'} (% of time stalled), None when unreadable."""
+    text = _read(proc / 'pressure' / 'io')
+    if not text:
+        return None
+    out = {}
+    for line in text.splitlines():
+        kind, *fields = line.split()
+        vals = dict(f.split('=', 1) for f in fields if '=' in f)
+        want = {'some': 'avg60', 'full': 'avg300'}.get(kind)
+        if want and (n := _num(vals.get(want, ''))) is not None:
+            out[kind + want[3:]] = float(n)
+    return out or None
 
 
 def linux_load(proc: Path = Path('/proc')) -> float | None:
@@ -380,6 +402,8 @@ class Sampler:
                 cpu['load'] = l
             if mem := linux_mem(self.proc):
                 snap['mem'] = mem
+            if io := linux_io_pressure(self.proc):
+                snap['io'] = io
             sensors = hwmon_sensors(self.sysfs)
             if sensors:
                 snap['sensors'] = sensors
@@ -523,6 +547,16 @@ def alerts(snap: dict, min_free_gb: float = 10, foot: dict | None = None) -> lis
     if (m := snap.get('mem')) and m['total'] and m['avail'] / m['total'] < MEM_LOW:
         out.append({'id': f'{host}:memory', 'clean': False,
                     'what': f'{host}: memory nearly full, {m["avail"] / GB:.1f} GB free of {m["total"] / GB:.0f} GB'})
+    if m and m.get('swap_total') and 1 - m.get('swap_free', 0) / m['swap_total'] > SWAP_FULL:  # F864
+        used = m['swap_total'] - m.get('swap_free', 0)
+        out.append({'id': f'{host}:swap', 'clean': False,
+                    'what': f'{host}: swap nearly full, {size_words(used)} used of {size_words(m["swap_total"])}: '
+                            f'the desktop may freeze'})
+    io = snap.get('io') or {}
+    if io.get('full300', 0) > IO_FULL_300 or io.get('some60', 0) > IO_SOME_60:  # F864
+        said = (f'all tasks stalled on disk {io["full300"]:.0f}% of the last 5 minutes'
+                if io.get('full300', 0) > IO_FULL_300 else f'tasks stalled on disk {io["some60"]:.0f}% of the last minute')
+        out.append({'id': f'{host}:io', 'clean': False, 'what': f'{host}: disk I/O pressure, {said}'})
     tmp = (foot or {}).get('tmp')
     if tmp is not None and (d := snap.get('disk')) and d.get('total') and tmp > TMP_ALERT_SHARE * d['total']:
         said = (f'{host}: session temp folders use {size_words(tmp)} '
@@ -879,6 +913,15 @@ def session_folders(projects: list[Project], roots: list[Path], main: bool = Fal
     return out
 
 
+def tmpdir_leftovers(root: str | None = None) -> list[Path]:
+    """The folders right under CLAUDE_CODE_TMPDIR that are not Claude Code's `claude-<uid>` trees: leftovers
+    the session temp folder walk never sees, still part of the tmp footprint."""
+    root = os.environ.get('CLAUDE_CODE_TMPDIR') if root is None else root
+    if not root:
+        return []
+    return [d for d in _dirs(Path(root)) if not re.fullmatch(r'claude-\d+', d.name)]
+
+
 def inside(root: Path, d: Path) -> bool:
     """Is `d` really where its path says under `root`: no symlink on the way?"""
     try:
@@ -924,6 +967,10 @@ def footprint(projects: list[Project], live: set[str] | None, now: float | None 
             out['tmp'] += n
             out['tmps'].append({'path': str(d), 'size': n})
             temps.append((p, d, n, main))
+    for d in tmpdir_leftovers():  # B1288: counted and named, never removed by itself
+        n = size(d)
+        out['tmp'] += n
+        out['tmps'].append({'path': str(d), 'size': n})
     waits = set().union(*(waiting_sids(p) for p in projects))
     rank(out)
     out['total'] = out['worktrees'] + out['tmp'] + out['logs']
@@ -980,9 +1027,12 @@ def session_ended(d: Path, main: bool, live: set[str] | None, registry: bool, wa
     nothing wrote to it in ENDED_AFTER (`main`, one in a main checkout: MAIN_ENDED_AFTER)? Never where /proc
     cannot tell (`live` None), nor, in a main checkout, when Claude Code's registry could not be read in full
     (`registry`): a person's own session names no id on its command line."""
-    if live is None or (main and not registry) or d.name in live or d.name in waits or ANY_SID in waits:
+    if live is None or (main and not registry) or d.name in live or d.name in waits:
         return False
-    return now - written(d) >= (MAIN_ENDED_AFTER if main else ENDED_AFTER)
+    idle = now - written(d)
+    if ANY_SID in waits:  # B1288: an unreadable wait no longer keeps every folder for ever, only recent ones
+        return idle >= STALE_AFTER
+    return idle >= (MAIN_ENDED_AFTER if main else ENDED_AFTER)
 
 
 def auto_clean(foot: dict, projects: list[Project], look, now: float, size=du, written=newest_write,

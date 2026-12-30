@@ -479,7 +479,8 @@ def test_auto_clean():
         check(str(dirs['h25']) in listed and str(dirs['opened']) not in listed, 'it lists a main checkout\'s ended one')
         write(f.p.notes / 'B9.resume', '{"slot": 1')
         v.refresh_footprint([f.p], now)
-        check(there() == before and f.ended.exists(), 'a resume that cannot be read may name any session: none goes')
+        check(not f.ended.exists() and all(d.exists() for d in dirs.values()),
+              'a resume that cannot be read may name any session: only those quiet for days go (B1288)')
         (f.p.notes / 'B9.resume').unlink()
         write(f.p.notes / 'control6.ask', 'a1111111-1111-1111-1111-111111111111\n')  # a one-ask mark: waits for nothing
         write(reg / '11.json', '{broken')
@@ -835,7 +836,36 @@ def test_sessions():
        'slots no marker names: by the worktree their processes work in')
 
 
+def test_stale_with_unreadable_wait():
+    print('B1288: an unreadable wait keeps only recent temp folders; leftovers under CLAUDE_CODE_TMPDIR count')
+    t = tmpdir()
+    d = t / 'x'
+    d.mkdir()
+    old, new = (lambda _: 0.0), (lambda _: 1e9 - 3600 * 5)
+    check(V.session_ended(d, False, set(), True, {V.ANY_SID}, 1e9, old), 'untouched for days: ended despite ANY_SID')
+    check(not V.session_ended(d, False, set(), True, {V.ANY_SID}, 1e9, new), 'written hours ago: kept under ANY_SID')
+    check(V.session_ended(d, False, set(), True, set(), 1e9, new), 'without ANY_SID the hour cutoff holds')
+    for n in ('claude-1000', 'leftover', 'other'):
+        (t / 'root' / n).mkdir(parents=True)
+    eq([p.name for p in V.tmpdir_leftovers(str(t / 'root'))], ['leftover', 'other'], 'claude-<uid> trees are not leftovers')
+
+
+def test_io_swap_alerts():
+    print('F864: sustained disk I/O stalls and a nearly full swap are alerts')
+    t = tmpdir()
+    write(t / 'pressure' / 'io', 'some avg10=1.00 avg60=70.00 avg300=5.00 total=1\nfull avg10=0.00 avg60=20.00 avg300=30.50 total=1\n')
+    write(t / 'meminfo', 'MemTotal: 1000 kB\nMemAvailable: 500 kB\nSwapTotal: 1000 kB\nSwapFree: 100 kB\n')
+    io, mem = V.linux_io_pressure(t), V.linux_mem(t)
+    eq(io, {'some60': 70.0, 'full300': 30.5}, 'PSI read')
+    eq(mem['swap_total'] - mem['swap_free'], 900 * 1024, 'swap read')
+    ids = [a['id'] for a in V.alerts({'host': 'h', 'io': io, 'mem': mem}, min_free_gb=0)]
+    check('h:io' in ids and 'h:swap' in ids, f'both alerts: {ids}')
+    calm = {'host': 'h', 'io': {'some60': 5.0, 'full300': 1.0}, 'mem': {**mem, 'swap_free': 900 * 1024}}
+    eq([a['id'] for a in V.alerts(calm, min_free_gb=0) if a['id'] in ('h:io', 'h:swap')], [], 'calm: none')
+    check(V.linux_io_pressure(t / 'none') is None, 'no PSI: nothing')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_headroom, test_fallback_room, test_linux_collectors, test_other_collectors,
+    raise SystemExit(report([test_io_swap_alerts, test_stale_with_unreadable_wait, test_headroom, test_fallback_room, test_linux_collectors, test_other_collectors,
                              test_history, test_clean, test_open_sessions, test_auto_clean, test_alerts, test_push, test_push_login,
                              test_home_calls, test_tailscale, test_sessions]))

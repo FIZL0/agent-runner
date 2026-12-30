@@ -32,6 +32,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: a message queued in a busy chat no longer shows twice once the session takes it (B1283)
 - Fixed: Needs-you asks whose cause a later note or landed task settled now reopen by themselves, with the reason noted (B1277a)
 - Fixed: Home clears old build output of idle worktrees while a run is up too, and in repair/, .spare-* and gates/gate* worktrees (B1285)
+- Added: device alerts for sustained disk I/O pressure (PSI) and nearly full swap (F864)
+- Fixed: one unreadable resume or ask no longer stops all temp folder clean-up; leftovers under CLAUDE_CODE_TMPDIR count toward the tmp footprint (B1288)
 - Fixed: a task can wait for its own project's release with --until release:X.Y.Z; version: above agent-runner's own is refused with a hint (B1273)
 - Fixed: the Needs-you review replaces reworded answers instead of adding them beside the old ones (B1276)
 - Fixed: a chat question answered with a button no longer comes back under Needs you a week later (B1274)
