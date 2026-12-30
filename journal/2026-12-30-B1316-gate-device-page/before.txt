@@ -1,0 +1,141 @@
+B1316: a group whose last process ended but is not collected yet (a slot shim or a gate adopts it) is gone
+  ok   its child ended and waits to be collected
+  FAIL the group reads as gone
+         got True
+         want False
+only http and https addresses, on one line, with no sign-in
+  ok   refused: 'javascript:alert(1)'
+  ok   refused: 'JavaScript://x/%0aalert(1)'
+  ok   refused: 'data:text/html,x'
+  ok   refused: 'file:///etc/passwd'
+  ok   refused: 'http:'
+  ok   refused: 'http://'
+  ok   refused: 'http:x'
+  ok   refused: 'ftp://x'
+  ok   refused: '//x'
+  ok   refused: 'x.local'
+  ok   refused: 'http://a b'
+  ok   refused: 'http://a"onclick=x'
+  ok   refused: 'http://x\n.y'
+  ok   refused: 'java\nscript:x'
+  ok   refused: 'http://u:pw@x/'
+  ok   refused: 'http://x:99999'
+  ok   refused: 'http://x:y'
+  ok   refused: 'http://[x'
+  ok   refused: 'http://xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+  ok   a command with no page
+  ok   refused: start 'a\nb'
+  ok   refused: start 'xxxxxxxxxxxxxxxxxxxx'
+  ok   refused: folder 'relative'
+  ok   refused: folder '/x\x00'
+  ok   nothing was saved
+  ok   taken: http://x
+  ok   taken: HTTPS://box.ts.net:8443/a?b=c#d
+  ok   taken: http://[::1]:80/
+a page with no start command has no start, stop or state; nor has an SSH device
+  ok   the address alone
+  ok   start
+  ok   run device start
+  ok   stop
+  ok   run device stop
+  ok   list has the address
+  ok   an SSH device has none
+start once, from a process that ends; every later process sees it run; stop ends its whole group and no more
+  ok   saved
+  ok   at first
+  ok   the command starts it
+  ok   the process that started it is gone, and it runs
+  ok   detached
+  ok   shell, command and its child
+  ok   a second start says so
+  ok   a second start says so
+  ok   and starts nothing, in its own folder
+  ok   no session's markers in its environment
+  ok   list, show
+  ok   GET /tools
+  ok   renamed, another address
+  ok   it runs on
+  FAIL stopped
+         (1, '', 'run device: rig did not stop; try again\n')
+  FAIL its whole group is gone, and nothing else
+         got ('running', ['432616', '432617'], None)
+         want ('stopped', [], None)
+  FAIL a second stop
+         
+  ok   it starts again
+starts at the same time start one; a command that ignores the polite end is killed
+  ok   all say it runs
+  FAIL two of them already
+         got 3
+         want 2
+  FAIL ended
+         
+a command that ends at once: failed, with its last lines and no stored secret in them
+  FAIL failed
+         {'ok': True, 'out': 'rig is running already', 'state': 'running', 'lines': []}
+  FAIL its last lines
+         []
+  FAIL the command says so too
+         
+  FAIL and show
+         rig: no description
+Reach it with: git status
+Web page: http://127.0.0.1:8123/remote (running)
+
+  ok   the secret is in none
+  FAIL a secret that cannot be read: no output
+         []
+  FAIL a stop of what failed changes nothing
+         got (False, 'running')
+         want (True, 'failed')
+  FAIL one that ends well is stopped, and said
+         {'ok': True, 'out': 'rig is running already', 'state': 'running', 'lines': []}
+  FAIL its folder is gone
+         {'ok': True, 'out': 'rig is running already', 'state': 'running', 'lines': []}
+Remove, another command, another folder or another kind stop it first; a refused save does not
+  ok   started
+  ok   refused: {'page': 'javascript:x'}
+  ok   refused: {'start': 'sleep 601', 'name': '-x'}
+  ok   refused: {'start': 'a\nb'}
+  FAIL another command
+         {'ok': False, 'out': 'its web page is still running and did not stop; try again'}
+  ok   started
+  FAIL {'start': 'sleep 602', 'folder': '/tmp/agent-runner-test-qbo_jra4/tmpk4n3lfp6'}
+         {'ok': False, 'out': 'its web page is still running and did not stop; try again'}
+  ok   started
+  FAIL {'start': ''}
+         {'ok': False, 'out': 'its web page is still running and did not stop; try again'}
+  ok   started
+  FAIL removed
+         {'ok': False, 'out': 'its web page is still running and did not stop; try again'}
+  FAIL gone
+         got {'rig': {'kind': 'other', 'description': '', 'exclusive': False, 'reach': 'git status', 'page': 'http://127.0.0.1:8123/remote', 'start': 'echo started >> log; env > env; /usr/bin/python3 -c \'import subprocess,sys,time; subprocess.Popen([sys.executable,"-c","import time; time.sleep(600)"]); time.sleep(600)\' & wait', 'folder': '/tmp/agent-runner-test-qbo_jra4/tmpk4n3lfp6/work dir', 'page_id': '885ad45005a45509'}}
+         want {}
+  ok   started
+  FAIL an SSH device now
+         
+  FAIL nothing left
+         got [PosixPath('/tmp/agent-runner-test-qbo_jra4/tmpk4n3lfp6/state/pages/885ad45005a45509')]
+         want []
+the keeper killed: its command is still known and ended; a reused pid is never touched
+Traceback (most recent call last):
+  File "/tmp/b1316-old/tests/test_device_page.py", line 318, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/tmp/b1316-old/tests/test_device_page.py", line 309, in main
+    return report([test_zombie_group, test_address, test_page_only, lambda: test_run(tmp), test_once, test_ends,
+                   lambda: test_edit_remove(tmp), test_killed, lambda: test_log(tmp), test_rules])
+  File "/tmp/b1316-old/tests/_check.py", line 204, in report
+    t()
+    ~^^
+  File "/tmp/b1316-old/tests/test_device_page.py", line 226, in test_killed
+    keeper = int(Path(f'/proc/{pid}/stat').read_text().rsplit(')', 1)[1].split()[1])
+                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 787, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/pathlib/__init__.py", line 771, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/proc/432614/stat'
+  ok   the real ~/.claude.json gained no trust entry from this suite

@@ -183,11 +183,23 @@ def _group(pid: int) -> bool:
     """Some process of the group `pid` led is left."""
     try:
         os.killpg(pid, 0)
-        return True
     except ProcessLookupError:
         return False
     except OSError:
         return True
+    return plat.WINDOWS or not Path('/proc').is_dir() or _live_in_group(pid)
+
+
+def _live_in_group(pgid: int) -> bool:
+    """B1316: a process of group `pgid` that has not ended. An ended one given to a subreaper that has not collected
+    it yet (a slot shim, a merge gate) still answers killpg, so the group would never read as gone."""
+    for p in Path('/proc').iterdir():
+        with contextlib.suppress(OSError, ValueError, IndexError):
+            if p.name.isdigit():
+                v = (p / 'stat').read_text().rsplit(')', 1)[1].split()
+                if int(v[2]) == pgid and v[0] not in 'ZX':
+                    return True
+    return False
 
 
 def _end(pid: int, left) -> None:
