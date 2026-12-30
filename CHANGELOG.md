@@ -6,6 +6,9 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Changed: loop.py's slot start and reap moved to loop_fill.py and loop_reap.py (C116)
 - Fixed: control chats that end on an unstored question now get a decision card; plan ask --host (F880 close) (F880)
+- Changed: release 0.154.4 (V135)
+## 0.154.4 (2026-12-30)
+
 - Fixed: tests/test_red_queue.py no longer fails under load (fixer thread retries git, no wall-clock deadline) (T278)
 - Fixed: tests/test_goal_web.py crashed in prune_notes when no runner was loaded (B1324)
 - Fixed: the cleanup of old chat notes no longer crashes page snapshots (and merge tests) when no project is loaded (B1318)
