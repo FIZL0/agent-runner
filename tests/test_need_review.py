@@ -101,6 +101,58 @@ def test_log_file_uses_run_config():
         state.C = old
 
 
+B808 = ('Publish the new computer setup command, so free installs finish setup by themselves? I recommend yes. '
+        '(asked with run ask: your answer resumes its session)')
+
+
+def answers(*vs):
+    calls = []
+
+    def ask(prompt):
+        calls.append(prompt)
+        return json.dumps(vs[min(len(calls), len(vs)) - 1])
+    return ask, calls
+
+
+def test_decide_without_options_never_kept():
+    """B1297c: a keep for a DECIDE with no options is asked again for 2 to 4, one recommended (iFizBox B808)."""
+    log = TMP / 'f.jsonl'
+    ask, calls = answers({'action': 'keep', 'reason': 'clear enough'},
+                         {'action': 'rewrite', 'reason': 'no options', 'options': [
+                             {'name': 'Yes, publish it', 'rec': True}, {'name': 'No, not yet'}]})
+    out = review_item({'id': 'B808', 'kind': 'decide', 'question': B808}, ask, log)
+    eq(len(calls), 2, 'asked once more')
+    check('answer options' in calls[1], 'the second ask says why')
+    words, opts, _ = question_options(out['question'])
+    eq([o['name'] for o in opts], ['Yes, publish it', 'No, not yet'], 'B808 gets its options')
+    eq(sum(o['rec'] for o in opts), 1, 'one recommended')
+    check(words.startswith('Publish the new computer setup command'), 'its words stay')
+    ask, calls = answers({'action': 'keep', 'reason': 'only their words', 'open': True})
+    out = review_item({'id': 'O1', 'kind': 'decide', 'question': 'What should the new page be called?'}, ask, log)
+    eq((len(calls), out['question']), (1, 'What should the new page be called?'), 'an open question is kept')
+    ask, calls = answers({'action': 'keep', 'reason': 'r'})
+    review_item({'id': 'C1', 'kind': 'confirm', 'question': 'CONFIRM: the app opens on the phone'}, ask, log)
+    eq(len(calls), 1, 'a CONFIRM is not asked for options')
+
+
+def test_same_options_refused():
+    """B1297c: options that mean the same are refused and asked for once more."""
+    log = TMP / 'g.jsonl'
+    q = 'DECIDE: What to do with the saved work? [Start it again / Drop it]'
+    ask, calls = answers({'action': 'rewrite', 'reason': 'r', 'options': [
+        {'name': 'Start it again', 'rec': True}, {'name': 'Drop it'}, {'name': 'Drop'}]},
+        {'action': 'rewrite', 'reason': 'r', 'options': [{'name': 'Start it again', 'rec': True}, {'name': 'Drop it'}]})
+    out = review_item({'id': 'D1', 'kind': 'decide', 'question': q}, ask, log)
+    eq(len(calls), 2, 'asked once more')
+    eq([o['name'] for o in question_options(out['question'])[1]], ['Start it again', 'Drop it'], 'no answer twice')
+    ask, calls = answers({'action': 'rewrite', 'reason': 'r', 'options': [
+        {'name': 'Drop it', 'rec': True}, {'name': 'Drop'}, {'name': 'Keep it'}]})
+    out = review_item({'id': 'D2', 'kind': 'decide', 'question': q}, ask, log)
+    eq(len(calls), 2, 'only once more')
+    eq([o['name'] for o in question_options(out['question'])[1]], ['Drop it', 'Keep it'], 'still same ones folded')
+
+
 if __name__ == '__main__':
     sys.exit(report([test_needless_closed, test_jargon_rewritten, test_option_added, test_bad_answer_kept,
-                     test_reworded_options_replace, test_options_roundtrip, test_log_file_uses_run_config]))
+                     test_reworded_options_replace, test_options_roundtrip, test_log_file_uses_run_config,
+                     test_decide_without_options_never_kept, test_same_options_refused]))

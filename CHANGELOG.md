@@ -27,6 +27,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: finish no longer ends the session while that slot's done still runs in the background (B1309)
 - Fixed: merge health no longer loses every log on a machine when one project there has no run.log (B1307)
 - Changed: ran the phone chat-end check (B1246) headless; it passes (T253)
+- Fixed: the Needs-you review rewrites a question with no answer options into 2 to 4, one recommended, and refuses answers that mean the same (B1297c)
 - Fixed: the uncommitted-work question is no longer asked about work that landed (first part) (B1298)
 - Fixed: no 'left work uncommitted' question for a task in the merge queue or landed; saved work beyond it becomes a follow-up (B1298a)
 - Fixed: a stop now no longer hangs on the container shims calling themselves, which failed the gate (B1294)
