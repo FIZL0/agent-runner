@@ -206,5 +206,43 @@ def test_follow_up_covers():
             outcome_triage._plan_add = old
 
 
+def test_unusable_follow_ups():
+    """B1320: no follow-up nobody can use (openwhispr-local T14/T15, F45/F48, six triage sessions)."""
+    r = outcome_triage.reachable
+    check(not r('needs an iPhone on iOS 17; tried the simulator, VoiceOver is checked by ear'),
+          'a simulator only named as already tried is not reachable')
+    check(not r('needs an iPhone on iOS 17: the simulator has no VoiceOver speech'), 'simulator said to lack it')
+    check(r('Swipe-delete a row in the iPhone simulator'), 'a real Simulator check stays the agent\'s')
+    with tempfile.TemporaryDirectory() as t:
+        c = Conf(Path(t))
+        c.done.write_text('# Done\n- [x] **T14** t\n- [x] **F45** t\n', encoding='utf-8')
+        added = []
+        outcome_triage._plan_add, old = (lambda argv: added.append(argv) or f'T{300 + len(added)}'), outcome_triage._plan_add
+        try:
+            outcome.keep_by_hand(c, 'T14', ['headless screenshot of the settings page'], 'Run the check F12 skipped: x')
+            outcome_triage.settle_hand(c, {'T14'})
+            eq([a for a in added if a and a[0] == 'T'], [], 'a check follow-up gets no second follow-up (B1142)')
+            o = outcome_triage.settle(c, 'F45', {'result': 'not possible', 'next': 'Look again if Apple gives keyboards a call'}, 'x')
+            eq(added[1:], [], f'no retry that waits on an outside event, got {added}')
+            check('Apple' in o.get('note', ''), f'the idea is noted in history, got {o}')
+            check(not outcome.needs_person(o), 'no card for it')
+        finally:
+            outcome_triage._plan_add = old
+    with tempfile.TemporaryDirectory() as t:
+        c = Conf(Path(t))
+        ids = [f'F{40 + i}' for i in range(11)]
+        c.done.write_text('# Done\n' + ''.join(f'- [x] **{i}** t\n' for i in ids), encoding='utf-8')
+        added = []
+        outcome_triage._plan_add, old = (lambda argv: added.append(argv) or f'T{400 + len(added)}'), outcome_triage._plan_add
+        try:
+            for i in ids:
+                outcome.keep_by_hand(c, i, [f'tap button {i} on the phone'], 't')
+            outcome.asks(c)
+            tri = [a for a in added if 'Triage' in a[1]]
+            check(tri and 'at most 5 ' in tri[0][1], f'triage trims to half of by_hand_max, got {tri}')
+        finally:
+            outcome_triage._plan_add = old
+
+
 if __name__ == '__main__':
-    sys.exit(report([test_rule, test_reachable, test_backlog, test_settled_not_card_again, test_left_behind, test_by_device, test_stale_and_triage, test_leftover_beside_hand_and_next, test_follow_up_covers]))
+    sys.exit(report([test_rule, test_reachable, test_backlog, test_settled_not_card_again, test_left_behind, test_by_device, test_stale_and_triage, test_leftover_beside_hand_and_next, test_follow_up_covers, test_unusable_follow_ups]))

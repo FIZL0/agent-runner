@@ -28,6 +28,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: a follow-up filed as the rest of a task keeps the task's whole first sentence and says what is left (B1298c)
 - Changed: the question about a job whose sessions keep stopping before committing now says what the job is, what happened and what is saved, with Pick up / Start over / Drop the job answers that each do what they say (B1298b)
 - Fixed: All projects no longer calls a run idle while it is merging (B1317)
+- Fixed: the runner no longer queues follow-ups nobody can use (Simulator only named as tried, a check follow-up's follow-up, retries waiting on an outside event, repeat triage) (B1320)
 - Changed: confirmed the Dec 14 kept Lab sidebar change is already in the app (F877 follow-up) (T268)
 - Fixed: a device's web page stops again when a slot or gate adopts its processes (B1314), which failed the gate on main (B1316)
 - Fixed: verified live that merge health keeps a host's logs when one project lacks run.log (T270)

@@ -302,7 +302,7 @@ def prune_notes(now: float | None = None, every: float = 3600.0, days: int = NOT
         return 0
     try:
         files = [f for pat in ('*.login', '*.model') for f in state.C.notes('').glob(pat)]
-    except OSError:
+    except (OSError, AttributeError):  # B1320: no project loaded (state.C None, as in tests)
         return 0
     for f in files:
         try:
