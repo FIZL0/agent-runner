@@ -46,12 +46,53 @@ def t_stale_repair_does_not_hold_restart():
         eq(R.stale_repairs(), {'S1'}, 'the entry with no repair session is stale')
         eq(R.restart_holders([t]), [], 'its merge thread does not hold the restart')
         check(upgrade_tick(Run([t])), 'the run restarts on the changed code (the restarted run merges S1 again)')
-        q.repairing = 'S1'  # a repair session runs for it now
+        q.in_session = 'S1'  # a repair session runs for it now (B1312: `in_session`, not the thread's `repairing`)
         eq(R.restart_holders([t]), [t], 'a merge whose repair session runs holds the restart')
         check(not upgrade_tick(Run([t])), 'the run waits for that repair')
     finally:
         stop.set()
         R._RUNS.pop(('b1239-test', 'main'), None)
+
+
+def t_repair_not_started_does_not_hold_restart():
+    """B1312: an evicted entry whose repair thread holds the repair worktree but has started no session yet (it
+    waits on a fetch, a check of main, the usage limits) is stale too; once a session runs, it holds the restart."""
+    top = Path(tempfile.mkdtemp())
+    q = R.QueueRun(top, 'main', lambda *a: 'true', size=1, root=top / 'gates', log=lambda s: None)
+    q.queue = MQ.MergeQueue()
+    q.queue.evicted.append('S2')
+    go, inside, session = threading.Event(), threading.Event(), threading.Event()
+
+    def repair_in(q_, tid, branch):  # stands in for the steps before a session: it never gets that far
+        inside.set()
+        go.wait(60)
+        return ''
+    keep = R._repair_in
+    R._repair_in = repair_in
+    merge = threading.Thread(target=go.wait, args=(60,), name='merge:S2', daemon=True)
+    merge.start()
+    R._RUNS[('b1312-test', 'main')] = q
+    rep = threading.Thread(target=R._queue_repair, args=(q, 'S2', 'main'), daemon=True)
+    try:
+        rep.start()
+        check(inside.wait(10), 'the repair thread holds the repair worktree')
+        eq(R.stale_repairs(), {'S2'}, 'no repair session started: stale')
+        eq(R.restart_holders([merge]), [], 'its merge thread does not hold the restart')
+        s = threading.Thread(target=R.in_session, args=(q, 'S2', lambda: session.wait(60)), daemon=True)
+        s.start()
+        for _ in range(100):
+            if R.restart_holders([merge]):
+                break
+            threading.Event().wait(0.05)
+        eq(R.restart_holders([merge]), [merge], 'a running repair session holds the restart')
+        session.set()
+        s.join(10)
+        eq(R.restart_holders([merge]), [], 'the session ended: stale again')
+    finally:
+        go.set()
+        session.set()
+        R._repair_in = keep
+        R._RUNS.pop(('b1312-test', 'main'), None)
 
 
 def t_run_gate_cmd_narrows_cargo_only():
@@ -70,4 +111,5 @@ def t_run_gate_cmd_narrows_cargo_only():
         state.C = keep
 
 
-sys.exit(report([t_run_gate_cmd_narrows_cargo_only, t_stale_repair_does_not_hold_restart]))
+sys.exit(report([t_run_gate_cmd_narrows_cargo_only, t_stale_repair_does_not_hold_restart,
+                    t_repair_not_started_does_not_hold_restart]))
