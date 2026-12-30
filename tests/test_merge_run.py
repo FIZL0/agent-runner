@@ -111,5 +111,52 @@ def t_run_gate_cmd_narrows_cargo_only():
         state.C = keep
 
 
-sys.exit(report([t_run_gate_cmd_narrows_cargo_only, t_stale_repair_does_not_hold_restart,
+def _git(d, *a):
+    import subprocess
+    r = subprocess.run(['git', *a], cwd=str(d), capture_output=True, text=True)
+    assert r.returncode == 0, (a, r.stdout, r.stderr)
+
+
+def t_red_main_fix_jumps_the_stack():
+    """B1326: main fails the gate; 5 merges queued ahead of its fix all fail on it. Once a gate fails, the queued
+    critical fix is tested alone on main and lands first, and the rest land after it instead of being evicted."""
+    top = Path(tempfile.mkdtemp())
+    d = top / 'repo'
+    d.mkdir()
+    for a in (('init', '-q', '-b', 'main'), ('config', 'user.email', 't@t'), ('config', 'user.name', 't')):
+        _git(d, *a)
+    (d / 'red').write_text('main fails\n')
+    _git(d, 'add', '-A')
+    _git(d, 'commit', '-q', '-m', 'start')
+    ids = ['T1', 'T2', 'T3', 'T4', 'T5']
+    for t in ids + ['FIX']:
+        _git(d, 'checkout', '-q', '-b', f'task/{t}', 'main')
+        if t == 'FIX':
+            _git(d, 'rm', '-q', 'red')
+        else:
+            (d / f'{t}.txt').write_text('ok\n')
+            _git(d, 'add', '-A')
+        _git(d, 'commit', '-q', '-m', f'{t} work')
+        _git(d, 'checkout', '-q', 'main')
+    bases = {}
+    q = R.QueueRun(d, 'main', lambda tid, g, s, f: 'sleep 0.2; test ! -e red', size=5, root=top / 'gates',
+                   urgent=lambda t: t == 'FIX', repair=lambda t, w: False, can_start=lambda: True, log=lambda s: None)
+    for t in ids:
+        q.add(t)
+    q.tick()  # their gates start: the fix comes in behind a running stack
+    q.add('FIX')
+    eq(q.queue.order()[-1], 'FIX', 'the fix queues behind the stack under test')
+    real = q._prepare
+
+    def prep(tid, g):
+        bases.setdefault(tid, []).append(q.stacks[tid])
+        real(tid, g)
+    q.pool.prepare = prep
+    check(q.run_until_empty(120), 'the queue empties')
+    eq(bases['FIX'][0], (), 'the fix is gated alone on main')
+    eq(q.landed[0], 'FIX', 'the fix lands first')
+    check(len(q.landed) >= 4, f'the merges behind it land too, not evicted for main\'s failure ({q.landed})')
+
+
+sys.exit(report([t_red_main_fix_jumps_the_stack, t_run_gate_cmd_narrows_cargo_only, t_stale_repair_does_not_hold_restart,
                     t_repair_not_started_does_not_hold_restart]))
