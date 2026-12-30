@@ -49,7 +49,8 @@ def test_retries(repo: Path) -> None:
     R.tick('main')
     a = [x for x in P.asks(repo / TODO) if x[1] == 'R1']
     eq([x[0] for x in a], ['DECIDE'], 'blocked under Needs you')
-    has(str(a), 'leftover/R1-3', 'it names the saved work')
+    has(str(a), 'saved', 'it names the saved work')
+    check('leftover/' not in str(a) and 'R1' not in str(a[0][3]), 'B1298b: no branch names or ids in the line')
     eq(git(repo, 'status', '--porcelain', '--', TODO), '', 'committed')
     eq(R._read(), {'R1': {'runs': 2, 'saved': 'leftover/R1-3', 'asked': True}}, 'the record is kept as asked')
     eq(R.retrying('R1'), False, 'an asked task is not on a retry')
@@ -154,12 +155,53 @@ def test_beyond(repo: Path) -> None:
     eq(git(repo, 'status', '--porcelain', '--', TODO), '', 'committed')
 
 
+def test_explains(repo: Path) -> None:
+    print('B1298b: the question explains itself, and each answer does what it says')
+    import json
+    from agent_runner import plan_drop  # noqa: F401
+    from agent_runner.asks import ask_file
+    from agent_runner import state as S
+    for tid, answer in (('R16', 'Pick up from the saved work'), ('R17', 'Start over'), ('R18', 'Drop the job')):
+        with open(repo / TODO, 'a', encoding='utf-8') as f:
+            f.write(f'- [ ] **{tid}** Make the export button work | files: {tid.lower()}.py\n')
+        git(repo, 'commit', '-qam', f'plan {tid}')
+        _saved_branch(repo, f'leftover/{tid}', {f'{tid.lower()}.py': 'a\nb\nc\n'})
+        with open(S.C.notes('events.jsonl'), 'a', encoding='utf-8') as f:
+            for i in range(3):
+                f.write(json.dumps({'kind': 'started', 'id': tid}) + '\n')
+                f.write(json.dumps({'kind': 'finished', 'id': tid, 'summary': f'ran out of time {i}'}) + '\n')
+        _past_retries(tid, f'leftover/{tid}')
+        R.tick('main')
+        a = [x for x in P.asks(repo / TODO) if x[1] == tid]
+        eq([x[0] for x in a], ['DECIDE'], f'{tid}: asked')
+        line = a[0][3] if a else ''
+        has(line, 'Make the export button work', f'{tid}: the question says what the job is')
+        check(tid not in line and 'leftover/' not in line, f'{tid}: no id or branch in the question: {line!r}')
+        d = json.loads(ask_file(tid, S.C).read_text(encoding='utf-8'))
+        eq([o['name'] for o in d['options']], list(R.ANSWERS), f'{tid}: three answers')
+        check(all(o.get('plus') and o.get('minus') for o in d['options']) and d['options'][0].get('rec'),
+              f'{tid}: each has a plus and a minus; the first is recommended')
+        txt = json.dumps(d)
+        has(txt, 'ran 3 times', f'{tid}: how many tries')
+        has(txt, 'ran out of time 2', f'{tid}: why each session ended')
+        has(txt, '1 file changed, 3 lines added', f'{tid}: how much is saved')
+        check(tid not in d['summary'] and 'leftover/' not in txt, f'{tid}: no ids or branch names in the card')
+        P.unblock(tid, f'you said: {answer}', todo=repo / TODO)
+        git(repo, 'commit', '-qam', f'answer {tid}')
+        R.tick('main')
+    has(R.brief_line('R16'), 'Start from it', 'Pick up: the brief starts from the saved work')
+    has(R.brief_line('R17'), 'do not use it', 'Start over: the brief leaves the saved work aside')
+    check('R17' in P.open_ids(P.lines(repo / TODO)) and 'R16' in P.open_ids(P.lines(repo / TODO)), 'both open again')
+    check('R18' not in P.open_ids(P.lines(repo / TODO)), 'Drop the job: dropped')
+    eq(git(repo, 'status', '--porcelain', '--', TODO), '', 'committed')
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as td:
         repo = make_repo(Path(td).resolve())
         state_m.init(repo)
         return report([lambda: test_retries(repo), lambda: test_with_no_commits(repo), lambda: test_queued(repo),
-                       lambda: test_lands_after_ask(repo), lambda: test_beyond(repo)])
+                       lambda: test_lands_after_ask(repo), lambda: test_beyond(repo), lambda: test_explains(repo)])
 
 
 if __name__ == '__main__':
