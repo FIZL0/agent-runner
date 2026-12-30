@@ -9,6 +9,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: the cleanup of old chat notes no longer crashes page snapshots (and merge tests) when no project is loaded (B1318)
 - Fixed: tests/test_web_plan.py expects Needs you answers past the fourth to be refused, as B1297b folds them (B1327)
 - Fixed: when main fails the gate, a queued critical fix is gated alone and lands ahead of the failing stack (B1326)
+- Added: a chat's question with no stored plan ask still gets a card (its options, else Yes / No), and plan ask --host NAME stores a question on another machine's runner (F880)
 - Changed: the run page shows the loop logo by the greeting, at the sidebar's top and in chats, in either theme (F883)
 - Changed: merge health advises one slot fewer instead of gates_max = 3 when the machine was short of memory (F871b)
 - Changed: release 0.154.3 (V134)
