@@ -71,30 +71,39 @@ class MergeQueue:
         """The --after tasks that keep `task` out of the stacks: neither
         landed, on main, nor an unheld entry ahead of it. A ticked box is
         not enough: the dependency's work must be where the gate tests."""
-        e = self._get(task)
+        self._get(task)                # KeyError when it is not queued
+        return next(out for t, out in self._holds() if t == task)
+
+    def _holds(self):
+        """(task, what holds it) for each entry in order. One pass: an entry
+        asks only which ones ahead are unheld (B1315: asking `held` of each
+        of them doubled the work with every entry; 35 took over an hour)."""
         ahead = set()
-        for o in self.entries:
-            if o is e:
-                break
-            if not self.held(o.task):
-                ahead.add(o.task)
-        out = []
-        for a in e.after:
-            if a in self.landed or a in self._on or a in ahead:
-                continue
-            if self.on_main(a):
-                self._on.add(a)
-                continue
-            out.append(a)
-        return out
+        for e in self.entries:
+            out = []
+            for a in e.after:
+                if a in self.landed or a in self._on or a in ahead:
+                    continue
+                if self.on_main(a):
+                    self._on.add(a)
+                    continue
+                out.append(a)
+            if not out:
+                ahead.add(e.task)
+            yield e.task, out
 
     def order(self):
         return [e.task for e in self.entries]
 
     def ahead(self, task):
-        ids = self.order()
-        return tuple(t for t in ids[:ids.index(task)]
-                     if not self._get(t).after or not self.held(t))
+        self._get(task)
+        out = []
+        for t, held in self._holds():
+            if t == task:
+                break
+            if not held:
+                out.append(t)
+        return tuple(out)
 
     # --- testing -----------------------------------------------------
     def to_test(self):
