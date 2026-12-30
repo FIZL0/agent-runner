@@ -18,7 +18,7 @@ import threading
 import time
 from pathlib import Path
 
-KEEP_ENV = 'AGENT_RUNNER_KEEP'  # set by plat.spawn_detached: a run, page or chat started from a chat outlives it
+KEEP_ENV = 'AGENT_RUNNER_DETACHED'  # set by plat.spawn_detached: a run, page or chat started from a chat outlives it
 HEADLESS_IDLE = 1800.0          # s a headless browser whose starter ended lives on in a session quiet as long
 LOOK_EVERY = 60.0               # s between the looks of `watch`
 RUNNER = re.compile(r'(?:^|\0)(?:-m\0agent_runner|[^\0]*/(?:agent-runner|run))\0(?:(?:run|home|page-only)\0|$)')  # its argv

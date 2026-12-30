@@ -283,7 +283,7 @@ def spawn_detached(argv: list[str], out: Path | None = None, cwd: Path | None = 
     """Start a process that outlives this one and every terminal around it (the Stop hook's timer, the
     background run and a ConPTY session's shim on Windows). `out`: a file its output goes to, else nowhere."""
     f = open(out, 'ab') if out else sp.DEVNULL
-    env = {**(os.environ if env is None else env), 'AGENT_RUNNER_KEEP': '1'}  # B1314: reaper.KEEP_ENV
+    env = {**(os.environ if env is None else env), 'AGENT_RUNNER_DETACHED': '1'}  # B1314: reaper.KEEP_ENV
     kw: dict = dict(stdin=sp.DEVNULL, stdout=f, stderr=f if out else sp.DEVNULL, cwd=cwd, env=env)
     try:
         if not WINDOWS:
