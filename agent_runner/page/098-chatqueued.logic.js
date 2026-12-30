@@ -14,4 +14,7 @@ function feedQueuedHTML(pending,sending,works,left){
 }
 /* B1283: `left` for chat n: the live reading's queued count when it was read after the last message was sent */
 function queuedLeft(live,liveAt,sentAt){return live&&typeof live.queued==='number'&&liveAt>(sentAt||0)?live.queued:null}
-if(typeof module!=='undefined')module.exports=Object.assign(module.exports||{},{feedQueuedHTML,queuedLeft});
+/* B1323: the agent CLI draws the messages queued to it on its own screen (Claude Code: '⎿  Queued · …' under them, and
+   'Press up to edit queued messages' in its input), so the page draws no second copy of them over it */
+function feedOwnQueued(lines){return(lines||[]).some(l=>/^\s*⎿\s+Queued\b/.test(l)||/Press up to edit queued messages/.test(l))}
+if(typeof module!=='undefined')module.exports=Object.assign(module.exports||{},{feedQueuedHTML,queuedLeft,feedOwnQueued});
