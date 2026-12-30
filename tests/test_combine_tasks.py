@@ -50,5 +50,33 @@ def test_group():
     eq(combine.brief_text('F1', [], {}, './run'), '', 'no partners: nothing added')
 
 
+def test_partner_done_keeps_slot():
+    """B1303: a partner's `done` does not mark the combined session's slot finished; the last task's does."""
+    import os
+    import tempfile
+    from pathlib import Path
+    from types import SimpleNamespace
+    from agent_runner import done, watch_stop
+    mark = Path(tempfile.mkdtemp()) / 'slot1.finished'
+    old = done.finished_mark, watch_stop.finished_mark, os.environ.get('AGENT_RUNNER_TASKS')
+    done.finished_mark = watch_stop.finished_mark = lambda *a, **k: mark
+    os.environ['AGENT_RUNNER_TASKS'] = 'F1,B2'
+    try:
+        done.finished(None, SimpleNamespace(id='B2', blocked=False))
+        check(not mark.exists(), "after the partner's done the slot is not marked finished")
+        check(not watch_stop.finished(), 'so the stop hook still gives background commands their grace')
+        done.finished(None, SimpleNamespace(id='F1', blocked=True))
+        check(mark.exists(), "after the lead's done (blocked counts) every task is settled: the mark is there")
+        mark.unlink()
+        os.environ.pop('AGENT_RUNNER_TASKS')
+        done.finished(None, SimpleNamespace(id='F9', blocked=False))
+        check(mark.exists(), 'a single-task session is marked at its done, as before')
+    finally:
+        done.finished_mark, watch_stop.finished_mark = old[0], old[1]
+        os.environ.pop('AGENT_RUNNER_TASKS', None)
+        if old[2] is not None:
+            os.environ['AGENT_RUNNER_TASKS'] = old[2]
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_group]))
+    raise SystemExit(report([test_group, test_partner_done_keeps_slot]))
