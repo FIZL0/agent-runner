@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the question about a job whose sessions keep stopping before committing now says what the job is, what happened and what is saved, with Pick up / Start over / Drop the job answers that each do what they say (B1298b)
 - Changed: confirmed the Dec 14 kept Lab sidebar change is already in the app (F877 follow-up) (T268)
 - Changed: closed the kept Dec 14 Lab sidebar change as superseded (no code change) (F877)
 - Changed: checked B1260's fix on sunbird: B111 merged (T262)
