@@ -115,5 +115,31 @@ def test_counts():
     eq(done_premerge.counts(text), {'repairs': 1, 'caught': 1}, 'one of each')
 
 
+def test_importer_suite_caught():
+    print('B1331: a change to a.py breaks the suite of b.py, which imports it: the check picks suites as the '
+          'merge gate does, and the task never enters the queue (main has not moved)')
+    with tempfile.TemporaryDirectory() as t:
+        root, env = make(Path(t))
+        (root / 'b.py').write_text('from a import x0\n', encoding='utf-8')
+        (root / 'test_a.py').write_text('import a\n', encoding='utf-8')
+        (root / 'test_b.py').write_text('import b\n', encoding='utf-8')
+        # done's own check runs only the suite of the changed file; the gate's test_since runs every suite
+        (root / 'runner.toml').write_text('[run]\nmode = "careful"\nremote = false\nreview = false\n'
+                                          'test = "python3 test_a.py && python3 test_b.py"\n'
+                                          'affected_tests = "python3 test_a.py"\n'
+                                          'test_since = "python3 test_a.py && python3 test_b.py"\n',
+                                          encoding='utf-8')
+        git(root, 'add', '-A')
+        git(root, 'commit', '-qm', 'b imports a')
+        git(root, 'checkout', '-q', '-b', 'task/B1')
+        (root / 'a.py').write_text('y = 1\n', encoding='utf-8')
+        git(root, 'commit', '-qam', 'B1: drop x0 from a')
+        r = run(root, 'done', 'B1', 'B1: drop x0', '--reproduced', 'obvious', env=env)
+        out = r.stdout + r.stderr
+        check(r.returncode == 1, 'done refuses: the suite of b, which imports a, fails', out)
+        has(out, r'ImportError|cannot import', 'with the failing suite\'s output')
+        check('- [ ] **B1**' in (root / 'plan/TODO.md').read_text(), 'B1 stays open: not in the merge queue')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_counts, test_main_pushes_over_cap, test_conflict_goes_back, test_clean_merge_goes_on]))
+    raise SystemExit(report([test_counts, test_main_pushes_over_cap, test_conflict_goes_back, test_clean_merge_goes_on, test_importer_suite_caught]))
