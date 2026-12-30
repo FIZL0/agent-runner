@@ -114,6 +114,15 @@ def test_keep_mark(tmp: Path) -> None:
     check((tmp / 'mark').read_text().strip() == 'mark:[]', 'the session\'s own processes are not')
 
 
+def test_runner_argv() -> None:
+    print('a run typed in a chat\'s shell is known by its command; other commands are not')
+    for argv, want in ((['python3', '/r/agent-runner/run', 'run', '--force'], True), (['py', '-m', 'agent_runner', 'home', 'serve'], True),
+                       (['py', '/b/agent-runner', 'run', '5'], True), (['py', '/b/agent-runner'], True),
+                       (['py', '/b/agent-runner', 'plan', 'x'], False), (['npm', 'run', 'dev'], False),
+                       (['cargo', 'run'], False), (['bash', '-c', 'agent-runner run 5; sleep 9'], False)):
+        check(bool(reaper.RUNNER.search('\0'.join(argv) + '\0')) == want, f'{" ".join(argv)}: {want}')
+
+
 def test_stale_headless() -> None:
     print('a headless browser whose starter ended goes once it and the session were quiet for half an hour')
     me = os.getpid()
@@ -142,6 +151,7 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='agent-runner-test-reaper-') as d:
         for t in (test_gate, test_gate_term, test_pool, test_session, test_keep_mark):
             t(Path(d))
+    test_runner_argv()
     test_stale_headless()
     print(f'{len(FAILED)} failed' if FAILED else 'all passed')
     sys.exit(1 if FAILED else 0)

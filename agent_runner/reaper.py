@@ -10,6 +10,7 @@ Standard library only and no agent_runner import: gates run it by path (`gate_ar
 from __future__ import annotations
 
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -20,6 +21,7 @@ from pathlib import Path
 KEEP_ENV = 'AGENT_RUNNER_KEEP'  # set by plat.spawn_detached: a run, page or chat started from a chat outlives it
 HEADLESS_IDLE = 1800.0          # s a headless browser whose starter ended lives on in a session quiet as long
 LOOK_EVERY = 60.0               # s between the looks of `watch`
+RUNNER = re.compile(r'(?:^|\0)(?:-m\0agent_runner|[^\0]*/(?:agent-runner|run))\0(?:(?:run|home|page-only)\0|$)')  # its argv
 GRACE = 3.0                     # s between SIGTERM and SIGKILL
 
 
@@ -58,11 +60,11 @@ def headless(pid: int) -> bool:
 
 
 def persons(pid: int) -> bool:
-    """`pid`, started from a chat, is the person's to end: a run or page (KEEP_ENV), a tmux server, or an app with a
+    """`pid`, started from a chat, is the person's to end: a run or page (KEEP_ENV, or typed in the chat's shell), a tmux server, or an app with a
     window. A headless browser never is."""
     if headless(pid):
         return False
-    if f'{KEEP_ENV}=1' in _read(pid, 'environ').split('\0') or _read(pid, 'comm').startswith('tmux: server'):
+    if RUNNER.search(_read(pid, 'cmdline')) or f'{KEEP_ENV}=1' in _read(pid, 'environ').split('\0') or _read(pid, 'comm').startswith('tmux: server'):
         return True
     unit = _read(pid, 'cgroup').strip().rsplit('/', 1)[-1]
     if unit.startswith('app-') and unit.endswith('.scope') and unit != _read(os.getpid(), 'cgroup').strip().rsplit('/', 1)[-1]:
