@@ -254,3 +254,5 @@ Update (R188): iFizBox (omarchy-desktop) 6 repairs, 9 evictions in a day. The iF
 Update (R189): sunbird (omarchy-desktop) slow merges, median 0 min, worst 42 h 36 min. Same as R183/R187: median 0 means the gate is not slow (merges land seconds after the queue); the 42 h tail is a hold or a down run (B1260 pattern, filed). No new output read. No runner defect; nothing new filed.
 
 Update (R191): agent-runner (omarchy-corsairai) 8 repairs, 4 evictions in a day. run.log 12-27 22:14 to 12-28 14:14: B1267 and B1270 (test drift; B1270 repair committed nothing, gate rerun), T250 (slots.py past the 1500-line cap, one repair commit), B1273 (test_done_asks used old --until wording B1273 changed, one commit). Each repaired once and requeued; no repair-less loop. Same drift cause as R177/R184. Nothing new filed.
+
+Update (R192): openmx (omarchy-corsairai) slow merges, median 57 min, worst 2 h 18 min. Same as R178/R185: serial whole-workspace `cargo test` gates 15-25 min apart, queue depth up to 5, io-pressure holds and a usage stop. No repair loop, no runner defect; levers (fewer slots, lighter gate, slot_max_gb) are in openmx runner.toml. Nothing new filed.
