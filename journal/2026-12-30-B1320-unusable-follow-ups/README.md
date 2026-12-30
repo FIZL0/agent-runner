@@ -11,3 +11,4 @@ Fix (agent_runner/outcome_triage.py): SIM_TRIED (simulator named as tried / lack
 Why B1278/F851's checks missed it: they tested covering follow-ups and the re-sort of anywhere vs iPhone checks, never a check text that names the Simulator only as already tried, a follow-up's own title, an outside-event next step, or the triage target.
 
 **Not verified**: the effect on openwhispr-local's real queue (another project's runner; it picks this up on upgrade). The OUTSIDE regex covers phrasings like "look again if/when", "once Apple/Google/upstream ..."; other phrasings still queue.
+- Fixed main's test_web_needs: prune_notes (C113) crashed with no project loaded; guarded with AttributeError.
