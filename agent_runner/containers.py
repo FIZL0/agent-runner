@@ -103,19 +103,23 @@ def real(engine: str, path: str | None = None, shims: str | None = None) -> str 
     path = os.environ.get('PATH', '') if path is None else path
     shims = os.environ.get(E_SHIMS, '') if shims is None else shims
     dirs = [d for d in path.split(os.pathsep) if d and (not shims or os.path.abspath(d) != os.path.abspath(shims))]
-    for d in dirs:  # B1294: never a shim itself (its env lost, it would call itself for ever)
-        if (exe := shutil.which(engine, path=d)) and not _is_shim(exe, engine):
+    for d in dirs:  # B1286: skip every containers.py shim, whatever E_SHIMS says, so nothing execs a shim
+        exe = shutil.which(engine, path=d)
+        if exe and not is_shim(exe):
             return exe
     return None
 
 
-def _is_shim(f: str, engine: str) -> bool:
+def is_shim(exe: str) -> bool:
+    """True when `exe` is a shim `shims` wrote (any copy of this file's `wrap`), or this file itself."""
     try:
-        with open(f, 'rb') as h:
-            head = h.read(400)
+        if os.path.realpath(exe) == os.path.realpath(__file__):
+            return True
+        with open(exe, 'rb') as h:
+            head = h.read(4096)
     except OSError:
         return False
-    return head.startswith(b'#!/bin/sh\nexec ') and f' wrap {engine} "$@"'.encode() in head
+    return head.startswith(b'#!') and b'containers.py' in head and b' wrap ' in head
 
 
 def _sub_at(args: list[str]) -> int:
@@ -177,6 +181,9 @@ def add_flags(args: list[str], cpus: str = '', memory: str = '', run: str = '', 
 def wrap(engine: str, args: list[str]) -> int:
     """The shim: the real engine run with `add_flags`. No real engine: says so, as a shell would."""
     exe = real(engine)
+    if exe and is_shim(exe):  # B1286: loop guard; never exec a shim (it would exec us again, for ever)
+        print(f'{engine}: refusing to run a container shim as the real engine: {exe}', file=sys.stderr)
+        return 126
     if not exe:
         print(f'{engine}: command not found', file=sys.stderr)
         return 127
@@ -259,7 +266,7 @@ def pause(run: str) -> list[str]:
     done = []
     _load()
     for eng in ENGINES:
-        if not (exe := real(eng, shims='')) or not run:
+        if not (exe := real(eng)) or not run:
             continue
         ids = [i for i in _ids(exe, run) if i not in PAUSED.get(eng, [])]
         if ids:
@@ -275,7 +282,7 @@ def resume() -> list[str]:
     done = []
     _load()
     for eng, ids in list(PAUSED.items()):
-        if ids and (exe := real(eng, shims='')):
+        if ids and (exe := real(eng)):
             _call([exe, 'unpause', *ids])
             done += ids
             PAUSED.pop(eng, None)  # an engine gone from PATH keeps its list for a later look
@@ -288,7 +295,7 @@ def stop(run: str, slot=None) -> list[str]:
     done = []
     _load()
     for eng in ENGINES:
-        if not (exe := real(eng, shims='')) or not run:
+        if not (exe := real(eng)) or not run:
             continue
         if ids := _ids(exe, run, slot, running=False):
             held = [i for i in ids if i in PAUSED.get(eng, [])]
