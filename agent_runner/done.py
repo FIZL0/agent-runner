@@ -739,9 +739,32 @@ def finished(c=None, a=None) -> int:
     if c and a and not a.blocked:
         from agent_runner import control_settled  # F160: a take's own landing is not told to its session
         control_settled.done_by(c, a.id)
-    if m := finished_mark():
+    if (m := finished_mark()) and session_settled(m, a.id if a else ''):
         m.touch()
     return 0
+
+
+def session_settled(mark, tid: str) -> bool:
+    """B1303: whether every task of this slot's session is now done or blocked. A combined session
+    (`AGENT_RUNNER_TASKS`: the lead and its partners) is settled only at its last task's `done`: until then the
+    slot's finished mark stays absent, so the stop hook still gives its background commands their grace.
+    The ids done so far are kept beside the mark, under the session's task list, which starts it afresh."""
+    tasks = [t for t in os.environ.get('AGENT_RUNNER_TASKS', '').split(',') if t]
+    if len(tasks) < 2 or not tid:
+        return True
+    ids = mark.with_name(mark.name + '.ids')
+    head = ','.join(tasks)
+    try:
+        lines = ids.read_text().splitlines()
+    except OSError:
+        lines = []
+    have = set(lines[1:]) if lines[:1] == [head] else set()
+    have.add(tid)
+    if set(tasks) <= have:
+        ids.unlink(missing_ok=True)
+        return True
+    ids.write_text('\n'.join([head, *sorted(have)]) + '\n')
+    return False
 
 
 
