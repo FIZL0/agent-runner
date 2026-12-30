@@ -177,14 +177,17 @@ def main(cmd: str) -> int:
     def stop(sig, _frame) -> None:
         ended.append(sig)
         _signal([p.pid] if p else [], signal.SIGTERM)
+        if p:
+            raise InterruptedError
     p = None
     adopt()
     for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(s, stop)
     p = subprocess.Popen(cmd, shell=True)
-    while p.poll() is None and not ended:
-        time.sleep(0.1)
-        _collect(p.pid)
+    try:
+        p.wait()  # blocking: a poll loop here spends CPU, and a hung gate must look idle (B1097)
+    except InterruptedError:
+        pass
     left = end_below()
     if left and not ended:
         print(f'(ended {len(left)} process{"es" if len(left) > 1 else ""} the command left running: '
