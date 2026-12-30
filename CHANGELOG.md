@@ -9,6 +9,9 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: browsers and other detached processes a session or merge gate started no longer live on after it (B1314)
 - Fixed: T259 live check of restarts with a stale repair waiting; the hour-long hold is filed as B1312 (T259)
 - Changed: checked the machine-wide build budget across four real live runs (T254)
+- Changed: release 0.154.2 (V133)
+## 0.154.2 (2026-12-29)
+
 - Fixed: the uncommitted-work question is no longer asked about work that landed (first part) (B1298)
 - Fixed: no 'left work uncommitted' question for a task in the merge queue or landed; saved work beyond it becomes a follow-up (B1298a)
 - Fixed: a stop now no longer hangs on the container shims calling themselves, which failed the gate (B1294)
