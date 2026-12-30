@@ -149,6 +149,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument('--next', metavar='IDEA', default=None, help='F674: the next idea to try')
     ap.add_argument('--did', metavar='LINE', default=None, help='F674: one line of what was done')
     ap.add_argument('--reproduced', metavar='YES|NO|OBVIOUS', default=None, help='F674/F776: a bug (B) task, required: was the bug shown failing before the fix (obvious: a plain code fix)')
+    ap.add_argument('--own-words', action='store_true',
+                    help='B1297a: with --blocked DECIDE: the answer is the person\'s own words, no answer options')
     ap.add_argument('--named', metavar='ANSWERS',
                     help='answers the removal check\'s list of what still names what this diff removes, e.g. '
                          '"1 filed B12; 2-3 kept because <why>"')
@@ -208,6 +210,7 @@ def main(argv: list[str] | None = None) -> int:
             from agent_runner.plan_wait import same_as_why
             a.blocked = same_as_why(a.same_as, a.blocked)
         from agent_runner.ask_rules import yes_no_decide
+        a.own_words = a.own_words or not re.match(r'\s*DECIDE:', a.blocked)  # B1297a: a B1282 Yes/No passes
         if (q := yes_no_decide(a.blocked)) != a.blocked:  # B1282: a question gets Yes/No buttons
             print(f'{PROG}: the block asks a yes/no question, filed as a DECIDE: {q}', file=sys.stderr)
             a.blocked = q
@@ -221,6 +224,10 @@ def main(argv: list[str] | None = None) -> int:
     if a.blocked:  # F840a: the question rules
         from agent_runner import ask_rules
         from agent_runner.brief import has_sheet
+        if why := asks.options_refusal(a.blocked, asks.ask_file(a.id, c), PROG, a.own_words,
+                                       has_sheet=has_sheet(a.id)):  # B1297a
+            print(why, file=sys.stderr)
+            return 2
         if why := ask_rules.refusal(PROG, ask_rules.line_problems(a.blocked, asks.ask_file(a.id, c), has_sheet(a.id))):
             print(why, file=sys.stderr)
             return 2

@@ -36,6 +36,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: a chat's Escape followed at once by typing was lost under load; test_control_harness waits for the interrupt, not a fixed sleep (T269)
 - Fixed: a combined session's first done no longer ends the session while its other tasks still run (B1303)
 - Fixed: run page controls (pause, go on, slots, stop, take the stop back) answer at once instead of starting a new process per press (B1300)
+- Fixed: run ask and done --blocked DECIDE refuse a question without 2 to 4 answer options (one recommended) and say how to add them; --own-words lets a free-text question through (B1297a)
 - Changed: closed the kept Dec 14 Lab sidebar change as superseded (no code change) (F877)
 - Changed: checked B1260's fix on sunbird: B111 merged (T262)
 - Fixed: T261 checked that comeover's releases file no false release-fix task (T261)

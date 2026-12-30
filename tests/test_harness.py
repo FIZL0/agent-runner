@@ -179,13 +179,13 @@ def test_finish_refused(env: Env):
         eq((p.returncode, len(calls), take_end(1, RS.C).get('how')), (0, 3, 'finish'), f'and finish after {what} ends it')
         done_mark().unlink()
         git(env.wt, 'checkout', '-q', '-B', 'task/F1', 'main')
-    p, sid, calls = env.session([{'calls': [finish]}, {'calls': [['ask', {'question': 'What is the code word?'}]]},
+    p, sid, calls = env.session([{'calls': [finish]}, {'calls': [['ask', {'question': 'What is the code word? [Swordfish (recommended) / Open sesame]'}]]},
                                  {'text': 'should never be asked'}], idle=30)
     eq((p.returncode, len(calls), take_end(1, RS.C).get('how')), (0, 2, 'ask'), 'ask still ends it with no done')
 
 
 def test_ask(env: Env):
-    p, sid, calls = env.session([{'calls': [['ask', {'question': 'Which of the two? I recommend the first.'}]]},
+    p, sid, calls = env.session([{'calls': [['ask', {'question': 'Which of the two? [The first (recommended) / The second]'}]]},
                                  {'text': 'should never be asked'}], idle=30)
     eq((p.returncode, len(calls)), (0, 1), 'a session that calls ask ends after it')
     end = take_end(1, RS.C)
