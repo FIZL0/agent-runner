@@ -49,16 +49,18 @@ def test_retries(repo: Path) -> None:
     R.tick('main')
     a = [x for x in P.asks(repo / TODO) if x[1] == 'R1']
     eq([x[0] for x in a], ['DECIDE'], 'blocked under Needs you')
-    has(str(a), 'leftover/R1-3', 'it names the saved work')
+    has(str(a), 'saved', 'it names the saved work')
+    check('leftover/' not in str(a) and 'R1' not in str(a[0][3]), 'B1298b: no branch names or ids in the line')
     eq(git(repo, 'status', '--porcelain', '--', TODO), '', 'committed')
-    eq(R._read(), {}, 'the record is cleared')
+    eq(R._read(), {'R1': {'runs': 2, 'saved': 'leftover/R1-3', 'asked': True}}, 'the record is kept as asked')
+    eq(R.retrying('R1'), False, 'an asked task is not on a retry')
 
 
 def test_with_no_commits(repo: Path) -> None:
     print('B1117: retries = 2 gives two retries (3 sessions) before no_commits blocks; the brief takes wip/<ID>')
     from agent_runner import no_commits as N
     (repo / TODO).write_text('# TODO\n\n### Next\n\n- [ ] **R2** look | files: b.py\n', encoding='utf-8')
-    git(repo, 'commit', '-qam', 'R2')
+    git(repo, 'commit', '-qam', 'plan R2')  # B1298a: a subject starting 'R2' would read as R2's work landed
     git(repo, 'branch', 'wip/R2', 'main')
     # session 1 ends with no commits; the runner saved its work on wip/R2 (loop: again, then merge_in's ended)
     eq(R.again('R2', 'wip/R2'), True, 'session 1: retry 1')
@@ -76,11 +78,134 @@ def test_with_no_commits(repo: Path) -> None:
     has(str(a), 'saved work', "leftover_retry's own DECIDE shows")
 
 
+def _task(repo: Path, tid: str) -> None:
+    with open(repo / TODO, 'a', encoding='utf-8') as f:
+        f.write(f'- [ ] **{tid}** look | files: {tid.lower()}.py\n')
+    git(repo, 'commit', '-qam', f'plan {tid}')
+
+
+def _land(repo: Path, tid: str, files: dict[str, str]) -> None:
+    for name, text in files.items():
+        (repo / name).write_text(text, encoding='utf-8')
+    git(repo, 'add', *files)
+    git(repo, 'commit', '-qm', f'{tid} the work')
+
+
+def _saved_branch(repo: Path, ref: str, files: dict[str, str]) -> None:
+    git(repo, 'checkout', '-q', '-b', ref, 'main')
+    for name, text in files.items():
+        (repo / name).write_text(text, encoding='utf-8')
+    git(repo, 'add', *files)
+    git(repo, 'commit', '-qm', f'saved {ref}')
+    git(repo, 'checkout', '-q', 'main')
+
+
+def _past_retries(tid: str, ref: str) -> None:
+    for _ in range(R.limit()):
+        R.again(tid, ref)
+    eq(R.again(tid, ref), False, f'{tid}: past the last retry')
+
+
+def test_queued(repo: Path) -> None:
+    print('B1298a: a task whose work waits in the merge queue is not asked about')
+    from agent_runner import plansync, state as S
+    _task(repo, 'R3')
+    _saved_branch(repo, 'leftover/R3', {'r3.py': 'x\n'})
+    _past_retries('R3', 'leftover/R3')
+    (plansync.ticks(S.C) / 'R3').touch()
+    R.tick('main')
+    eq([x for x in P.asks(repo / TODO) if x[1] == 'R3'], [], 'no question while it is in the merge queue')
+    check('R3' in R._read(), 'the record waits for the landing')
+    _land(repo, 'R3', {'r3.py': 'x\n'})
+    R.tick('main')
+    check('R3' not in P.open_ids(P.lines(repo / TODO)), 'landed: ticked')
+    eq([x for x in P.asks(repo / TODO) if x[1] == 'R3'], [], 'still no question')
+    check('leftover/R3' not in (repo / TODO).read_text(encoding='utf-8'), 'saved work that landed: no follow-up')
+    check(not (plansync.ticks(S.C) / 'R3').exists(), 'its pending tick is cleared')
+    eq(R._read().get('R3'), None, 'the record is cleared')
+
+
+def test_lands_after_ask(repo: Path) -> None:
+    print('B1298a: a landing settles the question already asked')
+    _task(repo, 'R4')
+    _saved_branch(repo, 'leftover/R4', {'r4.py': 'y\n'})
+    _past_retries('R4', 'leftover/R4')
+    R.tick('main')
+    eq([x[0] for x in P.asks(repo / TODO) if x[1] == 'R4'], ['DECIDE'], 'asked first')
+    _land(repo, 'R4', {'r4.py': 'y\n'})
+    R.tick('main')
+    eq([x for x in P.asks(repo / TODO) if x[1] == 'R4'], [], 'the question is gone')
+    check('R4' not in P.open_ids(P.lines(repo / TODO)), 'and the task is ticked')
+    eq(git(repo, 'status', '--porcelain', '--', TODO), '', 'committed')
+
+
+def test_beyond(repo: Path) -> None:
+    print('B1298a: saved work beyond what landed becomes a follow-up naming its branch, not a question')
+    _task(repo, 'R5')
+    _saved_branch(repo, 'leftover/R5', {'r5.py': 'z\n', 'extra.py': 'more\n'})
+    _past_retries('R5', 'leftover/R5')
+    R.tick('main')
+    _land(repo, 'R5', {'r5.py': 'z\n'})
+    R.tick('main')
+    todo = (repo / TODO).read_text(encoding='utf-8')
+    check('R5' not in P.open_ids(P.lines(repo / TODO)), 'R5 ticked')
+    has(todo, 'leftover/R5', 'a follow-up names the saved branch')
+    has(todo, 'the rest of R5', 'and says whose work it is')
+    eq([x for x in P.asks(repo / TODO) if x[1] == 'R5'], [], 'no question')
+    eq(git(repo, 'status', '--porcelain', '--', TODO), '', 'committed')
+
+
+def test_explains(repo: Path) -> None:
+    print('B1298b: the question explains itself, and each answer does what it says')
+    import json
+    from agent_runner import plan_drop  # noqa: F401
+    from agent_runner.asks import ask_file
+    from agent_runner import state as S
+    for tid, answer in (('R16', 'Pick up from the saved work'), ('R17', 'Start over'), ('R18', 'Drop the job')):
+        with open(repo / TODO, 'a', encoding='utf-8') as f:
+            f.write(f'- [ ] **{tid}** Make the export button work | files: {tid.lower()}.py\n')
+        git(repo, 'commit', '-qam', f'plan {tid}')
+        _saved_branch(repo, f'leftover/{tid}', {f'{tid.lower()}.py': 'a\nb\nc\n'})
+        with open(S.C.notes('events.jsonl'), 'a', encoding='utf-8') as f:
+            for i in range(3):
+                f.write(json.dumps({'kind': 'started', 'id': tid}) + '\n')
+                f.write(json.dumps({'kind': 'finished', 'id': tid, 'summary': f'ran out of time {i}'}) + '\n')
+        _past_retries(tid, f'leftover/{tid}')
+        R.tick('main')
+        a = [x for x in P.asks(repo / TODO) if x[1] == tid]
+        eq([x[0] for x in a], ['DECIDE'], f'{tid}: asked')
+        line = a[0][3] if a else ''
+        has(line, 'Make the export button work', f'{tid}: the question says what the job is')
+        check(tid not in line and 'leftover/' not in line, f'{tid}: no id or branch in the question: {line!r}')
+        d = json.loads(ask_file(tid, S.C).read_text(encoding='utf-8'))
+        eq([o['name'] for o in d['options']], list(R.ANSWERS), f'{tid}: three answers')
+        check(all(o.get('plus') and o.get('minus') for o in d['options']) and d['options'][0].get('rec'),
+              f'{tid}: each has a plus and a minus; the first is recommended')
+        txt = json.dumps(d)
+        has(txt, 'What the job is for: Make the export button work', f'{tid}: what the job is for')
+        has(txt, 'ran 3 times', f'{tid}: how many tries')
+        has(txt, 'ran out of time 2', f'{tid}: why each session ended')
+        has(txt, '1 file changed, 3 lines added', f'{tid}: how much is saved')
+        check(tid not in d['summary'] and 'leftover/' not in txt, f'{tid}: no ids or branch names in the card')
+        P.unblock(tid, f'you said: {answer}', todo=repo / TODO)
+        git(repo, 'commit', '-qam', f'answer {tid}')
+        R.tick('main')
+    has(R.brief_line('R16'), 'Start from it', 'Pick up: the brief starts from the saved work')
+    has(R.brief_line('R17'), 'do not use it', 'Start over: the brief leaves the saved work aside')
+    check('R17' in P.open_ids(P.lines(repo / TODO)) and 'R16' in P.open_ids(P.lines(repo / TODO)), 'both open again')
+    check('R18' not in P.open_ids(P.lines(repo / TODO)), 'Drop the job: dropped')
+    eq(R.chosen('x — you said: don\'t drop it'), '', 'a negated drop is not a drop')
+    eq(R.chosen('x — you said: Start over'), R.FRESH, 'an answer by its name')
+    eq(R._plain('Finish B803a from leftover/B803a-2'), 'Finish from the saved work', 'no ids or branches')
+    eq(git(repo, 'status', '--porcelain', '--', TODO), '', 'committed')
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as td:
         repo = make_repo(Path(td).resolve())
         state_m.init(repo)
-        return report([lambda: test_retries(repo), lambda: test_with_no_commits(repo)])
+        return report([lambda: test_retries(repo), lambda: test_with_no_commits(repo), lambda: test_queued(repo),
+                       lambda: test_lands_after_ask(repo), lambda: test_beyond(repo), lambda: test_explains(repo)])
 
 
 if __name__ == '__main__':
