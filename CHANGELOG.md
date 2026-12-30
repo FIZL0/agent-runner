@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a follow-up filed as the rest of a task keeps the task's whole first sentence and says what is left (B1298c)
 - Changed: confirmed the Dec 14 kept Lab sidebar change is already in the app (F877 follow-up) (T268)
 - Changed: closed the kept Dec 14 Lab sidebar change as superseded (no code change) (F877)
 - Changed: checked B1260's fix on sunbird: B111 merged (T262)
