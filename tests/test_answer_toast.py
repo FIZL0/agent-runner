@@ -33,7 +33,10 @@ def test_answer_said(tmp: Path) -> None:
     real = U.RUN[0]
 
     def queue(argv):  # the confirm queues two tasks, as a DECIDE's answer can
-        out = real(argv)
+        # T274: no real `./run` child process: under the gate's load it raced the other suites; the toast's words
+        # depend only on the plan command's argv and the titles it adds, so a fake confirm stands in for it
+        check(argv[:2] == ['plan', 'confirm'] and 'D3' in argv, 'the answer runs the plan confirm', argv)
+        out = (0, 'D3 answered')
         with todo.open('a', encoding='utf-8') as f:
             f.write('- [ ] **F665** Rapid/careful/production mode: A project setting that picks how careful a run is | files: a.py\n'
                     '- [ ] **F666** Behaviour tab. The Settings page gets a tab of its own | files: b.py\n')
