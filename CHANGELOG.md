@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: checked B1290's stop on paused runs (T266)
 - Fixed: the merge queue no longer hangs (one core at 100%, nothing merged) once a few dozen finished tasks wait (B1315)
 - Fixed: browsers and other detached processes a session or merge gate started no longer live on after it (B1314)
 - Fixed: T259 live check of restarts with a stale repair waiting; the hour-long hold is filed as B1312 (T259)
