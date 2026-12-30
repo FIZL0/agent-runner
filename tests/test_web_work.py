@@ -46,6 +46,23 @@ def test_lists_f696() -> None:
     check("store.set('workOpen'" in WORK and "store.get('workOpen')" in WORK, 'the folds a person set are kept')
 
 
+def test_on_hold_every_row_f887() -> None:
+    """F887: On hold draws all 13 parked rows, the last parked first, no Show all; Done keeps 5 and Show all."""
+    if not shutil.which('node'):
+        print('  (no node here: not run)')
+        return
+    m = WORK[WORK.index('const WORK_FEW'):WORK.index("window.addEventListener('click'")]
+    line = re.search(r"const parked=.*?;", WORK).group(0)
+    js = ("const S={};const esc=x=>String(x);" + m +
+          "const pk=[...Array(13)].map((_,i)=>({id:'F'+i})),sh=[],shOb='';"
+          "const parkedCard=q=>'<b>'+q.id+'</b>',shelvedCard=parkedCard;" + line +
+          "const n=h=>(h.match(/class=\"workrow\"/g)||[]).length;"
+          "const d=workList('landed',[...Array(13)].map((_,i)=>'r'+i));"
+          "console.log(JSON.stringify([n(parked),parked.indexOf('F12')<parked.indexOf('F0'),/data-workmore/.test(parked),n(d),/Show all/.test(d)]))")
+    r = subprocess.run(['node', '-e', js], capture_output=True, text=True, timeout=60)
+    eq(json.loads(r.stdout or 'null'), [13, True, False, 5, True], 'On hold all, newest first; Done cut to 5')
+
+
 def test_up_next() -> None:
     """Up next leaves out what Now shows; a release and the Next release row stay."""
     if not shutil.which('node'):
@@ -135,4 +152,4 @@ def test_phone_chips_b1091(tmp: Path) -> None:
 if __name__ == '__main__':
     from _web import in_tmp
     in_tmp(test_phone_chips_b1091)()
-    raise SystemExit(report([test_order, test_up_next, test_folds_and_jump, test_releases_in_up_next_and_scroll_spy, test_slot_badge_and_keys_f686, test_lists_f696]))
+    raise SystemExit(report([test_order, test_up_next, test_folds_and_jump, test_releases_in_up_next_and_scroll_spy, test_slot_badge_and_keys_f686, test_lists_f696, test_on_hold_every_row_f887]))
