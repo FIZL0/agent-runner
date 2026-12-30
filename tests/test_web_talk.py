@@ -960,5 +960,15 @@ def test_talk_titled_f610(tmp: Path) -> None:
     eq(logic_js([['talkSession', live, ''], ['talkSession', live[:1], '']]), ['c3', ''], 'Talk: <title> is Talk')
 
 
+def test_concept_card_label_b1289b(tmp):
+    """B1289b: a concept's Needs you card (its id the waiting build task F78) is labelled Concept K4, once"""
+    kinds = {'K': {'word': 'concept', 'color': 'purple'}, 'F': {'word': 'feature', 'color': 'blue'}}
+    row = {'id': 'F78', 'concept': 'K4', 'label': 'CONCEPT', 'age': '1h', 'ask': 'Pick an option', 'title': 'Dark mode'}
+    got = logic_js([['needTap', row, kinds]])[0]
+    check('<i>Concept</i> K4' in got, 'the card says Concept K4', got)
+    check('Feature' not in got and '> F78' not in got, 'not Feature F78, its build task', got)
+    eq(got.count('K4'), 1, 'one label')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_talk_f93), in_tmp(test_listen_heard_nothing_b132), in_tmp(test_talk_new_chat_f157), in_tmp(test_talk_reply_heard_b133), in_tmp(test_chat_box_f115), in_tmp(test_mic_aborted_b162), in_tmp(test_install_f521), in_tmp(test_mic_afresh_b888), in_tmp(test_talk_new_hold_f608), in_tmp(test_talk_titled_f610)]))
+    raise SystemExit(report([in_tmp(test_talk_f93), in_tmp(test_listen_heard_nothing_b132), in_tmp(test_talk_new_chat_f157), in_tmp(test_talk_reply_heard_b133), in_tmp(test_chat_box_f115), in_tmp(test_mic_aborted_b162), in_tmp(test_install_f521), in_tmp(test_mic_afresh_b888), in_tmp(test_talk_new_hold_f608), in_tmp(test_talk_titled_f610), in_tmp(test_concept_card_label_b1289b)]))
