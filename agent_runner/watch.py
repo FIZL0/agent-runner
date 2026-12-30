@@ -267,7 +267,7 @@ from agent_runner.watch_temp import (SESSION_TMP_KEEP, SWEEP_EVERY, _swept, drop
 
 
 MEM_EVERY = 10  # seconds between memory_watch's looks
-from agent_runner.watch_mem import runner_procs, mem_hogs  # noqa: E402,F401 - split out (C92), importable from here
+from agent_runner.watch_mem import runner_procs, mem_hogs, gate_pids, shortage_turn  # noqa: E402,F401 - split out (C92), importable from here
 
 
 def memory_watch() -> None:
@@ -287,9 +287,11 @@ def memory_watch() -> None:
         try:
             info = {l.split(':')[0]: int(l.split()[1]) * 1024 for l in Path('/proc/meminfo').read_text().splitlines()}
             procs = runner_procs()
-            hogs = mem_hogs(procs, info['MemAvailable'], info['MemTotal'])
+            hogs = mem_hogs(procs, info['MemAvailable'], info['MemTotal'], gate_pids(procs))
         except (OSError, ValueError, IndexError, KeyError):
             continue
+        if any('min_free_mem_gb' in why for _, why in hogs) and not shortage_turn():
+            hogs = []  # B1304a: another run's guard just acted on this shortage; one acts per machine
         for pid, why in hogs:
             rss, cmd = next((r, c) for p, r, c in procs if p == pid)
             cut, cwd = thread_names(pid), plat_cwd(pid)

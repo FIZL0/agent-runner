@@ -48,6 +48,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: ran the phone chat-end check (B1246) headless; it passes (T253)
 - Fixed: the Needs-you review rewrites a question with no answer options into 2 to 4, one recommended, and refuses answers that mean the same (B1297c)
 - Fixed: a gate whose process was killed by signal 9 or the memory guard runs again once memory is back, with no repair session (B1304b)
+- Fixed: the memory guard no longer ends a merge gate's build for low memory, nor another project's work; one run acts per shortage (B1304a)
 - Fixed: the uncommitted-work question is no longer asked about work that landed (first part) (B1298)
 - Fixed: no 'left work uncommitted' question for a task in the merge queue or landed; saved work beyond it becomes a follow-up (B1298a)
 - Fixed: a stop now no longer hangs on the container shims calling themselves, which failed the gate (B1294)
