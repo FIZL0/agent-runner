@@ -30,3 +30,14 @@ Blocked: no check here fails the way the person saw it, so no fix was guessed.
 ## Not verified
 
 - The person's exact state (an agent with subagents running): none such was running on this machine while I worked.
+
+## Second session (reopened by the Needs-you review)
+
+- Read the screenshot again: about 8 blank rows over the session's first words, and its last rows under the box. That
+  is the frame placed with its top at the bar while its bottom goes past the box: feedSpot's `rest=min(bar,…)`,
+  which happens when FD.short (090-chats.js:354, `foot.end<t.rows-FOOT_ROWS-2`) or FD.top/`.pulled` (off>0) is set.
+- Read pastWheel/pastPill/feedShare: a downward wheel gives the frame's pull back first, so `.pulled` alone should
+  come back; I found no line that is plainly wrong.
+- Candidate (guess, not checked): with "2 agents" Claude Code draws more rows under its prompt's rule, so
+  `foot.end<t.rows-8` marks a full screen as short and the frame is top-aligned. Not fixed: no check here fails.
+- No session with subagents runs on this machine; the person's run is on another machine.
