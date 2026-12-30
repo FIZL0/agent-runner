@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: run page controls (pause, go on, slots, stop, take the stop back) answer at once instead of starting a new process per press (B1300)
 - Changed: closed the kept Dec 14 Lab sidebar change as superseded (no code change) (F877)
 - Fixed: the merge queue no longer hangs (one core at 100%, nothing merged) once a few dozen finished tasks wait (B1315)
 - Fixed: browsers and other detached processes a session or merge gate started no longer live on after it (B1314)
