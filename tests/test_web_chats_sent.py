@@ -647,5 +647,42 @@ def test_sent_soon_b878(tmp: Path) -> None:
     eq(o['sending'], 0, 'and the outbox has nothing left sending')
 
 
+def test_claude_queued_b1323() -> None:
+    """B1323: messages queued while a Claude chat works: Claude Code draws them on its own screen ('⎿  Queued · …' and
+    'Press up to edit queued messages' in its input), so the page draws no second copy (the queued band) over the
+    session; other agent CLIs, which draw none, keep the band."""
+    claude = ['  answer line', '', '⎿  Queued · ctrl+x ctrl+s to send now', '', '❯ Press up to edit queued messages', '']
+    r = logic_js([['feedOwnQueued', claude], ['feedOwnQueued', ['● working', '', '❯ ', '']], ['feedOwnQueued', []]])
+    eq(r, [True, False, False], 'the session\'s own queued messages are seen (Claude), none elsewhere')
+    import _session_shot as SS
+    E = '\x1b'
+    screen = ([f'  story line {i}' for i in range(20)] + ['', f'{E}[38;5;248m{E}[48;5;236m❯ first queued message{E}[49m{E}[39m', '',
+              f'{E}[38;5;248m{E}[48;5;236m❯ second queued message{E}[49m{E}[39m', f'  {E}[38;5;248m⎿  Queued · ctrl+x ctrl+s to send now{E}[39m',
+              SS.RULE, f'❯\u00a0{E}[2mPress up to edit queued messages{E}[0m', SS.RULE, '  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt'])
+    pre = "addSent('c1','first queued message');addSent('c1','second queued message');feedSkin()"
+    keep = os.environ.get('SESSION_SHOT_DIR')
+    tmp = Path(keep) if keep else Path(tempfile.mkdtemp(prefix='b1323-'))
+    try:
+        for width in (390, 1280):
+            got = SS.shoot(width, screen, tmp / f'queued-{width}.png', pre=pre)
+            if 'skip' in got:
+                print(f'  skip: {got["skip"]}')
+                return
+            check('error' not in got, f'at {width} the probe ran', got.get('error'))
+            check(got.get('ownQueued'), f'at {width} the page sees the session drew its own queued messages', got)
+            check(not got.get('band'), f'at {width} no second copy of the queued messages over the session', got)
+            rows = [r[0] for r in got.get('rows') or []]
+            firsts = [i for i, t in enumerate(rows) if 'first queued' in t]
+            seconds = [i for i, t in enumerate(rows) if 'second queued' in t]
+            check(firsts and seconds and firsts[0] < seconds[0], f'at {width} both queued messages show, in order', rows)
+            if seconds and got.get('chipsTop') is not None:
+                row = got['rows'][seconds[0]]
+                check(row[2] <= got['chipsTop'] + 1, f'at {width} they stand above the dock', (row, got['chipsTop']))
+            check(got.get('shot') and Path(got['shot']).stat().st_size > 1000, f'at {width} a screenshot was taken')
+    finally:
+        if not keep:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_upload), in_tmp(test_outbox_f137), in_tmp(test_sent_b154), in_tmp(test_once_b161), in_tmp(test_install_command_b761), in_tmp(test_responses_f425b), in_tmp(test_answer_chats_f465), in_tmp(test_sent_soon_b878)]))
+    raise SystemExit(report([in_tmp(test_upload), in_tmp(test_outbox_f137), in_tmp(test_sent_b154), in_tmp(test_once_b161), in_tmp(test_install_command_b761), in_tmp(test_responses_f425b), in_tmp(test_answer_chats_f465), in_tmp(test_sent_soon_b878), test_claude_queued_b1323]))

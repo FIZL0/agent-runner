@@ -50,14 +50,14 @@ window.EventSource = class { addEventListener() {} close() {} };
 # opens the chat, waits for the frame's first whole draw, then writes what it measured in <pre id="shotout">
 PROBE = r"""<script>(async()=>{const out={},wait=ms=>new Promise(r=>setTimeout(r,ms));try{
 takeSnap(JSON.parse(JSON.stringify(FAKE)));render(true);await wait(300);open('__NAME__');
-for(let i=0;i<__WAIT__&&!FD.drawn;i++)await wait(100);await wait(__SETTLE__);
+for(let i=0;i<__WAIT__&&!FD.drawn;i++)await wait(100);__PRE__;await wait(__SETTLE__);
 out.drawn=FD.drawn;out.up=FD.up;out.winH=innerHeight;out.winW=innerWidth;
 const f=FD.frame, fr=f&&f.getBoundingClientRect(), d=f&&f.contentDocument;
 const rows=d?[...d.querySelectorAll('.xterm-rows>div')]:[], vis=rows.filter(r=>r.textContent.trim());
 const last=vis[vis.length-1];
 if(last){const b=last.getBoundingClientRect();out.last=last.textContent.trim();out.lastTop=fr.top+b.top;out.lastBottom=fr.top+b.bottom}
 out.rows=vis.slice(-10).map(r=>{const b=r.getBoundingClientRect();return [r.textContent.trim(),Math.round(fr.top+b.top),Math.round(fr.top+b.bottom)]});
-out.frameBottom=fr&&fr.bottom;
+out.frameBottom=fr&&fr.bottom;const qb=$('feedqueued');out.band=!!(qb&&!qb.hidden&&qb.textContent.trim());out.ownQueued=!!(FD.foot&&FD.foot.queued);
 const dock=$('dock'), chips=dock&&dock.querySelector('.schips,.chips');
 if(dock){const b=dock.getBoundingClientRect();out.dockTop=b.top;out.dockBottom=b.bottom}
 if(chips){const b=chips.getBoundingClientRect();out.chipsTop=b.top;out.chipsBottom=b.bottom}
@@ -68,6 +68,8 @@ const p=document.createElement('pre');p.id='shotout';p.style.display='none';p.te
 def snapshot() -> dict:
     """One live chat, and the run's controls (so the dock has its chips row)."""
     from agent_runner import ui_model as U
+    from agent_runner import control_misc
+    control_misc.prune_notes = lambda: None  # B1323: no run here, so no notes folder to tidy
     return {'up': True, 'project': 'p', 'boot': 'b', 'at': 1, 'status': [], 'needs': [], 'concepts': [], 'log': [],
             'release_acts': [], 'releases': [], 'queue': [], 'shelved': [], 'asks': {}, 'controls': U.controls(),
             'sessions': [{'name': NAME, 'title': 'Chat', 'state': 'live'}]}
@@ -82,19 +84,19 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
-def page(wait_ms: int, settle_ms: int = 800) -> bytes:
+def page(wait_ms: int, settle_ms: int = 800, pre: str = '') -> bytes:
     html = re.sub(r'<link rel="stylesheet" href="https[^>]*>', '', web_snapshot.page_html().decode())
     snap = json.dumps(snapshot()).replace('&', '&amp;').replace('"', '&quot;')
     stub = STUB.replace('<script>', f'<script data-snap="{snap}">', 1)
-    probe = PROBE.replace('__NAME__', NAME).replace('__WAIT__', str(wait_ms // 100)).replace('__SETTLE__', str(settle_ms))
+    probe = PROBE.replace('__NAME__', NAME).replace('__WAIT__', str(wait_ms // 100)).replace('__SETTLE__', str(settle_ms)).replace('__PRE__', pre or '0')
     return html.replace('<head>', '<head>' + stub, 1).replace('</body>', probe + '</body>', 1).encode()
 
 
 class Serve:
     """The run page's part of the chain, on a free port of its own; ttyd behind it on another."""
 
-    def __init__(self, ttyd_port: int, wait_ms: int, settle_ms: int = 800):
-        app = page(wait_ms, settle_ms)
+    def __init__(self, ttyd_port: int, wait_ms: int, settle_ms: int = 800, pre: str = ''):
+        app = page(wait_ms, settle_ms, pre)
 
         class H(BaseHTTPRequestHandler):
             def log_message(self, *a):
@@ -200,10 +202,11 @@ def claude_cmd(prompt: str = 'Reply with exactly the word: ready') -> list[str] 
 
 
 def shoot(width: int, lines: list[str], png: Path, height: int = 800, wait_ms: int = 8000,
-          cmd: list[str] | None = None, settle_ms: int = 800) -> dict:
+          cmd: list[str] | None = None, settle_ms: int = 800, pre: str = '') -> dict:
     """The run page at `width` x `height` with the chat on a session that printed `lines` and now waits.
     `cmd` (T237): run that command in ttyd instead (a real agent CLI, e.g. `claude_cmd()`), and give it `settle_ms`
-    after the frame's first draw to reach its screen before the probe measures."""
+    after the frame's first draw to reach its screen before the probe measures. `pre` (B1323): JS the page runs once
+    the frame is drawn, before the settle (e.g. messages queued while the session works)."""
     ttyd, chromium = shutil.which('ttyd'), chrome()
     if not ttyd or not chromium:
         return {'skip': 'needs ttyd and chromium'}
@@ -222,7 +225,7 @@ def shoot(width: int, lines: list[str], png: Path, height: int = 800, wait_ms: i
                 break
             except OSError:
                 time.sleep(0.1)
-        srv = Serve(tport, wait_ms, settle_ms)
+        srv = Serve(tport, wait_ms, settle_ms, pre)
         url = f'http://127.0.0.1:{srv.port}/?t={TOKEN}'
         return _drive(chromium, url, width, height, png, tmp, wait_ms)
     finally:
