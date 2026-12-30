@@ -12,6 +12,7 @@ from agent_runner import state as S
 import datetime as dt
 import json
 import re
+import threading
 import time
 
 
@@ -463,13 +464,59 @@ def _run_control(key: str, n='', tid: str = '', why: str = '', confirm: bool = F
         return U.new_control(c['ask'].replace('{id}', tid), wait)
     if c['where'] == 'release':  # F186
         return U.new_release(argv, text, confirm)
-    r = U.call(argv)
+    r = fast_call(key, argv)
     if c['where'] == 'queuemenu':
         return menu_said(c, tid, r)
     U.FIXUPS[0] = float('-inf')  # what there is to fix is looked up anew
     if r['ok'] and c.get('said'):  # C35
         r.update(said=c['said'].replace('{id}', tid), **({'gone': tid} if c['where'] == 'need' else {}))
     return r
+
+
+SLOTS_ON_WAY = {'busy': False, 'next': None}  # B1300: a slots command on its way, and the presses made meanwhile
+SLOTS_LOCK = threading.Lock()
+
+
+def _slots_merge(was: str | None, n: str) -> str:
+    """B1300: one `slots` count standing for press `was` then press `n` (+N, -N relative; N the count)."""
+    if was is None or n.isdigit():
+        return n
+    total = int(was) + int(n)
+    return str(max(total, 0)) if was.isdigit() else f'{total:+d}'
+
+
+def fast_call(key: str, argv: list[str]) -> dict:
+    """B1300: run control `key`'s command `argv`. A FAST one is done in this process when the run is up here; else
+    a slots press made while another is on its way goes with it as one `slots N` after it, answered at once."""
+    from agent_runner import control_speed
+    if key in control_speed.FAST:
+        t0 = time.monotonic()
+        done = control_speed.in_process(argv)
+        if done is not None:
+            U.slow_log('action', argv, time.monotonic() - t0)
+            return {'ok': done[0] == 0, 'code': done[0], 'out': done[1], 'argv': argv}
+    if argv[:1] != ['slots'] or len(argv) != 2:
+        return U.call(argv)
+    with SLOTS_LOCK:
+        if SLOTS_ON_WAY['busy']:
+            SLOTS_ON_WAY['next'] = _slots_merge(SLOTS_ON_WAY['next'], argv[1])
+            return {'ok': True, 'code': 0, 'out': f'slots {argv[1]} goes with the slot change on its way', 'argv': argv}
+        SLOTS_ON_WAY['busy'] = True
+    first = r = None
+    try:
+        while True:
+            r = U.call(argv)
+            first = first or r
+            with SLOTS_LOCK:
+                if SLOTS_ON_WAY['next'] is None:
+                    SLOTS_ON_WAY['busy'] = False
+                    break
+                argv, SLOTS_ON_WAY['next'] = ['slots', SLOTS_ON_WAY['next']], None
+    except BaseException:
+        with SLOTS_LOCK:
+            SLOTS_ON_WAY.update(busy=False, next=None)
+        raise
+    return first
 
 
 def _later(name: str):
