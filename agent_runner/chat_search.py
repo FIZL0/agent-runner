@@ -82,8 +82,6 @@ def said(path: str) -> list:
     try:
         with open(path, 'rb') as f:
             for line in f:
-                if b'"user"' not in line and b'"assistant"' not in line:
-                    continue  # no one said anything in it
                 try:
                     rows.append(json.loads(line))
                 except ValueError:
@@ -130,10 +128,11 @@ def search(query: str) -> dict:
         ft = title.casefold()
         path = _transcript(sid)
         msgs = said(path) if path else []
+        when = max((m[4] for m in msgs[-1:] if m[4]), default=0.0)  # its last words, else the file's time
         try:
-            when = os.stat(path).st_mtime if path else 0.0
+            when = when or (os.stat(path).st_mtime if path else 0.0)
         except OSError:
-            when = 0.0
+            pass
         if not all(w in ft or any(w in m[3] for m in msgs) for w in words):
             continue
         in_title = all(w in ft for w in words)
