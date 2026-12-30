@@ -294,6 +294,29 @@ def test_zombie_group() -> None:
     eq(DP._group(p.pid), False, 'the group reads as gone')
 
 
+def test_advice_button():
+    """F871c: the advice's button sends the slots action for that project; Not now keeps it quiet a week; by hand asks."""
+    import html as h
+    import re
+    from agent_runner import vitals as V
+    held = [{'kind': 'memory', 'secs': 1200, 'project': 'iFizBox'}]
+    adv = V.slot_advice(held, {'iFizBox': 3, 'other': 1}, 'desk')
+    b = DP.advice_button(adv)
+    eq(b['label'], 'Use 2 slots on iFizBox', 'the button names the change')
+    eq(b['act'], {'project': 'iFizBox', 'name': 'slots', 'arg': '2'}, 'the tap sends slots for that project')
+    eq(b['ask'], '', 'nothing asked when not set by hand')
+    page = DP.advice_html(b)
+    sent = json.loads(h.unescape(re.search(r"data-act='([^']*)'", page)[1]))
+    eq(sent, {'project': 'iFizBox', 'name': 'slots', 'arg': '2'}, 'the page button carries the act')
+    check('Not now' in page, 'Not now is offered')
+    check('by hand' in DP.advice_button(adv, {'iFizBox'})['ask'], 'a value set by hand is asked about')
+    with tempfile.TemporaryDirectory() as d:
+        DP.not_now(Path(d), adv['said'], now=1000)
+        eq(DP.advice_button(adv, folder=Path(d), now=1000 + 86400), None, 'quiet the next day')
+        check(DP.advice_button(adv, folder=Path(d), now=1000 + 8 * 86400) is not None, 'back after a week')
+    eq(DP.advice_button({'level': 'ok', 'said': ''}), None, 'no button when healthy')
+
+
 def main() -> int:
     from agent_runner import reaper
     reaper.adopt()  # B1316: like a gate or a slot shim, which collect what they adopt only now and then
@@ -306,7 +329,7 @@ def main() -> int:
         os.environ['AGENT_RUNNER_HOME_CONFIG'] = str(tmp / 'homecfg')
         state_m.init(make_repo(tmp))
         try:
-            return report([test_zombie_group, test_address, test_page_only, lambda: test_run(tmp), test_once, test_ends,
+            return report([test_advice_button, test_zombie_group, test_address, test_page_only, lambda: test_run(tmp), test_once, test_ends,
                            lambda: test_edit_remove(tmp), test_killed, lambda: test_log(tmp), test_rules])
         finally:
             for n in list(D.load()['devices']):  # a failed check leaves no process behind

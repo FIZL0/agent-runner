@@ -331,3 +331,68 @@ def _plain_signals() -> None:
     """The command takes the signals its keeper ignores."""
     signal.signal(signal.SIGHUP, signal.SIG_DFL)
     signal.signal(signal.SIGINT, signal.SIG_DFL)
+
+
+# --- F871c: the slot advice's button (Devices card, health overview) and its Not now
+import html as _html
+import re as _re
+
+QUIET_FOR = 7 * 24 * 3600  # s Not now keeps one piece of advice quiet
+_SLOTS_FIX = _re.compile(r'set slots on (?P<project>.+?) to (?P<n>\d+)$')
+
+
+def _quiet_file(folder: Path) -> Path:
+    return Path(folder) / 'advice_quiet.json'
+
+
+def not_now(folder: Path, said: str, now: float | None = None) -> None:
+    """Keep this advice (its words) quiet for a week."""
+    f = _quiet_file(folder)
+    try:
+        seen = json.loads(f.read_text())
+    except (OSError, ValueError):
+        seen = {}
+    t = time.time() if now is None else now
+    seen = {k: v for k, v in seen.items() if v > t}
+    seen[said] = t + QUIET_FOR
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(seen))
+
+
+def is_quiet(folder: Path, said: str, now: float | None = None) -> bool:
+    try:
+        until = json.loads(_quiet_file(folder).read_text()).get(said, 0)
+    except (OSError, ValueError, AttributeError):
+        return False
+    return until > (time.time() if now is None else now)
+
+
+def advice_button(advice: dict, by_hand: set | frozenset = frozenset(), folder: Path | None = None,
+                  now: float | None = None) -> dict | None:
+    """vitals.slot_advice()'s line as a button: {'label', 'act': the /act body, 'ask': the question when the person
+    set that project's slots by hand, 'said'}. None when there is nothing to do or it is kept quiet (Not now).
+    Nothing here changes a value: the tap sends the act, and a value set by hand is asked about first."""
+    said = (advice or {}).get('said') or ''
+    if (advice or {}).get('level') != 'short' or not said:
+        return None
+    if folder is not None and is_quiet(folder, said, now):
+        return None
+    m = _SLOTS_FIX.search(said)
+    if not m:
+        return None
+    project, n = m['project'], int(m['n'])
+    b = {'label': f'Use {n} slot{"" if n == 1 else "s"} on {project}',
+         'act': {'project': project, 'name': 'slots', 'arg': str(n)}, 'ask': '', 'said': said}
+    if project in by_hand:
+        b['ask'] = f'You set the slots on {project} by hand. Use {n} instead?'
+    return b
+
+
+def advice_html(b: dict | None) -> str:
+    """The button and Not now, for the Devices card and the health overview; the page posts data-act to /act."""
+    if not b:
+        return ''
+    e = _html.escape
+    return (f'<div class="advice"><span>{e(b["said"])}</span> '
+            f'<button data-act=\'{e(json.dumps(b["act"]))}\' data-ask="{e(b["ask"])}">{e(b["label"])}</button> '
+            f'<button data-not-now="{e(b["said"])}">Not now</button></div>')
