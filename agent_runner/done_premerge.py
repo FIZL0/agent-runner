@@ -62,7 +62,13 @@ def premerge(cwd: Path, tid: str) -> tuple[bool, str]:
     if not work or not git('merge-base', '--is-ancestor', work, tip, cwd=cwd).returncode:
         return True, ''  # nothing of its own (or already on main)
     if not git('merge-base', '--is-ancestor', tip, work, cwd=cwd).returncode:
-        return True, ''  # main has not moved since the branch left it: done's own gate covered it
+        # Main has not moved. Done's own gate covered it only when that was the whole `test`; a narrower
+        # done_test / affected_tests misses suites that import the changed files, which the merge gate's
+        # test_since runs (B1331), so run test_since on the work itself.
+        narrow = c.run.get('done_test') or c.run.get('affected_tests')
+        if not (narrow and c.run.get('test_since')):
+            return True, ''
+        return _try(c, cwd, tid, main, tip, work, work)
     m = git('merge-tree', '--write-tree', '--name-only', work, tip, cwd=cwd)
     if m.returncode:
         lines = m.stdout.splitlines()
@@ -76,6 +82,11 @@ def premerge(cwd: Path, tid: str) -> tuple[bool, str]:
                        f'{", ".join(names[:10]) or "see git merge"}')
     tree = m.stdout.strip().splitlines()[0]
     merged = git('commit-tree', tree, '-p', work, '-p', tip, '-m', f'{tid}: premerge with {main}', cwd=cwd).stdout.strip()
+    return _try(c, cwd, tid, main, tip, work, merged)
+
+
+def _try(c, cwd: Path, tid: str, main: str, tip: str, work: str, merged: str) -> tuple[bool, str]:
+    """Run the quick checks on `merged` in a scratch worktree, with the suites picked as the merge gate picks them."""
     files = git('diff', '--name-only', f'{tip}...{work}', cwd=cwd).stdout.split()
     cmd = check_cmd(c, tip, files)
     if not cmd or not merged:
