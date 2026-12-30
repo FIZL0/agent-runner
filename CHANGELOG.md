@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: tests/test_answer_toast.py no longer runs a real runner command, so it does not fail under load (T274)
 - Changed: confirmed the Dec 14 kept Lab sidebar change is already in the app (F877 follow-up) (T268)
 - Fixed: a device's web page stops again when a slot or gate adopts its processes (B1314), which failed the gate on main (B1316)
 - Fixed: verified live that merge health keeps a host's logs when one project lacks run.log (T270)
