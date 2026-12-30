@@ -1343,7 +1343,12 @@ def slot_shim(job: str) -> int:
         return 0
     conpty = not spec.get('stream') and plat.has_conpty()
     f.write_text(json.dumps({**spec, 'started': True, **({'conpty': True} if conpty else {})}), encoding='utf-8')
-    ended = Path(spec['marker']).with_suffix('.exit')
+    marker = Path(spec['marker'])
+    ended = marker.with_suffix('.exit')
+    from agent_runner import reaper
+    os.environ.pop(reaper.KEEP_ENV, None)  # this session's mark, not its processes'
+    if adopted := reaper.adopt():  # B1314: what the session leaves running is given to this process
+        reaper.watch(lambda: marker_pid(marker), Path(spec['log']) if spec.get('log') else None)
     try:
         if spec.get('stream'):  # F106b: headless, stream-json in and out
             code, pid = run_stream(spec['argv'], spec['cwd'], spec['env'], Path(spec['marker']),
@@ -1361,6 +1366,8 @@ def slot_shim(job: str) -> int:
     except OSError as e:
         ended.write_text(f'could not start {spec["argv"][0]}: {e}', encoding='utf-8')
         print(f'could not start the agent: {e}')
+    if adopted and (left := reaper.end_below(everything=not marker.name.startswith('control'))):
+        print(f'ended {len(left)} left running: {"; ".join(left)}', flush=True)  # in slotN.shim
     return 0
 
 
