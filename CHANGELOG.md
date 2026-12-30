@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a session ended by 'safeguards flagged this message' is caught as an API refusal instead of showing Working for hours (B1313)
 - Changed: loop.py's slot start and reap moved to loop_fill.py and loop_reap.py (C116)
 - Fixed: control chats that end on an unstored question now get a decision card; plan ask --host (F880 close) (F880)
 - Changed: release 0.154.4 (V135)
