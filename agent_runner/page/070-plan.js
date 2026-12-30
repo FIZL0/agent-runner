@@ -88,7 +88,7 @@ function conceptPickHTML(n,i,more=''){
   const menu=other.length||page?`<button class="icon" data-optmenu="${id}" aria-expanded="${menuOn}" aria-label="More" title="More">${I.dots}</button>`:'';
   const fold=menuOn?`<div class="btns tight" data-k="optmenu:${id}">${actBtns(other,n.id,n.labels)}${page?`<a class="btn" href="${esc(page)}" target="_blank" rel="noopener">Open ${I.ext}</a>`:''}</div>`:'';
   return `<div class="optrows" role="group" aria-label="Its options">${shown.map(row).join('')}${left>0?`<button class="optrow optmore" data-optmore="${id}">Show ${left} more</button>`:''}</div>
-    <div class="btns optgo"><button class="btn pri${ctlBusy(s.key,n.id)?' busy':''}" data-ctl="${esc(s.key||'')}" data-tid="${id}">Go with ${s.lt||optLabelAt('',sel)}</button>${more}<span class="grow"></span>${icons}${menu}</div>${actSure(n.acts,n.id)}`;
+    <div class="btns optgo"><button class="btn pri${ctlBusy(s.key,n.id)?' busy':''}" data-ctl="${esc(s.key||'')}" data-tid="${id}">Go with ${s.lt||optLabelAt('',sel)}</button>${more}<span class="grow"></span>${icons}${menu}</div>${fold}${actSure(n.acts,n.id)}`;
 }
 /* F411: an item's page: its link, or the run page's own copy of a pick sheet with no claude.ai page */
 const needPage=n=>n.url||(n.page?tq(n.page):'');
