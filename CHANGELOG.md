@@ -5,6 +5,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Fixed: tests/test_goal_web.py crashed in prune_notes when no runner was loaded (B1324)
+- Fixed: the cleanup of old chat notes no longer crashes page snapshots (and merge tests) when no project is loaded (B1318)
 - Changed: the run page shows the loop logo by the greeting, at the sidebar's top and in chats, in either theme (F883)
 - Changed: merge health advises one slot fewer instead of gates_max = 3 when the machine was short of memory (F871b)
 - Changed: release 0.154.3 (V134)

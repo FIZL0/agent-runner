@@ -572,8 +572,18 @@ def test_side_no_sideways_scroll():
     eq(o.get('left'), 0, 'B1176: the sidebar never scrolls sideways, so every row keeps its label')
 
 
+def test_prune_notes_without_repo():
+    from agent_runner import control_misc, state
+    was = state.C
+    state.C = None
+    try:
+        eq(control_misc.prune_notes(now=10 ** 10), 0, 'B1318: prune_notes with no repository loaded prunes nothing, never raises')
+    finally:
+        state.C = was
+
+
 def main() -> int:
-    return report([test_side_no_sideways_scroll, test_work_chips, test_concept_rows_named, test_narrow_window, test_first_letter_kept_on_decide, test_d_deletes, test_n_new_chat, test_box_kept_on_popup, test_ui_sheet_opens, test_box_kept_on_decide, test_insert_mode_kept, test_sheets_above_key_bar, test_mode_keys_on_chat, test_terminal_follows_theme, test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
+    return report([test_prune_notes_without_repo, test_side_no_sideways_scroll, test_work_chips, test_concept_rows_named, test_narrow_window, test_first_letter_kept_on_decide, test_d_deletes, test_n_new_chat, test_box_kept_on_popup, test_ui_sheet_opens, test_box_kept_on_decide, test_insert_mode_kept, test_sheets_above_key_bar, test_mode_keys_on_chat, test_terminal_follows_theme, test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
 
 
 if __name__ == '__main__':
