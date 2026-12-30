@@ -27,6 +27,8 @@ def with_known(rows: list[dict], known, here: Path | None, info) -> list[dict]:
     seen = {Path(r['root']).resolve() for r in rows} | ({Path(here).resolve()} if here is not None else set())
     for root in known:
         root = Path(root)
+        if not root.is_dir():  # F865d: a known project whose folder is gone (a deleted demo) is left out
+            continue
         if root.resolve() not in seen:
             seen.add(root.resolve())
             rows.append({'root': root, 'name': root.name, 'run': info(root) or {}, 'here': False})
