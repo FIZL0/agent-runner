@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.154.3 (2026-12-30)
+
 - Changed: confirmed the Dec 14 kept Lab sidebar change is already in the app (F877 follow-up) (T268)
 - Changed: closed the kept Dec 14 Lab sidebar change as superseded (no code change) (F877)
 - Fixed: the merge queue no longer hangs (one core at 100%, nothing merged) once a few dozen finished tasks wait (B1315)
