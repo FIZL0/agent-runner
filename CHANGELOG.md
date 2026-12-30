@@ -10,6 +10,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: T261 checked that comeover's releases file no false release-fix task (T261)
 - Changed: T263 checked the stuck-merge restart on a live run log; the loop case is B1302 (T263)
 - Changed: checked B1290's stop on paused runs (T266)
+- Changed: checked the machine-wide io pressure hold across live runs (no code change) (T267)
 - Fixed: the merge queue no longer hangs (one core at 100%, nothing merged) once a few dozen finished tasks wait (B1315)
 - Fixed: browsers and other detached processes a session or merge gate started no longer live on after it (B1314)
 - Fixed: a due restart no longer waits on a merge whose repair session has not started yet (B1312)
