@@ -62,7 +62,7 @@ const S={snap:{status:[],sessions:[],queue:[],needs:[],concepts:[],log:[],releas
   sel:[],selLast:'',undo:null};  // F118: chats picked for delete, the last one clicked, a delete Undo can still take back
 const $=id=>document.getElementById(id);
 /* B153: the project's name (the top-left, the chat's lead label) and its first letter (the logo) */
-const PN=()=>S.snap.project||HKEY||'agent-runner', LOGO=()=>`<span class="logo">${esc(PN().charAt(0).toLowerCase())}</span>`;
+const PN=()=>S.snap.project||HKEY||'agent-runner', LOGO_SVG=`<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="55 14" stroke-linecap="round" transform="rotate(-70 16 16)"/><circle cx="16" cy="16" r="4" fill="currentColor"/></svg>`, LOGO=()=>`<span class="logo">${LOGO_SVG}</span>`;  // F883: the loop mark (docs/img/icon/loop.svg), in the accent of either theme
 const store={get(k){try{return localStorage.getItem(k)||''}catch(e){return''}},
   set(k,v){try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
 /* B177: this browser tab's own, kept over a reload */

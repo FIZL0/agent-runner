@@ -147,7 +147,7 @@ def test_page(tmp: Path) -> None:
                  'data-pick=', 'data-about="concept:', 'View ${I.ext}', "tq('concept/'",  # the Concepts view
                  '@media (prefers-color-scheme:dark){:root:not([data-theme="light"])', ':root[data-theme="dark"]',
                  '*{box-sizing:border-box;scrollbar-width:none}', '*::-webkit-scrollbar{display:none}',
-                 'container-type:inline-size', '@container (min-width:760px)', '<div class="logo">${esc(PN().charAt(0)'):
+                 'container-type:inline-size', '@container (min-width:760px)', '<div class="logo">${LOGO_SVG}'):
         check(part in page, f'the page has {part}')
     for gone in ('Anthropic', 'Claude', 'plan_change', 'direct edit', 'JetBrains Mono', '/*THEMES*/', 'threadMsgs', 'data-steps', 'data-jump', 'stepbox', 'Older messages'):
         check(gone not in page.replace('your own Claude usage', ''), f'the page has no {gone}')  # F194b: whose usage a run spends

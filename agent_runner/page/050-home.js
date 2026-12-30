@@ -134,7 +134,7 @@ const OPENING='<span class="livedot"></span> Opening…';
 addEventListener('pageshow',openingEnd);
 if(window.navigation&&navigation.addEventListener)navigation.addEventListener('navigateerror',()=>{if(!OP.going)openingEnd()});
 /* B153: the run's own page top-left: the project's name, a link to Runner Home when it is installed */
-function brand(){const href=homeHref(HB,T,S.snap.home,location), inner=`<div class="logo">${esc(PN().charAt(0).toLowerCase())}</div><b>${esc(PN())}</b>`;
+function brand(){const href=homeHref(HB,T,S.snap.home,location), inner=`<div class="logo">${LOGO_SVG}</div><b>${esc(PN())}</b>`;
   return href?`<a class="brand" href="${esc(href)}" title="Runner Home: every project's run">${inner}</a>`:`<div class="brand">${inner}</div>`}
 function meterHTML(m){const pct=Math.max(0,Math.min(100,+m.pct||0)), c=pct>=90?'b':pct>=75?'w':'';
   return `<div class="meter"><span>${esc(m.name)}</span><div class="bar"><i class="${c}" style="width:${pct}%"></i></div><span class="r">${esc(m.said)}</span></div>`}
