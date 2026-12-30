@@ -594,7 +594,7 @@ def _repair_in(q: QueueRun, tid: str, branch: str) -> str:
     files = M.merge_into(d, M.fixed(tid), msg, tid)
     if files:  # F816: a conflict goes to a fix session first, as `queue_take_up` does
         GP.wait_limits(q.limits, log=M.log)  # B1185: a fix session needs the model: it waits for the reset
-        if M.joined(files, tid, d) or not (fixwhy := M.refix(tid, branch, M.fixed(tid), files, d, msg=msg)):
+        if M.joined(files, tid, d) or not (fixwhy := in_session(q, tid, lambda: M.refix(tid, branch, M.fixed(tid), files, d, msg=msg))):
             git('branch', '-f', f'task/{tid}', 'HEAD', cwd=d)
             M.log(f'{tid}: its conflict with {branch} was fixed; back in the queue', tid=tid)
             q.requeue(tid)
@@ -624,7 +624,7 @@ def _repair_in(q: QueueRun, tid: str, branch: str) -> str:
         return ''
     M.C.notes('merge-gate.log').write_text(out or q.why.get(tid, ''), encoding='utf-8')
     from agent_runner import merge_retry  # F813: retried until a session commits a fix, not parked after one
-    why = merge_retry.repair(tid, branch, d, M.C.notes('merge-gate.log'), repair_merge=M.repair_merge, git=git, log=M.log,
+    why = merge_retry.repair(tid, branch, d, M.C.notes('merge-gate.log'), repair_merge=lambda *a: in_session(q, tid, lambda: M.repair_merge(*a)), git=git, log=M.log,
                               hold=lambda: GP.wait_limits(q.limits, log=M.log), rerun=True,
                               final=lambda w: red_queue.mains_own_said(M.C.notes('fixer.log').read_text(encoding='utf-8', errors='replace').rsplit('\n=== ', 1)[-1], branch) is not None if M.C.notes('fixer.log').exists() else False)
     if why and (fix := red_queue.said_mains_own(tid, branch, out or q.why.get(tid, ''), why)):
@@ -647,9 +647,19 @@ def stale_repairs() -> set[str]:
     out = set()
     for q in list(_RUNS.values()):
         with q.lock:
-            fixing = getattr(q, 'repairing', '')
+            fixing = getattr(q, 'in_session', '')  # B1312: a session runs, not merely the repair thread
             out |= {t for t in q.queue.evicted if t != fixing}
     return out
+
+
+def in_session(q: QueueRun, tid: str, run: Callable):
+    """B1312: `run()` (a fix or repair session for `tid`), marked so that `stale_repairs` leaves `tid` out while it
+    runs. The repair thread's other steps (a fetch, a check of main, a wait for the usage limits) hold no restart."""
+    q.in_session = tid  # one attribute write: no lock (a test's fake queue has none)
+    try:
+        return run()
+    finally:
+        q.in_session = ''
 
 
 def restart_holders(merging) -> list:
