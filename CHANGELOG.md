@@ -9,6 +9,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: the merge queue no longer hangs (one core at 100%, nothing merged) once a few dozen finished tasks wait (B1315)
 - Fixed: browsers and other detached processes a session or merge gate started no longer live on after it (B1314)
 - Fixed: a due restart no longer waits on a merge whose repair session has not started yet (B1312)
+- Changed: B1256 forced-run caps check rerun by tests (T260)
 - Fixed: T259 live check of restarts with a stale repair waiting; the hour-long hold is filed as B1312 (T259)
 - Changed: checked that a chat's last line stands above the dock on a phone (T255)
 - Changed: checked pause --all on live runs (no code change) (T256)
