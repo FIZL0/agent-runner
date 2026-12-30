@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the runner no longer queues follow-ups nobody can use (Simulator only named as tried, a check follow-up's follow-up, retries waiting on an outside event, repeat triage) (B1320)
 - Changed: confirmed the Dec 14 kept Lab sidebar change is already in the app (F877 follow-up) (T268)
 - Fixed: a device's web page stops again when a slot or gate adopts its processes (B1314), which failed the gate on main (B1316)
 - Changed: closed the kept Dec 14 Lab sidebar change as superseded (no code change) (F877)
