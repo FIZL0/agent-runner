@@ -155,7 +155,24 @@ def _mins(sec: float) -> str:
     return f'{m // 60} h {m % 60} min' if m >= 60 else f'{m} min'
 
 
-def findings(name: str, s: dict) -> list[dict]:
+SHORT_SECS = 15 * 60  # s held by memory or pressure in the window that makes a machine short (as vitals.slot_advice)
+
+
+def short_of_memory(held: list[dict] | None) -> str:
+    """F871b: why the machine was short of memory over the last hours (machine_budget.held() records), or ''."""
+    held = held or []
+    secs = sum(r.get('secs', 0) for r in held if r.get('kind') in ('memory', 'pressure'))
+    kills = sum(1 for r in held if r.get('kind') == 'guard_kill')
+    if kills:
+        return f'{kills} session{"" if kills == 1 else "s"} stopped by the memory guard'
+    if secs >= SHORT_SECS:
+        return f'work held {secs / 60:.0f} min by memory or pressure'
+    if any(r.get('kind') == 'swap' for r in held):
+        return 'swap in use'
+    return ''
+
+
+def findings(name: str, s: dict, held: list[dict] | None = None) -> list[dict]:
     """What is off in one run's numbers, each with a recommended change: {'what', 'change', 'option', 'task'},
     where 'task' is the plan add arguments its option queues (None: an option with no task, it only answers)."""
     out = []
@@ -186,7 +203,16 @@ def findings(name: str, s: dict) -> list[dict]:
             ['B', f'Merge health on {where}: the run crashed: {s["life_line"][:200]}; find the traceback in its '
              'run.log and fix it', '--files', 'agent_runner/loop.py', '--pri', 'high'], 'crash')
     slow = s['landed'] and (s['wait_median'] > 45 * 60 or s['wait_worst'] > 3 * HOUR)
-    if slow and s['gates_at_once'] <= 1:
+    short = short_of_memory(held)
+    if slow and short:
+        add(f'{where}: merges are slow (median {_mins(s["wait_median"])}, worst {_mins(s["wait_worst"])}) and the '
+            f'machine is short of memory ({short})',
+            'lower [run] slots by one and keep gates_max as it is: more gates at once would need memory it lacks',
+            f'Use one slot fewer on {where}',
+            ['C', f'Merge health on {where}: lower [run] slots by one in its runner.toml (merges took median '
+             f'{_mins(s["wait_median"])}, worst {_mins(s["wait_worst"])}, while the machine was short of memory: '
+             f'{short}); do not raise gates_max', '--files', 'runner.toml', '--pri', 'normal'], 'slow-short')
+    elif slow and s['gates_at_once'] <= 1:
         add(f'{where}: merges are slow (median {_mins(s["wait_median"])}, worst {_mins(s["wait_worst"])} from '
             f'finished to landed) with one gate at a time',
             'raise [run] gates_max to 3, so gates run side by side', f'Raise gates_max to 3 on {where}',
@@ -221,14 +247,23 @@ def findings(name: str, s: dict) -> list[dict]:
 
 # --- the report ---------------------------------------------------------------------------------------------------
 
-def check(logs: dict[str, str], now: float | None = None) -> tuple[dict[str, dict], list[dict]]:
+def check(logs: dict[str, str], now: float | None = None,
+          held: dict[str, list[dict]] | None = None) -> tuple[dict[str, dict], list[dict]]:
+    """held: machine_budget.held() records per run name; by default this machine's for the runs here."""
+    if held is None:
+        import socket
+        from agent_runner import machine_budget
+        me = f'({socket.gethostname()})'
+        mine = [n for n in logs if n.endswith(me)]
+        recs = machine_budget.held(now=now) if mine else []
+        held = {n: recs for n in mine}
     all_stats, found = {}, []
     for name, text in logs.items():
         s = stats(parse(text), now)
         if not s['events'] and s['life'] != 'crashed':
             continue  # a run idle all day: nothing to say
         all_stats[name] = s
-        found += findings(name, s)
+        found += findings(name, s, held.get(name))
     return all_stats, found
 
 

@@ -77,6 +77,15 @@ def run() -> None:
     eq('slow: four landed, one gate at a time', (s['landed'], s['gates_at_once']), (4, 1))
     check('slow: worst wait over 3 h', s['wait_worst'] > 3 * 3600)
     check('slow: recommends gates_max', any('gates_max' in x['change'] and x['task'] for x in f), f)
+    ok = MH.findings('slow', s, [{'kind': 'waited', 'secs': 600}])
+    check('slow, healthy machine: still gates_max = 3', any(x['key'].endswith('slow-gates1') for x in ok), ok)
+    short = MH.findings('slow', s, [{'kind': 'memory', 'secs': 1800, 'project': 'p'}, {'kind': 'swap'}])
+    check('slow, short machine: no raise of gates_max', not any('gates_max = 3' in ' '.join(x['task'] or [])
+                                                                  for x in short), short)
+    check('slow, short machine: fewer slots', any(x['key'].endswith('slow-short') and 'slots' in x['change']
+                                                  for x in short), short)
+    _, f2 = MH.check({'slow (m)': SLOW}, NOW, held={'slow (m)': [{'kind': 'guard_kill'}]})
+    check('check: held per run reaches findings', any(x['key'].endswith('slow-short') for x in f2), f2)
 
     s = MH.stats(MH.parse(MISSED), NOW)
     f = MH.findings('missed', s)
