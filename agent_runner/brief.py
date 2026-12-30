@@ -31,12 +31,20 @@ RUN_CHECKS = ('Run the checks, do not skip them: before you write `check skipped
               'run on this machine; one that needs a login, a device or a person only when the person said so.')
 
 
+# F886: a fix in the runner's own settings is the agent's to make, not a Needs you item for the person.
+FIX_SETTINGS = ('Fix runner settings yourself: when the fix is a setting of this project\'s runner, make it rather than '
+                'block or ask the person to. runner.local.toml (this machine\'s settings, git-ignored) lives only in the '
+                'main checkout, at {local_settings}: edit that one file in place (add, change or delete a key or a '
+                'whole table), the one edit there you may make, and say what you changed and why in the journal. '
+                'runner.toml is committed: change it on this branch like any file. `{runner} settings` lists every key. '
+                'Block only for what you truly cannot do: a secret, a login, a physical check or a person\'s choice.')
+
 PROMPT = """Unattended run: nobody is here to answer in this chat, so never ask a question here — decide, write \
 down why, and go on. Only for what you truly cannot decide or check, `{runner} ask` (below).
 
 Do the one task named at the end of this brief, and nothing else; `<ID>` below stands for its id. You are in a git \
 worktree on branch task/<ID>: commit this repo's work here only. Never \
-touch the main checkout, and never merge, rebase or push the main branch. {publish}
+touch the main checkout (but its runner.local.toml, below), and never merge, rebase or push the main branch. {publish}
 {others}
 Rules: {rules}. {test} """ + GLOSSARY + """
 {journal}
@@ -92,6 +100,8 @@ shows it, and it prints the page's claude.ai URL.
 """ + LOOKUP_NAMES + """
 
 """ + RUN_CHECKS + """
+
+""" + FIX_SETTINGS + """
 
 A usage limit is not being stuck: the session waits for the reset and carries on, so do not block the task.
 
@@ -276,6 +286,7 @@ def prompt_for(tid: str, n: int, slots: int, cwd: Path, branch: str, model: str 
         extra=f'\n{r["prompt_extra"].strip()}\n' if r['prompt_extra'] else '',
         brief=brief_for(tid, cwd),
     )
+    vals['local_settings'] = str((ROOT / 'runner.local.toml').resolve())  # F886
     kinds, _ = P.kinds()
     vals['followups'] = FOLLOWUPS.format(runner=C.command, kinds='; '.join(f'{k} {v}' for k, v in kinds.items()))
     vals['extra'] = vals['extra'].format_map(_Keep(vals))  # `prompt_extra` may say {n}, {tid}, {runner}
