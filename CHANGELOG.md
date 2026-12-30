@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the cleanup of old chat notes no longer crashes page snapshots (and merge tests) when no project is loaded (B1318)
 - Changed: the run page shows the loop logo by the greeting, at the sidebar's top and in chats, in either theme (F883)
 - Changed: merge health advises one slot fewer instead of gates_max = 3 when the machine was short of memory (F871b)
 - Changed: confirmed the Dec 14 kept Lab sidebar change is already in the app (F877 follow-up) (T268)

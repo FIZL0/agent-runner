@@ -292,6 +292,8 @@ def prune_notes(now: float | None = None, every: float = 3600.0, days: int = NOT
     `every` seconds. Returns how many it removed."""
     global _PRUNED_AT
     now = time.time() if now is None else now
+    if state.C is None:  # B1318: no repository loaded (a test, a page snapshot): nothing to prune
+        return 0
     if now - _PRUNED_AT < every:
         return 0
     _PRUNED_AT = now
