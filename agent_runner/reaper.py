@@ -165,6 +165,21 @@ def watch(agent_pid, log: Path | None) -> None:
     threading.Thread(target=look, name='reaper', daemon=True).start()
 
 
+def shim_start(agent_pid, log) -> bool:
+    """The slot shim's start: drop this session's mark, adopt what it leaves running, watch it."""
+    os.environ.pop(KEEP_ENV, None)  # this session's mark, not its processes'
+    if adopted := adopt():
+        watch(agent_pid, Path(log) if log else None)
+    return adopted
+
+
+def shim_end(adopted: bool, marker: Path) -> int:
+    """The slot shim's end: what the session left running ends with it."""
+    if adopted and (left := end_below(everything=not marker.name.startswith('control'))):
+        print(f'ended {len(left)} left running: {"; ".join(left)}', flush=True)  # in slotN.shim
+    return 0
+
+
 def gate_argv(cmd: str) -> list[str] | None:
     """The argv that runs the shell command `cmd` and ends all it started once it ends; None where it cannot."""
     return [sys.executable, '-I', str(Path(__file__).resolve()), cmd] if sys.platform.startswith('linux') else None

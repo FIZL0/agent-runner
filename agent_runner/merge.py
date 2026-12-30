@@ -481,10 +481,8 @@ def merge_gate(tid: str, d: Path, env: dict, batch: dict | None = None) -> tuple
     with GATE_DONE:
         GATE_RESULTS.pop(str(out), None)
     with pause_hold.go_on(), freeze.held(), open(out, 'w', encoding='utf-8') as fh:  # B1066: none starts while paused  # B827: never started and not yet in its record
-        sh = f'({cmd}\n); echo $? > {shlex.quote(str(out.with_suffix(".rc")))}'
-        argv = reaper.gate_argv(sh)  # B1314: what it leaves running ends with it
-        p = sp.Popen(argv or sh, shell=not argv, cwd=str(d),
-                     env=env, stdout=fh, stderr=sp.STDOUT, stdin=sp.DEVNULL, start_new_session=True)
+        argv = reaper.gate_argv(sh := f'({cmd}\n); echo $? > {shlex.quote(str(out.with_suffix(".rc")))}')  # B1314: what it leaves running ends with it
+        p = sp.Popen(argv or sh, shell=not argv, cwd=str(d), env=env, stdout=fh, stderr=sp.STDOUT, stdin=sp.DEVNULL, start_new_session=True)
         s = {'tid': tid, 'pid': p.pid, 'start': plat.started(p.pid), 'out': str(out), 'until': time.time() + timeout, 'cwd': str(d), 'rec': str(rec),
              'full': full, **(batch or {}), 'head': git('rev-parse', 'HEAD', cwd=d).stdout.strip()}
         rec.write_text(json.dumps(s), encoding='utf-8')
