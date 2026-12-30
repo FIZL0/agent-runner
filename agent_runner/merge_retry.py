@@ -19,7 +19,8 @@ RETRY = ('the repair session committed nothing', 'the repair session rewrote the
 RERUN_WHY = 'the repair session found a flaky test, no clash: '  # == merge.FLAKE: the gate runs once more
 RERUN: set = set()  # B1204: tasks whose silent no-commit repair already had its one gate rerun
 KILLED = re.compile(r'signal 9\b|\bsigkill\b|killed by signal|exit (?:code|status) 137\b|\breturned -9\b|'
-                    r'running low on memory|out of memory|\boom[- ]kill', re.I)
+                    r'running low on memory|out of memory|\boom[- ]kill|'
+                    r'line \d+: +\d+ Killed\b', re.I)  # T273: bash's line for a child the kernel (OOM) killed
 MEMORY_WAIT = 1800  # B1304b: the most seconds a killed gate waits for memory before it runs again
 
 
