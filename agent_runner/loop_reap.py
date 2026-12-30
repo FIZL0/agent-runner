@@ -1,56 +1,5 @@
-"""Run.reap (C116): a slot's ended session, split out of loop.py as a mixin."""
-
-from __future__ import annotations
-
-import argparse
-import datetime as dt
-import json
-import os
-import re
-import shutil
-import signal
-import sys
-import threading
-import time
-import traceback
-import webbrowser
-from contextlib import ExitStack
-from pathlib import Path
-
-from agent_runner import agent_hold, brief_arrives, cap_hold, claude_use, exit_hook, fallback as FB, freeze, hooks, settings_live, ci, file_split, gitops, loop_upgrade, no_commits, no_push, plan as P, plansync, plat, pr, shared_tools, stack, stop_now, undo, working_branch
-from agent_runner.config import RUNNER, ensure_local, finished_mark, shown_cmd
-from agent_runner.done import TESTED
-from agent_runner.gitops import missing_remote, push
-from agent_runner.state import (alarm, ask_stop, C, clean, clear_stop, commit_plan, default_branch, FORCED, forced,
-    git, HIDDEN, IDLE, init, KEYS, KEYS_LOCK, LANDING, log, MERGE, note, PAUSED, plan_rel, plan_text, POWER, queued,
-    READING, ROOT, share, SLOTS_DIR, stop_note, STOP_SAID, stopped_by, stopping, WAKE, EV_DEFERRED, EV_DROPPED, EV_IDLE, EV_LEFT, EV_NO_COMMITS, EV_PARKED, EV_RUN_UP,
-    EV_STALLED, EV_STOP_ASKED, EV_STOP_BACK, EV_STOPPED, EV_CONTEXT)
-from agent_runner.autorelease import auto_release, auto_release_of, AUTO_RELEASE_SEEN, landed_since_release
-from agent_runner.brief import no_remote_line
-from agent_runner.sched import agent_held, blocked_by_edits, forgive_park, keep_claims, note_committed, open_tasks, PARK_LIMIT, parked_attempts, pick, splitting, tasks
-from agent_runner.tools import take_end
-from agent_runner.login import retry_held, unlogged
-from agent_runner.asks import block_asks, EV_FINISHED, no_slot, park_asked, unblocked_asks
-from agent_runner.slots import (adopt, backend, DISK_AT, DISK_SAID, du, free_branch,
-    free_gb, GB, hidden_line, HiddenMux, MUX, remote_any, remote_line, REMOTE_URL, resume, save_leftovers,
-    single_run, slot_env, slot_shim, SLOTS, start, transcript, trim, unmerged, budget_mark, budgets, SPENT)
-from agent_runner import slot_prep  # noqa: E402  (F500)
-from agent_runner import stall_act  # noqa: E402  (B907)
-from agent_runner import pause_hold  # noqa: E402  (B1001)
-from agent_runner import merge_run  # noqa: E402  (F767f)
-from agent_runner.slots import worktree  # noqa: E402  (F500)
-from agent_runner.teardown import close_page, end_own, PAGE, RUN_LOCK, wait_last_run
-from agent_runner.watch import (_account, known_usage, api_down, auto_upgrade, code_start, context_over, cut_off, drop_session_tmp,
-    LATEST_SAID,
-    end_orphans, memory_watch, queue_cut_off, queue_resume, ask_restart, restart_if_upgraded, resumes, RESUMES_MAX, stalled,
-    START_TRIES, state_line, stats, stop_hook, stop_waiter, sweep_tmp, update_watch, upgrade, usage_pct, watch_code, weekly)
-from agent_runner.join import EDITED, EDITS_POLL, ELSEWHERE, REMIND_EVERY, TASK_SID, WAITING
-from agent_runner.land import drop_wips, idle_line, prune_wips, reopen_landed, REOPENED, retry_reopened, wip_main, no_gate_line
-from agent_runner.merge import (AHEAD_BUSY, AHEADS, before_start_fails, FIX_DIRS, FIX_DIRS_LOCK, FIXED, gate_runs,
-    HELD, last_words, left_merging, merge)
-from agent_runner.control import hand_hook, rc_sweep_start, start_control, start_control_server
-from agent_runner.feed import rc_sweep_stop
-from agent_runner.loop import not_attempt, size_retry  # noqa: E402,F401
+"""Run.reap (C116): a slot's ended session, split out of loop.py. Plain code with no imports of its own: loop.py rebinds it
+into its own namespace (`loop.in_loop`), so every name is looked up in `loop` as before."""
 
 
 class ReapMixin:
