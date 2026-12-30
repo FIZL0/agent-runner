@@ -8,7 +8,7 @@ import time
 from agent_runner import exit_hook, hooks, plan as P, stack
 from agent_runner.sched import agent_held, ahead
 from agent_runner.state import C, git, log, stopping
-from agent_runner.watch import auto_upgrade, CODE, restart_if_upgraded, watch_code
+from agent_runner.watch import auto_upgrade, CODE, RESTART, restart_if_upgraded, watch_code
 
 
 def upgrade_tick(run) -> None:
@@ -33,9 +33,13 @@ def upgrade_tick(run) -> None:
     from agent_runner import merge_run  # B1239: a merge waiting on a repair nobody runs does not hold the restart
     merging = merge_run.restart_holders(run.merging) if run.restart_due else run.merging
     if merging and run.restart_due and restart_stuck(run):
-        log(f'restart due for over {int(2 * restart_wait_s())}s; merges {", ".join(t.name for t in merging)} '
-            f'made no end: restarting anyway, the restarted run merges their finished branches')  # B1266
+        if getattr(run, 'stuck_logged', None) != run.restart_since:  # B1302: once per due restart, not each tick
+            run.stuck_logged = run.restart_since
+            log(f'restart due for over {int(2 * restart_wait_s())}s; merges {", ".join(t.name for t in merging)} '
+                f'made no end: restarting anyway, the restarted run merges their finished branches')  # B1266
         merging = []
+        # B1302: CODE held means watch_code saw merges and set nothing; restart_if_upgraded only restarts on RESTART
+        RESTART[0] = True
     if not merging and not stopping() and not exit_hook.busy() and not hooks.busy():  # B801: a restart forgets which slot it holds
         restart_if_upgraded()
 

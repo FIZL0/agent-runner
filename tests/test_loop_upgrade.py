@@ -154,4 +154,22 @@ U.upgrade_tick(r)
 check('a stuck merge no longer holds the restart past twice restart_wait', restarts == [1])
 U.CODE['held'] = False
 
+# B1302: with changed code held (no RESTART set, no new version), the stuck path really restarts, logged once
+from agent_runner import watch_upgrade as WU
+real_run, calls = WU.restart_run, []
+WU.restart_run = lambda: calls.append(1)
+WU.installed_version = lambda: None
+U.restart_if_upgraded = WU.restart_if_upgraded
+U.CODE['held'] = True
+WU.RESTART[0] = False
+LOGS.clear()
+r = FakeRun(time.time() - 2 * merge_run.restart_wait() - 1)
+U.upgrade_tick(r)
+check('B1302: stuck merge, code held: restart_run called once', calls == [1])
+U.upgrade_tick(r)
+check('B1302: the restarting-anyway line is logged once', sum('restarting anyway' in x for x in LOGS) == 1)
+WU.restart_run = real_run
+WU.RESTART[0] = False
+U.CODE['held'] = False
+
 sys.exit(1 if FAILED else 0)
