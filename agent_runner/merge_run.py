@@ -252,6 +252,8 @@ class QueueRun:
                 self.queue.passed(r.entry, base)
                 continue
             got = self.queue.failed(r.entry, base)
+            if got:
+                self.fix_first()  # B1326: a failure may be a red main: its queued fix goes ahead of the stack
             if got == 'wait':  # B1270: failed on entries ahead not passed yet: blamed only once they pass
                 self.out[r.entry] = r.output
                 self.log(f'{r.entry}: its gate failed on {", ".join(base)}, not yet passed; it keeps its place '
@@ -262,6 +264,42 @@ class QueueRun:
             self._evicted(r.entry, r.output)
         for tid in self.queue.confirm():  # B1270: every entry ahead passed: the failure was its own
             self._evicted(tid, self.out.get(tid, ''))
+
+    def fix_first(self, tids=None) -> list:
+        """B1326: a gate failed, and main may be what fails: every queued critical entry (or `tids`, e.g. a task
+        moved to the top) behind entries not yet passed moves ahead of them, so it is gated alone on main (plus
+        only what already passed) and lands first. The stacks behind it are rebuilt on it; their gates cancelled.
+        Without this the fix waited at the back while every stack ahead failed on the red main, one round each."""
+        with self.lock:
+            ents = self.queue.entries
+            front = next((i for i, e in enumerate(ents) if e.state != MQ.PASSED), len(ents))
+            want = set(tids or ())
+            moved = []
+            for e in list(ents[front:]):
+                if e.task in want or e.urgent or (tids is None and e.state == MQ.PENDING and self._urgent_now(e)):
+                    if e.after and self.queue.held(e.task):
+                        continue  # waits on a task not landed: it cannot go alone
+                    moved.append(e)
+            if not moved or [e.task for e in ents[front:front + len(moved)]] == [e.task for e in moved]:
+                return []
+            for e in moved:
+                ents.remove(e)
+                e.urgent = True
+            ents[front:front] = moved
+            for e in ents[front:]:
+                if e.state != MQ.PASSED and e.base != self.queue.ahead(e.task):
+                    if e.task in self.pool.running():
+                        self.pool.cancel(e.task)
+                    e.state, e.base = MQ.PENDING, None
+            self.log(f'{", ".join(e.task for e in moved)}: a gate failed; gated alone on {self.branch} '
+                     'ahead of the stack, in case it fixes the failure')
+            return [e.task for e in moved]
+
+    def _urgent_now(self, e) -> bool:
+        try:
+            return bool(self.urgent(e.task))  # made critical while it waited
+        except Exception:  # noqa: BLE001 - an unreadable plan changes nothing
+            return False
 
     def _evicted(self, tid: str, output: str) -> None:
         self.out[tid] = output
