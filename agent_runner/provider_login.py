@@ -17,12 +17,14 @@ import threading
 from pathlib import Path
 
 from agent_runner import login, login_hold
-from agent_runner.config import PROVIDERS, RUNNER, runner_cmd
+from agent_runner.config import CLI_PROVIDERS, PROVIDERS, RUNNER, runner_cmd
 
 PREFIX = 'login-'
 NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.-]*')  # a provider that can be an address's part and is no option
 LABEL = r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?'
 HOST = re.compile(rf'(?:{LABEL}\.)+[A-Za-z](?:[A-Za-z0-9-]{{0,61}}[A-Za-z0-9])')  # no address, port, path or scheme
+# F917: a provider with a login of its own CLI: the terminal runs that CLI's login, not `run login`
+AGY_LOGIN = ['login', '--no-browser']
 NO_HOST = 'The GitHub Enterprise domain must be a bare host name, such as company.ghe.com'
 
 
@@ -47,8 +49,8 @@ def refusal(provider: str, providers: dict) -> str:
     """Why `provider` has no login terminal; '' when it has one."""
     if provider == 'claude':
         return 'claude logs in with Log in again, not here'
-    if provider not in PROVIDERS and provider not in providers:
-        return f'No such provider: use one of {", ".join(p for p in [*PROVIDERS, *providers] if p != "claude")}'
+    if provider not in PROVIDERS and provider not in CLI_PROVIDERS and provider not in providers:
+        return f'No such provider: use one of {", ".join(p for p in [*PROVIDERS, *CLI_PROVIDERS, *providers] if p != "claude")}'
     if login.needs_none(provider, providers):
         return f'{provider} is a local provider: it needs no login'
     return '' if NAME.fullmatch(provider) else \
@@ -65,6 +67,9 @@ def argv(name: str, providers: dict) -> list[str]:
     provider, domain, why = parse(name, providers)
     if why:
         raise ValueError(why)
+    if provider == 'antigravity':  # F917: Google sign-in by `agy login --no-browser` (a URL, then the code pasted back)
+        from agent_runner import antigravity
+        return ['-t', 'disableReconnect=true', antigravity.exe() or antigravity.BIN, *AGY_LOGIN]
     return ['-t', 'disableReconnect=true', *runner_cmd(), *words(provider, domain)]
 
 
@@ -82,7 +87,16 @@ class Login:
         self.state, self.said, self.reopened = 'running', '', []
 
     def over(self) -> None:
-        """The terminal ended (hold.lock is held): what `run login` left in its file, or that it never finished."""
+        """The terminal ended (hold.lock is held): what `run login` left in its file, or that it never finished.
+        Antigravity's login leaves no file: `agy login --status` says how it ended (F917)."""
+        if self.provider == 'antigravity':
+            from agent_runner import antigravity
+            ok = antigravity.logged_in()
+            self.state, self.said, self.reopened = ('done', 'Signed in to Antigravity', []) if ok else \
+                ('failed', 'Not signed in to Antigravity: agy login --status says no login', [])
+            if ok and self.done:
+                threading.Thread(target=self.tell, name='login-done', daemon=True).start()
+            return
         try:
             got = json.loads(self.result.read_text(encoding='utf-8'))
             ok, said, reopened = got['ok'] is True, str(got['said']), [str(t) for t in got['reopened']]
@@ -147,7 +161,7 @@ class Logins:
         '': it has none), 'why' (then), 'login': its terminal's {'state' ('' / running / done / failed), 'said',
         'reopened'}}. Never a secret."""
         own, creds, out = self.providers(), login.stored(), []
-        for name in [*PROVIDERS, *own]:
+        for name in [*PROVIDERS, *CLI_PROVIDERS, *own]:
             ok, where = login.login_of(name, own, creds)
             why = '' if name == 'claude' else refusal(name, own)
             at = self.at.get(name)

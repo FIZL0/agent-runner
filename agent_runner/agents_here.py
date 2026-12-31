@@ -83,9 +83,9 @@ def providers(table) -> list[dict]:
     except SystemExit:  # its words quote the table, which may hold a key: not shown
         own, bad = {}, [{'name': '[models.providers]', 'state': 'unchecked', 'says': 'not valid, so its providers are not listed', 'cmd': ''}]
     creds, out = login.stored(), []
-    for name in [*CF.PROVIDERS, *own]:
+    for name in [*CF.PROVIDERS, *CF.CLI_PROVIDERS, *own]:
         ok, where = login.login_of(name, own, creds)
         state = 'unchecked' if name == 'claude' else 'out' if not ok else 'none' if where.startswith('needs none') else 'in'
         out.append({'name': name, 'state': state, 'says': where if ok else '',
-                    'cmd': '' if ok else f'{CF.RUNNER} login {name}'})
+                    'cmd': '' if ok else 'agy login' if name == 'antigravity' else f'{CF.RUNNER} login {name}'})
     return out + bad
