@@ -21,3 +21,7 @@ the page's CSS at 390 px: settings-390.png, no overflow.
 **Not verified**
 - Setup (`agent-runner setup`) does not ask for the order: not added, the Settings page is where it is set.
 - The full Settings page live at 390 px (harness above); the row alone was shot.
+
+Review fixes: the switch off with an order set now empties the chain (tasks wait, even with a fallback);
+the tier is read through config.TIERS; the limit test runs on the chain the order made; unused rows() removed.
+Logins are checked when the config loads (cached 5 min): a login added later applies on the next reload.

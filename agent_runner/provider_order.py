@@ -47,8 +47,15 @@ def has_login(provider: str, providers: dict) -> bool:
 
 
 def tier_of(model: str) -> str:
-    """The tier ('opus', 'sonnet', 'haiku') a model name stands for; 'opus' when it names none."""
-    low = model.lower()
+    """The tier ('opus', 'sonnet', 'haiku') a model name stands for, its name or its model in config.TIERS;
+    'opus' when it names none."""
+    from agent_runner.config import TIERS
+    name = model.partition(':')[2] or model
+    for tiers in TIERS.values():
+        for t, m in tiers.items():
+            if m == name:
+                return t
+    low = name.lower()
     return next((t for t in TIER_NAMES if t in low), 'opus')
 
 
@@ -68,17 +75,12 @@ def chain(order: list[str], tier: str, settle, logged_in) -> list[str]:
 
 def fill_fallback(code: str, settle, providers: dict, order: list[str], move_on: bool,
                   given_fallback: list) -> list[str] | None:
-    """The chain config takes as `[models] fallback` when it is unset and the switch is on, on the tier of the
-    `code` role's model; None to keep the given one."""
-    if given_fallback or not move_on or not order:
+    """The chain config takes as `[models] fallback`: unset and the switch on, the order's on the tier of the `code`
+    role's model; the switch off with an order set, none (tasks wait); None to keep the given one."""
+    if not order:
+        return None
+    if not move_on:
+        return []
+    if given_fallback:
         return None
     return chain(order, tier_of(str(code or 'opus')), settle, lambda p: has_login(p, providers))
-
-
-def rows(order: list[str], logins: list[dict]) -> list[dict]:
-    """The Settings list: every provider (`logins`: agents_here.providers rows), the ordered ones first in their
-    order, each {'name', 'on': has a login, 'cmd': what logs it in}."""
-    by = {r['name']: r for r in logins if r.get('name')}
-    names = [p for p in order if p in by] + [p for p in by if p not in order]
-    return [{'name': n, 'on': by[n].get('state') in ('in', 'none', 'unchecked'), 'cmd': by[n].get('cmd', '')}
-            for n in names]

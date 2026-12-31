@@ -40,6 +40,10 @@ def test():
         eq(load('[models]\norder = ["claude", "codex"]\n').fallback, [], 'switch off: no chain, tasks wait')
         eq(load('[models]\norder = ["claude", "codex"]\nmove_on = true\nfallback = ["sonnet"]\n').fallback,
            ['sonnet'], 'an explicit fallback wins over the order')
+        eq(load('[models]\norder = ["claude", "codex"]\nfallback = ["sonnet"]\n').fallback, [],
+           'switch off with an order: tasks wait, even with a fallback set')
+        eq(load('[models]\nfallback = ["sonnet"]\n').fallback, ['sonnet'], 'no order: fallback works as before')
+        eq(PO.tier_of('codex:gpt-6.1-terra'), 'sonnet', 'tier read through TIERS')
         for bad in ('order = "claude"', 'order = ["claude", "claude"]', 'move_on = "yes"'):
             try:
                 load(f'[models]\n{bad}\n')
@@ -48,15 +52,12 @@ def test():
                 check(True, f'refused: {bad}')
     eq(PO.chain(['claude', 'copilot', 'codex'], 'sonnet', lambda v, w: v, lambda p: p != 'copilot'),
        ['sonnet', 'codex:sonnet'], 'chain keeps tier, skips no login')
-    rows = PO.rows(['codex'], [{'name': 'claude', 'state': 'unchecked'}, {'name': 'codex', 'state': 'in'},
-                               {'name': 'copilot', 'state': 'out', 'cmd': 'run login copilot'}])
-    eq([(r['name'], r['on']) for r in rows], [('codex', True), ('claude', True), ('copilot', False)],
-       'rows: the ordered first, no login greyed')
 
-    # a fake limit: claude capped -> a new task starts on codex; after the reset back on claude
+    # a fake limit on the chain the order made: claude capped -> a new task starts on codex (copilot, no login,
+    # skipped); after the reset back on claude
     notes = Path(tempfile.mkdtemp(prefix='agent-runner-order-notes-'))
-    state.C = SimpleNamespace(notes=lambda n: notes / n, fallback=['opus', 'codex:gpt-6.2-sol'], providers={},
-                              command='run')
+    state.C = SimpleNamespace(notes=lambda n: notes / n, fallback=c.fallback, providers={}, command='run')
+    codex = next(m for m in c.fallback if m.startswith('codex:'))
     with mock.patch('agent_runner.fallback.login_names', lambda p: ['']), \
             mock.patch('agent_runner.fallback.harness_model', lambda m, p: ':' in m), \
             mock.patch('agent_runner.fallback.usage_held_logins', lambda: frozenset()), \
@@ -65,7 +66,7 @@ def test():
             mock.patch('agent_runner.fallback.multi', lambda: False, create=True):
         eq(FB.start_model('opus'), 'opus', 'no limit: the first provider')
         (notes / 'capped.json').write_text(json.dumps({'claude': time.time() + 60}))
-        eq(FB.start_model('opus'), 'codex:gpt-6.2-sol', 'at a limit: the next logged-in provider')
+        eq(FB.start_model('opus'), codex, 'at a limit: the next logged-in provider')
         (notes / 'capped.json').write_text(json.dumps({'claude': time.time() - 1}))
         eq(FB.start_model('opus'), 'opus', 'after the reset: back to the first')
 
