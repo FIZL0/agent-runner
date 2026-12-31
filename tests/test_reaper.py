@@ -68,6 +68,26 @@ def test_gate_term(tmp: Path) -> None:
     check(pid and gone(pid, 1), 'its detached process is gone')
 
 
+def test_gate_asked_again(tmp: Path) -> None:
+    print('B1344: a gate told to stop again and again, or as it ends, still ends all it started, before a forced stop')
+    stubborn = f'(trap "" TERM; exec {hidden(tmp, "NAME")}) & '
+    for name, cmd, wait in (('s1', 'sleep 100', 0), ('s2', f'while [ ! -s {tmp}/s2 ]; do sleep .05; done', 0.3)):
+        p = subprocess.Popen(reaper.gate_argv(stubborn.replace('NAME', name) + cmd), start_new_session=True)
+        pid = wait_pid(tmp / name)
+        time.sleep(wait)
+        began = time.monotonic()
+        while p.poll() is None and time.monotonic() - began < 15:
+            try:
+                os.killpg(p.pid, signal.SIGTERM)
+            except OSError:
+                break
+            time.sleep(0.1)
+        took = time.monotonic() - began
+        check(p.wait(15) in (0, 143), f'{name}: it ends as it should ({p.returncode})')
+        check(pid and gone(pid, 1), f'{name}: its detached process, deaf to SIGTERM, is gone')
+        check(name != 's1' or took < 1.4, f'{name}: before a forced stop would kill it ({took:.1f} s)')
+
+
 def test_pool(tmp: Path) -> None:
     print('a pool gate runs under it')
     pool = gate_pool.GatePool
@@ -149,7 +169,7 @@ if __name__ == '__main__':
         print('Linux only')
         sys.exit(0)
     with tempfile.TemporaryDirectory(prefix='agent-runner-test-reaper-') as d:
-        for t in (test_gate, test_gate_term, test_pool, test_session, test_keep_mark):
+        for t in (test_gate, test_gate_term, test_gate_asked_again, test_pool, test_session, test_keep_mark):
             t(Path(d))
     test_runner_argv()
     test_stale_headless()
