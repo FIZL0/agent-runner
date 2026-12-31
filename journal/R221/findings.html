@@ -1,0 +1,17 @@
+<!doctype html><meta charset=utf-8><title>R221 where the disk goes</title><body style="font:15px sans-serif;max-width:50em;margin:1em auto">
+<h1>Where the disk goes (really freed GB, btrfs exclusive)</h1>
+<p>Full text: plan/research/waste-storage.md. rycs disk 83% full (326 GB free).</p>
+<table border=1 cellpadding=4><tr><th>#<th>what<th>GB<th>why nothing removes it<th>decision
+<tr><td>1<td>openmx gates 4-9 (idle since 12-21)<td>301<td>gates shrink only just before a gate starts in them, and only over 50 GB; low-disk clean needs under 10 GB free<td>needs an age limit
+<tr><td>2<td>openscrap/repair<td>176<td>no cleaner visits repair; only the Trim builds button lists it<td>by itself when idle
+<tr><td>3<td>session temp folders (rycs 54, desktop 62)<td>117<td>Claude Code now writes claude-1000/s/&lt;12 digits&gt;; the cleaner only knows &lt;slug&gt;/&lt;uuid&gt;<td>by itself, bug fix
+<tr><td>4<td>openmx gates 1-3 (used 12-26..28)<td>232<td>as 1<td>needs a yes
+<tr><td>5<td>openmx-mods runner trees<td>64<td>slots keep builds under 50 GB<td>needs a yes
+<tr><td>6<td>openmx/repair<td>62<td>as 2<td>by itself
+<tr><td>7<td>openscrap gates<td>36<td>as 1<td>by itself
+<tr><td>8<td>desktop gates 36, repair 7<td>43<td>as 1, 2<td>by itself
+</table>
+<h2>Pick</h2><ul><li>Gate age limit: 3 days / <b>7 days (recommended)</b> / keep last 2</li>
+<li>openmx-mods runner trees: clean idle ones / leave</li>
+<li>Shared target dir across gates: trial / no</li></ul>
+<p>Corrections to R219: gates are trimmed (just before use); openmx gate1/2/3 were used 12-28/27/26, not 12-21.</p>
