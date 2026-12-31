@@ -293,5 +293,58 @@ def t_gate_real_oom_kill_runs_once_more():
     check('gate killed (SIGKILL)' in r.output, 'the output says the gate was killed and run once more')
 
 
-sys.exit(report([t_gate_real_oom_kill_runs_once_more, t_gate_reruns_failed_suite_then_whole_gate, t_gate_stops_at_first_failing_suite, t_move_top_gates_alone_first, t_red_main_fix_jumps_the_stack, t_run_gate_cmd_narrows_cargo_only, t_stale_repair_does_not_hold_restart,
+def t_live_queue_failing_stack_stops_at_first_suite():
+    """T315: F889 live: a real merge queue (git repo, gate worktrees, the gate's shell loop) with a stack of two
+    entries, the second breaking suite 2 of 5: the first lands, the second's gate runs no suite after suite 2,
+    and its why names suite 2."""
+    import subprocess
+    import types
+    from agent_runner import state
+    gate = ('for t in tests/test_*.py; do echo "== $t"; timeout 900 python3 "$t" || '
+            '{ echo "FAILED or timed out: $t"; exit 1; }; done')
+    keep = state.C
+    state.C = types.SimpleNamespace(run={'test': gate})
+    top = Path(tempfile.mkdtemp())
+    repo, log = top / 'repo', top / 'suites.log'
+
+    def git(*a):
+        r = subprocess.run(['git', '-C', str(repo), *a], capture_output=True, text=True)
+        check(r.returncode == 0, f'git {a[0]}: {r.stderr.strip()}')
+
+    def suite(i, fail=False):
+        return (f"open({str(log)!r}, 'a').write('s{i} {'fail' if fail else 'ok'}\\n')\n"
+                f"raise SystemExit({1 if fail else 0})\n")
+    try:
+        (repo / 'tests').mkdir(parents=True)
+        git('init', '-q', '-b', 'main')
+        git('config', 'user.email', 't@t')
+        git('config', 'user.name', 't')
+        for i in range(1, 6):
+            (repo / 'tests' / f'test_s{i}.py').write_text(suite(i))
+        git('add', '-A')
+        git('commit', '-qm', 'base')
+        for tid, fail in (('A1', False), ('B2', True)):
+            git('checkout', '-qb', f'task/{tid}', 'main')
+            (repo / f'{tid}.txt').write_text(tid)
+            if fail:
+                (repo / 'tests' / 'test_s2.py').write_text(suite(2, True))
+            git('add', '-A')
+            git('commit', '-qm', tid)
+        git('checkout', '-q', 'main')
+        q = R.QueueRun(repo, 'main', lambda t, d, s, f: R.run_gate_cmd(t, d, s, True), size=1, root=top / 'gates',
+                       log=lambda s: None, settings=lambda: {}, limits=lambda: False)
+        q.add('A1')
+        q.add('B2')
+        check(q.run_until_empty(timeout=120), 'the queue empties')
+        eq(q.landed, ['A1'], 'the passing entry lands')
+        check('test_s2' in (q.results.get('B2') or ''), f'the failing entry is out, its why names suite 2: {q.results}')
+        lines = log.read_text().split()
+        lines = [' '.join(lines[i:i + 2]) for i in range(0, len(lines), 2)]
+        first = lines.index('s2 fail')
+        eq([x for x in lines[first:] if not x.startswith('s2')], [], 'no suite after the failing one runs')
+    finally:
+        state.C = keep
+
+
+sys.exit(report([t_live_queue_failing_stack_stops_at_first_suite, t_gate_real_oom_kill_runs_once_more, t_gate_reruns_failed_suite_then_whole_gate, t_gate_stops_at_first_failing_suite, t_move_top_gates_alone_first, t_red_main_fix_jumps_the_stack, t_run_gate_cmd_narrows_cargo_only, t_stale_repair_does_not_hold_restart,
                     t_repair_not_started_does_not_hold_restart]))
