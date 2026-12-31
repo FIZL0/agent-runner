@@ -7,6 +7,9 @@ import urllib.request
 from pathlib import Path
 
 tmp = Path(tempfile.mkdtemp(prefix='ar-push-home-'))
+import atexit  # noqa: E402
+import shutil  # noqa: E402
+atexit.register(shutil.rmtree, tmp, True)  # B1346: leaked folders ran /tmp out of inodes
 os.environ['AGENT_RUNNER_HOME_CONFIG'] = str(tmp / 'cfg')
 
 from _check import check, eq, report  # noqa: E402
