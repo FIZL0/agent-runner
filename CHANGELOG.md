@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Chats: Search deeper under Find a chat starts one cheap search session that finds up to three chats by meaning; a tap opens one (F874)
 - Changed: release 0.160.0 (V146)
 ## 0.160.0 (2026-12-31)
 
