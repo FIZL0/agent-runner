@@ -8,9 +8,17 @@ from agent_runner import access  # noqa: E402
 import os  # noqa: E402
 
 
+import atexit  # noqa: E402
+import shutil  # noqa: E402
+
+# B1346: every device folder under one root removed at exit: thousands leaked into /tmp ran it out of inodes
+_ROOT = tempfile.mkdtemp(prefix='access-test-config-')
+atexit.register(shutil.rmtree, _ROOT, True)
+
+
 def fresh_device():
     """A device file of its own (F590 keeps the answer per machine)."""
-    os.environ['XDG_CONFIG_HOME'] = tempfile.mkdtemp(prefix='access-test-config-')
+    os.environ['XDG_CONFIG_HOME'] = tempfile.mkdtemp(dir=_ROOT)
 
 
 fresh_device()
