@@ -34,7 +34,8 @@ except ImportError:  # run as a script: agent_runner/ itself is on the path
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from agent_runner import acp_usage
 PROVIDERS = {'copilot': ['copilot', '--acp'],  # provider -> the agent's ACP command; its model goes on as --model
-             'codex': ['codex-acp']}  # F890d: agent_runner/acp_codex.py builds codex's (installed on demand)
+             'codex': ['codex-acp'],
+             'antigravity': ['agy', 'acp']}  # F890e: agent_runner/acp_agy.py builds agy's (Google login only)  # F890d: agent_runner/acp_codex.py builds codex's (installed on demand)
 APIKEY = re.compile(r'api[\s_-]?key|byok', re.I)
 FENCE_KINDS = {'execute': 'Bash', 'edit': 'Write', 'delete': 'Write', 'move': 'Write'}
 PROTOCOL = 1
@@ -388,6 +389,9 @@ def agent_argv(model: str) -> list[str]:
     if provider == 'codex':  # F890d
         from agent_runner import acp_codex
         return acp_codex.argv(name)
+    if provider == 'antigravity':  # F890e
+        from agent_runner import acp_agy
+        return acp_agy.argv(name)
     base = list(PROVIDERS[provider])
     base[0] = shutil.which(base[0]) or base[0]
     return base + (['--model', name] if name else [])
@@ -404,7 +408,15 @@ def main(argv: list[str] | None = None, stdin=None) -> int:
             print(why, file=sys.stderr)
             t.note(why)
             return 1
-    c = Client(a['agent'] or agent_argv(a['model']), cwd, a['fence'], t)
+    env = None
+    if provider_of(a['model']) == 'antigravity':  # F890e: the Google login only
+        from agent_runner import acp_agy
+        if why := acp_agy.refusal():
+            print(why, file=sys.stderr)
+            t.note(why)
+            return 1
+        env = acp_agy.env()
+    c = Client(a['agent'] or agent_argv(a['model']), cwd, a['fence'], t, env=env)
     if a['quiet']:
         c.quiet = a['quiet']
     q = tells(stdin or sys.stdin)
