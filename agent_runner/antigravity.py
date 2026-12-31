@@ -84,15 +84,34 @@ def read_stream(lines) -> Result:
 
 
 def run_session(prompt: str, worktree: Path, model: str = '', log: Path | None = None,
-                timeout: float | None = None) -> Result:
-    """Run one session in `worktree` and read its result; the raw stream goes to `log` when given."""
-    p = subprocess.run(command(prompt, model), cwd=worktree, capture_output=True, text=True, timeout=timeout)
+                timeout: float | None = None, effort: str = '') -> Result:
+    """Run one session in `worktree` and read its result; the raw stream goes to `log` when given.
+    F919: `effort` (none|low|medium|high|xhigh|max) is passed on as `--effort`."""
+    p = subprocess.run(command(prompt, model, effort), cwd=worktree, capture_output=True, text=True, timeout=timeout)
     if log:
         log.write_text(p.stdout + p.stderr, encoding='utf-8')
     r = read_stream(p.stdout.splitlines())
     r.exit = p.returncode
     r.ok = r.ok and p.returncode == 0
     return r
+
+
+TOKEN_KEYS = ('input_tokens', 'output_tokens', 'thinking_tokens', 'cache_read_tokens', 'total_tokens')
+
+
+def tokens(r: Result | dict) -> dict:
+    """F919: the session's token counts from the stream's `usage` (agy gives tokens, no cost): every
+    TOKEN_KEYS entry as an int (0 when missing); total is input+output+thinking when agy leaves it out."""
+    u = r.usage if isinstance(r, Result) else (r or {})
+    out = {}
+    for k in TOKEN_KEYS:
+        try:
+            out[k] = int(u.get(k) or 0)
+        except (TypeError, ValueError):
+            out[k] = 0
+    if not out['total_tokens']:
+        out['total_tokens'] = out['input_tokens'] + out['output_tokens'] + out['thinking_tokens']
+    return out
 
 
 @dataclass
