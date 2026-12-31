@@ -635,6 +635,35 @@ def test_killed_gate_reruns(tmp: Path):
         restore()
 
 
+def test_stale_recheck(tmp: Path):
+    print('B1332: a task that waited while main moved by more than N commits is checked again before it joins a merge')
+    from agent_runner import merge_recheck as MR, merge_run
+    (tmp / 'b1332').mkdir()
+    repo = make_repo(tmp / 'b1332')
+    toml = repo / 'runner.toml'
+    toml.write_text(toml.read_text(encoding='utf-8') + 'test_since = "python3 check.py"\n', encoding='utf-8')
+    (repo / 'check.py').write_text('import os, sys\nsys.exit(1 if os.path.exists("b1.py") else 0)\n', encoding='utf-8')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '-qm', 'main gains a check that B1 breaks')
+    for i in range(MR.BEHIND):
+        git(repo, 'commit', '-q', '--allow-empty', '-m', f'main moves {i}')
+    state.init(repo)
+    tried = []
+    saved = (M.merge_tries, merge_run.on)
+    M.merge_tries = lambda tid, branch: tried.append(tid)
+    merge_run.on = lambda: False
+    restore = patched(log=lambda *a, **k: None, ROOT=repo)
+    try:
+        why = M.merge('B1', 'main')
+        eq(tried, [], 'a task failing on the new main never joins a merge')
+        check(bool(why) and MR.SAID in why, 'its why goes back to its session', why)
+        eq(M.merge('B2', 'main'), None, 'a task that passes on the new main goes on to the merge')
+        eq(tried, ['B2'], 'and joins it')
+    finally:
+        (M.merge_tries, merge_run.on) = saved
+        restore()
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         os.environ['CLAUDE_CONFIG_DIR'] = tmp
@@ -645,7 +674,7 @@ def main() -> int:
                        lambda: test_red_main(Path(tmp)), lambda: test_edits_held(Path(tmp)), lambda: test_dirty_land(Path(tmp)),
                        lambda: test_research_queues(Path(tmp)), lambda: test_gate_hang(repo),
                        lambda: test_fixable_fails(Path(tmp)), lambda: test_flake_marker_line(Path(tmp)),
-                       lambda: test_killed_gate_reruns(Path(tmp))])
+                       lambda: test_killed_gate_reruns(Path(tmp)), lambda: test_stale_recheck(Path(tmp))])
 
 
 if __name__ == '__main__':
