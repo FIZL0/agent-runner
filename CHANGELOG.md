@@ -23,6 +23,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: release 0.161.0 (V148)
 
 ## 0.161.0 (2026-12-31)
+- Changed: release 0.160.1 (B1357)
+## 0.160.1 (2026-12-31)
 
 - Fixed: a talked chat's process now follows [run] control_idle (not a fixed 24 h), a chat seen in a closed tab stays warm 30 min, a turn stuck 6 h stops its process; the chat stays listed and resumes, with its resume time in the log (B1287)
 - Added: R31 research Parity table for Antigravity vs Claude (R197)
