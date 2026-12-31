@@ -127,7 +127,7 @@ function settingField(k,side,onRow){
   if(hasParts(k))return partsField(k,side,onRow);
   if(hasPicks(k))return agentField(k,side,onRow);
   if(isSizes(k))return sizesField(k,side);
-  if(settingId(k)==='models.order')return '';  // F891: its list stands under its words
+  if(settingId(k)==='models.order'&&typeof orderField==='function')return '';  // F891: its list stands under its words
   const id=settingId(k), now=settingNow(k,side,true), d=`data-f="${esc(setField(id,side))}"${onRow?' data-now':''} aria-label="${esc(k.name)}, ${PLACE[side]}"`;
   if(k.type==='switch')return `<input type="checkbox" role="switch" class="sw" ${d} data-sw ${now==='true'?'checked':''}>`;
   const opts=pickOptions(k,now);
@@ -143,7 +143,7 @@ function settingControl(k,side){
   if(k.locked)return `<span class="setval">${esc(settingSays(k,settingText(k.value)))}</span>`;
   if(settingId(k)==='run.slots'){const n=settingNow(k,side,true), id=esc(settingId(k));
     return `<span class="step" role="group" aria-label="${esc(k.name)}"><button class="btn" data-setstep="-1" data-id="${id}" aria-label="Fewer" ${Number(n)<2?'disabled':''}>−</button><b>${esc(n)}</b><button class="btn" data-setstep="1" data-id="${id}" aria-label="More">+</button></span>`}
-  if(hasParts(k)||hasPicks(k)||settingId(k)==='models.order')return '';  // its controls stand under its words
+  if(hasParts(k)||hasPicks(k)||settingId(k)==='models.order'&&typeof orderField==='function')return '';  // its controls stand under its words
   if(onRow(k))return settingField(k,side,true);
   return `<span class="setval setbox">${esc(settingSays(k,settingNow(k,side,true)))}</span>`;  // F681: a box, as it can change (in the open row)
 }
