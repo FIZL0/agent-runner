@@ -39,7 +39,9 @@ def held_line(st: dict, caps: dict, now: float = 0) -> str:
         return ''
     if st.get('forced'):  # B1256: say plainly the caps do not protect usage now
         return ('caps ignored: ' + '; '.join(f'{name} usage {u:.0f}% (cap {cap:.0f}%)' for name, u, cap, _ in hit)
-                + '. New tasks still start (forced, or started with --force); `force --off` holds them')
+                + '. New tasks still start (forced'
+                + (f', {since_words(st["forced_since"], now)}' if st.get('forced_since') else '')
+                + ', or started with --force; ends at the weekly reset); `force --off` holds them')
     resets = st.get('resets') or {}
     parts = []
     for name, u, cap, key in hit:
@@ -53,7 +55,57 @@ def held_line(st: dict, caps: dict, now: float = 0) -> str:
 def start_forced(flag: bool, keep: dict | None) -> bool:
     """B1256: whether the run starts past the caps: `run --force` turns force on (so STATE, status and
     `force --off` all see it), unless a restart carries what was set before (`force --off` stays off)."""
-    return bool(keep.get('forced', False)) if keep else bool(flag)
+    on = bool(keep.get('forced', False)) if keep else bool(flag)
+    FORCE_SINCE[0] = float((keep or {}).get('forced_since') or 0) if on else 0.0  # F879: a restart keeps when it went on
+    return on
+
+
+FORCE_SINCE = [0.0]  # F879: when force went on (epoch s), 0 while it is off; kept through a restart
+WEEK = 7 * 86400
+
+
+def _ts(at) -> float:
+    try:
+        return dt.datetime.fromisoformat(str(at).replace('Z', '+00:00')).timestamp()
+    except ValueError:
+        return 0.0
+
+
+def force_since(forced: bool, since: float, now: float) -> float:
+    """F879: when force went on: kept while it stays on, `now` when it just went on, 0 when it is off."""
+    return (since or now) if forced else 0.0
+
+
+def force_ended(since: float, weekly_resets_at, now: float) -> bool:
+    """F879: force ends by itself at the next weekly reset: true once the weekly window that was
+    current when force went on has reset (its next reset is more than a week after `since`), or,
+    with no reading, once a week has passed."""
+    if not since:
+        return False
+    nxt = _ts(weekly_resets_at) if weekly_resets_at else 0.0
+    if nxt:
+        return nxt - WEEK > since
+    return now - since >= WEEK
+
+
+def end_force_at_reset(forced: list, usage: dict, now: float) -> bool:
+    """F879: the run's tick: track when force went on, and turn it off once the weekly usage has reset.
+    True when it ended force just now."""
+    FORCE_SINCE[0] = force_since(forced[0], FORCE_SINCE[0], now)
+    week = (usage or {}).get('seven_day')
+    if forced[0] and force_ended(FORCE_SINCE[0], week.get('resets_at') if isinstance(week, dict) else None, now):
+        forced[0], FORCE_SINCE[0] = False, 0.0
+        return True
+    return False
+
+
+def since_words(since: float, now: float) -> str:
+    """'on since 14:05' (today) or 'on since Fri 09:00'; '' when force is off."""
+    if not since:
+        return ''
+    t = dt.datetime.fromtimestamp(since)
+    today = dt.datetime.fromtimestamp(now).date() if now else dt.date.today()
+    return 'on since ' + t.strftime('%H:%M' if t.date() == today else '%a %d %b %H:%M')
 
 
 def force_key(want: str) -> str:

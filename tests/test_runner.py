@@ -5607,7 +5607,7 @@ def test_restart_if_upgraded():
                         m_watch_upgrade.restart_if_upgraded()
                 eq(len(execs), want, f'restart on {installed}')
         eq(sum('breaking' in s for s in said), 1, 'a breaking version is said once')
-        eq(m_loop.kept_keys(), {'slots': m_slots.SLOTS, 'paused': False, 'power': m_state.POWER, 'stop': m_state.stopping(), 'forced': False},
+        eq(m_loop.kept_keys(), {'slots': m_slots.SLOTS, 'paused': False, 'power': m_state.POWER, 'stop': m_state.stopping(), 'forced': False, 'forced_since': 0.0},
            'the restart hands the new process what the keys set: slots, pause, power, stop, force')
         eq(m_loop.kept_keys(), {}, 'once')
     finally:

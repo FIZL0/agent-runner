@@ -36,6 +36,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: chat questions under Needs you show the paragraph before the question, and plan ask refuses a question that names nothing (it/this/both) (B1336)
 - Added: a test plays a low-memory spell through two runs' memory guards (gate spared, one guard acts) (T280)
 - Fixed: a question stored with plan ask --project from another project's chat now shows under Needs you of its project (B1338)
+- Changed: force past the usage caps ends by itself at the next weekly reset, survives a restart, and status says since when it is on (F879)
 - Changed: the memory guard moved out of watch.py into its own module and test (C119)
 - Changed: loop tests split by area (C120)
 - Fixed: a session ended by 'safeguards flagged this message' is caught as an API refusal instead of showing Working for hours (B1313)
