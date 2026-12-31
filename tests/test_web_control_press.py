@@ -86,5 +86,93 @@ def test_wired_b851a() -> None:
     check('data-k="heldmark"' in page and 'data-k="heldErr"' in page, 'the Run card draws the mark and the error')
 
 
+STUB = """<script>
+const FAKE = JSON.parse(document.currentScript.dataset.snap);
+window.ACT = 'hang';
+window.fetch = async (u, o) => {
+  if (String(u).includes('snapshot')) return {ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(FAKE))};
+  if (String(u).includes('act') && window.ACT === 'fail') return {ok: true, status: 200, json: async () => ({ok: false, out: 'boom'})};
+  if (String(u).includes('act') && window.ACT === 'ok') return {ok: true, status: 200, json: async () => ({ok: true})};
+  return new Promise(() => {});
+};
+window.EventSource = class { addEventListener() {} close() {} };
+</script>"""
+
+PAGE_DRIVER = r"""<script>
+(async () => {
+  const out = {steps: []}, wait = ms => new Promise(r => setTimeout(r, ms || 60));
+  const card = () => document.querySelector('[data-k="run"]');
+  const boxes = () => [...card().querySelectorAll('.btns[aria-label="Run controls"] button')].map(b => {
+    const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]});
+  const look = name => { const c = card(); out.steps.push({name, boxes: boxes(), ob: c.querySelectorAll('[data-k^="ob:"]').length,
+    said: c.querySelector('[data-k="runsaid"]').dataset.v + ' ' + ((c.querySelector('[data-k="heldmark"]') || {}).textContent || ''), slots: c.querySelector('[data-k="slotsof"]').dataset.v,
+    fail: c.querySelectorAll('[data-k="ctlfail"] [data-obretry]').length, pill: !document.getElementById('obbar').hidden,
+    busy: c.querySelectorAll('.btn.busy').length}) };
+  const press = async k => { card().querySelector(`[data-ctl="${k}"]`).click(); await wait() };
+  const fresh = async o => { obChange(() => []); S.held = []; S.heldErr = ''; takeSnap({...JSON.parse(JSON.stringify(FAKE)), ...o}); render(true); await wait() };
+  try {
+    S.view = 'status'; await fresh({}); look('before');
+    window.ACT = 'ok'; await press('pause'); look('pause sent');
+    await fresh({run: {paused: true}, card: ['slot_remove', 'slot_add', 'go_on', 'stop', 'stop_now']}); look('paused');
+    window.ACT = 'fail'; await press('go_on'); await wait(300); look('go on failed');
+    window.ACT = 'hang'; await fresh({}); await press('slot_remove'); await press('slot_remove'); await press('slot_remove'); look('three slot presses');
+    await fresh({run: {stopping: true}, card: ['slot_remove', 'slot_add', 'pause', 'stop_undo', 'stop_now']}); look('stopping');
+  } catch (e) { out.error = String(e.stack || e) }
+  const pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = JSON.stringify(out); document.body.appendChild(pre);
+})();
+</script>"""
+
+
+def page_snapshot() -> dict:
+    from agent_runner import ui_model as U
+    return {'up': True, 'project': 'p', 'boot': 'b', 'at': 1, 'status': [], 'needs': [], 'concepts': [], 'log': [],
+            'release_acts': [], 'releases': [], 'sessions': [], 'controls': U.controls(), 'queue': [], 'shelved': [],
+            'slots': 5, 'run': {'paused': False, 'stopping': False, 'forced': False, 'state': 'Running'},
+            'card': ['slot_remove', 'slot_add', 'pause', 'stop', 'stop_now'], 'shown': ['force', 'pause']}
+
+
+def run_page(width: int) -> dict | None:
+    import re
+    chrome = next(filter(None, map(shutil.which, ('chromium', 'chromium-browser', 'google-chrome'))), None)
+    if not chrome:
+        print('  (no Chromium here: the page test is skipped)')
+        return None
+    html = W.page_html().decode()
+    snap = json.dumps(page_snapshot()).replace('&', '&amp;').replace('"', '&quot;')
+    html = re.sub(r'<link rel="stylesheet" href="https[^>]*>', '', html)
+    html = html.replace('<head>', '<head>' + STUB.replace('<script>', f'<script data-snap="{snap}">', 1), 1)
+    html = html.replace('</body>', PAGE_DRIVER + '</body>', 1)
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / 'run.html'
+        f.write_text(html, encoding='utf-8')
+        cmd = [chrome, '--headless', '--no-sandbox', '--disable-gpu', f'--window-size={width},844',
+               f'--user-data-dir={Path(d) / "chrome"}', '--virtual-time-budget=15000', '--dump-dom', f.as_uri()]
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', timeout=120)
+    m = re.search(r'<pre id="out">(.*?)</pre>', r.stdout, re.S)
+    check(m, 'Chromium runs the page', r.stderr[-800:])
+    if not m:
+        return None
+    return json.loads(m.group(1).replace('&quot;', '"').replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&'))
+
+
+def test_buttons_still_b1301() -> None:
+    o = run_page(390)
+    if o is None:
+        return
+    check('error' not in o, 'the driver runs to its end', o.get('error'))
+    st = {s['name']: s for s in o['steps']}
+    first = st['before']['boxes']
+    eq(len(first), 6, 'five run controls and More…')
+    for s in o['steps']:
+        eq(s['boxes'], first, f"every button keeps its box: {s['name']}")
+        eq(s['ob'], 0, f"no outbox card on the Run card: {s['name']}")
+        check(not s['pill'], f"no sending pill for a run control: {s['name']}", s)
+    has(st['pause sent']['said'], 'Pausing', 'the state line says Pausing…')
+    check(st['three slot presses']['busy'] >= 1, 'the pressed button has a busy mark', st['three slot presses'])
+    eq(st['go on failed']['fail'], 1, 'a failure is one line with Retry under the buttons')
+    has(st['three slot presses']['said'], '5 to 2 slots', 'the state line says 5 to 2 slots…')
+    has(st['three slot presses']['slots'], 'of 2 slots', 'the slot count changes at once')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_control_press_b851a, test_wired_b851a]))
+    raise SystemExit(report([test_control_press_b851a, test_wired_b851a, test_buttons_still_b1301]))

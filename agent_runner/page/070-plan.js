@@ -32,9 +32,14 @@ const toolsWords=ts=>'Tools: '+ts.map(t=>`${t.label}: ${t.words}`).join(' · ');
 const CTL_ICON={start:'play',go_on:'play',pause:'pause',stop:'stop',stop_now:'stop',stop_undo:'undo',slot_add:'plus',slot_remove:'minus'};
 function controlsCard(){
   const run=S.snap.run||{}, up=S.snap.up!==false;
-  const said=!up?'No run is up.':[run.paused?'Paused: everything held':'',run.stopping?'Stopping: the running tasks finish, nothing new starts':'',run.forced?'Usage caps off':'',run.power?`${run.power==='suspend'?'Suspends':'Shuts down'} once it stops`:''].filter(Boolean).join(' · ')||'Running';
-  const mark=up&&run.mark?`<span class="small" data-k="heldmark"> · ${esc(run.mark)}</span>`:'', herr=S.heldErr?`<div class="small v-bad" data-k="heldErr">${esc(S.heldErr)}</div>`:'';  // B851a
-  const b=cardControls(S.snap).map(k=>{const c=controlOf(k);return c?`<button class="btn ${k==='start'||k==='go_on'||k==='stop_undo'?'acc':''}${ctlBusy(k)?' busy':''}" data-ctl="${esc(k)}">${I[CTL_ICON[k]]||''}${esc(k==='stop'?'Stop':k==='stop_now'&&run.stopping?'Force stop now':c.card_label||c.label)}</button>`:''}).join('');
+  const said0=!up?'No run is up.':[run.paused?'Paused: everything held':'',run.stopping?'Stopping: the running tasks finish, nothing new starts':'',run.forced?'Usage caps off':'',run.power?`${run.power==='suspend'?'Suspends':'Shuts down'} once it stops`:''].filter(Boolean).join(' · ')||'Running';
+  const said=up&&run.mark?run.mark:said0;  // B1301: a held press is the one state line ('Going on…'), the same height
+  const mark=up&&run.mark?`<span data-k="heldmark"></span>`:'', herr=S.heldErr?`<div class="small v-bad" data-k="heldErr">${esc(S.heldErr)}</div>`:'';  // B851a
+  /* B1301: each keeps one place with its twin; a failed one is one line under the buttons, with Retry and Discard */
+  const ctlTwin=k=>({pause:'go_on',go_on:'pause',stop:'stop_undo',stop_undo:'stop'})[k]||k, fx=S.ob.filter(y=>obRun(y)&&y.state==='failed').pop();
+  const fail=fx?`<div class="row ctlfail" data-k="ctlfail" data-v="${esc(fx.cid)}"><span class="small v-bad grow">${esc(fx.say)}: ${esc(obState(fx))}</span><span class="btns tight">${obBtns(fx)}</span></div>`:'';
+  const b=cardControls(S.snap).map(k=>{const c=controlOf(k);if(!c)return '';const t=ctlTwin(k), words=(x,now)=>`${I[CTL_ICON[x]]||''}${esc(x==='stop'?'Stop':x==='stop_now'?(now?'Force stop now':'Force stop'):(controlOf(x)||c).card_label||(controlOf(x)||c).label)}`;
+    return `<button class="btn ${k==='start'||k==='go_on'||k==='stop_undo'?'acc':''}${ctlBusy(k)||ctlBusy(t)?' busy':''}" data-ctl="${esc(k)}"><span class="ctlw"><span>${words(k,run.stopping)}</span>${t!==k||k==='stop_now'?`<span aria-hidden="true">${words(t,!run.stopping)}</span>`:''}</span></button>`}).join('');  // B1301: each keeps the box of its widest words
   const cs=cardControls(S.snap).map(controlOf).find(c=>c&&c.confirm&&S.sure===c.key), sure=cs?ctlSure(cs):'';  // F657: Force stop asks on the card
   return card(`<div class="row"><div class="grow"><b>Run</b><div class="small" data-k="runsaid" data-roll data-v="${esc(said)}">${esc(said)}${mark}</div></div>${up?(w=>`<span class="small" data-k="slotsof" data-roll data-v="${w}">${w}</span>`)(`${working_().length} of ${S.snap.slots||0} slot${S.snap.slots===1?'':'s'}`):''}</div>
     ${S.snap.no_settings?`<div class="small" data-k="nosettings"><span class="v-warn">${esc(S.snap.no_settings)}</span></div>`:''}
@@ -44,5 +49,5 @@ function controlsCard(){
     ${S.snap.pr_limit?`<div class="small" data-k="prlimit" data-v="${esc(S.snap.pr_limit)}">${esc(S.snap.pr_limit)}</div>`:''}
     ${(S.snap.goal_held||[]).length?(w=>`<div class="small" data-k="goalheld" data-v="${esc(w)}"><span class="v-warn">${esc(w)}</span></div>`)('Held for your OK under Needs you: '+S.snap.goal_held.map(h=>`${h.task} (goal ${h.goal})`).join(', ')):''}
     ${(S.snap.tools||[]).length?`<div class="small" data-k="tools" data-v="${esc(toolsWords(S.snap.tools))}">${esc(toolsWords(S.snap.tools))}</div>`:''}
-    ${herr}${obCards(obRun)}${controlsOf('run').length?`<div class="btns tight" role="group" aria-label="Run controls">${b}<button class="btn" data-sheet="run">${I.dots}More…</button></div>${sure}`:''}`,'','data-k="run"');
+    ${controlsOf('run').length?`<div class="btns tight" role="group" aria-label="Run controls">${b}<button class="btn" data-sheet="run">${I.dots}More…</button></div>${sure}`:''}${herr}${fail}`,'','data-k="run"');
 }
