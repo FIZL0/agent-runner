@@ -9,6 +9,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Fixed: the run page no longer gets a snapshot built from before a press; snapshots carry a rising number (B1299a)
 - Changed: checked that live task briefs carry the fix-runner-settings rule (F886) (T314)
+- Changed: a merge gate stops at its first failing suite and names it (F889)
 - Changed: release 0.159.2 (V145)
 ## 0.159.2 (2026-12-31)
 
