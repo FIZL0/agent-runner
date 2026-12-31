@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: a red merge batch puts out only the tasks whose files touch the failing suites; the others try again together (F903)
 - Changed: release 0.161.0 (V148)
 ## 0.161.0 (2026-12-31)
 
