@@ -1028,7 +1028,32 @@ def taken() -> dict[str, Path]:
     """Tasks `take` handed to a person's session: {id: its worktree}. The worktree is the claim: while it is
     there, the run starts nothing on the task or its files; once `take --merge` removes it, task/<ID> is
     finished work like a slot's, merged by the run (`sweep_unmerged`) or by `take --merge` itself."""
-    return {d.name.removeprefix('take-'): d for d in SLOTS_DIR.glob('take-*') if (d / '.git').exists()}
+    out = {d.name.removeprefix('take-'): d for d in SLOTS_DIR.glob('take-*') if (d / '.git').exists()}
+    for tid, d in list(out.items()):
+        if leftover_take(tid, d):
+            r = git('worktree', 'remove', str(d))
+            if not r.returncode:
+                del out[tid]
+                log(f'{tid}: released a leftover take worktree (detached, no edits, no commits of its own)')
+    return out
+
+
+def leftover_take(tid: str, d: Path) -> bool:
+    """B1328b: a take-<ID> worktree that holds nothing: detached, no edits, no commits no branch has, no
+    task/<ID> branch, and no take_back still waiting for the run (its halt request). Not a claim."""
+    if time.time() - d.stat().st_mtime < 60:  # take_back makes its worktree a moment before it asks the run
+        return False
+    if (P.channel(C, 'halt') / f'{tid}.json').exists():
+        return False
+    if not git('rev-parse', '--verify', '-q', f'refs/heads/task/{tid}').returncode:
+        return False
+    if git('symbolic-ref', '-q', 'HEAD', cwd=d).returncode == 0:
+        return False
+    st = git('status', '--porcelain', cwd=d)
+    if st.returncode or st.stdout.strip():
+        return False
+    own = git('rev-list', '--count', 'HEAD', '--not', '--branches', '--tags', cwd=d)
+    return not own.returncode and own.stdout.strip() == '0'
 
 
 AUTO_RETRIED: set[tuple] = set()  # F815: (task, its parked branches) this run already started again by itself
