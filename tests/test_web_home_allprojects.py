@@ -21,7 +21,8 @@ const page = require('fs').readFileSync(process.argv[2], 'utf8').replace(/\r\n/g
 const cut = (a, b) => page.slice(page.indexOf(a), page.indexOf(b, page.indexOf(a)));
 const kept = {}, store = {get: k => kept[k], set: (k, v) => { kept[k] = v }}, timers = [], acts = [], clicks = [];
 const document = {addEventListener: (n, f) => clicks.push(f)}, setTimeout = (f, ms) => { timers.push(f); return timers.length }, clearTimeout = i => { if (i) timers[i - 1] = () => {} };
-const H = {projects: [], tab: '', alerts: []}, S = {snap: {status: ['usage: session 40%, week 12%']}, hob: []}, EX = {}, I = {chev: '>', pin: 'P'};  // F699: Others' chevron, the pin
+const H = {projects: [], tab: '', alerts: []}, S = {snap: {status: ['usage: session 40%, week 12%']}, hob: []}, EX = {}, I = {chev: '>', pin: 'P', clock: 'C'};  // F699: Others' chevron, the pin
+const projectOf = k => H.projects.find(p => p.key === k);
 let HKEY = 'a', HB = '/', T = '', HOME_PAGE = true;
 const esc = s => String(s), render = () => {}, QUESTION_HOLD = 5000, homeErr = () => '', emptyCard = s => s, exampleOffer = () => '';
 const card = (h, c, a) => `<div class="card ${c}" ${a}>${h}</div>`, projectLink = (b, k) => '/p/' + k + '/', atAll = () => true;
@@ -46,6 +47,19 @@ press({allundo: ''}); for (const f of timers) f(); out.undone = [acts.length, pr
 press({allstop: ''}); press({allstopgo: 'stop'}); for (const f of timers) f(); out.stopped = acts.splice(0);
 H.projects[1].stopping = true; out.stopping = projectsHTML(); press({allundo: ''}); out.taken = acts.splice(0);
 H.projects = [H.projects[2]]; out.none = projectsHTML();
+// F870c: the shared card: with options (a popup with answers, held with Undo), without, and from an older runner
+let sheet = null;
+var SHEETS = {}, openSheet = (n, a) => { sheet = n; S.sheetArg = a };
+H.projects = [
+  {key: 'd', name: 'Delta', state: 'running', needs: 2, asks: ['F9 - Pick a colour', 'F8 - older'], options: {F9: [{name: 'Red', rec: true}, {name: 'Blue'}]},
+   items: {F9: {label: 'DECIDE', said: 'Which colour should the very long question about the header use, given everything?'}}},
+  {key: 'e', name: 'Echo', state: 'running', needs: 1, asks: ['B5 - Check the phone'], items: {B5: {label: 'CONFIRM', said: 'Check the phone shows the new screen'}}},
+  {key: 'o', name: 'Old', state: 'running', needs: 1, asks: ['F7 - Old question']}];
+out.shared = projectsHTML();
+press({pneedopen: 'd'}); out.sheet = [sheet, SHEETS.pneed ? projectNeedSheet() : ''];
+press({papick: '0', pakey: 'd', paid: 'F9'}); out.pheld = [projectsHTML(), projectNeedSheet()];
+press({paundo: 'd'}); for (const f of timers) f(); out.pundo = acts.splice(0).length;
+S.sheetArg = 'e'; out.sheetE = projectNeedSheet();
 console.log(JSON.stringify(out));
 """
 
@@ -66,7 +80,21 @@ def test_all_projects_f687(tmp: Path) -> None:
     check(all(i >= 0 for i in at) and at == sorted(at), 'the bar, then Needs you per project, then the cards; most waiting first', at)
     check('2 runs up · 3 tasks running · usage session 40%, week 12%' in f and 'Pause all' in f and 'Stop all' in f, 'the bar: runs, tasks, usage, Pause all, Stop all', f)
     b = f.split('data-k="pneed:b"')[0].rsplit('<div class="card', 1)[-1] + f.split('data-k="pneed:b"')[1].split('<div class="card')[0]
-    check('2 waiting · oldest 2 h' in b and 'Look</b>' in b and 'href="/p/b/#need-F4"' in b and '>Answer<' in b, 'Beta: count, oldest, the newest question, Answer', b)
+    check('2 waiting · oldest 2 h' in b and 'Look</div>' in b and 'href="/p/b/#need-F4"' in b and '>Open in Beta<' in b and 'data-psnooze="b"' in b,
+          'Beta, from an older runner: count, oldest, the newest question, a plain card with a link', b)
+    s = o['shared']
+    d = s.split('data-k="pneed:d"')[1].split('<div class="card')[0]
+    check('data-pneedopen="d"' in d and 'given everything?' in d and 'Your pick' in d and '1 more in Delta' in d and 'needcorner' in d and 'data-papick' not in d,
+          'with options: the whole question taps open its popup; Snooze in the corner; N more', d)
+    e = s.split('data-k="pneed:e"')[1].split('<div class="card')[0]
+    check('data-pneedopen="e"' in e and 'Check by hand' in e and 'more in' not in e, 'without options: the same card', e)
+    old = s.split('data-k="pneed:o"')[1].split('<div class="card')[0]
+    check('plain' in old and 'data-pneedopen' not in old and 'href="/p/o/#need-F7"' in old, 'an older runner: a plain card with a link', old)
+    check(o['sheet'][0] == 'pneed' and 'data-papick="0"' in o['sheet'][1] and '>Red<' in o['sheet'][1] and 'given everything?' in o['sheet'][1] and '1 more in Delta' in o['sheet'][1],
+          'a tap opens the popup with its answers, here', o['sheet'])
+    check(all('Answering “Red”' in x and 'data-paundo="d"' in x for x in o['pheld']), 'an answer waits with Undo, on the card and in the popup', o['pheld'])
+    eq(o['pundo'], 0, 'Undo sends nothing')
+    check('Open in Echo' in o['sheetE'] and 'data-papick' not in o['sheetE'], 'no options: the popup opens it in its project', o['sheetE'])
     eq(f.count('data-k="pneed:'), 2, 'one card per project that waits; none for one with nothing')
     eq(o['landed'], ['<div class="small">5 landed today</div>', ''], 'landed is a count')
     eq([x[:2] for x in o['paused']], [['a', 'pause'], ['b', 'pause']], 'Pause all pauses every run that is up')
@@ -127,5 +155,19 @@ def test_drawer_follows_device_b1052(tmp: Path) -> None:
     check('Alpha' in o['back'] and 'Zeta' not in o['back'], 'back on Devices: this machine again', o['back'])
 
 
+def test_ask_items_f870c(tmp: Path) -> None:
+    (tmp / 'runner.toml').write_text('', encoding='utf-8')
+    subprocess.run(['git', 'init', '-q', str(tmp)], check=True)
+    (tmp / 'plan').mkdir()
+    (tmp / 'plan' / 'TODO.md').write_text(
+        '# Tasks\n\n'
+        '- [ ] **F1** look BLOCKED: DECIDE: Which look for the page? [Full (recommended) / Small] https://x.invalid/c1 (asked 2026-12-05 17:08)\n'
+        '- [ ] **F2** phone BLOCKED: CONFIRM: Check the phone shows it\n'
+        '- [ ] **F3** more work\n', encoding='utf-8')
+    eq(HM.ask_items(tmp, ['F1', 'F2', 'F3']),
+       {'F1': {'label': 'DECIDE', 'said': 'Which look for the page?'}, 'F2': {'label': 'CONFIRM', 'said': 'Check the phone shows it'}},
+       "the whole question and its kind, without the answers' bracket, link and asked-time")
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_all_projects_f687), test_stop_actions_f687, in_tmp(test_drawer_follows_device_b1052)]))
+    raise SystemExit(report([in_tmp(test_all_projects_f687), test_stop_actions_f687, in_tmp(test_drawer_follows_device_b1052), in_tmp(test_ask_items_f870c)]))

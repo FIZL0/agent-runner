@@ -23,6 +23,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: a merge gate stops at its first failing suite and names it (F889)
 - Changed: checked that T283's original flake gate logs are not kept (T312)
 - Changed: checked the Needs you DECIDE card (topic first) by screenshot at phone width, light and dark (T306)
+- Changed: the Overview's Needs you cards use the shared decision card layout, with Snooze in the corner and a popup to answer in place (F870c)
 - Changed: release 0.159.2 (V145)
 ## 0.159.2 (2026-12-31)
 
