@@ -16,7 +16,7 @@ import time
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from agent_runner import launcher_links as LL, pause_hold, plan_concepts
+from agent_runner import launcher_links as LL, link_check as LC, pause_hold, plan_concepts
 from agent_runner import chat_question, control_harness, control_held, no_push, page_only, picker_known as PK, picker_reads as PR, plan as P, plansync, plat, push_left, shared_tools, stop_where as SW, stack, stop_now, taken_by
 from agent_runner.config import RUNNER, runner_cmd, shown_cmd
 from agent_runner.state import (ask_stop, C, clear_stop, default_branch, edited, git, init, queued, ROOT, run_up,
@@ -1185,7 +1185,7 @@ def launcher_text_painted(row: dict, said: str, p: PickerPaint) -> str:
     status = ' · '.join([p.c('green', '● run up') if up else p.c('dim', 'not running')]
                         + ([p.c('green', slots)] if slots else [])
                         + ([p.c('yellow' if row.get('stopping') else 'dim', left)] if left else []))
-    link = '\n'.join(LL.link_lines(row, lambda u: f'\x1b[4;{p.code("bblue")}m{u}{RESET}', lambda w: p.c('dim', w), no_link_words(row)))
+    link = '\n'.join(LL.link_lines(row, lambda u: f'\x1b[4;{p.code("bblue")}m{u}{RESET}', lambda w: p.c('dim', w), no_link_words(row)) + ([p.c('dim', n)] if (n := LC.note(row)) else []))
     button = lambda k, label: p.c('dim', '[') + p.key(k) + f' {label}' + p.c('dim', ']')  # noqa: E731
     out = [p.c('accent', row['name'], True) + ' ' + button('0', 'all runs') + '  ' + p.c('dim', str(row['root'])),
            status, *(p.c('yellow', w) for w in warnings_of(row)), link, '',
@@ -1243,7 +1243,7 @@ def launcher_text(row: dict, said: str = '', paint: PickerPaint | None = None) -
     status = ' · '.join(x for x in ('● run up' if up else 'not running', slots_words(row['run']) if up else '',
                                     left_words(row)) if x)
     out = [f'{BOLD}{row["name"]}{RESET} [0 all runs]  {row["root"]}', status, *warnings_of(row),
-           *LL.link_lines(row, str, lambda w: w if w.startswith('other') else f'{DIM}{w}{RESET}', no_link_words(row)), '',
+           *LL.link_lines(row, str, lambda w: w if w.startswith('other') else f'{DIM}{w}{RESET}', no_link_words(row)), *([f'{DIM}{n}{RESET}'] if (n := LC.note(row)) else []), '',
            *(f'  {k}  {label}' for k, label in launcher_keys(row)),
            '  q  back · ⏎ open the run page', '']
     out += [said, ''] if said else []
@@ -1430,7 +1430,7 @@ def launch(row: dict, key=ticking_key, show=None, actions=None, paint: PickerPai
     title = show is None
     show = show or (lambda s: (sys.stdout.write(CLEAR + s), sys.stdout.flush()))
     acts = {**LAUNCHER_ACTIONS, **(actions or {})}
-    said = ''
+    said, row['link_check'] = '', LC.ON if title else None  # F865c: looked up once per launch drawn to a terminal
     if title:
         sys.stdout.write(window_title(f'{row["name"]} · runner'))
     try:
