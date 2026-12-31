@@ -88,6 +88,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: test_control_focus looked for the chat ping in only one page part (B1333)
 - Fixed: chat questions under Needs you show the paragraph before the question, and plan ask refuses a question that names nothing (it/this/both) (B1336)
 - Added: test that slot log polling reads only appended bytes on 100 MB logs (rchar check) (T285)
+- Added: an end-to-end test of stop --all on two projects (T288)
 - Added: a test plays a low-memory spell through two runs' memory guards (gate spared, one guard acts) (T280)
 - Fixed: a question stored with plan ask --project from another project's chat now shows under Needs you of its project (B1338)
 - Changed: force past the usage caps ends by itself at the next weekly reset, survives a restart, and status says since when it is on (F879)
