@@ -67,7 +67,8 @@ def test_runner_procs_reads_environ_once():
                 n = len(reads)
                 second = {q for q, _, _ in WM.runner_procs()}
             check(p.pid in first and p.pid in second, 'a process whose worktree is ours is found on both looks')
-            check(n > 0 and len(reads) == n, f'the second look read no environment ({n} then {len(reads) - n})')
+            again = set(reads[n:]) & set(reads[:n])  # a process started between the looks is read once, rightly
+            check(n > 0 and not again, f'the second look read no environment again ({n} then {len(again)})')
         finally:
             p.kill()
             p.wait()
