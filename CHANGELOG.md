@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the memory guard moved out of watch.py into its own module and test (C119)
 - Changed: loop tests split by area (C120)
 - Changed: loop.py's slot start and reap moved to loop_fill.py and loop_reap.py (C116)
 - Fixed: one failed task in the merge queue no longer re-gates the whole stack: the stack is capped at the gate count and unrelated passes are kept (B1330)
