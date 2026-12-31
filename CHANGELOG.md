@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a task that waited while main moved by more than 20 commits is checked again on the new main before it joins a merge; a failure goes back to its session (B1332)
 - Changed: release 0.158.0 (V142)
 ## 0.158.0 (2026-12-31)
 
