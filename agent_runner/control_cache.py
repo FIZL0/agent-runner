@@ -15,11 +15,11 @@ def cached_state(sid: str) -> dict:
     """`control_state` of session `sid`'s transcript, parsed again only when the file's size or mtime changed."""
     path = K.transcript(sid) if sid else None
     if not path:
-        return {}
+        return K.control_state(K.entries(sid, skip_bad=True)) if sid else {}
     try:
         s = os.stat(path)
     except OSError:
-        return {}
+        return K.control_state(K.entries(sid, skip_bad=True))  # no file to key on: parse, never cache
     mark = (s.st_size, s.st_mtime_ns)
     hit = _STATE_CACHE.get(path)
     if hit and hit[0] == mark:
