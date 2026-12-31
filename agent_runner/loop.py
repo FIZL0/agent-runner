@@ -279,7 +279,7 @@ def write_state(running: dict, held=()) -> None:
                                    'merge_queue': merge_run.run_state(),  # F767f
                                    'idle': IDLE[0], 'paused': PAUSED[0], 'paused_since': pause_hold.paused_since(),
                                    'alone': pause_hold.ALONE[0], 'stopping': stopping(),
-                                   'forced': FORCED[0], 'power': POWER, 'suspend_failed': SUSPEND_FAILED[0], 'version': run_version(), 'latest': LATEST_SAID[0],  # F635
+                                   'forced': FORCED[0], 'forced_since': cap_hold.FORCE_SINCE[0], 'power': POWER, 'suspend_failed': SUSPEND_FAILED[0], 'version': run_version(), 'latest': LATEST_SAID[0],  # F635
                                    'agent_problem': agent_problem(C), 'no_settings': bool(no_settings(C))}),  # B764b, F178
                        encoding='utf-8')
         from agent_runner.state_file import put_in_place

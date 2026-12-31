@@ -536,9 +536,12 @@ def restart_run() -> None:
     """Re-exec this run as it was started; the new process reads the settings again and adopts the sessions."""
     sys.stdout.flush()
     from agent_runner.settings_live import KEPT
+    from agent_runner import cap_hold
     # what the keys set lives in this process: the new one takes it over (see `kept_keys`)
     os.environ['AGENT_RUNNER_KEEP'] = json.dumps({'slots': SLOTS, 'paused': PAUSED[0], 'power': POWER,
-                                                  'stop': stopping(), 'forced': FORCED[0], **({'kept': KEPT} if KEPT else {})})
+                                                  'stop': stopping(), 'forced': FORCED[0],
+                                                  'forced_since': cap_hold.FORCE_SINCE[0],  # F879
+                                                  **({'kept': KEPT} if KEPT else {})})
     if plat.WINDOWS:
         return hand_over_run()
     # B1231: the page-only process serves the page (and its chats) until the new code takes it over at its start

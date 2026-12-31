@@ -23,6 +23,8 @@ class FillMixin:
             return
         self.tried.difference_update(retry_held())  # F106e: held back for a login, not blocked yet: again
         own = claude_use.own_waiting(self)  # B791: these alone are held
+        if cap_hold.end_force_at_reset(FORCED, known_usage() or {}, time.time()):  # F879
+            log('force ended: the weekly usage has reset, so the usage caps hold new tasks again')
         w, held = capped(FORCED[0], bool(own)), frozenset()
         skip = set()  # F468: while the caps hold, every task but those `force ID` lets through
         if w is None:
