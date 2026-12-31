@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the user hook code moved out of config.py into config_hook.py (no behaviour change). (C117)
 - Changed: release 0.162.0 (V149)
 ## 0.162.0 (2026-12-31)
 - Fixed: the merge queue's gate pool skips a tree that already passed its gate (F915)
