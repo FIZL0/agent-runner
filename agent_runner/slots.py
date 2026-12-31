@@ -18,7 +18,7 @@ import urllib.parse
 import uuid
 from pathlib import Path
 
-from agent_runner import audit, build_clean, containers, inbox_lock, slot_prep, join, no_push, plan as P, plan_concepts, plan_guard, plat, model_check, reaper, pr, slot_oom, pr_feedback, sched, session_theme, shared_tools, stack, stranded, task_size
+from agent_runner import adopt_finished, audit, build_clean, containers, inbox_lock, slot_prep, join, no_push, plan as P, plan_concepts, plan_guard, plat, model_check, reaper, pr, slot_oom, pr_feedback, sched, session_theme, shared_tools, stack, stranded, task_size
 from agent_runner.attach import UnloggedFile, Viewers, pty_resize, pty_write
 pipe_send = lambda *a: __import__('agent_runner.conpty', fromlist=['x']).pipe_send(*a)  # C68: ConPTY loads on Windows only
 from agent_runner.config import finished_mark, pinned_login, runner_cmd, shown_cmd
@@ -85,12 +85,12 @@ def adopt(branch: str) -> dict[int, tuple]:
             continue
         n = int(name[1:])
         tid = git('branch', '--show-current', cwd=SLOTS_DIR / name).stdout.strip().removeprefix('task/')
-        if not tid:
-            continue
+        if not tid: continue  # noqa: E701
         logfile = C.notes(f'slot{n}.log')
         out[n] = ((pid, sid, logfile.stat().st_size if logfile.exists() else 0),
                   known.get(tid, (tid, '', set(), set())))
         log(f'slot {n}: adopted the running {tid}')
+        adopt_finished.end_if_finished(n, pid, tid, C, log)  # B1322: finished before the restart: end it so it merges
     return out
 
 
