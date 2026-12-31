@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: confirmed the Up next page tests pass after B1325 (T292)
 - Changed: T291 recorded that F886's settings-fix instructions reach agents only after the runner restarts (T291)
 - Changed: release 0.155.0 (V138)
 ## 0.155.0 (2026-12-30)
