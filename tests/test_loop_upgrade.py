@@ -74,8 +74,19 @@ def live_red_main_and_code_change():
     run.restart_due, run.restart_since = True, time.time()  # changed code waits for the restart
     busy = type('T', (), {'name': 'merge:X9', 'is_alive': lambda s: True})()
     run.merging.append(busy)  # a merge under way keeps putting the restart off
+    # T289: the queue starts no gate until both tasks are in it; else, under load, N1's gate could run on red main
+    # before C1 was queued, and fail (what this live check races, not a clock)
+    import threading
+    go, real_tick = threading.Event(), merge_run.QueueRun.tick
+    held_tick = mock.patch.object(merge_run.QueueRun, 'tick', lambda q: real_tick(q) if go.is_set() else None)
+    held_tick.start()
     run.merge_in('N1', 0, '(unknown)')
     run.merge_in('C1', 0, '(unknown)')
+    end = time.time() + 600
+    while time.time() < end and not any({'N1', 'C1'} <= set(q.queue.order()) for q in list(merge_run._RUNS.values())):
+        time.sleep(0.05)
+    go.set()
+    held_tick.stop()
     check('live: with the merge queue no finished task waits for the restart', not run.held_merges)
     restarted = []
     with mock.patch.object(U, 'auto_upgrade', lambda m: None), mock.patch.object(U, 'watch_code', lambda m: None), \
