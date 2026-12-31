@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: split the page's 070-plan.js into controls, Needs you and task cards files (C121)
 - Added: research on OpenCode, T3 Code and Paseo as provider backends (docs/research/R-opencode-backend.md) (R212)
 - Changed: release 0.154.6 (V137)
 ## 0.154.6 (2026-12-30)
