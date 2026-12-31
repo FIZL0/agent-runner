@@ -143,9 +143,9 @@ def session_id(proc: Path, pid: int) -> str:
 
 def observe(proc: Path = Path('/proc'), uid: int | None = None) -> dict:
     """What `Stuck.tick` reads: {'runs', 'queues', 'sessions', 'procs', 'hz'} of this user's runs."""
-    from agent_runner import reaper, waste
+    from agent_runner import plat, reaper, waste
     from agent_runner.config import Config, main_checkout
-    uid = os.getuid() if uid is None and hasattr(os, 'getuid') else uid
+    uid = os.getuid() if uid is None and not plat.WINDOWS else uid
     procs = {p: v for p, v in waste.table(proc).items() if uid is None or v['uid'] == uid}
     kids = waste.kids_of(procs)
     out: dict = {'runs': [], 'queues': [], 'sessions': [], 'procs': [],
