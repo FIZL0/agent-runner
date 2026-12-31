@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: with [run] acp on, ollama and [models.providers] models run through opencode acp, with OpenCode's own logins kept out (F890f)
 - Changed: release 0.164.0 (V152)
 ## 0.164.0 (2026-12-31)
 
