@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: nine test suites no longer leak unnamed tmp* folders into /tmp; tools/tmp_leaks.py finds any that still do (T300)
 - Changed: release 0.161.0 (V148)
 ## 0.161.0 (2026-12-31)
 
