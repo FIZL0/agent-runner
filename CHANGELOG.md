@@ -12,6 +12,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: the pre-merge check at done now runs the merge gate's suites (those importing the changed files) even when main has not moved (B1331)
 - Fixed: a run no longer re-reads whole slot logs on every snapshot, which burned a full core (B1319)
 - Fixed: status names a task taken by hand (id, since when) instead of counting it as running now (B1328c)
+- Fixed: on a phone, a swipe right from the left edge opens the side panel on every view, and Settings no longer scrolls sideways (B1329)
 - Fixed: control chats that end on an unstored question now get a decision card; plan ask --host (F880 close) (F880)
 - Changed: release 0.154.4 (V135)
 ## 0.154.4 (2026-12-30)

@@ -17,6 +17,8 @@ function springRun(el,frames,css){
 }
 /* where a panel is now (it may still be on its way), and the finger has it */
 function grab(el,axis,rest){let at=rest;try{at=shiftOf(el)[axis]}catch(e){}runStop(el);return at}
+/* B1329: a touch that starts this near the left edge is the drawer's, even on a chip row or a sideways scroller */
+const SWIPE_EDGE=32;
 const sideways=el=>{for(;el&&el!==document.body;el=el.parentElement)if(el.scrollWidth>el.clientWidth+1&&/(auto|scroll)/.test(getComputedStyle(el).overflowX))return true;return false};
 /* B167: what a touch could scroll, and did it: a change of height is the page's own scroll (a chat's new message) */
 const scrollers=el=>{const a=[];for(;el&&el!==document.body;el=el.parentElement)if(el.scrollHeight>el.clientHeight+1)a.push([el,el.scrollTop,el.scrollHeight]);return a};
@@ -32,7 +34,7 @@ document.addEventListener('touchstart',e=>{
   SW=null;const t=e.touches[0], el=e.target;
   if(e.touches.length!==1||!el.closest||el.closest('video,[contenteditable],iframe,dialog,.obpop,.cview,.mic.hold')||fieldOwns(el)||DR&&DR.on)return;
   if(S.sheet){if(el.closest('#sheet')&&$('sheet').scrollTop<=0)SW={sheet:true,x:t.clientX,y:t.clientY,at:e.timeStamp,d:0,on:false,ly:t.clientY,lt:e.timeStamp,v:0,base:0};return}
-  const scr=scrollers(el), dr=drawerOn()&&!(el.closest('#body,#dock')&&sideways(el))&&(typeof workDrawerSwipe!=='function'||workDrawerSwipe(el,t.clientX)), pull=pullPane(el,scr);
+  const scr=scrollers(el), edge=t.clientX<SWIPE_EDGE, dr=drawerOn()&&(edge||!(el.closest('#body,#dock')&&sideways(el)))&&(typeof workDrawerSwipe!=='function'||workDrawerSwipe(el,t.clientX)), pull=pullPane(el,scr);
   if(!dr&&!pull)return;
   SW={dr,pull,x:t.clientX,y:t.clientY,at:e.timeStamp,d:0,on:false,open:S.drawer,w:$('side').offsetWidth||280,lx:t.clientX,lt:e.timeStamp,v:0,id:t.identifier,scr};
 },{passive:true});

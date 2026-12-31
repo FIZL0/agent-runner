@@ -20,6 +20,7 @@
 /* B1043: one column at every width, capped and centred: Running, Needs you, Up next, Done, On hold, Scheduled, Goals,
    Watchers, each full width (the side and rail boxes give their sections to the one column) */
 .col:has(>.workmain){max-width:900px}
+.col{overflow-x:clip}  /* B1329: a child wider than the screen (WebKit sizes some boxes its own way) is cut, never scrolls the main column sideways and eats the edge swipe */
 .workmain{display:flex;flex-direction:column;gap:12px}
 .workmain>.worksecs,.workmain>.workside,.workmain>.workrail{display:contents}
 .workmain .workpart{margin-top:0;min-width:0}
