@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: checked the Needs you DECIDE card (topic first) by screenshot at phone width, light and dark (T306)
 - Changed: release 0.159.2 (V145)
 ## 0.159.2 (2026-12-31)
 
