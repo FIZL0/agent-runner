@@ -148,8 +148,38 @@ function devHTML(){
   if(!d.ok){const l=devListed(), said=d.verdict&&d.verdict.said||l.ok===false&&l.verdict&&l.verdict.said||'Not answering';
     return `<div class="col">${err}${card(`<b>${esc(devName())}</b><div class="v-bad">${esc(said)}</div>${d.out?`<div class="small">${esc(d.out)}</div>`:''}${err?'':retry}`,'','data-k="dev:not"')}</div>`}
   const v=d.verdict||{}, h=d.headroom||{}, ss=d.sessions||[];
-  return `<div class="col">${err}${card(`${devVerdict(v)}${d.here&&H.dev==='local'?'<div class="small">This one</div>':''}`,'','data-k="dev:said"')}${
+  return `<div class="col">${err}${card(`${devVerdict(v)}${d.here&&H.dev==='local'?'<div class="small">This one</div>':''}${devAdviceHTML(d)}`,'','data-k="dev:said"')}${
     devSec('room','Headroom',`${h.said&&h.said!==v.said?`<b>${esc(h.said)}</b>`:''}<div class="small">Smallest of: ${esc(Object.entries(h.limits||{}).map(([k,n])=>`${k} ${n}`).join(' · '))} (at most 6)</div>${devSlots(d)}`)}${
     devMachine(d)}${devFoot(d)}${
     devSec('sess','Sessions',ss.length?devRows(ss.map(s=>[s.project+' '+s.name+(s.what?' · '+s.what:''),s.cpu.toFixed(1)+'% · '+sizeWords(s.rss)])):'<div class="small">No slot or control session running here.</div>')}</div>`;
 }
+/* F885: the slot advice's button (device_page.advice_button, in a device's /vitals/device as `advice`) on the Devices
+   card, the device's page and the health overview. The tap posts its act to that device's /act; when `ask` is set
+   (the person set those slots by hand) the tap first asks, and a second tap says yes. Not now posts /vitals/not-now,
+   which keeps that advice quiet a week; ADV.gone hides it at once */
+const ADV={busy:'',ask:'',gone:{}};
+const advOf=id=>{const d=(H.devices||[]).find(x=>x.id===id)||(DV.d&&H.dev===id?DV.d:null);return d&&d.advice||null};
+function devAdviceHTML(d){
+  const b=d&&d.advice;if(!b||ADV.gone[(d.id||'local')+' '+b.said])return '';
+  const id=esc(d.id||'local'), asking=ADV.ask===d.id, off=ADV.busy?' disabled':'';
+  return `<div class="advice" data-k="advice:${id}"><div class="small">${esc(asking?b.ask:b.said)}</div><div class="btns"><button class="btn acc${ADV.busy===d.id?' busy':''}" data-advuse="${id}"${off}>${asking?'Yes, '+esc(b.label.charAt(0).toLowerCase()+b.label.slice(1)):esc(b.label)}</button>${asking?`<button class="btn" data-advcancel="${id}">Cancel</button>`:`<button class="btn" data-advquiet="${id}">Not now</button>`}</div></div>`;
+}
+const devAdviceCard=d=>{const h=devAdviceHTML(d);return h?card(h,'need',`data-k="adv:${esc(d.id)}"`):''};
+async function advPost(id,path,body){
+  try{return await (await fetch(tq(HB+'dev/'+encodeURIComponent(id)+path),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json()}
+  catch(e){return {ok:false,out:`Could not reach Runner Home: ${plainErr(e)}`}}
+}
+async function advUse(id){
+  const b=advOf(id);if(!b||ADV.busy)return;
+  if(b.ask&&ADV.ask!==id){ADV.ask=id;render(true);return}
+  ADV.ask='';ADV.busy=id;render(true);
+  const j=await advPost(id,'/act',b.act);ADV.busy='';
+  toast(j.out||(j.ok?b.label:'That did not work'),!j.ok);if(j.ok)ADV.gone[id+' '+b.said]=1;render(true);
+}
+async function advQuiet(id){
+  const b=advOf(id);if(!b)return;ADV.gone[id+' '+b.said]=1;render(true);
+  const j=await advPost(id,'/vitals/not-now',{said:b.said});if(!j.ok){delete ADV.gone[id+' '+b.said];toast(j.out||'Not saved',true);render(true)}
+}
+/* before the page's own click handler: the button sits on a card whose tap opens the device */
+if(typeof document!=='undefined')document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest('[data-advuse],[data-advquiet],[data-advcancel]');if(!x)return;e.stopImmediatePropagation();
+  const d=x.dataset;if(d.advuse)advUse(d.advuse);else if(d.advquiet)advQuiet(d.advquiet);else{ADV.ask='';render(true)}});
