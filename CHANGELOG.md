@@ -29,6 +29,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: Lazyrunner shortcuts work with Caps Lock on, and Shift+letter acts as the letter when it has no Shift shortcut (B1340)
 - Fixed: tests/test_red_queue.py runs each scenario in its own interpreter, so one scenario's leftover merge queue thread no longer acts on the next under load (T287)
 - Changed: merge health note for iFizBox repairs from its run log (F901)
+- Fixed: a merge whose gate failed on a broken main goes back in the queue when main's fix landed before its check, not parked (B1335)
 - Changed: release 0.158.0 (V142)
 ## 0.158.0 (2026-12-31)
 

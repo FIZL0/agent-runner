@@ -558,7 +558,7 @@ def test_fixable_fails(tmp: Path):
     saved = (M.repair_merge, M.agent_held, red_queue.check, red_queue.wait_fix, M.fix_ahead)
     M.repair_merge = lambda *a, **k: repairs.append(a[0]) or 'the repair session committed nothing'
     M.agent_held = lambda: ''
-    red_queue.check = lambda tid, branch, d, out: 'B9'
+    red_queue.check = lambda tid, branch, d, out, **_: 'B9'
     red_queue.wait_fix = lambda tid, fix, branch: None
     restore = patched(log=lambda *a, **k: None)
     try:
@@ -615,7 +615,7 @@ def test_killed_gate_reruns(tmp: Path):
     saved = (M.repair_merge, M.agent_held, red_queue.check, merge_retry.wait_memory.__defaults__)
     M.repair_merge = lambda *a, **k: repairs.append(a[0]) or 'the repair session committed nothing'
     M.agent_held = lambda: ''
-    red_queue.check = lambda tid, branch, d, out: None
+    red_queue.check = lambda tid, branch, d, out, **_: None
     merge_retry.wait_memory.__defaults__ = (lambda: True, 1, 0)
     restore = patched(log=lambda *a, **k: None)
     try:
