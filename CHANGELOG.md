@@ -167,6 +167,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: the memory guard no longer ends a merge gate's build for low memory, nor another project's work; one run acts per shortage (B1304a)
 - Fixed: a repair session's FLAKE: answer with a quoted name of over three words is no longer thrown away (B1305)
 - Fixed: a run page server handed over by a test's run ends once its project folder is gone, so gates no longer leave them behind (B1308)
+- Fixed: the run page no longer shows the state from before a press when the snapshot build was slow (B1299a)
 - Fixed: the uncommitted-work question is no longer asked about work that landed (first part) (B1298)
 - Fixed: no 'left work uncommitted' question for a task in the merge queue or landed; saved work beyond it becomes a follow-up (B1298a)
 - Fixed: a stop now no longer hangs on the container shims calling themselves, which failed the gate (B1294)
