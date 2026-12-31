@@ -447,6 +447,9 @@ def merge_gate(tid: str, d: Path, env: dict, batch: dict | None = None) -> tuple
     `adopt_merge`), and one a tree it already passed on skips: a gate can take an hour."""
     if not (cmd := C.run['test']):
         return 0, ''
+    if not C.run.get('merge_test', True):  # F905: rapid mode merges untested
+        log(f'{tid}: merged without tests ([run] merge_test = false, rapid mode\'s default)')
+        return 0, ''
     if err := sync_submodules(d): log(f'{tid}: could not update the submodules before the gate: {err.splitlines()[-1]}')  # B1206: test a submodule bump on the new commit
     if plat.WINDOWS:
         return gate(d, full=True, env=env)
