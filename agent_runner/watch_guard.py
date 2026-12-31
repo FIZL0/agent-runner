@@ -8,7 +8,7 @@ import subprocess as sp
 import time
 from pathlib import Path
 
-from agent_runner import shared_tools
+from agent_runner import shared_tools, state
 from agent_runner.state import C, log, SLOTS_DIR
 from agent_runner.slots import GB
 from agent_runner.watch_mem import runner_procs, mem_hogs, gate_pids, shortage_turn
@@ -28,7 +28,8 @@ def memory_watch() -> None:
             shared_tools.say_memory()  # B184: once, about a task that keeps waiting for memory
         except Exception as e:  # noqa: BLE001 - the next look tries again
             log(f'memory: {e}')
-        if not (C.run['proc_max_gb'] or C.run['min_free_mem_gb']):
+        run = getattr(state.C, 'run', None)  # B1342: read at call time; None in tests that never load a config
+        if not run or not (run.get('proc_max_gb') or run.get('min_free_mem_gb')):
             continue
         try:
             info = {l.split(':')[0]: int(l.split()[1]) * 1024 for l in Path('/proc/meminfo').read_text().splitlines()}
