@@ -10,4 +10,7 @@ Fix: `task_groups` has a `taken` group ("taken by hand"); progress_line passes t
 
 After: tests/test_status.py all pass; test_runner, test_ui_model, test_web_status_view pass.
 
+Reopen (after B1334): the fix (8b677603a) is already on main; it was held only by main's red test_runner.
+Reran tests/test_status.py and tests/test_runner.py on the current main: both pass. No code change.
+
 **Not verified**: none.
