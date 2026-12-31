@@ -274,6 +274,28 @@ def test_pause_line_f716() -> None:
     assert 'runs alone for 5 min' in line, line
 
 
+def test_taken_b1328c() -> None:
+    """B1328c: a task taken by hand with no slot working is named as taken by hand (id, since when), not as running now."""
+    ls = ['# TODO', '', '### Next', '', '- [ ] **B721** held by hand | files: a.py', '- [ ] **F2** two | files: b.py']
+    g = R.task_groups(ls, set(), None, (), {'B721'})
+    eq(g, {'start': 1, 'taken': 1}, 'a taken task is its own group')
+    text = R.groups_text(g)
+    eq('running now' in text, False, 'a taken task is not counted as running now')
+    check('1 taken by hand' in text, 'the line says taken by hand', text)
+    with tempfile.TemporaryDirectory() as t:
+        repo(Path(t))
+        wt = Path(t) / 'take-B721'
+        wt.mkdir()
+        since = dt.datetime(2030, 1, 1, 9, 5).timestamp()
+        import os
+        os.utime(wt, (since, since))
+        with mock.patch('agent_runner.sched.taken', return_value={'B721': wt}):
+            out = R.status_text(True, {'state': 'idle', 'running': {}}, [], {'B721': 'held by hand'},
+                                now=since + 3 * 3600)
+    check('taken by hand: B721' in out and 'since 09:05' in out, 'status names the taken task and since when', out)
+    check('running now' not in out, 'not as running now', out)
+
+
 if __name__ == '__main__':
     raise SystemExit(report([test_placeholder, test_releases, test_count_beside_f195c, test_released, test_plan_index, test_lately,
-                             test_usage_held_f468, test_login_f505, test_groups_f440, test_pause_line_f716]))
+                             test_usage_held_f468, test_login_f505, test_groups_f440, test_pause_line_f716, test_taken_b1328c]))

@@ -87,6 +87,48 @@ def test_phone(tmp: Path) -> None:
         check(tab.eval('!!window.B1212READY'), 'the page draws the Settings page')
         settle(tab)
         check(tab.eval("S.view==='settings'"), 'Settings is the page shown')
+        # B1329: no sideways page scroll on Settings at 390px (it ate the edge swipe on an iPhone)
+        over = tab.eval("""JSON.stringify({doc:document.documentElement.scrollWidth,win:innerWidth,
+          body:(()=>{const b=document.querySelector('#body');return b?[b.scrollWidth,b.clientWidth]:null})(),
+          wide:[...document.querySelectorAll('#body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1||e.getBoundingClientRect().left<-1)
+            .filter(e=>!e.closest('.workjump')).slice(0,5).map(e=>e.tagName+'.'+e.className)})""")
+        o = json.loads(over)
+        check(o['doc'] <= o['win'] and (not o['body'] or o['body'][0] <= o['body'][1] + 1),
+              'Settings at 390px wide does not overflow the page sideways', over)
+        # B1329: an edge swipe that starts on the sideways-scrolling tab row still opens the sidebar
+        row = json.loads(tab.eval("(()=>{const r=document.querySelector('#body .workjump');if(!r)return 'null';const b=r.getBoundingClientRect();return JSON.stringify([b.top+b.height/2])})()"))
+        if row:
+            tab.eval("document.querySelector('#body .workjump').scrollLeft=40;1")
+            swipe(tab, 12, int(row[0]), 220)
+            check(tab.eval('!!S.drawer'), 'an edge swipe on the Settings tab row opens the sidebar', tab.eval(f'({WHY})(12,{int(row[0])})'))
+            tab.eval('S.drawer=false;render(true);1')
+            settle(tab)
+        # B1329: on an iPhone something in Settings came out wider than the screen (WebKit sizes boxes its own way), the
+        # main column scrolled sideways (content cut off on the left) and then every touch in it counted as a sideways
+        # scroller's, so no swipe opened the sidebar. Make one row too wide, as Safari did, and look at both.
+        tab.eval("""(()=>{const d=document.createElement('div');d.id='b1329wide';d.style.cssText='width:700px;min-width:700px;flex:none;height:20px';
+          document.querySelector('#body .setq').after(d);const b=document.querySelector('#body');b.scrollLeft=120;return 1})()""")
+        check(tab.eval("document.querySelector('#body').scrollLeft===0&&document.scrollingElement.scrollLeft===0"),
+              'a too-wide row in Settings does not scroll the main column sideways', tab.eval("document.querySelector('#body').scrollLeft"))
+        for y in (300, 600):
+            swipe(tab, 12, y, 220)
+            check(tab.eval('!!S.drawer'), f'with a too-wide row, an edge swipe at y={y} on Settings opens the sidebar', tab.eval(f'({WHY})(12,{y})'))
+            tab.eval('S.drawer=false;render(true);1')
+            settle(tab)
+        tab.eval("document.getElementById('b1329wide').remove();1")
+        # B1329: the edge swipe opens the sidebar from every view, even with a too-wide row in it
+        for v in ('needs', 'plan', 'talk', 'goals', 'home', 'history'):
+            tab.eval(f"goView('{v}');1")
+            settle(tab)
+            tab.eval("""(()=>{const c=document.querySelector('#body .col')||document.querySelector('#body');if(!c)return 0;const d=document.createElement('div');
+              d.style.cssText='width:700px;min-width:700px;flex:none;height:20px';c.prepend(d);const b=document.querySelector('#body');if(b)b.scrollLeft=120;return 1})()""")
+            check(tab.eval("!document.querySelector('#body')||document.querySelector('#body').scrollLeft===0"), f'the {v} view does not scroll sideways')
+            swipe(tab, 12, 400, 220)
+            check(tab.eval('!!S.drawer'), f'an edge swipe on the {v} view opens the sidebar', tab.eval('({WHY})(12,400)'.replace('{WHY}', WHY)))
+            tab.eval('S.drawer=false;render(true);1')
+            settle(tab)
+        tab.eval("goView('settings');1")
+        settle(tab)
         for y in (300, 500, 700):
             why = tab.eval(f'({WHY})(20,{y})')
             swipe(tab, 15, y, 220)

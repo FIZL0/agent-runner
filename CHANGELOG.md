@@ -5,12 +5,15 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Fixed: chat questions under Needs you show the paragraph before the question, and plan ask refuses a question that names nothing (it/this/both) (B1336)
+- Added: a test plays a low-memory spell through two runs' memory guards (gate spared, one guard acts) (T280)
 - Changed: the memory guard moved out of watch.py into its own module and test (C119)
 - Changed: loop tests split by area (C120)
 - Changed: loop.py's slot start and reap moved to loop_fill.py and loop_reap.py (C116)
 - Fixed: one failed task in the merge queue no longer re-gates the whole stack: the stack is capped at the gate count and unrelated passes are kept (B1330)
 - Fixed: the pre-merge check at done now runs the merge gate's suites (those importing the changed files) even when main has not moved (B1331)
 - Fixed: a run no longer re-reads whole slot logs on every snapshot, which burned a full core (B1319)
+- Fixed: status names a task taken by hand (id, since when) instead of counting it as running now (B1328c)
+- Fixed: on a phone, a swipe right from the left edge opens the side panel on every view, and Settings no longer scrolls sideways (B1329)
 - Fixed: control chats that end on an unstored question now get a decision card; plan ask --host (F880 close) (F880)
 - Changed: release 0.154.4 (V135)
 ## 0.154.4 (2026-12-30)
@@ -83,6 +86,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: a due restart held by a merge that never ends now really restarts instead of looping (B1302)
 - Fixed: Needs you questions filed without options get Yes/No buttons; repeated options fold (at most 4) (B1297b)
 - Fixed: while a run is paused, slots and merge gates say paused and their minutes stop at the pause (B1292)
+- Added: agent-runner stop --all stops every run up on this machine (with --force/--undo) (F862)
 - Fixed: a stop asked of a paused run ends it now; it stayed on Stopping for ever, with tasks and gates shown running (B1290)
 - Fixed: (spare) research no longer files a second question about an item already under Needs you; it notes the item's task instead (B1277b)
 - Fixed: Full task on a ready item's Needs you card shows the task's text, not an error (B1280)
