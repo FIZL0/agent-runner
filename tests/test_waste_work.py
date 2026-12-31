@@ -87,6 +87,7 @@ def t_suite_repairs_and_restarts():
     for i in range(3):
         lines.append((f'2026-12-30T17:0{i}:00', 'B1286: the repair session committed nothing and gave no FLAKE:/MAIN: '
                       'line; the gate runs once more'))
+        lines.append((f'2026-12-30T17:1{i}:00', 'B1286: the merge fails the gate — handing it to a repair session'))
     for i in range(3):
         lines.append((f'2026-12-30T18:0{i}:00', f'slot 2: F888 (Follow-ups; agent_runner/merge_run.py)'))
     lines.append(('2026-12-30T18:30:00', 'F888: no commits — nothing to merge'))

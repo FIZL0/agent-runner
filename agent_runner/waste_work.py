@@ -4,7 +4,8 @@ Reads a run's run.log (with merge_health's parser) over the last day and works o
 - gates per landing and gate minutes per landing (a gate is a `the gate tests what changed`/`merged ahead` start,
   or a gate result line with no start seen);
 - gates that failed on an entry ahead (`its gate failed on X, not yet passed`), split into those that failed at once
-  (within FAST s of the line before: the stack was being built, no test ran, R220's note) and those that ran tests;
+  (within FAST s of the failed-ahead line before it: the stack was being built, no test ran, R220's note; the first
+  line of a storm counts as one that ran tests) and those that ran tests;
 - gates restarted before they ended (a second start for the same entry with no result between);
 - the same suite failing in three or more gates; tasks repaired or started three or more times;
 - (from the sessions' transcripts) tokens of sessions whose task ended with no commit, and sessions whose context
@@ -33,10 +34,10 @@ OWN_FAIL = re.compile(r': (its gate failed; out of the queue|the merge fails the
 KILLED = re.compile(r': the gate had a process killed')
 RAPID = re.compile(r': \[run\] merge_test is off \(rapid mode\)')
 SUITE = re.compile(r'(tests/test_\w+\.py)(?::? FAIL| failed in the gate)')
-REPAIR = re.compile(r'handing it to a repair session|the gate runs once more|out of the queue for a repair')
+REPAIR = re.compile(r'handing it to a repair session')
 EMPTY_REPAIR = re.compile(r'the repair session committed nothing')
 STARTS = re.compile(rf'^slot \d+: ({TID}) \(')
-NO_COMMIT = re.compile(rf'^({TID}): no commits()')
+NO_COMMIT = re.compile(rf'^({TID}): no commits')
 BIG_CONTEXT = 150_000  # tokens resent per turn: a session past this most of its turns is a chat grown too big
 EXITED = re.compile(rf'^slot \d+: ({TID}) exited \(.*context \d+k first, (\d+)k peak\)')
 BIG_PEAK_K = 100  # a session's context peak (run.log's exit line) past this many k tokens is resent at a large size
@@ -68,7 +69,7 @@ def stats(events: list[tuple[float, str]], now: float | None = None, window: flo
             starts[m[1]] += 1
             continue
         if m := NO_COMMIT.match(msg):
-            no_commit.add(m[1] or m[2])
+            no_commit.add(m[1])
         if RAPID.search(msg):
             s['rapid'] += 1
         if EMPTY_REPAIR.search(msg):

@@ -12,7 +12,11 @@
 - same suite failing in 3+ gates: tests/test_red_queue.py (7). Tasks repaired/started 3+ times: F888 (4).
 - tasks ending with no commits: 8; transcripts of no-commit tasks: 16 sessions, 5.6M tokens (transcripts read by real
   time, last day from now, not exactly the window). No session past 100k context peak (median 22k, 90% 52k, max 108k).
-- The brief's 625 gates was counted differently; mine counts fast failed-ahead results as gates too.
+- The brief's ~625 gates for 12:00-11:00: run.log has 596 gate start lines (`tests what changed`, `merged ahead`) in
+  that window, which matches. My 1448 also counts each failed-ahead result with no start line (most of the 637 fast
+  ones) as a gate, so the per-landing number is high; F926's gate record will give the true count.
+- Review fixes: a rerun line no longer counts as a repair; dead regex group removed; the fast/slow split's docstring
+  says it compares with the failed-ahead line before.
 
 ## What was built
 
