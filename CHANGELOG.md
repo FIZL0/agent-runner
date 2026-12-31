@@ -31,6 +31,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: Needs you cards and their popup put Later, Runner decides and Close on the kind line, so the question gets the whole width (F870b1)
 - Added: the slot advice's button (and Not now) on the Devices card, a device's page and the Overview (F885)
 - Changed: merge health reads each ssh host's memory records, so a remote machine short of memory is advised fewer slots, not more gates (F884)
+- Fixed: confirmed the Up next page tests pass after B1325 (T292)
 - Changed: T291 recorded that F886's settings-fix instructions reach agents only after the runner restarts (T291)
 - Changed: release 0.155.0 (V138)
 ## 0.155.0 (2026-12-30)
