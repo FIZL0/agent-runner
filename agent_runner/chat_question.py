@@ -292,10 +292,10 @@ def file_asks(rows, bare: bool = False) -> list[dict]:
         if got := asks_of(*said, bare):  # B1157a: Needs you (bare) keeps one with no options too
             return got
         from agent_runner.control_ask import missed_ask
-        return missed_ask(*said, bare)  # F880: no stored question, no bracket or no DECIDE line: a card all the same
+        return with_context(missed_ask(*said, bare) or [], said[0])  # F880: no stored question, no bracket or no DECIDE line: a card all the same
     if not found or asking and control_state(rows)['last'] == 'tool':
         return []
-    return [a for data, uuid in found.values() if (a := _file_question(data, uuid, bare))]
+    return with_context([a for data, uuid in found.values() if (a := _file_question(data, uuid, bare))], said[0])
 
 
 def _plan_ask_results(d: dict, runs: dict[str, str]) -> list[tuple[dict, str]]:
@@ -362,7 +362,8 @@ def chat_needs(sessions: list[dict]) -> list[dict]:
         if settled_elsewhere(q['question']):  # BUG9: about another project's item, settled there
             continue
         out.append({'chat': r['name'], 'id': q['id'], 'title': r.get('title') or r['name'], 'question': q['question'],
-                    'options': q['options'], 'at': int(r.get('at') or 0)})
+                    'options': q['options'], 'at': int(r.get('at') or 0),
+                    **{k: q[k] for k in ('context', 'vague') if q.get(k)}})  # B1336
     return out
 
 
@@ -435,7 +436,7 @@ def asks_of(text: str, uuid: str = '', bare: bool = False) -> list[dict]:
         a = ask_of(f'DECIDE: {q}', uuid if not (uuid and i) else f'{uuid}#{i + 1}', bare)
         if a:
             out.append(a)
-    return out
+    return with_context(out, text)
 
 
 # F192b1c: how a message that answers one of several questions begins (the page words it alike)
@@ -546,3 +547,52 @@ def passed_by(rows, bare: bool = True) -> list[dict]:
         seg.append(d)
     now = ask(rows, bare)
     return [a for a in out if not (now and now['id'] == a['id'])]
+
+
+# B1336: a chat's question that leans on the chat ('Are you happy with both?') can't be read under Needs you alone
+_LEAN = re.compile(r'\b(?:it|this|that|these|those|both|them|either|one|ones)\b', re.I)
+_PLAIN = set('''a an the and or of to for in on at by with as is are was be do does did should shall would will can could
+may might must i you we me my your our us he she they his her their its it this that these those both them either one ones
+want like happy ok okay good fine go keep make use now then so if not no yes still also just more less which what how
+why when where who there here any all some'''.split())
+
+
+def vague(question: str) -> str:
+    """B1336: why `question` (a DECIDE's headline) can't be understood without its chat, or '' when it can: it leans
+    on it/this/both/that and names no project or thing (no name, and under three words of its own)."""
+    q = re.split(r'\s\[|https?://', question or '', maxsplit=1)[0].strip()
+    if not _LEAN.search(q):
+        return ''
+    words = re.findall(r"[\w'-]+", q)
+    named = [w for w in words[1:] if w[:1].isupper() and w.lower() not in _PLAIN or re.search(r'[\d-]', w)]
+    own = [w for w in words if w.lower() not in _PLAIN and len(w) > 2]
+    if named or len(own) >= 3:
+        return ''
+    return (f'the question {q!r} leans on the chat (it, this, both, that) and names no project or thing: '
+            'name the project and what is decided, so it reads alone under Needs you')
+
+
+def lead_paragraph(text: str, most: int = 600) -> str:
+    """B1336: the paragraph of reply `text` just before its first DECIDE line (its lines joined), '' for none; cut
+    to `most` characters."""
+    from agent_runner.plan_question import DECIDE_LINE
+    lines = (text or '').splitlines()
+    i = next((j for j, x in enumerate(lines) if DECIDE_LINE.match(x)), None)
+    if i is None:
+        return ''
+    paras = [p for p in re.split(r'\n\s*\n', '\n'.join(lines[:i])) if p.strip()]
+    if not paras:
+        return ''
+    p = ' '.join(paras[-1].split())
+    return p if len(p) <= most else p[:most - 1].rstrip() + '…'
+
+
+def with_context(asks: list[dict], text: str) -> list[dict]:
+    """B1336: `asks` with 'context' (`lead_paragraph` of the reply `text`) and 'vague' (`vague`'s reason) where they apply."""
+    ctx = lead_paragraph(text)
+    for a in asks:
+        if ctx and not a.get('context'):
+            a['context'] = ctx
+        if why := vague(a.get('question', '')):
+            a['vague'] = why
+    return asks

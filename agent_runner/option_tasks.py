@@ -594,9 +594,11 @@ def ask_command(argv: list[str]) -> int:
     except SystemExit as e:
         print(f'plan ask: {e}\n{ASK_USAGE}', file=sys.stderr)
         return 2
-    from agent_runner import ask_rules  # F840a
+    from agent_runner import ask_rules, chat_question  # F840a; B1336
     if why := ask_rules.refusal('plan ask', ask_rules.headline_problems(ask_rules.headline(question)) +
-                                ask_rules.option_problems(list(options)), 'Nothing stored'):
+                                ask_rules.option_problems(list(options)) +
+                                [w for w in [chat_question.vague(ask_rules.headline(question))] if w],  # B1336
+                                'Nothing stored'):
         print(why, file=sys.stderr)
         return 3
     old = os.environ.get('AGENT_RUNNER_REPO')
