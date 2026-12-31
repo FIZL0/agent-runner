@@ -58,6 +58,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Added: the launcher says in one dim line when the other-devices link's host name does not resolve on this machine (F865c)
 - Fixed: confirmed tests/test_runner.py passes on main again (T303)
+- Fixed: tests/test_merge_queue_run.py no longer parks M2 when a part landing edits the plan as its fix is filed (T302)
 - Changed: release 0.156.1 (V140)
 ## 0.156.1 (2026-12-31)
 
