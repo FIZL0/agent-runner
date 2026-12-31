@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: research on running every provider through ACP on its plan login (docs/research/R-acp-adapter.md) (R214)
 - Changed: split the page's 070-plan.js into controls, Needs you and task cards files (C121)
 - Fixed: tests/test_loop_upgrade.py no longer fails under load: its merge queue waits until both tasks are queued (T289)
 - Added: research on OpenCode, T3 Code and Paseo as provider backends (docs/research/R-opencode-backend.md) (R212)
