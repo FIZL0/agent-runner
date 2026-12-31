@@ -191,6 +191,17 @@ def t_repair_says_mains_own_holds():
         return None
 
     held = []
+    # T302: M1 and M3 land as part (their branches leave their plan lines open), and part_landed then edits and
+    # commits TODO.md in the main checkout outside LANDING; filing M2's fix at that moment saw TODO.md mid-edit,
+    # filed nothing and parked M2 (3 gate flakes). Here the part bookkeeping takes LANDING, as the fix filing
+    # does, so the two take turns instead of racing; the product race itself is a follow-up of its own.
+    from agent_runner import part_landed, state as S
+    real_part = part_landed.after_part
+
+    def after_part_landing(tid, branch):
+        with S.LANDING:
+            return real_part(tid, branch)
+    part_landed.after_part = after_part_landing
     real, M.repair_merge = M.repair_merge, fake_repair
     real_held, M.agent_held = M.agent_held, lambda: ''
     real_wait, red_queue.wait_fix = red_queue.wait_fix, lambda tid, fix, branch, poll=None: held.append((tid, fix))
@@ -198,6 +209,7 @@ def t_repair_says_mains_own_holds():
         d = run_project(repair=True, name='mainsown', ids=('M1', 'M2', 'M3'))
     finally:
         M.repair_merge, M.agent_held, red_queue.wait_fix = real, real_held, real_wait
+        part_landed.after_part = real_part
     said = (d / '.runner/run.log').read_text(encoding='utf-8')
     check([t for t, _ in held] == ['M2'], 'M2 was held for a fix', (held, said[-1500:]))
     branches = git(d, 'branch', '--list').split()
