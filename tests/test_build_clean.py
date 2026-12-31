@@ -336,6 +336,26 @@ def test_running():
     eq(got, ['.spare-3', 'gates/gate2', 'repair', 's1'], 'the trees walked')
 
 
+def test_bins():
+    print('B1364: the binaries Cargo puts straight in a profile (call, first-draw, materials) are its own output')
+    root, d = fixture()
+    repair = d.parent / 'repair'
+    git(root, 'worktree', 'add', '-q', '--detach', str(repair), 'main')
+    t = repair / 'target'
+    write(t / 'CACHEDIR.TAG', CARGO)
+    dbg = profile(t / 'debug')
+    for name in ('call', 'first-draw', 'materials', 'see-through', 'openmx'):
+        write(dbg / name, '\x7fELF' + 'z' * 100)
+        write(dbg / f'{name}.d', f'{dbg}/{name}: src/main.rs\n')
+    for rel in ('build/x/out/a', 'examples/e', 'incremental/s/a', '.cargo-lock', 'libgame.rlib'):
+        write(dbg / rel)
+    age(repair)
+    check(not C.holds_own(dbg), 'no folder of a person in it')
+    got = C.clean_builds([project(root, repair)], lambda p: True, lambda: ELSEWHERE, time.time(), V.du)
+    eq([(x[0].name, x[1]) for x in got], [('repair', 1)], 'the repair tree\'s profile is cleaned')
+    check(not dbg.exists(), 'target/debug gone')
+
+
 if __name__ == '__main__':
     raise SystemExit(report([test_removed, test_when, test_kept, test_fetched, test_walk, test_sweep, test_trim,
-                             test_running]))
+                             test_running, test_bins]))
