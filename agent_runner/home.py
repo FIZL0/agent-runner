@@ -430,6 +430,30 @@ def ask_options(root: Path, ids: list[str]) -> dict[str, list[dict]]:
     return out
 
 
+ASK_KIND = re.compile(r'^.*\b(DECIDE|CONFIRM|BLOCKED): (.*)$', re.S)
+
+
+def ask_items(root: Path, ids: list[str]) -> dict[str, dict]:
+    """F870c: what the Overview's Needs you card draws of each waiting task in `ids`: {id: {'label' (DECIDE, CONFIRM,
+    BLOCKED or ''), 'said' (the whole question, without its answers' bracket, link and asked-time)}}."""
+    from agent_runner import need_detail as N
+    from agent_runner import plan as P
+    want, out = set(ids), {}
+    try:
+        from agent_runner.config import Config
+        ls = P.lines(Config(root).todo)
+    except (OSError, SystemExit, ValueError, KeyError, TypeError):
+        return {}
+    for _, box, tid, rest, _ in P.iter_tasks(ls):
+        if tid not in want or box == 'x' or not (m := ASK_KIND.search(rest)):
+            continue
+        said = re.sub(r'\s*\(asked [^()]*\)\s*$', '', m[2])
+        said = re.sub(r'(?:\s+https?://\S+)+\s*$', '', said).strip()
+        b = N.BRACKET.fullmatch(said)
+        out[tid] = {'label': m[1], 'said': b[1] if b else said}
+    return out
+
+
 def stuck_said(root: Path, run: dict, queued: int) -> str:
     """F698: why the run of the project at `root` is stuck, '' when it is not: it went down with tasks on it (off, its
     last STATE still naming running tasks), its shared branch fails the gate (an open task `red_main` filed), or it
@@ -484,6 +508,7 @@ def project_row(key: str, root: Path, info=None, facts=None, needs=needs_said, p
     queue = [q for q in said.get('queue') or [] if q['id'] not in running]
     ids = [m[1] for a in asks[:ASKS] if (m := ASK_ID.match(a))]
     return {'options': opts(root, ids) if ids else {},  # F698: the DECIDEs' option buttons, by id
+            'items': ask_items(root, ids) if ids else {},  # F870c: the Needs you card's question, by id
             'stuck': stuck(root, run, len(queue)),  # F698: why its run is stuck, or ''
             'key': key, 'name': root.name, 'root': str(root),
             'state': 'off' if not up else 'running' if running or run.get('merging') else 'idle',  # B1317: merging is busy
