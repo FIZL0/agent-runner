@@ -154,6 +154,10 @@ def _fill(tid: str) -> bool:
 def fill() -> list[str]:
     """Once a process: give each control session's question that waits with no text its own, from the session's
     transcript, when that is still there. An item answered since, or that asks something else by now, is left alone."""
+    try:
+        file_strays()  # B1338: called on every look (close_controls), throttled by itself
+    except (Exception, SystemExit) as e:  # noqa: BLE001 - never stops the run
+        S.log(f'stored questions could not be filed under Needs you: {e}')
     if str(S.C.todo) in FILLED:
         return []
     try:
@@ -265,3 +269,87 @@ def remote_ask(argv: list[str], run=None) -> int:
     if r.returncode == 0:
         print(f'(stored on {host}, in {folder})')
     return r.returncode
+
+
+# --- B1338: a question stored with `plan ask` that no chat of this project files still gets its Needs you item ---------
+
+STRAY_GRACE = 600  # s: a question this project's own chat stored is filed by that chat's turn end well before this
+STRAY_MAX_AGE = 7 * 86400  # s: an older stored question is left alone (not a flood of old ones on the first look)
+STRAY_EVERY = 60  # s between looks
+
+
+def _open_questions() -> set[str]:
+    """The loose wording of each DECIDE waiting in this project's plan, shelved ones too."""
+    from agent_runner import option_tasks as O
+    return {O._loose(a[3]) for a in P.asks(S.C.todo, all=True) if a[0] == 'DECIDE'}
+
+
+def strays(now: float | None = None) -> list[tuple[Path, str]]:
+    """(its file, its DECIDE words with options) of each question stored here with no item yet, none waiting that
+    asks it, not answered or queued, older than STRAY_GRACE: one asked from another project's chat
+    (`plan ask --project`), whose own turn end files nothing here."""
+    import json
+    import time
+    from agent_runner import option_tasks as O
+    now = time.time() if now is None else now
+    d = O._dir()
+    if not d.is_dir():
+        return []
+    have, answered, out = _open_questions(), O._answered(), []
+    for p in sorted(d.glob('*.json')):
+        try:
+            data, age = json.loads(p.read_text(encoding='utf-8')), now - p.stat().st_mtime
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict) or data.get('item') or data.get('queued') or O._claimed(p):
+            continue
+        q, opts = str(data.get('question') or '').strip(), list(data.get('options') or {})
+        if not q or not opts or not STRAY_GRACE <= age <= STRAY_MAX_AGE:
+            continue
+        if O._key(q) in answered or O._loose(q) in have:
+            continue
+        if not re.search(r'\[[^\]]*\]\s*$', q):
+            q = f'{q} [{" / ".join(opts)}]'
+        out.append((p, q))
+    return out
+
+
+STRAY_AT = [0.0]
+
+
+def file_strays(now: float | None = None, force: bool = False) -> list[str]:
+    """B1338: file each `strays` question under Needs you as a DECIDE item, committed as `control.file_control_ask`
+    commits its own, and stamp the item id in its file so a tap on its option queues the stored tasks. The ids."""
+    import json
+    import time
+    t = time.time() if now is None else now
+    if not force and t - STRAY_AT[0] < STRAY_EVERY:
+        return []
+    STRAY_AT[0] = t
+    found = strays(now)
+    if not found or not S.MERGE.acquire(blocking=False):
+        return []
+    try:
+        rel = S.plan_rel('TODO.md')
+        if not S.C.plan_external and S.git('status', '--porcelain', '--', rel).stdout.strip():
+            return []  # somebody mid-edit: the next look files it
+        new = []
+        for p, q in found:
+            tid = P.add('F', f'A chat asked the person: "{q}" (stored with `plan ask` from another project\'s chat). '
+                        'Its answer queues the tasks stored for that option.', todo=S.ROOT / rel, pri='normal')
+            P.block(tid, f'DECIDE: {q}', todo=S.ROOT / rel, after=[])
+            new.append((tid, p))
+        ids = [t for t, _ in new]
+        if not S.commit_plan(f'Plan: {", ".join(ids)}, a stored question asked the person', rel):
+            if not S.C.plan_external:
+                S.git('checkout', '-q', '--', rel)
+            return []
+        for tid, p in new:
+            try:
+                p.write_text(json.dumps({**json.loads(p.read_text(encoding='utf-8')), 'item': tid}, indent=1))
+            except (OSError, ValueError):
+                pass
+        S.log(f'{", ".join(ids)}: a question stored with plan ask and filed by no chat here, now under Needs you')
+        return ids
+    finally:
+        S.MERGE.release()
