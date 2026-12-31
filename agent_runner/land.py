@@ -19,7 +19,7 @@ from agent_runner.gitops import drop_if_merged, push
 from agent_runner.state import (alarm, C, commit_plan, edited, git, init, log, newest, note, plan_rel, plan_text,
     ROOT, SLOTS_DIR)
 from agent_runner.state import git as state_git
-from agent_runner.state import EV_LANDED, EV_PART, EV_RELEASED
+from agent_runner.state import EV_LANDED, EV_PART, EV_RELEASED, LANDING
 from agent_runner.watch import HOGS
 from agent_runner.join import (EDITED, ELSEWHERE, joined, LAND_WAIT, LAND_WAIT_WIP, LANDED, renumber_doubles,
     task_env, WAITING)
@@ -311,7 +311,14 @@ def record_landed(tid: str, branch: str, base: str, merged: str, M) -> None:
     reopen_landed(branch, tid)  # before the push, so the reopen goes out with the merge
     if state == 'part':  # B969: file what its leftover holds, or ask a person, never idle on it
         from agent_runner.part_landed import after_part
-        after_part(tid, branch)
+        # B1347: it edits and commits TODO.md in the main checkout: hold LANDING, as red_queue.file_fix does, so a
+        # fix filing never sees TODO.md mid-edit; bounded, as a stop may leave LANDING held (hooks.py)
+        held = LANDING.acquire(timeout=600)
+        try:
+            after_part(tid, branch)
+        finally:
+            if held:
+                LANDING.release()
     elif state == 'ticked':  # B1139: its saved leftover work is spent now
         from agent_runner.done import drop_leftovers
         for l in drop_leftovers(tid, ROOT):
