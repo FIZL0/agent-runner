@@ -145,7 +145,10 @@ DRIVER = r"""<script>
     await type('wombat'); out.none = side.textContent.includes('No chat matches.'); out.noneText = side.textContent.slice(0, 400) + JSON.stringify([S.f.chatq, chatFindState(), S.drawer]);
     await type('zebra'); document.startViewTransition = undefined;  // headless runs no view transition's callback
     const hit = one('.chathit[data-thread="c9"]'); out.hit = !!hit; hit.click(); out.t0 = S.thread; await wait(1000);
-    out.thread = S.thread;
+    out.thread = S.thread; out.goto = HX.goto ? [HX.goto.n, HX.goto.id] : null; out.hitid = hit.dataset.hitid;
+    out.liveid = (one('.chathit[data-thread="c2"]') || {dataset: {}}).dataset.hitid || '';
+    const pg = [[{kind: 'you', id: 'u:0', text: 'hello'}, {kind: 'say', id: 'u:1', text: 'one\ntwo'}], [{kind: 'you', id: 'u:2', text: 'zebra'}]];
+    out.seek = [pastSeekAt(pg, 'u:0', 80, new Set()), pastSeekAt(pg, 'u:2', 80, new Set()) > pastSeekAt(pg, 'u:1', 80, new Set()), pastSeekAt(pg, 'nope', 80, new Set())];
     one('[data-chatqclear]') && one('[data-chatqclear]').click(); await wait();
     out.cleared = !one('.chathit') && !!one('[data-thread="c2"]');
   } catch (e) { out.error = String(e.stack || e) }
@@ -183,6 +186,9 @@ def test_page(tmp: Path) -> None:
     check(any('chat-search?q=zebra' in a for a in o['asked']), 'the server is asked', o['asked'])
     check(o['none'], 'no hit says so', o.get('noneText'))
     eq([o['thread'], o.get('hit'), o.get('t0')], ['c9', True, 'c9'], 'a tap opens the chat')
+    eq([o['hitid'], o['liveid']], ['a1:0', ''], 'a hit on a message names its entry; a title hit none')
+    check(o['goto'] in (['c9', 'a1:0'], None), 'the tap leaves where to scroll to', o['goto'])
+    eq([o['seek'][0], o['seek'][1], o['seek'][2]], [0, True, -1], 'the line a message starts at, in the history')
     check(o['cleared'], 'Clear brings the chats back')
 
 

@@ -39,7 +39,7 @@ async function pastLoad(){
   if(!j){HX.n='';pastClass();return}  // the run cannot be asked now: a later draw asks again
   HX.none=!j.ok;
   if(j.ok){HX.pages=[j.entries];HX.before=j.before;HX.since=j.since;pastRows();if(HX.st&&pastPicked())pastSlide();else if(HX.st==='armed')pastReady();else pastWarm()}
-  pastClass();
+  pastClass();if(HX.goto&&j.ok)pastSeek();
 }
 function pastRows(){HX.cols=(feedTerm()||{}).cols||HX.cols||80;HX.hist=HX.pages.flatMap(p=>pastLines(p,HX.cols,HX.open))}
 /* what was written since; once the screen has changed, and at rest */
@@ -241,7 +241,7 @@ function pastScrolled(){
 function pastSee(){
   if(HX.n!==FD.n||HX.none){pastLoad();if(HX.n!==FD.n||HX.none){questionOn.scroll();return}}  // a new chat's transcript comes a little later
   questionOn.scroll();
-  if(!HX.st){pastClass();if(!$('feedpast').hidden){pastWarm();pastNewSoon()}pastPillGo();return}
+  if(!HX.st){pastClass();if(HX.goto)pastSeek();if(!$('feedpast').hidden){pastWarm();pastNewSoon()}pastPillGo();return}
   if(pastLook())pastInked();
   if(HX.st==='armed'&&!HX.touch&&!pastMay()){pastDown();return}  // a menu shows over words picked at its end
   if(FD.whole||!FD.foot){if(pastUp()&&!HX.news){HX.news=true;pastJumpDraw()}return}
@@ -391,3 +391,27 @@ document.addEventListener('click',e=>{
   if(e.target.closest('[data-landedx]')){d&&d.remove();return}
   if(x=e.target.closest('[data-landedgo]')){const a=x.dataset.landedgo,id=x.dataset.id;e.stopImmediatePropagation();d&&d.remove();histAct(a,id)}
 },true);
+/* F878: a Chats search hit (HX.goto: {n, id}) opens the history at its message: older pages until the entry is there,
+   then drawn over the session, scrolled up so the message stands near the top */
+const pastSeekAt=(pages,id,cols,open)=>{const all=pages.flat(), k=all.findIndex(e=>e.id===id);return k<0?-1:pastLines(all.slice(0,k),cols,open).length};
+async function pastSeek(){
+  const g=HX.goto;if(!g||HX.seeking||HX.busy||HX.none||HX.st)return;
+  if(g.n!==HX.n){if(FD.n!==g.n&&S.thread!==g.n)HX.goto=null;return}  // another chat was opened since
+  if(!HX.pages.length)return;
+  const has=()=>HX.pages.some(p=>p.some(e=>e.id===g.id));
+  HX.seeking=true;
+  try{for(let i=0;i<60&&!has()&&HX.before;i++){
+    HX.busy=true;const j=await pastGet(`?before=${encodeURIComponent(HX.before)}&n=200`);if(j===undefined)return;
+    HX.busy=false;if(!j||!j.ok||j.reset){HX.before='';break}
+    HX.before=j.before;HX.pages=[j.entries,...HX.pages];
+  }}finally{HX.seeking=false}
+  if(HX.goto!==g)return;
+  if(!has()){HX.goto=null;return}  // not in this transcript any more: its newest lines, as any chat opens
+  pastRows();
+  if(!pastArm(false))return;  // the session cannot be stood in for now: a later draw tries again
+  HX.goto=null;
+  const el=$('feedpast'), at=pastSeekAt(HX.pages,g.id,HX.cols,HX.open);
+  el.scrollTop=Math.max(0,Math.min(pastEnd(),HX.pad+at*HX.cell-HX.cell));HX.y=el.scrollTop;
+  if(el.scrollTop<pastEnd()-1)HX.st='up';
+  pastDraw();pastClass();
+}
