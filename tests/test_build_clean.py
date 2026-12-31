@@ -276,8 +276,10 @@ def test_sweep():
             write(p / '.fingerprint' / f'foo-{lib}' / 'f')]
     s_old, s_new = p / 'incremental' / f'mytest-{new}' / 's-old', p / 'incremental' / f'mytest-{new}' / 's-new'
     write(s_old / 'q')
-    os.utime(s_old / 'q', (time.time() - DAY,) * 2)
     write(s_new / 'q')
+    # T299: age the old session's folder too, after s_new is written: with only its file aged, both folders'
+    # own mtimes are "now" and tie under the disk's coarse clock, so which session is newest was a coin toss
+    age(s_old, 1)
     eq(C.sweep_stale(d, cwds=lambda: [str(d)]), None, 'a worktree a process works in is skipped')
     count, freed = C.sweep_stale(d, cwds=lambda: ELSEWHERE)
     check(not any(f.exists() for f in olds), 'the older hash goes with its fingerprint and build folder')
