@@ -119,6 +119,10 @@ def throwaway_profile(cmd: str, roots: list[str]) -> str:
     if not m:
         return ''
     d = os.path.normpath(m.group(1))
+    if ' ' in d and not os.path.isdir(d):
+        # Chromium rewrites its command line as one string, spaces for NULs: the longest existing folder
+        parts = d.split(' ')
+        d = next((c for c in (' '.join(parts[:i]) for i in range(len(parts), 0, -1)) if os.path.isdir(c)), parts[0])
     return d if any(d.startswith(r + '/') for r in roots) else ''
 
 
