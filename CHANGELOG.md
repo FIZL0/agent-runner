@@ -95,6 +95,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: T271 the queued-band phone check is left for the phone (T271)
 - Changed: checked live that the Needs-you review adds answer options to choices (B1297c) (T272)
 - Added: Chats has a Find a chat field that searches every chat of the project, closed ones too (title and what was said) (F873)
+- Fixed: a gate killed by the kernel for low memory (bash's 'Killed' line) runs again instead of getting a repair session (T273)
 - Changed: confirmed the Dec 14 kept Lab sidebar change is already in the app (F877 follow-up) (T268)
 - Fixed: a device's web page stops again when a slot or gate adopts its processes (B1314), which failed the gate on main (B1316)
 - Fixed: verified live that merge health keeps a host's logs when one project lacks run.log (T270)
