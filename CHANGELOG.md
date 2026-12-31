@@ -95,6 +95,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: Needs you questions filed without options get Yes/No buttons; repeated options fold (at most 4) (B1297b)
 - Fixed: while a run is paused, slots and merge gates say paused and their minutes stop at the pause (B1292)
 - Added: agent-runner stop --all stops every run up on this machine (with --force/--undo) (F862)
+- Changed: the launcher shows the localhost link first and the other-devices link under it; l copies the localhost link (F865a)
 - Fixed: a stop asked of a paused run ends it now; it stayed on Stopping for ever, with tasks and gates shown running (B1290)
 - Fixed: (spare) research no longer files a second question about an item already under Needs you; it notes the item's task instead (B1277b)
 - Fixed: Full task on a ready item's Needs you card shows the task's text, not an error (B1280)
