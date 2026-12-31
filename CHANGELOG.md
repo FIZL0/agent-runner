@@ -19,6 +19,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: release 0.154.6 (V137)
 ## 0.154.6 (2026-12-30)
 
+- Fixed: on a phone, an edge swipe opens the side panel on every view; Settings no longer scrolls sideways (B1329)
 - Changed: release 0.154.5 (V136)
 ## 0.154.5 (2026-12-30)
 

@@ -17,3 +17,5 @@ an edge swipe with a too-wide row on needs, plan, talk, goals, home, history and
 test_web_work_swipe.py passes too. Style rule added in docs/style/touch-keys-access.md.
 
 **Not verified**: on a real iPhone (no device here); which Settings box Safari drew too wide is not known.
+
+Reopened after B1333 landed: the fix commit is already on this branch; test_web_settings_swipe.py passes again.
