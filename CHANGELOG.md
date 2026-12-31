@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: release 0.160.1 (B1357)
 ## 0.160.1 (2026-12-31)
 
 - Fixed: a talked chat's process now follows [run] control_idle (not a fixed 24 h), a chat seen in a closed tab stays warm 30 min, a turn stuck 6 h stops its process; the chat stays listed and resumes, with its resume time in the log (B1287)
