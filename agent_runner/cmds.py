@@ -109,6 +109,14 @@ def slot_just_started(tid: str, n: int, branch: str) -> bool:
                    f'refs/heads/wip/{tid}-*').stdout.strip()
 
 
+def drop_take_worktree(d: Path) -> None:
+    """B1328a: remove a take worktree for sure: retried (B977), and when git still fails, the folder goes and
+    `git worktree prune` forgets it, so it never holds the task."""
+    if remove_worktree(d, '--force').returncode and remove_worktree(d, '--force').returncode:
+        shutil.rmtree(d, ignore_errors=True)
+        git('worktree', 'prune')
+
+
 def take_back(tid: str, n: int, branch: str) -> str | None:
     """B109: `take tid` on a task slot n started only moments ago: the person asked for it here, so the run
     stops that slot's agent, throws its attempt away and frees the slot (the B19 halt, as kind 'take' (B110):
@@ -118,14 +126,19 @@ def take_back(tid: str, n: int, branch: str) -> str | None:
     if not P.run_on(C, tid):
         return None
     d = worktree(f'take-{tid}', branch)
-    said = P.request(C, 'halt', tid, {'how': 'take'}, P.HALT_WAIT)  # B110: no drop, no EV_DROPPED
-    end = time.monotonic() + 10
-    while said is not None and time.monotonic() < end and \
-            not git('rev-parse', '--verify', '-q', f'refs/heads/task/{tid}').returncode:
-        time.sleep(0.2)  # the run answers after it deleted task/<tid>; a slow disk gets a moment
-    if said is None or not git('rev-parse', '--verify', '-q', f'refs/heads/task/{tid}').returncode:
-        (P.channel(C, 'halt') / f'{tid}.json').unlink(missing_ok=True)  # unanswered: the slot keeps it
-        remove_worktree(d, '--force')  # B977: retried, for Windows' held files
+    said, kept = None, False
+    try:
+        said = P.request(C, 'halt', tid, {'how': 'take'}, P.HALT_WAIT)  # B110: no drop, no EV_DROPPED
+        end = time.monotonic() + 10
+        while said is not None and time.monotonic() < end and \
+                not git('rev-parse', '--verify', '-q', f'refs/heads/task/{tid}').returncode:
+            time.sleep(0.2)  # the run answers after it deleted task/<tid>; a slow disk gets a moment
+        kept = said is not None and bool(git('rev-parse', '--verify', '-q', f'refs/heads/task/{tid}').returncode)
+    finally:  # B1328a: on every way out (an interrupt too) a take that did not happen leaves no worktree
+        if not kept:
+            (P.channel(C, 'halt') / f'{tid}.json').unlink(missing_ok=True)  # unanswered: the slot keeps it
+            drop_take_worktree(d)
+    if not kept:
         return None
     return said.strip()
 
