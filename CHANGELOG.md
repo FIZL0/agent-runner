@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: antigravity roles run through agy acp when [run] acp is on, on the Google login only (F890e)
 - Added: Codex roles run through codex-acp (installed on demand) on the ChatGPT login only, with [run] acp on; the run page's Codex login runs codex login (F890d)
 - Added: waste watcher rules for ended session logs, this tool's temp folders and long-merged task worktrees (F911c)
 - Added: Runner Home's waste watcher removes the build output of repair trees idle a day with their work pushed (F911b)
