@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a merge whose gate failed on a broken main goes back in the queue when main's fix landed before its check, not parked (B1335)
 - Changed: release 0.158.0 (V142)
 ## 0.158.0 (2026-12-31)
 
