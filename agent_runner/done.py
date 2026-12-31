@@ -163,6 +163,10 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     c = cfg()
     cwd = c.root
+    if where := held_elsewhere(a.id, cwd):  # B1339: never tick and commit in a checkout that lacks the task's work
+        print(f'{PROG}: task/{a.id} is checked out in {where}, not here ({cwd}): run `{PROG} {a.id} ...` there, '
+              f'so its commit holds the work. Nothing ticked, nothing committed.', file=sys.stderr)
+        return 2
     if os.environ.get('AGENT_RUNNER_SLOT'):  # B1309: `finish` waits while this runs
         from agent_runner.tools import mark_done_running
         mark_done_running()
@@ -793,6 +797,20 @@ def drop_leftovers(tid: str, cwd: Path) -> list[str]:
         if line := drop_remote(cwd, r):
             out.append(line)
     return out
+
+
+def held_elsewhere(tid: str, cwd) -> str:
+    """B1339: the other worktree that has task/<tid> checked out (a take, a slot), when `done` runs in a checkout
+    on another branch (the main checkout, say): its commit there would hold the tick and not the work."""
+    if git('branch', '--show-current', cwd=cwd).stdout.strip() == f'task/{tid}':
+        return ''
+    here, path = Path(cwd).resolve(), ''
+    for ln in git('worktree', 'list', '--porcelain', cwd=cwd).stdout.splitlines():
+        if ln.startswith('worktree '):
+            path = ln[len('worktree '):]
+        elif ln == f'branch refs/heads/task/{tid}' and path and Path(path).resolve() != here:
+            return path
+    return ''
 
 
 def spare_refusal(tid: str, c, cwd) -> str | None:

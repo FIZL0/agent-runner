@@ -166,6 +166,39 @@ def test_finish_waits_for_done_b1309():
         check(not tools.done_running_pid(mark), 'a dead done no longer holds finish')
 
 
+def test_taken_elsewhere_b1339():
+    print('B1339: done run outside the worktree that holds task/<ID> (a take) refuses, and commits nothing there')
+    import os
+    from unittest import mock
+    with tempfile.TemporaryDirectory() as t:
+        tmp = Path(t)
+        with mock.patch.dict(os.environ, {'AGENT_RUNNER_HOME': str(tmp / 'home')}):
+            taken_run(tmp)
+
+
+def taken_run(tmp: Path):
+    import test_runner as TR
+    from _check import git, has, run
+    repo = TR.make_repo(tmp)
+    todo = repo / 'plan/TODO.md'
+    todo.write_text(todo.read_text().replace('### Stretch', '- [ ] **R9** research | files: docs/research/r9.md\n\n### Stretch'))
+    git(repo, 'commit', '-qam', 'plan: R9')
+    d = tmp / 'take-R9'
+    git(repo, 'worktree', 'add', '-q', '-b', 'task/R9', str(d), 'main')
+    (d / 'docs/research').mkdir(parents=True)
+    (d / 'docs/research/r9.md').write_text('# findings\n', encoding='utf-8')
+    head = git(repo, 'rev-parse', 'HEAD').strip()
+    r = run(repo, 'done', 'R9', 'R9 findings')
+    check(r.returncode != 0, 'done in the main checkout refuses', r.stdout + r.stderr)
+    has(r.stderr, r'take-R9', 'naming the worktree that holds task/R9')
+    eq(git(repo, 'rev-parse', 'HEAD').strip(), head, 'nothing committed on main')
+    r = run(d, 'done', 'R9', 'R9 findings')
+    check(r.returncode == 0, 'done in the take worktree passes', r.stdout + r.stderr)
+    names = git(d, 'show', '--name-only', '--format=', 'HEAD').split()
+    check('docs/research/r9.md' in names, 'its commit holds the new findings file', names)
+
+
 if __name__ == '__main__':
     raise SystemExit(report([test_cut_offs_then_pass_ends_done, test_affected_tests_f549, test_changelog_f683, test_drop_leftovers_b1139,
-                           test_drop_leftovers_remote_t170, test_finish_waits_for_done_b1309]))
+                           test_drop_leftovers_remote_t170, test_finish_waits_for_done_b1309,
+                           test_taken_elsewhere_b1339]))
