@@ -90,7 +90,7 @@ function render(force){
     drewDock=setHTML(dockEl,'<div class="talkdock"><div class="talkmic" id="talkmic"></div><div class="talkbox" id="talkbox"></div></div>');
     setHTML($('talkmic'),talkMic());drewDock=setHTML($('talkbox'),box('Type to Talk',talkFoot()))||drewDock;
     talkDraw();
-  }else{drewDock=setHTML(dockEl,dock);dockEl.classList.remove('typing')}
+  }else{drewDock=focused&&dockEl.contains(ta)&&dockEl._h!==dock?dockKeep(dockEl,dock,ta)||setHTML(dockEl,dock):setHTML(dockEl,dock);dockEl.classList.remove('typing')}
   dockEl.hidden=!n&&S.view!=='talk';
   if(moved)seeBar();
   if(!force&&!drew&&!drewDock){lastPlace=place;return}
@@ -111,6 +111,30 @@ function render(force){
   if(drew)loopsInStep(body);
   seeBar();
   lastPlace=place;
+}
+/* B1321: the dock drawn again while its box is typed in (a chat started from Needs you gets its name, its session row,
+   its first reply): everything around the box is new, the box itself and its parents stay in the page. WebKit ties
+   its keyboard (caret, a word being typed or corrected) to the element: a replaced box takes the caret to the start and
+   scrambles the words typed meanwhile. False when the new dock has no box where the old one was: then it is drawn anew */
+function dockKeep(el,h,ta){
+  const t=document.createElement('template');t.innerHTML=h;
+  const fit=(o,n)=>{  // o holds ta; n is its counterpart in the new dock
+    if(o!==el&&o.nodeName!==n.nodeName)return false;
+    if(o!==ta){const oi=[...o.childNodes].find(c=>c===ta||c.contains&&c.contains(ta)), ni=[...n.childNodes].find(c=>c.nodeType===1&&(c.matches('[data-in]')||c.querySelector('[data-in]')));
+      if(!oi||!ni||!fit(oi,ni))return false;
+      for(const c of [...o.childNodes])if(c!==oi)c.remove();
+      for(const c of [...n.childNodes]){if(c===ni)continue;if(c.compareDocumentPosition(ni)&Node.DOCUMENT_POSITION_FOLLOWING)o.insertBefore(c,oi);else o.appendChild(c)}}
+    if(o!==el){for(const at of [...o.attributes])if(!n.hasAttribute(at.name))o.removeAttribute(at.name);for(const at of n.attributes)if(o.getAttribute(at.name)!==at.value)o.setAttribute(at.name,at.value)}
+    return true};
+  const box=document.createElement('div');box.appendChild(t.content);
+  if(!box.querySelector('[data-in]')||!dryFit(el,box,ta))return false;
+  fit(el,box);el._h=h;return true;
+}
+/* B1321: dockKeep's walk without changing anything: the box's parents line up, one for one, in the new dock */
+function dryFit(o,n,ta){
+  if(o===ta)return n.matches('[data-in]');
+  const oi=[...o.childNodes].find(c=>c===ta||c.contains&&c.contains(ta)), ni=[...n.childNodes].find(c=>c.nodeType===1&&(c.matches('[data-in]')||c.querySelector('[data-in]')));
+  return !!oi&&!!ni&&oi.nodeName===ni.nodeName&&dryFit(oi,ni,ta);
 }
 /* F83: Talk follows its newest words until the person scrolls up; it follows a box that grows or a keyboard too */
 $('body').addEventListener('scroll',()=>{if(chatShown()){S.pin=typeof glidesEnd==='function'?glidesEnd($('body'))||!MO.scroll.has($('body'))&&atEnd($('body')):MO.scroll.has($('body'))||atEnd($('body'));seeBar()}},{passive:true});
