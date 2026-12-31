@@ -18,6 +18,13 @@ the same frame: its button turns into the other one, and the Run card's words, t
 with a quiet mark (`Pausing…`). `ctlHold()` lays it over every older snapshot until one agrees or 15 s pass, then
 the page shows what the run says with a plain error; a failure puts it back at once, with Retry on its card.
 
+The Run card's buttons never move under a press (B1301): each control has a fixed place and box (Pause and Go on
+share one, Stop and Take the stop back share one, Force stop keeps its width as Force stop now; a button holds its
+twin's words unseen). A press shows on the button itself (`.busy`, no size change) and in the card's one state line,
+which stays one line high (`Going on…`, `5 to 2 slots…`); the slot count changes at once. No outbox card is drawn on
+the Run card: a failure is one line under the buttons with Retry and Discard, and the `N sending` pill leaves run
+controls out unless one has waited over 5 s.
+
 A secret never goes through `outbox()`, which the browser keeps: a device's change goes straight to the run
 (`toolPost()`; its secret's field is emptied when sent), a tool button's press does too (`toolPress()`, never through `outbox()`, as a resend could run its command twice), and an input goes straight to the run too (`giveSend()`), a text or link as well. A refusal or a
 question keeps what was typed, the secret too, while the sheet is open; a secret is forgotten when the sheet closes

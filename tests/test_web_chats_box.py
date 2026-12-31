@@ -610,5 +610,55 @@ def test_caret_kept_b1214(tmp: Path) -> None:
     eq(o['late'], {'text': 'hello world!', 'focus': True, 'at': [4, 4]}, 'B1214: a redraw before the input event keeps the newest text')
 
 
+START_DRIVER = r"""<script>
+(async () => {
+  const out = {steps: []}, wait = ms => new Promise(r => setTimeout(r, ms || 60)), box = () => document.querySelector('[data-in]');
+  let t0 = null, typed = '';
+  const look = name => { const t = box(); out.steps.push({name, text: t && t.value, focus: document.activeElement === t,
+    at: t ? [t.selectionStart, t.selectionEnd] : null, same: t === t0}) };
+  const type = s => { for (const ch of s) { const t = box(); t.setRangeText(ch, t.selectionStart, t.selectionEnd, 'end'); typed += ch;
+    t.dispatchEvent(new Event('input', {bubbles: true})) } };
+  try {
+    window.FEED = {ok: true, entries: []};
+    open('@cid1'); await wait(200);  // Chat on a Needs you item: newChat opens its stand-in at once
+    t0 = box(); t0.focus(); type('hello'); look('typed');
+    open('c7', true); await wait(); look('named');  // the session got its name (obSettle)
+    type(' wor'); S.snap.sessions = [{name: 'c7', title: 'B1 a need', busy: true}]; render(); await wait(); look('session row');
+    type('ld'); window.FEED = {ok: true, entries: [{kind: 'say', text: 'first reply', id: 'e1'}]}; await loadFeed('c7'); await wait(); look('first reply');
+    out.typed = typed;
+  } catch (e) { out.error = String(e.stack || e) }
+  const pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = JSON.stringify(out); document.body.appendChild(pre);
+})();
+</script>"""
+
+
+def test_start_keeps_box_b1321(tmp: Path) -> None:
+    """B1321: Chat on a Needs you item: typing while the session starts (named, its row, its first reply) keeps the
+    very same box (a replaced one loses WebKit's keyboard state: caret at the start, scrambled words), text and caret."""
+    chrome = next(filter(None, map(shutil.which, ('chromium', 'chromium-browser', 'google-chrome'))), None)
+    if not chrome:
+        print('  (no Chromium here: the start test is skipped)')
+        return
+    html = re.sub(r'<link rel="stylesheet" href="https[^>]*>', '', W.page_html().decode())
+    html = html.replace('<head>', '<head>' + CARET_STUB, 1).replace('</body>', START_DRIVER + '</body>', 1)
+    f = tmp / 'start.html'
+    f.write_text(html, encoding='utf-8')
+    cmd = [chrome, '--headless', '--no-sandbox', '--disable-gpu', '--window-size=390,844', f'--user-data-dir={tmp / "chrome"}',
+           '--virtual-time-budget=15000', '--dump-dom', f.as_uri()]
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', timeout=120)
+    m = re.search(r'<pre id="out">(.*?)</pre>', r.stdout, re.S)
+    check(m, 'B1321: Chromium runs the page', r.stderr[-800:])
+    if not m:
+        return
+    o = json.loads(m.group(1).replace('&quot;', '"').replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&'))
+    check('error' not in o, 'B1321: to its end', o.get('error'))
+    if 'error' in o:
+        return
+    want = {'typed': 'hello', 'named': 'hello', 'session row': 'hello wor', 'first reply': 'hello world'}
+    for s in o['steps']:
+        w = want[s['name']]
+        eq(s, {'name': s['name'], 'text': w, 'focus': True, 'at': [len(w), len(w)], 'same': True}, f'B1321: {s["name"]}: the same box, text exact, caret at its end')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_caret_kept_b1214), in_tmp(test_quiet_pick_b1011), in_tmp(test_esc_ctrl_c), in_tmp(test_slash_menu_b119), in_tmp(test_chat_keys_b200), in_tmp(test_composer_keys_b120), in_tmp(test_enter_b181), in_tmp(test_interrupt_c1_b141), in_tmp(test_swipe_or_scroll_b167)]))
+    raise SystemExit(report([in_tmp(test_start_keeps_box_b1321), in_tmp(test_caret_kept_b1214), in_tmp(test_quiet_pick_b1011), in_tmp(test_esc_ctrl_c), in_tmp(test_slash_menu_b119), in_tmp(test_chat_keys_b200), in_tmp(test_composer_keys_b120), in_tmp(test_enter_b181), in_tmp(test_interrupt_c1_b141), in_tmp(test_swipe_or_scroll_b167)]))
