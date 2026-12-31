@@ -123,7 +123,18 @@ class QueueRun:
         with self.lock:
             ahead = {e.task for e in self.queue.entries if not (e.after and self.queue.held(e.task))}
             if not ahead:
-                self.requeue(tid)
+                # B1361: no stack left, so the clash is with the branch itself; requeued once, then held
+                done = self.__dict__.setdefault('stack_alone', set())
+                if tid not in done:
+                    done.add(tid)
+                    self.requeue(tid)
+                    return
+                if tid in self.results:
+                    return  # held already: said once
+                out = self.out.get(tid, '') or self.why.get(tid, '')
+                self.log(f'{tid}: it conflicts with {self.branch} again with no stack ahead (no stack to wait for); '
+                         f'held out of the queue: {out.strip()[-300:]}')
+                self.give_up(tid, f'it conflicts with {self.branch} itself, not a stack ({out.strip()[-300:]})')
                 return
             self.stack_held[tid] = ahead
             self.log(f'{tid}: it conflicts with the stack again; waits for {", ".join(sorted(ahead))} to leave the queue')
@@ -323,7 +334,29 @@ class QueueRun:
         for e in self.queue.entries:  # restacked behind it: their old gates are worthless
             if e.state == MQ.PENDING and e.task in self.pool.running():
                 self.pool.cancel(e.task)
+        if self._spinning(tid, output):
+            return
         self._repair(tid)
+
+    SPIN_TRIES, SPIN_WINDOW = 3, 600.0  # B1361: evictions with no new commit within this many seconds park it
+
+    def _spinning(self, tid: str, output: str) -> bool:
+        """B1361: the guard against a requeue loop, whatever its cause: an entry evicted SPIN_TRIES times within
+        SPIN_WINDOW with no new commit on its branch is parked (its why holds the gate output); logged once."""
+        tip = _git(self.repo, 'rev-parse', '-q', '--verify', self.ref(tid)).stdout.strip()
+        now = time.time()
+        seen = self.__dict__.setdefault('evictions', {})
+        last = [(t, s) for t, s in seen.get(tid, []) if s == tip and now - t < self.SPIN_WINDOW]
+        seen[tid] = last + [(now, tip)]
+        if len(seen[tid]) < self.SPIN_TRIES:
+            return False
+        del seen[tid]
+        said = (output or self.why.get(tid, '')).strip()[-400:]
+        self.log(f'{tid}: evicted {self.SPIN_TRIES} times in {int(self.SPIN_WINDOW // 60)} minutes with no new commit; '
+                 f'parked instead of requeued again. Gate output: {said}')
+        self.give_up(tid, f'{self.why.get(tid, "its gate failed")}; evicted {self.SPIN_TRIES} times with no new commit '
+                          f'(gate output: {said})')
+        return True
 
     def _merge_in(self, tid: str) -> str | None:
         r = _git(self.repo, 'merge', '-q', '--no-ff', '--no-edit', '-m', f'{tid}: merged by the queue', self.ref(tid))
