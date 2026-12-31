@@ -41,7 +41,7 @@ _GROUP_OF: dict[str, str] = {k: g for g, ks in (
     ('checks', 'run.mode run.by_hand_max run.review_min_lines models.review run.full_every_hours run.merge_test run.full_gate_every'),
     ('shipping', 'run.approve_wait run.approve_batch run.approve_diff_lines git.push_merge git.no_push git.pr git.pr_reviewer '
                  'git.pr_queue git.pr_max run.releases run.auto_release git.land_edited git.master_branch'),
-    ('models', 'models.provider models.sizes models.code models.fix models.fallback models.docs models.feed '
+    ('models', 'models.provider models.sizes models.code models.fix models.order models.move_on models.fallback models.docs models.feed '
                'models.tiers models.local run.acp'),
     ('chats', 'run.remote run.remote_slots run.silent run.control run.control_idle ui.chat_quiet run.grill '
               'run.questionnaires run.voice_learn'),
@@ -92,6 +92,8 @@ HINTS: dict[str, str] = {
     'models.code': 'Tasks of no other kind',
     'models.fix': 'Fixes conflicts and merges',
     'models.fallback': 'Models used at a limit',
+    'models.order': 'Logins in order of use',
+    'models.move_on': 'Next login, or wait',
     'models.docs': 'Writes docs and changelog lines',
     'models.feed': 'Publishes the page copy',
     'models.tiers': 'Names on other providers',
@@ -282,6 +284,8 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'models.fix': ('roles', 'Conflict fixes', 'The model that resolves conflicts and repairs merges. A cheaper one fails more often.'),
     'models.docs': ('roles', 'Docs helper', 'The model that writes docs and changelog lines for a task. Off: the task writes them itself.'),
     'models.feed': ('roles', 'Run page copy', 'The model that publishes the run page copy on claude.ai. It is short work, so a cheap one does it.'),
+    'models.order': ('roles', 'Provider order', 'Every provider with a login, in the order to use them. One with no login is skipped.'),
+    'models.move_on': ('roles', 'At a limit, move to the next login', 'On: a task at its limit goes on with the next login in order. Off: it waits.'),
     'models.fallback': ('roles', 'When a limit is reached', 'Other models a task goes on with at a limit, in order. Empty: it waits for the reset.'),
     'models.local': ('roles', 'Allow local models', 'Lets a role name a model that runs on your own network. Off: such a name is refused.'),
     'models.tiers': ('roles', 'Opus, sonnet and haiku elsewhere', "The model each name means on another provider, like { copilot = { opus = \"claude-opus-5.5\" } }. Empty: the built-in ones."),
