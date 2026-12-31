@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.155.0 (2026-12-30)
+
 - Fixed: page tests no longer crash in prune_notes with no config loaded (already guarded by B1318; verified) (B1325)
 - Added: research on running every provider through ACP on its plan login (docs/research/R-acp-adapter.md) (R214)
 - Changed: split the page's 070-plan.js into controls, Needs you and task cards files (C121)
