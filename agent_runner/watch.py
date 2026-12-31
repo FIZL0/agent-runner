@@ -240,24 +240,21 @@ HEADER = re.compile(r'^=== (\S+) (\S+) (?:session|resume|woken) (\S+)')
 
 
 def resumes(n: int, sid: str) -> int:
-    """How often session `sid` has been resumed (its slot log's resume headers)."""
-    try:
-        with open(C.notes(f'slot{n}.log'), encoding='utf-8', errors='replace') as f:
-            return sum(1 for l in f if l.startswith('=== ') and f' resume {sid} ' in l)
-    except OSError:
-        return 0
+    """How often session `sid` has been resumed (its slot log's resume headers; B1319: from the shared index)."""
+    from agent_runner.slot_headers import headers
+    return sum(1 for h in headers(C.notes(f'slot{n}.log')) if h[3] == 'resume' and h[2] == sid)
 
 
 def last_session(tid: str) -> tuple[int, str] | None:
-    """(slot, session) of task `tid`'s latest session, from the slot logs' headers."""
+    """(slot, session) of task `tid`'s latest session, from the slot logs' headers (B1319: shared index)."""
+    from agent_runner.slot_headers import headers
     best = None
     for f in C.notes().glob('slot*.log'):
         if not re.fullmatch(r'slot\d+', f.stem):
             continue
-        with open(f, encoding='utf-8', errors='replace') as fh:
-            for l in fh:
-                if (m := HEADER.match(l)) and m.group(2) == tid and (not best or m.group(1) >= best[0]):
-                    best = (m.group(1), int(f.stem[4:]), m.group(3))
+        for when, t, sid, _ in headers(f):
+            if t == tid and (not best or when >= best[0]):
+                best = (when, int(f.stem[4:]), sid)
     return best and best[1:]
 
 
