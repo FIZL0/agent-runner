@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Runner Home's waste watcher removes the build output of repair trees idle a day with their work pushed (F911b)
 - Added: Runner Home's waste watcher removes gate trees unused for 7 days (idle, clean, pushed only) (F911a)
 - Added: Runner Home's waste watcher removes ended sessions' scratch folders (claude-<uid>/s/), which nothing cleaned (F911)
 - Added: the merge health report tells of gates failing behind a red entry, suites failing in many gates, tasks repaired over and over, empty repairs and large session contexts, each with a one-tap fix (F910)
