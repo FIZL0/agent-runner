@@ -295,7 +295,15 @@ class Watcher:
         for g in gone:
             self.write(now, {'what': g['path'], 'kind': 'scratch', 'why': 'ended session\'s scratch folder',
                              'size': g['size']})
-        return gone
+        try:  # F911a: gate trees unused for the gate age limit
+            from agent_runner import waste_gates
+            gates = waste_gates.clean_gates(waste_gates.gate_roots(), now)
+        except Exception:  # noqa: BLE001 - the watcher goes on without it
+            gates = []
+        for g in gates:
+            self.write(now, {'what': g['path'], 'kind': 'gate', 'why': 'gate tree unused for 7 days',
+                             'size': g['size']})
+        return gone + gates
 
     def write(self, now: float, f: dict) -> None:
         if not self.store:
