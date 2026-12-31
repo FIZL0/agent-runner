@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: split the page's 070-plan.js into controls, Needs you and task cards files (C121)
+- Fixed: tests/test_loop_upgrade.py no longer fails under load: its merge queue waits until both tasks are queued (T289)
 - Added: research on OpenCode, T3 Code and Paseo as provider backends (docs/research/R-opencode-backend.md) (R212)
 - Changed: release 0.154.6 (V137)
 ## 0.154.6 (2026-12-30)
@@ -34,6 +36,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: when main fails the gate, a queued critical fix is gated alone and lands ahead of the failing stack (B1326)
 - Added: a chat's question with no stored plan ask still gets a card (its options, else Yes / No), and plan ask --host NAME stores a question on another machine's runner (F880)
 - Fixed: the container shim can no longer exec another shim and spin for ever (B1286)
+- Changed: Work page's On hold shows every parked task at once, the newest on top (F887)
 - Changed: the run page shows the loop logo by the greeting, at the sidebar's top and in chats, in either theme (F883)
 - Changed: merge health advises one slot fewer instead of gates_max = 3 when the machine was short of memory (F871b)
 - Changed: release 0.154.3 (V134)
@@ -44,6 +47,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: the question about a job whose sessions keep stopping before committing now says what the job is, what happened and what is saved, with Pick up / Start over / Drop the job answers that each do what they say (B1298b)
 - Fixed: All projects no longer calls a run idle while it is merging (B1317)
 - Fixed: the runner no longer queues follow-ups nobody can use (Simulator only named as tried, a check follow-up's follow-up, retries waiting on an outside event, repeat triage) (B1320)
+- Added: the slot advice gets a button that makes its change (asking first for slots set by hand) and a Not now that keeps it quiet a week (F871c)
+- Changed: Needs you cards open the same popup as on Home at every width, in place of opening in the list (F870a)
 - Changed: confirmed the Dec 14 kept Lab sidebar change is already in the app (F877 follow-up) (T268)
 - Fixed: a device's web page stops again when a slot or gate adopts its processes (B1314), which failed the gate on main (B1316)
 - Fixed: verified live that merge health keeps a host's logs when one project lacks run.log (T270)
@@ -96,6 +101,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: while a run is paused, slots and merge gates say paused and their minutes stop at the pause (B1292)
 - Added: agent-runner stop --all stops every run up on this machine (with --force/--undo) (F862)
 - Changed: the launcher shows the localhost link first and the other-devices link under it; l copies the localhost link (F865a)
+- Added: the + Project sheet asks you to describe a new project; Plan it opens a New project chat with your words (F869)
 - Fixed: a stop asked of a paused run ends it now; it stayed on Stopping for ever, with tasks and gates shown running (B1290)
 - Fixed: (spare) research no longer files a second question about an item already under Needs you; it notes the item's task instead (B1277b)
 - Fixed: Full task on a ready item's Needs you card shows the task's text, not an error (B1280)

@@ -481,7 +481,7 @@ def test_concept_rows_named():
     once (never 'A A'); a key hint such as '[h/l]' never shows in a card."""
     if not shutil.which('node'):
         return
-    plan = (PAGE / '070-plan.js').read_text(encoding='utf-8')
+    plan = ''.join((PAGE / f).read_text(encoding='utf-8') for f in ('070-plan.js', '070-plan_need.js', '070-plan_task.js'))
     logic = (PAGE / '010-plan.logic.js').read_text(encoding='utf-8')
     pick = lambda name: re.search(rf'^(?:const|function) {name}\b.*?(?=^(?:const|function|/\*) )', plan, re.S | re.M).group(0)
     hint = re.search(r'^const noKeyHint=.*$', logic, re.M).group(0)

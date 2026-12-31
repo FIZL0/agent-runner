@@ -215,6 +215,9 @@ def test_chat_and_terminal(tmp: Path) -> None:
                                              'what needs me?', 'where are the tokens going?']),
            'B139: each quick ask starts a new control session with it (control --new --ask), not c1')
         eq(U.act('quick_ask', key='nope')['ok'], False, 'an unknown quick ask is refused')
+        U.act('quick_ask', key='newproject', words='  a recipe app  ')
+        eq((ran[-1][-2].startswith('I want to plan a brand new project'), ran[-1][-2].endswith('\na recipe app')),
+           (True, True), 'F869: the New project chat starts with the ask, then the described project')
         eq([a['key'] for a in U.snapshot(up=False, now=NOW, links={})['quick_asks']],
            ['since', 'yesterday', 'needs', 'usage', 'newproject'], 'the snapshot lists them')
     finally:

@@ -451,13 +451,15 @@ def concept_chat(cid: str, title: str = '', url: str = '', copy: str = '', wait:
     return U.new_control(concept_chat_text(row), wait)  # F137: the run page starts it without waiting
 
 
-def quick_ask(key: str, wait: bool = True) -> dict:
+def quick_ask(key: str, wait: bool = True, words: str = '') -> dict:
     """F74: one of the Status chat's quick asks (QUICK_ASKS: since, yesterday, needs, usage). B139: it starts a
     new control session with the ask as its first message (`new_control`, `wait` as there)."""
     text = next((t for k, _, t in QUICK_ASKS if k == key), '')
     if not text:
         return {'ok': False, 'code': 2, 'out': f'quick_ask: key is one of {", ".join(k for k, _, _ in QUICK_ASKS)}, '
                                                f'not {key!r}', 'argv': []}
+    if (words or '').strip():  # F869: the person's own words (the + Project sheet's description) follow the ask
+        text = f"{text}\n\nWhat I want to make, in my own words:\n{words.strip()}"
     return U.new_control(text, wait)
 
 

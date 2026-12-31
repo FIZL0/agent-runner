@@ -19,11 +19,11 @@ if(typeof store!=='undefined'&&!S.workOpen)try{S.workOpen=JSON.parse(store.get('
    (S.workMore[k]: 0, 1 or 2; S.workFind[k]: the search's words) */
 const WORK_FEW=5, WORK_MORE=15;
 const workText=h=>h.replace(/<[^>]*>/g,' ').toLowerCase();
-function workList(k,rows,wrap){
-  const m=(S.workMore||{})[k]||0, find=((S.workFind||{})[k]||'').trim().toLowerCase();
+function workList(k,rows,wrap,every){  // F887: every: all rows at once, no Show all; a search past WORK_MORE
+  const m=every?(rows.length>WORK_MORE?2:1):(S.workMore||{})[k]||0, find=((S.workFind||{})[k]||'').trim().toLowerCase();
   const shown=m>=2?rows.filter(r=>!find||workText(r).includes(find)):rows.slice(0,m?WORK_MORE:WORK_FEW);
   const body=shown.map(r=>`<div class="workrow">${r}</div>`).join('');
-  const more=m<2&&rows.length>(m?WORK_MORE:WORK_FEW)?`<button class="chip" data-workmore="${esc(k)}">${m?'Open the full list':'Show all'} · ${rows.length}</button>`:'';
+  const more=!every&&m<2&&rows.length>(m?WORK_MORE:WORK_FEW)?`<button class="chip" data-workmore="${esc(k)}">${m?'Open the full list':'Show all'} · ${rows.length}</button>`:'';
   const search=m>=2?`<input class="fld worksearch" type="search" placeholder="Search" aria-label="Search" data-f="worksearch-${esc(k)}" data-worksearch="${esc(k)}">`:'';
   return `${search}<div data-worklist="${esc(k)}">${wrap?wrap(body):body}</div>${more}`;
 }
@@ -68,7 +68,7 @@ function workHTML(qs,pk,sh,shOb){
   const up=workUpNext(qs,now), land=histDone(S.snap), badge=slotBadge(S.snap,ws.length);
   const nowRows=ws.map(slotRow).join('')+(ms.length?`<div class="mghead small" data-k="mq:now">Merge queue</div>`+ms.map(m=>mergeRow(m)).join(''):'');  // B1156; T143: not map's index as the word
   const meters=use.length?card(use.map(u=>meterHTML({name:u.name,pct:u.pct,said:u.pct+'%'})).join(''),'','data-k="usage"'):'';
-  const parked=pk.length||sh.length||shOb?shOb+workList('parked',[...pk.map(q=>parkedCard(q)),...sh.map(q=>shelvedCard(q))]):'';  // F696: 5 rows, then Show all
+  const parked=pk.length||sh.length||shOb?shOb+workList('parked',[...pk.map(q=>parkedCard(q)),...sh.map(q=>shelvedCard(q))].reverse(),null,true):'';  // F887: every row, the last parked on top
   const prs=S.snap.prs||[];  // BUG3: no Releases section: release cards stand in Up next, in queue order
   const all=[['now','Running',badge?badge+' slots':ws.length,(nowRows?card(nowRows,'','data-k="working"'):emptyCard('No agent is working.'))+(prs.length?card(prs.map(prRow).join(''),'','data-k="prs"'):'')],
     ['upnext','Up next',up.length,up.length?up.map(queueCard).join(''):emptyCard('Nothing queued.'),newReleaseCard(),obCards(x=>obActs(x,'queue')||(x.grip||x.waitset)&&x.state==='failed')],
