@@ -233,5 +233,38 @@ def t_gate_stops_at_first_failing_suite():
     finally:
         state.C = keep
 
-sys.exit(report([t_gate_stops_at_first_failing_suite, t_move_top_gates_alone_first, t_red_main_fix_jumps_the_stack, t_run_gate_cmd_narrows_cargo_only, t_stale_repair_does_not_hold_restart,
+def t_gate_reruns_failed_suite_then_whole_gate():
+    """F904: a suite that fails once and passes alone is a flake; the gate then runs once more so the suites after
+    the stop run too, and the entry passes. A gate killed whole (low memory) runs once more before it fails."""
+    import shlex
+    from agent_runner import gate_pool as GP, flake_marker as FM
+    d = Path(tempfile.mkdtemp())
+    (d / 'tests').mkdir()
+    for i in (1, 2, 3):
+        body = f"open({str(d / 'log')!r}, 'a').write('s{i} ')\n"
+        if i == 2:
+            body += (f"import os\nm = {str(d / 'once')!r}\n"
+                     "if not os.path.exists(m):\n    open(m, 'w').close()\n    raise SystemExit(1)\n")
+        (d / 'tests' / f'test_s{i}.py').write_text(body)
+    cmd = '; '.join(f'echo "== tests/test_s{i}.py"; python3 tests/test_s{i}.py || '
+                    f'{{ echo "FAILED or timed out: tests/test_s{i}.py"; exit 1; }}' for i in (1, 2, 3))
+    flaked = []
+    pool = GP.GatePool(d / 'gates', lambda e, g: cmd.replace('tests/', shlex.quote(str(d)) + '/tests/'), size=1,
+                       failures=FM.GATE_FAILURES.replace('tests/', '\\S*tests/'),
+                       retest=FM.retest_cmd, file_flake=lambda n, e: flaked.append(n), can_start=lambda: True,
+                       timeout=60)
+    pool.start('X')
+    r = pool.result('X', 60)
+    eq(r.status, 'pass', 'the flaky suite does not fail the entry')
+    eq((d / 'log').read_text().split(), ['s1', 's2', 's2', 's1', 's2', 's3'], 'rerun alone, then the gate once more')
+    check(flaked and flaked[0].endswith('tests/test_s2.py'), 'the flake is filed')
+    k = d / 'killed'
+    kill = f'if [ -e {k} ]; then true; else touch {k}; kill -9 $$; fi'
+    pool2 = GP.GatePool(d / 'gates2', lambda e, g: kill, size=1, failures=FM.GATE_FAILURES, retest=FM.retest_cmd,
+                        can_start=lambda: True, timeout=60)
+    pool2.start('Y')
+    eq(pool2.result('Y', 60).status, 'pass', 'a gate killed whole runs once more before it fails')
+
+
+sys.exit(report([t_gate_reruns_failed_suite_then_whole_gate, t_gate_stops_at_first_failing_suite, t_move_top_gates_alone_first, t_red_main_fix_jumps_the_stack, t_run_gate_cmd_narrows_cargo_only, t_stale_repair_does_not_hold_restart,
                     t_repair_not_started_does_not_hold_restart]))
