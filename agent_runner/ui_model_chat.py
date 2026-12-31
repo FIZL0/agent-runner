@@ -360,6 +360,7 @@ def _wake_closed(name: str, wait: bool) -> dict | None:
     n = int(m[1])
     if not (gone := idle_closed_chats(U.chat_quiet()).get(n)):
         return None
+    t0 = time.monotonic()  # B1287: how long from the message to the resumed session taking it
     if not reopen_control(n, gone[1]):
         return {'ok': False, 'code': 1, 'out': f'{name} could not be reopened', 'argv': []}
     K.log(f'control {n}: reopened, the person wrote to it after it was closed for being idle')
@@ -369,6 +370,7 @@ def _wake_closed(name: str, wait: bool) -> dict | None:
             return {'ok': False, 'code': 1, 'out': f'{name} is still starting, so it could not take the message',
                     'argv': []}
         time.sleep(0.2)
+    K.log(f'control {n}: resumed in {time.monotonic() - t0:.1f} s')
     return None
 
 

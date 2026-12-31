@@ -35,3 +35,16 @@ def idle_closed_chats(quiet: float, now: float | None = None) -> dict[int, tuple
         if not control_live(n) and quiet > 0 and now - at < quiet and sid:
             out[n] = (at, sid.strip())
     return out
+
+
+STUCK_IDLE = 6 * 3600.0  # B1287: s; a turn the person or a tool left unanswered this long stops its process
+
+
+def stuck_why(st: dict, cf: dict, now: float) -> str:
+    """B1287: why control session state `st` (`control.control_state`) is a stuck turn whose process can stop: the
+    person spoke last, or a tool turn never ended, quiet over STUCK_IDLE (and `control_idle`); '' for none. Its chat
+    stays listed and a message resumes it (B859)."""
+    idle, at = cf.get('idle') or 0, st.get('at') or 0
+    if st.get('last') in ('person', 'tool') and idle and at and now - at >= max(STUCK_IDLE, idle):
+        return f'stuck {int((now - at) // 3600)} h ({st["last"]} turn)'
+    return ''

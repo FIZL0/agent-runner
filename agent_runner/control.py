@@ -860,12 +860,11 @@ OPEN_PHRASES = ('?', 'want me to', 'should i', 'shall i', 'would you like', 'do 
 
 
 def control_cfg() -> dict:
-    """`[run] control_idle` (idle), QUICK_IDLE (quick), TALKED_IDLE (talked), in
+    """`[run] control_idle` (idle), QUICK_IDLE (quick), TALKED_IDLE (talked; B1287: neither over control_idle), in
     seconds, 0 off (control_idle off turns the quick and talked tiers off too), and OPEN_PHRASES (open)."""
     r = C.run
     idle = duration(r.get('control_idle', '8h'), 28800.0)
-    return {'idle': idle, 'quick': QUICK_IDLE if idle else 0.0, 'talked': TALKED_IDLE if idle else 0.0,
-            'open': list(OPEN_PHRASES)}
+    return {'idle': idle, 'quick': min(QUICK_IDLE, idle), 'talked': min(TALKED_IDLE, idle), 'open': list(OPEN_PHRASES)}
 
 
 def open_question(text: str, phrases: list[str]) -> str:
@@ -909,11 +908,12 @@ def control_verdict(st: dict, cf: dict, now: float, n: int = 0, one_ask: bool = 
     an open question (`open_question`, a trailing '?') is kept until the person replies."""
     if control_renamed(st, n):
         return 'keep', 'renamed by the person'
-    from agent_runner import control_focus
+    from agent_runner import control_focus, control_idle
     if n and control_focus.on_page(n, cf.get('idle') or 0, now):  # B1045: never close a chat on the person's screen
         return 'keep', 'open on the run page'
-    if st['last'] != 'claude':
-        return 'keep', {'person': 'the person spoke last', 'tool': 'a turn is under way'}.get(st['last'], 'no turn yet')
+    if st['last'] != 'claude':  # B1287: a turn that never ended stops its process (the chat resumes)
+        return ('close', w) if (w := control_idle.stuck_why(st, cf, now)) else \
+            ('keep', {'person': 'the person spoke last', 'tool': 'a turn is under way'}.get(st['last'], 'no turn yet'))
     if st['running']:
         return 'keep', f'{len(st["running"])} background task(s) still running'
     quiet = now - st['at'] if st['at'] else 0
