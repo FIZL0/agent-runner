@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: the merge health report tells of gates failing behind a red entry, suites failing in many gates, tasks repaired over and over, empty repairs and large session contexts, each with a one-tap fix (F910)
 - Fixed: the run page's chat box keeps iOS autocorrect and suggestions while live updates arrive (B1363)
 - Changed: release 0.163.0 (V151)
 ## 0.163.0 (2026-12-31)
