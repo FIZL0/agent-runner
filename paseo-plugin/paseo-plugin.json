@@ -1,0 +1,8 @@
+{
+  "id": "agent-runner",
+  "name": "agent-runner",
+  "media": [],
+  "requirements": {
+    "paseo": ">=0.23.2"
+  }
+}
