@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: confirmed tests/test_runner.py passes on main again (T303)
 - Changed: release 0.156.1 (V140)
 ## 0.156.1 (2026-12-31)
 
