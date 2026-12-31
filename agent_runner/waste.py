@@ -249,6 +249,7 @@ class Watcher:
         if m == 'off':
             return []
         self.look_stuck(now)
+        self.look_disk(now, m)
         found = self.look_fn()
         self.seen = {f['id']: self.seen.get(f['id'], now) for f in found}
         ended = []
@@ -278,6 +279,23 @@ class Watcher:
             return waste_stuck.tell(self.stuck, now, waste_stuck.observe(self.proc))
         except Exception:  # noqa: BLE001 - the watcher goes on without it
             return []
+
+    def look_disk(self, now: float, m: str) -> list[dict]:
+        """F911: remove ended sessions' scratch folders (waste_disk), once an hour, only in "end" mode."""
+        if m != 'end' or self.proc != Path('/proc') or not sys.platform.startswith('linux'):
+            return []
+        from agent_runner import waste_disk
+        if now - getattr(self, 'disk_at', -1e9) < waste_disk.EVERY:
+            return []
+        self.disk_at = now
+        try:
+            gone = waste_disk.clean_scratch(waste_disk.temp_roots(), now)
+        except Exception:  # noqa: BLE001 - the watcher goes on without it
+            return []
+        for g in gone:
+            self.write(now, {'what': g['path'], 'kind': 'scratch', 'why': 'ended session\'s scratch folder',
+                             'size': g['size']})
+        return gone
 
     def write(self, now: float, f: dict) -> None:
         if not self.store:
