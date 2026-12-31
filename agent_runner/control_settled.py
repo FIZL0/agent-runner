@@ -446,7 +446,7 @@ def keep_why(n: int, sid: str, fx: dict, ev: dict) -> str | None:
     for good: '' when nothing keeps it, None while a turn is under way (looked at again when it ends). The keep
     reasons are `control_verdict`'s, and a take it runs or another item it is about still under Needs you."""
     from agent_runner import control as K, control_held as H, pitch, plan as P, sched, state, taken_by
-    st = K.control_state(K.entries(sid, skip_bad=True))
+    st = _cs(sid)
     if K.control_renamed(st, n):
         return 'renamed by the person'
     if st['last'] == 'tool':
@@ -602,3 +602,9 @@ def questions_filed(c, todo, new: list, sid: str, n: int, rows: list) -> None:
             filed_question(c, sid, tid, a['id'], what)
     from agent_runner import option_tasks
     option_tasks.stamp(new)  # B1022: their stored option tasks are found by item id (control.py is at its line cap)
+
+
+def _cs(sid):
+    """C114: the session's parsed state, cached by transcript size and mtime."""
+    from agent_runner.control_cache import cached_state
+    return cached_state(sid)

@@ -85,6 +85,20 @@ def limits_paused() -> bool:
     return False
 
 
+def run_paused() -> bool:
+    """B1362a: the person paused the run (`p`, or another run's PAUSE file), and no stop forces it on."""
+    try:
+        from . import state
+        if not state.PAUSED[0]:
+            return False
+    except Exception:  # noqa: BLE001 - no run loaded
+        return False
+    try:
+        return not state.forced()
+    except Exception:  # noqa: BLE001 - no Config loaded: nothing forces it on
+        return True
+
+
 def wait_limits(limits=None, sleep=None, log=lambda s: None) -> None:
     """B1175: wait while the usage limits pause the run, so a merge-queue repair session starts only after the
     reset (a session started in the pause would stall, and its gate with it)."""
@@ -92,7 +106,7 @@ def wait_limits(limits=None, sleep=None, log=lambda s: None) -> None:
     limits = limits or limits_paused
     sleep = sleep or time.sleep
     said = False
-    while limits():
+    while limits() or run_paused():  # B1362a: a paused run starts no repair either
         if not said:
             log('a merge-queue repair waits for the usage limits to reset')
             said = True
@@ -174,6 +188,9 @@ class GatePool:
 
     def start(self, entry: str) -> int | None:
         """Start `entry` on a free gate: its number, or None when every gate is busy or memory is short."""
+        if run_paused():  # B1362a: a paused run starts no gate, and ends the running ones
+            self.pause('the run is paused')
+            return None
         with self.lock:
             if not self.fixed_size:  # B1258: a changed gates_max applies to a pool that is up
                 self.size = gates_max()
@@ -195,7 +212,33 @@ class GatePool:
             free.dir.mkdir(parents=True, exist_ok=True)
         free.thread = threading.Thread(target=self._run, args=(free, entry), daemon=True)
         free.thread.start()
+        self._watch()
         return free.n
+
+    def _watch(self) -> None:
+        """B1362a: while gates run, one thread checks each second for the run's pause and ends them on it (a
+        SIGSTOP freeze can miss a gate's own process groups, which then go on compiling through the pause)."""
+        with self.lock:
+            if getattr(self, '_watching', False):
+                return
+            self._watching = True
+
+        def loop():
+            import time
+            try:
+                while True:
+                    with self.lock:
+                        busy = any(g.entry and g.entry != CLEANING for g in self.gates)
+                        if not busy:
+                            self._watching = False
+                            return
+                    if run_paused():
+                        self.pause('the run is paused')
+                    time.sleep(1)
+            except Exception:  # noqa: BLE001 - a broken watch never breaks the pool
+                with self.lock:
+                    self._watching = False
+        threading.Thread(target=loop, daemon=True).start()
 
     def _shell(self, g: _Gate, cmd: str) -> tuple[int | None, str]:
         with self.lock:
@@ -353,6 +396,10 @@ class GatePool:
             self.paused_entries += [e for e in got if e not in self.paused_entries]
         for p in procs:
             _kill(p)
+            try:  # B1362a: a gate the pause froze (SIGSTOP) takes the SIGTERM only once continued
+                os.killpg(p.pid, signal.SIGCONT)
+            except (ProcessLookupError, PermissionError, OSError, AttributeError):
+                pass
         return got
 
     def resume(self) -> list[str]:

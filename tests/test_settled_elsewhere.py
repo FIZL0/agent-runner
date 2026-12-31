@@ -4,6 +4,7 @@
 """
 import sys
 import tempfile
+import _tmproot  # noqa: F401  T300: its temp folders are removed at exit
 import unittest
 from pathlib import Path
 from unittest import mock

@@ -114,7 +114,7 @@ def reopen_name(n: int, sid: str) -> str:
     """The name a reopened control session `n` (conversation `sid`) gets back: the one the person gave it in the
     apps, else the one the runner last gave it (`control_given`), else "<repo> · control N"."""
     try:
-        st = K.control_state(K.entries(sid, skip_bad=True)) if sid and K.transcript(sid) else {}
+        st = _cs(sid) if sid and K.transcript(sid) else {}
     except Exception:
         st = {}
     if st and K.control_renamed(st, n):
@@ -150,3 +150,9 @@ def reopen_controls() -> list[int]:
             state.log(f'control {n}: reopened after a shutdown in {where} (--resume {sid})')
             out.append(n)
     return out
+
+
+def _cs(sid):
+    """C114: the session's parsed state, cached by transcript size and mtime."""
+    from agent_runner.control_cache import cached_state
+    return cached_state(sid)

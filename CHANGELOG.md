@@ -5,13 +5,28 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Changed: the user hook code moved out of config.py into config_hook.py (no behaviour change). (C117)
+- Changed: release 0.163.0 (V151)
+## 0.163.0 (2026-12-31)
+
+- Fixed: a paused run ends its running merge gates and starts no gate or repair; they run again when it goes on (B1362a)
+- Fixed: the merge queue no longer requeues an entry in a loop when its gate fails at once; after 3 tries with no new commit it is parked with the gate output (B1361)
+- Added: control chats on a provider with an ACP agent (Copilot) run over ACP when [run] acp is on: streaming, queued messages, Stop, images, pages, resume (F890c)
+- Changed: release 0.162.1 (V150)
+## 0.162.1 (2026-12-31)
+
+- Added: nightly_full, a once-a-night full test for rapid mode that bisects the merge that broke main and files a critical B task (F907)
+- Added: Copilot, Codex and Antigravity usage on the run page beside Claude's; a quota error over ACP takes the [models] fallback or waits for the reset, and a silent ACP agent ends its session instead of hanging (F890b)
 - Changed: release 0.162.0 (V149)
+
 ## 0.162.0 (2026-12-31)
 - Fixed: the merge queue's gate pool skips a tree that already passed its gate (F915)
 - Added: a test that a merge gate killed by a real kernel low-memory kill runs once more (T322)
 - Changed: checked the Home Screen icon renders as the ring (T320)
 - Fixed: the merge queue skips the test gate when [run] merge_test is off (rapid mode); F905 only skipped it outside the queue (F906)
 - Added: [run] merge_test; rapid mode sets it false, so merges land without the test gate (F906)
+- Changed: a red merge batch puts out only the tasks whose files touch the failing suites; the others try again together (F903)
+- Changed: a chat waiting on your question stops its process after control_idle (the question stays under Needs you), and at most 6 chat processes stay warm (F921)
+- Fixed: nine test suites no longer leak unnamed tmp* folders into /tmp; tools/tmp_leaks.py finds any that still do (T300)
 - Changed: release 0.161.0 (V148)
 ## 0.161.0 (2026-12-31)
 
@@ -30,6 +45,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: release 0.160.1 (B1357)
 ## 0.160.1 (2026-12-31)
 
+- Added: Runner Home tells once under Needs you of a run spinning with a quiet log (with its threads stack saved), a stalled merge queue, an idle slot session, or a process busy an hour with no output (F909)
+- Changed: control session modules reuse the cached transcript state (C114)
 - Fixed: a talked chat's process now follows [run] control_idle (not a fixed 24 h), a chat seen in a closed tab stays warm 30 min, a turn stuck 6 h stops its process; the chat stays listed and resumes, with its resume time in the log (B1287)
 - Added: R31 research Parity table for Antigravity vs Claude (R197)
 - Fixed: login:antigravity until check is accepted and waits while agy usage says a pool is used up; antigravity can be parked as capped till its reset (B1354)
@@ -38,6 +55,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: merge health note for iFizBox slow merges (R205)
 - Fixed: a restarted run now ends an adopted session that had already finished, so it merges instead of sitting open (B1322)
 - Added: Copilot tasks can run in Copilot's own ACP agent on the plan login, with the git fence, behind [run] acp (F890a)
+- Fixed: a Claude chat no longer draws a second, overlapping copy of messages queued while it works (B1323)
 - Changed: checked release; nothing new since 0.160.0 (V147)
 - Changed: control_misc split into control_cache and control_idle (C115)
 - Fixed: a part-landed task's plan bookkeeping holds the landing lock, so filing a red main's fix no longer races it (B1347)
@@ -45,6 +63,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: research on which test runs are waste (plan/research/waste-tests.md) (R220)
 - Fixed: an open run page no longer keeps a core busy: the snapshot is built ~4x cheaper and every 10 s while nothing changes (B1352)
 - Fixed: the run page no longer draws an older run state after a run control, and the header's pill says what the Run card says (B1299b)
+- Added: Chats: Search deeper under Find a chat starts one cheap search session that finds up to three chats by meaning; a tap opens one (F874)
 - Changed: release 0.160.0 (V146)
 
 ## 0.160.0 (2026-12-31)
@@ -65,6 +84,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: merge health note for sunbird (R196)
 - Added: a Chats search hit on a message opens the chat scrolled to that message (F878)
 - Fixed: tests/test_red_queue.py checked steady under load (its flakes came before T287 and B1335) (T309)
+- Fixed: ui_model tests no longer read the real checkout's asks (T308)
 - Fixed: tests/test_web_chats_sent.py failed since Find a chat (F873) added names its drivers lacked (B1350)
 - Added: a screenshot check of a concept's Needs you card (T284)
 - Changed: release 0.159.1 (V144)
@@ -107,6 +127,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## 0.156.1 (2026-12-31)
 
 - Fixed: tests/test_runner.py red after the loop split (B1334); already repaired by the F879 merge
+- Fixed: nine test suites no longer leave unnamed temp folders in /tmp; tools/tmp_leaks.py finds any that do (T300)
 - Fixed: the gate failed everywhere once leaked test folders filled /tmp's inodes; two suites now remove theirs (B1346)
 - Changed: release 0.156.0 (V139)
 ## 0.156.0 (2026-12-31)

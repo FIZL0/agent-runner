@@ -2,6 +2,7 @@
 
 import sys
 import tempfile
+import _tmproot  # noqa: F401  T300: its temp folders are removed at exit
 import time
 from pathlib import Path
 from types import SimpleNamespace

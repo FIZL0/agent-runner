@@ -409,8 +409,14 @@ def run_say(state: str, slots: int, working: int, merging: int, held: str, ready
 
 def usage_rows(st: dict) -> list[dict]:
     use = st.get('usage') or {}
-    return [{'name': w, 'pct': round(use[k])} for k, w in (('five_hour', 'session'), ('seven_day', 'week'))
-            if isinstance(use.get(k), (int, float))]
+    out = [{'name': w, 'pct': round(use[k])} for k, w in (('five_hour', 'session'), ('seven_day', 'week'))
+           if isinstance(use.get(k), (int, float))]
+    try:  # F890b: the ACP plans' usage (Copilot, Codex, Antigravity) beside Claude's
+        from agent_runner.acp_usage import rows
+        out += rows()
+    except Exception:  # noqa: BLE001
+        pass
+    return out
 
 
 _LATELY: list = [None, [], []]  # the event log's path, size and time, and what lately() and past_releases() read from it
