@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a restarted run now ends an adopted session that had already finished, so it merges instead of sitting open (B1322)
 - Changed: checked release; nothing new since 0.160.0 (V147)
 - Changed: release 0.160.0 (V146)
 ## 0.160.0 (2026-12-31)

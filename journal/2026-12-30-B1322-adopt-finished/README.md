@@ -5,3 +5,4 @@
 - Check: tests/test_adopt_finished.py. Before the fix (terminate line commented out, main's behaviour): `FAIL B1322: an adopted session that already finished is ended — got [] want [4242]`. After: all checks passed.
 
 **Not verified**: a real restart with a live claude session in a slot (the unit test mocks the mux and process); the reap-and-merge path after the end is the existing one, not changed.
+- Merge with main put slots.py over test_runner's 1500-line cap; moved the check into agent_runner/adopt_finished.py (one call line in adopt).
