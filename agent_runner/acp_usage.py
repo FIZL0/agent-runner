@@ -83,7 +83,7 @@ def copilot_rows(d: dict) -> list[dict]:
     if not isinstance(q, dict) or q.get('unlimited') or not isinstance(q.get('percent_remaining'), (int, float)):
         return []
     row = {'name': 'Copilot', 'pct': round(100 - q['percent_remaining']), 'provider': 'copilot',
-           'left': int(q.get('remaining') or q.get('quota_remaining') or 0), 'of': int(q.get('entitlement') or 0),
+           'left': int(next((q[k] for k in ('remaining', 'quota_remaining') if isinstance(q.get(k), (int, float))), 0)), 'of': int(q.get('entitlement') or 0),
            'resets': str(d.get('quota_reset_date') or ''), 'over': bool(q.get('overage_permitted'))}
     return [row]
 
