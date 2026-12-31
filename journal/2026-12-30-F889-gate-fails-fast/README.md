@@ -8,3 +8,5 @@ Did: run_gate_cmd's narrowed command now stops at the first failure and prints t
 Test: tests/test_merge_run.py t_gate_stops_at_first_failing_suite (5 suites, suite 2 fails: 3-5 never run, suite 2 named).
 
 **Not verified**: a live merge queue run with a failing stack (needs a real failing merge); covered by the unit check.
+
+Gate after merging main: tests/test_red_queue.py fails on main itself (checked in a detached main worktree); filed B1348 (critical). Blocked --after B1348.
