@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note for iFizBox F672 wait (R226)
 - Changed: checked Copilot's usage reading for the run page (F890b follow-up) (T324)
 - Changed: release 0.165.0 (V153)
 ## 0.165.0 (2026-12-31)
