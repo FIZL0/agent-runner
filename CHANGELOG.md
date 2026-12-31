@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: Needs you cards and their popup put Later, Runner decides and Close on the kind line, so the question gets the whole width (F870b1)
 - Changed: merge health reads each ssh host's memory records, so a remote machine short of memory is advised fewer slots, not more gates (F884)
 - Changed: T291 recorded that F886's settings-fix instructions reach agents only after the runner restarts (T291)
 - Changed: release 0.155.0 (V138)
