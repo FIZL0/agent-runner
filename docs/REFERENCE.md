@@ -2353,7 +2353,6 @@ mode = "normal"           # a ladder of presets; keys set here win. "normal" (th
                           # `done` runs the task's own tests (affected_tests, else test) and every merge the whole test;
                           # "production": as careful, plus review_min_lines 0, test_since off, approve on
 test = ""                 # the gate, run by `done` and on every merge, e.g. "make test"
-merge_test = true         # false: a merge runs no test gate and lands at once, like Paseo; mode "rapid" sets it false
 test_since = ""           # a merge's gate on what changed since {base}, e.g. "make test-since REV={base}"
 affected_tests = ""       # what `done` runs in place of `test`, given the changed files: {files} in it is replaced by them (shell-quoted), else they are appended; also in $AGENT_RUNNER_CHANGED, one per line; not run with no changed files; done_test wins when both are set; a merge still runs the full `test`; "" = off
 done_test = ""            # what `done` runs before its commit in place of `test`, on a docs-only diff too, e.g. "make build && make audit"; a merge still runs `test`; "" = `test`

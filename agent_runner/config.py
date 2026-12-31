@@ -114,7 +114,6 @@ DEFAULTS: dict = {
                                 # task's tests (affected_tests, else `test`); production: as careful, plus
                                 # review_min_lines = 0, test_since off, approve on
         'test': '',             # the gate: `done` and every merge run it; empty means no gate
-        'merge_test': True,     # F906: false = a merge runs no test gate (rapid sets it false, like Paseo)
         'test_since': '',       # a merge's gate on what changed since {base} (a commit that passed the gate);
                                 # '' = the whole `test` every time
         'done_test': '',        # what `done` runs before its commit in place of `test`, on a docs-only diff
