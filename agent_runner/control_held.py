@@ -342,7 +342,7 @@ def look_app(app: dict) -> None:
         if not w['asks'] or w['online']:
             return
         rec = load(record_file(sid))
-        title = K.control_state(K.entries(sid, skip_bad=True))['title']
+        title = _cs(sid)['title']
         new = {**rec, **app, 'n': 0, 'app': True, 'name': title, 'asks': len(w['asks']), 'until': w['until']}
         if new != rec:
             save(new)
@@ -649,3 +649,9 @@ def controls_tick(branch: str) -> None:
     K.close_controls(branch)
     K.end_closed_controls()
     control_settled.tick()
+
+
+def _cs(sid):
+    """C114: the session's parsed state, cached by transcript size and mtime."""
+    from agent_runner.control_cache import cached_state
+    return cached_state(sid)
