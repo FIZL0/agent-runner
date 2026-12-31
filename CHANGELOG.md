@@ -4,6 +4,9 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: release 0.163.0 (V151)
+## 0.163.0 (2026-12-31)
+
 - Fixed: a paused run ends its running merge gates and starts no gate or repair; they run again when it goes on (B1362a)
 - Fixed: the merge queue no longer requeues an entry in a loop when its gate fails at once; after 3 tries with no new commit it is parked with the gate output (B1361)
 - Added: control chats on a provider with an ACP agent (Copilot) run over ACP when [run] acp is on: streaming, queued messages, Stop, images, pages, resume (F890c)
