@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: test_ui_model_controls no longer reads the real checkout's held-merge ask files, which failed it during merges (T307)
 - Fixed: the memory guard no longer crashes when no config is loaded (tests) (B1342)
 - Changed: release 0.159.0 (V143)
 ## 0.159.0 (2026-12-31)
