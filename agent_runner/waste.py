@@ -248,6 +248,7 @@ class Watcher:
         m = self.mode_fn()
         if m == 'off':
             return []
+        self.look_stuck(now)
         found = self.look_fn()
         self.seen = {f['id']: self.seen.get(f['id'], now) for f in found}
         ended = []
@@ -265,6 +266,18 @@ class Watcher:
             ended.append(f)
             self.write(now, f)
         return ended
+
+    def look_stuck(self, now: float) -> list[dict]:
+        """F909: tell, once, of work that spins or stands still (waste_stuck). Only when watching /proc."""
+        if self.proc != Path('/proc') or not sys.platform.startswith('linux'):
+            return []
+        from agent_runner import waste_stuck
+        try:
+            if getattr(self, 'stuck', None) is None:
+                self.stuck = waste_stuck.Stuck()
+            return waste_stuck.tell(self.stuck, now, waste_stuck.observe(self.proc))
+        except Exception:  # noqa: BLE001 - the watcher goes on without it
+            return []
 
     def write(self, now: float, f: dict) -> None:
         if not self.store:

@@ -116,6 +116,8 @@ def single_run() -> object:
     if not (f := plat.lock(C.notes('run.lock'))):
         raise SystemExit(f'another run is going in this repository ({C.notes("run.lock")} is held); '
                          f'wait for it, or `{C.command} stop` it')
+    from agent_runner import waste_stuck
+    waste_stuck.arm(C.notes(waste_stuck.STACKS))  # F909: Home can ask a stuck run for its threads' stack
     return f
 
 
