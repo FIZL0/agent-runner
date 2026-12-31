@@ -65,7 +65,7 @@ def ask_of(text: str, uuid: str = '', bare: bool = False) -> dict | None:
         out['concept'] = k  # F582: a tap on an option approves that concept's item too (`ui_model_need.concept_pick`)
     if plain_link and not out.get('page'):
         out['link'] = plain_link  # B1041: a plain web link, linked as a plain link on its card
-    return out
+    return with_context([out], text)[0]  # B1336
 
 
 def _options_page(url: str) -> bool:

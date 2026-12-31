@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: chat questions under Needs you show the paragraph before the question, and plan ask refuses a question that names nothing (it/this/both) (B1336)
 - Changed: the memory guard moved out of watch.py into its own module and test (C119)
 - Changed: loop tests split by area (C120)
 - Changed: loop.py's slot start and reap moved to loop_fill.py and loop_reap.py (C116)
