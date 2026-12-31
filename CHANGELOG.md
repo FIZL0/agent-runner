@@ -8,6 +8,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: merge health note for flaky runs (R224)
 - Added: the waste watcher also removes ended sessions' big logs, idle temp folders and merged task worktrees; agent-runner waste lists big logs as Clean choices (F928)
 - Fixed: an idle run no longer scans every process on the machine each tick, and the memory guard reads each process's environment once (B1355)
+- Added: ollama and own-provider models run over ACP through opencode acp (F890f)
 - Fixed: the Windows POSIX scan test passes again (gate_pool, waste watcher guards) (B1365)
 - Fixed: a batch whose merge gate is killed for low memory runs again as it is, instead of blaming and evicting its tasks (B1358)
 - Added: a gate record (.runner/gates.jsonl) with each merge gate's times, depth, result and suites; the waste watcher reads true gate minutes from it (F926)
