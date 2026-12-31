@@ -268,3 +268,5 @@ Update (F901): iFizBox (omarchy-desktop) 6 repairs, 10 evictions in a day. Read 
 Update (R196): sunbird (omarchy-desktop) slow merges, median 0 min, worst 42 h 36 min. Same as R183/R189/R194: median 0 means the gate is not slow; the 42 h tail is a hold or a down run (B1260 pattern, filed). No new output read. No runner defect; nothing new filed.
 
 Update (R200): agent-runner (omarchy-corsairai) 1 h 8 min median: queue of 30-32 merges waiting behind one serial gate (run.log "merges caught up (32 waiting)"), same as R175/R176/R178. Queue depth times gate time, no new fault. Nothing filed.
+
+Update (R201): openscrap (omarchy-corsairai) slow merges, median 47 min, worst 20 h 16 min. openscrap run.log 12-30 05:11 to 12-30 23:27: queue depth 1 each time, finished to landed 1.5-8 min (gate 2.5-7 min), so the gate is not slow. Long gaps are holds: io-pressure "machine busy" at 08:52, 09:19, 09:43 and the weekly usage stop (93%, then 99%) from 13:33 on; a task finished during a hold waits for it. The 20 h tail is a hold or down run (B1260 pattern, filed). No repair loop, no runner defect; nothing new filed.
