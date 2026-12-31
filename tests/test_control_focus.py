@@ -58,7 +58,8 @@ def test_ended_chat_resumes():
         ['chatFocusOf', 'c4'], ['chatFocusOf', '@s1'],
     ])
     eq(got, [True, False, False, False, False, 'c4', ''], 'an ended chat opened resumes once, without a click; else the card')
-    js = (Path(__file__).resolve().parent.parent / 'agent_runner/page/090-chats.js').read_text(encoding='utf-8')
+    page = Path(__file__).resolve().parent.parent / 'agent_runner/page'
+    js = ''.join(p.read_text(encoding='utf-8') for p in sorted(page.glob('090-chats*.js')))  # B1333: the ping lives in 090-chats_tail.js
     check('chatAutoResume(n,i,FD.tried)' in js and "name:'chat_focus'" in js, 'the chat view resumes and pings')
 
 
