@@ -102,6 +102,9 @@ def env(provider: str, model: str, providers: dict | None = None, base: dict | N
     data = cache() / 'data'
     data.mkdir(parents=True, exist_ok=True)
     out['XDG_DATA_HOME'] = str(data)  # opencode's auth.json lives here: never the person's OpenCode logins
+    conf = cache() / 'config'  # nor their ~/.config/opencode (its plugins: third-party Antigravity logins)
+    conf.mkdir(parents=True, exist_ok=True)
+    out['XDG_CONFIG_HOME'] = str(conf)
     out['OPENCODE_DISABLE_AUTOUPDATE'] = '1'
     key_env = ((providers or {}).get(provider) or {}).get('key_env')
     if key_env and src.get(key_env):

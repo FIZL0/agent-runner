@@ -26,6 +26,7 @@ log = open(os.environ['FAKE_LOG'], 'a')
 log.write(json.dumps({'argv': sys.argv[1:], 'keys': sorted(k for k in os.environ if k.endswith('_API_KEY')),
                       'config': os.environ.get('OPENCODE_CONFIG_CONTENT'), 'data': os.environ.get('XDG_DATA_HOME'),
                       'key': os.environ.get('AGENT_RUNNER_PROVIDER_KEY'),
+                      'cfgdir': os.environ.get('XDG_CONFIG_HOME'),
                       'opencode_config': os.environ.get('OPENCODE_CONFIG')}) + '\n')
 def send(m): sys.stdout.write(json.dumps({'jsonrpc': '2.0', **m}) + '\n'); sys.stdout.flush()
 for line in sys.stdin:
@@ -120,7 +121,8 @@ def main() -> None:
             check(f'{model}: session ends 0', code == 0, code)
             check(f'{model}: no *_API_KEY reaches opencode', first.get('keys') == [], first.get('keys'))
             check(f'{model}: no OpenCode config or login of the person', first.get('opencode_config') is None
-                  and str(first.get('data', '')).startswith(str(tmp / 'cache')), first)
+                  and str(first.get('data', '')).startswith(str(tmp / 'cache'))
+                  and str(first.get('cfgdir', '')).startswith(str(tmp / 'cache')), first)
             got = json.loads(first.get('config') or '{}')
             check(f'{model}: the one provider and model', got.get('model') == model.replace(':', '/'), got)
             check(f'{model}: own key only for own provider', first.get('key') == ('sk-mine' if prov else None))
