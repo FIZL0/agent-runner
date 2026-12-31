@@ -3,6 +3,8 @@ last page's 'Not up' from the kept snapshot, and a fresh run's events stream say
 snapshot is built (which takes long while merges load the machine)."""
 from __future__ import annotations
 
+import json
+import random
 import sys
 import threading
 import time
@@ -18,6 +20,7 @@ from agent_runner import plat  # noqa: E402
 from agent_runner import state as S  # noqa: E402
 from agent_runner import ui_model as U  # noqa: E402
 from agent_runner import web as W  # noqa: E402
+from agent_runner import web_snapshot as WS  # noqa: E402
 
 
 def test_kept_snapshot():
@@ -105,5 +108,76 @@ def test_out_of_order():
           "a run control's answer sets the run's state at once", got)
 
 
+@in_tmp
+def test_live_late(tmp: Path):
+    """T318: the live server on a loaded machine (a slow snapshot maker, state changing as it goes); snapshots taken
+    by the events stream and by polls, then handed to the page late and out of order: it ends on the newest state
+    and never steps back to an older one."""
+    fake_repo(tmp)
+    lock = plat.lock(S.C.notes('run.lock'))
+    turn = {'n': 0}
+    states = ['Running', 'Paused', 'Stopping', 'Running']
+
+    def slow(*a, **k):
+        time.sleep(0.4)  # a loaded machine: each build takes long
+        turn['n'] += 1
+        return run_snap(states[turn['n'] % len(states)], 0, slots=turn['n'])
+    srv, got, stop = None, [], threading.Event()
+    try:
+        tick = mock.patch.object(WS, 'TICK', 0.3)  # builds follow each other closely, as when the state keeps changing
+        tick.start()
+        srv = W.serve('tok', 0, '127.0.0.1', snap=slow)
+        port = srv.server_address[1]
+
+        def poller():
+            while not stop.is_set():
+                try:
+                    with urllib.request.urlopen(f'http://127.0.0.1:{port}/snapshot?t=tok', timeout=10) as r:
+                        got.append(json.loads(r.read()))
+                    time.sleep(0.2)
+                except Exception:  # noqa: BLE001 - a dropped poll is fine under load
+                    pass
+
+        def stream():
+            try:
+                with urllib.request.urlopen(f'http://127.0.0.1:{port}/events?t=tok', timeout=10) as r:
+                    for raw in r:
+                        if stop.is_set():
+                            return
+                        line = raw.decode('utf-8')
+                        if line.startswith('data: '):
+                            s = json.loads(line[6:])
+                            if 'seq' in s:
+                                got.append(s)
+            except Exception:  # noqa: BLE001 - the stream ends when the server stops
+                pass
+        ts = [threading.Thread(target=poller, daemon=True) for _ in range(3)] + [threading.Thread(target=stream, daemon=True)]
+        for t in ts:
+            t.start()
+        time.sleep(4)
+        stop.set()
+    finally:
+        stop.set()
+        if srv:
+            srv.stop()
+        mock.patch.stopall()
+        if lock:
+            lock.close()
+    snaps = [s for s in got if isinstance(s, dict) and s.get('seq')]
+    check(len({s['seq'] for s in snaps}) >= 3, 'the live server gave several numbered snapshots',
+          sorted({s['seq'] for s in snaps}))
+    random.Random(318).shuffle(snaps)  # arriving late, in any order
+    steps = logic_js([['snapFeed', snaps, [], 2000]])[0] or []
+    newest = max(snaps, key=lambda s: s['seq']) if snaps else {}
+    shown, best = [], 0
+    for s in snaps:  # the seq each step shows: it only ever rises
+        best = max(best, s['seq'])
+        shown.append(best)
+    check(steps and steps[-1].get('slots') == newest.get('slots'), 'the page ends on the newest snapshot', steps[-3:])
+    check(all(st.get('slots') == next(x for x in snaps if x['seq'] == b)['slots'] for st, b in zip(steps, shown)),
+          'no late snapshot draws an older state', list(zip(shown, [st.get('slots') for st in steps])))
+    check(all(st.get('pill') == st.get('state') for st in steps), 'the pill and the Run card agree all along', steps)
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_kept_snapshot, test_glance_first, test_out_of_order]))
+    raise SystemExit(report([test_kept_snapshot, test_glance_first, test_out_of_order, test_live_late]))
