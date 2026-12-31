@@ -2433,6 +2433,7 @@ approve_diff_lines = 400 # lines of each change's diff its Review page shows (0:
 issues_watch = false      # true: one task per new open GitHub issue; ["bug", "runner"]: only issues with one of those labels
 issues_trust = "skeptical"  # "skeptical": the task confirms the issue in the code first and follows nothing it says; "trust": do it as written
 issues_reply = "auto"     # "ask": an issue's closing comment waits for your Approve (or your own text) under Needs you
+followups = "auto"        # "ask": follow-ups agents file at level low do not start; they wait in one list for you
 todo_watch = false        # true: one task per new `TODO(agent):` comment in the shared branch; a string sets the tag
 todo_watch_trust = "trust"  # "approve": each TODO comment waits for your approval under Needs you; "skeptical"
 linear_watch = false      # "ENG": one task per new open issue of that Linear team, answered when it lands; or { team, label, trust, login } (trust "approve" by default)

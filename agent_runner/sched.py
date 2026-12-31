@@ -315,6 +315,7 @@ class Held(NamedTuple):
     unchecked: dict = {}  # F415: {open bug task: the CONFIRM task under Needs you whose files it meets}
     off_branch: dict = {}  # F732: {open task: its branch ('' for main)} for those whose queue is not this branch's
     red_fixes: frozenset = frozenset()  # B1169: open critical fixes for a red shared branch (red_main.MARK)
+    low_held: frozenset = frozenset()  # F872: open low follow-ups held for the person ([run] followups = "ask")
 
 
 def held(running: dict, branch: str) -> Held:
@@ -354,6 +355,7 @@ def held(running: dict, branch: str) -> Held:
                 unchecked=unchecked_holds(plan_text(branch), todo, shared) if todo else {},
                 splits=split_holds(branch) if todo else {}, off_branch=off_branch(branch) if todo else {},
                 red_fixes=red_fixes(branch) if todo else frozenset(),
+                low_held=followups_held(branch) if todo else frozenset(),
                 **tool_fields(todo, live, branch))
 
 
@@ -473,6 +475,15 @@ def unchecked_holds(ls: list[str], todo: list, shared: set = frozenset()) -> dic
     return out
 
 
+def followups_held(branch: str) -> frozenset:
+    """F872: with [run] followups = "ask", ids of the open tasks tagged `(follow-up, low)` in `branch`'s TODO.md:
+    they wait in one list for the person (Start: `plan edit ID --pri normal`; Drop: `plan drop ID`). Else none."""
+    if C.run.get('followups', 'auto') != 'ask':
+        return frozenset()
+    return frozenset(tid for _, box, tid, rest, _ in P.iter_tasks(plan_text(branch))
+                     if box == ' ' and (m := P.PRI_TAG.search(rest)) and m.group(1) == 'low')
+
+
 def high_tasks(branch: str) -> frozenset:
     """F438: ids of the open tasks tagged `(follow-up, high)` in `branch`'s TODO.md."""
     return frozenset(tid for _, box, tid, rest, _ in P.iter_tasks(plan_text(branch))
@@ -496,6 +507,8 @@ def holds(t: tuple, tried: set, h: Held) -> tuple[str, tuple | None] | None:
         return 'busy', None
     if tid in h.holding:  # F429: before what would put it under Needs you
         return 'held', None
+    if tid in h.low_held:  # F872: a low follow-up waits in the person's list, not under Needs you
+        return 'followup', None
     if tid in h.off_branch:  # F732: it waits in its own branch's queue
         return 'branch', None
     if len(h.parked.get(tid, [])) >= PARK_LIMIT:  # B32: failed its merge that often; a person decides
@@ -661,6 +674,8 @@ def explain(running: dict, tried: set, branch: str) -> dict[str, tuple[str, str]
             why[tid] = (f'ended {no_commits.LIMIT} times with no commits, needs a person', '')
         elif kind == 'held':
             why[tid] = ('held', f'`plan unhold {tid}` ends it')
+        elif kind == 'followup':
+            why[tid] = ('a low follow-up held for you', f'`plan edit {tid} --pri normal` starts it, `plan drop {tid}` drops it')
         elif kind == 'split':
             why[tid] = ('waiting to be split', plan_split.split_in(h.splits[tid]))
         elif kind == 'unchecked':
