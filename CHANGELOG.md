@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: test_control_focus looked for the chat ping in only one page part (B1333)
 - Added: a test plays a low-memory spell through two runs' memory guards (gate spared, one guard acts) (T280)
 - Changed: the memory guard moved out of watch.py into its own module and test (C119)
 - Changed: loop tests split by area (C120)
