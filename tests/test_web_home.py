@@ -1527,9 +1527,9 @@ def test_all_projects_answer_stuck_f698(tmp: Path) -> None:
     check(all(i >= 0 for i in at) and at == sorted(at), 'the stuck run first, above the bar and Needs you', at)
     check('Idle with 2 tasks queued' in f and 'data-prestart="b"' in f and '>Restart<' in f, 'its card says why, with Restart', f)
     a = f.split('data-k="pneed:a"')[1].split('data-k="pneed:')[0]
-    check('data-papick="0"' in a and 'pri" data-papick="0"' in a and '>Full<' in a and '(recommended)' not in a and '>Small<' in a and '>Open<' in a, 'the options as buttons, Open beside them', a)
+    check('data-papick' not in a and '>Open in ' in a, 'F870c: the options are in the popup now; an older runner gets a plain card with a link', a)
     c = f.split('data-k="pneed:c"')[1]
-    check('data-papick' not in c and '>Answer<' in c, 'a question with no options keeps Answer', c)
+    check('data-papick' not in c and '>Open in ' in c, 'a question with no options keeps its link', c)
     check('Answering “Small”' in o['held'] and 'data-paundo="a"' in o['held'] and o['early'] == 0, 'a picked option waits with Undo', o['held'])
     eq(o['undone'], 0, 'Undo sends nothing')
     eq(o['sent'], [['a', 'answer', 'F1 Full']], 'then it answers its project in place')
