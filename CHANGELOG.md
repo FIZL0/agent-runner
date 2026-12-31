@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: T290 checked the Work page and On hold at phone width (F887's skipped check) (T290)
 - Fixed: page tests no longer crash in prune_notes with no config loaded (already guarded by B1318; verified) (B1325)
 - Added: research on running every provider through ACP on its plan login (docs/research/R-acp-adapter.md) (R214)
 - Changed: split the page's 070-plan.js into controls, Needs you and task cards files (C121)
