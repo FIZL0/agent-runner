@@ -76,7 +76,7 @@ def test_options(tmp: Path) -> None:
 def test_whole_b840(tmp: Path) -> None:
     fake_run(tmp)
     eq(Q.ask_of(LONG, 'u1'), {'id': 'u1', 'question': LONG_Q, 'options': [
-        {'name': 'Attach both videos', 'rec': True}, {'name': 'Leave the item as it is', 'rec': False}], 'page': LINK}, 'the whole question')
+        {'name': 'Attach both videos', 'rec': True}, {'name': 'Leave the item as it is', 'rec': False}], 'page': LINK, 'context': 'Both are ready.'}, 'the whole question')  # B1336: the paragraph before it
     plain = ('word ' * 100).strip() + '?'
     eq(Q.decide_question(f'DECIDE: {plain}'), plain, 'over 240, with no bracket')
     old = Q.cut_question(Q.decide_question(LONG))
