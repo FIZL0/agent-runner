@@ -44,6 +44,8 @@ out.failed = {held: h.held.length, card: s.card, state: s.run.state};
 s = snap(); held = [press('force', s, 0)];
 h = m.ctlSettle(s, held, [], 100); m.ctlHold(s, h.held); out.forced = {shown: s.shown, state: s.run.state};
 s = {...s, ...snap()}; h = m.ctlSettle(s, h.held, [], 15000); m.ctlHold(s, h.held);
+out.asks = {held: h.held.length, ask: h.ask};  // B1299b: first it asks for a fresh snapshot
+s = {...s, ...snap()}; h = m.ctlSettle(s, h.held, [], 20000); m.ctlHold(s, h.held);
 out.timeout = {held: h.held.length, err: h.err, shown: s.shown, state: s.run.state};
 // slots
 s = snap(); held = [press('slot_add', s, 0), press('slots_set', s, 0, '5')];
@@ -73,6 +75,7 @@ def test_control_press_b851a() -> None:
     eq(o['failed'], {'held': 0, 'card': ['slot_remove', 'slot_add', 'pause', 'stop'], 'state': 'Running'},
        'a failure puts it back at once')
     eq(o['forced'], {'shown': ['caps_on', 'pause'], 'state': 'Caps forced'}, 'Force turns into Caps back on')
+    eq(o['asks'], {'held': 1, 'ask': True}, 'at 15 s it asks for a fresh snapshot before showing the old state')
     eq(o['timeout']['held'], 0, 'after 15 s the hold ends')
     eq([o['timeout']['shown'], o['timeout']['state']], [['force', 'pause'], 'Running'], 'and shows what the run says')
     has(o['timeout']['err'], 'has not shown', 'with a plain error')

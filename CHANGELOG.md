@@ -12,6 +12,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: Runner Home's waste watcher ends leftover test, gate, repair and dead-session processes; `agent-runner waste` lists them (F908)
 - Added: research on which test runs are waste (plan/research/waste-tests.md) (R220)
 - Fixed: an open run page no longer keeps a core busy: the snapshot is built ~4x cheaper and every 10 s while nothing changes (B1352)
+- Fixed: the run page no longer draws an older run state after a run control, and the header's pill says what the Run card says (B1299b)
 - Changed: release 0.160.0 (V146)
 ## 0.160.0 (2026-12-31)
 

@@ -66,5 +66,44 @@ def test_glance_first(tmp: Path):
             lock.close()
 
 
+def run_snap(state, seq, slots=3, boot='b1'):
+    run = {'state': state, 'say': state, 'tone': {'Running': 'ok', 'Stopping': 'bad', 'Paused': 'warn'}.get(state, ''),
+           'stopping': state == 'Stopping', 'paused': state == 'Paused'}
+    card = ['stop_undo' if state == 'Stopping' else 'stop', 'go_on' if state == 'Paused' else 'pause']
+    return {'up': True, 'boot': boot, 'seq': seq, 'run': run, 'slots': slots, 'card': card, 'shown': []}
+
+
+def test_out_of_order():
+    """B1299b: snapshots that come late (by stream or by poll) never draw an older state after a press, and the
+    header's pill and the Run card say the same."""
+    want = {'go_on': {'paused': False}, 'stop_undo': {'stopping': False}, 'slot_remove': {'slots': 2}}
+    for key, before, after in [('go_on', run_snap('Paused', 5), run_snap('Running', 7)),
+                               ('stop_undo', run_snap('Stopping', 5), run_snap('Running', 7)),
+                               ('slot_remove', run_snap('Running', 5, 3), run_snap('Running', 7, 2))]:
+        press = {'key': key, 'cid': 'c1', 'at': 1000, 'want': want[key]}
+        for how in ('stream', 'poll'):
+            # the press, then the snapshot that agrees, then one built before the press arrives late
+            steps = logic_js([['snapFeed', [before, after, before], [press], 2000]])[0] or []
+            check(len(steps) == 3, f'{key} by {how}: three snapshots fed', steps)
+            last = steps[-1] if steps else {}
+            check(last.get('state') == after['run']['state'] and last.get('slots') == after['slots'],
+                  f'{key} by {how}: a late older snapshot does not flip the card back', steps)
+            for i, st in enumerate(steps):
+                check(st.get('pill') == st.get('state'), f'{key} by {how}, step {i}: the pill says what the Run card says', st)
+    # a new boot's lower number is taken
+    steps = logic_js([['snapFeed', [run_snap('Running', 9), run_snap('Paused', 1, boot='b2')], [], 2000]])[0] or []
+    check(steps and steps[-1].get('state') == 'Paused', 'a new boot starts its numbers again', steps)
+    # after 15 s with no agreeing snapshot it asks for a fresh one before showing the old state
+    press = {'key': 'go_on', 'cid': 'c1', 'at': 0, 'want': {'paused': False}}
+    steps = logic_js([['snapFeed', [run_snap('Paused', 5)], [press], 16000]])[0] or []
+    check(steps and steps[0].get('state') == 'Running' and steps[0].get('ask'),
+          'after its 15 s the held press asks for a fresh snapshot and keeps its state meanwhile', steps)
+    # the answer to a run control sets the run's state at once
+    got = logic_js([['ctlAfter', run_snap('Stopping', 5), {'ok': True, 'after_seq': 5,
+                                                          'after': {'up': True, 'run': {'state': 'Running', 'say': 'Running', 'tone': 'ok'}}}]])[0] or {}
+    check((got.get('run') or {}).get('state') == 'Running' and (got.get('run') or {}).get('stopping') is False,
+          "a run control's answer sets the run's state at once", got)
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_kept_snapshot, test_glance_first]))
+    raise SystemExit(report([test_kept_snapshot, test_glance_first, test_out_of_order]))
