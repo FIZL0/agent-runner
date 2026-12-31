@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the memory guard no longer crashes when no config is loaded (tests) (B1342)
 - Changed: release 0.158.0 (V142)
 ## 0.158.0 (2026-12-31)
 
