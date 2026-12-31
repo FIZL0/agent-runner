@@ -40,7 +40,7 @@ if(document.addEventListener)document.addEventListener('click',chatFindTap,true)
 function chatDeepRows(g,main){
   const d=g.deep||{}, c=chatFindState(), asked=c.deepQ===g.q;
   if(d.state==='done'){
-    const picks=(d.picks||[]).map(p=>`<button class="thread chathit chatpick" data-thread="${esc(p.name)}" data-k="deep:${esc(p.name)}"><span class="t"><span class="tt">${esc(p.title)}</span><span class="small">${esc(p.at?agoWords(p.at*1000,' ago'):'')}</span>${p.why?`<span class="small hitline">${esc(p.why)}</span>`:''}</span></button>`).join('');
+    const picks=(d.picks||[]).map(p=>`<button class="thread chathit chatpick" data-thread="${esc(p.name)}" data-k="deep:${esc(p.name)}"><span class="t"><span class="tt">${esc(p.title)}</span><span class="small">${esc(p.at?new Date(p.at*1000).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'')}</span>${p.why?`<span class="small hitline">${esc(p.why)}</span>`:''}</span></button>`).join('');
     const ask=d.question?`<div class="none">${esc(d.question)}</div>${d.name?`<button class="btn" data-thread="${esc(d.name)}">Answer in the search chat</button>`:''}`:'';
     return `<div class="shead">Found by a deeper search</div>${picks||'<div class="none">No chat fits well.</div>'}${ask}`;
   }
