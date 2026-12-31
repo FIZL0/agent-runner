@@ -4,6 +4,7 @@ Moved out of plan.py with no change: `plan` re-exports every name here, so `plan
 Import `agent_runner.plan` first (it imports this module last, once its own names exist)."""
 from __future__ import annotations
 
+import functools
 import re
 from pathlib import Path
 from agent_runner.plan_drop import drop
@@ -177,6 +178,7 @@ def _drop_asides(t: str) -> str:
     return ''.join(out)
 
 
+@functools.lru_cache(maxsize=16384)  # B1352: a pure function the snapshot asks thousands of times every 2 s
 def short_title(rest: str, width: int = 60) -> str:
     """A task's line, after its id, as a few plain words for a person: its first sentence, without the ` | `
     fields, asides with dates, quotes or file lists, quote marks and bold, cut at a word to about `width`."""

@@ -4,10 +4,13 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a talked chat's process now follows [run] control_idle (not a fixed 24 h), a chat seen in a closed tab stays warm 30 min, a turn stuck 6 h stops its process; the chat stays listed and resumes, with its resume time in the log (B1287)
 - Changed: checked release; nothing new since 0.160.0 (V147)
 - Changed: control_misc split into control_cache and control_idle (C115)
 - Fixed: a part-landed task's plan bookkeeping holds the landing lock, so filing a red main's fix no longer races it (B1347)
 - Added: Runner Home's waste watcher ends leftover test, gate, repair and dead-session processes; `agent-runner waste` lists them (F908)
+- Added: research on which test runs are waste (plan/research/waste-tests.md) (R220)
+- Fixed: an open run page no longer keeps a core busy: the snapshot is built ~4x cheaper and every 10 s while nothing changes (B1352)
 - Changed: release 0.160.0 (V146)
 ## 0.160.0 (2026-12-31)
 
