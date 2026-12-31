@@ -14,3 +14,5 @@
 - Screenshots at 390px dark (card and popup) looked right, no overflow. In the popup the field sits above the rows.
 
 Not verified: on a real phone (only headless Chromium here).
+
+Gate here: test_web_chats_new and test_web_chats_sent fail in the Chats sidebar code from F873 (main), files this task does not touch; test_red_queue failed once in the full run and passed alone.
