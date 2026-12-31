@@ -1,5 +1,4 @@
-"""F702: in the Needs you view a tapped card opens in place on every width (no list and detail split, no sheet there);
-Home's cards still open the sheet.
+"""F870a (in place of F702): in the Needs you view a tapped card opens the need sheet, as on Home, on every width.
 
     python3 tests/test_web_needs.py   (the real page in headless Chromium; skipped without it)
 """
@@ -22,7 +21,7 @@ def snapshot() -> dict:
     needs = [{'id': f'F{i}', 'title': f'Task {i}', 'kind': 'F', 'ask': f'Pick a colour for thing {i}', 'what': f'Pick a colour for thing {i}'} for i in (1, 2)]
     needs[1].update(label='CONCEPT', frame='concept/F2')
     return {'up': True, 'project': 'p', 'boot': 'b', 'at': 1, 'status': [], 'needs': needs, 'concepts': [], 'log': [], 'release_acts': [], 'releases': [],
-            'sessions': [], 'controls': U.controls(), 'queue': [], 'shelved': []}
+            'sessions': [], 'controls': [], 'queue': [], 'shelved': []}
 
 
 STUB = """<script>
@@ -38,15 +37,15 @@ DRIVER = r"""<script>
     takeSnap(JSON.parse(JSON.stringify(FAKE)));
     S.view = 'needs'; render(true); await wait(200);
     const app = $('app');
-    out.inline = app.classList.contains('needinline');
+    out.inline = !app.classList.contains('needinline');
     out.cards = document.querySelectorAll('#body [data-needopen]').length;
     document.querySelector('#body [data-needopen="F1"]').click(); await wait(400);
-    const c = document.querySelector('#body .card.needexp');
-    out.exp = c && c.dataset.k;
+    const c = $('sheet').classList.contains('open') ? $('sheet') : null;
+    out.exp = c && S.sheet === 'need' && S.sheetArg;
     out.close = !!(c && c.querySelector('[data-closesheet]'));
     out.sheet = getComputedStyle($('sheet')).display;
     out.scrim = getComputedStyle($('sheetscrim')).display;
-    out.wide = c ? Math.round(c.getBoundingClientRect().width) : 0;
+    out.wide = c ? Math.round(c.getBoundingClientRect().width) : 0; out.noexp = !document.querySelector('.needexp');
     out.other = document.querySelectorAll('#body [data-needopen="F2"]').length;
     const fld = c.querySelector('input[data-f]');
     fld.focus(); fld.value = 'blue'; fld.dispatchEvent(new Event('input', {bubbles: true}));
@@ -54,10 +53,10 @@ DRIVER = r"""<script>
     out.kept = document.activeElement === fld && fld.isConnected && fld.value === 'blue';
     c.querySelector('[data-closesheet]').click(); await wait(200);
     document.querySelector('#body [data-needopen="F2"]').click(); await wait(400);
-    const c2 = document.querySelector('#body .card.needexp');
+    const c2 = $('sheet').classList.contains('open') ? $('sheet') : null;
     out.frame = !!(c2 && c2.querySelector('iframe[data-keep^="cframe:"]'));
     c2.querySelector('[data-closesheet]').click(); await wait(200);
-    out.closed = !document.querySelector('#body .card.needexp') && document.querySelectorAll('#body [data-needopen]').length === 2;
+    out.closed = !$('sheet').classList.contains('open') && document.querySelectorAll('#body [data-needopen]').length === 2;
     S.view = 'home'; render(true); await wait(100);
     needOpen('F1'); await wait(400);
     out.home = getComputedStyle($('sheet')).display !== 'none' && $('sheet').classList.contains('open') && !document.querySelector('#body .card.needexp');
@@ -89,12 +88,12 @@ def test_needs_split(tmp: Path) -> None:
         o = json.loads(m.group(1).replace('&quot;', '"').replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&'))
         check('error' not in o, f'to its end ({width}px)', o.get('error'))
         check(o.get('inline') and o.get('cards') == 2, f'Needs you shows its cards ({width}px)', o)
-        check(o.get('exp') == 'need:F1' and o.get('close') and o.get('other') == 1, f'a tapped card opens in place, the others stay ({width}px)', o)
-        check(o.get('sheet') == 'none' and o.get('scrim') == 'none', f'no sheet or scrim over Needs you ({width}px)', o)
-        check(o.get('wide', 0) > width / 3, f'the opened card is the column, not a half pane ({width}px)', o)
-        check(o.get('kept'), f'a field in use in an opened card keeps its words and focus through a redraw ({width}px)', o)
-        check(o.get('frame'), f'an opened concept card shows its page framed ({width}px)', o)
-        check(o.get('closed'), f'Close folds the card back ({width}px)', o)
+        check(o.get('exp') == 'F1' and o.get('close') and o.get('other') == 1 and o.get('noexp'), f'a tapped card opens the need sheet, the cards stay ({width}px)', o)
+        check(o.get('sheet') != 'none' and o.get('scrim') != 'none', f'the sheet and its scrim show over Needs you ({width}px)', o)
+        check(o.get('wide', 0) > width / 3, f'the sheet is not a sliver ({width}px)', o)
+        check(o.get('kept'), f'a field in use in the sheet keeps its words and focus through a redraw ({width}px)', o)
+        check(o.get('frame'), f'the opened concept sheet shows its page framed ({width}px)', o)
+        check(o.get('closed'), f'Close shuts the sheet ({width}px)', o)
         check(o.get('home'), f'Home still opens the sheet ({width}px)', o)
 
 def test_same_cause_one_card() -> None:

@@ -307,7 +307,7 @@ def test_words() -> None:
     for f in ('agent_runner/page/032-status.logic.js', 'agent_runner/page/070-plan.js'):
         text = (ROOT / f).read_text(encoding='utf-8')
         check('no new tasks start' not in text, f'{f}: not the old words')
-    check('Paused: everything held' in (ROOT / 'agent_runner/page/070-plan.js').read_text(encoding='utf-8'), 'the new words')
+    check('Paused: everything held' in ''.join(((ROOT / 'agent_runner/page') / f).read_text(encoding='utf-8') for f in ('070-plan.js', '070-plan_need.js', '070-plan_task.js')), 'the new words')
 
 
 def test_setsid_child() -> None:

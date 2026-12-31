@@ -4,6 +4,10 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: page tests no longer crash in prune_notes with no config loaded (already guarded by B1318; verified) (B1325)
+- Added: research on running every provider through ACP on its plan login (docs/research/R-acp-adapter.md) (R214)
+- Changed: split the page's 070-plan.js into controls, Needs you and task cards files (C121)
+- Fixed: tests/test_loop_upgrade.py no longer fails under load: its merge queue waits until both tasks are queued (T289)
 - Added: research on OpenCode, T3 Code and Paseo as provider backends (docs/research/R-opencode-backend.md) (R212)
 - Changed: release 0.154.6 (V137)
 ## 0.154.6 (2026-12-30)
@@ -34,6 +38,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: when main fails the gate, a queued critical fix is gated alone and lands ahead of the failing stack (B1326)
 - Added: a chat's question with no stored plan ask still gets a card (its options, else Yes / No), and plan ask --host NAME stores a question on another machine's runner (F880)
 - Fixed: the container shim can no longer exec another shim and spin for ever (B1286)
+- Changed: Work page's On hold shows every parked task at once, the newest on top (F887)
+- Changed: task agents fix the project's runner settings (runner.local.toml, runner.toml) themselves instead of blocking to ask (F886)
 - Changed: the run page shows the loop logo by the greeting, at the sidebar's top and in chats, in either theme (F883)
 - Changed: merge health advises one slot fewer instead of gates_max = 3 when the machine was short of memory (F871b)
 - Changed: release 0.154.3 (V134)
@@ -45,6 +51,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: All projects no longer calls a run idle while it is merging (B1317)
 - Fixed: the runner no longer queues follow-ups nobody can use (Simulator only named as tried, a check follow-up's follow-up, retries waiting on an outside event, repeat triage) (B1320)
 - Added: the slot advice gets a button that makes its change (asking first for slots set by hand) and a Not now that keeps it quiet a week (F871c)
+- Changed: Needs you cards open the same popup as on Home at every width, in place of opening in the list (F870a)
 - Changed: confirmed the Dec 14 kept Lab sidebar change is already in the app (F877 follow-up) (T268)
 - Fixed: a device's web page stops again when a slot or gate adopts its processes (B1314), which failed the gate on main (B1316)
 - Fixed: verified live that merge health keeps a host's logs when one project lacks run.log (T270)

@@ -156,8 +156,8 @@ def test_options_page(tmp: Path) -> None:
 
 def test_one_builder(tmp: Path) -> None:
     """F582: Needs you, the Concepts view and a chat's question card all draw a concept question with conceptQuestionHTML."""
-    src = {f: (W.PAGE_DIR / f).read_text(encoding='utf-8') for f in ('070-plan.js', '023-question.logic.js', '024-questionchat.logic.js')}
-    plan = src['070-plan.js']
+    src = {f: (W.PAGE_DIR / f).read_text(encoding='utf-8') for f in ('070-plan.js', '070-plan_need.js', '070-plan_task.js', '023-question.logic.js', '024-questionchat.logic.js')}
+    plan = ''.join(src[f] for f in ('070-plan.js', '070-plan_need.js', '070-plan_task.js'))
     need = plan[plan.index('const needCard='):]
     check('conceptQuestionHTML(n,needBtns(n,i))' in need[:need.index('\n')], 'Needs you uses the builder')
     con = plan[plan.index('function conceptNeedCard('):]
@@ -301,7 +301,7 @@ def test_page_letters_b1209(tmp: Path) -> None:
         return
     eq(out[0], [['B Loop', 'A Ring', 'C Dot'], 'B'], "the page's own letters on the rows and on Go with")
     eq(out[1], [['A', 'B']], 'no letters given: by position')
-    plan = (W.PAGE_DIR / '070-plan.js').read_text(encoding='utf-8')
+    plan = ''.join((W.PAGE_DIR / f).read_text(encoding='utf-8') for f in ('070-plan.js', '070-plan_need.js', '070-plan_task.js'))
     check('optLabelAt(' in plan[plan.index('function conceptPickHTML'):plan.index('const needPage')], 'Needs you draws the same letters')
 
 
