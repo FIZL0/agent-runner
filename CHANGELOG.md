@@ -20,6 +20,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: [run] merge_test; rapid mode sets it false, so merges land without the test gate (F906)
 - Changed: a red merge batch puts out only the tasks whose files touch the failing suites; the others try again together (F903)
 - Changed: a chat waiting on your question stops its process after control_idle (the question stays under Needs you), and at most 6 chat processes stay warm (F921)
+- Fixed: nine test suites no longer leak unnamed tmp* folders into /tmp; tools/tmp_leaks.py finds any that still do (T300)
 - Changed: release 0.161.0 (V148)
 ## 0.161.0 (2026-12-31)
 
@@ -117,6 +118,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## 0.156.1 (2026-12-31)
 
 - Fixed: tests/test_runner.py red after the loop split (B1334); already repaired by the F879 merge
+- Fixed: nine test suites no longer leave unnamed temp folders in /tmp; tools/tmp_leaks.py finds any that do (T300)
 - Fixed: the gate failed everywhere once leaked test folders filled /tmp's inodes; two suites now remove theirs (B1346)
 - Changed: release 0.156.0 (V139)
 ## 0.156.0 (2026-12-31)

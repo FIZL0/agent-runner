@@ -1,6 +1,7 @@
 """F497: STATE gets written even while a reader blocks the rename (Windows)."""
 import sys
 import tempfile
+import _tmproot  # noqa: F401  T300: its temp folders are removed at exit
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
