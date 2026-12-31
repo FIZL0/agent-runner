@@ -398,15 +398,17 @@ def main(argv: list[str] | None = None, stdin=None) -> int:
     cwd = os.getcwd()
     notes = Path(a['notes'])
     t = Transcript(notes, a['sid'], cwd, a['model'])
+    if provider_of(a['model']) == 'codex':  # F890d: a ChatGPT login only, checked before any install or start
+        from agent_runner import acp_codex
+        if why := acp_codex.refusal():
+            print(why, file=sys.stderr)
+            t.note(why)
+            return 1
     c = Client(a['agent'] or agent_argv(a['model']), cwd, a['fence'], t)
     if a['quiet']:
         c.quiet = a['quiet']
     q = tells(stdin or sys.stdin)
     try:
-        if provider_of(a['model']) == 'codex':  # F890d: a ChatGPT login only, never an API key
-            from agent_runner import acp_codex
-            if why := acp_codex.refusal():
-                raise RuntimeError(why)
         agent_sid = start(c, notes, a['sid'], cwd, a['resume'])
         if not a['resume']:
             first = '\n\n'.join(Path(f).read_text(encoding='utf-8') for f in (a['system_file'], a['prompt_file'])

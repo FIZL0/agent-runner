@@ -111,8 +111,7 @@ def main() -> None:
         auth.write_text(json.dumps({'auth_mode': 'apikey'}))
         log.write_text('')
         code = acp.main([*base, 'sid2', '--prompt-file', str(tmp / 'brief.md')], stdin=io.StringIO(''))
-        check('an API-key login stops the session before the agent starts a session', code == 1
-              and not any(c.get('method') == 'session/new' for c in lines(log)), code)
+        check('an API-key login stops the session before the agent starts', code == 1 and lines(log) == [], code)
     finally:
         os.chdir(cwd0)
 
