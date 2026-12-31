@@ -7,3 +7,8 @@
 - Checks: tests/test_web_followups.py (rows, actions, headless Chromium page: collapsed, Start, Start all, Drop), test_web_work, test_web_scheduled, test_web_shared pass.
 
 **Not verified**: the list on a real run with followups = "ask" set (this machine's runner config not changed); the headless test covers the drawing.
+
+## Review
+- "filter not checking follow-up": P.PRI_TAG is `\(follow-up, LEVEL\)`, so it does; kept a copy of the filter on the main checkout's lines since `sched.followups_held` reads a branch's plan text.
+- F872's skipped check (the list on the Plan page) is now the headless page test in tests/test_web_followups.py.
+- Start all with a partial failure: the rows that did move go at the next snapshot (a few seconds); left as is.
