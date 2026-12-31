@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: Lazyrunner shortcuts work with Caps Lock on, and Shift+letter acts as the letter when it has no Shift shortcut (B1340)
 - Changed: release 0.158.0 (V142)
 ## 0.158.0 (2026-12-31)
 
