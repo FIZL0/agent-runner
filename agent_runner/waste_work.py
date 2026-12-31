@@ -238,8 +238,62 @@ def findings(name: str, s: dict, tok: dict | None = None) -> list[dict]:
     return out
 
 
-def check(name: str, text: str, now: float | None = None, transcripts: list[Path] | None = None) -> tuple[dict, list[dict]]:
+def records(path: Path, now: float | None = None, window: float = WINDOW, host: str | None = None) -> list[dict]:
+    """F926: the gate record's lines (gate_pool's .runner/gates.jsonl) that ended in the window, of `host` when
+    given; a broken line is skipped."""
+    now = time.time() if now is None else now
+    out = []
+    try:
+        lines = Path(path).read_text(encoding='utf-8', errors='replace').splitlines()
+    except OSError:
+        return []
+    for ln in lines:
+        try:
+            r = json.loads(ln)
+            end = float(r['end'])
+        except (ValueError, KeyError, TypeError):
+            continue
+        if now - window <= end <= now and (host is None or r.get('host') in (None, host)):
+            out.append(r)
+    return out
+
+
+def from_records(s: dict, recs: list[dict]) -> dict:
+    """F926: true gate minutes from the gate record, in place of those guessed from run.log lines; also the gates
+    that failed before any suite ran, and the deepest stack."""
+    if not recs:
+        return s
+    s['gate_minutes'] = sum(float(r.get('minutes') or 0) for r in recs)
+    s['gates'] = max(s['gates'], len(recs))
+    s['no_tests'] = sum(1 for r in recs if r.get('no_tests'))
+    s['deepest'] = max(s['deepest'], max(int(r.get('depth') or 0) for r in recs))
+    s['minutes_from'] = 'record'
+    gated = max(s['landed'] - s['rapid'], 0)
+    s['gates_per_landing'] = s['gates'] / gated if gated else 0.0
+    s['minutes_per_landing'] = s['gate_minutes'] / gated if gated else 0.0
+    return s
+
+
+def _own_record(name: str) -> Path | None:
+    """F926: this machine's gate record, for a run log of this machine (merge_health names them 'x (host)')."""
+    import socket
+    try:
+        from agent_runner import state
+        p = Path(state.ROOT) / '.runner' / 'gates.jsonl'
+    except Exception:  # noqa: BLE001
+        return None
+    if name != 'run.log' and not name.endswith(f'({socket.gethostname()})'):
+        return None
+    return p if p.exists() else None
+
+
+def check(name: str, text: str, now: float | None = None, transcripts: list[Path] | None = None,
+          record: Path | None = None) -> tuple[dict, list[dict]]:
     s = stats(parse(text), now)
+    rec = record if record is not None else _own_record(name)
+    if rec is not None:
+        import socket
+        from_records(s, records(rec, now, host=socket.gethostname() if record is None else None))
     tok = tokens([session(p) for p in transcripts], s['no_commit']) if transcripts else None
     if tok:
         s['tokens'] = tok
@@ -252,7 +306,8 @@ def line(s: dict) -> str:
             f'(at once {s["ahead_fast"]}, ran tests {s["ahead_ran"]}, deepest {s["deepest"]}), own fails '
             f'{s["own_fail"]}, killed {s["killed"]}, restarted {s["restarted"]}, empty repairs {s["empty_repairs"]}, '
             f'suites failing 3+: {s["suites_failing"]}, tasks again 3+: {s["tasks_again"]}, no commit: '
-            f'{len(s["no_commit"])}')
+            f'{len(s["no_commit"])}' + (f', failed before any test {s["no_tests"]} (gate record)'
+                                         if 'no_tests' in s else ''))
 
 
 def main(argv: list[str]) -> int:
@@ -264,7 +319,9 @@ def main(argv: list[str]) -> int:
     if '--tokens' in argv:
         from agent_runner.cost import worker_transcripts
         paths = worker_transcripts(1 if now is None else max(1.0, (time.time() - now) / 86400 + 1))
-    s, found = check(path.name, path.read_text(encoding='utf-8', errors='replace'), now, paths)
+    rec = path.parent / 'gates.jsonl'  # F926: the gate record beside the run log
+    s, found = check(path.name, path.read_text(encoding='utf-8', errors='replace'), now, paths,
+                     rec if rec.exists() else None)
     print(line(s))
     if 'tokens' in s:
         t = s['tokens']
