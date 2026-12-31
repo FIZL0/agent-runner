@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the merge queue skips the test gate when [run] merge_test is off (rapid mode); F905 only skipped it outside the queue (F906)
 - Added: [run] merge_test; rapid mode sets it false, so merges land without the test gate (F906)
 - Changed: release 0.161.0 (V148)
 ## 0.161.0 (2026-12-31)
