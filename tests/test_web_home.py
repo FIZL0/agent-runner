@@ -1759,5 +1759,31 @@ def test_step_cmd_wraps_f796(tmp: Path) -> None:
     check(i > 0 and 'white-space:pre-wrap;overflow-wrap:anywhere' in src[i:i + 120], 'the step pre wraps its command', src[i:i + 120])
 
 
+def test_icon_ring_b1353(tmp: Path) -> None:
+    """B1353: the Home Screen icon is the favicon's mark: an open ring with a dot, not three bars."""
+    import zlib as Z
+    from agent_runner import home_screen as HS
+    png = HS.icon(192)
+    data, i = b'', 8
+    while i < len(png):
+        n = int.from_bytes(png[i:i + 4], 'big')
+        if png[i + 4:i + 8] == b'IDAT':
+            data += png[i + 8:i + 8 + n]
+        i += 12 + n
+    raw, w = Z.decompress(data), 192
+
+    def px(fx: float, fy: float) -> tuple:
+        x, y = int(fx * w), int(fy * w)
+        o = y * (w * 3 + 1) + 1 + x * 3
+        return tuple(raw[o:o + 3])
+    s = 0.75 / 32  # the mark's 32-unit box over 3/4 of the icon
+    eq(px(0.5, 0.5), HS.MARK, 'the dot at the centre')
+    for fx, fy in ((0.5 - 11 * s, 0.5), (0.5, 0.5 + 11 * s), (0.5 + 11 * s, 0.5)):
+        eq(px(fx, fy), HS.MARK, f'the ring at {fx:.2f},{fy:.2f}')
+    for fx, fy in ((0.5, 0.5 - 7.5 * s), (0.5 - 7.5 * s, 0.5), (0.5 + 7.5 * s, 0.5), (0.5, 0.5 + 7.5 * s), (0.05, 0.05)):
+        eq(px(fx, fy), HS.BACK, f'the accent between dot and ring at {fx:.2f},{fy:.2f}')
+    eq(px(0.5 + 11 * s * 0.0, 0.5 - 11 * s), HS.BACK, 'the ring opens at the top, as the favicon')
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(test_sheet_frame_b955), in_tmp(test_answered_leaves_tray_b956), in_tmp(test_concept_question_frame_b957), in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569), in_tmp(test_concept_option_rows_f605), in_tmp(test_all_projects_answer_stuck_f698), in_tmp(test_all_projects_extras_f699), in_tmp(test_all_projects_extras_f700), in_tmp(test_need_open_resumes_chat_f708), in_tmp(test_plain_link_no_options_page_b1041), in_tmp(test_step_cmd_wraps_f796), in_tmp(test_relative_concept_link_b1182), in_tmp(test_sudo_steps_page_f797)]))
+    raise SystemExit(report([in_tmp(test_sheet_frame_b955), in_tmp(test_answered_leaves_tray_b956), in_tmp(test_concept_question_frame_b957), in_tmp(test_slot_badge_bug4), in_tmp(test_login_banner_f126a), in_tmp(test_need_popup_f162), in_tmp(test_sheet_over_sheet_f189b), in_tmp(test_need_picture_moves_f189), in_tmp(test_need_give_page_f175a), in_tmp(test_give_route_f175a), in_tmp(test_need_note_f162), in_tmp(test_pitch_note_f162a), in_tmp(test_shot_f162), in_tmp(test_home_switcher_f134), in_tmp(test_switch_home_f203), in_tmp(test_home_actions_f150), in_tmp(test_home_screen_b179), in_tmp(test_icon_ring_b1353), in_tmp(test_project_name_b153), in_tmp(test_home_f426a), in_tmp(test_status_view_f124), in_tmp(test_pull_refresh_f401), in_tmp(test_page_gzip_b769a), in_tmp(test_home_new_chat_f196f), in_tmp(test_concept_popup_f197b3), in_tmp(test_chat_opens_open_chat_f209c1), in_tmp(test_sign_in_devices_f543), in_tmp(test_decide_frame_f569), in_tmp(test_concept_option_rows_f605), in_tmp(test_all_projects_answer_stuck_f698), in_tmp(test_all_projects_extras_f699), in_tmp(test_all_projects_extras_f700), in_tmp(test_need_open_resumes_chat_f708), in_tmp(test_plain_link_no_options_page_b1041), in_tmp(test_step_cmd_wraps_f796), in_tmp(test_relative_concept_link_b1182), in_tmp(test_sudo_steps_page_f797)]))
