@@ -60,19 +60,19 @@ out.rows=vis.slice(-10).map(r=>{const b=r.getBoundingClientRect();return [r.text
 out.frameBottom=fr&&fr.bottom;const qb=$('feedqueued');out.band=!!(qb&&!qb.hidden&&qb.textContent.trim());out.ownQueued=!!(FD.foot&&FD.foot.queued);
 const dock=$('dock'), chips=dock&&dock.querySelector('.schips,.chips');
 if(dock){const b=dock.getBoundingClientRect();out.dockTop=b.top;out.dockBottom=b.bottom}
-if(chips){const b=chips.getBoundingClientRect();out.chipsTop=b.top;out.chipsBottom=b.bottom}
+if(chips){const b=chips.getBoundingClientRect();out.chipsTop=b.top;out.chipsBottom=b.bottom;out.chips=chips.textContent.trim()}
 }catch(e){out.error=String(e.stack||e)}
 const p=document.createElement('pre');p.id='shotout';p.style.display='none';p.textContent=JSON.stringify(out);document.body.appendChild(p)})()</script>"""
 
 
-def snapshot() -> dict:
+def snapshot(model: str = '') -> dict:
     """One live chat, and the run's controls (so the dock has its chips row)."""
     from agent_runner import ui_model as U
     from agent_runner import control_misc
     control_misc.prune_notes = lambda: None  # B1323: no run here, so no notes folder to tidy
     return {'up': True, 'project': 'p', 'boot': 'b', 'at': 1, 'status': [], 'needs': [], 'concepts': [], 'log': [],
             'release_acts': [], 'releases': [], 'queue': [], 'shelved': [], 'asks': {}, 'controls': U.controls(),
-            'sessions': [{'name': NAME, 'title': 'Chat', 'state': 'live'}]}
+            'sessions': [{'name': NAME, 'title': 'Chat', 'state': 'live', **({'model': model} if model else {})}]}
 
 
 def chrome() -> str | None:
@@ -84,9 +84,9 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
-def page(wait_ms: int, settle_ms: int = 800, pre: str = '') -> bytes:
+def page(wait_ms: int, settle_ms: int = 800, pre: str = '', model: str = '') -> bytes:
     html = re.sub(r'<link rel="stylesheet" href="https[^>]*>', '', web_snapshot.page_html().decode())
-    snap = json.dumps(snapshot()).replace('&', '&amp;').replace('"', '&quot;')
+    snap = json.dumps(snapshot(model)).replace('&', '&amp;').replace('"', '&quot;')
     stub = STUB.replace('<script>', f'<script data-snap="{snap}">', 1)
     probe = PROBE.replace('__NAME__', NAME).replace('__WAIT__', str(wait_ms // 100)).replace('__SETTLE__', str(settle_ms)).replace('__PRE__', pre or '0')
     return html.replace('<head>', '<head>' + stub, 1).replace('</body>', probe + '</body>', 1).encode()
@@ -95,8 +95,8 @@ def page(wait_ms: int, settle_ms: int = 800, pre: str = '') -> bytes:
 class Serve:
     """The run page's part of the chain, on a free port of its own; ttyd behind it on another."""
 
-    def __init__(self, ttyd_port: int, wait_ms: int, settle_ms: int = 800, pre: str = ''):
-        app = page(wait_ms, settle_ms, pre)
+    def __init__(self, ttyd_port: int, wait_ms: int, settle_ms: int = 800, pre: str = '', model: str = ''):
+        app = page(wait_ms, settle_ms, pre, model)
 
         class H(BaseHTTPRequestHandler):
             def log_message(self, *a):
@@ -201,8 +201,39 @@ def claude_cmd(prompt: str = 'Reply with exactly the word: ready') -> list[str] 
     return ['env', '-u', 'CLAUDE_CONFIG_DIR', 'sh', '-c', f'cd {shlex.quote(work)} && exec {shlex.quote(exe)} {shlex.quote(prompt)}']
 
 
+E = '\x1b'
+
+
+def provider_screens() -> dict[str, dict]:
+    """T277: recorded screens of each provider's chat session, as its agent CLI (or the runner's harness loop) leaves
+    them: 'end' at a turn's end (its last line 'done'), 'queued' while it works with two messages queued. 'model' is
+    what the run page's model chip says ('' for Claude Code, which has its own chips), 'own' whether the session draws
+    queued messages itself (only Claude Code does: B1323), so the page draws its queued band for the others."""
+    story = [f'  answer line {i}' for i in range(30)]
+    q1, q2 = 'first queued message', 'second queued message'
+    harness_end = story + ['', '• done · 3 tool calls · 12s', '', '› ']
+    harness_busy = story + ['', '• working · 4s', '', '› ']
+    return {
+        'claude': {'model': '', 'own': True, 'end': claude_end(30),
+                   'queued': story + ['', f'{E}[48;5;236m❯ {q1}{E}[49m', '', f'{E}[48;5;236m❯ {q2}{E}[49m',
+                                      '  ⎿  Queued · ctrl+x ctrl+s to send now', RULE,
+                                      f'❯\u00a0{E}[2mPress up to edit queued messages{E}[0m', RULE,
+                                      '  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt']},
+        'codex': {'model': 'Codex · gpt-5', 'own': False, 'end': harness_end, 'queued': harness_busy},
+        'copilot': {'model': 'GitHub Copilot · gpt-4.1', 'own': False,
+                    'end': story + ['', '✓ done', '', '> '], 'queued': story + ['', '◉ Thinking…', '', '> ']},
+        'gemini': {'model': 'Gemini · gemini-2.5-pro', 'own': False, 'end': harness_end, 'queued': harness_busy},
+        'antigravity': {'model': 'antigravity · default', 'own': False,
+                        'end': story + ['', '✦ done', RULE, '> ', RULE], 'queued': story + ['', '⠋ Working… (esc to cancel)', RULE, '> ', RULE]},
+        'ollama': {'model': 'Ollama · qwen3:8b', 'own': False, 'end': harness_end, 'queued': harness_busy},
+    }
+
+
+QUEUE_PRE = "addSent('c1','first queued message');addSent('c1','second queued message');feedSkin()"
+
+
 def shoot(width: int, lines: list[str], png: Path, height: int = 800, wait_ms: int = 8000,
-          cmd: list[str] | None = None, settle_ms: int = 800, pre: str = '') -> dict:
+          cmd: list[str] | None = None, settle_ms: int = 800, pre: str = '', model: str = '') -> dict:
     """The run page at `width` x `height` with the chat on a session that printed `lines` and now waits.
     `cmd` (T237): run that command in ttyd instead (a real agent CLI, e.g. `claude_cmd()`), and give it `settle_ms`
     after the frame's first draw to reach its screen before the probe measures. `pre` (B1323): JS the page runs once
@@ -225,7 +256,7 @@ def shoot(width: int, lines: list[str], png: Path, height: int = 800, wait_ms: i
                 break
             except OSError:
                 time.sleep(0.1)
-        srv = Serve(tport, wait_ms, settle_ms, pre)
+        srv = Serve(tport, wait_ms, settle_ms, pre, model)
         url = f'http://127.0.0.1:{srv.port}/?t={TOKEN}'
         return _drive(chromium, url, width, height, png, tmp, wait_ms)
     finally:

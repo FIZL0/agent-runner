@@ -334,11 +334,48 @@ console.log(JSON.stringify({{shut, tap1, opened, again: lines().map(l => l.t), o
     eq(o.get('other'), False, 'a tap elsewhere is not one')
 
 
+def test_provider_matrix() -> None:
+    """T277: the chat drawn on every provider, each a case: its end screen (the last line above the dock), its model
+    chip, its queued messages drawn once (by the session for Claude Code, else by the page's queued band), at 390 and
+    1280; then the shots compared: the dock stands where Claude Code's does on every provider."""
+    print('every provider\'s chat on the run page')
+    import _session_shot as SS
+    keep = os.environ.get('SESSION_SHOT_DIR')
+    tmp = Path(keep) if keep else Path(tempfile.mkdtemp(prefix='t277-'))
+    try:
+        for width in (390, 1280):
+            base = None
+            for name, p in SS.provider_screens().items():
+                case = f'{name} at {width}'
+                got = SS.shoot(width, p['end'], tmp / f'{name}-end-{width}.png', model=p['model'])
+                if 'skip' in got:
+                    print(f'  skip: {got["skip"]}')
+                    return
+                check('error' not in got and got.get('drawn'), f'{case}: the session is drawn', got.get('error'))
+                done = [r for r in got.get('rows') or [] if 'done' in r[0]]
+                check(done and got.get('chipsTop') is not None and done[-1][2] <= got['chipsTop'] + 1,
+                      f'{case}: the end line stands above the dock', (done, got.get('chipsTop')))
+                if p['model']:
+                    has(got.get('chips') or '', p['model'], f'{case}: the model chip names it')
+                check(got.get('shot') and Path(got['shot']).stat().st_size > 1000, f'{case}: a screenshot was taken')
+                geo = {k: round(got.get(k) or 0) for k in ('dockTop', 'dockBottom', 'chipsTop')}  # not the frame's end: Claude Code's prompt goes under the dock on purpose
+                if base is None:
+                    base = geo
+                eq(geo, base, f'{case}: the dock and the session stand where Claude Code\'s do')
+                got = SS.shoot(width, p['queued'], tmp / f'{name}-queued-{width}.png', pre=SS.QUEUE_PRE, model=p['model'])
+                check('error' not in got, f'{case} queued: the probe ran', got.get('error'))
+                eq((bool(got.get('ownQueued')), bool(got.get('band'))), (p['own'], not p['own']),
+                   f'{case}: queued messages drawn once (by the session, else the band)')
+    finally:
+        if not keep:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix='ar-web-harness-', ignore_cleanup_errors=True) as d:
         env = Env(Path(d).resolve())
         page = None
-        tests = [test_queued_bubble, lambda: test_model_words(env), lambda: test_page(env), lambda: test_tally_open(env)]
+        tests = [test_queued_bubble, test_provider_matrix, lambda: test_model_words(env), lambda: test_page(env), lambda: test_tally_open(env)]
         try:
             if shutil.which('node') and not plat.WINDOWS:
                 page = Page(env)
