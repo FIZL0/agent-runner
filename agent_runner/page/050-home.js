@@ -248,7 +248,7 @@ function projectsHTML(){
   if(HOME_PAGE&&!atAll())return offHTML();
   if(H.tab==='devices')return devOn()?devHTML():devicesHTML();
   const ps=projectsNow(), asks=projectAsks(ps), total=homeNeeds()-snoozedNeeds(ps)+H.alerts.length;
-  const alerts=H.alerts.map(a=>card(`<div class="row"><div class="who">${I.alert}</div><div class="grow">${esc(a.what)}</div>${a.clean?`<button class="btn acc" data-devopen="${esc(a.device)}">Clean</button>`:''}</div>`,'need')).join('')+(H.devices||[]).map(devAdviceCard).join('');  // F885
+  const alerts=H.alerts.map(a=>card(`<div class="row"><div class="who">${I.alert}</div><div class="grow">${esc(a.what)}</div>${a.clean?`<button class="btn acc" data-devopen="${esc(a.device)}">Clean</button>`:''}</div>`,'need')).join('')+(typeof devAdviceCard==='function'?(H.devices||[]).map(devAdviceCard).join(''):'');  // F885
   const seen=askSeen(asks), all=byNeeds(ps).filter(p=>(p.asks||[]).length&&!projectSnoozed(p)).sort((x,y)=>(y.needs||0)-(x.needs||0)).map(p=>projectNeedCard(p,seen)).join('');
   const needs=`<div class="sec">Needs you${total?` · <span data-k="n:sec" data-roll data-v="${total}">${total}</span>`:''}<span class="ln"></span>${taskBtn()}</div>${taskForm(ps)}${alerts}${all}${total?'':emptyCard('Nothing needs you.')}${snoozedHTML(ps)}`;  // F700
   const pins=byNeeds(ps).filter(projectPinned), quiet=byNeeds(ps).filter(p=>!projectPinned(p)&&projectQuiet(p)), rest=p=>!projectPinned(p)&&!projectQuiet(p);
