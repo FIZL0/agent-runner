@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a Chats search hit on a message opens the chat scrolled to that message (F878)
 - Changed: release 0.158.0 (V142)
 ## 0.158.0 (2026-12-31)
 
