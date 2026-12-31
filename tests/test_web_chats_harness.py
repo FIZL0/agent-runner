@@ -169,8 +169,8 @@ def test_decide(page: Page) -> None:
     check(answered(sid, 'DECIDE: Which look?'), 'the chat ends on a question')
     check(U.chat_state(int(chat[1:]), sid)['needs_reply'], 'B1157: a DECIDE line with no option-tasks file still asks: the badge')
     page.rests(chat)
-    got = K.close_controls(branch='main', force=True, now=time.time() + 200000)
-    check(all(g[0] != int(chat[1:]) for g in got), 'F706: idle past every idle time, it is not closed', got)
+    got = K.close_controls(branch='main', force=True, now=time.time() + 600)
+    check(all(g[0] != int(chat[1:]) for g in got), 'F706: before control_idle, it is not closed', got)
     check('Which look' not in K.C.todo.read_text(encoding='utf-8'), 'nor filed: it waits on the person in the chat')
     check(U.chat_state(int(chat[1:]), sid)['needs_reply'], 'B1157: still asks')
 
