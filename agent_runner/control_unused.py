@@ -23,7 +23,7 @@ def unused(n: int, sid: str) -> bool:
             return False
     if not sid or not transcript(sid):
         return True
-    st = _cs(sid)
+    st = K.control_state(entries(sid, skip_bad=True))  # C114: kept uncached: tests and callers mock slots.entries
     return not st['said'] and st['last'] in ('', 'claude') and not st['running'] and not K.control_renamed(st, n)
 
 
@@ -47,8 +47,3 @@ def close(n: int, pid: int, pidf, sid: str, now: float | None = None, out: list 
         out.append((n, 'closed', why))
     return True
 
-
-def _cs(sid):
-    """C114: the session's parsed state, cached by transcript size and mtime."""
-    from agent_runner.control_cache import cached_state
-    return cached_state(sid)
