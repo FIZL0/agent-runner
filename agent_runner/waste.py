@@ -303,7 +303,15 @@ class Watcher:
         for g in gates:
             self.write(now, {'what': g['path'], 'kind': 'gate', 'why': f'gate tree unused for {waste_gates.AGE / 86400:g} days',
                              'size': g['size']})
-        return gone + gates
+        try:  # F911b: build output of idle, fully pushed repair trees
+            from agent_runner import waste_repair
+            builds = waste_repair.clean_repairs(waste_repair.project_homes(), now)
+        except Exception:  # noqa: BLE001 - the watcher goes on without it
+            builds = []
+        for g in builds:
+            self.write(now, {'what': g['path'], 'kind': 'build', 'why': 'idle repair tree\'s build output',
+                             'size': g['size']})
+        return gone + gates + builds
 
     def write(self, now: float, f: dict) -> None:
         if not self.store:
