@@ -1331,7 +1331,7 @@ def pick_run(rows: list[dict], key=ticking_key, show=None, paint: PickerPaint | 
 
 def open_link(url: str) -> str:
     import webbrowser
-    return 'opened in the browser' if webbrowser.open(url) else f'no browser here: {url}'
+    return f'sent to the browser; if nothing opened, use: {url}' if webbrowser.open(url) else f'no browser here: {url}'
 
 
 def wayland_env() -> dict | None:

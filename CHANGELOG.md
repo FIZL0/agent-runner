@@ -17,6 +17,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: a chat's card of a question it stored in another project (plan ask --project) counts, queues and closes in that project (B1345)
 - Changed: the Lab row on Tools opens the agent-lab project's run page, shown only when Runner Home lists agent-lab; the old built-in /lab page is gone (B1337)
 - Fixed: a cancelled or force-stopped merge gate no longer leaves processes behind (B1344)
+- Changed: the launcher's Enter says 'sent to the browser; if nothing opened, use:' with the localhost link instead of claiming it opened (F865b)
 - Changed: merge health reads each ssh host's memory records, so a remote machine short of memory is advised fewer slots, not more gates (F884)
 - Changed: T291 recorded that F886's settings-fix instructions reach agents only after the runner restarts (T291)
 - Changed: release 0.155.0 (V138)

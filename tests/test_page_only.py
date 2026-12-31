@@ -598,6 +598,18 @@ def test_private(tmp: Path) -> None:
             th.join(10)
 
 
+def test_sent_not_opened_f865b() -> None:
+    print('F865b: Enter says sent to the browser and keeps the localhost link; no browser names the other-devices link')
+    loc, far = 'http://localhost:7000/', 'http://host.lan:7000/'
+    with mock.patch('webbrowser.open', return_value=True) as op:
+        said = P.open_here(M.open_link, far, loc)
+    eq(op.call_args[0][0], loc, 'opens the localhost link')
+    eq(said, f'sent to the browser; if nothing opened, use: {loc}', 'never claims opened, keeps the localhost link')
+    check('opened' not in said.split(';')[0], 'no opened claim')
+    with mock.patch('webbrowser.open', return_value=False):
+        eq(P.open_here(M.open_link, far, loc), f'no browser here: {far}', 'over ssh: the other-devices link')
+
+
 def test_service_scope() -> None:
     print('B800: only in a service is a process taken out of it, and only where systemd-run does it')
     real, text = Path.read_text, ['']
@@ -684,4 +696,4 @@ def in_tmp(f):
 
 if __name__ == '__main__':
     sys.exit(report([in_tmp(test_serves), in_tmp(test_start_from_page), in_tmp(test_ends), in_tmp(test_home_starts), in_tmp(test_stop_command), in_tmp(test_open_page), in_tmp(test_private),
-                     in_tmp(test_hand_over), in_tmp(test_lock_look), test_service_scope, in_tmp(test_outlives_service), in_tmp(test_power), in_tmp(test_project_gone)]))
+                     in_tmp(test_hand_over), in_tmp(test_lock_look), test_service_scope, test_sent_not_opened_f865b, in_tmp(test_outlives_service), in_tmp(test_power), in_tmp(test_project_gone)]))
