@@ -32,3 +32,9 @@ by user"); fixed by the re-tell prompt.
   to end: needs a run of its own on a scratch project with this config, beyond one session's time; the parts
   (backend routing, real Copilot session with fence) were checked separately.
 - `--model` names: the real run used Copilot's default model (no name); a named model was not tried.
+
+## Second session
+Brought the wip work onto current main (setting_words merged with --3way). Review: a call with a `cmd` key of any
+kind is now fenced too. Left as is: reject falls back to reject_always (a stronger deny, still safe); a finish
+mid-turn ends the session only after that turn; all copilot: sessions on backend_for go to ACP (control/feed use
+other paths). The end-to-end D task check remains not verified (see above).

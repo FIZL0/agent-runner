@@ -62,7 +62,7 @@ def fence_input(tool_call: dict) -> tuple[str, dict] | None:
     None for one the fence does not look at (a read, a fetch)."""
     kind = str(tool_call.get('kind') or '')
     raw = tool_call.get('rawInput') if isinstance(tool_call.get('rawInput'), dict) else {}
-    if kind == 'execute' or 'command' in raw:
+    if kind == 'execute' or 'command' in raw or 'cmd' in raw:
         cmd = raw.get('command') or raw.get('cmd') or tool_call.get('title') or ''
         if isinstance(cmd, list):
             cmd = shlex.join(map(str, cmd))
