@@ -6,6 +6,9 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Changed: release 0.162.0 (V149)
 ## 0.162.0 (2026-12-31)
+- Fixed: the merge queue's gate pool skips a tree that already passed its gate (F915)
+- Changed: release 0.161.0 (V148)
+## 0.161.0 (2026-12-31)
 
 - Added: Antigravity sessions read token counts from the stream usage and pass --effort (F919)
 - Fixed: the Home Screen and manifest icon is the app's ring-and-dot mark, as the tab icon, not three bars (B1353)

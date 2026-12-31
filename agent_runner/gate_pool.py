@@ -142,7 +142,8 @@ class GatePool:
                  prepare: Callable[[str, Path], None] | None = None,
                  file_flake: Callable[[str, str], None] | None = None,
                  can_start: Callable[[], bool] = memory_ok, timeout: float | None = None,
-                 trim: Callable[[Path, str, str], bool] | None = None):
+                 trim: Callable[[Path, str, str], bool] | None = None,
+                 kept: Callable[[Path], Path | None] | None = None):
         self.root, self.gate_cmd, self.repo = Path(root), gate_cmd, repo
         self.fixed_size = size  # B1258: None follows `[run] gates_max`, read again at each start
         self.size = size or gates_max()
@@ -160,6 +161,9 @@ class GatePool:
         # whole with a why); by default the run's own when the pool has a repo (a real run), else none.
         self.trim = trim if trim is not None else (_slots_trim if repo else None)
         self.extras_done = False
+        # F915: `kept(dir)` is the pass file of the exact tree in a gate worktree (<notes>/gates/<key>.pass, as
+        # `merge.merge_gate` keeps them): a tree that passed once is not gated again. The run's own with a repo.
+        self.kept = kept if kept is not None else (_kept_pass if repo else None)
         with _POOLS_LOCK:
             _POOLS.add(self)
 
@@ -258,9 +262,19 @@ class GatePool:
         try:
             if self.prepare:
                 self.prepare(entry, g.dir)
-            cmd = self.gate_cmd(entry, g.dir)
-            rc, out = self._shell(g, cmd)
-            res = self._judge(g, entry, rc, out, cmd)
+            mark = self._kept(g.dir)
+            if mark is not None and mark.exists():
+                res = Result(entry, 'pass', 'the gate already passed on this exact tree; not run again')
+            else:
+                cmd = self.gate_cmd(entry, g.dir)
+                rc, out = self._shell(g, cmd)
+                res = self._judge(g, entry, rc, out, cmd)
+                if mark is not None and res.status == 'pass' and not g.cancelled and not g.paused:
+                    try:
+                        mark.parent.mkdir(parents=True, exist_ok=True)
+                        mark.write_text(entry + '\n', encoding='utf-8')
+                    except OSError:
+                        pass
         except Exception as e:  # noqa: BLE001 - a broken gate fails its entry, never the pool
             res = Result(entry, 'fail', f'the gate could not run: {e}')
         with self.lock:
@@ -271,6 +285,15 @@ class GatePool:
             self.results[entry] = res
             g.entry, g.proc = None, None
             self.done.notify_all()
+
+    def _kept(self, d: Path) -> Path | None:
+        """F915: the pass file of the tree in `d`, or None (no cache, or its key could not be read)."""
+        if not self.kept:
+            return None
+        try:
+            return self.kept(d)
+        except Exception:  # noqa: BLE001 - no key: the gate runs
+            return None
 
     def _judge(self, g: _Gate, entry: str, rc, out: str, cmd: str | None = None) -> Result:
         if rc == 0:
@@ -368,6 +391,14 @@ class GatePool:
 CLEANING = '\0cleaning'  # B1245: the entry of a gate held while its worktree is cleaned
 _POOLS: 'weakref.WeakSet[GatePool]' = weakref.WeakSet()
 _POOLS_LOCK = threading.Lock()
+
+
+def _kept_pass(d: Path) -> Path | None:
+    """F915: the run's kept pass of the tree in `d`, under the key `merge.merge_gate` uses."""
+    from . import merge, state
+    if state.C is None:  # no loaded Config (a test, a bare import): no cache
+        return None
+    return state.C.notes(merge.GATES) / f'{merge.gate_key(d)}.pass'
 
 
 def _slots_trim(d: Path, what: str, why: str = '') -> bool:
