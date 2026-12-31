@@ -5,6 +5,9 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Fixed: the gate failed everywhere once leaked test folders filled /tmp's inodes; two suites now remove theirs (B1346)
+- Changed: release 0.156.0 (V139)
+## 0.156.0 (2026-12-31)
+
 - Changed: the Lab row on Tools opens the agent-lab project's run page, shown only when Runner Home lists agent-lab; the old built-in /lab page is gone (B1337)
 - Fixed: a cancelled or force-stopped merge gate no longer leaves processes behind (B1344)
 - Changed: merge health reads each ssh host's memory records, so a remote machine short of memory is advised fewer slots, not more gates (F884)

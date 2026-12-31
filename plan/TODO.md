@@ -2,7 +2,6 @@
 
 ### Next
 
-- [ ] **V139** (follow-up, critical) Release: bump the version where the project keeps it, per the project's versioning rules (e.g. its README, CHANGELOG.md or AGENTS.md), move CHANGELOG.md's Unreleased entries under the new version heading, commit to main so the release workflow tags and publishes it. Check: the release workflow passed (gh run list) and gh release view shows the new tag Versioning rules: docs/SETUP.md#versions.
 - [ ] **T301** (follow-up, critical) make the test `tests/test_reaper.py` robust: it failed under load in T291's merge gate and passed alone. Find what it races (wall-clock time, shared ports or files, other processes) and remove that, rather than widening a timeout (filed 2026-12-31) | test: tests/test_reaper.py
 - [ ] **B1345** Next try at A question stored with plan ask --project agent-runner from another project's control chat never became a decision card: not in needs, and no card in the chat that asked (B1338): Show the card in the asking chat too: its chat_question card should look in the --project store it asked into | files: agent_runner/control_ask.py | after: B1338
 - [ ] **T299** (follow-up, critical) make the test `tests/test_build_clean.py` robust: it failed under load in B1322's merge gate and passed alone. Find what it races (wall-clock time, shared ports or files, other processes) and remove that, rather than widening a timeout (filed 2026-12-30) | test: tests/test_build_clean.py
