@@ -47,6 +47,8 @@ function newsRefresh(){
 function takeSnap(s){
   if(!s||s.error){if(s&&s.error)toast(s.error,true);return}
   if(s.version)RUN_VERSION=s.version;
+  if(snapStale(S.snapLast,s))return;  // B1299b: built before one already shown, or before a run control's answer
+  S.snapLast=snapMark(S.snapLast,s);
   if(typeof labShown==='function'&&typeof labKept==='function')s=labShown(s,labKept());  // the lab's own settings
   if(typeof labReviewShown==='function'&&typeof labReviewKept==='function')s=labReviewShown(s,labReviewKept());  // and its changes to review
   const booted=!!s.boot&&s.boot!==S.snap.boot;

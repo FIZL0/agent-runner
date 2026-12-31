@@ -362,8 +362,9 @@ def covered_by(c, tid: str, ids: dict | None = None) -> str:
     t = re.escape(tid)
     pats = (rf'Next try at .*\({t}\)', rf'\b(?:drop|dropp\w*|replac\w*|remov\w*|supersed\w*|instead of)\b[^.|;]{{0,40}}?\b{t}\b',
             rf'\b{t}\b[^.|;]{{0,20}}?\b(?:is|was|gets?|now)\s+(?:replaced|dropped|removed|superseded)\b')
+    low = tid.lower()
     for i, l in ids.items():
-        if i != tid and any(re.search(p, l.split('**', 2)[-1], re.I) for p in pats):
+        if i != tid and low in l.lower() and any(re.search(p, l.split('**', 2)[-1], re.I) for p in pats):  # B1352: a line without the id is no match
             return i
     return ''
 

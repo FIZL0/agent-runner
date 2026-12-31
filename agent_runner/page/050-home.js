@@ -184,11 +184,33 @@ function projectNeedCard(p,seen){
   const asks=projectAsks([p]), n=p.needs||asks.length, at=a=>seen[askKey(a)]||Date.now();
   const old=Math.min(...asks.map(at)), top=asks.reduce((b,a)=>at(a)>at(b)?a:b,asks[0]), here=p.key===HKEY&&!HOME_PAGE;
   const age=agoWords(old), href=projectLink(HB,p.key,T)+'#'+(top.id?'need-'+top.id:'home');
-  const opts=top.id&&(p.options||{})[top.id]||[], h=PA.held.get(p.key), held=h&&h.id===top.id;
-  const body=held?`<div class="row" role="status"><span class="grow">Answering “${esc(h.name)}”</span><button type="button" class="btn" data-paundo="${esc(p.key)}">Undo</button></div>`
-    :opts.length?`<div class="btns">${opts.map((o,i)=>`<button type="button" class="btn${o.rec?' pri':''}" data-papick="${i}" data-pakey="${esc(p.key)}" data-paid="${esc(top.id)}">${esc(o.name)}</button>`).join('')}</div>`:'';
-  return card(`<div class="row"><div class="grow"><div class="small"><b>${esc(p.name||p.key)}</b> · ${n} waiting${age&&age!=='now'?` · oldest ${esc(age)}`:''}</div><b class="ell2">${esc(top.what)}</b></div><a class="btn${opts.length?'':' pri'}" href="${esc(href)}"${here?` data-askhere="${esc(top.id)}"`:''}>${opts.length?'Open':'Answer'}</a>${snoozeBtn(p)}</div>${body}`,'need',`data-k="pneed:${esc(p.key)}" data-v="${n}${held?' held':''}"`);
+  const h=PA.held.get(p.key), held=h&&h.id===top.id, it=p.items&&top.id&&p.items[top.id], name=esc(p.name||p.key);
+  /* F870c: the shared card's layout: who and how many on the top line, Snooze in the corner, the whole question at full
+     width; a tap opens its popup here. An older runner's row has no `items`: a plain card with a link */
+  const corner=`<div class="needcorner" role="group" aria-label="Snooze"><button type="button" class="icon" data-psnooze="${esc(p.key)}" aria-label="Snooze ${name}: off this list for a day" title="Snooze: off this list for a day">${I.clock||''}</button></div>`;
+  const head=`<div class="small pneedtop"><b>${name}</b> · ${n} waiting${age&&age!=='now'?` · oldest ${esc(age)}`:''}</div>`;
+  const more=n>1?`<a class="small pneedmore" href="${esc(projectLink(HB,p.key,T)+'#home')}">${n-1} more in ${name}</a>`:'';
+  const link=`href="${esc(href)}"${here?` data-askhere="${esc(top.id)}"`:''}`;
+  const status=held?`<div class="row" role="status"><span class="grow">Answering “${esc(h.name)}”</span><button type="button" class="btn" data-paundo="${esc(p.key)}">Undo</button></div>`:'';
+  const body=!it?`<div class="pneedq">${esc(top.what)}</div>${status}<div class="btns"><a class="btn pri" ${link}>Open in ${name}</a></div>`
+    :`<button type="button" class="pneedtap" data-pneedopen="${esc(p.key)}" aria-label="Open: ${esc(it.said||top.what)}">${it.label?`<span class="askkind small">${esc(projectAskKind(it.label))}</span>`:''}<span class="pneedq">${esc(it.said||top.what)}</span></button>${status}`;
+  return card(corner+head+body+more,'need hascorner pneed',`data-k="pneed:${esc(p.key)}" data-v="${n}${held?' held':''}${it?'':' plain'}"`);
 }
+const projectAskKind=l=>({DECIDE:'Your pick',CONFIRM:'Check by hand',BLOCKED:'Needs your access'})[l]||l;
+/* F870c: the popup of a project's shown item, on the Overview: its whole question, its answers (held with Undo, as on
+   the card), and the way to the rest in its project */
+function projectNeedSheet(){
+  const p=projectOf(S.sheetArg);if(!p||!(p.asks||[]).length)return `<h2>Nothing waits</h2><div class="small">It was answered.</div>`;
+  const asks=projectAsks([p]), seen=askSeen(asks), at=a=>seen[askKey(a)]||Date.now(), top=asks.reduce((b,a)=>at(a)>at(b)?a:b,asks[0]);
+  const it=(p.items||{})[top.id]||{}, opts=top.id&&(p.options||{})[top.id]||[], h=PA.held.get(p.key), held=h&&h.id===top.id, n=p.needs||asks.length, name=esc(p.name||p.key);
+  const href=projectLink(HB,p.key,T)+'#'+(top.id?'need-'+top.id:'home');
+  const ans=held?`<div class="row" role="status"><span class="grow">Answering “${esc(h.name)}”</span><button type="button" class="btn" data-paundo="${esc(p.key)}">Undo</button></div>`
+    :opts.length?`<div class="btns">${opts.map((o,i)=>`<button type="button" class="btn${o.rec?' pri':''}" data-papick="${i}" data-pakey="${esc(p.key)}" data-paid="${esc(top.id)}">${esc(o.name)}</button>`).join('')}</div>`:'';
+  return `<h2>${name}${top.id?` · ${esc(top.id)}`:''}</h2>${it.label?`<div class="small">${esc(projectAskKind(it.label))}</div>`:''}<div class="pneedq">${esc(it.said||top.what)}</div>${ans}
+    <div class="btns"><a class="btn${opts.length?'':' pri'}" href="${esc(href)}">Open in ${name}</a>${n>1?`<a class="btn" href="${esc(projectLink(HB,p.key,T)+'#home')}">${n-1} more in ${name}</a>`:''}</div>`;
+}
+if(typeof document!=='undefined')document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest('[data-pneedopen]');if(!x||!x.dataset||!x.dataset.pneedopen)return;e.stopImmediatePropagation();
+  SHEETS.pneed=projectNeedSheet;openSheet('pneed',x.dataset.pneedopen)});
 /* F698: the newest question's options, answered in place: one waits out QUESTION_HOLD with Undo, then goes to its
    project as `plan confirm ID OPTION` (Home's 'answer' action). PA.held: project key -> {id, name, timer} */
 const PA={held:new Map()};

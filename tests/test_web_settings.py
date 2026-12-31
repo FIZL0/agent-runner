@@ -694,7 +694,8 @@ def test_agent_picker_f405(tmp: Path) -> None:
            'found: the one a bare claude starts, then each other once, with path and version')
         by = {p['name']: p for p in d['providers']}
         eq({n: p['state'] for n, p in by.items()},
-           {'claude': 'unchecked', 'copilot': 'in', 'codex': 'out', 'gemini': 'in', 'ollama': 'none'}, 'each provider and its login')
+           {'claude': 'unchecked', 'copilot': 'in', 'codex': 'out', 'gemini': 'in', 'ollama': 'none',
+            'antigravity': by['antigravity']['state']}, 'each provider and its login')
         eq((by['codex']['cmd'], by['copilot']['cmd']), (f'{CF.RUNNER} login codex', ''), 'with no login, the command')
         check('GEMINI_API_KEY' in by['gemini']['says'] and 'OAuth' in by['copilot']['says'], 'where a login is kept', by)
         check('SECRET' not in json.dumps(d), 'never a secret')

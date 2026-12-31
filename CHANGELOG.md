@@ -6,11 +6,16 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Changed: control session modules reuse the cached transcript state (C114)
 - Fixed: a talked chat's process now follows [run] control_idle (not a fixed 24 h), a chat seen in a closed tab stays warm 30 min, a turn stuck 6 h stops its process; the chat stays listed and resumes, with its resume time in the log (B1287)
+- Added: R31 research Parity table for Antigravity vs Claude (R197)
+- Fixed: login:antigravity until check is accepted and waits while agy usage says a pool is used up; antigravity can be parked as capped till its reset (B1354)
+- Added: Antigravity signs in from the run app's provider logins (agy login --no-browser) and Settings shows its login state (F917)
 - Changed: checked release; nothing new since 0.160.0 (V147)
 - Changed: control_misc split into control_cache and control_idle (C115)
 - Fixed: a part-landed task's plan bookkeeping holds the landing lock, so filing a red main's fix no longer races it (B1347)
 - Added: Runner Home's waste watcher ends leftover test, gate, repair and dead-session processes; `agent-runner waste` lists them (F908)
 - Added: research on which test runs are waste (plan/research/waste-tests.md) (R220)
+- Fixed: an open run page no longer keeps a core busy: the snapshot is built ~4x cheaper and every 10 s while nothing changes (B1352)
+- Fixed: the run page no longer draws an older run state after a run control, and the header's pill says what the Run card says (B1299b)
 - Changed: release 0.160.0 (V146)
 ## 0.160.0 (2026-12-31)
 
@@ -19,6 +24,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: a merge gate stops at its first failing suite and names it (F889)
 - Changed: checked that T283's original flake gate logs are not kept (T312)
 - Changed: checked the Needs you DECIDE card (topic first) by screenshot at phone width, light and dark (T306)
+- Changed: the Overview's Needs you cards use the shared decision card layout, with Snooze in the corner and a popup to answer in place (F870c)
 - Changed: release 0.159.2 (V145)
 ## 0.159.2 (2026-12-31)
 
