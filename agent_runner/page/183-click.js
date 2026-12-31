@@ -149,6 +149,7 @@ document.addEventListener('click',async e=>{
   if(q('[data-setmodels]')){setModels();return}  // F405
   if(x=q('[data-setmore]')){openSheet('setting',x.dataset.setmore);return}
   if(q('[data-planqclear]')){setqClear('planq');return}  // F212
+  if(q('[data-chatqclear]')){setqClear('chatq');return}  // F873
   if(q('[data-planqload]')){PQ.err='';planLoad();render(true);return}
   if(q('[data-setqclear]')){setqClear();return}
   if(x=q('[data-settab]')){settingsTab(x.dataset.settab,x.dataset.id);return}  // F462

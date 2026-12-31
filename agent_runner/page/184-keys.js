@@ -63,7 +63,7 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('beforeinput',e=>{
   if((e.inputType==='insertLineBreak'||e.inputType==='insertParagraph')&&!e.isComposing&&TOUCH()&&e.target.matches&&e.target.matches('[data-in]')&&slashOpen()&&slashPicks(e.target)){e.preventDefault();slashTake(SL.i)}
 });
-document.addEventListener('input',e=>{if(e.target.matches('[data-f]')&&e.target.type!=='checkbox'){S.f[e.target.dataset.f]=e.target.value;if(e.target.dataset.now!==undefined)draftType(e.target);if(['setq','planq'].includes(e.target.dataset.f))render(true);if(e.target.dataset.f.startsWith('give')&&String(S.sure||'').startsWith('give:')){S.sure=null;render(true)}}if(e.target.matches('[data-in]')){grow(e.target);store.set(DRAFT_KEY(boxKey()),e.target.value);HI.i=null;slashShow(e.target)}});
+document.addEventListener('input',e=>{if(e.target.matches('[data-f]')&&e.target.type!=='checkbox'){S.f[e.target.dataset.f]=e.target.value;if(e.target.dataset.now!==undefined)draftType(e.target);if(['setq','planq','chatq'].includes(e.target.dataset.f))render(true);if(e.target.dataset.f.startsWith('give')&&String(S.sure||'').startsWith('give:')){S.sure=null;render(true)}}if(e.target.matches('[data-in]')){grow(e.target);store.set(DRAFT_KEY(boxKey()),e.target.value);HI.i=null;slashShow(e.target)}});
 document.addEventListener('paste',e=>{if(!e.target.matches||!e.target.matches('[data-in]'))return;
   const fs=[...(e.clipboardData?.files||[])];if(fs.length){e.preventDefault();fs.forEach(f=>upload(f,e.target))}});  // F587: a picture goes in as a ref where the cursor is
 $('file').addEventListener('cancel',holdPlus);
@@ -71,7 +71,7 @@ $('file').addEventListener('change',e=>{holdPlus();[...e.target.files].forEach(u
 document.addEventListener('dragover',e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files'))e.preventDefault()});
 document.addEventListener('drop',e=>{if(e.dataTransfer&&e.dataTransfer.files.length){e.preventDefault();[...e.dataTransfer.files].forEach(upload)}});
 /* F114, F204a: a key of the row, or the search's x, keeps the field's focus (and its keyboard) */
-for(const t of ['pointerdown','mousedown'])document.addEventListener(t,e=>{if(e.target.closest&&e.target.closest('.keys .tool,[data-feedkeys],[data-setqclear],[data-histqclear]'))e.preventDefault()});
+for(const t of ['pointerdown','mousedown'])document.addEventListener(t,e=>{if(e.target.closest&&e.target.closest('.keys .tool,[data-feedkeys],[data-setqclear],[data-histqclear],[data-chatqclear]'))e.preventDefault()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.thread)loadFeed(S.thread)});
 /* F204b: every draw looks whether Settings is in view (render()), so any way out or back counts, and so does the page hidden
    or kept by the browser; true when its search was cleared */

@@ -36,6 +36,7 @@ Home, that port taken, it is on the next free one for every interface.
                                  (`ui_model.need_give`); whether it may hold a secret is the connection's to say
     GET  /task/ID?t=TOKEN        F85: task ID's whole text (`plan ID`), for its row folded open
     GET  /plan-search?q=WORDS&t=TOKEN   F212: the tasks of TODO.md and DONE.md that match (`plan_search.search`)
+    GET  /chat-search?q=WORDS&t=TOKEN   F873: the chats, ended ones too, that match (`chat_search.search`)
     GET  /why/ID?t=TOKEN         F162: why a Needs you item waits: its agent's last words (`ui_model.need_why`)
     GET  /shot/DIR/FILE?t=TOKEN  F162: a Needs you item's picture or video (Range too), under <notes>/uploads or <notes>/asks
     GET  /concept/ID?t=TOKEN     F74: concept ID's local page copy (<notes>/concepts/ID.html), sandboxed
@@ -280,6 +281,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/plan-search':  # F212
             words = (parse_qs(urlsplit(self.path).query).get('q') or [''])[0]
             return self.send(200, json.dumps(plan_search.search(words), ensure_ascii=False))
+        if path == '/chat-search':  # F873
+            from agent_runner import chat_search
+            words = (parse_qs(urlsplit(self.path).query).get('q') or [''])[0]
+            return self.send(200, json.dumps(chat_search.search(words), ensure_ascii=False))
         if path.startswith('/why/'):  # F162
             return self.send(200, json.dumps(U.need_why(path.split('/')[2]), ensure_ascii=False))
         if path.startswith('/shot/'):  # F162
