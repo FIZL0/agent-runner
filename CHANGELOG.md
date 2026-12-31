@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: login:antigravity until check is accepted and waits while agy usage says a pool is used up; antigravity can be parked as capped till its reset (B1354)
 - Changed: checked release; nothing new since 0.160.0 (V147)
 - Changed: release 0.160.0 (V146)
 ## 0.160.0 (2026-12-31)
