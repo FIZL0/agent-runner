@@ -23,7 +23,7 @@ def unused(n: int, sid: str) -> bool:
             return False
     if not sid or not transcript(sid):
         return True
-    st = K.control_state(entries(sid, skip_bad=True))
+    st = K.control_state(entries(sid, skip_bad=True))  # C114: kept uncached: tests and callers mock slots.entries
     return not st['said'] and st['last'] in ('', 'claude') and not st['running'] and not K.control_renamed(st, n)
 
 
@@ -46,3 +46,4 @@ def close(n: int, pid: int, pidf, sid: str, now: float | None = None, out: list 
     if out is not None:
         out.append((n, 'closed', why))
     return True
+
