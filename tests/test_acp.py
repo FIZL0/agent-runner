@@ -112,7 +112,8 @@ def main() -> None:
         calls = entries(log)
         prompts = [c['params']['prompt'][0]['text'] for c in calls if c.get('method') == 'session/prompt']
         check('first prompt is rules + brief', prompts and prompts[0] == 'RULES first\n\nBRIEF: do the task', prompts)
-        check('the tell is the next prompt', len(prompts) == 2 and prompts[1] == 'please PUSH it', prompts)
+        check('the tell is the next prompt', len(prompts) == 3 and prompts[1] == 'please PUSH it', prompts)
+        check('the agent is told what the fence denied', len(prompts) == 3 and 'git fence denied' in prompts[2], prompts)
         answers = {c['permission']: c['answer'] for c in calls if 'permission' in c}
         check('git push denied by the fence', answers.get('git push origin main') == 'no', answers)
         check('git status allowed once', answers.get('git status') == 'yes', answers)
