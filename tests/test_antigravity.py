@@ -96,4 +96,22 @@ ag.usage = lambda timeout=30: ag.read_usage(f"Gemini Models\tWeekly\t40%\t{past}
 eq(U.run('login:antigravity', state_m.C)[0], U.PASSED, 'login:antigravity passes once usage is left')
 ag.usage = real_usage
 
+# F919: token counts from the stream's usage, and --effort passed through run_session
+r = ag.read_stream(['{"type":"init","conversation_id":"c"}',
+                    '{"status":"SUCCESS","response":"hi","usage":{"input_tokens":12253,"output_tokens":23,'
+                    '"thinking_tokens":21,"cache_read_tokens":0,"total_tokens":12276}}'])
+eq(ag.tokens(r)['total_tokens'], 12276, 'tokens reads total from the stream usage')
+eq(ag.tokens(r)['input_tokens'], 12253, 'tokens reads input')
+eq(ag.tokens({'input_tokens': 5, 'output_tokens': '2'})['total_tokens'], 7, 'a missing total is summed')
+eq(ag.tokens(ag.Result())['total_tokens'], 0, 'no usage is zero tokens')
+seen = {}
+real_run = ag.subprocess.run
+ag.subprocess.run = lambda cmd, **kw: seen.setdefault('cmd', cmd) and SimpleNamespace(
+    returncode=0, stdout='{"status":"SUCCESS","response":"ok"}\n', stderr='')
+got = ag.run_session('p', tmp, 'antigravity:opus', effort='high')
+ag.subprocess.run = real_run
+check('--effort' in seen['cmd'] and seen['cmd'][seen['cmd'].index('--effort') + 1] == 'high',
+      'run_session passes --effort', repr(seen.get('cmd')))
+check(got.ok, 'run_session reads the result')
+
 raise SystemExit(report([]))
