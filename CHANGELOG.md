@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: checked that live task briefs carry the fix-runner-settings rule (F886) (T314)
 - Changed: release 0.159.2 (V145)
 ## 0.159.2 (2026-12-31)
 
