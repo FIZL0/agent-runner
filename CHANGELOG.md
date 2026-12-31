@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: release 0.165.0 (V153)
 ## 0.165.0 (2026-12-31)
 
 - Added: a test runs a live merge queue with a failing stack and checks its gate stops at the first failing suite (T315)
