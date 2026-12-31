@@ -460,6 +460,8 @@ def run_gate_cmd(tid: str, d: Path, suites: list, full: bool) -> str:
     """The run's gate: `[run] test` whole, or the picked suites alone when test_map could place every change."""
     import shlex
     from agent_runner.state import C
+    if not C.run.get('merge_test', True):  # T319: rapid mode (F905) merges untested in the merge queue too
+        return 'true'
     if not full and suites and suites[0].startswith(test_map.CARGO):  # B1295: narrow `cargo test`, nothing else
         return test_map.cargo_narrow(C.run['test'] or '', suites) or C.run['test'] or 'true'
     if full or not suites or not all((Path(d) / 'tests' / s).is_file() for s in suites):
