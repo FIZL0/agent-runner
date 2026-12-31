@@ -56,6 +56,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: research on which test runs are waste (plan/research/waste-tests.md) (R220)
 - Fixed: an open run page no longer keeps a core busy: the snapshot is built ~4x cheaper and every 10 s while nothing changes (B1352)
 - Fixed: the run page no longer draws an older run state after a run control, and the header's pill says what the Run card says (B1299b)
+- Added: Chats: Search deeper under Find a chat starts one cheap search session that finds up to three chats by meaning; a tap opens one (F874)
 - Changed: release 0.160.0 (V146)
 
 ## 0.160.0 (2026-12-31)
