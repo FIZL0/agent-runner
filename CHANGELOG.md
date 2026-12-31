@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: re-ran the Run card button-position check for B1301 (T294)
 - Changed: merge health reads each ssh host's memory records, so a remote machine short of memory is advised fewer slots, not more gates (F884)
 - Changed: T291 recorded that F886's settings-fix instructions reach agents only after the runner restarts (T291)
 - Changed: release 0.155.0 (V138)
