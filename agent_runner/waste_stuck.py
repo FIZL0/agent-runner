@@ -145,7 +145,8 @@ def observe(proc: Path = Path('/proc'), uid: int | None = None) -> dict:
     """What `Stuck.tick` reads: {'runs', 'queues', 'sessions', 'procs', 'hz'} of this user's runs."""
     from agent_runner import reaper, waste
     from agent_runner.config import Config, main_checkout
-    uid = os.getuid() if uid is None and hasattr(os, 'getuid') else uid
+    if uid is None and os.name != 'nt':  # B1365: no uids on Windows
+        uid = os.getuid()
     procs = {p: v for p, v in waste.table(proc).items() if uid is None or v['uid'] == uid}
     kids = waste.kids_of(procs)
     out: dict = {'runs': [], 'queues': [], 'sessions': [], 'procs': [],

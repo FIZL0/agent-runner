@@ -418,10 +418,11 @@ class GatePool:
             self.paused_entries += [e for e in got if e not in self.paused_entries]
         for p in procs:
             _kill(p)
-            try:  # B1362a: a gate the pause froze (SIGSTOP) takes the SIGTERM only once continued
-                os.killpg(p.pid, signal.SIGCONT)
-            except (ProcessLookupError, PermissionError, OSError, AttributeError):
-                pass
+            if os.name != 'nt':  # B1365: no process groups or SIGCONT on Windows
+                try:  # B1362a: a gate the pause froze (SIGSTOP) takes the SIGTERM only once continued
+                    os.killpg(p.pid, signal.SIGCONT)
+                except (ProcessLookupError, PermissionError, OSError, AttributeError):
+                    pass
         return got
 
     def resume(self) -> list[str]:
