@@ -669,7 +669,7 @@ def _repair_in(q: QueueRun, tid: str, branch: str) -> str:
         M.log(f'{tid}: it conflicted with the stack, not with {branch}; back in the queue', tid=tid)
         q.requeue(tid)
         return ''
-    if out and (fix := red_queue.check(tid, branch, d, out)):  # F790: the shared branch fails it on its own
+    if out and (fix := red_queue.check(tid, branch, d, out, base=getattr(q, 'bases', {}).get(tid, ''))):  # F790: the shared branch fails it on its own
         return fix
     if not M.C.run['repair_merges'] or M.agent_held():
         q.give_up(tid, q.why.get(tid, 'its gate failed'))

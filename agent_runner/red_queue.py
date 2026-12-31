@@ -21,6 +21,7 @@ from agent_runner import state as S
 
 POLL = 30  # s: how often a held entry looks whether its fix has closed
 WAITING: dict[str, str] = {}  # task -> the fix task it waits for (for the log and tests)
+RETRY = '(the branch moved)'  # B1335: `check`'s answer when the gate's red base was fixed since: requeue at once
 
 
 def failing_names(out: str) -> list[str]:
@@ -123,9 +124,11 @@ def push(line: str) -> None:
         S.log(f'could not push "{line[:80]}": {e!r}')
 
 
-def check(tid: str, branch: str, d, out: str) -> str:
+def check(tid: str, branch: str, d, out: str, base: str = '') -> str:
     """The fix `tid`'s failed gate waits for, when what failed in `out` fails on `branch` alone too, else ''.
-    Not when `tid` is that fix itself (its own gate failing goes to a repair as any other)."""
+    Not when `tid` is that fix itself (its own gate failing goes to a repair as any other).
+    B1335: `base`, the branch tip the gate ran on: when the branch has moved since and passes now, RETRY (the
+    gate ran on a red tip whose fix has landed: it goes back in the queue, not to a repair or parked)."""
     from agent_runner.slots import merge_env
     for _ in range(3):  # B1255: a branch that moved while it ran (a fix landing) is checked again on its new tip
         tip = S.git('rev-parse', branch).stdout.strip()
@@ -133,6 +136,10 @@ def check(tid: str, branch: str, d, out: str) -> str:
         if not red or S.git('rev-parse', branch).stdout.strip() == tip:
             break
     if not red:
+        if base and S.git('rev-parse', branch).stdout.strip() != base and moved_fixed(base, branch, d, out):
+            S.log(f'{tid}: its gate ran on {branch} at {base[:10]}, which failed it on its own; {branch} has '
+                  f'moved since and passes now: back in the merge queue, not parked')
+            return RETRY
         return ''
     fix = file_fix(names, branch, out, tid)
     if not fix or fix == tid:
@@ -141,6 +148,13 @@ def check(tid: str, branch: str, d, out: str) -> str:
           f'for {fix} and goes back in the merge queue once that lands, not parked')
     S.note(f'{tid}: held for {fix} (the shared branch fails the same tests on its own)')
     return fix
+
+
+def moved_fixed(base: str, branch: str, d, out: str) -> bool:
+    """B1335: whether what failed in `out` fails on `base` (the gate's old tip) alone too."""
+    from agent_runner.slots import merge_env
+    red, _ = fails_on_branch(d, base, out, merge_env())
+    return red
 
 
 def mains_own_said(text: str, branch: str) -> list[str] | None:
@@ -184,6 +198,8 @@ def is_open(fix: str, branch: str) -> bool:
 
 def wait_fix(tid: str, fix: str, branch: str, poll: float | None = None) -> None:
     """Wait until `fix` is no longer open on `branch` (landed, or dropped)."""
+    if fix == RETRY:
+        return
     WAITING[tid] = fix
     try:
         while is_open(fix, branch):
