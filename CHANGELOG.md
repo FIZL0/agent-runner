@@ -36,6 +36,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: checked the merge-queue test stays green under parallel load (B1347 follow-up) (T316)
 - Changed: merge health note for iFizBox slow merges (R205)
 - Fixed: a restarted run now ends an adopted session that had already finished, so it merges instead of sitting open (B1322)
+- Added: Copilot tasks can run in Copilot's own ACP agent on the plan login, with the git fence, behind [run] acp (F890a)
 - Changed: checked release; nothing new since 0.160.0 (V147)
 - Changed: control_misc split into control_cache and control_idle (C115)
 - Fixed: a part-landed task's plan bookkeeping holds the landing lock, so filing a red main's fix no longer races it (B1347)

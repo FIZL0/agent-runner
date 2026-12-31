@@ -18,7 +18,7 @@ import urllib.parse
 import uuid
 from pathlib import Path
 
-from agent_runner import adopt_finished, audit, build_clean, containers, inbox_lock, slot_prep, join, no_push, plan as P, plan_concepts, plan_guard, plat, model_check, reaper, pr, slot_oom, pr_feedback, sched, session_theme, shared_tools, stack, stranded, task_size
+from agent_runner import acp, adopt_finished, audit, build_clean, containers, inbox_lock, slot_prep, join, no_push, plan as P, plan_concepts, plan_guard, plat, model_check, reaper, pr, slot_oom, pr_feedback, sched, session_theme, shared_tools, stack, stranded, task_size
 from agent_runner.attach import UnloggedFile, Viewers, pty_resize, pty_write
 pipe_send = lambda *a: __import__('agent_runner.conpty', fromlist=['x']).pipe_send(*a)  # C68: ConPTY loads on Windows only
 from agent_runner.config import finished_mark, pinned_login, runner_cmd, shown_cmd
@@ -343,8 +343,8 @@ def on_harness(model: str) -> bool:
 
 
 def backend_for(model: str) -> Claude:
-    """The backend a session on `model` runs on: the harness loop for another provider's, else `backend()`."""
-    return HARNESS if on_harness(model) else backend()
+    """The backend for a session on `model`: ACP (copilot, [run] acp), harness (other providers), or `backend()`."""
+    return acp.backend() if acp.on_acp(model, C.run) else HARNESS if on_harness(model) else backend()
 
 
 def agent_flags(sid: str, model: str, idle: int, resume: bool = False, once: bool = False,
