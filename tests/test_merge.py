@@ -635,6 +635,41 @@ def test_killed_gate_reruns(tmp: Path):
         restore()
 
 
+def test_killed_batch_stays(tmp: Path):
+    print('B1358: a batch gate killed by signal 9 runs the same batch again: no blame, no task evicted')
+    from agent_runner import merge_retry
+    (tmp / 'b1358').mkdir()
+    repo = make_repo(tmp / 'b1358')
+    state.init(repo)
+    runs, blamed = [], []
+    saved = (M.tested, M.blame, M.merge_fixable.red_out, merge_retry.wait_memory.__defaults__)
+
+    def fake_tested(tid, d, base, tids=None):
+        runs.append(list(tids))
+        if len(runs) == 1:
+            M.C.notes('merge-gate.log').write_text('== tests/test_x.py\nKilled\nerror: compile failed due to signal 9\n')
+            M.FAILED[tid] = ['test_x']
+            return 'the tests fail after the merge: signal 9'
+        return None
+    M.tested = fake_tested
+    M.blame = lambda tids, *a: blamed.append(tids) or [tids[-1]]
+    M.merge_fixable.red_out = lambda *a: blamed.append(a) or ['R1']
+    merge_retry.wait_memory.__defaults__ = (lambda: True, 1, 0)
+    restore = patched(log=lambda *a, **k: None)
+    try:
+        t = turn(repo, 'B1', solo=False)
+        t.riders, t.merged, t.base = ['R1', 'R2'], 'HEAD', 'HEAD'
+        got = M.batch_test(t)
+        eq(got, None, 'the batch passes on its rerun')
+        eq(runs, [['B1', 'R1', 'R2']] * 2, 'the same batch ran the gate again')
+        eq(blamed, [], 'no task of the batch is blamed or sent out')
+        eq(M.ALONE & {'B1', 'R1', 'R2'}, set(), 'none merges alone')
+    finally:
+        M.tested, M.blame, M.merge_fixable.red_out, merge_retry.wait_memory.__defaults__ = saved
+        M.FAILED.pop('B1', None)
+        restore()
+
+
 def test_stale_recheck(tmp: Path):
     print('B1332: a task that waited while main moved by more than N commits is checked again before it joins a merge')
     from agent_runner import merge_recheck as MR, merge_run
@@ -674,7 +709,8 @@ def main() -> int:
                        lambda: test_red_main(Path(tmp)), lambda: test_edits_held(Path(tmp)), lambda: test_dirty_land(Path(tmp)),
                        lambda: test_research_queues(Path(tmp)), lambda: test_gate_hang(repo),
                        lambda: test_fixable_fails(Path(tmp)), lambda: test_flake_marker_line(Path(tmp)),
-                       lambda: test_killed_gate_reruns(Path(tmp)), lambda: test_stale_recheck(Path(tmp))])
+                       lambda: test_killed_gate_reruns(Path(tmp)), lambda: test_killed_batch_stays(Path(tmp)),
+                       lambda: test_stale_recheck(Path(tmp))])
 
 
 if __name__ == '__main__':
