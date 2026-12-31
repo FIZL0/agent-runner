@@ -153,7 +153,9 @@ def cannot_resume(sid: str) -> str:
 
 def argv(n: int, sid: str, resume: bool, ask: str = '') -> list[str]:
     """Control session `n` as the harness loop in chat mode; `ask` is its first message."""
-    from agent_runner import control as K, slots
+    from agent_runner import acp_control, control as K, slots
+    if acp_control.on():  # F890c: its provider has an ACP agent and [run] acp is on
+        return acp_control.argv(n, sid, resume, ask)
     C, H, model = state.C, slots.HARNESS, K.control_model()
     from agent_runner.fallback import note_model
     note_model(sid, model)
