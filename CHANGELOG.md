@@ -7,6 +7,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: checked release; nothing new since 0.160.0 (V147)
 - Changed: control_misc split into control_cache and control_idle (C115)
 - Fixed: a part-landed task's plan bookkeeping holds the landing lock, so filing a red main's fix no longer races it (B1347)
+- Added: Runner Home's waste watcher ends leftover test, gate, repair and dead-session processes; `agent-runner waste` lists them (F908)
 - Changed: release 0.160.0 (V146)
 ## 0.160.0 (2026-12-31)
 

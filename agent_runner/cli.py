@@ -276,6 +276,7 @@ COMMANDS = {
     'shot': ('shot', 'cmd_shot'),  # F643: a headless screenshot at a width, and its sideways overflow
     'watch': ('watcher', 'main'),  # F640: watchers, what a chat files for "wait for X and do Y"
     'new-project': ('new_project', 'main'),  # F844: a new project from a New project chat's plan
+    'waste': ('waste', 'main'),  # F908: what no run or session needs any more; Home ends it
     'tray': ('tray', 'main'),  # F821: the tray icon, its mini run page popup, Waybar's module
 }
 
