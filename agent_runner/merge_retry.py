@@ -103,3 +103,30 @@ def repair(tid: str, branch: str, d: Path, gate_log: Path, *, repair_merge: Call
                             'Commit a fix on top of the merge (never rewrite it) that makes the failing tests pass; '
                             'when a test itself is wrong (flaky, racing), fix the test.\n', encoding='utf-8')
     return why
+
+
+def bisect(group: list[str], fails: Callable[[list[str]], bool | None], *, failing: bool = True,
+           slots: Callable[[], int] = lambda: 1) -> list[str]:
+    """F902: every task of a red batch `group` that fails by itself, found by testing BOTH halves of a red group
+    (at once when `slots()` gives 2 or more free gate slots) and splitting again each half that fails. So k
+    culprits in a batch cost about 2 gate rounds of wall time, not k+1 serial gates. `fails(g)` says whether
+    `g` alone is red (None: it cannot be built, so each task is tried alone). A red group whose halves both pass
+    is a clash between them: none of it is blamed ([]). `failing`: the group is already known red."""
+    if not group:
+        return []
+    if len(group) == 1:
+        return list(group) if failing or fails(group) else []
+    half, rest = group[:len(group) // 2], group[len(group) // 2:]
+    if slots() >= 2:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(2) as ex:
+            a, b = list(ex.map(fails, (half, rest)))
+    else:
+        a, b = fails(half), fails(rest)
+    out: list[str] = []
+    for part, f in ((half, a), (rest, b)):
+        if f is None:
+            out += [t for t in part if fails([t])]
+        elif f:
+            out += bisect(part, fails, failing=True, slots=slots)
+    return out
