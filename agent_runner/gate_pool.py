@@ -9,7 +9,10 @@ The pool takes its commands as callables, so the merge queue (and the tests) say
 """
 from __future__ import annotations
 
+import json
 import os
+import socket
+import time
 import re
 import signal
 import subprocess
@@ -301,6 +304,9 @@ class GatePool:
         return done
 
     def _run(self, g: _Gate, entry: str) -> None:
+        started = time.time()
+        with self.lock:
+            depth = sum(1 for x in self.gates if x.entry and x.entry != CLEANING)
         self._trim(g)
         try:
             if self.prepare:
@@ -328,6 +334,22 @@ class GatePool:
             self.results[entry] = res
             g.entry, g.proc = None, None
             self.done.notify_all()
+        self._record(g, entry, started, depth, res)
+
+    def _record_path(self) -> Path:
+        """F926: the gate record: <repo>/.runner/gates.jsonl for a run's pool, else <root>/gates.jsonl."""
+        return (Path(self.repo) / '.runner' if self.repo else self.root) / RECORD_NAME
+
+    def _record(self, g: _Gate, entry: str, started: float, depth: int, res: Result) -> None:
+        """F926: one JSON line per gate that ended; a failed write never fails the gate."""
+        try:
+            rec = gate_record(entry, g.n, started, time.time(), depth, res)
+            p = self._record_path()
+            p.parent.mkdir(parents=True, exist_ok=True)
+            with open(p, 'a', encoding='utf-8') as f:
+                f.write(json.dumps(rec) + '\n')
+        except Exception:  # noqa: BLE001
+            pass
 
     def _kept(self, d: Path) -> Path | None:
         """F915: the pass file of the tree in `d`, or None (no cache, or its key could not be read)."""
@@ -433,6 +455,25 @@ class GatePool:
             out = list(self.results.values())
             self.results.clear()
             return out
+
+
+RECORD_NAME = 'gates.jsonl'  # F926: the gate record, one JSON line per gate
+SUITE_RAN = re.compile(r'^== (tests/\S+\.py)', re.M)  # the test gate's line before each suite
+SUITE_FAILED = re.compile(r'FAILED or timed out: (tests/\S+\.py)')
+
+
+def gate_record(entry: str, n: int, started: float, ended: float, depth: int, res: Result) -> dict:
+    """F926: the record of one gate: its entry, gate number, start and end (epoch s), minutes, stack depth (the
+    gates running when it started, itself counted), result, suites run, first failing suite, and `no_tests` for a
+    gate that failed before any suite ran (its merge or prepare broke, or it was killed at once)."""
+    out = res.output or ''
+    ran = list(dict.fromkeys(SUITE_RAN.findall(out)))
+    first = SUITE_FAILED.search(out)
+    first_failed = first.group(1) if first else (res.failed[0] if res.failed else '')
+    return {'entry': entry, 'gate': n, 'host': socket.gethostname(), 'start': round(started, 1),
+            'end': round(ended, 1), 'minutes': round((ended - started) / 60, 2), 'depth': depth,
+            'result': res.status, 'suites': ran, 'first_failed': first_failed,
+            'no_tests': res.status == 'fail' and not ran}
 
 
 CLEANING = '\0cleaning'  # B1245: the entry of a gate held while its worktree is cleaned
