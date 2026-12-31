@@ -344,7 +344,7 @@ def on_harness(model: str) -> bool:
 
 def backend_for(model: str) -> Claude:
     """The backend for a session on `model`: ACP (copilot, [run] acp), harness (other providers), or `backend()`."""
-    return acp.backend() if acp.on_acp(model, C.run) else HARNESS if on_harness(model) else backend()
+    return acp.backend() if acp.on_acp(model, C.run, C.providers) else HARNESS if on_harness(model) else backend()
 
 
 def agent_flags(sid: str, model: str, idle: int, resume: bool = False, once: bool = False,

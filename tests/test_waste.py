@@ -78,6 +78,10 @@ try:
 
     test = orphan([sys.executable, '-c', SLEEP], cwd=test_dir)
     gated = orphan([sys.executable, '-c', SLEEP, str(gate / 'x')])
+    prof2 = TMP / 'prof-xa36OD'
+    prof2.mkdir()
+    # Chromium rewrites its command line as one string, spaces for NULs
+    chromium = orphan(['bash', '-c', f'exec -a "chrome --headless --user-data-dir={prof2} --no-first-run" {sys.executable} -c "{SLEEP}"'])
     browser = orphan([sys.executable, '-c', SLEEP, '--headless', f'--user-data-dir={prof}'])
     session = orphan([sys.executable, '-c', SLEEP], env={'CLAUDE_CODE_SESSION_ID': 'dead-1'})
     # the nevers
@@ -99,6 +103,8 @@ try:
     check('a gate-folder leftover is to end', found.get(gated, {}).get('act') == 'end?')
     check('a headless browser on a temp profile is to end', found.get(browser, {}).get('act') == 'end?'
           and found[browser]['kind'] == 'browser')
+    check('a browser with a rewritten command line names its profile', found.get(chromium, {}).get('profile') == str(prof2)
+          or print(found.get(chromium)))
     check('a dead session\'s leftover is to end', found.get(session, {}).get('act') == 'end?')
     check('a page-only from a gate folder is to end', found.get(gate_page, {}).get('act') == 'end?')
     check('a shim whose agent lives is kept', not found.get(shim, {}).get('act', 'keep').startswith('end'))
@@ -135,12 +141,13 @@ try:
     check('report mode ends nothing', w.tick(t0 + 700) == [] and alive(test))
     w.mode_fn = lambda: 'end'
     ended = {f['pid'] for f in w.tick(t0 + 700)}
-    check('ten minutes on, each kind is ended', {test, gated, browser, session, gate_page} <= ended or print(ended, test, gated, browser, session, gate_page))
+    check('ten minutes on, each kind is ended', {test, gated, browser, chromium, session, gate_page} <= ended or print(ended, test, gated, browser, session, gate_page))
     time.sleep(0.2)
     check('the ended are gone', not any(alive(p) for p in (test, gated, browser, session, gate_page)))
     nevers = (shim, agent_lives, a_run, home, page_only, persons, tmux, of_live_gate)
     check('the nevers live on', all(alive(p) for p in nevers) or print([alive(p) for p in nevers]))
     check('the temp profile folder is gone', not prof.exists())
+    check('the rewritten browser\'s profile is gone too', not prof2.exists())
     lines = (store / waste.LOG).read_text().splitlines()
     check('each ending is one line in waste.jsonl', len(lines) == len(ended))
     check('the last day\'s endings are read back', len(waste.endings(store, 0)) == len(ended))

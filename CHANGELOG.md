@@ -5,6 +5,20 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Changed: the user hook code moved out of config.py into config_hook.py (no behaviour change). (C117)
+- Added: a gate record (.runner/gates.jsonl) with each merge gate's times, depth, result and suites; the waste watcher reads true gate minutes from it (F926)
+- Fixed: the waste watcher now removes a leaked headless Chromium's profile folder when Chromium rewrote its command line (B1360)
+- Added: with [run] acp on, ollama and [models.providers] models run through opencode acp, with OpenCode's own logins kept out (F890f)
+- Changed: release 0.164.0 (V152)
+## 0.164.0 (2026-12-31)
+
+- Added: antigravity roles run through agy acp when [run] acp is on, on the Google login only (F890e)
+- Added: Codex roles run through codex-acp (installed on demand) on the ChatGPT login only, with [run] acp on; the run page's Codex login runs codex login (F890d)
+- Added: waste watcher rules for ended session logs, this tool's temp folders and long-merged task worktrees (F911c)
+- Added: Runner Home's waste watcher removes the build output of repair trees idle a day with their work pushed (F911b)
+- Added: Runner Home's waste watcher removes gate trees unused for 7 days (idle, clean, pushed only) (F911a)
+- Added: Runner Home's waste watcher removes ended sessions' scratch folders (claude-<uid>/s/), which nothing cleaned (F911)
+- Added: the merge health report tells of gates failing behind a red entry, suites failing in many gates, tasks repaired over and over, empty repairs and large session contexts, each with a one-tap fix (F910)
+- Fixed: the run page's chat box keeps iOS autocorrect and suggestions while live updates arrive (B1363)
 - Changed: release 0.163.0 (V151)
 ## 0.163.0 (2026-12-31)
 
