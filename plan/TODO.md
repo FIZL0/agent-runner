@@ -118,3 +118,4 @@ What it shows: one recognizer, no retry, no cancel, no lost touch; it started at
 - [ ] **T288** (follow-up, low) Run the check F862 (agent-runner stop --all: stop every run that is up on this machine) skipped: stop --all against two live runs. Check: stop --all against two live runs | files: agent_runner/stop_where.py, tests/test_stop_where.py | after: F862
 
 ### Parked
+- [ ] **R213** (follow-up, later) ACP as the one session adapter: check copilot --acp (installed), opencode acp, agy acp and a Claude Code ACP adapter against the runner's needs (ask/finish tools, git fence via permission requests, resume, tells, spend, quota errors), as T3 Code and Paseo do; see docs/research/R-opencode-backend.md. Write docs/research/R-acp-adapter.md with a parity table and a go/no-go. | files: docs/research/R-acp-adapter.md | after: R212
