@@ -55,7 +55,63 @@ os.environ['AGENT_RUNNER_NO_SERVE'] = '1'  # F96: one that does makes no rule in
 # B68: every temp folder of this suite, its subprocesses' too, goes under one root of its own, so a trust entry
 # the suite leaks into the person's real ~/.claude.json is told apart from other sessions' (see claude_json_leaks)
 SYS_TMP = Path(tempfile.gettempdir())
+_OWNER = '.suite-pid'
+_STALE_S = 6 * 3600  # no suite runs this long (the gate stops one at 900 s)
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except (OSError, ValueError):
+        return True
+    return True
+
+
+def _sweep_stale_roots(tmp: Path, now: float | None = None) -> int:
+    """T311: a suite killed by a timeout or a signal runs no exit handler and leaves its temp root behind; on a tmpfs
+    /tmp a few hundred of them use up its inodes, and every suite then fails at random with "No space left on device".
+    Remove the roots (and git config files) of suites that ended: the owner's pid is gone, or the root is older than
+    any suite runs. A root of a suite still running is never touched. How many were removed."""
+    now = time.time() if now is None else now
+    gone = 0
+    try:
+        names = os.listdir(tmp)
+    except OSError:
+        return 0
+    for n in names:
+        if not n.startswith('agent-runner-test-'):
+            continue
+        p = tmp / n
+        try:
+            st = os.lstat(p)
+        except OSError:
+            continue
+        old = now - st.st_mtime > _STALE_S
+        if os.path.islink(p):
+            continue
+        if not os.path.isdir(p):
+            if n.startswith('agent-runner-test-gitconfig') and old:
+                try:
+                    os.unlink(p)
+                    gone += 1
+                except OSError:
+                    pass
+            continue
+        try:
+            pid = int((p / _OWNER).read_text(encoding='utf-8').strip())
+        except (OSError, ValueError):
+            pid = 0
+        if old or (pid and not _alive(pid)):
+            shutil.rmtree(p, ignore_errors=True)
+            gone += not p.exists()
+    return gone
+
+
+_sweep_stale_roots(SYS_TMP)
 TMP_ROOT = Path(tempfile.mkdtemp(prefix='agent-runner-test-'))
+(TMP_ROOT / _OWNER).write_text(str(os.getpid()), encoding='utf-8')
 tempfile.tempdir = str(TMP_ROOT)
 for _k in ('TMPDIR', 'TEMP', 'TMP'):
     os.environ[_k] = str(TMP_ROOT)
