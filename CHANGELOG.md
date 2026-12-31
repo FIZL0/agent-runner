@@ -10,6 +10,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: a part-landed task's plan bookkeeping holds the landing lock, so filing a red main's fix no longer races it (B1347)
 - Added: Runner Home's waste watcher ends leftover test, gate, repair and dead-session processes; `agent-runner waste` lists them (F908)
 - Added: research on which test runs are waste (plan/research/waste-tests.md) (R220)
+- Fixed: an open run page no longer keeps a core busy: the snapshot is built ~4x cheaper and every 10 s while nothing changes (B1352)
 - Changed: release 0.160.0 (V146)
 ## 0.160.0 (2026-12-31)
 
