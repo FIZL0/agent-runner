@@ -81,6 +81,7 @@ from agent_runner import web_actions  # noqa: F401  F460a: its actions join U.AC
 from agent_runner import web_push  # F524
 from agent_runner import web_scheduled  # noqa: F401  F595: its actions join U.ACTIONS
 from agent_runner import web_followups  # noqa: F401  F875: its actions join U.ACTIONS
+from agent_runner import chat_search_deep  # noqa: F401  F874: Search deeper joins U.ACTIONS
 from agent_runner import web_lanes  # noqa: F401  F773: its action joins U.ACTIONS
 from agent_runner import speech_install  # F521
 from agent_runner import passkey  # F528

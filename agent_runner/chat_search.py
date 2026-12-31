@@ -128,6 +128,8 @@ def search(query: str) -> dict:
         ft = title.casefold()
         path = _transcript(sid)
         msgs = said(path) if path else []
+        if is_deep(msgs):  # F874: a Search deeper session is never a hit
+            continue
         when = max((m[4] for m in msgs[-1:] if m[4]), default=0.0)  # its last words, else the file's time
         try:
             when = when or (os.stat(path).st_mtime if path else 0.0)
@@ -153,4 +155,15 @@ def search(query: str) -> dict:
     found.sort(key=lambda x: x[:3])
     out['hits'] = [h for *_, h in found[:MAX_HITS]]
     out['more'] = max(0, len(found) - MAX_HITS)
+    try:  # F874: what a Search deeper for these words found so far
+        from agent_runner.chat_search_deep import deep_answer
+        out['deep'] = deep_answer(query)
+    except Exception:  # noqa: BLE001
+        out['deep'] = {}
     return out
+
+
+def is_deep(msgs: list) -> bool:
+    """F874: whether a chat (its `said` rows) is a Search deeper session: its first message starts with DEEP_HEAD."""
+    from agent_runner.chat_search_deep import DEEP_HEAD
+    return bool(msgs) and msgs[0][1] == 'you' and msgs[0][2].lstrip().startswith(DEEP_HEAD)
