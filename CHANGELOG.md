@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the Run card's buttons keep their place when pressed; a press shows on the button and the state line, a failure in one line under them (B1301)
 - Fixed: page tests no longer crash in prune_notes with no config loaded (already guarded by B1318; verified) (B1325)
 - Added: research on running every provider through ACP on its plan login (docs/research/R-acp-adapter.md) (R214)
 - Changed: split the page's 070-plan.js into controls, Needs you and task cards files (C121)
