@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a Claude chat no longer draws a second, overlapping copy of messages queued while it works (B1323)
 - Changed: checked release; nothing new since 0.160.0 (V147)
 - Changed: release 0.160.0 (V146)
 ## 0.160.0 (2026-12-31)
