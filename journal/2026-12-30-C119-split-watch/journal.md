@@ -1,0 +1,1 @@
+Moved memory_watch, HOGS, MEM_EVERY, plat_cwd, thread_names, test_names to watch_guard.py (re-exported from watch.py); memory guard test to tests/test_watch_mem.py. T280 files narrowed. B1304 done; F879 still needs watch.py (state_line/upgrade). **Not verified**: full gate (run by done).
