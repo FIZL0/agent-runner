@@ -127,7 +127,8 @@ def open_here(opener, link: str, local: str = '') -> str:
     """B815b: the page opened in this machine's browser, by its localhost link when it has one; what is said of it (no
     browser here, over ssh) names `link`, which another device opens too."""
     said = opener(local or link) or ''
-    return said.replace(local, link) if local else said
+    # F865b: sent to this machine's browser keeps the localhost link to use; no browser here names the other-devices one
+    return said.replace(local, link) if local and said.startswith('no browser') else said
 
 
 def open_page(root: Path, opener) -> tuple[str, str]:
