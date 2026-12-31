@@ -81,6 +81,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## 0.156.1 (2026-12-31)
 
 - Fixed: tests/test_runner.py red after the loop split (B1334); already repaired by the F879 merge
+- Fixed: nine test suites no longer leave unnamed temp folders in /tmp; tools/tmp_leaks.py finds any that do (T300)
 - Fixed: the gate failed everywhere once leaked test folders filled /tmp's inodes; two suites now remove theirs (B1346)
 - Changed: release 0.156.0 (V139)
 ## 0.156.0 (2026-12-31)
