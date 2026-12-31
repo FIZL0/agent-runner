@@ -27,7 +27,7 @@ from agent_runner.slots import (backend, claude_json, entries, logged, marker_pi
     remote_off_why, remote_on, remote_slots_on, REMOTE_URL, silent, transcript, worktree)
 from agent_runner.attach import attach_session, session_socket
 from agent_runner.watch import breaking, installed_version, last_session, queue_resume, upgrade, upgrade_argv
-from agent_runner.land import wip_main_info; from agent_runner.wt_remove import remove_worktree  # noqa: E702
+from agent_runner.land import wip_main_info; from agent_runner.wt_remove import drop_take_worktree, remove_worktree  # noqa: E702
 from agent_runner.control import (control_argv, control_brief, control_env, control_give, control_hook_input,
     control_link, control_live, control_mark_ask, CONTROL_N_ENV, control_name, control_open, control_session_start,
     control_set_title, control_sid, FIRST_CONTROL, free_control_number, RUNNER_STARTED_ENV)
@@ -117,17 +117,18 @@ def take_back(tid: str, n: int, branch: str) -> str | None:
     Returns what the run said; None when no run is up to stop the slot, or it did not answer (nothing taken)."""
     if not P.run_on(C, tid):
         return None
-    d = worktree(f'take-{tid}', branch)
-    said = P.request(C, 'halt', tid, {'how': 'take'}, P.HALT_WAIT)  # B110: no drop, no EV_DROPPED
-    end = time.monotonic() + 10
-    while said is not None and time.monotonic() < end and \
-            not git('rev-parse', '--verify', '-q', f'refs/heads/task/{tid}').returncode:
-        time.sleep(0.2)  # the run answers after it deleted task/<tid>; a slow disk gets a moment
-    if said is None or not git('rev-parse', '--verify', '-q', f'refs/heads/task/{tid}').returncode:
-        (P.channel(C, 'halt') / f'{tid}.json').unlink(missing_ok=True)  # unanswered: the slot keeps it
-        remove_worktree(d, '--force')  # B977: retried, for Windows' held files
-        return None
-    return said.strip()
+    d, kept = worktree(f'take-{tid}', branch), False
+    try:
+        said = P.request(C, 'halt', tid, {'how': 'take'}, P.HALT_WAIT)  # B110: no drop, no EV_DROPPED
+        end, has = time.monotonic() + 10, lambda: not git('rev-parse', '--verify', '-q', f'refs/heads/task/{tid}').returncode
+        while said is not None and time.monotonic() < end and has():
+            time.sleep(0.2)  # the run answers after it deleted task/<tid>; a slow disk gets a moment
+        kept = said is not None and not has()
+    finally:  # B1328a: on every way out (an interrupt too) a take that did not happen leaves no worktree
+        if not kept:
+            (P.channel(C, 'halt') / f'{tid}.json').unlink(missing_ok=True)  # unanswered: the slot keeps it
+            drop_take_worktree(d, remove_worktree)
+    return said.strip() if kept else None
 
 
 def cmd_take(argv: list[str], prog: str = f'{RUNNER} take') -> int:

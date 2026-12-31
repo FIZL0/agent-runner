@@ -553,6 +553,42 @@ def test_stop_outside_repo_b966():
         eq(M.cmd_stop([]), 1, 'none up: fails')
 
 
+def test_take_back_interrupted_b1328a():
+    print('B1328a: an interrupted take_back, or a failed removal, leaves no take worktree')
+    from agent_runner import cmds as CM
+    for how in ('interrupt', 'removal fails once'):
+        tmp = Path(tempfile.mkdtemp())
+        d = tmp / 'take-X1'
+        removed, tries = [], []
+
+        def wt(name, branch):
+            d.mkdir()
+            return d
+
+        def rm(p, *flags, **kw):
+            tries.append(p)
+            if how == 'removal fails once' and len(tries) == 1:
+                return mock.Mock(returncode=1)
+            import shutil
+            shutil.rmtree(p, ignore_errors=True)
+            removed.append(p)
+            return mock.Mock(returncode=0)
+
+        def request(*a, **k):
+            if how == 'interrupt':
+                raise KeyboardInterrupt
+            return None
+        with mock.patch.object(CM.P, 'run_on', lambda c, t: True), mock.patch.object(CM, 'worktree', wt), \
+                mock.patch.object(CM.P, 'request', request), mock.patch.object(CM, 'remove_worktree', rm), \
+                mock.patch.object(CM.P, 'channel', lambda c, n: tmp), \
+                mock.patch.object(CM, 'git', lambda *a, **k: mock.Mock(returncode=0, stdout='')):
+            try:
+                CM.take_back('X1', 1, 'main')
+            except KeyboardInterrupt:
+                pass
+        eq(d.exists(), False, f'{how}: no take worktree left')
+
+
 if __name__ == '__main__':
     raise SystemExit(report([test_attach_routes, test_run_view_posts_keys, test_list_two_projects,
                              test_attach_number, test_windows_hidden_consoles, test_picker_rows, test_picker_keys,
@@ -561,4 +597,4 @@ if __name__ == '__main__':
                              test_copy_link_daemon_b153, test_launcher_back_b153,
                              test_run_facts_https_link, test_bare_not_a_tty, test_started_by_logged,
                              test_started_by_tty_b760, test_redraw_b890, test_ctrl_c_b889,
-                             test_stop_outside_repo_b966, test_launcher_local_first_f865a]))
+                             test_stop_outside_repo_b966, test_launcher_local_first_f865a, test_take_back_interrupted_b1328a]))
