@@ -99,7 +99,7 @@ def main() -> None:
     check('reject picks reject_once', acp.pick_option([{'optionId': 'a', 'kind': 'allow_always'},
                                                        {'optionId': 'r', 'kind': 'reject_once'}], False) == 'r')
     check('on_acp needs [run] acp', not acp.on_acp('copilot:x', {'acp': False}) and acp.on_acp('copilot:x', {'acp': True})
-          and not acp.on_acp('codex:x', {'acp': True}))
+          and acp.on_acp('codex:x', {'acp': True}) and not acp.on_acp('gemini:x', {'acp': True}))
 
     # a new session: brief, then a tell with a git push in it, then stdin closes
     cwd0 = os.getcwd()
