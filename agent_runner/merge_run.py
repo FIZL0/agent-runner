@@ -486,8 +486,8 @@ def _drive(branch: str, q: QueueRun) -> None:
     idle = 0
     while idle < 30:  # ends once nothing was queued for a while; run_queue starts it again
         try:
-            take_moves(q)
             q.tick()
+            take_moves(q)  # after the tick: a first tick at once, as before F888 (tests time on it)
         except Exception as e:  # noqa: BLE001 - one bad tick never stops the queue
             q.log(f'the merge queue of {branch}: a tick failed: {e!r}')
         idle = idle + 1 if q.empty() and not q.pool.running() and not q.queue.evicted else 0
