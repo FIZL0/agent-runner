@@ -1412,6 +1412,12 @@ def batch_test(t: BatchTurn):
             t.repairs, t.merged, why = fixes, git('rev-parse', 'HEAD', cwd=d).stdout.strip(), None
         else:
             note(f'{tid}: no batch repair: {not_fixed or "the repaired batch still fails the gate"}')
+    if why and riders and (out := merge_fixable.split_red(tid, riders, names, why, d, base, git)):
+        ALONE.update(out)  # F903: only the tasks whose files touch the failing suites go out
+        log(f'{tid}: the batch fails the gate; {", ".join(out)} touch the failing suites and merge in turns of '
+            f'their own, the others try again together')
+        t.solo, t.repairs = t.solo or tid in out, []
+        return BATCH_RETRY
     if why and riders:
         log(f'{tid}: the batch fails the gate; {tid} again alone, the others in their own turns')
         t.solo, t.repairs = True, []
