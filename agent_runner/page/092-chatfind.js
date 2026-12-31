@@ -20,7 +20,7 @@ async function chatFindLoad(){
 /* a hit: its title, when it last spoke, one line around the match, and whether it is closed; a tap opens it (an ended one resumes) */
 function chatFindRow(h){
   const when=h.at?agoWords(h.at*1000,' ago'):'', on=S.thread===h.name?'on':'';
-  return `<button class="thread chathit ${on}" data-thread="${esc(h.name)}" data-k="find:${esc(h.name)}">${h.closed?'<span class="off" title="not running"></span>':''}<span class="t"><span class="tt">${esc(h.title)}</span><span class="small">${esc([when,h.closed?'closed':''].filter(Boolean).join(' · '))}</span>${h.line?`<span class="small hitline">${esc(h.line)}</span>`:''}</span></button>`;
+  return `<button class="thread chathit ${on}" data-thread="${esc(h.name)}"${h.id?` data-hitid="${esc(h.id)}"`:''} data-k="find:${esc(h.name)}">${h.closed?'<span class="off" title="not running"></span>':''}<span class="t"><span class="tt">${esc(h.title)}</span><span class="small">${esc([when,h.closed?'closed':''].filter(Boolean).join(' · '))}</span>${h.line?`<span class="small hitline">${esc(h.line)}</span>`:''}</span></button>`;
 }
 function chatFindRows(){
   chatFindAsk();
@@ -30,3 +30,6 @@ function chatFindRows(){
   if(!g.hits.length)return '<div class="none">No chat matches.</div>';
   return g.hits.map(chatFindRow).join('')+(g.more?`<div class="none">${g.more} more. Add a word to find fewer.</div>`:'');
 }
+/* F878: a hit on a message opens the chat at that message: the tap leaves where to go in HX.goto (read in pastSeek),
+   before the click's own handler opens the chat */
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.chathit[data-hitid]');if(b)HX.goto={n:b.dataset.thread,id:b.dataset.hitid}},true);
