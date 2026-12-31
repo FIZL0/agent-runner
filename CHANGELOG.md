@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note for flaky runs (R224)
 - Added: the waste watcher also removes ended sessions' big logs, idle temp folders and merged task worktrees; agent-runner waste lists big logs as Clean choices (F928)
 - Fixed: an idle run no longer scans every process on the machine each tick, and the memory guard reads each process's environment once (B1355)
 - Fixed: the Windows POSIX scan test passes again (gate_pool, waste watcher guards) (B1365)
