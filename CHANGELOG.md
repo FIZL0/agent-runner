@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: tests/test_needs_explained.py starts about 10 node processes instead of 30 and waits on no timer, so a loaded gate no longer flakes it (T310)
 - Changed: merge health note for sunbird (R196)
 - Fixed: tests/test_web_chats_sent.py failed since Find a chat (F873) added names its drivers lacked (B1350)
 - Changed: release 0.159.1 (V144)
