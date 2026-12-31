@@ -294,6 +294,24 @@ def test_zombie_group() -> None:
     eq(DP._group(p.pid), False, 'the group reads as gone')
 
 
+def test_machine_advice():
+    """F885: this machine's advice from the records, named by project key; a slots line in runner.toml asks first."""
+    from agent_runner import machine_budget as MB
+    with tempfile.TemporaryDirectory() as t_:
+        t = Path(t_)
+        root = t / 'proj'
+        root.mkdir()
+        (root / 'runner.toml').write_text('[run]\nslots = 3\n')
+        d = t / 'mb'
+        MB.note(str(root), 3, d)
+        MB.record('memory', str(root), 20 * 60, d)
+        b = DP.machine_advice({str(root): 'one'}, 'desk', d)
+        check(b and b['act'] == {'project': 'one', 'name': 'slots', 'arg': '2'}, 'F885: the act names the project key', b)
+        check(b and 'by hand' in b['ask'], 'F885: slots set in runner.toml: it asks first', b)
+        DP.not_now(DP.advice_dir(d), b['said'])
+        check(DP.machine_advice({str(root): 'one'}, 'desk', d) is None, 'F885: Not now in the same folder quiets it')
+
+
 def test_advice_button():
     """F871c: the advice's button sends the slots action for that project; Not now keeps it quiet a week; by hand asks."""
     import html as h
@@ -329,7 +347,7 @@ def main() -> int:
         os.environ['AGENT_RUNNER_HOME_CONFIG'] = str(tmp / 'homecfg')
         state_m.init(make_repo(tmp))
         try:
-            return report([test_advice_button, test_zombie_group, test_address, test_page_only, lambda: test_run(tmp), test_once, test_ends,
+            return report([test_machine_advice, test_advice_button, test_zombie_group, test_address, test_page_only, lambda: test_run(tmp), test_once, test_ends,
                            lambda: test_edit_remove(tmp), test_killed, lambda: test_log(tmp), test_rules])
         finally:
             for n in list(D.load()['devices']):  # a failed check leaves no process behind

@@ -1512,6 +1512,11 @@ class Vitals:
                'running': [{'key': named.get(str(p.root), p.root.name), 'root': str(p.root), 'busy': len(p.busy)}
                            for p in projs if p.up],
                'min_free_gb': mff}
+        try:  # F885: the slot advice's button, on the Devices card and the health overview
+            from agent_runner import device_page
+            out['advice'] = device_page.machine_advice(named, out['host'])
+        except Exception:  # noqa: BLE001
+            out['advice'] = None
         if not detail:
             return out
         snap = self.snap
@@ -1642,6 +1647,16 @@ class Vitals:
             except (ValueError, AttributeError):
                 return 400, {'ok': False, 'out': 'bad request'}, json_t
             return 200, self.act(key, name, arg), json_t
+        if method == 'POST' and path == '/vitals/not-now':  # F885: the advice's Not now, a week quiet
+            try:
+                said = str(json.loads(body or b'{}').get('said') or '')
+            except (ValueError, AttributeError):
+                said = ''
+            if not said:
+                return 400, {'ok': False, 'out': 'bad request: {"said": the advice}'}, json_t
+            from agent_runner import device_page
+            device_page.not_now(device_page.advice_dir(), said)
+            return 200, {'ok': True, 'out': 'Not shown for a week'}, json_t
         if method == 'POST' and path == '/vitals/clean':
             try:
                 req = json.loads(body or b'{}')

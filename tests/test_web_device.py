@@ -86,6 +86,13 @@ const tick = () => new Promise(r => setTimeout(r, 0));
   devBack(); H.tab = ''; H.alerts = [{what: 'hot', device: 'p1', clean: true}]; out.alert = projectsHTML();
   location.hash = '#device-p%2F1'; out.link = [devLink(), H.tab, H.dev, history.state, urls.at(-1)];
   location.hash = '#home'; out.nolink = devLink(); HKEY = 'k'; location.hash = '#device-x'; out.inproj = devLink();
+  // F885: the slot advice's button on the Devices card, the device's page and the health overview
+  const ADVICE = {label: 'Use 2 slots on one', act: {project: 'one', name: 'slots', arg: '2'}, ask: '', said: 'desk is short of memory: set slots on one to 2'};
+  devBack(); H.tab = 'devices'; H.dev = ''; H.alerts = []; H.devices = [{id: 'local', ok: true, host: 'desk', verdict: {}, advice: ADVICE}, {id: 'p1', ok: true, host: 'lap', verdict: {}, advice: {...ADVICE, ask: 'You set the slots on one by hand. Use 2 instead?'}}];
+  out.advCard = deviceCard(H.devices[0]); H.tab = ''; out.advOver = projectsHTML();
+  answer = {ok: true, out: 'slots: 2'}; posts = []; toasts = []; await advUse('local'); out.advPost = [posts, toasts, deviceCard(H.devices[0])];
+  posts = []; await advUse('p1'); out.advAsk = [posts.length, deviceCard(H.devices[1])]; await advUse('p1'); out.advAsked = posts;
+  ADV.gone = {}; posts = []; await advQuiet('local'); out.advQuiet = [posts, deviceCard(H.devices[0])];
   console.log(JSON.stringify(out));
 })();
 """
@@ -150,6 +157,14 @@ def test_device_b818a(tmp: Path) -> None:
     check('data-devopen="p1">Clean' in o['alert'] and 'device?id=' not in o['alert'], "an alert's Clean opens the device here", o['alert'])
     eq(o['link'], [True, 'devices', 'p/1', {'level': 'all', 'tab': 'devices', 'dev': 'p/1'}, '/?t=TOK'], 'an old link opens the device; the # goes, the token stays')
     eq((o['nolink'], o['inproj']), (False, False), 'no other # does')
+    # F885
+    check('data-advuse="local"' in o['advCard'] and '>Use 2 slots on one<' in o['advCard'] and 'data-advquiet="local"' in o['advCard'], 'F885: the Devices card has the button and Not now', o['advCard'])
+    check('data-advuse="local"' in o['advOver'] and 'data-advuse="p1"' in o['advOver'], 'F885: the health overview has it for each device', o['advOver'])
+    eq(o['advPost'][0], [['/dev/local/act?t=TOK', {'project': 'one', 'name': 'slots', 'arg': '2'}]], 'F885: the tap posts slots for that project')
+    check('data-advuse' not in o['advPost'][2] and o['advPost'][1][-1] == ['slots: 2', False], 'F885: done: said, and the button goes', o["advPost"])
+    check(o['advAsk'][0] == 0 and 'by hand' in o['advAsk'][1] and 'data-advcancel' in o['advAsk'][1], 'F885: set by hand: it asks first, nothing sent', o['advAsk'][1])
+    eq(o['advAsked'], [['/dev/p1/act?t=TOK', {'project': 'one', 'name': 'slots', 'arg': '2'}]], 'F885: the second tap sends it to that device')
+    check(o['advQuiet'][0] == [['/dev/local/vitals/not-now?t=TOK', {'said': 'desk is short of memory: set slots on one to 2'}]] and 'data-advuse' not in o['advQuiet'][1], 'F885: Not now keeps it quiet', o['advQuiet'])
 
 
 def test_device_wired_b818a(tmp: Path) -> None:

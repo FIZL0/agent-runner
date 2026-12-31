@@ -396,3 +396,36 @@ def advice_html(b: dict | None) -> str:
     return (f'<div class="advice"><span>{e(b["said"])}</span> '
             f'<button data-act=\'{e(json.dumps(b["act"]))}\' data-ask="{e(b["ask"])}">{e(b["label"])}</button> '
             f'<button data-not-now="{e(b["said"])}">Not now</button></div>')
+
+
+# --- F885: the advice for this machine, as Home's /vitals/device carries it
+def slots_by_hand(root: Path) -> bool:
+    """The project's runner.toml or runner.local.toml sets [run] slots: a value the person chose."""
+    for name in ('runner.local.toml', 'runner.toml'):
+        try:
+            if any(line.split('=', 1)[0].strip() == 'slots' for line in (Path(root) / name).read_text().splitlines()):
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def advice_dir(d: Path | None = None) -> Path:
+    """Where Not now keeps this machine's quiet advice: beside machine_budget's notes, not among them (its
+    live_counts() reads and removes every *.json there)."""
+    from agent_runner import machine_budget as MB
+    return (d or MB.budget_dir()) / 'advice'
+
+
+def machine_advice(named: dict, host: str = 'this machine', d: Path | None = None,
+                   now: float | None = None) -> dict | None:
+    """advice_button() for this machine from machine_budget's records and live slots. `named` maps a run's root
+    (as the records name it) to its project key, so the act reaches Home's /act; Not now lives in the same folder."""
+    from agent_runner import machine_budget as MB
+    from agent_runner import vitals
+    d = d or MB.budget_dir()
+    key = lambda p: named.get(p, p)  # noqa: E731
+    held = [{**r, 'project': key(r['project'])} if r.get('project') else r for r in MB.held(d=d, now=now)]
+    live = {key(p): n for p, n in MB.live_counts(d, now).items()}
+    by_hand = {key(p) for p in named if slots_by_hand(Path(p))}
+    return advice_button(vitals.slot_advice(held, live, host), by_hand, advice_dir(d), now)
