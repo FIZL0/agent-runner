@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: an open run page no longer keeps a core busy: the snapshot is built ~4x cheaper and every 10 s while nothing changes (B1352)
 - Changed: release 0.160.0 (V146)
 ## 0.160.0 (2026-12-31)
 
