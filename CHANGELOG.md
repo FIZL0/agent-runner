@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a test that a merge gate killed by a real kernel low-memory kill runs once more (T322)
 - Changed: release 0.161.0 (V148)
 ## 0.161.0 (2026-12-31)
 
