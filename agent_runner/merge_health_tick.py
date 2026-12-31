@@ -36,6 +36,18 @@ def due(stamp: Path, period: float, now: float) -> bool:
 
 PENDING_EVERY = 30 * 60
 
+
+def with_local_held(logs: dict[str, str], held: dict[str, list[dict]], now: float) -> dict[str, list[dict]]:
+    """F884: this machine's memory records for its own runs beside the ssh hosts' records."""
+    import socket
+    from agent_runner import machine_budget
+    me = f'({socket.gethostname()})'
+    mine = [n for n in logs if n.endswith(me) and n not in held]
+    if mine:
+        recs = machine_budget.held(now=now)
+        held.update({n: recs for n in mine})
+    return held
+
 def run_check(stamp: Path, log: Callable[[str], None] = print, logs: dict[str, str] | None = None,
               publish=None, now: float | None = None, run=None, home: Path | None = None, old_item=True) -> dict:
     """One check: report page and a look task per finding; asks nobody; never raises."""
@@ -48,8 +60,12 @@ def run_check(stamp: Path, log: Callable[[str], None] = print, logs: dict[str, s
     try:
         stamp.parent.mkdir(parents=True, exist_ok=True)
         stamp.write_text(json.dumps(rec))
-        logs = gather(log=log) if logs is None else logs
-        all_stats, found = check(logs, now)
+        held = None
+        if logs is None:
+            held = {}
+            logs = gather(log=log, held=held)
+            held = with_local_held(logs, held, now)
+        all_stats, found = check(logs, now, held)
         src = stamp.with_name('merge-health.html')
         src.write_text(page(all_stats, found, now), encoding='utf-8')
         if publish is None:
