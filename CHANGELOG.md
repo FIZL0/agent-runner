@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Provider order in Settings: providers in order of use, and a switch to move to the next login at a limit ([models] order, move_on) (F891)
 - Changed: release 0.162.1 (V150)
 ## 0.162.1 (2026-12-31)
 

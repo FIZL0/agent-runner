@@ -174,7 +174,7 @@ function settingRow(k,o={}){
   const id=settingId(k), open=!!S.setOpen[id], side=setTab(), busy=settingBusy(id), e=esc(id);
   const where=k.source==='default'?'the default':k.source==='device'?'Local':k.source==='machine'?'This machine':S.set&&S.set.lab?'this lab':'Shared';
   return `<div class="srow" data-k="set:${e}"><div class="row setline"><button class="fold setname" data-setopen="${e}" aria-expanded="${open}"><span class="grow"><b>${esc(k.name)}</b><span class="small">${esc(k.hint||k.desc)}</span></span></button>${settingControl(k,side)}</div>
-    ${k.locked?'':hasParts(k)?partsField(k,side,true):hasPicks(k)?agentField(k,side,true):id==='models.order'?orderField(k,side):''}${setUseBar(k,side)}
+    ${k.locked?'':hasParts(k)?partsField(k,side,true):hasPicks(k)?agentField(k,side,true):id==='models.order'&&typeof orderField==='function'?orderField(k,side):''}${setUseBar(k,side)}
     ${busy}${notSaved(k,side)}${settingWarn(k,side,open)}${isBranch(k)&&!k.locked?branchHTML(k,side):''}${settingLogins(k,side)}
     ${overNote(k,side,o)}
     ${open?foldIn('set:'+id,`${k.hint&&k.hint!==k.desc?`<div class="small setdesc">${esc(k.desc)}</div>`:''}<div class="small"><span class="setkey">[${esc(k.table)}] ${esc(k.key)}</span> · ${esc(settingSays(k,settingText(k.value)))}, from ${where}. Default: ${esc(settingSays(k,settingText(k.default)))}. ${k.applies==='now'?'A change applies now.':'A change applies when the run restarts.'}</div>
