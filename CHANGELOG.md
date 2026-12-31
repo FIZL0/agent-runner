@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: checked on the desktop that a leaked headless Chromium's throwaway profile is removed (B1360) (T330)
 - Fixed: test_check_exit no longer leaves an agent-runner-test-* folder in TMPDIR (T304)
 - Changed: merge health note for iFizBox F672 wait (R226)
 - Changed: checked Copilot's usage reading for the run page (F890b follow-up) (T324)
