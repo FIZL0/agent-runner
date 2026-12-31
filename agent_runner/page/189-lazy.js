@@ -64,9 +64,24 @@ function lazyPageLeave(){
   const v=LZ.page;LZ.page='';LZ.typing=false;
   const r=$('sidein').querySelector(`[data-view="${v}"]`);if(r)r.focus();keyBarDraw();
 }
+/* B1340: a shortcut letter as the person meant it: Caps Lock never changes a shortcut (its letter's case is flipped
+   back), and a letter with only one binding answers to both cases (Shift+j is j); only a letter with its own Shift
+   shortcut (n and N, j and J) keeps Shift's meaning. bound(k): is k a key here */
+const LAZY_GO_KEYS='jkilhN?adpDJKengroR';
+function lazyKeyOf(key,caps,bound){
+  if(typeof key!=='string'||!/^[a-zA-Z]$/.test(key))return key;
+  let k=key;
+  if(caps)k=k===k.toLowerCase()?k.toUpperCase():k.toLowerCase();
+  if(bound(k))return k;
+  const o=k===k.toLowerCase()?k.toUpperCase():k.toLowerCase();
+  return bound(o)?o:k;
+}
+const lazyBound=k=>LAZY_GO_KEYS.includes(k)||!!lazyPanelOf(k)||LAZY_RUN_KEYS.includes(k);
+const lazyCaps=e=>!!(e.getModifierState&&e.getModifierState('CapsLock'));
+const lazyKey=(e,bound=lazyBound)=>lazyKeyOf(e.key,lazyCaps(e),bound);
 /* the keys inside a page; true when the key was one of them */
 function lazyPageKey(e){
-  const k=e.key, at=document.activeElement, field=typingIn(at);
+  const k=lazyKey(e,x=>'jkhli'.includes(x)||!!lazyPanelOf(x)), at=document.activeElement, field=typingIn(at);
   if(LZ.typing){if(k!=='Escape')return false;LZ.typing=false;keyBarDraw();return true}
   const go={j:()=>lazyCtlMove(1),k:()=>lazyCtlMove(-1),Tab:()=>lazyCtlMove(e.shiftKey?-1:1),
     h:()=>lazyTab(-1),l:()=>lazyTab(1),Escape:lazyPageLeave,
@@ -185,7 +200,7 @@ document.addEventListener('keydown',e=>{
   if(LZ.page&&!S.sheet){if(lazyPageKey(e)){e.preventDefault();e.stopPropagation()}return}
   if(lazyInsert())return;
   if(S.sheet&&e.key!=='?')return;  // a sheet has its own keys (Esc closes it)
-  const k=e.key, inSide=$('side').contains(document.activeElement);
+  const k=lazyKey(e), inSide=$('side').contains(document.activeElement);
   if(atAll()&&lazyAllKey(k)){e.preventDefault();return}
   /* FIX3: Enter on the Tools or Settings panel goes into its page */
   const pv=inSide&&document.activeElement.dataset.view;
@@ -206,7 +221,7 @@ document.addEventListener('focusin',()=>{if(LZ.typing&&!typingIn(document.active
    on every chat switch (182-send.js), which flashed INSERT on the key bar; that focus is handed back */
 LZ.want=false;
 document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('[data-in]'))LZ.want=true},true);
-document.addEventListener('keydown',e=>{if(e.key==='Tab'||(e.key==='i'&&!lazyInsert()))LZ.want=true},true);
+document.addEventListener('keydown',e=>{if(e.key==='Tab'||(lazyKey(e)==='i'&&!lazyInsert()))LZ.want=true},true);
 document.addEventListener('focusin',e=>{const t=e.target;
   if(!lazyOn()||!t.matches||!t.matches('[data-in]')){LZ.want=false;return}
   if(LZ.want){LZ.want=false;return}
@@ -233,7 +248,7 @@ document.addEventListener('focusout',e=>{if(!LZ.inBox||e.relatedTarget||!e.targe
 LZ.wantUntil=0;
 const lazyWantBox=()=>{LZ.wantUntil=Date.now()+1500};
 document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('[data-new]'))lazyWantBox()},true);
-document.addEventListener('keydown',e=>{if((e.key==='N'||(e.key==='n'&&!lazyOnPlans()))&&lazyOn()&&!lazyInsert()&&!S.sheet&&!LZ.page)lazyWantBox()},true);
+document.addEventListener('keydown',e=>{if((lazyKey(e)==='N'||(lazyKey(e)==='n'&&!lazyOnPlans()))&&lazyOn()&&!lazyInsert()&&!S.sheet&&!LZ.page)lazyWantBox()},true);
 document.addEventListener('paste',e=>{
   if(!lazyOn()||!e.target.matches||!e.target.matches('[data-in]')||!(e.clipboardData?.files||[]).length)return;
   lazyWantBox();

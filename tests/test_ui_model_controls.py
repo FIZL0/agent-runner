@@ -12,7 +12,32 @@ from unittest import mock
 from _check import check, eq, report
 from agent_runner import ui_model as U  # noqa: E402
 from agent_runner import ui_model_actions as UA  # noqa: E402
-from _ui_model import in_tmp,NOW, fake_run, chat  # noqa: E402
+from _ui_model import in_tmp as _in_tmp, NOW, fake_run as _fake_run, chat  # noqa: E402
+import os
+from agent_runner import settled_elsewhere
+
+
+def fake_run(tmp: Path) -> Path:
+    """T307: the fake run, with this process working in it: code that reads `cfg()` of the folder it runs in
+    (Needs you's held-merge cards read `<notes>/asks`) then reads the fake project, not the real checkout the gate runs
+    in, whose ask files the real run writes while the gate runs."""
+    repo = _fake_run(tmp)
+    os.chdir(repo)
+    return repo
+
+
+def in_tmp(f):
+    """T307: `_ui_model.in_tmp`, back in the folder it started in after, and with no other project on this machine
+    looked at (Needs you leaves out questions settled in other projects, read from the real ones)."""
+    def go():
+        here = os.getcwd()
+        try:
+            with mock.patch.object(settled_elsewhere, 'other_projects', lambda: {}):
+                _in_tmp(f)()
+        finally:
+            os.chdir(here)
+    go.__name__ = f.__name__
+    return go
 
 
 RUN_CONTROL_ARGV = {  # F82: each run control and the runner command it must run

@@ -5,9 +5,11 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Added: a Chats search hit on a message opens the chat scrolled to that message (F878)
+- Fixed: tests/test_web_chats_sent.py failed since Find a chat (F873) added names its drivers lacked (B1350)
 - Changed: release 0.159.1 (V144)
 ## 0.159.1 (2026-12-31)
 
+- Fixed: test_ui_model_controls no longer reads the real checkout's held-merge ask files, which failed it during merges (T307)
 - Fixed: the memory guard no longer crashes when no config is loaded (tests) (B1342)
 - Changed: release 0.159.0 (V143)
 ## 0.159.0 (2026-12-31)
@@ -20,6 +22,9 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: T281 checked that a full gate leaves no page-only process behind (T281)
 - Added: Chats has a Find a chat field that searches every chat of the project, closed ones too (title and what was said) (F873)
 - Fixed: a gate killed by the kernel for low memory (bash's 'Killed' line) runs again instead of getting a repair session (T273)
+- Fixed: tests/test_web_chats_new.py failed since Find a chat; its sidebar driver now stubs those helpers (B1349)
+- Fixed: nothing yet; agent view bottom lines issue not reproduced (waiting for a capture) (B1279)
+- Fixed: Lazyrunner shortcuts work with Caps Lock on, and Shift+letter acts as the letter when it has no Shift shortcut (B1340)
 - Changed: release 0.158.0 (V142)
 ## 0.158.0 (2026-12-31)
 
