@@ -206,9 +206,9 @@ def plan_ask_f802():
     check(len(done) == 2 and 'a toggle for the radar names' in todo, f'a tap queues them: {done} {O.REFUSED}')
     other = Path(tempfile.mkdtemp())
     git(other, 'init', '-q')
-    r = run(other, 'plan', 'ask', 'Keep it?', '--option', 'Yes', 'C', 'tidy the radar', '--files', 'b.py',
+    r = run(other, 'plan', 'ask', 'Keep the radar tidy?', '--option', 'Yes', 'C', 'tidy the radar', '--files', 'b.py',
             '--project', str(proj), env={k: v for k, v in env.items() if k != 'AGENT_RUNNER_REPO'})
-    check(r.returncode == 0 and O.counts('Keep it?', store_dir) == {'Yes': 1}, f'--project stores there: {r.stderr}')
+    check(r.returncode == 0 and O.counts('Keep the radar tidy?', store_dir) == {'Yes': 1}, f'--project stores there: {r.stderr}')
     # B1220: it names the ask, and --replace rewords it in place
     r = run(proj, 'plan', 'ask', 'Which dump?', '--option', 'Retail', 'T', 'bench retail', '--files', 'c.py', '--name', 'dump', env=env)
     check(r.returncode == 0 and 'asked as dump' in r.stdout and '--replace dump' in r.stdout, f'named: {r.stdout}{r.stderr}')

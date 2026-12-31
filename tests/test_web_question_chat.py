@@ -305,5 +305,26 @@ def test_page_letters_b1209(tmp: Path) -> None:
     check('optLabelAt(' in plan[plan.index('function conceptPickHTML'):plan.index('const needPage')], 'Needs you draws the same letters')
 
 
+def test_vague_b1336(tmp: Path) -> None:
+    """B1336: a chat's DECIDE that leans on it/this/both with nothing named is flagged and refused by plan ask; the card
+    carries the reply's paragraph just before the DECIDE line."""
+    from agent_runner import chat_question as CQ, option_tasks as OT
+    for q in ('Are you happy with both?', 'Should I switch it?', 'Do you want this?'):
+        check(CQ.vague(q), f'{q!r} is vague', q)
+    for q in ('Should agent-runner keep finished task branches for a week?', 'Should iFizBox use the new disc reader for both drives?'):
+        eq(CQ.vague(q), '', f'{q!r} names its subject')
+    text = 'Intro words.\n\nThe disc reader now uses the fast path and the old\nslow one as a fallback.\n\nDECIDE: Are you happy with both? [Yes (recommended) / No]'
+    eq(CQ.lead_paragraph(text), 'The disc reader now uses the fast path and the old slow one as a fallback.', 'the paragraph before DECIDE')
+    a = CQ.asks_of(text)[0]
+    eq(a.get('context'), CQ.lead_paragraph(text), 'the question carries it')
+    check(a.get('vague'), 'and is flagged vague', a)
+    import io, contextlib
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+        rc = OT.ask_command(['Should I switch it? [Yes (recommended) / No]', '--option', 'Yes', 'B', 'switch the reader', '--files', 'a.py'])
+    eq(rc, 3, 'plan ask refuses a vague question')
+    check('name the project' in err.getvalue(), 'and says to name it', err.getvalue())
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([in_tmp(f) for f in (test_page_letters_b1209, test_mark, test_send, test_other_question, test_typed, test_command, test_reload, test_talked_about, test_called, test_options_page, test_one_builder, test_need_card, test_concept_pick, test_popup_bar, test_own_letters, test_concept_frame_b1044a, test_fetched_copy_b1056)]))
+    raise SystemExit(report([in_tmp(f) for f in (test_page_letters_b1209, test_mark, test_send, test_other_question, test_typed, test_command, test_reload, test_talked_about, test_called, test_options_page, test_one_builder, test_need_card, test_concept_pick, test_popup_bar, test_own_letters, test_concept_frame_b1044a, test_fetched_copy_b1056, test_vague_b1336)]))
