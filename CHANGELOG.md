@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: every Needs you question answers by lettered rows and one 'Go with X' button; the reply sits behind 'Something else' (F870b2)
 - Changed: release 0.158.0 (V142)
 ## 0.158.0 (2026-12-31)
 
