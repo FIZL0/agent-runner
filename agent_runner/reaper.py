@@ -23,6 +23,7 @@ HEADLESS_IDLE = 1800.0          # s a headless browser whose starter ended lives
 LOOK_EVERY = 60.0               # s between the looks of `watch`
 RUNNER = re.compile(r'(?:^|\0)(?:-m\0agent_runner|[^\0]*/(?:agent-runner|run))\0(?:(?:run|home|page-only)\0|$)')  # its argv
 GRACE = 3.0                     # s between SIGTERM and SIGKILL
+STOP_GRACE = 0.5                # the same once told to stop: `stop --force` kills this process itself after 1.5 s
 
 
 def adopt() -> bool:
@@ -187,27 +188,28 @@ def gate_argv(cmd: str) -> list[str] | None:
 
 def main(cmd: str) -> int:
     """Run `cmd` in a shell, then end what it left. A SIGTERM ends it all at once. Its exit code."""
-    ended = []
+    ended, waiting = [], [True]
 
     def stop(sig, _frame) -> None:
         ended.append(sig)
-        _signal([p.pid] if p else [], signal.SIGTERM)
-        if p:
+        if waiting:  # B1344: only the first cuts the wait short; a queue asks again each second, during the cleanup
+            waiting.clear()
             raise InterruptedError
-    p = None
     adopt()
-    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-        signal.signal(s, stop)
-    p = subprocess.Popen(cmd, shell=True)
+    p = None
     try:
+        for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+            signal.signal(s, stop)
+        p = subprocess.Popen(cmd, shell=True)
         p.wait()  # blocking: a poll loop here spends CPU, and a hung gate must look idle (B1097)
+        waiting.clear()
     except InterruptedError:
         pass
-    left = end_below()
+    left = end_below(grace=STOP_GRACE if ended else GRACE)
     if left and not ended:
         print(f'(ended {len(left)} process{"es" if len(left) > 1 else ""} the command left running: '
               f'{"; ".join(left[:5])})', flush=True)
-    if ended:
+    if ended and (p is None or p.returncode is None or p.returncode < 0):
         return 128 + ended[0]
     return p.returncode if p.returncode >= 0 else 128 - p.returncode
 
