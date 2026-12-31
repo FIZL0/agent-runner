@@ -24,6 +24,7 @@ def runner_procs() -> list[tuple[int, int, str]]:
     ours, or one carrying AGENT_RUNNER=1 inside this repo. B1304a: AGENT_RUNNER=1 alone is any project's slot, so
     another run's work is never counted (nor ended) here."""
     home, root, out = str(state.SLOTS_DIR.resolve()), str(Path(state.C.root).resolve()), []
+    seen: dict[int, tuple[int, bool, str]] = {}
     for d in Path('/proc').iterdir():
         if not d.name.isdigit() or int(d.name) == os.getpid():
             continue
@@ -31,16 +32,30 @@ def runner_procs() -> list[tuple[int, int, str]]:
             cwd = os.readlink(d / 'cwd')
             ours = _under(cwd, home)
             if not ours:
-                env = b'\0' + (d / 'environ').read_bytes()
-                wt = re.search(rb'\0AGENT_RUNNER_WORKTREE=([^\0]*)', env)
-                ours = (bool(wt) and _under(os.fsdecode(wt.group(1)), home)) or (
-                    b'\0AGENT_RUNNER=1\0' in env and _under(cwd, root))
+                # B1355: a process's environment never changes after it starts: read it once per process (its
+                # /proc folder's time tells a reused pid), not every look, on a machine of thousands
+                pid, born = int(d.name), d.stat().st_ctime_ns
+                if (got := _ENV_SEEN.get(pid)) and got[0] == born:
+                    flag, wt_dir = got[1], got[2]
+                else:
+                    env = b'\0' + (d / 'environ').read_bytes()
+                    wt = re.search(rb'\0AGENT_RUNNER_WORKTREE=([^\0]*)', env)
+                    flag, wt_dir = b'\0AGENT_RUNNER=1\0' in env, os.fsdecode(wt.group(1)) if wt else ''
+                seen[pid] = (born, flag, wt_dir)
+                ours = (bool(wt_dir) and _under(wt_dir, home)) or (flag and _under(cwd, root))
+            if not ours:
+                continue  # B1355: no status read for the thousands of processes not ours
             rss = next(int(l.split()[1]) * 1024 for l in (d / 'status').read_text().splitlines() if l.startswith('VmRSS:'))
         except (OSError, StopIteration, ValueError):
             continue
         if ours and not sids(args := plat.cmdline(int(d.name)) or []):
             out.append((int(d.name), rss, ' '.join(args).strip()[:100]))
+    _ENV_SEEN.clear()
+    _ENV_SEEN.update(seen)  # the ended processes drop out
     return out
+
+
+_ENV_SEEN: dict[int, tuple[int, bool, str]] = {}  # B1355: pid -> (its start, AGENT_RUNNER=1, its AGENT_RUNNER_WORKTREE)
 
 
 def gate_pids(procs: list[tuple[int, int, str]]) -> set[int]:

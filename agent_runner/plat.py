@@ -652,6 +652,21 @@ def _tree_pids(root: int) -> list[int]:
     return procs
 
 
+def _below(pid: int, root: int) -> bool:
+    """B1355: `pid` is `root` or a process below it, read up its parents (a few /proc reads, not all of /proc).
+    A process that ended meanwhile counts as below: it is no reason to move the tree."""
+    seen = 0
+    while pid != root:
+        if pid <= 1 or seen > 64:
+            return False
+        try:
+            pid = int(Path(f'/proc/{pid}/stat').read_text().rsplit(')', 1)[1].split()[1])
+        except (OSError, IndexError, ValueError):
+            return True
+        seen += 1
+    return True
+
+
 def _tree_tids(root: int) -> list[int]:
     """`root` and every process below it; on Linux every thread of each (the policy is per thread)."""
     procs = _tree_pids(root)
@@ -704,12 +719,12 @@ def _cgroup_idle(root: int, on: bool) -> bool:
     normal, and sessions started later inherit it. False when there is no such way here."""
     if not sys.platform.startswith('linux') or not (CGROUP / 'cgroup.controllers').exists():
         return False
-    tree = set(_tree_pids(root))
     cg = _cgroup_of(root)
     if cg is None:
         return False
     mine = {int(p) for p in (cg / 'cgroup.procs').read_text().split()}
-    if not mine <= tree:  # shared (a terminal's scope): move the tree into a scope of its own
+    if not all(_below(p, root) for p in mine):  # shared (a terminal's scope): move the tree into a scope of its own
+        tree = set(_tree_pids(root))  # B1355: the whole /proc scan only when the tree moves, not on every tick
         unit = f'agent-runner-{root}.scope'
         pids = ' '.join(str(p) for p in sorted(tree))
         r = sp.run(['busctl', '--user', 'call', 'org.freedesktop.systemd1', '/org/freedesktop/systemd1',
