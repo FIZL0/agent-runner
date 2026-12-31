@@ -189,7 +189,7 @@ def parse_held(text: str, now: float | None = None, window: float = 6 * 3600) ->
 
 def remote_held(host: str, run, now: float | None = None) -> list[dict]:
     """T276: an ssh host's memory records (run(host, cmd) -> stdout); none when it keeps no held log or is down."""
-    cmd = 'cat "${XDG_CACHE_HOME:-$HOME/.cache}/agent-runner/machine-budget/held.jsonl" 2>/dev/null || true'
+    cmd = 'f="${XDG_CACHE_HOME:-$HOME/.cache}/agent-runner/machine-budget/held.jsonl"; [ -r "$f" ] && cat "$f" || true'
     try:
         return parse_held(run(host, cmd) or '', now)
     except Exception:  # noqa: BLE001 - a host down gives no records, not a failed check
