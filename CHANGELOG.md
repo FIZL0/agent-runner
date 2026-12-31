@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the Overview's Needs you cards use the shared decision card layout, with Snooze in the corner and a popup to answer in place (F870c)
 - Changed: release 0.159.2 (V145)
 ## 0.159.2 (2026-12-31)
 
