@@ -32,4 +32,5 @@ function chatFindRows(){
 }
 /* F878: a hit on a message opens the chat at that message: the tap leaves where to go in HX.goto (read in pastSeek),
    before the click's own handler opens the chat */
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.chathit[data-hitid]');if(b)HX.goto={n:b.dataset.thread,id:b.dataset.hitid}},true);
+function chatFindTap(e){const b=e.target.closest&&e.target.closest('.chathit[data-hitid]');if(b)HX.goto={n:b.dataset.thread,id:b.dataset.hitid}}
+if(document.addEventListener)document.addEventListener('click',chatFindTap,true);  // a test's stand-in document may have none

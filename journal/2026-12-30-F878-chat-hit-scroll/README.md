@@ -7,3 +7,4 @@
 
 **Not verified**: the scroll on a real running chat in a browser (needs a live session with a long transcript; the
 headless test stubs history fetches so the seek's scroll position itself is not exercised).
+- Merge with main: test_web_chats_new's sidebar driver lacked chatFind stubs (broken by F873 on main); added them. The click listener is guarded for stand-in documents.
