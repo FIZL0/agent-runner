@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: checked the slot advice's button on a live Runner Home with screenshots (T305)
 - Changed: release 0.157.0 (V141)
 ## 0.157.0 (2026-12-31)
 
