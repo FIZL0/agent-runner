@@ -455,6 +455,7 @@ const p = new Function('now', `
 const shown = [], PD = {}, HOLD_MS = 15000, HOME_PAGE = false, I = {}, H = {alerts: []}, store = {get: k => k === 'quietOpen' ? '1' : '', set() {}};  // F664: Quiet open
 const S = {snap: {needs: [], chat_quiet: 21600}, seen: {}, sel: [], ob: [], thread: null, ren: null};
 const Date = {now: () => now * 1000}, esc = s => String(s), atAll = () => false, working_ = () => [], allRow = () => '', walkRow = () => '', chatBar = () => '';
+const chatFindField = () => '', chatFindWant = () => false, chatFindRows = () => '';  // B1349: Find a chat (092-chatfind.js) is not in this slice
 const homeNeeds = () => 0, sessionOf = n => S.snap.sessions.find(s => s.name === n), chatRow = (s, q) => '[' + s.name + (q ? ' q' : '') + ']', sideShow = h => shown.push(h);
 ` + logic + line('const chatPins=') + line('const chats=') + line('const chatNames=') + line('const groupChats=') + line('const shownChats=')
   + slice('let DR=null;', 'function side(){') + slice('function side(){', '/* the sidebar drawn again')

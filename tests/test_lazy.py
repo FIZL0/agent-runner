@@ -174,7 +174,7 @@ def test_switch_keeps_normal():
     # B894: open() focuses the chat box on a chat switch; in lazyrunner only i, a click or Tab may keep it there
     blk = JS.split('B894:')[1]
     check("t.matches('[data-in]')" in blk and 't.blur()' in blk, 'B894: an unasked focus of the chat box is handed back')
-    check("addEventListener('pointerdown'" in blk and "e.key==='i'" in blk and "e.key==='Tab'" in blk,
+    check("addEventListener('pointerdown'" in blk and "lazyKey(e)==='i'" in blk and "e.key==='Tab'" in blk,
           'B894: i, a click or Tab are asking to type')
     check('lazyOn()' in blk, 'B894: only in the lazyrunner layout')
 
@@ -266,7 +266,7 @@ def test_insert_mode_kept():
     """B909: the + chat button opens the new chat in insert mode; an image pasted in the box keeps insert mode."""
     has(JS, r"if\(Date\.now\(\)<LZ\.wantUntil\)return;\n  t\.blur\(\)", 'B909: a wanted box focus is not handed back')
     has(JS, r"closest\('\[data-new\]'\)\)lazyWantBox\(\)", 'B909: the + chat button wants the box (new chat starts in insert mode)')
-    has(JS, r"e\.key==='N'[^\n]*lazyWantBox\(\)", 'B909: N (new chat) wants the box too')
+    has(JS, r"lazyKey\(e\)==='N'[^\n]*lazyWantBox\(\)", 'B909: N (new chat) wants the box too')
     has(JS, r"addEventListener\('paste'[^\n]*\n[^\n]*files[^\n]*\n  lazyWantBox\(\);[\s\S]{0,200}b\.focus\(", 'B909: an image paste keeps insert mode')
 
 
@@ -376,7 +376,7 @@ def test_n_new_chat():
     check('c:lazyNewChat' not in JS, 'F841: c no longer starts a new chat (it opens Chats)')
     has(JS, r"n:\(\)=>lazyOnPlans\(\)\?lazyPress\('\[data-about=\"new\"\]','2'\):lazyNewChat\(\)", 'B914: n adds a task on Plans, else opens a new chat')
     has(JS, r"lazyOnPlans=\(\)=>'plan'===S\.view&&!S\.thread", 'B914: Plans is the plan view')
-    has(JS, r"e\.key==='N'\|\|\(e\.key==='n'&&!lazyOnPlans\(\)\)\)[^\n]*lazyWantBox\(\)", 'B914: n and N want the box (insert mode)')
+    has(JS, r"lazyKey\(e\)==='N'\|\|\(lazyKey\(e\)==='n'&&!lazyOnPlans\(\)\)\)[^\n]*lazyWantBox\(\)", 'B914: n and N want the box (insert mode)')
     has(JS, r"\['n N','new chat", 'F841: the keys list names n and N')
 
 
@@ -582,8 +582,31 @@ def test_prune_notes_without_repo():
         state.C = was
 
 
+def test_caps_lock_and_shift():
+    """B1340: Caps Lock never changes a shortcut; Shift+letter is the letter unless the letter has its own Shift key."""
+    has(JS, r"const k=lazyKey\(e\), inSide=", 'B1340: the lazy keys read the key through lazyKey')
+    has(JS, r"function lazyPageKey\(e\)\{\n  const k=lazyKey\(e,", 'B1340: the page keys read the key through lazyKey')
+    if not shutil.which('node'):
+        return
+    run = (PAGE / '189-lazyrun.js').read_text(encoding='utf-8')
+    start = JS.index('const LAZY_PANELS=')
+    js = JS[start:JS.index('const LAZY_ROW_KEYS=')] + run[run.index('const LAZY_RUN_KEYS='):].split('\n')[0] + '\n' \
+        + JS[JS.index('const LAZY_GO_KEYS='):JS.index('/* the keys inside a page;')] + \
+        '''
+const ev=(key,caps)=>({key,getModifierState:m=>m==='CapsLock'&&caps});
+const cases=[['j',false],['J',true],['k',false],['K',true],['J',false],['j',true],['n',false],['N',true],['N',false],['n',true],
+  ['C',false],['c',true],['C',true],['H',false],['h',true],['W',true],['w',false],['p',false],['g',true],['G',false],['Enter',true],['1',true]];
+console.log(JSON.stringify(cases.map(([k,c])=>lazyKey(ev(k,c)))));
+'''
+    r = subprocess.run(['node', '-e', js], capture_output=True, text=True)
+    want = ['j', 'j', 'k', 'k', 'J', 'J', 'n', 'n', 'N', 'N',
+            'c', 'c', 'c', 'H', 'H', 'W', 'W', 'p', 'G', 'G', 'Enter', '1']
+    eq(r.stdout.strip(), json.dumps(want).replace(' ', ''),
+       'B1340: j, J with Caps Lock, n/N with and without Caps Lock and Shift+letter give the same shortcuts ' + r.stderr)
+
+
 def main() -> int:
-    return report([test_prune_notes_without_repo, test_side_no_sideways_scroll, test_work_chips, test_concept_rows_named, test_narrow_window, test_first_letter_kept_on_decide, test_d_deletes, test_n_new_chat, test_box_kept_on_popup, test_ui_sheet_opens, test_box_kept_on_decide, test_insert_mode_kept, test_sheets_above_key_bar, test_mode_keys_on_chat, test_terminal_follows_theme, test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
+    return report([test_caps_lock_and_shift, test_prune_notes_without_repo, test_side_no_sideways_scroll, test_work_chips, test_concept_rows_named, test_narrow_window, test_first_letter_kept_on_decide, test_d_deletes, test_n_new_chat, test_box_kept_on_popup, test_ui_sheet_opens, test_box_kept_on_decide, test_insert_mode_kept, test_sheets_above_key_bar, test_mode_keys_on_chat, test_terminal_follows_theme, test_run_keys_work_only, test_switch_keeps_normal, test_key_bar_one_line, test_all_projects, test_page_mode, test_jk_previews_chat, test_panel_sets_match, test_run_keys, test_themes_css, test_js_parses])
 
 
 if __name__ == '__main__':
