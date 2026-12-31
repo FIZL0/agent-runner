@@ -118,3 +118,4 @@ What it shows: one recognizer, no retry, no cancel, no lost touch; it started at
 - [ ] **T313** (follow-up, low) Run the check B1332 (Re-check a task on the new main before it joins a merge stack when main moved by more than N commits while it waited in the queue; a failure goes back to its session) skipped: a live run with a task 20+ commits behind main. Check: a live run with a task 20+ commits behind main | files: agent_runner/merge.py, tests/test_merge.py | after: B1332
 
 ### Parked
+- [ ] **F912** (follow-up, later) Share one Cargo target dir across gate worktrees so dependencies build once (gates hold 400G+ of duplicates) | files: agent_runner/gates_target.py
