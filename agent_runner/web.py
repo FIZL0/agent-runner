@@ -390,6 +390,13 @@ class Handler(BaseHTTPRequestHandler):
         if r is None:  # F137: a copy of an action still running: the outbox sends it again later
             return self.send(503, json.dumps({'ok': False, 'out': 'that action is still running'}))
         self.server.snaps.fresh()  # B850b: the next snapshot shows what the action changed, sent at once
+        if isinstance(r, dict):  # B1299a: the snapshot number the answer follows, and the run's state after it
+            r = {**r, 'after_seq': self.server.snaps.__dict__.get('seq', 0)}
+            if self.server.snaps.glance:
+                try:
+                    r['after'] = self.server.snaps.glance()
+                except Exception:  # noqa: BLE001 - the answer stands without it
+                    pass
         self.send(200, json.dumps(r, ensure_ascii=False))
 
     def access_set(self) -> None:

@@ -15,37 +15,8 @@ from agent_runner import control as K, plat, state  # state.C at call time: init
 from agent_runner.control import CONTROL_LINK_WAIT, SESSION_LINK
 from agent_runner.state import log
 
-# ---- B859: control sessions closed for being idle, kept in the chat list under Quiet
-
-
-def idle_closed(n: int, sid: str, at: float) -> None:
-    """Mark control session `n` (conversation `sid`, last active at `at`) as closed for being idle."""
-    try:
-        state.C.notes(f'control{n}.closed').write_text(f'{int(at)} {sid}\n', encoding='utf-8')
-    except OSError:
-        pass
-
-
-def idle_closed_chats(quiet: float, now: float | None = None) -> dict[int, tuple[float, str]]:
-    """{N: (last active, sid)} of the control sessions closed for being idle (`idle_closed`) that are not live
-    again and whose last activity is under `quiet` s ago. A read only: an old mark is left (`end_control` drops it)."""
-    from agent_runner.control import control_live
-    now = time.time() if now is None else now
-    out = {}
-    if state.C is None:  # no repository yet
-        return out
-    for f in state.C.notes().glob('control*.closed'):
-        if not (m := re.fullmatch(r'control(\d+)\.closed', f.name)):
-            continue
-        n = int(m[1])
-        try:
-            at_s, _, sid = f.read_text(encoding='utf-8').strip().partition(' ')
-            at = float(at_s)
-        except (OSError, ValueError):
-            continue
-        if not control_live(n) and quiet > 0 and now - at < quiet and sid:
-            out[n] = (at, sid.strip())
-    return out
+from agent_runner.control_cache import NOTE_KEEP_DAYS, cached_state, prune_notes  # noqa: F401  C115
+from agent_runner.control_idle import idle_closed, idle_closed_chats  # noqa: F401  C115
 
 
 # ---- B899: a chat the model could not name (usage limit, an error, no reply) is "Chat N"
@@ -260,55 +231,3 @@ def may_add(wt: str, mine: Path, here: Path) -> bool:
         return False
 
 
-# ---- C113: a parsed transcript is kept by (size, mtime); dead per-session notes are pruned
-
-_STATE_CACHE: dict[str, tuple[tuple[int, int], dict]] = {}
-_PRUNED_AT = 0.0
-NOTE_KEEP_DAYS = 14
-
-
-def cached_state(sid: str) -> dict:
-    """`control_state` of session `sid`'s transcript, parsed again only when the file's size or mtime changed."""
-    path = K.transcript(sid) if sid else None
-    if not path:
-        return {}
-    try:
-        s = os.stat(path)
-    except OSError:
-        return {}
-    mark = (s.st_size, s.st_mtime_ns)
-    hit = _STATE_CACHE.get(path)
-    if hit and hit[0] == mark:
-        return hit[1]
-    st = K.control_state(K.entries(sid, skip_bad=True))
-    if len(_STATE_CACHE) > 200:
-        _STATE_CACHE.clear()
-    _STATE_CACHE[path] = (mark, st)
-    return st
-
-
-def prune_notes(now: float | None = None, every: float = 3600.0, days: int = NOTE_KEEP_DAYS) -> int:
-    """Delete `<sid>.login` and `<sid>.model` notes of sessions untouched for `days` days; at most once per
-    `every` seconds. Returns how many it removed."""
-    global _PRUNED_AT
-    now = time.time() if now is None else now
-    if state.C is None:  # B1318: no repository loaded (a test, a page snapshot): nothing to prune
-        return 0
-    if now - _PRUNED_AT < every:
-        return 0
-    _PRUNED_AT = now
-    gone = 0
-    if state.C is None:  # B1324: no runner loaded (a snapshot built in a test or a bare view)
-        return 0
-    try:
-        files = [f for pat in ('*.login', '*.model') for f in state.C.notes('').glob(pat)]
-    except (OSError, AttributeError):  # B1320: no project loaded (state.C None, as in tests)
-        return 0
-    for f in files:
-        try:
-            if now - f.stat().st_mtime > days * 86400:
-                f.unlink()
-                gone += 1
-        except OSError:
-            pass
-    return gone

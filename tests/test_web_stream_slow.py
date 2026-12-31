@@ -37,4 +37,37 @@ check(other == first, 'other stream gets the last snapshot')
 gate.set()
 t.join(5)
 check('"n": 2' in snaps.get(), 'build lands')
+
+# B1299a: a build that began before a press (fresh) is not kept as the current snapshot
+state, started, release = {'v': 'old'}, threading.Event(), threading.Event()
+
+
+def slow():
+    seen = state['v']  # read at the start, as the real maker reads the run's state
+    started.set()
+    release.wait(10)
+    return {'v': seen}
+
+
+s2 = W.Snapshots(slow)
+release.set()
+s2.get()
+release.clear()
+s2.fresh()
+started.clear()
+t = threading.Thread(target=s2.get)
+t.start()
+check(started.wait(5), 'slow build began')
+state['v'] = 'new'  # the press lands while the build runs
+s2.fresh()
+release.set()
+t.join(10)
+got = s2.get()
+check('"new"' in got, f'no stream gets the state from before the press: {got}')
+import json as _json
+seq1 = _json.loads(got).get('seq', 0)
+state['v'] = 'newer'
+s2.fresh()
+seq2 = _json.loads(s2.get()).get('seq', 0)
+check(seq2 > seq1 > 0, f'snapshot numbers rise: {seq1} {seq2}')
 raise SystemExit(report([]))

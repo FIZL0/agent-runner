@@ -66,18 +66,30 @@ class Snapshots:
             with self.lock:
                 if self.last and time.monotonic() - self.at < self.every:
                     return self.last
-            try:
-                snap = with_chat_order(self.make())
-                last = json.dumps(snap, ensure_ascii=False)
-                key = json.dumps({**snap, 'at': None}, ensure_ascii=False) if isinstance(snap, dict) else last
-            except Exception as e:  # noqa: BLE001 - a bad read shows on the page, it does not end the stream
-                last = key = json.dumps({'error': f'{type(e).__name__}: {e}'})
-            with self.lock:
-                # B1352: a run at rest is built less often (a build costs a good part of a second on a big plan);
-                # `at` (when it was built) is left out of what counts as the same
-                self.every = min(self.every * 2, REST) if key == getattr(self, 'key', None) else TICK
-                self.key, self.last, self.at = key, last, time.monotonic()
-            return last
+            for _ in range(3):  # B1299a: a build begun before a press (fresh) is built again, not kept
+                with self.lock:
+                    began = self.gen
+                try:
+                    snap = with_chat_order(self.make())
+                except Exception as e:  # noqa: BLE001 - a bad read shows on the page, it does not end the stream
+                    snap = {'error': f'{type(e).__name__}: {e}'}
+                with self.lock:
+                    if self.gen != began and _ < 2:
+                        continue
+                    body = json.dumps(snap, ensure_ascii=False)
+                    # B1352: a run at rest is built less often (a build costs a good part of a second on a big plan);
+                    # `at` (when it was built) is left out of what counts as the same
+                    key = json.dumps({**snap, 'at': None}, ensure_ascii=False) if isinstance(snap, dict) else body
+                    self.every = min(self.every * 2, REST) if key == self.__dict__.get('key') else TICK
+                    self.key = key
+                    if body != self.__dict__.get('body') or not self.last:  # a new number only for a new state
+                        self.body, self.seq = body, self.__dict__.get('seq', 0) + 1  # B1299a: rises within one boot
+                        if isinstance(snap, dict):
+                            snap = {**snap, 'seq': self.seq}  # a copy: a maker may hand back the same dict
+                        self.last = json.dumps(snap, ensure_ascii=False)
+                    last = self.last
+                    self.at = time.monotonic() if self.gen == began else 0.0
+                return last
         finally:
             building.release()
 
