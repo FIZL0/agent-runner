@@ -189,8 +189,6 @@ class Handler(BaseHTTPRequestHandler):
             return self.session(path)
         if embed.route(self, 'GET', path):  # F631: its own keys; connect asks the page's key itself
             return
-        if web_lab.route(self, 'GET', path):  # F709: the token, or the lab's cookie
-            return
         if web_toolpage.route(self, 'GET', path):  # B1164: the token, or the tool page's cookie
             return
         if passkey.PASSKEYS_ON and path == '/passkey/signin':  # F528: before the token check, as it is how one gets the token
@@ -330,8 +328,6 @@ class Handler(BaseHTTPRequestHandler):
         if passkey.PASSKEYS_ON and urlsplit(self.path).path in ('/passkey/signin', '/passkey/register'):  # F528
             return self.passkey(urlsplit(self.path).path)
         if embed.route(self, 'POST', urlsplit(self.path).path):  # F631
-            return
-        if web_lab.route(self, 'POST', urlsplit(self.path).path):  # F709
             return
         if web_toolpage.route(self, 'POST', urlsplit(self.path).path):  # B1164
             return
