@@ -88,6 +88,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: the slot advice gets a button that makes its change (asking first for slots set by hand) and a Not now that keeps it quiet a week (F871c)
 - Changed: Needs you cards open the same popup as on Home at every width, in place of opening in the list (F870a)
 - Changed: T271 the queued-band phone check is left for the phone (T271)
+- Changed: checked live that the Needs-you review adds answer options to choices (B1297c) (T272)
 - Changed: confirmed the Dec 14 kept Lab sidebar change is already in the app (F877 follow-up) (T268)
 - Fixed: a device's web page stops again when a slot or gate adopts its processes (B1314), which failed the gate on main (B1316)
 - Fixed: verified live that merge health keeps a host's logs when one project lacks run.log (T270)
