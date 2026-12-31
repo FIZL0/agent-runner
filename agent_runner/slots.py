@@ -344,6 +344,9 @@ def on_harness(model: str) -> bool:
 
 def backend_for(model: str) -> Claude:
     """The backend a session on `model` runs on: the harness loop for another provider's, else `backend()`."""
+    from agent_runner import acp  # F890a
+    if acp.on_acp(model, C.run):
+        return acp.backend()
     return HARNESS if on_harness(model) else backend()
 
 
