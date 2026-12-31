@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: nothing yet; agent view bottom lines issue not reproduced (waiting for a capture) (B1279)
 - Changed: release 0.158.0 (V142)
 ## 0.158.0 (2026-12-31)
 
