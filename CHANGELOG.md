@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: a merge gate stops at its first failing suite and names it, so a failed stack frees its gate at once (F889)
 - Added: the launcher says in one dim line when the other-devices link's host name does not resolve on this machine (F865c)
 - Changed: release 0.156.1 (V140)
 ## 0.156.1 (2026-12-31)
