@@ -17,6 +17,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: checked the Home Screen icon renders as the ring (T320)
 - Fixed: the merge queue skips the test gate when [run] merge_test is off (rapid mode); F905 only skipped it outside the queue (F906)
 - Added: [run] merge_test; rapid mode sets it false, so merges land without the test gate (F906)
+- Changed: a red merge batch puts out only the tasks whose files touch the failing suites; the others try again together (F903)
 - Changed: release 0.161.0 (V148)
 ## 0.161.0 (2026-12-31)
 

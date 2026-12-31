@@ -6,8 +6,11 @@ person: its next attempt starts fresh on the shared branch as it is (`conflict_r
 
 from __future__ import annotations
 
+import importlib.util
 import json
+import re
 import time
+from pathlib import Path
 
 from agent_runner import sched
 from agent_runner import state as S  # S.C: `init` sets it after this import
@@ -46,3 +49,72 @@ def fresh_park(tid: str, wip: str, why: str) -> bool:
     sched.forgive_park(tid, wip)
     log(f'{tid}: parked as {wip} for a conflict; it starts again fresh on the shared branch, nobody is asked yet')
     return True
+
+
+# F903: a red batch keeps the riders whose files no failing suite covers (tools/test_since.py's map)
+SUITE = re.compile(r'(?:FAILED|FAIL|failed)[^\n]*?\b(?:tests/)?(test_\w+)(?:\.py)?\b')
+
+
+def failing_suites(names, why: str) -> set[str]:
+    """The failing suites' stems (`test_x`), from `[run] failures`' names, else the gate's FAILED lines."""
+    out = {m.group(1) for n in names or () if (m := re.search(r'(test_\w+?)(?:\.py)?$', str(n)))}
+    return out or set(SUITE.findall(why or ''))
+
+
+def load_map(root: Path):
+    """tools/test_since.py's `pick(files, root)` in `root`, or None when the project has none."""
+    p = Path(root) / 'tools' / 'test_since.py'
+    if not p.is_file():
+        return None
+    try:
+        spec = importlib.util.spec_from_file_location('_f903_test_since', p)
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        return m.pick
+    except Exception:  # noqa: BLE001 - any failure means: no map, split as before
+        return None
+
+
+def touching(tids, failing: set[str], files_of, pick, root) -> list[str] | None:
+    """The tasks of `tids` whose files (`files_of(tid)`) map to a failing suite; None when it cannot tell
+    (no failing suite named, no map, a task's files unknown)."""
+    if not failing or pick is None:
+        return None
+    hit = []
+    for t in tids:
+        files = files_of(t)
+        if files is None:
+            return None
+        try:
+            suites = pick(files, str(root))
+        except Exception:  # noqa: BLE001
+            return None
+        if suites is None or {Path(s).stem for s in suites} & failing:
+            hit.append(t)
+    return hit
+
+
+def split_red(tid: str, riders, names, why: str, root: Path, base: str, git) -> list[str] | None:
+    """The tasks of a red batch to put out (each in a turn of its own); the rest try again together. None
+    when nothing can be kept (no map, no names, every task or none touches the failing suites): split as before."""
+    def files_of(t):
+        r = git('diff', '--name-only', f'{base}...task/{t}', cwd=root)
+        return None if r.returncode else [l.strip() for l in r.stdout.splitlines() if l.strip()]
+    tids = [tid, *riders]
+    hit = touching(tids, failing_suites(names, why), files_of, load_map(root), root)
+    if not hit or len(hit) == len(tids):
+        return None
+    return hit
+
+
+def red_out(tid, riders, names, why, root, base, git, alone: set, log) -> list[str] | None:
+    """merge.batch_test's split of a red batch: `split_red`'s tasks join `alone` (turns of their own) and the
+    others try again together; None when it cannot tell, and then `tid` goes again alone, as before F903."""
+    out = split_red(tid, riders, names, why, root, base, git)
+    if out:
+        alone.update(out)
+        log(f'{tid}: the batch fails the gate; {", ".join(out)} touch the failing suites and merge in turns of '
+            f'their own, the others try again together')
+    else:
+        log(f'{tid}: the batch fails the gate; {tid} again alone, the others in their own turns')
+    return out
