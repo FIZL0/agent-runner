@@ -29,12 +29,13 @@ export default function contribute(server: PluginServerContext) {
   // A notification for each card that is new since the last look, so the phone hears of it like a Paseo agent's.
   const seenFile = join(server.dataDir, "seen.json");
   let seen = new Set<string>();
+  let first = true;
   try {
     seen = new Set(JSON.parse(readFileSync(seenFile, "utf8")) as string[]);
+    first = false;
   } catch {
     // first start: every card already waiting counts as seen below, so nothing floods in
   }
-  let first = seen.size === 0;
   const look = async () => {
     const { cards, error } = await needs();
     if (error) return;
