@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Copilot, Codex and Antigravity usage on the run page beside Claude's; a quota error over ACP takes the [models] fallback or waits for the reset, and a silent ACP agent ends its session instead of hanging (F890b)
 - Changed: release 0.162.0 (V149)
 ## 0.162.0 (2026-12-31)
 - Fixed: the merge queue's gate pool skips a tree that already passed its gate (F915)
