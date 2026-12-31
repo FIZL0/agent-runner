@@ -66,6 +66,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: status names a task taken by hand (id, since when) instead of counting it as running now (B1328c)
 - Fixed: on a phone, a swipe right from the left edge opens the side panel on every view, and Settings no longer scrolls sideways (B1329)
 - Added: plan move ID top on a task waiting in the merge queue gates it alone and lands it next (F888)
+- Fixed: tests/test_red_queue.py no longer flakes under load: the fix lands once both entries are held (T283)
 - Fixed: control chats that end on an unstored question now get a decision card; plan ask --host (F880 close) (F880)
 - Changed: release 0.154.4 (V135)
 ## 0.154.4 (2026-12-30)
