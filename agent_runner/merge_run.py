@@ -464,7 +464,9 @@ def run_gate_cmd(tid: str, d: Path, suites: list, full: bool) -> str:
         return test_map.cargo_narrow(C.run['test'] or '', suites) or C.run['test'] or 'true'
     if full or not suites or not all((Path(d) / 'tests' / s).is_file() for s in suites):
         return C.run['test'] or 'true'
-    return 'set -e; ' + '; '.join(f'echo "== tests/{s}"; python3 {shlex.quote("tests/" + s)}' for s in suites)
+    # F889: stop at the first failing suite and name it, so the gate frees at once and the repair knows the suite
+    return '; '.join(f'echo "== tests/{s}"; python3 {shlex.quote("tests/" + s)} || '
+                     f'{{ echo "FAILED or timed out: tests/{s}"; exit 1; }}' for s in suites)
 
 
 def run_queue(branch: str, make: Callable[[str], QueueRun] | None = None) -> QueueRun:
