@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the run page no longer draws an older run state after a run control, and the header's pill says what the Run card says (B1299b)
 - Changed: release 0.160.0 (V146)
 ## 0.160.0 (2026-12-31)
 
