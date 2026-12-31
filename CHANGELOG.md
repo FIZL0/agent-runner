@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: the waste watcher also removes ended sessions' big logs, idle temp folders and merged task worktrees; agent-runner waste lists big logs as Clean choices (F928)
 - Fixed: the Windows POSIX scan test passes again (gate_pool, waste watcher guards) (B1365)
 - Added: a gate record (.runner/gates.jsonl) with each merge gate's times, depth, result and suites; the waste watcher reads true gate minutes from it (F926)
 - Fixed: the waste watcher now removes a leaked headless Chromium's profile folder when Chromium rewrote its command line (B1360)
