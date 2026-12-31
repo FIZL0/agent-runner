@@ -105,3 +105,16 @@ def split_red(tid: str, riders, names, why: str, root: Path, base: str, git) -> 
     if not hit or len(hit) == len(tids):
         return None
     return hit
+
+
+def red_out(tid, riders, names, why, root, base, git, alone: set, log) -> list[str] | None:
+    """merge.batch_test's split of a red batch: `split_red`'s tasks join `alone` (turns of their own) and the
+    others try again together; None when it cannot tell, and then `tid` goes again alone, as before F903."""
+    out = split_red(tid, riders, names, why, root, base, git)
+    if out:
+        alone.update(out)
+        log(f'{tid}: the batch fails the gate; {", ".join(out)} touch the failing suites and merge in turns of '
+            f'their own, the others try again together')
+    else:
+        log(f'{tid}: the batch fails the gate; {tid} again alone, the others in their own turns')
+    return out
