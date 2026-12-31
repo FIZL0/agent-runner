@@ -29,3 +29,4 @@ bug needs Claude's own block.
 **Not verified**: the fix on the person's live run page with a real Claude chat (checked with the captured real
 Claude screen replayed, not a live session through the page). At 390 the band was already absent on main (the
 "esc to interrupt" footer wraps there, so the page did not read the session as working); untouched.
+- Merge gate: test_web_shared flagged the word Claude in a page comment; reworded.
