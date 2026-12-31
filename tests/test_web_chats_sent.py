@@ -487,7 +487,7 @@ const S = {snap: {at: 'now', sessions: [], needs: [], concepts: [], chat_quiet: 
 const tq = p => p, fetch = async (p, o) => { posts.push(o ? JSON.parse(o.body) : p); return {status: 200, json: async () => o ? take() : {}} };
 const said = [], toast = t => said.push(t), esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'), I = {}, H = {alerts: []}, HI = {}, DK = {}, HOME_PAGE = false, HOLD_MS = 1, PD = {};
 const OB = {tab: 't', kept: true}, OB_TAB = 'tab:', SENT_KEY = 'sent', OB_DEAD = 1, obLoad = () => {}, obBeat = () => {}, obLive = () => [], obDraw = () => {}, takeSnap = () => {}, obTake = async () => true, OB_KEY = 'ob';
-const atAll = () => false, allRow = () => '', walkRow = () => '', chatBar = () => '', homeNeeds = () => 0, histAdd = () => {}, sentMark = () => {}, loadFeed = () => {}, card = h => h, modelOf = () => '';
+const atAll = () => false, allRow = () => '', walkRow = () => '', chatBar = () => '', chatFindField = () => '', chatFindWant = () => '', homeNeeds = () => 0, histAdd = () => {}, sentMark = () => {}, loadFeed = () => {}, card = h => h, modelOf = () => '';
 const chatRow = (s, q) => '[' + s.name + (q ? ' q' : '') + ']', render = () => {};
 let shown = '';
 const sideShow = h => { shown = h };
@@ -563,7 +563,7 @@ const p = new Function('kept', 'now', `
 const on = {}, store = {get: k => kept[k] || '', set(k, v) { kept[k] = v }}, tabStore = {get: () => '', set() {}}, HKEY = 'p';
 const document = {title: 'p', hidden: false}, addEventListener = (t, f) => { on[t] = f }, setTimeout = () => {};
 const S = {snap: {at: 'now', sessions: [], needs: [], concepts: [], chat_quiet: 21600, responses: []}, ob: [], sent: {}, feeds: {}, sel: [], thread: null, view: 'home', f: {}, ren: null};
-const esc = t => String(t), I = {}, H = {alerts: []}, HOME_PAGE = false, HOLD_MS = 1, PD = {}, atAll = () => false, allRow = () => '', walkRow = () => '', chatBar = () => '', homeNeeds = () => 0;
+const esc = t => String(t), I = {}, H = {alerts: []}, HOME_PAGE = false, HOLD_MS = 1, PD = {}, atAll = () => false, allRow = () => '', walkRow = () => '', chatBar = () => '', chatFindField = () => '', chatFindWant = () => '', homeNeeds = () => 0;
 const chatRow = (s, q) => '<button>[' + s.name + (q ? ' q' : '') + ']</button>', sideRow = (x, q) => chatRow(x, q), standRows = () => [], render = () => {};
 let shown = '';
 const sideShow = h => { shown = h };
