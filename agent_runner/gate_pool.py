@@ -258,8 +258,9 @@ class GatePool:
         try:
             if self.prepare:
                 self.prepare(entry, g.dir)
-            rc, out = self._shell(g, self.gate_cmd(entry, g.dir))
-            res = self._judge(g, entry, rc, out)
+            cmd = self.gate_cmd(entry, g.dir)
+            rc, out = self._shell(g, cmd)
+            res = self._judge(g, entry, rc, out, cmd)
         except Exception as e:  # noqa: BLE001 - a broken gate fails its entry, never the pool
             res = Result(entry, 'fail', f'the gate could not run: {e}')
         with self.lock:
@@ -271,12 +272,20 @@ class GatePool:
             g.entry, g.proc = None, None
             self.done.notify_all()
 
-    def _judge(self, g: _Gate, entry: str, rc, out: str) -> Result:
+    def _judge(self, g: _Gate, entry: str, rc, out: str, cmd: str | None = None) -> Result:
         if rc == 0:
             return Result(entry, 'pass', out)
         if g.cancelled:
             return Result(entry, 'cancelled', out)
         names = sorted(set(n for n in re.findall(self.failures, out, re.M) if n)) if self.failures else []
+        if not names and cmd and rc in (-9, 137):  # SIGKILL, bare or through the reaper's shell
+            # F904: the gate itself was killed (a low-memory kill), no suite named: run it once more before blaming
+            rrc, rout = self._shell(g, cmd)
+            if g.cancelled:
+                return Result(entry, 'cancelled', out)
+            out += f'\n--- gate killed (SIGKILL); run once more ---\n{rout}'
+            names = sorted(set(n for n in re.findall(self.failures, rout, re.M) if n)) if self.failures else []
+            return Result(entry, 'pass' if rrc == 0 else 'fail', out, failed=[] if rrc == 0 else names)
         if not names or not self.retest:
             return Result(entry, 'fail', out, failed=names)
         failed, flakes = [], []
@@ -288,6 +297,16 @@ class GatePool:
             (flakes if rrc == 0 else failed).append(n)
         for n in flakes:
             self._file(n, entry)
+        if not failed and cmd:
+            # F904: the gate stops at its first failing suite (F889), so the suites after it never ran: with every
+            # failure passing alone, the gate runs once more; only what fails then counts against the entry
+            rrc, rout = self._shell(g, cmd)
+            if g.cancelled:
+                return Result(entry, 'cancelled', out)
+            out += f'\n--- every failure passed alone; the gate once more ---\n{rout}'
+            if rrc != 0:  # a suite that already passed alone flaking again does not count; a new one, or none named, does
+                again = sorted(set(n for n in re.findall(self.failures, rout, re.M) if n))
+                failed = [n for n in again if n not in flakes] if again else names
         return Result(entry, 'fail' if failed else 'pass', out, failed=failed, flakes=flakes)
 
     def _file(self, name: str, entry: str) -> None:
