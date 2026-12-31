@@ -315,7 +315,18 @@ class Watcher:
         for g in builds:
             self.write(now, {'what': g['path'], 'kind': 'build', 'why': 'idle repair tree\'s build output',
                              'size': g['size']})
-        return gone + gates + builds
+        try:  # F928: ended sessions' big logs, idle temp folders, merged task worktrees (waste_logs)
+            from agent_runner import waste_logs
+            homes = waste_logs_homes()
+            logs = waste_logs.clean(homes, waste_disk.temp_roots(), now)
+            self.choices = waste_logs.choices(homes)
+        except Exception:  # noqa: BLE001 - the watcher goes on without it
+            logs = []
+        why = {'log': 'ended session\'s big log', 'temp': 'idle temp folder', 'worktree': 'merged task worktree'}
+        for g in logs:
+            self.write(now, {'what': g['path'], 'kind': g['kind'], 'why': why.get(g['kind'], g['kind']),
+                             'size': g['size']})
+        return gone + gates + builds + logs
 
     def write(self, now: float, f: dict) -> None:
         if not self.store:
@@ -327,6 +338,21 @@ class Watcher:
                                     'mb': round(f['size'] / 2 ** 20)}) + '\n')
         except OSError:
             pass
+
+
+def waste_logs_homes() -> list[Path]:
+    """Every project's run home (where session logs and task worktrees are)."""
+    from agent_runner import waste_repair
+    return waste_repair.project_homes()
+
+
+def clean_choices() -> list[dict]:
+    """F928: big logs never removed by themselves, as Clean choices with their size."""
+    try:
+        from agent_runner import waste_logs
+        return waste_logs.choices(waste_logs_homes())
+    except Exception:  # noqa: BLE001
+        return []
 
 
 def endings(store: Path, since: float) -> list[dict]:
@@ -365,6 +391,10 @@ def main(argv: list[str]) -> int:
         when = time.strftime('%Y-%m-%d %H:%M', time.localtime(f['since'])) if f['since'] else '?'
         print(f"- {f['pid']} ({f['kind']}: {f['why']}) {round(f['size'] / 2 ** 20)} MB since {when}\n"
               f"    {f['what'][:160]}\n    {act}")
+    picks = clean_choices()
+    print(f'Clean choices (big logs, never removed by themselves): {len(picks)}')
+    for c in picks:
+        print(f"- {round(c['size'] / 2 ** 20)} MB {c['path'][:120]}")
     done = endings(config_dir(), time.time() - 86400)
     print(f'ended in the last day: {len(done)}')
     for d in done:

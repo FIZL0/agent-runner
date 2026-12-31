@@ -153,6 +153,34 @@ try:
     check('the last day\'s endings are read back', len(waste.endings(store, 0)) == len(ended))
     off = waste.Watcher(store, mode_fn=lambda: 'off', look_fn=lambda: 1 / 0)
     check('off looks at nothing', off.tick() == [])
+    # F928: look_disk runs waste_logs: an ended session's big log goes, a slot's big log is a Clean choice
+    from agent_runner import waste_disk, waste_gates, waste_repair
+    saved = (waste_disk.clean_scratch, waste_gates.clean_gates, waste_repair.clean_repairs, waste_disk.temp_roots,
+             waste.waste_logs_homes)
+    lh = TMP / 'run-home'
+    lh.mkdir()
+    old = lh / '12345678-1234-1234-1234-123456789abc.log'
+    old.write_bytes(b'x' * (6 * 2 ** 20))
+    old.with_suffix('.exit').write_text('0')
+    os.utime(old, (time.time() - 2 * 86400,) * 2)
+    slot = lh / 'slot-1.log'
+    slot.write_bytes(b'x' * (6 * 2 ** 20))
+    try:
+        waste_disk.clean_scratch = waste_gates.clean_gates = waste_repair.clean_repairs = lambda *a, **k: []
+        waste_disk.temp_roots = lambda: [TMP / 'no-temp']
+        waste.waste_logs_homes = lambda: [lh]
+        w = waste.Watcher(store, mode_fn=lambda: 'end', look_fn=lambda: [])
+        got = w.look_disk(time.time(), 'end')
+        check('look_disk removes the ended session\'s big log', not old.exists() and [g['kind'] for g in got] == ['log'])
+        check('the slot\'s big log stays', slot.exists())
+        check('the slot\'s big log is a Clean choice with its size',
+              [(c['path'], c['size']) for c in w.choices] == [(str(slot), 6 * 2 ** 20)])
+        check('clean_choices lists it too', [c['path'] for c in waste.clean_choices()] == [str(slot)])
+        check('report mode removes nothing', waste.Watcher(store).look_disk(time.time() + 1e5, 'report') == [])
+        check('the removal is written down', any(old.name in line for line in (store / waste.LOG).read_text().splitlines()))
+    finally:
+        (waste_disk.clean_scratch, waste_gates.clean_gates, waste_repair.clean_repairs, waste_disk.temp_roots,
+         waste.waste_logs_homes) = saved
     os.killpg(starter.pid, 9)
     starter.wait()
 finally:
