@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Antigravity signs in from the run app's provider logins (agy login --no-browser) and Settings shows its login state (F917)
 - Changed: checked release; nothing new since 0.160.0 (V147)
 - Changed: release 0.160.0 (V146)
 ## 0.160.0 (2026-12-31)
