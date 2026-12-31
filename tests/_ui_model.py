@@ -1,6 +1,7 @@
 """C44: what the tests/test_ui_model*.py files share: the fake run, its plan and the helpers (not run by the gate)."""
 from __future__ import annotations
 import json
+import os
 import tempfile
 from pathlib import Path
 from unittest import mock
@@ -40,6 +41,7 @@ def fake_run(tmp: Path) -> Path:
     (repo / 'plan' / 'DONE.md').write_text('# DONE\n', encoding='utf-8')
     git(repo, 'add', '-A')
     git(repo, 'commit', '-qm', 'start')
+    os.chdir(repo)  # T308: Needs you reads asks and projects from the working directory, not the real checkout
     S.init(repo)
     S.C.notes('STATE').write_text(json.dumps({
         'state': '3 slots', 'running': {'1': 'F1', '2': 'B2'}, 'since': {'1': NOW - 14 * 60, '2': NOW - 60},
@@ -68,7 +70,11 @@ def said(who: str, text: str, at: str) -> dict:
 def in_tmp(f):
     def go():
         print(f.__name__)
+        here = os.getcwd()
         with tempfile.TemporaryDirectory() as d:
-            f(Path(d))
+            try:
+                f(Path(d))
+            finally:
+                os.chdir(here)
     go.__name__ = f.__name__
     return go
