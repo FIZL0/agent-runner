@@ -615,12 +615,12 @@ def test_run_card_b763a(tmp: Path) -> None:
     for (s, _), html in zip(cases, cards):
         row = html.split('aria-label="Run controls">', 1)[1].split('</div>', 1)[0]
         for k in s['card']:
-            check(re.search(rf'data-ctl="{k}">{re.escape(icons[icon[k]])}\w', row), f'{k}: its icon, then its word', row)
+            check(re.search(rf'data-ctl="{k}">(<span class="ctlw"><span>)?{re.escape(icons[icon[k]])}\w', row), f'{k}: its icon, then its word', row)
         check(f'data-sheet="run">{icons["dots"]}More…' in row, 'More… too', row)
-        eq(row.count('<svg'), len(s['card']) + 1, 'one icon on each')
+        eq(re.sub(r'<span aria-hidden="true">.*?</span>', '', row).count('<svg'), len(s['card']) + 1, 'one icon on each')  # B1301: a twin's words are unseen
         at = html.index('Run controls')
-        check(html.index('data-k="runsaid"') < html.index('data-k="unpushed"') < html.index('[outbox]') < at,
-              'under the state line, the notices and the outbox', html)
+        check(html.index('data-k="runsaid"') < html.index('data-k="unpushed"') < at, 'under the state line and the notices', html)
+        check('[outbox]' not in html, 'B1301: no outbox card on the Run card', html)
         check('class="srow"' not in html, 'F426e: no slot row, they are in Working', html)
         walk = logic_js([['walkStep', 'start', {'up': s['up']}]])[0]['at']
         eq(walk[0], '.card:has([data-k="runsaid"])' if s['up'] else '[data-ctl="start"]', "the walk's start target")

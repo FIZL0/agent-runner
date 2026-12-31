@@ -46,3 +46,8 @@
 .optgo{align-items:center}
 /* F516: Concepts' History fold, its rows grayed */
 .chist>summary{cursor:pointer;list-style:none} .chist>summary::-webkit-details-marker{display:none} .card.past{opacity:.6}
+/* B1301: a Run card button holds its twin's words unseen, so it keeps one box when Pause turns into Go on, Stop into
+   Take the stop back, Force stop into Force stop now; the state line is one line high */
+.ctlw{display:inline-grid;gap:inherit} .ctlw>span{grid-area:1/1;display:inline-flex;align-items:center;justify-content:center;gap:inherit} .ctlw>span+span{visibility:hidden}
+[data-k="run"] [data-k="runsaid"]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctlfail{align-items:center}

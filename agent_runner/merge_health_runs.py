@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-from agent_runner.merge_health import TAIL
+from agent_runner.merge_health import TAIL, remote_held
 
 
 def local_logs(home: Path | None = None) -> dict[str, Path]:
@@ -34,8 +34,9 @@ def remote_logs(host: str, paths: list[str], run: Callable[[str, str], str]) -> 
 
 
 def gather(run: Callable[[str, str], str] | None = None, log: Callable[[str], None] = print,
-           home: Path | None = None) -> dict[str, str]:
-    """{'<project> (<machine>)': run.log text} for every run here and on each known ssh host (scanned first)."""
+           home: Path | None = None, held: dict[str, list[dict]] | None = None) -> dict[str, str]:
+    """{'<project> (<machine>)': run.log text} for every run here and on each known ssh host (scanned first).
+    F884: held, when given, gets each remote run's host memory records (merge_health.remote_held)."""
     import socket
     from agent_runner import hosts, project_hosts as ph
     run = run or hosts.ssh_run
@@ -54,9 +55,13 @@ def gather(run: Callable[[str, str], str] | None = None, log: Callable[[str], No
                 ph.save(d)
             entries = {v['path']: (k, v.get('machine') or h) for k, v in d.items()
                        if v.get('ssh') == h and str(v.get('path', '')).startswith('/')}
-            for path, text in remote_logs(h, list(entries), run).items():
+            got = remote_logs(h, list(entries), run)
+            recs = remote_held(h, run) if held is not None and got else []
+            for path, text in got.items():
                 k, machine = entries[path]
                 out[f'{k} ({machine})'] = text
+                if held is not None:
+                    held[f'{k} ({machine})'] = recs
         except Exception as e:  # noqa: BLE001 - one host down must not stop the others
             log(f'merge health: {h}: {e}')
     return out
