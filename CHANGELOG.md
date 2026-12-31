@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: release 0.159.0 (V143)
 ## 0.159.0 (2026-12-31)
 
 - Fixed: the run removes a leftover empty take worktree instead of treating it as a claim (B1328b)
