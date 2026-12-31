@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note for iFizBox repairs from its run log (F901)
 - Changed: release 0.158.0 (V142)
 ## 0.158.0 (2026-12-31)
 
