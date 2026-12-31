@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 PROVIDERS = {'copilot': ['copilot', '--acp']}  # provider -> the agent's ACP command; its model goes on as --model
-APIKEY = re.compile(r'api[\s_-]?key|byok|\btoken\b', re.I)
+APIKEY = re.compile(r'api[\s_-]?key|byok', re.I)
 FENCE_KINDS = {'execute': 'Bash', 'edit': 'Write', 'delete': 'Write', 'move': 'Write'}
 PROTOCOL = 1
 
@@ -89,8 +89,8 @@ def ask_fence(fence: list | None, tool_call: dict, cwd: str) -> str:
         return f'the git fence could not run (exit code {r.returncode}), so this call is denied'
     try:
         out = json.loads((r.stdout.strip().splitlines() or ['{}'])[-1]).get('hookSpecificOutput') or {}
-    except ValueError:
-        return ''
+    except (ValueError, AttributeError):
+        return 'the git fence gave an answer it cannot read, so this call is denied'
     return (out.get('permissionDecisionReason') or 'the git fence denies it') \
         if out.get('permissionDecision') == 'deny' else ''
 
@@ -98,7 +98,7 @@ def ask_fence(fence: list | None, tool_call: dict, cwd: str) -> str:
 def pick_option(options: list, allow: bool) -> str:
     """The optionId answering a permission request: a one-time allow or reject (never 'always', so every
     call is fenced)."""
-    want = ('allow_once', 'allow_always') if allow else ('reject_once', 'reject_always')
+    want = ('allow_once',) if allow else ('reject_once', 'reject_always')
     for k in want:
         for o in options or []:
             if o.get('kind') == k:
