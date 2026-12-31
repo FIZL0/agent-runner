@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: claude roles can run over ACP (claude-agent-acp) on the Claude plan login only, behind [run] acp_claude; the git fence answers its permission requests (F890h)
 - Changed: release 0.164.0 (V152)
 ## 0.164.0 (2026-12-31)
 
