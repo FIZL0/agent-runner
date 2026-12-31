@@ -1,6 +1,6 @@
 """B1221: the chat message box keeps phone keyboard help (autocorrect, capitals, spelling, suggestions)."""
 import re, sys, pathlib
-src = (pathlib.Path(__file__).resolve().parent.parent / 'agent_runner/page/070-plan.js').read_text()
+src = ''.join(((pathlib.Path(__file__).resolve().parent.parent / 'agent_runner/page') / f).read_text(encoding='utf-8') for f in ('070-plan.js', '070-plan_need.js', '070-plan_task.js'))
 m = re.search(r'<textarea rows="1" data-in[^>]*>', src)
 bad = []
 if not m: bad.append('no composer textarea')

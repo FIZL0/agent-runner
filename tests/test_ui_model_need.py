@@ -415,7 +415,7 @@ def test_edits_held_f697(tmp: Path) -> None:
 
 def test_why_open_f751():
     """F751: opening a Needs you card shows 'Why it waits' already open, no second press"""
-    js = (Path(__file__).resolve().parent.parent / 'agent_runner' / 'page' / '070-plan.js').read_text(encoding='utf-8')
+    js = ''.join(((Path(__file__).resolve().parent.parent / 'agent_runner' / 'page') / f).read_text(encoding='utf-8') for f in ('070-plan.js', '070-plan_need.js', '070-plan_task.js'))
     opener = next(l for l in js.splitlines() if l.startswith('function needOpen('))
     check('S.askFold={why:true}' in opener, 'needOpen starts with Why it waits open', opener)
 

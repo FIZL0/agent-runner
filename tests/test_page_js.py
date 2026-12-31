@@ -33,7 +33,7 @@ def test_ask_fold_md():
         print('  (node missing: skipped)')
         return
     shared = (PAGE / '030-shared.js').read_text()
-    plan = (PAGE / '070-plan.js').read_text()
+    plan = (''.join((PAGE / f).read_text(encoding='utf-8') for f in ('070-plan.js', '070-plan_need.js', '070-plan_task.js')))
     text = 'Needs a **login** first.\n\nRun `gh auth` then:\n\n- one\n- two <x>'
     js = '\n'.join([
         "const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');",
