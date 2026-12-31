@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: tests/test_red_queue.py runs each scenario in its own interpreter, so one scenario's leftover merge queue thread no longer acts on the next under load (T287)
 - Changed: release 0.158.0 (V142)
 ## 0.158.0 (2026-12-31)
 
