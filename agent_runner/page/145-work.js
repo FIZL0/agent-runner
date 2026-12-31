@@ -44,10 +44,10 @@ function workFold(k,name,n,h){
 }
 /* F686 (concept K44, option B): Work stands for Running now, Up next and Done: one section shows at a time, picked
    with its pill; Goals has its own row. The run's bar stays on top, so Lazyrunner's run keys keep working */
-const WORK_ELSEWHERE=['goals','scheduled','parked','landed'];
+const WORK_ELSEWHERE=['goals','scheduled','followups','parked','landed'];
 /* F691 (concept K46, option C): the right-hand column holds, under Goals and Watchers (workside), these sections
    (workrail): on a phone they stand under the shown section, in the one column */
-const WORK_RAIL=['landed','parked','scheduled'];  // F696: Done, On hold, then the other lists (F714: Needs you has its own menu)
+const WORK_RAIL=['landed','parked','scheduled','followups'];  // F875: Follow-ups folded by default  // F696: Done, On hold, then the other lists (F714: Needs you has its own menu)
 /* F691: Work's row of add buttons, under the run bar; the goal and watcher text boxes open under it */
 const workAddRow=()=>`<div class="chips workadds" role="group" aria-label="Add"><button class="chip" data-about="new">${I.plus}Task</button><button class="chip" data-about="newconcept">${I.plus}Concept</button><button class="chip" data-watch="open">${I.plus}Watcher</button><button class="chip" data-goal="open">${I.plus}Goal</button></div>${typeof goalFormHTML==='function'?goalFormHTML('work'):''}${typeof watcherFormHTML==='function'?watcherFormHTML():''}`;
 /* F696: a goal's progress: how many of its tasks have landed */
@@ -74,6 +74,7 @@ function workHTML(qs,pk,sh,shOb){
     ['upnext','Up next',up.length,up.length?up.map(queueCard).join(''):emptyCard('Nothing queued.'),newReleaseCard(),obCards(x=>obActs(x,'queue')||(x.grip||x.waitset)&&x.state==='failed')],
     typeof goalRows==='function'&&(gs=>gs.length&&['goals','Goals',gs.length,card(gs.map(goalRow).join(''),'','data-k="goals"')])(goalRows()),  // F621
     typeof scheduledCard==='function'&&(S.snap.scheduled||[]).length&&(sr=>['scheduled','Scheduled',sr.length,scheduledCard(sr)||emptyCard('Nothing is scheduled.')])(scheduledRows()),  // F595
+    typeof followupsCard==='function'&&(fr=>fr.length&&['followups','Follow-ups',fr.length,followupsCard(fr)])(followupRows()),  // F875
     ...(typeof laneSection==='function'?laneRows().map(laneSection):[]),  // F773: a branch main has moved past
     ['parked','On hold',pk.length+sh.length,parked||emptyCard('Nothing is on hold.')],
     ['landed','Done',land.length,land.length?workList('landed',land.map(x=>histRow(x,'landed')),b=>card(b,'','data-k="landed"')):emptyCard('Nothing has landed yet.')]].filter(Boolean), secs=all.filter(s=>!WORK_ELSEWHERE.includes(s[0]));

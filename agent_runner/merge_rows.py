@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 from pathlib import Path
 
 from agent_runner import state as S
@@ -26,6 +27,8 @@ def rides(line: str, ended: set[str]) -> tuple[str, list[str]] | None:
     return None if not m or m[1] in ended else (m[1], m[2].split(', '))
 TESTING, WAITS, UNKNOWN = 'Testing the merge', 'Waiting to merge', 'Not merged yet'  # B831: no step logged yet
 LINKS: dict[str, str] = {}  # {task: its session's link}, while it merges: reading one goes through every slot log
+MISSED: dict[str, float] = {}  # B1352: {task: when its link was last looked for and not found}
+LOOK_AGAIN = 60.0  # s before a link not found is looked for again
 
 
 def log_lines() -> list[str]:
@@ -100,12 +103,14 @@ def stage(tid: str, gates: list[dict]) -> str:
 
 def link_of(tid: str, bridge) -> str:
     """Its last session's claude.ai link, '' for none."""
-    if tid not in LINKS:
+    if tid not in LINKS and time.monotonic() - MISSED.get(tid, -LOOK_AGAIN) >= LOOK_AGAIN:
         try:
             from agent_runner.watch import last_session
             last = last_session(tid)
             if link := bridge(last[1]) if last else '':
                 LINKS[tid] = link
+            else:
+                MISSED[tid] = time.monotonic()  # B1352: no link yet: not every snapshot goes through the slot logs again
         except Exception:  # noqa: BLE001 - costs the link, not the snapshot
             pass
     return LINKS.get(tid, '')
@@ -117,6 +122,8 @@ def rows(st: dict, titles: dict[str, str], bridge, links=None) -> list[dict]:
     ids = list(st.get('merging') or [])
     for t in set(LINKS) - set(ids):
         LINKS.pop(t, None)
+    for t in set(MISSED) - set(ids):
+        MISSED.pop(t, None)
     lines = log_lines() if ids else []
     gates = live_gates() if ids else []
     out = []

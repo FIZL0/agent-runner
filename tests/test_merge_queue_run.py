@@ -191,6 +191,8 @@ def t_repair_says_mains_own_holds():
         return None
 
     held = []
+    # T302/B1347: M1 and M3 land as part and part_landed commits TODO.md; land.record_landed holds LANDING for it,
+    # so M2's fix filing (also under LANDING) never sees TODO.md mid-edit
     real, M.repair_merge = M.repair_merge, fake_repair
     real_held, M.agent_held = M.agent_held, lambda: ''
     real_wait, red_queue.wait_fix = red_queue.wait_fix, lambda tid, fix, branch, poll=None: held.append((tid, fix))

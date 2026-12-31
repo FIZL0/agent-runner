@@ -94,9 +94,9 @@ def read(text: str, c=None) -> tuple[str, str]:
 
 def _known(kind: str, c) -> list[str]:
     from agent_runner import shared_tools
-    from agent_runner.config import PROVIDERS
+    from agent_runner.config import CLI_PROVIDERS, PROVIDERS
     if kind == 'login':
-        return list(dict.fromkeys([*PROVIDERS, *c.providers]))
+        return list(dict.fromkeys([*PROVIDERS, *CLI_PROVIDERS, *c.providers]))  # B1354: and agy's
     return list(shared_tools.specs(c) if kind == 'tool' else checks(c))
 
 
@@ -225,6 +225,13 @@ def _login(provider: str, c) -> tuple[str, str]:
     from agent_runner import login
     if provider == 'claude':
         return _claude(c)
+    if provider == 'antigravity':  # B1354: signed in is not enough while `agy usage` says a pool is used up
+        from agent_runner import antigravity
+        if not antigravity.logged_in():
+            return NOT_YET, 'agy is not signed in'
+        if got := antigravity.cap():
+            return NOT_YET, got[1]
+        return PASSED, 'signed in, usage left'
     creds = login.stored()
     ok, words = login.login_of(provider, c.providers, creds)
     if ok and not login.needs_none(provider, c.providers):

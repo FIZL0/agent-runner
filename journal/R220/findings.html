@@ -1,0 +1,23 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Waste test runs</title><style>body{font:16px system-ui;max-width:760px;margin:1em auto;padding:0 1em}table{border-collapse:collapse;width:100%}td,th{border:1px solid #888;padding:4px;text-align:left;font-size:14px}</style>
+<h1>Which test runs are waste</h1>
+<p>agent-runner on this machine, 7 days: <b>398 landings, ~2,500 gate results (6.3 per landing)</b>. Gate minutes are not logged; at ~15 min a gate (estimate) that is up to ~620 machine hours.</p>
+<h2>Where it goes</h2>
+<table><tr><th>kind<th>gates<th>share</tr>
+<tr><td>failed only because of an entry ahead<td>1758<td>70% (1638 on 12-30)</tr>
+<tr><td>failed on their own, repaired<td>367<td>15% (76 repairs changed nothing)</tr>
+<tr><td>passed and landed<td>~398<td>16%</tr>
+<tr><td>killed for memory<td>36<td>1.4%</tr>
+<tr><td>flaky<td>30<td>1.2%</tr></table>
+<p><b>Cause:</b> on 12-30 a stack of 36 entries was gated all at once, each on top of those ahead. One red entry made the 35 behind fail, and every eviction re-tested them: cost is bad entries × depth.</p>
+<p>The result kept per exact tree is not used by the queue (0 uses in 7 days). Other projects on omarchy-desktop run ~1.0-1.15 gates per landing: the waste is only here.</p>
+<h2>Gates really caught</h2><p>46 fixes in 398 landings (12%), all merge-time interactions between tasks that each passed alone (e.g. a 1500-line limit hit only by the merge).</p>
+<h2>Ranked fixes</h2>
+<table><tr><th>#<th>fix<th>saves (7 d)<th>bugs through</tr>
+<tr><td>1<td>log every gate (F910)<td>measures the rest<td>none</tr>
+<tr><td>2<td>cap stack depth at gates_max<td>~19,000 min<td>none</tr>
+<tr><td>3<td>batch + bisect<td>~22,000 min<td>none</tr>
+<tr><td>4<td>rerun once before a repair session<td>~1,100 min + 76 sessions<td>none</tr>
+<tr><td>5<td>queue uses per-tree result<td>~2,100 min<td>none</tr>
+<tr><td>6<td>rapid mode here + nightly<td>up to ~37,000 min<td>~46 bugs a week land red first</tr></table>
+<h2>To pick</h2><ul><li>Stack cap number (recommended 6) and batches yes/no.</li><li>Rapid mode for agent-runner itself (recommended: no, keep the merge gate).</li></ul>
+<p>Full write-up: plan/research/waste-tests.md</p>

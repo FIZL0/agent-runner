@@ -1330,6 +1330,7 @@ class Vitals:
         self.usage_at = -1e9
         self.lock, self.foot_lock = threading.Lock(), threading.Lock()
         self.started = False
+        self.waste_store, self.waste = store, None  # F908: the waste watcher, made on the loop's first look
         self.peer_cache: tuple[float, list[dict]] = (-1e9, [])
         self.ts_cache: tuple[float, list[tuple[str, str]]] = (-1e9, [])
         try:
@@ -1355,6 +1356,25 @@ class Vitals:
                 self.tick()
             except Exception:  # noqa: BLE001 - one bad read must not end the sampling
                 pass
+            try:
+                self.look_waste()
+            except Exception as e:  # noqa: BLE001 - the sampling goes on without it
+                self.log(f'{time.strftime("%Y-%m-%d %H:%M:%S")} waste watcher: {e!r}')
+
+    def look_waste(self, now: float | None = None) -> None:
+        """F908: every waste.EVERY s, end what no run or session needs any more (Linux only)."""
+        if not sys.platform.startswith('linux'):
+            return
+        from agent_runner import waste
+        now = time.time() if now is None else now
+        if self.waste is None:
+            self.waste = waste.Watcher(self.waste_store)
+        if now - self.waste.at < waste.EVERY:
+            return
+        self.waste.at = now
+        for f in self.waste.tick(now):
+            self.log(f'{time.strftime("%Y-%m-%d %H:%M:%S")} waste watcher ended {f["kind"]} {f["pid"]} '
+                     f'({round(f["size"] / 2 ** 20)} MB): {f["what"][:120]}')
 
     def projects(self) -> list[Project]:
         return [p for p in (Project.of(r, self.info) for r in self.roots()) if p]

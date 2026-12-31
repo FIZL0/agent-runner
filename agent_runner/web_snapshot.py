@@ -21,6 +21,8 @@ from agent_runner import web_urls
 from agent_runner import control_focus  # noqa: F401  B1045: its chat_focus action
 from agent_runner.web_urls import BOOT, TICK
 
+REST = 10.0  # B1352: s between builds at most, while nothing in the snapshot changed (a STATE change or an action builds at once)
+
 
 
 # --- the server -------------------------------------------------------------------------------------------------
@@ -32,11 +34,12 @@ class Snapshots:
         self.make, self.lock, self.at, self.last = make, threading.Lock(), 0.0, ''
         self.glance = glance  # B1241: what a stream says first while no snapshot is built yet (run_glance)
         self.gen, self.state_at = 0, None  # B850b: bumped when the cache is dropped; STATE's last stamp
+        self.every = TICK  # B1352: s between builds; doubles up to REST while the snapshot comes out the same
 
     def fresh(self) -> None:
         """B850b: drop the cached snapshot (an action answered, STATE changed): every stream sends anew at once."""
         with self.lock:
-            self.at, self.gen = 0.0, self.gen + 1
+            self.at, self.gen, self.every = 0.0, self.gen + 1, TICK
 
     def changed(self) -> int:
         """B850b: the cache's generation, after dropping it when the run's STATE file changed since the last look."""
@@ -47,29 +50,46 @@ class Snapshots:
             stamp = None
         with self.lock:  # one stream drops the cache once per change, however many streams look
             if stamp != self.state_at:
-                self.state_at, self.at, self.gen = stamp, 0.0, self.gen + 1
+                self.state_at, self.at, self.gen, self.every = stamp, 0.0, self.gen + 1, TICK
             return self.gen
 
     def get(self) -> str:
         # B901: build under its own lock; while one stream builds, others get the last snapshot at once
         building = self.__dict__.setdefault('building', threading.Lock())
         with self.lock:
-            if not (time.monotonic() - self.at >= TICK or not self.last):
+            if not (time.monotonic() - self.at >= self.every or not self.last):
                 return self.last
             have = bool(self.last)
         if not building.acquire(blocking=not have):
             return self.last
         try:
             with self.lock:
-                if self.last and time.monotonic() - self.at < TICK:
+                if self.last and time.monotonic() - self.at < self.every:
                     return self.last
-            try:
-                last = json.dumps(with_chat_order(self.make()), ensure_ascii=False)
-            except Exception as e:  # noqa: BLE001 - a bad read shows on the page, it does not end the stream
-                last = json.dumps({'error': f'{type(e).__name__}: {e}'})
-            with self.lock:
-                self.last, self.at = last, time.monotonic()
-            return last
+            for _ in range(3):  # B1299a: a build begun before a press (fresh) is built again, not kept
+                with self.lock:
+                    began = self.gen
+                try:
+                    snap = with_chat_order(self.make())
+                except Exception as e:  # noqa: BLE001 - a bad read shows on the page, it does not end the stream
+                    snap = {'error': f'{type(e).__name__}: {e}'}
+                with self.lock:
+                    if self.gen != began and _ < 2:
+                        continue
+                    body = json.dumps(snap, ensure_ascii=False)
+                    # B1352: a run at rest is built less often (a build costs a good part of a second on a big plan);
+                    # `at` (when it was built) is left out of what counts as the same
+                    key = json.dumps({**snap, 'at': None}, ensure_ascii=False) if isinstance(snap, dict) else body
+                    self.every = min(self.every * 2, REST) if key == self.__dict__.get('key') else TICK
+                    self.key = key
+                    if body != self.__dict__.get('body') or not self.last:  # a new number only for a new state
+                        self.body, self.seq = body, self.__dict__.get('seq', 0) + 1  # B1299a: rises within one boot
+                        if isinstance(snap, dict):
+                            snap = {**snap, 'seq': self.seq}  # a copy: a maker may hand back the same dict
+                        self.last = json.dumps(snap, ensure_ascii=False)
+                    last = self.last
+                    self.at = time.monotonic() if self.gen == began else 0.0
+                return last
         finally:
             building.release()
 
@@ -118,6 +138,8 @@ def with_extras(snap: dict) -> dict:
     snap['example'] = example_project()  # F194b: its page shows the walkthrough
     snap['home'] = home_address()  # B153: the project name top-left links to Runner Home
     snap['scheduled'] = scheduled_rows()  # F586: the tasks that wait for a date, soonest first
+    from agent_runner import ui_model_followups
+    snap['followups'] = ui_model_followups.snapshot_rows()  # F875: the low follow-ups held by followups = "ask"
     from agent_runner import web_lanes
     snap['lanes'] = web_lanes.lane_rows()  # F773: each branch main has moved past, with its notice
     return snap

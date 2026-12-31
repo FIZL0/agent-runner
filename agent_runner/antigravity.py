@@ -84,15 +84,34 @@ def read_stream(lines) -> Result:
 
 
 def run_session(prompt: str, worktree: Path, model: str = '', log: Path | None = None,
-                timeout: float | None = None) -> Result:
-    """Run one session in `worktree` and read its result; the raw stream goes to `log` when given."""
-    p = subprocess.run(command(prompt, model), cwd=worktree, capture_output=True, text=True, timeout=timeout)
+                timeout: float | None = None, effort: str = '') -> Result:
+    """Run one session in `worktree` and read its result; the raw stream goes to `log` when given.
+    F919: `effort` (none|low|medium|high|xhigh|max) is passed on as `--effort`."""
+    p = subprocess.run(command(prompt, model, effort), cwd=worktree, capture_output=True, text=True, timeout=timeout)
     if log:
         log.write_text(p.stdout + p.stderr, encoding='utf-8')
     r = read_stream(p.stdout.splitlines())
     r.exit = p.returncode
     r.ok = r.ok and p.returncode == 0
     return r
+
+
+TOKEN_KEYS = ('input_tokens', 'output_tokens', 'thinking_tokens', 'cache_read_tokens', 'total_tokens')
+
+
+def tokens(r: Result | dict) -> dict:
+    """F919: the session's token counts from the stream's `usage` (agy gives tokens, no cost): every
+    TOKEN_KEYS entry as an int (0 when missing); total is input+output+thinking when agy leaves it out."""
+    u = r.usage if isinstance(r, Result) else (r or {})
+    out = {}
+    for k in TOKEN_KEYS:
+        try:
+            out[k] = int(u.get(k) or 0)
+        except (TypeError, ValueError):
+            out[k] = 0
+    if not out['total_tokens']:
+        out['total_tokens'] = out['input_tokens'] + out['output_tokens'] + out['thinking_tokens']
+    return out
 
 
 @dataclass
@@ -138,3 +157,35 @@ def held_until(limits: list[Limit], pool: str = '') -> datetime | None:
             continue
         out = t if out is None or t > out else out
     return out
+
+
+def pool_of(model: str) -> str:
+    """B1354: the `agy usage` pool a model draws on: 'gemini' for Gemini models, else 'claude' (Claude and GPT)."""
+    return 'gemini' if model_id(model or 'opus').lower().startswith('gemini') else 'claude'
+
+
+def cap(limits: list[Limit] | None = None, model: str = '') -> tuple[float, str] | None:
+    """B1354: (reset time as a timestamp, words) when the pool `model` draws on (any pool when blank) has a window
+    used up (0% left) whose reset is still ahead; None when it is not capped."""
+    limits = usage() if limits is None else limits
+    t = held_until(limits, pool_of(model) if model else '')
+    if t is None:
+        return None
+    if t.tzinfo is None:
+        t = t.astimezone()
+    ts = t.timestamp()
+    if ts <= datetime.now().timestamp():
+        return None
+    pools = sorted({lim.pool for lim in limits if lim.left <= 0 and (not model or pool_of(model) in lim.pool.lower())})
+    return ts, f'Antigravity {", ".join(pools) or "usage"} used up till {t.isoformat(timespec="minutes")}'
+
+
+def note_cap(model: str = '', limits: list[Limit] | None = None) -> float | None:
+    """B1354: park antigravity in capped.json till its reset when `agy usage` says its pool is used up, so the
+    fallback picks another model meanwhile; the reset time, or None when not capped."""
+    got = cap(limits, model)
+    if not got:
+        return None
+    from agent_runner import fallback
+    fallback.mark_capped(PROVIDER, got[0])
+    return got[0]

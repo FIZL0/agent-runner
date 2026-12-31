@@ -109,6 +109,7 @@ const WALK_MODES=
 [
  {"mode": "rapid", "name": "Rapid", "for": "prototyping",
   "keys": [{"key": "run.review_min_lines", "value": 200, "why": "Small changes land without a review, so ideas move fast."},
+           {"key": "run.merge_test", "value": false, "why": "Merges land without running the tests, so work reaches main at once."},
            {"key": "models.sizes", "value": {"simple": "sonnet"}, "why": "Simple tasks run on a cheaper, faster model."}]},
  {"mode": "normal", "name": "Normal", "for": "everyday work",
   "keys": []},

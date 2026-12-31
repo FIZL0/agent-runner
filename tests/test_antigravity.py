@@ -70,4 +70,48 @@ eq((lims[1].pool, lims[1].window, lims[1].left), ('Gemini Models', 'Five Hour Li
 eq(ag.held_until(lims, 'gemini').isoformat(), '2026-12-17T04:06:48+00:00', 'a used-up window holds until its reset')
 eq(ag.held_until(lims, 'claude'), None, 'a pool with some left holds nothing')
 
+# B1354: a used-up pool is a cap: fallback parks antigravity till the reset, and login:antigravity waits for it
+from datetime import datetime, timedelta, timezone  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
+from agent_runner import fallback, state as state_m, until as U  # noqa: E402
+soon = (datetime.now(timezone.utc) + timedelta(hours=3)).replace(microsecond=0)
+past = '2020-01-01T00:00:00Z'
+cl = ag.read_usage(f"Gemini Models\tWeekly Limit Remaining\t0%\t{soon.isoformat().replace('+00:00', 'Z')}\n"
+                   "Claude and GPT models\tWeekly Limit Remaining\t50%\t2099-01-01T00:00:00Z\n")
+got = ag.cap(cl, 'antigravity:opus')
+check(bool(got) and abs(got[0] - soon.timestamp()) < 1, 'a 0% Gemini window caps a Gemini model till its reset', repr(got))
+eq(ag.cap(cl, 'antigravity:claude-sonnet-4-6'), None, 'the Claude and GPT pool with some left is no cap')
+eq(ag.cap(ag.read_usage(f"Gemini Models\tWeekly\t0%\t{past}\n")), None, 'a reset already past is no cap')
+notes = tmp / 'notes'
+notes.mkdir()
+state_m.C = SimpleNamespace(notes=lambda n: notes / n, providers={}, run={'agent': 'claude'}, root=tmp)
+ag.note_cap('antigravity:opus', cl)
+check(fallback.capped_now().get('antigravity', 0) >= soon.timestamp() - 1,
+      'note_cap parks antigravity in capped.json till the reset')
+real_usage = ag.usage
+ag.usage = lambda timeout=30: cl
+st, words = U.run('login:antigravity', state_m.C)
+eq(st, U.NOT_YET, 'login:antigravity waits while its usage is used up: ' + words)
+ag.usage = lambda timeout=30: ag.read_usage(f"Gemini Models\tWeekly\t40%\t{past}\n")
+eq(U.run('login:antigravity', state_m.C)[0], U.PASSED, 'login:antigravity passes once usage is left')
+ag.usage = real_usage
+
+# F919: token counts from the stream's usage, and --effort passed through run_session
+r = ag.read_stream(['{"type":"init","conversation_id":"c"}',
+                    '{"status":"SUCCESS","response":"hi","usage":{"input_tokens":12253,"output_tokens":23,'
+                    '"thinking_tokens":21,"cache_read_tokens":0,"total_tokens":12276}}'])
+eq(ag.tokens(r)['total_tokens'], 12276, 'tokens reads total from the stream usage')
+eq(ag.tokens(r)['input_tokens'], 12253, 'tokens reads input')
+eq(ag.tokens({'input_tokens': 5, 'output_tokens': '2'})['total_tokens'], 7, 'a missing total is summed')
+eq(ag.tokens(ag.Result())['total_tokens'], 0, 'no usage is zero tokens')
+seen = {}
+real_run = ag.subprocess.run
+ag.subprocess.run = lambda cmd, **kw: seen.setdefault('cmd', cmd) and SimpleNamespace(
+    returncode=0, stdout='{"status":"SUCCESS","response":"ok"}\n', stderr='')
+got = ag.run_session('p', tmp, 'antigravity:opus', effort='high')
+ag.subprocess.run = real_run
+check('--effort' in seen['cmd'] and seen['cmd'][seen['cmd'].index('--effort') + 1] == 'high',
+      'run_session passes --effort', repr(seen.get('cmd')))
+check(got.ok, 'run_session reads the result')
+
 raise SystemExit(report([]))

@@ -16,7 +16,8 @@ MANIFEST = 'manifest.webmanifest'
 MANIFEST_TYPE = 'application/manifest+json; charset=utf-8'
 ICON_SIZES = (180, 192, 512)  # 180: iOS's apple-touch-icon; 192 and 512: the manifest's
 BACK, MARK = (0xc9, 0x64, 0x42), (0xfa, 0xf9, 0xf5)  # web_page.html's light --accent and --bg
-BARS = ((0.30, 0.24, 0.76), (0.50, 0.24, 0.62), (0.70, 0.24, 0.70))  # (y, from x, to x), of the icon's side
+RING = (11, 2, -70, 55 / 11, 4)  # web_page.html's favicon in its 32-unit box: radius, half stroke, dash start (deg), dash (rad), dot radius
+SCALE = 0.75  # the mark's box over this share of the icon: the phone rounds the corners off the rest
 
 
 def manifest(name: str, token: str, key: str = '', base: str = './') -> str:
@@ -37,19 +38,34 @@ def icon_at(path: str) -> bytes | None:
     return icon(int(m[1])) if m and int(m[1]) in ICON_SIZES else None
 
 
+def _mark_edge(x: float, y: float) -> float:
+    """The distance in units from the 32-unit box's point (x, y) to the favicon's mark's edge, below 0 inside: an open
+    ring with round ends and
+    a dot, as web_page.html's SVG draws it (y downwards, the dash going clockwise from its start)."""
+    r, half, start, dash, dot = RING
+    dx, dy = x - 16, y - 16
+    dist = math.hypot(dx, dy)
+    a = (math.atan2(dy, dx) - math.radians(start)) % math.tau
+    if a <= dash:
+        d = abs(dist - r) - half
+    else:
+        ends = (math.radians(start), math.radians(start) + dash)
+        d = min(math.hypot(dx - r * math.cos(e), dy - r * math.sin(e)) for e in ends) - half
+    return min(d, dist - dot)
+
+
 @functools.lru_cache(maxsize=len(ICON_SIZES))
 def icon(size: int) -> bytes:
-    """The app's icon as a PNG: three rounded bars on the accent, to the edges (the phone rounds the corners)."""
-    half = size * 0.055
+    """The app's icon as a PNG: the favicon's ring and dot in the page's background colour on the accent, to the
+    edges (the phone rounds the corners)."""
+    unit = size * SCALE / 32  # pixels per unit of the mark's box
+    off = (size - size * SCALE) / 2
     rows = [bytearray(bytes(BACK) * size) for _ in range(size)]
-    for cy, x0, x1 in BARS:
-        cy, x0, x1 = cy * size, x0 * size + half, x1 * size - half
-        for y in range(int(cy - half) - 1, int(cy + half) + 2):
-            for x in range(int(x0 - half) - 1, int(x1 + half) + 2):
-                px, py = x + 0.5, y + 0.5
-                d = math.hypot(px - min(max(px, x0), x1), py - cy)
-                if (cover := min(1.0, half - d + 0.5)) > 0:
-                    rows[y][x * 3:x * 3 + 3] = bytes(round(b + (m - b) * cover) for b, m in zip(BACK, MARK))
+    for y in range(size):
+        for x in range(size):
+            u, v = (x + 0.5 - off) / unit, (y + 0.5 - off) / unit
+            if 2 < u < 30 and 2 < v < 30 and (c := max(0.0, min(1.0, 0.5 - _mark_edge(u, v) * unit))) > 0:
+                rows[y][x * 3:x * 3 + 3] = bytes(round(b + (m - b) * c) for b, m in zip(BACK, MARK))
 
     def chunk(kind: bytes, data: bytes) -> bytes:
         return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))

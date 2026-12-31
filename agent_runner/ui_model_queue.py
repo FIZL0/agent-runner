@@ -14,6 +14,7 @@ from agent_runner import plan_concepts
 from agent_runner import plan_split
 from agent_runner import state as S
 import datetime as dt
+import functools
 import json
 import re
 import time
@@ -250,6 +251,7 @@ def slot_of(st: dict, now: float) -> dict[str, str]:
     return out
 
 
+@functools.lru_cache(maxsize=16384)  # B1352: split_parts names every DONE.md line again for each split task
 def after_name(rest: str, width: int = 40) -> str:
     """B115: a task as an `after` names it: its short title up to its first ': ' ('Release: bump the version…'
     -> 'Release'), cut at a word to about `width`."""

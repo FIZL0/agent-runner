@@ -14,6 +14,7 @@ from agent_runner import state as S
 FOCUS_PING = 30  # s between the page's pings (090-chats.js FOCUS_PING_MS)
 FOCUS_OPEN = 10 * FOCUS_PING  # s a ping keeps a chat counted as open in a page (a hidden tab's timer may run once a minute)
 FOCUS_FILE = 'chat_focus.json'
+FOCUS_GRACE = 1800  # B1287: s a chat seen in a tab stays pinned after the tab left it (under a shorter control_idle, that)
 
 
 def _path():
@@ -56,7 +57,7 @@ def on_page(n: int, idle: float, now: float | None = None) -> bool:
         if r.get('chat') == f'c{n}' and now - r.get('ping', 0) < FOCUS_OPEN:
             return True
         seen = r.get('seen') if isinstance(r.get('seen'), dict) else {}
-        if idle and now - seen.get(f'c{n}', 0) < idle:
+        if idle and now - seen.get(f'c{n}', 0) < min(idle, FOCUS_GRACE):  # B1287: a closed tab pins it FOCUS_GRACE at most
             return True
     return False
 

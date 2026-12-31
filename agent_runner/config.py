@@ -109,7 +109,7 @@ DEFAULTS: dict = {
     'run': {
         'mode': 'normal',       # a preset ladder over other keys; one set by hand still wins. normal: `done` runs
                                 # no tests (done_test = "true" unless done_test or affected_tests is set), every
-                                # merge runs `test`; rapid: as normal, plus review_min_lines = 200, [models] sizes
+                                # merge runs `test`; rapid: as normal, but merges run no tests (merge_test = false), plus review_min_lines = 200, [models] sizes
                                 # simple = "sonnet" (a merge runs test_since when set); careful: `done` runs the
                                 # task's tests (affected_tests, else `test`); production: as careful, plus
                                 # review_min_lines = 0, test_since off, approve on
@@ -121,6 +121,7 @@ DEFAULTS: dict = {
                                 # too (a build, an audit); a merge still runs `test` / `test_since`. '' = `test`
         'affected_tests': '',   # what `done` runs in place of `test`, given the changed files ({files}, else
                                 # appended; also $AGENT_RUNNER_CHANGED); a merge still runs the full `test`. '' = off
+        'merge_test': True,     # false = a merge runs no gate at all (rapid mode's default, as Paseo does)
         'full_every_hours': 24, # with test_since: the whole `test` again once none has passed for this long; 0 = never
         'slots': 3,             # tasks (agent sessions) at once; `agent-runner slots N` changes a running run
         'agent': 'claude',      # the Claude Code executable that runs a session (or a wrapper around it)
@@ -1015,7 +1016,7 @@ def _load(f: Path) -> dict:
 
 
 MODES = {  # F665, F754: [run] mode, a ladder of presets over these keys; a key set by hand wins
-    'rapid': {'review_min_lines': 200, 'merge_test': False},  # F906: merges land untested  # and normal's done_test, [models] sizes simple = "sonnet"
+    'rapid': {'review_min_lines': 200, 'merge_test': False},  # F905: merges run no tests; and normal's done_test, [models] sizes simple = "sonnet"
     'normal': {},  # done_test = RAPID_DONE_TEST (see apply_mode): `done` runs no tests, every merge runs `test`
     'careful': {},
     'production': {'review_min_lines': 0, 'test_since': '', 'approve': True},
