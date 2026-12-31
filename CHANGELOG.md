@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: checked ended sessions' scratch folders shrank from 117 GB to 84 MB on the desktop (T328)
 - Fixed: test_check_exit no longer leaves an agent-runner-test-* folder in TMPDIR (T304)
 - Changed: merge health note for iFizBox F672 wait (R226)
 - Changed: checked Copilot's usage reading for the run page (F890b follow-up) (T324)
