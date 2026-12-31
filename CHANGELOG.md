@@ -8,6 +8,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## 0.162.0 (2026-12-31)
 - Fixed: the merge queue's gate pool skips a tree that already passed its gate (F915)
 - Added: a test that a merge gate killed by a real kernel low-memory kill runs once more (T322)
+- Changed: checked the Home Screen icon renders as the ring (T320)
 - Changed: release 0.161.0 (V148)
 ## 0.161.0 (2026-12-31)
 
