@@ -301,7 +301,7 @@ class Watcher:
         except Exception:  # noqa: BLE001 - the watcher goes on without it
             gates = []
         for g in gates:
-            self.write(now, {'what': g['path'], 'kind': 'gate', 'why': 'gate tree unused for 7 days',
+            self.write(now, {'what': g['path'], 'kind': 'gate', 'why': f'gate tree unused for {waste_gates.AGE / 86400:g} days',
                              'size': g['size']})
         return gone + gates
 

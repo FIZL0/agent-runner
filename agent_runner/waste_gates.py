@@ -100,7 +100,11 @@ def remove_tree(d: Path) -> None:
     """Remove gate tree `d` and its git worktree record."""
     common = _git(d, 'rev-parse', '--path-format=absolute', '--git-common-dir')
     repo = Path(common.stdout.strip()).parent if common and not common.returncode and common.stdout.strip() else None
-    shutil.rmtree(d)
+    gone = d.with_name(f'.gone-{d.name}')  # renamed first: a removal cut short never leaves a half gate tree
+    if gone.exists():
+        shutil.rmtree(gone, ignore_errors=True)
+    d.rename(gone)
+    shutil.rmtree(gone, ignore_errors=True)
     if repo and repo.is_dir():
         _git(repo, 'worktree', 'prune')
 
@@ -110,7 +114,7 @@ def clean_gates(roots: list[Path], now: float, proc: Path = Path('/proc'), size=
     """Remove the old idle gate trees, each looked at again just before. [{'path', 'size'}] removed."""
     out, written = [], written or last_used
     for d in old_gates(roots, now, waste_disk.used_paths(proc), written, kept, age):
-        if waste_disk.in_use(d, waste_disk.used_paths(proc)) or now - written(d) < age:
+        if waste_disk.in_use(d, waste_disk.used_paths(proc)) or now - written(d) < age or kept(d):
             continue
         n = size(d)
         try:
