@@ -952,7 +952,7 @@ def test_decide_page_framed_f670(tmp: Path) -> None:
     grab = lambda name: 'function ' + name + '(' + text.split('function ' + name + '(', 1)[1].split('\n/*', 1)[0].split('\nfunction ', 1)[0]
     nb = grab('needBtns')
     js = ("const S={framePage:null},I={ext:'',x:'X'},esc=s=>String(s),tq=p=>p+'?t=k',needInputs=n=>[],ansBtns=n=>'<b>Yes</b>',"
-          "restBtns=n=>'',actSure=()=>'',needTap=n=>'tap',card=(h)=>'<div>'+h+'</div>';"
+          "restBtns=n=>'',actSure=()=>'',needTap=n=>'tap',needRows=n=>false,card=(h)=>'<div>'+h+'</div>';"
           "const needPage=n=>n.url||(n.page?tq(n.page):'');"
           + grab('conceptQuestionHTML') + grab('conceptFrame') + grab('conceptDownload') + nb +
           ";const needCard=(n,i)=>card(needTap(n)+conceptQuestionHTML(n,needBtns(n,i)));"

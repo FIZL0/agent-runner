@@ -12,13 +12,21 @@ function needBtns(n,i,more=''){
     return `<div class="btns pitchbtns">${ansBtns(n)}<button class="btn" data-pitchopen="${i}" aria-expanded="${on}">${I.undo}Not this…</button><button class="btn" data-reviewopen="${i}" aria-expanded="${ask}">${I.ask}Ask…</button>${more}${restBtns(n,{need_chat:'chat'})}${open(n.url||(n.copy?tq('concept/'+encodeURIComponent(n.id)):''))}</div>${on?foldIn('pitch:'+n.id,pitchNo(n,i)):''}${ask?foldIn('review:'+n.id,reviewAskHTML(n,i,S.reviewAns,S.sure)):''}`}
   if(n.label==='PR')return `<div class="btns">${open(n.url)}</div>`;  // F420: a person merges it on GitHub, and then it clears
   if(n.label==='TOOL')return '';  // F168: nothing to answer, it clears once the tool is back
-  if((n.label==='CONCEPT'||n.label==='DECIDE'&&!n.picks&&(n.answers||[]).some(a=>a.plus||a.minus))&&!needInputs(n).length&&(n.acts||[]).filter(isAnswer).length)return conceptPickHTML(n,i,more);  // F605; F840b: a DECIDE's options with their +/- lines
+  if(needRows(n))return conceptPickHTML(n,i,more);  // F605; F870b2: every DECIDE and CONFIRM with answers
   return `<div class="btns">${needInputs(n).length?'':ansBtns(n)}${more}${restBtns(n)}${n.frame?'':open(needPage(n))}${n.devices?needDevices(n):''}</div>${actSure(n.acts,n.id)}`;
 }
 /* F605: a concept's options as lettered rows (letter, short name, one grey line; ★ on the recommended one): a tap
    selects a row and the one main button follows ("Go with B"); at most OPT_SHOWN rows, the recommended and the
    selected among them, then "Show N more"; Later, Chat and ⋯ (Drop, Open) as icon buttons */
 const OPT_SHOWN=4;
+/* F870b2: one way to answer: a concept, and every DECIDE and CONFIRM with answers (a pick sheet keeps its own), draws the rows */
+const needRows=n=>!!n&&(n.label==='CONCEPT'||(n.label==='DECIDE'||n.label==='CONFIRM')&&!n.picks)&&!needInputs(n).length&&(n.acts||[]).some(isAnswer);
+/* F870b2: the popup's reply field of an item with rows is folded behind 'Something else', open once asked or holding words */
+const replyShown=n=>!needRows(n)||n.label==='CONCEPT'||!!(S.replyOpen||{})[n.id]||!!String(S.f[askField(n.id)]||'');
+if(typeof document!=='undefined')document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest('[data-replyopen]');if(!x||!x.dataset)return;
+  const id=x.dataset.replyopen;S.replyOpen={...(S.replyOpen||{}),[id]:true};
+  if(!(S.sheet==='need'&&S.sheetArg===id))needOpen(id);else render(true);
+  const f=$('sheet').querySelector(`[data-f="${CSS.escape(askField(id))}"]`);if(f)f.focus()});
 const optLetter=j=>(j>=26?optLetter(Math.floor(j/26)-1):'')+String.fromCharCode(65+j%26);
 const optShort=s=>String(s||'').replace(/^\s*(?:option\s+)?[A-Z]{1,2}\s*[·:.)\-–—]\s*/i,'').replace(/\s*[(\[—–-]*\s*recommended\s*[)\]]?\s*$/i,'').replace(/\s*★\s*/g,' ').trim()||String(s||'');
 function optRows(n){
@@ -40,7 +48,8 @@ function conceptPickHTML(n,i,more=''){
   const menu=other.length||page?`<button class="icon" data-optmenu="${id}" aria-expanded="${menuOn}" aria-label="More" title="More">${I.dots}</button>`:'';
   const fold=menuOn?`<div class="btns tight" data-k="optmenu:${id}">${actBtns(other,n.id,n.labels)}${page?`<a class="btn" href="${esc(page)}" target="_blank" rel="noopener">Open ${I.ext}</a>`:''}</div>`:'';
   return `<div class="optrows" role="group" aria-label="Its options">${shown.map(row).join('')}${left>0?`<button class="optrow optmore" data-optmore="${id}">Show ${left} more</button>`:''}</div>
-    <div class="btns optgo"><button class="btn pri${ctlBusy(s.key,n.id)?' busy':''}" data-ctl="${esc(s.key||'')}" data-tid="${id}">Go with ${s.lt||optLabelAt('',sel)}</button>${more}<span class="grow"></span>${icons}${menu}</div>${fold}${actSure(n.acts,n.id)}`;
+    <div class="btns optgo"><button class="btn pri${ctlBusy(s.key,n.id)?' busy':''}" data-ctl="${esc(s.key||'')}" data-tid="${id}">Go with ${s.lt||optLabelAt('',sel)}</button>${more}</div>
+    <div class="btns optquiet">${n.label==='CONCEPT'?'':`<button class="btn quiet" data-replyopen="${id}" aria-expanded="${!!(S.replyOpen||{})[n.id]}">Something else</button>`}<span class="grow"></span>${icons}${menu}</div>${fold}${actSure(n.acts,n.id)}`;
 }
 /* F411: an item's page: its link, or the run page's own copy of a pick sheet with no claude.ai page */
 const needPage=n=>n.url||(n.page?tq(n.page):'');
@@ -143,7 +152,7 @@ function needSheet(){
   const i=S.snap.needs.indexOf(n), d=needD(n), big=d.shots[S.askShot], rep=needReplies(n), f=askField(n.id), said=S.giveSaid&&S.giveSaid.id===n.id?S.giveSaid:{}, secure=window.isSecureContext!==false;
   const body=big?`<button class="shotbig" data-shotclose aria-label="Back to the details"><img src="${esc(shotUrl(big))}" alt="${esc(big.caption||'Picture')}"></button>${big.caption?`<p class="small">${esc(big.caption)}</p>`:''}`
     :`${needBody(n,shotUrl,giveHTML(n,{secure,...said,done:giveDone(n,said,secure)})+sudoHTML(n,{secure,...(S.sudo&&S.sudo.id===n.id?S.sudo:{})}),S.askFold.text,I.chev)}${n.frame&&typeof conceptQuestionHTML==='function'?conceptQuestionHTML(n,''):''}${askTask(n.id)?askWhyFold(n.id)+(needText(n)?'':askFold('task','Full task',(S.askText||{})[n.id])):''}`;
-  const foot=needInputs(n).length?`<div class="askfoot end" data-k="askfoot">${needBtns(n,i)}</div>`:n.label==='TOOL'||n.label==='PR'?'':`<div class="askfoot" data-k="askfoot"><input class="fld" data-f="${esc(f)}" aria-label="${rep?'Your reply':'A note with your answer'}" placeholder="${rep?'Your reply':'Add a note (optional)'}" autocomplete="off">${needBtns(n,i,rep?`<button class="btn ${answerOpts(n).length?'':'pri'}" data-reply="${esc(n.id)}">Reply</button>`:'')}</div>`;
+  const foot=needInputs(n).length?`<div class="askfoot end" data-k="askfoot">${needBtns(n,i)}</div>`:n.label==='TOOL'||n.label==='PR'?'':`<div class="askfoot" data-k="askfoot">${replyShown(n)?`<input class="fld" data-f="${esc(f)}" aria-label="${rep?'Your reply':'A note with your answer'}" placeholder="${rep?'Your reply':'Add a note (optional)'}" autocomplete="off">`:''}${needBtns(n,i,rep&&replyShown(n)?`<button class="btn ${answerOpts(n).length?'':'pri'}" data-reply="${esc(n.id)}">Reply</button>`:'')}</div>`;
   /* F870b1: the kind and age line carries the corner icons and Close; the question, then the job, get the whole width below it */
   return `<div class="asktop askstack"><div class="askbar"><div class="small grow">${askChip(n,S.snap.kinds)?askChip(n,S.snap.kinds)+' ':''}<span class="asklab">${esc(needLab(n))}</span>${n.age?` · ${esc(n.age)}`:''}${askChip(n)?'':` · ${esc(n.id)}`}</div>${big?'<button class="btn" data-shotclose>Back</button>':needCornerHTML(n)+'<button class="btn" data-closesheet>Close</button>'}</div>${needTopicFirst(n,needTitle(n))?`<h2>${esc(needTitle(n))}</h2><div class="askq">${needHead(n)}</div>`:`<h2>${needHead(n)}</h2>${needTitle(n)?`<div class="small">${esc(needTitle(n))}</div>`:''}`}</div>
     <div class="askbody">${body}</div>${foot}`;

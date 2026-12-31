@@ -69,7 +69,7 @@ const fresh = () => { const t = new Node(11, '#fragment'); t.innerHTML = el._h; 
   d7.age = ''; env.render(); out.noage = [kept(x), fresh()];
   d7.detail.notes = ['A note <b>']; d7.detail.steps = ['One', 'Two']; S.askFold = {task: true}; env.render();
   out.parts = [kept(x), el.text.includes('A note <b>') && el.text.includes('Two'), img() === pic, fresh()];
-  d7.detail.steps = []; d7.options = [{name: 'A'}, {name: 'B'}]; d7.answers = [{label: 'A', value: 'A'}, {label: 'B', value: 'B'}]; d7.acts = ['need_answer1', 'need_answer2']; d7.labels = {need_answer1: 'A', need_answer2: 'B'}; env.render();
+  d7.detail.steps = []; d7.options = [{name: 'A'}, {name: 'B'}]; d7.answers = [{label: 'A', value: 'A'}, {label: 'B', value: 'B'}]; d7.acts = ['need_answer1', 'need_answer2']; d7.labels = {need_answer1: 'A', need_answer2: 'B'}; S.replyOpen = {D7: true}; env.render();  // F870b2: its field opened by Something else
   out.buttons = [kept(x), el.querySelectorAll('[data-ctl]').length, el.querySelectorAll('[data-reply]').length, fresh()];
   S.askShot = 0; env.render(); out.shot = [kept(x), fresh()]; S.askShot = -1; env.render(); out.unshot = [kept(x), fresh()];
   doc.activeElement = null; d7.age = '3m'; env.render(); out.unfocused = [field('askre:D7').value, field('askre:D7') !== x];
@@ -115,7 +115,7 @@ def test_need_field_stays_b222a(tmp: Path) -> None:
     eq(o['age'], [same, True, True, True], 'a new age: the same field, and the picture is not drawn again')
     eq(o['noage'], [same, True], 'the age going')
     eq(o['parts'], [same, True, True, True], 'notes, steps and a fold')
-    eq(o['buttons'], [same, 2, 1, True], 'answer buttons beside the field')
+    eq(o['buttons'], [same, 1, 1, True], 'F870b2: the rows and one Go beside the field')
     eq((o['shot'], o['unshot']), ([same, True], [same, True]), 'a picture opening and closing')
     eq(o['unfocused'], ['teh port', True], 'a field not in use is drawn again, with its words')
     eq((o['other'], o['back'], o['again']), ('', 'teh port', 'teh port'), 'its words come back after closing and reopening, and only there')

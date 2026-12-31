@@ -34,6 +34,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: merge health note for iFizBox repairs from its run log (F901)
 - Fixed: a merge whose gate failed on a broken main goes back in the queue when main's fix landed before its check, not parked (B1335)
 - Fixed: a task that waited while main moved by more than 20 commits is checked again on the new main before it joins a merge; a failure goes back to its session (B1332)
+- Changed: every Needs you question answers by lettered rows and one 'Go with X' button; the reply sits behind 'Something else' (F870b2)
 - Changed: release 0.158.0 (V142)
 ## 0.158.0 (2026-12-31)
 

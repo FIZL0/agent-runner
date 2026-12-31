@@ -44,6 +44,7 @@
 .optrow .ostar{color:var(--warn);flex:none} .optrow.optmore{justify-content:center;color:var(--muted)}
 #sheet .optrow .ell{white-space:normal;overflow:visible}
 .optgo{align-items:center}
+.optquiet{align-items:center} .optquiet .btn.quiet{border-color:transparent;background:none;color:var(--muted);padding-left:var(--s2)}  /* F870b2 */
 /* F516: Concepts' History fold, its rows grayed */
 .chist>summary{cursor:pointer;list-style:none} .chist>summary::-webkit-details-marker{display:none} .card.past{opacity:.6}
 /* B1301: a Run card button holds its twin's words unseen, so it keeps one box when Pause turns into Go on, Stop into

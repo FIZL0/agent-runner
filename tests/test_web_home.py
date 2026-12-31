@@ -144,6 +144,7 @@ const S = env.S, out = {}, ans = (ctl, tid, inSheet) => press('[data-ctl]', {ctl
   out.steps = env.card0({...needs[2], detail: {...needs[2].detail, steps: ['a', 'b'], lead: [], title: 'D7'}}, 2);
   press('[data-reply]', {reply: 'D7'}); S.f['askre:D7'] = '8770'; press('[data-reply]', {reply: 'D7'}); out.sent = sent;
   S.f['askre:D8'] = ''; press('[data-needopen]', {needopen: 'D8'}, false); out.opts = el.h; out.optsCard = env.card0(needs[3], 3);
+  S.replyOpen = {D8: true}; press('[data-needopen]', {needopen: 'D8'}, false); out.optsOpen = el.h; S.replyOpen = {};
   S.f['askre:D8'] = ' dark too '; ans('need_answer1', 'D8'); out.opt = sent.slice(-1); sent.length -= 1;
   press('[data-needopen]', {needopen: 'D9'}, false); out.sheet = el.h; out.sheetCard = env.card0(needs[4], 4);
   ans('need_answer1', 'D9'); out.go = sent.slice(-1); sent.length -= 1;
@@ -308,10 +309,10 @@ def test_need_popup_f162(tmp: Path) -> None:
     h = o['html']
     parts = ['Check this', '20m', '<h2>Run <code>x</code> &lt;i&gt;</h2><div class="small">Keyboard &lt;b&gt;</div>', 'On an iPhone',  # F870b1: the kind line is first '<ol><li>Tap &lt;script&gt;</li><li>Close it</li></ol>',
              '<ul><li>No grey &quot;band&quot;</li></ul>', 'src="shot/uploads/a%20b.png?t=T"', 'Why it waits',
-             'Full task', 'data-f="askre:B160"', 'class="btn pri" data-ctl="need_yes" data-tid="B160">Yes<', 'class="btn" data-ctl="need_no" data-tid="B160">No<', '>Later<', '>Open ']
+             'Full task', '>Yes<', '>No<', 'class="btn pri" data-ctl="need_yes" data-tid="B160">Go with A<', 'data-replyopen="B160"', 'data-optmenu="B160"']  # F870b2: rows, one Go, then the quiet row
     at = [h.find(x) for x in parts]
     check(-1 not in at and at == sorted(at), 'the popup, in order', list(zip(parts, at)))
-    check('Its page' not in h and h.count('>Open ') == 1, 'F708: one Open for its page, no Its page link', h)
+    check('Its page' not in h and h.count('>Open ') <= 1, 'F708: one Open for its page, no Its page link', h)
     check('Its page' not in card and card.count('>Open ') <= 1, 'F708: the card has one Open at most, no Its page link', card)
     check('<script>' not in h and '<img onerror' not in h and '&quot;&gt;&lt;img onerror=1&gt;' in h, 'all of it escaped', h)
     check('<p>A task | files: &lt;a&gt;<br>BLOCKED: CONFIRM</p>' in o['text'] and '<pre' not in o['text'], 'the task text in paragraphs', o['text'])
@@ -336,8 +337,10 @@ def test_need_popup_f162(tmp: Path) -> None:
                    ['run_control', {'key': 'need_no', 'tid': 'B160', 'text': 'No', 'note': 'still grey'}],
                    ['toast', 'Write your reply first'], ['answer', {'tid': 'D7', 'text': '8770'}]],
        "what is sent: the reply box's words go with the answer")
-    want = 'class="btn pri" data-ctl="need_answer1" data-tid="D8">Full</button><button class="btn" data-ctl="need_answer2" data-tid="D8">No &lt;change&gt;</button>'
-    check(want in o['opts'] and want in o['optsCard'] and 'data-reply="D8"' in o['opts'], "F181c: a DECIDE's options are buttons, the recommended marked, Reply stays", o['opts'])
+    want = 'class="btn pri" data-ctl="need_answer1" data-tid="D8">Go with A</button>'
+    check(all(want in h and '>Full<' in h and 'data-replyopen="D8"' in h and h.count('class="btn pri') == 1 for h in (o['opts'], o['optsCard']))
+          and 'data-reply="D8"' not in o['opts'] and 'data-f="askre:D8"' not in o['opts'], "F870b2: a DECIDE's options are rows and one Go, its reply behind Something else", o['opts'])
+    check('data-reply="D8"' in o['optsOpen'] and 'data-f="askre:D8"' in o['optsOpen'], 'F870b2: Something else opens the reply field', o['optsOpen'])
     eq(o['opt'], [['run_control', {'key': 'need_answer1', 'tid': 'D8', 'text': 'Full', 'note': 'dark too'}]], 'one sends the bare name and the note')
     want = 'class="btn pri" data-ctl="need_answer1" data-tid="D9">Go with the recommended picks</button><button class="btn" data-ctl="need_answer2" data-tid="D9">Tabs</button>'
     check(want in o['sheet'] and want in o['sheetCard'] and 'data-reply="D9"' in o['sheet'], "F181b: a pick sheet's easy answers are buttons", o['sheet'])
