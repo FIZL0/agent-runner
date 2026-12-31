@@ -114,6 +114,7 @@ DEFAULTS: dict = {
                                 # task's tests (affected_tests, else `test`); production: as careful, plus
                                 # review_min_lines = 0, test_since off, approve on
         'test': '',             # the gate: `done` and every merge run it; empty means no gate
+        'merge_test': True,     # F906: false = a merge runs no test gate (rapid sets it false, like Paseo)
         'test_since': '',       # a merge's gate on what changed since {base} (a commit that passed the gate);
                                 # '' = the whole `test` every time
         'done_test': '',        # what `done` runs before its commit in place of `test`, on a docs-only diff
@@ -1014,7 +1015,7 @@ def _load(f: Path) -> dict:
 
 
 MODES = {  # F665, F754: [run] mode, a ladder of presets over these keys; a key set by hand wins
-    'rapid': {'review_min_lines': 200},  # and normal's done_test, [models] sizes simple = "sonnet"
+    'rapid': {'review_min_lines': 200, 'merge_test': False},  # F906: merges land untested  # and normal's done_test, [models] sizes simple = "sonnet"
     'normal': {},  # done_test = RAPID_DONE_TEST (see apply_mode): `done` runs no tests, every merge runs `test`
     'careful': {},
     'production': {'review_min_lines': 0, 'test_since': '', 'approve': True},

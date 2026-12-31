@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: [run] merge_test; rapid mode sets it false, so merges land without the test gate (F906)
 - Changed: release 0.159.2 (V145)
 ## 0.159.2 (2026-12-31)
 

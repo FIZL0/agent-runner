@@ -190,6 +190,9 @@ class QueueRun:
             self.log(f'{tid}: the release only bumps the version and CHANGELOG; its gate runs no suite (B1099)')
             return 'true'  # B1187: the queue forced the whole gate on every release, so B1099's short gate never ran
         cfg = self.settings() or {}
+        if cfg.get('merge_test', True) is False:
+            self.log(f'{tid}: [run] merge_test is off (rapid mode): the merge runs no test gate (F906)')
+            return 'true'
         try:
             every = int(cfg.get('full_gate_every', test_map.FULL_GATE_EVERY))
         except (TypeError, ValueError):
