@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: fix and repair sessions no longer leave detached processes running after they end or time out (B1351)
 - Fixed: the Windows POSIX scan test passes again (gate_pool, waste watcher guards) (B1365)
 - Fixed: a batch whose merge gate is killed for low memory runs again as it is, instead of blaming and evicting its tasks (B1358)
 - Added: a gate record (.runner/gates.jsonl) with each merge gate's times, depth, result and suites; the waste watcher reads true gate minutes from it (F926)

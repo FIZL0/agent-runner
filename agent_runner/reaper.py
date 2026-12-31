@@ -199,8 +199,9 @@ def stopping(communicate):
             return communicate(p, timeout)
         except BaseException:
             try:
-                os.killpg(p.pid, signal.SIGTERM)
-                p.wait(timeout=15)
+                if sys.platform.startswith('linux'):  # session_argv's reaper is only there
+                    os.killpg(p.pid, signal.SIGTERM)
+                    p.wait(timeout=15)
             except (OSError, subprocess.TimeoutExpired):
                 pass
             raise
