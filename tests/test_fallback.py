@@ -5,6 +5,7 @@ earliest reset when everything is capped."""
 from __future__ import annotations
 
 import atexit
+import datetime as dt
 import json
 import os
 import shutil
@@ -257,7 +258,27 @@ def test_old_limit_words():
         state.C = old
 
 
+@patched
+def test_antigravity_used_up():
+    from agent_runner import antigravity as AG
+    setup(['work'], ['antigravity:gemini-pro', 'opus'])
+    FB.note_model('s1', 'antigravity:gemini-pro')
+    soon = time.time() + 3600
+    used = [AG.Limit('Gemini', '5h', 0, dt.datetime.fromtimestamp(soon).astimezone().isoformat())]
+    with mock.patch.object(AG, 'usage', lambda timeout=30: used):
+        got = FB.fallback_due('T1', 's1')
+    eq(got[0], 'opus', 'a used-up antigravity pool goes on with the next model in the chain')
+    check(FB.is_capped('antigravity'), 'antigravity is parked till its reset')
+    setup(['work'], ['antigravity:gemini-pro', 'opus'])
+    FB.note_model('s1', 'antigravity:gemini-pro')
+    with mock.patch.object(AG, 'usage', lambda timeout=30: []), \
+            mock.patch('agent_runner.fallback.cap_text', lambda sid: ''):
+        eq(FB.fallback_due('T1', 's1'), None, 'antigravity with usage left: no fallback')
+    check(not FB.is_capped('antigravity'), 'nor is it parked')
+
+
 if __name__ == '__main__':
     sys.exit(report([test_keys, test_same_provider_first, test_then_chain_local_last, test_new_task_free_login,
                      test_all_capped_waits, test_one_login_unchanged, test_other_login_usage, test_login_usage_kept,
-                     test_pinned_login, test_pane_limit_menu, test_old_limit_words]))
+                     test_pinned_login, test_pane_limit_menu, test_old_limit_words,
+                     test_antigravity_used_up]))
