@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: a chat waiting on your question stops its process after control_idle (the question stays under Needs you), and at most 6 chat processes stay warm (F921)
 - Changed: release 0.161.0 (V148)
 ## 0.161.0 (2026-12-31)
 
