@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a test runs a live merge queue with a failing stack and checks its gate stops at the first failing suite (T315)
 - Added: the waste watcher also removes ended sessions' big logs, idle temp folders and merged task worktrees; agent-runner waste lists big logs as Clean choices (F928)
 - Fixed: the Windows POSIX scan test passes again (gate_pool, waste watcher guards) (B1365)
 - Fixed: a batch whose merge gate is killed for low memory runs again as it is, instead of blaming and evicting its tasks (B1358)
