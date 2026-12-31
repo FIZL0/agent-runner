@@ -2,6 +2,7 @@
 
 ### Next
 
+- [ ] **B1342** (follow-up, critical) tests/test_red_queue.py fails on main (nothing parked; both landed once the fix was in), blocks every task's done gate; also watch_guard.memory_watch crashes with C None in tests | files: tests/test_red_queue.py, agent_runner/watch_guard.py | test: red_queue
 - [ ] **F892** Build the option a person approves on concept K57's page: Needs you card: say what the item is about before its question | files: agent_runner/page/070-plan_need.js, tests/test_ui_model_need.py — approved (/concept/K57): A: topic title, then the question — the person already chose: build that option now; do not ask again which option to build (a DECIDE only for a new question the page did not answer)
 - [ ] **V138** (follow-up, critical) Release: bump the version where the project keeps it, per the project's versioning rules (e.g. its README, CHANGELOG.md or AGENTS.md), move CHANGELOG.md's Unreleased entries under the new version heading, commit to main so the release workflow tags and publishes it. Check: the release workflow passed (gh run list) and gh release view shows the new tag Versioning rules: docs/SETUP.md#versions.
 - [ ] **D19** Say in docs/REFERENCE.md (Fallback chain) that [models] move_on is off by default, so tasks wait for the plan reset unless it is switched on in Settings. Check: the section says so. | files: docs/REFERENCE.md | after: F891
