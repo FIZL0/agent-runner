@@ -96,7 +96,8 @@ function obDone(it,j){
   else if(it.concept){S.gone={...(S.gone||{}),[it.concept]:now}}  // a picked concept stays off while the run catches up
   else if(it.ren){const x=sessionOf(it.ren);if(x){x.title=it.args.title;x.renamed=true}}  // F129
   else if(it.set){const f=`set:${it.name==='setting_project'?'project':'device'}:${it.set.id}`, was=S.f[f];loadSettings().then(()=>{if(S.f[f]===was&&!later){delete S.f[f];render(true)}});toast(String(j.out||'Saved').split('\n')[0])}  // F97
-  else if(it.ctl){if(it.name==='run_control'&&it.args.key==='wip_show'){S.out={title:it.args.tid,text:String(j.out||'')};openSheet('out')}
+  else if(it.ctl){if(typeof ctlAfter==='function'&&j&&j.ok&&String(it.ctl).endsWith(':')){if(typeof j.after_seq==='number')S.snapLast={...(S.snapLast||{}),min:j.after_seq+1};ctlAfter(S.snap,j)}  // B1299b: the run's state at once; older snapshots stay off
+    if(it.name==='run_control'&&it.args.key==='wip_show'){S.out={title:it.args.tid,text:String(j.out||'')};openSheet('out')}
     else{const ck=String(it.ctl), said=ctlSaid(it.say,j,rowShows(ck)||ck.endsWith(':')&&!!ctlWant(ck.slice(0,-1),S.snap,(it.args||{}).n));if(said)toast(said)}}  // F124, B851c: plain words, none when the button shows it
   if(it.res&&FD.n===it.res)feedLoad();  // F114
   if(it.done)toast(it.done);
@@ -117,7 +118,7 @@ function obHide(){
   S.snap.needs=(S.snap.needs||[]).filter(n=>!ns.includes(n.id));
   S.snap.shelved=(S.snap.shelved||[]).filter(x=>!sh.includes(x.id));  // F184
   S.snap.concepts=needsShown(S.snap.concepts,S.gone,now).filter(c=>!cs.includes(c.id));
-  const h=ctlSettle(S.snap,S.held,S.ob,now);S.held=h.held;if(h.err){S.heldErr=h.err;setTimeout(()=>{if(S.heldErr===h.err){S.heldErr='';render(true)}},CTL_HOLD)}ctlHold(S.snap,S.held);  // B851a
+  const h=ctlSettle(S.snap,S.held,S.ob,now);S.held=h.held;if(h.err){S.heldErr=h.err;setTimeout(()=>{if(S.heldErr===h.err){S.heldErr='';render(true)}},CTL_HOLD)}if(h.ask){fetch(tq('snapshot')).then(r=>r.json()).then(takeSnap).catch(()=>{});setTimeout(()=>render(true),CTL_ASK+50)}ctlHold(S.snap,S.held);  // B851a; B1299b: a fresh snapshot before the old state shows
 }
 /* B164: the run is older than the page: what to do, with the restart control when the run has one */
 function oldRunHTML(msg){const rc=controlOf('restart');
