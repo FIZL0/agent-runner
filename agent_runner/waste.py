@@ -106,7 +106,9 @@ def sids(proc: Path, pid: int) -> set[str]:
 
 
 def temp_roots() -> list[str]:
-    return sorted({str(Path(t).resolve()) for t in (tempfile.gettempdir(), '/tmp', '/var/tmp') if Path(t).is_dir()})
+    if sys.platform.startswith('linux'):
+        return sorted({str(Path(t).resolve()) for t in (tempfile.gettempdir(), '/tmp', '/var/tmp') if Path(t).is_dir()})
+    return [str(Path(tempfile.gettempdir()).resolve())]
 
 
 def throwaway_profile(cmd: str, roots: list[str]) -> str:
@@ -152,7 +154,8 @@ def look(proc: Path = Path('/proc'), live: set[str] | None = None, full: bool = 
         from agent_runner.vitals import live_now
         live, full = live_now(proc)
         live = live or set()
-    uid = os.getuid() if uid is None and hasattr(os, 'getuid') else uid
+    if uid is None and sys.platform.startswith('linux'):
+        uid = os.getuid()
     roots = temp_roots() if roots is None else roots
     procs = table(proc)
     mine = {p: v for p, v in procs.items() if v['uid'] == uid}
