@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: checked the Home Screen icon renders as the ring (T320)
 - Changed: release 0.161.0 (V148)
 ## 0.161.0 (2026-12-31)
 
