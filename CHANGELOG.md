@@ -69,6 +69,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: tests/test_reaper.py no longer fails under load on a 1.4 s timing bound (T301)
 - Fixed: tests/test_build_clean.py no longer races on equal folder timestamps under load (T299)
 - Fixed: a chat's card of a question it stored in another project (plan ask --project) counts, queues and closes in that project (B1345)
+- Fixed: checked the Lab row on Tools opens the agent-lab project (screenshot) (T298)
 - Changed: the Lab row on Tools opens the agent-lab project's run page, shown only when Runner Home lists agent-lab; the old built-in /lab page is gone (B1337)
 - Fixed: a cancelled or force-stopped merge gate no longer leaves processes behind (B1344)
 - Changed: the launcher's Enter says 'sent to the browser; if nothing opened, use:' with the localhost link instead of claiming it opened (F865b)
