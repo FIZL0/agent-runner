@@ -41,6 +41,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: Work page's On hold shows every parked task at once, the newest on top (F887)
 - Changed: task agents fix the project's runner settings (runner.local.toml, runner.toml) themselves instead of blocking to ask (F886)
 - Changed: the run page shows the loop logo by the greeting, at the sidebar's top and in chats, in either theme (F883)
+- Added: merge health can read an ssh host's memory records (wired in by F884) (T276)
 - Changed: merge health advises one slot fewer instead of gates_max = 3 when the machine was short of memory (F871b)
 - Changed: release 0.154.3 (V134)
 ## 0.154.3 (2026-12-30)
