@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a screenshot check of a concept's Needs you card (T284)
 - Changed: release 0.159.1 (V144)
 ## 0.159.1 (2026-12-31)
 
