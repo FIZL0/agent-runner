@@ -941,6 +941,12 @@ def move(tid: str, where: str, ref: str | None = None, todo=None) -> None:
     j = _place(ls, where, ref)
     ls[j:j] = blk
     _write(todo, ls)
+    if where == 'top':  # F888: waiting in the merge queue: gated alone next and lands first
+        try:
+            from agent_runner import merge_run
+            merge_run.move_top(tid)
+        except Exception:  # noqa: BLE001 - no queue here (a CLI process) changes nothing
+            pass
 
 
 def next_id(prefix: str, paths=None, taken=()) -> str:

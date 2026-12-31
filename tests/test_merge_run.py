@@ -158,5 +158,57 @@ def t_red_main_fix_jumps_the_stack():
     check(len(q.landed) >= 4, f'the merges behind it land too, not evicted for main\'s failure ({q.landed})')
 
 
-sys.exit(report([t_red_main_fix_jumps_the_stack, t_run_gate_cmd_narrows_cargo_only, t_stale_repair_does_not_hold_restart,
+def t_move_top_gates_alone_first():
+    """F888: `plan move ID top` on a queued entry: it moves ahead of the stack and is gated alone on main first."""
+    from agent_runner import plan, state
+    top = Path(tempfile.mkdtemp())
+    d = top / 'repo'
+    d.mkdir()
+    for a in (('init', '-q', '-b', 'main'), ('config', 'user.email', 't@t'), ('config', 'user.name', 't')):
+        _git(d, *a)
+    (d / 'a').write_text('a\n')
+    _git(d, 'add', '-A')
+    _git(d, 'commit', '-q', '-m', 'start')
+    for t in ('T1', 'T2', 'T3'):
+        _git(d, 'checkout', '-q', '-b', f'task/{t}', 'main')
+        (d / f'{t}.txt').write_text('ok\n')
+        _git(d, 'add', '-A')
+        _git(d, 'commit', '-q', '-m', f'{t} work')
+        _git(d, 'checkout', '-q', 'main')
+    (d / 'TODO.md').write_text('# Tasks\n\n- [ ] **T1** one\n- [ ] **T2** two\n- [ ] **T3** three\n')
+    q = R.QueueRun(d, 'main', lambda tid, g, s, f: 'sleep 0.2', size=3, root=top / 'gates',
+                   repair=lambda t, w: False, can_start=lambda: True, log=lambda s: None)
+    for t in ('T1', 'T2', 'T3'):
+        q.add(t)
+    q.tick()
+    bases = {}
+    real = q._prepare
+
+    def prep(tid, g):
+        bases.setdefault(tid, []).append(q.stacks[tid])
+        real(tid, g)
+    q.pool.prepare = prep
+    keep = state.ROOT
+    state.ROOT = d
+    R._RUNS[(str(d), 'main')] = q
+    try:
+        plan.move('T3', 'top', todo=d / 'TODO.md')
+        eq(q.queue.order()[0], 'T3', 'the moved entry is first in the queue')
+        check(q.run_until_empty(120), 'the queue empties')
+        eq(bases['T3'][-1], (), 'it is gated alone on main')
+        eq(q.landed[0], 'T3', 'it lands first')
+        R._RUNS.pop((str(d), 'main'), None)  # the CLI's own process: no queue there, a mark for the run
+        for t in ('T1', 'T2'):
+            q.add(t)
+        plan.move('T2', 'top', todo=d / 'TODO.md')
+        check((d / '.runner' / 'move-top' / 'T2').is_file(), 'a CLI move leaves a mark for the run')
+        eq(R.take_moves(q), ['T2'], 'the run takes the mark: T2 is gated alone next')
+        eq(q.queue.order()[0], 'T2', 'T2 is first')
+        check(not (d / '.runner' / 'move-top' / 'T2').exists(), 'the mark is used up')
+    finally:
+        state.ROOT = keep
+        R._RUNS.pop((str(d), 'main'), None)
+
+
+sys.exit(report([t_move_top_gates_alone_first, t_red_main_fix_jumps_the_stack, t_run_gate_cmd_narrows_cargo_only, t_stale_repair_does_not_hold_restart,
                     t_repair_not_started_does_not_hold_restart]))

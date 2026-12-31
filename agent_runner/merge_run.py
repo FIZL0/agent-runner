@@ -486,6 +486,7 @@ def _drive(branch: str, q: QueueRun) -> None:
     idle = 0
     while idle < 30:  # ends once nothing was queued for a while; run_queue starts it again
         try:
+            take_moves(q)
             q.tick()
         except Exception as e:  # noqa: BLE001 - one bad tick never stops the queue
             q.log(f'the merge queue of {branch}: a tick failed: {e!r}')
@@ -687,6 +688,37 @@ def _repair_in(q: QueueRun, tid: str, branch: str) -> str:
         git('branch', '-f', f'task/{tid}', 'HEAD', cwd=d)
     q.requeue(tid)
     return ''
+
+
+def move_top(tid: str) -> list:
+    """F888: `plan move ID top` on a task waiting in this run's merge queue: it is gated alone next and lands
+    first (fix_first). The queues it moved in, by branch; [] when no queue of this repo holds it."""
+    from agent_runner import state
+    moved = []
+    for (root, b), q in list(_RUNS.items()):
+        if root == str(state.ROOT) and tid in q.queue.order() and q.fix_first([tid]):
+            moved.append(b)
+    if not moved:  # F888: `plan move` runs in a process of its own: the run's queue takes the move on its next tick
+        try:
+            p = Path(state.ROOT) / '.runner' / 'move-top'
+            p.mkdir(parents=True, exist_ok=True)
+            (p / tid).write_text('')
+        except OSError:
+            pass
+    return moved
+
+
+def take_moves(q: QueueRun) -> list:
+    """F888: the `plan move ID top` marks of this repo whose task waits in `q`: gated alone next (fix_first)."""
+    from agent_runner import state
+    p = Path(state.ROOT) / '.runner' / 'move-top'
+    if not p.is_dir():
+        return []
+    queued = set(q.queue.order())
+    want = [f.name for f in p.iterdir() if f.name in queued]
+    for t in want:
+        (p / t).unlink(missing_ok=True)
+    return q.fix_first(want) if want else []
 
 
 def stale_repairs() -> set[str]:
