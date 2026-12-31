@@ -38,7 +38,14 @@ def test_start(tmp: Path) -> None:
         ask = started[0][0]
         check(ask.startswith(D.DEEP_HEAD) and 'that talk about stripes' in ask, 'with the typed words', ask[:200])
         eq(started[0][1], False, 'without waiting for it')
-        check('Never resume' in ask and 'haiku' in ask, 'it resumes nothing; it reads on the cheap model')
+        check('Never resume' in ask and 'subagent' not in ask, 'it resumes nothing; no subagent asked for')
+        # F916: the session itself runs on the cheapest model, and a resume keeps it
+        from agent_runner import control as K
+        eq(K.control_model(7, ask), D.DEEP_MODEL, 'a search session starts on the cheap model')
+        eq(K.control_model(7, '', resume=True), D.DEEP_MODEL, 'and resumes on it')
+        check(K.control_model(7, 'hello') != D.DEEP_MODEL, 'a new chat on that number gets the usual model')
+        check(K.control_model(7, '', resume=True) != D.DEEP_MODEL, 'and keeps it on resume')
+        check(D.DEEP_MODEL in K.control_argv(8, 'sid8', False, ask), 'the command line names it')
         r2 = D.deep_start('That talk about stripes')
         check(r2.get('already'), 'a second tap for the same words starts none', r2)
         eq(len(started), 1, 'still one session')

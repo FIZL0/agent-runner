@@ -369,8 +369,28 @@ def attached_name(path: str) -> str:
     return m.group(1) if m and 'uploads' in p.parts else p.name
 
 
-def control_model() -> str:
-    """F101: `[models] control` (opus by default), else `[run] model`."""
+def control_model(n: int = 0, ask: str = '', resume: bool = False) -> str:
+    """F101: `[models] control` (opus by default), else `[run] model`. F916: a session can have a model of its
+    own, kept in <notes>/control<n>.model so a resume keeps it: a Search deeper session (first message starts
+    with chat_search_deep.DEEP_HEAD) runs on chat_search_deep.DEEP_MODEL, the cheapest."""
+    if n:
+        f = C.notes(f'control{n}.model')
+        if not resume:
+            from agent_runner import chat_search_deep as CSD
+            if (ask or '').startswith(CSD.DEEP_HEAD):
+                f.write_text(CSD.DEEP_MODEL, encoding='utf-8')
+                return CSD.DEEP_MODEL
+            try:
+                f.unlink()
+            except OSError:
+                pass
+        else:
+            try:
+                own = f.read_text(encoding='utf-8').strip()
+            except OSError:
+                own = ''
+            if own:
+                return own
     return (C.raw.get('models') or {}).get('control') or C.run['model']
 
 
@@ -396,7 +416,7 @@ def control_argv(n: int, sid: str, resume: bool, ask: str = '', images: list[str
     if first and remote and (first_typed(n) if typed is None else typed):  # B147: typed in once RC is up
         CONTROL_FIRST[0], first = first[0], []
     return [plat.exe(C.run['agent']), *first,
-            '--resume' if resume else '--session-id', sid, '--model', control_model(),
+            '--resume' if resume else '--session-id', sid, '--model', control_model(n, ask_text, resume),
             '--permission-mode', 'bypassPermissions',
             '--settings', str(control_settings()), '--add-dir', str(control_skills_dir()),
             *(['--remote-control', control_name(n, ask_text, images)] if remote else [])]
