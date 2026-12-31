@@ -266,5 +266,32 @@ def t_gate_reruns_failed_suite_then_whole_gate():
     eq(pool2.result('Y', 60).status, 'pass', 'a gate killed whole runs once more before it fails')
 
 
-sys.exit(report([t_gate_reruns_failed_suite_then_whole_gate, t_gate_stops_at_first_failing_suite, t_move_top_gates_alone_first, t_red_main_fix_jumps_the_stack, t_run_gate_cmd_narrows_cargo_only, t_stale_repair_does_not_hold_restart,
+def t_gate_real_oom_kill_runs_once_more():
+    """T322: a real kernel low-memory kill (a cgroup capped at 50 MB, via systemd-run) of the gate's last
+    command runs the gate once more before it fails. Skipped where a user systemd scope cannot be made."""
+    import shutil
+    import subprocess
+    from agent_runner import gate_pool as GP, flake_marker as FM
+    if not shutil.which('systemd-run'):
+        print('skip: no systemd-run')
+        return
+    probe = subprocess.run(['systemd-run', '--user', '--scope', '-q', 'true'], capture_output=True, timeout=30)
+    if probe.returncode != 0:
+        print('skip: no user systemd scope')
+        return
+    d = Path(tempfile.mkdtemp())
+    k = d / 'oomed'
+    hog = ('systemd-run --user --scope -q -p MemoryMax=50M -p MemorySwapMax=0 '
+           'python3 -c "x = bytearray(300 * 1024 * 1024)"')
+    cmd = f'if [ -e {k} ]; then true; else touch {k}; {hog}; fi'
+    pool = GP.GatePool(d / 'gates', lambda e, g: cmd, size=1, failures=FM.GATE_FAILURES, retest=FM.retest_cmd,
+                       can_start=lambda: True, timeout=60)
+    pool.start('Z')
+    r = pool.result('Z', 90)
+    check(k.exists(), 'the first gate ran the memory hog')
+    eq(r.status, 'pass', 'a gate the kernel killed for low memory runs once more and passes')
+    check('gate killed (SIGKILL)' in r.output, 'the output says the gate was killed and run once more')
+
+
+sys.exit(report([t_gate_real_oom_kill_runs_once_more, t_gate_reruns_failed_suite_then_whole_gate, t_gate_stops_at_first_failing_suite, t_move_top_gates_alone_first, t_red_main_fix_jumps_the_stack, t_run_gate_cmd_narrows_cargo_only, t_stale_repair_does_not_hold_restart,
                     t_repair_not_started_does_not_hold_restart]))
