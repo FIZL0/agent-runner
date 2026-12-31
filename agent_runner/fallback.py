@@ -363,11 +363,31 @@ def fallback_due(tid: str, sid: str) -> tuple[str, str] | None:
             return d['model'], d.get('why') or 'its provider hit its cap'
     except (OSError, ValueError):
         pass
+    if state.C.fallback and (nxt := antigravity_due(tid, sid)):
+        return nxt
     if not (state.C.fallback or multi()) or not (text := cap_text(sid)):
         return None
     if not (nxt := after_cap(tid, sid, text)):
         return None
     return nxt[0], nxt[2]
+
+
+def antigravity_due(tid: str, sid: str) -> tuple[str, str] | None:
+    """F920: the ended session of `tid` ran on antigravity: ask `agy usage` (antigravity.note_cap) whether its pool
+    is used up, which parks antigravity till the reset; then (model, why) for the chain's next free entry. None when
+    the session was not on antigravity, its pool is not used up, or no entry is left."""
+    from agent_runner import antigravity
+    was = session_model(sid)
+    if provider(was) != antigravity.PROVIDER:
+        return None
+    try:
+        at = antigravity.note_cap(was.partition(':')[2])
+    except Exception as e:  # noqa: BLE001 - a failing `agy usage` must not stop the reap
+        log(f'{tid}: could not read antigravity usage: {e}', None, tid)
+        return None
+    if at is None or not (nxt := chain_next(was)):
+        return None
+    return nxt, f'antigravity used up its pool till {dt.datetime.fromtimestamp(at):%a %H:%M}'
 
 
 def after_cap(tid: str, sid: str, text: str) -> tuple[str, str | None, str] | None:
