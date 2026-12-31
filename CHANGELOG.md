@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a trial Paseo plugin (paseo-plugin/) that shows Needs you as decision cards inside Paseo, and docs/research/R-paseo-plugin.md on what Paseo replaces (F922)
 - Changed: release 0.161.0 (V148)
 ## 0.161.0 (2026-12-31)
 
