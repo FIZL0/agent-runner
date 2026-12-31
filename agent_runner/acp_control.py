@@ -30,6 +30,7 @@ if __package__ in (None, ''):  # run as a file: python3 agent_runner/acp_control
 from agent_runner import acp
 
 PASTE = re.compile(r'\x1b\[20[01]~')
+ABOUT, NOT = 'About your question “', '” (not my answer): '  # as harness.mjs and chat_question.py
 IMAGE_TYPES = {'.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp'}
 IMAGE_MAX = 5 * 1024 * 1024
 IMAGE_PATH = re.compile(r'(?:^|[\s`\'"(])((?:/|~/|\./)?[^\s`\'"()]+\.(?:png|jpe?g|gif|webp))\b', re.I)
@@ -47,11 +48,13 @@ def page_id(sid: str, name: str) -> str:
 
 
 def chat_guide(sid: str, runner: str) -> str:
-    """What the agent is told on top of the control brief: how to show a page, ask and stop."""
+    """What the agent is told on top of the control brief: how to show a page, ask and stop. The chat's pages all
+    take one id of its own (page_id(sid, 'page')), each under its own file name."""
+    pid = page_id(sid, 'page')
     return (f'\n\n## In this chat\nYou talk with a person over many turns; end each turn with your answer. '
-            f'To show the person a page (a report, a concept\'s options), write the HTML to a file and run '
-            f'`{runner} publish-page <file> --id {page_id(sid, "<name>")[:5]}<8 hex of your own, the same for the same page>`: '
-            f'the run page shows it under /concept/<id>. Ask questions and set the title with the runner commands '
+            f'To show the person a page (a report, a concept\'s options), write the HTML to a file with a short name '
+            f'(the same name to update a page) and run `{runner} publish-page <file> --id {pid}`: the run page shows '
+            f'it under /concept/{pid}. Ask questions and set the title with the runner commands '
             f'the brief names. An image path in a message is attached to it.')
 
 
@@ -79,8 +82,11 @@ class Now:
         self.d = {'pid': os.getpid(), 'sessionId': sid, 'startedAt': int(time.time() * 1000), 'status': '',
                   'statusUpdatedAt': 0, 'queued': 0, 'answers': False}
 
-    def set(self, status: str, queued: int) -> None:
-        self.d.update(status=status, queued=queued, answers=bool(queued), statusUpdatedAt=int(time.time() * 1000))
+    def set(self, status: str, queued: list) -> None:
+        """`queued`: the messages waiting; answers: one of them is not about the chat's question (F433, as harness.mjs)."""
+        about = lambda x: x.startswith(ABOUT) and NOT in x
+        self.d.update(status=status, queued=len(queued), answers=not all(about(x) for x in queued),
+                      statusUpdatedAt=int(time.time() * 1000))
         try:
             self.file.write_text(json.dumps(self.d), encoding='utf-8')
         except OSError:
@@ -96,6 +102,7 @@ class Inbox:
     def __init__(self, stream, stop):
         self.q: queue.Queue = queue.Queue()
         self.stop = stop
+        self.changed = lambda: None  # called when a message is queued
         threading.Thread(target=self.read, args=(stream,), daemon=True).start()
 
     def read(self, stream) -> None:
@@ -117,6 +124,7 @@ class Inbox:
                 buf = ''
                 if text:
                     self.q.put(text)
+                    self.changed()
         self.q.put(None)
 
     def lone_escape(self, stream) -> bool:
@@ -160,6 +168,12 @@ class EscReader:
         return self.s.read(1)
 
     def peek_esc(self) -> bool:
+        """A paste mark's '[' follows its Escape at once; a lone Escape (Stop) has nothing after it within 50 ms."""
+        fd = getattr(self.s, 'fd', None)
+        if fd is not None:
+            import select
+            if not select.select([fd], [], [], 0.05)[0]:
+                return False
         self.ahead = self.s.read(1)
         return self.ahead == '['
 
@@ -179,6 +193,7 @@ def chat(a: dict, stdin=None) -> int:
     # read a byte at a time from its file descriptor: a buffered text read can wait for more than one key
     term = stdin or FdTerm(sys.stdin.fileno())
     inbox = Inbox(EscReader(term), stop)
+    inbox.changed = lambda: state['busy'] and now.set('busy', [x for x in list(inbox.q.queue) if x is not None])
     try:
         state['agent_sid'] = acp.start(c, notes, a['sid'], cwd, a['resume'])
         pending: list[str] = []
@@ -191,26 +206,30 @@ def chat(a: dict, stdin=None) -> int:
                 c.t.note('chat started')
                 pending_system = system + chat_guide(a['sid'], a['runner'])
                 state['system'] = pending_system
-        while True:
+        ending = False
+        while not ending:
             if not pending:
-                now.set('idle', 0)
+                now.set('idle', [])
                 got = inbox.q.get()
                 if got is None:
                     return 0
                 pending = [got]
-            pending += [x for x in inbox.take() if x is not None]
+            more = inbox.take()
+            ending = None in more
+            pending += [x for x in more if x is not None]
             text = '\n\n'.join(pending)
             pending = []
             if text.strip() in ('/exit', '/quit'):
                 return 0
             if state.get('system'):
                 text, state['system'] = state['system'] + '\n\n---\n\n' + text, ''
-            now.set('busy', inbox.q.qsize())
+            now.set('busy', [])
             state['busy'] = True
             try:
                 turn(c, state['agent_sid'], text, images_in(text, cwd))
             finally:
                 state['busy'] = False
+        return 0
     except RuntimeError as e:
         print(str(e), file=sys.stderr)
         t.note(str(e))

@@ -60,6 +60,7 @@ class Pipe:
     def __init__(self):
         r, self.w = os.pipe()
         self.term = acp_control.FdTerm(r)
+        self.fd = r
 
     def read(self, n=1):
         return self.term.read(1)
@@ -111,7 +112,8 @@ def main() -> None:
         th = threading.Thread(target=lambda: got.setdefault('rc', acp_control.main(args, pipe)), daemon=True)
         th.start()
         check('first turn has the brief, the page guide and the ask', wait(lambda: len(prompts(flog)) >= 1)
-              and all(w in prompts(flog)[0][0]['text'] for w in ('CONTROL BRIEF', 'publish-page', 'first ask', 'RUNCMD')))
+              and all(w in prompts(flog)[0][0]['text'] for w in ('CONTROL BRIEF', 'publish-page', 'first ask', 'RUNCMD',
+              f"--id {acp_control.page_id('c-sid', 'page')}")))
         nowf = notes / 'c-sid.now'
         check('.now says idle after the turn', wait(lambda: nowf.exists() and json.loads(nowf.read_text())['status'] == 'idle'))
         pipe.type('\x1b[200~look at shot.png\x1b[201~\r')
@@ -127,8 +129,9 @@ def main() -> None:
         pipe.type('queued B\r')
         time.sleep(0.3)
         check('messages wait while a turn runs', len(prompts(flog)) == 3)
+        check('.now counts the queued messages', json.loads(nowf.read_text())['queued'] == 2
+              and json.loads(nowf.read_text())['answers'] is True)
         pipe.type('\x1b')
-        pipe.type('x')  # Escape is told apart from a paste mark by the byte after it
         check('Escape cancels the turn', wait(lambda: any(e.get('method') == 'session/cancel' for e in log_of(flog))))
         check('the queued messages go in as one next turn', wait(lambda: len(prompts(flog)) >= 4)
               and 'queued A' in prompts(flog)[3][0]['text'] and 'queued B' in prompts(flog)[3][0]['text'])
