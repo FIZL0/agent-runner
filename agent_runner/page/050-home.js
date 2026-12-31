@@ -156,7 +156,7 @@ function projectCard(p){
 function askRow(a){const here=a.key===HKEY&&!HOME_PAGE;
   return card(`<div class="row"><div class="grow"><b class="ell2">${esc(a.what)}</b><div class="small">${esc(a.name)}${a.id?` · ${esc(a.id)}`:''}</div></div><a class="btn" href="${esc(projectLink(HB,a.key,T)+('#'+(a.id?'need-'+a.id:'home')))}"${here?` data-askhere="${esc(a.id)}"`:''}>Open</a></div>`,'need',`data-k="ask:${esc(a.key)}:${esc(a.id||a.what)}"`)}
 function deviceCard(d){const v=d.verdict||{};
-  return card(`<div class="row"><div class="grow"><b>${esc(d.host)}</b>${d.here?' <span class="small">· this one</span>':''}${devVerdict(v)}</div></div>${(d.meters||[]).map(meterHTML).join('')}`,
+  return card(`<div class="row"><div class="grow"><b>${esc(d.host)}</b>${d.here?' <span class="small">· this one</span>':''}${devVerdict(v)}</div></div>${(d.meters||[]).map(meterHTML).join('')}${devAdviceHTML(d)}`,
     'tap devcard',`tabindex="0" role="button" data-devopen="${esc(d.id)}" data-k="device:${esc(d.id)}"`);
 }
 const ASKS_SHOWN=3;
@@ -248,7 +248,7 @@ function projectsHTML(){
   if(HOME_PAGE&&!atAll())return offHTML();
   if(H.tab==='devices')return devOn()?devHTML():devicesHTML();
   const ps=projectsNow(), asks=projectAsks(ps), total=homeNeeds()-snoozedNeeds(ps)+H.alerts.length;
-  const alerts=H.alerts.map(a=>card(`<div class="row"><div class="who">${I.alert}</div><div class="grow">${esc(a.what)}</div>${a.clean?`<button class="btn acc" data-devopen="${esc(a.device)}">Clean</button>`:''}</div>`,'need')).join('');
+  const alerts=H.alerts.map(a=>card(`<div class="row"><div class="who">${I.alert}</div><div class="grow">${esc(a.what)}</div>${a.clean?`<button class="btn acc" data-devopen="${esc(a.device)}">Clean</button>`:''}</div>`,'need')).join('')+(H.devices||[]).map(devAdviceCard).join('');  // F885
   const seen=askSeen(asks), all=byNeeds(ps).filter(p=>(p.asks||[]).length&&!projectSnoozed(p)).sort((x,y)=>(y.needs||0)-(x.needs||0)).map(p=>projectNeedCard(p,seen)).join('');
   const needs=`<div class="sec">Needs you${total?` · <span data-k="n:sec" data-roll data-v="${total}">${total}</span>`:''}<span class="ln"></span>${taskBtn()}</div>${taskForm(ps)}${alerts}${all}${total?'':emptyCard('Nothing needs you.')}${snoozedHTML(ps)}`;  // F700
   const pins=byNeeds(ps).filter(projectPinned), quiet=byNeeds(ps).filter(p=>!projectPinned(p)&&projectQuiet(p)), rest=p=>!projectPinned(p)&&!projectQuiet(p);
