@@ -25,6 +25,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: nothing yet; agent view bottom lines issue not reproduced (waiting for a capture) (B1279)
 - Fixed: Lazyrunner shortcuts work with Caps Lock on, and Shift+letter acts as the letter when it has no Shift shortcut (B1340)
 - Fixed: tests/test_red_queue.py runs each scenario in its own interpreter, so one scenario's leftover merge queue thread no longer acts on the next under load (T287)
+- Changed: merge health note for iFizBox repairs from its run log (F901)
 - Changed: release 0.158.0 (V142)
 ## 0.158.0 (2026-12-31)
 
