@@ -918,10 +918,12 @@ def control_verdict(st: dict, cf: dict, now: float, n: int = 0, one_ask: bool = 
         return 'keep', f'{len(st["running"])} background task(s) still running'
     quiet = now - st['at'] if st['at'] else 0
     talked = st.get('said', 0) > 1 and cf.get('talked')
-    if decide_question(st['text']):
-        return 'keep', 'it waits on the person: a DECIDE question'  # F706: never closed or filed until they reply
-    if open_question(st['text'], cf['open']) or (st['text'] or '').rstrip(' *_`)"\'\n').endswith('?'):
-        return 'keep', 'it waits on the person: an open question'  # F706
+    for kind, asks in (('a DECIDE question', decide_question(st['text'])),
+                       ('an open question', open_question(st['text'], cf['open']) or
+                        (st['text'] or '').rstrip(' *_`)"\'\n').endswith('?'))):
+        if asks:  # F706: kept while the person may reply; F921: after control_idle its process stops, question filed
+            return ('close', w) if (w := control_idle.waiting_why(st, cf, now, kind)) else \
+                ('keep', f'it waits on the person: {kind}')
     if talked:
         idle, tier = cf['talked'], ' (talked)'
     elif one_ask and st.get('said', 0) == 1 and st.get('queued') and cf.get('quick'):
@@ -1017,15 +1019,14 @@ def file_control_ask(n: int, sid: str, q: str, link: str, branch: str = '') -> s
 
 def close_controls(branch: str = '', force: bool = False, now: float | None = None) -> list[tuple[int, str, str]]:
     """B26: close the idle ones (see above) every CONTROL_CLOSE_EVERY s: [(n, 'closed' | 'asked', why or task id)]."""
-    from agent_runner import control_misc, control_ask, control_held, control_unused
+    from agent_runner import control_ask, control_held, control_idle, control_unused
     control_ask.fill()  # B809b
     cf = control_cfg()
     if not (cf['idle']) or (not force and time.time() - CONTROL_CLOSE_AT[0] < CONTROL_CLOSE_EVERY):
         return []
     CONTROL_CLOSE_AT[0] = time.time()
     option_tasks.settle_now()  # B1059
-    now = time.time() if now is None else now
-    out = []
+    now, out, warm = time.time() if now is None else now, [], []
     for n in control_live_numbers():
         pidf = C.notes(f'control{n}.pid')
         try:
@@ -1037,14 +1038,13 @@ def close_controls(branch: str = '', force: bool = False, now: float | None = No
             continue
         st = control_state(entries(sid, skip_bad=True))
         verdict, why = control_verdict(st, cf, now, n, control_one_ask(n, sid))
-        if verdict == 'keep' or control_held.holds(sid):  # B170
+        if control_held.holds(sid):  # B170
             continue
-        plat.terminate(pid)
-        pidf.unlink(missing_ok=True)
-        control_misc.idle_closed(n, sid, st['at'] or now)  # B859: listed in Quiet until chat_quiet passes
-        log(f'control {n}: closed, {why} (transcript kept: {control_harness.resume_hint(sid)})')
-        out.append((n, 'closed', why))
-    return out
+        if verdict == 'keep':
+            control_idle.may_stop(warm, st, why, n, pid, sid, now)  # F921: when too many are warm
+        elif control_idle.stop(n, pid, pidf, sid, st, why, now, branch):
+            out.append((n, 'closed', why))
+    return out + control_idle.cap_warm(warm, len(control_live_numbers()), now, branch)
 
 
 # --- B53: control sessions closed online (archived or deleted in claude.ai/code or the apps) end here too ----
