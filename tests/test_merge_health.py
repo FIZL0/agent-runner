@@ -160,6 +160,19 @@ def run() -> None:
     eq('open item: an open Merge health item is found (T103)', LK.open_item(plan), 'R33')
     eq('open item: a ticked one is not', LK.open_item(plan.replace('[~]', '[x]')), '')
 
+    held_text = '\n'.join([json.dumps({'t': NOW - 60, 'kind': 'guard_kill'}), 'junk',
+                           json.dumps({'t': NOW - 9 * 3600, 'kind': 'swap'})])
+    got = MH.remote_held('h', lambda h, c: held_text, NOW)
+    eq('remote held (T276): recent records only', got, [{'t': NOW - 60, 'kind': 'guard_kill'}])
+    eq('remote held (T276): a host with no log gives none', MH.remote_held('h', lambda h, c: '', NOW), [])
+
+    def down(h, c):
+        raise OSError('down')
+    eq('remote held (T276): a host down gives none', MH.remote_held('h', down, NOW), [])
+    _, f3 = MH.check({'slow (other)': SLOW}, NOW, held={'slow (other)': got})
+    check('remote held (T276): a remote run short of memory gets fewer slots',
+          any(x['key'].endswith('slow-short') for x in f3), f3)
+
 
 
 
