@@ -27,3 +27,6 @@ presses held): buttons in place, no overflow.
 
 ## Not verified
 - On a real phone: only headless Chromium at 390px here (no phone attached for this project).
+
+## Re-land (2026-12-30)
+The first landing failed the merge gate on a leftover process (ledger). Cherry-picked the work onto current main (after C121 split 070-plan.js; it applied clean). test_web_control_press, test_web_plan, test_page_js pass.
