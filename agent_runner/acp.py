@@ -28,6 +28,11 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+try:
+    from agent_runner import acp_usage
+except ImportError:  # run as a script: agent_runner/ itself is on the path
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from agent_runner import acp_usage
 PROVIDERS = {'copilot': ['copilot', '--acp']}  # provider -> the agent's ACP command; its model goes on as --model
 APIKEY = re.compile(r'api[\s_-]?key|byok', re.I)
 FENCE_KINDS = {'execute': 'Bash', 'edit': 'Write', 'delete': 'Write', 'move': 'Write'}
@@ -167,6 +172,8 @@ class Client:
         self.content: list[dict] = []
         self.usage: dict = {}
         self.denied: list[str] = []
+        self.last = time.time()  # F890b: when the agent last said anything
+        self.quiet = acp_usage.QUIET
         threading.Thread(target=self.read, daemon=True).start()
 
     def send(self, msg: dict) -> None:
@@ -182,7 +189,7 @@ class Client:
         q = self.replies[i] = queue.Queue()
         self.send({'id': i, 'method': method, 'params': params})
         try:
-            r = q.get(timeout=timeout)
+            r = q.get(timeout=timeout) if timeout is not None else acp_usage.wait_reply(q, lambda: self.last, self.quiet)
         except queue.Empty:
             raise RuntimeError(f'{method}: no answer in {timeout} s') from None
         if r is None:
@@ -193,6 +200,7 @@ class Client:
 
     def read(self) -> None:
         for line in self.p.stdout:
+            self.last = time.time()
             try:
                 m = json.loads(line)
             except ValueError:
@@ -347,7 +355,7 @@ def tells(stream) -> queue.Queue:
 
 def parse(argv: list[str]) -> dict:
     a = {'idle': 300, 'once': False, 'resume': False, 'fence': None, 'agent': None, 'model': '', 'notes': '.',
-         'sid': '', 'prompt_file': '', 'system_file': ''}
+         'sid': '', 'prompt_file': '', 'system_file': '', 'quiet': None}
     it = iter(argv)
     for k in it:
         v = lambda: next(it)
@@ -367,6 +375,8 @@ def parse(argv: list[str]) -> dict:
             a['system_file'] = v()
         elif k == '--idle':
             a['idle'] = float(v())
+        elif k == '--quiet':  # F890b: s a turn may go with no word from the agent
+            a['quiet'] = float(v())
         elif k == '--once':
             a['once'] = True
     return a
@@ -385,6 +395,8 @@ def main(argv: list[str] | None = None, stdin=None) -> int:
     notes = Path(a['notes'])
     t = Transcript(notes, a['sid'], cwd, a['model'])
     c = Client(a['agent'] or agent_argv(a['model']), cwd, a['fence'], t)
+    if a['quiet']:
+        c.quiet = a['quiet']
     q = tells(stdin or sys.stdin)
     try:
         agent_sid = start(c, notes, a['sid'], cwd, a['resume'])
@@ -409,6 +421,8 @@ def main(argv: list[str] | None = None, stdin=None) -> int:
     except RuntimeError as e:
         print(str(e), file=sys.stderr)
         t.note(str(e))
+        if cap := acp_usage.quota_text(str(e)):  # F890b: the reap holds the provider or falls back
+            acp_usage.write_cap(t, cap)
         return 1
     finally:
         c.close()

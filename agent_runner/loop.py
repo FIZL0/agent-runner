@@ -891,6 +891,7 @@ def run(argv: list[str], prog: str) -> int:
     if not RUN_LOCK:
         RUN_LOCK.append(wait_last_run())  # B144: held until run() returns; a start after a stop waits for it
     stop_now.begin()  # B827
+    __import__('agent_runner.waste_stuck').waste_stuck.arm(C.notes('stacks.txt'))  # F909: Home asks a stuck run for its stack
     ensure_local(ROOT)  # this machine's runner.local.toml: made once (all comments), never rewritten, git-ignored
     drop_earlier_stop(keep)
     C.notes('POWER').unlink(missing_ok=True)

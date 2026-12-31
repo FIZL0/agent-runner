@@ -6393,8 +6393,8 @@ def test_close_idle_controls(repo: Path):
     cf, now = m_control.control_cfg(), time.time()
     eq(cf['idle'], 28800.0, 'F706 defaults: control_idle 8h')
     for name, rows, want in (('done', done, 'close'), ('question', ask, 'keep'), ('young question', ask_young, 'keep'),
-                             ('F706: DECIDE past every idle time', ask_old, 'keep'),
-                             ('F706: open question past every idle time', offer_old, 'keep'),
+                             ('F921: DECIDE past control_idle', ask_old, 'close'),
+                             ('F921: open question past control_idle', offer_old, 'close'),
                              ('person last', person, 'keep'), ('recent', recent, 'keep'),
                              ('background task running', bg, 'keep'), ('background task finished', bg_done, 'close'),
                              ('only the needs-you watch, re-armed lately', watch, 'close')):
@@ -6405,8 +6405,8 @@ def test_close_idle_controls(repo: Path):
     eq(m_control.control_verdict(m_control.control_state(offer), cf, now), ('keep', 'it waits on the person: an open question'),
        'F706: an open question keeps the chat')
     for c in ({**cf, 'talked': 0.0}, {**cf, 'quick': 1.0, 'talked': 1.0, 'idle': 1.0}):
-        eq(m_control.control_verdict(m_control.control_state(ask_old), c, now)[0], 'keep', 'F706: a DECIDE chat kept under every idle time')
-        eq(m_control.control_verdict(m_control.control_state(offer_old), c, now)[0], 'keep', 'F706: a question chat kept under every idle time')
+        eq(m_control.control_verdict(m_control.control_state(ask_old), c, now)[0], 'close', 'F921: a DECIDE chat stops after control_idle')
+        eq(m_control.control_verdict(m_control.control_state(offer_old), c, now)[0], 'close', 'F921: a question chat stops after control_idle')
     for text, want in (('Queued F48.\nSay "do F48 here" to start it now.', ''),
                        ('Two ways.\n\nDECIDE: keep the old token format or drop it?', 'keep the old token format or drop it?'),
                        ('> `DECIDE: which port?`', 'which port?'),
@@ -6525,9 +6525,10 @@ def test_close_control_tiers(repo: Path):
     eq(v(talked(24 * H)), ('close', 'idle 1440 min (talked)'), 'talked: closed at 24 h')
     for ago in (2 * H, 30 * H, 100 * H):
         for c in (cf, {**cf, 'talked': 0.0}):
-            eq(v(talked(ago, 'Done.\nDECIDE: Should I also drop T9?'), c=c), ('keep', 'it waits on the person: a DECIDE question'),
-               f'F706: talked, DECIDE question: kept at {ago // H} h, never filed')
-            eq(v(talked(ago, 'Done. Should I also drop T9?'), c=c)[0], 'keep', f'F706: talked, open question: kept at {ago // H} h')
+            want = 'keep' if ago < c['idle'] else 'close'  # F921: control_idle stops a waiting chat's process
+            eq(v(talked(ago, 'Done.\nDECIDE: Should I also drop T9?'), c=c)[0], want,
+               f'F706/F921: talked, DECIDE question: {want} at {ago // H} h')
+            eq(v(talked(ago, 'Done. Should I also drop T9?'), c=c)[0], want, f'F706/F921: talked, open question: {want} at {ago // H} h')
     eq(v(talked(9 * H), c={**cf, 'talked': 0.0, 'idle': 8.0 * H})[0], 'close', 'no talked tier: control_idle')
 
     # close_controls end to end: the one-ask mark; c1 is closed as any other (F176)
