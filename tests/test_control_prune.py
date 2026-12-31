@@ -1,5 +1,6 @@
 """C113: old .login/.model notes are pruned; a transcript is parsed once per (size, mtime)."""
 import os, sys, tempfile, time
+import _tmproot  # noqa: F401  T300: its temp folders are removed at exit
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from agent_runner import control_misc as M, state

@@ -1,5 +1,6 @@
 """F843: the overview's Use spare limit switch: saved in the device file, a project's own value shown."""
 import os, sys, tempfile
+import _tmproot  # noqa: F401  T300: its temp folders are removed at exit
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from agent_runner import spare_all
