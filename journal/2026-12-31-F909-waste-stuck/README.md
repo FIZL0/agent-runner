@@ -3,8 +3,8 @@
 Did: `agent_runner/waste_stuck.py` with four findings (spin, queue, idle, hog), each told once to the
 project's Needs you as a device alert (vitals.push_alert, as vitals' alerts go) and dropped when it clears
 (told again if it comes back; a push that reaches no running run is retried). `waste.Watcher.tick` calls it
-(`look_stuck`) when watching the real /proc. `slots.single_run` arms faulthandler on SIGUSR1 into
-`<notes>/stacks.txt` at the run's start; a spin finding sends SIGUSR1 and names the file.
+(`look_stuck`) when watching the real /proc. The run's start (`loop.run`, after `stop_now.begin`) arms faulthandler on SIGUSR1 into
+`<notes>/stacks.txt` (first put in `slots.single_run`, but that pushed slots.py over test_runner's 1500-line cap); a spin finding sends SIGUSR1 and names the file.
 
 Decisions:
 - Runs are the runner processes that are not `--slot-shim` hosts; sessions are processes with `--session-id`/`--resume`
