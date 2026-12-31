@@ -135,5 +135,92 @@ def test_same_cause_lumen_live() -> None:
           "lumen's live asks fold by cause only", cards)
 
 
+ONE_WAY = r"""<script>
+(async () => {
+  const out = {}, wait = ms => new Promise(r => setTimeout(r, ms || 30)), sent = [];
+  try {
+    outbox = (...a) => { sent.push(a) };
+    takeSnap(JSON.parse(JSON.stringify(FAKE)));
+    S.view = 'needs'; render(true); await wait(200);
+    const look = el => {
+      const vis = [...el.querySelectorAll('button, a.btn')].filter(b => b.offsetParent);
+      return {words: vis.map(b => (b.querySelector('.oname') || b).textContent.trim()).filter(Boolean),
+              pri: vis.filter(b => b.classList.contains('pri')).map(b => b.textContent.trim()),
+              field: !!el.querySelector('input[data-f]'), reply: !!el.querySelector('[data-reply]'), other: !!el.querySelector('[data-replyopen]')};
+    };
+    for (const id of ['B803a', 'B808']) {
+      out[id + 'card'] = look(document.querySelector(`#body [data-k="need:${id}"]`));
+      needOpen(id); await wait(400);
+      out[id + 'sheet'] = look($('sheet'));
+      closeSheet(); await wait(200);
+    }
+    document.querySelector('#body [data-replyopen="B803a"]').click(); await wait(400);
+    out.opened = S.sheet === 'need' && S.sheetArg === 'B803a';
+    const f = $('sheet').querySelector('input[data-f]');
+    out.focus = document.activeElement === f;
+    f.value = 'Keep it but tell me first'; f.dispatchEvent(new Event('input', {bubbles: true}));
+    $('sheet').querySelector('[data-reply]').click(); await wait(100);
+    out.sent = sent;
+  } catch (e) { out.error = String(e.stack || e) }
+  const pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = JSON.stringify(out); document.body.appendChild(pre);
+})();
+</script>"""
+
+
+def one_way_snapshot() -> dict:
+    """B803a's and B808's real asks (2026-12-29, .runner/uploads/20261229-b803a-home-sheet.png, -b808-card.png)."""
+    b803 = [{'name': 'Look at the saved work first', 'rec': True}, {'name': 'Start it again'}, {'name': 'Drop it'},
+            {'name': 'Pick up from it and finish'}, {'name': 'Throw the saved work away'}]
+    needs = [{'id': 'B803a', 'label': 'DECIDE', 'title': 'One registration following 20 very large sources can take the push',
+              'ask': 'Should we keep the saved progress and look at it first, pick up from it and finish the job, or throw it away?',
+              'what': 'An earlier try at this job stopped three times before saving its work.', 'options': b803},
+             {'id': 'B808', 'label': 'DECIDE', 'title': 'The public GitHub release named "iFizBox setup command"',
+              'ask': 'Publish the new computer setup command, so free installs finish setup by themselves?',
+              'what': 'The published computer setup command is older than F483, so a free copy shows Profile Expired.',
+              'options': [{'name': 'Yes', 'rec': True}, {'name': 'No'}]}]
+    for n in needs:
+        n['answers'] = U.need_answers(n)
+        n.update(acts=U.row_acts('need', n), labels=U.row_labels('need', n))
+    snap = snapshot()
+    snap.update(needs=needs, controls=U.controls())
+    return snap
+
+
+def test_one_way_to_answer(tmp: Path) -> None:
+    """F870b2: B803a's and B808's real asks draw lettered rows and one Go, on the card and in the popup: no answer
+    twice (no 'Drop it' beside 'Drop'), one main button, the reply behind Something else, and a typed reply still goes."""
+    chrome = next(filter(None, map(shutil.which, ('chromium', 'chromium-browser', 'google-chrome'))), None)
+    if not chrome:
+        print('  (no Chromium here: the page test is skipped)')
+        return
+    html = W.page_html().decode()
+    snap = json.dumps(one_way_snapshot()).replace('&', '&amp;').replace('"', '&quot;')
+    html = re.sub(r'<link rel="stylesheet" href="https[^>]*>', '', html)
+    html = html.replace('<head>', '<head>' + STUB.replace('<script>', f'<script data-snap="{snap}">', 1), 1)
+    html = html.replace('</body>', ONE_WAY + '</body>', 1)
+    f = tmp / 'oneway.html'
+    f.write_text(html, encoding='utf-8')
+    cmd = [chrome, '--headless', '--no-sandbox', '--disable-gpu', '--window-size=390,844', f'--user-data-dir={tmp / "chrome"}']
+    r = subprocess.run([*cmd, '--virtual-time-budget=8000', '--dump-dom', f.as_uri()], capture_output=True, text=True, encoding='utf-8', timeout=120)
+    m = re.search(r'<pre id="out">(.*?)</pre>', r.stdout, re.S)
+    check(m, 'Chromium runs the page', r.stderr[-800:])
+    if not m:
+        return
+    o = json.loads(m.group(1).replace('&quot;', '"').replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&'))
+    check('error' not in o, 'to its end', o.get('error'))
+    for id_, names, go in (('B803a', ['Look at the saved work first', 'Start it again', 'Pick up from it and finish', 'Throw the saved work away'], 'Go with A'),  # its 'Drop it' is the menu's Drop
+                           ('B808', ['Yes', 'No'], 'Go with A')):
+        for where in ('card', 'sheet'):
+            x = o.get(id_ + where) or {}
+            ws = [w.lower() for w in x.get('words', [])]
+            check(all(n.lower() in ws for n in names), f'{id_} {where}: its options as rows', x)
+            check(len(ws) == len(set(ws)) and 'drop' not in ws, f'{id_} {where}: no answer twice, Drop only in the menu', x)
+            check(x.get('pri') == [go], f'{id_} {where}: one main button', x)
+            check(x.get('other') and not x.get('field') and not x.get('reply'), f'{id_} {where}: the reply field folded behind Something else', x)
+    check(o.get('opened') and o.get('focus'), "the card's Something else opens the popup with its reply field in focus", o)
+    check(o.get('sent') and o['sent'][-1][0] == 'answer' and o['sent'][-1][1] == {'tid': 'B803a', 'text': 'Keep it but tell me first'},
+          'a typed reply still goes', o.get('sent'))
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_same_cause_one_card, test_same_cause_lumen_live, in_tmp(test_needs_split)]))
+    raise SystemExit(report([test_same_cause_one_card, test_same_cause_lumen_live, in_tmp(test_needs_split), in_tmp(test_one_way_to_answer)]))

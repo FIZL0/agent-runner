@@ -88,6 +88,11 @@ Part of [the style rules](../STYLE.md).
   and the selected among them, then "Show N more" that opens the rest in place. In the details sheet names wrap in
   full. Later and Chat are icons, then ⋯ opening Drop and Open. Page headings (Today, Side by side, Recommendation)
   are never options.
+- **One way to answer** (`needRows()`, F870b2): every DECIDE and CONFIRM with answers (a pick sheet keeps its own
+  buttons) draws those rows and one "Go with X", on the card and in the popup. Under it one quiet row (`.optquiet`):
+  "Something else" (a borderless `--muted` button) that opens the reply field (the card's opens the popup with it in
+  focus), Chat, and ⋯ with Drop and Open. The popup's field is shown from the start only when the item has no options
+  (or already holds typed words). Never an answer as a row and again as a button.
 - **One decision card everywhere** (`optRowHTML()`, `questionCardBody()`, F633): a DECIDE in a chat's question card
   draws the same lettered rows and "Go with X" as Needs you; a question that is a concept's item draws that item's
   own card body (page strip, rows, Later, Chat, ⋯). Plain option buttons are never a decision's look.

@@ -5,7 +5,11 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Changed: rapid mode merges run no tests (new [run] merge_test, off in rapid) (F905)
+- Changed: release 0.159.2 (V145)
+## 0.159.2 (2026-12-31)
+
 - Fixed: tests/test_needs_explained.py starts about 10 node processes instead of 30 and waits on no timer, so a loaded gate no longer flakes it (T310)
+- Fixed: test suites remove temp folders that killed runs left behind, which filled /tmp's inodes and failed tests such as test_pr.py at random (T311)
 - Changed: merge health note for sunbird (R196)
 - Fixed: tests/test_web_chats_sent.py failed since Find a chat (F873) added names its drivers lacked (B1350)
 - Changed: release 0.159.1 (V144)
@@ -29,6 +33,9 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: Lazyrunner shortcuts work with Caps Lock on, and Shift+letter acts as the letter when it has no Shift shortcut (B1340)
 - Fixed: tests/test_red_queue.py runs each scenario in its own interpreter, so one scenario's leftover merge queue thread no longer acts on the next under load (T287)
 - Changed: merge health note for iFizBox repairs from its run log (F901)
+- Fixed: a merge whose gate failed on a broken main goes back in the queue when main's fix landed before its check, not parked (B1335)
+- Fixed: a task that waited while main moved by more than 20 commits is checked again on the new main before it joins a merge; a failure goes back to its session (B1332)
+- Changed: every Needs you question answers by lettered rows and one 'Go with X' button; the reply sits behind 'Something else' (F870b2)
 - Changed: release 0.158.0 (V142)
 ## 0.158.0 (2026-12-31)
 
@@ -76,6 +83,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Fixed: test_control_focus looked for the chat ping in only one page part (B1333)
 - Fixed: chat questions under Needs you show the paragraph before the question, and plan ask refuses a question that names nothing (it/this/both) (B1336)
+- Added: test that slot log polling reads only appended bytes on 100 MB logs (rchar check) (T285)
 - Added: a test plays a low-memory spell through two runs' memory guards (gate spared, one guard acts) (T280)
 - Fixed: a question stored with plan ask --project from another project's chat now shows under Needs you of its project (B1338)
 - Changed: force past the usage caps ends by itself at the next weekly reset, survives a restart, and status says since when it is on (F879)

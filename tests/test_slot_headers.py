@@ -59,4 +59,36 @@ from agent_runner import vitals  # noqa: E402
 check('slot_session from the index', vitals.slot_session(log, 'T3') == 'ccc')
 os.remove(log)
 check('removed log gives none', watch.last_session('T3') is None)
+
+
+def rchar():
+    for line in Path('/proc/self/io').read_text().split('\n'):
+        if line.startswith('rchar:'):
+            return int(line.split()[1])
+
+
+# T285: on a run with 100 MB slot logs, a minute of polling (one check a second, the log
+# growing all the while) reads about what was appended, not the whole log each time.
+if Path('/proc/self/io').exists():
+    big = d / 'slot2.log'
+    chunk = b'=== 2026-02-01T00:00 T9 session zzz x\n' + (b'noise line ' * 90 + b'\n') * 1000
+    with open(big, 'wb') as f:
+        while f.tell() < 100 * 2**20:
+            f.write(chunk)
+    size = big.stat().st_size
+    watch.last_session('T9')  # the first call indexes the whole log once
+    r0 = rchar()
+    grown = 0
+    for i in range(60):
+        add = b'output line\n' * 800 + f'=== 2026-02-02T00:{i:02d} T9 resume zzz x\n'.encode()
+        with open(big, 'ab') as f:
+            f.write(add)
+        grown += len(add)
+        watch.last_session('T9')
+        watch.resumes(2, 'zzz')
+    used = rchar() - r0
+    print(f'     rchar over a minute of polling: {used} bytes; log {size} bytes, grew {grown}')
+    check('rchar per minute far below the 100 MB log size', used < size // 100)
+    check('resumes counted while growing', watch.resumes(2, 'zzz') == 60)
+    os.remove(big)
 sys.exit(1 if fails else 0)
