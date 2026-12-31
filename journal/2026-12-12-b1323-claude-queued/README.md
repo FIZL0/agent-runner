@@ -19,6 +19,10 @@ hint); feedQueued draws no queued band then (put-back words still show).
 Also: tests/_session_shot.py's snapshot() crashed (`state.C` None in prune_notes), so test_web_session_shot.py
 failed on main; the harness now skips that tidy-up.
 
+Second session: the first attempt failed merged with newer main; re-applied the fix commit on current main
+(prune_notes had moved to control_cache.py, its guard commit dropped; the harness's stub still covers it), and
+test_web_chats_sent.py and test_web_session_shot.py pass.
+
 Failed tries: a first scripted busy screen without Claude's own queued lines showed a clean band, i.e. no bug: the
 bug needs Claude's own block.
 
