@@ -530,7 +530,8 @@ def with_task_counts(live: dict) -> dict:
         if not isinstance(a, dict) or not a.get('question'):
             return a
         try:
-            n = option_tasks.counts(a['question'])
+            from agent_runner.control_ask import store_of
+            n = option_tasks.counts(a['question'], store_of(a['question']))  # B1345
         except Exception:  # noqa: BLE001 - no notes dir: no counts
             n = {}
         return {**a, 'tasks': n}
@@ -568,7 +569,10 @@ def option_queue(chat: str, question: str, option: str) -> dict:
     if not re.fullmatch(r'c\d+', chat or '') or not question or not option:
         return {'ok': False, 'code': 2, 'out': f'option_queue: a chat, a question and an option; not {chat!r}', 'argv': []}
     ids: list[str] = []
-    tasks = option_tasks.queue(question, option, add=lambda t: ids.append(option_tasks._plan_add(t) or ''))
+    from agent_runner.control_ask import add_there, store_of
+    store = store_of(question)  # B1345: asked into another project's store: its tasks go to that project's plan
+    plan_add = add_there(store) if store else option_tasks._plan_add
+    tasks = option_tasks.queue(question, option, root=store, add=lambda t: ids.append(plan_add(t) or ''))
     if tasks:  # F535: the session hears the answer on its next turn, with no turn spent now
         try:
             option_tasks.note_answer(chat, option_tasks.answered_note(question, option, ids))

@@ -243,6 +243,9 @@ def _file_question(data: dict, uuid: str, bare: bool) -> dict | None:
     q = whole[:m.start()] if m else whole
     link = str(data.get('page') or data.get('link') or '').strip()
     line = f'DECIDE: {q}' + (f' [{" / ".join(names)}]' if names else '') + (f' {link}' if link.startswith('http') else '')
+    if data.get('path'):  # B1345: stored in another project (`plan ask --project`): its card looks there
+        from agent_runner.control_ask import note_store
+        note_store(data['path'])
     return ask_of(line, uuid, bare)
 
 
@@ -381,7 +384,8 @@ def tapped(question: str) -> bool:
     """B925: `question` was answered by a tap that queued an option's stored tasks (`option_tasks.queued_already`)."""
     try:
         from agent_runner import option_tasks
-        return option_tasks.queued_already(question)
+        from agent_runner.control_ask import store_of
+        return option_tasks.queued_already(question, store_of(question))  # B1345: in the store it was asked into
     except Exception:  # noqa: BLE001 - no notes dir: not tapped
         return False
 

@@ -353,3 +353,54 @@ def file_strays(now: float | None = None, force: bool = False) -> list[str]:
         return ids
     finally:
         S.MERGE.release()
+
+
+# --- B1345: a chat's card of a question it stored in another project (`plan ask --project`) reads that project's store -
+
+ASKED_INTO: dict[str, Path] = {}  # the question's key -> the option-tasks folder it was stored in, when not this run's
+
+
+def note_store(path) -> None:
+    """Remember the option-tasks folder of question file `path` a chat's card was read from, when it is not this
+    run's own (`plan ask --project` from this project's chat), so its card's counts, tap and answer look there."""
+    import json
+    from agent_runner import option_tasks as O
+    try:
+        p = Path(path).expanduser().resolve()
+        own = O._dir().resolve()
+        if p.parent == own:
+            return
+        q = json.loads(p.read_text(encoding='utf-8')).get('question') or ''
+    except (OSError, ValueError, AttributeError, SystemExit):
+        return
+    if (k := O._key(q)):
+        ASKED_INTO[k] = p.parent
+
+
+def store_of(question: str) -> Path | None:
+    """The other project's option-tasks folder `question` was stored in (`note_store`); None for this run's own."""
+    from agent_runner import option_tasks as O
+    return ASKED_INTO.get(O._key(question))
+
+
+def project_of(store: Path) -> Path:
+    """The project folder of option-tasks folder `store`: the folder its notes folder (`.runner`…) sits in."""
+    import subprocess
+    r = subprocess.run(['git', '-C', str(store), 'rev-parse', '--show-toplevel'], capture_output=True, text=True)
+    return Path(r.stdout.strip()) if r.returncode == 0 and r.stdout.strip() else store.parent.parent
+
+
+def add_there(store: Path):
+    """A `plan add` for `option_tasks.queue` that adds each task to the plan of the project `store` belongs to:
+    the id it added, '' when refused."""
+    import subprocess
+    import sys
+
+    def add(args: list[str]) -> str:
+        env = {**os.environ, 'AGENT_RUNNER_REPO': str(project_of(store))}
+        pkg = Path(__file__).resolve().parent.parent
+        r = subprocess.run([sys.executable, '-m', 'agent_runner', 'plan', 'add', *args], capture_output=True,
+                           text=True, env=env, cwd=str(pkg), timeout=120)
+        m = re.search(r'\badded ([A-Z]+\d+\w*)', r.stdout)
+        return m.group(1) if m else ''
+    return add
