@@ -70,7 +70,18 @@ def argv(name: str, providers: dict) -> list[str]:
     if provider == 'antigravity':  # F917: Google sign-in by `agy login --no-browser` (a URL, then the code pasted back)
         from agent_runner import antigravity
         return ['-t', 'disableReconnect=true', antigravity.exe() or antigravity.BIN, *AGY_LOGIN]
+    if provider == 'codex' and acp_on():  # F890d: codex runs on codex-acp, which reads Codex's own ChatGPT login
+        from agent_runner import acp_codex
+        return ['-t', 'disableReconnect=true', *acp_codex.login_argv()]
     return ['-t', 'disableReconnect=true', *runner_cmd(), *words(provider, domain)]
+
+
+def acp_on() -> bool:
+    try:
+        from agent_runner import config
+        return bool(config.Config(config.main_checkout()).run.get('acp'))
+    except Exception:
+        return False
 
 
 class Login:

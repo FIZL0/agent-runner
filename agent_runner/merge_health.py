@@ -289,6 +289,9 @@ def check(logs: dict[str, str], now: float | None = None,
             continue  # a run idle all day: nothing to say
         all_stats[name] = s
         found += findings(name, s, held.get(name))
+        from agent_runner import waste_work  # F910: tests spent again, on the same report and Needs you item
+        s['waste'], more = waste_work.check(name, text, now)
+        found += more
     return all_stats, found
 
 
