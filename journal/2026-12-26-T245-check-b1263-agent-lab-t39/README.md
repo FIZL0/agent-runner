@@ -20,3 +20,10 @@
 - auto_upgrade waits for no merge; the stuck T39 merge holds it: filed B1266.
 
 **Not verified**: T39 landing; needs agent-lab run restarted.
+
+## Reopened (answer "Done: yes", 2026-12-30 22:53)
+- agent-lab's run process (pid in .runner/run.pid) still started Dec 15 21:42; log still says "this run is 0.143.3" (17:13). So the restart did not happen.
+- task/T39 still not in main (main now at T62, V4 landed after it).
+- Blocked again: the run must really be stopped and started (`agent-runner` in agent-lab).
+
+**Not verified**: T39 landing; agent-lab's run is still the old process on 0.143.3.
