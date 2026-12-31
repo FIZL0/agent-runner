@@ -11,6 +11,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: a test plays a low-memory spell through two runs' memory guards (gate spared, one guard acts) (T280)
 - Changed: the memory guard moved out of watch.py into its own module and test (C119)
 - Changed: loop tests split by area (C120)
+- Fixed: a session ended by 'safeguards flagged this message' is caught as an API refusal instead of showing Working for hours (B1313)
 - Changed: loop.py's slot start and reap moved to loop_fill.py and loop_reap.py (C116)
 - Fixed: one failed task in the merge queue no longer re-gates the whole stack: the stack is capped at the gate count and unrelated passes are kept (B1330)
 - Fixed: the pre-merge check at done now runs the merge gate's suites (those importing the changed files) even when main has not moved (B1331)

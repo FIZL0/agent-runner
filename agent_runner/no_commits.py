@@ -205,7 +205,8 @@ def _block(tid: str, r: dict, branch: str) -> bool:
 # B858: a session the model API turned away (an HTTP 400, invalid_request_error) did no work on its task: the setup
 # (provider, agent version) or the session's own request (B1223: an oversized screenshot) is wrong. B1223: it fails
 # only that task, counted like a run with no commits; the run never pauses for it.
-_API_ERR = re.compile(r'API Error:\s*4(?!29)\d\d|invalid_request_error', re.I)
+_API_ERR = re.compile(r'API Error:\s*4(?!29)\d\d|invalid_request_error'
+                      r'|API Error:.{0,300}?(safeguards flagged|violate[sd]? our Usage Policy)', re.I | re.S)
 SETUP_SAID: list[str] = []  # the setup problems already put under Needs you by this run
 
 
