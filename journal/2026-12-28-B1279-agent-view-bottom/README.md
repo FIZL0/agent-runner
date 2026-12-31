@@ -41,3 +41,8 @@ Blocked: no check here fails the way the person saw it, so no fix was guessed.
 - Candidate (guess, not checked): with "2 agents" Claude Code draws more rows under its prompt's rule, so
   `foot.end<t.rows-8` marks a full screen as short and the frame is top-aligned. Not fixed: no check here fails.
 - No session with subagents runs on this machine; the person's run is on another machine.
+
+## Third session: the person's answer
+
+- The person chose "Wait and capture it": no guessed fix. Closing as not reproduced; when it happens again, capture
+  (screenshot plus the page's state: scroll position, `.pulled`, rows under the prompt with subagents) and reopen.
