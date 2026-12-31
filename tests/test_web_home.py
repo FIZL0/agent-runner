@@ -326,9 +326,9 @@ def test_need_popup_f162(tmp: Path) -> None:
           'F162a2: an opening sheet is visible at once, or it cannot take focus')
     check('data-reply="D7"' in o['reply'], 'an ask with no answers has Reply', o['reply'])
     q, t = 'Which <code>port</code> &lt;i&gt;?', 'Port &lt;b&gt;'
-    check(f'<b class="q">{q}</b><span class="small">{t}</span><span class="askdo">8765 is taken. Both &lt;work&gt;.</span>' in o['askCard'],
-          "B223b: a DECIDE's card: the question, the title small, its background", o['askCard'])
-    check(f'<h2>{q}</h2><div class="small">{t}</div>' in o['reply'] and '<p>8765 is taken.</p><p>Both &lt;work&gt;.</p>' in o['reply']
+    check(f'<b class="q">{t}</b><span class="askq">{q}</span><span class="askdo">8765 is taken. Both &lt;work&gt;.</span>' in o['askCard'],
+          "B223b, F892: a DECIDE's card: its title, the question, its background", o['askCard'])
+    check(f'<h2>{t}</h2><div class="askq">{q}</div>' in o['reply'] and '<p>8765 is taken.</p><p>Both &lt;work&gt;.</p>' in o['reply']
           and 'What to do' not in o['reply'], 'the popup: the same, its background as paragraphs', o['reply'])
     check('askdo' not in o['steps'] and '<span class="small">Press' in o['steps'] and '2 steps' in o['steps'], 'no background, no title of its own: neither', o['steps'])
     check('<h2>Which look?</h2>' in o['opts'] and 'What to do' not in o['opts'], 'a DECIDE with no detail too', o['opts'])

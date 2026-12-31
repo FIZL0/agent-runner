@@ -38,7 +38,8 @@ Part of [the style rules](../STYLE.md).
 - **Needs you item** (`.asktap`, `needTap()`): one button, not a card of buttons. What is wanted and where in everyday
   words (`.asklab`), with its task's kind chip on that line (Kind chip), what is asked (`needHead()`, `.q`: a DECIDE's
   question, any other item's summary), its task's title small under it (`needTitle()`, left out when it says the
-  same; an item with an explanation (`detail.text`) has its session and project there instead), a DECIDE's background
+  same; a DECIDE with a question and a title says what it is about first: the title as `.q`, then the question
+  `.askq`, bold, on the card and the sheet's head, F892; an item with an explanation (`detail.text`) has its session and project there instead), a DECIDE's background
   (`.askdo`), then an explanation's first sentence (`explainFirst()`, `.askdo`), then Press for details, the steps count and the age. Nothing of it is cut: no ellipsis and no line clamp, on the card or in
   the sheet; an explanation shows only its first sentence here, the rest in the sheet. Its answer buttons sit below it. A DECIDE's options are its answer buttons, the recommended first, marked "(recommended)" and `.pri`. A pick
   sheet's start with "Go with the recommended picks" (`.pri`), then, for one question, its answers the same way. A
