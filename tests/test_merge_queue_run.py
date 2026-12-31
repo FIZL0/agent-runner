@@ -490,6 +490,28 @@ def t_after_with_no_commits_does_not_hold():
         R.after_ids = old
 
 
+def t_held_head_gated_before_later():
+    """B1343: agent-lab T39 (after: T27, ticked with no commits and no branch) sat at #1 'Waiting for a gate'
+    while F50 and F51 behind it were gated and landed. The entry at the head is gated on the first tick, beside
+    the later ones, and lands first; it never stays pending while one behind it tests."""
+    top, d = repo()
+    for t in ('H4', 'H5', 'H6'):
+        task(d, t, {f'{t}.txt': 'ok\n'})
+    old = R.after_ids
+    R.after_ids = lambda tid: ('H4a',) if tid == 'H4' else ()
+    try:
+        q = R.QueueRun(d, 'main', gate(top), size=3, root=top / 'gates', can_start=lambda: True, log=lambda s: None)
+        for t in ('H4', 'H5', 'H6'):
+            q.add(t)
+        q.tick()
+        st = {e['id']: e['state'] for e in q.state()['entries']}
+        eq(st.get('H4'), 'testing', f'the head entry is gated on the first tick {st}')
+        check(q.run_until_empty(120), 'the queue emptied', q.state())
+        eq(q.landed, ['H4', 'H5', 'H6'], 'they land in queue order, the head first')
+    finally:
+        R.after_ids = old
+
+
 def put(d, files):
     for f, s in files.items():
         (d / f).parent.mkdir(parents=True, exist_ok=True)
@@ -582,6 +604,6 @@ def t_selection_and_test_since():
         check(seen[0][2], f'{list(files)}: the whole gate, no suite of its own run', seen)
 
 
-sys.exit(report([t_selection_and_test_since, t_after_with_no_commits_does_not_hold, t_after_note_does_not_hold, t_five_in_order, t_failing_middle_repaired, t_red_main_and_release, t_restart_and_flag,
+sys.exit(report([t_held_head_gated_before_later, t_selection_and_test_since, t_after_with_no_commits_does_not_hold, t_after_note_does_not_hold, t_five_in_order, t_failing_middle_repaired, t_red_main_and_release, t_restart_and_flag,
                  t_run_drives_queue, t_run_repair_requeues, t_repair_says_mains_own_holds,
                  t_conflict_goes_to_fix_session, t_failed_fix_redoes_fresh, t_stack_conflict_requeues, t_stack_conflict_again_holds, t_gates_run_through_limits, t_test_runs_cap]))
