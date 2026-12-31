@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: nightly_full, a once-a-night full test for rapid mode that bisects the merge that broke main and files a critical B task (F907)
 - Changed: release 0.162.0 (V149)
 ## 0.162.0 (2026-12-31)
 - Fixed: the merge queue's gate pool skips a tree that already passed its gate (F915)
