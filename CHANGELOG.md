@@ -11,6 +11,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Fixed: the Run card's buttons keep their place when pressed; a press shows on the button and the state line, a failure in one line under them (B1301)
 - Fixed: page tests no longer crash in prune_notes with no config loaded (already guarded by B1318; verified) (B1325)
+- Fixed: run done in a checkout other than the one holding the task's branch (a take) refused, instead of ticking and committing only the changelog there (B1339)
 - Added: research on running every provider through ACP on its plan login (docs/research/R-acp-adapter.md) (R214)
 - Fixed: an interrupted take-back, or a failed removal, no longer leaves a take worktree holding the task (B1328a)
 - Changed: split the page's 070-plan.js into controls, Needs you and task cards files (C121)
