@@ -5,11 +5,25 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Added: a Chats search hit on a message opens the chat scrolled to that message (F878)
+- Changed: release 0.159.1 (V144)
+## 0.159.1 (2026-12-31)
+
+- Fixed: the memory guard no longer crashes when no config is loaded (tests) (B1342)
+- Changed: release 0.159.0 (V143)
+## 0.159.0 (2026-12-31)
+
+- Fixed: the run removes a leftover empty take worktree instead of treating it as a claim (B1328b)
+- Changed: a Needs you question card shows what it is about (its title) before the question (F892)
+- Fixed: confirmed the Up next page tests pass after B1325 (T292)
+- Fixed: tests/test_red_queue.py no longer flakes under load: the fix lands once both entries are held (T283)
+- Changed: checked plan ask --host against a real second machine (no code change) (T282)
+- Fixed: T281 checked that a full gate leaves no page-only process behind (T281)
+- Added: Chats has a Find a chat field that searches every chat of the project, closed ones too (title and what was said) (F873)
+- Fixed: a gate killed by the kernel for low memory (bash's 'Killed' line) runs again instead of getting a repair session (T273)
 - Changed: release 0.158.0 (V142)
 ## 0.158.0 (2026-12-31)
 
 - Changed: a merge gate stops at its first failing suite and names it, so a failed stack frees its gate at once (F889)
-- Fixed: the run removes a leftover empty take worktree instead of treating it as a claim (B1328b)
 - Changed: release 0.157.0 (V141)
 ## 0.157.0 (2026-12-31)
 
@@ -95,7 +109,6 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: Needs you cards open the same popup as on Home at every width, in place of opening in the list (F870a)
 - Changed: T271 the queued-band phone check is left for the phone (T271)
 - Changed: checked live that the Needs-you review adds answer options to choices (B1297c) (T272)
-- Added: Chats has a Find a chat field that searches every chat of the project, closed ones too (title and what was said) (F873)
 - Changed: confirmed the Dec 14 kept Lab sidebar change is already in the app (F877 follow-up) (T268)
 - Fixed: a device's web page stops again when a slot or gate adopts its processes (B1314), which failed the gate on main (B1316)
 - Fixed: verified live that merge health keeps a host's logs when one project lacks run.log (T270)

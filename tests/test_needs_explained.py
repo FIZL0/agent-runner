@@ -45,7 +45,8 @@ def test_card(tmp: Path) -> None:
     check('asked the person' not in card, 'not the task\'s words', card)
     check('<span class="small">proj</span>' in project, 'a session with no name: the project', project)
     for h in (plain, bare):
-        check('<span class="small">Control session 23 asked the person: &quot;Build it?&quot;</span><span class="small">Press' in h, 'without a text: as it was', h)
+        check('<b class="q">Control session 23 asked the person: &quot;Build it?&quot;</b><span class="askq">Build it?</span><span class="small">Press' in h,
+              'without a text: its title first, then the question (F892)', h)
     firsts = {'Use e.g. Redis here. Then go.': 'Use e.g. Redis here.', 'Do [this](https://a.b/c.d) now. Next.': 'Do this now.',
               '- **One:** it opens. Two.\n- b': 'One: it opens.', 'Version 1.2 is out\n\nMore': 'Version 1.2 is out', '## Only this': 'Only this',
               '| a | b |\n|---|---|\n\nAfter it.': 'After it.', 'See <b> first. Then': 'See &lt;b&gt; first.'}

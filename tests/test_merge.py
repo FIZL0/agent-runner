@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import shlex
+import subprocess
 import sys
 import time
 import tempfile
@@ -624,6 +625,11 @@ def test_killed_gate_reruns(tmp: Path):
         eq(q.got, [('requeue', 'B1')], 'the gate runs again, and the task is not parked')
         check(merge_retry.killed('the system is running low on memory'), 'the memory guard counts too')
         check(not merge_retry.killed('FAILED tests/test_x.py'), 'a plain failure does not')
+        # T273: a real gate loop whose test process gets SIGKILL (what the OOM killer sends), its real output
+        real = subprocess.run(['bash', '-c', 'for t in x; do echo "== $t"; timeout 900 python3 -c '
+                               '"import os; os.kill(os.getpid(), 9)" || { echo "FAILED or timed out: $t"; exit 1; }; done'],
+                              capture_output=True, text=True)
+        check(merge_retry.killed(real.stdout + real.stderr), f'a really killed gate counts: {real.stderr!r}')
     finally:
         (M.repair_merge, M.agent_held, red_queue.check, merge_retry.wait_memory.__defaults__) = saved
         restore()

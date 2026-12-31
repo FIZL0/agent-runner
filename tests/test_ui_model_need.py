@@ -480,6 +480,24 @@ def test_filed_options_b1297b() -> None:
     check(got[1].get('rec'), 'the recommended one is marked', got)
 
 
+def test_topic_first_f892() -> None:
+    """F892 (K57 option A): a DECIDE's card says what it is about (its title) before its question; others as before"""
+    import shutil
+    if not shutil.which('node'):
+        print('  (no node here: the card script test is skipped)')
+        return
+    from _web import logic_js
+    none = {k: [] for k in ('lead', 'steps', 'expect', 'notes', 'shots')}
+    title = 'The bottom of the live output is hidden behind the buttons'
+    q = 'Fix it now, or wait and record it?'
+    row = {'id': 'B1279', 'label': 'DECIDE', 'age': '4h', 'ask': q, 'title': title,
+           'detail': {**none, 'said': 'Choose', 'where': '', 'title': title, 'summary': q, 'question': q}}
+    blocked = {**row, 'label': 'BLOCKED', 'detail': {**row['detail'], 'question': ''}}
+    deci, blk = logic_js([['needTap', row], ['needTap', blocked]])
+    check(f'<b class="q">{title}</b><span class="askq">{q}</span>' in deci, 'the topic, then the question', deci)
+    check(f'<b class="q">{q}</b><span class="small">{title}</span>' in blk, 'not a DECIDE: as before', blk)
+
+
 if __name__ == '__main__':
-    raise SystemExit(report([test_filed_options_b1297b, test_ready_text_b1280, test_review_tab_f733d, test_why_open_f751, in_tmp(test_edits_held_f697), in_tmp(test_chat_outcome_b989), in_tmp(test_chat_settles_item_bug5), in_tmp(test_option_tasks_f192d3), in_tmp(test_open_chat_f209c), in_tmp(test_concept_item_f197b1), in_tmp(test_frame_kept_b860), in_tmp(test_decide_options_f181c), in_tmp(test_decide_question_b223a), in_tmp(test_part_of_part_b199), in_tmp(test_whole_b793b), in_tmp(test_old_script_c37a), in_tmp(test_need_detail_f162), in_tmp(test_need_answers_c33)]))
+    raise SystemExit(report([test_topic_first_f892, test_filed_options_b1297b, test_ready_text_b1280, test_review_tab_f733d, test_why_open_f751, in_tmp(test_edits_held_f697), in_tmp(test_chat_outcome_b989), in_tmp(test_chat_settles_item_bug5), in_tmp(test_option_tasks_f192d3), in_tmp(test_open_chat_f209c), in_tmp(test_concept_item_f197b1), in_tmp(test_frame_kept_b860), in_tmp(test_decide_options_f181c), in_tmp(test_decide_question_b223a), in_tmp(test_part_of_part_b199), in_tmp(test_whole_b793b), in_tmp(test_old_script_c37a), in_tmp(test_need_detail_f162), in_tmp(test_need_answers_c33)]))
 

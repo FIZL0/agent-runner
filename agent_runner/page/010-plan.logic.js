@@ -116,8 +116,10 @@ const needHead=n=>askWords(needAsk(n));
    DECIDE's background; nothing of it is cut */
 const askChip=(n,kinds)=>(i=>/^[A-Za-z]+\d/.test(i)?kindChip(i,kinds):'')(n.concept||n.id);  // F195b: a tool or a pitch has no kind; B1289b: a concept's card is labelled with the concept, not its build task
 const noKeyHint=s=>String(s||'').replace(/\s*\[[a-z0-9↑↓](?:\/[a-z0-9↑↓])+\]/g,'').trim();  // B979: a key hint ('[h/l]') never shows in a card
+/* F892 (K57 option A): a DECIDE whose title names its topic opens with that title, then its question */
+const needTopicFirst=(n,t)=>!!t&&n.label==='DECIDE'&&!!needD(n).question&&t!==needWho(n);
 function needTap(n,kinds){const d=needD(n), k=d.steps.length, t=noKeyHint(needTitle(n)), say=[d.question?d.lead.join(' '):'',explainFirst(d.text)].map(noKeyHint).filter(Boolean);
-  return `<button class="asktap" data-needopen="${E_(n.id)}" aria-haspopup="dialog"><span class="askkind">${askChip(n,kinds)}<span class="asklab">${E_(needLab(n))}</span></span><b class="q">${needHead(n)}</b>${t?`<span class="small">${E_(t)}</span>`:''}${say.map(x=>`<span class="askdo">${askWords(x)}</span>`).join('')}<span class="small">${['Press for details',k>1?`${k} steps`:'',askChip(n,kinds)?'':E_(n.id),E_(n.age||'')].filter(Boolean).join(' · ')}</span></button>`}
+  return `<button class="asktap" data-needopen="${E_(n.id)}" aria-haspopup="dialog"><span class="askkind">${askChip(n,kinds)}<span class="asklab">${E_(needLab(n))}</span></span>${needTopicFirst(n,t)?`<b class="q">${E_(t)}</b><span class="askq">${needHead(n)}</span>`:`<b class="q">${needHead(n)}</b>${t?`<span class="small">${E_(t)}</span>`:''}`}${say.map(x=>`<span class="askdo">${askWords(x)}</span>`).join('')}<span class="small">${['Press for details',k>1?`${k} steps`:'',askChip(n,kinds)?'':E_(n.id),E_(n.age||'')].filter(Boolean).join(' · ')}</span></button>`}
 /* F197b3: what a Needs you item's details popup tells the run when it opens on a concept that is New or Updated
    ({concept, version} for concept_opened), else null: only the popup clears them, never View */
 function conceptSeen(id,concepts){const c=(concepts||[]).find(x=>x.id===id||(x.concept||'')===id);
