@@ -33,7 +33,12 @@ def row(text: str = TEXT, **detail) -> dict:
 
 
 def body(text: str, on: bool = False) -> str:
-    return logic_js([['needBody', row(text), '', '', on]])[0]
+    return bodies((text, on))[0]
+
+
+def bodies(*texts: tuple) -> list:
+    """T310: many popups in one node run: a node started per check made this suite start ~30 under a loaded gate."""
+    return logic_js([['needBody', row(t), '', '', on] for t, on in texts])
 
 
 def test_card(tmp: Path) -> None:
@@ -55,7 +60,12 @@ def test_card(tmp: Path) -> None:
 
 
 def test_popup(tmp: Path) -> None:
-    h = body(TEXT)
+    tries = ('<script>x</script> [a](javascript:alert(1)) `<b>`', '[a](javascript:alert(1))', '[a](https://x/"onx="1) https://x/"onx="1',
+             '`**a** https://x.y`', '```js\na < b\n\n- c\n```', '| a | b |\n|---|:-:|\n| 1 | **2** |', '1. a\n\n2. b',
+             '![The look](shots/a.png)', '> One\n> two', '![Look](https://a.b/c.png)')
+    h, *got = bodies(*((t, False) for t in (TEXT,) + tries))
+    seen = dict(zip(tries, got))
+    body = seen.__getitem__  # the checks below read their popup by its text, as before
     check(h.startswith('<div class="explain"><h3>The concept</h3><p>The page is <b>ready</b>, see <code>a.py</code>. It has two parts:</p><ol><li value="1">'),
           'formatted, at the top', h)
     check('<a href="https://claude.ai/artifact/a_b_c" target="_blank" rel="noopener noreferrer">the page</a>' in h, 'a link opens', h)
@@ -79,19 +89,19 @@ def test_popup(tmp: Path) -> None:
 
 def test_fold(tmp: Path) -> None:
     long = 'First words here. ' + 'It goes on and on. ' * 60 + '\n\nThe **last** words.'
-    shut, opened = body(long), body(long, True)
+    listed_t, p = 'Intro words.\n\n' + '\n'.join(f'{i}. ' + 'word ' * 20 for i in range(1, 21)), 'It goes on. ' * 70
+    big = ('word ' * 200, '```\n' + 'code line\n' * 100 + '```', '| a |\n|---|\n' + '| row words |\n' * 80)
+    shut, opened, words, listed, headed, *pairs = bodies((long, False), (long, True), (long.replace('**', ''), True), (listed_t, True),
+                                                         ('## Head\n\n' + p, False), *((t, on) for t in big for on in (False, True)))
     check('First words' in shut and 'aria-expanded="false"' in shut and 'last' not in shut, 'a long one is folded', shut)
     check('aria-expanded="true"' in opened and 'data-k="fold:ask:text"' in opened and '<b>last</b>' in opened, 'and opens', opened)
-    words = logic_js([['needBody', row(long.replace('**', '')), '', '', True]])[0]
     eq(words.count('It goes on and on.'), 60, 'nothing is lost or said twice')
-    listed = body('Intro words.\n\n' + '\n'.join(f'{i}. ' + 'word ' * 20 for i in range(1, 21)), True)
     eq([f'<li value="{i}">' in listed for i in range(1, 21)], [True] * 20, 'a list cut by the fold keeps its numbers')
 
-    p = 'It goes on. ' * 70
-    shut = body('## Head\n\n' + p)
+    shut = headed
     check('<h3>Head</h3><p>It goes' in shut and 'aria-expanded="false"' in shut, 'a heading has words under it', shut)
-    for t in ('word ' * 200, '```\n' + 'code line\n' * 100 + '```', '| a |\n|---|\n' + '| row words |\n' * 80):
-        shut, opened = body(t), body(t, True)
+    for i, t in enumerate(big):
+        shut, opened = pairs[2 * i], pairs[2 * i + 1]
         check('aria-expanded="false"' in shut and len(shut) < len(opened) * .8, f'folded: {t[:12]!r}', shut)
         w = next(x for x in ('code line', 'row words', 'word') if x in t)
         eq(opened.count(w), t.count(w), f'all of it is there: {t[:12]!r}')
@@ -106,7 +116,7 @@ def test_full_task(tmp: Path) -> None:
     needs = [row('A start. ' + 'More words. ' * 80, shots=[shot]), {**row(''), 'id': 'F436'}]
     drive = NEED_DRIVER.split('const S = env.S, out')[0] + r"""
 (async () => {
-  const wait = () => new Promise(r => setTimeout(r, 10)), out = {};
+  const wait = async () => { for (let n = 0; n < 8; n++) await new Promise(r => setImmediate(r)) }, out = {};  // T310: settled, not a wall-clock wait
   press('[data-needopen]', {needopen: 'F435'}, false); await wait(); out.shut = el.h;
   press('[data-askfold]', {askfold: 'text'}); out.open = el.h;
   press('[data-needopen]', {needopen: 'F436'}, false); await wait(); out.plain = el.h;
