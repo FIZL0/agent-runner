@@ -4,5 +4,10 @@
 .needcorner .icon{width:var(--tap);height:var(--tap);color:var(--muted)}
 .needcorner .icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
 .needcorner .icon:hover,.needcorner .icon:focus-visible{color:var(--fg)}
-.card.need.hascorner>.asktap{padding-right:calc(2 * var(--tap))}
-.asktop .needcorner{position:static}
+/* F870b1: on the card only the kind line keeps clear of the icons; the question below gets the whole width */
+.card.need.hascorner>.asktap>.askkind{padding-right:calc(2 * var(--tap));min-height:calc(var(--tap) - var(--s1))}
+.asktop .needcorner{position:static;flex:none}
+/* F870b1: the popup's top is a stack: the kind and age line with the icons and Close, then the question at full width */
+.asktop.askstack{display:grid;gap:var(--s1)}
+.asktop.askstack>.askbar{display:flex;gap:var(--s2);align-items:center;min-width:0}
+.asktop.askstack>.askbar>.small{min-width:0}

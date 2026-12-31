@@ -48,7 +48,9 @@ Part of [the style rules](../STYLE.md).
   recommended option, or its best pick) are `--tap` icons at the card's top right, `--muted`, never buttons in its rows;
   each has a tooltip and an aria-label that say what it does, and no text row of its own. In the open card and the
   sheet they stand before Close. A DECIDE whose options carry +/- lines draws them as the lettered option rows, each
-  row's grey line "+ … · − …".
+  row's grey line "+ … · − …". They (and the popup's Close) stand on the kind and age line at the top, never beside the
+  question (F870b1): the question gets the card's whole inside width; in the popup the order is the kind line, what is
+  asked, the job sentence, what happened, then the answers in the foot that stays on screen.
 - **Links** (Tools page, `linksHTML()`, `page/131-tools-links.js`, F710): after Devices, a Links `.sec` and one card of
   `.setline` rows: the address's use in bold (From anywhere (Tailscale, https), On the local network, On this machine,
   Runner Home), the address under it, and a plain Copy (Runner Home adds Open); no section when no address is known.
