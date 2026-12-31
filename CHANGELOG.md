@@ -4,6 +4,9 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: release 0.159.2 (V145)
+## 0.159.2 (2026-12-31)
+
 - Fixed: tests/test_needs_explained.py starts about 10 node processes instead of 30 and waits on no timer, so a loaded gate no longer flakes it (T310)
 - Fixed: test suites remove temp folders that killed runs left behind, which filled /tmp's inodes and failed tests such as test_pr.py at random (T311)
 - Changed: merge health note for sunbird (R196)
