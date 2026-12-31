@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: release 0.155.0 (V138)
 ## 0.155.0 (2026-12-30)
 
 - Fixed: page tests no longer crash in prune_notes with no config loaded (already guarded by B1318; verified) (B1325)
