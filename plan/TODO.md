@@ -93,6 +93,7 @@ What it shows: one recognizer, no retry, no cancel, no lost touch; it started at
 - [ ] **T304** (follow-up, low) test_check_exit leaves one agent-runner-test-* folder in TMPDIR (found by tools/tmp_leaks.py, T300); make it clean up | files: tests/test_check_exit.py | test: check_exit
 - [ ] **F916** (follow-up, low) Chats: Search deeper's session runs on the cheapest chat model itself (a per-session model for control --new), not only a haiku subagent asked for in its prompt | files: agent_runner/control.py, agent_runner/chat_search_deep.py, tests/test_chat_search_deep.py | after: F874
 - [ ] **T326** (follow-up, low) Run the check B1362a (A paused run starts no gate, premerge or repair, and ends the running ones on pause; they run again on resume) skipped: live paused iFizBox run on omarchy-desktop. Check: live paused iFizBox run on omarchy-desktop | files: agent_runner/gate_pool.py, tests/test_rest_gates.py | after: B1362a
+- [ ] **T327** (follow-up, low) Run the check B1363 (Run page chat box has no autocorrect or suggestions on iOS Safari, though its textarea sets autocorrect=on) left by hand on iPhone 15 Pro: type a misspelt word in a run page chat on an iPhone and see suggestions/autocorrect. Check: type a misspelt word in a run page chat on an iPhone and see suggestions/autocorrect, on iPhone 15 Pro | after: B1363
 
 ### Parked
 - [ ] **F912** (follow-up, later) Share one Cargo target dir across gate worktrees so dependencies build once (gates hold 400G+ of duplicates) | files: agent_runner/gates_target.py
