@@ -215,4 +215,6 @@ def main(cmd: str) -> int:
 
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1]))
+    code = main(sys.argv[1])
+    sys.stdout.flush()
+    os._exit(code)  # B1344: finalizing restores SIG_DFL, and a repeated SIGTERM then would kill it as -15
