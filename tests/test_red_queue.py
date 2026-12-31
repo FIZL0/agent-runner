@@ -206,4 +206,24 @@ def t_branch_moved_during_check():
     check('daily_doubles_picks' not in todo, 'no fix filed against the new tip', todo)
 
 
-sys.exit(report([t_carry_filed, t_red_main_holds_not_parks, t_gate_names_no_retest, t_branch_moved_during_check]))
+TESTS = [t_carry_filed, t_red_main_holds_not_parks, t_gate_names_no_retest, t_branch_moved_during_check]
+
+
+def each_alone() -> int:
+    """T287: each scenario in a fresh interpreter. In one process the merge queue's driver thread of one scenario
+    (`merge-queue:main`, idle for up to 30 ticks before it ends) and the module globals (state.C and ROOT,
+    red_queue.WAITING, merge.LANDED, the queues in merge_run._RUNS) lived on into the next scenario's project, so
+    under load one scenario's leftovers could act on the next one's checkout."""
+    bad = []
+    for t in TESTS:
+        print(f'--- {t.__name__}', flush=True)
+        if subprocess.run([sys.executable, __file__, t.__name__]).returncode:
+            bad.append(t.__name__)
+    check(not bad, 'every scenario passed in its own interpreter', bad)
+    return report([])
+
+
+if __name__ == '__main__':
+    if len(sys.argv) > 1:
+        sys.exit(report([t for t in TESTS if t.__name__ in sys.argv[1:]]))
+    sys.exit(each_alone())
