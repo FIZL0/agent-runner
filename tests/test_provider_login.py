@@ -221,14 +221,14 @@ try:
     with mock.patch.dict(os.environ, {'ACME_KEY': 'env-SECRET'}):
         body = get(f'{RB}/logins?t={token}')[1].decode()
         rows = {p['name']: p for p in json.loads(body)['providers']}
-        eq(list(rows), [*CF.PROVIDERS, 'acme', 'lab', '--x y'], 'the built-in ones, then [models.providers]')
+        eq(list(rows), [*CF.PROVIDERS, *CF.CLI_PROVIDERS, 'acme', 'lab', '--x y'], 'the built-in ones, then [models.providers]')
         for n, p in rows.items():
             eq((p['ok'], p['where']), G.login_of(n, S.C.providers), f"{n}: login_of's answer")
         eq([p['terminal'] for p in rows.values()],
-           ['login', 'login-copilot', 'login-codex', 'login-gemini', '', 'login-acme', '', ''], 'what opens each')
+           ['login', 'login-copilot', 'login-codex', 'login-gemini', '', 'login-antigravity', 'login-acme', '', ''], 'what opens each')
         check('SECRET' not in body, 'never a secret', body)
     check('acme' in {p['name'] for p in json.loads(get(f'{PB}/logins?t=HT')[1])['providers']}, "a project's own, with no run up")
-    eq([p['name'] for p in json.loads(get(f'{HB}/logins?t=HT')[1])['providers']], list(CF.PROVIDERS), "Home's: the built-in ones")
+    eq([p['name'] for p in json.loads(get(f'{HB}/logins?t=HT')[1])['providers']], [*CF.PROVIDERS, *CF.CLI_PROVIDERS], "Home's: the built-in ones")
 
     print('one terminal a provider; one cut off is told as failed')
     logins = PL.Logins(dict)
@@ -264,6 +264,26 @@ try:
         eq((G.main(['codex', '--reopen']), done), (0, ['codex']), 'reopened')
         (tmp / 'pi' / 'auth.json').unlink()
         eq((G.reopen_here('codex', None), G.reopen_here('codex', mock.Mock(todo=str(tmp / 'none')))), ([], []), 'no plan: nothing')
+
+    print('F917: Antigravity logs in with agy login --no-browser, and agy login --status tells how it ended')
+    from agent_runner import agents_here as AH
+    from agent_runner import antigravity as AG
+    with mock.patch.object(AG, 'exe', return_value='/x/agy'):
+        eq(PL.argv('login-antigravity', {}), ['-t', 'disableReconnect=true', '/x/agy', 'login', '--no-browser'], 'its own CLI')
+    eq(PL.parse('login-antigravity~a.ghe.com', {})[2], 'antigravity takes no GitHub Enterprise domain: only copilot does', 'no domain')
+    told = []
+    for ok, state in ((False, 'failed'), (True, 'done')):
+        g = PL.Logins(dict, done=lambda p: told.append(p) or ([], []))
+        a, _ = g.get('login-antigravity')
+        a.began()
+        with mock.patch.object(AG, 'logged_in', return_value=ok):
+            a.over()
+            eq(a.status()['state'], state, f'signed in {ok}: {state}')
+            mine = next(r for r in g.rows() if r['name'] == 'antigravity')
+            eq((mine['ok'], mine['terminal']), (ok, 'login-antigravity'), 'its row')
+            ah = next(r for r in AH.providers({}) if r['name'] == 'antigravity')
+            eq((ah['state'], ah['cmd']), ('in', '') if ok else ('out', 'agy login'), 'agents here')
+    check(until(lambda: told == ['antigravity']), 'a sign-in is told, to reopen what waits on it', told)
 
     print('whole logins')
     whole_logins()
