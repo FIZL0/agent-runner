@@ -2357,6 +2357,7 @@ test_since = ""           # a merge's gate on what changed since {base}, e.g. "m
 affected_tests = ""       # what `done` runs in place of `test`, given the changed files: {files} in it is replaced by them (shell-quoted), else they are appended; also in $AGENT_RUNNER_CHANGED, one per line; not run with no changed files; done_test wins when both are set; a merge still runs the full `test`; "" = off
 done_test = ""            # what `done` runs before its commit in place of `test`, on a docs-only diff too, e.g. "make build && make audit"; a merge still runs `test`; "" = `test`
 full_every_hours = 24     # with test_since: the whole `test` once none has passed for this long; 0 = never
+merge_test = true         # false = a merge runs no gate at all; rapid mode's default (as Paseo does)
 gates_max = 0             # merge queue gates at once, each in a kept worktree gate1..N; 0 = half the cores
 test_runs = 0             # merge queue test runs at once; 0 = a quarter of the cores, fewer under load
 full_gate_every = 10      # a merge runs the whole test gate once in this many (a release always does); the others run only the suites test_map picks; 0 = always whole
