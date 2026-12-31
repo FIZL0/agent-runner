@@ -210,5 +210,28 @@ def t_move_top_gates_alone_first():
         R._RUNS.pop((str(d), 'main'), None)
 
 
-sys.exit(report([t_move_top_gates_alone_first, t_red_main_fix_jumps_the_stack, t_run_gate_cmd_narrows_cargo_only, t_stale_repair_does_not_hold_restart,
+
+def t_gate_stops_at_first_failing_suite():
+    """F889: a gate of 5 suites where suite 2 fails runs no suite after it and names suite 2."""
+    import re
+    import subprocess
+    from agent_runner import state, flake_marker as FM
+    import types
+    keep = state.C
+    state.C = types.SimpleNamespace(run={'test': 'false'})
+    try:
+        d = Path(tempfile.mkdtemp())
+        (d / 'tests').mkdir()
+        names = [f'test_s{i}.py' for i in range(1, 6)]
+        for i, n in enumerate(names, 1):
+            (d / 'tests' / n).write_text(f"open('ran{i}', 'w').close()\nraise SystemExit({1 if i == 2 else 0})\n")
+        cmd = R.run_gate_cmd('X', d, names, False)
+        r = subprocess.run(['sh', '-c', cmd], cwd=d, capture_output=True, text=True)
+        check(r.returncode != 0, 'the gate fails')
+        eq(sorted(p.name for p in d.glob('ran*')), ['ran1', 'ran2'], 'no suite after the failing one runs')
+        eq(re.findall(FM.GATE_FAILURES, r.stdout, re.M), ['tests/test_s2.py'], 'suite 2 is reported')
+    finally:
+        state.C = keep
+
+sys.exit(report([t_gate_stops_at_first_failing_suite, t_move_top_gates_alone_first, t_red_main_fix_jumps_the_stack, t_run_gate_cmd_narrows_cargo_only, t_stale_repair_does_not_hold_restart,
                     t_repair_not_started_does_not_hold_restart]))

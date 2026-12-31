@@ -100,6 +100,7 @@ def main(argv):
     for s in run:
         print(f'== {s}', flush=True)
         if subprocess.run([sys.executable, s], cwd=root).returncode:
+            print(f'FAILED or timed out: {s}', flush=True)  # F889: stop here, and name the suite for the repair
             return 1
     return 0
 
