@@ -1,0 +1,5 @@
+/* F875: the Follow-ups list: a row per held follow-up, its buttons under it */
+.card.fu{display:flex;flex-direction:column;gap:var(--s3)}
+.furow{border-top:1px solid var(--line);padding-top:var(--s3)}
+.furow .btns{margin-top:var(--s2)}
+.card.fu .btn{min-height:var(--tap)}
