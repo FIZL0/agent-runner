@@ -331,10 +331,11 @@ class GatePool:
                 res = Result(entry, 'paused', res.output)
             elif g.cancelled:
                 res = Result(entry, 'cancelled', res.output)
+        self._record(g, entry, started, depth, res)  # B1365: written before result() can return
+        with self.lock:
             self.results[entry] = res
             g.entry, g.proc = None, None
             self.done.notify_all()
-        self._record(g, entry, started, depth, res)
 
     def _record_path(self) -> Path:
         """F926: the gate record: <repo>/.runner/gates.jsonl for a run's pool, else <root>/gates.jsonl."""

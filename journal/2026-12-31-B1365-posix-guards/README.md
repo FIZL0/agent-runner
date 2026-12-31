@@ -5,3 +5,5 @@ Obvious: the scan names the exact lines; each got an `os.name` guard (gate_pool 
 After: test_windows_posix_scan ok; test_gate_pool, test_waste_disk, test_waste_stuck pass.
 
 **Not verified**: behaviour on real Windows (no Windows machine here).
+
+Also, after merging main: test_gate_record failed every run here (KeyError on a gate missing from gates.jsonl): the pool published a result before writing its record line, so result() could return first. Now the record is written before the result is published; test_gate_record passes 3/3.
