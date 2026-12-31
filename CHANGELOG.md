@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the merge queue no longer requeues an entry in a loop when its gate fails at once; after 3 tries with no new commit it is parked with the gate output (B1361)
 - Added: control chats on a provider with an ACP agent (Copilot) run over ACP when [run] acp is on: streaming, queued messages, Stop, images, pages, resume (F890c)
 - Changed: release 0.162.1 (V150)
 ## 0.162.1 (2026-12-31)
