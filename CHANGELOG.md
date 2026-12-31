@@ -7,6 +7,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: release 0.162.1 (V150)
 ## 0.162.1 (2026-12-31)
 
+- Added: nightly_full, a once-a-night full test for rapid mode that bisects the merge that broke main and files a critical B task (F907)
 - Changed: release 0.162.0 (V149)
 
 ## 0.162.0 (2026-12-31)
