@@ -57,7 +57,9 @@ document.addEventListener('click',async e=>{
   if(x=q('[data-devclean]')){devClean(x.dataset.devclean);return}
   if(x=q('[data-devtick]')){devTick(x.dataset.devtick,x.checked);return}
   if(q('[data-pload]')){loadProjects();loadDevices();return}
-  if(q('[data-addproject]')){H.said='';openSheet('addproject');const i=$('sheet').querySelector('input');if(i)kbFocus(i);return}
+  if(q('[data-addproject]')){H.said='';openSheet('addproject');const i=$('sheet').querySelector('textarea');if(i)kbFocus(i);return}
+  if(q('[data-plannew]')){const t=(S.f.pdesc||'').trim();if(!t){const i=$('pdesc');if(i)i.focus();return}  // F869
+    delete S.f.pdesc;closeSheet();S.ctx=null;newChat('quick_ask',{key:'newproject',words:t},'New project',t);return}
   if(x=q('[data-projmore]')){openSheet('project',x.dataset.projmore);return}
   if(x=q('[data-pact]')){const k=x.dataset.pkey, p=projectOf(k), a=x.dataset.pact, arg=x.dataset.parg||'', m=p&&projectMore(p).find(b=>b.a===a);if(!p)return;
     if(m&&m.sure&&!x.hasAttribute('data-sure')){S.sure=`proj:${m.label}:${k}`;render(true);return}
