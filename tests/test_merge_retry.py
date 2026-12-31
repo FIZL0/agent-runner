@@ -152,4 +152,29 @@ cut = '== tests/test_a.py\nok\n== tests/test_slow.py\nok   x\n\n(gate timed out)
 check(re.findall(FM.GATE_FAILURES, cut, re.M) == ['tests/test_slow.py'],
       'B1227: a gate cut off at its cap reruns the file it was in')
 
+import threading  # noqa: E402
+import time  # noqa: E402
+from agent_runner import merge_retry as MRB  # noqa: E402
+def bis_case(bad, n=8, slots=1, unbuildable=()):
+    calls, peak, live, lk = [], [0], [0], threading.Lock()
+    def f(g):
+        with lk:
+            calls.append(list(g)); live[0] += 1; peak[0] = max(peak[0], live[0])
+        time.sleep(0.02)
+        with lk:
+            live[0] -= 1
+        if len(g) > 1 and set(g) & set(unbuildable):
+            return None
+        return bool(set(g) & set(bad))
+    got = MRB.bisect([f'T{i}' for i in range(n)], f, slots=lambda: slots)
+    return got, calls, peak[0]
+got, calls, _ = bis_case({'T2', 'T6'})
+check(got == ['T2', 'T6'], f'F902: both culprits of a red batch are found in one search: {got}')
+check(len(calls) <= 12, f'F902: at most 2 k log2 n gates for 2 culprits: {len(calls)}')
+got, calls, peak = bis_case({'T5'}, slots=2)
+check(got == ['T5'] and peak == 2, f'F902: with free gate slots the two halves run at once: {got} peak {peak}')
+check(MRB.bisect(['A', 'B'], lambda g: len(g) == 2) == [], 'F902: halves both green is a clash: nobody blamed')
+got, _, _ = bis_case({'T1'}, n=4, unbuildable={'T0'})
+check(got == ['T1'], f'F902: a half that cannot be built is tried task by task: {got}')
+
 sys.exit(1 if fails else 0)
