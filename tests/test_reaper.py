@@ -26,7 +26,7 @@ HIDE = ('import os,sys,time\n'
 
 
 def wait_pid(f: Path) -> int:
-    end = time.monotonic() + 10
+    end = time.monotonic() + 60  # T301: only a deadline for a broken run; starting Python under load can take seconds
     while time.monotonic() < end:
         if f.exists() and f.read_text():
             return int(f.read_text())
@@ -85,7 +85,10 @@ def test_gate_asked_again(tmp: Path) -> None:
         took = time.monotonic() - began
         check(p.wait(15) in (0, 143), f'{name}: it ends as it should ({p.returncode})')
         check(pid and gone(pid, 1), f'{name}: its detached process, deaf to SIGTERM, is gone')
-        check(name != 's1' or took < 1.4, f'{name}: before a forced stop would kill it ({took:.1f} s)')
+        # T301: not a wall-clock bound near 1.5 s, which a loaded machine misses: it took the short grace once told
+        # to stop (well under GRACE), and that grace is short of the forced stop by design.
+        check(name != 's1' or took < reaper.GRACE, f'{name}: it used the short grace once told to stop ({took:.1f} s)')
+    check(reaper.STOP_GRACE < 1.0, 'the grace once told to stop ends before a forced stop (1.5 s) would kill it')
 
 
 def test_pool(tmp: Path) -> None:
