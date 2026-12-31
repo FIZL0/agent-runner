@@ -68,6 +68,11 @@ check('queue: not yet at 20 min', s.tick(T0 + 1200, q(pend)) == [])
 f = s.tick(T0 + 1900, q(pend))
 check('queue: told after 30 min still', [x['kind'] for x in f] == ['queue'] and 'holds 2' in f[0]['what'])
 check('queue: a landing restarts the clock', s.tick(T0 + 2000, q(pend[1:])) == [])
+s = ws.Stuck()
+s.tick(T0, q(pend))
+check('queue: one added at the back does not restart it',
+      len(s.tick(T0 + 1900, q(pend + [{'id': 'F3', 'state': 'pending'}]))) == 1)
+check('queue: a memory shortage holds it', ws.held({'state': 'waits for memory'}))
 for name, st in (('a running gate', q([{'id': 'F1', 'state': 'testing'}])), ('a pause', q(pend, paused=True)),
                  ('a usage limit', q(pend, resets={'5h': 1})), ('a cap on gates', q([{'id': 'F1', 'state': 'testing', 'wait': True}])),
                  ('an after: wait', q([{'id': 'F1', 'state': 'pending', 'waits': ['F0']}]))):
@@ -154,6 +159,7 @@ if sys.platform.startswith('linux') and hasattr(os, 'getuid'):
         check('real: a spinning run is reported', len(f) == 1 and f[0].get('stack') == str(stacks))
         check('real: its stack names where it spins', 'spin_here' in text, )
     finally:
+        ws.SPIN_FOR = 600.0
         p.kill()
         p.wait(timeout=10)
         shutil.rmtree(tmp, ignore_errors=True)

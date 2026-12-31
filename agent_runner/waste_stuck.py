@@ -196,6 +196,8 @@ def held(st: dict) -> bool:
     """Is the merge queue held on purpose: a pause, a stop, a usage limit, or an entry that waits?"""
     if st.get('paused') or st.get('stopping') or st.get('resets') or st.get('suspend_failed'):
         return True
+    if any(w in str(st.get('state') or '').lower() for w in ('memory', 'disk', 'limit', 'waits')):
+        return True  # a shortage or a limit the run says it waits on
     for e in (st.get('merge_queue') or {}).get('entries') or []:
         if e.get('paused') or e.get('wait') or e.get('waits') or e.get('state') in ('repair', 'passed'):
             return True
@@ -261,8 +263,9 @@ class Stuck:
                 continue
             sig = tuple(str(e.get('id')) for e in entries)
             w = self.queues.get(root)
-            if not w or w['sig'] != sig:
-                w = self.queues[root] = {'sig': sig, 'since': now}
+            if not w or not set(w['ids']) <= set(sig):  # one left the queue (landed or out): the clock restarts
+                w = self.queues[root] = {'ids': sig, 'since': now}
+            w['ids'] = sig  # one added at the back does not restart it
             if now - w['since'] >= QUEUE_FOR:
                 out.append({'id': f'queue:{root}:{sig[0]}', 'kind': 'queue', 'root': root,
                             'what': f'{_name(root)}: the merge queue holds {len(sig)} but no gate has run and nothing '
