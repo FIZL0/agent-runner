@@ -369,29 +369,9 @@ def attached_name(path: str) -> str:
     return m.group(1) if m and 'uploads' in p.parts else p.name
 
 
-def control_model(n: int = 0, ask: str = '', resume: bool = False) -> str:
-    """F101: `[models] control` (opus by default), else `[run] model`. F916: a session can have a model of its
-    own, kept in <notes>/control<n>.model so a resume keeps it: a Search deeper session (first message starts
-    with chat_search_deep.DEEP_HEAD) runs on chat_search_deep.DEEP_MODEL, the cheapest."""
-    if n:
-        f = C.notes(f'control{n}.model')
-        if not resume:
-            from agent_runner import chat_search_deep as CSD
-            if (ask or '').startswith(CSD.DEEP_HEAD):
-                f.write_text(CSD.DEEP_MODEL, encoding='utf-8')
-                return CSD.DEEP_MODEL
-            try:
-                f.unlink()
-            except OSError:
-                pass
-        else:
-            try:
-                own = f.read_text(encoding='utf-8').strip()
-            except OSError:
-                own = ''
-            if own:
-                return own
-    return (C.raw.get('models') or {}).get('control') or C.run['model']
+def control_model(n: int = 0, ask: str = '', resume: bool = False) -> str:  # F101 [models] control; F916 own
+    from agent_runner.chat_search_deep import own_model
+    return own_model(n, ask, resume) or (C.raw.get('models') or {}).get('control') or C.run['model']
 
 
 def control_argv(n: int, sid: str, resume: bool, ask: str = '', images: list[str] | tuple = (),

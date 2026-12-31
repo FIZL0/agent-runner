@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: Chats' Search deeper runs its session on the cheapest model (haiku), kept on resume (F916)
 - Changed: merge health note for iFizBox F672 wait (R226)
 - Changed: checked Copilot's usage reading for the run page (F890b follow-up) (T324)
 - Changed: release 0.165.0 (V153)

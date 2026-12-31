@@ -170,4 +170,26 @@ def deep_answer(words: str) -> dict:
     return out
 
 
+def own_model(n: int, ask: str = '', resume: bool = False) -> str:
+    """F916: control session `n`'s own model, '' for the usual one. A Search deeper session (its first message
+    starts with DEEP_HEAD) runs on DEEP_MODEL; kept in <notes>/control<n>.model so a resume keeps it, and removed
+    when another new session takes that number."""
+    if not n or S.C is None:
+        return ''
+    f = S.C.notes(f'control{n}.model')
+    if resume:
+        try:
+            return f.read_text(encoding='utf-8').strip()
+        except OSError:
+            return ''
+    if (ask or '').startswith(DEEP_HEAD):
+        f.write_text(DEEP_MODEL, encoding='utf-8')
+        return DEEP_MODEL
+    try:
+        f.unlink()
+    except OSError:
+        pass
+    return ''
+
+
 U.ACTIONS['chat_search_deep'] = deep_start
