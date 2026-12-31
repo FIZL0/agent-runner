@@ -84,7 +84,7 @@ def clean_scratch(roots: list[Path], now: float, proc: Path = Path('/proc'), siz
 def temp_roots() -> list[Path]:
     import tempfile
     seen, out = set(), []
-    for r in (os.environ.get('CLAUDE_CODE_TMPDIR'), tempfile.gettempdir(), '/tmp'):
+    for r in (os.environ.get('CLAUDE_CODE_TMPDIR'), tempfile.gettempdir(), None if os.name == 'nt' else '/tmp'):
         if r and Path(r).is_dir() and (k := str(Path(r).resolve())) not in seen:
             seen.add(k)
             out.append(Path(r))
