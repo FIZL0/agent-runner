@@ -91,6 +91,11 @@ def adopt(branch: str) -> dict[int, tuple]:
         out[n] = ((pid, sid, logfile.stat().st_size if logfile.exists() else 0),
                   known.get(tid, (tid, '', set(), set())))
         log(f'slot {n}: adopted the running {tid}')
+        if (em := end_mark(n, C)) and em.exists():
+            # B1322: its `run finish` (or ask) came before the restart; the waiter that ends the session went
+            # with the old run, so end it now: the next tick reaps it and reads the mark as a normal finish
+            log(f'slot {n}: {tid} had already finished; ending its session so it merges')
+            plat.terminate(pid)
     return out
 
 
