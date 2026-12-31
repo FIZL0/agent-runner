@@ -138,3 +138,35 @@ def held_until(limits: list[Limit], pool: str = '') -> datetime | None:
             continue
         out = t if out is None or t > out else out
     return out
+
+
+def pool_of(model: str) -> str:
+    """B1354: the `agy usage` pool a model draws on: 'gemini' for Gemini models, else 'claude' (Claude and GPT)."""
+    return 'gemini' if model_id(model or 'opus').lower().startswith('gemini') else 'claude'
+
+
+def cap(limits: list[Limit] | None = None, model: str = '') -> tuple[float, str] | None:
+    """B1354: (reset time as a timestamp, words) when the pool `model` draws on (any pool when blank) has a window
+    used up (0% left) whose reset is still ahead; None when it is not capped."""
+    limits = usage() if limits is None else limits
+    t = held_until(limits, pool_of(model) if model else '')
+    if t is None:
+        return None
+    if t.tzinfo is None:
+        t = t.astimezone()
+    ts = t.timestamp()
+    if ts <= datetime.now().timestamp():
+        return None
+    pools = sorted({lim.pool for lim in limits if lim.left <= 0 and (not model or pool_of(model) in lim.pool.lower())})
+    return ts, f'Antigravity {", ".join(pools) or "usage"} used up till {t.isoformat(timespec="minutes")}'
+
+
+def note_cap(model: str = '', limits: list[Limit] | None = None) -> float | None:
+    """B1354: park antigravity in capped.json till its reset when `agy usage` says its pool is used up, so the
+    fallback picks another model meanwhile; the reset time, or None when not capped."""
+    got = cap(limits, model)
+    if not got:
+        return None
+    from agent_runner import fallback
+    fallback.mark_capped(PROVIDER, got[0])
+    return got[0]
