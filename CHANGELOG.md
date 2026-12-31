@@ -8,6 +8,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## 0.158.0 (2026-12-31)
 
 - Changed: a merge gate stops at its first failing suite and names it, so a failed stack frees its gate at once (F889)
+- Fixed: the run removes a leftover empty take worktree instead of treating it as a claim (B1328b)
 - Changed: release 0.157.0 (V141)
 ## 0.157.0 (2026-12-31)
 

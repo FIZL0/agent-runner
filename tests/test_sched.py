@@ -738,6 +738,38 @@ def test_followups(tmp: Path):
         RS.C.run['followups'] = 'auto'
 
 
+def test_leftover_take(tmp: Path):
+    print('B1328b: a leftover take worktree (detached, clean, no commits, no task branch) is released; real takes kept')
+    repo = tmp / 'left'
+    repo.mkdir()
+    git(repo, 'init', '-q', '-b', 'main')
+    (repo / 'plan').mkdir()
+    (repo / 'plan/TODO.md').write_text('# TODO\n\n### Next\n\n- [ ] **T1** one | files: a.py\n'
+                                       '- [ ] **T2** two | files: b.py\n- [ ] **T3** three | files: c.py\n'
+                                       '- [ ] **T4** four | files: d.py\n- [ ] **T5** five | files: e.py\n',
+                                       encoding='utf-8')
+    (repo / 'plan/DONE.md').write_text('# DONE\n', encoding='utf-8')
+    (repo / 'runner.toml').write_text('[run]\ntest = "true"\nmin_free_gb = 0\nremote = false\n', encoding='utf-8')
+    (repo / '.gitignore').write_text('.runner/\n', encoding='utf-8')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '-qm', 'start')
+    RS.init(repo)
+    S.SLOTS_DIR.mkdir(parents=True, exist_ok=True)
+    for t in ('T1', 'T2', 'T3', 'T4'):
+        git(repo, 'worktree', 'add', '-q', '--detach', str(S.SLOTS_DIR / f'take-{t}'))
+    (S.SLOTS_DIR / 'take-T2/new.py').write_text('x\n', encoding='utf-8')  # edits: a person at work
+    git(S.SLOTS_DIR / 'take-T3', 'commit', '-q', '--allow-empty', '-m', 'mine')  # a commit of its own
+    git(repo, 'worktree', 'add', '-q', '-b', 'task/T5', str(S.SLOTS_DIR / 'take-T5'))  # on task/T5
+    halt = P.channel(RS.C, 'halt')
+    halt.mkdir(parents=True, exist_ok=True)
+    (halt / 'T4.json').write_text('{"how": "take"}', encoding='utf-8')  # take_back still waits for the run
+    for t in ('T1', 'T2', 'T3', 'T4', 'T5'):
+        os.utime(S.SLOTS_DIR / f'take-{t}', (1, 1))  # older than a take under way
+    eq(set(S.taken()), {'T2', 'T3', 'T4', 'T5'}, 'the leftover T1 is no claim; the others are kept')
+    eq((S.SLOTS_DIR / 'take-T1').exists(), False, 'its worktree is removed')
+    eq(S.choose(S.held({}, 'main'), set(), 'main')[0], 'T1', 'and T1 can start')
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         os.environ['CLAUDE_CONFIG_DIR'] = tmp
@@ -748,7 +780,8 @@ def main() -> int:
                        lambda: test_alone_turn(Path(tmp)),
                        lambda: test_split_parent_first(Path(tmp)),
                        lambda: test_split_hold(Path(tmp)), lambda: test_split_side_by_side(Path(tmp)),
-                       lambda: test_agent_held(Path(tmp)), lambda: test_followups(Path(tmp)), test_unchecked_globs])
+                       lambda: test_agent_held(Path(tmp)), lambda: test_followups(Path(tmp)), test_unchecked_globs,
+                       lambda: test_leftover_take(Path(tmp))])
 
 
 if __name__ == '__main__':
