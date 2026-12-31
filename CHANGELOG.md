@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Plan page shows the low follow-ups held by followups = "ask" in one folded Follow-ups list, with Start all, Start and Drop (F875)
 - Changed: release 0.157.0 (V141)
 ## 0.157.0 (2026-12-31)
 
