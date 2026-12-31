@@ -266,3 +266,5 @@ Update (R195): iFizBox (omarchy-desktop) 6 repairs, 10 evictions in a day. The i
 Update (F901): iFizBox (omarchy-desktop) 6 repairs, 10 evictions in a day. Read iFizBox run.log over ssh (12-28 19:36 to 12-30 23:32): each gate failure was one repair, most one commit fixing project-side test drift (B795 import cycle, B818 Chromium socket path too long under the gate's TMPDIR, B822 test looked for old code, F625/F631 test/wrapper drift); B804, B809, D46, B830 repairs committed nothing and the gate rerun passed (flake-like); B807b and D46 failed twice, each landing after the second repair. No repair-less conflict loop, no runner defect. Nothing filed.
 
 Update (R196): sunbird (omarchy-desktop) slow merges, median 0 min, worst 42 h 36 min. Same as R183/R189/R194: median 0 means the gate is not slow; the 42 h tail is a hold or a down run (B1260 pattern, filed). No new output read. No runner defect; nothing new filed.
+
+Update (R200): agent-runner (omarchy-corsairai) 1 h 8 min median: queue of 30-32 merges waiting behind one serial gate (run.log "merges caught up (32 waiting)"), same as R175/R176/R178. Queue depth times gate time, no new fault. Nothing filed.
