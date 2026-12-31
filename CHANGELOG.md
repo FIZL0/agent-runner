@@ -4,8 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
-- Changed: release 0.161.0 (V148)
-## 0.161.0 (2026-12-31)
+- Changed: release 0.162.0 (V149)
+## 0.162.0 (2026-12-31)
 
 - Added: Antigravity sessions read token counts from the stream usage and pass --effort (F919)
 - Fixed: the Home Screen and manifest icon is the app's ring-and-dot mark, as the tab icon, not three bars (B1353)
@@ -16,6 +16,10 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: merge_retry.bisect finds every culprit of a red batch by testing both halves, in parallel when gate slots are free (F902)
 - Fixed: a merge gate whose failing suite passes alone runs once more so later suites are checked, and a gate killed for low memory runs once more before the task is blamed (F904)
 - Fixed: rapid mode's merges through the merge queue ran the tests anyway; an end-to-end test checks a rapid merge lands untested (T319)
+- Changed: release 0.161.0 (V148)
+
+## 0.161.0 (2026-12-31)
+
 - Fixed: a talked chat's process now follows [run] control_idle (not a fixed 24 h), a chat seen in a closed tab stays warm 30 min, a turn stuck 6 h stops its process; the chat stays listed and resumes, with its resume time in the log (B1287)
 - Added: R31 research Parity table for Antigravity vs Claude (R197)
 - Fixed: login:antigravity until check is accepted and waits while agy usage says a pool is used up; antigravity can be parked as capped till its reset (B1354)
