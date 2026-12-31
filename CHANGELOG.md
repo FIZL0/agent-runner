@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: an idle run no longer scans every process on the machine each tick, and the memory guard reads each process's environment once (B1355)
 - Fixed: the Windows POSIX scan test passes again (gate_pool, waste watcher guards) (B1365)
 - Added: a gate record (.runner/gates.jsonl) with each merge gate's times, depth, result and suites; the waste watcher reads true gate minutes from it (F926)
 - Fixed: the waste watcher now removes a leaked headless Chromium's profile folder when Chromium rewrote its command line (B1360)
