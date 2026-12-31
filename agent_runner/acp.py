@@ -45,13 +45,17 @@ def provider_of(model: str) -> str:
     return (model or '').partition(':')[0] if ':' in (model or '') else ''
 
 
-def on_acp(model: str, run: dict) -> bool:
-    """A session on `model` runs through ACP: `[run] acp` is on and its provider has an ACP agent here."""
+def on_acp(model: str, run: dict, providers: dict | None = None) -> bool:
+    """A session on `model` runs through ACP: `[run] acp` is on and its provider has an ACP agent here
+    (F890f: ollama and [models.providers] on opencode acp)."""
     if run.get('acp_claude'):  # F890h: claude roles on claude-agent-acp (agent_runner/acp_claude.py)
         from agent_runner import acp_claude
         if acp_claude.is_claude(model):
             return True
-    return bool(run.get('acp')) and provider_of(model) in PROVIDERS
+    if not run.get('acp'):
+        return False
+    from agent_runner import acp_opencode
+    return provider_of(model) in PROVIDERS or acp_opencode.serves(provider_of(model), providers)
 
 
 def api_key_method(m: dict) -> bool:
@@ -361,7 +365,7 @@ def tells(stream) -> queue.Queue:
 
 def parse(argv: list[str]) -> dict:
     a = {'idle': 300, 'once': False, 'resume': False, 'fence': None, 'agent': None, 'model': '', 'notes': '.',
-         'sid': '', 'prompt_file': '', 'system_file': '', 'quiet': None}
+         'sid': '', 'prompt_file': '', 'system_file': '', 'quiet': None, 'providers': {}}
     it = iter(argv)
     for k in it:
         v = lambda: next(it)
@@ -385,6 +389,8 @@ def parse(argv: list[str]) -> dict:
             a['quiet'] = float(v())
         elif k == '--once':
             a['once'] = True
+        elif k == '--providers':  # F890f: [models.providers], for opencode acp
+            a['providers'] = json.loads(v())
     return a
 
 
@@ -430,7 +436,17 @@ def main(argv: list[str] | None = None, stdin=None) -> int:
             t.note(why)
             return 1
         env = acp_claude.env(a['model'])
-    c = Client(a['agent'] or agent_argv(a['model']), cwd, a['fence'], t, env=env)
+    agent = a['agent']
+    from agent_runner import acp_opencode
+    if provider_of(a['model']) not in PROVIDERS and acp_opencode.serves(provider_of(a['model']), a['providers']):
+        provider, _, name = a['model'].partition(':')  # F890f: local and own-provider models on opencode acp
+        if why := acp_opencode.refusal(provider, a['providers']):
+            print(why, file=sys.stderr)
+            t.note(why)
+            return 1
+        env = acp_opencode.env(provider, name, a['providers'])
+        agent = agent or acp_opencode.argv()
+    c = Client(agent or agent_argv(a['model']), cwd, a['fence'], t, env=env)
     if a['quiet']:
         c.quiet = a['quiet']
     q = tells(stdin or sys.stdin)
@@ -478,6 +494,8 @@ def backend():
                 raise FileNotFoundError(f'acp session {sid} is missing')
             flags = ['--resume' if resume else '--session-id', sid, '--model', model,
                      '--notes', str(slots.C.notes()), '--fence-cmd', json.dumps(slots.fence_argv())]
+            if getattr(slots.C, 'providers', None):  # F890f
+                flags += ['--providers', json.dumps(slots.C.providers)]
             flags += ['--once'] if once else ['--idle', str(idle)]
             if (brief := slots.C.notes(f'{sid}.brief')).exists():
                 flags += ['--system-file', str(brief)]
