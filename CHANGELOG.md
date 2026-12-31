@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: tests/test_web_chats_sent.py failed since Find a chat (F873) added names its drivers lacked (B1350)
 - Changed: release 0.159.1 (V144)
 ## 0.159.1 (2026-12-31)
 
