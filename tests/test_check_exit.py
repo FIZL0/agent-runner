@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 from _check import ROOT, check, eq, report
@@ -17,8 +18,9 @@ LEAK = ('f = Path(os.environ["LEAK_FILE"])\n'
         'f.write_text(json.dumps({"projects": {(_check.TMP_ROOT / "s1").as_posix(): {}}}))\n')
 
 
-def suite(body: str) -> tuple[subprocess.CompletedProcess, list[str]]:
-    """Run HEAD + body as a suite of its own; its result, and what it left in its temp folder."""
+def suite(body: str, settle: float = 0) -> tuple[subprocess.CompletedProcess, list[str]]:
+    """Run HEAD + body as a suite of its own; its result, and what it left in its temp folder.
+    settle: seconds to wait for processes the suite left running before this folder is removed (T304)."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
         tmp, conf = Path(t) / 'tmp', Path(t) / 'conf'
         tmp.mkdir()
@@ -27,6 +29,7 @@ def suite(body: str) -> tuple[subprocess.CompletedProcess, list[str]]:
                'LEAK_FILE': str(conf / '.claude.json'), 'PYTHONPATH': str(ROOT / 'tests')}
         r = subprocess.run([sys.executable, '-c', HEAD + body], env=env, cwd=t, capture_output=True, text=True,
                            timeout=60)
+        time.sleep(settle)
         return r, sorted(p.name for p in tmp.iterdir())
 
 
@@ -62,7 +65,7 @@ def test_still_running():
               '    try:\\n        os.makedirs(sys.argv[1], exist_ok=True)\\n'
               '        open(sys.argv[1] + "/w", "w").close()\\n    except OSError:\\n        pass\\n')
     r, _ = suite(f"subprocess.Popen([sys.executable, '-c', '{writer}', str(d / 'sub')], stdin=subprocess.DEVNULL,"
-                 ' stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\nsys.exit(report([]))')
+                 ' stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\nsys.exit(report([]))', settle=2.5)
     eq((r.returncode, 'Traceback' in r.stderr), (0, False), 'a process still writing there: exit code 0')
     r, _ = suite('import shutil\nshutil.rmtree = lambda *a, **k: None\nsys.exit(report([]))')
     eq((r.returncode, r.stderr), (0, ''), 'a folder that cannot be removed: exit code 0, no error said')
