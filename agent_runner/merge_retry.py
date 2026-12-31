@@ -38,6 +38,23 @@ def wait_memory(ok: Callable[[], bool] | None = None, limit: float = MEMORY_WAIT
         time.sleep(step)
 
 
+KILLED_TRIES = 3  # B1358: gate runs of one batch while each is killed, before the last one's why counts
+
+
+def gate_unkilled(run: Callable[[], str | None], out: Path, say: Callable[[str], None], tid: str,
+                  tries: int = KILLED_TRIES) -> str | None:
+    """B1358: run the gate (`run`) once memory is free; a run whose output (`out`) shows it was killed for
+    memory runs again on the same batch, so no member is blamed or sent out for a kill."""
+    for i in range(tries):
+        wait_memory()
+        why = run()
+        if not why or i == tries - 1 or not killed(out.read_text(encoding='utf-8', errors='replace')
+                                                   if out.exists() else ''):
+            return why
+        say(f'{tid}: the gate was killed (low memory); the same batch runs again once memory is free')
+    return why
+
+
 def retryable(why: str | None) -> bool:
     """A repair's why that another session may fix: it did not commit a usable fix on top."""
     return bool(why) and why.startswith(RETRY)

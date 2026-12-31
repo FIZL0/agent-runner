@@ -18,7 +18,7 @@ import time, uuid
 from pathlib import Path
 from contextlib import ExitStack
 
-from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, branch_queue as bq, lessons_ask, merge_fixable, merge_run, pause_hold, pitch, plan as P, plan_concepts, plan_guard as PG, plan_merge, plat, plansync, pr, quiet, reaper, red_main, research_queue, sched, stack
+from agent_runner import audit_fix, autorelease, done_docs as DD, freeze, gated_moves as GM, branch_queue as bq, lessons_ask, merge_fixable, merge_retry, merge_run, pause_hold, pitch, plan as P, plan_concepts, plan_guard as PG, plan_merge, plat, plansync, pr, quiet, reaper, red_main, research_queue, sched, stack
 from agent_runner.brief import findings_globs, research_task
 from agent_runner.done import DOCS_SKIP, PARTIAL, TESTED, docs_only, gate, gate_passed_on
 from agent_runner.gitops import _net, sync_submodules
@@ -1385,7 +1385,7 @@ def batch_test(t: BatchTurn):
         threading.Thread(target=build_ahead, args=(branch, t.merged, ahead_done, {tid, *riders}),
                          daemon=True, name='merge:ahead').start()
     try:
-        why = tested(tid, d, base, [tid, *riders])
+        why = merge_retry.gate_unkilled(lambda: tested(tid, d, base, [tid, *riders]), C.notes('merge-gate.log'), log, tid)
     finally:
         ahead_done.set()
     if not why or red_main.held(why):  # B1003: main's own failure: no blame, no repair; the task is held
