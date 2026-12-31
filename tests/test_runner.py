@@ -6483,6 +6483,7 @@ def test_close_idle_controls(repo: Path):
 def test_close_control_tiers(repo: Path):
     print('F56: a one-ask session that queued a task closes after 30 min, one the person talked in stays 24 h')
     m_state.init(repo)
+    m_state.C.run['control_idle'] = '48h'  # B1287: the talked tier is control_idle at most, so it must be over 24 h here
     M, H = 60, 3600
 
     def queued(ago: float, last: str = 'Queued it as F7; it runs after B2.') -> list:
@@ -6527,7 +6528,7 @@ def test_close_control_tiers(repo: Path):
             eq(v(talked(ago, 'Done.\nDECIDE: Should I also drop T9?'), c=c), ('keep', 'it waits on the person: a DECIDE question'),
                f'F706: talked, DECIDE question: kept at {ago // H} h, never filed')
             eq(v(talked(ago, 'Done. Should I also drop T9?'), c=c)[0], 'keep', f'F706: talked, open question: kept at {ago // H} h')
-    eq(v(talked(9 * H), c={**cf, 'talked': 0.0})[0], 'close', 'no talked tier: control_idle')
+    eq(v(talked(9 * H), c={**cf, 'talked': 0.0, 'idle': 8.0 * H})[0], 'close', 'no talked tier: control_idle')
 
     # close_controls end to end: the one-ask mark; c1 is closed as any other (F176)
     notes = m_state.C.notes()
@@ -6554,6 +6555,7 @@ def test_close_control_tiers(repo: Path):
         for n in range(1, 6):
             (notes / f'control{n}.pid').unlink(missing_ok=True)
             m_control.control_mark_ask(n, '')
+        m_state.C.run.pop('control_idle', None)
 
 
 def test_plan_last(repo: Path):
