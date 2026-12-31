@@ -4,15 +4,23 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.159.0 (2026-12-31)
+
+- Fixed: the run removes a leftover empty take worktree instead of treating it as a claim (B1328b)
+- Changed: a Needs you question card shows what it is about (its title) before the question (F892)
+- Fixed: confirmed the Up next page tests pass after B1325 (T292)
+- Fixed: tests/test_red_queue.py no longer flakes under load: the fix lands once both entries are held (T283)
+- Changed: checked plan ask --host against a real second machine (no code change) (T282)
+- Fixed: T281 checked that a full gate leaves no page-only process behind (T281)
+- Added: Chats has a Find a chat field that searches every chat of the project, closed ones too (title and what was said) (F873)
+- Fixed: a gate killed by the kernel for low memory (bash's 'Killed' line) runs again instead of getting a repair session (T273)
 - Changed: release 0.158.0 (V142)
 ## 0.158.0 (2026-12-31)
 
 - Changed: a merge gate stops at its first failing suite and names it, so a failed stack frees its gate at once (F889)
-- Fixed: the run removes a leftover empty take worktree instead of treating it as a claim (B1328b)
 - Changed: release 0.157.0 (V141)
 ## 0.157.0 (2026-12-31)
 
-- Changed: a Needs you question card shows what it is about (its title) before the question (F892)
 - Added: the launcher says in one dim line when the other-devices link's host name does not resolve on this machine (F865c)
 - Changed: release 0.156.1 (V140)
 ## 0.156.1 (2026-12-31)
@@ -31,7 +39,6 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: Needs you cards and their popup put Later, Runner decides and Close on the kind line, so the question gets the whole width (F870b1)
 - Added: the slot advice's button (and Not now) on the Devices card, a device's page and the Overview (F885)
 - Changed: merge health reads each ssh host's memory records, so a remote machine short of memory is advised fewer slots, not more gates (F884)
-- Fixed: confirmed the Up next page tests pass after B1325 (T292)
 - Changed: T291 recorded that F886's settings-fix instructions reach agents only after the runner restarts (T291)
 - Changed: release 0.155.0 (V138)
 ## 0.155.0 (2026-12-30)
@@ -67,14 +74,11 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: status names a task taken by hand (id, since when) instead of counting it as running now (B1328c)
 - Fixed: on a phone, a swipe right from the left edge opens the side panel on every view, and Settings no longer scrolls sideways (B1329)
 - Added: plan move ID top on a task waiting in the merge queue gates it alone and lands it next (F888)
-- Fixed: tests/test_red_queue.py no longer flakes under load: the fix lands once both entries are held (T283)
-- Changed: checked plan ask --host against a real second machine (no code change) (T282)
 - Fixed: control chats that end on an unstored question now get a decision card; plan ask --host (F880 close) (F880)
 - Changed: release 0.154.4 (V135)
 ## 0.154.4 (2026-12-30)
 
 - Fixed: the follow-up for saved work beyond a landing names tasks that later landed on the same files and is filed low (B1311)
-- Fixed: T281 checked that a full gate leaves no page-only process behind (T281)
 - Fixed: tests/test_red_queue.py no longer fails under load (fixer thread retries git, no wall-clock deadline) (T278)
 - Fixed: tests/test_goal_web.py crashed in prune_notes when no runner was loaded (B1324)
 - Fixed: the cleanup of old chat notes no longer crashes page snapshots (and merge tests) when no project is loaded (B1318)
@@ -99,8 +103,6 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: Needs you cards open the same popup as on Home at every width, in place of opening in the list (F870a)
 - Changed: T271 the queued-band phone check is left for the phone (T271)
 - Changed: checked live that the Needs-you review adds answer options to choices (B1297c) (T272)
-- Added: Chats has a Find a chat field that searches every chat of the project, closed ones too (title and what was said) (F873)
-- Fixed: a gate killed by the kernel for low memory (bash's 'Killed' line) runs again instead of getting a repair session (T273)
 - Changed: confirmed the Dec 14 kept Lab sidebar change is already in the app (F877 follow-up) (T268)
 - Fixed: a device's web page stops again when a slot or gate adopts its processes (B1314), which failed the gate on main (B1316)
 - Fixed: verified live that merge health keeps a host's logs when one project lacks run.log (T270)
