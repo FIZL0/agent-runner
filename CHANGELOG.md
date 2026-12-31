@@ -4,6 +4,9 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: release 0.161.0 (V148)
+## 0.161.0 (2026-12-31)
+
 - Fixed: a talked chat's process now follows [run] control_idle (not a fixed 24 h), a chat seen in a closed tab stays warm 30 min, a turn stuck 6 h stops its process; the chat stays listed and resumes, with its resume time in the log (B1287)
 - Added: R31 research Parity table for Antigravity vs Claude (R197)
 - Fixed: login:antigravity until check is accepted and waits while agy usage says a pool is used up; antigravity can be parked as capped till its reset (B1354)
@@ -16,6 +19,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: an open run page no longer keeps a core busy: the snapshot is built ~4x cheaper and every 10 s while nothing changes (B1352)
 - Fixed: the run page no longer draws an older run state after a run control, and the header's pill says what the Run card says (B1299b)
 - Changed: release 0.160.0 (V146)
+
 ## 0.160.0 (2026-12-31)
 
 - Fixed: the run page no longer gets a snapshot built from before a press; snapshots carry a rising number (B1299a)
