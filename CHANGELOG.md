@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a test replays a red merge batch on real task branches (F903's split) (T325)
 - Changed: checked Copilot's usage reading for the run page (F890b follow-up) (T324)
 - Changed: release 0.165.0 (V153)
 ## 0.165.0 (2026-12-31)
