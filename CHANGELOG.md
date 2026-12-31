@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: run done in a checkout other than the one holding the task's branch (a take) refused, instead of ticking and committing only the changelog there (B1339)
 - Added: research on running every provider through ACP on its plan login (docs/research/R-acp-adapter.md) (R214)
 - Changed: split the page's 070-plan.js into controls, Needs you and task cards files (C121)
 - Fixed: tests/test_loop_upgrade.py no longer fails under load: its merge queue waits until both tasks are queued (T289)
