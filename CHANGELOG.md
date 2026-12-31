@@ -21,6 +21,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: T281 checked that a full gate leaves no page-only process behind (T281)
 - Added: Chats has a Find a chat field that searches every chat of the project, closed ones too (title and what was said) (F873)
 - Fixed: a gate killed by the kernel for low memory (bash's 'Killed' line) runs again instead of getting a repair session (T273)
+- Fixed: tests/test_web_chats_new.py failed since Find a chat; its sidebar driver now stubs those helpers (B1349)
 - Changed: release 0.158.0 (V142)
 ## 0.158.0 (2026-12-31)
 
