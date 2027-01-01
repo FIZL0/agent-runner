@@ -7,6 +7,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: release 0.168.1 (V157)
 ## 0.168.1 (2027-01-01)
 
+- Changed: Needs you cards show a chat bubble for Chat and one Drop icon in place of the ⋯ menu (F930)
 - Changed: release 0.168.0 (V156)
 - Fixed: test_decide_frame_f569 picks its rows by id (B1369)
 ## 0.168.0 (2027-01-01)

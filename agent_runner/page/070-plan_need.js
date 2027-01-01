@@ -42,14 +42,13 @@ function conceptPickHTML(n,i,more=''){
   if(!all){shown=shown.slice(0,OPT_SHOWN);for(const w of must)if(!shown.includes(w)){const at=shown.map((x,p)=>p).reverse().find(p=>!must.includes(shown[p]));shown[at]=w}shown.sort((a,b)=>a-b)}
   const row=j=>optRowHTML('data-optsel',id,j,rs[j],sel);  // F633: the row a chat's question card draws too
   const left=rs.length-shown.length, s=rs[sel]||{};
-  const rest=(n.acts||[]).filter(k=>!isAnswer(k)&&!needCorner(k)), ic={need_chat:['ask','Chat']};  // F840b: Later is in the card's corner
+  const rest=(n.acts||[]).filter(k=>!isAnswer(k)&&!needCorner(k)), ic={need_chat:['chat','Chat'],need_drop:['trash','Drop']};  // F930: a speech bubble for Chat, a bin that drops at once  // F840b: Later is in the card's corner
   const icons=rest.filter(k=>ic[k]&&controlOf(k)).map(k=>`<button class="icon${ctlBusy(k,n.id)?' busy':''}" data-ctl="${esc(k)}" data-tid="${id}" aria-label="${esc(ic[k][1])}" title="${esc(ic[k][1])}">${I[ic[k][0]]||''}</button>`).join('');
-  const page=needPage(n), menuOn=!!(S.optMenu||{})[n.id], other=rest.filter(k=>!ic[k]);
-  const menu=other.length||page?`<button class="icon" data-optmenu="${id}" aria-expanded="${menuOn}" aria-label="More" title="More">${I.dots}</button>`:'';
-  const fold=menuOn?`<div class="btns tight" data-k="optmenu:${id}">${actBtns(other,n.id,n.labels)}${page?`<a class="btn" href="${esc(page)}" target="_blank" rel="noopener">Open ${I.ext}</a>`:''}</div>`:'';
+  const page=needPage(n), other=rest.filter(k=>!ic[k]);  // F930: no ⋯ menu; any other act and Open stay as quiet buttons
+  const fold=other.length||page?`<div class="btns tight" data-k="optmore:${id}">${actBtns(other,n.id,n.labels)}${page?`<a class="btn" href="${esc(page)}" target="_blank" rel="noopener">Open ${I.ext}</a>`:''}</div>`:'';
   return `<div class="optrows" role="group" aria-label="Its options">${shown.map(row).join('')}${left>0?`<button class="optrow optmore" data-optmore="${id}">Show ${left} more</button>`:''}</div>
     <div class="btns optgo"><button class="btn pri${ctlBusy(s.key,n.id)?' busy':''}" data-ctl="${esc(s.key||'')}" data-tid="${id}">Go with ${s.lt||optLabelAt('',sel)}</button>${more}</div>
-    <div class="btns optquiet">${n.label==='CONCEPT'?'':`<button class="btn quiet" data-replyopen="${id}" aria-expanded="${!!(S.replyOpen||{})[n.id]}">Something else</button>`}<span class="grow"></span>${icons}${menu}</div>${fold}${actSure(n.acts,n.id)}`;
+    <div class="btns optquiet">${n.label==='CONCEPT'?'':`<button class="btn quiet" data-replyopen="${id}" aria-expanded="${!!(S.replyOpen||{})[n.id]}">Something else</button>`}<span class="grow"></span>${icons}</div>${fold}${actSure(n.acts,n.id)}`;
 }
 /* F411: an item's page: its link, or the run page's own copy of a pick sheet with no claude.ai page */
 const needPage=n=>n.url||(n.page?tq(n.page):'');

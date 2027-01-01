@@ -309,7 +309,7 @@ def test_need_popup_f162(tmp: Path) -> None:
     h = o['html']
     parts = ['Check this', '20m', '<h2>Run <code>x</code> &lt;i&gt;</h2><div class="small">Keyboard &lt;b&gt;</div>', 'On an iPhone',  # F870b1: the kind line is first '<ol><li>Tap &lt;script&gt;</li><li>Close it</li></ol>',
              '<ul><li>No grey &quot;band&quot;</li></ul>', 'src="shot/uploads/a%20b.png?t=T"', 'Why it waits',
-             'Full task', '>Yes<', '>No<', 'class="btn pri" data-ctl="need_yes" data-tid="B160">Go with A<', 'data-replyopen="B160"', 'data-optmenu="B160"']  # F870b2: rows, one Go, then the quiet row
+             'Full task', '>Yes<', '>No<', 'class="btn pri" data-ctl="need_yes" data-tid="B160">Go with A<', 'data-replyopen="B160"']  # F870b2: rows, one Go, then the quiet row
     at = [h.find(x) for x in parts]
     check(-1 not in at and at == sorted(at), 'the popup, in order', list(zip(parts, at)))
     check('Its page' not in h and h.count('>Open ') <= 1, 'F708: one Open for its page, no Its page link', h)
@@ -1355,7 +1355,7 @@ PICK_DRIVER = r'''
 const text = require('fs').readFileSync(process.argv[2], 'utf8');
 const cut = (a, b) => text.slice(text.indexOf(a), text.indexOf(b, text.indexOf(a)));
 const S = {snap: {controls: []}, ob: [], optSel: {}, optMore: {}, optMenu: {}};
-const I = {ext: '', dots: '…', clock: 'L', ask: 'C'}, esc = s => String(s), tq = p => p;
+const I = {ext: '', dots: '…', clock: 'L', ask: '?', chat: 'C', trash: 'T'}, esc = s => String(s), tq = p => p;
 const keys = [...Array(30)].map((_, j) => ({key: 'need_answer' + (j + 1), label: 'A' + j, answer: true}));
 S.snap.controls = [...keys, {key: 'need_later', label: 'Later'}, {key: 'need_chat', label: 'Chat'}, {key: 'need_drop', label: 'Drop'}];
 eval((cut('const controlOf=', '\n') + cut('const ctlBusy=', '\n') + cut('const actBtns=', '\n') + cut('const isAnswer=', '\n')
@@ -1368,7 +1368,6 @@ for (const m of [3, 4, 5, 9, 30]) {
   out[m] = conceptPickHTML(n, 0);
   S.optMore.F1 = true; out[m + 'all'] = conceptPickHTML(n, 0); S.optMore = {};
   S.optSel.F1 = 1; out[m + 'sel'] = conceptPickHTML(n, 0); S.optSel = {};
-  S.optMenu.F1 = true; out[m + 'menu'] = conceptPickHTML(n, 0); S.optMenu = {};
 }
 console.log(JSON.stringify(out));
 '''
@@ -1402,10 +1401,11 @@ def test_concept_option_rows_f605(tmp: Path) -> None:
         h = o[str(m)]
         check(f'data-o="{m - 1}"' in h and 'optrow on rec' in h and '★' in h, f'{m}: the recommended row shows, selected, starred', h)
         check(f'Go with {"ABCDEFGHI"[m - 1]}<' in h, f'{m}: the main button follows it', h)
-        check('aria-label="Later"' not in h and 'aria-label="Chat"' in h and 'data-optmenu="F1"' in h and '>Drop<' not in h,
-              f'{m}: Chat and More as icons, Drop under More; F840b: Later is in the card corner, not here', h)
+        check('aria-label="Later"' not in h and 'aria-label="Chat" title="Chat">C<' in h and 'data-ctl="need_drop" data-tid="F1" aria-label="Drop" title="Drop">T<' in h
+              and 'data-optmenu' not in h and '>Drop<' not in h and '…' not in h and '>?<' not in h,
+              f'{m}: F930: Chat a speech bubble, Drop a bin icon that drops at once, no ⋯ menu; F840b: Later is in the card corner', h)
         check('>Go with B<' in o[f'{m}sel'], f'{m}: a tap selects B', o[f'{m}sel'])
-        check('>Drop<' in o[f'{m}menu'] and 'Open' in o[f'{m}menu'], f'{m}: More holds Drop and Open', o[f'{m}menu'])
+        check('Open' in h, f'{m}: its page still opens', h)
     eq(rows(o['9all']), 9, 'Show more draws them all')
     check('<b class="olt">AA</b>' in o['30all'] and '<b class="olt">AD</b>' in o['30all'], 'letters go on past Z', o['30all'])
     check('Go with AD<' in o['30'], 'the 30th is AD', o['30'])
