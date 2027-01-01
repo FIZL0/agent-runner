@@ -6,6 +6,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Fixed: merge health note for F890h repeated repairs (R235)
 - Changed: merge health note on empty repair sessions (R234)
+- Fixed: a merge held by uncommitted edits in the main checkout waits for them instead of starting repair sessions that commit nothing (B1371)
 - Fixed: the waste watcher removes old gate trees holding only test merges of pushed work (F929)
 - Changed: merge health note for R229 (R229)
 - Changed: researched dropping gate test-merge trees (R227)

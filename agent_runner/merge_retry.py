@@ -55,6 +55,21 @@ def gate_unkilled(run: Callable[[], str | None], out: Path, say: Callable[[str],
     return why
 
 
+def held_by_edits(why: str | None) -> bool:
+    """B1371: the merge's why is join.EDITED (the main checkout's uncommitted edits hold it)."""
+    from .join import EDITED
+    return (why or '').lstrip().startswith(EDITED)
+
+
+def wait_edits(limit: float | None = None, step: float | None = None) -> None:
+    """B1371: wait (at most LAND_WAIT s) until the main checkout has no uncommitted edits, as land() does."""
+    from .join import EDITS_POLL, LAND_WAIT
+    from .state import edited
+    end = time.monotonic() + (LAND_WAIT if limit is None else limit)
+    while edited() and time.monotonic() < end:
+        time.sleep(EDITS_POLL if step is None else step)
+
+
 def retryable(why: str | None) -> bool:
     """A repair's why that another session may fix: it did not commit a usable fix on top."""
     return bool(why) and why.startswith(RETRY)
@@ -80,7 +95,7 @@ def on_top(start: str, d: Path, git: Callable) -> bool:
 def repair(tid: str, branch: str, d: Path, gate_log: Path, *, repair_merge: Callable, git: Callable,
            log: Callable = lambda s: None, tries: int = REPAIR_TRIES,
            final: Callable = lambda why: False, hold: Callable = lambda: None, rerun: bool = False,
-           memory: Callable = wait_memory) -> str | None:
+           memory: Callable = wait_memory, edits: Callable | None = None) -> str | None:
     """`repair_merge(tid, branch, d)` until it commits a fix on top (None) or says why no session can (that
     why); a retryable why resets `d` to the merge and tries again, with the last why added to `gate_log`.
     A gate whose process was killed (signal 9, the memory guard) gets no session: once memory is back it is
@@ -93,6 +108,11 @@ def repair(tid: str, branch: str, d: Path, gate_log: Path, *, repair_merge: Call
         log(f'{tid}: the gate had a process killed (signal 9 or low memory), no fault of the code; '
             'the gate runs again once memory is back, with no repair session')
         memory()
+        return RERUN_WHY
+    if held_by_edits(out):  # B1371: no session can commit the person's edits: wait for them as land_edited does
+        log(f'{tid}: the merge is held by uncommitted edits in the main checkout, no fault of the code; '
+            'no repair session: the merge runs again once they are committed')
+        (edits or wait_edits)()
         return RERUN_WHY
     start = git('rev-parse', 'HEAD', cwd=d).stdout.strip()
     why = prev = None
