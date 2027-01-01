@@ -124,6 +124,32 @@ def test_session(tmp: Path) -> None:
         check((tmp / f'{stem}.exit').exists(), f'{stem}: how it ended is written')
 
 
+def test_fix_session(tmp: Path) -> None:
+    print('B1351: a fix or repair session\'s detached process ends with it, also when it times out')
+    from agent_runner import merge
+    from types import SimpleNamespace
+    old = merge.fix_cmd, merge.C, merge.env_vars, merge.slot_env
+    merge.C, merge.env_vars, merge.slot_env = SimpleNamespace(run={'idle_timeout': 600}), lambda _e: {}, lambda _s: {}
+    C = merge.C
+    try:
+        for name, tail, timeout in (('f1', 'exit 0', 600), ('f2', 'sleep 300', 3)):
+            f = tmp / name
+            merge.fix_cmd = lambda _p, s=f'{hidden(tmp, name)}; while [ ! -s {f} ]; do sleep .05; done; {tail}': ['sh', '-c', s]
+            C.run['fix_timeout'] = timeout
+            with open(tmp / f'{name}.log', 'w') as fh:
+                try:
+                    code = merge.fix_session('fix', tmp, fh)
+                except subprocess.TimeoutExpired:
+                    code = None
+            check(code == (0 if name == 'f1' else None), f'{name}: it ended as its command did ({code})')
+            pid = wait_pid(f)
+            check(gone(pid, 2), f'{name}: its detached process is gone')
+            if plat.alive(pid):
+                os.kill(pid, signal.SIGKILL)
+    finally:
+        merge.fix_cmd, merge.C, merge.env_vars, merge.slot_env = old
+
+
 def test_keep_mark(tmp: Path) -> None:
     print('spawn_detached marks what outlives its starter; a session does not pass the mark on')
     out = tmp / 'env'
@@ -172,7 +198,7 @@ if __name__ == '__main__':
         print('Linux only')
         sys.exit(0)
     with tempfile.TemporaryDirectory(prefix='agent-runner-test-reaper-') as d:
-        for t in (test_gate, test_gate_term, test_gate_asked_again, test_pool, test_session, test_keep_mark):
+        for t in (test_gate, test_gate_term, test_gate_asked_again, test_pool, test_session, test_fix_session, test_keep_mark):
             t(Path(d))
     test_runner_argv()
     test_stale_headless()

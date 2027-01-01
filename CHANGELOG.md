@@ -4,7 +4,11 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: release 0.167.0 (V155)
+## 0.167.0 (2027-01-01)
+
 - Changed: merge health note covers F891 repairs (R236)
+- Changed: checked B1371's wait for edits in the main checkout against a real git repo (T334)
 - Fixed: merge health note for F890h repeated repairs (R235)
 - Changed: merge health note on empty repair sessions (R234)
 - Fixed: a merge held by uncommitted edits in the main checkout waits for them instead of starting repair sessions that commit nothing (B1371)
@@ -33,6 +37,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Added: the waste watcher also removes ended sessions' big logs, idle temp folders and merged task worktrees; agent-runner waste lists big logs as Clean choices (F928)
 - Fixed: an idle run no longer scans every process on the machine each tick, and the memory guard reads each process's environment once (B1355)
 - Added: ollama and own-provider models run over ACP through opencode acp (F890f)
+- Fixed: fix and repair sessions no longer leave detached processes running after they end or time out (B1351)
 - Fixed: the Windows POSIX scan test passes again (gate_pool, waste watcher guards) (B1365)
 - Fixed: a batch whose merge gate is killed for low memory runs again as it is, instead of blaming and evicting its tasks (B1358)
 - Added: a gate record (.runner/gates.jsonl) with each merge gate's times, depth, result and suites; the waste watcher reads true gate minutes from it (F926)
