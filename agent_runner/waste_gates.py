@@ -83,9 +83,26 @@ def kept_work(d: Path) -> str:
     r = _git(d, 'for-each-ref', '--count=1', '--contains', 'HEAD', '--format=%(refname)', 'refs/heads', 'refs/remotes')
     if r is None or r.returncode:
         return 'refs not readable'
-    if not r.stdout.strip():
+    if not r.stdout.strip() and not _remakeable_merge(d):
         return 'HEAD on no branch or remote (unpushed)'
     return ''
+
+
+def _on_ref(d: Path, rev: str) -> bool:
+    r = _git(d, 'for-each-ref', '--count=1', '--contains', rev, '--format=%(refname)', 'refs/heads', 'refs/remotes')
+    return bool(r and not r.returncode and r.stdout.strip())
+
+
+def _remakeable_merge(d: Path, rev: str = 'HEAD', depth: int = 20) -> bool:
+    """F929: `rev` is a gate's test-merge (a merge commit) whose every parent is on a branch or remote, or is
+    itself such a merge (queued merges stack): the merge can be made again, so dropping it loses no work."""
+    if depth <= 0:
+        return False
+    r = _git(d, 'rev-list', '--parents', '-n', '1', rev)
+    if r is None or r.returncode:
+        return False
+    parents = r.stdout.split()[1:]
+    return len(parents) >= 2 and all(_on_ref(d, p) or _remakeable_merge(d, p, depth - 1) for p in parents)
 
 
 def old_gates(roots: list[Path], now: float, used: list[str], written=None,
