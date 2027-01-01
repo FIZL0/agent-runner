@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: a red merge batch now finds every task that broke it, testing both halves (F923)
 - Fixed: a Lab that does not start shows a readable page with its last output lines and a link back to Tools (B1296b)
 - Fixed: a draft of a task's own files left in the main checkout is saved to a patch and cleared before its merge instead of stopping the run (B1370)
 - Changed: release 0.171.0 (V160)
