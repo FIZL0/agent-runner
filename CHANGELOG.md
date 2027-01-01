@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a leftover draft of the task being merged in the main checkout is saved to a patch and cleared instead of stopping every merge (B1370)
 - Fixed: a test run killed by low memory reruns the same batch instead of evicting its tasks (B1358)
 - Changed: release 0.167.0 (V155)
 ## 0.167.0 (2027-01-01)
