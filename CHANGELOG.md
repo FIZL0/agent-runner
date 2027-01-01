@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the waste watcher removes old gate trees holding only test merges of pushed work (F929)
 - Changed: merge health note for R229 (R229)
 - Changed: researched dropping gate test-merge trees (R227)
 - Changed: release 0.166.0 (V154)
