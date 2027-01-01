@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note on empty repair sessions (R234)
 - Fixed: the waste watcher removes old gate trees holding only test merges of pushed work (F929)
 - Changed: merge health note for R229 (R229)
 - Changed: researched dropping gate test-merge trees (R227)
