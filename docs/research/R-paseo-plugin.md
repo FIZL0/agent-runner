@@ -51,10 +51,16 @@ listed). Not seen: the screen itself in Paseo's web app (see the journal).
 
 ## Not verified
 
-- The screen in Paseo's app: in its web build (served from `/opt/Paseo/resources/app-dist`, connected
-  directly to the trial daemon) the plugin prompt "Allow plugin in this app?" came up and was allowed, but
-  no "Needs you" row appeared in a headless browser. The client bundle step for a directory plugin, or a
-  reload after Allow, is the likely gap; not settled in this task.
+- Settled by F933: the "Needs you" row does show in Paseo's web app, at desk width (sidebar, under the
+  top bar) and at phone width (390 px: open the menu, under "Plugins"), and its screen lists the real
+  Needs you cards. F922's headless run never really pressed Allow: on a fresh app the "Welcome to Paseo"
+  setup sheet lies over the "Allow plugin in this app?" prompt, and the plugin's app code loads only after
+  Allow. Skip (or finish) the setup, then press Allow. The daemon did send the client bundle all along.
+- Second cause seen then: an installed agent-runner older than the plugin has no `agent_runner.paseo_bridge`,
+  so the screen showed Python's "No module named" error. It now says to update agent-runner or to start the
+  daemon with `AGENT_RUNNER_REPO` set to a checkout.
+- Paseo's native phone app (not the web build at phone width): not tried; needs the person's phone paired
+  to a daemon with the plugin and plugins on.
 - Notifications reaching the phone: the trial daemon had no relay; nothing new arrived during the trial.
 - Answering from Paseo end to end: the bridge's answer was tested against a fake run page only, so no real
   Needs you item was answered by this trial.
