@@ -5,6 +5,13 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Added: chat UI test matrix over every provider (claude, codex, copilot, gemini, antigravity, ollama) at 390 and 1280 (T277)
+- Changed: merge health note for C117 repairs (R248)
+- Changed: R255 research note on C117's staged draft (writer not found) (R255)
+- Changed: watcher R257 notified F922 landed (R257)
+- Changed: a red merge batch now finds every task that broke it, testing both halves (F923)
+- Changed: lab concept cards link /lab/open; unused lab proxy code removed (C122)
+- Fixed: a Lab that does not start shows a readable page with its last output lines and a link back to Tools (B1296b)
+- Fixed: a draft of a task's own files left in the main checkout is saved to a patch and cleared before its merge instead of stopping the run (B1370)
 - Changed: release 0.171.0 (V160)
 ## 0.171.0 (2027-01-01)
 
@@ -50,6 +57,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: test_decide_frame_f569 no longer breaks when extra Needs you rows exist (B1369)
 - Fixed: a blocked item asking a question with [A / B] options shows each option as a button, not Done (B1372)
 - Changed: checked a Copilot ACP session doing a docs task end to end (T323)
+- Fixed: a leftover draft of the task being merged in the main checkout is saved to a patch and cleared instead of stopping every merge (B1370)
 - Fixed: a test run killed by low memory reruns the same batch instead of evicting its tasks (B1358)
 - Changed: the run's working-count pill opens Work at Running now; the separate Running now page is gone (its merge queue moved into Work) (F927)
 - Fixed: done's gate, before_start and other project hooks, on_exit, until and tool checks, and the review one-shot now end the processes they leave running, detached ones too (B1368)

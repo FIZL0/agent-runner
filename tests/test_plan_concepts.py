@@ -196,13 +196,13 @@ def test_concept_lab_f812():
         page.write_text('<h1>Options</h1>', encoding='utf-8')
         r = run(root, 'plan', 'concept', 'a new look', '--file', str(page), '--lab', env=env)
         eq(r.returncode, 0, 'filed: ' + r.stderr)
-        has(r.stdout, r'waits for the OK on /lab', 'the build waits on the lab')
+        has(r.stdout, r'waits for the OK on /lab/open', 'the build waits on the lab')
         d = root / '.runner' / 'concepts'
         check((d / 'K1.lab').is_file(), 'the lab marker is beside the page')
         check((d / 'K1.html').is_file(), 'the page copy is kept')
-        eq((d / 'K1.url').read_text(encoding='utf-8').strip(), '/lab', 'its link is /lab')
+        eq((d / 'K1.url').read_text(encoding='utf-8').strip(), '/lab/open', 'its link is /lab')
         rows = plan_concepts.waiting(root / 'plan' / 'TODO.md')
-        eq([(w[1], w[2]) for w in rows], [('K1', '/lab')], 'the Concepts card links /lab')
+        eq([(w[1], w[2]) for w in rows], [('K1', '/lab/open')], 'the Concepts card links /lab')
         from agent_runner import web_lab
         (d / 'K0.html').write_text('<p>newer, not lab</p>', encoding='utf-8')
         eq(web_lab.concept_page(root), d / 'K1.html', 'the lab opens the lab concept first')
