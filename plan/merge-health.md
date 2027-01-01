@@ -348,3 +348,5 @@ Update (R261): agent-runner (omarchy-corsairai) 8880 gates for 57 gated landings
 Update (R262): agent-runner (omarchy-corsairai) 49 empty repair sessions. Same as R252/R234/R245: repairs run on memory-killed gates (R208, B1358 landed) or a dirty main checkout (B1371 done), so a session has nothing to commit. Recent run.log shows no new case: clearing. Nothing new filed.
 
 Update (R263): agent-runner (omarchy-corsairai) F890h repaired or started 3 times in a day. Same as R235/R246/R254: dirty main checkout (B1371, done), then F890h landed (f4dde2c8e) and is on main. Cleared. Nothing new filed.
+
+Update (R264): agent-runner (omarchy-corsairai) F891 repaired or started 3 times in a day. Same as R236/R247: held by a dirty main checkout (B1371, done), repair sessions committed nothing; F891 is landed. Nothing new filed.
