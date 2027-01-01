@@ -338,3 +338,5 @@ Update (R252): agent-runner (omarchy-corsairai) 49 repair sessions committed not
 Update (R254): agent-runner (omarchy-corsairai) F890h repaired or started 3 times in a day. Same as R235/R246: dirty main checkout (B1371, done) and a conflict in setting_words.py handed once to a fix session that resolved it; F890h then landed on main at 01-01 05:46 and was pushed. Cleared. Nothing new filed.
 
 Update (R259): agent-lab (omarchy-corsairai) slow merges, median 0 min, worst 135 h 24 min with one gate at a time. Same as R249: median 0 is healthy; the worst case is one old task that sat parked before it landed, not a gate or merge fault. Nothing new filed.
+
+Update (T343): re-read agent-lab run.log. The 135 h task is T39: queued "1 of 1" at 2026-12-26 10:08:29, later entries (T37, T38, B20, B21) landed within minutes, T39 never merged and no line says why, until the run restart on 2027-01-01 01:33 merged it. Not parked: a silently lost merge queue entry. Corrects R249/R259. Filed B1379.
