@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.171.0 (2027-01-01)
+
 - Added: [run] stack_max caps the merge queue's stack depth (F913)
 - Changed: merge.py's research-task checks and their test moved to merge_research.py (C123)
 - Changed: R222 watcher notified F922 landed (R222)
