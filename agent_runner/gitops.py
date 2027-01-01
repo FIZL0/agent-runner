@@ -139,6 +139,10 @@ def push(cwd: Path, branch: str, shared: bool = False) -> str:
     merge into a fight. Never for the shared branch, though: that merge would be pushed untested, so the
     runner's next merge takes the remote's commits in before its gate (`runner.upstream`).
     """
+    try:
+        guard_main(main_checkout(cwd))  # F934: refuse slot sessions' commits in the main checkout
+    except Exception:  # noqa: BLE001 - a guard never stops a push
+        pass
     remote = cfg(cwd).push_remote
     if not remote:
         return ''
@@ -308,3 +312,43 @@ def sync_submodules(cwd: Path) -> str:
     r = git('-c', 'protocol.file.allow=always', 'submodule', 'update', '--init', '--force', '--recursive',
             cwd=cwd, stdin=subprocess.DEVNULL, env={**os.environ, 'GIT_TERMINAL_PROMPT': '0'}, timeout=NET_TIMEOUT)
     return '' if not r.returncode else (r.stderr.strip() or r.stdout.strip() or f'exit {r.returncode}')
+
+
+GUARD_MARK = '# agent-runner F934: main checkout guard'
+GUARD_HOOK = f'''#!/bin/sh
+{GUARD_MARK}
+# A slot session (AGENT_RUNNER_SLOT set) commits in its own worktree, never in the main checkout:
+# R238/R255 found task drafts staged there by sessions that worked from the main checkout's paths.
+[ -n "$AGENT_RUNNER_SLOT" ] || exit 0
+[ -n "$AGENT_RUNNER_MAIN_OK" ] && exit 0
+top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+[ "$top" = "%s" ] || exit 0
+echo "agent-runner: a slot session may not commit in the main checkout ($top); cd to your task worktree" >&2
+echo "agent-runner: and unstage what you added here (git restore --staged <file>)" >&2
+exit 1
+'''
+
+
+def guard_main(repo: Path) -> str:
+    """F934 (R238): install a pre-commit hook that refuses a commit made in the main checkout `repo` by a slot
+    session. Hooks are shared by every worktree, so the hook checks the top-level folder itself. Never replaces
+    a hook that is not ours, nor acts when `core.hooksPath` is set. Returns what it did, '' when nothing."""
+    g = _git(repo)
+    if g('config', 'core.hooksPath').stdout.strip():
+        return ''
+    r = g('rev-parse', '--path-format=absolute', '--git-common-dir')
+    if r.returncode:
+        return ''
+    hook = Path(r.stdout.strip()) / 'hooks' / 'pre-commit'
+    top = str(Path(repo).resolve())
+    want = GUARD_HOOK % top.replace('"', '\\"')
+    try:
+        have = hook.read_text(encoding='utf-8') if hook.exists() else None
+        if have == want or (have is not None and GUARD_MARK not in have):
+            return ''
+        hook.parent.mkdir(parents=True, exist_ok=True)
+        hook.write_text(want, encoding='utf-8')
+        hook.chmod(0o755)
+    except OSError:
+        return ''
+    return f'installed the main checkout guard hook at {hook}'
