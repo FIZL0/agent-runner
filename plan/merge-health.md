@@ -354,3 +354,5 @@ Update (R264): agent-runner (omarchy-corsairai) F891 repaired or started 3 times
 Update (R265): agent-runner (omarchy-corsairai) C117 repaired or started 3 times in a day. Same as R237/R248: its earlier draft was staged in the main checkout (B1370, R255/R238 trace the writer), repair sessions committed nothing; C117 is landed. Cleared. Nothing new filed.
 
 Update (R267): agent-lab (omarchy-corsairai) slow merges, median 0 min, worst 135 h 24 min with one gate at a time. Same as R259/T343: the worst case is T39, a silently lost merge queue entry until the run restart (B1379 filed). Median 0 is healthy; the figure stays in the window until it ages out. Nothing new filed.
+
+Update (R268): agent-runner (omarchy-corsairai) 97 repairs, 8783 evictions in a day. Same as R260/R250/R225: evictions inflated by batch blame, repairs are memory-killed gates (R208, B1358 landed) plus the dirty main checkout stop (B1371 done). Figures are the old window aging out. Nothing new filed.
