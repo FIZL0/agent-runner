@@ -2,6 +2,7 @@
 
 ### Next
 
+- [ ] **R258** Watcher W1: When F922 (Paseo plugin prototype) has landed, notify the person with a link to its report docs/research/R-paseo-plugin.md and a two-line gist of how much of agent-runner Paseo can replace. Look now, act on what needs it (queue tasks, notify), and say what you saw
 - [ ] **F934** Next try at Find what wrote a task's draft files staged into the main checkout on before its merge and stop it (R255): R238: guard slot sessions from writing to the main checkout | files: agent_runner/gitops.py | after: R255
 - [ ] **F933** Next try at A chat asked the person (F922): Find why the Needs you row does not show in Paseo's web app, then test on phone | after: F922
 - [ ] **B1375** (follow-up, critical) tests/test_web_control_press.py fails on main: test_buttons_still_b1301 KeyError 'before' (st has no 'before'); it blocks every task's done gate | files: tests/test_web_control_press.py | test: web_control_press
