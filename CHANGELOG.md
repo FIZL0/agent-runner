@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a merge queue entry held on an after: task with no branch is tested first; test pins it (B1263's fix needed the run restarted) (B1343)
 - Changed: release 0.169.0 (V158)
 ## 0.169.0 (2027-01-01)
 
