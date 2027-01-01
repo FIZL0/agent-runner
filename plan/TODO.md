@@ -2,6 +2,7 @@
 
 ### Next
 
+- [ ] **B1381** (follow-up, critical) tests/test_no_claude.py fails on main: a merge is held as 'uncommitted edits in repo' for a.txt in the test's own repo (conflict resolve case), after the merge-held change | files: tests/test_no_claude.py
 - [ ] **F933** Next try at A chat asked the person (F922): Find why the Needs you row does not show in Paseo's web app, then test on phone | after: F922
 - [ ] **C124** Remove the 'Needs you: N items. M have a recommended answer' digest card with its 'Take all recommended' button from the top of the run page's Needs you list: the person finds it useless clutter (truncated question list repeating the cards below). Drop the card, its JS and its server route/model; keep the per-item cards. Check: run page Needs you list shows no digest card; tests pass. | files: agent_runner/page/099-digest.js, agent_runner/digest.py, agent_runner/ui_model_need.py, tests/test_digest.py
 - [ ] **B1362** (follow-up, critical) A run that cannot work (paused, or out of usage) must cost nothing (split into B1362a, B1362b, B1362c) | files: agent_runner/rest.py, agent_runner/loop.py, agent_runner/gate_pool.py, agent_runner/control.py, tests/test_rest.py
