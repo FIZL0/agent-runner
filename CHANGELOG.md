@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: antigravity provider rechecked after B1375 (F881a)
 - Changed: merge health note covers F891 repeat (R272)
 - Changed: merge health note for empty repairs (R270)
 - Changed: release 0.175.0 (V164)
