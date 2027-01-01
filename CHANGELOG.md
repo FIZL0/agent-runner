@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: the run's working-count pill opens Work at Running now; the separate Running now page is gone (its merge queue moved into Work) (F927)
 - Changed: release 0.167.0 (V155)
 ## 0.167.0 (2027-01-01)
 
