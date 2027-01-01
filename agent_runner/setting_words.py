@@ -37,7 +37,7 @@ _OLD_HOME = {'speed': DEVICE, 'landing': EVERYONE, 'models': EVERYONE, 'chats': 
 # F681: the group a key is drawn in, in page order; a key not named stays in its WORDS group (the Project file's)
 _GROUP_OF: dict[str, str] = {k: g for g, ks in (
     ('basics', 'run.slots run.approve run.review models.control'),
-    ('pace', 'run.usage_limits run.weekly_max run.session_max run.task_tokens run.task_usd run.task_size run.combine_tasks'),
+    ('pace', 'run.usage_limits run.weekly_max run.session_max run.task_tokens run.task_usd run.task_size run.combine_tasks run.stack_max'),
     ('checks', 'run.mode run.by_hand_max run.review_min_lines models.review run.full_every_hours run.merge_test run.full_gate_every'),
     ('shipping', 'run.approve_wait run.approve_batch run.approve_diff_lines git.push_merge git.no_push git.pr git.pr_reviewer '
                  'git.pr_queue git.pr_max run.releases run.auto_release git.land_edited git.master_branch'),
@@ -63,6 +63,7 @@ HINTS: dict[str, str] = {
     'models.control': 'Stronger answers, uses more',
     'run.usage_limits': 'Read and show your usage',
     'run.weekly_max': 'New tasks wait above it',
+    'run.stack_max': 'Lower: one red entry fails fewer',
     'run.session_max': 'New tasks wait above it',
     'run.task_tokens': 'Stops a runaway task',
     'run.task_usd': 'Stops a costly task',
@@ -179,6 +180,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     # on the page
     'run.slots': ('speed', 'Tasks at once', 'How many tasks are worked on together. More finishes sooner and uses your limit faster.'),
     'run.usage_limits': ('speed', 'Usage limits', 'Hold new tasks at the 5-hour and weekly limits below. Off: usage is never read or shown.'),
+    'run.stack_max': ('speed', 'Merge stack depth', 'How many finished tasks are tested together before landing. 0 follows the number of tests run at once.'),
     'run.weekly_max': ('speed', 'Weekly limit', 'New tasks wait once your 7-day Claude usage passes this. Running tasks finish.'),
     'run.session_max': ('speed', '5-hour limit', 'New tasks wait once your 5-hour Claude usage passes this. Running tasks finish.'),
     'git.master_branch': ('landing', 'Working branch', 'The branch finished work is applied to; tasks start from it. Empty: found by itself.'),

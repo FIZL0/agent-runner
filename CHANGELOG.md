@@ -11,6 +11,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Changed: merge health note for the gate-count finding (R269)
 - Changed: merge health note for repairs (R268)
+- Removed: the Needs you digest card with Take all recommended (C124)
 - Changed: merge health note for C117 repairs (R265)
 - Changed: merge health note covers F891 repairs (R264)
 - Changed: merge health note for empty repairs (R262)

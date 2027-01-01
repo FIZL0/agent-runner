@@ -142,8 +142,7 @@ function labReviewShown(s,kept){
   const review=LAB_REVIEW.map(p=>{const xs=p.changes.filter(x=>!kept[x.id]), n=xs.length;
     return{label:'PITCH',id:p.id,concept:'',title:'',what:`Approve ${n} change${n===1?'':'s'} to push`,ask:'',url:'',copy:'',age:p.age,options:[],answers:[],acts:['need_chat'],labels:{},keys:xs.map(x=>x.key),changes:xs.map(x=>({id:x.id,key:x.key,title:x.title,held:'',why:x.why,diff:LAB_DIFFS[x.id]}))}}).filter(r=>r.keys.length);
   const count=review.reduce((n,r)=>n+r.keys.length,0), line=`${count} change${count===1?'':'s'} to review`;
-  const d=s.needs_digest;
-  return{...s,review,needs_review:count?{count,line}:null,...(d&&count?{needs_digest:{...d,review:count,line:`${d.line} ${line}.`}}:{})};
+  return{...s,review,needs_review:count?{count,line}:null};
 }
 /* one press on a review: {kept, answer}; null for an action that is not a review's */
 function labReviewDone(was,name,a){

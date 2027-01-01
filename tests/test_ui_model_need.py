@@ -441,7 +441,6 @@ def test_review_tab_f733d():
     eq(out['needs_review'], {'count': 2, 'line': '2 changes to review'}, 'only the count line stands for them')
     eq([r['id'] for r in out['review']], ['pitch1'], 'the Review tab has the pitch')
     eq(out['review'][0]['keys'], ['F1@abc123', 'F2@def456'], 'with the keys of its waiting changes')
-    check(out['needs_digest']['line'].endswith('2 changes to review.'), 'the digest counts them', out.get('needs_digest'))
     eq(digest.push_due([], 0, dt.datetime(2026, 1, 1, 10), {}, 3), 'Needs you: 0 items. 3 changes to review.',
        'the push goes for changes to review alone')
     with mock.patch.object(U, 'call', side_effect=lambda argv: {'ok': True, 'argv': argv}) as c:

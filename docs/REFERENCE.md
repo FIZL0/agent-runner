@@ -599,10 +599,8 @@ blocks have none and sort first). `[run] needs_order` changes the order:
     [run]
     needs_order = "newest"  # "oldest" first, or "plan": TODO.md's order
 
-Once a day, from `[run] needs_digest` o'clock (default 9; "off" turns it off), the run page shows a digest card first
-under Needs you: how many items, how many older than a week, and those with a recommended answer, with Take all
-recommended (answers each as its own button would) and Close (until the next day). A home screen app with
-notifications on gets the same line as one push. Nothing is answered without that tap.
+Once a day, from `[run] needs_digest` o'clock (default 9; "off" turns it off), a home screen app with notifications on
+gets one push saying how many items wait on a person. The run page shows no digest card.
 
 ### Tasks waiting on a person
 
@@ -2488,7 +2486,8 @@ gate_timeout = 14400      # s a merge gate may run in all, however busy (backsto
 fix_timeout = 7200        # s a fix or repair session may run in all, however busy (backstop)
 stall = 1200              # s a task session may sit at a prompt, or with a tool using no CPU, before it is stalled
 needs_order = "newest"    # what waits on a person (Needs you): newest first; "oldest" first; "plan": TODO.md's order
-needs_digest = 9          # the hour the daily Needs you digest starts (a card with Take all recommended, one push); "off"
+stack_max = 0             # merge queue entries stacked and gated at once; 0 = gates_max
+needs_digest = 9          # the hour the daily Needs you digest starts (one push); "off"
 
 [hooks]                   # the project's own commands on run events (### Project hooks)
 idle = ""                 # in the main checkout once the run is idle and tasks have landed since it last ran
