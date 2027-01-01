@@ -7,6 +7,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: a blocked item asking a question with [A / B] options shows each option as a button, not Done (B1372)
 - Changed: checked a Copilot ACP session doing a docs task end to end (T323)
 - Fixed: a test run killed by low memory reruns the same batch instead of evicting its tasks (B1358)
+- Changed: the run's working-count pill opens Work at Running now; the separate Running now page is gone (its merge queue moved into Work) (F927)
 - Changed: release 0.167.0 (V155)
 ## 0.167.0 (2027-01-01)
 

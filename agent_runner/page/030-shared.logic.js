@@ -60,7 +60,7 @@ function conceptButtons(c){
 const NO_CONCEPT='No concept waits for a pick.';
 /* F93: Talk. The sidebar's views, Talk first; its control session: the one this browser remembers while it is
    live, else a live chat titled Talk, else '' (the next send opens one) */
-const NAV=[['home','Home'],['needs','Needs you'],['review','Review'],['status','Running now'],['plan','Work'],['history','Done'],['goals','Goals'],['concepts','Concepts'],['talk','Talk'],['tools','Tools'],['settings','Settings']];
+const NAV=[['home','Home'],['needs','Needs you'],['review','Review'],['plan','Work'],['history','Done'],['goals','Goals'],['concepts','Concepts'],['talk','Talk'],['tools','Tools'],['settings','Settings']];
 /* F669 (concept K41, option B): the sidebar's rows by where they stand: the top rows answer "does anything need me,
    what runs, what is next, what got done"; Talk stands in Chats; Tools (F710: was Devices) and Settings (NAV_FOOT) come last of the top rows.
    Concepts has no row of its own: its concepts are in Needs you (the row stays for Lazyrunner's [6] key only) */
@@ -80,7 +80,8 @@ function slotBadge(snap,working){
   return `${working}/${snap.slots}${r.stopping?' · stopped':r.paused?' · paused':''}`;
 }
 /* F124: Agents and Activity are one view now, Status; F669: Status (Running now) and History (Done) are rows again */
-const viewOf=v=>['agents','activity'].includes(v)?'status':v;
+/* F927: the old Running now page's links open Work */
+const viewOf=v=>['status','agents','activity'].includes(v)?'plan':v;
 /* B177: what a reload opens: {v: the view, t: the chat ('' for none), link: the link named it}. hash: the link's #,
    a view (#plan) or a chat or slot (#c3, #s1), which wins over text, the place this tab kept; projects: there is an
    All projects view; starting: the stand-ins ('@cid') of chats still starting. Anything else is Home */

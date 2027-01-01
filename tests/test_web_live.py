@@ -254,7 +254,7 @@ const pageColor = () => {}; const HI = {i: null}, TERM = {mode: ''}, I = {down: 
 const markSeen = () => {}, obHide = () => {}, obDraw = () => {}, newsDraw = () => {}, loginDraw = () => {}, offDraw = () => {}, walkDraw = () => {}, setBarDraw = () => {}, waitBarDraw = () => {}, side = () => {}, rowSettle = () => {}, sheetDraw = () => {}, topHTML = () => 'x:1';
 const isAgent = () => false, threadTitle = n => n, feedDraw = () => {}, box = () => 'box', store = {get: () => '', set() {}};
 const boxKey = () => S.thread || 'home', grow = () => {}, slashShow = () => {}, talkHTML = () => CHAT, histAdd = () => {};
-const homeHTML = () => VIEW, statusHTML = () => VIEW, planHTML = () => VIEW, historyHTML = () => VIEW, conceptsHTML = () => VIEW, toolsHTML = () => VIEW, settingsHTML = () => VIEW, settingsDraw = (el, h) => setHTML(el, h), planDraw = settingsDraw, histDraw = settingsDraw, projectsHTML = () => VIEW;
+const homeHTML = () => VIEW, planHTML = () => VIEW, historyHTML = () => VIEW, conceptsHTML = () => VIEW, toolsHTML = () => VIEW, settingsHTML = () => VIEW, settingsDraw = (el, h) => setHTML(el, h), planDraw = settingsDraw, histDraw = settingsDraw, projectsHTML = () => VIEW;
 const DRAFT_KEY = k => k, toast = () => {}, open = n => { S.thread = n; render(true) }, outboxed = [];
 const talkMic = () => 'mic', talkFoot = () => '', talkDraw = () => {}, talkBack = () => {}, talkLate = () => true, talkAway = () => {}, keepPlace = () => {}, settingsTrip = () => {};
 const outbox = (n, a) => { outboxed.push([n, a.text]); CHAT += ' mine' + outboxed.length + ':40'; render(true) };
@@ -266,7 +266,7 @@ eval(logic + line('function setHTML(') + grab('function keepScroll(') + grab('fu
   const b = $('body'), out = {}, scroll = y => { b.scrollTop = y; b.on.scroll() };
   // every view: a refresh keeps the reading position, whatever came in above it
   out.views = {};
-  for (const v of ['home', 'status', 'plan', 'concepts', 'tools', 'settings']) {
+  for (const v of ['home', 'plan', 'concepts', 'tools', 'settings']) {  // F927: no Running now page
     S.view = v; VIEW = 'a:60 b:60 c:60 d:60'; render(true);
     b.scrollTop = 70; VIEW = 'a:60 b:60 c:60 d:60 e:60'; render();
     const same = b.scrollTop;
@@ -313,7 +313,7 @@ def test_scroll_f83(tmp: Path) -> None:
     got = json.loads(r.stdout or '{}')
     for v, (same, above) in (got.get('views') or {}).items():
         eq((same, above), (70, 105), f'{v}: a refresh keeps scrollTop, and a card above it moves nothing on screen')
-    eq(len(got.get('views') or {}), 6, 'every view was looked at')
+    eq(len(got.get('views') or {}), 5, 'every view was looked at')
     eq(got.get('atTop'), 0, 'at the very top, the new thing shows')
     eq((got.get('entered'), got.get('still')), (['top'], 0), 'only what is new comes in moving; a redraw moves nothing')
     eq(got.get('back'), 50, 'coming back to a view returns to where it was')
@@ -762,10 +762,10 @@ def test_reload_b177(tmp: Path) -> None:
     eq(o['talkEnded'], [True, True, True, '', 0], "Talk's chat that has ended: its words and that it ended; the next message opens a new one")
     eq((o['talkGone'], o['talkNone'], o['talkOwn']), (True, '', ['', 'c4']), 'a gone one greets; another tab, or another project on the same address, does not set it')
     eq(o['other'], [home, ['plan', None], home], 'two projects, or two tabs, do not share')
-    eq(o['own'], [home, ['status', None]], "nor two projects on a run's own address")
-    eq(o['junk'], [home] * 4 + [['status', None]], 'what is no place is Home; an old view name is its new one (F669: Agents is Running now)')
+    eq(o['own'], [home, ['plan', None]], "nor two projects on a run's own address")
+    eq(o['junk'], [home] * 4 + [['plan', None]], 'what is no place is Home; an old view name is its new one (F927: Agents is Work)')
     eq(o['boom'], ['talk', None], 'storage that throws: the page loads and works')
-    eq(o['link'], [['plan', None], '/p/a/?t=x', ['status', None], ['home', 'c5'], ['home', 'c5'], ['settings', None, 1]],
+    eq(o['link'], [['plan', None], '/p/a/?t=x', ['plan', None], ['home', 'c5'], ['home', 'c5'], ['settings', None, 1]],
        "a link's view or chat wins and leaves the address; one that names nothing does not; one followed in the open page")
     eq(o['talkFirst'], [True, False], 'Talk waits for its chat without a greeting')
     eq(o['talk'], [['talk', None], 'c4', True, [], 0, ''], "Talk's own chat, with no reply read aloud and no mic")
@@ -1540,9 +1540,9 @@ def test_banner_f402c(tmp: Path) -> None:
     if not shutil.which('node'):
         return
     s = {'up': False, 'boot': 'b', 'shown': U.controls_shown(False, {}, {})['shown']}
-    got = logic_js([['runOff', s, {'view': v}] for v in ('home', 'status', 'plan', 'talk')]
+    got = logic_js([['runOff', s, {'view': v}] for v in ('home', 'plan', 'talk')]
                    + [['runOff', s, {'view': 'home', 'thread': 'c1'}], ['runStarts', s], ['runStarts', {**s, 'up': True}]])
-    eq(got, [False, False, False, True, True, True, False], 'where the banner shows (F476: Work has the run controls, as Status had)')
+    eq(got, [False, False, True, True, True, False], 'where the banner shows (F476: Work has the run controls, as Status had)')
 
 
 def test_copilot_jump_b863(tmp: Path) -> None:

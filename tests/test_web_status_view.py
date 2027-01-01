@@ -124,7 +124,7 @@ const env = {S, MO: {}, I: new Proxy({}, {get: () => ''}), lastWords: n => n ===
   plainOut: (j, t) => t, oldRun: () => false, tq: p => p, fetch: async u => { asked.push(u); return {json: async () => ({ok: true, text: 'the whole text'})} }, document: {addEventListener: (k, f) => clicks.push(f)}};
 const src = ['const esc=', 'const card=', 'const controlsOf=', 'const controlOf=', 'const ctlBusy=', 'const sureHTML=', 'const ctlSure=', 'const slots=', 'const working_=', 'const sessionOf=',
   'const taskControlsOn=', 'const taskIsOpen=', 'const chatBtn='].map(line).join('') + grab('function cutsOff(') + grab('async function openTask(') + grab('function mergeGroups(')
-  + LOGIC + STATUS;
+  + LOGIC + STATUS + HARNESS;
 const draw = new Function('env', 'with(env){' + src.replace(/^const /gm, 'var ') + '; return {html: statusHTML, openTask}}')(env);
 const read = k => clicks.forEach(f => f({target: {closest: s => s === '[data-readtask]' ? {dataset: {readtask: k}} : null}}));
 (async () => {
@@ -139,6 +139,19 @@ const read = k => clicks.forEach(f => f({target: {closest: s => s === '[data-rea
   S.snap = {...S.snap, up: false, sessions: [], merging: [], usage: []}; out.down = draw.html();
   console.log(JSON.stringify({...out, asked}));
 })();
+"""
+
+
+# F927: the standalone Running now page is gone; its rows live on in Work. This stand-in lays the same rows out as the old
+# page did, so the rows (slotRow, mergeGroupHTML, openTask) are still checked here
+HARNESS_JS = r"""
+function statusHTML(){
+  const use=S.snap.usage||[], ms=mergeRows(S.snap), ws=slots().filter(s=>s.state!=='merging'), sec=(name,h)=>`<div class="sec">${name}<span class="ln"></span></div>${h}`;
+  return `<div class="col">${sec('Run',controlsCard())}
+    ${sec('Working',ws.length?card(ws.map(slotRow).join(''),'','data-k="working"'):emptyCard('No agent is working.'))}
+    ${sec('Finishing up',ms.length?card(mergeGroups(ms).map(mergeGroupHTML).join(''),'','data-k="merging"'):emptyCard('Nothing is finishing up.'))}
+    ${sec('Usage',use.length?card(use.map(u=>meterHTML({name:u.name,pct:u.pct,said:u.pct+'%'})).join(''),'','data-k="usage"'):emptyCard('No usage read yet.'))}</div>`;
+}
 """
 
 
@@ -164,7 +177,7 @@ def test_view(tmp: Path) -> None:
             'merging': [{'id': 'F9', 'title': 'Nine', 'step': 'Conflicts in a.py', 'link': 'https://x/9'}]}
     logic = (W.PAGE_DIR / '032-status.logic.js').read_text(encoding='utf-8')
     status = (W.PAGE_DIR / '076-status.js').read_text(encoding='utf-8')
-    (tmp / 'driver.js').write_text(DRIVER.replace('BATCH', json.dumps(BATCH)).replace('LOGIC', json.dumps(logic)).replace('STATUS', json.dumps(status)), encoding='utf-8')
+    (tmp / 'driver.js').write_text(DRIVER.replace('BATCH', json.dumps(BATCH)).replace('LOGIC', json.dumps(logic)).replace('STATUS', json.dumps(status)).replace('HARNESS', json.dumps(HARNESS_JS)), encoding='utf-8')
     (tmp / 'snap.json').write_text(json.dumps(snap), encoding='utf-8')
     r = subprocess.run(['node', str(tmp / 'driver.js'), str(W.PAGE), str(tmp / 'snap.json')], capture_output=True, text=True, encoding='utf-8', timeout=60)
     check(r.returncode == 0, 'node runs the page script', r.stderr[-800:])

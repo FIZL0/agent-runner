@@ -890,8 +890,9 @@ def test_status_view_f124(tmp: Path) -> None:
     """F124 (F120-F122): Status in place of Activity and Agents, its sections in the TUI's order, the state pill, the
     Run card and the More… sheet from the one list of controls, and the swipe that follows the finger."""
     page = W.page_html().decode()
-    body = page.split('function statusHTML(){', 1)[1].split('\n}\n', 1)[0]
-    check('needsSec' not in body, 'C50: Status has no Needs you section')
+    check('function statusHTML(' not in page and 'status:statusHTML' not in page and "['status','Running now']" not in page,
+          'F927: no standalone Running now page; the pill opens Work')
+    check('data-view="status" data-k="pill"' in page and "if(v==='status'){S.workJump='now'" in page, 'F927: the pill lands on Work at Running now')
     check('needsSec(' in page.split('function homeHTML(){', 1)[1].split('\n}\n', 1)[0], 'C50: Home still has it')
     for gone in ('agentsHTML', 'activityHTML', "['agents','Agents']", "['activity','Activity']"):
         check(gone not in page, f'no {gone}: one Status view')
@@ -933,7 +934,7 @@ def test_status_view_f124(tmp: Path) -> None:
                     ['swipeOpens', -60, 0, 280, True], ['atEnd', {'scrollHeight': 500, 'scrollTop': 400, 'clientHeight': 100}],
                     ['atEnd', {'scrollHeight': 500, 'scrollTop': 300, 'clientHeight': 100}],
                     ['controlGroups', winup]])
-    eq(got[:3], ['status', 'status', 'plan'], 'the old views land on Running now (F669)')
+    eq(got[:3], ['plan', 'plan', 'plan'], 'the old views land on Work (F927)')
     eq(got[3:5], [{'text': 'Running past usage limit', 'cls': 'warn'}, {'text': 'Not up', 'cls': ''}], "the pill's words (F669: plainer)")
     eq(got[5], ['slot_remove', 'slot_add', 'pause', 'stop', 'stop_now'], "the card's everyday buttons")
     eq(got[6], ['slot_remove', 'slot_add', 'go_on', 'stop_undo', 'stop_now'], 'paused and stopping: what undoes it')
