@@ -106,7 +106,11 @@ def test_decide_options_f181c(tmp: Path) -> None:
     eq((row['answers'], row['what']), ([], 'Which one? [C / D]'), 'an item with inputs: Done answers it, the bracket stays')
     f.unlink()
     row, _ = U.needs_rows([('BLOCKED', 'F2', '', 'Log in [A / B]', '', 'T', False)], dt.datetime.now())
-    eq((said(row[0]), row[0]['what']), ([('Done', 'Done')], 'Log in [A / B]'), 'only a DECIDE has them')
+    eq((said(row[0]), row[0]['what']), ([('Done', 'Done')], 'Log in [A / B]'), 'a blocked step, not a question: Done')
+    row, _ = U.needs_rows([('BLOCKED', 'F2', '', 'Should we install them here? [Yes / No / Later]', '', 'T', False)], NOW)
+    eq((said(row[0]), row[0]['what']), ([('Yes', 'Yes'), ('No', 'No'), ('Later', 'Later')], 'Should we install them here?'),
+       'B1372: a blocked question ending in a bracket: each option its own button, no Done')
+    check('once it is' not in row[0]['ask'], 'B1372: no "reply done once it is" for a question', row[0]['ask'])
     row = ask('Which look? [Full (recommended) / Small]')
     eq(U.need_options(row), ['Full (recommended)', 'Small'], "the chat's text lists them")
     with mock.patch.object(UA, 'SEND', [lambda t: check(False, 'no session starts', t)]):
