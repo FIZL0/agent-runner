@@ -5,6 +5,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Removed: the Needs you digest card with Take all recommended (C124)
+- Changed: R222 watcher notified F922 landed (R222)
 - Added: Paseo plugin trial showing Needs you cards in Paseo, with a report on what Paseo can replace (F922)
 - Fixed: the Tools page Lab opens the lab at its https tailnet address via agent-lab open, instead of the broken /lab/x/ relay (B1310)
 - Added: [models] provider = 'antigravity' (Settings label Antigravity); roles settle on agy's tiers and resolve to an agy command (F881a)

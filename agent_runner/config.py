@@ -130,6 +130,7 @@ DEFAULTS: dict = {
         'lean': True,           # agents get Bash/Read/Edit/Write/Artifact only, no MCP, no user settings
         'acp': False,           # F890a: a copilot:<model> session runs on `copilot --acp` (agent_runner/acp.py),
                                 # not the harness loop
+        'acp_claude': False,    # F890h: claude roles run on claude-agent-acp (agent_runner/acp_claude.py), plan login only
         'remote': False,       # control sessions on Remote Control, and a control server there to start more:
                                 # the run, watched and steered from claude.ai/code and the Claude apps; auto = on
                                 # when it can work (Claude Code on a claude.ai login), true/false force it
