@@ -106,8 +106,9 @@ provider = "copilot"      # opus, sonnet and haiku become Copilot's (see [models
 code = "claude:opus"      # a model that names its provider keeps it
 ```
 
-The session runs on the [harness loop](REFERENCE.md#the-harness-loop), a Node program that needs Node.js 22 or later
-on PATH. Log in once with `agent-runner login copilot` (for enterprise Copilot, `--enterprise company.ghe.com`; see
+The session runs in the provider's own ACP agent (`[run] acp`, on by default: `copilot --acp`, `codex-acp`,
+`agy acp`, `opencode acp`); with `acp = false` it runs on the [harness loop](REFERENCE.md#the-harness-loop), a Node
+program that needs Node.js 22 or later on PATH. Log in once with `agent-runner login copilot` (for enterprise Copilot, `--enterprise company.ghe.com`; see
 [Provider logins](#provider-logins-run-login)). `agent-runner login` with no argument lists the providers the repo
 names and whether each has a login. `agent-runner setup` asks for this too, and writes the model for the provider you pick (see [A new repo from scratch](#a-new-repo-from-scratch)).
 

@@ -2367,7 +2367,7 @@ include_task_id_in_commit = true
 agent = "claude"          # the Claude Code executable a session runs: claude, or a wrapper around it
 engine = "terminal"       # terminal = an interactive session in a hidden terminal (the default for now); stream = headless claude -p, stream-json in and out
 lean = true               # sessions get Bash/Read/Edit/Write/Artifact only, no MCP servers or user settings
-acp = false               # a copilot:<model> session runs in Copilot's own agent (copilot --acp) on its plan login, with the git fence answering its permission requests; false: the harness loop
+acp = true                # (default) a non-claude session (copilot, codex, antigravity, ollama, [models.providers]) runs in its provider's own ACP agent (copilot --acp, codex-acp, agy acp, opencode acp) on its plan login, with the git fence answering its permission requests; false: the harness loop
 acp_claude = false        # claude roles run in claude-agent-acp on the Claude plan login only (API keys dropped and refused), the git fence answering its permission requests; false: Claude Code
 remote = false            # control sessions on Remote Control, and a control server to start more from claude.ai/code or the Claude apps; Enter in the run view opens it. false (default): off; auto: on where it can work (see Control sessions); true/false force it
 remote_slots = "open"     # the slots in the Claude apps. open: listed once opened from `agent-runner ui` (Sessions, session tab),
@@ -2662,7 +2662,9 @@ If every provider in the chain is capped, the task waits for the reset as with n
 
 ### The harness loop
 
-The harness loop is `agent_runner/harness.mjs`, a Node program (Node 22 or later on PATH as `node`), with one
+Since F890g `[run] acp` is on by default, so copilot, codex, antigravity, ollama and `[models.providers]` sessions
+run on their provider's ACP agent instead; the harness loop is what `acp = false` gives, and it still reads the
+transcripts of older harness sessions. The harness loop is `agent_runner/harness.mjs`, a Node program (Node 22 or later on PATH as `node`), with one
 session per process. The runner starts it instead of Claude Code for any session whose model is
 `<provider>:<model>` with a provider other than claude: copilot, codex, gemini, ollama (needs `[models] local = true`;
 `OLLAMA_HOST` or http://localhost:11434) and custom `[models.providers.<name>]` (kind openai or anthropic, url, key

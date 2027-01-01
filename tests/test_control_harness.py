@@ -81,7 +81,7 @@ class Env:
 
     def configure(self, model: str = MODEL):
         (self.repo / 'runner.toml').write_text(
-            f'[run]\nremote = true\nagent = {json.dumps(sys.executable)}\n\n[models]\ncontrol = "{model}"\n', encoding='utf-8')
+            f'[run]\nremote = true\nacp = false\nagent = {json.dumps(sys.executable)}\n\n[models]\ncontrol = "{model}"\n', encoding='utf-8')
         state_m.init(self.repo)
         S.share(C=Config(self.repo))
         S.C = K.C
