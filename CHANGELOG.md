@@ -5,6 +5,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Changed: merge health note for R229 (R229)
+- Changed: researched dropping gate test-merge trees (R227)
 - Changed: release 0.166.0 (V154)
 ## 0.166.0 (2027-01-01)
 
