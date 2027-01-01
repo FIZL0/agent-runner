@@ -1011,6 +1011,8 @@ def blocked_by_edits(tid: str, branch: str) -> bool:
     staged (git merges onto no index but HEAD's), or another branch out than `branch`."""
     if git('branch', '--show-current').stdout.strip() != branch:
         return True
+    from agent_runner import stale_main  # B1370: a draft of this task's own work is saved and cleared
+    stale_main.clear_drafts(tid, f'task/{tid}', git, ROOT, C.notes(), log)
     if git('diff', '--cached', '--quiet').returncode:
         if tid not in STAGED_SAID:
             STAGED_SAID.add(tid)
