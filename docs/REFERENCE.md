@@ -2651,6 +2651,9 @@ task is all that could start. Nothing is written to `capped.json` for these caps
 (Claude Code or the harness loop) differs from what the chain gives now gets a new session on the kept work instead
 of a resume.
 
+`[models] move_on` is off by default: unless it is switched on in Settings, a task does not move to the chain at
+a cap and waits for the plan reset instead.
+
 With no fallback set (the default), nothing changes: a task waits for the reset as before (a cut-off session
 resumes).
 
