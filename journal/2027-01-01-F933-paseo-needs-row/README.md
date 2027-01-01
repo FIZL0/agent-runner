@@ -21,3 +21,4 @@
 - Answering a card from Paseo: not pressed, to not answer the person's real items.
 - Merged main: tests/test_settings.py failed on main (run.stack_max from F913 had no words); added them, then main got its own words for it; kept main's at the merge.
 - Merged main again: tests/test_web_control_press.py used the removed 'status' view (F927); it now uses Work ('plan'), passes.
+- Also fixed on main's behalf: test_web_talk (sidebar's 4th view is Work since F927) and test_windows_posix_scan (reaper.py's end_group killpg, guarded by an early return, counted in BASELINE).
