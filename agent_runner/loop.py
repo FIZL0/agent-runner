@@ -521,6 +521,26 @@ def finish(tid: str, n: int, sid: str, branch: str) -> None:
         note(f'{tid}: LEFT FOR A HUMAN — the merge crashed: {e!r}')
         log(f'{tid}: LEFT FOR A HUMAN — the merge crashed: {e!r}', EV_LEFT, tid, why=f'the merge crashed: {e!r}')
 
+def park_branch(tid: str, wip: str, git=git) -> str:
+    """B1377: rename task/<tid> to `wip`; '' when it is there, else git's error. `git branch -M` moves the ref first
+    and then the branch's config section: with .git/config locked by another git at that moment it exits 128 with
+    the branch already renamed, which used to read as a failure and left the task for a human. So the refs decide,
+    and a rename that did not happen is done once more with update-ref alone (no config write)."""
+    def there() -> bool:
+        return (not git('rev-parse', '--verify', '-q', f'refs/heads/{wip}').returncode
+                and git('rev-parse', '--verify', '-q', f'refs/heads/task/{tid}').returncode != 0)
+    r = git('branch', '-M', f'task/{tid}', wip)
+    if not r.returncode or there():
+        return ''
+    err = (r.stderr or r.stdout or '').strip().replace('\n', ' / ')
+    sha = git('rev-parse', '--verify', '-q', f'refs/heads/task/{tid}').stdout.strip()
+    if sha and not git('update-ref', f'refs/heads/{wip}', sha, '').returncode:
+        git('update-ref', '-d', f'refs/heads/task/{tid}', sha)
+        if there():
+            return ''
+    return err or f'git branch -M exited {r.returncode}'
+
+
 def _finish(tid: str, n: int, sid: str, branch: str) -> bool:
     """False when task/<tid> waits for the next run to merge it."""
     halted = lambda: tid in halt_requests()  # noqa: E731
@@ -600,9 +620,9 @@ def _finish(tid: str, n: int, sid: str, branch: str) -> bool:
         return True
     # Parked as wip/<ID>: a task/<ID> ahead of the branch reads as finished-and-waiting to `pick`, which
     # would then skip the task for good. As wip/ the task can start again, with the old attempt to read.
-    if git('branch', '-M', f'task/{tid}', wip := free_branch(f'wip/{tid}')).returncode:
+    if err := park_branch(tid, wip := free_branch(f'wip/{tid}')):
         note(f'{tid}: LEFT FOR A HUMAN — {why}; task/{tid} could not be parked, so nothing restarts it')
-        log(f'{tid}: LEFT FOR A HUMAN — {why}. task/{tid} could not be renamed to {wip}, so no run restarts the '
+        log(f'{tid}: LEFT FOR A HUMAN — {why}. task/{tid} could not be renamed to {wip} ({err}), so no run restarts the '
             f'task until it is merged, renamed or deleted by hand. Its {len(commits)} commits: {" / ".join(commits)[:300]}',
             EV_LEFT, tid, why=why)
         return True
