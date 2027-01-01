@@ -28,8 +28,6 @@ from agent_runner import state as S
 LAB_TOKEN = 'lab'  # tools/lab.py's TOKEN
 COOKIE = 'ar_lab'
 SCRIPT = Path('tools') / 'lab_chat.py'
-HOP = {'connection', 'keep-alive', 'transfer-encoding', 'te', 'trailer', 'upgrade', 'proxy-authorization',
-       'proxy-authenticate', 'host', 'cookie', 'x-token', 'authorization'}
 _lock = threading.Lock()
 _lab: dict = {}  # root -> (Popen, port, the code's rev it started on)
 
