@@ -110,8 +110,14 @@ class QueueRun:
         if any(e.task == tid for e in self.queue.entries) or tid in self.queue.evicted \
                 or tid in getattr(self, 'stack_held', {}):
             return False
-        if _git(self.repo, 'rev-parse', '--verify', '--quiet', f'refs/heads/{self.ref(tid)}').returncode == 0:
-            return False
+        ref = f'refs/heads/{self.ref(tid)}'
+        if _git(self.repo, 'rev-parse', '--verify', '--quiet', ref).returncode == 0:
+            # B1379: a branch at or behind the shared branch holds nothing of its own that can still come
+            if _git(self.repo, 'merge-base', '--is-ancestor', ref, self.branch).returncode:
+                return False
+            self.log(f'{tid}: its task branch holds nothing of its own beyond {self.branch} and it is not in the '
+                     'merge queue; the tasks after it do not wait for it')
+            return True
         self.log(f'{tid}: has no task branch and is not in the merge queue; the tasks after it do not wait for it')
         return True
 
@@ -120,7 +126,9 @@ class QueueRun:
         with self.lock:
             self.results.pop(tid, None)
             self.queue.add(tid, urgent=self.urgent(tid), after=after_ids(tid))
-        self.log(f'{tid}: finished; in the merge queue ({self.queue.order().index(tid) + 1} of {len(self.queue.order())})')
+            held = self.queue.held(tid)  # B1379: a held entry says what it waits for, not nothing
+        self.log(f'{tid}: finished; in the merge queue ({self.queue.order().index(tid) + 1} of {len(self.queue.order())})'
+                 + (f'; waits for {", ".join(held)} to land first (after:)' if held else ''))
 
     def empty(self) -> bool:
         return not self.queue.entries and not getattr(self, 'stack_held', None)
