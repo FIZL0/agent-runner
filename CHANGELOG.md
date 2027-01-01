@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note for C117 repairs (R265)
 - Changed: merge health note covers F891 repairs (R264)
 - Changed: merge health note for empty repairs (R262)
 - Added: [run] acp_claude runs Claude roles over ACP on the plan login (opt-in) (F890h)
