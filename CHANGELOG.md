@@ -50,6 +50,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: test_decide_frame_f569 no longer breaks when extra Needs you rows exist (B1369)
 - Fixed: a blocked item asking a question with [A / B] options shows each option as a button, not Done (B1372)
 - Changed: checked a Copilot ACP session doing a docs task end to end (T323)
+- Fixed: a leftover draft of the task being merged in the main checkout is saved to a patch and cleared instead of stopping every merge (B1370)
 - Fixed: a test run killed by low memory reruns the same batch instead of evicting its tasks (B1358)
 - Changed: the run's working-count pill opens Work at Running now; the separate Running now page is gone (its merge queue moved into Work) (F927)
 - Fixed: done's gate, before_start and other project hooks, on_exit, until and tool checks, and the review one-shot now end the processes they leave running, detached ones too (B1368)
