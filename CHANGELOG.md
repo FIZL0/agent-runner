@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: checked the lab error page at phone width (T340)
 - Fixed: checked that agent-lab T39 landed once its run restarted on B1263's code (T245)
 - Changed: release 0.172.0 (V161)
 ## 0.172.0 (2027-01-01)
