@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note for repairs (R268)
 - Changed: merge health note for C117 repairs (R265)
 - Changed: merge health note covers F891 repairs (R264)
 - Changed: merge health note for empty repairs (R262)
