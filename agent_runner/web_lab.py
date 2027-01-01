@@ -1,30 +1,28 @@
-"""F709: the lab chat (tools/lab_chat.py) through the run page, at <run page>/lab.
+"""F709: the project's lab, opened from the run page.
 
-The lab only listens on 127.0.0.1, so a phone never reaches it. The run page starts it on demand (agent-runner's own
-checkout runs tools/lab_chat.py; F811: any other project runs the installed agent-lab on its adapter or its newest
-concept page) and passes requests on to it, behind the run page's own token:
+B1310: agent-lab owns the one way to launch a lab (agent-lab F37): `agent-lab open --adapter <project> --chat
+--tailnet --json` starts it (or finds it running) and prints its https tailnet address, so a phone reaches it with
+the page at its root. The run page only runs that and sends the browser there:
 
-    /lab            the lab chat's page; opened with the token, it sets a cookie that lets in the lab's own requests
-    /lab/here       {"lab": true|false}: whether this project has the lab (the Devices page shows its link then)
-    /lab/x/<rest>   passed on to the lab as /<rest>, streamed back (its live page reload and its /events)
+    /lab/open       starts the lab, then redirects to its address (?json=1: {ok, url, local, note}); when Tailscale
+                    is not up (agent-lab exits 3) a short page gives the local address with a note
 
-The lab's page uses addresses from its root ('/lab/print', '/?t='); they are turned into ones under /lab/x/, which
-are relative, so they work under Runner Home's /p/<project>/ too.
+The old relay (/lab/x/<rest> with its page rewriting) is gone: it broke on the lab's root addresses.
 """
 from __future__ import annotations
 
 import atexit
-import hmac
+import html
 import http.client
+import json
 import os
 import shlex
 import shutil
 import subprocess as sp
 import sys
 import threading
-from http.cookies import SimpleCookie
 from pathlib import Path
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from agent_runner import state as S
 
@@ -55,6 +53,7 @@ def adapter(r: Path) -> Path | None:
     names = {r.name, r.name.replace('-', '_')}
     # B1172: agent-lab's own checkout keeps its adapter in adapters/agent_lab; its lab/adapter.py is the lab core
     for p in (*(r / 'adapters' / n / 'adapter.py' for n in sorted(names)), r / 'lab' / 'adapter.py', r / 'adapter.py',
+              r / 'tools' / 'lab' / 'adapter.py',  # B1310: agent-lab F37 looks there too
               *(LAB_HOME / 'adapters' / n / 'adapter.py' for n in sorted(names))):
         if p.is_file():
             return p
@@ -263,87 +262,73 @@ def stop_all() -> None:
         _lab.clear()
 
 
-def rewrite(page: str) -> str:
-    """The lab's root addresses, made relative to /lab (the page's own address)."""
-    return (page.replace("'/lab/", "'lab/x/lab/").replace('"/?t=', '"lab/x/?t='))
+def open_cmd(r: Path) -> list[str] | None:
+    """B1310: agent-lab's one way to launch a project's lab (agent-lab F37); None when agent-lab is not here. It gets
+    the adapter this module finds (agent-lab's own checkout keeps it in adapters/agent_lab, a place agent-lab does
+    not look), else the project folder, where agent-lab looks itself."""
+    base = agent_lab()
+    return [*base, 'open', '--adapter', str(adapter(r) or r), '--chat', '--tailnet', '--json'] if base else None
 
 
-def cookie_ok(h) -> bool:
-    c = SimpleCookie()
+def open_url(r: Path) -> dict:
+    """B1310: start (or find) the project's lab with agent-lab and say where it is: {ok, url, local, note}. The url is
+    the https tailnet address; when Tailscale is not up (agent-lab exits 3) it is the local one, with a note."""
+    cmd = open_cmd(r)
+    if not cmd:
+        return {'ok': False, 'url': '', 'local': '', 'note': 'agent-lab is not installed'}
     try:
-        c.load(h.headers.get('Cookie') or '')
-    except Exception:  # noqa: BLE001 - a bad cookie header lets nothing in
-        return False
-    got = c[COOKIE].value if COOKIE in c else ''
-    return bool(got) and hmac.compare_digest(got.encode(), lab_key(h.server.token).encode())
+        p = sp.run(cmd, cwd=str(LAB_HOME if cmd[1:3] == ['-m', 'lab'] else r), capture_output=True, text=True,
+                   stdin=sp.DEVNULL, timeout=120, check=False)
+    except (OSError, sp.SubprocessError) as e:
+        return {'ok': False, 'url': '', 'local': '', 'note': f'agent-lab did not run: {type(e).__name__}'}
+    got: dict = {}
+    for line in reversed(p.stdout.strip().splitlines()):
+        try:
+            got = json.loads(line)
+            break
+        except ValueError:
+            continue
+    url, local = str(got.get('url') or ''), str(got.get('local') or '')
+    if p.returncode == 0 and url:
+        return {'ok': True, 'url': url, 'local': local, 'note': ''}
+    if p.returncode == 3 and (local or url):
+        return {'ok': True, 'url': local or url, 'local': local or url,
+                'note': 'Tailscale is not up, so this is the lab\'s address on this machine only'}
+    err = (p.stderr.strip().splitlines() or [f'agent-lab exited {p.returncode}'])[-1]
+    return {'ok': False, 'url': '', 'local': '', 'note': err}
 
 
-def lab_key(token: str) -> str:
-    """The cookie's value: made from the token, so it lets in the lab only and never gives the token away."""
-    return hmac.new(token.encode(), b'F709 lab', 'sha256').hexdigest()
+def _note_page(res: dict) -> str:
+    link = f'<p><a href="{html.escape(res["url"])}">Open the lab</a></p>' if res.get('url') else ''
+    return ('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+            f'<title>Lab</title><p>{html.escape(res.get("note") or "")}</p>{link}')
 
 
 def route(h, method: str, path: str) -> bool:
-    """Answer a /lab request on handler `h`; False when the path is not the lab's."""
-    if path != '/lab' and not path.startswith('/lab/'):
+    """B1310: /lab/open starts the project's lab with agent-lab and sends the browser to its address (?json=1: the
+    answer as JSON). False when the path is not the lab's."""
+    if path != '/lab/open':
         return False
-    if path == '/lab/here':
-        if not h.allowed():
-            if method == 'POST':
-                h.unread()
-            h.refuse()
-        else:
-            h.send(200, '{"lab": %s}' % ('true' if here() else 'false'))
-        return True
-    if path != '/lab' and not path.startswith('/lab/x/'):
-        return False
-    keyed = h.allowed()
-    if not keyed and not cookie_ok(h):
-        if method == 'POST':
-            h.unread()
+    if method == 'POST':
+        h.unread()
+    if not h.allowed():
         h.refuse()
         return True
     r = root()
-    if not here(r):
-        h.send(404, '{"ok": false, "out": "this project has no lab"}')
+    if not r:
+        h.send(404, '{"ok": false, "note": "no project"}')
         return True
-    port = start(r)
-    if not port:
-        h.send(502, '{"ok": false, "out": "the lab did not start"}')
-        return True
-    if path == '/lab':
-        return _page(h, port)
-    _forward(h, method, port, target(path, urlsplit(h.path).query))
-    return True
-
-
-def target(path: str, query: str) -> str:
-    """B1095: the lab's address for /lab/x/<rest>. Its t is always the lab's own token: Runner Home puts the run's
-    token in place of the page's t=lab, and the lab refuses that one."""
-    q = [(k, v) for k, vs in parse_qs(query, keep_blank_values=True).items() if k != 't' for v in vs]
-    if 't' in parse_qs(query, keep_blank_values=True):
-        q.insert(0, ('t', LAB_TOKEN))
-    return '/' + path[len('/lab/x/'):] + (('?' + urlencode(q)) if q else '')
-
-
-def _page(h, port: int) -> bool:
-    conn = http.client.HTTPConnection('127.0.0.1', port, timeout=30)
-    try:
-        conn.request('GET', '/lab/chat')
-        body = conn.getresponse().read().decode('utf-8')
-    except OSError as e:
-        h.send(502, '{"ok": false, "out": "the lab did not answer: %s"}' % type(e).__name__)
-        return True
-    finally:
-        conn.close()
-    data = rewrite(body).encode('utf-8')
-    h.send_response(200)
-    h.send_header('Content-Type', 'text/html; charset=utf-8')
-    h.send_header('Content-Length', str(len(data)))
-    h.send_header('Cache-Control', 'no-store')
-    h.send_header('Set-Cookie', f'{COOKIE}={lab_key(h.server.token)}; HttpOnly; SameSite=Strict')
-    h.end_headers()
-    h.wfile.write(data)
+    res = open_url(r)
+    if 'json' in parse_qs(urlsplit(h.path).query):
+        h.send(200 if res['ok'] else 502, json.dumps(res))
+    elif res['ok'] and not res['note']:
+        h.send_response(302)
+        h.send_header('Location', res['url'])
+        h.send_header('Content-Length', '0')
+        h.send_header('Cache-Control', 'no-store')
+        h.end_headers()
+    else:
+        h.send(200 if res['ok'] else 502, _note_page(res), 'text/html; charset=utf-8')
     return True
 
 

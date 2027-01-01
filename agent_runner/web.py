@@ -203,6 +203,8 @@ class Handler(BaseHTTPRequestHandler):
         if passkey.PASSKEYS_ON and path == '/passkey/register':  # F528
             return self.refuse() if self.keyless else self.send(200, json.dumps(
                 self.server.passkeys().register_options(self.rp_id(), self.run_name())))
+        if web_lab.route(self, 'GET', path):  # B1310: /lab/open, agent-lab's tailnet address
+            return
         if path == '/access':  # F525a: the sign-in mode, and whether to ask it
             root = S.C.root if S.C else None
             return self.send(200, json.dumps({'ok': True, 'mode': access.mode(root), 'modes': list(access.MODES),
