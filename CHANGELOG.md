@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: chat UI test matrix over every provider (claude, codex, copilot, gemini, antigravity, ollama) at 390 and 1280 (T277)
 - Changed: merge health note on empty repair sessions (R245)
 - Changed: merge health note on gates per landing (R244)
 - Changed: merge health note for slow gate (R242)
