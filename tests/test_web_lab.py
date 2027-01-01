@@ -18,11 +18,7 @@ def check(got, want, what):
         print(f'ok   {what}')
 
 
-check(web_lab.target('/lab/x/', 't=lab'), '/?t=lab', 'the page\'s own t=lab')
-check(web_lab.target('/lab/x/', 't=RUNTOKEN'), '/?t=lab', 'Home\'s run token is replaced')
-check(web_lab.target('/lab/x/', 't=RUNTOKEN&a=1'), '/?t=lab&a=1', 'other words stay')
-check(web_lab.target('/lab/x/lab/print', ''), '/lab/print', 'no query, none added')
-check(web_lab.target('/lab/x/events', 'since=3'), '/events?since=3', 'no t, none added')
+check(hasattr(web_lab, 'rewrite') or hasattr(web_lab, 'target'), False, 'B1310: the /lab/x/ relay and its rewriting are gone')
 # F804a: the lab's example snapshot gets made-up changes to review, and presses on them answer as a run would
 import json
 import subprocess
@@ -60,26 +56,23 @@ check(gone['answer']['ok'], False, 'an answered change waits no more')
 check(other, None, 'other actions are not the lab review\'s')
 check(parsed, {'F91': 'approve'}, 'only known changes are kept')
 
-# F811: a project with only a concept page has the lab, and /lab starts agent-lab (faked) on that page
+# B1310: /lab/open runs `agent-lab open --adapter <project> --chat --tailnet --json` and sends the browser to its url
 import os  # noqa: E402
 
-FAKE = r'''import http.server, sys, json
-args = sys.argv[1:]
-class H(http.server.BaseHTTPRequestHandler):
-    def do_GET(self):
-        b = json.dumps(args).encode(); self.send_response(200); self.send_header('Content-Length', str(len(b)))
-        self.end_headers(); self.wfile.write(b)
-    def log_message(self, *a): pass
-s = http.server.HTTPServer(('127.0.0.1', 0), H)
-print('lab chat: http://127.0.0.1:%d/lab/chat?t=lab' % s.server_address[1], flush=True)
-s.serve_forever()
+FAKE = r'''import json, os, sys
+open(os.environ['FAKE_ARGS'], 'w').write(json.dumps(sys.argv[1:]))
+code = int(os.environ.get('FAKE_CODE', '0'))
+url = 'https://box.tail1.ts.net:10123/?t=lab' if code == 0 else 'http://127.0.0.1:5555/?t=lab'
+print('lab: update: current', file=sys.stderr)
+print(json.dumps({'url': url, 'local': 'http://127.0.0.1:5555/?t=lab', 'tailnet': url if code == 0 else ''}))
+sys.exit(code)
 '''
 
 
 class FakeH:
     """Just enough of the run page's handler for web_lab.route."""
     def __init__(self, path):
-        self.path, self.out, self.status, self.sent = path, [], None, None
+        self.path, self.out, self.status, self.sent, self.hdrs = path, [], None, None, {}
         self.headers = {}
         self.server = type('S', (), {'token': 'tok'})()
         self.wfile = type('W', (), {'write': lambda s, b: self.out.append(b), 'flush': lambda s: None})()
@@ -87,14 +80,14 @@ class FakeH:
     def allowed(self):
         return True
 
-    def send(self, code, body):
-        self.status, self.sent = code, body
+    def send(self, code, body, ctype=None):
+        self.status, self.sent, self.ctype = code, body, ctype
 
     def send_response(self, code):
         self.status = code
 
-    def send_header(self, *a):
-        pass
+    def send_header(self, k, v):
+        self.hdrs[k] = v
 
     def end_headers(self):
         pass
@@ -102,25 +95,34 @@ class FakeH:
 
 with tempfile.TemporaryDirectory() as d:
     proj = Path(d) / 'lumen'
-    (proj / '.runner' / 'concepts').mkdir(parents=True)
-    page = proj / '.runner' / 'concepts' / 'K5.html'
-    page.write_text('<h1>concept</h1>', encoding='utf-8')
+    (proj / 'tools' / 'lab').mkdir(parents=True)
+    (proj / 'tools' / 'lab' / 'adapter.py').write_text('ADAPTER = None\n', encoding='utf-8')
     (Path(d) / 'fake.py').write_text(FAKE, encoding='utf-8')
     os.environ['AGENT_LAB'] = f'{sys.executable} {Path(d) / "fake.py"}'
+    os.environ['FAKE_ARGS'] = str(Path(d) / 'args.json')
     web_lab.LAB_HOME = Path(d) / 'no-lab'
     web_lab.root = lambda: proj
-    check(web_lab.own(proj), False, 'not agent-runner\'s own checkout')
-    h = FakeH('/lab/here')
-    web_lab.route(h, 'GET', '/lab/here')
-    check((h.status, h.sent), (200, '{"lab": true}'), '/lab/here says true with only a concept page')
-    h = FakeH('/lab')
-    web_lab.route(h, 'GET', '/lab')
-    args = json.loads(b''.join(h.out) or b'null')
-    check(h.status, 200, '/lab answers')
-    check(args, ['--page', str(page), '--chat', '--port', '0', '--no-update'], '/lab starts agent-lab on the page')
-    web_lab.stop_all()
-    page.unlink()
-    check(web_lab.here(proj), False, 'no page, no adapter: no lab')
+    check(web_lab.adapter(proj), proj / 'tools' / 'lab' / 'adapter.py', 'an adapter at tools/lab/adapter.py is found')
+    h = FakeH('/lab/open?t=tok')
+    check(web_lab.route(h, 'GET', '/lab/open'), True, '/lab/open is the lab\'s')
+    check(json.loads((Path(d) / 'args.json').read_text()), ['open', '--adapter', str(proj / 'tools' / 'lab' / 'adapter.py'), '--chat', '--tailnet', '--json'],
+          'it runs agent-lab open on the project\'s adapter, on the tailnet')
+    check((h.status, h.hdrs.get('Location')), (302, 'https://box.tail1.ts.net:10123/?t=lab'), 'it sends the browser to the https tailnet url')
+    h = FakeH('/lab/open?t=tok&json=1')
+    web_lab.route(h, 'GET', '/lab/open')
+    check(json.loads(h.sent)['url'], 'https://box.tail1.ts.net:10123/?t=lab', '?json=1 answers the url')
+    os.environ['FAKE_CODE'] = '3'
+    h = FakeH('/lab/open?t=tok')
+    web_lab.route(h, 'GET', '/lab/open')
+    check((h.status, 'Tailscale is not up' in h.sent, 'http://127.0.0.1:5555/?t=lab' in h.sent), (200, True, True),
+          'exit 3: the local address, with a note')
+    os.environ['FAKE_CODE'] = '2'
+    h = FakeH('/lab/open?t=tok&json=1')
+    web_lab.route(h, 'GET', '/lab/open')
+    check((h.status, json.loads(h.sent)['ok']), (502, False), 'a failed open says so')
+    os.environ.pop('FAKE_CODE')
+    for old in ('/lab', '/lab/here', '/lab/x/'):
+        check(web_lab.route(FakeH(old), 'GET', old), False, f'{old} is not answered any more')
 # B1172: in agent-lab's own checkout lab/adapter.py is the lab core, not an adapter
 with tempfile.TemporaryDirectory() as d:
     al = Path(d) / 'agent-lab'
