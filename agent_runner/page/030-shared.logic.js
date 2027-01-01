@@ -80,7 +80,8 @@ function slotBadge(snap,working){
   return `${working}/${snap.slots}${r.stopping?' · stopped':r.paused?' · paused':''}`;
 }
 /* F124: Agents and Activity are one view now, Status; F669: Status (Running now) and History (Done) are rows again */
-const viewOf=v=>['status','agents','activity'].includes(v)?'plan':v;  // F927: the old Running now page's links open Work
+/* F927: the old Running now page's links open Work */
+const viewOf=v=>['status','agents','activity'].includes(v)?'plan':v;
 /* B177: what a reload opens: {v: the view, t: the chat ('' for none), link: the link named it}. hash: the link's #,
    a view (#plan) or a chat or slot (#c3, #s1), which wins over text, the place this tab kept; projects: there is an
    All projects view; starting: the stand-ins ('@cid') of chats still starting. Anything else is Home */
