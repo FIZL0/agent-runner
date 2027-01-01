@@ -4,6 +4,9 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: release 0.167.0 (V155)
+## 0.167.0 (2027-01-01)
+
 - Changed: merge health note covers F891 repairs (R236)
 - Fixed: merge health note for F890h repeated repairs (R235)
 - Changed: merge health note on empty repair sessions (R234)
