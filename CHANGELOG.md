@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.173.0 (2027-01-01)
+
 - Changed: merge health note for F890h repairs (R254)
 - Changed: checked the lab error page at phone width (T340)
 - Fixed: checked that agent-lab T39 landed once its run restarted on B1263's code (T245)
