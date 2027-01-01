@@ -466,34 +466,6 @@ def answer(tid: str, text: str, button: bool = False, note: str = '', keys=None)
 ACTIONS['answer'] = answer
 
 
-# --- F655: the Needs you digest (digest.py): its card in the snapshot, Take all recommended, Close ---------------
-
-_snapshot_digestless = snapshot
-
-
-def snapshot(*a, **kw) -> dict:  # noqa: F811
-    out = _snapshot_digestless(*a, **kw)
-    from agent_runner import digest
-    if got := digest.snapshot_card(out.get('needs') or []):
-        out['needs_digest'] = got
-    return out
-
-
-def digest_take() -> dict:
-    """F655: the digest card's Take all recommended."""
-    from agent_runner import digest
-    return digest.take_all(snapshot().get('needs') or [], ACTIONS['answer'])
-
-
-def digest_close() -> dict:
-    """F655: the digest card's Close, until tomorrow's."""
-    from agent_runner import digest
-    return digest.close()
-
-
-ACTIONS.update({'digest_take': digest_take, 'digest_close': digest_close})
-
-
 # --- F697: a merge held by the main checkout's edits (edits_held ask file) as a Needs you row ----------------------
 
 _needs_rows_editless = needs_rows
@@ -616,12 +588,6 @@ def snapshot(*a, **kw) -> dict:  # noqa: F811
     out['needs'], out['review'] = needs, review
     if count:
         out['needs_review'] = {'count': count, 'line': review_line(count)}
-        from agent_runner import digest
-        got = digest.snapshot_card(needs, review=count)
-        if got:
-            out['needs_digest'] = got
-        else:
-            out.pop('needs_digest', None)
     return out
 
 
