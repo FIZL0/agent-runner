@@ -319,6 +319,8 @@ DEFAULTS: dict = {
         'stall': 1200,          # seconds a session may sit quiet, at a prompt or with a tool that uses no CPU,
                                 # before it counts as stalled (B1096: a busy tool is never stalled)
         'gates_max': 0,         # merge queue gates at once, each in a kept worktree gate1..N; 0 = half the cores (F767g)
+        'stack_max': 0,         # merge queue entries stacked and gated at once; the rest wait, so one red entry
+                                # fails at most stack_max-1 gates behind it; 0 = gates_max (F913)
         'test_runs': 0,         # merge queue test runs at once; 0 = a quarter of the cores, fewer under load (F852)
         'full_gate_every': 10,  # a merge runs the whole test gate once in this many (a release always does);
                                 # the others run only the suites test_map picks (0: always whole)

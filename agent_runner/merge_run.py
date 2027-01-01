@@ -75,7 +75,15 @@ class QueueRun:
         self.pool = GP.GatePool(root or self.repo.parent / 'gates', self._cmd, size=size, repo=self.repo,
                                 prepare=self._prepare, failures=FM.GATE_FAILURES, retest=FM.retest_cmd,
                                 file_flake=self._flake, **kw)
-        self.queue.depth = max(2, self.pool.size or 0) or None  # B1330: a failure re-gates at most this many
+        self.queue.depth = self.stack_max()  # B1330/F913: a failure re-gates at most this many
+
+    def stack_max(self) -> int | None:
+        """F913: entries stacked (gated) at once: [run] stack_max, 0 = gates_max (the pool's size); at least 2."""
+        try:
+            n = int(self.settings().get('stack_max') or 0)
+        except (TypeError, ValueError):
+            n = 0
+        return max(2, n or self.pool.size or 0) or None
 
     def _flake(self, name: str, tid: str) -> None:
         """B1227: a test file that failed in `tid`'s gate and passed alone: noted, and the entry keeps its place."""
@@ -245,6 +253,7 @@ class QueueRun:
         e.files, e.suites = tuple(changed), (tuple(suites) if suites is not None else None)
 
     def _start(self) -> None:
+        self.queue.depth = self.stack_max()  # F913: a changed [run] stack_max counts from the next start
         self.waiting += [t for t, _ in self.queue.to_test()]
         keep = []
         for tid in self.waiting:
