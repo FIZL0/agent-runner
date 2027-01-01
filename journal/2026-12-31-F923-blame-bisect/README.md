@@ -10,3 +10,7 @@
 **Not verified**: a real parallel blame on a live batch (two worktrees, real retest hook); only stubbed.
 "Free gate slots" is read as gates_max>=2 and memory_ok, not live gate occupancy.
 Paseo merge behaviour lookup (skipped by F902): not done, no network lookup; the design follows docs/research/R-merge-batching.md.
+
+- test_runner's E case (four tasks that each break t_x) expected only E1 blamed; now all four are: test updated.
+- done's pre-merge check fails on main's own red test_runner check (REFERENCE.md lacks `[run] stack_max`, from
+  the open F913). Blocked --after F913.
