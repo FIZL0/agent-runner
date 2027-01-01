@@ -8596,6 +8596,26 @@ def test_part_landed_b969(tmp: Path):
     m_state.init(tmp / 'proj')
 
 
+def test_watch_gone_repo_b1378() -> None:
+    """B1378: once a test's repo is removed, stop_now.watch's thread keeps going (an OSError is not a stop now)."""
+    import threading
+    from agent_runner import stop_now, state as S
+
+    def gone() -> bool:
+        raise FileNotFoundError('repo removed')
+    old = (S.forced, stop_now.typed, stop_now.ON_KEYS[:])
+    S.forced, stop_now.typed = gone, (lambda: False)
+    stop_now.ON_KEYS.clear()
+    try:
+        t = threading.Thread(target=stop_now.watch, args=(None,), daemon=True)
+        t.start()
+        time.sleep(0.8)
+        check(t.is_alive(), 'B1378: watch survives a removed repo')
+    finally:
+        S.forced, stop_now.typed = old[0], old[1]
+        stop_now.ON_KEYS[:] = old[2]
+
+
 def main() -> int:
     # B77: Windows refuses to delete a folder a process still has open (WinError 145 on .git/info once a test
     # crashed, its git children still running): a leftover temp dir must not hide the result of the tests
@@ -8603,7 +8623,7 @@ def main() -> int:
         tmp = Path(t)
         os.environ['CLAUDE_CONFIG_DIR'] = str(tmp)  # Claude.trust writes here, never to the real ~/.claude.json
         repo = make_repo(tmp)
-        return report([test_paint, lambda: test_master_branch_option(tmp), lambda: test_relative_remote(tmp), lambda: test_picking(repo), lambda: test_parked_twice(repo, tmp), lambda: test_split_parents(repo), lambda: test_blockers_first(repo), lambda: test_done(repo, tmp), lambda: test_merge(repo, tmp),
+        return report([test_watch_gone_repo_b1378, test_paint, lambda: test_master_branch_option(tmp), lambda: test_relative_remote(tmp), lambda: test_picking(repo), lambda: test_parked_twice(repo, tmp), lambda: test_split_parents(repo), lambda: test_blockers_first(repo), lambda: test_done(repo, tmp), lambda: test_merge(repo, tmp),
                        lambda: test_retry(repo), lambda: test_unmerged(repo),
                        lambda: test_conflicts(repo, tmp), lambda: test_fix_ahead(repo, tmp), lambda: test_repair(repo, tmp),
                        lambda: test_prompt_and_hooks(repo),

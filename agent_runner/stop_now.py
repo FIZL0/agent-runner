@@ -34,7 +34,7 @@ LANDS = re.compile(r'\S+: the tested merge, onto commits ')  # what `land` calls
 def begin() -> None:
     """A run's start, run.lock held: what a stop now from another process goes by, and what one that was cut off left."""
     from agent_runner import land
-    if S.forced():
+    if _forced():
         clear_merges()
     land.load_landed()
     record_landed(S.default_branch())
@@ -75,6 +75,14 @@ def waiting() -> bool:
     return False
 
 
+def _forced() -> bool:
+    """B1378: a stop now asked for; an OSError (the repo or its notes gone, as when a test's repo is removed) is none."""
+    try:
+        return S.forced()
+    except OSError:
+        return False
+
+
 def watch(run) -> None:
     """A daemon thread's loop: wake the loop for a stop now (asked for, or an `s!` typed in the run view); stop without it when it
     does not begin, and exit as it is when the stop itself hangs."""
@@ -87,14 +95,14 @@ def watch(run) -> None:
                 ON_KEYS[0]()
             except Exception:  # the loop's next pass takes it
                 S.WAKE.set()
-        if not S.forced():
+        if not _forced():
             continue
         S.WAKE.set()
         say_pid(stopping=True)  # B1294: the run has seen it, so `stop --force` waits HANG, not BEGIN (a busy machine)
         end = time.monotonic() + TAKE
-        while not freeze.STOPPER and S.forced() and time.monotonic() < end:
+        while not freeze.STOPPER and _forced() and time.monotonic() < end:
             time.sleep(0.1)
-        if not freeze.STOPPER and not S.forced():
+        if not freeze.STOPPER and not _forced():
             say_pid()
             continue  # taken back
         threading.Thread(target=_hung, daemon=True).start()
@@ -263,7 +271,7 @@ def command(power: str = '') -> int:
             return 1
         say('run stopped' + (f': {cut}' if cut else ''))
         return 0
-    if gone(rec, time.monotonic()) and not S.forced():  # it takes the request back as the last thing it does
+    if gone(rec, time.monotonic()) and not _forced():  # it takes the request back as the last thing it does
         say('run stopped' + (f': {cut}' if cut else ''))
         return 0
     say('the run did not stop by itself; ending it')
