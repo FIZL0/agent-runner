@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the stop-now watcher thread no longer dies with FileNotFoundError once the repo is removed (B1378)
 - Fixed: checked the main checkout guard hook is installed after a live push (T342)
 - Changed: release 0.173.0 (V162)
 ## 0.173.0 (2027-01-01)
