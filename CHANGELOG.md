@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: Search deeper's chat session runs on the cheapest model itself (F916)
 - Changed: release 0.168.1 (V157)
 ## 0.168.1 (2027-01-01)
 
