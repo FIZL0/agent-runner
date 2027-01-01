@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import atexit
 import html
-import http.client
 import json
 import os
 import shlex
@@ -356,34 +355,3 @@ def route(h, method: str, path: str) -> bool:
     else:
         h.send(200 if res['ok'] else 502, _note_page(res, (q.get('t') or [''])[0]), 'text/html; charset=utf-8')
     return True
-
-
-def _forward(h, method: str, port: int, target: str) -> None:
-    n = int(h.headers.get('Content-Length') or 0)
-    data = h.rfile.read(n) if n else None
-    headers = {k: v for k, v in h.headers.items() if k.lower() not in HOP}
-    conn = http.client.HTTPConnection('127.0.0.1', port, timeout=60)
-    try:
-        conn.request(method, target, body=data, headers=headers)
-        r = conn.getresponse()
-    except OSError as e:
-        conn.close()
-        h.send(502, '{"ok": false, "out": "the lab did not answer: %s"}' % type(e).__name__)
-        return
-    try:
-        h.send_response(r.status)
-        for k, v in r.getheaders():
-            if k.lower() not in HOP:
-                h.send_header(k, v)
-        if r.getheader('Content-Length') is None:
-            h.send_header('Connection', 'close')
-            h.close_connection = True
-        h.end_headers()
-        while chunk := r.read1(65536):
-            h.wfile.write(chunk)
-            h.wfile.flush()
-    except OSError:
-        h.close_connection = True
-    finally:
-        conn.close()
-
