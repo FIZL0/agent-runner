@@ -41,4 +41,65 @@ check(got == ['T1'], f'F923: a half that will not merge is tried task by task: {
 check(MB.failed_names(1, 'FAILED: tests/test_a.py\n', ['tests/test_a.py'], r'FAILED: (\S+)') is True, 'retest failed a name')
 check(MB.failed_names(1, 'FAILED: tests/test_b.py\n', ['tests/test_a.py'], r'FAILED: (\S+)') is False, 'other failure')
 check(MB.failed_names(None, '', ['x'], 'x') is None, 'no retest: None')
+
+
+def live_red_batch():
+    """T341: merge.blame on a real red batch: a real repo, real task branches, the real retest command run in the
+    merge worktree and `blame2` at once; it names both culprits and leaves both worktrees clean at the base."""
+    import os
+    import tempfile
+    from _check import git
+    from _names import patched
+    from agent_runner import merge as M, state
+    with tempfile.TemporaryDirectory() as tmp:
+        os.environ['CLAUDE_CONFIG_DIR'] = tmp
+        repo, spans = Path(tmp) / 'proj', Path(tmp) / 'spans'
+        repo.mkdir()
+        spans.mkdir()
+        git(repo, 'init', '-q', '-b', 'main')
+        # the retest: records when it ran, then fails tests/test_x.py when a culprit's file is in the tree
+        (repo / 'retest.py').write_text(
+            'import os, sys, time, uuid\nt0 = time.time()\ntime.sleep(0.4)\n'
+            f'open(os.path.join({str(spans)!r}, uuid.uuid4().hex), "w").write(f"{{t0}} {{time.time()}} {{os.getcwd()}}")\n'
+            'bad = [f for f in os.listdir(".") if f.startswith("bad_")]\n'
+            'print("FAILED: tests/test_x.py" if bad else "ok")\nsys.exit(1 if bad else 0)\n', encoding='utf-8')
+        (repo / 'runner.toml').write_text('[run]\ntest = "true"\nmin_free_gb = 0\nremote = false\n'
+                                          'retest = "python3 retest.py {names}"\nfailures = \'FAILED: (\\S+)\'\n',
+                                          encoding='utf-8')
+        (repo / '.gitignore').write_text('.runner/\n', encoding='utf-8')
+        git(repo, 'add', '-A')
+        git(repo, 'commit', '-qm', 'start')
+        base = git(repo, 'rev-parse', 'HEAD').strip()
+        tids = [f'T{i}' for i in range(6)]
+        for t in tids:
+            git(repo, 'checkout', '-q', '-b', f'task/{t}', base)
+            (repo / (f'bad_{t}.py' if t in ('T1', 'T4') else f'{t}.py')).write_text(f'# {t}\n', encoding='utf-8')
+            git(repo, 'add', '-A')
+            git(repo, 'commit', '-qm', t)
+        git(repo, 'checkout', '-q', 'main')
+        state.init(repo)
+        M.C.run['retest'], M.C.run['failures'] = 'python3 retest.py {names}', r'FAILED: (\S+)'
+        from agent_runner import merge_blame as MB
+        old_free, MB.free_slots = MB.free_slots, lambda: 2
+        try:
+            with patched('log', lambda *a, **k: None), patched('ROOT', repo):
+                d = M.worktree('merge', 'main')
+                got = M.blame(tids, d, base, ['tests/test_x.py'], 'main')
+                d2 = d.parent / 'blame2'
+                check(got == ['T1', 'T4'], f'T341: a live red batch names both culprits: {got}')
+                runs = [f.read_text().split(' ', 2) for f in spans.iterdir()]
+                where = {Path(w).name for _, _, w in runs}
+                check(where == {'merge', 'blame2'}, f'T341: retests ran in both worktrees: {where}')
+                iv = sorted((float(a), float(b)) for a, b, _ in runs)
+                overlap = any(iv[i + 1][0] < iv[i][1] for i in range(len(iv) - 1))
+                check(overlap, f'T341: two retests ran at the same time: {iv}')
+                for w in (d, d2):
+                    head = git(w, 'rev-parse', 'HEAD').strip()
+                    dirty = git(w, 'status', '--porcelain', '--untracked-files=no').strip()
+                    check(head == base and not dirty, f'T341: {w.name} is left clean at the base: {head} {dirty!r}')
+        finally:
+            MB.free_slots = old_free
+
+
+live_red_batch()
 sys.exit(1 if FAILED else 0)
