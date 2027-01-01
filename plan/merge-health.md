@@ -322,3 +322,7 @@ Update (R244): agent-runner (omarchy-corsairai) 8775 gates for 95 gated landings
 Update (R245): agent-runner (omarchy-corsairai) 49 repair sessions committed nothing. Same as R234: memory-killed gates (R208, B1358, landed) and a dirty main checkout handed to a repair session (B1371, done). The last 3000 run.log lines hold no "did not fix", "process killed" or "uncommitted edits" line, so it is clearing. Nothing new filed.
 
 Update (R246): agent-runner (omarchy-corsairai) F890h repaired or started 3 times in a day. Same as R235: F890h was held by a dirty main checkout (12-31 17:02-18:07, repair session committed nothing), and later left for a human at 01-01 01:11 when it failed merged with main (a test from main, B1366). Cause is B1371 (done). Nothing new filed.
+
+Update (R247): agent-runner (omarchy-corsairai) F891 repaired or started 3 times in a day. Same as R236: F891 held by a dirty main checkout (12-31 16:52-18:22), two repair sessions committed nothing, then STOPPED until it cleared. Cause B1371 (done). Nothing new filed.
+
+Update (R248): agent-runner (omarchy-corsairai) C117 repaired or started 3 times in a day. Same as R237: a dirty main checkout (stale staged draft of C117, B1370) handed to repair sessions that committed nothing; B1371 is done. Nothing new filed.

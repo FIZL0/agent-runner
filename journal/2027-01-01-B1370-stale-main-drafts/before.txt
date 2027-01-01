@@ -1,0 +1,35 @@
+stale main: a staged draft of the task's own files is saved, cleared, and the merge may go on
+=== 2027-01-01T01:05:10 STOPPED: W1 is not merging: staged changes in the main checkout: they (/tmp/agent-runner-test-h66pxmvj/tmp68ey0hut/a/proj) block the merge, whatever files they are; commit them or unstage them
+  FAIL the draft does not hold the merge
+         
+  FAIL the draft is saved as a patch
+         
+  FAIL and the main checkout is clean
+         got 'M  cfg.py\nA  cfg_hook.py'
+         want ''
+  FAIL and the log says so
+         
+Traceback (most recent call last):
+  File "/home/rycs/runs/agent-runner/s6/tests/test_merge_stale_main.py", line 78, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/home/rycs/runs/agent-runner/s6/tests/test_merge_stale_main.py", line 74, in main
+    return report([lambda: test_draft_cleared(tmp), lambda: test_human_edit_holds(tmp)])
+  File "/home/rycs/runs/agent-runner/s6/tests/_check.py", line 260, in report
+    t()
+    ~^^
+  File "/home/rycs/runs/agent-runner/s6/tests/test_merge_stale_main.py", line 74, in <lambda>
+    return report([lambda: test_draft_cleared(tmp), lambda: test_human_edit_holds(tmp)])
+                           ~~~~~~~~~~~~~~~~~~^^^^^
+  File "/home/rycs/runs/agent-runner/s6/tests/test_merge_stale_main.py", line 52, in test_draft_cleared
+    eq(git(repo, 'merge', '-q', 'task/W1'), '', 'the merge lands')
+       ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rycs/runs/agent-runner/s6/tests/_check.py", line 219, in git
+    raise RuntimeError(f'git {" ".join(a)}: {r.stderr}')
+RuntimeError: git merge -q task/W1: error: Your local changes to the following files would be overwritten by merge:
+	cfg.py
+	cfg_hook.py
+Please commit your changes or stash them before you merge.
+Aborting
+
+  ok   the real ~/.claude.json gained no trust entry from this suite

@@ -120,6 +120,12 @@ with tempfile.TemporaryDirectory() as d:
     h = FakeH('/lab/open?t=tok&json=1')
     web_lab.route(h, 'GET', '/lab/open')
     check((h.status, json.loads(h.sent)['ok']), (502, False), 'a failed open says so')
+    # B1296b: a lab that does not start says why on a readable page, with the last lines it printed and a way back
+    h = FakeH('/lab/open?t=tok')
+    web_lab.route(h, 'GET', '/lab/open')
+    check((h.status, h.ctype or '', 'lab: update: current' in (h.sent or ''), 'href="/?t=tok#tools"' in (h.sent or ''),
+           'color-scheme' in (h.sent or '')),
+          (502, 'text/html; charset=utf-8', True, True, True), 'B1296b: exit 2: an HTML page with its output and a link to Tools')
     os.environ.pop('FAKE_CODE')
     for old in ('/lab', '/lab/here', '/lab/x/'):
         check(web_lab.route(FakeH(old), 'GET', old), False, f'{old} is not answered any more')
