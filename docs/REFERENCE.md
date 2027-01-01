@@ -2370,6 +2370,7 @@ agent = "claude"          # the Claude Code executable a session runs: claude, o
 engine = "terminal"       # terminal = an interactive session in a hidden terminal (the default for now); stream = headless claude -p, stream-json in and out
 lean = true               # sessions get Bash/Read/Edit/Write/Artifact only, no MCP servers or user settings
 acp = false               # a copilot:<model> session runs in Copilot's own agent (copilot --acp) on its plan login, with the git fence answering its permission requests; false: the harness loop
+acp_claude = false        # claude roles run in claude-agent-acp on the Claude plan login only (API keys dropped and refused), the git fence answering its permission requests; false: Claude Code
 remote = false            # control sessions on Remote Control, and a control server to start more from claude.ai/code or the Claude apps; Enter in the run view opens it. false (default): off; auto: on where it can work (see Control sessions); true/false force it
 remote_slots = "open"     # the slots in the Claude apps. open: listed once opened from `agent-runner ui` (Sessions, session tab),
                           # the run keeps a claude.ai copy of the run page. always: every slot its own
