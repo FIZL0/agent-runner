@@ -72,6 +72,7 @@ What it shows: one recognizer, no retry, no cancel, no lost touch; it started at
 - [ ] **T339** (follow-up, low) Run the check B1374 (tests/test_runner.py fails on main) skipped: FileNotFoundError for proj cwd under load did not recur in one run. Check: FileNotFoundError for proj cwd under load did not recur in one run | files: tests/test_runner.py | after: B1374
 - [ ] **T341** (follow-up, low) Run the check F923 (Merge queue: use merge_retry.bisect in merge.blame (both halves tested, in parallel with a worktree per half when gate slots are free) so a red batch finds every culprit) skipped: real parallel blame on a live red batch. Check: real parallel blame on a live red batch | files: agent_runner/merge.py, tests/test_merge_blame.py | after: F923
 - [ ] **T342** (follow-up, low) Run the check F935 (Next try at Find what wrote a task's draft files staged into the main checkout on before its merge and stop it) skipped: F934 hook installed after a live push. Check: F934 hook installed after a live push | files: agent_runner/gitops.py | after: F935
+- [ ] **B1378** (follow-up, low) stop_now.watch daemon thread dies with FileNotFoundError once a test's repo is removed (seen at the end of tests/test_runner.py under load, after 'all checks passed'): S.forced() should treat an OSError as not forced | files: agent_runner/stop_now.py, tests/test_runner.py
 
 ### Parked
 - [ ] **F912** (follow-up, later) Share one Cargo target dir across gate worktrees so dependencies build once (gates hold 400G+ of duplicates) | files: agent_runner/gates_target.py
