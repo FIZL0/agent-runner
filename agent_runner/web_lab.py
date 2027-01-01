@@ -80,10 +80,22 @@ def concept_page(r: Path) -> Path | None:
     return max(pick, key=lambda p: p.stat().st_mtime) if pick else None
 
 
+def own_tool(r: Path) -> bool:
+    """B1296a: runner.toml has a [run.tools.lab] entry with a page: the project serves its own Lab (its app uses root
+    addresses like /api), so the built-in one is not offered beside it."""
+    try:
+        if not S.C or Path(getattr(S.C, 'root', '')) != r:
+            return False
+        t = (S.C.run.get('tools') or {}).get('lab')
+        return isinstance(t, dict) and bool(t.get('page'))
+    except Exception:  # noqa: BLE001 - no config: no own lab tool
+        return False
+
+
 def here(r: Path | None = None) -> bool:
     """F811: every project has the lab when it has an adapter or a concept page; agent-runner's own checkout too."""
     r = r or root()
-    return bool(r) and (own(r) or adapter(r) is not None or concept_page(r) is not None)
+    return bool(r) and not own_tool(r) and (own(r) or adapter(r) is not None or concept_page(r) is not None)
 
 
 STAMP = Path.home() / '.cache' / 'agent-runner' / 'agent-lab.rev'  # the checkout commit last installed

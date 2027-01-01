@@ -5,6 +5,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Added: [run] stack_max caps the merge queue's stack depth (F913)
+- Fixed: the Tools page shows one Lab when the project's runner.toml has its own lab tool with a page (B1296a)
 - Changed: merge.py's research-task checks and their test moved to merge_research.py (C123)
 - Changed: R222 watcher notified F922 landed (R222)
 - Added: Paseo plugin trial showing Needs you cards in Paseo, with a report on what Paseo can replace (F922)
