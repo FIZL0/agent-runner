@@ -1,0 +1,5 @@
+# T340 iPhone check of the lab error page
+
+Tried to drive the iPhone 15 Pro: ~/repos/iFizBox/tools/ui-15.sh does not exist on this machine (No such file or directory), so the phone cannot be driven from here.
+
+**Not verified**: the readable page on a real iPhone; needs a person with the phone.
