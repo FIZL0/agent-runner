@@ -114,7 +114,9 @@ PAGE_DRIVER = r"""<script>
   const press = async k => { card().querySelector(`[data-ctl="${k}"]`).click(); await wait() };
   const fresh = async o => { obChange(() => []); S.held = []; S.heldErr = ''; takeSnap({...JSON.parse(JSON.stringify(FAKE)), ...o}); render(true); await wait() };
   try {
-    S.view = 'plan'; await fresh({}); look('before');
+    S.view = 'plan'; await fresh({});
+    for (let i = 0; i < 100 && !(card() && card().querySelector('[data-k="runsaid"]')); i++) { render(true); await wait(100) }
+    look('before');
     window.ACT = 'ok'; await press('pause'); look('pause sent');
     await fresh({run: {paused: true}, card: ['slot_remove', 'slot_add', 'go_on', 'stop', 'stop_now']}); look('paused');
     window.ACT = 'fail'; await press('go_on'); await wait(300); look('go on failed');
@@ -164,6 +166,9 @@ def test_buttons_still_b1301() -> None:
         return
     check('error' not in o, 'the driver runs to its end', o.get('error'))
     st = {s['name']: s for s in o['steps']}
+    check('before' in st, 'the driver saw the Run card', o)
+    if 'before' not in st:
+        return
     first = st['before']['boxes']
     eq(len(first), 6, 'five run controls and More…')
     for s in o['steps']:
