@@ -7,6 +7,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: checked the Antigravity used-up pool fallback against real agy usage (T321)
 - Fixed: test_check_exit no longer leaves an agent-runner-test-* folder in TMPDIR (T304)
 - Changed: merge health note for iFizBox F672 wait (R226)
+- Added: a test replays a red merge batch on real task branches (F903's split) (T325)
 - Changed: checked Copilot's usage reading for the run page (F890b follow-up) (T324)
 - Changed: release 0.165.0 (V153)
 ## 0.165.0 (2026-12-31)
