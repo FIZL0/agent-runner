@@ -36,6 +36,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Added: a test runs a live merge queue with a failing stack and checks its gate stops at the first failing suite (T315)
 - Changed: merge health note for flaky runs (R224)
+- Added: in rapid mode the run starts the nightly full test on main once a day (F925)
 - Added: the waste watcher also removes ended sessions' big logs, idle temp folders and merged task worktrees; agent-runner waste lists big logs as Clean choices (F928)
 - Fixed: an idle run no longer scans every process on the machine each tick, and the memory guard reads each process's environment once (B1355)
 - Added: ollama and own-provider models run over ACP through opencode acp (F890f)

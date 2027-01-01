@@ -357,6 +357,35 @@ def hosts_scan_tick() -> None:
     threading.Thread(target=hosts.daily_tick, args=(config_dir() / 'hosts_scan.json', log), daemon=True).start()
 
 
+NIGHTLY_DAY = ['']
+
+
+def nightly_full_tick(start=None) -> bool:
+    """F925: with [run] merge_test false, run nightly_full.nightly once a day, in a thread; True when started."""
+    if C.run.get('merge_test', True) or not C.run.get('test'):
+        return False
+    day = time.strftime('%Y-%m-%d')
+    if NIGHTLY_DAY[0] == day:
+        return False
+    NIGHTLY_DAY[0] = day
+    from agent_runner import nightly_full
+    from agent_runner.config import main_checkout
+
+    def go():
+        try:
+            got = nightly_full.nightly(main_checkout(C.root), C.run['test'], day=day, branch=MERGE)
+            if got:
+                log(f'nightly full test: {got}')
+        except Exception as e:  # noqa: BLE001
+            log(f'nightly full test: {e}; the run goes on')
+    if start:
+        start(go)
+    else:
+        import threading
+        threading.Thread(target=go, daemon=True).start()
+    return True
+
+
 def low_disk(free_slots) -> bool:
     """Less free disk than `[run] min_free_gb`: clean the free slots and the merge worktree (at most every 10 min),
     and True while it stays low, so no new task starts and fills the disk up."""
@@ -1279,6 +1308,7 @@ class Run:
         if not PAUSED[0]:  # B1001: a pause holds every step
             main_clean_tick()  # F688: a cap or the API being down holds new tasks back, not the clean-up
             hosts_scan_tick()  # F770
+            nightly_full_tick()  # F925
             from agent_runner import merge_health_tick as merge_health
             merge_health.tick(log)  # F768
         quiet = not procs and not waiting and not merging and not exit_hook.busy() and not hooks.busy() and all(dt.datetime.now() >= t for t in self.free_at.values())
