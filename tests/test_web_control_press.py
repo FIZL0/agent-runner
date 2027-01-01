@@ -114,7 +114,7 @@ PAGE_DRIVER = r"""<script>
   const press = async k => { card().querySelector(`[data-ctl="${k}"]`).click(); await wait() };
   const fresh = async o => { obChange(() => []); S.held = []; S.heldErr = ''; takeSnap({...JSON.parse(JSON.stringify(FAKE)), ...o}); render(true); await wait() };
   try {
-    S.view = 'status'; await fresh({}); look('before');
+    S.view = 'plan'; await fresh({}); look('before');
     window.ACT = 'ok'; await press('pause'); look('pause sent');
     await fresh({run: {paused: true}, card: ['slot_remove', 'slot_add', 'go_on', 'stop', 'stop_now']}); look('paused');
     window.ACT = 'fail'; await press('go_on'); await wait(300); look('go on failed');
