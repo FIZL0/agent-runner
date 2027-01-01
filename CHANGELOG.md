@@ -5,6 +5,13 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Fixed: Paseo plugin: found why the Needs you row did not show (setup sheet over Allow); plain message for an old agent-runner install (F933)
+- Changed: merge health note covers F891 repeat (R272)
+- Changed: merge health note for empty repairs (R270)
+- Changed: release 0.175.0 (V164)
+## 0.175.0 (2027-01-01)
+
+- Changed: merge health note for the gate-count finding (R269)
+- Changed: merge health note for repairs (R268)
 - Changed: merge health note for C117 repairs (R265)
 - Changed: merge health note covers F891 repairs (R264)
 - Changed: merge health note for empty repairs (R262)
