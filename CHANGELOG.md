@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: [run] acp is on by default, so every non-Claude role runs on its provider's ACP agent (F890g)
 - Changed: merge health note covers F891 repeat (R272)
 - Changed: merge health note for empty repairs (R270)
 - Changed: release 0.175.0 (V164)
