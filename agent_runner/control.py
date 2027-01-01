@@ -369,9 +369,9 @@ def attached_name(path: str) -> str:
     return m.group(1) if m and 'uploads' in p.parts else p.name
 
 
-def control_model() -> str:
-    """F101: `[models] control` (opus by default), else `[run] model`."""
-    return (C.raw.get('models') or {}).get('control') or C.run['model']
+def control_model(n: int = 0, ask: str = '', resume: bool = False) -> str:  # F101 [models] control; F916 own
+    from agent_runner.chat_search_deep import own_model
+    return own_model(n, ask, resume) or (C.raw.get('models') or {}).get('control') or C.run['model']
 
 
 def control_argv(n: int, sid: str, resume: bool, ask: str = '', images: list[str] | tuple = (),
@@ -396,7 +396,7 @@ def control_argv(n: int, sid: str, resume: bool, ask: str = '', images: list[str
     if first and remote and (first_typed(n) if typed is None else typed):  # B147: typed in once RC is up
         CONTROL_FIRST[0], first = first[0], []
     return [plat.exe(C.run['agent']), *first,
-            '--resume' if resume else '--session-id', sid, '--model', control_model(),
+            '--resume' if resume else '--session-id', sid, '--model', control_model(n, ask_text, resume),
             '--permission-mode', 'bypassPermissions',
             '--settings', str(control_settings()), '--add-dir', str(control_skills_dir()),
             *(['--remote-control', control_name(n, ask_text, images)] if remote else [])]

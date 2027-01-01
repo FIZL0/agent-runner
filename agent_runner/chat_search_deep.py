@@ -27,6 +27,7 @@ from agent_runner import ui_model as U
 DEEP_HEAD = 'Search deeper for a chat of this project.'
 STALE = 1800.0  # s: a started search with no answer this old may start again
 PICKS = 3
+DEEP_MODEL = 'haiku'  # F916: the search session's own model (control_model), the cheapest
 KEPT = 240  # characters of each kept line in the list
 
 
@@ -79,7 +80,7 @@ def deep_text(words: str, chats_file: str, answer_file: str) -> str:
             f"Every chat of this project, ended ones too, is listed in {chats_file} (JSON: name, title, date, "
             "first and last kept lines, and its transcript's path). Find the chats that fit by meaning, not only "
             "the same words: read the titles and kept lines first, and open a whole transcript only for the likely "
-            "few. To keep it cheap, do the reading in one subagent on the haiku model.\n\n"
+            "few.\n\n"
             f"Then write {answer_file} as JSON: {{\"picks\": [{{\"name\": \"cN\", \"why\": \"one line on why it "
             f"fits\"}}], \"question\": \"\"}} with up to {PICKS} picks, best first. With no good match, write no "
             "picks and put in \"question\" the one question that would narrow it down, and ask it here too.\n"
@@ -167,6 +168,28 @@ def deep_answer(words: str) -> dict:
     out['question'] = str(got.get('question') or '')[:300]
     out['state'] = 'done'
     return out
+
+
+def own_model(n: int, ask: str = '', resume: bool = False) -> str:
+    """F916: control session `n`'s own model, '' for the usual one. A Search deeper session (its first message
+    starts with DEEP_HEAD) runs on DEEP_MODEL; kept in <notes>/control<n>.model so a resume keeps it, and removed
+    when another new session takes that number."""
+    if not n or S.C is None:
+        return ''
+    f = S.C.notes(f'control{n}.model')
+    if resume:
+        try:
+            return f.read_text(encoding='utf-8').strip()
+        except OSError:
+            return ''
+    if (ask or '').startswith(DEEP_HEAD):
+        f.write_text(DEEP_MODEL, encoding='utf-8')
+        return DEEP_MODEL
+    try:
+        f.unlink()
+    except OSError:
+        pass
+    return ''
 
 
 U.ACTIONS['chat_search_deep'] = deep_start
