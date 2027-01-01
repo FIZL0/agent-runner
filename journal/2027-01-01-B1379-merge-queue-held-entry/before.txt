@@ -1,0 +1,20 @@
+  FAIL the queue emptied
+         {'entries': [{'id': 'H7', 'state': 'pending', 'since': None, 'waits': ['H7a']}], 'gates': 1}
+  FAIL both landed, the one queued first too
+         got ['H8']
+         want ['H7', 'H8']
+  FAIL the log says why it did not wait
+         ['H7: finished; in the merge queue (1 of 1)', 'H8: finished; in the merge queue (2 of 2)', 'H8: landed on main']
+  ok   it keeps its place
+  FAIL one line says what it waits for: ['H9: finished; in the merge queue (1 of 1)']
+         got 0
+         want 1
+  ok   the real ~/.claude.json gained no trust entry from this suite
+  ok   B874: no test committed to the real checkout
+  ok   C26: nothing called tmux
+
+4 FAILED:
+  - the queue emptied
+  - both landed, the one queued first too
+  - the log says why it did not wait
+  - one line says what it waits for: ['H9: finished; in the merge queue (1 of 1)']

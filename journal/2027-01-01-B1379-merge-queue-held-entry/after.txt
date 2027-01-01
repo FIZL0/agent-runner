@@ -1,0 +1,10 @@
+  ok   the queue emptied
+  ok   both landed, the one queued first too
+  ok   the log says why it did not wait
+  ok   it keeps its place
+  ok   one line says what it waits for: ['H9: finished; in the merge queue (1 of 1); waits for H9a to land first (after:)']
+  ok   the real ~/.claude.json gained no trust entry from this suite
+  ok   B874: no test committed to the real checkout
+  ok   C26: nothing called tmux
+
+all checks passed

@@ -7,6 +7,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: Tools page Lab opens agent-lab's tailnet address instead of the broken /lab/x/ relay (B1310)
 - Changed: merge health note for the R261 gate count (R261)
 - Fixed: control press test waits for the Run card instead of failing with KeyError 'before' (B1375)
+- Fixed: a finished task waiting in the merge queue on its after: task says so in the log, and a dependency whose branch holds nothing of its own no longer holds it for ever (B1379)
 - Changed: merge health note for repairs (R260)
 - Fixed: merge-health note for agent-lab's 135 h merge corrected; cause filed as B1379 (T343)
 - Fixed: checked the main checkout guard hook is installed after a live push (T342)
