@@ -13,6 +13,7 @@ from pathlib import Path
 from agent_runner import config as CF
 from agent_runner import config_settings as CFS
 from agent_runner import login
+from agent_runner import model_catalog
 
 # where an installer puts Claude Code when PATH does not name it (a run started by a service has a short PATH)
 PLACES = ('~/.local/bin', '~/.claude/local', '/opt/homebrew/bin', '/usr/local/bin')
@@ -86,6 +87,10 @@ def providers(table) -> list[dict]:
     for name in [*CF.PROVIDERS, *CF.CLI_PROVIDERS, *own]:
         ok, where = login.login_of(name, own, creds)
         state = 'unchecked' if name == 'claude' else 'out' if not ok else 'none' if where.startswith('needs none') else 'in'
-        out.append({'name': name, 'state': state, 'says': where if ok else '',
+        models = []
+        if name in model_catalog.LISTED and ok:  # F882: the live list for the model pickers, refreshed once a day
+            model_catalog.refresh_soon(name)
+            models = [f'{name}:{m}' for m in model_catalog.models(name)]
+        out.append({'name': name, 'state': state, 'says': where if ok else '', **({'models': models} if models else {}),
                     'cmd': '' if ok else 'agy login' if name == 'antigravity' else f'{CF.RUNNER} login {name}'})
     return out + bad

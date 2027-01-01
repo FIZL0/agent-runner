@@ -560,7 +560,8 @@ def model_tiers(given: object, providers: dict[str, dict] | None = None) -> dict
     provider, a name other than opus, sonnet or haiku, and an empty model."""
     if not isinstance(given, dict):
         raise SystemExit(f'agent-runner: [models.tiers] is a table of providers, not {given!r}')
-    out = {p: dict(t) for p, t in TIERS.items()}
+    from agent_runner import model_catalog  # F882: each tier on the newest live model of its family, when cached
+    out = model_catalog.tiers(TIERS)
     for p, t in given.items():
         where = f'agent-runner: [models.tiers.{p}]'
         if p == 'claude' or p not in (*PROVIDERS, *CLI_PROVIDERS, *(providers or {})):
