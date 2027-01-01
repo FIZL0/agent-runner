@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: release 0.169.0 (V158)
 ## 0.169.0 (2027-01-01)
 
 - Changed: REFERENCE says [models] move_on is off by default (D19)
