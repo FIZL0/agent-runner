@@ -5,3 +5,5 @@ The queue already had a depth cap (B1330: max(2, pool size)). Added [run] stack_
 Note: the 36-deep stack in the brief suggests the pool size was large there; stack_max lets it be capped below gates_max.
 
 **Not verified**: a live run with a real red entry (only unit-tested).
+
+Reopen (B1373 landed): the work is already on main; tests/test_stack_max.py passes again on it. Nothing new to change.

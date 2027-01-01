@@ -134,7 +134,7 @@ function toolsHTML(){
     ${err}${untilsHTML((S.snap||{}).untils)}
     ${toolSec('Devices',[...devs.filter(t=>t.used),...devs.filter(t=>!t.used)].map(toolCard).join(''),'<span class="tooluse">Used here</span>')||`<div class="sec">Devices<span class="ln"></span></div>${emptyCard('No device yet. Add a machine or test rig for agents to reach.')}`}
     ${toolSec('From runner.toml',toml.map(toolCard).join(''))}${loginsHTML()}
-    ${toolSec('This machine',`${terminalHTML()}${linksHTML()}${machinesHTML(d.machines)}${labHTML()}${httpsOfferHTML()}`)}
+    ${toolSec('This machine',`${terminalHTML()}${linksHTML()}${machinesHTML(d.machines)}${labOwnTool(d.tools)?'':labHTML()}${httpsOfferHTML()}`)}
     <div class="small">Every project on this machine shares its devices. Keys and passwords stay out of chats, but agents run as the same user here, so one that goes looking could find them.</div></div>`;
 }
 /* B222b: no typed word is in a device sheet's markup: keepFields() puts it back */
