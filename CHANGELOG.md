@@ -5,9 +5,15 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Added: chat UI test matrix over every provider (claude, codex, copilot, gemini, antigravity, ollama) at 390 and 1280 (T277)
+- Changed: R222 watcher notified F922 landed (R222)
+- Added: Paseo plugin trial showing Needs you cards in Paseo, with a report on what Paseo can replace (F922)
+- Fixed: the Tools page Lab opens the lab at its https tailnet address via agent-lab open, instead of the broken /lab/x/ relay (B1310)
+- Added: [models] provider = 'antigravity' (Settings label Antigravity); roles settle on agy's tiers and resolve to an agy command (F881a)
+- Fixed: tests/test_runner.py failed on main: [run] stack_max was undocumented in REFERENCE.md (B1374)
 - Changed: release 0.170.0 (V159)
 ## 0.170.0 (2027-01-01)
 
+- Added: trial Paseo plugin showing Needs you cards inside Paseo, and a report on what Paseo can replace (docs/research/R-paseo-plugin.md) (F922)
 - Changed: merge health note for F890h repairs (R246)
 - Changed: merge health note on empty repair sessions (R245)
 - Changed: a red merge batch finds every task that fails alone, testing both halves (in parallel worktrees when a gate slot is free) (F923)
