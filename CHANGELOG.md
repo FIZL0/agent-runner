@@ -4,6 +4,9 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: release 0.166.0 (V154)
+## 0.166.0 (2027-01-01)
+
 - Changed: checked the Antigravity used-up pool fallback against real agy usage (T321)
 - Fixed: Trim builds treats the binaries Cargo puts in a profile folder as build output (regression test for openmx's repair folder) (B1364)
 - Fixed: checked that the waste watcher's idle temp folder removal works for real (T331)
