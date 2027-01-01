@@ -2361,6 +2361,7 @@ done_test = ""            # what `done` runs before its commit in place of `test
 full_every_hours = 24     # with test_since: the whole `test` once none has passed for this long; 0 = never
 merge_test = true         # false = a merge runs no gate at all; rapid mode's default (as Paseo does)
 gates_max = 0             # merge queue gates at once, each in a kept worktree gate1..N; 0 = half the cores
+stack_max = 0             # merge queue entries stacked and gated at once; 0 = gates_max (F913)
 test_runs = 0             # merge queue test runs at once; 0 = a quarter of the cores, fewer under load
 full_gate_every = 10      # a merge runs the whole test gate once in this many (a release always does); the others run only the suites test_map picks; 0 = always whole
 slots = 3
