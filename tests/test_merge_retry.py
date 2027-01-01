@@ -178,4 +178,14 @@ check(MRB.bisect(['A', 'B'], lambda g: len(g) == 2) == [], 'F902: halves both gr
 got, _, _ = bis_case({'T1'}, n=4, unbuildable={'T0'})
 check(got == ['T1'], f'F902: a half that cannot be built is tried task by task: {got}')
 
+with tempfile.TemporaryDirectory() as t:  # B1371: a merge held by the main checkout's edits gets no repair session
+    d = Path(t)
+    glog = d / 'gate.log'
+    glog.write_text('uncommitted edits in the main checkout to files the merge changes: a.py', encoding='utf-8')
+    calls, waited = [], []
+    why = MR.repair('T9', 'main', d, glog, repair_merge=lambda *a: (calls.append(1), MR.RETRY[0])[1], git=git,
+                    edits=lambda: waited.append(1))
+    check(not calls, f'B1371: no repair session for a merge held by edits in the main checkout: {len(calls)}')
+    check(why == MR.RERUN_WHY and waited, f'B1371: it waits for the edits, then the merge runs again: {why!r}')
+
 sys.exit(1 if fails else 0)
