@@ -23,3 +23,5 @@ transcript). test_acp, test_acp_agy, test_acp_codex, test_acp_control still pass
   exercised.
 
 Session 2: brought wip/F890h files onto current main (acp.py/config.py hunks re-applied); added Settings words for run.acp_claude and run.stack_max (the latter missing on main, failed test_settings). test_acp*, test_config*, test_settings* pass.
+
+Session 3: the work is already on main (acp_claude.py, config key, acp.py wiring); test_acp_claude and test_acp pass. Nothing new to build here; the live opus D task, usage on the run page and control-chat page remain unverified (see above).

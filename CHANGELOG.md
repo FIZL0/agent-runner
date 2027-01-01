@@ -5,10 +5,21 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Removed: the Needs you digest card with Take all recommended (C124)
+- Changed: merge health note for C117 repairs (R265)
+- Changed: merge health note covers F891 repairs (R264)
+- Changed: merge health note for empty repairs (R262)
+- Added: [run] acp_claude runs Claude roles over ACP on the plan login (opt-in) (F890h)
+- Changed: research merge code split out of merge.py (C123)
+- Changed: release 0.174.0 (V163)
+## 0.174.0 (2027-01-01)
+
+- Fixed: Tools page Lab opens agent-lab's tailnet address instead of the broken /lab/x/ relay (B1310)
 - Changed: merge health note for the R261 gate count (R261)
 - Fixed: control press test waits for the Run card instead of failing with KeyError 'before' (B1375)
+- Fixed: a finished task waiting in the merge queue on its after: task says so in the log, and a dependency whose branch holds nothing of its own no longer holds it for ever (B1379)
 - Changed: merge health note for repairs (R260)
 - Fixed: merge-health note for agent-lab's 135 h merge corrected; cause filed as B1379 (T343)
+- Fixed: the stop-now watcher thread no longer dies with FileNotFoundError once the repo is removed (B1378)
 - Fixed: checked the main checkout guard hook is installed after a live push (T342)
 - Added: a test runs merge blame on a real red batch in two worktrees at once and checks it finds every culprit (T341)
 - Changed: release 0.173.0 (V162)

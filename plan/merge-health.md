@@ -344,3 +344,13 @@ Update (R260): agent-runner (omarchy-corsairai) 97 repairs, 8898 evictions in a 
 Update (T343): re-read agent-lab run.log. The 135 h task is T39: queued "1 of 1" at 2026-12-26 10:08:29, later entries (T37, T38, B20, B21) landed within minutes, T39 never merged and no line says why, until the run restart on 2027-01-01 01:33 merged it. Not parked: a silently lost merge queue entry. Corrects R249/R259. Filed B1379.
 
 Update (R261): agent-runner (omarchy-corsairai) 8880 gates for 57 gated landings (155.8 per landing, 0 gate min each). Same as R232/R244: stacked "failed on an entry ahead" restarts counted as gates (batch blame after memory-killed gates, R208, B1358 landed). The last 3000 run.log lines hold no "process killed" or "did not fix" line: clearing. Nothing new filed.
+
+Update (R262): agent-runner (omarchy-corsairai) 49 empty repair sessions. Same as R252/R234/R245: repairs run on memory-killed gates (R208, B1358 landed) or a dirty main checkout (B1371 done), so a session has nothing to commit. Recent run.log shows no new case: clearing. Nothing new filed.
+
+Update (R263): agent-runner (omarchy-corsairai) F890h repaired or started 3 times in a day. Same as R235/R246/R254: dirty main checkout (B1371, done), then F890h landed (f4dde2c8e) and is on main. Cleared. Nothing new filed.
+
+Update (R264): agent-runner (omarchy-corsairai) F891 repaired or started 3 times in a day. Same as R236/R247: held by a dirty main checkout (B1371, done), repair sessions committed nothing; F891 is landed. Nothing new filed.
+
+Update (R265): agent-runner (omarchy-corsairai) C117 repaired or started 3 times in a day. Same as R237/R248: its earlier draft was staged in the main checkout (B1370, R255/R238 trace the writer), repair sessions committed nothing; C117 is landed. Cleared. Nothing new filed.
+
+Update (R267): agent-lab (omarchy-corsairai) slow merges, median 0 min, worst 135 h 24 min with one gate at a time. Same as R259/T343: the worst case is T39, a silently lost merge queue entry until the run restart (B1379 filed). Median 0 is healthy; the figure stays in the window until it ages out. Nothing new filed.
