@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: checked test_web_home passes after B1369 (T336)
 - Changed: merge health note for R241 (R241)
 - Changed: release 0.168.1 (V157)
 ## 0.168.1 (2027-01-01)
