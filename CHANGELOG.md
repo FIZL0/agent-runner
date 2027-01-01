@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: control press test waits for the Run card instead of failing with KeyError 'before' (B1375)
 - Changed: merge health note for repairs (R260)
 - Fixed: merge-health note for agent-lab's 135 h merge corrected; cause filed as B1379 (T343)
 - Fixed: checked the main checkout guard hook is installed after a live push (T342)
