@@ -20,3 +20,4 @@
 - The new bridge message on screen (only compiled by the daemon; the old-install case was not re-run).
 - Answering a card from Paseo: not pressed, to not answer the person's real items.
 - Merged main: tests/test_settings.py failed on main (run.stack_max from F913 had no words); added them, then main got its own words for it; kept main's at the merge.
+- Merged main again: tests/test_web_control_press.py used the removed 'status' view (F927); it now uses Work ('plan'), passes.
