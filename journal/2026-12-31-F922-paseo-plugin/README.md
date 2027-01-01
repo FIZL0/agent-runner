@@ -15,3 +15,6 @@ Tried and failed:
 - The plugin screen's look in Paseo's app (row did not appear in the headless web app; cause not found).
 - Phone notifications (trial daemon had no relay).
 - A real Needs you item answered from Paseo (answer tested against a fake run page only, to not answer the person's items).
+- Retry session: brought the wip files over (the wip branch was behind main), review fix: seen list keeps items of projects whose run page is down.
+- Not verified: tsc after that fix (node_modules not in this worktree). tests/test_windows_posix_scan.py fails on main already (reaper.py), not this task's files.
+- Open from review: concept answers by option name untested against a real run page; sidebar row not showing in the headless app.

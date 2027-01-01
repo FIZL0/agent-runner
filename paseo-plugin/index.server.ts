@@ -37,7 +37,7 @@ export default function contribute(server: PluginServerContext) {
     // first start: every card already waiting counts as seen below, so nothing floods in
   }
   const look = async () => {
-    const { cards, error } = await needs();
+    const { cards, down, error } = await needs();
     if (error) return;
     for (const c of cards) {
       const key = `${c.project}/${c.id}`;
@@ -52,7 +52,10 @@ export default function contribute(server: PluginServerContext) {
       }).catch(() => undefined);
     }
     first = false;
-    seen = new Set(cards.map((c) => `${c.project}/${c.id}`));
+    // keep what was seen of a project whose run page is down this time, so it does not notify again on return
+    const gone = new Set(down.map((d) => d.project));
+    seen = new Set([...cards.map((c) => `${c.project}/${c.id}`),
+      ...[...seen].filter((k) => gone.has(k.split("/")[0]))]);
     try {
       writeFileSync(seenFile, JSON.stringify([...seen]));
     } catch {
