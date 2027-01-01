@@ -1,2 +1,2 @@
 """agent-runner: N terminal coding agents working through a markdown task list, unattended."""
-__version__ = "0.169.0"
+__version__ = "0.170.0"
