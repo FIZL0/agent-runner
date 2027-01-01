@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a pre-commit hook refuses a task session's commit in the main checkout (F934)
 - Changed: merge health note for C117 repairs (R248)
 - Changed: R255 research note on C117's staged draft (writer not found) (R255)
 - Changed: watcher R257 notified F922 landed (R257)
