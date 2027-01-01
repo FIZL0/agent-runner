@@ -27,3 +27,8 @@
 - Blocked again: the run must really be stopped and started (`agent-runner` in agent-lab).
 
 **Not verified**: T39 landing; agent-lab's run is still the old process on 0.143.3.
+
+## Reopened (after the restart)
+- Checked: agent-lab main has "Merge branch 'task/T39'" (c1233a2); run.log: T39 pushed main 2027-01-01T01:33, released in agent-lab 0.3.2. The check passes.
+
+**Not verified**: none
