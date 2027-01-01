@@ -61,6 +61,8 @@ def setup(root: Path, answers=(), claude: str = '', terminal: bool = True, creds
             mock.patch.object(S, 'open_chat', lambda r, text: None), \
             mock.patch.object(M, 'claude_program', lambda r: claude), mock.patch.object(builtins, 'input', answer), \
             mock.patch.object(login, 'stored', lambda: creds or {}), mock.patch.object(subprocess, 'run', run), \
+            mock.patch.object(login, 'agy_path', lambda: ''), \
+            mock.patch('agent_runner.antigravity.logged_in', lambda *a, **k: False), \
             mock.patch.dict('os.environ', {'GEMINI_API_KEY': ''}), contextlib.redirect_stdout(out):
         got = S.main(list(argv), cwd=root)
     CF._cfg.cache_clear()
@@ -122,7 +124,7 @@ def test_ghe_no_claude():
         root = repo(t)
         out, asked, runs = setup(root, ['9', 'copilot', 'not a host', 'https://Corp.ghe.com/', 'copilot:gpt-x'])
         has(out, r'1  Claude Code +not found', 'Claude is not found')
-        has(out, 'Use 1 to 5', 'a wrong pick is asked again')
+        has(out, 'Use 1 to 6', 'a wrong pick is asked again')
         has(out, 'bare host name', 'a wrong domain too')
         eq(words(runs), [['login', 'copilot', '--enterprise=corp.ghe.com']], 'the login, with the bare host')
         eq(len(runs), 1, 'no session is started')
