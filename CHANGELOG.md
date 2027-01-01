@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note for F890h repairs (R246)
 - Changed: merge health note on empty repair sessions (R245)
 - Changed: a red merge batch finds every task that fails alone, testing both halves (in parallel worktrees when a gate slot is free) (F923)
 - Changed: merge health note on gates per landing (R244)
