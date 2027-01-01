@@ -12,3 +12,5 @@ batch (up to 3 runs) while merge-gate.log shows a kill; batch_test calls it (mer
 After: tests/test_merge.py all checks passed.
 
 **Not verified**: a real OOM kill on the live run (counted only via the unit test with a fake gate).
+
+Reopened after B1365 landed: fix already on main (cfc2930b8); tests/test_merge.py passes again on current main.
