@@ -8,6 +8,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: release 0.173.0 (V162)
 ## 0.173.0 (2027-01-01)
 
+- Fixed: the fence now denies shell writes and git changes in the main checkout or another slot (B1376)
 - Changed: merge health note for F890h repairs (R254)
 - Changed: checked the lab error page at phone width (T340)
 - Changed: checked the re-check on a new main in a live run (T313)

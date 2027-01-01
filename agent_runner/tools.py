@@ -347,6 +347,74 @@ def fence(tool: str, tool_input: dict, cwd: str | Path, worktree: str | Path | N
             # is refused here, before it runs; F934's pre-commit hook still refuses the commit.
             return (f'the git fence: no `git {sub}` in the main checkout ({root}): it stages work there that '
                     f'belongs in your worktree ({own}). Run it in your worktree.')
+        if sub in GIT_WRITERS and own is not None and _foreign(where, own, root, slots, notes_dir):
+            return (f'the git fence: no `git {sub}` in {where}: it is outside your worktree ({own or "none"}). '
+                    'Work only in your worktree; the main checkout and the other slots belong to other work.')
+    target = own and _bash_write_target((tool_input or {}).get('command', ''), cwd, own, root, slots, notes_dir)
+    if target:
+        return (f'the git fence: this command writes {target}, outside your worktree ({own or "none"}). Change '
+                'files only in your worktree; the main checkout and the other slots belong to other work.')
+    return None
+
+
+# B1376: git subcommands that change a worktree or its index, and the shell's writes to a path
+GIT_WRITERS = {'apply', 'add', 'checkout', 'restore', 'stash', 'rm', 'mv', 'commit', 'merge', 'am', 'cherry-pick',
+               'switch', 'revert', 'rebase', 'reset', 'pull'}
+
+
+def _foreign(p: Path, own: Path | None, root: Path, slots: Path, notes_dir: Path) -> bool:
+    """`p` is in the main checkout (but its notes folder) or in a slot not this session's own."""
+    if _within(p, own):
+        return False
+    return _within(p, slots) or (_within(p, root) and not _within(p, notes_dir))
+
+
+def _bash_write_target(cmd: str, cwd: Path, own, root, slots, notes_dir) -> Path | None:
+    """B1376: the first absolute path in the main checkout or another slot that a redirect, `cp`, `mv`, `tee` or
+    `sed -i` in a shell command writes to, or None."""
+    toks = _tokens(cmd)
+    segs, seg = [], []
+    for t in toks + [';']:
+        if t in SEPARATORS:
+            segs.append(seg)
+            seg = []
+        else:
+            seg.append(t)
+    for seg in segs:
+        targets = []
+        words = []
+        i = 0
+        while i < len(seg):
+            t = seg[i]
+            m = re.match(r'^\d*(>>?|&>>?)(.*)$', t)
+            if m:
+                if m.group(2):
+                    targets.append(m.group(2))
+                elif i + 1 < len(seg):
+                    targets.append(seg[i + 1])
+                    i += 1
+                i += 1
+                continue
+            if re.match(r'^\d*<', t):  # an input redirect: skip its file
+                i += 1 if t.lstrip('0123456789<') else 2
+                continue
+            words.append(t)
+            i += 1
+        if words:
+            head = words[0].rsplit('/', 1)[-1]
+            args = [a for a in words[1:] if not a.startswith('-')]
+            if head in ('cp', 'mv', 'install') and args:
+                targets.append(args[-1])
+            elif head == 'tee':
+                targets += args
+            elif head == 'sed' and any(a == '-i' or a.startswith('-i') or a.startswith('--in-place') for a in words[1:]):
+                targets += args[1:]
+        for t in targets:
+            if not t.startswith(('/', '~')) or t.startswith('&'):
+                continue
+            f = _real(t, cwd)
+            if _foreign(f, own, root, slots, notes_dir):
+                return f
     return None
 
 
