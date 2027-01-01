@@ -33,3 +33,10 @@ stop it: it is the person's run, not a process I started. On 0.155.0, T39 is mer
 
 ## Not verified
 - T39 gating and landing in the live agent-lab run: needs that run restarted (above).
+
+## After (2027-01-01 01:33)
+The person's "restarted at 09:01" was not the agent-lab run: its run.pid still held pid 4139019 (started
+Dec 15), STATE still said 0.143.3 with T39 pending. With their go-ahead to stop and start it, I ran
+`agent-runner stop --force` then `agent-runner` in ~/repos/agent-lab. It came up on 0.169.0 and its log shows
+`01:33:18 T39: merged, ticked`, `01:33:22 T39: pushed main -> origin` under a minute after start; the merge
+queue is now empty. Check met. Not verified: none.
