@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: trial Paseo plugin showing Needs you cards inside Paseo, and a report on what Paseo can replace (docs/research/R-paseo-plugin.md) (F922)
 - Changed: merge health note on empty repair sessions (R245)
 - Changed: merge health note on gates per landing (R244)
 - Changed: merge health note for slow gate (R242)
