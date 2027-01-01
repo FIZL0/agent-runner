@@ -4,7 +4,10 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.168.1 (2027-01-01)
+
 - Changed: release 0.168.0 (V156)
+- Fixed: test_decide_frame_f569 picks its rows by id (B1369)
 ## 0.168.0 (2027-01-01)
 
 - Changed: merge health note for slow gates (R239)
