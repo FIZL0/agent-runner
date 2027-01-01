@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: the Tools page Lab opens the lab at its https tailnet address via agent-lab open, instead of the broken /lab/x/ relay (B1310)
 - Changed: release 0.170.0 (V159)
 ## 0.170.0 (2027-01-01)
 
