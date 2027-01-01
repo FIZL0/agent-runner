@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a draft of a task's own files left in the main checkout is saved to a patch and cleared before its merge instead of stopping the run (B1370)
 - Changed: merge.py's research-task checks and their test moved to merge_research.py (C123)
 - Changed: R222 watcher notified F922 landed (R222)
 - Added: Paseo plugin trial showing Needs you cards in Paseo, with a report on what Paseo can replace (F922)
