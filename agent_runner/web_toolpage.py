@@ -11,13 +11,14 @@ The tool's page must use relative addresses (as the run page itself does); root 
 from __future__ import annotations
 
 import hmac
+import http.client
 import re
 from http.cookies import SimpleCookie
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from agent_runner import state as S
-from agent_runner import web_lab
-
+HOP = {'connection', 'keep-alive', 'transfer-encoding', 'te', 'trailer', 'upgrade', 'proxy-authorization',
+       'proxy-authenticate', 'host', 'cookie', 'x-token', 'authorization'}
 COOKIE = 'ar_toolpage'
 _PATH = re.compile(r'^/toolpage/(\d{1,5})(/.*)?$')
 
@@ -73,7 +74,7 @@ def route(h, method: str, path: str) -> bool:
         return True
     if keyed and not cookie_ok(h):
         h._toolpage_cookie = f'{COOKIE}={key(h.server.token)}; HttpOnly; SameSite=Lax; Path=/'
-    web_lab._forward(_Cookied(h), method, port, target(m.group(2) or '/', urlsplit(h.path).query))
+    _forward(_Cookied(h), method, port, target(m.group(2) or '/', urlsplit(h.path).query))
     return True
 
 
@@ -98,3 +99,34 @@ class _Cookied:
             self._h.send_header('Set-Cookie', c)
             self._h._toolpage_cookie = ''
         self._h.end_headers()
+
+
+def _forward(h, method: str, port: int, target: str) -> None:
+    """Pass the request on to 127.0.0.1:PORT and stream its answer back (moved here from web_lab, B1383)."""
+    n = int(h.headers.get('Content-Length') or 0)
+    data = h.rfile.read(n) if n else None
+    headers = {k: v for k, v in h.headers.items() if k.lower() not in HOP}
+    conn = http.client.HTTPConnection('127.0.0.1', port, timeout=60)
+    try:
+        conn.request(method, target, body=data, headers=headers)
+        r = conn.getresponse()
+    except OSError as e:
+        conn.close()
+        h.send(502, '{"ok": false, "out": "the page did not answer: %s"}' % type(e).__name__)
+        return
+    try:
+        h.send_response(r.status)
+        for k, v in r.getheaders():
+            if k.lower() not in HOP:
+                h.send_header(k, v)
+        if r.getheader('Content-Length') is None:
+            h.send_header('Connection', 'close')
+            h.close_connection = True
+        h.end_headers()
+        while chunk := r.read1(65536):
+            h.wfile.write(chunk)
+            h.wfile.flush()
+    except OSError:
+        h.close_connection = True
+    finally:
+        conn.close()
