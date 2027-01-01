@@ -10,6 +10,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: checked ended sessions' scratch folders shrank from 117 GB to 84 MB on the desktop (T328)
 - Fixed: checked on the desktop that a leaked headless Chromium's throwaway profile is removed (B1360) (T330)
 - Fixed: T329 checked gate tree removal with real git; filed R227 for gates kept by detached test merges (T329)
+- Changed: merge health note for slow agent-runner merges (R228)
 - Fixed: test_check_exit no longer leaves an agent-runner-test-* folder in TMPDIR (T304)
 - Changed: merge health note for iFizBox F672 wait (R226)
 - Added: a test replays a red merge batch on real task branches (F903's split) (T325)
