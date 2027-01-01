@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: [run] stack_max caps how many merge-queue entries are gated at once (0 = gates_max) (F913)
 - Fixed: checked test_web_home passes after B1369 (T336)
 - Changed: merge health note for R241 (R241)
 - Changed: Search deeper's chat session runs on the cheapest model itself (F916)
