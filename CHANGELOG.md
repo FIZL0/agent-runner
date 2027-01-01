@@ -8,6 +8,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## 0.172.0 (2027-01-01)
 
 - Changed: merge health note for R250 repairs (R250)
+- Changed: R258 watcher notified that the Paseo plugin report landed (R258)
 - Changed: R238 research on stray main-checkout drafts (R238)
 - Added: a pre-commit hook refuses a task session's commit in the main checkout (F934)
 - Added: chat UI test matrix over every provider (claude, codex, copilot, gemini, antigravity, ollama) at 390 and 1280 (T277)
