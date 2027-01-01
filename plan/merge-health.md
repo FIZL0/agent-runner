@@ -364,3 +364,5 @@ Update (R270): agent-runner (omarchy-corsairai) 49 empty repair sessions. Same a
 Update (R271): agent-runner (omarchy-corsairai) F890h repaired or started 3 times in a day. Same as R263/R254/R246/R235: dirty main checkout (B1371, done); F890h is landed. Cleared. Nothing new filed.
 
 Update (R272): agent-runner (omarchy-corsairai) F891 repaired or started 3 times in a day. Same as R236/R247/R264: dirty main checkout (B1371, done), repairs committed nothing; F891 is landed. Nothing new filed.
+
+Update (R273): agent-runner (omarchy-corsairai) C117 repaired or started 3 times in a day. Same as R237/R248/R265: dirty main checkout handed to repair sessions that committed nothing; C117 is landed, B1371 done. Cleared. Nothing new filed.
