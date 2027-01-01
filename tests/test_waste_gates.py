@@ -56,6 +56,23 @@ with tempfile.TemporaryDirectory() as tmp:
     check('dirty kept', W.kept_work(root / 'gate3') == 'uncommitted changes')
     check('unpushed kept', 'unpushed' in W.kept_work(root / 'gate5'))
     check('clean has no kept work', W.kept_work(root / 'gate1') == '')
+    # F929: a detached test-merge of two refs is not kept; a merge with an unpushed parent is
+    gm = tmp / 'gm'
+    git(repo, 'worktree', 'add', '-q', '-b', 'task/x', str(gm))
+    git(gm, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'task')
+    git(gm, 'checkout', '-q', '--detach', 'main')
+    git(gm, 'branch', 'task/y')
+    git(gm, 'checkout', '-q', 'task/y')
+    git(gm, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'y')
+    git(gm, 'checkout', '-q', '--detach', 'main')
+    git(gm, '-c', 'user.name=t', '-c', 'user.email=t@t', 'merge', '-q', '--no-ff', '-m', 'test merge', 'task/x')
+    check('test-merge of pushed parents not kept', W.kept_work(gm) == '')
+    git(gm, '-c', 'user.name=t', '-c', 'user.email=t@t', 'merge', '-q', '--no-ff', '-m', 'queued', 'task/y')
+    check('stacked queued merges not kept', W.kept_work(gm) == '')
+    git(gm, 'checkout', '-q', '--detach', 'main')
+    git(gm, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'lost')
+    git(gm, '-c', 'user.name=t', '-c', 'user.email=t@t', 'merge', '-q', '--no-ff', '-m', 'm2', 'task/x')
+    check('merge with unpushed parent kept', 'unpushed' in W.kept_work(gm))
     old = [d.name for d in W.old_gates([root], time.time(), busy)]
     check('only the old idle clean gate is picked', old == ['gate1'])
 
