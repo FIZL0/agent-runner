@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: Paseo plugin: found why the Needs you row did not show (setup sheet over Allow); plain message for an old agent-runner install (F933)
 - Changed: merge health note for the R261 gate count (R261)
 - Fixed: control press test waits for the Run card instead of failing with KeyError 'before' (B1375)
 - Changed: merge health note for repairs (R260)
