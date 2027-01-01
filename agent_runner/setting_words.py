@@ -251,6 +251,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'run.gate_timeout': ('merge', 'Longest merge test', 'Seconds a merge test may run in all, even while busy. Too low fails slow tests.'),
     'run.fix_timeout': ('merge', 'Longest fix session', 'Seconds a session fixing a merge may run in all, even while busy. Then it gives up.'),
     'run.stall': ('merge', 'Stalled session after', 'Seconds a task session may sit quiet with no work before it counts as stalled. Then it is ended and its task blocked.'),
+    'run.stack_max': ('merge', 'Stack depth', 'How many merges are stacked and tested at once. 0: as many as gates at once.'),
     'run.gates_max': ('merge', 'Gates at once', 'How many merges are tested side by side, each in its own kept worktree. 0: half the cores.'),
     'run.stack_max': ('merge', 'Stack depth', 'How many queued merges are tested stacked at once. Fewer: a failing one holds back less. 0: gates at once.'),
     'run.test_runs': ('merge', 'Test runs at once', 'How many merge test runs go at once. 0: a quarter of the cores, fewer under load.'),

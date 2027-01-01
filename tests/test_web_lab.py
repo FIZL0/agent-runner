@@ -189,4 +189,34 @@ try:
     check(bool(procs) and procs[0].returncode is not None, True, 'the failed lab is reaped')
 finally:
     web_lab.sp.Popen, web_lab.command = real, saved
+# B1296a: a project whose runner.toml has a [run.tools.lab] entry with a page shows that one Lab, not the built-in too
+with tempfile.TemporaryDirectory() as d:
+    p = Path(d) / 'iFizBox'
+    (p / 'tools' / 'lab').mkdir(parents=True)
+    (p / 'tools' / 'lab' / 'adapter.py').write_text('ADAPTER = None\n')
+    web_lab.LAB_HOME = Path(d) / 'elsewhere'
+    check(web_lab.adapter(p), p / 'tools' / 'lab' / 'adapter.py', 'tools/lab/adapter.py is the adapter')
+    check(web_lab.here(p), True, 'an adapter alone: the built-in Lab')
+
+    class Cfg:
+        root = p
+        run = {'tools': {'lab': {'page': ':8765', 'start': 'x', 'check': 'true'}}}
+    saved_c = web_lab.S.C
+    web_lab.S.C = Cfg()
+    try:
+        check(web_lab.here(p), False, '[run.tools.lab] with a page: no built-in Lab')
+        Cfg.run = {'tools': {'lab': {'check': 'true'}}}
+        check(web_lab.here(p), True, 'a lab tool with no page keeps the built-in Lab')
+    finally:
+        web_lab.S.C = saved_c
+js = (Path(__file__).resolve().parent.parent / 'agent_runner' / 'page' / '099-labown.logic.js')
+r = subprocess.run(['node', '-e', (js.read_text(encoding='utf-8') if js.is_file() else '') +
+                    ';const c=JSON.parse(require("fs").readFileSync(0,"utf8"));'
+                    'process.stdout.write(JSON.stringify(c.map(t=>typeof labOwnTool==="function"&&labOwnTool(t))))'],
+                   input=json.dumps([[{'name': 'lab', 'source': 'runner.toml', 'page': ':8765'}],
+                                     [{'name': 'lab', 'source': 'runner.toml'}],
+                                     [{'name': 'lab', 'source': 'device', 'page': ':1'}], []]),
+                   capture_output=True, text=True, timeout=60)
+check(json.loads(r.stdout or 'null'), [True, False, False, False],
+      'the Tools page knows the project has its own Lab (so it hides the built-in card) ' + r.stderr[-300:])
 sys.exit(1 if bad else 0)
