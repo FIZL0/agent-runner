@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a task sent back by the re-check on a newer main no longer lands as left for a human when git's rename only failed its config write (B1377)
 - Changed: merge health note for F890h repairs (R254)
 - Changed: checked the lab error page at phone width (T340)
 - Fixed: checked that agent-lab T39 landed once its run restarted on B1263's code (T245)
