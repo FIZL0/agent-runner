@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: done's gate, before_start and other project hooks, on_exit, until and tool checks, and the review one-shot now end the processes they leave running, detached ones too (B1368)
 - Changed: release 0.167.0 (V155)
 ## 0.167.0 (2027-01-01)
 
