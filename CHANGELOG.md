@@ -7,6 +7,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: merge health note for F890h repairs (R254)
 - Changed: checked the lab error page at phone width (T340)
 - Fixed: checked that agent-lab T39 landed once its run restarted on B1263's code (T245)
+- Fixed: T339 checked tests/test_runner.py passes under load (no proj FileNotFoundError failure) (T339)
 - Changed: release 0.172.0 (V161)
 ## 0.172.0 (2027-01-01)
 
