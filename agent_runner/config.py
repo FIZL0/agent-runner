@@ -420,6 +420,8 @@ TIERS: dict[str, dict[str, str]] = {
     'copilot': {'opus': 'claude-opus-5.5', 'sonnet': 'claude-sonnet-5.5', 'haiku': 'claude-haiku-5.5'},
     'codex': {'opus': 'gpt-6.2-sol', 'sonnet': 'gpt-6.1-terra', 'haiku': 'gpt-6-luna'},
     'gemini': {'opus': 'gemini-pro-latest', 'sonnet': 'gemini-flash-latest', 'haiku': 'gemini-flash-lite-latest'},
+    # F881a: agy's own (agent_runner/antigravity.py TIERS, kept in step there)
+    'antigravity': {'opus': 'gemini-4-hydrogen-high', 'sonnet': 'gemini-4-neon-medium', 'haiku': 'gemini-4-carbon-low'},
 }
 
 
@@ -502,9 +504,9 @@ def parse_model(value: str, providers: dict[str, dict] | None = None, local: boo
     head, at, login = head.partition('@')  # F504: 'claude@work:opus' pins claude's login 'work'
     if at and (head != 'claude' or not login or not login.replace('-', 'a').replace('_', 'a').isalnum()):
         raise SystemExit(f'agent-runner: {where} = {value!r}: only claude has logins to pin, as claude@<login>:<model>')
-    if head not in PROVIDERS and head not in providers:
+    if head not in PROVIDERS and head not in CLI_PROVIDERS and head not in providers:
         raise SystemExit(f'agent-runner: {where} = {value!r}: unknown provider {head!r}; use one of '
-                         f'{", ".join([*PROVIDERS, *providers])}, or define it in [models.providers.{head}]')
+                         f'{", ".join([*PROVIDERS, *CLI_PROVIDERS, *providers])}, or define it in [models.providers.{head}]')
     if not rest:
         raise SystemExit(f'agent-runner: {where} = {value!r}: no model after {head}:')
     if not local and (head in LOCAL_PROVIDERS or providers.get(head, {}).get('local')):
@@ -542,8 +544,9 @@ def pinned_login(model: str) -> tuple[str, str | None]:
 def model_provider(given: object, providers: dict[str, dict] | None = None, local: bool = False) -> str:
     """F443: `[models] provider`, checked: a built-in or `providers` name, a local one only with `local`."""
     providers = providers or {}
-    if not isinstance(given, str) or given not in (*PROVIDERS, *providers):
-        raise SystemExit(f'agent-runner: [models] provider must be one of {", ".join([*PROVIDERS, *providers])}, '
+    if not isinstance(given, str) or given not in (*PROVIDERS, *CLI_PROVIDERS, *providers):
+        raise SystemExit(f'agent-runner: [models] provider must be one of '
+                         f'{", ".join([*PROVIDERS, *CLI_PROVIDERS, *providers])}, '
                          f'not {given!r}')
     if not local and (given in LOCAL_PROVIDERS or providers.get(given, {}).get('local')):
         raise SystemExit(f'agent-runner: [models] provider = {given!r} is a local provider, refused unless '
@@ -559,7 +562,7 @@ def model_tiers(given: object, providers: dict[str, dict] | None = None) -> dict
     out = {p: dict(t) for p, t in TIERS.items()}
     for p, t in given.items():
         where = f'agent-runner: [models.tiers.{p}]'
-        if p == 'claude' or p not in (*PROVIDERS, *(providers or {})):
+        if p == 'claude' or p not in (*PROVIDERS, *CLI_PROVIDERS, *(providers or {})):
             raise SystemExit(f'{where}: not a provider other than claude')
         if not isinstance(t, dict) or not all(k in TIER_NAMES and isinstance(v, str) and v and ':' not in v
                                               for k, v in t.items()):
@@ -581,6 +584,15 @@ def harness_model(value: str, providers: dict | None = None) -> bool:
     provider other than claude, built in or one of `providers`."""
     head, sep, _ = (value or '').partition(':')
     return bool(sep) and head != 'claude' and (head in PROVIDERS or head in (providers or {}))
+
+
+def cli_command(model: str, prompt: str, effort: str = '') -> list[str] | None:
+    """F881a: the command a role's settled model runs as when its provider is an agent CLI of its own
+    (CLI_PROVIDERS: 'antigravity:<id>' -> `agy -p ...`); None for any other model."""
+    if (model or '').partition(':')[0] != 'antigravity':
+        return None
+    from agent_runner import antigravity
+    return antigravity.command(prompt, model, effort)
 
 
 def _toml_value(v) -> str:
@@ -1229,10 +1241,10 @@ class Config:
         `[models] sizes` (F470, `size`: the task's `size:` field), else its kind's in
         `[models.kinds]` (the id's letters: 'P17a' is P), else `[models] code`."""
         if own:  # F106a: 'claude:<model>' runs as the bare name; F106c: another provider's as '<provider>:<model>'
-            if own.partition(':')[0] not in (*PROVIDERS, *self.providers):
+            if own.partition(':')[0] not in (*PROVIDERS, *CLI_PROVIDERS, *self.providers):
                 own = on_provider(own, self.model_provider, self.tiers)  # F443: a bare name is the provider's
             provider, model = parse_model(own, self.providers, True, 'model') \
-                if own.partition(':')[0] in (*PROVIDERS, *self.providers) else ('claude', own)
+                if own.partition(':')[0] in (*PROVIDERS, *CLI_PROVIDERS, *self.providers) else ('claude', own)
             return model if provider == 'claude' else f'{provider}:{model}'
         if size and (by_size := self.sizes.get(size)):
             return by_size
