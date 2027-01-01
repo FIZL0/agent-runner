@@ -75,7 +75,7 @@ class Env:
         git(self.wt, 'checkout', '-q', '-B', 'task/F1', 'main')
 
     def configure(self, run: str, models: str = ''):
-        (self.repo / 'runner.toml').write_text(f'[run]\n{run}\n' + (f'\n[models]\n{models}' if models else ''),
+        (self.repo / 'runner.toml').write_text(f'[run]\n{run}\n' + ('' if 'acp' in run else 'acp = false\n') + (f'\n[models]\n{models}' if models else ''),
                                                encoding='utf-8')
         RS.init(self.repo)
         RS.share(C=Config(self.repo))

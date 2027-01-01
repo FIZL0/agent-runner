@@ -36,7 +36,7 @@ for k in ('GEMINI_API_KEY', 'ACME_KEY', 'AGENT_RUNNER_REPO', 'AGENT_RUNNER_SLOT'
     os.environ.pop(k, None)
 repo = fake_repo(tmp)
 (repo / 'runner.toml').write_text(
-    '[run]\nremote = false\n[models]\nlocal = true\n[models.providers.acme]\nkind = "openai"\n'
+    '[run]\nremote = false\nacp = false\n[models]\nlocal = true\n[models.providers.acme]\nkind = "openai"\n'
     'url = "https://user:pw-SECRET@api.acme.example/v1"\nkey_env = "ACME_KEY"\n[models.providers.lab]\nkind = "openai"\n'
     'url = "http://localhost:8000/v1"\n[models.providers."--x y"]\nkind = "openai"\nurl = "https://x.example"\nkey_env = "X"\n',
     encoding='utf-8')
