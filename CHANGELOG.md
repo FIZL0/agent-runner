@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: checked that the waste watcher's idle temp folder removal works for real (T331)
 - Fixed: test_check_exit no longer leaves an agent-runner-test-* folder in TMPDIR (T304)
 - Changed: merge health note for iFizBox F672 wait (R226)
 - Changed: checked Copilot's usage reading for the run page (F890b follow-up) (T324)
