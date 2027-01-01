@@ -12,6 +12,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## 0.176.0 (2027-01-01)
 
 - Changed: antigravity provider rechecked after B1375 (F881a)
+- Fixed: Paseo plugin: found why the Needs you row did not show (setup sheet over Allow); plain message for an old agent-runner install (F933)
 - Changed: merge health note covers F891 repeat (R272)
 - Changed: merge health note for empty repairs (R270)
 - Changed: release 0.175.0 (V164)
