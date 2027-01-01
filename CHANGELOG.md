@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note for C117 repairs (R248)
 - Changed: watcher R257 notified F922 landed (R257)
 - Changed: a red merge batch now finds every task that broke it, testing both halves (F923)
 - Fixed: a Lab that does not start shows a readable page with its last output lines and a link back to Tools (B1296b)
