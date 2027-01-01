@@ -59,6 +59,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Fixed: fix and repair sessions no longer leave detached processes running after they end or time out (B1351)
 - Fixed: the Windows POSIX scan test passes again (gate_pool, waste watcher guards) (B1365)
 - Fixed: a batch whose merge gate is killed for low memory runs again as it is, instead of blaming and evicting its tasks (B1358)
+- Changed: the user hook code moved out of config.py into config_hook.py (no behaviour change). (C117)
 - Added: a gate record (.runner/gates.jsonl) with each merge gate's times, depth, result and suites; the waste watcher reads true gate minutes from it (F926)
 - Fixed: the waste watcher now removes a leaked headless Chromium's profile folder when Chromium rewrote its command line (B1360)
 - Added: with [run] acp on, ollama and [models.providers] models run through opencode acp, with OpenCode's own logins kept out (F890f)

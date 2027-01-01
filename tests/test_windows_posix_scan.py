@@ -19,9 +19,9 @@ ATTRS = {'killpg', 'getuid', 'getgid', 'geteuid', 'setsid', 'getpgid'}
 PATHS = ('/tmp', '/dev/null')
 
 BASELINE = {
-    'attach.py': 3, 'config.py': 2, 'control_misc.py': 1, 'device_page.py': 2,
+    'attach.py': 3, 'config.py': 0, 'config_hook.py': 2, 'control_misc.py': 1, 'device_page.py': 2,
     'devices.py': 1, 'merge.py': 2, 'slots.py': 4, 'tools_terminal.py': 3,
-    'vitals.py': 1, 'watch.py': 2,
+    'vitals.py': 1, 'watch.py': 2, 'gate_pool.py': 1, 'waste_stuck.py': 1, 'waste_disk.py': 1,
     'merge_health_runs.py': 1,  # B1115: a shell line for the remote host over ssh, not this machine's
     'dbus_wire.py': 1,  # B1183: D-Bus session bus auth (Linux-only tray), never run on Windows
     'sudo_steps.py': 1,  # B1205: F797's askpass shell text ('</dev/null'), run by sh for sudo, never on Windows
