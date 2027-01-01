@@ -713,42 +713,27 @@ def suspect(base: str, merged: str) -> str:
                  (m := rx.search(l)) and not any(m.group(0) in g for g in gone)), '')
 ALONE: set[str] = set()  # tasks `blame` found breaking a batch: they merge in a turn of their own
 FAILED: dict[str, list[str]] = {}  # the tests `tested` last saw fail on a task's merge, by the task
-def blame(tids: list[str], d: Path, base: str, names: list[str]) -> list[str]:
-    """The task of a batch whose gate failed `names` that fails them by itself, found by halving: half the batch
-    merged on `base` and `[run] retest` of just those; the half that fails is halved again, or, when it passes,
-    the other half is. So a batch of 10 costs about 4 retests, not 10. Only a task seen failing alone is
-    blamed; a second culprit in the half not searched stays in the batch, whose next gate finds it. [] when
-    none fails alone (a clash between them) or there is no retest. Leaves `d` clean, detached at `base`."""
-    cmd = C.run['retest'].replace('{names}', ' '.join(map(plat.quote, names)))
-    env = merge_env()
+def blame(tids: list[str], d: Path, base: str, names: list[str], branch: str = '') -> list[str]:
+    """F923: every task of a batch whose gate failed `names` that fails them by itself: merge_blame tests both
+    halves (at once, in the merge worktree and `blame2`, when a gate slot is free) and splits each red half
+    again. [] when none fails alone (a clash) or there is no retest. Leaves `d` clean, detached at `base`."""
+    from agent_runner import merge_blame
+    cmd, env = C.run['retest'].replace('{names}', ' '.join(map(plat.quote, names))), merge_env()
 
-    def fails(group: list[str]) -> bool | None:
-        """Whether `group` merged on the base fails `names`; None when it will not merge there."""
-        git('merge', '--abort', cwd=d)
-        clean(d)
-        git('checkout', '-q', '--detach', base, cwd=d)
+    def reset(w: Path) -> None:
+        git('merge', '--abort', cwd=w)
+        clean(w)
+        git('checkout', '-q', '--detach', base, cwd=w)
+
+    def fails_in(group: list[str], w: Path) -> bool | None:
+        reset(w)
         for t in group:
-            if (files := merge_into(d, fixed(t), f'Merge task/{t} alone', t)) is None or files and not joined(files, t, d):
+            if (files := merge_into(w, fixed(t), f'Merge task/{t} alone', t)) is None or files and not joined(files, t, w):
                 return None
-        rc, said = hook(f'blame: the retest of {", ".join(group)}', cmd, d, env)
-        if rc is None:
-            return None
-        return bool(rc and set(re.findall(C.run['failures'], said, re.M)) & set(names))
-
-    def search(group: list[str], failing: bool) -> list[str]:
-        if len(group) == 1:
-            return group if failing or fails(group) else []
-        half, rest = group[:len(group) // 2], group[len(group) // 2:]
-        if (f := fails(half)) is None:  # cannot build the half: each of the group alone
-            return next(([t] for t in group if fails([t])), [])
-        return search(half, True) if f else search(rest, False)  # `rest` may pass too: a clash across halves
-
-    try:
-        return search(tids, False)
-    finally:
-        git('merge', '--abort', cwd=d)
-        clean(d)
-        git('checkout', '-q', '--detach', base, cwd=d)
+        rc, said = hook(f'blame: the retest of {", ".join(group)}', cmd, w, env)
+        return merge_blame.failed_names(rc, said, names, C.run['failures'])
+    dirs = [d] + ([worktree('blame2', branch)] if branch and len(tids) > 2 and merge_blame.free_slots() > 1 else [])
+    return merge_blame.blame(tids, dirs, fails_in, reset)
 
 
 def merge(tid: str, branch: str) -> str | bool | None:
@@ -1393,7 +1378,7 @@ def batch_test(t: BatchTurn):
     UNDER.clear()
     drop_ahead()  # built on a merge that does not land as it is
     names = FAILED.pop(tid, [])
-    if riders and names and (bad := blame([tid, *riders], d, base, names)):
+    if riders and names and (bad := blame([tid, *riders], d, base, names, branch)):
         ALONE.update(bad)
         log(f'{tid}: the batch fails {", ".join(names)}; {", ".join(bad)} '
             f'fail{"s" if len(bad) == 1 else ""} them alone, so '
