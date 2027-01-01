@@ -19,3 +19,4 @@
   check here is the web build at 390 px.
 - The new bridge message on screen (only compiled by the daemon; the old-install case was not re-run).
 - Answering a card from Paseo: not pressed, to not answer the person's real items.
+- Merged main: tests/test_settings.py failed on main (run.stack_max from F913 had no words); added them in setting_words.py.
