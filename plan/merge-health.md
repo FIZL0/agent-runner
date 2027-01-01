@@ -336,3 +336,5 @@ Update (R251): agent-runner (omarchy-corsairai) 9223 gates for 31 gated landings
 Update (R252): agent-runner (omarchy-corsairai) 49 repair sessions committed nothing. Same as R234/R245: memory-killed gates (R208, B1358 landed) and a dirty main checkout handed to a repair session (B1371 done). The last 3000 run.log lines hold no "did not fix", "process killed" or "uncommitted edits" line: clearing. Nothing new filed.
 
 Update (R254): agent-runner (omarchy-corsairai) F890h repaired or started 3 times in a day. Same as R235/R246: dirty main checkout (B1371, done) and a conflict in setting_words.py handed once to a fix session that resolved it; F890h then landed on main at 01-01 05:46 and was pushed. Cleared. Nothing new filed.
+
+Update (R259): agent-lab (omarchy-corsairai) slow merges, median 0 min, worst 135 h 24 min with one gate at a time. Same as R249: median 0 is healthy; the worst case is one old task that sat parked before it landed, not a gate or merge fault. Nothing new filed.
