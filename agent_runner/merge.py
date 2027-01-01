@@ -147,9 +147,9 @@ def fix_session(prompt: str, cwd: Path, fh, keep: dict | None = None, fork: str 
     more = backend().fork_flags(fork) if fork else []
     env = {**os.environ, **env_vars(slot_env(None))}
     idle, out = C.run['idle_timeout'], getattr(fh, 'name', None)  # B1097: a hung session stops early
-    return freeze.run(fix_cmd(prompt) + more, cwd=str(cwd), stdout=fh, stderr=sp.STDOUT, stdin=sp.DEVNULL,
-                      env=env, timeout=timeout,
-                      communicate=lambda p, t: quiet.communicate(p, t, out, idle)).returncode
+    return freeze.run(reaper.session_argv(fix_cmd(prompt) + more), cwd=str(cwd), stdout=fh, stderr=sp.STDOUT, stdin=sp.DEVNULL,
+                      env=env, timeout=timeout,  # B1351: what it leaves running ends with it
+                      communicate=reaper.stopping(lambda p, t: quiet.communicate(p, t, out, idle))).returncode
 
 
 def wait_session(pid: int, until: float) -> bool:

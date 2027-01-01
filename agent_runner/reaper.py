@@ -186,8 +186,30 @@ def gate_argv(cmd: str) -> list[str] | None:
     return [sys.executable, '-I', str(Path(__file__).resolve()), cmd] if sys.platform.startswith('linux') else None
 
 
-def main(cmd: str) -> int:
-    """Run `cmd` in a shell, then end what it left. A SIGTERM ends it all at once. Its exit code."""
+def session_argv(argv: list[str]) -> list[str]:
+    """B1351: the argv form of `gate_argv`, for an agent session (fix, repair): `argv` itself where it cannot."""
+    return [sys.executable, '-I', str(Path(__file__).resolve()), '--', *argv] if sys.platform.startswith('linux') else list(argv)
+
+
+def stopping(communicate):
+    """B1351: `communicate` for a process started by `session_argv`, which a time-out or stop ends with SIGTERM to
+    its group, waiting for it to end what it started, before the caller's SIGKILL (which would leave those behind)."""
+    def run(p, timeout):
+        try:
+            return communicate(p, timeout)
+        except BaseException:
+            try:
+                if sys.platform.startswith('linux'):  # session_argv's reaper is only there
+                    os.killpg(p.pid, signal.SIGTERM)
+                    p.wait(timeout=15)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+            raise
+    return run
+
+
+def main(cmd: str | list[str]) -> int:
+    """Run `cmd` in a shell (an argv list as it is), then end what it left. A SIGTERM ends it all at once. Its exit code."""
     ended, waiting = [], [True]
 
     def stop(sig, _frame) -> None:
@@ -200,7 +222,7 @@ def main(cmd: str) -> int:
     try:
         for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
             signal.signal(s, stop)
-        p = subprocess.Popen(cmd, shell=True)
+        p = subprocess.Popen(cmd, shell=isinstance(cmd, str))
         p.wait()  # blocking: a poll loop here spends CPU, and a hung gate must look idle (B1097)
         waiting.clear()
     except InterruptedError:
@@ -215,6 +237,6 @@ def main(cmd: str) -> int:
 
 
 if __name__ == '__main__':
-    code = main(sys.argv[1])
+    code = main(sys.argv[2:] if sys.argv[1] == '--' else sys.argv[1])
     sys.stdout.flush()
     os._exit(code)  # B1344: finalizing restores SIG_DFL, and a repeated SIGTERM then would kill it as -15
