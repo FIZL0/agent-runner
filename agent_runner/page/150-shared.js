@@ -217,7 +217,8 @@ function talkSplit(){
   app.classList.toggle('talksplit',on);
   if(on){const h=talkSplitHTML();if(el._h!==h){el._h=h;el.innerHTML=h}}
 }
-/* B1337: the Lab row opens the agent-lab project's run page (the old built-in /lab is gone); only where Runner Home
-   lists agent-lab, so the row is hidden when agent-lab is not registered */
+/* B1337: the Lab row, only where Runner Home lists agent-lab. B1310: its Open runs agent-lab open on the agent-lab
+   project (its run's /lab/open) and lands on the lab's https tailnet address, in a new tab */
 const labProject=()=>HB&&typeof projectsNow==='function'?projectsNow().find(p=>p.key==='agent-lab'||/(^|\/)agent-lab\/?$/.test(String(p.root||''))):null;
-const labHTML=()=>{const p=labProject();return p?card(`<div class="row setline"><span class="grow"><b>Lab</b><div class="small">Try changes to the page live and ask for them in a chat, in the agent-lab project.</div></span><a class="btn" href="${esc(projectHref(p.key))}" data-pkey="${esc(p.key)}">Open</a></div>`,'','data-k="lab"'):''};
+const labOpenHref=key=>HB+'p/'+encodeURIComponent(key)+'/lab/open?t='+encodeURIComponent(T||'');
+const labHTML=()=>{const p=labProject();return p?card(`<div class="row setline"><span class="grow"><b>Lab</b><div class="small">Try changes to the page live and ask for them in a chat, in the agent-lab project.</div></span><a class="btn" href="${esc(labOpenHref(p.key))}" target="_blank" rel="noopener">Open</a></div>`,'','data-k="lab"'):''};

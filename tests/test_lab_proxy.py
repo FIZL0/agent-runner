@@ -105,7 +105,7 @@ try:
     js = (ROOT / 'agent_runner/page/150-shared.js').read_text()
     tools = (ROOT / 'agent_runner/page/130-tools.js').read_text()
     check('the Lab row is on Tools, opening the agent-lab project when Runner Home lists it',
-          'labHTML()' in tools and 'labProject()' in js and "tq('lab" not in js and 'projectHref(p.key)' in js)
+          'labHTML()' in tools and 'labProject()' in js and "tq('lab" not in js and 'labOpenHref(p.key)' in js and "/lab/open?t=" in js)
 finally:
     web_lab.stop_all()
     srv.stop()
