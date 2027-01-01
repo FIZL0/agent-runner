@@ -289,9 +289,11 @@ def shell(cmd: str, cwd, env: dict | None, timeout: float) -> tuple[int | None, 
     """Run a project's command in a shell at `cwd` for at most `timeout` seconds: (its exit code, stdout and
     stderr), or (None, '') when it ran past and was stopped. The core of state.hook and done.gate (C16); each
     says in its own way that one ran past."""
-    try:
-        r = freeze.run(cmd, shell=True, cwd=str(cwd), capture_output=True, text=True, errors='replace',
-                       env=env, timeout=timeout, **_no_core())
+    from agent_runner import pause_hold, reaper
+    a = reaper.shell_args(cmd)
+    try:  # B1368: under the reaper, which a time-out or stop asks to end what it started
+        r = freeze.run(a['args'], shell=a['shell'], cwd=str(cwd), capture_output=True, text=True, errors='replace',
+                       env=env, timeout=timeout, communicate=reaper.stopping(pause_hold.communicate), **_no_core())
     except subprocess.TimeoutExpired:
         return None, ''
     return r.returncode, (r.stdout or '') + (r.stderr or '')
