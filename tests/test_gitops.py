@@ -12,7 +12,7 @@ from _check import check, eq, git, report
 
 from agent_runner import config as CF  # noqa: E402
 from agent_runner import state as state_m
-from agent_runner.gitops import push, sync_submodules  # noqa: E402
+from agent_runner.gitops import guard_main, push, sync_submodules  # noqa: E402
 
 
 def commit(d: Path, name: str, text: str) -> None:
@@ -75,6 +75,34 @@ def test_submodule_bump() -> None:
         eq(git(wt / 'extern/sub', 'rev-parse', 'HEAD'), new, 'the gate worktree ends on the new submodule commit')
 
 
+def test_main_guard() -> None:
+    """F934: a slot session's commit in the main checkout is refused; in its worktree it goes through."""
+    import os
+    import subprocess
+    with tempfile.TemporaryDirectory() as t:
+        tmp = Path(t)
+        repo, wt = tmp / 'repo', tmp / 'wt'
+        repo.mkdir()
+        git(repo, 'init', '-q', '-b', 'main')
+        commit(repo, 'a.txt', 'one')
+        git(repo, 'worktree', 'add', '-q', str(wt), '-b', 'task/X3')
+        check(bool(guard_main(repo)), 'the hook is installed')
+        eq(guard_main(repo), '', 'a second call changes nothing')
+        env = {**os.environ, 'AGENT_RUNNER_SLOT': '1'}
+        env.pop('AGENT_RUNNER_MAIN_OK', None)
+
+        def slot_commit(d: Path) -> int:
+            (d / 'b.txt').write_text('x', encoding='utf-8')
+            subprocess.run(['git', 'add', 'b.txt'], cwd=str(d), env=env, check=True)
+            return subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'b'],
+                                  cwd=str(d), env=env, capture_output=True).returncode
+        check(slot_commit(repo) != 0, 'a slot session cannot commit in the main checkout')
+        eq(slot_commit(wt), 0, 'a slot session commits in its worktree')
+        plain = {k: v for k, v in env.items() if k != 'AGENT_RUNNER_SLOT'}
+        eq(subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'runner'],
+                          cwd=str(repo), env=plain, capture_output=True).returncode, 0, 'the runner still commits there')
+
+
 if __name__ == '__main__':
     import sys
-    sys.exit(report([test_stale_attempt, test_submodule_bump]))
+    sys.exit(report([test_stale_attempt, test_submodule_bump, test_main_guard]))
