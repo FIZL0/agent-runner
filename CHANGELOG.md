@@ -4,6 +4,8 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+## 0.169.0 (2027-01-01)
+
 - Changed: REFERENCE says [models] move_on is off by default (D19)
 - Fixed: checked the Provider order list on Settings fits a 390 px phone screen (T337)
 - Added: Provider order in Settings: an ordered list of logged-in providers and a switch to move to the next login when a limit is reached (F891)
