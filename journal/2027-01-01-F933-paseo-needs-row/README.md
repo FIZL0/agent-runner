@@ -23,3 +23,4 @@
 - Merged main again: tests/test_web_control_press.py used the removed 'status' view (F927); it now uses Work ('plan'), passes.
 - Also fixed on main's behalf: test_web_talk (sidebar's 4th view is Work since F927) and test_windows_posix_scan (reaper.py's end_group killpg, guarded by an early return, counted in BASELINE).
 - Main's test_windows_posix_scan failed on F934's guard hook text in gitops.py; added it to BASELINE. Earlier wip test edits were already on main, not brought over.
+- Merged main: test_no_claude's 'main moves' commit ran with the slot's AGENT_RUNNER_SLOT and F934's guard hook refused it; the helper now drops that variable. Passes.

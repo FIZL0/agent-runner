@@ -389,7 +389,8 @@ def test_run(tmp: Path) -> None:
                     f'r = {str(root)!r}\npathlib.Path(r, "a.txt").write_text("from main\\n")\n'
                     'end = time.monotonic() + 30\n'
                     'while True:\n'
-                    '    p = subprocess.run(["git", "-C", r, "commit", "-qam", "main moves"], capture_output=True, text=True)\n'
+                    '    p = subprocess.run(["git", "-C", r, "commit", "-qam", "main moves"], capture_output=True, text=True,\n'
+                    '                       env={k: v for k, v in __import__("os").environ.items() if k != "AGENT_RUNNER_SLOT"})\n'  # F934's guard hook: a person moves main here, not the slot
                     '    if not p.returncode or "index.lock" not in p.stderr or time.monotonic() > end:\n'
                     '        break\n'
                     '    time.sleep(0.05)\n'
