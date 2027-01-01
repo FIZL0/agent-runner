@@ -342,6 +342,11 @@ def fence(tool: str, tool_input: dict, cwd: str | Path, worktree: str | Path | N
             return 'the git fence: no `git clean`: it deletes files for good. Delete only paths you name in full.'
         if sub == 'checkout' and '.' in args:
             return 'the git fence: no `git checkout -- .`: it throws away every uncommitted change.'
+        if sub in MAIN_STAGING and own is not None and main_checkout_call(where, root, slots, own):
+            # F935 (R238/R255): `git add` has no git hook, so a slot session's staging in the main checkout
+            # is refused here, before it runs; F934's pre-commit hook still refuses the commit.
+            return (f'the git fence: no `git {sub}` in the main checkout ({root}): it stages work there that '
+                    f'belongs in your worktree ({own}). Run it in your worktree.')
         if sub in GIT_WRITERS and _foreign(where, own, root, slots, notes_dir):
             return (f'the git fence: no `git {sub}` in {where}: it is outside your worktree ({own or "none"}). '
                     'Work only in your worktree; the main checkout and the other slots belong to other work.')
@@ -411,6 +416,14 @@ def _bash_write_target(cmd: str, cwd: Path, own, root, slots, notes_dir) -> Path
             if _foreign(f, own, root, slots, notes_dir):
                 return f
     return None
+
+
+MAIN_STAGING = {'add', 'stage', 'commit', 'rm', 'mv', 'apply', 'am', 'merge', 'cherry-pick', 'revert', 'stash'}
+
+
+def main_checkout_call(where: Path, root: Path, slots: Path, own: Path) -> bool:
+    """F935: a git call run in the project's main checkout, not in the slot's own worktree nor another slot."""
+    return _within(where, root) and not _within(where, own) and not _within(where, slots)
 
 
 def fence_hook(argv: list[str]) -> int:

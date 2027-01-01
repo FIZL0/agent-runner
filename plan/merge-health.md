@@ -328,3 +328,11 @@ Update (R247): agent-runner (omarchy-corsairai) F891 repaired or started 3 times
 Update (R248): agent-runner (omarchy-corsairai) C117 repaired or started 3 times in a day. Same as R237: a dirty main checkout (stale staged draft of C117, B1370) handed to repair sessions that committed nothing; B1371 is done. Nothing new filed.
 
 Update (R249): agent-runner (omarchy-corsairai) slow merges, median 0 min, worst 135 h 24 min with one gate at a time. Median 0 is healthy. The 135 h worst case is a single old task that sat parked (waiting on a person or a blocked/parked wip branch) before it landed, not a gate or merge fault; the same dirty-checkout and memory-kill causes (B1371, B1358) are landed. Nothing new filed.
+
+Update (R250): agent-runner (omarchy-corsairai) 97 repairs, 9241 evictions in a day. Same as R225/R241/R243: evictions inflated by batch blame, repairs are memory-killed gates (R208, B1358 landed) plus the dirty main checkout stop (B1371 done). The last 3000 run.log lines hold no "did not fix", "process killed" or "uncommitted edits" line: clearing. Nothing new filed.
+
+Update (R251): agent-runner (omarchy-corsairai) 9223 gates for 31 gated landings (297.5 per landing, 0 gate min each). Same as R244: the stacked "failed on an entry ahead" batch-blame storm counts every restarted member as a gate; 0 minutes says they ended at once. B1358 is landed and the storm is clearing. No new cause; nothing new filed.
+
+Update (R252): agent-runner (omarchy-corsairai) 49 repair sessions committed nothing. Same as R234/R245: memory-killed gates (R208, B1358 landed) and a dirty main checkout handed to a repair session (B1371 done). The last 3000 run.log lines hold no "did not fix", "process killed" or "uncommitted edits" line: clearing. Nothing new filed.
+
+Update (R254): agent-runner (omarchy-corsairai) F890h repaired or started 3 times in a day. Same as R235/R246: dirty main checkout (B1371, done) and a conflict in setting_words.py handed once to a fix session that resolved it; F890h then landed on main at 01-01 05:46 and was pushed. Cleared. Nothing new filed.
