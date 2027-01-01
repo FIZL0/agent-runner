@@ -358,3 +358,5 @@ Update (R267): agent-lab (omarchy-corsairai) slow merges, median 0 min, worst 13
 Update (R268): agent-runner (omarchy-corsairai) 97 repairs, 8783 evictions in a day. Same as R260/R250/R225: evictions inflated by batch blame, repairs are memory-killed gates (R208, B1358 landed) plus the dirty main checkout stop (B1371 done). Figures are the old window aging out. Nothing new filed.
 
 Update (R269): agent-runner (omarchy-corsairai) 8765 gates for 67 gated landings (130.8 per landing, 0 gate min each). Same as R244/R232: the stacked "failed on an entry ahead" storm counts each restarted member as a gate; the last 3000 run.log lines hold no "process killed" or "entry ahead" line, so it is the old window aging out. Fix B1358 landed. Nothing new filed.
+
+Update (R270): agent-runner (omarchy-corsairai) 49 empty repair sessions. Same as R262/R252/R234: memory-killed gates (R208, B1358 landed) and the dirty main checkout stop (B1371 done); the old window is aging out. Nothing new filed.
