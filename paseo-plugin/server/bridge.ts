@@ -26,6 +26,10 @@ export function bridge(args: string[]): Promise<unknown> {
         try {
           done(JSON.parse(stdout));
         } catch {
+          // F933: an installed agent-runner older than this plugin has no bridge; say what to do.
+          if (String(stderr).includes("No module named agent_runner.paseo_bridge"))
+            return fail(new Error("The installed agent-runner is older than this plugin. Update agent-runner, "
+              + "or start the Paseo daemon with AGENT_RUNNER_REPO set to an agent-runner checkout."));
           fail(new Error(String(stderr || err?.message || "agent-runner gave no answer").slice(0, 400)));
         }
       });
