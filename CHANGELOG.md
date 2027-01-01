@@ -6,6 +6,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 - Added: Paseo plugin trial showing Needs you cards in Paseo, with a report on what Paseo can replace (F922)
 - Fixed: the Tools page Lab opens the lab at its https tailnet address via agent-lab open, instead of the broken /lab/x/ relay (B1310)
+- Added: [models] provider = 'antigravity' (Settings label Antigravity); roles settle on agy's tiers and resolve to an agy command (F881a)
 - Fixed: tests/test_runner.py failed on main: [run] stack_max was undocumented in REFERENCE.md (B1374)
 - Changed: release 0.170.0 (V159)
 ## 0.170.0 (2027-01-01)
