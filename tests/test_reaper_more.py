@@ -127,6 +127,49 @@ def main() -> None:
         ends('review2', 'the review one-shot past its time')
     finally:
         sched.agent_held = held
+    fix_stopped()
+
+
+def fix_stopped() -> None:
+    """T338 (B1351's skipped check): a stop now of a fix session on a live run ends what it left detached."""
+    import threading
+    from agent_runner import freeze, merge, stop_now
+    rec = tmp / 'merge.procs'
+    freeze.RECORD[:] = [rec]  # a live run lists what `freeze.run` starts here
+    old_cmd, old_c, old_gates = merge.fix_cmd, merge.C, merge.gate_runs
+    merge.fix_cmd = lambda _p: ['sh', '-c', detach('fix1') + '; sleep 100']
+    merge.C = state.C
+    merge.gate_runs = lambda: []
+    got: list = []
+
+    def go() -> None:
+        try:
+            got.append(merge.fix_session('p', tmp, open(tmp / 'fix.log', 'w')))
+        except BaseException as e:  # noqa: BLE001 - the stop's end, whatever it raises
+            got.append(e)
+    t = threading.Thread(target=go, daemon=True)
+    try:
+        t.start()
+        pid_of('fix1')
+        end = time.monotonic() + 20
+        while not (rec.exists() and rec.read_text().strip() not in ('', '[]')) and time.monotonic() < end:
+            time.sleep(0.05)
+        check(rec.exists(), 'the live run listed the fix session')
+
+        class Notes:
+            def notes(self, _name):
+                return rec
+        c, state.C = state.C, Notes()
+        try:
+            stop_now.end_merges()
+        finally:
+            state.C = c
+        t.join(30)
+        check(not t.is_alive() and got and got[0] != 0, 'the stop now ended the fix session', repr(got))
+        ends('fix1', 'a stop now of a fix session')
+    finally:
+        merge.fix_cmd, merge.C, merge.gate_runs = old_cmd, old_c, old_gates
+        freeze.RECORD[:] = []
 
 
 if __name__ == '__main__':
