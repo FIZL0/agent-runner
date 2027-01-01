@@ -13,3 +13,5 @@ Already handled: B1370 (stale_main.py saves and clears a draft), B1371 (dirty ch
 R238 is the same question with the slots.py guard as its fix; it stays the place for that work. No new task filed.
 
 **Not verified**: the actual writer (no session transcript or reflog of that time survives).
+
+Mishap (and a lead): I first committed this note in the main checkout by mistake (cwd was the main checkout, not the worktree), as R237 also did. Undone there (mixed reset of my own unpushed tip commit), cherry-picked here. A session that starts in the main checkout and runs git add/commit there is the likeliest writer of the staged drafts.
