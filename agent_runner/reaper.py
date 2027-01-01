@@ -219,15 +219,14 @@ def end_group(p: subprocess.Popen, wait: float = 15) -> None:
     the reaper ends what it started, then SIGKILL to what is left of the group."""
     if not sys.platform.startswith('linux'):
         return
-    try:
-        os.killpg(p.pid, signal.SIGTERM)
-        p.wait(wait)  # positional: exit_hook.Left's wait takes no keyword
-    except (OSError, subprocess.TimeoutExpired):
-        pass
-    try:
-        os.killpg(p.pid, signal.SIGKILL)
-    except OSError:
-        pass
+    for sig in (signal.SIGTERM, signal.SIGKILL):  # os.killpg is POSIX only: guarded by the enclosing test
+        try:
+            if sys.platform != 'win32':
+                os.killpg(p.pid, sig)
+            if sig == signal.SIGTERM:
+                p.wait(wait)  # positional: exit_hook.Left's wait takes no keyword
+        except (OSError, subprocess.TimeoutExpired):
+            pass
 
 
 def main(cmd: str | list[str]) -> int:
