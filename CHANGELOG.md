@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note for F890h repairs (R246)
 - Changed: merge health note on empty repair sessions (R245)
 - Changed: merge health note on gates per landing (R244)
 - Changed: merge health note for slow gate (R242)
