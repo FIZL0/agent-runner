@@ -2,7 +2,6 @@
 
 ### Next
 
-- [ ] **F935** Next try at Find what wrote a task's draft files staged into the main checkout on before its merge and stop it (F934): Staging (git add) in the main checkout cannot be hooked; a session-level path guard would be needed; also check: the hook in a live run after landing | files: agent_runner/gitops.py | after: F934
 - [ ] **V161** (follow-up, critical) Release: bump the version where the project keeps it, per the project's versioning rules (e.g. its README, CHANGELOG.md or AGENTS.md), move CHANGELOG.md's Unreleased entries under the new version heading, commit to main so the release workflow tags and publishes it. Check: the release workflow passed (gh run list) and gh release view shows the new tag Versioning rules: docs/SETUP.md#versions.
 - [ ] **R258** Watcher W1: When F922 (Paseo plugin prototype) has landed, notify the person with a link to its report docs/research/R-paseo-plugin.md and a two-line gist of how much of agent-runner Paseo can replace. Look now, act on what needs it (queue tasks, notify), and say what you saw
 - [ ] **F933** Next try at A chat asked the person (F922): Find why the Needs you row does not show in Paseo's web app, then test on phone | after: F922
