@@ -2965,7 +2965,7 @@ def _p_concept(a, x):
             words.append(w)
     title, page = ' '.join(words).strip(), (opts.get('page') or '').strip()
     if opts.get('lab'):
-        page = '' if page.startswith('http') else page  # its card opens /lab/open, never a claude.ai page
+        page = '' if page.startswith('http') else page  # its card opens /lab, never a claude.ai page
     local = None
     if x.c and (m := re.fullmatch(r'/concept/([A-Za-z]+\d+[a-z0-9]*)', page)) and \
             (src := x.c.notes('concepts', f'{m[1]}.html')).is_file():  # F406f: no claude.ai page, so the run page's copy
@@ -2980,7 +2980,7 @@ def _p_concept(a, x):
             x.c.notes('concepts', f'{tid}.html').write_bytes(inline_images(src_file))
             x.c.notes('concepts', f'{tid}.url').write_text(f'/concept/{tid}\n', encoding='utf-8')
             return f'/concept/{tid}'
-    if local and opts.get('lab'):  # F812: the page's copy, marked a lab concept; the build waits on /lab/open
+    if local and opts.get('lab'):  # F812: the page's copy, marked a lab concept; the build waits on /lab
         from agent_runner.plan_concepts import lab_mark
         copy = local
         local = lambda tid: (copy(tid), lab_mark(x.c, tid))[1]  # noqa: E731
@@ -3004,7 +3004,7 @@ def _p_concept(a, x):
     if x.c and not local:
         concept_copy(x.c, page, kid)  # B882: the copy publish-page kept of this claude.ai page
         concept_copy_backfill(x.c, x.done)
-    page = ('/lab/open' if opts.get('lab') else f'/concept/{kid}') if local else page
+    page = ('/lab' if opts.get('lab') else f'/concept/{kid}') if local else page
     _filed_here(x.c, kid, bid)
     head = f'concept {kid} filed, done' if kid != bid else f'{bid} filed'
     return x.say(f'{head}: its build {bid} waits for the OK on {page}; the pick goes through '
