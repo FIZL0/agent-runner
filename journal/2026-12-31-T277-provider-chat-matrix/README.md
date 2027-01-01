@@ -14,3 +14,9 @@ as working, so no band; fixture now uses "Working…", the form the page reads.
 **Not verified**: the screens are hand-written from each CLI's known look, not recorded from live sessions (no live
 logins used); pixel-by-pixel comparison was not done (contents differ per provider); geometry compared instead. Cards,
 new chat, chat switch transitions and questions are covered per provider only through the shared page, not per case.
+
+Merging main for `done`: main itself was red from F913/F927/B1368 landings; fixed here so the merge gate passes:
+REFERENCE.md and setting_words.py gained `[run] stack_max`; test_web_control_press and test_web_talk use Work
+(`plan`) where the removed Running now view was; reaper.end_group's killpg sits under a platform guard the posix
+scan reads. test_runner.py once died at shutdown ("could not acquire lock for stderr", daemon threads) under load and
+passed alone: flaky, not from this change.
