@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a Lab that does not start shows a readable page with its last output lines and a link back to Tools (B1296b)
 - Changed: release 0.171.0 (V160)
 ## 0.171.0 (2027-01-01)
 
