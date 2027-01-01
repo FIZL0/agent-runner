@@ -340,3 +340,5 @@ Update (R254): agent-runner (omarchy-corsairai) F890h repaired or started 3 time
 Update (R259): agent-lab (omarchy-corsairai) slow merges, median 0 min, worst 135 h 24 min with one gate at a time. Same as R249: median 0 is healthy; the worst case is one old task that sat parked before it landed, not a gate or merge fault. Nothing new filed.
 
 Update (R260): agent-runner (omarchy-corsairai) 97 repairs, 8898 evictions in a day. Same as R225/R241/R243/R250: evictions inflated by batch blame, repairs are memory-killed gates (R208, B1358 landed) plus the dirty main checkout stop (B1371 done). The last 3000 run.log lines hold no "did not fix", "process killed" or "uncommitted edits" line: clearing. Nothing new filed.
+
+Update (T343): re-read agent-lab run.log. The 135 h task is T39: queued "1 of 1" at 2026-12-26 10:08:29, later entries (T37, T38, B20, B21) landed within minutes, T39 never merged and no line says why, until the run restart on 2027-01-01 01:33 merged it. Not parked: a silently lost merge queue entry. Corrects R249/R259. Filed B1379.
