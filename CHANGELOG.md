@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: release 0.171.0 (V160)
 ## 0.171.0 (2027-01-01)
 
 - Added: [run] stack_max caps the merge queue's stack depth (F913)
