@@ -117,7 +117,7 @@ def test_test(repo: Path):
         eq(len(repairs), 1, 'still one repair session')
 
         merge.FAILED['B1'] = ['test_x']
-        N.blame = lambda tids, d, base, names: ['B2']
+        N.blame = lambda tids, d, base, names, *_: ['B2']
         t = turn(d, solo=False)
         t.base, t.merged, t.riders = git(d, 'rev-parse', 'HEAD'), git(d, 'rev-parse', 'HEAD'), ['B2']
         try:
@@ -126,7 +126,7 @@ def test_test(repo: Path):
         finally:
             merge.ALONE.discard('B2')
         blamed = []
-        N.blame = lambda tids, d, base, names: (blamed.append(names), [])[1]
+        N.blame = lambda tids, d, base, names, *_: (blamed.append(names), [])[1]
         merge.FAILED['B1'] = ['test_x']
         repair_merges, state.C.run['repair_merges'] = state.C.run['repair_merges'], False
         t = turn(d, solo=False)

@@ -5,7 +5,9 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Added: chat UI test matrix over every provider (claude, codex, copilot, gemini, antigravity, ollama) at 390 and 1280 (T277)
+- Changed: merge health note for F890h repairs (R246)
 - Changed: merge health note on empty repair sessions (R245)
+- Changed: a red merge batch finds every task that fails alone, testing both halves (in parallel worktrees when a gate slot is free) (F923)
 - Changed: merge health note on gates per landing (R244)
 - Changed: merge health note for slow gate (R242)
 - Fixed: test_page_only no longer checks the banner on the removed Status page (B1373)
