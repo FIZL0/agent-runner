@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: release 0.172.0 (V161)
 ## 0.172.0 (2027-01-01)
 
 - Changed: R238 research on stray main-checkout drafts (R238)
