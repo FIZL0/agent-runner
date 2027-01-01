@@ -48,6 +48,10 @@ def provider_of(model: str) -> str:
 def on_acp(model: str, run: dict, providers: dict | None = None) -> bool:
     """A session on `model` runs through ACP: `[run] acp` is on and its provider has an ACP agent here
     (F890f: ollama and [models.providers] on opencode acp)."""
+    if run.get('acp_claude'):  # F890h: claude roles on claude-agent-acp (agent_runner/acp_claude.py)
+        from agent_runner import acp_claude
+        if acp_claude.is_claude(model):
+            return True
     if not run.get('acp'):
         return False
     from agent_runner import acp_opencode
@@ -392,6 +396,9 @@ def parse(argv: list[str]) -> dict:
 
 def agent_argv(model: str) -> list[str]:
     provider, _, name = model.partition(':')
+    from agent_runner import acp_claude
+    if acp_claude.is_claude(model):  # F890h
+        return acp_claude.argv(model)
     if provider == 'codex':  # F890d
         from agent_runner import acp_codex
         return acp_codex.argv(name)
@@ -422,6 +429,13 @@ def main(argv: list[str] | None = None, stdin=None) -> int:
             t.note(why)
             return 1
         env = acp_agy.env()
+    from agent_runner import acp_claude
+    if acp_claude.is_claude(a['model']):  # F890h: the Claude plan login only
+        if why := acp_claude.refusal():
+            print(why, file=sys.stderr)
+            t.note(why)
+            return 1
+        env = acp_claude.env(a['model'])
     agent = a['agent']
     from agent_runner import acp_opencode
     if provider_of(a['model']) not in PROVIDERS and acp_opencode.serves(provider_of(a['model']), a['providers']):
@@ -438,6 +452,8 @@ def main(argv: list[str] | None = None, stdin=None) -> int:
     q = tells(stdin or sys.stdin)
     try:
         agent_sid = start(c, notes, a['sid'], cwd, a['resume'])
+        if acp_claude.is_claude(a['model']):  # F890h: every tool call asks, so the fence answers it
+            acp_claude.ask_mode(c, agent_sid)
         if not a['resume']:
             first = '\n\n'.join(Path(f).read_text(encoding='utf-8') for f in (a['system_file'], a['prompt_file'])
                                 if f and Path(f).exists())

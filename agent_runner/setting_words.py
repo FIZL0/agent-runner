@@ -42,7 +42,7 @@ _GROUP_OF: dict[str, str] = {k: g for g, ks in (
     ('shipping', 'run.approve_wait run.approve_batch run.approve_diff_lines git.push_merge git.no_push git.pr git.pr_reviewer '
                  'git.pr_queue git.pr_max run.releases run.auto_release git.land_edited git.master_branch'),
     ('models', 'models.provider models.sizes models.code models.fix models.order models.move_on models.fallback models.docs models.feed '
-               'models.tiers models.local run.acp'),
+               'models.tiers models.local run.acp run.acp_claude'),
     ('chats', 'run.remote run.remote_slots run.silent run.control run.control_idle ui.chat_quiet run.grill '
               'run.questionnaires run.voice_learn'),
     ('inbox', 'run.ci_watch run.issues_watch run.issues_trust run.issues_reply run.followups run.linear_watch run.todo_watch run.todo_watch_trust run.needs_order run.needs_digest run.decide_default_after'),
@@ -99,6 +99,7 @@ HINTS: dict[str, str] = {
     'models.tiers': 'Names on other providers',
     'models.local': 'Models on your own network',
     'run.acp': 'Copilot through ACP',
+    'run.acp_claude': 'Claude through ACP',
     'run.remote': 'Chats in the Claude apps',
     'run.remote_slots': 'Slots in the Claude apps',
     'run.silent': 'Only the first alert',
@@ -201,6 +202,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'models.control': ('models', 'Chat model', 'The model your chats run on. A stronger one answers better and uses more of your limit.'),
     'models.review': ('models', 'Reviews', 'The model that reviews each task. A cheaper one finds less.'),
     'run.acp': ('models', 'Copilot through ACP', 'On: Copilot tasks run in Copilot\'s own agent, on your plan login. Off: in the built-in loop.'),
+    'run.acp_claude': ('models', 'Claude through ACP', 'On: Claude tasks run in Claude\'s ACP agent, on your plan login only. Off: in Claude Code.'),
     'run.remote': ('chats', 'Steer from the Claude apps', 'Your chats show in the Claude apps on your phone. Auto: on when it can work.'),
     'run.remote_slots': ('chats', 'Slots in the Claude apps', 'When I open one: a slot is listed once you open it. Always: every slot has its own entry.'),
     'run.silent': ('chats', 'No phone alerts', 'Chats stop sending alerts to your phone after their first one. Off: Claude alerts you as usual.'),
