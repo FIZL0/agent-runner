@@ -7,6 +7,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: merge health note for C117 repairs (R248)
 - Changed: watcher R257 notified F922 landed (R257)
 - Changed: a red merge batch now finds every task that broke it, testing both halves (F923)
+- Changed: lab concept cards link /lab/open; unused lab proxy code removed (C122)
 - Fixed: a Lab that does not start shows a readable page with its last output lines and a link back to Tools (B1296b)
 - Fixed: a draft of a task's own files left in the main checkout is saved to a patch and cleared before its merge instead of stopping the run (B1370)
 - Changed: release 0.171.0 (V160)
