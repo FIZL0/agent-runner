@@ -7,8 +7,10 @@ over TIERS (newest live model of the built-in id's family = id without version n
 agents_here.providers adds a `models` list per logged-in provider (settings pickers read p.models) and starts a
 background refresh when the cache is stale.
 
-Decision: a tier goes to the newest *live* model of its family even if older than the built-in id (the built-in
-one is then not offered any more).
+Decisions: a tier never moves to a live model older than the built-in id. Date suffixes (-0613, -2025-04-14) are
+not versions. A failed refresh is retried after an hour, not on every page load. agents_here.py changed too
+(outside the brief's files): the Settings pickers already read p.models from it, so this is where the live list
+reaches them. Review (one-shot) findings fixed: downgrade, dates, retry storm, agy ids without digits, more tests.
 
 Tests: tests/test_model_catalog.py with mocked endpoints; config, antigravity, provider_order suites pass.
 `agy models` checked by hand here: lists ids tab-separated after a "Fetching..." line.

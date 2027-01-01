@@ -41,6 +41,8 @@ eq(MC.fetch('gemini', get=getter({'models': [{'name': 'models/gemini-pro-latest'
    ['gemini-pro-latest'], 'gemini list')
 check(seen[-1][1].get('x-goog-api-key') == 'k', 'gemini sends its key')
 eq(MC.fetch('gemini', get=getter({}), cred=cred, env={}), [], 'gemini with no key lists none')
+MC.fetch('gemini', get=getter({'models': []}), cred=lambda pid: {'type': 'api_key', 'key': 'stored'} if pid == 'google' else {}, env={})
+check(seen[-1][1].get('x-goog-api-key') == 'stored', 'gemini uses its stored login')
 # ollama: /api/tags at OLLAMA_HOST
 eq(MC.fetch('ollama', get=getter({'models': [{'name': 'qwen3:8b'}]}), env={'OLLAMA_HOST': 'box:11434'}), ['qwen3:8b'], 'ollama list')
 eq(seen[-1][0], 'http://box:11434/api/tags', 'ollama url')
@@ -72,7 +74,12 @@ eq(len(MC.models('copilot')), 5, 'failed refresh keeps the cache')
 t = CF.model_tiers({})['copilot']
 eq(t['opus'], 'claude-opus-6.1', 'opus: newest claude-opus')
 eq(t['sonnet'], 'claude-sonnet-6', 'sonnet: newest claude-sonnet')
-eq(t['haiku'], 'claude-haiku-4', 'haiku: the newest live one, even when older than the built-in id (that one is gone)')
+eq(t['haiku'], 'claude-haiku-5.5', 'haiku: a live one older than the built-in id is no downgrade')
+eq(MC.newest('gpt-4.1', ['gpt-4-0613', 'gpt-4.1', 'gpt-4.1-2025-04-14']), 'gpt-4.1', 'a date is no version; the plain id wins a tie')
+eq(MC.tiers(CF.TIERS, {'gemini': ['gemini-pro-latest', 'gemini-flash-latest'], 'codex': ['gpt-6.2-sol', 'gpt-6.4-sol', 'gpt-7-luna']})['codex'],
+   {'opus': 'gpt-6.4-sol', 'sonnet': 'gpt-6.1-terra', 'haiku': 'gpt-7-luna'}, 'codex tiers by rule')
+eq(MC.tiers(CF.TIERS, {'antigravity': ['gemini-5-hydrogen-high', 'gemini-5-hydrogen-low']})['antigravity']['opus'],
+   'gemini-5-hydrogen-high', 'antigravity tier by rule')
 eq(MC.family('gemini-4-neon-medium'), ('gemini-neon-medium', (4,)), 'family drops the version')
 eq(MC.newest('gemini-4-neon-medium', ['gemini-4-neon-high', 'gemini-5-neon-medium', 'gemini-4-neon-medium']),
    'gemini-5-neon-medium', 'newest same family, not another effort')

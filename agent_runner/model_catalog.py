@@ -27,7 +27,10 @@ URLS = {
     'codex': 'https://chatgpt.com/backend-api/codex/models?client_version=1.0.0',
     'gemini': 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000',
 }
-_VERSION = re.compile(r'^\d+(\.\d+)*$')
+_VERSION = re.compile(r'^\d{1,3}(\.\d+)*$')  # a date part ('0613', '20250514') is not a version
+_DATE = re.compile(r'^\d{4,8}$')
+RETRY = 3600  # a failed fetch is tried again after an hour, not on every page load
+_tried: dict[str, float] = {}
 _lock = threading.Lock()
 _going: set[str] = set()
 
@@ -125,7 +128,7 @@ def fetch(provider: str, get=_get_json, run=subprocess.run, env=None, cred=_cred
         out = []
         for line in p.stdout.splitlines():
             first = line.split('\t')[0].split()[0] if line.strip() else ''
-            if first and re.fullmatch(r'[\w.\-:/]+', first) and any(ch.isdigit() for ch in first) and first not in out:
+            if first and re.fullmatch(r'[\w.\-:/]+', first) and ('-' in first or any(ch.isdigit() for ch in first)) and first not in out:
                 out.append(first)
         return out
     return []
@@ -157,9 +160,10 @@ def refresh_soon(provider: str) -> None:
     if provider not in LISTED or cached(provider)[1]:
         return
     with _lock:
-        if provider in _going:
+        if provider in _going or time.time() - _tried.get(provider, 0) < RETRY:
             return
         _going.add(provider)
+        _tried[provider] = time.time()
 
     def go():
         try:
@@ -180,9 +184,12 @@ def models(provider: str, fetch_stale: bool = False) -> list[str]:
 
 
 def family(model_id: str) -> tuple[str, tuple[int, ...]]:
-    """('claude-opus', (5, 5)) for 'claude-opus-5.5': the id without its version parts, and the version."""
+    """('claude-opus', (5, 5)) for 'claude-opus-5.5': the id without its version (and date) parts, and the
+    version."""
     fam, ver = [], []
-    for part in re.split(r'[-_]', model_id):
+    for part in re.split(r'[-_]', re.sub(r'[-_]\d{4,8}([-_]\d{2}){0,2}$', '', model_id)):
+        if _DATE.match(part):
+            continue
         if _VERSION.match(part):
             ver += [int(x) for x in part.split('.')]
         else:
@@ -192,12 +199,13 @@ def family(model_id: str) -> tuple[str, tuple[int, ...]]:
 
 def newest(base: str, ids: list[str]) -> str:
     """The newest of `ids` in `base`'s family (highest version; a dated or longer id loses a tie to the plain
-    one), else `base`."""
-    fam = family(base)[0]
+    one), else `base`; never one older than `base` (the built-in id stands then)."""
+    fam, ver = family(base)
     same = [m for m in ids if family(m)[0] == fam]
     if not same:
         return base
-    return max(same, key=lambda m: (family(m)[1], -len(m)))
+    best = max(same, key=lambda m: (family(m)[1], -len(m)))
+    return best if family(best)[1] >= ver else base
 
 
 def tiers(base: dict[str, dict[str, str]], lists: dict[str, list[str]] | None = None) -> dict[str, dict[str, str]]:
