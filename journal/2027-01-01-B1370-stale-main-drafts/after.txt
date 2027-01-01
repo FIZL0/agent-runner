@@ -1,0 +1,19 @@
+stale main: a staged draft of the task's own files is saved, cleared, and the merge may go on
+=== 2027-01-01T01:05:22 W1: the main checkout held a draft of its own work (cfg.py, cfg_hook.py); saved to /tmp/agent-runner-test-7r13shzy/tmpt2nuv42s/a/proj/.runner/W1-stale-staged.patch and cleared so the merge can go on
+  ok   the draft does not hold the merge
+  ok   the draft is saved as a patch
+  ok   and the main checkout is clean
+  ok   and the log says so
+  ok   the merge lands
+stale main: a real unrelated edit still holds the merge
+=== 2027-01-01T01:05:22 STOPPED: W1 is not merging: staged changes in the main checkout: they (/tmp/agent-runner-test-7r13shzy/tmpt2nuv42s/b/proj) block the merge, whatever files they are; commit them or unstage them
+  ok   a staged edit outside the branch holds it
+  ok   and is left alone
+  ok   an edit far from the branch's version of its file holds it
+  ok   and is left alone
+  ok   no patch is written
+  ok   the real ~/.claude.json gained no trust entry from this suite
+  ok   B874: no test committed to the real checkout
+  ok   C26: nothing called tmux
+
+all checks passed
