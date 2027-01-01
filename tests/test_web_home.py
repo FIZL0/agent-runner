@@ -1331,6 +1331,8 @@ def test_decide_frame_f569(tmp: Path) -> None:
                ('DECIDE', 'F9', '', 'Other? [Yes / No] https://claude.ai/x', 'https://claude.ai/x', 'Other', False)]
     with mock.patch.object(S, 'C', fake), mock.patch.object(U.need_detail, 'task_lines', lambda: {}):
         rows, _ = U.needs_rows(waiting, dt.datetime.now())
+    # B1369: needs_rows may add rows of its own (the machine's state); keep only the two given, by id
+    rows = [next((r for r in rows if r.get('id') == i), {}) for i in ('F8', 'F9')]
     eq(rows[0].get('frame'), 'concept/F7', 'the page copy whose .url matches is framed')
     eq([o['name'] for o in rows[0].get('options') or []], ['A', 'B', 'C'], 'its A/B/C buttons stay')
     eq(rows[1].get('frame'), None, 'no page copy: no frame, the link stays')
