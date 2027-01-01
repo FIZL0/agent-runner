@@ -15,3 +15,5 @@ Found:
 - Fix queued: fence git mutators (`apply`, `add`, `checkout`, `restore`, `stash`, `rm`, `mv`, `commit`, `merge`, `am`,
   `cherry-pick`) whose directory (cwd or -C) is the main checkout or another slot, and Bash redirects/`cp`/`mv`/`tee`/`sed -i`
   to an absolute path there. The guard goes in tools.py, not slots.py.
+
+Process slip: this journal was first committed by mistake on the main checkout (2b379a261, journal-only, not pushed by me); this copy is the branch's.

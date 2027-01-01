@@ -5,6 +5,28 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Removed: the Needs you digest card with Take all recommended (C124)
+- Changed: merge health note for repairs (R260)
+- Fixed: merge-health note for agent-lab's 135 h merge corrected; cause filed as B1379 (T343)
+- Fixed: checked the main checkout guard hook is installed after a live push (T342)
+- Added: a test runs merge blame on a real red batch in two worktrees at once and checks it finds every culprit (T341)
+- Changed: release 0.173.0 (V162)
+## 0.173.0 (2027-01-01)
+
+- Fixed: the fence now denies shell writes and git changes in the main checkout or another slot (B1376)
+- Changed: merge health note for F890h repairs (R254)
+- Changed: checked the lab error page at phone width (T340)
+- Changed: checked the re-check on a new main in a live run (T313)
+- Fixed: checked that agent-lab T39 landed once its run restarted on B1263's code (T245)
+- Fixed: T339 checked tests/test_runner.py passes under load (no proj FileNotFoundError failure) (T339)
+- Changed: release 0.172.0 (V161)
+## 0.172.0 (2027-01-01)
+
+- Changed: merge health note for R250 repairs (R250)
+- Changed: R258 watcher notified that the Paseo plugin report landed (R258)
+- Added: the git fence refuses a task session's git add or commit in the main checkout (F935)
+- Changed: R238 research on stray main-checkout drafts (R238)
+- Added: a pre-commit hook refuses a task session's commit in the main checkout (F934)
+- Added: chat UI test matrix over every provider (claude, codex, copilot, gemini, antigravity, ollama) at 390 and 1280 (T277)
 - Changed: merge health note for C117 repairs (R248)
 - Changed: R255 research note on C117's staged draft (writer not found) (R255)
 - Changed: watcher R257 notified F922 landed (R257)
