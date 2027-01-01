@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note for empty repairs (R262)
 - Added: [run] acp_claude runs Claude roles over ACP on the plan login (opt-in) (F890h)
 - Changed: research merge code split out of merge.py (C123)
 - Changed: release 0.174.0 (V163)
