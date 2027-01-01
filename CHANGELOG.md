@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: a test runs merge blame on a real red batch in two worktrees at once and checks it finds every culprit (T341)
 - Changed: release 0.173.0 (V162)
 ## 0.173.0 (2027-01-01)
 
