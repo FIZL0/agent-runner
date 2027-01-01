@@ -26,6 +26,7 @@ BASELINE = {
     'dbus_wire.py': 1,  # B1183: D-Bus session bus auth (Linux-only tray), never run on Windows
     'sudo_steps.py': 1,  # B1205: F797's askpass shell text ('</dev/null'), run by sh for sudo, never on Windows
     'outcome_limits.py': 1,  # B1247: T211's version check, a shell line run on the remote host over ssh
+    'gitops.py': 1,  # F934: the guard hook's shell text (a git pre-commit hook), never run by Python
     'spare.py': 1,  # F823a: fcntl import behind an ImportError fallback (no lock on Windows)
 }
 
