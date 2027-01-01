@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note for slow gates (R239)
 - Fixed: a blocked item asking a question with [A / B] options shows each option as a button, not Done (B1372)
 - Changed: checked a Copilot ACP session doing a docs task end to end (T323)
 - Fixed: a test run killed by low memory reruns the same batch instead of evicting its tasks (B1358)
