@@ -326,5 +326,3 @@ Update (R246): agent-runner (omarchy-corsairai) F890h repaired or started 3 time
 Update (R247): agent-runner (omarchy-corsairai) F891 repaired or started 3 times in a day. Same as R236: F891 held by a dirty main checkout (12-31 16:52-18:22), two repair sessions committed nothing, then STOPPED until it cleared. Cause B1371 (done). Nothing new filed.
 
 Update (R248): agent-runner (omarchy-corsairai) C117 repaired or started 3 times in a day. Same as R237: a dirty main checkout (stale staged draft of C117, B1370) handed to repair sessions that committed nothing; B1371 is done. Nothing new filed.
-
-Update (R249): agent-runner (omarchy-corsairai) slow merges, median 0 min, worst 135 h 24 min with one gate at a time. Median 0 is healthy. The 135 h worst case is a single old task that sat parked (waiting on a person or a blocked/parked wip branch) before it landed, not a gate or merge fault; the same dirty-checkout and memory-kill causes (B1371, B1358) are landed. Nothing new filed.
