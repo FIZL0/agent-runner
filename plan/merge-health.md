@@ -352,3 +352,5 @@ Update (R263): agent-runner (omarchy-corsairai) F890h repaired or started 3 time
 Update (R264): agent-runner (omarchy-corsairai) F891 repaired or started 3 times in a day. Same as R236/R247: held by a dirty main checkout (B1371, done), repair sessions committed nothing; F891 is landed. Nothing new filed.
 
 Update (R265): agent-runner (omarchy-corsairai) C117 repaired or started 3 times in a day. Same as R237/R248: its earlier draft was staged in the main checkout (B1370, R255/R238 trace the writer), repair sessions committed nothing; C117 is landed. Cleared. Nothing new filed.
+
+Update (R267): agent-lab (omarchy-corsairai) slow merges, median 0 min, worst 135 h 24 min with one gate at a time. Same as R259/T343: the worst case is T39, a silently lost merge queue entry until the run restart (B1379 filed). Median 0 is healthy; the figure stays in the window until it ages out. Nothing new filed.
