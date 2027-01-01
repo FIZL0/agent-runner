@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: Provider order in Settings: an ordered list of logged-in providers and a switch to move to the next login when a limit is reached (F891)
 - Fixed: checked test_web_home passes after B1369 (T336)
 - Changed: merge health note for R241 (R241)
 - Changed: Search deeper's chat session runs on the cheapest model itself (F916)
