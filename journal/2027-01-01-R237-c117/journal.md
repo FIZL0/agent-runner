@@ -1,0 +1,1 @@
+C117 repairs: dirty main checkout handed to repair session (R234 cause 2, fixed by B1371). Note appended to plan/merge-health.md. Mishap: first committed the note on main checkout by mistake; cherry-picked here. Not verified: none
