@@ -4619,8 +4619,8 @@ def test_red_base_and_batch_caps(repo: Path, tmp: Path):
         m_join.WAITING.update({'E2', 'E3', 'E4'})
         m_merge.merge('E1', 'main')
         log = (repo / '.runner/run.log').read_text()
-        has(log, r'E1: the batch fails t_x; E1 fails them alone, so it merges', 'halving finds one culprit, and only it '
-            'is set aside')
+        has(log, r'E1: the batch fails t_x; E1, E2, E3, E4 fail them alone, so they merge', 'F923: halving finds '
+            'every culprit, and sets each aside')
         m_merge.ALONE.clear()
         m_join.WAITING.clear()
         for i in range(1, 5):
