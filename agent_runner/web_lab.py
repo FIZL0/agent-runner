@@ -306,14 +306,27 @@ def open_url(r: Path) -> dict:
     if p.returncode == 3 and (local or url):
         return {'ok': True, 'url': local or url, 'local': local or url,
                 'note': 'Tailscale is not up, so this is the lab\'s address on this machine only'}
-    err = (p.stderr.strip().splitlines() or [f'agent-lab exited {p.returncode}'])[-1]
-    return {'ok': False, 'url': '', 'local': '', 'note': err}
+    lines = [x for x in (p.stderr or '').strip().splitlines() if x.strip()][-15:]
+    err = (lines or [f'agent-lab exited {p.returncode}'])[-1]
+    return {'ok': False, 'url': '', 'local': '', 'note': err, 'lines': lines, 'code': p.returncode}
 
 
-def _note_page(res: dict) -> str:
+def _note_page(res: dict, token: str = '') -> str:
+    """B1296b: a readable page (light or dark, phone width) with the note, the lab command's last lines when it did
+    not start, and a link back to Tools."""
     link = f'<p><a href="{html.escape(res["url"])}">Open the lab</a></p>' if res.get('url') else ''
-    return ('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
-            f'<title>Lab</title><p>{html.escape(res.get("note") or "")}</p>{link}')
+    head = '' if res.get('ok') else '<h1>The lab did not start</h1>'
+    out = ''
+    if res.get('lines'):
+        out = (f'<p>What it printed last (exit {html.escape(str(res.get("code", "")))}):</p>'
+               f'<pre>{html.escape(chr(10).join(res["lines"]))}</pre>')
+    back = '/#tools' if not token else f'/?t={html.escape(token)}#tools'
+    return ('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+            '<meta name="color-scheme" content="light dark"><title>Lab</title>'
+            '<style>body{font:16px/1.4 system-ui,sans-serif;margin:1em;max-width:40em}'
+            'pre{white-space:pre-wrap;word-break:break-word;padding:.6em;border:1px solid #8886;border-radius:6px}'
+            'h1{font-size:1.2em}</style>'
+            f'{head}<p>{html.escape(res.get("note") or "")}</p>{out}{link}<p><a href="{back}">Back to Tools</a></p>')
 
 
 def route(h, method: str, path: str) -> bool:
@@ -331,7 +344,8 @@ def route(h, method: str, path: str) -> bool:
         h.send(404, '{"ok": false, "note": "no project"}')
         return True
     res = open_url(r)
-    if 'json' in parse_qs(urlsplit(h.path).query):
+    q = parse_qs(urlsplit(h.path).query)
+    if 'json' in q:
         h.send(200 if res['ok'] else 502, json.dumps(res))
     elif res['ok'] and not res['note']:
         h.send_response(302)
@@ -340,7 +354,7 @@ def route(h, method: str, path: str) -> bool:
         h.send_header('Cache-Control', 'no-store')
         h.end_headers()
     else:
-        h.send(200 if res['ok'] else 502, _note_page(res), 'text/html; charset=utf-8')
+        h.send(200 if res['ok'] else 502, _note_page(res, (q.get('t') or [''])[0]), 'text/html; charset=utf-8')
     return True
 
 
