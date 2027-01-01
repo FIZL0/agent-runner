@@ -27,6 +27,7 @@ BASELINE = {
     'sudo_steps.py': 1,  # B1205: F797's askpass shell text ('</dev/null'), run by sh for sudo, never on Windows
     'outcome_limits.py': 1,  # B1247: T211's version check, a shell line run on the remote host over ssh
     'spare.py': 1,  # F823a: fcntl import behind an ImportError fallback (no lock on Windows)
+    'reaper.py': 2,  # B1368: end_group's killpg, behind an early return off Linux (the scan sees only if-guards)
 }
 
 
