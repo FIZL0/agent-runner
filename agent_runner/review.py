@@ -13,7 +13,7 @@ import subprocess as sp
 import sys
 from pathlib import Path
 
-from agent_runner import plat, state
+from agent_runner import plat, reaper, state
 from agent_runner.brief import brief_for, SUBAGENTS
 from agent_runner.gitops import git
 from agent_runner.tools import task_here
@@ -47,9 +47,18 @@ def claude_once(model: str, text: str, cwd: Path) -> tuple[str, str]:
         return '', f'the one-shot on {model} did not run: {bad}'
     argv = [plat.exe(state.C.run['agent']), '-p', '--model', model, '--tools', 'Read', '--permission-mode', 'dontAsk',
             '--strict-mcp-config', '--setting-sources', '', '--settings', json.dumps({'autoMemoryEnabled': False})]
-    try:
-        r = sp.run(argv, cwd=str(cwd), env=control_env(), input=text, capture_output=True, text=True,
-                   encoding='utf-8', errors='replace', timeout=TIMEOUT)
+    try:  # B1368: under the reaper, in a session of its own, so a time-out ends what it started too
+        with sp.Popen(reaper.session_argv(argv), cwd=str(cwd), env=control_env(), stdin=sp.PIPE, stdout=sp.PIPE,
+                      stderr=sp.PIPE, text=True, encoding='utf-8', errors='replace',
+                      start_new_session=not plat.WINDOWS) as p:
+            try:
+                out, err = p.communicate(text, timeout=TIMEOUT)
+            except sp.TimeoutExpired:
+                reaper.end_group(p)
+                p.kill()
+                p.communicate()
+                raise
+        r = sp.CompletedProcess(argv, p.returncode, out, err)
     except (OSError, sp.SubprocessError) as e:
         return '', f'the one-shot on {model} did not run: {e}'
     said = (r.stdout or '').strip()
