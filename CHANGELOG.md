@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: research merge code split out of merge.py (C123)
 - Changed: release 0.174.0 (V163)
 ## 0.174.0 (2027-01-01)
 
