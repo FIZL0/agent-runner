@@ -54,7 +54,7 @@ def test_gate(tmp: Path) -> None:
                        capture_output=True, text=True, timeout=30)
     check(p.returncode == 3, f'the exit code is the command\'s ({p.returncode}, {p.stderr[-300:]})')
     check(gone(wait_pid(tmp / 'g1'), 1), 'its detached process is gone when it returns')
-    check('left running' in p.stdout, 'it says what it ended')
+    check('left running' in p.stdout + p.stderr, 'it says what it ended')
     p = subprocess.run(reaper.gate_argv('echo out; true'), capture_output=True, text=True, timeout=30)
     check((p.returncode, p.stdout) == (0, 'out\n'), 'a clean command adds nothing')
 

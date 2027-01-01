@@ -10,7 +10,7 @@ import subprocess as sp
 import threading
 import time
 
-from agent_runner import plat, slots, state
+from agent_runner import plat, reaper, slots, state
 
 GOING: list[tuple[int, sp.Popen, float, str, str]] = []  # (slot, process, when it is stopped, command, why then)
 SOON = 5.0  # s a halt waits for it, so a quick one ends before the worktree is reset and the task starts again
@@ -106,7 +106,8 @@ def start(n: int) -> None:
     cmd, d = state.C.run['on_exit'], state.SLOTS_DIR / f's{n}'
     if not cmd or not d.is_dir():
         return
-    p = sp.Popen(cmd, shell=True, cwd=str(d), env={**os.environ, **slots.env_vars(slots.slot_env(n))},
+    a = reaper.shell_args(cmd)  # B1368: what it leaves running ends with it
+    p = sp.Popen(a['args'], shell=a['shell'], cwd=str(d), env={**os.environ, **slots.env_vars(slots.slot_env(n))},
                  stdin=sp.DEVNULL, stdout=sp.DEVNULL, stderr=sp.DEVNULL, start_new_session=not plat.WINDOWS)
     limit = state.C.run['command_timeout']
     GOING.append((n, p, time.monotonic() + limit, cmd, f'ran past [run] command_timeout ({limit}s)'))
@@ -130,6 +131,7 @@ def stop(p: sp.Popen) -> None:
     if plat.WINDOWS:
         plat.terminate(p.pid)
     else:
+        reaper.end_group(p, 3)  # B1368: the reaper ends what it started first (in STOP_GRACE)
         try:
             os.killpg(p.pid, signal.SIGKILL)  # its own session, so its own group
         except OSError:

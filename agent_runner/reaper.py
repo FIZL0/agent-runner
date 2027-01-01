@@ -208,6 +208,28 @@ def stopping(communicate):
     return run
 
 
+def shell_args(cmd: str) -> dict:
+    """B1368: Popen's `args` and `shell` for a project's shell command that ends all it started once it ends."""
+    argv = gate_argv(cmd)
+    return {'args': argv, 'shell': False} if argv else {'args': cmd, 'shell': True}
+
+
+def end_group(p: subprocess.Popen, wait: float = 15) -> None:
+    """B1368: end `p`, started in a session of its own by `shell_args` or `session_argv`: SIGTERM to its group, so
+    the reaper ends what it started, then SIGKILL to what is left of the group."""
+    if not sys.platform.startswith('linux'):
+        return
+    try:
+        os.killpg(p.pid, signal.SIGTERM)
+        p.wait(wait)  # positional: exit_hook.Left's wait takes no keyword
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except OSError:
+        pass
+
+
 def main(cmd: str | list[str]) -> int:
     """Run `cmd` in a shell (an argv list as it is), then end what it left. A SIGTERM ends it all at once. Its exit code."""
     ended, waiting = [], [True]
@@ -230,7 +252,7 @@ def main(cmd: str | list[str]) -> int:
     left = end_below(grace=STOP_GRACE if ended else GRACE)
     if left and not ended:
         print(f'(ended {len(left)} process{"es" if len(left) > 1 else ""} the command left running: '
-              f'{"; ".join(left[:5])})', flush=True)
+              f'{"; ".join(left[:5])})', file=sys.stderr, flush=True)  # B1368: stderr, so an agent's answer on stdout stays its own
     if ended and (p is None or p.returncode is None or p.returncode < 0):
         return 128 + ended[0]
     return p.returncode if p.returncode >= 0 else 128 - p.returncode

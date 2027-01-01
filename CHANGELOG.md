@@ -5,6 +5,12 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Added: [run] stack_max caps how many merge-queue entries are gated at once (0 = gates_max) (F913)
+- Changed: release 0.169.0 (V158)
+## 0.169.0 (2027-01-01)
+
+- Changed: REFERENCE says [models] move_on is off by default (D19)
+- Fixed: checked the Provider order list on Settings fits a 390 px phone screen (T337)
+- Added: Provider order in Settings: an ordered list of logged-in providers and a switch to move to the next login when a limit is reached (F891)
 - Fixed: checked test_web_home passes after B1369 (T336)
 - Changed: merge health note for R241 (R241)
 - Changed: Search deeper's chat session runs on the cheapest model itself (F916)
@@ -22,6 +28,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: checked a Copilot ACP session doing a docs task end to end (T323)
 - Fixed: a test run killed by low memory reruns the same batch instead of evicting its tasks (B1358)
 - Changed: the run's working-count pill opens Work at Running now; the separate Running now page is gone (its merge queue moved into Work) (F927)
+- Fixed: done's gate, before_start and other project hooks, on_exit, until and tool checks, and the review one-shot now end the processes they leave running, detached ones too (B1368)
 - Changed: release 0.167.0 (V155)
 ## 0.167.0 (2027-01-01)
 
