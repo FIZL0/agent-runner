@@ -1,0 +1,1 @@
+F922 landed; report docs/research/R-paseo-plugin.md. Paseo replaces sessions, phone access, worktrees, providers, timers; agent-runner stays as plugin (plan, merge, Needs you); own pages retired stepwise. Not verified: none
