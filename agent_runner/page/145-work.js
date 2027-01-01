@@ -66,11 +66,12 @@ function workHTML(qs,pk,sh,shOb){
   histAsk();
   const use=S.snap.usage||[], ms=mergeRows(S.snap), ws=slots().filter(s=>s.state!=='merging'&&s.task), now=workNowIds();
   const up=workUpNext(qs,now), land=histDone(S.snap), badge=slotBadge(S.snap,ws.length);
-  const nowRows=ws.map(slotRow).join('')+(ms.length?`<div class="mghead small" data-k="mq:now">Merge queue</div>`+ms.map(m=>mergeRow(m)).join(''):'');  // B1156; T143: not map's index as the word
+  const nowRows=ws.map(slotRow).join('')+(ms.length?`<div class="mghead small" data-k="mq:now">Merge queue</div>`+mergeGroups(ms).map(mergeGroupHTML).join(''):'');  // B1156; T143: not map's index as the word
   const meters=use.length?card(use.map(u=>meterHTML({name:u.name,pct:u.pct,said:u.pct+'%'})).join(''),'','data-k="usage"'):'';
   const parked=pk.length||sh.length||shOb?shOb+workList('parked',[...pk.map(q=>parkedCard(q)),...sh.map(q=>shelvedCard(q))].reverse(),null,true):'';  // F887: every row, the last parked on top
   const prs=S.snap.prs||[];  // BUG3: no Releases section: release cards stand in Up next, in queue order
-  const all=[['now','Running',badge?badge+' slots':ws.length,(nowRows?card(nowRows,'','data-k="working"'):emptyCard('No agent is working.'))+(prs.length?card(prs.map(prRow).join(''),'','data-k="prs"'):'')],
+  const mq=S.snap.merge_queue||{rows:[]};  // F927: the merge queue in order (it was on the old Running now page)
+  const all=[['now','Running',badge?badge+' slots':ws.length,(nowRows?card(nowRows,'','data-k="working"'):emptyCard('No agent is working.'))+((mq.rows||[]).length?queueHTML(mq):'')+(prs.length?card(prs.map(prRow).join(''),'','data-k="prs"'):'')],
     ['upnext','Up next',up.length,up.length?up.map(queueCard).join(''):emptyCard('Nothing queued.'),newReleaseCard(),obCards(x=>obActs(x,'queue')||(x.grip||x.waitset)&&x.state==='failed')],
     typeof goalRows==='function'&&(gs=>gs.length&&['goals','Goals',gs.length,card(gs.map(goalRow).join(''),'','data-k="goals"')])(goalRows()),  // F621
     typeof scheduledCard==='function'&&(S.snap.scheduled||[]).length&&(sr=>['scheduled','Scheduled',sr.length,scheduledCard(sr)||emptyCard('Nothing is scheduled.')])(scheduledRows()),  // F595
