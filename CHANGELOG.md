@@ -5,6 +5,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Changed: merge.py's research-task checks and their test moved to merge_research.py (C123)
+- Fixed: tests/test_runner.py failed on main: [run] stack_max was undocumented in REFERENCE.md (B1374)
 - Changed: release 0.170.0 (V159)
 ## 0.170.0 (2027-01-01)
 
