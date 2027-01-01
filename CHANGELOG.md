@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: merge health note for empty repairs (R270)
 - Changed: release 0.175.0 (V164)
 ## 0.175.0 (2027-01-01)
 
