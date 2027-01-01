@@ -19,8 +19,11 @@ from agent_runner import login, provider_login
 from agent_runner.config import RUNNER
 from agent_runner.watch import LOGIN_CMD
 
-NAMES = {'claude': 'Claude Code', 'copilot': 'GitHub Copilot', 'codex': 'Codex', 'gemini': 'Gemini', 'ollama': 'Ollama'}
-HINTS = {'copilot': 'github.com or a GitHub Enterprise domain', 'codex': 'ChatGPT sign-in', 'gemini': 'API key'}
+NAMES = {'claude': 'Claude Code', 'copilot': 'GitHub Copilot', 'codex': 'Codex', 'gemini': 'Gemini', 'ollama': 'Ollama',
+         'antigravity': 'Antigravity'}
+# F881b: every provider setup offers, Antigravity too, installed or not
+LISTED = (*CF.PROVIDERS, *CF.CLI_PROVIDERS)
+HINTS = {'antigravity': 'Google sign-in', 'copilot': 'github.com or a GitHub Enterprise domain', 'codex': 'ChatGPT sign-in', 'gemini': 'API key'}
 INSTALL = 'https://claude.com/claude-code'
 STATUS_WAIT = 15  # s `claude auth status` may take
 
@@ -57,7 +60,7 @@ def claude_state(program: str) -> str:
 def rows(root: Path, providers: dict) -> list[tuple[str, bool, str]]:
     """Each built-in provider: (name, needs no login now, what is said of it)."""
     out, creds = [], login.stored()
-    for p in CF.PROVIDERS:
+    for p in LISTED:
         if p == 'claude':
             program = claude_program(root)
             state = claude_state(program) if program else ''
@@ -68,6 +71,8 @@ def rows(root: Path, providers: dict) -> list[tuple[str, bool, str]]:
         ok, where = login.login_of(p, providers, creds)
         if login.needs_none(p, {}):
             said = ('found' if shutil.which(p) else 'not found on this machine') + ', needs no login'
+        elif p == 'antigravity' and not login.agy_path():
+            said = 'not installed: picking it installs it, then logs in (Google sign-in)'
         elif ok:
             said = f'logged in: {where}'
         else:
@@ -78,7 +83,7 @@ def rows(root: Path, providers: dict) -> list[tuple[str, bool, str]]:
 
 def commands() -> str:
     """The line for a setup with no terminal."""
-    names = [p for p in CF.PROVIDERS if p != 'claude' and not login.needs_none(p, {})]
+    names = [p for p in LISTED if p != 'claude' and not login.needs_none(p, {})]
     said = [f'`{RUNNER} login {p}`' + (' (a GitHub Enterprise domain: `--enterprise company.ghe.com`)'
                                       if p == 'copilot' else '') for p in names]
     return f'log in to the providers you use: `{LOGIN_CMD}` (Claude Code), {", ".join(said)}'
@@ -88,9 +93,9 @@ def picked(text: str) -> list[str] | None:
     """The providers `text` names, by number or name, in its order; None when a word is neither."""
     out: list[str] = []
     for w in re.split(r'[\s,]+', text.strip().lower()):
-        if w.isdecimal() and 0 < int(w) <= len(CF.PROVIDERS):
-            w = CF.PROVIDERS[int(w) - 1]
-        if w and w not in CF.PROVIDERS:
+        if w.isdecimal() and 0 < int(w) <= len(LISTED):
+            w = LISTED[int(w) - 1]
+        if w and w not in LISTED:
             return None
         if w and w not in out:
             out.append(w)
@@ -116,6 +121,9 @@ def log_in(root: Path, provider: str) -> str:
         if not program:
             return f'Claude Code is not found: install it ({INSTALL}), then run setup again'
         argv, shown = [program, *LOGIN_CMD.split()[1:]], LOGIN_CMD
+    elif provider == 'antigravity':  # F881b: install agy when missing, then `agy login`
+        ok, why = login.agy_login()
+        return f'{NAMES[provider]}: logged in' if ok else f'{NAMES[provider]} is not logged in: {why}'
     else:
         words = provider_login.words(provider, ask_domain() if provider == 'copilot' else '')
         argv, shown = [*CF.runner_cmd(), *words], f'{RUNNER} login {provider}'
@@ -190,7 +198,7 @@ def offer(root: Path, terminal: bool) -> list[str]:
         for n, (p, _, what) in enumerate(table, 1):
             print(f'  {n}  {NAMES[p].ljust(14)}  {what}')
         while (picks := picked(input('Numbers or names; the first runs the tasks (Enter: change nothing): '))) is None:
-            print(f'  Use 1 to {len(table)}, or {", ".join(CF.PROVIDERS)}')
+            print(f'  Use 1 to {len(table)}, or {", ".join(LISTED)}')
         if not picks:
             return ['no provider picked: logins and [models] are as they were']
         has = {p: ok for p, ok, _ in table}

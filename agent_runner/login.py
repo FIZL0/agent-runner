@@ -383,6 +383,48 @@ def reopen_here(provider: str, c) -> list[str]:
     return reopen_for(provider) if c and Path(c.todo).exists() else []
 
 
+# F881b: the official Antigravity CLI installer (it puts agy in ~/.local/bin), as Google's CLI page gives it
+AGY_INSTALL_URL = 'https://antigravity.google/cli/install.sh'
+AGY_INSTALL = ['bash', '-c', f'curl -fsSL {AGY_INSTALL_URL} | bash']
+
+
+def agy_path() -> str:
+    """The agy to run: on PATH, else where its installer puts it; '' when neither."""
+    from agent_runner import antigravity
+    if got := antigravity.exe():
+        return got
+    local = Path('~/.local/bin').expanduser() / antigravity.BIN
+    return str(local) if local.exists() else ''
+
+
+def agy_install(run=subprocess.run, say=print) -> tuple[bool, str]:
+    """Install the Antigravity CLI when it is missing; (agy is here, its path or why not)."""
+    if got := agy_path():
+        return True, got
+    say(f'Antigravity CLI (agy) is not installed: installing it ({AGY_INSTALL_URL})')
+    try:
+        code = run(AGY_INSTALL).returncode
+    except OSError as e:
+        return False, f'the Antigravity installer did not start ({e})'
+    if got := agy_path():
+        return True, got
+    return False, f'the Antigravity installer exited {code} and agy is still not found'
+
+
+def agy_login(run=subprocess.run, say=print) -> tuple[bool, str]:
+    """Install agy when missing, then `agy login` in this terminal; (signed in, what is said)."""
+    ok, got = agy_install(run, say)
+    if not ok:
+        return False, got
+    try:
+        code = run([got, 'login']).returncode
+    except OSError as e:
+        return False, f'agy login did not start ({e})'
+    except KeyboardInterrupt:
+        return False, 'agy login was interrupted'
+    return (True, "Antigravity's own login (agy login)") if code == 0 else (False, f'agy login exited {code}')
+
+
 def main(argv: list[str]) -> int:
     from agent_runner import secret_logins
     if argv[:1] and argv[0] in secret_logins.SUBCOMMANDS:  # F466a: website and account logins
@@ -426,9 +468,19 @@ def main(argv: list[str]) -> int:
         print("claude runs as Claude Code, on Claude Code's own login: `claude /login`. "
               f"Another account: `{RUNNER} login claude --as NAME`.")
         return 0
+    if name == 'antigravity' and not a.reopen:  # F881b: install agy when missing, then its own Google sign-in
+        ok, said = agy_login()
+        told(result, ok, 'antigravity is logged in' if ok else said)
+        if not ok:
+            print(f'{RUNNER} login antigravity: {said}', file=sys.stderr)
+            return 1
+        print(f'antigravity: logged in; {said}')
+        if back := reopen_here(name, c):
+            print(f'reopened {", ".join(back)}, blocked until {name} had a login')
+        return 0
     providers = c.providers if c else {}
     custom = providers.get(name)
-    if name not in PROVIDERS and not custom:
+    if name not in PROVIDERS and not custom and name != 'antigravity':
         told(result, False, f'No such provider: use one of {", ".join([*PROVIDERS, *providers])}')
         print(f'{RUNNER} login: no provider {name}: use one of {", ".join([*PROVIDERS, *providers])}, '
               f'or define it in [models.providers.{name}]', file=sys.stderr)

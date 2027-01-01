@@ -5,6 +5,12 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Changed: [run] acp is on by default, so every non-Claude role runs on its provider's ACP agent (F890g)
+- Fixed: a task whose re-check on a new main fails is parked for its session even when git's config file is locked, and git's error is logged (B1377)
+- Added: setup and Settings always offer Antigravity; choosing it installs the official Antigravity CLI when missing, then signs in (F881b)
+- Changed: release 0.176.0 (V165)
+## 0.176.0 (2027-01-01)
+
+- Changed: antigravity provider rechecked after B1375 (F881a)
 - Changed: merge health note covers F891 repeat (R272)
 - Changed: merge health note for empty repairs (R270)
 - Changed: release 0.175.0 (V164)
@@ -13,6 +19,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: merge health note for the gate-count finding (R269)
 - Changed: merge health note for repairs (R268)
 - Removed: the Needs you digest card with Take all recommended (C124)
+- Fixed: a task whose re-check on a new main fails is parked as wip/<ID> even when git branch -M only failed its config write, and git's error is logged (B1377)
 - Changed: merge health note for C117 repairs (R265)
 - Changed: merge health note covers F891 repairs (R264)
 - Changed: merge health note for empty repairs (R262)
@@ -28,6 +35,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: merge health note for repairs (R260)
 - Fixed: merge-health note for agent-lab's 135 h merge corrected; cause filed as B1379 (T343)
 - Fixed: the stop-now watcher thread no longer dies with FileNotFoundError once the repo is removed (B1378)
+- Fixed: a task sent back by the re-check on a newer main no longer lands as left for a human when git's rename only failed its config write (B1377)
 - Fixed: checked the main checkout guard hook is installed after a live push (T342)
 - Added: a test runs merge blame on a real red batch in two worktrees at once and checks it finds every culprit (T341)
 - Changed: release 0.173.0 (V162)
