@@ -2344,6 +2344,8 @@ sizes = {}                # a task's session by its size (`plan add --size simpl
 local = false             # allow a local provider (ollama, or a provider url on localhost or a private address); see Model providers
 providers = {}            # the repo's own providers, [models.providers.<name>]; see Model providers
 fallback = []             # '<provider>:<model>' to go on with when a provider hits its cap, in order; see Fallback chain
+order = []                # the providers with a login in the order to use them; fills an unset fallback while move_on
+move_on = false           # at a limit: true moves to the next logged-in provider in order (same tier); false waits
 tiers = {}                # [models.tiers.<provider>]: what opus, sonnet and haiku mean there, over the built-in ones; see Model providers
 
 [run]

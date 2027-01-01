@@ -395,6 +395,11 @@ DEFAULTS: dict = {
         'tiers': {},            # [models.tiers.<provider>]: what opus, sonnet and haiku mean on a provider other
                                 # than claude, e.g. copilot = { opus = "claude-opus-5.5" }; laid over the built-in
                                 # ones (TIERS) name by name. A bare name with none goes to the provider as it is
+        'order': [],            # the providers with a login, in the order to use them, e.g. ["claude",
+                                # "copilot", "codex"]; with move_on and no fallback set it fills the fallback
+                                # chain (the code role's tier on each); a provider with no login is skipped
+        'move_on': False,       # when a limit is reached, move to the next login in order (true) or wait
+                                # for the reset (false); new tasks go back to the first once its limit resets
     },
 }
 
@@ -406,7 +411,7 @@ CLI_PROVIDERS = ('antigravity',)
 PROVIDER_KINDS = ('openai', 'anthropic')
 SIZES = ('simple', 'complex')  # F470: a task's `size:` field
 # the [models] keys that are not roles
-MODEL_SETTINGS = ('kinds', 'sizes', 'local', 'providers', 'fallback', 'provider', 'tiers')
+MODEL_SETTINGS = ('kinds', 'sizes', 'local', 'providers', 'fallback', 'provider', 'tiers', 'order', 'move_on')
 # F443: the claude model names a bare role value may use on any provider, and what each means on a built-in one
 TIER_NAMES = ('opus', 'sonnet', 'haiku')
 TIERS: dict[str, dict[str, str]] = {
@@ -1173,6 +1178,14 @@ class Config:
         if not isinstance(chain, list) or not all(isinstance(v, str) and v for v in chain):
             raise SystemExit(f'agent-runner: [models] fallback is a list of "<provider>:<model>", not {chain!r}')
         self.fallback = [self.settle(v, '[models] fallback') for v in chain]
+        # F891: [models] order and move_on; the order fills an unset fallback while move_on is on
+        from agent_runner import provider_order
+        self.order = provider_order.check_order(m.pop('order', []))
+        self.move_on = provider_order.check_move_on(m.pop('move_on', False))
+        filled = provider_order.fill_fallback(given.get('code', DEFAULTS['models']['code']), self.settle,
+                                              self.providers, self.order, self.move_on, self.fallback)
+        if filled is not None:
+            self.fallback = filled
         for role, v in given.items():
             if role in DEFAULTS['models'] and role not in MODEL_SETTINGS \
                     and not (isinstance(v, str) or (v is False and role == 'docs')):
@@ -1410,7 +1423,7 @@ def settled(c: Config) -> dict[tuple[str, str], object]:
     out = {(t, k): c.raw[t].get(k) for t, keys in DEFAULTS.items() for k in keys}
     return {**out, ('models', 'local'): c.models_local, ('models', 'providers'): c.providers,
             ('models', 'fallback'): c.fallback, ('models', 'provider'): c.model_provider, ('models', 'tiers'): c.tiers,
-            ('models', 'sizes'): c.sizes}
+            ('models', 'sizes'): c.sizes, ('models', 'order'): c.order, ('models', 'move_on'): c.move_on}
 
 
 def _keep(c: Config, values: dict) -> None:

@@ -62,6 +62,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: the user hook code moved out of config.py into config_hook.py (no behaviour change). (C117)
 - Added: a gate record (.runner/gates.jsonl) with each merge gate's times, depth, result and suites; the waste watcher reads true gate minutes from it (F926)
 - Fixed: the waste watcher now removes a leaked headless Chromium's profile folder when Chromium rewrote its command line (B1360)
+- Added: Provider order in Settings: providers in order of use, and a switch to move to the next login at a limit ([models] order, move_on) (F891)
 - Added: with [run] acp on, ollama and [models.providers] models run through opencode acp, with OpenCode's own logins kept out (F890f)
 - Changed: release 0.164.0 (V152)
 ## 0.164.0 (2026-12-31)
