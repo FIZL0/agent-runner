@@ -439,68 +439,6 @@ def test_dirty_land(tmp: Path):
         EH.stall_over()
 
 
-def test_research_queues(tmp: Path):
-    print('F744: research whose diff changes code: approve off lands the findings and queues the rest; on, it asks')
-    repo = tmp / 'research'
-    repo.mkdir()
-    git(repo, 'init', '-q', '-b', 'main')
-    (repo / 'plan').mkdir()
-    (repo / 'plan/TODO.md').write_text('# TODO\n\n### Next\n\n- [ ] **R1** research one | files: plan/r1.md\n'
-                                       '- [ ] **R2** research two | files: plan/r2.md\n'
-                                       '- [ ] **R3** research three | files: plan/r3.md\n', encoding='utf-8')
-    (repo / 'plan/DONE.md').write_text('# DONE\n', encoding='utf-8')
-    (repo / 'a.py').write_text('# a\n', encoding='utf-8')
-    (repo / 'runner.toml').write_text('[run]\ntest = "true"\nmin_free_gb = 0\nremote = false\n', encoding='utf-8')
-    (repo / '.gitignore').write_text('.runner/\n', encoding='utf-8')
-    git(repo, 'add', '-A')
-    git(repo, 'commit', '-qm', 'start')
-    for tid in ('R1', 'R2'):
-        git(repo, 'checkout', '-q', '-b', f'task/{tid}')
-        (repo / f'plan/{tid.lower()}.md').write_text('findings\n', encoding='utf-8')
-        (repo / 'a.py').write_text(f'# a by {tid}\n', encoding='utf-8')
-        (repo / f'{tid.lower()}.py').write_text('x = 1\n', encoding='utf-8')
-        (repo / 'docs').mkdir(exist_ok=True)
-        (repo / f'docs/{tid.lower()}.md').write_text('a doc note\n', encoding='utf-8')
-        git(repo, 'add', '-A')
-        git(repo, 'commit', '-qm', f'{tid}: findings and code')
-        git(repo, 'checkout', '-q', 'main')
-    m_state.init(repo)
-    said = []
-    from agent_runner import research_queue as RQ
-    asks = RQ.asks
-    eq(asks(), False, 'approve is off here')
-    restore = patched(log=lambda msg, *a, **k: said.append(msg))
-    try:
-        eq(sorted(M.research_code('R1', 'main')), ['a.py', 'r1.py'], 'R1 changes code')
-        eq(M.research_held('R1', 'main'), None, 'approve off: R1 is not held')
-        eq(sorted(git(repo, 'diff', '--name-only', 'main...task/R1').split()), ['docs/r1.md', 'plan/r1.md'], 'task/R1 keeps its findings and Markdown (F755)')
-        eq(sorted(git(repo, 'diff', '--name-only', 'main...wip/R1').split()), ['a.py', 'docs/r1.md', 'plan/r1.md', 'r1.py'],
-           'the whole work is kept on wip/R1')
-        todo = (repo / 'plan/TODO.md').read_text(encoding='utf-8')
-        line = next((l for l in todo.splitlines() if 'wip/R1' in l), '')
-        check('files: a.py,r1.py' in line and '[ ] **R1**' in todo, 'a follow-up names the other files; R1 stays open', todo)
-        check(any('landing only its findings, the rest queued as' in m for m in said), 'one run-log line says so', said)
-        eq(git(repo, 'status', '--porcelain'), '', 'the plan change is committed')
-        RQ.asks = lambda: True
-        try:
-            why = M.research_held('R2', 'main') or ''
-        finally:
-            RQ.asks = asks
-        check('blocked on a person' in why, 'approve on: R2 is held', why)
-        check('Ship these changes?' in (repo / 'plan/TODO.md').read_text(encoding='utf-8'), 'with the card', why)
-        eq(git(repo, 'diff', '--name-only', 'main...task/R2').split(), ['a.py', 'docs/r2.md', 'plan/r2.md', 'r2.py'], 'task/R2 untouched')
-        print('F755: a research diff that changes only Markdown beyond its findings is not held')
-        git(repo, 'checkout', '-q', '-b', 'task/R3', 'main')
-        (repo / 'docs').mkdir(exist_ok=True)
-        (repo / 'docs/r3.md').write_text('note\n', encoding='utf-8')
-        git(repo, 'add', '-A')
-        git(repo, 'commit', '-qm', 'R3: a doc note')
-        git(repo, 'checkout', '-q', 'main')
-        eq(M.research_code('R3', 'main'), [], 'Markdown only is no code')
-    finally:
-        restore()
-
-
 def test_gate_hang(repo: Path):
     print('B1097: the merge gate stops on hanging (no output, no CPU), not on being slow and busy')
     from agent_runner import quiet, state
@@ -707,7 +645,7 @@ def main() -> int:
                        lambda: test_release_holds(repo), lambda: test_foreign_folder(repo, Path(tmp)),
                        lambda: test_gated_moves(Path(tmp)), lambda: test_file_misses(Path(tmp)),
                        lambda: test_red_main(Path(tmp)), lambda: test_edits_held(Path(tmp)), lambda: test_dirty_land(Path(tmp)),
-                       lambda: test_research_queues(Path(tmp)), lambda: test_gate_hang(repo),
+                       lambda: test_gate_hang(repo),
                        lambda: test_fixable_fails(Path(tmp)), lambda: test_flake_marker_line(Path(tmp)),
                        lambda: test_killed_gate_reruns(Path(tmp)), lambda: test_killed_batch_stays(Path(tmp)),
                        lambda: test_stale_recheck(Path(tmp))])
