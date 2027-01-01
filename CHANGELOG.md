@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a task whose re-check on a new main fails is parked as wip/<ID> even when git branch -M only failed its config write, and git's error is logged (B1377)
 - Changed: merge health note for C117 repairs (R265)
 - Changed: merge health note covers F891 repairs (R264)
 - Changed: merge health note for empty repairs (R262)
