@@ -20,6 +20,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 - Changed: merge health note for repairs (R260)
 - Fixed: merge-health note for agent-lab's 135 h merge corrected; cause filed as B1379 (T343)
 - Fixed: the stop-now watcher thread no longer dies with FileNotFoundError once the repo is removed (B1378)
+- Fixed: a task sent back by the re-check on a newer main no longer lands as left for a human when git's rename only failed its config write (B1377)
 - Fixed: checked the main checkout guard hook is installed after a live push (T342)
 - Added: a test runs merge blame on a real red batch in two worktrees at once and checks it finds every culprit (T341)
 - Changed: release 0.173.0 (V162)
