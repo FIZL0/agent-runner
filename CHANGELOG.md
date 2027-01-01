@@ -4,6 +4,9 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: release 0.174.0 (V163)
+## 0.174.0 (2027-01-01)
+
 - Fixed: Tools page Lab opens agent-lab's tailnet address instead of the broken /lab/x/ relay (B1310)
 - Changed: merge health note for the R261 gate count (R261)
 - Fixed: control press test waits for the Run card instead of failing with KeyError 'before' (B1375)
