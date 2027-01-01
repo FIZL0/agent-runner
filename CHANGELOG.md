@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: R238 research on stray main-checkout drafts (R238)
 - Changed: merge health note for C117 repairs (R248)
 - Changed: R255 research note on C117's staged draft (writer not found) (R255)
 - Changed: watcher R257 notified F922 landed (R257)
