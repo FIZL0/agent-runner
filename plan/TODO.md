@@ -2,6 +2,7 @@
 
 ### Next
 
+- [ ] **R253** Watcher W1: When F922 (Paseo plugin prototype) has landed, notify the person with a link to its report docs/research/R-paseo-plugin.md and a two-line gist of how much of agent-runner Paseo can replace. Look now, act on what needs it (queue tasks, notify), and say what you saw
 - [ ] **F933** Next try at A chat asked the person (F922): Find why the Needs you row does not show in Paseo's web app, then test on phone | after: F922
 - [ ] **B1375** (follow-up, critical) tests/test_web_control_press.py fails on main: test_buttons_still_b1301 KeyError 'before' (st has no 'before'); it blocks every task's done gate | files: tests/test_web_control_press.py | test: web_control_press
 - [ ] **C124** Remove the 'Needs you: N items. M have a recommended answer' digest card with its 'Take all recommended' button from the top of the run page's Needs you list: the person finds it useless clutter (truncated question list repeating the cards below). Drop the card, its JS and its server route/model; keep the per-item cards. Check: run page Needs you list shows no digest card; tests pass. | files: agent_runner/page/099-digest.js, agent_runner/digest.py, agent_runner/ui_model_need.py, tests/test_digest.py
