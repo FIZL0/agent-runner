@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Changed: checked B1371's wait for edits in the main checkout against a real git repo (T334)
 - Fixed: merge health note for F890h repeated repairs (R235)
 - Changed: merge health note on empty repair sessions (R234)
 - Fixed: a merge held by uncommitted edits in the main checkout waits for them instead of starting repair sessions that commit nothing (B1371)
