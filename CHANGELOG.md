@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: test_page_only no longer checks the banner on the removed Status page (B1373)
 - Fixed: a merge queue entry held on an after: task with no branch is tested first; test pins it (B1263's fix needed the run restarted) (B1343)
 - Added: [run] stack_max caps how many merge-queue entries are gated at once (0 = gates_max) (F913)
 - Changed: release 0.169.0 (V158)
