@@ -2,6 +2,7 @@
 
 ### Next
 
+- [ ] **R278** Watcher W1: When F922 (Paseo plugin prototype) has landed, notify the person with a link to its report docs/research/R-paseo-plugin.md and a two-line gist of how much of agent-runner Paseo can replace. Look now, act on what needs it (queue tasks, notify), and say what you saw
 - [ ] **B1381** (follow-up, critical) tests/test_no_claude.py fails on main: a merge is held as 'uncommitted edits in repo' for a.txt in the test's own repo (conflict resolve case), after the merge-held change | files: tests/test_no_claude.py
 - [ ] **T344** (follow-up, critical) tests/test_no_claude.py fails on main (c2491ce24): 'a run: a task, a conflict for a fix session, the merge' - fix session not run on the provider; it blocks every done's merged test | files: tests/test_no_claude.py
 - [ ] **B1380** (follow-up, critical) tests/test_no_claude.py fails on main (2027-01-01): its run stops with 'F1 cannot land: uncommitted edits in repo to a.txt'; it blocks every done's pre-merge check | files: tests/test_no_claude.py | test: test_no_claude
