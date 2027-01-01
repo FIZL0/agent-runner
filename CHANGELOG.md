@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Fixed: a task whose re-check on a new main fails is parked for its session even when git's config file is locked, and git's error is logged (B1377)
 - Changed: release 0.176.0 (V165)
 ## 0.176.0 (2027-01-01)
 
