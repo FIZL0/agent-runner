@@ -2,6 +2,7 @@
 
 ### Next
 
+- [ ] **V164** (follow-up, critical) Release: bump the version where the project keeps it, per the project's versioning rules (e.g. its README, CHANGELOG.md or AGENTS.md), move CHANGELOG.md's Unreleased entries under the new version heading, commit to main so the release workflow tags and publishes it. Check: the release workflow passed (gh run list) and gh release view shows the new tag Versioning rules: docs/SETUP.md#versions.
 - [ ] **F933** Next try at A chat asked the person (F922): Find why the Needs you row does not show in Paseo's web app, then test on phone | after: F922
 - [ ] **C124** Remove the 'Needs you: N items. M have a recommended answer' digest card with its 'Take all recommended' button from the top of the run page's Needs you list: the person finds it useless clutter (truncated question list repeating the cards below). Drop the card, its JS and its server route/model; keep the per-item cards. Check: run page Needs you list shows no digest card; tests pass. | files: agent_runner/page/099-digest.js, agent_runner/digest.py, agent_runner/ui_model_need.py, tests/test_digest.py
 - [ ] **B1362** (follow-up, critical) A run that cannot work (paused, or out of usage) must cost nothing (split into B1362a, B1362b, B1362c) | files: agent_runner/rest.py, agent_runner/loop.py, agent_runner/gate_pool.py, agent_runner/control.py, tests/test_rest.py
