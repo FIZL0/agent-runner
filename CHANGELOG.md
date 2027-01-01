@@ -5,6 +5,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 ## Unreleased
 
 - Changed: checked the Antigravity used-up pool fallback against real agy usage (T321)
+- Fixed: Trim builds treats the binaries Cargo puts in a profile folder as build output (regression test for openmx's repair folder) (B1364)
 - Fixed: test_check_exit no longer leaves an agent-runner-test-* folder in TMPDIR (T304)
 - Changed: merge health note for iFizBox F672 wait (R226)
 - Added: a test replays a red merge batch on real task branches (F903's split) (T325)
