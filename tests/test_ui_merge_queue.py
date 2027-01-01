@@ -67,7 +67,8 @@ def test_queue_run_state():
 
 def test_page():
     js = (ROOT / 'agent_runner' / 'page' / '076-status.js').read_text()
-    check("sec('Merge queue'" in js and 'queueHTML' in js, 'the run page draws a Merge queue section')
+    work = (ROOT / 'agent_runner' / 'page' / '145-work.js').read_text()
+    check('function queueHTML(' in js and 'queueHTML(mq)' in work, "the run page draws the Merge queue (F927: in Work's Running now)")
     check("'Finishing up'" in js, 'with no queue the page keeps Finishing up')
 
 

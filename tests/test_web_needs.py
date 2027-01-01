@@ -208,13 +208,13 @@ def test_one_way_to_answer(tmp: Path) -> None:
         return
     o = json.loads(m.group(1).replace('&quot;', '"').replace('&lt;', '<').replace('&gt;', '>').replace('&amp;', '&'))
     check('error' not in o, 'to its end', o.get('error'))
-    for id_, names, go in (('B803a', ['Look at the saved work first', 'Start it again', 'Pick up from it and finish', 'Throw the saved work away'], 'Go with A'),  # its 'Drop it' is the menu's Drop
+    for id_, names, go in (('B803a', ['Look at the saved work first', 'Start it again', 'Pick up from it and finish', 'Throw the saved work away'], 'Go with A'),  # its 'Drop it' is the Drop icon
                            ('B808', ['Yes', 'No'], 'Go with A')):
         for where in ('card', 'sheet'):
             x = o.get(id_ + where) or {}
             ws = [w.lower() for w in x.get('words', [])]
             check(all(n.lower() in ws for n in names), f'{id_} {where}: its options as rows', x)
-            check(len(ws) == len(set(ws)) and 'drop' not in ws, f'{id_} {where}: no answer twice, Drop only in the menu', x)
+            check(len(ws) == len(set(ws)) and 'drop' not in ws, f'{id_} {where}: no answer twice, Drop only as its icon', x)
             check(x.get('pri') == [go], f'{id_} {where}: one main button', x)
             check(x.get('other') and not x.get('field') and not x.get('reply'), f'{id_} {where}: the reply field folded behind Something else', x)
     check(o.get('opened') and o.get('focus'), "the card's Something else opens the popup with its reply field in focus", o)

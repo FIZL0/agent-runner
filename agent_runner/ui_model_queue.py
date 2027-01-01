@@ -604,13 +604,15 @@ def needs_rows(waiting, now: dt.datetime) -> tuple[list[dict], list[dict]]:
         if label == 'DECIDE' and settled_elsewhere(what):  # BUG9: about another project's item, settled there
             continue
         opts, what = need_detail.decide_options(tid, what, texts.get(tid, '')) if label == 'DECIDE' else ([], what)  # F181c
+        if label == 'BLOCKED' and re.search(r'\?\s*\[[^\[\]]+\]\s*\.?$', what or ''):  # B1372: a blocked question's bracket
+            opts, what = need_detail.decide_options(tid, what, f'DECIDE: {what}')
         if label == 'CONCEPT':
             url = '' if url.startswith('/concept/') else url  # F406e: no claude.ai page: `copy` is the page
             concepts.append({'id': tid, 'concept': k, 'title': title, 'url': url, 'copy': U.concept_copy(k)})
             concepts[-1]['lead'] = U.concept_chat_text(concepts[-1])  # B219a: the run page's first message opens with it
             concepts[-1].update(U.concept_row_news(k, concepts[-1]['copy']))  # F197a: New / Updated
         needs.append({'label': label, 'id': tid, 'concept': k, 'title': title, 'what': what, 'url': url,
-                      'ask': (card := park_why.card_line(ask := P.plain_ask(label, what, title))), 'ask_short': U.ask_short(card),
+                      'ask': (card := park_why.card_line(ask := P.plain_ask('DECIDE' if opts and label == 'BLOCKED' else label, what, title))), 'ask_short': U.ask_short(card),
                       'age': P.age(stamps.get(tid, ''), now),
                       'detail': need_detail.detail(label, tid, ask, title, texts.get(tid, ''))})  # F162
         if devs := _need_devices(texts.get(tid, '')):  # F408

@@ -27,7 +27,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from agent_runner import plan as P, plat
+from agent_runner import plan as P, plat, reaper
 from agent_runner import state as S
 
 PASSED, NOT_YET, CANNOT = 'passed', 'not yet', 'cannot run'
@@ -281,7 +281,8 @@ def _named(name: str, c) -> tuple[str, str]:
     # files, not pipes: a daemon the check leaves behind would hold a pipe open past the timeout
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         try:
-            p = sp.Popen(checks(c)[name]['cmd'], shell=True, cwd=str(main_checkout(c.root)), stdin=sp.DEVNULL,
+            a = reaper.shell_args(checks(c)[name]['cmd'])  # B1368: what it leaves running ends with it
+            p = sp.Popen(a['args'], shell=a['shell'], cwd=str(main_checkout(c.root)), stdin=sp.DEVNULL,
                          stdout=out, stderr=err, start_new_session=not plat.WINDOWS,
                          env={k: v for k, v in os.environ.items()
                               if k not in ('AGENT_RUNNER_SLOT', 'AGENT_RUNNER_WORKTREE')})
@@ -293,6 +294,7 @@ def _named(name: str, c) -> tuple[str, str]:
             if plat.WINDOWS:
                 plat.terminate(p.pid)
             else:
+                reaper.end_group(p, 5)  # B1368: the reaper ends what it started first
                 try:
                     os.killpg(p.pid, signal.SIGKILL)
                 except OSError:

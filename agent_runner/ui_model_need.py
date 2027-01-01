@@ -45,7 +45,7 @@ def need_answers(row: dict) -> list[dict]:
     concept's options (A, B, C when its copy has none), a pitch's, a DECIDE's (F181c: {name, rec}, the value its bare
     name; F181b: its pick sheet's easy answers too), Done for a blocked item; [] when only a reply fits."""
     label, said = row.get('label', ''), f'{row.get("ask", "")} {row.get("what", "")}'
-    if label == 'DECIDE' and any(isinstance(o, dict) for o in row.get('options') or []):
+    if label in ('DECIDE', 'BLOCKED') and any(isinstance(o, dict) for o in row.get('options') or []):  # B1372: BLOCKED too
         return [{'label': o['name'], 'value': o['name'], 'rec': bool(o.get('rec')),  # F713: the highlight marks it
                  **{k: str(o[k]) for k in ('plus', 'minus') if o.get(k)}}  # F840b: its +/- line on the card
                 for o in row['options']]

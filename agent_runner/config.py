@@ -319,6 +319,8 @@ DEFAULTS: dict = {
         'stall': 1200,          # seconds a session may sit quiet, at a prompt or with a tool that uses no CPU,
                                 # before it counts as stalled (B1096: a busy tool is never stalled)
         'gates_max': 0,         # merge queue gates at once, each in a kept worktree gate1..N; 0 = half the cores (F767g)
+        'stack_max': 0,         # merge queue entries stacked and gated at once; the rest wait, so one red entry
+                                # fails at most stack_max-1 gates behind it; 0 = gates_max (F913)
         'test_runs': 0,         # merge queue test runs at once; 0 = a quarter of the cores, fewer under load (F852)
         'full_gate_every': 10,  # a merge runs the whole test gate once in this many (a release always does);
                                 # the others run only the suites test_map picks (0: always whole)
@@ -395,6 +397,11 @@ DEFAULTS: dict = {
         'tiers': {},            # [models.tiers.<provider>]: what opus, sonnet and haiku mean on a provider other
                                 # than claude, e.g. copilot = { opus = "claude-opus-5.5" }; laid over the built-in
                                 # ones (TIERS) name by name. A bare name with none goes to the provider as it is
+        'order': [],            # the providers with a login, in the order to use them, e.g. ["claude",
+                                # "copilot", "codex"]; with move_on and no fallback set it fills the fallback
+                                # chain (the code role's tier on each); a provider with no login is skipped
+        'move_on': False,       # when a limit is reached, move to the next login in order (true) or wait
+                                # for the reset (false); new tasks go back to the first once its limit resets
     },
 }
 
@@ -406,7 +413,7 @@ CLI_PROVIDERS = ('antigravity',)
 PROVIDER_KINDS = ('openai', 'anthropic')
 SIZES = ('simple', 'complex')  # F470: a task's `size:` field
 # the [models] keys that are not roles
-MODEL_SETTINGS = ('kinds', 'sizes', 'local', 'providers', 'fallback', 'provider', 'tiers')
+MODEL_SETTINGS = ('kinds', 'sizes', 'local', 'providers', 'fallback', 'provider', 'tiers', 'order', 'move_on')
 # F443: the claude model names a bare role value may use on any provider, and what each means on a built-in one
 TIER_NAMES = ('opus', 'sonnet', 'haiku')
 TIERS: dict[str, dict[str, str]] = {
@@ -1173,6 +1180,14 @@ class Config:
         if not isinstance(chain, list) or not all(isinstance(v, str) and v for v in chain):
             raise SystemExit(f'agent-runner: [models] fallback is a list of "<provider>:<model>", not {chain!r}')
         self.fallback = [self.settle(v, '[models] fallback') for v in chain]
+        # F891: [models] order and move_on; the order fills an unset fallback while move_on is on
+        from agent_runner import provider_order
+        self.order = provider_order.check_order(m.pop('order', []))
+        self.move_on = provider_order.check_move_on(m.pop('move_on', False))
+        filled = provider_order.fill_fallback(given.get('code', DEFAULTS['models']['code']), self.settle,
+                                              self.providers, self.order, self.move_on, self.fallback)
+        if filled is not None:
+            self.fallback = filled
         for role, v in given.items():
             if role in DEFAULTS['models'] and role not in MODEL_SETTINGS \
                     and not (isinstance(v, str) or (v is False and role == 'docs')):
@@ -1410,7 +1425,7 @@ def settled(c: Config) -> dict[tuple[str, str], object]:
     out = {(t, k): c.raw[t].get(k) for t, keys in DEFAULTS.items() for k in keys}
     return {**out, ('models', 'local'): c.models_local, ('models', 'providers'): c.providers,
             ('models', 'fallback'): c.fallback, ('models', 'provider'): c.model_provider, ('models', 'tiers'): c.tiers,
-            ('models', 'sizes'): c.sizes}
+            ('models', 'sizes'): c.sizes, ('models', 'order'): c.order, ('models', 'move_on'): c.move_on}
 
 
 def _keep(c: Config, values: dict) -> None:
@@ -1462,96 +1477,6 @@ def reload(c: Config, new: Config, waits: list) -> None:
     _cfg.cache_clear()  # the worktrees' own
 
 
-# B79: a user-level SessionStart hook, so a session opened by hand in a runner repo's main checkout (the desktop
-# app, before any run started there and wrote the repo's own hook, F53) gets the control brief. It runs in every
-# session on the machine, so the check is cheap (no git, no config) and every failure is silent.
-USER_HOOK = 'control --brief --user'
-SESSION_ENVS = ('AGENT_RUNNER', 'AGENT_RUNNER_SLOT', 'AGENT_RUNNER_CONTROL_SESSION')  # slots, runner-started control
 
-
-def user_hook_root(cwd: Path | str | None = None, env: dict | None = None) -> Path | None:
-    """The runner repo whose main checkout `cwd` is in, or None: a session the runner started (a slot, a control
-    session: its brief comes another way), a worktree (its `.git` is a file), no git, or a repo with no runner
-    files (runner.toml, plan/TODO.md, .runner). None too where the repo's own hook (F53, settings.local.json)
-    prints the brief already, so it is never printed twice."""
-    env = os.environ if env is None else env
-    if any(env.get(k) for k in SESSION_ENVS):
-        return None
-    d = Path(cwd or os.getcwd()).resolve()
-    for root in (d, *d.parents):
-        git = root / '.git'
-        if not git.exists():
-            continue
-        if not git.is_dir():
-            return None  # a worktree (a slot's, `merge`), or a submodule
-        if not ((root / 'runner.toml').is_file() or (root / 'plan' / 'TODO.md').is_file()
-                or (root / '.runner').is_dir()):
-            return None
-        try:
-            if 'control --brief --hand' in (root / '.claude' / 'settings.local.json').read_text(encoding='utf-8'):
-                return None
-        except (OSError, ValueError):
-            pass
-        return root
-    return None
-
-
-def user_settings_file() -> Path:
-    """Claude Code's user settings: `~/.claude/settings.json` (or `$CLAUDE_CONFIG_DIR/settings.json`)."""
-    return Path(os.environ.get('CLAUDE_CONFIG_DIR') or Path.home() / '.claude') / 'settings.json'
-
-
-def claude_logins_file() -> Path:
-    """F502: this machine's Claude logins (`run login claude --as NAME`), kept per machine, outside any project:
-    `$AGENT_RUNNER_LOGINS` else ~/.config/agent-runner/claude-logins.json."""
-    if p := os.environ.get('AGENT_RUNNER_LOGINS'):
-        return Path(p)
-    return Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'agent-runner' / 'claude-logins.json'
-
-
-def user_hook_command() -> str:
-    """The hook's command: the runner, quiet whatever happens (a moved clone, a missing interpreter)."""
-    return plat.command_text([*runner_cmd(), *USER_HOOK.split()]) + ' 2>/dev/null || true'
-
-
-def user_hook_stale(command: str) -> bool:
-    """A user hook command whose interpreter or script (its absolute paths) no longer exists."""
-    try:
-        words = shlex.split(command.split(' 2>/dev/null')[0])
-    except ValueError:
-        return False
-    return any(Path(w).is_absolute() and not Path(w).exists() for w in words[:2])
-
-
-def install_user_hook() -> str:
-    """Merge the user-level SessionStart hook into Claude Code's user settings, once. Only where Claude Code is
-    used (its config dir exists), never from a clone that is a worktree (a slot's copy goes away), and never
-    over a settings file that does not read as JSON (the person's: left alone). A line to show, or ''."""
-    f = user_settings_file()
-    if not f.parent.is_dir() or (HERE.parent / '.git').is_file():
-        return ''
-    try:
-        data = json.loads(f.read_text(encoding='utf-8')) if f.exists() else {}
-        if not isinstance(data, dict):
-            return ''
-        hooks = data.setdefault('hooks', {})
-        starts = hooks.setdefault('SessionStart', []) if isinstance(hooks, dict) else None
-        if not isinstance(starts, list):
-            return ''
-        cmd = user_hook_command()
-        ours = [h for e in starts if isinstance(e, dict) for h in e.get('hooks', [])
-                if isinstance(h, dict) and USER_HOOK in str(h.get('command', ''))]
-        if ours and all(h['command'] == cmd or not user_hook_stale(str(h['command'])) for h in ours):
-            return ''  # there, and it runs (a hook from another clone that still exists is left alone)
-        if ours:
-            for h in ours:  # the clone or interpreter it names is gone: it would fail silently for ever
-                h['command'] = cmd
-        else:
-            starts.append({'hooks': [{'type': 'command', 'command': cmd}]})
-        tmp = f.with_name(f.name + '.agent-runner.tmp')
-        tmp.write_text(json.dumps(data, indent=2) + '\n', encoding='utf-8')
-        os.replace(tmp, f)
-    except (OSError, ValueError, TypeError, AttributeError):
-        return ''
-    return (f'added a SessionStart hook to {f}: a session opened in a runner repo\'s main checkout gets the '
-            'control brief (nothing anywhere else)')
+from agent_runner.config_hook import (SESSION_ENVS, USER_HOOK, claude_logins_file, install_user_hook,  # noqa: E402,F401
+                                      user_hook_command, user_hook_root, user_hook_stale, user_settings_file)

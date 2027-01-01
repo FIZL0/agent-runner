@@ -1224,3 +1224,10 @@ _Said_: runner decides
 _On screen_: Runner decides (an icon on the card)
 _In code_: need_runner, runner_decides.py, needCornerHTML
 _Avoid_: auto-answer, skip
+
+**Provider order**:
+The providers with a login, in the order tasks use them when a limit is reached
+_Said_: provider order
+_On screen_: Provider order
+_In code_: [models] order, provider_order.py
+_Avoid_: provider priority

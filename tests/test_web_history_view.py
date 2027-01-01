@@ -70,7 +70,7 @@ def test_snapshot(tmp: Path) -> None:
 def test_links() -> None:
     """History is the NAV row after Plan; its link opens it and every older link opens what it did."""
     page = W.PAGE.read_text(encoding='utf-8')
-    check("['history','Done']" in page and "const viewOf=v=>['agents','activity'].includes(v)?'status':v" in page, 'F669: Done (History) is a sidebar row again; its link opens it')
+    check("['history','Done']" in page and "const viewOf=v=>['status','agents','activity'].includes(v)?'plan':v" in page, 'F669: Done (History) is a sidebar row again; its link opens it')
     for part in ('history:historyHTML', "history:'Done'", "\n history:ic("):
         check(part in page, f'the page has {part}')
     if not shutil.which('node'):
@@ -79,7 +79,7 @@ def test_links() -> None:
     links = ['#history', '#talk', '#home', '#status', '#agents', '#activity', '#plan', '#concepts', '#tools', '#settings', '#nope']
     got = logic_js([['placeOf', '', h, False, []] for h in links])
     eq([(g['v'], g['link']) for g in got],
-       [('history', True), ('talk', True), ('home', True), ('status', True), ('status', True), ('status', True), ('plan', True),
+       [('history', True), ('talk', True), ('home', True), ('plan', True), ('plan', True), ('plan', True), ('plan', True),
         ('concepts', True), ('tools', True), ('settings', True), ('home', False)], 'each link (F669: History is Done, Status and its old names Running now)')
     eq(logic_js([['placeOf', '{"v":"history"}', '', False, []]])[0]['v'], 'history', 'a reload of Done opens Done (F669)')
     ctx = {'kind': 'report', 'id': 'F1', 'title': 'One', 'label': 'x'}

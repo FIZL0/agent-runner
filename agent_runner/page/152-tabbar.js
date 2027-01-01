@@ -2,7 +2,7 @@
    Under the page on a narrow screen: Needs you (with its count), Tasks (Running now, Up next and Done), the round mic
    for Talk in the middle, Chats (the sidebar's chats list, F849) and Goals. Devices and Settings stay in the ☰ menu's foot. A wide
    screen keeps the sidebar alone (CSS hides the bar). Not drawn in a chat, on Talk or on Runner Home's own page. */
-const TASK_VIEWS=['status','plan','history'];
+const TASK_VIEWS=['plan','history'];
 I.chat=I.chat||ic('<path d="M4 5h16v11H9l-5 4z"/>');  // a speech bubble
 const tabOn=k=>k==='chats'?!!(S.drawer&&S.chatsTab):S.drawer&&S.chatsTab?false:k==='plan'?TASK_VIEWS.includes(S.view):S.view===k;
 function tabHTML(){
