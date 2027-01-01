@@ -50,7 +50,7 @@ _GROUP_OF: dict[str, str] = {k: g for g, ks in (
              'run.agent run.engine'),
     ('upkeep', 'run.slot_max_gb run.min_free_gb run.main_clean run.proc_max_gb run.min_free_mem_gb run.sparse run.sparse_always '
                'run.batch_max run.max_unmerged run.fix_merges run.fix_ahead_max run.repair_merges run.retries run.command_timeout run.hooks_timeout '
-               'run.idle_timeout run.gate_timeout run.fix_timeout run.stall run.gates_max run.test_runs '
+               'run.idle_timeout run.gate_timeout run.fix_timeout run.stall run.gates_max run.stack_max run.test_runs '
                'run.split_files run.auto_audit models.audit run.audit_tokens run.audit_lenses run.spare_limit run.spare_brief run.context_warn run.lean '
                'run.slot_memory run.slot_memory_share run.pressure_limit plan.lessons run.include_task_id_in_commit run.rules_pointer plan.need_files plan.context_kb '
                'models.kinds'),  # the kinds' rows pick it in Models; its whole table is here
@@ -152,6 +152,7 @@ HINTS: dict[str, str] = {
     'run.fix_timeout': 'Backstop for fix sessions',
     'run.stall': 'Quiet session counts as stalled',
     'run.gates_max': 'Merges tested side by side',
+    'run.stack_max': 'Merges stacked at once',
     'run.test_runs': 'Test runs side by side',
     'run.split_files': 'Split files tasks wait on',
     'run.auto_audit': 'Look for what is stale',
@@ -249,6 +250,7 @@ WORDS: dict[str, tuple[str, str, str]] = {
     'run.fix_timeout': ('merge', 'Longest fix session', 'Seconds a session fixing a merge may run in all, even while busy. Then it gives up.'),
     'run.stall': ('merge', 'Stalled session after', 'Seconds a task session may sit quiet with no work before it counts as stalled. Then it is ended and its task blocked.'),
     'run.gates_max': ('merge', 'Gates at once', 'How many merges are tested side by side, each in its own kept worktree. 0: half the cores.'),
+    'run.stack_max': ('merge', 'Stack depth', 'How many queued merges are tested stacked at once. Fewer: a failing one holds back less. 0: gates at once.'),
     'run.test_runs': ('merge', 'Test runs at once', 'How many merge test runs go at once. 0: a quarter of the cores, fewer under load.'),
     'git.no_push': ('merge', 'Never push', 'Nothing is pushed, and sessions are refused git push everywhere. Applies from the next run.'),
     'git.pr': ('merge', 'Pull requests', 'Each finished task is a pull request you merge on GitHub; the run merges nothing. Applies from the next run.'),
@@ -373,7 +375,7 @@ _CHOICES: dict[str, dict[str, str]] = {
     'run.followups': {'auto': 'Start them', 'ask': 'Hold for me'},
     'run.control_idle': {'1h': '1 hour', '3h': '3 hours', '6h': '6 hours', '8h': '8 hours', '12h': '12 hours', 'false': 'Never'},
     'ui.chat_quiet': {'1h': '1 hour', '3h': '3 hours', '6h': '6 hours', '12h': '12 hours', '1d': '1 day', 'false': 'Off'},
-    'models.provider': {'claude': 'Claude Code', 'copilot': 'GitHub Copilot', 'codex': 'Codex', 'gemini': 'Gemini', 'ollama': 'Ollama'},
+    'models.provider': {'claude': 'Claude Code', 'copilot': 'GitHub Copilot', 'codex': 'Codex', 'gemini': 'Gemini', 'ollama': 'Ollama', 'antigravity': 'Antigravity'},
     'models.control': {'opus': 'opus', 'sonnet': 'sonnet', 'haiku': 'haiku'},
     'models.review': {'opus': 'opus', 'sonnet': 'sonnet', 'haiku': 'haiku'},
 }

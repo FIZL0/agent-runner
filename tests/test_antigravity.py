@@ -114,4 +114,19 @@ check('--effort' in seen['cmd'] and seen['cmd'][seen['cmd'].index('--effort') + 
       'run_session passes --effort', repr(seen.get('cmd')))
 check(got.ok, 'run_session reads the result')
 
+# F881a: [models] provider = 'antigravity' is accepted, and a role (code/fix/control) resolves to an agy command
+from agent_runner import config as CF
+from agent_runner import setting_words
+eq(CF.model_provider('antigravity'), 'antigravity', 'model_provider accepts antigravity')
+eq(CF.model_tiers({})['antigravity'], ag.TIERS, 'config tiers for antigravity match antigravity.TIERS')
+for role_value in ('opus', 'sonnet', 'haiku'):
+    settled = CF.claude_model(CF.on_provider(role_value, 'antigravity', CF.model_tiers({})))
+    eq(settled, f'antigravity:{ag.TIERS[role_value]}', f'{role_value} settles on antigravity')
+    cmd = CF.cli_command(settled, 'go')
+    check(cmd is not None and Path(cmd[0]).name == 'agy' and cmd[cmd.index('--model') + 1] == ag.TIERS[role_value],
+          f'{role_value} role resolves to an agy command', repr(cmd))
+    check(not CF.harness_model(settled), 'an antigravity role does not run through the harness loop')
+eq(CF.cli_command('opus', 'go'), None, 'a claude role has no CLI command')
+eq(setting_words.words('models', 'provider').get('antigravity'), 'Antigravity', 'settings label Antigravity')
+
 raise SystemExit(report([]))
