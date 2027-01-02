@@ -4,6 +4,7 @@ Semantic versioning; what counts as breaking is in [docs/SETUP.md](docs/SETUP.md
 
 ## Unreleased
 
+- Added: model pickers and opus/sonnet/haiku tiers follow each provider's live model list (copilot, codex, gemini, ollama, Antigravity), cached a day, built-in names when offline (F882)
 - Changed: [run] acp is on by default, so every non-Claude role runs on its provider's ACP agent (F890g)
 - Fixed: Tools page :PORT pages through the run page failed after the lab forwarder was removed (B1383)
 - Fixed: a task whose re-check on a new main fails is parked for its session even when git's config file is locked, and git's error is logged (B1377)
